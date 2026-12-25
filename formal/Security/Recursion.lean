@@ -15,7 +15,7 @@ compares with the circuit's hashes.
 
 * **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program, in π1's scope
   or not: an adversary that makes a frame accepted while π1's extractor finds no valid execution does so with
-  probability at most π2's bound (`pi2Bound`, 157.0 bits in both folds as `−log₂ sup ε/T`), plus the
+  probability at most π2's bound (`pi2Bound`, 157.1 bits in both folds as `−log₂ sup ε/T`), plus the
   probabilities that two adversaries built from it explicitly (with π2's extractor) break π1-rec4 accepted by its
   recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
   inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
@@ -184,10 +184,10 @@ extraction of π2's own three claims, the frame's last three, with `W`'s and `Q`
 setups' honest commitments, whose words the openings must extract) a call, charged on the adversary's calls and `2^42`
 more (the setups' two commitments and π2's setup's honest opening, the verifier's, the block's), and the collisions
 (the transcript's 40-byte states, leanPCS's digests): `(Q + 2^42) (pi2RoundError fold + 3 / 2^160) + (Q + 2^42)² /
-2^314`: 157.0 bits as `−log₂ sup ε/T`, `T = Q + 2^42`, in both folds (the quadratic term reaching 1 at `T = 2^157`;
+2^315`: 157.1 bits as `−log₂ sup ε/T`, `T = Q + 2^42`, in both folds (with the quadratic term;
 the linear terms alone, 158.36 bits). -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 314
+  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315
 
 /-! ### The adversaries the reduction builds -/
 
@@ -368,12 +368,14 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
         return ⟨choice, accepted, pi1Fails⟩
 
 /-- **The completeness bound** of a fold at `Q` calls of the adversary, the honest run's calls (the setups', the
-provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`
-for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers), and
-leanPCS's completeness for π2's own openings (π1's refused make π1's run fail on its own):
-`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250 + ownClaims · Security.LeanPcs.completenessBound (Q + 2^35)`. -/
+provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^317`
+for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers, the
+transcript's 40-byte states included), and leanPCS's completeness for π2's own openings (π1's refused make π1's run
+fail on its own):
+`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^317 + ownClaims · Security.LeanPcs.completenessBound (Q + 2^35)`.
+-/
 def completenessBound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 250 +
+  ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 317 +
     (fold.ownClaims : Rat) * Security.LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **Completeness of the recursion**, of a fold: at each deployment and every program, an adversary of at most `Q`

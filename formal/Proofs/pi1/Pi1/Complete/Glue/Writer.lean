@@ -56,8 +56,8 @@ theorem ext_sampleWideW (g : KeccakState → KeccakState) (n : Nat) :
   have e := sampleWideW_run (permOf g) n c
   rw [sampleWideWith_eq] at e
   have e' : (sampleWideW (permOf g) n : WriterM Id (List E)).run c =
-      ((List.range n).map (challengeAt (Id.run (keccak256RateWith (permOf g) c.absorbing))),
-        { c with absorbed := c.cursor, state := (Id.run (keccak256RateWith (permOf g) c.absorbing)).take 32 }) := e
+      ((List.range n).map (challengeAt (Id.run (chainRateWith (permOf g) c.absorbing))),
+        { c with absorbed := c.cursor, state := (Id.run (chainRateWith (permOf g) c.absorbing)).take stateBytes }) := e
   rw [e']
   exact ⟨h.update _ _, [], by simp⟩
 

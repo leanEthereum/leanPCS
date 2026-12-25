@@ -13,7 +13,7 @@ public import Pi1.Complete.Bad.Chain.Cost
 
 * `Recorded`: every forward call of the honest tail at the final edges' function is an edge of the final edges
   (`bridge_log`, `tail_recorded`);
-* `Sponge`: Keccak-256's sponge as forward calls (`absorbAll_kitF`);
+* `Sponge`: SHAKE256's sponge as forward calls (`absorbAll_kitF`);
 * `Tail`: the point draw's calls are the honest tail's (`pointSponge_mem_tail`);
 * `Pending`: the point draw absorbs more than a block (`front_tailed`, `absorbing_length_ge`);
 * `Point`: the honest run's commitments and seed at a function (`startAt_some`);

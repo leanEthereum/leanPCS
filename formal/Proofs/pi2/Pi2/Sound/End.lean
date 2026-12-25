@@ -37,17 +37,17 @@ def setupBound (Q : Nat) : Rat := 1 / 2 ^ 119 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 3
 over two words a commitment, `2^29 + 2^14`; the out-of-domain events, `oodB` and `lateB`, below `2^17`; a leaf's start
 and the stream's answers), and the collisions. -/
 def chainBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 42) * (2 ^ 29 + 2 ^ 18) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315
+  ((Q : Rat) + 2 ^ 42) * (2 ^ 29 + 2 ^ 18) / 2 ^ 192 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 316
 
-/-- **What the games must still bound**, below `2^157` calls, at leanPCS's extractor. -/
+/-- **What the games must still bound**, below `2^158` calls, at leanPCS's extractor. -/
 structure Needs (fold : Fold) (bad : BadSets) : Prop where
   /-- π2's setup's honest words are what leanPCS's extractor reads under its commitment. -/
   setup : ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-    Budget adversary Q → Q < 2 ^ 157 →
+    Budget adversary Q → Q < 2 ^ 158 →
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (SetupNotExtracted d) ≤ setupBound Q
   /-- The chain's challenges miss their bad sets, the words extracted at the roots before them. -/
   chain : ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-    Budget adversary Q → Q < 2 ^ 157 →
+    Budget adversary Q → Q < 2 ^ 158 →
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
       chainBound Q
 
@@ -82,10 +82,10 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
   have hmul : A * (pi2RoundError fold + 3 / 2 ^ 160) = A * pi2RoundError fold + 3 * A / 2 ^ 160 := by ring
   unfold setupBound chainBound pi2Bound
   rw [← hA, hmul]
-  have hsq : 3 * A ^ 2 / 2 ^ 319 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 315 ≤ A ^ 2 / 2 ^ 314 := by
-    have e : A ^ 2 / 2 ^ 314 - (3 * A ^ 2 / 2 ^ 319 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 315) =
-        A ^ 2 * (1 / 2 ^ 314 - 3 / 2 ^ 319 - 1 / 2 ^ 318 - 1 / 2 ^ 315) := by ring
-    have hc : (0 : Rat) ≤ 1 / 2 ^ 314 - 3 / 2 ^ 319 - 1 / 2 ^ 318 - 1 / 2 ^ 315 := by norm_num
+  have hsq : 3 * A ^ 2 / 2 ^ 319 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 316 ≤ A ^ 2 / 2 ^ 315 := by
+    have e : A ^ 2 / 2 ^ 315 - (3 * A ^ 2 / 2 ^ 319 + A ^ 2 / 2 ^ 318 + A ^ 2 / 2 ^ 316) =
+        A ^ 2 * (1 / 2 ^ 315 - 3 / 2 ^ 319 - 1 / 2 ^ 318 - 1 / 2 ^ 316) := by ring
+    have hc : (0 : Rat) ≤ 1 / 2 ^ 315 - 3 / 2 ^ 319 - 1 / 2 ^ 318 - 1 / 2 ^ 316 := by norm_num
     linarith [mul_nonneg (sq_nonneg A) hc]
   linarith [hE, h1, hsq]
 
@@ -93,7 +93,7 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
 theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)
     (needs : Needs fold bad) : Pi2Sound fold cells LeanPcs.pcsExtractor := by
   intro d hd program adversary Q hb
-  by_cases hQ : Q < 2 ^ 157
+  by_cases hQ : Q < 2 ^ 158
   · rw [Pr_traced (fun st ↦ alg.shaped hd st)]
     refine (PcsUse.Pr_run_le_of_always (always_readsOk fold d program adversary)
       (q := fun o ↦ (OpeningsBroken d o ∨ SetupNotExtracted d o) ∨ ChainHit LeanPcs.pcsExtractor fold bad d o)

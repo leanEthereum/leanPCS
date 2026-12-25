@@ -57,7 +57,7 @@ theorem not_bad_of_born' {B : RateBadSet} {T : LeanPcs.PermutationTranscript} (h
 /-! ## Bytes -/
 
 theorem length_stateOfA (a : RateAns) : (stateOfA a).length = Spec.Pi1.stateBytes := by
-  simp [stateOfA, length_rateOf]
+  simp [stateOfA, length_rateOf, Spec.Pi1.stateBytes]
 
 theorem chalAtRate_zero (a : RateAns) : chalAtRate a 0 = Pi1.challengeOf (stateOfA a) := by
   unfold chalAtRate Spec.Pi1.challengeAt Spec.Pi1.challengeOf stateOfA
@@ -144,7 +144,8 @@ theorem wordsAs_some (n : ℕ) (W : Vector K (2 ^ n)) : wordsAs n (some ⟨n, W�
 
 /-- **A choice of words for each message**, in order. -/
 theorem forall₂_choiceList_of {S : ChainSpec Unit} {H : RateEvals} {xs : List Bytes} {ws : List (Option Words)}
-    (hl : ws.length = xs.length) (h : ∀ i (hi : i < xs.length), ws.getD i none ∈ S.choices H i (xs[i].drop Spec.Pi1.stateBytes)) :
+    (hl : ws.length = xs.length)
+    (h : ∀ i (hi : i < xs.length), ws.getD i none ∈ S.choices H i (xs[i].drop Spec.Pi1.stateBytes)) :
     List.Forall₂ (· ∈ ·) ws (S.choiceList H xs) := by
   rw [List.forall₂_iff_get]
   refine ⟨by simp [ChainSpec.choiceList, hl], fun i h1 h2 ↦ ?_⟩
@@ -169,7 +170,8 @@ before it (each starts with its predecessor's answer's state, `born_before`). -/
 theorem born_ordered {St : Type} (S : ChainSpec St) (R : Pi1.Rounds.RbrPiop S.rounds St Words)
     {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Bytes} {a₀ : RateAns} {kl : ℕ}
     (hl : Born T (lab ++ [LeanPcs.shakeTag]) a₀ kl) {msgs : List (Bytes × RateAns)}
-    (hs : ∀ k (hk : k < msgs.length), msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
+    (hs : ∀ k (hk : k < msgs.length),
+      msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
     (kb : ∀ i, i < msgs.length → ℕ)
     (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [LeanPcs.shakeTag]) msgs[i].2 (kb i h)) :
     ∀ i (h : i < msgs.length), kl < kb i h ∧ ∀ i' (h' : i' < i), kb i' (by omega) < kb i h := by
@@ -317,10 +319,10 @@ theorem not_born_in_setup {L1 : Rpm.Log} {T : LeanPcs.PermutationTranscript} {c1
     rw [pcsEvaluations_eq_map]
     exact List.mem_map.mpr ⟨_, h2, rfl⟩
   rcases hA.2 (capBad_prefix' hpre hc) (n + 1) _ _ hev (by simp) with h81 | h41
-  · simp only [List.length_append, List.length_singleton, hx] at h81
+  · simp only [List.length_append, List.length_singleton, hx, Spec.Pi1.stateBytes] at h81
     exact segLen_ne hj (by omega)
-  · have hm := h41 (by simp [hx])
-    rw [List.take_append_of_le_length (by omega), hxp] at hm
+  · have hm := h41 (by simp [hx, Spec.Pi1.stateBytes])
+    rw [List.take_append_of_le_length (by simp [hx, Spec.Pi1.stateBytes]), hxp] at hm
     exact not_bad_of_born' hf hp (Or.inr (Or.inr ⟨by simp, by simpa using hm⟩))
 
 /-! ## After π1's setup commitment: the words -/
@@ -343,8 +345,8 @@ theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
     (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
     {x : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) a k) {i : ℕ} (hi : i < roundCount fold)
-    {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment} (hc : (chainSpec fold).commit i (x.drop Spec.Pi1.stateBytes) = some (sh,
-      cm))
+    {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
+    (hc : (chainSpec fold).commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm))
     (hsh : sh' = sh) {n : ℕ} (hkn : k ≤ n) (hnT : n ≤ T.length) {log : Rpm.Log}
     (hlog : LeanPcs.commitQueries log = T.take (LeanPcs.commitQueries log).length)
     (htc : (LeanPcs.commitQueries log).length ≤ T.length) {W : Vector K (2 ^ sh'.n)}

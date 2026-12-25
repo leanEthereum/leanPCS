@@ -38,7 +38,7 @@ theorem busBound_of (hfirst : TreeFirst) : BusBound bind fun _ ↦ BindColl := b
   obtain ⟨c1, f, seed, hs, hseed, hbus⟩ := busAt_eq hb hr6
   obtain ⟨hcalls, y, hy⟩ := honestRecorded deployment hd adversary Q hQ hQs r hr hv trace c1 f seed ht hs
   set msg := busMsg seed trace c1.commitment with hmsg
-  have hml : msg.length = 120 := length_busMsg hseed hr6 c1.commitment
+  have hml : msg.length = 128 := length_busMsg hseed hr6 c1.commitment
   obtain ⟨A, E', hsplit⟩ := split_of_forwardLookup r.2 _ y hy
   -- `C1`'s commitment at the final edges' function is `c1`
   have hc1 : Id.run (Spec.LeanPcs.Prover.commit (M := Id) (gOf r.2) (c1Shape trace.shape)
@@ -69,7 +69,7 @@ theorem busBound_of (hfirst : TreeFirst) : BusBound bind fun _ ↦ BindColl := b
       (hlb.trans hlb'.symm) hkey.2.2.2.1 hkey.2.2.2.2 with hbad | hbeq
   · exact Or.inl (hsplit ▸ someBad_append_cons _ hbad A)
   · refine Or.inr ⟨A, _, y, E', hsplit, ?_, ⟨Classical.choose hex, ?_, hbeq.symm⟩, ?_⟩
-    · show blockOf msg = blockOf (blockData 120 (blockOf msg))
+    · show blockOf msg = blockOf (blockData 128 (blockOf msg))
       rw [← hml, blockData_blockOf (by rw [hml]; decide)]
     · rw [← hml, blockData_blockOf (by rw [hml]; decide)]
       exact hbind

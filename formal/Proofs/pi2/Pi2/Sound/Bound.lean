@@ -25,16 +25,16 @@ theorem roundError_ge (fold : Fold) : (2 ^ 29 + 2 ^ 18) / 2 ^ 192 ≤ pi2RoundEr
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- From `2^157` calls on, `pi2Bound` is at least one: its quadratic term. -/
-theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 157) : 1 ≤ pi2Bound fold Q := by
-  have hQ' : (2 : Rat) ^ 157 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQ
+/-- From `2^158` calls on, `pi2Bound` is at least one: its quadratic term. -/
+theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 158) : 1 ≤ pi2Bound fold Q := by
+  have hQ' : (2 : Rat) ^ 158 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQ
   unfold pi2Bound
   have hr : 0 ≤ pi2RoundError fold := by cases fold <;> norm_num [pi2RoundError]
-  have hA : (2 : Rat) ^ 157 ≤ (Q : Rat) + 2 ^ 42 := by linarith [(by positivity : (0 : Rat) ≤ 2 ^ 42)]
+  have hA : (2 : Rat) ^ 158 ≤ (Q : Rat) + 2 ^ 42 := by linarith [(by positivity : (0 : Rat) ≤ 2 ^ 42)]
   have h1 : 0 ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) := by positivity
-  have h2 : 1 ≤ ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 314 := by
+  have h2 : 1 ≤ ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315 := by
     rw [le_div_iff₀ (by positivity), one_mul]
-    calc (2 : Rat) ^ 314 = (2 ^ 157) ^ 2 := by norm_num
+    calc (2 : Rat) ^ 315 ≤ (2 ^ 158) ^ 2 := by norm_num
       _ ≤ ((Q : Rat) + 2 ^ 42) ^ 2 := pow_le_pow_left₀ (by positivity) hA 2
   linarith
 

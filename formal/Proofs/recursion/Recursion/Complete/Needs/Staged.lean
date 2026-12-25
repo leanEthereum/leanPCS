@@ -82,7 +82,7 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
   let inst := instOf d b
   let claim := (claimOf b.choice).bytes
   let w := wOf d b
-  let seed ← (keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
+  let seed ← (Spec.Pi1.chainStateWith Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
   let wCom ← someOr (Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
     (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stopB d b .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed (readsOf d b))).run
@@ -134,7 +134,7 @@ def expN0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w : Array K)
     (k : Option Spec.Pi2.Proof → Rpm.Comp β) :
     proveWitnessWith Rpm.queryPermutation inst claim reads w >>= k = (do
-      let seed ← keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim)
+      let seed ← Spec.Pi1.chainStateWith Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => k none

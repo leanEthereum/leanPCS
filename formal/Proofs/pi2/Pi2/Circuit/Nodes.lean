@@ -10,7 +10,7 @@ import Base.Evm.Words
 
 `nodes_ok`: on a satisfying witness, every live node of the expanded graph holds its value on the public input `P`
 and the stream the witness spells (`streamOf`): an element node's limbs its element's limbs, a seed's or a hash's
-digest (and rate) bits its rate's bits (`NodeOk`). By induction over the nodes, each case a lemma below; the public
+state (and rate) bits its rate's bits (`NodeOk`). By induction over the nodes, each case a lemma below; the public
 input's facts (`P`'s words are the statement limbs', its bits the public bits') are the statement port's, proved where
 the ports are.
 -/
@@ -25,9 +25,10 @@ open Spec.Field Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
   L.size = 3 ∧ (⟨bv (L.getD 0 0), bv (L.getD 1 0), bv (L.getD 2 0)⟩ : E) = x
 
-/-- **A rate held by digest (and rate) bits**: 136 bytes; 256 digest bits, as many rate bits as there are. -/
+/-- **A rate held by state (and rate) bits**: 136 bytes; the 40-byte state's 320 bits, as many rate bits as there
+are. -/
 def HashOk (bv : Nat → K) (d r : Array Nat) (bytes : Spec.Bytes) : Prop :=
-  bytes.length = 136 ∧ d.size = 256 ∧ (∀ i < 256, bv (d.getD i 0) = ofBool (msgBit bytes i)) ∧
+  bytes.length = 136 ∧ d.size = 320 ∧ (∀ i < 320, bv (d.getD i 0) = ofBool (msgBit bytes i)) ∧
     r.size ≤ 1088 ∧ (∀ i < r.size, bv (r.getD i 0) = ofBool (msgBit bytes i))
 
 /-- **Node `id` holds its value** `X[id]`. -/
@@ -286,21 +287,22 @@ theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} 
       zeroVal_val hok hw h2]
   rfl
 
-/-- **A challenge's limbs hold it**: bytes `8 + 24k .. 32 + 24k` of its rate, packed from the bits holding them. -/
+/-- **A challenge's limbs hold it**: bytes `16 + 24k .. 40 + 24k` of its rate, packed from the bits holding them. -/
 theorem challenge_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat} {bytes : Spec.Bytes} {k : Nat}
-    (hL : L.size = 3) (hlen : 32 + 24 * k ≤ bytes.length)
-    (hbits : ∀ p < 8 * (32 + 24 * k), F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
-    (h : ∀ i < 3, packBytes c F (L.getD i 0) bits (24 * k + 24 - 8 * i) 8 = true) :
+    (hL : L.size = 3) (hlen : 40 + 24 * k ≤ bytes.length)
+    (hbits : ∀ p < 8 * (40 + 24 * k), F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
+    (h : ∀ i < 3, packBytes c F (L.getD i 0) bits (24 * k + 32 - 8 * i) 8 = true) :
     ElemOk (F.val c w) L (challengeAt bytes k) := by
   have hv : ∀ i < 3, F.val c w (L.getD i 0) =
-      K.ofLane (beWord ((bytes.drop (24 * k + 24 - 8 * i)).take 8)) := fun i hi ↦
+      K.ofLane (beWord ((bytes.drop (24 * k + 32 - 8 * i)).take 8)) := fun i hi ↦
     packBytes_val hok hw (h i hi) (by omega) fun p _ hp ↦ hbits p (by omega)
   refine ⟨hL, ?_⟩
   rw [hv 0 (by decide), hv 1 (by decide), hv 2 (by decide)]
   unfold challengeAt scalarOfBytes eNew
+  rw [show Spec.Pi1.stateBytes - 24 + 24 * k = 16 + 24 * k from rfl]
   rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega),
-    show 24 * k + 24 - 8 * 0 = 8 + 24 * k + 16 by omega, show 24 * k + 24 - 8 * 1 = 8 + 24 * k + 8 by omega,
-    show 24 * k + 24 - 8 * 2 = 8 + 24 * k by omega]
+    show 24 * k + 32 - 8 * 0 = 16 + 24 * k + 16 by omega, show 24 * k + 32 - 8 * 1 = 16 + 24 * k + 8 by omega,
+    show 24 * k + 32 - 8 * 2 = 16 + 24 * k by omega]
 
 /-! ## Bit fields -/
 
@@ -465,7 +467,7 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     by_cases hA : shift + j < 8 * len <;> by_cases hW : j < width <;>
       first | (exfalso; omega) | simp [hA, hW]
 
-/-! ## Keccak-256 calls -/
+/-! ## The chain's hashes -/
 
 /-- A value with producer slot `p` holds the push of `p`. -/
 theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV) : F.val c w u = push c w p := by
@@ -474,24 +476,24 @@ theorem val_of_producer {u p : Nat} (h1 : F.producerOf u = p) (h2 : p ≠ noneV)
 
 variable {insts : Array InstIO}
 
-/-- **A checked Keccak-256 call holds its rate**: on a satisfying witness whose message values hold `data`'s bits,
-the call's digest (and rate) bits are those of Spec's sponge's rate on `data`. -/
+/-- **A checked chain hash holds its rate**: on a satisfying witness whose message values hold `data`'s bits, the
+call's state (and rate) bits are those of Spec's SHAKE256 sponge's rate on `data`. -/
 theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w) {id : Nat}
     {msg : Array Bit} (h : callOk c F tr insts id msg = true) {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
     (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm data))) := by
+      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data))) := by
   unfold callOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, bne_iff_ne,
     ne_eq, and_assoc] at h
   obtain ⟨hchain, hd, hr, hr64, hdp, hrp⟩ := h
-  have hcs := chain_sound hok hw hchain hI hlen hmsg
+  have hcs := chain_sound hok hw (by decide) hchain hI hlen hmsg
   have hT : msg.size / 1088 = data.length / 136 := by omega
-  rw [keccakStateWith_eq]
+  rw [shakeStateWith_eq, show LeanPcs.shakeTag = chainPad from rfl]
   -- The last instance's outputs.
-  have hout : ∀ i, i / 64 < max 4 ((tr.rates.getD id #[]).size / 64) → i < 1088 →
+  have hout : ∀ i, i / 64 < max stateLanes ((tr.rates.getD id #[]).size / 64) → i < 1088 →
       push c w ((insts.getD (tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1) default).outPos (i / 64) (i % 64)) =
-        ofBool (msgBit (Spec.rateBytes (spongeAfter data (data.length / 136))) i) := by
+        ofBool (msgBit (Spec.rateBytes (spongeAfter chainPad data (data.length / 136))) i) := by
     intro i hi hi'
     have := hcs (msg.size / 1088) (by omega) (i / 64) (by omega) (fun _ ↦ hi) (i % 64) (Nat.mod_lt _ (by decide))
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
@@ -500,7 +502,7 @@ theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       hT, msgBit_rateBytes _ hi', wordsOf, show 64 * (i / 64) + i % 64 = i by omega]
   refine ⟨Base.Evm.length_rateBytes _, hd, fun i hi ↦ ?_, by omega, fun i hi ↦ ?_⟩
   · rw [val_of_producer (hdp i hi).2 (by rw [← (hdp i hi).2]; exact (hdp i hi).1)]
-    exact hout i (by omega) (by omega)
+    exact hout i (by simp only [stateLanes]; omega) (by omega)
   · rw [val_of_producer (hrp i hi).2 (by rw [← (hrp i hi).2]; exact (hrp i hi).1)]
     exact hout i (by have := Nat.div_lt_div_of_lt_of_dvd (Nat.dvd_of_mod_eq_zero hr64) hi; omega) (by omega)
 
@@ -552,12 +554,13 @@ structure PublicOk (bv : Nat → K) (tr : Trace) (P : Spec.Bytes) : Prop where
 
 /-! ## Hash nodes -/
 
-/-- **A digest's bits hold its rate's first 32 bytes**: `256` bits, each that of the 32 bytes. -/
-theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (hd : d.size = 256)
-    (hdig : ∀ i < 256, F.val c w (d.getD i 0) = ofBool (msgBit B i)) :
-    (d.map Bit.v).size = 8 * (B.take 32).length ∧
-      ∀ j < (d.map Bit.v).size, bitVal c F w ((d.map Bit.v).getD j .zero) = ofBool (msgBit (B.take 32) j) := by
-  refine ⟨by simp [hd, hl], fun j hj ↦ ?_⟩
+/-- **A state's bits hold its rate's first 40 bytes**: `320` bits, each that of the 40 bytes. -/
+theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (hd : d.size = 320)
+    (hdig : ∀ i < 320, F.val c w (d.getD i 0) = ofBool (msgBit B i)) :
+    (d.map Bit.v).size = 8 * (B.take Spec.Pi1.stateBytes).length ∧
+      ∀ j < (d.map Bit.v).size, bitVal c F w ((d.map Bit.v).getD j .zero) =
+        ofBool (msgBit (B.take Spec.Pi1.stateBytes) j) := by
+  refine ⟨by simp [hd, hl, Spec.Pi1.stateBytes], fun j hj ↦ ?_⟩
   rw [Array.size_map, hd] at hj
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
     Option.getD_some]
@@ -566,7 +569,8 @@ theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (h
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some] at this
   rw [this]
   unfold msgBit
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega)]
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
+    ite_eq_left (by simp only [Spec.Pi1.stateBytes]; omega)]
 
 /-- **The stream's message bits hold its bytes `f .. t`**: `8 (t - f)` bits, each that of the stream's bytes there,
 every byte of them hashed. -/
@@ -589,14 +593,14 @@ theorem stream_msgBits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
     List.getElem?_drop, show (8 * f + j) / 8 = f + j / 8 by omega, show (8 * f + j) % 8 = j % 8 by omega]
 
-/-- **The seed holds its rate**: Keccak-256's on `π1`'s name, the IV and the public input `P`, the call's message being
+/-- **The seed holds its rate**: SHAKE256's on `π1`'s name, the IV and the public input `P`, the call's message being
 the name's and the IV's constant bits and the copies of the public bits. -/
 theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
     (hb : bitsCheck c F tr = true) {id : Nat} {iv P : Spec.Bytes} (hP : PublicOk (F.val c w) tr P)
     (hpc : tr.publicCopy.size = 256)
     (hcall : callOk c F tr insts id (constantBits pi1Name ++ constantBits iv ++ tr.publicCopy.map Bit.v) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm (Spec.Pi1.name ++ iv ++ P)))) := by
+      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm (Spec.Pi1.name ++ iv ++ P)))) := by
   obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
   have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
       ofBool (msgBit P j) := by
@@ -614,8 +618,8 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
   obtain ⟨hs, hm⟩ := msg_append h12s (by rw [Array.size_map, hpc, hP.len]) h12 hC
   exact call_ok hok hw hI hcall hs hm
 
-/-- **A hash node holds its rate**: Keccak-256's on its state node's first 32 bytes `B.take 32` and the stream's bytes
-`f .. t`, the call's message being the state's digest bits and the stream's bits there, all hashed. -/
+/-- **A hash node holds its rate**: SHAKE256's on its state node's first 40 bytes `B.take 40` and the stream's bytes
+`f .. t`, the call's message being the state's bits and the stream's bits there, all hashed. -/
 theorem hash_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w)
     (hb : bitsCheck c F tr = true) {id st f t : Nat} {r : Array Nat} {B : Spec.Bytes}
     (hst : HashOk (F.val c w) (tr.digests.getD st #[]) r B) (htn : t ≤ tr.hashed.size)
@@ -623,8 +627,8 @@ theorem hash_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
     (hcall : callOk c F tr insts id ((tr.digests.getD st #[]).map Bit.v ++
       ((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm
-        (B.take 32 ++ ((streamOf c F tr w).drop f).take (t - f))))) := by
+      (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm
+        (B.take Spec.Pi1.stateBytes ++ ((streamOf c F tr w).drop f).take (t - f))))) := by
   obtain ⟨hl, hd, hdig, -⟩ := hst
   obtain ⟨hA, hA'⟩ := digest_msgBits hl hd hdig
   obtain ⟨hB, hB'⟩ := stream_msgBits hok hw hb htn hhash

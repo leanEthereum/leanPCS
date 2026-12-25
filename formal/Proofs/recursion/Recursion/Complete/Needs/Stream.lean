@@ -109,7 +109,7 @@ theorem tailQ_bind {β : Type} (inst : Instance) (w : Array K) (claim reads : By
 /-- **The honest stream, staged.** -/
 theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
     streamWith π inst claim reads w = (do
-      let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+      let seed ← Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => pure none
@@ -152,7 +152,7 @@ theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w :
     (k : Option (Bytes × Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
       Spec.LeanPcs.Prover.Committed (quotientShape inst.circuit)) → m β) :
     streamWith π inst claim reads w >>= k = (do
-      let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+      let seed ← Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← Spec.LeanPcs.Prover.commit π inst.circuit.witnessShape
           (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w)) with
       | none => k none

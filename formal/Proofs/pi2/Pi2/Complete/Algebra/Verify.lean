@@ -169,7 +169,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
       List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
       List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,
       List.drop_of_length_le, List.take_of_length_le, Option.map_some, honestHead, Sound.headOf,
-      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and]
+      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and,
+      Spec.Pi1.seedWith]
   refine ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', rfl, rfl, rfl⟩
 
 end Pi2.Complete.Alg

@@ -8,7 +8,7 @@ public import Pi2.Complete.Algebra.BlockFacts
 # π2's honest chain at the block fold: its bad answers
 
 The block fold's degenerate `t` and `x` (`Pi2.Complete.Alg.tBadBlock`, `xBadBlock`) depend on the witness, which the
-evaluations give back: the `α`-message names `W`'s root at byte `152` (`RootOfMsg`), and the witness is the one whose
+evaluations give back: the `α`-message names `W`'s root at byte `160` (`RootOfMsg`), and the witness is the one whose
 honest tree has that root (`wAt`, unique off SHAKE256-320 collisions: `wAt_eq`). **`rBadB`**: D8t's bad answers
 (`rBad`), and
 
@@ -16,7 +16,7 @@ honest tree has that root (`wAt`, unique off SHAKE256-320 collisions: `wAt_eq`).
 * `xBB`: a degenerate `x` at the witness, `α`, `γ` and `t` the chain before the message gives;
 * `PcsUse.stableBad`, `namedBad`: an earlier answer or a node's child named before it, a root named before its tree.
 
-**`card_rBadB_le`**: at most `2^159 + (3 |H| + 2) · 2^64` answers, the degenerate `α`s at most `2^26`.
+**`card_rBadB_le`**: at most `2^159 + 6 |H| + 1` answers, the degenerate `α`s at most `2^26`.
 -/
 
 @[expose] public section
@@ -30,7 +30,8 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.Chain (stateOf chalOf prevOf stateBad card_filter_or card_filter_false)
+open PcsUse.ShakeChain (stateOf chalOf prevOf stateBad)
+open PcsUse.Chain (card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
 
 /-! ## The witness under a root -/
@@ -49,10 +50,10 @@ theorem wAt_eq {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ ex
   simp only [hex, ↓reduceDIte]
   exact underRoot_unique h16 h36 hv hA (Classical.choose_spec hex) h
 
-/-- **A message names a root at byte `152`.** -/
-def RootOfMsg (x : Bytes) (r : Digest320) : Prop := chunk40 152 x = Compile.Merkle.digestBytes r
+/-- **A message names a root at byte `160`.** -/
+def RootOfMsg (x : Bytes) (r : Digest320) : Prop := chunk40 160 x = Compile.Merkle.digestBytes r
 
-theorem rootOfMsg_eq {x : Bytes} {r : Digest320} (h : RootOfMsg x r) : r = Spec.LeanPcs.digestOfBytes (chunk40 152 x) :=
+theorem rootOfMsg_eq {x : Bytes} {r : Digest320} (h : RootOfMsg x r) : r = Spec.LeanPcs.digestOfBytes (chunk40 160 x) :=
     by
   rw [h, merkle_digestBytes, LeanPcs.digestOfBytes_digestBytes]
 
@@ -66,19 +67,19 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 /-- **A degenerate `t` at the block fold**: at the `α` and the witness of the `γ`-message's and the `α`-message's
 answers before it. -/
 def tBB : BadSet := fun H m e ↦
-  ∃ p q r c1, prevOf H (m.take 32) = some p ∧ prevOf H (p.1.take 32) = some q ∧ RootOfMsg q.1 r ∧
+  ∃ p q r c1, prevOf H (m.take 40) = some p ∧ prevOf H (p.1.take 40) = some q ∧ RootOfMsg q.1 r ∧
     c1At d program H = some c1 ∧
     chalOf e ∈ tBadBlock (Security.Recursion.circuitAt d c1)
-      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval H) r) (chalOfState (p.1.take 32))
+      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval H) r) (chalOfState (p.1.take 40))
 
 /-- **A degenerate `x` at the block fold**: at the `α`, `γ`, `t` and the witness of the chain's answers before it. -/
 def xBB : BadSet := fun H m e ↦
-  ∃ p q s r c1, prevOf H (m.take 32) = some p ∧ prevOf H (p.1.take 32) = some q ∧
-    prevOf H (q.1.take 32) = some s ∧
+  ∃ p q s r c1, prevOf H (m.take 40) = some p ∧ prevOf H (p.1.take 40) = some q ∧
+    prevOf H (q.1.take 40) = some s ∧
     RootOfMsg s.1 r ∧ c1At d program H = some c1 ∧
     chalOf e ∈ xBadBlock (Security.Recursion.circuitAt d c1)
-      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval H) r) (chalOfState (q.1.take 32))
-      (chalOfState (p.1.take 32)) (chalOfState (m.take 32))
+      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval H) r) (chalOfState (q.1.take 40))
+      (chalOfState (p.1.take 40)) (chalOfState (m.take 40))
 
 /-- **The honest chain's bad answers at the block fold.** -/
 def rBadB : BadSet := fun H m e ↦
@@ -88,10 +89,10 @@ def rBadB : BadSet := fun H m e ↦
 
 open Classical in
 theorem card_tBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tBB d program H m)).card ≤ 2 ^ 29 * 2 ^ 128 := by
-  rcases hp : prevOf H (m.take 32) with _ | p
+  rcases hp : prevOf H (m.take 40) with _ | p
   · rw [card_filter_false fun e ⟨_, _, _, _, hp', _⟩ ↦ by rw [hp] at hp'; cases hp']
     exact Nat.zero_le _
-  rcases hq : prevOf H (p.1.take 32) with _ | q
+  rcases hq : prevOf H (p.1.take 40) with _ | q
   · rw [card_filter_false fun e ⟨p', _, _, _, hp', hq', _⟩ ↦ by
       rw [hp] at hp'; obtain rfl := Option.some.inj hp'; rw [hq] at hq'; cases hq']
     exact Nat.zero_le _
@@ -100,8 +101,8 @@ theorem card_tBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tBB d program
     exact Nat.zero_le _
   set c := Security.Recursion.circuitAt d c1
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ tBadBlock c
-    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 152 q.1))) (chalOfState (p.1.take
-      32)))
+    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 160 q.1))) (chalOfState (p.1.take
+      40)))
     fun e he ↦ ?_).trans ((card_chal_mem_le _).trans (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_tBadBlock _ _ _)))
   obtain ⟨p', q', r', c', hp', hq', hr', hc', hb⟩ := (Finset.mem_filter.mp he).2
   rw [hp] at hp'; obtain rfl := Option.some.inj hp'
@@ -112,14 +113,14 @@ theorem card_tBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tBB d program
 
 open Classical in
 theorem card_xBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (xBB d program H m)).card ≤ 2 * 2 ^ 128 := by
-  rcases hp : prevOf H (m.take 32) with _ | p
+  rcases hp : prevOf H (m.take 40) with _ | p
   · rw [card_filter_false fun e ⟨_, _, _, _, _, hp', _⟩ ↦ by rw [hp] at hp'; cases hp']
     exact Nat.zero_le _
-  rcases hq : prevOf H (p.1.take 32) with _ | q
+  rcases hq : prevOf H (p.1.take 40) with _ | q
   · rw [card_filter_false fun e ⟨p', _, _, _, _, hp', hq', _⟩ ↦ by
       rw [hp] at hp'; obtain rfl := Option.some.inj hp'; rw [hq] at hq'; cases hq']
     exact Nat.zero_le _
-  rcases hs : prevOf H (q.1.take 32) with _ | s
+  rcases hs : prevOf H (q.1.take 40) with _ | s
   · rw [card_filter_false fun e ⟨p', q', _, _, _, hp', hq', hs', _⟩ ↦ by
       rw [hp] at hp'; obtain rfl := Option.some.inj hp'; rw [hq] at hq'; obtain rfl := Option.some.inj hq'
       rw [hs] at hs'; cases hs']
@@ -129,9 +130,9 @@ theorem card_xBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (xBB d program
     exact Nat.zero_le _
   set c := Security.Recursion.circuitAt d c1
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ xBadBlock c
-    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 152 s.1))) (chalOfState (q.1.take
-      32))
-      (chalOfState (p.1.take 32)) (chalOfState (m.take 32)))
+    (wAt c (LeanPcs.Protocol.Rpm.lookupEval H) (Spec.LeanPcs.digestOfBytes (chunk40 160 s.1))) (chalOfState (q.1.take
+      40))
+      (chalOfState (p.1.take 40)) (chalOfState (m.take 40)))
     fun e he ↦ ?_).trans ((card_chal_mem_le _).trans
       (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_xBadBlock _ _ _ _ _)))
   obtain ⟨p', q', s', r', c', hp', hq', hs', hr', hc', hb⟩ := (Finset.mem_filter.mp he).2
@@ -143,10 +144,10 @@ theorem card_xBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (xBB d program
   exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hb⟩
 
 open Classical in
-/-- **At most `2^159 + (3 |H| + 2) · 2^64` bad answers**, the degenerate `α`s at most `2^26`. -/
+/-- **At most `2^159 + 6 |H| + 1` bad answers**, the degenerate `α`s at most `2^26`. -/
 theorem card_rBadB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26)
     (H : Evals) (m : Bytes) :
-    Fintype.card {e // rBadB d program H m e} ≤ 2 ^ 159 + (3 * H.length + 2) * 2 ^ 64 := by
+    Fintype.card {e // rBadB d program H m e} ≤ 2 ^ 159 + (6 * H.length + 1) := by
   have e : Finset.univ.filter (rBadB d program H m) = Finset.univ.filter fun e ↦
       rBad d program H m e ∨ tBB d program H m e ∨ xBB d program H m e ∨ stableBad H m e ∨ namedBad H m e :=
     Finset.filter_congr fun _ _ ↦ Iff.rfl
@@ -160,7 +161,6 @@ theorem card_rBadB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.ci
   have h2 := (card_filter_or (tBB d program H m) _).trans (add_le_add (card_tBB_le d program H m) h3)
   have h1 := (card_filter_or (rBad d program H m) _).trans (add_le_add h0 h2)
   refine h1.trans ?_
-  have : 4 * H.length ≤ (H.length + 1) * 2 ^ 64 := by nlinarith
   nlinarith
 
 end Recursion.Complete

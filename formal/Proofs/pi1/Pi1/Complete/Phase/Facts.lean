@@ -12,7 +12,7 @@ import Pi1.Complete.Core.Trace.Some
 
 **`phaseFacts`**: `PhaseFacts (2^11) (2^12) 2 (2^31)` at the transcribed phases: the trace in scope
 (`traceOf_shape`, `Core.Trace.length_of_traceOf`), the claims' order (`back_order`), `C2`'s shape (`front_c2Valid`), the
-writer's calls before `C2`'s commitment (`wcost_front`: at most `44` Keccak-256s of at most `3,816` bytes) and
+writer's calls before `C2`'s commitment (`wcost_front`: at most `44` SHAKE256s of at most `3,824` bytes) and
 after it (`wcost_back`: at most `29` of at most `12,280` bytes and the verifier's prefix's `2^8`), the seed's two.
 So **`openingBounds`**: each opening is refused at most with leanPCS's completeness bound at `2^33` more calls.
 -/
@@ -24,8 +24,8 @@ open Security
 namespace Pi1.Complete
 
 open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
-open PcsUse (Always always_bind always_pure always_keccak256With_length)
-open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls)
+open PcsUse (Always always_bind always_pure)
+open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always chainStateWith_calls always_chainStateWith_length)
 
 /-- A trace built by `traceOf` satisfies `TraceIn`. -/
 theorem traceIn_of_traceOf {shape : Shape} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
@@ -44,10 +44,10 @@ set_option maxRecDepth 10000 in
 /-- **The writer's calls before `C2`'s commitment**: at most `2^11`. -/
 theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.KeccakVm.Program)
     (publicInput : Bytes) (trace : Trace) (z : Array K) (c1 : Spec.LeanPcs.Commitment) (seed : Bytes)
-    (ht : TraceIn shape publicInput trace) (hseed : seed.length = 32) :
+    (ht : TraceIn shape publicInput trace) (hseed : seed.length = stateBytes) :
     Calls ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed)) (2 ^ 11) ∧
       Always ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed))
-        fun r ↦ r.2.state.length = 32 ∧ r.2.cursor - r.2.absorbed ≤ 2 ^ 12 := by
+        fun r ↦ r.2.state.length = stateBytes ∧ r.2.cursor - r.2.absorbed ≤ 2 ^ 12 := by
   have hrows : trace.shape.tableRows.length = 6 := by
     have h := congrArg List.length ht.2.2.1
     simp only [Shape.heights, List.length_map] at h
@@ -57,8 +57,8 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
   obtain ⟨h1, h2⟩ := wcost_front shape program trace z c1 hrows (KeccakChannel.writer seed) 0 hseed
     (by simp [pending, KeccakChannel.writer, KeccakChannel.start])
   refine ⟨calls_mono h1 ?_, PcsUse.Always.mono (fun r hr ↦ ⟨hr.1, ?_⟩) h2⟩
-  · have hb := blocks_le (32 + 0 + (24 + 64 + (48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) +
-      2160))) 3816 (by pi1_omega)
+  · have hb := blocks_le (stateBytes + 0 + (24 + 64 + (48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) +
+      2160))) 3824 (by simp only [stateBytes]; pi1_omega)
     have := Nat.mul_le_mul (show 1 + (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0 + 11) ≤ 44 by
       pi1_omega) hb
     omega
@@ -69,7 +69,7 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
 /-- **The writer's calls after `C2`'s commitment**: at most `2^12`. -/
 theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (trace : Trace)
     (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (ch : KeccakChannel)
-    (hseed : seed.length = 32) (hst : ch.state.length = 32) (hp : ch.cursor - ch.absorbed ≤ 2 ^ 12) :
+    (hseed : seed.length = stateBytes) (hst : ch.state.length = stateBytes) (hp : ch.cursor - ch.absorbed ≤ 2 ^ 12) :
     Calls ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch) (2 ^ 12) := by
   have hv : Pi1.Sound.Code.batchVars shape ≤ 27 := by
     simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -78,18 +78,19 @@ theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput
     · rw [Pi1.Sound.Link.batchVars_bench8]; omega
   have h1 := (wcost_back shape hs seed publicInput hseed trace c1w fw c2 alphas beta c2com ch (2 ^ 12) hst hp).1
   refine calls_mono h1 ?_
-  have hb := blocks_le (32 + 2 ^ 12 + (192 * Pi1.Sound.Code.batchVars shape + 2968)) 12280 (by omega)
+  have hb := blocks_le (stateBytes + 2 ^ 12 + (192 * Pi1.Sound.Code.batchVars shape + 2968)) 12288
+    (by simp only [stateBytes]; omega)
   have := Nat.mul_le_mul (show Pi1.Sound.Code.batchVars shape + 2 ≤ 29 by omega) hb
   omega
 
-/-- **The seed's calls**: two Keccak-256s of at most `131` bytes. -/
+/-- **The seed's calls**: two SHAKE256s of at most `131` bytes. -/
 theorem seedCost_holds (shape : Shape) (hs : shape ∈ shapes) (programIv publicInput : Bytes) (f :
     Spec.LeanPcs.Commitment)
     (hiv : programIv.length = 32) (hpi : publicInput.length = 32) :
     Calls (seedOf Rpm.queryPermutation shape programIv publicInput f) 2 := by
   unfold seedOf contractIvWith seedWith
-  refine calls_bind_always (a := 1) (b := 1) (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _)
-    fun iv hiv' ↦ calls_mono (keccak256With_calls _) ?_
+  refine calls_bind_always (a := 1) (b := 1) (calls_mono (chainStateWith_calls _) ?_)
+    (always_chainStateWith_length _) fun iv hiv' ↦ calls_mono (chainStateWith_calls _) ?_
   · simp only [List.length_append, hiv, Pi1.Sound.Link.length_commitment_bytes, shapeBytes, List.length_map,
       List.length_cons, List.length_nil, heights_length hs]
     decide

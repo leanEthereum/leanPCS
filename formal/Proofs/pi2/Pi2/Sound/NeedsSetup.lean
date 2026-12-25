@@ -310,7 +310,7 @@ theorem setupBound_ge (fold : Fold) (Q : ℕ) :
 calls of the setups and the adversary but with probability `setupBound Q`. -/
 theorem needs_setup {fold : Fold} (hN : ∀ d ∈ deployments fold, ∀ pi1, (circuitAt d pi1).logN = foldLogN fold) :
     ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-      Budget adversary Q → Q < 2 ^ 157 →
+      Budget adversary Q → Q < 2 ^ 158 →
       Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (SetupNotExtracted d) ≤ setupBound Q := by
   intro d hd program adversary Q hb _
   have hsh : ∀ pi1, (circuitAt d pi1).setupShape = setupShape0 fold := fun pi1 ↦ setupShape_eq (hN d hd pi1)
@@ -328,7 +328,7 @@ theorem needs_setup {fold : Fold} (hN : ∀ d ∈ deployments fold, ∀ pi1, (ci
 /-- **`Needs.chain`'s statement**: the chain's challenges miss their bad sets but with probability `chainBound Q`. -/
 def NeedsChain (fold : Fold) (bad : BadSets) : Prop :=
   ∀ d ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
-    Budget adversary Q → Q < 2 ^ 157 →
+    Budget adversary Q → Q < 2 ^ 158 →
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
       chainBound Q
 

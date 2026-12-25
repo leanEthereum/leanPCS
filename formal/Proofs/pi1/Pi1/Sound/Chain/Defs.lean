@@ -11,8 +11,8 @@ public import LeanPcs.Sound.Extractor
 
 π1's verifier (`Spec.Pi1.KeccakChannel`) hashes, for each round `j`, its state (40 bytes) and the stream's bytes read
 since the last draw (round `j`'s **chunk**), and draws the round's challenges from the hash's rate; the next state is
-the rate's first 40 bytes (`stateOfA`); the first state is the hash of the **label** (`name ‖ iv ‖ public input`). A **chain
-specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if any (a shape, a root and an
+the rate's first 40 bytes (`stateOfA`); the first state is the hash of the **label** (`name ‖ iv ‖ public input`). A
+**chain specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if any (a shape, a root and an
 out-of-domain answer the chunk names), the values the round-by-round argument reads in it, and its challenges read
 off a rate answer; and the statement a label names.
 
