@@ -24,7 +24,6 @@ namespace Spec.LeanPcs
 
 @[expose] public section
 
-open Security.LeanPcs
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
 open Spec.Verifier.Compile
 

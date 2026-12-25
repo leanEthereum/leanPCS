@@ -26,7 +26,6 @@ namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
-open LeanPcs.Protocol.Compile
 open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
 variable {α : Type}
 

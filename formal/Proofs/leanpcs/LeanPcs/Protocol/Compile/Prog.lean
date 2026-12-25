@@ -53,7 +53,6 @@ namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
-open LeanPcs.Protocol.Compile
 open _root_.Spec.Field
 
 variable {α β γ : Type}
