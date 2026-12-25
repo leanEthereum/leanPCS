@@ -2,6 +2,7 @@ module
 
 public import Pi2.Circuit.Rounds
 public import LeanPcs.Protocol.Rpm.Lanes
+public import LeanPcs.RpmCalls
 public import Spec.Bytes
 public import Base.Keccak.Bits
 public import Pi2.Eval.Circuit.SpongeMath
