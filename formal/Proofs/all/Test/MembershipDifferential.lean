@@ -52,24 +52,25 @@ def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
 
 /-! ## The vectors' small circuits -/
 
-/-- `small14`: 256 inputs, XORs and χ's, `y = root = x`, `2^14` rows. -/
+/-- `small14`: 320 inputs `x`, XORs and χ's, `y` the first `24` bytes of `x`, `root = x`, `2^14` rows. -/
 def small14 : Circuit :=
   let build : BuildM (List Src) := do
-    let x ← (List.range 256).mapM fun _ ↦ Build.input
+    let x ← (List.range 320).mapM fun _ ↦ Build.input
     let mut acc := x.getD 0 .zero
-    for i in [1:256] do
+    for i in [1:320] do
       let bit := x.getD i .zero
-      acc ← if i % 3 = 0 then Build.chi acc bit (x.getD ((i * 7) % 256) .zero) else Build.xor acc bit
+      acc ← if i % 3 = 0 then Build.chi acc bit (x.getD ((i * 7) % 320) .zero) else Build.xor acc bit
     let _ ← Build.not acc
     return x
   let r := (build.run Builder.new).run
   finish 14 (publicWordWires r.1 r.1) r.2
 
-/-- `toy`: one Keccak-256 of a 64-byte block, `root = H(x ‖ x)`, `2^17` rows. -/
+/-- `toy`: one node of the tree, `root = h40("membership-node", x ‖ x)` (`x` 40 bytes), `y` the first `24` bytes of
+`x`, `2^17` rows. -/
 def toy : Circuit :=
   let build : BuildM (List Src × List Src) := do
-    let x ← (List.range 256).mapM fun _ ↦ Build.input
-    let digest ← Build.keccak256Block (x ++ x)
+    let x ← (List.range 320).mapM fun _ ↦ Build.input
+    let digest ← Build.shake320 (tagBlock nodeTag ++ x ++ x)
     return (x, digest)
   let r := (build.run Builder.new).run
   finish 17 (publicWordWires r.1.1 r.1.2) r.2
@@ -81,24 +82,25 @@ def circuitNamed : String → Option Circuit
   | "membership" => some (membership logRows)
   | _ => none
 
-/-- 32 bytes from their bits, a byte's low bit first (`bitsOf` inverted). -/
-def bytesOfBits (bits : List Bool) : Bytes :=
-  (List.range 32).map fun j ↦ (List.range 8).foldl
+/-- `n` bytes from their bits, a byte's low bit first (`bitsOfBytes` inverted). -/
+def bytesOfBits (n : Nat) (bits : List Bool) : Bytes :=
+  (List.range n).map fun j ↦ (List.range 8).foldl
     (fun acc k ↦ if bits.getD (8 * j + k) false then acc ||| ((1 : UInt8) <<< k.toUInt8) else acc) (0 : UInt8)
 
 /-- The witness whose free inputs are `inputs` (`membershipInputs` inverted): `x`'s 256 bits, then each level's
-sibling's 256 bits and its direction. -/
+sibling's 320 bits and its direction. -/
 def witnessOfInputs (inputs : List Bool) : Witness :=
-  let level (i : Nat) := inputs.drop (256 + 257 * i)
-  ⟨bytesOfBits inputs, (List.range depth).map fun i ↦ bytesOfBits (level i),
-    (List.range depth).foldl (fun acc i ↦ if (level i).getD 256 false then acc ||| (1 <<< i) else acc) 0⟩
+  let level (i : Nat) := inputs.drop (256 + 321 * i)
+  ⟨bytesOfBits 32 inputs, (List.range depth).map fun i ↦ bytesOfBits 40 (level i),
+    (List.range depth).foldl (fun acc i ↦ if (level i).getD 320 false then acc ||| (1 <<< i) else acc) 0⟩
 
-/-- The statement of an honest `Q` case: `small14`'s `y = root = x`, `toy`'s `root = H(x ‖ x)`, `membership`'s the
-statement of the witness its inputs spell (`secret.statement()`, an empty `piop_key`). -/
+/-- The statement of an honest `Q` case, `x` the first 40 bytes of the inputs: `small14`'s `y` the first 24 bytes of
+`x` and `root = x`, `toy`'s `y` likewise and `root = h40("membership-node", x ‖ x)`, `membership`'s the statement of
+the witness its inputs spell (`secret.statement()`, an empty `piop_key`). -/
 def statementNamed (name : String) (inputs : List Bool) (x : Bytes) : Statement :=
-  if name = "toy" then ⟨x, Spec.keccak256 (x ++ x), List.replicate 32 0⟩
+  if name = "toy" then ⟨x.take 24, pair x x, List.replicate 32 0⟩
   else if name = "membership" then (witnessOfInputs inputs).statementFor (List.replicate 32 0)
-  else ⟨x, x, List.replicate 32 0⟩
+  else ⟨x.take 24, x, List.replicate 32 0⟩
 
 /-! ## The lines -/
 
@@ -199,7 +201,7 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let at_ := 3 + nBytes
   let seed := hexBytes (t.getD at_ "")
   let key := hexBytes (t.getD (at_ + 1) "")
-  let st := statementNamed name inputs (inputBytes.take 32)
+  let st := statementNamed name inputs (inputBytes.take 40)
   let index := Index.of c
   let cells := c.cellsOf inputs
   let keyOk := Chacha.kdf seed (label (indexCommitment index) st) (cellsDigest cells) == key
