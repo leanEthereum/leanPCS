@@ -222,7 +222,7 @@ theorem pr_preA_le_of_start (start : OracleComp ESpec GoodStart) (Q : Nat)
   · exact absurd h hc
 
 /-- The calls before `s`: the first phase's, the index's commitment, `W`'s two attempts and `α`'s chain. -/
-def sCalls (Q : Nat) : Nat := Q + commitCalls + 2 ^ 33 + (labelCalls + 2)
+def sCalls (Q : Nat) : Nat := Q + indexCommitCalls + 2 ^ 33 + (labelBlocks + 2)
 
 /-- **`s` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
 `s` lies in a set `Bad α` (of uniform probability at most `δ` at every `α`) with probability at most
@@ -236,7 +236,7 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
   refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 98 := claimSmall _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   generalize paddingCount = n
@@ -258,8 +258,8 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
   have ha := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ (alphaE_cost _ _ _)) hcm za hza
   obtain ⟨hac, hst32⟩ := alphaRun_chain hza
   have hsz : Sized (sCalls Q) za.1.2 za.2 := ha.mono (by
-    have := blocks_label_le hst (indexComOf zi.1.1)
-    unfold sCalls commitCalls
+    have := blocks_label_le_two hst (indexComOf zi.1.1)
+    unfold sCalls
     omega)
   rw [hac]
   refine pr_tChal_le hsz _ hst32 _ _ (Bad za.1.1.1) (fun made sc σ' c' z hz he ↦ ?_) (hB _)
@@ -274,20 +274,16 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
 /-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^197` calls, at most
-`2^-117 + Q / 2^198` (`3 · 28 / 2^128` for the out-of-domain coordinates, `3 · 2^81 / 2^200` for the calls before). -/
+`85 / 2^128 + Q / 2^198` (`3 · 28 / 2^128` for the out-of-domain coordinates). -/
 theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) ≤
-      ENNReal.ofReal (1 / 2 ^ 117 + Q / 2 ^ 198) := by
+      ENNReal.ofReal (85 / 2 ^ 128 + Q / 2 ^ 198) := by
   have hh : tDataVars - 4 + Spec.Frame.logInvRate = 23 := rfl
   have hn : tDataVars = 26 := rfl
   rw [hh, hn]
-  have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
-    have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls LeanPcs.Zk.Calls.blocks
-      norm_num
-    exact_mod_cast this
-  have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 81 := by
-    unfold sCalls commitCalls
+  have hl : (labelBlocks : ℝ) ≤ 2 := by norm_num [labelBlocks]
+  have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 34 := by
+    unfold sCalls indexCommitCalls labelBlocks
     push_cast
     linarith
   generalize sCalls Q = N at hN
@@ -326,7 +322,7 @@ theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 197) :
         rw [← ENNReal.ofReal_add (t0 _) (d0 _), ← ENNReal.ofReal_add (t0 _) (d0 _),
           ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (t0 _),
           ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (add_nonneg (add_nonneg (t0 _) (d0 _)) (t0 _))]
-    _ ≤ ENNReal.ofReal (1 / 2 ^ 117 + Q / 2 ^ 198) := by
+    _ ≤ ENNReal.ofReal (85 / 2 ^ 128 + Q / 2 ^ 198) := by
         refine ENNReal.ofReal_le_ofReal ?_
         unfold attemptErrorTight
         push_cast
@@ -343,7 +339,7 @@ theorem one_le_sError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (sError Q
   have h : (1 : ℝ) ≤ Q / 2 ^ 197 := by rw [le_div_iff₀ (by positivity)]; linarith
   unfold sError
   push_cast
-  have : (0 : ℝ) ≤ 1 / 2 ^ 116 := by positivity
+  have : (0 : ℝ) ≤ 86 / 2 ^ 128 := by positivity
   linarith
 
 /-- **`s`'s bound for `FreshS`**: for a first phase of fewer than `2^197` calls, `commitBoundF` at `T`'s shape and a

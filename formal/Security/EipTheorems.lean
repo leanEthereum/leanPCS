@@ -25,7 +25,7 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
   /-- The honest frame is rejected with probability at most `Membership.completenessBound Q`. -/
   completeness : Membership.Completeness
   /-- One proof is simulated from the statement, the simulator answering every call of `π`, `π⁻¹`, within
-  `Membership.zkBound Q = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504` (123.9 bits), for
+  `Membership.zkBound Q = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504` (123.9 bits), for
   uniform coins. -/
   zeroKnowledge : Membership.ZeroKnowledge simulator
   /-- Likewise when the statement is chosen after calls of the permutation. -/

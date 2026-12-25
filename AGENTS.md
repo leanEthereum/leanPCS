@@ -181,7 +181,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   `T = Q + 2^30.65`, the game's calls with the index's honest opening: the PIOP's rounds `2^-152.70` a call, `s` the
   dominant round and each round's candidate lists a separate factor, [`docs/membership.md`](docs/membership.md) §4;
   the SHAKE256-320 transcript's state reuses `T²/2^319`; the frame's `h40` collision `T²/2^256` the limit, 152.7 bits
-  without it); completeness 159.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 +
+  without it); completeness 159.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
   (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
   for uniform coins. The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
   `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and

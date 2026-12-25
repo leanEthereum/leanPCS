@@ -21,7 +21,7 @@ Keccak-256 (`h40`) and SHAKE256-320 (the transcript, leanPCS's trees) call a cal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
-  `zkBound Q = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504`: 123.9 bits, the first term's
+  `zkBound Q = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504`: 123.9 bits, the first term's
   `17 / 2^128` a call the limit. For well-formed statements (`WellFormed`: a key of a PIOP contract with no
   `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
@@ -294,11 +294,12 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `17 / 2^128` a call, its calls' and the prover's
 `2^33` (a fresh answer whose challenge would be degenerate: in `K`, a label, near `sNear`; `docs/membership.md` §6.7),
-the calls' freshness at `2^-187`, the challenges drawn after the commitments (`2^-112`) and the capacity collisions:
-`17 (Q + 2^33) / 2^128 + (Q + 2^85) / 2^187 + 2^-112 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
+the challenges drawn after the commitments (`349 / 2^128`: the out-of-domain coordinates in `K`, `α`, `s`, `t`), an
+input guessed before it is asked (`2^-187` a call) and the capacity collisions:
+`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
 `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
-  17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + 2 ^ 85) / 2 ^ 187 + 1 / 2 ^ 112 +
+  17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + 349 / 2 ^ 128 + (Q : Rat) / 2 ^ 187 +
     ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504
 
 /-- **Zero knowledge, one proof**, for the simulator `simulator`: for every well-formed statement and witness in the

@@ -7,6 +7,7 @@ public import Pi1.Ids.RingSwitch.Flock
 public import Pi1.Ids.Batch.WMle
 public import Pi1.Sound.Link.Shapes
 public import Pi1.Sound.Code.Link
+public import Pi1.Ids.LeafChunks
 
 @[expose] public section
 
@@ -220,12 +221,6 @@ theorem ringInner_of (D : Dep) (hV : batchV D.shape ≤ 64) (hq : QfBlock D) : R
   exact Finset.sum_congr rfl fun k _ ↦ by rw [mleE_qf]
 
 /-! ## The batch's variables at the reference shapes -/
-
-theorem leafChunksOf_code (S : Shape) : leafChunksOf S = Pi1.Sound.Code.leafChunksOf S := by
-  unfold leafChunksOf heapRelationsE
-  dsimp only
-  rw [Pi1.Sound.Code.heapFold_snd, Pi1.Sound.Code.leafChunksOf_eq]
-  simp
 
 /-- **`batchV` is the code's `batchVars`.** -/
 theorem batchV_eq (S : Shape) : batchV S = batchVars S := by
