@@ -30,6 +30,9 @@ taskset -c 0-7 target/release/aggregate --threads 8 --repeat 5 membership.pcs b.
 BENCH=aggregate NDK=/path/to/android-ndk-r27c sh mobile/android/build.sh               # -> aggregate_base (Android)
 ```
 
+`bench.sh` does both for each benchmark, one statement a node, and reports the proof plus its aggregation as the EIP
+draft's prover time ([`docs/prover.md`](../../docs/prover.md)).
+
 Options: `--threads N` (0, the default: leanVM's count), `--repeat N` (warm proofs, 5), `--memory
 full|medium|low|auto` (`dispatch::TieredProver::set_memory`, `full` by default: the same proof, a lower peak, slower;
 [`crates/upstream/README.md`](../../crates/upstream/README.md)); `--low-memory` is `--memory low`, `--log-inv-rate R`

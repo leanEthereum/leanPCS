@@ -349,7 +349,8 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
   --nocapture                                                            # trace → π1 → π2, timed
 
 # the EIP draft's benchmarks: membership; recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas, leanVM at XMSS=8
-# signatures in D8t and S32 (writes the trace once, ends with the EIP's table; docs/prover.md)
+# signatures in D8t and S32; each proof, then its openings aggregated by mobile/aggregate (writes the trace once, ends
+# with the EIP's table, prover = proof + aggregation; docs/prover.md)
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
 
 # the soundness models
