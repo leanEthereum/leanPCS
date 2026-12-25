@@ -26,14 +26,12 @@ first rate answer in its bad set with probability at most `Q · κ / 2^1088 + Q�
 
 open Security
 
-open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
-  LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm
+open Spec.Verifier.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog Hfs simRun SimInv simInv_step exists_step_after log_prefix_simRun
   simRun_query_bind add_mul_pred_eq)
 

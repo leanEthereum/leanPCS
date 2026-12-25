@@ -106,7 +106,7 @@ fn write_lean_evm_graph() {
 
     // An honest proof, and calldata around it.
     let mut rng = StdRng::seed_from_u64(0x1ea4);
-    let piop = Address::with_last_byte(0x5c);
+    let piop = Address::new([0x5c; 20]);
     let secret = Secret {
         x: std::array::from_fn(|_| rng.next_u64() as u8),
         siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),

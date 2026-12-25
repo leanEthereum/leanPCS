@@ -465,6 +465,7 @@ fn compile_hashing(
                 digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
             }
             Node::Hash(s, from, to) if live[id] => {
+                leanvm_statement::transcript::assert_step_length((to - from) as usize);
                 let state = &digests[&s];
                 let mut message: Vec<Bit> = state.iter().map(|&v| Bit::V(v)).collect();
                 for i in from as usize..to as usize {

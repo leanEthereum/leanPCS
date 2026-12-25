@@ -34,7 +34,7 @@ public import Membership.Zk.Compose.Real.GapArith
   `RealClosePre` from that form's coupling with the masked prover (`UnifCoupling`) and the bad runs
   (`DeployedBad`): `realClosePre_of_unif`.
 * `Points.lean`: the layouts' points of the data points are the deployed prover's (`wPoint_eq`, `tPoint_eq`);
-  `toWords` read back (`toWords_toArray_of_size`).
+  `toWords` read back (`toWords_toArray_of_size`, in `Coupling/Deployed.lean`).
 * `Hides.lean`: the verifier's claim points hide the data off a small set of challenges (`hides_of_claimsAt`,
   `sNear`, `card_sNear_le`).
 * `Unif.lean`: `UnifCoupling` holds (`unifCoupling_holds`), so `RealClosePre` follows from `DeployedBad`

@@ -12,7 +12,7 @@ words, as
 * `toWords_wTable`, `toWords_tTable`: the table the honest prover commits (`toWords` of `wTable` or `tTable`, as in
   `Spec.Membership.proveCellsWith`), with the masks read from a uniform table, is the layout's `ZkLayout.table` of a
   `ZkLayout` that is `W`'s (`IsWLayout`) or `T`'s (`IsTLayout`) deployed layout: the deployed commitment of `W` or `T`
-  is the first attempt of `maskedCommitH`.
+  is the first attempt of `maskedCommitH`; `toWords_toArray`, `toWords_toArray_of_size`: `toWords` read back.
 -/
 
 @[expose] public section
@@ -62,6 +62,13 @@ theorem tMasksWith_liftCoins (mv : Nat) :
 /-- A vector is `toWords` of its array. -/
 theorem toWords_toArray {n : Nat} (v : Vector K (2 ^ n)) : toWords n v.toArray = v :=
   Vector.ext fun i hi ↦ by simp [toWords, Array.getD_eq_getD_getElem?]
+
+/-- **`toWords` read back**: the words of an array of `2^n` words are the array. -/
+theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (toWords n A).toArray = A := by
+  apply Array.ext
+  · simp [toWords, h]
+  · intro i _ h2
+    simp [toWords, Array.getD_eq_getD_getElem?, h2]
 
 /-- **`W`'s committed table is the layout's**: `toWords` of `wTable` of the data and the masks read from a uniform
 table is `ZkLayout.table` of `W`'s deployed layout. -/

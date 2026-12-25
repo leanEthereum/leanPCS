@@ -531,7 +531,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_two (hsel c st w h) _) 2))
     (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
 
-/-- The `T`-cut first phase's chain state is `32` bytes. -/
+/-- The `T`-cut first phase's chain state is `40` bytes. -/
 theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
     ∀ o ∈ support (preSn pre sel), o.2.length = 40 := by
   intro o ho

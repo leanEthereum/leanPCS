@@ -22,7 +22,7 @@ fn main() {
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
     let commitment = index.commitment();
-    let piop = Address::with_last_byte(0x5c);
+    let piop = Address::new([0x5c; 20]);
     let mut chain = Chain::default();
     chain.install(piop, &contract(LOG_ROWS, &commitment).code);
 
