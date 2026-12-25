@@ -21,6 +21,8 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Pi2.Complete.Alg (wWordsOf)
+open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
@@ -119,7 +121,7 @@ abbrev GW (x : B1) : Type := QCom d x.1 × (Unit × Chan) × Reduced × SCom d x
 def midW (x : B1) (wc : LeanPcs.Commitment) :
     ExceptT NOut Rpm.Comp (GW d x × Vector E (instOf d x.1).circuit.witnessShape.n) := do
   let r1 ← someOr ((midWQ Rpm.queryPermutation wc).run (chan0 x.2 (readsOf d x.1))).run (stopB d x.1 .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf (instOf d x.1).circuit)
+  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
@@ -231,7 +233,7 @@ def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp Compl
     (stopB d x.1 .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 x.2 (readsOf d x.1))).run
     (stopB d x.1 .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf (instOf d x.1).circuit)
+  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
@@ -369,7 +371,7 @@ abbrev GQ (_ : QPre d) : Type := (Unit × Chan) × Reduced × Bytes × Bytes
 /-- **Between `Q`'s commitment and its point**: `t` and the fold, the verifier, the setup's commitment, `W`'s and the
 setup's openings. -/
 def midQ (y : QPre d) (qc : LeanPcs.Commitment) :
-    ExceptT NOut Rpm.Comp (GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n) := do
+    ExceptT NOut Rpm.Comp (GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n) := do
   let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.1) (wOf d y.1) (claimOf y.1.2.1).bytes (readsOf d y.1)
     y.2.2.1.1 y.2.2.1.2 qc).run y.2.2.2).run (stopB d y.1 .commit)
   let reduced ← someOr ((instOf d y.1).verifyWith Rpm.queryPermutation (claimOf y.1.2.1).bytes r2.2.data)
@@ -383,13 +385,13 @@ def midQ (y : QPre d) (qc : LeanPcs.Commitment) :
   pure ((r2, reduced, pw, ps), Membership.toPoint _ reduced.quotient.1)
 
 /-- **After `Q`'s opening.** -/
-def restQ (y : QPre d) (_ : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n) (pq : Bytes) :
+def restQ (y : QPre d) (_ : QCom d y.1) (p : GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n) (pq : Bytes) :
     ExceptT NOut Rpm.Comp NOut :=
   kF d y.1 p.1.1 p.1.2.1 p.1.2.2.1 p.1.2.2.2 pq
 
 /-- **The staged experiment is `Q`'s opening game.** -/
 theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
+    expN d program adversary = openingGameD (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
       (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
       (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d) := by
   unfold expN openingGameD preQ preW
@@ -430,7 +432,7 @@ theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
     alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
 
-theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (qShapeOf (instOf d y.1).circuit).n)
+theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
   unfold restQ kF
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
@@ -480,7 +482,7 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
       Q + 2 ^ 35 := by
     simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
-  have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ qShapeOf (instOf d y.1).circuit)
+  have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
     (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d)
     (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.1)

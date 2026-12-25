@@ -30,7 +30,7 @@ open Security.Recursion (StreamCells deployments instanceAt programIv)
 /-! ## The words and the claims -/
 
 /-- The shape of `Q`'s commitment for a circuit (`stack_vars`), at leanPCS's rate. -/
-def quotientShape (c : Spec.Pi2.Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Spec.Frame.logInvRate⟩
+abbrev quotientShape (c : Spec.Pi2.Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Spec.Frame.logInvRate⟩
 
 /-- `W`'s words of an instance. -/
 abbrev WWords (inst : Instance) : Type := Vector K (2 ^ inst.circuit.witnessShape.n)

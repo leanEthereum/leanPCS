@@ -48,10 +48,6 @@ def givenMap (p : Plan) : Std.HashMap Nat Given := p.given.foldl (fun m (v, g) â
 def pullC (s : St) (ends : Std.HashMap Nat Nat) (q : Nat) : Nat :=
   if s.cell.getD q noneV == noneV then ends.getD q noneV else s.cell.getD q noneV
 
-/-- A creation position's final position. -/
-def fposC (s : St) (rows : Array Nat) (q : Nat) : Nat :=
-  rows.getD (q / 2 ^ s.logWidth) 0 * 2 ^ s.logWidth + q % 2 ^ s.logWidth
-
 /-- **The value a final position pulls**: its creation position's, none in a row made by no creation row. -/
 def pullF (s : St) (ends : Std.HashMap Nat Nat) (invRow : Array Nat) (k : Nat) : Nat :=
   let r := invRow.getD (k / 2 ^ s.logWidth) noneV
@@ -102,7 +98,7 @@ def producesOk (i : Nat) (P : Layout.Poly) (v : Nat) : Bool :=
   let w := 2 ^ s.logWidth
   let q := s.producer.getD v noneV
   v != noneV && decide (v < s.producer.size) && q != noneV && decide (q < s.rowRegion.size * w) &&
-    fposC s rows q == i && s.formulaAt q == .expr P &&
+    fposOf s rows q == i && s.formulaAt q == .expr P &&
     match given.get? v with
     | some g => givenIsBit g && P == Flow.sqPoly (i % w) && decide (i % w < 255) &&
         pullF s ends invRow (i / w * w + i % w) == v
@@ -151,7 +147,7 @@ def placedHere (u : Nat) : Bool :=
 
 /-- A value is produced where the flow says, by a slot producing it (`producesOk`). -/
 def producedHere (u : Nat) : Bool :=
-  let i := fposC p.state rows (p.state.producer.getD u noneV)
+  let i := fposOf p.state rows (p.state.producer.getD u noneV)
   F.producerOf u == i && F.producerOf u != noneV && decide (i < 2 ^ p.layout.logN) &&
     match formulaAt p.layout i with
     | .expr P => producesOk p rows invRow ends given i P u
