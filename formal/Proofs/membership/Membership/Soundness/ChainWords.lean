@@ -264,7 +264,8 @@ theorem mem_survOf (hl : ¬ FreshBad lateBad T) {x : Bytes} {d : Digest320} {k :
     · exact absurd (PcsUse.eq_of_born_same hb'.lt hb'.before (by rw [hb'.after]; simp) hb.before
         (by rw [hb.after]; simp)) (oodMsg_ne _ _ _ _)
   -- the reading `Wd`: the word the extractor read, a reading at every later step and at every earlier coordinate's
-  obtain ⟨Wd, hWtc, hlate, hearly, htarget⟩ : ∃ Wd : Spec.Prover.Word, LeanPcs.wordUnder (answersOf (T.take tc)) sh r = Wd ∧
+  obtain ⟨Wd, hWtc, hlate, hearly, htarget⟩ : ∃ Wd : Spec.Prover.Word,
+      LeanPcs.wordUnder (answersOf (T.take tc)) sh r = Wd ∧
       (∀ s, j ≤ s → s ≤ T.length → Wd ∈ readings sh (LeanPcs.pcsEvaluations (T.take s)) r) ∧
       (∀ s b d', s < j → b < sh.n → Born T (oodMsg sh.n r b) d' s →
         Wd ∈ readings sh (LeanPcs.pcsEvaluations (T.take s)) r) ∧

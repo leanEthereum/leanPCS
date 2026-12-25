@@ -161,8 +161,8 @@ def badR : Nat := 1
 def chainCount : Nat := badAlpha * listW + badS * (listW * listT) + badT * (listW * listT) + badR * (listW * listT)
 
 /-- **The out-of-domain events' coordinates a call**: two candidates of one of two readings, at `W`'s or `T`'s shape,
-made to agree (`2 · 2 · C(86, 2)`, `C(86, 2) = 3655`); a candidate made to fit late, paid once for each commitment named at each of the
-two shapes and each of its `28` coordinates (`2 · 2 · 86 · 28`). -/
+made to agree (`2 · 2 · C(86, 2)`, `C(86, 2) = 3655`); a candidate made to fit late, paid once for each commitment
+named at each of the two shapes and each of its `28` coordinates (`2 · 2 · 86 · 28`). -/
 def oodCount : Nat := 4 * 3655 + 2 * (2 * 86 * 28)
 
 /-- **The chain**: each call's answer is a challenge in its round's bad set, or a coordinate in an out-of-domain

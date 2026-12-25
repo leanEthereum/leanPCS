@@ -70,7 +70,8 @@ noncomputable def potSum (Lw : ℕ) (xs keys : List Bytes) : ℕ :=
 noncomputable def latePot (Lw : ℕ) (keys : List Bytes) : ℕ := potSum Lw keys keys
 
 theorem latePot_cons (Lw : ℕ) (m : Bytes) (keys : List Bytes) :
-    latePot Lw (m :: keys) = (memShapes.map fun sh ↦ Lw * unknownAt m sh (m :: keys)).sum + potSum Lw keys (m :: keys) := by
+    latePot Lw (m :: keys) =
+      (memShapes.map fun sh ↦ Lw * unknownAt m sh (m :: keys)).sum + potSum Lw keys (m :: keys) := by
   simp only [latePot, potSum, List.map_cons, List.sum_cons]
 
 /-! ## The count -/
