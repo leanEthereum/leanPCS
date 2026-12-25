@@ -64,11 +64,11 @@ theorem mem_relsAt (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals :
   simp only [Array.mem_toList_iff, Array.mem_push]
   cases c
   · obtain ⟨r, hr, hc⟩ := mainRelsE_c1 D.shape (publicWords s.1) (squaresE (ch.getD 0 0) 4)
-      (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (wOf D.shape t) vals
+      (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (digitsAt D.shape t) vals
     exact ⟨r, Or.inl ((heapRelationsE_mem _ _ _ _ _ _ _).1 _ hr), hc⟩
   · exact ⟨_, Or.inl (heapRelationsE_mem _ _ _ _ _ _ _).2, rfl⟩
   · obtain ⟨r, hr, hc⟩ := mainRelsE_setup D.shape (publicWords s.1) (squaresE (ch.getD 0 0) 4)
-      (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (wOf D.shape t) vals
+      (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (digitsAt D.shape t) vals
     exact ⟨r, Or.inl ((heapRelationsE_mem _ _ _ _ _ _ _).1 _ hr), hc⟩
 
 /-- **`allCommitted`**: `combineE` returns a claim on every commitment. -/

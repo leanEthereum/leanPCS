@@ -59,7 +59,7 @@ theorem quotientTerms_eval' (st : Stacks) (column : Nat → Column) (sizes : Lis
     (scale : E) (q : Nat → E) (hd : Desc sizes) (hn : ∀ e ∈ sizes, e < n) (hN : ∀ e ∈ sizes, e ≤ N)
     (hs : (sizes.map (2 ^ ·)).sum ≤ 2 ^ N) (hz : ∀ a, (sizes.map (2 ^ ·)).sum ≤ a → q a = 0)
     (hread : ∀ i < sizes.length, termValue st (term (column i) ((digitsE t n).take (sizes.getD i 0)) 1) =
-      (nov 0 (sizes.getD i 0) (fun a ↦ q (pre sizes i + a))).eval t) :
+      (nov 0 (sizes.getD i 0) (fun a ↦ q (Quot.S sizes i + a))).eval t) :
     ((quotientTermsE column sizes (digitsE t n) scale).map (termValue st)).sum = scale * (nov 0 N q).eval t := by
   rw [quotientTerms_sum st column sizes _ scale _ hread,
     chunkValues_eval t sizes q 0 scale hn _ fun i hi ↦ by rw [Nat.zero_add],

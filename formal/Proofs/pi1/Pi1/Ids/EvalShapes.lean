@@ -31,25 +31,25 @@ open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.S
 
 set_option maxRecDepth 100000 in
 theorem mainShape_reference : MainShape Data.reference := by
-  refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold nD) <;> rw [heap_reference] <;> decide +kernel
+  refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold digitCount) <;> rw [heap_reference] <;> decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem mainShape_bench8 : MainShape Data.bench8 := by
-  refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold nD) <;> rw [heap_bench8] <;> decide +kernel
+  refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold digitCount) <;> rw [heap_bench8] <;> decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem heapOK_reference : HeapOK Data.reference := by
   refine ⟨?_, ?_, ?_⟩
   · rw [heap_reference]; decide +kernel
-  · unfold nD; rw [heap_reference]; decide +kernel
-  · unfold nD; rw [heap_reference, constraintCount_reference]; decide +kernel
+  · unfold digitCount; rw [heap_reference]; decide +kernel
+  · unfold digitCount; rw [heap_reference, constraintCount_reference]; decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem heapOK_bench8 : HeapOK Data.bench8 := by
   refine ⟨?_, ?_, ?_⟩
   · rw [heap_bench8]; decide +kernel
-  · unfold nD; rw [heap_bench8]; decide +kernel
-  · unfold nD; rw [heap_bench8, constraintCount_bench8]; decide +kernel
+  · unfold digitCount; rw [heap_bench8]; decide +kernel
+  · unfold digitCount; rw [heap_bench8, constraintCount_bench8]; decide +kernel
 
 /-- **The shape's facts at the reference shapes.** -/
 theorem evalShape_of (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) : EvalShape D := by

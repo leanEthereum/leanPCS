@@ -30,20 +30,16 @@ namespace Pi1.Hazard
 
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
-/-- **A layout of a commitment** among the stacks' layouts (`batch`'s). -/
-def layoutAt (layouts : List (Commitment × StackLayout)) (c : Commitment) : StackLayout :=
-  ((layouts.find? (·.1 == c)).map (·.2)).getD default
-
 /-- **A column's variables** in its commitment's layout (`weightPart`'s). -/
 def colVars (layouts : List (Commitment × StackLayout)) (col : Column) : Nat :=
-  (((layoutAt layouts col.commitment).limbs col).head?.map (·.2.1)).getD 0
+  (((Sound.Code.layoutOf layouts col.commitment).limbs col).head?.map (·.2.1)).getD 0
 
 /-- **The relations at `t` are safe to merge by node**: each relation's kind (`Pi1.Ids.Kind`, at the digits
-`wOf shape t`, `y(t)` and Flock's point `fp`); each term on its relation's commitment; each term but a slot at a point
+`digitsAt shape t`, `y(t)` and Flock's point `fp`); each term on its relation's commitment; each term but a slot at a point
 at least as long as its column's variables. -/
 def MergeSafe (shape : Shape) (layouts : List (Commitment × StackLayout)) (t : E) (fp : List E)
     (rels : List (Relation E)) : Prop :=
-  (∀ r ∈ rels, Pi1.Ids.Kind (Pi1.Ids.wOf shape t) (Pi1.Ids.yOf shape t) fp r) ∧
+  (∀ r ∈ rels, Pi1.Ids.Kind (Pi1.Sound.Code.digitsAt shape t) (Pi1.Ids.yOf shape t) fp r) ∧
     ∀ r ∈ rels, ∀ tm ∈ r.terms, tm.column.commitment = r.commitment ∧
       ((∀ j, tm.column ≠ .qflockSlot j) → colVars layouts tm.column ≤ tm.point.length)
 

@@ -9,13 +9,13 @@ import Base.Facts
 # The leaf quotients: shared facts
 
 A leaf quotient's numerator is a polynomial in the heap block's polynomial `R` (`blockPoly`: the novel coefficients of
-the heap's `2^r` values at the block's positions) and in columns' polynomials (`memPoly`, a `K` column's over `E`):
+the heap's `2^r` values at the block's positions) and in columns' polynomials (`novK`, a `K` column's over `E`):
 
 * `ofK_valuesOnK`: `valuesOnK`'s entries are the column polynomial's values at `ω_(first + i)`;
 * `blockPoly_eval`: `R(ω_i)` is the heap's value at the block's position `i`; `blockPoly_valuesOnE`: `valuesOnE`'s
   entries are `R`'s values;
-* `memPoly_novelK`: a column of `novelK`'s coefficients takes its values on `V_m`;
-* the degrees (`natDegree_memPoly_lt`, `natDegree_C_mul_lt`, `natDegree_blockPoly_lt`).
+* `novK_novelK`: a column of `novelK`'s coefficients takes its values on `V_m`;
+* the degrees (`natDegree_C_mul_lt`, `natDegree_blockPoly_lt`).
 -/
 
 @[expose] public section
@@ -25,22 +25,19 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree natDegree_novK novE novK novK_eval_ofK)
 open Base.Novel (getD_ofFn)
 
 /-- **`valuesOnK`'s entries** as the column polynomial's over `E`. -/
 theorem ofK_valuesOnK {m : ℕ} (hm : m ≤ basisSize) (c : Array K) (hc : c.size = 2 ^ m) {first p : ℕ}
     (hdiv : 2 ^ p ∣ first) (hlt : first + 2 ^ p ≤ 2 ^ basisSize) {i : ℕ} (hi : i < 2 ^ p) :
-    ofK ((valuesOnK m c first p).getD i 0) = (memPoly m c).eval (ofK (point (first + i))) := by
-  rw [memPoly_eval, valuesOnK_getD hm c hc hdiv hlt hi]
-
-/-- `memPoly m c` has degree below `2^m`. -/
-theorem natDegree_memPoly_lt (m : ℕ) (c : Array K) : (memPoly m c).natDegree < 2 ^ m := natDegree_nov_lt _ _
+    ofK ((valuesOnK m c first p).getD i 0) = (novK m c).eval (ofK (point (first + i))) := by
+  rw [novK_eval_ofK, valuesOnK_getD hm c hc hdiv hlt hi]
 
 /-- **A column of `novelK`'s coefficients takes its values** on `V_m`. -/
-theorem memPoly_novelK {m : ℕ} (hm : m ≤ basisSize) (values : Array K) {j : ℕ} (hj : j < 2 ^ m) :
-    (memPoly m (novelK m values)).eval (ofK (point j)) = ofK (values.getD j 0) := by
-  rw [memPoly_eval, novelK_eval hm values hj]
+theorem novK_novelK {m : ℕ} (hm : m ≤ basisSize) (values : Array K) {j : ℕ} (hj : j < 2 ^ m) :
+    (novK m (novelK m values)).eval (ofK (point j)) = ofK (values.getD j 0) := by
+  rw [novK_eval_ofK, novelK_eval hm values hj]
 
 /-- Multiplying by a constant keeps the degree bound. -/
 theorem natDegree_C_mul_lt {a : E} {P : E[X]} {n : ℕ} (h : P.natDegree < n) : (C a * P).natDegree < n :=
@@ -51,7 +48,7 @@ theorem natDegree_C_lt (a : E) {n : ℕ} (hn : 0 < n) : (C a).natDegree < n := b
 
 /-- **The heap block's polynomial**: the novel coefficients of the heap's `2^r` values from `pos` on. -/
 noncomputable def blockPoly (r : ℕ) (heap : Array E) (pos : ℕ) : E[X] :=
-  heapPoly r (coefficientsE r 0 (heap.extract pos (pos + 2 ^ r)))
+  novE r (coefficientsE r 0 (heap.extract pos (pos + 2 ^ r)))
 
 theorem size_extract_block {r : ℕ} {heap : Array E} {pos : ℕ} (h : pos + 2 ^ r ≤ heap.size) :
     (heap.extract pos (pos + 2 ^ r)).size = 2 ^ r := by
@@ -64,7 +61,7 @@ theorem natDegree_blockPoly_lt (r : ℕ) (heap : Array E) (pos : ℕ) : (blockPo
 /-- **`R(ω_i)` is the heap's value at the block's position `i`.** -/
 theorem blockPoly_eval {r : ℕ} (hr : r ≤ basisSize) {heap : Array E} {pos : ℕ} (h : pos + 2 ^ r ≤ heap.size) {i : ℕ}
     (hi : i < 2 ^ r) : (blockPoly r heap pos).eval (ofK (point i)) = heap.getD (pos + i) 0 := by
-  unfold blockPoly heapPoly
+  unfold blockPoly novE
   have := nov_coefficientsE hr 0 _ (size_extract_block h) hi
   rw [zero_add] at this
   rw [this, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_extract,

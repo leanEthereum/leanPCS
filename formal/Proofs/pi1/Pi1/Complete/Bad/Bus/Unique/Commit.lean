@@ -56,9 +56,9 @@ theorem commit_unique {E : PermutationEdges KeccakState} {shape : LeanPcs.Shape}
   set height := levelHeight shape.n first.whir
   have hheight : height = shape.n - laneBits + shape.logInvRate := by
     simp only [height, levelHeight, hfold, hrate]
-  have hroot : (Id.run (LeanPcs.Prover.buildTreeM (pureP (gOf E)) height
+  have hroot : (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
       (LeanVM.Prover.stackWordFast shape.n shape.logInvRate w.toArray))).root =
-      (Id.run (LeanPcs.Prover.buildTreeM (pureP (gOf E)) height
+      (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height
         (LeanVM.Prover.stackWordFast shape.n shape.logInvRate w'.toArray))).root := hr
   rcases tree_unique height _ _ (fun x _ ↦ by rw [LeanPcs.Zk.Calls.stackWordFast_length,
       LeanPcs.Zk.Calls.stackWordFast_length])

@@ -129,7 +129,7 @@ theorem merged_y (hκ : 1 ≤ D.κ) (hz : (zb D fd).eval t ≠ 0) (hy : IsPt D s
       have h1 := hpre.length_le
       rw [List.length_take] at h1
       omega
-    rw [take_getD _ hk1, wOf_getD _ _ (by unfold nD; omega), eval_digitP] at hy0
+    rw [take_getD _ hk1, digitsAt_getD _ _ (by unfold digitCount; omega), eval_digitP] at hy0
     simp only [Function.iterate_zero, id] at hy0
     rw [hy0, CharTwo.add_self_eq_zero, zero_mul] at hzt
     exact hz hzt

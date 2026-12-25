@@ -10,7 +10,7 @@ public import Security.Pi1
 /-!
 # `Q_W` on the placed trace
 
-The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`colsOfT`), counters' inverses (`invOfT`) and
+The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`honestColumns`), counters' inverses (`invOfT`) and
 `q_flock`'s words: each table's numerator is `Q · w_r` with the part's coefficients (**`honest_part_exact`**, from
 `TraceFacts`: `JUMP`'s constraints, the counters nonzero, the lanes the `q_flock` words), the public part's too, and
 `Q_W` the sum of the parts holds and fits `constraintCount` (**`constraint_exact`**).
@@ -159,10 +159,6 @@ theorem partOf_count (shape : Spec.Pi1.Shape) (gamma p : E) (table : Spec.Keccak
       refine ⟨by omega, by omega⟩
 
 /-! ## `c2Of`'s columns and the rows' facts -/
-
-/-- `c2Of`'s novel columns of table `t` (`tableNovel.getD t`). -/
-def colsOfT (trace : Trace) (t : ℕ) : Array (Array K) :=
-  (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))
 
 /-- The counters' inverses on table `t`'s rows (`c2Of`'s `inverses`, as values). -/
 def invValsOf (trace : Trace) (t : ℕ) : Array K :=
@@ -333,15 +329,15 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
     (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24) (gamma p : E)
     {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) :
     ∃ q : ℕ → E, (∀ a, (partOf trace.shape gamma table p).count ≤ a → q a = 0) ∧
-      numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+      numPart (honestColumns trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
         nov 0 Spec.Membership.basisSize q * digitPoly (trace.shape.heights.getD table.opcode 0) ∧
-      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+      (constraintPartQuotient (partOf trace.shape gamma table p) (honestColumns trace table.opcode)
         (invOfT trace table.opcode) (qflockOf trace)).novel =
           Array.ofFn (n := T (prefixSizes (partOf trace.shape gamma table p).count
             ((partOf trace.shape gamma table p).r - 2))) (fun a ↦ q a.val) ∧
-      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+      (constraintPartQuotient (partOf trace.shape gamma table p) (honestColumns trace table.opcode)
         (invOfT trace table.opcode) (qflockOf trace)).holds = true ∧
-      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+      (constraintPartQuotient (partOf trace.shape gamma table p) (honestColumns trace table.opcode)
         (invOfT trace table.opcode) (qflockOf trace)).fits = true := by
   have hpt : (partOf trace.shape gamma table p).t = table.opcode := partOf_t _ _ _ _
   have hpr : (partOf trace.shape gamma table p).r = trace.shape.heights.getD table.opcode 0 := partOf_r _ _ _ _
@@ -349,7 +345,7 @@ theorem honest_part_exact {trace : Trace} {program : Spec.KeccakVm.Program} {pub
   have hc := partOf_count_add_pow_le trace.shape gamma p ht hsm
   obtain ⟨hC, hJ, hS, -⟩ := partOf_count trace.shape gamma p table
   rw [← hpr] at hC hJ hS hsm ⊢
-  have hcols : colsOfT trace table.opcode =
+  have hcols : honestColumns trace table.opcode =
       (trace.tables.getD table.opcode #[]).map (novelK (partOf trace.shape gamma table p).r) := by rw [hpr]; rfl
   have hinvT : invOfT trace table.opcode =
       novelK (partOf trace.shape gamma table p).r (invValsOf trace table.opcode) := by rw [hpr]; rfl
@@ -403,7 +399,7 @@ theorem getD_of_ofFn {Tv count : ℕ} {q : ℕ → E} (hq : ∀ a, count ≤ a �
 
 /-- **A part's quotient's coefficients** at `c2Of`'s arguments (zero past them). -/
 noncomputable def quoOfT (trace : Trace) (part : ConstraintPart) (a : ℕ) : E :=
-  (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).novel.getD a 0
+  (constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace)).novel.getD a 0
 
 /-- The table's term of `constraintCount`. -/
 def countTerm (shape : Spec.Pi1.Shape) (t : Spec.KeccakVm.Table) : ℕ :=
@@ -502,12 +498,12 @@ theorem honest_part_quo {trace : Trace} {program : Spec.KeccakVm.Program} {publi
     (hok : coordOK (trace.shape.heights.getD Spec.KeccakVm.opSha3 0) = true)
     (hsmall : ∀ t < Spec.KeccakVm.nTables, trace.shape.heights.getD t 0 ≤ 24) (gamma p : E)
     {table : Spec.KeccakVm.Table} (ht : table ∈ Spec.KeccakVm.tables) :
-    numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+    numPart (honestColumns trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
         nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
           digitPoly (trace.shape.heights.getD table.opcode 0) ∧
-      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+      (constraintPartQuotient (partOf trace.shape gamma table p) (honestColumns trace table.opcode)
         (invOfT trace table.opcode) (qflockOf trace)).holds = true ∧
-      (constraintPartQuotient (partOf trace.shape gamma table p) (colsOfT trace table.opcode)
+      (constraintPartQuotient (partOf trace.shape gamma table p) (honestColumns trace table.opcode)
         (invOfT trace table.opcode) (qflockOf trace)).fits = true := by
   obtain ⟨q, hq, hnum, hnov, hh, hf⟩ := honest_part_exact hF hok hsmall gamma p ht
   refine ⟨?_, hh, hf⟩
@@ -545,9 +541,9 @@ abbrev QuotientsExact (trace : Trace) (gamma : E) : Prop :=
   let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
   let qp := fun a ↦ publicPart.novel.getD a 0
   let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
-    constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
+    constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace)
   (∀ table ∈ Spec.KeccakVm.tables, ∀ p,
-    numPart (colsOfT trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
+    numPart (honestColumns trace) (invOfT trace) (qflockOf trace) (partOf trace.shape gamma table p) =
       nov 0 Spec.Membership.basisSize (quoOfT trace (partOf trace.shape gamma table p)) *
         digitPoly (trace.shape.heights.getD table.opcode 0)) ∧
     pubNum lm (memory.take 3) (constraintParts trace.shape gamma).2 lines =
@@ -578,8 +574,8 @@ theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publ
     rw [hnov0, getD_of_ofFn hq0 hcT]
   -- The parts' facts.
   have hpart : ∀ part ∈ (constraintParts trace.shape gamma).1,
-      (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).holds = true ∧
-      (constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)).fits = true ∧
+      (constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace)).holds = true ∧
+      (constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace)).fits = true ∧
       part.count ≤ Spec.Pi1.constraintCount trace.shape := by
     intro part hp
     obtain ⟨table, ht, p', rfl⟩ := mem_constraintParts hp
@@ -604,13 +600,6 @@ theorem constraint_exact {trace : Trace} {program : Spec.KeccakVm.Program} {publ
     rfl
 
 /-! ## `c2Of`'s arrays -/
-
-/-- `c2Of`'s `tableNovel` at table `t` is `colsOfT`. -/
-theorem tableNovel_getD (trace : Trace) {t : ℕ} (ht : t < Spec.KeccakVm.nTables) :
-    ((Array.range Spec.KeccakVm.nTables).map fun t ↦
-      (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))).getD t #[] = colsOfT trace t := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, ite_eq_left ht]
-  rfl
 
 /-- `c2Of`'s `inverses` at table `t` is `invOfT`. -/
 theorem inverses_getD (trace : Trace) {t : ℕ} (ht : t < Spec.KeccakVm.nTables) :
@@ -665,9 +654,6 @@ end
 
 /-- info: 'Pi1.Complete.Core.QuotHonest.partOf_count_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.partOf_count_le
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.tableNovel_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.tableNovel_getD
 
 /-- info: 'Pi1.Complete.Core.QuotHonest.inverses_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.inverses_getD

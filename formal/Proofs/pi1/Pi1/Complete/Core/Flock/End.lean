@@ -51,22 +51,22 @@ theorem flockComplete_of (hq : QflockSize) (hZ : ZcInitHolds) (hL : LinInitHolds
   have hκ : 3 ≤ sha3H trace := by have := sha3H_ge trace hv; omega
   obtain ⟨point, slices, hrun, hw, hpre, -⟩ := flock_complete g (sha3H trace) hκ eqFirst (qflockOf trace)
     (hq trace hv) (hZ trace eqFirst hv) (hL trace hv) termEqL_holds hc
-    (S := (wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c).2.stream.toList)
+    (S := (wrun (flockProve (permOf g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c).2.stream.toList)
     (List.prefix_refl _) #[]
   obtain ⟨B, hB⟩ := hpre
   refine ⟨point, slices, _, B, [0], ?_, hw, hB.symm, by simp, fun rest Z ↦ ?_⟩
-  · show (pure (wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c) : Id _) = _
+  · show (pure (wrun (flockProve (permOf g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c) : Id _) = _
     rw [← hrun]
   · obtain ⟨point', slices', hrun', -, -, hv'⟩ := flock_complete g (sha3H trace) hκ eqFirst (qflockOf trace)
       (hq trace hv) (hZ trace eqFirst hv) (hL trace hv) termEqL_holds hc
-      (S := (wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c).2.stream.toList
+      (S := (wrun (flockProve (permOf g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace)) c).2.stream.toList
         ++ rest) (List.prefix_append _ _) Z
     rw [hrun] at hrun'
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hrun')
     show vrun g (verifyWalked (keccakR1csLogSize + sha3H trace) skip eqFirst) (R c (B ++ rest) Z) =
-      (.ok (point, slices), R (wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace))
+      (.ok (point, slices), R (wrun (flockProve (permOf g) (keccakR1csLogSize + sha3H trace) eqFirst (qflockOf trace))
         c).2 rest (Z ++ [(0 : E)].toArray))
-    have hR : R c (B ++ rest) Z = c.on ((wrun (flockProve (pg g) (keccakR1csLogSize + sha3H trace) eqFirst
+    have hR : R c (B ++ rest) Z = c.on ((wrun (flockProve (permOf g) (keccakR1csLogSize + sha3H trace) eqFirst
         (qflockOf trace)) c).2.stream.toList ++ rest) Z := by
       rw [R, ← hB, List.append_assoc]
     rw [hR, hv']

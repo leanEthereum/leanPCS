@@ -15,7 +15,7 @@ comes from (their use: `Pi1.Complete.Final`):
 * **`BusBound bind Col`**: the honest bus draw's `[c, β]` are the first two challenges of an edge's output whose input
   is the block of a `120`-byte message, and the older edges bind it at the deployment to a trace with the honest
   trace's degenerate `β`s (`bind`), unless the edges hold a collision (`SomeBad (Col deployment)`);
-* **`PulledSmall`**: the honest trace has fewer than `2^30` pulled tuples, and `tDigits ≤ 26`, at the deployed
+* **`PulledSmall`**: the honest trace has fewer than `2^30` pulled tuples, and `digitCount ≤ 26`, at the deployed
   shapes.
 
 A bad edge's count may grow with the edges (`SparseLen (Col d) (· * k)`), so its charge is quadratic: `badBoundCol k Q =
@@ -57,9 +57,9 @@ def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes 
             betaPairs trace' deployment.program = betaPairs trace deployment.program) ∧
           chalsOfState 2 y = [bus.getD 0 0, bus.getD 1 0]
 
-/-- **The honest trace is small** at the deployed shapes: fewer than `2^30` pulled tuples, and `tDigits ≤ 26`. -/
+/-- **The honest trace is small** at the deployed shapes: fewer than `2^30` pulled tuples, and `digitCount ≤ 26`. -/
 def PulledSmall : Prop :=
-  ∀ deployment : Deployment, deployment.shape ∈ shapes → Core.tDigits deployment.shape ≤ 26 ∧
+  ∀ deployment : Deployment, deployment.shape ∈ shapes → Sound.Code.digitCount deployment.shape ≤ 26 ∧
     ∀ choice : CompletenessChoice, choice.Valid deployment → ∀ trace, traceAt deployment choice = some trace →
       (Core.pulledTuples trace deployment.program).length + 1 ≤ 2 ^ 30
 

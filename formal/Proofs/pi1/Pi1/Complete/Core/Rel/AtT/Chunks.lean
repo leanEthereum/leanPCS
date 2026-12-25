@@ -28,9 +28,6 @@ open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
 
 /-! ## The chunks' decomposition -/
 
-/-- `S_c`: the coefficients before chunk `c`. -/
-def pre (sizes : List ℕ) (c : ℕ) : ℕ := ((sizes.take c).map (2 ^ ·)).sum
-
 /-- The chunks' polynomial `Σ_c (Π_(c' < c) w_(e_c')) · nov 0 e_c (f (S_c + ·))`. -/
 noncomputable def chunksPoly : List ℕ → (ℕ → E) → E[X]
   | [], _ => 0
@@ -86,12 +83,12 @@ theorem quotientTerms_sum (st : Stacks) (column : ℕ → Column) (sizes : List 
 /-- At the digits of `t`, the chunks' values with chunk `c` the novel polynomial of `f` from `S_c` are the chunks'
 polynomial at `t`. -/
 theorem chunkValues_eval (t : E) {n : ℕ} : ∀ (L : List ℕ) (f : ℕ → E) (k : ℕ) (s : E), (∀ e ∈ L, e < n) →
-    ∀ val : ℕ → E, (∀ i < L.length, val (k + i) = (nov 0 (L.getD i 0) (fun a ↦ f (pre L i + a))).eval t) →
+    ∀ val : ℕ → E, (∀ i < L.length, val (k + i) = (nov 0 (L.getD i 0) (fun a ↦ f (Quot.S L i + a))).eval t) →
     chunkValues (digitsE t n) val L k s = s * chunksAt L f t
   | [], _, _, _, _, _, _ => by simp [chunkValues, chunksAt]
   | e :: rest, f, k, s, hb, val, hval => by
     have h0 := hval 0 (by simp)
-    simp only [Nat.add_zero, List.getD_cons_zero, pre, List.take_zero, List.map_nil, List.sum_nil,
+    simp only [Nat.add_zero, List.getD_cons_zero, Quot.S, List.take_zero, List.map_nil, List.sum_nil,
       Nat.zero_add] at h0
     rw [chunkValues, chunksAt, h0, getElem!_digitsE t (hb e (by simp)),
       chunkValues_eval t rest (fun a ↦ f (2 ^ e + a)) (k + 1) _ (fun x hx ↦ hb x (by simp [hx])) val
@@ -99,7 +96,7 @@ theorem chunkValues_eval (t : E) {n : ℕ} : ∀ (L : List ℕ) (f : ℕ → E) 
           have := hval (i + 1) (by simp; omega)
           rw [show k + (i + 1) = k + 1 + i by omega] at this
           rw [this]
-          simp only [List.getD_cons_succ, pre, List.take_succ_cons, List.map_cons, List.sum_cons]
+          simp only [List.getD_cons_succ, Quot.S, List.take_succ_cons, List.map_cons, List.sum_cons]
           congr 2; funext a; rw [Nat.add_assoc]]
     ring
 

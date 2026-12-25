@@ -141,11 +141,6 @@ def CoreAccepts (Bad : (KeccakState → KeccakState) → Deployment → Complete
 
 /-! ## The experiment, split -/
 
-/-- The setup's commitment over the random permutation. -/
-def setupC (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation (setupShape deployment.shape)
-    (setupWords deployment.program deployment.shape)
-
 /-- What the experiment does after the setup's commitment. -/
 def afterSetup (deployment : Deployment) (adversary : CompletenessAdversary) : Option LeanPcs.Commitment →
     Rpm.Comp IOut
@@ -154,9 +149,9 @@ def afterSetup (deployment : Deployment) (adversary : CompletenessAdversary) : O
 
 /-- **The staged experiment, split**: the setup's commitment, then the adversary's choice and the honest tail. -/
 theorem expI_eq (deployment : Deployment) (adversary : CompletenessAdversary) :
-    expI deployment adversary = setupC deployment >>= afterSetup deployment adversary := by
-  have h : setupC deployment = Prod.fst <$> setup deployment := by
-    unfold setupC setup Security.Frame.honestCommitment
+    expI deployment adversary = Sound.setupC deployment >>= afterSetup deployment adversary := by
+  have h : Sound.setupC deployment = Prod.fst <$> setup deployment := by
+    unfold Sound.setupC setup Security.Frame.honestCommitment
     rw [PcsUse.fst_recorded]
   rw [h, bind_map_left]
   unfold expI expS stage0
@@ -178,9 +173,9 @@ def setupF (deployment : Deployment) : FComp (Option LeanPcs.Commitment) :=
   (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF (setupShape deployment.shape)
     (setupWords deployment.program deployment.shape)
 
-/-- `embed` of `setupF` is `setupC`. -/
-theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = setupC deployment := by
-  unfold setupF setupC
+/-- `embed` of `setupF` is `Sound.setupC`. -/
+theorem embed_setupF (deployment : Deployment) : embed (setupF deployment) = Sound.setupC deployment := by
+  unfold setupF Sound.setupC
   rw [HashSig.OverPermutation.map_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f),
     LeanPcs.Natural.commit_natural (fun {_} x ↦ embed x) (fun a ↦ embed_pure a) (fun x f ↦ embed_bind x f)]
   have h : (fun x ↦ embed (fwdF x)) = Rpm.queryPermutation := funext embed_fwdF
@@ -206,11 +201,11 @@ theorem commit_some_id {shape : LeanPcs.Shape} (hv : shape.Valid) (g : KeccakSta
   rw [hl]
   exact ⟨_, rfl⟩
 
-/-- `setupC` costs at most the setup's `commitCost`. -/
+/-- `Sound.setupC` costs at most the setup's `commitCost`. -/
 theorem setupC_cost (deployment : Deployment) :
-    (setupC deployment).QueryCostAtMost Rpm.permutationCallCost
+    (Sound.setupC deployment).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.Zk.Masked.Calls.commitCost (setupShape deployment.shape)) := by
-  unfold setupC
+  unfold Sound.setupC
   rw [map_eq_bind_pure_comp, ← Nat.add_zero (LeanPcs.Zk.Masked.Calls.commitCost _)]
   exact PcsUse.Chain.cost_bind (PcsUse.commit_cost' _ _) fun _ ↦ trivial
 

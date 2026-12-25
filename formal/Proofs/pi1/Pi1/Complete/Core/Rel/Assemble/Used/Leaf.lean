@@ -96,7 +96,7 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
   have hread : ∀ c < (chunks q.count).length,
       termValue (stOf trace program z alphas beta gamma heap)
         (term (Column.leafQuotient i c) ((digitsE t n).take ((chunks q.count).getD c 0)) 1) =
-      (nov 0 ((chunks q.count).getD c 0) (fun a ↦ (fun a ↦ q.novel.getD a 0) (pre (chunks q.count) c + a))).eval t := by
+      (nov 0 ((chunks q.count).getD c 0) (fun a ↦ (fun a ↦ q.novel.getD a 0) (Quot.S (chunks q.count) c + a))).eval t := by
     intro c hc
     rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul]
     show columnAt (stOf trace program z alphas beta gamma heap .c2) _ _ = _

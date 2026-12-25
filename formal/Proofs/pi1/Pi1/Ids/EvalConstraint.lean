@@ -154,16 +154,16 @@ theorem slotFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w 
         rw [ho, eK_zeroE]
         ring
 
-theorem vanishingRatioE_eval (S : Shape) (t : E) (r : ℕ) (hr : S.constraintVars ≤ nD S) :
-    vanishingRatioE (wOf S t) r S.constraintVars = (liftP r S.constraintVars).eval t := by
+theorem vanishingRatioE_eval (S : Shape) (t : E) (r : ℕ) (hr : S.constraintVars ≤ digitCount S) :
+    vanishingRatioE (digitsAt S t) r S.constraintVars = (liftP r S.constraintVars).eval t := by
   unfold vanishingRatioE liftP
   rw [Polynomial.eval_list_prod, List.map_map, foldl_mul_init, one_mul]
-  have key : ∀ (l : List ℕ), (∀ j ∈ l, j < nD S) → l.foldl (fun acc j ↦ acc * ((wOf S t)[j]! + 1)) 1 =
+  have key : ∀ (l : List ℕ), (∀ j ∈ l, j < digitCount S) → l.foldl (fun acc j ↦ acc * ((digitsAt S t)[j]! + 1)) 1 =
       (l.map ((Polynomial.eval t) ∘ fun j ↦ digitP j + 1)).prod := by
     intro l hl
-    rw [KeccakVmProofs.Tables.foldl_mul_eq (fun j ↦ (wOf S t)[j]! + 1), one_mul]
+    rw [KeccakVmProofs.Tables.foldl_mul_eq (fun j ↦ (digitsAt S t)[j]! + 1), one_mul]
     exact congrArg List.prod (List.map_congr_left fun j hj ↦ by
-      simp [wOf_bang S t (hl j hj)])
+      simp [digitsAt_bang S t (hl j hj)])
   exact key _ fun j hj ↦ by simp at hj; omega
 
 /-- **A table's step** of the constraint relation: its constraints, each at the next power of `γ`. -/
@@ -280,13 +280,13 @@ theorem linesFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w
 theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart E)) (hparts : parts.length = 6)
     (hsent : ∀ o < 6, ∀ c ∈ sentColumns (tables.getD o default),
       sentVal (parts.getD o default) c = (c1P S c1 (.table (tables.getD o default).opcode c)).eval t)
-    (hw : w = wOf S t) (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
+    (hw : w = digitsAt S t) (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w ev y InF)
     (hF : ∀ tm ∈ (constraintRelationE S parts pw gamma t w cv).terms, InF tm)
     (hy : y = coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))) :
     ((constraintRelationE S parts pw gamma t w cv).terms.map fun tm ↦ tm.coefficient * ev tm.column tm.point).sum +
         (constraintRelationE S parts pw gamma t w cv).value =
       cSum gamma t 0 (constraintsP S c1 pw) + cv * w[S.constraintVars]! := by
-  have hrw : S.constraintVars ≤ nD S := by unfold nD; omega
+  have hrw : S.constraintVars ≤ digitCount S := by unfold digitCount; omega
   have hlen6 : tables.length = 6 := tables_lengthE
   have hF' : ∀ tm ∈ ((tables.zip parts).foldl (constraintTableStepE S gamma t w) ((0 : E), (#[] : Array (Term E)),
       gamma ^ 0)).2.1, InF tm := fun tm htm ↦ hF tm (by

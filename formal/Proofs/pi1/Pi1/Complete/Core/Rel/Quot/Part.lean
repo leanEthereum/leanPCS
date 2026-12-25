@@ -20,11 +20,11 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
 open Base.Novel (getD_ofFn)
 
 /-- Column `c`'s polynomial over `E` (`0` past the columns). -/
-noncomputable def colP (r : ℕ) (columns : Array (Array K)) (c : ℕ) : E[X] := memPoly r (columns.getD c #[])
+noncomputable def colP (r : ℕ) (columns : Array (Array K)) (c : ℕ) : E[X] := novK r (columns.getD c #[])
 
 /-- **`JUMP`'s numerator part**, if the part has it. -/
 noncomputable def jumpNum (part : ConstraintPart) (columns : Array (Array K)) : E[X] :=
@@ -38,7 +38,7 @@ noncomputable def jumpNum (part : ConstraintPart) (columns : Array (Array K)) : 
 /-- **The counters' numerator part**: `g (z Π c + 1)`. -/
 noncomputable def counterNum (part : ConstraintPart) (columns : Array (Array K)) (inverse : Array K) : E[X] :=
   C part.gCounter * ((Spec.KeccakVm.tables.getD part.t default).countColumns.foldl
-    (fun acc c ↦ acc * colP part.r columns c) (memPoly part.r inverse) + 1)
+    (fun acc c ↦ acc * colP part.r columns c) (novK part.r inverse) + 1)
 
 /-- **The numerator of a part without lane copies.** -/
 noncomputable def partNum (part : ConstraintPart) (columns : Array (Array K)) (inverse : Array K) : E[X] :=
@@ -61,7 +61,7 @@ theorem foldl_mul_natDegree (r : ℕ) (columns : Array (Array K)) :
   | c :: l, acc, d, h => by
     rw [List.foldl_cons]
     have hc : (colP r columns c).natDegree ≤ 2 ^ r - 1 := by
-      have := natDegree_nov_lt r (fun j ↦ ofK ((columns.getD c #[]).getD j 0)); unfold colP memPoly; omega
+      have := natDegree_nov_lt r (fun j ↦ ofK ((columns.getD c #[]).getD j 0)); unfold colP novK; omega
     have := foldl_mul_natDegree r columns l (acc * colP r columns c) (d + (2 ^ r - 1))
       (natDegree_mul_le.trans (by omega))
     rw [List.length_cons]
@@ -122,10 +122,10 @@ theorem partPiece_spec {part : ConstraintPart} {columns : Array (Array K)} {inve
     intro c hc
     rw [valuesOnK_getD hr36 _ (hsz c hc) hdiv hlt hi]
     unfold colP
-    rw [memPoly_eval]
+    rw [novK_eval_ofK]
   have hiv : ofK ((valuesOnK part.r inverse first p).getD i 0) =
-      (memPoly part.r inverse).eval (ofK (point (first + i))) := by
-    rw [valuesOnK_getD hr36 _ hinv hdiv hlt hi, memPoly_eval]
+      (novK part.r inverse).eval (ofK (point (first + i))) := by
+    rw [valuesOnK_getD hr36 _ hinv hdiv hlt hi, novK_eval_ofK]
   unfold partPiece
   simp only [hcopies, List.map_nil, List.zip_nil_right, List.foldl_nil, List.isEmpty_nil, ↓reduceIte, add_zero]
   rw [getD_ofFn _ hi]
@@ -179,7 +179,7 @@ theorem partNum_natDegree_lt (part : ConstraintPart) (cols : Array (Array K)) (i
     · have hJ := hdegJ (by rw [hj]; rfl)
       have hcp : ∀ c, (colP part.r (cols.map (novelK part.r)) c).natDegree ≤ 2 ^ part.r - 1 := fun c ↦ by
         have := natDegree_nov_lt part.r (fun j ↦ ofK (((cols.map (novelK part.r)).getD c #[]).getD j 0))
-        unfold colP memPoly; omega
+        unfold colP novK; omega
       simp only
       refine natDegree_lt_add ((natDegree_C_mul_le _ _).trans_lt ?_) ((natDegree_C_mul_le _ _).trans_lt ?_)
       · refine lt_of_le_of_lt (natDegree_add_le _ _) (max_lt (by have := hcp (Spec.KeccakVm.colIndex
@@ -194,8 +194,8 @@ theorem partNum_natDegree_lt (part : ConstraintPart) (cols : Array (Array K)) (i
         omega
   · unfold counterNum
     refine (natDegree_C_mul_le _ _).trans_lt ?_
-    have hinvd : (memPoly part.r (novelK part.r invVals)).natDegree ≤ 2 ^ part.r - 1 := by
-      have := natDegree_nov_lt part.r (fun j ↦ ofK ((novelK part.r invVals).getD j 0)); unfold memPoly; omega
+    have hinvd : (novK part.r (novelK part.r invVals)).natDegree ≤ 2 ^ part.r - 1 := by
+      have := natDegree_nov_lt part.r (fun j ↦ ofK ((novelK part.r invVals).getD j 0)); unfold novK; omega
     have hf := foldl_mul_natDegree part.r (cols.map (novelK part.r))
       (Spec.KeccakVm.tables.getD part.t default).countColumns _ _ hinvd
     refine (natDegree_add_le _ _).trans_lt (max_lt (lt_of_le_of_lt hf ?_) (by rw [natDegree_one]; positivity))
@@ -221,12 +221,12 @@ theorem partNum_vanish (part : ConstraintPart) (cols : Array (Array K)) (invVals
       (colP part.r (cols.map (novelK part.r)) c).eval (ofK (point j)) = ofK ((cols.getD c #[]).getD j 0) := by
     intro c hc j hj
     unfold colP
-    rw [getD_map_novelK part cols hidx c hc, memPoly_eval,
+    rw [getD_map_novelK part cols hidx c hc, novK_eval_ofK,
       novelK_eval hr36 _ hj]
-  have hinvv : ∀ j < 2 ^ part.r, (memPoly part.r (novelK part.r invVals)).eval (ofK (point j)) =
+  have hinvv : ∀ j < 2 ^ part.r, (novK part.r (novelK part.r invVals)).eval (ofK (point j)) =
       ofK (invVals.getD j 0) := by
     intro j hj
-    rw [memPoly_eval, novelK_eval hr36 _ hj]
+    rw [novK_eval_ofK, novelK_eval hr36 _ hj]
   intro j hj
   unfold partNum counterNum
   rw [eval_add, eval_mul, eval_C, eval_add, eval_one,

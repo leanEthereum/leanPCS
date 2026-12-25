@@ -26,8 +26,8 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
-open Pi1.Complete.Core.Quot (colP memPoly partNum jumpNum counterNum pubNum)
-open Base.Novel (nov)
+open Pi1.Complete.Core.Quot (colP partNum jumpNum counterNum pubNum)
+open Base.Novel (nov novK)
 
 /-! ## The powers -/
 
@@ -153,7 +153,7 @@ theorem tableNum_eq_partNum (st : Stacks) (shape : Shape) (gamma t : E) (w : Lis
       (w.take (shape.heights.getD table.opcode 0)) =
         (colP (shape.heights.getD table.opcode 0) cols (colIndex table.columns "w")).eval t)
     (hinv : columnAt (st .c1) (.inverse table.opcode) (w.take (shape.heights.getD table.opcode 0)) =
-      (memPoly (shape.heights.getD table.opcode 0) inverse).eval t) :
+      (novK (shape.heights.getD table.opcode 0) inverse).eval t) :
     tableNum st shape gamma t w (table, vpart) p = (partNum (partOf shape gamma table p) cols inverse).eval t := by
   have hc : ∀ c ∈ table.countColumns, (vpart.sent.getD c none).getD default =
       (colP (shape.heights.getD table.opcode 0) cols c).eval t :=
@@ -203,7 +203,7 @@ theorem incs_slotNum (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : Lis
 polynomials at `t` and the public words are the lines' limbs. -/
 theorem incs_lineNum (st : Stacks) (lm : ℕ) (w : List E) (t gamma P : E) (publicWords : List E)
     (memory : List (Array K)) (l0 l1 : K × K)
-    (hmem : ∀ k < 3, columnAt (st .c1) (.memory k) (w.take lm) = (memPoly lm (memory.getD k #[])).eval t)
+    (hmem : ∀ k < 3, columnAt (st .c1) (.memory k) (w.take lm) = (novK lm (memory.getD k #[])).eval t)
     (h0 : publicWords[0]! = ofK l0.1) (h2 : publicWords[2]! = ofK l0.2)
     (h1 : publicWords[1]! = ofK l1.1) (h3 : publicWords[3]! = ofK l1.2) :
     incs (lineNum st lm w t) (lineNext gamma) (publicLines publicWords) P =
@@ -298,7 +298,7 @@ public powers) at `t`, when the memory's columns read are their polynomials at `
 lines' limbs. -/
 theorem public_read (st : Stacks) (shape : Shape) (lm : ℕ) (w : List E) (t gamma : E) (publicWords : List E)
     (memory : List (Array K)) (l0 l1 : K × K)
-    (hmem : ∀ k < 3, columnAt (st .c1) (.memory k) (w.take lm) = (memPoly lm (memory.getD k #[])).eval t)
+    (hmem : ∀ k < 3, columnAt (st .c1) (.memory k) (w.take lm) = (novK lm (memory.getD k #[])).eval t)
     (h0 : publicWords[0]! = ofK l0.1) (h2 : publicWords[2]! = ofK l0.2)
     (h1 : publicWords[1]! = ofK l1.1) (h3 : publicWords[3]! = ofK l1.2) :
     incs (lineNum st lm w t) (lineNext gamma) (publicLines publicWords) ((constraintParts shape gamma).2.headD 0) =

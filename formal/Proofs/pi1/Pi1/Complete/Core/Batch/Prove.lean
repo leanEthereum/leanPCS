@@ -25,9 +25,6 @@ section Batch
 variable (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
   (ringMap : List E) (lambda : E) (stk : Commitment → Array K)
 
-/-- A commitment's layout (`batchProve`'s `layoutOf`). -/
-def layoutOf (c : Commitment) : StackLayout := ((layouts.find? (·.1 == c)).map (·.2)).getD default
-
 /-- A table zero-extended to `2^V` words. -/
 def extendTo (V : ℕ) (t : Array E) : Array E := t ++ Array.replicate (2 ^ V - t.size) (0 : E)
 

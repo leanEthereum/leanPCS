@@ -48,13 +48,6 @@ section Phases
 
 variable {m : Type → Type} [Monad m] (fs : KeccakState → m KeccakState)
 
-/-- **The writer to the bus's draw**: the row counts, `C1`'s root and out-of-domain answer, the wide draw of four. -/
-def frontA (trace : Trace) (c1 : LeanPcs.Commitment) : WriterM m (List E) := do
-  for rows in trace.shape.tableRows do sendInteger rows 4
-  sendRoot (LeanPcs.digestBytes c1.root)
-  send c1.oodValue
-  sampleWideW fs 4
-
 /-- **The writer from `C2`'s commitment to the late draw**: `C2`'s root and out-of-domain answer, the point draw, the
 values at `t`, the late draw; the point draw and the late draw. -/
 def backPre (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E)
@@ -225,7 +218,7 @@ merged point of `C1`'s relations, summed against `C1`'s words, is the relation's
 def RingReads : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
-    RingInnerHolds (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c1) (ringMapOf s.pointDraw s.late)
+    RingInnerHolds (Sound.Code.layoutOf (layoutsOf deployment.shape) .c1) (ringMapOf s.pointDraw s.late)
       (batchVarsOf (layoutsOf deployment.shape)) s.c1.words.toArray (mergedPoint (mine s.rels .c1) s.point)
       (targetE s.slices (ringMapOf s.pointDraw s.late))
 
@@ -239,20 +232,20 @@ def TermsRead : Prop :=
     r ∈ honestRelations s.trace deployment.program s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
       (s.bus.getD 2 0) (s.pointDraw.getD 0 0) →
     ∀ tm ∈ r.terms, TermReads (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2)
-      (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
+      (Sound.Code.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
       (s.stacks c) (mergedPoint (mine s.rels c)) tm
 
 /-- **The honest combined claims' terms are well placed**, off the slots' degenerate point draw. -/
 def TermsGood : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice, ¬ s.BadY →
-  ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf deployment.shape) x.1) tm
+  ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Sound.Code.layoutOf (layoutsOf deployment.shape) x.1) tm
 
 /-- **The honest stacks have their layouts' sizes**. -/
 def StackSizes : Prop :=
   ∀ (g : KeccakState → KeccakState) (deployment : Deployment), deployment.shape ∈ shapes →
   ∀ (choice : CompletenessChoice), choice.Valid deployment → ∀ s : Stages g deployment choice,
-  ∀ c, (s.stacks c).size = 2 ^ (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c).vars
+  ∀ c, (s.stacks c).size = 2 ^ (Sound.Code.layoutOf (layoutsOf deployment.shape) c).vars
 
 end Pi1.Complete.Glue
 

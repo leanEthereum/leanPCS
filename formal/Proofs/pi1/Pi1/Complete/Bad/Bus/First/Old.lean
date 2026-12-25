@@ -110,7 +110,7 @@ theorem old_of_shake {A E' : PermutationEdges KeccakState} {x y : KeccakState} (
     (hrec : ∀ c ∈ shakeCalls (gOf (A ++ (x, y) :: E')) m, Recorded (A ++ (x, y) :: E') c)
     {d : KeccakState × KeccakState} (hd : d ∈ (x, y) :: E')
     (hdx : d ∈ E' ∨ ∀ c ∈ shakeCalls (gOf (A ++ (x, y) :: E')) m, c ≠ x)
-    (hh : digestBytes (Id.run (shake256_320With (pureP (gOf (A ++ (x, y) :: E'))) m)) ∈ digestsOf d) :
+    (hh : digestBytes (Id.run (shake256_320With (permOf (gOf (A ++ (x, y) :: E'))) m)) ∈ digestsOf d) :
     SomeBad BindColl (A ++ (x, y) :: E') ∨ ∀ c ∈ shakeCalls (gOf (A ++ (x, y) :: E')) m, Old A x y c := by
   set F := A ++ (x, y) :: E' with hF
   set g := gOf F with hg
@@ -129,7 +129,7 @@ theorem old_of_shake {A E' : PermutationEdges KeccakState} {x y : KeccakState} (
     (spongeInputs_ok bs (fun w hw ↦ hrec w hw) c hc).resolve_right hb
   have hmemL : ∀ i < bs.length, L.getD i default ∈ L := fun i hi ↦ by
     rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _
-  have hdig : digestBytes (Id.run (shake256_320With (pureP g) m)) =
+  have hdig : digestBytes (Id.run (shake256_320With (permOf g) m)) =
       (digestPart (g (L.getD (bs.length - 1) default))).toList := by
     rw [shake_eq, ← hbs, spongeEnd_last g _ bs hne, digestBytes_symm]
     rfl
