@@ -10,12 +10,13 @@ public import Pi1.Complete.Core.Rel.AtT.Chunks
   digits of `1` (`S(1) = 0`): **`root_holds`**, given the heap's root times the initial state's fingerprint is the final
   state's (the bus's balance, the heap's facts).
 * **A used block's leaves** (`heapBlockStepE`): `pull · R_b(t) + scale · Q_b(t) = push`, `R_b` the block read at the
-  mixed point, `Q_b` the leaf quotient in its chunks: **`leaf_holds`** from that identity, which holds at every `t`
-  when the leaf quotient is exact:
+  mixed point, `Q_b` the leaf quotient in its chunks (`Assemble/Used/Leaf.lean`'s `leaf_rel`), from that identity,
+  which holds at every `t` when the leaf quotient is exact:
   * the memory's and the bytecode's (`pull`, `push` their final and initial fingerprints, `scale = w_r(t)`):
     `R P + P' = Q w_r` (**`leafAlg_plain`**);
   * a table's (`pull = P w_r + z²`, `push = P' w_r + z²`, `scale = w_r z`, `z = Z_act(t)`):
-    `(R P + P') Z_pad + (R + 1) Z_act = Q w_r` with `Z_act Z_pad = w_r` (**`leafAlg_table`**).
+    `(R P + P') Z_pad + (R + 1) Z_act = Q w_r` with `Z_act Z_pad = w_r` (`Assemble/Used/Table.lean`'s
+    `leafAlg_table_at`).
 -/
 
 @[expose] public section

@@ -7,7 +7,7 @@ public import Pi1.Complete.Core.Trace.Bus.Forms
 # A row's tuples, evaluated
 
 On a row of its table's width, a table's padded tuples (`rowTuples`) are `rawSide`'s polynomials evaluated at the
-row's columns (`rowTuples_push`, `rowTuples_pull`): a form's value is its normal form's (`KeccakVmProofs.Tables`'
+row's columns (`rowTuples_eq`): a form's value is its normal form's (`KeccakVmProofs.Tables`'
 `evaluate_eq`), and the normal forms are `rawSide`'s (`Forms.lean`).
 -/
 

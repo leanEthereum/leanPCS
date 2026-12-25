@@ -1,4 +1,4 @@
--- New here: the verifier's prefix on the honest stream (G's `PrefixRun`).
+-- New here: the verifier's prefix on the honest stream (`PrefixRun`).
 module
 
 public import Pi1.Complete.Glue.Prefix.Form
@@ -14,8 +14,8 @@ public import Pi1.Complete.Core.Batch.Inner.Term
 /-!
 # The verifier's prefix on the honest stream
 
-**`prefixRun_of`**: G's `PrefixRun` from Flock's completeness (`FlockComplete`) and the evaluated `readsAgree` (the
-prover sends as many values at `t` as the verifier reads). On the honest stages, the verifier's prefix
+**`prefixRun_of`**: `PrefixRun` (`Glue/Defs.lean`) from Flock's completeness (`FlockComplete`) and the evaluated
+`readsAgree` (the prover sends as many values at `t` as the verifier reads). On the honest stages, the verifier's prefix
 (`reduceCombined`, normalised by `reduceCombined_eq_nf`) reads the six row counts (their range checks zero: each count
 at most `2^height`), `C1`'s root and out-of-domain answer, draws the bus's challenges, reads Flock's messages
 (`FlockComplete`), `C2`'s root and out-of-domain answer, draws the point, reads the values at `t`, draws the late
@@ -153,7 +153,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
   rw [heapRelationsE_snd]
   exact ⟨rfl, trivial⟩
 
-/-- **The verifier's prefix on the honest stream** (G's `PrefixRun`), from Flock's completeness and the evaluated
+/-- **The verifier's prefix on the honest stream** (`PrefixRun`), from Flock's completeness and the evaluated
 `readsAgree`. -/
 theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Values.flushesAgree = true) :
     PrefixRun := by

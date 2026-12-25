@@ -11,7 +11,7 @@ public import Pi1.Ids.Cvec
 
 `SHA3`'s 86 columns (`Spec.KeccakVm.sha3Columns`): nine operands, `in_0 … in_24` (columns `9 … 33`), `out_0 …
 out_24` (columns `34 … 58`), `cnt_0 … cnt_25` and `cnt_bc` (columns `59 … 85`); `in_l`'s index is `9 + l`
-(`colIndex_in`); the counters are columns `59 … 85` (`sha3_counts`).
+(`colIndex_in`); the counters are columns `59 … 85` (`sha3_table`).
 -/
 
 @[expose] public section

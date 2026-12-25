@@ -9,7 +9,7 @@ import Pi1.Ids.EvalCore
 
 **`mleLimbs_placeAll`**: an `E` column listed once in `StackLayout.new`'s columns and placed (`placeAll`) from its
 novel coefficients `c` reads, at any point (zeros past its end), as the novel basis at the point,
-`novelE v c p = Σ_j c_j Π_(bit l of j) p_l` (R2's bridge `Values.mleB_subsetSums` limb by limb, the limbs recombined
+`novelE v c p = Σ_j c_j Π_(bit l of j) p_l` (the bridge `Values.mleB_subsetSums` limb by limb, the limbs recombined
 by `1, y, y²`). At the digits of `x` it is the column's polynomial at `x` (`AtT.novelE_eval`).
 -/
 

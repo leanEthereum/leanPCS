@@ -13,9 +13,9 @@ input logged; its log is the forward inputs (`fwdLog`) reversed (`logAt_run`). l
 **the calls of a commitment's tree** (`treeCalls`, its run logging `logPerm g`) are forward inputs of the commitment as
 forward calls (`buildTreeM_log`, `treeCalls_mem`).
 
-**The honest tail's calls** (`PC`'s `tail_recorded`: every forward input of the honest tail at the final edges'
-function is an edge): `C1`'s commitment's (`c1Call_mem_tail`) and the bus draw's single call, on the block of the bus
-message (`busCall_mem_tail`). So **`honestRecorded : HonestRecorded`**.
+**The honest tail's calls** (`Bad.Chain.Recorded`'s `tail_recorded`: every forward input of the honest tail at the
+final edges' function is an edge): `C1`'s commitment's (`c1Call_mem_tail`) and the bus draw's single call, on the
+block of the bus message (`busCall_mem_tail`). So **`honestRecorded : HonestRecorded`**.
 -/
 
 @[expose] public section

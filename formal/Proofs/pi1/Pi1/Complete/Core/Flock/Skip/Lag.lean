@@ -8,7 +8,7 @@ public import Pi1.Complete.Core.Flock.Algebra
 
 `Spec.Pi1.FlockProver.lagrange 8 z` (the prover's weights of the nodes `φ(0) … φ(7)` at `z`) is the Lagrange basis
 over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`lagrange_getD`); the nodes are distinct
-(`phi_inj`); on a node in `K` the weights lie in `K` (`lagrange_inK`).
+(`FlockSound.Uni.phi_injOn`); on a node in `K` the weights lie in `K` (`Skip/InK.lean`'s `inK_lagrange`).
 -/
 
 @[expose] public section

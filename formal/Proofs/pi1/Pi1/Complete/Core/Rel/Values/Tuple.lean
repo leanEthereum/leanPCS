@@ -1,4 +1,4 @@
--- New here: the bytecode tuple's relation at `t` holds on the honest setup.
+-- New here: the bytecode tuple's relation at `t` holds on the honest setup; the main relations and `C2`'s values.
 module
 
 public import Pi1.Complete.Core.Rel.Values.Main
@@ -10,8 +10,12 @@ public import Pi1.Complete.Core.Rel.Heap.Layout
 
 The setup's tuple block interleaves the sixteen slots (word `s + 16 k` the `k`-th basis-`B` coefficient of slot `s`,
 `Pi1.Stack.setupBlock_tuple`), so its multilinear at `α ++ w` (`α` of four coordinates) is
-`Σ_s eq(α, s) · slot_s(w)` (`mleE_split`, `fold_low`), each slot's multilinear the prover's `slotAt s`. Slot `2` is
+`Σ_s eq(α, s) · slot_s(w)` (`mleE_append`, `fold_low`), each slot's multilinear the prover's `slotAt s`. Slot `2` is
 zero (`tupleSlot`), so this is the prover's pull fingerprint less its known part: **`tuple_holds`**.
+
+With it every main relation but the constraint relation holds (**`mainRels_holds'`**), and `C2`'s values read back
+as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constraint quotient's chunks'
+(**`constraintChunks_rel`**).
 -/
 
 @[expose] public section

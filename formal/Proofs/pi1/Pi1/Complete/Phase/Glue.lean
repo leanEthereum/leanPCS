@@ -15,7 +15,7 @@ import Base.Facts
   the writer at `g` makes `C2` by `c2Of` and claims in the order `C1`, `C2`, the setup.
 * **The openings at a function verify there** (`openingWith_verifies`: leanPCS's honest opening,
   `LeanPcs.Complete.verifyFoldsWith_prove`), at valid shapes: every opening of an honest proof at `g` is accepted at
-  `g` (`proveAt_openings`).
+  `g` (`proveAll_openings`).
 * **`coreAccepts_of_coreFacts`**: `CoreFacts → CoreAccepts`; so **`completeness_of_coreFacts`**:
   `Security.Pi1.Completeness` from `CoreFacts Bad` and `BadBound Bad badBound2`.
 -/

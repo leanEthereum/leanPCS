@@ -1,4 +1,4 @@
--- New here: π1's degenerate challenges, at a function.
+-- New here: the honest run's trace, commitments and bus draw, at a function.
 module
 
 public import Pi1.Complete.Staged
@@ -6,21 +6,18 @@ public import Pi1.Complete.Core
 public import Pi1.Complete.Core.Rel.Statement
 
 /-!
-# π1's degenerate challenges
+# The honest run's bus draw, at a function
 
-At a function `g` (the permutation as the run reads it), the honest run of a deployment and a choice draws, after
-`C1`'s commitment, the bus's four challenges (`busAt`: `c` with `α = c, c², c⁴, c⁸`, `β`, `γ`, Flock's first eq
-coordinate), and after `C2`'s commitment the point's five (`pointAt`: `t` and the ring map's `f_0 … f_3`). The
-challenges are **degenerate** (`Degenerate tBad`) when
+At a function `g` (the permutation as the run reads it), the honest run of a deployment and a choice: its trace
+(`traceAt`), `C1`'s and the setup's commitments and the seed (`startAt`), and, after `C1`'s commitment, the writer up
+to the bus draw (`busDrawW`) and the bus's four challenges (`busAt`: `c` with `α = c, c², c⁴, c⁸`, `β`, `γ`, Flock's
+first eq coordinate).
 
-* `β` makes a pulled tuple's fingerprint, or the initial state's, vanish (`BadBetaAt`: `Core.BadBeta` of
-  the honest trace, at most `|pulled| + 1` values of `β` for given `α`, `Core.badBeta_card`), or
-* `t` is degenerate for the deployment's shape (`BadTAt tBad`: `tBad shape t`; the quotient identities need none,
-  so `tBad` may be empty; `BadT` is an instance).
-
-Each is decided by the answer of the permutation's call on a single block: the bus draw hashes the state, the six
-counts, `C1`'s root and its out-of-domain answer (`32 + 24 + 40 + 24 = 120` bytes), the point draw the state, `C2`'s
-root and its answer (`96` bytes), both below Keccak-256's `136`-byte rate.
+The bus draw is degenerate (`Glue.BadBetaAt`) when `β` makes a pulled tuple's fingerprint, or the initial state's,
+vanish (`Core.BadBeta` of the honest trace, at most `|pulled| + 1` values of `β` for given `α`, `Core.badBeta_card`).
+It is decided by the answer of the permutation's call on a single block: the bus draw hashes the state, the six
+counts, `C1`'s root and its out-of-domain answer (`32 + 24 + 40 + 24 = 120` bytes), below Keccak-256's `136`-byte
+rate.
 -/
 
 @[expose] public section

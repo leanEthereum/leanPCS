@@ -1,4 +1,4 @@
--- New here: a combined claim's inner product from its relations (π1s3's `comm_start` on the honest stacks).
+-- New here: a combined claim's inner product from its relations (`Pi1.Ids.comm_start` on the honest stacks).
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum
@@ -8,7 +8,7 @@ public import Pi1.Complete.Core.Rel.Bad
 /-!
 # A combined claim's inner product from its relations
 
-The verifier combines each commitment's relations by `ρ` (`combineE`). By π1s3's `comm_start`, the combined claim's
+The verifier combines each commitment's relations by `ρ` (`combineE`). By `Pi1.Ids.comm_start`, the combined claim's
 weight summed against the stack, plus its value, is the `ρ`-combination of the relations' differences (`relDiff`:
 `Σ_terms c · ⟨termW, stack⟩ + v`, each term read at its merged point). **`inner_of_relDiffs`**: when every
 difference vanishes, the claim's inner product holds (`InnerHolds`). **`relDiff_zero_of`**: a relation's difference

@@ -1,4 +1,4 @@
--- New here: the bad edges of π1's degenerate challenges, and their counts.
+-- New here: the bad edges of π1's degenerate `β`, and their count.
 module
 
 public import Pi1.Complete.Bad.Hits.Window
@@ -7,25 +7,21 @@ public import Pi1.Complete.Core.Rel.Bad
 public import Pi1.Sound.Rate.Fresh
 
 /-!
-# The bad edges of the degenerate challenges
+# The bad edges of the degenerate `β`
 
 The bus draw hashes one block (`120` bytes, below the `136`-byte rate: the state, the six counts, `C1`'s root and
 its out-of-domain answer): the permutation's input is the block of the message (`blockOf`,
-`keccakStateWith_single`). The point draw hashes `1632` bytes (the state, Flock's `64` slices, `C2`'s root and its
-out-of-domain answer), twelve blocks: its last call's input keeps the capacity of the call before, an older edge's
-output. Each output's rate holds the challenges (`chalsOfState`). The bad edges:
+`keccakStateWith_single`). The output's rate holds the challenges (`chalsOfState`). The bad edges:
 
 * **`BetaEdge bind program`**: the input is the block of a `120`-byte message (a bus message: the state, the six
   counts, `C1`'s root at bytes `56 … 96`, its out-of-domain answer), the trace the older edges bind to that root
   (`bind`, a parameter: what the binding argument provides) is `T`, and the output's first two challenges `[c, β]`
   make a pulled tuple's fingerprint of `T`, or the initial state's, vanish at `α = c, c², c⁴, c⁸` (`betaPairs`,
-  `Core.badBeta_subset`); empty for a trace of more than `2^30` pulled tuples;
-* **`TEdge shape`**: the input's capacity is an older edge's output's (`capOf`: the last block of a sponge chain),
-  and the output's first challenge `t` is a point of `V_R`, `R = tDigits shape` (`Core.BadT`); empty
-  when `R > 26`.
+  `Core.badBeta_subset`); empty for a trace of more than `2^30` pulled tuples.
 
 **`sparse_betaEdge`**: the `β` edges are sparse with `2^1438` (`2^1438` outputs an input; at most `2^960` inputs an
-output); **`sparse_tEdge`**: the `t` edges with `2^1434 + L · 2^1088`, `L` the older edges (`SparseLen`).
+output). A state's capacity (`capOf`) is what absorbing a block keeps; the inputs whose capacity is one of `L` older
+outputs' are at most `L · 2^1088` (`cardLe_capIn`).
 -/
 
 @[expose] public section

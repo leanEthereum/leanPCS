@@ -1,4 +1,4 @@
--- New here: `WeightsOnCube` and the batch's side conditions, on π1's layouts.
+-- New here: `WeightsOnCube` and the batch's variables, on π1's layouts.
 module
 
 public import Pi1.Complete.Core.Batch.Weights.Layout
@@ -9,9 +9,8 @@ public import Pi1.Complete.Core.Batch.Weights.Layout
 * **`weightsOnCube_of`**: `WeightsOnCube` (hypothesis of `batchEnd_honest`), when the batch has at most `64`
   variables, every layout's blocks are good (`LayoutGood`) and every combined claim's terms are read as written
   (`TermGood`);
-* at π1's layouts at a shape (`layoutsOf S`): every layout is good (`layoutGood_layoutsOf`), every stack has at least
-  `2^16` words (`vars_layoutsOf`), every layout's limbs are small (`limbsSmall_layoutsOf`), and a claim's `TermGood`
-  terms have short slots (`slotsShortIn_of`);
+* at π1's layouts at a shape (`layoutsOf S`): every layout is good (`layoutGood_layoutsOf`), and at the deployed shapes
+  the batch has at most `64` variables (**`batchVars_shapes`**);
 * **`weightsOnCube_layoutsOf`**: at the two reference shapes, `WeightsOnCube` from the claims' `TermGood` alone.
 -/
 

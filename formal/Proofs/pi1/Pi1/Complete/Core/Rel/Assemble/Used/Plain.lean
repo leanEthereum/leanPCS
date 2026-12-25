@@ -9,7 +9,8 @@ public import Pi1.Complete.Core.Rel.Assemble.Used.Reads
 A memory or bytecode block's relation is `P_fin(t) R(t) + w_r(t) Q(t) = P_init(t)`: the verifier's pull is the
 prover's value, the fingerprint of the columns at `t` (`address_eval`, `memAt_eval`, `slot_eval`, `finalAt_eval`),
 its push the same with count `1`, and the identity is the exact numerator's at `t` (`leafNum_exact`,
-`leafAlg_plain`): **`memory_rel`**, **`bytecode_rel`**.
+`leafAlg_plain`). **`used_of_alg`**: a used block's relation from its identity at `t`, for `Memory.lean`'s
+`memory_rel`, `bytecode_rel`.
 -/
 
 @[expose] public section

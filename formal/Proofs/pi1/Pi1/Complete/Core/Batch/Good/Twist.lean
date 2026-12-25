@@ -1,15 +1,16 @@
--- New here: the relations at `t` are untwisted but Flock's, and their slots are `SHA3`'s lanes'.
+-- New here: the constraint relation's terms are untwisted, and their slots are `SHA3`'s lanes'.
 module
 
 public import Pi1.Ids.EvalKinds
 
 /-!
-# The relations at `t`: their twists and slots
+# The constraint relation: its twists and slots
 
-Every relation of `Pi1.Ids.relsAt` but Flock's ring-switch relation (`ringRel`) has its terms untwisted, and a
-`q_flock` slot term's slot below `2^11` (**`relsAt_twist_slots`**): the slots are the `SHA3` table's lanes' port words
-(`keccakSlot` of its columns' names: `slotsCheck`, evaluated; the kernel does not evaluate `String.toNat?`). Walked as `Pi1.Ids.relsAt_kinds` is
-(`mem_relsAt_cases`).
+Every term of the constraint relation is untwisted, and a `q_flock` slot term's slot is below `2^11` (`TwSl`,
+**`constraintRelationE_twsl`**, step by step: `slotStep_twsl`, `tableStep_twsl`, `lineStep_twsl`, `tablesStep_twsl`):
+the slots are the `SHA3` table's lanes' port words (`keccakSlot` of its columns' names: `slotsCheck`, evaluated; the
+kernel does not evaluate `String.toNat?`; `sha3Slots_lt`). The other relations are walked in `Good/Honest.lean`
+(`relationsWith_good`).
 -/
 
 @[expose] public section

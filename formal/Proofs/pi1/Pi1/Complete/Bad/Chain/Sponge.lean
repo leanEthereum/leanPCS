@@ -9,10 +9,12 @@ public import Pi1.Complete.Bad.Bind.Chain
 
 Keccak-256's state over the permutation is `common`'s sponge over the kit's states (`keccakStateWith_eq_kit`): each
 block is XORed into the rate (`Common.absorb`, the capacity kept) and the permutation called. As forward calls
-(`fwdF`) at a function `g`, its forward inputs (`fwdLog`) are the chain `x_0 … x_n`: `x_0` absorbs the first block
-into the zero state, `x_(i+1)` the next block into `y_i = g x_i`, so **`x_0` has the zero state's capacity and
-`x_(i+1)` has `y_i`'s** (`capOf`), and the state at `g` is `y_n` (**`keccakStateWith_chain`**). It has one call more
-than the whole blocks of the message (`padding320_pad_length`).
+(`fwdF`, `kitF`) at a function `g`, absorbing blocks has the sponge's end as its value and the sponge's inputs as its
+forward inputs (`fwdLog`): **`absorbAll_kitF`** (`spongeEnd`, `spongeInputs`). These inputs are the chain
+`x_0 … x_n`: `x_0` absorbs the first block into the zero state, `x_(i+1)` the next block into `y_i = g x_i`, so `x_0`
+has the zero state's capacity (`capZero_eq`) and `x_(i+1)` has `y_i`'s (`capOf_symm`); the chain at the first call is
+`Pi1.Complete.Bad.Y.Sponge`'s `keccakStateWith_chain_hd`. It has one call more than the whole blocks of the message
+(`padding320_pad_length`).
 -/
 
 @[expose] public section
