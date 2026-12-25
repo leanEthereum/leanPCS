@@ -3,7 +3,7 @@
 # formal/: Lean 4 statements and proofs of the deployed protocols
 
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
-differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5d, π1-rec4,
+differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5e, π1-rec4,
 π2v10 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft.
 
@@ -37,7 +37,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `noncomputable` (`Classical.choice`, `Nat.find`); for membership, where most `y ‖ root` have witnesses, the
   statement says "knowledge" only at that instance.
 
-**Membership v5d** (`Proofs/membership`):
+**Membership v5e** (`Proofs/membership`):
 
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
@@ -175,7 +175,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
-| `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
+| `Proofs/membership` | `eip-membership` | `Membership` | membership v5e |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
 | `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v10, both folds |
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
@@ -367,7 +367,7 @@ and `pi2-witness-check` build the deployments they check when they start (about 
 The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha_vectors`, `lean5`, `lean_eip_vectors`,
 `lean_statement_keccak`, `lean_evm_graph`, `lean_graph_keccak`).
 
-## Membership v5d: knowledge soundness (`Proofs/membership`)
+## Membership v5e: knowledge soundness (`Proofs/membership`)
 
 `knowledgeSoundness_holds` (the extractor `membershipExtractor`): from `knowledgeSoundness_of_needs` and
 `needs_holds : Needs LeanPcs.pcsExtractor` (`frame_le`, `pcs_le`, `chain_le`, on `PcsUse`). Its parts:
@@ -386,7 +386,7 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 the third challenge's split into the conic's `t` and the wiring's `r`, chosen from the words extracted at the roots
 absorbed before them: an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`).
 
-## Membership v5d: completeness (`Proofs/membership`, `Membership.Completeness`)
+## Membership v5e: completeness (`Proofs/membership`, `Membership.Completeness`)
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
@@ -419,7 +419,7 @@ it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 degenerate `α`, `s` or `t`, or an opening refused) or with the frame check's `α` in `alphaBad`, at most `needsBound Q`,
 the whole bound (`zero`: a choice in scope rejected otherwise never happens); `needs_holds` proves it.
 
-## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
+## Membership v5e: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
 `zeroKnowledge_holds`, `zeroKnowledgePre_holds` (`Compose/Holds.lean`), by
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
