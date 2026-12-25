@@ -193,8 +193,9 @@ transaction gas without the 21,000 base (EIP-7623) and without the frame's per-f
 - Membership: `WiringCheck` by a kernel proof; zero knowledge with a pre-proof phase (the distinguisher's queries
   before the proof); simulation-extractability.
 - leanVM in Lean: the model gap (π2's circuit computes π1's Fiat–Shamir at the real Keccak-f[1600], π1's theorems are
-  in the random-permutation model); the compiler's IV uniformity (`RecCompose.PatchChecked`) and `IvChecked` at other
-  setup commitments; closed bounds at other shapes than the reference ([`formal/README.md`](formal/README.md),
+  in the random-permutation model); `IvChecked` at other setup commitments (`RecCompose.PatchChecked` is proved in
+  `RecCompose/IvUniform.lean` via `RecCircuit/IvSimCompile.lean`, reducing `IvChecked` to `ivCheck` at the all-ones and
+  zero IVs); closed bounds at other shapes than the reference ([`formal/README.md`](formal/README.md),
   "Remaining").
 - leanVM: capacity beyond about 470 signatures; a lower-degree `SHA3` leaf by committing its seven address products
   `fp·o` in `C1` (54.5 → 28.5 pieces, about 11 ms a proof: a π1 format change not yet worth it).

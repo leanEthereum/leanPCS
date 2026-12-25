@@ -311,9 +311,9 @@ lines' vectors are the deployed Rust's.
    are left to the Fiat–Shamir heuristic for Keccak-f[1600], its collision term to Keccak-256's collision resistance.
 2. **The evaluated checks** are Props checked by running Lean, not kernel proofs: membership's `WiringCheck`; the
    recursion's `GraphsAgreeK4`, `DigestChecked`, `SetupRootChecked`, `IvChecked`. `IvChecked` (over π1's setup
-   commitment and IV) is evaluated at the reference commitment's three IVs and assumed at the others:
-   `IvUniform.ivChecked_of_patchChecked` reduces it, at each commitment, to `PatchChecked`, not proved (a relational
-   simulation of about 1,200 lines of the builder).
+   commitment and IV) is evaluated at the reference commitment's three IVs and assumed at other commitments:
+   `IvUniform.ivChecked_of_ones_zero` discharges `PatchChecked` via `RecCircuit.compile_iv_patch`, reducing `IvChecked`
+   at every 32-byte IV to `ivCheck` at the all-ones and zero IVs.
 3. **Other shapes**: π1's closed bounds are at the reference shape.
 4. **Membership**: `WiringCheck` by a kernel proof; zero knowledge with a pre-proof phase;
    simulation-extractability; a few lemmas duplicated between the soundness and completeness lines
