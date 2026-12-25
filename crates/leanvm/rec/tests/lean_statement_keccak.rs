@@ -21,6 +21,7 @@ mod support;
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
+use leanvm_statement::transcript::Iv;
 use support::{deep, hex};
 
 #[global_allocator]
@@ -94,7 +95,7 @@ fn shapes() -> Vec<Shape> {
 struct Made {
     circuit: Circuit,
     calls: Vec<Vec<CallWord>>,
-    pi1_iv: [u8; 32],
+    pi1_iv: Iv,
     setup_root: [u8; 40],
     setup_ood: F192,
 }

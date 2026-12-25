@@ -6,6 +6,7 @@
 //! one WHIR opening per claim (`crates/pcs_claim`). Before the batching sumcheck it runs the verifier itself on the
 //! stream so far (`reduce_combined`, which reads nothing after `ρ`) to learn the combined claims, as any prover may.
 
+use leanvm_statement::transcript::Iv;
 use std::time::Instant;
 
 use leanvm_statement::field::E;
@@ -134,7 +135,7 @@ pub struct Config {
 /// Prove `trace`'s execution (its rows placed: [`Trace::place`]) for the contract of the program's IV `iv` (the
 /// contract's own binds the setup root, the shape and the variant: `contract::contract_iv`), from the Flock witness of
 /// its placed `SHA3` rows (`Trace::keccak_flock`).
-pub fn prove(trace: &Trace, flock: FlockWitness, iv: &[u8; 32], config: Config) -> Result<(Proof, Report), String> {
+pub fn prove(trace: &Trace, flock: FlockWitness, iv: &Iv, config: Config) -> Result<(Proof, Report), String> {
     prove_streaming(trace, flock, iv, config, |_| {})
 }
 
@@ -143,7 +144,7 @@ pub fn prove(trace: &Trace, flock: FlockWitness, iv: &[u8; 32], config: Config) 
 pub fn prove_streaming(
     trace: &Trace,
     flock: FlockWitness,
-    iv: &[u8; 32],
+    iv: &Iv,
     config: Config,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
@@ -155,7 +156,7 @@ pub fn prove_streaming(
 pub fn prove_streaming_with(
     trace: &Trace,
     flock: FlockWitness,
-    iv: &[u8; 32],
+    iv: &Iv,
     config: Config,
     f: Option<&super::setup::SetupCommitment>,
     on_stream: impl FnOnce(&[u8]),
@@ -622,7 +623,7 @@ pub fn prove_streaming_with(
 /// `F`.
 pub fn verify(
     trace_shape: &crate::verifier::Shape,
-    iv: &[u8; 32],
+    iv: &Iv,
     roots: &SetupRoots,
     public: &[u8; 32],
     proof: &Proof,

@@ -36,6 +36,7 @@
 #[global_allocator]
 static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
 
+use leanvm_statement::transcript::Iv;
 use std::collections::HashMap;
 
 use leanvm_rec::circuit::keccak::{Bit, RATE_BITS, Run, Sponge};
@@ -175,7 +176,7 @@ struct Piop {
     circuit: leanvm_rec::pi2::circuit::Circuit,
     spec: Spec,
     setup: Setup,
-    iv: [u8; 32],
+    iv: Iv,
 }
 
 impl Piop {

@@ -1,8 +1,8 @@
-// Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of the Keccak-256
+// Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of the SHAKE256
 // chain `leanvm_statement::transcript::KeccakChannel` (adapted there from leanVM 42422001's transcript). MIT OR
 // Apache-2.0; see AGENTS.md.
 //! The inner verifier's graph evaluated on a real proof: every node's value, as `π2`'s witness generator needs it
-//! (docs/recursion.md, R2). A challenge's hash node holds the 32-byte Keccak state, every other node an element of `E`.
+//! (docs/recursion.md, R2). A challenge's hash node holds the chain's 40-byte state, every other node an element of `E`.
 
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::machine::element_word;
@@ -10,13 +10,13 @@ use leanvm_statement::evm::record::{Graph, Node};
 use leanvm_statement::field::E;
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::{challenge_at, challenge_of, keccak256, keccak256_rate};
+use leanvm_statement::transcript::{STATE_BYTES, chain_rate, challenge_at, challenge_of, state_of};
 use leanvm_univariate::contract::{Recorded, calls};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Value {
     E(E),
-    State([u8; 32]),
+    State([u8; STATE_BYTES]),
 }
 
 impl Value {
@@ -27,7 +27,7 @@ impl Value {
         }
     }
 
-    fn state(self) -> [u8; 32] {
+    fn state(self) -> [u8; STATE_BYTES] {
         match self {
             Value::State(s) => s,
             Value::E(_) => panic!("an element, not a Keccak state"),
@@ -41,7 +41,7 @@ fn be(bytes: &[u8]) -> u64 {
 
 /// Every node's value, for the transcript seeded by `seed`, the public input's 32 bytes and the stream. Nodes are in
 /// creation order, so every operand comes before its node.
-pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8]) -> Vec<Value> {
+pub fn evaluate(graph: &Graph, seed: [u8; STATE_BYTES], public: &[u8; 32], stream: &[u8]) -> Vec<Value> {
     let mut values: Vec<Value> = Vec::with_capacity(graph.nodes.len());
     for node in &graph.nodes {
         let e = |id: u32| values[id as usize].e();
@@ -61,7 +61,7 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
             Node::Seed => Value::State(seed),
             Node::Hash(s, from, to) => {
                 let input = [&values[s as usize].state()[..], &stream[from as usize..to as usize]].concat();
-                Value::State(keccak256(&input))
+                Value::State(state_of(&chain_rate(&input)))
             }
             Node::Low(h) => Value::E(challenge_of(&values[h as usize].state())),
             // A wide draw's challenge `k`: the hash `h`'s sponge rate, recomputed from its input.
@@ -70,7 +70,7 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
                     panic!("a wide challenge of a hash")
                 };
                 let input = [&values[s as usize].state()[..], &stream[from as usize..to as usize]].concat();
-                Value::E(challenge_at(&keccak256_rate(&input), k as usize))
+                Value::E(challenge_at(&chain_rate(&input), k as usize))
             }
             Node::Bits(v, shift, width) => Value::E(<E as Scalar>::bits(e(v), shift as usize, width as usize)),
             Node::RingWeight(k, n) => {

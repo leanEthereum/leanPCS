@@ -19,6 +19,7 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
+use leanvm_statement::transcript::Iv;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2_within};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
@@ -28,14 +29,14 @@ use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::keccak_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
-fn compiled(recorded: &Recorded, iv: [u8; 32], public: [u8; 32], stream: &[u8]) -> Compiled {
+fn compiled(recorded: &Recorded, iv: Iv, public: [u8; 32], stream: &[u8]) -> Compiled {
     compiled_within(recorded, iv, public, stream, 1 << 24)
 }
 
 /// [`compiled`] within `max_positions` used positions (`compile::pi2_within`).
 fn compiled_within(
     recorded: &Recorded,
-    iv: [u8; 32],
+    iv: Iv,
     public: [u8; 32],
     stream: &[u8],
     max_positions: usize,

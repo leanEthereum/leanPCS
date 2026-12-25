@@ -23,6 +23,7 @@
 //! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
 //! answers are calldata's elements (after their roots) or a constant (the setup's).
 
+use leanvm_statement::transcript::Iv;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use evm_link::LeanClaim as Fields;
@@ -46,7 +47,7 @@ use crate::circuit::spec::CallWord;
 /// [`Instance::new`] from the validated circuit, which derives the IV.
 pub struct Instance<'a> {
     pub spec: &'a Spec,
-    pub iv: [u8; 32],
+    pub iv: Iv,
     pub setup_root: Hash,
     pub setup_ood: F192,
     pub pi1: &'a [Vec<CallWord>],
@@ -62,7 +63,7 @@ impl<'a> Instance<'a> {
         spec: &'a Spec,
         setup_root: Hash,
         setup_ood: F192,
-        pi1_iv: &[u8; 32],
+        pi1_iv: &Iv,
         pi1: &'a [Vec<CallWord>],
     ) -> Self {
         assert!(

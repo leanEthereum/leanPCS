@@ -11,6 +11,7 @@
 //! and on phones: `docs/prover.md`). [`Pipeline::opened`] lists a proof's six
 //! claims with their openings, [`Pipeline::contract_statement`] runs π2's contract on it (`examples/recursion_statement.rs`).
 
+use leanvm_statement::transcript::Iv;
 use std::path::Path;
 use std::time::Instant;
 
@@ -72,9 +73,9 @@ pub struct Pipeline {
     pub circuit: Circuit,
     spec: Spec,
     pub setup: Setup,
-    iv: [u8; 32],
+    iv: Iv,
     /// π1's contract IV and its calls, which π2's contract is built from (`contract::Instance`).
-    pi1_iv: [u8; 32],
+    pi1_iv: Iv,
     calls: Vec<Vec<CallWord>>,
     /// The adapted circuit's digest.
     pub digest: [u8; 32],
@@ -211,8 +212,8 @@ struct Pi2Side {
     circuit: Circuit,
     spec: Spec,
     setup: Setup,
-    iv: [u8; 32],
-    pi1_iv: [u8; 32],
+    iv: Iv,
+    pi1_iv: Iv,
     calls: Vec<Vec<CallWord>>,
     digest: [u8; 32],
     described: String,

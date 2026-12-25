@@ -24,6 +24,7 @@
 //!    fold's stream (`P`'s coefficients, `x`, the half row's values); `ρ`; the claims (the verifier's three, each a point of its commitment's
 //!    whole stack), opened: one opening per claim (`pcs_claim`).
 
+use leanvm_statement::transcript::Iv;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -333,12 +334,12 @@ impl Stack {
     }
 }
 
-/// π2's IV: Keccak-256 of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
+/// π2's IV: SHAKE256-320 (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
 /// claim encodes it), the circuit's digest and `log_n` (one byte).
-pub fn iv(pi1_iv: &[u8; 32], circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> [u8; 32] {
-    primitives::hash::hash(
+pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> Iv {
+    leanvm_statement::transcript::chain_seed(
         &[
-            b"leanvm-rec-iv-v5".as_slice(),
+            b"leanvm-rec-iv-v6".as_slice(),
             pi1_iv,
             setup_root,
             &pcs_claim::element_bytes(setup_ood),
@@ -1214,7 +1215,7 @@ pub fn prove(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
@@ -1229,7 +1230,7 @@ pub fn prove_with(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
@@ -1244,7 +1245,7 @@ pub fn prove_owned(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     values: &[PublicValue],
     w: Vec<F64>,
@@ -1300,7 +1301,7 @@ pub fn prove_cheating(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     values: &[PublicValue],
     w: &[F64],
@@ -1315,7 +1316,7 @@ fn prove_inner(
     circuit: &Circuit,
     spec: &Spec,
     setup: &Setup,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     values: &[PublicValue],
     w: std::borrow::Cow<'_, [F64]>,

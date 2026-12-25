@@ -40,11 +40,12 @@
 //! a_k`; the setup (`σ`) at `(w_0, …, w_{m-1})`, value `σ(t)`; `Q` at `(u_0, …, u_{m-1}, z_0, z_1, y_0, y_1)`, `u_l =
 //! w_l / (1 + w_l)`, the identity's value.
 
+use leanvm_statement::transcript::Iv;
 use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::{Scalar, enter};
 use leanvm_statement::transcript::{
-    Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, keccak256, statement_words,
+    Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, STATE_BYTES, chain_seed, statement_words,
 };
 use primitives::field::{F64, F192};
 use quotient::domain::point;
@@ -58,12 +59,12 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
 /// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
 /// (`prover::iv`).
-pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
+pub const NAME: &[u8] = b"leanvm-rec-pi2v11";
 
 /// The transcript's name with the block fold ([`Fold::Block`], S32's): its stream after `t` is not the fold values',
 /// and the name keeps the two apart (the IV binds the circuit and its layout, and the tests run both folds on one
 /// circuit of rows of 16).
-pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v10-block";
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v11-block";
 
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
@@ -1323,10 +1324,11 @@ pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, de
     (t * at.c_den * den * (a_s + a_t), t * at.c_den * z * a_t)
 }
 
-/// The transcript's seed: the Keccak-256 of the name, the IV and the proof frame's resolved claim (π1's public input
-/// its message), so that the claim is absorbed before any challenge, as the EIP draft requires of a PIOP.
-pub fn seed(spec: &Spec, iv: &[u8; 32], claim: &[u8]) -> [u8; 32] {
-    keccak256(&[spec.name(), iv, claim].concat())
+/// The transcript's seed: the chain's hash (SHAKE256-320, `transcript::chain_seed`) of the name, the IV and the proof
+/// frame's resolved claim (π1's public input its message), so that the claim is absorbed before any challenge, as the
+/// EIP draft requires of a PIOP.
+pub fn seed(spec: &Spec, iv: &Iv, claim: &[u8]) -> [u8; STATE_BYTES] {
+    chain_seed(&[spec.name(), iv, claim].concat())
 }
 
 /// The verifier on `E` with the Keccak-256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
@@ -1335,7 +1337,7 @@ pub fn seed(spec: &Spec, iv: &[u8; 32], claim: &[u8]) -> [u8; 32] {
 /// end. The statement it returns with the claims: [`statement`].
 pub fn verify(
     spec: &Spec,
-    iv: &[u8; 32],
+    iv: &Iv,
     claim: &[u8],
     stream: &[u8],
     checks: Checks,

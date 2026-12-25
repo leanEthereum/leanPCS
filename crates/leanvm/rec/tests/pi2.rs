@@ -18,6 +18,7 @@
 
 mod support;
 
+use leanvm_statement::transcript::Iv;
 use support::deep;
 
 #[global_allocator]
@@ -46,7 +47,7 @@ struct Fixture {
     values: Vec<PublicValue>,
     spec: Spec,
     setup: Setup,
-    iv: [u8; 32],
+    iv: Iv,
 }
 
 fn fixture(circuit: Circuit, witness: Vec<F64>, public_input: [u8; 32], values: Vec<PublicValue>) -> Fixture {

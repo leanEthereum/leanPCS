@@ -7,6 +7,7 @@
 // `assemble`), this file the code of each node, the entry and the outputs. MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode, one contract ([`compile`]).
 
+use crate::transcript::Iv;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
@@ -33,7 +34,7 @@ pub struct Entry {
     /// The transcript's seed hashes this name (at most 32 bytes), the program's IV and the public input (or the
     /// resolved claim, [`Entry::claim_key`]).
     pub name: &'static [u8],
-    pub iv: [u8; 32],
+    pub iv: Iv,
     /// Bytes of the stream.
     pub stream_len: usize,
     /// A check that fails jumps to the instruction after it instead of the revert, so that any calldata runs the whole

@@ -1,7 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Keccak-256 as rows (docs/recursion.md): [`Sponge`], Keccak-256 over D8t's Keccak-f\[1600\] template
-//! (`keccak8`, rows of 8): the first block's rate from the input bits and the padding (fresh constants),
-//! its capacity known zero; later blocks XORed into the rate; the digest the first four lanes.
+//! Keccak sponges as rows (docs/recursion.md): [`Sponge`], over D8t's Keccak-f\[1600\] template (`keccak8`, rows of
+//! 8; S32's in rows of 32): the first block's rate from the input bits and the padding (fresh constants), its capacity
+//! known zero; later blocks XORed into the rate. Keccak-256 (the claim hashes' `K320`), its digest the first four
+//! lanes; the transcript chain's hash ([`Sponge::chain_lanes`], SHAKE256), its 40-byte state the first five.
 
 use leanvm_statement::field::K;
 
@@ -13,6 +14,9 @@ use super::spec::{Formula, Poly};
 /// Keccak-256's rate, in lanes and bits.
 pub const RATE_LANES: usize = 17;
 pub const RATE_BITS: usize = 64 * RATE_LANES;
+
+/// The transcript chain's state in lanes (`transcript::STATE_BYTES`).
+pub const STATE_LANES: usize = leanvm_statement::transcript::STATE_BYTES / 8;
 
 /// An output bit a permutation did not make (its lane is not read).
 pub const UNMADE: Value = u32::MAX;
@@ -277,9 +281,22 @@ impl Sponge {
     /// digest, then the rest of the rate, `transcript::keccak256_rate`), `64 · lanes` bits in byte order.
     pub fn keccak256_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
         assert!((4..=RATE_LANES).contains(&lanes), "the digest's lanes and the rate's");
+        self.sponge_lanes(b, message, lanes, 0x01)
+    }
+
+    /// **The transcript chain's hash** (`transcript::chain_rate`, SHAKE256) of `message`: its first `lanes` lanes after
+    /// the last permutation (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate), `64 · lanes` bits in byte
+    /// order. The one place π2's circuit fixes the chain's construction (its padding byte, `transcript::CHAIN_PAD`).
+    pub fn chain_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
+        assert!((STATE_LANES..=RATE_LANES).contains(&lanes), "the state's lanes and the rate's");
+        self.sponge_lanes(b, message, lanes, leanvm_statement::transcript::CHAIN_PAD)
+    }
+
+    /// A fresh sponge on `message` with the padding byte `pad`: its first `lanes` lanes after the last permutation.
+    fn sponge_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize, pad: u8) -> Vec<Value> {
         assert!(message.len().is_multiple_of(8), "whole bytes");
         let blocks = message.len() / RATE_BITS + 1;
-        let state = self.absorb(b, None, message, 0..blocks, lanes);
+        let state = self.absorb(b, None, message, 0..blocks, lanes, pad);
         self.lanes(state, lanes)
     }
 
@@ -308,10 +325,10 @@ impl Sponge {
                 .collect();
             (self.keccak256(b, &m0), self.keccak256(b, &m1))
         } else {
-            let state = self.absorb(b, None, message, 0..shared, 25);
+            let state = self.absorb(b, None, message, 0..shared, 25, 0x01);
             let copied: Vec<Value> = state.iter().map(|&v| copies.copy(b, v)).collect();
-            let s0 = self.absorb(b, Some(state), &m0, shared..blocks, 4);
-            let s1 = self.absorb(b, Some(copied), &m1, shared..blocks, 4);
+            let s0 = self.absorb(b, Some(state), &m0, shared..blocks, 4, 0x01);
+            let s1 = self.absorb(b, Some(copied), &m1, shared..blocks, 4, 0x01);
             (self.lanes(s0, 4), self.lanes(s1, 4))
         };
         [&first[..], &second[..64]].concat()
@@ -324,7 +341,8 @@ impl Sponge {
         out
     }
 
-    /// The sponge's blocks `blocks` of `message` (padded with pad10*1 after its last bit), from `state` (the state
+    /// The sponge's blocks `blocks` of `message` (padded with pad10*1 after its last bit, its first byte `pad`: Keccak's
+    /// `0x01`, SHAKE's `0x1F`), from `state` (the state
     /// after the blocks before them; `None` for a fresh sponge, whose first block is the input itself): the state after
     /// them, the last permutation making `lanes` lanes (a later block reads the whole state).
     fn absorb(
@@ -334,14 +352,16 @@ impl Sponge {
         message: &[Bit],
         blocks: std::ops::Range<usize>,
         lanes: usize,
+        pad: u8,
     ) -> Vec<Value> {
         let total = message.len() / RATE_BITS + 1;
         let padded_len = total * RATE_BITS;
-        // pad10*1: 0x01 after the message, 0x80 in the last byte.
+        // pad10*1: the byte `pad` after the message, 0x80 in the last byte.
         let bit_of = |i: usize| -> Bit {
+            let padded = (message.len()..message.len() + 8).contains(&i) && pad >> (i - message.len()) & 1 == 1;
             if i < message.len() {
                 message[i]
-            } else if i == message.len() || i == padded_len - 1 {
+            } else if padded || i == padded_len - 1 {
                 Bit::One
             } else {
                 Bit::Zero
