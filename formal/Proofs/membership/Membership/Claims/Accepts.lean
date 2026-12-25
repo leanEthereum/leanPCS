@@ -79,7 +79,7 @@ structure NonDeg (α s t nU nV : E) : Prop where
   one_add : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s ≠ 0
   zeta : 1 + QuotientSecurity.sq^[23] s * s ≠ 0
   copy : QuotientSecurity.sq^[23] s * s + (α + s) * (α + nU) * ((α + s + gammaE) * (α + nV)) ≠ 0
-  pins : ∀ k < 11, s + ofK (pinPoints.getD k 0) ≠ 0
+  pins : ∀ k < 8, s + ofK (pinPoints.getD k 0) ≠ 0
   conic : 1 + t + s ≠ 0
   s_ne : s ≠ 0
   z_ne : QuotientSecurity.sq^[23] s ≠ 0

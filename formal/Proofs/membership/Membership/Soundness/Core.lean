@@ -36,7 +36,7 @@ theorem take_drop_prefix {L X : Bytes} {n k p : Nat} (hp : p ≤ L.length) (hk :
 /-- **The PIOP's statement is the frame's**: where the PIOP's input has the contract's length and lengths `32, 64`, the
 frame names a resolved claim, whose statement is the one the PIOP parses. -/
 theorem resolvedClaim_of_input {data input : Bytes} (h : Spec.Frame.piopInput data = some input)
-    (h2 : input.take 2 = [32, 64]) :
+    (h2 : input.take 2 = [32, 40]) :
     ∃ claim, Spec.Frame.resolvedClaim data = some claim ∧
       Security.Membership.statementOf claim = (parseInput input).1 := by
   unfold Spec.Frame.piopInput at h
@@ -52,34 +52,32 @@ theorem resolvedClaim_of_input {data input : Bytes} (h : Spec.Frame.piopInput da
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hs
   split_ifs at hs with hc
   cases hs
-  have hk : k = 32 ∧ m = 64 := by
+  have hk : k = 32 ∧ m = 40 := by
     have : (k :: m :: rest).take (2 + k.toNat + m.toNat) = k :: m :: rest.take (k.toNat + m.toNat) := by
       rw [show 2 + k.toNat + m.toNat = (k.toNat + m.toNat) + 1 + 1 by omega]; rfl
     rw [this] at h2
     simpa using h2
   obtain ⟨rfl, rfl⟩ := hk
-  have hps : Spec.Frame.proofStart (32 :: 64 :: rest) = some (2 + (32 : UInt8).toNat + (64 : UInt8).toNat) := by
+  have hps : Spec.Frame.proofStart (32 :: 40 :: rest) = some (2 + (32 : UInt8).toNat + (40 : UInt8).toNat) := by
     unfold Spec.Frame.proofStart
     simp only [Bool.and_eq_true, decide_eq_true_eq, hc, and_self, ↓reduceIte]
   refine ⟨_, by rw [Spec.Frame.resolvedClaim, hps]; rfl, ?_⟩
   have hlen := hc.1.2
   have e1 : (32 : UInt8).toNat = 32 := rfl
-  have e2 : (64 : UInt8).toNat = 64 := rfl
+  have e2 : (40 : UInt8).toNat = 40 := rfl
   simp only [Spec.Frame.statementLen, Spec.Frame.h40Bytes, e1, e2] at hlen
   simp only [Security.Membership.statementOf, parseInput, Statement.mk.injEq, List.headD_cons, e1, e2,
     Spec.Frame.statementLen, Spec.Frame.h40Bytes]
-  generalize (32 : UInt8) :: 64 :: rest = L at hlen ⊢
-  refine ⟨?_, ?_, ?_⟩
-  · rw [take_drop_prefix (by omega) (by omega), List.take_take]
-    norm_num
-  · rw [take_drop_prefix (by omega) (by omega), List.drop_take, List.drop_drop]
+  generalize (32 : UInt8) :: 40 :: rest = L at hlen ⊢
+  refine ⟨?_, ?_⟩
+  · rw [take_drop_prefix (by omega) (by omega)]
   · rw [take_drop_prefix (by omega) (by omega)]
 
 /-- **What `claimsOfInput` returning claims says**: the input's length and lengths, a well-formed statement, eleven
 scalars, the claims `claimsAt` of the challenges and values, `W`'s and `T`'s commitments from the roots' scalars. -/
 theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {chals : Chals} {cm : Commitments}
     {cl : Claims} (h : claimsOfInput index input chals = some (cm, cl)) :
-    input.length = inputLen ∧ input.take 2 = [32, 64] ∧ (parseInput input).1.wellFormed = true ∧
+    input.length = inputLen ∧ input.take 2 = [32, 40] ∧ (parseInput input).1.wellFormed = true ∧
       ∃ w0 w1 wOod t0 t1 tOod x c sum nextU nextV wRoot tRoot,
         (parseInput input).2 = [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] ∧
         claimsAt logRows (parseInput input).1.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU nextV =
@@ -87,7 +85,7 @@ theorem claimsOfInput_spec {index : Spec.LeanPcs.Commitment} {input : Bytes} {ch
         halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
         cm = ⟨⟨Spec.LeanPcs.digestOfBytes wRoot, wOod⟩, ⟨Spec.LeanPcs.digestOfBytes tRoot, tOod⟩⟩ := by
   unfold claimsOfInput at h
-  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 64]) = true
+  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · simp only [h1, ↓reduceIte, reduceCtorEq] at h
   simp only [h1, Bool.false_eq_true, ↓reduceIte] at h
   simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, not_not] at h1
@@ -142,7 +140,7 @@ structure Ingredients where
       Holds T cl.copy →
         Membership.F1.Accepts y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
   /-- Cells satisfying `P` at a statement's pins spell a witness of the statement. -/
-  relation : ∀ st : Statement, st.y.length = 24 → st.root.length = 40 → ∀ w, P.Sat (F0.stmtOf st) w →
+  relation : ∀ st : Statement, st.msg.length = 40 → ∀ w, P.Sat (F0.stmtOf st) w →
     Relation st (witnessOf w)
 
 variable (ing : Ingredients)
@@ -270,9 +268,9 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
   refine ⟨claim, hrc, ?_⟩
   rw [hst]
   set st := (parseInput v.input).1 with hst'
-  have hy : st.y.length = 24 ∧ st.root.length = 40 := by
+  have hy : st.msg.length = 40 := by
     simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
-    exact ⟨hwf.1.1.1, hwf.1.1.2⟩
+    exact hwf.1.1
   -- the extractor reads `W` at the PIOP's commitment
   have hex : extractor pcsExt ing.decode st o.attempt.data o.log = ing.decode W := by
     unfold extractor
@@ -311,7 +309,7 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
     · exact h1
     · by_contra h1
       exact hbad (Or.inl ⟨h1, Or.inr ⟨ing.readT T, hcons⟩⟩)
-  exact ing.relation st hy.1 hy.2 _ hS1
+  exact ing.relation st hy _ hS1
 
 end Membership.Soundness
 

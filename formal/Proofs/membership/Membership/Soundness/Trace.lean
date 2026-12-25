@@ -42,7 +42,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- **The challenges the PIOP contract draws** on its input, over `π`, or `none` where it reverts before drawing
 them (`verifyFrameAt`, `verifyWith`, `reduceWith` up to the chain). -/
 def chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option Chals) := do
-  if input.length != inputLen || input.take 2 != [32, 64] then return none
+  if input.length != inputLen || input.take 2 != [32, 40] then return none
   let (statement, stream) := parseInput input
   if !statement.wellFormed then return none
   let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
@@ -59,7 +59,7 @@ end With
 /-- **The commitments and the claims of a PIOP input at given challenges** (`verifyFrameAt` after its draws), or
 `none` where the contract reverts. -/
 def claimsOfInput (_index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Chals) : Option (Commitments × Claims) :=
-  if input.length != inputLen || input.take 2 != [32, 64] then none
+  if input.length != inputLen || input.take 2 != [32, 40] then none
   else
     let (statement, stream) := parseInput input
     if !statement.wellFormed then none
@@ -89,7 +89,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m K
 theorem verifyFrameAt_eq (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     verifyFrameAt π index logRows input = (fun o ↦ o.bind (claimBytesOf index input)) <$> chalsWith π index input := by
   unfold verifyFrameAt verifyWith reduceWith chalsWith claimBytesOf claimsOfInput
-  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 64]) = true
+  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · simp only [h1, ↓reduceIte, map_pure, Option.bind_none]
   · simp only [h1, Bool.false_eq_true, ↓reduceIte]
     generalize parseInput input = p

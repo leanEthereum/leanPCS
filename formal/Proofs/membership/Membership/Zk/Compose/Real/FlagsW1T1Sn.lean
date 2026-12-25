@@ -365,10 +365,10 @@ def wCommitCallsD : Nat := 2 * (5 * 2 ^ 21 + 26 + 26)
 /-- The calls of the `T`-cut environment's first phase: the phase's, the prefix, `W`'s commitment and `α`. -/
 def tCutCalls (N : Nat) : Nat := N + indexCommitCalls + wCommitCallsD + (labelBlocks + 2)
 
-/-- **The `T`-cut environment's calls**, for statements of at most `98` bytes. -/
+/-- **The `T`-cut environment's calls**, for statements of at most `74` bytes. -/
 theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     (envT1 pre sel).CallsAtMost (tCutCalls N) := by
   intro commitment proof
   unfold envT1 tCutCalls
@@ -403,7 +403,7 @@ theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statem
 error at the `T`-cut environment's calls. -/
 theorem flL_t1_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.t1))}[b = true] ≤
       ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) +
         ENNReal.ofReal (lazyError tZkLayout (tCutCalls N)) :=
@@ -503,10 +503,10 @@ theorem flL_sn_le_chal {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Sta
     rw [← hb'] at hq
     simp [hd] at hq
 
-/-- **The `T`-cut first phase's calls**, for statements of at most `98` bytes. -/
+/-- **The `T`-cut first phase's calls**, for statements of at most `74` bytes. -/
 theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     Common.QueryCostAtMost (preSn pre sel) envCost (tCutCalls N) := by
   unfold preSn tCutCalls
   refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 2))
@@ -555,7 +555,7 @@ theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statem
 /-- **The environment of `s` after the `T`-cut first phase** makes its first phase's calls and the challenge's two. -/
 theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) (Bad : E → Bool) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) (Bad : E → Bool) :
     (chalEnv Spec.Frame.logInvRate (preSn pre sel) Bad).CallsAtMost (tCutCalls N + 2) := by
   intro commitment proof
   unfold chalEnv
@@ -580,7 +580,7 @@ theorem prEvent_shakeCoord_sNear_le :
 phase's calls, a capacity collision, `2^67 / 2^192`, and the Merkle-lazy step's error. -/
 theorem flL_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
         (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
@@ -615,20 +615,20 @@ theorem flag_w1_le {γ : Type} {pre : Rpm.Comp γ} (sel : γ → Option (Stateme
   rw [embedZ_flGameZ]
   exact flL_w1_le sel hN
 
-/-- **`t1` in the transfer's flagged game**, for statements of at most `98` bytes. -/
+/-- **`t1` in the transfer's flagged game**, for statements of at most `74` bytes. -/
 theorem flag_t1_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.t1)))}[b = true] ≤
       ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) +
         ENNReal.ofReal (lazyError tZkLayout (tCutCalls N)) := by
   rw [embedZ_flGameZ]
   exact flL_t1_le hN hsel
 
-/-- **`sn` in the transfer's flagged game**, for statements of at most `98` bytes. -/
+/-- **`sn` in the transfer's flagged game**, for statements of at most `74` bytes. -/
 theorem flag_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.sn)))}[b = true] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
         (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +

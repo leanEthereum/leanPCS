@@ -34,7 +34,7 @@ theorem dInputs : (membership 22).inputs = qr.2.inputs := by rw [inputs_v5c, inp
 theorem finishT_packing (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
     (finishT logRows pub b).packing = (b.rows.size, (qrun (pub.mapM packWord) b).2.rows.size - b.rows.size) := rfl
 
-theorem dPacking : (membership 22).packing = (qr.2.rows.size, 504) := by
+theorem dPacking : (membership 22).packing = (qr.2.rows.size, 315) := by
   rw [packing_v5c, membership_eq, finishT_packing, run_pw]
   simp [length_packAll_pw]
 
@@ -110,17 +110,17 @@ theorem dReads_reads {r r' : ℕ} (hr : r < 2 ^ 22) (h : DReads r r') : Reads r 
   · exact h
 
 theorem dReads_self {a : ℕ} (ha : a < 2 ^ 22) (h : DReads a a) :
-    11 ≤ a ∧ a < qr.2.rows.size ∧ a ∈ qr.2.inputs ∧
+    8 ≤ a ∧ a < qr.2.rows.size ∧ a ∈ qr.2.inputs ∧
       (membership 22).rows.getD a idle = ⟨.row a, .row a, .row a⟩ := by
   obtain ⟨h1, h2, h3, h4⟩ := reads_self ha (dReads_reads ha h)
   refine ⟨h1, h2, h3, ?_⟩
   rw [SigmaEq.rows5_getD ha]
   unfold v5cRow
-  rw [ite_eq_right (show ¬ a < 11 by omega), h4]
+  rw [ite_eq_right (show ¬ a < 8 by omega), h4]
 
 /-- The loops' lists: no row of the deployed circuit reads one set after it. -/
-theorem dOrder_pairwise (lo n : ℕ) (hlo : 11 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
-    (List.range' lo n ++ List.range 11).Pairwise (fun a b => a ≠ b ∧ ¬ DReads a b) :=
+theorem dOrder_pairwise (lo n : ℕ) (hlo : 8 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
+    (List.range' lo n ++ List.range 8).Pairwise (fun a b => a ≠ b ∧ ¬ DReads a b) :=
   (order_pairwise lo n hlo hn).imp_of_mem fun {a _} ha _ h => ⟨h.1, fun hd => h.2 (dReads_reads (by
     simp only [List.mem_append, List.mem_range'_1, List.mem_range] at ha; omega) hd)⟩
 
@@ -149,15 +149,15 @@ theorem bits_facts (ins : List Bool) :
         ((membership 22).outputs ins).getD r false = (inputsSet (membership 22) ins).getD r false) ∧
       ((membership 22).outputs ins).size = 2 ^ 22 := by
   have hL : List.range' publicRows ((membership 22).rows.size - publicRows) ++ List.range publicRows =
-      List.range' 11 (2 ^ 22 - 11) ++ List.range 11 := by rw [SigmaEq.size5]; rfl
-  have hmem : ∀ r < 2 ^ 22, r ∈ List.range' 11 (2 ^ 22 - 11) ++ List.range 11 := by
+      List.range' 8 (2 ^ 22 - 8) ++ List.range 8 := by rw [SigmaEq.size5]; rfl
+  have hmem : ∀ r < 2 ^ 22, r ∈ List.range' 8 (2 ^ 22 - 8) ++ List.range 8 := by
     intro r hr
     simp only [List.mem_append, List.mem_range'_1, List.mem_range]
     omega
   have hsz := inputsSet_size ins
   have key := foldl_set (gBits (membership 22)) false DReads gBits_loc
-    (List.range' 11 (2 ^ 22 - 11) ++ List.range 11) (inputsSet (membership 22) ins)
-    (dOrder_pairwise 11 _ le_rfl (by omega))
+    (List.range' 8 (2 ^ 22 - 8) ++ List.range 8) (inputsSet (membership 22) ins)
+    (dOrder_pairwise 8 _ le_rfl (by omega))
     (fun r hr => by rw [hsz]; simp only [List.mem_append, List.mem_range'_1, List.mem_range] at hr; omega)
     (fun r hr hd v => by
       have hr' : r < 2 ^ 22 := by simp only [List.mem_append, List.mem_range'_1, List.mem_range] at hr; omega
@@ -203,16 +203,16 @@ theorem getD_map_bK (a : Array Bool) (r : ℕ) :
 /-- **The outputs over `K`**: the packing rows and the anchors hold their gates' outputs over `K` on what they
 read; every other row its bit. -/
 theorem K_facts (ins : List Bool) :
-    (∀ r, (qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 504 ∨ r < 11) →
+    (∀ r, (qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 315 ∨ r < 8) →
         ((membership 22).outputsK ins).getD r 0 = gK (membership 22) r ((membership 22).outputsK ins)) ∧
-      (∀ r, ¬ (qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 504 ∨ r < 11) →
+      (∀ r, ¬ (qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 315 ∨ r < 8) →
         ((membership 22).outputsK ins).getD r 0 = bK (((membership 22).outputs ins).getD r false)) := by
   have h11 := S_ge
   have hS := size_lt_random
   have hsz := (bits_facts ins).2.2
   have hsz' : (((membership 22).outputs ins).map fun b => if b then (1 : K) else 0).size = 2 ^ 22 := by
     rw [Array.size_map, hsz]
-  have key := foldl_set (gK (membership 22)) 0 DReads gK_loc (List.range' qr.2.rows.size 504 ++ List.range 11)
+  have key := foldl_set (gK (membership 22)) 0 DReads gK_loc (List.range' qr.2.rows.size 315 ++ List.range 8)
     (((membership 22).outputs ins).map fun b => if b then (1 : K) else 0)
     (dOrder_pairwise _ _ h11 (by omega))
     (fun r hr => by rw [hsz']; simp only [List.mem_append, List.mem_range'_1, List.mem_range] at hr; omega)
@@ -235,7 +235,7 @@ attribute [local irreducible] Circuit.outputs Circuit.outputsK
 
 /-- A source of a built row, read over `K`, is its bit. -/
 theorem readK_bit (ins : List Bool) {s : Src} {B : ℕ} (hB : B ≤ qr.2.rows.size)
-    (hs : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < B) :
+    (hs : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < B) :
     readK ((membership 22).outputsK ins) s = bK (readBit ((membership 22).outputs ins) s) := by
   rcases hs with rfl | rfl | ⟨r', rfl, h1, h2⟩
   · simp [readK, readBit, bK]
@@ -249,12 +249,12 @@ theorem outK_gate (ins : List Bool) (r : ℕ) (hr : r < usedR) :
   have hS := size_lt_random
   have h11 := S_ge
   have hU := usedR_eq
-  by_cases hL : qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 504 ∨ r < 11
+  by_cases hL : qr.2.rows.size ≤ r ∧ r < qr.2.rows.size + 315 ∨ r < 8
   · exact (K_facts ins).1 r hL
   · have h3 : r < qr.2.rows.size := by omega
     rw [(K_facts ins).2 r hL, (bits_facts ins).1 r (by omega)]
     unfold gBits gK
-    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega),
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 8 by omega),
         closedRow_built (by omega) (by omega) h3,
       gateBits_K]
     rcases builder_row r (by omega) h3 with ⟨-, hrow⟩ | ⟨-, hs⟩

@@ -9,7 +9,7 @@ public import Membership.F1.Wiring
 /-!
 # The pole theorem on `Membership.F1`'s wiring
 
-On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 11`, `Owns`, `PoleAt`, `Peeled`):
+On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 8`, `Owns`, `PoleAt`, `Peeled`):
 
 * `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`).
 * **`errors_zero_of_peeled`**: with `B`'s numerator zero, every peeled term has no error (the induction along

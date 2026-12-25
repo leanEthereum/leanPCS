@@ -225,7 +225,7 @@ theorem gamma1_eq : gamma1 (2 ^ 23) = (params wiring).γ + 1 := by
   rw [gamma1, point_two_pow_23]; rfl
 
 /-- The `k`-th pin point is `point (2k + 1)`. -/
-theorem pinPoints_getD {k : ℕ} (hk : k < 11) : pinPoints.getD k 0 = point (2 * k + 1) := by
+theorem pinPoints_getD {k : ℕ} (hk : k < 8) : pinPoints.getD k 0 = point (2 * k + 1) := by
   unfold pinPoints
   rw [Base.getD_map_range _ _ (by exact hk)]
 
@@ -281,15 +281,15 @@ theorem vE_injective : Function.Injective vE := fun a b h => by
   have hb := b.isLt
   unfold vE at h
   rw [pinPoints_getD ha, pinPoints_getD hb] at h
-  have ha' : (a : ℕ) < 11 := ha
-  have hb' : (b : ℕ) < 11 := hb
+  have ha' : (a : ℕ) < 8 := ha
+  have hb' : (b : ℕ) < 8 := hb
   have := Membership.F0.point_injOn (by omega) (by omega) ((algebraMap K E).injective h)
   exact Fin.ext (by omega)
 
 /-- The statement's pin weights, in `E`. -/
-theorem ofK_pinWeights {k : ℕ} (hk : k < 11) :
+theorem ofK_pinWeights {k : ℕ} (hk : k < 8) :
     ofK (pinWeights.getD k 0) =
-      (∏ j ∈ (range 11).erase k, (ofK (pinPoints.getD k 0) + ofK (pinPoints.getD j 0)))⁻¹ := by
+      (∏ j ∈ (range 8).erase k, (ofK (pinPoints.getD k 0) + ofK (pinPoints.getD j 0)))⁻¹ := by
   unfold pinWeights
   rw [Base.getD_map_range _ _ (by exact hk), ofK_inv]
   congr 1
@@ -300,7 +300,7 @@ theorem ofK_pinWeights {k : ℕ} (hk : k < 11) :
     induction l with
     | nil => intro; rfl
     | cons j l ih => intro a; simp only [List.foldl_cons]; rw [ih]; split_ifs <;> simp
-  rw [show publicRows = 11 from rfl, hstep, Base.foldl_mul_eq, one_mul, ← List.prod_toFinset _ (List.nodup_range),
+  rw [show publicRows = 8 from rfl, hstep, Base.foldl_mul_eq, one_mul, ← List.prod_toFinset _ (List.nodup_range),
     List.toFinset_range, LeanPcs.Field.ofK_prod, ← Finset.prod_erase _ (a := k) (by simp)]
   refine prod_congr rfl fun j hj => ?_
   rw [ite_eq_right_iff.mpr (fun h => absurd h (Finset.ne_of_mem_erase hj)), ofK_add]
@@ -319,7 +319,7 @@ def pinnedAt (words : List K) (s x : E) : E :=
 theorem pinnedAt_eq (words : List K) (s x : E) :
     pinnedAt words s x = x * (nodE s)⁻¹ +
       ∑ k : Fin pinCount, ofK (pinWeights.getD k 0 * anchorValues words k) * (s + vE k)⁻¹ := by
-  have hstep : ∀ k ∈ List.range 11, ∀ acc : E,
+  have hstep : ∀ k ∈ List.range 8, ∀ acc : E,
       (if k < publicWords then
           acc + ofK (words.getD k 0) * ofK (pinWeights.getD k 0) * (s + ofK (pinPoints.getD k 0))⁻¹
         else if anchorValues [] k = 0 then acc
@@ -354,22 +354,22 @@ theorem pinnedAt_eq (words : List K) (s x : E) :
       simp only [List.foldl_cons]
       rw [h j List.mem_cons_self a]
       exact ih _ fun k hk => h k (List.mem_cons_of_mem _ hk)
-  have hprod : (List.range 11).foldl (fun acc k => acc * (s + ofK (pinPoints.getD k 0))⁻¹) 1 = (nodE s)⁻¹ := by
+  have hprod : (List.range 8).foldl (fun acc k => acc * (s + ofK (pinPoints.getD k 0))⁻¹) 1 = (nodE s)⁻¹ := by
     rw [Base.foldl_mul_eq, one_mul, nodE, ← prod_inv_distrib, ← List.prod_toFinset _ (List.nodup_range),
-      List.toFinset_range, ← Fin.prod_univ_eq_prod_range (fun k => (s + ofK (pinPoints.getD k 0))⁻¹) 11]
+      List.toFinset_range, ← Fin.prod_univ_eq_prod_range (fun k => (s + ofK (pinPoints.getD k 0))⁻¹) 8]
   unfold pinnedAt
   simp only
-  rw [show publicRows = 11 from rfl, hcongr _ _ hstep, hprod, Base.foldl_add_eq,
+  rw [show publicRows = 8 from rfl, hcongr _ _ hstep, hprod, Base.foldl_add_eq,
     ← List.sum_toFinset _ (List.nodup_range), List.toFinset_range, ← Fin.sum_univ_eq_sum_range
-      (fun k => ofK (pinWeights.getD k 0 * anchorValues words k) * (s + ofK (pinPoints.getD k 0))⁻¹) 11]
+      (fun k => ofK (pinWeights.getD k 0 * anchorValues words k) * (s + ofK (pinPoints.getD k 0))⁻¹) 8]
   rfl
 
-theorem nodE_ne_zero {s : E} (hp : ∀ k < 11, s + ofK (pinPoints.getD k 0) ≠ 0) : nodE s ≠ 0 :=
+theorem nodE_ne_zero {s : E} (hp : ∀ k < 8, s + ofK (pinPoints.getD k 0) ≠ 0) : nodE s ≠ 0 :=
   prod_ne_zero_iff.mpr fun k _ => hp k k.isLt
 
 /-- **The pins' term**: `(Z'/Z_{P'})(s)(x + v(s)) = Z'(s) · pinned`. -/
 theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
-    (words : List K) (s x : E) (hp : ∀ k < 11, s + ofK (pinPoints.getD k 0) ≠ 0) :
+    (words : List K) (s x : E) (hp : ∀ k < 8, s + ofK (pinPoints.getD k 0) ≠ 0) :
     (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s *
         (x + (Membership.F1.mapE (E := E) (Membership.F1.pinPoly (params wiring) (fun k ↦ anchorValues words k.val)) :
           E[X]).eval s) =
@@ -384,8 +384,8 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_
   have hdeg : f.degree < (univ : Finset (Fin pinCount)).card := by
     rw [Finset.card_univ, Fintype.card_fin]
     refine lt_of_le_of_lt (degree_le_natDegree) ?_
-    have : f.natDegree ≤ 10 := natDegree_map_le.trans (Membership.F1.natDegree_pinPoly_le (params wiring) _)
-    exact_mod_cast (show f.natDegree < 11 by omega)
+    have : f.natDegree ≤ 7 := natDegree_map_le.trans (Membership.F1.natDegree_pinPoly_le (params wiring) _)
+    exact_mod_cast (show f.natDegree < 8 by omega)
   have hval : ∀ i, f.eval (vE i) = ofK (anchorValues words i.val) := fun i => by
     rw [hf, vE_eq hpins, Membership.F1.mapE, eval_map, eval₂_at_apply, Membership.F1.pinPoly_eval_pin]; rfl
   have hfs : f.eval s = nodE s * ∑ i, Lagrange.nodalWeight univ vE i * (s - vE i)⁻¹ *
@@ -407,7 +407,7 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_
     · intro a _ b _ h
       exact Fin.ext h
     · intro j hj
-      have hj11 : j < 11 := Finset.mem_range.mp (Finset.mem_of_mem_erase hj)
+      have hj11 : j < 8 := Finset.mem_range.mp (Finset.mem_of_mem_erase hj)
       exact ⟨⟨j, hj11⟩, Finset.mem_erase.mpr ⟨fun h => (Finset.ne_of_mem_erase hj) (congrArg Fin.val h),
         mem_univ _⟩, rfl⟩
     · intro j _

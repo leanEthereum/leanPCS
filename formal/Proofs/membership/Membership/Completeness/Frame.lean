@@ -11,7 +11,7 @@ public import PcsUse.Honest
 /-!
 # The honest frame: its bytes, its openings
 
-* **`frame_parse`**: a frame `claim ‖ statement ‖ transcript` of a resolved claim `32 ‖ 64 ‖ key ‖ msg` (a key whose
+* **`frame_parse`**: a frame `claim ‖ statement ‖ transcript` of a resolved claim `32 ‖ 40 ‖ key ‖ msg` (a key whose
   address is not zero) and a 40-byte statement parses back: the PIOP contract's input `claim ‖ transcript`, the
   statement;
 * **`verifyBytes_honest`**: leanPCS's verifier, over a function `g`, accepts the honest opening of an honest commitment
@@ -37,29 +37,29 @@ theorem emptyKey_facts {key : Bytes} (h : Security.Frame.EmptyKey key) :
     Bool.true_or]
 
 /-- **A frame parses back**: its PIOP input and its statement. -/
-theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.length = 32) (hm : rc.msg.length = 64)
+theorem frame_parse {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.length = 32) (hm : rc.msg.length = 40)
     (hz : (rc.key.take 32).any (· != 0) = true) (hS : S.length = 40) :
     Frame.piopInput (Frame.proofFrame rc S tr) = some (rc.bytes ++ tr) ∧
       Frame.statement (Frame.proofFrame rc S tr) = some S := by
-  have hb : rc.bytes = 32 :: 64 :: (rc.key ++ rc.msg) := by
+  have hb : rc.bytes = 32 :: 40 :: (rc.key ++ rc.msg) := by
     simp [Frame.ResolvedClaim.bytes, hk, hm]
-  have hst : Frame.proofStart (Frame.proofFrame rc S tr) = some 98 := by
+  have hst : Frame.proofStart (Frame.proofFrame rc S tr) = some 74 := by
     unfold Frame.proofFrame
     rw [hb]
     simp only [Frame.proofStart, List.cons_append, List.drop_succ_cons, List.drop_zero, List.length_cons,
       List.length_append, hk, hm, Frame.statementLen, Frame.h40Bytes, hS]
     have h32 : (32 : UInt8).toNat = 32 := rfl
-    have h64 : (64 : UInt8).toNat = 64 := rfl
+    have h40 : (40 : UInt8).toNat = 40 := rfl
     rw [List.append_assoc, List.append_assoc, h32, List.take_append_of_le_length (by omega),
-      List.take_of_length_le (by omega), h64]
+      List.take_of_length_le (by omega), h40]
     have hz' : rc.key.any (· != 0) = true := by rwa [List.take_of_length_le (by omega)] at hz
     rw [hz']
     simp [Frame.keyLengths]
-  have hlen : (rc.bytes).length = 98 := by rw [hb]; simp [hk, hm]
+  have hlen : (rc.bytes).length = 74 := by rw [hb]; simp [hk, hm]
   refine ⟨?_, ?_⟩
   · simp only [Frame.piopInput, hst, Option.bind_eq_bind, Option.bind_some]
     unfold Frame.proofFrame
-    rw [show 98 + Frame.statementLen = (rc.bytes ++ S).length by simp [hlen, hS, Frame.statementLen, Frame.h40Bytes],
+    rw [show 74 + Frame.statementLen = (rc.bytes ++ S).length by simp [hlen, hS, Frame.statementLen, Frame.h40Bytes],
       List.append_assoc, List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
       ← List.append_assoc, List.drop_left]
     rfl

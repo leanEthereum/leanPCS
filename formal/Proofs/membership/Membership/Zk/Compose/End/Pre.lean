@@ -37,8 +37,8 @@ noncomputable def goodOf (c : ZkChoice) : GoodStart :=
     ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
   else ⟨(default, default, fun _ ↦ pure false), Or.inr ⟨false, fun _ ↦ rfl⟩⟩
 
-/-- A choice's statement as a first phase's has a resolved claim of at most `98` bytes. -/
-theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 98 := by
+/-- A choice's statement as a first phase's has a resolved claim of at most `74` bytes. -/
+theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 74 := by
   classical
   unfold goodOf
   split
@@ -50,7 +50,7 @@ theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.lengt
 noncomputable def startPre (pre : PreDistinguisher) : OracleComp ESpec GoodStart := goodOf <$> liftE pre
 
 theorem support_startPre_bounded (pre : PreDistinguisher) :
-    ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 98 := by
+    ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 74 := by
   intro s hs
   simp only [startPre, Functor.map_map, support_map, Set.mem_image] at hs
   obtain ⟨c, -, rfl⟩ := hs

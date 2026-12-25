@@ -18,7 +18,7 @@ namespace Membership.Contract
 open Spec Spec.Evm Spec.Membership Base.Evm
 
 /-- The deployed graph's nodes. -/
-def nodesL : List Node := Data.graphNodes0 ++ Data.graphNodes1 ++ Data.graphNodes2
+def nodesL : List Node := Data.graphNodes0 ++ Data.graphNodes1
 
 /-- **The deployed graph is replayable.** -/
 theorem replayable : Replayable Data.graph nodesL := Replayable.of_check rfl (by decide +kernel)

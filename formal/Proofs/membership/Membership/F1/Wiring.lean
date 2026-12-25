@@ -18,7 +18,7 @@ Abstract over a field `K` (the labels and the extracted witness are `K`-valued, 
   `ũ(y)` with `ṽ(y + 1)`: a row's `X` and `C`).
 * **The wiring** (`Wiring Row`): the permutation `σ` of the cells and the eleven anchor rows, pin `k` the `V` cell of
   anchor `k` (a `ũ`-position on `R' + 1`).
-* **Terms** (`Term Row = Row ⊕ Fin 11`): a row's gate error, a pin's error. **Ownership** (`Owns`): the edge of cell
+* **Terms** (`Term Row = Row ⊕ Fin 8`): a row's gate error, a pin's error. **Ownership** (`Owns`): the edge of cell
   `c` is `c → σ c`; row `r` owns the edges of `(r, X)` and `(r, C)`, pin `k` the edge of its cell. A term has a
   **pole at cell `x`** (`PoleAt`) when it owns `in(x)` (the edge of `σ⁻¹ x`) or `out(x)` (the edge of `x`).
 * **The peeling** (`Peeled`, `docs/membership.md` §5): the least set of terms closed under "`t` has a pole at some `x`
@@ -38,7 +38,7 @@ namespace Membership.F1
 open Chi (gate)
 
 /-- The pins: the anchor rows `0 … 10`. -/
-abbrev pinCount : ℕ := 11
+abbrev pinCount : ℕ := 8
 
 /-- A cell: a row and a role (`0 = X`, `1 = Y`, `2 = C`, `3 = V`). -/
 abbrev Cell (Row : Type*) : Type _ := Row × Fin 4

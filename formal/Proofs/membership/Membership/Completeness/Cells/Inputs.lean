@@ -12,7 +12,7 @@ public import Membership.F0.Deployed
   and its direction; `membershipInputs_length`: `10528` bits;
 * **`secretOfBits_inputs`**: the secret those bits spell (`PcsCircuit.secretOfBits`) is the witness, for a witness of
   a statement; `secretOfBits_congr`: it reads only the first `10528` bits;
-* `secret_y`, `secret_root`: that secret's `y` and root are the statement's.
+* `secret_msg`: that secret's message is the statement's.
 -/
 
 namespace Membership.Completeness.Honest
@@ -105,7 +105,7 @@ theorem bytesOfBits_eq {n : ℕ} (b : Spec.Bytes) (hb : b.length = n) (f : ℕ �
 /-- **The secret a witness's input bits spell is the witness**, for a witness of a statement. -/
 theorem secretOfBits_inputs {st : Statement} {w : Witness} (h : Relation st w) :
     PcsCircuit.secretOfBits (fun k => (membershipInputs w).getD k false) = ⟨w.x, w.siblings, w.directions⟩ := by
-  obtain ⟨hx, hs, hs32, hd, -, -⟩ := h
+  obtain ⟨hx, hs, hs32, hd, -⟩ := h
   have ex : PcsCircuit.bytesOfBits 32 (fun k => (membershipInputs w).getD k false) = w.x :=
     bytesOfBits_eq _ hx _ fun t ht => inputs_x w t ht
   have es : (List.range PcsCircuit.depth).map (fun i => PcsCircuit.bytesOfBits 40 fun j =>
@@ -159,16 +159,11 @@ theorem secretOfBits_congr {B B' : ℕ → Bool} (h : ∀ k < 10528, B k = B' k)
   unfold PcsCircuit.secretOfBits
   rw [e1, e2, e3]
 
-/-- The witness's secret hashes to the statement's `y`. -/
-theorem secret_y {st : Statement} {w : Witness} (h : Relation st w) :
-    (PcsCircuit.Secret.mk w.x w.siblings w.directions).y = st.y := by
-  rw [h.2.2.2.2.1]
+/-- The witness's secret hashes to the statement's message. -/
+theorem secret_msg {st : Statement} {w : Witness} (h : Relation st w) :
+    (PcsCircuit.Secret.mk w.x w.siblings w.directions).msg = st.msg := by
+  rw [h.2.2.2.2, PcsCircuit.Secret.msg, secret_root_eq _ h.2.1]
   rfl
-
-/-- The witness's secret hashes to the statement's root. -/
-theorem secret_root {st : Statement} {w : Witness} (h : Relation st w) :
-    (PcsCircuit.Secret.mk w.x w.siblings w.directions).root = st.root := by
-  rw [secret_root_eq _ h.2.1, h.2.2.2.2.2]
 
 end Membership.Completeness.Honest
 

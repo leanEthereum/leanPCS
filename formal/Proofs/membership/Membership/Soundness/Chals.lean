@@ -9,7 +9,7 @@ public import PcsUse.ShakeChain
 
 Past its checks, the PIOP contract's draw of the challenges (`chalsWith`) is five SHAKE256-320 calls (`chalsBody`,
 `chalsWith_cases`): of the label, then of each 40-byte state with the scalars sent since (`pend`), the challenge the
-last 24 bytes of each new state. So it makes at most `9` calls (`chalsWith_cost`: messages of `176`, `136`, `136`,
+last 24 bytes of each new state. So it makes at most `9` calls (`chalsWith_cost`: messages of `152`, `136`, `136`,
 `200` and `40` bytes); the PIOP contract at most `2^9` (`piop_cost`: the challenges, then `pcs_statement` of claims of
 `26`, `24`, `28` coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: sixteen openings' and
 two `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
@@ -55,7 +55,7 @@ theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
         parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]) ∧ st.wellFormed = true ∧
         chalsWith π index input = chalsBody π (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c, sum, nU, nV] := by
   unfold chalsWith
-  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 64]) = true
+  by_cases h1 : (input.length != inputLen || input.take 2 != [32, 40]) = true
   · left
     simp only [h1, ↓reduceIte]
   · simp only [h1, Bool.false_eq_true, ↓reduceIte]
@@ -92,14 +92,14 @@ theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
 /-- `name` has `14` bytes. -/
 theorem length_name : name.length = 14 := by decide
 
-/-- **The label of a well-formed statement has `176` bytes.** -/
+/-- **The label of a well-formed statement has `152` bytes.** -/
 theorem length_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
-    (label index st).length = 176 := by
+    (label index st).length = 152 := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨hy, hr⟩, hp⟩, -⟩ := h
-  simp only [label, Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, Statement.msg, List.length_append,
-    length_name, LeanPcs.digestBytes_length, Base.Keccak.length_elementBytes, List.length_cons, List.length_nil, hy,
-    hr, hp]
+  obtain ⟨⟨hm, hp⟩, -⟩ := h
+  simp only [label, Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, List.length_append,
+    length_name, LeanPcs.digestBytes_length, Base.Keccak.length_elementBytes, List.length_cons, List.length_nil, hm,
+    hp]
 
 /-- **The challenges make at most `9` calls.** -/
 theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
@@ -113,7 +113,7 @@ theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     have hd : ∀ (h : Spec.LeanPcs.Digest320) (xs : List E),
         (Spec.LeanPcs.digestBytes h ++ pend xs).length = 40 + 32 * xs.length :=
       fun h xs ↦ by rw [List.length_append, LeanPcs.digestBytes_length, length_pend]
-    refine cost_bind (a := 2) (b := 7) (shake_cost_le _ (n := 176) (length_label index hwf).le) fun h0 ↦ ?_
+    refine cost_bind (a := 2) (b := 7) (shake_cost_le _ (n := 152) (length_label index hwf).le) fun h0 ↦ ?_
     refine cost_bind (a := 2) (b := 5) (shake_cost_le _ (n := 136) (by rw [hd]; rfl)) fun hα ↦ ?_
     refine cost_bind (a := 2) (b := 3) (shake_cost_le _ (n := 136) (by rw [hd]; rfl)) fun hs ↦ ?_
     refine cost_bind (a := 2) (b := 1) (shake_cost_le _ (n := 200) (by rw [hd]; rfl)) fun ht ↦ ?_

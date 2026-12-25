@@ -39,7 +39,7 @@ local notation "V" => Base.Evm.V Spec.Membership.Data.graph
 
 /-! ## The entry -/
 
-theorem beNat_pair (a b : UInt8) : beNat [a, b] = 256 * 32 + 64 ↔ [a, b] = ([32, 64] : Bytes) := by
+theorem beNat_pair (a b : UInt8) : beNat [a, b] = 256 * 32 + 40 ↔ [a, b] = ([32, 40] : Bytes) := by
   simp only [beNat, List.foldl_cons, List.foldl_nil, Nat.zero_mul, Nat.zero_add, List.cons.injEq, and_true]
   have ha := a.toNat_lt
   have hb := b.toNat_lt
@@ -51,7 +51,7 @@ theorem beNat_pair (a b : UInt8) : beNat [a, b] = 256 * 32 + 64 ↔ [a, b] = ([3
 
 /-- **The entry's checks**: the length, the claim's lengths `32, 64`, a zero `piop_key`. -/
 theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
-    d.length = 346 ∧ d.take 2 = [32, 64] ∧ ((d.drop 22).take 12).all (· == 0) = true := by
+    d.length = 346 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true := by
   simp only [entryOk, Bool.and_eq_true, beq_iff_eq, show Data.graph.inputLen = 346 from rfl,
     show Data.graph.keyLen = 32 from rfl, show Data.graph.msgLen = 64 from rfl]
   constructor
@@ -108,7 +108,7 @@ theorem wellFormed_iff {d : Bytes} (hlen : d.length = 346) :
 
 /-- **The verifier**: the entry's checks, then the statement of `claimsAt`'s claims on the input's commitments. -/
 theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
-    if d.length = 346 ∧ d.take 2 = [32, 64] ∧ ((d.drop 22).take 12).all (· == 0) = true then
+    if d.length = 346 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true then
       (claimsAt 22 (leafVals d).words (leafVals d).α (leafVals d).s (leafVals d).t (leafVals d).r (leafVals d).x
         (leafVals d).c (leafVals d).sum (leafVals d).nU (leafVals d).nV).map fun cl ↦
           Frame.pcsStatement (cl.pcsClaims Data.indexCommitment (commitmentsOf d))
@@ -117,7 +117,7 @@ theorem verifyFrame_eq (d : Bytes) : verifyFrame d =
   by_cases hlen : d.length = 346
   swap
   · simp [hlen, inputLen]
-  by_cases h2 : d.take 2 = [32, 64]
+  by_cases h2 : d.take 2 = [32, 40]
   swap
   · simp [hlen, h2, inputLen]
   simp only [hlen, h2, inputLen, bne_self_eq_false, Bool.false_or, Bool.false_eq_true, ↓reduceIte, true_and,
@@ -246,7 +246,7 @@ theorem root_words {d : Bytes} (hlen : d.length = 346) {o : Nat} (ho : o + 64 �
 theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verifyFrame d := by
   rw [contract_eq, verifyFrame_eq]
   simp only [entryOk_iff]
-  by_cases h : d.length = 346 ∧ d.take 2 = [32, 64] ∧ ((d.drop 22).take 12).all (· == 0) = true
+  by_cases h : d.length = 346 ∧ d.take 2 = [32, 40] ∧ ((d.drop 22).take 12).all (· == 0) = true
   swap
   · simp only [h, ↓reduceIte]
   simp only [h, and_self, ↓reduceIte]

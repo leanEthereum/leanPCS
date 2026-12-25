@@ -37,10 +37,6 @@ theorem toWords_toList (n : ℕ) (A : Array K) : (toWords n A).toList = (List.ra
 /-- `pair a b` is `40` bytes long. -/
 theorem pair_length (a b : Bytes) : (Spec.Membership.pair a b).length = 40 := PcsUse.length_h40 _ _
 
-/-- `y` is `24` bytes long. -/
-theorem yOf_length (x : Bytes) : (Spec.Membership.yOf x).length = 24 := by
-  simp [Spec.Membership.yOf, PcsUse.length_h40]
-
 theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a, (f n a).length = 40) :
     ∀ (l : List α) (init : Bytes), init.length = 40 → (l.foldl f init).length = 40
   | [], _, h => h
@@ -55,39 +51,37 @@ theorem root_length (w : Witness) : w.root.length = 40 := by
   split <;> exact pair_length _ _
 
 /-- **The honest PIOP input parses back** to the statement and the prover's stream. -/
-theorem parse_honest (key y root wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : key.length = 32)
-    (hy : y.length = 24) (hr : root.length = 40) (hw : wR.length = 40) (ht : tR.length = 40) :
-    let input := (32 :: 64 :: (key ++ (y ++ root))) ++
+theorem parse_honest (key msg wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : key.length = 32)
+    (hm : msg.length = 40) (hw : wR.length = 40) (ht : tR.length = 40) :
+    let input := (32 :: 40 :: (key ++ msg)) ++
       (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)
-    input.length = inputLen ∧ input.take 2 = [32, 64] ∧
-      parseInput input = (⟨y, root, key⟩, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1,
+    input.length = inputLen ∧ input.take 2 = [32, 40] ∧
+      parseInput input = (⟨msg, key⟩, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1,
         (rootHalves tR).2, tO, x, c, sum, nU, nV]) := by
   intro input
   set F : Bytes := ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes with hF
   have hFl : F.length = 168 := by simp [hF, Base.Keccak.length_elementBytes]
-  have hpre : (32 :: 64 :: (key ++ (y ++ root))).length = 98 := by simp [hk, hy, hr]
-  refine ⟨by simp [input, hk, hy, hr, hw, ht, inputLen], rfl, ?_⟩
-  have hdrop : ∀ j, input.drop (98 + j) = (wR ++ tR ++ F).drop j := fun j ↦ by
+  have hpre : (32 :: 40 :: (key ++ msg)).length = 74 := by simp [hk, hm]
+  refine ⟨by simp [input, hk, hm, hw, ht, inputLen], rfl, ?_⟩
+  have hdrop : ∀ j, input.drop (74 + j) = (wR ++ tR ++ F).drop j := fun j ↦ by
     rw [← hpre, ← List.drop_drop, List.drop_left]
-  have hroot0 : (input.drop (98 + 40 * 0)).take 40 = wR := by
+  have hroot0 : (input.drop (74 + 40 * 0)).take 40 = wR := by
     rw [hdrop, Nat.mul_zero, List.drop_zero, List.append_assoc, List.take_left' hw]
-  have hroot1 : (input.drop (98 + 40 * 1)).take 40 = tR := by
+  have hroot1 : (input.drop (74 + 40 * 1)).take 40 = tR := by
     rw [hdrop, Nat.mul_one, List.append_assoc, List.drop_left' hw, List.take_left' ht]
-  have hsc : ∀ i (hi : i < 7), elementOfBytes ((input.drop (178 + 24 * i)).take 24) =
+  have hsc : ∀ i (hi : i < 7), elementOfBytes ((input.drop (154 + 24 * i)).take 24) =
       ([wo, tO] ++ [x, c, sum, nU, nV])[i]'(by simpa using hi) := fun i hi ↦ by
-    rw [show 178 + 24 * i = 98 + (80 + 24 * i) by omega, hdrop, show 80 + 24 * i = (wR ++ tR).length + 24 * i by
+    rw [show 154 + 24 * i = 74 + (80 + 24 * i) by omega, hdrop, show 80 + 24 * i = (wR ++ tR).length + 24 * i by
       simp [hw, ht], ← List.drop_drop, List.drop_left]
     exact Membership.Soundness.element_flatMap _ i (by simpa using hi)
-  have hst : ((input.drop 34).take 24 = y) ∧ ((input.drop 58).take 40 = root) ∧ ((input.drop 2).take 32 = key) := by
-    have e1 : input = ([32, 64] ++ key) ++ (y ++ (root ++ (wR ++ tR ++ F))) := by simp [input, hF]
-    have e2 : input = ([32, 64] ++ key ++ y) ++ (root ++ (wR ++ tR ++ F)) := by simp [input, hF]
-    have e3 : input = [32, 64] ++ (key ++ (y ++ root ++ (wR ++ tR ++ F))) := by simp [input, hF]
-    refine ⟨?_, ?_, ?_⟩
-    · rw [e1, List.drop_left' (by simp [hk]), List.take_left' hy]
-    · rw [e2, List.drop_left' (by simp [hk, hy]), List.take_left' hr]
+  have hst : ((input.drop 34).take 40 = msg) ∧ ((input.drop 2).take 32 = key) := by
+    have e1 : input = ([32, 40] ++ key) ++ (msg ++ (wR ++ tR ++ F)) := by simp [input, hF]
+    have e3 : input = [32, 40] ++ (key ++ (msg ++ (wR ++ tR ++ F))) := by simp [input, hF]
+    refine ⟨?_, ?_⟩
+    · rw [e1, List.drop_left' (by simp [hk]), List.take_left' hm]
     · rw [e3, List.drop_left' (by rfl), List.take_left' hk]
   unfold parseInput
-  simp only [hroot0, hroot1, hst.1, hst.2.1, hst.2.2]
+  simp only [hroot0, hroot1, hst.1, hst.2]
   have h0 := hsc 0 (by omega)
   have h1 := hsc 1 (by omega)
   have h2 := hsc 2 (by omega)
@@ -144,7 +138,7 @@ theorem verifyWith_spec (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.C
 
 /-- **The PIOP contract's challenges on a parsed input.** -/
 theorem chalsWith_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Commitment) (input : Bytes) (st : Statement)
-    (w0 w1 wo t0 t1 tO x c sum nU nV : E) (hlen : input.length = inputLen) (h2 : input.take 2 = [32, 64])
+    (w0 w1 wo t0 t1 tO x c sum nU nV : E) (hlen : input.length = inputLen) (h2 : input.take 2 = [32, 40])
     (hp : parseInput input = (st, [w0, w1, wo, t0, t1, tO, x, c, sum, nU, nV])) (hwf : st.wellFormed = true)
     (hw0 : w0.c2 = 0) (ht0 : t0.c2 = 0) :
     Id.run (Membership.Soundness.chalsWith (m := Id) g icom input) =
@@ -161,7 +155,7 @@ theorem chalsWith_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Comm
 
 /-- **The PIOP contract on a parsed input** returns the verifier's claims' bytes. -/
 theorem verifyFrame_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Commitment) (input : Bytes) (st : Statement)
-    (stream : List E) (hlen : input.length = inputLen) (h2 : input.take 2 = [32, 64])
+    (stream : List E) (hlen : input.length = inputLen) (h2 : input.take 2 = [32, 40])
     (hp : parseInput input = (st, stream)) {commitments : Commitments} {claims : Claims}
     (hv : Id.run (verifyWith (m := Id) g icom st stream logRows) = some (commitments, claims)) :
     Id.run (verifyFrameWith (m := Id) g icom input) = some (claims.pcsClaims icom commitments) := by
@@ -293,20 +287,20 @@ theorem honest_consistent (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringC
 /-- **The honest frame parses back**: from the statement's lengths and the input's bytes, the frame's
 PIOP input and statement, the input's length and prefix, and its parse (the statement, the roots'
 halves, the out-of-domain answers and the revealed values). -/
-theorem honest_parse {st : Statement} (hy : st.y.length = 24) (hr : st.root.length = 40)
+theorem honest_parse {st : Statement} (hm : st.msg.length = 40)
     (hk : st.piop.length = 32) (hkz : (st.piop.take 32).any (· != 0) = true) {S tr : Bytes} (hS : S.length = 40)
     {wR tR : Bytes} (hwR : wR.length = 40) (htR : tR.length = 40) (wo tO x c sum nU nV : E)
-    (hinput : st.resolvedClaim.bytes ++ tr = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
+    (hinput : st.resolvedClaim.bytes ++ tr = (32 :: 40 :: (st.piop ++ st.msg)) ++
       (wR ++ tR ++ ([wo, tO] ++ [x, c, sum, nU, nV]).flatMap elementBytes)) :
     Frame.piopInput (Frame.proofFrame st.resolvedClaim S tr) = some (st.resolvedClaim.bytes ++ tr) ∧
       Frame.statement (Frame.proofFrame st.resolvedClaim S tr) = some S ∧
-      (st.resolvedClaim.bytes ++ tr).length = inputLen ∧ (st.resolvedClaim.bytes ++ tr).take 2 = [32, 64] ∧
+      (st.resolvedClaim.bytes ++ tr).length = inputLen ∧ (st.resolvedClaim.bytes ++ tr).take 2 = [32, 40] ∧
       parseInput (st.resolvedClaim.bytes ++ tr) =
         (st, [(rootHalves wR).1, (rootHalves wR).2, wo, (rootHalves tR).1, (rootHalves tR).2, tO,
           x, c, sum, nU, nV]) := by
   obtain ⟨hpi, hstmt⟩ := frame_parse (rc := st.resolvedClaim) (S := S) (tr := tr) hk
-    (by simp [Statement.resolvedClaim, Statement.msg, hy, hr]) hkz hS
-  obtain ⟨hlen, h2, hparse⟩ := parse_honest st.piop st.y st.root wR tR wo tO x c sum nU nV hk hy hr hwR htR
+    (by simp [Statement.resolvedClaim, hm]) hkz hS
+  obtain ⟨hlen, h2, hparse⟩ := parse_honest st.piop st.msg wR tR wo tO x c sum nU nV hk hm hwR htR
   rw [← hinput] at hlen h2 hparse
   exact ⟨hpi, hstmt, hlen, h2, hparse⟩
 
@@ -328,20 +322,19 @@ theorem honest_frame_parse (g : KeccakState → KeccakState) {st : Statement} {w
         some (st.resolvedClaim.bytes ++ proof.transcript) ∧
       Frame.statement (Frame.proofFrame st.resolvedClaim S proof.transcript) = some S ∧
       (st.resolvedClaim.bytes ++ proof.transcript).length = inputLen ∧
-      (st.resolvedClaim.bytes ++ proof.transcript).take 2 = [32, 64] ∧
+      (st.resolvedClaim.bytes ++ proof.transcript).take 2 = [32, 40] ∧
       parseInput (st.resolvedClaim.bytes ++ proof.transcript) =
         (st, [(rootHalves wR).1, (rootHalves wR).2, wc.commitment.oodValue, (rootHalves tR).1, (rootHalves tR).2,
           tc.commitment.oodValue, x, c, sum, nU, nV]) := by
   intro proof S wR tR
-  have hy : st.y.length = 24 := by rw [hrel.2.2.2.2.1]; exact yOf_length _
-  have hr : st.root.length = 40 := by rw [hrel.2.2.2.2.2]; exact root_length w
+  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
   obtain ⟨hk, hkz⟩ := emptyKey_facts hkey
-  have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 64 :: (st.piop ++ (st.y ++ st.root))) ++
+  have hinput : st.resolvedClaim.bytes ++ proof.transcript = (32 :: 40 :: (st.piop ++ st.msg)) ++
       (wR ++ tR ++ ([wc.commitment.oodValue, tc.commitment.oodValue] ++ [x, c, sum, nU, nV]).flatMap
         elementBytes) := by
     rw [← hrev]
-    simp [Frame.ResolvedClaim.bytes, Statement.resolvedClaim, Statement.msg, hk, hy, hr, proof, wR, tR]
-  exact honest_parse hy hr hk hkz (pcsStatement_length g _) (LeanPcs.digestBytes_length _)
+    simp [Frame.ResolvedClaim.bytes, Statement.resolvedClaim, hk, hm, proof, wR, tR]
+  exact honest_parse hm hk hkz (pcsStatement_length g _) (LeanPcs.digestBytes_length _)
     (LeanPcs.digestBytes_length _) _ _ _ _ _ _ _ hinput
 
 /-- **The honest openings are accepted**: at commitments made at `g` of words of which the claims hold, at points of

@@ -76,8 +76,8 @@ theorem card_T' (P : Params K) : P.T'.card = 2 * P.R'.card := by
   rw [card_eq_sum_ones, sum_T' P (fun _ => 1)]
   simp [mul_comm]
 
-/-- Eleven anchor rows: at least eleven rows. -/
-theorem eleven_le_card_R' (P : Params K) : 11 ≤ P.R'.card := by
+/-- Eight anchor rows: at least eight rows. -/
+theorem eight_le_card_R' (P : Params K) : 8 ≤ P.R'.card := by
   have h := Fintype.card_le_of_embedding P.wiring.pins
   rw [Fintype.card_fin, Fintype.card_coe] at h
   exact h
@@ -203,7 +203,7 @@ theorem consistent_sum [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMs
         rw [eval_add, eval_mul, mapE, mapE_eval, vT'_eval_eq_zero P hy, map_zero, zero_mul, add_zero]
     rw [sum_congr rfl hsplit]
     refine sum_T'_eval_eq_zero P b ?_
-    have h11 := eleven_le_card_R' P
+    have h11 := eight_le_card_R' P
     rw [card_T'] at hB
     by_cases hb0 : b = 0
     · rw [hb0, natDegree_zero]; omega

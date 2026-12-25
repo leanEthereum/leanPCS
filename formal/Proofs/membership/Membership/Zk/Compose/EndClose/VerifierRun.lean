@@ -438,10 +438,9 @@ section W2
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)
     (hwf : Security.Membership.WellFormed st) : st.wellFormed = true := by
   obtain ⟨a, hal, -, hkey⟩ := hwf
-  have hy : st.y.length = 24 := by rw [hrel.2.2.2.2.1]; exact Membership.Completeness.yOf_length _
-  have hr : st.root.length = 40 := by rw [hrel.2.2.2.2.2]; exact Membership.Completeness.root_length _
+  have hm : st.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
   have h20 : (20 : ℕ) = a.length := by rw [hal]; rfl
-  simp only [Statement.wellFormed, hy, hr, hkey, Spec.Frame.emptyKey, List.length_append, hal, List.length_replicate,
+  simp only [Statement.wellFormed, hm, hkey, Spec.Frame.emptyKey, List.length_append, hal, List.length_replicate,
     Spec.Frame.piopBytes, beq_self_eq_true, Bool.true_and]
   rw [h20, List.drop_left]
   simp
@@ -463,7 +462,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 98 := claimSmall _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 74 := claimSmall _ _ hrel.1 hrel.2
   have hwf : zg.1.1.1.1.wellFormed = true := wellFormed_of_rel hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi

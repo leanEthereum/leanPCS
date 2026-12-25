@@ -154,7 +154,7 @@ theorem seedPrefix_eq : Data.graph.seedPrefix =
 theorem take_split (d : Bytes) (a b : Nat) : d.take (a + b) = d.take a ++ (d.drop a).take b := List.take_add ..
 
 /-- The frame's resolved claim is the input's first 98 bytes. -/
-theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
+theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 40]) :
     (stmtOf d).resolvedClaim.bytes = d.take 98 := by
   have l1 : ((d.drop 2).take 32).length = 32 := by simp [hlen]
   have l2 : ((d.drop 34).take 24 ++ (d.drop 58).take 40).length = 64 := by simp [hlen]
@@ -163,7 +163,7 @@ theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
     List.drop_drop]
   rfl
 
-theorem St_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : St d 0 = (chain0 d).state := by
+theorem St_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 40]) : St d 0 = (chain0 d).state := by
   have hn : nodesL[0]? = some .shakeSeed := rfl
   rw [St, vals_shakeSeed replayable d hn, state_shake]
   show _ = Id.run (chainHashWith keccakPerm _)
@@ -179,7 +179,7 @@ theorem V_calldata {k o len : Nat} (h : nodesL[k]? = some (.calldata o len)) :
 
 section Leaves
 
-variable (hlen : d.length = 346) (h2 : d.take 2 = [32, 64])
+variable (hlen : d.length = 346) (h2 : d.take 2 = [32, 40])
 include hlen
 
 /-- A calldata node at a scalar's offset holds the stream's `i`-th scalar. -/

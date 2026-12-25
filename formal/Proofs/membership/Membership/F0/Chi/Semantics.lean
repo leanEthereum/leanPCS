@@ -10,7 +10,7 @@ import Base.Facts
 # What the builder's rows compute
 
 The meaning of a builder is relational: a valuation `v` of the rows' outputs *satisfies* it
-(`Sat v b`) when every row from `11` on has the output its gate gives (an input row reads its own
+(`Sat v b`) when every row from `8` on has the output its gate gives (an input row reads its own
 output three times, and `gateBits v v v = v`, so its value is free). A gadget *computes* `f` with
 its result `a` (`Computes b a f`) when `a` reads `f v` under every valuation satisfying the builder.
 Since a gadget only appends rows, a valuation satisfying a later builder satisfies every earlier one
@@ -19,7 +19,7 @@ Since a gadget only appends rows, a valuation satisfying a later builder satisfi
 A run of a gadget is specified by `Spec m b k P`: from `b`, the builder grows (`Grows`: the rows of
 `b` kept, at most `k` added, the inputs kept, well-formed), and the result satisfies `P`.
 Well-formed (`WF`) is the loop-freeness the soundness argument needs: an input row reads its own
-output in `X, Y, C`, every other row from `11` on reads constants or rows from `11` on before it.
+output in `X, Y, C`, every other row from `8` on reads constants or rows from `8` on before it.
 `Spec.bind`, `Spec.mapM` compose them; `spec_row`, `spec_notG`, `spec_xorG`, `spec_chiG` are the
 gadgets, their constant folding included.
 -/
@@ -59,11 +59,11 @@ def read (v : Nat → Bool) : Src → Bool
 /-- What a row's gate makes its output. -/
 def Row.eval (v : Nat → Bool) (row : Row) : Bool := gateBits (read v row.x) (read v row.y) (read v row.c)
 
-/-- `v` satisfies the gates of the rows from `11` on. -/
+/-- `v` satisfies the gates of the rows from `8` on. -/
 def Sat (v : Nat → Bool) (b : Builder) : Prop :=
   ∀ r, publicRows ≤ r → r < b.rows.size → v r = (b.rows.getD r .idle).eval v
 
-/-- What row `r` may read: the constant zero or one, or a row from `11` on before `r` (the builder never reads
+/-- What row `r` may read: the constant zero or one, or a row from `8` on before `r` (the builder never reads
 the constant three or a free cell, which only `finishT` writes). -/
 def Below (r : Nat) : Src → Prop
   | .row r' => publicRows ≤ r' ∧ r' < r
@@ -131,9 +131,9 @@ theorem Valid.of_rowsExt {b b' : Builder} {s : Src} (h : RowsExt b b') (hs : Val
 theorem Valid.of_ext {b b' : Builder} {s : Src} (h : Ext b b') (hs : Valid b s) : Valid b' s :=
   hs.of_rowsExt h.toRowsExt
 
-/-- The builder is well-formed: the public rows are there, the inputs are rows from `11` on, in
-increasing order, each reading its own output three times, and every other row from `11` on reads
-constants or rows from `11` on before it. -/
+/-- The builder is well-formed: the public rows are there, the inputs are rows from `8` on, in
+increasing order, each reading its own output three times, and every other row from `8` on reads
+constants or rows from `8` on before it. -/
 structure WF (b : Builder) : Prop where
   size : publicRows ≤ b.rows.size
   sorted : b.inputs.toList.Pairwise (· < ·)

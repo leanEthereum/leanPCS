@@ -131,7 +131,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   have hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
   have hv2 : (⟨index.vars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
   have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
-  have hb2 : LeanPcs.Sound.Calls.blocks 176 = 2 := by decide
+  have hb2 : LeanPcs.Sound.Calls.blocks 152 = 2 := by decide
   have hb1 : LeanPcs.Sound.Calls.blocks 136 = 2 := by decide
   unfold proveCellsHFAt proveCellsHFG openingsHFG reportBudget
   refine cost_bind_le (commitHR_cost _ _) (fun ic ↦ ?_) (by omega)
@@ -146,7 +146,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   dsimp only
   refine cost_bind_le (a := index.vars + 2) (cost_mono (oodBadR_cost _) le_rfl) (fun wBad ↦ ?_) (by omega)
   refine cost_map _ ?_
-  refine cost_bind_always_le (Completeness.initWith_cost _ (n := 176)
+  refine cost_bind_always_le (Completeness.initWith_cost _ (n := 152)
     (Membership.Soundness.length_label _ hwf).le) (Completeness.always_initWith _) (fun chain hch ↦ ?_) (by omega)
   refine cost_bind_always_le (Completeness.sampleWith_cost hch _ (n := 136) (by simp))
     (Completeness.always_sampleWith _) (fun p hp ↦ ?_) (by omega)

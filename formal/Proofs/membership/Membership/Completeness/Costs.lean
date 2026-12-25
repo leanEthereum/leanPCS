@@ -13,7 +13,7 @@ public import PcsUse.Honest
 Coins cost nothing (`liftCoins_cost`), so neither do the prover's draws (`drawsW_cost`, `drawsT_cost`); a commitment
 makes at most `commitCost` calls and an opening `openCost` (`PcsUse.commit_cost'`, `PcsUse.prove_cost'`: leanPCS's
 counts level by level, about `5 · 2^23` and `2^31` at `2^28` words); the chain's draws and the verifier's reduction
-a few SHAKE256-320 calls each (`chainHash_cost`: a call a block of `136` bytes), the label `176` bytes for a
+a few SHAKE256-320 calls each (`chainHash_cost`: a call a block of `136` bytes), the label `152` bytes for a
 well-formed statement (`stageA_cost`, `stageS_cost`); the frame of an honest proof, whose three claims have at most
 `858` bytes (`alwaysOk_proveAll`), at most `2^8 + 2^20` (`frameS_cost`).
 -/
@@ -163,7 +163,7 @@ theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n
   simp only [List.nil_append, List.length_append, hs, Membership.Soundness.length_pend]
   exact h
 
-/-- **The reduction of a well-formed statement makes at most `9` calls**: two blocks for the label (`176` bytes), for
+/-- **The reduction of a well-formed statement makes at most `9` calls**: two blocks for the label (`152` bytes), for
 `α`'s and `s`'s messages (`136`) and for `t`'s (`200`), one for `r`'s (`40`). -/
 theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List
     E) :
@@ -174,7 +174,7 @@ theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf 
   dsimp only
   split
   · exact trivial
-  · have h0 := cost_mono (initWith_cost (label index st) (n := 176) (Membership.Soundness.length_label index hwf).le)
+  · have h0 := cost_mono (initWith_cost (label index st) (n := 152) (Membership.Soundness.length_label index hwf).le)
       (b := 2) (by decide)
     refine PcsUse.Chain.cost_bind_always (a := 2) (b := 7) h0 (always_initWith _) fun ch hch ↦ ?_
     have h1 := cost_mono (sampleWith_cost hch [w0, w1, wOod] (n := 136) (by simp)) (b := 2) (by decide)
@@ -278,7 +278,7 @@ theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true
     (icom : Spec.LeanPcs.Commitment) (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 4 := by
   unfold stageA
-  refine costE_bind_always (a := 2) (b := 2) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 176)
+  refine costE_bind_always (a := 2) (b := 2) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 152)
     (Membership.Soundness.length_label icom hwf).le) (by decide))) (alwaysOk_lift _ (always_initWith _))
     fun ch hch ↦ ?_
   rw [← Nat.add_zero 2]

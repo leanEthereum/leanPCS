@@ -202,17 +202,15 @@ theorem ofK_bK (b : Bool) : ofK (bK b) = bE b := by
   · exact ofK_zero
   · exact ofK_one
 
-theorem wire_K (ins : List Bool) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
+theorem wire_K (ins : List Bool) (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
     readK ((membership 22).outputsK ins) ((pw.getD J []).getD j .zero) = bK (wBit ins J j) := by
   unfold wBit
   refine readK_bit ins le_rfl ?_
   rw [pw_getD J j hJ hj]
-  split
-  · exact wire_cases _ (by omega) _ (List.mem_cons_self ..)
-  · exact wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  exact wire_cases _ (wire_index_lt J j hJ hj)
 
 /-- **The packing rows compute Horner's rule** on the word's bits, from bit `63` down. -/
-theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 8) :
+theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 5) :
     ∀ i < 63, ofK (((membership 22).outputsK ins).getD (qr.2.rows.size + 63 * J + i) 0) =
       ∑ t ∈ Finset.range (i + 2), bE (wBit ins J (62 - i + t)) * X2 ^ t := by
   have hS := size_lt_random
@@ -223,7 +221,7 @@ theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 8) :
     intro i hi
     rw [outK_gate ins _ (by rw [usedR_eq]; omega)]
     unfold gK
-    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ qr.2.rows.size + 63 * J + i < 11 by omega),
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ qr.2.rows.size + 63 * J + i < 8 by omega),
       closedRow_packing J i hJ hi, ← wire_K ins J (62 - i) hJ (by omega)]
     show gateK (readK _ Src.three) (readK _ ((pw.getD J []).getD (62 - i) .zero))
       (readK _ (if i = 0 then (pw.getD J []).getD 63 .zero else .row (qr.2.rows.size + 63 * J + i - 1))) = _
@@ -253,7 +251,7 @@ theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 8) :
     ring
 
 /-- **The last packing row of word `J` holds the number its bits spell.** -/
-theorem packed (ins : List Bool) (J : ℕ) (hJ : J < 8) :
+theorem packed (ins : List Bool) (J : ℕ) (hJ : J < 5) :
     ((membership 22).outputsK ins).getD (qr.2.rows.size + 63 * J + 62) 0 =
       K.ofBits (PcsCircuit.bitsToNat ((List.range 64).map (wBit ins J))) := by
   have hA := horner ins J hJ 62 (by norm_num)
@@ -273,46 +271,32 @@ theorem read_srcTr (a : Array Bool) (s : Src) :
 theorem sat_bits (ins : List Bool) :
     ChiCircuit.Sat (fun r => ((membership 22).outputs ins).getD r false) (bTr qr.2) := by
   intro r h1 h2
-  have h11 : 11 ≤ r := h1
+  have h11 : 8 ≤ r := h1
   show ((membership 22).outputs ins).getD r false = _
   rw [bTr_size] at h2
   have hS := size_lt_random
   rw [(bits_facts ins).1 r (by omega), bTr_rows_getD]
   unfold gBits
-  rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega),
+  rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 8 by omega),
       closedRow_built (by omega) (by omega) h2]
   simp only [ChiCircuit.Row.eval, rowTr, read_srcTr, ChiCircuit.gateBits, gateBits]
 
-/-- The wires of `y` and the root hold the bits of the secret the input rows spell, for bits satisfying the built
-rows. -/
+/-- The wires of the message hold the bits of the secret the input rows spell, for bits satisfying the built rows. -/
 theorem wires_gen (v : ℕ → Bool) (hv : ChiCircuit.Sat v (bTr qr.2)) (k : ℕ) (hk : k < 320) :
-    (k < 192 → ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) =
-        PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).y k) ∧
-      ChiCircuit.read v (srcTr (qr.1.2.getD k .zero)) =
-        PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).root k :=
+    ChiCircuit.read v (srcTr (qr.1.getD k .zero)) =
+      PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).msg k :=
   builder_facts.2.2.2.2 _ (secretOfBits_wellFormed _) v hv (secretInputs_ofBits v qr.2.inputs) k hk
 
 /-- The secret the honest input rows spell. -/
 def secretOf (ins : List Bool) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => ((membership 22).outputs ins).getD (qr.2.inputs.getD k 0) false
 
-/-- A secret's `y` has `24` bytes. -/
-theorem secret_y_length (sec : PcsCircuit.Secret) : sec.y.length = 24 := by
-  simp [PcsCircuit.Secret.y, Spec.Membership.yOf, PcsCircuit.h40_length]
-
-/-- **A wire of the public words holds the bit of the secret's message `y ‖ root`.** -/
-theorem wire_bit (ins : List Bool) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    wBit ins J j = PcsCircuit.bitOf ((secretOf ins).y ++ (secretOf ins).root)
-      (8 * (8 * J + 7 - j / 8) + j % 8) := by
+/-- **A wire of the public words holds the bit of the secret's message.** -/
+theorem wire_bit (ins : List Bool) (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
+    wBit ins J j = PcsCircuit.bitOf (secretOf ins).msg (8 * (8 * J + 7 - j / 8) + j % 8) := by
   unfold wBit
-  rw [pw_getD J j hJ hj, ← read_srcTr, PcsCircuit.bitOf_append, secret_y_length]
-  split
-  · rename_i hq
-    exact (wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _ (by omega)).1 hq
-  · rename_i hq
-    rw [show 8 * (8 * J + 7 - j / 8) + j % 8 - 8 * 24 = 8 * (8 * J + 7 - j / 8) + j % 8 - 192 by omega]
-    exact (wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _
-      (wire_index_lt J j hJ hj)).2
+  rw [pw_getD J j hJ hj, ← read_srcTr]
+  exact wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _ (wire_index_lt J j hJ hj)
 
 /-- **An input row holds its input bit.** -/
 theorem input_bit (ins : List Bool) (hl : ins.length = 10528) (k : ℕ) (hk : k < 10528) :
@@ -341,18 +325,11 @@ theorem secretOf_eq {st : Statement} {w : Witness} (h : Relation st w) :
   exact secretOfBits_congr fun k hk => input_bit _ (membershipInputs_length w) k hk
 
 /-- **Packed word `J` is the statement's word `J`.** -/
-theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ) (hJ : J < 8) :
+theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ) (hJ : J < 5) :
     ((membership 22).outputsK (membershipInputs w)).getD (qr.2.rows.size + 63 * J + 62) 0 = st.words.getD J 0 := by
   rw [packed _ J hJ, words_getD st J hJ]
-  have hsec := secretOf_eq h
-  have hy : st.y = (secretOf (membershipInputs w)).y := by rw [hsec, secret_y h]
-  have hr : st.root = (secretOf (membershipInputs w)).root := by rw [hsec, secret_root h]
-  have hm : st.msg = (secretOf (membershipInputs w)).y ++ (secretOf (membershipInputs w)).root := by
-    rw [Statement.msg, hy, hr]
-  have hml : st.msg.length = 64 := by
-    have hrl : (secretOf (membershipInputs w)).root.length = 40 :=
-      ChiCircuit.path_length _ _ (PcsCircuit.h40_length _ _) _
-    rw [hm, List.length_append, secret_y_length, hrl]
+  have hm : st.msg = (secretOf (membershipInputs w)).msg := by rw [secretOf_eq h, secret_msg h]
+  have hml : st.msg.length = 40 := by rw [hm]; exact PcsCircuit.h40_length _ _
   have hlen : ((st.msg.drop (8 * J)).take 8).length = 8 := by
     simp only [List.length_take, List.length_drop, hml]
     omega
@@ -371,7 +348,7 @@ theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ)
 /-! ## The pins -/
 
 /-- An anchor's output is what its `C` cell reads. -/
-theorem out_anchor (ins : List Bool) {k : ℕ} (hk : k < 11) :
+theorem out_anchor (ins : List Bool) {k : ℕ} (hk : k < 8) :
     ((membership 22).outputsK ins).getD k 0 = readK ((membership 22).outputsK ins) (closedRow k).c := by
   have hu := usedR_ge
   rw [out_src ins (show k < usedR by omega), srcAt_zero, srcAt_one, srcAt_two, v5cRow, ite_eq_left hk]
@@ -380,21 +357,21 @@ theorem out_anchor (ins : List Bool) {k : ℕ} (hk : k < 11) :
   ring
 
 /-- **The honest cells hold the statement's pins** (the anchors' `V` cells). -/
-theorem pins_honest {st : Statement} {w : Witness} (h : Relation st w) (padding : Array K) {k : ℕ} (hk : k < 11) :
+theorem pins_honest {st : Statement} {w : Witness} (h : Relation st w) (padding : Array K) {k : ℕ} (hk : k < 8) :
     padCells ((membership 22).cellsOf (membershipInputs w)) padding (4 * k + 3) = anchorValues st.words k := by
   have hu := usedR_ge
   rw [cell_out _ padding (by omega), out_anchor _ hk, closedRow_anchor hk]
   have hv := anchorValues_const st
-  by_cases h8 : k < 8
+  by_cases h8 : k < 5
   · rw [anchorRow_c k h8, show anchorValues st.words k = st.words.getD k 0 by
       unfold anchorValues; rw [ite_eq_left (show k < publicWords from h8)]]
     rw [readK_row]
     exact honest_word h k h8
-  · rw [show (anchorRow k).c = sources.getD k .zero from rfl, sources_ge (show 8 ≤ k by omega)]
-    rcases (by omega : k = 8 ∨ k = 9 ∨ k = 10) with rfl | rfl | rfl
-    · rw [hv.1, show [Src.zero, Src.one, Src.three].getD (8 - 8) Src.zero = .zero from rfl, readK_zero]
-    · rw [hv.2.1, show [Src.zero, Src.one, Src.three].getD (9 - 8) Src.zero = .one from rfl, readK_one]
-    · rw [hv.2.2, show [Src.zero, Src.one, Src.three].getD (10 - 8) Src.zero = .three from rfl, readK_three]
+  · rw [show (anchorRow k).c = sources.getD k .zero from rfl, sources_ge (show 5 ≤ k by omega)]
+    rcases (by omega : k = 5 ∨ k = 6 ∨ k = 7) with rfl | rfl | rfl
+    · rw [hv.1, show [Src.zero, Src.one, Src.three].getD (5 - 5) Src.zero = .zero from rfl, readK_zero]
+    · rw [hv.2.1, show [Src.zero, Src.one, Src.three].getD (6 - 5) Src.zero = .one from rfl, readK_one]
+    · rw [hv.2.2, show [Src.zero, Src.one, Src.three].getD (7 - 5) Src.zero = .three from rfl, readK_three]
 
 end Honest
 

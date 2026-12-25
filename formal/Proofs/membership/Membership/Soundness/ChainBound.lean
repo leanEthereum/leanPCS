@@ -84,21 +84,20 @@ theorem take_tagged {x : Bytes} (hx : 40 ≤ x.length) : (x ++ [LeanPcs.shakeTag
 theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
     stOfLabel (label index st) = st := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨hy, hr⟩, hp⟩, -⟩ := h
-  obtain ⟨y, root, piop⟩ := st
-  dsimp only at hy hr hp
+  obtain ⟨⟨hm, hp⟩, -⟩ := h
+  obtain ⟨msg, piop⟩ := st
+  dsimp only at hm hp
   set P : Bytes := name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++
-    [piop.length.toUInt8, (y ++ root).length.toUInt8] with hPdef
+    [piop.length.toUInt8, msg.length.toUInt8] with hPdef
   have hP : P.length = 80 := by
     simp [hPdef, length_name, LeanPcs.digestBytes_length]
-  have e : label index ⟨y, root, piop⟩ = P ++ (piop ++ (y ++ root)) := by
-    simp only [label, Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, Statement.msg, hPdef,
+  have e : label index ⟨msg, piop⟩ = P ++ (piop ++ msg) := by
+    simp only [label, Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hPdef,
       List.append_assoc, List.cons_append, List.nil_append]
   rw [stOfLabel, e]
   congr 1
-  · rw [show 112 = 80 + 32 by rfl, ← List.drop_drop, List.drop_left' hP, List.drop_left' hp, List.take_left' hy]
-  · rw [show 136 = 80 + (32 + 24) by rfl, ← List.drop_drop, List.drop_left' hP, ← List.drop_drop,
-      List.drop_left' hp, List.drop_left' hy, List.take_of_length_le hr.le]
+  · rw [show 112 = 80 + 32 by rfl, ← List.drop_drop, List.drop_left' hP, List.drop_left' hp,
+      List.take_of_length_le hm.le]
   · rw [List.drop_left' hP, List.take_left' hp]
 
 /-! ## The contexts at the chain's messages -/

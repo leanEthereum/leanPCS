@@ -155,7 +155,7 @@ theorem natDegree_dPoly_le (α : E) : (dPoly α).natDegree ≤ 5 * 2 ^ 23 + 12 :
   have h2 : (X * digitPoly 23 + ddPoly α : E[X]).natDegree ≤ 2 ^ 24 := by
     refine (natDegree_add_le _ _).trans (max_le ((natDegree_mul_le).trans ?_) hdd)
     rw [natDegree_X, hdig]; norm_num
-  have hpins : (pinPoints.map fun p ↦ (X + C (ofK p) : E[X])).prod.natDegree ≤ 11 := by
+  have hpins : (pinPoints.map fun p ↦ (X + C (ofK p) : E[X])).prod.natDegree ≤ 8 := by
     refine (natDegree_list_prod_le _).trans ?_
     have : ∀ x ∈ (pinPoints.map fun p ↦ (X + C (ofK p) : E[X])).map natDegree, x ≤ 1 := by
       simp only [List.map_map, List.mem_map, Function.comp_apply, forall_exists_index, and_imp]

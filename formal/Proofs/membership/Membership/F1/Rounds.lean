@@ -113,20 +113,20 @@ theorem natDegree_comp_X_add_one_le (p : K[X]) : (p.comp (X + 1)).natDegree ≤ 
   calc p.natDegree * (X + 1 : K[X]).natDegree ≤ p.natDegree * 1 := Nat.mul_le_mul_left _ this
     _ = _ := mul_one _
 
-/-- The pin polynomial has degree at most `10`. -/
-theorem natDegree_pinPoly_le (P : Params K) (stmt : Params.Stmt K) : (pinPoly P stmt).natDegree ≤ 10 := by
+/-- The pin polynomial has degree at most `7`. -/
+theorem natDegree_pinPoly_le (P : Params K) (stmt : Params.Stmt K) : (pinPoly P stmt).natDegree ≤ 7 := by
   by_cases h : pinPoly P stmt = 0
   · rw [h, natDegree_zero]; omega
   · have hd := Lagrange.degree_interpolate_lt (s := (univ : Finset (Fin pinCount))) (v := pinPos P) (r := stmt)
       (pinPos_injective P).injOn
     rw [card_univ, Fintype.card_fin] at hd
     have := (natDegree_lt_iff_degree_lt h).mpr hd
-    have h11 : pinCount = 11 := rfl
+    have h8 : pinCount = 8 := rfl
     omega
 
-/-- `T'` has at least `22` positions. -/
-theorem twentytwo_le_card_T' (P : Params K) : 22 ≤ P.T'.card := by
-  rw [card_T']; have := eleven_le_card_R' P; omega
+/-- `T'` has at least `16` positions. -/
+theorem sixteen_le_card_T' (P : Params K) : 16 ≤ P.T'.card := by
+  rw [card_T']; have := eight_le_card_R' P; omega
 
 /-- **The denominators' degrees**: `D_u` and `D_v` have degree at most `n'`. -/
 theorem natDegree_D_le (I : Index P) (α : E) :
@@ -153,7 +153,7 @@ theorem natDegree_D_le (I : Index P) (α : E) :
 /-- **The wiring factors' degrees**: `S_u` and `S_v` have degree at most `n' - 1`. -/
 theorem natDegree_S_le (I : Index P) :
     (SuPoly I).natDegree ≤ P.T'.card - 1 ∧ (SvPoly I).natDegree ≤ P.T'.card - 1 := by
-  have hN := twentytwo_le_card_T' P
+  have hN := sixteen_le_card_T' P
   have hsu := I.hdu
   have hsv := I.hdv
   have hXK : (X : K[X]).natDegree ≤ 1 := natDegree_X_le
@@ -171,7 +171,7 @@ most `3 n' - 2`. -/
 theorem natDegree_kap_z_le (stmt : Params.Stmt K) (g : Msg₁ P) :
     (kapPoly P stmt g.1).natDegree ≤ 2 * P.T'.card - 1 ∧
       (zPoly P g.1).natDegree ≤ 3 * P.T'.card - 2 := by
-  have hN := twentytwo_le_card_T' P
+  have hN := sixteen_le_card_T' P
   obtain ⟨g, hu, hv⟩ := g
   dsimp only
   have hR1 : (vRows1 P).natDegree ≤ P.T'.card :=
@@ -198,7 +198,7 @@ theorem natDegree_kap_z_le (stmt : Params.Stmt K) (g : Msg₁ P) :
 /-- **The rest's degree**: at most `3 n' - 1`. -/
 theorem natDegree_restPoly_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) :
     (restPoly Y3 I stmt g.1 α).natDegree ≤ 3 * P.T'.card - 1 := by
-  have hN := twentytwo_le_card_T' P
+  have hN := sixteen_le_card_T' P
   obtain ⟨hDu, hDv⟩ := natDegree_D_le I α
   obtain ⟨hSu, hSv⟩ := natDegree_S_le I
   obtain ⟨hkap, hz⟩ := natDegree_kap_z_le stmt g
@@ -243,7 +243,7 @@ theorem natDegree_q_xh_le (R : Msg₂ P E) :
 `natDegree_restPoly_le`, `natDegree_q_xh_le`). -/
 theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E) :
     (identity Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by
-  have hN := twentytwo_le_card_T' P
+  have hN := sixteen_le_card_T' P
   obtain ⟨hDu, hDv⟩ := natDegree_D_le I α
   obtain ⟨hq, hP⟩ := natDegree_q_xh_le R
   have hrest := natDegree_restPoly_le Y3 I stmt g α

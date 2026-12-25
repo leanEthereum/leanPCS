@@ -89,8 +89,8 @@ theorem tau_system : ∀ j < 23, 1 ≤ j →
     decide +kernel
   simpa only [mul_eq_mulNat] using h
 
-/-- There are `11` pinned points, one a public row (`publicRows`). -/
-theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
+/-- There are `8` pinned points, one a public row (`publicRows`). -/
+theorem pinPoints_length : pinPoints.length = 8 := by simp [pinPoints, publicRows, publicWords]
 
 /-- The copy slot.s shifted offset `γ + 1 = gamma1 (2^23)`, in `E` (the claims, completeness and the contract read
 it). -/

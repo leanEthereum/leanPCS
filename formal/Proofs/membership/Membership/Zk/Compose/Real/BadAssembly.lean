@@ -232,11 +232,11 @@ theorem flGame_any_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Stat
 
 /-! ## `DeployedBad` -/
 
-/-- A resolved claim of a well-formed statement is `98` bytes. -/
-theorem resolvedClaim_length_wf {st : Statement} (h : st.wellFormed = true) : st.resolvedClaim.bytes.length = 98 := by
+/-- A resolved claim of a well-formed statement is `74` bytes. -/
+theorem resolvedClaim_length_wf {st : Statement} (h : st.wellFormed = true) : st.resolvedClaim.bytes.length = 74 := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨hy, hr⟩, hk⟩, -⟩ := h
-  simp [Statement.resolvedClaim, Statement.msg, Spec.Frame.ResolvedClaim.bytes, hy, hr, hk]
+  obtain ⟨⟨hm, hk⟩, -⟩ := h
+  simp [Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hm, hk]
 
 /-- A first phase's budget before a continuation, any continuation. -/
 theorem queryCostWithin_true {α : Type} {next : α → ℕ → Prop} :
@@ -259,10 +259,10 @@ theorem deployedBad_of_unif (hU : UnifFlags) (hW : Completeness.wiringCheck = tr
   intro γ pre sel dec N hN hwf
   have hpre : pre.QueryCostAtMost Rpm.permutationCallCost N := queryCostAtMost_of_within hN
   have hT := queryCostWithin_true hN
-  have h98 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98 := fun c st w h ↦
+  have h74 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74 := fun c st w h ↦
     (resolvedClaim_length_wf (hwf c st w h)).le
   have h80 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80 := fun c st w h ↦
-    (h98 c st w h).trans (by norm_num)
+    (h74 c st w h).trans (by norm_num)
   have hrep := report_le hU pre sel dec
   have hat := atBad_le hW pre sel dec N hN hwf
   have hany := flGame_any_le pre sel
@@ -271,10 +271,10 @@ theorem deployedBad_of_unif (hU : UnifFlags) (hW : Completeness.wiringCheck = tr
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel i)))}[b = true] +
         ((N + 2 ^ 90 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 := fun i ↦ (flGame_transfer pre sel i N hT h80).1
   have f1 := (tr KFlags.w1).trans (add_le_add_left (flag_w1_le sel hpre) _)
-  have f2 := (tr KFlags.t1).trans (add_le_add_left (flag_t1_le hpre h98) _)
-  have f3 := (tr KFlags.sn).trans (add_le_add_left (flag_sn_le hpre h98) _)
-  have f4 := (tr KFlags.ws).trans (add_le_add_left (flag_ws_le hpre h98) _)
-  have f5 := (tr KFlags.ts).trans (add_le_add_left (flag_ts_le hpre h98) _)
+  have f2 := (tr KFlags.t1).trans (add_le_add_left (flag_t1_le hpre h74) _)
+  have f3 := (tr KFlags.sn).trans (add_le_add_left (flag_sn_le hpre h74) _)
+  have f4 := (tr KFlags.ws).trans (add_le_add_left (flag_ws_le hpre h74) _)
+  have f5 := (tr KFlags.ts).trans (add_le_add_left (flag_ts_le hpre h74) _)
   have hsum := gapSum_le N
   -- in `ℝ≥0∞`
   have p0 := Rpm.Pr_nonneg (Rpm.run (deployedGameF2 pre sel dec)) (fun z ↦ z.2 = true)
