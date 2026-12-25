@@ -125,6 +125,42 @@ theorem parOfFn_eq {α : Type u} {n : Nat} (f : Fin n → α) : parOfFn f = Arra
       · rfl
     · rfl
 
+/-- `Array.ofFn g` by tasks, as `parOfFn`, a chunk `j`'s entries computed by `f (env j)`: its environment made in its
+own task, so that the objects the entries read are the task's, not shared between tasks (a shared object's reference
+count changes atomically). Equal to `Array.ofFn g` when every environment gives `g` (`parOfFnLocal_eq`). -/
+@[specialize] def parOfFnLocal {β : Type v} {α : Type u} {n : Nat} (env : Nat → β) (f : β → Fin n → α) : Array α :=
+  if n < 2 ^ 12 then ofFnLoop (f (env 0))
+  else
+    let k := chunkLog n
+    let tasks := Array.ofFn (n := n / 2 ^ k + 1) fun j ↦ Task.spawn fun _ ↦ chunkOf (f (env j.val)) k j.val
+    let parts := tasks.map Task.get
+    ofFnLoop fun i : Fin n ↦
+      if h : i.val >>> k < parts.size then
+        if h' : i.val &&& (2 ^ k - 1) < (parts[i.val >>> k]'h).size then
+          (parts[i.val >>> k]'h)[i.val &&& (2 ^ k - 1)]'h'
+        else f (env (i.val >>> k)) i
+      else f (env (i.val >>> k)) i
+
+theorem parOfFnLocal_eq {β : Type v} {α : Type u} {n : Nat} (env : Nat → β) (f : β → Fin n → α) (g : Fin n → α)
+    (h : ∀ j i, f (env j) i = g i) : parOfFnLocal env f = Array.ofFn g := by
+  unfold parOfFnLocal
+  simp only [ofFnLoop_eq]
+  split
+  · congr 1; funext i; exact h 0 i
+  · congr 1
+    funext i
+    split
+    · split
+      · rename_i h₁ h'
+        simp only [Array.getElem_map, Array.getElem_ofFn, get_spawn, chunkOf_eq] at h' ⊢
+        rw [h]
+        congr 1
+        apply Fin.ext
+        simp only [Nat.shiftRight_eq_div_pow, Nat.and_two_pow_sub_one_eq_mod]
+        exact Nat.div_add_mod' i.val _
+      · exact h _ i
+    · exact h _ i
+
 /-- `xs.map f` by tasks (`parOfFn`). -/
 @[specialize] def parMap {α : Type u} {β : Type v} (f : α → β) (xs : Array α) : Array β :=
   parOfFn fun i : Fin xs.size ↦ f xs[i]
@@ -211,6 +247,10 @@ end
 /-- info: 'Test.Fast.parOfFn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.parOfFn_eq
+
+/-- info: 'Test.Fast.parOfFnLocal_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.parOfFnLocal_eq
 
 /-- info: 'Test.Fast.parMap_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

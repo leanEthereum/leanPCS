@@ -210,12 +210,19 @@ parities of nibble digits that never carry), `E`'s by Karatsuba and with a facto
 (`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
 (`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the
 transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
-multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
-`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
+multilinear extensions, π2's `h` and `q`). The long loops read and write words packed in a `ByteArray`, eight bytes a
+word of `K`, three words an element of `E` (`Test/Fast/Packed.lean`: each read proved to give the word written): no
+boxed word and no reference count to change, which a task changes atomically on a shared array. On them: the additive
+transforms of `K` (`Test/Fast/Transform.lean`), the stack's NTT and its codewords (`Test/Fast/Codes.lean`), π2's `h`
+and `q`, each task with its own copy of the formulas it reads (`parOfFnLocal`); leanPCS's opening starts its first
+fold rounds from blocks of 64 entries (`Test/Fast/Whir.lean`: an entry of the batched equality kernel at the rotated
+point is the kernel of the first `n − 6` coordinates continued by the last six, the products in the statement's
+order), so no table of `2^n` elements of `E` is made, and the first level's query table is computed entry by entry.
+Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
 definitions. These proofs use no Mathlib, and the checks `pi2-witness-check` evaluates are defined apart from their
 proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/` and, for `pi2-witness-check`, `Pi2.Eval`:
-42 to 135 modules, none of the proof libraries and no Mathlib. From built libraries and an empty Lake cache, the 13
-executables compile 157 C files, about 20 s on 32 threads. The statement's own constants (the deployed index, the
+42 to 139 modules, none of the proof libraries and no Mathlib. From built libraries and an empty Lake cache, the 13
+executables compile 161 C files, about 20 s on 32 threads. The statement's own constants (the deployed index, the
 circuits' `σ`) are evaluated, by the statement's code, when a program that imports them starts.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; one runner at a time on an AMD EPYC
@@ -225,21 +232,21 @@ circuits' `σ`) are evaluated, by the statement's code, when a program that impo
 |---|---|---|---|
 | `eip-vectors` | 96 of 96 checks pass | 0.03 s | 9 MB |
 | `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 15 MB |
-| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 95 s | 6.9 GB |
-| `membership-data-check` | the circuit and the index commitment agree | 62 s | 5.6 GB |
-| `eip-check-wiring` | `wiringCheck: true` | 72 s | 6.1 GB |
-| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 21 s | 112 MB |
-| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 7.1 min | 4.7 GB |
-| `pi2-differential` | all checks pass (5 real proofs) | 38 s | 2.7 GB |
-| `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 115 s, 97 s | 7.1 GB |
-| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 39 s, 43 s | 2.7 GB |
-| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 97 s | 7.1 GB |
+| `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 74 s | 6.2 GB |
+| `membership-data-check` | the circuit and the index commitment agree | 53 s | 4.5 GB |
+| `eip-check-wiring` | `wiringCheck: true` | 84 s | 6.0 GB |
+| `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 22 s | 116 MB |
+| `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 7.1 min | 5.9 GB |
+| `pi2-differential` | all checks pass (5 real proofs) | 38 s | 2.8 GB |
+| `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 125 s, 100 s | 7.3 GB |
+| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 43 s, 47 s | 2.8 GB |
+| `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 100 s | 7.3 GB |
 | `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 8.7 s | 1.3 GB |
-| `pi2-setup-check` | `σ` and the four setup commitments agree | 1.9 min | 8.6 GB |
-| `pi2-witness-check` | `witnessCheck` true at the four deployments | 4.6 min | 13.4 GB |
-| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 56 s | 2.7 GB |
-| `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | 26 min | 55 GB |
-| `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 29 min | 29 GB |
+| `pi2-setup-check` | `σ` and the four setup commitments agree | 78 s | 8.9 GB |
+| `pi2-witness-check` | `witnessCheck` true at the four deployments | 4.8 min | 13.8 GB |
+| `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 55 s | 2.7 GB |
+| `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | 8.6 min | 23 GB |
+| `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 5.7 min | 14 GB |
 
 About 35 s of each π2 and membership runner's time is the statement's constants (the deployed index, the circuits'
 `σ`), which a program evaluates with the statement's own code when it starts.

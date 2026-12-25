@@ -244,6 +244,22 @@ def E.invW (x : E) : E :=
   show (⟨E.inv⟩ : Inv E) = ⟨E.invW⟩
   rw [E.inv_eq]
 
+/-! ### Products by `K` -/
+
+/-- A product by an element of `K` on the right: three products of `K`. -/
+@[inline] def mulEK (x : E) (k : K) : E := ⟨x.c0 * k, x.c1 * k, x.c2 * k⟩
+
+/-- A product by an element of `K` on the left: three products of `K`. -/
+@[inline] def mulKE (k : K) (x : E) : E := ⟨k * x.c0, k * x.c1, k * x.c2⟩
+
+theorem mul_ofK (x : E) (k : K) : x * ofK k = mulEK x k := by
+  show E.mul x (ofK k) = _
+  simp only [E.mul, ofK, mulEK, K.mul_zero', K.add_zero', K.zero_add']
+
+theorem ofK_mul (k : K) (x : E) : ofK k * x = mulKE k x := by
+  show E.mul (ofK k) x = _
+  simp only [E.mul, ofK, mulKE, K.zero_mul', K.add_zero']
+
 end
 
 /-- info: 'Test.Fast.instMulK_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/

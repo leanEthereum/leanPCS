@@ -185,7 +185,8 @@ def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) :
   let reads := plan.reads w
   check ok s!"the public reads ({reads.length} bytes), byte-equal" (reads == unhex (get "READBYTES"))
   let t0 ← lap t0
-  let wWords := subsetSums c.logN (Membership.coefficients c.logN 0 (Membership.padTo w (2 ^ c.logN)))
+  -- `Membership.coefficients` on `K`, as `Test.Fast.coefficientsK` computes it (`coefficientsK_eq`).
+  let wWords := subsetSums c.logN (Test.Fast.coefficientsK c.logN 0 (Membership.padTo w (2 ^ c.logN)))
   check ok "W's words" (fingerprint wWords c.witnessShape.n == (hexNat (get "WWORDS")).toUInt64)
   let t0 ← lap t0
   if opening then

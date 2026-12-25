@@ -53,13 +53,15 @@ theorem foldCoeffs_append (v : Nat → List E) (l₁ l₂ : List Nat) :
   rw [foldCoeffs, List.foldl_append, ← foldCoeffs, foldCoeffs_acc]
   rfl
 
-/-- The terms `v lo … v (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task. -/
+/-- The terms `v lo … v (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task
+while this one computes the second. -/
 @[specialize] def sumTree (v : Nat → List E) (lo len : Nat) : List E :=
   if len ≤ 2 ^ 12 then foldCoeffs v [] (List.range' lo len)
   else
     let half := len / 2
     let first := Task.spawn fun _ ↦ sumTree v lo half
-    addCoeffs first.get (sumTree v (lo + half) (len - half))
+    let second := sumTree v (lo + half) (len - half)
+    addCoeffs first.get second
 termination_by len
 decreasing_by all_goals omega
 
@@ -99,13 +101,15 @@ theorem foldE_append (f : Nat → E) (l₁ l₂ : List Nat) :
   rw [foldE, List.foldl_append, ← foldE, foldE_acc]
   rfl
 
-/-- The terms `f lo … f (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task. -/
+/-- The terms `f lo … f (lo + len − 1)` added: below `2^12` terms a loop, else the two halves, the first by a task
+while this one computes the second. -/
 @[specialize] def sumTreeE (f : Nat → E) (lo len : Nat) : E :=
   if len ≤ 2 ^ 12 then foldE f 0 (List.range' lo len)
   else
     let half := len / 2
     let first := Task.spawn fun _ ↦ sumTreeE f lo half
-    first.get + sumTreeE f (lo + half) (len - half)
+    let second := sumTreeE f (lo + half) (len - half)
+    first.get + second
 termination_by len
 decreasing_by all_goals omega
 
