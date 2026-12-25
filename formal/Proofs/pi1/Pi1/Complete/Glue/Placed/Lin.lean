@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Ids.EvalTables
--- The tables' column names are strings, whose tests the kernel evaluates with the core string functions' bodies.
+-- The tables' column names are strings, some built with `s!`: the kernel evaluates them with `Nat.repr`'s body.
 import all Init.Data.Repr
 
 /-!

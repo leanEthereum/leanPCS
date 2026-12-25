@@ -222,7 +222,7 @@ failing modules none of whose imports fail. The common breakages are local by co
   (none is).
 - An option is set only where the build needs it, scoped by `in` to the declaration that needs it, with a `--` comment
   saying why: `exponentiation.threshold` where a bound's constants are powers of two past `2^256`, a linter where a
-  loop of tactics runs alternatives that change nothing on some goals. `maxRecDepth` (six declarations) and
+  loop of tactics runs alternatives that change nothing on some goals. `maxRecDepth` (seven declarations) and
   `import all` (core's `String` internals, for the kernel to evaluate column names) only where `tools/lint-allow.txt`
   lists them, with why; options for the whole file only for the two linters below.
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
