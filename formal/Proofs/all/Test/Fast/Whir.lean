@@ -652,6 +652,51 @@ def proveWhirPar (levels : List LeanPcs.Level) (n : Nat) (words : Array K) (poin
       rfl
   · rfl
 
+/-- Two folds of a table of `K` at once, read off the words: `foldPairsA r1 (foldPairsK r0 t)` (`foldK2_eq`). -/
+def foldK2 (r0 r1 : E) (t : Array K) : Array E :=
+  parOfFn (n := t.size / 2 / 2) fun i ↦
+    let a := ofK (t.getD (4 * i.val) 0) * (1 + r0) + ofK (t.getD (4 * i.val + 1) 0) * r0
+    let b := ofK (t.getD (4 * i.val + 2) 0) * (1 + r0) + ofK (t.getD (4 * i.val + 3) 0) * r0
+    a * (1 + r1) + b * r1
+
+theorem getD_map_ofK (t : Array K) (j : Nat) : (t.map ofK).getD j 0 = ofK (t.getD j 0) := by
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?]
+  cases t[j]? <;> rfl
+
+theorem foldK2_eq (r0 r1 : E) (t : Array K) : foldK2 r0 r1 t = foldPairsA r1 (foldPairsK r0 t) := by
+  rw [← foldPairsA_map_ofK, foldK2, parOfFn_eq]
+  apply Array.ext
+  · simp [foldPairsA]
+  · intro i h1 h2
+    have hs : (foldPairsA r0 (t.map ofK)).size = t.size / 2 := by simp [foldPairsA]
+    have hR : (foldPairsA r1 (foldPairsA r0 (t.map ofK)))[i] = (foldPairsA r1 (foldPairsA r0 (t.map ofK))).getD i 0 := by
+      rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2, Option.getD_some]
+    simp only [Array.size_ofFn] at h1
+    rw [hR, getD_foldPairsA, hs, getD_foldPairsA, getD_foldPairsA, Array.size_map]
+    simp only [h1, show 2 * i < t.size / 2 by omega, show 2 * i + 1 < t.size / 2 by omega, ite_true,
+      Array.getElem_ofFn, getD_map_ofK, show 2 * (2 * i) = 4 * i by omega, show 2 * (2 * i + 1) = 4 * i + 2 by omega]
+
+/-- `mleKA` with its first two folds at once (`foldK2`). -/
+def mleK2 (t : Array K) : List E → E
+  | r0 :: r1 :: point => mleA (foldK2 r0 r1 t) point
+  | point => mleKA t point
+
+theorem mleK2_eq (t : Array K) (point : List E) : mleKA t point = mleK2 t point := by
+  match point with
+  | [] => rfl
+  | [_] => rfl
+  | r0 :: r1 :: point => simp only [mleK2, mleKA, mleA, List.foldl_cons, foldK2_eq]
+
+/-- `LeanPcs.Prover.Committed.claimAt` on `mleK2`. -/
+def claimAtP {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
+    LeanPcs.PcsClaim shape.n :=
+  ⟨point, mleK2 committed.words.toArray point.toList⟩
+
+@[csimp] theorem claimAt_eqP : @LeanPcs.Prover.Committed.claimAt = @claimAtP := by
+  rw [claimAt_eq]
+  funext shape committed point
+  simp only [claimAtPar, claimAtP, mleK2_eq]
+
 section Prove
 
 variable {M : Type → Type} [Monad M] (π : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState)

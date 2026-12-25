@@ -1,6 +1,6 @@
 module
 
-public import Test.Fast.Base
+public import Test.Fast.Whir
 public import Test.Fast.Packed
 
 /-!
@@ -63,12 +63,45 @@ theorem kAt_nttGoP (tws : Array (Array K)) (κ R : Nat) :
   | 0, _, _, ha, j => ha j
   | i + 1, a, A, ha, j => kAt_nttGoP tws κ R i _ _ (kAt_nttStageP _ _ _ _ a A ha) j
 
-/-- The codewords of the stack's 64 lanes (`stackCodes`), packed, from the packed stack: a task a lane. -/
-def stackCodesP (μ R : Nat) (stack : ByteArray) : Array ByteArray :=
+/-- Lane `u`'s codeword, packed (`stackCodes`' entry). -/
+def laneCodeP (μ R : Nat) (stack : ByteArray) (tws : Array (Array K)) (u : Nat) : ByteArray :=
   let κ := μ - 6
-  let tws := nttTwiddles (κ + R) κ
-  parOfFnEach (n := 64) fun u ↦
-    nttGoP tws κ R κ (fillK (2 ^ (κ + R)) fun p ↦ kAt stack (p % 2 ^ κ + 2 ^ κ * u.val))
+  nttGoP tws κ R κ (fillK (2 ^ (κ + R)) fun p ↦ kAt stack (p % 2 ^ κ + 2 ^ κ * u))
+
+/-- Sixteen lanes from `16 b`, a task each. -/
+def laneGroupP (μ R : Nat) (stack : ByteArray) (tws : Array (Array K)) (b : Nat) : Array ByteArray :=
+  parOfFnEach (n := 16) fun u ↦ laneCodeP μ R stack tws (16 * b + u.val)
+
+/-- The codewords of the stack's 64 lanes (`stackCodes`), packed, from the packed stack: four groups of sixteen
+lanes, one after the other, a task a lane (the transforms' tables of sixteen lanes at once, not 64). -/
+def stackCodesP (μ R : Nat) (stack : ByteArray) : Array ByteArray :=
+  let tws := nttTwiddles (μ - 6 + R) (μ - 6)
+  let g0 := laneGroupP μ R stack tws 0
+  let g1 := laneGroupP μ R stack tws 1
+  let g2 := laneGroupP μ R stack tws 2
+  let g3 := laneGroupP μ R stack tws 3
+  g0 ++ g1 ++ g2 ++ g3
+
+theorem stackCodesP_eq (μ R : Nat) (stack : ByteArray) :
+    stackCodesP μ R stack = Array.ofFn (n := 64) fun u ↦
+      laneCodeP μ R stack (nttTwiddles (μ - 6 + R) (μ - 6)) u.val := by
+  simp only [stackCodesP, laneGroupP, parOfFnEach_eq]
+  apply Array.ext
+  · simp
+  · intro i h1 h2
+    simp only [Array.size_append, Array.size_ofFn] at h1
+    simp only [Array.getElem_ofFn]
+    by_cases a : i < 16
+    · simp [Array.getElem_append_left, a]
+    · by_cases b : i < 32
+      · rw [Array.getElem_append_left (by simp; omega), Array.getElem_append_left (by simp; omega),
+          Array.getElem_append_right (by simp; omega)]
+        simp; congr 1; omega
+      · by_cases c : i < 48
+        · rw [Array.getElem_append_left (by simp; omega), Array.getElem_append_right (by simp; omega)]
+          simp; congr 1; omega
+        · rw [Array.getElem_append_right (by simp; omega)]
+          simp; congr 1; omega
 
 theorem getD_ofFn_any {α : Type} {n : Nat} (f : Fin n → α) (i : Nat) (d : α) :
     (Array.ofFn f).getD i d = if h : i < n then f ⟨i, h⟩ else d := by
@@ -77,7 +110,7 @@ theorem getD_ofFn_any {α : Type} {n : Nat} (f : Fin n → α) (i : Nat) (d : α
 
 theorem kAt_stackCodesP (μ R : Nat) (stack : Array K) (u : Nat) (hu : u < 64) (p : Nat) :
     kAt ((stackCodesP μ R (packK stack)).getD u ByteArray.empty) p = ((stackCodes μ R stack).getD u #[]).getD p 0 := by
-  simp only [stackCodesP, stackCodes, parOfFnEach_eq, ntt, getD_ofFn_any, hu, dite_true]
+  simp only [stackCodesP_eq, laneCodeP, stackCodes, ntt, getD_ofFn_any, hu, dite_true]
   apply kAt_nttGoP
   intro j
   simp only [kAt_fillK, getD_ofFn_any, kAt_packK, Nat.mod_lt _ (Nat.two_pow_pos _), dite_eq_ite]
@@ -101,13 +134,13 @@ def commitP {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) (
   let codes := stackCodesP shape.n shape.logInvRate (packK words.toArray)
   let tree ← LeanPcs.Prover.buildTreeM π (levelHeight shape.n first.whir) (stackWordP codes)
   let oodPoint ← oodPointWith π shape tree.root
-  let oodValue := mleKA words.toArray oodPoint
+  let oodValue := mleK2 words.toArray oodPoint
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 @[csimp] theorem commit_eqP : @LeanPcs.Prover.commit = @commitP := by
   rw [commit_eq]
   funext M _ π shape words
-  simp only [commitPar, commitP, stackWordP_eq]
+  simp only [commitPar, commitP, stackWordP_eq, mleK2_eq]
   cases ladder shape.n shape.logInvRate with
   | none => rfl
   | some l => cases l <;> rfl
