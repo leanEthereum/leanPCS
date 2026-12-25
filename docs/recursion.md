@@ -14,8 +14,8 @@ D8t's rows of 8 at `N = 2^24`, the default) and **recursion Fast-Prover/High-Gas
 ## 1. π1's verifier as a graph
 
 π1's verifier, run on the recorder's symbol (`leanvm_statement::evm::record`), is a hash-consed graph: the stream's
-reads; the Keccak-256 chain (`Hash(state, from, to)`; `Low`, its low 192 bits; `Narrow`, its low 160; `Wide(hash, k)`,
-challenge `k` of the rate); `E`'s `Add`, `Mul`, constants; bit fields of the row counts; the ring kernel; the checks
+reads; the Keccak-256 chain (`Hash(state, from, to)`; `Low`, its low 192 bits; `Wide(hash, k)`, challenge `k` of
+the rate); `E`'s `Add`, `Mul`, constants; bit fields of the row counts; the ring kernel; the checks
 (against zero: nothing is inverted); the claims' words. This graph is what π2's circuit proves. `src/eval.rs`
 evaluates every node on a real proof: on the committed vectors the graph writes exactly their claims, every check
 holds, and a flipped stream byte breaks them. At 128 signatures: 60 Keccak-256 calls, 107 Keccak-f, a 9,296-byte
@@ -75,8 +75,7 @@ filled to a power of two; a `K` constant `c ∉ {0, 1}` packed from ones by the 
 **Sponges** (`circuit/keccak.rs`): one fresh sponge a Keccak-256 call (the 32-byte state, the data and the padding in
 the first block, zeros in the capacity); later blocks XOR into the rate, a free bit at its state bit's own slot
 (`units::Bools::bit_fused`, 2 positions a bit); the digest's lanes forwarded into the next call and packed into the
-challenge (`transcript::challenge_of`; a narrow one packs limb 2 from 32 bits; a wide one reads lanes `1 + 3k … 3 + 3k`
-of the same output). **Claim hashes**: `Sponge::k320` of `"leanPCS-claim"`'s word and the claim's encoding, the two
+challenge (`transcript::challenge_of`; a wide one reads lanes `1 + 3k … 3 + 3k` of the same output). **Claim hashes**: `Sponge::k320` of `"leanPCS-claim"`'s word and the claim's encoding, the two
 Keccak-256 sharing every block but the last (751, 727 and 655 bytes at 128 signatures: 20 Keccak-f), into a five-limb
 port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits and a top window of 3; `E` products
 and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`, `c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`,
@@ -120,7 +119,7 @@ bits, `F`'s are constants, the coordinates, values and plain round's challenge f
 the elements. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the compiler starts from
 `compile::hashed_claims(Rec4) = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
 fit depends on the recorded graph alone, and the contract, prover and stream read the circuit's own list
-(`Circuit::hashed`). A dropped claim's data (its root, distinct elements, narrow challenges as their low 20 bytes) go
+(`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go
 in π2's stream and the contract encodes and hashes it before π2's three (`F`'s dropped at 128 signatures: 794 B,
 55,816 gas, `dropped_claim_end_to_end`). The real shapes hash all three.
 
@@ -146,7 +145,7 @@ committed, novel basis).
 **Transcript** `leanvm-rec-pi2v10` (S32: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved claim)`;
 π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t)
 the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant:
-`keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`;
+`keccak("leanvm-rec-iv-v5" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`;
 the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a

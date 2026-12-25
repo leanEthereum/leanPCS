@@ -28,7 +28,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   (transcript `leanvm-rec-pi2v10`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
   block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
   round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v10-block`;
-  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v4`. π1 is the same in both.
+  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v5`. π1 is the same in both.
 - **The security split**: what Ethereum enshrines (leanPCS, the statement) is at 160 bits; the PIOPs and their
   transcripts stay at 128 bits.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the

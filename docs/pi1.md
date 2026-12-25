@@ -76,7 +76,7 @@ The transcript is a Keccak-256 chain (`leanvm_statement::transcript::KeccakChann
 the state and the bytes read since the last one, its low 192 bits. A scalar is 24 bytes; a root is its 40 bytes
 (`Channel::next_root`: bytes `0..16` a 128-bit element, then a scalar), followed by its out-of-domain answer. The
 public input is four big-endian 64-bit words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words
-byte-reversed). The seed is `keccak("leanVM-univar-v1" ‖ IV ‖ public input)`, the IV
+byte-reversed). The seed is `keccak("leanVM-univar-v2" ‖ IV ‖ public input)`, the IV
 `keccak("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
 (`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
 variant is not a proof of another.
@@ -95,7 +95,7 @@ variant is not a proof of another.
   past its digest: the sponge's whole rate after its last permutation (136 bytes; its first 32 are the digest, the
   chain's next state); challenge `k` is bytes `8 + 24k .. 32 + 24k`, up to five a draw (`WIDE_MAX`). In the random
   permutation model they are uniform and independent of each other and of the next state.
-- **The paired batch with narrow challenges** (§8).
+- **The paired batch** (§7): two variables a round, one challenge a pair.
 
 | call | absorbs | Keccak-f | draws |
 |---|---:|---:|---|
@@ -104,7 +104,7 @@ variant is not a proof of another.
 | Flock | the skip's coset values (192 B), 41 rounds × 48 B | 2 + 41 | one each |
 | after `C2` | the slices (1,536 B), `C2`'s root and answer | 13 | `t`, the ring map's `f_0 … f_3` (wide) |
 | after the values at `t` | 2,832 B | 22 | `ρ`, the batch's `λ`, `f_4`, `f_5` (wide) |
-| the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each (narrow) |
+| the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each |
 | | | **107** (109 at 400 signatures) | 60 calls; stream 9,296 B |
 
 π1-rec4 has no contract of its own: the EVM's `KECCAK256` gives the digest alone, not the rate.
@@ -171,7 +171,7 @@ identity, the ring switch; on `C2` the tree, the root, each leaf identity, the u
 **The batching sumcheck** (`transcript::sumcheck_pairs`, `prover::batch::prove_pairs`):
 `Σ_k λ^k Σ_u W_k(u) C_k(u)` over the longest stack (27 variables at 128 signatures), two variables a round on
 `V_2 = {0, 1, β_1, 1 + β_1} = GF(4)`: a pair's polynomial has degree 8, the stream holds `c_0, c_1, c_2, c_4 … c_8`
-(`c_3 = claim + c_6`), one **narrow** challenge `z_j` (the hash's low 160 bits, `Channel::sample_narrow`) gives
+(`c_3 = claim + c_6`), one challenge `z_j` (a whole element, as every other round's) gives
 `(r_{2j}, r_{2j+1}) = (z_j + β_1(z_j² + z_j), z_j² + z_j)`, injective in `z_j`. 27 variables are 13 pairs and one plain
 round. A pair costs no more Keccak-f than two plain rounds (224 bytes, two blocks of one hash). The verifier evaluates
 every `W_k(r)` (`verifier::weight_at`, the ring weight by its map). **Claims**: one point claim per commitment at `r`'s
@@ -191,12 +191,13 @@ signatures, before the lists (`params/leanvm_univariate_params.py`, `rounds(.., 
 | Flock's rounds | the skip `(2^(k+1) − 1)/|E|`, degree-3 and degree-2 rounds: `≤ 15/|E|` each |
 | `t`'s call | the identities' `Σ deg ≈ 2^24.07` at their committed capacities, + the ring map's `6/|E|` |
 | `ρ`'s call | `115/|E|` + `λ`'s 2 + the map's 6 |
-| the batch's pairs | `8/2^160` each (narrow, degree 8); the plain round `2/2^160` |
+| the batch's pairs | `8/|E|` each (degree 8); the plain round `2/|E|` |
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
-stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is the batch's narrow
-pairs, `8/2^160 · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), as
-`Q/ε` at `Q = 2^64`: **139.61 bits** at 128 signatures, 137.63 at 8, 140.77 at 400 (`params/leanvm_rec_params.py`).
+stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `t`'s call,
+`(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), as
+`Q/ε` at `Q = 2^64`: **150.54 bits** at 128 signatures, 150.95 at 8, 149.85 at 400
+(`params/leanvm_univariate_params.py`).
 The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest,
 and bounds them by `3 · 2^-138` a call at 8 and 128 signatures: **136.0 bits**, in the random-permutation model, for a
 program whose last instruction is not a `JUMP` (the deployed one's, whose setup words commit to the deployed setup
