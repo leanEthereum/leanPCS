@@ -93,10 +93,10 @@ theorem always_noStop (adversary : Security.Membership.CompletenessAdversary) :
 /-! ## The bound -/
 
 /-- **The bound of the honest run's stops and degenerate challenges** at `Q` calls of the adversary: the chain's
-degenerate challenges `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250` and leanPCS's completeness for the three openings,
+degenerate challenges `(Q + 2^33) / 2^165 + (Q + 2^33)² / 2^318` and leanPCS's completeness for the three openings,
 `2^33` bounding the setup's, the honest prover's and the frame check's calls (`honestCalls_le`). -/
 noncomputable def needsBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) + proofCalls) / 2 ^ 160 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 +
+  ((Q : ℚ) + proofCalls) / 2 ^ 165 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 318 +
     3 * Security.LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **What the PCS layer bounds** on the traced experiment: a choice in scope, and no proof made (the honest prover
@@ -109,6 +109,8 @@ structure Needs : Prop where
         (fun o ↦ o.choice.Valid ∧ (o.made = false ∨ ∃ ch, o.chals = some ch ∧ ch.1 ∈ alphaBad)) ≤
       needsBound Q
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- **The PCS layer's bound holds**, given the evaluated `wiringCheck`: the event splits into the three openings
 refused (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`), the chain's degenerate challenges (`Pr_chain_le`) and stops
 that never happen (`always_noStop`), in the guarded experiment (`Pr_expI_le`). -/
