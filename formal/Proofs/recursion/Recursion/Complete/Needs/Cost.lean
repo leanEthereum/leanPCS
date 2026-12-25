@@ -4,6 +4,7 @@ public import Recursion.Complete.Needs.Calls
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
+public import Pi1.Sound.Link.Cost
 public import PcsUse.Honest
 import Recursion.Complete.Needs.Never
 public import Recursion.Complete.Needs.Stages
@@ -139,7 +140,7 @@ theorem midWQ_cost (wc : Spec.LeanPcs.Commitment) (p : ℕ) :
 theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.circuit.logRow = 3) (w : Array K)
     (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-      (LeanPcs.Sound.Calls.blocks 96 + LeanPcs.Sound.Calls.blocks 248) := by
+      (LeanPcs.Sound.Calls.blocks 104 + LeanPcs.Sound.Calls.blocks 256) := by
   have hc : (comBytes qc).length = 64 := by
     rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
       Pi1.Bytes.length_scalarBytes]
