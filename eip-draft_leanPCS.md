@@ -56,7 +56,7 @@ PCS_claim = version (1 byte) || n (1 byte) || commitment (64 bytes) || point_0 |
 
 Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z)$ = `ood` and $f$(`point`) = `value`. The first check is what ties a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answer at $z$, a point drawn from the root, singles one out.
 
-We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanVM/blob/lean-pcs-zk-for-free/doc/lean_pcs/zk_for_free.tex), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, in order to support 160 bits of security.
+We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, in order to support 160 bits of security.
 
 ### leanPCS claims
 
