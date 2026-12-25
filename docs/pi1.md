@@ -82,8 +82,10 @@ their low 192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 by
 `SHAKE256-320("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
 (`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
 variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls
-(SHAKE256's capacity is 512 bits), so they no longer cap the bound (§8); the chain is SHAKE256 as leanPCS's trees,
-Keccak-f\[1600\] all the same.
+(SHAKE256's capacity is 512 bits), so they no longer cap the bound (§8); the chain is SHAKE256 as leanPCS's trees
+and `h40`, Keccak-f\[1600\] all the same. No tag or padding byte keeps a chain step apart from a Merkle node or a
+claim's hash: the separation rests on the random-permutation model, in which every SHAKE256 answer is charged against
+every other (the Lean's one permutation), and on the seed's name and IV.
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):
 

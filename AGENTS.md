@@ -298,7 +298,7 @@ derived file lists its changes against upstream in its header.
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
   `primitives` and `pcs` that `10a632c8`'s lack is copied in: `field`, `lagrange`, `ntt`, `pack`), and
-  `crates/leanvm/statement` (from its `crates/verifier`; new here: the Keccak-256 chain, the tower-order ring map, the
+  `crates/leanvm/statement` (from its `crates/verifier`; new here: the SHAKE256 chain, the tower-order ring map, the
   Keccak-f terminal, the workloads, the EVM recorder). The `SHA3` table and the workloads follow leanVM `9d50c92a3`,
   which `prover/dump_keccak/` patches to write its traces.
 - **From leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of

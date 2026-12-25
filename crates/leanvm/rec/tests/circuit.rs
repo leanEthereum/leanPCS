@@ -92,7 +92,7 @@ fn report(name: &str, layout: &str, c: &Compiled) {
         s.rows.len()
     );
     println!(
-        "  Keccak-256 calls {}, Keccak-f {}, packings {}, free bits (alone, with a copy) {:?}, E units (ended, copied first) mul {:?} add {:?} square {:?}",
+        "  SHAKE256 calls {}, Keccak-f {}, packings {}, free bits (alone, with a copy) {:?}, E units (ended, copied first) mul {:?} add {:?} square {:?}",
         c.keccak_calls, c.permutations, c.packings, c.free_bits, c.arith[0], c.arith[1], c.arith[2]
     );
     println!(
