@@ -202,11 +202,11 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
     have h3 := LeanPcs.Complete.completenessBound_nonneg (Q + proofCalls)
-    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 160 := by
+    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 165 := by
       rw [le_div_iff₀ (by positivity)]
-      have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+      have : (2 : ℚ) ^ 165 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
       linarith [(Nat.cast_nonneg proofCalls : (0 : ℚ) ≤ proofCalls)]
-    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 := by positivity
+    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 318 := by positivity
     exact h4.trans (le_add_of_le_of_nonneg (le_add_of_nonneg_right h5) (by positivity))
 
 /-- **Membership v5e's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS

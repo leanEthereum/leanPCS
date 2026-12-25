@@ -233,13 +233,14 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Compl
 
 /-- **The completeness bound** at `Q` calls of the adversary: the honest run's degenerate challenges (`α`: `2^24 + 6`
 values; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; the conic's `t = 1 + s`), each a fresh
-Keccak-256 answer, `2^-166` a call of the game, and the transcript's capacity collisions and changed answers; and
-leanPCS's completeness for the three openings; every call of the game charged, the adversary's and `2^33` more (the
-setup's commitment, the honest prover's four commitments and three openings, about `2^31` each, its grinds nearly all
-of it, and the frame check's):
-`(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`: 125.0 bits. -/
+SHAKE256-320 answer, about `2^-166` a call of the game, its 40-byte states reused or answers repeated (`2^-319` a pair)
+and the capacity collisions; and leanPCS's completeness for the three openings; every call of the game charged, the
+adversary's and `2^33` more (the setup's commitment, the honest prover's three commitments and three openings, about
+`2^31` each, its grinds nearly all of it, and the frame check's):
+`(Q + 2^33) / 2^165 + (Q + 2^33)² / 2^318 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`: 159.0 bits as
+`−log₂ sup ε/T`, `T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^159`. -/
 def completenessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + proofCalls) / 2 ^ 160 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 250 +
+  ((Q : Rat) + proofCalls) / 2 ^ 165 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 318 +
     3 * Security.LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **Completeness**: an adversary of at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness; the choice
