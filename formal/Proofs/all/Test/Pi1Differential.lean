@@ -9,7 +9,7 @@ import Spec.Pi1.Data.Shapes
 `lake exe pi1-differential VECTORS TABLES BLOCK` (`TABLES`, `BLOCK`: the outputs of
 `crates/leanvm/statement/tests/lean_keccak_{tables,block}.rs`). `VECTORS` is the file of
 `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` (random, accepting, mutated and the committed real proofs at 8,
-128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the Keccak-256 chain) must
+128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the SHAKE256 chain) must
 give the Rust's contract IV, error, every challenge drawn, every value required zero, verdict, relations' count,
 out-of-domain answers, stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
 must be the vector's leanPCS claims byte for byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on

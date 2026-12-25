@@ -63,16 +63,12 @@ theorem ordered_rows_size (s : TraceState) : s.ordered.rows.size = s.rows.size :
 /-- **Each table's rows of the ordered state are the run's, permuted.** -/
 theorem ordered_rows_perm (s : TraceState) (t : ℕ) :
     (s.ordered.rows.getD t #[]).toList.Perm (s.rows.getD t #[]).toList := by
-  by_cases ht : t < s.rows.size
-  · have ht' : t < s.ordered.rows.size := by rw [ordered_rows_size]; exact ht
-    simp only [Array.getD, ht, ht', ↓reduceDIte]
-    simp only [TraceState.ordered, Array.getElem_modify]
-    split
-    · exact interleaveDummies_perm _
-    · exact List.Perm.refl _
-  · have ht' : ¬ t < s.ordered.rows.size := by rw [ordered_rows_size]; exact ht
-    simp only [Array.getD, ht, ht', ↓reduceDIte]
-    exact List.Perm.refl _
+  simp only [TraceState.ordered, Array.getD_eq_getD_getElem?, Array.getElem?_modify]
+  split
+  · cases s.rows[t]? with
+    | none => exact List.Perm.refl _
+    | some r => exact interleaveDummies_perm r
+  · exact List.Perm.refl _
 
 /-- The ordered state's tables have the run's row counts. -/
 theorem ordered_sizes (s : TraceState) : s.ordered.rows.toList.map (·.size) = s.rows.toList.map (·.size) := by
@@ -91,7 +87,7 @@ theorem StateOk.ordered {lm lb : ℕ} {s : TraceState} (h : StateOk lm lb s) : S
     fun t row hr ↦ h.2.2.2 t row ((ordered_rows_perm s t).mem_iff.mp hr)⟩
 
 /-- The ordered state keeps the run's `SHA3` rows' facts. -/
-theorem Sha3Inv.ordered {s : TraceState} (h : Sha3Inv s) : Sha3Inv s.ordered :=
+theorem Copies.Sha3Inv.ordered {s : TraceState} (h : Copies.Sha3Inv s) : Copies.Sha3Inv s.ordered :=
   fun row hr ↦ h row ((ordered_rows_perm s opSha3).mem_iff.mp hr)
 
 /-- `traceOf`'s environment. -/

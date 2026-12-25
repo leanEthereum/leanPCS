@@ -41,7 +41,7 @@ public import Pi2.Sound.Checks
 # π2's soundness in the recursion
 
 * `Trace`: the recursion's experiment traced, and the event π2's soundness bounds (`Pi2Fails`, `Pi2Sound`).
-* The games: `Chan`, `Chals` (the verifier as a Keccak-256 chain, then arithmetic), `View`, `Frame`, `Core`
+* The games: `Chan`, `Chals` (the verifier as a SHAKE256 chain, then arithmetic), `View`, `Frame`, `Core`
   (`PcsBreak`, `ChainHit`, `good_of`), `Claims`, `PcsSplit`, `Openings` (leanPCS's extraction of the openings),
   `Bound`, `End` (`pi2Sound_of` from `Algebra` and `Needs`), `NeedsSetup` (`Needs.setup` proved: `needs_setup`,
   `needs_of`). The interface: `Algebra`.
