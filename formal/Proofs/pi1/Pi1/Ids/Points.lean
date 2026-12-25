@@ -96,11 +96,9 @@ theorem pointE_xor {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) : pointE (a ^
   rw [pointE_eq_omega le_rfl (Nat.xor_lt_two_pow ha hb), pointE_eq_omega le_rfl ha, pointE_eq_omega le_rfl hb,
     Heap.omega_xor]
 
-theorem sqE_eq_sq : sqE = (QuotientSecurity.sq : E → E) := rfl
-
 /-- **The digits at the points**: `w_l(ω_i) = ω_{i >> l}`, `i < 2^32`. -/
 theorem eval_digitP_pointE (l : ℕ) {i : ℕ} (hi : i < 2 ^ 32) : (digitP l).eval (pointE i) = pointE (i >>> l) := by
-  rw [eval_digitP, sqE_eq_sq, pointE_eq_omega le_rfl hi, Heap.sq_iterate_omega _ l hi,
+  rw [eval_digitP, pointE_eq_omega le_rfl hi, Heap.sq_iterate_omega _ l hi,
     ← pointE_eq_omega le_rfl (shiftRight_lt_of hi)]
 
 /-- `w_l` at `ω_i`, `i < 2^l`, vanishes. -/
@@ -134,7 +132,6 @@ theorem sq_iterate_one (l : ℕ) : QuotientSecurity.sq^[l] (1 : E) = if l = 0 th
 
 theorem digitP_eval_sq (l : ℕ) (x : E) : (digitP l).eval (QuotientSecurity.sq x) = (digitP (l + 1)).eval x := by
   rw [eval_digitP, eval_digitP, Function.iterate_succ_apply]
-  rfl
 
 theorem sq_iterate_add (l : ℕ) (x y : E) :
     QuotientSecurity.sq^[l] (x + y) = QuotientSecurity.sq^[l] x + QuotientSecurity.sq^[l] y := by
@@ -145,13 +142,13 @@ theorem sq_iterate_add (l : ℕ) (x y : E) :
 
 theorem digitP_eval_add_one (l : ℕ) (x : E) :
     (digitP l).eval (x + 1) = (if l = 0 then digitP 0 + 1 else digitP l).eval x := by
-  rw [eval_digitP, sqE_eq_sq, sq_iterate_add, sq_iterate_one]
+  rw [eval_digitP, sq_iterate_add, sq_iterate_one]
   split_ifs with hl
   · subst hl; simp [digitP]
-  · rw [add_zero, eval_digitP]; rfl
+  · rw [add_zero, eval_digitP]
 
 theorem digitP_eval_one (l : ℕ) : (digitP l).eval (1 : E) = (if l = 0 then (1 : Polynomial E) else 0).eval 0 := by
-  rw [eval_digitP, sqE_eq_sq, sq_iterate_one]
+  rw [eval_digitP, sq_iterate_one]
   split_ifs <;> simp
 
 /-! ## Columns at the points -/

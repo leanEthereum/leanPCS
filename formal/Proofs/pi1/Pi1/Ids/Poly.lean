@@ -3,6 +3,7 @@ module
 
 public import Pi1.Sound.Code.Pure
 public import Pi1.Rounds.FlockInterface
+public import Base.QuotientSecurity.Cantor
 
 @[expose] public section
 
@@ -26,15 +27,12 @@ noncomputable def digitP : ℕ → Polynomial E
   | 0 => X
   | l + 1 => digitP l * digitP l + digitP l
 
-/-- `s(x) = x² + x`. -/
-def sqE (x : E) : E := x * x + x
-
-theorem eval_digitP (l : ℕ) (t : E) : (digitP l).eval t = sqE^[l] t := by
+theorem eval_digitP (l : ℕ) (t : E) : (digitP l).eval t = QuotientSecurity.sq^[l] t := by
   induction l generalizing t with
   | zero => simp [digitP]
   | succ l ih =>
     rw [Function.iterate_succ_apply', ← ih]
-    simp [digitP, sqE]
+    simp [digitP, QuotientSecurity.sq]
 
 /-- `successors(first, next).take(count)`'s `l`-th: `next^l first`. -/
 theorem successorsTakeE_getD (first : E) (next : E → E) (count l : ℕ) (hl : l < count) :

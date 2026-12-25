@@ -67,7 +67,7 @@ theorem selT_block (u V v off : ℕ) (hu : u < 2 ^ V) (hV : V ≤ v + 64) (hal :
     rw [ite_eq_left h, ite_eq_left ⟨by linarith [h2.1], by linarith [h2.2]⟩]
   · rw [ite_eq_right h, ite_eq_right (fun h2 ↦ h (hiff.mpr ⟨by linarith [h2.1], by linarith [h2.2]⟩))]
 
-theorem bitN_eq (u k : ℕ) : bitN u k = if u.testBit k then 1 else 0 := rfl
+theorem bitE_eq (u k : ℕ) : UniStatement.bitE u k = if u.testBit k then 1 else 0 := rfl
 
 /-- `1 + b + q` at a bit `b`: `q` on a set bit, `1 + q` else. -/
 theorem one_add_bit (b : Bool) (q : E) :
@@ -141,7 +141,7 @@ theorem rowTab_eq_rowVal (claim : Combined E) (rm : List E) (p len tw V u i : �
     refine Finset.sum_congr rfl fun k _ ↦ congrArg _ (Finset.prod_congr rfl fun m hm ↦ ?_)
     have hm' := Finset.mem_range.mp hm
     rw [getD_coordsOf _ _ _ hm', Pi1.Ids.take_getD _ hm', Pi1.Ids.take_getD _ hm',
-      bitsE_getD_lt u V m hu, bitN_eq, hbits m hm', one_add_bit]
+      bitsE_getD_lt u V m hu, bitE_eq, hbits m hm', one_add_bit]
   · simp only [htw, ↓reduceIte]
     rw [eqTable_getD _ _ (by simpa [length_coordsOf] using hi), rowProd_eq hr, eqProd]
     simp only [List.length_map, List.length_range]
@@ -151,7 +151,7 @@ theorem rowTab_eq_rowVal (claim : Combined E) (rm : List E) (p len tw V u i : �
         (List.map (fun k ↦ (claim.points.getD p []).getD k 0) (List.range len))).getD k 0 =
         ((claim.points.getD p []).getD k 0) ^ 2 ^ tw := by
       simp [List.getD_eq_getElem?_getD, hk', frob_eq_pow]
-    rw [hcoord, sqIter_bang, oprF, ite_eq_left (show k < V by omega), bitsE_getD_lt u V k hu, bitN_eq, hbits k hk',
+    rw [hcoord, sqIter_bang, oprF, ite_eq_left (show k < V by omega), bitsE_getD_lt u V k hu, bitE_eq, hbits k hk',
       one_add_bit]
 
 /-- **A row term's entry is its contribution**, at a cube point inside the stack. -/
@@ -290,12 +290,12 @@ theorem termEntry_slot_eq (claim : Combined E) (L : StackLayout) (rm : List E) (
     refine Finset.prod_congr rfl fun k hk ↦ ?_
     have hk' := Finset.mem_range.mp hk
     rw [bangF, oprF, ite_eq_left (show k < V by omega), ite_eq_left (show k < V by omega),
-      bitsE_getD_lt u V k hu, bitN_eq, bit_factor]
+      bitsE_getD_lt u V k hu, bitE_eq, bit_factor]
   have hrow : rowFromProd (bitsE u V) P (n - P.length) =
       ∏ i ∈ range P.length, (if u.testBit (sb + i) then P.getD i 0 else 1 + P.getD i 0) := by
     rw [rowFromProd_eq hr, show min P.length (V - (n - P.length)) = P.length by omega]
     refine Finset.prod_congr rfl fun i hi ↦ ?_
-    rw [bitsE_getD_lt u V _ hu, bitN_eq, one_add_bit]
+    rw [bitsE_getD_lt u V _ hu, bitE_eq, one_add_bit]
   have hcon : contrib (bitsE u V) rm L (.qflockSlot j) P tw c =
       (if off ≤ u ∧ u < off + 2 ^ n then 1 else 0) *
         (if ∀ k ∈ range sb, u.testBit k = j.testBit k then 1 else 0) *

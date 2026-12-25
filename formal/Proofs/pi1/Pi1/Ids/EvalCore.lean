@@ -152,8 +152,8 @@ theorem rowProd_block {V v off x : ℕ} (hal : 2 ^ v ∣ off) (hin : off + 2 ^ v
   refine Finset.prod_congr rfl fun k hk ↦ ?_
   have hkv := Finset.mem_range.mp hk
   rw [oprF, ite_eq_left (by omega), bitsE_getD_lt _ _ _ hu,
-    bitN_block off x v k (Nat.mod_eq_zero_of_dvd hal) hx hkv, getElem!_pos q k (by omega),
-    ← List.getD_eq_getElem _ 0 (by omega), bitN]
+    bitE_block off x v k (Nat.mod_eq_zero_of_dvd hal) hx hkv, getElem!_pos q k (by omega),
+    ← List.getD_eq_getElem _ 0 (by omega), bitE]
   ring
 
 /-- **An untwisted term's reading on its stack is its column's claim** at a point of polynomials agreeing with the
@@ -237,19 +237,19 @@ theorem inner_slot (V : ℕ) (hV : V ≤ 64) (L : StackLayout) (hLV : L.vars ≤
   refine Finset.sum_congr rfl fun x hx ↦ ?_
   have hx' := Finset.mem_range.mp hx
   congr 1
-  have hbit : ∀ k < qv, (bitsE (off + x) V).getD k 0 = bitN x k := fun k hk ↦ by
-    rw [bitsE_getD_lt _ _ _ (by omega), bitN_block off x qv k (Nat.mod_eq_zero_of_dvd hal) hx' hk]
+  have hbit : ∀ k < qv, (bitsE (off + x) V).getD k 0 = bitE x k := fun k hk ↦ by
+    rw [bitsE_getD_lt _ _ _ (by omega), bitE_block off x qv k (Nat.mod_eq_zero_of_dvd hal) hx' hk]
   rw [rowFromProd_eq (bitsE_length' _ _), bitsV_eq (bitsE_length' _ _), min_eq_left (by omega), cubeEq,
     show qv = sb + y.length by omega, Finset.prod_range_add, mul_comm]
   congr 1
   · refine Finset.prod_congr rfl fun k hk ↦ ?_
     have hk' := Finset.mem_range.mp hk
     rw [← hpl k (by omega), hP k (by omega), ite_eq_left hk']
-    simp only [bangF, oprF, show k < V by omega, ↓reduceIte, hbit k (by omega), bitN]
+    simp only [bangF, oprF, show k < V by omega, ↓reduceIte, hbit k (by omega), bitE]
     by_cases hj : j.testBit k <;> by_cases hb : x.testBit k <;> simp [hj, hb, CharTwo.add_self_eq_zero]
   · refine Finset.prod_congr rfl fun n hn ↦ ?_
     have hn' := Finset.mem_range.mp hn
-    rw [← hpl (sb + n) (by omega), hP (sb + n) (by omega), ite_eq_right (by omega), hbit (sb + n) (by omega), bitN,
+    rw [← hpl (sb + n) (by omega), hP (sb + n) (by omega), ite_eq_right (by omega), hbit (sb + n) (by omega), bitE,
       show sb + n - sb = n by omega]
     ring
 
