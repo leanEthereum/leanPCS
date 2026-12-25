@@ -13,7 +13,7 @@ The list lemmas the assembly of a leanISA heap uses (`Pi1.Ids.Bus.RealizeTables`
 `flatMap` over a filtered list, and the opcode tables as tables `3 … 8`.
 -/
 
-namespace Heap.LeanIsa
+namespace Pi1.Heap.LeanIsa
 
 open Lv42.Protocol.LeanIsa
 
@@ -32,6 +32,6 @@ theorem flatMap_filter_of_nil {α β : Type*} (p : α → Bool) (g : α → List
 theorem finRange_filter : (List.finRange 9).filter (fun j ↦ decide (3 ≤ j.val)) =
     (List.finRange 6).map opIdx := by decide
 
-end Heap.LeanIsa
+end Pi1.Heap.LeanIsa
 
 end

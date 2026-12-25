@@ -23,7 +23,7 @@ the shape's memory and the counts (`instK`), and a `C1` stack `c` names the Kecc
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters LeanVM.Protocol UniSound Spec Spec.Pi1 Pi1.Stack
+open LeanVM.Parameters LeanVM.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Stack
 open _root_.KeccakVm.KeccakIsa (Col kappa keccakIsaμ blocks flockCol sha3Col)
 open Spec.KeccakVm (opSha3)
 
@@ -317,7 +317,7 @@ theorem sha3_cell (s : St4) (c : Stk) (i : ℕ) (hi : i < _root_.KeccakVm.Sha3Ta
 whose ports are the verifier's (input lane `l` at word `4 l + 2`, output lane `l` at `4 l`). -/
 theorem auxOfFlock (F : _root_.KeccakVm.KeccakFlockSpec)
     (hF : ∀ l : Fin 25, (F.inSlot l).val = 4 * l.val + 2 ∧ (F.outSlot l).val = 4 * l.val)
-    (s : St4) (c : Stk) (hcp : CopiesK D s c) (hflock : UniKeccakSound.KFlockHolds F D.κ (qf D.shape D.κ c)) :
+    (s : St4) (c : Stk) (hcp : CopiesK D s c) (hflock : Pi1.Flock.KFlockHolds F D.κ (qf D.shape D.κ c)) :
     _root_.KeccakVm.KeccakAux F (KeccakVmProofs.progOf D.program hp) (sizesK D s) (stackK D hp s c) := by
   have hκ : D.κ = D.shape.heights.getD 5 0 := rfl
   have hpos : ∀ t : Fin (2 ^ (sizesK D s).τ 5),
@@ -380,7 +380,7 @@ theorem relOf (deployment : Security.Pi1.Deployment) (hp : deployment.program.Va
       (stackK ⟨deployment.shape, deployment.program⟩ hp) (inputK ⟨deployment.shape, deployment.program⟩ hp))
     (hcp : B.Copies = CopiesK ⟨deployment.shape, deployment.program⟩)
     (s : St4) (c : Stk) (hm : B.MainHolds s c)
-    (hflock : UniKeccakSound.KFlockHolds KeccakVmProofs.flock (Dep.κ ⟨deployment.shape, deployment.program⟩)
+    (hflock : Pi1.Flock.KFlockHolds KeccakVmProofs.flock (Dep.κ ⟨deployment.shape, deployment.program⟩)
       (qf deployment.shape (Dep.κ ⟨deployment.shape, deployment.program⟩) c)) :
     rel4 deployment s c := by
   set D : Dep := ⟨deployment.shape, deployment.program⟩

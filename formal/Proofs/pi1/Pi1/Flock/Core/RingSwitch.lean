@@ -23,7 +23,7 @@ The lincheck ends on the slices `ŝ(cy)` of the bits at the point `p = (χ', χ_
 Characteristic two. Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 
@@ -78,6 +78,6 @@ theorem ring_sound (sh : List ℕ) (f : Fin sh.length → F) (w : Cube (k + l) �
   apply ring_escape univ w sh _ f ⟨j, hcov hj, hπ⟩ hgood
   simp only [stagedMap_sub, mul_sub, Finset.sum_sub_distrib, hT, sub_self]
 
-end FlockSound
+end Pi1.Flock
 
 end

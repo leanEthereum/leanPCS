@@ -10,7 +10,7 @@ public import Pi1.Flock.Keccak.Link
 
 `Spec.Pi1.reduce shape publicWords` (`crates/leanvm/univariate/src/verifier.rs`, `reduce` at `KECCAK_REC4`) reads
 the stream round by round (`rounds shape`, laid out by `layout shape`); everything else it does is a pure function of
-what it read and drew. **`prog shape publicWords`** is that chain program (`UniSound.ChainProg`): the rounds, the
+what it read and drew. **`prog shape publicWords`** is that chain program (`Pi1.Rounds.ChainProg`): the rounds, the
 values each round requires zero, a tail of three values, and the reduction (`Link.lean`: `reduce` runs as
 `runW (prog shape publicWords) (layout shape)`).
 
@@ -31,7 +31,7 @@ six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-o
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters UniSound
+open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters Pi1.Rounds
 
 /-! ## Reading a transcript -/
 
@@ -65,11 +65,11 @@ def countBitsE (heights : List Nat) (ints : List E) : List (List E) :=
 /-- **Flock's zero** in `C2`'s round: the structured terminal plus the lincheck's last claim on the
 front and the slices. -/
 def flockZeroE (κ : Nat) (done : Done) (slices : List E) : E :=
-  UniKeccakSound.KF.kTerm κ (UniKeccakSound.KF.sampRec3 κ) (vFront4 κ done) slices
+  Pi1.Flock.Keccak.kTerm κ (Pi1.Flock.Keccak.sampRec3 κ) (vFront4 κ done) slices
 
 /-- **Flock's point** (`verify_walked`'s: the lincheck's challenges reversed, then the instance coordinates). -/
 def flockPointE (κ : Nat) (done : Done) : List E :=
-  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) (vFront4 κ done ++ [((none, []), [])])).1
+  (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (vFront4 κ done ++ [((none, []), [])])).1
 
 /-! ## The values at `t` -/
 

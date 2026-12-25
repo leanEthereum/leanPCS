@@ -11,7 +11,7 @@ import Base.Facts
 # The prover's ring-switch map
 
 * **`ringCoefficients_getD`**: `ringCoefficients map` holds the map's tower-order coefficients `d_k`
-  (`UniStatement.Flock.towerCoefficients`): its stages, run on the 64 unit vectors, project coordinate by coordinate
+  (`Pi1.Rounds.towerCoefficients`): its stages, run on the 64 unit vectors, project coordinate by coordinate
   to the verifier's stages (`Pi1.Ids.TowerNet.twStage`) on a unit vector (`stages_loop`);
 * **`applyLinear_linearImages`**: the map applied from its 192 basis images is `Φ(x) = Σ_k c_k x^(2^k)`, since `Φ` is
   additive (characteristic two) and `x` is the sum of its set bits' basis words;
@@ -119,14 +119,14 @@ theorem getD_proj_units (i : ℕ) (hi : i < 64) (k : ℕ) : (proj i units).getD 
 
 /-- **`ringCoefficients` holds the map's tower-order coefficients.** -/
 theorem ringCoefficients_getD (map : List E) (i : ℕ) (hi : i < 64) :
-    (Spec.Pi1.Prover.ringCoefficients map).getD i 0 = (UniStatement.Flock.towerCoefficients map).getD i 0 := by
+    (Spec.Pi1.Prover.ringCoefficients map).getD i 0 = (Pi1.Rounds.towerCoefficients map).getD i 0 := by
   rw [ringCoefficients_eq, ← getD_proj, proj_stages i hi, show Tower.stages = 6 from rfl]
   obtain ⟨-, h⟩ := stages_loop map (proj i units) (size_proj_units i) 6 le_rfl
   rw [h 0 (by norm_num) (by simp), twSum]
   rw [Finset.sum_eq_single i]
   · rw [getD_proj_units i hi, zero_add]
     simp only [↓reduceIte, mul_one]
-    rw [towP_eq_coefD, FlockSound.Uni.towerCoefficients_getD map i hi]
+    rw [towP_eq_coefD, Pi1.Flock.Uni.towerCoefficients_getD map i hi]
   · intro t _ hti
     rw [getD_proj_units i hi, zero_add]
     simp [hti]
@@ -298,7 +298,7 @@ theorem frob_one_add (x : E) (k : ℕ) : (1 + x) ^ 2 ^ k = 1 + x ^ 2 ^ k := by
 /-- **`Φ` at an eq product** of a point at the bits of `i`. -/
 theorem phi_eqProd (map p : List E) (i : ℕ) :
     phi (Spec.Pi1.Prover.ringCoefficients map) (eqProd p i) =
-      ∑ k ∈ range 64, (UniStatement.Flock.towerCoefficients map).getD k 0 *
+      ∑ k ∈ range 64, (Pi1.Rounds.towerCoefficients map).getD k 0 *
         ∏ m ∈ range p.length, (if i.testBit m then UniStatement.sqn (p.getD m 0) k
           else 1 + UniStatement.sqn (p.getD m 0) k) := by
   unfold phi
@@ -308,8 +308,8 @@ theorem phi_eqProd (map p : List E) (i : ℕ) :
   congr 1
   refine Finset.prod_congr rfl fun m _ ↦ ?_
   split_ifs
-  · rw [FlockSound.Uni.sqn_eq]
-  · rw [frob_one_add, FlockSound.Uni.sqn_eq]
+  · rw [Pi1.Flock.Uni.sqn_eq]
+  · rw [frob_one_add, Pi1.Flock.Uni.sqn_eq]
 
 end Pi1.Complete.Core.Batch.Weights
 

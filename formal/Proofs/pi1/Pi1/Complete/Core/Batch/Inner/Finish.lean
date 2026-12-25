@@ -18,7 +18,7 @@ there)`, the batch's terminal required zero being `0`.
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover UniSound UniStatement Finset
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset
   Pi1.Sound.Code Pi1.Ids
 
 /-- **The honest openings**: each combined claim's commitment, the point cut to its stack's variables, and its

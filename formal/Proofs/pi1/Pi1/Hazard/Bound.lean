@@ -21,7 +21,7 @@ won at the end (`always_hazard`); the chain theorem at lists `1` and the counts 
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always always_bind always_pure always_map always_recorded_bind always_keccak256With_length)
 open Security.Frame (recorded)
@@ -29,7 +29,7 @@ open Security.Frame (recorded)
 /-! ## The calls -/
 
 theorem roundsCost_append (L : Layout) :
-    ∀ (a b : List Compose.RoundSpec) (j : ℕ), roundsCost L j (a ++ b) = roundsCost L j a + roundsCost L (j + a.length) b
+    ∀ (a b : List Pi1.Rounds.RoundSpec) (j : ℕ), roundsCost L j (a ++ b) = roundsCost L j a + roundsCost L (j + a.length) b
   | [], b, j => by simp [roundsCost]
   | s :: a, b, j => by
     simp only [List.cons_append, roundsCost, roundsCost_append L a b (j + 1), List.length_cons]

@@ -24,10 +24,10 @@ The facts the catch (`catches3K`, `Rec3.lean`) reads off a completed transcript:
   `KeccakFlock.keccakFlockSpec`.
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniSound hiding rd
-open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial FlockSound FlockSound.Uni
+open Pi1.Rounds hiding rd
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
@@ -291,7 +291,7 @@ theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (28 + κ)
   rw [h0, h1, h2, h16, h17]
 
 /-- The only zero of round `28 + κ` is the structured terminal `kTerm`. -/
-theorem kProgWith_zeros (r0 : Compose.RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
+theorem kProgWith_zeros (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
     (h : d.length = 28 + κ) : (kProgWith κ r0 samp).zeros d msg = [kTerm κ samp d msg.2] := by
   show (if d.length = 28 + κ then [kTerm κ samp d msg.2] else []) = _
   rw [ite_eq_left h]
@@ -308,7 +308,7 @@ def TerminalSpecK (F : KeccakVm.KeccakFlockSpec) : Prop :=
     KeccakFlock.Terminal.structuredTerminal (some z) (List.ofFn rl) (List.ofFn rh) (List.ofFn χ') (sliceList s) α =
       ∑ cy, matPart (cubeMatM (k := 3) (l := 3) rfl F.r1cs.A) (cubeMatM (k := 3) (l := 3) rfl F.r1cs.B)
           (skipNodes 3 (by decide)) z rl rh χ' α cy * s cy +
-        (α ^ 2 * FlockSound.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
+        (α ^ 2 * Pi1.Flock.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
           α ^ 3 * eqP χ' ((posFinM (k := 3) (l := 3) 11 rfl).symm F.constPos).2 *
             s ((posFinM (k := 3) (l := 3) 11 rfl).symm F.constPos).1)
 
@@ -322,7 +322,7 @@ theorem matClaim_of_zero (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (
       (Front.rh (kSetup F κ) R) (Front.χ' (kSetup F κ) R) R.α cy * R.s cy := by
   rw [hT] at h0
   have e : Front.matClaim (kSetup F κ) R = Front.rlc (kSetup F κ) R +
-      (R.α ^ 2 * FlockSound.eqEval (Front.rh (kSetup F κ) R) (Front.χ' (kSetup F κ) R) *
+      (R.α ^ 2 * Pi1.Flock.eqEval (Front.rh (kSetup F κ) R) (Front.χ' (kSetup F κ) R) *
         ∑ cy, lowW (skipNodes 3 (by decide)) R.z (Front.rl (kSetup F κ) R) cy * R.s cy +
         R.α ^ 3 * eqP (Front.χ' (kSetup F κ) R) ((posFinM (k := 3) (l := 3) 11 rfl).symm F.constPos).2 *
           R.s ((posFinM (k := 3) (l := 3) 11 rfl).symm F.constPos).1) := rfl
@@ -396,7 +396,7 @@ end Hit
 /-- **The ring claim on the column is `flock_front_sq`'s `hring`.** -/
 theorem hringK (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6)
     (h : FlockEndHoldsK qf (List.ofFn (Front.p (kSetup F κ) R),
-      UniStatement.Flock.End.ring (List.ofFn R.f) (Flock.towerTarget (sliceList R.s) (List.ofFn R.f)))) :
+      Pi1.Rounds.End.ring (List.ofFn R.f) (Flock.towerTarget (sliceList R.s) (List.ofFn R.f)))) :
     ∑ u, stagedMap (kSetup F κ).sh R.f (eqP (Front.p (kSetup F κ) R) u) * colWordM (m := 11) qf u =
       Front.target (kSetup F κ) R := by
   simp only [FlockEndHoldsK] at h

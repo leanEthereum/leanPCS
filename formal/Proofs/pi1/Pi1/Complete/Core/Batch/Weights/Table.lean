@@ -102,7 +102,7 @@ theorem foldModify_getD (f : ℕ → ℕ) (g : ℕ → E) (u : ℕ) :
         t.getD u 0 + ∑ i ∈ range n, (if f i = u then g i else 0)
   | 0, t, _ => by simp
   | n + 1, t, hu => by
-    rw [Nat.fold_succ, FlockSound.Uni.getD_modify _ _ _ _ _ (by rw [size_foldModify]; exact hu),
+    rw [Nat.fold_succ, Pi1.Flock.Uni.getD_modify _ _ _ _ _ (by rw [size_foldModify]; exact hu),
       foldModify_getD f g u n t hu, Finset.sum_range_succ]
     split_ifs <;> simp [add_assoc]
 

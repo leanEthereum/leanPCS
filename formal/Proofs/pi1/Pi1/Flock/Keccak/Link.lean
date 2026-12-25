@@ -4,7 +4,7 @@ module
 
 public import Pi1.Flock.Uni.Shape
 public import Pi1.Rounds.FlockStatement
-public import Pi1.Flock.Uni.Prog
+public import Pi1.Rounds.Prog
 public import Pi1.Rounds.RecStatement
 public import KeccakVmProofs.KeccakFlock.Terminal
 public import Pi1.Flock.Keccak.Holds
@@ -28,47 +28,47 @@ order) as the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29
 
 The result (`kOutT`) is the slices' point and the ring switch's end. At π1-rec3 the program is `kProg3 κ`
 (`r0Rec3`, `sampRec3`); `kTerm_shape`, `kOutT_shape` read the zero and the result off a full transcript's rounds.
-`FlockSound.Uni.length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
+`Pi1.Flock.Uni.length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement LeanVM.Parameters
+open UniStatement Pi1.Rounds LeanVM.Parameters
 
 /-- `squares c n` has length `n`. -/
 theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
   | _, 0 => rfl
   | c, n + 1 => by simp [squares, length_squares (c * c) n]
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics FlockSound.Uni
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Pi1.Flock.Uni
 
 /-! ## The rounds -/
 
 /-- **The Keccak verifier's Flock rounds before the slices**, the first `r0`. -/
-def kRoundsPre (κ : ℕ) (r0 : Compose.RoundSpec) : List Compose.RoundSpec :=
+def kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : List Pi1.Rounds.RoundSpec :=
   [r0, ⟨false, 8, 0⟩] ++ List.replicate (14 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
     List.replicate 11 ⟨false, 2, 0⟩
 
 /-- **The Keccak verifier's Flock rounds.** -/
-def kRounds (κ : ℕ) (r0 : Compose.RoundSpec) : List Compose.RoundSpec := kRoundsPre κ r0 ++ [⟨false, 64, 5⟩]
+def kRounds (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : List Pi1.Rounds.RoundSpec := kRoundsPre κ r0 ++ [⟨false, 64, 5⟩]
 
 /-- The main line's first round: the `7 + κ` sampled coordinates. -/
-abbrev r0Main (κ : ℕ) : Compose.RoundSpec := ⟨false, 0, 6 + κ⟩
+abbrev r0Main (κ : ℕ) : Pi1.Rounds.RoundSpec := ⟨false, 0, 6 + κ⟩
 
 /-- π1-rec3's first round: one challenge. -/
-abbrev r0Rec3 : Compose.RoundSpec := ⟨false, 0, 0⟩
+abbrev r0Rec3 : Pi1.Rounds.RoundSpec := ⟨false, 0, 0⟩
 
 /-- `kRoundsPre` has `28 + κ` rounds. -/
-theorem length_kRoundsPre (κ : ℕ) (r0 : Compose.RoundSpec) : (kRoundsPre κ r0).length = 28 + κ := by
+theorem length_kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRoundsPre κ r0).length = 28 + κ := by
   simp only [kRoundsPre, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   omega
 
 /-- `kRounds` has `29 + κ` rounds. -/
-theorem length_kRounds (κ : ℕ) (r0 : Compose.RoundSpec) : (kRounds κ r0).length = 29 + κ := by
+theorem length_kRounds (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRounds κ r0).length = 29 + κ := by
   rw [kRounds, List.length_append, length_kRoundsPre, List.length_singleton]
   omega
 
@@ -111,7 +111,7 @@ def kOutT (κ : ℕ) (samp : Done → List E) (d : Done) : List E × Flock.End :
 
 /-- **The Keccak verifier's Flock phase as a chain program**, its first round `r0`, its sampled coordinates read by
 `samp`: its one zero the structured terminal's, in the slices' round. -/
-def kProgWith (κ : ℕ) (r0 : Compose.RoundSpec) (samp : Done → List E) : ChainProg (List E × Flock.End) where
+def kProgWith (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) : ChainProg (List E × Flock.End) where
   rounds := kRounds κ r0
   zeros d msg := if d.length = 28 + κ then [kTerm κ samp d msg.2] else []
   tail := 0

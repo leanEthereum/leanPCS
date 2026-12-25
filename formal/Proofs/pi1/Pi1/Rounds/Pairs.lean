@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The paired batch is π1-rec3's
 -- (`crates/leanvm/statement/src/transcript.rs`: `cantor_beta1`, `pair_point`, `pair_round_poly`,
--- `sumcheck_pairs_drawn`; `docs/pi1.md` §7), transcribed as `UniStatement.cantorBeta1` (`Pi1.Rounds.RecStatement`),
+-- `sumcheck_pairs_drawn`; `docs/pi1.md` §7), transcribed as `Pi1.Rounds.cantorBeta1` (`Pi1.Rounds.RecStatement`),
 -- `pairPoint` and `pairCoeffs`.
 module
 
@@ -39,7 +39,7 @@ round:
   `2 · 2^32 / |E|` for the last plain round; `batchState3_nil` (the start: the target is the sum),
   `batchState3_full`, `batchState3_full_np` (the end: the claim is `Σ_k c_k Â_k(r) B̂_k(r)` at the point,
   `ProdSum.T_full`).
-* **The verifier's constants**: `cantorBeta1_spec` (`β_1² + β_1 = 1` for `UniStatement.cantorBeta1`, algebraically:
+* **The verifier's constants**: `cantorBeta1_spec` (`β_1² + β_1 = 1` for `Pi1.Rounds.cantorBeta1`, algebraically:
   `x^((2^64 − 1)/3)` (`cantorG`) has `g³ = 1`, `g ≠ 1` (`cantorG_pow_three`, `cantorG_ne_one`, by leanerVM's
   `g_pow_card_sub_one`, `g_pow_div_three_ne_one`), and either root of `X² + X + 1` works, `order3_spec`); at them
   `batchState3_step_rec3`.
@@ -54,12 +54,12 @@ Choices:
   directly; the honest polynomial is built from the quadruples (`ProdSum.quad`).
 * The batch's records are split by `P.vars / 2`: with `P.vars` odd, the pair rounds and then one plain round (the
   Rust's `vars / 2` pairs and `vars % 2` plain rounds). `batchState3_step` takes `np` with `P.vars = 2 np + 1`, the
-  form `UniSound.PairBatch`'s `step` asks for.
+  form `Pi1.Rounds.PairBatch`'s `step` asks for.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset UniStatement Polynomial
+open LeanVM.Parameters OracleComp Finset UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## `GF(4)` -/
@@ -224,7 +224,7 @@ next claim true with probability at most `8 · 2^32 / |E|`, whatever the message
 theorem PairOracle.round_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1) (nw : E → E)
     (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (r : List E) (hr : r.length + 2 ≤ O.vars)
     (claim : E) (m : List E) :
-    Pr{let c ← Compose.draws E 1}[claim ≠ O.T r ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[claim ≠ O.T r ∧
         polyEval (pairCoeffs claim m) (nw (c.headD 0)) = O.T (r ++ pairPoint b (nw (c.headD 0)))] ≤
       ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   set D : Polynomial E := pairPolyP claim m - O.H r with hD
@@ -392,7 +392,7 @@ def PairState {b : E} (O : PairOracle b) (nw : E → E) (target : E) (rs : List 
 theorem PairOracle.step_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1) (nw : E → E)
     (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
     (hr : 2 * rs.length + 2 ≤ O.vars) (m : List E) :
-    Pr{let c ← Compose.draws E 1}[¬ PairState O nw target rs ∧ PairState O nw target (rs ++ [(m, c)])] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ PairState O nw target rs ∧ PairState O nw target (rs ++ [(m, c)])] ≤
       ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have himp : ∀ c : List E, (¬ PairState O nw target rs ∧ PairState O nw target (rs ++ [(m, c)])) →
       (claimAfterPairs nw target rs ≠ O.T (pointAfterPairs b nw rs) ∧
@@ -446,7 +446,7 @@ theorem batchState3_iff_pairs (P : ProdSum) {b : E} (hb : b * b + b = 1) (nw : E
 theorem batchState3_step_pair (P : ProdSum) {b : E} (hb : b * b + b = 1) (nw : E → E)
     (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
     (m : List E) (hr : rs.length < P.vars / 2) :
-    Pr{let c ← Compose.draws E 1}[¬ BatchState3 b nw P target rs ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
         BatchState3 b nw P target (rs ++ [(m, c)])] ≤
       ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have himp : ∀ c : List E, (¬ BatchState3 b nw P target rs ∧ BatchState3 b nw P target (rs ++ [(m, c)])) →
@@ -463,7 +463,7 @@ theorem batchState3_step_pair (P : ProdSum) {b : E} (hb : b * b + b = 1) (nw : E
 theorem batchState3_step_last (P : ProdSum) (b : E) (nw : E → E)
     (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
     (m : List E) (h1 : P.vars / 2 ≤ rs.length) (h2 : rs.length < P.vars - P.vars / 2) :
-    Pr{let c ← Compose.draws E 1}[¬ BatchState3 b nw P target rs ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
         BatchState3 b nw P target (rs ++ [(m, c)])] ≤
       ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have happ : ∀ c : List E,
@@ -497,7 +497,7 @@ theorem batchState3_step_last (P : ProdSum) (b : E) (nw : E → E)
 theorem batchState3_step (P : ProdSum) (np : ℕ) {b : E} (hb : b * b + b = 1) (nw : E → E)
     (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
     (m : List E) (hv : P.vars = 2 * np + 1) (hr : rs.length ≤ np) :
-    Pr{let c ← Compose.draws E 1}[¬ BatchState3 b nw P target rs ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
         BatchState3 b nw P target (rs ++ [(m, c)])] ≤
       if rs.length < np then ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
       else ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
@@ -607,7 +607,7 @@ theorem cantorBeta1_spec : cantorBeta1 * cantorBeta1 + cantorBeta1 = 1 := by
 hypothesis left but the shape. -/
 theorem batchState3_step_rec3 (P : ProdSum) (np : ℕ) (target : E) (rs : List (List E × List E)) (m : List E)
     (hv : P.vars = 2 * np + 1) (hr : rs.length ≤ np) :
-    Pr{let c ← Compose.draws E 1}[¬ BatchState3 cantorBeta1 narrowE P target rs ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 cantorBeta1 narrowE P target rs ∧
         BatchState3 cantorBeta1 narrowE P target (rs ++ [(m, c)])] ≤
       if rs.length < np then ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
       else ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=

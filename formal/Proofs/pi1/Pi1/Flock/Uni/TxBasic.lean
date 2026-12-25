@@ -22,9 +22,9 @@ The bridge between the code's indexing (a cube point as a number, low bit first;
 Nothing here evaluates `E` in the kernel: every fact is algebra or a rewrite.
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters Finset
+open UniStatement Pi1.Rounds LeanVM.Parameters Finset
 
 /-! ## Powers -/
 
@@ -79,6 +79,6 @@ theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
 `ŝ(cy)`. -/
 def sliceOf (s : List E) {n : ℕ} (cy : Cube n) : E := s.getD (cubeFin n cy) 0
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

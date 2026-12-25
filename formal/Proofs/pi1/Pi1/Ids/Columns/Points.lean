@@ -29,7 +29,7 @@ The verifier's basis `β_0 … β_31` (`Spec.Pi1.beta`) is a Cantor basis (`β_0
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Finset Polynomial
 
 theorem ofK_sq (a : K) : QuotientSecurity.sq (ofK a) = ofK (QuotientSecurity.sq a) := by
   simp only [QuotientSecurity.sq, ofK_add, ofK_mul]

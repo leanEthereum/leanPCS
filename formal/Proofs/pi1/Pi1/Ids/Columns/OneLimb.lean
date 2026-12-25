@@ -18,7 +18,7 @@ both reference shapes (`C1Single`, `c1_absent`).
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm
 
 /-- The layout's fold: the blocks after `bs` are the pieces, each at the running offset, inside the final offset. -/
 theorem layFold_blocks : ∀ (l : List (Column × ℕ × ℕ)) (bs : List (Column × ℕ × ℕ × ℕ)) (o : ℕ),

@@ -15,7 +15,7 @@ specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if 
 out-of-domain answer the chunk names), the values the round-by-round argument reads in it, and its challenges read
 off a rate answer; and the statement a label names.
 
-A round-by-round PIOP on its rounds (`UniSound.RbrPiop S.rounds St Words`) reads the opened transcript: each round's
+A round-by-round PIOP on its rounds (`Pi1.Rounds.RbrPiop S.rounds St Words`) reads the opened transcript: each round's
 words under its commitment (a candidate), its values, its challenges. **`chainBad`**: a message's first rate answer
 `a` is bad when, for some round `j`, the message is a chain message whose `j` previous chain messages and label the
 evaluations before it give (`walk`, by states), and for some choice of words among the candidates under the roots
@@ -28,7 +28,7 @@ a commitment) and `B j` the rate answers turning round `j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate UniSound
+open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
 
 /-- **A commitment's words**: their number of variables and the words. -/
 abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
@@ -36,7 +36,7 @@ abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
 /-- **A Fiat–Shamir chain specification** on statements `St`. -/
 structure ChainSpec (St : Type) where
   /-- The rounds, as the round-by-round argument sees them. -/
-  rounds : List Compose.RoundSpec
+  rounds : List Pi1.Rounds.RoundSpec
   /-- Round `k`'s commitment named in its chunk: its shape, its root and out-of-domain answer. -/
   commit : ℕ → Bytes → Option (LeanPcs.Shape × LeanPcs.Commitment)
   /-- The values round `k`'s chunk carries for the round-by-round argument. -/

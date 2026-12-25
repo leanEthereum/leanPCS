@@ -19,10 +19,10 @@ round's; Flock's and the batch's π1-rec3's; `C2`'s and the values' in `Pi1.Piop
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound Finset
-open UniKeccakSound.KF (stateOfK kBad3 HitInK HitRoundK dBound3K)
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Pi1.Flock.Keccak (stateOfK kBad3 HitInK HitRoundK dBound3K)
 open scoped ENNReal
-open UniKeccakSound.Rec4 (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
+open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
 
 section Hit
 
@@ -195,8 +195,8 @@ theorem uniSK3_ge (s : St) (q : Op Stk) (hq : 32 + κ ≤ q.length) :
 /-! ## Draws of one -/
 
 theorem prEvent_draws_one (Q : List E → Prop) :
-    Pr{let y ← Compose.draws E 1}[Q [y.headD 0]] = Pr{let y ← Compose.draws E 1}[Q y] := by
-  simp [Compose.draws]
+    Pr{let y ← Pi1.Rounds.draws E 1}[Q [y.headD 0]] = Pr{let y ← Pi1.Rounds.draws E 1}[Q y] := by
+  simp [Pi1.Rounds.draws]
 
 theorem getD_three (c : List E) : c.getD 3 0 = (c.drop 3).headD 0 := by
   rcases c with _ | ⟨a, _ | ⟨b, _ | ⟨d, _ | ⟨e, l⟩⟩⟩⟩ <;> rfl
@@ -211,7 +211,7 @@ variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → 
 
 /-- **Round `0`**: the bus at `c, β, γ` (`mainSound`) and Flock's first challenge `c'` (its first round's bad set). -/
 theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E (3 + 1)}[¬ uniPreK4 hT I BR s [] m ∧ uniPostK4 hT I BR s [] m c] ≤
+    Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ uniPreK4 hT I BR s [] m ∧ uniPostK4 hT I BR s [] m c] ≤
       I.errMain + (kFlockRbr3 F hT κ).err 0 := by
   have hpre : uniPreK4 hT I BR s [] m = ∃ c, m.1 = some c ∧ rel s c := by
     unfold uniPreK4
@@ -229,10 +229,10 @@ theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :
     obtain ⟨c1, h1, -⟩ := (hpost c).mp hp
     rw [hm] at h1
     cases h1
-  have hb1 : Pr{let c ← Compose.draws E (3 + 1)}[¬ I.MainHolds s c1 ∧ I.MainOK s c1 (c.take 3)] ≤ I.errMain := by
+  have hb1 : Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ I.MainHolds s c1 ∧ I.MainOK s c1 (c.take 3)] ≤ I.errMain := by
     rw [prEvent_draws_take 3 1 (fun x => ¬ I.MainHolds s c1 ∧ I.MainOK s c1 x)]
     exact I.mainSound s c1
-  have hb2 : Pr{let c ← Compose.draws E (3 + 1)}[¬ (kFlockRbr3 F hT κ).S (I.qf c1) [] ∧
+  have hb2 : Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ (kFlockRbr3 F hT κ).S (I.qf c1) [] ∧
       (kFlockRbr3 F hT κ).S (I.qf c1) [((none, []), [c.getD 3 0])]] ≤
         (kFlockRbr3 F hT κ).err 0 := by
     simp only [getD_three]
@@ -257,7 +257,7 @@ theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :
 /-- **Flock's round `j`** (`1 ≤ j ≤ 27 + κ`): π1-rec3's Flock round `j` on `opT`. -/
 theorem uniSoundK4_mid (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) (s : St) (p : Op Stk) (hp : p.length = j)
     (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E (((kFlockRbr3 F hT κ).prog.rounds[j]'(by rw [nF3 hT]; omega)).ns + 1)}[
+    Pr{let c ← Pi1.Rounds.draws E (((kFlockRbr3 F hT κ).prog.rounds[j]'(by rw [nF3 hT]; omega)).ns + 1)}[
       ¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤ (kFlockRbr3 F hT κ).err j := by
   rw [uniPreK4_ne hT I BR s p m (by omega) (by omega), uniSK4_ne hT I BR s p (by omega)]
   have hpost : ∀ c, uniPostK4 hT I BR s p m c =
@@ -274,7 +274,7 @@ theorem uniSoundK4_mid (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) (s : St) (p
 /-- **A round of the batch** (`30 + κ ≤ j ≤ 30 + κ + np`): π1-rec3's on `opT`. -/
 theorem uniSoundK4_batch (j : ℕ) (h1 : 30 + κ ≤ j) (h2 : j ≤ 30 + κ + np) (s : St) (p : Op Stk)
     (hp : p.length = j) (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E 1}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
       if j < 30 + κ + np then BR.errPair else BR.errLast := by
   rw [uniPreK4_ne hT I BR s p m (by omega) (by omega), uniSK4_ne hT I BR s p (by omega)]
   have hpost : ∀ c, uniPostK4 hT I BR s p m c =
@@ -302,7 +302,7 @@ theorem dBound3K_le_15 (j i : ℕ) (hj : j ≠ 0) : dBound3K κ j i ≤ 15 := by
   exact KF.dBoundK_le κ j i
 
 /-- The last round of a fitting transcript fits the last round's specification. -/
-theorem doneFits_last : ∀ (rs : List Compose.RoundSpec) (r : Compose.RoundSpec) (d : Done) (x : UMsg × List E),
+theorem doneFits_last : ∀ (rs : List Pi1.Rounds.RoundSpec) (r : Pi1.Rounds.RoundSpec) (d : Done) (x : UMsg × List E),
     DoneFits (rs ++ [r]) (d ++ [x]) → x.1.Fits r ∧ x.2.length = r.ns + 1
   | [], r, [], x, h => ⟨h.1, h.2.1⟩
   | _ :: rs, r, _ :: d, x, h => doneFits_last rs r d x h.2.2

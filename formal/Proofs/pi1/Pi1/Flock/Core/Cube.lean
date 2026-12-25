@@ -27,7 +27,7 @@ binding the lowest coordinate is `Fin.cons`.
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

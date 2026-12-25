@@ -14,7 +14,7 @@ The pure functions of π1's transcript the round-by-round argument reads.
 
 @[expose] public section
 
-namespace UniStatement
+namespace Pi1.Rounds
 
 open LeanVM.Parameters
 
@@ -32,6 +32,6 @@ def cantorBeta1 : E :=
   let g := epow gen ((2 ^ 64 - 1) / 3)
   if (g.limb 0).lane &&& 1 = 0 then g else g + 1
 
-end UniStatement
+end Pi1.Rounds
 
 end

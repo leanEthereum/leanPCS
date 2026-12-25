@@ -18,7 +18,7 @@ stages, after `J` of which position `m ≡ 0 mod 2^J` holds `Σ_{t<2^J} P_J(m + 
 
 namespace Pi1.Ids.TowerNet
 
-open LeanVM.Parameters Spec.Pi1.Tower Finset FlockSound.Uni
+open LeanVM.Parameters Spec.Pi1.Tower Finset Pi1.Flock.Uni
 
 /-! ## `sqn` -/
 
@@ -296,7 +296,7 @@ theorem towP_eq_coefD (f : List E) (k : ℕ) : towP f k 6 = coefD (fun j ↦ f.g
 /-- **The ring-switch weight in tower order**: `ringWeightE p (1 + r) map = Σ_k d_k Π_n (1 + r_n + p_n^(2^k))`. -/
 theorem ringWeightE_eq (p r map : List E) (hpr : p.length = r.length) :
     ringWeightE p (r.map (1 + ·)) map =
-      ∑ k ∈ range 64, (UniStatement.Flock.towerCoefficients map).getD k 0 *
+      ∑ k ∈ range 64, (Pi1.Rounds.towerCoefficients map).getD k 0 *
         ∏ n ∈ range p.length, (1 + r.getD n 0 + UniStatement.sqn (p.getD n 0) k) := by
   rw [ringWeightE_folds, show (64 : ℕ) = 63 + 1 from rfl]
   obtain ⟨-, hg2⟩ := tw1_loop p (r.map (1 + ·)) 63
@@ -311,7 +311,7 @@ theorem ringWeightE_eq (p r map : List E) (hpr : p.length = r.length) :
   rw [hst 0 (by norm_num) (by simp), twSum, show (2 : ℕ) ^ 6 = 64 by norm_num]
   refine Finset.sum_congr rfl fun k hk ↦ ?_
   have hk' := Finset.mem_range.mp hk
-  rw [zero_add, hget k hk', G0_eq k p r hpr, FlockSound.Uni.towerCoefficients_getD map k hk', towP_eq_coefD]
+  rw [zero_add, hget k hk', G0_eq k p r hpr, Pi1.Flock.Uni.towerCoefficients_getD map k hk', towP_eq_coefD]
 
 end Pi1.Ids.TowerNet
 

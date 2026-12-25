@@ -11,7 +11,7 @@ public import Pi1.Heap.Bus
 
 The rounds' errors are counts of bad challenges over `|E| = 2^192`:
 
-* **`prEvent_draws_card`**: `n` independent uniform challenges (`Compose.draws`) satisfy an event
+* **`prEvent_draws_card`**: `n` independent uniform challenges (`Pi1.Rounds.draws`) satisfy an event
   with probability its count over `|E|^n`; **`prEvent_draws_append_le`**: an event on the first
   `a` challenges or on the last `b` is at most the sum of the two probabilities.
 * **Schwartz–Zippel in one variable** (`card_roots_le`, `prEvent_root_le`): a nonzero polynomial
@@ -21,15 +21,15 @@ The rounds' errors are counts of bad challenges over `|E| = 2^192`:
   most `n − 1` points `ρ` (the batching by `γ`, by `ρ`, by `λ`).
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
 open LeanVM.Parameters OracleComp Finset
 open scoped ENNReal
 
 /-! ## Counting challenges -/
 
-theorem draws_succ (n : ℕ) : Compose.draws E (n + 1) =
-    ($ᵗ E : ProbComp E) >>= fun a => Compose.draws E n >>= fun l => pure (a :: l) := rfl
+theorem draws_succ (n : ℕ) : Pi1.Rounds.draws E (n + 1) =
+    ($ᵗ E : ProbComp E) >>= fun a => Pi1.Rounds.draws E n >>= fun l => pure (a :: l) := rfl
 
 theorem prEvent_uniformE_singleton (a : E) :
     Pr{let x ← ($ᵗ E : ProbComp E)}[x = a] = (Fintype.card E : ℝ≥0∞)⁻¹ :=
@@ -37,11 +37,11 @@ theorem prEvent_uniformE_singleton (a : E) :
 
 /-- **`n` uniform challenges by counting.** -/
 theorem prEvent_draws_card : ∀ (n : ℕ) (P : List E → Prop) [DecidablePred P],
-    Pr{let c ← Compose.draws E n}[P c] =
+    Pr{let c ← Pi1.Rounds.draws E n}[P c] =
       ((univ.filter fun v : Fin n → E => P (List.ofFn v)).card : ℝ≥0∞) /
         (Fintype.card E : ℝ≥0∞) ^ n
   | 0, P, _ => by
-    simp only [Compose.draws, pow_zero, div_one]
+    simp only [Pi1.Rounds.draws, pow_zero, div_one]
     rw [prEvent_pure]
     by_cases h : P []
     · simp only [h, ite_true]
@@ -57,13 +57,13 @@ theorem prEvent_draws_card : ∀ (n : ℕ) (P : List E → Prop) [DecidablePred 
   | n + 1, P, _ => by
     classical
     rw [draws_succ]
-    have e1 : Pr{let c ← (($ᵗ E : ProbComp E) >>= fun a => Compose.draws E n >>= fun l =>
+    have e1 : Pr{let c ← (($ᵗ E : ProbComp E) >>= fun a => Pi1.Rounds.draws E n >>= fun l =>
         pure (a :: l))}[P c] =
         ∑ a : E, Pr{let x ← ($ᵗ E : ProbComp E)}[x = a] *
-          Pr{let c ← (Compose.draws E n >>= fun l => pure (a :: l))}[P c] :=
+          Pr{let c ← (Pi1.Rounds.draws E n >>= fun l => pure (a :: l))}[P c] :=
       prEvent_bind_eq_sum_fintype _ _ _
     rw [e1]
-    have e2 : ∀ a : E, Pr{let c ← (Compose.draws E n >>= fun l => pure (a :: l))}[P c] =
+    have e2 : ∀ a : E, Pr{let c ← (Pi1.Rounds.draws E n >>= fun l => pure (a :: l))}[P c] =
         ((univ.filter fun v : Fin n → E => P (a :: List.ofFn v)).card : ℝ≥0∞) /
           (Fintype.card E : ℝ≥0∞) ^ n := by
       intro a
@@ -103,7 +103,7 @@ theorem prEvent_draws_card : ∀ (n : ℕ) (P : List E → Prop) [DecidablePred 
 `c / |E|`. -/
 theorem prEvent_draws_le_of_card (n : ℕ) (P : List E → Prop) [DecidablePred P] (c : ℕ)
     (h : (univ.filter fun v : Fin (n + 1) → E => P (List.ofFn v)).card ≤ c * Fintype.card E ^ n) :
-    Pr{let x ← Compose.draws E (n + 1)}[P x] ≤ (c : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+    Pr{let x ← Pi1.Rounds.draws E (n + 1)}[P x] ≤ (c : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   rw [prEvent_draws_card]
   have hE : (Fintype.card E : ℝ≥0∞) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
   have hEt : (Fintype.card E : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
@@ -142,8 +142,8 @@ theorem card_filter_append (a b : ℕ) (P : List E → List E → Prop) :
 
 /-- **An event on the first `a` challenges or on the next `b`**: at most the sum. -/
 theorem prEvent_draws_append_le (a b : ℕ) (P Q : List E → Prop) :
-    Pr{let c ← Compose.draws E (a + b)}[P (c.take a) ∨ Q (c.drop a)] ≤
-      Pr{let c ← Compose.draws E a}[P c] + Pr{let c ← Compose.draws E b}[Q c] := by
+    Pr{let c ← Pi1.Rounds.draws E (a + b)}[P (c.take a) ∨ Q (c.drop a)] ≤
+      Pr{let c ← Pi1.Rounds.draws E a}[P c] + Pr{let c ← Pi1.Rounds.draws E b}[Q c] := by
   classical
   rw [prEvent_draws_card, prEvent_draws_card, prEvent_draws_card]
   have hc0 : (univ.filter fun v : Fin (a + b) → E =>
@@ -222,7 +222,7 @@ theorem card_filter_fin_one (Q : E → Prop) [DecidablePred Q] :
 /-- **Schwartz–Zippel at a uniform point**: some nonzero polynomial of the list vanishes there with
 probability at most the sum of their degrees over `|E|`. -/
 theorem prEvent_root_le (ps : List (Polynomial E)) :
-    Pr{let c ← Compose.draws E 1}[∃ p ∈ ps, p ≠ 0 ∧ p.eval (c.headD 0) = 0] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[∃ p ∈ ps, p ≠ 0 ∧ p.eval (c.headD 0) = 0] ≤
       (((ps.map Polynomial.natDegree).sum : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   classical
   refine prEvent_draws_le_of_card 0 _ _ ?_
@@ -304,7 +304,7 @@ batch's start: `λ` over the commitments, `ρ` over each one's relations) vanish
 number. -/
 theorem prEvent_twoLevel_le (ds : List (List E)) (n m : ℕ) (hn : ∀ d ∈ ds, d.length ≤ n)
     (hm : ds.length ≤ m) (hbad : ∃ d ∈ ds, ∃ x ∈ d, x ≠ 0) :
-    Pr{let c ← Compose.draws E 2}[
+    Pr{let c ← Pi1.Rounds.draws E 2}[
         powComb (ds.map fun d => powComb d (c.headD 0)) (c.getD 1 0) = 0] ≤
       (((n - 1) + (m - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   classical
@@ -341,6 +341,6 @@ theorem prEvent_twoLevel_le (ds : List (List E)) (n m : ℕ) (hn : ∀ d ∈ ds,
         add_le_add (Nat.mul_le_mul_right _ h1) le_rfl
     _ = ((n - 1) + (m - 1)) * Fintype.card E := by ring
 
-end UniSound
+end Pi1.Rounds
 
 end

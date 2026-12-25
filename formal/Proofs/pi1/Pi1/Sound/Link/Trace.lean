@@ -20,7 +20,7 @@ the result `P.out` of the transcript and the tail.
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always RunIn FwdIn SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
@@ -76,7 +76,7 @@ variable {α : Type} (P : ChainProg α) (L : Layout)
 /-- **The trace of the rounds `rs`** run from the transcript `done` at the channel `c`, to the transcript `done'` at
 the channel `c'`, the draws' messages with their sponge runs `xs`, in the calls `Lg`. -/
 def RoundsTrace (Lg : Rpm.Log) :
-    List Compose.RoundSpec → Done → KeccakChannel → List (Bytes × SpSt) → Done → KeccakChannel → Prop
+    List Pi1.Rounds.RoundSpec → Done → KeccakChannel → List (Bytes × SpSt) → Done → KeccakChannel → Prop
   | [], done, c, xs, done', c' => xs = [] ∧ done' = done ∧ c' = c
   | s :: rs, done, c, xs, done', c' =>
     ∃ t xs', xs = (c.state ++ bytesAt c (L.roundBytes done.length s), t) :: xs' ∧
@@ -88,14 +88,14 @@ def RoundsTrace (Lg : Rpm.Log) :
           pushZero (advance c (L.roundBytes done.length s))) ((rateOf t.1).take 32)) xs' done' c'
 
 theorem RoundsTrace.mono {Lg Lg' : Rpm.Log} (hL : ∀ e ∈ LeanPcs.commitQueries Lg, e ∈ LeanPcs.commitQueries Lg') :
-    ∀ {rs : List Compose.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)} {done' : Done}
+    ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)} {done' : Done}
       {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → RoundsTrace P L Lg' rs done c xs done' c'
   | [], _, _, _, _, _, h => h
   | _ :: _, _, _, _, _, _, ⟨t, xs', hxs, hle, hd, hr⟩ => ⟨t, xs', hxs, hle, hd.mono hL, RoundsTrace.mono hL hr⟩
 
 /-- **The rounds' successful run is traced**, from a channel whose bytes read are all absorbed, each round fitting
 the layout. -/
-theorem ok_runRoundsW : ∀ (rs : List Compose.RoundSpec) (done : Done) (c : KeccakChannel),
+theorem ok_runRoundsW : ∀ (rs : List Pi1.Rounds.RoundSpec) (done : Done) (c : KeccakChannel),
     c.absorbed = c.cursor →
     (∀ k (h : k < rs.length), L.ints (done.length + k) + L.pre (done.length + k) ≤ rs[k].nv) →
     Ok (runRoundsW (m := Rpm.Comp) P L rs done) c fun done' c' Lg ↦ ∃ xs, RoundsTrace P L Lg rs done c xs done' c'

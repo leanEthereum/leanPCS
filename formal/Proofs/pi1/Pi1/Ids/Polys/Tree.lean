@@ -20,7 +20,7 @@ public import Pi1.Ids.Columns.C1Read
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## The constraint vectors -/
 
@@ -162,14 +162,14 @@ theorem sepStateK_eq : sepStateK = 1 := by
   all_goals exact absurd (Or.inr rfl) h
 
 theorem fp_initK (ch : List E) :
-    Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) initK =
+    Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) initK =
       rootInit (weightsOf (ch.getD 0 0)) (ch.getD 1 0) := by
   rw [fp_expand]
   simp [Fin.sum_univ_succ, initK, rootInit, sepStateK_eq, sepState]
   ring
 
 theorem fp_finK (S : Shape) (ch : List E) :
-    Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) (finK S) =
+    Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) (finK S) =
       rootFin S (weightsOf (ch.getD 0 0)) (ch.getD 1 0) := by
   rw [fp_expand]
   simp [Fin.sum_univ_succ, finK, rootFin, sepStateK_eq, sepState, ofK_g_pow]

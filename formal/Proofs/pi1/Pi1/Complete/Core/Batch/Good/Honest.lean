@@ -25,7 +25,7 @@ their combined claims is `TermGood` (**`termGood_honest`**): the glue's `TermsGo
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
   Pi1.Complete.Core Pi1.Complete.Core.Batch.Weights
 
 /-- **An honest relation at `t`**, as the combined claims read it. -/

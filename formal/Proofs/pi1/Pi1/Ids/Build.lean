@@ -27,7 +27,7 @@ verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
 open scoped ENNReal
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
@@ -38,13 +38,13 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     (d n degBad np : ℕ) : Prop where
   batchSmall : batchV D.shape ≤ 64
-  relOf : ∀ s c, B.MainHolds s c → UniKeccakSound.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
+  relOf : ∀ s c, B.MainHolds s c → Pi1.Flock.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
   mainOfPolys : ∀ s c1 ch fd c2, (∀ Q ∈ P s c1 ch fd c2, Q = 0) → B.MainOK s c1 (expandCh ch)
   degBound : ∀ s c1 ch fd c2, ((P s c1 ch fd c2).map Polynomial.natDegree).sum ≤ d
   diffsEval : ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
     ∀ Q ∈ P s c1 ch fd c2, Q.eval t = 0
   diffsFlock : ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
-    UniKeccakSound.FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out fd [])
+    Pi1.Flock.FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out fd [])
   relCount : ∀ s ch fd t vals, (relsAt D s ch fd t vals).length ≤ n
   zbNe : ∀ fd, zb D fd ≠ 0
   zbDeg : ∀ fd, (zb D fd).natDegree ≤ degBad

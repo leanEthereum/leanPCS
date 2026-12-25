@@ -32,7 +32,7 @@ Where every entry of every row's constraint vector (`cvecOf`) vanishes on the co
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## The polynomials at the domain's points -/
 

@@ -17,9 +17,9 @@ round). `pairBatchRec3` (`Pi1.Rounds.Batch3`) instantiates it (`8 · 2^32 / |E|`
 a pair's polynomial of degree `8`).
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement Finset
+open LeanVM.Parameters Pi1.Rounds Finset
 open scoped ENNReal
 
 /-! ## The batch's rounds, abstractly -/
@@ -33,9 +33,9 @@ structure PairBatch (np : ℕ) where
   errPair : ℝ≥0∞
   errLast : ℝ≥0∞
   step : ∀ (P : ProdSum) (tg : E) (rs : List (List E × List E)) (m : List E), P.vars = 2 * np + 1 →
-    rs.length ≤ np → Pr{let c ← Compose.draws E 1}[¬ St P tg rs ∧ St P tg (rs ++ [(m, c)])] ≤
+    rs.length ≤ np → Pr{let c ← Pi1.Rounds.draws E 1}[¬ St P tg rs ∧ St P tg (rs ++ [(m, c)])] ≤
       if rs.length < np then errPair else errLast
 
-end UniSound
+end Pi1.Rounds
 
 end

@@ -18,8 +18,8 @@ sizes `dBound3K κ`, given the structured terminal (`TerminalSpecK F`); round `j
 
 namespace Pi1.Piop
 
-open UniSound hiding rd
-open UniStatement LeanVM.Parameters LeanVM.Protocol Finset UniKeccakSound UniKeccakSound.KF
+open Pi1.Rounds hiding rd
+open Pi1.Rounds LeanVM.Parameters LeanVM.Protocol Finset Pi1.Flock Pi1.Flock.Keccak
 open scoped ENNReal
 
 /-- **Flock's front on the Keccak-f block, round by round.** -/
@@ -37,7 +37,7 @@ structure KFlockRbr (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) where
   step : ∀ (j : ℕ) (hj : j < prog.rounds.length) (qf : Column (KeccakVm.kWords + κ))
     (done : Done) (msg : UMsg), DoneFits (prog.rounds.take j) done →
       msg.Fits (prog.rounds[j]'hj) →
-        Pr{let c ← Compose.draws E ((prog.rounds[j]'hj).ns + 1)}[
+        Pr{let c ← Pi1.Rounds.draws E ((prog.rounds[j]'hj).ns + 1)}[
           ¬ S qf done ∧ S qf (done ++ [(msg, c)])] ≤ err j
   /-- **At the end**: on a completed transcript whose zeros vanish, the ring switch's claim makes the state hold. -/
   finish : ∀ (qf : Column (KeccakVm.kWords + κ)) (done : Done), DoneFits prog.rounds done →
@@ -46,7 +46,7 @@ structure KFlockRbr (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) where
 variable {κ : ℕ}
 
 /-- **The interface from a bad family that catches.** -/
-noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × UniStatement.Flock.End))
+noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.End))
     (B : KBadFamily κ) (d : ℕ → ℕ → ℕ) (hB : ∀ qf done msg pre, (B qf done msg pre).card ≤ d done.length pre.length)
     (hcatch : CatchesK F P B) : KFlockRbr F κ where
   prog := P

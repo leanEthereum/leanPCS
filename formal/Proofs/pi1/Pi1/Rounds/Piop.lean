@@ -13,9 +13,9 @@ Flock's transcript, rounds `1 … nF` (`fdOf`), and the batching sumcheck's reco
 with their lemmas under appending a round.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement Finset
+open LeanVM.Parameters Pi1.Rounds Finset
 open scoped ENNReal
 
 /-! ## The statement, the candidates -/

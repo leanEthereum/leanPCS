@@ -18,7 +18,7 @@ the chain's count of a narrow round is the PIOP's error over uniform challenges 
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock
 
 /-! ## The batch's state reads its challenges through `nw` -/
 

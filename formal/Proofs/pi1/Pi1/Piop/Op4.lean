@@ -20,13 +20,13 @@ and `α`, the lincheck's `11`); `C2`'s round (the `64` slices and the out-of-dom
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound Finset
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 
 /-- **Flock's rounds between round `0`'s draw and `C2`'s**. -/
-def kRoundsMid (κ : ℕ) : List Compose.RoundSpec :=
+def kRoundsMid (κ : ℕ) : List Pi1.Rounds.RoundSpec :=
   [⟨false, 8, 0⟩] ++ List.replicate (14 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++ List.replicate 11 ⟨false, 2, 0⟩
 
-theorem kRoundsPre_eq (κ : ℕ) (r0 : Compose.RoundSpec) : KF.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
+theorem kRoundsPre_eq (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : KF.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
 
 /-- `kRoundsMid` has `27 + κ` rounds. -/
 theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
@@ -34,7 +34,7 @@ theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
   omega
 
 /-- **π1-rec4's rounds**, round `0` with `n0` values. -/
-def rec4Rounds (n0 κ nV np : ℕ) : List Compose.RoundSpec :=
+def rec4Rounds (n0 κ nV np : ℕ) : List Pi1.Rounds.RoundSpec :=
   [⟨true, n0, 3⟩] ++ kRoundsMid κ ++ [⟨true, 65, 4⟩, ⟨false, nV, 3⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
     [⟨false, 2, 0⟩]
 
@@ -45,7 +45,7 @@ theorem length_rec4Rounds (n0 κ nV np : ℕ) : (rec4Rounds n0 κ nV np).length 
   omega
 
 /-- A transcript fitting `rs₁ ++ rs₂` has a prefix that fits `rs₁`. -/
-theorem doneFits_append_take : ∀ (rs₁ rs₂ : List Compose.RoundSpec) (d : Done),
+theorem doneFits_append_take : ∀ (rs₁ rs₂ : List Pi1.Rounds.RoundSpec) (d : Done),
     DoneFits (rs₁ ++ rs₂) d → DoneFits rs₁ (d.take rs₁.length)
   | [], _, _, _ => by simp [DoneFits]
   | r :: rs₁, rs₂, [], h => by simp [DoneFits] at h

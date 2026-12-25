@@ -28,7 +28,7 @@ reversed), the batched claim `v_a + α v_b + α² v_c + α³` as
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

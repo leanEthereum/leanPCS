@@ -14,9 +14,9 @@ public import LeanVM.Protocol.Field
 at `p`; `twist p k`, the point's coordinates squared `k` times (`φ^k(p)`); `bitsE u n`, a cube point's coordinates.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters LeanVM.Semantics UniStatement
+open LeanVM.Parameters LeanVM.Semantics UniStatement Pi1.Rounds
 open scoped ENNReal
 
 /-! ## The extension, the twists, the bits -/
@@ -37,6 +37,6 @@ def twist (p : List E) (k : ℕ) : List E := p.map fun x ↦ sqn x k
 /-- Bit `i` of `u`, the cube point's coordinate, in `E`. -/
 def bitsE (u n : ℕ) : List E := (List.range n).map fun i => if u.testBit i then 1 else 0
 
-end UniSound
+end Pi1.Rounds
 
 end

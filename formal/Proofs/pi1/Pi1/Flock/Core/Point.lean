@@ -20,7 +20,7 @@ position's (the batch coordinates of the zerocheck's challenges). Nothing here t
 source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 

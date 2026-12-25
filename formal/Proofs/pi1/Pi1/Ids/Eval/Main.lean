@@ -18,7 +18,7 @@ import Base.Facts
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open LeanVM.Parameters UniSound Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-! ## The tables' fold -/
 

@@ -13,9 +13,9 @@ The batching sumcheck folds its tables on their coordinates, low first (`foldAll
 `foldAll f r i = Σ_{u < 2^|r|} eq(r, u) f(i 2^|r| + u)` (`cubeEq`, one coordinate at a time: `cubeEq_cons`).
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement Finset
+open LeanVM.Parameters UniStatement Pi1.Rounds Finset
 open scoped ENNReal
 
 /-- Bit `k + 1` of `2u + b` is bit `k` of `u`. -/
@@ -64,6 +64,6 @@ theorem foldAll_eq_sum : ∀ (r : List E) (f : ℕ → E) (i : ℕ),
     rw [h2]
     ring
 
-end UniSound
+end Pi1.Rounds
 
 end

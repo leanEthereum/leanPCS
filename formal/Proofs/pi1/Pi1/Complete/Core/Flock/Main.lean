@@ -28,7 +28,7 @@ zero vanishes given three algebraic facts about the honest prover's tables, the 
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-! ## The honest prover's values -/
 
@@ -136,10 +136,10 @@ theorem sq_iter (c : E) : ∀ k, (List.range k).foldl (fun x _ ↦ x * x) c = c 
 
 /-- `powSquares` is `squaresE`. -/
 theorem powSquares_eq (c : E) (n : Nat) : powSquares c n = Pi1.Sound.Code.squaresE c n := by
-  rw [Pi1.Sound.Code.squaresE_eq, UniSound.squares_eq_ofFn]
+  rw [Pi1.Sound.Code.squaresE_eq, Pi1.Rounds.squares_eq_ofFn]
   apply List.ext_getElem (by simp [powSquares])
   intro i h1 h2
-  simp [powSquares, sq_iter, FlockSound.sqPt]
+  simp [powSquares, sq_iter, Pi1.Flock.sqPt]
 
 /-- `zcR n c'` has length `n` when `nFixedChallenges ≤ n`. -/
 theorem zcR_length (n : Nat) (c' : E) (h : nFixedChallenges ≤ n) : (zcR n c').length = n := by

@@ -35,7 +35,7 @@ defined classically (as `pointBad`), the family index type `ι` arbitrary. Nothi
 a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

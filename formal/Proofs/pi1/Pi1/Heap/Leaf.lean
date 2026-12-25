@@ -29,7 +29,7 @@ pull fingerprints, checked in cross-multiplied form, `leaf · P = P'` (`P` the p
 Generic in the commutative monoid of the values and the type of the tuples.
 -/
 
-namespace Heap
+namespace Pi1.Heap
 
 open Finset
 

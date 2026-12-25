@@ -76,7 +76,7 @@ def node8 (q : Fin 8) : E := Spec.Pi1.phi q
 theorem lagrange_eval (z : E) (s : Fin 8) :
     (lagrange 8 z).getD s 0 = (Lagrange.basis univ node8 s).eval z := by
   rw [lagrange_prod z s.isLt]
-  have h := FlockSound.Uni.tx_basis_eval (Equiv.refl (Fin 8)) (fun n ↦ Spec.Pi1.phi n) s z
+  have h := Pi1.Flock.Uni.tx_basis_eval (Equiv.refl (Fin 8)) (fun n ↦ Spec.Pi1.phi n) s z
   simp only [Equiv.refl_apply] at h
   exact h.symm
 

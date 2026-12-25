@@ -23,7 +23,7 @@ end (`RbrPiop.LostWon`), the chain's `LostWonIn` at π1's instance.
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
   {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}

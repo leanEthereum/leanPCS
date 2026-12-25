@@ -26,12 +26,12 @@ from lost to won number at most `errNum j · 2^896`: the chain's `B j` (`Pi1.Sou
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
 open scoped ENNReal
 
 /-- Flock's round `j`'s error, times `|E|`. -/
 def flErr (κ j : ℕ) : ℕ :=
-  ∑ i ∈ range (((((UniKeccakSound.KF.kProg3 κ).rounds[j]?).map (·.ns)).getD 0) + 1), UniKeccakSound.KF.dBound3K κ j i
+  ∑ i ∈ range (((((Pi1.Flock.Keccak.kProg3 κ).rounds[j]?).map (·.ns)).getD 0) + 1), Pi1.Flock.Keccak.dBound3K κ j i
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
   {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}

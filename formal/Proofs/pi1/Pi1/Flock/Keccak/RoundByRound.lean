@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Flock.Uni.RoundByRound
-public import Pi1.Flock.Uni.Prog
+public import Pi1.Rounds.Prog
 public import Pi1.Flock.Keccak.Holds
 
 @[expose] public section
@@ -16,14 +16,14 @@ the completed rounds, the round's message and its challenges so far, for the col
 * **the state** `stateOfK F B qf done`: `KFlockHolds F κ qf`, or some challenge of `done` is in its bad set
   (`HitInK`); `stateOfK_nil`: at the start, only the relation;
 * **`step_leK`**: a round of `ns + 1` challenges turns the state from false to true with probability at most
-  `Σ_{i ≤ ns} d j i / |E|` (`FlockSound.Uni.prob_hit_le`);
+  `Σ_{i ≤ ns} d j i / |E|` (`Pi1.Flock.Uni.prob_hit_le`);
 * `CatchesK`: what the end needs: on a completed transcript whose zeros vanish and whose ring claim holds of the
   column, the relation holds or a challenge is bad.
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniSound LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Finset FlockSound.Uni
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Finset Pi1.Flock.Uni
 open scoped ENNReal
 
 variable {κ : ℕ}
@@ -87,7 +87,7 @@ theorem stateOfK_nil (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (qf : Co
 theorem step_leK (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (d : ℕ → ℕ → ℕ)
     (hB : ∀ qf done msg pre, (B qf done msg pre).card ≤ d done.length pre.length)
     (qf : Column (KeccakVm.kWords + κ)) (done : Done) (msg : UMsg) (ns : ℕ) :
-    Pr{let c ← Compose.draws E (ns + 1)}[¬ stateOfK F B qf done ∧ stateOfK F B qf (done ++ [(msg, c)])] ≤
+    Pr{let c ← Pi1.Rounds.draws E (ns + 1)}[¬ stateOfK F B qf done ∧ stateOfK F B qf (done ++ [(msg, c)])] ≤
       ((∑ i ∈ range (ns + 1), d done.length i : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   refine (prEvent_mono _ _ _ fun c ⟨hn, hpost⟩ ↦ ?_).trans
     (prob_hit_le ns (B qf done msg) (d done.length) fun pre ↦ hB qf done msg pre)
@@ -100,10 +100,10 @@ theorem step_leK (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (d : ℕ →
 
 /-- **What the interface's `finish` needs of a bad family**: on a completed transcript whose zeros vanish and whose
 ring claim holds of the column, the relation holds or a challenge is bad. -/
-def CatchesK (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × UniStatement.Flock.End)) (B : KBadFamily κ) : Prop :=
+def CatchesK (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.End)) (B : KBadFamily κ) : Prop :=
   ∀ (qf : Column (KeccakVm.kWords + κ)) (done : Done), DoneFits P.rounds done → P.ZerosVanish done [] →
     FlockEndHoldsK qf (P.out done []) → KFlockHolds F κ qf ∨ HitInK B qf done
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

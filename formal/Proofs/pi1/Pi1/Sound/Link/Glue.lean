@@ -19,9 +19,9 @@ The facts an instance of `Parts.link` reads off its hypotheses:
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 
-theorem doneFits_iff : ∀ (rs : List Compose.RoundSpec) (done : Done),
+theorem doneFits_iff : ∀ (rs : List Pi1.Rounds.RoundSpec) (done : Done),
     DoneFits rs done ↔ done.length = rs.length ∧ ∀ k (hk : k < done.length) (hk' : k < rs.length),
       done[k].1.Fits rs[k] ∧ done[k].2.length = rs[k].ns + 1
   | [], [] => by simp [DoneFits]
@@ -44,7 +44,7 @@ theorem length_intsAt (b : Bytes) (n : ℕ) : (intsAt b n).length = n := by simp
 
 theorem length_scalarsAt (b : Bytes) (n : ℕ) : (scalarsAt b n).length = n := by simp [scalarsAt]
 
-theorem parseRound_fits (L : Layout) (j : ℕ) (s : Compose.RoundSpec) (h : L.ints j + L.pre j ≤ s.nv)
+theorem parseRound_fits (L : Layout) (j : ℕ) (s : Pi1.Rounds.RoundSpec) (h : L.ints j + L.pre j ≤ s.nv)
     (b : Bytes) : (parseRound L j s b).Fits s := by
   refine ⟨by unfold parseRound; split <;> simp_all, ?_⟩
   simp only [parseRound, chunkValues, List.length_append, length_intsAt, length_scalarsAt]
@@ -54,7 +54,7 @@ theorem length_drawChals' (d : Draw) (a : RateAns) : (drawChals d a).length = d.
   cases d <;> simp [drawChals, Draw.count, chalsOf]
 
 /-- **A transcript read off chunks with drawn challenges fits the rounds.** -/
-theorem doneFits_of (L : Layout) (rounds : List Compose.RoundSpec) (hfit : L.Fits rounds) (chunks : List Bytes)
+theorem doneFits_of (L : Layout) (rounds : List Pi1.Rounds.RoundSpec) (hfit : L.Fits rounds) (chunks : List Bytes)
     (done : Done) (hl : done.length = rounds.length)
     (h : ∀ k (hk : k < done.length), (done[k]).1 = parseRound L k (rounds.getD k ⟨false, 0, 0⟩) (chunks.getD k []) ∧
       ∃ a, (done[k]).2 = drawChals (L.draw k) a) :
@@ -69,7 +69,7 @@ theorem doneFits_of (L : Layout) (rounds : List Compose.RoundSpec) (hfit : L.Fit
 
 /-- **A narrow round's challenges** are one narrowed challenge. -/
 theorem narrow_of {c : List E} {d : Draw} (hd : d = .narrow) {a : RateAns} (h : c = drawChals d a) :
-    ∃ z, c = [UniStatement.narrowE z] := by
+    ∃ z, c = [Pi1.Rounds.narrowE z] := by
   subst hd h
   exact ⟨_, rfl⟩
 
@@ -84,7 +84,7 @@ theorem claimExtracted_claimOf {log : Rpm.Log} {root : Bytes} {ood : E} {pt : Li
 
 /-- **A round's root and out-of-domain answer read off a whole chunk are the commitment the chunk names**: its root's
 two halves written back are the chunk's root bytes, and its last value (the one scalar after the root) is the answer. -/
-theorem parseRound_commitment (L : Layout) (j : ℕ) (s : Compose.RoundSpec) (hr : s.root = true)
+theorem parseRound_commitment (L : Layout) (j : ℕ) (s : Pi1.Rounds.RoundSpec) (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) (b : Bytes) (hb : b.length = L.roundBytes j s) (hfit : L.ints j + L.pre j ≤ s.nv) :
     ∃ hd tl, (parseRound L j s b).1 = some (hd, tl) ∧
       LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root ∧

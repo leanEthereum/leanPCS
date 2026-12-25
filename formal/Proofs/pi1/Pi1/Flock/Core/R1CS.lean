@@ -24,7 +24,7 @@ products `A z`, `B z` and the bits themselves.
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

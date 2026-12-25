@@ -27,7 +27,7 @@ commitments' words (`HoldsW`: `C1`'s `w1`, `C2`'s `w2`, the setup's words), the 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
 
 /-- **A claim holds of words**: as many variables as the point's coordinates, and their multilinear extension
 (`multilinearEval`, word `t` at the bits of `t`, bit `0` first) at the point is the value (`LeanPcs.PcsClaim.Holds`). -/
@@ -129,7 +129,7 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
     (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z]) (htl : tl.length = 3)
     (hzero : (endOf D pi done tl).2 = 0)
     (hclaims : ∀ op ∈ (endOf D pi done tl).1, HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2) :
-    BatchState3 UniStatement.cantorBeta1 narrowE
+    BatchState3 Pi1.Rounds.cantorBeta1 narrowE
       (prod D (sOf pi done) (stk w1) (chOf done) (fdD D.κ done) (stk w2) (tOf D done) (valsOf D done)
         (rhoOf D done) (lamOf D done))
       (target D (sOf pi done) (stk w1) (chOf done) (fdD D.κ done) (stk w2) (tOf D done) (valsOf D done)
@@ -152,7 +152,7 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
     exact ⟨hB2 b hb, hnar b (by rw [hdrop]; exact List.mem_of_mem_drop hb)⟩
   have hcomb := combinedOf_eq D fb pi done
   obtain ⟨v0, v1, v2, rfl⟩ := List.length_eq_three.mp htl
-  have hbo : batchOf D pi done = (pointAfter3 UniStatement.cantorBeta1 narrowE np rs, rs.map (fun x ↦ x.2.headD 0),
+  have hbo : batchOf D pi done = (pointAfter3 Pi1.Rounds.cantorBeta1 narrowE np rs, rs.map (fun x ↦ x.2.headD 0),
       claimAfter3 narrowE np (batchTargetE (combinedOf D pi done) (lamOf D done)) rs) := by
     unfold batchOf
     rw [hvars, ← sumcheckPairsE_eq np _ rs hrl hp hlast, hrs, List.map_map]
@@ -165,7 +165,7 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
   rw [batchEndE_three] at hend
   rw [hend] at hzero hclaims
   simp only [hbo] at hzero hclaims
-  set pt := pointAfter3 UniStatement.cantorBeta1 narrowE np rs with hpt
+  set pt := pointAfter3 Pi1.Rounds.cantorBeta1 narrowE np rs with hpt
   have hptl : pt.length = batchV D.shape := by rw [hpt, length_pointAfter3, hrl, hvars]; omega
   have hc0 := hclaims (.c1, pt.take (layoutOf D.shape .c1).vars, v0) (by simp)
   have hc1 := hclaims (.c2, pt.take (layoutOf D.shape .c2).vars, v1) (by simp)

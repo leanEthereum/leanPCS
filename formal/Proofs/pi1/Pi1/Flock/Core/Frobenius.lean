@@ -33,7 +33,7 @@ orders the relevant twists before the first stage are all of `0, …, 63` (`rang
 Characteristic two throughout.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 

@@ -40,7 +40,7 @@ theorem busCount_le (D : Dep) (hp : D.program.Valid) (hlb : D.program.logSize = 
     (s : St4) (hfit : Pi1.Sound.CountsFit D.shape (countsNat s)) (side : Lv42.Protocol.Side)
     (hside : ∀ j : Fin 6, ((_root_.KeccakVm.KeccakIsa.flushes ⟨j.val + 3, by omega⟩).filter fun f ↦
       decide (f.1 = side)).length = (Spec.KeccakVm.tables.getD j.val default).flushes.push.length) :
-    Heap.busCount (instK D hp s) side ≤ busBound D.shape := by
+    Pi1.Heap.busCount (instK D hp s) side ≤ busBound D.shape := by
   have hb : (((instK D hp s).boundary.filter fun b ↦ decide (b.side = side)).map fun b ↦ 2 ^ b.κ).sum =
       2 ^ 0 + (2 ^ max D.shape.logMemory 1 + (2 ^ D.shape.logBytecode + 0)) := by
     have hl : (KeccakVmProofs.progOf D.program hp).logSize = D.shape.logBytecode := hlb
@@ -87,14 +87,14 @@ theorem busCount_le (D : Dep) (hp : D.program.Valid) (hlb : D.program.logSize = 
           simp only [g, show ¬ 3 ≤ x by omega, ↓reduceIte]), zero_add]
         refine Finset.sum_congr rfl fun x _ ↦ ?_
         simp only [g, show 3 ≤ 3 + x by omega, show 3 + x - 3 = x by omega, ↓reduceIte]
-  unfold Heap.busCount busBound
+  unfold Pi1.Heap.busCount busBound
   rw [hb]
   omega
 
 /-- **The bus counts**: at counts that fit, at most `busBound` tuples on each side. -/
 theorem busCount_push_pull (D : Dep) (hp : D.program.Valid) (hlb : D.program.logSize = D.shape.logBytecode)
     (s : St4) (hfit : Pi1.Sound.CountsFit D.shape (countsNat s)) :
-    Heap.busCount (instK D hp s) .push ≤ busBound D.shape ∧ Heap.busCount (instK D hp s) .pull ≤ busBound D.shape :=
+    Pi1.Heap.busCount (instK D hp s) .push ≤ busBound D.shape ∧ Pi1.Heap.busCount (instK D hp s) .pull ≤ busBound D.shape :=
   ⟨busCount_le D hp hlb s hfit _ pushes_eq, busCount_le D hp hlb s hfit _ pulls_eq⟩
 
 /-- The bus bound at the reference shape (128 signatures). -/

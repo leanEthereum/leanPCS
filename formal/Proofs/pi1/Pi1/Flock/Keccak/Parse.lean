@@ -28,10 +28,10 @@ round, `1` for each of the ring map's six stages; each at most `15` (`dBoundK_le
 message and its challenges before `i` (`AgreeAt`).
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniSound hiding rd
-open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial FlockSound FlockSound.Uni
+open Pi1.Rounds hiding rd
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 
 /-! ## The parse -/
@@ -298,8 +298,8 @@ theorem τK_congr (h : rd d 0 = rd d' 0) :
 
 theorem c₀K_congr (h : rd d 1 = rd d' 1) :
     Front.c₀ (kSetup F κ) (parseK κ d) = Front.c₀ (kSetup F κ) (parseK κ d') := by
-  show (FlockSound.interp _ (parseK κ d).cv).eval (parseK κ d).z =
-    (FlockSound.interp _ (parseK κ d').cv).eval (parseK κ d').z
+  show (Pi1.Flock.interp _ (parseK κ d).cv).eval (parseK κ d).z =
+    (Pi1.Flock.interp _ (parseK κ d').cv).eval (parseK κ d').z
   rw [parseK_cv (congrArg Prod.fst h), parseK_z h]
 
 theorem vcK_congr (h : ∀ a < 16 + κ, rd d a = rd d' a) (h1 : (rd d (16 + κ)).1 = (rd d' (16 + κ)).1) :

@@ -25,7 +25,7 @@ answer is in `BadAt j`.
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate UniSound
+open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open LeanVM (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 

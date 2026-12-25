@@ -31,9 +31,9 @@ generalized (`towerLeaves_eq`, `towerTarget_eq_model`, `towerCoefficients_eq_mod
 never evaluates `E` nor a loop; the folds are then read through invariants.
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniStatement.Flock UniSound LeanVM.Parameters Finset
+open UniStatement Pi1.Rounds UniStatement.Flock LeanVM.Parameters Finset
 
 /-- leanVM's generator `x` of `K^×` (`LeanVM.Parameters.g`). -/
 local notation "gK" => LeanVM.Parameters.g
@@ -534,7 +534,7 @@ theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
     towerTheta.getD j 0 + conjugate (towerTheta.getD j 0) j ≠ 0 := by
   rw [conjugate_eq, towerTheta_getD j hj, ← ofK_pow]
   intro h
-  exact theta_K_not_fixed j hj (ofK_injective ((FlockSound.add_eq_zero_iff_eq'.mp h).symm))
+  exact theta_K_not_fixed j hj (ofK_injective ((Pi1.Flock.add_eq_zero_iff_eq'.mp h).symm))
 
 theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
   rw [UniSound.epow_eq_pow, gen_eq_ofK, ofK_pow]
@@ -917,7 +917,7 @@ theorem tower_tx_target (s : Cube (3 + 3) → E) (f : Fin 6 → E) :
   rw [towerTarget_eq_target (k := 3) (l := 3) rfl]
   simp only [sliceOf_ofFn, ofFn_challenges]
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 /-! ## Axiom guards -/
 

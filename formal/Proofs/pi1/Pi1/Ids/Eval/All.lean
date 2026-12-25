@@ -16,7 +16,7 @@ leaf (`blockP_eval`). **`diffsEval_of_len`**.
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-- **The shape's facts** the identities at `t` read. -/
 structure EvalShape (D : Dep) : Prop where

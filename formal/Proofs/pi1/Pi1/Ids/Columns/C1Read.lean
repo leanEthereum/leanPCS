@@ -20,7 +20,7 @@ public import Pi1.Ids.Columns.OneLimb
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## `C1`'s columns listed once -/
 
@@ -139,15 +139,15 @@ theorem suP_address_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) {x : �
 /-! ## The fingerprint at `(c, β)` -/
 
 theorem sqPt_getD_squaresE (c : E) (k : ℕ) (hk : k < 4) :
-    (squaresE c 4).getD k 0 = FlockSound.sqPt 4 c ⟨k, hk⟩ := by
+    (squaresE c 4).getD k 0 = Pi1.Flock.sqPt 4 c ⟨k, hk⟩ := by
   rw [Pi1.Sound.Code.squaresE_eq, squares_eq_ofFn, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_ofFn]
 
 /-- **The heap's fingerprint at the expanded challenges** is `β + Σ_s eq(α, s) τ_s`, `eq(α, ·)` the verifier's
 weights. -/
 theorem fp_expand (ch : List E) (t : Vector K 16) :
-    Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
+    Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
       ch.getD 1 0 + ∑ s : Fin 16, (weightsOf (ch.getD 0 0)).getD s.val 0 * ofK t[s] := by
-  rw [Heap.fp, expandCh_beta, expandCh_alpha]
+  rw [Pi1.Heap.fp, expandCh_beta, expandCh_alpha]
   refine congrArg (ch.getD 1 0 + ·) ?_
   rw [LeanVM.Protocol.Eq4.fingerprint, LeanVM.Protocol.Eq4.fingerprintWeights]
   refine Finset.sum_congr rfl fun s _ ↦ ?_
@@ -157,11 +157,11 @@ theorem fp_expand (ch : List E) (t : Vector K 16) :
       (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).getD s 0 := by
     rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
   rw [LeanVM.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
-    e, FlockSound.Uni.eqKernel_getD _ (by rw [hl]; exact s.isLt), hl, cubeEq,
+    e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hl]; exact s.isLt), hl, cubeEq,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun b _ ↦ ?_
   rw [one_add_ite, sqPt_getD_squaresE _ _ b.isLt]
-  have hv : (Vector.ofFn (FlockSound.sqPt 4 (ch.getD 0 0)))[b] = FlockSound.sqPt 4 (ch.getD 0 0) ⟨b.val, b.isLt⟩ := by
+  have hv : (Vector.ofFn (Pi1.Flock.sqPt 4 (ch.getD 0 0)))[b] = Pi1.Flock.sqPt 4 (ch.getD 0 0) ⟨b.val, b.isLt⟩ := by
     simp [Fin.getElem_fin]
   rw [hv]
   split_ifs

@@ -10,7 +10,7 @@ import Base.Facts
 # The prover's tree of products
 
 `Spec.Pi1.Prover.treeLevels h heap` sets every inner node `1 ≤ i < 2^(h-1)` to the product of its children, from the
-leaves up, and position `0` to zero. It is `Heap.heapOf h` of its leaves on every position `1 ≤ i < 2^h`
+leaves up, and position `0` to zero. It is `Pi1.Heap.heapOf h` of its leaves on every position `1 ≤ i < 2^h`
 (`treeLevels_getD`): the leaves `[2^(h-1), 2^h)` are kept (`treeLevels_leaf`), every inner node is the product of its
 children (`treeLevels_node`), and the root is the product of the leaves (`treeLevels_root`).
 
@@ -88,10 +88,10 @@ theorem size_treeStep (heap : Array E) (i : Nat) : (treeStep heap i).size = heap
 /-- The steps from `n - 1` down to `0`, from a heap right at every position `≥ n`, give a heap right everywhere. -/
 theorem foldr_treeStep (h : Nat) (hh : 1 ≤ h) (leaf : Nat → E) :
     ∀ n, n ≤ 2 ^ (h - 1) → ∀ A : Array E, A.size = 2 ^ h →
-      (∀ x, n ≤ x → 0 < x → x < 2 ^ h → A.getD x 0 = Heap.heapOf h leaf x) →
+      (∀ x, n ≤ x → 0 < x → x < 2 ^ h → A.getD x 0 = Pi1.Heap.heapOf h leaf x) →
       ((List.range n).foldr (fun i acc ↦ treeStep acc i) A).size = 2 ^ h ∧
         ∀ x, 0 < x → x < 2 ^ h →
-          ((List.range n).foldr (fun i acc ↦ treeStep acc i) A).getD x 0 = Heap.heapOf h leaf x
+          ((List.range n).foldr (fun i acc ↦ treeStep acc i) A).getD x 0 = Pi1.Heap.heapOf h leaf x
   | 0, _, A, hs, hA => ⟨hs, fun x hx0 hx ↦ hA x (Nat.zero_le x) hx0 hx⟩
   | n + 1, hn, A, hs, hA => by
     rw [List.range_succ, List.foldr_append, List.foldr_cons, List.foldr_nil]
@@ -106,18 +106,18 @@ theorem foldr_treeStep (h : Nat) (hh : 1 ≤ h) (leaf : Nat → E) :
       by_cases hxn : n = x
       · subst hxn
         rw [ite_eq_left ⟨rfl, by omega⟩, hA (2 * n) (by omega) (by omega) (by omega),
-          hA (2 * n + 1) (by omega) (by omega) (by omega), Heap.heapOf_node leaf hn0 (by omega) hh]
+          hA (2 * n + 1) (by omega) (by omega) (by omega), Pi1.Heap.heapOf_node leaf hn0 (by omega) hh]
       · rw [ite_eq_right (by tauto)]
         exact hA x (by omega) hx0 hx
 
-/-- **`treeLevels` is the heap of its leaves**: on every position `1 ≤ x < 2^h`, `Heap.heapOf h` of the input's
+/-- **`treeLevels` is the heap of its leaves**: on every position `1 ≤ x < 2^h`, `Pi1.Heap.heapOf h` of the input's
 values. -/
 theorem treeLevels_getD (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 ^ h) :
     (treeLevels h A).size = 2 ^ h ∧ (treeLevels h A).getD 0 0 = 0 ∧
-      ∀ x, 0 < x → x < 2 ^ h → (treeLevels h A).getD x 0 = Heap.heapOf h (fun i ↦ A.getD i 0) x := by
+      ∀ x, 0 < x → x < 2 ^ h → (treeLevels h A).getD x 0 = Pi1.Heap.heapOf h (fun i ↦ A.getD i 0) x := by
   have hpow : 2 ^ h = 2 * 2 ^ (h - 1) := by rw [← pow_succ', Nat.sub_add_cancel hh]
   obtain ⟨hs', hB⟩ := foldr_treeStep h hh (fun i ↦ A.getD i 0) (2 ^ (h - 1)) le_rfl A hs fun x hx _ hx2 ↦
-    (Heap.heapOf_leaf (fun i ↦ A.getD i 0) hx hx2 (by have := Nat.one_le_two_pow (n := h - 1); omega)).symm
+    (Pi1.Heap.heapOf_leaf (fun i ↦ A.getD i 0) hx hx2 (by have := Nat.one_le_two_pow (n := h - 1); omega)).symm
   rw [treeLevels_eq]
   refine ⟨by rw [size_set!, hs'], ?_, fun x hx0 hx ↦ ?_⟩
   · rw [Base.getD_set!, ite_eq_left ⟨rfl, by rw [hs']; exact Nat.two_pow_pos h⟩]
@@ -128,7 +128,7 @@ theorem treeLevels_getD (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
 theorem treeLevels_leaf (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 ^ h) {x : Nat}
     (h1 : 2 ^ (h - 1) ≤ x) (h2 : x < 2 ^ h) : (treeLevels h A).getD x 0 = A.getD x 0 := by
   rw [(treeLevels_getD h hh A hs).2.2 x (by have := Nat.one_le_two_pow (n := h - 1); omega) h2,
-    Heap.heapOf_leaf _ h1 h2 (by have := Nat.one_le_two_pow (n := h - 1); omega)]
+    Pi1.Heap.heapOf_leaf _ h1 h2 (by have := Nat.one_le_two_pow (n := h - 1); omega)]
 
 /-- **Every inner node is the product of its children.** -/
 theorem treeLevels_node (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 ^ h) {i : Nat} (h1 : 1 ≤ i)
@@ -137,17 +137,17 @@ theorem treeLevels_node (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
   have hpow : 2 ^ h = 2 * 2 ^ (h - 1) := by rw [← pow_succ', Nat.sub_add_cancel hh]
   obtain ⟨-, -, hT⟩ := treeLevels_getD h hh A hs
   rw [hT i (by omega) (by omega), hT (2 * i) (by omega) (by omega), hT (2 * i + 1) (by omega) (by omega),
-    Heap.heapOf_node _ (by omega) h2 hh]
+    Pi1.Heap.heapOf_node _ (by omega) h2 hh]
 
 /-- **The root is the product of the leaves.** -/
 theorem treeLevels_root (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 ^ h) :
     (treeLevels h A).getD 1 0 = ∏ x ∈ Ico (2 ^ (h - 1)) (2 ^ h), A.getD x 0 := by
   have h2 : 1 < 2 ^ h := Nat.one_lt_two_pow (by omega)
   rw [(treeLevels_getD h hh A hs).2.2 1 (by norm_num) h2,
-    Heap.root_eq_prod_leaves hh (Heap.treeHolds_heapOf hh _)]
+    Heap.root_eq_prod_leaves hh (Pi1.Heap.treeHolds_heapOf hh _)]
   refine prod_congr rfl fun x hx ↦ ?_
   rw [mem_Ico] at hx
-  exact Heap.heapOf_leaf _ hx.1 hx.2 (by have := Nat.one_le_two_pow (n := h - 1); omega)
+  exact Pi1.Heap.heapOf_leaf _ hx.1 hx.2 (by have := Nat.one_le_two_pow (n := h - 1); omega)
 
 end Pi1.Complete.Core.Rel.Heap
 

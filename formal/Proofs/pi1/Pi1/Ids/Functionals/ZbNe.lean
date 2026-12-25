@@ -19,7 +19,7 @@ evaluated by the kernel), so both factors have the coefficient `a_{0,1}` at `X²
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Polynomial
 
 /-- **`y_l`'s coefficient at `X²`** is `a_{l,1}`. -/
 theorem yP_coeff_two (a : Array (Array K)) (l : ℕ) (h : 2 ≤ a.size) :

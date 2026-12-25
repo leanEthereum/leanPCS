@@ -15,9 +15,9 @@ The sumcheck's decoding (`decodeSC`) is a fold over its rounds; `scClaim c es d 
 the fold as the rounds' challenges and the last claim.
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics
 
 /-! ## A round of a transcript -/
 
@@ -120,6 +120,6 @@ theorem decodeSC_eq : ∀ (c : E) (es : List (Option E)) (d : Done), d.length = 
   | _, [], _ :: _, h => absurd h (by simp)
   | _, _ :: _, [], h => absurd h (by simp)
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

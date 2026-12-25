@@ -14,7 +14,7 @@ The memory's pull rows and the bytecode's rows are the instance's (`memPull_row`
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
 open Lv42.Protocol (Side M3Instance)
 
 section Rows
@@ -22,13 +22,13 @@ section Rows
 variable (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk)
 
 theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 4) =
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 4) =
       (List.range (2 ^ D.shape.logMemory)).map
         (fun x ↦ memTupleK D.shape c (c1Val D.shape c (.memory 3) D.shape.logMemory x) x) := by
   have hκ : (bndAt D hp s 4).κ = D.shape.logMemory := logMem_eq D s hs
   rw [rows_of D hp s c _ _ fun x hx ↦ ?_, hκ]
   have hx0 : x < 2 ^ (bndAt D hp s 4).κ := hx
-  unfold Heap.boundaryRow
+  unfold Pi1.Heap.boundaryRow
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
@@ -55,8 +55,8 @@ theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk1
 /-- A bytecode boundary row's slots `3 …` are the program's tuple slots. -/
 theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndAt D hp s i).κ)
     (hxl : x < 2 ^ D.program.logSize) (cnt : K) {k : ℕ} (h3 : 3 ≤ k) (h16 : k < 16) :
-    (Heap.boundaryRow (instK D hp s) (stackK D hp s c) (bndAt D hp s i) x)[k] = (bcTupleK D cnt x)[k] := by
-  unfold Heap.boundaryRow
+    (Pi1.Heap.boundaryRow (instK D hp s) (stackK D hp s c) (bndAt D hp s i) x)[k] = (bcTupleK D cnt x)[k] := by
+  unfold Pi1.Heap.boundaryRow
   simp only [hx, ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn, show k ≠ 2 by omega,
     ↓reduceIte, add_zero]
   rcases hi with rfl | rfl <;>
@@ -71,7 +71,7 @@ theorem bc_slot (i : Fin 6) (hi : i = 2 ∨ i = 5) {x : ℕ} (hx : x < 2 ^ (bndA
       rfl
 
 theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 2) =
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 2) =
       (List.range (2 ^ D.shape.logBytecode)).map (bcTupleK D 1) := by
   have hκ : (bndAt D hp s 2).κ = D.shape.logBytecode := hlb
   rw [rows_of D hp s c _ _ fun x hx ↦ ?_, hκ]
@@ -80,7 +80,7 @@ theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
   intro k hk
   by_cases h3 : 3 ≤ k
   · exact bc_slot D hp s c 2 (Or.inl rfl) hx hxl 1 h3 hk
-  · unfold Heap.boundaryRow
+  · unfold Pi1.Heap.boundaryRow
     have hx' : x < 2 ^ (KeccakVmProofs.progOf D.program hp).logSize := hxl
     simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
     rw [List.getD_append _ _ _ _ (by simp; omega)]
@@ -88,7 +88,7 @@ theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
       Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn]
 
 theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 5) =
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 5) =
       (List.range (2 ^ D.shape.logBytecode)).map
         (fun x ↦ bcTupleK D (c1Val D.shape c .bytecodeFinal D.shape.logBytecode x) x) := by
   have hκ : (bndAt D hp s 5).κ = D.shape.logBytecode := hlb
@@ -98,7 +98,7 @@ theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
   intro k hk
   by_cases h3 : 3 ≤ k
   · exact bc_slot D hp s c 5 (Or.inr rfl) hx hxl _ h3 hk
-  · unfold Heap.boundaryRow
+  · unfold Pi1.Heap.boundaryRow
     have hx' : x < 2 ^ (KeccakVmProofs.progOf D.program hp).logSize := hxl
     simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
     rw [List.getD_append _ _ _ _ (by simp; omega)]
@@ -119,11 +119,11 @@ variable (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk)
 theorem flushTuples_tables (σ : Side) :
     (instK D hp s).flushTuples (stackK D hp s c) σ =
       (List.finRange 6).flatMap fun t ↦
-        Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ := by
-  rw [Heap.flushTuples_eq]
-  show (List.finRange 9).flatMap (fun j : Fin 9 ↦ Heap.tableTuples (instK D hp s) (stackK D hp s c) j σ) = _
-  rw [← Heap.LeanIsa.flatMap_filter_of_nil (fun j : Fin 9 ↦ decide (3 ≤ j.val)) _ _
-    (fun j _ hj ↦ ?_), Heap.LeanIsa.finRange_filter, List.flatMap_map]
+        Pi1.Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ := by
+  rw [Pi1.Heap.flushTuples_eq]
+  show (List.finRange 9).flatMap (fun j : Fin 9 ↦ Pi1.Heap.tableTuples (instK D hp s) (stackK D hp s c) j σ) = _
+  rw [← Pi1.Heap.LeanIsa.flatMap_filter_of_nil (fun j : Fin 9 ↦ decide (3 ≤ j.val)) _ _
+    (fun j _ hj ↦ ?_), Pi1.Heap.LeanIsa.finRange_filter, List.flatMap_map]
   · simp only [decide_eq_false_iff_not, not_le] at hj
     rcases j with ⟨_ | _ | _ | j, hj'⟩
     · rfl
@@ -154,18 +154,18 @@ theorem perm_assemble {α : Type} [DecidableEq α] {M B T T' : List α} (a : α)
 
 /-- **`realizes`**: where the copies hold, the heap read off `C1` realizes the Keccak VM's bus of `C1`'s stack. -/
 theorem hdOf_realizes (hlb : D.program.logSize = D.shape.logBytecode) (hs : D.shape ∈ Security.Pi1.shapes)
-    (hcp : CopiesK D s c) : Heap.Realizes (I := instK D hp s) (stackK D hp s c) (hdOf D s c) := by
+    (hcp : CopiesK D s c) : Pi1.Heap.Realizes (I := instK D hp s) (stackK D hp s c) (hdOf D s c) := by
   have hfit := hcp.1
   constructor
   · have hb := heapBlocks_perm D hp s c hs hfit .push
     have e1 : (hdOf D s c).pushes = (D.shape.heap.blocks.flatMap fun b ↦
         sideTuples .push (blockOfK D (countsNat s) c b)) ++ [initK] := by
-      simp only [Heap.HeapData.pushes, Heap.heapPush, Heap.allPush, hdOf, List.flatMap_map]; rfl
+      simp only [Pi1.Heap.HeapData.pushes, Heap.heapPush, Heap.allPush, hdOf, List.flatMap_map]; rfl
     have e2 : (instK D hp s).tuples (stackK D hp s c) .push = (instK D hp s).flushTuples (stackK D hp s c) .push ++
         ([initK] ++ ((List.range (2 ^ D.shape.logMemory)).map (memTupleK D.shape c 1) ++
           ((List.range (2 ^ D.shape.logBytecode)).map (bcTupleK D 1) ++ []))) := by
       show _ ++ (instK D hp s).boundaryTuples (stackK D hp s c) .push = _
-      rw [Heap.boundaryTuples_eq, show (instK D hp s).boundary = bnd D hp s from rfl, bnd_push]
+      rw [Pi1.Heap.boundaryTuples_eq, show (instK D hp s).boundary = bnd D hp s from rfl, bnd_push]
       simp only [List.flatMap_cons, List.flatMap_nil, init_row, memPush_row D hp s c hs, bcPush_row D hp s c hlb]
     rw [e1, e2]
     have hm : sideTuples .push (kindBlock D (countsNat s) c (.memory, D.shape.logMemory)) =
@@ -178,14 +178,14 @@ theorem hdOf_realizes (hlb : D.program.logSize = D.shape.logBytecode) (hs : D.sh
   · have hb := heapBlocks_perm D hp s c hs hfit .pull
     have e1 : (hdOf D s c).pulls = (D.shape.heap.blocks.flatMap fun b ↦
         sideTuples .pull (blockOfK D (countsNat s) c b)) ++ [finK D.shape] := by
-      simp only [Heap.HeapData.pulls, Heap.heapPull, Heap.allPull, hdOf, List.flatMap_map]; rfl
+      simp only [Pi1.Heap.HeapData.pulls, Heap.heapPull, Heap.allPull, hdOf, List.flatMap_map]; rfl
     have e2 : (instK D hp s).tuples (stackK D hp s c) .pull = (instK D hp s).flushTuples (stackK D hp s c) .pull ++
         ([finK D.shape] ++ ((List.range (2 ^ D.shape.logMemory)).map
           (fun x ↦ memTupleK D.shape c (c1Val D.shape c (.memory 3) D.shape.logMemory x) x) ++
           ((List.range (2 ^ D.shape.logBytecode)).map
             (fun x ↦ bcTupleK D (c1Val D.shape c .bytecodeFinal D.shape.logBytecode x) x) ++ []))) := by
       show _ ++ (instK D hp s).boundaryTuples (stackK D hp s c) .pull = _
-      rw [Heap.boundaryTuples_eq, show (instK D hp s).boundary = bnd D hp s from rfl, bnd_pull]
+      rw [Pi1.Heap.boundaryTuples_eq, show (instK D hp s).boundary = bnd D hp s from rfl, bnd_pull]
       simp only [List.flatMap_cons, List.flatMap_nil, fin_row D hp s c hlb, memPull_row D hp s c hs,
         bcPull_row D hp s c hlb]
     rw [e1, e2]

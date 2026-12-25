@@ -23,9 +23,9 @@ At `m = 11` (`KeccakVm.kWords`), skip `3`, `7 + κ` sampled coordinates and the 
 Keccak-f block's R1CS and constant position, this is **`kSetup F κ`**, the setup of the Keccak verifier's Flock.
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Protocol FlockSound
+open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Protocol Pi1.Flock
 
 /-! ## The constants at `m` slot bits -/
 
@@ -227,6 +227,6 @@ theorem card_badK (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) (qf : Column (Keccak
       ≤ 1) :=
   card_badM 3 3 11 κ (7 + κ) rfl (by decide) (by omega) towerShiftsK F.r1cs F.constPos qf R
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

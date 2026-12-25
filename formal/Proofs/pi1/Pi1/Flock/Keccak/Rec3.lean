@@ -22,10 +22,10 @@ line's (`kBad F κ`) on the expanded transcript. Sizes `dBound3K`: `2^(7 + κ) �
 on the expanded parse, each event of `Front.BadSq` a hit of `kBad3`).
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniSound hiding rd
-open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial FlockSound FlockSound.Uni
+open Pi1.Rounds hiding rd
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
@@ -98,15 +98,15 @@ theorem kTerm_zero3 {done : Done} (hl : done.length = 29 + κ) (hz : (kProg3 κ)
   exact h'
 
 theorem getD_ofFn_sqK (n : ℕ) (c : E) (a : ℕ) (ha : a < n) :
-    (List.ofFn (FlockSound.sqPt n c)).getD a 0 = FlockSound.sqPt n c ⟨a, ha⟩ := by
+    (List.ofFn (Pi1.Flock.sqPt n c)).getD a 0 = Pi1.Flock.sqPt n c ⟨a, ha⟩ := by
   simp [List.getD_eq_getElem?_getD, ha]
 
 /-- **The expanded parse's sampled coordinates are the squares of the first challenge.** -/
 theorem parseK_expandK_τs (d : Done) (hd : d ≠ []) :
-    (parseK κ (expandK κ d)).τs = FlockSound.sqPt (7 + κ) ((rd d 0).2.headD 0) := by
+    (parseK κ (expandK κ d)).τs = Pi1.Flock.sqPt (7 + κ) ((rd d 0).2.headD 0) := by
   funext a
   show (rd (expandK κ d) 0).2.getD a 0 = _
-  rw [rd_expandK_zero κ d hd, UniSound.squares_eq_ofFn, getD_ofFn_sqK _ _ _ a.isLt]
+  rw [rd_expandK_zero κ d hd, Pi1.Rounds.squares_eq_ofFn, getD_ofFn_sqK _ _ _ a.isLt]
 
 /-! ## The bad family -/
 
@@ -116,8 +116,8 @@ variable (F : KeccakVm.KeccakFlockSpec)
 residual's sampled tables; the later ones the main line's on the expanded transcript. -/
 noncomputable def kBad3 (κ : ℕ) : KBadFamily κ := fun qf done msg pre ↦
   if done.length = 0 then
-    FlockSound.kronBad (7 + κ) (FlockSound.sampledTables (kSetup F κ).hsize (kSetup F κ).fixed
-      (FlockSound.Front.zRes (kSetup F κ) (zOfK qf)))
+    FlockSound.kronBad (7 + κ) (Pi1.Flock.sampledTables (kSetup F κ).hsize (kSetup F κ).fixed
+      (Pi1.Flock.Front.zRes (kSetup F κ) (zOfK qf)))
   else kBad F κ qf (expandK κ done) msg pre
 
 /-- **The bad sets' sizes**: `2^(7 + κ) − 1` for the squares' challenge, the main line's after. -/
@@ -160,7 +160,7 @@ theorem hitIn3K_of_mem (qf : Column (KeccakVm.kWords + κ)) {done : Done} {j i :
 /-- **Each of `Front.BadSq`'s events on the expanded parse is a hit of `kBad3`.** -/
 theorem hitK_of_badSq (qf : Column (KeccakVm.kWords + κ)) {done : Done} (hd : done ≠ [])
     (h0 : (rd done 0).2.length = 1) (hF : FitsK κ (expandK κ done))
-    (hbad : FlockSound.Front.BadSq (kSetup F κ) (parseK κ (expandK κ done)) (zOfK qf) ((rd done 0).2.headD 0)) :
+    (hbad : Pi1.Flock.Front.BadSq (kSetup F κ) (parseK κ (expandK κ done)) (zOfK qf) ((rd done 0).2.headD 0)) :
     HitInK (kBad3 F κ) qf done := by
   have hl : done.length = 29 + κ := by rw [← length_expandK κ done]; exact hF.len
   rcases hbad with hk | hz | ⟨t, ht⟩ | hα | ⟨t, ht⟩ | ⟨a, ha⟩
@@ -228,6 +228,6 @@ theorem catches3K (hT : TerminalSpecK F) : CatchesK F (kProg3 κ) (kBad3 F κ) :
   · exact hitK_of_badSq F qf hd h0 hF hbad
   · exact absurd (matClaim_of_zero F hT _ h0') hfalse
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

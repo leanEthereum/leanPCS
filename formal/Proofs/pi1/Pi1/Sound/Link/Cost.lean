@@ -18,7 +18,7 @@ observationally the chain program, makes the program's calls (`calls_of_obsEq`).
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Security.Frame (recorded)
 
@@ -102,7 +102,7 @@ theorem free0_mapM {α β : Type} (f : α → ChannelM Rpm.Comp β) (hf : ∀ a,
 theorem free0_nextScalars (n : ℕ) : Free0 (nextScalars (S := E) (M := ChannelM Rpm.Comp) n) :=
   free0_mapM _ (fun _ ↦ free0_read _) _
 
-theorem free0_readRound (L : Layout) (j : ℕ) (s : Compose.RoundSpec) : Free0 (readRound (m := Rpm.Comp) L j s) := by
+theorem free0_readRound (L : Layout) (j : ℕ) (s : Pi1.Rounds.RoundSpec) : Free0 (readRound (m := Rpm.Comp) L j s) := by
   unfold readRound
   refine free0_bind (free0_mapM _ (fun _ ↦ free0_read _) _) fun _ ↦ free0_bind (free0_nextScalars _) fun _ ↦ ?_
   dsimp only
@@ -128,12 +128,12 @@ theorem always_of_ok {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
   exact always_map (PcsUse.Always.mono (fun q hq a ha ↦ ⟨q.2, hq a ha⟩) h)
 
 /-- **The rounds' calls**: one Keccak-256 a round, of the state and the round's bytes. -/
-def roundsCost (L : Layout) : ℕ → List Compose.RoundSpec → ℕ
+def roundsCost (L : Layout) : ℕ → List Pi1.Rounds.RoundSpec → ℕ
   | _, [] => 0
   | j, s :: rs => LeanPcs.VCalls.blocks (32 + L.roundBytes j s) + roundsCost L (j + 1) rs
 
 theorem calls_runRoundsW {α : Type} (P : ChainProg α) (L : Layout) :
-    ∀ (rs : List Compose.RoundSpec) (done : Done) (c : KeccakChannel), c.absorbed = c.cursor →
+    ∀ (rs : List Pi1.Rounds.RoundSpec) (done : Done) (c : KeccakChannel), c.absorbed = c.cursor →
       c.state.length = 32 →
       (∀ k (h : k < rs.length), L.ints (done.length + k) + L.pre (done.length + k) ≤ rs[k].nv) →
       Calls (runC (runRoundsW (m := Rpm.Comp) P L rs done) Rpm.queryPermutation c) (roundsCost L done.length rs)

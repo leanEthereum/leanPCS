@@ -17,9 +17,9 @@ Flock rounds) is completed (`doneFits_fdD`), and its zero, the structured termin
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
-theorem doneFits_append_split : ∀ (a b : List Compose.RoundSpec) (d : Done), DoneFits (a ++ b) d →
+theorem doneFits_append_split : ∀ (a b : List Pi1.Rounds.RoundSpec) (d : Done), DoneFits (a ++ b) d →
     ∃ d1 d2, d = d1 ++ d2 ∧ DoneFits a d1 ∧ DoneFits b d2
   | [], b, d, h => ⟨[], d, rfl, trivial, h⟩
   | s :: a, b, [], h => by simp [DoneFits] at h
@@ -28,7 +28,7 @@ theorem doneFits_append_split : ∀ (a b : List Compose.RoundSpec) (d : Done), D
     obtain ⟨d1, d2, rfl, h1, h2⟩ := doneFits_append_split a b d h.2.2
     exact ⟨x :: d1, d2, rfl, ⟨h.1, h.2.1, h1⟩, h2⟩
 
-theorem doneFits_append : ∀ (a b : List Compose.RoundSpec) (d1 d2 : Done), DoneFits a d1 → DoneFits b d2 →
+theorem doneFits_append : ∀ (a b : List Pi1.Rounds.RoundSpec) (d1 d2 : Done), DoneFits a d1 → DoneFits b d2 →
     DoneFits (a ++ b) (d1 ++ d2)
   | [], _, [], _, _, h => h
   | _ :: a, b, (_, _) :: d1, d2, h1, h2 => ⟨h1.1, h1.2.1, doneFits_append a b d1 d2 h1.2.2 h2⟩
@@ -36,7 +36,7 @@ theorem doneFits_append : ∀ (a b : List Compose.RoundSpec) (d1 d2 : Done), Don
   | _ :: _, _, [], _, h, _ => h.elim
 
 /-- Rounds without a root fit their messages with the roots dropped. -/
-theorem doneFits_strip : ∀ (rs : List Compose.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
+theorem doneFits_strip : ∀ (rs : List Pi1.Rounds.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
     DoneFits rs (d.map fun y ↦ ((none, y.1.2), y.2))
   | [], [], _, _ => trivial
   | r :: rs, y :: d, hr, h => by
@@ -47,7 +47,7 @@ theorem doneFits_strip : ∀ (rs : List Compose.RoundSpec) (d : Done), (∀ r �
   | _ :: _, [], _, h => h.elim
 
 /-- Rounds without a root have messages without a root. -/
-theorem strip_eq : ∀ (rs : List Compose.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
+theorem strip_eq : ∀ (rs : List Pi1.Rounds.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
     d.map (fun y ↦ ((none, y.1.2), y.2)) = d
   | [], [], _, _ => rfl
   | r :: rs, (m, c) :: d, hr, h => by
@@ -126,10 +126,10 @@ end Cut
 
 /-- **Flock's transcript in a completed run is completed.** -/
 theorem doneFits_fdD {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds n0 κ nV np) done) :
-    DoneFits (UniKeccakSound.KF.kProg3 κ).rounds (fdD κ done) := by
+    DoneFits (Pi1.Flock.Keccak.kProg3 κ).rounds (fdD κ done) := by
   obtain ⟨x0, M, y, v, B, rfl, hc⟩ := rec4_cut done hd
   have hM := hc.flock_length
-  have e : (UniKeccakSound.KF.kProg3 κ).rounds = (UniKeccakSound.KF.r0Rec3 :: kRoundsMid κ) ++
+  have e : (Pi1.Flock.Keccak.kProg3 κ).rounds = (Pi1.Flock.Keccak.r0Rec3 :: kRoundsMid κ) ++
       [⟨false, 64, 5⟩] := rfl
   rw [e]
   unfold fdD vFrontD lastD
@@ -155,13 +155,13 @@ theorem length_vFrontD (κ : ℕ) (done : Done) (h : 28 + κ ≤ done.length) : 
 /-! ## Flock's zero -/
 
 theorem kProg3_zeros (κ : ℕ) (d : Done) (msg : UMsg) :
-    (UniKeccakSound.KF.kProg3 κ).zeros d msg =
-      if d.length = 28 + κ then [UniKeccakSound.KF.kTerm κ (UniKeccakSound.KF.sampRec3 κ) d msg.2] else [] := rfl
+    (Pi1.Flock.Keccak.kProg3 κ).zeros d msg =
+      if d.length = 28 + κ then [Pi1.Flock.Keccak.kTerm κ (Pi1.Flock.Keccak.sampRec3 κ) d msg.2] else [] := rfl
 
 /-- **Flock's zero in a completed run vanishes**: π1-rec3's Flock zero on `fdD` is the run's `C2`-round zero. -/
 theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {np nV : ℕ}
     (hd : DoneFits (rec4Rounds 7 (kappa S) nV np) done) (hz : (prog S pw).ZerosVanish done tl) :
-    (UniKeccakSound.KF.kProg3 (kappa S)).ZerosVanish (fdD (kappa S) done) [] := by
+    (Pi1.Flock.Keccak.kProg3 (kappa S)).ZerosVanish (fdD (kappa S) done) [] := by
   set κ := kappa S with hκ
   have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl

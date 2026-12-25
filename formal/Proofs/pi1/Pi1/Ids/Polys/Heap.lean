@@ -17,7 +17,7 @@ reading the setup's tuple at `(α, ω_x)` (`suP_tuple_eval`: `Σ_s eq(α, s) · 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 open Lv42.Protocol (Side)
 
 /-! ## The heap's blocks -/
@@ -161,7 +161,7 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
   have hw : (weightsOf c).getD s.val 0 = cubeEq α 4 s.val := by
     have e : (UniStatement.eqKernel α).toList.getD s 0 = (UniStatement.eqKernel α).getD s 0 := by
       rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
-    rw [weightsOf, e, FlockSound.Uni.eqKernel_getD _ (by rw [hα]; exact s.isLt), hα]
+    rw [weightsOf, e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hα]; exact s.isLt), hα]
   rw [hw]
   simp only [mul_assoc]
   rw [← Finset.mul_sum]

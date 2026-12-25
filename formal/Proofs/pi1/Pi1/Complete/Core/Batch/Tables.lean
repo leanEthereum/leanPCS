@@ -1,4 +1,4 @@
--- New here: the prover's batch tables as the folds of a sum of products (`UniSound.ProdSum`).
+-- New here: the prover's batch tables as the folds of a sum of products (`Pi1.Rounds.ProdSum`).
 module
 
 public import Pi1.Complete.Core.Batch.Pair
@@ -7,8 +7,8 @@ public import Pi1.Complete.Core.Batch.Pair
 # The batch's tables along its rounds
 
 The prover's batch (`Spec.Pi1.Prover.batchRounds`) keeps each claim's weight and stack table, bound at the point so
-far (`BatchTables`). **`TabsAt P r t`**: they are the folds at `r` (`UniSound.foldAll`) of the sum of products `P`
-(`UniSound.ProdSum`: the tables at the start, `λ^k` their coefficients), each stack's value its fold at its own
+far (`BatchTables`). **`TabsAt P r t`**: they are the folds at `r` (`Pi1.Rounds.foldAll`) of the sum of products `P`
+(`Pi1.Rounds.ProdSum`: the tables at the start, `λ^k` their coefficients), each stack's value its fold at its own
 variables once they are bound.
 
 * **`TabsAt.fold`**: binding one more variable keeps it (`BatchTables.fold`).
@@ -21,7 +21,7 @@ variables once they are bound.
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound Pi1.Rounds Finset
 
 /-- **The tables at the point `r`**: the folds of `P`'s tables, each stack's value taken at its own variables. -/
 structure TabsAt (P : ProdSum) (r : List E) (t : Spec.Pi1.Prover.BatchTables) : Prop where
@@ -150,13 +150,13 @@ theorem pairForm_pairCoefficients (w c : Array E) (u0 u1 : E) :
   | zero => simp [pairForm_replicate]
   | succ n ih => rw [Nat.fold_succ, pairForm_pairStep, ih, Finset.sum_range_succ]
 
-attribute [local irreducible] Spec.Pi1.cantorBeta1 UniStatement.cantorBeta1 in
+attribute [local irreducible] Spec.Pi1.cantorBeta1 Pi1.Rounds.cantorBeta1 in
 /-- **A pair round's polynomial** (`pairPolynomial` of `roundG`) is `P.T` two variables later, at `pair_point(x)`,
 the scales `P`'s coefficients. -/
 theorem pairPolynomial_roundG {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (h : TabsAt P r t)
     (hr : r.length + 2 ≤ P.vars) (scales : List E) (hs : ∀ k < P.n, scales.getD k 0 = P.coef k) (x : E) :
     Spec.Pi1.Prover.polyEvalE (Spec.Pi1.Prover.pairPolynomial (roundG scales t)) x =
-      P.T (r ++ UniSound.pairPoint UniStatement.cantorBeta1 x) := by
+      P.T (r ++ Pi1.Rounds.pairPoint Pi1.Rounds.cantorBeta1 x) := by
   rw [pairPolynomial_eval, Ids.cantorBeta1_eq, pairForm_roundG, h.ns, ProdSum.T]
   simp only [ProdSum.length_append_pairPoint]
   refine Finset.sum_congr rfl fun k hk ↦ ?_

@@ -18,7 +18,7 @@ of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate UniSound
+open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open LeanVM (PermutationTranscript)
 open LeanVM.Protocol.Compile
 open PcsUse (FreshBad answersOf)

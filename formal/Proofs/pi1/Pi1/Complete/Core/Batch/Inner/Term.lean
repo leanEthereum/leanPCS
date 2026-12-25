@@ -21,7 +21,7 @@ the term's on the column's coordinates (the merged point, `Pi1.Ids.mergedPoint_t
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 open Pi1.Complete.Core
 
 /-- **A column's blocks**: one limb, or three (`0, 1, 2`) of one size, each aligned to its size and inside the

@@ -20,7 +20,7 @@ meet its tree, leaf and root identities at `(α, β)`; where it holds, the push 
 each other are counted in `Pi1.Rounds.BusSq`. Zero fingerprints need no exclusion: the heap multiplies only.
 -/
 
-namespace Heap
+namespace Pi1.Heap
 
 open LeanVM.Parameters LeanVM.Protocol.Eq4 Finset OracleComp
 open scoped ENNReal
@@ -81,6 +81,6 @@ theorem fpProd_eq_of_sat (hD : D.WellFormed) {α : Fin 4 → E} {β : E} (h : D.
 
 end HeapData
 
-end Heap
+end Pi1.Heap
 
 end

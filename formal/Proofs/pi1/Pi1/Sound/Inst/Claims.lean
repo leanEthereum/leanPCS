@@ -25,7 +25,7 @@ that order, at points of their stacks' variables, on the roots and answers round
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `C2`'s commitment's shape. -/
 def c2Shape (shape : Shape) : LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logInvRate⟩
@@ -46,7 +46,7 @@ def OutFacts (shape : Shape) : Prop :=
       (roundAt done (c2Round shape)).1.2.getLast? = some ((prog shape pw).out done tl).oods.2
 
 /-- **A round's claim, extracted**, holds of the words under the commitment its chunk names. -/
-theorem words_of_claim {L : Layout} {j : ℕ} {s : Compose.RoundSpec} (hr : s.root = true)
+theorem words_of_claim {L : Layout} {j : ℕ} {s : Pi1.Rounds.RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
     (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)

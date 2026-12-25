@@ -23,7 +23,7 @@ instance's constraints, nonzero counts, public lines and the copies (`cvec_ok`).
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Piop
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Piop
 
 theorem cvecOf_len (D : Dep) (s : St4) (c : Stk) (x : ℕ) : (cvecOf D s c x).length ≤ ncvOf := by
   unfold cvecOf

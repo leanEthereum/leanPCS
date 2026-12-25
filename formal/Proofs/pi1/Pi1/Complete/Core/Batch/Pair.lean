@@ -17,7 +17,7 @@ bilinear form (`pairForm_pairCoefficients`), the two variables bound low first (
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds
 
 /-- **A pair's bilinear-in-each form** of nine coefficients `g_(3i+j)`: `Σ_(i,j ≤ 2) g_ij u_0^i u_1^j`. -/
 def pairForm (g : Array E) (u0 u1 : E) : E :=

@@ -51,7 +51,7 @@ theorem rowWeights_getD (zSkip : E) (chi : List E) (hchi : 3 ≤ chi.length) (s 
   simp only [KeccakFlock.Core.lagOf, hrl, show 2 ^ (6 - 3) = 8 from rfl, FlockSound.Uni.lagrangeWeights_length,
     Array.getElem!_eq_getD, Pi1.Flock.default_E, eqTable_eq]
   rw [show s % 64 % 8 = s % 8 by omega, show s % 64 / 8 = s / 8 % 8 by omega, ← lagrange_getD zSkip (s % 8) (by omega),
-    FlockSound.Uni.toList_getD, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
+    Pi1.Flock.Uni.toList_getD, Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?,
     Array.getD_eq_getD_getElem?]
   ring
 
@@ -81,8 +81,8 @@ theorem linSum_folds (new : List E) (hnew : new.length = 11) (M v : Array E) (hM
   refine Finset.sum_congr rfl fun w hw ↦ ?_
   have hw' := Finset.mem_range.mp hw
   unfold KeccakFlock.Terminal.wCol
-  rw [FlockSound.Uni.toList_getD, show (i + 2 ^ 6 * w) % 64 = i by omega, show (i + 2 ^ 6 * w) / 64 = w by omega,
-    FlockSound.Uni.eqKernel_getD _ (by rw [List.length_reverse, hnew]; exact hw'), List.length_reverse, hnew]
+  rw [Pi1.Flock.Uni.toList_getD, show (i + 2 ^ 6 * w) % 64 = i by omega, show (i + 2 ^ 6 * w) / 64 = w by omega,
+    Pi1.Flock.Uni.eqKernel_getD _ (by rw [List.length_reverse, hnew]; exact hw'), List.length_reverse, hnew]
   ring
 
 /-- A list's columns, weighed and summed over the columns. -/
@@ -171,11 +171,11 @@ theorem sum_eqKernel_mul (a b : List E) (n : ℕ) (ha : a.length = n) (hb : b.le
     ∑ w ∈ range (2 ^ n), (UniStatement.eqKernel a).getD w 0 * (UniStatement.eqKernel b).getD w 0 =
       UniStatement.eqEval a b := by
   rw [Finset.sum_congr rfl fun w hw ↦ by
-    rw [FlockSound.Uni.eqKernel_getD a (by rw [ha]; exact Finset.mem_range.mp hw),
-      FlockSound.Uni.eqKernel_getD b (by rw [hb]; exact Finset.mem_range.mp hw), ha, hb],
-    FlockSound.Uni.sum_range_eq_sum_cube n]
-  simp only [FlockSound.Uni.cubeEq_cubeFin]
-  rw [FlockSound.sum_eqP_mul_eqP, FlockSound.Uni.eqEval_eq a b ha hb]
+    rw [Pi1.Flock.Uni.eqKernel_getD a (by rw [ha]; exact Finset.mem_range.mp hw),
+      Pi1.Flock.Uni.eqKernel_getD b (by rw [hb]; exact Finset.mem_range.mp hw), ha, hb],
+    Pi1.Flock.Uni.sum_range_eq_sum_cube n]
+  simp only [Pi1.Flock.Uni.cubeEq_cubeFin]
+  rw [Pi1.Flock.sum_eqP_mul_eqP, Pi1.Flock.Uni.eqEval_eq a b ha hb]
 
 /-- **The `C = I` claim's term**: the column weights against the row weights. -/
 theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.length) (hcp : cp.length = 11)

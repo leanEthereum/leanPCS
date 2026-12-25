@@ -18,10 +18,10 @@ read off Flock's front only (`hzb`, `hpolys`).
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound Finset
-open UniKeccakSound.KF (stateOfK kBad3 HitInK HitRoundK dBound3K)
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Pi1.Flock.Keccak (stateOfK kBad3 HitInK HitRoundK dBound3K)
 open scoped ENNReal
-open UniKeccakSound.Rec4 (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
+open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
 
 section States
 
@@ -37,7 +37,7 @@ variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → 
 /-- **The identities' and the merge polynomial's Schwartz–Zippel at `t`**: some of them nonzero and vanishing at the
 first draw has probability at most `(degSum + degBad) / |E|`. -/
 theorem c2_root_le (s : St) (c1 : Stk) (ch : List E) (vf : Done) (sl : List E) (c2 : Stk) :
-    Pr{let c ← Compose.draws E (4 + 1)}[∃ P ∈ I.polys s c1 ch (vf ++ [((none, sl), [])]) c2 ++
+    Pr{let c ← Pi1.Rounds.draws E (4 + 1)}[∃ P ∈ I.polys s c1 ch (vf ++ [((none, sl), [])]) c2 ++
       [I.zb (vf ++ [((none, sl), [])])], P ≠ 0 ∧ P.eval ((c.take 1).headD 0) = 0] ≤
       ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_take 1 4 (fun x => ∃ P ∈ I.polys s c1 ch
@@ -48,11 +48,11 @@ theorem c2_root_le (s : St) (c1 : Stk) (ch : List E) (vf : Done) (sl : List E) (
 
 /-- **The ring map's first four bad sets** are hit with probability at most `60 / |E|`, after Flock's front `vf`. -/
 theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl : List E) :
-    Pr{let c ← Compose.draws E (4 + 1)}[∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
+    Pr{let c ← Pi1.Rounds.draws E (4 + 1)}[∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
       kBad3 F κ (I.qf c1) vf (none, sl) ((c.drop 1).take i)] ≤ ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_drop 1 4 (fun y => ∃ i < y.length, y.getD i 0 ∈
     kBad3 F κ (I.qf c1) vf (none, sl) (y.take i))]
-  have h := FlockSound.Uni.prob_hit_le 3 (kBad3 F κ (I.qf c1) vf (none, sl)) (fun _ => 15) fun pre =>
+  have h := Pi1.Flock.Uni.prob_hit_le 3 (kBad3 F κ (I.qf c1) vf (none, sl)) (fun _ => 15) fun pre =>
     (KF.card_kBad3 F κ _ _ _ pre).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
   have h60 : (∑ _i ∈ range (3 + 1), (15 : ℕ)) = 60 := by simp
   rw [h60] at h
@@ -62,7 +62,7 @@ include hzb hpolys in
 /-- **`C2`'s round, `t` and `f_0 … f_3`**: the identities' Schwartz–Zippel and the merge polynomial at `t`, the
 ring map's first four bad sets. -/
 theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = 28 + κ) (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E (4 + 1)}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
+    Pr{let c ← Pi1.Rounds.draws E (4 + 1)}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
       ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have hpre : uniPreK4 hT I BR s p m ↔ ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
       (∀ P ∈ I.polys s c1 ((rd p 0).2.take 3) (vFrontO κ p ++ [((none, m.2.take 64), [])]) c2, P = 0) ∧
@@ -176,12 +176,12 @@ theorem front_of_flockDone {vf : Done} (hvf : vf.length = 28 + κ) {sl g : List 
 /-- **The ring map's last two bad sets** are hit with probability at most `30 / |E|`, after Flock's front `vf` and
 `C2`'s round. -/
 theorem vals_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : List E) :
-    Pr{let c ← Compose.draws E (3 + 1)}[∃ i < (c.drop 2).length, (c.drop 2).getD i 0 ∈
+    Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[∃ i < (c.drop 2).length, (c.drop 2).getD i 0 ∈
       kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ (c.drop 2).take i)] ≤
       ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   rw [show (3 + 1 : ℕ) = 2 + 2 from rfl, prEvent_draws_drop 2 2 (fun y => ∃ i < y.length, y.getD i 0 ∈
     kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ y.take i))]
-  have h := FlockSound.Uni.prob_hit_le 1 (fun pre => kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ pre))
+  have h := Pi1.Flock.Uni.prob_hit_le 1 (fun pre => kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ pre))
     (fun _ => 15) fun pre =>
       (KF.card_kBad3 F κ _ _ _ _).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
   have h30 : (∑ _i ∈ range (1 + 1), (15 : ℕ)) = 30 := by simp
@@ -192,7 +192,7 @@ theorem vals_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : 
 probability at most `(nRel - 1 + 2) / |E|`. -/
 theorem vals_comb_le (s : St) (c1 : Stk) (ch : List E) (vf : Done) (sl fs : List E) (c2 : Stk) (t : E)
     (vals : List E) :
-    Pr{let c ← Compose.draws E (3 + 1)}[
+    Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[
       (∃ d ∈ I.diffs s c1 ch (vf ++ [((none, sl), fs ++ c.drop 2)]) c2 t vals, ∃ x ∈ d, x ≠ 0) ∧
         powComb ((I.diffs s c1 ch (vf ++ [((none, sl), fs ++ c.drop 2)]) c2 t vals).map
           fun d => powComb d ((c.take 2).headD 0)) ((c.take 2).getD 1 0) = 0] ≤
@@ -254,7 +254,7 @@ theorem vals_incl (s : St) (c1 c2 : Stk) (ch : List E) {vf : Done} (hvf : vf.len
 include hzb in
 /-- **The values' round, `ρ, λ, f_4, f_5`**: the ring map's last two bad sets, then the two combinations. -/
 theorem uniSoundK4_vals (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E (3 + 1)}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
+    Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
       ((I.nRel - 1 + (3 - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) +
         ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have hpre : uniPreK4 hT I BR s p m = c2St hT I s p := by

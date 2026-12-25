@@ -16,7 +16,7 @@ the verifier's known terms (`reduce_terminal`'s `known`).
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

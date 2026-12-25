@@ -19,7 +19,7 @@ lengths from `FlockGood`), and Flock's result is `kOutT`'s, its ring end read of
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters LeanVM.Protocol UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset
+open LeanVM.Parameters LeanVM.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Finset
 
 /-- **The ring term's inner product with `C1`** at the batch's cube: `Σ_k d_k q̂(φ^k(p))`, `p` Flock's point, `d_k`
 the map's tower-order coefficients, the term read at its merged point. -/
@@ -47,13 +47,13 @@ theorem ringRel_mem (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals 
 
 /-- **Flock's ring end**, read off its last round. -/
 theorem kOutT_snd (κ : ℕ) (samp : Done → List E) (d : Done) :
-    (UniKeccakSound.KF.kOutT κ samp d).2 =
-      .ring (FlockSound.Uni.rd (d.drop (28 + κ)) 0).2
-        (Flock.towerTarget (FlockSound.Uni.rd (d.drop (28 + κ)) 0).1.2 (FlockSound.Uni.rd (d.drop (28 + κ)) 0).2) :=
+    (Pi1.Flock.Keccak.kOutT κ samp d).2 =
+      .ring (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).2
+        (Flock.towerTarget (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).1.2 (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).2) :=
   rfl
 
-theorem rd_last (κ : ℕ) (fd : Done) : FlockSound.Uni.rd (fd.drop (28 + κ)) 0 = flockLast κ fd := by
-  rw [FlockSound.Uni.rd_drop]
+theorem rd_last (κ : ℕ) (fd : Done) : Pi1.Flock.Uni.rd (fd.drop (28 + κ)) 0 = flockLast κ fd := by
+  rw [Pi1.Flock.Uni.rd_drop]
   rfl
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (hT : UniKeccakSound.KF.TerminalSpecK F)
@@ -61,7 +61,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (hT : UniKeccakSound.KF.TerminalS
 /-- **`diffsFlock`**, given the ring term's inner product (`RingInner`). -/
 theorem diffsFlock_of (D : Dep) (hI : RingInner D) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t : E)
     (vals : List E) (hz : ∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) :
-    UniKeccakSound.FlockEndHoldsK (qf D.shape D.κ c1) ((Pi1.Piop.kFlockRbr3 F hT D.κ).prog.out fd []) := by
+    Pi1.Flock.FlockEndHoldsK (qf D.shape D.κ c1) ((Pi1.Piop.kFlockRbr3 F hT D.κ).prog.out fd []) := by
   classical
   unfold diffs at hz
   split_ifs at hz with hg
@@ -73,8 +73,8 @@ theorem diffsFlock_of (D : Dep) (hI : RingInner D) (s : St4) (c1 : Stk) (ch : Li
     stackFor] at h0
   rw [hI s c1 ch fd t vals hg.1 hg.2.1, TowerNet.targetE_eq _ _ hg.2.1.2.1 hg.2.1.2.2] at h0
   rw [Pi1.Piop.kFlockRbr3_prog]
-  show UniKeccakSound.FlockEndHoldsK (qf D.shape D.κ c1) (UniKeccakSound.KF.kOutT D.κ (UniKeccakSound.KF.sampRec3 D.κ) fd)
-  unfold UniKeccakSound.FlockEndHoldsK
+  show Pi1.Flock.FlockEndHoldsK (qf D.shape D.κ c1) (Pi1.Flock.Keccak.kOutT D.κ (Pi1.Flock.Keccak.sampRec3 D.κ) fd)
+  unfold Pi1.Flock.FlockEndHoldsK
   rw [kOutT_snd, rd_last]
   exact CharTwo.add_eq_zero.mp h0
 

@@ -15,7 +15,7 @@ The parts of Flock's data the round-by-round argument reads.
 
 @[expose] public section
 
-namespace UniStatement.Flock
+namespace Pi1.Rounds
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -93,6 +93,6 @@ def towerCoefficients (map : List E) : List E := Id.run do
     d := d.set! k (d.getD (k - 2 ^ j) 1 * sqn (map.getD j 0) exponent)
   return d.toList
 
-end UniStatement.Flock
+end Pi1.Rounds
 
 end

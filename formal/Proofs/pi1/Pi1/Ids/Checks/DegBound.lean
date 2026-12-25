@@ -19,7 +19,7 @@ constraint quotient's with `Z_bad`, each heap block's).
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
 
 /-! ## Degrees of sums and products -/
 

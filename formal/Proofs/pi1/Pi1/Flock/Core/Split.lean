@@ -13,7 +13,7 @@ the cube sum, the `eq` weights and the multilinear extension split accordingly. 
 transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 

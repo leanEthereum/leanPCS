@@ -18,7 +18,7 @@ the heap read off `C1` holds at `(α, β)` (`T` the committed heap at the points
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 open Lv42.Protocol (Side)
 
 section Leaves
@@ -27,7 +27,7 @@ variable (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c1 c2 : Stk) (ch : Li
 
 /-- The heap's challenges `(α, β)`, expanded from `[c, β, γ]`. -/
 noncomputable abbrev fpOf (ch : List E) : Vector K 16 → E :=
-  Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0)
+  Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0)
 
 theorem channelSep_mem : Lv42.Arithmetization.channelSep Lv42.Arithmetization.MemPush.toRaw = g := by
   unfold Lv42.Arithmetization.channelSep

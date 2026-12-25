@@ -26,10 +26,10 @@ That the verifier's terminal (`Spec.Pi1.structuredTerminal`, monadic) is `Keccak
 `Pi1.Flock.Bridge`'s.
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open UniSound hiding rd
-open UniStatement LeanVM.Parameters Finset FlockSound FlockSound.Uni
+open Pi1.Rounds hiding rd
+open UniStatement Pi1.Rounds LeanVM.Parameters Finset Pi1.Flock FlockSound.Uni Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 open scoped ENNReal
 
@@ -50,7 +50,7 @@ theorem lowWeights_cubeK (z : E) (rowLow : List E) (hl : rowLow.length = 3) (cy 
   simp only [Flock.rowLowWeights, hpk]
   have hS : (Flock.lagrangeWeights (2 ^ 3) z).length = 2 ^ 3 := lagrangeWeights_length _ _
   have hM : (eqKernel rowLow).toList.length = 2 ^ 3 := by
-    rw [Array.length_toList, Ids.Facts.size_eqKernel, hl]
+    rw [Array.length_toList, UniSound.Ids.Facts.size_eqKernel, hl]
   rw [tx_cubeFin_split, tx_flatMap_getD _ hS _ (cubeFin 3 (lowPart cy)).isLt
     (by rw [hM]; exact (cubeFin 3 (highPart cy)).isLt), lagrangeWeights_skip 3 (by decide), ← tx_array_getD,
     eqKernel_cube rowLow hl]
@@ -59,7 +59,7 @@ theorem lowWeights_cubeK (z : E) (rowLow : List E) (hl : rowLow.length = 3) (cy 
 theorem length_lowWeightsK (z : E) (rowLow : List E) (hl : rowLow.length = 3) :
     (Flock.rowLowWeights (some z) rowLow).2.length = 64 := by
   simp only [Flock.rowLowWeights, tx_length_flatMap, lagrangeWeights_length, Array.length_toList,
-      Ids.Facts.size_eqKernel, hl]
+      UniSound.Ids.Facts.size_eqKernel, hl]
   rfl
 
 /-! ## The bilinear form on the cube -/
@@ -141,7 +141,7 @@ theorem eqEval_constantBits (χ' : Fin 11 → E) :
     UniStatement.eqEval KeccakFlock.Terminal.constantBits (List.ofFn χ') =
       eqP χ' ((posFinM (k := 3) (l := 3) 11 rfl).symm KeccakFlock.cpos).2 := by
   have hc : KeccakFlock.Terminal.constantBits.length = 11 := by simp [KeccakFlock.Terminal.constantBits]
-  rw [eqEval_eq _ _ hc List.length_ofFn, ptOf_ofFn, cposK_eq, FlockSound.eqEval, eqP]
+  rw [eqEval_eq _ _ hc List.length_ofFn, ptOf_ofFn, cposK_eq, Pi1.Flock.eqEval, eqP]
   refine Finset.prod_congr rfl fun j _ ↦ ?_
   have hj := j.isLt
   dsimp only
@@ -156,7 +156,7 @@ theorem known_eq (z α : E) (rl : Fin 3 → E) (rh χ' : Fin 11 → E) (s : Cube
     α * α * UniStatement.eqEval (List.ofFn rh) (List.ofFn χ') *
         dot (Flock.rowLowWeights (some z) (List.ofFn rl)).2 (sliceList s) +
       α * α * α * UniStatement.eqEval KeccakFlock.Terminal.constantBits (List.ofFn χ') * (sliceList s).getD 0 0 =
-    α ^ 2 * FlockSound.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
+    α ^ 2 * Pi1.Flock.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
       α ^ 3 * eqP χ' ((posFinM (k := 3) (l := 3) 11 rfl).symm KeccakFlock.cpos).2 *
         s ((posFinM (k := 3) (l := 3) 11 rfl).symm KeccakFlock.cpos).1 := by
   have hl : (List.ofFn rl).length = 3 := List.length_ofFn
@@ -179,7 +179,7 @@ theorem terminalSpecK : TerminalSpecK KeccakFlock.keccakFlockSpec := by
   intro z α rl rh χ' s
   show _ = ∑ cy, matPart (cubeMatM (k := 3) (l := 3) (m := 11) rfl KeccakFlock.matA)
       (cubeMatM (k := 3) (l := 3) (m := 11) rfl KeccakFlock.matB) (skipNodes 3 (by decide)) z rl rh χ' α cy * s cy +
-    (α ^ 2 * FlockSound.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
+    (α ^ 2 * Pi1.Flock.eqEval rh χ' * ∑ cy, lowW (skipNodes 3 (by decide)) z rl cy * s cy +
       α ^ 3 * eqP χ' ((posFinM (k := 3) (l := 3) 11 rfl).symm KeccakFlock.cpos).2 *
         s ((posFinM (k := 3) (l := 3) 11 rfl).symm KeccakFlock.cpos).1)
   rw [KeccakFlock.Core.structuredTerminal_eq_bilinear _ _ _ _ _ α (by simp) (by simp) List.length_ofFn
@@ -187,6 +187,6 @@ theorem terminalSpecK : TerminalSpecK KeccakFlock.keccakFlockSpec := by
     bilinear_eq_matPart z α _ _ _ _ List.length_ofFn List.length_ofFn List.length_ofFn, add_assoc, known_eq,
     ptOf_ofFn, ptOf_ofFn, ptOf_ofFn, sliceList, tx_sliceOf_ofFn]
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

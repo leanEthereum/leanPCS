@@ -21,7 +21,7 @@ left to rounds), the seven fixed coordinates `fixedPoint` (`fixedPt`), the skip 
 bits as Lv42's (`r1csHoldsM_iff`).
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol CompPoly
   CMlPolynomialEval
@@ -120,6 +120,6 @@ theorem ringInjective_leanvm {k l : ℕ} (hkl : k + l = 6) (δ : Cube (k + l) �
   funext cy
   simpa using h' (cube64 hkl cy)
 
-end FlockSound
+end Pi1.Flock
 
 end

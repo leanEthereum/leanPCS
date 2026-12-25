@@ -28,7 +28,7 @@ remaining `n` variables are a sumcheck of `zcFun z` (individual degree `2`) from
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

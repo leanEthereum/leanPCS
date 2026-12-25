@@ -17,7 +17,7 @@ round's `errLast` (`uniSoundK3_batch`). π1-rec4's PIOP (`uniPiopK4`) uses them.
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound Finset
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 open scoped ENNReal
 
 variable {St : Type} {F : KeccakVm.KeccakFlockSpec} {rel : St → Stk → Prop} {κ : ℕ} (F3 : KFlockRbr F κ) {np : ℕ}
@@ -32,7 +32,7 @@ theorem uniPreK3_ne (s : St) (p : Op Stk) (m : Option Stk × List E) (h0 : p.len
 /-- **Flock's round `j − 1`**: Flock's `step`. -/
 theorem uniSoundK3_flock (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ F3.prog.rounds.length) (s : St) (p : Op Stk)
     (hp : p.length = j) (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E ((F3.prog.rounds[j - 1]'(by omega)).ns + 1)}[
+    Pr{let c ← Pi1.Rounds.draws E ((F3.prog.rounds[j - 1]'(by omega)).ns + 1)}[
       ¬ uniPreK3 F3 I BR s p m ∧ uniPostK3 F3 I BR s p m c] ≤ F3.err (j - 1) := by
   rw [uniPreK3_ne F3 I BR s p m (by omega) (by omega)]
   have hlt : 0 < p.length := by omega
@@ -71,7 +71,7 @@ theorem uniSoundK3_flock (j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ F3.prog.rounds.len
 theorem uniSoundK3_batch (j : ℕ) (h1 : F3.prog.rounds.length + 3 ≤ j)
     (h2 : j ≤ F3.prog.rounds.length + 3 + np) (s : St) (p : Op Stk) (hp : p.length = j)
     (m : Option Stk × List E) :
-    Pr{let c ← Compose.draws E 1}[¬ uniPreK3 F3 I BR s p m ∧ uniPostK3 F3 I BR s p m c] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ uniPreK3 F3 I BR s p m ∧ uniPostK3 F3 I BR s p m c] ≤
       if j < F3.prog.rounds.length + 3 + np then BR.errPair else BR.errLast := by
   rw [uniPreK3_ne F3 I BR s p m (by omega) (by omega)]
   have hlt : 0 < p.length := by omega

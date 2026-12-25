@@ -16,7 +16,7 @@ coordinate functionals at `t`) or at Flock's point; every `q_flock` slot term is
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-- `y(t)`: the `SHA3` coordinate functionals at `t`. -/
 def yOf (S : Shape) (t : E) : List E := coordinatesAtE t (coordinateFunctionals (S.heights.getD opSha3 0))

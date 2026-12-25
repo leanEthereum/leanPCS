@@ -23,27 +23,27 @@ Its errors and counts are `Pi1.Ids.Checks.Errors`' (`errNum`, `piop_err`, `piop_
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
 open scoped ENNReal
 
 /-! ## Flock's point does not read its last round -/
 
 theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = 28 + κ) (x y : UMsg × List E) :
-    (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) (d ++ [x])).1 =
-      (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) (d ++ [y])).1 := by
+    (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [x])).1 =
+      (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [y])).1 := by
   have e0 : ∀ x : UMsg × List E,
-      UniKeccakSound.KF.sampRec3 κ (d ++ [x]) = squares ((FlockSound.Uni.rd d 0).2.headD 0) (7 + κ) := fun x => by
-    rw [UniKeccakSound.KF.sampRec3, FlockSound.Uni.rd_append_left (by omega)]
-  have e1 : ∀ x : UMsg × List E, FlockSound.Uni.rd (d ++ [x]) 1 = FlockSound.Uni.rd d 1 := fun x =>
-    FlockSound.Uni.rd_append_left (by omega)
+      Pi1.Flock.Keccak.sampRec3 κ (d ++ [x]) = squares ((Pi1.Flock.Uni.rd d 0).2.headD 0) (7 + κ) := fun x => by
+    rw [Pi1.Flock.Keccak.sampRec3, Pi1.Flock.Uni.rd_append_left (by omega)]
+  have e1 : ∀ x : UMsg × List E, Pi1.Flock.Uni.rd (d ++ [x]) 1 = Pi1.Flock.Uni.rd d 1 := fun x =>
+    Pi1.Flock.Uni.rd_append_left (by omega)
   have e2 : ∀ x : UMsg × List E, ((d ++ [x]).drop 2).take (14 + κ) = (d.drop 2).take (14 + κ) := fun x => by
     rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
-  have e3 : ∀ x : UMsg × List E, FlockSound.Uni.rd ((d ++ [x]).drop (16 + κ)) 0 =
-      FlockSound.Uni.rd (d.drop (16 + κ)) 0 := fun x => by
-    rw [FlockSound.Uni.rd_drop, FlockSound.Uni.rd_drop, FlockSound.Uni.rd_append_left (by omega)]
+  have e3 : ∀ x : UMsg × List E, Pi1.Flock.Uni.rd ((d ++ [x]).drop (16 + κ)) 0 =
+      Pi1.Flock.Uni.rd (d.drop (16 + κ)) 0 := fun x => by
+    rw [Pi1.Flock.Uni.rd_drop, Pi1.Flock.Uni.rd_drop, Pi1.Flock.Uni.rd_append_left (by omega)]
   have e4 : ∀ x : UMsg × List E, ((d ++ [x]).drop (17 + κ)).take 11 = (d.drop (17 + κ)).take 11 := fun x => by
     rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
-  simp only [UniKeccakSound.KF.kOutT, UniKeccakSound.KF.kOutOf, e0, e1, e2, e3, e4]
+  simp only [Pi1.Flock.Keccak.kOutT, Pi1.Flock.Keccak.kOutOf, e0, e1, e2, e3, e4]
 
 /-- **The merge polynomial reads Flock's front only.** -/
 theorem zb_front (D : Dep) (fd : Done) (x y : UMsg × List E) (hd : fd.length = 28 + D.κ) :

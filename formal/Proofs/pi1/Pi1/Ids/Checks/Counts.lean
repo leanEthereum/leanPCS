@@ -17,7 +17,7 @@ times the bits below) vanish only for counts at most `2^r`: on integers read as 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code UniSound Pi1.Piop
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code Pi1.Rounds Pi1.Piop
 
 theorem eK_eq_zero (w : UInt64) : eK w = 0 ↔ w = 0 := by
   constructor

@@ -15,9 +15,9 @@ round (`trueAt_congr`, `claimAt_castSucc_congr`, `sumBad_congr'`, `zcBad_congr`)
 challenges (`length_fixedChallenges`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Finset Polynomial
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
 
 /-- There are `7` fixed challenges. -/

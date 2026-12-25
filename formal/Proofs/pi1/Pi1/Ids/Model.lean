@@ -32,7 +32,7 @@ Out of range (row counts not as the verifier accepts them, `CountsFit`), for a F
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
 
 /-! ## A relation's difference on a stack -/
 
@@ -104,12 +104,12 @@ def ringMapAt (κ : ℕ) (fd : Done) : List E := (flockLast κ fd).2
 
 /-- **`FlockGood`**: Flock's point has `kWords + κ` coordinates, its last round `64` slices and a ring map of `6`. -/
 def FlockGood (κ : ℕ) (fd : Done) : Prop :=
-  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ ∧
+  (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ ∧
     (flockLast κ fd).1.2.length = 64 ∧ (ringMapAt κ fd).length = 6
 
 /-- **Flock's point** (`verify_walked`'s). -/
 def flockPointAt (κ : ℕ) (fd : Done) : List E :=
-  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1
+  (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1
 
 /-- **`C2`'s leaf chunks** (`heapRelationsE`'s second part, which reads the shape only). -/
 def leafChunksOf (S : Shape) : List (ℕ × List ℕ) :=

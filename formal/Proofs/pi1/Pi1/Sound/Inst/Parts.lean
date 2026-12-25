@@ -30,7 +30,7 @@ relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- Words read at a shape equal to another are read at it. -/
 theorem extracted_at {n : ℕ} {sh : LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh)
@@ -98,7 +98,7 @@ theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omeg
 
 /-- **A root's words**: a round with a root and one value after it, parsed from its chunk, whose claim at a point of
 `sh`'s variables was extracted, has words at `sh` under the chunk's commitment, which the claim holds of. -/
-theorem words_at {L : Layout} {j : ℕ} {s : Compose.RoundSpec} (hr : s.root = true)
+theorem words_at {L : Layout} {j : ℕ} {s : Pi1.Rounds.RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
     (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
@@ -169,7 +169,7 @@ theorem countsFit_round0 {S : Shape} (hd : S ∈ shapes) (pw : List E) (stream :
 `c2Round S + 2` on drew one narrow challenge. -/
 theorem narrow_of_draws {S : Shape} {done : Done}
     (hdraw : ∀ k (hk : k < done.length), ∃ a, (done[k]).2 = drawChals ((layout S).draw k) a) :
-    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [UniStatement.narrowE z] := by
+    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [Pi1.Rounds.narrowE z] := by
   intro x hx
   obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
   rw [List.getElem_drop] at hix

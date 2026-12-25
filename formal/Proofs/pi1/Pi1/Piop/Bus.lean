@@ -22,23 +22,23 @@ bus of `C1`'s stack where the copies hold), the constraint vectors (`cvec`, whos
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound Finset
+open LeanVM.Parameters Pi1.Rounds Finset
 open scoped ENNReal
 
 /-- **The bus and constraint model of round `0`.** -/
 structure BusModelG {St : Type} (inst : St → Lv42.Protocol.M3Instance)
     (stack : (s : St) → Stk → LeanVM.Protocol.Column (inst s).μ) (input : (s : St) → (inst s).Stmt) where
   /-- The heap the verifier reads off `C1`. -/
-  hd : St → Stk → Heap.HeapData
+  hd : St → Stk → Pi1.Heap.HeapData
   wf : ∀ (s : St) (c : Stk), (hd s c).WellFormed
   /-- The lanes' copies on `C1` (and the counts in range). -/
   Copies : St → Stk → Prop
   /-- With the copies, the heap realizes the instance's bus of `C1`'s stack. -/
-  realizes : ∀ (s : St) (c : Stk), Copies s c → Heap.Realizes (I := inst s) (stack s c) (hd s c)
+  realizes : ∀ (s : St) (c : Stk), Copies s c → Pi1.Heap.Realizes (I := inst s) (stack s c) (hd s c)
   /-- A bound on both sides' tuple counts, where the copies hold. -/
   N : ℕ
-  hpush : ∀ (s : St) (c : Stk), Copies s c → Heap.busCount (inst s) .push ≤ N
-  hpull : ∀ (s : St) (c : Stk), Copies s c → Heap.busCount (inst s) .pull ≤ N
+  hpush : ∀ (s : St) (c : Stk), Copies s c → Pi1.Heap.busCount (inst s) .push ≤ N
+  hpull : ∀ (s : St) (c : Stk), Copies s c → Pi1.Heap.busCount (inst s) .pull ≤ N
   /-- The rows the constraints are checked on, and each row's constraint vector. -/
   nrows : ℕ
   cvec : St → Stk → ℕ → List E
@@ -71,14 +71,14 @@ noncomputable def errMainSq : ℝ≥0∞ :=
 /-- **Round `0` with squares is sound** on the Keccak VM: three challenges `[c, β, γ]`, read as the main line's six
 (`expandCh`), turn `¬ MainHolds` into `MainOK` with probability at most `errMainSq`. -/
 theorem mainSoundSq (s : St) (c : Stk) :
-    Pr{let ch ← Compose.draws E 3}[¬ B.MainHolds s c ∧ B.MainOK s c (expandCh ch)] ≤ B.errMainSq := by
+    Pr{let ch ← Pi1.Rounds.draws E 3}[¬ B.MainHolds s c ∧ B.MainOK s c (expandCh ch)] ≤ B.errMainSq := by
   classical
   unfold errMainSq
   by_cases hall : ∀ x < B.nrows, ∀ v ∈ B.cvec s c x, v = 0
   · obtain ⟨hcv, hcn, hpl, hcp⟩ := B.cvec_ok s c hall
     have hR := B.realizes s c hcp
     have hev : ∀ ch : List E, (¬ B.MainHolds s c ∧ B.MainOK s c (expandCh ch)) →
-        ((B.hd s c).Sat (FlockSound.sqPt 4 ((ch.take 2).getD 0 0)) ((ch.take 2).getD 1 0) ∧
+        ((B.hd s c).Sat (Pi1.Flock.sqPt 4 ((ch.take 2).getD 0 0)) ((ch.take 2).getD 1 0) ∧
           ¬ (inst s).Balanced (stack s c)) ∨ False := by
       intro ch ⟨hn, hok⟩
       refine Or.inl ⟨?_, fun hb => hn ⟨hcv, hb, hcn, hpl, hcp⟩⟩
@@ -89,7 +89,7 @@ theorem mainSoundSq (s : St) (c : Stk) :
       rw [h1, h2, ← expandCh_alpha, ← expandCh_beta]
       exact hok.1
     have hb := prEvent_draws_append_le 2 1 (fun l => (B.hd s c).Sat
-      (FlockSound.sqPt 4 (l.getD 0 0)) (l.getD 1 0) ∧
+      (Pi1.Flock.sqPt 4 (l.getD 0 0)) (l.getD 1 0) ∧
         ¬ (inst s).Balanced (stack s c))
       (fun _ => False)
     refine (prEvent_mono _ _ _ hev).trans (hb.trans ?_)
@@ -99,7 +99,7 @@ theorem mainSoundSq (s : St) (c : Stk) :
       (B.hpull s c hcp)
     refine prEvent_draws_le_of_card 1 _ (16 * B.N) ?_
     rw [pow_one]
-    have h2 := BusModel.card_fin_two_pair (fun a b => (B.hd s c).Sat (FlockSound.sqPt 4 a) b ∧
+    have h2 := BusModel.card_fin_two_pair (fun a b => (B.hd s c).Sat (Pi1.Flock.sqPt 4 a) b ∧
       ¬ (inst s).Balanced (stack s c))
     exact (le_of_eq h2).trans hc
   · obtain ⟨x₀, hx₀, v, hv, hv0⟩ : ∃ x < B.nrows, ∃ v ∈ B.cvec s c x, v ≠ 0 := by

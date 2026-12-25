@@ -13,9 +13,9 @@ sumcheck decoded from its rounds (`sc_consistent`, from `decode_consistent`), an
 (`fin_append_cast`, `ofFn_three_parts`, `sliceList`, `eq_sliceList`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Finset Polynomial
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
@@ -23,7 +23,7 @@ variable {κ : ℕ}
 /-! ## The transcript's shape -/
 
 /-- A fitting transcript has the rounds' count, and each round's numbers of values and challenges. -/
-theorem doneFits_rd : ∀ {rs : List Compose.RoundSpec} {done : Done}, DoneFits rs done →
+theorem doneFits_rd : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done}, DoneFits rs done →
     done.length = rs.length ∧ ∀ a (h : a < rs.length),
       (rd done a).1.2.length = rs[a].nv ∧ (rd done a).2.length = rs[a].ns + 1
   | [], [], _ => ⟨rfl, fun _ h ↦ absurd h (by simp)⟩
@@ -104,6 +104,6 @@ theorem eq_sliceList {l : List E} (h : l.length = 64) :
   funext i
   simp only [Equiv.apply_symm_apply]
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

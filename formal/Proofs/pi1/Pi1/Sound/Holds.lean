@@ -100,7 +100,7 @@ theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
 
 section Glue
 
-open Pi1.Piop UniSound
+open Pi1.Piop Pi1.Rounds
 
 /-- **π1-rec4's knowledge soundness from the identity model's last bridges**: a bus model at every deployment in
 scope (its bound the bus bound, its copies `CopiesK`, its constraint vectors of `ncv ≤ 1000` entries) whose round-`0`
@@ -124,7 +124,7 @@ theorem knowledgeSoundness_of_ids
   have hV := batchSmall_of hd
   exact
     { F := KeccakVmProofs.flock
-      hT := UniKeccakSound.KF.terminalSpecK
+      hT := Pi1.Flock.Keccak.terminalSpecK
       inst := instK (depOf deployment) hval.1
       stack := stackK (depOf deployment) hval.1
       input := inputK (depOf deployment) hval.1
@@ -138,7 +138,7 @@ theorem knowledgeSoundness_of_ids
           mainOfPolys := hmain _ _ _ _
           degBound := fun s c1 ch fd c2 ↦ (degBound _ s c1 ch fd c2).trans (degTotal_le hd)
           diffsEval := hev _ hd
-          diffsFlock := diffsFlock_of UniKeccakSound.KF.terminalSpecK _ (ringInner_holds _ hV)
+          diffsFlock := diffsFlock_of Pi1.Flock.Keccak.terminalSpecK _ (ringInner_holds _ hV)
           relCount := relCount _
           zbNe := hzb _ hd
           zbDeg := zb_natDegree_le _

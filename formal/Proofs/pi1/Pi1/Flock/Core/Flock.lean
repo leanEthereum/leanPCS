@@ -28,7 +28,7 @@ The witness's tables on the skip's cube (`zA`, `zB`, `zZ`, `zRes`) and the linch
 `flock_front_sq`).
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

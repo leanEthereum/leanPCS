@@ -22,7 +22,7 @@ it at the challenge (`dot_eq_eval`, `Skip/Interp.lean`).
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset UniSound Polynomial Skip
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds Polynomial Skip
 
 /-- **`q_flock` is a block witness**: on every valid trace, `A₀ z ∧ B₀ z = z` word by word (`FlockBlock.abWords`). -/
 def BlockWitness : Prop :=

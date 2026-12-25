@@ -26,9 +26,9 @@ tables (`ProdSum`), so a change of the weights changes only the instance.
   (`ProdSum.T_full`).
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters Finset UniStatement Polynomial
+open LeanVM.Parameters Finset UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## A round -/
@@ -180,6 +180,6 @@ theorem T_full (r : List E) (hr : r.length = P.vars) :
 
 end ProdSum
 
-end UniSound
+end Pi1.Rounds
 
 end

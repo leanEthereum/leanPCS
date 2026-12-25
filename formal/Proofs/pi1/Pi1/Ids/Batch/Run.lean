@@ -20,7 +20,7 @@ plain round of two, the challenges narrow) leaves the point and the last claim t
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Pi1.Sound.Code
+open LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code
 
 /-- Horner's rule from the top is the fold from the right. -/
 theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = UniStatement.polyEval c p := by
@@ -28,8 +28,8 @@ theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = UniStatement.polyEva
   rw [List.foldl_reverse]
 
 /-- **Spec's `β_1` is the PIOP's.** -/
-theorem cantorBeta1_eq : Spec.Pi1.cantorBeta1 = UniStatement.cantorBeta1 := by
-  unfold Spec.Pi1.cantorBeta1 UniStatement.cantorBeta1
+theorem cantorBeta1_eq : Spec.Pi1.cantorBeta1 = Pi1.Rounds.cantorBeta1 := by
+  unfold Spec.Pi1.cantorBeta1 Pi1.Rounds.cantorBeta1
   rw [UniSound.epow_eq_pow]
   rfl
 
@@ -45,8 +45,8 @@ theorem pairRoundPolyE_eq (claim : E) (vals : List E) (hv : vals.length = 8) :
   rw [← e]
   rfl
 
-theorem pairPointE_eq (z : E) : [(pairPointE z).1, (pairPointE z).2] = UniSound.pairPoint cantorBeta1 z := by
-  simp only [pairPointE, UniSound.pairPoint, cantorBeta1_eq]
+theorem pairPointE_eq (z : E) : [(pairPointE z).1, (pairPointE z).2] = Pi1.Rounds.pairPoint cantorBeta1 z := by
+  simp only [pairPointE, Pi1.Rounds.pairPoint, cantorBeta1_eq]
 
 /-- The pair rounds' fold. -/
 theorem foldl_pairs (rs : List (List E × List E)) (hrs : ∀ x ∈ rs, x.1.length = 8 ∧ ∃ z, x.2 = [narrowE z])

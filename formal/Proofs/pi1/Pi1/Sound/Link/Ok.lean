@@ -21,7 +21,7 @@ and the draws (`ok_requireZeros`, `ok_draw`).
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always RunIn FwdIn SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
@@ -227,7 +227,7 @@ theorem intsAt_take {l : Bytes} {N n : Nat} (h : 4 * n ≤ N) : intsAt (l.take N
   rw [take_drop_take (by nlinarith)]
 
 /-- **A round's message**: the round's bytes read, parsed by `parseRound`. -/
-theorem ok_readRound (L : Layout) (j : Nat) (s : Compose.RoundSpec) (hfit : L.ints j + L.pre j ≤ s.nv)
+theorem ok_readRound (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) (hfit : L.ints j + L.pre j ≤ s.nv)
     (c : KeccakChannel) :
     Ok (readRound (m := Rpm.Comp) L j s) c fun msg c' _ ↦
       L.roundBytes j s ≤ c.stream.size - c.cursor ∧ msg = parseRound L j s (bytesAt c (L.roundBytes j s)) ∧

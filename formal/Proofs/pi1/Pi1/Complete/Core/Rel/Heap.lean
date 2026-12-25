@@ -16,7 +16,7 @@ its facts (`TraceFacts`) and a non-degenerate `β` (`¬ BadBeta`): **`Rel.Heap.h
 satisfies `Rel.Heap.HeapFacts`: its size, its tree of products, every block's leaf identity `leaf · den = num` with
 `den ≠ 0`, its root the state boundary's ratio) and **`Rel.Heap.heapOf_check`** (the root's check passes).
 
-* `Tree`: `treeLevels` is `Heap.heapOf` of its leaves (`treeLevels_getD`, `_leaf`, `_node`, `_root`);
+* `Tree`: `treeLevels` is `Pi1.Heap.heapOf` of its leaves (`treeLevels_getD`, `_leaf`, `_node`, `_root`);
 * `Layout`: `HeapLayout.new` unfolded (`heap_eq`): the used blocks end to end from `2^d` (`blocksFrom`), then unused
   blocks to `2^(d+1)` (`unusedBlocks_mem`);
 * `Place`: the blocks' values placed (`fold_inBlock`, `fold_low`, `fold_high`, `fold_prod`);

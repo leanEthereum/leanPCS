@@ -16,7 +16,7 @@ proves the other boundary rows and assembles them with the tables' (`hdOf_realiz
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
 open Lv42.Protocol (Side M3Instance)
 
 /-! ## The separators and the entries -/
@@ -164,29 +164,29 @@ theorem bnd_pull : (bnd D hp s).filter (fun b ↦ decide (b.side = .pull)) =
     [bndAt D hp s 3, bndAt D hp s 4, bndAt D hp s 5] := rfl
 
 theorem rows_of (b : Lv42.Protocol.BoundaryBlock (instK D hp s).toShape) (f : ℕ → Vector K 16)
-    (h : ∀ x < 2 ^ b.κ, Heap.boundaryRow (instK D hp s) (stackK D hp s c) b x = f x) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) b = (List.range (2 ^ b.κ)).map f := by
-  rw [← Heap.map_boundaryRow]
+    (h : ∀ x < 2 ^ b.κ, Pi1.Heap.boundaryRow (instK D hp s) (stackK D hp s c) b x = f x) :
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) b = (List.range (2 ^ b.κ)).map f := by
+  rw [← Pi1.Heap.map_boundaryRow]
   exact List.map_congr_left fun x hx ↦ h x (List.mem_range.mp hx)
 
-theorem init_row : Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 0) = [initK] := by
+theorem init_row : Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 0) = [initK] := by
   rw [rows_of D hp s c _ (fun _ ↦ initK) fun x hx ↦ ?_]
   · show (List.range (2 ^ 0)).map _ = _
     rfl
   · have hx0 : x < 2 ^ (bndAt D hp s 0).κ := hx
-    unfold Heap.boundaryRow
+    unfold Pi1.Heap.boundaryRow
     simp only [hx0, ↓reduceDIte]
     apply Vector.ext
     intro k hk
     interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, initK, sepStateK]
 
 theorem fin_row (hlb : D.program.logSize = D.shape.logBytecode) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 3) = [finK D.shape] := by
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 3) = [finK D.shape] := by
   rw [rows_of D hp s c _ (fun _ ↦ finK D.shape) fun x hx ↦ ?_]
   · show (List.range (2 ^ 0)).map _ = _
     rfl
   · have hx0 : x < 2 ^ (bndAt D hp s 3).κ := hx
-    unfold Heap.boundaryRow
+    unfold Pi1.Heap.boundaryRow
     simp only [hx0, ↓reduceDIte]
     apply Vector.ext
     intro k hk
@@ -194,12 +194,12 @@ theorem fin_row (hlb : D.program.logSize = D.shape.logBytecode) :
       KeccakVmProofs.progOf, hlb]
 
 theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
-    Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 1) =
+    Pi1.Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 1) =
       (List.range (2 ^ D.shape.logMemory)).map (memTupleK D.shape c 1) := by
   have hκ : (bndAt D hp s 1).κ = D.shape.logMemory := logMem_eq D s hs
   rw [rows_of D hp s c _ (memTupleK D.shape c 1) fun x hx ↦ ?_, hκ]
   have hx0 : x < 2 ^ (bndAt D hp s 1).κ := hx
-  unfold Heap.boundaryRow
+  unfold Pi1.Heap.boundaryRow
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk

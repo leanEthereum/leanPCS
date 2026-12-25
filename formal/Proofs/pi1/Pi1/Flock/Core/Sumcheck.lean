@@ -28,7 +28,7 @@ The rounds' encoding (the Rust's two scalars a round) is not here: a round is an
 degree at most `d` whose halves give the claim. Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 

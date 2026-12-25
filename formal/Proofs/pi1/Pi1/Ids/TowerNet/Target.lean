@@ -10,7 +10,7 @@ public import Base.Facts
 # The verifier's ring-switch target is the tower's: `targetE = towerTarget`
 
 The code link's `targetE slices map` (`Spec.Pi1.Tower.target` on `E`) adds the 64 leaves by the `XOR` network, then
-runs six levels; `UniStatement.Flock.towerTarget` (whose value `FlockSound.Uni.towerTarget_eq` gives,
+runs six levels; `Pi1.Rounds.towerTarget` (whose value `Pi1.Flock.Uni.towerTarget_eq` gives,
 `Σ_i x^i Φ(s_i)`) sums each leaf's slices directly.
 
 * **The leaves** (`leaves_eq`): `Spec.Pi1.Tower.leaves = towerLeaves` (the same decomposition over the tower: one by
@@ -23,7 +23,7 @@ runs six levels; `UniStatement.Flock.towerTarget` (whose value `FlockSound.Uni.t
 
 namespace Pi1.Ids.TowerNet
 
-open LeanVM.Parameters Spec.Pi1.Tower Pi1.Sound.Code FlockSound.Uni
+open LeanVM.Parameters Spec.Pi1.Tower Pi1.Sound.Code Pi1.Flock.Uni
 
 /-! ## Scalars -/
 
@@ -35,25 +35,25 @@ theorem squareNE_eq_sqn : ∀ (x : E) (k : ℕ), squareNE x k = UniStatement.sqn
   | _, 0 => rfl
   | x, k + 1 => squareNE_eq_sqn (x * x) k
 
-theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = UniStatement.Flock.conjugate c j :=
+theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = Pi1.Rounds.conjugate c j :=
   frob_eq_sqn c (2 ^ j)
 
-theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = UniStatement.Flock.intoSubfield UniStatement.gen j := by
-  unfold intoSubfield UniStatement.Flock.intoSubfield
+theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = Pi1.Rounds.intoSubfield UniStatement.gen j := by
+  unfold intoSubfield Pi1.Rounds.intoSubfield
   rw [UniSound.epow_eq_pow]
   rfl
 
-theorem theta_getD (j : ℕ) : theta.getD j 0 = UniStatement.Flock.towerTheta.getD j 0 := by
-  unfold theta UniStatement.Flock.towerTheta
+theorem theta_getD (j : ℕ) : theta.getD j 0 = Pi1.Rounds.towerTheta.getD j 0 := by
+  unfold theta Pi1.Rounds.towerTheta
   rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   simp only [Array.getElem?_map, Array.getElem?_range, List.getElem?_map]
   by_cases hj : j < 6
   · have h1 : j < stages := hj
-    have h2 : j < UniStatement.Flock.towerStages := hj
+    have h2 : j < Pi1.Rounds.towerStages := hj
     rw [List.getElem?_range h2]
     simp only [h1, ite_true, Option.map_some, Option.getD_some, intoSubfield_eq]
   · have h1 : ¬ j < stages := hj
-    have h2 : ¬ j < UniStatement.Flock.towerStages := hj
+    have h2 : ¬ j < Pi1.Rounds.towerStages := hj
     rw [List.getElem?_eq_none (by simpa using h2)]
     simp only [h1, ite_false, Option.map_none, Option.getD_none]
 
@@ -94,7 +94,7 @@ theorem splitLevel_toList (parts : Array E) (j : ℕ) :
   | cons c l ih => intro acc; rw [List.foldl_cons, ih]; simp
 
 theorem splitLevel_eq (parts : Array E) (j : ℕ) :
-    splitLevel parts j = leafSplit UniStatement.Flock.towerTheta j parts := by
+    splitLevel parts j = leafSplit Pi1.Rounds.towerTheta j parts := by
   have hl := splitLevel_toList parts j
   have hsz : (splitLevel parts j).size = 2 * parts.size := by
     rw [← Array.length_toList, hl, length_flatMap_pair, Array.length_toList]
@@ -104,7 +104,7 @@ theorem splitLevel_eq (parts : Array E) (j : ℕ) :
     toList_getD]
   simp only [splitFirst, splitSecond, theta_getD, conjugate_eq_flock]
 
-theorem leaves_eq : leaves = UniStatement.Flock.towerLeaves := by
+theorem leaves_eq : leaves = Pi1.Rounds.towerLeaves := by
   rw [towerLeaves_eq, kBits_eq, towerStages_eq]
   unfold leaves leavesModel leafMark leafParts
   have hk : Spec.Pi1.Tower.kBits = 64 := rfl
@@ -160,7 +160,7 @@ theorem leaves_size : leaves.size = 64 := by
 /-- **The network's sums are `towerTarget`'s leaf nodes.** -/
 theorem nodes_eq (s : List E) (hs : s.length = 64) :
     xorNetwork.2.toList.map (fun sum ↦ sum.foldl (fun acc v ↦ acc + (netVals s.toArray xorNetwork.1)[v]!) 0) =
-      (leafNodes 64 UniStatement.Flock.towerLeaves s).toList := by
+      (leafNodes 64 Pi1.Rounds.towerLeaves s).toList := by
   have h := netInv_xorNetwork
   have hss : s.toArray.size = Spec.Pi1.Tower.kBits := by rw [List.size_toArray, hs]; rfl
   have hsz : (netVals s.toArray xorNetwork.1).size = Spec.Pi1.Tower.kBits + xorNetwork.1.size := by
@@ -199,15 +199,15 @@ theorem targetPairsE_eq (t f : E) (j : ℕ) : ∀ (l : List E), targetPairsE t f
     congr 1
 
 theorem toList_targetLevel (map : List E) (nodes : Array E) (j : ℕ) :
-    (FlockSound.Uni.targetLevel UniStatement.Flock.towerTheta map nodes j).toList =
+    (Pi1.Flock.Uni.targetLevel Pi1.Rounds.towerTheta map nodes j).toList =
       lvl (theta.getD j 0) (map.getD j 0) j nodes.toList := by
-  unfold FlockSound.Uni.targetLevel lvl
+  unfold Pi1.Flock.Uni.targetLevel lvl
   refine List.ext_getElem (by simp) fun q h1 h2 ↦ ?_
   simp only [Array.toList_ofFn, List.getElem_ofFn, List.getElem_map, List.getElem_range, toList_getD, theta_getD]
 
 theorem levels_eq (map : List E) : ∀ (js : List ℕ) (nodes : Array E),
     (js.foldl (fun n j ↦ targetLevelE n j (map.getD j 0)) nodes.toList) =
-      (js.foldl (FlockSound.Uni.targetLevel UniStatement.Flock.towerTheta map) nodes).toList
+      (js.foldl (Pi1.Flock.Uni.targetLevel Pi1.Rounds.towerTheta map) nodes).toList
   | [], _ => rfl
   | j :: js, nodes => by
     rw [List.foldl_cons, List.foldl_cons, ← levels_eq map js, toList_targetLevel]
@@ -235,7 +235,7 @@ theorem zip_range_six (map : List E) (hm : map.length = 6) :
 
 /-- **The verifier's target is the tower's**, at 64 slices and a map of 6. -/
 theorem targetE_eq (s map : List E) (hs : s.length = 64) (hm : map.length = 6) :
-    targetE s map = UniStatement.Flock.towerTarget s map := by
+    targetE s map = Pi1.Rounds.towerTarget s map := by
   rw [targetE_unfold, towerTarget_eq_model, kBits_eq, towerStages_eq, zip_range_six map hm, List.foldl_map,
     nodes_eq s hs]
   simp only [targetModel]

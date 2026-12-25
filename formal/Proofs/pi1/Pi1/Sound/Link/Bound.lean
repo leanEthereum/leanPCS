@@ -18,7 +18,7 @@ lost at the start and won at the end (`always_reach`), through the verifier's tr
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 
@@ -75,7 +75,7 @@ theorem drop_label {iv pi : Bytes} (h : pi.length = 32) : labelOf (name ++ iv ++
   rw [List.length_append, h, Nat.add_sub_cancel, List.drop_left]
 
 /-- `doneOf`'s entries: each round's message read off its chunk, and its draw's challenges. -/
-theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List (Bytes × SpSt))
+theorem getElem_doneOf (L : Layout) (rounds : List Pi1.Rounds.RoundSpec) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) (k : ℕ) (hk : k < (doneOf L [] rounds xs).length) :
     (doneOf L [] rounds xs)[k] =
       (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
@@ -86,7 +86,7 @@ theorem getElem_doneOf (L : Layout) (rounds : List Compose.RoundSpec) (xs : List
 
 /-- **A traced transcript is its chunks parsed**: round `k`'s message is its chunk parsed, the chunk of the layout's
 length, its challenges a draw of the layout's. -/
-theorem doneOf_parsed (L : Layout) (rounds : List Compose.RoundSpec) (xs : List (Bytes × SpSt)) (stream : Bytes)
+theorem doneOf_parsed (L : Layout) (rounds : List Pi1.Rounds.RoundSpec) (xs : List (Bytes × SpSt)) (stream : Bytes)
     (hxl : xs.length = rounds.length) (hch : xs.map (fun p ↦ p.1.drop 32) = chunksFrom L 0 rounds stream)
     (hchl : ∀ k (hk : k < xs.length),
       (xs[k].1.drop 32).length = L.roundBytes (0 + k) (rounds.getD k ⟨false, 0, 0⟩)) :
