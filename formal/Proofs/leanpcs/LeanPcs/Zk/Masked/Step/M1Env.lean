@@ -101,11 +101,9 @@ theorem logs_env (x : OracleComp ESpec α) : Logs (lazyOps.env x) fun _ _ ↦ Tr
 
 /-! ## The computations that append queries of `H` only, a monad -/
 
-variable (L) in
 /-- The tree hash, among the computations that append queries of `H` only. -/
 def hashH (data : Bytes) : HashComp Digest320 := ⟨lazyOps.hash data, hashOnly_hash data⟩
 
-variable (L) in
 /-- The permutation, among the computations that append queries of `H` only. -/
 def permH (x : KeccakState) : HashComp KeccakState := ⟨lazyOps.perm x, hashOnly_perm x⟩
 
@@ -113,50 +111,50 @@ def permH (x : KeccakState) : HashComp KeccakState := ⟨lazyOps.perm x, hashOnl
 theorem hashOnly_absorb (sp : Sponge) (x : E) (t : Nat) :
     HashOnly (absorb lazyOps.perm sp x t) :=
   HashComp.hashOnly _ (absorb_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp x t)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp x t)
 
 /-- Squeezing appends queries of `H` only. -/
 theorem hashOnly_squeeze (sp : Sponge) : HashOnly (squeeze lazyOps.perm sp) :=
   HashComp.hashOnly _ (squeeze_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp)
 
 /-- Absorbing a nonce appends queries of `H` only. -/
 theorem hashOnly_absorbNonce (sp : Sponge) (x : E) : HashOnly (absorbNonce lazyOps.perm sp x) :=
   HashComp.hashOnly _ (absorbNonce_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp x)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp x)
 
 /-- The nonce search appends queries of `H` only. -/
 theorem hashOnly_findNonceBelow (bits : Nat) (sp : Sponge) (fuel : Nat) :
     HashOnly (findNonceBelow lazyOps.perm bits sp fuel) :=
   HashComp.hashOnly _ (findNonceBelow_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) bits sp fuel)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH bits sp fuel)
 
 theorem hashOnly_levelsH (k : Nat) (level : Array Digest320) :
     HashOnly (levelsH lazyOps.hash k level) :=
   HashComp.hashOnly _ (levelsH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) k level)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH k level)
 
 /-- Building a tree appends queries of `H` only. -/
 theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
     HashOnly (buildTreeH lazyOps.hash height word) :=
   HashComp.hashOnly _ (buildTreeH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) height word)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
 
 theorem hashOnly_oodPointWith (shape : Shape) (root : Digest320) :
     HashOnly (oodPointWith lazyOps.perm shape root) :=
   HashComp.hashOnly _ (oodPointWith_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) shape root)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape root)
 
 theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) : HashOnly (claimSeedWith lazyOps.perm shape commitment claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) shape commitment claim)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape commitment claim)
 
 theorem hashOnly_verifyFoldsH (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     HashOnly (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
   HashComp.hashOnly _ (verifyFoldsH_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) (permH L) shape commitment claim proof)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH permH shape commitment claim proof)
 
 theorem hashOnly_plantLevels (height : Nat) : HashOnly (plantLevels lazyOps height) := by
   unfold plantLevels

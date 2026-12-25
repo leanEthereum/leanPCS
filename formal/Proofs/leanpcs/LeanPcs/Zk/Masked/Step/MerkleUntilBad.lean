@@ -80,20 +80,20 @@ theorem merkleLazy_untilBad [ZkLayoutFacts L] : MerkleUntilBad L := by
   intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
   set R := realGameE env with hR
-  set L := lazyWorldWith lazyOps false (realPick L) env with hL
+  set Lz := lazyWorldWith lazyOps false (realPick L) env with hL
   have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runS R σ₀ ∅ := by
     simp [romWorldE, runRom, runS, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld false (realPick L) env = (fun z ↦ z.1.1) <$> runS L σ₀ ∅ := by
+  have hhyb : lazyWorld false (realPick L) env = (fun z ↦ z.1.1) <$> runS Lz σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runS, StateT.run'_eq, hσ₀, hL]
   have hlog : lazyWorldLogged env =
-      (fun w ↦ (w.1.1, w.2.2)) <$> runL L σ₀ (∅, []) := by
+      (fun w ↦ (w.1.1, w.2.2)) <$> runL Lz σ₀ (∅, []) := by
     simp [lazyWorldLogged, lazyGame, runL, StateT.run'_eq, hσ₀, hL]
-  have hcoupled : RelTriple (runS R σ₀ ∅) (runL L σ₀ (∅, []))
+  have hcoupled : RelTriple (runS R σ₀ ∅) (runL Lz σ₀ (∅, []))
       fun z w ↦ BadX [] w.2.2 ∨ (z.1.2 = w.1.2 ∧ z.1.1 = w.1.1) :=
     Coupled.game env σ₀ ∅ (∅, []) cacheRel_empty
-  have herase : Pr{let z ← runS L σ₀ ∅}[z.1.1 = true] =
-      Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true] := by
-    have h := relTriple_runS_runL L σ₀ (∅, [])
+  have herase : Pr{let z ← runS Lz σ₀ ∅}[z.1.1 = true] =
+      Pr{let w ← runL Lz σ₀ (∅, [])}[w.1.1 = true] := by
+    have h := relTriple_runS_runL Lz σ₀ (∅, [])
     refine le_antisymm (prEvent_le_of_relTriple h fun z w hzw hz ↦ by rw [← hzw.1]; exact hz)
       (prEvent_le_of_relTriple (relTriple_symm h) fun w z hzw hw ↦ by rw [hzw.1]; exact hw)
   rw [hrom, hhyb, hlog]
@@ -101,17 +101,17 @@ theorem merkleLazy_untilBad [ZkLayoutFacts L] : MerkleUntilBad L := by
   rw [herase]
   constructor
   · calc Pr{let z ← runS R σ₀ ∅}[z.1.1 = true]
-        ≤ Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true ∨ (M1 w.2.2 ∨ M2 w.2.2)] :=
+        ≤ Pr{let w ← runL Lz σ₀ (∅, [])}[w.1.1 = true ∨ (M1 w.2.2 ∨ M2 w.2.2)] :=
           prEvent_le_of_relTriple hcoupled fun z w h hz ↦ by
             rcases h with hb | ⟨-, h⟩
             · exact Or.inr ((badX_nil _).mp hb)
             · exact Or.inl (h ▸ hz)
       _ ≤ _ := prEvent_or_le _ _ _
-  · calc Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true]
-        ≤ Pr{let w ← runL L σ₀ (∅, [])}[M1 w.2.2 ∨ M2 w.2.2] +
-            Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true ∧ ¬ (M1 w.2.2 ∨ M2 w.2.2)] :=
+  · calc Pr{let w ← runL Lz σ₀ (∅, [])}[w.1.1 = true]
+        ≤ Pr{let w ← runL Lz σ₀ (∅, [])}[M1 w.2.2 ∨ M2 w.2.2] +
+            Pr{let w ← runL Lz σ₀ (∅, [])}[w.1.1 = true ∧ ¬ (M1 w.2.2 ∨ M2 w.2.2)] :=
           prEvent_le_prEvent_add_prEvent_and_not _ _ _
-      _ ≤ Pr{let w ← runL L σ₀ (∅, [])}[M1 w.2.2 ∨ M2 w.2.2] +
+      _ ≤ Pr{let w ← runL Lz σ₀ (∅, [])}[M1 w.2.2 ∨ M2 w.2.2] +
             Pr{let z ← runS R σ₀ ∅}[z.1.1 = true] := by
           gcongr
           refine prEvent_le_of_relTriple (relTriple_symm hcoupled) fun w z h hw ↦ ?_
