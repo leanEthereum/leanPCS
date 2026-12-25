@@ -470,8 +470,8 @@ theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F
   · rename_i chunks hch
     generalize hbf : chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨hsz, hfl⟩, hmb⟩, hfr⟩, hel⟩, _⟩ := h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h
+    obtain ⟨hsz, hfl, hmb, hfr, hel, _⟩ := h
     have hmb' : ∀ j < bits.length, mbitOk c F tr cr (cr.message.getD j .zero) (bits.getD j default) = true := by
       intro j hj
       have := hmb (bits[j], j) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hj]))

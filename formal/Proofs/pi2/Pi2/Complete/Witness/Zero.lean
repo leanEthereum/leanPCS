@@ -89,8 +89,8 @@ theorem claimOk_free {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array
   · rename_i chunks _
     generalize chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨-, hfl⟩, -⟩, hfr⟩, -⟩, -⟩ := h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h
+    obtain ⟨-, hfl, -, hfr, -, -⟩ := h
     intro fe hfe
     obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hfe
     have hz : k < (cr.free.zip frees).length := by rw [List.length_zip, ← hfl, Nat.min_self]; exact hk

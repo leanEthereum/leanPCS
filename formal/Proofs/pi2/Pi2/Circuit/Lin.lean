@@ -185,8 +185,8 @@ theorem sqPoly_eval (r : Nat) (hr : r < 255) (f : Nat → K) : (sqPoly r).eval f
 theorem isBit_sq (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} (h : isBit c F u = true)
     (hW : width c ≤ 255) : F.val c w u * F.val c w u = F.val c w u := by
   unfold isBit at h
-  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨hu, hp⟩, hps⟩, hk⟩, hf⟩ := h
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, beq_iff_eq, and_assoc] at h
+  obtain ⟨hu, hp, hps, hk, hf⟩ := h
   split at hf
   · rename_i P hP
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
