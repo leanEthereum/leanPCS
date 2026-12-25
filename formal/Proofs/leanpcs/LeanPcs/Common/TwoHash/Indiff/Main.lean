@@ -805,140 +805,135 @@ theorem hiddenEdge_back {cs : CState Dg E C Msg} {vs' : VState Dg E C Msg}
   obtain rfl := svC_eq_of_le hc ht₀ ht
   exact ⟨γ, G, t₀, w₀, hδ0, ht₀, hw₀, rfl⟩
 
-/-- **Fresh rooted node.** -/
-theorem inv_fwd_rooted {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
-    (hI : Inv P iv cs c) {x s v : SpState Dg E C} {β : List (Dg × E)}
-    (hy : forwardLookup cs.sim.edges x = none) (hch : chainOf cs.sim.chains x = some (s, β))
-    (hv : (v, c') ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
-      (val P (β ++ [blockTo s x]))).run c)) :
-    Inv P iv (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
-      (v, β ++ [blockTo s x]) :: cs.sim.chains⟩, some (β ++ [blockTo s x], v))).2 c' := by
-  obtain ⟨hS, hcond⟩ := hI
-  obtain ⟨hsβ, hsx⟩ := chainOf_some hch
-  set B := blockTo s x with hB
-  have hxB : absorb s B = x := absorb_blockTo hsx
-  obtain ⟨hcc, hvv, -⟩ := val_support P (β ++ [B]) c hv
-  simp only at hcc hvv
+/-- After a fresh rooted node, the bookkeeping facts hold with its new edge and chain. -/
+theorem struct_fwd_rooted {cs cs' : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
+    (hS : Struct P iv cs c) (hcc : c ≤ c') {x s v : SpState Dg E C} {β : List (Dg × E)}
+    {B : Dg × E} (hsβ : (s, β) ∈ cs.sim.chains) (hxB : absorb s B = x)
+    (hvv : valC P c' (β ++ [B]) = some v)
+    (hsim : cs'.sim = ⟨(x, v) :: cs.sim.edges, (v, β ++ [B]) :: cs.sim.chains⟩)
+    (hhashed : cs'.hashed = cs.hashed) : Struct P iv cs' c' := by
+  obtain ⟨all, sim, hashed, diff, bad⟩ := cs'
+  dsimp only at hsim hhashed
+  subst hsim hhashed
+  have hne : β ++ [B] ≠ [] := by simp
+  refine ⟨List.mem_cons_of_mem _ hS.root, fun p hp ↦ ?_, fun p hp hpne ↦ ?_,
+    fun δ hδ ↦ ?_⟩
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · simpa [svC, hne] using hvv
+    · exact svC_mono hcc (hS.chainVal p hp)
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨(s, β), List.mem_cons_of_mem _ hsβ, B, rfl, by
+        rw [hxB]; exact List.mem_cons_self⟩
+    · obtain ⟨q, hq, B', h1, h2⟩ := hS.chainEdge p hp hpne
+      exact ⟨q, List.mem_cons_of_mem _ hq, B', h1, List.mem_cons_of_mem _ h2⟩
+  · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.mp (hS.hCached δ hδ)
+    rw [valC_mono P hcc hw]; simp
+
+/-- No hidden collision after a step that makes one path `δ` visible, with its value's capacity,
+means none before. -/
+theorem not_ec_of_reveal {cs : CState Dg E C Msg} {vs' : VState Dg E C Msg}
+    {c c' : ACache Msg Dg E C} (hcc : c ≤ c') {v : SpState Dg E C} {δ : List (Dg × E)}
+    (hvv : valC P c' δ = some v) (hv : v.2 ∉ knownC iv cs.sim)
+    (hvK' : v.2 ∈ knownC iv vs'.1) (hK' : ∀ k, k ∈ knownC iv cs.sim → k ∈ knownC iv vs'.1)
+    (hHid' : ∀ γ, Hidden P vs' γ ↔ Hidden P cs.vis γ ∧ γ ≠ δ) (hEC' : ¬ EC P iv vs' c') :
+    ¬ EC P iv cs.vis c := by
+  rintro ⟨β₀, v₀, hβ₀, hv₀, h⟩
+  have hv₀' := valC_mono P hcc hv₀
+  by_cases h0 : β₀ = δ
+  · subst h0
+    obtain rfl := valC_eq_of_le hcc hv₀ hvv
+    rcases h with h | ⟨γ, w, hγ, hγne, hw, hwv⟩
+    · exact hv h
+    · refine hEC' ⟨γ, w, (hHid' γ).mpr ⟨hγ, hγne⟩, valC_mono P hcc hw, Or.inl ?_⟩
+      rw [hwv]; exact hvK'
+  · refine hEC' ⟨β₀, v₀, (hHid' β₀).mpr ⟨hβ₀, h0⟩, hv₀', ?_⟩
+    rcases h with h | ⟨γ, w, hγ, hγne, hw, hwv⟩
+    · exact Or.inl (hK' _ h)
+    · by_cases hγ0 : γ = δ
+      · subst hγ0
+        obtain rfl := valC_eq_of_le hcc hw hvv
+        exact Or.inl (hwv ▸ hvK')
+      · exact Or.inr ⟨γ, w, (hHid' γ).mpr ⟨hγ, hγ0⟩, hγne, valC_mono P hcc hw, hwv⟩
+
+/-- A hidden edge out of a rooted node `x = absorb s B` runs along the node's own path. -/
+theorem hidden_of_hiddenEdge_rooted {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
+    (hS : Struct P iv cs c) (hV : VisCons cs.sim) (hEC : ¬ EC P iv cs.vis c)
+    {x s : SpState Dg E C} {β : List (Dg × E)} {B : Dg × E} (hsβ : (s, β) ∈ cs.sim.chains)
+    (hsx : s.2 = x.2) (hxB : absorb s B = x) {w : SpState Dg E C}
+    (he : HiddenEdge P iv cs.vis c (x, w)) : Hidden P cs.vis (β ++ [B]) := by
+  obtain ⟨γ, G, t, w', hδ, ht, hw, hxe⟩ := he
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨hxe, rfl⟩ := hxe
+  obtain ⟨t₀, ht₀⟩ := svC_known hS (knownPath_init hS (Or.inr hδ))
+  rw [ht] at ht₀
+  obtain rfl := Option.some.inj ht₀
+  have htx : t.2 = x.2 := by rw [hxe]; rfl
+  have := sv_cap_inj hS hV hEC (knownPath_init hS (Or.inr hδ)) (Or.inl (List.mem_map.mpr
+    ⟨_, hsβ, rfl⟩)) ht (hS.chainVal _ hsβ) (by simp only; rw [htx, hsx])
+  subst this
+  have hts : t = s := Option.some.inj (ht.symm.trans (hS.chainVal _ hsβ))
+  have hGB : absorb s G = absorb s B := by rw [hxB, ← hts]; exact hxe.symm
+  rw [absorb_injective s hGB] at hδ
+  exact hδ
+
+/-- After a fresh rooted node `x` with value `v`, the hidden edges are those before but
+`(x, v)`. -/
+theorem hiddenEdge_fwd_rooted {cs : CState Dg E C Msg} {vs' : VState Dg E C Msg}
+    {c c' : ACache Msg Dg E C} (hS : Struct P iv cs c) (hV : VisCons cs.sim)
+    (hEC : ¬ EC P iv cs.vis c) (hcc : c ≤ c') {x s v : SpState Dg E C} {β : List (Dg × E)}
+    {B : Dg × E} (hsβ : (s, β) ∈ cs.sim.chains) (hsx : s.2 = x.2) (hxB : absorb s B = x)
+    (hvv : valC P c' (β ++ [B]) = some v)
+    (hHid' : ∀ δ, Hidden P vs' δ ↔ Hidden P cs.vis δ ∧ δ ≠ β ++ [B])
+    (e : SpState Dg E C × SpState Dg E C) :
+    HiddenEdge P iv vs' c' e ↔ HiddenEdge P iv cs.vis c e ∧ e ≠ (x, v) := by
+  constructor
+  · intro he
+    refine ⟨hiddenEdge_back hS hcc (fun δ hδ ↦ ((hHid' δ).mp hδ).1) he, ?_⟩
+    rintro rfl
+    obtain ⟨γ, G, t, w, hδ, ht, hw, hxe⟩ := he
+    simp only [Prod.mk.injEq] at hxe
+    obtain ⟨hxe, rfl⟩ := hxe
+    have hδ0 := (hHid' _).mp hδ
+    obtain ⟨t₀, ht₀⟩ := svC_known hS (knownPath_init hS (Or.inr hδ0.1))
+    obtain rfl := svC_eq_of_le hcc ht₀ ht
+    have hk : KnownPath P cs (γ ++ [G]) := Or.inr hδ0.1
+    have htx : t₀.2 = x.2 := by rw [hxe]; rfl
+    have := sv_cap_inj hS hV hEC (knownPath_init hS hk) (Or.inl (List.mem_map.mpr
+      ⟨_, hsβ, rfl⟩)) ht₀ (hS.chainVal _ hsβ) (by simp only; rw [htx, hsx])
+    subst this
+    rw [hS.chainVal _ hsβ] at ht₀
+    obtain rfl := Option.some.inj ht₀
+    obtain rfl := absorb_injective s (hxe.symm.trans hxB.symm)
+    exact hδ0.2 rfl
+  · rintro ⟨he, hne'⟩
+    obtain ⟨γ, G, t, w, hδ, ht, hw, rfl⟩ := he
+    refine ⟨γ, G, t, w, (hHid' _).mpr ⟨hδ, ?_⟩, svC_mono hcc ht, valC_mono P hcc hw, rfl⟩
+    intro hδB
+    obtain ⟨rfl, hGB⟩ := List.append_inj' hδB rfl
+    obtain rfl : G = B := List.singleton_inj.mp hGB
+    rw [hS.chainVal _ hsβ] at ht
+    obtain rfl := Option.some.inj ht
+    obtain rfl := valC_eq_of_le hcc hw hvv
+    exact hne' (by rw [hxB])
+
+/-- **Fresh rooted node**, the agreement facts: the full view records the node's edge, unless the
+node's path is hidden and the full view holds the edge already. -/
+theorem cons_fwd_rooted {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
+    (hS : Struct P iv cs c) (hC : Cons P iv cs c) (hEC : ¬ EC P iv cs.vis c) (hcc : c ≤ c')
+    {x s v : SpState Dg E C} {β : List (Dg × E)} {B : Dg × E}
+    (hy : forwardLookup cs.sim.edges x = none) (hsβ : (s, β) ∈ cs.sim.chains)
+    (hxB : absorb s B = x) (hvv : valC P c' (β ++ [B]) = some v)
+    (hnotV : β ++ [B] ∉ vPaths cs.sim)
+    (hxv : ∀ w, HiddenEdge P iv cs.vis c (x, w) → Hidden P cs.vis (β ++ [B]))
+    (hvis : VisCons ⟨(x, v) :: cs.sim.edges, (v, β ++ [B]) :: cs.sim.chains⟩)
+    (hHE : ∀ e, HiddenEdge P iv (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
+      (v, β ++ [B]) :: cs.sim.chains⟩, some (β ++ [B], v))).2.vis c' e ↔
+      HiddenEdge P iv cs.vis c e ∧ e ≠ (x, v)) :
+    Cons P iv (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
+      (v, β ++ [B]) :: cs.sim.chains⟩, some (β ++ [B], v))).2 c' := by
   set cs' := (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
     (v, β ++ [B]) :: cs.sim.chains⟩, some (β ++ [B], v))).2 with hcs'
   have hsim : cs'.sim = ⟨(x, v) :: cs.sim.edges, (v, β ++ [B]) :: cs.sim.chains⟩ := rfl
-  have hhashed : cs'.hashed = cs.hashed := rfl
-  have hvP : vPaths cs'.sim = (β ++ [B]) :: vPaths cs.sim := rfl
-  have hne : β ++ [B] ≠ [] := by simp
-  have hS' : Struct P iv cs' c' := by
-    refine ⟨List.mem_cons_of_mem _ hS.root, fun p hp ↦ ?_, fun p hp hpne ↦ ?_,
-      fun δ hδ ↦ ?_⟩
-    · rcases List.mem_cons.mp hp with rfl | hp
-      · simpa [svC, hne] using hvv
-      · exact svC_mono hcc (hS.chainVal p hp)
-    · rcases List.mem_cons.mp hp with rfl | hp
-      · exact ⟨(s, β), List.mem_cons_of_mem _ hsβ, B, rfl, by
-          rw [hxB]; exact List.mem_cons_self⟩
-      · obtain ⟨q, hq, B', h1, h2⟩ := hS.chainEdge p hp hpne
-        exact ⟨q, List.mem_cons_of_mem _ hq, B', h1, List.mem_cons_of_mem _ h2⟩
-    · obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.mp (hS.hCached δ hδ)
-      rw [valC_mono P hcc hw]; simp
-  refine ⟨hS', fun hbad hEC' ↦ ?_⟩
-  have hbad0 : cs.bad = false ∧ v.2 ∉ knownC iv cs.sim := by
-    simpa [hcs', fwdOut, hy] using hbad
-  have hvK' : v.2 ∈ knownC iv cs'.sim :=
-    (mem_knownC_cons iv).mpr (Or.inr (Or.inr rfl))
-  have hK' : ∀ k, k ∈ knownC iv cs.sim → k ∈ knownC iv cs'.sim := fun k hk ↦
-    (mem_knownC_cons iv).mpr (Or.inl hk)
-  have hHid' : ∀ δ, Hidden P cs'.vis δ ↔ Hidden P cs.vis δ ∧ δ ≠ β ++ [B] := by
-    intro δ
-    simp only [Hidden, CState.vis, hhashed, hvP, List.mem_cons, not_or]
-    tauto
-  have hEC : ¬ EC P iv cs.vis c := by
-    rintro ⟨β₀, v₀, hβ₀, hv₀, h⟩
-    have hv₀' := valC_mono P hcc hv₀
-    by_cases h0 : β₀ = β ++ [B]
-    · subst h0
-      obtain rfl := valC_eq_of_le hcc hv₀ hvv
-      rcases h with h | ⟨γ, w, hγ, hγne, hw, hwv⟩
-      · exact hbad0.2 h
-      · refine hEC' ⟨γ, w, (hHid' γ).mpr ⟨hγ, hγne⟩, valC_mono P hcc hw, Or.inl ?_⟩
-        rw [hwv]; exact hvK'
-    · refine hEC' ⟨β₀, v₀, (hHid' β₀).mpr ⟨hβ₀, h0⟩, hv₀', ?_⟩
-      rcases h with h | ⟨γ, w, hγ, hγne, hw, hwv⟩
-      · exact Or.inl (hK' _ h)
-      · by_cases hγ0 : γ = β ++ [B]
-        · subst hγ0
-          obtain rfl := valC_eq_of_le hcc hw hvv
-          exact Or.inl (hwv ▸ hvK')
-        · exact Or.inr ⟨γ, w, (hHid' γ).mpr ⟨hγ, hγ0⟩, hγne, valC_mono P hcc hw, hwv⟩
-  have hC := hcond hbad0.1 hEC
-  have hnotV : β ++ [B] ∉ vPaths cs.sim := by
-    intro h
-    obtain ⟨v₀, hv₀⟩ := exists_chain_of_mem_vPaths h
-    obtain ⟨q, hq, B', h1, h2⟩ := hS.chainEdge _ hv₀ hne
-    obtain ⟨h3, h4⟩ := List.append_inj' h1 rfl
-    obtain rfl : B = B' := List.singleton_inj.mp h4
-    have := chain_eq_of_path hS hC.vis hq hsβ h3.symm
-    subst this
-    exact (fwdLookup_eq_none_iff.mp hy) (List.mem_map.mpr ⟨_, h2, by simp [hxB]⟩)
-  have hcap : ∀ p ∈ cs.sim.chains, p.1.2 ∈ knownC iv cs.sim := fun p hp ↦
-    chain_cap_mem_knownC P iv hS hp
-  have hvis : VisCons cs'.sim :=
-    visCons_cons hC.vis (fwdLookup_eq_none_iff.mp hy)
-      (fun h ↦ by
-        obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
-        exact hbad0.2 (snd_mem_knownC iv he))
-      (Or.inr ⟨β ++ [B], rfl, fun h ↦ by
-        obtain ⟨p, hp, hpv⟩ := List.mem_map.mp h
-        exact hbad0.2 (hpv ▸ hcap p hp)⟩)
-      (Or.inl ⟨s, β, B, List.mem_cons_of_mem _ hsβ, List.mem_cons_self, hxB.symm⟩)
-      (fun e he p hp hpo ↦ by
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact fun h ↦ hbad0.2 (h ▸ fst_mem_knownC iv he)
-        · exact absurd hp hpo)
-  have hHE : ∀ e, HiddenEdge P iv cs'.vis c' e ↔
-      HiddenEdge P iv cs.vis c e ∧ e ≠ (x, v) := by
-    intro e
-    constructor
-    · intro he
-      refine ⟨hiddenEdge_back hS hcc (fun δ hδ ↦ ((hHid' δ).mp hδ).1) he, ?_⟩
-      rintro rfl
-      obtain ⟨γ, G, t, w, hδ, ht, hw, hxe⟩ := he
-      simp only [Prod.mk.injEq] at hxe
-      obtain ⟨hxe, rfl⟩ := hxe
-      have hδ0 := (hHid' _).mp hδ
-      obtain ⟨t₀, ht₀⟩ := svC_known hS (knownPath_init hS (Or.inr hδ0.1))
-      obtain rfl := svC_eq_of_le hcc ht₀ ht
-      have hk : KnownPath P cs (γ ++ [G]) := Or.inr hδ0.1
-      have htx : t₀.2 = x.2 := by rw [hxe]; rfl
-      have := sv_cap_inj hS hC.vis hEC (knownPath_init hS hk) (Or.inl (List.mem_map.mpr
-        ⟨_, hsβ, rfl⟩)) ht₀ (hS.chainVal _ hsβ) (by simp only; rw [htx, hsx])
-      subst this
-      rw [hS.chainVal _ hsβ] at ht₀
-      obtain rfl := Option.some.inj ht₀
-      obtain rfl := absorb_injective s (hxe.symm.trans hxB.symm)
-      exact hδ0.2 rfl
-    · rintro ⟨he, hne'⟩
-      obtain ⟨γ, G, t, w, hδ, ht, hw, rfl⟩ := he
-      refine ⟨γ, G, t, w, (hHid' _).mpr ⟨hδ, ?_⟩, svC_mono hcc ht, valC_mono P hcc hw, rfl⟩
-      intro hδB
-      obtain ⟨rfl, hGB⟩ := List.append_inj' hδB rfl
-      obtain rfl : G = B := List.singleton_inj.mp hGB
-      rw [hS.chainVal _ hsβ] at ht
-      obtain rfl := Option.some.inj ht
-      obtain rfl := valC_eq_of_le hcc hw hvv
-      exact hne' (by rw [hxB])
-  have hxv_eq : ∀ w, HiddenEdge P iv cs.vis c (x, w) → Hidden P cs.vis (β ++ [B]) := by
-    rintro w ⟨γ, G, t, w', hδ, ht, hw, hxe⟩
-    simp only [Prod.mk.injEq] at hxe
-    obtain ⟨hxe, rfl⟩ := hxe
-    obtain ⟨t₀, ht₀⟩ := svC_known hS (knownPath_init hS (Or.inr hδ))
-    rw [ht] at ht₀
-    obtain rfl := Option.some.inj ht₀
-    have htx : t.2 = x.2 := by rw [hxe]; rfl
-    have := sv_cap_inj hS hC.vis hEC (knownPath_init hS (Or.inr hδ)) (Or.inl (List.mem_map.mpr
-      ⟨_, hsβ, rfl⟩)) ht (hS.chainVal _ hsβ) (by simp only; rw [htx, hsx])
-    subst this
-    have hts : t = s := Option.some.inj (ht.symm.trans (hS.chainVal _ hsβ))
-    have hGB : absorb s G = absorb s B := by rw [hxB, ← hts]; exact hxe.symm
-    rw [absorb_injective s hGB] at hδ
-    exact hδ
   by_cases hH : β ++ [B] ∈ hPaths P cs.hashed
   · -- the distinguisher reaches a node of a hashed path: the full view already holds it
     have hHB : Hidden P cs.vis (β ++ [B]) := ⟨hH, hnotV⟩
@@ -967,7 +962,7 @@ theorem inv_fwd_rooted {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
     have hnoG : ∀ y, ¬ GEdge P iv cs c (x, y) := by
       rintro y (h | h)
       · exact (fwdLookup_eq_none_iff.mp hy) (List.mem_map.mpr ⟨(x, y), h, rfl⟩)
-      · exact hH (hxv_eq y h).1
+      · exact hH (hxv y h).1
     have hA := fwdLookup_all_none hC hnoG
     have hU : usedPath P cs.sim.chains cs.hashed (β ++ [B]) = false := by
       simp only [usedPath, Bool.or_eq_false_iff, decide_eq_false_iff_not, List.any_eq_false]
@@ -985,12 +980,70 @@ theorem inv_fwd_rooted {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
         · exact Or.inl (Or.inl rfl)
         · rcases h with h | h
           · exact Or.inl (Or.inr h)
-          · exact Or.inr ⟨h, fun hex ↦ hH (hxv_eq v (hex ▸ h)).1⟩
+          · exact Or.inr ⟨h, fun hex ↦ hH (hxv v (hex ▸ h)).1⟩
       · rintro ((rfl | h) | ⟨h, -⟩)
         · exact Or.inl rfl
         · exact Or.inr (Or.inl h)
         · exact Or.inr (Or.inr h)
     · simp [hcs', fwdOut, hA, hU, hC.noDiff]
+
+/-- **Fresh rooted node.** -/
+theorem inv_fwd_rooted {cs : CState Dg E C Msg} {c c' : ACache Msg Dg E C}
+    (hI : Inv P iv cs c) {x s v : SpState Dg E C} {β : List (Dg × E)}
+    (hy : forwardLookup cs.sim.edges x = none) (hch : chainOf cs.sim.chains x = some (s, β))
+    (hv : (v, c') ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
+      (val P (β ++ [blockTo s x]))).run c)) :
+    Inv P iv (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
+      (v, β ++ [blockTo s x]) :: cs.sim.chains⟩, some (β ++ [blockTo s x], v))).2 c' := by
+  obtain ⟨hS, hcond⟩ := hI
+  obtain ⟨hsβ, hsx⟩ := chainOf_some hch
+  set B := blockTo s x with hB
+  have hxB : absorb s B = x := absorb_blockTo hsx
+  obtain ⟨hcc, hvv, -⟩ := val_support P (β ++ [B]) c hv
+  simp only at hcc hvv
+  set cs' := (fwdOut P iv cs x u (v, ⟨(x, v) :: cs.sim.edges,
+    (v, β ++ [B]) :: cs.sim.chains⟩, some (β ++ [B], v))).2 with hcs'
+  have hhashed : cs'.hashed = cs.hashed := rfl
+  have hvP : vPaths cs'.sim = (β ++ [B]) :: vPaths cs.sim := rfl
+  have hne : β ++ [B] ≠ [] := by simp
+  refine ⟨struct_fwd_rooted hS hcc hsβ hxB hvv rfl rfl, fun hbad hEC' ↦ ?_⟩
+  have hbad0 : cs.bad = false ∧ v.2 ∉ knownC iv cs.sim := by
+    simpa [hcs', fwdOut, hy] using hbad
+  have hHid' : ∀ δ, Hidden P cs'.vis δ ↔ Hidden P cs.vis δ ∧ δ ≠ β ++ [B] := by
+    intro δ
+    simp only [Hidden, CState.vis, hhashed, hvP, List.mem_cons, not_or]
+    tauto
+  have hEC : ¬ EC P iv cs.vis c :=
+    not_ec_of_reveal hcc hvv hbad0.2 ((mem_knownC_cons iv).mpr (Or.inr (Or.inr rfl)))
+      (fun k hk ↦ (mem_knownC_cons iv).mpr (Or.inl hk)) hHid' hEC'
+  have hC := hcond hbad0.1 hEC
+  have hnotV : β ++ [B] ∉ vPaths cs.sim := by
+    intro h
+    obtain ⟨v₀, hv₀⟩ := exists_chain_of_mem_vPaths h
+    obtain ⟨q, hq, B', h1, h2⟩ := hS.chainEdge _ hv₀ hne
+    obtain ⟨h3, h4⟩ := List.append_inj' h1 rfl
+    obtain rfl : B = B' := List.singleton_inj.mp h4
+    have := chain_eq_of_path hS hC.vis hq hsβ h3.symm
+    subst this
+    exact (fwdLookup_eq_none_iff.mp hy) (List.mem_map.mpr ⟨_, h2, by simp [hxB]⟩)
+  have hcap : ∀ p ∈ cs.sim.chains, p.1.2 ∈ knownC iv cs.sim := fun p hp ↦
+    chain_cap_mem_knownC P iv hS hp
+  have hvis : VisCons cs'.sim :=
+    visCons_cons hC.vis (fwdLookup_eq_none_iff.mp hy)
+      (fun h ↦ by
+        obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
+        exact hbad0.2 (snd_mem_knownC iv he))
+      (Or.inr ⟨β ++ [B], rfl, fun h ↦ by
+        obtain ⟨p, hp, hpv⟩ := List.mem_map.mp h
+        exact hbad0.2 (hpv ▸ hcap p hp)⟩)
+      (Or.inl ⟨s, β, B, List.mem_cons_of_mem _ hsβ, List.mem_cons_self, hxB.symm⟩)
+      (fun e he p hp hpo ↦ by
+        rcases List.mem_cons.mp hp with rfl | hp
+        · exact fun h ↦ hbad0.2 (h ▸ fst_mem_knownC iv he)
+        · exact absurd hp hpo)
+  exact cons_fwd_rooted u hS hC hEC hcc hy hsβ hxB hvv hnotV
+    (fun _ ↦ hidden_of_hiddenEdge_rooted hS hC.vis hEC hsβ hsx hxB)
+    hvis (hiddenEdge_fwd_rooted hS hC.vis hEC hcc hsβ hsx hxB hvv hHid')
 
 omit u in
 /-- The forward step keeps the invariant. -/
