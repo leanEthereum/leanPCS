@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from membership's
--- `Membership/Soundness/ChainWords.lean` (`known_of_named`, `mem_candsOf`), on rate answers and the chain's
+-- `Membership/Soundness/ChainWords.lean` (`known_of_named`), on rate answers and the chain's
 -- commitments.
 module
 

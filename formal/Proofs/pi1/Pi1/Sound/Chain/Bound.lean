@@ -21,8 +21,8 @@ start and won at the end for the round-by-round PIOP `R`, has probability at mos
 
 `Q · (chainSum L B n + (2Q + 1) · 2^768 + (Q + 1) · n · 2^768) / 2^1088 + Q · 3Q / 2^320 + 2 Q² / 2^508`
 
-(`not_lostWon`, `card_chainBad_le` and `Rate.freshRate_le` on all the bad answers, `PcsUse.fresh_le` on
-`PcsUse.stableBad`).
+and the out-of-domain events' `oodChainBound` (`not_lostWon`, `card_chainBad_le` and `Rate.freshRate_le` on all the
+bad answers and on `oodBad`, `Rate.freshRate_budget_le` on `lateBad`, `PcsUse.fresh_le` on `PcsUse.stableBad`).
 
 **What π1's instance takes from the code link** (`Pi1/Sound/Code`): the `ChainSpec` of `Spec.Pi1.reduce` at a shape
 (its rounds; round `k`'s commitment in its chunk: `C1`'s root at bytes `24 … 64` and answer at `64 … 88` of round

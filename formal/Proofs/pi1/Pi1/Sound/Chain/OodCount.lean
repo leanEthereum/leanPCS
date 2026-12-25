@@ -216,7 +216,8 @@ noncomputable def latePot (Lw : ℕ) (keys : List Bytes) : ℕ := potSum S Lw ke
 
 theorem latePot_cons (Lw : ℕ) (m : Bytes) (keys : List Bytes) :
     latePot S Lw (m :: keys) =
-      ((List.range S.rounds.length).map fun k ↦ Lw * unknownAt S m k (m :: keys)).sum + potSum S Lw keys (m :: keys) := by
+      ((List.range S.rounds.length).map fun k ↦ Lw * unknownAt S m k (m :: keys)).sum +
+        potSum S Lw keys (m :: keys) := by
   simp only [latePot, potSum, List.map_cons, List.sum_cons]
 
 include hsb in
@@ -287,7 +288,8 @@ include hsb in
 theorem ncard_lateBad_le (H : RateEvals) (m : Bytes) :
     {a | lateBad S H m a}.ncard ≤ lateCap S (2 * L * 2 ^ 896) H m := by
   refine (ncard_mono (q := fun a ↦ ∃ x ∈ H.map Prod.fst, ∃ k ∈ List.range S.rounds.length,
-      k < S.rounds.length ∧ ∃ sh cm, named S x k = some (sh, cm) ∧ ∃ b < sh.n, m = oodMsg sh.n cm.root b ∧ ansOf H m = none ∧
+      k < S.rounds.length ∧ ∃ sh cm, named S x k = some (sh, cm) ∧ ∃ b < sh.n, m = oodMsg sh.n cm.root b ∧
+        ansOf H m = none ∧
         ∃ W ∈ readings sh H cm.root, ∃ q ∈ candsW sh W, ¬ FitsOn q (ptOf H sh.n cm.root) cm.oodValue ∧
           FitsOn q ((ptOf H sh.n cm.root).set b (some (coordinateOf a.digest))) cm.oodValue)
     fun a ⟨hm, x, hx, k, hk, sh, cm, hN, b, hb, he, hrest⟩ ↦

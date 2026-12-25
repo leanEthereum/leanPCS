@@ -184,9 +184,13 @@ statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose 
 
 ## 7. Soundness
 
-Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. The rounds below are
-a query's error after leanPCS's lists `listHi` (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
-Fix `W`'s and `Q`'s list elements.
+Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. Each commitment's
+out-of-domain answer singles out one element of leanPCS's level-0 list ([`pcs.md`](pcs.md) §3), fixed before the
+challenges drawn after the commitment enters the transcript: fix `W`'s and `Q`'s, and charge each round over it alone.
+An adversary may name a commitment before asking its point: then the element is decided by coordinates drawn later,
+and a coordinate making some list element fit an answer already named is an event of its own, `L/|E|` a commitment
+and coordinate; a coordinate making two list elements agree, `C(L, 2)/|E|` (the Lean's `collBad`, `lateBad`). The
+rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
    claim makes `σ(t)` exact; `κ(t)` is the verifier's. S32: `ρ` is drawn after the 16 values and `W`'s claim is a
@@ -207,30 +211,33 @@ Fix `W`'s and `Q`'s list elements.
    `K`-words and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more
    than `k` positions.
 
-| round | error | D8t (`L_W` 825, `L_Q` 277) | S32 (`L_W` 824, `L_Q` 414) |
+| round | error | D8t | S32 |
 |---|---|---:|---:|
-| copy argument `(α, γ)` | `(2N + 2J + 1)/|E|` over `L_W` | 157.3 | 158.3 |
-| `t`: `I`, degree `≤ 4N + 1` | over `L_W L_Q` | **148.2** | **148.6** |
-| S32: the block fold's round, degree 3 | `3/|E|` over `L_W L_Q` | | 172.0 |
-| `ρ`: `W`'s fold (D8t, degree 7; S32, the half row, degree 15) | over `L_W L_Q` | 171.4 | 169.7 |
+| copy argument `(α, γ)` | `(2N + 2J + 1)/|E|` | 167.0 | 168.0 |
+| `t`: `I`, degree `≤ 4N + 1` | `(4N + 1)/|E|` | **166.0** | **167.0** |
+| S32: the block fold's round, degree 3 | `3/|E|` | | 190.4 |
+| `ρ`: `W`'s fold (D8t, degree 7; S32, the half row, degree 15) | `7/|E|`, `15/|E|` | 189.2 | 188.1 |
 
-**π2's rounds: `2^-148.20` a query (D8t), `2^-148.62` (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
+Charged over the lists instead (`listHi`, `L_W L_Q` = 825 · 277 in D8t, 824 · 414 in S32), `t`'s round would be at
+148.2 and 148.6 bits.
+
+**π2's rounds: `2^-166.0` a query (D8t), `2^-167.0` (S32), with the out-of-domain events; with the openings,
+`2^-160` a query charged once: 159.98 and 159.99 bits.** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
 composition**: off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
 ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
 Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
 π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root of
 `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`), about
-`2^-174` a query. **The recursion's rounds**: 147.94 bits at 128 signatures in D8t, 148.28 in S32 (148.00 and 148.36 at
-8, 147.80 and 148.11 at 400; `params/`), π2's `t` the limit; π1-rec4's weakest round, `t`'s after `C2`, is at 150.54
-bits (150.95 at 8, 149.85 at 400). What the Lean proves is a reduction (`Security.Recursion`): a break is π2's
-(`pi2Bound`: its weakest round, `3 · 2^-160` a call for the extraction of π2's own three openings (the frame's last three) and the setups', and the transcript's
-collisions `(Q + 2^42)²/2^314`; **148.19 bits** in D8t, **148.61** in S32), π1 broken by its recorded graph with
-Keccak-f[1600] as
-its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
+`2^-174` a query. **The recursion's rounds**: 158.98 bits at 128 signatures in both folds (`params/`), π2's and π1's
+openings the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is π2's (`pi2Bound`: its
+rounds summed, `(2^29 + 2^18)/2^192` a call with two words a commitment (the survivor in each of two readings of the
+word) and the out-of-domain events, `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three)
+and the setups', and the collisions `(Q + 2^42)²/2^315`; **157.11 bits** in both folds), π1 broken by its recorded
+graph with Keccak-f[1600] as its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
 them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`, the rounds summed: **151.95 bits**), for programs whose last instruction is not a `JUMP`; taking it for
+hazardBound`, the rounds summed: **155.63 bits**), for programs whose last instruction is not a `JUMP`; taking it for
 the π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the
-recursion at most 148.20 bits in D8t and 148.62 in S32, π2's weakest round the limit. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, which
+recursion at about 155.4 bits, the openings' extraction and the collisions the limit. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, which
 collides after about `2^157` calls (Keccak-256's 32-byte chaining capped them at 127.5 and 124.5); the statement at
 160.5 bits.
 

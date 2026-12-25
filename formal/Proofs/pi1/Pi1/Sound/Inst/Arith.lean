@@ -11,9 +11,9 @@ import Pi1.Basic
 # π1's bound's arithmetic
 
 With the verifier's `2^8 + 2` calls (`verifierCost`), the chain theorem's sum over rounds at most `2^925` (a call's
-error `2^-163`, two words a commitment) and at most 64 rounds, and its out-of-domain events (`errOod`): the chain's bound is at most `errChain` of the
-game's calls (`chainBound_le`), and the three terms (the openings', the setup's, the rounds') are within
-`Security.Pi1.ksBound` (`arith_le`).
+error `2^-163`, two words a commitment) and at most 64 rounds: the chain's bound is at most `errChain` of the game's
+calls (`chainBound_le`), its out-of-domain events at most `errOod` (`errOod_le`: below `2^-170` a call), and the
+three terms (the openings', the setup's, the rounds') are within `Security.Pi1.ksBound` (`arith_le`).
 -/
 
 @[expose] public section

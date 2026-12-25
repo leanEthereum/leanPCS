@@ -14,8 +14,8 @@ whose state it starts with (`born_ordered`). The bad round `j` (`badHit_roundBad
 `K`; π1's setup commitment is read off the answers there (`c1Of`) or not:
 
 * read: it is the setups' (π1's honest commitment's answers are stable, `CommitFacts`), the walk from round `j`'s
-  message finds the label and the messages before it (`walk_eq`), the words extracted under the named roots are
-  candidates there (`mem_candsOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
+  message finds the label and the messages before it (`walk_eq`), the words extracted under the named commitments
+  are the choices there (`mem_survOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
 * not read: `K` is inside π1's honest commitment, whose SHAKE256 evaluations are tree nodes (`81` bytes) or start a
   leaf (`CommitFacts`); round `j`'s message is no tree node, so the state it starts with, its predecessor's answer's,
   starts a leaf: `fixedBad` at the predecessor's birth (`not_born_in_setup`).
@@ -410,12 +410,14 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
   by_cases h0 : i = 0
   · subst h0
     simp only [↓reduceIte]
-    exact mem_choices_of_extract hf hs hod hlate (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW (hkn 0 _ (by omega)) hnT
+    exact mem_choices_of_extract hf hs hod hlate (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW
+      (hkn 0 _ (by omega)) hnT
       hlog htc hW
   by_cases h2 : i = 2
   · subst h2
     simp only [OfNat.ofNat_ne_zero, ↓reduceIte]
-    exact mem_choices_of_extract hf hs hod hlate (hkb 2 _) (by omega) (by rw [hseg]; exact hc2) hshQ (hkn 2 _ (by omega)) hnT
+    exact mem_choices_of_extract hf hs hod hlate (hkb 2 _) (by omega) (by rw [hseg]; exact hc2) hshQ
+      (hkn 2 _ (by omega)) hnT
       hlog htc hQ
   · simp only [h0, h2, ↓reduceIte]
     unfold ChainSpec.choices
@@ -504,7 +506,8 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     rw [hseed, drop_label _ _ _ (length_iv _)]
     exact hP
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
-    exact forall₂_wordsList hf' hs hod hlate hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ hW hQ
+    exact forall₂_wordsList hf' hs hod hlate hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ
+      hW hQ
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
     exact roundBad_wordsList ((hm.roundBad_iff hslen hsegs hjl).mpr hrb)
 
