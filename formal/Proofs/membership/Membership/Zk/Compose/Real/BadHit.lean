@@ -4,17 +4,19 @@ module
 
 public import Membership.Zk.Compose.Real.Deployed
 public import Membership.Completeness.Hits
+public import Membership.Zk.Compose.Real.FixedBad
 
 /-!
 # The deployed prover's degenerate challenges in the transcript
 
-The membership chain's challenges and the out-of-domain points' coordinates are Keccak-256 answers of the transcript
-(`PcsUse.Chain.KRun`), each read by `chalOf`. **`kRun_bad`**: such an answer whose challenge lies in a fixed set
-`S` is a capacity collision or a fresh answer in `fixedBad S` (`PcsUse.fresh_le` bounds those), at most
-`|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
+The membership chain's challenges are SHAKE256-320 answers of the transcript (`PcsUse.ShakeChain.SRun`), the
+out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by its `chalOf`. **`kRun_bad`**,
+**`sRun_bad`**: such an answer whose challenge lies in `K` (Keccak-256) or in a fixed set `S` (SHAKE256-320) is a
+capacity collision or a fresh answer in `fixedBad S` (`PcsUse.fresh_le` bounds those), at most
+`(2^64 + |S|) · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
 
-* `always_recorded_oodBad`: a commitment's out-of-domain point with a coordinate in `K` is such an answer in `K`;
-* `always_recorded_sampleWith'`: a chain's challenge is such an answer;
+* `always_recorded_oodBad`: a commitment's out-of-domain point with a coordinate in `K` is a Keccak-256 answer in `K`;
+* `always_recorded_sampleWith'`: a chain's challenge is a SHAKE256-320 answer;
 * `always_recorded_verifyWith_some`: the verifier's claims are `claimsAt` at its challenges, `s` and `t` such answers;
 * `tData_none_mem`: `T`'s data is missing only at `α ∈ alphaBad` (given `wiringCheck`), whatever the columns.
 -/
@@ -33,27 +35,14 @@ open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Membership.Soundness (pend)
-open PcsUse.Chain (KRun chalOf stateOf)
+open PcsUse.Chain (KRun)
+open PcsUse.ShakeChain (SRun)
 
 /-! ## A challenge in a fixed set -/
 
-/-- **The answers whose challenge lies in `S`.** -/
-def fixedBad (S : Finset E) : BadSet := fun _ _ d ↦ chalOf d ∈ S
-
-open Classical in
-/-- **At most `|S| · 2^128` of them.** -/
-theorem card_fixedBad_le (S : Finset E) (H : PcsUse.Evals) (m : Bytes) :
-    Fintype.card {d // fixedBad S H m d} ≤ S.card * 2 ^ 128 := by
-  rw [Fintype.card_subtype]
-  have h := Membership.Soundness.card_chalOf_mem_le (fun e ↦ e ∈ S)
-  have h2 : (Finset.univ.filter fun e : E ↦ e ∈ S).card ≤ S.card :=
-    Finset.card_le_card fun e he ↦ (Finset.mem_filter.mp he).2
-  convert h.trans (Nat.mul_le_mul_right _ (by convert h2)) using 3
-  exact Iff.rfl
-
-/-- **A Keccak-256 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
-theorem kRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
-    (hS : chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
+/-- **A Keccak-256 run whose challenge lies in `K`** is a capacity collision or a fresh answer in `fixedBad S`. -/
+theorem kRun_bad (S : Finset E) {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
+    (hS : inK (PcsUse.Chain.chalOf d) = true) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
   by_contra hno
   rw [not_or] at hno
   obtain ⟨hc, hf⟩ := hno
@@ -63,7 +52,21 @@ theorem kRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} 
     PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.keccakTag]) ≠ none)
   obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
   obtain rfl := Option.some.inj ((PcsUse.answersOf_take_end hf hd').symm.trans ha)
-  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, hS⟩⟩
+  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, Or.inl hS⟩⟩
+
+/-- **A SHAKE256-320 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
+theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
+    (hS : PcsUse.ShakeChain.chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
+  by_contra hno
+  rw [not_or] at hno
+  obtain ⟨hc, hf⟩ := hno
+  obtain ⟨t, htr, he⟩ := hr
+  have ha : answersOf T (x ++ [LeanPcs.shakeTag]) = some d := he ▸ PcsUse.answersOf_of_run hc hf htr
+  obtain ⟨k, hk, h0, h1⟩ :=
+    PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.shakeTag]) ≠ none)
+  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
+  obtain rfl := Option.some.inj ((PcsUse.answersOf_take_end hf hd').symm.trans ha)
+  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, Or.inr hS⟩⟩
 
 /-! ## Records -/
 
@@ -89,9 +92,9 @@ theorem always_recorded_mapM {α β : Type} (R : β → LeanPcs.PermutationTrans
 /-- **The out-of-domain point computed in a game**: each coordinate the challenge of a Keccak-256 run. -/
 theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest320) :
     Always (recorded (Spec.LeanPcs.oodPointWith Rpm.queryPermutation shape root)) fun p ↦
-      ∀ z ∈ p.1, ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ z = chalOf d := by
+      ∀ z ∈ p.1, ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ z = PcsUse.Chain.chalOf d := by
   unfold Spec.LeanPcs.oodPointWith
-  refine always_recorded_mapM (fun z T ↦ ∃ x d, KRun T x d ∧ z = chalOf d)
+  refine always_recorded_mapM (fun z T ↦ ∃ x d, KRun T x d ∧ z = PcsUse.Chain.chalOf d)
     (fun _ _ _ h ⟨x, d, hr, he⟩ ↦ ⟨x, d, hr.mono h, he⟩) _ (fun b ↦ ?_) _
   refine PcsUse.always_recorded_bind (PcsUse.Chain.always_recorded_keccak _) fun p ⟨d, hd, he⟩ ↦ ?_
   rw [PcsUse.recorded_pure]
@@ -103,7 +106,7 @@ theorem always_recorded_oodPointWith (shape : Spec.LeanPcs.Shape) (root : Digest
 challenge is in `K`. -/
 theorem always_recorded_oodBad {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Prover.Committed shape) :
     Always (recorded (oodBad Rpm.queryPermutation c)) fun p ↦ p.1 = true →
-      ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ inK (chalOf d) = true := by
+      ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ inK (PcsUse.Chain.chalOf d) = true := by
   unfold oodBad
   refine PcsUse.always_recorded_bind (always_recorded_oodPointWith _ _) fun p hp ↦ ?_
   rw [PcsUse.recorded_pure]
@@ -115,25 +118,25 @@ theorem always_recorded_oodBad {shape : Spec.LeanPcs.Shape} (c : Spec.LeanPcs.Pr
   obtain ⟨x, d, hr, rfl⟩ := hp z hz
   exact ⟨x, d, hr.mono fun e he ↦ by rw [List.append_nil]; exact he, hk⟩
 
-/-- **A chain's challenge computed in a game** is the challenge of a Keccak-256 run of its state and pending
+/-- **A chain's challenge computed in a game** is the challenge of a SHAKE256-320 run of its state and pending
 scalars. -/
 theorem always_recorded_sampleWith' (chain : Chain) :
     Always (recorded (chain.sampleWith Rpm.queryPermutation)) fun p ↦
-      ∃ d, KRun (LeanPcs.commitQueries p.2) (chain.state ++ pend chain.pending) d ∧
-        p.1 = (chalOf d, ⟨stateOf d, []⟩) := by
+      ∃ d, SRun (LeanPcs.commitQueries p.2) (chain.state ++ pend chain.pending) d ∧
+        p.1 = (PcsUse.ShakeChain.chalOf d, ⟨PcsUse.ShakeChain.stateOf d, []⟩) := by
   rw [Completeness.sampleWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((Completeness.always_recorded_chainHash _).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, hd, by rw [he]; rfl⟩)
 
 /-- **The verifier's claims computed in a game**, on a stream of eleven scalars: `claimsAt` at its challenges, `s`
-and `t` the challenges of Keccak-256 runs of the transcript. -/
+and `t` the challenges of SHAKE256-320 runs of the transcript. -/
 theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : Statement)
     (w0 w1 wOod t0 t1 tOod x c sum nU nV : E) :
     Always (recorded (verifyWith Rpm.queryPermutation index st [w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV]
         logRows)) fun p ↦ ∀ r, p.1 = some r → ∃ (α s t rr : E) (ys yt : Bytes) (ds dt : Digest320),
       claimsAt logRows st.words α s t rr x c sum nU nV = some r.2 ∧
-        KRun (LeanPcs.commitQueries p.2) ys ds ∧ s = chalOf ds ∧ KRun (LeanPcs.commitQueries p.2) yt dt ∧
-        t = chalOf dt := by
+        SRun (LeanPcs.commitQueries p.2) ys ds ∧ s = PcsUse.ShakeChain.chalOf ds ∧
+        SRun (LeanPcs.commitQueries p.2) yt dt ∧ t = PcsUse.ShakeChain.chalOf dt := by
   unfold verifyWith
   by_cases hwf : st.wellFormed = true
   swap
@@ -157,7 +160,8 @@ theorem always_recorded_verifyWith_some (index : Spec.LeanPcs.Commitment) (st : 
   obtain ⟨d0, dα, ds, dt, dr, -, -, hs, ht, -, rfl⟩ := hb
   rw [hch]
   simp only [Option.bind_some]
-  rcases hcl : claimsAt logRows st.words (chalOf dα) (chalOf ds) (chalOf dt) (chalOf dr) x c sum nU nV with _ | cl
+  rcases hcl : claimsAt logRows st.words (PcsUse.ShakeChain.chalOf dα) (PcsUse.ShakeChain.chalOf ds)
+      (PcsUse.ShakeChain.chalOf dt) (PcsUse.ShakeChain.chalOf dr) x c sum nU nV with _ | cl
   · simp only [Option.map_none, PcsUse.recorded_pure]
     intro r hr
     cases hr

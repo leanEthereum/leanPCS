@@ -1,6 +1,7 @@
 module
 
 public import Membership.Soundness.Runs
+public import Membership.Soundness.Honest
 
 /-!
 # The PCS layer's bound
@@ -10,12 +11,10 @@ index's committed words is one of
 
 * an accepted frame whose first three openings' claims are not all extracted (`OpeningsBroken`): the knowledge
   soundness experiment is a frame game (`ksExperiment_eq`, `PcsUse.frameExperiment`), so `PcsUse.frame_extracted_lt`
-  at `k = 3` bounds it by `3 · extractionBound (Q + 2^40 + 2^9 + 3 · verifierCallBound)`;
+  at `k = 3` bounds it by `openingsTerm Q = 3 · extractionBound (setupCalls + Q + 2^9 + 3 · verifierCallBound)`;
 * an index whose extracted words are not its committed ones (`IndexNotExtracted`), decided before the frame check:
   the setup and the adversary are a game with an honest commitment (`recorded_indexGame`), so
-  `PcsUse.honest_extracted` bounds it.
-
-Below `2^126` calls both fit in `3 · extractionBound (Q + 2^33) + (Q + 2^33)/2^128`.
+  `honest_extracted_at` bounds it by `indexTerm Q`, its honest commitment and opening at the index's `2^24` words.
 -/
 
 @[expose] public section
@@ -24,7 +23,7 @@ open Security
 
 namespace Membership.Soundness
 
-open PcsUse.Chain
+open PcsUse.Chain (cost_bind cost_map always_true)
 
 open Spec Spec.Membership LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -115,7 +114,7 @@ theorem ksExperiment_eq (adversary : Security.Membership.Adversary) :
     rfl
 
 theorem setupAdv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budget adversary Q) :
-    (setupAdv adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q) :=
+    (setupAdv adversary).QueryCostAtMost Rpm.permutationCallCost (Security.Membership.setupCalls + Q) :=
   cost_bind setupC_cost fun i ↦ cost_map _ (adv_cost h i)
 
 theorem piopAt_cost (a : Option Spec.LeanPcs.Commitment × Security.Frame.Attempt) (input : Bytes) :
@@ -128,8 +127,9 @@ theorem piopAt_cost (a : Option Spec.LeanPcs.Commitment × Security.Frame.Attemp
 /-- **The openings' bound.** -/
 theorem Pr_openingsBroken_le (adversary : Security.Membership.Adversary) {Q : ℕ} (h : Budget adversary Q) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (fun o ↦ OpeningsBroken o.outcome) ≤
-      3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (2 ^ 9 + 3 * LeanPcs.verifierCallBound)) := by
-  rw [← Pr_experiment, ksExperiment_eq, PcsUse.Pr_run_map]
+      Security.Membership.openingsTerm Q := by
+  rw [← Pr_experiment, ksExperiment_eq, PcsUse.Pr_run_map, Security.Membership.openingsTerm,
+    show 2 ^ 15 - 2 = LeanPcs.verifierCallBound from rfl]
   exact_mod_cast PcsUse.frame_extracted_lt (setupAdv adversary) piopAt Security.Frame.idealPcsStatement Prod.snd 3
     (setupAdv_cost h) piopAt_cost
 
@@ -154,9 +154,7 @@ theorem recorded_indexGame (adversary : Security.Membership.Adversary) :
 /-- **The index's bound.** -/
 theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q : ℕ} (h : Budget adversary Q)
     (hQ : Q < 2 ^ 250) :
-    Rpm.Pr (Rpm.run (experimentT adversary)) IndexNotExtracted ≤
-      Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
-        (indexShape.n : ℚ) / 2 ^ 192 := by
+    Rpm.Pr (Rpm.run (experimentT adversary)) IndexNotExtracted ≤ Security.Membership.indexTerm Q := by
   rw [experimentT_eq]
   refine (PcsUse.Pr_bind_le_prefix _ _ (fun z ↦ ∃ index, z.1.1 = some index ∧
     LeanPcs.pcsExtractor indexShape index (z.1.2 ++ z.2.2) ≠ some (indexWords ())) _ fun z hz ↦ ?_).trans ?_
@@ -173,37 +171,22 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
     rw [← recorded_indexGame] at e
     calc _ = Rpm.Pr (Rpm.run (recorded (indexGame adversary)))
           (PcsUse.NotExtracted indexShape fun _ ↦ indexWords ()) := e.symm
-      _ ≤ _ := PcsUse.honest_extracted indexShape (pure ()) (fun _ ↦ indexWords ()) (fun _ c ↦ adv adversary c)
+      _ ≤ _ := honest_extracted_at indexShape (pure ()) (fun _ ↦ indexWords ()) (fun _ c ↦ adv adversary c)
           (by decide) (Qpre := 0) trivial (fun _ c ↦ adv_cost h c) (by omega)
+      _ = _ := by
+        rw [commitCost_index, openCost_index, Security.Membership.indexTerm, Nat.zero_add, Nat.zero_add,
+          ← Nat.add_assoc]
+        norm_num [indexShape, logRows]
 
 /-! ## The bound -/
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- The PCS layer's arithmetic. -/
-theorem pcs_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
-    3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (2 ^ 9 + 3 * LeanPcs.verifierCallBound)) +
-        (Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
-          (indexShape.n : ℚ) / 2 ^ 192) ≤
-      3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128 := by
-  have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
-  have hq : (Q : ℚ) ≤ 2 ^ 126 := by exact_mod_cast hQ.le
-  have hqq : (Q : ℚ) * Q ≤ 2 ^ 126 * Q := mul_le_mul_of_nonneg_right hq hq0
-  unfold Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound LeanPcs.verifierCallBound proofCalls
-  simp only [indexShape, logRows]
-  push_cast
-  ring_nf
-  ring_nf at hqq
-  linarith
-
 /-- **The PCS layer's bound.** -/
 theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q)
-    (hQ : Q < 2 ^ 126) :
+    (hQ : Q < 2 ^ 250) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak LeanPcs.pcsExtractor) ≤
-      3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128 := by
-  refine (Rpm.Pr_mono _ fun o h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans ?_)
-  exact (add_le_add (Pr_openingsBroken_le adversary hb)
-    (Pr_indexNotExtracted_le adversary hb (by omega))).trans (pcs_arith Q hQ)
+      Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q :=
+  (Rpm.Pr_mono _ fun _ h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans
+    (add_le_add (Pr_openingsBroken_le adversary hb) (Pr_indexNotExtracted_le adversary hb hQ)))
 
 end Membership.Soundness
 

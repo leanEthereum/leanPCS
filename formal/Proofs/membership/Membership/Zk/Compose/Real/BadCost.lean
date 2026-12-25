@@ -113,10 +113,10 @@ theorem deployedTTbl_cost (mv : Nat) (data : TData) :
 /-! ## The reporting prover -/
 
 /-- **The reporting prover's budget** at `2^n` index words: the three commitments, `W`'s and `T`'s out-of-domain
-points, the chain (`2 + 1 + 1`), the reduction (`7`), the three openings and the verifier's runs on two of them. -/
+points, the chain (`2 + 2 + 2`), the reduction (`9`), the three openings and the verifier's runs on two of them. -/
 def reportBudget (n : Nat) : Nat :=
-  commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + (n + 2) + 2 + 1 +
-    commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + (n + 4) + 1 + 7 +
+  commitCost ⟨n, Spec.Frame.logInvRate⟩ + commitCost ⟨n + 2, Spec.Frame.logInvRate⟩ + (n + 2) + 2 + 2 +
+    commitCost ⟨n + 4, Spec.Frame.logInvRate⟩ + (n + 4) + 2 + 9 +
     openCost grindTries ⟨n + 2, Spec.Frame.logInvRate⟩ + foldsCost ⟨n + 2, Spec.Frame.logInvRate⟩ +
     openCost grindTries ⟨n, Spec.Frame.logInvRate⟩ + openCost grindTries ⟨n + 4, Spec.Frame.logInvRate⟩ +
     foldsCost ⟨n + 4, Spec.Frame.logInvRate⟩
@@ -132,7 +132,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   have hv2 : (⟨index.vars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
   have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by rw [hv]; decide
   have hb2 : LeanPcs.Sound.Calls.blocks 176 = 2 := by decide
-  have hb1 : LeanPcs.Sound.Calls.blocks 128 = 1 := by decide
+  have hb1 : LeanPcs.Sound.Calls.blocks 136 = 2 := by decide
   unfold proveCellsHFAt proveCellsHFG openingsHFG reportBudget
   refine cost_bind_le (commitHR_cost _ _) (fun ic ↦ ?_) (by omega)
   rcases ic with _ | ic
@@ -148,7 +148,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   refine cost_map _ ?_
   refine cost_bind_always_le (Completeness.initWith_cost _ (n := 176)
     (Membership.Soundness.length_label _ hwf).le) (Completeness.always_initWith _) (fun chain hch ↦ ?_) (by omega)
-  refine cost_bind_always_le (Completeness.sampleWith_cost hch _ (n := 128) (by simp))
+  refine cost_bind_always_le (Completeness.sampleWith_cost hch _ (n := 136) (by simp))
     (Completeness.always_sampleWith _) (fun p hp ↦ ?_) (by omega)
   obtain ⟨alpha, chain⟩ := p
   dsimp only at hp ⊢
@@ -162,7 +162,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   dsimp only
   refine cost_bind_le (a := index.vars + 4) (cost_mono (oodBadR_cost _) le_rfl) (fun tBad ↦ ?_) (by omega)
   refine cost_map _ ?_
-  refine cost_bind_le (Completeness.sampleWith_cost hp _ (n := 128) (by simp)) (fun q ↦ ?_) (by omega)
+  refine cost_bind_le (Completeness.sampleWith_cost hp _ (n := 136) (by simp)) (fun q ↦ ?_) (by omega)
   obtain ⟨s, _⟩ := q
   dsimp only
   have hver := fun stream ↦ Completeness.verifyWith_cost

@@ -35,7 +35,7 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
 
 /-- The chain after `α` holds a digest and no scalars. -/
 theorem mem_support_alphaWithG {statement : Statement} {indexCom wCom : Commitment} {r : E × Chain}
-    (h : r ∈ support (alphaWith F statement indexCom wCom)) : r.2.state.length = 32 ∧ r.2.pending = [] := by
+    (h : r ∈ support (alphaWith F statement indexCom wCom)) : r.2.state.length = 40 ∧ r.2.pending = [] := by
   unfold alphaWith at h
   simp only [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
@@ -55,7 +55,7 @@ theorem alphaWithG_cost (statement : Statement) (indexCom wCom : Commitment) :
 
 /-- **`s`, the revealed values and the claims** cost the label's blocks and ten calls. -/
 theorem claimsWithG_cost (statement : Statement) (indexCom wCom tCom : Commitment) {chain : Chain}
-    (h1 : chain.state.length = 32) (h2 : chain.pending = []) (cols : Columns) :
+    (h1 : chain.state.length = 40) (h2 : chain.pending = []) (cols : Columns) :
     Common.QueryCostAtMost (claimsWith F statement indexCom wCom tCom chain cols) cost
       (blocks (label indexCom statement).length + 10) := by
   unfold claimsWith
@@ -127,7 +127,7 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
 /-- What the masked prover does after `α`, from `T`'s masks on. -/
 theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
     (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (a : E × Chain)
-    (h1 : a.2.state.length = 32) (h2 : a.2.pending = [])
+    (h1 : a.2.state.length = 40) (h2 : a.2.pending = [])
     (hl : blocks (label (indexComOf index) st).length ≤ labelCalls) :
     Common.QueryCostAtMost (liftZ (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>= fun tm ↦
       maskedCommitH tZkLayout callH callPi (n := tDataVars) Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm

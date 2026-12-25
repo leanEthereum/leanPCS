@@ -17,7 +17,7 @@ public import Membership.Completeness.End
 /-!
 # Membership
 
-Membership v5d's proofs.
+Membership v5e's proofs.
 
 * `Membership.F1`, `Membership.F0`, `Membership.Claims`, `Membership.Soundness`: knowledge soundness, with no
   hypothesis (`Membership.Soundness.knowledgeSoundness_holds`).

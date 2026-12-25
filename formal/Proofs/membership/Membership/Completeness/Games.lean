@@ -140,9 +140,9 @@ def wOpenCost : ℕ := openCost grindTries ⟨(deployedIndex ()).vars + 2, Frame
 /-- `T`'s opening's calls. -/
 def tOpenCost : ℕ := openCost grindTries ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩
 
-/-- **The deployed prover's calls**: its three commitments, the chain's `11`, its three openings. -/
+/-- **The deployed prover's calls**: its three commitments, the chain's `15`, its three openings. -/
 def proverCalls : ℕ :=
-  indexCommitCost + wCommitCost + tCommitCost + 11 + wOpenCost + indexOpenCost + tOpenCost
+  indexCommitCost + wCommitCost + tCommitCost + 15 + wOpenCost + indexOpenCost + tOpenCost
 
 /-- **The honest run's calls besides the adversary's**: the setup's commitment, the prover's, the frame check's: at most
 `2^33` (about `2^32.4`, the openings' grinds nearly all of it). -/
@@ -177,7 +177,7 @@ theorem proveAll_cost {ε : Type} (err : Fail → ε) {st : Statement} (hwf : st
     CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err (deployedIndex ()) st cells)
       proverCalls := by
   have h : CostE (proveAll Rpm.queryPermutation Security.Membership.uniformDraw err (deployedIndex ()) st cells)
-      (indexCommitCost + (0 + (wCommitCost + (3 + (tCommitCost + (8 + (wOpenCost + (indexOpenCost +
+      (indexCommitCost + (0 + (wCommitCost + (4 + (tCommitCost + (11 + (wOpenCost + (indexOpenCost +
         (tOpenCost + 0))))))))) := by
     unfold proveAll
     refine costE_bind (commitS_cost _ _ _ _) fun ic ↦ ?_
@@ -443,7 +443,7 @@ theorem Pr_wProve_le :
     · exact costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (costE_lift (drawsW_cost _)) fun _ ↦ costE_pure _ _
     · exact costE_throw _ _
   have cmid : ∀ x : BW, x.1.2.statement.wellFormed = true → ∀ c,
-      CostE (midW x c) (3 + (tCommitCost + (8 + 0))) := by
+      CostE (midW x c) (4 + (tCommitCost + (11 + 0))) := by
     intro x hx c
     unfold midW
     have hl := logRows_circuit
@@ -451,7 +451,7 @@ theorem Pr_wProve_le :
     exact costE_bind (commitS_cost _ _ _ _) fun _ ↦
       costE_bind (stageS_cost _ _ hl _ _ _ _ _ ha _) fun _ ↦ costE_pure _ _
   have calls : setupCost + Q + (indexCommitCost + (0 + 0)) +
-      (3 + (tCommitCost + (8 + 0))) ≤ Q + proofCalls := by
+      (4 + (tCommitCost + (11 + 0))) ≤ Q + proofCalls := by
     have := honestCalls_le
     unfold proverCalls at this
     omega
@@ -494,8 +494,8 @@ theorem Pr_iProve_le :
     · exact costE_pure _ _
     · exact costE_throw _ _
   have cmid : ∀ b : Spec.LeanPcs.Commitment × Security.Membership.CompletenessChoice, b.2.statement.wellFormed = true →
-      ∀ c, CostE (midI (deployedIndex ()) b c) (0 + (wCommitCost + (3 +
-        (tCommitCost + (8 + (wOpenCost + 0)))))) := by
+      ∀ c, CostE (midI (deployedIndex ()) b c) (0 + (wCommitCost + (4 +
+        (tCommitCost + (11 + (wOpenCost + 0)))))) := by
     intro b hb c
     unfold midI
     have hl := logRows_circuit
@@ -503,8 +503,8 @@ theorem Pr_iProve_le :
     refine costE_bind_always (stageA_cost _ _ hb _ _ _ _) (alwaysOk_stageA _ _ _ _ _ _ _) fun a ha ↦ ?_
     exact costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (stageS_cost _ _ hl _ _ _ _ _ ha _)
       fun _ ↦ costE_bind (proveS_cost _ validW _ _ _) fun _ ↦ costE_pure _ _
-  have calls : setupCost + Q + 0 + (0 + (wCommitCost + (3 +
-      (tCommitCost + (8 + (wOpenCost + 0)))))) ≤ Q + proofCalls := by
+  have calls : setupCost + Q + 0 + (0 + (wCommitCost + (4 +
+      (tCommitCost + (11 + (wOpenCost + 0)))))) ≤ Q + proofCalls := by
     have := honestCalls_le
     unfold proverCalls at this
     omega
@@ -543,7 +543,7 @@ theorem Pr_tProve_le :
       Security.LeanPcs.completenessBound (Q + proofCalls) := by
   rw [expG_eqT]
   have cpre : CostE (preT (deployedIndex ()) adversary) (setupCost + Q +
-      (indexCommitCost + (0 + (wCommitCost + (3 + 0))))) := by
+      (indexCommitCost + (0 + (wCommitCost + (4 + 0))))) := by
     unfold preT
     refine costE_bind (stage0_cost hQ) fun b ↦ ?_
     split
@@ -552,14 +552,14 @@ theorem Pr_tProve_le :
         costE_bind (commitS_cost _ _ _ _) fun _ ↦ costE_bind (stageA_cost _ _ hwf _ _ _ _) fun _ ↦ costE_pure _ _
     · exact costE_throw _ _
   have cmid : ∀ x : PreT (deployedIndex ()), freshChain x.a.1 → ∀ c,
-      CostE (midT (deployedIndex ()) x c) (8 + (wOpenCost + (indexOpenCost + 0))) := by
+      CostE (midT (deployedIndex ()) x c) (11 + (wOpenCost + (indexOpenCost + 0))) := by
     intro x hx c
     unfold midT
     have hl := logRows_circuit
     exact costE_bind (stageS_cost _ _ hl _ _ _ _ _ hx _) fun _ ↦
       costE_bind (proveS_cost _ validW _ _ _) fun _ ↦ costE_bind (proveS_cost _ validI _ _ _) fun _ ↦ costE_pure _ _
-  have calls : setupCost + Q + (indexCommitCost + (0 + (wCommitCost + (3 + 0)))) +
-      (8 + (wOpenCost + (indexOpenCost + 0))) ≤ Q + proofCalls := by
+  have calls : setupCost + Q + (indexCommitCost + (0 + (wCommitCost + (4 + 0)))) +
+      (11 + (wOpenCost + (indexOpenCost + 0))) ≤ Q + proofCalls := by
     have := honestCalls_le
     unfold proverCalls at this
     omega

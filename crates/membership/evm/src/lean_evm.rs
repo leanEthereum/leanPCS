@@ -4,8 +4,8 @@
 //! the graph must return exactly what the bytecode returns (revm, the pure context).
 //!
 //! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `Spec.Evm.Node`s (`Statement`, `Root`, `Input`
-//! as calldata reads at their absolute offsets, `Hash` as `absorb`); the seed's prefix is the transcript's name and the
-//! circuit's commitment's two words, then the resolved claim. Run with `LEAN_EVM_GRAPH=<file>` (ignored: it proves a
+//! as calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `shakeAbsorb`); the seed's prefix is
+//! the transcript's name and the circuit's commitment's two words, then the resolved claim. Run with `LEAN_EVM_GRAPH=<file>` (ignored: it proves a
 //! full-size proof); the file is a test input, not checked in.
 
 use evm_link::machine::Chain;
@@ -53,10 +53,10 @@ pub(crate) fn node(n: &Node) -> String {
         Node::Add(a, b) => format!("+ {a} {b}"),
         Node::Mul(a, b) => format!("* {a} {b}"),
         Node::Frobenius(a) => format!("f {a}"),
-        Node::Seed => "s".into(),
+        Node::Seed => "S".into(),
         Node::Hash(state, scalars, n) => {
             let ops: Vec<String> = scalars[..n as usize].iter().map(u32::to_string).collect();
-            format!("a {state} {}", ops.join(" ")).trim_end().into()
+            format!("A {state} {}", ops.join(" ")).trim_end().into()
         }
         Node::Low(h) => format!("l {h}"),
     }

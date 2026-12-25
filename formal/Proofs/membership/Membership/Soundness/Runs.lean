@@ -1,15 +1,16 @@
 module
 
 public import Membership.Soundness.Chals
-public import PcsUse.Chain
+public import PcsUse.ShakeChain
 
 /-!
 # What the frame check computes is in the transcript
 
 Recorded, the capped experiment's log is the setup's and the adversary's (the traced outcome's log, which the
 extractor reads), then the verifier's (`always_experimentC`). In the verifier's part of the transcript are, as sponge
-runs over the model's `π` (`PcsUse.Sponge`): the challenges' five Keccak-256 calls (`ChalRuns`, `KRun`), the PIOP's
-`pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check read (`ReadsRuns`).
+runs over the model's `π` (`PcsUse.Sponge`): the challenges' five SHAKE256-320 calls (`ChalRuns`,
+`PcsUse.ShakeChain.SRun`), the PIOP's `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check
+read (`ReadsRuns`).
 -/
 
 @[expose] public section
@@ -18,7 +19,8 @@ open Security
 
 namespace Membership.Soundness
 
-open PcsUse.Chain
+open PcsUse.ShakeChain (SRun stateOf chalOf always_recorded_shake)
+open PcsUse.Chain (always_true)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -26,12 +28,12 @@ open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
-/-! ## Keccak-256 runs -/
+/-! ## SHAKE256-320 runs -/
 
 /-- **The five calls as runs of the transcript**, their answers and the challenges they give. -/
 def BodyRuns (T : LeanPcs.PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
-  ∃ d0 dα ds dt dr, KRun T lab d0 ∧ KRun T (stateOf d0 ++ pend ws) dα ∧ KRun T (stateOf dα ++ pend ts) ds ∧
-    KRun T (stateOf ds ++ pend xs) dt ∧ KRun T (stateOf dt) dr ∧ c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
+  ∃ d0 dα ds dt dr, SRun T lab d0 ∧ SRun T (stateOf d0 ++ pend ws) dα ∧ SRun T (stateOf dα ++ pend ts) ds ∧
+    SRun T (stateOf ds ++ pend xs) dt ∧ SRun T (stateOf dt) dr ∧ c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
 
 theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab : Bytes} {ws ts xs : List E}
     {c : Chals} (hr : BodyRuns T lab ws ts xs c) : BodyRuns T' lab ws ts xs c :=
@@ -54,25 +56,19 @@ theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :
     Always (recorded (chalsBody Rpm.queryPermutation lab ws ts xs)) fun p ↦
       ∀ c, p.1 = some c → BodyRuns (LeanPcs.commitQueries p.2) lab ws ts xs c := by
   unfold chalsBody
-  refine PcsUse.always_recorded_bind (always_recorded_keccak _) fun p0 ⟨d0, h0, e0⟩ ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_keccak _) fun p1 ⟨dα, hα, eα⟩ ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_keccak _) fun p2 ⟨ds, hs, es⟩ ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_keccak _) fun p3 ⟨dt, ht, et⟩ ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_keccak _) fun p4 ⟨dr, hr, er⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p0 h0 ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p1 hα ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p2 hs ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p3 ht ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p4 hr ↦ ?_
   rw [PcsUse.recorded_pure]
   rintro c hc
   cases hc
-  refine ⟨d0, dα, ds, dt, dr, h0.mono fun _ he ↦ mem_commitQueries_append_left he, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [e0] at hα
-    exact hα.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
-  · rw [eα] at hs
-    exact hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
-  · rw [es] at ht
-    exact ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
-  · rw [et] at hr
-    exact hr.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
-  · rw [eα, es, et, er]
-    rfl
+  refine ⟨p0.1, p1.1, p2.1, p3.1, p4.1, h0.mono fun _ he ↦ mem_commitQueries_append_left he, ?_, ?_, ?_, ?_, rfl⟩
+  · exact hα.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
+  · exact hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
+  · exact ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
+  · exact hr.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
 
 /-- **The challenges computed in a game are runs of its transcript.** -/
 theorem always_recorded_chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) :

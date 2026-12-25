@@ -1,7 +1,7 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # evm
 
-The membership verifier (v5d, in the module `v5z`; transcript `membership-v5d`) as the PIOP contract of a leanPCS
+The membership verifier (v5e, in the module `v5z`; transcript `membership-v5e`) as the PIOP contract of a leanPCS
 proof frame ([`docs/frame.md`](../../../docs/frame.md)), recorded from `quotient::v5z::verifier::reduce` and compiled
 through `evm_link`, run in tests through `evm_link::machine`'s `LEANPCS_VERIFIER` (revm with `FIELD_MUL`, EIP-8141's
 pure context). ABI in `src/v5z.rs`: the frame `32 ‖ 64 ‖ piop ‖ bytes(12) ‖ y ‖ root ‖ statement ‖ transcript` (386

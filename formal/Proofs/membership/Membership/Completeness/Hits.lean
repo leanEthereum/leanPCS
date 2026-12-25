@@ -10,7 +10,7 @@ public import PcsUse.Honest
 /-!
 # The honest run's degenerate stops in the transcript
 
-Recorded, the guarded experiment's log holds, as Keccak-256 runs (`PcsUse.Chain.KRun`), the chains whose
+Recorded, the guarded experiment's log holds, as SHAKE256-320 runs (`PcsUse.ShakeChain.SRun`), the chains whose
 challenges stopped it (**`always_hit`**): `T`'s data missing at the prover's `α`, which for a choice in scope puts
 `α` in `alphaBad` (`ConsistentHonest`), a hit `HitA`; the verifier refusing the prover's stream, a hit `HitV` (the
 prover's chain and the verifier's on the same messages, `next_u, next_v` the prover's `σ_u(s), σ_v(s)`); the frame
@@ -36,7 +36,7 @@ open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 open Membership.Soundness (pend)
-open PcsUse.Chain (KRun stateOf chalOf)
+open PcsUse.ShakeChain (SRun stateOf chalOf)
 open Security.Membership (proofCalls)
 
 /-- A transcript's part is in the transcript. -/
@@ -44,19 +44,25 @@ theorem sub_right (T T' : LeanPcs.PermutationTranscript) : ∀ e ∈ T', e ∈ T
 
 /-! ## The chain's draws -/
 
-/-- A recorded `initWith` logs a Keccak-256 run of the label, whose digest is the chain's state. -/
+/-- A chain hash computed in a game is the state of a SHAKE256-320 run of its transcript. -/
+theorem always_recorded_chainHash (x : Bytes) :
+    Always (recorded (chainHashWith Rpm.queryPermutation x)) fun p ↦
+      ∃ d, SRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d :=
+  PcsUse.ShakeChain.always_recorded_stateOf x
+
+/-- A recorded `initWith` logs a SHAKE256-320 run of the label, whose digest is the chain's state. -/
 theorem always_recorded_initWith (lab : Bytes) :
     Always (recorded (Chain.initWith Rpm.queryPermutation lab)) fun p ↦
-      ∃ d, KRun (LeanPcs.commitQueries p.2) lab d ∧ p.1 = ⟨stateOf d, []⟩ := by
+      ∃ d, SRun (LeanPcs.commitQueries p.2) lab d ∧ p.1 = ⟨stateOf d, []⟩ := by
   rw [initWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak lab).mono fun p ⟨d, hd, he⟩ ↦
-    ⟨d, hd, by rw [he]; rfl⟩)
+  exact PcsUse.always_map ((always_recorded_chainHash lab).mono fun p ⟨d, hd, he⟩ ↦
+    ⟨d, hd, by rw [he]⟩)
 
 theorem always_recorded_sampleWith (st : Bytes) (xs : List E) :
     Always (recorded (((⟨st, []⟩ : Chain).absorbAll xs).sampleWith Rpm.queryPermutation)) fun p ↦
-      ∃ d, KRun (LeanPcs.commitQueries p.2) (st ++ pend xs) d ∧ p.1 = (chalOf d, ⟨stateOf d, []⟩) := by
+      ∃ d, SRun (LeanPcs.commitQueries p.2) (st ++ pend xs) d ∧ p.1 = (chalOf d, ⟨stateOf d, []⟩) := by
   rw [absorbAll_eq, sampleWith_eq, PcsUse.recorded_map]
-  exact PcsUse.always_map ((PcsUse.Chain.always_recorded_keccak _).mono fun p ⟨d, hd, he⟩ ↦
+  exact PcsUse.always_map ((always_recorded_chainHash _).mono fun p ⟨d, hd, he⟩ ↦
     ⟨d, by simpa using hd, by rw [he]; rfl⟩)
 
 /-! ## `α` and `T`'s data -/
@@ -66,15 +72,15 @@ stop, `T`'s data missing at `α`. -/
 theorem alwaysR_stageA {ε : Type} (err : Fail → ε) (index : Index) (st : Statement) (cells : Array K)
     (icom : Spec.LeanPcs.Commitment) (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
     AlwaysR (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom)
-      fun r T ↦ ∃ d0 dα, KRun T (label icom st) d0 ∧ KRun T (stateOf d0 ++ pend (sentOf wcom)) dα ∧
+      fun r T ↦ ∃ d0 dα, SRun T (label icom st) d0 ∧ SRun T (stateOf d0 ++ pend (sentOf wcom)) dα ∧
         (∀ e, r = .error e → tdAt index st cells padding (chalOf dα) = none) ∧
         (∀ a, r = .ok a → a.1 = ⟨stateOf dα, []⟩) := by
   unfold stageA
-  refine alwaysR_lift_bind (R := fun ch T ↦ ∃ d, KRun T (label icom st) d ∧ ch = ⟨stateOf d, []⟩) _
+  refine alwaysR_lift_bind (R := fun ch T ↦ ∃ d, SRun T (label icom st) d ∧ ch = ⟨stateOf d, []⟩) _
     (always_recorded_initWith _) fun chain T hc ↦ ?_
   obtain ⟨d0, h0, hch⟩ := hc
   cases hch
-  refine alwaysR_lift_bind (R := fun p T ↦ ∃ d, KRun T (stateOf d0 ++ pend (sentOf wcom)) d ∧
+  refine alwaysR_lift_bind (R := fun p T ↦ ∃ d, SRun T (stateOf d0 ++ pend (sentOf wcom)) d ∧
     p = (chalOf d, ⟨stateOf d, []⟩)) _ (always_recorded_sampleWith _ _) fun p T' hp ↦ ?_
   obtain ⟨dα, hα, hp⟩ := hp
   cases hp
@@ -102,7 +108,7 @@ theorem reduceWith_body (index : Spec.LeanPcs.Commitment) (st : Statement) (w0 w
         Membership.Soundness.chalsBody π (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c, sum, nU, nV] := by
   unfold reduceWith
   simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, Membership.Soundness.chalsBody,
-    Membership.Soundness.pend, PcsUse.Chain.chalOfDigest, map_bind]
+    Membership.Soundness.pend, chainHashWith, PcsUse.ShakeChain.stateOf, PcsUse.ShakeChain.chalOf, map_bind]
 
 end Reduce
 
@@ -175,12 +181,12 @@ theorem alwaysR_stageS {ε : Type} (err : Fail → ε) (index : Index) (hl : ind
       Spec.LeanPcs.Commitment)
     (dα : Digest320) (tcom : Spec.LeanPcs.Commitment) :
     AlwaysR (stageS Rpm.queryPermutation err index st cells padding icom wcom ⟨stateOf dα, []⟩ tcom) fun r T ↦
-      ∃ ds, KRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧ ∀ e, r = .error e →
+      ∃ ds, SRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧ ∀ e, r = .error e →
         ∃ x c sum nU nV, revAt index cells padding (chalOf ds) = [x, c, sum, nU, nV] ∧ ∃ ch,
           Membership.Soundness.BodyRuns T (label icom st) (sentOf wcom) (sentOf tcom) [x, c, sum, nU, nV] ch ∧
           claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
   unfold stageS
-  refine alwaysR_lift_bind (R := fun q T ↦ ∃ ds, KRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧
+  refine alwaysR_lift_bind (R := fun q T ↦ ∃ ds, SRun T (stateOf dα ++ pend (sentOf tcom)) ds ∧
     q = (chalOf ds, ⟨stateOf ds, []⟩)) _ (always_recorded_sampleWith _ _) fun q T hq ↦ ?_
   obtain ⟨ds, hs, rfl⟩ := hq
   obtain ⟨x, c, sum, nU, nV, hrev⟩ := revealedAt_five index (coeffsOf index cells padding).1
@@ -328,7 +334,7 @@ theorem always_recorded_of {α : Type} {c : Rpm.Comp α} {P : α → Prop} (h : 
 
 theorem always_recorded_checkTWith (index : Spec.LeanPcs.Commitment) (att : Security.Frame.Attempt) :
     Always (recorded (checkTWith Rpm.queryPermutation index att)) fun p ↦
-      ∀ ch, p.1.1 = some ch → ∃ x d, KRun (LeanPcs.commitQueries p.2) x d ∧ chalOf d = ch.1 := by
+      ∀ ch, p.1.1 = some ch → ∃ x d, SRun (LeanPcs.commitQueries p.2) x d ∧ chalOf d = ch.1 := by
   unfold checkTWith
   split
   · refine PcsUse.always_recorded_bind (Membership.Soundness.always_recorded_chalsWith _ _) fun p hp ↦ ?_
@@ -360,7 +366,7 @@ theorem alwaysR_frameS (index : Spec.LeanPcs.Commitment) (choice : Security.Memb
   unfold frameS
   refine alwaysR_lift_bind (R := fun _ _ ↦ True) _ ((PcsUse.Chain.always_true _).mono fun _ _ ↦ trivial)
     fun att T _ ↦ ?_
-  refine alwaysR_lift_bind (R := fun r T' ↦ ∀ ch, r.1 = some ch → ∃ x d, KRun T' x d ∧ chalOf d = ch.1) _
+  refine alwaysR_lift_bind (R := fun r T' ↦ ∀ ch, r.1 = some ch → ∃ x d, SRun T' x d ∧ chalOf d = ch.1) _
     (always_recorded_checkTWith _ _) fun r T' hr ↦ alwaysR_pure _ ⟨rfl, fun ch hch hb ↦ ?_⟩
   obtain ⟨x, d, hd, he⟩ := hr ch hch
   exact ⟨x, d, hd.mono fun e he' ↦ by simp [he'], he ▸ Finset.mem_union_left _ hb⟩
@@ -426,29 +432,29 @@ theorem always_hit (hW : wiringCheck = true) (adversary : Security.Membership.Co
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic. -/
 theorem chain_arith (q : ℚ) (hq : 0 ≤ q) :
-    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 + q ^ 2 / 2 ^ 508) ≤
-      q / 2 ^ 160 + q ^ 2 / 2 ^ 250 := by
-  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 +
-      q ^ 2 / 2 ^ 508) = q * (1 / 2 ^ 166 + 1 / 2 ^ 256) + q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) := by
+    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1)) / 2 ^ 320 + q ^ 2 / 2 ^ 508) ≤
+      q / 2 ^ 165 + q ^ 2 / 2 ^ 318 := by
+  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 154 + (2 * q + 1)) / 2 ^ 320 + q ^ 2 / 2 ^ 508) =
+      q * ((2 ^ 154 + 1) / 2 ^ 320) + q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 320) := by
     ring
   rw [e]
-  have h1 : q * (1 / 2 ^ 166 + 1 / 2 ^ 256) ≤ q / 2 ^ 160 := by
-    rw [div_eq_mul_one_div q (2 ^ 160)]
+  have h1 : q * ((2 ^ 154 + 1) / 2 ^ 320) ≤ q / 2 ^ 165 := by
+    rw [div_eq_mul_one_div q (2 ^ 165)]
     exact mul_le_mul_of_nonneg_left (by norm_num) hq
-  have h2 : q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) ≤ q ^ 2 / 2 ^ 250 := by
-    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 250)]
+  have h2 : q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 320) ≤ q ^ 2 / 2 ^ 318 := by
+    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 318)]
     exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
   linarith
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 open Classical in
-/-- **The chain's degenerate events**, in the guarded experiment: at most `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250`
+/-- **The chain's degenerate events**, in the guarded experiment: at most `(Q + 2^33) / 2^165 + (Q + 2^33)² / 2^318`
 (`PcsUse.fresh_le` on `cBad`, `PcsUse.capBad_le`, the experiment's `Q + 2^33` calls). -/
 theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.CompletenessAdversary) {Q : ℕ}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) ChainEv ≤
-      ((Q : ℚ) + proofCalls) / 2 ^ 160 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 := by
+      ((Q : ℚ) + proofCalls) / 2 ^ 165 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 318 := by
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_hit hW adversary)
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ PcsUse.FreshBad cBad (LeanPcs.commitQueries p.2))
@@ -456,9 +462,8 @@ theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.C
   have hc : (mergeE <$> (expG adversary).run).QueryCostAtMost Rpm.permutationCallCost (Q + proofCalls) :=
     PcsUse.Chain.cost_map _ (expG_cost hQ)
   refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + proofCalls) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
-  · refine (card_cBad_le L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
-    exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1
+    (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + proofCalls) + 1)) fun L m hL ↦ ?_)).trans ?_)
+  · exact (card_cBad_le L m).trans (Nat.add_le_add_left (Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1) _)
   · refine le_of_eq_of_le ?_ (chain_arith ((Q : ℚ) + proofCalls) (by positivity))
     push_cast
     ring
