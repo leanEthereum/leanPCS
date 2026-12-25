@@ -122,9 +122,13 @@ fn claims_and_payloads() {
     let mut other = bytes.clone();
     other[0] = 2;
     assert_eq!(PcsClaim::decode(&other), None);
-    let k = |m: &[u8], b: u8| primitives::hash::hash(&[m, &[b]].concat());
-    assert_eq!(k320(&bytes)[..32], k(&bytes, 0));
-    assert_eq!(k320(&bytes)[32..], k(&bytes, 1)[..8]);
+    let mut shake = [0u8; PAYLOAD_BYTES];
+    primitives::hash::shake256(&[&bytes[..]], &mut shake);
+    assert_eq!(shake256_320(&bytes), shake);
+    // `h40` is SHAKE256-320 of the tagged message (the EIP draft's vector, Python's `hashlib.shake_256`).
+    let mut tagged = evm_link::wire::tag32(evm_link::wire::CLAIM_TAG).to_vec();
+    tagged.extend(&bytes);
+    assert_eq!(shake256_320(&tagged), evm_link::wire::claim_hash(&bytes));
     // The out-of-domain point of leanPCS's pinned root (`lean_pcs_verifier`'s `hash.rs`).
     let leaf = |b: u8| lean_pcs_verifier::shake256_320(&[b]).0;
     let root = lean_pcs_verifier::shake256_320(&[leaf(0), leaf(1)].concat()).0;
