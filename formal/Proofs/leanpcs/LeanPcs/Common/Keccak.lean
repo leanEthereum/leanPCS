@@ -37,7 +37,7 @@ padding ends with) into the initial state of the sponge or into the answer of an
 call, keeping the capacity. The verifier's duplex (`Spec/Verifier/Transcript.lean`, overwrite mode)
 does: its first call is on the zero state with lanes `0..8` set, and each later call overwrites lanes
 `0..16` of the previous answer and keeps lanes `16..25`, so the block it absorbs (its difference
-from that answer) is zero from lane 16, the lane of the padding's last byte `0x80`, on.
+from that answer) is zero in lanes `16..25`, among them lane 16, which holds the padding's last byte.
 -/
 
 open OracleComp OracleSpec MeasureTheory
