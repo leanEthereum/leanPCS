@@ -151,8 +151,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
-  Pro, 6.6 s on a Pixel 10, 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids;
-  Slow-Prover/Low-Gas 6.3 s to 105 s; membership 5.6 s to 62 s.
+  Pro, 6.6 s on a Pixel 10, 12.6 s on a Pixel 8a (2026-12-25), 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy
+  S21, 46–47 s on 4 GB Androids; Slow-Prover/Low-Gas 6.3 s to 105 s; membership 5.6 s to 62 s.
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
   2026-12-24): Fast-Prover/High-Gas's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium`
   and `low` modes; Slow-Prover/Low-Gas's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same
