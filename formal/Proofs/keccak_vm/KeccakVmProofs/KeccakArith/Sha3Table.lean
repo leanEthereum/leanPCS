@@ -17,7 +17,7 @@ tables.
 
 **The row** `Sha3Row` is the 86 columns of `SHA3_COLUMNS`, in order: `pc, fp`, the operands `o_m₀ … o_m₃`
 (`om`), `o_tail, o_cap, o_out`, the 25 input lanes, the 25 output lanes, the 26 cell read counts, the bytecode
-count. Its flat layout is `KeccakVm.Sha3Table`'s column numbering (`sha3Row_offsets`).
+count. Its flat layout is `KeccakVm.Sha3Table`'s column numbering.
 
 **The component** `sha3Table` pulls `(pc, fp)`, pushes and returns `(g·pc, fp)`, reads the bytecode entry
 `(g^5, o_m₀, …, o_m₃, o_tail, o_cap, o_out)` at `pc`, and reads the 13 input cells and the 13 output cells with
@@ -31,9 +31,6 @@ bindings, and `KeccakVm.executeWith mem.read` executes `SHA3` with the row's ope
 `sha3_refines_iff`: `Sha3Refines` is the bindings, the relation and `next = (g·pc, fp)`: the canonicality of the read
 cells (top limb zero, the lone cell's middle limb zero) is the literal zeros of the bus tuples, and `END_BIT` is inside
 `sha3Step`.
-
-**Rows from executions.** `sha3RowOf mem …` reads the lanes back from the image (`laneOfImage`), and
-`sha3RowOf_refines`: a valid execution of `SHA3` is represented by it, with any counts.
 -/
 
 @[expose] public section

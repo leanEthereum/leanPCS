@@ -26,12 +26,7 @@ transposes' `Aᵀ e`, `Bᵀ e` (a backward walk). A `BlockR1CS R m` carries the 
 two walks over a commutative ring `R`, with the proofs that the walks compute the products
 (`rows_fst`, `rows_snd`, `cols_fst`, `cols_snd`).
 
-* `BlockR1CS.Holds C z`: the block `z` satisfies `(A z)_k · (B z)_k = z_k` at every position.
-* `rows_add`, `rows_smul_*`, `rows_sum`: the walks are linear, so a combination of blocks walks
-  to the combination of their walks.
-* `sum_mul_rows_fst`, `sum_mul_rows_snd`: the adjoint identity `Σ_k e_k (A W)_k = Σ_j (Aᵀ e)_j W_j`.
-* `isBool_rows_fst`, `isBool_rows_snd`: in characteristic two, a Boolean block walks to Boolean
-  products.
+`BlockR1CS.Holds C z`: the block `z` satisfies `(A z)_k · (B z)_k = z_k` at every position.
 
 A batch of `2 ^ κ` blocks of `2 ^ (s + m)` positions is stored as `2 ^ s` tables on the other
 `m + κ` coordinates, table `jsk` holding the positions whose low `s` bits are `jsk`

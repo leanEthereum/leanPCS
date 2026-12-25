@@ -29,7 +29,7 @@ Transcribed from leanVM at pin `3f7dc2196e43ca60034c5803eb307c050b4f91d9`. The
 specification fixes the sizes and the shape of the fixed coordinates (Annex C, §C.1 to §C.2) but
 not their values; the values below are the Rust's, cross-checked against the Python verifier.
 
-* `kBlock`, `kSkip`, `kIn` = `14`, `6`, `8`: `python-verifier/verifier.py:650-655`;
+* `kSkip`, `kIn` = `6`, `8`: `python-verifier/verifier.py:650-655`;
   `crates/flock/src/zerocheck.rs:45`.
 * `constPos` = `512`: `crates/flock/src/hash.rs:144`; `verifier.py:657`.
 * `phi8Basis`, the images of `1, t, …, t^7` under `φ_8 : GF(2^8) → K`:
@@ -38,7 +38,6 @@ not their values; the values below are the Rust's, cross-checked against the Pyt
   `verifier.py:1116-1119`.
 * `g0`, the limbs `0x243F…08D3, 0x1319…7344, 0xA409…31D0` (π in hexadecimal):
   `univariate_skip_optimized.rs:104-106`; `verifier.py:1114`.
-* `ringShifts` = `32, 16, 8, 4, 2, 1`: `crates/pcs/src/ring_switch.rs:80`; `verifier.py:1327`.
 
 `φ_8` is `F_2`-linear in its byte, the sum of the basis images of the byte's set bits
 (`phi8_tower.rs:27-42`, `verifier.py:1112`); its image lies in `K`, the `y^0` limb of `E`. The

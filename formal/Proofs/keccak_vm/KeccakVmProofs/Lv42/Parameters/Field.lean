@@ -9,7 +9,7 @@ public import Common.KBits
 /-!
 # The words `Lv42` reads
 
-`IsCanonical128 x`: the word's `y²` limb is zero (a cell of two lanes); and `E.ofCell v`, the word of two limbs.
+`IsCanonical128 x`: the word's `y²` limb is zero (a cell of two lanes).
 -/
 
 @[expose] public section

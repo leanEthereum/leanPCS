@@ -11,18 +11,19 @@ public import KeccakVmProofs.Prelude
 # Field helpers
 
 The verifier computes on `E = GF(2^192)` (leanerVM's `LeanVM.Parameters.E`, CompPoly's `BF64.Ext3`,
-compiled on machine words by `Statement/Fast`). This file holds the few helpers of
+compiled on machine words). This file holds the few helpers of
 `leanvm_statement` the verifier calls, each on `E` (the Rust is generic over a `Scalar`, which on the
 native verifier is `E`; constants are elements of `E`):
 
-* `eNew c0 c1 c2` is the Rust's `E::new`, limb `i` the coefficient of `y^i`;
+* `eNew c0 c1 c2` is the Rust's `E::new`, limb `i` the coefficient of `y^i`; `eK c0` is `E::new(c0, 0, 0)` and
+  `gen` the generator `x`;
 * `epow` is `E::pow` (square and multiply, low bit first) and `sqn x k` is `k` squarings;
-* `eqKernel`, `eqEval`, `multilinearEval`, `polyEval`, `dot` (`multilinear.rs`);
-* `log2Ceil` (`multilinear.rs`) and `trailingZeros` (`u64::trailing_zeros`, `64` at zero);
-* `intBits` (`Scalar::bits`, iteration 2): the bit fields of a packed integer, as scalars.
+* `esum` (`Scalar::sum`); `eqKernel`, `eqEval`, `polyEval`, `dot`, and `foldOnce`, one fold of `multilinear_eval`
+  (`multilinear.rs`);
+* `trailingZeros` (`u64::trailing_zeros`, `64` at zero) and `bitE n k`, bit `k` of `n` as an element of `E`.
 
 A `List` stands for a `Vec`; an out-of-range index reads `0` (`getD`), where the Rust would panic.
-The verifier reads in range everywhere (the test exercises every path).
+The verifier reads in range everywhere.
 -/
 
 @[expose] public section

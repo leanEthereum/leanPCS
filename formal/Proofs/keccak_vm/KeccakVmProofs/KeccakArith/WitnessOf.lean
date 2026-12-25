@@ -1,6 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The witness read off a stack follows
--- `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa.lean` (`witnessOf`, leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the
--- Keccak VM's instance, all of whose columns are committed.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The witness read off a stack follows leanerVM's
+-- `lean_vm/LeanVM/Protocol/LeanIsa.lean` (`witnessOf`, `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
+-- instance, all of whose columns are committed.
 module
 
 public import KeccakVmProofs.KeccakArith.SStateWalk

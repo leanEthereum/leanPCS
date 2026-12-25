@@ -31,8 +31,8 @@ the bus provides or consumes, with constant, publicly known or committed coordin
 layout of every column inside the one committed stack `q`; the columns whose first two cells the
 public statement fixes (§8.2); and, where the arithmetization has one, the region of the stack
 the Flock argument owns, with the predicate that argument establishes of it (for leanISA, that
-Flock's R1CS holds of the bits packed into `q_flock`, §4.2 and Annex C; the toy has none).
-Nothing here knows leanISA: leanISA is one instance, built by the adaptor.
+Flock's R1CS holds of the bits packed into `q_flock`, §4.2 and Annex C).
+Nothing here knows leanISA: the Keccak VM's `keccakIsaInstance` is one instance.
 
 Four kinds of quantity are read off an instance by the protocol's schedule. The *sumcheck
 tables* are those with a constraint, a flush or a count column; the others are column groups

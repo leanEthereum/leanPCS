@@ -23,10 +23,10 @@ public import Mathlib.Data.List.Perm.Basic
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. Specification Lemma 6.3, Theorem 6.4 and
 Corollary 6.5 (`doc/leanvm/body/06-bus-interactions.tex`, §6.2 "Flush rules" and §6.3), stated over
-abstract lists so that the memory pair and the bytecode pair (`Soundness.MemChannel`,
-`Soundness.BytecodeChannel`) are two instances of one argument: the counting argument of the
-lookup theorem. It uses only the field `K` and its generator `g` (`Parameters.Field`,
-`Parameters.Generator`), nothing about the witness.
+abstract lists so that the memory pair and the bytecode pair (`KeccakArith.SMemChannel`,
+`KeccakArith.SBcChannel`) are two instances of one argument: the counting argument of the
+lookup theorem. It uses only the field `K` and its generator `g` (`LeanVM.Parameters.Field`,
+`LeanVM.Parameters.Generator`), nothing about the witness.
 
 **Lemma 6.3** (`eq_nil_of_perm_map_mul_g`): a list `P` of nonzero elements of `K` with
 `g · P` a permutation of `P` and fewer than `2^64 - 1` entries is empty. An entry `c` gives the
@@ -48,7 +48,7 @@ empty.
 * The counts are counted in `ℕ` (a `List.Perm`), never summed in `K`: in characteristic two a
   message pushed twice and never pulled has field-sum balance `0`.
 * The nonzero hypothesis is load-bearing: the count list `[0]` is closed under multiplication by
-  `g` (tests).
+  `g`.
 * The length bound is load-bearing: the `2^64 - 1` powers of `g` are closed under multiplication
   by `g`.
 -/

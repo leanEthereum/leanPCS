@@ -15,8 +15,8 @@ computable search. This module converts one into the other and proves that they 
 * `progOf p hp`, `inputOf bytes`, `traceOf p hp w hw`, `witnessOf t`, `opcodeOf`, `instrOf`, `regsOf`;
 * `gLog?_eq`: the Spec's search finds the index the proofs' choice names (`κ ≤ 32`);
 * `executeWith_eq`, `run_eq`: one instruction and `n` steps, step for step;
-* `validExecution_iff`, `sentinelSafe_iff`; and the two directions the end theorems use,
-  `kvHolds_of_validExecution` and `validExecution_of_kvHolds`.
+* `validExecution_iff`, `sentinelSafe_iff`; and the direction π1's soundness uses (`Pi1.Sound.Decode`),
+  `kvHolds_of_validExecution`.
 -/
 
 @[expose] public section

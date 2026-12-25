@@ -15,12 +15,11 @@ constraints. The relation the proofs state (`KeccakVm.keccakIsaInstance`) builds
 (`KeccakVm.Sha3Table`). On every row of `K` values, for every table, in order:
 
 * `flushes_eq`: the forms of each side are the instance's flushes of that side;
-* `constraints_eq`: the constraints are the instance's (`JUMP`'s two, none elsewhere);
-* `countColumns_eq`, `width_eq`: the count columns and the widths are the instance's.
+* `countColumns_eq`: the count columns are the instance's.
 
 The proof reads both sides as polynomials in a normal form (`SP`, `spNorm`: monomials sorted and merged, zero
 coefficients dropped), which keeps the value (`spEval_spNorm`); the two lists of normal forms are equal by
-`decide +kernel` (`sides_eq_push`, `sides_eq_pull`). A form's coefficients are in `K` (`coeffs_inK`), so on a row of
+`decide +kernel` (`sides_eq`, `sides_eq_sha3`). A form's coefficients are in `K` (`coeffs_inK`), so on a row of
 `K` it takes the value of its `K` polynomial (`evaluate_eq`).
 -/
 

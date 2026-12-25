@@ -38,8 +38,7 @@ program-free, as leanVM's is (`Arithmetization.Channels`). `set_refines_iff` exp
 cell `fp·o` holds the immediate and the successor is `(g·pc, fp)` (see
 `Lv42.Arithmetization.Tables.Xor` for the template). `SetSpec r next data` adapts the
 relation to Clean's prover data and is the table's `Spec`; `ProverAssumptions r data _ :=
-∃ next, SetSpec r next data` is the honest prover's row, proved of the row of any valid
-execution by `setRowOf_refines` (`set_exec_complete`); completeness discharges the two pulls
+∃ next, SetSpec r next data` is the honest prover's row; completeness discharges the two pulls
 from it through `set_refines_iff`, the tuple `main` emits decoding to the instruction the row
 names (`decode_entry`).
 
@@ -47,17 +46,13 @@ names (`decode_entry`).
 successor `(g·pc, fp)`, reads the bytecode entry `(SET, o, k₀, k₁, k₂, 0, 0, 0)` at `pc`, and
 reads the cell `fp·o` carrying the immediate. `Spec` is `SetSpec`.
 
-**Rows from executions.** `setRowOf pc fp o k r rbc` is the row of an execution of
-`SET_CONSTANT o k`: the immediate's limbs are the instruction's, so the builder reads nothing
-back and is computable; `setRowOf_refines` and `set_exec_complete` are the `XOR` statements.
-
 ## Wrong readings excluded
 
 * The immediate's three lanes are bytecode coordinates `4, 5, 6` of the entry, the slots
   `DEREF` uses for `o₃, f_pc, f_fp` (`entry`).
 * The word read at `fp·o` is the immediate itself, all three limbs: a row whose cell holds any
-  other word fails `SetRefines` (the mutated row in the tests). A row whose immediate is not the
-  program's at its counter is the bus's to reject (`Soundness.BytecodeChannel`), as it is for
+  other word fails `SetRefines`. A row whose immediate is not the
+  program's at its counter is the bus's to reject (`KeccakArith.SBcChannel`), as it is for
   leanVM's `SET` AIR, never this table's.
 -/
 
@@ -144,8 +139,7 @@ def setTable : GeneralFormalCircuit K SetRow Regs where
     tauto
   -- The row refines the relation over the data's image, to the pushed successor.
   Spec := SetSpec
-  -- The honest prover's row: written from a valid step, it executes its instruction. Proved of
-  -- the row built from any valid execution by `setRowOf_refines`; see `set_exec_complete`.
+  -- The honest prover's row: written from a valid step, it executes its instruction.
   ProverAssumptions r data _ := ∃ next, SetSpec r next data
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,

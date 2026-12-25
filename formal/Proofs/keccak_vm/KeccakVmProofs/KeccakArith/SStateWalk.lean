@@ -1,5 +1,5 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Soundness/StateWalk.lean` and `Soundness/Theorem.lean` (leanerVM `mumbai` f0393df4, MIT OR
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Soundness/StateWalk.lean` and `Soundness/Theorem.lean` (`mumbai` f0393df4, MIT OR
 -- Apache-2.0), for the Keccak VM.
 module
 

@@ -6,8 +6,8 @@
   `Lv42`. Changed: the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3` at
   opcode `g^5`); the programs, runs and valid executions are not kept (the Keccak VM's are `KeccakVm.Isa`'s).
 
-  leanISA, the leanVM instruction set without its hash instruction: memory, instructions, one step; and the encoding of
-  an instruction as sixteen `K` slots.
+  leanISA, the leanVM instruction set without its hash instruction: memory, instructions, one step; and the bus entry
+  of an instruction.
 -/
 
 module
@@ -26,8 +26,8 @@ generator `g` of `K*`: memory word `i` and bytecode slot `i` both sit at `g^i`. 
 registers, `pc` and `fp`. The memory is fixed before the run and only read: every instruction
 checks a relation on the words it reads, so all nondeterminism is the choice of the memory.
 
-The encoding of an instruction as sixteen `K` slots (specification §8.1) is how the verifier
-receives a program.
+`entry` gives an instruction's eight-coordinate bus entry (specification §8.1, slots 3 to 10),
+through which the verifier receives a program.
 -/
 
 namespace Lv42.Parameters

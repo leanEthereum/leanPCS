@@ -26,24 +26,16 @@ public import KeccakVmProofs.Lv42.Arithmetization.Flat
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. Specification
 §7 (the six AIRs, `doc/leanvm/body/07-*`) and §6 (their bus interactions): the per-row soundness
 of the six opcode tables, from the tables of `Arithmetization.Tables` and their Clean soundness
-theorems; the bus is `Soundness.Bus`'s.
+theorems; the bus is `KeccakArith.SBus`'s.
 
-**The shape of a row** (`OpRow`). A raw row of a witness is an arbitrary array, read by its
-component as the typed row `rowInput` (the first cells, a missing cell `0`). Whatever its cells,
-the row circuit of each opcode table sends the messages `sendsOf pc fp next rbc e reads` of
-`Completeness.Rows`: the state pull `(pc, fp)` and push `next`, the bytecode pull and push of the
-eight coordinates `e` at `pc`, and per memory read a pull of `(addr, count, v)` and a push of
-`(addr, g·count, v)`. The memory and bytecode pairs need nothing
-more of the rows than this shape (`Soundness.MemChannel`, `Soundness.BytecodeChannel`).
-
-**The step** (also `OpRow`). Under the table's `Assumptions`, its
-constraints (the `JUMP` residuals), and the guarantees of its pulls (that the memory reads are the
-image's words and the bytecode entry decodes, which `Soundness.MemChannel` and
-`Soundness.BytecodeChannel` derive from the bus), Clean's instantiated soundness theorem
-(`Component.weakSoundness`) gives the table's `Spec`: the row refines the table's relation, so some
-instruction `ins` with `entry ins = e` executes from `(pc, fp)` to `next` (`execute`), and
-to the fall-through `(g·pc, fp)` unless it is a `JUMP`. The pushed successor is the table's output,
-which for `JUMP` reads the indicator, the row's second local witness (`jump_output_gen`).
+**The shape of a row** (`RowRec`). The row circuit of each opcode table sends the messages
+`sendsOf pc fp next rbc e reads` of `Completeness.RowsBase`: the state pull `(pc, fp)` and push
+`next`, the bytecode pull and push of the eight coordinates `e` at `pc`, and per memory read a
+pull of `(addr, count, v)` and a push of `(addr, g·count, v)`. The memory and bytecode pairs need
+nothing more of the rows than this shape (`KeccakArith.SMemChannel`, `KeccakArith.SBcChannel`).
+The pushed successor is the table's output, which for `JUMP` reads the indicator, the row's
+second local witness (`jump_output_gen`). `KeccakArith.Rows` proves the step each row is
+(`KOpRow`).
 
 **The guarantees** (`ChannelOk`). Of the six channels only the memory pull and the bytecode pull
 carry a guarantee; every interaction a table emits is on one of the six (`*_channelOk`), so the
@@ -53,9 +45,9 @@ guarantees of a row are those of its memory and bytecode pulls.
 
 * A row is not assumed to be a typed row written by an honest prover: the shape holds for every
   array, the step only under the guarantees, which the bus supplies.
-* The table does not know which instruction the program holds at `pc`: `e = entry ins` names the
-  instruction the row's own columns encode, and that it is the program's is the bytecode pair's
-  (`Soundness.BytecodeChannel`).
+* The table does not know which instruction the program holds at `pc`: `e` names the instruction
+  the row's own columns encode, and that it is the program's is the bytecode pair's
+  (`KeccakArith.SBcChannel`).
 * The `JUMP` successor is not read from the row's columns alone: it is the output, a function of
   the indicator, forced by the residuals (`flags_sound`) inside the table's soundness.
 -/
