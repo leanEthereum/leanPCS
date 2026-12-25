@@ -231,7 +231,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', `T`'s
   Merkle hybrid from a leaf's second sponge block), argued and tested, and proved in the Lean for uniform coins given
-  `wiringCheck` (one proof, a proof after calls, several proofs; "Numbers"); `layout::MASK_EMPTY_GROUPS` restores the
+  `wiringCheck` (one proof, a proof after calls; "Numbers"); `layout::MASK_EMPTY_GROUPS` restores the
   masks of `T`'s empty groups. Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label
   and the cells' digest (`prover::Randomness::derive`): zero knowledge is computational.
 - **Using a proof frame**: a consumer tests `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim. The
