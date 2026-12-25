@@ -179,13 +179,13 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
   | .block => 824 * 414 * (4 * 2 ^ 23 + 1) / 2 ^ 192
 
 /-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `2^-156` for the openings (leanPCS's extraction,
-`W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^42` more (the setups' two
-commitments, the verifier's, the block's), the transcript's Keccak-256 collisions, and `2^-96` for the setups'
-honest commitments, whose words the openings must extract:
-`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`: 127.5 bits as `−log₂ sup ε/T`,
-`T = Q + 2^42`, with either fold (the quadratic term reaching 1 at `T = 2^127.5`); at least `2^-96` at every `Q`. -/
+`W`'s and `Q`'s out-of-domain binding, and the setups' honest commitments, whose words the openings must extract) a
+call, charged on the adversary's calls and `2^42` more (the setups' two commitments and π2's setup's honest opening,
+the verifier's, the block's), and the transcript's Keccak-256 collisions:
+`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255`: 127.5 bits as `−log₂ sup ε/T`, `T = Q + 2^42`,
+with either fold (the quadratic term reaching 1 at `T = 2^127.5`). -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255 + 1 / 2 ^ 96
+  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255
 
 /-! ### The adversaries the reduction builds -/
 

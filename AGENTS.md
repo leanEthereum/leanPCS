@@ -181,7 +181,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   completeness 125.0. Zero knowledge: 97.5 bits (`zkBound = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, the Merkle
   hybrid's quadratic term reaching 1 at `2^97.5` calls), for uniform coins (the design's argument, without that term:
   about 119 bits). The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
-  `2^-148.2` a call in D8t and `2^-148.6` in S32; its constant `2^-96`, 138 bits at its `2^42` calls; and
+  `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
   `(Q + 2^42)²/2^255`); π1-rec4 125.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
   `(Q + 2^41)²/2^250`), 124.5 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
   124.5 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400
