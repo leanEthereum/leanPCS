@@ -40,13 +40,13 @@ def intsAt (b : Bytes) (n : Nat) : List E :=
 def rootStart (L : Layout) (j : Nat) : Nat := 4 * L.ints j + 24 * L.pre j
 
 /-- **A round's values read off its chunk**: its integers, its scalars before the root, its scalars after the root. -/
-def chunkValues (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) (b : Bytes) : List E :=
+def chunkValues (L : Layout) (j : Nat) (s : RoundSpec) (b : Bytes) : List E :=
   intsAt b (L.ints j) ++ scalarsAt (b.drop (4 * L.ints j)) (L.pre j) ++
     scalarsAt (b.drop (rootStart L j + if s.root then 40 else 0)) (s.nv - L.ints j - L.pre j)
 
 /-- **A round's message read off its chunk** (`readRound`): the root's two scalars (`readRoot`: its bytes `0 … 16`,
 then a scalar), if the round has a root, and its values. -/
-def parseRound (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) (b : Bytes) : UMsg :=
+def parseRound (L : Layout) (j : Nat) (s : RoundSpec) (b : Bytes) : UMsg :=
   (if s.root then
       some (rootHeadOfBytes ((b.drop (rootStart L j)).take 16), scalarOfBytes ((b.drop (rootStart L j + 16)).take 24))
     else none,
@@ -65,7 +65,7 @@ def drawChals : Draw → RateAns → List E
 /-- **The chain specification of a laid-out chain program**: its rounds; round `k`'s commitment the one its chunk
 names, at the shape `shapes k` (none where the round commits nothing); its values and challenges read as the channel
 reads them; the statement a label names. -/
-def specOf {St : Type} (rounds : List Pi1.Rounds.RoundSpec) (L : Layout) (shapes : Nat → Option LeanPcs.Shape)
+def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → Option LeanPcs.Shape)
     (label : Bytes → Option St) : ChainSpec St where
   rounds := rounds
   commit k b := (shapes k).map fun sh ↦ (sh, chunkCommitment L k b)

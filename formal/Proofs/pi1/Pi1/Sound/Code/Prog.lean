@@ -6,7 +6,7 @@ public import Pi1.Rounds.Prog
 /-!
 # Chain programs on `Spec.Pi1`'s channel
 
-A chain program (`Pi1.Rounds.ChainProg`, `Pi1/Rounds/Prog.lean`: rounds of `Pi1.Rounds.RoundSpec`, each round's zeros,
+A chain program (`Pi1.Rounds.ChainProg`, `Pi1/Rounds/Prog.lean`: rounds of `RoundSpec`, each round's zeros,
 a tail and its zeros, the result, each a function of the transcript so far, `Pi1.Rounds.Done`) is run here on
 `Spec.Pi1.ChannelM m` (any monad `m`, any permutation). π1-rec4's stream says more than the rounds do: a round may
 start with 4-byte integers (the row counts) and read scalars before its root (`C2`'s slices), and a round draws its
@@ -50,12 +50,12 @@ structure Layout where
   draw : Nat → Draw
 
 /-- A round's bytes in the stream. -/
-def Layout.roundBytes (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) : Nat :=
+def Layout.roundBytes (L : Layout) (j : Nat) (s : RoundSpec) : Nat :=
   4 * L.ints j + 24 * (s.nv - L.ints j) + if s.root then 40 else 0
 
 /-- **A layout fits rounds**: each round's integers and scalars before its root are among its values, and its draw
 gives its `ns + 1` challenges. -/
-def Layout.Fits (L : Layout) (rounds : List Pi1.Rounds.RoundSpec) : Prop :=
+def Layout.Fits (L : Layout) (rounds : List RoundSpec) : Prop :=
   ∀ j (h : j < rounds.length), L.ints j + L.pre j ≤ rounds[j].nv ∧ (L.draw j).count = rounds[j].ns + 1
 
 section With
@@ -74,7 +74,7 @@ def Draw.run : Draw → ChannelM m (List E)
   | .wide n => Channel.sampleWide (S := E) (M := ChannelM m) n
 
 /-- **Round `j`'s message**: its integers, its scalars before its root, the root, its other scalars. -/
-def readRound (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) : ChannelM m UMsg := do
+def readRound (L : Layout) (j : Nat) (s : RoundSpec) : ChannelM m UMsg := do
   let ints ← (List.range (L.ints j)).mapM fun _ ↦ Channel.nextInteger (S := E) (M := ChannelM m) 4
   let pre ← nextScalars (S := E) (M := ChannelM m) (L.pre j)
   let root ← if s.root then some <$> Channel.nextRoot (S := E) (M := ChannelM m) else pure none
@@ -84,7 +84,7 @@ def readRound (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) : ChannelM m UMs
 variable {α : Type} (P : ChainProg α) (L : Layout)
 
 /-- The rounds from `rs` on, after the transcript `done`: each round's message, its zeros, its draw. -/
-def runRoundsW : List Pi1.Rounds.RoundSpec → Done → ChannelM m Done
+def runRoundsW : List RoundSpec → Done → ChannelM m Done
   | [], done => pure done
   | s :: rs, done => do
     let msg ← readRound L done.length s

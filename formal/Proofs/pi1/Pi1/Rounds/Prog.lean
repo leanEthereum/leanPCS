@@ -9,7 +9,7 @@ public import Pi1.Rounds.Rbr
 # Chain programs: a verifier phase as rounds of reads, checks and challenges
 
 Every phase of the univariate verifier reads the stream and draws challenges in an order that the shape fixes, not
-the values. Such a phase is a **chain program** (`ChainProg`): a list of rounds (`Pi1.Rounds.RoundSpec`: a root if
+the values. Such a phase is a **chain program** (`ChainProg`): a list of rounds (`RoundSpec`: a root if
 `root`, `nv` scalars, then `ns + 1` challenges), the values it requires to be zero in each round (pushed after the
 round's message, before its challenges: `zeros`), a tail of scalars read after the last challenge (and its zeros),
 and its result, each a **pure function of the transcript so far** (the messages and challenges of the rounds before,
@@ -24,7 +24,7 @@ open LeanVM.Parameters
 before its challenges), the tail of scalars read after the last challenge and the values it
 requires zero, and the result; each a function of the transcript so far. -/
 structure ChainProg (α : Type) where
-  rounds : List Pi1.Rounds.RoundSpec
+  rounds : List RoundSpec
   zeros : Done → UMsg → List E
   tail : ℕ
   tailZeros : Done → List E → List E

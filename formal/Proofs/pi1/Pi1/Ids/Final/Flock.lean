@@ -19,7 +19,7 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
-theorem doneFits_append_split : ∀ (a b : List Pi1.Rounds.RoundSpec) (d : Done), DoneFits (a ++ b) d →
+theorem doneFits_append_split : ∀ (a b : List RoundSpec) (d : Done), DoneFits (a ++ b) d →
     ∃ d1 d2, d = d1 ++ d2 ∧ DoneFits a d1 ∧ DoneFits b d2
   | [], b, d, h => ⟨[], d, rfl, trivial, h⟩
   | s :: a, b, [], h => by simp [DoneFits] at h
@@ -28,7 +28,7 @@ theorem doneFits_append_split : ∀ (a b : List Pi1.Rounds.RoundSpec) (d : Done)
     obtain ⟨d1, d2, rfl, h1, h2⟩ := doneFits_append_split a b d h.2.2
     exact ⟨x :: d1, d2, rfl, ⟨h.1, h.2.1, h1⟩, h2⟩
 
-theorem doneFits_append : ∀ (a b : List Pi1.Rounds.RoundSpec) (d1 d2 : Done), DoneFits a d1 → DoneFits b d2 →
+theorem doneFits_append : ∀ (a b : List RoundSpec) (d1 d2 : Done), DoneFits a d1 → DoneFits b d2 →
     DoneFits (a ++ b) (d1 ++ d2)
   | [], _, [], _, _, h => h
   | _ :: a, b, (_, _) :: d1, d2, h1, h2 => ⟨h1.1, h1.2.1, doneFits_append a b d1 d2 h1.2.2 h2⟩
@@ -36,7 +36,7 @@ theorem doneFits_append : ∀ (a b : List Pi1.Rounds.RoundSpec) (d1 d2 : Done), 
   | _ :: _, _, [], _, h, _ => h.elim
 
 /-- Rounds without a root fit their messages with the roots dropped. -/
-theorem doneFits_strip : ∀ (rs : List Pi1.Rounds.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
+theorem doneFits_strip : ∀ (rs : List RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
     DoneFits rs (d.map fun y ↦ ((none, y.1.2), y.2))
   | [], [], _, _ => trivial
   | r :: rs, y :: d, hr, h => by
@@ -47,7 +47,7 @@ theorem doneFits_strip : ∀ (rs : List Pi1.Rounds.RoundSpec) (d : Done), (∀ r
   | _ :: _, [], _, h => h.elim
 
 /-- Rounds without a root have messages without a root. -/
-theorem strip_eq : ∀ (rs : List Pi1.Rounds.RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
+theorem strip_eq : ∀ (rs : List RoundSpec) (d : Done), (∀ r ∈ rs, r.root = false) → DoneFits rs d →
     d.map (fun y ↦ ((none, y.1.2), y.2)) = d
   | [], [], _, _ => rfl
   | r :: rs, (m, c) :: d, hr, h => by
@@ -148,7 +148,8 @@ theorem vFrontD_eq {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds 
   unfold vFrontD vFront4
   rw [take_cut x0 M y v B hc.flock_length, strip_eq _ _ (root_kRoundsMid κ) hc.flock_fits]
 
-theorem length_vFrontD (κ : ℕ) (done : Done) (h : flockEnd κ ≤ done.length) : (vFrontD κ done).length = flockEnd κ := by
+theorem length_vFrontD (κ : ℕ) (done : Done) (h : flockEnd κ ≤ done.length) :
+    (vFrontD κ done).length = flockEnd κ := by
   simp only [vFrontD, List.length_cons, List.length_map, List.length_take, List.length_drop]
   omega
 

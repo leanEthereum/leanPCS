@@ -91,7 +91,8 @@ end Run
 theorem drop_two_four (l : List E) (h : l.length = 4) : l.drop 2 = [l[2]!, l[3]!] := by
   rcases l with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, _ | ⟨e, l⟩⟩⟩⟩⟩ <;> simp_all
 
-theorem flockLast_fdD (κ : ℕ) (done : Done) (h : flockEnd κ ≤ done.length) : flockLast κ (fdD κ done) = lastD κ done := by
+theorem flockLast_fdD (κ : ℕ) (done : Done) (h : flockEnd κ ≤ done.length) :
+    flockLast κ (fdD κ done) = lastD κ done := by
   unfold flockLast fdD
   rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by rw [length_vFrontD κ done h]),
     length_vFrontD κ done h, Nat.sub_self]

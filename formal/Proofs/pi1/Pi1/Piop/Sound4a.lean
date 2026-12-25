@@ -26,7 +26,8 @@ open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
 
 section Hit
 
-variable {F : KeccakVm.KeccakFlockSpec} {κ : ℕ} (B : Keccak.KBadFamily κ) (qf : LeanVM.Protocol.Column (KeccakVm.kWords + κ))
+variable {F : KeccakVm.KeccakFlockSpec} {κ : ℕ} (B : Keccak.KBadFamily κ)
+  (qf : LeanVM.Protocol.Column (KeccakVm.kWords + κ))
 
 theorem hitInK_of_round (done : Done) (msg : UMsg) (c : List E) (h : HitRoundK B qf done msg c) :
     HitInK B qf (done ++ [(msg, c)]) := by
@@ -95,7 +96,8 @@ end Hit
 
 section States
 
-variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : Keccak.TerminalSpecK F) {np : ℕ}
+variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : Keccak.TerminalSpecK F)
+  {np : ℕ}
   (I : UniIdsK3 F rel (kFlockRbr3 F hT κ) np) (BR : PairBatch np)
 
 theorem nF3 : (kFlockRbr3 F hT κ).prog.rounds.length = 29 + κ := Keccak.length_kRounds κ _
@@ -126,7 +128,8 @@ def uniPreK4 (s : St) (p : Op Stk) (m : Option Stk × List E) : Prop :=
   if p.length = 0 then ∃ c, m.1 = some c ∧ rel s c
   else if p.length = flockEnd κ then ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
       (∀ P ∈ I.polys s c1 ((rd p 0).2.take 3) (vFrontO κ p ++ [((none, m.2.take 64), [])]) c2, P = 0) ∧
-      stateOfK F (kBad3 F κ) (I.qf c1) (vFrontO κ p) ∧ DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ p) ∧
+      stateOfK F (kBad3 F κ) (I.qf c1) (vFrontO κ p) ∧
+        DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ p) ∧
       (m.2.take 64).length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) (vFrontO κ p) (m.2.take 64) = 0
   else uniSK4 hT I BR s p
 
@@ -229,7 +232,8 @@ theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :
     obtain ⟨c1, h1, -⟩ := (hpost c).mp hp
     rw [hm] at h1
     cases h1
-  have hb1 : Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ I.MainHolds s c1 ∧ I.MainOK s c1 (c.take 3)] ≤ I.errMain := by
+  have hb1 :
+      Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ I.MainHolds s c1 ∧ I.MainOK s c1 (c.take 3)] ≤ I.errMain := by
     rw [prEvent_draws_take 3 1 (fun x => ¬ I.MainHolds s c1 ∧ I.MainOK s c1 x)]
     exact I.mainSound s c1
   have hb2 : Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[¬ (kFlockRbr3 F hT κ).S (I.qf c1) [] ∧
@@ -302,7 +306,7 @@ theorem dBound3K_le_15 (j i : ℕ) (hj : j ≠ 0) : dBound3K κ j i ≤ 15 := by
   exact Keccak.dBoundK_le κ j i
 
 /-- The last round of a fitting transcript fits the last round's specification. -/
-theorem doneFits_last : ∀ (rs : List Pi1.Rounds.RoundSpec) (r : Pi1.Rounds.RoundSpec) (d : Done) (x : UMsg × List E),
+theorem doneFits_last : ∀ (rs : List RoundSpec) (r : RoundSpec) (d : Done) (x : UMsg × List E),
     DoneFits (rs ++ [r]) (d ++ [x]) → x.1.Fits r ∧ x.2.length = r.ns + 1
   | [], r, [], x, h => ⟨h.1, h.2.1⟩
   | _ :: rs, r, _ :: d, x, h => doneFits_last rs r d x h.2.2

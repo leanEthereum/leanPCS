@@ -22,7 +22,7 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code 
 open PcsUse (SpSt)
 
 /-- **The rounds' chunks** of `b`, from round `j` on. -/
-def chunksFrom (L : Layout) : Nat → List Pi1.Rounds.RoundSpec → Bytes → List Bytes
+def chunksFrom (L : Layout) : Nat → List RoundSpec → Bytes → List Bytes
   | _, [], _ => []
   | j, s :: rs, b => b.take (L.roundBytes j s) :: chunksFrom L (j + 1) rs (b.drop (L.roundBytes j s))
 
@@ -35,7 +35,7 @@ theorem rest_after (zs : List E) (c : KeccakChannel) (n : Nat) (st : Bytes) :
 variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
 /-- A traced run's messages carry the stream cut into the rounds' chunks. -/
-theorem trace_chunks : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
+theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       xs.map (fun p ↦ p.1.drop 32) = chunksFrom L done.length rs (rest c) ∧
         ∀ k (hk : k < xs.length),
@@ -67,7 +67,7 @@ theorem rateAnswersOf_of_drawn {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUs
 transcript's capacity-bad steps. -/
 theorem chainIn_of_trace {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapBad T)
     (hT : ∀ e ∈ LeanPcs.commitQueries Lg, e ∈ T) {lab : Bytes} {t₀ : SpSt} (h₀ : Drawn Lg lab t₀)
-    {rs : List Pi1.Rounds.RoundSpec} {done : Done} {stream : Bytes} {xs : List (Bytes × SpSt)} {done' : Done}
+    {rs : List RoundSpec} {done : Done} {stream : Bytes} {xs : List (Bytes × SpSt)} {done' : Done}
     {c' : KeccakChannel}
     (htr : RoundsTrace P L Lg rs done (KeccakChannel.start ((rateOf t₀.1).take 32) stream) xs done' c') :
     ChainIn T lab (xs.map fun p ↦ (p.1, p.2.1)) := by
@@ -84,7 +84,7 @@ theorem chainIn_of_trace {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapB
     · simp [statesOf, stateOfA]
 
 /-- **The chain specification's opened transcript of a traced run's messages is the run's.** -/
-theorem opened_eq {St : Type} (rounds : List Pi1.Rounds.RoundSpec) (shapes : Nat → Option LeanPcs.Shape)
+theorem opened_eq {St : Type} (rounds : List RoundSpec) (shapes : Nat → Option LeanPcs.Shape)
     (label : Bytes → Option St) (ws : List (Option Words)) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) :
     (specOf rounds L shapes label).opened ws (xs.map fun p ↦ (p.1, p.2.1)) = openedOf ws (doneOf L [] rounds xs) := by

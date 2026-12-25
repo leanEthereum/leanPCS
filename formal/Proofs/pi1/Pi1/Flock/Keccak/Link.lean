@@ -58,26 +58,26 @@ open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Pi1.Flock.Uni
 /-! ## The rounds -/
 
 /-- **The Keccak verifier's Flock rounds before the slices**, the first `r0`. -/
-def kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : List Pi1.Rounds.RoundSpec :=
+def kRoundsPre (κ : ℕ) (r0 : RoundSpec) : List RoundSpec :=
   [r0, ⟨false, 8, 0⟩] ++ List.replicate (14 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
     List.replicate 11 ⟨false, 2, 0⟩
 
 /-- **The Keccak verifier's Flock rounds.** -/
-def kRounds (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : List Pi1.Rounds.RoundSpec := kRoundsPre κ r0 ++ [⟨false, 64, 5⟩]
+def kRounds (κ : ℕ) (r0 : RoundSpec) : List RoundSpec := kRoundsPre κ r0 ++ [⟨false, 64, 5⟩]
 
 /-- The main line's first round: the `7 + κ` sampled coordinates. -/
-abbrev r0Main (κ : ℕ) : Pi1.Rounds.RoundSpec := ⟨false, 0, 6 + κ⟩
+abbrev r0Main (κ : ℕ) : RoundSpec := ⟨false, 0, 6 + κ⟩
 
 /-- π1-rec3's first round: one challenge. -/
-abbrev r0Rec3 : Pi1.Rounds.RoundSpec := ⟨false, 0, 0⟩
+abbrev r0Rec3 : RoundSpec := ⟨false, 0, 0⟩
 
 /-- `kRoundsPre` has `28 + κ` rounds. -/
-theorem length_kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRoundsPre κ r0).length = flockEnd κ := by
+theorem length_kRoundsPre (κ : ℕ) (r0 : RoundSpec) : (kRoundsPre κ r0).length = flockEnd κ := by
   simp only [kRoundsPre, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   omega
 
 /-- `kRounds` has `29 + κ` rounds. -/
-theorem length_kRounds (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRounds κ r0).length = 29 + κ := by
+theorem length_kRounds (κ : ℕ) (r0 : RoundSpec) : (kRounds κ r0).length = 29 + κ := by
   rw [kRounds, List.length_append, length_kRoundsPre, List.length_singleton]
   omega
 
@@ -120,7 +120,7 @@ def kOutT (κ : ℕ) (samp : Done → List E) (d : Done) : List E × Flock.End :
 
 /-- **The Keccak verifier's Flock phase as a chain program**, its first round `r0`, its sampled coordinates read by
 `samp`: its one zero the structured terminal's, in the slices' round. -/
-def kProgWith (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) : ChainProg (List E × Flock.End) where
+def kProgWith (κ : ℕ) (r0 : RoundSpec) (samp : Done → List E) : ChainProg (List E × Flock.End) where
   rounds := kRounds κ r0
   zeros d msg := if d.length = flockEnd κ then [kTerm κ samp d msg.2] else []
   tail := 0

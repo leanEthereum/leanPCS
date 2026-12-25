@@ -70,18 +70,18 @@ def zerocheckRounds (shape : Shape) : Nat := nFixedChallenges + (flockLogN shape
 
 /-- **The batch's rounds** (`sumcheck_pairs_drawn(…, 2, vars, true)`): `⌊vars / 2⌋` pair rounds of eight
 coefficients, then, `vars` odd, one round of two. -/
-def batchRounds (vars : Nat) : List Pi1.Rounds.RoundSpec :=
+def batchRounds (vars : Nat) : List RoundSpec :=
   List.replicate (vars / 2) ⟨false, 8, 0⟩ ++ if vars % 2 = 1 then [⟨false, 2, 0⟩] else []
 
 /-- **Flock's rounds** (`verify_walked` up to its slices): the skip's `2^3` coset values, the zerocheck's rounds of two
 coefficients, `v_a, v_b` (then `α`), the lincheck's rounds of two coefficients; one challenge each. -/
-def flockRounds (shape : Shape) : List Pi1.Rounds.RoundSpec :=
+def flockRounds (shape : Shape) : List RoundSpec :=
   [⟨false, 2 ^ skip, 0⟩] ++ List.replicate (zerocheckRounds shape) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
     List.replicate lincheckRounds ⟨false, 2, 0⟩
 
 /-- **π1-rec4's rounds at a shape**: `C1`'s (the row counts and the out-of-domain answer; four challenges), Flock's,
 `C2`'s (the 64 slices and the out-of-domain answer; five), the values at `t` (four), the batch's. -/
-def rounds (shape : Shape) : List Pi1.Rounds.RoundSpec :=
+def rounds (shape : Shape) : List RoundSpec :=
   [⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩] ++
     batchRounds (batchVars shape)
 

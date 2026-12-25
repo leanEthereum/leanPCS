@@ -8,7 +8,7 @@ public import Pi1.Ids.Polys.Leaf
 /-!
 # The identities as polynomials: the heap's leaves
 
-Towards `mainOK_of_polys` (`Pi1.Ids.Polys.Main`): where every identity of `polys D s c1 ch fd c2` is the zero polynomial,
+Towards `mainOK_of_polys` (`Polys.Main`): where every identity of `polys D s c1 ch fd c2` is the zero polynomial,
 the heap read off `C1` (`hdOf`) holds at `(α, β) = ((c, c², c⁴, c⁸), β)`, with `T` the committed heap at the points
 (`heapT`). Here: every block's leaves laid end to end from the first leaf (`laidFrom_mem`, `leavesHold_of`), a
 block's kind fixing its size (`block_kind`, where the shape's heap is good, `HeapGood`), and the bytecode's pull

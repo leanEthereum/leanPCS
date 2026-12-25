@@ -63,7 +63,8 @@ def vFrontD (κ : ℕ) (done : Done) : Done :=
 /-- **Flock's last round in a run's transcript**: the slices (`C2`'s round's first 64 values), the ring map
 `f_0 … f_3` (`C2`'s draw but `t`) and `f_4, f_5` (the values' draw but `ρ, λ`). -/
 def lastD (κ : ℕ) (done : Done) : UMsg × List E :=
-  ((none, (roundAt done (flockEnd κ)).1.2.take 64), (roundAt done (flockEnd κ)).2.drop 1 ++ (roundAt done (29 + κ)).2.drop 2)
+  ((none, (roundAt done (flockEnd κ)).1.2.take 64),
+    (roundAt done (flockEnd κ)).2.drop 1 ++ (roundAt done (29 + κ)).2.drop 2)
 
 /-- **Flock's transcript in a run's**, π1-rec3's Flock rounds. -/
 def fdD (κ : ℕ) (done : Done) : Done := vFrontD κ done ++ [lastD κ done]

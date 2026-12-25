@@ -31,7 +31,8 @@ open scoped ENNReal
 
 /-- Flock's round `j`'s error, times `|E|`. -/
 def flErr (κ j : ℕ) : ℕ :=
-  ∑ i ∈ range (((((Pi1.Flock.Keccak.kProg3 κ).rounds[j]?).map (·.ns)).getD 0) + 1), Pi1.Flock.Keccak.dBound3K κ j i
+  ∑ i ∈ range (((((Pi1.Flock.Keccak.kProg3 κ).rounds[j]?).map (·.ns)).getD 0) + 1),
+    Pi1.Flock.Keccak.dBound3K κ j i
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
   {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}

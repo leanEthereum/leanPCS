@@ -291,7 +291,7 @@ theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (flockEnd
   rw [h0, h1, h2, h16, h17]
 
 /-- The only zero of round `28 + κ` is the structured terminal `kTerm`. -/
-theorem kProgWith_zeros (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
+theorem kProgWith_zeros (r0 : RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
     (h : d.length = flockEnd κ) : (kProgWith κ r0 samp).zeros d msg = [kTerm κ samp d msg.2] := by
   show (if d.length = flockEnd κ then [kTerm κ samp d msg.2] else []) = _
   rw [ite_eq_left h]

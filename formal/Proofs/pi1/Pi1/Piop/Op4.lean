@@ -23,10 +23,10 @@ namespace Pi1.Piop
 open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 
 /-- **Flock's rounds between round `0`'s draw and `C2`'s**. -/
-def kRoundsMid (κ : ℕ) : List Pi1.Rounds.RoundSpec :=
+def kRoundsMid (κ : ℕ) : List RoundSpec :=
   [⟨false, 8, 0⟩] ++ List.replicate (14 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++ List.replicate 11 ⟨false, 2, 0⟩
 
-theorem kRoundsPre_eq (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : Keccak.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
+theorem kRoundsPre_eq (κ : ℕ) (r0 : RoundSpec) : Keccak.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
 
 /-- `kRoundsMid` has `27 + κ` rounds. -/
 theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
@@ -34,7 +34,7 @@ theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by
   omega
 
 /-- **π1-rec4's rounds**, round `0` with `n0` values. -/
-def rec4Rounds (n0 κ nV np : ℕ) : List Pi1.Rounds.RoundSpec :=
+def rec4Rounds (n0 κ nV np : ℕ) : List RoundSpec :=
   [⟨true, n0, 3⟩] ++ kRoundsMid κ ++ [⟨true, 65, 4⟩, ⟨false, nV, 3⟩] ++ List.replicate np ⟨false, 8, 0⟩ ++
     [⟨false, 2, 0⟩]
 
@@ -45,7 +45,7 @@ theorem length_rec4Rounds (n0 κ nV np : ℕ) : (rec4Rounds n0 κ nV np).length 
   omega
 
 /-- A transcript fitting `rs₁ ++ rs₂` has a prefix that fits `rs₁`. -/
-theorem doneFits_append_take : ∀ (rs₁ rs₂ : List Pi1.Rounds.RoundSpec) (d : Done),
+theorem doneFits_append_take : ∀ (rs₁ rs₂ : List RoundSpec) (d : Done),
     DoneFits (rs₁ ++ rs₂) d → DoneFits rs₁ (d.take rs₁.length)
   | [], _, _, _ => by simp [DoneFits]
   | r :: rs₁, rs₂, [], h => by simp [DoneFits] at h
@@ -122,7 +122,8 @@ theorem length_opT_ge (q : Op M) (h : 30 + κ ≤ q.length) : (opT κ q).length 
 
 /-- Round `30 + κ` of `opT` is `C2`'s round without the slices, with challenge `t` only. -/
 theorem rd_opT_c2 (q : Op M) (h : 30 + κ ≤ q.length) :
-    rd (opT κ q) (30 + κ) = (((rd q (flockEnd κ)).1.1, (rd q (flockEnd κ)).1.2.drop 64), (rd q (flockEnd κ)).2.take 1) := by
+    rd (opT κ q) (30 + κ) =
+      (((rd q (flockEnd κ)).1.1, (rd q (flockEnd κ)).1.2.drop 64), (rd q (flockEnd κ)).2.take 1) := by
   rw [opT, ite_eq_right (by omega)]
   have hl : ([r0Op q, vr0Op q] ++ (q.drop 1).take (27 + κ)).length = 29 + κ := by
     simp only [List.length_append, List.length_cons, List.length_nil, List.length_take, List.length_drop]

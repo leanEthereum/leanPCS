@@ -9,8 +9,8 @@ public import LeanVM.Protocol.FieldOracle
 /-!
 # Round-by-round soundness on a list of rounds
 
-A protocol's **rounds** (`Pi1.Rounds.RoundSpec`): in each, the prover sends a root (two scalars) if the round has one,
-then `nv` values; the verifier then draws `ns + 1` challenges. An **opened transcript** (`Pi1.Rounds.Opened`) holds,
+A protocol's **rounds** (`RoundSpec`): in each, the prover sends a root (two scalars) if the round has one,
+then `nv` values; the verifier then draws `ns + 1` challenges. An **opened transcript** (`Opened`) holds,
 round by round, the opened message (the root's candidate, a table the root may stand for, and the values) and the
 challenges.
 
@@ -50,13 +50,13 @@ abbrev Opened (M F : Type) := List ((Option M × List F) × List F)
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- **An opened transcript** (`Pi1.Rounds.Opened`): each round's candidate (if it has a root) and
+/-- **An opened transcript** (`Opened`): each round's candidate (if it has a root) and
 values, and its challenges. -/
 abbrev Op (M : Type) := Opened M E
 
 /-- **A protocol's round-by-round soundness on its rounds** (`Compose.Piop`, with the rounds in
 place of the chain's specification). -/
-structure RbrPiop (rounds : List Pi1.Rounds.RoundSpec) (St M : Type) where
+structure RbrPiop (rounds : List RoundSpec) (St M : Type) where
   pre : St → Op M → Option M × List E → Prop
   post : St → Op M → Option M × List E → List E → Prop
   pre_post : ∀ s p m c m', pre s (p ++ [(m, c)]) m' → post s p m c
@@ -67,7 +67,7 @@ structure RbrPiop (rounds : List Pi1.Rounds.RoundSpec) (St M : Type) where
 
 namespace RbrPiop
 
-variable {rounds : List Pi1.Rounds.RoundSpec} {St M : Type}
+variable {rounds : List RoundSpec} {St M : Type}
 
 /-- **A transcript is lost at the start and won at the end**: the first round's state before its
 challenges is lost, the last round's after its challenges won. -/
@@ -115,11 +115,11 @@ abbrev UMsg := Option (E × E) × List E
 abbrev Done := List (UMsg × List E)
 
 /-- A message fits its round: a root exactly when the round has one, and `nv` scalars. -/
-def UMsg.Fits (s : Pi1.Rounds.RoundSpec) (m : UMsg) : Prop := m.1.isSome = s.root ∧ m.2.length = s.nv
+def UMsg.Fits (s : RoundSpec) (m : UMsg) : Prop := m.1.isSome = s.root ∧ m.2.length = s.nv
 
 /-- **The rounds are completed** by `done`: one message fitting each round, `ns + 1` challenges
 each. -/
-def DoneFits : List Pi1.Rounds.RoundSpec → Done → Prop
+def DoneFits : List RoundSpec → Done → Prop
   | [], [] => True
   | s :: rs, (m, c) :: d => m.Fits s ∧ c.length = s.ns + 1 ∧ DoneFits rs d
   | _, _ => False

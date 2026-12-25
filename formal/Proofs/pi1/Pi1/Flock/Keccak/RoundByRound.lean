@@ -100,7 +100,8 @@ theorem step_leK (F : KeccakVm.KeccakFlockSpec) (B : KBadFamily κ) (d : ℕ →
 
 /-- **What the interface's `finish` needs of a bad family**: on a completed transcript whose zeros vanish and whose
 ring claim holds of the column, the relation holds or a challenge is bad. -/
-def CatchesK (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.Flock.End)) (B : KBadFamily κ) : Prop :=
+def CatchesK (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.Flock.End)) (B : KBadFamily κ) :
+    Prop :=
   ∀ (qf : Column (KeccakVm.kWords + κ)) (done : Done), DoneFits P.rounds done → P.ZerosVanish done [] →
     FlockEndHoldsK qf (P.out done []) → KFlockHolds F κ qf ∨ HitInK B qf done
 

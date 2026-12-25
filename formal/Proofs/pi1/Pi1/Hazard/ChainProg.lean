@@ -22,7 +22,7 @@ namespace Pi1.Hazard
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Flock
 
 /-- **The prefix's rounds**: π1-rec4's up to the values at `t`. -/
-def preRounds (shape : Shape) : List Pi1.Rounds.RoundSpec :=
+def preRounds (shape : Shape) : List RoundSpec :=
   [⟨true, shape.heights.length + 1, 3⟩] ++ flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩]
 
 /-- π1-rec4's rounds are `preRounds` followed by the batch's. -/
@@ -63,7 +63,7 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 omit [LawfulMonad m] in
 /-- `runRoundsW` reads a chain program only through its zeros. -/
 theorem runRoundsW_zeros {α β : Type} (P : ChainProg α) (P' : ChainProg β) (L : Layout) (h : P.zeros = P'.zeros) :
-    ∀ (rs : List Pi1.Rounds.RoundSpec) (done : Done), runRoundsW (m := m) P L rs done = runRoundsW P' L rs done
+    ∀ (rs : List RoundSpec) (done : Done), runRoundsW (m := m) P L rs done = runRoundsW P' L rs done
   | [], _ => rfl
   | s :: rs, done => by
     rw [runRoundsW_cons, runRoundsW_cons, h]

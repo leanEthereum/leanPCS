@@ -41,7 +41,7 @@ theorem pow_896 {n : ℕ} (h1 : 1 ≤ n) (h5 : n ≤ 5) (X : ℕ) :
   congr 2
   omega
 
-variable {rounds : List Pi1.Rounds.RoundSpec} {St M : Type}
+variable {rounds : List RoundSpec} {St M : Type}
 
 /-- **A round's count**, its challenges a wide draw of `n ≤ 5` read off the rate. -/
 theorem ncard_turn_le (R : RbrPiop rounds St M) {j n X : ℕ} (hj : j < rounds.length)

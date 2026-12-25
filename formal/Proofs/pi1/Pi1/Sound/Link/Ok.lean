@@ -227,7 +227,7 @@ theorem intsAt_take {l : Bytes} {N n : Nat} (h : 4 * n ≤ N) : intsAt (l.take N
   rw [take_drop_take (by nlinarith)]
 
 /-- **A round's message**: the round's bytes read, parsed by `parseRound`. -/
-theorem ok_readRound (L : Layout) (j : Nat) (s : Pi1.Rounds.RoundSpec) (hfit : L.ints j + L.pre j ≤ s.nv)
+theorem ok_readRound (L : Layout) (j : Nat) (s : RoundSpec) (hfit : L.ints j + L.pre j ≤ s.nv)
     (c : KeccakChannel) :
     Ok (readRound (m := Rpm.Comp) L j s) c fun msg c' _ ↦
       L.roundBytes j s ≤ c.stream.size - c.cursor ∧ msg = parseRound L j s (bytesAt c (L.roundBytes j s)) ∧

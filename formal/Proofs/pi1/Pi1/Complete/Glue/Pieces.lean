@@ -66,7 +66,8 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.Kecca
 
 /-! ## The `SHA3` lanes' slots -/
 
-/-- **The `SHA3` lanes' slots are below `2^11`** (`Core.Batch.Good.slotsCheck`), from the lanes' slots (`keccakSlot_sha3`). -/
+/-- **The `SHA3` lanes' slots are below `2^11`** (`Core.Batch.Good.slotsCheck`), from the lanes' slots
+(`keccakSlot_sha3`). -/
 theorem slotsCheck_eq : Pi1.Complete.Core.Batch.Good.slotsCheck = true := by
   unfold Pi1.Complete.Core.Batch.Good.slotsCheck
   rw [List.all_eq_true]

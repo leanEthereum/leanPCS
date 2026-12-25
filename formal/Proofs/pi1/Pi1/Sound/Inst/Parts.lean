@@ -98,7 +98,7 @@ theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omeg
 
 /-- **A root's words**: a round with a root and one value after it, parsed from its chunk, whose claim at a point of
 `sh`'s variables was extracted, has words at `sh` under the chunk's commitment, which the claim holds of. -/
-theorem words_at {L : Layout} {j : ℕ} {s : Pi1.Rounds.RoundSpec} (hr : s.root = true)
+theorem words_at {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
     (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)

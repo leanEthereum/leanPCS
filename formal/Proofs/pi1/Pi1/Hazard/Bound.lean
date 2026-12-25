@@ -29,7 +29,7 @@ open Security.Frame (recorded)
 /-! ## The calls -/
 
 theorem roundsCost_append (L : Layout) :
-    ∀ (a b : List Pi1.Rounds.RoundSpec) (j : ℕ), roundsCost L j (a ++ b) = roundsCost L j a + roundsCost L (j + a.length) b
+    ∀ (a b : List RoundSpec) (j : ℕ), roundsCost L j (a ++ b) = roundsCost L j a + roundsCost L (j + a.length) b
   | [], b, j => by simp [roundsCost]
   | s :: a, b, j => by
     simp only [List.cons_append, roundsCost, roundsCost_append L a b (j + 1), List.length_cons]

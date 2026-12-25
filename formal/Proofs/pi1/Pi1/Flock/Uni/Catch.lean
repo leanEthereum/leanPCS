@@ -23,7 +23,7 @@ variable {κ : ℕ}
 /-! ## The transcript's shape -/
 
 /-- A fitting transcript has the rounds' count, and each round's numbers of values and challenges. -/
-theorem doneFits_rd : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done}, DoneFits rs done →
+theorem doneFits_rd : ∀ {rs : List RoundSpec} {done : Done}, DoneFits rs done →
     done.length = rs.length ∧ ∀ a (h : a < rs.length),
       (rd done a).1.2.length = rs[a].nv ∧ (rd done a).2.length = rs[a].ns + 1
   | [], [], _ => ⟨rfl, fun _ h ↦ absurd h (by simp)⟩

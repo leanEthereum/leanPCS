@@ -36,7 +36,7 @@ abbrev Words : Type := (n : ℕ) × Vector K (2 ^ n)
 /-- **A Fiat–Shamir chain specification** on statements `St`. -/
 structure ChainSpec (St : Type) where
   /-- The rounds, as the round-by-round argument sees them. -/
-  rounds : List Pi1.Rounds.RoundSpec
+  rounds : List RoundSpec
   /-- Round `k`'s commitment named in its chunk: its shape, its root and out-of-domain answer. -/
   commit : ℕ → Bytes → Option (LeanPcs.Shape × LeanPcs.Commitment)
   /-- The values round `k`'s chunk carries for the round-by-round argument. -/

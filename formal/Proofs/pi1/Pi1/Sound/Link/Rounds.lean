@@ -51,7 +51,7 @@ def WordsOn (S : ChainSpec Bytes) (log : Rpm.Log) (k : ℕ) (chunk : Bytes) (w :
 /-- **What π1's instance of the chain provides**, at a deployment. -/
 structure Parts (deployment : Deployment) where
   /-- The rounds. -/
-  rounds : List Pi1.Rounds.RoundSpec
+  rounds : List RoundSpec
   /-- Their layout in the stream. -/
   layout : Layout
   /-- The chain program at the public input's words. -/

@@ -400,7 +400,7 @@ theorem ObsEq.nextScalars_bind {γ : Type} (n : Nat) {g h : List E → ChannelM 
 /-! ## The verifier's front: the row counts, `C1`, Flock, `C2` -/
 
 /-- **The rounds before the values at `t`**: round `0` (the row counts, `C1`), Flock's, `C2`'s. -/
-def frontRounds (shape : Shape) : List Pi1.Rounds.RoundSpec :=
+def frontRounds (shape : Shape) : List RoundSpec :=
   ⟨true, shape.heights.length + 1, 3⟩ :: (flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩])
 
 /-- π1-rec4's rounds are the front's, the values' at `t`, then the batch's. -/
@@ -409,7 +409,7 @@ theorem rounds_eq_front (shape : Shape) :
   simp [rounds, frontRounds]
 
 /-- The front's rounds followed by `rest`, written out round by round. -/
-theorem frontRounds_append (shape : Shape) (rest : List Pi1.Rounds.RoundSpec) :
+theorem frontRounds_append (shape : Shape) (rest : List RoundSpec) :
     frontRounds shape ++ rest = ⟨true, shape.heights.length + 1, 3⟩ :: (⟨false, 8, 0⟩ ::
       (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++ ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++
         ⟨true, Spec.Pi1.kBits + 1, 4⟩ :: rest))) := by
@@ -532,7 +532,7 @@ theorem prog_zeros_c2 (pw : List E) (hzc : zc.length = 14 + kappa shape) (hlc : 
 /-- **`C2`'s round runs as the verifier's reads**, observationally: after the front, the `64` slices, Flock's zero,
 `C2`'s root and out-of-domain answer and the point draw of five, then `K`, against `C2`'s round then `rest` and `T`,
 whenever `K` matches them on the transcript for every `64` slices. -/
-theorem c2_obsEq {γ : Type} (pw : List E) (rest : List Pi1.Rounds.RoundSpec) (hzc : zc.length = 14 + kappa shape)
+theorem c2_obsEq {γ : Type} (pw : List E) (rest : List RoundSpec) (hzc : zc.length = 14 + kappa shape)
     (hlc : lc.length = 11) (K : List E → E × E → E → List E → ChannelM m γ) (T : Done → ChannelM m γ)
     (hK : ∀ slices root2 ood2 pointDraw, slices.length = 64 →
       ObsEq (K slices root2 ood2 pointDraw) (runRoundsW (prog shape pw) (layout shape) rest
@@ -563,7 +563,7 @@ end Front
 
 /-- **The values' round** of the chain program, after `C2`'s: it reads the `valuesCount` values, requires no zero and
 draws four wide challenges. -/
-theorem runRoundsW_vals (shape : Shape) (pw : List E) (rest : List Pi1.Rounds.RoundSpec) (done : Done)
+theorem runRoundsW_vals (shape : Shape) (pw : List E) (rest : List RoundSpec) (done : Done)
     (h : done.length = c2Round shape + 1) :
     runRoundsW (m := m) (prog shape pw) (layout shape) (⟨false, valuesCount, 3⟩ :: rest) done = (do
       let vals ← nextScalars (S := E) (M := ChannelM m) valuesCount
@@ -577,7 +577,7 @@ theorem runRoundsW_vals (shape : Shape) (pw : List E) (rest : List Pi1.Rounds.Ro
 /-- **Flock's rounds run as its reads**, observationally: after round `0`, the coset values and `z`, the zerocheck's
 `14 + κ` rounds, `v_a, v_b` and `α`, the lincheck's `11` rounds, then `K`, against Flock's rounds then `rest` and `T`,
 whenever `K` matches them on the front's transcript for rounds of those lengths. -/
-theorem flock_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Pi1.Rounds.RoundSpec) (ints : List E)
+theorem flock_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List RoundSpec) (ints : List E)
     (root1 : Option (E × E)) (ood1 : E) (bus : List E)
     (K : List E → E → List (List E × E) → List E → E → List (List E × E) → ChannelM m γ) (T : Done → ChannelM m γ)
     (hK : ∀ coset z zc vab alpha lc, zc.length = 14 + kappa shape → lc.length = 11 →
@@ -633,7 +633,7 @@ theorem flock_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Pi1.R
 checks, `C1`'s root and out-of-domain answer, the bus draw, Flock's reads and its zero, `C2`'s root and out-of-domain
 answer and the point draw, then `K`, against the front's rounds then `rest` and `T`, whenever `K` on what was read
 matches `rest` and `T` on the transcript (the row counts `ints`, `zc`, `lc` and the `slices` of their lengths). -/
-theorem front_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Pi1.Rounds.RoundSpec)
+theorem front_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List RoundSpec)
     (K : List (List E) → E × E → E → List E → List E → E → List (List E × E) → List E → E → List (List E × E) →
       List E → E × E → E → List E → ChannelM m γ) (T : Done → ChannelM m γ)
     (hK : ∀ ints root1 ood1 bus coset z zc vab alpha lc slices root2 ood2 pointDraw,

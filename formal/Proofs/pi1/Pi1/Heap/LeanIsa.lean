@@ -9,8 +9,8 @@ public import KeccakVmProofs.Lv42.Protocol.LeanIsaBase
 /-!
 # Two list facts of leanISA's heap
 
-The list lemmas the assembly of a leanISA heap uses (`Pi1.Ids.Bus.RealizeTables`, `Pi1.Ids.Bus.Realize` for the Keccak VM): a
-`flatMap` over a filtered list, and the opcode tables as tables `3 … 8`.
+The list lemmas the assembly of a leanISA heap uses (`Pi1.Ids.Bus.RealizeTables`, `Pi1.Ids.Bus.Realize` for the
+Keccak VM): a `flatMap` over a filtered list, and the opcode tables as tables `3 … 8`.
 -/
 
 namespace Pi1.Heap.LeanIsa

@@ -37,12 +37,12 @@ theorem length_rateOf_take (a : RateAns) : ((rateOf a).take 32).length = 32 := b
 variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
 /-- The messages of a trace with their positions: round `done.length + k`'s message bytes after the state. -/
-def doneOf (done : Done) (rs : List Pi1.Rounds.RoundSpec) (xs : List (Bytes × SpSt)) : Done :=
+def doneOf (done : Done) (rs : List RoundSpec) (xs : List (Bytes × SpSt)) : Done :=
   done ++ ((xs.zip rs).zipIdx.map fun (((x, t), s), k) ↦
     (parseRound L (done.length + k) s (x.drop 32), drawChals (L.draw (done.length + k)) t.1))
 
 /-- A traced run has one draw a round, and its transcript is read off the draws. -/
-theorem trace_done : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
+theorem trace_done : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       xs.length = rs.length ∧ done' = doneOf L done rs xs
   | [], _, _, _, _, _, ⟨rfl, rfl, rfl⟩, _ => ⟨rfl, by simp [doneOf]⟩
@@ -60,7 +60,7 @@ theorem trace_done : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : Kec
     simp only [Function.comp_apply, Nat.add_assoc, Nat.add_comm 1]
 
 /-- Every draw of a traced run has its sponge run in the calls. -/
-theorem trace_drawn : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
+theorem trace_drawn : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → ∀ p ∈ xs, Drawn Lg p.1 p.2
   | [], _, _, _, _, _, ⟨rfl, _, _⟩ => by simp
   | _ :: _, _, _, _, _, _, ⟨t, xs', rfl, _, hd, hr⟩ => by
@@ -73,7 +73,7 @@ theorem trace_drawn : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : Ke
 def statesOf (st : Bytes) (xs : List (Bytes × SpSt)) : List Bytes := st :: xs.map fun p ↦ (rateOf p.2.1).take 32
 
 /-- Each message of a traced run starts with the state the previous draw left. -/
-theorem trace_links : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
+theorem trace_links : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
       ∀ k (hk : k < xs.length), xs[k].1.take 32 = (statesOf c.state xs)[k]'(by simp [statesOf]; omega)
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => by simp
@@ -86,7 +86,7 @@ theorem trace_links : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : Ke
 
 /-- If a traced run's final zeros vanish, so do its initial ones and those of every round it ran, and its final
   transcript extends the initial one. -/
-theorem trace_zeros : ∀ {rs : List Pi1.Rounds.RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
+theorem trace_zeros : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' →
       (∀ z ∈ c'.zeros.toList, z = 0) → (∀ z ∈ c.zeros.toList, z = 0) ∧ done'.take done.length = done ∧
         ∀ j (hj : j < done'.length), done.length ≤ j → ∀ z ∈ P.zeros (done'.take j) (done'[j]'hj).1, z = 0

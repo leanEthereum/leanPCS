@@ -67,7 +67,8 @@ The verifier's relations on the candidates (`Model`), the model built from named
 proved (`Proved`), the PIOP on the chain's words (`Assemble`) and a run's opened transcript (`Read`). By topic:
 
 * `Bus`: round `0`'s bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, its counts,
-  the constraint vectors' vanishing giving the Keccak VM's constraints (`cvec_ok`), the executed rows at the active rows;
+  the constraint vectors' vanishing giving the Keccak VM's constraints (`cvec_ok`), the executed rows at the active
+  rows;
 * `Polys`: the identities as polynomials in `t`: digits and claims (`Basic`), the leaves, the tree, the heap, and
   round `0`'s state from them (`mainOfPolys`);
 * `Columns`: the verifier's points, digits and columns on the Cantor subspaces, the layouts' limbs, `C1`'s and the
