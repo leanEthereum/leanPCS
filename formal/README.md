@@ -209,8 +209,15 @@ parities of nibble digits that never carry), `E`'s by Karatsuba and with a facto
 (`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
 (`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the
 transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
-multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
-`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
+multilinear extensions, π2's `h` and `q`). The long loops read and write words packed in a `ByteArray`, eight bytes a
+word of `K`, three words an element of `E` (`Test/Fast/Packed.lean`: each read proved to give the word written): no
+boxed word and no reference count to change, which a task changes atomically on a shared array. On them: the additive
+transforms of `K` (`Test/Fast/Transform.lean`), the stack's NTT and its codewords (`Test/Fast/Codes.lean`), π2's `h`
+and `q`, each task with its own copy of the formulas it reads (`parOfFnLocal`); leanPCS's opening starts its first
+fold rounds from blocks of 64 entries (`Test/Fast/Whir.lean`: an entry of the batched equality kernel at the rotated
+point is the kernel of the first `n − 6` coordinates continued by the last six, the products in the statement's
+order), so no table of `2^n` elements of `E` is made, and the first level's query table is computed entry by entry.
+Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
 definitions. These proofs use no Mathlib, and the checks `pi2-witness-check` evaluates are defined apart from their
 proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/` and, for `pi2-witness-check`, `Pi2.Eval`:
 42 to 135 modules, none of the proof libraries and no Mathlib. From built libraries and an empty Lake cache, the 13
