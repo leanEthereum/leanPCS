@@ -14,7 +14,7 @@ import Pi1.Basic
 **`knowledgeSoundness_of_pieces`**: `Security.Pi1.KnowledgeSoundness` of π1's extractor (`C1`'s words extracted under
 the commitment the stream names, decoded by `decode`), given π1-rec4's PIOP's pieces at every deployment in scope
 (`Pieces`: the identity model's bridges, its numbers fixed by the shape) and the chain theorem's sum over rounds at
-most `2^936` at both reference shapes (a call's error, after the lists, at most `2^-152`). The code link
+most `2^925` at both reference shapes (a call's error, after the lists, at most `2^-163`). The code link
 (`reduce_obsEq`, `outFacts`), the verifier's calls (`verifierCost`), the chain theorem, the first link
 (`kvHolds_decode`), the PIOP and its last link, and the arithmetic (`arith_le`) are proved.
 -/

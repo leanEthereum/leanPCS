@@ -179,7 +179,7 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
   | .values => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
   | .block => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
 
-/-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `3 · 2^-160` for the openings (leanPCS's
+/-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its rounds summed and `3 · 2^-160` for the openings (leanPCS's
 extraction of π2's own three claims, the frame's last three, with `W`'s and `Q`'s out-of-domain binding; and the
 setups' honest commitments, whose words the openings must extract) a call, charged on the adversary's calls and `2^42`
 more (the setups' two commitments and π2's setup's honest opening, the verifier's, the block's), and the collisions

@@ -37,10 +37,11 @@ public import LeanPcs.Common.Probability
 public import Base.Keccak.Bytes
 
 /-!
-# The Keccak-256 chain of a transcript, and costs
+# Keccak-256 runs of a transcript, and costs
 
-The Fiat–Shamir chains of the PIOPs are Keccak-256 sponges over the permutation, their states 32-byte digests and
-their challenges a state's last 24 bytes (`chalOfDigest`, `stateOf`, `chalOf`). A Keccak-256 call computed in a game is
+Keccak-256 sponges over the permutation (leanPCS's out-of-domain coordinates; the PIOPs' chains are SHAKE256-320's,
+`PcsUse.ShakeChain`): their 32-byte digests and a digest's last 24 bytes read as a challenge (`chalOfDigest`,
+`stateOf`, `chalOf`). A Keccak-256 call computed in a game is
 a run of its transcript (`KRun`, `always_recorded_keccak`); the bad states and answers are few (`card_chalOf_eq_le`,
 `card_stateOf_eq_le`, `card_stateBad_le`); a message's first answer (`Born`); a fresh bad answer is monotone in the bad
 set and the transcript (`freshBad_mono`, `freshBad_of_take`). Off a bad set holding `stateBad` and `keccakBad`, the

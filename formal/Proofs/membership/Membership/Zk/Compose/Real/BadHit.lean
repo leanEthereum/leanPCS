@@ -10,10 +10,9 @@ public import Membership.Zk.Compose.Real.FixedBad
 # The deployed prover's degenerate challenges in the transcript
 
 The membership chain's challenges are SHAKE256-320 answers of the transcript (`PcsUse.ShakeChain.SRun`), the
-out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by its `chalOf`. **`kRun_bad`**,
-**`sRun_bad`**: such an answer whose challenge lies in `K` (Keccak-256) or in a fixed set `S` (SHAKE256-320) is a
-capacity collision or a fresh answer in `fixedBad S` (`PcsUse.fresh_le` bounds those), at most
-`(2^64 + |S|) · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
+out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by its `chalOf`. **`sRun_bad`**:
+a chain answer whose challenge lies in a fixed set `S` is a capacity collision or a fresh answer in `fixedBad S`
+(`PcsUse.fresh_le` bounds those), at most `|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
 
 * `always_recorded_oodBad`: a commitment's out-of-domain point with a coordinate in `K` is a Keccak-256 answer in `K`;
 * `always_recorded_sampleWith'`: a chain's challenge is a SHAKE256-320 answer;
@@ -41,20 +40,6 @@ open PcsUse.ShakeChain (SRun)
 
 /-! ## A challenge in a fixed set -/
 
-/-- **A Keccak-256 run whose challenge lies in `K`** is a capacity collision or a fresh answer in `fixedBad S`. -/
-theorem kRun_bad (S : Finset E) {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
-    (hS : inK (PcsUse.Chain.chalOf d) = true) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
-  by_contra hno
-  rw [not_or] at hno
-  obtain ⟨hc, hf⟩ := hno
-  obtain ⟨t, htr, he⟩ := hr
-  have ha : answersOf T (x ++ [LeanPcs.keccakTag]) = some d := he ▸ PcsUse.answersOf_of_run hc hf htr
-  obtain ⟨k, hk, h0, h1⟩ :=
-    PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.keccakTag]) ≠ none)
-  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
-  obtain rfl := Option.some.inj ((PcsUse.answersOf_take_end hf hd').symm.trans ha)
-  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, Or.inl hS⟩⟩
-
 /-- **A SHAKE256-320 run whose challenge lies in `S`** is a capacity collision or a fresh answer in `fixedBad S`. -/
 theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
     (hS : PcsUse.ShakeChain.chalOf d ∈ S) : PcsUse.CapBad T ∨ FreshBad (fixedBad S) T := by
@@ -67,7 +52,7 @@ theorem sRun_bad {S : Finset E} {T : LeanPcs.PermutationTranscript} {x : Bytes} 
     PcsUse.exists_birth_nil (by rw [ha]; simp : answersOf T (x ++ [LeanPcs.shakeTag]) ≠ none)
   obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
   obtain rfl := Option.some.inj ((PcsUse.answersOf_take_end hf hd').symm.trans ha)
-  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, Or.inr hS⟩⟩
+  exact hf ⟨k, hk, _, d', hd', Or.inl ⟨h0, hS⟩⟩
 
 /-! ## Records -/
 

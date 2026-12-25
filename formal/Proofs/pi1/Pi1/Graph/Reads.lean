@@ -145,7 +145,7 @@ theorem sim_nextInteger (bytes : Nat) (h : bytes ≠ 16 ∧ bytes ≠ 24) :
 def afterChallenge (c : KeccakChannel) (s : Bytes) : KeccakChannel := { c with absorbed := c.cursor, state := s }
 
 /-- **The transcript's step**: a hash node of the state and the bytes since the last challenge, whose value is
-Keccak-256's rate on what the verifier's channel absorbs; the state is the hash, the bytes absorbed the cursor. -/
+SHAKE256's rate on what the verifier's channel absorbs; the state is the hash, the bytes absorbed the cursor. -/
 theorem step_spec {r : Recorder} (hg : Good r) :
     ∃ h r1, runR Record.step r = (.ok h, { r1 with state := h, absorbed := r.cursor }) ∧ Good r1 ∧ Le r r1 ∧
       Fixed r r1 ∧ h < r1.nodes.size ∧

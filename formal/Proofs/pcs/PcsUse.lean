@@ -66,7 +66,8 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
   (`queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
 * `PcsUse.Zk.Layouts`: what the membership proof's `W` and `T` layouts must satisfy to be masked layouts
   (`ZkLayout`) of leanPCS's zero-knowledge chain (`LeanPcs.Zk.Masked`), which membership's zero knowledge composes;
-* `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
+* `PcsUse.Chain`: Keccak-256 runs in a transcript (leanPCS's out-of-domain coordinates: runs, challenges, their bad
+  sets), and costs;
 * `PcsUse.ShakeChain`: the SHAKE256-320 chains (40-byte states): runs, counting answers by their challenges and
   states (generic in the draw), the bad states (`2|H| + 1` digests), births in order;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the

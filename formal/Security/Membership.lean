@@ -14,7 +14,7 @@ SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permuta
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
   accepted; bound `ksBound Q`, a sum of named terms: 157.3 bits, the worst case over every number of calls `T` as
   `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
-  honest opening's calls), the openings' extraction the limit. No running time is asked of the extractor.
+  honest opening's calls), the four extractions' `4 · 2^-160` (three openings and the index) the limit. No running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a

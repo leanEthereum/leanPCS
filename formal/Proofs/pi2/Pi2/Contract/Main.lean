@@ -89,7 +89,7 @@ theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setu
 
 /-- **The deployment's facts the kernel does not evaluate**: the instance's verifier view (`VerifierSpec.of` of the
 circuit, by `GF(2^64)` arithmetic) is `spec`, and the graph's seed prefix is the transcript's name and the instance's
-IV (Keccak-256 of the circuit's encoding). Evaluated by `lake exe pi2-contract-check`. -/
+IV (SHAKE256-320 of its tag, π1's IV, the setup and the circuit's digest). Evaluated by `lake exe pi2-contract-check`. -/
 def Deployed (fold : Fold) (spec : VerifierSpec) : Prop :=
   (referenceInstance fold).spec = spec ∧ fold.graph.seedPrefix = spec.fold.name ++ (referenceInstance fold).iv
 

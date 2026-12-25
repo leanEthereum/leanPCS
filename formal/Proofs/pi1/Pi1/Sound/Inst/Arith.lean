@@ -32,7 +32,7 @@ def errOod (Q : ℕ) : ℚ := Chain.oodChainBound 64 64 171 32 Q
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- With a chain sum of at most `2^936` over at most `64` rounds, `chainBound` is at most `errChain Q`. -/
+/-- With a chain sum of at most `2^925` over at most `64` rounds, `chainBound` is at most `errChain Q`. -/
 theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n ≤ 2 ^ 925) (hn : n ≤ 64) (Q : ℕ) :
     Chain.chainBound L B n Q ≤ errChain Q := by
   unfold Chain.chainBound errChain
