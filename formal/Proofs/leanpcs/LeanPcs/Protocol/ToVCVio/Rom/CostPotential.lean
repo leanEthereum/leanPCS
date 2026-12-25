@@ -31,12 +31,12 @@ that the bound composes over the stages of an experiment, the second stage's bou
 first stage's leaf condition.
 
 For the logged oracle (`Rom.loggedRO`) the step condition is one oracle at a time
-(`LogCostStep`, `logCostStep_lazy`, `lintegral_run_loggedRO_add_le_of_costStep`). Its instance for an event of fresh entries: `BadAt bad ℓ`
-says some entry of the log is bad for the entries before it, and `countL P ℓ` counts the left
-entries whose input satisfies `P`. If only an answer to an input of `P` can be bad, at most a `δ`
-fraction of the answers to a fresh one are, and no right entry is, the indicator of `BadAt bad` is
-paid by `δ · countL P` (`logCostStep_badAt`). Paid by the budget, it rises by at most `δ` at every
-fresh query (`logFreshStepBound_badAt`).
+(`LogCostStep`, `logCostStep_lazy`, `lintegral_run_loggedRO_add_le_of_costStep`). Its instance
+for an event of fresh entries: `BadAt bad ℓ` says some entry of the log is bad for the entries
+before it, and `countL P ℓ` counts the left entries whose input satisfies `P`. If only an answer
+to an input of `P` can be bad, at most a `δ` fraction of the answers to a fresh one are, and no
+right entry is, the indicator of `BadAt bad` is paid by `δ · countL P` (`logCostStep_badAt`). Paid
+by the budget, it rises by at most `δ` at every fresh query (`logFreshStepBound_badAt`).
 -/
 
 namespace LeanPcs.Protocol
