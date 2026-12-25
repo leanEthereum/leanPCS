@@ -15,7 +15,7 @@ answers (`WFacts`), the chain's `α`-message (a state, the reads, `W`'s commitme
 
 **`hit_bad_block`**: such a hit, or D8t's `HitA`, is a capacity collision or a fresh bad answer (`rBadB`). Born after
 the setup's record, the message finds the chain before it (`prevOf_eq`), π1's setup commitment, and `W`'s root at byte
-`152` of the `α`-message, born before it; the root is then known (`named_known`), so is its tree (`rootOf_known`), and
+`160` of the `α`-message, born before it; the root is then known (`named_known`), so is its tree (`rootOf_known`), and
 the witness under it is the honest one (`wAt_eq`). Born inside the record, it begins a leaf of π1's setup commitment
 (`leaf_of_born`), as at D8t.
 -/
@@ -28,8 +28,10 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
-open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
+open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad length_stateOf)
+open PcsUse.Chain (Born freshBad_mono)
+open PcsUse.ShakeChain (born_before prevOf_eq)
+open PcsUse.Chain (born_of_answer not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
@@ -45,17 +47,17 @@ theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e �
 /-- **A degenerate `t` at the block fold.** -/
 def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320),
-    s0.length = 32 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ KRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    KRun T (stateOf dα ++ []) dγ ∧ KRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ SRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
+    SRun T (stateOf dα ++ []) dγ ∧ SRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
 def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
-    s0.length = 32 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ KRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    KRun T (stateOf dα ++ []) dγ ∧ KRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
-    KRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
+    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ SRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
+    SRun T (stateOf dα ++ []) dγ ∧ SRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    SRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
 
 theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanPcs.Shape}
@@ -67,12 +69,12 @@ theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanP
   obtain rfl := (Option.some.inj e)
   exact ⟨hgt, word, htr, hr⟩
 
-theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 32) (hr : reads.length = 120)
-    (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) wc.root := by
+theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 40) (hr : reads.length = 120)
+    (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) wc.root := by
   unfold RootOfMsg chunk40 comBytes
   rw [merkle_digestBytes]
-  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.keccakTag] =
-      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.keccakTag])) := by
+  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.shakeTag] =
+      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.shakeTag])) := by
     simp
   rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 
@@ -99,8 +101,8 @@ include hc h16 h36 hv
 
 /-- **After the `α`-message's birth, the witness under its root is the honest one.** -/
 theorem wAt_of_born {s0 reads : Bytes} {wc : Spec.LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
-    (h0 : s0.length = 32) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
-    (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
+    (h0 : s0.length = 40) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
+    (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
     wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval (LeanPcs.pcsEvaluations (T.take k)))
       wc.root =
       w := by
@@ -109,7 +111,7 @@ theorem wAt_of_born {s0 reads : Bytes} {wc : Spec.LeanPcs.Commitment} {w : Array
   have hN := not_named hf
   have hA : Pi2.Sound.Answers (answersOf T) T := fun _ t hr' ↦ PcsUse.answersOf_of_run hc hf hr'
   obtain ⟨hgt, word, htr, hroot⟩ := honestCommitOf_root (hw.2 _ hA)
-  have hy : answersOf (T.take k) (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) ≠ none := by
+  have hy : answersOf (T.take k) (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) ≠ none := by
     rw [PcsUse.answersOf_take_le hR bα.after k hk]
     simp
   have hknown := named_known hS hN hkT hy (rootOfMsg_alpha s0 reads h0 hr wc)
@@ -123,21 +125,19 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     HitXB T (Security.Recursion.circuitAt d c1)) : False := by
   have hR := not_rBad hf
   have hS := rBad_stateBad d program
-  have hK := rBad_keccakBad d program
   have hS' : ∀ H m e, stateBad H m e → rBadB d program H m e := fun H m e h ↦ Or.inl (hS H m e h)
-  have hK' : ∀ H m e, PcsUse.keccakBad H m e → rBadB d program H m e := fun H m e h ↦ Or.inl (hK H m e h)
-  have ans : ∀ {y : Bytes} {e : Digest320}, KRun T y e → answersOf T (y ++ [LeanPcs.keccakTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, SRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
-  have leafAt : ∀ {y : Bytes} {e : Digest320}, KRun T y e →
+  have leafAt : ∀ {y : Bytes} {e : Digest320}, SRun T y e →
       stateOf e ∈ Pi2.Sound.leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) →
       False := fun hr hl ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
     exact not_bad_of_born hf b (Or.inl (Or.inr (Or.inr (Or.inl hl))))
   -- a message after a state, born inside the setup's record, makes that state begin a leaf
-  have inside : ∀ {dp : Digest320} {y seg : Bytes} {e : Digest320} {k : ℕ}, KRun T y dp →
-      Born T (stateOf dp ++ seg ++ [LeanPcs.keccakTag]) e k → k < Tc.length → seg.length ≠ 22 → False :=
+  have inside : ∀ {dp : Digest320} {y seg : Bytes} {e : Digest320} {k : ℕ}, SRun T y dp →
+      Born T (stateOf dp ++ seg ++ [LeanPcs.shakeTag]) e k → k < Tc.length → seg.length ≠ 40 → False :=
     fun {dp} {_} {seg} {_} {_} hp b hk hl ↦ by
-      have hx : 32 ≤ (stateOf dp ++ seg).length := by rw [List.length_append, length_stateOf]; omega
+      have hx : 40 ≤ (stateOf dp ++ seg).length := by rw [List.length_append, length_stateOf]; omega
       have := leaf_of_born hfacts hpre hc b hk hx (by rw [List.length_append, length_stateOf]; omega)
       rw [List.take_left' (length_stateOf _)] at this
       exact leafAt hp this
@@ -149,14 +149,14 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     obtain ⟨k, bt⟩ := born_of_answer hf (ans kt)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
     · exact inside kγ bt hk (by omega)
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.keccakTag]) dγ kg := bγ
+    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.shakeTag]) dγ kg := bγ
     have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
     have o2 : kg < k := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
-    have hp := prevOf_eq hf hK' bγ' o2
+    have hp := prevOf_eq hf hS' bγ' o2
     rw [← take_state_tagged (stateOf dγ) seg (length_stateOf dγ)] at hp
-    have hq := prevOf_eq hf hK' bα (o1.trans o2)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
+    have hq := prevOf_eq hf hS' bα (o1.trans o2)
+    have hq' : (stateOf dα ++ [] ++ [LeanPcs.shakeTag]).take 40 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hq
     have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα (o1.trans o2) bt.lt.le
@@ -170,19 +170,19 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     obtain ⟨k, bx⟩ := born_of_answer hf (ans kx)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
     · exact inside kt bx hk (by omega)
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.keccakTag]) dγ kg := bγ
+    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.shakeTag]) dγ kg := bγ
     have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
     have o2 : kg < k3 := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
     have o3 : k3 < k := born_before hf hS' bt bx (by simp [length_stateOf]) (List.take_left' (length_stateOf dt))
-    have hp := prevOf_eq hf hK' bt o3
+    have hp := prevOf_eq hf hS' bt o3
     rw [← take_state_tagged (stateOf dt) seg2 (length_stateOf dt)] at hp
-    have hq := prevOf_eq hf hK' bγ' (o2.trans o3)
-    have hpt : (stateOf dγ ++ seg ++ [LeanPcs.keccakTag]).take 32 = stateOf dγ :=
+    have hq := prevOf_eq hf hS' bγ' (o2.trans o3)
+    have hpt : (stateOf dγ ++ seg ++ [LeanPcs.shakeTag]).take 40 = stateOf dγ :=
       take_state_tagged (stateOf dγ) seg (length_stateOf dγ)
     rw [← hpt] at hq
-    have hs := prevOf_eq hf hK' bα ((o1.trans o2).trans o3)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
+    have hs := prevOf_eq hf hS' bα ((o1.trans o2).trans o3)
+    have hq' : (stateOf dα ++ [] ++ [LeanPcs.shakeTag]).take 40 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hs
     have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα ((o1.trans o2).trans o3) bx.lt.le

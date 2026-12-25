@@ -366,12 +366,13 @@ def completenessExperiment (deployment : Spec.Recursion.Deployment) (program : S
         return ⟨choice, accepted, pi1Fails⟩
 
 /-- **The completeness bound** of a fold at `Q` calls of the adversary, the honest run's calls (the setups', the
-provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`
-for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers), and
-leanPCS's completeness for π2's own openings (π1's refused make π1's run fail on its own):
-`(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250 + ownClaims · Security.LeanPcs.completenessBound (Q + 2^35)`. -/
+provers' and the frame check's: at most `2^35`) added to the adversary's: `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^317`
+for π2's run's degenerate challenges (a fresh answer in a bad set, or a collision of the permutation's answers, the
+transcript's 40-byte states included), and leanPCS's completeness for π2's own openings (π1's refused make π1's run
+fail on its own): `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^317 + ownClaims · Security.LeanPcs.completenessBound (Q + 2^35)`.
+-/
 def completenessBound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 250 +
+  ((Q : Rat) + 2 ^ 35) / 2 ^ 160 + ((Q : Rat) + 2 ^ 35) ^ 2 / 2 ^ 317 +
     (fold.ownClaims : Rat) * Security.LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **Completeness of the recursion**, of a fold: at each deployment and every program, an adversary of at most `Q`

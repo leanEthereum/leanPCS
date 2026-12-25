@@ -12,7 +12,7 @@ import Pi1.Complete.Core.Trace.Some
 
 **`phaseFacts`**: `PhaseFacts (2^11) (2^12) 2 (2^31)` at the transcribed phases: the trace in scope
 (`traceOf_shape`, `Core.Trace.length_of_traceOf`), the claims' order (`back_order`), `C2`'s shape (`front_c2Valid`), the
-writer's calls before `C2`'s commitment (`wcost_front`: at most `44` Keccak-256s of at most `3,816` bytes) and
+writer's calls before `C2`'s commitment (`wcost_front`: at most `44` SHAKE256s of at most `3,824` bytes) and
 after it (`wcost_back`: at most `29` of at most `12,280` bytes and the verifier's prefix's `2^8`), the seed's two.
 So **`openingBounds`**: each opening is refused at most with leanPCS's completeness bound at `2^33` more calls.
 -/

@@ -26,7 +26,7 @@ namespace Pi1.Complete.Bad
 
 open LeanPcs Spec.Keccak Spec.Field Spec.Pi1 Security.Pi1 LeanPcs.Field
 
-/-- **A state's rate's first challenge**: the challenge of its first `32` rate bytes, read as a channel's state. -/
+/-- **A state's rate's first challenge**: the challenge of its first `40` rate bytes, read as a channel's state. -/
 def p0Of (x : KeccakState) : E := challengeAt (Spec.rateBytes x) 0
 
 /-- **A bad edge of the slots' point draw** at a shape: the input continues a sponge chain whose first input is

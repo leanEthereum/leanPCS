@@ -91,8 +91,8 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
         exact alwaysOk_pure ⟨hpi, ho pi1 rfl⟩
 
 /-- π2's prover's and the frame check's calls after π1's proof. -/
-abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 124 + (commitMax +
-  ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) + (commitMax +
+abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 132 + (commitMax +
+  ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) + (commitMax +
     (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
       (checkCalls + 0))))))))))
 
@@ -103,7 +103,7 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   have hrow : (instOf d b).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd b.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hb.1).1
   rw [after0_eq]
-  refine costE_bind_always (costE_lift (seed_cost hb.1)) (alwaysOk_lift _ (PcsUse.always_keccak256With_length _))
+  refine costE_bind_always (costE_lift (seed_cost hb.1)) (alwaysOk_lift _ (Pi1.Sound.Link.always_chainStateWith_length _))
     fun seed hs ↦ ?_
   have hok : ChanOk 120 (chan0 seed (readsOf d b)) :=
     ⟨hs, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd b; omega⟩

@@ -1,4 +1,4 @@
--- New here: the honest bus draw is one call of the permutation, on the block of a 120-byte message.
+-- New here: the honest bus draw is one call of the permutation, on the block of a 128-byte message.
 module
 
 public import Pi1.Complete.Bad.Bus.Coll
@@ -8,10 +8,10 @@ public import Pi1.Sound.Link.Trace
 /-!
 # The honest bus draw
 
-At a function `g`, the honest run's bus draw (`busAt`) hashes, by Keccak-256 with its whole rate kept, the seed, the six
-row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `32 + 24 + 40 + 24 = 120` bytes): one call of `g`, on
+At a function `g`, the honest run's bus draw (`busAt`) hashes, by SHAKE256 with its whole rate kept, the seed, the six
+row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `40 + 24 + 40 + 24 = 128` bytes): one call of `g`, on
 the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**). The message's
-bytes `56 … 96` are `C1`'s root (`busRoot_busMsg`).
+bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
 -/
 
 @[expose] public section
@@ -42,20 +42,19 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
     simp [Pi1.Complete.integerBytes]
     ring
 
-/-- **The bus draw's message has `120` bytes**, given a seed of `32` and six row counts. -/
-theorem length_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
-    (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 120 := by
-  simp only [busMsg, List.length_append, hs, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
+/-- **The bus draw's message has `128` bytes**, given a seed of `40` and six row counts. -/
+theorem length_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
+    (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 128 := by
+  simp only [busMsg, List.length_append, hs, stateBytes, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
       Pi1.Bytes.length_scalarBytes]
 
-/-- **The seed at a function is a digest of `32` bytes.** -/
+/-- **The seed at a function is a state of `40` bytes.** -/
 theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv publicInput : Bytes)
     (f : Spec.LeanPcs.Commitment) :
-    (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)).length = 32 := by
+    (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) shape programIv publicInput f)).length = stateBytes := by
   unfold seedOf seedWith
   simp only [Id.run_bind]
-  rw [Pi1.Bytes.keccak256With_eq_take]
-  simp [keccak256RateWith]
+  exact PcsUse.length_chainState _
 
 /-- **The honest bus draw at `g`**: the trace and four challenges, those of the output of `g` on the block of the bus
 message. -/
@@ -63,7 +62,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
     {choice : Security.Pi1.CompletenessChoice}
     {trace : Trace} {bus : List E} (h : busAt g deployment choice = some (trace, bus))
     (hr : trace.shape.tableRows.length = 6) :
-    ∃ c1 f seed, startAt g deployment choice trace = some (c1, f, seed) ∧ seed.length = 32 ∧
+    ∃ c1 f seed, startAt g deployment choice trace = some (c1, f, seed) ∧ seed.length = stateBytes ∧
       bus = chalsOfState 4 (g (blockOf (busMsg seed trace c1.commitment))) := by
   have ht := busAt_trace h
   unfold busAt at h
@@ -75,7 +74,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
     obtain ⟨c1, f, seed⟩ := s
     simp only [hs, Option.bind_some, Option.pure_def, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, hb⟩ := h
-    have hseed : seed.length = 32 := by
+    have hseed : seed.length = stateBytes := by
       unfold startAt at hs
       split at hs
       · simp only [Option.some.injEq, Prod.mk.injEq] at hs
@@ -91,7 +90,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
       have := length_busMsg hseed hr c1.commitment
       simp only [busMsg, List.append_assoc] at this ⊢
       rw [this]; decide
-    simp only [keccak256RateWith, keccakStateWith_single _ _ hlen]
+    simp only [chainRateWith, shakeStateWith_single _ _ hlen]
     simp only [chalsOfState, busMsg, List.append_assoc]
     rfl
 

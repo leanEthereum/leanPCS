@@ -8,10 +8,10 @@ public import Pi1.Complete.Bad.Y.Edge
 /-!
 # A sponge chain's first input
 
-Keccak-256 over at least `136` bytes is a chain of calls (`sponge_chain_hd`); its first call's input is the first
+SHAKE256 over at least `136` bytes is a chain of calls (`sponge_chain_hd`); its first call's input is the first
 block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of the forward inputs
-(`fwdLog_keccak_head`), so the chain's `x_0` (**`keccakStateWith_chain_hd`**). Its rate holds the block
-(`rateBytes_firstIn`), so its first challenge is the message's bytes `8 … 32` read as a scalar (**`p0Of_firstIn`**).
+(`fwdLog_shake_head`), so the chain's `x_0` (**`shakeStateWith_chain_hd`**). Its rate holds the block
+(`rateBytes_firstIn`), so its first challenge is the message's bytes `16 … 40` read as a scalar (**`p0Of_firstIn`**).
 -/
 
 @[expose] public section
@@ -22,20 +22,20 @@ open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
 open Spec.Pi1 Pi1.Sound.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
-/-- **The first call's input of Keccak-256 over a message of at least a block**: its first `136` bytes XORed into
+/-- **The first call's input of SHAKE256 over a message of at least a block**: its first `136` bytes XORed into
 the zero state's rate. -/
 def firstIn (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
     F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (data.take rate) i
   else F1600.lane (Vector.replicate 25 0) i
 
-/-- **The first forward input** of Keccak-256 over at least a block is `firstIn`. -/
-theorem fwdLog_keccak_head (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
-    (t : List ℕ) : (fwdLog g (Spec.keccakStateWith fwdF data) t).head? = some (firstIn data) := by
-  unfold Spec.keccakStateWith
+/-- **The first forward input** of SHAKE256 over at least a block is `firstIn`. -/
+theorem fwdLog_shake_head (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
+    (t : List ℕ) : (fwdLog g (Spec.LeanPcs.shakeStateWith fwdF data) t).head? = some (firstIn data) := by
+  unfold Spec.LeanPcs.shakeStateWith
   obtain ⟨k, hk⟩ : ∃ k, data.length / rate = k + 1 :=
     ⟨data.length / rate - 1, by have : 1 ≤ data.length / rate := Nat.div_pos hd (by decide); omega⟩
-  rw [hk, absorbWith, fwdLog_bind]
+  rw [hk, Spec.LeanPcs.shakeAbsorbWith, fwdLog_bind]
   unfold absorbBlockWith
   rw [fwdLog_fwdF]
   rfl
@@ -65,9 +65,9 @@ theorem rateBytes_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
   rw [h2, h1, LeanPcs.Protocol.Rpm.lanesBytes_ofFn_leLane _ _ hlen]
   rfl
 
-/-- **The first input's first challenge**: the message's bytes `8 … 32`, read as a scalar. -/
+/-- **The first input's first challenge**: the message's bytes `16 … 40`, read as a scalar. -/
 theorem p0Of_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
-    p0Of (firstIn data) = scalarOfBytes ((data.drop 8).take 24) := by
+    p0Of (firstIn data) = scalarOfBytes ((data.drop 16).take 24) := by
   unfold p0Of challengeAt
   rw [rateBytes_firstIn hd]
   simp [List.drop_take, List.take_take]
@@ -111,24 +111,24 @@ theorem sponge_chain_hd (g : KeccakState → KeccakState) :
       exact hend
     · rw [spongeInputs_cons]; rfl
 
-/-- **Keccak-256's state over a function is the end of its chain of calls**, the chain's first call `firstIn`. -/
-theorem keccakStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
+/-- **SHAKE256's state over a function is the end of its chain of calls**, the chain's first call `firstIn`. -/
+theorem shakeStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
     (t : List ℕ) :
-    ∃ (n : ℕ) (x : ℕ → KeccakState), 0 < n ∧ (∀ i ≤ n, x i ∈ fwdLog g (Spec.keccakStateWith fwdF data) t) ∧
+    ∃ (n : ℕ) (x : ℕ → KeccakState), 0 < n ∧ (∀ i ≤ n, x i ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF data) t) ∧
       capOf (x 0) = capZero ∧ (∀ i < n, capOf (x (i + 1)) = capOf (g (x i))) ∧
-      Id.run (Spec.keccakStateWith (fun z ↦ pure (g z)) data) = g (x n) ∧ x 0 = firstIn data := by
-  have hhead := fwdLog_keccak_head g data hd t
-  have hlen : (pcsKit.pad.pad (data ++ [keccakTag])).length = data.length / 136 + 1 := by
+      Id.run (Spec.LeanPcs.shakeStateWith (fun z ↦ pure (g z)) data) = g (x n) ∧ x 0 = firstIn data := by
+  have hhead := fwdLog_shake_head g data hd t
+  have hlen : (pcsKit.pad.pad (data ++ [shakeTag])).length = data.length / 136 + 1 := by
     rw [pcsKit_pad, Common.padding320_pad_length, Common.tagSplit_concat (by decide)]
-  have hF : Spec.keccakStateWith fwdF data =
-      pcsKit.state.symm <$> Common.absorbAll kitF pcsKit.iv (pcsKit.pad.pad (data ++ [keccakTag])) :=
-    keccakStateWith_eq_kit fwdF data
-  have hI : Spec.keccakStateWith (fun z ↦ (pure (g z) : Id KeccakState)) data =
+  have hF : Spec.LeanPcs.shakeStateWith fwdF data =
+      pcsKit.state.symm <$> Common.absorbAll kitF pcsKit.iv (pcsKit.pad.pad (data ++ [shakeTag])) :=
+    PcsUse.ShakeChain.shakeStateWith_eq_kit fwdF data
+  have hI : Spec.LeanPcs.shakeStateWith (fun z ↦ (pure (g z) : Id KeccakState)) data =
       pcsKit.state.symm <$> Common.absorbAll (fun y ↦ pcsKit.state <$> (pure (g (pcsKit.state.symm y)) : Id _))
-        pcsKit.iv (pcsKit.pad.pad (data ++ [keccakTag])) :=
-    keccakStateWith_eq_kit _ data
+        pcsKit.iv (pcsKit.pad.pad (data ++ [shakeTag])) :=
+    PcsUse.ShakeChain.shakeStateWith_eq_kit _ data
   rw [hF] at hhead
-  generalize pcsKit.pad.pad (data ++ [keccakTag]) = bs at hlen hF hI hhead
+  generalize pcsKit.pad.pad (data ++ [shakeTag]) = bs at hlen hF hI hhead
   have hne : bs ≠ [] := by
     intro h; rw [h] at hlen; simp at hlen
   obtain ⟨n, x, hn, hmem, h0, hstep, hend, hx0⟩ := sponge_chain_hd g pcsKit.iv bs hne

@@ -13,7 +13,7 @@ import PcsUse.Basic
 
 Before π2's prover (`pre0`), the record starts with π1's setup commitment's facts and the claim is π2's
 (`alwaysR_pre0`). **`ChainFold`**: what the chain's bound takes of a fold: its bad answers, at most
-`2^exp + (mul · |H| + add) · 2^64` given `|H|` evaluations before, and after π1's proof the chain's degenerate events
+`2^exp + mul · |H| + add` given `|H|` evaluations before, and after π1's proof the chain's degenerate events
 leaving a capacity collision or a fresh bad answer in the record. **`chainValues`**: D8t's, with `rBad`
 (`2^157 + (2N + 1) · 2^64`, `card_rBad_le`, `card_alphaBad_le`): its degenerate events are hits (`alwaysR_after0`), a
 hit a capacity collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`). The block fold's is `chainBlock`
@@ -107,8 +107,8 @@ theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈
     h0'.mono h, hch.mono h, hv⟩
 
 open Classical in
-/-- **What the chain's bound takes of a fold**: its bad answers `rBad`, at most `2^exp + (mul · |H| + add) · 2^64` after
-`|H|` evaluations (the exponent at most `159`, `mul ≤ 3`, `add ≤ 2`) when the degenerate `α`s are at most `2^26`, and,
+/-- **What the chain's bound takes of a fold**: its bad answers `rBad`, at most `2^exp + mul · |H| + add` after
+`|H|` evaluations (the exponent at most `159`, `mul ≤ 6`, `add ≤ 2`) when the degenerate `α`s are at most `2^26`, and,
 on every recorded path after π1's proof from a run before it (`PreR`), a chain event leaving a capacity collision or a
 fresh bad answer in the record. -/
 structure ChainFold (F : Fold) where
@@ -119,12 +119,12 @@ structure ChainFold (F : Fold) where
   mul : ℕ
   add : ℕ
   exp_le : exp ≤ 159
-  mul_le : mul ≤ 3
+  mul_le : mul ≤ 6
   add_le : add ≤ 2
   card : ∀ (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program),
     (∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26) →
     ∀ (H : PcsUse.Evals) (m : Bytes),
-      Fintype.card {e // rBad d program H m e} ≤ 2 ^ exp + (mul * H.length + add) * 2 ^ 64
+      Fintype.card {e // rBad d program H m e} ≤ 2 ^ exp + (mul * H.length + add)
   after : Deployed F → WitnessNonzero F → ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (b : B0)
     (T : LeanPcs.PermutationTranscript), PreR d program (.ok b) T →
     AlwaysR (after0 d b) fun r T' ↦

@@ -85,8 +85,8 @@ theorem alwaysR_after0_chain_block (hd : Deployed .block) (hnz : WitnessNonzero 
 def chainBlock : ChainFold .block where
   rBad := rBadB
   exp := 159
-  mul := 3
-  add := 2
+  mul := 6
+  add := 1
   exp_le := le_rfl
   mul_le := le_rfl
   add_le := le_rfl

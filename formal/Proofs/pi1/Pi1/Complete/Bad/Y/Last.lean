@@ -8,7 +8,7 @@ public import Pi1.Complete.Bad.Chain.Pending
 
 Flock's prover's point starts with the lincheck's last challenge (`lincheckProve`: the rounds' challenges, last first),
 and after that draw it only sends (its `64` slices): so at a function, the point's first coordinate is the challenge
-of the channel's state after Flock (`challengeOf`), a `32`-byte digest (**`flockProve_last`**).
+of the channel's state after Flock (`challengeOf`), a `40`-byte state (**`flockProve_last`**).
 -/
 
 @[expose] public section
@@ -19,25 +19,21 @@ open Spec.LeanIsa Spec.Keccak Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.
 
 variable (g : KeccakState → KeccakState)
 
-/-- A Keccak-256 digest's bytes are `32`. -/
-theorem length_digestBytes' (d : Vector UInt64 4) : (Spec.Keccak.digestBytes d).length = 32 := by
-  unfold Spec.Keccak.digestBytes
-  rw [List.length_flatMap]
-  simp [LeanPcs.Protocol.KeccakHash.wordBytes_length]
-
-/-- A Keccak-256 digest at a function is `32` bytes. -/
-theorem length_keccak256With_id (data : Bytes) : (Id.run (Spec.keccak256With (permOf g) data)).length = 32 :=
-  length_digestBytes' _
+/-- The chain's state at a function is `40` bytes. -/
+theorem length_chainStateWith_id (data : Bytes) : (Id.run (chainStateWith (permOf g) data)).length = stateBytes := by
+  show (List.take _ (Spec.rateBytes _)).length = _
+  rw [List.length_take, PcsUse.length_rateBytes]
+  rfl
 
 theorem linRounds_zero (rs : List E) (u v : Array E) (c : KeccakChannel) :
     (linRounds (permOf g) 0 rs u v).run c = ((rs.reverse, v), c) := rfl
 
 /-- **The lincheck's rounds at `g`**: their last challenge is the challenge of the channel's state after them, a
-`32`-byte digest. -/
+`40`-byte state. -/
 theorem linRounds_last (count : Nat) (hc : count ≠ 0) : ∀ (rs : List E) (u v : Array E) (c : KeccakChannel),
     ((linRounds (permOf g) count rs u v).run c).1.1.reverse.head? =
         some (challengeOf ((linRounds (permOf g) count rs u v).run c).2.state) ∧
-      ((linRounds (permOf g) count rs u v).run c).2.state.length = 32 := by
+      ((linRounds (permOf g) count rs u v).run c).2.state.length = stateBytes := by
   induction count with
   | zero => exact absurd rfl hc
   | succ count ih =>
@@ -54,7 +50,7 @@ theorem linRounds_last (count : Nat) (hc : count ≠ 0) : ∀ (rs : List E) (u v
     rw [e]
     generalize hP : (sampleW (permOf g)).run ((c.write (scalarBytes e0)).write (scalarBytes eInf)) = P
     have hP1 : P.1 = challengeOf P.2.state := by rw [← hP, sampleW_run_id]
-    have hP2 : P.2.state.length = 32 := by rw [← hP, sampleW_run_id]; exact length_keccak256With_id g _
+    have hP2 : P.2.state.length = stateBytes := by rw [← hP, sampleW_run_id]; exact length_chainStateWith_id g _
     rcases count with _ | count
     · rw [linRounds_zero]
       simp only [List.reverse_reverse, List.head?_cons, hP1]
@@ -65,7 +61,7 @@ theorem linRounds_last (count : Nat) (hc : count ≠ 0) : ∀ (rs : List E) (u v
 theorem lincheckProve_last (zSkip : E) (chi : List E) (z : Array UInt64) (c : KeccakChannel) :
     ((lincheckProve (permOf g) zSkip chi z).run c).1.1.head? =
         some (challengeOf ((lincheckProve (permOf g) zSkip chi z).run c).2.state) ∧
-      ((lincheckProve (permOf g) zSkip chi z).run c).2.state.length = 32 := by
+      ((lincheckProve (permOf g) zSkip chi z).run c).2.state.length = stateBytes := by
   unfold lincheckProve
   have e : ∀ {α β : Type} (p : WriterM Id α) (f : α → WriterM Id β) (c : KeccakChannel),
       (p >>= f).run c = (f (p.run c).1).run (p.run c).2 := fun _ _ _ ↦ rfl
@@ -83,10 +79,10 @@ theorem lincheckProve_last (zSkip : E) (chi : List E) (z : Array UInt64) (c : Ke
   rfl
 
 /-- **Flock's prover at `g`, when it proves**: its point's first coordinate is the challenge of the channel's state
-after it, a `32`-byte digest. -/
+after it, a `40`-byte state. -/
 theorem flockProve_last (logN : Nat) (eqFirst : E) (z : Array K) (c : KeccakChannel) {point slices : List E}
     {c' : KeccakChannel} (hrun : (flockProve (permOf g) logN eqFirst z).run c = (some (point, slices), c')) :
-    point.head? = some (challengeOf c'.state) ∧ c'.state.length = 32 := by
+    point.head? = some (challengeOf c'.state) ∧ c'.state.length = stateBytes := by
   unfold flockProve at hrun
   split at hrun
   · cases hrun
