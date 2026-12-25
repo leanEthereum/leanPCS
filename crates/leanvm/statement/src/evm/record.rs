@@ -27,14 +27,16 @@ pub enum Node {
     },
     Add(u32, u32),
     Mul(u32, u32),
-    /// The transcript's seed: the hash of the name, the program's IV and the public input.
+    /// The transcript's seed: the chain's hash (`transcript::chain_seed`) of the name, the program's IV and the public
+    /// input, a 40-byte state.
     Seed,
-    /// The transcript's step: the hash of a state and of the stream's bytes `from..to`.
+    /// The transcript's step: the chain's hash (`transcript::chain_rate`) of a state and of the stream's bytes
+    /// `from..to`, the next 40-byte state.
     Hash(u32, u32, u32),
-    /// The low 192 bits of a state: a challenge.
+    /// The low 192 bits of a state (its bytes `16 .. 40`): a challenge.
     Low(u32),
     /// Challenge `k` (`1 ≤ k < transcript::WIDE_MAX`) of the wide draw whose hash is the state `.0`
-    /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `8 + 24k .. 32 + 24k`; challenge 0 is
+    /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `16 + 24k .. 40 + 24k`; challenge 0 is
     /// [`Node::Low`]). π1-rec4's; no EVM code computes it (π1-rec4 runs in π2's circuit).
     Wide(u32, u8),
     /// `(v >> shift) mod 2^width` of an integer `v` (an [`Node::Input`] of at most 8 bytes, or bits of one).
@@ -214,7 +216,7 @@ impl Default for Recorder {
 }
 
 /// The phase of the transcript's nodes, and of the proof's reads.
-pub const TRANSCRIPT: &str = "transcript (Keccak-256 chain)";
+pub const TRANSCRIPT: &str = "transcript (SHAKE256 chain)";
 pub const CALLDATA: &str = "calldata reads";
 
 impl Channel<Sym> for Recorder {

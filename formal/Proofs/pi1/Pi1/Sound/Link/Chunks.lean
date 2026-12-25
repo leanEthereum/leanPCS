@@ -38,20 +38,21 @@ variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
 /-- A traced run's messages carry the stream cut into the rounds' chunks. -/
 theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
-    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
-      xs.map (fun p ↦ p.1.drop 32) = chunksFrom L done.length rs (rest c) ∧
+    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = stateBytes →
+      xs.map (fun p ↦ p.1.drop stateBytes) = chunksFrom L done.length rs (rest c) ∧
         ∀ k (hk : k < xs.length),
-          (xs[k].1.drop 32).length = L.roundBytes (done.length + k) (rs.getD k ⟨false, 0, 0⟩)
+          (xs[k].1.drop stateBytes).length = L.roundBytes (done.length + k) (rs.getD k ⟨false, 0, 0⟩)
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => ⟨rfl, fun k hk ↦ absurd hk (by simp)⟩
   | s :: rs, done, c, _, done', c', ⟨t, xs', rfl, hle, _, hr⟩, hs => by
     obtain ⟨h1, h2⟩ := trace_chunks hr (length_rateOf_take _)
-    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop 32 = bytesAt c (L.roundBytes done.length s) := by
+    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes =
+        bytesAt c (L.roundBytes done.length s) := by
       rw [List.drop_append_of_le_length (by omega), List.drop_eq_nil_of_le (by omega), List.nil_append]
     refine ⟨?_, fun k hk ↦ ?_⟩
     · rw [List.map_cons, hd, h1, rest_after, List.length_append, List.length_singleton]
       rfl
     · rcases k with _ | k
-      · show ((c.state ++ bytesAt c _).drop 32).length = _
+      · show ((c.state ++ bytesAt c _).drop stateBytes).length = _
         rw [hd, bytesAt_eq, List.length_take, length_rest]
         simp only [Nat.add_zero, List.getD_cons_zero]
         omega
@@ -62,7 +63,7 @@ theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChanne
 /-- A sponge run in a log's calls is the rate answer of a transcript holding them, off its capacity-bad steps. -/
 theorem rateAnswersOf_of_drawn {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {L₀ : Rpm.Log}
     (hT : ∀ e ∈ LeanPcs.commitQueries L₀, e ∈ T) {x : Bytes} {t : SpSt} (h : Drawn L₀ x t) :
-    rateAnswersOf T (x ++ [LeanPcs.keccakTag]) = some t.1 :=
+    rateAnswersOf T (x ++ [LeanPcs.shakeTag]) = some t.1 :=
   rateAnswersOf_of_run hc (PcsUse.RunIn.mono (fun _ hp ↦ PcsUse.FwdIn.mono hT hp) h)
 
 /-- **A traced run's draws are a chain** of a transcript holding its calls, from its seed's label, off the
@@ -71,7 +72,7 @@ theorem chainIn_of_trace {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.Cap
     (hT : ∀ e ∈ LeanPcs.commitQueries Lg, e ∈ T) {lab : Bytes} {t₀ : SpSt} (h₀ : Drawn Lg lab t₀)
     {rs : List RoundSpec} {done : Done} {stream : Bytes} {xs : List (Bytes × SpSt)} {done' : Done}
     {c' : KeccakChannel}
-    (htr : RoundsTrace P L Lg rs done (KeccakChannel.start ((rateOf t₀.1).take 32) stream) xs done' c') :
+    (htr : RoundsTrace P L Lg rs done (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream) xs done' c') :
     ChainIn T lab (xs.map fun p ↦ (p.1, p.2.1)) := by
   have hlinks := trace_links P L Lg htr (length_rateOf_take _)
   refine ⟨t₀.1, rateAnswersOf_of_drawn hc hT h₀, fun k hk ↦ ⟨?_, ?_⟩⟩

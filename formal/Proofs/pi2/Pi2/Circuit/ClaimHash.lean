@@ -26,7 +26,7 @@ def shake320 (data : Spec.Bytes) : Spec.Bytes :=
 /-- **SHAKE256-320's output bits** are the sponge's last state's. -/
 theorem shake320_bit (data : Spec.Bytes) {p : Nat} (hp : p < 320) :
     msgBit (shake320 data) p = sbit (spongeAfter shakeDomain data (data.length / 136)) p := by
-  rw [← shakeStateWith_eq]
+  rw [show shakeDomain = shakeTag from rfl, ← shakeStateWith_eq]
   have e : shake320 data = (List.range 5).flatMap fun i ↦
       wordBytes (F1600.lane (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data)) i) := rfl
   rw [e]
@@ -118,6 +118,7 @@ theorem chain_shake (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array In
     chain_sound hok hw (by decide) hc hI hsz hm _ (by omega) (p / 64) (by omega) (fun _ ↦ by omega) (p % 64)
       (Nat.mod_lt _ (by decide)), shake320_bit _ hp, show m.size / 1088 = D.length / 136 by omega, wordsOf,
     show 64 * (p / 64) + p % 64 = p by omega]
+  rfl
 
 /-- **A hashed claim's hash bits are SHAKE256-320's**, its message spelling `D`. -/
 theorem hash_bits (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array InstIO} (hI : ∀ I ∈ insts, I.Sound c w)

@@ -14,7 +14,7 @@ public import Pi1.Complete.Core.Rel.QuotHonest
 On every outcome of the simulated experiment, at the final edges' function `g`, an honest run (`Glue.Stages`) whose
 point draw is degenerate for the slots (`Glue.Stages.BadY`: `t` a root of `Z_bad` at `p_0`) leaves a bad edge
 (**`hitsY`**). The point draw hashes the channel after Flock and `C2`'s root and answer, at least `136` bytes: a chain
-of recorded calls `x_0 … x_n` (`keccakStateWith_chain_hd`, `pointSponge_mem_tail`, `tail_recorded`), its first input
+of recorded calls `x_0 … x_n` (`shakeStateWith_chain_hd`, `pointSponge_mem_tail`, `tail_recorded`), its first input
 `firstIn` of the message, which starts with the channel's state after Flock, whose challenge is Flock's point's first
 coordinate `p_0` (`flockProve_last`): so `p_0 = p0Of x_0` (`challengeOf_prefix`, `p0Of_firstIn`). The chain is walked
 back to `x_0` from its last call among the older edges, or an edge broke it (`chain_start_or_bad`); the last call is
@@ -35,11 +35,13 @@ theorem zBad_congr {S S' : Spec.Pi1.Shape} (h : S.heights = S'.heights) (p : E) 
   unfold Pi1.Ids.zBad
   rw [h]
 
-/-- **A message starting with a `32`-byte state**: its bytes `8 … 32` read as a scalar are the state's challenge. -/
-theorem challengeOf_prefix {st : Bytes} (h : st.length = 32) (rest : Bytes) :
-    scalarOfBytes (((st ++ rest).drop 8).take 24) = challengeOf st := by
+/-- **A message starting with a `40`-byte state**: its bytes `16 … 40` read as a scalar are the state's challenge. -/
+theorem challengeOf_prefix {st : Bytes} (h : st.length = stateBytes) (rest : Bytes) :
+    scalarOfBytes (((st ++ rest).drop 16).take 24) = challengeOf st := by
   unfold challengeOf
-  rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp [h])]
+  have h16 : 16 ≤ st.length := by rw [h]; decide
+  rw [show stateBytes - 24 = 16 from rfl, List.drop_append_of_le_length h16,
+    List.take_append_of_le_length (by simp [h, stateBytes])]
 
 /-- The bytes a challenge hashes after two writes: the channel's state, then the bytes not absorbed. -/
 theorem absorbing_write_write (c : KeccakChannel) (a b : Bytes) :
@@ -77,7 +79,7 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
   set W := (s.cF.write (Spec.LeanPcs.digestBytes s.c2c.commitment.root)).write (scalarBytes s.c2c.commitment.oodValue)
     with hW
   have hlen : 136 ≤ W.absorbing.length := absorbing_length_ge (front_tailed g _ _ _ _ _ _ hfront) _ _
-  obtain ⟨n, x, hn, hmem, h0, hstep, hend, hx0⟩ := keccakStateWith_chain_hd g W.absorbing hlen tape
+  obtain ⟨n, x, hn, hmem, h0, hstep, hend, hx0⟩ := shakeStateWith_chain_hd g W.absorbing hlen tape
   have hrec' : ∀ i ≤ n, (x i, g (x i)) ∈ r.2 := fun i hi ↦
     hrec _ (pointSponge_mem_tail g deployment cs.commitment r.1.choice s.htrace s.hc1 s.hf hr' s.hc2c tape
       (hmem i hi))
@@ -94,8 +96,8 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     have hpd : s.pointDraw = (Glue.drawW g W 5).1 := (congrArg (·.1.1) hP).symm
     rw [hpd]
     show List.getD ((List.range 5).map
-      (challengeAt (Spec.rateBytes (Id.run (Spec.keccakStateWith (permOf g) W.absorbing))))) 0 0 = _
-    rw [show Id.run (Spec.keccakStateWith (permOf g) W.absorbing) = g (x n) from hend]
+      (challengeAt (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith (permOf g) W.absorbing))))) 0 0 = _
+    rw [show Id.run (Spec.LeanPcs.shakeStateWith (permOf g) W.absorbing) = g (x n) from hend]
     simp [chalsOfState]
   -- `Z_bad` at the deployed shape
   have hzb : Pi1.Ids.zBad s.trace.shape = Pi1.Ids.zBad deployment.shape :=

@@ -5,6 +5,8 @@ public import LeanPcs.Common.Probability
 public import LeanPcs.Sound.Main
 public import LeanPcs.Common.RandomPermutation
 public import LeanPcs.Common.QueryCost
+public import LeanPcs.Natural
+public import Spec.Pi1.Transcript
 
 /-!
 # Recorded computations, probabilities and the verifier's calls
@@ -254,6 +256,36 @@ theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulM
     φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
   simp only [Spec.keccak256With, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
     LeanPcs.Common.keccak256With_natural φ hpure hbind]
+
+/-- A state's rate has 136 bytes. -/
+theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (Spec.rateBytes s).length = 136 := by
+  simp [Spec.rateBytes, List.range_succ, Spec.Keccak.wordBytes]
+
+/-- The chain's state at Keccak-f[1600] has `Spec.Pi1.stateBytes` bytes. -/
+theorem length_chainState (d : Spec.Bytes) :
+    (Id.run (Spec.Pi1.chainStateWith Spec.keccakPerm d)).length = Spec.Pi1.stateBytes := by
+  show (List.take _ (Spec.rateBytes _)).length = _
+  rw [List.length_take, length_rateBytes]
+  rfl
+
+/-- A monad morphism `φ` commutes with the chain's hash (`Spec.Pi1.chainRateWith`, SHAKE256's rate). -/
+theorem chainRateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+    (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+    (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
+    φ (Spec.Pi1.chainRateWith π d) = Spec.Pi1.chainRateWith (fun x ↦ φ (π x)) d := by
+  simp only [Spec.Pi1.chainRateWith, Spec.LeanPcs.shakeStateWith,
+    LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    LeanPcs.Natural.shakeAbsorbWith_natural φ hbind]
+
+/-- A monad morphism `φ` commutes with the chain's state (`Spec.Pi1.chainStateWith`). -/
+theorem chainStateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+    (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+    (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+    (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
+    φ (Spec.Pi1.chainStateWith π d) = Spec.Pi1.chainStateWith (fun x ↦ φ (π x)) d := by
+  simp only [Spec.Pi1.chainStateWith, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    chainRateWith_natural φ hpure hbind]
 
 end PcsUse
 

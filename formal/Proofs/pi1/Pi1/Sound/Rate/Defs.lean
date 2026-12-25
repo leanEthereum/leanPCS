@@ -9,15 +9,16 @@ public import PcsUse.Fs
 # The rate answers of a transcript
 
 `PcsUse.answersOf` reads, for each message whose whole sponge path a transcript of permutation queries holds, the
-320-bit digest of the path's end. π1's wide draws read more of it: Keccak-256's whole rate after its last permutation
-(`Spec.Pi1.keccak256RateWith`, 136 bytes). On states split as leanPCS's transfer splits them (`LeanPcs.pcsKit`:
+320-bit digest of the path's end. π1's draws read more of it: SHAKE256's whole rate after its last permutation
+(`Spec.Pi1.chainRateWith`, 136 bytes). On states split as leanPCS's transfer splits them (`LeanPcs.pcsKit`:
 a digest part of 40 bytes, the 96 more bytes of the rate, the capacity), the **rate answer** of a message is the rate
 block of its path's end: the digest part and the rest (`RateAns`).
 
 * `simRateEvals σ`, `rateEvals T`: the rooted paths' messages with their rate answers, the newest first;
   `rateAnswersOf T`: the answer of a message. Their digests are `PcsUse`'s (`simEvals_eq_map`, `answersOf_eq_map`).
-* `rateOf a`: the 136 rate bytes of an answer, digest part first; `chalAtRate a k`: the challenge `k` of a wide draw
-  (`Spec.Pi1.challengeAt`) read off it.
+* `rateOf a`: the 136 rate bytes of an answer, digest part first; `stateOfA a`: the chain's state it leaves, its
+  digest part (`Spec.Pi1.stateBytes`); `chalAtRate a k`: the challenge `k` of a draw (`Spec.Pi1.challengeAt`) read off
+  it.
 -/
 
 @[expose] public section
@@ -99,7 +100,14 @@ def rateOf (a : RateAns) : Bytes := a.1.toList ++ a.2.toList
 theorem length_rateOf (a : RateAns) : (rateOf a).length = 136 := by
   simp [rateOf]
 
-/-- **Challenge `k` of a wide draw**, read off a rate answer (`Spec.Pi1.challengeAt`). -/
+/-- **The state a rate answer leaves**: its first `Spec.Pi1.stateBytes = 40` bytes, SHAKE256-320's digest. -/
+def stateOfA (a : RateAns) : Bytes := (rateOf a).take Spec.Pi1.stateBytes
+
+/-- The state a rate answer leaves is its digest part. -/
+theorem stateOfA_eq (a : RateAns) : stateOfA a = a.1.toList := by
+  simp [stateOfA, rateOf]
+
+/-- **Challenge `k` of a draw**, read off a rate answer (`Spec.Pi1.challengeAt`). -/
 def chalAtRate (a : RateAns) (k : Nat) : E := Spec.Pi1.challengeAt (rateOf a) k
 
 end Pi1.Sound.Rate

@@ -12,7 +12,7 @@ public import Pi1.Complete.Core.Trace.Honest
 **What the edges bind a bus message to** at a deployment (`bind`): a trace of well-shaped sizes (`Sized`) whose row
 counts are the message's (`busCounts`) and whose `C1` commitment is recorded in the edges with the message's root
 (`TreeIn`: every call of the commitment's tree at the edges' function is an edge's input, and its root is the
-message's bytes `56 … 96`, `busRoot`): `Bound`; at the deployment's memory and bytecode sizes, `BoundAt`; `bind`
+message's bytes `64 … 104`, `busRoot`): `Bound`; at the deployment's memory and bytecode sizes, `BoundAt`; `bind`
 picks one, if any.
 
 The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, with `Bus.Unique`'s
@@ -67,8 +67,8 @@ def Sized (T : Trace) : Prop :=
     (T.memory.size = 4 ∧ ∀ k < 4, (T.memory.getD k #[]).size = 2 ^ T.shape.logMemory) ∧
     T.bytecodeFinal.size = 2 ^ T.shape.logBytecode
 
-/-- The bus message's row counts: bytes `32 … 56`. -/
-def busCounts (msg : Bytes) : Bytes := (msg.drop 32).take 24
+/-- The bus message's row counts: bytes `40 … 64`. -/
+def busCounts (msg : Bytes) : Bytes := (msg.drop 40).take 24
 
 /-- **A trace bound to a bus message by the edges.** -/
 def Bound (E : PermutationEdges KeccakState) (msg : Bytes) (T : Trace) : Prop :=
@@ -104,7 +104,7 @@ def HonestRecorded : Prop :=
 message's root, is recorded in the edges older than it, unless an edge confuses a digest or a capacity. -/
 def TreeOrdered : Prop :=
   ∀ (A E' : PermutationEdges KeccakState) (x y : KeccakState) (T : Trace) (msg : Bytes),
-    msg.length = 120 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
+    msg.length = 128 → x = blockOf msg → TreeIn (A ++ (x, y) :: E') T (busRoot msg) →
       SomeBad BindColl (A ++ (x, y) :: E') ∨ TreeIn E' T (busRoot msg)
 
 /-! ## The pieces -/
@@ -137,28 +137,29 @@ theorem modify_of_length_le {α : Type} {l : List α} {n : ℕ} (f : α → α) 
     · rfl
 
 /-- The first `data.length` bytes of a short message's padded block are the message. -/
-theorem take_padBlock {data : Bytes} (h : data.length < rate) : (padBlock data).take data.length = data := by
-  unfold padBlock
+theorem take_padBlock {data : Bytes} (h : data.length < rate) :
+    (Spec.LeanPcs.shakePadBlock data).take data.length = data := by
+  unfold Spec.LeanPcs.shakePadBlock
   rw [List.take_modify, List.take_modify, List.take_left' rfl, modify_of_length_le _ le_rfl,
     modify_of_length_le _ (by have : rate = 136 := rfl; omega)]
 
 /-- The lanes of a one-block message's input: its padded block's, on the rate. -/
 theorem lane_blockOf (data : Bytes) (i : ℕ) (hi : i < 17) :
-    F1600.lane (blockOf data) i = littleEndianLane (padBlock data) i := by
+    F1600.lane (blockOf data) i = littleEndianLane (Spec.LeanPcs.shakePadBlock data) i := by
   unfold blockOf F1600.lane
-  generalize padBlock data = pb
+  generalize Spec.LeanPcs.shakePadBlock data = pb
   simp [hi, show i < 25 by omega]
 
-/-- **The rate of a one-block Keccak-256 input** is its message's padded block. -/
+/-- **The rate of a one-block SHAKE256 input** is its message's padded block. -/
 theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
-    Spec.rateBytes (blockOf data) = padBlock data := by
-  have hlen : (padBlock data).length = 8 * 17 := by
-    unfold padBlock
+    Spec.rateBytes (blockOf data) = Spec.LeanPcs.shakePadBlock data := by
+  have hlen : (Spec.LeanPcs.shakePadBlock data).length = 8 * 17 := by
+    unfold Spec.LeanPcs.shakePadBlock
     simp only [List.length_modify, List.length_append, List.length_replicate]
     have hr : rate = 136 := rfl
     omega
   have h1 : (List.range 17).map (F1600.lane (blockOf data)) =
-      List.ofFn fun i : Fin 17 ↦ littleEndianLane (padBlock data) i := by
+      List.ofFn fun i : Fin 17 ↦ littleEndianLane (Spec.LeanPcs.shakePadBlock data) i := by
     refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_blockOf data i (by simpa using h1)
@@ -173,18 +174,18 @@ theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :
     blockData data.length (blockOf data) = data := by
   rw [blockData, rateBytes_blockOf h, take_padBlock h]
 
-/-- **The bus message's root**: bytes `56 … 96` are `C1`'s root. -/
-theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}
+/-- **The bus message's root**: bytes `64 … 104` are `C1`'s root. -/
+theorem busRoot_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace}
     (hr : trace.shape.tableRows.length = 6) (c1 : Spec.LeanPcs.Commitment) :
     busRoot (busMsg seed trace c1) = Spec.LeanPcs.digestBytes c1.root := by
-  have hc : (seed ++ countsBytes trace.shape.tableRows).length = 56 := by
+  have hc : (seed ++ countsBytes trace.shape.tableRows).length = 64 := by
     rw [List.length_append, hs, length_countsBytes, hr]
   have e : busMsg seed trace c1 = (seed ++ countsBytes trace.shape.tableRows) ++
       (Spec.LeanPcs.digestBytes c1.root ++ scalarBytes c1.oodValue) := by simp [busMsg]
   rw [busRoot, e, List.drop_left' hc, List.take_left' (Pi1.Bytes.length_digestBytes _)]
 
-/-- **The bus message's row counts**: bytes `32 … 56`. -/
-theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace}
+/-- **The bus message's row counts**: bytes `40 … 64`. -/
+theorem busCounts_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace}
     (hr : trace.shape.tableRows.length = 6) (c1 : Spec.LeanPcs.Commitment) :
     busCounts (busMsg seed trace c1) = countsBytes trace.shape.tableRows := by
   have hcl : (countsBytes trace.shape.tableRows).length = 24 := by rw [length_countsBytes, hr]

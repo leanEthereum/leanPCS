@@ -4,6 +4,7 @@ public import Recursion.Complete.Needs.Calls
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
+public import Pi1.Sound.Link.Cost
 public import PcsUse.Honest
 import Recursion.Complete.Needs.Never
 public import Recursion.Complete.Needs.Stages
@@ -20,7 +21,7 @@ public import LeanPcs.Sound.Calls
 
 What each stage of the staged experiment calls of the permutation, for the opening games' budgets: before π2's prover
 (`pre0_cost`: the setup's two commitments, `2^30` each, the adversary's `Q`, π1's prover's `2^34`), the label's hash on
-a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 32-byte state and the bytes sent
+a claim of π2's (`seed_cost`), the channel's steps (`ChanCost`: a challenge hashes the 40-byte state and the bytes sent
 since, `midWQ_cost`, `tailQ_cost`), the verifier's reduction (`verify_cost`, `Pi2.Sound.reduceF_cost`).
 -/
 
@@ -43,8 +44,8 @@ open Pi2.Complete.Alg (wWordsOf comBytes)
 
 /-! ## The channel's calls -/
 
-/-- A channel's state with a 32-byte Keccak state and at most `p` bytes sent since the last challenge. -/
-def ChanOk (p : ℕ) (s : Chan) : Prop := s.state.length = 32 ∧ s.cursor - s.absorbed ≤ p
+/-- A channel's state with a 40-byte state and at most `p` bytes sent since the last challenge. -/
+def ChanOk (p : ℕ) (s : Chan) : Prop := s.state.length = 40 ∧ s.cursor - s.absorbed ≤ p
 
 /-- **A channel computation's calls**: from a state with at most `pin` bytes pending, at most `n` calls, and every
 state it ends in has at most `pout` pending. -/
@@ -77,24 +78,25 @@ theorem chanCost_mono {α : Type} {x : ChanM Rpm.Comp α} {pin pout n pout' n' :
     (hp : pout ≤ pout') (hn : n ≤ n') : ChanCost x pin pout' n' := fun s hs ↦
   ⟨cost_mono (h s hs).1 hn, PcsUse.Always.mono (fun _ ho p hp' ↦ ⟨(ho p hp').1, (ho p hp').2.trans hp⟩) (h s hs).2⟩
 
-/-- **A challenge** hashes the state and the bytes pending: one call a block of at most `32 + pin` bytes. -/
+/-- **A challenge** hashes the state and the bytes pending: one call a block of at most `40 + pin` bytes. -/
 theorem chanCost_sampleWith (pin : ℕ) :
-    ChanCost (sampleWith (m := Rpm.Comp) Rpm.queryPermutation) pin 0 (LeanPcs.Sound.Calls.blocks (32 + pin)) :=
+    ChanCost (sampleWith (m := Rpm.Comp) Rpm.queryPermutation) pin 0 (LeanPcs.Sound.Calls.blocks (40 + pin)) :=
   fun s hs ↦ by
     have e : sampleWith (m := Rpm.Comp) Rpm.queryPermutation =
-        get >>= fun c ↦ liftChan (keccak256With Rpm.queryPermutation (c.state ++ slice c.data c.absorbed c.cursor))
+        get >>= fun c ↦
+          liftChan (Spec.Pi1.chainStateWith Rpm.queryPermutation (c.state ++ slice c.data c.absorbed c.cursor))
           >>= fun state ↦ set { c with absorbed := c.cursor, state } >>= fun _ ↦ pure (Pi1.challengeOf state) := rfl
     rw [e, run_bind']
     simp only [StateT.run_get, OptionT.run_pure, pure_bind]
     rw [run_liftChan_bind]
-    have hl : (s.state ++ slice s.data s.absorbed s.cursor).length ≤ 32 + pin := by
+    have hl : (s.state ++ slice s.data s.absorbed s.cursor).length ≤ 40 + pin := by
       rw [List.length_append, hs.1]
       have := Pi2.Sound.length_slice_le s.data s.absorbed s.cursor
       have := hs.2
       omega
-    refine ⟨?_, always_bind (PcsUse.always_keccak256With_length _) fun st hst ↦ ?_⟩
-    · rw [← Nat.add_zero (LeanPcs.Sound.Calls.blocks (32 + pin))]
-      exact cost_bind (Pi2.Sound.keccak_cost _ hl) fun _ ↦ trivial
+    refine ⟨?_, always_bind (Pi1.Sound.Link.always_chainStateWith_length _) fun st hst ↦ ?_⟩
+    · rw [← Nat.add_zero (LeanPcs.Sound.Calls.blocks (40 + pin))]
+      exact cost_bind (Pi2.Sound.chain_cost _ hl) fun _ ↦ trivial
     · exact fun p hp ↦ by cases hp; exact ⟨hst, by simp⟩
 
 /-- **A loop of sends** of `k` bytes each. -/
@@ -118,18 +120,18 @@ theorem chanCost_forIn_send {α : Type} (g : α → Bytes) {k : ℕ} (hg : ∀ a
 /-- **Between `W`'s and `Q`'s commitments**, from at most `p` bytes pending: two challenges. -/
 theorem midWQ_cost (wc : Spec.LeanPcs.Commitment) (p : ℕ) :
     ChanCost (midWQ Rpm.queryPermutation wc) p 0
-      (LeanPcs.Sound.Calls.blocks (32 + (p + 64)) + LeanPcs.Sound.Calls.blocks 32) := by
+      (LeanPcs.Sound.Calls.blocks (40 + (p + 64)) + LeanPcs.Sound.Calls.blocks 40) := by
   have hc : (comBytes wc).length = 64 := by
     rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
       Pi1.Bytes.length_scalarBytes]
   have h : ChanCost (midWQ Rpm.queryPermutation wc) p 0
-      (0 + (LeanPcs.Sound.Calls.blocks (32 + (p + (comBytes wc).length)) + (LeanPcs.Sound.Calls.blocks (32 + 0) +
+      (0 + (LeanPcs.Sound.Calls.blocks (40 + (p + (comBytes wc).length)) + (LeanPcs.Sound.Calls.blocks (40 + 0) +
         0))) := by
     unfold midWQ
     refine chanCost_bind (pmid := p + (comBytes wc).length)
-      (b := LeanPcs.Sound.Calls.blocks (32 + (p + (comBytes wc).length)) + (LeanPcs.Sound.Calls.blocks (32 + 0) + 0))
+      (b := LeanPcs.Sound.Calls.blocks (40 + (p + (comBytes wc).length)) + (LeanPcs.Sound.Calls.blocks (40 + 0) + 0))
       (chanCost_send _ p) fun _ ↦ ?_
-    refine chanCost_bind (pmid := 0) (b := LeanPcs.Sound.Calls.blocks (32 + 0) + 0) (chanCost_sampleWith _) fun _ ↦ ?_
+    refine chanCost_bind (pmid := 0) (b := LeanPcs.Sound.Calls.blocks (40 + 0) + 0) (chanCost_sampleWith _) fun _ ↦ ?_
     refine chanCost_bind (pmid := 0) (b := 0) (chanCost_sampleWith 0) fun _ ↦ ?_
     exact chanCost_pure _ le_rfl
   exact chanCost_mono h le_rfl (le_of_eq (by simp [hc]))
@@ -138,7 +140,7 @@ theorem midWQ_cost (wc : Spec.LeanPcs.Commitment) (p : ℕ) :
 theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.circuit.logRow = 3) (w : Array K)
     (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) :
     ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-      (LeanPcs.Sound.Calls.blocks 96 + LeanPcs.Sound.Calls.blocks 248) := by
+      (LeanPcs.Sound.Calls.blocks 104 + LeanPcs.Sound.Calls.blocks 256) := by
   have hc : (comBytes qc).length = 64 := by
     rw [comBytes, List.length_append, LeanPcs.digestBytes_length _,
       Pi1.Bytes.length_scalarBytes]
@@ -146,23 +148,23 @@ theorem tailQ_cost {inst : Instance} (hf : inst.spec.fold = .values) (hr : inst.
       (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩).length = 8 := fun _ ↦ by
     simp [foldValues, hr]
   have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-      (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + (comBytes qc).length)) +
-        (0 + (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 8 + 24)) + 0))))) := by
+      (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + (comBytes qc).length)) +
+        (0 + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 8 + 24)) + 0))))) := by
     unfold tailQ
     rw [hf]
     simp only [foldStage, valuesStage]
     refine chanCost_bind (pmid := 0 + (comBytes qc).length)
-      (b := LeanPcs.Sound.Calls.blocks (32 + (0 + (comBytes qc).length)) +
-        (0 + (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 8 + 24)) + 0)))) (chanCost_send _ 0) fun _ ↦ ?_
-    refine chanCost_bind (pmid := 0) (b := 0 + (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 8 + 24)) + 0)))
+      (b := LeanPcs.Sound.Calls.blocks (40 + (0 + (comBytes qc).length)) +
+        (0 + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 8 + 24)) + 0)))) (chanCost_send _ 0) fun _ ↦ ?_
+    refine chanCost_bind (pmid := 0) (b := 0 + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 8 + 24)) + 0)))
       (chanCost_sampleWith _) fun t ↦ ?_
     have h1 := chanCost_forIn_send (fun a ↦ Pi1.scalarBytes a)
       (fun a ↦ Pi1.Bytes.length_scalarBytes a) (foldValues ⟨inst.circuit.logN, inst.circuit.logRow,
         wWordsOf inst.circuit w, (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩) 0
     rw [hfv t] at h1
-    refine chanCost_bind (pmid := 0 + 24 * 8) (b := 0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 8 + 24)) + 0)) h1
+    refine chanCost_bind (pmid := 0 + 24 * 8) (b := 0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 8 + 24)) + 0)) h1
       fun _ ↦ ?_
-    refine chanCost_bind (pmid := 0 + 24 * 8 + 24) (b := LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 8 + 24)) + 0) ?_
+    refine chanCost_bind (pmid := 0 + 24 * 8 + 24) (b := LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 8 + 24)) + 0) ?_
       fun _ ↦ ?_
     · have := chanCost_send (Pi1.scalarBytes (sigmaAt ⟨inst.circuit.logN, inst.circuit.logRow,
         wWordsOf inst.circuit w, (setupWords inst.circuit).toArray, digits t inst.circuit.logN⟩)) (0 + 24 * 8)
@@ -187,8 +189,8 @@ theorem tailQ_costF {F : Fold} {inst : Instance} (hf : inst.spec.fold = F)
       rw [comBytes, List.length_append, LeanPcs.digestBytes_length _, Pi1.Bytes.length_scalarBytes]
     have hr5 : inst.circuit.logRow = 5 := hr
     have h : ChanCost (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) 0 0
-        (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 64)) + (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 4)) +
-          (0 + (LeanPcs.Sound.Calls.blocks (32 + (0 + 24 * 16)) + 0)))))) := by
+        (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 64)) + (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 4)) +
+          (0 + (LeanPcs.Sound.Calls.blocks (40 + (0 + 24 * 16)) + 0)))))) := by
       unfold tailQ
       rw [hf]
       simp only [foldStage, blockStage]
@@ -338,13 +340,13 @@ theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
       next publicInput hpi =>
         exact alwaysOk_pure hpi
 
-/-- **The label's hash** on a claim of π2's form: one block of at most `124` bytes. -/
+/-- **The label's hash** on a claim of π2's form: one block of at most `132` bytes. -/
 theorem seed_cost {d : Spec.Recursion.Deployment} {b : B0} (h : PreOk b) :
-    (seedOf d b).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks 124) := by
-  refine Pi2.Sound.keccak_cost _ ?_
+    (seedOf d b).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks 132) := by
+  refine Pi2.Sound.chain_cost _ ?_
   have hc := (Pi2.Sound.publicInputOf_spec h).1
   have hn : (instOf d b).spec.fold.name.length ≤ 26 := by cases (instOf d b).spec.fold <;> decide
-  rw [List.length_append, List.length_append, Pi2.Sound.length_iv, hc]
+  rw [List.length_append, List.length_append, Pi2.Sound.length_iv, hc, Spec.Pi1.stateBytes]
   simp only [claimBytesLen, keyBytes, msgBytes]
   omega
 

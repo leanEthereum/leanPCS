@@ -531,7 +531,7 @@ def statementR : Option (List Nat) :=
 
 /-- **The replayed verifier**: the seed's node, the public input's, the reduction and `finish`. -/
 def verifyR (spec : VerifierSpec) : Option (ReducedR × RS) := do
-  let seed ← look g .seed
+  let seed ← look g .shakeSeed
   let statement ← statementR g
   (do let r ← reduceR g spec statement; finishR; pure r).run ⟨0, 0, seed, [], false⟩
 

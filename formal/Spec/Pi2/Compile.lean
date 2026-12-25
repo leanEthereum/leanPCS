@@ -7,8 +7,9 @@ public import Spec.Pi2.Compile.Keccak
 
 `crates/leanvm/rec/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
 `pair_coordinate`): π1's recorded graph (`Compile.Pi1Record`), expanded, compiled into π2's circuit in rows of 8 (D8t)
-or 32 (S32). The seed and the hashes are Keccak-256 calls on the template's rows; the stream's hashed bytes and the
-public input are free bits (a copy in a first block, an XOR slot of their own after it); reads, challenges, the
+or 32 (S32). The seed and the hashes are the transcript chain's SHAKE256 calls (`chainLanes`, a 40-byte state) on
+the template's rows; the stream's hashed bytes and the public input are free bits (a copy in a first block, an XOR
+slot of their own after it); reads, challenges (a state's bytes `16 .. 40`, a wide draw's `16 + 24k ..`), the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
 zeros and packings of ones (no `κ`); π1's claims that fit are hashed by `h40("leanPCS-claim", ·)` (SHAKE256-320 of the
 tagged claim) into five-limb ports; the zero checks, the statement, the roots and the calls' elements are ports.
@@ -25,8 +26,8 @@ open Spec.Field Spec.Pi2.Layout Builder
 /-- The positions π2's circuit must fit (`FIT_LOG_N`). -/
 def fitLogN : Nat := 24
 
-/-- The bytes of the first block a hash's message holds after its 32-byte state (`KECCAK_RATE − 32`). -/
-def firstBlockBytes : Nat := 136 - 32
+/-- The bytes of the first block a hash's message holds after its 40-byte state (`KECCAK_RATE − STATE_BYTES`). -/
+def firstBlockBytes : Nat := 136 - 40
 
 /-- `be_bits(bit, first, nbytes)`: the big-endian integer's bits as `(exponent, value)`. -/
 def beBits (bit : Nat → Nat) (first nbytes : Nat) : List (Nat × Nat) :=
@@ -99,7 +100,7 @@ structure ClaimRec where
 
 /-- **The compiler's tables**: the given words (`compile.rs`'s `given`: a free value's or a self-referential slot's
 source on the inputs, which the prover's plan reads), and the local tables a certificate of the run reads: the
-expanded graph, the stream's free bits, each Keccak-256 call's first permutation, the digests and rates, each element
+expanded graph, the stream's free bits, each chain hash's first permutation, the states and rates, each element
 node's limbs, the claim hashes' messages. -/
 structure Trace where
   given : Array (Nat × Given)
@@ -112,7 +113,7 @@ structure Trace where
   bitCopy : Array Nat
   publicSelf : Array Nat
   publicCopy : Array Nat
-  /-- Per (expanded) node: the first permutation of its Keccak-256 call. -/
+  /-- Per (expanded) node: the first permutation of its chain hash. -/
   perm : Std.HashMap Nat Nat
   digests : Std.HashMap Nat (Array Nat)
   rates : Std.HashMap Nat (Array Nat)
@@ -177,11 +178,12 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
     publicSelf := publicSelf.push v
     publicCopy := publicCopy.push c
   let streamBit := fun (i : Nat) ↦ bitSelf.getD i 0
-  -- Keccak-256 calls, in the chain's order; a hash a live wide challenge reads gives its rate's lanes up to it.
+  -- The chain's hashes, in its order; a hash a live wide challenge reads gives its rate's lanes up to it (challenge
+  -- `k`: lanes `2 + 3k ..= 4 + 3k`), another its state's 5.
   let mut lanesOf : Std.HashMap Nat Nat := {}
   for (node, id) in g.zipIdx do
     if let .wide h k := node then
-      if isLive id then lanesOf := lanesOf.insert h (max (lanesOf.getD h 4) (4 + 3 * k))
+      if isLive id then lanesOf := lanesOf.insert h (max (lanesOf.getD h stateLanes) (stateLanes + 3 * k))
   let mut digests : Std.HashMap Nat (Array Nat) := {}
   let mut rates : Std.HashMap Nat (Array Nat) := {}
   let mut perm : Std.HashMap Nat Nat := {}
@@ -191,18 +193,18 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
       | .seed =>
         let message := constantBits pi1Name ++ constantBits pi1.iv ++ publicCopy.map Bit.v
         perm := perm.insert id (← get).permutations
-        digests := digests.insert id (← keccak256 message)
+        digests := digests.insert id (← chainLanes message stateLanes)
       | .hash st frm upto =>
         let mut message : Array Bit := (digests.getD st #[]).map Bit.v
         for i in [frm:upto] do
           for j in [0:8] do
             let k := 8 * i + j
             message := message.push (.v (if bitCopy.getD k noneV != noneV then bitCopy.getD k 0 else streamBit k))
-        let lanes := lanesOf.getD id 4
+        let lanes := lanesOf.getD id stateLanes
         perm := perm.insert id (← get).permutations
-        let out ← keccak256Lanes message lanes
-        digests := digests.insert id (out.extract 0 256)
-        if lanes > 4 then rates := rates.insert id out
+        let out ← chainLanes message lanes
+        digests := digests.insert id (out.extract 0 (64 * stateLanes))
+        if lanes > stateLanes then rates := rates.insert id out
       | _ => pure ()
   -- The statement's limbs (its four big-endian words), packed once.
   let mut statementLimb : Array Nat := #[]
@@ -253,12 +255,12 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
         endable := endable.insert id true
     | .low h =>
       let d := digests.getD h #[]
-      let limb := fun (i : Nat) ↦ pack (beBits (d.getD · 0) (24 - 8 * i) 8)
+      let limb := fun (i : Nat) ↦ pack (beBits (d.getD · 0) (32 - 8 * i) 8)
       limbs := limbs.insert id #[← limb 0, ← limb 1, ← limb 2]
       endable := endable.insert id true
     | .wide h k =>
       let rt := rates.getD h #[]
-      let limb := fun (i : Nat) ↦ pack (beBits (rt.getD · 0) (24 * k + 24 - 8 * i) 8)
+      let limb := fun (i : Nat) ↦ pack (beBits (rt.getD · 0) (24 * k + 32 - 8 * i) 8)
       limbs := limbs.insert id #[← limb 0, ← limb 1, ← limb 2]
       endable := endable.insert id true
     | .bits v shift width =>

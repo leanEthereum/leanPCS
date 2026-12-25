@@ -54,7 +54,7 @@ def verifyTWith (inst : Instance) (claim stream : Bytes) : m (Option (Head × Re
   match Spec.Pi2.publicInputOf claim with
   | none => return none
   | some publicInput =>
-    let seed ← Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
+    let seed ← Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim)
     let run : ChanM m (Head × Reduced) := do
       let head ← headWith π inst.spec (statementWords publicInput)
       let reduced ← tailWith π inst.spec head
@@ -165,7 +165,7 @@ theorem verifyTWith_natural (inst : Instance) (claim stream : Bytes) :
   split
   · exact hpure _
   next publicInput _ =>
-    rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
+    rw [hbind, PcsUse.chainStateWith_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind, run_chanMap φ]
     have hmap : chanMap φ (do

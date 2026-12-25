@@ -99,18 +99,19 @@ def eMulOk (out a b : Array Nat) : Bool :=
 def streamMsgBit (k : Nat) : Bit :=
   .v (if tr.bitCopy.getD k noneV != noneV then tr.bitCopy.getD k 0 else tr.bitSelf.getD k 0)
 
-/-- **A Keccak-256 call's chain** (seed or hash `id`, message `msg`): its instances from the trace's first, a checked
-chain making `lanes`; its digest bits (and rate bits) the last instance's outputs. -/
+/-- **A chain hash's sponge** (seed or hash `id`, message `msg`, SHAKE256's padding `chainPad`): its instances from
+the trace's first, a checked chain making `lanes`; its state bits (and rate bits) the last instance's outputs. -/
 def callOk (id : Nat) (msg : Array Bit) : Bool :=
   let k0 := tr.perm.getD id 0
   let T := msg.size / 1088 + 1
   let ks := (List.range T).map (k0 + ·)
   let d := tr.digests.getD id #[]
   let r := tr.rates.getD id #[]
-  let lanes := max 4 (r.size / 64)
+  let lanes := max stateLanes (r.size / 64)
   let last := insts.getD (k0 + T - 1) default
-  chainOk c F keccakDomain insts ks msg lanes && d.size == 256 && decide (r.size ≤ 1088) && r.size % 64 == 0 &&
-    (List.range 256).all (fun i ↦ F.producerOf (d.getD i 0) != noneV &&
+  chainOk c F chainPad insts ks msg lanes && d.size == 64 * stateLanes && decide (r.size ≤ 1088) &&
+    r.size % 64 == 0 &&
+    (List.range (64 * stateLanes)).all (fun i ↦ F.producerOf (d.getD i 0) != noneV &&
       F.producerOf (d.getD i 0) == last.outPos (i / 64) (i % 64)) &&
     (List.range r.size).all (fun i ↦ F.producerOf (r.getD i 0) != noneV &&
       F.producerOf (r.getD i 0) == last.outPos (i / 64) (i % 64))
@@ -163,10 +164,10 @@ def nodeCheck (id : Nat) : Bool :=
       (eMulOk c F stop L (limbsOf tr a) (limbsOf tr b) || eMulOk c F stop L (limbsOf tr b) (limbsOf tr a))
   | .low h =>
     L.size == 3 && isHashNode (tr.nodes.getD h default) &&
-      (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.digests.getD h #[]) (24 - 8 * i) 8
+      (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.digests.getD h #[]) (32 - 8 * i) 8
   | .wide h k =>
     L.size == 3 && isHashNode (tr.nodes.getD h default) &&
-      (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.rates.getD h #[]) (24 * k + 24 - 8 * i) 8
+      (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.rates.getD h #[]) (24 * k + 32 - 8 * i) 8
   | .bits v shift width =>
     L.size == 3 && zeroVal c F (L.getD 1 0) && zeroVal c F (L.getD 2 0) &&
       match tr.nodes.getD v default with

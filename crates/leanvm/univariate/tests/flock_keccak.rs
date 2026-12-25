@@ -91,7 +91,7 @@ fn variant(skip: usize) -> Variant {
 type Run = (Result<(), VerifierError>, Vec<E>, Vec<E>, Vec<u8>, f64);
 
 /// Prove, then verify.
-fn run(witness: &FlockWitness, variant: Variant, log_n: usize, seed: [u8; 32]) -> Run {
+fn run(witness: &FlockWitness, variant: Variant, log_n: usize, seed: [u8; 40]) -> Run {
     let mut writer = KeccakWriter::new(seed);
     let started = std::time::Instant::now();
     let out = prove(&mut writer, witness.clone(), variant, log_n, None).expect("a proof");
@@ -101,7 +101,7 @@ fn run(witness: &FlockWitness, variant: Variant, log_n: usize, seed: [u8; 32]) -
 }
 
 /// The verdict of the structured terminal ([`Keccak`]), checked to be the walked one's ([`KeccakWalked`]).
-fn verify(stream: &[u8], variant: Variant, log_n: usize, seed: [u8; 32], point: &[E]) -> Result<(), VerifierError> {
+fn verify(stream: &[u8], variant: Variant, log_n: usize, seed: [u8; 40], point: &[E]) -> Result<(), VerifierError> {
     let structured = verify_with::<Keccak>(stream, variant, log_n, seed, point);
     let walked = verify_with::<KeccakWalked>(stream, variant, log_n, seed, point);
     assert_eq!(structured, walked, "the structured terminal's verdict is the walk's");
@@ -112,7 +112,7 @@ fn verify_with<C: WalkedCircuit>(
     stream: &[u8],
     variant: Variant,
     log_n: usize,
-    seed: [u8; 32],
+    seed: [u8; 40],
     point: &[E],
 ) -> Result<(), VerifierError> {
     let mut channel = KeccakChannel::new(seed, stream, Checks::Enforce);
@@ -135,7 +135,7 @@ fn flip_state_bit(w: &mut FlockWitness, b: usize, slot: usize) {
 fn check_end_to_end(witness: &FlockWitness, log_n: usize, label: &str, skips: &[usize]) {
     for &skip in skips {
         let v = variant(skip);
-        let seed = keccak_seed(b"flock keccak e2e", &[skip as u8; 32], &[0; 32]);
+        let seed = keccak_seed(b"flock keccak e2e", &[skip as u8; 40], &[0; 32]);
         let (verdict, point, slices, stream, secs) = run(witness, v, log_n, seed);
         assert_eq!(verdict, Ok(()), "{label}: skip {skip} accepted");
         // Without `a`, `b` (made from `z` where the zerocheck reads them): the same stream.
@@ -196,7 +196,7 @@ fn flock_keccak_end_to_end() {
     flip_state_bit(&mut w, 77, 64 * block::a_word(9, 13) + 40);
     for skip in [3, 6] {
         let v = variant(skip);
-        let seed = keccak_seed(b"flock keccak bad", &[skip as u8; 32], &[0; 32]);
+        let seed = keccak_seed(b"flock keccak bad", &[skip as u8; 40], &[0; 32]);
         let (verdict, ..) = run(&w, v, log_n, seed);
         assert!(verdict.is_err(), "skip {skip}: a flipped bit is rejected ({verdict:?})");
     }
@@ -216,7 +216,7 @@ fn flock_keccak_4096() {
     // A flipped output bit of block 1000: rejected.
     flip_state_bit(&mut w, 1000, 64 * block::port_word(4, block::ROLE_X) + 9);
     let v = variant(3);
-    let seed = keccak_seed(b"flock keccak bad", &[3; 32], &[1; 32]);
+    let seed = keccak_seed(b"flock keccak bad", &[3; 40], &[1; 32]);
     let (verdict, ..) = run(&w, v, log_n, seed);
     assert!(verdict.is_err(), "a flipped output bit is rejected ({verdict:?})");
 }

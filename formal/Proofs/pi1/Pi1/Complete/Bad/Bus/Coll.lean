@@ -7,10 +7,10 @@ public import Pi1.Complete.Bad.Bind.Chain
 # The binding's collisions
 
 The bus draw's message binds `C1`'s root to a trace through leanPCS's Merkle tree of SHAKE256-320 calls and through the
-Keccak-256 call of the bus draw. The binding fails only at an edge that confuses a digest or a capacity with an older
+SHAKE256 call of the bus draw. The binding fails only at an edge that confuses a digest or a capacity with an older
 edge's (**`BindColl`**): its input is a sponge's input (its capacity the zero state's or an older output's,
 `SpongeIn`), and its output's digest part (the first `40` bytes of the rate, `digestPart`) is an older output's digest
-part or a `40`-byte window of an older input at offset `0`, `40` (a node's children) or `56` (the bus message's root),
+part or a `40`-byte window of an older input at offset `0`, `40` (a node's children) or `64` (the bus message's root),
 or its output's capacity is an older edge's input's or output's.
 
 **`sparseLen_bindColl`**: given `L` older edges, an input leaves at most `4L · 2^1280 + 2L · 2^1088` bad outputs (the
@@ -36,9 +36,9 @@ def digestPart (y : KeccakState) : Common.DigestBytes320 := (pcsKit.state y).1.1
 def windowAt (x : KeccakState) (o : ℕ) : List UInt8 := ((Spec.rateBytes x).drop o).take 40
 
 /-- **The digests an edge holds**: its output's digest part, and its input's windows at `0`, `40` (a Merkle node's
-children) and `56` (the bus message's root). -/
+children) and `64` (the bus message's root). -/
 def digestsOf (e : KeccakState × KeccakState) : List (List UInt8) :=
-  [(digestPart e.2).toList, windowAt e.1 0, windowAt e.1 40, windowAt e.1 56]
+  [(digestPart e.2).toList, windowAt e.1 0, windowAt e.1 40, windowAt e.1 64]
 
 /-- **The capacities an edge holds**: its input's and its output's. -/
 def capsOfEdge (e : KeccakState × KeccakState) : List Common.KCap := [capOf e.1, capOf e.2]

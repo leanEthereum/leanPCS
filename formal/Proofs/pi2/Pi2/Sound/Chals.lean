@@ -204,7 +204,7 @@ theorem reduce_script (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (hr : spec.re
   | values => exact reduceValues_script π spec hr hf hl statement
   | block => exact reduceBlock_script π spec hr hf hl statement
 
-/-- **π2's verifier is a chain of Keccak-256 calls, then arithmetic**: the seed of the claim, then the chain over the
+/-- **π2's verifier is a chain of SHAKE256 calls, then arithmetic**: the seed of the claim, then the chain over the
 segments of the fold's blocks that fit in the stream, the reduction read off the chain's states
 (`verifyCore`). -/
 theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.reads = [.hash, .hash, .hash])
@@ -213,7 +213,7 @@ theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.r
       (match publicInputOf claim with
       | none => pure none
       | some publicInput => do
-        let seed ← Spec.keccak256With π (fold.name ++ inst.iv ++ claim)
+        let seed ← Spec.Pi1.seedWith π fold.name inst.iv claim
         verifyCore fold inst.spec (statementWords publicInput) stream <$>
           chainWith π seed (segs stream 0 0 (blocksOf fold))) := by
   unfold Instance.verifyWith

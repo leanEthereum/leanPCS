@@ -88,16 +88,16 @@ theorem alwaysE_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Pr
   rw [h] at ho
   rcases ho with h' | h' | h' <;> cases h' <;> simp_all
 
-/-- What the run holds after the label's hash: a claim of π2's form, a 32-byte seed. -/
-def PreW (x : B1) : Prop := PreOk x.1 ∧ x.2.length = 32
+/-- What the run holds after the label's hash: a claim of π2's form, a 40-byte seed. -/
+def PreW (x : B1) : Prop := PreOk x.1 ∧ x.2.length = 40
 
 theorem alwaysOk_preW (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (preW d program adversary) PreW := by
   unfold preW
   exact alwaysOk_bind (alwaysOk_pre0 d program adversary) fun b hb ↦
-    alwaysOk_bind (alwaysOk_lift _ (PcsUse.always_keccak256With_length _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
+    alwaysOk_bind (alwaysOk_lift _ (Pi1.Sound.Link.always_chainStateWith_length _)) fun _ hs ↦ alwaysOk_pure ⟨hb, hs⟩
 
-/-- After `preW`, `W`'s channel holds a 32-byte state and π2's reads, at most 120 bytes pending. -/
+/-- After `preW`, `W`'s channel holds a 40-byte state and π2's reads, at most 120 bytes pending. -/
 theorem PreW.chanOk {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) {x : B1}
     (hx : PreW x) : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
   ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
@@ -108,7 +108,7 @@ theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preW d program adversary) (commitMax + commitMax + (Q + (2 ^ 34 + 0)) +
-        (LeanPcs.Sound.Calls.blocks 124 + 0)) := by
+        (LeanPcs.Sound.Calls.blocks 132 + 0)) := by
   unfold preW
   exact costE_bind_always (pre0_cost hp d hd hdd program hQ) (alwaysOk_pre0 d program adversary) fun b hb ↦
     costE_bind (costE_lift (seed_cost hb)) fun _ ↦ costE_pure _ _
@@ -184,7 +184,7 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `W`'s game's calls between its commitment and its point. -/
-abbrev midWCalls : ℕ := (LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) +
+abbrev midWCalls : ℕ := (LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) +
   (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
 theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x)
@@ -209,12 +209,12 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .wProve) ≤
       Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + midWCalls < 2 ^ 250 :=
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + midWCalls < 2 ^ 250 :=
     by
     have := hb.2
     simp only [midWCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + midWCalls ≤ Q + 2 ^
     35 := by
     simp only [midWCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax]
     omega
@@ -302,7 +302,7 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
-abbrev preSCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) +
+abbrev preSCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) +
   (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
 theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
@@ -310,7 +310,7 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preS d program adversary)
-      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preSCalls) := by
   unfold preS
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok := PreW.chanOk hd hdd hx
@@ -336,13 +336,13 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .sProve) ≤
       Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls + (openMax +
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preSCalls + (openMax +
     0) <
       2 ^ 250 := by
     have := hb.2
     simp only [preSCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preSCalls + (openMax +
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preSCalls + (openMax +
     0) ≤
       Q + 2 ^ 35 := by
     simp only [preSCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
@@ -446,7 +446,7 @@ theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (quot
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
-abbrev preQCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (32 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 32) + 0)
+abbrev preQCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) + 0)
 
 /-- `Q`'s game's calls between its commitment and its point. -/
 abbrev midQCalls : ℕ := tailCalls +
@@ -457,7 +457,7 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
     {adversary : Setup → Rpm.Comp CompletenessChoice} {Q : ℕ}
     (hQ : ∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) :
     CostE (preQ d program adversary)
-      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls) := by
+      (commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preQCalls) := by
   unfold preQ
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok := PreW.chanOk hd hdd hx
@@ -482,12 +482,12 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
     (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (gameN d program adversary)) (fun o ↦ o.stop = some .qProve) ≤
       Security.LeanPcs.completenessBound (Q + 2 ^ 35) := by
-  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls + midQCalls <
+  have h1 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preQCalls + midQCalls <
       2 ^ 250 := by
     have := hb.2
     simp only [preQCalls, midQCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega
-  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 124 + 0) + preQCalls + midQCalls ≤
+  have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.Sound.Calls.blocks 132 + 0) + preQCalls + midQCalls ≤
       Q + 2 ^ 35 := by
     simp only [preQCalls, midQCalls, LeanPcs.Sound.Calls.blocks, tailCalls, commitMax, openMax]
     omega

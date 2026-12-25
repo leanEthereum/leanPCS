@@ -115,15 +115,15 @@ theorem runC_requireZeros (zs : List E) (π : KeccakState → m KeccakState) (c 
 /-- A plain draw returns one challenge from the hash of the absorbed bytes. -/
 theorem runC_drawPlain (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Draw.plain.run (m := m)) π c =
-      (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
+      (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> chainStateWith π c.absorbing := by
   rw [Draw.run, runC_map, runC_sample, Functor.map_map]
   rfl
 
 /-- A wide draw returns `n` challenges read off the hash's rate. -/
 theorem runC_drawWide (n : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC ((Draw.wide n).run (m := m)) π c =
-      (fun out ↦ (.ok ((List.range n).map (challengeAt out)), afterDraw c (out.take 32))) <$>
-        keccak256RateWith π c.absorbing :=
+      (fun out ↦ (.ok ((List.range n).map (challengeAt out)), afterDraw c (out.take stateBytes))) <$>
+        chainRateWith π c.absorbing :=
   runC_sampleWide n π c
 
 end Lemmas

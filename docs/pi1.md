@@ -72,14 +72,18 @@ every counter nonzero.
 
 ## 4. Transcript and the π1-rec4 shape
 
-The transcript is a Keccak-256 chain (`leanvm_statement::transcript::KeccakChannel`): a challenge is one Keccak-256 of
-the state and the bytes read since the last one, its low 192 bits. A scalar is 24 bytes; a root is its 40 bytes
-(`Channel::next_root`: bytes `0..16` a 128-bit element, then a scalar), followed by its out-of-domain answer. The
-public input is four big-endian 64-bit words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words
-byte-reversed). The seed is `keccak("leanVM-univar-v2" ‖ IV ‖ public input)`, the IV
-`keccak("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
+The transcript is a SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::KeccakChannel`; the hash
+`transcript::chain_rate`, SHAKE256 read as its 136-byte rate after the last permutation): a challenge is one SHAKE256 of
+the state and the bytes read since the last one; the next state is its first 40 bytes (SHAKE256-320), the challenge
+their low 192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes
+`0..16` a 128-bit element, then a scalar), followed by its out-of-domain answer. The public input is four big-endian
+64-bit words, the `K`-limbs of memory cells 0 and 1 (leanVM's digest words byte-reversed). The seed is
+`SHAKE256-320("leanVM-univar-v3" ‖ IV ‖ public input)`, the IV
+`SHAKE256-320("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
 (`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
-variant is not a proof of another.
+variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls
+(SHAKE256's capacity is 512 bits), so they no longer cap the bound (§8); the chain is SHAKE256 as leanPCS's trees,
+Keccak-f\[1600\] all the same.
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):
 
@@ -91,10 +95,11 @@ variant is not a proof of another.
   coordinate, so `r_i = c^(2^i)` (a Kronecker substitution) keeps it nonzero, at degree `2^n − 1` in `c`. Not derived:
   `β` (products of the monic `c^16 + f_τ(c)` can coincide), the ring map (the tower argument needs an independent
   `f_j` a level).
-- **Wide draws** (`Channel::sample_wide`): one Keccak-256 of the state and the bytes since the last challenge, read
-  past its digest: the sponge's whole rate after its last permutation (136 bytes; its first 32 are the digest, the
-  chain's next state); challenge `k` is bytes `8 + 24k .. 32 + 24k`, up to five a draw (`WIDE_MAX`). In the random
-  permutation model they are uniform and independent of each other and of the next state.
+- **Wide draws** (`Channel::sample_wide`): one SHAKE256 of the state and the bytes since the last challenge, read
+  past its state: the sponge's whole rate after its last permutation (136 bytes; its first 40 are the chain's next
+  state); challenge `k` is bytes `16 + 24k .. 40 + 24k`, up to five a draw (`WIDE_MAX`): challenge 0 the state's low
+  192 bits, as a plain draw's, the others past the state. In the random permutation model they are uniform and
+  independent of each other, and challenges 1 to 4 of the next state.
 - **The paired batch** (§7): two variables a round, one challenge a pair.
 
 | call | absorbs | Keccak-f | draws |
@@ -107,7 +112,8 @@ variant is not a proof of another.
 | the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each |
 | | | **107** (109 at 400 signatures) | 60 calls; stream 9,296 B |
 
-π1-rec4 has no contract of its own: the EVM's `KECCAK256` gives the digest alone, not the rate.
+Every message fits the blocks it did with Keccak-256's 32-byte state (the 8 more bytes cross no block boundary): the
+same 107 Keccak-f. π1-rec4 has no contract of its own (it runs in π2's circuit).
 
 ## 5. The bus as a product heap
 
@@ -200,9 +206,11 @@ stage by stage at most one value of `f_j` is bad given the earlier ones. The wea
 `(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), a query's
 error is `2^-150.54` at 128 signatures, `2^-150.95` at 8, `2^-149.85` at 400 (`params/leanvm_univariate_params.py`:
 the rounds alone, not a security level). The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md))
-charges the rounds summed, not the weakest, and bounds them by `2^-144` a call at 8 and 128 signatures (`C2`'s round
-dominant), with the transcript's Keccak-256 collisions `(Q + 2^41)²/2^250`: **125.0 bits**, the worst case over every
-adversary and every number of calls `T` as `−log₂ sup ε/T` (124.5 accepted by its recorded graph), in the
+charges the rounds summed, not the weakest, and bounds them by `2^-152` a call at 8 and 128 signatures (the
+identities' degrees bounded column by column, leanPCS's sharp level-0 lists; `C2`'s round dominant), with the
+transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's `2^1088` rate values leave a given
+state): **151.95 bits**, the worst case over every adversary and every number of calls `T` as `−log₂ sup ε/T` (151.95
+accepted by its recorded graph; with a 32-byte state the collisions, `2^250`, capped them at 125.0 and 124.5), in the
 random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
 commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
 theorem).

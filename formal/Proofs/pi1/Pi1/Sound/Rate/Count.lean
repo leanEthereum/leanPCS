@@ -7,8 +7,8 @@ public import Pi1.Bytes
 /-!
 # Counting rate blocks by their challenges
 
-A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `8 + 24 k` to
-`32 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Bytes.scalarBytes_scalarOfBytes`). So a
+A wide draw of `count ≤ 5` challenges reads them from disjoint 24-byte windows of the rate, bytes `16 + 24 k` to
+`40 + 24 k` (`chalAtRate`), each read as a scalar of `E` injectively (`Pi1.Bytes.scalarBytes_scalarOfBytes`). So a
 rate block is its challenges and its other `136 − 24 count` bytes, and **`card_chals_le`**: the rate blocks whose
 challenges fall in a set of `c` tuples are at most `c · 2^(1088 − 192 count)`. With `freshRate_le`, a wide draw falls
 in a set of `c` tuples of `E^count` with probability at most `Q · c · 2^(1088 − 192 count) / 2^1088 + Q²/2^508`,
@@ -29,26 +29,26 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
 def chalsOf (count : ℕ) (a : RateAns) : List E := (List.range count).map (chalAtRate a)
 
 /-- The 24-byte window challenge `k` is read from. -/
-def window (L : Bytes) (k : ℕ) : Bytes := (L.drop (8 + 24 * k)).take 24
+def window (L : Bytes) (k : ℕ) : Bytes := (L.drop (16 + 24 * k)).take 24
 
-/-- The bytes of a rate block outside the windows of `count` challenges: bytes `0 … 7`, then from `8 + 24 count`. -/
+/-- The bytes of a rate block outside the windows of `count` challenges: bytes `0 … 15`, then from `16 + 24 count`. -/
 def restOf (count : ℕ) (a : RateAns) : Vector UInt8 (136 - 24 * count) :=
-  Vector.ofFn fun j ↦ ((rateOf a)[if j.val < 8 then j.val else j.val + 24 * count]?).getD 0
+  Vector.ofFn fun j ↦ ((rateOf a)[if j.val < 16 then j.val else j.val + 24 * count]?).getD 0
 
-/-- **A list of 136 bytes is its first 8 bytes, its windows and its bytes past them.** -/
+/-- **A list of 136 bytes is its first 16 bytes, its windows and its bytes past them.** -/
 theorem eq_of_windows {count : ℕ} {L L' : Bytes}
-    (h0 : ∀ i < 8, L[i]? = L'[i]?) (h1 : ∀ i, 8 + 24 * count ≤ i → L[i]? = L'[i]?)
+    (h0 : ∀ i < 16, L[i]? = L'[i]?) (h1 : ∀ i, 16 + 24 * count ≤ i → L[i]? = L'[i]?)
     (hw : ∀ k < count, window L k = window L' k) : L = L' := by
   refine List.ext_getElem? fun i ↦ ?_
-  by_cases ha : i < 8
+  by_cases ha : i < 16
   · exact h0 i ha
-  by_cases hb : 8 + 24 * count ≤ i
+  by_cases hb : 16 + 24 * count ≤ i
   · exact h1 i hb
-  have hk : (i - 8) / 24 < count := by omega
-  have e := congrArg (·[(i - 8) % 24]?) (hw _ hk)
-  simp only [window, List.getElem?_take, List.getElem?_drop, show (i - 8) % 24 < 24 from Nat.mod_lt _ (by omega),
+  have hk : (i - 16) / 24 < count := by omega
+  have e := congrArg (·[(i - 16) % 24]?) (hw _ hk)
+  simp only [window, List.getElem?_take, List.getElem?_drop, show (i - 16) % 24 < 24 from Nat.mod_lt _ (by omega),
     ↓reduceIte] at e
-  have hi : 8 + 24 * ((i - 8) / 24) + (i - 8) % 24 = i := by omega
+  have hi : 16 + 24 * ((i - 16) / 24) + (i - 16) % 24 = i := by omega
   rwa [hi] at e
 
 theorem length_window {L : Bytes} (hL : L.length = 136) {k : ℕ} (hk : k < 5) : (window L k).length = 24 := by
@@ -70,8 +70,8 @@ theorem chalsOf_restOf_injective {count : ℕ} (hc : count ≤ 5) :
   apply rateOf_injective
   have hL := length_rateOf a
   have hL' := length_rateOf a'
-  have hr : ∀ j < 136 - 24 * count, ((rateOf a)[if j < 8 then j else j + 24 * count]?).getD 0 =
-      ((rateOf a')[if j < 8 then j else j + 24 * count]?).getD 0 := fun j hj ↦ by
+  have hr : ∀ j < 136 - 24 * count, ((rateOf a)[if j < 16 then j else j + 24 * count]?).getD 0 =
+      ((rateOf a')[if j < 16 then j else j + 24 * count]?).getD 0 := fun j hj ↦ by
     have := congrArg (·[j]'hj) hrest
     simpa [restOf] using this
   have hidx : ∀ i < 136, ((rateOf a)[i]?).getD 0 = ((rateOf a')[i]?).getD 0 → (rateOf a)[i]? = (rateOf a')[i]? :=
@@ -85,7 +85,7 @@ theorem chalsOf_restOf_injective {count : ℕ} (hc : count ≤ 5) :
   · by_cases hi' : i < 136
     · refine hidx i hi' ?_
       have := hr (i - 24 * count) (by omega)
-      simpa only [show ¬ (i - 24 * count < 8) from by omega, ↓reduceIte,
+      simpa only [show ¬ (i - 24 * count < 16) from by omega, ↓reduceIte,
         show i - 24 * count + 24 * count = i from by omega] using this
     · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
   · have e : chalAtRate a k = chalAtRate a' k := by

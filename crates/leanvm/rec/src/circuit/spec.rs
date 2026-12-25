@@ -158,7 +158,7 @@ pub enum Source {
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
     /// The hash `h40("leanPCS-claim", claim)` of the `i`-th of `π1`'s claims [`Circuit::hashed`] (its leanPCS encoding,
-    /// the EIP draft's claim hash; π2v10, `docs/frame.md`): its five big-endian words, bytes `8l..8l+8`
+    /// the EIP draft's claim hash; π2v11, `docs/frame.md`): its five big-endian words, bytes `8l..8l+8`
     /// limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
     /// A check of `π1`'s verifier: three zero limbs.
@@ -222,7 +222,7 @@ pub struct PublicInputs {
     /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
     /// The hashes `h40("leanPCS-claim", claim)` (40 bytes each) of `π1`'s claims hashed in the circuit
-    /// ([`Circuit::hashed`], in order): what π2's transcript carries and its statement hashes (π2v10).
+    /// ([`Circuit::hashed`], in order): what π2's transcript carries and its statement hashes (π2v11).
     pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
@@ -292,7 +292,7 @@ pub struct Circuit {
     pub calls: Vec<Vec<CallWord>>,
     /// `π1`'s claims (their indices among all of them, increasing) whose hashes `h40("leanPCS-claim", claim)` the
     /// circuit computes, the public words of the [`Source::ClaimHash`] ports (five limbs each, in this order): π2's
-    /// transcript carries them and its verifier hashes them into the statement, instead of encoding the claims (π2v10,
+    /// transcript carries them and its verifier hashes them into the statement, instead of encoding the claims (π2v11,
     /// `docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
     /// the last dropped first.
     pub hashed: Vec<u32>,

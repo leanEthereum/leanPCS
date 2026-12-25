@@ -61,19 +61,19 @@ structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
       r.1 = some (c2, alphas, beta) →
         (c2Shape shape c2).Valid ∧ LeanPcs.Zk.Masked.Calls.commitCost (c2Shape shape c2) ≤ Cc2 ∧
           LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (c2Shape shape c2) ≤ Cc2
-  /-- The writer's calls before `C2`'s commitment, from a seed of 32 bytes. -/
+  /-- The writer's calls before `C2`'s commitment, from a seed of 40 bytes. -/
   frontCost : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 (seed : Bytes), TraceIn shape publicInput trace →
-    seed.length = 32 →
+    seed.length = stateBytes →
     ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed)).QueryCostAtMost
       Rpm.permutationCallCost Cfront
   /-- The writer before `C2`'s commitment leaves a digest as the state and at most `2^12` bytes not absorbed. -/
   frontPost : ∀ shape ∈ shapes, ∀ program publicInput trace z c1 (seed : Bytes), TraceIn shape publicInput trace →
-    seed.length = 32 →
+    seed.length = stateBytes →
     Always ((front Rpm.queryPermutation shape program trace z c1).run (KeccakChannel.writer seed))
-      fun r ↦ r.2.state.length = 32 ∧ r.2.cursor - r.2.absorbed ≤ 2 ^ 12
-  /-- The writer's calls after `C2`'s commitment, from such a channel and a seed of 32 bytes. -/
+      fun r ↦ r.2.state.length = stateBytes ∧ r.2.cursor - r.2.absorbed ≤ 2 ^ 12
+  /-- The writer's calls after `C2`'s commitment, from such a channel and a seed of 40 bytes. -/
   backCost : ∀ shape ∈ shapes, ∀ (seed : Bytes) publicInput trace c1w fw c2 alphas beta c2com (ch : KeccakChannel),
-    seed.length = 32 → ch.state.length = 32 → ch.cursor - ch.absorbed ≤ 2 ^ 12 →
+    seed.length = stateBytes → ch.state.length = stateBytes → ch.cursor - ch.absorbed ≤ 2 ^ 12 →
     ((back Rpm.queryPermutation shape seed publicInput trace c1w fw c2 alphas beta c2com).run ch).QueryCostAtMost
       Rpm.permutationCallCost Cback
   /-- The seed's calls, at a program IV and a public input of 32 bytes. -/
@@ -81,11 +81,11 @@ structure PhaseFacts (Cfront Cback Cseed Cc2 : Nat) : Prop where
     publicInput.length = 32 →
     (seedOf Rpm.queryPermutation shape programIv publicInput f).QueryCostAtMost Rpm.permutationCallCost Cseed
 
-/-- **The seed is a digest.** -/
+/-- **The seed is a chain state.** -/
 theorem seedOf_length (shape : Shape) (programIv publicInput : Bytes) (f : Spec.LeanPcs.Commitment) :
-    Always (seedOf Rpm.queryPermutation shape programIv publicInput f) fun seed ↦ seed.length = 32 := by
+    Always (seedOf Rpm.queryPermutation shape programIv publicInput f) fun seed ↦ seed.length = stateBytes := by
   unfold seedOf seedWith
-  exact PcsUse.always_bind (Pi1.Sound.always_true _) fun _ _ ↦ PcsUse.always_keccak256With_length _
+  exact PcsUse.always_bind (Pi1.Sound.always_true _) fun _ _ ↦ Pi1.Sound.Link.always_chainStateWith_length _
 
 theorem programIv_length (deployment : Deployment) : deployment.programIv.length = 32 := rfl
 
@@ -773,7 +773,7 @@ theorem always_rest2 (deployment : Deployment) (x : B2 deployment.shape)
 theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary) :
     AlwaysOk (pre2 deployment adversary) fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
-      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = stateBytes ∧ x.ch.state.length = stateBytes ∧
         x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12 := by
   unfold pre2
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
@@ -811,7 +811,8 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B2 deployment.shape)
-    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ x.seed.length = stateBytes ∧
+      x.ch.state.length = stateBytes ∧
       x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) (c2com : Spec.LeanPcs.Commitment) :
     CostE (mid2 deployment x c2com)
       (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
@@ -846,7 +847,7 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     (fun x : B2 deployment.shape ↦ failOut x.choice .commit) (rest2 deployment)
     (Refused 1)
     (fun x : B2 deployment.shape ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
-      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
+      (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = stateBytes ∧ x.ch.state.length = stateBytes ∧
         x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12)
     (fun _ hx ↦ hx.2.1)
     (alwaysE_pre2 1 deployment adversary) (alwaysOk_pre2 hF deployment hd adversary)

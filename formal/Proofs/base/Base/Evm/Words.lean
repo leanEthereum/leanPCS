@@ -23,7 +23,7 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
   tail (`wordBytes_tail`), calldata reads (`bytesAt_eq`, `toE_calldata8`);
 * membership's root halves (`Spec.Membership.rootHalves`) are a root's first 16 bytes and its last 24 as numbers, and
   give the root back (`ofE_rootHalves_fst`, `toE_calldata16`, `halvesRoot_rootHalves`);
-* π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`).
+* π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`, `challengeOf_eq`).
 -/
 
 @[expose] public section
@@ -471,11 +471,11 @@ theorem scalarOfBytes_eq_elementOfBytes {l : Bytes} (h : l.length = 24) :
     Pi1.scalarOfBytes l = elementOfBytes l := by
   rw [scalarOfBytes_eq h, toE_beNat h]
 
-/-- **A challenge** (`challenge_of`) is the low 192 bits of its state's word. -/
-theorem challengeOf_eq {b : Bytes} (h : b.length = 32) :
-    Pi1.challengeOf b = toE (beNat b &&& (2 ^ 192 - 1)) := by
-  rw [toE_low h, Pi1.challengeOf, List.take_of_length_le (by simp [h]),
-    scalarOfBytes_eq_elementOfBytes (by simp [h])]
+/-- **A challenge** (`challenge_of`) is the low 192 bits of the word of its 40-byte state's bytes `8 .. 40`. -/
+theorem challengeOf_eq {b : Bytes} (h : b.length = 40) :
+    Pi1.challengeOf b = toE (beNat (b.drop 8) &&& (2 ^ 192 - 1)) := by
+  rw [toE_low (by simp [h]), Pi1.challengeOf, show Pi1.stateBytes - 24 = 16 from rfl, List.drop_drop,
+    List.take_of_length_le (by simp [h]), scalarOfBytes_eq_elementOfBytes (by simp [h])]
 
 end Base.Evm
 

@@ -10,7 +10,7 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
   pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
 - [`pi1.md`](pi1.md): π1-rec4, the univariate PIOP for the Keccak VM: statement, heap bus, Flock on the Keccak-f
   block, Fiat–Shamir shape, soundness, prover.
-- [`recursion.md`](recursion.md): π2v10: the circuit compiler, D8t and S32, the linear copy argument with virtual
+- [`recursion.md`](recursion.md): π2v11: the circuit compiler, D8t and S32, the linear copy argument with virtual
   pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
 - [`prover.md`](prover.md): how the provers are measured, their memory modes, where their time goes.
 - [`mobile/PHONES.md`](mobile/PHONES.md): the benchmarks on phones, and how to reproduce them.

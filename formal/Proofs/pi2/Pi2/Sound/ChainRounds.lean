@@ -208,10 +208,10 @@ theorem segs_getD_length {fold : Fold} {s : Bytes} (hl : s.length = streamLen fo
 /-- **The chain's messages read the stream up to round `j`'s segment's end.** -/
 theorem streamOf_take {fold : Fold} {s : Bytes} {msgs : List Bytes} {j : ℕ} (hl : s.length = streamLen fold)
     (hm : msgs.length = roundCount fold)
-    (hseg : ∀ k (hk : k < msgs.length), msgs[k].drop 32 = (segs s 0 0 (blocksOf fold)).getD k []) :
+    (hseg : ∀ k (hk : k < msgs.length), msgs[k].drop Spec.Pi1.stateBytes = (segs s 0 0 (blocksOf fold)).getD k []) :
     streamOf (msgs.take (j + 1)) = s.take (segEnd fold j) := by
   have hlen := segs_length_eq hl
-  have e : (msgs.take (j + 1)).map (·.drop 32) = (segs s 0 0 (blocksOf fold)).take (j + 1) := by
+  have e : (msgs.take (j + 1)).map (·.drop Spec.Pi1.stateBytes) = (segs s 0 0 (blocksOf fold)).take (j + 1) := by
     refine List.ext_getElem (by simp [hm, hlen]) fun i h1 h2 ↦ ?_
     simp only [List.getElem_map, List.getElem_take]
     have hi : i < msgs.length := by simp at h1; omega

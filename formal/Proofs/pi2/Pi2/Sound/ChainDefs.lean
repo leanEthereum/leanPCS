@@ -7,8 +7,8 @@ public import Pi2.Sound.Good
 /-!
 # π2's Fiat–Shamir chain: its bad answers
 
-π2's verifier hashes its label (`fold.name ‖ iv ‖ claim`), then a chain of Keccak-256 messages, each the state its
-predecessor's answer leaves (`32` bytes) and the stream's segment since the last challenge, round `j`'s challenge
+π2's verifier hashes its label (`fold.name ‖ iv ‖ claim`), then a chain of SHAKE256 messages, each the state its
+predecessor's answer leaves (`40` bytes) and the stream's segment since the last challenge, round `j`'s challenge
 read off its message's answer (`Pi1.challengeOf` of the state, `chalAtRate a 0`): `α, γ, t` then D8t's `ρ`
 (`roundCount`: 4) or S32's `x` and `ρ` (5). Round `0`'s segment names `W`'s commitment, round `2`'s `Q`'s
 (`commitOfSeg`): as a π1 chain specification, `chainSpec`, whose lists and walk π2's chain reuses.
@@ -18,8 +18,8 @@ before it and the words named. **`BadAt2 j`**: a message's rate answer is bad wh
 whose `j` previous messages and label the evaluations before it give (`walk`), π1's setup commitment the answers
 before it give (`c1Of`: the honest commitment recomputed, `honestCommitOf`), and for some choice of words among the
 candidates under the named roots, its challenge is in round `j`'s bad set at π2's instance of that commitment
-(`instOf`). **`fixedBad`**: a Keccak-256 answer whose state starts a leaf of π1's setup commitment (fixed by the
-program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`, `rootBad`, `keccakBad`, at
+(`instOf`). **`fixedBad`**: a SHAKE256 answer whose state starts a leaf of π1's setup commitment (fixed by the
+program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`, `rootBad`, `shakeBad`, at
 `chainSpec` with nothing won, `rTriv`).
 -/
 
@@ -73,7 +73,7 @@ def rTriv (fold : Fold) : Pi1.Rounds.RbrPiop (chainSpec fold).rounds Unit Words 
 /-! ## A round's bad challenge -/
 
 /-- **The stream chain messages read**: their segments, in order. -/
-def streamOf (xs : List Bytes) : Bytes := (xs.map (·.drop 32)).flatten
+def streamOf (xs : List Bytes) : Bytes := (xs.map (·.drop Spec.Pi1.stateBytes)).flatten
 
 /-- Round `k`'s challenge, off the states. -/
 def chOf (sts : List Bytes) (k : ℕ) : E := Pi1.challengeOf (sts.getD k [])
@@ -143,13 +143,13 @@ def c1Of (A : Bytes → Option Spec.LeanPcs.Digest320) : Option Spec.LeanPcs.Com
   honestCommitOf A (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape)
 
 /-- π1's public input a label (`fold.name ‖ iv ‖ claim`) names. -/
-def labelInput (lab : Bytes) : Option Bytes := publicInputOf (lab.drop (fold.name.length + 32))
+def labelInput (lab : Bytes) : Option Bytes := publicInputOf (lab.drop (fold.name.length + Spec.Pi1.stateBytes))
 
 /-- **Round `j`'s bad answers**: `m` a chain message whose `j` previous messages and label `H` gives, π1's setup
 commitment `H` gives, and a choice of words among the candidates under the named roots with which `a`'s challenge is
 in round `j`'s bad set. -/
 def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
-  m.getLast? = some LeanPcs.keccakTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
+  m.getLast? = some LeanPcs.shakeTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
     ∃ c1, c1Of d program (LeanPcs.Protocol.Rpm.lookupEval (digests H)) = some c1 ∧
     ∃ P, labelInput fold lab = some P ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws ((chainSpec fold).choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
@@ -160,9 +160,9 @@ def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
 /-- **The chain's bad answers.** -/
 def chainBad2 : RateBadSet := fun H m a ↦ ∃ j < roundCount fold, BadAt2 fold d program j H m a
 
-/-- **A Keccak-256 answer whose state starts a leaf** of π1's setup commitment. -/
+/-- **A SHAKE256 answer whose state starts a leaf** of π1's setup commitment. -/
 def fixedBad : RateBadSet := fun _ m a ↦
-  m.getLast? = some LeanPcs.keccakTag ∧
+  m.getLast? = some LeanPcs.shakeTag ∧
     stateOfA a ∈ leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape)
 
 /-- **The transcript's bad rate answers.** -/

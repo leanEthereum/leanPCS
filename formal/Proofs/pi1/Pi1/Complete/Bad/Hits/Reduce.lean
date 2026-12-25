@@ -10,7 +10,7 @@ On an outcome of the experiment against the lazily sampled permutation, the stat
 comes from (their use: `Pi1.Complete.Final`):
 
 * **`BusBound bind Col`**: the honest bus draw's `[c, β]` are the first two challenges of an edge's output whose input
-  is the block of a `120`-byte message, and the older edges bind it at the deployment to a trace with the honest
+  is the block of a `128`-byte message, and the older edges bind it at the deployment to a trace with the honest
   trace's degenerate `β`s (`bind`), unless the edges hold a collision (`SomeBad (Col deployment)`);
 * **`PulledSmall`**: the honest trace has fewer than `2^30` pulled tuples, and `digitCount ≤ 26`, at the deployed
   shapes;
@@ -41,7 +41,7 @@ theorem SomeBad.mono {B C : EdgeBad} (h : ∀ E x y, B E x y → C E x y) :
   | (_, _) :: _, hF => hF.imp (h _ _ _) (SomeBad.mono h)
 
 /-- **The honest bus draw is bound to the honest trace**: its `[c, β]` are the first two challenges of an edge's
-output whose input is the block of a `120`-byte message the older edges bind at the deployment to a trace with the
+output whose input is the block of a `128`-byte message the older edges bind at the deployment to a trace with the
 honest trace's degenerate `β`s, unless the edges hold a collision. -/
 def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace)
     (Col : Deployment → EdgeBad) :
@@ -49,8 +49,8 @@ def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes 
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),
       r.1.choice.Valid deployment → ∀ trace bus, busAt (gOf r.2) deployment r.1.choice = some (trace, bus) →
-        SomeBad (Col deployment) r.2 ∨ ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ x = blockOf (blockData 120 x) ∧
-          (∃ trace', bind deployment E' (blockData 120 x) = some trace' ∧
+        SomeBad (Col deployment) r.2 ∨ ∃ A x y E', r.2 = A ++ (x, y) :: E' ∧ x = blockOf (blockData 128 x) ∧
+          (∃ trace', bind deployment E' (blockData 128 x) = some trace' ∧
             betaPairs trace' deployment.program = betaPairs trace deployment.program) ∧
           chalsOfState 2 y = [bus.getD 0 0, bus.getD 1 0]
 

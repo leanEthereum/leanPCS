@@ -12,9 +12,9 @@ import Base.Evm.Words
 
 A writer program over the random permutation (`WriterM Security.Rpm.Comp`) calls the permutation only at its challenges,
 one
-Keccak-256 of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from every
+SHAKE256 of the state and of the bytes written since the last challenge (`pending`). **`WCost p S W C`**: from every
 channel whose state is a digest and with at most `u` bytes pending, `p` draws at most `S` challenges, writes at most
-`W` bytes and makes at most `C` other calls, so its calls are at most `S · blocks(32 + u + W) + C`; it leaves a digest
+`W` bytes and makes at most `C` other calls, so its calls are at most `S · blocks(40 + u + W) + C`; it leaves a digest
 as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and holds of the writer's operations
 (`wcost_send`, `wcost_sampleW`, …) and of their loops.
 -/
@@ -26,10 +26,11 @@ open Security
 namespace Pi1.Complete
 
 open Spec.Field Spec Spec.Pi1
-open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
-open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls)
+open PcsUse (Always always_bind always_pure always_map)
+open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always chainStateWith_calls chainRateWith_calls
+  always_chainStateWith_length)
 
-/-- A Keccak-256's calls on `len` bytes. -/
+/-- A sponge's calls on `len` bytes. -/
 abbrev blocks (len : Nat) : Nat := LeanPcs.Sound.Calls.blocks len
 
 /-- `blocks` is monotone. -/
@@ -42,16 +43,16 @@ def pending (c : KeccakChannel) : Nat := c.cursor - c.absorbed
 
 /-- **A writer program's calls**: at most `S` challenges, `W` bytes written, `C` other calls. -/
 def WCost {α : Type} (p : WriterM Rpm.Comp α) (S W C : Nat) : Prop :=
-  ∀ (c : KeccakChannel) (u : Nat), c.state.length = 32 → pending c ≤ u →
-    Calls (p.run c) (S * blocks (32 + u + W) + C) ∧
-      Always (p.run c) fun r ↦ r.2.state.length = 32 ∧ pending r.2 ≤ u + W
+  ∀ (c : KeccakChannel) (u : Nat), c.state.length = stateBytes → pending c ≤ u →
+    Calls (p.run c) (S * blocks (stateBytes + u + W) + C) ∧
+      Always (p.run c) fun r ↦ r.2.state.length = stateBytes ∧ pending r.2 ≤ u + W
 
 theorem WCost.mono {α : Type} {p : WriterM Rpm.Comp α} {S W C S' W' C' : Nat} (h : WCost p S W C) (hS : S ≤ S')
     (hW : W ≤ W') (hC : C ≤ C') : WCost p S' W' C' := by
   intro c u hs hu
   obtain ⟨h1, h2⟩ := h c u hs hu
   refine ⟨calls_mono h1 ?_, PcsUse.Always.mono (fun r hr ↦ ⟨hr.1, by omega⟩) h2⟩
-  have hb := blocks_mono (show 32 + u + W ≤ 32 + u + W' by omega)
+  have hb := blocks_mono (show stateBytes + u + W ≤ stateBytes + u + W' by omega)
   have := Nat.mul_le_mul hS hb
   omega
 
@@ -66,10 +67,10 @@ theorem wcost_bind {α β : Type} {p : WriterM Rpm.Comp α} {f : α → WriterM 
   obtain ⟨h1, h2⟩ := hp c u hs hu
   rw [StateT.run_bind]
   refine ⟨?_, always_bind h2 fun r hr ↦ ?_⟩
-  · have e : (S1 + S2) * blocks (32 + u + (W1 + W2)) + (C1 + C2) ≥
-        (S1 * blocks (32 + u + W1) + C1) + (S2 * blocks (32 + (u + W1) + W2) + C2) := by
-      have b1 := blocks_mono (show 32 + u + W1 ≤ 32 + u + (W1 + W2) by omega)
-      have b2 : blocks (32 + (u + W1) + W2) = blocks (32 + u + (W1 + W2)) := by congr 1; omega
+  · have e : (S1 + S2) * blocks (stateBytes + u + (W1 + W2)) + (C1 + C2) ≥
+        (S1 * blocks (stateBytes + u + W1) + C1) + (S2 * blocks (stateBytes + (u + W1) + W2) + C2) := by
+      have b1 := blocks_mono (show stateBytes + u + W1 ≤ stateBytes + u + (W1 + W2) by omega)
+      have b2 : blocks (stateBytes + (u + W1) + W2) = blocks (stateBytes + u + (W1 + W2)) := by congr 1; omega
       rw [b2, Nat.add_mul]
       have := Nat.mul_le_mul_left S1 b1
       omega
@@ -93,10 +94,10 @@ theorem wcost_bind_always {α β : Type} {p : WriterM Rpm.Comp α} {f : α → W
   have h12 := PcsUse.Honest.always_and h2 (ha c)
   rw [StateT.run_bind]
   refine ⟨?_, always_bind h12 fun r hr ↦ ?_⟩
-  · have e : (S1 + S2) * blocks (32 + u + (W1 + W2)) + (C1 + C2) ≥
-        (S1 * blocks (32 + u + W1) + C1) + (S2 * blocks (32 + (u + W1) + W2) + C2) := by
-      have b1 := blocks_mono (show 32 + u + W1 ≤ 32 + u + (W1 + W2) by omega)
-      have b2 : blocks (32 + (u + W1) + W2) = blocks (32 + u + (W1 + W2)) := by congr 1; omega
+  · have e : (S1 + S2) * blocks (stateBytes + u + (W1 + W2)) + (C1 + C2) ≥
+        (S1 * blocks (stateBytes + u + W1) + C1) + (S2 * blocks (stateBytes + (u + W1) + W2) + C2) := by
+      have b1 := blocks_mono (show stateBytes + u + W1 ≤ stateBytes + u + (W1 + W2) by omega)
+      have b2 : blocks (stateBytes + (u + W1) + W2) = blocks (stateBytes + u + (W1 + W2)) := by congr 1; omega
       rw [b2, Nat.add_mul]
       have := Nat.mul_le_mul_left S1 b1
       omega
@@ -158,24 +159,26 @@ theorem length_absorbing (c : KeccakChannel) : c.absorbing.length ≤ c.state.le
 /-- `sampleW` draws one challenge. -/
 theorem wcost_sampleW : WCost (sampleW Rpm.queryPermutation) 1 0 0 := fun c u hs hu ↦ by
   rw [sampleW_run, sampleWith_eq]
-  refine ⟨?_, always_map (PcsUse.Always.mono (fun st hst ↦ ⟨hst, by simp [pending]⟩) (always_keccak256With_length _))⟩
+  refine ⟨?_, always_map (PcsUse.Always.mono (fun st hst ↦ ⟨hst, by simp [pending]⟩)
+    (always_chainStateWith_length _))⟩
   rw [Pi1.Sound.Link.calls_map_iff]
-  refine calls_mono (keccak256With_calls _) ?_
-  have := blocks_mono (show c.absorbing.length ≤ 32 + u + 0 by have := length_absorbing c; omega)
+  refine calls_mono (chainStateWith_calls _) ?_
+  have := blocks_mono (show c.absorbing.length ≤ stateBytes + u + 0 by have := length_absorbing c; omega)
   simpa using this
 
 theorem length_rate_take (d : Bytes) :
-    Always (keccak256RateWith Rpm.queryPermutation d) fun out ↦ (out.take 32).length = 32 := by
-  unfold keccak256RateWith
-  exact always_map (PcsUse.Always.mono (fun s _ ↦ by simp) (Pi1.Sound.always_true _))
+    Always (chainRateWith Rpm.queryPermutation d) fun out ↦ (out.take stateBytes).length = stateBytes := by
+  unfold chainRateWith
+  exact always_map (PcsUse.Always.mono (fun s _ ↦ by rw [List.length_take, PcsUse.length_rateBytes]; rfl)
+    (Pi1.Sound.always_true _))
 
 /-- `sampleWideW` costs one challenge. -/
 theorem wcost_sampleWideW (count : Nat) : WCost (sampleWideW Rpm.queryPermutation count) 1 0 0 := fun c u hs hu ↦ by
   rw [sampleWideW_run, sampleWideWith_eq]
   refine ⟨?_, always_map (PcsUse.Always.mono (fun out hout ↦ ⟨hout, by simp [pending]⟩) (length_rate_take _))⟩
   rw [Pi1.Sound.Link.calls_map_iff]
-  refine calls_mono (keccak256RateWith_calls _) ?_
-  have := blocks_mono (show c.absorbing.length ≤ 32 + u + 0 by have := length_absorbing c; omega)
+  refine calls_mono (chainRateWith_calls _) ?_
+  have := blocks_mono (show c.absorbing.length ≤ stateBytes + u + 0 by have := length_absorbing c; omega)
   simpa using this
 
 /-- A computation lifted into the writer: its calls, the channel unchanged. -/

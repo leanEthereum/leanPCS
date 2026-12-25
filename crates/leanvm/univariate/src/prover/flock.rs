@@ -3,7 +3,7 @@
 // `flock::keccak`, docs/pi1.md), on the witness the trace's `SHA3` rows give, the zerocheck's eq point the skip
 // module's squares (π1-rec4). MIT OR Apache-2.0; see AGENTS.md.
 //! Flock's prover (docs/pi1.md), behind one call ([`prove`]): the zerocheck (a skip of 3 to 6), the lincheck and
-//! the 64 slices, written to the contract's Keccak-256 chain through [`Chain`], as `flock_min::verify_walked` reads
+//! the 64 slices, written to the contract's SHAKE256 chain through [`Chain`], as `flock_min::verify_walked` reads
 //! them.
 
 use flock::zerocheck::skip::EqPoint;

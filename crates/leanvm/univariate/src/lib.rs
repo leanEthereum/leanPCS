@@ -2,7 +2,7 @@
 //! π1-rec4: a univariate PIOP for the Keccak VM's statement (leanVM 9d50c92a3), the recursion's inner proof:
 //! docs/pi1.md.
 //!
-//! [`verifier::reduce`] is the verifier, generic over the scalar it computes on: on `E` with the Keccak-256 chain it
+//! [`verifier::reduce`] is the verifier, generic over the scalar it computes on: on `E` with the SHAKE256 chain it
 //! is the verifier in Rust; on the recorder's symbol it is the graph ([`contract`]) π2's circuit is compiled from.
 
 #![forbid(unsafe_code)]

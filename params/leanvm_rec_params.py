@@ -1,5 +1,5 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md on the Keccak VM: pi2v10's soundness round by round after the union bounds over
+"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round after the union bounds over
 leanPCS's level-0 lists of W and Q, in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24) and in S32's rows
 of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
 (params/leanvm_univariate_params.py), and their composition.
@@ -16,9 +16,9 @@ digits directly: no rho round binds the setup. The composition adds pi2's error 
 openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 
 Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
-transcripts' Keccak-256 collisions, which cap the Lean's bounds (`Security.Recursion.pi2Bound` at 127.5 bits, π1
-accepted by its recorded graph at 124.5), the worst case over every adversary and every number of calls T as
--log2 sup eps/T (formal/README.md).
+transcripts' collisions (one SHAKE256 chain with a 40-byte state: `(Q + 2^42)^2 / 2^315` in the Lean's
+`Security.Recursion.pi2Bound`, 148.20 bits in D8t and 148.62 in S32; π1 accepted by its recorded graph at 151.95), the
+worst case over every adversary and every number of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
 import importlib.util
@@ -34,7 +34,7 @@ _spec.loader.exec_module(uni)
 LOGQ = uni.LOGQ
 bits, err = uni.bits, uni.err
 
-# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2v10's circuit in D8t's rows of 8, π1-rec4's three claims each
+# MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2v11's circuit in D8t's rows of 8, π1-rec4's three claims each
 # hashed with its tag (h40), positions used of 2^24.
 POSITIONS_D8T = {128: 16_025_920, 400: 16_289_504}
 D8T = (24, 8)  # N = 2^24, rows of 8
@@ -65,7 +65,7 @@ def pi2_rounds(log_n, row, table):
 
 def pi2_block_rounds(log_n, row, table):
     """pi2's rounds with the block fold (Fast-Prover/High-Gas, docs/recursion.md; transcript
-    `leanvm-rec-pi2v10-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
+    `leanvm-rec-pi2v11-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
     the half row's row / 2 values b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …),
     the values' fold of degree row / 2 − 1 (15 / |E| in rows of 32). W and Q are bound before t, so the union is over
     both lists; one claim on W, so no term for two claims on one table."""

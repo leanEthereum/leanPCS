@@ -13,7 +13,7 @@ public import PcsUse.Honest
 
 The prover's phases are written over a permutation `π` in any monad `m`, the writer's channel as state
 (`WriterM m = StateT KeccakChannel m`). A monad morphism `φ : m → n` commutes with each: the phase over `π`, run and
-mapped by `φ`, is the phase over `φ ∘ π`, run (`NatW`). Its parts: Keccak-256's state and rate, the channel's draws,
+mapped by `φ`, is the phase over `φ ∘ π`, run (`NatW`). Its parts: the chain's state and rate, the channel's draws,
 the writes, Flock's prover (`flockProve_natural`) and the batching sumcheck (`batchProve_natural`).
 -/
 
@@ -33,40 +33,29 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-/-! ## Keccak-256 and the channel's draws -/
-
-theorem keccakStateWith_natural (d : Bytes) :
-    φ (keccakStateWith π d) = keccakStateWith (fun x ↦ φ (π x)) d := by
-  unfold keccakStateWith
-  exact LeanPcs.Common.absorbWith_natural φ hbind π _ _ _
-
-/-- `keccak256RateWith` commutes with `φ`. -/
-theorem keccak256RateWith_natural (d : Bytes) :
-    φ (keccak256RateWith π d) = keccak256RateWith (fun x ↦ φ (π x)) d := by
-  unfold keccak256RateWith
-  rw [LeanPcs.Common.OverPermutation.map_natural φ hpure hbind, keccakStateWith_natural φ hpure hbind]
+/-! ## The channel's draws -/
 
 theorem sampleWith_natural (c : KeccakChannel) :
     φ (c.sampleWith π) = c.sampleWith (fun x ↦ φ (π x)) := by
   unfold KeccakChannel.sampleWith
-  rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
+  rw [hbind, PcsUse.chainStateWith_natural φ hpure hbind]
   exact bind_congr fun _ ↦ hpure _
 
 theorem sampleWideWith_natural (c : KeccakChannel) (count : Nat) :
     φ (c.sampleWideWith π count) = c.sampleWideWith (fun x ↦ φ (π x)) count := by
   unfold KeccakChannel.sampleWideWith
-  rw [hbind, keccak256RateWith_natural φ hpure hbind]
+  rw [hbind, PcsUse.chainRateWith_natural φ hpure hbind]
   exact bind_congr fun _ ↦ hpure _
 
 /-- `seedWith` commutes with `φ`. -/
 theorem seedWith_natural (name iv publicInput : Bytes) :
     φ (seedWith π name iv publicInput) = seedWith (fun x ↦ φ (π x)) name iv publicInput :=
-  PcsUse.keccak256With_natural φ hpure hbind π _
+  PcsUse.chainStateWith_natural φ hpure hbind π _
 
 /-- `contractIvWith` commutes with `φ`. -/
 theorem contractIvWith_natural (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) :
     φ (contractIvWith π shape programIv setup) = contractIvWith (fun x ↦ φ (π x)) shape programIv setup :=
-  PcsUse.keccak256With_natural φ hpure hbind π _
+  PcsUse.chainStateWith_natural φ hpure hbind π _
 
 /-- `seedOf` commutes with `φ`. -/
 theorem seedOf_natural (shape : Shape) (programIv publicInput : Bytes) (f : Spec.LeanPcs.Commitment) :

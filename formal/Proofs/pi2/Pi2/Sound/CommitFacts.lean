@@ -15,12 +15,12 @@ What the record of leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) gi
 * **The commitment is read off the answers** of any clean transcript the record starts
   (`honestCommitOf (answersOf T) = some c`): every hash it computes is a sponge run of the record
   (`always_recorded_commit_facts`), so a transcript's answer at its message (`PcsUse.answersOf_of_run`).
-* **Its own Keccak-256 evaluations** (`keccak_eval_of_steps`): in the record alone, with no capacity-bad step, a
-  Keccak-256 evaluation of a prefix is an out-of-domain input (`55` bytes with the suffix byte) or a message whose
-  padding is a strict block-prefix of a leaf's, so whose first `32` bytes are a leaf's. Every entry of the record is a
-  step of the sponge run of an allowed message (`StepOf`, `always_recorded_commit_facts`): a leaf, or a message of at
-  most `135` bytes (one block), Keccak-tagged only at `55` bytes (the tree's nodes, `81` bytes, SHAKE-tagged; the
-  out-of-domain inputs). An evaluation is a chain of the replay ending at an entry's answer; the chain of the allowed
+* **Its own SHAKE256 evaluations** (`shake_eval_of_steps`): in the record alone, with no capacity-bad step, a
+  SHAKE256 evaluation of a prefix is a tree node (`81` bytes with the suffix byte) or a message whose padding is a
+  block-prefix of a leaf's, so whose first `40` bytes are a leaf's. Every entry of the record is a step of the sponge
+  run of an allowed message (`StepOf`, `always_recorded_commit_facts`): a leaf, or a message of at most `135` bytes
+  (one block), SHAKE-tagged only at `81` bytes (the tree's nodes; the out-of-domain inputs, `55` bytes, are
+  Keccak-tagged). An evaluation is a chain of the replay ending at an entry's answer; the chain of the allowed
   run through that entry ends there too, and the replay's chains have distinct capacities.
 -/
 
@@ -310,20 +310,20 @@ theorem always_recorded_mapM_steps {α β : Type} {P : Bytes → Prop} (f : α �
     exact hp.append hq
 
 /-- **The messages an honest commitment hashes**: its leaves, and messages of one block (at most `135` bytes),
-Keccak-tagged only at `55` bytes (the nodes, the out-of-domain inputs). -/
+SHAKE-tagged only at `81` bytes (the nodes; the out-of-domain inputs are Keccak-tagged). -/
 def Allowed (h : ℕ) (word : Word) (M : Bytes) : Prop :=
   (∃ x < 2 ^ h, M = leafBytes word x ++ [LeanPcs.shakeTag]) ∨
-    (M.length ≤ 135 ∧ (M.getLast? = some LeanPcs.keccakTag → M.length = 55))
+    (M.length ≤ 135 ∧ (M.getLast? = some LeanPcs.shakeTag → M.length = 81))
 
 theorem allowed_node (h : ℕ) (word : Word) (l r : Spec.LeanPcs.Digest320) :
-    Allowed h word (Spec.LeanPcs.digestBytes l ++ Spec.LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) := by
-  refine Or.inr ⟨by simp [LeanPcs.length_digestBytes], fun hk ↦ ?_⟩
-  simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hk
-  exact absurd hk (by decide)
+    Allowed h word (Spec.LeanPcs.digestBytes l ++ Spec.LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) :=
+  Or.inr ⟨by simp [LeanPcs.length_digestBytes], fun _ ↦ by simp [LeanPcs.length_digestBytes]⟩
 
 theorem allowed_ood (h : ℕ) (word : Word) (n : ℕ) (root : Spec.LeanPcs.Digest320) (b : ℕ) :
-    Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) :=
-  Or.inr ⟨by simp [LeanPcs.length_oodInput], fun _ ↦ by simp [LeanPcs.length_oodInput]⟩
+    Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) := by
+  refine Or.inr ⟨by simp [LeanPcs.length_oodInput], fun hk ↦ ?_⟩
+  simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hk
+  exact absurd hk (by decide)
 
 /-- The levels of a tree, recorded, are steps of allowed runs. -/
 theorem always_recorded_levelsM_steps (h : ℕ) (word : Word) :
@@ -457,9 +457,9 @@ theorem chain_origin (L : PcsUse.SimLog) :
       simp only [Common.replayStep] at hc
       split at hc <;> exact lift (ih c hc)
 
-/-- An input whose last byte is a suffix byte and its padding's first `32` bytes. -/
-theorem take_padBytes {y : Bytes} {s : UInt8} (hy : 32 ≤ y.length) :
-    (Common.padBytesWith s y).take 32 = y.take 32 := by
+/-- An input whose last byte is a suffix byte and its padding's first `n ≤ |y|` bytes. -/
+theorem take_padBytes {y : Bytes} {s : UInt8} {n : ℕ} (hy : n ≤ y.length) :
+    (Common.padBytesWith s y).take n = y.take n := by
   unfold Common.padBytesWith
   split_ifs <;> simp [List.take_append_of_le_length hy, List.append_assoc]
 
@@ -478,20 +478,21 @@ theorem tagPadBytes_prefix {m M : Bytes} (h : LeanPcs.pcsKit.pad.pad m <+: LeanP
   rw [← hr, List.map_append]
   simp [Common.blocksToBytes]
 
-/-- **A Keccak-256 message whose padding begins an allowed message's** is an out-of-domain input or begins a leaf. -/
-theorem keccak_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed h word M)
-    (hk : m.getLast? = some LeanPcs.keccakTag) (hp : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
-    m.length = 55 ∨ (33 ≤ m.length → ∃ x < 2 ^ h, m.take 32 = (leafBytes word x).take 32) := by
+/-- **A SHAKE256 message whose padding begins an allowed message's** is a tree node or begins a leaf. -/
+theorem shake_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed h word M)
+    (hk : m.getLast? = some LeanPcs.shakeTag) (hp : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
+    m.length = 81 ∨ (41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40) := by
   by_cases heq : LeanPcs.pcsKit.pad.pad m = LeanPcs.pcsKit.pad.pad M
   · have hmM : M = m := by
       have := (LeanPcs.pcsKit.pad.unpad_eq_some_iff (LeanPcs.pcsKit.pad.pad M) m).mpr heq
       rw [Common.Padding.unpad_pad] at this
       exact Option.some.inj this
     subst hmM
-    rcases hM with ⟨x, -, rfl⟩ | ⟨-, h55⟩
-    · simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hk
-      exact absurd hk (by decide)
-    · exact Or.inl (h55 hk)
+    rcases hM with ⟨x, hx, rfl⟩ | ⟨-, h81⟩
+    · refine Or.inr fun h41 ↦ ⟨x, hx, ?_⟩
+      rw [List.length_append, List.length_singleton] at h41
+      exact List.take_append_of_le_length (by omega)
+    · exact Or.inl (h81 hk)
   · right
     intro h33
     have hlt : (LeanPcs.pcsKit.pad.pad m).length < (LeanPcs.pcsKit.pad.pad M).length :=
@@ -508,25 +509,25 @@ theorem keccak_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowe
     rcases hM with ⟨x, hx, rfl⟩ | ⟨h135, -⟩
     · refine ⟨x, hx, ?_⟩
       obtain ⟨y, rfl⟩ := List.getLast?_eq_some_iff.mp hk
-      have hy : 32 ≤ y.length := by simp at h33; omega
-      have hleaf : 32 ≤ (leafBytes word x).length := by simp at hsplit; omega
+      have hy : 40 ≤ y.length := by simp at h33; omega
+      have hleaf : 40 ≤ (leafBytes word x).length := by simp at hsplit; omega
       have hb := tagPadBytes_prefix hp
       rw [Common.tagPadBytes, Common.tagPadBytes, Common.tagSplit_concat (by decide),
         Common.tagSplit_concat (by decide)] at hb
       obtain ⟨r, hr⟩ := hb
-      have h1 : (Common.padBytesWith LeanPcs.keccakTag y).take 32 =
-          (Common.padBytesWith LeanPcs.shakeTag (leafBytes word x)).take 32 := by
+      have h1 : (Common.padBytesWith LeanPcs.shakeTag y).take 40 =
+          (Common.padBytesWith LeanPcs.shakeTag (leafBytes word x)).take 40 := by
         rw [← hr, List.take_append_of_le_length (by rw [Common.padBytesWith_length]; omega)]
       rw [take_padBytes hy, take_padBytes hleaf] at h1
       rw [List.take_append_of_le_length hy, h1]
     · omega
 
-/-- **The record's Keccak-256 evaluations**: with every entry a step of an allowed run and no capacity-bad step, a
-Keccak-256 evaluation of a prefix is an out-of-domain input or begins a leaf. -/
-theorem keccak_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript} (hcap : ¬ CapBad Tc)
+/-- **The record's SHAKE256 evaluations**: with every entry a step of an allowed run and no capacity-bad step, a
+SHAKE256 evaluation of a prefix is a tree node or begins a leaf. -/
+theorem shake_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript} (hcap : ¬ CapBad Tc)
     (hst : StepOf (Allowed h word) Tc) {t : ℕ} {m : Bytes} {d : Spec.LeanPcs.Digest320}
-    (hm : (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t)) (hk : m.getLast? = some LeanPcs.keccakTag) :
-    m.length = 55 ∨ (33 ≤ m.length → ∃ x < 2 ^ h, m.take 32 = (leafBytes word x).take 32) := by
+    (hm : (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t)) (hk : m.getLast? = some LeanPcs.shakeTag) :
+    m.length = 81 ∨ (41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40) := by
   rw [PcsUse.pcsEvaluations_eq] at hm
   obtain ⟨⟨m', dg⟩, hq, he⟩ := List.mem_map.mp hm
   obtain ⟨c, hc, hcm⟩ := List.mem_filterMap.mp hq
@@ -554,18 +555,18 @@ theorem keccak_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript
   have hp : LeanPcs.pcsKit.pad.pad m'' <+: LeanPcs.pcsKit.pad.pad M := by
     rw [hpad, hcc]
     exact hpre
-  exact keccak_prefix_allowed hM hk hp
+  exact shake_prefix_allowed hM hk hp
 
 /-! ## The facts -/
 
 /-- **What an honest commitment's record gives**: the commitment read off the answers of any clean transcript it
-starts; in the record alone, Keccak-256 evaluations that are out-of-domain inputs or begin a leaf. -/
+starts; in the record alone, SHAKE256 evaluations that are tree nodes or begin a leaf. -/
 def CommitFacts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : Spec.LeanPcs.Commitment)
     (Tc : PermutationTranscript) : Prop :=
   (∀ (T : PermutationTranscript) (Bad : PcsUse.BadSet), Tc <+: T → ¬ CapBad T → ¬ FreshBad Bad T →
       honestCommitOf (answersOf T) shape words = some c) ∧
     (¬ CapBad Tc → ∀ t m d, (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t) →
-      m.getLast? = some LeanPcs.keccakTag → m.length = 55 ∨ (33 ≤ m.length → m.take 32 ∈ leafHeads shape words))
+      m.getLast? = some LeanPcs.shakeTag → m.length = 81 ∨ (41 ≤ m.length → m.take 40 ∈ leafHeads shape words))
 
 /-- **An honest commitment in the model, recorded, has its facts.** -/
 theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
@@ -578,10 +579,10 @@ theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vect
   obtain ⟨ha, h, word, htree, hst⟩ := hp cm hcm
   refine ⟨fun T Bad hpre hcap hf ↦ ha _ fun x t hr ↦ PcsUse.answersOf_of_run hcap hf
     (hr.mono fun _ hq ↦ FwdIn.mono (fun e he ↦ hpre.subset he) hq), fun hcap t m d hm hk ↦ ?_⟩
-  rcases keccak_eval_of_steps hcap hst hm hk with h55 | hl
-  · exact Or.inl h55
-  · refine Or.inr fun h33 ↦ ?_
-    obtain ⟨x, hx, he⟩ := hl h33
+  rcases shake_eval_of_steps hcap hst hm hk with h81 | hl
+  · exact Or.inl h81
+  · refine Or.inr fun h41 ↦ ?_
+    obtain ⟨x, hx, he⟩ := hl h41
     simp only [leafHeads, htree, List.mem_map, List.mem_range]
     exact ⟨x, hx, he.symm⟩
 
