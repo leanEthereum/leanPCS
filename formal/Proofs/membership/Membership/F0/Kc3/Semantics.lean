@@ -34,10 +34,6 @@ theorem getD_push {α : Type} (a : Array α) (x d : α) (r : Nat) :
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split <;> split <;> simp_all
 
-/-- `getD` of `l.toArray` is that of `l`. -/
-theorem toArray_getD {α : Type} (l : List α) (d : α) (k : Nat) : l.toArray.getD k d = l.getD k d := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
-
 /-- `getD` in range of `l.toArray` is `l[k]`. -/
 theorem toArray_getD_of_lt {α : Type} (l : List α) (d : α) (k : Nat) (h : k < l.length) :
     l.toArray.getD k d = l[k] := by

@@ -4,6 +4,7 @@ module
 public import KeccakVmProofs.KeccakFlock.TerminalFront
 public import KeccakVmProofs.UniStatement.FlockFacts
 public import Mathlib.LinearAlgebra.Lagrange
+import Base.Facts
 
 @[expose] public section
 
@@ -94,9 +95,6 @@ theorem eqKernel_append (a b : List E) (i : ℕ) :
 
 /-! ## The packing weights -/
 
-theorem toArray_getD (l : List E) (i : ℕ) : l.toArray.getD i 0 = l.getD i 0 := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
-
 /-- The split at `p` of the tensor product `lag ⊗ eq(row_low)` is the tensor product. -/
 theorem packing_split (lag rowLow : List E) {k p : ℕ} (hk : k + rowLow.length = 6) (hp : k ≤ p) (hp6 : p ≤ 6)
     (hlag : lag.length = 2 ^ k) (z : ℕ) :
@@ -106,7 +104,7 @@ theorem packing_split (lag rowLow : List E) {k p : ℕ} (hk : k + rowLow.length 
   have hpos : 0 < lag.length := by rw [hlag]; exact Nat.two_pow_pos _
   have hmid : (rowLow.take (p - k)).length = p - k := by rw [List.length_take]; omega
   have hpow : 2 ^ p = 2 ^ k * 2 ^ (p - k) := by rw [← pow_add, Nat.add_sub_cancel' hp]
-  rw [toArray_getD, getD_flatMap_mul lag hpos, getD_flatMap_mul lag hpos, hlag,
+  rw [Base.toArray_getD, getD_flatMap_mul lag hpos, getD_flatMap_mul lag hpos, hlag,
     ← FlockSound.Uni.tx_array_getD (eqKernel (rowLow.take (p - k))), ← FlockSound.Uni.tx_array_getD (eqKernel rowLow),
     show eqKernel rowLow = eqKernel (rowLow.take (p - k) ++ rowLow.drop (p - k)) by rw [List.take_append_drop],
     eqKernel_append, hmid, Nat.mod_mod_of_dvd z (pow_dvd_pow 2 hp), hpow, Nat.mod_mul_right_div_self,
@@ -192,7 +190,7 @@ theorem corr_reindex (A B : Array E) (s : List E) {p : ℕ} (hp3 : 3 ≤ p) (hp6
   refine Finset.sum_congr rfl fun zl hzl ↦ ?_
   have hzh := mem_range.mp hzh
   have hzl := mem_range.mp hzl
-  rw [toArray_getD s, corr_index hp3 hp6 hzh hzl hoff, Nat.add_comm (2 ^ p * zh) zl, Nat.add_mul_mod_self_left,
+  rw [Base.toArray_getD s, corr_index hp3 hp6 hzh hzl hoff, Nat.add_comm (2 ^ p * zh) zl, Nat.add_mul_mod_self_left,
     Nat.mod_eq_of_lt hzl, Nat.add_mul_div_left _ _ (Nat.two_pow_pos _), Nat.div_eq_of_lt hzl, zero_add,
     Nat.add_comm zl]
   ring
@@ -221,7 +219,7 @@ theorem structuredTerminal_eq_walked (zSkip : Option E) (rowLow chiIn chiInPrime
   have hcorr : correlation zSkip rowLow s = fun off ↦ if needed off then
       corr (fun z ↦ (rowLowWeights zSkip rowLow).2.getD z 0) (fun i ↦ s.getD i 0) off else 0 :=
     funext fun off ↦ by rw [correlation_eq zSkip rowLow s hrl, hpack]
-  have hsA : (fun i ↦ s.toArray.getD i 0) = fun i ↦ s.getD i 0 := funext (toArray_getD s)
+  have hsA : (fun i ↦ s.toArray.getD i 0) = fun i ↦ s.getD i 0 := funext (Base.toArray_getD s 0)
   have hc0 : corr (fun z ↦ (rowLowWeights zSkip rowLow).2.getD z 0) (fun i ↦ s.getD i 0) 0 =
       ∑ i ∈ range 64, (rowLowWeights zSkip rowLow).2.getD i 0 * s.getD i 0 :=
     Finset.sum_congr rfl fun z hz ↦ by rw [show (z + 64 - 0) % 64 = z by have := mem_range.mp hz; omega]

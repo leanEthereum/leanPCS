@@ -34,7 +34,7 @@ open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
 open Membership.Soundness (pend)
-open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
+open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad born_of_answer born_before prevOf_eq not_bad_of_born)
 
 /-! ## The bad answers -/
 
@@ -97,74 +97,13 @@ theorem card_cBad_le (H : Evals) (m : Bytes) :
 
 /-! ## Births off the bad answers -/
 
-section Born
+/-- `cBad` holds `stateBad`. -/
+theorem cBad_of_state : ∀ H m d, stateBad H m d → cBad H m d :=
+  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inl h)))
 
-variable {T : PermutationTranscript} (hf : ¬ FreshBad cBad T)
-include hf
-
-theorem not_keccak' : ¬ FreshBad PcsUse.keccakBad T :=
-  fun h ↦ hf (PcsUse.Chain.freshBad_mono (fun _ _ _ h' ↦ Or.inr (Or.inr (Or.inr (Or.inr h')))) h)
-
-theorem born_of_answer' {m : Bytes} {d : Digest320} (h : answersOf T m = some d) : ∃ k, Born T m d k := by
-  obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
-  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
-  have := (PcsUse.answersOf_take_end hf hd').symm.trans h
-  cases this
-  exact ⟨k, hk, h0, hd'⟩
-
-theorem Born.answer' {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) : answersOf T m = some d :=
-  PcsUse.answersOf_take_end hf hb.after
-
-theorem Born.mem' {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : ℕ} (hj : k < j) :
-    (m, d) ∈ LeanPcs.pcsEvaluations (T.take j) :=
-  PcsUse.lookupEval_mem (PcsUse.answersOf_take_le hf hb.after j hj)
-
-/-- **A bad answer at a birth is a bad answer of the transcript.** -/
-theorem not_bad_of_born' {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) :
-    ¬ cBad (LeanPcs.pcsEvaluations (T.take k)) m d :=
-  fun hB ↦ hf ⟨k, hb.lt, m, d, hb.after, Or.inl ⟨hb.before, hB⟩⟩
-
-/-- **A chain message is born after the message whose state it starts with.** -/
-theorem born_before' {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
-    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) (hn : Born T (xn ++ [LeanPcs.keccakTag]) dn kn)
-    (hxn : 32 ≤ xn.length) (hs : xn.take 32 = stateOf dp) : kp < kn := by
-  by_contra hle
-  push Not at hle
-  apply not_bad_of_born' hf hp
-  refine Or.inr (Or.inr (Or.inr (Or.inl ?_)))
-  have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
-    rw [List.take_append_of_le_length hxn, hs]
-  rcases Nat.lt_or_eq_of_le hle with hlt | heq
-  · exact Or.inl ⟨_, Born.mem' hf hn hlt, htake⟩
-  · subst heq
-    have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
-    exact Or.inr (e ▸ htake)
-
-/-- **The message a state finds** is the one whose answer it is. -/
-theorem prevOf_eq' {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp)
-    {j : ℕ} (hj : kp < j) :
-    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
-  have hmem := Born.mem' hf hp hj
-  unfold prevOf
-  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
-    (LeanPcs.pcsEvaluations (T.take j)) with _ | q
-  · rw [List.find?_eq_none] at hq
-    exact (hq _ hmem (by simp)).elim
-  · have hP := List.find?_some hq
-    have hqm := List.mem_of_find?_eq_some hq
-    simp only [Bool.and_eq_true, beq_iff_eq] at hP
-    have hqT : answersOf T q.1 = some q.2 :=
-      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (PcsUse.Chain.freshBad_of_take h)) hqm)
-    have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
-      PcsUse.keccak_inj (not_keccak' hf) (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer' hf hp))
-        hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
-    have h2 : q.2 = dp := by
-      have := hqT.symm.trans (h1 ▸ Born.answer' hf hp)
-      exact Option.some.inj this
-    rw [hq]
-    exact congrArg some (Prod.ext h1 h2)
-
-end Born
+/-- `cBad` holds `keccakBad`. -/
+theorem cBad_of_keccak : ∀ H m d, PcsUse.keccakBad H m d → cBad H m d :=
+  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
 
 /-! ## The honest chain's degenerate challenges -/
 
@@ -201,8 +140,8 @@ theorem hit_bad {T : PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.Cap
   have ans : ∀ {y : Bytes} {d : Digest320}, KRun T y d → answersOf T (y ++ [LeanPcs.keccakTag]) = some d :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have hitA : ∀ {y : Bytes} {d : Digest320}, KRun T y d → chalOf d ∈ alphaBadC → False := fun hr hb ↦ by
-    obtain ⟨k, b⟩ := born_of_answer' hf (ans hr)
-    exact not_bad_of_born' hf b (Or.inl hb)
+    obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
+    exact not_bad_of_born hf b (Or.inl hb)
   rcases h with ⟨x, d, hr, hb⟩ | ⟨lab, ws, ts, x, c, sum, d0, dα, ds, d0', dα', ds', dt', dr', words, h0, hα, hs, h0',
     hα', hs', ht', hr', hws, hts, hcl⟩
   · exact hitA hr hb
@@ -216,25 +155,25 @@ theorem hit_bad {T : PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.Cap
     fun d xs h ↦ by rw [Membership.Soundness.length_msg, h]; omega
   rcases claimsAt_none words hcl with hb | hS | hT
   · exact hitA hα' hb
-  · obtain ⟨kα, bα⟩ := born_of_answer' hf (ans hα')
-    obtain ⟨ks, bs⟩ := born_of_answer' hf (ans hs')
-    have o1 : kα < ks := born_before' hf bα bs (l3 _ _ hts) (Membership.Soundness.take_msg _ _)
+  · obtain ⟨kα, bα⟩ := born_of_answer hf (ans hα')
+    obtain ⟨ks, bs⟩ := born_of_answer hf (ans hs')
+    have o1 : kα < ks := born_before hf cBad_of_state bα bs (l3 _ _ hts) (Membership.Soundness.take_msg _ _)
     have hm : (stateOf dα' ++ pend ts ++ [LeanPcs.keccakTag]).take 32 = stateOf dα' := by
       rw [Membership.Soundness.take_tagged (l3 _ _ hts), Membership.Soundness.take_msg]
-    have hp := prevOf_eq' hf bα o1
+    have hp := prevOf_eq hf cBad_of_keccak bα o1
     rw [← hm] at hp
-    exact not_bad_of_born' hf bs (Or.inr (Or.inl ⟨_, hp, hS⟩))
-  · obtain ⟨ks, bs⟩ := born_of_answer' hf (ans hs')
-    obtain ⟨kt, bt⟩ := born_of_answer' hf (ans ht')
+    exact not_bad_of_born hf bs (Or.inr (Or.inl ⟨_, hp, hS⟩))
+  · obtain ⟨ks, bs⟩ := born_of_answer hf (ans hs')
+    obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht')
     have l5 : 32 ≤ (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds'), sigmaVE.eval (chalOf ds')]).length := by
       rw [Membership.Soundness.length_msg]; simp
-    have o2 : ks < kt := born_before' hf bs bt l5 (Membership.Soundness.take_msg _ _)
+    have o2 : ks < kt := born_before hf cBad_of_state bs bt l5 (Membership.Soundness.take_msg _ _)
     have hm : (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds'), sigmaVE.eval (chalOf ds')] ++
         [LeanPcs.keccakTag]).take 32 = stateOf ds' := by
       rw [Membership.Soundness.take_tagged l5, Membership.Soundness.take_msg]
-    have hp := prevOf_eq' hf bs o2
+    have hp := prevOf_eq hf cBad_of_keccak bs o2
     rw [← hm] at hp
-    exact not_bad_of_born' hf bt (Or.inr (Or.inr (Or.inl ⟨_, hp, hT⟩)))
+    exact not_bad_of_born hf bt (Or.inr (Or.inr (Or.inl ⟨_, hp, hT⟩)))
 
 end Membership.Completeness
 

@@ -29,26 +29,12 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Me
 open LeanPcs.Zk (chain openCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanVM.Prover (grindTries)
-open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always cost_bind_le cost_bind_always_le
+  cost_bind0 queryCostWithin_bind)
 
 -- The deployed index is a large computation, and the mask draws programs the prover only names: elaboration
 -- never unfolds them (the draws' costs are `deployedWTbl_cost`, `deployedTTbl_cost`, by `unfold`).
 attribute [local irreducible] deployedIndex deployedWTbl deployedTTbl
-
-/-! ## Budgets with a remainder -/
-
-/-- A bind within `B`: the first part within `a ≤ B`, the rest within `B - a`. -/
-theorem cost_bind_le {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a B : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost (B - a))
-    (h : a ≤ B) : (c >>= f).QueryCostAtMost Rpm.permutationCallCost B :=
-  cost_mono (cost_bind hc hf) (by omega)
-
-/-- A bind within `B`, the rest counted on the values the first part can return. -/
-theorem cost_bind_always_le {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {P : α → Prop} {a B : ℕ}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hP : PcsUse.Always c P)
-    (hf : ∀ x, P x → (f x).QueryCostAtMost Rpm.permutationCallCost (B - a)) (h : a ≤ B) :
-    (c >>= f).QueryCostAtMost Rpm.permutationCallCost B :=
-  cost_mono (cost_bind_always hc hP hf) (by omega)
 
 /-! ## The pieces in the model -/
 
@@ -107,10 +93,10 @@ theorem deployedWTbl_cost (mv : Nat) (data : Array K) :
   simp only []
   generalize (wDraws (mv + 2)).1 = lo
   generalize (wDraws (mv + 2)).2 = hi
-  refine Completeness.cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦
-    Completeness.cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦ cost_pure _ 0
-  · exact fun _ _ ↦ Completeness.cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
-  · exact fun _ _ ↦ Completeness.cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
+  refine cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦
+    cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦ cost_pure _ 0
+  · exact fun _ _ ↦ cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
+  · exact fun _ _ ↦ cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
 
 /-- **The draws of `T`'s masks** make no call. -/
 theorem deployedTTbl_cost (mv : Nat) (data : TData) :
@@ -120,8 +106,8 @@ theorem deployedTTbl_cost (mv : Nat) (data : TData) :
   simp only []
   generalize tDraws mv = l
   generalize 2 ^ kernelBits mv / maskChunk mv = c
-  refine Completeness.cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦ cost_pure _ 0
-  exact fun _ _ ↦ Completeness.cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
+  refine cost_bind0 (Completeness.forIn_cost_zero _ ?_ _ _) fun _ ↦ cost_pure _ 0
+  exact fun _ _ ↦ cost_bind0 (Completeness.uniformDraw_cost _ _ _) fun _ ↦ cost_pure _ 0
 
 /-! ## The reporting prover -/
 
@@ -228,18 +214,6 @@ theorem deployedF_cost {st : Statement} (hwf : st.wellFormed = true) (w : Witnes
   exact cost_mono h (by rw [Completeness.deployedIndex_vars]; exact reportBudget_le)
 
 /-! ## The game -/
-
-/-- A computation within `N` before its continuation, then a continuation within what is left and `C`: within
-`N + C`. -/
-theorem queryCostWithin_bind {α β : Type} {next : α → ℕ → Prop} {f : α → Rpm.Comp β} {C : ℕ}
-    (hf : ∀ a rest, next a rest → (f a).QueryCostAtMost Rpm.permutationCallCost (rest + C)) :
-    ∀ {c : Rpm.Comp α} {N : ℕ}, c.QueryCostWithin Rpm.permutationCallCost N next →
-      (c >>= f).QueryCostAtMost Rpm.permutationCallCost (N + C)
-  | .pure a, _, h => hf a _ h
-  | .query q k, N, h => ⟨by have := h.1; omega, fun r ↦ by
-      have := queryCostWithin_bind hf (c := k r) (h.2 r)
-      rwa [show N - Rpm.permutationCallCost q + C = N + C - Rpm.permutationCallCost q by have := h.1; omega]
-        at this⟩
 
 /-- **The reporting game's calls**: a first phase and a decision of at most `N` calls together, and the reporting
 prover's at most `2^33` for a well-formed statement. -/

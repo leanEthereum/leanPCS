@@ -26,7 +26,7 @@ open PcsUse.Honest
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (keccak_cost_le)
-open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
+open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-! ## Coins -/
 
@@ -40,12 +40,6 @@ theorem liftCoins_cost {α : Type} : ∀ (c : Rpm.Coins α) (a : ℕ),
 theorem uniformDraw_cost (s : UInt64) (n a : ℕ) :
     (Security.Membership.uniformDraw s n).QueryCostAtMost Rpm.permutationCallCost a :=
   liftCoins_cost _ a
-
-/-- Binding two computations without permutation calls makes none. -/
-theorem cost_bind0 {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β}
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost 0) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost 0) :
-    (c >>= f).QueryCostAtMost Rpm.permutationCallCost 0 :=
-  cost_bind (a := 0) (b := 0) hc hf
 
 /-- A loop whose every step makes no call makes no call. -/
 theorem forIn_cost_zero {α σ : Type} (f : α → σ → Rpm.Comp (ForInStep σ))

@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc3.Semantics
 public import Membership.F0.Circ.Keccak256Spec
+import Base.Facts
 
 @[expose] public section
 
@@ -227,7 +228,7 @@ theorem spec_iota {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc :
     simp only [State.get]
     rw [map_range_getD _ _ _ _ (by omega)]
     by_cases h0 : i = 0
-    · subst h0; simp only [Nat.mul_zero, Nat.zero_add, hz, ite_true]; exact toArray_getD _ _ _
+    · subst h0; simp only [Nat.mul_zero, Nat.zero_add, hz, ite_true]; exact Base.toArray_getD _ _ _
     · have : ¬ 64 * i + z < 64 := by omega
       simp only [this, ite_false, h0]
   refine ⟨fun i hi z hz => ?_, fun hl i hi z hz => ?_⟩

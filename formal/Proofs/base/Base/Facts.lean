@@ -217,6 +217,25 @@ theorem testBit_lane (w : UInt64) (z : ℕ) (hz : z < 64) :
   rw [hz', UInt64.toNat_one, Nat.and_one_is_mod, Nat.testBit, Nat.one_and_eq_mod_two]
   rcases Nat.mod_two_eq_zero_or_one (w.toNat >>> z) with h | h <;> simp [h]
 
+/-- An array of a list reads as the list. -/
+theorem toArray_getD {α : Type} (l : List α) (d : α) (k : Nat) : l.toArray.getD k d = l.getD k d := by
+  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
+
+/-- The entry `k < n` of `(List.range n).map f` is `f k`. -/
+theorem getD_map_range {α : Type*} (f : ℕ → α) (d : α) {n k : ℕ} (hk : k < n) :
+    ((List.range n).map f).getD k d = f k := by
+  simp [List.getD_eq_getElem?_getD, hk]
+
+/-- Folding `acc * f x` over `l` from `a` gives `a` times the product of `f` over `l`. -/
+theorem foldl_mul_eq {M α : Type} [CommMonoid M] (f : α → M) :
+    ∀ (l : List α) (a : M), l.foldl (fun acc x ↦ acc * f x) a = a * (l.map f).prod
+  | [], a => by simp
+  | x :: l, a => by rw [List.foldl_cons, foldl_mul_eq f l, List.map_cons, List.prod_cons, mul_assoc]
+
+/-- Folding `*` over `l` from `a` gives `a` times the product of `l`. -/
+theorem foldl_mul_eq_prod {M : Type} [CommMonoid M] (l : List M) (a : M) : l.foldl (· * ·) a = a * l.prod := by
+  simpa using foldl_mul_eq id l a
+
 end Base
 
 end

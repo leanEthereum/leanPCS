@@ -43,8 +43,9 @@ The Fiat–Shamir chains of the PIOPs are Keccak-256 sponges over the permutatio
 their challenges a state's last 24 bytes (`chalOfDigest`, `stateOf`, `chalOf`). A Keccak-256 call computed in a game is
 a run of its transcript (`KRun`, `always_recorded_keccak`); the bad states and answers are few (`card_chalOf_eq_le`,
 `card_stateOf_eq_le`, `card_stateBad_le`); a message's first answer (`Born`); a fresh bad answer is monotone in the bad
-set and the transcript (`freshBad_mono`, `freshBad_of_take`). And the query costs of composed computations
-(`cost_bind`, `cost_mapM`, …).
+set and the transcript (`freshBad_mono`, `freshBad_of_take`). Off a bad set holding `stateBad` and `keccakBad`, the
+chain's messages are born in order (`born_before`), and a state finds the message it is the answer of (`prevOf_eq`).
+And the query costs of composed computations (`cost_bind`, `cost_mapM`, …).
 -/
 
 @[expose] public section
@@ -96,6 +97,37 @@ theorem cost_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ}
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (h : a ≤ b) :
     c.QueryCostAtMost Rpm.permutationCallCost b :=
   PcsUse.queryCostAtMost_mono _ hc h
+
+/-- A bind within `B`: the first part within `a ≤ B`, the rest within `B - a`. -/
+theorem cost_bind_le {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a B : ℕ}
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost (B - a))
+    (h : a ≤ B) : (c >>= f).QueryCostAtMost Rpm.permutationCallCost B :=
+  cost_mono (cost_bind hc hf) (by omega)
+
+/-- A bind within `B`, the rest counted on the values the first part can return. -/
+theorem cost_bind_always_le {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {P : α → Prop} {a B : ℕ}
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost a) (hP : PcsUse.Always c P)
+    (hf : ∀ x, P x → (f x).QueryCostAtMost Rpm.permutationCallCost (B - a)) (h : a ≤ B) :
+    (c >>= f).QueryCostAtMost Rpm.permutationCallCost B :=
+  cost_mono (cost_bind_always hc hP hf) (by omega)
+
+/-- Binding two computations without permutation calls makes none. -/
+theorem cost_bind0 {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β}
+    (hc : c.QueryCostAtMost Rpm.permutationCallCost 0) (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost 0) :
+    (c >>= f).QueryCostAtMost Rpm.permutationCallCost 0 :=
+  cost_bind (a := 0) (b := 0) hc hf
+
+/-- A computation within `N` before its continuation, then a continuation within what is left and `C`: within
+`N + C`. -/
+theorem queryCostWithin_bind {α β : Type} {next : α → ℕ → Prop} {f : α → Rpm.Comp β} {C : ℕ}
+    (hf : ∀ a rest, next a rest → (f a).QueryCostAtMost Rpm.permutationCallCost (rest + C)) :
+    ∀ {c : Rpm.Comp α} {N : ℕ}, c.QueryCostWithin Rpm.permutationCallCost N next →
+      (c >>= f).QueryCostAtMost Rpm.permutationCallCost (N + C)
+  | .pure a, _, h => hf a _ h
+  | .query q k, N, h => ⟨by have := h.1; omega, fun r ↦ by
+      have := queryCostWithin_bind hf (c := k r) (h.2 r)
+      rwa [show N - Rpm.permutationCallCost q + C = N + C - Rpm.permutationCallCost q by have := h.1; omega]
+        at this⟩
 
 /-- A list's `mapM`: at most `b` calls an element. -/
 theorem cost_mapM {α β : Type} (f : α → Rpm.Comp β) {b : ℕ} :
@@ -292,6 +324,81 @@ structure Born (T : PermutationTranscript) (m : Bytes) (d : Digest320) (k : ℕ)
   lt : k < T.length
   before : answersOf (T.take k) m = none
   after : answersOf (T.take (k + 1)) m = some d
+
+/-! ## Births off a bad set holding the collisions -/
+
+section Born
+
+variable {Bad : BadSet} {T : PermutationTranscript} (hf : ¬ FreshBad Bad T)
+include hf
+
+/-- **A message answered at the end was born at some step.** -/
+theorem born_of_answer {m : Bytes} {d : Digest320} (h : answersOf T m = some d) : ∃ k, Born T m d k := by
+  obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
+  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
+  have := (PcsUse.answersOf_take_end hf hd').symm.trans h
+  cases this
+  exact ⟨k, hk, h0, hd'⟩
+
+/-- A born message's answer is its answer at the end. -/
+theorem born_answer {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) : answersOf T m = some d :=
+  PcsUse.answersOf_take_end hf hb.after
+
+/-- A born message's answer is its answer at every later prefix. -/
+theorem born_answer_le {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : ℕ} (hj : k < j) :
+    answersOf (T.take j) m = some d :=
+  PcsUse.answersOf_take_le hf hb.after j hj
+
+/-- A born message and its answer are among the evaluations of every later prefix. -/
+theorem born_mem {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : ℕ} (hj : k < j) :
+    (m, d) ∈ LeanPcs.pcsEvaluations (T.take j) :=
+  PcsUse.lookupEval_mem (born_answer_le hf hb hj)
+
+/-- **A bad answer at a birth is a bad answer of the transcript.** -/
+theorem not_bad_of_born {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) :
+    ¬ Bad (LeanPcs.pcsEvaluations (T.take k)) m d :=
+  fun hB ↦ hf ⟨k, hb.lt, m, d, hb.after, Or.inl ⟨hb.before, hB⟩⟩
+
+/-- **A chain message is born after the message whose state it starts with**, when the bad set holds `stateBad`. -/
+theorem born_before (hS : ∀ H m d, stateBad H m d → Bad H m d) {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
+    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) (hn : Born T (xn ++ [LeanPcs.keccakTag]) dn kn)
+    (hxn : 32 ≤ xn.length) (hs : xn.take 32 = stateOf dp) : kp < kn := by
+  by_contra hle
+  push Not at hle
+  apply not_bad_of_born hf hp
+  refine hS _ _ _ ?_
+  have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
+    rw [List.take_append_of_le_length hxn, hs]
+  rcases Nat.lt_or_eq_of_le hle with hlt | heq
+  · exact Or.inl ⟨_, born_mem hf hn hlt, htake⟩
+  · subst heq
+    have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
+    exact Or.inr (e ▸ htake)
+
+/-- **The message a state finds** is the one whose answer it is, when the bad set holds `keccakBad`. -/
+theorem prevOf_eq (hK : ∀ H m d, PcsUse.keccakBad H m d → Bad H m d) {xp : Bytes} {dp : Digest320} {kp : ℕ}
+    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) {j : ℕ} (hj : kp < j) :
+    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
+  have hmem := born_mem hf hp hj
+  have hfk : ¬ FreshBad PcsUse.keccakBad T := fun h ↦ hf (freshBad_mono hK h)
+  unfold prevOf
+  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
+    (LeanPcs.pcsEvaluations (T.take j)) with _ | q
+  · rw [List.find?_eq_none] at hq
+    exact (hq _ hmem (by simp)).elim
+  · have hP := List.find?_some hq
+    have hqm := List.mem_of_find?_eq_some hq
+    simp only [Bool.and_eq_true, beq_iff_eq] at hP
+    have hqT : answersOf T q.1 = some q.2 :=
+      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (freshBad_of_take h)) hqm)
+    have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
+      PcsUse.keccak_inj hfk (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (born_answer hf hp))
+        hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
+    have h2 : q.2 = dp := Option.some.inj (hqT.symm.trans (h1 ▸ born_answer hf hp))
+    rw [hq]
+    exact congrArg some (Prod.ext h1 h2)
+
+end Born
 
 end
 

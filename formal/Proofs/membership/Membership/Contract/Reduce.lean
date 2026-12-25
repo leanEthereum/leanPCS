@@ -3,6 +3,7 @@ module
 
 public import Membership.Contract.Semantics
 public import Membership.Contract.Constants
+import Base.Facts
 
 /-!
 # The graph's nodes hold the verifier's claims
@@ -241,9 +242,6 @@ theorem dens_length (I : Vals) (B : StageB) (hB : BOK data I B) : B.dens.length 
   simp only [List.length_map, length_den] at this
   exact this
 
-theorem foldl_mul_eq_prod (l : List E) : l.foldl (· * ·) 1 = l.prod := by
-  rw [List.prod_eq_foldl]
-
 theorem all_val (I : Vals) (B : StageB) (hB : BOK data I B) : V data B.all = (den I).prod := by
   rw [hB.all, hB.pre _ le_rfl, List.take_length, hB.dens]
 
@@ -257,7 +255,7 @@ theorem checkId_spec (I : Vals) (hI : LeafOK data I) : Holds checkId fun c ↦ V
   unfold checkId
   stp (stageA_spec (data := data) I hI) => A hA
   stp (stageB_spec (data := data) I hI A hA) => B hB
-  exact Holds.pure (by rw [hB.check, all_val I B hB, checkVal, foldl_mul_eq_prod])
+  exact Holds.pure (by rw [hB.check, all_val I B hB, checkVal, Base.foldl_mul_eq_prod, one_mul])
 
 theorem getD_of_map_eq {l : List Nat} {g : List E} (h : l.map (V data) = g) (i : Nat) (hi : i < g.length) :
     V data (l.getD i 0) = g.getD i 0 := by
@@ -640,7 +638,7 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
     have e := all_isWord
     rw [hA, Option.bind_some, hB, Option.bind_some] at e
     exact Option.some.inj e
-  have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, foldl_mul_eq_prod, h, zero_mul, zero_mul])
+  have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, Base.foldl_mul_eq_prod, one_mul, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
 
 end Membership.Contract
