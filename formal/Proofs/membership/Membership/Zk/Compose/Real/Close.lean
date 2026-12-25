@@ -67,12 +67,12 @@ noncomputable def maskedGameZ : OracleComp ZSpec Bool :=
 
 end Games
 
-/-- **The error of the deployed prover's step**: its runs that differ from the masked prover's (a first attempt of
-`W`'s or `T`'s commitment refused, an opening's point that does not hide the data, a fold challenge of level `0` in
-`K`), each a fresh answer in a small set, `17 / 2^128` a call (`Bad.lean`), and the capacity collisions. -/
+/-- **The error of the deployed prover's step**: its runs that differ from the masked prover's, the honest prover's
+own degenerate challenges (`168 / 2^128` a proof: a first attempt refused, `s` near `sNear`, a stopped opening, each
+charged once on the masked prover's run; `α ∈ alphaBad` or `t = 1` by a union, `2^-168` a call), and squares
+(`Real/GapArith.lean`). -/
 def gapError (N : Nat) : Rat :=
-  17 * ((N : Rat) + Security.Membership.proofCalls) / 2 ^ 128 +
-    ((N : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 505
+  168 / 2 ^ 128 + ((N : Rat) + 2 ^ 35) / 2 ^ 167 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 398
 
 /-- `gapError` is nonnegative. -/
 theorem gapError_nonneg (N : Nat) : 0 ≤ gapError N := by unfold gapError; positivity
@@ -222,19 +222,11 @@ set_option exponentiation.threshold 1100 in
 theorem gap_transfer_le (N : Nat) :
     gapError N + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ realError N := by
   unfold gapError realError
-  have hp : (proofCalls : Rat) = 2 ^ 33 := by norm_num [proofCalls]
-  have h1 : ((N : Rat) + proofCalls) ^ 2 ≤ ((N : Rat) + 2 ^ 90) ^ 2 := by
-    rw [hp]; exact pow_le_pow_left₀ (by positivity) (by linarith) 2
-  have h2 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 505 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤
-      ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504 := by
-    have h3 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 505 ≤ ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 505 :=
-      div_le_div_of_nonneg_right h1 (by positivity)
-    have h4 : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 505 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤
-        ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504 := by
-      have h5 : 0 ≤ ((N : Rat) + 2 ^ 90) ^ 2 := sq_nonneg _
-      rw [div_add_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]
-      nlinarith
-    linarith
+  have h5 : 0 ≤ ((N : Rat) + 2 ^ 90) ^ 2 := sq_nonneg _
+  have h : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 398 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤
+      ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397 := by
+    rw [div_add_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]
+    nlinarith
   linarith
 
 /-- The two bounds of the step from the deployed prover's step and the transfer. -/

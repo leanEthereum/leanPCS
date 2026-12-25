@@ -19,9 +19,9 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
-  `zkBound Q = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504`: 123.9 bits, the first term's
-  `17 / 2^128` a call the limit. For well-formed statements (`WellFormed`: a key of a PIOP contract with no
-  `piop_key`, as the deployed contract requires).
+  `zkBound Q = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 152.0 bits, the honest proof's own degenerate
+  challenges (`517 / 2^128` a proof, charged once each) the limit. For well-formed statements (`WellFormed`: a key
+  of a PIOP contract with no `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
   answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the queries made before
@@ -226,15 +226,13 @@ answered by the simulator, one state throughout. -/
 def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : Distinguisher) : Rpm.Coins Bool :=
   (do (distinguisher (← simulator.simulate statement)).interp simulator.handle).run' simulator.start
 
-/-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `17 / 2^128` a call, its calls' and the prover's
-`2^33` (a fresh answer whose challenge would be degenerate: in `K`, a label, near `sNear`; `docs/membership.md` §6.7),
-the challenges drawn after the commitments (`349 / 2^128`: the out-of-domain coordinates in `K`, `α`, `s`, `t`), an
-input guessed before it is asked (`2^-187` a call) and the capacity collisions:
-`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
-`T = Q + 2^33`. -/
+/-- **The zero-knowledge bound** at `Q` calls of the distinguisher: the honest proof's own degenerate challenges,
+`517 / 2^128` a proof (an out-of-domain or level-`0` fold coordinate in `K`, `s` near `sNear`, `α`, `t`, each drawn
+fresh; `docs/membership.md` §6.7), `2^-166` a call (`α` a label or `t = 1` from a union over the calls, an input
+guessed before it is asked), and squares: `517 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 152.0 bits as
+`−log₂ sup ε/T`, `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
-  17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + 349 / 2 ^ 128 + (Q : Rat) / 2 ^ 187 +
-    ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504
+  517 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 
 /-- **Zero knowledge, one proof**, for the simulator `simulator`: for every well-formed statement and witness in the
 relation and every distinguisher of at most `Q` calls of `π`, `π⁻¹` on every path, the probabilities of `true` in
