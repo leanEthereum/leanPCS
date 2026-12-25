@@ -4,7 +4,7 @@
 
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
 differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5d, π1-rec4,
-π2v10 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
+π2v11 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft.
 
 ## What is proved
@@ -30,7 +30,9 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership,
-  `Q + 2^61` for π1). The transcripts' Keccak-256 collisions, quadratic, cap the soundness bounds near `2^125` calls.
+  `Q + 2^61` for π1). The transcripts' collisions are quadratic: membership's Keccak-256 chain (a 32-byte state) caps
+  its bounds near `2^125` calls; π1's and π2's SHAKE256 chain (a 40-byte state) collides only near `2^157`, below
+  their linear terms.
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
@@ -45,7 +47,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 125.85 bits | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at `2^97.5` calls; `zkPreBound N`: the same with `2^-109` last, 97.5 bits | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + (Q+2^85)/2^187 + 2^-112 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -64,10 +66,10 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^250`: 125.0 bits | none (the deployed program in scope: `pi1Setups`, below) |
-| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 124.5 bits | none |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^313`: 144.0 bits | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 144.0 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 157.8 bits | none |
-| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 2^-156) + (Q + 2^42)²/2^255`: 127.5 bits in both folds (its weakest round `2^-148.20` a call in D8t, `2^-148.62` in S32; the setups' honest commitments extracted inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
+| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 2^-156) + (Q + 2^42)²/2^314`: 148.19 bits in D8t, 148.61 in S32 (its weakest round `2^-148.20` a call in D8t, `2^-148.62` in S32; the setups' honest commitments extracted inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
 | the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (125.0 bits), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
 | π2's contracts are its verifiers, at the reference (128 signatures) | `Pi2.Contract.pi2ContractIsVerifier` | exact: `Spec.Pi2.contract fold` is `Spec.Evm.run` of the recorded graph | `Pi2Deployed` |
 | the games' π2 verifier is the deployed one, at the reference, and π2's deployed setup commitment the games' honest one at π1's (`Pi2ModelIsDeployed`) | `Pi2.Contract.pi2ModelIsDeployed`, `EipFormal.instanceAt_reference` | exact, at `setupReference` (π1's) and the fold's reference setup (π2's), the latter leanPCS's commitment with Keccak-f[1600] of `σ` of the circuit compiled at the former | `graph`, `instances`, `pi2Setups` |
@@ -84,12 +86,12 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `pi2Bound` (proved) plus the probabilities that two adversaries built explicitly from the given one (with π2's
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
   collision at Keccak-f[1600]. Both are at a fixed function: no theorem bounds them. The random-permutation analogue
-  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 124.5 bits), but using it is not a theorem.
+  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 144.0 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
   only, while `pi1Adversary` gets both setups and the setups' calls (π2's commitment would have to be recomputed, at
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
-  these, the recursion is at about 124.5 bits in the Lean's terms, the transcripts' Keccak-256 collisions the cap (the
+  these, the recursion is at about 144.0 bits in the Lean's terms, π1's rounds summed the limit (the
   rounds alone, not a security level: `params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after
   `C2`, with the identities' exact degrees; `Security.Pi1.ksBound` charges the rounds summed, `2^-144` a call, at the
   identities' degree bound `2^31`).
@@ -177,7 +179,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
-| `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v10, both folds |
+| `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v11, both folds |
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
 | `Proofs/all` | `eip-formal` | `EipFormal`, `Test` | the build root: every package, `EipFormal.theorems_hold`; the runners |
 
@@ -432,7 +434,7 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`: a fresh answer in a degenerate set, `17 / 2^128` a call): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
@@ -547,7 +549,7 @@ bad answers, their number, the hits after π1's proof: `chainValues`, `chainBloc
 π1 accepted **by its recorded graph** at Keccak-f[1600] while π1's extractor finds no valid execution. Its analogue in
 the random-permutation model, for programs in scope, is proved with no hypothesis:
 **`Recursion.Recorded.recordedKnowledgeSoundness : Security.Pi1.RecordedKnowledgeSoundness (extractor
-LeanPcs.pcsExtractor decode)`**, at `ksBound Q + hazardBound Q`, `hazardBound Q = (Q + 2^41)/2^174 + (Q + 2^41)²/2^250`.
+LeanPcs.pcsExtractor decode)`**, at `ksBound Q + hazardBound Q`, `hazardBound Q = (Q + 2^41)/2^174 + (Q + 2^41)²/2^313`.
 The graph and the verifier are one code (`Spec.Pi1.reduce`) whose only scalar comparisons are `combine`'s merges of
 points, by node on the recorder and by value on `E`.
 

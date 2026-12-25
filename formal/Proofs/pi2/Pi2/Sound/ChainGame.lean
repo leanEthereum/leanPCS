@@ -26,22 +26,11 @@ open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn)
 
-/-! ## Keccak-256's states are sponge runs -/
-
-/-- **Keccak-256 computed in a game is a sponge run of its record**, its digest the run end's state. -/
-theorem always_recorded_keccak256 (x : Bytes) :
-    Always (recorded (Spec.keccak256With Rpm.queryPermutation x)) fun p ↦
-      ∃ t, RunIn (FwdIn (LeanPcs.commitQueries p.2)) LeanPcs.pcsKit.iv
-        (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t ∧ p.1 = stateOfA t.1 := by
-  rw [Pi1.Bytes.keccak256With_eq_take, PcsUse.recorded_map]
-  exact PcsUse.always_map ((always_recorded_keccak256RateWith x).mono fun p ⟨t, ht, he⟩ ↦
-    ⟨t, ht, by rw [he]; rfl⟩)
-
 /-- **A chain's runs**: its states as many as its segments, each the run end of the state before (the start `st`
 for the first) and its segment. -/
 def ChainRuns (T : LeanPcs.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
   sts.length = segs.length ∧ ∀ k (hk : k < segs.length), ∃ t,
-    RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad ((st :: sts).getD k [] ++ segs[k] ++ [LeanPcs.keccakTag]))
+    RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad ((st :: sts).getD k [] ++ segs[k] ++ [LeanPcs.shakeTag]))
       t ∧ sts.getD k [] = stateOfA t.1
 
 theorem ChainRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
@@ -61,7 +50,7 @@ theorem always_recorded_chainWith :
     exact ⟨rfl, fun k hk ↦ absurd hk (Nat.not_lt_zero _)⟩
   | seg :: segs, st => by
     simp only [chainWith]
-    refine PcsUse.always_recorded_bind (always_recorded_keccak256 _) fun p hp ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p hp ↦ ?_
     refine PcsUse.always_recorded_bind (always_recorded_chainWith segs p.1) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     obtain ⟨t, ht, he⟩ := hp
@@ -78,7 +67,7 @@ theorem always_recorded_chainWith :
 /-- **The verifier's runs**: where it read a chain, its label's run gives the seed, and its chain's runs. -/
 def VerRuns (T : LeanPcs.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
   ∀ c r, x = some (some c, r) →
-    (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.keccakTag])) t ∧
+    (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.shakeTag])) t ∧
       c.seed = stateOfA t.1) ∧ ChainRuns T c.seed c.segs c.states
 
 /-- π2's verifier in the model, recorded: its runs. -/
@@ -89,7 +78,7 @@ theorem always_recorded_reduceF (fold : Fold) (inst : Instance) (input : Bytes) 
   · rw [PcsUse.recorded_pure]
     intro c r h
     cases h
-  · refine PcsUse.always_recorded_bind (always_recorded_keccak256 _) fun p hp ↦ ?_
+  · refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p hp ↦ ?_
     refine PcsUse.always_recorded_bind (always_recorded_chainWith _ p.1) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     intro c r h

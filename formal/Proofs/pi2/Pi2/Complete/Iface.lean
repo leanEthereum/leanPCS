@@ -66,7 +66,7 @@ def headOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stream
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let seed := Id.run (Spec.Pi1.seedWith π inst.spec.fold.name inst.iv claim)
     let run : ChanM Id Head := do
       let (scalars, hashes, publicRoots) ← readPublic inst.spec.reads (statementWords publicInput)
       let (_, witnessRoot) ← nextRoot
@@ -136,7 +136,7 @@ def blockXOf (π : KeccakState → Id KeccakState) (inst : Instance) (claim stre
   match publicInputOf claim with
   | none => none
   | some publicInput =>
-    let seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    let seed := Id.run (Spec.Pi1.seedWith π inst.spec.fold.name inst.iv claim)
     let run : ChanM Id E := do
       let _ ← readPublic inst.spec.reads (statementWords publicInput)
       let _ ← nextRoot

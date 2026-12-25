@@ -6,6 +6,7 @@ import PcsUse.Chain
 import PcsUse.Games
 public import PcsUse.Frame
 import PcsUse.Basic
+import Pi1.Sound.Link.Cost
 public import LeanPcs.Sound.Calls
 
 /-!
@@ -126,12 +127,11 @@ theorem experiment_frame (d : Spec.Recursion.Deployment) (program : Spec.KeccakV
 
 export PcsUse.Chain (cost_mono cost_bind cost_pure cost_map cost_bind_always)
 
-/-- **Keccak-256 over the model's `π` makes one call a block.** -/
-theorem keccak_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
-    (keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks n) := by
-  refine cost_map _ (cost_mono ?_ (LeanPcs.Sound.Calls.blocks_mono h))
-  rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_keccak256With]
-  exact PcsUse.keccak256With_cost d
+/-- **The chain's hash over the model's `π` makes one call a block.** -/
+theorem chain_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
+    (Spec.Pi1.chainStateWith Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks n) :=
+  cost_mono (Pi1.Sound.Link.chainStateWith_calls d) (LeanPcs.Sound.Calls.blocks_mono h)
 
 /-- A slice has at most `b − a` bytes. -/
 theorem length_slice_le (s : Bytes) (a b : Nat) : (slice s a b).length ≤ b - a := by
@@ -161,17 +161,17 @@ theorem length_segs_le {s : Bytes} : ∀ (bl : List (List Nat)) (a p : Nat), (se
       omega
     · simp
 
-/-- **A chain of Keccak-256 calls** from a 32-byte state over segments of at most `M` bytes. -/
-theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = 32 →
+/-- **A chain of SHAKE256 calls** from a 40-byte state over segments of at most `M` bytes. -/
+theorem chainWith_cost {M : Nat} : ∀ (segs : List Bytes) (st : Bytes), st.length = Spec.Pi1.stateBytes →
     (∀ seg ∈ segs, seg.length ≤ M) →
     (chainWith Rpm.queryPermutation st segs).QueryCostAtMost Rpm.permutationCallCost
-      (segs.length * LeanPcs.Sound.Calls.blocks (32 + M))
+      (segs.length * LeanPcs.Sound.Calls.blocks (Spec.Pi1.stateBytes + M))
   | [], _, _, _ => trivial
   | seg :: segs, st, hst, hM => by
     unfold chainWith
     rw [List.length_cons, Nat.succ_mul, Nat.add_comm]
-    refine cost_bind_always (keccak_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
-      (PcsUse.always_keccak256With_length _) fun st' hst' ↦ ?_
+    refine cost_bind_always (chain_cost _ (by rw [List.length_append, hst]; have := hM seg List.mem_cons_self; omega))
+      (Pi1.Sound.Link.always_chainStateWith_length _) fun st' hst' ↦ ?_
     rw [← Nat.add_zero (segs.length * _)]
     exact cost_bind (chainWith_cost segs st' hst' fun s hs ↦ hM s (List.mem_cons_of_mem _ hs)) fun _ ↦ cost_pure _ 0
 
@@ -187,10 +187,10 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
   next P hP =>
     have hcl : (input.take claimBytesLen).length ≤ 66 := by simp [claimBytesLen, keyBytes, msgBytes]
     have hn : fold.name.length ≤ 26 := by cases fold <;> decide
-    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.Sound.Calls.blocks (32 + 384))
-      (keccak_cost _ (n := 135) (by
-        simp only [List.length_append, Instance.iv, PcsUse.length_keccak256]; omega))
-      (PcsUse.always_keccak256With_length _) fun seed hseed ↦ ?_) (by decide)
+    refine cost_mono (cost_bind_always (b := 13 * LeanPcs.Sound.Calls.blocks (Spec.Pi1.stateBytes + 384))
+      (chain_cost _ (n := 135) (by
+        simp only [List.length_append, Instance.iv, PcsUse.length_chainState]; omega))
+      (Pi1.Sound.Link.always_chainStateWith_length _) fun seed hseed ↦ ?_) (by decide)
     rw [← Nat.add_zero (13 * _)]
     refine cost_bind (cost_mono (chainWith_cost _ seed hseed (segs_length 0 (blocks_le fold))) ?_)
       fun _ ↦ cost_pure _ 0

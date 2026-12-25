@@ -61,11 +61,11 @@ def nodeKey0 : Node → Nat
   | .mul a b => mix [3, a, b]
   | .frob a => mix [4, a]
   | .seed => mix [5]
-  | .shakeSeed => mix [13]
-  | .shakeAbsorb s xs => mix (14 :: s :: xs)
   | .hash s f t => mix [6, s, f, t]
   | .absorb s xs => mix (7 :: s :: xs)
   | .low h => mix [8, h]
+  | .shakeSeed => mix [9]
+  | .shakeAbsorb s xs => mix (13 :: s :: xs)
   | .wide h k => mix [10, h, k]
   | .bits v s w => mix [11, v, s, w]
   | .ringWeight k n => mix [12, k, n]

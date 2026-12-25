@@ -12,7 +12,7 @@ import LeanPcs.OpenPruned
 /-!
 # The verifier on the honest stream
 
-`Pi2.Sound.verifyWith_eq`: the verifier is the chain of Keccak-256 calls over the stream's segments, then arithmetic. On
+`Pi2.Sound.verifyWith_eq`: the verifier is the chain of SHAKE256 calls over the stream's segments, then arithmetic. On
 the honest stream (`streamOf`'s: the reads, `W`'s and `Q`'s commitments, the fold values and `σ(t)`), the segments are
 its parts, so the chain is the prover's and the reduction reads back what the prover sent.
 -/
