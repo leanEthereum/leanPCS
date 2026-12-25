@@ -7,7 +7,7 @@ public import LeanPcs.Protocol.Compile.Rom.Potential
 /-!
 # The structure of leanPCS's verifier program
 
-What the random-oracle engine (`romSound_logGen`) reads off the structure of `pcsProgramI`, with
+What the random-oracle engine (`romSound_logGen_lintegral`) reads off the structure of `pcsProgramI`, with
 no arithmetic.
 
 * `moves_pcsProgramI`: every proof of work has at most `B ≥ grindCap` bits and a challenge

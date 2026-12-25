@@ -30,8 +30,7 @@ point known in part, for stacks (`Column μ`) and their multilinear extension (`
   (`card_fitting_le`) and at most `C(L, 2)` make two agree (`card_colliding_le`).
 * `oodCoordinate`, `coordinateOf`: the coordinate a Keccak-256 digest gives, and the one an answer
   of the hash oracle gives. A coordinate is the last 24 bytes of the digest, so each value has at
-  most `2^64` digests (`card_oodCoordinate_preimage_le`) and at most `2^128` answers
-  (`card_coordinateOf_preimage_le`).
+  most `2^128` answers (`card_coordinateOf_preimage_le`).
 * `oodInput`, `partialPoint`: the Keccak-256 input of a coordinate (`oodPointWith_eq`) and the
   point as far as a partial function answers its inputs.
 * `unique_fit_of_chain`: **the deterministic core**. Along a sequence of partial points from the

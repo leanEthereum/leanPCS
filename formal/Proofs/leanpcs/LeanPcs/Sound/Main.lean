@@ -20,7 +20,7 @@ import VCVio.EvalDist.Monad.Basic
    at the cost `rpmError (Q + verifierCallBound)`);
 3. there a break is the engine's event, a root hit, an out-of-domain collision or a non-constant
    fit (`prEvent_break_le`); outside them the extractor returns words of which the claim holds
-   (`pcsExtractor_of_static`);
+   (`extract_of_static`);
 4. the bounds add up to the statement's (`linear_le`, `quadratic_le`).
 -/
 
