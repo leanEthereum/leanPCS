@@ -110,9 +110,10 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
    `≤ (2n + d)/|E| ≈ 2^-167` with `α` a label. `B ≡ 0` forces every gate and pin under the pole condition (§5).
 
 The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier
-message; the PIOP is the limit: **about 126 bits as `Q/ε`**, the transcript at 128 bits (the Lean proves
-`ksBound`: 126.0 bits at `Q = 2^64`, [`formal/README.md`](../formal/README.md)). The statement's `h40` at 160
-bits ([`frame.md`](frame.md) §4).
+message; the PIOP's rounds at `2^-126` a call. Bits here are the worst case over every adversary and every number of
+calls `T`, as `−log₂ sup ε/T`: the Lean's `ksBound` adds the transcript's Keccak-256 collisions,
+`(Q + 2^33)²/2^255`, and proves **125.85 bits** ([`formal/README.md`](../formal/README.md)). The statement's `h40` at
+160.5 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
@@ -260,9 +261,9 @@ claim's point lies on the conic; Theorem 1's bad coins are genericity conditions
 does (only (N2), on in-lane coordinates, concerns the point). The bound: about **`2^-86.6 + Q · 2^-119`** for `Q`
 permutation calls on leanPCS (the floor: the grinding of the opening's first challenge, `2^-124` a call, charged on
 the prover's own calls, at most `2^32.4` with leanPCS's fold grinds); `ε_W`, `ε_T` (`≈ 9 · 2^-128` an opening each),
-the Merkle hybrid and `ε_rev` far below. The Lean proves zero knowledge in the random-permutation model, for
-uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, `2^-86.0` at
-`Q = 0`, its quadratic term ahead from `Q ≈ 2^76` (one proof, a proof after calls;
+the Merkle hybrid and `ε_rev` far below: about 119 bits. The Lean proves zero knowledge in the random-permutation
+model, for uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`,
+**97.5 bits**, its quadratic term reaching 1 at `2^97.5` calls (one proof, a proof after calls;
 [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with

@@ -15,7 +15,7 @@ compares with the circuit's hashes.
 
 * **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program, in π1's scope
   or not: an adversary that makes a frame accepted while π1's extractor finds no valid execution does so with
-  probability at most π2's bound (`pi2Bound`, 148.19 bits as `Q/ε` at `Q = 2^64` in D8t, 148.61 in S32), plus the
+  probability at most π2's bound (`pi2Bound`, 127.5 bits in both folds as `−log₂ sup ε/T`), plus the
   probabilities that two adversaries built from it explicitly (with π2's extractor) break π1-rec4 accepted by its
   recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
   inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
@@ -171,8 +171,8 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
 
 /-- **π2's weakest round after its lists** (`params/leanvm_rec_params.py`, `listHi`): `t`'s identity `I` of degree at
 most `4N + 1`, over `W`'s and `Q`'s lists, `L_W L_Q (4N + 1) / 2^192`: D8t `825 · 277 · (2^26 + 1) / 2^192`
-(`N = 2^24`, 148.20 bits at `2^64` calls, `docs/recursion.md` §7), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
-148.62 bits; the block fold's rounds after `t` are below it: `P`'s cubic `3 · 824 · 414 / 2^192`, the half row's fold
+(`N = 2^24`, `2^-148.20`, `docs/recursion.md` §7), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
+`2^-148.62`; the block fold's rounds after `t` are below it: `P`'s cubic `3 · 824 · 414 / 2^192`, the half row's fold
 `15 · 824 · 414 / 2^192`; `docs/recursion.md`). -/
 def pi2RoundError : Spec.Pi2.Fold → Rat
   | .values => 825 * 277 * (4 * 2 ^ 24 + 1) / 2 ^ 192
@@ -182,9 +182,8 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
 `W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^42` more (the setups' two
 commitments, the verifier's, the block's), the transcript's Keccak-256 collisions, and `2^-96` for the setups'
 honest commitments, whose words the openings must extract:
-`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`. At `Q = 2^64`: 148.19 bits as `Q/ε` with
-the fold values, 148.61 with the block fold (the weakest round alone: 148.20, 148.62); at least `2^-96` at every
-`Q`. -/
+`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`: 127.5 bits as `−log₂ sup ε/T`,
+`T = Q + 2^42`, with either fold (the quadratic term reaching 1 at `T = 2^127.5`); at least `2^-96` at every `Q`. -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255 + 1 / 2 ^ 96
 

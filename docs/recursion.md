@@ -180,7 +180,9 @@ statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose 
 
 ## 7. Soundness
 
-As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`). Fix `W`'s and `Q`'s list elements.
+Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. The rounds below are
+a query's error after leanPCS's lists `listHi` (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
+Fix `W`'s and `Q`'s list elements.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
    claim makes `σ(t)` exact; `κ(t)` is the verifier's. S32: `ρ` is drawn after the 16 values and `W`'s claim is a
@@ -208,21 +210,23 @@ As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`
 | S32: the block fold's round, degree 3 | `3/|E|` over `L_W L_Q` | | 172.0 |
 | `ρ`: `W`'s fold (D8t, degree 7; S32, the half row, degree 15) | over `L_W L_Q` | 171.4 | 169.7 |
 
-**π2: 148.20 bits (D8t), 148.62 (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The composition**:
-off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
+**π2's rounds: `2^-148.20` a query (D8t), `2^-148.62` (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
+composition**: off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
 ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
 Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
-π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root
-of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`),
-about `2^-174` a query. **The recursion: 147.94 bits** at 128 signatures in D8t, 148.28 in S32 (148.00 and 148.36
-at 8, 147.80 and 148.11 at 400; `params/`), π2's `t` the limit; π1-rec4's weakest round, `t`'s after `C2`, is at
-150.54 bits (150.95 at 8, 149.85 at 400). What the Lean proves is a reduction (`Security.Recursion`): a break is
-π2's (`pi2Bound`, 148.19 bits in D8t, 148.61 in S32), π1 broken by its recorded graph with Keccak-f[1600] as its
-Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds them.
-The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`: 144.0 bits, the rounds summed), for programs whose last instruction is not a `JUMP`; taking it for the
-π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)). Both layers
-are random-oracle Fiat–Shamir over Keccak-256 at 128 bits; the statement at 160.
+π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root of
+`Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`), about
+`2^-174` a query. **The recursion's rounds**: 147.94 bits at 128 signatures in D8t, 148.28 in S32 (148.00 and 148.36 at
+8, 147.80 and 148.11 at 400; `params/`), π2's `t` the limit; π1-rec4's weakest round, `t`'s after `C2`, is at 150.54
+bits (150.95 at 8, 149.85 at 400). What the Lean proves is a reduction (`Security.Recursion`): a break is π2's
+(`pi2Bound`: its weakest round, `2^-156` a call for the openings, the setups' `2^-96` and the transcript's Keccak-256
+collisions `(Q + 2^42)²/2^255`; **127.5 bits** in both folds), π1 broken by its recorded graph with Keccak-f[1600] as
+its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
+them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
+hazardBound`, the rounds summed: **124.5 bits**), for programs whose last instruction is not a `JUMP`; taking it for the
+π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the recursion at
+most 124.5 bits. Both layers are random-oracle Fiat–Shamir over Keccak-256, whose 32-byte chaining collides after about
+`2^125` calls; the statement at 160.5 bits.
 
 **Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; S32 also `p_0 = (1 + x) u_0`), below
 `2^-160` in all.

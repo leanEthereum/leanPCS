@@ -197,13 +197,15 @@ signatures, before the lists (`params/leanvm_univariate_params.py`, `rounds(.., 
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
 stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `t`'s call,
-`(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), as
-`Q/ε` at `Q = 2^64`: **150.54 bits** at 128 signatures, 150.95 at 8, 149.85 at 400
-(`params/leanvm_univariate_params.py`). The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md))
+`(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), a query's
+error is `2^-150.54` at 128 signatures, `2^-150.95` at 8, `2^-149.85` at 400 (`params/leanvm_univariate_params.py`:
+the rounds alone, not a security level). The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md))
 charges the rounds summed, not the weakest, and bounds them by `2^-144` a call at 8 and 128 signatures (`C2`'s round
-dominant): **144.0 bits**, in the random-permutation model, for a program whose last instruction is not a `JUMP` (the
-deployed one's, whose setup words commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of
-the recursion's part of the theorem).
+dominant), with the transcript's Keccak-256 collisions `(Q + 2^41)²/2^250`: **125.0 bits**, the worst case over every
+adversary and every number of calls `T` as `−log₂ sup ε/T` (124.5 accepted by its recorded graph), in the
+random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
+commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
+theorem).
 
 ## 9. The prover
 
