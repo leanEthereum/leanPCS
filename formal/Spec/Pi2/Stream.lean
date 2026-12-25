@@ -6,7 +6,7 @@ public import Spec.Pi2.Cantor
 # π2: the transcript's Keccak-256 chain, over a permutation
 
 `crates/leanvm/statement/src/transcript.rs`'s `KeccakChannel`, the reads π2's verifier makes (`next_scalar`,
-`next_root`, `next_integer`, `next_narrow`, `sample`, `require_nonzero`, `finish`), with every Keccak-256 call made of
+`next_root`, `next_integer`, `sample`, `require_nonzero`, `finish`), with every Keccak-256 call made of
 the permutation `π` (`Spec.keccak256With π`, as leanPCS's `Spec`); the deployed chain is `π = keccakPerm`.
 
 The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's low
@@ -70,11 +70,6 @@ def nextRoot : ChanM m ((E × E) × Bytes) := do
 
 /-- The next integer of `n` bytes, big-endian (`next_integer`). -/
 def nextInteger (n : Nat) : ChanM m E := do return ofK (beK (← take n))
-
-/-- The next narrow element, 20 bytes: `c2` of 4 bytes, `c1`, `c0` (`next_narrow`). -/
-def nextNarrow : ChanM m E := do
-  let b ← take 20
-  return ⟨beK (slice b 12 20), beK (slice b 4 12), beK (slice b 0 4)⟩
 
 /-- Reject unless `x ≠ 0` (`require_nonzero`, enforced). -/
 def requireNonzero (x : E) : ChanM m Unit := if x = 0 then failure else pure ()

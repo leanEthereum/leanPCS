@@ -10,8 +10,8 @@ The verifier on `E` runs in `Spec.Pi1.ChannelM m` (`Spec/Pi1/Transcript.lean`): 
 errors before the checks, the channel. This file gives, for every lawful monad `m` and every `π`:
 
 * **the run of a channel program** from a channel (`runC`), and its bind, pure, reads and draws as computations of `m`
-  (`runC_bind`, `runC_nextScalar`, `runC_nextRoot`, `runC_nextInteger`, `runC_sample`, `runC_sampleNarrow`,
-  `runC_sampleWide`, `runC_requireZero`, `runC_reject`);
+  (`runC_bind`, `runC_nextScalar`, `runC_nextRoot`, `runC_nextInteger`, `runC_sample`, `runC_sampleWide`,
+  `runC_requireZero`, `runC_reject`);
 * **observational equality** (`ObsEq`): from every permutation and channel, the same result and, on success, the same
   stream, cursor, bytes absorbed, state and verdict on the values required zero (`obsOf`: what the verdict and the
   transcript read of a run); a value required zero is moved past a read (`obsEq_requireZero_read`), since a read never
@@ -145,16 +145,6 @@ theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
       (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWith π) >>= fun p ↦
     match p with | (x, c) => set c >>= fun _ ↦ pure x) π c = _
-  simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,
-    KeccakChannel.sampleWith, Function.comp_apply]
-  rfl
-
-/-- `sampleNarrow` is `sample` with the challenge narrowed. -/
-theorem runC_sampleNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
-    runC (Channel.sampleNarrow (S := E) (M := ChannelM m)) π c =
-      (fun s ↦ (.ok (narrow (challengeOf s)), afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
-  show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWith π) >>= fun p ↦
-    match p with | (x, c) => set c >>= fun _ ↦ pure (narrow x)) π c = _
   simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,
     KeccakChannel.sampleWith, Function.comp_apply]
   rfl

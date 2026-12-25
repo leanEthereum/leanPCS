@@ -14,13 +14,6 @@ open Spec Spec.Pi1 Spec.Field
 
 variable {env : Env}
 
-theorem sim_challengeOf {w : Val} (narrowed : Bool) :
-    SimAt env w (if narrowed then Channel.sampleNarrow (S := Nat) (M := RecordM)
-      else Channel.sample (S := Nat) (M := RecordM))
-      (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id)
-        else Channel.sample (S := E) (M := ChannelM Id)) :=
-  SimAt.ite _ (fun _ ↦ sim_sampleNarrow) fun _ ↦ sim_sample
-
 theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
     {eq : Option Nat} {eq' : Option E} (he : Rel.R w eq eq') :
     SimAt env w (sumcheckRoundPoly (M := RecordM) count claim eq)
@@ -48,11 +41,11 @@ theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat} {claim' : E}
     sstep (sim_add hc (by assumption))
     sdone
 
-theorem sim_sumcheckDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
-    {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') (narrowed : Bool) :
-    SimAt env w (sumcheckDrawn (M := RecordM) claim count eqs narrowed)
-      (sumcheckDrawn (M := ChannelM Id) claim' count eqs' narrowed) := by
-  unfold sumcheckDrawn
+/-- `sumcheck` on the recorder simulates `sumcheck` on `E`. -/
+theorem sim_sumcheck {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
+    {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') :
+    SimAt env w (sumcheck (M := RecordM) claim count eqs) (sumcheck (M := ChannelM Id) claim' count eqs') := by
+  unfold sumcheck
   refine SimAt.bind (SimAt.foldlM (σ := Array Nat × Nat) (σ' := Array E × E)
     (ι := Option Nat) (ι' := Option E)
     (fun w1 p p' e e' hw1 hp he ↦ ?_) he ⟨List.Forall₂.nil, hc⟩) fun w2 p p' _ hp ↦ ?_
@@ -61,19 +54,13 @@ theorem sim_sumcheckDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w cla
     obtain ⟨hpt, hcl⟩ := hp
     dsimp only
     sstep (sim_sumcheckRoundPoly count hcl he)
-    refine SimAt.jp_ite _ (sim_challengeOf narrowed) fun w3 c c' hw3 hcc ↦ ?_
+    refine SimAt.bind sim_sample fun w3 c c' hw3 hcc ↦ ?_
     rel_up hw3
     sstep (sim_polyEval (by assumption) hcc)
     sdone
   · obtain ⟨pt, cl⟩ := p
     obtain ⟨pt', cl'⟩ := p'
     exact SimAt.pure ⟨hp.1, hp.2⟩
-
-/-- `sumcheck` on the recorder simulates `sumcheck` on `E`. -/
-theorem sim_sumcheck {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (count : Nat)
-    {eqs : List (Option Nat)} {eqs' : List (Option E)} (he : Rel.R w eqs eqs') :
-    SimAt env w (sumcheck (M := RecordM) claim count eqs) (sumcheck (M := ChannelM Id) claim' count eqs') :=
-  sim_sumcheckDrawn hc count he false
 
 theorem sim_pairPoint {w : Val} {z : Nat} {z' : E} (h : Rel.R w z z') :
     SimAt env w (pairPoint (M := RecordM) z) (pairPoint (M := ChannelM Id) z') := by
@@ -103,12 +90,11 @@ theorem sim_pairRoundPoly {w : Val} (degree : Nat) {claim : Nat} {claim' : E} (h
   · rel_up hw3
     sdone
 
-/-- `sumcheckPairsDrawn` on the recorder simulates it on `E`. -/
-theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
-    (degree vars : Nat) (narrowed : Bool) :
-    SimAt env w (sumcheckPairsDrawn (M := RecordM) claim degree vars narrowed)
-      (sumcheckPairsDrawn (M := ChannelM Id) claim' degree vars narrowed) := by
-  unfold sumcheckPairsDrawn
+/-- `sumcheckPairs` on the recorder simulates it on `E`. -/
+theorem sim_sumcheckPairs {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R w claim claim') (degree vars : Nat) :
+    SimAt env w (sumcheckPairs (M := RecordM) claim degree vars)
+      (sumcheckPairs (M := ChannelM Id) claim' degree vars) := by
+  unfold sumcheckPairs
   refine SimAt.bind (SimAt.foldlM (σ := Array Nat × Array Nat × Nat) (σ' := Array E × Array E × E)
     (ι := Nat) (ι' := Nat) (fun w1 p p' x x' hw1 hp _ ↦ ?_) (rel_data_list _) ⟨List.Forall₂.nil, List.Forall₂.nil, hc⟩)
     fun w2 p p' _ hp ↦ ?_
@@ -117,7 +103,7 @@ theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R 
     obtain ⟨hpt, hch, hcl⟩ := hp
     dsimp only
     sstep (sim_pairRoundPoly degree hcl)
-    refine SimAt.jp_ite _ (sim_challengeOf narrowed) fun w4 c c' hw4 hcc ↦ ?_
+    refine SimAt.bind sim_sample fun w4 c c' hw4 hcc ↦ ?_
     rel_up hw4
     refine SimAt.bind (sim_pairPoint hcc) fun w3 q q' hw3 hq ↦ ?_
     rel_up hw3
@@ -132,8 +118,8 @@ theorem sim_sumcheckPairsDrawn {w : Val} {claim : Nat} {claim' : E} (hc : Rel.R 
     obtain ⟨hpt, hch, hcl⟩ := hp
     dsimp only
     refine SimAt.ite _ (fun _ ↦ ?_) fun _ ↦ ?_
-    · refine SimAt.bind (sim_sumcheckDrawn hcl (degree + 1) (rel_cons (show Rel.R _ (none : Option Nat)
-        (none : Option E) from trivial) rel_nil) narrowed) fun w3 q q' hw3 hq ↦ ?_
+    · refine SimAt.bind (sim_sumcheck hcl (degree + 1) (rel_cons (show Rel.R _ (none : Option Nat)
+        (none : Option E) from trivial) rel_nil)) fun w3 q q' hw3 hq ↦ ?_
       rel_up hw3
       obtain ⟨last, cl2⟩ := q
       obtain ⟨last', cl2'⟩ := q'

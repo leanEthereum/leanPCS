@@ -92,7 +92,7 @@ def valE (env : Env) (r : Recorder) (i : Nat) : E := (valueAt env r i).toE
 /-- The nodes a node reads: its operands, a ring-weight node's kernel's. -/
 def nodeArgs (kernels : Array (List Nat)) : Node → List Nat
   | .add a b | .mul a b => [a, b]
-  | .hash s _ _ | .low s | .narrow s | .wide s _ | .bits s _ _ => [s]
+  | .hash s _ _ | .low s | .wide s _ | .bits s _ _ => [s]
   | .ringWeight k _ => kernels[k]!
   | _ => []
 

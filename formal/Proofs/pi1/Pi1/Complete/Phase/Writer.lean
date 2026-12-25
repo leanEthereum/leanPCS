@@ -178,11 +178,6 @@ theorem wcost_sampleWideW (count : Nat) : WCost (sampleWideW Rpm.queryPermutatio
   have := blocks_mono (show c.absorbing.length ≤ 32 + u + 0 by have := length_absorbing c; omega)
   simpa using this
 
-/-- `sampleNarrowW` costs one challenge. -/
-theorem wcost_sampleNarrowW : WCost (sampleNarrowW Rpm.queryPermutation) 1 0 0 := by
-  unfold sampleNarrowW
-  exact wcost_map _ wcost_sampleW
-
 /-- A computation lifted into the writer: its calls, the channel unchanged. -/
 theorem wcost_lift {α : Type} {x : Rpm.Comp α} {C : Nat} (h : Calls x C) :
     WCost (StateT.lift x : WriterM Rpm.Comp α) 0 0 C := fun c u hs hu ↦ by

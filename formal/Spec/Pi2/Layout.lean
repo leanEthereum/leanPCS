@@ -126,8 +126,6 @@ structure Circuit where
   calls : List (List CallWord)
   /-- π1's claims (indices, increasing) whose hashes the circuit computes. -/
   hashed : List Nat
-  /-- The elements that are narrow challenges, increasing. -/
-  narrow : List Nat
   deriving Inhabited
 
 end Spec.Pi2.Layout
@@ -205,14 +203,14 @@ def Circuit.portValue (c : Circuit) (roots : Nat) (source : Source) : Pi2.Lin :=
 end Layout
 
 /-- **The PIOP's circuit** of the compiler's (`adapt::adapt`): every non-forward (block, role) a pair (a port's
-pull-less), formulas interned in first appearance; the reads: the hashed claims' hashes, the roots, the elements
-(narrow ones as such); a public term a port, tag `N + J`; `σ`'s and `κ`'s hashes, and `σ`. -/
+pull-less), formulas interned in first appearance; the reads: the hashed claims' hashes, the roots, the elements;
+a public term a port, tag `N + J`; `σ`'s and `κ`'s hashes, and `σ`. -/
 def adapt (c : Layout.Circuit) : Circuit :=
   let n := 2 ^ c.logN
   let (formulas, pairs) := c.pairsAndFormulas
   let (roots, elements) := c.publicCounts
   let reads := List.replicate c.hashed.length Read.hash ++ List.replicate roots Read.root ++
-    (List.range elements).map fun e ↦ if c.narrow.contains e then Read.narrow else Read.scalar
+    List.replicate elements Read.scalar
   let kappa := c.kappa.filter (·.2 != 0)
   { logN := c.logN, logRow := c.logWidth, formulas, pairs, reads
     publicTerms := c.ports.zipIdx.map fun (p, j) ↦ ⟨n + j, c.portValue roots p.source⟩

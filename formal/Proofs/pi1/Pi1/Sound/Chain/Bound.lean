@@ -24,8 +24,8 @@ start and won at the end for the round-by-round PIOP `R`, has probability at mos
 
 **What π1's instance takes from the code link** (`Pi1/Sound/Code`): the `ChainSpec` of `Spec.Pi1.reduce` at a shape
 (its rounds; round `k`'s commitment in its chunk: `C1`'s root at bytes `24 … 64` and answer at `64 … 88` of round
-`0`, `C2`'s after its 64 slices; the values; the challenges: `Rate.chalsOf (ns + 1)` for a wide or plain draw, the
-narrow cut of `chalsOf 1` for the batch's; the label `name ‖ iv ‖ public input` naming the statement); that an
+`0`, `C2`'s after its 64 slices; the values; the challenges: `Rate.chalsOf (ns + 1)` for a wide or plain draw; the
+label `name ‖ iv ‖ public input` naming the statement); that an
 accepted run's draws are a `ChainIn` of the game's transcript (`Rate.always_recorded_keccak256RateWith`,
 `Rate.rateAnswersOf_of_run`, off `PcsUse.capBad_le`); and the last link: an accepted run whose claims hold of the words
 `WordsAt` reads makes the last round won, and round `0`'s state the Keccak VM's relation of the decoded witness.

@@ -17,7 +17,7 @@ values each round requires zero, a tail of three values, and the reduction (`Lin
 A transcript's round (`Done`) is its message (`C1`'s and `C2`'s root halves; the values in read order: round `0`'s
 six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-of-domain answer) and its challenges
 (round `0`'s `c, β, γ` and Flock's first eq coordinate `c'`; `C2`'s `t` and the ring map's `f_0 … f_3`; the values'
-`ρ, λ, f_4, f_5`; one a Flock round; one, narrow, a batch round).
+`ρ, λ, f_4, f_5`; one a Flock round; one a batch round).
 
 * **The zeros**: round `0`'s range checks of the row counts (`countZerosE`); `C2`'s round, Flock's structured
   terminal plus the lincheck's last claim on the slices (`flockZeroE`: the terminal on Flock's front read as
@@ -281,7 +281,8 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
       simp
     rw [hget] at hx
     have := ns_flockRounds shape _ (List.mem_of_getElem? hx.symm)
-    simp [show j ≠ 0 by omega, h2, show j ≠ c2Round shape by omega, Draw.count, this]
+    simp [show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega, Draw.count,
+      this]
   rcases Nat.lt_or_ge j (c2Round shape + 1) with h3 | h3
   · obtain rfl : j = c2Round shape := by omega
     have hx : (rounds shape)[c2Round shape]? = some ⟨true, Spec.Pi1.kBits + 1, 4⟩ := by
@@ -303,8 +304,8 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
       omega
     rw [hget] at hx
     have := ns_batchRounds _ _ (List.mem_of_getElem? hx.symm)
-    simp [show j ≠ 0 by omega, show ¬ j < c2Round shape by omega, show j ≠ c2Round shape by omega,
-      show j ≠ c2Round shape + 1 by omega, Draw.count, this]
+    simp [show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega, Draw.count,
+      this]
 
 end Pi1.Sound.Code
 

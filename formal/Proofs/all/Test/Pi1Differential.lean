@@ -13,7 +13,7 @@ import Spec.Pi1.Data.Shapes
 give the Rust's contract IV, error, every challenge drawn, every value required zero, verdict, relations' count,
 out-of-domain answers, stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
 must be the vector's leanPCS claims byte for byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on
-the vector (`Graph.run`: the wide and narrow draws and the ring-switch weight included), must give what `verify` gives.
+the vector (`Graph.run`: the wide draws and the ring-switch weight included), must give what `verify` gives.
 The terminal vectors check the Keccak-f block's structured and walked terminals. Then `record` at the reference and
 benchmark shapes must be the Rust's recorded graphs (`Data/Graph.lean`, `Data/Graph8.lean`), node for node.
 -/
@@ -54,7 +54,6 @@ instance : Channel E LogM where
   nextRoot := base (Channel.nextRoot (S := E))
   nextInteger n := base (Channel.nextInteger (S := E) n)
   sample := do pure (← drawn (do pure [← Channel.sample (S := E)]))[0]!
-  sampleNarrow := do pure (← drawn (do pure [← Channel.sampleNarrow (S := E)]))[0]!
   sampleWide n := drawn (Channel.sampleWide (S := E) n)
   requireZero x := base (Channel.requireZero x)
   reject e := base (throw e)

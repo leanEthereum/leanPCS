@@ -19,7 +19,7 @@ open Spec.Field Spec.Pi1
 def nodeReads (g : Graph) : Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .hash s _ _ => [s]
-  | .low h | .narrow h | .wide h _ => [h]
+  | .low h | .wide h _ => [h]
   | .bits v _ _ => [v]
   | .ringWeight k _ => g.kernels[k]!
   | _ => []

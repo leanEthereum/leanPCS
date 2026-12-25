@@ -141,11 +141,6 @@ theorem chanMap_nextInteger (k : Nat) : chanMap φ (nextInteger (m := m) k) = ne
   simp only [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind, chanMap_pure φ hpure]
 
 include hpure hbind in
-theorem chanMap_nextNarrow : chanMap φ (nextNarrow (m := m)) = nextNarrow := by
-  unfold nextNarrow
-  simp only [chanMap_bind φ hpure hbind, chanMap_take φ hpure hbind, chanMap_pure φ hpure]
-
-include hpure hbind in
 /-- `finish` commutes with a monad morphism. -/
 theorem chanMap_finish : chanMap φ (finish (m := m)) = finish := by
   unfold finish
@@ -169,7 +164,7 @@ theorem chanMap_readPublic (reads : List Read) (statement : List E) :
   refine chanMap_foldlM φ hpure hbind _ _ (fun acc r ↦ ?_) reads _
   obtain ⟨scalars, hashes, roots⟩ := acc
   cases r <;> simp only [chanMap_bind φ hpure hbind, chanMap_pure φ hpure, chanMap_nextInteger φ hpure hbind,
-    chanMap_nextRoot φ hpure hbind, chanMap_nextScalar φ hpure hbind, chanMap_nextNarrow φ hpure hbind,
+    chanMap_nextRoot φ hpure hbind, chanMap_nextScalar φ hpure hbind,
     chanMap_take φ hpure hbind]
 
 variable [LawfulMonad m] [LawfulMonad n] (π : KeccakState → m KeccakState)

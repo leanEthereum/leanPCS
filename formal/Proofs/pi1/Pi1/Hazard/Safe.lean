@@ -138,7 +138,7 @@ theorem flockOutE_length (κ : ℕ) (c' : E) (coset : List E) (z : E) (zc : List
 theorem ends_verifyWalked (κ : ℕ) (c' : E) :
     Ends (verifyWalked (keccakR1csLogSize + κ) skip c' : ChannelM Id (List E × List E))
       fun fl ↦ fl.1.length = qflockRowBits + κ := by
-  have hround : ∀ x : ℕ, Ends ((fun _ ↦ sumcheckRound (m := Id) 3 false) x) fun _ ↦ True := fun _ ↦
+  have hround : ∀ x : ℕ, Ends ((fun _ ↦ sumcheckRound (m := Id) 3) x) fun _ ↦ True := fun _ ↦
     (ends_nextScalars _).bind fun _ _ ↦ ends_sample.bind fun _ _ ↦ Ends.pure trivial
   rw [verifyWalked_eq]
   exact (ends_nextScalars 8).bind fun coset _ ↦ ends_sample.bind fun z _ ↦

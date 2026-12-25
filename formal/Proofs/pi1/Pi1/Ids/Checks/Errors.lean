@@ -18,7 +18,7 @@ import Pi1.Sound.Code.Link
 | `1 … 27 + κ` | `fl j`: the sizes of Flock's bad sets (`dBound3K`) |
 | `28 + κ` (`C2`) | `degSum + degBad + 60` (the identities and `Z_bad` at `t`, `f_0 … f_3`) |
 | `29 + κ` (values) | `max n 1 + 1 + 30` (`ρ`, `λ`, `f_4, f_5`) |
-| batch | `8 · 2^32` a pair round, `2 · 2^32` the last |
+| batch | `8` a pair round, `2` the last |
 
 **`piop_count`**: the rate answers whose challenges (as the layout draws them, `Link.drawChals`) turn round `j`
 from lost to won number at most `errNum j · 2^896`: the chain's `B j` (`Pi1.Sound.Chain.Pr_lostWon_le`).
@@ -50,7 +50,7 @@ def errNum (κ N ncv d n degBad np j : ℕ) : ℕ :=
   else if j ≤ 27 + κ then flErr κ j
   else if j = flockEnd κ then d + degBad + 60
   else if j = 29 + κ then max n 1 - 1 + (3 - 1) + 30
-  else if j < 30 + κ + np then 8 * 2 ^ 32 else 2 * 2 ^ 32
+  else if j < 30 + κ + np then 8 else 2
 
 theorem div_add_div (a b : ℕ) :
     (a : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + (b : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) =
@@ -87,23 +87,9 @@ theorem piop_count (j : ℕ) (hj : j < (rounds D.shape).length) (s : Spec.Bytes)
   have hfit := (layout_fits D.shape j hj).2
   have hg : (rounds D.shape).getD j ⟨false, 0, 0⟩ = (rounds D.shape)[j] := List.getD_eq_getElem _ _ hj
   have herr := le_of_eq (piop_err D hT B P br hr hP j)
-  have hc2 := c2Round_eq D.shape
-  rcases hd : (layout D.shape).draw j with _ | _ | w
+  rcases hd : (layout D.shape).draw j with _ | w
   · rw [hd] at hfit
     exact ncard_turn_le _ hj (by rw [hg, ← hfit]; rfl) (by norm_num) herr s p mm hp
-  · rw [hd] at hfit
-    have hj30 : 30 + D.κ ≤ j := by
-      simp only [layout] at hd
-      split_ifs at hd with h0 h1 h2 h3
-      cases hd
-      have : D.κ = kappa D.shape := rfl
-      omega
-    refine ncard_narrow_turn_le _ hj (by rw [hg]; simpa [Draw.count] using hfit.symm) herr s p mm hp
-      fun x ↦ ?_
-    change uniPostK4 hT (ids4 D hT B P br) (pairBatchRec3 np) _ (mapOp p) (mapMsg mm) [narrowE x] ↔
-      uniPostK4 hT (ids4 D hT B P br) (pairBatchRec3 np) _ (mapOp p) (mapMsg mm) [x]
-    exact uniPostK4_narrow hT (ids4 D hT B P br) (pairBatchRec3 np) (pairBatchRec3_narrow np) j hj30 _ (mapOp p)
-      (by rw [length_mapOp, hp]) _ x
   · rw [hd] at hfit
     have hw : w ≤ 5 := by
       simp only [layout] at hd

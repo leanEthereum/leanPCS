@@ -157,7 +157,7 @@ end Shape
 /-- Flock's rounds read no integers and nothing before a root, and draw one plain challenge. -/
 theorem layout_plain (shape : Shape) (j : Nat) (h0 : 1 ≤ j) (h1 : j < c2Round shape) :
     (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
-  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, h1]
+  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega]
 
 /-- Only rounds `0` and `c2Round` require zeros. -/
 theorem prog_zeros_mid (shape : Shape) (pw : List E) (dn : Done) (msg : UMsg) (h0 : dn.length ≠ 0)
@@ -173,13 +173,13 @@ theorem runRoundsW_flock (shape : Shape) (pw : List E) (n : Nat) (done : Done) (
     (h2 : done.length + n ≤ c2Round shape) :
     runRoundsW (m := m) (prog shape pw) (layout shape) (List.replicate n ⟨false, 2, 0⟩) done =
       (fun rs ↦ done ++ rs.map fun p ↦ (((none, p.1) : UMsg), [p.2])) <$>
-        (List.range n).mapM fun _ ↦ sumcheckRound (m := m) 3 false := by
+        (List.range n).mapM fun _ ↦ sumcheckRound (m := m) 3 := by
   rw [runRoundsW_replicate _ _ 2 .plain n done (fun j hj1 hj2 ↦ layout_plain shape j (by omega) (by omega))
     (fun dn msg hd1 hd2 ↦ prog_zeros_mid shape pw dn msg (by omega) (by omega))]
   have he : (fun (_ : Nat) ↦ (do
       let vals ← nextScalars (S := E) (M := ChannelM m) 2
       let chs ← Draw.plain.run (m := m)
-      pure (vals, chs))) = fun _ ↦ (fun p : List E × E ↦ (p.1, [p.2])) <$> sumcheckRound (m := m) 3 false := by
+      pure (vals, chs))) = fun _ ↦ (fun p : List E × E ↦ (p.1, [p.2])) <$> sumcheckRound (m := m) 3 := by
     funext _
     simp [sumcheckRound, Draw.run, map_eq_bind_pure_comp]
   rw [he, mapM_map_result, Functor.map_map]
@@ -253,14 +253,13 @@ theorem leafChunksOf_eq (shape : Shape) : leafChunksOf shape = shape.heap.blocks
   rfl
 
 theorem layout_batch (shape : Shape) (j : Nat) (h : c2Round shape + 2 ≤ j) :
-    (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .narrow := by
+    (layout shape).ints j = 0 ∧ (layout shape).pre j = 0 ∧ (layout shape).draw j = .plain := by
   have := c2Round_eq shape
-  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show ¬ j < c2Round shape by omega,
-    show j ≠ c2Round shape + 1 by omega]
+  simp [layout, show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega]
 
 theorem runRoundsW_last (shape : Shape) (pw : List E) (done : Done) (h : c2Round shape + 2 ≤ done.length) :
     runRoundsW (m := m) (prog shape pw) (layout shape) [⟨false, 2, 0⟩] done =
-      (fun p ↦ done ++ [(((none, p.1) : UMsg), [p.2])]) <$> sumcheckRound (m := m) 3 true := by
+      (fun p ↦ done ++ [(((none, p.1) : UMsg), [p.2])]) <$> sumcheckRound (m := m) 3 := by
   have hz : ∀ msg, (prog shape pw).zeros done msg = [] := fun msg ↦
     prog_zeros_mid shape pw _ msg (by have := c2Round_eq shape; omega) (by have := c2Round_eq shape; omega)
   rw [runRoundsW_cons, readRound_noRoot _ _ _ _ (layout_batch shape _ h).1 (layout_batch shape _ h).2.1,
@@ -274,11 +273,11 @@ theorem runRoundsW_batch (shape : Shape) (pw : List E) (vars : Nat) (done : Done
       (fun rs ↦ done ++ rs.map fun p ↦ (((none, p.1) : UMsg), [p.2])) <$> batchRoundsRead (m := m) vars := by
   have hc := c2Round_eq shape
   unfold batchRounds batchRoundsRead
-  rw [runRoundsW_append, runRoundsW_replicate _ _ 8 .narrow _ done (fun j hj1 _ ↦ layout_batch shape j (by omega))
+  rw [runRoundsW_append, runRoundsW_replicate _ _ 8 .plain _ done (fun j hj1 _ ↦ layout_batch shape j (by omega))
     (fun dn msg hd1 _ ↦ prog_zeros_mid shape pw dn msg (by omega) (by omega))]
   have he : (fun (_ : Nat) ↦ (do
       let vals ← nextScalars (S := E) (M := ChannelM m) 8
-      let chs ← Draw.narrow.run (m := m)
+      let chs ← Draw.plain.run (m := m)
       pure (vals, chs))) = fun _ ↦ (fun p : List E × E ↦ (p.1, [p.2])) <$> pairRound (m := m) := by
     funext _
     simp [pairRound, Draw.run, map_eq_bind_pure_comp]
@@ -591,10 +590,10 @@ theorem flock_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Round
     ObsEq (do
         let coset ← nextScalars (S := E) (M := ChannelM m) 8
         let z ← Channel.sample (S := E) (M := ChannelM m)
-        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3
         let vab ← nextScalars (S := E) (M := ChannelM m) 2
         let alpha ← Channel.sample (S := E) (M := ChannelM m)
-        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3
         K coset z zc vab alpha lc)
       (runRoundsW (prog shape pw) (layout shape) (⟨false, 8, 0⟩ :: (List.replicate (14 + kappa shape) ⟨false, 2, 0⟩ ++
         ⟨false, 2, 0⟩ :: (List.replicate 11 ⟨false, 2, 0⟩ ++ rest))) [((root1, ints ++ [ood1]), bus)] >>= T) := by
@@ -658,10 +657,10 @@ theorem front_obsEq {γ : Type} (shape : Shape) (pw : List E) (rest : List Round
         let bus ← Channel.sampleWide (S := E) (M := ChannelM m) 4
         let coset ← nextScalars (S := E) (M := ChannelM m) 8
         let z ← Channel.sample (S := E) (M := ChannelM m)
-        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let zc ← (List.range (14 + shape.heights.getD KeccakVm.opSha3 0)).mapM fun _ ↦ sumcheckRound (m := m) 3
         let vab ← nextScalars (S := E) (M := ChannelM m) 2
         let alpha ← Channel.sample (S := E) (M := ChannelM m)
-        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+        let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3
         let slices ← nextScalars (S := E) (M := ChannelM m) 64
         Channel.requireZero (S := E) (M := ChannelM m)
           (flockTermE (shape.heights.getD KeccakVm.opSha3 0) bus[3]! coset z zc vab alpha lc slices)

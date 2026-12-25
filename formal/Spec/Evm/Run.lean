@@ -124,7 +124,6 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
   | .absorb s scalars =>
     Value.sponge <$> keccakStateWith π ((s :: scalars).flatMap fun i ↦ wordBytes (wordAt vals i))
   | .low h => pure (.word (wordAt vals h &&& (2 ^ 192 - 1)))
-  | .narrow h => pure (.word (wordAt vals h &&& (2 ^ 160 - 1)))
   | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (8 + 24 * k)).take 24)))
   | .bits v shift width => pure (.word (bitsWord (wordAt vals v) shift width))
   | .ringWeight k n =>

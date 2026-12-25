@@ -148,7 +148,7 @@ theorem wcost_batchRounds (scales : List E) (vars : Nat) :
     · dsimp only
       split
       · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (le_refl _)
-      · refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_bind' wcost_sampleNarrowW
+      · refine wcost_bind' (wcost_sendAll _) (fun _ ↦ wcost_bind' wcost_sampleW
           (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_
         · omega
         · simp only [List.length_append, List.length_take, List.length_drop, Pi1.Complete.length_pairPolynomial]
@@ -156,7 +156,7 @@ theorem wcost_batchRounds (scales : List E) (vars : Nat) :
         · omega
     · split
       · refine wcost_bind' (wcost_send _) (fun _ ↦ wcost_bind' (wcost_send _) (fun _ ↦ wcost_bind'
-          wcost_sampleNarrowW (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _))
+          wcost_sampleW (fun _ ↦ wcost_batchRounds scales vars fuel _) (le_refl _) (le_refl _) (le_refl _))
           (le_refl _) (le_refl _) (le_refl _)) ?_ ?_ ?_ <;> omega
       · exact (wcost_pure _).mono (Nat.zero_le _) (Nat.zero_le _) (le_refl _)
 

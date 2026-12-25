@@ -150,7 +150,7 @@ def Plan.portLimbs (p : Plan) (witness : Array K) (source : Layout.Source) : Lis
 
 /-- **The public reads' bytes** (`plan.rs`'s `PublicInputs`, as the prover sends them), off the witness's ports: each
 hashed claim's hash (its five limbs, big-endian), each root's 40 bytes (limb `l` its bytes `32 − 8l .. 40 − 8l`), each
-element's 24 (as a scalar, or its low 20 bytes if narrow): `adapt`'s reads, in order. -/
+element's 24: `adapt`'s reads, in order. -/
 def Plan.reads (p : Plan) (witness : Array K) : Bytes :=
   let c := p.layout
   let (roots, elements) := c.publicCounts
@@ -159,8 +159,7 @@ def Plan.reads (p : Plan) (witness : Array K) : Bytes :=
   let rootBytes := (List.range roots).flatMap fun i ↦ (p.portLimbs witness (.root i)).reverse.flatMap be
   let elementBytes := (List.range elements).flatMap fun i ↦
     let l := p.portLimbs witness (.element i)
-    let bytes := be (l.getD 2 0) ++ be (l.getD 1 0) ++ be (l.getD 0 0)
-    if c.narrow.contains i then bytes.drop 4 else bytes
+    be (l.getD 2 0) ++ be (l.getD 1 0) ++ be (l.getD 0 0)
   hashes ++ rootBytes ++ elementBytes
 
 end Spec.Pi2

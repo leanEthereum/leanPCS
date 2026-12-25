@@ -7,14 +7,14 @@ public import Spec.Pi1.Prover.Weight
 # π1-rec4's prover: the batching sumcheck
 
 `crates/leanvm/univariate/src/prover/batch.rs` (`prove_pairs`) and `prove.rs` step 9, as `Spec.Pi1.batch` and
-`sumcheckPairsDrawn` read them: `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack (`vars` variables),
+`sumcheckPairs` read them: `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack (`vars` variables),
 each weight table (`weightTable`) and stack zero-extended to it, two variables a round, low first:
 
 * a pair's polynomial `G(X) = G̃(y_0(X), y_1(X))`, `G̃(u_0, u_1)` the sum with the pair's two variables free (degree
   two in each), `(y_0, y_1) = (X + β_1 y_1, X + X²)` (`pair_point`, `cantor_beta1`): its coefficients `c_0 … c_8` but
-  `c_3` written (the claim gives it), the narrow challenge `z` drawn, the claim `G(z)`, both tables bound at
+  `c_3` written (the claim gives it), the challenge `z` drawn, the claim `G(z)`, both tables bound at
   `y_0(z)`, then `y_1(z)`;
-* with `vars` odd, the last variable an ordinary round: `c_0` and `c_2` written, its narrow challenge drawn;
+* with `vars` odd, the last variable an ordinary round: `c_0` and `c_2` written, its challenge drawn;
 * then each stack's value at its part of the point (`C_k` bound at its own variables), written.
 
 `G̃` is computed here from the tables' groups of four words directly (`a + b u_0 + c u_1 + d u_0 u_1` each), where the
@@ -111,7 +111,7 @@ def batchRounds {m : Type → Type} [Monad m] (π : KeccakState → m KeccakStat
       let c := pairPolynomial g
       if c.getD 3 0 + c.getD 6 0 != claim then return none
       sendAll ((c.take 3) ++ c.drop 4)
-      let z ← sampleNarrowW π
+      let z ← sampleW π
       let (u0, u1) := pairPointE z
       let t := (t.fold u0 round).fold u1 (round + 1)
       batchRounds π scales vars fuel (t, point ++ [u0, u1], polyEvalE c z)
@@ -125,7 +125,7 @@ def batchRounds {m : Type → Type} [Monad m] (π : KeccakState → m KeccakStat
         (q0 + scales.getD k 0 * a, q2 + scales.getD k 0 * b)) ((0 : E), (0 : E))
       send q0
       send q2
-      let r ← sampleNarrowW π
+      let r ← sampleW π
       batchRounds π scales vars fuel (t.fold r round, point ++ [r], q0 + (claim + q2) * r + q2 * r * r)
     else pure (some (t, point, claim))
 

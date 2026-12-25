@@ -28,7 +28,6 @@ theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V'
   | mul a b => simp only [Node.evalWith, h a (by simp [nodeReads]), h b (by simp [nodeReads])]
   | hash s f t => simp only [Node.evalWith, h s (by simp [nodeReads])]
   | low a => simp only [Node.evalWith, h a (by simp [nodeReads])]
-  | narrow a => simp only [Node.evalWith, h a (by simp [nodeReads])]
   | wide a k => simp only [Node.evalWith, h a (by simp [nodeReads])]
   | bits v s w => simp only [Node.evalWith, h v (by simp [nodeReads])]
   | ringWeight k n =>

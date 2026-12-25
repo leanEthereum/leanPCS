@@ -53,9 +53,6 @@ def sampleW : WriterM m E := do
   set c
   pure x
 
-/-- `sample_narrow()`, over `π`. -/
-def sampleNarrowW : WriterM m E := narrow <$> sampleW π
-
 /-- `sample_wide(count)`, over `π`. -/
 def sampleWideW (count : Nat) : WriterM m (List E) := do
   let (xs, c) ← StateT.lift ((← get).sampleWideWith π count)
