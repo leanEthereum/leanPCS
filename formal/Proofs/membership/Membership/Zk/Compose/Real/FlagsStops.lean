@@ -23,6 +23,9 @@ hides the data (`countPoint`). `romFalse_le` (`romFalse_le_t`) bounds such a `fa
   and the claims, `W`'s stopped opening and the index's opening (`cpT`), `T`'s point.
 * Each counts the refusals (`envWs_counts`, `envTs_counts`), makes at most `N + 2^33` calls for a first phase of `N`
   (`envWs_callsAtMost`, `envTs_callsAtMost`), and says `false` rarely (`envWs_false_le`, `envTs_false_le`).
+* The flag is at most that `false`: the flagged run and the environment's game agree up to the opening, where `ws`
+  (`ts`) is the counting decision's `false` (`flL_ws_le`, `flL_ts_le`); in the transfer's flagged game, **`flag_ws_le`**,
+  **`flag_ts_le`**.
 -/
 
 @[expose] public section
@@ -509,6 +512,118 @@ theorem flL_ws_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
     obtain ⟨_, -, _, -, h⟩ := h
     rw [hyt] at h
     cases h
+
+/-- `cpT` of an environment, in the game. -/
+theorem embedE_cpT_lazy (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
+    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) (tCom : Commitment) :
+    embedE (cpT envOps.hash envOps.perm statement index cols wC ch tCom) =
+      cpT lazyOps.hash lazyOps.perm statement index cols wC ch tCom := by
+  rw [cpT_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash, embedE_envOps_perm]
+
+/-- **The flag `ts` is at most `envTs`'s `false`.** -/
+theorem flL_ts_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.ts))}[b = true] ≤
+      Pr{let b ← romWorldE (envTs pre sel)}[b = false] := by
+  unfold romWorldE
+  rw [pr_runRom, pr_runRom]
+  unfold flL realGameE envTs
+  simp only [lazyOps_env, embedE_bind', embedE_liftE', bind_assoc]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun z _ ↦ ?_
+  rcases sel z.1.1 with _ | ⟨st, w⟩
+  · simp [runS_pure]
+  dsimp only
+  simp only [embedE_bind', bind_assoc, embedE_prefixE, prefixWith_eq_G, maskedFl_eq, map_bind, embedE_liftE',
+    embedE_maskedCommitH_any]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun y _ ↦ ?_
+  obtain ⟨⟨⟨idx, cols⟩, σ'⟩, c'⟩ := y
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yw _ ↦ ?_
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := yw
+  dsimp only
+  rcases wres with _ | wC
+  · refine le_of_eq_of_le ?_ zero_le
+    simp [flAfterW, KFlags.none, runS_pure]
+  dsimp only
+  rw [flAfterW]
+  simp only [Functor.map_map, map_bind, bind_assoc, embedE_bind', embedE_alphaE]
+  rw [indexComOf_eq_G, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
+  obtain ⟨⟨⟨alpha, ch⟩, σa⟩, ca⟩ := ya
+  dsimp only
+  have hvT : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  simp only [embedE_pure', pure_bind]
+  rw [ite_eq_left hvT]
+  simp only [tDataAt_eq_G]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yt _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yc _ ↦ ?_
+  obtain ⟨⟨⟨tres, t1⟩, σc⟩, cc⟩ := yc
+  dsimp only
+  rcases tres with _ | tC
+  · refine le_of_eq_of_le ?_ zero_le
+    simp [flAfterT, KFlags.none, runS_pure]
+  dsimp only
+  rw [embedE_map, embedE_cpT_lazy, flAfterT]
+  unfold cpT claimsWith
+  simp only [Functor.map_map, map_bind, bind_assoc, pure_bind, indexComOf_eq_G]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ys _ ↦ ?_
+  obtain ⟨⟨⟨s, ch'⟩, σs⟩, cs⟩ := ys
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yr _ ↦ ?_
+  obtain ⟨⟨r, σr⟩, cr⟩ := yr
+  dsimp only
+  rcases r with _ | ⟨cm, claims⟩
+  · refine le_of_eq_of_le ?_ zero_le
+    simp [flOpen, KFlags.none, runS_pure]
+  dsimp only
+  simp only [flOpen, map_bind, map_pure, bind_assoc, pure_bind, countPoint, indexOpenWith_eq_G]
+  generalize wPointOf claims.witness.point = p
+  generalize tPointOf claims.copy.point = q
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yo _ ↦ ?_
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yi _ ↦ ?_
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yt' _ ↦ ?_
+  obtain ⟨⟨tO, σo⟩, co⟩ := yt'
+  dsimp only
+  by_cases hc : (wHides q && tO.isNone) = true
+  · refine (prEvent_le_one _).trans (le_of_eq ?_)
+    rw [show tZkLayout.hides q = wHides q from rfl, hc, embedE_pure', runS_pure]
+    simp
+  · refine le_of_eq_of_le ?_ zero_le
+    rw [Bool.not_eq_true] at hc
+    simp [hc, runS_pure]
+
+/-! ## The flags in the transfer's flagged game -/
+
+/-- **`ws` in the transfer's flagged game**, for a first phase of at most `N` calls and statements of at most `98`
+bytes: `envWs`'s refusals. -/
+theorem flag_ws_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel KFlags.ws)))}[b = true] ≤
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) := by
+  rw [embedZ_flGameZ]
+  exact (flL_ws_le pre sel).trans (envWs_false_le hN hb)
+
+/-- **`ts` in the transfer's flagged game**, as `flag_ws_le`: `envTs`'s refusals. -/
+theorem flag_ts_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel KFlags.ts)))}[b = true] ≤
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
+        (lazyError tZkLayout (N + envCalls) : ℝ)) := by
+  rw [embedZ_flGameZ]
+  exact (flL_ts_le pre sel).trans (envTs_false_le hN hb)
 
 end Membership.Zk.Compose
 
