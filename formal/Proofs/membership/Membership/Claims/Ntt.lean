@@ -2,18 +2,21 @@
 module
 
 public import Membership.F0.Basis
-public import Membership.Claims.Cube
 public import Base.Ntt.Transform
 
 /-!
 # The additive transform is the novel-basis evaluation
 
 `Spec.Membership.values m offset c` (`domain.rs`, `values`) takes the `2^m` novel-basis coefficients `c` of a
-polynomial to its values at `offset + point i`, one butterfly layer per basis vector, and `coefficients` undoes it:
+polynomial to its values at `offset + point i`, one butterfly layer per basis vector, and `coefficients` undoes it
+(`Base.Ntt.values_coefficients_K`, `Base.Ntt.values_getD_K`, in `Base.Ntt.Transform`). Here:
 
-* `values_coefficients_K` (and `_E`): on `2^m` entries `values` undoes `coefficients`, at any offset;
-* `values_getD_K`: entry `p < 2^m` of `values m offset c` is `Σ_j c_j X_j(offset + point p)`
-  (`X_j = ∏_{bit t of j} w_t`, `w_t = S^t`) for `m ≤ 36` (the basis is a Cantor basis, `Base.Ntt.isCantorBasis`);
+* `stageF_false_true`, `coefficientsF_valuesF`: on sequences, a layer undoes its inverse, and `coefficientsF` undoes
+  `valuesF`;
+* `sum_X_eq_tablePoly` (by `sum_range_eq_sum_cube`, `X_idx`): the novel-basis sum `Σ_j X_j(x) c_j` is F1's
+  `tablePoly` of the table `b ↦ c[cubeIdx b]` at `x`;
+* `values_getD_tablePoly`: entry `p < 2^m` of `values m offset c` is that `tablePoly` at `offset + point p`, for
+  `m ≤ 36` on a Cantor basis (`CantorUpTo m`);
 * `tablePoly_coefficients`: the table `coefficients m offset v` holds the polynomial taking the value `v[p]` at
   `offset + point p`.
 -/
@@ -80,30 +83,6 @@ theorem coefficientsF_valuesF (lamOf : ℕ → ℕ → K) :
     rw [valuesF_succ, coefficientsF_succ, coefficientsF_valuesF lamOf m, stageF_false_true]
 
 end Core
-
-/-! ## Only the entries below `2^m` matter -/
-
-section Congr
-
-variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
-
-end Congr
-
-/-! ## The arrays: `layer`, `values`, `coefficients` -/
-
-/-! ### The folds, for `K` -/
-
-/-! ### The folds, for `E` -/
-
-/-! ## The points, the digits, the Cantor basis -/
-
-/-! ## The novel basis -/
-
-section Eval
-
-variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
-
-end Eval
 
 /-! ## On arrays, and as F1's tables -/
 

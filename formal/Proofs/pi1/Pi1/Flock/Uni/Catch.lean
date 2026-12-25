@@ -6,33 +6,11 @@ public import Pi1.Flock.Uni.Prefix
 @[expose] public section
 
 /-!
-# The bad family catches, given the code's evaluators
+# Facts on a fitting transcript of Flock's rounds
 
-`Catches (flockProg κ) (flockBad κ)` is `FlockSound`'s deterministic theorem (`flock_front`) on the
-transcript: a completed transcript whose ring claim holds of the column and whose pending claim is
-its sum has a satisfied relation, or one of its challenges is in its bad set.
-
-**What it needs of the code** (`Tx`, from the evaluator transcription, another branch): the
-evaluators the verifier calls equal the cube forms of `FlockSound`:
-
-* `fixed`: `fixed_challenges` are leanVM's fixed coordinates (`fixedPt`);
-* `epow`: `E::pow` is the power;
-* `interp`: the skip's `lagrange_interpolate` at `z` is `interp` over `skipNodes 3`;
-* `target`: the ring switch's target in tower order is `Σ_cy x^cy Φ_tower(s_cy)`;
-* `ring`: the ring claim's weight (`towerCoefficients` on the 64 twists) is `Φ_tower(eq(p, ·))`
-  against the column;
-* `claim`: `Pending::new`'s claim is `r_lc` plus the terminal's two known terms;
-* `sum`: the pending sum (`Pending.G`, `Pending.L` on the setup stacks) is the matrices' part against
-  the slices.
-
-Each is stated for every input (the lists the code reads being `List.ofFn` of the cube forms'
-functions). **`catches_of_tx`** proves `Catches` from them; **`flockSound_of_tx`** is then the
-interface's `FlockSound κ`.
-
-The rest is here: the transcript's shape (`Fits`, from `DoneFits`), the decoded rounds' consistency
-(`sc_consistent`, from `decode_consistent`), the code's result as the run's (`outOf_parse`: the
-point, the map, the slices, `r_lc`), and each bad event of `Front.Bad` as a hit of `flockBad`
-(`hit_of_bad`, by the prefix property).
+The transcript's shape (`doneFits_rd`: a fitting transcript's rounds and their lengths), the consistency of a
+sumcheck decoded from its rounds (`sc_consistent`, from `decode_consistent`), and list facts on points and slices
+(`fin_append_cast`, `ofFn_three_parts`, `sliceList`, `eq_sliceList`).
 -/
 
 namespace FlockSound.Uni

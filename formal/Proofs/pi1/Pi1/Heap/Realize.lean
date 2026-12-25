@@ -6,20 +6,16 @@ public import Pi1.Heap.Balanced
 @[expose] public section
 
 /-!
-# The blocks of an instance
+# The tuples of an instance
 
-The leaves SPEC §5.2 assigns, read off an `M3Instance` and a stack `q`:
+The tuples of the leaves `docs/pi1.md` §5 assigns, read off an `M3Instance` and a stack `q`:
 
-* **`tableBlock I q j`**: table `j`'s `2^τ_j` rows; executed row `x`'s leaf pushes and pulls the
-  tuples of its flushes of each side (`rowTuples`), a padding row's leaf has none (its leaf is
-  `1`, as at `leanvm-univariate` `56ea040`). Its pushes are a permutation of the table's part of
-  `flushTuples` (`pushes_tableBlock_perm`): flush by flush there, row by row here
-  (`perm_flatMap_map_comm`).
-* **`pairBlock I q b₁ b₂`**: a pair of boundary blocks of one height, row `x`'s leaf pushing
-  `b₁`'s row `x` and pulling `b₂`'s (the memory's seed and finalize, the bytecode's).
-* **`boundaryRow I q b 0`**: a boundary block of one row, for the root (the state boundary).
+* a table row's flushes of a side (`flushTuple`, `rowTuples`), and a table's (`tableTuples`): `flushTuples` is the
+  tables' parts (`flushTuples_eq`), each a permutation of its rows' tuples (`rows_perm_tableTuples`): flush by flush
+  there, row by row here (`perm_flatMap_map_comm`);
+* a boundary block's rows (`boundaryRow`, `boundaryRows`), the instance's boundary tuples (`boundaryTuples_eq`).
 
-These are generic in the instance; `Heap.LeanIsa` assembles leanISA's.
+These are generic in the instance; `Pi1.Ids.RealizeC` assembles the Keccak VM's heap from them (`hdOf_realizes`).
 -/
 
 namespace Heap

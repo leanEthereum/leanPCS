@@ -1,5 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Soundness/Walk.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), at the Keccak VM's `run`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Soundness/Walk.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), at the Keccak VM's
+-- `run`.
 module
 
 public import KeccakVmProofs.KeccakVm.Isa

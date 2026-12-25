@@ -16,7 +16,7 @@ public import KeccakVmProofs.UniStatement.FlockBase
 * **`walkedTerminal`** (`walked_terminal_with::<_, KeccakWalked>`): the column weights `w = s ⊗ eq(chi_in', ·)`,
   the specification's forward walk `r1cs.rows w`, weighed by `e = (L(z_skip) ⊗ eq(row_low)) ⊗ eq(chi_in, ·)` and
   `α`, plus the `C = I` claim's `α² eq(chi_in, chi_in') Σ e_z s_z` and the constant position's pin
-  `α³ eq(word 1, chi_in') s_0` (`known_weights_with` at `CONSTANT_COLUMN = 64`).
+  `α³ eq(word 1, chi_in') s_0` (`known_weights` at `CONSTANT_COLUMN = 64`).
 * **`structuredTerminal`** (`structured_terminal`): the same value from the block's structure, a few thousand `E`
   operations: the packing weights split at bit `p = max(k, 3)`, the 40 correlations through partial correlations,
   the eq factors of a word (lane, kind, round), the 25 lanes of `b` spread over their two offsets, the constant

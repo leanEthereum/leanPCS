@@ -19,32 +19,12 @@ public import KeccakVmProofs.Lv42.Arithmetization.Completeness.MessagesBase
 @[expose] public section
 
 /-!
-# The row of an executed instruction
+# The messages of an executed instruction's row
 
-The witness of `constraintCompleteness` writes one row per executed state, in the table of the
-opcode the program holds there. `rowOf mem pc fp cnt rbc ins` is that row for the instruction `ins`
-executed from `(pc, fp)` over the image `mem`: the typed row of `Arithmetization.Tables`
-(`xorRowOf` and its siblings, with the `JUMP` table's honest local witnesses appended), as a raw
-row. Its memory reads carry the counts `cnt 0, cnt 1, …` in the order the circuit reads them, and
-its bytecode read the count `rbc`.
-
-`sendsOf` is what any such row sends, in the shape every table shares (`Completeness.Messages`):
-the state pull and push, the bytecode pull and push of `entry ins` at `pc`, and per read a
-memory pull of `(addr, count, v)` and a push of `(addr, g·count, v)`. `readAddrs` lists the
-cells an instruction reads, and the memory reads of the row are those cells with the limbs the
-image holds there. The master lemma `rowOf_sends` says that if the instruction executes
-from `(pc, fp)` to `next` then the row sends exactly `sendsOf` with `next`, and
-`readAddrs_valid` that every cell it reads is an address of the image. Both are per table,
-from the table's relation (`*_refines_iff`) and the closed forms of `Completeness.Messages`.
-
-## Wrong readings excluded
-
-* The messages carry the limbs the image holds, not the row's own formulas: the third read of an
-  `XOR` row carries `v_A + v_B`, and that this is the word at `fp·o_C` is the execution's
-  (`xor_refines_iff`), never the row's. A row for an instruction that does not execute sends
-  something else, and the bus rejects it.
-* The `DEREF` target cell is `p·o_2` for the pointer `p` the image holds at `fp·o_1`, not
-  `fp·o_2`: its address is the one read that depends on another.
+`sendsOf` is what a row of an opcode table sends, in the shape every table shares: the state pull
+and push, the bytecode pull and push of the entry `e` at `pc` (`bcMsgOf`), and per read a memory
+pull of `(addr, count, v)` and a push of `(addr, g·count, v)` (`memMsgOf`). `rowSends_mk` reads a
+component's sends (`Completeness.MessagesBase`'s `rowSends`) off its row circuit.
 -/
 
 namespace Lv42.Arithmetization

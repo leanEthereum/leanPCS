@@ -1,17 +1,16 @@
--- New here: a sponge chain's calls in the edges: in order, or a broken capacity chain.
+-- New here: the broken capacity chains of the permutation's edges, and their count.
 module
 
 public import Pi1.Complete.Bad.Hits.Reduce
 
 /-!
-# A sponge chain's calls in the edges
+# The broken capacity chains
 
 A sponge's calls `x_0 → y_0, …, x_n → y_n` chain their capacities: `x_0`'s is the zero state's, `x_(i+1)`'s is
-`y_i`'s (absorbing a block keeps lanes `17 … 24`). If every call is an edge of the permutation's edges, either the
-last call's input has the capacity of an older edge's output (the call before it is older: the honest point draw's
-form in `PointQueried`), or some edge broke a capacity chain (**`CapChain`**: its output's capacity is an older input's
-or its own input's, and its input's capacity is an older output's or the zero state's): **`chain_or_capChain`**.
-`CapChain` is sparse, `(L + 1) · 2^1088` a given end with `L` older edges (**`sparseLen_capChain`**).
+`y_i`'s (absorbing a block keeps lanes `17 … 24`). An edge breaks a capacity chain (**`CapChain`**) when its output's
+capacity is an older input's or its own input's, and its input's capacity is an older output's or the zero state's
+(`capZero`). `CapChain` is sparse, `(L + 1) · 2^1088` a given end with `L` older edges (**`sparseLen_capChain`**);
+Two list lemmas: `mem_drop_of_lt`, `split_at`.
 -/
 
 @[expose] public section

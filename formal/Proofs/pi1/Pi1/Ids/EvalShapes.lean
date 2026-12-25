@@ -20,7 +20,7 @@ import all Init.Data.ToString.Basic
 At both reference shapes (128 and 8 signatures) the shape's facts hold (`evalShape_of`, by `decide` on the heap
 computed from its sorted blocks, `Pi1.Sound.Link.heap_reference`), so:
 
-* **`diffsEvalLen`**: the relations at `t` all zero, with values as many as the verifier reads, give every identity at
+* **`diffsEval`**: the relations at `t` all zero, with values as many as the verifier reads, give every identity at
   `t`;
 * **`slotsShort`**: the bridge `FinalBridges.slotsShort`.
 -/

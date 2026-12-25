@@ -14,8 +14,7 @@ Each table's part (`Pi1.Sound.Code.tablePartE`) on the values the honest prover 
 * each fingerprint the sent values do not give, read and bound (`boundRel_holds`: `linearise`'s terms and known part
   against the prover's fingerprint, `lineariseE_val`, `fingerprintAt_eq`).
 
-**`tablePart_holds`**: every relation of a table's part holds, and **`tablesRels_holds`**: every relation of the
-tables' fold (`mainRelsE`'s first part) holds, given the evaluated `flushesAgree`.
+**`tablePart_holds`**: every relation of a table's part holds, given the evaluated `flushesAgree`.
 -/
 
 @[expose] public section

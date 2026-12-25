@@ -7,24 +7,16 @@ public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 @[expose] public section
 
 /-!
-# `Balanced`, but with probability at most `4·N/|E|`
+# `Balanced` and the heap that realizes a bus
 
 `Lv42.Protocol.M3Instance.Balanced q` is `(I.tuples q .push).Perm (I.tuples q .pull)`: the
 executed rows' flushes and the boundary blocks' tuples, push against pull, as multisets. A heap
 layout **realizes** the bus of a stack `q` (`Realizes`) when its push tuples (its blocks' and the
 state boundary's push at the root) are a permutation of `I.tuples q .push`, and its pull tuples of
-`I.tuples q .pull`; then `Balanced q` is the heap's own balance (`Realizes.balanced_iff`), and:
-
-* **`prob_sat_not_balanced`**: for a well-formed layout that realizes the bus of `q`, the heap
-  holds at a uniform `(α, β)` while `q` is not balanced with probability at most `busError N`
-  (`= 4·N/|E|`), `N` bounding both sides' tuple counts (`busCount`, a function of the instance
-  alone, `length_tuples`);
-* **`prob_exists_candidate_le`**: the same union-bounded over a list `L` of candidate stacks (a
-  WHIR root's level-0 Johnson list), each with its layout: at most `busError (L.length · N)`
-  (`= L.length · busError N`, `busError_mul`). The challenges are drawn after the stacks are fixed.
-
-The events are in the form the reduction's round errors take (a lost state, `¬ Balanced q`, and
-a challenge that wins it, `Sat`), counted (`card_*`) and as `Pr` over `$ᵗ ((Fin 4 → E) × E)`.
+`I.tuples q .pull`; then `Balanced q` is the heap's own balance (`Realizes.balanced_iff`). `busCount` bounds both
+sides' tuple counts, a function of the instance alone (`length_executed`, `length_tuples`).
+`Pi1.Rounds.BusSq` counts the challenges at which a realizing heap holds while `q` is not balanced
+(`card_sat_not_balanced_le_sq`).
 -/
 
 namespace Heap

@@ -1,4 +1,4 @@
--- New here: the honest point draw is the end of a recorded sponge chain (`PointChain`).
+-- New here: the honest run's commitments and seed at a function.
 module
 
 public import Pi1.Complete.Bad.Chain.Sponge
@@ -7,13 +7,9 @@ public import Pi1.Complete.Bad.Chain.Pending
 public import Pi1.Complete.Bad.Bind.Bound
 
 /-!
-# The point draw's recorded chain
+# The honest run's start at a function
 
-On every outcome of the simulated experiment, at the final edges' function `g`, the honest point draw (`pointAt`)
-hashes the channel after the writer before `C2`'s commitment and `C2`'s root and answer: at least `136` bytes
-(`absorbing_length_ge`), so its Keccak-256 is a chain of `n ≥ 1` calls `x_i → g x_i`, the capacity passed along
-(`keccakStateWith_chain`), each a forward call of the honest tail (`pointSponge_mem_tail`), so an edge of the final
-edges (`tail_recorded`); its first challenge is `t`. **`pointChain : PointChain`**.
+**`startAt_some`**: `startAt`'s value is `C1`'s and the setup's commitments made at `g`, and the seed.
 -/
 
 @[expose] public section

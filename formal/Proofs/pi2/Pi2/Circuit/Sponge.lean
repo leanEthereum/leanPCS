@@ -48,8 +48,6 @@ theorem runInsts_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} 
     obtain ⟨J, hJ, rfl⟩ := hI
     exact keccak32_sound h hw hJ s hs l hl hp z hz
 
-/-! ## The chain check -/
-
 /-! ## Soundness -/
 
 section Sound

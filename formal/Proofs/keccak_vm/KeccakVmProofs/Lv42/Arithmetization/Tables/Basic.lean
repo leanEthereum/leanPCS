@@ -5,8 +5,8 @@
   f0393df4, file lean_vm/LeanVM/Arithmetization/Tables/Basic.lean. MIT OR Apache-2.0; see AGENTS.md.
   `LeanVM` renamed `Lv42`.
 
-  The vocabulary the six opcode tables share, and that the boundary blocks reuse: the
-  row environment, and the two `Option` facts that turn a `guard` of `execute` into an equation.
+  The vocabulary the opcode tables share: the `Option` fact that turns a `guard` of `execute`
+  into an equation.
 -/
 
 module
@@ -18,19 +18,14 @@ public import KeccakVmProofs.Lv42.Arithmetization.Channels
 /-!
 # Shared vocabulary of the tables
 
-Nothing here is transcribed. What the tables share beyond this file lives where it belongs: the limb
-arithmetic (`add_limbs`, `mul_limbs`, `ofK_eq_ofLimbs`, `isInK_ofLimbs`, `ofLimbs_of_isInK`,
-`ofLimbs_eq_zero_iff`, `E.ofCell`) is `LeanVM.Parameters.Field`'s, and reading a
-word of the image back as a row's limbs (`MemImage.limbsAt`, `MemImage.cellAt`) is
-`Lv42.Semantics`'s. A row's three-limb column `v` is the word
+Nothing here is transcribed. The limb arithmetic the tables share (`add_limbs`, `mul_limbs`,
+`ofK_eq_ofLimbs`, `isInK_ofLimbs`, `ofLimbs_of_isInK`, `ofLimbs_eq_zero_iff`) is
+`LeanVM.Parameters.Field`'s. A row's three-limb column `v` is the word
 `E.ofLimbs v[0] v[1] v[2]`, spelled as `MemPull.Guarantees` spells it.
 
-* `rowEnv data` is the prover environment of a row of a table without local witnesses: no
-  witness slots, the data, no hints. `*_exec_complete` states completeness in it, and so do the
-  boundary blocks (`Lv42.Arithmetization.Boundary`).
-* `guard_bind_eq_some_iff` and `guard_eq_some` are the `Option` facts the `*_spec_iff`
-  characterisations and the row builders need: `execute` checks each relation with `guard`,
-  and `guard p >>= f = some b` says `p` and `f () = some b`.
+`guard_bind_eq_some_iff` is the `Option` fact the `*_refines_iff` characterisations need:
+`execute` checks each relation with `guard`, and `guard p >>= f = some b` says `p` and
+`f () = some b`.
 -/
 
 namespace Lv42.Arithmetization

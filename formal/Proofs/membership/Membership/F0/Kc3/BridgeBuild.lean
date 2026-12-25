@@ -8,10 +8,9 @@ public import Membership.F0.Kc3.BridgeKeccak
 /-!
 # The membershipT rows: the two builders make the same rows
 
-`sim_membershipBuilder`: from every builder, the statement's `membershipBuilder` and F0b's
+`sim_membershipBuilder`: from every builder, the statement's `membershipBuilder` and `Kc3Circuit`'s
 `membershipBuild` make the same rows and inputs and return the same wires of `y` and of the root
-(read by `srcTr`). `finish_rows`: the closed circuits' rows are the same, for every builder and
-wires of `y` and root.
+(read by `srcTr`).
 -/
 
 namespace Membership.F0.Kc3Bridge

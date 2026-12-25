@@ -9,10 +9,10 @@ public import Membership.F0.Circ.Bytes
 # The membershipT circuit's builder, in the form the proofs read
 
 A second transcription of `quotient::circuit::Builder` (`crates/membership/quotient/src/circuit.rs`), next to the
-Statement's (`formal/Statement/Spec.Membership/Circuit.lean`): the same rows in the same order, its loops written as
-`mapM` over `List.range` (the Statement's as `for` loops filling arrays). `Sim.lean`, `Loops.lean`, `Keccak.lean`,
-`Build.lean` prove the two make the same rows; `Semantics.lean`, `KeccakGadget.lean`, `Membership.lean` prove what
-these rows compute.
+Statement's (`formal/Spec/Membership/Circuit.lean`): the same rows in the same order, its loops written as
+`mapM` over `List.range` (the Statement's as `for` loops filling arrays). `BridgeSim.lean`, `BridgeLoops.lean`,
+`BridgeKeccak.lean`, `BridgeBuild.lean` prove the two make the same rows; `Semantics.lean`, `KeccakGadget.lean`,
+`Membership.lean` prove what these rows compute.
 
 The sources are the Statement's five (`zero`, `one`, `three`, `row r`, `free`); the builder before `finishT` reads
 only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on bits: a NOT is `(0, 1, a)`, an XOR

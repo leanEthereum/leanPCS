@@ -21,8 +21,7 @@ stream is a merge hazard (`Pi1.Hazard.graphOrHazard`).
 * **`recordedKnowledgeSoundness_of`**: π1's knowledge soundness gives `RecordedKnowledgeSoundness`, by
   `Pi1.Hazard.graphOrHazard` and the hazard game's bound (`Pi1.Hazard.Pr_hazard_le`);
 * **`recordedKnowledgeSoundness`**: the same at π1's extractor, with no hypothesis
-  (`Pi1.Sound.knowledgeSoundness_holds`);
-* **`pi1Accepts_eq`**: the recursion's π1 check is `recordedAcceptsWith` at Keccak-f[1600].
+  (`Pi1.Sound.knowledgeSoundness_holds`).
 -/
 
 @[expose] public section
@@ -396,8 +395,6 @@ theorem recordedKnowledgeSoundness_of
 theorem recordedKnowledgeSoundness :
     Security.Pi1.RecordedKnowledgeSoundness (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode) :=
   recordedKnowledgeSoundness_of Pi1.Sound.knowledgeSoundness_holds
-
-/-! ## The recursion's π1 check -/
 
 end Recursion.Recorded
 

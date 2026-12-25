@@ -9,13 +9,13 @@ public import Mathlib.Algebra.CharP.Two
 /-!
 # The membership circuit's gate
 
-`gate x y c v = v + y + c + x c` (`crates/membership/quotient/src/protocol.rs`, `gate`): on bits it says
-`V = Y ⊕ (C ∧ ¬X)`, Keccak's χ.
+`gate x y c v = v + y + c + x c`, the row's `V = Y + C + X·C` (`gate_k` of
+`crates/membership/quotient/src/circuit.rs`): on bits it says `V = Y ⊕ (C ∧ ¬X)`, Keccak's χ.
 -/
 
 namespace Kc3
 
-/-- **The gate** `V + Y + C + X·C` of a row's cells `(X, Y, C, V)` (`protocol.rs`'s `gate`): on bits it says
+/-- **The gate** `V + Y + C + X·C` of a row's cells `(X, Y, C, V)` (`circuit.rs`'s `gate_k`): on bits it says
 `V = Y ⊕ (C ∧ ¬X)`, Keccak's χ. Of degree 2. -/
 def gate {R : Type*} [CommRing R] (x y c v : R) : R := v + y + c + x * c
 

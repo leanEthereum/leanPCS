@@ -15,7 +15,7 @@ import Base.Facts
   to the verifier's stages (`Pi1.Ids.TowerNet.twStage`) on a unit vector (`stages_loop`);
 * **`applyLinear_linearImages`**: the map applied from its 192 basis images is `Φ(x) = Σ_k c_k x^(2^k)`, since `Φ` is
   additive (characteristic two) and `x` is the sum of its set bits' basis words;
-* **`ringEntry_eq`**: at an eq product of a cube point, `Φ` is `Σ_k d_k Π_m (bit ? p_m^(2^k) : 1 + p_m^(2^k))`.
+* **`phi_eqProd`**: at an eq product of a cube point, `Φ` is `Σ_k d_k Π_m (bit ? p_m^(2^k) : 1 + p_m^(2^k))`.
 -/
 
 @[expose] public section

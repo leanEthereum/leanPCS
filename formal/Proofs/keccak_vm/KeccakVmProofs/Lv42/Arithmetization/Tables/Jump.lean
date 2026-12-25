@@ -47,8 +47,7 @@ o_f` (`exec_eq`, `execute`); `jump_refines_iff` expands it: the successor is
 `(v_pc, v_fp)` when `v_cond ≠ 0` and `(g·pc, fp)` otherwise, so the bindings alone make a
 successor exist. `JumpSpec r next data` adapts the relation to Clean's prover data and is the
 table's `Spec`; `ProverAssumptions r data _ := ∃ next, JumpSpec r next data` is the honest
-prover's row (see `Lv42.Arithmetization.Tables.Xor` for the template), proved of the row
-of any valid execution by `jumpRowOf_refines` (`jump_exec_complete`); completeness discharges
+prover's row (see `Lv42.Arithmetization.Tables.Xor` for the template); completeness discharges
 the four pulls from its bindings and the two residuals from the honest witnesses
 (`flags_complete`). The relation does not mention `w`: with `v_cond = 0` the residuals accept
 every `w`, and the honest generator's `0` is one satisfying assignment among all of them. The
@@ -64,25 +63,12 @@ row; soundness reads `b` off the residuals (`flags_sound`), and leaves the bytec
 guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by construction
 (`decode_entry`, in completeness).
 
-**The witness discipline.** `jump_env_iff` says exactly which prover environments use the two
-local witnesses: slot `offset` is the honest inverse and slot `offset + 1` the honest
-indicator of the row's condition. `jumpEnv data r` is that environment for a row over its
-data, in which `jump_exec_complete` pushes the row of any valid execution through
-`completeness`. Clean's array generator `Circuit.witgen` computes the same two values (the
-tests run it), but its environment carries no data, so the data-carrying environment is
-`jumpEnv`, whose witness discipline is the theorem.
-
-**Rows from executions.** `jumpRowOf mem pc fp o_c o_d o_f r_c r_d r_f r_bc` reads the three
-low limbs back from the image (`MemImage.limbsAt`); `jumpRowOf_refines` proves it refines the
-relation, and `jump_exec_complete` its acceptance by `main` in `jumpEnv`, witnesses included,
-from the execution alone.
-
 ## Wrong readings excluded
 
 * The three memory reads carry literal zeros above the low limb, so the condition, destination
   and frame words are in `K` whether or not the branch is taken, as `step` asserts.
 * `b·(b + 1) = 0` is not the constraint: `flags_sound` needs both
-  residuals, and `b = 1` at `v_cond = 0` fails the first (`flags_sound`, in the tests).
+  residuals, and `b = 1` at `v_cond = 0` fails the first (`flags_sound`).
 * The successor is a degree-two coordinate of the state push, not a column: there is no
   `next_pc` column to constrain.
 -/
@@ -221,8 +207,7 @@ def jumpTable : GeneralFormalCircuit K JumpRow Regs where
   -- The row refines the relation over the data's image, to the pushed successor.
   Spec := JumpSpec
   -- The honest prover's row: written from a valid step, it is bound and executes its
-  -- instruction (the bindings alone, by `jump_refines_iff`). Proved of the row built from any
-  -- valid execution by `jumpRowOf_refines`; see `jump_exec_complete`.
+  -- instruction (the bindings alone, by `jump_refines_iff`).
   ProverAssumptions r data _ := ∃ next, JumpSpec r next data
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,

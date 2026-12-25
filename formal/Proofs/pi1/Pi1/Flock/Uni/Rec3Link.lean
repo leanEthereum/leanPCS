@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The verifier is transcribed from
--- `crates/leanvm/statement/src/flock_min.rs` (`verify_walked`).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Flock.Uni.Link
@@ -8,21 +7,9 @@ public import Pi1.Rounds.RecStatement
 @[expose] public section
 
 /-!
-# π1-rec3's Flock front as a chain program, and its code-level link
+# The squares' number
 
-`Flock.verifyWalkedFs F (14 + κ) flockMain .rec3` (skip `3`, the slices sent, the ring map in tower order, the
-zerocheck's coordinates after the seven fixed ones the squares of one challenge, the lincheck's terminal walked) is
-the chain program `flockProg3 κ` (no root, no tail), whose `23 + κ` rounds are the main line's but the first:
-
-* `⟨false, 0, 0⟩`: **one** challenge `c`; the zerocheck point's `4 + κ` sampled coordinates are `squares c (4 + κ)`;
-* `⟨false, 8, 0⟩`, `11 + κ` zerocheck rounds, `v_a, v_b` then `α`, `8` lincheck rounds: the main line's;
-* `⟨false, 64, 5⟩`: the `64` slices, **the walk's zero** (`walkOf`: `walkedTerminal … + r_lc`, required before the
-  ring map's challenges), then the ring map's six challenges.
-
-The result (`outOf3`) is the code's, the point and the ring switch's end. **The main line's reading** of a
-transcript is `outOf κ (expandFd κ d)`: the first round's challenge written out as its squares (`expandFd`), read by
-the main line's `outOf` (point, end, pending); its point and end are `outOf3`'s (`outOf_expandFd`). **`flock_link3`**
-is the equation of channel programs, for every lawful monad and permutation.
+`length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
 -/
 
 namespace FlockSound.Uni

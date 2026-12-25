@@ -1,22 +1,17 @@
--- New here: π1's degenerate challenges' bound from the fresh edges of the lazily sampled permutation.
+-- New here: the fresh edges' bound of the lazily sampled permutation within π1's degenerate challenges' bound.
 module
 
 public import Pi1.Complete.Bad.Engine
 public import Pi1.Complete.Residual
 
 /-!
-# The degenerate challenges' bound from bad edges
+# The fresh edges' bound within `badBound`
 
-`BadBound Bad badBound` (`Pi1/Complete/Core.lean`, `Residual.lean`) asks that, in the experiment against the lazily
+`BadBound Bad badBound` (`Pi1.Complete.Core`, `Pi1.Complete.Residual`) asks that, in the experiment against the lazily
 sampled permutation, a choice in scope whose challenges at the final edges' function are degenerate has probability at
-most `badBound Q = (Q + 2^34) / 2^160`. It follows (**`badBound_of_hits`**) from
-
-* **`Hits Bad B`** (deterministic): on every outcome of the experiment, such a choice leaves a bad edge (`SomeBad B`):
-  an edge `(x, y)` drawn when the edges older than it were `E'`, with `B E' x y`;
-* **`Sparse B b`**, `b ≤ 2^1439`: each end of an edge leaves at most `b` bad points of the other;
-* **`ExpCost C`**, `C ≤ 2^34`: the experiment makes at most `Q + C` calls of `π`, `π⁻¹`;
-
-by the fresh edges' bound (`Pr_someBad_le`): `(Q + C) · b / 2^1599 ≤ (Q + 2^34) / 2^160`.
+most `badBound Q = (Q + 2^34) / 2^160`. **`ExpCost C`**: the experiment makes at most `Q + C` calls of `π`, `π⁻¹`.
+**`fresh_le_badBound`**: for `b ≤ 2^1439` (each end of an edge leaves at most `b` bad points of the other) and
+`C ≤ 2^34`, the fresh edges' bound (`Pr_someBad_le`) is within it: `(Q + C) · b / 2^1599 ≤ (Q + 2^34) / 2^160`.
 -/
 
 @[expose] public section

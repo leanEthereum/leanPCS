@@ -9,7 +9,8 @@ public import KeccakVmProofs.KeccakFlock.Block
 # The prover's rows are the block's
 
 The honest prover's rows (`Spec.Pi1.FlockBlock.rowForm`, as lists: `rowA`, `rowB`) are, as multisets of positions,
-the rows of the Keccak-f block's matrices `KeccakFlock.matA`, `matB` (`KeccakFlock.row`): `rowA_perm`, `rowB_perm`.
+the rows of the Keccak-f block's matrices `KeccakFlock.matA`, `matB` (`KeccakFlock.row`): **`rows_perm`**, region by
+region (`rows_perm_port`, `rows_perm_product`, `rows_perm_state`, `rows_perm_gap`, `rows_perm_empty`).
 -/
 
 @[expose] public section

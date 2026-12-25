@@ -5,9 +5,9 @@
   f0393df4, file lean_vm/LeanVM/Arithmetization/Boundary.lean. MIT OR Apache-2.0; see AGENTS.md.
   `LeanVM` renamed `Lv42`.
 
-  The three bus blocks owned by no table: the memory seed/finalize block, the bytecode
-  seed/finalize block, and the verifier's state boundary, each a Clean component, sound and
-  complete for what its interactions say.
+  Two of the three bus blocks owned by no table: the memory seed/finalize block and the bytecode
+  seed/finalize block, each a Clean component, sound and complete for what its interactions say.
+  The third, the verifier's state boundary, is `KeccakArith.Ensemble`'s `kVerifier`.
 -/
 
 module
@@ -43,76 +43,43 @@ the initial state `(1, 1)` and pulls the final state `(g^(N_prog - 1), 1)`. None
 constraint: each is its two flushes.
 
 **The rows.** `MemRow` is the memory block's row: the address `idx` (the index column of §6.5,
-which the verifier computes and which is a column here until Clean PR #446), the finalize count
-`cntFin`, and the word's three limbs `m`; `BytecodeRow` is the bytecode block's: the counter
-`idx`, the finalize count, and the entry as the opcode and the seven operand slots, in the
-order of `BytecodeMsg`. `PublicIO` is what the verifier reads off the public data:
-the four lanes of the public input (§2, §8.2), and `PublicIO.ofInput input` is the public input
-of a run, which `SatisfiedBy` requires of the witness. The verifier is a function of the public
-program, `leanIsaVerifier prog`, and pulls `Expression.const prog.finalPc`: leanVM's
-`layout(prog, …)` derives the counter from the program and writes it into the block as a
-constant, so here it is a constant of the component, never a column and never a public
-coordinate, and the statement's ensemble is `leanIsaEnsemble prog`.
+which the verifier computes and which is a column here), the finalize count `cntFin`, and the
+word's three limbs `m`; `BytecodeRow` is the bytecode block's: the counter `idx`, the finalize
+count, and the entry as the opcode and the seven operand slots, in the order of `BytecodeMsg`.
+`PublicIO` is what the verifier reads off the public data: the four lanes of the public input
+(§2, §8.2), and `PublicIO.ofInput input` is the public input of a run. The verifier is
+`KeccakArith.Ensemble`'s `kVerifier`; it pulls the program's `finalPc` as a constant, never a
+column and never a public coordinate, as leanVM's `layout(prog, …)` writes it into the block.
 
 **The specifications.** A block's `Spec` is what its pull guarantees (`Channels`): `MemSpec r
 data` says the row is bound to the image the data names, `MemBindings (imageOf data).2 r`, the
 cell at `idx` holding the row's word `E.ofLimbs m[0] m[1] m[2]`; `BytecodeDecodes r` says the
-row's entry decodes to an instruction (`decode`), the program-free guarantee of the bytecode
-pull, which reads no data. The program is not the block's to name: its rows are the public
-program's entries because the verifier forms them from the program (§8.5, Bus 4;
-`Coord::Public`), which the statement gives as the conjunct `BytecodeRowsAreTheProgram prog` of
-`SatisfiedBy prog`, that the block's rows are `bytecodeRowOf prog i cntFin` for every slot `i`
-with some finalize count. `BytecodeBindings prog r` is that conjunct's per-row reading, the
-program fetching at `idx` an instruction the row's entry decodes to: proved of every
-`bytecodeRowOf` row (`bytecodeRowOf_bindings`), derived for every seed row by `Soundness`, and
-never the block's `Spec`, since the program is public and never prover data. The verifier's
-`Spec` is `True`: the state pull carries no guarantee, since a pulled state need not be
-reachable (a closed walk balances), and what the state boundary yields, a run from `(1, 1)` to
-`(g^(N_prog - 1), 1)` inside a balanced bus, is `exists_run_of_balanced`, stated once, from
-balance, never per component. Access counts are outside every specification: nothing checks a
-finalize count (§6.2, "Nothing checks the finalize counts"), and a wrong one can only unbalance
-the bus.
+row's entry is well formed (`EntryOk`), which reads no data. The program is not the block's to
+name: that the block's rows are the public program's entries is the statement's conjunct
+`BytecodeRowsAreTheProgram` (`KeccakArith.Ensemble`). Access counts are outside every
+specification: nothing checks a finalize count (§6.2, "Nothing checks the finalize counts"), and
+a wrong one can only unbalance the bus.
 
 **Soundness and completeness.** Soundness assumes the guarantee of the block's pull and
 concludes `Spec`, which is that guarantee; the requirement of its push is vacuous. The
-honest-prover premise is `Spec` itself, and nothing above this file assumes it: `memRowOf mem i
-cntFin` is the seed row of word `i` of an image and `bytecodeRowOf prog i cntFin` the seed row
-of slot `i` of a program, `memRowOf_bindings` proves the word's row bound and
-`bytecodeRowOf_decodes` the slot's row decodable, with any finalize count, and
-`mem_word_complete` and `bytecode_entry_complete` push them through `completeness` over the
-prover data: every word of the image and every slot of the program has a satisfying row, in
-the row environment `rowEnv data`. Both builders are computable, since they read the image and
-the program as functions, never through `MemImage.read`. The verifier is complete for every
-program and public input, and `verifier_push_eval` and `verifier_pull_eval` read its two
-states as `Regs.initial` and `Regs.final prog`.
+honest-prover premise is `Spec` itself.
 
 ## Wrong readings excluded
 
 * The seed count is the literal `1 = g^0` and the finalize count a column: a block whose seed
   carried the finalize count, or whose finalize pulled `1`, would let a read go unbalanced;
   `main` transcribes `Const(one)` on the push and `Col(MFCNT)`/`Col(BFCNT)` on the pull.
-* The verifier pulls `fp = 1` as a literal (§6.1, the final frame pointer is `g^0`), never a
-  public coordinate: a run ending with `fp ≠ 1` cannot balance the state pair.
-* The counter it pulls is the program's constant, never a public coordinate or a column: the
-  Rust derives `final_pc` and neither reads nor checks one. A verifier reading the counter off
-  the public input accepts a witness whose sentinel is not the program's unless a further
-  conjunct ties the two, and says nothing per component; `verifier_pull_eval` says the pulled
-  state is `Regs.final prog` in every environment.
 * `idx` is a column of the row here, not the verifier's index column: nothing in `main` ties
   row `i` to `g^i`. That is the statement's `IndexColumnsAreRowIndices`, and the two seed tables
-  being the image and the program are its `SeedRowsAreTheImage` and `BytecodeRowsAreTheProgram`,
-  all three removed by Clean PR #446.
-* The bytecode block's `Spec` names no program: one read off the prover data is the prover's,
-  and a parameter would be Clean PR #446's fixed columns done by hand on a component that has
-  no constraint to hold them. The statement carries the program (`BytecodeRowsAreTheProgram`),
-  and a row whose entry is not the program's at its counter is rejected there, never here (the
-  tests reject it through `BytecodeBindings`).
+  being the image and the program are its `SeedRowsAreTheImage` and `BytecodeRowsAreTheProgram`.
+* The bytecode block's `Spec` names no program: one read off the prover data is the prover's.
+  The statement carries the program (`BytecodeRowsAreTheProgram`), and a row whose entry is not
+  the program's at its counter is rejected there, never here.
 * The bytecode entry carries all seven operand slots, spare slots as literal zeros, so that the
   seed of a slot and a table's read of it are the same tuple; `decode` rejects a nonzero spare
-  slot, and so do `BytecodeDecodes` and `BytecodeBindings` (tests).
+  slot.
 * The public words are not on the bus: §8.2 checks them against the committed memory by an
-  evaluation claim, which the statement makes a conjunct of `SatisfiedBy` over `imageOf w.data`,
-  and the verifier reads `lanes` for nothing.
+  evaluation claim, which the statement makes a conjunct of `SatisfiedBy` over `imageOf w.data`.
 -/
 
 namespace Lv42.Arithmetization
@@ -124,7 +91,7 @@ open Lv42.Parameters Lv42.Semantics
 
 /-- What the verifier circuit reads off the public data: the four lanes of the public input
 (specification §2, §8.2). The sentinel counter is not here: it is a constant of the public
-program (`leanIsaVerifier`). -/
+program (`kVerifier`). -/
 structure PublicIO (F : Type) where
   /-- `input₀, …, input₃`. -/
   lanes : Vector F 4
@@ -170,8 +137,7 @@ def memTable : GeneralFormalCircuit K MemRow unit where
     simp only [circuit_norm, -BitVec.reduceNeg]
     tauto
   Spec r _ data := MemSpec r data
-  -- The honest prover's row: a word of the image. Proved of the row of every word by
-  -- `memRowOf_bindings`; see `mem_word_complete`.
+  -- The honest prover's row: a word of the image.
   ProverAssumptions r data _ := MemSpec r data
   soundness := by
     circuit_proof_start [MemPull, MemPush]
@@ -200,8 +166,8 @@ structure BytecodeRow (F : Type) where
   op : Vector F 7
   deriving ProvableStruct
 
-/-- The row's entry is well formed (`EntryOk`: it decodes to an instruction, `decode_eq_some_iff` reading it
-as the entry, or carries the hash instruction's opcode): the bytecode pull's guarantee, and the block's `Spec`. -/
+/-- The row's entry is well formed (`EntryOk`: it decodes to an instruction, or carries the hash instruction's
+opcode): the bytecode pull's guarantee, and the block's `Spec`. -/
 structure BytecodeDecodes (r : BytecodeRow K) : Prop where
   /-- The row's entry is well formed. -/
   entry_eq : EntryOk (#v[r.opcode] ++ r.op)
@@ -219,8 +185,7 @@ def bytecodeTable : GeneralFormalCircuit K BytecodeRow unit where
     simp only [circuit_norm, -BitVec.reduceNeg]
     tauto
   Spec r _ _ := BytecodeDecodes r
-  -- The honest prover's row: a slot of the program, whose entry decodes. Proved of the row of
-  -- every slot by `bytecodeRowOf_decodes`; see `bytecode_entry_complete`.
+  -- The honest prover's row: a slot of the program, whose entry decodes.
   ProverAssumptions r _ _ := BytecodeDecodes r
   soundness := by
     circuit_proof_start [BytecodePull, BytecodePush]

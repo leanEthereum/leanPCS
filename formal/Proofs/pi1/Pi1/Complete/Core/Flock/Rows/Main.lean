@@ -12,8 +12,7 @@ On every block of `q_flock`'s lanes (`FlockWitness.lanesOf`: block `o` is `block
 `lanesOf_block`), row `s`'s `A₀` (`B₀`) columns' bits sum to bit `s` of the block of `abWords`' first (second) array
 (`abFold_get`), by the prover's rows being the block's (`rows_perm`), a sum of bits being their parity's bit
 (`KeccakFlock.sum_ofBool`) and one block's rows (`rowBits`); the constant column is one (`blockWords_y`): `RowsAt`
-(**`rowsAt_qflock`**), hence **`linInitHolds : LinInitHolds`** (`linInitHolds_of_rows`), and Flock's completeness from
-the zerocheck's first sum alone (`flockComplete_of_zcInit`).
+(**`rowsAt_qflock`**), hence **`linInitHolds : LinInitHolds`** (`linInitHolds_of_rows`).
 -/
 
 @[expose] public section

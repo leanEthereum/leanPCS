@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are transcribed from
--- `crates/leanvm/statement`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import KeccakVmProofs.UniStatement.FlockFacts
@@ -12,13 +11,11 @@ public import Pi1.Rounds.Pairs
 /-!
 # The transcription lemmas' common ground
 
-The verifier's helpers on `E` (`UniStatement/Basic.lean`) as the field's operations, and the bridge
-between the code's indexing (a cube point as a number, low bit first; a point as a `List`, read by
+The bridge between the code's indexing (a cube point as a number, low bit first; a point as a `List`, read by
 `getD`) and the soundness proof's (`Cube n`, points `Fin n → E`):
 
-* `UniSound.epow_eq_pow`, `sqn_eq`: square and multiply is the power, `k` squarings the `2^k`-th power;
-* `eK_eq`, `gen_eq_ofK`: words of `K` as elements of `E`, the generator `x`;
-* `ptOf p n`: a list as a point of `E^n` (`ptOf_append`); `sliceOf s`: a list as a table on the cube;
+* `sqn_eq`: `k` squarings are the `2^k`-th power;
+* `ptOf p n`: a list as a point of `E^n`; `sliceOf s`: a list as a table on the cube;
 * `cubeFin_val`, `cubeFin_append_val`, `sum_range_eq_sum_cube`: cube points as numbers;
 * `cubeEq_cubeFin`: the code's `eq` on a cube point's bits is `eqP` (characteristic two).
 
@@ -29,8 +26,6 @@ namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters Finset
 
-/-! ## Characteristic two -/
-
 /-! ## Powers -/
 
 /-- **`k` squarings are the `2^k`-th power.** -/
@@ -38,8 +33,6 @@ theorem sqn_eq : ∀ (x : E) (k : ℕ), sqn x k = x ^ 2 ^ k
   | x, 0 => by simp [sqn]
   | x, k + 1 => by
     rw [sqn, sqn_eq (x * x) k, ← pow_two, ← pow_mul, pow_succ']
-
-/-! ## Words -/
 
 /-! ## Points and cube points -/
 

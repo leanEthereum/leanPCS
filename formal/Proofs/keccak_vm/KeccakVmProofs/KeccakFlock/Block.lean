@@ -16,7 +16,7 @@ public import Base.Keccak.Bits
 # The Keccak-f block's R1CS
 
 One Keccak-f[1600] permutation in a block of `2^17` positions, every round's state materialised, `C = I`
-(`crates/vendor/flock-42422001/src/keccak.rs`). Position `z + 64 w` is bit `z` of the block's 64-bit word `w` (`pos w z`): the
+(`crates/leanvm/flock/src/keccak.rs`). Position `z + 64 w` is bit `z` of the block's 64-bit word `w` (`pos w z`): the
 low six coordinates are the packing position (`Flock.kSkip = 6`), the high eleven the word, as `bitTable` and
 `BlockR1CS.batchBlock` read a column of `K`.
 

@@ -40,11 +40,9 @@ interaction's coordinates, then zeros (specification §5.1,
 
 A typed message is one such coordinate list: the state message is the register pair `Regs` of
 the semantics itself, over `K` when evaluated and over `Expression K` in a row (one structure, one
-meaning), and `MemMsg` and `BytecodeMsg` are the two lookup tuples. The three `toElements`
-lemmas pin the order Clean flattens a message in to the specification's; `busTuple` is the
-sixteen-slot form, and `channelSep` and `channelDir` name each channel's separator and
-direction as data, so that the proof system (issue #12) reads the M3 bus off these
-channels rather than transcribing the tuples again (issue #13).
+meaning), and `MemMsg` and `BytecodeMsg` are the two lookup tuples. `channelSep` and
+`channelDir` name each channel's separator and direction as data, so that the proof system
+reads the M3 bus off these channels rather than transcribing the tuples again.
 
 **The channels** (specification §6, Theorem 6.4 and Corollary 6.5). A read is
 `pull (addr, count, v)` and `push (addr, g·count, v)` (§6.2 "Flush rules"); the lookup theorem
@@ -56,18 +54,18 @@ named by the prover data, since the image is committed and lives nowhere else; `
 states only that the pulled entry is well formed (`EntryOk`: it decodes, through `decode`, to an
 instruction, or carries the hash instruction's opcode `g^5`), a static fact
 about the tuple that names no program (the paragraph on the program below), which is all a table
-needs (`DEREF`'s flag pair must be a store mode's) and which `Soundness.BytecodeChannel` derives
+needs (`DEREF`'s flag pair must be a store mode's) and which `KeccakArith.SBcChannel` derives
 from the lookup theorem together with the strong fact, that the entry is the program's at the
 pulled counter. The state pull carries no guarantee: a pulled state need not be reachable, since a
 balanced witness may hold closed walks disjoint from the run, and what the state channel yields is
-the walk decomposition of `Soundness.Walk` (issue #10). Pushes carry no
+the walk decomposition of `KeccakArith.Walk`. Pushes carry no
 guarantee; what a push must satisfy is the emitting component's `Spec`.
 
 **Direction as data.** Clean's `Channel.toRaw` reads the direction of an interaction off the sign
 of its multiplicity: a pull is `-1` and is granted the guarantee, and a push must satisfy the
 channel's `Requirements` when its multiplicity is neither `-1` nor `0`. In `K`, `-1 = 1`, so that
-reading makes every requirement vacuous and grants the guarantee at the multiplicity of a push
-(the tests exhibit both). Each interaction is therefore a *pair* of
+reading makes every requirement vacuous and grants the guarantee at the multiplicity of a push.
+Each interaction is therefore a *pair* of
 channels, `*.pull` and `*.push`, and the direction of an interaction is the channel it is on:
 `memRead` and `bytecodeRead` emit through `Channel.pull` on the pull channel, the one emitter
 whose interaction a soundness proof may assume the guarantee of (it sets `assumeGuarantees`
@@ -75,9 +73,7 @@ and multiplicity `-1`, which evaluates to `1`), and through `Channel.push` on th
 (multiplicity `1`, nothing assumed). Every interaction of the tables and the boundary blocks
 thus has multiplicity `1`; balance is the multiset equality of the two channels of a pair
 (`BalancedPair`), never Clean's field-sum `BalancedInteractions`, which admits at most one
-interaction over `K`. A direction tag on Clean's interactions would turn both workarounds into
-deletions; `Direction` and `channelDir` are deleted in favour of it when it is upstreamed
-(issue #16).
+interaction over `K`.
 
 **The image** is read off Clean's `ProverData`, the string-keyed store a component's `Spec`
 sees: `memRows` is its `"mem"` table, one row of three limbs per word. `imageOf` is total, since
@@ -87,11 +83,9 @@ as its log-size, which drops the rows at indices from that power of two on whene
 is not exactly it. The cap also keeps `κ < 64`, the hypothesis under which `MemImage.read`
 reads an address as an index (`gLog?_spec`), so `MemPull.Guarantees` means what it says on
 every data. `WellShapedData` is the shape under which the reading drops nothing (the row count
-is exactly a power of two within the cap, `wellShapedData_iff`), and `imageOf_apply` is its
-specification; it is a conjunct of the statement's `Caps`, the verifier's check of the
-announced sizes, never a new hypothesis on a theorem. The statement's hypothesis
-`SeedRowsAreTheImage` ties the table to the committed seed rows until Clean PR #446 supplies
-proof-committed data.
+is exactly a power of two within the cap); it is a conjunct of the statement's `Caps`, the
+verifier's check of the announced sizes, never a new hypothesis on a theorem. The statement's
+hypothesis `SeedRowsAreTheImage` ties the table to the committed seed rows.
 
 **The program is public and the channels are program-free.** leanVM's bytecode is "public,
 i.e. not committed, the verifier can evaluate it directly" (§6.4, `06-bus-interactions.tex:96`):
@@ -105,37 +99,34 @@ field of the witness, so a guarantee stated over a program read off it would be 
 the prover chose. Nor is it a parameter of the channels
 or of the tables: that would make the AIR itself a function of the program, where leanVM's is
 fixed for all programs. It enters in three places only: the bytecode block's row builder
-`bytecodeRowOf prog` and the verifier's sentinel counter `leanIsaVerifier prog`
-(`Arithmetization.Boundary`), and the statement `SatisfiedBy prog`, whose
-conjunct `BytecodeRowsAreTheProgram prog` says the block's rows are built from the program with
-only the finalize counts free, as the verifier forms "the program's whole share of the two
-bytecode blocks" itself (§8.5, Bus 4); Clean PR #446's fixed columns are that conjunct as a
-primitive.
+`kBytecodeRowOf prog`, the verifier's sentinel counter `kVerifier prog`, and the statement
+`SatisfiedBy prog` (all three `KeccakArith.Ensemble`'s), whose conjunct
+`BytecodeRowsAreTheProgram prog` says the block's rows are built from the program with only the
+finalize counts free, as the verifier forms "the program's whole share of the two bytecode
+blocks" itself (§8.5, Bus 4); Clean PR #446's fixed columns are that conjunct as a primitive.
 
 ## Wrong readings excluded
 
 * A push on a pull channel is not a push: `memRead` never emits on `MemPull` with `push`, and a
   `pull` on a push channel is granted `True`. The direction is `channelDir`, read from the channel.
 * `-1 = 1` in `K`: a multiplicity carries no direction, and Clean's `Requirements` hold of every
-  interaction a component emits (tests).
+  interaction a component emits.
 * `Channel.emit`, Clean's plain emitter, sets `assumeGuarantees := false`, so a soundness
   proof of a component using it could never assume the guarantee of its own pull; `memRead` and
   `bytecodeRead` use `Channel.pull` instead.
 * The element order of a typed message is its field order, a vector field contributing its
   elements in place: `(addr, count, v₀, v₁, v₂)`, never `(v, addr, count)` or the separator
-  inside the message (`memMsg_toElements`).
+  inside the message.
 * A table whose row count is not a power of two within its cap is silently truncated by
-  `imageOf` (a three-row store yields a one-bit image, tests) and is not `WellShapedData`; the
+  `imageOf` (a three-row store yields a one-bit image) and is not `WellShapedData`; the
   empty store is not either, since its image still has one word.
 * The bytecode guarantee is not `True`: `DEREF`'s constraints are defined at the flag pair
   `(1, 1)`, which is no store mode's (`tables.rs:621-628`), so its soundness needs the pulled
   entry to decode; that every entry on the bus does is a fact about the public program
-  (`decode_entry` on the block's rows), and `Soundness.BytecodeChannel` derives it (tests: the
-  pair `(1, 1)` is rejected at every counter).
+  (`decode_entry` on the block's rows), and `KeccakArith.SBcChannel` derives it.
 * The bytecode guarantee names no program: neither one read off the prover data, which the
   prover chooses, nor a parameter, which would put the program into every
-  table's type. `BytecodePull.Guarantees` is the same proposition on every data
-  (tests, `Iff.rfl`).
+  table's type. `BytecodePull.Guarantees` is the same proposition on every data.
 -/
 
 namespace Lv42.Semantics
@@ -232,7 +223,7 @@ instruction, or its opcode is the hash instruction's `g^5`). A
 static fact about the tuple alone, naming no program and reading no data: it is what the `DEREF`
 table needs (a flag pair that is no store mode decodes to nothing) and what every entry of the
 public program satisfies (`entryOk_entry`). That the entry is the program's at the pulled counter
-is `Soundness.BytecodeChannel`'s, specification Theorem 6.4 on the bytecode pair from the
+is `KeccakArith.SBcChannel`'s, specification Theorem 6.4 on the bytecode pair from the
 block's rows (`BytecodeRowsAreTheProgram`); the module docstring says why neither a program
 read off the data nor a program parameter belongs here. -/
 def BytecodePull : Channel K BytecodeMsg where

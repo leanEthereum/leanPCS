@@ -6,8 +6,7 @@
   `LeanVM` renamed `Lv42`. Changed: the hash instruction is not ported (`Lv42.Spec.Isa`); an opcode-`g^5`
   entry, the hash instruction's, is well formed without decoding (`EntryOk`, the bytecode pull's guarantee).
 
-  The sixteen-slot bytecode encoding of an instruction, its eight-coordinate bus entry, and the
-  decoder for canonical eight-coordinate entries.
+  The decoder for canonical eight-coordinate bus entries, and the well-formed entries.
 -/
 
 module
@@ -33,18 +32,16 @@ At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, transcribed from:
   the `DEREF` store mode as the flag pair `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`,
   `fp = (0, 1)`.
 
-`entry i` is the bus entry of an instruction, the row of `bytecode_columns`; `encodeSlots i` is
-its sixteen-slot row of §8.1, the entry at slots 3 to 10. Both are defined in `Lv42.Spec.Isa`,
-since the verifier receives a program through them; `decode`, here, consumes an eight-coordinate
-entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`); on a `DEREF`
-tuple with free flags it names the mode whose flags they are (`decode_deref_eq_some_iff`).
-Unknown opcodes, invalid `DEREF` flag pairs and nonzero spare entry coordinates decode to
-`none`. These results establish the canonical entry boundary.
+`entry i` (`Lv42.Spec.Isa`) is the bus entry of an instruction, the row of `bytecode_columns`,
+since the verifier receives a program through it. `decode`, here, consumes an eight-coordinate
+entry and inverts `entry` (`decode_entry`); on a `DEREF` tuple with free flags it names the mode
+whose flags they are (`decode_deref_eq_some_iff`). Unknown opcodes, invalid `DEREF` flag pairs
+and nonzero spare entry coordinates decode to `none`. `EntryOk v`, the bytecode pull's
+guarantee, says that `v` decodes or carries the hash instruction's opcode `g^5`
+(`entryOk_entry`, `EntryOk.decode_of_code`).
 
-`Program` already contains typed `Instr` values, and `Program.fetch` looks them up by address;
-it does not invoke this decoder. `encodeSlots` constructs sixteen-slot vectors, but this
-module does not decode arbitrary sixteen-slot vectors or prove a raw-bytecode-to-`Program`
-loading/correspondence theorem. Those interfaces require separate coverage or rejection proofs.
+This module does not decode sixteen-slot vectors or prove a raw-bytecode-to-program loading
+theorem. Those interfaces require separate coverage or rejection proofs.
 
 ## Wrong readings excluded
 

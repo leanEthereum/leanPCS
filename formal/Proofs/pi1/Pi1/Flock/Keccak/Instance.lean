@@ -6,11 +6,9 @@ public import Pi1.Flock.Keccak.Rec3
 @[expose] public section
 
 /-!
-# The Keccak-f block's Flock rounds' errors
+# The Keccak-f block's Flock bad sets' sizes
 
-For the bad families `kBad F κ` (main line, sizes `dBoundK κ`, catching: `catchesK`) and `kBad3 F κ` (π1-rec3,
-sizes `dBound3K κ`, Kronecker for the squares' challenge: `2^(7 + κ) − 1`, catching: `catches3K`): each round's sizes
-summed, at most `max(7 + κ, 90)` (`sum_dBoundK_le`) and `2^(7 + κ) + 90` (`sum_dBound3K_le`).
+`dBoundK_le`: every bad set size `dBoundK κ j i` of the bad family `kBad F κ` is at most `15`.
 -/
 
 namespace UniKeccakSound.KF
@@ -21,7 +19,7 @@ open scoped ENNReal
 
 variable (F : KeccakVm.KeccakFlockSpec)
 
-/-! ## The rounds' errors -/
+/-! ## The bad sets' sizes -/
 
 /-- Every bad set size `dBoundK κ j i` is at most `15`. -/
 theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by

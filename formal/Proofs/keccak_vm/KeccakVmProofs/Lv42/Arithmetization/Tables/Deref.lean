@@ -48,8 +48,7 @@ holds `derefSource mode (pc, fp)` of the local word, the return address `g²·pc
 the successor is `(g·pc, fp)`. The local cell is read in every mode. `DerefSpec r next data`
 adapts the relation to Clean's prover data and is the table's `Spec`; `ProverAssumptions r
 data _ := ∃ next, DerefSpec r next data` is the honest prover's row (see
-`Lv42.Arithmetization.Tables.Xor` for the template), proved of the row of any valid
-execution by `derefRowOf_refines`. The table is program-free, as leanVM's is
+`Lv42.Arithmetization.Tables.Xor` for the template). The table is program-free, as leanVM's is
 (`Arithmetization.Channels`).
 
 **The component** `derefTable` pulls the state `(pc, fp)`, pushes and returns `(g·pc, fp)`,
@@ -63,12 +62,6 @@ target read's coordinates are that mode's source (`storeCoords_eval`). Completen
 from the semantic premise through `deref_refines_iff`: the tuple `main` emits decodes
 (`decode_entry`), and the target coordinates it emits are the mode's source.
 
-**Rows from executions.** `derefRowOf mem pc fp o₁ o₂ o₃ mode r₁ r₂ r₃ rbc` is the row of an
-execution of `DEREF o₁ o₂ o₃ mode` over the image `mem`: the mode's flags, the pointer's low
-limb and the local word read back from the image (`MemImage.limbsAt`); `derefRowOf_refines`
-proves it refines the relation, and `deref_exec_complete` its acceptance by `main` over the
-prover data, from the execution alone.
-
 ## Wrong readings excluded
 
 * The pointer read carries literal zeros above its low limb (`memory_k`, `tables.rs:179-181`),
@@ -79,8 +72,7 @@ prover data, from the execution alone.
 * The return address is `g²·pc`, a free `×g²` on the product coordinate (`Prod(FPC, PC, 2)`),
   never `pc + 2`.
 * `DerefRefines` names the mode: the flag pair `(1, 1)` is no `derefFlags mode`, so a row
-  carrying it fails its bindings at every counter, where the old step-only reading accepted it
-  (a counterexample in the tests).
+  carrying it fails its bindings at every counter.
 -/
 
 namespace Lv42.Arithmetization
@@ -221,7 +213,7 @@ def derefTable : GeneralFormalCircuit K DerefRow Regs where
   -- The row refines the relation over the data's image, to the pushed successor.
   Spec := DerefSpec
   -- The honest prover's row: written from a valid step, it is bound and executes its
-  -- instruction. Proved of the row built from any valid execution by `derefRowOf_refines`.
+  -- instruction.
   ProverAssumptions r data _ := ∃ next, DerefSpec r next data
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,

@@ -9,7 +9,7 @@ public import Pi1.Complete.Core.Batch.Weights.Table
 On a layout whose blocks are aligned and inside the stack, each limb of a column of the column's variables
 (`LayoutGood`), at a point `u` of the batch's cube (`bitsE u V`, `V ≤ 64` at least the stack's variables), a term's
 entry in the weight table (`termEntry`, zero past the stack) is its contribution to the verifier's weight
-(`Pi1.Ids.contrib`): **`termEntry_eq_contrib`**. A row term's eq table is the eq product of its point's bits (twisted:
+(`Pi1.Ids.contrib`): **`termEntry_eq`**. A row term's eq table is the eq product of its point's bits (twisted:
 the coordinates' powers; the ring switch's: `Φ` of it, `Weights.Ring`); a selector is its block's indicator; a
 `q_flock` slot reads its row's bits above the slot's and the slot's below (`TermGood`: a ring term's point has at
 least its column's variables, a slot's point at most `q_flock`'s, and the slot fits below it).

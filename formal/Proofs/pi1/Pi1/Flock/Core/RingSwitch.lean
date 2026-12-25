@@ -13,8 +13,7 @@ The lincheck ends on the slices `ŝ(cy)` of the bits at the point `p = (χ', χ_
 (`strue`, `strue_eq`). The prover sends values `s(cy)`; the verifier draws the staged map `Φ`
 (`stagedMap`, any order of the shifts) and states, on the committed column `Q` of packed words
 (`Q(u) = Σ_cy w(cy) z(cy, u)`, `w(cy) = x^cy`), the claim `Σ_u Φ(eq(p, u)) Q(u) = T` with
-`T = Σ_cy w(cy) Φ(s(cy))` (milestone 1: its 64 Frobenius-twisted terms `Σ_k c_k Q̂(p^(2^k))`;
-iteration 2: one ring-twist term, the same weight).
+`T = Σ_cy w(cy) Φ(s(cy))`.
 
 * `ringClaim_eq`: for a Boolean witness, `Σ_u Φ(eq(p, u)) Q(u) = Σ_cy w(cy) Φ(ŝ(cy))`;
 * **`ring_sound`**: if the claim holds of the column and the target is the sent slices', the

@@ -7,25 +7,10 @@ public import Pi1.Flock.Uni.RoundByRound
 @[expose] public section
 
 /-!
-# The transcript as Flock's run, and its bad family
+# Congruence of the bad sets
 
-`parse κ d` reads a transcript of `flockProg κ`'s rounds as `FlockSound`'s run
-(`Front E 3 3 8 κ (4 + κ) 6`): `τ`'s sampled coordinates, the coset values, `z`, the zerocheck's
-rounds (each message decoded from the claim before it, `msgPoly ∘ decodeMsg`, as the code decodes
-it), `v_a`, `v_b`, `α`, the lincheck's rounds, the slices and the ring map. Every field reads the
-rounds by position (`rd`), past the end `noRound`'s zeros, so a prefix of a transcript parses too.
-
-**The bad family** (`flockBad κ`): the bad set of challenge `i` of round `j` is `Front.Bad`'s set at
-that position (`badAt`) of the parse of the rounds so far, this round's message and its challenges
-so far. Its sizes (`dBound`, from `card_bad`): `1` for each of `τ`'s `4 + κ` coordinates, `15` for
-`z`, `2` for each zerocheck round, `3` for `α`, `2` for each lincheck round, `1` for each of the
-ring map's six stages; round `j`'s error is the sum over its challenges: `4 + κ`, `15`, `2`
-(`11 + κ` times), `3`, `2` (`8` times), `6`, over `|E|`.
-
-**The prefix property** (`badAt_congr`): the bad set at `(j, i)` reads only the rounds before `j`,
-round `j`'s message and its challenges before `i` (`AgreeAt`), by the `_congr` lemmas of
-`FlockSound` (`pointBad_congr`, `sumBad_congr`, `ringBad_congr`) and their extensions here
-(`trueAt_congr`, `sumBad_congr'`, `zcBad_congr`).
+The sumcheck's true claims and its rounds' bad sets, and the zerocheck's, read only the challenges before their
+round (`trueAt_congr`, `claimAt_castSucc_congr`, `sumBad_congr'`, `zcBad_congr`).
 -/
 
 namespace FlockSound.Uni

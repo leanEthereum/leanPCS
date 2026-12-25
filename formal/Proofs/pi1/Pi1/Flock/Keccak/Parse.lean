@@ -18,13 +18,14 @@ zerocheck's `14 + κ` rounds (each message decoded from the claim before it, as 
 (round `16 + κ`), the lincheck's `11` rounds, the slices and the ring map (round `28 + κ`). Every field reads the
 rounds by position (`rd`), so a prefix of a transcript parses too.
 
-**The bad family** (`kBad F κ`): the bad set of challenge `i` of round `j` is `Front.Bad`'s set at that position
-(`badAtK`) of the parse of the rounds so far, this round's message and its challenges so far, at the setup
-`kSetup F κ`. Its sizes (`dBoundK`, from `card_badM`): `1` for each of `τ`'s `7 + κ` coordinates, `15` for `z`, `2`
-for each zerocheck round, `3` for `α`, `2` for each lincheck round, `1` for each of the ring map's six stages.
+**The bad family** (`kBad F κ`): the bad set of challenge `i` of round `j` is the run's bad set at that position
+(`badAtK`: `pointBad`, `skipBad`, `zcBad`, `alphaBad`, `sumBad`, `ringBad`) of the parse of the rounds so far, this
+round's message and its challenges so far, at the setup `kSetup F κ`. Its sizes (`dBoundK`, from `card_badM`): `1`
+for each of `τ`'s `7 + κ` coordinates, `15` for `z`, `2` for each zerocheck round, `3` for `α`, `2` for each lincheck
+round, `1` for each of the ring map's six stages.
 
 **The prefix property** (`badAtK_congr`): the bad set at `(j, i)` reads only the rounds before `j`, round `j`'s
-message and its challenges before `i` (`AgreeAt`); hence `hitInK_of_mem`.
+message and its challenges before `i` (`AgreeAt`).
 -/
 
 namespace UniKeccakSound.KF
@@ -88,7 +89,7 @@ section Bad
 
 variable (F : KeccakVm.KeccakFlockSpec) {κ : ℕ}
 
-/-- **The bad set of challenge `i` of round `j`**, for the column `qf` and the run `R`: `Front.Bad`'s set at that
+/-- **The bad set of challenge `i` of round `j`**, for the column `qf` and the run `R`: the run's bad set at that
 position. -/
 noncomputable def badAtK (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6) (j i : ℕ) :
     Finset E :=

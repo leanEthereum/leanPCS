@@ -1,5 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The round-by-round form is
--- `formal/Compose/Compose/ListChainK.lean`'s `Piop`.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
 public import Pi1.Rounds.Sumcheck
@@ -7,45 +6,11 @@ public import Pi1.Rounds.Sumcheck
 @[expose] public section
 
 /-!
-# The univariate PIOP, round by round
+# Reading an opened transcript
 
-The main line's rounds as the chain sees them (`uniRounds`):
-
-| round | message | challenges |
-|---|---|---|
-| `0` | `C1`'s root | `α ∈ E^4`, `β`, `γ` |
-| `1 … nF` | Flock's rounds (`FlockSound.prog.rounds`) | Flock's |
-| `nF + 1` | `C2`'s root | `t` |
-| `nF + 2` | the `nV` values at `t` | `ρ`, `λ` |
-| `nF + 3 …` | the batching sumcheck's `V` rounds, `c0, c2` each | its point, one each |
-
-then the three stacks' values at the batch's point (the tail, which no challenge follows) and the
-five openings.
-
-**The states** (`uniPiop`, in the form of `Compose.Piop`: the state before a round's challenges
-`pre`, after them `post`), for a statement `s` (the public input and the row counts) and the
-candidates `c1`, `c2` of `C1`'s and `C2`'s roots (stacks, `Stk`):
-
-* before round `0`: **leanVM 42422001's relation** holds of `c1`'s Lv42 stack (`Rel`);
-* after round `0` and Flock's rounds: the **bus and constraint state** `MainOK s c1 (α, β, γ)` (some
-  heap and quotients can still satisfy the identities), and **Flock's state** on `q_flock`
-  (`FlockSound.S`) after the Flock rounds so far;
-* before `t`: the **identities hold as polynomials** for `c2` (`polys`, all zero), Flock's claim on
-  `q_flock` holds, its checks pass and its matrices' claims hold;
-* after `t`: **some values make every relation true** at `t` (`diffs`, all zero), Flock's checks
-  and matrices as before;
-* after `ρ, λ`: the **batch's target is the sum** `Σ_u g(u)` (`ProdSum.T []`);
-* after each sumcheck round: the claim is the partial sum (`SumState`);
-* from `t` on, each of these **or `t` a root of the merge polynomial** (`zb`).
-
-**The errors** (`uniErr`): round `0` the bus and the constraints' batching (`errMain`: `4N/|E|`
-and the `γ` term, `mainSound`); Flock's rounds Flock's (`FlockSound.err`); `t` Schwartz–Zippel for
-every identity and the merge polynomial (`(degSum + degBad) / |E|`, the sum of their degrees); `ρ, λ` the two combinations
-(`(nRel − 1 + 2) / |E|`); each sumcheck round `2 / |E|`. `uniPiop_sound` proves each.
-
-**The identity model** (`UniIds`): what the states are made of and the facts the rounds need,
-the bridges between the verifier's relations and Lv42's relation. Its fields are the end
-theorem's mathematical obligations; `UniSound.Bus` discharges `mainSound` from `Heap`'s bus.
+The candidate stacks (`Stk`) and the readers of an opened transcript the rounds' states use: round `j` (`rd`),
+Flock's transcript, rounds `1 … nF` (`fdOf`), and the batching sumcheck's records, from round `nF + 3` on (`brOf`),
+with their lemmas under appending a round.
 -/
 
 namespace UniSound

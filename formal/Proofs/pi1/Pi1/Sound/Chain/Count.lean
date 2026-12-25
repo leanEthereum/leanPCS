@@ -12,9 +12,7 @@ message:
 
 * `card_badAt_le`: round `j`'s bad answers of a message are at most `(Π_(k ≤ j) L k) · B j` (the walk and the label
   are the message's; the words a union over the candidates, `card_forall₂_le`);
-* `card_chainBad_le`: the chain's at most `chainSum L B n = Σ_(j < n) (Π_(k ≤ j) L k) · B j`;
-* **`Pr_chainBad_le`**: in a recorded game of at most `Q` calls, a message gets its first rate answer in the chain's bad
-  set with probability at most `Q · chainSum L B n / 2^1088 + Q² / 2^508` (`Rate.freshRate_le`).
+* `card_chainBad_le`: the chain's at most `chainSum L B n = Σ_(j < n) (Π_(k ≤ j) L k) · B j`.
 -/
 
 @[expose] public section

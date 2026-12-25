@@ -648,7 +648,8 @@ theorem size5 : (Spec.Membership.membership 22).rows.size = 2 ^ 22 := by
   simp only [Array.size_ofFn]
   exact rows_size
 
-/-- **Row `r` of the deployed circuit** is v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, today's rows from `11` on). -/
+/-- **Row `r` of the deployed circuit** is v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, `membershipT`'s rows from
+`11` on). -/
 theorem rows5_getD {r : ℕ} (hr : r < 2 ^ 22) :
     (Spec.Membership.membership 22).rows.getD r idle = Kc5Circuit.v5cRow r := by
   have hr' : r < (membershipT 22).rows.size := by rw [rows_size]; exact hr
@@ -716,8 +717,7 @@ theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Kc
   unfold Kc5Circuit.pRow
   rfl
 
-/-- **The two padded wirings of the deployed circuit are equal** (`Spec.Membership.PaddedSigmaAgree`, proved), for
-v5c's circuit. -/
+/-- **The two padded wirings of the deployed circuit are equal**, for v5c's circuit. -/
 theorem paddedSigma_agree :
     Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma := by
   have hU := Kc5Circuit.usedR_le

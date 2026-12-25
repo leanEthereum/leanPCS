@@ -16,8 +16,8 @@ starts at `x_0`, `p_0` is `x_0`'s rate's first challenge (**`p0Of`**), `Z_bad` i
 `2^25`, and the output's first challenge `t` is a root.
 
 **`sparse_yEdge`**: given the input, `p_0` is fixed (`chainStart` is a function), so the bad outputs are at most `2^25`
-roots times `2^1408` (`2^1433`); given the output, the inputs are at most `(L + 1) · 2^1088`. With a broken capacity
-chain (`CapChain`, `CapOutColl`): **`YCol`**, sparse with `2^1434 + L · 2^1090` (**`sparse_yCol`**).
+roots times `2^1408` (`2^1433`); given the output, the inputs are at most `(L + 1) · 2^1088`. **`YCol`** adds the
+broken capacity chains (`CapChain`, `CapOutColl`).
 -/
 
 @[expose] public section

@@ -19,7 +19,7 @@ namespace UniSound
 open LeanVM.Parameters LeanVM.Semantics UniStatement
 open scoped ENNReal
 
-/-! ## Flock's predicate and the claims it emits -/
+/-! ## The extension, the twists, the bits -/
 
 /-- `eq(p, x)` on the first `n` coordinates, `x` a cube point by its bits (low first):
 `Π_k (1 + p_k + x_k)`. -/

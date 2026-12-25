@@ -16,7 +16,7 @@ With the Frobenius `φ` of `E` over `K` (`LeanPcs.ZkAlg.frob`):
 * `factor`: with `s³ = C + B s + A s²`, `ν(τ) = τ³ + A τ² + B τ + C ∈ K` is `(s + τ)(τ² + Q₁ τ + Q₀)` for every
   `τ ∈ K`, never zero, and `θ ∈ E` with `trK θ = trK (θ Q₁) = trK (θ Q₀) = 0` is zero: `1/(s + τ) =
   (τ² + Q₁ τ + Q₀)/ν(τ)`, a numerator of degree 2 in `τ` whose `E` coefficients span `E`
-  (`docs/membership.md` §6.6, Lemma A (iii)).
+  (`docs/membership.md` §6.6, Lemma A).
 -/
 
 @[expose] public section

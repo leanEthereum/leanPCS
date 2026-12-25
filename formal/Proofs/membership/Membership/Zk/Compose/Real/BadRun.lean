@@ -10,8 +10,8 @@ public import PcsUse.FoldChal
 
 **`Ev T`**: at every function its forward queries agree with (`PcsUse.FwdAgree`), the transcript `T` has a
 Keccak-256 run whose challenge lies in `fixedSet` (`alphaBad`, `sNear`, `1` and `K`) or a duplex challenge in `K`
-(`PcsUse.DuplexChal`). **`always_recorded_deployedGameF`**: on every recorded run of `deployedGameF` the report is such
-an event (given `wiringCheck`). Case by case (`good_proveCellsHFG`):
+(`PcsUse.DuplexChal`). **`good_proveCellsHFG`**: every run of the reporting prover reports such an event (given
+`wiringCheck`; on the games, `always_recorded_deployedGameF` in `Bad.lean`). Case by case:
 
 * a commitment not made: none at a function (`PcsUse.commitH_id_isSome`), so no function agrees;
 * an out-of-domain coordinate in `K`: a Keccak-256 answer in `K` (`always_recorded_oodBad`);

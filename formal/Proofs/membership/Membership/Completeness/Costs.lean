@@ -29,14 +29,6 @@ open Membership.Soundness (keccak_cost_le)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
-/-! ## Staged costs and values -/
-
-section CostE
-
-variable {ε α β : Type}
-
-end CostE
-
 /-! ## Coins -/
 
 /-- **Coins make no call.** -/

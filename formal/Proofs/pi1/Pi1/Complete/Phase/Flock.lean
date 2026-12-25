@@ -10,7 +10,8 @@ public import Pi1.Complete.Core.Flock.Main
 
 Flock's prover (`Spec/Pi1/Prover/Flock.lean`) draws the skip's challenge, one a zerocheck round, the lincheck's `α`
 and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`, `v_b` and the `64` slices
-(`Pi1.Complete.FlockCore.cosetValues_length`, `FlockCore.zFold_size`, `linRounds_size`): **`wcost_flockProve`**.
+(`Pi1.Complete.FlockCore.cosetValues_length`, `FlockCore.zFold_size`, `FlockCore.linRounds_length`):
+**`wcost_flockProve`**.
 -/
 
 @[expose] public section

@@ -98,8 +98,6 @@ theorem ZkLayout.Valid.zk [ZkLayout] {n logInvRate : Nat} (h : ZkLayout.Valid n 
     ZkValid n logInvRate :=
   ZkLayout.valid_zk h
 
-/-! ## The game -/
-
 section Game
 
 variable [ZkLayout]

@@ -13,7 +13,8 @@ public import Recursion.Recorded
 /-!
 # Recursion
 
-The recursion's end theorems. `Recursion.Natural`: π2's verifier through a monad morphism. `Recursion.Complete`:
-completeness at both folds (`Recursion.Complete.completeness`, `completeness_block`). `Recursion.Recorded`: π1
-accepted by its recorded graph, knowledge sound (`Security.Pi1.RecordedKnowledgeSoundness`).
+The recursion's end theorems. `Recursion.Main`: knowledge soundness (`Recursion.knowledgeSoundness`).
+`Recursion.Natural`: π2's verifier through a monad morphism. `Recursion.Complete`: completeness at both folds
+(`Recursion.Complete.completeness`, `completeness_block`). `Recursion.Recorded`: π1 accepted by its recorded graph,
+knowledge sound (`Security.Pi1.RecordedKnowledgeSoundness`).
 -/

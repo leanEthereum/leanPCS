@@ -29,25 +29,14 @@ point of `E` (specification §4.1).
   names no table.
   `Layout.comap` renames its columns, which is how a layout indexed by blocks becomes one
   indexed by the columns of an instance.
-* `Blocks.stridedLayout` reads the strided slots of one block: the low `k` coordinates of the
-  block are frozen to the bits of a column's slot, and a point `z` of the column lifts to
-  `(slot bits, z, sel_b)`. `Layout.piecewise` joins two layouts on the sum of their column
-  types, which is how the aligned columns and the strided slots become one layout.
-* `Blocks.stack_eval_ambient_one` is the one-padded stack over `E` at an arbitrary point, with
-  the padding term written as the specification writes it in characteristic two,
-  `1 + Σ_b eq(sel_b, ζ_hi)` (§5.4, equation (2)).
 
-Written from the specification, except the strided slots, whose shape is the
-Rust's (`crates/pcs/src/stack_open.rs:74-87`, `crates/leanvm_core/src/cpu/mod.rs:718-724` at
-`127510d14c98ade4e8a97646c44fa7f1ff5e752d`). Which columns the blocks are, and in which order
+Written from the specification. Which columns the blocks are, and in which order
 equal sizes come, is the instance's to say, not this module's.
 
 ## Wrong readings excluded
 
 * The reading law quantifies over every column `q`, not only over honest stacks: a knowledge
   extractor reads the blocks off whatever the prover committed.
-* The padding term of the one-padded stack is the weight of the *uncovered* part of the cube,
-  not the constant `1`; it vanishes when the blocks fill the stack.
 -/
 
 namespace Lv42.Protocol

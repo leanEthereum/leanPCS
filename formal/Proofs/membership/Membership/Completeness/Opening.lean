@@ -27,16 +27,6 @@ open OracleComp OracleSpec
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
 open PcsUse (Always)
 
-/-! ## Comparing runs on the values a computation can return -/
-
-/-! ## `someOr` -/
-
-section SomeOr
-
-variable {m : Type → Type} [Monad m] [LawfulMonad m] {ε α β : Type}
-
-end SomeOr
-
 /-! ## The game -/
 
 section Game

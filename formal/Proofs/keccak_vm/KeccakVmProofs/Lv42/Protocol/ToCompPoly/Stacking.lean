@@ -3,8 +3,7 @@
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
   f0393df4, file lean_vm/LeanVM/Protocol/ToCompPoly/Stacking.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`. Adds `evalMle_eq_sumCube_hadamard`, f0393df4's lemma of `Multilinear`,
-  which leanerVM `6175f1a0`'s `Multilinear` (imported here) no longer has.
+  `LeanVM` renamed `Lv42`.
 
   Aligned stacking of hypercube tables of different heights into one table, and the selection
   identity: the stack at a point whose high coordinates are a block's selector bits is that
@@ -28,13 +27,12 @@ block over any commutative ring, so one layout serves tables over different ring
 * `stackAt t μ pad` lays the tables out on `μ` variables and fills the rest with `pad`.
 * `unstack hμ q b` reads block `b` off any table `q` of `μ` variables, stack or not.
 * `extendPoint hμ b z` lifts a point of block `b` to the point `(z, selector bits)` of the stack.
-* The selection identity: `stack_eval` for a stack, and `unstack_eval₂`, `stack_eval₂` for any
-  table or a stack when the point lies in another ring than the entries.
-  `unstack_eval₂_eq_sumCube` writes it as a sum over the cube against a Lagrange basis.
-* `map_stackAt`, `unstack_map`: mapping the entries commutes with stacking and reading.
-* `total_eq_sum`, `prod_stackAt`: the total height is the sum of the blocks' heights, and the
-  product of a stack's cells is the product of its blocks' cells times the pad once per cell no
-  block covers.
+* `stackAt_getElem_of_inWindow`, `unstack_getElem`: a stack's cell in a block's window is the
+  block's, and a block read is the cell at the block's offset plus the local index.
+* The selection identity `unstack_eval₂`, for any table, at a point of another ring than the
+  entries.
+* `unstack_map`: mapping the entries commutes with reading a block.
+* `total_eq_sum`: the total height is the sum of the blocks' heights.
 
 Candidate for CompPoly, beside `CompPoly.Multilinear`: every object here is a CompPoly table or
 its evaluation. The request it answers is tracked upstream as
@@ -51,7 +49,7 @@ little-endian. The proofs are new.
 
 * Alignment is a theorem of the descending order, not a hypothesis: sizes 2, 1, 0 in that order
   are aligned, in any other order they are not.
-* The pad is a parameter, and no selection identity depends on it.
+* The pad is a parameter of `stackAt` only.
 * `stackAt` is total: when the tables do not fit on `μ` variables it truncates. Every statement
   that needs the fit takes `B.total ≤ 2 ^ μ`.
 -/

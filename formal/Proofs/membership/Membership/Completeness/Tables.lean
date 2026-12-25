@@ -12,10 +12,9 @@ On the deployed index (`2^22` rows, `T' = {B(j) : j < 2^23}`), for the prover's 
 
 * **`cells_msg₁`**: the cells F1 reads off the first message `msg₁` (`ũ(y), ṽ(y), ṽ(y + 1), ũ(y + 1)` at row `y`)
   are the padded cells (`padCells`), since `coefficients 23 0` interpolates (`Ntt.tablePoly_coefficients`);
-* **`readW_wTable`**: `W`'s masked layout (`wTable`) read at its data positions (`Claims.readW`) is `msg₁`;
-* **`readT_tTable`**: `T`'s masked layout (`tTable`) read on the slots `1, Y², Y, Y³` (`Claims.readT`) is `msg₂` of its
-  data: the masks `μ κ`, `κ = (1, 0, 1, 1)`, weigh `1 + Y + Y³ = 0`;
-* **`revealedAt_eq`**: the revealed values at `s` are `ũ(s), ṽ(s + 1), ũ(s + 1) + ṽ(s)` and `σ_u(s), σ_v(s)`.
+* **`readW_wWords`**: `W`'s masked layout (`wTable`) read at its data positions (`Claims.readW`) is `msg₁`;
+* **`readT_tWords`**: `T`'s masked layout (`tTable`) read on the slots `1, Y², Y, Y³` (`Claims.readT`) is `msg₂` of its
+  data: the masks `μ κ`, `κ = (1, 0, 1, 1)`, weigh `1 + Y + Y³ = 0`.
 -/
 
 @[expose] public section

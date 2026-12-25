@@ -1,6 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The instance follows `KeccakVmProofs.Lv42`'s
--- `Protocol/LeanIsa.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column groups,
--- its boundary blocks, public lines and stacking are reused or repeated; the `SHA3` table's flushes are
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The instance follows leanerVM's
+-- `lean_vm/LeanVM/Protocol/LeanIsa.lean` (`mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column
+-- groups, its boundary blocks, public lines and stacking are reused or repeated; the `SHA3` table's flushes are
 -- `crates/leanvm/statement/src/layout.rs::flushes_sha3` (leanVM `9d50c92a3`'s `Sha3Table`).
 module
 
@@ -13,7 +13,7 @@ public import KeccakVmProofs.Lv42.Protocol.FixedColumns
 # The Keccak VM's relation
 
 The relation the Keccak VM's univariate verifier proves knowledge of, in the form of leanVM 42422001's
-(`Lv42.Protocol.M3Holds` of `leanIsaInstance`), with the Keccak-f block as its Flock block.
+(`Lv42.Protocol.M3Holds`), with the Keccak-f block as its Flock block.
 
 **The instance** `keccakIsaInstance prog s`: nine tables, as Lv42's,
 * the four memory columns `MEM_LO, MEM_HI, MEM_TOP, MFCNT`, the bytecode count `BFCNT`, and the Flock column
@@ -25,24 +25,23 @@ The relation the Keccak VM's univariate verifier proves knowledge of, in the for
   values the cell's lanes in `sha3CellLanes`' order and zero tops, the lone lane-16 cell's high limb zero. The
   27 `cnt` columns are the count columns.
 * Every column is committed, the 50 lane columns included: they are not read off the Flock
-  column, because `in_16` is its port word plus `END_BIT` (`KECCAK.md`, "leanVM's opcode exactly"), which a
+  column, because `in_16` is its port word plus `END_BIT` (`docs/pi1.md` §1), which a
   linear reading cannot express. They are tied to the Flock column by `KeccakAux`'s copy clause instead, as the
   univariate verifier's `Q_W` ties its copies.
 * The boundary blocks, the public lines and the stacking are Lv42's, with the Keccak VM's bytecode entries
-  (`KeccakVm.entry`). The padding rows are zero (`tables_keccak`: "A padding row is zero"; Lv42's five tables'
-  padding rows are zero too). The instance has no `FlockRegion`: the
-  Keccak-f region is `KeccakAux`'s.
+  (`KeccakVm.entry`). The padding rows are zero (`layout::tables`: "A padding row is zero"; Lv42's five
+  tables' padding rows are zero too). The instance has no `FlockRegion`: the Keccak-f region is `KeccakAux`'s.
 
-**The Keccak-f block** is a parameter, `KeccakFlockSpec` (as Lv42's instance takes a `FlockSpec`): an R1CS on blocks
-of `2^17` bits, its constant position, the input and output port words of each lane, and the two directions
-between the region predicate and Keccak-f (`step_of_holds`: every block of a column satisfying the predicate holds
-Keccak-f[1600] of its input port at its output port; `gen`, `holds_gen`, `in_gen`: the honest column). Its
-inhabitant is the Keccak-f block of `crates/vendor/flock-42422001/src/keccak.rs`, `KeccakVmProofs.KeccakFlock`'s `keccakFlockSpec`.
+**The Keccak-f block** is a parameter, `KeccakFlockSpec`: an R1CS on blocks of `2^17` bits, its constant position,
+the input and output port words of each lane, and the two directions between the region predicate and Keccak-f
+(`step_of_holds`: every block of a column satisfying the predicate holds Keccak-f[1600] of its input port at its
+output port; `gen`, `holds_gen`, `in_gen`: the honest column). Its inhabitant is the Keccak-f block of
+`crates/leanvm/flock/src/keccak.rs`, `KeccakFlock.keccakFlockSpec` (`KeccakVmProofs.KeccakFlock.Complete`).
 
 **The relation** `KvHolds F prog s input q`: `M3Holds` of the instance (constraints, bus balance, counts nonzero,
 public lines) and `KeccakAux F` (every block of `QFLOCK` satisfies the block R1CS with `1` at its constant
 position, and on every executed `SHA3` row `t`, output lane `l` is block `t`'s output port word `l` and input lane
-`l` its input port word `l`, plus `END_BIT` for `l = 16`). `KvHonest` is the same with `M3Honest`.
+`l` its input port word `l`, plus `END_BIT` for `l = 16`).
 -/
 
 @[expose] public section

@@ -17,9 +17,10 @@ in `Glue` and `Bad`):
   permutation, a choice in scope whose challenges at the final edges' function (`LeanPcs.Complete.gOf`) are
   degenerate has probability at most `ε Q`.
 
-From them, the residual follows by the run at the final edges' function (membership's `bridge`, `zero`), once the
-honest part commutes with monad morphisms (`HonestNatural`: the phases' naturality and the verifier's), and an honest
-opening that is made is accepted at every function (`LeanPcs.Complete.verifyFoldsWith_prove`).
+From them, the residual follows by the run at the final edges' function (`PcsUse.Honest.bridge`), as the
+honest part commutes with monad morphisms (the phases' naturality and the verifier's: `proveAll_natural`,
+`verifyWith_natural`), and an honest opening that is made is accepted at every function
+(`LeanPcs.Complete.verifyFoldsWith_prove`).
 -/
 
 @[expose] public section

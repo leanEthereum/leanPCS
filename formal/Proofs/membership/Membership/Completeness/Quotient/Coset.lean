@@ -9,14 +9,14 @@ import Base.Facts
 /-!
 # The transforms as novel-basis polynomials, and the quotient's coset
 
-* `nov_eval_K`, `nov_eval_ofK`: `nov 0 m f` at `x` (or `ofK x`) is `Σ_j X_j(x) f_j`; so `values m o c` holds
-  `nov 0 m c` at the points `o + B(p)` (`values_getD_nov_K`, `values_getD_nov_E`), and `coefficients m o v`
-  interpolates `v` there (`nov_coefficients_K`, `nov_coefficients_E`);
+* `coefficients_eval_K`, `ofFn_coefficients_E`: `coefficients 23 0` of `2^23` values interpolates them at the points
+  `B(p)` (by `Base.Ntt.Novel`'s `nov_coefficients_K`, `nov_coefficients_E`);
 * `values_pad_K`, `values_pad_E`: on the quotient's coset `β₂₄ + B(i)` the prover's values of `2^23` coefficients
   padded to `2^24` are the `23`-digit polynomial's;
 * `coset_ext24`: polynomials over `E` of degree below `2^24` agreeing on the coset are equal; `w₂₃` does not vanish
   there (`w23_coset_ne`), `w₂₄` is `1` there (`w24_coset`);
-* `top_eq_sum`: the top coefficient of `2^m` coefficients is the sum of their polynomial over `span(β₀ … β_{m−1})`.
+* `top_eq_sum`: the top coefficient of `2^m` coefficients is the sum of their polynomial over `span(β₀ … β_{m−1})`;
+  `sum_T'_eq_cube`: `T'`'s points are the cube's.
 -/
 
 @[expose] public section

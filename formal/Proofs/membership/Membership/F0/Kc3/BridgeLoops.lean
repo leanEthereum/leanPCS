@@ -8,7 +8,7 @@ public import Membership.F0.Kc3.BridgeSim
 /-!
 # Loops
 
-The statement's builder writes its loops as `for` loops over ranges, filling arrays by `set!`; F0b's
+The statement's builder writes its loops as `for` loops over ranges, filling arrays by `set!`; `Kc3Circuit`'s
 maps over `List.range`. `simR_forIn` simulates a `for` loop by a `mapM`, step by step, through an
 invariant on the results so far; `simR_forIn_foldlM` and `simR_foldlM` do the same for a fold.
 `Ow c₀ acc c`: the array `c` is `c₀` with its first entries overwritten by `acc` (read by `srcTr`);

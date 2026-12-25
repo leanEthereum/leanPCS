@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.Multi.Transfer
 
 `AbortBound` (`Transfer.lean`): at the cut of `D` at request `j` (`cutR`), `hybW1`'s prover refuses (`W` or `T`
 refused at every attempt) rarely. The cut is written in any monad (`cutWith`), so that it moves from the
-random-permutation model to the transfer's oracles (`toOracleComp_cutR`) and to an environment's (`embedZ_cutZ`); the
+random-permutation model to the transfer's oracles (`toOracleComp_abort`) and to an environment's (`abortZ_le`); the
 refusal game moves by `transferZ`, and there the refusal is at most as likely as `hybW1`'s prover's refusal after the
 cut as a first phase (`proverRun`), which `abort_le` bounds by the one-proof chain.
 

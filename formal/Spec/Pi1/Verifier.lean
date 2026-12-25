@@ -9,7 +9,7 @@ public import Spec.Frame.Frame
 # π1-rec4: the verifier
 
 `crates/leanvm/univariate/src/verifier.rs` (`reduce`, `reduce_combined`, `batch`, `weight_at` at `KECCAK_REC4`: a
-univariate skip of 3, the Fiat–Shamir shape `FsShape::Rec4`) and `contract.rs` (`NAME`, `contract_iv`,
+univariate skip of 3) and `contract.rs` (`NAME`, `contract_iv`,
 `expected_claims`): the stream reduced to one leanPCS claim on each of `C1`, `C2` and the setup `F`.
 
 The steps, in the Rust's order: the six row counts (their range checked by bits); `C1`'s commitment, then one wide

@@ -6,23 +6,12 @@ public import Pi1.Flock.Core.Lincheck
 @[expose] public section
 
 /-!
-# The lincheck's terminal, the matrices' reduction, and its merged form
+# The lincheck's terminal and the matrices' part
 
-The lincheck's terminal at its point `χ'` is `Σ_cy colW(cy) s(cy)` (`colW`, the column weight's
-extension at `χ'`), which splits (`colW_eq`) into the matrices' part `matPart(cy)`, the identity's
-`α² eq(χ_in, χ') e(cy)` and the constant position's `α³ eq(χ', cpos.2) [cy = cpos.1]`. The two
-known terms are the verifier's (`reduce_terminal`'s `known`); the matrices' part is the **product
-sum** `Σ_(x, y) L(x) s(y) G(x, y)` over the skip's `k` row bits and the column's `k + l` packing
-bits (`matSum`, `cubeSum_matFun`), a sumcheck of the product of two multilinear functions
-(`matFun`, degree `2`), whose terminal at `(ρ, σ)` is `L̂(ρ) ŝ(σ) (Â0 + α B̂0)(ρ, r_l, r_h, σ, χ')`
-(`matFun_append`): the claims `a`, `b` on the setup matrices (`matMle`).
-
-* **`matrices_sound`** (milestone 1): its own `k + (k + l)` rounds; a false product-sum claim and
-  true `a`, `b` make the verifier's terminal check fail, unless a round's challenge is bad.
-* **`batched_sound`** (iteration 2, lever 4a): the same sum as one component of a `λ`-combined
-  sumcheck of several (`Σ_i λ^i Φ_i`), zero-extended to the batch's variables (`zeroExt`); a false
-  component claim makes some component's terminal claim false, unless `λ` (at most `K - 1`
-  values, `lambdaBad`) or a round's challenge is bad.
+The lincheck's terminal at its point `χ'` is `Σ_cy colW(cy) s(cy)` (`colW`, the column weight's extension at `χ'`,
+`linFun_eq_colW`), which splits (`colW_eq`) into the matrices' part `matPart(cy)`, the identity's
+`α² eq(χ_in, χ') e(cy)` and the constant position's `α³ eq(χ', cpos.2) [cy = cpos.1]` (`lowW`). The last two are
+the verifier's known terms (`reduce_terminal`'s `known`).
 
 Nothing here transcribes a source.
 -/

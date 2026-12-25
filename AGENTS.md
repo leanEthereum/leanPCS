@@ -37,7 +37,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   from the Rust and checked against it), their end statements (`Security`) and proves them all
   (`EipFormal.theorems_hold`), on leanPCS's own Lean (vendored from leanVM `3f48028f`), given five evaluated checks of
   the deployed data and one named assumption (`WitnessUniform`: π2's checks do not depend on π1's setup commitment);
-  the list is in the README's "What is proved".
+  the list is in the README's "Hypotheses".
 
 ## What the implementation adds to the EIP draft
 
@@ -254,14 +254,16 @@ derived file lists its changes against upstream in its header.
 - **From leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of
   `flock::quotient`, its Cantor-basis domain, wiring, transcript; new here: the χ gate, the Keccak-256 statement, the
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
-  `formal/quotient`, ported here into `formal/Proofs/base` (`Base.QuotientSecurity`).
+  `formal/quotient`, as `formal/Proofs/base`'s `Base.QuotientSecurity.*`.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
   `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace
   `Cargo.toml` and `rustfmt.toml` follow leanVM's.
-- **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and Mathlib `v4.36.0`,
+- **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and
+  [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
-  [VCVio](https://github.com/dtumad/VCV-io), [Mathlib](https://github.com/leanprover-community/mathlib4), Apache-2.0);
-  files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR Apache-2.0) say so in their headers.
+  [VCVio](https://github.com/Verified-zkEVM/VCVio), [PolyFun](https://github.com/Verified-zkEVM/PolyFun), Apache-2.0;
+  [Clean](https://github.com/Verified-zkEVM/clean), MIT); files adapted from leanerVM `mumbai` `6175f1a0` (MIT OR
+  Apache-2.0) say so in their headers.
 - **Third-party credits** carried by derived files: [succinctlabs/flock](https://github.com/succinctlabs/flock) (MIT
   OR Apache-2.0), [Plonky3](https://github.com/Plonky3/Plonky3) (MIT OR Apache-2.0),
   [binius64](https://github.com/binius-zk/binius64) (Apache-2.0), [bolt-rs](https://github.com/bcc-research/bolt-rs)

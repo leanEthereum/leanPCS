@@ -17,9 +17,8 @@ public import Mathlib.Algebra.BigOperators.Fin
 
 The ring switch's map `Φ` applies stages `a ↦ a + f · a^(2^s)` (`stagedMap`), a shift `s` and a
 challenge `f` each, in the order of the list of shifts: leanVM's `32, 16, 8, 4, 2, 1`
-(`flock_min`'s `ring_map` at milestone 1) or the tower order `1, 2, 4, 8, 16, 32` (iteration 2's
-lever 1a). For weights `w` and a family `b`, `π_k(b) = Σ_i w_i b_i^(2^k)` (`frobPair`); one stage
-of shift `s` sends `π_k` to `π_k + f^(2^k) π_(k + s)`. The final value `Σ_i w_i Φ(b_i)` is `π_0`
+(`flock.rs`'s `RING_MAP_SHIFTS`) or the tower order `1, 2, 4, 8, 16, 32` (`ring_tower.rs`). For weights `w`
+and a family `b`, `π_k(b) = Σ_i w_i b_i^(2^k)` (`frobPair`); one stage of shift `s` sends `π_k` to `π_k + f^(2^k) π_(k + s)`. The final value `Σ_i w_i Φ(b_i)` is `π_0`
 after every stage.
 
 **The relevant twists** (`rel`): after the last stage only `π_0` matters; before a stage of shift

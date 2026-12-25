@@ -17,7 +17,7 @@ the roots and answers its rounds read, and the setup's commitment itself. Extrac
 holds of the words leanPCS's extractor reads under the commitment its round's chunk names (`words_of_claim`), the
 setup's of the setup's words (`setup_of_claim`).
 
-**`OutFacts`** (the code link's, `out_*`): the chain program's result opens `C1`, `C2` and the setup, in
+**`OutFacts`** (the code link's, `outFacts`): the chain program's result opens `C1`, `C2` and the setup, in
 that order, at points of their stacks' variables, on the roots and answers rounds `0` and `c2Round` read.
 -/
 

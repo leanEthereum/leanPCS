@@ -6,7 +6,7 @@ public import Spec.Pi1.Tower
 /-!
 # π1: Flock's verifier
 
-`crates/leanvm/statement/src/flock_min.rs` at π1-rec4's Fiat–Shamir shape (`FsShape::Rec4`): Flock on the
+`crates/leanvm/statement/src/flock_min.rs` as π1-rec4 runs it (`KECCAK_REC4`): Flock on the
 Keccak-f block (`2^17` slots a block, one block a `SHA3` row), `q_flock` of `2^logN` bits.
 
 * **The zerocheck** with a univariate skip over `k ≤ 6` variables: seven fixed coordinates (`fixedChallenges`),

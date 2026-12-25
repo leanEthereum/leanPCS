@@ -10,7 +10,7 @@ public import Pi1.Ids.Limbs
 **`colBlocks_new`**: a column listed once in `StackLayout.new`'s columns has one block (or three, limbs `0, 1, 2`,
 for an `E` column) of its variables, each aligned to its size and inside the stack (`ColBlocks`): the pieces are
 sorted by size, largest first, stably (`List.sublist_mergeSort`), and laid out one after the other
-(`Pi1.Ids.fold_aligned`, `fold_inside`, `fold_proj`), as π1s3's `qfBlock` argues for `q_flock`.
+(`Pi1.Ids.fold_aligned`, `fold_inside`, `fold_proj`), as `Pi1.Ids.qfBlock` argues for `q_flock`.
 -/
 
 @[expose] public section

@@ -1,6 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Soundness/MemChannel.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
--- ensemble.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Soundness/MemChannel.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak
+-- VM's ensemble.
 module
 
 public import KeccakVmProofs.KeccakArith.SBus

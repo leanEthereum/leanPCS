@@ -10,8 +10,8 @@ public import Fast.FieldCopy
 Here its definitions that multiply are compiled again (this module imports `Fast/FieldCopy.lean`, so that the copies
 after it see its copies), on `K`'s product by integer products (`mulK`,
 `Test/Fast/KMul.lean`), each with a `@[csimp]` lemma: these lemmas come after `Fast/FieldCopy.lean`'s, so they are the
-ones in force where this module is imported. `E`'s product takes six products of `K` by Karatsuba (`E.mulW`), a
-square three (`E.sqW`); the rest are the statement's definitions, compiled here. Karatsuba's identities need of `K` only
+ones in force where this module is imported. `E`'s product takes six products of `K` by Karatsuba (`E.mulW`); the
+rest are the statement's definitions, compiled here. Karatsuba's identities need of `K` only
 that `+` is `xor` and that the product distributes over it and commutes (`K.mul_add`, `K.mul_comm'`, from
 `Fast.Field`'s `clmulWide`).
 -/

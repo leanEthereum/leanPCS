@@ -15,7 +15,7 @@ the label of `x`. Over the common denominator `Π (X + a)²`, at the root `−a 
 * **`residue_eq₁`** (order 1, (R1), (R1′)): the derivative is `Σ_{μ_t(x₀) = 1} ε_t ρ_t + Σ_{μ_t(x₀) = 2} ε_t ρ'_t`;
   every `ρ_t ≠ 0` (`eval_rest_ne_zero`, the labels distinct).
 * **`err_step`**: if `B`'s numerator is zero and every other term with a pole at `x₀` has no error, neither has
-  `t`. The peeling's induction (`Kc5.Core`) is this step.
+  `t`. The peeling's induction (`Core.lean`, `errors_zero_of_peeled`) is this step.
 * **`card_round1_generic`**: unless `w` is constant on `σ`'s cycles and every error is zero (`hzero`), at most
   `n + d` values `α ∈ E`, none a root of a label's factor, make `A(α) + Y³ B(α)` vanish; `d` the cells where a term
   has a double pole (`dCount`). With the `n` labels themselves, `(2n + d)/|E|`.

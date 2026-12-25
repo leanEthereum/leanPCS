@@ -1,5 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Soundness/Bus.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Soundness/Bus.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
+-- ensemble.
 module
 
 public import KeccakVmProofs.KeccakArith.Ensemble
@@ -9,7 +10,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Soundness.Lookup
 /-!
 # The bus of a satisfying witness, for the Keccak VM
 
-Lv42's `Soundness/Bus.lean` at `kEnsemble`: the rows of the six opcode tables (`opPairs`) have records (`OpRecs`,
+At `kEnsemble`: the rows of the six opcode tables (`opPairs`) have records (`OpRecs`,
 from `KOpRow`: at most 26 reads, a step of the Keccak VM under the table's assumptions, constraints and pull
 guarantees); everything a witness sends is the verifier's two states, the records' sends and the two blocks' seeds and
 finalizes (`allSends_eq`); the read counts are nonzero (`opRecs_counts_nonzero`) and fewer than `2^64 − 1`

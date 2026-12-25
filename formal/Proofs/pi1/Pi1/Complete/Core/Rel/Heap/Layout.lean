@@ -10,7 +10,7 @@ public import Pi1.Complete.Core.Rel.Heap.Tree
 
 `HeapLayout.new logMemory logBytecode heights`: the memory's, the bytecode's and each table's blocks (`usedOf`),
 sorted largest first, laid end to end from `base = 2^d` (`blocksFrom`, `fold_used`), `d = ⌈log₂ total⌉` so that they
-fit (`total_le_base`); then unused blocks covering the rest of `[base, 2·base)` (`unusedBlocks_mem`). `h = d + 1`.
+fit (`heapTotal_le`); then unused blocks covering the rest of `[base, 2·base)` (`unusedBlocks_mem`). `h = d + 1`.
 -/
 
 @[expose] public section

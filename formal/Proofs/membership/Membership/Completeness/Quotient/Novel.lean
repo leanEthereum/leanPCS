@@ -9,13 +9,15 @@ public import Base.Ntt.Novel
 # The novel basis, `mul_x` and `div_x`
 
 The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`w_k = digitPoly k`), and
-`nov s k f = Σ_{j < 2^k} f_j X_j` (`basisAt`, `nov`). With `w_s² = w_{s+1} + w_s` (characteristic two):
+`nov s k f = Σ_{j < 2^k} f_j X_j` (`basisAt`, `nov`). The basis and its product by `w_s` are in `Base.Ntt.Novel`
+(`tablePoly_cube`, `nov_split`, `mul_nov`: `w_s · nov s k f = nov s k (mulCoeff f) + f_{2^k − 1} w_{s+k}`;
+`mulX_getD`: the Statement's `mulX` is `mulCoeff`). Here:
 
-* `tablePoly_cube`: F1's `tablePoly` of the table `b ↦ f (cubeIdx b)` is `nov 0 m f`;
-* `nov_split`: `nov 0 (k+1) f = nov 0 k f + w_k · nov 0 k f(2^k + ·)`; `natDegree_nov_lt`, `coeff_nov_top`;
-* `mul_nov`: `w_s · nov s k f = nov s k (mulCoeff f) + f_{2^k − 1} w_{s+k}`, `mulCoeff f j = f (j − 1) + f (j + low j − 1)`;
-  `mulX_getD`: the Statement's `mulX` is `mulCoeff`;
-* **`X_mul_nov_divX`**: `X · nov 0 k (divX g) = nov 0 k g − g 0`; `X_mul_nov_const`: `X Σ_j c X_j = c w_k`.
+* `nov_add_const`: a constant added at coefficient `0` adds `C c`; `tablePoly_getD`: `tablePoly_cube` on an array;
+* `divX_inv`: the Statement's `divX` solves its recurrence (`divX_eq`, its fold), so `mulCoeff` of `divX g` is `g` but
+  its first entry (`mulCoeff_divX`);
+* **`X_mul_nov_divX`**: `X · nov 0 k (divX g) = nov 0 k g − g 0`; `X_mul_nov_const`: `X Σ_j c X_j = c w_k`;
+* `nov_mulX`: `mulX a` is `X · a` when `a`'s top coefficient is zero.
 -/
 
 @[expose] public section
@@ -28,8 +30,6 @@ open Base.Novel
 
 open Spec.Membership (lowBit mulX divX)
 open Base.Ntt (cubeIdx)
-
-/-! ## `lowBit` -/
 
 /-! ## The novel basis at a level -/
 
@@ -44,8 +44,6 @@ theorem nov_add_const (k : ℕ) (f : ℕ → F) (c : F) :
     (nov_single k (fun j => if j = 0 then c else 0) (fun j hj _ => ite_eq_right (Nat.pos_iff_ne_zero.mp hj))).trans
       (by simp)
   rw [nov_add, hs]
-
-/-! ## The product by `w_s` -/
 
 /-! ## Halves and degrees -/
 

@@ -22,23 +22,19 @@ public import Base.Field.Facts
 /-!
 # The field facts Flock's soundness rests on
 
-Four facts about leanVM's fields `K = GF(2^64)`, `E = K[y]/(y^3 + y + 1)` and Flock's constants,
-each a kernel check on `K` words and algebra (leanerVM's, ported):
+Three facts about leanVM's fields `K = GF(2^64)`, `E = K[y]/(y^3 + y + 1)` and Flock's constants,
+each a kernel check on `K` words and algebra (leanerVM's):
 
 * **ring-switching injectivity** (`ringSwitch_injective`): a family `δ : Fin 64 → E` whose 64 sums
   `Σ_i x^i δ_i^(2^k)`, `k < 64`, vanish is zero;
 * **the fixed coordinates' weights are `F_2`-independent** (`fixedWeights_independent`): a `0/1`
   combination of the 128 weights `eq(fixedPoint, v)` that vanishes is zero;
-* **a cell of `K` is its bits packed by the powers of `x`** (`ofK_eq_sum_cellBit`);
-* **the skip nodes `φ_8(0), …, φ_8(127)` are distinct** (`phi8_injOn`), from `φ_8`'s
-  `F_2`-linearity (`phi8_xor`) and its 127 nonzero images.
+* **a cell of `K` is its bits packed by the powers of `x`** (`ofK_eq_sum_cellBit`).
 -/
 
 namespace FlockSound
 
 open Lv42.Parameters Lv42.Protocol LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
-
-/-! ## `ofK` as a ring hom -/
 
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
@@ -355,7 +351,7 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
   obtain ⟨⟨a, j⟩, rfl⟩ := (cubeSplit 3 4).surjective v
   simp only [cubeSplit_apply, hbits, hbits0, Bool.false_eq_true, ↓reduceIte]
 
-/-! ## Packing and the skip nodes (leanerVM's `Protocol/Flock.lean`) -/
+/-! ## Packing (leanerVM's `Protocol/Flock.lean`) -/
 
 /-- A cell of `K` is its bits packed by the powers of `x`: `a = Σ_{i < 64} a_i · x^i`. -/
 theorem K.eq_sum_bits (a : K) :
