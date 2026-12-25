@@ -171,17 +171,17 @@ theorem NoMoves.after {p q : VerifierProgram α} (hp : NoMoves p) :
     ∀ {l : List Ev}, p.after l = some q → NoMoves q := by
   intro l
   induction l generalizing p with
-  | nil => intro h; simp [VerifierProgram.after] at h; exact h ▸ hp
+  | nil => intro h; simp only [VerifierProgram.after, Option.some.injEq] at h; exact h ▸ hp
   | cons e l ih =>
     intro h
     cases hp with
     | ret a => cases e <;> simp [VerifierProgram.after] at h
     | fail => cases e <;> simp [VerifierProgram.after] at h
     | sample hk =>
-      cases e <;> simp [VerifierProgram.after] at h
+      cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
       exact ih (hk _) h
     | query hk =>
-      cases e <;> simp [VerifierProgram.after] at h
+      cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
       exact ih (hk _) h
 
 theorem NoMoves.not_isMove {q : VerifierProgram α} (hq : NoMoves q) : ¬ q.IsMove := by
@@ -399,7 +399,7 @@ theorem length_extRow (m : ℕ) : ∀ (l : List K), l.length = 3 * m → (extRow
     | succ m => rw [length_extRow m rest (by simp at h; omega)]
   | [c0, c1], h => by simp at h; omega
   | [c0], h => by simp at h; omega
-  | [], h => by simp at h; subst h; rfl
+  | [], h => by simp only [List.length_nil, zero_eq_mul, OfNat.ofNat_ne_zero, false_or] at h; subst h; rfl
 
 /-- The lanes of a well-shaped leaf: `2^ℓ` of them. -/
 theorem length_lanesOf {i ℓ : ℕ} (row : List K) (h : row.length = wdOf i ℓ) :

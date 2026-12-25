@@ -32,7 +32,10 @@ variable {F : Type*} [Field F] {ι U : Type*} [Fintype ι] [Fintype U] [Decidabl
 def pairing (v : ι → U → F) : (U → F) →ₗ[F] (ι → F) where
   toFun ℓ i := ∑ u, v i u * ℓ u
   map_add' x y := by funext i; simp [mul_add, Finset.sum_add_distrib]
-  map_smul' a x := by funext i; simp [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ ↦ by ring
+  map_smul' a x := by
+    funext i
+    simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun _ _ ↦ by ring
 
 /-- **Linearly independent forms take every tuple of values.** -/
 theorem pairing_surjective {v : ι → U → F} (hv : LinearIndependent F v) : Function.Surjective

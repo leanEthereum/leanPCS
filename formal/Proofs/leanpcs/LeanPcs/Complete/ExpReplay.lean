@@ -129,7 +129,9 @@ theorem step_ext (t : RandomPermutationOracles.Domain) (E : PermutationEdges Kec
     Ext E r.2 ∧ r.2.length ≤ E.length + permutationCallCost t := by
   rcases t with n | q
   · simp only [lazyRandomPermutationOracles] at hr
-    simp at hr
+    simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
+        support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
+        Set.mem_range] at hr
     obtain ⟨y, rfl⟩ := hr
     exact ⟨Ext.refl _, by simp [permutationCallCost]⟩
   · rcases q with x | y

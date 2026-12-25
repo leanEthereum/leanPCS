@@ -407,7 +407,8 @@ theorem eq_of_truncate256 {d d' : Digest320} (h : truncate256 d = truncate256 d'
   obtain ⟨⟨l'⟩, hl'⟩ := d'
   match l, hl, l', hl' with
   | [a0, a1, a2, a3, a4], _, [b0, b1, b2, b3, b4], _ =>
-    simp [truncate256] at h h4
+    simp only [truncate256, Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ,
+        Vector.eq_mk, Array.mk.injEq, List.cons.injEq, and_true] at h h4
     obtain ⟨rfl, rfl, rfl, rfl⟩ := h
     rw [h4]
 

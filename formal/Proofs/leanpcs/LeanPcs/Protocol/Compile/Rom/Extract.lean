@@ -169,7 +169,7 @@ theorem lookH_eq_some_iff (ℓ : Log dw) (x : Bytes) (v : Digest dw) :
           exact ⟨0, by simp, by simp, by simp⟩
         · rintro ⟨i, hi, hei, hn⟩
           cases i with
-          | zero => simp at hei; exact hei
+          | zero => simp only [List.getElem_cons_zero, Sum.inl.injEq, Prod.mk.injEq, true_and] at hei; exact hei
           | succ i => simp [lookH_cons_inl] at hn
       · simp only [he, ↓reduceIte]
         rw [ih]
@@ -179,7 +179,7 @@ theorem lookH_eq_some_iff (ℓ : Log dw) (x : Bytes) (v : Digest dw) :
             simp [lookH_cons_inl, he, hn]⟩
         · rintro ⟨i, hi, hei, hn⟩
           cases i with
-          | zero => simp at hei; exact absurd hei.1 he
+          | zero => simp only [List.getElem_cons_zero, Sum.inl.injEq, Prod.mk.injEq] at hei; exact absurd hei.1 he
           | succ i =>
             refine ⟨i, by simpa using hi, by simpa using hei, ?_⟩
             simpa [lookH_cons_inl, he] using hn
@@ -221,7 +221,7 @@ theorem lookF_eq_some_iff (ℓ : Log dw) (s v : KeccakState) :
           exact ⟨0, by simp, by simp, by simp⟩
         · rintro ⟨i, hi, hei, hn⟩
           cases i with
-          | zero => simp at hei; exact hei
+          | zero => simp only [List.getElem_cons_zero, Sum.inr.injEq, Prod.mk.injEq, true_and] at hei; exact hei
           | succ i => simp [lookF_cons_inr] at hn
       · simp only [he, ↓reduceIte]
         rw [ih]
@@ -231,7 +231,7 @@ theorem lookF_eq_some_iff (ℓ : Log dw) (s v : KeccakState) :
             simp [lookF_cons_inr, he, hn]⟩
         · rintro ⟨i, hi, hei, hn⟩
           cases i with
-          | zero => simp at hei; exact absurd hei.1 he
+          | zero => simp only [List.getElem_cons_zero, Sum.inr.injEq, Prod.mk.injEq] at hei; exact absurd hei.1 he
           | succ i =>
             refine ⟨i, by simpa using hi, by simpa using hei, ?_⟩
             simpa [lookF_cons_inr, he] using hn

@@ -98,7 +98,7 @@ theorem mem_leftOf {ℓ : List (LogEntry D₁ R₁ D₂ R₂)} {p : D₁ × R₁
   simp only [leftOf, List.mem_filterMap]
   constructor
   · rintro ⟨e, he, hp⟩
-    rcases e with q | q <;> simp at hp
+    rcases e with q | q <;> simp only [Option.some.injEq, reduceCtorEq] at hp
     subst hp; exact he
   · intro h; exact ⟨_, h, rfl⟩
 
@@ -107,7 +107,7 @@ theorem mem_rightOf {ℓ : List (LogEntry D₁ R₁ D₂ R₂)} {p : D₂ × R�
   simp only [rightOf, List.mem_filterMap]
   constructor
   · rintro ⟨e, he, hp⟩
-    rcases e with q | q <;> simp at hp
+    rcases e with q | q <;> simp only [reduceCtorEq, Option.some.injEq] at hp
     subst hp; exact he
   · intro h; exact ⟨_, h, rfl⟩
 

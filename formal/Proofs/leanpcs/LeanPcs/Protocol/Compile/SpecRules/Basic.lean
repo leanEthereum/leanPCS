@@ -292,7 +292,7 @@ private theorem bindRun {p : VerifierProgram α} {f : α → VerifierProgram β}
     obtain ⟨q, hq⟩ := hr.after_isSome
     rw [after_bind_of_retSplit_eq_none f p l hs, hq] at ha
     simp only [Option.map_some, Option.some.injEq] at ha
-    cases q <;> simp [bind] at ha
+    cases q <;> simp only [bind, reduceCtorEq, grind.injEq] at ha
     · exact absurd hq (after_ne_ret_of_retSplit_eq_none hs _)
     · obtain ⟨rfl, -⟩ := ha
       exact .grind hr hq
@@ -302,7 +302,7 @@ private theorem bindRun {p : VerifierProgram α} {f : α → VerifierProgram β}
     obtain ⟨q, hq⟩ := hr.after_isSome
     rw [after_bind_of_retSplit_eq_none f p l hs, hq] at ha
     simp only [Option.map_some, Option.some.injEq] at ha
-    cases q <;> simp [bind] at ha
+    cases q <;> simp only [bind, reduceCtorEq, commit.injEq] at ha
     · exact absurd hq (after_ne_ret_of_retSplit_eq_none hs _)
     · obtain ⟨rfl, rfl, -⟩ := ha
       exact .commit word hr hq hw
@@ -312,7 +312,7 @@ private theorem bindRun {p : VerifierProgram α} {f : α → VerifierProgram β}
     obtain ⟨q, hq⟩ := hr.after_isSome
     rw [after_bind_of_retSplit_eq_none f p l hs, hq] at ha
     simp only [Option.map_some, Option.some.injEq] at ha
-    cases q <;> simp [bind] at ha
+    cases q <;> simp only [bind, reduceCtorEq, query.injEq] at ha
     · exact absurd hq (after_ne_ret_of_retSplit_eq_none hs _)
     · obtain ⟨rfl, rfl, -⟩ := ha
       exact .query hr hq hans
