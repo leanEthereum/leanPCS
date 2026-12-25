@@ -231,10 +231,10 @@ theorem retExp_sampleQueriesAux_restrict_len (depth : ℕ) (h1 : 1 ≤ depth) (h
   | fuel + 1, rem, hrem, h₀, l => by
     unfold sampleQueriesAux
     split
-    · rename_i h0
+    · next h0 =>
       subst h0
       simp [retExp]
-    · rename_i h0
+    · next h0 =>
       have hn1 : 1 ≤ min (192 / depth) rem :=
         le_min ((Nat.one_le_div_iff (by omega)).mpr h192) (by omega)
       have hnr : min (192 / depth) rem ≤ rem := min_le_right _ _
@@ -1136,9 +1136,10 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
       (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
-        obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hI.1.1 hB
-          hI.1.2.1 hI.1.2.2 hmu.1 W hW
-        exact ⟨h1, h2, h3, h4, hI.2⟩) (by simpa using M.eO)).bind' fun _ ↦
+        obtain ⟨⟨hR, hshape, hlen⟩, hr⟩ := hI
+        obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hR hB
+          hshape hlen hmu.1 W hW
+        exact ⟨h1, h2, h3, h4, hr⟩) (by simpa using M.eO)).bind' fun _ ↦
   (Spec.ofNoMove (Pre := fun h ↦ MidI1 μ ℓ₀ w i P P' pre B s rounds (commits h))
     (Post := fun z h ↦ MidI2 μ ℓ₀ w i P P' pre B s rounds z (commits h)) (T := 0)
     (noMoves_sampleN _).noMove M.eO1 fun h₀ hp ↦ by
@@ -1163,11 +1164,13 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
           (qs.map (wordOf (commits h) i)))) (commits h)) ∧
       ShapeOK i P (commits h) ∧ ∀ q ∈ qs, q < P.n) (T := 0) (eLam P' level.queries)
     fun h₀ hp ↦ by
+      obtain ⟨hI3, hqlen⟩ := hp
+      obtain ⟨⟨⟨-, hshape, -⟩, -⟩, hqs, -⟩ := id hI3
       rw [eLam, ENNReal.div_eq_inv_mul]
       refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun lam hlam ↦ ?_).trans
-        ((card_mid_lambda_le M.hκ M.gap s rounds z y qs _ hp.1).trans (by rw [hp.2]))))
+        ((card_mid_lambda_le M.hκ M.gap s rounds z y qs _ hI3).trans (by rw [hqlen]))))
       simp only [mem_filter, mem_univ, true_and, commits_append_sample, hmu.1, not_and] at hlam ⊢
-      exact fun h ↦ hlam h hp.1.1.1.2.1 hp.1.2.1).bind' fun lam ↦
+      exact fun h ↦ hlam h hshape hqs).bind' fun lam ↦
   (Spec.queryP (Pre := fun h ↦ (LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
         (powers lam qs.length) (batchedOf i rounds (powers lam qs.length)
@@ -1541,6 +1544,82 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (P : LevelCode) (pre : �
   (B : List (ℕ × ℕ × Word) → TPred)
 
 open Classical in
+/-- The final level's queries escape within `eQuery`: a query group that passes the check at the
+committed word lands in the final polynomial's agreement set, unless the tail invariant holds or the
+final polynomial's descent is good. -/
+theorem finalQueries_escRet_le {εmax : ENNReal} (level : Spec.Whir.Level) (hw : IsMultiaffine μ w)
+    (hℓ₀ : ℓ₀ ≤ μ) (hlev : level.fold = P.ℓ ∧ level.logInvRate = P.R)
+    (F : FinalOK P level.queries εmax) (s : WhirState) (rounds : List E)
+    (hmu : μ - s.alphas.length = P.κ ∧ rounds.length = P.ℓ ∧ GluedOK μ s ∧ s.alphas.length ≤ μ)
+    (folded : List E) (h₀ : List Ev)
+    (hp : folded.length = 2 ^ (μ - s.alphas.length) ∧
+      (RoundInv μ ℓ₀ w i P pre B s rounds (commits h₀) ∧
+        ShapeOK i P (commits h₀) ∧ (commits h₀).length = i + 1) ∧ rounds.length = P.ℓ) :
+    escRet (fun qs h ↦ checkThen (fun cs ↦
+        TailInv (runW w ℓ₀ s) folded [] (μ - s.alphas.length) s.claim ∨
+          FinGood i P B rounds folded cs) i
+        (fun qs words ↦ ((qs.zip words).all fun (qq, row) ↦ decide (foldRow (lanesOf i row) rounds =
+          novelEval folded (subspaceAt (μ - s.alphas.length) (K.ofBits qq)))) = true) qs (commits h))
+      h₀ [] (sampleQueries (μ - s.alphas.length + level.logInvRate) level.queries) ≤
+      eQuery P level.queries := by
+  obtain ⟨hfl, ⟨⟨-, -, -, -, h5⟩, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
+  obtain ⟨hκ, -, hglued, hle⟩ := hmu
+  have hres : folded.length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
+    simp only [hfl, List.length_nil, zero_add]
+  have hma : IsMultiaffine (([] : List E).length + (μ - s.alphas.length)) (runW w ℓ₀ s) := by
+    simpa using isMultiaffine_runW hw hℓ₀ s hle hglued
+  set C : Fin P.n → E := fun v ↦ foldsA rounds (laneO i (commits h₀) P.n) 0 v
+  have hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) (runW w ℓ₀ s) s.claim
+      P.A P.deg (roundPred i P B rounds (commits h₀) 0) := by
+    rw [tviol_rowsOf_congr (B := roundPred i P B rounds (commits h₀))
+      (show P.ℓ - rounds.length = 0 by omega)] at h5
+    have hrow : rowsOf 0 (foldsA rounds (laneO i (commits h₀) P.n)) =
+        fun _ : Fin 0 → Bool ↦ C := by
+      funext u v
+      simp [rowsOf, C, bitsToNat]
+    rwa [hrow] at h5
+  obtain ⟨S, hScard, hSq⟩ := final_agree P F.hA C (runW w ℓ₀ s) s.claim folded
+    (by rw [hfl, hκ]) hviol
+  have hdepth : 1 ≤ P.κ + P.R := by have := P.hR; omega
+  have hW' : (commits h₀)[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) := hW
+  rw [hκ, hlev.2]
+  refine (escRet_firstQueries_le (fun cs ↦ TailInv (runW w ℓ₀ s) folded [] P.κ s.claim ∨
+      FinGood i P B rounds folded cs)
+    i (P.κ + P.R) level.queries hdepth (by have := P.h64; omega) h₀ hW' _
+    (fun j ↦ ∃ h : j < P.n, (⟨j, h⟩ : Fin P.n) ∈ S) fun qs hqs _ hch hT q hq ↦ ?_).trans ?_
+  · obtain ⟨hT1, hT2⟩ := not_or.mp hT
+    have hbad : roundPred i P B rounds (commits h₀) 0 fun _ ↦ polyOf folded := by
+      by_contra hn
+      exact hT2 ⟨by omega, hr, hn⟩
+    refine ⟨hqs q hq, hSq ?_ hbad ⟨q, hqs q hq⟩ ?_⟩
+    · by_contra hne
+      refine hT1 ⟨by rw [← hκ]; exact hres, by rw [← hκ]; exact hma, ?_⟩
+      rw [claimSum_msg0]
+      intro heq
+      apply hne
+      rw [← heq]
+      refine Finset.sum_congr rfl fun u _ ↦ ?_
+      simp only [List.nil_append, tailMsg, foldsN, List.foldl_nil, resO]
+    · have hrow := (List.all_eq_true.mp hch) (q, W q) (mem_zip_map_self W hq)
+      have hlanes : (lanesOf i (W q)).length = 2 ^ rounds.length := by
+        rw [hr]; exact length_lanesOf _ (hWl q)
+      simp only [decide_eq_true_eq] at hrow
+      rw [foldRow_eq rounds _ hlanes, novelEval_eq P.κ_lt folded (by
+        rw [hfl, hκ, pow_succ]; omega)] at hrow
+      show (polyOf folded).eval (ofK (K.ofBits q)) = C ⟨q, hqs q hq⟩
+      rw [← hrow]
+      simp only [C, foldsA, laneO, wordOf_eq hW']
+      rfl
+  · rw [eQuery, Nat.cast_pow, Nat.cast_ofNat]
+    gcongr
+    have : (univ.filter fun j : Fin (2 ^ (P.κ + P.R)) ↦
+        ∃ h : (j : ℕ) < P.n, (⟨j, h⟩ : Fin P.n) ∈ S).card ≤ P.A - 1 := by
+      refine le_trans (card_le_card fun j hj ↦ ?_) (by omega : S.card ≤ P.A - 1)
+      obtain ⟨-, h, hjS⟩ := mem_filter.mp hj
+      exact hjS
+    exact_mod_cast this
+
+open Classical in
 /-- **The final level after its fold rounds**: the query group escapes within `εmax` after its
 grind, each tail round within `εmax`, and the terminal check fails unless the final polynomial's
 descent is good (`FinGood`). -/
@@ -1571,64 +1650,8 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Spec.Whir.Level) (hw 
       I (commits h))
     (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
       FinGood i P B rounds folded cs)
-    i (μ - s.alphas.length + level.logInvRate) level.queries _ F.eQ1 fun h₀ hp ↦ by
-      obtain ⟨hfl, ⟨hR, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
-      have hκ := hmu.1
-      have hres : (res folded).length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
-        simp only [res, hfl, List.length_nil, zero_add]
-      have hma : IsMultiaffine (([] : List E).length + (μ - s.alphas.length)) (runW w ℓ₀ s) := by
-        simpa using isMultiaffine_runW hw hℓ₀ s hmu.2.2.2 hmu.2.2.1
-      set C : Fin P.n → E := fun v ↦ foldsA rounds (laneO i (commits h₀) P.n) 0 v
-      have hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) (runW w ℓ₀ s) s.claim
-          P.A P.deg (roundPred i P B rounds (commits h₀) 0) := by
-        have h5 := hR.2.2.2.2
-        rw [tviol_rowsOf_congr (B := roundPred i P B rounds (commits h₀))
-          (show P.ℓ - rounds.length = 0 by omega)] at h5
-        have hrow : rowsOf 0 (foldsA rounds (laneO i (commits h₀) P.n)) =
-            fun _ : Fin 0 → Bool ↦ C := by
-          funext u v
-          simp [rowsOf, C, bitsToNat]
-        rwa [hrow] at h5
-      obtain ⟨S, hScard, hSq⟩ := final_agree P F.hA C (runW w ℓ₀ s) s.claim folded
-        (by rw [hfl, hκ]) hviol
-      have hdepth : 1 ≤ P.κ + P.R := by have := P.hR; omega
-      have hW' : (commits h₀)[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) := hW
-      rw [hκ, hlev.2]
-      refine (escRet_firstQueries_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
-          FinGood i P B rounds folded cs)
-        i (P.κ + P.R) level.queries hdepth (by have := P.h64; omega) h₀ hW' _
-        (fun j ↦ ∃ h : j < P.n, (⟨j, h⟩ : Fin P.n) ∈ S) fun qs hqs _ hch hT q hq ↦ ?_).trans ?_
-      · obtain ⟨hT1, hT2⟩ := not_or.mp hT
-        have hbad : roundPred i P B rounds (commits h₀) 0 fun _ ↦ polyOf folded := by
-          by_contra hn
-          exact hT2 ⟨by omega, hr, hn⟩
-        refine ⟨hqs q hq, hSq ?_ hbad ⟨q, hqs q hq⟩ ?_⟩
-        · by_contra hne
-          refine hT1 ⟨by rw [← hκ]; exact hres, by rw [← hκ]; exact hma, ?_⟩
-          rw [claimSum_msg0]
-          intro heq
-          apply hne
-          rw [← heq]
-          refine Finset.sum_congr rfl fun u _ ↦ ?_
-          simp only [List.nil_append, tailMsg, foldsN, List.foldl_nil, resO, res]
-        · have hrow := (List.all_eq_true.mp hch) (q, W q) (mem_zip_map_self W hq)
-          have hlanes : (lanesOf i (W q)).length = 2 ^ rounds.length := by
-            rw [hr]; exact length_lanesOf _ (hWl q)
-          simp only [decide_eq_true_eq] at hrow
-          rw [foldRow_eq rounds _ hlanes, novelEval_eq P.κ_lt folded (by
-            rw [hfl, hκ, pow_succ]; omega)] at hrow
-          show (polyOf folded).eval (ofK (K.ofBits q)) = C ⟨q, hqs q hq⟩
-          rw [← hrow]
-          simp only [C, foldsA, laneO, wordOf_eq hW']
-          rfl
-      · rw [eQuery, Nat.cast_pow, Nat.cast_ofNat]
-        gcongr
-        have : (univ.filter fun j : Fin (2 ^ (P.κ + P.R)) ↦
-            ∃ h : (j : ℕ) < P.n, (⟨j, h⟩ : Fin P.n) ∈ S).card ≤ P.A - 1 := by
-          refine le_trans (card_le_card fun j hj ↦ ?_) (by omega : S.card ≤ P.A - 1)
-          obtain ⟨-, h, hjS⟩ := mem_filter.mp hj
-          exact hjS
-        exact_mod_cast this).bind' fun _ ↦
+    i (μ - s.alphas.length + level.logInvRate) level.queries _ F.eQ1
+      (finalQueries_escRet_le μ ℓ₀ w i P pre B level hw hℓ₀ hlev F s rounds hmu folded)).bind' fun _ ↦
   (orInvSpec (tailSpec (runW w ℓ₀ s) (res folded) F.eT (μ - s.alphas.length) [] s.claim)
     (X folded) (hX folded)).bind' fun x ↦
   (Spec.require (Post := fun _ h ↦ X folded h) fun _ hp hc ↦ by
@@ -1640,11 +1663,9 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Spec.Whir.Level) (hw 
       f.length = 2 ^ P.κ) folded).mono (fun _ hp ↦ ⟨hp, by rw [hfl, hmu.1]⟩)
     (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hp ↦ hfl hp.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
-  else Spec.dead.mono (fun h hp ↦ hmu ⟨by
-      obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
-      omega, hp.2, hp.1.1.2.2.2.1, by
-      obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
-      omega⟩) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+  else Spec.dead.mono (fun _ hp ↦ by
+      obtain ⟨⟨⟨hlen, -, hκ, hglued, -⟩, -⟩, hr⟩ := hp
+      exact hmu ⟨by omega, hr, hglued, by omega⟩) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
 
 end Spec
 
