@@ -1,6 +1,7 @@
 -- New here: the batch reads the honest relations' terms, from the column terms' placement.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Glue.Pieces
 import Pi1.Complete.Core.Batch.Good.Pieces
 import Pi1.Complete.Glue.Prefix.Main
@@ -64,9 +65,7 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
   cases c
   · refine Prod.ext ?_ ?_
     · show StackLayout.new (c1Columns s.trace.shape) = _
-      rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1]
-      unfold c1Columns
-      rw [h1, h2, h3]
+      rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Columns_congr h1 h2 h3]
     · show c1Of s.trace = s.c1.words.toArray
       rw [commit_words s.hc1]
       rfl

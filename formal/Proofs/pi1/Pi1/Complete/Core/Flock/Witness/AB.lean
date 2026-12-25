@@ -1,6 +1,7 @@
 -- New here: one block's `A₀ z` and `B₀ z` (`Spec.Pi1.FlockBlock.blockAB`) as folds, read back word by word.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Witness.Fold
 public import Spec.Pi1.Prover.Flock.Block
 
@@ -183,25 +184,25 @@ theorem roundB_other (z : Array UInt64) (b : Array UInt64) (j w : ℕ) (h : ¬ R
 
 /-- Only lane `l` of round `j` writes `t_j[l]`'s word. -/
 theorem laneW_tWord {j l i : ℕ} (hl : l < lanes) (hi : i < lanes) (h : LaneW j i (tWord j l)) : i = l := by
-  unfold LaneW tWord at h; unfold lanes at hl hi; omega
+  unfold LaneW at h; pi1_omega
 
 /-- Only round `j` writes `t_j[l]`'s word. -/
 theorem roundW_tWord {j l i : ℕ} (hl : l < lanes) (h : RoundW i (tWord j l)) : i = j := by
   obtain ⟨l', hl', h⟩ := h
-  unfold LaneW tWord at h; unfold lanes at hl hl'; omega
+  unfold LaneW at h; pi1_omega
 
 /-- Only lane `l` of round `j` writes `A_j[l]`'s lin-id word. -/
 theorem laneW_copy {j l i : ℕ} (hl : l < lanes) (hi : i < lanes) (h : LaneW j i (tWord j l + 32)) : i = l := by
-  unfold LaneW tWord at h; unfold lanes at hl hi; omega
+  unfold LaneW at h; pi1_omega
 
 /-- Only round `j` writes `A_j[l]`'s lin-id word. -/
 theorem roundW_copy {j l i : ℕ} (hl : l < lanes) (h : RoundW i (tWord j l + 32)) : i = j := by
   obtain ⟨l', hl', h⟩ := h
-  unfold LaneW tWord at h; unfold lanes at hl hl'; omega
+  unfold LaneW at h; pi1_omega
 
 /-- `tWord j l < 2048` for a round `j` and a lane `l`. -/
 theorem tWord_lt {j l : ℕ} (hj : j < rounds) (hl : l < lanes) : tWord j l < 2048 := by
-  unfold tWord; unfold rounds at hj; unfold lanes at hl; omega
+  pi1_omega
 
 /-- **`A₀` on `t_j[l]`'s word**: `!b[x+1, y]`. -/
 theorem abA_prod (z : Array UInt64) {j l : ℕ} (hj : j < rounds) (hl : l < lanes) :
@@ -243,7 +244,7 @@ theorem abA_copy (z : Array UInt64) {j l : ℕ} (hj : j + 1 < rounds) (hl : l < 
   refine fold_hit (a2 z j) (fun i w ↦ LaneW j i w) (tWord j l + 32) 2048 (fun a i ↦ a2_size z j a i)
     (fun a i hi ↦ a2_other z j a i _ hi) l _ (fun a' ha' ↦ ?_) _ _ ha (List.mem_range.mpr hl)
     (fun i hi hW ↦ laneW_copy hl (List.mem_range.mp hi) hW)
-  have hlt : tWord j l + 32 < 2048 := by unfold tWord; unfold rounds at hj; unfold lanes at hl; omega
+  have hlt : tWord j l + 32 < 2048 := by pi1_omega
   unfold a2; simp only [hj, ↓reduceIte]; rw [set!_self _ _ (by simp; omega)]
 
 /-- **`B₀` on `A_j[l]`'s lin-id word**: `!0`. -/
@@ -256,7 +257,7 @@ theorem abB_copy (z : Array UInt64) {j l : ℕ} (hj : j + 1 < rounds) (hl : l < 
   refine fold_hit (b2 z j) (fun i w ↦ LaneW j i w) (tWord j l + 32) 2048 (fun b i ↦ b2_size z j b i)
     (fun b i hi ↦ b2_other z j b i _ hi) l _ (fun b' hb' ↦ ?_) _ _ hb (List.mem_range.mpr hl)
     (fun i hi hW ↦ laneW_copy hl (List.mem_range.mp hi) hW)
-  have hlt : tWord j l + 32 < 2048 := by unfold tWord; unfold rounds at hj; unfold lanes at hl; omega
+  have hlt : tWord j l + 32 < 2048 := by pi1_omega
   unfold b2; simp only [hj, ↓reduceIte]; rw [set!_self _ _ (by simp; omega)]
 
 /-! ## The port's words -/
@@ -266,7 +267,7 @@ theorem not_roundW (w : ℕ) (hw : w < 128 ∨ ¬ ∃ j < rounds, ∃ l < lanes,
     ¬ RoundW j w := by
   rintro ⟨l, hl, h⟩
   rcases hw with hw | hw
-  · unfold LaneW tWord at h; omega
+  · unfold LaneW at h; pi1_omega
   · exact hw ⟨j, hj, l, hl, h⟩
 
 /-- The first loop's steps write only their own word. -/
@@ -286,7 +287,7 @@ theorem first_hit (step : Array UInt64 → ℕ → Array UInt64) (hsize : ∀ a 
     (hv : ∀ a : Array UInt64, a.size = 2048 → (step a w)[w]? = some v) :
     ((List.range (4 * quads)).foldl step (Array.replicate words 0))[w]? = some v :=
   fold_hit step (fun i w ↦ i = w) w 2048 hsize (fun a i hi ↦ hother a i w hi) w v hv _ _ (by rw [Array.size_replicate, words_eq'])
-    (List.mem_range.mpr (by unfold quads; omega)) (fun _ _ h ↦ h)
+    (List.mem_range.mpr (by pi1_omega)) (fun _ _ h ↦ h)
 
 theorem rounds_keep (step : Array UInt64 → ℕ → Array UInt64)
     (hstep : ∀ a i w, ¬ RoundW i w → (step a i)[w]? = a[w]?) (w : ℕ)
@@ -331,7 +332,7 @@ theorem abA_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
   unfold abA
   rw [rounds_keep _ (fun a i w hi ↦ roundA_other z a i w hi) w (Or.inr h2),
     fold_other (a1 z) (fun i w ↦ i = w ∧ (ConstRow w ∨ w / 4 < lanes)) w ?_ _ _
-      (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; unfold quads at this; omega, hW.2⟩)]
+      (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; pi1_omega, hW.2⟩)]
   · simp [hw, words_eq']
   · intro a i hi
     by_cases hiw : i = w
@@ -348,7 +349,7 @@ theorem abB_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
   unfold abB
   rw [rounds_keep _ (fun b i w hi ↦ roundB_other z b i w hi) w (Or.inr h2),
     fold_other (b1 z) (fun i w ↦ i = w ∧ (ConstRow w ∨ w / 4 < lanes)) w ?_ _ _
-      (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; unfold quads at this; omega, hW.2⟩)]
+      (fun i hi hW ↦ h1 ⟨by have := List.mem_range.mp hi; rw [hW.1] at this; pi1_omega, hW.2⟩)]
   · simp [hw, words_eq']
   · intro b i hi
     by_cases hiw : i = w

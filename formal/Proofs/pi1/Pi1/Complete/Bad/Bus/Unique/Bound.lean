@@ -1,6 +1,7 @@
 -- New here: two traces bound to one bus message, of one shape, have the same degenerate β's.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Bad.Bus.Unique.Words
 public import Pi1.Complete.Core.Rel.Values.Tuple
 import Pi1.Complete.Core.Rel.Assemble.Used.Reads
@@ -85,10 +86,8 @@ theorem mem_tables {t : ℕ} (ht : t < Spec.KeccakVm.nTables) :
 theorem table_mem_c1 (S : Spec.Pi1.Shape) {t c : ℕ} (ht : t < Spec.KeccakVm.nTables)
     (hc : c < (Spec.KeccakVm.tables.getD t default).width) :
     (Column.table t c, S.heights.getD t 0, false) ∈ c1Columns S := by
-  unfold c1Columns
-  refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_flatMap.mpr
-    ⟨_, mem_tables ht, List.mem_append_left _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, ?_⟩)⟩)))
-  rw [opcode_tables ht]
+  have h := c1_table_mem S (mem_tables ht) hc
+  rwa [opcode_tables ht] at h
 
 theorem array_ext_getD {α : Type} (d : α) {a b : Array α} (hs : a.size = b.size)
     (h : ∀ i < a.size, a.getD i d = b.getD i d) : a = b := by
@@ -112,9 +111,9 @@ theorem c1Words_determine {T T' : Trace} (hs : T.shape = T'.shape) (hT : Sized T
     exact column_eq_of_words hs _ _ hw (table_mem_c1 T.shape ht hc) (heights_le hv t) (htc t ht c hc)
       (by rw [htc' t ht c hc, hs]) rfl rfl
   · rw [hms] at hk
-    exact column_eq_of_words hs _ _ hw (Core.Assemble.C1.c1_memory_mem T.shape hk) h31.1
+    exact column_eq_of_words hs _ _ hw (c1_memory_mem T.shape hk) h31.1
       (hmc k hk) (by rw [hmc' k hk, hs]) rfl rfl
-  · exact column_eq_of_words hs _ _ hw (Core.Assemble.c1_bytecodeFinal_mem T.shape) h31.2 hbs (by rw [hbs', hs]) rfl rfl
+  · exact column_eq_of_words hs _ _ hw (c1_bytecodeFinal_mem T.shape) h31.2 hbs (by rw [hbs', hs]) rfl rfl
 
 /-- **The degenerate `β`s depend on the trace's data only.** -/
 theorem betaPairs_congr {T T' : Trace} (program : Spec.KeccakVm.Program) (hs : T.shape = T'.shape)

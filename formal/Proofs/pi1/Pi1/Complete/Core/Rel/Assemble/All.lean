@@ -169,8 +169,8 @@ theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
 
 /-- The bytecode's size is below the digits of `t` the verifier takes. -/
 theorem logBytecode_le_digitCount {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ digitCount s := by
-  unfold digitCount Shape.constraintVars
-  have := Base.le_foldl_max s.heights s.logMemory
+  have := logMemory_le_constraintVars s
+  unfold digitCount
   omega
 
 /-- **The root's two state prints**: the bus's weights at the state's separator are `statePrint` at `1` and at

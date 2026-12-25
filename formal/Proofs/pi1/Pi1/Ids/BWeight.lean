@@ -60,15 +60,15 @@ theorem ringWeightE_folds (p a f : List E) :
     ringWeightE p a f = ((List.range 6).foldl (twStage f) ((List.range 64).foldl (tw1 a) (p, #[])).2).getD 0 0 := by
   unfold ringWeightE
   split
-  rename_i x g heq
-  have h1 : (List.range 64).foldl (tw1 a) (p, #[]) = (x, g) := heq
-  rw [h1]
-  dsimp only
-  rw [foldl_congr' _ (twStage f) ?_]
-  · rfl
-  · intro g j
-    unfold twStage
-    rfl
+  next x g heq =>
+    have h1 : (List.range 64).foldl (tw1 a) (p, #[]) = (x, g) := heq
+    rw [h1]
+    dsimp only
+    rw [foldl_congr' _ (twStage f) ?_]
+    · rfl
+    · intro g j
+      unfold twStage
+      rfl
 
 /-! ## The twisted products -/
 

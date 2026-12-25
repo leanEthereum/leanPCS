@@ -113,11 +113,11 @@ theorem linearise_eq (tuple : List KeccakVm.Form) (weights : List E) (sent : Arr
       rcases monomial with _ | ⟨i, _ | ⟨j, _ | ⟨k, rest⟩⟩⟩
       · simp
       · rcases h1 : sent[i]?.join with _ | a
-        · simp only [h1]; simp only [addTermE]; split <;> (rename_i hf; simp [hf])
+        · simp only [h1]; simp only [addTermE]; split <;> next hf => simp [hf]
         · simp [h1]
       · rcases h1 : sent[i]?.join with _ | a <;> rcases h2 : sent[j]?.join with _ | b <;> simp only [h1, h2] <;>
           simp only [add_eq, Array.set!_eq_setIfInBounds, bind_pure_comp, map_pure, addTermE] <;>
-          split <;> rename_i hf <;> simp [hf]
+          split <;> next hf => simp [hf]
       · simp
 
 theorem arrayFoldlM_congr_pure {α β : Type} (f : β → α → ChannelM m β) (g : β → α → β)
@@ -131,10 +131,10 @@ theorem mergeTerm_eq (terms : Array (Column × Nat × Nat × E)) (column : Colum
     (mergeTerm terms column p twist c : ChannelM m _) = pure (mergeTermE terms column p twist c) := by
   unfold mergeTerm mergeTermE
   split
-  · rename_i i hi
+  next i hi =>
     have h' : terms.findIdx? (fun x ↦ x.1 == column && x.2.1 == p && x.2.2.1 == twist) = some i := hi
     simp [h']
-  · rename_i hi
+  next hi =>
     have h' : terms.findIdx? (fun x ↦ x.1 == column && x.2.1 == p && x.2.2.1 == twist) = none := hi
     simp [h']
 
@@ -170,7 +170,7 @@ theorem combine_eq (relations : List (Relation E)) (commitment : Commitment) (rh
       · simp
       · obtain ⟨pts, tms⟩ := pt
         simp only [pure_bind, mergeTerm_eq]
-        split <;> rename_i hf <;> simp [hf]
+        split <;> next hf => simp [hf]
 
 /-! ## The batch's eq products -/
 
@@ -306,10 +306,10 @@ theorem weightAt_eq (claim : Combined E) (layout : StackLayout) (r : List E) (ba
       rw [foldlM_congr_pure _ (fun (acc : E) b ↦ acc * (if j.testBit b then r[b]! else cache.onePlusR[b]!))
         (fun _ _ ↦ by simp)]
       simp only [mul_eq, pure_bind]
-      split <;> rename_i hf <;> simp [hf]
+      split <;> next hf => simp [hf]
     all_goals
       simp only [weightPart_eq, mul_eq, pure_bind]
-      split <;> rename_i hf <;> simp [hf]
+      split <;> next hf => simp [hf]
 
 /-- `constraintRelation` is `pure` of `constraintRelationE`. -/
 theorem constraintRelation_eq (shape : Shape) (parts : List (TablePart E)) (publicWords : List E) (gamma t : E)

@@ -53,21 +53,20 @@ theorem flockProve_form (κ : ℕ) (c' : E) (z : Array K) (c : KeccakChannel) {p
     have : ¬ keccakR1csLogSize + κ < Keccak.logSize + 3 := fun hl ↦ hcond (Or.inr hl)
     simp only [keccakR1csLogSize, Keccak.logSize] at this
     omega
-  obtain ⟨words, _, _, _, _, _, p5, W, U, V, L, hw, _, _, _, _, hW, _, _, hU, hV, hL', hrun⟩ :=
-    flockProve_stages g κ hκ c' z hz c
-  rw [hrun] at h
+  obtain ⟨s⟩ := flockProve_stages g κ hκ c' z hz c
+  rw [s.run] at h
   have h1 := congrArg Prod.fst h
   simp only [Option.some.injEq, Prod.mk.injEq] at h1
   obtain ⟨hpoint, hslices⟩ := h1
-  obtain ⟨new, hrs, hvs, hlen⟩ := linRounds_form g (Keccak.logSize - packing) [] U V p5.2
-  rw [← hL'] at hrs hvs
-  have hchi := (zcStage_out g hW).1
-  refine ⟨new, chiRest W.1.1, by rw [hlen]; rfl, ?_, ?_, ?_⟩
+  obtain ⟨new, hrs, hvs, hlen⟩ := linRounds_form g (Keccak.logSize - packing) [] s.U s.V s.p5.2
+  rw [← s.hL] at hrs hvs
+  have hchi := (zcStage_out g s.hW).1
+  refine ⟨new, chiRest s.W.1.1, by rw [hlen]; rfl, ?_, ?_, ?_⟩
   · simp only [chiRest, List.length_drop, hchi, packing, Keccak.logSize]
     omega
   · rw [← hpoint, hrs]
     simp
-  · rw [← hslices, hvs, hV, hw]
+  · rw [← hslices, hvs, s.hV, s.hw]
 
 end Pi1.Complete.FlockCore
 

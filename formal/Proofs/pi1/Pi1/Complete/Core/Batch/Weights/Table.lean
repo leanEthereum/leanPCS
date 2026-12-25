@@ -84,7 +84,7 @@ theorem rowTableC_ok (claim : Combined E) (images : Array E) (cache : List ((ℕ
       CacheOK claim images (rowTableC claim images cache p len twist).2 := by
   unfold rowTableC
   split
-  · rename_i t hl
+  next t hl =>
     exact ⟨h _ (Pi1.Ids.lookup_mem hl), h⟩
   · refine ⟨rfl, fun x hx ↦ ?_⟩
     rcases List.mem_append.mp hx with hx | hx

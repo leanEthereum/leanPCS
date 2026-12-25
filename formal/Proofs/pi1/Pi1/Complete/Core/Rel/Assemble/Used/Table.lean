@@ -141,11 +141,11 @@ theorem table_block_rows (hF : TraceFacts trace program publicInput) {b : Block}
     rcases hv : trace.shape.tableRows[o]? with _ | rows
     · exfalso
       have : trace.shape.heights.getD o 0 = 0 := by
-        unfold Shape.heights; rw [List.getD_eq_getElem?_getD, List.getElem?_map, hv]; rfl
+        rw [heights_getD, List.getD_eq_getElem?_getD, hv]; rfl
       have := U.hr2; omega
     · exact ⟨rows, rfl⟩
   have hh : trace.shape.heights.getD o 0 = log2Ceil rows := by
-    unfold Shape.heights; rw [List.getD_eq_getElem?_getD, List.getElem?_map, hro]; rfl
+    rw [heights_getD, List.getD_eq_getElem?_getD, hro]; rfl
   have hrw : trace.shape.tableRows.getD o 0 = rows := by rw [List.getD_eq_getElem?_getD, hro]; rfl
   have hrle : rows ≤ 2 ^ b.r := by rw [hr', ← hrw]; exact hF.rows_le o (htl o hk)
   refine ⟨rows, hro, hh, hrw, hr', hrle, fun t' ht' ↦ ?_⟩

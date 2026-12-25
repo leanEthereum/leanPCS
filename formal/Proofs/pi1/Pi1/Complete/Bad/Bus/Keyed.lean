@@ -44,7 +44,7 @@ theorem busBound_of (hfirst : TreeFirst) : BusBound bind fun _ ↦ BindColl := b
       (c1Words trace (qflockOf trace))) = some c1 := by
     unfold startAt at hs
     split at hs
-    · rename_i a b ha hb'
+    next a b ha hb' =>
       simp only [Option.some.injEq, Prod.mk.injEq] at hs
       rw [ha, hs.1]
     · cases hs

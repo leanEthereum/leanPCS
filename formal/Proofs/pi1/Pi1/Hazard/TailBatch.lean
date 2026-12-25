@@ -110,7 +110,7 @@ theorem sumcheckPairsE_length (claim : E) (vars : Nat) (rounds : List (List E ×
   have h2 : (rounds.take (vars / 2)).length ≤ vars / 2 := by simp
   dsimp only
   split
-  · rename_i hodd
+  next hodd =>
     have h3 := sumcheckFold_length [none] (rounds.drop (vars / 2))
       ((rounds.take (vars / 2)).foldl pairStepE (#[], #[], claim)).2.2
     have h4 : ([none].zip (rounds.drop (vars / 2)) : List (Option E × List E × E)).length ≤ 1 := by
@@ -118,7 +118,7 @@ theorem sumcheckPairsE_length (claim : E) (vars : Nat) (rounds : List (List E ×
     rw [length_append_toArray, h1, h3]
     simp only [Array.size_empty]
     omega
-  · rename_i hodd
+  next hodd =>
     rw [Array.length_toList, h1]
     simp only [Array.size_empty]
     omega

@@ -1,6 +1,7 @@
 -- New here: the Keccak-f blocks of `q_flock` are witnesses of their rows: `A₀ z ∧ B₀ z = z`, word by word.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Witness.Block
 public import Pi1.Complete.Core.Trace.Copies.Qflock
 
@@ -44,7 +45,7 @@ theorem piRhoTheta_congr {a b : Array UInt64} (h : ∀ i < 25, a[i]! = b[i]!) : 
   unfold piRhoTheta
   simp only [hc]
   congr 1; funext i
-  have hs := source_fst_lt i.val (by have := i.isLt; unfold lanes at this; omega)
+  have hs := source_fst_lt i.val (by have := i.isLt; pi1_omega)
   rcases e : Keccak.source[i.val]! with ⟨src, rot⟩
   rw [e] at hs
   simp only
@@ -68,7 +69,7 @@ theorem blOf_eq (input : Array UInt64) {j : ℕ} (hj : j < rounds) :
   apply piRhoTheta_congr
   intro i hi
   rw [getElem!_pos _ _ (by rw [Array.size_ofFn]; exact hi), Array.getElem_ofFn, Core.Trace.Copies.bang_eq]
-  exact blockWords_state input hj (by unfold lanes; exact hi)
+  exact blockWords_state input hj (by simpa only [lanes_eq] using hi)
 
 theorem block_and_prod (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (hl : l < lanes) :
     (abA (blockWords input))[tWord j l]?.getD 0 &&& (abB (blockWords input))[tWord j l]?.getD 0 =

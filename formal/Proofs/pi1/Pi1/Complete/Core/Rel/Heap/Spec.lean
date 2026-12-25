@@ -91,10 +91,8 @@ theorem blocksFrom_mem (base : Nat) : ∀ (used : List (Leaves × Nat)) (o : Nat
       exact ⟨List.mem_cons_of_mem _ h1, by omega, by omega⟩
 
 /-- The heights of a valid shape: one a table. -/
-theorem length_heights (s : Shape) (hv : s.validate = true) : s.heights.length = nTables := by
-  unfold Shape.validate at hv
-  simp only [Bool.and_eq_true, beq_iff_eq] at hv
-  simp [Shape.heights, hv.1.1.1]
+theorem length_heights (s : Shape) (hv : s.validate = true) : s.heights.length = nTables :=
+  length_heights_of_validate hv
 
 /-- **The used blocks**: each its kind's size, a kind that has leaves, a table among the six. -/
 theorem usedOf_mem (s : Shape) (hv : s.validate = true) :

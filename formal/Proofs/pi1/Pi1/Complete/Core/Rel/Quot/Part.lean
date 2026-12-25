@@ -1,6 +1,7 @@
 -- New here: `Q_W`'s parts of the tables without lane copies are exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Public
 
 /-!
@@ -116,7 +117,7 @@ theorem partPiece_spec {part : ConstraintPart} {columns : Array (Array K)} {inve
       (partPiece part columns inverse z first p).getD i 0 =
         (partNum part columns inverse).eval (ofK (point (first + i))) * wInv part.r (first + i) := by
   refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   have hv : ∀ c ∈ usedCols part, ofK ((valuesOnK part.r (columns.getD c #[]) first p).getD i 0) =
       (colP part.r columns c).eval (ofK (point (first + i))) := by
     intro c hc
@@ -215,7 +216,7 @@ theorem partNum_vanish (part : ConstraintPart) (cols : Array (Array K)) (invVals
       (fun acc c ↦ acc * (cols.getD c #[]).getD i 0) (invVals.getD i 0) = 1) :
     ∀ j < 2 ^ part.r,
       (partNum part (cols.map (novelK part.r)) (novelK part.r invVals)).eval (ofK (point j)) = 0 := by
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   have hcolv : ∀ c ∈ usedCols part, ∀ j < 2 ^ part.r,
       (colP part.r (cols.map (novelK part.r)) c).eval (ofK (point j)) = ofK ((cols.getD c #[]).getD j 0) := by
     intro c hc j hj

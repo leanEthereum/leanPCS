@@ -283,7 +283,7 @@ theorem addKey_read {K : Type} [BEq K] [LawfulBEq K] [Inhabited K] (G : K → E)
       (arr.toList.map fun x ↦ G x.1 * x.2).sum + G k * c := by
   unfold addKey
   split
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, hp, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     simp only [beq_iff_eq] at hp
     rw [getElem!_pos arr i hlt]

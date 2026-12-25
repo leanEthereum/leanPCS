@@ -111,12 +111,17 @@ def degTotalWith (S : Shape) (a1 a2 a3 : ℕ) (H : HeapLayout) (cc : ℕ) : ℕ 
         ((2 ^ a2 + ((chunks cc).map (2 ^ ·)).sum) + 2 ^ S.constraintVars))) +
       (H.blocks.map (blockB S.heights a1 a2 a3)).sum))
 
+/-- `degTotal` is `degTotalWith` at the shape's own numbers. -/
+theorem degTotal_eq_with (S : Shape) :
+    degTotal S = degTotalWith S (m1 S) (m2 S) (m3 S) S.heap (constraintCount S) := by
+  simp only [degTotal, degTotalWith, treeB, wB, consB, slotB]
+
 /-- **`degTotal` at a shape whose numbers are known**, stated for any shape so that the kernel compares the open
 terms and never evaluates the shape's numbers (which it would, comparing them closed). -/
 theorem degTotal_le_of {S : Shape} {a1 a2 a3 cc : ℕ} {H : HeapLayout} (h1 : m1 S = a1) (h2 : m2 S = a2)
     (h3 : m3 S = a3) (hH : S.heap = H) (hc : constraintCount S = cc) (h : degTotalWith S a1 a2 a3 H cc ≤ 2 ^ 31) :
     degTotal S ≤ 2 ^ 31 := by
-  subst h1 h2 h3 hH hc
+  rw [degTotal_eq_with, h1, h2, h3, hH, hc]
   exact h
 
 /-- **The identities' degrees at the reference shape**: at most `2^31`. -/

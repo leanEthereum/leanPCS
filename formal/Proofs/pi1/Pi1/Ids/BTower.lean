@@ -133,7 +133,7 @@ theorem netInv_step {L : Array ℕ} {rows : Array (List ℕ)} {xors : Array (ℕ
     have hr : rows[w] ∈ rows.toList := by simp
     have hlt : ∀ v ∈ rows[w], v < (netVals s xors).size := fun v hv ↦ hsz ▸ h.lt _ hr v hv
     split
-    · rename_i hc
+    next hc =>
       simp only [Bool.and_eq_true] at hc
       have hca : a ∈ rows[w] := by simpa using hc.1
       have hcb : b ∈ rows[w] := by simpa using hc.2
@@ -267,7 +267,7 @@ theorem netInv_go (L : Array ℕ) :
     simp only at hs ⊢
     split
     · exact h
-    · rename_i h2
+    next h2 =>
       obtain ⟨hab, ha, hb⟩ := hs h2
       exact netInv_go L fuel _ _ (netInv_step h hab ha hb)
 

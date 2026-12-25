@@ -1,6 +1,7 @@
 -- New here: `C2`'s columns read back at the honest stacks (completeness).
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Rel.Assemble.Columns
 public import Pi1.Complete.Core.Rel.AtT.Chunks
 
@@ -178,10 +179,7 @@ theorem read_constraint {c e : Nat} (hc : (c2ConstraintChunks trace z gamma)[c]?
       unfold c2Placements
       simp only [List.mem_append, List.mem_map]
       exact Or.inl (Or.inr ⟨(e, c), hz, rfl⟩))
-    (by
-      unfold c2Cols c2Columns
-      simp only [List.mem_append, List.mem_map]
-      exact Or.inl (Or.inr ⟨(e, c), hz, rfl⟩)) p]
+    (by unfold c2Cols; exact c2_constraintQuotient_mem _ hc) p]
   unfold novelE
   have he : (c2ConstraintChunks trace z gamma).getD c 0 = e := by simp [List.getD_eq_getElem?_getD, hc]
   refine Finset.sum_congr rfl fun j hj ↦ ?_
@@ -202,10 +200,7 @@ theorem read_leaf {index : Nat} {q : Quot} (hq : (index, q) ∈ c2Leaves trace p
       refine Or.inr ⟨((index, q), (index, chunks q.count)), ?_, (e, c), hz, rfl⟩
       rw [zip_map_self]
       exact List.mem_map.mpr ⟨(index, q), hq, rfl⟩)
-    (by
-      unfold c2Cols c2Columns c2LeafChunks
-      simp only [List.mem_append, List.mem_flatMap, List.mem_map]
-      exact Or.inr ⟨(index, chunks q.count), ⟨(index, q), hq, rfl⟩, (e, c), hz, rfl⟩) p]
+    (by unfold c2Cols c2LeafChunks; exact c2_leafQuotient_mem _ (List.mem_map.mpr ⟨(index, q), hq, rfl⟩) hc) p]
   unfold novelE
   have he : (chunks q.count).getD c 0 = e := by simp [List.getD_eq_getElem?_getD, hc]
   refine Finset.sum_congr rfl fun j hj ↦ ?_

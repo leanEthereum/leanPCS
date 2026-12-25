@@ -12,13 +12,18 @@ Small facts on `Spec.Pi1`'s definitions that π1's soundness and completeness pr
 that both reach them without importing each other:
 
 * the ceiling logarithm `Spec.Pi1.log2Ceil` (`le_pow_log2Ceil`, `log2Ceil_le`, `log2Ceil_pow`);
-* what a shape's heap and constraint count depend on (`heap_congr`, `constraintCount_congr`), its heights below its
-  constraint variables (`height_le_constraintVars`);
+* a table's height (`heights_getD`); a valid shape (`validate_iff`: six tables, a memory of at least two cells, every height at most `31`, `SHA3`'s at
+  least `7`);
+* what a shape's heap, constraint variables and constraint count depend on (`heap_congr`, `constraintVars_congr`,
+  `constraintCount_congr`), its heights and memory below its constraint variables (`height_le_constraintVars`,
+  `logMemory_le_constraintVars`);
 * sizes: the coordinate functionals (`size_coordinateFunctionals`), a column placed into a stack's words
   (`size_placeLimb`, `size_placeE`);
 * `StackLayout.new`'s step (`layoutStep`);
 * the two deployed shapes (`shape_cases`, `heights_length`);
-* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`).
+* a list over `E` read with `[i]!` (`list_getElem!_eq_getD`);
+* a column's blocks in a stack (`mem_limbs_iff`);
+* the channel's next `n` bytes when there are `n` (`channel_take_of_le`).
 -/
 
 @[expose] public section
@@ -51,11 +56,22 @@ theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r :=
 
 /-! ## Shapes -/
 
+/-- **A table's height**: `⌈log₂⌉` of its rows (`0` past the tables). -/
+theorem heights_getD (s : Shape) (t : ℕ) : s.heights.getD t 0 = log2Ceil (s.tableRows.getD t 0) := by
+  rw [Shape.heights, List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
+  cases s.tableRows[t]? <;> rfl
+
 /-- A shape's heap depends only on its memory and bytecode sizes and its heights. -/
 theorem heap_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
     (h3 : s.heights = s'.heights) : s.heap = s'.heap := by
   unfold Shape.heap
   rw [h1, h2, h3]
+
+/-- `constraintVars` depends only on the memory size and the heights. -/
+theorem constraintVars_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
+    s.constraintVars = s'.constraintVars := by
+  unfold Shape.constraintVars
+  rw [h1, h3]
 
 /-- `constraintCount` depends only on the memory size and the heights. -/
 theorem constraintCount_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
@@ -70,6 +86,21 @@ theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD
   cases h : shape.heights[op]? with
   | none => exact Nat.zero_le _
   | some v => exact (List.foldl_max_ge _ _).2 v (List.mem_of_getElem? h)
+
+/-- The memory's variables are at most the shape's constraint variables `r_W`. -/
+theorem logMemory_le_constraintVars (shape : Shape) : shape.logMemory ≤ shape.constraintVars :=
+  (List.foldl_max_ge _ _).1
+
+/-- **A valid shape** (`Shape::validate`): six tables, a memory of at least two cells, every height at most `31`,
+`SHA3`'s at least `7`. -/
+theorem validate_iff {s : Shape} :
+    s.validate = true ↔ s.tableRows.length = Spec.KeccakVm.nTables ∧ 1 ≤ s.logMemory ∧ (∀ h ∈ s.heights, h ≤ 31) ∧
+      7 ≤ s.heights.getD Spec.KeccakVm.opSha3 0 := by
+  simp only [Shape.validate, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, and_assoc]
+
+/-- A valid shape has one height a table. -/
+theorem length_heights_of_validate {s : Shape} (hv : s.validate = true) : s.heights.length = Spec.KeccakVm.nTables :=
+  by rw [Shape.heights, List.length_map, (validate_iff.mp hv).1]
 
 /-- A deployed shape is `Data.reference` or `Data.bench8`. -/
 theorem shape_cases {S : Shape} (hS : S ∈ Security.Pi1.shapes) : S = Data.reference ∨ S = Data.bench8 := by
@@ -120,6 +151,23 @@ def layoutStep (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × 
 theorem list_getElem!_eq_getD (l : List E) (i : ℕ) : l[i]! = l.getD i 0 := by
   rw [List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD]
   rfl
+
+/-- **A column's block in a stack**: `(limb, variables, offset)` is one of `limbs column` iff the stack has the
+block `(column, limb, variables, offset)`. -/
+theorem mem_limbs_iff {L : StackLayout} {col : Column} {x : ℕ × ℕ × ℕ} :
+    x ∈ L.limbs col ↔ (col, x.1, x.2.1, x.2.2) ∈ L.blocks := by
+  simp only [StackLayout.limbs, List.mem_map, List.mem_filter, beq_iff_eq]
+  constructor
+  · rintro ⟨⟨c, l, v, o⟩, ⟨hb, rfl⟩, rfl⟩
+    exact hb
+  · exact fun h ↦ ⟨(col, x.1, x.2.1, x.2.2), ⟨h, rfl⟩, rfl⟩
+
+/-! ## The channel -/
+
+/-- The channel's next `n` bytes, when there are `n`: the stream's from the cursor on, the cursor moved by `n`. -/
+theorem channel_take_of_le {c : KeccakChannel} {n : ℕ} (h : c.cursor + n ≤ c.stream.size) :
+    c.take n = some ((c.stream.extract c.cursor (c.cursor + n)).toList, { c with cursor := c.cursor + n }) :=
+  ite_eq_left h
 
 end Pi1
 
