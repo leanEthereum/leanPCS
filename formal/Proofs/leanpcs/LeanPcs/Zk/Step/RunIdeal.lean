@@ -1,7 +1,8 @@
 module
 
 public import LeanPcs.Zk.Step.RunIdealSample
-public import LeanPcs.Zk.Step.RunIdealOpeningStep
+public import LeanPcs.Zk.Step.RunIdealOpening
+public import LeanPcs.Zk.Step.RunIdealDriver
 public import LeanPcs.Zk.Step.RunIdealPlant
 
 /-!

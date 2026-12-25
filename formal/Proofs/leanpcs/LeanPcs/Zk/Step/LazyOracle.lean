@@ -1,6 +1,9 @@
 module
 
-public import LeanPcs.Zk.Step.MerkleUntilBad
+public import LeanPcs.Zk.Step.MerkleFollows
+public import LeanPcs.Zk.Stop.Program
+public import LeanPcs.Zk.Alg.Layout
+public import VCVio.ProgramLogic.Relational.SimulateQ.Coupling
 
 /-!
 # The oracles of the Merkle-lazy run answer a repeated call alike

@@ -1,6 +1,8 @@
 module
 
-public import LeanPcs.Zk.Step.RunIdealSteps
+public import LeanPcs.Zk.Step.RunIdealDefs
+public import LeanPcs.Zk.Step.RunIdealQueries
+public import LeanPcs.Zk.Step.RunIdealChoice
 public import LeanPcs.Zk.Step.RefuseBound
 
 /-!

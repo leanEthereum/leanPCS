@@ -1,7 +1,8 @@
 module
 
 public import LeanPcs.Zk.Masked.Hybrids
-public import LeanPcs.Zk.Step.M2Planted
+public import LeanPcs.Zk.Step.M2Defs
+public import LeanPcs.Zk.Shapes
 public import LeanPcs.Zk.Step.MerkleDefs
 
 /-!

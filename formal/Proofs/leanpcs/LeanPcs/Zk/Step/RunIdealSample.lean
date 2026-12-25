@@ -1,6 +1,7 @@
 module
 
-public import LeanPcs.Zk.Step.RunIdealAnnounce
+public import LeanPcs.Zk.Step.RunIdealHit
+public import LeanPcs.Zk.Step.LazyOracle
 public import LeanPcs.Zk.Step.MerkleWalk
 
 /-!
@@ -32,8 +33,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace Sample
-
-open Announce
 
 /-! ## The step as one call of `π` -/
 
@@ -77,7 +76,7 @@ theorem simKey_of_lastByte {s : RomSim} {x : Common.KState320}
 
 end Sample
 
-open Announce Sample
+open Sample
 
 /-! ## The batching challenge -/
 

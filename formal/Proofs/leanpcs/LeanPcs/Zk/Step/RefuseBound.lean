@@ -1,6 +1,8 @@
 module
 
-public import LeanPcs.Zk.Step.RefuseAttempt
+public import LeanPcs.Zk.Hybrids
+public import VCVio.EvalDist.Monad.Disagreement.Measure
+public import LeanPcs.Zk.Shapes
 public import LeanPcs.Zk.Step.FreshRoot
 
 /-!
