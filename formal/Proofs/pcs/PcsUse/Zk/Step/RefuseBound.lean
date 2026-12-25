@@ -2,12 +2,14 @@ module
 
 public import PcsUse.Zk.Step.RefuseAttempt
 public import PcsUse.Zk.Step.FreshRoot
+public import LeanVM.Pcs.Zk.Step.RefuseBound
 
 /-!
 # The commitment stage is refused rarely
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseBound.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `attempt_refused_le_exact`: from states of the oracles of size at most `N` (`Sized`), the first
 attempt of the commitment is refused with probability at most `attemptBound`: its planted tree's
@@ -36,7 +38,7 @@ variable [ZkLayout]
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanPcs.Zk.Masked.Calls (HashCost blocks cost_bind cost_pure)
+open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -130,79 +132,7 @@ theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRa
 
 /-! ## The states a computation reaches -/
 
-/-- **A state of the oracles reached by a computation of cost at most `N`** from the first
-state: at most `N` calls of `π`, `π⁻¹` and `H` and programmed points (`callCost`). -/
-def Reachable (N : Nat) (s : RomSim) (c : RomCache) : Prop :=
-  ∃ (γ : Type) (X : OracleComp LSpec γ) (a : γ), Common.QueryCostAtMost X callCost N ∧
-    ((a, s), c) ∈ support (runS X (Common.SimState.init Common.KState320.zero) ∅)
-
-/-- A state reached by a computation of cost at most `N` has size at most `N`. -/
-theorem Reachable.sized {N : Nat} {s : RomSim} {c : RomCache} (h : Reachable N s c) :
-    Sized N s c := by
-  obtain ⟨γ, X, a, hX, hmem⟩ := h
-  simpa using sized_of_mem_support_runS X hX sized_init _ hmem
-
 /-! ## One attempt -/
-
-/-- **The bound on one attempt** on a table of `2^(n + 2)` words whose tree has height `h`, from
-states of size at most `N`:
-
-* `(n + 2) coordError`: a coordinate of the out-of-domain point in `K`, `2^-128`, or an answer of
-  the point with the zero capacity, `2^-512`;
-* `h (N + 2^h + 1) / 2^320`: for each level of the planted tree below the root, the last pair of
-  the level asked before, among at most `N + 2^h + 1` points of `H`;
-* `(n + 2) (2 N + 2^h + 1) / 2^320`: an input of the out-of-domain point of the fresh root an
-  edge of the simulator, `N`, or asked of `H` or `F` before, `N + 2^h + 1`. -/
-noncomputable def attemptBound (n h N : Nat) : ℝ≥0∞ :=
-  ((n + 2 : ℕ) : ℝ≥0∞) * coordError +
-    (((h : ℕ) : ℝ≥0∞) * (((N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) +
-      ((n + 2 : ℕ) : ℝ≥0∞) * (((2 * N + 2 ^ h + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
-
-/-- **The out-of-domain point of a fresh root has new inputs**: for a root drawn uniformly and
-written in a cache of at most `M` answers, beside a simulator of at most `N` edges, each of the
-inputs is an edge or is asked at a point that holds an answer with probability at most
-`(N + M + 1) / 2^320`. -/
-theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim) {N M : Nat}
-    (hs : s.edges.length ≤ N) (c2 : RomCache) (key : Bytes) (L2 : List HFS.Domain)
-    (hL : KeysWithin c2 L2) (hM : L2.length ≤ M) :
-    Pr{let d ← $ᵗ Common.DigestBytes320}[¬ Ready s (c2.cacheQuery (.inl key) d)
-        ((List.range shape.n).map fun b ↦ oodState shape (digest320Equiv.symm d) b)] ≤
-      ((shape.n : ℕ) : ℝ≥0∞) * (((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320) := by
-  have hinj : ∀ b, b < 256 → Function.Injective fun d : Common.DigestBytes320 ↦
-      oodState shape (digest320Equiv.symm d) b := fun b hb d d' h ↦
-    digest320Equiv.symm.injective (oodState_inj hb hb h).1
-  have hstep : ∀ b ∈ List.range shape.n, Pr{let d ← $ᵗ Common.DigestBytes320}[
-      ¬ FreshAt s (c2.cacheQuery (.inl key) d) (oodState shape (digest320Equiv.symm d) b)] ≤
-        ((N + M + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
-    intro b hb
-    have hb' : b < 256 := (List.mem_range.mp hb).trans_le hn
-    have hkinj : Function.Injective fun d : Common.DigestBytes320 ↦
-        simKey s (oodState shape (digest320Equiv.symm d) b) := fun d d' h ↦
-      hinj b hb' (simKey_inj (by rw [oodState_cap, oodState_cap]) h)
-    have h1 := prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq (hinj b hb')
-      (s.edges.map Prod.fst)
-    have h2 := prEvent_mem_list_le_of_point _ prEvent_uniform_sDigest_eq hkinj
-      (Sum.inl key :: L2)
-    refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans ((prEvent_or_le _ _ _).trans
-      ((add_le_add h1 h2).trans ?_))
-    · by_contra hc
-      rw [not_or] at hc
-      refine hd ⟨Common.fwdLookup_eq_none_iff.mpr hc.1, ?_⟩
-      by_contra hk
-      exact hc.2 ((hL.cacheQuery (.inl key) d) _ hk)
-    · rw [← add_mul, one_div, div_eq_mul_inv]
-      gcongr
-      rw [List.length_map, List.length_cons]
-      exact_mod_cast (by omega : s.edges.length + (L2.length + 1) ≤ N + M + 1)
-  refine (prEvent_mono _ _ _ fun d hd ↦ ?_).trans
-    ((Common.Interactive.prEvent_exists_mem_list_le _ (List.range shape.n)
-      (fun b d ↦ ¬ FreshAt s (c2.cacheQuery (.inl key) d)
-        (oodState shape (digest320Equiv.symm d) b)) hstep).trans (by rw [List.length_range]))
-  by_contra hc
-  exact hd fun x hx ↦ by
-    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
-    by_contra hf
-    exact hc ⟨b, hb, hf⟩
 
 /-- **The first attempt, after its levels**: on an admitted layout with
 `n - 4 + logInvRate = k + 1`, the run of the first attempt plants levels of height `k + 1`, then
@@ -287,80 +217,7 @@ theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Size
 
 /-! ## The bound in closed form -/
 
-/-- A natural number over a power of two, as a real. -/
-theorem natCast_div_two_pow (a b : ℕ) :
-    (a : ℝ≥0∞) / 2 ^ b = ENNReal.ofReal ((a : ℝ) / 2 ^ b) := by
-  rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_natCast,
-    ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
-
-/-- **The bound on one attempt, in closed form**, on a table of `2^(n + 2)` words from states of
-size at most `N`: `(n + 2) / 2^128` for a coordinate of the out-of-domain point in `K`, and
-`(94 N + 2^37) / 2^320` for all the rest of `attemptBound`, the freshness of the planted root and
-of the inputs of the point. -/
-noncomputable def attemptErrorSharp (n N : Nat) : ℝ :=
-  ((n : ℝ) + 2) / 2 ^ 128 + (94 * (N : ℝ) + 2 ^ 37) / 2 ^ 320
-
 -- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 400 in
-/-- `attemptBound` is within the closed form, at the sizes of the layout. -/
-theorem attemptBound_le_sharp {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
-    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorSharp n N) := by
-  have h30 : 2 ^ h ≤ 1073741824 := (Nat.pow_le_pow_right (by norm_num) hh).trans (by norm_num)
-  have a1 : h * (N + 2 ^ h + 1) ≤ 30 * (N + 1073741824 + 1) := Nat.mul_le_mul hh (by omega)
-  have a2 : (n + 2) * (2 * N + 2 ^ h + 1) ≤ 32 * (2 * N + 1073741824 + 1) :=
-    Nat.mul_le_mul (by omega) (by omega)
-  have hF : h * (N + 2 ^ h + 1) + (n + 2) * (2 * N + 2 ^ h + 1) ≤ 94 * N + 68719476736 := by
-    omega
-  have p1 : ((n + 2 : ℕ) : ℝ≥0∞) * coordError =
-      ENNReal.ofReal (((n + 2 : ℕ) : ℝ) / 2 ^ 128 + ((n + 2 : ℕ) : ℝ) / 2 ^ 512) := by
-    rw [ENNReal.ofReal_add (by positivity) (by positivity), ← natCast_div_two_pow,
-      ← natCast_div_two_pow, coordError, mul_add, mul_one_div, mul_one_div]
-  have p2 : ∀ a b : ℕ, (a : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) =
-      ENNReal.ofReal (((a * b : ℕ) : ℝ) / 2 ^ 320) := by
-    intro a b
-    rw [← natCast_div_two_pow, Nat.cast_mul, mul_div_assoc]
-  rw [attemptBound, p1, p2, p2, ← ENNReal.ofReal_add (by positivity) (by positivity),
-    ← ENNReal.ofReal_add (by positivity) (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  unfold attemptErrorSharp
-  have hF' : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) + (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) ≤
-      94 * N + 68719476736 := by exact_mod_cast hF
-  have hn2 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
-  have hc : ((n + 2 : ℕ) : ℝ) = (n : ℝ) + 2 := by rw [Nat.cast_add, Nat.cast_ofNat]
-  have t1 : ((n + 2 : ℕ) : ℝ) / 2 ^ 512 ≤ 2 ^ 36 / 2 ^ 320 :=
-    div_le_div₀ (by positivity) (hn2.trans (by norm_num)) (by positivity)
-      (pow_le_pow_right₀ (by norm_num) (by norm_num))
-  have t2 : ((h * (N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 +
-      (((n + 2) * (2 * N + 2 ^ h + 1) : ℕ) : ℝ) / 2 ^ 320 ≤ (94 * (N : ℝ) + 2 ^ 36) / 2 ^ 320 := by
-    rw [← add_div]
-    exact div_le_div_of_nonneg_right (hF'.trans (by norm_num)) (by positivity)
-  rw [hc] at t1
-  rw [add_assoc, hc]
-  refine add_le_add le_rfl ((add_le_add t1 t2).trans (le_of_eq ?_))
-  ring
-
-/-- **The bound on one attempt, in closed form**, on a table of `2^(n + 2)` words from states of
-size at most `N`: `(n + 2) / 2^128` for a coordinate of the out-of-domain point in `K`, and
-`(N + 2^40) / 2^200` for all the rest of `attemptBound`, the freshness of the planted root and of
-the inputs of the point. -/
-noncomputable def attemptErrorTight (n N : Nat) : ℝ :=
-  ((n : ℝ) + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
-
-/-- The first closed form is within the second. -/
-theorem attemptErrorSharp_le_tight (n N : Nat) :
-    attemptErrorSharp n N ≤ attemptErrorTight n N := by
-  unfold attemptErrorSharp attemptErrorTight
-  have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
-  refine add_le_add le_rfl ?_
-  rw [div_le_div_iff₀ (by positivity) (by positivity),
-    show (2 : ℝ) ^ 320 = 2 ^ 120 * 2 ^ 200 by rw [← pow_add], ← mul_assoc]
-  refine mul_le_mul_of_nonneg_right ?_ (by positivity)
-  nlinarith [hN0]
-
-/-- `attemptBound` is within the second closed form, at the sizes of the layout. -/
-theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
-    attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) :=
-  (attemptBound_le_sharp hn hh).trans (ENNReal.ofReal_le_ofReal (attemptErrorSharp_le_tight n N))
 
 /-- **One attempt is refused rarely, in the first closed form.** From states of the oracles of
 size at most `N`, on an admitted layout, the first attempt of the commitment is refused with
@@ -390,66 +247,7 @@ noncomputable def headRunS (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
     (env : Environment) : ProbComp ((HeadResult × RomSim) × RomCache) :=
   runS (lazyHead lazyOps pick env) (Common.SimState.init Common.KState320.zero) ∅
 
-/-- An event computed after a draw, zero where the draw is outside a set and at most `c` inside
-it, for each value the draw takes, is at most the probability of the set times `c`. -/
-theorem prEvent_bind_le_mul_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
-    (p : α → Prop) (q : β → Prop) {c : ℝ≥0∞}
-    (h0 : ∀ a ∈ support mx, ¬p a → Pr{let y ← f a}[q y] = 0)
-    (h1 : ∀ a ∈ support mx, p a → Pr{let y ← f a}[q y] ≤ c) :
-    Pr{let y ← mx >>= f}[q y] ≤ Pr{let a ← mx}[p a] * c := by
-  classical
-  rw [map_bind, prEvent_bind_eq_tsum_prEvent, prEvent_eq_tsum_ite mx p,
-    ← ENNReal.tsum_mul_right]
-  refine tsum_le_tsum fun a ↦ ?_
-  by_cases ha : a ∈ support mx
-  · by_cases hp : p a
-    · simp only [hp, ↓reduceIte]
-      exact mul_le_mul' le_rfl (h1 a ha hp)
-    · simp only [hp, ↓reduceIte, zero_mul, h0 a ha hp, mul_zero, le_refl]
-  · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul]
-    exact zero_le
-
 -- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 400 in
-/-- The product of the bounds of the two attempts is within the refusals' error, where it is
-below one. -/
-theorem refuse_arith (n Q : Nat) (hn : n ≤ 30) (hQ : (Q : ℝ) + 2 ^ 41 < 2 ^ 200) :
-    attemptErrorSharp n Q * attemptErrorSharp n (Q + 2 ^ 32) ≤ ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
-  unfold attemptErrorSharp
-  have hn' : ((n : ℝ) + 2) ≤ 32 := by exact_mod_cast (by omega : n + 2 ≤ 32)
-  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  have hL' : (94 * ((Q + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 37) / 2 ^ 320 =
-      (94 * (Q : ℝ) + 2 ^ 37) / 2 ^ 320 + 94 * 2 ^ 32 / 2 ^ 320 := by
-    push_cast
-    ring
-  rw [hL']
-  generalize hu : ((n : ℝ) + 2) / 2 ^ 128 = u
-  generalize hL : (94 * (Q : ℝ) + 2 ^ 37) / 2 ^ 320 = L
-  have hu0 : 0 ≤ u := by rw [← hu]; positivity
-  have hu1 : u ≤ 1 / 2 ^ 123 := by
-    rw [← hu]
-    exact (div_le_div_of_nonneg_right hn' (by positivity)).trans (by norm_num)
-  have hL0 : 0 ≤ L := by rw [← hL]; positivity
-  have hL1 : L ≤ 1 / 2 ^ 100 := by
-    rw [← hL, div_le_div_iff₀ (by positivity) (by positivity)]
-    linarith
-  have hk : (94 * 2 ^ 32 / 2 ^ 320 : ℝ) ≤ 1 / 2 ^ 100 := by norm_num
-  have hk0 : (0 : ℝ) ≤ 94 * 2 ^ 32 / 2 ^ 320 := by positivity
-  generalize hkv : (94 * 2 ^ 32 / 2 ^ 320 : ℝ) = k at hk hk0 ⊢
-  have e1 : u * L ≤ L := mul_le_of_le_one_left hL0 (hu1.trans (by norm_num))
-  have e2 : L * L ≤ L := mul_le_of_le_one_right hL0 (hL1.trans (by norm_num))
-  have e3 : u * k ≤ k := mul_le_of_le_one_left hk0 (hu1.trans (by norm_num))
-  have e4 : L * k ≤ k := mul_le_of_le_one_left hk0 (hL1.trans (by norm_num))
-  have e5 : u * u ≤ 1 / 2 ^ 246 := by
-    have := mul_le_mul hu1 hu1 hu0 (by positivity)
-    norm_num at this ⊢
-    exact this
-  have hfin : 1 / 2 ^ 246 + 3 * L + 2 * k ≤ ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
-    rw [← hL, ← hkv]
-    linarith
-  have e : (u + L) * (u + (L + k)) = u * u + 2 * (u * L) + u * k + L * L + L * k := by ring
-  rw [e]
-  linarith
 
 /-- **The commitment stage is refused rarely**: the first attempt is refused with probability at
 most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,

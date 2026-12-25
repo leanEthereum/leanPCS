@@ -229,7 +229,6 @@ theorem expS_eq1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment :
 /-! ## Calls -/
 
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-
 /-- The setup's commitment's calls. -/
 theorem setup_cost (deployment : Deployment) :
     (setup deployment).QueryCostAtMost Rpm.permutationCallCost (commitCost (setupShape deployment.shape)) := by

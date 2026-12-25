@@ -23,6 +23,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec LazyCommitted RomCache RomSim Sized attemptBound attemptBound_le callCost chain lazyImpl length_of_mem_support_draws natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom runS runS_bind sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -50,11 +51,11 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2)))) >>=
         fun wMasks ↦ wCommitLazy wMasks >>= fun made ↦
-          embedE (alphaE statement indexCom (made.getD (LazyCommitted.none wDataVars)).commitment) >>=
+          embedE (alphaE statement indexCom (made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment) >>=
             fun ac ↦ K' made ac) σ c}[Ev z] ≤
       commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) N
-          (Calls.blocks (label indexCom statement).length) +
-        ((Calls.blocks (label indexCom statement).length : ℕ) : ℝ≥0∞) *
+          (LeanPcs.Zk.Calls.blocks (label indexCom statement).length) +
+        ((LeanPcs.Zk.Calls.blocks (label indexCom statement).length : ℕ) : ℝ≥0∞) *
           (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
   rw [runS_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zt hzt ↦ ?_
@@ -166,7 +167,7 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
   rw [hh, hn]
   have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
     have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls Calls.blocks
+      unfold labelCalls LeanPcs.Zk.Calls.blocks
       norm_num
     exact_mod_cast this
   have hN : ((aCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 57 := by

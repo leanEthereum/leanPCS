@@ -7,7 +7,8 @@ public import PcsUse.Zk.Step.M1Defs
 # The bad histories of `M1`, over the random oracles without a log
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Plain.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `leafBadLe_of_plain`: the bound on the bad histories that `M1` takes (`LeafBadLe`, on the run over
 `quietBase`) follows from the same bound on the run over `plainBase` (`LeafBadPlainLe`), the form
@@ -34,47 +35,8 @@ open scoped ENNReal
 
 /-! ## A run over `quietBase`, its log forgotten -/
 
-/-- A state of the run over `quietBase` without its log. -/
-def plainState (s : RomSim × QState) : RomSim × RomCache := (s.1, s.2.1)
-
-omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] in
-/-- A call of the game over `quietBase`, its log forgotten, is the call over `plainBase`. -/
-theorem plain_step (t : LSpec.Domain) (σ : RomSim) (s : QState) :
-    Prod.map id Prod.fst <$> ((lazyImpl quietBase t).run σ).run s =
-      ((lazyImpl plainBase t).run σ).run s.1 := by
-  rcases t with t | ⟨data, digest⟩ | leaves
-  · refine map_run_simulateQ_eq_of_query_map_eq loggedBase.oracle HFS.romImpl Prod.fst
-      (fun t s ↦ ?_) _ s
-    have h : (loggedBase.oracle t).run s =
-        (fun r ↦ (r.1, (r.2, s.2 ++ hashedEvent t))) <$> (HFS.romImpl t).run s.1 := rfl
-    rw [h, Functor.map_map]
-    exact id_map _
-  · rfl
-  · rfl
-
 omit [ZkLayoutM2] in
-/-- **A run over `quietBase`, its log forgotten, is the run over `plainBase`.** -/
-theorem plain_run {α : Type} (x : OracleComp LSpec α) (s : RomSim × QState) :
-    (fun r ↦ (r.1, plainState r.2)) <$> (inRom quietBase x).run s =
-      (inRom plainBase x).run (plainState s) := by
-  have key : ∀ (σ : RomSim) (s : QState),
-      Prod.map id Prod.fst <$> ((simulateQ (lazyImpl quietBase) x).run σ).run s =
-        ((simulateQ (lazyImpl plainBase) x).run σ).run s.1 := by
-    induction x using OracleComp.inductionOn with
-    | pure a => intro σ s; simp [Prod.map]
-    | query_bind t k ih =>
-      intro σ s
-      simp only [simulateQ_bind, simulateQ_query, OracleQuery.cont_query, OracleQuery.input_query,
-        id_map, StateT.run_bind, map_bind, ih]
-      rw [← plain_step, bind_map_left]
-      rfl
-  rw [inRom_run, inRom_run]
-  show _ = (fun r ↦ (r.1.1, (r.1.2, r.2))) <$>
-    ((simulateQ (lazyImpl plainBase) x).run s.1).run s.2.1
-  rw [← key s.1 s.2, Functor.map_map, Functor.map_map]
-  rfl
-
-omit [ZkLayoutM2] in
+omit [ZkLayoutFacts] in
 /-- A move of the environment over `quietBase`, its log forgotten, is the move over
 `plainBase`. -/
 theorem plain_gameEnv (choice : EnvChoice) (q : GMove choice.n)
@@ -107,6 +69,7 @@ def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
         turnsLeafBadPlain}[b] ≤ ε Q
 
 omit [ZkLayoutM2] in
+omit [ZkLayoutFacts] in
 /-- Whether the history turns bad over `quietBase` is whether it does over `plainBase`, from the
 state without its log. -/
 theorem turnsLeafBad_eq (c : EnvChoice × (RomSim × QState)) :
@@ -123,6 +86,7 @@ theorem turnsLeafBad_eq (c : EnvChoice × (RomSim × QState)) :
   · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
 
 omit [ZkLayoutM2] in
+omit [ZkLayoutFacts] in
 /-- **The bound on the bad histories over `plainBase` gives the bound over `quietBase`.** -/
 theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe ε) : LeafBadLe ε := by
   intro env Q hD

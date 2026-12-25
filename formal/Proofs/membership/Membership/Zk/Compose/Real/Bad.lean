@@ -71,7 +71,7 @@ theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
   have hA : Completeness.alphaBad.card ≤ 2 ^ 24 + 6 :=
     (Finset.card_le_card Finset.subset_union_left).trans Completeness.card_alphaBadC_le
   have _ : LeanPcs.Zk.Masked.ZkLayout := Membership.Zk.W.wZkLayout
-  have hK : (Finset.univ.filter fun e : E ↦ inK e = true).card ≤ 2 ^ 64 := LeanPcs.Zk.Masked.card_filter_inK_le
+  have hK : (Finset.univ.filter fun e : E ↦ inK e = true).card ≤ 2 ^ 64 := LeanPcs.Zk.card_filter_inK_le
   have hS := card_sNear_le
   have h1 := Finset.card_union_le (Completeness.alphaBad ∪ sNear ∪ {1}) (Finset.univ.filter fun e : E ↦ inK e = true)
   have h2 := Finset.card_union_le (Completeness.alphaBad ∪ sNear) {1}

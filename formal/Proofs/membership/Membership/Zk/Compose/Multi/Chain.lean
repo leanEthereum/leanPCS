@@ -32,6 +32,7 @@ namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec chain lazyImpl plainBase runRom)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal

@@ -1,12 +1,14 @@
 module
 
 public import PcsUse.Zk.Hybrids
+public import LeanVM.Pcs.Zk.AlgInterface
 
 /-!
 # What the zero-knowledge proof takes from the algebra of the layout
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/AlgInterface.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
 which `LeanVM/Pcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
@@ -37,28 +39,6 @@ variable [ZkLayout]
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
-
-/-- The weight table of level `0`: `eq(point, ·) + ε eq(oodPoint, ·)`. -/
-def level0Weight (m : Nat) (epsilon : E) (point oodPoint : List E) : Array E :=
-  basisTableA m [1, epsilon] [.ood point 0, .ood oodPoint 0]
-
-/-- The weight and the table of `2^m` words after the fold challenges `alphas`. -/
-def level0Fold {m : Nat} (epsilon : E) (point oodPoint : List E) (table : Vector K (2 ^ m))
-    (alphas : List E) : Array E × Array E :=
-  alphas.foldl prodFold (level0Weight m epsilon point oodPoint, stackTableA m table.toArray)
-
-/-- **A table of `2^m` words is invisible** at the claim's point and the out-of-domain point,
-for the challenges `coins`: each of its six round messages of level `0` is zero, its table folded
-by the six challenges is zero, its rows at the opened positions are zero, and its value at the
-out-of-domain point is zero. -/
-structure Invisible (m logInvRate : Nat) (point oodPoint : List E) (coins : Level0Coins)
-    (table : Vector K (2 ^ m)) : Prop where
-  rounds : ∀ i < Whir.initialFold, ∀ x ∈ wire none (prodRound
-    (level0Fold coins.epsilon point oodPoint table (coins.alphas.take i))), x = 0
-  folded : ∀ x ∈ (level0Fold coins.epsilon point oodPoint table
-    (coins.alphas.take Whir.initialFold)).2.toList, x = 0
-  rows : ∀ q ∈ coins.queries, ∀ x ∈ stackWordFast m logInvRate table.toArray q, x = 0
-  ood : evalWords table oodPoint = 0
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`

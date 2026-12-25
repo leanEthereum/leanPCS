@@ -30,7 +30,7 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked.Calls
 
-variable [ZkLayout]
+open LeanPcs.Zk.Calls
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
@@ -63,7 +63,6 @@ section Pieces
 
 variable {c : Costs}
 
-omit [ZkLayout] in
 /-- A grind, or nothing at `0` bits. -/
 theorem grindProofOfWork_cost' (bits : Nat) :
     PCost c (fun _ ↦ True) (VerifierProgram.grindProofOfWork bits) (grindCost c bits) := by
@@ -186,7 +185,6 @@ and leaves of at most `192` words. -/
 def Fits (levels : List Level) : Prop :=
   ∀ l ∈ levels, l.whir.fold ≤ 6 ∧ l.whir.logInvRate ≤ 22
 
-omit [ZkLayout] in
 theorem fits_of_crude {levels : List Level} (h : Crude levels) : Fits levels :=
   fun l hm ↦ ⟨(h.2 l hm).1, (h.2 l hm).2.2⟩
 
@@ -197,7 +195,6 @@ theorem ladder_fits {shape : Shape} (h : shape.Valid) :
   obtain ⟨first, rest, hl, hcr⟩ := ladder_crude h
   exact ⟨first, rest, hl, fits_of_crude hcr⟩
 
-omit [ZkLayout] in
 /-- Levels that fit fit the costs of heights `54` and widths `192`. -/
 theorem fits_costs {levels : List Level} (hf : Fits levels) {n : Nat} (hn : n ≤ 32) {c : Costs}
     (hh : 54 ≤ c.height) (hw : 192 ≤ c.width) :
@@ -247,7 +244,8 @@ theorem commitH_cost' (shape : Shape) (words : Vector K (2 ^ shape.n)) :
   · exact cost_pure _ _
   · exact cost_pure _ _
   · dsimp only
-    refine cost_bind (a := 2 ^ levelHeight shape.n first.whir * 5) (b := shape.n) ((buildTreeH_cost hc _ 64 _
+    refine cost_bind (a := 2 ^ levelHeight shape.n first.whir * 5) (b := shape.n)
+      ((LeanPcs.Zk.Calls.buildTreeH_cost hc _ 64 _
       (fun x ↦ (stackWordFast_length _ _ _ _).le)).mono (by
         have h5 : blocks (8 * 64) + 1 = 5 := by decide
         rw [h5])) (fun _ ↦ cost_bind (oodPointWith_cost hc _ _) (fun _ ↦ cost_pure _ 0) le_rfl) le_rfl
@@ -322,6 +320,7 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
     · exact cost_pure _ _
     · exact cost_pure _ _
 
+variable [ZkLayout] in
 /-- **The commitment in a layout** on `k` masks within `k (commitCost + n + 2)`. -/
 theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
@@ -344,6 +343,7 @@ theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.
         · exact cost_pure _ _
         · exact (zkCommitH_cost' logInvRate data rest).mono (by omega)
 
+variable [ZkLayout] in
 /-- **The stopped opening in a layout** within the opening's and the verifier's run's budgets. -/
 theorem zkProveStopH_cost'' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
@@ -364,35 +364,27 @@ end Counts
 
 /-! ## The numbers at leanPCS's shapes of `2^24`, `2^26` and `2^28` words at rate `1/2` -/
 
-omit [ZkLayout] in
 /-- `2^24` words: `21` fold grinds, `4` query grinds. -/
 theorem openCost_24 : openCost grindTries ⟨24, 1⟩ ≤ 25 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
-omit [ZkLayout] in
 /-- `2^26` words: `21` fold grinds, `4` query grinds. -/
 theorem openCost_26 : openCost grindTries ⟨26, 1⟩ ≤ 25 * 2 ^ 26 + 2 ^ 23 := by decide +kernel
 
-omit [ZkLayout] in
 /-- `2^28` words: `26` fold grinds, `5` query grinds. -/
 theorem openCost_28 : openCost grindTries ⟨28, 1⟩ ≤ 31 * 2 ^ 26 + 2 ^ 25 := by decide +kernel
 
-omit [ZkLayout] in
 /-- The verifier's run at `⟨26, 1⟩` makes at most `2^15` calls. -/
 theorem foldsCost_26 : foldsCost ⟨26, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
-omit [ZkLayout] in
 /-- The verifier's run at `⟨28, 1⟩` makes at most `2^15` calls. -/
 theorem foldsCost_28 : foldsCost ⟨28, 1⟩ ≤ 2 ^ 15 := by decide +kernel
 
-omit [ZkLayout] in
 /-- A commitment at `⟨24, 1⟩` makes at most `5 · 2^19 + 24` calls. -/
 theorem commitCost_24 : commitCost ⟨24, 1⟩ ≤ 5 * 2 ^ 19 + 24 := by decide +kernel
 
-omit [ZkLayout] in
 /-- A commitment at `⟨26, 1⟩` makes at most `5 · 2^21 + 26` calls. -/
 theorem commitCost_26 : commitCost ⟨26, 1⟩ ≤ 5 * 2 ^ 21 + 26 := by decide +kernel
 
-omit [ZkLayout] in
 /-- A commitment at `⟨28, 1⟩` makes at most `5 · 2^23 + 28` calls. -/
 theorem commitCost_28 : commitCost ⟨28, 1⟩ ≤ 5 * 2 ^ 23 + 28 := by decide +kernel
 
@@ -402,6 +394,8 @@ namespace PcsUse
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
+open LeanPcs.Zk.Calls (HashCost)
+open LeanPcs.Zk.Calls (HashCost blocks)
 
 section Rpm
 

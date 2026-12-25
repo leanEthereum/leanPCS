@@ -34,7 +34,9 @@ namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk.Masked.Calls (HashCost blocks cost_bind cost_pure commitCost openCost foldsCost)
+open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ liftZ_liftCoins_bind_cost openCost toModel zCost)
+open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
+open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanVM.Prover (grindTries)
 open LeanVM.Protocol.Verifier (levelHeight)
 open Membership.Zk.W (wZkLayout)
@@ -200,7 +202,7 @@ theorem maskedProverWith_cost (st : Statement) (w : Witness)
   refine cost_bind (wCommitG_cost hc _ wm (length_of_mem_support_draws _ _ wm hwm)) (fun c ↦ ?_) le_rfl
   rcases c with _ | wC
   · exact cost_pure _ _
-  refine Calls.cost_bind_of_support (a := 2 + 2) ((alphaWithG_cost hc _ _ _).mono
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := 2 + 2) ((alphaWithG_cost hc _ _ _).mono
     (Nat.add_le_add_right (hl _) 2)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
   exact maskedAfterAlphaG_cost hc lift hlift st x.1 x.2 wC a h1 h2 (hl _)
@@ -247,7 +249,7 @@ theorem toModel_cost (t : ZSpec.Domain) :
   have _ : ZkLayout := wZkLayout
   rcases t with n | data | q
   · exact Common.isWeightBound_query Common.permutationCallCost (.inl n)
-  · rw [show zCost (.inr (.inl data)) = blocks data.length from Calls.shakePad_length data]
+  · rw [show zCost (.inr (.inl data)) = blocks data.length from LeanPcs.Zk.Calls.shakePad_length data]
     exact PcsUse.hashCost.1 data
   · exact Common.isWeightBound_query Common.permutationCallCost (.inr q)
 
@@ -377,9 +379,9 @@ theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkL
       set R := rest.length * (L + 2 * (n + 2))
       refine cost_bind (a := 0) (b := L + 2 * (n + 2) + R) (cost_pure _ _) (fun _ ↦ ?_) (by omega)
       refine cost_bind (a := L) (b := 2 * (n + 2) + R) (plantLevelsE_cost _) (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := n + 2) (b := (n + 2) + R) (Calls.oodPointWith_cost hashCost_envOps _ _)
+      refine cost_bind (a := n + 2) (b := (n + 2) + R) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _)
         (fun _ ↦ ?_) (by omega)
-      refine cost_bind (a := n + 2) (b := R) (Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) (by omega)
+      refine cost_bind (a := n + 2) (b := R) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) (by omega)
       split
       · exact cost_pure _ _
       · exact (lazyCommitE_cost' pick logInvRate hv rest).mono (by rw [hc])
@@ -404,11 +406,11 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLa
       omega
     simp only [hl']
     rw [hc]
-    refine cost_bind (a := n + 2) (Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) le_rfl
-    refine cost_bind (a := 8) ((Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
+    refine cost_bind (a := n + 2) (LeanPcs.Zk.Calls.oodPointWith_cost hashCost_envOps _ _) (fun _ ↦ ?_) le_rfl
+    refine cost_bind (a := 8) ((LeanPcs.Zk.Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
       (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_) le_rfl
     refine cost_bind (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · exact Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
+    · exact LeanPcs.Zk.Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) (first :: rest) _ _ _ _ _ (Calls.fits_costs hf hn le_rfl le_rfl))
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _
@@ -464,7 +466,7 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   refine cost_bind (@lazyCommitE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ wm |>.mono (by
     rw [length_of_mem_support_draws _ _ wm hwm])) (fun wc ↦ ?_) le_rfl
   rw [alphaE_eq]
-  refine Calls.cost_bind_of_support (a := 2 + 2) (toE_embedE_cost ((alphaWithG_cost hashCost_embed _ _ _).mono
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := 2 + 2) (toE_embedE_cost ((alphaWithG_cost hashCost_embed _ _ _).mono
     (Nat.add_le_add_right (hl _) 2))) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG (mem_support_toE_embedE ha)
   obtain ⟨_, ch⟩ := a

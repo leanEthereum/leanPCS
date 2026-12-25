@@ -36,6 +36,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (chain)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal

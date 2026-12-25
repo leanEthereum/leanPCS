@@ -1,16 +1,30 @@
 module
 
-public import PcsUse.Zk.Stop.Program
-public import PcsUse.Zk.Step.LazyWalk
+public import PcsUse.Zk.WithHash
+public import LeanVM.Pcs.Zk.Stop.Defs
+public import PcsUse.Zk.Step.MerkleWalk
+public import LeanVM.Protocol.Compile.SpecRules.Grind
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Pcs.Zk.Stop.Program
+public import PcsUse.Zk.Step.LazyOracle
+public import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Complete.Coupling
+public import LeanVM.Pcs.Complete.Moves
+public import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.KeccakHash
+public import LeanVM.Pcs.Zk.Step.LazyWalk
 public import PcsUse.Zk.Calls
-public import PcsUse.Zk.Shapes
+public import PcsUse.Zk.Hybrids
+public import LeanVM.Pcs.Zk.Shapes
 public import Common.RandomPermutationEager
+public import LeanVM.Pcs.Zk.Stop.Real
 
 /-!
 # The real world with the stopped opening
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/Real.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
 `0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and
@@ -55,85 +69,6 @@ section ScriptMoves
 
 variable {B : Type} [Inhabited B]
 
-theorem stopScript_sample_eq (s n : ℕ) (k : E → Script B) :
-    ∃ k', stopScript s n (.sample k) = .sample k' := by
-  rcases s with _ | s
-  · rcases n with _ | n
-    · exact ⟨k, rfl⟩
-    · exact ⟨_, rfl⟩
-  · exact ⟨_, rfl⟩
-
-/-- The scalar the stopped script sends is the script's. -/
-theorem msgOf_map_stopScript (s n : ℕ) (S : Option (Script B)) :
-    Script.msgOf (S.map (stopScript s n)) = Script.msgOf S := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.msgOf]
-    | _ => simp [Script.msgOf, stopScript]
-
-/-- The stopped script after sending is the stopped script after the script. -/
-theorem afterSend_map_stopScript (s n : ℕ) (S : Option (Script B)) :
-    Script.afterSend (S.map (stopScript s n)) = (Script.afterSend S).map (stopScript s n) := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterSend]
-    | _ => simp [Script.afterSend, stopScript]
-
-/-- The stopped script after a proof of work. -/
-theorem afterGrind_map_stopScript (s n : ℕ) (S : Option (Script B)) :
-    Script.afterGrind (S.map (stopScript s n)) = (Script.afterGrind S).map (stopScript s n) := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterGrind]
-    | _ => simp [Script.afterGrind, stopScript]
-
-/-- The stopped script's committed matrix is the script's. -/
-theorem wordOf_map_stopScript (s n : ℕ) (S : Option (Script B)) :
-    Script.wordOf (S.map (stopScript s n)) = Script.wordOf S := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.wordOf]
-    | _ => simp [Script.wordOf, stopScript]
-
-/-- The stopped script after committing. -/
-theorem afterCommit_map_stopScript (s n : ℕ) (S : Option (Script B)) :
-    Script.afterCommit (S.map (stopScript s n)) = (Script.afterCommit S).map (stopScript s n) := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterCommit]
-    | _ => simp [Script.afterCommit, stopScript]
-
-/-- The stopped script after the rows of an opening is the script after them. -/
-theorem afterQuery_map_stopScript (s n : ℕ) (rows : List (List K)) (S : Option (Script B)) :
-    Script.afterQuery rows (S.map (stopScript s n)) = Script.afterQuery rows S := by
-  rcases S with _ | S
-  · rfl
-  · cases S with
-    | sample k => obtain ⟨k', hk⟩ := stopScript_sample_eq s n k; simp [hk, Script.afterQuery]
-    | _ => simp [Script.afterQuery, stopScript]
-
-/-- The stopped script after a challenge, before the checked ones. -/
-theorem afterSample_map_stopScript_succ (s n : ℕ) (c : E) (S : Option (Script B)) :
-    Script.afterSample c (S.map (stopScript (s + 1) n)) =
-      (Script.afterSample c S).map (stopScript s n) := by
-  rcases S with _ | S
-  · rfl
-  · cases S <;> simp [Script.afterSample, stopScript]
-
-/-- The stopped script after a checked challenge outside `K`. -/
-theorem afterSample_map_stopScript_zero (n : ℕ) (c : E) (hc : inK c = false)
-    (S : Option (Script B)) :
-    Script.afterSample c (S.map (stopScript 0 (n + 1))) =
-      (Script.afterSample c S).map (stopScript 0 n) := by
-  rcases S with _ | S
-  · rfl
-  · cases S <;> simp [Script.afterSample, stopScript, hc]
-
 end ScriptMoves
 
 /-! ### The runs, one step at a time -/
@@ -141,64 +76,6 @@ end ScriptMoves
 section Steps
 
 variable (H : Bytes → Id Digest320) (π : KeccakState → Id KeccakState) (fuel : ℕ) {A B : Type}
-
-theorem runFromH_read_eq (k : E → VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
-    (cs : List (Tree × ℕ)) :
-    runFromH (M := Id) H π fuel (.read k) S sp cs =
-      (runFromH (M := Id) H π fuel (k (Script.msgOf S)) (Script.afterSend S)
-        (absorb π sp (Script.msgOf S) dsObserve) cs).map ((Script.msgOf S).toBytes ++ ·) := rfl
-
-theorem runFromH_sample_eq (k : E → VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
-    (cs : List (Tree × ℕ)) :
-    runFromH (M := Id) H π fuel (.sample k) S sp cs =
-      runFromH (M := Id) H π fuel (k (squeeze π sp).1) (Script.afterSample (squeeze π sp).1 S)
-        (squeeze π sp).2 cs := rfl
-
-theorem runFromH_grind_eq (bits : ℕ) (k : VerifierProgram A) (S : Option (Script B)) (sp : Sponge)
-    (cs : List (Tree × ℕ)) :
-    runFromH (M := Id) H π fuel (.grind bits k) S sp cs =
-      match LeanVM.Prover.findNonceBelow π bits sp fuel with
-      | none => none
-      | some n => (runFromH (M := Id) H π fuel k (Script.afterGrind S)
-          (absorbNonce π sp n).2 cs).map (n.toBytes ++ ·) := rfl
-
-theorem runFromH_commit_eq (ht w row : ℕ) (k : VerifierProgram A) (S : Option (Script B))
-    (sp : Sponge) (cs : List (Tree × ℕ)) :
-    runFromH (M := Id) H π fuel (.commit ht w row k) S sp cs =
-      (runFromH (M := Id) H π fuel k (Script.afterCommit S)
-        (absorb π (absorb π sp (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1 dsObserve)
-          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2 dsObserve)
-        (cs ++ [(show Tree from buildTreeH H ht (Script.wordOf S), row)])).map
-        ((rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).1.toBytes ++
-          (rootScalars (buildTreeH H ht (Script.wordOf S) : Tree).root).2.toBytes ++ ·) := rfl
-
-theorem runH_sample_eq (k : E → VerifierProgram A) (s : PcsState) :
-    runH (M := Id) H π (.sample k) s =
-      runH (M := Id) H π (k (squeeze π s.sponge).1) { s with sponge := (squeeze π s.sponge).2 } :=
-  rfl
-
-/-- **The two runs, as a dichotomy**: they are equal, or the first returns bytes that start every
-proof of the second and that `T` rejects. -/
-def StopDich (X Y : Option Bytes) (T : Bytes → Prop) : Prop :=
-  X = Y ∨ ∃ front, X = some front ∧ (∀ proof, Y = some proof → ∃ back, proof = front ++ back) ∧
-    T front
-
-theorem StopDich.mono {X Y : Option Bytes} {T T' : Bytes → Prop} (h : StopDich X Y T)
-    (hT : ∀ front, T front → T' front) : StopDich X Y T' :=
-  h.imp id fun ⟨front, hX, hY, ht⟩ ↦ ⟨front, hX, hY, hT front ht⟩
-
-theorem StopDich.prepend {X Y : Option Bytes} {T T' : Bytes → Prop} (pre : Bytes)
-    (h : StopDich X Y T) (hT : ∀ front, T front → T' (pre ++ front)) :
-    StopDich (X.map (pre ++ ·)) (Y.map (pre ++ ·)) T' := by
-  rcases h with rfl | ⟨front, hX, hY, ht⟩
-  · exact Or.inl rfl
-  · refine Or.inr ⟨pre ++ front, by rw [hX]; rfl, fun proof hp ↦ ?_, hT front ht⟩
-    cases hy : Y with
-    | none => simp [hy] at hp
-    | some y =>
-      obtain ⟨back, rfl⟩ := hY y hy
-      simp only [hy, Option.map_some, Option.some.injEq] at hp
-      exact ⟨back, by rw [← hp, List.append_assoc]⟩
 
 end Steps
 
@@ -212,6 +89,7 @@ def StopCases (fuel : ℕ) {A : Type} (B : Type) [Inhabited B] (P : VerifierProg
         ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
           runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none
 
+omit [ZkLayoutFacts] in
 /-- A read: the scalar sent, absorbed by both runs, then the program after it. -/
 theorem stopCases_read (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
     (ih : ∀ x, StopCases H π fuel B (k x)) : StopCases H π fuel B (.read k) := by
@@ -228,6 +106,7 @@ theorem stopCases_read (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → Verifi
   · simp only [runH, takeScalar_toBytes_append, hg]
     rfl
 
+omit [ZkLayoutFacts] in
 /-- A sample: a challenge in `K` that the stopped program checks ends it; otherwise the program
 after it. -/
 theorem stopCases_sample (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
@@ -258,6 +137,7 @@ theorem stopCases_sample (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → Veri
     simp only [runH_sample_eq]
     exact hf back roots
 
+omit [ZkLayoutFacts] in
 /-- A proof of work: a nonce found is sent and checked by both runs, then the program after it. -/
 theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k : VerifierProgram A}
     (ih : StopCases H π fuel B k) : StopCases H π fuel B (.grind bits k) := by
@@ -280,6 +160,7 @@ theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k 
     · simp only [runH, takeScalar_toBytes_append, hg]
       rfl
 
+omit [ZkLayoutFacts] in
 /-- A commitment: the root sent and absorbed by both runs, then the program after it. -/
 theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w r : ℕ} {k : VerifierProgram A}
     (ih : StopCases H π fuel B k) : StopCases H π fuel B (.commit ht w r k) := by
@@ -293,32 +174,6 @@ theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w r : ℕ} 
     exact hf back _
   · simp only [runH, LeanPcs.Complete.takeRoot_rootScalars, hg]
     rfl
-
-/-- **The prover's run on the stopped program and script.** It is the run on the program and
-script; or it returns bytes that start every proof of that run, after which the verifier's run of
-the stopped program rejects, whatever the bytes that follow and the roots. -/
-theorem runFromH_stop_cases (fuel : ℕ) {A B : Type} [Inhabited B] (P : VerifierProgram A) :
-    ∀ (s n : ℕ) (S : Option (Script B)) (sp : Sponge) (cs : List (Tree × ℕ)),
-      runFromH (M := Id) H π fuel (stopInK s n P) (S.map (stopScript s n)) sp cs =
-          runFromH (M := Id) H π fuel P S sp cs ∨
-        ∃ front : Bytes,
-          runFromH (M := Id) H π fuel (stopInK s n P) (S.map (stopScript s n)) sp cs =
-            some front ∧
-          (∀ proof, runFromH (M := Id) H π fuel P S sp cs = some proof →
-            ∃ back, proof = front ++ back) ∧
-          ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
-            runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none := by
-  induction P with
-  | ret a => intro s n S sp cs; exact Or.inl rfl
-  | fail => intro s n S sp cs; exact Or.inl rfl
-  | read k ih => exact stopCases_read H π fuel ih
-  | sample k ih => exact stopCases_sample H π fuel ih
-  | grind bits k ih => exact stopCases_grind H π fuel ih
-  | commit ht w r k ih => exact stopCases_commit H π fuel ih
-  | query i ps k ih =>
-    intro s n S sp cs
-    left
-    simp only [stopInK, runFromH, afterQuery_map_stopScript]
 
 /-- **`runH_stopInK_of_tracks` at a program**: if the program reports its challenges in its values
 (`Tracks`) after `cs` and its run from `st` returns `a`, some challenges `cs'` after `cs` are
@@ -428,79 +283,7 @@ theorem stopTracks_query {A : Type} {p : ℕ → Prop} {Q : List E → A → Pro
   obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
   exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
-/-- **The verifier's run of the stopped program, where the reported challenges are outside
-`K`.** If a program reports its challenges in its values (`Tracks`) and its run returns `a`, some
-challenges `cs'` after `cs` are reported with `a`, and if those the stopped program checks are
-outside `K` its run returns the same. -/
-theorem runH_stopInK_of_tracks {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop}
-    (P : VerifierProgram A) :
-    ∀ (s n : ℕ) (cs : List E) (st : PcsState) (a : A) (st' : PcsState),
-      Tracks p Q cs P → runH (M := Id) H π P st = some (a, st') →
-      ∃ cs', Q (cs ++ cs') a ∧ ((∀ x ∈ (cs'.drop s).take n, inK x = false) →
-        runH (M := Id) H π (stopInK s n P) st = some (a, st')) := by
-  induction P with
-  | ret a =>
-    intro s n cs st a' st' hT hr
-    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hr)
-    exact ⟨[], by rw [List.append_nil]; exact hT, fun _ ↦ hr⟩
-  | fail => intro s n cs st a' st' hT hr; exact absurd hr (by simp [runH])
-  | read k ih => exact stopTracks_read H π ih
-  | sample k ih => exact stopTracks_sample H π ih
-  | grind bits k ih => exact stopTracks_grind H π ih
-  | commit ht w r k ih => exact stopTracks_commit H π ih
-  | query i ps k ih => exact stopTracks_query H π ih
-
-/-- **A proof the stopped verifier rejects is not accepted with folds outside `K`.** If the
-verifier's run of the program accepts bytes with the folds its reported challenges give, outside
-`K`, the stopped program's run accepts them. -/
-theorem not_accept_of_stopped {p : ℕ → Prop} (V : VerifierProgram (List E))
-    (hT : Tracks p (fun cs a ↦ a.take Whir.initialFold = (cs.drop 1).take Whir.initialFold) [] V)
-    (st : PcsState) (folds : List E) (s : PcsState)
-    (hb : runH (M := Id) H π (stopInK 1 Whir.initialFold V) st = none)
-    (hrun : runH (M := Id) H π V st = some (folds, s))
-    (hall : (folds.take Whir.initialFold).all (fun x ↦ !inK x) = true) : False := by
-  obtain ⟨cs', hQ, himp⟩ := runH_stopInK_of_tracks H π V 1 Whir.initialFold [] st folds s hT hrun
-  rw [List.nil_append] at hQ
-  have := himp (by
-    rw [← hQ]
-    intro x hx
-    simpa using List.all_eq_true.1 hall x hx)
-  rw [hb] at this
-  exact absurd this (by simp)
-
-theorem id_bind_eq {α β : Type} (x : Id α) (f : α → Id β) : x >>= f = f x := rfl
-
-theorem id_pure_eq {α : Type} (x : α) : (pure x : Id α) = x := rfl
-
-/-- The end of the opening in the layout, on the bytes of the opening: the verifier's run of `V`,
-and the check that its folds are outside `K`. -/
-def endOf (V : VerifierProgram (List E)) (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ × ℕ))
-    (proof : Bytes) : Id (Option Bytes) := do
-  let some folds ← (do
-      let r ← runH (M := Id) H π V ⟨sp, proof, roots⟩
-      match r with
-      | some (folds, s) => pure (if s.proof.isEmpty then some folds else none)
-      | none => pure none) | pure none
-  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
-
-/-- **The end of the opening rejects the stopped run's bytes.** -/
-theorem endOf_none {p : ℕ → Prop} (V : VerifierProgram (List E))
-    (hT : Tracks p (fun cs a ↦ a.take Whir.initialFold = (cs.drop 1).take Whir.initialFold) [] V)
-    (sp : Sponge) (roots : List (Digest320 × ℕ × ℕ × ℕ)) (front : Bytes)
-    (hb : ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
-      runH (M := Id) H π (stopInK 1 Whir.initialFold V) ⟨sp, front ++ back, roots⟩ = none)
-    (back : Bytes) : endOf H π V sp roots (front ++ back) = pure none := by
-  unfold endOf
-  rcases hrun : runH (M := Id) H π V ⟨sp, front ++ back, roots⟩ with _ | ⟨folds, s⟩
-  · simp only [id_bind_eq, id_pure_eq]
-  · by_cases hemp : s.proof.isEmpty = true
-    · by_cases hall : (folds.take Whir.initialFold).all (fun x ↦ !inK x) = true
-      · exact (not_accept_of_stopped H π V hT _ folds s (hb back roots) hrun hall).elim
-      · simp only [id_bind_eq, id_pure_eq, hemp, hall, ↓reduceIte]
-        rfl
-    · simp only [id_bind_eq, id_pure_eq, hemp]
-      rfl
-
+omit [ZkLayoutFacts] in
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/

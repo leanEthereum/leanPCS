@@ -1,14 +1,22 @@
 module
 
-public import PcsUse.Zk.Step.MerkleFollows
-public import PcsUse.Zk.Stop.Program
+public import PcsUse.Zk.Step.MerkleWalk
+public import LeanVM.Pcs.Complete.Levels
+public import LeanVM.Prover.Mle
+public import LeanVM.Pcs.Zk.Step.MerkleFollows
+public import PcsUse.Zk.WithHash
+public import LeanVM.Pcs.Zk.Stop.Defs
+public import LeanVM.Protocol.Compile.SpecRules.Grind
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Pcs.Zk.Stop.Program
 public import PcsUse.Zk.AlgInterface
 
 /-!
 # The real game beside the Merkle-lazy game
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleGame.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `Coupled.game`: the real world (`realWorldStopWith`) and the Merkle-lazy world on the honest table
 (`lazyWorldWith`) give the same bit, from related caches, until the log turns bad.

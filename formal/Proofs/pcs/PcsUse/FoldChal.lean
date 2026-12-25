@@ -3,7 +3,15 @@ module
 
 public import PcsUse.Sponge
 public import PcsUse.FrameRpm
-public import PcsUse.Zk.Step.LazyWalk
+public import PcsUse.Zk.WithHash
+public import LeanVM.Pcs.Zk.Stop.Defs
+public import PcsUse.Zk.Step.LazyOracle
+public import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Complete.Coupling
+public import LeanVM.Pcs.Complete.Moves
+public import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.KeccakHash
+public import LeanVM.Pcs.Zk.Step.LazyWalk
 public import PcsUse.Zk.Instance
 
 /-!
@@ -223,7 +231,7 @@ returns is reported with challenges of duplex runs of the transcript. -/
 def RunReports (H : Bytes → Rpm.Comp Digest320) {A : Type} (p : ℕ → Prop)
     (Q : List E → A → Prop) (P : VerifierProgram A) : Prop :=
   ∀ (cs : List E) (s : PcsState) (T0 : PermutationTranscript),
-    LeanPcs.Zk.Masked.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
+    LeanPcs.Zk.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
     Always (recorded (runH H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
       ∃ cs', Q cs' as.1 ∧ ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries r.2) c
 
@@ -325,7 +333,7 @@ the transcript. -/
 theorem always_recorded_runH (H : Bytes → Rpm.Comp Digest320) {A : Type} {p : ℕ → Prop}
     {Q : List E → A → Prop} (P : VerifierProgram A) :
     ∀ (cs : List E) (s : PcsState) (T0 : PermutationTranscript),
-      LeanPcs.Zk.Masked.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
+      LeanPcs.Zk.Tracks p Q cs P → SpOK T0 s.sponge → (∀ c ∈ cs, DuplexChal T0 c) →
       Always (recorded (runH H Rpm.queryPermutation P s)) fun r ↦ ∀ as, r.1 = some as →
         ∃ cs', Q cs' as.1 ∧ ∀ c ∈ cs', DuplexChal (T0 ++ commitQueries r.2) c := by
   induction P with
@@ -364,8 +372,7 @@ theorem always_recorded_verifyFoldsH {shape : LeanPcs.Shape} (hs : shape.Valid) 
         DuplexChal (commitQueries p.2) c := by
   obtain ⟨first, rest, hl, hf, -, -, -⟩ := LeanPcs.Complete.exists_ladder hs
   have hfold : first.whir.fold = Whir.initialFold := hf.trans (by decide)
-  have htr := @LeanPcs.Zk.Masked.tracks_verifyWhir LeanPcs.Zk.Masked.leanPcsLayout
-    LeanPcs.Zk.Masked.leanPcs_facts (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
+  have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]
   refine always_recorded_bind (always_true _) fun q0 _ ↦ ?_
