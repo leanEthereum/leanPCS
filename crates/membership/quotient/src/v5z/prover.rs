@@ -44,10 +44,9 @@ impl Randomness {
     /// The randomness of a proof from its 32-byte `seed`: a key `Keccak-256(tag ‖ seed ‖ label ‖ cells' digest)`
     /// (the label binds the index commitment and the statement), from which ChaCha12 draws the padding rows
     /// (stream [`STREAM_PADDING`]) and the masks. A seed reused for another witness or statement gives unrelated
-    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system). Public for the
-    /// Lean vectors (`examples/v5z_statement_vectors.rs`, [`Randomness::key`]), as [`prove_with_seed`] is.
-    #[doc(hidden)]
-    pub fn derive(
+    /// randomness; it must still be fresh and secret ([`prove`] draws it from the operating system). Outside the
+    /// crate: [`Randomness::derive_insecure`].
+    pub(crate) fn derive(
         seed: &[u8; 32],
         circuit: &HalfCircuit,
         index: &Commitment,
@@ -65,6 +64,19 @@ impl Randomness {
             .map(|&[x, y, c]| [x, y, c, y + c + x * c])
             .collect();
         Self { padding, key }
+    }
+
+    /// `Randomness::derive`, public for the Lean vectors (`examples/v5z_statement_vectors.rs`,
+    /// [`Randomness::key`]). Tests and benchmarks only: a chosen or repeated seed breaks zero knowledge.
+    #[doc(hidden)]
+    pub fn derive_insecure(
+        seed: &[u8; 32],
+        circuit: &HalfCircuit,
+        index: &Commitment,
+        statement: &Statement,
+        cells: &[F64],
+    ) -> Self {
+        Self::derive(seed, circuit, index, statement, cells)
     }
 
     /// The masks' key (the Lean vectors carry it).
@@ -166,10 +178,8 @@ pub fn prove(
     prove_with_seed(circuit, index, commitment, statement, cells, &fresh_seed())
 }
 
-/// [`prove`] with its seed given: **deterministic**, for tests, benchmarks and test vectors only. A seed the caller
-/// chooses, or one used twice, voids zero knowledge: deployed proofs come from [`prove`].
-#[doc(hidden)]
-pub fn prove_with_seed(
+/// [`prove`] with its seed given: **deterministic**. Outside the crate: [`prove_with_seed_insecure`].
+pub(crate) fn prove_with_seed(
     circuit: &HalfCircuit,
     index: &Index,
     commitment: &Commitment,
@@ -180,6 +190,20 @@ pub fn prove_with_seed(
     let randomness =
         tracing::info_span!("randomness").in_scope(|| Randomness::derive(seed, circuit, commitment, statement, cells));
     prove_with_randomness(circuit, index, commitment, statement, cells, &randomness)
+}
+
+/// [`prove`] with its seed given, deterministic. Tests and benchmarks only: a chosen or repeated seed breaks zero
+/// knowledge; deployed proofs come from [`prove`].
+#[doc(hidden)]
+pub fn prove_with_seed_insecure(
+    circuit: &HalfCircuit,
+    index: &Index,
+    commitment: &Commitment,
+    statement: &Statement,
+    cells: &[F64],
+    seed: &[u8; 32],
+) -> Proved {
+    prove_with_seed(circuit, index, commitment, statement, cells, seed)
 }
 
 /// The tests' cheating prover's hooks ([`super::tests`]): here, nothing.

@@ -17,9 +17,9 @@
 //! - `K name variant terms resolved doubles unseeded double_poles`: [`half::peel`]'s counts, [`half::seeded`] and
 //!   [`half::double_poles`] on the wiring `padded` ([`half::padded_sigma`]) or `plain` (the circuit's own `σ`).
 //! - `Q name ninputs inputbytes.. seed key LEN stream.. OPENING OPENING OPENING`: the honest prover: its input bits
-//!   as bytes, the seed given to [`prove_with_seed`], the key [`Randomness::derive`] makes of it, the reduction's
-//!   stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s form, which the
-//!   Lean prover must reproduce exactly.
+//!   as bytes, the seed given to [`prove_with_seed_insecure`], the key [`Randomness::derive_insecure`] makes of
+//!   it, the reduction's stream it sends, and the three openings [`open`] makes (witness / wiring / copy) in `P`'s
+//!   form, which the Lean prover must reproduce exactly.
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
 //!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
@@ -49,7 +49,7 @@ use quotient::transcript::{Proof, halves_root, root_halves};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::layout::{self, STREAM_PADDING, STREAM_T, STREAM_W};
-use quotient::v5z::prover::{Randomness, prove_with_seed};
+use quotient::v5z::prover::{Randomness, prove_with_seed_insecure};
 use quotient::v5z::verifier::{open, stream, verify};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 fn hex_hash(h: &[u8]) -> String {
@@ -392,8 +392,8 @@ fn proofs(
     for (statement, inputs) in cases {
         let cells = s.circuit.cells(inputs);
         let seed: [u8; 32] = random_hash(rng);
-        let randomness = Randomness::derive(&seed, &s.half, &s.commitment, statement, &cells);
-        let proved = prove_with_seed(&s.half, &s.index, &s.commitment, statement, &cells, &seed);
+        let randomness = Randomness::derive_insecure(&seed, &s.half, &s.commitment, statement, &cells);
+        let proved = prove_with_seed_insecure(&s.half, &s.index, &s.commitment, statement, &cells, &seed);
         let stream = proved.proof.stream.clone();
         let openings = open(proved.tables, &proved.claims, &s.index);
         let claims = proved.claims.pcs_claims(&s.commitment, &proved.commitments);
