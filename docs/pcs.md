@@ -86,6 +86,7 @@ proof must still be opened once, [`membership.md`](membership.md) §6.)
 Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. What Ethereum
 enshrines is at about 160 bits: leanPCS (every verifier message `≤ 2^-160`, SHAKE256-320 trees `N²/2^320`; the Lean's
 extraction bound `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319`: 159.0 bits), the statement (`h40`, collisions at `2^160`:
-160.5 bits). The PIOPs above it and their Keccak-256 transcripts (32-byte state, chaining collisions after about
-`2^125` calls) are at about 125 bits, as decided; the membership statement's Keccak-256 Merkle tree collides at
+160.5 bits). The PIOPs above it are at 125 to 148 bits: the recursion's transcripts a SHAKE256 chain with a 40-byte
+state (chaining collisions after about `2^157` calls; 144.0 bits, π1's rounds the limit), membership's a Keccak-256
+chain with a 32-byte state (after about `2^125`); the membership statement's Keccak-256 Merkle tree collides at
 `2^128`.

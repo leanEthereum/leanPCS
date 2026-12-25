@@ -273,11 +273,11 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
-/-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^123` calls, at most
-`2^-116 + Q / 2^198`. -/
-theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 123) :
+/-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^197` calls, at most
+`2^-117 + Q / 2^198` (`3 · 28 / 2^128` for the out-of-domain coordinates, `3 · 2^81 / 2^200` for the calls before). -/
+theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) ≤
-      ENNReal.ofReal (1 / 2 ^ 116 + Q / 2 ^ 198) := by
+      ENNReal.ofReal (1 / 2 ^ 117 + Q / 2 ^ 198) := by
   have hh : tDataVars - 4 + Spec.Frame.logInvRate = 23 := rfl
   have hn : tDataVars = 26 := rfl
   rw [hh, hn]
@@ -291,7 +291,7 @@ theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 123) :
     push_cast
     linarith
   generalize sCalls Q = N at hN
-  have hQr : (Q : ℝ) < 2 ^ 123 := by exact_mod_cast hQ
+  have hQr : (Q : ℝ) < 2 ^ 197 := by exact_mod_cast hQ
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   have e : ∀ M, attemptBoundF 26 23 M =
@@ -326,7 +326,7 @@ theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 123) :
         rw [← ENNReal.ofReal_add (t0 _) (d0 _), ← ENNReal.ofReal_add (t0 _) (d0 _),
           ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (t0 _),
           ← ENNReal.ofReal_add (add_nonneg (t0 _) (d0 _)) (add_nonneg (add_nonneg (t0 _) (d0 _)) (t0 _))]
-    _ ≤ ENNReal.ofReal (1 / 2 ^ 116 + Q / 2 ^ 198) := by
+    _ ≤ ENNReal.ofReal (1 / 2 ^ 117 + Q / 2 ^ 198) := by
         refine ENNReal.ofReal_le_ofReal ?_
         unfold attemptErrorTight
         push_cast
@@ -337,31 +337,34 @@ theorem one_div_two_pow (k : Nat) : (1 : ℝ≥0∞) / 2 ^ k = ENNReal.ofReal (1
   rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_one, ENNReal.ofReal_pow (by norm_num),
     ENNReal.ofReal_ofNat]
 
-/-- **`s`'s bound for `FreshS`**: for a first phase of fewer than `2^122` calls, `commitBoundF` at `T`'s shape and a
-coordinate in `K` are within `runError Q`. -/
-theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 122) :
-    commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) + 1 / 2 ^ 128 ≤
-      ENNReal.ofReal (runError Q) := by
-  refine (add_le_add (commitBoundF_s_le (hQ.trans (by norm_num))) (one_div_two_pow 128).le).trans ?_
-  rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
-  refine ENNReal.ofReal_le_ofReal ?_
-  have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 := by positivity
-  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  unfold runError Security.Membership.proofCalls at hsq ⊢
-  push_cast at hsq ⊢
+/-- **`sError` is at least `1` from `2^197` calls on.** -/
+theorem one_le_sError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (sError Q : ℝ) := by
+  have hQr : (2 : ℝ) ^ 197 ≤ Q := by exact_mod_cast hbig
+  have h : (1 : ℝ) ≤ Q / 2 ^ 197 := by rw [le_div_iff₀ (by positivity)]; linarith
+  unfold sError
+  push_cast
+  have : (0 : ℝ) ≤ 1 / 2 ^ 116 := by positivity
   linarith
 
-/-- **`FreshS`, proved**: `s` is in `K` but rarely, within `runError Q`, with no hypothesis. -/
+/-- **`s`'s bound for `FreshS`**: for a first phase of fewer than `2^197` calls, `commitBoundF` at `T`'s shape and a
+coordinate in `K` are within `sError Q`. -/
+theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
+    commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) + 1 / 2 ^ 128 ≤
+      ENNReal.ofReal (sError Q) := by
+  refine (add_le_add (commitBoundF_s_le hQ) (one_div_two_pow 128).le).trans ?_
+  rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
+  unfold sError
+  push_cast
+  linarith
+
+/-- **`FreshS`, proved**: `s` is in `K` but rarely, within `sError Q`, with no hypothesis. -/
 theorem freshS : FreshS := by
   intro start Q hQ
   rw [pr_preL_sInK, pr_runRom]
-  by_cases hbig : 2 ^ 122 ≤ Q
-  · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
-    have hQr : (2 : ℝ) ^ 122 ≤ Q := by exact_mod_cast hbig
-    have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 := by positivity
-    unfold runError Security.Membership.proofCalls at hsq ⊢
-    push_cast at hsq ⊢
-    linarith
+  by_cases hbig : 2 ^ 197 ≤ Q
+  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_sError hbig))
   · exact (pr_preA_s_le start Q hQ (fun _ s ↦ s ∈ Set.range (algebraMap K E))
       fun _ ↦ prEvent_oodCoord_range_le).trans (sBound_le (not_le.mp hbig))
 

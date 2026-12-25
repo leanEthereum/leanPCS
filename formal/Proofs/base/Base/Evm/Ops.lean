@@ -185,7 +185,7 @@ theorem wordClosed_of_at {ix : Index} {L : List Node} (hix : ix.Sound L) :
     exact ⟨isWord_of_at hix h.1, isWord_of_at hix h.2⟩
   | .frob a, h => isWord_of_at hix h
   | .bits a _ _, h => isWord_of_at hix h
-  | .const _, _ | .calldata _ _, _ | .mul _ _, _ | .seed, _ | .shakeSeed, _ | .hash _ _ _, _ | .absorb _ _, _
+  | .const _, _ | .calldata _ _, _ | .mul _ _, _ | .seed, _ | .hash _ _ _, _ | .absorb _ _, _ | .shakeSeed, _
   | .shakeAbsorb _ _, _ | .low _, _ | .wide _ _, _ | .ringWeight _ _, _ => rfl
 
 theorem checkNodes_of_at {L : List Node} {kernels : Array (List Nat)}
