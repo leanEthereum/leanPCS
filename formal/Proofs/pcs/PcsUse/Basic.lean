@@ -258,7 +258,11 @@ theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulM
     LeanPcs.Common.keccak256With_natural φ hpure hbind]
 
 /-- A state's rate has 136 bytes. -/
-theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (Spec.rateBytes s).length = 136 := rfl
+theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (Spec.rateBytes s).length = 136 := by
+  unfold Spec.rateBytes
+  rw [List.length_flatMap]
+  simp only [LeanPcs.Protocol.KeccakHash.wordBytes_length, List.map_const', List.length_range, List.sum_replicate,
+    smul_eq_mul]
 
 /-- The chain's state at Keccak-f[1600] has `Spec.Pi1.stateBytes` bytes. -/
 theorem length_chainState (d : Spec.Bytes) :
