@@ -196,7 +196,8 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     refine RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.readN _)) (fun _ _ ↦
       RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.grindP _)) (fun _ _ ↦
           RCosts.seq
-        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1))) (fun queries hq ↦ ?_)
+        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)))
+            (fun queries hq ↦ ?_)
           ?_) ?_) ?_
     · have hqm := openCost_mono (height := height) hq
       refine RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.queryP index queries)) (fun words _ ↦
@@ -227,7 +228,8 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       RCosts.seq (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.readE) (fun _ _ ↦
       RCosts.seq (RCosts.ofCosts (by norm_num) (VerifierProgram.Costs.grindP _)) (fun _ _ ↦
       RCosts.seq
-        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1))) (fun queries hq ↦ ?_)
+        (RCosts.ofCosts (by norm_num) (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)))
+            (fun queries hq ↦ ?_)
           ?_) ?_) ?_) ?_) ?_
     · have hqm := openCost_mono (height := height) hq
       refine RCosts.seq (RCosts.ofCosts (by norm_num) VerifierProgram.Costs.sampleE) (fun lam _ ↦

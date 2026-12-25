@@ -24,7 +24,8 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal ones. -/
+/-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal
+ones. -/
 theorem opening_step_proved {choice : ZeroKnowledgeChoice}
     (hvalid : ZkValid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)

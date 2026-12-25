@@ -242,7 +242,8 @@ noncomputable def readE {Post : E → List Ev → Prop}
     intro h₀ l a hl ha hD
     rcases reach_readE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.readScalar, after] at ha
-    · simp only [VerifierProgram.readScalar, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha; subst ha; exact hD
+    · simp only [VerifierProgram.readScalar, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha
+      subst ha; exact hD
   bound := by
     intro h₀ l hl hne hm hD
     rcases reach_readE hl with rfl | ⟨y, rfl⟩
@@ -338,7 +339,8 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w r : ℕ)
       simp only [hD, ite_true, grindBits, List.getLast?_singleton, pow_zero, one_mul]
       exact (min_le_right _ _).trans hT
 
-private theorem reach_grindNode {b : ℕ} {h₀ l : List Ev} (hl : (VerifierProgram.grind b (VerifierProgram.ret ())).Reach h₀ l) :
+private theorem reach_grindNode {b : ℕ} {h₀ l : List Ev} (hl : (VerifierProgram.grind b
+    (VerifierProgram.ret ())).Reach h₀ l) :
     l = [] ∨ l = [Ev.grind b] := by
   induction hl with
   | nil => exact .inl rfl
@@ -547,7 +549,8 @@ noncomputable def sampleE {Post : E → List Ev → Prop} (e : ENNReal)
     intro h₀ l a hl ha hD
     rcases reach_sampleE hl with rfl | ⟨y, rfl⟩
     · simp [VerifierProgram.sampleChallenge, after] at ha
-    · simp only [VerifierProgram.sampleChallenge, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha; subst ha; exact hD
+    · simp only [VerifierProgram.sampleChallenge, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha
+      subst ha; exact hD
   bound := by
     intro h₀ l hl hne hm
     rcases reach_sampleE hl with rfl | ⟨y, rfl⟩
@@ -628,7 +631,8 @@ noncomputable def queryP {Post : List (List K) → List Ev → Prop} (i : ℕ) (
     intro h₀ l a hl ha hD
     rcases reach_queryP hl with rfl | ⟨y, -, rfl⟩
     · simp [VerifierProgram.queryOpenings, after] at ha
-    · simp only [VerifierProgram.queryOpenings, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha; subst ha; exact hD
+    · simp only [VerifierProgram.queryOpenings, after, Option.some.injEq, VerifierProgram.ret.injEq] at ha
+      subst ha; exact hD
   bound := by
     intro h₀ l hl hne hm
     rcases reach_queryP hl with rfl | ⟨y, -, rfl⟩

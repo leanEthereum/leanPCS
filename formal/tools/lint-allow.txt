@@ -45,6 +45,8 @@ Spec/Pi2/Data/S32Circuit.lean	long lines	generated: S32's circuit
 Spec/Pi2/Data/S32Graph.lean	long lines	generated: S32's graph
 Spec/Pi2/Data/Setup.lean	long lines	generated: the setups' data
 #
+Proofs/leanpcs/LeanPcs/MulNBits.lean	long lines	the ladders' masks: hexadecimal literals the kernel reads whole
+#
 # Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
 Security/Recursion.lean	long lines	pending: not wrapped yet (the end statements)
 Spec/Evm/Graph.lean	long lines	pending: the Spec's transcriptions are not wrapped yet

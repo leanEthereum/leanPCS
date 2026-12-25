@@ -946,7 +946,8 @@ theorem follow (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) :
 waiting scalars, consumed, end, the run's openings lead either to the group's first squeeze, a
 permutation of the waiting scalars decoded as the record `sq h p`, and the rest of the group, or
 to a prover move or the verdict with no squeeze at all. -/
-theorem walk (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : List Ev} {p : VerifierProgram Bool} {h₀ : List Ev} {pos₀
+theorem walk (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {h : List Ev} {p : VerifierProgram Bool}
+    {h₀ : List Ev} {pos₀
     : Pos} :
     ∀ (p' : VerifierProgram Bool) (s : RunState dw) (h' : List Ev) {s_f :
         RunState dw} {hist : List Ev},
@@ -1118,7 +1119,8 @@ def BInv {G : List Ev → Prop} (C : CertG P G) (ℓ : Log dw) (s : RunState dw)
 /-- **A group.** From a boundary whose group is carried, the run reaches the next prover move or
 the verdict; either a record bounds `[D h]` times the escape probability there, or the group has
 no squeeze and its escape probability is the one at its start. -/
-theorem group (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {p : VerifierProgram Bool} {s : RunState dw} {h : List Ev}
+theorem group (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) {p : VerifierProgram Bool}
+    {s : RunState dw} {h : List Ev}
     {s_f : RunState dw}
     {hist : List Ev} (hR : RootsInv (kit.hashAt ℓ) s.roots h) (hr : P.Reachable h)
     (ha : P.after h = some p) (hB : BInv (σ := σ) C ℓ s h p)

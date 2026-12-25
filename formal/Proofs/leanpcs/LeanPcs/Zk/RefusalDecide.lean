@@ -112,7 +112,8 @@ theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (lo
       Pr{let y ← (gameEnv plainBase choice .plant).run (GameState.start choice.n, s)}[
         ¬ ((y.1.2.all fun x ↦ !inK x) = true)] := by
   rw [gameStrategy, Rpm.Free.interp_query, StateT.run_bind]
-  refine prEvent_bind_le_prEvent_of_support _ _ (fun y : (GMove.plant (n := choice.n)).Answer × GameState choice.n × (RomSim × RomCache) ↦
+  refine prEvent_bind_le_prEvent_of_support _ _
+      (fun y : (GMove.plant (n := choice.n)).Answer × GameState choice.n × (RomSim × RomCache) ↦
       ¬ ((y.1.2.all fun x ↦ !inK x) = true))
     _ fun y hy hnot ↦ ?_
   have hacc : (y.1.2.all fun x ↦ !inK x) = true := not_not.mp hnot

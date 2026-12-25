@@ -30,6 +30,7 @@ the tight error of the Merkle-lazy step. -/
 def leaveErrorTight (ε : ℕ → ℚ) (Q : ℕ) : ℚ :=
   ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508 + lazyErrorTight ε Q
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 1100 in
 /-- `M1` and `M2` together have probability at most `lazyErrorTight ε Q`. -/
 theorem m1_or_m2_le_tight {ε : ℕ → ℚ} (hε : ∀ Q, 0 ≤ ε Q)

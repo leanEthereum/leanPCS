@@ -33,7 +33,8 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 fast_copy_modules Spec holding Spec.Membership.layer LeanPcs.WhirProver.stackCodes LeanPcs.WhirProver.levelCodes
   LeanPcs.WhirProver.foldPairsA LeanPcs.WhirProver.stackTableA LeanPcs.WhirProver.eqTable LeanPcs.Prover.buildTreeM
   LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanPcs.WhirProver.glueTablesA
-  LeanPcs.WhirProver.queryTableA LeanPcs.WhirProver.tensorA LeanPcs.WhirProver.mleA LeanPcs.Protocol.Verifier.multilinearEval
+  LeanPcs.WhirProver.queryTableA LeanPcs.WhirProver.tensorA LeanPcs.WhirProver.mleA
+      LeanPcs.Protocol.Verifier.multilinearEval
 
 namespace Test.Fast
 

@@ -111,6 +111,7 @@ theorem zk_errors_le (Q : Nat) :
   refine add_le_add (mul_le_mul' hq hm) ?_
   exact mul_le_mul' (pow_le_pow_left₀ bot_le hp 2) le_rfl
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- The transfer's term is at least one from `2^254` calls on. -/
 theorem one_le_zkGrindBound {Q : Nat} (hbig : 2 ^ 254 ≤ Q) : (1 : ℚ) ≤ zkGrindBound Q := by
@@ -124,6 +125,7 @@ theorem one_le_zkGrindBound {Q : Nat} (hbig : 2 ^ 254 ≤ Q) : (1 : ℚ) ≤ zkG
   have h3 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 62) / 2 ^ 320 := by positivity
   linarith
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- **The refusals and a failed grind fit the statement's bound.** -/
 theorem zk_bounds_le (Q : ℕ) : zkRefusalBound Q + zkGrindBound Q ≤ zkCompletenessBound Q := by

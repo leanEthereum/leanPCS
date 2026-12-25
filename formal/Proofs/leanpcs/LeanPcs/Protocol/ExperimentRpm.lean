@@ -21,7 +21,8 @@ VCVio, where the proofs are. Through `Common/Probability.lean` (`Rpm.toOracleCom
   `toOracleComp_run_interp_recordQuery`);
 * so the experiments, read in VCVio and run, are VCVio's (`knowledgeSoundnessExperiment_eq`,
   `completenessExperiment_eq`), the bounds in `Rat` VCVio's in `ℝ≥0∞` (`Rpm.ofReal_bound`),
-  and the extractor a program computes reads the same numbers from either transcript (`extractorComputedBy_transcriptOfVcv`).
+  and the extractor a program computes reads the same numbers from either transcript
+  (`extractorComputedBy_transcriptOfVcv`).
 
 `knowledgeSoundness_extractorComputedBy_iff_vcv` and `completeness_iff_vcv` conclude.
 -/

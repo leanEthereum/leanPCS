@@ -170,7 +170,8 @@ theorem retExp_sampleN (G : List E → ENNReal) :
     rw [Fintype.sum_unique]
     simp
   | n + 1, h₀, l => by
-    rw [sampleChallenges, show (do let x ← sampleChallenge; let xs ← sampleChallenges n; return x :: xs : VerifierProgram (List E)) =
+    rw [sampleChallenges,
+        show (do let x ← sampleChallenge; let xs ← sampleChallenges n; return x :: xs : VerifierProgram (List E)) =
       sampleChallenge.bind fun x ↦ (sampleChallenges n).bind fun xs ↦ ret (x :: xs) from rfl, retExp_bind,
       retExp_sampleE]
     have hin : ∀ c h, retExp (fun v _ ↦ G v) h [] ((sampleChallenges n).bind fun xs ↦ ret (c :: xs)) =

@@ -153,9 +153,10 @@ theorem exists_det_ro {ι : Type} [DecidableEq ι] {spec : OracleSpec.{0, 0} ι}
 
 /-! ### The random-permutation experiments -/
 
-/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Security/LeanVmSoundness.lean`) on `π` and
-`π⁻¹`. -/
-noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState) (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
+/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Security/LeanVmSoundness.lean`) on `π`
+and `π⁻¹`. -/
+noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState)
+    (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
   fun q ↦ loggedRandomPermutationOracles (.inr q)
 
 /-- `runAdversaryThen` (`Protocol/WithHash.lean`) for a deterministic adversary, without the transcript. -/
@@ -166,7 +167,8 @@ noncomputable def detRun {α β : Type} (A : OracleComp (Common.permutationOracl
   return (z, v)
 
 /-- The edges after the lazily sampled permutation answers `a` to `q` from the edges `E`. -/
-def stepLog (E : Common.PermutationEdges KeccakState) : (q : Common.PermutationQuery KeccakState) → KeccakState → (Common.PermutationEdges KeccakState)
+def stepLog (E : Common.PermutationEdges KeccakState) : (q : Common.PermutationQuery KeccakState) → KeccakState →
+    (Common.PermutationEdges KeccakState)
   | .forward x, a => match Common.forwardLookup E x with
     | some _ => E
     | none => (x, a) :: E
@@ -175,8 +177,10 @@ def stepLog (E : Common.PermutationEdges KeccakState) : (q : Common.PermutationQ
     | none => (a, y) :: E
 
 /-- The state after a query to `π` or `π⁻¹` is determined by its answer. -/
-theorem snd_eq_stepLog {q : Common.PermutationQuery KeccakState} {s : (Common.PermutationEdges KeccakState) × PermutationTranscript}
-    {z : KeccakState × (Common.PermutationEdges KeccakState × PermutationTranscript)} (hz : z ∈ support ((loggedRandomPermutationOracles (.inr q)).run s)) :
+theorem snd_eq_stepLog {q : Common.PermutationQuery KeccakState}
+    {s : (Common.PermutationEdges KeccakState) × PermutationTranscript}
+    {z : KeccakState × (Common.PermutationEdges KeccakState × PermutationTranscript)}
+    (hz : z ∈ support ((loggedRandomPermutationOracles (.inr q)).run s)) :
     z.2 = (stepLog s.1 q z.1, s.2 ++ [(q, z.1)]) := by
   simp only [loggedRandomPermutationOracles, StateT.run_mk, support_map, Set.mem_image] at hz
   obtain ⟨r, hr, rfl⟩ := hz
@@ -207,8 +211,10 @@ theorem snd_eq_stepLog {q : Common.PermutationQuery KeccakState} {s : (Common.Pe
 /-- **Coins do not help in the random-permutation model**: against `loggedRandomPermutationOracles`, an adversary
 with coins of at most `Q` queries to `π` and `π⁻¹` does no better than some deterministic
 adversary of at most `Q` queries, for any continuation and any event. -/
-theorem exists_det_rpm {α γ : Type} (g : α × (Common.PermutationEdges KeccakState × PermutationTranscript) → ProbComp γ) (E : γ → Prop)
-    {B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) α} {Q : ℕ} (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
+theorem exists_det_rpm {α γ : Type} (g : α × (Common.PermutationEdges KeccakState × PermutationTranscript) →
+    ProbComp γ) (E : γ → Prop)
+    {B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) α} {Q : ℕ}
+    (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
     ∃ A : OracleComp (Common.permutationOracleSpec KeccakState) α, A.IsTotalQueryBound Q ∧
       Pr{let y ← (simulateQ loggedRandomPermutationOracles B).run ([], []) >>= g}[E y] ≤
         Pr{let y ← (simulateQ loggedPermDet A).run ([], []) >>= g}[E y] :=

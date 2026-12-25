@@ -82,7 +82,8 @@ def keccakInputBase : Nat := 48
 
 /-- **The `KECCAK` table's claims** on its output words `out` and its input words `input`, at the
 table's point, as one claim on the output's bits and one on the input words, batched by an equality
-table `e` over `keccakWordBits` challenges: what the Keccak reduction takes. Each is its weights, per bit and per word, and its value. -/
+table `e` over `keccakWordBits` challenges: what the Keccak reduction takes. Each is its weights, per bit and per word,
+and its value. -/
 def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List E × E)) := do
   let weights := eqKernel (← VerifierProgram.sampleChallenges keccakWordBits)
   let outputWeights := weights.take keccakOutputWords

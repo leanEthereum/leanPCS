@@ -608,7 +608,8 @@ theorem Pr_refused2_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
     Rpm.Pr (Rpm.run (expI deployment adversary)) (Refused 2) ≤
       LeanPcs.completenessBound (commitCost (setupShape deployment.shape) + Q +
         (commitCost (c1Shape deployment.shape) + 0) +
-        (Cs + (Cf + (Cc + (Cb + (openCost LeanPcs.WhirProver.grindTries (c1Shape deployment.shape) + (Cc + 0))))))) := by
+        (Cs +
+            (Cf + (Cc + (Cb + (openCost LeanPcs.WhirProver.grindTries (c1Shape deployment.shape) + (Cc + 0))))))) := by
   unfold expI
   rw [expS_eq3 hF]
   exact openingGameD_le (fun _ ↦ setupShape deployment.shape) (pre3 deployment adversary)

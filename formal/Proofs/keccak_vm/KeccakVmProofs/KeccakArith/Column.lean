@@ -1,5 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanPcs/Protocol/LeanIsa/Read.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's instance, all
+-- `lean_vm/LeanPcs/Protocol/LeanIsa/Read.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's instance,
+-- all
 -- of whose columns are committed.
 module
 

@@ -12,6 +12,7 @@ the cache only grows, the cached value of a path (`valC`) is the value the step 
 rest of the step is a function of these values and of the uniform draws.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec

@@ -324,6 +324,7 @@ theorem refusalCause_imp (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (m z)
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr h))
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 1700 in
 /-- **The Merkle-lazy world says `false` to the distinguisher that counts the refusals** with
 probability at most `refusalErrorZk Q`. -/

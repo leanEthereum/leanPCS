@@ -280,6 +280,7 @@ of the inputs of the point. -/
 noncomputable def attemptErrorSharp (n N : Nat) : ℝ :=
   ((n : ℝ) + 2) / 2 ^ 128 + (94 * (N : ℝ) + 2 ^ 37) / 2 ^ 320
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- `attemptBound` is within the closed form, at the sizes of the layout. -/
 theorem attemptBound_le_sharp {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
@@ -325,6 +326,7 @@ the inputs of the point. -/
 noncomputable def attemptErrorTight (n N : Nat) : ℝ :=
   ((n : ℝ) + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- The first closed form is within the second. -/
 theorem attemptErrorSharp_le_tight (n N : Nat) :
@@ -403,6 +405,7 @@ theorem prEvent_bind_le_mul_of_support {α β : Type} (mx : ProbComp α) (f : α
   · rw [prEvent_eq_zero_of_not_mem_support mx ha, zero_mul]
     exact zero_le
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- The product of the bounds of the two attempts is within the refusals' error, where it is
 below one. -/

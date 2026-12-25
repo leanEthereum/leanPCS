@@ -17,8 +17,8 @@ The Merkle-lazy game's strategies on the honest table and on the simulator's
   out-of-domain points, or a point that has not `n + 2` coordinates; or if an answer to `announce`
   claims a value that is not the data's at the point, gives an out-of-domain point that differs
   from that of an accepted `plant`, or is such that no good challenges (`good`) complete the
-  script's moves of the history, up to its first fold challenge in `K` (`Within`). The first four cannot happen in the environment; the
-  last is a condition on the challenges.
+  script's moves of the history, up to its first fold challenge in `K` (`Within`). The first four cannot happen in the
+  environment; the last is a condition on the challenges.
 * **The correspondence of the secrets** (`gameStrategy_same`). Along a history that is not bad the
   honest strategy on the masks `l` and the simulator's on `l.modify i g` are followed alike, `i`
   the attempt that is announced and `g` a bijection of the masks: the shift by masks that cancel

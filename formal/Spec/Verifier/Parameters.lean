@@ -5,7 +5,8 @@ module
 
 The leanVM verifier, in reading order:
 
-* this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
+* this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads
+  `queryTable` and these constants from this file by path;
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;

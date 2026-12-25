@@ -12,6 +12,7 @@ The two-oracle simulator (`simulator2`), the simulated adversary (`advS2`), and 
 random oracle (`Duplex.GSpec`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec

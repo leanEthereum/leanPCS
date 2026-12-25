@@ -288,7 +288,8 @@ private theorem mapM_eq_some {α β : Type} (f : α → Option β) : ∀ (l : Li
     exact .cons hb (mapM_eq_some f l hbs)
 
 /-- The leaves' digests: one per leaf, at its position. -/
-theorem leafNodes_eq_some {w : ℕ} (H : Bytes → Option (Digest w)) {leaves : List (ℕ × List K)} {nodes : List (ℕ × Digest w)}
+theorem leafNodes_eq_some {w : ℕ} (H : Bytes → Option (Digest w)) {leaves : List (ℕ × List K)}
+    {nodes : List (ℕ × Digest w)}
     (h : (leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))) = some nodes) :
     nodes.map (·.1) = leaves.map (·.1) ∧
       ∀ q leaf, (q, leaf) ∈ leaves → ∃ d, H (leaf.flatMap K.toBytes) = some d ∧ (q, d) ∈ nodes := by
@@ -625,7 +626,8 @@ theorem climbLevels_induction
     (hnode : ∀ l r : Digest w, P (H (digestBytes l ++ digestBytes r)) 1) (N : ℕ) :
     ∀ (height : ℕ) (nodes : List (ℕ × Digest w)) (bytes : Bytes), nodes.length ≤ N →
       P (climbLevels H height nodes bytes) (height * N)
-  | 0, nodes, bytes, _ => by simpa [climbLevels] using hpure (some (([] : List (List (ℕ × Digest w × Digest w))), nodes, bytes))
+  | 0, nodes, bytes,
+      _ => by simpa [climbLevels] using hpure (some (([] : List (List (ℕ × Digest w × Digest w))), nodes, bytes))
   | height + 1, nodes, bytes, hN => by
     rw [climbLevels]
     rcases hpu : pairUp nodes bytes with _ | ⟨pairs, b0⟩

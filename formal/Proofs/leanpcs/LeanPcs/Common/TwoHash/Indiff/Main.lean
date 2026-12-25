@@ -16,6 +16,7 @@ over path values once the hashed messages and the collision flag are forgotten
 (`map_run_visImpl_false`). Both are equalities of oracle computations.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -116,6 +117,7 @@ unrooted inputs have no rooted capacity, the rooted capacities are distinct, and
 differed yet.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -331,6 +333,7 @@ capacities (`sv_cap_inj`), so distinct paths have distinct sponge nodes (`node_i
 edges the full view should hold form a partial bijection (`gEdge_fst_inj`, `gEdge_snd_inj`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -583,6 +586,7 @@ input; `x` is a fresh rooted node, whose path is hidden (the distinguisher reach
 sponge has already been through) or new; `x` is a fresh unrooted node.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -1099,11 +1103,12 @@ section
 
 A hash query `H m` of the combined game keeps `Inv`: while no collision happens, the full view's
 walk along the padded message goes through the values of its padded prefixes, so the digests it
-reads back for the messages of `P.outs m` are the random oracle's (`inv_combHash`). The walk is analysed through `detWalk_spec`: when the
-target edge set is a partial function containing the walk's nodes, the walk follows exactly
+reads back for the messages of `P.outs m` are the random oracle's (`inv_combHash`). The walk is analysed through
+`detWalk_spec`: when the target edge set is a partial function containing the walk's nodes, the walk follows exactly
 these nodes.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -1451,6 +1456,7 @@ satisfies it. In particular, an answer of the full view differs from the simulat
 visible or a hidden collision (`diff_imp_bad_or_EC`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -1588,6 +1594,7 @@ path queries, the values of hidden paths are first drawn in the end phase, fresh
 the hidden-collision bound uses.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -1805,6 +1812,7 @@ paths, and how rooted states hang off each other. So a fresh rooted node's value
 uniform draw, and so are the hidden paths' values drawn in the end phase.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -1983,6 +1991,7 @@ The simulator over path values (`idealTImpl`) draws a rooted node's value from t
 (`idealTGame_evalDistEq_idealGame`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -2248,6 +2257,7 @@ path whose oracle points have never been queried (`UInv`), which is a fresh unif
 (`combReal_run_evalDistEq`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -2692,6 +2702,7 @@ agree; a fresh permutation answer drawn by rejection is uniform over the unused 
 (`uniformAvoiding_rejection`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
@@ -3174,6 +3185,7 @@ Together: probability at most `(3q² + 2q) / |C|` for a distinguisher of cost `q
 (`prEvent_visRun_le`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
@@ -3652,6 +3664,7 @@ The proof chains the games of the previous modules:
    `map_run_visImpl_false`, `idealTGame_evalDistEq_idealGame`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory

@@ -132,7 +132,8 @@ theorem wordBytes_bytesLane (b : List UInt8) :
   have h0 := hb 0; have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4
   have h5 := hb 5; have h6 := hb 6; have h7 := hb 7
   simp only [wordBytes, bytesLane, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil, List.cons_append, List.nil_append, List.cons.injEq, and_true]
+    List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil, List.cons_append, List.nil_append,
+        List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
     simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;>
     generalize (b.getD 0 0).toNat = x0 at * <;>

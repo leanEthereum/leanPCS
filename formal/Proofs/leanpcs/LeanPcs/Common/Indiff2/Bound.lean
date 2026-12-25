@@ -44,6 +44,7 @@ a *duplex discipline* (`DuplexOK`): each call `F x` is at a state absorbing a no
 sponge path, where the simulator must answer with `H`.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -102,6 +103,7 @@ fresh points (`ideal1_evalDistEq_ideal1F`): the simulator becomes `simulator2`, 
 the adversary's permutation queries and the honest direct calls (`ideal1FImpl`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -508,6 +510,7 @@ Both worlds carry a book (`Book`) of the fresh draws, the direct calls' answers,
 the disagreement flag (`ideal1F_le_shadow`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
@@ -755,6 +758,7 @@ discipline the violation flag stays down (`viol_false`), and each fresh draw col
 probability at most `q / |C|` (`prEvent_b0_le`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
@@ -1167,6 +1171,7 @@ uniform capacity, which collides with the at most `q` earlier capacities with pr
 (`prEvent_disagree_le`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory

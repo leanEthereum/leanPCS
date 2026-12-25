@@ -17,7 +17,7 @@ Step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s `opening_st
 | --- | --- | --- |
 | S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
 | S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
-| S5c | `idealDriver_coins_le_proved` | the ideal driver's challenges of level `0` are the ideal ones (`RunIdealOpeningCoins.lean`) |
+| S5c | `idealDriver_coins_le_proved` | the ideal driver's level-`0` challenges are the ideal ones |
 
 **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
 oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the
@@ -336,6 +336,7 @@ theorem driveIdeal_send_first {A : Type} (fallback : History → Nat × List Nat
       (pure ((), LazyDriver.hear ⟨k' x, sp, trees, front, back, heard, false, false, false⟩
           (.send x) ()) : ProbComp (Move.Answer (Move.send x : Move Word) × LazyDriver A)) := rfl
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- The error of the comparison of the two drivers, at the budget of the opening, is within the
 error of the opening and the term of the proofs of work. -/

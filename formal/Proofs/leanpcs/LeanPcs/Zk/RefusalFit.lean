@@ -60,6 +60,7 @@ theorem lin_div_le {q : ℚ} {m j k : ℕ} (hq : 0 ≤ q) (hjk : j ≤ k) (hmk :
   rw [add_div]
   exact add_le_add (div_pow_le hq hjk) (small_div le_rfl hmk)
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 1700 in
 /-- **The errors fit the statement's bound** below `2^189` calls. -/
 theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q ≤ leafBadBound Q) :
@@ -106,7 +107,8 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
   have h200 : (Q : ℚ) / 2 ^ 200 ≤ (Q : ℚ) / 2 ^ 191 / 8 := by
     rw [show (2 : ℚ) ^ 200 = 2 ^ 191 * 512 by norm_num]
     rw [div_div]
-    exact div_le_div_of_nonneg_left (by positivity) (by positivity) (by nlinarith [pow_pos (by norm_num : (0:ℚ) < 2) 191])
+    exact div_le_div_of_nonneg_left (by positivity) (by positivity)
+        (by nlinarith [pow_pos (by norm_num : (0:ℚ) < 2) 191])
   have h51 : (0 : ℚ) ≤ 2 ^ 51 / 2 ^ 189 := by positivity
   unfold leaveErrorTight lazyErrorTight refusalErrorZk srcNodupError Complete.zkRefusalBound
   have tG : (1 : ℚ) / 2 ^ 200 ≤ 1 / 2 ^ 128 := tD
@@ -117,6 +119,7 @@ theorem refusal_fit {Q : Nat} (hQ : Q < 2 ^ 189) {ε : ℕ → ℚ} (hε : ε Q 
   have hU : (1 : ℚ) / 2 ^ 128 ≥ 0 := by positivity
   nlinarith [tA, tS, tC, tH, tB', tK', tD2, tG, hε', hq', h200, h51, hn, hU]
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- **The histories of the leaves turn bad within the true terms.** -/
 theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue Q) := by
@@ -138,6 +141,7 @@ theorem leafBad_le_tight : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadTrue 
   push_cast
   ring
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- The true terms are within the bound that the fit asks. -/
 theorem leafBadTrue_le (Q : Nat) : leafBadTrue Q ≤ leafBadBound Q := by

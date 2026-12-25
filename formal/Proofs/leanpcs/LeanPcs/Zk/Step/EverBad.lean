@@ -92,6 +92,7 @@ theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :

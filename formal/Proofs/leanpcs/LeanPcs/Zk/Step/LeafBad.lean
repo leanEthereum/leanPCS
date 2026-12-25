@@ -31,6 +31,7 @@ open scoped ENNReal
 
 /-! ## The error terms -/
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 400 in
 /-- The terms of the bound are within `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :

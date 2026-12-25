@@ -11,8 +11,9 @@ public import LeanPcs.Zk.Step.RefuseClose
 # leanPCS is zero knowledge
 
 `zeroKnowledge_holds : LeanPcs.ZeroKnowledge zkSimulator`, from the steps of `Stop/Real.lean`,
-`Step/` and `Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that stops at the first fold challenge of level `0` in
-`K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator:
+`Step/` and `Simulator.lean` (`zeroKnowledge_of_steps`). Every world after the real one runs the opening that stops at
+the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so
+does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
@@ -45,6 +46,7 @@ theorem transferError_eq (Q : Nat) :
     Rpm.ofReal_ratCast_pow _ (by positivity), Rpm.ofReal_ratCast_ofNat, div_eq_mul_inv,
     ENNReal.inv_pow, Nat.cast_add, Nat.cast_pow, Nat.cast_ofNat]
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 1100 in
 /-- **The errors of the steps sum to at most the statement's bound.** -/
 theorem errors_le (Q : Nat) :

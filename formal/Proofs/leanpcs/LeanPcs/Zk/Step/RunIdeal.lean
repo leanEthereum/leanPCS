@@ -547,8 +547,8 @@ theorem prEvent_bind_le_add2 {α : Type} (mx : ProbComp α) (f g k : α → Prob
     (by simpa only [id_map'] using h)
   simpa only [id_map'] using h'
 
-/-- **The run after the distinguisher's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
-bounds the views of the ideal challenges that are in `B`. -/
+/-- **The run after the distinguisher's choice against the ideal commitment**: the event of the opening is on the
+challenges of the history (`OpenedIn`), and `G` bounds the views of the ideal challenges that are in `B`. -/
 theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
     (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (hvalid : ZkValid c.1.n c.1.logInvRate)
     (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}
@@ -642,6 +642,7 @@ theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) 
     have h32 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast hmax
     exact div_le_div_of_nonneg_right h32 (by positivity)
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- The terms of the steps are within the freshness term, as an inequality of real numbers. -/
 theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q₂) (hq : q₁ + q₂ ≤ q)
@@ -666,6 +667,7 @@ theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q
     div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left (by linarith) hq0) (by positivity)
   linarith
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- **The terms of the steps are within the freshness term**, for a distinguisher of at most `Q`
 calls, `Q₁` of them in its choice and `Q₂` for its point, where the first part of the freshness
@@ -685,6 +687,7 @@ theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q 
   push_cast
   linarith
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- **The part of the freshness term that the distinguisher's choice pays**, `tail`, and the rest,
 which is not negative and holds the terms of the steps, where the first part of the freshness
@@ -716,6 +719,7 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
 
 /-! ## The run and the ideal opening -/
 
+-- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 600 in
 /-- **The run against the ideal opening.** Let `B` be a set of
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with

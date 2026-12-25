@@ -15,6 +15,7 @@ import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
 set_option linter.unusedSectionVars false
 
 /-!

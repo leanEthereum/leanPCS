@@ -144,9 +144,9 @@ node first: both see the same value. The games:
   sponge's), and the *visible* view `sim`, the simulator's state. Every step computes the real
   answer `aR` from the full view and the ideal answer `aI` from the visible view, drawing their
   randomness jointly, and raises the flag `diff` when they differ. Returning `aR` is the real
-  world over random functions (`combReal`); returning `aI` is the ideal world (`combIdeal`). A hash query reads its digests back from
-  the full view after the walk (`realOuts`). The game also records the hashed messages and raises the flag `bad` when a simulator draw collides in
-  its capacity with a capacity already visible.
+  world over random functions (`combReal`); returning `aI` is the ideal world (`combIdeal`). A hash query reads its
+  digests back from the full view after the walk (`realOuts`). The game also records the hashed messages and raises the
+  flag `bad` when a simulator draw collides in its capacity with a capacity already visible.
 * `visImpl`: the combined game's ideal side without the full view: the sponge's path queries are
   made and discarded (`skel`).
 * `idealTImpl`: the simulator with its rooted values drawn from `val` (`visFwd`, `visInv`).

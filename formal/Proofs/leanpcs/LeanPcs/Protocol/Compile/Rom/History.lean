@@ -20,8 +20,8 @@ interactive history (`List Ev`, `LeanPcs.Protocol.Compile.VerifierProgram`) of t
 every
 commitment's word read off the oracles' answers (`extract`): `xrun` is `run` with the hash and
 the permutation answered by partial functions `H : Bytes → Option Digest256` and
-`F : KState → Option KState` (the oracles' answers, a missing answer stopping the run), recording the scalars read, the challenges squeezed, the proofs of
-work, the commitments with their extracted words, and the rows the openings return.
+`F : KState → Option KState` (the oracles' answers, a missing answer stopping the run), recording the scalars read, the
+challenges squeezed, the proofs of work, the commitments with their extracted words, and the rows the openings return.
 
 * `xrun_of_run`: an accepting run in `Option` has an extracted history.
 * `xrun_prefix`: the history extends the history the run starts from.

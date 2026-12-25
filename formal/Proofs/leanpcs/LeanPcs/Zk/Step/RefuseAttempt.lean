@@ -77,7 +77,8 @@ theorem lift_draws_two [LawfulMonad M]
 theorem lazyHead_eq [LawfulMonad M]
     (hbind : ∀ {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β),
       ops.lift (c >>= f) = ops.lift c >>= fun a ↦ ops.lift (f a))
-    (hpure : ∀ {α : Type} (a : α), ops.lift (pure a : Rpm.Comp α) = pure a) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
+    (hpure : ∀ {α : Type} (a : α), ops.lift (pure a : Rpm.Comp α) = pure a)
+    (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
     (distinguisher : ZeroKnowledgeDistinguisher) :
     lazyHead ops pick distinguisher = lazyPre ops distinguisher >>= lazyPost ops pick := by
   simp only [lazyHead, lazyPre, bind_assoc]

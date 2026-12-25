@@ -848,8 +848,8 @@ theorem walkBound_stop_foldRounds_le {B : Type} (Ev : List E → List Nat → Pr
           simpa only [List.append_assoc, List.cons_append, List.nil_append, List.take_succ_cons]
             using hE
 
-/-- **The bound of the levels, ended at the first fold challenge in `K`**, as `walkBound_whirLevels_le`: the event is at most as
-likely as that more challenges make it hold after the fold challenges of the first level, drawn
+/-- **The bound of the levels, ended at the first fold challenge in `K`**, as `walkBound_whirLevels_le`: the event is at
+most as likely as that more challenges make it hold after the fold challenges of the first level, drawn
 uniformly, read up to the first in `K`: at the positions of the query sampling if none is, and
 with no position after the first that is. -/
 theorem walkBound_stop_whirLevels_le (Ev : List E → List Nat → Prop) (logN lf : Nat)

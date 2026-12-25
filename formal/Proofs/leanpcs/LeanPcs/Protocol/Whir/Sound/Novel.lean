@@ -32,8 +32,8 @@ namespace LeanPcs.Protocol.Whir.Sound
 Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
 level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
 messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'`, the out-of-domain
-point `z` and answer `y`, a grind, the queries and `λ`, the openings. The level's claims are glued with powers of `λ`: the running claim with
-`λ⁰`, the out-of-domain claim with `λ`, the `t` consistency claims with `λ^(2+q)`.
+point `z` and answer `y`, a grind, the queries and `λ`, the openings. The level's claims are glued with powers of `λ`:
+the running claim with `λ⁰`, the out-of-domain claim with `λ`, the `t` consistency claims with `λ^(2+q)`.
 
 The next level's members are tuples `U` of `ℓ'` lanes of degree at most the next level's
 `d' = 2^κ' − 1`; `msgT κ' U` is their messages (all the claims weigh) and
