@@ -37,11 +37,9 @@ theorem ksBound_mono {Q Q' : Nat} (h : Q ≤ Q') : ksBound Q ≤ ksBound Q' := b
       unfold Security.Membership.gameCalls; omega
     exact_mod_cast this
   have e1 := PcsUse.extractionBound_mono
-    (show Security.Membership.setupCalls + Q + (2 ^ 9 + 3 * (2 ^ 15 - 2)) ≤
-      Security.Membership.setupCalls + Q' + (2 ^ 9 + 3 * (2 ^ 15 - 2)) by omega)
+    (Nat.add_le_add_right (Nat.add_le_add_left h Security.Membership.setupCalls) (2 ^ 9 + 3 * (2 ^ 15 - 2)))
   have e2 := PcsUse.extractionBound_mono
-    (show Security.Membership.setupCalls + Q + Security.Membership.indexOpenCalls ≤
-      Security.Membership.setupCalls + Q' + Security.Membership.indexOpenCalls by omega)
+    (Nat.add_le_add_right (Nat.add_le_add_left h Security.Membership.setupCalls) Security.Membership.indexOpenCalls)
   have e3 := PcsUse.completenessBound_mono h
   unfold ksBound Security.Membership.chainTerm Security.Membership.stateTerm Security.Membership.frameTerm
     Security.Membership.openingsTerm Security.Membership.indexTerm Security.Membership.modelTerm
