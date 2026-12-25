@@ -6,7 +6,7 @@ public import Spec.Prover.Script
 # The pieces of a prover's run
 
 What the honest prover's run against the verifier's program (`Spec.LeanPcs.Prover.runFrom`,
-`Spec/Schemes/LeanPcsProver.lean`) needs besides its Merkle tree: a node's sibling (`sibling`), the
+`Spec/LeanPcs/Prover.lean`) needs besides its Merkle tree: a node's sibling (`sibling`), the
 proof-of-work search (`findNonceM`: the smallest nonce below `grindTries` that passes, each absorbed
 into the sponge with tag `4` and permuted: `ProverState::grind`,
 `crates/upstream/prover/fiat_shamir_prover/src/lib.rs`), and the script's moves the run follows

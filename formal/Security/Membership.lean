@@ -6,7 +6,7 @@ public import Spec.Membership.Prover
 /-!
 # Membership v5e's security statements
 
-In the random-permutation model (`Probability.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
+In the random-permutation model (`Security/Rpm.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
 SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permutation.
 
@@ -18,8 +18,7 @@ SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permuta
   is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
-world a
-  stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
+  world a stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
   `zkBound Q = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's
   own degenerate challenges (`517 / 2^128` a proof) the limit. For well-formed statements (`WellFormed`: a key of a
@@ -86,8 +85,7 @@ def proofCalls : Nat := 2 ^ 33
 
 /-- **A straight-line extractor**: a witness from the statement, the frame's data and the queries of the setup and
 the adversary (coins and calls) with their answers (`Security.Rpm.Log`), oldest first. It neither calls the permutation
-nor
-runs the adversary again; no running time is asked of it. -/
+nor runs the adversary again; no running time is asked of it. -/
 abbrev Extractor : Type := Statement → Bytes → Rpm.Log → Witness
 
 /-- **The extractor finds a witness** for a frame: the frame names a resolved claim, and the extracted witness is in
@@ -262,8 +260,7 @@ def Completeness : Prop :=
 /-! ## The simulator -/
 
 /-- **A simulator**, as leanPCS's (`Security.LeanPcs.Simulator`): its state, from `start`; how it answers a call of `π`
-or
-`π⁻¹`; and a proof of a statement, or none. Each step flips coins and updates the state. It is given the statement
+or `π⁻¹`; and a proof of a statement, or none. Each step flips coins and updates the state. It is given the statement
 alone, never a witness. In the ideal worlds it answers every call of `π`, `π⁻¹` of the distinguisher, so it may
 program the permutation as it likes, as long as the distinguisher cannot tell. `fromProof s₀ s₁ s q`: in the state
 `s`, it answers the call `q` from what the simulated proof that took its state from `s₀` to `s₁` programmed; only
@@ -303,7 +300,7 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 `517 / 2^128` a proof (an out-of-domain or level-`0` fold coordinate in `K`, `s` near `sNear`, `α`, `t`, each drawn
 fresh; `docs/membership.md` §6.7), `2^-166` a call (`α` a label or `t = 1` from a union over the calls, an input
 guessed before it is asked), and squares: `517 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 152.0 bits
-(`2^-119` a proof) as `−log₂ sup ε/T`, `T = Q + 2^33`. -/
+(`2^-119` a proof) as `−log₂ sup min(1, ε)/T`, `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
   517 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 
