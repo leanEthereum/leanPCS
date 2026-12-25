@@ -3,9 +3,9 @@ module
 
 public import Pi1.Basic
 public import Pi1.Stack.Basis
-public import Pi1.Ids.Limbs
-public import Pi1.Ids.RingIn
-import Pi1.Ids.EvalCore
+public import Pi1.Ids.Columns.Limbs
+public import Pi1.Ids.RingSwitch.Inner
+import Pi1.Ids.Eval.Core
 
 /-!
 # A column's words, placed

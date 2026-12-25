@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Memory
-public import Pi1.Ids.Points
+public import Pi1.Ids.Columns.Points
 import Pi1.Complete.Core.Flock.Skip.Lag
 
 /-!

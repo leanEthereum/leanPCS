@@ -1,6 +1,7 @@
 module
 
 public import Pi1.Sound.Holds
+public import Pi1.Ids
 public import Pi1.Complete.Final
 public import Pi1.Hazard.Defs
 public import Pi1.Hazard.Safe

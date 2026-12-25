@@ -3,7 +3,7 @@ module
 
 public import Pi1.Complete.Glue.Placed.Cols
 public import Pi1.Complete.Core.Rel.Statement
-public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Eval.Kinds
 import Base.Facts
 
 /-!

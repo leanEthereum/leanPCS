@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Glue.Placed.Walk
 public import Pi1.Complete.Glue.Terms
 import Pi1.Complete.Core.Batch.Good.Sizes
-import Pi1.Ids.EvalShapes
+import Pi1.Ids.Eval.Shapes
 import Pi1.Basic
 
 /-!

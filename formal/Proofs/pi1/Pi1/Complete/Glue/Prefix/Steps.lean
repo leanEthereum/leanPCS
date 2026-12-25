@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Glue.Defs
-public import Pi1.Ids.Counts
+public import Pi1.Ids.Checks.Counts
 
 /-!
 # The verifier's steps on a written stream

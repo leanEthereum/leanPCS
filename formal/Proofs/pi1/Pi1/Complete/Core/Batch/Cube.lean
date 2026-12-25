@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.End
-public import Pi1.Ids.RingIn
+public import Pi1.Ids.RingSwitch.Inner
 
 /-!
 # Eq tables on the cube

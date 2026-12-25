@@ -13,7 +13,7 @@ public import Pi1.Complete.Core.Trace.Copies.Names
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Phase.Order
 public import Pi1.Complete.Phase.Count
-public import Pi1.Ids.ZbNe
+public import Pi1.Ids.Functionals.ZbNe
 import Pi1.Complete.Core.Flock.Lin.Holds
 import Pi1.Complete.Core.Flock.Term.Ring
 import Pi1.Complete.Glue.Prefix.Main
@@ -25,11 +25,11 @@ import Pi1.Complete.Core.Batch.Weights.OnCube
 import Pi1.Complete.Core.Batch.Good.Qflock
 import Pi1.Complete.TraceShape
 public import Pi1.Complete.Core
-import Pi1.Ids.EvalShapes
-import Pi1.Ids.EvalY
-public import Pi1.Ids.EvalKinds
-import Pi1.Ids.Cvec
-import Pi1.Ids.Degrees
+import Pi1.Ids.Eval.Shapes
+import Pi1.Ids.Eval.Y
+public import Pi1.Ids.Eval.Kinds
+import Pi1.Ids.Bus.Cvec
+import Pi1.Ids.Checks.Degrees
 import Pi1.Basic
 import Base.Field.Facts
 import LeanVM.Parameters.Field

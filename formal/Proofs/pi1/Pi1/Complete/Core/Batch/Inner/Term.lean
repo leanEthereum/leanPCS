@@ -4,7 +4,7 @@ module
 public import Pi1.Basic
 public import Pi1.Complete.Core.Batch.Inner.Mle
 public import Pi1.Complete.Core.Batch.Inner.Rels
-public import Pi1.Ids.RingIn
+public import Pi1.Ids.RingSwitch.Inner
 
 /-!
 # A column term's inner product

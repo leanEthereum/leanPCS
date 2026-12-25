@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum
-public import Pi1.Ids.Combine
+public import Pi1.Ids.Batch.Combine
 public import Pi1.Complete.Core.Rel.Bad
 
 /-!

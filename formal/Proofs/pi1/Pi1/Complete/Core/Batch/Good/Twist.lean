@@ -1,7 +1,7 @@
 -- New here: the constraint relation's terms are untwisted, and their slots are `SHA3`'s lanes'.
 module
 
-public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Eval.Kinds
 
 /-!
 # The constraint relation: its twists and slots

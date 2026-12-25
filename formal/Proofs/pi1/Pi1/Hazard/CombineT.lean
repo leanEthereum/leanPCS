@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Combine
+public import Pi1.Ids.Batch.Combine
 
 /-!
 # The merges by node, read at values

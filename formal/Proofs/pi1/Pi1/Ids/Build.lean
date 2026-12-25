@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 public import Pi1.Piop.Bus
 public import Pi1.Piop.Sound4b
 

@@ -5,8 +5,8 @@ public import Pi1.Complete.Core.Flock.Term.Fold
 public import Pi1.Complete.Core.Flock.Term.ZFold
 public import Pi1.Complete.Core.Flock.Main
 public import Pi1.Flock.Core.Fields
-public import Pi1.Ids.RingIn
-public import Pi1.Ids.BTarget
+public import Pi1.Ids.RingSwitch.Inner
+public import Pi1.Ids.TowerNet.Target
 public import Pi1.Complete.Core.Batch.Inner.Compose
 
 /-!

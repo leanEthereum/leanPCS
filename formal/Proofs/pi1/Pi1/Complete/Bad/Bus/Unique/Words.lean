@@ -6,7 +6,7 @@ public import Pi1.Complete.Core.Batch.Good.Qflock
 public import Pi1.Complete.Core.Batch.Weights.Layout
 public import Pi1.Stack.Basis
 import Pi1.Complete.Core.Rel.Assemble.C1.Block
-import Pi1.Ids.RingIn
+import Pi1.Ids.RingSwitch.Inner
 public import Spec.Pi1.Prover.Columns
 
 /-!

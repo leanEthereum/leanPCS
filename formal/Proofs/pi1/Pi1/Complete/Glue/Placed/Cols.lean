@@ -6,9 +6,9 @@ public import Pi1.Complete.Glue.Placed.Lin
 public import Pi1.Complete.Core.Rel.Assemble.Columns
 public import Pi1.Complete.Core.Batch.Weights.Layout
 public import Pi1.Complete.Core.Batch.Inner.Layout
-public import Pi1.Ids.EvalShapes
+public import Pi1.Ids.Eval.Shapes
 -- `JUMP`'s column `w` by name: the kernel evaluates the string tests with the core string functions' bodies.
-public import Pi1.Ids.Cvec
+public import Pi1.Ids.Bus.Cvec
 
 /-!
 # The stacks' column lists

@@ -3,7 +3,7 @@ module
 
 public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Quot.Basic
-public import Pi1.Ids.FunctionalsData
+public import Pi1.Ids.Functionals.Data
 public import Pi1.Stack.BetaAgree
 import Base.Facts
 

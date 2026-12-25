@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Place
-import Pi1.Ids.EvalCore
+import Pi1.Ids.Eval.Core
 public import Pi1.Complete.Core.Rel.AtT.Digits
 public import Pi1.Complete.Core.Rel.Quot.Cube
 public import Pi1.Complete.Core.Rel.Values.Bridge

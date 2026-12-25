@@ -3,8 +3,8 @@ module
 
 public import Pi1.Hazard.ChainProg
 public import Pi1.Sound.Chain.Sound
-public import Pi1.Ids.ZbNe
-public import Pi1.Ids.Shapes
+public import Pi1.Ids.Functionals.ZbNe
+public import Pi1.Ids.Checks.Shapes
 
 /-!
 # The merge hazard as a chain lost at the start and won at the end

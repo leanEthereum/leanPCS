@@ -4,8 +4,8 @@ module
 public import Pi1.Complete.Glue.Prefix.Form
 public import Pi1.Hazard.Defs
 public import Pi1.Complete.Glue.Placed.Walk
-public import Pi1.Ids.EvalShapes
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Columns.Limbs
 import Base.Facts
 
 /-!

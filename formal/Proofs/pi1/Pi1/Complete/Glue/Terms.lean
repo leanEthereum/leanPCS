@@ -15,10 +15,10 @@ import Pi1.Complete.Core.Batch.Weights.OnCube
 import Pi1.Complete.Core.Batch.Inner.Slot
 import Pi1.Complete.TraceShape
 public import Pi1.Complete.Core
-import Pi1.Ids.EvalShapes
-import Pi1.Ids.EvalY
-public import Pi1.Ids.EvalKinds
-import Pi1.Ids.RingIn
+import Pi1.Ids.Eval.Shapes
+import Pi1.Ids.Eval.Y
+public import Pi1.Ids.Eval.Kinds
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Basic
 
 /-!

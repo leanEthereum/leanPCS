@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Statement
-public import Pi1.Ids.EvalCore
+public import Pi1.Ids.Eval.Core
 
 /-!
 # The degenerate `β`, counted

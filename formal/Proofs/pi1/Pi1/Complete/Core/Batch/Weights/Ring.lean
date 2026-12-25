@@ -3,7 +3,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Cube
-public import Pi1.Ids.BWeight
+public import Pi1.Ids.TowerNet.Weight
 public import Pi1.Complete.Core.Trace.Copies.Main
 import Base.Facts
 

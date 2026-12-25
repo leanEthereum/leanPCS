@@ -1,7 +1,7 @@
 -- New here: a table's part's relations are of the table's own columns (completeness, the batch's reading).
 module
 
-public import Pi1.Ids.EvalTables
+public import Pi1.Ids.Eval.Tables
 -- The tables' column names are strings, some built with `s!`: the kernel evaluates them with `Nat.repr`'s body.
 import all Init.Data.Repr
 

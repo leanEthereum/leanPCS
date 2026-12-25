@@ -3,7 +3,7 @@ module
 
 public import Spec.Pi1.Prover.Batch
 public import Pi1.Rounds.Pairs
-public import Pi1.Ids.BatchRun
+public import Pi1.Ids.Batch.Run
 
 /-!
 # A pair round of the batch, its algebra

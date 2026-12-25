@@ -7,8 +7,8 @@ import Pi1.Sound.Link.First
 public import Pi1.Sound.Decode
 import Pi1.Sound.Link.Glue
 public import Pi1.Sound.Link.Rounds
-public import Pi1.Ids.Counts
-import Pi1.Ids.Final
+public import Pi1.Ids.Checks.Counts
+import Pi1.Ids.Final.Link
 public import Pi1.Ids.Assemble
 public import Pi1.Sound.Code.Link
 import Pi1.Sound.Link.Shapes

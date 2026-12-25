@@ -2,8 +2,8 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Active
-public import Pi1.Ids.EvalTables
-public import Pi1.Ids.Cvec
+public import Pi1.Ids.Eval.Tables
+public import Pi1.Ids.Bus.Cvec
 
 /-!
 # A table's part at `t`

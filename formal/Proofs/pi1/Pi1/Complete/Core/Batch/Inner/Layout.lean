@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Term
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 
 /-!
 # The stacks' columns are aligned blocks

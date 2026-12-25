@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Poly
+public import Pi1.Ids.Polys.Basic
 public import Pi1.Sound.Code.Program
 public import Spec.Pi1.Prover
 public import Pi1.Piop.Adapt

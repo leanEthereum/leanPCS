@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Prove
-public import Pi1.Ids.WMle
+public import Pi1.Ids.Batch.WMle
 public import Pi1.Ids.Proved
 
 /-!

@@ -10,7 +10,7 @@ import Pi1.Complete.Core.Batch.Inner.End
 public import Pi1.Complete.Core.Batch.Inner.Finish
 import Pi1.Complete.TraceShape
 import Pi1.Complete.Shapes
-import Pi1.Ids.RingIn
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Sound.Link.Shapes
 
 /-!

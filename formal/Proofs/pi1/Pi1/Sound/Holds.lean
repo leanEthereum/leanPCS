@@ -1,16 +1,16 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Nums
-public import Pi1.Ids.Shapes
+public import Pi1.Ids.Checks.Nums
+public import Pi1.Ids.Checks.Shapes
 public import Pi1.Sound.Inst.End
-public import Pi1.Ids.BFlock
+public import Pi1.Ids.RingSwitch.Flock
 public import Pi1.Ids.Proved
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 public import Pi1.Flock.Keccak.Terminal
-public import Pi1.Ids.BusModel
-public import Pi1.Ids.EvalShapes
-public import Pi1.Ids.ZbNe
+public import Pi1.Ids.Bus.Model
+public import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Functionals.ZbNe
 
 @[expose] public section
 

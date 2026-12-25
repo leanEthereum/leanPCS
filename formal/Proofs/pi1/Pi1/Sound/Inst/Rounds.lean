@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Sound.Inst.Parts
-public import Pi1.Ids.Errors
+public import Pi1.Ids.Checks.Errors
 public import Pi1.Sound.Link.Bound
 
 /-!

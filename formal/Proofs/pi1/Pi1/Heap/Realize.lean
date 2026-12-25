@@ -15,7 +15,7 @@ The tuples of the leaves `docs/pi1.md` §5 assigns, read off an `M3Instance` and
   there, row by row here (`perm_flatMap_map_comm`);
 * a boundary block's rows (`boundaryRow`, `boundaryRows`), the instance's boundary tuples (`boundaryTuples_eq`).
 
-These are generic in the instance; `Pi1.Ids.RealizeC` assembles the Keccak VM's heap from them (`hdOf_realizes`).
+These are generic in the instance; `Pi1.Ids.Bus.Realize` assembles the Keccak VM's heap from them (`hdOf_realizes`).
 -/
 
 namespace Heap

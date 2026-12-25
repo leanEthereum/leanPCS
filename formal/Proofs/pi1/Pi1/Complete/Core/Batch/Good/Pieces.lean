@@ -7,9 +7,9 @@ public import Pi1.Complete.Glue.Defs
 import Pi1.Complete.Core.Batch.Good.Sizes
 public import Pi1.Complete.Core.Batch.Good.Twist
 import Pi1.Complete.TraceShape
-import Pi1.Ids.EvalShapes
-public import Pi1.Ids.EvalKinds
-import Pi1.Ids.RingIn
+import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Eval.Kinds
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Basic
 
 /-!

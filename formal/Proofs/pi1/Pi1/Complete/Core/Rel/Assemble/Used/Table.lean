@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Part
-public import Pi1.Ids.MainLeaf
+public import Pi1.Ids.Polys.Leaf
 import Pi1.Complete.Core.Flock.Skip.Lag
 
 /-!

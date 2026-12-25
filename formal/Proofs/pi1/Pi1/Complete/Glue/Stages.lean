@@ -7,7 +7,7 @@ public import Pi1.Complete.Residual
 import Pi1.Complete.Glue.Writer
 import Pi1.Complete.Core.Trace.Some
 import Pi1.Complete.TraceShape
-import Pi1.Ids.RingIn
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Sound.Link.Shapes
 
 /-!

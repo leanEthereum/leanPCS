@@ -1,7 +1,7 @@
 -- New here: where a combined claim's terms and points come from.
 module
 
-public import Pi1.Ids.Combine
+public import Pi1.Ids.Batch.Combine
 
 /-!
 # A combined claim's terms, from its relations

@@ -4,7 +4,7 @@ module
 
 public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Batch.Weights.Entry
-public import Pi1.Ids.EvalHeap
+public import Pi1.Ids.Eval.Heap
 
 /-!
 # The layouts' blocks

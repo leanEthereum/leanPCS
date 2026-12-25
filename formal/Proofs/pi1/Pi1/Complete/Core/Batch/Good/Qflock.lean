@@ -1,7 +1,7 @@
 -- New here: `C1`'s words hold `q_flock`'s at its block.
 module
 
-public import Pi1.Ids.RingIn
+public import Pi1.Ids.RingSwitch.Inner
 public import Pi1.Complete.Core.Rel.Statement
 import Base.Facts
 

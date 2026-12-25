@@ -3,7 +3,7 @@ module
 
 public import Pi1.Hazard.Split
 public import Pi1.Ids.Model
-public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Eval.Kinds
 public import Spec.Pi1.Record
 public import Security.Pi1
 

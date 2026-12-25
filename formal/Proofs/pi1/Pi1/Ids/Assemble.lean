@@ -15,7 +15,7 @@ rounds (`hr : Code.rounds D.shape = rec4Rounds 7 κ valuesCount np`), read on th
 (`RbrPiop.onWords`: the statement the public input and round `0`'s six row counts as read). Its first state is round
 `0`'s relation (`piop_pre_nil`).
 
-Its errors and counts are `Pi1.Ids.Errors`' (`errNum`, `piop_err`, `piop_count`).
+Its errors and counts are `Pi1.Ids.Checks.Errors`' (`errNum`, `piop_err`, `piop_count`).
 
 `hP`: the identities as polynomials read Flock's transcript but its last round (the map), as `zb` does
 (`zb_front`).

@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Core.Trace.Copies.Sha3
 public import Pi1.Complete.Core.Trace.Rows
 public import Std.Data.String.ToNat
-public import Pi1.Ids.Cvec
+public import Pi1.Ids.Bus.Cvec
 
 /-!
 # `SHA3`'s column names, by position
