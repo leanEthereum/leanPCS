@@ -1,20 +1,20 @@
 -- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit f0393df4:
--- `lean_vm/LeanVM/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed coordinates' independence) and the
--- packing and node lemmas of `lean_vm/LeanVM/Protocol/Flock.lean` (`K.eq_sum_bits` to `phi8_injOn`), MIT OR
+-- `lean_vm/LeanPcs/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed coordinates' independence) and the
+-- packing and node lemmas of `lean_vm/LeanPcs/Protocol/Flock.lean` (`K.eq_sum_bits` to `phi8_injOn`), MIT OR
 -- Apache-2.0, unchanged but for the namespaces: the Flock constants are `Lv42.Parameters.Flock`'s (the same values).
 module
 
 public import KeccakVmProofs.Lv42.Parameters.Flock
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
-public import LeanVM.Parameters.Field
-public import LeanVM.Parameters.Generator
-public import LeanVM.Protocol.Field
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Field
+public import LeanPcs.Generator
+public import LeanPcs.Protocol.Field
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 public import Mathlib.Algebra.CharP.Reduced
 public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Vandermonde
 public import Mathlib.Tactic.LinearCombination
-public import LeanVM.Protocol.RingFields
+public import LeanPcs.Protocol.RingFields
 public import Base.Field.Facts
 
 @[expose] public section
@@ -34,12 +34,12 @@ each a kernel check on `K` words and algebra (leanerVM's):
 
 namespace Pi1.Flock
 
-open Lv42.Parameters Lv42.Protocol LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
+open Lv42.Parameters Lv42.Protocol Spec.Field LeanPcs.Protocol CompPoly CMlPolynomialEval
 
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
-leanVM `3f48028f` proves these in `LeanVM.Protocol.Ring` (`Protocol/RingFields.lean`, on its fields `K`, `E`):
-restated here under the names the proofs use. `K.pow_two_pow_sixtyFour` is `LeanVM.Parameters`'. -/
+leanVM `3f48028f` proves these in `LeanPcs.Protocol.Ring` (`Protocol/RingFields.lean`, on its fields `K`, `E`):
+restated here under the names the proofs use. `K.pow_two_pow_sixtyFour` is `Spec.Field`'. -/
 
 /-- In characteristic two, `x^(2^a) = x^(2^b)` with `a ≤ b` gives `x^(2^(b-a)) = x`. -/
 private theorem frob_cancel {R : Type*} [CommRing R] [IsReduced R] [ExpChar R 2] (x : R)
@@ -64,7 +64,7 @@ private theorem frob_sum {R : Type*} [CommRing R] [ExpChar R 2] {n : ℕ} (x : R
 theorem ringSwitch_injective (δ : Fin 64 → E)
     (h : ∀ k < 64, ∑ i : Fin 64, algebraMap K E (g ^ i.val) * δ i ^ 2 ^ k = 0) :
     ∀ i, δ i = 0 :=
-  LeanVM.Protocol.Ring.ringSwitch_injective δ h
+  LeanPcs.Protocol.Ring.ringSwitch_injective δ h
 
 /-- `y^3 = y + 1`. -/
 private theorem y_pow_three : y ^ 3 = y + 1 := by
@@ -356,7 +356,7 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
 /-- A cell of `K` is its bits packed by the powers of `x`: `a = Σ_{i < 64} a_i · x^i`. -/
 theorem K.eq_sum_bits (a : K) :
     a = ∑ i : Fin 64, if a.toBitVec.getLsbD i then g ^ (i : ℕ) else 0 :=
-  LeanVM.Protocol.Ring.K.eq_sum_bits a
+  LeanPcs.Protocol.Ring.K.eq_sum_bits a
 
 /-- The embedding of a cell in `E` is its bits packed by the powers of `x`. -/
 theorem ofK_eq_sum_cellBit (a : K) :

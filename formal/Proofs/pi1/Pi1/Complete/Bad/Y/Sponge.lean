@@ -18,7 +18,7 @@ block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of
 
 namespace Pi1.Complete.Bad
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
@@ -59,10 +59,10 @@ theorem rateBytes_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_firstIn data i (by simpa using h1)
   have h2 : Spec.rateBytes (firstIn data) =
-      LeanVM.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (firstIn data))) := by
-    unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
+      LeanPcs.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (firstIn data))) := by
+    unfold Spec.rateBytes LeanPcs.RpmVcv.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
+  rw [h2, h1, LeanPcs.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
   rfl
 
 /-- **The first input's first challenge**: the message's bytes `8 … 32`, read as a scalar. -/

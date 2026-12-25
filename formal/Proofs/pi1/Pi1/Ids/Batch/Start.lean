@@ -21,7 +21,7 @@ public import Pi1.Rounds.Prob
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Finset
 
 /-- Every limb's variables below `2^62` (the cache's row keys apart from its slot keys). -/
 def LimbsSmall (L : StackLayout) : Prop := ∀ col, ∀ x ∈ L.limbs col, x.2.1 < 2 ^ 62

@@ -3,7 +3,7 @@
 -- `3f48028f`'s `common` lacks. Changes: its two weight lemmas only.
 module
 
-public import Common.RomComm
+public import LeanPcs.Common.RomComm
 
 @[expose] public section
 

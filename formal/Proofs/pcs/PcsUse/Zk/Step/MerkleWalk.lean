@@ -1,14 +1,14 @@
 module
 
 public import PcsUse.Zk.Step.MerkleCoupled
-public import LeanVM.Pcs.Zk.Step.MerkleWalk
+public import LeanPcs.Zk.Step.MerkleWalk
 
 /-!
 # The prover's run beside the Merkle-lazy run of its moves
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleWalk.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/MerkleWalk.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 `Coupled.walk`: the real run of a script against the verifier's program (`runFromH`) and the
 Merkle-lazy run of the script's moves (`driveLazy`) give the same proof, the caches staying
@@ -34,9 +34,9 @@ variable [ZkLayout]
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow)
 open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 

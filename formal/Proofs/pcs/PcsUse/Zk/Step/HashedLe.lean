@@ -2,14 +2,14 @@ module
 
 public import PcsUse.Zk.Step.M1Defs
 public import PcsUse.Zk.Calls
-public import LeanVM.Pcs.Zk.Step.HashedLe
+public import LeanPcs.Zk.Step.HashedLe
 
 /-!
 # The queries of `H` of the logged Merkle-lazy world
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/HashedLe.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/HashedLe.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 `hashed_le_proved`: the logged world makes at most `Q + 2^82` queries of `H`.
 
@@ -35,9 +35,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceBelow grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
@@ -368,7 +368,7 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
     refine cost_bind (a := 1 + 7 * Calls.levelCost lazyCosts)
       (b := 32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))
       (interp_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
+    · refine (Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _ (Calls.verifyWhir_cost (c := lazyCosts) ?_
         (fun _ _ _ ↦ le_rfl) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab

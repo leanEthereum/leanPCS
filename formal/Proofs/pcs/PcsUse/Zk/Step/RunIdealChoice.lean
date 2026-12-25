@@ -3,14 +3,14 @@ module
 public import PcsUse.Zk.Step.RunIdealInv
 public import PcsUse.Zk.Step.RefuseBound
 public import Base.Rpm.Weight
-public import LeanVM.Pcs.Zk.Step.RunIdealChoice
+public import LeanPcs.Zk.Step.RunIdealChoice
 
 /-!
 # The run against the ideal opening: the environment's choice
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealChoice.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealChoice.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 `choice_step_proved`: after the choice of an environment of at most `Q` calls, an event that is
 bounded whenever the choice leaves states of bounded size with the invariant of the simulator
@@ -33,8 +33,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 

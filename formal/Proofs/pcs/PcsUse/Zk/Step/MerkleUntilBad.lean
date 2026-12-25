@@ -6,7 +6,7 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.Coupling
 /-!
 # `H1` and the Merkle-lazy world agree until a bad event
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleUntilBad.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/MerkleUntilBad.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `merkleLazy_untilBad`: `romWorld` and the Merkle-lazy world on the honest table output `true`
@@ -25,8 +25,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 

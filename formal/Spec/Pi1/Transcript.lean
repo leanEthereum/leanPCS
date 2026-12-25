@@ -25,7 +25,7 @@ permutation in the model. The identities the verifier requires are collected (`C
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 
 /-! ## Bytes -/
 

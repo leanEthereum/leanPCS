@@ -42,7 +42,7 @@ own stream) are `none`.
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
 
 /-- **Novel to `B` coefficients** (`ntt::subset_sums` on `2^m` words): `b_k = Σ_(j ⊆ k) a_j`, one variable at a time. -/
 def subsetSums (m : Nat) (a : Array K) : Array K :=

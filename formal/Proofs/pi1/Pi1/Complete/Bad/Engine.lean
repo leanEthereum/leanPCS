@@ -1,10 +1,10 @@
 -- New here: fresh edges of the lazily sampled permutation, for π1's degenerate challenges.
 module
 
-public import LeanVM.Pcs.Complete.ExpReplay
-public import LeanVM.Protocol.Compile.Rom.Encoding
-public import Common.Sponge
-public import Common.QueryCost
+public import LeanPcs.Complete.ExpReplay
+public import LeanPcs.Protocol.Compile.Rom.Encoding
+public import LeanPcs.Common.Sponge
+public import LeanPcs.Common.QueryCost
 
 /-!
 # Fresh edges of the lazily sampled permutation
@@ -25,7 +25,7 @@ and the edge's other end, is unlikely.
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
+open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
 open scoped ENNReal
 
 /-- **A bad set of edges**: the edges older than an edge, its input, its output. -/
@@ -112,7 +112,7 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         exact h0
       · rw [prEvent_map]
         refine le_trans (prEvent_mono _ _ _ fun y hy ↦
-            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.snd)
+            ?_) (prEvent_uniformAvoiding_le LeanPcs.Protocol.Compile.Rom.card_kstate (E.map Prod.snd)
             (by simp only [List.length_map]; exact hE)
           (fun y ↦ B E x y) (hB.1 E x))
         rcases hy with hy | hy
@@ -127,7 +127,7 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         exact h0
       · rw [prEvent_map]
         refine le_trans (prEvent_mono _ _ _ fun x hx ↦
-            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.fst)
+            ?_) (prEvent_uniformAvoiding_le LeanPcs.Protocol.Compile.Rom.card_kstate (E.map Prod.fst)
             (by simp only [List.length_map]; exact hE)
           (fun x ↦ B E x y) (hB.2 E y))
         rcases hx with hx | hx

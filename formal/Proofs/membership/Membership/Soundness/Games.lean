@@ -7,7 +7,7 @@ public import PcsUse.Games
 public import PcsUse.Complete
 public import PcsUse.Sponge
 public import PcsUse.Basic
-public import LeanVM.Pcs.Sound.Calls
+public import LeanPcs.Sound.Calls
 
 /-!
 # The traced experiment as a recorded game
@@ -26,7 +26,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 

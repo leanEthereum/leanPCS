@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Sem` that `pi2-witness-check` evaluates, without
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 namespace Lay
 

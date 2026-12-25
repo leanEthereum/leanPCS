@@ -15,7 +15,7 @@ one it started from. It holds of the writer's operations and is closed under `bi
 
 namespace Pi1.Complete.Glue
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- **The program extends a written stream.** -/
 def Ext {α : Type} (p : WriterM Id α) : Prop :=

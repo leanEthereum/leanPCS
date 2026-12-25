@@ -21,7 +21,7 @@ openings), a setup whose honest words are not extracted, or a challenge in its b
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
 /-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted`:

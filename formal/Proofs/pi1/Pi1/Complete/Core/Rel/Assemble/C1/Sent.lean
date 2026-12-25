@@ -15,7 +15,7 @@ reads (`readCols`, a subset of `sentColumns`).
 
 namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
 
 /-! ## The parts -/
 

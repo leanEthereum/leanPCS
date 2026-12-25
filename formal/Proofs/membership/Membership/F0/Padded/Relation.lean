@@ -27,7 +27,7 @@ used (rows from `11` on), so it is read off `w` itself.
 
 namespace Membership.F0.PaddedCircuit
 
-open Spec.Membership ChiClosed ChiWiring LeanVM.Parameters
+open Spec.Membership ChiClosed ChiWiring Spec.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Completeness.BasicsBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Completeness/Basics.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Completeness/Basics.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   What the completeness witness and the hand-built `SatisfiedBy` witness share: a typed row as a
   raw row, a table's interactions read through its row circuit, and the constraints of the
@@ -44,7 +44,7 @@ The row-generic facts of the tables' rows.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (EnsembleWitness component)

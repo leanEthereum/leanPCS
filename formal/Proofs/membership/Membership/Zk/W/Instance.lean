@@ -21,7 +21,7 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 
 namespace Membership.Zk.W
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (Level0Coins addWords evalWords otherRows)
 open OracleComp OracleSpec

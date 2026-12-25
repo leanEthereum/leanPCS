@@ -16,7 +16,7 @@ is a root of `Z_bad` (`zbAt`).
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Security.Pi1
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Security.Pi1
 
 /-- **The merge hazard's game**: the setup, the adversary given its commitment, then the verifier's prefix before its
 merges over the random permutation, on a 32-byte public input (π2's frames carry 32 bytes; the seed hashes the

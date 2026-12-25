@@ -1,19 +1,19 @@
 module
 
 public import PcsUse.Zk.Transfer
-import LeanVM.Protocol.OpenWithHash
-import LeanVM.Protocol.KeccakHash
-public import LeanVM.Pcs.Zk.Calls
+import LeanPcs.Protocol.OpenWithHash
+import LeanPcs.Protocol.KeccakHash
+public import LeanPcs.Zk.Calls
 
 /-!
 # The calls of leanPCS's honest prover in the layout
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Calls.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Calls.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 Worst-case counts of the permutation calls of the forms with a tree hash of their own
-(`LeanVM.Pcs.Zk.WithHash`), over any oracles whose tree hash costs the blocks of its SHAKE-padded
+(`LeanPcs.Zk.WithHash`), over any oracles whose tree hash costs the blocks of its SHAKE-padded
 message and whose permutation costs one (`HashCost`).
 
 * the pieces: the duplex, a grind, Keccak-256 and SHAKE256-320 over the permutation, a Merkle
@@ -42,9 +42,9 @@ open LeanPcs.Zk.Calls
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceBelow grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
 open OracleComp OracleSpec
 
 section Generic
@@ -195,7 +195,7 @@ namespace LeanPcs.Zk.Masked
 variable [ZkLayout]
 
 open LeanPcs.Zk.Masked.Calls
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
 end LeanPcs.Zk.Masked
 

@@ -16,7 +16,7 @@ tuples: every table's flushes (the verifier's push tuples, as many as the instan
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Spec Spec.Pi1
+open Spec.Field Spec Spec.Pi1
 
 /-- **The bus bound** at a shape. -/
 def busBound (S : Shape) : ℕ :=

@@ -17,7 +17,7 @@ values' novel coefficients at `t` (`mleB_bCoefficients`): **`address_eval`**, **
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
   Pi1.Complete.Core.Rel.Values
 open Base.Novel (novK)
 

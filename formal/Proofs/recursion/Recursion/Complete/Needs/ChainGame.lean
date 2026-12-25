@@ -20,11 +20,11 @@ check (`HitA`): `alwaysR_after0`.
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
 open PcsUse (Always)
 open Security.Frame (recorded)
 open Security.Recursion
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)

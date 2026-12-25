@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Soundness/Bus.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
+-- `lean_vm/LeanPcs/Arithmetization/Soundness/Bus.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
 -- ensemble.
 module
 
@@ -21,7 +21,7 @@ finalizes (`allSends_eq`); the read counts are nonzero (`opRecs_counts_nonzero`)
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

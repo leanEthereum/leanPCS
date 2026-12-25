@@ -24,7 +24,7 @@ bytecode's tuples and the addresses on `V_r`.
 
 namespace Pi1.Stack
 
-open LeanVM.Parameters Spec.Pi1
+open Spec.Field Spec.Pi1
 
 /-- The setup's layout at a shape (`stack_layouts`' setup). -/
 def setupLayout (shape : Shape) : StackLayout := StackLayout.new (setupColumns shape)

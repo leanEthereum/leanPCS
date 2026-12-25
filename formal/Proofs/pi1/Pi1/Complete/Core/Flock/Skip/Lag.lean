@@ -15,7 +15,7 @@ over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`la
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial
 
 /-- A product over `List.range` as a `Finset` product. -/
 theorem list_prod_map_range (f : Nat → E) : ∀ n : Nat, ((List.range n).map f).prod = ∏ j ∈ range n, f j

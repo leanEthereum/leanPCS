@@ -2,8 +2,8 @@
   Lv42.Protocol.ToArkLib.Flock.BlockR1CS
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Protocol/ToArkLib/Flock/BlockR1CS.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Protocol/ToArkLib/Flock/BlockR1CS.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   One block of a rank-one constraint system whose third matrix is the identity: two Boolean
   matrices, with evaluators of their products and of their transposes' products. Candidate for
@@ -12,7 +12,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 public import Mathlib.Algebra.CharP.Defs
 
 /-!
@@ -38,7 +38,7 @@ Generic over the ring; nothing here transcribes a source.
 -/
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
 open CompPoly
 

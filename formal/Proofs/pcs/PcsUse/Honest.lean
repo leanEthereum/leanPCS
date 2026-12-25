@@ -7,16 +7,16 @@ public import PcsUse.Chain
 public import PcsUse.Games
 public import PcsUse.Complete
 public import Spec.Membership.Half
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Base.Field.F64
 public import Spec.Membership.Circuit
 public import Fast.Keccak
 public import Spec.Bytes
 public import Base.Chi.Protocol
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import Spec.Membership.Prover
-public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanPcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
@@ -40,14 +40,14 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import Security.Membership
-public import Common.Probability
-public import LeanVM.Pcs.Complete.ExpTools
+public import LeanPcs.Common.Probability
+public import LeanPcs.Complete.ExpTools
 public import Base.Evm.Words
-public import LeanVM.Pcs.Complete.Deterministic
+public import LeanPcs.Complete.Deterministic
 public import Base.Keccak.Bytes
-public import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Natural
-public import Common.MonadMorphism
+public import LeanPcs.OpenPruned
+public import LeanPcs.Natural
+public import LeanPcs.Common.MonadMorphism
 import Base.Facts
 
 /-!
@@ -69,7 +69,7 @@ namespace PcsUse.Honest
 /-! ## Through a monad morphism -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
@@ -109,7 +109,7 @@ end
 /-! ## The honest frame -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 /-- `pcs_statement` is `40` bytes. -/
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
@@ -152,7 +152,7 @@ end
 /-! ## Runs at a function -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 section Pure
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
 /-- `Id` into `m`. -/
@@ -182,7 +182,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec
+open LeanPcs Spec.Field LeanPcs.Semantics Spec
 /-- A query of a computation with no inverse call: a coin of `n`, or `π x`. -/
 inductive FQuery where
   | coin (n : ℕ)
@@ -309,7 +309,7 @@ end
 /-! ## Embedded computations -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 section Natural
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -345,7 +345,7 @@ end
 /-! ## Staged runs -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 section Stages
 variable {m : Type → Type} [Monad m]
 
@@ -425,7 +425,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 open PcsUse (Always)
 /-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
 theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
@@ -489,7 +489,7 @@ end
 /-! ## Costs and refusals -/
 
 section
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -596,10 +596,10 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf)
 section AlwaysR
@@ -670,7 +670,7 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 /-- A commitment at a valid shape is always `some`. -/
 theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     PcsUse.Always (LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
@@ -694,7 +694,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 /-- `evalAt g` of `pure` is `pure`. -/
 theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalAt g (pure a : FComp α) = pure a := rfl

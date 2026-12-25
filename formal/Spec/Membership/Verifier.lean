@@ -36,7 +36,7 @@ reverts on value, which a pure call never carries.)
 
 namespace Spec.Membership
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5d"

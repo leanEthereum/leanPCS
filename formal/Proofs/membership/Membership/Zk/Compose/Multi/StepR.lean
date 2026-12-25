@@ -18,7 +18,7 @@ public import Membership.Zk.Compose.Multi.HybR
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics Spec.Membership
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 open scoped ENNReal
 

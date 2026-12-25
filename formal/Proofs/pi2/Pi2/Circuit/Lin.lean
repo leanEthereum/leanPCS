@@ -23,7 +23,7 @@ these.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-! ## Linear forms -/
 

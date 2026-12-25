@@ -25,14 +25,14 @@ collision or a fresh bad answer of the transcript.
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace Membership.Completeness
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad born_of_answer born_before prevOf_eq not_bad_of_born)
 

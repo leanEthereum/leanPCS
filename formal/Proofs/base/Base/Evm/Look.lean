@@ -21,7 +21,7 @@ index is compared with the one asked for (`Index.Sound`): the hashes need no pro
 
 namespace Base.Evm
 
-open Spec Spec.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Field
 
 /-! ## Search trees of nodes -/
 

@@ -2,7 +2,7 @@ module
 
 public import Recursion.Complete.Needs.WordsUnique
 public import PcsUse.Stable
-public import LeanVM.Pcs.OpenPruned
+public import LeanPcs.OpenPruned
 
 /-!
 # A tree under a known root is known
@@ -17,15 +17,15 @@ known at a prefix is known there, off fresh answers in `namedBad` (`named_known`
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace Recursion.Complete
 
-open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (FreshBad BadSet answersOf stableBad chunk40)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
-open LeanVM.Protocol.Compile (Word)
+open LeanPcs (PermutationTranscript)
+open LeanPcs.Protocol.Compile (Word)
 
 /-- **A root named at byte `152`** of an earlier message (the `α`-message names `W`'s root there). -/
 def namedBad : BadSet := fun L _ d ↦ ∃ p ∈ L, chunk40 152 p.1 = Compile.Merkle.digestBytes d

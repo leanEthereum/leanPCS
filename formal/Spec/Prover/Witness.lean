@@ -11,15 +11,15 @@ hash map), recording each state stepped from, its bytecode slot and the instruct
 (`runSteps`); then the six opcode tables' rows in one pass over the steps, each read carrying its
 cell's count so far, the counters stepping by `g` in place (`rowsOf`). The address indices and the
 public boundary are the knowledge extractor's too (`lean_vm`,
-`LeanVM/Protocol/Extraction/Fast/Address.lean`, `candidateExecutionTable_eq`).
+`LeanPcs/Protocol/Extraction/Fast/Address.lean`, `candidateExecutionTable_eq`).
 -/
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-open LeanVM.Protocol.Verifier
+open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization
+open LeanPcs.Protocol.Verifier
 
 /-! ## The run -/
 
@@ -35,6 +35,6 @@ structure Rows where
   /-- The bytecode slots' counters, by index. -/
   bc : Array K
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

@@ -16,7 +16,7 @@ computes `Spec.Pi2.subsetSums`' levels by tasks.
 
 namespace Test.Fast
 
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 
 @[expose] public section
 

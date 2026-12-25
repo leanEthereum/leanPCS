@@ -14,7 +14,7 @@ The definitions of `Pi2.Circuit.Flow` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- `f i` for every `i` from `i₀` below `n`, tail-recursively. -/
 def allFrom (f : Nat → Bool) (i n : Nat) : Bool :=

@@ -20,7 +20,7 @@ least `1` past it), the witness's and the algebra's facts, the witness's polynom
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Security.Recursion
 
 /-- **The honest run's stops and degenerate challenges**: a choice in scope, π1's honest run not failing on its own, and

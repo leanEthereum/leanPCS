@@ -15,7 +15,7 @@ draws the same challenges by the same function.
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- The channel after writing `bytes`: appended to the stream, and read. -/
 def KeccakChannel.write (c : KeccakChannel) (bytes : Bytes) : KeccakChannel :=

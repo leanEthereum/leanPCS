@@ -31,12 +31,8 @@ name = "security"
 path = "../../Security"
 
 [[require]]
-name = "common"
-path = "../common"
-
-[[require]]
-name = "lean-vm"
-path = "../lean_vm"
+name = "leanpcs"
+path = "../leanpcs"
 
 # The packages below this one.
 [[require]]

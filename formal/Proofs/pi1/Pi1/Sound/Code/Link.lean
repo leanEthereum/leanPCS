@@ -22,7 +22,7 @@ bytes absorbed, state and verdict on the values required zero) to `runW (prog sh
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Flock Pi1.Rounds
+open Spec Spec.Pi1 Spec.Field Pi1.Flock Pi1.Rounds
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

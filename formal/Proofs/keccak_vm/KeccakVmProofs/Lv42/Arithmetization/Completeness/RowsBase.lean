@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Completeness.RowsBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Completeness/Rows.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Completeness/Rows.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   The row of an instruction executed at a state: the table it belongs to, the raw row, and what
   it sends on the bus as a function of the state, the successor and the read counts.
@@ -29,7 +29,7 @@ component's sends (`Completeness.MessagesBase`'s `rowSends`) off its row circuit
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (component)

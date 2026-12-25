@@ -18,7 +18,7 @@ and its result, each a **pure function of the transcript so far** (the messages 
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- **A chain program**: its rounds, the values each round requires zero (after its message,
 before its challenges), the tail of scalars read after the last challenge and the values it

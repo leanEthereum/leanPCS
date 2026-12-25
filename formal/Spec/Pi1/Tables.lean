@@ -18,7 +18,7 @@ public import Spec.Pi1.Shape
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- π1's commitments (`claims::Commitment`). -/
 inductive Commitment where

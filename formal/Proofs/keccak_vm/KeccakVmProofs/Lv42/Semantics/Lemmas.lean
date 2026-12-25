@@ -2,7 +2,7 @@
   Lv42.Semantics.Lemmas
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Semantics/Lemmas.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM`
+  f0393df4, file lean_vm/LeanPcs/Semantics/Lemmas.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanPcs`
   renamed `Lv42`.
 
   The lemmas about the addressing of `Lv42.Spec.Isa`.
@@ -23,7 +23,7 @@ address (`gLog?_spec`, `gLog?_eq_none_iff`), and reading at the address of index
 
 namespace Lv42.Semantics
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters
 
 @[expose] public section

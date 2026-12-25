@@ -27,7 +27,7 @@ The rounds, as the soundness proof composes them (each a count of bad challenges
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 variable (c : Circuit) (sigma : Nat → Nat) (scalars : Array E) (wP : E[X])
 

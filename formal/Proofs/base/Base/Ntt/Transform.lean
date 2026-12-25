@@ -2,7 +2,7 @@ module
 
 public import Base.Ntt.Basis
 public import Spec.Membership.Half
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.Facts
 
@@ -28,7 +28,7 @@ namespace Base.Ntt
 /-! ## The transform -/
 
 section
-open LeanVM.Parameters Spec.Membership QuotientSecurity Finset
+open Spec.Field Spec.Membership QuotientSecurity Finset
 section Core
 variable {M : Type} [CommRing M] [Algebra K M] [CharP M 2]
 /-- **Stage `k` of the transform on a sequence**, as `layer` computes each entry: in the

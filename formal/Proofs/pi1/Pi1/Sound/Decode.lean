@@ -26,7 +26,7 @@ conversions, given the sizes admissible (`KeccakArith.Admissible`).
 
 namespace Pi1.Sound
 
-open Spec LeanVM.Parameters Security.Pi1
+open Spec Spec.Field Security.Pi1
 open KeccakVm.KeccakIsa (Col kappa memCol blocks stackOrder)
 
 /-- The memory's log-size a shape gives the Keccak VM (at least one: two cells). -/

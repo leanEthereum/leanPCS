@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Soundness/Walk.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), at the Keccak VM's
+-- `lean_vm/LeanPcs/Arithmetization/Soundness/Walk.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), at the Keccak VM's
 -- `run`.
 module
 
@@ -17,7 +17,7 @@ registers, each of whose steps is an edge. The proof is Lv42's, at the Keccak VM
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Semantics KeccakVm
 
 /-- Away from the sentinel, a run takes a step. -/

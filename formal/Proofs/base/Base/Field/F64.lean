@@ -3,7 +3,7 @@
 module
 
 public import CompPoly.Fields.Binary.BF64
-public import Common.FieldBridge
+public import LeanPcs.Common.FieldBridge
 public import Mathlib.Tactic.LinearCombination
 
 @[expose] public section
@@ -20,7 +20,7 @@ word whose bit `i` is the coefficient of `x^i` (Rust's `F64(u64)`), the statemen
   powers of `x`).
 -/
 
-open LeanVM.Parameters
+open Spec.Field
 open CompPoly.Extension Polynomial BinaryField
 
 namespace Primitives

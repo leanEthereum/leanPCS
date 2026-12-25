@@ -15,7 +15,7 @@ with an XOR slot; `Copies`; `Packer`: Horner by windows of 7 bits, the top windo
 
 namespace Spec.Pi2.Compile
 
-open LeanVM.Parameters Spec.Pi2.Layout Builder
+open Spec.Field Spec.Pi2.Layout Builder
 
 /-! ## Constants (`keccak::Constants`) -/
 

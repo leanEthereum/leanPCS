@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Protocol/LeanIsa/Relation.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble
+-- `lean_vm/LeanPcs/Protocol/LeanIsa/Relation.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble
 -- and instance.
 module
 
@@ -18,9 +18,9 @@ columns are (`countsNonzero_iff`).
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanVM.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
+open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
     mem_toM3_count_iff)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)

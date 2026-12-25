@@ -15,7 +15,7 @@ required. The stream's reads and the challenges are in `Reads.lean`; the roots a
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 
 variable {env : Env} {w : Val}
 

@@ -23,9 +23,9 @@ running claim, which it does not track.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile
 
 /-! ## Ring switching -/
 
@@ -171,7 +171,7 @@ def foldRoundsA (k : Nat) (w p : Array E) : Script (Array E × Array E) :=
 polynomial, a grind, the queries and the tail sumcheck; on another the next level's commitment to
 the folded polynomial, the out-of-domain point and value, a grind, the queries and `λ`, the
 openings, and the claims glued into the weight. -/
-def levelsA : Nat → List Whir.Level → Array E → Array E → Script Unit
+def levelsA : Nat → List Spec.Whir.Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, level :: rest, w, p => do
     let (w, p) ← foldRoundsA level.fold w p
@@ -180,7 +180,7 @@ def levelsA : Nat → List Whir.Level → Array E → Array E → Script Unit
     match rest with
     | [] => do
       Script.sendList p.toList
-      Script.grindBits Whir.queryGrindingBits
+      Script.grindBits Spec.Whir.queryGrindingBits
       let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       (foldRoundsA mu w p).bind fun _ ↦ .ret ()
@@ -189,7 +189,7 @@ def levelsA : Nat → List Whir.Level → Array E → Array E → Script Unit
       let z ← Script.sampleN mu
       let e := eqTable z
       Script.sendE (dotA p e)
-      Script.grindBits Whir.queryGrindingBits
+      Script.grindBits Spec.Whir.queryGrindingBits
       let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
@@ -202,10 +202,10 @@ the claims. -/
 def openingFast (μ R : Nat) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
   let c ← Script.sampleE
   let scales := powers c claims.length
-  match Whir.ladder μ R with
+  match Spec.Whir.ladder μ R with
   | none => return ()
   | some config => levelsA μ config (basisTableA μ scales claims) (stackTableA μ stack)
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

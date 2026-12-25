@@ -25,9 +25,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow)
 open LeanPcs.Prover
 open LeanPcs.Natural (oodPointWith_natural claimSeedWith_natural arrayMapM_natural absorb_natural
   squeeze_natural absorbNonce_natural findNonceBelow_natural)

@@ -1,12 +1,12 @@
 module
 
 public import PcsUse.Zk.Layout
-public import LeanVM.Pcs.Zk.WithHash
+public import LeanPcs.Zk.WithHash
 
 /-!
 # The honest prover in the layout with a tree hash of its own
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/WithHash.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/WithHash.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The plain
 prover and verifier with a tree hash `H` of their own (`LeanPcs.Prover.commitH`, `proveH`,
 `LeanPcs.verifyFoldsH`, …) do not read the layout and are the vendored file's.
@@ -26,9 +26,9 @@ namespace LeanPcs.Zk.Masked
 
 open LeanPcs.Prover
 open LeanPcs.Natural (oodPointWith_natural)
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (grindTries)
 
 variable [ZkLayout]
 
@@ -59,7 +59,7 @@ def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 

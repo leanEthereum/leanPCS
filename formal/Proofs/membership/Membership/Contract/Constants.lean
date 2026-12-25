@@ -16,7 +16,7 @@ scale.
 
 namespace Membership.Contract.Program
 
-open Spec Spec.Membership LeanVM.Parameters
+open Spec Spec.Membership Spec.Field
 
 /-- `gamma1 (2^23)` is the program's constant `gammaK`. -/
 theorem gamma_eq : gamma1 (2 ^ 23) = gammaK := by decide +kernel

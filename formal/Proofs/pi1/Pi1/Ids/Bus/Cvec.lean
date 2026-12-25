@@ -14,7 +14,7 @@ import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
 public import Std.Data.String.ToNat
 public import Pi1.Ids.Eval.Tables
-public import LeanVM.ToMathlib.List
+public import LeanPcs.ToMathlib.List
 
 @[expose] public section
 
@@ -32,7 +32,7 @@ Where every entry of every row's constraint vector (`cvecOf`) vanishes on the co
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## The polynomials at the domain's points -/
 
@@ -549,7 +549,7 @@ theorem constraintsVanish_of (hR : RowConstraints D.shape (publicWords s.1) c) :
     change C.eval ((instK D hp s).row (stackK D hp s c) ⟨4 + 3, hj⟩ x) = 0
     rw [hrow]
     have hl := List.isEmpty_iff.mp (Lv42.Protocol.LeanIsa.base_lookups 4)
-    exact (LeanVM.Protocol.toM3_constraints_iff (Lv42.Protocol.LeanIsa.baseComponent 4)
+    exact (LeanPcs.Protocol.toM3_constraints_iff (Lv42.Protocol.LeanIsa.baseComponent 4)
       Lv42.Arithmetization.channelSep Lv42.Arithmetization.channelDir Lv42.Protocol.LeanIsa.counted hl row
       (fun _ _ ↦ #[])).mpr (jump_constraintsHold_row row _ h1 h2) C hC
   · exact absurd hC List.not_mem_nil

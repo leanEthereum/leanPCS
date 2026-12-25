@@ -25,9 +25,9 @@ was compiled: `Spec.Field`'s definitions and instances, compiled with `K.mul`, a
 `FieldCopy.lean`, which a module that computes in the fields imports.
 -/
 
-namespace LeanVM.Fast.Field
+namespace Fast.Field
 
-open LeanVM.Parameters
+open Spec.Field
 
 @[expose] public section
 
@@ -389,5 +389,5 @@ theorem mulFrom_eq (a b : UInt64) (p : UInt64 × UInt64)
 
 end
 
-end LeanVM.Fast.Field
+end Fast.Field
 

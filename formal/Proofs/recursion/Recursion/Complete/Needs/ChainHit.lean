@@ -25,10 +25,10 @@ starts with does (`leafB` at that state's birth).
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
 open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
 

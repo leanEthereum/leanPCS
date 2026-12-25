@@ -2,8 +2,8 @@
 module
 
 public import Security.Pi1
-public import LeanVM.Parameters.Field
-public import LeanVM.ToMathlib.List
+public import LeanPcs.Field
+public import LeanPcs.ToMathlib.List
 
 /-!
 # Facts on the statement's π1 definitions
@@ -30,7 +30,7 @@ that both reach them without importing each other:
 
 namespace Pi1
 
-open LeanVM.Parameters Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec.Pi1 Spec.Pi1.Prover
 
 /-! ## The ceiling logarithm -/
 

@@ -23,7 +23,7 @@ public import PcsUse.Sponge
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Security.Recursion
 
 /-- **What π1-rec4's honest prover gives the recursion.** -/

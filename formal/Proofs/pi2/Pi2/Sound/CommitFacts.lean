@@ -28,8 +28,8 @@ What the record of leanPCS's honest commitment (`LeanPcs.Prover.commit`) gives (
 
 namespace Pi2.Sound
 
-open Spec LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile (Word)
+open Spec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile (Word)
 open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanPcs (pcsKit)
@@ -259,10 +259,10 @@ theorem always_recorded_absorbAll_steps :
       simp [LeanPcs.commitQueries]
     have hfirst : FwdIn T (Common.absorb s B, pcsKit.state a) := by
       refine List.mem_map.mpr ⟨_, hT _ (by rw [hcq]; exact List.mem_cons_self), ?_⟩
-      simp [LeanVM.RpmVcv.SpongeKit.entryTo, LeanVM.RpmVcv.mapQ]
+      simp [LeanPcs.RpmVcv.SpongeKit.entryTo, LeanPcs.RpmVcv.mapQ]
     rw [hcq, List.map_cons, List.mem_cons] at he
     rcases he with rfl | he
-    · exact ⟨pre0, B, ⟨bs, by simp⟩, s, hrun, by simp [LeanVM.RpmVcv.SpongeKit.entryTo, LeanVM.RpmVcv.mapQ]⟩
+    · exact ⟨pre0, B, ⟨bs, by simp⟩, s, hrun, by simp [LeanPcs.RpmVcv.SpongeKit.entryTo, LeanPcs.RpmVcv.mapQ]⟩
     · obtain ⟨pre, B', hpre, s0, hr, hq⟩ := hp T (fun e' he' ↦ hT e' (by rw [hcq]; exact List.mem_cons_of_mem _ he'))
         (runIn_snoc hrun hfirst) e he
       exact ⟨pre, B', by simpa using hpre, s0, hr, hq⟩
@@ -271,7 +271,7 @@ theorem always_recorded_absorbAll_steps :
 theorem always_recorded_pcsHash_steps (x : Bytes) :
     Always (recorded (LeanPcs.pcsHashWith Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x) (LeanPcs.commitQueries p.2) := by
-  rw [LeanPcs.pcsHashWith_eq_kit, LeanVM.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
+  rw [LeanPcs.pcsHashWith_eq_kit, LeanPcs.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
       PcsUse.recorded_map]
   refine PcsUse.always_map (PcsUse.always_map ((always_recorded_absorbAll_steps _ _ []).mono fun p hp e he ↦ ?_))
   obtain ⟨pre, B, hpre, s0, hr, hq⟩ := hp _ (fun _ h ↦ h) (RunIn.nil _) e he
@@ -388,14 +388,14 @@ theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_buildTreeM_answers _ _)
       (always_recorded_buildTreeM_steps _ _)) fun p hp ↦ ?_
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_oodPoint_answers shape p.1.root)
-      (always_recorded_oodPoint_steps (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)
-        (LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
+      (always_recorded_oodPoint_steps (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir)
+        (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray) shape p.1.root)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     intro cm hcm
     simp only [Option.some.injEq] at hcm
     subst hcm
-    have htree : treeOf shape words = some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-        LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray) := by
+    have htree : treeOf shape words = some (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir,
+        LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray) := by
       simp [treeOf, hl]
     refine ⟨fun A hA ↦ ?_, _, _, htree, ?_⟩
     · simp only [List.append_nil] at hA
@@ -612,7 +612,7 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
       obtain ⟨hr, hv⟩ := hfr
       have := hv.2.1
       have := hv.2.2.2
-      simp only [LeanVM.Protocol.Verifier.levelHeight, hr]
+      simp only [LeanPcs.Protocol.Verifier.levelHeight, hr]
       unfold LeanPcs.maxVariables at *
       omega
     · cases hl

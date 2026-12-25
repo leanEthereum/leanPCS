@@ -23,7 +23,7 @@ public import Pi2.Sound.ChainDefs
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup instanceAt)
 

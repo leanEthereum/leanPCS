@@ -1,14 +1,14 @@
 module
 
 public import PcsUse.Zk.Step.FreshOod
-public import LeanVM.Pcs.Zk.Step.FreshRoot
+public import LeanPcs.Zk.Step.FreshRoot
 
 /-!
 # The root of a planted tree is a fresh answer of `H`
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/FreshRoot.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/FreshRoot.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 A planted tree (`plantLevels`) draws uniform leaf digests and hashes the nodes above them through
 the random oracle `H`. Its root is a fresh uniform answer of `H`, written last in the cache,
@@ -36,8 +36,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

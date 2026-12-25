@@ -24,10 +24,10 @@ the witness under it is the honest one (`wAt_eq`). Born inside the record, it be
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
 open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
@@ -99,7 +99,7 @@ include hc h16 h36 hv
 theorem wAt_of_born {s0 reads : Bytes} {wc : LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
     (h0 : s0.length = 32) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
     (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
-    wAt (Security.Recursion.circuitAt d c1) (LeanVM.RpmVcv.lookupEval (LeanPcs.pcsEvaluations (T.take k))) wc.root =
+    wAt (Security.Recursion.circuitAt d c1) (LeanPcs.RpmVcv.lookupEval (LeanPcs.pcsEvaluations (T.take k))) wc.root =
       w := by
   have hR := not_rBad hf
   have hS := not_stable hf

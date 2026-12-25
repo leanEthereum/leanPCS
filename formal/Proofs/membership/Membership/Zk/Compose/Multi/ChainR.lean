@@ -19,7 +19,7 @@ public import Membership.Zk.Compose.Multi.StepR
 
 namespace Membership.Zk.Compose.Multi
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 
 /-! ## Calls -/

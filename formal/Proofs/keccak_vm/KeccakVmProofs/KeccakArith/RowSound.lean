@@ -7,7 +7,7 @@ public import KeccakVmProofs.KeccakArith.Sha3Table
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Flat (component)
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 
@@ -79,7 +79,7 @@ theorem lane_add (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
 section Stack
 
 variable (F : KeccakFlockSpec) (prog : KeccakVm.Program) (s : Lv42.Protocol.LeanIsa.Sizes)
-  (q : LeanVM.Protocol.Column (KeccakIsa.keccakIsaμ prog s))
+  (q : LeanPcs.Protocol.Column (KeccakIsa.keccakIsaμ prog s))
 
 /-- Row `t` of the `SHA3` table, read off the stack. -/
 abbrev stackCells (t : Fin (2 ^ s.τ 5)) : Fin 86 → K :=
@@ -128,7 +128,7 @@ theorem sha3Relation_stackRow (h : KeccakAux F prog s q) (t : Fin (2 ^ s.τ 5)) 
     rw [laneState_getElem _ _ hl, stackRow_outLane _ _ _ _ _ hl, (hcopy t ht ⟨l, hl⟩).2]
     simp [kBlockState]
   have hin : (laneState (stackRow prog s q t).inLane).setIfInBounds endLane
-      (LeanVM.Semantics.Keccak.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
+      (LeanPcs.Semantics.Keccak.lane (laneState (stackRow prog s q t).inLane) endLane ^^^ endBit) =
         kBlockState (flockColumn prog s q) t F.inSlot := by
     apply Vector.ext
     intro l hl

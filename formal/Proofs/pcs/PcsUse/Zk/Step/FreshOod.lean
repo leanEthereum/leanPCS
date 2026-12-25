@@ -1,19 +1,19 @@
 module
 
 public import PcsUse.Zk.Step.LazyRun
-public import Common.Keccak
-public import Common.TwoHash.Indiff.Support
-public import LeanVM.Pcs.Zk.Step.Fresh
+public import LeanPcs.Common.Keccak
+public import LeanPcs.Common.TwoHash.Indiff.Support
+public import LeanPcs.Zk.Step.Fresh
 public import PcsUse.Zk.Calls
-public import LeanVM.Protocol.Compile.Rom.Encoding
-public import LeanVM.Pcs.Zk.Step.FreshOod
+public import LeanPcs.Protocol.Compile.Rom.Encoding
+public import LeanPcs.Zk.Step.FreshOod
 
 /-!
 # The out-of-domain point of a root, in the random-oracle model
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/FreshOod.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/FreshOod.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 Each coordinate of the out-of-domain point of a root is one call of `π`, at a state that holds
 the root and the coordinate's index in one Keccak-padded block absorbed from the zero state
@@ -41,8 +41,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 

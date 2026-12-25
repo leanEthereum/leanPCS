@@ -42,8 +42,8 @@ the proof.
 
 namespace LeanPcs
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 
 /-! ## The public shape -/
 
@@ -68,7 +68,7 @@ structure Shape where
   deriving DecidableEq, Repr
 
 /-- `2^(ℓ_0)`, the number of lanes of level `0`. -/
-def Shape.lanes (_ : Shape) : Nat := 2 ^ Whir.initialFold
+def Shape.lanes (_ : Shape) : Nat := 2 ^ Spec.Whir.initialFold
 
 /-- **A valid shape**: `16 ≤ n ≤ 32` and `1 ≤ ν_0 ≤ 4`. -/
 def Shape.Valid (shape : Shape) : Prop :=
@@ -98,17 +98,17 @@ reduction give. -/
 def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
   | 0, _, _, _, _ => []
   | fuel + 1, remaining, prevFold, prevRate, reduction =>
-    if remaining ≤ Whir.residualMaxLog then []
+    if remaining ≤ Spec.Whir.residualMaxLog then []
     else
       let rate := prevRate + prevFold - reduction
       let fold := min subsequentFold remaining
-      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Whir.subsequentReduction
+      (fold, rate) :: levelsFrom fuel (remaining - fold) fold rate Spec.Whir.subsequentReduction
 
 /-- **leanPCS's ladder geometry**, a pair (fold, rate exponent) per level, for `2^n` words at the
 rate exponent `logInvRate`. -/
 def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
-  (Whir.initialFold, logInvRate) ::
-    levelsFrom n (n - Whir.initialFold) Whir.initialFold logInvRate initialReduction
+  (Spec.Whir.initialFold, logInvRate) ::
+    levelsFrom n (n - Spec.Whir.initialFold) Spec.Whir.initialFold logInvRate initialReduction
 
 /-! ## The query counts and the levels -/
 
@@ -155,7 +155,7 @@ def foldGrindingTable : List (List (List Nat)) := [
 /-- One level of the opening: a level of leanVM's opening, and its fold grind. -/
 structure Level where
   /-- `ℓ_i`, `ν_i` and `ω_i`: the fold rounds, the rate exponent and the queries. -/
-  whir : Whir.Level
+  whir : Spec.Whir.Level
   /-- The bits of the proof of work before each of its fold challenges. -/
   foldGrindingBits : Nat
   deriving DecidableEq
@@ -384,7 +384,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
     | [] => do
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu)
-      VerifierProgram.grindProofOfWork Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
@@ -402,7 +402,7 @@ def whirLevels (logN laneFolds : Nat) (evaluateBasis : List E → E) :
       VerifierProgram.readCommitment (levelHeight mu next) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
-      VerifierProgram.grindProofOfWork Whir.queryGrindingBits
+      VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits
       let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length

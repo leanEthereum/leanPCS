@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Soundness.RowsBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Soundness/Rows.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Soundness/Rows.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   What an arbitrary row of each of the six opcode tables sends, in the shape every table shares,
   and what the table's soundness makes of it: under the guarantees of its pulls, the row is a step
@@ -54,7 +54,7 @@ guarantees of a row are those of its memory and bytecode pulls.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 open Air.Flat (Component)
 open Lv42.Flat (component)

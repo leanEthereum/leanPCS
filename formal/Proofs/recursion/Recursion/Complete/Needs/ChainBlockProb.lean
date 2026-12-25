@@ -17,11 +17,11 @@ polynomial not zero by `WitnessNonzero`), a hit a capacity collision or a fresh 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind mergeE)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)

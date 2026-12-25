@@ -13,19 +13,19 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace LeanPcs.Protocol.Compile
 
-open LeanVM.Parameters
+open _root_.Spec.Field
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
 `2^height` positions. -/
 abbrev Word : Type := Nat → List K
 
-end LeanVM.Protocol.Compile
+end LeanPcs.Protocol.Compile
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where
@@ -116,6 +116,6 @@ def sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     (Script.sendList (wire mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
       (sumcheckBy round fold modes (fold st c)).bind fun r ↦ .ret (c :: r.1, r.2)
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

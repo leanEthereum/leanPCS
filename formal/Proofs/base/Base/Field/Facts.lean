@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -9,14 +9,14 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 # Facts on the fields `K` and `E`
 
 The characteristic-2 identities, `ofK` through finite sums and products and a lane's xor, each stated once for every
-package. `ofK_zero`, `ofK_one`, `ofK_add`, `ofK_mul`, `ofK_pow` are leanVM's (`LeanVM.Parameters.Field`).
+package. `ofK_zero`, `ofK_one`, `ofK_add`, `ofK_mul`, `ofK_pow` are leanVM's (`Spec.Field.Field`).
 -/
 
 @[expose] public section
 
 namespace Base
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- `2 = 0` in `E`. -/
 theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero

@@ -3,7 +3,7 @@ module
 
 public import Pi1.Rounds.Rbr
 public import Pi1.Rounds.Flock
-public import LeanVM.Protocol.Field
+public import LeanPcs.Protocol.Field
 
 @[expose] public section
 
@@ -16,7 +16,7 @@ at `p`; `twist p k`, the point's coordinates squared `k` times (`φ^k(p)`); `bit
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters LeanVM.Semantics KeccakVmProofs.UniStatement Pi1.Rounds
+open Spec.Field LeanPcs.Semantics KeccakVmProofs.UniStatement Pi1.Rounds
 open scoped ENNReal
 
 /-! ## The extension, the twists, the bits -/
@@ -28,7 +28,7 @@ def cubeEq (p : List E) (n x : ℕ) : E :=
 
 /-- **The multilinear extension over `E`** of a column of `K` at a point (low coordinate first):
 `Σ_x eq(p, x) q(x)`. -/
-noncomputable def mleE {n : ℕ} (q : LeanVM.Protocol.Column n) (p : List E) : E :=
+noncomputable def mleE {n : ℕ} (q : LeanPcs.Protocol.Column n) (p : List E) : E :=
   ∑ x : Fin (2 ^ n), cubeEq p n x.val * ofK (q.values.get x)
 
 /-- A point's coordinates squared `k` times (`twistedPoints`' `k`-th twist): `φ^k(p)`. -/

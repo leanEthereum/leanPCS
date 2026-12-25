@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Piop.Block
-public import LeanVM.Pcs.Natural
+public import LeanPcs.Natural
 public import PcsUse.Basic
 
 /-!
@@ -19,7 +19,7 @@ commutes with each of the verifier's steps: the reads (`take`, `nextScalar`, …
 
 namespace Recursion.Natural
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics Pi2.Piop
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Pi2.Piop
 
 section Morphism
 

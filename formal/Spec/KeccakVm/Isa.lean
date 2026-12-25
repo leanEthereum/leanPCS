@@ -28,7 +28,7 @@ The bytecode encoding (`entry`, `encodeSlots`) is the setup table's: sixteen `K`
 
 namespace Spec.KeccakVm
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- `g^i` in `K`. -/
 def gk (i : Nat) : K := g ^ i

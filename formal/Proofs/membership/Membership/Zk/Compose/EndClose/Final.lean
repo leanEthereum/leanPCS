@@ -23,7 +23,7 @@ of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degener
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (lazyImpl natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom)
 open Membership.Zk.W (wZkLayout)

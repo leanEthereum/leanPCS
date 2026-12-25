@@ -18,7 +18,7 @@ public import Pi1.Sound.Code.Rounds
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Security.Pi1
 
 /-- **Round `0`'s chunk names `C1`'s commitment as the extractor reads it** (`c1Commitment`). -/
 theorem chunk0_commitment (shape : Shape) (hh : shape.heights.length = 6) (stream : Bytes) :

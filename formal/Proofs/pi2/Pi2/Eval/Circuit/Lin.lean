@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.Lin` that `pi2-witness-check` evaluates, without
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A linear form over values**: a constant plus `Σ coefficient · word(value)`. -/
 structure LinForm where

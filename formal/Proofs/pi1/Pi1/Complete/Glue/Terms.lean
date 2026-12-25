@@ -39,7 +39,7 @@ aligned block or three of that commitment's layout (`ColBlocks`), its point of a
 
 namespace Pi1.Complete.Glue
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
   Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-- **The honest relations' column terms are placed**: at a reference shape's sizes, each column term (not a slot) of

@@ -22,7 +22,7 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-! ## `eqTable` is `eq_kernel` -/
 

@@ -25,7 +25,7 @@ memory and bytecode sizes equal, `C1`'s shape valid, the sizes of at most `31` v
 
 namespace Pi1.Complete.Bad
 
-open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The row counts -/

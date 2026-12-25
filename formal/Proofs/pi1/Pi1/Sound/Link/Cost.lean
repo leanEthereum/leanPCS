@@ -18,7 +18,7 @@ observationally the chain program, makes the program's calls (`calls_of_obsEq`).
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Security.Frame (recorded)
 
@@ -53,7 +53,7 @@ theorem calls_bind_always {α β : Type} :
 /-! ## Keccak-256 -/
 
 theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
-    Calls (LeanVM.Protocol.KeccakHash.absorbWith Rpm.queryPermutation n s d) (n + 1)
+    Calls (LeanPcs.Protocol.KeccakHash.absorbWith Rpm.queryPermutation n s d) (n + 1)
   | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
   | n + 1, s, d => by
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]

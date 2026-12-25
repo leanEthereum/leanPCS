@@ -20,7 +20,7 @@ digits that never carry (at most eight pairs of bits meet in one): `clN`'s bits 
 
 namespace Test.Fast
 
-open LeanVM.Parameters
+open Spec.Field
 
 @[expose] public section
 
@@ -93,7 +93,7 @@ theorem ite_mul_pow (c : Bool) (b s : Nat) :
 
 /-! ## The carry-less product on naturals -/
 
-open LeanVM.Fast.Field
+open Fast.Field
 
 /-- `a`'s low `n` bits times `b`, carry-less: bit `0` of `a` adds `b`, then `a` moves right and `b` left. -/
 def clN : Nat → Nat → Nat → Nat

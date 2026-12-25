@@ -2,9 +2,9 @@ module
 
 public import PcsUse.Multi
 public import PcsUse.Sponge
-public import LeanVM.Pcs.Complete.Theorem
-public import LeanVM.Pcs.Zk.Alg.Layout
-public import LeanVM.Pcs.Zk.Alg.Count
+public import LeanPcs.Complete.Theorem
+public import LeanPcs.Zk.Alg.Layout
+public import LeanPcs.Zk.Alg.Count
 
 /-!
 # Honest openings in a protocol's run
@@ -46,7 +46,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
@@ -166,7 +166,7 @@ theorem completenessExperiment_adversaryD :
 theorem verifyFolds_honest (g : KeccakState → KeccakState) {sh : LeanPcs.Shape} (hs : sh.Valid)
     (words : Vector K (2 ^ sh.n)) {c : LeanPcs.Prover.Committed sh}
     (hc : LeanPcs.Prover.commit (M := Id) g sh words = some c) (pt : Vector E sh.n) {pf}
-    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt LeanVM.Prover.grindTries).1 = some pf) :
+    (hp : (LeanPcs.Complete.proveLog (M := Id) g c pt LeanPcs.WhirProver.grindTries).1 = some pf) :
     (LeanPcs.verifyFoldsWith (M := Id) g sh c.commitment (c.claimAt pt) pf).isSome = true := by
   have hprove : LeanPcs.Prover.prove (M := Id) g c pt = some pf := by
     rw [← LeanPcs.Complete.fst_proveLog]
@@ -212,7 +212,7 @@ theorem honestOpeningD_le (hv : Always pre fun b ↦ (shape b).Valid) {Qpre Qmid
   simp only [bind_map_left]
   refine lazy_bind_le _ _ _ _ _ _ fun r4 hr4 ↦ ?_
   obtain ⟨hx4, hl4⟩ := ext_of_support (qc_simulate (LeanPcs.Complete.qc_proveLog c r3.1.2
-    (by norm_num [LeanVM.Prover.grindTries]))) _ (by omega) r4 hr4
+    (by norm_num [LeanPcs.WhirProver.grindTries]))) _ (by omega) r4 hr4
   rcases hpf : r4.1.1 with _ | pf
   · refine (prEvent_le_one _).trans (le_of_eq ?_)
     simp [hvb, LeanPcs.Complete.toOracleComp_free_pure]
@@ -329,7 +329,7 @@ end Opening
 
 section SZ
 
-open LeanPcs.ZkAlg LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
+open LeanPcs.ZkAlg LeanPcs.Protocol.Whir LeanPcs.Protocol.Verifier
 
 /-- The words' extension at a point is that of their table on the cube. -/
 theorem multilinearEval_eq_mleK {n : ℕ} (W : Vector K (2 ^ n)) (p : Fin n → E) :
@@ -414,8 +414,8 @@ theorem prEvent_uniformPoint_le (n k : ℕ) (P : Vector E n → Prop)
 /-- **Two different tables agree at a uniform point** with probability at most `n / |E|`. -/
 theorem prEvent_uniformPoint_eq_le {n : ℕ} {W W' : Vector K (2 ^ n)} (hW : W ≠ W') :
     Pr{let z ← (uniformPoint n).toProbComp}[
-        LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) z.toList =
-          LeanVM.Protocol.Verifier.multilinearEval (W'.toList.map ofK) z.toList] ≤
+        LeanPcs.Protocol.Verifier.multilinearEval (W.toList.map ofK) z.toList =
+          LeanPcs.Protocol.Verifier.multilinearEval (W'.toList.map ofK) z.toList] ≤
       (n : ℝ≥0∞) / Fintype.card E :=
   prEvent_uniformPoint_le n n _ (by convert card_multilinearEval_eq_le hW using 4; rw [Vector.toList_ofFn])
 
@@ -502,7 +502,7 @@ def committedGame : Rpm.Comp (β × Option (LeanPcs.Prover.Committed shape) × �
 
 /-- The claim of the words at a point. -/
 def claimOf (b : β) (z : Vector E shape.n) : LeanPcs.PcsClaim shape.n :=
-  ⟨z, LeanVM.Protocol.Verifier.multilinearEval ((words b).toList.map ofK) z.toList⟩
+  ⟨z, LeanPcs.Protocol.Verifier.multilinearEval ((words b).toList.map ofK) z.toList⟩
 
 /-- After the game: a uniform point, the honest opening there, the verifier. -/
 noncomputable def checkOpening (q : β × Option (LeanPcs.Prover.Committed shape) × α) :
@@ -705,7 +705,7 @@ theorem prove_cost (c : LeanPcs.Prover.Committed shape) (z : Vector E shape.n) :
       (2 ^ 60) := by
   rw [← LeanPcs.Complete.fst_proveLog, LeanPcs.queryCostAtMost_map,
     Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.Complete.toOracleComp_proveLog]
-  exact qc_simulate (LeanPcs.Complete.qc_proveLog _ _ (by norm_num [LeanVM.Prover.grindTries]))
+  exact qc_simulate (LeanPcs.Complete.qc_proveLog _ _ (by norm_num [LeanPcs.WhirProver.grindTries]))
 
 /-- **The extraction adversary's calls**: `pre`'s, the commitment's, `cont`'s and the opening's. -/
 theorem honestAdversary_callsAtMost {Qpre Qcont : ℕ}

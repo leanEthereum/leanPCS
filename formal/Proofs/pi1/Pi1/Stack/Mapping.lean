@@ -28,7 +28,7 @@ values in `KeccakVm.keccakIsaInstance`'s layout. The map:
 
 namespace Pi1.Stack
 
-open LeanVM.Parameters
+open Spec.Field
 open KeccakVm.KeccakIsa (Col blocks stackOrder kappa keccakIsaμ blockOf size_blockOf blocks_fits)
 open Lv42.Protocol.LeanIsa (Sizes)
 
@@ -104,7 +104,7 @@ def kvColumn : (c : Col) → Vector K (2 ^ kappa prog s c)
 
 /-- **The Keccak VM's stack a `C1` stack carries**: every column of `keccakIsaInstance` (`stackOrder`, largest first),
 each read off `C1` (`kvColumn`), stacked as `KeccakIsa.layout` places it (`Blocks.stackColumn`). -/
-def kvStack : LeanVM.Protocol.Column (keccakIsaμ prog s) :=
+def kvStack : LeanPcs.Protocol.Column (keccakIsaμ prog s) :=
   (blocks prog s).stackColumn (fun b ↦ kvColumn prog s shape stack (stackOrder prog s)[b]) (keccakIsaμ prog s)
 
 /-! ## Reading the stack back -/

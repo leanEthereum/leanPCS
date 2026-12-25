@@ -1,13 +1,13 @@
 module
 
 public import Spec.Pi2.Verifier
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Base.Heap.Cantor
 
 /-!
 # π2's PIOP: the points and the digits
 
-The PIOP's polynomials live over `E` (`LeanVM.Parameters.E`, `Spec.Field`), a field of characteristic two
+The PIOP's polynomials live over `E` (`Spec.Field.E`, `Spec.Field`), a field of characteristic two
 (`Common.FieldLaws`). Position `i` is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`,
 `crates/membership/quotient/src/domain.rs`).
 
@@ -22,7 +22,7 @@ The PIOP's polynomials live over `E` (`LeanVM.Parameters.E`, `Spec.Field`), a fi
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 open QuotientSecurity (CantorBasis)
 
 local notation "sq" => QuotientSecurity.sq

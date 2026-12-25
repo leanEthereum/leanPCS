@@ -5,14 +5,14 @@ public import PcsUse.Zk.Instance
 public import Membership.Zk.W.Basic
 public import PcsUse.Zk.AlgInterface
 import Base.Field.Facts
-import LeanVM.Pcs.Zk.FirstMessage
-import LeanVM.Pcs.Zk.Alg.Bad
-import LeanVM.Pcs.Zk.Alg.Cancel
+import LeanPcs.Zk.FirstMessage
+import LeanPcs.Zk.Alg.Bad
+import LeanPcs.Zk.Alg.Cancel
 
 /-!
 # `W`'s masks set the out-of-domain value and the first round message
 
-As vendored `LeanVM/Pcs/Zk/Alg/Bad.lean` (`exists_masks_oodValue`) and `FirstMessage.lean`
+As vendored `LeanPcs/Pcs/Zk/Alg/Bad.lean` (`exists_masks_oodValue`) and `FirstMessage.lean`
 (`exists_masks_firstCoeff`), with the masks on the first `2^12` cells of the halves `h = 0` of
 lane `0` (a data lane) and lane `1` (the partner lane of group `0`, in `D`), where `W`'s pruned
 layout has masks: stage 3 alone sets the out-of-domain answer, and the two lanes set the first
@@ -23,9 +23,9 @@ round message's constant coefficient while keeping it.
 
 namespace Membership.Zk.W
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
-open LeanVM.Prover (prodRound)
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open LeanPcs.WhirProver (prodRound)
 
 variable {e : ℕ}
 

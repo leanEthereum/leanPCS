@@ -14,7 +14,7 @@ The definitions of `Pi2.Sound.Rel` that `pi2-witness-check` evaluates, without t
 
 namespace Pi2.Sound
 
-open LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open Spec.Field Spec.Pi2 Pi2.Piop
 
 variable (c : Circuit)
 

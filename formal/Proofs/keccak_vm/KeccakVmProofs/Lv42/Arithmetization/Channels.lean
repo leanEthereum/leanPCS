@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Channels
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Channels.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`. Changed: the bytecode pull's guarantee is `EntryOk` (an opcode-`g^5` entry, the
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Channels.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`. Changed: the bytecode pull's guarantee is `EntryOk` (an opcode-`g^5` entry, the
   hash instruction's, is well formed without decoding).
 
   The three bus interactions of leanISA as six Clean channels, the image a channel guarantee is
@@ -12,7 +12,7 @@
 
 module
 
-public import LeanVM.Parameters.CleanField
+public import LeanPcs.CleanField
 public import KeccakVmProofs.Lv42.Semantics.Lemmas
 public import KeccakVmProofs.Lv42.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
@@ -142,7 +142,7 @@ end Lv42.Semantics
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## Messages -/

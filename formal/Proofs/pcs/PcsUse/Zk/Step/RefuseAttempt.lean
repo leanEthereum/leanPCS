@@ -2,14 +2,14 @@ module
 
 public import PcsUse.Zk.Step.RefuseHead
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Shapes
+public import LeanPcs.Zk.Shapes
 
 /-!
 # The first attempt of the commitment is refused rarely
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseAttempt.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RefuseAttempt.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 The commitment stage reads as the environment's choice and the two masks (`lazyPre`, at most
 `Q` calls of the permutation) followed by the attempts (`lazyPost`). Every attempt refused needs
@@ -31,8 +31,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

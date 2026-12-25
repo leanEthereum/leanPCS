@@ -21,7 +21,7 @@ public import KeccakVmProofs.KeccakFlock.TerminalStruct
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement
+open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement
 open Base.Keccak
 
 theorem source_getD : ∀ i < 25, source.getD i (0, 0) = (piInv i, rho (piInv i)) := by decide

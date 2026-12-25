@@ -58,7 +58,7 @@ noncomputable def rAnswer : (q : SeQuery) → StateT RState Rpm.Comp q.Answer
       (fun r ↦ (r.1, { b with world := r.2 })) <$> Rpm.liftCoins (simulator.answer b.world q)
     else
       (fun a ↦ (a, { b with world := stepW b.world (toLanes q) (LeanPcs.state320Equiv a) })) <$>
-        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanVM.Semantics.KeccakState)
+        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanPcs.Semantics.KeccakState)
   | .simulate statement => fun b ↦
     if Simulable statement then
       (fun r ↦ (r.1, ⟨r.2, b.proofs ++ [(b.world, r.2)]⟩)) <$> Rpm.liftCoins (simulator.prove b.world statement)

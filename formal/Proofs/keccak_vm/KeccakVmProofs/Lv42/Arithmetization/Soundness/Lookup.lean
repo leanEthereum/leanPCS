@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Soundness.Lookup
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Soundness/Lookup.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Soundness/Lookup.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   The offline memory-checking argument behind the two lookup channels: a list of nonzero counts
   closed under multiplication by `g` and shorter than the order of `g` is empty, so a balanced
@@ -12,7 +12,7 @@
 
 module
 
-public import LeanVM.Parameters.Generator
+public import LeanPcs.Generator
 public import Mathlib.Data.Finset.Card
 public import Mathlib.Data.List.Perm.Basic
 
@@ -25,8 +25,8 @@ At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. Specification Lemma 6.
 Corollary 6.5 (`doc/leanvm/body/06-bus-interactions.tex`, §6.2 "Flush rules" and §6.3), stated over
 abstract lists so that the memory pair and the bytecode pair (`KeccakArith.SMemChannel`,
 `KeccakArith.SBcChannel`) are two instances of one argument: the counting argument of the
-lookup theorem. It uses only the field `K` and its generator `g` (`LeanVM.Parameters.Field`,
-`LeanVM.Parameters.Generator`), nothing about the witness.
+lookup theorem. It uses only the field `K` and its generator `g` (`Spec.Field.Field`,
+`Spec.Field.Generator`), nothing about the witness.
 
 **Lemma 6.3** (`eq_nil_of_perm_map_mul_g`): a list `P` of nonzero elements of `K` with
 `g · P` a permutation of `P` and fewer than `2^64 - 1` entries is empty. An entry `c` gives the
@@ -55,7 +55,7 @@ empty.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 /-! ## Lemma 6.3 -/
 

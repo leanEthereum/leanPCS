@@ -25,7 +25,7 @@ public import Pi1.Complete.Core.Batch.Rounds
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always calls_of_obsEq calls_runW)
 

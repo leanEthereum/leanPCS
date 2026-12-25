@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The witness read off a stack follows leanerVM's
--- `lean_vm/LeanVM/Protocol/LeanIsa.lean` (`witnessOf`, `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
+-- `lean_vm/LeanPcs/Protocol/LeanIsa.lean` (`witnessOf`, `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's
 -- instance, all of whose columns are committed.
 module
 
@@ -22,9 +22,9 @@ tables and `sha3M3_flushes`, `sha3M3_constraints`, `sha3M3_count`.
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanVM.Protocol (Column M3Table)
+open LeanPcs.Protocol (Column M3Table)
 open Lv42.Protocol (M3Instance Side)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)

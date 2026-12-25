@@ -16,7 +16,7 @@ reaches pulls nothing, so holds zero (`reachOk`, `unreached_zero`).
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- **The plan's witness** on a public input and a stream, as a function of positions. -/
 def hwOf (p : Plan) (P S : Bytes) (k : Nat) : K := (p.witness (p.words P S)).getD k 0

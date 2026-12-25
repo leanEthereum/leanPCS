@@ -6,7 +6,7 @@ import PcsUse.Chain
 import PcsUse.Games
 public import PcsUse.Frame
 import PcsUse.Basic
-public import LeanVM.Pcs.Sound.Calls
+public import LeanPcs.Sound.Calls
 
 /-!
 # The openings' bound
@@ -21,7 +21,7 @@ opening not extracted (`Pr_openingsBroken_le`).
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 open Security.Frame (recorded)
 open PcsUse (Always)

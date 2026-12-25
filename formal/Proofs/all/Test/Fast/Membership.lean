@@ -31,7 +31,7 @@ def deployedIndexKept : Spec.Membership.Index := Spec.Membership.deployedIndex
 @[csimp] theorem deployedIndex_kept : @Spec.Membership.deployedIndex = @deployedIndexKept := rfl
 
 /-- `Spec.Membership.indexWords`, the statement's value. -/
-def indexWordsKept : Vector LeanVM.Parameters.K (2 ^ Spec.Membership.indexShape.n) := Spec.Membership.indexWords
+def indexWordsKept : Vector Spec.Field.K (2 ^ Spec.Membership.indexShape.n) := Spec.Membership.indexWords
 
 @[csimp] theorem indexWords_kept : @Spec.Membership.indexWords = @indexWordsKept := rfl
 
@@ -41,7 +41,7 @@ fast_copy_modules Spec holding Spec.Membership.Index.of Spec.Membership.Index.bD
 
 namespace Test.Fast
 
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 
 /-- `Spec.Membership.Index.of`, its two transforms together (a task for the first). -/
 def indexOfPar (circuit : Circuit) : Index :=

@@ -20,12 +20,12 @@ when the root is known (`wordUnder_take_eq`), and the point's coordinates, answe
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Runs held by a transcript -/

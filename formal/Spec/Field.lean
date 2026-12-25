@@ -28,7 +28,7 @@ CompPoly's `BF64` and its degree-three extension.
 
 @[expose] public section
 
-namespace LeanVM.Parameters
+namespace Spec.Field
 
 /-! ## Powers by squaring -/
 
@@ -212,17 +212,17 @@ instance : DecidablePred IsInK :=
 abbrev addressOfIndex (i : Nat) : K := g ^ i
 
 /-- The eight little-endian bytes of a `K` word. -/
-def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
+def K.toBytes (a : K) : List UInt8 := LeanPcs.Protocol.KeccakHash.wordBytes a.lane
 
 /-- The 24 bytes of an `E` word: its three limbs' bytes, `y^0` first. -/
 def E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) ++ K.toBytes (x.limb 2)
 
-end LeanVM.Parameters
+end Spec.Field
 
-namespace LeanVM.Protocol.KeccakHash
+namespace LeanPcs.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves with a zero
 top limb, `E(w0, w1, 0)`, `E(w2, w3, 0)`. -/
@@ -230,17 +230,17 @@ def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
 
-end LeanVM.Protocol.KeccakHash
+end LeanPcs.Protocol.KeccakHash
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
+open Spec.Field
 
 def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

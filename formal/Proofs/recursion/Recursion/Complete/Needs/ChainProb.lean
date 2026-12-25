@@ -24,11 +24,11 @@ hit a capacity collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`). Th
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw mergeE)
 
 /-- **The degenerate `α`s are at most `2^26`** at `2^24` positions and public terms at most. -/

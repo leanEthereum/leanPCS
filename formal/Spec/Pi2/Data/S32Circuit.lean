@@ -16,7 +16,7 @@ stale; `UPDATE_LEAN=1` rewrites it). Do not edit.
 
 namespace Spec.Pi2.Data
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- S32's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^23` positions, rows of `2^5`, 190 formulas, 301 pairs (9 pull-less) in 93 groups, 3 reads, 99 public terms. -/
 def s32Circuit : Circuit where

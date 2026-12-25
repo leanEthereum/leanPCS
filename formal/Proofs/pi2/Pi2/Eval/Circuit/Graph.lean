@@ -17,7 +17,7 @@ The definitions of `Pi2.Circuit.Graph` that `pi2-witness-check` evaluates, witho
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field LeanPcs.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- The depth the nodes' linear forms are read to. -/
 def nodeFuel : Nat := 32

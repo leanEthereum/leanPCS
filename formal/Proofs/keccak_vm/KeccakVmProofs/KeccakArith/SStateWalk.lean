@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Soundness/StateWalk.lean` and `Soundness/Theorem.lean` (`mumbai` f0393df4, MIT OR
+-- `lean_vm/LeanPcs/Arithmetization/Soundness/StateWalk.lean` and `Soundness/Theorem.lean` (`mumbai` f0393df4, MIT OR
 -- Apache-2.0), for the Keccak VM.
 module
 
@@ -18,7 +18,7 @@ names, each of whose steps is a row (`exists_walk`); so it represents a valid ex
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

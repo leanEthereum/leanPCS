@@ -2,8 +2,8 @@
   Lv42.Protocol.Spine.Instance
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Protocol/Spine/Instance.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`. It imports the Flock constants (`Lv42.Parameters.Flock`) instead of
+  f0393df4, file lean_vm/LeanPcs/Protocol/Spine/Instance.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`. It imports the Flock constants (`Lv42.Parameters.Flock`) instead of
   f0393df4's verifier (`Spec/Verifier.lean`, `Protocol/Compile/Prog.lean`), which is not ported.
 
   The abstract instance the proof system is stated over, and the relation it proves knowledge of.
@@ -12,10 +12,10 @@
 module
 
 public import KeccakVmProofs.Lv42.Parameters.Flock
-public import LeanVM.Parameters.Field
-public import LeanVM.Protocol.Field
+public import LeanPcs.Field
+public import LeanPcs.Protocol.Field
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.BlockR1CS
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 
 /-!
@@ -56,9 +56,9 @@ Written from the specification; nothing here transcribes Rust.
 -/
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters CompPoly CPoly CMlPolynomialEval
 
 @[expose] public section

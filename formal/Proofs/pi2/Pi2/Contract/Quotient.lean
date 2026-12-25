@@ -16,7 +16,7 @@ replay simulates it (`Sim.quotientClaim`).
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-- `quotient_claim` before its inversion, on `E`. -/
 def quotientPre (w : Array E) (alpha t sigmaT den cDen : E) (num1 : E → E → E → E → E) : QPre E :=

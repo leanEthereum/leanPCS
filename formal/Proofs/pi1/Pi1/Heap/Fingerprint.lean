@@ -1,15 +1,15 @@
 -- Copied from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit
--- 6175f1a07f0dc33bd3d640de0063d1006143ee91, files `lean_vm/LeanVM/Protocol/ToCompPoly/Fingerprint.lean`,
--- `ToArkLib/GrandProductPoly.lean` and `Fingerprint.lean`, concatenated, in the namespace `LeanVM.Protocol.Eq4`:
+-- 6175f1a07f0dc33bd3d640de0063d1006143ee91, files `lean_vm/LeanPcs/Protocol/ToCompPoly/Fingerprint.lean`,
+-- `ToArkLib/GrandProductPoly.lean` and `Fingerprint.lean`, concatenated, in the namespace `LeanPcs.Protocol.Eq4`:
 -- leanVM `3f48028f`'s files of those names state a linear fingerprint on sixteen weights, while π1's bus fingerprints
 -- a tuple by the equality kernel at `α ∈ E⁴`. MIT OR Apache-2.0. Copyright (c) 2026 leanerVM Contributors;
 -- derived-source notice: Copyright (c) 2026 Leanth Contributors (Verified-zkEVM/leanth 23929f8c,
 -- `Leanth/ProofSystem/Logup.lean`).
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
-public import LeanVM.Protocol.FieldOracle
-public import Common.FieldLaws
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.FieldOracle
+public import LeanPcs.Common.FieldLaws
 public import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 public import Mathlib.Algebra.MvPolynomial.CommRing
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
@@ -17,7 +17,7 @@ public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
-namespace LeanVM.Protocol.Eq4
+namespace LeanPcs.Protocol.Eq4
 
 open CompPoly CMlPolynomialEval
 
@@ -26,9 +26,9 @@ open CompPoly CMlPolynomialEval
 variable {R S : Type*} [CommRing R] [CommRing S] {n : ℕ}
 
 end
-end LeanVM.Protocol.Eq4
+end LeanPcs.Protocol.Eq4
 
-namespace LeanVM.Protocol.Eq4
+namespace LeanPcs.Protocol.Eq4
 
 open CompPoly CMlPolynomialEval
 
@@ -37,9 +37,9 @@ open CompPoly CMlPolynomialEval
 variable {R : Type*} [CommRing R] {n : ℕ}
 
 end
-end LeanVM.Protocol.Eq4
+end LeanPcs.Protocol.Eq4
 
--- From leanerVM `mumbai` 6175f1a0, `lean_vm/LeanVM/Protocol/Fingerprint.lean`.
+-- From leanerVM `mumbai` 6175f1a0, `lean_vm/LeanPcs/Protocol/Fingerprint.lean`.
 
 /-!
 # Fingerprints and the products of the bus
@@ -52,9 +52,9 @@ as a table on four variables and evaluated at `α` (`fingerprintWeights`). It th
 bus with the multiset `P` of tuples has the product `Π_{t ∈ P} (β − π_α(t))` (`sideProduct`).
 -/
 
-namespace LeanVM.Protocol.Eq4
+namespace LeanPcs.Protocol.Eq4
 
-open LeanVM.Parameters CompPoly CMlPolynomialEval OracleComp
+open Spec.Field CompPoly CMlPolynomialEval OracleComp
 open scoped ENNReal
 
 @[expose] public section
@@ -74,4 +74,4 @@ def sideProduct (α : Fin 4 → E) (β : E) (P : Multiset (Vector K 16)) : E :=
   (P.map fun t ↦ β - fingerprint α t).prod
 
 end
-end LeanVM.Protocol.Eq4
+end LeanPcs.Protocol.Eq4

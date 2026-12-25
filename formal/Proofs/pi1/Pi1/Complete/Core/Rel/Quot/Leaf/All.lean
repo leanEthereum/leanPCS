@@ -19,7 +19,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (nov novE)
 
 /-- **The leaf quotient `c2Of` makes of a block.** -/

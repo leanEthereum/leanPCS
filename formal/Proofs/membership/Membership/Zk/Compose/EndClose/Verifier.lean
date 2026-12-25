@@ -24,7 +24,7 @@ prover's inputs, finds the prover's `α` and `s` (`LazyOracle.frozen`, `Complete
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS
     runS_bind runS_coin runS_pure)

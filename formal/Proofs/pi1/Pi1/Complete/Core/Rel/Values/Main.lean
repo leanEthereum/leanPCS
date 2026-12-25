@@ -18,7 +18,7 @@ constraint quotient's identity), which are stated by name. Given the evaluated `
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 theorem size_eqTableE : ∀ (r : List E) (acc : Array E),
     (r.foldl (fun acc x ↦ Array.ofFn (n := 2 * acc.size) fun k ↦

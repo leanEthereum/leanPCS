@@ -23,7 +23,7 @@ random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (D2Spec HFSpec ZSpec cost_advEmbed cost_simulateQ cost_toRSpec embedZ lazyImpl plainBase realGame2_eq
     relabel runRom simulateQ_embedZ_run toModel toRSpec zCost)
@@ -44,7 +44,7 @@ theorem realSide_eq (X : OracleComp ZSpec α) :
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, ← QueryImpl.simulateQ_compose]
   have h := (relabel X []).map Prod.fst
-  rw [show LeanVM.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
+  rw [show LeanPcs.RpmVcv.logMap state320Equiv.symm [] = [] from rfl] at h
   simp only [Functor.map_map] at h
   simpa [StateT.run'_eq] using h.symm
 

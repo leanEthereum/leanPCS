@@ -15,7 +15,7 @@ subspace polynomial `Z_(U_s)` of `U_s = span(β_r, …, β_(r+s−1))`.
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- Tags are points `ω_j`, `j < 2^tagBits` (`TAG_BITS = quotient::domain::BASIS`). -/
 def tagBits : Nat := 28

@@ -16,7 +16,7 @@ input port's word `4l + 2` (`blockWords_in`) and Keccak-f[1600] of the input's l
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak
+open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
 /-! ## Writes -/
 

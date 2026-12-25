@@ -23,7 +23,7 @@ values are the pure ones (`mergeTerm_spec`), its points tagged at the first reco
 
 namespace Pi1.Hazard
 
-open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids Pi1.Graph
+open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids Pi1.Graph
 
 /-! ## `combine` on the recorder, by its steps -/
 

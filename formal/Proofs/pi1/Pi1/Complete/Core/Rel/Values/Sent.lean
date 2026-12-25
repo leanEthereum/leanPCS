@@ -18,7 +18,7 @@ constraint quotient's values) at its own digits of `t` (`proverDigits`), which a
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-! ## The digits -/
 

@@ -3,14 +3,14 @@ module
 public import PcsUse.Zk.Step.M2Defs
 public import PcsUse.Zk.Step.MerkleDefs
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Shapes
+public import LeanPcs.Zk.Shapes
 
 /-!
 # The planted leaves of the logged world are those of the masks
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M2Planted.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/M2Planted.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 `prEvent_m2_le`: in the Merkle-lazy world on the honest table, the leaves of the planted trees
 of the log are, in order, those of the first masks the commitment tries, so two of them are equal
@@ -41,9 +41,9 @@ variable [ZkLayout] [ZkLayoutM2]
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -484,7 +484,7 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol
+open LeanPcs Spec.Field LeanPcs.Protocol
 open OracleComp
 open scoped ENNReal
 

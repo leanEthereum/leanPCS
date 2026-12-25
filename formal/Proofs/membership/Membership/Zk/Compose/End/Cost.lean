@@ -24,12 +24,12 @@ at each opened leaf charged two calls (`lazyProveE_cost`).
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LazyCommitted LazyDriver Pick chain cost_bind_of_support length_of_mem_support_draws)
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure)
-open LeanVM.Prover (Script findNonceBelow grindTries)
+open LeanPcs.WhirProver (Script findNonceBelow grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -364,7 +364,7 @@ section LazyW
 attribute [local instance] wZkLayout
 
 open LeanPcs.Prover
-open LeanVM.Prover (Tree)
+open LeanPcs.WhirProver (Tree)
 
 theorem liftE_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
     Common.QueryCostAtMost (envOps.lift (Rpm.liftCoins c)) envCost 0 := by
@@ -652,7 +652,7 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
     refine cost_bind (a := 1 + 7 * LeanPcs.Zk.Calls.levelCost lazyCostsE)
       (b := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192)))
       (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Whir.initialFold _
+    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _
         (LeanPcs.Zk.Calls.verifyWhir_cost (c := lazyCostsE) ?_
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_

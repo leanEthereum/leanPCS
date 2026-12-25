@@ -2,7 +2,7 @@
 module
 
 public import KeccakVmProofs.UniStatement.Basic
-public import LeanVM.Protocol.FieldOracle
+public import LeanPcs.Protocol.FieldOracle
 
 @[expose] public section
 
@@ -48,7 +48,7 @@ def draws (α : Type) [SampleableType α] : ℕ → ProbComp (List α)
 root, and its values) and its challenges. -/
 abbrev Opened (M F : Type) := List ((Option M × List F) × List F)
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- **An opened transcript** (`Opened`): each round's candidate (if it has a root) and
 values, and its challenges. -/

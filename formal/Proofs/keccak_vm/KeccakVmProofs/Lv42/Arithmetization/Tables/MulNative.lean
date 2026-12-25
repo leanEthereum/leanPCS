@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Tables.MulNative
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Tables/MulNative.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Tables/MulNative.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanPcs` renamed `Lv42`.
 
   The `MUL_NATIVE` table: one Clean component per row, sound and complete for the relation the
   row refines, its bindings to an image together with `execute` of the instruction
@@ -73,7 +73,7 @@ and reads the three cells `fp·o_A`, `fp·o_B`, `fp·o_C` with the third carryin
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

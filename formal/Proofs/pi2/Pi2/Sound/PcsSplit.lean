@@ -4,8 +4,8 @@ public import Pi2.Sound.Claims
 public import Pi2.Sound.Bound
 public import Pi2.Sound.Core
 public import PcsUse.Multi
-import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Sound.PcsExtractor
+import LeanPcs.OpenPruned
+public import LeanPcs.Sound.PcsExtractor
 
 /-!
 # leanPCS's break, split
@@ -19,7 +19,7 @@ the openings, leanPCS's claims (`claimBytesOf_eq`) of their stacks' variables (`
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 
 /-- **The claims of a reduction the verifier read off a chain**: `W`'s and `Q`'s roots of `40` bytes, the points of

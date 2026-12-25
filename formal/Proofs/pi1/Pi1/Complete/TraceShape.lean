@@ -17,7 +17,7 @@ may differ from the shape's, but its memory's and bytecode's sizes and its table
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- `C1`'s shape depends on the memory's and the bytecode's sizes and the heights only. -/
 theorem c1Shape_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)

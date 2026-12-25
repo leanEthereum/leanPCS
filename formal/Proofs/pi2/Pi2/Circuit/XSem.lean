@@ -17,7 +17,7 @@ values are the same function of its nodes (with no ring-weight node, it reads no
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1
+open Spec.Field Spec.Pi1
 
 /-- **A node reads only its operands.** -/
 theorem evalWith_congr (g : Graph) (iv pub stream : Spec.Bytes) (n : Node) {V V' : Array Value}

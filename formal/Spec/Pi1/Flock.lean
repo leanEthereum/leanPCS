@@ -25,7 +25,7 @@ and the slices. The ring switch's map is drawn later in π1-rec4 (with `t`, then
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters
+open Spec.Field
 
 section Generic
 

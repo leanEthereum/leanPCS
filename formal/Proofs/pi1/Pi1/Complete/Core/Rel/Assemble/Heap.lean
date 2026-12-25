@@ -25,7 +25,7 @@ open Finset Polynomial
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot
   Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap
 open Base.Novel (nov nov_congr natDegree_nov_lt novE)
 

@@ -33,10 +33,10 @@ never evaluates `E` nor a loop; the folds are then read through invariants.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds KeccakVmProofs.UniStatement.Flock Pi1.Rounds.Flock LeanVM.Parameters Finset
+open KeccakVmProofs.UniStatement Pi1.Rounds KeccakVmProofs.UniStatement.Flock Pi1.Rounds.Flock Spec.Field Finset
 
-/-- leanVM's generator `x` of `K^×` (`LeanVM.Parameters.g`). -/
-local notation "gK" => LeanVM.Parameters.g
+/-- leanVM's generator `x` of `K^×` (`Spec.Field.g`). -/
+local notation "gK" => Spec.Field.g
 
 /-! ## The loops as folds -/
 
@@ -542,7 +542,7 @@ theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
 /-- `x^i ∈ F_6 = K`. -/
 theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by
   rw [epow_gen_eq, InF, ← ofK_pow, show (2 : ℕ) ^ 2 ^ 6 = 2 ^ 64 by norm_num,
-    LeanVM.Parameters.K.pow_two_pow_sixtyFour]
+    Spec.Field.K.pow_two_pow_sixtyFour]
 
 /-! ## `towerLeaves`: the decomposition of `x^i` over the tower -/
 

@@ -15,7 +15,7 @@ Every stack has at most the batch's variables (`layoutVars`), and every limb's v
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code
 
 /-- **`layoutVars`**: every stack has at most the batch's variables. -/
 theorem layoutVars (S : Shape) (c : Commitment) : (layoutOf S c).vars ≤ batchV S := by

@@ -2,8 +2,8 @@
 module
 
 public import Pi1.Ids.Final.Link
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+public import LeanPcs.Protocol.Whir.Complete.Tables
+public import LeanPcs.Protocol.EndToEnd.Complete.TableMath
 public import Pi1.Rounds.Mle
 
 @[expose] public section
@@ -18,7 +18,7 @@ public import Pi1.Rounds.Mle
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- A fold whose steps keep their accumulator's first component keeps it. -/
 theorem mem_foldl_fst {α β γ : Type} (l : List α) (f : Array β × γ → α → Array β × γ)
@@ -168,7 +168,7 @@ theorem not_relOfWords {RelK : Spec.Bytes → List ℕ → Pi1.Sound.Chain.Words
 coordinates, times the extension's factors. -/
 theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 ≤ V) (hr : r.length = V) :
     foldAll (stE (stk w) w.1) r 0 =
-      extOf w.1 V r * LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
+      extOf w.1 V r * LeanPcs.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
   obtain ⟨n, W⟩ := w
   simp only at hn ⊢
   rw [Pi1.Rounds.foldAll_eq_sum, hr]
@@ -177,7 +177,7 @@ theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 �
   rw [← Finset.sum_subset (Finset.range_mono hpow) (fun u hu hu' ↦ by
       simp only [Finset.mem_range, not_lt] at hu hu'
       simp [stE, show ¬ u < 2 ^ n by omega])]
-  rw [LeanVM.Protocol.Whir.Complete.multilinearEval_eq_sum n _ _ (by simp) (by simp [hr]; omega), Finset.mul_sum]
+  rw [LeanPcs.Protocol.Whir.Complete.multilinearEval_eq_sum n _ _ (by simp) (by simp [hr]; omega), Finset.mul_sum]
   refine Finset.sum_congr rfl fun u hu ↦ ?_
   have hu' : u < 2 ^ n := Finset.mem_range.mp hu
   have hst : stE (stk ⟨n, W⟩) n u = (W.toList.map ofK).getD u 0 := by
@@ -194,13 +194,13 @@ theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 �
     simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
     rw [getElem!_pos r (n + i) (by omega), List.getD_eq_getElem _ _ (by omega)]
     norm_num
-  have heq : LeanVM.Protocol.Verifier.eqEval (LeanVM.Protocol.EndToEnd.boolPoint n u) (r.take n) = cubeEq r n u := by
-    rw [LeanVM.Protocol.EndToEnd.Complete.eqEval_eq_prod_range _ _ n (by simp [LeanVM.Protocol.EndToEnd.boolPoint])
+  have heq : LeanPcs.Protocol.Verifier.eqEval (LeanPcs.Protocol.EndToEnd.boolPoint n u) (r.take n) = cubeEq r n u := by
+    rw [LeanPcs.Protocol.EndToEnd.Complete.eqEval_eq_prod_range _ _ n (by simp [LeanPcs.Protocol.EndToEnd.boolPoint])
       (by simp; omega)]
     unfold cubeEq
     refine Finset.prod_congr rfl fun k hk ↦ ?_
     have hk' := Finset.mem_range.mp hk
-    simp only [LeanVM.Protocol.EndToEnd.boolPoint, List.getD_eq_getElem?_getD, List.getElem?_map,
+    simp only [LeanPcs.Protocol.EndToEnd.boolPoint, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range hk', List.getElem?_take, hk', ↓reduceIte, Option.map_some, Option.getD_some]
     split_ifs <;> ring
   rw [hst, hcube, heq]

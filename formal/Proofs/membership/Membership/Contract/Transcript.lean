@@ -20,7 +20,7 @@ verifier's (`leafOK`).
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanVM.Protocol Base.Evm Program Formula
+open Spec Spec.Evm Spec.Membership Spec.Field LeanPcs.Protocol Base.Evm Program Formula
 
 /-! ## The verifier's transcript -/
 
@@ -104,7 +104,7 @@ theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.s
 
 theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
-theorem toWord_sponge (S : LeanVM.Semantics.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
+theorem toWord_sponge (S : LeanPcs.Semantics.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
   rfl
 
 /-- **An `absorb` node is the chain's next state**: from a state node holding the chain's state and scalar nodes

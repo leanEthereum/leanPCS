@@ -24,7 +24,8 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs hiding verifyWith
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (keccak_cost_le)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
@@ -251,7 +252,7 @@ theorem commitS_cost (shape : LeanPcs.Shape) (w : Vector K (2 ^ shape.n)) (f : F
 /-- An opening at a valid shape costs at most `openCost`. -/
 theorem proveS_cost {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) (f : Fail) :
-    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanVM.Prover.grindTries shape) :=
+    CostE (proveS Rpm.queryPermutation err c z f) (openCost LeanPcs.WhirProver.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
 /-- `stageA` costs at most `3` on a well-formed statement. -/

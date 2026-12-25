@@ -1,4 +1,4 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's `lean_vm/LeanVM/Protocol/LeanIsa/Bus.lean`
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's `lean_vm/LeanPcs/Protocol/LeanIsa/Bus.lean`
 -- (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble and instance.
 module
 
@@ -17,9 +17,9 @@ tuples the witness flushes (`tuples_perm`).
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanVM.Protocol (Column M3Table flushTuple tupleMsg powersTable)
+open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)
 open Lv42.Semantics (Regs MemImage PublicInput)
@@ -416,7 +416,7 @@ private theorem tuplesOn_opcode_row (j : Fin 6) (r : Fin (kOpComponent j).width 
         (Environment.fromArray (Array.ofFn r) data)) side =
       ((kOpTable j).flushes.filter fun f ↦ decide (sideOf f.1 = side)).map
         fun f ↦ f.2.map (·.eval r) := by
-  have h := LeanVM.Protocol.toM3_flushes_eq (kOpComponent j) channelSep channelDir counted r data
+  have h := LeanPcs.Protocol.toM3_flushes_eq (kOpComponent j) channelSep channelDir counted r data
   have hv : (((kOpComponent j).operations.interactionValues
       (Environment.fromArray (Array.ofFn r) data)).map busView) =
       ((kOpTable j).flushes.map fun f ↦ (sideOf f.1, f.2.map (·.eval r))) := by

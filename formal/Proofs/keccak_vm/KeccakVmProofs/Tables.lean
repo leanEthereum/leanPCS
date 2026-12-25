@@ -28,8 +28,8 @@ coefficients dropped), which keeps the value (`spEval_spNorm`); the two lists of
 
 namespace KeccakVmProofs.Tables
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Protocol Lv42.Protocol Lv42.Protocol.LeanIsa CPoly
+open Spec.Field
+open LeanPcs.Protocol Lv42.Protocol Lv42.Protocol.LeanIsa CPoly
 
 /-! ## Polynomials in a normal form -/
 

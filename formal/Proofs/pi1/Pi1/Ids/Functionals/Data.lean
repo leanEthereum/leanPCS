@@ -17,7 +17,7 @@ are written again over a product taken as an argument (`…With`), equal to the 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Spec Spec.Pi1
+open Spec.Field Spec Spec.Pi1
 open Base.KernelMul (mulNat mul_fun_eq invWith inv_eq_with)
 
 /-- A `K` word from its lane's value. -/

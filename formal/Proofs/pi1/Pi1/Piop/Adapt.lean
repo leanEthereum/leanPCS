@@ -21,7 +21,7 @@ the public input with the row counts; the chain (`Pi1.Sound.Chain`) opens a comm
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds
+open Spec.Field Pi1.Rounds
 
 /-- **The words as a stack**: word `i`, zero past the end. -/
 def stk (w : Pi1.Sound.Chain.Words) : Stk := fun i ↦ if h : i < 2 ^ w.1 then w.2[i] else 0

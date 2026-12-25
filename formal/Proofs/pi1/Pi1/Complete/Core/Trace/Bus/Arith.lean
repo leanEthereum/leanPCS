@@ -17,7 +17,7 @@ words its forms push for the written cell are the ones the machine reads there, 
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- **What a row puts on the bus**: it pulls the state, the instruction with its count `bc`, each word it reads with

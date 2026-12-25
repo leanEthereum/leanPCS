@@ -20,9 +20,9 @@ height `2^(κ+R)` only.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile
 
 /-! ## The subspace polynomials on the basis -/
 
@@ -129,6 +129,6 @@ where
       [(codes.getD (3 * j) #[]).getD p 0, (codes.getD (3 * j + 1) #[]).getD p 0,
         (codes.getD (3 * j + 2) #[]).getD p 0]
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

@@ -36,7 +36,7 @@ evaluates by tasks (`witnessCheck_eq_parts`).
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- The final rows' creation rows (`noneV`: none), the inverse of the row map, among `count` final rows. -/
 def invRowOf (rows : Array Nat) (count : Nat) : Array Nat :=

@@ -27,7 +27,7 @@ is the same once `Θ = X v_0 + Y A`).
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 /-! ## The pure arithmetic of `quotient_claim` -/
 

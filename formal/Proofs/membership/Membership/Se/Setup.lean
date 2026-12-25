@@ -38,10 +38,10 @@ def IsFwd : Rpm.Query → Prop
   | _ => False
 
 /-- Computations asking forward calls of `π` only, as a free monad. -/
-abbrev FwdComp : Type → Type := Rpm.Free LeanVM.Semantics.KeccakState fun _ ↦ LeanVM.Semantics.KeccakState
+abbrev FwdComp : Type → Type := Rpm.Free LeanPcs.Semantics.KeccakState fun _ ↦ LeanPcs.Semantics.KeccakState
 
 /-- The model's forward call for a query of `FwdComp`. -/
-def fwdAnswer (x : LeanVM.Semantics.KeccakState) : Rpm.Comp LeanVM.Semantics.KeccakState := Rpm.queryPermutation x
+def fwdAnswer (x : LeanPcs.Semantics.KeccakState) : Rpm.Comp LeanPcs.Semantics.KeccakState := Rpm.queryPermutation x
 
 /-- A computation of `FwdComp` read in the model asks forward calls only. -/
 theorem allQueries_interp_fwd {α : Type} : ∀ c : FwdComp α, (c.interp fwdAnswer).AllQueries IsFwd
@@ -49,7 +49,7 @@ theorem allQueries_interp_fwd {α : Type} : ∀ c : FwdComp α, (c.interp fwdAns
   | .query _ k => ⟨trivial, fun r ↦ allQueries_interp_fwd (k r)⟩
 
 /-- **leanPCS's commitment over the model's `π`** is its commitment in `FwdComp`, read in the model. -/
-theorem commit_eq_interp (shape : LeanPcs.Shape) (words : Vector LeanVM.Parameters.K (2 ^ shape.n)) :
+theorem commit_eq_interp (shape : LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
     LeanPcs.Prover.commit Rpm.queryPermutation shape words =
       (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) shape words).interp fwdAnswer := by
   have hpure : ∀ {α : Type} (a : α), (Rpm.Free.interp fwdAnswer (pure a : FwdComp α)) = pure a :=
@@ -88,8 +88,8 @@ theorem recRun_pure {α : Type} (v : α) (L : Rpm.Log) (w : MemWorld) :
     recRun (Rpm.Free.pure v) L w = pure ((v, L), w) := rfl
 
 /-- **A forward call, recorded and run**: its answer drawn, logged, and the state stepped. -/
-theorem recRun_fwd {α : Type} (x : LeanVM.Semantics.KeccakState)
-    (k : LeanVM.Semantics.KeccakState → Rpm.Comp α) (L : Rpm.Log) (w : MemWorld) :
+theorem recRun_fwd {α : Type} (x : LeanPcs.Semantics.KeccakState)
+    (k : LeanPcs.Semantics.KeccakState → Rpm.Comp α) (L : Rpm.Log) (w : MemWorld) :
     recRun (Rpm.Free.query (.permutation (.forward x)) k) L w =
       Rpm.Coins.ofProbComp (drawW w (.forward (LeanPcs.state320Equiv x))) >>= fun a ↦
         recRun (k (LeanPcs.state320Equiv.symm a))

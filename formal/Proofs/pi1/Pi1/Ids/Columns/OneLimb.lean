@@ -18,7 +18,7 @@ at least their total). **`limbs_absent`**: a column not listed has no limbs. `Pi
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm
 
 /-- The layout's fold: the blocks after `bs` are the pieces, each at the running offset, inside the final offset. -/
 theorem layFold_blocks : ∀ (l : List (Column × ℕ × ℕ)) (bs : List (Column × ℕ × ℕ × ℕ)) (o : ℕ),

@@ -25,7 +25,7 @@ Keccak VM's relation `KeccakVm.KvHolds` with the Keccak-f block `KeccakVmProofs.
 
 namespace Pi1.Sound
 
-open Spec LeanVM.Parameters Security.Pi1
+open Spec Spec.Field Security.Pi1
 
 /-- **The row counts** round `0`'s first six values carry (`readInteger`: a 4-byte count in limb `0`). -/
 def countsOf (values : List E) : List ℕ := (values.take 6).map fun x ↦ x.c0.lane.toNat

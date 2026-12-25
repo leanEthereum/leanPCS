@@ -19,7 +19,7 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 open PcsUse (leafBytes)
 
@@ -127,16 +127,16 @@ theorem levelsM_top (g : KeccakState → KeccakState) :
     rw [topOf, ← levelsM_top g k (parentsOf g k level), levelsM_succ_id, getD_toArray_cons]
 
 /-- The leaves of a word's tree at `g`. -/
-def leavesOf (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) : Array Digest320 :=
+def leavesOf (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) : Array Digest320 :=
   Id.run ((Array.range (2 ^ height)).mapM fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x))
 
 /-- **The calls of a word's tree**, the last first: the levels', then the leaves'. -/
-def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) : List KeccakState :=
+def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) : List KeccakState :=
   levelLog g height (leavesOf g height word) ++
     (Array.range (2 ^ height)).toList.reverse.flatMap fun x ↦ (shakeCalls g (leafBytes word x)).reverse
 
 /-- Logged `buildTreeM` returns the pure tree and logs the calls `treeLog`. -/
-theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
+theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) :
     LogForm (LeanPcs.Prover.buildTreeM (logPerm g) height word)
       (Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word)) (treeLog g height word) := by
   have hl := logForm_arrayMapM (fun x ↦ LeanPcs.hashLeafWith (logPerm g) (word x))
@@ -154,7 +154,7 @@ theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (wor
   simpa only [List.nil_append] using h
 
 /-- **The root of a word's tree** at `g` is the top of its leaves. -/
-theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
+theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) :
     (Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word)).root = topOf g height (leavesOf g height word) := by
   rw [← levelsM_top g height (leavesOf g height word)]
   rfl

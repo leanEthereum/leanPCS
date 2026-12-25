@@ -20,13 +20,13 @@ experiment makes at most `Q + 2^34` calls for an adversary of `Q` (**`expCost : 
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
   alwaysOk_bind alwaysOk_lift alwaysOk_true alwaysOk_pure alwaysOk_throw costE_bind_always mergeE)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-- The setup's opening makes at most `2^31` calls. -/
 theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
-    openCost LeanVM.Prover.grindTries (setupShape s) ≤ 2 ^ 31 := by
+    openCost LeanPcs.WhirProver.grindTries (setupShape s) ≤ 2 ^ 31 := by
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [setupShape_reference]; exact openCost_23
@@ -36,7 +36,7 @@ theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
 theorem alwaysOk_mid1 (deployment : Deployment) (hd : deployment.shape ∈ shapes) (x : B1)
     (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1com : LeanPcs.Commitment) :
     AlwaysOk (mid1 deployment x c1com) fun p ↦ (c2Shape deployment.shape p.1.c2).Valid ∧
-      openCost LeanVM.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31 := by
+      openCost LeanPcs.WhirProver.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31 := by
   unfold mid1
   refine alwaysOk_bind (alwaysOk_true _) fun f _ ↦ ?_
   refine alwaysOk_bind (alwaysOk_true _) fun seed _ ↦ ?_
@@ -69,7 +69,7 @@ theorem rest1_cost (deployment : Deployment) (hd : deployment.shape ∈ shapes) 
     (hx : TraceIn deployment.shape x.2.1.publicInput x.2.2) (c1 : LeanPcs.Prover.Committed (shape1 x))
     (p : Mid1 deployment.shape × Vector E (shape1 x).n)
     (hp : (c2Shape deployment.shape p.1.c2).Valid ∧
-      openCost LeanVM.Prover.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
+      openCost LeanPcs.WhirProver.grindTries (c2Shape deployment.shape p.1.c2) ≤ 2 ^ 31) (o : Option Bytes) :
     CostE (rest1 deployment x c1 p o) (2 ^ 31 + (2 ^ 31 + ((2 ^ 8 + 2) + 3 * LeanPcs.verifierCallBound))) := by
   unfold rest1
   refine costE_bind (costE_lift (PcsUse.Chain.cost_mono (openingWith_cost hp.1 _ _) hp.2)) fun o2 ↦ ?_

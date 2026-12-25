@@ -17,7 +17,7 @@ transcription in `Pure.lean`: `squares_eq`, `pow_eq`, `digits_eq`, `coordinatesA
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Flock
+open Spec Spec.Pi1 Spec.Field Pi1.Flock
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

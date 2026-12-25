@@ -27,7 +27,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 open Membership.Completeness.Novel Base.Novel
 open Base.Ntt (cubeIdx)
 

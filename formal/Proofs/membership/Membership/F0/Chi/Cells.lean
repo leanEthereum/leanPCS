@@ -3,7 +3,7 @@ module
 
 public import Membership.F0.Chi.Pole
 public import Base.Chi.Protocol
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 
 @[expose] public section
 
@@ -17,7 +17,7 @@ row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its 
 
 namespace Membership.F0.ChiClosed
 
-open Spec.Membership ChiBridge ChiWiring LeanVM.Parameters
+open Spec.Membership ChiBridge ChiWiring Spec.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

@@ -12,8 +12,8 @@ import Pi2.Sound.ChainMain
 import Pi2.Sound.Frame
 import Pi1.Bytes
 import Base.Evm.Words
-import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Sound.Calls
+import LeanPcs.OpenPruned
+public import LeanPcs.Sound.Calls
 
 /-!
 # The honest run's calls
@@ -31,7 +31,7 @@ attribute [local irreducible] Spec.Pi1.record
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw

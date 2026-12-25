@@ -20,7 +20,7 @@ open Finset Polynomial
 
 namespace Membership.Completeness
 
-open LeanVM.Parameters Spec.Membership QuotientSecurity
+open Spec.Field Spec.Membership QuotientSecurity
 open Membership.Claims ( Holds iw)
 open Base.Ntt (cubeIdx cubeIdx_lt)
 

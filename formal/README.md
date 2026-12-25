@@ -98,8 +98,8 @@ both folds: 2.a is D8t's `.values`, 2.b S32's `.block`):
   signatures) only (`pi1Setups` is at both): the 8-signature contracts, whose gas and code size AGENTS.md gives, are
   outside the theorem (the runners check the 8-signature graph, instances and setups). The 400-signature shape is outside `formal/`.
 
-**leanPCS** (vendored from leanVM `3f48028f`): `LeanPcs.theorems_hold : Security.LeanPcsTheorems` (extraction,
-completeness, and completeness and zero knowledge in its own masked layout), with no hypothesis.
+**leanPCS** (`Proofs/leanpcs`): `LeanPcs.theorems_hold : Security.LeanPcsTheorems` (extraction, completeness, and
+completeness and zero knowledge in its own masked layout, `docs/leanpcs/zk_for_free.tex`), with no hypothesis.
 
 ## Hypotheses
 
@@ -152,15 +152,22 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 
 ## Layout
 
-The layout is leanVM's `formal/`: definitions transcribed from the Rust in `Spec/`, games and end statements in
-`Security/`, proofs in `Proofs/`, one Lake package each, dependencies one way (Spec ← Security ← Proofs). leanPCS's own
-statements and proofs are vendored from leanVM `3f48028f` ([`VENDORED.md`](VENDORED.md)).
+Definitions transcribed from the Rust in `Spec/`, games and end statements in `Security/`, proofs in `Proofs/`, one Lake
+package each, dependencies one way (Spec ← Security ← Proofs).
+
+**Provenance.** leanPCS's Lean (its specification in `Spec/{Field,Keccak,LeanIsa}.lean` and `Spec/{Verifier,Prover,
+Schemes}/`, `Security/{Probability,LeanPcs}.lean`, the proofs `Proofs/leanpcs` and `Proofs/fast`) is derived from
+leanVM `3f48028f` (<https://github.com/leanEthereum/leanVM>, `formal/`; Copyright (c) 2026 leanEthereum, MIT OR
+Apache-2.0, [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)), cut to what this repository's theorems
+and runners use; it is this repository's code, maintained here. The construction it proves is explained in
+[`docs/leanpcs/zk_for_free.tex`](../docs/leanpcs/zk_for_free.tex).
 
 | Directory | Lake package | Library | Contents |
 |---|---|---|---|
-| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: leanVM's (vendored: fields, Keccak, leanPCS's verifier and prover) and this repository's: `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
-| `Security/` | `security` | `Security` | the random-permutation model and leanPCS's statements (vendored), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}` |
-| `Proofs/common`, `fast`, `lean_vm` | `common`, `fast`, `lean-vm` | `Common`, `Fast`, `LeanVM` | vendored: leanPCS's proofs, `LeanPcs.theorems_hold` |
+| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover,Schemes}`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
+| `Security/` | `security` | `Security` | the random-permutation model (`Security.Probability`), leanPCS's statements (`Security.LeanPcs`), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}` |
+| `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
+| `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`); the axiom audit (`LeanPcs.AxiomAudit`) |
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the fields (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), zero knowledge on masked layouts |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
@@ -170,9 +177,9 @@ statements and proofs are vendored from leanVM `3f48028f` ([`VENDORED.md`](VENDO
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
 | `Proofs/all` | `eip-formal` | `EipFormal`, `Test` | the build root: every package, `EipFormal.theorems_hold`; the runners |
 
-Proof packages depend as `base ← pcs ← membership` and `base ← pcs, keccak_vm ← pi1 ← pi2 ← recursion`. Every package
-has `warningAsError = true` and `autoImplicit = false`, and the module style of leanVM's files (`module`,
-`public import`, `@[expose] public section`). Every git dependency is pinned at leanVM `3f48028f`'s revision (Lean and
+Proof packages depend as `fast ← leanpcs ← base ← pcs ← membership` and `base ← pcs, keccak_vm ← pi1 ← pi2 ← recursion`.
+Every package has `warningAsError = true` and `autoImplicit = false`, and the module style `module`, `public import`,
+`@[expose] public section`. Every git dependency is pinned at one revision (Lean and
 Mathlib `v4.36.0`, CompPoly `afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and
 cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`,
 `Quot.sound`: each proof package's library has a second root, `<Package>/Axioms.lean`, which checks every declaration
@@ -189,8 +196,8 @@ cd formal/Proofs/all
 lake update && lake exe cache get          # once: clones every dependency into formal/.packages, Mathlib's cache
 export LEAN_NUM_THREADS=32
 systemd-run --scope -p MemoryMax=56G lake build \
-  Spec Security Fast Common LeanVM Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership Pi1 Pi2 Recursion \
-  EipFormal Test
+  Spec Security Fast LeanPcs Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership Pi1 Pi2 Recursion EipFormal \
+  Test
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
@@ -201,19 +208,19 @@ modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads 
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
 machine: copy its `formal/.packages` by hard links (`cp -al`), and its packages' `.lake/build` directories
-(`Spec/.lake`, `Security/.lake`, `Proofs/{common,fast,lean_vm}/.lake`) by a real copy (`cp -a`, not `-l`: Lake rewrites
+(`Spec/.lake`, `Security/.lake`, `Proofs/*/.lake`) by a real copy (`cp -a`, not `-l`: Lake rewrites
 files in place); then bring the sources in by `rsync` (leaving out `.lake` and `.packages`) and build. Never
 `lake update` or `lake clean` in a tree whose `.packages` is linked.
 
 ## Maintaining the proofs
 
 **One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
-imports (any of `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
+imports (any of `LeanPcs`, `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
 Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one file
 against its built imports, and takes options (`-DwarningAsError=false`).
 
-**After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions are
-leanVM's. Build package by package in dependency order (`Spec`, `Security`, `Fast`, `Common`, `LeanVM`, then `Base`,
+**After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions. Build
+package by package in dependency order (`Spec`, `Security`, `Fast`, `LeanPcs`, then `Base`,
 `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`, `Test`) and repair the first failing
 package before the next: a failure downstream of a broken module says nothing. Within a package repair first the
 failing modules none of whose imports fail. The common breakages are local by construction:
@@ -240,14 +247,14 @@ failing modules none of whose imports fail. The common breakages are local by co
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
   (`/-! # … -/`) saying what it proves and where its pieces are.
 - One axiom audit a package: `<Package>/Axioms.lean` imports every module of the package, runs `#audit_axioms
-  <Package>` (`Base.AxiomAudit`: each declaration of the package's modules depends on `propext`, `Classical.choice`
+  <Package>` (`LeanPcs.AxiomAudit`: each declaration of the package's modules depends on `propext`, `Classical.choice`
   and `Quot.sound` alone, read from the axioms Lean records for it, no proof walked) and pins, by `#guard_msgs in
   #print axioms`, the axioms of the end theorems "What is proved" lists. `EipFormal.Axioms` audits `EipFormal`, `Spec`,
-  `Security` and the vendored packages as far as `EipFormal` imports them. No other `#print axioms`, except the
+  `Security` and `Fast`. No other `#print axioms`, except the
   runners' (`Test/Fast/`).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.Functionals.Data`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
-  `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
+  `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; `LeanPcs`'s own, such as `ofK_add`, are not
   restated), not copied.
 - Spec's definitions are read through lemmas stated once, not unfolded at each use: for π1, `Pi1.Api.Columns` (the
   stacks' column lists, entry by entry), `Pi1.Api.Constants` (the protocol's constants by value; `pi1_omega` is `omega`

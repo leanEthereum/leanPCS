@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Soundness/BytecodeChannel.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the
+-- `lean_vm/LeanPcs/Arithmetization/Soundness/BytecodeChannel.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the
 -- Keccak VM.
 module
 
@@ -16,7 +16,7 @@ pulled counter, so it is well formed (Lv42's `EntryOk`, the bytecode pull's guar
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

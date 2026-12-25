@@ -1,16 +1,16 @@
 module
 
 public import PcsUse.Zk.AlgInterface
-import LeanVM.Protocol.Whir.Complete.Tables
+import LeanPcs.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
-public import LeanVM.Pcs.Zk.Coupling
+public import LeanPcs.Zk.Coupling
 
 /-!
 # The coupling of the honest prover's masks and the simulator's
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Coupling.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Coupling.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 For data `data` and a point `p` that hides it, the simulator opens the table of
 `fakeData p value` with the masks `R + fakeMask oodPoint p value` (`fakePick`), `value` the value
@@ -35,7 +35,7 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
 
 /-! ## Sums of words -/
 

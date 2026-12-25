@@ -21,7 +21,7 @@ won at the end (`always_hazard`); the chain theorem at lists `1` and the counts 
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always always_bind always_pure always_map always_recorded_bind always_keccak256With_length)
 open Security.Frame (recorded)

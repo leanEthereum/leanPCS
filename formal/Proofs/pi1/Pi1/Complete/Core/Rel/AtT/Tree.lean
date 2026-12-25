@@ -20,7 +20,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov nov_split nov_extend nov_single)
 
 /-- The tree's numerator `w_1 (T ∘ S + T · T ∘ (X + 1))` of the heap's polynomial `T`. -/

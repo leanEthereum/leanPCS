@@ -32,9 +32,9 @@ namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script Tree findNonceBelow grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
 open OracleComp OracleSpec
 
 /-! ## The levels' budget -/
@@ -51,12 +51,12 @@ def levelsCost (c : Costs) (logN : Nat) : Nat → List Level → Nat
   | _, [] => 0
   | a, [l] =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
-      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c Whir.queryGrindingBits + l.whir.queries * c.sample +
+      (2 ^ (logN - (a + l.whir.fold)) * c.read + grindCost c Spec.Whir.queryGrindingBits + l.whir.queries * c.sample +
         c.query l.whir.queries + (logN - (a + l.whir.fold)) * (2 * c.read + c.sample))
   | a, l :: next :: rest =>
     l.whir.fold * (2 * c.read + grindCost c l.foldGrindingBits + c.sample) +
       (c.commit (levelHeight (logN - (a + l.whir.fold)) next.whir) + (logN - (a + l.whir.fold)) * c.sample +
-        c.read + grindCost c Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
+        c.read + grindCost c Spec.Whir.queryGrindingBits + l.whir.queries * c.sample + c.sample +
         c.query l.whir.queries + levelsCost c logN (a + l.whir.fold) (next :: rest))
 
 section Pieces
@@ -314,7 +314,7 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
     refine ⟨?_, le_rfl, ?_⟩
     · show shape.n - first.whir.fold + first.whir.logInvRate ≤ 54
       omega
-    · unfold Shape.lanes Whir.initialFold
+    · unfold Shape.lanes Spec.Whir.initialFold
       norm_num
   · split
     · exact cost_pure _ _
@@ -392,7 +392,7 @@ end LeanPcs.Zk.Masked.Calls
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics
+open LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
 open LeanPcs.Zk.Calls (HashCost)
 open LeanPcs.Zk.Calls (HashCost blocks)
@@ -429,7 +429,7 @@ grinds' searches nearly all of them). -/
 theorem prove_cost' {shape : LeanPcs.Shape} (hv : shape.Valid) (c : LeanPcs.Prover.Committed shape)
     (z : Vector E shape.n) :
     (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost
-      (openCost LeanVM.Prover.grindTries shape) := by
+      (openCost LeanPcs.WhirProver.grindTries shape) := by
   rw [LeanPcs.Prover.prove_eq_proveH, Rpm.queryCostAtMost_permutationCallCost_iff,
     LeanPcs.Prover.proveH_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
       (fun x f ↦ Rpm.toOracleComp_bind x f)]

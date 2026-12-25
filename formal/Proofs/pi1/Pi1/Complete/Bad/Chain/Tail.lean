@@ -20,7 +20,7 @@ channel's absorbed bytes. Each step, as forward calls, has at `g` the value of t
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId liftId_pure
   liftId_bind)
 

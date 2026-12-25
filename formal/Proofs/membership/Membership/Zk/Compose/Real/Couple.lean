@@ -17,9 +17,9 @@ masked prover, both on uniform tables.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
 /-- **The program respects coupled tables**: the reporting prover with two table draws coupled equal at every data
 has one law. -/

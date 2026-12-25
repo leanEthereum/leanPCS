@@ -1,10 +1,10 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The three definitions leanerVM `mumbai`'s
--- `Statement/Field.lean` and `LeanVM/Parameters/Field.lean` had and leanVM `3f48028f`'s do not, as `Lv42` reads them.
+-- `Statement/Field.lean` and `LeanPcs/Parameters/Field.lean` had and leanVM `3f48028f`'s do not, as `Lv42` reads them.
 module
 
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import KeccakVmProofs.Prelude
-public import Common.KBits
+public import LeanPcs.Common.KBits
 
 /-!
 # The words `Lv42` reads
@@ -16,7 +16,7 @@ public import Common.KBits
 
 namespace Lv42.Parameters
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- A canonical 128-bit word: the `y²` limb zero. -/
 def IsCanonical128 (x : E) : Prop := x.limb 2 = 0

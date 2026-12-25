@@ -21,7 +21,7 @@ So **`openingBounds`**: each opening is refused at most with leanPCS's completen
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure always_keccak256With_length)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls)
 

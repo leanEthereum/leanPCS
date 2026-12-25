@@ -35,7 +35,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
   from the Rust and checked against it), their end statements (`Security`) and proves them (`EipFormal.theorems_hold`)
-  in the random-permutation model, on leanPCS's own Lean (vendored from leanVM `3f48028f`), each part from its own
+  in the random-permutation model, on leanPCS's own Lean (`formal/Proofs/leanpcs`), each part from its own
   hypotheses: leanPCS's and π1-rec4's from none, membership's from two evaluated checks (the wiring's, and the deployed
   index commitment the honest one), the recursion's from six evaluated checks of the deployed data (among them π1's
   and π2's deployed setup commitments the honest ones, of a program whose last instruction is not a `JUMP`) and one
@@ -267,9 +267,11 @@ derived file lists its changes against upstream in its header.
   `dispatch`, `isa`, `zkdsl_compiler`, `lean_xmss`, `lean_sphincs`, `lean_da`, `prover/lean_vm_core`,
   `prover/keccak_gkr` and the guest `guests/lean_ethereum.py`, on the shared crates above (6a633f64's `verifier`); the
   same README.
-- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs, in leanVM's
-  layout (`formal/Spec`, `formal/Security`, `formal/Proofs/{common,fast,lean_vm}`; the list and every change in
-  [`formal/VENDORED.md`](formal/VENDORED.md)), and `docs/leanpcs/zk_for_free.tex` (unchanged).
+- **leanVM `3f48028f`, Lean** (branch `lean-pcs-zk-for-free`): leanPCS's Lean statements and proofs are derived from
+  it (MIT OR Apache-2.0) and are this repository's own code, cut to what its theorems and runners use
+  (`formal/Spec/{Field,Keccak,LeanIsa}.lean`, `formal/Spec/{Verifier,Prover,Schemes}`,
+  `formal/Security/{Probability,LeanPcs}.lean`, `formal/Proofs/{leanpcs,fast}`; [`formal/README.md`](formal/README.md),
+  "Layout"), and `docs/leanpcs/zk_for_free.tex` (unchanged), which explains the construction.
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
   `primitives` and `pcs` that `10a632c8`'s lack is copied in: `field`, `lagrange`, `ntt`, `pack`), and
@@ -281,7 +283,7 @@ derived file lists its changes against upstream in its header.
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
   `formal/quotient`, as `formal/Proofs/base`'s `Base.QuotientSecurity.*`.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, and every file of `formal/` not listed in `formal/VENDORED.md`. The workspace
+  `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace
   `Cargo.toml` and `rustfmt.toml` follow leanVM's.
 - **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and
   [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,

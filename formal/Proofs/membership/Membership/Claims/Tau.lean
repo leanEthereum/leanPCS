@@ -18,7 +18,7 @@ Also the pinned points' count (`pinPoints_length`) and the copy slot's offset in
 
 namespace Membership.Claims
 
-open LeanVM.Parameters Spec.Membership Base.KernelMul
+open Spec.Field Spec.Membership Base.KernelMul
 
 /-- `eliminate` over `mul` and `inv`. -/
 def eliminateWith (mul : K → K → K) (inv : K → K) (n : Nat) (rows : Array (Array K)) (col : Nat) :

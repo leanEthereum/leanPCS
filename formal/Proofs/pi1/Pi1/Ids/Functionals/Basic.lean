@@ -20,7 +20,7 @@ bit `l` of a point of the domain of `2^r` rows.
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Polynomial Finset
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Polynomial Finset
 
 /-- **The functionals at `r` are correct**: `r` of them, inverting the Moore matrix. -/
 def FunctionalsCorrect (r : ℕ) : Prop :=
@@ -66,7 +66,7 @@ theorem eval_yP_pointE {r : ℕ} (hf : FunctionalsCorrect r) (hr : r ≤ 32) {l 
   rw [hsz, eval_listSum, List.map_map, Complete.Core.Flock.Skip.list_sum_map_range]
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C, eval_pow, eval_X]
   unfold pointE
-  simp only [← ofK_pow, ← LeanVM.Parameters.ofK_mul]
+  simp only [← ofK_pow, ← Spec.Field.ofK_mul]
   rw [← Base.ofK_sum]
   have key : ∑ m ∈ range r, ((coordinateFunctionals r).getD l #[]).getD m 0 * point x ^ 2 ^ m =
       if x.testBit l then 1 else 0 := by

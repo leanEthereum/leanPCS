@@ -30,7 +30,7 @@ graph evaluates every node, and its five Keccak calls are the verifier's chain's
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Membership LeanVM.Parameters LeanVM.Protocol Base.Evm Program Formula
+open Spec Spec.Evm Spec.Membership Spec.Field LeanPcs.Protocol Base.Evm Program Formula
 
 local notation "W" => Base.Evm.W Spec.Membership.Data.graph
 attribute [local irreducible] Base.Evm.W

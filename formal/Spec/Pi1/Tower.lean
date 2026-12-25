@@ -18,7 +18,7 @@ the order of the recorded additions; it is computed here as there.
 
 namespace Spec.Pi1.Tower
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- `K_BITS`. -/
 def kBits : Nat := 64

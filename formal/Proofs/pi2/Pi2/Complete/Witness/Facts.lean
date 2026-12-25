@@ -33,7 +33,7 @@ from the same. `witnessFacts_wPoly`: likewise, the plan's witness is not zero (a
 
 namespace Pi2.Complete
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Piop Pi2.Circuit Pi2.Sound
 
 /-! ## Bytes -/
 

@@ -11,7 +11,7 @@ public import Pi1.Complete.Core.Batch.Inner.Finish
 import Pi1.Complete.TraceShape
 public import Pi1.Complete.Core
 import Pi1.Bytes
-import LeanVM.Pcs.OpenPruned
+import LeanPcs.OpenPruned
 
 /-!
 # The deterministic core
@@ -26,7 +26,7 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 
 namespace Pi1.Complete.Glue
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
   Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
@@ -58,7 +58,7 @@ theorem openingWith_fst {sh : LeanPcs.Shape} (c : LeanPcs.Prover.Committed sh) (
 theorem claimOf_eq {sh : LeanPcs.Shape} (hr : sh.logInvRate = 1) (c : LeanPcs.Prover.Committed sh) (point : List E)
     (hlen : sh.n ≤ point.length) (rb : Bytes) (hrb : LeanPcs.digestOfBytes rb = c.commitment.root) :
     claimOf rb c.commitment.oodValue (point.take sh.n)
-        (LeanVM.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
+        (LeanPcs.Protocol.Verifier.multilinearEval (c.words.toArray.toList.map ofK) (point.take sh.n)) =
       LeanPcs.claimBytes sh c.commitment (c.claimAt (pointVector point sh.n)) := by
   obtain ⟨n, r⟩ := sh
   simp only at hr hlen
@@ -122,7 +122,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   have hord := P.order g deployment hD choice hV s
   have ho : honestOpenings s.out s.stacks point = [.c1, .c2, .setup].map fun c ↦
       (c, point.take (Sound.Code.layoutOf s.out.layouts c).vars,
-        LeanVM.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
+        LeanPcs.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
           (point.take (Sound.Code.layoutOf s.out.layouts c).vars)) := by
     rw [← hord, List.map_map]
     rfl

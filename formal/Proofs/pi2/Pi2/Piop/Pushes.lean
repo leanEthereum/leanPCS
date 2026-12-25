@@ -24,7 +24,7 @@ verifier's: `P_v(t) = v_0 + w_m(t) · A/B` with `A/B` the pushes' fraction `redu
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 local notation "sq" => QuotientSecurity.sq
 

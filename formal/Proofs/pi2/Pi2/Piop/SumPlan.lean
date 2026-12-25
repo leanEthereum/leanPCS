@@ -20,7 +20,7 @@ greedy pairing). On the diagonal `p = q = v` **the atoms of every planned group 
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 /-! ## `cancelPairs` -/
 

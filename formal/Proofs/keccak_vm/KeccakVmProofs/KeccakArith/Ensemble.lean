@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Statement.lean` and the verifier and bytecode block of
+-- `lean_vm/LeanPcs/Arithmetization/Statement.lean` and the verifier and bytecode block of
 -- `Arithmetization/Boundary.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM: the `SHA3` table at opcode
 -- `5`, the Keccak VM's programs.
 module
@@ -25,7 +25,7 @@ represents the Keccak VM trace `t`.
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

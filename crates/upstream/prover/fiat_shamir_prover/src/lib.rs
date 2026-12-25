@@ -243,7 +243,7 @@ mod tests {
     /// The grind's bound is the specification's.
     #[test]
     fn grind_tries_is_the_specifications() {
-        let spec = include_str!("../../../formal/Spec/Prover/Run.lean");
+        let spec = include_str!("../../../../../formal/Spec/Prover/Run.lean");
         let bound = format!("def grindTries : Nat := 2 ^ {}\n", GRIND_TRIES.trailing_zeros());
         assert!(GRIND_TRIES.is_power_of_two() && spec.contains(&bound));
     }

@@ -25,7 +25,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum pubNum)
 open Base.Novel (nov novK)
 

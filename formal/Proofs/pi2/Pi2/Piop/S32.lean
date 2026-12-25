@@ -17,7 +17,7 @@ cells is `P_v(t)`** (`pushPoly_eval_rows`), which the block fold's identity at `
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 local notation "sq" => QuotientSecurity.sq
 

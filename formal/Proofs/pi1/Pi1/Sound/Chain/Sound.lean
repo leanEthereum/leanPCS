@@ -18,7 +18,7 @@ one: its challenge is the rate's bytes `8 … 32`), an error of at most `c / |E|
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open scoped ENNReal
 
 open Classical in

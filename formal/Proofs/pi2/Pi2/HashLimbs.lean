@@ -14,7 +14,7 @@ each, big-endian), which the soundness proof (`Pi2.Sound`) and the contract's re
 
 namespace Pi2
 
-open Spec Spec.Pi2 LeanVM.Parameters
+open Spec Spec.Pi2 Spec.Field
 
 /-- A claim hash's five scalars, as π2's verifier reads them (`readPublic`'s `.hash`). -/
 def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))

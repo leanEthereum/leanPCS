@@ -13,7 +13,7 @@ are the public scalars it names (`fp_statement`, `fp_claimHash`) or zero (`fp_ze
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Spec.Field Spec.Pi2 Pi2.Circuit
 open Pi2.Sound (lin3_eval lin4_eval lin5_eval)
 
 section Fingerprints

@@ -7,7 +7,7 @@ public import Pi1.Rounds.RecStatement
 public import Pi1.Heap.Realize
 public import Pi1.Heap.Balanced
 public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 
 @[expose] public section
 
@@ -46,7 +46,7 @@ three.
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters LeanVM.Protocol.Eq4 Pi1.Rounds Finset Polynomial CompPoly
+open Spec.Field LeanPcs.Protocol.Eq4 Pi1.Rounds Finset Polynomial CompPoly
 open scoped ENNReal
 
 /-! ## A tuple's slots are the points of `Cube 4` -/
@@ -86,7 +86,7 @@ theorem fingerprint_eq_mle (α : Fin 4 → E) (t : Vector K 16) :
     (fun b ↦ tupleTable t b * Pi1.Flock.eqP α b) (fun _ ↦ rfl)]
   simp only [fingerprint, fingerprintWeights, tupleTable, Equiv.symm_apply_apply]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
-  rw [LeanVM.Protocol.lagrangeBasis_getElem_nat (Vector.ofFn α) (lt_of_lt_of_eq a.isLt (by norm_num)), mul_comm]
+  rw [LeanPcs.Protocol.lagrangeBasis_getElem_nat (Vector.ofFn α) (lt_of_lt_of_eq a.isLt (by norm_num)), mul_comm]
   congr 1
 
 theorem tupleTable_injective : Function.Injective tupleTable := by
@@ -247,7 +247,7 @@ open Classical in
 `α = sqPt 4 c`: for a well-formed layout realizing the bus of `q`, at most `16·N·|E|` pairs
 `(c, β)` make the heap hold while `q` is not balanced. -/
 theorem card_sat_not_balanced_le_sq {I : Lv42.Protocol.M3Instance}
-    {q : LeanVM.Protocol.Column I.μ} {D : Heap.HeapData} (hD : D.WellFormed)
+    {q : LeanPcs.Protocol.Column I.μ} {D : Heap.HeapData} (hD : D.WellFormed)
     (hR : Heap.Realizes q D) {N : ℕ} (hpush : Heap.busCount I .push ≤ N)
     (hpull : Heap.busCount I .pull ≤ N) :
     (univ.filter fun cb : E × E ↦ D.Sat (Pi1.Flock.sqPt 4 cb.1) cb.2 ∧ ¬ I.Balanced q).card ≤

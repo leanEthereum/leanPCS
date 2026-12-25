@@ -6,7 +6,7 @@ public import Pi1.Ids.Eval.Kinds
 public import Pi1.Ids.Checks.Degrees
 import KeccakVmProofs.KeccakFlock.TerminalWalk
 import Base.Facts
-import LeanVM.Parameters.Field
+import LeanPcs.Field
 
 @[expose] public section
 
@@ -27,7 +27,7 @@ constraint quotient's identity at `t` (`wP_eval`); `Slots.lean`, that the slots'
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-! ## The coordinate functionals at `t` -/
 

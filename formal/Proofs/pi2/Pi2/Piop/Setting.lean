@@ -22,7 +22,7 @@ A circuit `c` (`Spec.Pi2.Circuit`) with the setup's column `sigma` is a copy sys
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 open QuotientSecurity (digitPoly)
 
 local notation "sq" => QuotientSecurity.sq

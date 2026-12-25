@@ -17,8 +17,8 @@ port) and completeness (`gen`, `holds_gen`, `in_gen`). Its inhabitant is `Keccak
 
 namespace KeccakVm
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Protocol LeanVM.Semantics Lv42.Protocol CompPoly CPoly
+open Spec.Field
+open LeanPcs.Protocol LeanPcs.Semantics Lv42.Protocol CompPoly CPoly
 open Lv42.Parameters (Flock.kSkip)
 
 /-! ## The Keccak-f block -/

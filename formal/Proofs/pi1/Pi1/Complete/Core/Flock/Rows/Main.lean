@@ -19,7 +19,7 @@ On every block of `q_flock`'s lanes (`Witness.lanesOf`: block `o` is `blockWords
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
+open Spec.Field LeanPcs.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
   Pi1.Complete.Core.Trace.Copies
 
 /-- A bit of a word, in `E`, is its `ofBool`. -/

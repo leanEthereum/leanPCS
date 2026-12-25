@@ -21,7 +21,7 @@ break into three events of these values (`break_cases`) and proves the reduction
 
 namespace Recursion.Reduce
 
-open OracleComp Spec LeanVM.Parameters LeanVM.Semantics
+open OracleComp Spec Spec.Field LeanPcs.Semantics
 open Security.Recursion Pi2.Sound Recursion.Couple
 
 variable (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor) (pi1Extractor : Security.Pi1.Extractor)

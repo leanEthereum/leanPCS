@@ -1,6 +1,6 @@
 module
 
-public import LeanVM
+public import LeanPcs
 public import Base
 public import PcsUse
 public import KeccakVmProofs

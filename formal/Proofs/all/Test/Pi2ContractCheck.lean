@@ -15,7 +15,7 @@ instance's IV (Keccak-256 of the circuit's encoding, minutes of kernel time). Ev
 (`Pi2/Contract/Data/{D8tSpec,S32Spec}.lean`) to the standard output.
 -/
 
-open Spec Spec.Pi2 LeanVM.Parameters
+open Spec Spec.Pi2 Spec.Field
 
 deriving instance DecidableEq for VerifierSpec
 
@@ -76,7 +76,7 @@ def specModule (label name : String) (spec : VerifierSpec) : String :=
   s!"# π2: {label}'s verifier view, written out (generated)\n\n" ++
   s!"`VerifierSpec.of` of {label}'s circuit at the reference shape, evaluated and written by\n" ++
   s!"`lake exe pi2-contract-check print {label.toLower}`, checked by `lake exe pi2-contract-check`. Do not edit.\n" ++
-  "-/\n\n@[expose] public section\n\nnamespace Pi2.Contract.Data\n\nopen Spec.Pi2 LeanVM.Parameters\n\n" ++
+  "-/\n\n@[expose] public section\n\nnamespace Pi2.Contract.Data\n\nopen Spec.Pi2 Spec.Field\n\n" ++
   s!"/-- {label}'s verifier view. -/\ndef {name} : VerifierSpec where\n" ++
   s!"  logN := {spec.logN}\n" ++
   s!"  logRow := {spec.logRow}\n" ++

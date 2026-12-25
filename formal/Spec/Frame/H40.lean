@@ -36,7 +36,7 @@ def tag32 (tag : Bytes) : Bytes := tag.take tagBytes ++ List.replicate (tagBytes
 
 section With
 
-variable {m : Type → Type} [Monad m] (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState)
+variable {m : Type → Type} [Monad m] (π : LeanPcs.Semantics.KeccakState → m LeanPcs.Semantics.KeccakState)
 
 /-- `K320(x) = keccak256(x ‖ 0x00) ‖ keccak256(x ‖ 0x01)[0..8]` over `π` (`lean_pcs::k320`). -/
 def k320With (x : Bytes) : m Bytes := do

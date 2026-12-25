@@ -18,7 +18,7 @@ that `+` is `xor` and that the product distributes over it and commutes (`K.mul_
 
 namespace Test.Fast
 
-open LeanVM.Parameters LeanVM.Fast.Field
+open Spec.Field Fast.Field
 
 @[expose] public section
 

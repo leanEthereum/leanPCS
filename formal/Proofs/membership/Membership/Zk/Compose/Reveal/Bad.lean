@@ -33,7 +33,7 @@ set_option linter.unusedSectionVars false
 
 namespace Membership.Zk.Compose
 
-open Polynomial LeanVM.Parameters
+open Polynomial Spec.Field
 
 section Vanish
 

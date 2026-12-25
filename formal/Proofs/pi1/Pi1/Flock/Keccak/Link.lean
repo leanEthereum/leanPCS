@@ -41,7 +41,7 @@ end Pi1
 
 namespace Pi1.Flock.Keccak
 
-open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Pi1.Flock.Uni
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field LeanPcs.Semantics Pi1.Flock.Uni
 
 /-! ## The rounds -/
 

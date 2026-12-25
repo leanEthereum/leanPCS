@@ -31,7 +31,7 @@ point `y(t)` whole; off `Z_bad`'s roots no point of a `C1` relation strictly ext
 
 namespace Pi1.Hazard
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
 
 /-! ## Tags and values -/
 

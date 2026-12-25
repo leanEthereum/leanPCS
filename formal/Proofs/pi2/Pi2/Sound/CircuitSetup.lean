@@ -25,7 +25,7 @@ table's polynomial as π2's verifier reads it takes `σ`'s points on `V_m`:
 
 namespace Pi2.Sound
 
-open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
 
 /-! ## Subset sums, on sequences -/
 

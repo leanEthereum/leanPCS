@@ -2,7 +2,7 @@
 module
 
 public import Membership.F0.Chi.Secret
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Base.Field.F64
 public import Base.Field.Facts
 
@@ -20,7 +20,7 @@ public import Base.Field.Facts
 
 namespace Membership.F0.ChiWords
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- A bit as an element of `E`. -/
 def bE (b : Bool) : E := if b then 1 else 0

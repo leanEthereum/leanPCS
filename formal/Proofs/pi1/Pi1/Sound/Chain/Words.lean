@@ -18,14 +18,14 @@ of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
-open LeanVM (PermutationTranscript)
-open LeanVM.Protocol.Compile
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open LeanPcs (PermutationTranscript)
+open LeanPcs.Protocol.Compile
 open PcsUse (FreshBad answersOf)
 
 /-- The digests of a prefix's rate evaluations are its evaluations. -/
 theorem lookupEval_digests (T' : PermutationTranscript) :
-    LeanVM.RpmVcv.lookupEval (digests (rateEvals T')) = answersOf T' := by
+    LeanPcs.RpmVcv.lookupEval (digests (rateEvals T')) = answersOf T' := by
   unfold digests
   rw [← pcsEvaluations_eq_map]
   rfl
@@ -80,7 +80,7 @@ theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : 
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ candsOf sh (rateEvals (T.take Kt)) cm.root := by
   obtain ⟨q, hq, rfl⟩ := PcsUse.pcsExtractor_mem_candidates hW
-  have hw : LeanVM.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
+  have hw : LeanPcs.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
     unfold LeanPcs.commitEvals
     rw [hlog]
     rfl

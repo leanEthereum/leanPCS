@@ -22,7 +22,7 @@ pure by `Pi1.Flock.Bridge.Pure`) is the sum `KeccakFlock.Terminal.structuredTerm
 
 namespace Pi1.Flock
 
-open Spec Spec.Pi1 LeanVM.Parameters Finset
+open Spec Spec.Pi1 Spec.Field Finset
 
 /-! ## Arrays and sums -/
 

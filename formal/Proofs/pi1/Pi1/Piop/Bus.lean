@@ -22,12 +22,12 @@ bus of `C1`'s stack where the copies hold), the constraint vectors (`cvec`, whos
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Finset
+open Spec.Field Pi1.Rounds Finset
 open scoped ENNReal
 
 /-- **The bus and constraint model of round `0`.** -/
 structure BusModelG {St : Type} (inst : St → Lv42.Protocol.M3Instance)
-    (stack : (s : St) → Stk → LeanVM.Protocol.Column (inst s).μ) (input : (s : St) → (inst s).Stmt) where
+    (stack : (s : St) → Stk → LeanPcs.Protocol.Column (inst s).μ) (input : (s : St) → (inst s).Stmt) where
   /-- The heap the verifier reads off `C1`. -/
   hd : St → Stk → Pi1.Heap.HeapData
   wf : ∀ (s : St) (c : Stk), (hd s c).WellFormed
@@ -51,7 +51,7 @@ structure BusModelG {St : Type} (inst : St → Lv42.Protocol.M3Instance)
 namespace BusModelG
 
 variable {St : Type} {inst : St → Lv42.Protocol.M3Instance}
-  {stack : (s : St) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St) → (inst s).Stmt}
+  {stack : (s : St) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St) → (inst s).Stmt}
   (B : BusModelG inst stack input)
 
 /-- **The relation but for `aux`**: `M3Holds` but for `aux`, and the copies. -/

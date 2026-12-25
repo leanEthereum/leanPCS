@@ -24,7 +24,7 @@ Nothing here evaluates `E` in the kernel: every fact is algebra or a rewrite.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters Finset
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset
 
 /-! ## Powers -/
 

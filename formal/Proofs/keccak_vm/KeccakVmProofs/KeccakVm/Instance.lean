@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The instance follows leanerVM's
--- `lean_vm/LeanVM/Protocol/LeanIsa.lean` (`mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column
+-- `lean_vm/LeanPcs/Protocol/LeanIsa.lean` (`mumbai` f0393df4, MIT OR Apache-2.0): its five opcode tables, its column
 -- groups, its boundary blocks, public lines and stacking are reused or repeated; the `SHA3` table's flushes are
 -- `crates/leanvm/statement/src/layout.rs::flushes_sha3` (leanVM `9d50c92a3`'s `Sha3Table`).
 module
@@ -48,8 +48,8 @@ position, and on every executed `SHA3` row `t`, output lane `l` is block `t`'s o
 
 namespace KeccakVm
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Protocol LeanVM.Semantics Lv42.Protocol Lv42.Arithmetization CompPoly CPoly
+open Spec.Field
+open LeanPcs.Protocol LeanPcs.Semantics Lv42.Protocol Lv42.Arithmetization CompPoly CPoly
 open CMlPolynomialEval
 open Lv42.Parameters (Flock.kSkip)
 open Lv42.Protocol.LeanIsa (Sizes baseComponent baseTable sideOf minMu maxMu)

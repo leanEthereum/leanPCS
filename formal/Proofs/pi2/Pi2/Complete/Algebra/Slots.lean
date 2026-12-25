@@ -14,17 +14,17 @@ public import Pi2.Complete.Algebra.QPoly
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 theorem bitsToNat_eq_cubeIdx {m : Nat} (b : Fin m → Bool) :
-    LeanVM.Protocol.Whir.bitsToNat b = Base.Ntt.cubeIdx b := by
-  unfold LeanVM.Protocol.Whir.bitsToNat Base.Ntt.cubeIdx
+    LeanPcs.Protocol.Whir.bitsToNat b = Base.Ntt.cubeIdx b := by
+  unfold LeanPcs.Protocol.Whir.bitsToNat Base.Ntt.cubeIdx
   refine Finset.sum_congr rfl fun k _ ↦ ?_
   cases b k <;> simp
 
 /-- A table read through `bitsToNat` is its novel-basis polynomial. -/
 theorem tablePoly_bits {m : Nat} (f : Nat → E) :
-    QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ f (LeanVM.Protocol.Whir.bitsToNat b)) = nov 0 m f := by
+    QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ f (LeanPcs.Protocol.Whir.bitsToNat b)) = nov 0 m f := by
   simp only [bitsToNat_eq_cubeIdx]
   exact tablePoly_cube f
 
@@ -78,7 +78,7 @@ theorem slotPoly_quotient (m : Nat) (hC qC : Array E) (L : List K)
   unfold slotPoly
   rw [show (4 : Nat) = 3 + 1 from rfl, sum_range_succ, ← nov_limbs m (slotElem m hC qC s)]
   have hterm : ∀ e < 4, QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦
-      tableOf L (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * (s + 4 * e))) =
+      tableOf L (LeanPcs.Protocol.Whir.bitsToNat b + 2 ^ m * (s + 4 * e))) =
       nov 0 m (fun k ↦ ofK (if e < 3 then Membership.limbOf (slotElem m hC qC s k) e else 0)) := by
     intro e he
     rw [tablePoly_bits (fun k ↦ tableOf L (k + 2 ^ m * (s + 4 * e)))]

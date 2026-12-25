@@ -21,7 +21,7 @@ calls recorded (`recorded`) and honest commitments made in the model (`honestCom
 
 namespace Security.Frame
 
-open Spec LeanVM.Semantics
+open Spec LeanPcs.Semantics
 
 instance Rpm.Comp.instInhabited {α : Type} [Inhabited α] : Inhabited (Rpm.Comp α) := ⟨.pure default⟩
 
@@ -31,7 +31,7 @@ def recorded {α : Type} (c : Rpm.Comp α) : Rpm.Comp (α × Rpm.Log) := (c.inte
 
 /-- **An honest commitment in the model**: leanPCS's commitment of `words` at `shape` over the random permutation
 (`LeanPcs.Prover.commit`), with the calls it made; `none` if the shape has no commitment. -/
-def honestCommitment (shape : LeanPcs.Shape) (words : Vector LeanVM.Parameters.K (2 ^ shape.n)) :
+def honestCommitment (shape : LeanPcs.Shape) (words : Vector Spec.Field.K (2 ^ shape.n)) :
     Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
   recorded ((·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation shape words)
 

@@ -16,7 +16,7 @@ coefficient an `E` constant times a power of `γ` (`Pi2.Piop.FormulaPoly`), and 
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 /-! ## Only the powers a formula takes -/
 

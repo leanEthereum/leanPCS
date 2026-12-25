@@ -1,12 +1,12 @@
 module
 
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Step.Fresh
+public import LeanPcs.Zk.Step.Fresh
 
 /-!
 # The run of the Merkle-lazy game's oracles, a call at a time
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Fresh.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/Fresh.lean` (vendored in
 `formal/Proofs/lean_vm`).
 
 The Merkle-lazy game runs against the indifferentiability simulator over two lazily sampled
@@ -24,8 +24,8 @@ random oracles, `H` and `F` (`lazyImpl plainBase`).
 
 namespace LeanPcs.Zk.Masked
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 
 /-! ## The run -/

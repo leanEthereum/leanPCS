@@ -20,7 +20,7 @@ computed from its sorted blocks, `Pi1.Sound.Link.heap_reference`), so:
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Sound.Link
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Sound.Link
 
 theorem mainShape_reference : MainShape Data.reference := by
   refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold digitCount) <;> rw [heap_reference] <;> decide +kernel

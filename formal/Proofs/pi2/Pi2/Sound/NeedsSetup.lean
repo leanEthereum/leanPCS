@@ -33,7 +33,7 @@ its commitment from the calls of the setups and the adversary, but with probabil
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)

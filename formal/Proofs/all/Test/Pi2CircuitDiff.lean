@@ -19,7 +19,7 @@ be equal.
   contract IVs = `Spec.Pi1.contractIv` (`Deployment.pi1IvAgrees`), both folds at 128 and 8 signatures.
 -/
 
-open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout LeanVM.Parameters
+open Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout Spec.Field
 
 namespace Pi2CircuitDiff
 

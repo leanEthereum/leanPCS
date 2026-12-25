@@ -2,7 +2,7 @@
 module
 
 public import PcsUse.Basic
-public import LeanVM.Pcs.Zk.Simulator
+public import LeanPcs.Zk.Simulator
 
 /-!
 # Two runs coupled step by step

@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Circuit.Bits
-public import LeanVM.Protocol.Keccak.Bits
+public import LeanPcs.Protocol.Keccak.Bits
 import Base.Keccak.Bits
 public import Pi2.Eval.Circuit.Rounds
 
@@ -17,7 +17,7 @@ The value-level relations both of π2's Keccak-f gadgets give (D8t's rows of 8, 
   `A j l z₀ + D j (l mod 5) z₀` for `l = π⁻¹(x + 5y)`, `z₀ = z − ρ_l` (`chiIn`); the last round's planes `y < L`
   alone (a permutation whose caller reads lanes `0 .. lanes` makes round 23's planes `0 .. ⌈lanes/5⌉`).
 
-`roundRel_keccakF`: on bits, `A 24` is `keccakF1600` of `A 0` (Spec's `LeanVM.Semantics.keccakF1600`, read bit by bit
+`roundRel_keccakF`: on bits, `A 24` is `keccakF1600` of `A 0` (Spec's `LeanPcs.Semantics.keccakF1600`, read bit by bit
 through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's planes made.
 -/
 
@@ -25,7 +25,7 @@ through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's plane
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakGkr LeanVM.Protocol.Verifier
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr LeanPcs.Protocol.Verifier
 
 /-- θ's column parity of a state of words (`A l z`: lane `l`, slice `z`). -/
 def colSum (A : ℕ → ℕ → K) (x z : ℕ) : K := A x z + A (x + 5) z + A (x + 10) z + A (x + 15) z + A (x + 20) z

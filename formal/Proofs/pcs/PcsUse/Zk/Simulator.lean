@@ -1,12 +1,12 @@
 module
 
-public import LeanVM.Pcs.Zk.Simulator
+public import LeanPcs.Zk.Simulator
 public import PcsUse.Zk.Hybrids
 
 /-!
 # A coin of the Merkle-lazy game
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Simulator.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Simulator.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `simulateQ_coin_run`: a coin of the game, run in the two-oracle random-oracle model by the indifferentiability
@@ -22,8 +22,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 
 omit [ZkLayout] in
 /-- A coin of the game in the random-oracle run. -/

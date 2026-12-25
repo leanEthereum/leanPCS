@@ -16,7 +16,7 @@ A pair of `adapt L` holds exactly the positions of a block's row of its role (`p
 
 namespace Pi2.Sound
 
-open Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Polynomial Spec.Field Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (pairAt InPairAt pushesAt Shape InPair omega cantorOK)
 
 variable {L : Layout.Circuit}

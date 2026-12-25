@@ -22,7 +22,7 @@ Off both, `Algebra` gives π2's part (`good_of`).
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt reduceOf statementOf)
 open PcsUse (Always)
 

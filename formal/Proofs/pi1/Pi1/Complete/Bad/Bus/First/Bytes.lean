@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Bad.Bus.Unique.Root
-public import LeanVM.Pcs.Zk.Lanes320
+public import LeanPcs.Zk.Lanes320
 
 /-!
 # A node's call
@@ -19,7 +19,7 @@ byte `120` is the padding's `0x01` (**`pairCall_ne_blockOf`**). A digest's bytes
 
 namespace Pi1.Complete.Bad
 
-open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 
 /-- **A digest's bytes** are its digest part's. -/

@@ -22,7 +22,7 @@ only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on b
 
 namespace Membership.F0.ChiCircuit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 
 /-! ## Rows -/
 

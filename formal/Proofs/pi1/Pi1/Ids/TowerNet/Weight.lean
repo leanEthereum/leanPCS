@@ -18,7 +18,7 @@ stages, after `J` of which position `m ≡ 0 mod 2^J` holds `Σ_{t<2^J} P_J(m + 
 
 namespace Pi1.Ids.TowerNet
 
-open LeanVM.Parameters Spec.Pi1.Tower Finset Pi1.Flock.Uni
+open Spec.Field Spec.Pi1.Tower Finset Pi1.Flock.Uni
 
 /-! ## `sqn` -/
 

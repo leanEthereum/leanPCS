@@ -19,7 +19,7 @@ in the same order (`lazyRounds_eq`).
 
 namespace Test.Fast
 
-open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier
+open Spec.Field LeanPcs.WhirProver LeanPcs.Protocol.Verifier
 
 @[expose] public section
 
@@ -582,7 +582,7 @@ theorem tensor_entry (hats : List K) (k i : Nat) (hk : k ≤ hats.length) (hi : 
     rw [e]
 
 /-- `LeanPcs.Prover.levelsA` after the fold rounds of its first level. -/
-def levelsAfter (mu : Nat) (level : Whir.Level) (rest : List LeanPcs.Level) (wp : Array E × Array E) :
+def levelsAfter (mu : Nat) (level : Spec.Whir.Level) (rest : List LeanPcs.Level) (wp : Array E × Array E) :
     Script Unit :=
   let (w, p) := wp
   let mu := mu - level.fold
@@ -590,7 +590,7 @@ def levelsAfter (mu : Nat) (level : Whir.Level) (rest : List LeanPcs.Level) (wp 
   match rest with
   | [] => do
     Script.sendList p.toList
-    Script.grindBits Whir.queryGrindingBits
+    Script.grindBits Spec.Whir.queryGrindingBits
     let _ ← Script.follow (sampleQueries depth level.queries)
     let _ ← Script.queryS
     (foldRoundsA mu w p).bind fun _ ↦ .ret ()
@@ -599,13 +599,13 @@ def levelsAfter (mu : Nat) (level : Whir.Level) (rest : List LeanPcs.Level) (wp 
     let z ← Script.sampleN mu
     let e := eqTable z
     Script.sendE (dotA p e)
-    Script.grindBits Whir.queryGrindingBits
+    Script.grindBits Spec.Whir.queryGrindingBits
     let queries ← Script.follow (sampleQueries depth level.queries)
     let lam ← Script.sampleE
     let _ ← Script.queryS
     LeanPcs.Prover.levelsA mu rest (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)]) p
 
-theorem levelsA_cons (mu : Nat) (level : Whir.Level) (bits : Nat) (rest : List LeanPcs.Level) (w p : Array E) :
+theorem levelsA_cons (mu : Nat) (level : Spec.Whir.Level) (bits : Nat) (rest : List LeanPcs.Level) (w p : Array E) :
     LeanPcs.Prover.levelsA mu (⟨level, bits⟩ :: rest) w p =
       (LeanPcs.Prover.groundFoldRounds bits level.fold w p).bind (levelsAfter mu level rest) := rfl
 
@@ -700,11 +700,11 @@ def claimAtP {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape
 
 section Prove
 
-variable {M : Type → Type} [Monad M] (π : LeanVM.Semantics.KeccakState → M LeanVM.Semantics.KeccakState)
+variable {M : Type → Type} [Monad M] (π : LeanPcs.Semantics.KeccakState → M LeanPcs.Semantics.KeccakState)
 
 /-- `LeanPcs.Prover.prove`, compiled after `proveWhir_eq`. -/
 def provePar {shape : LeanPcs.Shape} (committed : LeanPcs.Prover.Committed shape) (point : Vector E shape.n) :
-    M (Option LeanVM.Protocol.Compile.Proof) := do
+    M (Option LeanPcs.Protocol.Compile.Proof) := do
   let some levels := LeanPcs.ladder shape.n shape.logInvRate | pure none
   let claim := committed.claimAt point
   let oodPoint ← LeanPcs.oodPointWith π shape committed.commitment.root

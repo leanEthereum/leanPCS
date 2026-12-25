@@ -239,7 +239,7 @@ fn render_circuits(rows: &str, made: &[(&Shape, Made)]) -> String {
         &["Spec.Pi2.Compile", "Spec.Pi2.Data.Setup", "Spec.Pi1.Data.Graph", "Spec.Pi1.Data.Graph8"],
         DATA,
     );
-    writeln!(w, "open LeanVM.Parameters").unwrap();
+    writeln!(w, "open Spec.Field").unwrap();
     writeln!(w).unwrap();
     for (shape, m) in made {
         let at = if shape.suffix.is_empty() {
@@ -323,7 +323,7 @@ fn render_setup(made: &[(&str, &Shape, Made)]) -> String {
     let mut out = String::new();
     let w = &mut out;
     header(w, "the instances' constants", &["Spec.Pi2.Layout"], DATA);
-    writeln!(w, "open LeanVM.Parameters").unwrap();
+    writeln!(w, "open Spec.Field").unwrap();
     writeln!(w).unwrap();
     let mut ivs: Vec<(&str, [u8; 32])> = Vec::new();
     for (rows, shape, m) in made {
@@ -455,7 +455,7 @@ fn vector_text(name: &str, log_width: u8, drop_one: bool) -> (String, Option<Str
         let mut t = String::new();
         let w = &mut t;
         header(w, "the reference shape with a claim dropped, D8t (test data)", &["Spec.Pi2.Verifier"], TEST);
-        writeln!(w, "open LeanVM.Parameters Spec.Pi2").unwrap();
+        writeln!(w, "open Spec.Field Spec.Pi2").unwrap();
         writeln!(w).unwrap();
         circuit_def(w, "D8t", "circuit", "128 signatures, `F`'s claim encoded by the contract", &circuit, None);
         writeln!(

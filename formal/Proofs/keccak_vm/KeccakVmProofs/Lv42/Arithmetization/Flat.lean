@@ -27,7 +27,7 @@ statement here reads; so they are restated here, over its components:
 
 namespace Lv42.Flat
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization
 open Air.Flat (Component)
 

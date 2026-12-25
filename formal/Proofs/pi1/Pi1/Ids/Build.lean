@@ -27,14 +27,14 @@ verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
 open scoped ENNReal
 
 variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
 
 /-- **The bridges** of π1-rec4's identity model at a deployment. -/
 structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3Instance}
-    {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
+    {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     (d n degBad np : ℕ) : Prop where
   batchSmall : batchV D.shape ≤ 64
@@ -106,7 +106,7 @@ theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layout
 
 /-- **π1-rec4's identity model** from the bridges. -/
 noncomputable def ids4 {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}
-    {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
+    {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np) :
     UniIdsK3 F rel (kFlockRbr3 F hT D.κ) np where

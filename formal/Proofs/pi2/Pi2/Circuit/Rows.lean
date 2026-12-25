@@ -15,7 +15,7 @@ circuit (`push_expr`), and a placement's word as its value's producer's push (`c
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- A circuit's row width is positive. -/
 theorem width_pos (c : Layout.Circuit) : 0 < width c := Nat.two_pow_pos _

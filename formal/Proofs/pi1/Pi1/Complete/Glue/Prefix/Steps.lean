@@ -22,7 +22,7 @@ returns what the writer's matching step wrote, and its draws are the writer's, i
 
 namespace Pi1.Complete.Glue
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
 
 variable (g : KeccakState → KeccakState)
 

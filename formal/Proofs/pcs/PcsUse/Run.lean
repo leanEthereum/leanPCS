@@ -20,7 +20,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM.Semantics
+open LeanPcs.Semantics
 
 /-- The edges of the lazily sampled permutation. -/
 abbrev Edges : Type := Common.PermutationEdges KeccakState

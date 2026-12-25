@@ -27,7 +27,7 @@ part reads `p` and `q` within a half, its linear part `p` alone, its constant is
 
 namespace Pi2.Piop
 
-open Finset Polynomial LeanVM.Parameters Spec.Pi2
+open Finset Polynomial Spec.Field Spec.Pi2
 
 /-! ## Block forms -/
 

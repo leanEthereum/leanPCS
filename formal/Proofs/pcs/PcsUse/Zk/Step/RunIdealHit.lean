@@ -2,14 +2,14 @@ module
 
 public import PcsUse.Zk.Step.RunIdealSteps
 public import PcsUse.Zk.Step.RefuseBound
-public import LeanVM.Pcs.Zk.Step.RunIdealHit
+public import LeanPcs.Zk.Step.RunIdealHit
 
 /-!
 # No edge holds the first round message
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealHit.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealHit.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 `hit_le_proved`, step S4 of the run against the ideal opening (`RunIdealSteps.lean`):
 the masks drawn, the run of the strategy of the honest table has an edge of the simulator that
@@ -36,10 +36,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal

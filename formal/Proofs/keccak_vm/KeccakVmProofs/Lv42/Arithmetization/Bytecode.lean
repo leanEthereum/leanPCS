@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Bytecode
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Bytecode.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`. Changed: the hash instruction is not ported (`Lv42.Spec.Isa`); an opcode-`g^5`
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Bytecode.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`. Changed: the hash instruction is not ported (`Lv42.Spec.Isa`); an opcode-`g^5`
   entry, the hash instruction's, is well formed without decoding (`EntryOk`, the bytecode pull's guarantee).
 
   The decoder for canonical eight-coordinate bus entries, and the well-formed entries.
@@ -57,7 +57,7 @@ theorem. Those interfaces require separate coverage or rejection proofs.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 @[expose] public section

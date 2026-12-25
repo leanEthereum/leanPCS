@@ -1,7 +1,7 @@
 module
 
 public import Base.Keccak.Bytes
-public import LeanVM.Pcs.OpenPruned
+public import LeanPcs.OpenPruned
 import PcsUse.Claim
 
 /-!
@@ -15,7 +15,7 @@ element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`
 
 namespace Membership.Soundness
 
-open Spec LeanVM.Parameters
+open Spec Spec.Field
 
 /-- The `k`-th element of elements' bytes. -/
 theorem element_flatMap (xs : List E) (k : Nat) (hk : k < xs.length) :

@@ -1,11 +1,11 @@
 module
 
 public import Recursion.Natural
-public import Common.RandomPermutationEager
+public import LeanPcs.Common.RandomPermutationEager
 public import Spec.Pi2.Verifier
 public import PcsUse.Basic
-public import LeanVM.Pcs.Natural
-public import Common.Probability
+public import LeanPcs.Natural
+public import LeanPcs.Common.Probability
 
 /-!
 # Games compared with the permutation fixed
@@ -23,7 +23,7 @@ first part (the setups and the adversary) compare by what their last parts compu
 
 namespace Recursion.Couple
 
-open OracleComp OracleSpec Spec LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec Spec Spec.Field LeanPcs.Semantics
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/

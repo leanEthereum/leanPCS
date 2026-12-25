@@ -25,7 +25,7 @@ stream; any other encoded from π1's calls) and π2's.
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- The transcript's name with the fold values (`NAME`). -/
 def name : Bytes := ascii "leanvm-rec-pi2v10"

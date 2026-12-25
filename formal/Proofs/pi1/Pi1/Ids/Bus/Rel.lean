@@ -23,7 +23,7 @@ the shape's memory and the counts (`instK`), and a `C1` stack `c` names the Kecc
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters LeanVM.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Stack
+open Spec.Field LeanPcs.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Stack
 open _root_.KeccakVm.KeccakIsa (Col kappa keccakIsaμ blocks flockCol sha3Col)
 open Spec.KeccakVm (opSha3)
 
@@ -242,7 +242,7 @@ abbrev instK (D : Dep) (hp : D.program.Valid) (s : St4) : Lv42.Protocol.M3Instan
   _root_.KeccakVm.keccakIsaInstance (KeccakVmProofs.progOf D.program hp) (sizesK D s)
 
 /-- **The Keccak VM's stack a `C1` stack carries** at a statement. -/
-abbrev stackK (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) : LeanVM.Protocol.Column (instK D hp s).μ :=
+abbrev stackK (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) : LeanPcs.Protocol.Column (instK D hp s).μ :=
   kvStack (KeccakVmProofs.progOf D.program hp) (sizesK D s) D.shape c
 
 /-- The public input at a statement. -/

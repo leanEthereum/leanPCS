@@ -20,10 +20,10 @@ it.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile
 
 /-! ## Merkle trees -/
 
@@ -205,6 +205,6 @@ def runScript (P : VerifierProgram Unit) {β : Type} (S : Script β) (seed : Kec
 
 end Run
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

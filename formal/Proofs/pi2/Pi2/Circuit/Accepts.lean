@@ -17,7 +17,7 @@ nonzero check, the stream's length).
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 theorem claimOk_hash {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array InstIO} {stop : Nat → Bool}
     {graph : Spec.Pi1.Graph} {i : Nat} {cr : ClaimRec} (h : claimOk c F tr insts stop graph i cr = true) :

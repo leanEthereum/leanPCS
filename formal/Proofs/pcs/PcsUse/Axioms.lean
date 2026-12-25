@@ -2,13 +2,13 @@
 module
 
 import PcsUse
-import Base.AxiomAudit
+import LeanPcs.AxiomAudit
 
 /-!
 # The axiom audit of `PcsUse`
 
 Every declaration of `PcsUse`'s modules depends on `propext`, `Classical.choice` and `Quot.sound` alone
-(`#audit_axioms`, `Base.AxiomAudit`). This module imports every module of the package and is a root of the
+(`#audit_axioms`, `LeanPcs.AxiomAudit`). This module imports every module of the package and is a root of the
 `PcsUse` library, so `lake build PcsUse` runs the audit.
 -/
 

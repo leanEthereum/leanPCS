@@ -16,7 +16,7 @@ the linear forms and formulas, the public side, the row's cells from the fold va
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 namespace Ctx
 

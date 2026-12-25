@@ -19,7 +19,7 @@ hash's five limbs its five scalars (`claimHash_limbs`).
 
 namespace Pi2.Sound
 
-open Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Polynomial Spec.Field Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (pairAt InPairAt pushesAt Shape omega cantorOK gammasOf)
 
 variable {L : Layout.Circuit}

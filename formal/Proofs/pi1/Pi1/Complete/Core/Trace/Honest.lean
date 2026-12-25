@@ -15,7 +15,7 @@ For a choice in scope (a valid execution fitting a valid shape), `traceOf`'s tra
 
 namespace Pi1.Complete.Core.Trace
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 
 /-- **The honest trace's facts**, with no hypothesis beyond the choice's scope. -/
 theorem traceFacts_honest (shape : Spec.Pi1.Shape) (program : Program) (publicInput : Spec.Bytes)

@@ -15,12 +15,12 @@ numbered step. The seed and the check that the proof is consumed are the compile
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
-open LeanVM.Protocol.Compile
-open LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open Spec.Field
+open LeanPcs.Semantics
+open LeanPcs.Protocol.Compile
+open LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
 
 /-- The announced sizes, read and checked, and the layout they give: the layout and the WHIR rate
 exponent. -/
@@ -32,7 +32,7 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := 
   let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
   VerifierProgram.require (1 ≤ logInverseRate ∧ logInverseRate ≤ 4)
   let layout ← liftOption (buildLayout bytecode logMemory tableRows)
-  VerifierProgram.require (Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack)
+  VerifierProgram.require (Spec.Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Spec.Whir.maxLogStack)
   return (layout, logInverseRate)
 
 /-- Step 2's out-of-domain sample, read right after the stack's root, which makes the opening
@@ -197,7 +197,7 @@ def verifyDeferred (bytecode : List K) (iv publicInput : Digest256) (claim : Byt
     (proof : Proof) : Bool :=
   Id.run (verifyDeferredWith (m := Id) keccakF1600 bytecode iv publicInput claim proof)
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 /-! ## The sizes a proof announces
 
@@ -206,9 +206,9 @@ reads only absorb, so no hash or permutation is consulted for a value, and runni
 permutation answered by `default` gives the layout the proof announces. The extractor's budget
 (`Security/CostMachine.lean`) grows with the stack size it announces. -/
 
-namespace LeanVM.Protocol.Compile
+namespace LeanPcs.Protocol.Compile
 
-open LeanVM.Parameters
+open _root_.Spec.Field
 
 /-- A run with every permutation answered by `default`, for the steps that only read scalars: what
 they read does not depend on the sponge. -/
@@ -216,15 +216,15 @@ def runPure {α : Type} (program : VerifierProgram α) (s : VerifierProgramState
     (α × VerifierProgramState) :=
   Id.run (run (m := Id) (fun _ ↦ default) program s)
 
-end LeanVM.Protocol.Compile
+end LeanPcs.Protocol.Compile
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile
 
 def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × Nat) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

@@ -28,8 +28,8 @@ The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, w
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-  LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash
 open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The calls of `C1`'s commitment -/
@@ -46,8 +46,8 @@ def treeCalls (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (words :
   match ladder shape.n shape.logInvRate with
   | some (first :: _) =>
     ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g)
-      (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir)
-      (LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
+      (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir)
+      (LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray)).run []).2
   | _ => []
 
 /-- **A trace's `C1` commitment recorded in the edges, with a root**: every call of the commitment's tree at the
@@ -163,10 +163,10 @@ theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_blockOf data i (by simpa using h1)
   have h2 : Spec.rateBytes (blockOf data) =
-      LeanVM.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (blockOf data))) := by
-    unfold Spec.rateBytes LeanVM.RpmVcv.lanesBytes
+      LeanPcs.RpmVcv.lanesBytes ((List.range 17).map (Keccak.lane (blockOf data))) := by
+    unfold Spec.rateBytes LeanPcs.RpmVcv.lanesBytes
     rw [List.flatMap_map]
-  rw [h2, h1, LeanVM.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
+  rw [h2, h1, LeanPcs.RpmVcv.lanesBytes_ofFn_leLane _ _ hlen]
 
 /-- **The rate of a one-block message's input holds the message**: its first `n` bytes. -/
 theorem blockData_blockOf {data : Bytes} (h : data.length < rate) :

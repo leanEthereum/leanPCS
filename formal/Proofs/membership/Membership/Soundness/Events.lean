@@ -3,7 +3,7 @@ module
 public import Membership.Soundness.Trace
 public import Membership.F1.Cantor
 public import Membership.Statement
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 
 /-!
 # Knowledge soundness: the extractor, the events, what the PCS layer must bound
@@ -27,7 +27,7 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
 open Security.Membership (Outcome)
 open Membership.Claims (Holds)
 

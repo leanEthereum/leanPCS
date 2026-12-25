@@ -19,7 +19,7 @@ so that the games of `Security.Membership` and `Security.Recursion` are about th
 
 namespace Security.Contracts
 
-open Spec LeanVM.Parameters
+open Spec Spec.Field
 
 /-- A contract is a verifier: equal on every input. -/
 def ContractIsVerifier (contract verifier : Bytes → Option Bytes) : Prop := ∀ input, contract input = verifier input

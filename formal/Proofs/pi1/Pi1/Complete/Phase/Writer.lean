@@ -22,7 +22,7 @@ as the state and at most `u + W` bytes pending. It composes (`wcost_bind`), and 
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls)
 

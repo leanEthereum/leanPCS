@@ -34,14 +34,14 @@ namespace Membership.Zk.Compose.Multi
 
 open Security.Membership (proofCalls)
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ
     liftZ_liftCoins_bind_cost openCost toModel zCost)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost foldsCost)
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
-open LeanVM.Prover (grindTries)
-open LeanVM.Protocol.Verifier (levelHeight)
+open LeanPcs.WhirProver (grindTries)
+open LeanPcs.Protocol.Verifier (levelHeight)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -414,7 +414,7 @@ theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLa
     refine cost_bind (a := 8) ((LeanPcs.Zk.Calls.claimSeedWith_cost hashCost_envOps _ _ _).mono
       (Calls.claimSeed_le hv.zk.1)) (fun _ ↦ ?_) le_rfl
     refine cost_bind (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · exact LeanPcs.Zk.Calls.pCost_stopInK _ 1 Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
+    · exact LeanPcs.Zk.Calls.pCost_stopInK _ 1 Spec.Whir.initialFold _ (Calls.verifyWhir_cost' (c := lazyCostsE)
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) (first :: rest) _ _ _ _ _ (Calls.fits_costs hf hn le_rfl le_rfl))
     · rcases hp : r.2.proof with _ | proof
       · exact cost_pure _ _

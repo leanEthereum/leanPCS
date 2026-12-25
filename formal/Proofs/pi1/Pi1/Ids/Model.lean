@@ -33,7 +33,7 @@ Out of range (row counts not as the verifier accepts them, `CountsFit`), for a F
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
 
 /-! ## A relation's difference on a stack -/
 
@@ -209,7 +209,7 @@ noncomputable def zb (D : Dep) (fd : Done) : Polynomial E := zBad D.shape ((floc
 def qfOff (S : Shape) : ℕ := (((layoutOf S .c1).limbs .qflock).headD (0, 0, 0)).2.2
 
 /-- **`C1`'s column `q_flock`**: `2^(11 + κ)` words from its offset. -/
-def qf (S : Shape) (κ : ℕ) (c : Stk) : LeanVM.Protocol.Column (_root_.KeccakVm.kWords + κ) :=
+def qf (S : Shape) (κ : ℕ) (c : Stk) : LeanPcs.Protocol.Column (_root_.KeccakVm.kWords + κ) :=
   ⟨Vector.ofFn fun x ↦ c (qfOff S + x.val)⟩
 
 end Pi1.Ids

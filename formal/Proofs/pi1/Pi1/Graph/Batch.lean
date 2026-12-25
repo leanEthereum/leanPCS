@@ -19,7 +19,7 @@ twist are at most their point's and the batch point's length. With them, `sim_we
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
 
 variable {env : Env}
 

@@ -1,15 +1,15 @@
 module
 
 public import PcsUse.Zk.Step.FixedAnswer
-public import LeanVM.Pcs.Zk.Step.BadSplit
-public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
+public import LeanPcs.Zk.Step.BadSplit
+public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 
 /-!
 # The bad histories, in two parts
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/BadSplit.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/BadSplit.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 A bad history of the game (`GBad`) is one with a mismatch (`Mismatch`: an answer to `plant` or to
 `announce` that the environment does not give, but for a coincidence of the simulated
@@ -34,8 +34,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 
 /-! ## The two parts -/

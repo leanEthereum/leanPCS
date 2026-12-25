@@ -27,8 +27,8 @@ claim and for no data with a row moved.
 
 namespace Membership.Zk.T
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
 open Membership.Zk.W
 
 noncomputable section
@@ -376,7 +376,7 @@ theorem exists_cells_moving_row {R : ℕ} (he : d + 1 + 7 ≤ 64) (hR : d + 1 + 
       ∀ Δ : Vector K (2 ^ (d + 1 + 7)),
         (∀ x h u, cell Δ x h u = tCells (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) A x h u) →
         ViewVanishes (d + 1 + 7) R (List.ofFn (tPointFn c₁ c₂ q)) (List.ofFn z) (List.ofFn α) Q Δ ∧
-          tBlock (LeanVM.Prover.stackWordFast (d + 1 + 7) R Δ.toArray π) = List.ofFn τ := by
+          tBlock (LeanPcs.WhirProver.stackWordFast (d + 1 + 7) R Δ.toArray π) = List.ofFn τ := by
   classical
   set D0 : (Fin 5 → Bool) → (Fin d → Bool) → Bool → Bool → K := fun _ _ _ _ ↦ 0 with hD0
   have hyπ := ofBits_ne_of_ne hR hπ hQπ

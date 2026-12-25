@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Tables.Basic
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Tables/Basic.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Tables/Basic.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`.
 
   The vocabulary the opcode tables share: the `Option` fact that turns a `guard` of `execute`
   into an equation.
@@ -20,7 +20,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Channels
 
 Nothing here is transcribed. The limb arithmetic the tables share (`add_limbs`, `mul_limbs`,
 `ofK_eq_ofLimbs`, `isInK_ofLimbs`, `ofLimbs_of_isInK`, `ofLimbs_eq_zero_iff`) is
-`LeanVM.Parameters.Field`'s. A row's three-limb column `v` is the word
+`Spec.Field.Field`'s. A row's three-limb column `v` is the word
 `E.ofLimbs v[0] v[1] v[2]`, spelled as `MemPull.Guarantees` spells it.
 
 `guard_bind_eq_some_iff` is the `Option` fact the `*_refines_iff` characterisations need:
@@ -30,7 +30,7 @@ Nothing here is transcribed. The limb arithmetic the tables share (`add_limbs`, 
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-- A guarded `Option` computation succeeds exactly when the guard holds and the rest does. -/

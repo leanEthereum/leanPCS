@@ -15,7 +15,7 @@ words before it); `Plan.witness` a fold setting each creation position's final p
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit
 
 /-! ## Folds -/
 

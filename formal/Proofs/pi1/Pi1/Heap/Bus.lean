@@ -10,7 +10,7 @@ public import Pi1.Heap.Fingerprint
 # The bus fingerprint, and the heap at the challenges
 
 `docs/pi1.md` §5: a bus tuple `τ` (sixteen coordinates of `K`) has the fingerprint
-`β + Σ_s eq(α, s)·τ_s`, `α ∈ E⁴`, `β ∈ E` (`fp`). It is `LeanVM.Protocol.Eq4.fingerprint` (`Fingerprint.lean`)
+`β + Σ_s eq(α, s)·τ_s`, `α ∈ E⁴`, `β ∈ E` (`fp`). It is `LeanPcs.Protocol.Eq4.fingerprint` (`Fingerprint.lean`)
 shifted by `β`, and in characteristic two `β + π_α(τ) = β − π_α(τ)` (`fp_eq_sub`), so a product of fingerprints is
 `sideProduct` (`fpProd_fp_eq_sideProduct`).
 
@@ -22,7 +22,7 @@ each other are counted in `Pi1.Rounds.BusSq`. Zero fingerprints need no exclusio
 
 namespace Pi1.Heap
 
-open LeanVM.Parameters LeanVM.Protocol.Eq4 Finset OracleComp
+open Spec.Field LeanPcs.Protocol.Eq4 Finset OracleComp
 open scoped ENNReal
 
 /-- **The bus fingerprint** (`docs/pi1.md` §5): `β + Σ_s eq(α, s)·τ_s`. -/

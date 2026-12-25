@@ -17,7 +17,7 @@ at a node (`inK_lagrange`), and the eq weights of points in `K` (`inK_cubeEq`); 
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-- **An element of `E` in `K`**: in `ofK`'s image. -/
 def InK (x : E) : Prop := x ∈ ofKHom.fieldRange

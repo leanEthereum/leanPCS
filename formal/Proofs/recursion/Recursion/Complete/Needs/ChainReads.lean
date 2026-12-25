@@ -14,7 +14,7 @@ A plan whose adapted circuit reads three claim hashes and nothing else gives `12
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters
+open Spec Spec.Pi2 Spec.Field
 
 theorem mem_replicate_hash {r : Read} {n : ℕ} (h : r ∈ List.replicate n Read.hash) : r = .hash :=
   (List.mem_replicate.mp h).2

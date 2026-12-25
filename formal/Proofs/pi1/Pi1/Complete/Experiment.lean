@@ -22,7 +22,7 @@ staged prover (`proveOf`), the verdict (`frameS`, π1's acceptance `acceptsG` ov
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (AlwaysE AlwaysE.mono alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE
   bind_congr_always)
 

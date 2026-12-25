@@ -31,14 +31,14 @@ def takeBytes (n : Nat) (bytes : Bytes) : Option (Bytes × Bytes) :=
   if n ≤ bytes.length then some (bytes.take n, bytes.drop n) else none
 
 /-- The 24 bytes of an element of `E`, big-endian (`LeanPcs.elementBytes`). -/
-def elementBytes (x : LeanVM.Parameters.E) : Bytes := LeanPcs.elementBytes x
+def elementBytes (x : Spec.Field.E) : Bytes := LeanPcs.elementBytes x
 
 /-- The element of `E` of 24 bytes (`LeanPcs.elementOfBytes`). -/
-def elementOfBytes (bytes : Bytes) : LeanVM.Parameters.E := LeanPcs.elementOfBytes bytes
+def elementOfBytes (bytes : Bytes) : Spec.Field.E := LeanPcs.elementOfBytes bytes
 
 section With
 
-open LeanVM.Semantics LeanVM.Protocol
+open LeanPcs.Semantics LeanPcs.Protocol
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
@@ -54,14 +54,14 @@ end With
 
 /-- A Keccak state's rate: its 136 bytes, lanes `0 … 16` little-endian, the first 32 the digest
 (`leanvm_statement::transcript::keccak256_rate`). -/
-def rateBytes (state : LeanVM.Semantics.KeccakState) : Bytes :=
+def rateBytes (state : LeanPcs.Semantics.KeccakState) : Bytes :=
   (List.range 17).flatMap fun i ↦
-    LeanVM.Protocol.KeccakHash.wordBytes (LeanVM.Semantics.Keccak.lane state i)
+    LeanPcs.Protocol.KeccakHash.wordBytes (LeanPcs.Semantics.Keccak.lane state i)
 
 /-- The deployed permutation, Keccak-f[1600], as an oracle of the identity monad: every pure name of `Spec` that
 hashes is its `…With` form at it. -/
-def keccakPerm (s : LeanVM.Semantics.KeccakState) : Id LeanVM.Semantics.KeccakState :=
-  pure (LeanVM.Semantics.keccakF1600 s)
+def keccakPerm (s : LeanPcs.Semantics.KeccakState) : Id LeanPcs.Semantics.KeccakState :=
+  pure (LeanPcs.Semantics.keccakF1600 s)
 
 /-- Keccak-256, its 32 bytes (`primitives::hash::hash`): `keccak256With` at Keccak-f[1600]. -/
 def keccak256 (data : Bytes) : Bytes := Id.run (keccak256With keccakPerm data)
@@ -71,10 +71,10 @@ def bytesAt (data : Bytes) (offset len : Nat) : Bytes :=
   ((data.drop offset).take len) ++ List.replicate (len - (data.length - offset)) 0
 
 /-- Eight bytes as a `K`-word, big-endian (`crates/membership/quotient/src/statement.rs`'s `words`). -/
-def wordOfBytes (bytes : Bytes) : LeanVM.Parameters.K := LeanVM.Parameters.K.ofBits (beNat bytes)
+def wordOfBytes (bytes : Bytes) : Spec.Field.K := Spec.Field.K.ofBits (beNat bytes)
 
 /-- 32 bytes as four `K`-words, eight bytes each, big-endian. -/
-def wordsOf32 (bytes : Bytes) : List LeanVM.Parameters.K :=
+def wordsOf32 (bytes : Bytes) : List Spec.Field.K :=
   (List.range 4).map fun k ↦ wordOfBytes ((bytes.drop (8 * k)).take 8)
 
 end Spec

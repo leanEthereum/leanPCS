@@ -25,7 +25,7 @@ The half-domain `D ⊂ K` (`T'`), the columns `u, v : K → K` read on `D`, thei
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters
+open Spec.Field
 
 section Fill
 

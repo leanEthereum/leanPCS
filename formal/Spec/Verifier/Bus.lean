@@ -18,11 +18,11 @@ verifier derives from the running claim: in plain mode (no equality factor)
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
-open LeanVM.Protocol.Compile
+open Spec.Field
+open LeanPcs.Semantics
+open LeanPcs.Protocol.Compile
 
 def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
@@ -249,6 +249,6 @@ def tableSumcheck (heights : List Nat) (busForms : List (List Form))
   VerifierProgram.require (final = claim)
   return evaluations
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

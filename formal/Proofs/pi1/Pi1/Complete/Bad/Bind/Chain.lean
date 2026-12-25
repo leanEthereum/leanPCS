@@ -17,7 +17,7 @@ Two list lemmas: `mem_drop_of_lt`, `split_at`.
 
 namespace Pi1.Complete.Bad
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 
 /-- The capacity of the zero state, where a sponge starts. -/

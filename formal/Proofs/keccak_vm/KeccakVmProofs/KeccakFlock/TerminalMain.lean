@@ -26,7 +26,7 @@ tables of `chi_in`, `chi_in'` factor into lane, kind and round (`eqKernel_factor
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
+open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-! ## Lagrange weights sum to 1 -/
 

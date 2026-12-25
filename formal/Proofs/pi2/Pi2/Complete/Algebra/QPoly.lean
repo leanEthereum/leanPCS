@@ -6,7 +6,7 @@ import Pi2.Complete.Algebra.H
 import Pi2.Complete.Algebra.Limbs
 import Pi2.Sound.CircuitSetup
 import Base.Facts
-import LeanVM.Parameters.Field
+import LeanPcs.Field
 
 /-!
 # `q`'s polynomial
@@ -21,7 +21,7 @@ and `q`'s coefficients are its novel-basis polynomial on `D`'s `2N` points (`nov
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-- **The setup's polynomial**, `σ`'s: the multilinear extension of the setup's words read at `t`'s digits. -/
 noncomputable def sigmaPoly (c : Circuit) : E[X] := mlePoly c.logN (tableOf (setupWords c).toList)

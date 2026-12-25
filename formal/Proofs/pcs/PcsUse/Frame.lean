@@ -22,19 +22,19 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec
+open LeanPcs Spec.Field LeanPcs.Semantics Spec
 open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 
 /-- A 64-bit word has 8 bytes. -/
-theorem length_wordBytes (w : UInt64) : (LeanVM.Protocol.KeccakHash.wordBytes w).length = 8 := by
-  simp [LeanVM.Protocol.KeccakHash.wordBytes]
+theorem length_wordBytes (w : UInt64) : (LeanPcs.Protocol.KeccakHash.wordBytes w).length = 8 := by
+  simp [LeanPcs.Protocol.KeccakHash.wordBytes]
 
 /-- Keccak-256 has 32 bytes. -/
 theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
-  show (LeanVM.Protocol.KeccakHash.digestBytes _).length = 32
-  simp [LeanVM.Protocol.KeccakHash.digestBytes, List.length_flatMap, length_wordBytes]
+  show (LeanPcs.Protocol.KeccakHash.digestBytes _).length = 32
+  simp [LeanPcs.Protocol.KeccakHash.digestBytes, List.length_flatMap, length_wordBytes]
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by

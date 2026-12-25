@@ -26,7 +26,7 @@ order; a free cell is its own cycle.
 
 namespace Spec.Membership
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- The deployed circuit's rows, as a power of two (`LOG_ROWS`). -/
 def logRows : Nat := 22
@@ -187,9 +187,9 @@ def round (a : WireState) (rc : UInt64) : BuildM WireState := do
       a := a.set! (64 * i + z) (← xor (a.at i z) (d.getD (64 * (i % 5) + z) .zero))
   let mut b : WireState := Array.replicate 1600 .zero
   for i in [0:25] do
-    let r := LeanVM.Parameters.keccakRho.getD i 0
+    let r := Spec.Field.keccakRho.getD i 0
     for z in [0:64] do
-      b := b.set! (64 * LeanVM.Parameters.keccakPi i + (z + r) % 64) (a.at i z)
+      b := b.set! (64 * Spec.Field.keccakPi i + (z + r) % 64) (a.at i z)
   for y in [0:5] do
     for x in [0:5] do
       for z in [0:64] do
@@ -202,7 +202,7 @@ def round (a : WireState) (rc : UInt64) : BuildM WireState := do
 
 /-- **Keccak-f[1600]** on wires: the `24` rounds (`keccak_f`). -/
 def keccakF (a : WireState) : BuildM WireState :=
-  LeanVM.Parameters.keccakRC.foldlM round a
+  Spec.Field.keccakRC.foldlM round a
 
 /-- **Keccak-256 of a 64-byte block** on wires (`keccak256_64`): the message's `512` bits (byte order, low bit
 first) in the first eight lanes, the padding of a 64-byte message (`0x01` at byte `64`, `0x80` at byte `135`), the

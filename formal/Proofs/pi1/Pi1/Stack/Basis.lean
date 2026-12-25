@@ -28,7 +28,7 @@ four boolean coordinates and the digits of `ω_i`, is slot `s` of instruction `i
 
 namespace Pi1.Stack
 
-open LeanVM.Parameters Finset
+open Spec.Field Finset
 
 /-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
 

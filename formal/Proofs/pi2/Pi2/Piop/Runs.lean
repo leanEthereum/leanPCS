@@ -21,7 +21,7 @@ its pairs' `1/d_p` (`blockRuns_sum`), and **a group's entry of `at_t`, if its de
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 /-! ## Lists -/
 

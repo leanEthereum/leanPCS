@@ -17,7 +17,7 @@ hold on the committed words (`witness_claim_honest`, `setup_claim_honest`).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 local notation "sq" => QuotientSecurity.sq
 

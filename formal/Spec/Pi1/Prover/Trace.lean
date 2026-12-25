@@ -27,7 +27,7 @@ bytecode's final counts.
 
 namespace Spec.Pi1.Prover
 
-open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
+open Spec.Field LeanPcs.Semantics Spec.KeccakVm
 
 /-- **The placed trace** (the Rust's `Trace`, `placed`): the shape (its row counts the execution's), each table's
 columns (opcode order, column order of `KeccakVm.tables`) as `2^height` values in the verifier's row order, the

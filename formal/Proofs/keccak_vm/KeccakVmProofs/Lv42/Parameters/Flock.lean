@@ -2,7 +2,7 @@
   Lv42.Parameters.Flock
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Spec/Verifier.lean (its section "The Flock constants", lines
+  f0393df4, file lean_vm/LeanPcs/Spec/Verifier.lean (its section "The Flock constants", lines
   225-307). MIT OR Apache-2.0; see AGENTS.md.
 
   The constants of leanVM's Flock argument: the block sizes, the constant wire, the
@@ -13,12 +13,12 @@
 
 module
 
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Two
 
 namespace Lv42.Parameters
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 @[expose] public section
 
@@ -98,7 +98,7 @@ end Lv42.Parameters
 
 namespace Lv42.Parameters.Flock
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters
 
 @[expose] public section

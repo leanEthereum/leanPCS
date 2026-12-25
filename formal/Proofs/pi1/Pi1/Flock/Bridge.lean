@@ -22,7 +22,7 @@ sums term by term, the arrays read in range.
 
 namespace Pi1.Flock
 
-open Spec Spec.Pi1 LeanVM.Parameters Finset
+open Spec Spec.Pi1 Spec.Field Finset
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

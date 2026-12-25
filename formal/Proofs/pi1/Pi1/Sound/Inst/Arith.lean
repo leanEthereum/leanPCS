@@ -20,7 +20,7 @@ game's calls (`chainBound_le`), and the three terms (the openings', the setup's,
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Sound.Link Security.Pi1
 
 /-- The chain's bound at a sum over rounds of `3 · 2^950` and 64 rounds. -/
 def errChain (Q : ℕ) : ℚ :=

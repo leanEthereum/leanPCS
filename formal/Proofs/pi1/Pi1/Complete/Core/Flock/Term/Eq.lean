@@ -20,7 +20,7 @@ prover's rows are the block's (`rows_perm`), its row weights the terminal's (`ro
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
 /-! ## The weights -/
 

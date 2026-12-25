@@ -19,7 +19,7 @@ claim zero (**`verifyWalked_eq`**): what it computes is a pure function of those
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Flock
+open Spec Spec.Pi1 Spec.Field Pi1.Flock
 
 /-- **Flock's zero** from its reads: the skip's coset values and `z`, the zerocheck's rounds, `v_a, v_b`, `α`, the
 lincheck's rounds, the slices. -/

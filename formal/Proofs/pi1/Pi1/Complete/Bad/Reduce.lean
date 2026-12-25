@@ -18,8 +18,8 @@ most `badBound Q = (Q + 2^34) / 2^160`. **`ExpCost C`**: the experiment makes at
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
-open LeanVM.Parameters Spec Spec.Pi1 Security.Pi1
+open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
+open Spec.Field Spec Spec.Pi1 Security.Pi1
 open scoped ENNReal
 
 /-- **The experiment's calls**: at most `Q + C` calls of `π`, `π⁻¹` for an adversary within `Q`. -/

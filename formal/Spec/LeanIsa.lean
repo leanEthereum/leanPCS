@@ -21,7 +21,9 @@ checks a relation on the words it reads, so all nondeterminism is the choice of 
 
 @[expose] public section
 
-namespace LeanVM.Parameters
+namespace Spec.LeanIsa
+
+open Spec.Field
 
 /-- The six instructions, in bus-code order. -/
 inductive Opcode
@@ -40,7 +42,7 @@ inductive Opcode
   deriving DecidableEq
 
 /-- The bus code of an opcode: `g^0, …, g^5` in constructor order (specification §6.4). -/
-def Opcode.busCode : Opcode → K
+def Opcode.busCode : Spec.LeanIsa.Opcode → K
   | .xor => addressOfIndex 0
   | .mulNative => addressOfIndex 1
   | .setConstant => addressOfIndex 2
@@ -56,13 +58,13 @@ def maxLogMem : Nat := 30
 /-- The greatest bytecode log-size, in instructions. -/
 def maxLogBytecode : Nat := 30
 
-end LeanVM.Parameters
+end Spec.LeanIsa
 
-namespace LeanVM.Semantics
+namespace LeanPcs.Semantics
 
-open LeanVM.Parameters
+open Spec.Field
 
-attribute [local instance] LeanVM.decEqFinFunction
+attribute [local instance] LeanPcs.decEqFinFunction
 
 /-! ## Memory -/
 
@@ -157,7 +159,7 @@ inductive LeanIsaInstruction
 /-- A program: `2^logSize ≤ 2^30` instructions, instruction `i` at address `g^i`. -/
 structure LeanIsaProgram where
   logSize : Nat
-  logSize_le : logSize ≤ maxLogBytecode
+  logSize_le : logSize ≤ Spec.LeanIsa.maxLogBytecode
   instructions : Fin (2 ^ logSize) → LeanIsaInstruction
 
 noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Option
@@ -366,11 +368,11 @@ noncomputable def run {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImag
 
 /-! ## Instruction counts -/
 
-end LeanVM.Semantics
+end LeanPcs.Semantics
 
-namespace LeanVM.Arithmetization
+namespace LeanPcs.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field Spec.LeanIsa LeanPcs.Semantics
 
 /-! ## The bytecode encoding (specification §8.1) -/
 
@@ -409,11 +411,11 @@ def instructionSlots (i : LeanIsaInstruction) : Vector K 16 :=
   let e := busEntry i
   #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]]
 
-end LeanVM.Arithmetization
+end LeanPcs.Arithmetization
 
-namespace LeanVM
+namespace LeanPcs
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
+open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization LeanPcs.Protocol
 
 /-- The bytecode the verifier reads: the sixteen slots of every instruction (`instructionSlots`),
 slot by slot: word `i + 2^logSize · s` is slot `s` of instruction `i`. -/
@@ -421,11 +423,11 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
   (List.finRange 16).flatMap fun s ↦
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
-end LeanVM
+end LeanPcs
 
-namespace LeanVM.Guest.Data
+namespace LeanPcs.Guest.Data
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field Spec.LeanIsa LeanPcs.Semantics
 
 /-! ## How the guest's code is written
 
@@ -435,6 +437,6 @@ the constant `k0 + k1·y + k2·y^2` by its three 64-bit limbs. -/
 
 def a (i : Nat) : K := addressOfIndex i
 
-end LeanVM.Guest.Data
+end LeanPcs.Guest.Data
 
 end

@@ -2,7 +2,7 @@
 module
 
 public import Membership.F0.Basis
-public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanPcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Membership.Statement
 public import Base.Ntt.Basis
@@ -26,7 +26,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Complete
+open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete
 open QuotientSecurity
 
 /-- The table of words on the cube, in `E`. -/

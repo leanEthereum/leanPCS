@@ -32,9 +32,9 @@ permutation of its own (`challengeOf`), except after a grind: a nonce is absorbe
 once, that permutation's fourth lane is the proof of work and its first four the next challenge,
 kept until it is squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
 
-namespace LeanVM.Protocol.Compile
+namespace LeanPcs.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics
+open _root_.Spec.Field LeanPcs.Semantics
 
 def dsObserve : Nat := 1
 
@@ -100,11 +100,11 @@ def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
 
 end Duplex
 
-end LeanVM.Protocol.Compile
+end LeanPcs.Protocol.Compile
 
-namespace LeanVM.Protocol.Compile
+namespace LeanPcs.Protocol.Compile
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/
@@ -391,6 +391,6 @@ def runProof (program : VerifierProgram Unit) (seed : KeccakState) (proof : Proo
 
 end Run
 
-end LeanVM.Protocol.Compile
+end LeanPcs.Protocol.Compile
 
 end

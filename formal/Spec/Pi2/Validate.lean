@@ -16,7 +16,7 @@ outside push for every pull-less position and a public term for every outside pu
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- The pair covering each position (`pair_of`), or `none` if two pairs cover one position. -/
 def Circuit.pairOf (c : Circuit) : Option (Array (Option Nat)) :=

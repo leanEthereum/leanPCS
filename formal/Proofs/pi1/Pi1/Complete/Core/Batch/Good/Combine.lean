@@ -17,7 +17,7 @@ point extends it (**`mergedPoint_self`**).
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open LeanVM.Parameters Spec Spec.Pi1 Pi1.Ids Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Pi1.Ids Pi1.Sound.Code
 
 /-! ## Merging keeps what the terms' column, index and twist satisfy -/
 

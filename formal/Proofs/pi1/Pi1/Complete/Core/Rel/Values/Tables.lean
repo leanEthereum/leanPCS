@@ -21,7 +21,7 @@ Each table's part (`Pi1.Sound.Code.tablePartE`) on the values the honest prover 
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-! ## A table's columns -/
 

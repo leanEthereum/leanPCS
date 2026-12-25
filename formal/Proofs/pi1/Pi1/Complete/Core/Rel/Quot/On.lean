@@ -19,7 +19,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
+open Spec.Field Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_extend nov_congr)
 open Base.Novel (getD_ofFn)
 

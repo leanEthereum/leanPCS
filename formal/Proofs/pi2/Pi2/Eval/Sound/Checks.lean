@@ -17,7 +17,7 @@ The definitions of `Pi2.Sound.Checks` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Sound
 
-open LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
+open Spec.Field Spec Spec.Pi2 Pi2.Circuit
 
 
 /-- **The block fold's condition** on a circuit's view (`Spec::block_diagonal`, which the Rust asserts): none with

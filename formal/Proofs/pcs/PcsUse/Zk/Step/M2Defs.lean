@@ -1,14 +1,14 @@
 module
 
-public import LeanVM.Pcs.Zk.Masks
+public import LeanPcs.Zk.Masks
 public import PcsUse.Zk.Hybrids
 
 /-!
 # The leaves the commitments plant
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M2Defs.lean` (vendored in
+Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/M2Defs.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
 
 The Merkle-lazy commitment on the honest table plants, for each masks it tries, the tree of the
 rows of level `0` of the table of the data and these masks. `plantedLeaves` is the bytes of these
@@ -24,8 +24,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Prover (stackWordFast)
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile
+open LeanPcs.WhirProver (stackWordFast)
 
 /-- **The leaves a commitment plants**: the bytes of the `2^(n - 4 + logInvRate)` rows of level
 `0` of the table of the data and the masks. -/

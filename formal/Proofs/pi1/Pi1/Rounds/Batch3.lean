@@ -17,7 +17,7 @@ from `2^160` values), the last plain round's `2 · 2^32 / |E|`.
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters Pi1.Rounds
+open Spec.Field Pi1.Rounds
 open scoped ENNReal
 
 /-- **π1-rec3's batch** as the PIOP's `PairBatch`. -/

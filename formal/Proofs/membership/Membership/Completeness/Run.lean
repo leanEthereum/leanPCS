@@ -22,7 +22,8 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs hiding elementBytes
+open Spec.Field LeanPcs.Semantics Spec Spec.Membership
 
 /-! ## Results satisfying a predicate -/
 

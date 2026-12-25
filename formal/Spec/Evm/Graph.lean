@@ -33,7 +33,7 @@ The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's 
 
 namespace Spec.Evm
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
 element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state

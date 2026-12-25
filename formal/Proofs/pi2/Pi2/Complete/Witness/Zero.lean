@@ -15,7 +15,7 @@ which the plan made the limbs' bits (`pack_bits`); a padding's limbs are zero va
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Pi2.Circuit Lay
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Spec.Pi1 Pi2.Circuit Lay
 
 /-- **An accepted run's zero checks hold.** -/
 theorem graph_zero_of_run {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : List Bytes}

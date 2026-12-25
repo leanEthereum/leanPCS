@@ -15,7 +15,7 @@ The definitions of `Pi2.Sound.Algebra` that `pi2-witness-check` evaluates, witho
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop LeanVM.Protocol.Verifier
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
 
 /-- The row width's log of a fold (D8t's rows of 8, S32's of 32). -/
 def foldLogRow : Spec.Pi2.Fold → Nat

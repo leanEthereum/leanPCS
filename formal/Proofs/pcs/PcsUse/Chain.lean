@@ -25,15 +25,15 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import Spec.Membership.Half
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
-public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanPcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Security.Membership
-public import Common.Probability
+public import LeanPcs.Common.Probability
 public import Base.Keccak.Bytes
 
 /-!
@@ -56,7 +56,7 @@ namespace PcsUse.Chain
 
 section
 open OracleComp OracleSpec
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
@@ -145,7 +145,7 @@ end
 /-! ## Challenges -/
 
 section
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 /-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
@@ -156,10 +156,10 @@ end
 /-! ## Keccak-256 runs -/
 
 section
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 /-- **A Keccak-256 run of the transcript**: the sponge run of `x` with the suffix byte, its 320-bit answer `d`. -/
 def KRun (T : PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
@@ -188,8 +188,8 @@ end
 /-! ## Bad states and answers -/
 
 section
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet)
 open LeanPcs (Digest320)
 /-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
@@ -260,7 +260,7 @@ theorem card_chalOf_eq_le (e : E) : (Finset.univ.filter fun d : Digest320 ↦ ch
     simp only [LeanPcs.truncate256, Vector.mk.injEq, Array.mk.injEq, List.cons.injEq] at ht
     interval_cases i <;> simp_all
   refine (Fintype.card_le_of_injective _ hinj).trans (le_of_eq ?_)
-  rw [Fintype.card_prod, LeanVM.Protocol.Compile.Rom.card_uint64]
+  rw [Fintype.card_prod, LeanPcs.Protocol.Compile.Rom.card_uint64]
   norm_num
 
 /-- **The answers of one state**: at most `2^64`. -/
@@ -299,9 +299,9 @@ end
 /-! ## Fresh answers -/
 
 section
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 /-- `FreshBad` is monotone in the bad set. -/
 theorem freshBad_mono {B B' : BadSet} (h : ∀ L m d, B L m d → B' L m d) {T : PermutationTranscript}

@@ -2,7 +2,7 @@
   Lv42.Spec.Isa
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM` renamed
+  f0393df4, file lean_vm/LeanPcs/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanPcs` renamed
   `Lv42`. Changed: the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3` at
   opcode `g^5`); the programs, runs and valid executions are not kept (the Keccak VM's are `KeccakVm.Isa`'s).
 
@@ -31,7 +31,7 @@ through which the verifier receives a program.
 -/
 
 namespace Lv42.Parameters
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ end Lv42.Parameters
 
 namespace Lv42.Semantics
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters
 
 @[expose] public section
@@ -203,7 +203,7 @@ end Lv42.Semantics
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 @[expose] public section

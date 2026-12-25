@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Boundary
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Arithmetization/Boundary.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Arithmetization/Boundary.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`.
 
   Two of the three bus blocks owned by no table: the memory seed/finalize block and the bytecode
   seed/finalize block, each a Clean component, sound and complete for what its interactions say.
@@ -84,7 +84,7 @@ honest-prover premise is `Spec` itself.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The public input of the constraint system -/

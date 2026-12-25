@@ -14,10 +14,10 @@ announced sizes (`buildLayout`): each side's bus blocks and every column's place
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
+open Spec.Field
+open LeanPcs.Semantics
 
 /-! ### Constants -/
 
@@ -760,7 +760,7 @@ def columnKappas (logMemory logBytecode : Nat) (tableLogHeights : List Nat) : Li
 encodes (`doc/leanvm`, `sec:pcs-opt`): lane `l` holds the `2^(stackLog − ℓ_0)` words from
 `l·2^(stackLog − ℓ_0)` on, and the lanes past the placed words are zero. -/
 def committedLanes (placed stackLog : Nat) : Nat :=
-  (placed + 2 ^ (stackLog - Whir.initialFold) - 1) / 2 ^ (stackLog - Whir.initialFold)
+  (placed + 2 ^ (stackLog - Spec.Whir.initialFold) - 1) / 2 ^ (stackLog - Spec.Whir.initialFold)
 
 /-- The placements of every column, the stack's log-size and its committed lanes: the committed
 columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
@@ -779,7 +779,7 @@ def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
     | none =>
       if column ∈ keccakVirtualColumns then none
       else some { variableCount := kappa, index := offsetOf column }
-  let stackLog := max Whir.minLogStack totalLog
+  let stackLog := max Spec.Whir.minLogStack totalLog
   (placements, stackLog,
     committedLanes (blockCols.map fun c ↦ 2 ^ kappas.getD c 0).sum stackLog)
 
@@ -793,7 +793,7 @@ def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : O
   match log2Strict bytecode.length with
   | none => none
   | some logLength =>
-    if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
+    if busBits ≤ logLength ∧ Spec.LeanIsa.minLogMem ≤ logMemory ∧ logMemory ≤ Spec.LeanIsa.maxLogMem ∧
         tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
         tableRows.length = tables.length then
       let logBytecode := logLength - busBits
@@ -806,6 +806,6 @@ def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : O
         tableLogHeights⟩
     else none
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

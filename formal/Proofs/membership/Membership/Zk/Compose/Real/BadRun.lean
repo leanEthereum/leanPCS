@@ -28,13 +28,13 @@ answer in `PcsUse.foldBad`.
 
 namespace Membership.Zk.Compose
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always FwdAgree DuplexChal mem_commitQueries_append_left mem_commitQueries_append_right)
 open Security.Frame (recorded)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320 inK)
 open LeanPcs.Prover (Committed)
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 open PcsUse.Chain (KRun chalOf)
 open Membership.Zk.W (wHides)
 
@@ -145,7 +145,7 @@ theorem always_recorded_openBad {shape : LeanPcs.Shape} (hs : shape.Valid) {k : 
   · refine Or.inr (Or.inl fun f hf' ↦ ?_)
     rw [← hag f (hf'.mono (fun _ ↦ mem_commitQueries_append_left)), hf]
   · rw [hf] at h
-    have h1 : ((folds.take Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
+    have h1 : ((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x) = false := by simpa using h
     obtain ⟨z, hz, hk⟩ := List.all_eq_false.mp h1
     exact Or.inr (Or.inr ⟨z,
       PcsUse.DuplexChal.mono (fun _ ↦ mem_commitQueries_append_left) (hdup folds hf z hz), by simpa using hk⟩)

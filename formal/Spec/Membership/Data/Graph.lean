@@ -15,7 +15,7 @@ PCS claims.
 
 namespace Spec.Membership.Data
 
-open LeanVM.Parameters Spec.Evm
+open Spec.Field Spec.Evm
 
 /-- The graph's nodes `0` to `255`. -/
 def graphNodes0 : List Node := [

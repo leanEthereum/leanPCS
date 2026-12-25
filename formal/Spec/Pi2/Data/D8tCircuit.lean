@@ -16,7 +16,7 @@ stale; `UPDATE_LEAN=1` rewrites it). Do not edit.
 
 namespace Spec.Pi2.Data
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- D8t's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^24` positions, rows of `2^3`, 42 formulas, 119 pairs (9 pull-less) in 58 groups, 3 reads, 99 public terms. -/
 def d8tCircuit : Circuit where

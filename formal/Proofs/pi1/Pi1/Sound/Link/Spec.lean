@@ -26,7 +26,7 @@ specification (`specOf`) reads a chunk the way the channel does (`Spec.Pi1.Kecca
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
 
 /-- The scalars `n` 24-byte groups of `b` are, in order. -/
 def scalarsAt (b : Bytes) (n : Nat) : List E :=

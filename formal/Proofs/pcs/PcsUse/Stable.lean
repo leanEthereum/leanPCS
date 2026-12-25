@@ -7,7 +7,7 @@ public import PcsUse.Fs
 
 leanPCS's extractor reads a commitment's words off the Merkle tree under its root, in the hash
 answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then picks
-among that word's candidates (`LeanVM.Protocol.EndToEnd.Candidates`, at most `listMax0` of them) by the commitment's
+among that word's candidates (`LeanPcs.Protocol.EndToEnd.Candidates`, at most `listMax0` of them) by the commitment's
 out-of-domain value. A Fiat–Shamir challenge drawn after the root is known is independent of that
 word: off the bad set `stableBad` of `PcsUse.Fs` (at most three digests an evaluation before,
 `card_stableBad_le`), the word under every root known at a prefix of the transcript is the word under
@@ -25,15 +25,15 @@ known root (`climb_known`): the openings, and so the word, are the same (`wordUn
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 
 /-! ## The bad set -/
 
@@ -342,7 +342,7 @@ theorem commitQueries_take (log : Rpm.Log) (k : ℕ) :
 /-- **leanPCS's extractor returns a candidate's words** of the word under the commitment's root. -/
 theorem pcsExtractor_mem_candidates {shape : LeanPcs.Shape} {c : LeanPcs.Commitment} {log : Rpm.Log}
     {words : Vector K (2 ^ shape.n)} (h : pcsExtractor shape c log = some words) :
-    ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (thr0 shape)
+    ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (thr0 shape)
       (wordUnder (lookupEval (commitEvals log)) shape c.root), q.values = words := by
   unfold pcsExtractor extractOn extractAt at h
   split at h

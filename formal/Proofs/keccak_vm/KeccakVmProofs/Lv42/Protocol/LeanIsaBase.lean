@@ -2,8 +2,8 @@
   Lv42.Protocol.LeanIsaBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanVM/Protocol/LeanIsa.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanVM` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanPcs/Protocol/LeanIsa.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanPcs` renamed `Lv42`.
 
   The instruction-set-independent part of that module, used by the Keccak VM's instance: the
   counted channels (`counted`), the bus sides (`sideOf`), the announced sizes (`Sizes`), the
@@ -13,7 +13,7 @@
 
 module
 
-public import LeanVM.Protocol.ToClean.ComponentPolynomial
+public import LeanPcs.Protocol.ToClean.ComponentPolynomial
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Xor
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.MulNative
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.SetConstant
@@ -23,9 +23,9 @@ public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization CompPoly CPoly
 open Air.Flat (Component)
 open Lv42.Flat (component)

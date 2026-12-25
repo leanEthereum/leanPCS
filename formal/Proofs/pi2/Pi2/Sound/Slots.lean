@@ -20,7 +20,7 @@ limbs' tables (`QuotientSecurity.tablePoly`, the novel basis' digit products) on
 
 namespace Pi2.Sound
 
-open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
 
 local notation "sq" => QuotientSecurity.sq
 
@@ -133,7 +133,7 @@ theorem quotientPoint_eq {t alpha sigmaT den cDen : E} {num1 : E → E → E →
 `1, Y, Y², Y³`. -/
 noncomputable def slotPoly (m : ℕ) (A : ℕ → E) (s : ℕ) : E[X] :=
   ∑ e ∈ range 4, C (yE ^ e) *
-    QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * (s + 4 * e)))
+    QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanPcs.Protocol.Whir.bitsToNat b + 2 ^ m * (s + 4 * e)))
 
 /-- A slot's polynomial has degree below `2^m`. -/
 theorem natDegree_slotPoly_lt (m : ℕ) (A : ℕ → E) (s : ℕ) : (slotPoly m A s).natDegree < 2 ^ m := by
@@ -174,7 +174,7 @@ theorem one_add_yE_sq_ne_zero : (1 : E) + yE ^ 2 ≠ 0 := by
 /-- **Low table `h`** of a table over `m + 4` variables (its words `k + 2^m h`): its polynomial at `t` over
 `sq^m(t) / t`. -/
 noncomputable def lowAt (m : ℕ) (A : ℕ → E) (t : E) (h : ℕ) : E :=
-  (QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b + 2 ^ m * h))).eval t /
+  (QuotientSecurity.tablePoly (fun b : Fin m → Bool ↦ A (LeanPcs.Protocol.Whir.bitsToNat b + 2 ^ m * h))).eval t /
     (sq^[m] t / t)
 
 /-- **A slot's polynomial at `t`** is its four limbs' low tables on `1, Y, Y², Y³`, times `sq^m(t) / t`. -/
@@ -189,7 +189,7 @@ theorem slotPoly_eval {m : ℕ} (A : ℕ → E) {t : E} (hz0 : sq^[m] t ≠ 0) (
 /-- **The claim on `Q` through the slots.** -/
 theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E → E → E} {m : ℕ} (hm : 12 ≤ m)
     (hall : quotientAll (digits t m) alpha t sigmaT den cDen ≠ 0) (Q : Vector K (2 ^ (m + 4))) :
-    LeanVM.Protocol.Verifier.multilinearEval (Q.toList.map ofK)
+    LeanPcs.Protocol.Verifier.multilinearEval (Q.toList.map ofK)
         (quotientPure (digits t m) alpha t sigmaT den cDen num1).1 =
       SlotsValue extScale t (sq^[m] t)
         (t * sq^[m] t / ((alpha + t) * (alpha + sigmaT) + t * sq^[m] t))
