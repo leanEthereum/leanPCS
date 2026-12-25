@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc5.Relation
+public import Membership.F0.Padded.Relation
 public import Membership.F0.Basis
 
 @[expose] public section
@@ -10,21 +10,21 @@ public import Membership.F0.Basis
 # The deployed circuit's wiring on the half domain
 
 The cells `R' × Fin 4` numbered `4 r + role` (`Membership.F0.idx`), the wiring `σ` the padded wiring
-(`Kc5Circuit.sigP`, the wiring of the padded rows) on those numbers (`sigma5`), the pins the `V` cells of anchor
+(`PaddedCircuit.sigP`, the wiring of the padded rows) on those numbers (`sigma5`), the pins the `V` cells of anchor
 rows `0 … 10` (`pins5`): `wiring5`.
 
 **`relation_of_sat_deployed5`**: cells holding the gates of every row, the copies of `wiring5` and the pins at the
 statement's pinned values spell a secret of the statement (the input rows' `V` cells, read `= 1`), by
-`Kc5Circuit.relation_of_sat5`.
+`PaddedCircuit.relation_of_sat5`.
 -/
 
-namespace Membership.F0.Kc5Deployed
+namespace Membership.F0.PaddedDeployed
 
 open Base.Ntt
 
-open Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
+open Spec.Membership ChiClosed ChiWiring PaddedCircuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-- The rows' points. -/
 noncomputable abbrev R5 : Finset K := R'
@@ -83,8 +83,8 @@ theorem wIdx_idx (w : Cell R5 → K) (i : Cell R5) : wIdx w (idx i) = ofK (w i) 
   rw [Equiv.apply_symm_apply]
   rfl
 
-theorem kc3_gate_ofK (x y c v : K) : Kc3.gate (ofK x) (ofK y) (ofK c) (ofK v) = ofK (Kc3.gate x y c v) := by
-  simp only [Kc3.gate, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_mul]
+theorem chi_gate_ofK (x y c v : K) : Chi.gate (ofK x) (ofK y) (ofK c) (ofK v) = ofK (Chi.gate x y c v) := by
+  simp only [Chi.gate, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_mul]
 
 /-- **Cells satisfying the deployed instance spell a secret of the statement**: the secret the input rows' `V`
 cells spell, read `= 1`, hashes to `y` and the root. -/
@@ -101,7 +101,7 @@ theorem relation_of_sat_deployed5 {s : Statement} (hy : s.y.length = 32) (hr : s
     have e2 := e 2
     have e3 := e 3
     simp only [Fin.val_zero, Nat.add_zero, Fin.val_one, Fin.val_two] at e0 e1 e2
-    rw [e0, e1, e2, show (4 * r + 3) = 4 * r + ((3 : Fin 4) : ℕ) from rfl, e3, kc3_gate_ofK]
+    rw [e0, e1, e2, show (4 * r + 3) = 4 * r + ((3 : Fin 4) : ℕ) from rfl, e3, chi_gate_ofK]
     exact (congrArg ofK (hg (rowE ⟨r, hr'⟩))).trans ofK_zero
   · obtain ⟨i, rfl⟩ := exists_idx hcl
     rw [← idx_sigma5, wIdx_idx, wIdx_idx]
@@ -110,6 +110,6 @@ theorem relation_of_sat_deployed5 {s : Statement} (hy : s.y.length = 32) (hr : s
     rw [← this, wIdx_idx]
     exact congrArg ofK (hp ⟨k, hk⟩)
 
-end Membership.F0.Kc5Deployed
+end Membership.F0.PaddedDeployed
 
 end

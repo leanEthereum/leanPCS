@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.KeccakGadget
+public import Membership.F0.Chi.KeccakGadget
 public import Membership.F0.Circ.Bytes
 
 @[expose] public section
@@ -16,7 +16,7 @@ pair, its sibling and direction being `257` new inputs. `spec_levels`: `n` level
 `root`, for every valuation whose input bits are a secret's, and fit in `4,002,123` rows.
 -/
 
-namespace Membership.F0.Kc3Circuit
+namespace Membership.F0.ChiCircuit
 
 open Base.Keccak (Bits)
 open PcsCircuit (bitOf hash_congr pair_bits H_length H Secret depth yPad leafPad)
@@ -451,6 +451,6 @@ theorem spec_membershipBuild :
       ∀ k < 256, read v (y.getD k .zero) = bitOf s.y k ∧ read v (root.getD k .zero) = bitOf s.root k :=
   spec_membershipBuild_from Builder.new wf_new new_size rfl
 
-end Membership.F0.Kc3Circuit
+end Membership.F0.ChiCircuit
 
 end

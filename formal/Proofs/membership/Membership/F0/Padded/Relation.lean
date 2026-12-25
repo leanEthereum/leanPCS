@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc5.Padded
+public import Membership.F0.Padded.Padded
 
 @[expose] public section
 
@@ -9,7 +9,7 @@ public import Membership.F0.Kc5.Padded
 # v5c's cells satisfying the circuit spell a secret (`relation_of_sat5`)
 
 For values `w` of the cells whose gates hold on the used rows, which the **padded** wiring keeps (`CopiesP`) and which
-hold the pins (`PinsV`: the anchors' `V` cells, v5c), `membershipT`'s `Kc3Closed.relation_of_sat` applies to `wT w`:
+hold the pins (`PinsV`: the anchors' `V` cells, v5c), `membershipT`'s `ChiClosed.relation_of_sat` applies to `wT w`:
 
 * the used cells kept but for the cells of anchors `9`, `10` that differ (v5c's `Y` cells read zero, `membershipT`'s
   read the constants one and three: `wT` puts `1`, `3` at them, and `0` at the `V` cells, `V = Y + C + X C = 0` on
@@ -25,11 +25,11 @@ slot's constant; a padding row's output cell is alone in its slot) and its pins 
 used (rows from `11` on), so it is read off `w` itself.
 -/
 
-namespace Membership.F0.Kc5Circuit
+namespace Membership.F0.PaddedCircuit
 
-open Spec.Membership Kc3Closed Kc3Wiring LeanVM.Parameters
+open Spec.Membership ChiClosed ChiWiring LeanVM.Parameters
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-- v5c's pins: the anchors' `V` cells hold the statement's words and the constants. -/
 def PinsV (s : Statement) (w : ℕ → E) : Prop := ∀ k < 11, w (4 * k + 3) = ofK (anchorValues s.words k)
@@ -90,7 +90,7 @@ theorem wT_pad {w : ℕ → E} {c : ℕ} (h : 4 * usedR ≤ c) : wT w c = padVal
 /-- **The anchors' cells under v5c's pins and gates**: `X` and `Y` read zero (the zero cycle holds `z` with
 `z² = V₈ = 0`), so the gate carries the pin from `V` to `C`. -/
 theorem anchor_facts {s : Statement} {w : ℕ → E}
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) (k : ℕ) (hk : k < 11) :
     w (4 * k) = 0 ∧ w (4 * k + 1) = 0 ∧ w (4 * k + 2) = ofK (anchorValues s.words k) := by
   have hu := usedR_ge
@@ -104,7 +104,7 @@ theorem anchor_facts {s : Statement} {w : ℕ → E}
     have g := hg 8 (by omega)
     have hp8 : w (4 * 8 + 3) = 0 := by
       rw [hp 8 (by norm_num), (anchorValues_const s).1]; exact ofK_zero
-    unfold Kc3.gate at g
+    unfold Chi.gate at g
     rw [hp8, ← e1, ← e2] at g
     rw [zero_add, CharTwo.add_self_eq_zero, zero_add] at g
     exact mul_self_eq_zero.mp g
@@ -116,7 +116,7 @@ theorem anchor_facts {s : Statement} {w : ℕ → E}
     exact copiesP_slot hc (by omega) (by omega) (pslot_y_anchor hk) (pslot_x_anchor (by norm_num))
   refine ⟨hx, hy, ?_⟩
   have g := hg k (by omega)
-  unfold Kc3.gate at g
+  unfold Chi.gate at g
   rw [hx, hy, zero_mul, add_zero, add_zero, add_comm] at g
   rw [← hp k hk]
   have := eq_neg_of_add_eq_zero_left g
@@ -124,7 +124,7 @@ theorem anchor_facts {s : Statement} {w : ℕ → E}
   exact this
 
 theorem pinsC_of_v5 {s : Statement} {w : ℕ → E}
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) : PinsC w := by
   have hv := anchorValues_const s
   refine ⟨?_, ?_, ?_⟩
@@ -206,7 +206,7 @@ theorem padVal_out (r : ℕ) : padVal (4 * r + 3) = 0 := by
 
 /-- **`wT w` holds `membershipT`'s gates**, given `w`'s on the used rows and the anchors' facts. -/
 theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) :
     GatesIdx (wT w) := by
   have hu := usedR_ge
@@ -218,7 +218,7 @@ theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
       have hv := (anchorValues_const s).2.1
       rw [wT_used (by omega) (by omega), wT_37, wT_used (by omega) (by omega), wT_39, f.1,
         f.2.2, hv, ofK_one]
-      unfold Kc3.gate
+      unfold Chi.gate
       rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
     by_cases h10 : r = 10
     · subst h10
@@ -226,7 +226,7 @@ theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
       have hv := (anchorValues_const s).2.2
       rw [wT_used (by omega) (by omega), wT_41, wT_used (by omega) (by omega), wT_43, f.1,
         f.2.2, hv]
-      unfold Kc3.gate
+      unfold Chi.gate
       rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
     · rw [wT_used (by omega) (by omega), wT_used (by omega) (by omega), wT_used (by omega) (by omega),
         wT_used (by omega) (by omega)]
@@ -240,14 +240,14 @@ theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
     simp only [Nat.add_zero] at p0
     rw [p0, padVal_cell hr (by norm_num : 1 < 3), padVal_cell hr (by norm_num : 2 < 3)]
     rcases closedRow_pad (not_lt.mp hU) hr with h | ⟨k, h⟩
-    · rw [h]; simp [idle, kSlot, Kc3.gate]
+    · rw [h]; simp [idle, kSlot, Chi.gate]
     · rw [h]
       generalize RandomShape.of k = sh
-      cases sh <;> simp [RandomShape.row, kSlot, Kc3.gate]
+      cases sh <;> simp [RandomShape.row, kSlot, Chi.gate]
 
 /-- **`wT w` holds the pins** (`membershipT`'s, on the `C` cells), by the anchors' gates. -/
 theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) : PinsIdx s (wT w) := by
   intro k hk
   have hu := usedR_ge
@@ -257,7 +257,7 @@ theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
 /-- **v5c's cells satisfying its gates (on the used rows), its padded copies and its pins spell a secret of the
 statement**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to `y` and the root. -/
 theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hy : s.y.length = 32) (hr : s.root.length = 32)
-    (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
+    (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) :
     (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by
   have h := relation_of_sat hy hr (gatesIdx_wT hg hc hp) (copiesIdx_wT hc (pinsC_of_v5 hg hc hp))
@@ -279,6 +279,6 @@ theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hy : s.y.length = 32) 
       rw [wT_used (by omega) (by omega)]
   rwa [e] at h
 
-end Membership.F0.Kc5Circuit
+end Membership.F0.PaddedCircuit
 
 end

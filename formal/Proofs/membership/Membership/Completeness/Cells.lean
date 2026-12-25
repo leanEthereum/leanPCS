@@ -16,8 +16,8 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 * **the gates** (`gates_honest`): a used row's `V` cell holds its gate's output on what its `X, Y, C` cells read
   (`Honest.outK_gate`); a padding row's by construction;
 * **the copies** (`copies_honest`): a used cell of a slot of the padded rows holds the slot's value (`slot_val`:
-  `0`, `1`, `3` or the row's output), the padded wiring keeps a used cell in its slot (`Kc5Circuit.sigP_used`) and
-  fixes every padding cell (`Kc5Circuit.sigP_fixed`);
+  `0`, `1`, `3` or the row's output), the padded wiring keeps a used cell in its slot (`PaddedCircuit.sigP_used`) and
+  fixes every padding cell (`PaddedCircuit.sigP_fixed`);
 * **the pins** (`pins_honest`): anchor `k`'s `V` cell holds what its `C` cell reads: the constants `0`, `1`, `3`, or
   word `k`'s last packing row's output, Horner's rule on the bits of `y`'s or the root's wires (`horner`), which are
   the bits of the witness's `y` and root (`wire_bit`, `secretOf_eq`), so the statement's word `k` (`honest_word`);
@@ -26,11 +26,11 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 
 namespace Membership.Completeness
 
-open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold
-  Membership.F0.Kc5Circuit Membership.F0.Kc3Bridge Membership.F0.Kc3Wiring Membership.F0.Kc3Words
+open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.ChiClosed Membership.F0.ChiFold
+  Membership.F0.PaddedCircuit Membership.F0.ChiBridge Membership.F0.ChiWiring Membership.F0.ChiWords
   Membership.Completeness.Honest
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
   Spec.Membership.membership Circuit.outputs Circuit.outputsK
 
 namespace Honest
@@ -66,8 +66,8 @@ theorem padRow_three (padding : Array K) (k : ℕ) :
     padRow padding k 3 = gateK (padRow padding k 0) (padRow padding k 1) (padRow padding k 2) := rfl
 
 /-- A gate on its own output holds. -/
-theorem gate_gateK (x y c : K) : Kc3.gate x y c (gateK x y c) = 0 := by
-  unfold Kc3.gate gateK
+theorem gate_gateK (x y c : K) : Chi.gate x y c (gateK x y c) = 0 := by
+  unfold Chi.gate gateK
   rw [show y + c + x * c + y + c + x * c = (y + c + x * c) + (y + c + x * c) by ring]
   exact CharTwo.add_self_eq_zero _
 
@@ -108,7 +108,7 @@ theorem out_src (ins : List Bool) {r : ℕ} (hr : r < usedR) :
 
 /-- **The honest cells hold every gate**, the padding rows' included. -/
 theorem gates_honest (ins : List Bool) (padding : Array K) (r : ℕ) :
-    Kc3.gate (padCells ((membership 22).cellsOf ins) padding (4 * r + ((0 : Fin 4) : ℕ)))
+    Chi.gate (padCells ((membership 22).cellsOf ins) padding (4 * r + ((0 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((1 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((2 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((3 : Fin 4) : ℕ))) = 0 := by
@@ -266,12 +266,12 @@ theorem packed (ins : List Bool) (J : ℕ) (hJ : J < 8) :
 /-! ## The wires -/
 
 theorem read_srcTr (a : Array Bool) (s : Src) :
-    Kc3Circuit.read (fun r => a.getD r false) (srcTr s) = readBit a s := by
+    ChiCircuit.read (fun r => a.getD r false) (srcTr s) = readBit a s := by
   cases s <;> rfl
 
 /-- The honest outputs' bits satisfy the built rows. -/
 theorem sat_bits (ins : List Bool) :
-    Kc3Circuit.Sat (fun r => ((membership 22).outputs ins).getD r false) (bTr qr.2) := by
+    ChiCircuit.Sat (fun r => ((membership 22).outputs ins).getD r false) (bTr qr.2) := by
   intro r h1 h2
   have h11 : 11 ≤ r := h1
   show ((membership 22).outputs ins).getD r false = _
@@ -280,14 +280,14 @@ theorem sat_bits (ins : List Bool) :
   rw [(bits_facts ins).1 r (by omega), bTr_rows_getD]
   unfold gBits
   rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h2]
-  simp only [Kc3Circuit.Row.eval, rowTr, read_srcTr, Kc3Circuit.gateBits, gateBits]
+  simp only [ChiCircuit.Row.eval, rowTr, read_srcTr, ChiCircuit.gateBits, gateBits]
 
 /-- The wires of `y` and the root hold the bits of the secret the input rows spell, for bits satisfying the built
 rows. -/
-theorem wires_gen (v : ℕ → Bool) (hv : Kc3Circuit.Sat v (bTr qr.2)) (k : ℕ) (hk : k < 256) :
-    Kc3Circuit.read v (srcTr (qr.1.1.getD k .zero)) =
+theorem wires_gen (v : ℕ → Bool) (hv : ChiCircuit.Sat v (bTr qr.2)) (k : ℕ) (hk : k < 256) :
+    ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) =
         PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).y k ∧
-      Kc3Circuit.read v (srcTr (qr.1.2.getD k .zero)) =
+      ChiCircuit.read v (srcTr (qr.1.2.getD k .zero)) =
         PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).root k :=
   builder_facts.2.2.2.2 _ (secretOfBits_wellFormed _) v hv (secretInputs_ofBits v qr.2.inputs) k hk
 
@@ -340,7 +340,7 @@ theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ)
   have hy : st.y = (secretOf (membershipInputs w)).y := by rw [hsec, secret_y h]
   have hr : st.root = (secretOf (membershipInputs w)).root := by rw [hsec, secret_root h]
   have hyl : st.y.length = 32 := by rw [hy]; exact PcsCircuit.H_length _
-  have hrl : st.root.length = 32 := by rw [hr]; exact Kc3Circuit.path_length _ _ (PcsCircuit.H_length _) _
+  have hrl : st.root.length = 32 := by rw [hr]; exact ChiCircuit.path_length _ _ (PcsCircuit.H_length _) _
   have hlen : (((if J < 4 then st.y else st.root).drop (8 * (J % 4))).take 8).length = 8 := by
     have : (if J < 4 then st.y else st.root).length = 32 := by split <;> assumption
     simp only [List.length_take, List.length_drop, this]
@@ -395,13 +395,13 @@ pinned values. -/
 theorem sat_honest : SatHonest := by
   intro st w h padding
   refine ⟨fun r => ?_, fun c => ?_, fun k => ?_⟩
-  · show Kc3.gate (padCells (cells (membership logRows) w) padding (idx (r, 0)))
+  · show Chi.gate (padCells (cells (membership logRows) w) padding (idx (r, 0)))
       (padCells (cells (membership logRows) w) padding (idx (r, 1)))
       (padCells (cells (membership logRows) w) padding (idx (r, 2)))
       (padCells (cells (membership logRows) w) padding (idx (r, 3))) = 0
     rw [idx_eq, idx_eq, idx_eq, idx_eq]
     exact Honest.gates_honest (membershipInputs w) padding (rowIdx r)
-  · have e : idx (deployedParams.wiring.σ c) = sigP (idx c) := Kc5Deployed.idx_sigma5 c
+  · have e : idx (deployedParams.wiring.σ c) = sigP (idx c) := PaddedDeployed.idx_sigma5 c
     show padCells (cells (membership logRows) w) padding (idx (deployedParams.wiring.σ c)) =
       padCells (cells (membership logRows) w) padding (idx c)
     rw [e]

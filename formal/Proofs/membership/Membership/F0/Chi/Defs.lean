@@ -20,7 +20,7 @@ only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on b
 `finishT`.
 -/
 
-namespace Membership.F0.Kc3Circuit
+namespace Membership.F0.ChiCircuit
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 
@@ -204,6 +204,6 @@ def membershipBuild : BuildM (Array Src × Array Src) := do
 /-- Run a builder program from a builder: its result and the grown builder. -/
 def runBuild {α : Type} (m : BuildM α) (b : Builder) : α × Builder := (m.run b).run
 
-end Membership.F0.Kc3Circuit
+end Membership.F0.ChiCircuit
 
 end

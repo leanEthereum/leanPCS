@@ -1,7 +1,7 @@
--- New here: F0's end statements on `Spec.Membership`, from the ported `Kc5Deployed`, `Kc5Circuit` and `SigmaEq`.
+-- New here: F0's end statements on `Spec.Membership`, from the ported `PaddedDeployed`, `PaddedCircuit` and `SigmaEq`.
 module
 
-public import Membership.F0.Kc5.Pole
+public import Membership.F0.Padded.Pole
 public import Membership.F0.SigmaEq
 public import Membership.Statement
 import Base.Facts
@@ -35,30 +35,30 @@ open Membership.F1 (Cell)
 /-! ## The wiring and the instance -/
 
 /-- **The deployed wiring** on the half domain's cells: the padded σ, the pins the anchors' `V` cells. -/
-noncomputable def wiring : Membership.F1.Wiring R' := Kc5Deployed.wiring5
+noncomputable def wiring : Membership.F1.Wiring R' := PaddedDeployed.wiring5
 
 /-- A cell's successor is the padded wiring's at the cell's number. -/
 theorem idx_sigma (i : Cell R') : idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0 := by
-  show idx (Kc5Deployed.sigma5 i) = _
-  rw [Kc5Deployed.idx_sigma5, Kc5Circuit.sigP_def, show logRows = 22 from rfl, SigmaEq.paddedSigma_agree]
+  show idx (PaddedDeployed.sigma5 i) = _
+  rw [PaddedDeployed.idx_sigma5, PaddedCircuit.sigP_def, show logRows = 22 from rfl, SigmaEq.paddedSigma_agree]
 
 /-- Pin `k`'s cell is anchor `k`'s `V` cell. -/
 theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 4 * k + 3 :=
-  Kc5Deployed.idx_pinCell k
+  PaddedDeployed.idx_pinCell k
 
 /-- **The deployed instance**: the half domain on the statement's basis, `2^22` rows, the padded wiring. -/
 noncomputable def deployedParams : Membership.F1.Params K :=
   Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
 
 /-- **(P5z)** of the deployed wiring, proved from the circuit's structure. -/
-theorem p5z_deployed : deployedParams.P5z := Kc5Deployed.p5z_deployed
+theorem p5z_deployed : deployedParams.P5z := PaddedDeployed.p5z_deployed
 
 /-! ## The relation -/
 
 /-- **The witness the cells spell**: the input rows' `V` cells, read `= 1`, in `membershipInputs`'s order
 (`x`'s `256` bits, then each level's sibling's `256` bits and its direction). -/
 noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
-  let bit (k : ℕ) : Bool := decide (Kc5Deployed.wIdx w (4 * (membership logRows).inputs.getD k 0 + 3) = 1)
+  let bit (k : ℕ) : Bool := decide (PaddedDeployed.wIdx w (4 * (membership logRows).inputs.getD k 0 + 3) = 1)
   ⟨PcsCircuit.bytesOfBits bit,
     (List.range depth).map fun i => PcsCircuit.bytesOfBits fun j => bit (256 + 257 * i + j),
     PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 257 * i + 256))⟩
@@ -104,20 +104,20 @@ theorem relation_of_secret {s : Statement} (B : ℕ → Bool) (ey : (PcsCircuit.
   ⟨PcsCircuit.bytesOfBits_length _, secretOfBits_siblings_length B, secretOfBits_sibling_length B,
     secretOfBits_directions_lt B, by rw [← ey]; rfl, by rw [← er, secret_root_eq _ (secretOfBits_siblings_length B)]⟩
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
-  Spec.Membership.membership Kc5Deployed.wIdx
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
+  Spec.Membership.membership PaddedDeployed.wIdx
 
 /-- **Cells satisfying the deployed instance at the statement's pinned values spell a witness of the statement**,
 for `32`-byte `y` and root. -/
 theorem relation_of_sat {s : Statement} (hy : s.y.length = 32) (hr : s.root.length = 32) {w : Cell R' → K}
     (h : deployedParams.Sat (stmtOf s) w) : Relation s (witnessOfCells w) := by
-  obtain ⟨ey, er⟩ := Kc5Deployed.relation_of_sat_deployed5 hy hr w h
-  have hw : witnessOfCells w = ⟨(PcsCircuit.secretOfBits fun k => Kc3Closed.vOf (Kc5Deployed.wIdx w)
-      (Kc3Closed.qr.2.inputs.getD k 0)).x, (PcsCircuit.secretOfBits fun k => Kc3Closed.vOf (Kc5Deployed.wIdx w)
-      (Kc3Closed.qr.2.inputs.getD k 0)).siblings, (PcsCircuit.secretOfBits fun k => Kc3Closed.vOf
-      (Kc5Deployed.wIdx w) (Kc3Closed.qr.2.inputs.getD k 0)).directions⟩ := by
+  obtain ⟨ey, er⟩ := PaddedDeployed.relation_of_sat_deployed5 hy hr w h
+  have hw : witnessOfCells w = ⟨(PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
+      (ChiClosed.qr.2.inputs.getD k 0)).x, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
+      (ChiClosed.qr.2.inputs.getD k 0)).siblings, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf
+      (PaddedDeployed.wIdx w) (ChiClosed.qr.2.inputs.getD k 0)).directions⟩ := by
     unfold witnessOfCells
-    rw [show logRows = 22 from rfl, inputs_v5c, Kc3Closed.inputs_eq]
+    rw [show logRows = 22 from rfl, inputs_v5c, ChiClosed.inputs_eq]
     rfl
   rw [hw]
   exact relation_of_secret _ ey er

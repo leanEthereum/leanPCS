@@ -13,7 +13,7 @@ import Base.Facts
 in a fixed order: every row's `V` cell, then every row's `X`, `Y`, `C` cells. `JoinInv` is what the
 joins keep: each slot's cells so far, in order, `l`, have `σ l[i] = l[i + 1 mod |l|]`, and a cell not
 yet joined is fixed. So, once every cell is joined, σ is the cyclic successor in its slot's list
-(`joinInv_foldl`; for the Statement's wiring, `Kc3Wiring.joins_inv`), a permutation of the cells (`cyc_mem`,
+(`joinInv_foldl`; for the Statement's wiring, `ChiWiring.joins_inv`), a permutation of the cells (`cyc_mem`,
 `cyc_inj`) whose cycles are the slots (`cyc_reach`).
 -/
 

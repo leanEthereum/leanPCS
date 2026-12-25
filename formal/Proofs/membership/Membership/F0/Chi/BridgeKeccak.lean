@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeLoops
+public import Membership.F0.Chi.BridgeLoops
 public import Membership.F0.Circ.Wiring
 import Base.Facts
 
@@ -12,12 +12,12 @@ import Base.Facts
 
 `Spec.Membership.Build.round` (one `do` block of `for` loops, filling arrays by `set!`; ρ and π by the
 forward assignment) is cut into its loops (`Q.round`, equal by definition, `round_eq`), and each
-loop is simulated by `Kc3Circuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
+loop is simulated by `ChiCircuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
 `sim_round`, `sim_keccakF`, `sim_keccak256Block`: for every message, the statement's Keccak-256 on
-wires and `Kc3Circuit`'s make the same rows, in the same order, and return the same wires (read by `srcTr`).
+wires and `ChiCircuit`'s make the same rows, in the same order, and return the same wires (read by `srcTr`).
 -/
 
-namespace Membership.F0.Kc3Bridge
+namespace Membership.F0.ChiBridge
 
 open Spec.Membership.Build (WireState)
 
@@ -124,26 +124,26 @@ theorem getD_map_srcTr (a : Array Spec.Membership.Src) (k : ℕ) :
   cases a[k]? <;> rfl
 
 theorem get_map (a : WireState) (i z : ℕ) :
-    Kc3Circuit.Builder.State.get (a.map srcTr) i z = srcTr (a.at i z) :=
+    ChiCircuit.Builder.State.get (a.map srcTr) i z = srcTr (a.at i z) :=
   getD_map_srcTr a _
 
-theorem mapM_range_320 {α : Type} (g : ℕ → Kc3Circuit.BuildM α) :
+theorem mapM_range_320 {α : Type} (g : ℕ → ChiCircuit.BuildM α) :
     (List.range 320).mapM g =
       List.flatten <$> (List.range 5).mapM fun x => (List.range 64).mapM fun z => g (64 * x + z) :=
   mapM_range_mul 64 g 5
 
-theorem mapM_range_1600 {α : Type} (g : ℕ → Kc3Circuit.BuildM α) :
+theorem mapM_range_1600 {α : Type} (g : ℕ → ChiCircuit.BuildM α) :
     (List.range 1600).mapM g =
       List.flatten <$> (List.range 25).mapM fun x => (List.range 64).mapM fun z => g (64 * x + z) :=
   mapM_range_mul 64 g 25
 
-theorem mapM_range_1600' {α : Type} (g : ℕ → Kc3Circuit.BuildM α) :
+theorem mapM_range_1600' {α : Type} (g : ℕ → ChiCircuit.BuildM α) :
     (List.range 1600).mapM g =
       List.flatten <$> (List.range 5).mapM fun y => (List.range 320).mapM fun w => g (320 * y + w) :=
   mapM_range_mul 320 g 5
 
 /-- The end of a fill: the whole array overwritten. -/
-theorem ow_end {c₀ s : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc s)
+theorem ow_end {c₀ s : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc s)
     (hl : acc.length = c₀.size) : s.map srcTr = acc.toArray ∧ s.size = c₀.size :=
   ⟨h.full hl, h.size hl.le⟩
 
@@ -157,8 +157,8 @@ theorem forIn_range_1_5 {β : Type} (init : β) (f : ℕ → β → Spec.Members
 theorem sim_thetaC (a : WireState) :
     SimR (Q.thetaC a) ((List.range 320).mapM fun k =>
         [1, 2, 3, 4].foldlM
-          (fun acc y => Kc3Circuit.Builder.xorG acc (Kc3Circuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
-          (Kc3Circuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64)))
+          (fun acc y => ChiCircuit.Builder.xorG acc (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
+          (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64)))
       (fun c cs => cs.toArray = c.map srcTr ∧ c.size = 320) := by
   rw [mapM_range_320]
   refine SimR.pure_map List.flatten (sim_fill2 5 (Array.replicate (5 * 64) .zero) 0 (by simp)
@@ -180,8 +180,8 @@ theorem sim_thetaC (a : WireState) :
 
 theorem sim_thetaD (c : Array Spec.Membership.Src) :
     SimR (Q.thetaD c) ((List.range 320).mapM fun k =>
-        Kc3Circuit.Builder.xorG (Kc3Circuit.Builder.State.get (c.map srcTr) ((k / 64 + 4) % 5) (k % 64))
-          (Kc3Circuit.Builder.State.get (c.map srcTr) ((k / 64 + 1) % 5) ((k % 64 + 63) % 64)))
+        ChiCircuit.Builder.xorG (ChiCircuit.Builder.State.get (c.map srcTr) ((k / 64 + 4) % 5) (k % 64))
+          (ChiCircuit.Builder.State.get (c.map srcTr) ((k / 64 + 1) % 5) ((k % 64 + 63) % 64)))
       (fun d ds => ds.toArray = d.map srcTr ∧ d.size = 320) := by
   rw [mapM_range_320]
   refine SimR.pure_map List.flatten (sim_fill2 5 (Array.replicate (5 * 64) .zero) 0 (by simp)
@@ -192,15 +192,15 @@ theorem sim_thetaD (c : Array Spec.Membership.Src) :
     have e2 : (64 * x + z) % 64 = z := by omega
     simp only [e1, e2]
     unfold Q.thetaDBody
-    rw [Kc3Circuit.Builder.State.get, Kc3Circuit.Builder.State.get, getD_map_srcTr, getD_map_srcTr]
+    rw [ChiCircuit.Builder.State.get, ChiCircuit.Builder.State.get, getD_map_srcTr, getD_map_srcTr]
     exact sim_xor _ _
   · obtain ⟨h1, h2⟩ := ow_end h.1 (by simpa using h.2)
     exact ⟨h1.symm, by simpa using h2⟩
 
 theorem sim_thetaA (a d : Array Spec.Membership.Src) (ha : a.size = 1600) :
     SimR (Q.thetaA a d) ((List.range 1600).mapM fun k =>
-        Kc3Circuit.Builder.xorG (Kc3Circuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64))
-          (Kc3Circuit.Builder.State.get (d.map srcTr) (k / 64 % 5) (k % 64)))
+        ChiCircuit.Builder.xorG (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64))
+          (ChiCircuit.Builder.State.get (d.map srcTr) (k / 64 % 5) (k % 64)))
       (fun t ts => ts.toArray = t.map srcTr ∧ t.size = 1600) := by
   rw [mapM_range_1600]
   refine SimR.pure_map List.flatten (sim_fill2 25 a 0 (by omega)
@@ -213,15 +213,15 @@ theorem sim_thetaA (a d : Array Spec.Membership.Src) (ha : a.size = 1600) :
     unfold Q.thetaABody
     have hsa : Spec.Membership.Build.WireState.at s i z = Spec.Membership.Build.WireState.at a i z :=
       hs.getD (by omega)
-    rw [hsa, get_map, Kc3Circuit.Builder.State.get, getD_map_srcTr]
+    rw [hsa, get_map, ChiCircuit.Builder.State.get, getD_map_srcTr]
     exact sim_xor _ _
   · obtain ⟨h1, h2⟩ := ow_end h.1 (by simpa [ha] using h.2)
     exact ⟨h1.symm, by simpa [ha] using h2⟩
 
 theorem sim_theta (a : WireState) (ha : a.size = 1600) :
-    SimR (Q.theta a) (Kc3Circuit.Builder.theta (a.map srcTr))
+    SimR (Q.theta a) (ChiCircuit.Builder.theta (a.map srcTr))
       (fun t t' => t' = t.map srcTr ∧ t.size = 1600) := by
-  unfold Q.theta Kc3Circuit.Builder.theta
+  unfold Q.theta ChiCircuit.Builder.theta
   refine (sim_thetaC a).bind fun c cs hc => ?_
   simp only [hc.1]
   refine (sim_thetaD c).bind fun d ds hd => ?_
@@ -316,17 +316,17 @@ theorem rhoPiWrites_mem (a : WireState) (k : ℕ) (hk : k < 1600) :
   omega
 
 theorem sim_rhoPi (a : WireState) :
-    SimR (Q.rhoPiB a) (pure (Kc3Circuit.Builder.rhoPi (a.map srcTr)))
+    SimR (Q.rhoPiB a) (pure (ChiCircuit.Builder.rhoPi (a.map srcTr)))
       (fun b b' => b' = b.map srcTr ∧ b.size = 1600) := by
   rw [rhoPiB_eq]
   refine SimR.pure ⟨?_, by rw [size_foldl_set]; simp⟩
   apply Array.ext
   · simp only [Array.size_map, size_foldl_set]
-    simp [Kc3Circuit.Builder.rhoPi]
+    simp [ChiCircuit.Builder.rhoPi]
   · intro k h1 h2
-    simp only [Kc3Circuit.Builder.rhoPi, List.getElem_toArray, List.getElem_map, List.getElem_range,
+    simp only [ChiCircuit.Builder.rhoPi, List.getElem_toArray, List.getElem_map, List.getElem_range,
       Array.getElem_map]
-    simp only [Kc3Circuit.Builder.rhoPi, List.size_toArray, List.length_map, List.length_range] at h1
+    simp only [ChiCircuit.Builder.rhoPi, List.size_toArray, List.length_map, List.length_range] at h1
     rw [get_map]
     have hsz : k < ((rhoPiWrites a).foldl (fun b p => b.set! p.1 p.2)
         (Array.replicate 1600 Spec.Membership.Src.zero)).size := by
@@ -341,9 +341,9 @@ theorem sim_rhoPi (a : WireState) :
 
 theorem sim_chiA (t b : WireState) (ht : t.size = 1600) :
     SimR (Q.chiA t b) ((List.range 1600).mapM fun k =>
-        Kc3Circuit.Builder.chiG (Kc3Circuit.Builder.State.get (b.map srcTr) (k / 64) (k % 64))
-          (Kc3Circuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
-          (Kc3Circuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64)))
+        ChiCircuit.Builder.chiG (ChiCircuit.Builder.State.get (b.map srcTr) (k / 64) (k % 64))
+          (ChiCircuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 1) % 5 + 5 * (k / 64 / 5)) (k % 64))
+          (ChiCircuit.Builder.State.get (b.map srcTr) ((k / 64 % 5 + 2) % 5 + 5 * (k / 64 / 5)) (k % 64)))
       (fun s ss => ss.toArray = s.map srcTr ∧ s.size = 1600) := by
   rw [mapM_range_1600']
   simp only [mapM_range_320]
@@ -379,9 +379,9 @@ theorem sim_chiA (t b : WireState) (ht : t.size = 1600) :
 /-! ## ι -/
 
 theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
-    SimR (Q.iotaA a rc) (Kc3Circuit.Builder.iota (a.map srcTr) rc)
+    SimR (Q.iotaA a rc) (ChiCircuit.Builder.iota (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
-  unfold Q.iotaA Kc3Circuit.Builder.iota
+  unfold Q.iotaA ChiCircuit.Builder.iota
   rw [forIn_range, ← bind_pure (forIn (List.range 64) a _)]
   refine (simR_forIn (List.range 64) _ _ (Ow a) [] a (ow_init a)
     fun i hi acc s hlen hs => ?_).bind fun s lane h => SimR.pure ?_
@@ -426,22 +426,22 @@ theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
 /-! ## A round, Keccak-f[1600], Keccak-256 of a block -/
 
 theorem sim_round (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
-    SimR (Spec.Membership.Build.round a rc) (Kc3Circuit.Builder.round (a.map srcTr) rc)
+    SimR (Spec.Membership.Build.round a rc) (ChiCircuit.Builder.round (a.map srcTr) rc)
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
   rw [round_eq]
-  unfold Q.round Kc3Circuit.Builder.round
+  unfold Q.round ChiCircuit.Builder.round
   refine (sim_theta a ha).bind fun t t' ht => ?_
   obtain ⟨rfl, hts⟩ := ht
   refine (sim_rhoPi t).bind_pure_left fun b hb => ?_
-  simp only [hb.1, Kc3Circuit.Builder.chiStep, bind_assoc, pure_bind]
+  simp only [hb.1, ChiCircuit.Builder.chiStep, bind_assoc, pure_bind]
   exact (sim_chiA t b hts).bind fun s ss hs => by
     rw [hs.1]
     exact sim_iotaA s hs.2 rc
 
 theorem sim_keccakF (a : WireState) (ha : a.size = 1600) :
-    SimR (Spec.Membership.Build.keccakF a) (Kc3Circuit.Builder.keccakF (a.map srcTr))
+    SimR (Spec.Membership.Build.keccakF a) (ChiCircuit.Builder.keccakF (a.map srcTr))
       (fun s s' => s' = s.map srcTr ∧ s.size = 1600) := by
-  unfold Spec.Membership.Build.keccakF Kc3Circuit.Builder.keccakF
+  unfold Spec.Membership.Build.keccakF ChiCircuit.Builder.keccakF
   refine simR_foldlM _ _ _ (fun s s' => s' = s.map srcTr ∧ s.size = 1600) a _ ⟨rfl, ha⟩
     fun rc _ s t hst => ?_
   obtain ⟨rfl, hs⟩ := hst
@@ -449,9 +449,9 @@ theorem sim_keccakF (a : WireState) (ha : a.size = 1600) :
 
 /-- **Keccak-256 of a 64-byte block on wires**: the same rows, the same digest wires. -/
 theorem sim_keccak256Block (m : List Spec.Membership.Src) :
-    SimR (Spec.Membership.Build.keccak256Block m) (Kc3Circuit.Builder.keccak256Block (m.map srcTr).toArray)
+    SimR (Spec.Membership.Build.keccak256Block m) (ChiCircuit.Builder.keccak256Block (m.map srcTr).toArray)
       (fun o c => c = (o.map srcTr).toArray) := by
-  unfold Spec.Membership.Build.keccak256Block Kc3Circuit.Builder.keccak256Block
+  unfold Spec.Membership.Build.keccak256Block ChiCircuit.Builder.keccak256Block
   have hst : (Array.ofFn (n := 1600) fun i : Fin 1600 =>
       if i.val < 512 then m.getD i.val Spec.Membership.Src.zero
       else if i.val = 64 * 8 ∨ i.val = 64 * 16 + 63 then Spec.Membership.Src.one
@@ -485,6 +485,6 @@ theorem sim_keccak256Block (m : List Spec.Membership.Src) :
   simp only [List.size_toArray, List.length_map, List.length_range] at h1
   simp only [List.getElem_toArray, List.getElem_map, List.getElem_range, getD_map_srcTr]
 
-end Membership.F0.Kc3Bridge
+end Membership.F0.ChiBridge
 
 end

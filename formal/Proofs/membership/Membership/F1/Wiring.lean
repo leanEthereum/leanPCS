@@ -4,7 +4,7 @@ module
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.LinearAlgebra.Dimension.Finrank
-public import Base.Kc3.Protocol
+public import Base.Chi.Protocol
 
 @[expose] public section
 
@@ -13,7 +13,7 @@ public import Base.Kc3.Protocol
 
 Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5).
 
-* **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Kc3`); the gate `v + y + c + x c` (`Kc3.gate`).
+* **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Chi`); the gate `v + y + c + x c` (`Chi.gate`).
   **v5c** (`docs/membership.md` §3): `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` (the copy slot at `y` pairs
   `ũ(y)` with `ṽ(y + 1)`: a row's `X` and `C`).
 * **The wiring** (`Wiring Row`): the permutation `σ` of the cells and the eleven anchor rows, pin `k` the `V` cell of
@@ -35,7 +35,7 @@ open Polynomial
 
 namespace Membership.F1
 
-open Kc3 (gate)
+open Chi (gate)
 
 /-- The pins: the anchor rows `0 … 10`. -/
 abbrev pinCount : ℕ := 11
@@ -109,7 +109,7 @@ def ℓ : Cell P.R' → K := label P.γ
 /-- The statement: the eleven pinned values. -/
 abbrev Stmt (K : Type*) := Fin pinCount → K
 
-/-- **The relation proved** (`Kc3.Params.Sat`): every gate, every copy, every pin. -/
+/-- **The relation proved** (`Chi.Params.Sat`): every gate, every copy, every pin. -/
 def Sat (stmt : Stmt K) (w : Cell P.R' → K) : Prop :=
   (∀ r : P.R', gate (w (r, 0)) (w (r, 1)) (w (r, 2)) (w (r, 3)) = 0) ∧
     (∀ c, w (P.wiring.σ c) = w c) ∧ ∀ k, w (P.wiring.pinCell k) = stmt k

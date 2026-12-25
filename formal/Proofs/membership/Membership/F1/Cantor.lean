@@ -3,7 +3,7 @@ module
 
 public import Membership.F1.Rounds
 public import Membership.F1.Identity
-public import Base.Kc3.Cantor
+public import Base.Chi.Cantor
 
 @[expose] public section
 
@@ -12,7 +12,7 @@ public import Base.Kc3.Cantor
 
 `Params.ofCantor5 B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
 points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiring; `T' = R' ∪ (R' + 1) = span(β₀ … β_m)`
-(`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Kc3.sum_cells_eq_zero`), and the labels are the points
+(`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Chi.sum_cells_eq_zero`), and the labels are the points
 of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`).
 -/
 
@@ -120,7 +120,7 @@ noncomputable def Params.ofCantor5 (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring
     exact Prod.ext (Subtype.ext (hx.symm.trans hx')) rfl
   hSum := fun p hp => by
     rw [T'_eq, sum_image fun a _ b _ hab => B.point_injective (by omega) hab]
-    refine Kc3.sum_cells_eq_zero B (by omega) p ?_
+    refine Chi.sum_cells_eq_zero B (by omega) p ?_
     rw [card_cantorR' B (by omega)] at hp
     rw [pow_succ]
     omega

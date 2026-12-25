@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Order
+public import Membership.F0.Chi.Order
 
 @[expose] public section
 
@@ -26,18 +26,18 @@ cycles. `SigmaEq.lean` proves the two equal (`paddedSigma_eq`; on the deployed c
 For the deployed circuit (`usedR = S + 504` rows used, `S` the builder's rows):
 
 * `PR` read row by row (`prows_getD`: `pRow r` below `2^22`);
-* `sigP` is `Kc3Wiring`'s cyclic successor in each slot of the padded rows (`sigP_eq`), **fixes every padding cell**
+* `sigP` is `ChiWiring`'s cyclic successor in each slot of the padded rows (`sigP_eq`), **fixes every padding cell**
   (`sigP_fixed`), keeps a used cell used and in its padded slot (`sigP_used`), and fixes an anchor's `V` cell
   (`sigP_anchor_out`: nothing reads an anchor);
 * values `σ` keeps (`CopiesP`) are constant on the used cells of each padded slot (`copiesP_slot`), and on those of
   `membershipT`'s slots but for the cells `37`, `41` (`copiesP_used`).
 -/
 
-namespace Membership.F0.Kc5Circuit
+namespace Membership.F0.PaddedCircuit
 
-open Spec.Membership Kc3Closed Kc3Wiring LeanVM.Parameters
+open Spec.Membership ChiClosed ChiWiring LeanVM.Parameters
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-! ## The definitions -/
 
@@ -62,7 +62,7 @@ theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (l
 theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
 
 theorem finish_usedRows (logRows : ℕ) (pub : List (List Src)) (b : Builder) :
-    (finishT logRows pub b).usedRows = (Kc3Bridge.qrun (pub.mapM packWord) b).2.rows.size := rfl
+    (finishT logRows pub b).usedRows = (ChiBridge.qrun (pub.mapM packWord) b).2.rows.size := rfl
 
 /-- **The deployed circuit's `usedRows`.** -/
 theorem usedRows_eq : (membershipT 22).usedRows = usedR := by
@@ -411,6 +411,6 @@ theorem copiesP_used {w : ℕ → E} (hc : CopiesP w) {c d a : ℕ} (hcl : c < 4
   rw [← pslot_used hdl hd37 hd41] at h2
   exact copiesP_slot hc (by omega) (by omega) h1 h2
 
-end Membership.F0.Kc5Circuit
+end Membership.F0.PaddedCircuit
 
 end

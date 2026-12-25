@@ -2,7 +2,7 @@
 module
 
 public import Spec.Membership.Half
-public import Membership.F0.Kc5.Padded
+public import Membership.F0.Padded.Padded
 import Base.Facts
 
 @[expose] public section
@@ -11,13 +11,13 @@ import Base.Facts
 # The two padded wirings are equal (proved)
 
 v5c's padded wiring (`half::padded_sigma`) is transcribed twice: `Spec.Membership.paddedSigma` (the Rust's
-loop: each padding cell spliced out of its cycle, then fixed) and `Kc5Circuit.paddedSigma` (Spec's `wiring`
+loop: each padding cell spliced out of its cycle, then fixed) and `PaddedCircuit.paddedSigma` (Spec's `wiring`
 of the rows with the padding rows free). **`paddedSigma_eq`** proves them equal for any circuit whose `σ` is the
 `wiring` of its rows, whose rows read slots in range, and whose used rows read only used rows; the deployed
 circuit is one (`Spec.Membership.membership 22`, `paddedSigma_agree`).
 
 The proof is program reasoning on the loop, not evaluation. The wiring is the cyclic successor in each slot's list of
-cells (`Kc3Wiring.joins_inv`). The loop's invariant (`Inv`) after the cells `[m, k)` are spliced out: `σ` is the
+cells (`ChiWiring.joins_inv`). The loop's invariant (`Inv`) after the cells `[m, k)` are spliced out: `σ` is the
 cyclic successor in each slot's list with those cells filtered out, they and the cells joined to no slot are fixed,
 and `pred` is `σ`'s inverse. One splice keeps it (`inv_step`, by `cyclic_erase`: erasing a cell from a cyclic list
 and sending its predecessor to its successor leaves the cyclic successor of the rest). At the end, each slot's
@@ -27,7 +27,7 @@ cells are fixed on both sides.
 
 namespace Membership.F0.SigmaEq
 
-open Spec.Membership Kc3Wiring
+open Spec.Membership ChiWiring
 
 /-! ## Cyclic lists -/
 
@@ -406,7 +406,7 @@ variable (c : Circuit)
 
 /-- **The rows with every row from `usedRows` on free** (its cells padding cells): a circuit's padded rows. -/
 def paddedRows (c : Circuit) : Array Row :=
-  Array.ofFn (n := c.rows.size) fun r => if r.val < c.usedRows then c.rows.getD r.val idle else Kc5Circuit.freeRow
+  Array.ofFn (n := c.rows.size) fun r => if r.val < c.usedRows then c.rows.getD r.val idle else PaddedCircuit.freeRow
 
 /-- **The padded wiring**: the Statement's `wiring` of the padded rows. -/
 def paddedWiring (c : Circuit) : Array ℕ := wiring c.logRows (paddedRows c)
@@ -415,7 +415,7 @@ theorem paddedRows_size : (paddedRows c).size = c.rows.size := by
   unfold paddedRows; rw [Array.size_ofFn]
 
 theorem paddedRows_getD (r : ℕ) (hr : r < c.rows.size) :
-    (paddedRows c).getD r idle = if r < c.usedRows then c.rows.getD r idle else Kc5Circuit.freeRow := by
+    (paddedRows c).getD r idle = if r < c.usedRows then c.rows.getD r idle else PaddedCircuit.freeRow := by
   unfold paddedRows
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hr, Option.getD_some,
     Array.getElem?_eq_getElem hr]
@@ -458,7 +458,7 @@ theorem pslot_ge {x : ℕ} (h1 : 4 * c.usedRows ≤ x) (h2 : x < 4 * c.rows.size
   have hr' : ¬ x / 4 < c.usedRows := by omega
   unfold slotOfCell
   rw [paddedRows_getD c _ hr, ite_eq_right hr']
-  simp only [Kc5Circuit.freeRow, kSlot]
+  simp only [PaddedCircuit.freeRow, kSlot]
   by_cases h0 : x % 4 = 0
   · rw [ite_eq_left h0, ite_eq_right (by omega)]
   rw [ite_eq_right h0]
@@ -481,7 +481,7 @@ theorem prows_slots (hs : ∀ r < c.rows.size, ∀ a, (kSlot (c.rows.getD r idle
   by_cases hru : r < c.usedRows
   · rw [ite_eq_left hru] at ha; exact hs r hr a ha
   · rw [ite_eq_right hru] at ha
-    simp [Kc5Circuit.freeRow, kSlot] at ha
+    simp [PaddedCircuit.freeRow, kSlot] at ha
 
 /-- The joins of the used cells are the padded rows'. -/
 theorem joins_filter :
@@ -638,9 +638,9 @@ end Circuit
 
 section Deployed
 
-open Kc3Closed
+open ChiClosed
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 theorem size5 : (Spec.Membership.membership 22).rows.size = 2 ^ 22 := by
   rw [rows_eq_v5c]
@@ -651,26 +651,26 @@ theorem size5 : (Spec.Membership.membership 22).rows.size = 2 ^ 22 := by
 /-- **Row `r` of the deployed circuit** is v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, `membershipT`'s rows from
 `11` on). -/
 theorem rows5_getD {r : ℕ} (hr : r < 2 ^ 22) :
-    (Spec.Membership.membership 22).rows.getD r idle = Kc5Circuit.v5cRow r := by
+    (Spec.Membership.membership 22).rows.getD r idle = PaddedCircuit.v5cRow r := by
   have hr' : r < (membershipT 22).rows.size := by rw [rows_size]; exact hr
   rw [rows_eq_v5c]
-  unfold circuitV5c Kc5Circuit.v5cRow
+  unfold circuitV5c PaddedCircuit.v5cRow
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hr', Option.getD_some]
   rw [← Array.getD_eq_getD_getElem?, rows_getD r hr]
   rfl
 
-theorem usedRows5 : (Spec.Membership.membership 22).usedRows = Kc5Circuit.usedR := by
-  rw [usedRows_v5c, Kc5Circuit.usedRows_eq]
+theorem usedRows5 : (Spec.Membership.membership 22).usedRows = PaddedCircuit.usedR := by
+  rw [usedRows_v5c, PaddedCircuit.usedRows_eq]
 
 theorem logRows5 : (Spec.Membership.membership 22).logRows = 22 := logRows_v5c 22
 
 /-- **Every row of v5c's circuit reads rows below `S + 504` only.** -/
 theorem v5cRow_reads (r : ℕ) :
-    RowBelow (qr.2.rows.size + 504) (Kc5Circuit.v5cRow r).x ∧
-      RowBelow (qr.2.rows.size + 504) (Kc5Circuit.v5cRow r).y ∧
-      RowBelow (qr.2.rows.size + 504) (Kc5Circuit.v5cRow r).c := by
+    RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).x ∧
+      RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).y ∧
+      RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).c := by
   have hb := closedRow_reads r
-  unfold Kc5Circuit.v5cRow
+  unfold PaddedCircuit.v5cRow
   by_cases h : r < 11
   · rw [ite_eq_left h]
     exact ⟨rowBelow_const (Or.inl rfl), rowBelow_const (Or.inl rfl), hb.2.2⟩
@@ -704,23 +704,23 @@ theorem slot_lt_of_below {N : ℕ} (hN : qr.2.rows.size + 504 ≤ N) (hNr : N �
   cases h; omega
 
 attribute [local irreducible] Spec.Membership.membership in
-theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Kc5Circuit.PR := by
-  refine Array.ext (by rw [paddedRows_size, size5, Kc5Circuit.prows_size]) fun i h1 h2 => ?_
+theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = PaddedCircuit.PR := by
+  refine Array.ext (by rw [paddedRows_size, size5, PaddedCircuit.prows_size]) fun i h1 h2 => ?_
   have hi : i < 2 ^ 22 := by rwa [paddedRows_size, size5] at h1
   have e1 := paddedRows_getD (Spec.Membership.membership 22) i (by rw [size5]; exact hi)
-  have e2 := Kc5Circuit.prows_getD i hi
+  have e2 := PaddedCircuit.prows_getD i hi
   have g1 : (paddedRows (Spec.Membership.membership 22))[i] = (paddedRows (Spec.Membership.membership 22)).getD i idle := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some]
-  have g2 : Kc5Circuit.PR[i] = Kc5Circuit.PR.getD i idle := by
+  have g2 : PaddedCircuit.PR[i] = PaddedCircuit.PR.getD i idle := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2, Option.getD_some]
   rw [g1, g2, e1, e2, usedRows5, rows5_getD hi]
-  unfold Kc5Circuit.pRow
+  unfold PaddedCircuit.pRow
   rfl
 
 /-- **The two padded wirings of the deployed circuit are equal**, for v5c's circuit. -/
 theorem paddedSigma_agree :
-    Spec.Membership.paddedSigma (Spec.Membership.membership 22) = Kc5Circuit.paddedSigma := by
-  have hU := Kc5Circuit.usedR_le
+    Spec.Membership.paddedSigma (Spec.Membership.membership 22) = PaddedCircuit.paddedSigma := by
+  have hU := PaddedCircuit.usedR_le
   have hN : qr.2.rows.size + 504 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
   have h := paddedSigma_eq (Spec.Membership.membership 22) (by rw [logRows5]; exact sigma_eq_wiring 22) (by rw [size5, logRows5])
     (by rw [usedRows5, size5]; exact hU.trans (Nat.sub_le _ _))
@@ -734,9 +734,9 @@ theorem paddedSigma_agree :
       · exact key_below (N := 2 ^ 22) hN hb.2.2 h)
     (fun x hx a ha => by
       rw [usedRows5] at hx ⊢
-      exact slot_lt_of_below (N := Kc5Circuit.usedR) (le_of_eq Kc5Circuit.usedR_eq.symm) (hU.trans (Nat.sub_le _ _)) hx ha)
+      exact slot_lt_of_below (N := PaddedCircuit.usedR) (le_of_eq PaddedCircuit.usedR_eq.symm) (hU.trans (Nat.sub_le _ _)) hx ha)
   rw [h]
-  unfold paddedWiring Kc5Circuit.paddedSigma
+  unfold paddedWiring PaddedCircuit.paddedSigma
   rw [paddedRows_membership5, logRows5]
 
 end Deployed

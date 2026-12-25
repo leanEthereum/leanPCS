@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Secret
+public import Membership.F0.Chi.Secret
 public import LeanVM.Parameters.Field
 public import Base.Field.F64
 public import Base.Field.Facts
@@ -18,7 +18,7 @@ public import Base.Field.Facts
 * `beNat_testBit`: bit `t` of the big-endian word of eight bytes is bit `t % 8` of byte `7 − t / 8`.
 -/
 
-namespace Membership.F0.Kc3Words
+namespace Membership.F0.ChiWords
 
 open LeanVM.Parameters
 
@@ -134,6 +134,6 @@ theorem beNat_testBit (l : List UInt8) (hl : l.length = 8) (t : ℕ) (ht : t < 6
   rw [beNat_eq l hl, PcsCircuit.foldl_bytes_testBit (fun k => (l.getD k 0).toNat)
     (fun k => UInt8.toNat_lt _) 8 t (by omega)]
 
-end Membership.F0.Kc3Words
+end Membership.F0.ChiWords
 
 end

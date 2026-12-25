@@ -33,7 +33,7 @@ namespace Membership.F1
 open Base.Ntt
 
 open Membership.F1 (Wiring Cell Term Params label pinCount)
-open Kc3 (gate)
+open Chi (gate)
 
 variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
 

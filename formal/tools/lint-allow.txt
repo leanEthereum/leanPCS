@@ -8,7 +8,7 @@
 *	linter.concreteInstances	the zero-knowledge layouts are instances with no parameter (`[ZkLayout]`), which the linter flags at every use
 #
 # maxRecDepth, each scoped to one declaration.
-Proofs/membership/Membership/F0/Kc3/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
+Proofs/membership/Membership/F0/Chi/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
 Proofs/pi1/Pi1/Complete/Phase/Facts.lean	maxRecDepth	`omega` on the shape's unfolded table sizes (`frontCost_holds`)
 Proofs/pi1/Pi1/Complete/Phase/Order.lean	maxRecDepth	`alwc_step` walking the prefix's program (`reduceCombined_out`)
 Proofs/pi1/Pi1/Hazard/Safe.lean	maxRecDepth	the normal form's bind chain (`nfRels_ends`)

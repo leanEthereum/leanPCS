@@ -8,7 +8,7 @@ public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Spec.Membership.Half
 public import Common.FieldLaws
-public import Base.Kc3.Cantor
+public import Base.Chi.Cantor
 
 /-!
 # The statement's Cantor basis, and cube points as numbers

@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Semantics
+public import Membership.F0.Chi.Semantics
 public import Membership.F0.Circ.Keccak256Spec
 import Base.Facts
 
@@ -21,7 +21,7 @@ makes it when the input's lanes `0`–`3` are rows (`LowRows`), ι at most `64`;
 (`low = false`).
 -/
 
-namespace Membership.F0.Kc3Circuit
+namespace Membership.F0.ChiCircuit
 
 open Base.Keccak
 
@@ -355,6 +355,6 @@ theorem spec_keccak256Block {msg : Array Src} {b : Builder} (low : Bool) (hb : W
   rw [e]
   exact ⟨fun h => hor h _ (by omega) _ (mod64_lt k), ho _ (by omega) _ (mod64_lt k)⟩
 
-end Membership.F0.Kc3Circuit
+end Membership.F0.ChiCircuit
 
 end

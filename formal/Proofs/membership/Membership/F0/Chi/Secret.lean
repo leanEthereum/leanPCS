@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Membership
-public import Membership.F0.Today
+public import Membership.F0.Chi.Membership
+public import Membership.F0.ProvedCircuit
 
 @[expose] public section
 
@@ -13,7 +13,7 @@ public import Membership.F0.Today
 well-formed secret's inputs (`secretOfBits_wellFormed`, `secretInputs_ofBits`).
 -/
 
-namespace Membership.F0.Kc3Bridge
+namespace Membership.F0.ChiBridge
 
 /-! ## Bytes from bits -/
 
@@ -41,7 +41,7 @@ theorem secretOfBits_wellFormed (bits : ℕ → Bool) : (PcsCircuit.secretOfBits
 
 /-- The values on the input rows are the inputs of the secret they spell. -/
 theorem secretInputs_ofBits (v : ℕ → Bool) (ins : Array ℕ) :
-    Kc3Circuit.SecretInputs (PcsCircuit.secretOfBits fun k => v (ins.getD k 0)) v ins := by
+    ChiCircuit.SecretInputs (PcsCircuit.secretOfBits fun k => v (ins.getD k 0)) v ins := by
   refine ⟨fun k hk => (PcsCircuit.bitOf_bytesOfBits (fun k => v (ins.getD k 0)) k hk).symm,
     fun i hi => ⟨fun j hj => ?_, ?_⟩⟩
   · simp only [PcsCircuit.secretOfBits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi,
@@ -51,6 +51,6 @@ theorem secretInputs_ofBits (v : ℕ → Bool) (ins : Array ℕ) :
     rw [PcsCircuit.bitsToNat_testBit]
     simp [List.getD_eq_getElem?_getD, hi]
 
-end Membership.F0.Kc3Bridge
+end Membership.F0.ChiBridge
 
 end

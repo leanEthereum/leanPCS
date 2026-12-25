@@ -32,7 +32,7 @@ theorem bitsOf_getD (bytes : Spec.Bytes) (t : ℕ) (ht : t < 256) :
     (Spec.Membership.bitsOf bytes).getD t false = (bytes.getD (t / 8) 0).toNat.testBit (t % 8) := by
   unfold Spec.Membership.bitsOf
   rw [mapRange_getD _ _ _ _ ht, Bool.eq_iff_iff, decide_eq_true_iff]
-  exact Kc3Bridge.u8_bit _ _ (Nat.mod_lt _ (by norm_num))
+  exact ChiBridge.u8_bit _ _ (Nat.mod_lt _ (by norm_num))
 
 theorem length_flatMap_range (g : ℕ → List Bool) (m : ℕ) (hg : ∀ j, (g j).length = m) :
     ∀ n, ((List.range n).flatMap g).length = m * n
@@ -97,7 +97,7 @@ theorem bytesOfBits_eq (b : Spec.Bytes) (hb : b.length = 32) (f : ℕ → Bool)
   intro p h1 h2
   simp only [List.length_map, List.length_range] at h1
   simp only [List.getElem_map, List.getElem_range]
-  rw [Kc3Bridge.byteOfBits_congr (g := fun t => (b.getD p 0).toNat.testBit t) fun t ht => by
+  rw [ChiBridge.byteOfBits_congr (g := fun t => (b.getD p 0).toNat.testBit t) fun t ht => by
     rw [hf _ (by omega), show (8 * p + t) / 8 = p by omega, show (8 * p + t) % 8 = t by omega]]
   rw [byteOfBits_testBit_self, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
   rfl
@@ -143,10 +143,10 @@ theorem secretOfBits_inputs {st : Statement} {w : Witness} (h : Relation st w) :
 theorem secretOfBits_congr {B B' : ℕ → Bool} (h : ∀ k < 8480, B k = B' k) :
     PcsCircuit.secretOfBits B = PcsCircuit.secretOfBits B' := by
   have e1 : PcsCircuit.bytesOfBits B = PcsCircuit.bytesOfBits B' :=
-    Kc3Bridge.bytesOfBits_congr fun t ht => h t (by omega)
+    ChiBridge.bytesOfBits_congr fun t ht => h t (by omega)
   have e2 : (List.range PcsCircuit.depth).map (fun i => PcsCircuit.bytesOfBits fun j => B (256 + 257 * i + j)) =
       (List.range PcsCircuit.depth).map (fun i => PcsCircuit.bytesOfBits fun j => B' (256 + 257 * i + j)) := by
-    refine List.map_congr_left fun i hi => Kc3Bridge.bytesOfBits_congr fun j hj => h _ ?_
+    refine List.map_congr_left fun i hi => ChiBridge.bytesOfBits_congr fun j hj => h _ ?_
     have := List.mem_range.mp hi
     unfold PcsCircuit.depth at this
     omega

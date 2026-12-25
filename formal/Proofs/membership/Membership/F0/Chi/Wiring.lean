@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeSim
+public import Membership.F0.Chi.BridgeSim
 public import Membership.F0.Circ.Wiring
 import Base.Facts
 
@@ -17,7 +17,7 @@ slot, then every row's `X`, `Y`, `C` cell the slot of what it reads (`0`, `1`, `
 a free cell** (`sigma_lt`, `sigma_inj`, `sigma_slot`, `sigma_free`, `slot_reach`).
 -/
 
-namespace Membership.F0.Kc3Wiring
+namespace Membership.F0.ChiWiring
 
 open PcsCircuit (Joins join JoinInv cellsOf OneSlot Cyclic iter)
 
@@ -412,6 +412,6 @@ theorem slot_reach {c d a : ℕ} (hc : c < 4 * n) (hd : d < 4 * n) (h1 : slotOfC
 
 end Sigma
 
-end Membership.F0.Kc3Wiring
+end Membership.F0.ChiWiring
 
 end

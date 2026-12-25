@@ -1,26 +1,26 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeSim
+public import Membership.F0.Chi.BridgeSim
 
 @[expose] public section
 
 /-!
 # Loops
 
-The statement's builder writes its loops as `for` loops over ranges, filling arrays by `set!`; `Kc3Circuit`'s
+The statement's builder writes its loops as `for` loops over ranges, filling arrays by `set!`; `ChiCircuit`'s
 maps over `List.range`. `simR_forIn` simulates a `for` loop by a `mapM`, step by step, through an
 invariant on the results so far; `simR_forIn_foldlM` and `simR_foldlM` do the same for a fold.
 `Ow c₀ acc c`: the array `c` is `c₀` with its first entries overwritten by `acc` (read by `srcTr`);
 `mapM_range_mul` splits a `mapM` over `range (A * B)` into `A` blocks of `B`.
 -/
 
-namespace Membership.F0.Kc3Bridge
+namespace Membership.F0.ChiBridge
 
 /-! ## Lists of steps -/
 
 theorem simR_mapM {α β γ : Type} (l : List γ) (g : γ → Spec.Membership.BuildM α)
-    (g' : γ → Kc3Circuit.BuildM β) (R : α → β → Prop) (h : ∀ x ∈ l, SimR (g x) (g' x) R) :
+    (g' : γ → ChiCircuit.BuildM β) (R : α → β → Prop) (h : ∀ x ∈ l, SimR (g x) (g' x) R) :
     SimR (l.mapM g) (l.mapM g') (List.Forall₂ R) := by
   induction l with
   | nil => exact SimR.pure List.Forall₂.nil
@@ -30,7 +30,7 @@ theorem simR_mapM {α β γ : Type} (l : List γ) (g : γ → Spec.Membership.Bu
       (ih fun y hy => h y (List.mem_cons_of_mem _ hy)).bind fun as cs has =>
         SimR.pure (List.Forall₂.cons hac has)
 
-theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List Kc3Circuit.Src}
+theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List ChiCircuit.Src}
     (h : List.Forall₂ (fun a c => c = srcTr a) as cs) : cs = as.map srcTr := by
   induction h with
   | nil => rfl
@@ -38,14 +38,14 @@ theorem forall₂_srcTr {as : List Spec.Membership.Src} {cs : List Kc3Circuit.Sr
 
 /-- `mapM` over a list preserves the simulation, the results related by `srcTr`. -/
 theorem simS_mapM {γ : Type} (l : List γ) (g : γ → Spec.Membership.BuildM Spec.Membership.Src)
-    (g' : γ → Kc3Circuit.BuildM Kc3Circuit.Src) (h : ∀ x ∈ l, SimS (g x) (g' x)) :
+    (g' : γ → ChiCircuit.BuildM ChiCircuit.Src) (h : ∀ x ∈ l, SimS (g x) (g' x)) :
     SimR (l.mapM g) (l.mapM g') (fun as cs => cs = as.map srcTr) :=
   (simR_mapM l g g' _ h).mono fun _ _ h => forall₂_srcTr h
 
 /-- **A `for` loop simulated by a `mapM`**, through an invariant `Inv` on the results so far and
 the loop's state. -/
 theorem simR_forIn {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membership.BuildM (ForInStep β))
-    (g : δ → Kc3Circuit.BuildM γ) (Inv : List γ → β → Prop) :
+    (g : δ → ChiCircuit.BuildM γ) (Inv : List γ → β → Prop) :
     ∀ (acc : List γ) (init : β), Inv acc init →
       (∀ i (hi : i < l.length) (acc' : List γ) (s : β), acc'.length = acc.length + i → Inv acc' s →
         SimR (F l[i] s) (g l[i]) (fun st v => ∃ s', st = .yield s' ∧ Inv (acc' ++ [v]) s')) →
@@ -69,7 +69,7 @@ theorem simR_forIn {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membe
 
 /-- **A `for` loop simulated by a fold**, the states related by `R`. -/
 theorem simR_forIn_foldlM {β γ δ : Type} (l : List δ) (F : δ → β → Spec.Membership.BuildM (ForInStep β))
-    (g : γ → δ → Kc3Circuit.BuildM γ) (R : β → γ → Prop) :
+    (g : γ → δ → ChiCircuit.BuildM γ) (R : β → γ → Prop) :
     ∀ (init : β) (init' : γ), R init init' →
       (∀ x ∈ l, ∀ s t, R s t → SimR (F x s) (g t x) (fun st t' => ∃ s', st = .yield s' ∧ R s' t')) →
       SimR (forIn l init F) (l.foldlM g init') R := by
@@ -84,7 +84,7 @@ theorem simR_forIn_foldlM {β γ δ : Type} (l : List δ) (F : δ → β → Spe
 
 /-- **A fold simulated by a fold**. -/
 theorem simR_foldlM {β γ δ : Type} (l : List δ) (f : β → δ → Spec.Membership.BuildM β)
-    (g : γ → δ → Kc3Circuit.BuildM γ) (R : β → γ → Prop) :
+    (g : γ → δ → ChiCircuit.BuildM γ) (R : β → γ → Prop) :
     ∀ (init : β) (init' : γ), R init init' →
       (∀ x ∈ l, ∀ s t, R s t → SimR (f s x) (g t x) R) →
       SimR (l.foldlM f init) (l.foldlM g init') R := by
@@ -113,20 +113,20 @@ theorem mapM_range_mul {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
 /-! ## Arrays overwritten from the front -/
 
 /-- `c` is `c₀` with its first `acc.length` entries overwritten by `acc` (read by `srcTr`). -/
-def Ow (c₀ : Array Spec.Membership.Src) (acc : List Kc3Circuit.Src) (c : Array Spec.Membership.Src) : Prop :=
+def Ow (c₀ : Array Spec.Membership.Src) (acc : List ChiCircuit.Src) (c : Array Spec.Membership.Src) : Prop :=
   c.toList.map srcTr = acc ++ (c₀.toList.drop acc.length).map srcTr
 
 /-- With nothing written, the array is `c₀`. -/
 theorem ow_init (c₀ : Array Spec.Membership.Src) : Ow c₀ [] c₀ := by simp [Ow]
 
-theorem Ow.size {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
+theorem Ow.size {c₀ c : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc c)
     (hl : acc.length ≤ c₀.size) : c.size = c₀.size := by
   unfold Ow at h
   have := congrArg List.length h
   simp only [List.length_map, Array.length_toList, List.length_append, List.length_drop] at this
   omega
 
-theorem Ow.getD {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
+theorem Ow.getD {c₀ c : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc c)
     {k : ℕ} (hk : acc.length ≤ k) : c.getD k .zero = c₀.getD k .zero := by
   apply srcTr_injective
   unfold Ow at h
@@ -141,7 +141,7 @@ theorem Ow.getD {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src}
     List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_map, List.getElem?_drop,
     Nat.add_sub_cancel' hk]
 
-theorem Ow.set {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
+theorem Ow.set {c₀ c : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc c)
     (hl : acc.length < c₀.size) (v : Spec.Membership.Src) :
     Ow c₀ (acc ++ [srcTr v]) (c.set! acc.length v) := by
   unfold Ow at h ⊢
@@ -154,7 +154,7 @@ theorem Ow.set {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} 
   rfl
 
 /-- An entry left as it was is an overwrite by itself. -/
-theorem Ow.keep {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
+theorem Ow.keep {c₀ c : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc c)
     (hl : acc.length < c₀.size) : Ow c₀ (acc ++ [srcTr (c₀.getD acc.length .zero)]) c := by
   have hs := h.set hl (c₀.getD acc.length .zero)
   have hc : c.set! acc.length (c₀.getD acc.length .zero) = c := by
@@ -166,7 +166,7 @@ theorem Ow.keep {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src}
     exact List.set_getElem_self (by simpa using hsz)
   rwa [hc] at hs
 
-theorem Ow.full {c₀ c : Array Spec.Membership.Src} {acc : List Kc3Circuit.Src} (h : Ow c₀ acc c)
+theorem Ow.full {c₀ c : Array Spec.Membership.Src} {acc : List ChiCircuit.Src} (h : Ow c₀ acc c)
     (hl : acc.length = c₀.size) : c.map srcTr = acc.toArray := by
   unfold Ow at h
   apply Array.toList_inj.mp
@@ -186,9 +186,9 @@ theorem forIn_range {m : Type → Type} [Monad m] {β : Type} (n : ℕ) (init : 
 theorem sim_fill1 (c₀ : Array Spec.Membership.Src) (o : ℕ) (ho : o + 64 ≤ c₀.size)
     (pos : ℕ → ℕ) (hpos : ∀ z, pos z = o + z)
     (body : ℕ → Array Spec.Membership.Src → Spec.Membership.BuildM Spec.Membership.Src)
-    (G : ℕ → Kc3Circuit.BuildM Kc3Circuit.Src)
+    (G : ℕ → ChiCircuit.BuildM ChiCircuit.Src)
     (hbody : ∀ z < 64, ∀ acc s, acc.length = o + z → Ow c₀ acc s → SimS (body z s) (G z))
-    (acc₀ : List Kc3Circuit.Src) (hacc : acc₀.length = o) (s₀ : Array Spec.Membership.Src)
+    (acc₀ : List ChiCircuit.Src) (hacc : acc₀.length = o) (s₀ : Array Spec.Membership.Src)
     (hs₀ : Ow c₀ acc₀ s₀) :
     SimR (forIn [:64] s₀ fun z s => do
         let v ← body z s
@@ -208,10 +208,10 @@ theorem sim_fill1 (c₀ : Array Spec.Membership.Src) (o : ℕ) (ho : o + 64 ≤ 
 theorem sim_fill2 (A : ℕ) (c₀ : Array Spec.Membership.Src) (base : ℕ) (hA : base + 64 * A ≤ c₀.size)
     (pos : ℕ → ℕ → ℕ) (hpos : ∀ x z, pos x z = base + (64 * x + z))
     (body : ℕ → ℕ → Array Spec.Membership.Src → Spec.Membership.BuildM Spec.Membership.Src)
-    (G : ℕ → ℕ → Kc3Circuit.BuildM Kc3Circuit.Src)
+    (G : ℕ → ℕ → ChiCircuit.BuildM ChiCircuit.Src)
     (hbody : ∀ x < A, ∀ z < 64, ∀ acc s, acc.length = base + (64 * x + z) → Ow c₀ acc s →
       SimS (body x z s) (G x z))
-    (acc₀ : List Kc3Circuit.Src) (hacc : acc₀.length = base) (s₀ : Array Spec.Membership.Src)
+    (acc₀ : List ChiCircuit.Src) (hacc : acc₀.length = base) (s₀ : Array Spec.Membership.Src)
     (hs₀ : Ow c₀ acc₀ s₀) :
     SimR (forIn [:A] s₀ fun x s => do
         let s ← forIn [:64] s fun z s => do
@@ -238,6 +238,6 @@ theorem sim_fill2 (A : ℕ) (c₀ : Array Spec.Membership.Src) (base : ℕ) (hA 
   · simp [hs.2, h.2, hlen]
     ring
 
-end Membership.F0.Kc3Bridge
+end Membership.F0.ChiBridge
 
 end

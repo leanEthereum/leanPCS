@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Closed
+public import Membership.F0.Chi.Closed
 
 @[expose] public section
 
@@ -13,11 +13,11 @@ idle; `rows_getD`); the circuit's fields (`membership_eq`, `sigma_eq`, `inputs_e
 read back from `builder_facts`.
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge
+open Spec.Membership ChiBridge
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild
 
 /-! ## The closed circuit -/
 
@@ -117,13 +117,13 @@ theorem S_ge : 11 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_fact
 
 /-- There are at most `4002123` built rows. -/
 theorem S_le : qr.2.rows.size ≤ 4002123 := by
-  rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq Kc3Circuit.buildRows_eq)
+  rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq ChiCircuit.buildRows_eq)
 
 theorem srcTr_eq_row {s : Src} {r : ℕ} (h : srcTr s = .row r) : s = .row r := by
   cases s <;> simp_all [srcTr]
 
-/-- What a source a row may read (`Kc3Circuit.Below`) is: zero, one, or a row from `11` on before `r`. -/
-theorem below_cases {r : ℕ} {s : Src} (h : Kc3Circuit.Below r (srcTr s)) :
+/-- What a source a row may read (`ChiCircuit.Below`) is: zero, one, or a row from `11` on before `r`. -/
+theorem below_cases {r : ℕ} {s : Src} (h : ChiCircuit.Below r (srcTr s)) :
     s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < r := by
   cases s with
   | zero => exact Or.inl rfl
@@ -146,7 +146,7 @@ theorem builder_row (r : ℕ) (h1 : 11 ≤ r) (h2 : r < qr.2.rows.size) :
     rw [bTr_rows_getD] at this
     rcases hrow : qr.2.rows.getD r idle with ⟨x, y, c⟩
     rw [hrow] at this
-    simp only [rowTr, Kc3Circuit.Row.mk.injEq] at this
+    simp only [rowTr, ChiCircuit.Row.mk.injEq] at this
     rw [srcTr_eq_row this.1, srcTr_eq_row this.2.1, srcTr_eq_row this.2.2]
   · refine Or.inr ⟨hin, ?_⟩
     have := hwf.order r h1 h2' hin
@@ -170,6 +170,6 @@ theorem wire_cases (k : ℕ) (hk : k < 256) :
   · exact below_cases hv.1
   · exact below_cases hv.2
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

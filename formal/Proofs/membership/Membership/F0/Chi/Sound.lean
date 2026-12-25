@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Cells
-public import Membership.F0.Kc3.Words
+public import Membership.F0.Chi.Cells
+public import Membership.F0.Chi.Words
 
 @[expose] public section
 
@@ -13,7 +13,7 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
 (`PinsIdx s`) hold:
 
 1. every built row's `V` cell holds a bit, the gate's output on bits of what it reads (`built_bit`; an input row
-   reads its own output, so `v² = v`): the bits `vOf w` satisfy `Kc3Circuit`'s rows (`sat_vOf`), and so the wires of
+   reads its own output, so `v² = v`): the bits `vOf w` satisfy `ChiCircuit`'s rows (`sat_vOf`), and so the wires of
    `y` and of the root hold the bits of `Secret.y` and `Secret.root` of the secret the input bits spell
    (`builder_facts`);
 2. the packing rows hold Horner's rule on those wires (`pack_acc`), so the anchors' pins say that the packed words,
@@ -22,11 +22,11 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
    statement's `y` and root.
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge Kc3Wiring Kc3Words LeanVM.Parameters
+open Spec.Membership ChiBridge ChiWiring ChiWords LeanVM.Parameters
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 variable {w : ℕ → E} {s : Statement}
 
@@ -37,11 +37,11 @@ def vOf (w : ℕ → E) (r : ℕ) : Bool := decide (w (4 * r + 3) = 1)
 def IsBit (a : E) : Prop := a = 0 ∨ a = 1
 
 theorem valE_bit {src : Src} (h : src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ IsBit (w (4 * r' + 3))) :
-    valE w src = bE (Kc3Circuit.read (vOf w) (srcTr src)) := by
+    valE w src = bE (ChiCircuit.read (vOf w) (srcTr src)) := by
   rcases h with rfl | rfl | ⟨r', rfl, hb⟩
-  · simp [valE, bE, srcTr, Kc3Circuit.read]
-  · simp [valE, bE, srcTr, Kc3Circuit.read]
-  · simp only [valE, srcTr, Kc3Circuit.read, vOf]
+  · simp [valE, bE, srcTr, ChiCircuit.read]
+  · simp [valE, bE, srcTr, ChiCircuit.read]
+  · simp only [valE, srcTr, ChiCircuit.read, vOf]
     exact bE_bit _ hb
 
 theorem srcs_not_free {r : ℕ} {src : Src} (h : src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 11 ≤ r' ∧ r' < r) :
@@ -53,7 +53,7 @@ theorem S_lt_random : qr.2.rows.size ≤ 2 ^ 22 - 16 := le_trans (Nat.le_add_rig
 /-- **A built row's `V` cell holds a bit**, the gate's output on bits of what it reads. -/
 theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
     ∀ r, 11 ≤ r → r < qr.2.rows.size → IsBit (w (4 * r + 3)) ∧
-      vOf w r = Kc3Circuit.Row.eval (vOf w) ((bTr qr.2).rows.getD r .idle) := by
+      vOf w r = ChiCircuit.Row.eval (vOf w) ((bTr qr.2).rows.getD r .idle) := by
   intro r
   induction r using Nat.strong_induction_on with
   | _ r ih =>
@@ -69,10 +69,10 @@ theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
     simp only [hcr, valE] at ho
     have hb := bit_of_input (w (4 * r + 3)) (by linear_combination (-1 : E) * ho + w (4 * r + 3) * Base.two_eq_zero_E)
     refine ⟨hb, ?_⟩
-    simp only [rowTr, srcTr, Kc3Circuit.Row.eval, Kc3Circuit.read, Kc3Circuit.gateBits]
+    simp only [rowTr, srcTr, ChiCircuit.Row.eval, ChiCircuit.read, ChiCircuit.gateBits]
     cases vOf w r <;> rfl
   · have hb : ∀ src ∈ [(qr.2.rows.getD r idle).x, (qr.2.rows.getD r idle).y, (qr.2.rows.getD r idle).c],
-        valE w src = bE (Kc3Circuit.read (vOf w) (srcTr src)) := by
+        valE w src = bE (ChiCircuit.read (vOf w) (srcTr src)) := by
       intro src hsrc
       refine valE_bit ?_
       rcases hs src hsrc with h | h | ⟨r', rfl, h1', h2'⟩
@@ -89,11 +89,11 @@ theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
       (by rw [hcr]; exact srcs_not_free (hs _ m1)) (by rw [hcr]; exact srcs_not_free (hs _ m2))
     rw [hcr, hb _ m0, hb _ m1, hb _ m2, gate_bE] at ho
     refine ⟨by rw [ho]; unfold IsBit bE; split <;> simp, ?_⟩
-    simp only [vOf, ho, decide_bE, rowTr, Kc3Circuit.Row.eval]
+    simp only [vOf, ho, decide_bE, rowTr, ChiCircuit.Row.eval]
     rfl
 
 /-- **The bits of the `V` cells satisfy the built rows.** -/
-theorem sat_vOf (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) : Kc3Circuit.Sat (vOf w) (bTr qr.2) :=
+theorem sat_vOf (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) : ChiCircuit.Sat (vOf w) (bTr qr.2) :=
   fun r h1 h2 => (built_bit hg hc hp r h1 (by rw [bTr_size] at h2; exact h2)).2
 
 /-! ## The wires and the packing rows -/
@@ -103,7 +103,7 @@ theorem valE_three : valE w .three = ofK three := rfl
 theorem valE_row (r : ℕ) : valE w (.row r) = w (4 * r + 3) := rfl
 
 /-- Bit `j` of public word `J`, the bit its wire holds. -/
-def bJ (w : ℕ → E) (J j : ℕ) : Bool := Kc3Circuit.read (vOf w) (srcTr ((pw.getD J []).getD j .zero))
+def bJ (w : ℕ → E) (J j : ℕ) : Bool := ChiCircuit.read (vOf w) (srcTr ((pw.getD J []).getD j .zero))
 
 theorem valE_wire (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
     valE w ((pw.getD J []).getD j .zero) = bE (bJ w J j) := by
@@ -253,8 +253,8 @@ def secretOfW (w : ℕ → E) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => vOf w (qr.2.inputs.getD k 0)
 
 theorem wire_bits (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (k : ℕ) (hk : k < 256) :
-    Kc3Circuit.read (vOf w) (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).y k ∧
-      Kc3Circuit.read (vOf w) (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).root k :=
+    ChiCircuit.read (vOf w) (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).y k ∧
+      ChiCircuit.read (vOf w) (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).root k :=
   builder_facts.2.2.2.2 (secretOfW w) (secretOfBits_wellFormed _) (vOf w) (sat_vOf hg hc hp)
     (secretInputs_ofBits _ _) k hk
 
@@ -275,7 +275,7 @@ theorem list_eq_of_bits {a b : List UInt8} (ha : a.length = 32) (hb : b.length =
 
 theorem byte_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
     (hp : PinsIdx s w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    Kc3Circuit.read (vOf w) (srcTr ((if J < 4 then qr.1.1 else qr.1.2).getD
+    ChiCircuit.read (vOf w) (srcTr ((if J < 4 then qr.1.1 else qr.1.2).getD
       (8 * (8 * (J % 4) + 7 - j / 8) + j % 8) .zero)) =
       ((if J < 4 then s.y else s.root).getD (8 * (J % 4) + (7 - j / 8)) 0).toNat.testBit (j % 8) := by
   have hw := word_bit hy hr hg hc hp J j hJ hj
@@ -304,13 +304,13 @@ theorem relation_of_sat (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : G
       (8 * (7 - p % 8) + t) % 8 = 8 * p + t by omega, show 8 * (p / 8 % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
       omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).1, hb]
-  · refine list_eq_of_bits (Kc3Circuit.path_length _ _ (PcsCircuit.H_length _) _) hr fun p hp32 t ht => ?_
+  · refine list_eq_of_bits (ChiCircuit.path_length _ _ (PcsCircuit.H_length _) _) hr fun p hp32 t ht => ?_
     have hb := byte_bit hy hr hg hc hp (4 + p / 8) (8 * (7 - p % 8) + t) (by omega) (by omega)
     rw [ite_eq_right (by omega), ite_eq_right (by omega), show 8 * (8 * ((4 + p / 8) % 4) + 7 - (8 * (7 - p % 8) + t) / 8) +
       (8 * (7 - p % 8) + t) % 8 = 8 * p + t by omega, show 8 * ((4 + p / 8) % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
       omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

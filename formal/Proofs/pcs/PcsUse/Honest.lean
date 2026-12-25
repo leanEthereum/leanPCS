@@ -12,9 +12,9 @@ public import Base.Field.F64
 public import Spec.Membership.Circuit
 public import Fast.Keccak
 public import Spec.Bytes
-public import Base.Kc3.Protocol
+public import Base.Chi.Protocol
 public import Common.FieldLaws
-public import Base.Kc3.Cantor
+public import Base.Chi.Cantor
 public import Spec.Membership.Prover
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier

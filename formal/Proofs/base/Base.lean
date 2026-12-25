@@ -5,8 +5,8 @@ public import Base.Field.Facts
 public import Base.Field.F64
 public import Base.Field.KernelMul
 public import Base.Heap.Cantor
-public import Base.Kc3.Cantor
-public import Base.Kc3.Protocol
+public import Base.Chi.Cantor
+public import Base.Chi.Protocol
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
@@ -31,9 +31,9 @@ The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_v
   Keccak-f block compute;
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
 * `Base.Rpm.Weight`: query weights of a prefix and through a simulation (leanerVM `mumbai`'s, which `3f48028f` lacks);
-* `Base.QuotientSecurity`, `Base.Kc3`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the
+* `Base.QuotientSecurity`, `Base.Chi`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the
   sums over a Cantor subspace, the membership circuit's gate, and the heap's tree lemmas the membership, π1 and π2
-  proofs build on (namespaces `QuotientSecurity`, `Kc3`, `Heap`);
+  proofs build on (namespaces `QuotientSecurity`, `Chi`, `Heap`);
 * `Base.Ntt`: the statement's Cantor basis, cube points as numbers, the additive transform as the novel-basis
   evaluation and the novel basis (namespaces `Base.Ntt`, `Base.Novel`), which membership, π1 and π2 share.
 -/
