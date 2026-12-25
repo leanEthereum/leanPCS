@@ -19,7 +19,7 @@ tasks (`Test/Fast/Par.lean`), copied by hand.
 
 @[expose] public section
 
-fast_copy_modules Spec holding Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise Spec.Pi2.streamWith
+fast_copy_modules Spec holding Spec.Pi2.setupWords Spec.Pi2.hValues Spec.Pi2.qValues Spec.Pi2.limbwise Spec.Pi2.streamWith
 
 namespace Test.Fast
 
@@ -238,6 +238,17 @@ def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
   simp only [Spec.Pi2.limbwise, limbwisePar, parListMap_eq]
   rfl
 
+/-- `Spec.Pi2.setupWords`: the points by tasks, the transform on packed words. -/
+def setupWordsPar (c : Circuit) : Vector K (2 ^ c.setupShape.n) :=
+  let values : Array K := parOfFn (n := 2 ^ c.logN) fun i ↦ point (c.sigma.getD i.val 0)
+  let words := subsetSums c.logN (coefficientsK c.logN 0 values)
+  ⟨parOfFn (n := 2 ^ c.setupShape.n) fun i ↦ words.getD i.val 0, by simp [parOfFn_eq]⟩
+
+@[csimp] theorem setupWords_eq : @Spec.Pi2.setupWords = @setupWordsPar := by
+  funext c
+  simp only [Spec.Pi2.setupWords, setupWordsPar, parOfFn_eq, coefficientsK_eq]
+  rfl
+
 /-- `Spec.Pi2.quotientWords`, its entries computed by tasks. -/
 def quotientWordsPar (m : Nat) (hC qC : Array E) : Array K :=
   let n := 2 ^ m
@@ -351,3 +362,7 @@ fast_copy_modules_complete Spec
 /-- info: 'Test.Fast.stackOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.stackOf_eq
+
+/-- info: 'Test.Fast.setupWords_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.setupWords_eq

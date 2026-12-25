@@ -20,6 +20,51 @@ open LeanVM.Parameters Spec.Membership
 
 @[expose] public section
 
+/-! ## Points of the Cantor basis -/
+
+/-- `acc` plus `b k'` for the set bits `k'` of `j · 2^k`, from bit `k`, `n` bits: `j` shifted right a bit a step,
+stopping at `0`. -/
+def bitsSum (b : Nat → K) : Nat → Nat → Nat → K → K
+  | 0, _, _, acc => acc
+  | n + 1, j, k, acc => if j = 0 then acc else bitsSum b n (j / 2) (k + 1) (if j % 2 = 1 then acc + b k else acc)
+
+theorem foldl_bits_zero (b : Nat → K) (i : Nat) :
+    ∀ n k (acc : K), i / 2 ^ k = 0 →
+      (List.range' k n).foldl (fun acc k ↦ if i / 2 ^ k % 2 = 1 then acc + b k else acc) acc = acc
+  | 0, _, _, _ => rfl
+  | n + 1, k, acc, h => by
+    have h' : i / 2 ^ (k + 1) = 0 := by
+      rw [Nat.pow_succ, ← Nat.div_div_eq_div_mul, h]
+    simp only [List.range'_succ, List.foldl_cons, h, Nat.zero_mod, show ¬(0 = 1) by omega, ite_false]
+    exact foldl_bits_zero b i n (k + 1) acc h'
+
+theorem foldl_bits (b : Nat → K) (i : Nat) :
+    ∀ n k (acc : K), (List.range' k n).foldl (fun acc k ↦ if i / 2 ^ k % 2 = 1 then acc + b k else acc) acc =
+      bitsSum b n (i / 2 ^ k) k acc
+  | 0, _, _ => rfl
+  | n + 1, k, acc => by
+    simp only [bitsSum]
+    split
+    · exact foldl_bits_zero b i (n + 1) k acc (by assumption)
+    · simp only [List.range'_succ, List.foldl_cons]
+      rw [foldl_bits b i n (k + 1), Nat.pow_succ, ← Nat.div_div_eq_div_mul]
+
+/-- `Spec.Pi2.point`, its bits read by shifts. -/
+def pointPi2 (i : Nat) : K := bitsSum Spec.Pi2.beta Spec.Pi2.extBasis i 0 0
+
+@[csimp] theorem point_pi2_eq : @Spec.Pi2.point = @pointPi2 := by
+  funext i
+  simp only [Spec.Pi2.point, pointPi2, List.range_eq_range', foldl_bits, Nat.pow_zero, Nat.div_one]
+
+/-- `Spec.Membership.point`, its bits read by shifts. -/
+def pointMembership (i : Nat) : K := bitsSum betaAt basisSize i 0 0
+
+@[csimp] theorem point_membership_eq : @point = @pointMembership := by
+  funext i
+  simp only [point, pointMembership, List.range_eq_range', Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
+  rw [foldl_bits]
+  simp only [Nat.pow_zero, Nat.div_one]
+
 /-- Layer `k` of the transform (`Spec.Membership.layer` on `K`) on `n` packed words. -/
 def layerP (forward : Bool) (offsetDigits : List K) (k n : Nat) (a : ByteArray) : ByteArray :=
   let half := 2 ^ k
@@ -149,3 +194,11 @@ end Test.Fast
 /-- info: 'Test.Fast.subsetSums_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.subsetSums_eq
+
+/-- info: 'Test.Fast.point_pi2_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.point_pi2_eq
+
+/-- info: 'Test.Fast.point_membership_eq' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.point_membership_eq
