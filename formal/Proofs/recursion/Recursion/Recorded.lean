@@ -97,7 +97,7 @@ theorem reduceRels_natC (shape : Spec.Pi1.Shape) (pw : List E) :
     | with_reducible exact natC_requireZero @φ hpure hbind π _
     | with_reducible exact natC_sample @φ hpure hbind π
     | with_reducible exact natC_sampleWide @φ hpure hbind π _
-    | with_reducible exact natC_sumcheckRound @φ hpure hbind π _ _
+    | with_reducible exact natC_sumcheckRound @φ hpure hbind π _
     | with_reducible exact natC_reject @φ hpure hbind π _
     | split)
 
