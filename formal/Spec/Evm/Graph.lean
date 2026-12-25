@@ -6,7 +6,7 @@ public import Spec.Frame.Frame
 # Recorded verifier graphs
 
 The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
-compiles: a straight-line graph of operations on 256-bit EVM words, Keccak-256 transcript steps and calldata reads,
+compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps and calldata reads,
 with the values it requires zero and nonzero, and the PCS claims whose `pcs_statement` the contract returns.
 
 The nodes are the union of the two recorders' (`crates/membership/evm/src/record.rs`'s `Node`, for membership;
@@ -21,8 +21,11 @@ calldata offsets made absolute:
 | `Root(2 j)`, `Root(2 j + 1)`: root `j`'s first 16 bytes, its last 24 | `Input { offset, len }`: `len` bytes at the stream's `offset` | `calldata offset len` |
 | `Input(i)`: 24 bytes at `SCALARS + 24 i` | | `calldata offset 24` |
 | `Add`, `Mul`, `Frobenius` | `Add`, `Mul` | `add`, `mul`, `frob` |
-| `Seed`: the name, the circuit's commitment, the resolved claim | `Seed`: the name, the IV, the bytes before the stream | `seed` (`Graph.seedPrefix`, `Graph.seedLen`) |
+| `Seed`: the name, the circuit's commitment, the resolved claim | `Seed`: the name, the IV, the bytes before the stream | `seed`, `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`) |
 | `Hash(state, scalars, n)`: the state and `n` scalars' words | `Hash(state, from, to)`: the state and a run of the stream | `absorb`, `hash` |
+
+Membership's chain is Keccak-256 (`seed`, `absorb`: a state is the 32-byte digest); leanVM's is SHAKE256
+(`shakeSeed`, `hash`: a state is SHAKE256-320's 40 bytes, `Spec.Pi1.chainRateWith`).
 | `Low` | `Low`, `Wide`, `Bits`, `RingWeight` | `low`, `wide`, `bits`, `ringWeight` |
 
 The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
@@ -37,7 +40,7 @@ open Spec.Field
 
 /-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
 element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state
-whose digest is the word. -/
+after its last permutation. -/
 inductive Node where
   /-- A constant of `E` (`PUSH`). -/
   | const (x : E)
@@ -50,18 +53,22 @@ inductive Node where
   | mul (a b : Nat)
   /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The transcript's seed: Keccak-256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen` bytes. -/
+  /-- The transcript's seed: Keccak-256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen` bytes
+  (membership's `Seed`). -/
   | seed
-  /-- The transcript's step: Keccak-256 of the state `state`'s word and of the calldata's bytes `from .. to`
+  /-- The transcript's seed: SHAKE256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen` bytes (leanVM's
+  `Seed`). -/
+  | shakeSeed
+  /-- The transcript's step: SHAKE256 of the state `state`'s 40 bytes and of the calldata's bytes `from .. to`
   (leanVM's `Hash`). -/
   | hash (state «from» to : Nat)
   /-- The transcript's step: Keccak-256 of the state `state`'s word and of the scalars' words, in order (membership's
   `Hash`). -/
   | absorb (state : Nat) (scalars : List Nat)
-  /-- A state's low 192 bits: a challenge. -/
+  /-- A state's last 24 bytes, big-endian: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `8 + 24 k .. 32 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
   | bits (v shift width : Nat)

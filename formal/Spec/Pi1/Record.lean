@@ -11,7 +11,7 @@ public import Spec.Evm.Graph
 `crates/leanvm/univariate/src/contract.rs` (`record_verifier_with`, `calls`): π1-rec4's verifier (`reduce`) run on
 the recording scalar. A scalar is a node of a graph, its operands earlier nodes; every operation of the verifier
 appends its node (hash-consed: one node per distinct operation), folding constants as the Rust's `Sym` does; every
-read of the stream is a node at its byte offset, every challenge a node of the Keccak-256 chain. The graph is what
+read of the stream is a node at its byte offset, every challenge a node of the SHAKE256 chain. The graph is what
 π2's circuit is compiled from. `Data/Graph.lean` holds the Rust's recording at the reference shape;
 `pi1-differential` compares it with this one.
 -/
@@ -36,7 +36,7 @@ inductive Node where
   | seed
   /-- The transcript's step: the hash of the state `state` and of the stream's bytes `from .. to`. -/
   | hash (state «from» to : Nat)
-  /-- A state's low 192 bits: a challenge. -/
+  /-- A state's last 24 bytes: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k ≥ 1` of the wide draw whose hash is `h`. -/
   | wide (h k : Nat)
@@ -189,7 +189,7 @@ def record (shape : Shape) (setup : Spec.LeanPcs.Commitment) : Graph :=
 /-! ## The graph's meaning -/
 
 /-- **A node's value**: an element of `E`, or (a seed or a hash) the sponge's rate after its last permutation,
-whose first 32 bytes are the digest, the transcript's next state. -/
+whose first `stateBytes` bytes are the transcript's next state. -/
 inductive Value where
   | elem (x : E)
   | rate (bytes : Bytes)
@@ -220,9 +220,9 @@ def Node.evalWith (g : Graph) (iv publicInput stream : Bytes) (values : Array Va
   | .input offset len => pure (.elem (inputOf (bytesAt stream offset len) len))
   | .add a b => pure (.elem (values[a]!.toE + values[b]!.toE))
   | .mul a b => pure (.elem (values[a]!.toE * values[b]!.toE))
-  | .seed => do pure (.rate (← keccak256RateWith π (name ++ iv ++ publicInput)))
+  | .seed => do pure (.rate (← chainRateWith π (name ++ iv ++ publicInput)))
   | .hash st f t => do
-    pure (.rate (← keccak256RateWith π (values[st]!.bytes.take 32 ++ (stream.drop f).take (t - f))))
+    pure (.rate (← chainRateWith π (values[st]!.bytes.take stateBytes ++ (stream.drop f).take (t - f))))
   | .low h => pure (.elem (challengeAt values[h]!.bytes 0))
   | .wide h k => pure (.elem (challengeAt values[h]!.bytes k))
   | .bits v shift width => pure (.elem (eBits values[v]!.toE shift width))

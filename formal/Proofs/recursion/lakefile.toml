@@ -1,4 +1,4 @@
-# The recursion: π1-rec4 under π2v10, knowledge soundness as an explicit reduction and completeness, both folds.
+# The recursion: π1-rec4 under π2v11, knowledge soundness as an explicit reduction and completeness, both folds.
 name = "eip-recursion"
 version = "0.1.0"
 defaultTargets = ["Recursion"]

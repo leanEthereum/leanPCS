@@ -1,6 +1,7 @@
 module
 
 public import Spec.Evm.Graph
+public import Spec.Pi1.Transcript
 
 /-!
 # Running a graph
@@ -12,6 +13,8 @@ statement or reverts (`none`). This is what the compiled contract computes (`cra
 * **the entry** (`codegen.rs`'s `compile`, `program`): it reverts unless the calldata has the graph's length, its two
   length bytes are `k, m` (one big-endian 16-bit word) and the `piop_key` (the key's bytes after the 20-byte address)
   is zero. The pure context gives no value, so the `CALLVALUE` check passes;
+* **the transcript**: membership's chain is Keccak-256 (`seed`, `absorb`), leanVM's SHAKE256 (`shakeSeed`, `hash`; a
+  state is its first 40 bytes, a challenge its last 24, `Pi1.chainRateWith`);
 * **the checks**: every node of `zero` is zero, every node of `nonzero` nonzero;
 * **the statement** (`Item::Statement`, `assemble.rs`'s `statement` and `pack_claim`): `h40("leanPCS-statement", …)`
   of the `given` hashes copied from calldata and each claim's hash `h40("leanPCS-claim", c)`, `c` packed from its
@@ -89,21 +92,31 @@ def weightAt (point onePlusR map : List E) : E :=
       (fun g i ↦ g.modify (2 * step * i) (· + squareN fj.1 (2 * step * i) * g.getD (2 * step * i + step) 0)) g
   (map.zipIdx.foldl stage twisted.toArray).getD 0 0
 
-/-- **A node's value**: a word, or a hash's Keccak state. -/
+/-- **A node's value**: a word, a Keccak-256 hash's Keccak state (`sponge`), or a SHAKE256 hash's rate after its
+last permutation (`shake`, `Pi1.chainRateWith`). -/
 inductive Value where
   | word (w : Nat)
   | sponge (s : KeccakState)
+  | shake (rate : Bytes)
   deriving Inhabited
 
-/-- A value's word: a hash's is its digest, big-endian (`KECCAK256`). -/
+/-- A value's word: a Keccak-256 hash's is its digest, big-endian (`KECCAK256`); a SHAKE256 hash's its state's last
+24 bytes, big-endian (its challenge). -/
 def Value.toWord : Value → Nat
   | .word w => w
   | .sponge s => beNat ((rateBytes s).take 32)
+  | .shake r => beNat ((r.drop (Pi1.stateBytes - 24)).take 24)
 
-/-- A hash's rate (`transcript::keccak256_rate`); nothing for a word. -/
+/-- A hash's rate (`transcript::shake256_rate`); nothing for a word. -/
 def Value.rate : Value → Bytes
   | .word _ => []
   | .sponge s => rateBytes s
+  | .shake r => r
+
+/-- A value as the state a step hashes: a SHAKE256 hash's 40 bytes, else its word's 32. -/
+def Value.state : Value → Bytes
+  | .shake r => r.take Pi1.stateBytes
+  | v => wordBytes v.toWord
 
 /-- The word of node `i` (`0` where there is none: never, in a well-formed graph). -/
 def wordAt (vals : Array Value) (i : Nat) : Nat := (vals.getD i (.word 0)).toWord
@@ -120,11 +133,13 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
   | .mul a b => pure (.word (fieldMul (wordAt vals a) (wordAt vals b)))
   | .frob a => pure (.word (frobWord (wordAt vals a)))
   | .seed => Value.sponge <$> keccakStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
-  | .hash s fr upto => Value.sponge <$> keccakStateWith π (wordBytes (wordAt vals s) ++ bytesAt data fr (upto - fr))
+  | .shakeSeed => Value.shake <$> Pi1.chainRateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
+  | .hash s fr upto =>
+    Value.shake <$> Pi1.chainRateWith π ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
   | .absorb s scalars =>
     Value.sponge <$> keccakStateWith π ((s :: scalars).flatMap fun i ↦ wordBytes (wordAt vals i))
   | .low h => pure (.word (wordAt vals h &&& (2 ^ 192 - 1)))
-  | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (8 + 24 * k)).take 24)))
+  | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (Pi1.stateBytes - 24 + 24 * k)).take 24)))
   | .bits v shift width => pure (.word (bitsWord (wordAt vals v) shift width))
   | .ringWeight k n =>
     let ops := (g.kernels.getD k []).map fun i ↦ toE (wordAt vals i)

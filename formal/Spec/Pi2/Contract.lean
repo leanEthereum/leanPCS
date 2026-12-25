@@ -9,7 +9,7 @@ public import Spec.Pi2.Data.S32Graph
 public import Spec.Evm.Run
 
 /-!
-# π2v10: the deployed contracts
+# π2v11: the deployed contracts
 
 The instances the PIOP contracts are built for (`contract::Instance`), at the reference shape (128 signatures, π1's
 setup roots `SetupRoots::REFERENCE`: the deployment) and at the benchmark's (8 signatures, the committed proof's own

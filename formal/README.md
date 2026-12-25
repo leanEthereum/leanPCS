@@ -4,7 +4,7 @@
 
 The Lean states the deployed protocols of this commit (`Spec/`: the Rust transcribed, checked against it by the
 differential runners), their security statements (`Security/`) and proves them (`Proofs/`): membership v5d, π1-rec4,
-π2v10 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
+π2v11 in its two folds (D8t's fold values, S32's block fold) and the recursion, every PCS claim opened by leanPCS,
 every proof a proof frame of the EIP draft.
 
 ## What is proved
@@ -177,7 +177,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
-| `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v10, both folds |
+| `Proofs/pi2` | `eip-pi2` | `Pi2` | π2v11, both folds |
 | `Proofs/recursion` | `eip-recursion` | `Recursion` | the recursion's end theorems |
 | `Proofs/all` | `eip-formal` | `EipFormal`, `Test` | the build root: every package, `EipFormal.theorems_hold`; the runners |
 
