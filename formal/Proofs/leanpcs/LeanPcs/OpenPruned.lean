@@ -192,6 +192,84 @@ private theorem parentsOf_cons_of_lt {i : ℕ} {tl : List ℕ} (h : ∀ k ∈ tl
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
   omega
 
+/-- Two siblings in front: the level's sibling bytes are those of the rest. -/
+private theorem levelSiblings_pair (lookup : ℕ → Spec.LeanPcs.Digest320) {i : ℕ} {tl : List ℕ}
+    (hi : i % 2 = 0) (htl : ∀ k ∈ tl, i + 1 < k) :
+    levelSiblings lookup (i :: (i + 1) :: tl) = levelSiblings lookup tl := by
+  unfold levelSiblings
+  congr 1
+  rw [List.filter_cons_of_neg (by simp [sibling_even hi]),
+    List.filter_cons_of_neg (by simp [sibling_odd (show ¬ (i + 1) % 2 = 0 by omega)])]
+  refine List.filter_congr fun k hk ↦ ?_
+  have hk1 := htl k hk
+  have h1 : sibling k ≠ i := by unfold sibling; split <;> omega
+  have h2 : sibling k ≠ i + 1 := by unfold sibling; split <;> omega
+  simp [h1, h2]
+
+/-- Two siblings in front: one parent, then the rest's. -/
+private theorem parentsOf_pair {i : ℕ} {tl : List ℕ} (hi : i % 2 = 0) (htl : ∀ k ∈ tl, i + 1 < k) :
+    parentsOf (i :: (i + 1) :: tl) = i / 2 :: parentsOf tl := by
+  unfold parentsOf
+  rw [List.map_cons, List.map_cons, List.eraseDups_cons,
+    List.filter_cons_of_neg (by simp; omega), List.filter_eq_self.mpr]
+  intro a ha
+  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
+  have := htl k hk
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
+  omega
+
+/-- A node in front whose next node is not its sibling: its sibling is not in the level. -/
+private theorem sibling_not_mem {i j : ℕ} {tl : List ℕ} (hij : i < j) (hjtl : ∀ k ∈ tl, j < k)
+    (hc : ¬(i % 2 = 0 ∧ j = i + 1)) : sibling i ∉ i :: j :: tl := by
+  intro hm
+  rcases List.mem_cons.mp hm with h | hm
+  · exact sibling_ne i h
+  · have hk : j ≤ sibling i := by
+      rcases List.mem_cons.mp hm with h | hm
+      · exact h.ge
+      · exact (hjtl _ hm).le
+    have hne : sibling i ≠ j := by
+      intro h
+      unfold sibling at h
+      split at h
+      · next hi => exact hc ⟨hi, h.symm⟩
+      · omega
+    unfold sibling at hk hne
+    split at hk <;> omega
+
+/-- A node in front without its sibling: the sibling's bytes, then the rest's. -/
+private theorem levelSiblings_single (lookup : ℕ → Spec.LeanPcs.Digest320) {i j : ℕ} {tl : List ℕ}
+    (hitl : ∀ k ∈ j :: tl, i < k) (hsi : sibling i ∉ i :: j :: tl) :
+    levelSiblings lookup (i :: j :: tl) =
+      Spec.LeanPcs.digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) := by
+  unfold levelSiblings
+  rw [List.filter_cons_of_pos (by simpa using hsi), List.map_cons]
+  congr 2
+  refine List.filter_congr fun k hk ↦ ?_
+  have hne : sibling k ≠ i := by
+    intro h
+    apply hsi
+    have : sibling i = k := by
+      have := hitl k hk
+      unfold sibling at h ⊢
+      split at h <;> split <;> omega
+    rw [this]
+    exact List.mem_cons_of_mem _ hk
+  simp [hne]
+
+/-- A node in front without its sibling: its parent, then the rest's. -/
+private theorem parentsOf_single {i j : ℕ} {tl : List ℕ} (hij : i < j) (hjtl : ∀ k ∈ tl, j < k)
+    (hc : ¬(i % 2 = 0 ∧ j = i + 1)) : parentsOf (i :: j :: tl) = i / 2 :: parentsOf (j :: tl) := by
+  refine parentsOf_cons_of_lt fun k hk ↦ ?_
+  have hjk : j ≤ k := by
+    rcases List.mem_cons.mp hk with rfl | hk
+    · exact le_rfl
+    · exact (hjtl k hk).le
+  by_cases hi : i % 2 = 0
+  · have : j ≠ i + 1 := fun h ↦ hc ⟨hi, h⟩
+    omega
+  · omega
+
 /-- **A labelled level's siblings are read back**: its nodes, in ascending positions, are paired
 into its parents' children. -/
 theorem pairUp_pruned (lookup : ℕ → Spec.LeanPcs.Digest320) : ∀ (is : List ℕ) (rest : Bytes),
@@ -217,79 +295,20 @@ theorem pairUp_pruned (lookup : ℕ → Spec.LeanPcs.Digest320) : ∀ (is : List
     split
     · next hc =>
       obtain ⟨hi, rfl⟩ := hc
-      have hs : levelSiblings lookup (i :: (i + 1) :: tl) = levelSiblings lookup tl := by
-        unfold levelSiblings
-        congr 1
-        rw [List.filter_cons_of_neg (by simp [sibling_even hi]),
-          List.filter_cons_of_neg (by simp [sibling_odd (show ¬ (i + 1) % 2 = 0 by omega)])]
-        refine List.filter_congr fun k hk ↦ ?_
-        have hk1 := hjtl k hk
-        have h1 : sibling k ≠ i := by unfold sibling; split <;> omega
-        have h2 : sibling k ≠ i + 1 := by unfold sibling; split <;> omega
-        simp [h1, h2]
-      have hp : parentsOf (i :: (i + 1) :: tl) = i / 2 :: parentsOf tl := by
-        unfold parentsOf
-        rw [List.map_cons, List.map_cons, List.eraseDups_cons,
-          List.filter_cons_of_neg (by simp; omega), List.filter_eq_self.mpr]
-        intro a ha
-        obtain ⟨k, hk, rfl⟩ := List.mem_map.mp ha
-        have := hjtl k hk
-        simp only [Bool.not_eq_eq_eq_not, Bool.not_true, beq_eq_false_iff_ne, ne_eq]
-        omega
-      rw [hs, pairUp_pruned lookup tl rest htl, Option.map_some, hp, List.map_cons,
-        show 2 * (i / 2) = i by omega]
+      rw [levelSiblings_pair lookup hi hjtl, pairUp_pruned lookup tl rest htl, Option.map_some,
+        parentsOf_pair hi hjtl, List.map_cons, show 2 * (i / 2) = i by omega]
     · next hc =>
-      have hsi : sibling i ∉ i :: j :: tl := by
-        intro hm
-        rcases List.mem_cons.mp hm with h | hm
-        · exact sibling_ne i h
-        · have hk : j ≤ sibling i := by
-            rcases List.mem_cons.mp hm with h | hm
-            · exact h.ge
-            · exact (hjtl _ hm).le
-          have hne : sibling i ≠ j := by
-            intro h
-            unfold sibling at h
-            split at h
-            · next hi => exact hc ⟨hi, h.symm⟩
-            · omega
-          unfold sibling at hk hne
-          split at hk <;> omega
-      have hs : levelSiblings lookup (i :: j :: tl) =
-          Spec.LeanPcs.digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) := by
-        unfold levelSiblings
-        rw [List.filter_cons_of_pos (by simpa using hsi), List.map_cons]
-        congr 2
-        refine List.filter_congr fun k hk ↦ ?_
-        have hki : i < k := by
-          rcases List.mem_cons.mp hk with rfl | hk
-          · exact hij
-          · exact hitl k hk
-        have hne : sibling k ≠ i := by
-          intro h
-          apply hsi
-          have : sibling i = k := by
-            unfold sibling at h ⊢
-            split at h <;> split <;> omega
-          rw [this]
-          exact List.mem_cons_of_mem _ hk
-        simp [hne]
-      have hp : parentsOf (i :: j :: tl) = i / 2 :: parentsOf (j :: tl) := by
-        refine parentsOf_cons_of_lt fun k hk ↦ ?_
-        have hjk : j ≤ k := by
-          rcases List.mem_cons.mp hk with rfl | hk
-          · exact le_rfl
-          · exact (hjtl k hk).le
-        by_cases hi : i % 2 = 0
-        · have : j ≠ i + 1 := fun h ↦ hc ⟨hi, h⟩
-          omega
-        · omega
-      rw [hs, List.reverse_cons, List.flatten_append, List.flatten_singleton,
-        ← List.append_assoc, takeDigestBack_digestBytes]
+      have hall : ∀ k ∈ j :: tl, i < k := by
+        intro k hk
+        rcases List.mem_cons.mp hk with rfl | hk
+        · exact hij
+        · exact hitl k hk
+      rw [levelSiblings_single lookup hall (sibling_not_mem hij hjtl hc), List.reverse_cons,
+        List.flatten_append, List.flatten_singleton, ← List.append_assoc, takeDigestBack_digestBytes]
       simp only [bind, Option.bind_some, pure]
       rw [← List.map_cons (f := fun i ↦ (i, lookup i)),
-        pairUp_pruned lookup (j :: tl) rest (List.pairwise_cons.mp hasc).2, Option.bind_some, hp,
-        List.map_cons, beside_lookup]
+        pairUp_pruned lookup (j :: tl) rest (List.pairwise_cons.mp hasc).2, Option.bind_some,
+        parentsOf_single hij hjtl hc, List.map_cons, beside_lookup]
 termination_by is => is.length
 
 /-! ## The levels -/
