@@ -103,7 +103,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with SHAKE256-320. -/
 theorem shake256_320With_natural (data : Bytes) :
     φ (shake256_320With π data) = shake256_320With (fun x ↦ φ (π x)) data := by
-  simp only [shake256_320With, hbind, hpure, shakeAbsorbWith_natural φ hbind]
+  simp only [shake256_320With, shakeStateWith, hbind, hpure, shakeAbsorbWith_natural φ hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- A monad morphism commutes with the hash of a leaf. -/

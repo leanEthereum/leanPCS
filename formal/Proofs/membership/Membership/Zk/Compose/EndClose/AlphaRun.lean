@@ -130,10 +130,17 @@ theorem prEvent_oodCoord_alphaBad_le :
   rw [Finset.length_toList]
   exact Membership.Completeness.card_alphaBadC_le
 
-/-- The error of each of `α`'s and the verifier's statements: `(Q + 2^33) / 2^124 + (Q + 2^33)^2 / 2^199 + 2^-128`. -/
-def halfError (Q : Nat) : Rat :=
-  ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 124 +
-    ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 + 1 / 2 ^ 128
+/-- The error of each of `α`'s and the verifier's statements: `2^-116 + Q / 2^197`. -/
+def halfError (Q : Nat) : Rat := 1 / 2 ^ 116 + (Q : Rat) / 2 ^ 197
+
+/-- **`halfError` is at least `1` from `2^197` calls on.** -/
+theorem one_le_halfError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (halfError Q : ℝ) := by
+  have hQr : (2 : ℝ) ^ 197 ≤ Q := by exact_mod_cast hbig
+  have h : (1 : ℝ) ≤ Q / 2 ^ 197 := by rw [le_div_iff₀ (by positivity)]; linarith
+  unfold halfError
+  push_cast
+  have : (0 : ℝ) ≤ 1 / 2 ^ 116 := by positivity
+  linarith
 
 /-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
 `L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's `(2 M + 2^21 + 1) / 2^320` and the
@@ -155,9 +162,9 @@ theorem attemptBoundG_w_le (M L : ℕ) :
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
-/-- **`α`'s bound in closed form**: for a first phase of fewer than `2^124` calls, `commitBoundG` at `W`'s shape, the
+/-- **`α`'s bound in closed form**: for a first phase of fewer than `2^197` calls, `commitBoundG` at `W`'s shape, the
 label's term and a degenerate coordinate are within `halfError Q`. -/
-theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
+theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
         (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
         ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) ≤ ENNReal.ofReal (halfError Q) := by
@@ -175,7 +182,7 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
     linarith
   generalize aCalls Q = N at hN
   generalize labelCalls = L at hl
-  have hQr : (Q : ℝ) < 2 ^ 124 := by exact_mod_cast hQ
+  have hQr : (Q : ℝ) < 2 ^ 197 := by exact_mod_cast hQ
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   have hL0 : (0 : ℝ) ≤ L := Nat.cast_nonneg L
@@ -227,9 +234,8 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 124) :
         all_goals positivity
     _ ≤ ENNReal.ofReal (halfError Q) := by
         refine ENNReal.ofReal_le_ofReal ?_
-        have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by positivity
-        unfold halfError Security.Membership.proofCalls at hsq ⊢
-        push_cast at hLN hsq ⊢
+        unfold halfError
+        push_cast at hLN ⊢
         linarith
 
 /-- **`α` is degenerate but rarely**: after a first phase in scope of at most `Q` calls, the decision is not constant
@@ -245,13 +251,8 @@ def AlphaFresh : Prop :=
 theorem alphaFresh : AlphaFresh := by
   intro start Q hQ
   rw [pr_runRom]
-  by_cases hbig : 2 ^ 124 ≤ Q
-  · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
-    have hQr : (2 : ℝ) ^ 124 ≤ Q := by exact_mod_cast hbig
-    have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by positivity
-    unfold halfError Security.Membership.proofCalls at hsq ⊢
-    push_cast at hsq ⊢
-    linarith
+  by_cases hbig : 2 ^ 197 ≤ Q
+  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_halfError hbig))
   · exact (pr_preA_alpha_le start Q hQ (· ∈ Membership.Completeness.alphaBadC)
       prEvent_oodCoord_alphaBad_le).trans (alphaBound_le (not_le.mp hbig))
 

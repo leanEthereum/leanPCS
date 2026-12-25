@@ -69,10 +69,10 @@ end Games
 
 /-- **The error of the deployed prover's step**: its runs that differ from the masked prover's (a first attempt of
 `W`'s or `T`'s commitment refused, an opening's point that does not hide the data, a fold challenge of level `0` in
-`K`), each a challenge in a small set, at most `2^-122` a call. -/
+`K`), each a fresh answer in a small set, `17 / 2^128` a call (`Bad.lean`), and the capacity collisions. -/
 def gapError (N : Nat) : Rat :=
-  ((N : Rat) + Security.Membership.proofCalls) / 2 ^ 122 +
-    ((N : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 + 1 / 2 ^ 126
+  17 * ((N : Rat) + Security.Membership.proofCalls) / 2 ^ 128 +
+    ((N : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 505
 
 /-- `gapError` is nonnegative. -/
 theorem gapError_nonneg (N : Nat) : 0 ≤ gapError N := by unfold gapError; positivity
@@ -222,19 +222,20 @@ set_option exponentiation.threshold 1100 in
 theorem gap_transfer_le (N : Nat) :
     gapError N + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ realError N := by
   unfold gapError realError
-  have hQ : (0 : Rat) ≤ N := Nat.cast_nonneg N
   have hp : (proofCalls : Rat) = 2 ^ 33 := by norm_num [proofCalls]
-  have h1 : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 := by
-    rw [div_le_div_iff₀ (by positivity) (by positivity)]
-    have h2 : ((N : Rat) + 2 ^ 90) ≤ 2 ^ 57 * ((N : Rat) + proofCalls) := by rw [hp]; nlinarith
-    have h3 : ((N : Rat) + 2 ^ 90) ^ 2 ≤ 2 ^ 114 * ((N : Rat) + proofCalls) ^ 2 := by rw [hp] at h2 ⊢; nlinarith
-    nlinarith
-  have h4 : ((N : Rat) + proofCalls) / 2 ^ 122 * 2 = ((N : Rat) + proofCalls) / 2 ^ 121 := by ring
-  have h5 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 * 2 = ((N : Rat) + proofCalls) ^ 2 / 2 ^ 197 := by ring
-  have h6 : (1 : Rat) / 2 ^ 126 * 2 = 1 / 2 ^ 125 := by norm_num
-  have h7 : 0 ≤ ((N : Rat) + proofCalls) / 2 ^ 122 := by positivity
-  have h8 : 0 ≤ ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 := by positivity
-  nlinarith
+  have h1 : ((N : Rat) + proofCalls) ^ 2 ≤ ((N : Rat) + 2 ^ 90) ^ 2 := by
+    rw [hp]; exact pow_le_pow_left₀ (by positivity) (by linarith) 2
+  have h2 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 505 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤
+      ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504 := by
+    have h3 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 505 ≤ ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 505 :=
+      div_le_div_of_nonneg_right h1 (by positivity)
+    have h4 : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 505 + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤
+        ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504 := by
+      have h5 : 0 ≤ ((N : Rat) + 2 ^ 90) ^ 2 := sq_nonneg _
+      rw [div_add_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]
+      nlinarith
+    linarith
+  linarith
 
 /-- The two bounds of the step from the deployed prover's step and the transfer. -/
 theorem step_bounds {d mk T g R : Rat} {P : ℝ≥0∞} (hd0 : 0 ≤ d) (hm0 : 0 ≤ mk) (ht : 0 ≤ T) (hg : 0 ≤ g)
