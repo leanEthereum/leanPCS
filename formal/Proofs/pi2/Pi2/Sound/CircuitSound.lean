@@ -60,8 +60,8 @@ theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes}
     (h : acceptsCheck rows graph iv = true) :
     circuitCheck rows graph iv = true := by
   unfold acceptsCheck at h
-  simp only [Bool.and_eq_true] at h
-  exact h.1.1.1.1.1.1.1.1.1.1.1.1.1.1
+  simp only [Bool.and_eq_true, and_assoc] at h
+  exact h.1
 
 /-- **The layout's checks, field by field** (`layoutCheck_spec`). -/
 structure LayoutChecked (fold : Fold) (graph : Spec.Pi1.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) :
