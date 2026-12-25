@@ -13,7 +13,7 @@
 //!   limbs (the first is injective on `K³`, the others for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
 //!   `Circuit::check` compares the limbs.
 //! - The public data: the hashes `h40("leanPCS-claim", claim)` of π1's claims hashed in the circuit (40 bytes each,
-//!   in the stream, `Read::Hash`; π2v10, `docs/frame.md`), π1's roots (40 bytes each, as π1's stream
+//!   in the stream, `Read::Hash`; π2v11, `docs/frame.md`), π1's roots (40 bytes each, as π1's stream
 //!   carries them and a claim encodes them), then its claims' elements (24 bytes each); the statement is the public
 //!   input, the proof frame's message, which the seed hashes with the resolved claim.
 

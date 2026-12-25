@@ -25,7 +25,7 @@
 //!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
 //!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
-//!   and the contract encodes the other claims only (π2v10, `docs/frame.md`; `docs/recursion.md`).
+//!   and the contract encodes the other claims only (π2v11, `docs/frame.md`; `docs/recursion.md`).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
@@ -48,7 +48,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
-/// coordinates no other claim has) leave calldata (π2v10, `docs/frame.md`; docs/recursion.md). The compiler
+/// coordinates no other claim has) leave calldata (π2v11, `docs/frame.md`; docs/recursion.md). The compiler
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
@@ -652,7 +652,7 @@ fn compile_hashing(
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`), each on its own (π2v10, `docs/frame.md`): the EIP draft's
+    // π1's claims hashed here (`hashed_claims`), each on its own (π2v11, `docs/frame.md`): the EIP draft's
     // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits

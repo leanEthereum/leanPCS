@@ -1,8 +1,8 @@
 // Part of this repository. The reduction's shape (one quotient identity at `t`, claims on the tables that hold the
 // polynomials, the Cantor digits and the extension's coordinates) follows crates/membership/quotient/src/protocol.rs (`reduce`,
 // adapted there from leanVM's `flock::quotient`, branch PCS-openings-aggregation, commit 651453c6); the transcript is
-// crates/leanvm_statement's Keccak-256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
-//! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the Keccak-256 chain it is
+// crates/leanvm_statement's SHAKE256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
+//! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the SHAKE256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
@@ -52,7 +52,7 @@ use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants, vanishing};
 
-/// The transcript's name (π2v10, `docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
+/// The transcript's name (π2v11, `docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
 /// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
 /// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
@@ -70,7 +70,7 @@ pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v11-block";
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fold {
-    /// The `2^r` fold values `a_k` (π2v10), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
+    /// The `2^r` fold values `a_k` (π2v11), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
     Values,
     /// The one-round block fold (`docs/recursion.md`), for a circuit whose formulas multiply only cells of one half of
     /// the row ([`Spec::block_diagonal`]; the halves are the cosets `t + V_{r-1}` and `t + β_{r-1} + V_{r-1}`, whose
@@ -589,7 +589,7 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: π2v10's, or [`NAME_BLOCK`].
+    /// The transcript's name: π2v11's, or [`NAME_BLOCK`].
     pub fn name(&self) -> &'static [u8] {
         match self.fold {
             Fold::Values => NAME,
@@ -1331,7 +1331,7 @@ pub fn seed(spec: &Spec, iv: &Iv, claim: &[u8]) -> [u8; STATE_BYTES] {
     chain_seed(&[spec.name(), iv, claim].concat())
 }
 
-/// The verifier on `E` with the Keccak-256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
+/// The verifier on `E` with the SHAKE256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
 /// ([`resolved_claim`]; rejected unless π2's), `stream` the transcript, which must be read whole; `checks` what it
 /// does with the identities it requires (enforced, or collected for a comparison with the contract), returned as they
 /// end. The statement it returns with the claims: [`statement`].

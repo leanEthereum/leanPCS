@@ -20,7 +20,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   membership proof as the PIOP contract of a proof frame. Three claims on two commitments and the circuit's; zero
   knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the lanes the constructions use) and random
   padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5d`.
-- **The recursion benchmarks, leanVM proofs by recursion, π2v10** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
+- **The recursion benchmarks, leanVM proofs by recursion, π2v11** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
   `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
@@ -140,7 +140,7 @@ and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
+| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v11, D8t) | Recursion, Fast-Prover/High-Gas (π2v11, S32) |
 |---|---|---|---|
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
 | PIOP execution (pure context) | 12,120 | 19,206 | 36,988 |

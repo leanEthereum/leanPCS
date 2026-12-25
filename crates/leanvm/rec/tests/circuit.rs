@@ -183,7 +183,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
     // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
     // value: the claims the contract packs and hashes).
-    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v10); the others
+    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v11); the others
     // by their words.
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     let words: Vec<Vec<u8>> = (v.claims.iter().enumerate())

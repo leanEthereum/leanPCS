@@ -23,14 +23,14 @@ impl Value {
     pub fn e(self) -> E {
         match self {
             Value::E(x) => x,
-            Value::State(_) => panic!("a Keccak state, not an element"),
+            Value::State(_) => panic!("a chain state, not an element"),
         }
     }
 
     fn state(self) -> [u8; STATE_BYTES] {
         match self {
             Value::State(s) => s,
-            Value::E(_) => panic!("an element, not a Keccak state"),
+            Value::E(_) => panic!("an element, not a chain state"),
         }
     }
 }

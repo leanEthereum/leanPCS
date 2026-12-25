@@ -7,7 +7,7 @@
 //!   constraints.
 //! - [`flock`], [`flock_min`], [`ring_tower`]: Flock's verifier (zerocheck with a univariate skip, lincheck, ring
 //!   switch); [`keccak_flock`]: the Keccak-f block and its structured terminal.
-//! - [`transcript`]: the Keccak-256 Fiat–Shamir chain ([`transcript::KeccakChannel`], [`transcript::KeccakWriter`]).
+//! - [`transcript`]: the SHAKE256 Fiat–Shamir chain (a 40-byte state) ([`transcript::KeccakChannel`], [`transcript::KeccakWriter`]).
 //! - [`evm`]: the recorder that runs a verifier on a symbolic scalar, the nodes' code for `evm_link`, and a revm
 //!   machine with `FIELD_MUL` and EIP-8141's pure context.
 //! - [`shapes`]: the measured workloads (the reference: 128 signatures) and the program's IV.
@@ -45,7 +45,7 @@ pub enum VerifierError {
     InvalidShape,
     /// New here (`crates/leanvm/rec`, π2): a denominator of π2's verifier vanishes at its challenges.
     RecDegenerate,
-    /// New here (`crates/leanvm/rec`, π2v10): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
+    /// New here (`crates/leanvm/rec`, π2v11): the proof frame's resolved claim is not π2's (`k = 32`, `m = 32`, 66
     /// bytes).
     RecClaim,
 }

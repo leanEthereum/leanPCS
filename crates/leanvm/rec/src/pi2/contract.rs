@@ -6,7 +6,7 @@
 //! frame (`docs/frame.md`), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
 //! `LEANPCS_VERIFIER` runs it (`leanvm_statement::evm::machine`).
 //!
-//! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/frame.md`): what the EIP
+//! **Calldata** (no selector: the verifier is the only entry; π2v11, `docs/frame.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
 //! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
 //! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment

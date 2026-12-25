@@ -25,7 +25,7 @@ const CHAIN_STATE: usize = sponge::STATE_BYTES;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, then the stream from [`STREAM_AT`]. A PIOP contract of the EIP draft's proof frame
-/// ([`Entry::claim_key`], π2v10) has the resolved claim before the stream instead.
+/// ([`Entry::claim_key`], π2v11) has the resolved claim before the stream instead.
 pub const STREAM_AT: usize = 32;
 
 /// The phases of what is not the verifier's arithmetic.
@@ -45,7 +45,7 @@ pub struct Entry {
     /// A check that fails jumps to the instruction after it instead of the revert, so that any calldata runs the whole
     /// code: the gas of a valid proof plus one (a `JUMPDEST`) per check.
     pub measure: bool,
-    /// A PIOP contract of the EIP draft's proof frame (π2v10, `docs/frame.md`): calldata is the resolved
+    /// A PIOP contract of the EIP draft's proof frame (π2v11, `docs/frame.md`): calldata is the resolved
     /// claim `k ‖ m ‖ key ‖ msg` (`k` this, `m = 32`: the message is the public input), then the stream; the seed hashes
     /// the whole claim, and the entry checks `k` and `m`. `None`: the public input at 0, the stream at [`STREAM_AT`]
     /// (π1's own contract, not deployed: its transcript is π1's, which hashes the public input alone).
@@ -96,7 +96,7 @@ pub enum Ending {
     /// Return the EIP draft's `pcs_statement` (40 bytes, `evm_link::Item::Statement`) of the `given` claim hashes the
     /// stream starts with (40 bytes each, which the contract does not check: π2's circuit computes them), then of these
     /// claims, each packed from its fields' words (written once each) and hashed: π2's, the PIOP contract of a leanPCS
-    /// proof frame ([`Entry::claim_key`]; π2v10, `docs/frame.md`), and π1's own (not deployed).
+    /// proof frame ([`Entry::claim_key`]; π2v11, `docs/frame.md`), and π1's own (not deployed).
     Statement { given: usize, claims: Vec<Claim> },
 }
 
