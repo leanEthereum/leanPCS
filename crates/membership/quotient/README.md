@@ -1,8 +1,8 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # quotient
 
-Zero-knowledge Keccak-256 Merkle membership, the protocol **v5e** (module `quotient::v5z`, transcript
-`membership-v5e`): the circuit (one χ gate on bits, relabelled on the half domain), the prover, the Rust verifier
+Zero-knowledge SHAKE256-320 Merkle membership, the protocol **v5f** (module `quotient::v5z`, transcript
+`membership-v5f`): the circuit (one χ gate on bits, relabelled on the half domain), the prover, the Rust verifier
 (`v5z::verifier::reduce`) and the openings (`opening`: two commitments, `W` masked and `T` in its kernel layout, both
 pruned to the lanes the constructions use, and three one-point PCS claims, opened by leanPCS). Design:
 [`docs/membership.md`](../../../docs/membership.md).

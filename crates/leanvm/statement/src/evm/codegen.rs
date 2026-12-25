@@ -337,7 +337,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
 
 /// The chain's hashes form one chain in the graph's order (the seed first, each hash of the one before), so that the
 /// state each finds in the buffer is its operand's ([`chain_code`]): a hash is evaluated after its operand, and before
-/// the next hash, which needs it.
+/// the next hash, which needs it; and no hash absorbs 40 bytes of data (`transcript::assert_step_length`).
 fn assert_chain(graph: &Graph) {
     let mut last = None;
     for (id, node) in graph.nodes.iter().enumerate() {
@@ -346,8 +346,9 @@ fn assert_chain(graph: &Graph) {
                 assert!(last.is_none(), "one seed, first");
                 last = Some(id as u32);
             }
-            Node::Hash(state, _, _) => {
+            Node::Hash(state, from, to) => {
                 assert_eq!(Some(state), last, "each hash of the one before");
+                crate::transcript::assert_step_length((to - from) as usize);
                 last = Some(id as u32);
             }
             _ => {}

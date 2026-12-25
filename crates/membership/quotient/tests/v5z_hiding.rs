@@ -213,7 +213,7 @@ fn revealed_values_are_uniform_small() {
     check(&circuit, a, b, &mut StdRng::seed_from_u64(0x5A2));
 }
 
-/// The membership circuit (`2^22` rows, 315,689 padding rows): about 100 evaluations of the two columns, 17 s on 32
+/// The membership circuit (`2^22` rows, 295,127 padding rows): about 100 evaluations of the two columns, 17 s on 32
 /// threads of an EPYC 9575F.
 #[test]
 #[ignore]
@@ -222,7 +222,7 @@ fn revealed_values_are_uniform_on_membership() {
     use quotient::statement::{DEPTH, Secret};
     let mut rng = StdRng::seed_from_u64(0x5A3);
     let circuit = membership();
-    assert_eq!((1usize << circuit.log_rows) - circuit.used_rows, 315_689);
+    assert_eq!((1usize << circuit.log_rows) - circuit.used_rows, 295_127);
     let mut secret = || Secret {
         x: std::array::from_fn(|_| rng.random::<u8>()),
         siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.random::<u8>())),

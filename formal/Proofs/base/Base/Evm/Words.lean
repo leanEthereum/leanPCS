@@ -18,8 +18,8 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 * the contract's operations on words are `E`'s: `XOR` is the sum (`toE_xor`), the Frobenius code is
   `E.frobenius` (`frobWord_ofE`), the limb shifts are `Limbs::shifted` (`toE_ofE_shift64`, `toE_ofE_shift128`), the
   low 192 bits of a digest's word are the element of its last 24 bytes (`toE_low`);
-* Keccak-256's digest is its sponge's first 32 rate bytes (`digestBytes_keccak256`), SHAKE256-320's its first 40
-  (`digestBytes_shake256_320`), whose last 32 are a SHAKE256-320 node's word (`toWord_shake`); a claim's packed root
+* SHAKE256-320's digest is its sponge's first 40 rate bytes (`digestBytes_shake256_320`), whose last 32 are a
+  SHAKE256-320 node's word (`toWord_shake`); a claim's packed root
   tail (`wordBytes_tail`), calldata reads (`bytesAt_eq`, `toE_calldata8`);
 * membership's root halves (`Spec.Membership.rootHalves`) are a root's first 16 bytes and its last 24 as numbers, and
   give the root back (`ofE_rootHalves_fst`, `toE_calldata16`, `halvesRoot_rootHalves`);
@@ -249,17 +249,6 @@ theorem beNat_eq_zero_iff (l : Bytes) : beNat l = 0 ↔ l.all (· == 0) = true :
 /-- A Keccak state has 136 rate bytes. -/
 @[simp] theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (rateBytes s).length = 136 := by
   simp [rateBytes, List.length_flatMap, Keccak.wordBytes]
-
-/-- **Keccak-256's digest** is its state's rate's first 32 bytes. -/
-theorem digestBytes_keccak256 (data : Bytes) :
-    Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm data)) =
-      (rateBytes (Id.run (keccakStateWith keccakPerm data))).take 32 := by
-  suffices h : ∀ S : Spec.Keccak.KeccakState,
-      Keccak.digestBytes #v[Spec.Keccak.F1600.lane S 0, Spec.Keccak.F1600.lane S 1,
-        Spec.Keccak.F1600.lane S 2, Spec.Keccak.F1600.lane S 3] = (rateBytes S).take 32 from
-    h (Id.run (Keccak.absorbWith keccakPerm (data.length / Keccak.rate) (Vector.replicate 25 0) data))
-  intro S
-  simp [rateBytes, Keccak.digestBytes, List.range_succ, Keccak.wordBytes]
 
 /-- **SHAKE256-320's digest** is its state's rate's first 40 bytes. -/
 theorem digestBytes_shake256_320 (data : Bytes) :

@@ -96,6 +96,8 @@ impl Chain {
     }
 
     fn sample(&mut self) -> F192 {
+        // A step absorbs 32 bytes a scalar, never 40: its input is never 80 bytes, a leanPCS Merkle parent's (as
+        // `leanvm_statement::transcript::assert_step_length` asserts for π1's and π2's chains).
         let mut input = Vec::with_capacity(STATE_BYTES + 32 * self.pending.len());
         input.extend_from_slice(&self.state);
         for x in self.pending.drain(..) {

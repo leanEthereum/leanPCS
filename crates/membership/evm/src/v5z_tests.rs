@@ -44,10 +44,9 @@ static CHAIN: LazyLock<Chain> = LazyLock::new(|| {
 
 /// A full-size v5z membership proof for the contract at [`PIOP`], and its openings if `open_too` (checked).
 fn proof(rng: &mut StdRng, open_too: bool) -> (Commitment, Statement, Proof, Option<Openings>) {
-    let mut bytes = || std::array::from_fn(|_| rng.next_u64() as u8);
     let secret = Secret {
-        x: bytes(),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| bytes()),
+        x: std::array::from_fn(|_| rng.next_u64() as u8),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
         directions: 0x5A3C_96F0,
     };
     let statement = secret.statement_for(key_of(PIOP.0.0));
@@ -100,7 +99,7 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
     output.as_deref().and_then(|output| decode(output, LOG_ROWS))
 }
 
-/// The seed's layout is v5e's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
+/// The seed's layout is v5f's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
 /// piop || y || root`.
 #[test]
 fn label_is_the_seeds_layout() {
@@ -109,15 +108,15 @@ fn label_is_the_seeds_layout() {
         ood: F192::new(1, 2, 3),
     };
     let statement = Statement {
-        y: [0x11; 32],
-        root: [0x22; 32],
+        y: [0x11; 24],
+        root: [0x22; 40],
         piop: [0x33; 32],
     };
     let claim = [&[32u8, 64][..], &statement.piop, &statement.y, &statement.root].concat();
     let expected = [NAME, &some.root, &element_bytes(some.ood), &claim].concat();
     assert_eq!(label(&some, &statement), expected);
     assert_eq!(statement.resolved_claim()[..], claim[..]);
-    assert_eq!(NAME, b"membership-v5e");
+    assert_eq!(NAME, b"membership-v5f");
 }
 
 /// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the stream's layout is what
@@ -393,8 +392,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "afa824ff4108753ad62bebb7bee0caa078abd3d875eb05cf3bae1599f98d4223",
-            "6aa20cae24c41a7074e86cb71f6333c83453449e043d4b6620eddfcbc215f335",
+            "fc703b96b6ae428ab052bbd200a5c4c1514c19e7aebb0fe58c7f0f80e6d873f5",
+            "b5167a1940446567235a5cd55c055f61fd1d2c273287b78995c56be3ef087217",
         ]
     );
 }
@@ -425,7 +424,7 @@ fn gas_report() {
     let piop = execution - COLD_ACCOUNT_ACCESS;
     let zeros = data.iter().filter(|&&byte| byte == 0).count();
     println!(
-        "frame data : {} bytes, {zeros} of them zero: claim 98 (lengths 2, key 32: the address and 12 zero bytes, msg 64), statement 40, transcript {} (roots 80, scalars {})",
+        "frame data : {} bytes, {zeros} of them zero: claim 98 (lengths 2, key 32: the address and 12 zero bytes, msg 64: y 24, root 40), statement 40, transcript {} (roots 80, scalars {})",
         data.len(),
         TRANSCRIPT_LEN,
         SCALAR_BYTES * INPUTS

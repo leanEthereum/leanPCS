@@ -126,13 +126,6 @@ theorem tTable_zero (d : TData) :
 
 /-! ## `W`'s table -/
 
-/-- The words of an array of `2^n` words are the array. -/
-theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (toWords n A).toArray = A := by
-  apply Array.ext
-  · simp [toWords, h]
-  · intro i h1 h2
-    simp [toWords, Array.getD_eq_getD_getElem?, h2]
-
 /-- **`W`'s layout's table of the columns' data with zero masks is `wWords`.** -/
 theorem wTable_zero (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv : cols.vC = coefficients 23 0 cols.v)
     (hus : cols.u.size = 2 ^ 23) (hvs : cols.v.size = 2 ^ 23) :

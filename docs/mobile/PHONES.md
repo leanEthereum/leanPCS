@@ -14,7 +14,7 @@ M4 Max's figures moved by 1–2% with it (AGENTS.md, "Numbers").
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
-| **Membership** | a value is a leaf of a Keccak-256 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
+| **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |
 | **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,978 |
 

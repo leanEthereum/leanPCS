@@ -3,9 +3,8 @@
 //! byte `0x1F`, Keccak-256 with `0x01`) into a 200-byte state in memory, its digest the state's first bytes.
 //!
 //! [`Sponge`] lays the code out as the message comes, its position in the block known as the code is written: bytes of
-//! memory ([`Sponge::absorb_memory`]), of calldata ([`Sponge::absorb_calldata`]), constants ([`Sponge::absorb_const`])
-//! or a word on the stack ([`Sponge::absorb_stack`], [`Sponge::absorb_top`], [`Sponge::absorb_low`]), a block permuted
-//! as soon as it is full; [`Sponge::finish`] pads (`pad10*1` at the rate of 136 bytes: the padding byte right after the
+//! memory ([`Sponge::absorb_memory`]), of calldata ([`Sponge::absorb_calldata`]) or constants
+//! ([`Sponge::absorb_const`]), a block permuted as soon as it is full; [`Sponge::finish`] pads (`pad10*1` at the rate of 136 bytes: the padding byte right after the
 //! message, `0x80` in the block's last byte, one byte `first | 0x80` when the message ends one byte short of a block)
 //! and permutes. [`absorb`] is the sponge on a message in memory.
 //!
@@ -27,8 +26,8 @@
 //! (`at .. at + 200`). Only zeros are stored there, in the first block, where the capacity is zero.
 
 use crate::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, DUP1, KECCAKF1600, MCOPY, MLOAD, MSTORE, MSTORE8, PUSH0, SHL, XOR,
-    push, push_usize,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, KECCAKF1600, MCOPY, MLOAD, MSTORE, MSTORE8, PUSH0, XOR, push,
+    push_usize,
 };
 
 /// The sponge's rate, in bytes: SHAKE256's and Keccak-256's.
@@ -99,9 +98,8 @@ impl Source {
 
 /// A Keccak sponge (padding byte `pad`) whose state is the 200 bytes of memory at [`Sponge::at`], laid out as code.
 ///
-/// Its code is its own until [`Sponge::finish`] returns it: other code between its steps goes through
-/// [`Sponge::code`], so that a value it keeps on the stack across a step (the last word, for the padding to fold into)
-/// is never under the caller's.
+/// Its code is its own until [`Sponge::finish`] returns it (it keeps a value on the stack across a step: the last word,
+/// for the padding to fold into).
 #[derive(Debug)]
 pub struct Sponge {
     at: usize,
@@ -145,13 +143,6 @@ impl Sponge {
     /// Message bytes in the current block.
     pub fn position(&self) -> usize {
         self.pos
-    }
-
-    /// Append other code (which may use the stack, and must leave it as it found it, or push the word a following
-    /// [`Self::absorb_stack`] takes); it runs after every step before it.
-    pub fn code(&mut self, bytes: &[u8]) {
-        self.flush();
-        self.code.extend_from_slice(bytes);
     }
 
     fn push(&mut self, value: usize) {
@@ -307,60 +298,6 @@ impl Sponge {
         }
     }
 
-    /// Absorb the low `len` bytes (`1 ..= 32`) of the word on top of the stack, popped; its other bytes are ignored.
-    pub fn absorb_stack(&mut self, len: usize) {
-        assert!((1..=32).contains(&len), "1 to 32 bytes of a word");
-        self.flush();
-        if len < 32 {
-            self.push(8 * (32 - len));
-            self.code.push(SHL);
-        }
-        self.absorb_top(len);
-    }
-
-    /// Absorb the low `len` bytes (`1 ..= 32`) of the word on top of the stack, popped, whose other bytes are zero
-    /// (a field element below `2^192`, say): after the first block, XORed as it is, its window the word ending at its
-    /// last byte, when that word is inside the state's block (`len` bytes from the block's `pos`, `pos + len >= 32`).
-    pub fn absorb_low(&mut self, len: usize) {
-        assert!((1..=32).contains(&len), "1 to 32 bytes of a word");
-        self.flush();
-        let end = self.pos + len;
-        if self.fresh.is_none() && (32..=RATE).contains(&end) {
-            self.put(end - 32, self.pos, end);
-            self.advance(len);
-        } else {
-            if len < 32 {
-                self.push(8 * (32 - len));
-                self.code.push(SHL);
-            }
-            self.absorb_top(len);
-        }
-    }
-
-    /// Absorb the first `len` bytes (`1 ..= 32`) of the word on top of the stack, popped, whose other bytes are zero.
-    pub fn absorb_top(&mut self, len: usize) {
-        assert!((1..=32).contains(&len), "1 to 32 bytes of a word");
-        self.flush();
-        let head = len.min(RATE - self.pos);
-        let from = self.pos;
-        if head == len {
-            self.put(from, from, from + len);
-            self.advance(len);
-        } else {
-            // The block's last `head` bytes (the rest masked off: they would reach the capacity), then the rest at the
-            // next block's start.
-            self.code.push(DUP1);
-            self.code.extend(push(&mask(0, head)));
-            self.code.push(AND);
-            self.put(from, from, RATE);
-            self.advance(head);
-            self.push(8 * head);
-            self.code.push(SHL);
-            self.put(0, 0, len - head);
-            self.advance(len - head);
-        }
-    }
-
     /// Pad and permute: the sponge's state after its last block at [`Self::at`] (the digest its first bytes); the
     /// code.
     pub fn finish(mut self) -> Vec<u8> {
@@ -458,7 +395,7 @@ impl Sponge {
 mod tests {
     use super::*;
     use crate::machine::call;
-    use crate::op::{CALLDATACOPY, CALLDATASIZE, RETURN};
+    use crate::op::{CALLDATACOPY, CALLDATASIZE, RETURN, SHL};
 
     /// Code that copies its calldata to `message` and returns the first `out` bytes of the sponge's state.
     fn program(message: usize, len: usize, state: usize, first: u8, out: usize) -> Vec<u8> {
@@ -516,20 +453,12 @@ mod tests {
         Memory(usize),
         Calldata(usize),
         Const(usize),
-        /// The word ending at the piece's end, its bytes before it left there ([`Sponge::absorb_stack`]).
-        Stack(usize),
-        /// The piece top-aligned, zeros after ([`Sponge::absorb_top`]).
-        Top(usize),
-        /// The piece low-aligned, zeros before ([`Sponge::absorb_low`]).
-        Low(usize),
     }
 
     impl Part {
         fn len(self) -> usize {
             match self {
-                Self::Memory(n) | Self::Calldata(n) | Self::Const(n) | Self::Stack(n) | Self::Top(n) | Self::Low(n) => {
-                    n
-                }
+                Self::Memory(n) | Self::Calldata(n) | Self::Const(n) => n,
             }
         }
     }
@@ -585,26 +514,6 @@ mod tests {
                 Part::Memory(n) => sponge.absorb_memory(SRC + at, n),
                 Part::Calldata(n) => sponge.absorb_calldata(at, n),
                 Part::Const(n) => sponge.absorb_const(&data[at..at + n]),
-                Part::Stack(n) => {
-                    sponge.code(&[&push_usize(SRC + at + n - 32)[..], &[MLOAD]].concat());
-                    sponge.absorb_stack(n);
-                }
-                Part::Top(n) => {
-                    sponge.code(&[&push_usize(SRC + at)[..], &[MLOAD], &push(&mask(0, n)), &[AND]].concat());
-                    sponge.absorb_top(n);
-                }
-                Part::Low(n) => {
-                    sponge.code(
-                        &[
-                            &push_usize(SRC + at + n - 32)[..],
-                            &[MLOAD],
-                            &push(&mask(32 - n, 32)),
-                            &[AND],
-                        ]
-                        .concat(),
-                    );
-                    sponge.absorb_low(n);
-                }
             }
             at += n;
         }
@@ -640,7 +549,6 @@ mod tests {
         (0..len).map(|i| (i * 131 + 7) as u8 | 1).collect()
     }
 
-    /// Every length to past three blocks, whole, from memory, from calldata and as constants, fresh and kept.
     /// Constants with words of zeros (skipped in the first block, whose state is zeroed with the padding; XORed as any
     /// word after it is not needed): in the first block, across its end and in a later block, fresh and kept.
     #[test]
@@ -660,6 +568,7 @@ mod tests {
         }
     }
 
+    /// Every length to past three blocks, whole, from memory, from calldata and as constants, fresh and kept.
     #[test]
     fn whole_messages() {
         for len in 0..=3 * RATE + 2 {
@@ -679,28 +588,6 @@ mod tests {
         }
     }
 
-    /// Words from the stack of every size, at every position of two blocks, and the single-byte padding.
-    #[test]
-    fn stack_words() {
-        for size in 1..=32 {
-            for lead in 0..RATE + 8 {
-                let make: [fn(usize) -> Part; 3] = [Part::Stack, Part::Top, Part::Low];
-                for kind in make {
-                    let mut parts = vec![Part::Memory(lead), kind(size), kind(size)];
-                    parts.retain(|p| p.len() > 0);
-                    check(&data(lead + 2 * size), 0, &parts);
-                }
-            }
-        }
-        for len in [RATE - 1, 2 * RATE - 1, RATE, 2 * RATE, RATE + 1] {
-            let mut parts: Vec<Part> = vec![Part::Low(24); len / 24];
-            if len % 24 > 0 {
-                parts.push(Part::Top(len % 24));
-            }
-            check(&data(len), 0, &parts);
-        }
-    }
-
     /// Kept bytes, then pieces of every kind across block boundaries.
     #[test]
     fn kept_and_mixed() {
@@ -712,7 +599,7 @@ mod tests {
                 let mut toggle = 0;
                 while rest > 0 {
                     let w = rest.min(24);
-                    parts.push([Part::Low(w), Part::Stack(w), Part::Top(w)][toggle % 3]);
+                    parts.push([Part::Const(w), Part::Calldata(w), Part::Memory(w)][toggle % 3]);
                     toggle += 1;
                     rest -= w;
                 }

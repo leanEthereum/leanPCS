@@ -22,15 +22,14 @@ fn main() {
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
     let commitment = index.commitment();
-    let piop = Address::with_last_byte(0x5c);
+    let piop = Address::new([0x5c; 20]);
     let mut chain = Chain::default();
     chain.install(piop, &contract(LOG_ROWS, &commitment).code);
 
     let mut rng = StdRng::seed_from_u64(0x5EC);
-    let mut bytes = || std::array::from_fn(|_| rng.next_u64() as u8);
     let secret = Secret {
-        x: bytes(),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| bytes()),
+        x: std::array::from_fn(|_| rng.next_u64() as u8),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
         directions: 0x5A3C_96F0,
     };
     let statement = secret.statement_for(key_of(piop.0.0));

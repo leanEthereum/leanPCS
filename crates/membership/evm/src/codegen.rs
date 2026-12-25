@@ -39,7 +39,7 @@ pub const CLAIM_BYTES: usize = quotient::statement::RESOLVED_CLAIM_BYTES;
 pub const PIOP_KEY_AT: usize = 2 + 20;
 pub const PIOP_KEY_BYTES: usize = quotient::statement::KEY_BYTES - 20;
 /// The claim's two length bytes, as one big-endian number.
-pub const CLAIM_HEADER: usize = (quotient::statement::KEY_BYTES << 8) | 64;
+pub const CLAIM_HEADER: usize = (quotient::statement::KEY_BYTES << 8) | quotient::statement::MSG_BYTES;
 /// Where the input holds the statement's two words (the claim's `msg`).
 pub const STATEMENT: usize = quotient::statement::MSG_AT;
 /// Where the input holds the two commitments' 40-byte roots, the transcript's first bytes; the proof's other scalars
