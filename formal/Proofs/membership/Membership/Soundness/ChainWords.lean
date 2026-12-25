@@ -8,10 +8,9 @@ public import PcsUse.Chain
 
 On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse.CapBad`):
 
-* a message answered at the end has a step at which it is first answered (`born_of_answer`, `Born`), and the
-  evaluations from then on hold it (`Born.mem`);
-* a chain message is born after the message whose state it starts with (`born_before`: else a state was used before
-  it was drawn, `stateBad`), and that message is the one its state finds (`prevOf_eq`: Keccak-256 does not collide);
+* a message answered at the end has a step at which it is first answered (`PcsUse.Chain.born_of_answer`), a chain
+  message is born after the message whose state it starts with (`PcsUse.Chain.born_before`, as `allBad` holds
+  `stateBad`), and that message is the one its state finds (`PcsUse.Chain.prevOf_eq`, as it holds `keccakBad`);
 * the words under a root a chain message names, from the step that message is born on, are the words under it at
   the end (`known_of_named`: else the root was named before its tree, `rootBad`), so a word the extractor
   reads under it from any prefix of the transcript is among `candsOf` at that step (`mem_candsOf`).
@@ -43,73 +42,15 @@ theorem not_freshBad {X : BadSet} (hX : ∀ L m d, X L m d → allBad bad₁ bad
 theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
   not_freshBad hf fun _ _ _ h ↦ Or.inr (Or.inl h)
 
-theorem not_keccak : ¬ FreshBad PcsUse.keccakBad T :=
-  not_freshBad hf fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
-
-/-- **A message answered at the end is born.** -/
-theorem born_of_answer {m : Bytes} {d : Digest320} (h : answersOf T m = some d) : ∃ k, Born T m d k := by
-  obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
-  obtain ⟨d', hd'⟩ := Option.ne_none_iff_exists'.mp h1
-  have := (PcsUse.answersOf_take_end hf hd').symm.trans h
-  cases this
-  exact ⟨k, hk, h0, hd'⟩
-
-theorem Born.answer {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) : answersOf T m = some d :=
-  PcsUse.answersOf_take_end hf hb.after
+omit hf in
+/-- `allBad` holds `stateBad`. -/
+theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
+  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inl h)))
 
 omit hf in
-theorem Born.answer_le {m : Bytes} {d : Digest320} {k : ℕ} (hf : ¬ FreshBad (allBad bad₁ bad₂ bad₃t bad₃r) T)
-    (hb : Born T m d k) {j : ℕ} (hj : k < j) : answersOf (T.take j) m = some d :=
-  PcsUse.answersOf_take_le hf hb.after j hj
-
-theorem Born.mem {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) {j : ℕ} (hj : k < j) :
-    (m, d) ∈ LeanPcs.pcsEvaluations (T.take j) :=
-  PcsUse.lookupEval_mem (Born.answer_le hf hb hj)
-
-/-- **A bad answer at a birth is a bad answer of the transcript.** -/
-theorem not_bad_of_born {m : Bytes} {d : Digest320} {k : ℕ} (hb : Born T m d k) :
-    ¬ allBad bad₁ bad₂ bad₃t bad₃r (LeanPcs.pcsEvaluations (T.take k)) m d :=
-  fun hB ↦ hf ⟨k, hb.lt, m, d, hb.after, Or.inl ⟨hb.before, hB⟩⟩
-
-/-- **A chain message is born after the message whose state it starts with.** -/
-theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
-    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) (hn : Born T (xn ++ [LeanPcs.keccakTag]) dn kn)
-    (hxn : 32 ≤ xn.length) (hs : xn.take 32 = stateOf dp) : kp < kn := by
-  by_contra hle
-  push Not at hle
-  apply not_bad_of_born hf hp
-  refine Or.inr (Or.inr (Or.inr (Or.inl ?_)))
-  have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
-    rw [List.take_append_of_le_length hxn, hs]
-  rcases Nat.lt_or_eq_of_le hle with hlt | heq
-  · exact Or.inl ⟨_, Born.mem hf hn hlt, htake⟩
-  · subst heq
-    have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
-    exact Or.inr (e ▸ htake)
-
-/-- **The message a state finds** is the one whose answer it is. -/
-theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp)
-    {j : ℕ} (hj : kp < j) :
-    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
-  have hmem := Born.mem hf hp hj
-  unfold prevOf
-  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
-    (LeanPcs.pcsEvaluations (T.take j)) with _ | q
-  · rw [List.find?_eq_none] at hq
-    exact (hq _ hmem (by simp)).elim
-  · have hP := List.find?_some hq
-    have hqm := List.mem_of_find?_eq_some hq
-    simp only [Bool.and_eq_true, beq_iff_eq] at hP
-    have hqT : answersOf T q.1 = some q.2 :=
-      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (freshBad_of_take h)) hqm)
-    have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
-      PcsUse.keccak_inj (not_keccak hf) (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer hf hp)) hP.1
-        (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
-    have h2 : q.2 = dp := by
-      have := hqT.symm.trans (h1 ▸ Born.answer hf hp)
-      exact Option.some.inj this
-    rw [hq]
-    exact congrArg some (Prod.ext h1 h2)
+/-- `allBad` holds `keccakBad`. -/
+theorem allBad_of_keccak : ∀ H m d, PcsUse.keccakBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
+  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
 
 /-- **A root a chain message names has its answers from that message's birth on**: a message the end answers with
 the root is answered with it at every later prefix. -/
@@ -135,7 +76,7 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
         have := congrArg List.getLast? e
         simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
         exact absurd (Option.some.inj this) (by decide)
-    exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl ⟨_, Born.mem hf hb hkb, by simpa using hr⟩)))
+    exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl ⟨_, born_mem hf hb hkb, by simpa using hr⟩)))
   · have := (PcsUse.answersOf_take_end hf hzj).symm.trans hz
     rw [Option.some.inj this]
 

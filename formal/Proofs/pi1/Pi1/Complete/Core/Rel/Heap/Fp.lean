@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Heap.Place
+import Base.Facts
 
 /-!
 # The prover's fingerprints are the tuples'
@@ -75,18 +76,13 @@ theorem statePrint_eq (weights : Array E) (beta pc : E) :
 def rowProduct (trace : Trace) (t : Nat) (weights : Array E) (beta : E) (tuples : List (List Form)) (i : Nat) : E :=
   tuples.foldl (fun acc f ↦ acc * fingerprintAt f weights beta fun c ↦ ofK (trace.cell t c i)) 1
 
-theorem foldl_mul_eq_prod (l : List E) (a : E) : l.foldl (· * ·) a = a * l.prod := by
-  induction l generalizing a with
-  | nil => simp
-  | cons x l ih => rw [List.foldl_cons, ih, List.prod_cons, mul_assoc]
-
 /-- **A row's product** is the product of its tuples' fingerprints. -/
 theorem rowProduct_eq (trace : Trace) (t : Nat) (weights : Array E) (beta : E) (tuples : List (List Form))
     (i : Nat) :
     rowProduct trace t weights beta tuples i =
       (tuples.map fun f ↦ fingerprint weights beta (tupleAt f (rowValues trace t i))).prod := by
   unfold rowProduct
-  rw [← List.foldl_map (g := (· * ·)), foldl_mul_eq_prod, one_mul]
+  rw [← List.foldl_map (g := (· * ·)), Base.foldl_mul_eq_prod, one_mul]
   congr 1
   refine List.map_congr_left fun f _ ↦ ?_
   rw [fingerprintAt_eq]

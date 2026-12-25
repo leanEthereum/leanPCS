@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Complete.Witness.Sat
+import Base.Facts
 
 /-!
 # π2's honest witness: what it holds
@@ -72,9 +73,6 @@ theorem given_word {u : Nat} {g : Given} (hg : (givenMap p).get? u = some g) (hu
 
 /-! ## Bits and bytes -/
 
-theorem toArray_getD (B : Bytes) (i : Nat) : B.toArray.getD i 0 = B.getD i 0 := by
-  rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getD_eq_getElem?_getD]
-
 /-- The word of bit `i` of `n` is `ofBool (n.testBit i)`. -/
 theorem ofBits_div_mod (n i : Nat) : K.ofBits (n / 2 ^ i % 2) = ofBool (n.testBit i) := by
   rw [Nat.testBit_eq_decide_div_mod_eq]
@@ -83,7 +81,7 @@ theorem ofBits_div_mod (n i : Nat) : K.ofBits (n / 2 ^ i % 2) = ofBool (n.testBi
 /-- **A stream or public bit's word** is the bit. -/
 theorem bitWord_eq (B : Bytes) (k : Nat) : bitWord B.toArray k = ofBool (msgBit B k) := by
   unfold bitWord msgBit
-  rw [toArray_getD, ofBits_div_mod]
+  rw [Base.toArray_getD, ofBits_div_mod]
 
 /-- Two byte strings of one length with the same bits are equal. -/
 theorem bytes_eq_of_msgBit {X Y : Bytes} (hl : X.length = Y.length) (h : ∀ j < 8 * X.length, msgBit X j = msgBit Y j) :
@@ -167,7 +165,7 @@ theorem streamOf_honest (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = tru
     have hx : (K.ofBits (beNat B)).lane = UInt64.ofNat (beNat B) := rfl
     rw [hx, ← wordBe_getD _ (Nat.mod_lt _ (by norm_num)), ← beBytes_eq_wordBe, Base.Evm.beBytes_beNat hB,
       List.getD_eq_getElem _ _ (by rw [hB]; exact Nat.mod_lt _ (by norm_num))]
-    simp only [B, List.getElem_map, List.getElem_range, toArray_getD]
+    simp only [B, List.getElem_map, List.getElem_range, Base.toArray_getD]
     congr 1
     omega
   · obtain hb := (hspec i hi).1 hh

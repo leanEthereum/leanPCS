@@ -1,14 +1,14 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc5.Deployed
+public import Membership.F0.Padded.Deployed
 
 @[expose] public section
 
 /-!
 # (P5z) of the deployed v5c wiring, by the structure (`docs/membership.md` §5, §3)
 
-The peeling of `Membership.F1.Wiring.Peeled` on `Kc5Deployed.wiring5` reaches every term, proved from the circuit's
+The peeling of `Membership.F1.Wiring.Peeled` on `PaddedDeployed.wiring5` reaches every term, proved from the circuit's
 structure (nothing evaluated). v5c's owners: a gate term owns the edges of its `X` and `C` cells, pin `k` the edge of
 its `V` cell. A cell is **good** (`Good`) when the term owning its edge, if any, is peeled.
 
@@ -23,11 +23,11 @@ its `V` cell. A cell is **good** (`Good`) when the term owning its edge, if any,
 * **`p5z_deployed`**: every term owns a good cell's edge, so every term is peeled.
 -/
 
-namespace Membership.F0.Kc5Deployed
+namespace Membership.F0.PaddedDeployed
 
-open Spec.Membership Spec.Membership Kc3Closed Kc3Wiring Kc5Circuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
+open Spec.Membership Spec.Membership ChiClosed ChiWiring PaddedCircuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-! ## Ownership -/
 
@@ -198,6 +198,6 @@ theorem p5z_wiring5 : wiring5.P5z := by
 /-- **(P5z) of the deployed instance** (`docs/membership.md` §5, by the structure). -/
 theorem p5z_deployed : deployedParams5.P5z := p5z_wiring5
 
-end Membership.F0.Kc5Deployed
+end Membership.F0.PaddedDeployed
 
 end

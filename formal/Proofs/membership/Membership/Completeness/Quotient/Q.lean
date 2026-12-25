@@ -54,7 +54,7 @@ theorem fold_pins (x : K) :
     pinPoints.foldl (fun acc p ↦ acc * (x + p)) 1 = ∏ y ∈ Membership.F1.pinSet P0, (x - y) := by
   have hl : pinPoints.foldl (fun acc p ↦ acc * (x + p)) 1 = ∏ k ∈ range 11, (x + point (2 * k + 1)) := by
     unfold pinPoints
-    rw [List.foldl_map, Membership.Claims.foldl_mul_eq_prod, one_mul, ← List.prod_toFinset _ List.nodup_range,
+    rw [List.foldl_map, Base.foldl_mul_eq, one_mul, ← List.prod_toFinset _ List.nodup_range,
       List.toFinset_range]
     rfl
   unfold Membership.F1.pinSet
@@ -76,9 +76,9 @@ theorem rho_eval (x : K) (hx : x ∉ P0.T') :
 theorem pinWeights_getD (k : Fin 11) :
     pinWeights.getD k 0 = (∏ j ∈ univ.erase k, (point (2 * (k : ℕ) + 1) + point (2 * (j : ℕ) + 1)))⁻¹ := by
   unfold pinWeights
-  rw [Membership.Claims.getD_map_range _ _ (show (k : ℕ) < publicRows from k.isLt)]
+  rw [Base.getD_map_range _ _ (show (k : ℕ) < publicRows from k.isLt)]
   congr 1
-  rw [show publicRows = 11 from rfl, foldl_ite_mul, Membership.Claims.foldl_mul_eq_prod, one_mul,
+  rw [show publicRows = 11 from rfl, foldl_ite_mul, Base.foldl_mul_eq, one_mul,
     ← List.prod_toFinset _ List.nodup_range, List.toFinset_range,
     ← Fin.prod_univ_eq_prod_range (fun j ↦ if j = (k : ℕ) then 1 else pinPoints.getD k 0 + pinPoints.getD j 0) 11,
     prod_ite_erase]
@@ -88,7 +88,7 @@ theorem pinWeights_getD (k : Fin 11) :
 theorem inner_eq (x : K) (k : Fin 11) :
     (List.range 11).foldl (fun pr j ↦ if j = (k : ℕ) then pr else pr * (x + pinPoints.getD j 0)) 1 =
       ∏ j ∈ univ.erase k, (x + point (2 * (j : ℕ) + 1)) := by
-  rw [foldl_ite_mul, Membership.Claims.foldl_mul_eq_prod, one_mul, ← List.prod_toFinset _ List.nodup_range,
+  rw [foldl_ite_mul, Base.foldl_mul_eq, one_mul, ← List.prod_toFinset _ List.nodup_range,
     List.toFinset_range,
     ← Fin.prod_univ_eq_prod_range (fun j ↦ if j = (k : ℕ) then 1 else x + pinPoints.getD j 0) 11, prod_ite_erase]
   refine Finset.prod_congr rfl fun j _ => ?_
@@ -100,7 +100,7 @@ theorem pinInterp_eval (st : Statement) (x : K) :
       (Membership.F1.pinPoly P0 (Membership.F0.stmtOf st)).eval x := by
   unfold pinInterpolantAt Membership.F1.pinPoly
   rw [Lagrange.interpolate_apply, Polynomial.eval_finsetSum, show publicRows = 11 from rfl,
-    Membership.Claims.foldl_add_eq_sum, zero_add, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range,
+    Base.foldl_add_eq, zero_add, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range,
     ← Fin.sum_univ_eq_sum_range (fun k ↦ pinWeights.getD k 0 * anchorValues st.words k *
       (List.range 11).foldl (fun pr j ↦ if j = k then pr else pr * (x + pinPoints.getD j 0)) 1) 11]
   refine Finset.sum_congr rfl fun k _ => ?_
@@ -159,7 +159,7 @@ theorem sq_iterate_one (k : ℕ) : QuotientSecurity.sq^[k] (1 : K) = if k = 0 th
 theorem rows_eval (x : K) : evalLinearized (rowsVanishing 23) (x + 1) = (Membership.F1.vRows1 P0).eval x := by
   apply ofK_injective
   rw [← map_eval_ofK, Membership.Claims.vRows1_eval Membership.F0.wiring, evalLinearized_eq, tau_length, Base.ofK_sum,
-    rowsNextAt_eq, Membership.Claims.foldl_add_eq_sum, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range]
+    rowsNextAt_eq, Base.foldl_add_eq, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range]
   have e1 : ∀ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0 * QuotientSecurity.sq^[k] (x + 1)) =
       ofK ((rowsVanishing 23).getD k 0) * (chain (ofK x) 24).getD k 0 +
         (if k = 0 then ofK ((rowsVanishing 23).getD k 0) else 0) := by

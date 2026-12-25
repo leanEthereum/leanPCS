@@ -52,8 +52,8 @@ noncomputable def padD : ProbComp (List K) := (draws paddingCount uniformWord).t
 /-- At least `191,677` padding rows: the builder's rows are at most `4,002,123` (`S_le`). -/
 theorem paddingRows_ge : 191677 ≤ 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows := by
   rw [Membership.Completeness.deployedIndex_circuit, Claims.membership_logRows,
-    show (logRows : Nat) = 22 from rfl, F0.SigmaEq.usedRows5, Membership.F0.Kc5Circuit.usedR_eq]
-  have h := Membership.F0.Kc3Closed.S_le
+    show (logRows : Nat) = 22 from rfl, F0.SigmaEq.usedRows5, Membership.F0.PaddedCircuit.usedR_eq]
+  have h := Membership.F0.ChiClosed.S_le
   omega
 
 theorem paddingCount_eq : paddingCount = 3 * (2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows) :=

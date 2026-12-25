@@ -13,12 +13,12 @@ public import Mathlib.Algebra.CharP.Two
 `crates/membership/quotient/src/circuit.rs`): on bits it says `V = Y ⊕ (C ∧ ¬X)`, Keccak's χ.
 -/
 
-namespace Kc3
+namespace Chi
 
 /-- **The gate** `V + Y + C + X·C` of a row's cells `(X, Y, C, V)` (`circuit.rs`'s `gate_k`): on bits it says
 `V = Y ⊕ (C ∧ ¬X)`, Keccak's χ. Of degree 2. -/
 def gate {R : Type*} [CommRing R] (x y c v : R) : R := v + y + c + x * c
 
-end Kc3
+end Chi
 
 end

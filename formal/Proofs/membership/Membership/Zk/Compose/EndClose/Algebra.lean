@@ -296,11 +296,11 @@ theorem claims_good (hW : Membership.Completeness.wiringCheck = true) {st : Stat
     Membership.Completeness.readW_wWords _ _ hus hvs _ _
   have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = Membership.Completeness.msg₂ d :=
     Membership.Completeness.readT_tWords _ _
-  have hat : Membership.F1.ConsistentAt5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+  have hat : Membership.F1.ConsistentAt y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
       (Membership.Claims.readT Membership.F0.wiring T).1 α s := by
     rw [hRW, hRT]
-    unfold Membership.F1.ConsistentAt5
+    unfold Membership.F1.ConsistentAt
     rw [hcons, Polynomial.eval_zero]
   obtain ⟨hHW, -, hHT⟩ := Membership.Completeness.holds_of_consistentAt W T hcl (by rw [hRW, hX])
     (by rw [hRW, hC]) (by rw [hRW, hS]) hNU hNV hat

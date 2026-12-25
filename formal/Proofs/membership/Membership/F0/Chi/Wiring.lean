@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeSim
+public import Membership.F0.Chi.BridgeSim
 public import Membership.F0.Circ.Wiring
 import Base.Facts
 
@@ -17,7 +17,7 @@ slot, then every row's `X`, `Y`, `C` cell the slot of what it reads (`0`, `1`, `
 a free cell** (`sigma_lt`, `sigma_inj`, `sigma_slot`, `sigma_free`, `slot_reach`).
 -/
 
-namespace Membership.F0.Kc3Wiring
+namespace Membership.F0.ChiWiring
 
 open PcsCircuit (Joins join JoinInv cellsOf OneSlot Cyclic iter)
 
@@ -104,31 +104,31 @@ theorem jRel_join {n : ℕ} {s : Array ℕ × Array ℕ × Array ℕ} {st : Join
   · have h1 := h.none_ at_ ha hf
     simp only [h1, ite_true]
     have hfs : at_ < f₁.size := by rw [h.fsize]; exact ha
-    rw [PcsCircuit.getD_set!_eq _ _ _ hfs]
+    rw [Base.getD_set!_eq _ _ _ hfs]
     refine ⟨by have := h.sigma; simp only at this ⊢; rw [this], by simp [h.fsize],
       by simp [h.lsize], by simp [h.pfsize],
       by simp [h.plsize], ?_, ?_⟩
     · intro i hi hn
       by_cases hia : at_ = i
       · subst hia
-        rw [PcsCircuit.getD_set!_eq _ _ _ (by rw [h.pfsize]; exact ha)] at hn
+        rw [Base.getD_set!_eq _ _ _ (by rw [h.pfsize]; exact ha)] at hn
         cases hn
-      · rw [PcsCircuit.getD_set!_ne _ _ _ hia] at hn
-        rw [PcsCircuit.getD_set!_ne _ _ _ hia]
+      · rw [Base.getD_set!_ne _ _ _ hia] at hn
+        rw [Base.getD_set!_ne _ _ _ hia]
         exact h.none_ i hi hn
     · intro i hi f hs
       by_cases hia : at_ = i
       · subst hia
-        rw [PcsCircuit.getD_set!_eq _ _ _ (by rw [h.pfsize]; exact ha)] at hs
+        rw [Base.getD_set!_eq _ _ _ (by rw [h.pfsize]; exact ha)] at hs
         cases hs
-        refine ⟨PcsCircuit.getD_set!_eq _ _ _ hfs, hc, cell, ?_, ?_⟩
-        · exact PcsCircuit.getD_set!_eq _ _ _ (by rw [h.plsize]; exact ha)
-        · exact PcsCircuit.getD_set!_eq _ _ _ (by rw [h.lsize]; exact ha)
-      · rw [PcsCircuit.getD_set!_ne _ _ _ hia] at hs
+        refine ⟨Base.getD_set!_eq _ _ _ hfs, hc, cell, ?_, ?_⟩
+        · exact Base.getD_set!_eq _ _ _ (by rw [h.plsize]; exact ha)
+        · exact Base.getD_set!_eq _ _ _ (by rw [h.lsize]; exact ha)
+      · rw [Base.getD_set!_ne _ _ _ hia] at hs
         obtain ⟨e1, e2, l, e3, e4⟩ := h.some_ i hi f hs
-        exact ⟨by rw [PcsCircuit.getD_set!_ne _ _ _ hia]; exact e1, e2, l,
-          by rw [PcsCircuit.getD_set!_ne _ _ _ hia]; exact e3,
-          by rw [PcsCircuit.getD_set!_ne _ _ _ hia]; exact e4⟩
+        exact ⟨by rw [Base.getD_set!_ne _ _ _ hia]; exact e1, e2, l,
+          by rw [Base.getD_set!_ne _ _ _ hia]; exact e3,
+          by rw [Base.getD_set!_ne _ _ _ hia]; exact e4⟩
   · obtain ⟨e1, e2, l, e3, e4⟩ := h.some_ at_ ha f hf
     have hne : f ≠ 4 * n := by omega
     simp only [e1, hne, ite_false, e4, e3, Option.getD_some]
@@ -140,10 +140,10 @@ theorem jRel_join {n : ℕ} {s : Array ℕ × Array ℕ × Array ℕ} {st : Join
       obtain ⟨g1, g2, l', g3, g4⟩ := h.some_ i hi f' hs
       by_cases hia : at_ = i
       · subst hia
-        exact ⟨g1, g2, cell, PcsCircuit.getD_set!_eq _ _ _ (by rw [h.plsize]; exact ha),
-          PcsCircuit.getD_set!_eq _ _ _ (by rw [h.lsize]; exact ha)⟩
-      · exact ⟨g1, g2, l', by rw [PcsCircuit.getD_set!_ne _ _ _ hia]; exact g3,
-          by rw [PcsCircuit.getD_set!_ne _ _ _ hia]; exact g4⟩
+        exact ⟨g1, g2, cell, Base.getD_set!_eq _ _ _ (by rw [h.plsize]; exact ha),
+          Base.getD_set!_eq _ _ _ (by rw [h.lsize]; exact ha)⟩
+      · exact ⟨g1, g2, l', by rw [Base.getD_set!_ne _ _ _ hia]; exact g3,
+          by rw [Base.getD_set!_ne _ _ _ hia]; exact g4⟩
 
 theorem jRel_init (n : ℕ) :
     JRel n (Array.replicate (n + 3) (4 * n), Array.replicate (n + 3) (4 * n), Array.range (4 * n))
@@ -412,6 +412,6 @@ theorem slot_reach {c d a : ℕ} (hc : c < 4 * n) (hd : d < 4 * n) (h1 : slotOfC
 
 end Sigma
 
-end Membership.F0.Kc3Wiring
+end Membership.F0.ChiWiring
 
 end

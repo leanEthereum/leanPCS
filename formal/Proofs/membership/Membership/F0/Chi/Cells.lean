@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Pole
-public import Base.Kc3.Protocol
+public import Membership.F0.Chi.Pole
+public import Base.Chi.Protocol
 public import LeanVM.Parameters.Field
 
 @[expose] public section
@@ -15,15 +15,15 @@ For values `w` of the cells (`c ↦ w c`, cell `4 r + role`) that σ keeps (`Cop
 row whose gate holds (`GatesIdx`) has the gate's output on what it reads in its `V` cell (`out_eq`).
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge Kc3Wiring LeanVM.Parameters
+open Spec.Membership ChiBridge ChiWiring LeanVM.Parameters
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
-/-- The gates hold on every row (`Kc3.gate`: `V + Y + C + X·C = 0`). -/
+/-- The gates hold on every row (`Chi.gate`: `V + Y + C + X·C = 0`). -/
 def GatesIdx (w : ℕ → E) : Prop :=
-  ∀ r < 2 ^ 22, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0
+  ∀ r < 2 ^ 22, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0
 
 /-- σ keeps the values: every copy holds. -/
 def CopiesIdx (w : ℕ → E) : Prop := ∀ c < 4 * 2 ^ 22, w (sigC c) = w c
@@ -141,13 +141,13 @@ theorem out_eq {w : ℕ → E} (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC 
   have e1 := read_cell hc hp (by omega) (slot_y r hr) hy (rowBelow_lt hb.2.1)
   have e2 := read_cell hc hp (by omega) (slot_c r hr) hcf (rowBelow_lt hb.2.2)
   have h := hg r hr
-  unfold Kc3.gate at h
+  unfold Chi.gate at h
   rw [e0, e1, e2] at h
   have h' : w (4 * r + 3) = -(valE w (closedRow r).y + valE w (closedRow r).c +
       valE w (closedRow r).x * valE w (closedRow r).c) := by
     rw [← sub_eq_zero, sub_neg_eq_add, ← h]; ring
   rw [h', CharTwo.neg_eq]
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

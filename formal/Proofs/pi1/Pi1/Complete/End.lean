@@ -15,7 +15,7 @@ On the staged experiment (`expI`), a choice in scope whose honest proof is rejec
 
 * opening `k` (`C1`'s, `C2`'s, the setup's) refused (`Refused k`): its proof of work found no nonce. **`OpeningBounds C`**:
   each has probability at most leanPCS's `completenessBound (Q + C)`, `C` bounding the honest run's calls before
-  the opening (`PcsUse.honestOpening_accepted` through `Pi1.Complete.openingGameD_le`);
+  the opening (`PcsUse.honestOpening_accepted` through `PcsUse.Opening.openingGameD_le`);
 * the residual (`Residual ε`): rejected, no opening refused. By the deterministic core, it happens only when the
   run's challenges are degenerate, with probability at most `ε Q`.
 

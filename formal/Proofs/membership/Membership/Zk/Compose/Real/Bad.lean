@@ -120,7 +120,8 @@ theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad :
           calc fixedSet.card * 2 ^ 128 ≤ 2 ^ 68 * 2 ^ 128 := Nat.mul_le_mul_right _ this
             _ = 2 ^ 196 := by norm_num))
       (PcsUse.rawFresh_le _ hc PcsUse.foldBad PcsUse.card_foldBad_le)))).trans ?_)
-  refine le_of_eq_of_le ?_ ((bad_arith ((N : ℚ) + 2 ^ 33) (by positivity)).trans (le_of_eq ?_))
+  refine le_of_eq_of_le ?_
+    ((bad_arith ((N : ℚ) + Security.Membership.proofCalls) (by positivity)).trans (le_of_eq ?_))
   · push_cast
     ring
   · unfold gapError Security.Membership.proofCalls

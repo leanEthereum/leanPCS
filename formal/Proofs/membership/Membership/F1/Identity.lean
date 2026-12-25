@@ -11,7 +11,7 @@ public import Base.Ntt.Basis
 
 * **`hSum` over `E`** (`sum_T'_eval_eq_zero`): `Params.hSum` is over `K[X]`; by coordinates (`Σ_{T'} y^i = 0` for
   `i ≤ n' − 2`), a polynomial over `E` of degree `≤ n' − 2` sums to zero on `T'` too.
-* **The sum by the layout** (`consistent_sum5`, `docs/membership.md` §3): if `I ≡ 0` and `D_u D_v(0) ≠ 0`, then
+* **The sum by the layout** (`consistent_sum`, `docs/membership.md` §3): if `I ≡ 0` and `D_u D_v(0) ≠ 0`, then
   `P(0) = 0`, so `B₀(0) = 0`, `h := P / y = B₀ / y + Z' B₁` with `B₀ / y` of degree `≤ n' − 2`: `Σ_{T'} h = 0`, and
   dividing by `y`, `Z' q = h D_u D_v + rest` as polynomials.
 * **The identity on `T'`** (`identityOnT'_of`): there it is `Half.lean`'s `IdentityOnT'` with `κ = (Z'/Z_{P'})(ũ + v)`
@@ -33,7 +33,7 @@ namespace Membership.F1
 open Base.Ntt
 
 open Membership.F1 (Wiring Cell Term Params label pinCount)
-open Kc3 (gate)
+open Chi (gate)
 
 variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
 
@@ -175,13 +175,13 @@ theorem identityOnT'_of [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WM
 
 /-- **The sum, by the layout** (`docs/membership.md` §3): a consistent second message whose `B₀` is below `n'`, at an
 `α` with `D_u D_v(0) ≠ 0`: `P = y h`, the identity divided by `y`, and `Σ_{T'} h = 0`. -/
-theorem consistent_sum5 [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E)
-    (hB : R.B₀.natDegree < P.T'.card) (α : E) (h : Consistent5 Y3 I stmt g R α)
+theorem consistent_sum [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E)
+    (hB : R.B₀.natDegree < P.T'.card) (α : E) (h : Consistent Y3 I stmt g R α)
     (h0 : (DuPoly I α * DvPoly I α).eval 0 ≠ 0) :
     ∃ hp : E[X], xhPoly P R = X * hp ∧
       mapE (vT' P) * qPoly P R = hp * (DuPoly I α * DvPoly I α) + restPoly Y3 I stmt g α ∧
       ∑ y ∈ P.T', hp.eval (algebraMap K E y) = 0 := by
-  unfold Consistent5 identity5 at h
+  unfold Consistent identity at h
   rw [eval_mul] at h0
   -- At `y = 0`: `D_u D_v(0) P(0) = 0`, so `B₀(0) = 0`.
   have e0 := congrArg (eval 0) h

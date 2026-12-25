@@ -2,7 +2,7 @@
 module
 
 public import Membership.F0.Deployed
-public import Membership.F0.Kc5.Deployed
+public import Membership.F0.Padded.Deployed
 
 @[expose] public section
 
@@ -12,7 +12,7 @@ public import Membership.F0.Kc5.Deployed
 For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5cRow`, `SigmaEq.rows5_getD`):
 
 * `Circuit.outputs` and `Circuit.outputsK` are folds of `Array.set!` (`outputs_fold`, `outputsK_fold`) whose rows read
-  only rows set before them (`dOrder_pairwise`, from `Kc3Closed.order_pairwise`: v5c's anchors read less than
+  only rows set before them (`dOrder_pairwise`, from `ChiClosed.order_pairwise`: v5c's anchors read less than
   `membershipT`'s), so every row holds its gate's output on what it reads (`bits_facts`, `K_facts`);
 * **`outK_gate`**: every used row's output over `K` is its gate's output over `K` on what it reads;
 * `inputsSet_input`: input row `k` holds input bit `k`;
@@ -21,10 +21,10 @@ For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5
 
 namespace Membership.Completeness.Honest
 
-open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.Kc3Closed Membership.F0.Kc3Fold
-  Membership.F0.Kc5Circuit Membership.F0.Kc3Bridge
+open Spec.Membership LeanVM.Parameters Membership.F0 Base.Ntt Membership.F0.ChiClosed Membership.F0.ChiFold
+  Membership.F0.PaddedCircuit Membership.F0.ChiBridge
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
   Spec.Membership.membership
 
 /-! ## The deployed circuit's rows -/

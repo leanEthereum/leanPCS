@@ -13,21 +13,11 @@ import Base.Facts
 in a fixed order: every row's `V` cell, then every row's `X`, `Y`, `C` cells. `JoinInv` is what the
 joins keep: each slot's cells so far, in order, `l`, have `σ l[i] = l[i + 1 mod |l|]`, and a cell not
 yet joined is fixed. So, once every cell is joined, σ is the cyclic successor in its slot's list
-(`joinInv_foldl`; for the Statement's wiring, `Kc3Wiring.joins_inv`), a permutation of the cells (`cyc_mem`,
+(`joinInv_foldl`; for the Statement's wiring, `ChiWiring.joins_inv`), a permutation of the cells (`cyc_mem`,
 `cyc_inj`) whose cycles are the slots (`cyc_reach`).
 -/
 
 namespace Membership.F0.PcsCircuit
-
-/-- `set!` leaves the other entries unchanged. -/
-theorem getD_set!_ne {α : Type} (a : Array α) {i j : Nat} (x d : α) (h : i ≠ j) :
-    (a.set! i x).getD j d = a.getD j d := by
-  rw [Base.getD_set!, ite_eq_right (fun h' => h h'.1)]
-
-/-- The entry set in range is the new value. -/
-theorem getD_set!_eq {α : Type} (a : Array α) {i : Nat} (x d : α) (h : i < a.size) :
-    (a.set! i x).getD i d = x := by
-  rw [Base.getD_set!, ite_eq_left ⟨rfl, h⟩]
 
 /-- The cells joined to slot `a`, in order. -/
 def cellsOf (P : List (Nat × Nat)) (a : Nat) : List Nat := (P.filter fun p => p.1 == a).map Prod.snd
@@ -140,12 +130,12 @@ theorem cyclic_snoc {l : List Nat} {c f : Nat} {sigma : Array Nat} (hlnd : l.Nod
     have hxne' : l.getD i 0 ≠ l.getD (l.length - 1) 0 :=
       fun h' => by have := getD_inj' hlnd (by omega) (by omega) h'; omega
     have hci : sigma.getD (l.getD i 0) 0 = l.getD ((i + 1) % l.length) 0 := hcya i (by omega)
-    rw [getD_set!_ne _ _ _ (Ne.symm hxne), getD_set!_ne _ _ _ (Ne.symm hxne'), hci,
+    rw [Base.getD_set!_ne _ _ _ (Ne.symm hxne), Base.getD_set!_ne _ _ _ (Ne.symm hxne'), hci,
       Nat.mod_eq_of_lt (show i + 1 < l.length by omega), Nat.mod_eq_of_lt (show i + 1 < l.length + 1 by omega)]
   · by_cases hi2 : i = l.length - 1
     · subst hi2
-      rw [getD_append_left' _ _ _ (by omega), getD_set!_ne _ _ _ (Ne.symm hpc),
-        getD_set!_eq _ _ _ hprevN,
+      rw [getD_append_left' _ _ _ (by omega), Base.getD_set!_ne _ _ _ (Ne.symm hpc),
+        Base.getD_set!_eq _ _ _ hprevN,
         show (l.length - 1 + 1) % (l.length + 1) = l.length by
           rw [Nat.sub_add_cancel hlen, Nat.mod_eq_of_lt (by omega)],
         getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self]
@@ -153,7 +143,7 @@ theorem cyclic_snoc {l : List Nat} {c f : Nat} {sigma : Array Nat} (hlnd : l.Nod
     · have hi3 : i = l.length := by omega
       subst hi3
       rw [getD_append_right' _ _ _ (Nat.le_refl _), Nat.sub_self, List.getD_cons_zero,
-        getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
+        Base.getD_set!_eq _ _ _ (by rw [hsz1]; exact hcN), Nat.mod_self, getD_append_left' _ _ _ hlen, hf0]
 
 /-- **A join to an empty slot keeps the invariant**: the new cell `c` becomes the slot's first and last cell, fixed
 by σ. -/
@@ -181,12 +171,12 @@ theorem joinInv_join_empty {P : List (Nat × Nat)} {S N a c : Nat} {first last :
       have : i = 0 := by omega
       subst this
       simp only [List.getD_cons_zero, Nat.zero_add, Nat.mod_self]
-      exact getD_set!_eq _ _ _ (by rw [hss]; exact hcN)
+      exact Base.getD_set!_eq _ _ _ (by rw [hss]; exact hcN)
     · simp only [hab, ite_false, List.append_nil] at hi ⊢
-      rw [getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact Base.getD_mem' hi))]
+      rw [Base.getD_set!_ne _ _ _ (fun h' => hcl b (by rw [h']; exact Base.getD_mem' hi))]
       exact hcyc b hb i hi
   · obtain ⟨hxc, hxP⟩ := hnew x hx
-    rw [getD_set!_ne _ _ _ (Ne.symm hxc)]
+    rw [Base.getD_set!_ne _ _ _ (Ne.symm hxc)]
     exact hfix x hxN hxP
 
 /-- A list whose head is `f` is nonempty, and `f` is its entry `0`. -/
@@ -249,12 +239,12 @@ theorem joinInv_join_nonempty {P : List (Nat × Nat)} {S N a c f : Nat} {first l
       exact cyclic_snoc hlnd hcl' hlen hf0 hcya (by rw [hss]; exact hprevN) (by rw [hss]; exact hcN) i hi
     · simp only [hab, ite_false, List.append_nil] at hi ⊢
       obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (Base.getD_mem' hi)
-      rw [getD_set!_ne _ _ _ (Ne.symm h1), getD_set!_ne _ _ _ (Ne.symm h2)]
+      rw [Base.getD_set!_ne _ _ _ (Ne.symm h1), Base.getD_set!_ne _ _ _ (Ne.symm h2)]
       exact hcyc b hb i hi
   · obtain ⟨hxc, hxP⟩ := hnew x hx
     have hxp : x ≠ l.getD (l.length - 1) 0 := fun h' =>
       hxP (List.mem_map.mpr ⟨(a, x), by rw [h']; exact hprevP, rfl⟩)
-    rw [getD_set!_ne _ _ _ (Ne.symm hxc), getD_set!_ne _ _ _ (Ne.symm hxp)]
+    rw [Base.getD_set!_ne _ _ _ (Ne.symm hxc), Base.getD_set!_ne _ _ _ (Ne.symm hxp)]
     exact hfix x hxN hxP
 
 /-- **A join keeps the invariant**: cell `c`, new, joins slot `a`, empty (`joinInv_join_empty`) or not

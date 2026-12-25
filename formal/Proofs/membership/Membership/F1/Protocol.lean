@@ -19,7 +19,7 @@ of `docs/membership.md` §3 with its tables read as the polynomials they hold:
   `ũ(y)` with `ṽ(y + 1)`).
 * **The second message** (`TMsg`, `Msg₂`): `T`'s four polynomials over `E` (the limbs read through the claim's fixed
   weights), `q = A₀ + ζ A₁`, `P = B₀ + ζ B₁`, `ζ = Z' y`, each of degree `< n'`.
-* **The identity** (`identity5`), cleared of `y` (characteristic 2):
+* **The identity** (`identity`), cleared of `y` (characteristic 2):
 
     `I = y Z' q + (D_u D_v) P + y · rest`,
     `rest = ũ S_u D_v + ṽ⁺ S_v D_u + Y³ [(Z'/Z_{P'}) (ũ + v) D_v + Z_{R'+1} G]`,
@@ -28,8 +28,8 @@ of `docs/membership.md` §3 with its tables read as the polynomials they hold:
   `G = ṽ + ũ(y + 1) + ṽ(y + 1) + ũ ṽ(y + 1)`, `Z'` vanishing on `T'` (`vT'`), `Z'/Z_{P'}` on `T'` but the pins'
   positions `y_k + 1` (`cofPins`), `Z_{R'+1}` on `R' + 1` (`vRows1`), `v` the pinned values' interpolant
   (`pinPoly`); `Y³` any fixed `θ ∈ E` (the theorems take `θ ∉ K`). The second message is consistent
-  (`Consistent5`) when `I = 0`.
-* **The verifier's decision** (`Accepts5`) at `s` on the revealed `X, C, S = V + Y`, `next_u`, `next_v` and the
+  (`Consistent`) when `I = 0`.
+* **The verifier's decision** (`Accepts`) at `s` on the revealed `X, C, S = V + Y`, `next_u`, `next_v` and the
   challenges `t, r`: the witness claim at the conic point `c₂₃ = t`, `c₀ = (t + s)/(1 + t + s)` (`conicC0`; `wRead`:
   the rank-one point `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` against the partial values of `ũ(s), ũ(s + 1), ṽ(s), ṽ(s + 1)`,
   the revealed triple read as `(X, S, 0, C)`, `expand`), the wiring claim `(1 + r) next_u + r next_v`, and the copy
@@ -147,18 +147,18 @@ noncomputable def qPoly (P : Params K) (R : TMsg E) : E[X] := R.A₀ + zeta P * 
 noncomputable def xhPoly (P : Params K) (R : TMsg E) : E[X] := R.B₀ + zeta P * R.B₁
 
 /-- **The identity** `I = y Z' q + (D_u D_v) P + y · rest` (characteristic 2). -/
-noncomputable def identity5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E)
+noncomputable def identity {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E)
     (α : E) : E[X] :=
   X * mapE (vT' P) * qPoly P R + DuPoly I α * DvPoly I α * xhPoly P R + X * restPoly Y3 I stmt g α
 
 /-- The second message is consistent: the identity holds as polynomials. -/
-def Consistent5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α : E) : Prop :=
-  identity5 Y3 I stmt g R α = 0
+def Consistent {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α : E) : Prop :=
+  identity Y3 I stmt g R α = 0
 
 /-- The same at one point. -/
-def ConsistentAt5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
+def ConsistentAt {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
     Prop :=
-  (identity5 Y3 I stmt g R α).eval s = 0
+  (identity Y3 I stmt g R α).eval s = 0
 
 /-! ### The verifier's decision -/
 
@@ -204,7 +204,7 @@ noncomputable def copyCheck (P : Params K) (stmt : Params.Stmt K) (R : TMsg E) (
 
 /-- **The verifier's decision**: the witness claim at the conic point (`1 + t + s ≠ 0`), the wiring claim, the copy
 claim. -/
-def Accepts5 {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E)
+def Accepts {P : Params K} (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E)
     (vals : Fin 3 → E) (nU nV t r : E) : Prop :=
   (1 + t + s ≠ 0 ∧ wRead (conicC0 t s) t s (trueVals g s) = wRead (conicC0 t s) t s (expand vals)) ∧
     (1 + r) * (mapE I.sigmaU).eval s + r * (mapE I.sigmaV).eval s = (1 + r) * nU + r * nV ∧
@@ -218,13 +218,13 @@ variable {P : Params K} (I : Index P)
 def State₁ (stmt : Params.Stmt K) (g : Msg₁ P) : Prop := P.Sat stmt (cells P g.1)
 
 def State₂ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) : Prop :=
-  State₁ stmt g ∨ ∃ R : Msg₂ P E, Consistent5 Y3 I stmt g.1 R.1 α
+  State₁ stmt g ∨ ∃ R : Msg₂ P E, Consistent Y3 I stmt g.1 R.1 α
 
 def State₃ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) : Prop :=
-  State₁ stmt g ∨ Consistent5 Y3 I stmt g.1 R.1 α
+  State₁ stmt g ∨ Consistent Y3 I stmt g.1 R.1 α
 
 def State₄ (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E) (s : E) : Prop :=
-  State₃ Y3 I stmt g α R ∨ ConsistentAt5 Y3 I stmt g.1 R.1 α s
+  State₃ Y3 I stmt g α R ∨ ConsistentAt Y3 I stmt g.1 R.1 α s
 
 variable (P)
 

@@ -94,7 +94,7 @@ theorem cellLabel_row {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 4) :
 
 /-! ## Rows and cells by number -/
 
-/-- The rows' points `R' = span(β₁ … β₂₂)`, as `F1.Params.ofCantor5` takes them on the statement's basis. -/
+/-- The rows' points `R' = span(β₁ … β₂₂)`, as `F1.Params.ofCantor` takes them on the statement's basis. -/
 noncomputable abbrev R' : Finset K := Membership.F1.cantorR' cB 22
 
 theorem bitsOf_two_mul (r : ℕ) : bitsOf 23 (2 * r) = (Fin.cons false (bitsOf 22 r) : Fin 23 → Bool) := by

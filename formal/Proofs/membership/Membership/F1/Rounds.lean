@@ -12,7 +12,7 @@ public import Membership.F1.Conic
 * **`α`** (`card_round1_le5`, `docs/membership.md` §3): if the cells of `W` fail the relation, at most
   `E1 = 2n + d + 4` values `α ∈ E` admit a consistent second message: the labels (`n`), the roots of
   `D_u D_v(0)` (`4`), and off them `Half.lean`'s `card_round1_half` (`n + d`) through the sum by the layout
-  (`consistent_sum5`) and the identity on `T'` (`identityOnT'_of`); no error and the copies give the relation
+  (`consistent_sum`) and the identity on `T'` (`identityOnT'_of`); no error and the copies give the relation
   (`sat_of_errOf`). Needs (P5z) and `Y³ ∉ K`.
 * **`s`** (`card_round2_le5`, step 2): the identity has degree `≤ 4 n'` (`natDegree_identity5_le`), so if the
   second message is not consistent, at most `D2 = 4 n'` points `s` make it vanish.
@@ -48,7 +48,7 @@ fail the relation, at most `E1 = 2n + d + 4` values `α` admit a consistent seco
 theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I : Index P)
     (stmt : Params.Stmt K) (g : Msg₁ P) (hY : Y3 ∉ Set.range (algebraMap K E))
     (hsat : ¬ P.Sat stmt (cells P g.1)) :
-    (univ.filter fun α : E => ∃ R : Msg₂ P E, Consistent5 Y3 I stmt g.1 R.1 α).card ≤ E1 P := by
+    (univ.filter fun α : E => ∃ R : Msg₂ P E, Consistent Y3 I stmt g.1 R.1 α).card ≤ E1 P := by
   have hbad : ¬ ((∀ c, cells P g.1 (P.wiring.σ c) = cells P g.1 c) ∧
       ∀ t, errOf P (fun y => (kapPoly P stmt g.1).eval y) (fun y => (zPoly P g.1).eval y) t = 0) :=
     fun h => hsat (sat_of_errOf P stmt g.1 h)
@@ -66,7 +66,7 @@ theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I 
   set Z0 : Finset E := univ.image (![0, (mapE I.sigmaU).eval 0, algebraMap K E (P.γ + 1), (mapE I.sigmaV).eval 0] :
     Fin 4 → E) with hZ0def
   have hZ0 : Z0.card ≤ 4 := card_image_le.trans (by simp)
-  have hsub : (univ.filter fun α : E => ∃ R : Msg₂ P E, Consistent5 Y3 I stmt g.1 R.1 α) ⊆
+  have hsub : (univ.filter fun α : E => ∃ R : Msg₂ P E, Consistent Y3 I stmt g.1 R.1 α) ⊆
       (univ.filter fun α : E => ∃ x, α + algebraMap K E (P.ℓ x) = 0) ∪ Z0 ∪
         (univ.filter fun α : E => (∀ c, α + algebraMap K E (P.ℓ c) ≠ 0) ∧
           ∃ h : K → E, IdentityOnT' P (cells P g.1) (fun y => (kapPoly P stmt g.1).eval y)
@@ -85,7 +85,7 @@ theorem card_round1_le5 [CharP E 2] [Fintype E] [DecidableEq E] (hP : P.P5z) (I 
       · exact ⟨2, mem_univ _, by simp [CharTwo.add_eq_zero.mp h]⟩
       · exact ⟨3, mem_univ _, by simp [CharTwo.add_eq_zero.mp h]⟩
     · refine mem_union_right _ (mem_filter.mpr ⟨mem_univ _, fun c hc => hx ⟨c, hc⟩, ?_⟩)
-      obtain ⟨hp, -, hdiv, hs⟩ := consistent_sum5 Y3 I stmt g.1 R.1 R.2.2.2.1 α hR h0
+      obtain ⟨hp, -, hdiv, hs⟩ := consistent_sum Y3 I stmt g.1 R.1 R.2.2.2.1 α hR h0
       exact ⟨_, identityOnT'_of Y3 I stmt g.1 R.1 α hp hdiv, hs⟩
   calc _ ≤ _ := card_le_card hsub
     _ ≤ _ := card_union_le _ _
@@ -242,7 +242,7 @@ theorem natDegree_q_xh_le (R : Msg₂ P E) :
 /-- **The identity's degree**: at most `4 n'`, from its terms' (`natDegree_D_le`,
 `natDegree_restPoly_le`, `natDegree_q_xh_le`). -/
 theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E) :
-    (identity5 Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by
+    (identity Y3 I stmt g.1 R.1 α).natDegree ≤ 4 * P.T'.card := by
   have hN := twentytwo_le_card_T' P
   obtain ⟨hDu, hDv⟩ := natDegree_D_le I α
   obtain ⟨hq, hP⟩ := natDegree_q_xh_le R
@@ -250,7 +250,7 @@ theorem natDegree_identity5_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ 
   have hX : (X : E[X]).natDegree ≤ 1 := natDegree_X_le
   have hZ : (vT' P).natDegree ≤ P.T'.card := natDegree_prod_sub_C_le _ _
   have hmZ := natDegree_mapE_le (E := E) (vT' P)
-  unfold identity5
+  unfold identity
   have t1 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hX (hmZ.trans hZ)) hq
   have t2 := natDegree_mul_le_of_le (natDegree_mul_le_of_le hDu hDv) hP
   have t3 := natDegree_mul_le_of_le hX hrest
@@ -261,16 +261,16 @@ open Classical in
 /-- **The second challenge** (`docs/membership.md` §3): if the second message is not consistent, at most
 `D2 = 4 n'` points `s` make the identity vanish. -/
 theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (R : Msg₂ P E) (α : E)
-    (h : ¬ Consistent5 Y3 I stmt g.1 R.1 α) :
-    (univ.filter fun s : E => ConsistentAt5 Y3 I stmt g.1 R.1 α s).card ≤ D2 P := by
-  have h0 : identity5 Y3 I stmt g.1 R.1 α ≠ 0 := h
-  calc (univ.filter fun s : E => ConsistentAt5 Y3 I stmt g.1 R.1 α s).card
-      ≤ (identity5 Y3 I stmt g.1 R.1 α).roots.toFinset.card := card_le_card fun s hs => by
+    (h : ¬ Consistent Y3 I stmt g.1 R.1 α) :
+    (univ.filter fun s : E => ConsistentAt Y3 I stmt g.1 R.1 α s).card ≤ D2 P := by
+  have h0 : identity Y3 I stmt g.1 R.1 α ≠ 0 := h
+  calc (univ.filter fun s : E => ConsistentAt Y3 I stmt g.1 R.1 α s).card
+      ≤ (identity Y3 I stmt g.1 R.1 α).roots.toFinset.card := card_le_card fun s hs => by
         rw [mem_filter] at hs
         rw [Multiset.mem_toFinset, mem_roots h0, IsRoot.def]
         exact hs.2
-    _ ≤ Multiset.card (identity5 Y3 I stmt g.1 R.1 α).roots := Multiset.toFinset_card_le _
-    _ ≤ (identity5 Y3 I stmt g.1 R.1 α).natDegree := card_roots' _
+    _ ≤ Multiset.card (identity Y3 I stmt g.1 R.1 α).roots := Multiset.toFinset_card_le _
+    _ ≤ (identity Y3 I stmt g.1 R.1 α).natDegree := card_roots' _
     _ ≤ D2 P := natDegree_identity5_le Y3 I stmt g R α
 
 /-! ### The third challenge: the copy claim at the true values, the wiring claim's binding -/
@@ -278,9 +278,9 @@ theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Ms
 /-- With the true triple, the copy claim is the identity at `s`. -/
 theorem copyCheck_true (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
     copyCheck Y3 P stmt R α s (trueTriple g s) ((mapE I.sigmaU).eval s) ((mapE I.sigmaV).eval s) ↔
-      ConsistentAt5 Y3 I stmt g R α s := by
-  unfold copyCheck ConsistentAt5 trueTriple
-  simp only [identity5, restPoly, DuPoly, DvPoly, SuPoly, SvPoly, kapPoly, zPoly, gPoly, mapE,
+      ConsistentAt Y3 I stmt g R α s := by
+  unfold copyCheck ConsistentAt trueTriple
+  simp only [identity, restPoly, DuPoly, DvPoly, SuPoly, SvPoly, kapPoly, zPoly, gPoly, mapE,
     Polynomial.map_mul, Polynomial.map_add, Polynomial.map_comp, Polynomial.map_X, Polynomial.map_one,
     Polynomial.map_C, eval_add, eval_mul, eval_C, eval_X, eval_comp, eval_one]
   simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
@@ -326,7 +326,7 @@ open Classical in
 theorem card_state₄_le (I : Index P) (stmt : Params.Stmt K) (g : Msg₁ P) (α : E) (R : Msg₂ P E)
     (h : ¬ State₃ Y3 I stmt g α R) :
     (univ.filter fun s : E => State₄ Y3 I stmt g α R s).card ≤ D2 P := by
-  have hc : ¬ Consistent5 Y3 I stmt g.1 R.1 α := fun h' => h (Or.inr h')
+  have hc : ¬ Consistent Y3 I stmt g.1 R.1 α := fun h' => h (Or.inr h')
   refine le_trans (card_le_card fun s hs => ?_) (card_round2_le5 Y3 I stmt g R α hc)
   rw [mem_filter] at hs ⊢
   exact ⟨hs.1, hs.2.resolve_left h⟩

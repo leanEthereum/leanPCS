@@ -3,7 +3,7 @@ module
 public import Base.Ntt.Basis
 public import Spec.Membership.Half
 public import Common.FieldLaws
-public import Base.Kc3.Cantor
+public import Base.Chi.Cantor
 public import Base.Facts
 
 /-!

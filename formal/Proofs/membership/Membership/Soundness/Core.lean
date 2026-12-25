@@ -140,7 +140,7 @@ structure Ingredients where
   accepts : ∀ (st : Statement) (α s t r x c sum nU nV : E) (cl : Claims) (W : WWords) (T : TWords),
     claimsAt logRows st.words α s t r x c sum nU nV = some cl → Holds W cl.witness → Holds indexWords cl.wiring →
       Holds T cl.copy →
-        Membership.F1.Accepts5 y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
+        Membership.F1.Accepts y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
   /-- Cells satisfying `P` at a statement's pins spell a witness of the statement. -/
   relation : ∀ st : Statement, st.y.length = 32 → st.root.length = 32 → ∀ w, P.Sat (F0.stmtOf st) w →
     Relation st (witnessOf w)
@@ -290,7 +290,7 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
     simp [View.parsed, hs, revealed]
   have hS4 : State₄ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) s := by
     by_contra h4
-    have hc5 : ¬ Membership.F1.ConsistentAt5 y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s :=
+    have hc5 : ¬ Membership.F1.ConsistentAt y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s :=
       fun h' ↦ h4 (Or.inr h')
     obtain ⟨⟨hts, hw⟩, hwir, hcopy⟩ := hacc5
     by_cases hv3 : Membership.F1.trueTriple (ing.readW W).1 s = ![x, c, sum]

@@ -90,7 +90,7 @@ theorem expCost : ExpCost (2 ^ 34) := by
         (2 + (2 ^ 11 + (2 ^ 31 + (2 ^ 12 + 0))))) + (2 ^ 31 +
           (2 ^ 31 + (2 ^ 31 + ((2 ^ 8 + 2) + 3 * LeanPcs.verifierCallBound))))))) := by
     rw [expS_eq1 phaseFacts]
-    unfold openingGameD
+    unfold PcsUse.Opening.openingGameD
     refine costE_bind_always (pre1_cost deployment hQ) (alwaysOk_pre1 phaseFacts deployment adversary)
       fun x hx ↦ ?_
     have hv1 : (shape1 x).Valid := by simpa only [shape1, hx.1] using hf.1

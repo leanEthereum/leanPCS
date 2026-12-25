@@ -30,6 +30,7 @@ open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf)
+open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 
@@ -124,8 +125,8 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
       rw [List.take_left' (length_stateOf dγ)] at this
       exact leafAt hγ this
     · have hγ' : Born T (stateOf dα ++ [LeanPcs.keccakTag]) dγ kγ := bγ
-      have o : kγ < kt := born_before hS hf hγ' bt hx (List.take_left' (length_stateOf dγ))
-      have hp := prevOf_eq hK hf hγ' o
+      have o : kγ < kt := born_before hf hS hγ' bt hx (List.take_left' (length_stateOf dγ))
+      have hp := prevOf_eq hf hK hγ' o
       have hm : (stateOf dγ ++ seg ++ [LeanPcs.keccakTag]).take 32 = stateOf dγ :=
         take_state_tagged _ _ (length_stateOf dγ)
       rw [← hm] at hp

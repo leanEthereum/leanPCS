@@ -1,9 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeBuild
-public import Membership.F0.Kc3.Secret
-public import Membership.F0.Kc3.Wiring
+public import Membership.F0.Chi.BridgeBuild
+public import Membership.F0.Chi.Secret
+public import Membership.F0.Chi.Wiring
 public import Mathlib.Tactic.IrreducibleDef
 
 @[expose] public section
@@ -14,8 +14,8 @@ public import Mathlib.Tactic.IrreducibleDef
 The Statement's circuit is `finishT` of its builder's run (`formal/Spec/Membership/Circuit.lean`). Here, for
 general arguments (nothing evaluates the `2^22`-row run):
 
-* `builder_facts`: the builder's run (`qr`: the wires of `y` and of the root, the builder) is `Kc3Circuit`'s, read
-  by `bTr` (`Kc3Bridge.sim_membershipBuilder`), so what `Kc3Circuit.spec_membershipBuild` proves of its rows holds of
+* `builder_facts`: the builder's run (`qr`: the wires of `y` and of the root, the builder) is `ChiCircuit`'s, read
+  by `bTr` (`ChiBridge.sim_membershipBuilder`), so what `ChiCircuit.spec_membershipBuild` proves of its rows holds of
   the Statement's: well-formed, at most `4,002,123` rows, `8480` inputs, the wires valid, and the wires hold the
   bits of `y` and of the root under every valuation satisfying the rows whose input bits are a secret's;
 * the packing rows (`run_packWords`): word `J`'s `63` rows `(3, bit_{62 − i}, acc)` from `start + 63 J`, the word
@@ -24,12 +24,12 @@ general arguments (nothing evaluates the `2^22`-row run):
 `Rows.lean` reads the closed circuit row by row (`rows_getD`).
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge
+open Spec.Membership ChiBridge
 
 -- The membershipT rows are a closed term of millions of rows: never unfold a run of them.
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild
 
 /-! ## The builder's run -/
 
@@ -37,44 +37,44 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 elaborator nor the kernel ever unfolds the run of millions of rows to compare two terms. -/
 irreducible_def qr : (List Src × List Src) × Builder := qrun membershipBuilder Builder.new
 
-/-- What `Kc3Circuit.spec_membershipBuild` proves of a builder run, read through `bTr` (for a general run). -/
-theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array Kc3Circuit.Src) (bf : Kc3Circuit.Builder)
+/-- What `ChiCircuit.spec_membershipBuild` proves of a builder run, read through `bTr` (for a general run). -/
+theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array ChiCircuit.Src) (bf : ChiCircuit.Builder)
     (h2 : bTr q.2 = bf) (hy : y = (q.1.1.map srcTr).toArray) (hr : root = (q.1.2.map srcTr).toArray)
-    (hwf : Kc3Circuit.WF bf) (hsize : bf.rows.size ≤ Kc3Circuit.buildRows)
+    (hwf : ChiCircuit.WF bf) (hsize : bf.rows.size ≤ ChiCircuit.buildRows)
     (hin : bf.inputs.size = 256 + 257 * PcsCircuit.depth)
-    (hval : ∀ k < 256, Kc3Circuit.Valid bf (y.getD k .zero) ∧ Kc3Circuit.Valid bf (root.getD k .zero))
-    (hsem : ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, Kc3Circuit.Sat v bf → Kc3Circuit.SecretInputs s v bf.inputs →
-      ∀ k < 256, Kc3Circuit.read v (y.getD k .zero) = PcsCircuit.bitOf s.y k ∧
-        Kc3Circuit.read v (root.getD k .zero) = PcsCircuit.bitOf s.root k) :
-    Kc3Circuit.WF (bTr q.2) ∧ (bTr q.2).rows.size ≤ Kc3Circuit.buildRows ∧
+    (hval : ∀ k < 256, ChiCircuit.Valid bf (y.getD k .zero) ∧ ChiCircuit.Valid bf (root.getD k .zero))
+    (hsem : ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v bf → ChiCircuit.SecretInputs s v bf.inputs →
+      ∀ k < 256, ChiCircuit.read v (y.getD k .zero) = PcsCircuit.bitOf s.y k ∧
+        ChiCircuit.read v (root.getD k .zero) = PcsCircuit.bitOf s.root k) :
+    ChiCircuit.WF (bTr q.2) ∧ (bTr q.2).rows.size ≤ ChiCircuit.buildRows ∧
       q.2.inputs.size = 256 + 257 * PcsCircuit.depth ∧
-      (∀ k < 256, Kc3Circuit.Valid (bTr q.2) (srcTr (q.1.1.getD k .zero)) ∧
-        Kc3Circuit.Valid (bTr q.2) (srcTr (q.1.2.getD k .zero))) ∧
-      ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, Kc3Circuit.Sat v (bTr q.2) →
-        Kc3Circuit.SecretInputs s v q.2.inputs → ∀ k < 256,
-          Kc3Circuit.read v (srcTr (q.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
-            Kc3Circuit.read v (srcTr (q.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
+      (∀ k < 256, ChiCircuit.Valid (bTr q.2) (srcTr (q.1.1.getD k .zero)) ∧
+        ChiCircuit.Valid (bTr q.2) (srcTr (q.1.2.getD k .zero))) ∧
+      ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v (bTr q.2) →
+        ChiCircuit.SecretInputs s v q.2.inputs → ∀ k < 256,
+          ChiCircuit.read v (srcTr (q.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
+            ChiCircuit.read v (srcTr (q.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
   subst h2 hy hr
   refine ⟨hwf, hsize, by rw [← hin, bTr_inputs], fun k hk => ?_, fun s hs v hv hsi k hk => ?_⟩
-  · rw [← Kc3Bridge.getD_toArray_map, ← Kc3Bridge.getD_toArray_map]
+  · rw [← ChiBridge.getD_toArray_map, ← ChiBridge.getD_toArray_map]
     exact hval k hk
-  · rw [← Kc3Bridge.getD_toArray_map, ← Kc3Bridge.getD_toArray_map]
+  · rw [← ChiBridge.getD_toArray_map, ← ChiBridge.getD_toArray_map]
     exact hsem s hs v hv (by rw [bTr_inputs]; exact hsi) k hk
 
-/-- **What the builder's rows compute**, through `Kc3Circuit`'s (stated on `qr`'s projections: the kernel
+/-- **What the builder's rows compute**, through `ChiCircuit`'s (stated on `qr`'s projections: the kernel
 must never be asked to unfold a run). -/
-theorem builder_facts : Kc3Circuit.WF (bTr qr.2) ∧ (bTr qr.2).rows.size ≤ Kc3Circuit.buildRows ∧
+theorem builder_facts : ChiCircuit.WF (bTr qr.2) ∧ (bTr qr.2).rows.size ≤ ChiCircuit.buildRows ∧
       qr.2.inputs.size = 256 + 257 * PcsCircuit.depth ∧
-      (∀ k < 256, Kc3Circuit.Valid (bTr qr.2) (srcTr (qr.1.1.getD k .zero)) ∧
-        Kc3Circuit.Valid (bTr qr.2) (srcTr (qr.1.2.getD k .zero))) ∧
-      ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, Kc3Circuit.Sat v (bTr qr.2) →
-        Kc3Circuit.SecretInputs s v qr.2.inputs → ∀ k < 256,
-          Kc3Circuit.read v (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
-            Kc3Circuit.read v (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
-  obtain ⟨y, root, bf, he, hwf, hsize, hin, hval, hsem⟩ := Kc3Circuit.spec_membershipBuild
+      (∀ k < 256, ChiCircuit.Valid (bTr qr.2) (srcTr (qr.1.1.getD k .zero)) ∧
+        ChiCircuit.Valid (bTr qr.2) (srcTr (qr.1.2.getD k .zero))) ∧
+      ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v (bTr qr.2) →
+        ChiCircuit.SecretInputs s v qr.2.inputs → ∀ k < 256,
+          ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
+            ChiCircuit.read v (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
+  obtain ⟨y, root, bf, he, hwf, hsize, hin, hval, hsem⟩ := ChiCircuit.spec_membershipBuild
   have hs := sim_membershipBuilder Builder.new
   rw [bTr_new, ← qr_def] at hs
-  have he' : Kc3Circuit.runBuild Kc3Circuit.membershipBuild Kc3Circuit.Builder.new = ((y, root), bf) := he
+  have he' : ChiCircuit.runBuild ChiCircuit.membershipBuild ChiCircuit.Builder.new = ((y, root), bf) := he
   rw [he'] at hs
   have h2 : bTr qr.2 = bf := hs.2.symm
   have h3 : y = (qr.1.1.map srcTr).toArray := hs.1.1
@@ -223,6 +223,6 @@ theorem packAll_getD : ∀ (ws : List (List Src)) (base J i : ℕ), (∀ bits �
     · subst h0; simp; omega
     · congr 1; omega
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

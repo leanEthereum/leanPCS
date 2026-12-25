@@ -15,7 +15,7 @@ coefficient (`CantorBasis.sum_tablePoly`, `mle_ones`), the coefficient of `X^(2^
 
 open Finset Polynomial
 
-namespace Kc3
+namespace Chi
 
 open QuotientSecurity
 
@@ -85,6 +85,6 @@ theorem sum_cells_eq_zero {m : ℕ} (hm : m ≤ N) (p : F[X]) (hp : p.natDegree 
   rw [← heq, sum_tablePoly B hm, mle_ones, ← coeff_tablePoly_top c, heq]
   exact coeff_eq_zero_of_natDegree_lt (by omega)
 
-end Kc3
+end Chi
 
 end

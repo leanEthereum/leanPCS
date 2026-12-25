@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Sound
-public import Membership.F0.Kc3.Folds
+public import Membership.F0.Chi.Sound
+public import Membership.F0.Chi.Folds
 
 @[expose] public section
 
@@ -13,11 +13,11 @@ public import Membership.F0.Kc3.Folds
 unless it is an anchor.
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge Kc3Wiring Kc3Words LeanVM.Parameters Kc3Fold
+open Spec.Membership ChiBridge ChiWiring ChiWords LeanVM.Parameters ChiFold
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-! ## The order of the rows -/
 
@@ -156,6 +156,6 @@ theorem inputs_lt (r : ℕ) (h : r ∈ qr.2.inputs) : 11 ≤ r ∧ r < qr.2.rows
   rw [bTr_size] at this
   exact this
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

@@ -1,19 +1,19 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.BridgeKeccak
+public import Membership.F0.Chi.BridgeKeccak
 
 @[expose] public section
 
 /-!
 # The membershipT rows: the two builders make the same rows
 
-`sim_membershipBuilder`: from every builder, the statement's `membershipBuilder` and `Kc3Circuit`'s
+`sim_membershipBuilder`: from every builder, the statement's `membershipBuilder` and `ChiCircuit`'s
 `membershipBuild` make the same rows and inputs and return the same wires of `y` and of the root
 (read by `srcTr`).
 -/
 
-namespace Membership.F0.Kc3Bridge
+namespace Membership.F0.ChiBridge
 
 /-! ## The statement's builder, its loops named -/
 
@@ -71,8 +71,8 @@ theorem u8_bit (b : UInt8) (k : ℕ) (hk : k < 8) :
   rcases Nat.mod_two_eq_zero_or_one (b.toNat >>> k) with h | h <;> simp [h]
 
 theorem constantBlock_map (byte : UInt8) :
-    ((Spec.Membership.constantBlock byte).map srcTr).toArray = Kc3Circuit.constantBlock byte := by
-  unfold Spec.Membership.constantBlock Kc3Circuit.constantBlock
+    ((Spec.Membership.constantBlock byte).map srcTr).toArray = ChiCircuit.constantBlock byte := by
+  unfold Spec.Membership.constantBlock ChiCircuit.constantBlock
   congr 1
   rw [List.map_map]
   refine List.map_congr_left fun i _ => ?_
@@ -88,10 +88,10 @@ theorem depth_eq : Spec.Membership.depth = PcsCircuit.depth := rfl
 /-! ## A level, the membershipT rows -/
 
 theorem sim_levelStep (node : List Spec.Membership.Src) :
-    SimR (Q.levelStep node) (Kc3Circuit.level (node.map srcTr).toArray)
+    SimR (Q.levelStep node) (ChiCircuit.level (node.map srcTr).toArray)
       (fun st t => ∃ s', st = .yield s' ∧ t = (s'.map srcTr).toArray) := by
-  unfold Q.levelStep Kc3Circuit.level
-  simp only [Kc3Circuit.Builder.freeBits, bind_assoc, pure_bind]
+  unfold Q.levelStep ChiCircuit.level
+  simp only [ChiCircuit.Builder.freeBits, bind_assoc, pure_bind]
   refine (simS_mapM (List.range 256) _ _ fun _ _ => sim_input).bind fun sib sib' hsib => ?_
   subst hsib
   refine sim_input.bind fun d d' hd => ?_
@@ -122,18 +122,18 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
 
 /-- **The membershipT rows**: the same rows and inputs, the same wires of `y` and of the root. -/
 theorem sim_membershipBuilder :
-    SimR Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild
+    SimR Spec.Membership.membershipBuilder ChiCircuit.membershipBuild
       (fun r r' => r'.1 = (r.1.map srcTr).toArray ∧ r'.2 = (r.2.map srcTr).toArray) := by
   rw [membershipBuilder_eq]
-  unfold Q.membershipBuilder Kc3Circuit.membershipBuild
-  simp only [Kc3Circuit.Builder.freeBits, bind_assoc, pure_bind]
+  unfold Q.membershipBuilder ChiCircuit.membershipBuild
+  simp only [ChiCircuit.Builder.freeBits, bind_assoc, pure_bind]
   refine (simS_mapM (List.range 256) _ _ fun _ _ => sim_input).bind fun x x' hx => ?_
   subst hx
   have hy : ((x ++ Spec.Membership.constantBlock Spec.Membership.yPad).map srcTr).toArray =
-      (x.map srcTr).toArray ++ Kc3Circuit.constantBlock PcsCircuit.yPad := by
+      (x.map srcTr).toArray ++ ChiCircuit.constantBlock PcsCircuit.yPad := by
     rw [List.map_append, ← constantBlock_map, yPad_eq, ← List.append_toArray]
   have hl : ((x ++ Spec.Membership.constantBlock Spec.Membership.leafPad).map srcTr).toArray =
-      (x.map srcTr).toArray ++ Kc3Circuit.constantBlock PcsCircuit.leafPad := by
+      (x.map srcTr).toArray ++ ChiCircuit.constantBlock PcsCircuit.leafPad := by
     rw [List.map_append, ← constantBlock_map, leafPad_eq, ← List.append_toArray]
   rw [← hy, ← hl]
   refine (sim_keccak256Block _).bind fun y y' hy' => ?_
@@ -146,6 +146,6 @@ theorem sim_membershipBuilder :
       subst hst
       exact sim_levelStep s).bind fun root root' hr => SimR.pure ⟨rfl, hr⟩
 
-end Membership.F0.Kc3Bridge
+end Membership.F0.ChiBridge
 
 end

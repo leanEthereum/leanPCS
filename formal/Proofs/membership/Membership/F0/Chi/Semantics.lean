@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Defs
+public import Membership.F0.Chi.Defs
 
 @[expose] public section
 
@@ -23,7 +23,7 @@ output in `X, Y, C`, every other row from `11` on reads constants or rows from `
 gadgets, their constant folding included.
 -/
 
-namespace Membership.F0.Kc3Circuit
+namespace Membership.F0.ChiCircuit
 
 open Builder
 
@@ -33,10 +33,6 @@ theorem getD_push {α : Type} (a : Array α) (x d : α) (r : Nat) :
     (a.push x).getD r d = if r < a.size then a.getD r d else if r = a.size then x else d := by
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split <;> split <;> simp_all
-
-/-- `getD` of `l.toArray` is that of `l`. -/
-theorem toArray_getD {α : Type} (l : List α) (d : α) (k : Nat) : l.toArray.getD k d = l.getD k d := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
 
 /-- `getD` in range of `l.toArray` is `l[k]`. -/
 theorem toArray_getD_of_lt {α : Type} (l : List α) (d : α) (k : Nat) (h : k < l.length) :
@@ -454,6 +450,6 @@ theorem spec_freeBits_list {β : Type} (l : List β) (b : Builder) (hb : WF b) :
     · rw [h5]
       simp [addInput_size, List.range_succ_eq_map, Nat.add_assoc, Nat.add_comm 1]
 
-end Membership.F0.Kc3Circuit
+end Membership.F0.ChiCircuit
 
 end

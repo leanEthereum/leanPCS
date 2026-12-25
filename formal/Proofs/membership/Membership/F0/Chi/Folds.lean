@@ -15,7 +15,7 @@ itself reads only itself (`g r v = v[r]`), every row of the list ends holding it
 array, a row reading itself its first value. `foldl_setPairs`: setting distinct positions to given values.
 -/
 
-namespace Membership.F0.Kc3Fold
+namespace Membership.F0.ChiFold
 
 variable {α : Type*}
 
@@ -95,6 +95,6 @@ theorem foldl_setPairs (d : α) : ∀ (l : List (ℕ × α)) (v : Array α), (l.
     · rw [foldl_setPairs_out d l _ _ hn.1, getD_set_eq _ _ _ _ hs]
     · exact foldl_setPairs d l _ hn.2 p hpl (by simpa [Array.set!] using hs)
 
-end Membership.F0.Kc3Fold
+end Membership.F0.ChiFold
 
 end

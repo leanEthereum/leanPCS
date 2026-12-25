@@ -4,6 +4,7 @@ module
 public import KeccakVmProofs.KeccakVm.Instance
 public import Spec.KeccakVm.Tables
 import CompPoly.Multivariate.Eval
+import Base.Facts
 
 /-!
 # The Spec's tables are the instance's
@@ -238,9 +239,8 @@ theorem getD_rowE (n : ℕ) (R : ℕ → K) (i : ℕ) : (rowE n R).getD i 0 = if
   · simp [List.getD_eq_getElem?_getD, h]
   · simp [List.getD_eq_getElem?_getD, h]
 
-theorem foldl_mul_eq (r : ℕ → E) : ∀ (m : List ℕ) (c : E), m.foldl (fun x i ↦ x * r i) c = c * (m.map r).prod
-  | [], c => by simp
-  | i :: m, c => by rw [List.foldl_cons, foldl_mul_eq r m, List.map_cons, List.prod_cons, mul_assoc]
+theorem foldl_mul_eq (r : ℕ → E) (m : List ℕ) (c : E) : m.foldl (fun x i ↦ x * r i) c = c * (m.map r).prod :=
+  Base.foldl_mul_eq r m c
 
 theorem prod_ofK (R : ℕ → K) : ∀ m : List ℕ, (m.map fun i ↦ ofK (R i)).prod = ofK (monoVal R m)
   | [] => by simp [monoVal]

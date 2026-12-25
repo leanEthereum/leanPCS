@@ -22,11 +22,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
 /-! ## One block written -/
 
-theorem getD_set! (a : Array K) (i p : ℕ) (v : K) :
-    (a.set! i v).getD p 0 = if i = p ∧ i < a.size then v else a.getD p 0 := by
-  simp only [Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
-  split_ifs with h1 h2 h2 <;> first | (simp_all; done) | omega
-
 /-- Words written from index `k` at `off + j`. -/
 def writeFrom (off : ℕ) : List K → ℕ → Array K → Array K
   | [], _, a => a

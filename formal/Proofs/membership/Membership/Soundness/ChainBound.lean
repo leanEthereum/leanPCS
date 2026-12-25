@@ -142,9 +142,10 @@ theorem chain_born_order {xℓ : Bytes} {ws ts us : List E} {d0 dα ds dt dr : D
     (br : Born T (stateOf dt ++ [LeanPcs.keccakTag]) dr kr) : k0 < kα ∧ kα < ks ∧ ks < kt ∧ kt < kr := by
   have l32 : ∀ (d : Digest320) (xs : List E), 32 ≤ (stateOf d ++ pend xs).length :=
     fun d xs ↦ by rw [length_msg]; omega
-  exact ⟨born_before hf b0 bα (l32 _ _) (take_msg _ _), born_before hf bα bs (l32 _ _) (take_msg _ _),
-    born_before hf bs bt (l32 _ _) (take_msg _ _),
-    born_before hf bt br (length_stateOf dt).ge (List.take_of_length_le (length_stateOf dt).le)⟩
+  exact ⟨born_before hf allBad_of_state b0 bα (l32 _ _) (take_msg _ _),
+    born_before hf allBad_of_state bα bs (l32 _ _) (take_msg _ _),
+    born_before hf allBad_of_state bs bt (l32 _ _) (take_msg _ _),
+    born_before hf allBad_of_state bt br (length_stateOf dt).ge (List.take_of_length_le (length_stateOf dt).le)⟩
 
 /-- A message born at `k` with an answer in the chain's bad set at the evaluations before it is a
 bad answer: none on a transcript with no bad answer. -/
@@ -161,7 +162,7 @@ theorem ctxA_born {xℓ : Bytes} {d0 : Digest320} {k0 j : ℕ}
     (hrW : rootAt (stateOf d0 ++ pend ws) = some rW) :
     ctxA (LeanPcs.pcsEvaluations (T.take j)) (stateOf d0 ++ pend ws) =
       some ⟨stOfLabel xℓ, rW, 0, rW, 0, []⟩ := by
-  simp only [ctxA, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf b0 h0, hrW,
+  simp only [ctxA, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_keccak b0 h0, hrW,
     List.dropLast_concat]
   rfl
 
@@ -174,8 +175,8 @@ theorem ctxS_born {xℓ : Bytes} {d0 dα : Digest320} {k0 kα j : ℕ} {ws ts : 
     (hrT : rootAt (stateOf dα ++ pend ts) = some rT) :
     ctxS (LeanPcs.pcsEvaluations (T.take j)) (stateOf dα ++ pend ts) =
       some ⟨stOfLabel xℓ, rW, chalOf dα, rT, 0, []⟩ := by
-  simp only [ctxS, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf bα hα,
-    take_msg_tagged, prevOf_eq hf b0 h0, List.dropLast_concat, hrW, hrT]
+  simp only [ctxS, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_keccak bα hα,
+    take_msg_tagged, prevOf_eq hf allBad_of_keccak b0 h0, List.dropLast_concat, hrW, hrT]
   rfl
 
 /-- **`t`'s context**, after the label's, `α`'s and `s`'s messages are born: the statement, the
@@ -189,8 +190,9 @@ theorem ctxT_born {xℓ : Bytes} {d0 dα ds : Digest320} {k0 kα ks j : ℕ} {ws
     ctxT (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ pend us) =
       some ⟨stOfLabel xℓ, rW, chalOf dα, rT, chalOf ds,
         streamOf (stateOf d0 ++ pend ws) (stateOf dα ++ pend ts) (stateOf ds ++ pend us)⟩ := by
-  simp only [ctxT, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf bs hs,
-    take_msg_tagged, prevOf_eq hf bα hα, prevOf_eq hf b0 h0, List.dropLast_concat, hrW, hrT]
+  simp only [ctxT, Option.bind_eq_bind, Option.bind_some, take_msg, prevOf_eq hf allBad_of_keccak bs hs,
+    take_msg_tagged, prevOf_eq hf allBad_of_keccak bα hα, prevOf_eq hf allBad_of_keccak b0 h0,
+    List.dropLast_concat, hrW, hrT]
   rfl
 
 /-- **`r`'s context** is `t`'s, after `t`'s message is born. -/
@@ -198,7 +200,7 @@ theorem ctxR_born {ds dt : Digest320} {kt j : ℕ} {us : List E}
     (bt : Born T (stateOf ds ++ pend us ++ [LeanPcs.keccakTag]) dt kt) (ht : kt < j) :
     ctxR (LeanPcs.pcsEvaluations (T.take j)) (stateOf dt) =
       ctxT (LeanPcs.pcsEvaluations (T.take j)) (stateOf ds ++ pend us) := by
-  simp only [ctxR, List.take_of_length_le (length_stateOf dt).le, prevOf_eq hf bt ht,
+  simp only [ctxR, List.take_of_length_le (length_stateOf dt).le, prevOf_eq hf allBad_of_keccak bt ht,
     List.dropLast_concat, Option.bind_eq_bind, Option.bind_some]
 
 end Ctx

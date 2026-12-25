@@ -22,8 +22,8 @@ message `m`, given the evaluations `H` before it, is bad when
 * `stateBad`, `PcsUse.keccakBad`: a state used before it was drawn, a Keccak-256 collision.
 
 **`card_rBad_le`**: at most `2^157 + (2 |H| + 1) · 2^64` answers, given that the degenerate `α`s are at most `2^26`
-at every π1 setup commitment. Then the births of a transcript off the bad answers (`born_before`, `prevOf_eq`),
-generic in a bad set holding `stateBad` and `keccakBad`.
+at every π1 setup commitment. A transcript's births off the bad answers are `PcsUse.Chain`'s (`born_before`,
+`prevOf_eq`), as `rBad` holds `stateBad` and `keccakBad`.
 -/
 
 @[expose] public section
@@ -165,79 +165,6 @@ theorem card_rBad_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.cir
     (add_le_add (card_alphaB_le d program hA H m) h2)
   refine h1.trans ?_
   nlinarith
-
-/-! ## Births off a bad set holding the collisions -/
-
-section Born
-
-variable {Bad : BadSet} (hS : ∀ H m e, stateBad H m e → Bad H m e) (hK : ∀ H m e, PcsUse.keccakBad H m e → Bad H m e)
-variable {T : PermutationTranscript} (hf : ¬ FreshBad Bad T)
-include hf
-
-/-- A message with an answer was born at some step. -/
-theorem born_of_answer {m : Bytes} {e : Digest320} (h : answersOf T m = some e) : ∃ k, Born T m e k := by
-  obtain ⟨k, hk, h0, h1⟩ := PcsUse.exists_birth_nil (by rw [h]; simp : answersOf T m ≠ none)
-  obtain ⟨e', he'⟩ := Option.ne_none_iff_exists'.mp h1
-  have := (PcsUse.answersOf_take_end hf he').symm.trans h
-  cases this
-  exact ⟨k, hk, h0, he'⟩
-
-theorem Born.answer {m : Bytes} {e : Digest320} {k : ℕ} (hb : Born T m e k) : answersOf T m = some e :=
-  PcsUse.answersOf_take_end hf hb.after
-
-theorem Born.mem {m : Bytes} {e : Digest320} {k : ℕ} (hb : Born T m e k) {j : ℕ} (hj : k < j) :
-    (m, e) ∈ LeanPcs.pcsEvaluations (T.take j) :=
-  PcsUse.lookupEval_mem (PcsUse.answersOf_take_le hf hb.after j hj)
-
-/-- **A bad answer at a birth is a bad answer of the transcript.** -/
-theorem not_bad_of_born {m : Bytes} {e : Digest320} {k : ℕ} (hb : Born T m e k) :
-    ¬ Bad (LeanPcs.pcsEvaluations (T.take k)) m e :=
-  fun hB ↦ hf ⟨k, hb.lt, m, e, hb.after, Or.inl ⟨hb.before, hB⟩⟩
-
-include hS in
-/-- **A chain message is born after the message whose state it starts with.** -/
-theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
-    (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp) (hn : Born T (xn ++ [LeanPcs.keccakTag]) dn kn)
-    (hxn : 32 ≤ xn.length) (hs : xn.take 32 = stateOf dp) : kp < kn := by
-  by_contra hle
-  push Not at hle
-  apply not_bad_of_born hf hp
-  refine hS _ _ _ ?_
-  have htake : (xn ++ [LeanPcs.keccakTag]).take 32 = stateOf dp := by
-    rw [List.take_append_of_le_length hxn, hs]
-  rcases Nat.lt_or_eq_of_le hle with hlt | heq
-  · exact Or.inl ⟨_, Born.mem hf hn hlt, htake⟩
-  · subst heq
-    have e := PcsUse.eq_of_born_same hp.lt hn.before (by rw [hn.after]; simp) hp.before (by rw [hp.after]; simp)
-    exact Or.inr (e ▸ htake)
-
-include hK in
-/-- **The message a state finds** is the one whose answer it is. -/
-theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Born T (xp ++ [LeanPcs.keccakTag]) dp kp)
-    {j : ℕ} (hj : kp < j) :
-    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.keccakTag], dp) := by
-  have hmem := Born.mem hf hp hj
-  have hfk : ¬ FreshBad PcsUse.keccakBad T := fun h ↦ hf (PcsUse.Chain.freshBad_mono (fun _ _ _ h' ↦ hK _ _ _ h') h)
-  unfold prevOf
-  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.keccakTag && stateOf p.2 == stateOf dp)
-    (LeanPcs.pcsEvaluations (T.take j)) with _ | q
-  · rw [List.find?_eq_none] at hq
-    exact (hq _ hmem (by simp)).elim
-  · have hP := List.find?_some hq
-    have hqm := List.mem_of_find?_eq_some hq
-    simp only [Bool.and_eq_true, beq_iff_eq] at hP
-    have hqT : answersOf T q.1 = some q.2 :=
-      PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (PcsUse.Chain.freshBad_of_take h)) hqm)
-    have h1 : q.1 = xp ++ [LeanPcs.keccakTag] :=
-      PcsUse.keccak_inj hfk (PcsUse.lookupEval_mem hqT) (PcsUse.lookupEval_mem (Born.answer hf hp))
-        hP.1 (by simp [PcsUse.IsKeccakMsg]) (KeccakHash.digestBytes_injective hP.2)
-    have h2 : q.2 = dp := by
-      have := hqT.symm.trans (h1 ▸ Born.answer hf hp)
-      exact Option.some.inj this
-    rw [hq]
-    exact congrArg some (Prod.ext h1 h2)
-
-end Born
 
 end Recursion.Complete
 

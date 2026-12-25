@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Bus.Shapes
+import Base.Facts
 
 /-!
 # The rows of `XOR`, `MUL` and `SET`
@@ -28,10 +29,6 @@ structure RowBus (program : Program) (i : ℕ) (pc fp bc : K) (next : K × K) (t
 
 theorem E_eta (v : E) : (⟨v.c0, v.c1, v.c2⟩ : E) = v := rfl
 
-/-- `getD` of a list's array is `getD` of the list. -/
-theorem toArray_getD (l : List K) (c : ℕ) : l.toArray.getD c 0 = l.getD c 0 := by
-  simp [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
-
 /-- Two lists padded alike: equal entries below sixteen. -/
 theorem pad16_congr {u v : List E} (h : ∀ s < 16, u.getD s 0 = v.getD s 0) : pad16 u = pad16 v := by
   unfold pad16
@@ -52,7 +49,7 @@ theorem readWords_det {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {ad
 
 /-- The simp set evaluating a table's polynomials at an explicit row. -/
 macro "bus_eval" : tactic => `(tactic| simp only [rawSide, ce, ↓reduceIte, List.map_cons, List.map_nil, eval_stS,
-  eval_mtS, spEval_vr, spEval_pr, toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, kc_one, kc_two,
+  eval_mtS, spEval_vr, spEval_pr, Base.toArray_getD, List.getD_cons_zero, List.getD_cons_succ, kc_zero, kc_one, kc_two,
   one_mul, memPush, memPull, List.zip_cons_cons, List.zip_nil_right, spEval_nil, ofK_zero, arithResult,
   KeccakVmProofs.Tables.spEval_cons, KeccakVmProofs.Tables.monoVal, List.prod_cons, List.prod_nil, mul_one,
   add_zero, E_eta, Nat.reduceBEq, Bool.false_eq_true, List.cons.injEq, true_and, and_true])

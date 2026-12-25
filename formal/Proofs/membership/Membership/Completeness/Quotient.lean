@@ -203,8 +203,8 @@ theorem consistent_gen {K' E' : Type} [Field K'] [DecidableEq K'] [Field E'] [Al
     (hB : R.B₀ = X * h)
     (hQ : Membership.F1.mapE (Membership.F1.vT' P) * Q =
       h * (Membership.F1.DuPoly I α * Membership.F1.DvPoly I α) + Membership.F1.restPoly Y3 I st g α) :
-    Membership.F1.Consistent5 Y3 I st g R α := by
-  unfold Membership.F1.Consistent5 Membership.F1.identity5 Membership.F1.qPoly Membership.F1.xhPoly
+    Membership.F1.Consistent Y3 I st g R α := by
+  unfold Membership.F1.Consistent Membership.F1.identity Membership.F1.qPoly Membership.F1.xhPoly
     Membership.F1.zeta
   rw [hA, hB, hB1]
   linear_combination X * hQ + CharTwo.add_self_eq_zero (X * (C b * Membership.F1.mapE (Membership.F1.vT' P) *

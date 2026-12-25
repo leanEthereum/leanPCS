@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Kc3.Rows
+public import Membership.F0.Chi.Rows
 
 @[expose] public section
 
@@ -15,17 +15,17 @@ row. Here it is **proved** of `membershipT 22` from the structure of its rows an
 
 * every row reads only rows below `S + 504` (`S` the built rows, then `504` packing rows), so never a random row
   (`closedRow_reads`);
-* σ is the cyclic successor in each slot's list of cells and fixes a free cell (`Kc3Wiring`), so a cell `c` with
+* σ is the cyclic successor in each slot's list of cells and fixes a free cell (`ChiWiring`), so a cell `c` with
   `σ c ≠ c` is on its slot's cycle, which holds: for the slot of the constant `0`, `1` or `3`, the `Y` cell of anchor
   `8`, `9` or `10` (`(0, 0, 0)`, `(0, 1, 1)`, `(0, 3, 3)`); for the slot of a row `r'`, its `V` cell `4 r' + 3`, and
   `r'` is read by some cell, so it is no random row.
 -/
 
-namespace Membership.F0.Kc3Closed
+namespace Membership.F0.ChiClosed
 
-open Spec.Membership Kc3Bridge Kc3Wiring
+open Spec.Membership ChiBridge ChiWiring
 
-attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membershipBuild membershipT
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-- A source reads no row at or above `B`. -/
 def RowBelow (B : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → r' < B
@@ -242,6 +242,6 @@ theorem anchor_y (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
   rw [e]
   interval_cases k <;> rfl
 
-end Membership.F0.Kc3Closed
+end Membership.F0.ChiClosed
 
 end

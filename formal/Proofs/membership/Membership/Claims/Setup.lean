@@ -12,7 +12,7 @@ import Base.Facts
 /-!
 # The deployed half domain's fixed polynomials, as the verifier evaluates them
 
-On `P = Params.ofCantor5 cB 22 _ wiring` (`R' = span(β₁ … β₂₂)`, `T' = span(β₀ … β₂₂)`, `γ = β₂₃`), for any wiring
+On `P = Params.ofCantor cB 22 _ wiring` (`R' = span(β₁ … β₂₂)`, `T' = span(β₀ … β₂₂)`, `γ = β₂₃`), for any wiring
 whose pin `k` is row `k`:
 
 * `chain_getD`: the verifier's digits `chain s n` are `w_k(s) = S^k(s)`;
@@ -64,23 +64,6 @@ theorem map_tablePoly {m : ℕ} (cK : (Fin m → Bool) → K) :
   simp only [tablePoly, Polynomial.map_sum, Polynomial.map_mul, Polynomial.map_C, Polynomial.map_prod, apply_ite,
     Polynomial.map_one, map_digitPoly]
 
-/-- A left fold multiplying by `f k` is `a` times the product of `f` over the list. -/
-theorem foldl_mul_eq_prod {M : Type*} [CommMonoid M] (f : ℕ → M) (a : M) :
-    ∀ l : List ℕ, l.foldl (fun acc k => acc * f k) a = a * (l.map f).prod
-  | [] => by simp
-  | k :: l => by rw [List.foldl_cons, foldl_mul_eq_prod f _ l, List.map_cons, List.prod_cons, mul_assoc]
-
-/-- A left fold adding `f k` is `a` plus the sum of `f` over the list. -/
-theorem foldl_add_eq_sum {M : Type*} [AddCommMonoid M] (f : ℕ → M) (a : M) :
-    ∀ l : List ℕ, l.foldl (fun acc k => acc + f k) a = a + (l.map f).sum
-  | [] => by simp
-  | k :: l => by rw [List.foldl_cons, foldl_add_eq_sum f _ l, List.map_cons, List.sum_cons, add_assoc]
-
-/-- Entry `k < n` of `(List.range n).map f` is `f k`. -/
-theorem getD_map_range {α : Type*} (f : ℕ → α) (d : α) {n k : ℕ} (hk : k < n) :
-    ((List.range n).map f).getD k d = f k := by
-  rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range]
-
 /-- `ofK` commutes with inversion. -/
 theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K E) a
 
@@ -88,8 +71,8 @@ theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K 
 
 variable (wiring : Wiring R')
 
-/-- **The deployed half domain** with the wiring `wiring`: F1's `Params.ofCantor5` on the statement's basis. -/
-noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
+/-- **The deployed half domain** with the wiring `wiring`: F1's `Params.ofCantor` on the statement's basis. -/
+noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor cB 22 (by decide) wiring
 
 theorem params_R' : (params wiring).R' = R' := rfl
 
@@ -219,7 +202,7 @@ theorem vRows1_eval (s : E) :
   rw [hprod, hmap]
   unfold rowsNextAt
   simp only
-  rw [foldl_add_eq_sum, ← List.sum_toFinset _ (List.nodup_range), List.toFinset_range,
+  rw [Base.foldl_add_eq, ← List.sum_toFinset _ (List.nodup_range), List.toFinset_range,
     sum_range_succ' (fun k => ofK ((rowsVanishing 23).getD k 0) * QuotientSecurity.sq^[k] (s + 1)) 22,
     sum_range_succ' (fun e => ofK ((rowsVanishing 23).getD e 0) * (chain s 24).getD e 0) 22]
   · have hw : ∀ k ∈ range 22, ofK ((rowsVanishing 23).getD (k + 1) 0) * QuotientSecurity.sq^[k + 1] (s + 1) =
@@ -242,7 +225,7 @@ theorem gamma1_eq : gamma1 (2 ^ 23) = (params wiring).γ + 1 := by
 /-- The `k`-th pin point is `point (2k + 1)`. -/
 theorem pinPoints_getD {k : ℕ} (hk : k < 11) : pinPoints.getD k 0 = point (2 * k + 1) := by
   unfold pinPoints
-  rw [getD_map_range _ _ (by exact hk)]
+  rw [Base.getD_map_range _ _ (by exact hk)]
 
 variable {wiring}
 
@@ -305,7 +288,7 @@ theorem ofK_pinWeights {k : ℕ} (hk : k < 11) :
     ofK (pinWeights.getD k 0) =
       (∏ j ∈ (range 11).erase k, (ofK (pinPoints.getD k 0) + ofK (pinPoints.getD j 0)))⁻¹ := by
   unfold pinWeights
-  rw [getD_map_range _ _ (by exact hk), ofK_inv]
+  rw [Base.getD_map_range _ _ (by exact hk), ofK_inv]
   congr 1
   have hstep : ∀ l : List ℕ, ∀ a : K, l.foldl (fun acc j ↦ if j = k then acc else
       acc * (pinPoints.getD k 0 + pinPoints.getD j 0)) a =
@@ -314,7 +297,7 @@ theorem ofK_pinWeights {k : ℕ} (hk : k < 11) :
     induction l with
     | nil => intro; rfl
     | cons j l ih => intro a; simp only [List.foldl_cons]; rw [ih]; split_ifs <;> simp
-  rw [show publicRows = 11 from rfl, hstep, foldl_mul_eq_prod, one_mul, ← List.prod_toFinset _ (List.nodup_range),
+  rw [show publicRows = 11 from rfl, hstep, Base.foldl_mul_eq, one_mul, ← List.prod_toFinset _ (List.nodup_range),
     List.toFinset_range, Base.ofK_prod, ← Finset.prod_erase _ (a := k) (by simp)]
   refine prod_congr rfl fun j hj => ?_
   rw [ite_eq_right_iff.mpr (fun h => absurd h (Finset.ne_of_mem_erase hj)), ofK_add]
@@ -369,11 +352,11 @@ theorem pinnedAt_eq (words : List K) (s x : E) :
       rw [h j List.mem_cons_self a]
       exact ih _ fun k hk => h k (List.mem_cons_of_mem _ hk)
   have hprod : (List.range 11).foldl (fun acc k => acc * (s + ofK (pinPoints.getD k 0))⁻¹) 1 = (nodE s)⁻¹ := by
-    rw [foldl_mul_eq_prod, one_mul, nodE, ← prod_inv_distrib, ← List.prod_toFinset _ (List.nodup_range),
+    rw [Base.foldl_mul_eq, one_mul, nodE, ← prod_inv_distrib, ← List.prod_toFinset _ (List.nodup_range),
       List.toFinset_range, ← Fin.prod_univ_eq_prod_range (fun k => (s + ofK (pinPoints.getD k 0))⁻¹) 11]
   unfold pinnedAt
   simp only
-  rw [show publicRows = 11 from rfl, hcongr _ _ hstep, hprod, foldl_add_eq_sum,
+  rw [show publicRows = 11 from rfl, hcongr _ _ hstep, hprod, Base.foldl_add_eq,
     ← List.sum_toFinset _ (List.nodup_range), List.toFinset_range, ← Fin.sum_univ_eq_sum_range
       (fun k => ofK (pinWeights.getD k 0 * anchorValues words k) * (s + ofK (pinPoints.getD k 0))⁻¹) 11]
   rfl

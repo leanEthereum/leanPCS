@@ -29,6 +29,7 @@ open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
+open PcsUse.Chain (born_of_answer born_before prevOf_eq not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
@@ -146,12 +147,12 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     rcases Nat.lt_or_ge k Tc.length with hk | hk
     · exact inside kγ bt hk (by omega)
     have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.keccakTag]) dγ kg := bγ
-    have o1 : ka < kg := born_before hS' hf bα bγ' (by simp [length_stateOf])
+    have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
-    have o2 : kg < k := born_before hS' hf bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
-    have hp := prevOf_eq hK' hf bγ' o2
+    have o2 : kg < k := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
+    have hp := prevOf_eq hf hK' bγ' o2
     rw [← take_state_tagged (stateOf dγ) seg (length_stateOf dγ)] at hp
-    have hq := prevOf_eq hK' hf bα (o1.trans o2)
+    have hq := prevOf_eq hf hK' bα (o1.trans o2)
     have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hq
@@ -167,17 +168,17 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     rcases Nat.lt_or_ge k Tc.length with hk | hk
     · exact inside kt bx hk (by omega)
     have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.keccakTag]) dγ kg := bγ
-    have o1 : ka < kg := born_before hS' hf bα bγ' (by simp [length_stateOf])
+    have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
-    have o2 : kg < k3 := born_before hS' hf bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
-    have o3 : k3 < k := born_before hS' hf bt bx (by simp [length_stateOf]) (List.take_left' (length_stateOf dt))
-    have hp := prevOf_eq hK' hf bt o3
+    have o2 : kg < k3 := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
+    have o3 : k3 < k := born_before hf hS' bt bx (by simp [length_stateOf]) (List.take_left' (length_stateOf dt))
+    have hp := prevOf_eq hf hK' bt o3
     rw [← take_state_tagged (stateOf dt) seg2 (length_stateOf dt)] at hp
-    have hq := prevOf_eq hK' hf bγ' (o2.trans o3)
+    have hq := prevOf_eq hf hK' bγ' (o2.trans o3)
     have hpt : (stateOf dγ ++ seg ++ [LeanPcs.keccakTag]).take 32 = stateOf dγ :=
       take_state_tagged (stateOf dγ) seg (length_stateOf dγ)
     rw [← hpt] at hq
-    have hs := prevOf_eq hK' hf bα ((o1.trans o2).trans o3)
+    have hs := prevOf_eq hf hK' bα ((o1.trans o2).trans o3)
     have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hs

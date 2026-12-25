@@ -31,6 +31,7 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
+open PcsUse.Opening (openingGame openingGame_le)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 open LeanVM.Prover (grindTries)
 
@@ -275,7 +276,7 @@ def restW (x : BW) (wc : LeanPcs.Prover.Committed ⟨deployedIndex.vars + 2, Fra
 
 /-- **The guarded experiment as a game with `W`'s opening.** -/
 theorem expG_eqW (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ (preW adversary) wordsW midW
+    expG adversary = openingGame (fun _ ↦ ⟨deployedIndex.vars + 2, Frame.logInvRate⟩) (preW adversary) wordsW midW
       (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW := by
   unfold expG openingGame preW midW restW proveOf proveAll commitS proveS
   simp only [bind_assoc]
@@ -325,7 +326,7 @@ def restI (index : Index) (b : LeanPcs.Commitment × Security.Membership.Complet
 
 /-- **The guarded experiment as a game with the index's opening.** -/
 theorem expG_eqI (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame ⟨deployedIndex.vars, Frame.logInvRate⟩ (preI adversary)
+    expG adversary = openingGame (fun _ ↦ ⟨deployedIndex.vars, Frame.logInvRate⟩) (preI adversary)
       (fun _ ↦ toWords deployedIndex.vars deployedIndex.table) (midI deployedIndex) (fun b ↦ failOut b.2 .commit)
       (fun b _ ↦ failOut b.2 .iProve) (restI deployedIndex) := by
   unfold expG openingGame preI midI restI proveOf proveAll commitS proveS
@@ -383,7 +384,7 @@ def restT (index : Index) (x : PreT index) (tc : LeanPcs.Prover.Committed ⟨ind
 
 /-- **The guarded experiment as a game with `T`'s opening.** -/
 theorem expG_eqT (adversary : Security.Membership.CompletenessAdversary) :
-    expG adversary = openingGame ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ (preT deployedIndex adversary)
+    expG adversary = openingGame (fun _ ↦ ⟨deployedIndex.vars + 4, Frame.logInvRate⟩) (preT deployedIndex adversary)
       (fun x ↦ toWords (deployedIndex.vars + 4) (tTable deployedIndex.vars x.a.2.1 (tMaskOf deployedIndex x.a.2.2)))
       (midT deployedIndex) (fun x ↦ failOut x.b.2 .commit) (fun x _ ↦ failOut x.b.2 .tProve) (restT deployedIndex) := by
   unfold expG openingGame preT midT restT proveOf proveAll commitS proveS
@@ -435,9 +436,9 @@ theorem Pr_wProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ (preW adversary) wordsW midW
-    (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW validW (fun o ↦ o.fail = some .wProve)
-    (fun x ↦ x.1.2.statement.wellFormed = true) ?_ ?_
+  refine (openingGame_le (fun _ ↦ ⟨deployedIndex.vars + 2, Frame.logInvRate⟩) (preW adversary) wordsW midW
+    (fun x ↦ failOut x.1.2 .commit) (fun x _ ↦ failOut x.1.2 .wProve) restW (fun o ↦ o.fail = some .wProve)
+    (fun x ↦ x.1.2.statement.wellFormed = true) (fun _ _ ↦ validW) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun x c ↦ ?_) (fun x c p o ↦ ?_) cpre cmid
     (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preW
@@ -488,10 +489,10 @@ theorem Pr_iProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le ⟨deployedIndex.vars, Frame.logInvRate⟩ (preI adversary)
+  refine (openingGame_le (fun _ ↦ ⟨deployedIndex.vars, Frame.logInvRate⟩) (preI adversary)
     (fun _ ↦ toWords deployedIndex.vars deployedIndex.table) (midI deployedIndex) (fun b ↦ failOut b.2 .commit)
-    (fun b _ ↦ failOut b.2 .iProve) (restI deployedIndex) validI (fun o ↦ o.fail = some .iProve)
-    (fun b ↦ b.2.statement.wellFormed = true) ?_ ?_
+    (fun b _ ↦ failOut b.2 .iProve) (restI deployedIndex) (fun o ↦ o.fail = some .iProve)
+    (fun b ↦ b.2.statement.wellFormed = true) (fun _ _ ↦ validI) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun b c ↦ ?_) (fun b c p o ↦ ?_) cpre cmid
     (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preI
@@ -542,10 +543,10 @@ theorem Pr_tProve_le :
     have := honestCalls_le
     unfold proverCalls at this
     omega
-  refine (openingGame_le ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ (preT deployedIndex adversary)
+  refine (openingGame_le (fun _ ↦ ⟨deployedIndex.vars + 4, Frame.logInvRate⟩) (preT deployedIndex adversary)
     (fun x ↦ toWords (deployedIndex.vars + 4) (tTable deployedIndex.vars x.a.2.1 (tMaskOf deployedIndex x.a.2.2)))
-    (midT deployedIndex) (fun x ↦ failOut x.b.2 .commit) (fun x _ ↦ failOut x.b.2 .tProve) (restT deployedIndex) validT
-    (fun o ↦ o.fail = some .tProve) (fun x ↦ freshChain x.a.1) ?_ ?_
+    (midT deployedIndex) (fun x ↦ failOut x.b.2 .commit) (fun x _ ↦ failOut x.b.2 .tProve) (restT deployedIndex)
+    (fun o ↦ o.fail = some .tProve) (fun x ↦ freshChain x.a.1) (fun _ _ ↦ validT) ?_ ?_
     (fun _ ↦ failOut_ne (by decide)) (fun x c ↦ ?_) (fun x c p o ↦ ?_) cpre cmid
     (lt_two_pow_250 hQs calls)).trans (bound_mono calls)
   · unfold preT

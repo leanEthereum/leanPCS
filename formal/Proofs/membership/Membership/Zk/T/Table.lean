@@ -192,7 +192,7 @@ def tDecode (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K
   else μ (bitsOf 5 (L / 2)) (bitsOf 20 (c * 16384 + k))
 
 /-- Decoding a free word's position. -/
-theorem tDecode_free (W1 μ) (g X F : ℕ) (_hg : g < 32) (hX : X < 1048576) (hF : F < 4)
+theorem tDecode_free (W1 μ) (g X F : ℕ) (hX : X < 1048576) (hF : F < 4)
     (hon : X % 16384 < maskedInChunk tKernel g (X / 16384)) :
     tDecode W1 μ ((2 * g + 1) * 4194304 + X / 16384 * 65536 +
         (F * maskedInChunk tKernel ((2 * g + 1) / 2) (X / 16384) + X % 16384)) =
@@ -236,7 +236,7 @@ theorem tDecode_free (W1 μ) (g X F : ℕ) (_hg : g < 32) (hX : X < 1048576) (hF
   · omega
 
 /-- Decoding a `κ`-mask's position. -/
-theorem tDecode_mu (W1 μ) (g X : ℕ) (_hg : g < 32) (hX : X < 1048576) :
+theorem tDecode_mu (W1 μ) (g X : ℕ) (hX : X < 1048576) :
     tDecode W1 μ (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) =
       μ (bitsOf 5 g) (bitsOf 20 X) := by
   have e1 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) / 4194304 = 2 * g := by omega
@@ -278,7 +278,7 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
         norm_num at hg hX ⊢; omega
       rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hlt,
         Option.getD_some, Vector.getElem_ofFn]
-      rw [tDecode_free W1 μ _ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega) hF
+      rw [tDecode_free W1 μ _ _ _ (by norm_num at hX; omega) hF
         (by have := hon'.2; rwa [show (2 * bitsToNat v + 1) / 2 = bitsToNat v by omega] at this),
         bitsOf_bitsToNat, bitsOf_bitsToNat]
       cases f₀ <;> cases f₁ <;> rfl
@@ -299,7 +299,7 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
         norm_num at hg hX ⊢; omega
       rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hlt,
         Option.getD_some, Vector.getElem_ofFn]
-      rw [tDecode_mu W1 μ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega),
+      rw [tDecode_mu W1 μ _ _ (by norm_num at hX; omega),
         bitsOf_bitsToNat, bitsOf_bitsToNat]
     · simp only [hon, Bool.false_eq_true, ↓reduceIte]
       by_contra hne

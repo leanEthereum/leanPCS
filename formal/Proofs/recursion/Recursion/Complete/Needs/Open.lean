@@ -1,16 +1,16 @@
 module
 
 public import Recursion.Complete.Needs.Cost
-public import Recursion.Complete.Needs.OpenGame
+public import PcsUse.Opening
 
 /-!
 # π2's openings refused
 
 The staged experiment is, three ways, a game with one honest opening whose shape the run chooses
-(`Recursion.Complete.openingGameD`): `W`'s (`expN_eq_W`: before it, the label's hash; between its commitment and its
+(`PcsUse.Opening.openingGame`): `W`'s (`expN_eq_W`: before it, the label's hash; between its commitment and its
 point, `α, γ`, `Q`'s commitment, `t` and the fold, the verifier, the setup's commitment), the setup's (`expN_eq_S`)
 and `Q`'s (`expN_eq_Q`). So each is refused with probability at most leanPCS's `completenessBound` of the calls before
-the opening (`openingGameD_le`, `Cost.lean`), within `Q + 2^35`: **`openNeeds`**.
+the opening (`openingGame_le`, `Cost.lean`), within `Q + 2^35`: **`openNeeds`**.
 -/
 
 @[expose] public section
@@ -29,6 +29,7 @@ open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift c
   costE_mono costE_bind_always costE_someOr alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysE_bind
   alwaysE_lift alwaysE_pure alwaysE_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
+open PcsUse.Opening (openingGame openingGame_le)
 
 -- The programs' predicates, kept folded: elaborating against them would unfold the programs.
 attribute [local irreducible] PcsUse.Always PcsUse.Honest.AlwaysE Rpm.Free.QueryCostAtMost
@@ -146,11 +147,11 @@ def restW (x : B1) (_ : WCom d x.1) (p : GW d x × Vector E (instOf d x.1).circu
 
 /-- **The staged experiment is `W`'s opening game.** -/
 theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape)
+    expN d program adversary = openingGame (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape)
       (preW d program adversary)
       (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
       (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d) := by
-  unfold expN openingGameD preW
+  unfold expN openingGame preW
   simp only [bind_assoc, pure_bind]
   refine bind_congr fun b ↦ ?_
   rw [after0_eq]
@@ -206,7 +207,7 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
   have h2 : commitMax + commitMax + (Q + (2 ^ 34 + 0)) + (LeanPcs.VCalls.blocks 124 + 0) + midWCalls ≤ Q + 2 ^ 35 := by
     simp only [midWCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax]
     omega
-  have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
+  have key := openingGame_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
     (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
     (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d)
     (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.setup)).1)
@@ -259,10 +260,10 @@ def restS (y : SPre d) (_ : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).ci
 
 /-- **The staged experiment is the setup's opening game.** -/
 theorem expN_eq_S (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
+    expN d program adversary = openingGame (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
       (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
       (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d) := by
-  unfold expN openingGameD preS preW
+  unfold expN openingGame preS preW
   simp only [bind_assoc, pure_bind]
   refine bind_congr fun b ↦ ?_
   rw [after0_eq]
@@ -332,7 +333,7 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
       Q + 2 ^ 35 := by
     simp only [preSCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
-  have key := openingGameD_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
+  have key := openingGame_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
     (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d)
     (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.setup)).2.2)
@@ -390,10 +391,10 @@ def restQ (y : QPre d) (_ : QCom d y.1) (p : GQ d y × Vector E (quotientShape (
 
 /-- **The staged experiment is `Q`'s opening game.** -/
 theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    expN d program adversary = openingGameD (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
+    expN d program adversary = openingGame (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
       (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
       (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d) := by
-  unfold expN openingGameD preQ preW
+  unfold expN openingGame preQ preW
   simp only [bind_assoc, pure_bind]
   refine bind_congr fun b ↦ ?_
   rw [after0_eq]
@@ -476,7 +477,7 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
       Q + 2 ^ 35 := by
     simp only [preQCalls, midQCalls, LeanPcs.VCalls.blocks, tailCalls, commitMax, openMax]
     omega
-  have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
+  have key := openingGame_le (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
     (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d)
     (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.setup)).2.1)

@@ -15,13 +15,16 @@ With no request, they are the transfer of the distinguisher's own calls, `Q² / 
 
 namespace Membership.Zk.Compose
 
+open Security.Membership (proofCalls)
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **The errors fit `zkMultiBound`**, with each proof of at most `2^33` calls. -/
 theorem multi_arith (k Q : Nat) :
-    (k * (gapError (Q + k * 2 ^ 33) + (Multi.chainError (Q + k * 2 ^ 33) +
-        ((Q + k * 2 ^ 33 + 2 ^ 33 : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * 2 ^ 33 : Nat) : Rat) ^ 2 / 2 ^ 508) +
-      k * (2 * Multi.chainError (Q + k * 2 ^ 33)) ≤ Security.Membership.zkMultiBound k Q := by
+    (k * (gapError (Q + k * proofCalls) + (Multi.chainError (Q + k * proofCalls) +
+        ((Q + k * proofCalls + proofCalls : Nat) : Rat) ^ 2 / 2 ^ 508)) +
+        ((Q + k * proofCalls : Nat) : Rat) ^ 2 / 2 ^ 508) +
+      k * (2 * Multi.chainError (Q + k * proofCalls)) ≤ Security.Membership.zkMultiBound k Q := by
   rcases Nat.eq_zero_or_pos k with rfl | hk
   · simp [Security.Membership.zkMultiBound]
   unfold gapError Multi.chainError layoutError endError Security.Membership.zkMultiBound

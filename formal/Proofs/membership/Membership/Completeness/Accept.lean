@@ -246,7 +246,7 @@ theorem valid_shapes :
 verifier makes at `s` from the revealed values hold of `W`'s, the index's and `T`'s tables. -/
 theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 23) (hvs : v.size = 2 ^ 23)
     (ml mh : Array (Array K)) (data : TData) (tm : Array (Array K)) {α s t r : E} {cl : Claims}
-    (hcons : Membership.F1.Consistent5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+    (hcons : Membership.F1.Consistent y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (msg₁ u v) (msg₂ data) α)
     (hcl : claimsAt logRows st.words α s t r ((Membership.F1.mapE (msg₁ u v).u).eval s)
       ((Membership.F1.mapE (msg₁ u v).v).eval (s + 1))
@@ -261,11 +261,11 @@ theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 
   set T := tWords data (tMaskOf deployedIndex tm)
   have hRW : (Membership.Claims.readW Membership.F0.wiring W).1 = msg₁ u v := readW_wWords u v hus hvs _ _
   have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = msg₂ data := readT_tWords _ _
-  have hat : Membership.F1.ConsistentAt5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+  have hat : Membership.F1.ConsistentAt y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
       (Membership.Claims.readT Membership.F0.wiring T).1 α s := by
     rw [hRW, hRT]
-    unfold Membership.F1.ConsistentAt5
+    unfold Membership.F1.ConsistentAt
     rw [hcons, Polynomial.eval_zero]
   exact holds_of_consistentAt W T hcl (by rw [hRW]) (by rw [hRW]) (by rw [hRW]) rfl rfl hat
 
@@ -275,7 +275,7 @@ theorem honest_consistent (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringC
     {w : Witness} (hrel : Relation st w) (padding : List K) {α : E} (hα : α ∉ alphaBad) {data : TData}
     (hdata : tData st (cols (cells deployedIndex.circuit w) padding.toArray).1
       (cols (cells deployedIndex.circuit w) padding.toArray).2 α = some data) :
-    Membership.F1.Consistent5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+    Membership.F1.Consistent y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (msg₁ (cols (cells deployedIndex.circuit w) padding.toArray).1
         (cols (cells deployedIndex.circuit w) padding.toArray).2) (msg₂ data) α := by
   obtain ⟨data', hdata', hcons⟩ := hC hW st _ _ (cols_fst_size _ _) (cols_snd_size _ _)

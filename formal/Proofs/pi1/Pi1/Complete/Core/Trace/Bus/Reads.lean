@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Bus.Defs
+import Base.Facts
 
 /-!
 # The reads of a row
@@ -31,17 +32,6 @@ theorem append_perm_set {α : Type} [DecidableEq α] (L : List α) (i : ℕ) (hi
   simp only [List.count_append, List.count_cons, List.count_nil]
   omega
 
-/-- An entry of an array after `set!`. -/
-theorem getD_set! (a : Array ℕ) (i x j : ℕ) :
-    (a.set! i x).getD j 0 = if i = j ∧ i < a.size then x else a.getD j 0 := by
-  simp only [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
-  by_cases h1 : i = j
-  · subst h1
-    by_cases h2 : i < a.size
-    · simp [h2]
-    · simp [h2]
-  · simp [h1]
-
 /-- **The memory's tuples after a count is set**. -/
 theorem memList_set (memory : Array E) (reads : Array ℕ) (i x : ℕ) :
     memList memory (reads.set! i x) = (memList memory reads).set i (mtT (g ^ i) (g ^ x) (memory.getD i 0)) := by
@@ -49,7 +39,7 @@ theorem memList_set (memory : Array E) (reads : Array ℕ) (i x : ℕ) :
   · simp [memList]
   · intro j h1 h2
     simp only [memList, List.length_map, List.length_range, Array.size_set!] at h1
-    simp only [memList, List.getElem_map, List.getElem_range, List.getElem_set, getD_set!]
+    simp only [memList, List.getElem_map, List.getElem_range, List.getElem_set, Base.getD_set!]
     by_cases h : i = j
     · subst h; simp [h1]
     · simp [h]
@@ -61,7 +51,7 @@ theorem bcList_set (program : Program) (reads : Array ℕ) (i x : ℕ) :
   · simp [bcList]
   · intro j h1 h2
     simp only [bcList, List.length_map, List.length_range, Array.size_set!] at h1
-    simp only [bcList, List.getElem_map, List.getElem_range, List.getElem_set, getD_set!]
+    simp only [bcList, List.getElem_map, List.getElem_range, List.getElem_set, Base.getD_set!]
     by_cases h : i = j
     · subst h; simp [h1]
     · simp [h]
