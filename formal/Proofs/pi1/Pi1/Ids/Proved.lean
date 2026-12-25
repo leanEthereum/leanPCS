@@ -97,7 +97,7 @@ theorem flockPoint_length (κ : ℕ) (fd : Done) (h : fd.length = 29 + κ) :
     (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ := by
   unfold Pi1.Flock.Keccak.kOutT Pi1.Flock.Keccak.kOutOf
   simp only [List.length_append, List.length_reverse, length_decodeSC, List.length_drop, List.length_map,
-    List.length_take, List.length_replicate, Pi1.Flock.Keccak.sampRec3, Pi1.Flock.Uni.length_squares,
+    List.length_take, List.length_replicate, Pi1.Flock.Keccak.sampRec3, Pi1.Rounds.length_squares,
     Pi1.Flock.Uni.length_fixedChallenges, h]
   show _ = 11 + κ
   omega

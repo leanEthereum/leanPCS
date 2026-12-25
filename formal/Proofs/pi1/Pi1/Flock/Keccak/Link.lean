@@ -28,7 +28,6 @@ order) as the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29
 
 The result (`kOutT`) is the slices' point and the ring switch's end. At π1-rec3 the program is `kProg3 κ`
 (`r0Rec3`, `sampRec3`); `kTerm_shape`, `kOutT_shape` read the zero and the result off a full transcript's rounds.
-`Pi1.Flock.Uni.length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
 The notation `flockEnd κ` (scoped in `Pi1`) is `28 + κ`, the index of Flock's last round.
 -/
 
@@ -39,17 +38,6 @@ round. A notation, not a definition, so that `omega` and `simp` read the sum. -/
 scoped notation "flockEnd " κ:max => 28 + κ
 
 end Pi1
-
-namespace Pi1.Flock.Uni
-
-open UniStatement Pi1.Rounds LeanVM.Parameters
-
-/-- `squares c n` has length `n`. -/
-theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
-  | _, 0 => rfl
-  | c, n + 1 => by simp [squares, length_squares (c * c) n]
-
-end Pi1.Flock.Uni
 
 namespace Pi1.Flock.Keccak
 
