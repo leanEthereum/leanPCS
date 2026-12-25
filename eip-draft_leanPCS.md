@@ -117,7 +117,7 @@ def leanpcs_verifier(input, gas) -> bool:
 #### Proving statements
 
 - **Dependency.** Every leanPCS proof frame adds `(LEANPCS_SCHEME, statement, PCS_VK_HASH)` to `dependencies(tx)`. Read `statement` from `data[end:end+40]` with `end = proof_start(data)`, without running the EVM. It is literal even if all zero. Neither `LEANPCS_SCHEME` nor the reserved `LEANSTARK_SCHEME` is valid in a dependency frame.
-- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and recursive aggregation both require the fork's `PCS_VK_HASH` and verify a STARK for the PCS circuit on all 40 bytes of `statement` (five successive 8-byte big-endian $K$ words, in order). The PCS circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
+- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and recursive aggregation both require the fork's `PCS_VK_HASH` and verify a STARK for the PCS circuit on all 40 bytes of `statement` (five successive 8-byte little-endian $K$ words, in order). The PCS circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
 - **Encoding.** Encode each triple as `scheme || data_hash || verification_key_hash`, with 31 zero bytes before the scheme byte. `LEANPCS_SCHEME` takes a 40-byte statement and a 32-byte verification key hash (104 bytes total). `LEANSPHINCS_SCHEME` keeps EIP-8288's widths (32 and 32 bytes in the linked draft, 96 total). Reject other schemes, wrong widths or nonzero padding. Sort bytewise and deduplicate on the entire record. This applies to transactions, both wrapper modes, nested proofs and blocks.
 - **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Both wrapper modes retain EIP-8288's dependency union check.
 - **Gas.** Each leanPCS proof frame adds `PCS_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`, whatever its number of PCS claims ([Why `PCS_GAS` is 5000](#why-pcs_gas-is-5000)). No other EIP-8288 gas applies to leanPCS proof frames.
@@ -134,11 +134,11 @@ def leanpcs_verifier(input, gas) -> bool:
 
 Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
 
-| Application | Frame data | Gas | PCS claims | Soundness |
-|---|---|---|---|---|
-| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 125 bits |
-| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 124 bits |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,805 | 6 | 124 bits |
+| Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
+|---|---|---|---|---|---|
+| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 157 bits | 152 bits |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,978 | 6 | 155 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
@@ -199,7 +199,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-`h40` is one SHAKE256 call, the tree's hash, so its 320-bit output gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input.
+`h40` is one SHAKE256 call, the tree's hash, so its 320-bit output gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input. No `h40` input is 80 bytes, so none is a parent's input, and the tags keep its inputs apart from leaves of the same length. `h40` is not EIP-8141's 40-byte signing hash.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -232,7 +232,7 @@ pcs_statement([c_0, c_1])    b4a4995367b8ffab710c28234ca532157bda24910274943bf07
 pcs_statement([c_1, c_0])    766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xb4a4995367b8ffab`, `0x710c28234ca53215`, `0x7bda24910274943b`, `0xf071cd588e95d414`, `0x45ac227832496996`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xabffb8675399a4b4`, `0x1532a54c23280c71`, `0x3b9474029124da7b`, `0x14d4958e58cd71f0`, `0x966949327822ac45`.
 
 The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
@@ -247,7 +247,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/6a633f6480f553e8170bd88910618d4507bbcb65/crates/lean_pcs).
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with `h40` as above.
 
 ## Security Considerations
 
