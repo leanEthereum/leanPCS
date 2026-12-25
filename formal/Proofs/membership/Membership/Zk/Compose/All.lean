@@ -6,9 +6,7 @@ public import Membership.Zk.Compose.Link.Reveal
 public import Membership.Zk.Compose.End.All
 public import Membership.Zk.Compose.EndClose.All
 public import Membership.Zk.Compose.Real.All
-public import Membership.Zk.Compose.Multi.All
 public import Membership.Zk.Compose.Holds
-public import Membership.Zk.Compose.Multi.Arith
 
 /-!
 # Membership v5d's zero knowledge: the composition
@@ -23,8 +21,6 @@ public import Membership.Zk.Compose.Multi.Arith
 * `Link/`: the Spec prover's revealed values are `revealedTable`'s on `T'` (`revealedAt_columns`), so the reveal step
   holds of the Spec prover (`revealed_uniform`).
 * `End/`, `EndClose/`, `Real/`: the hybrids from the real world to the simulator's (`End/`), the last step
-  (`EndClose/`, `endClose`) and the first (`Real/`, `realClosePre_holds`, `deployedClose_holds`).
-* `Multi/`: several proofs on one state of the simulator, by a hybrid over the requests.
-* `Holds.lean`: **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**, **`zeroKnowledgeMulti_holds`**, given the
-  evaluated `wiringCheck`.
+  (`EndClose/`, `endClose`) and the first (`Real/`, `realClosePre_holds`).
+* `Holds.lean`: **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**, given the evaluated `wiringCheck`.
 -/

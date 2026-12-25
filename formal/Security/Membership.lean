@@ -18,10 +18,9 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
-  (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), several proofs on one
-  state of the simulator (`ZeroKnowledgeMulti`); bound `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`:
-  97.5 bits, the quadratic term reaching 1 at `2^97.5` calls (`zkMultiBound k Q`: about
-  `k (k + 1) · 2^-86` at `Q = 0`). For well-formed statements (`WellFormed`: a key of a PIOP contract with no
+  (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
+  `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at
+  `2^97.5` calls. For well-formed statements (`WellFormed`: a key of a PIOP contract with no
   `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
@@ -297,70 +296,6 @@ def ZeroKnowledgePre (simulator : Simulator) : Prop :=
         Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) ≤ zkPreBound N ∧
       Rpm.Pr (idealWorldPre simulator distinguisher) (· = true) -
         Rpm.Pr (Rpm.run (realWorldPre distinguisher)) (· = true) ≤ zkPreBound N
-
-/-! ## Zero knowledge for several proofs -/
-
-/-- **A query of a distinguisher of several proofs**: a query of the model, or a proof of a statement from a
-witness. -/
-inductive MultiQuery where
-  | model (q : Rpm.Query)
-  | prove (statement : Statement) (witness : Witness)
-
-/-- The answer to a query of several proofs: a proof is answered by a proof, or none. -/
-@[reducible] def MultiQuery.Answer : MultiQuery → Type
-  | .model q => q.Answer
-  | .prove _ _ => Option Proof
-
-/-- The calls of `π`, `π⁻¹` a query makes. -/
-def MultiQuery.callCost : MultiQuery → Nat
-  | .model q => Rpm.permutationCallCost q
-  | .prove _ _ => 0
-
-/-- The proofs a query asks for. -/
-def MultiQuery.proofCost : MultiQuery → Nat
-  | .model _ => 0
-  | .prove _ _ => 1
-
-/-- A distinguisher of several proofs: it interleaves calls of the model with requests for proofs, then a bit. -/
-abbrev MultiDistinguisher : Type := Rpm.Free MultiQuery MultiQuery.Answer Bool
-
-open Classical in
-/-- The real world's answers: a proof request in the relation, of a well-formed statement, answered by the honest
-prover with fresh coins, `none` otherwise. -/
-noncomputable def realAnswer : (q : MultiQuery) → Rpm.Comp q.Answer
-  | .model q => Rpm.Free.ask q
-  | .prove statement witness =>
-    if Relation statement witness ∧ WellFormed statement then honestProof statement witness else pure none
-
-open Classical in
-/-- The ideal world's answers: every call by the simulator, a proof request in the relation, of a well-formed
-statement, by the simulator's proof of the statement, `none` otherwise, all on one state. -/
-noncomputable def idealAnswer (simulator : Simulator) : (q : MultiQuery) → StateT simulator.State Rpm.Coins q.Answer
-  | .model q => simulator.handle q
-  | .prove statement witness =>
-    if Relation statement witness ∧ WellFormed statement then simulator.simulate statement else pure none
-
-/-- **The bound for `k` proofs** at `Q` calls of the distinguisher: `k` times the pre-proof bound at
-`N = 2 Q + k · 2^33` calls, with `2^-108` for its constant, and `(Q + k · 2^33)² / 2^508` for the game's calls,
-the distinguisher's and the proofs': the simulator answers them by an indifferentiability simulator, which only
-approximates the permutation. About `k (k + 1) · 2^-86` at `Q = 0` (`2^-85` for one proof), `k · 2^-54` at
-`Q = 2^64`. -/
-def zkMultiBound (k Q : Nat) : Rat :=
-  let N : Rat := 2 * (Q : Rat) + (k : Rat) * proofCalls
-  (k : Rat) * ((N + proofCalls) / 2 ^ 119 + (N + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108) +
-    ((Q : Rat) + (k : Rat) * proofCalls) ^ 2 / 2 ^ 508
-
-/-- **Zero knowledge for several proofs**, for the simulator `simulator`: a distinguisher that interleaves at most `Q`
-calls of `π`, `π⁻¹` with at most `k` requests for proofs of statements and witnesses of its choice (answered `none`
-unless in the relation and well-formed) sees the real
-world (the honest prover, fresh coins each time, over the random permutation) and the ideal world (the simulator
-answering every call and proving the statements, one state throughout) differ by at most `zkMultiBound k Q`. -/
-def ZeroKnowledgeMulti (simulator : Simulator) : Prop :=
-  ∀ (distinguisher : MultiDistinguisher) (k Q : Nat),
-    distinguisher.QueryCostAtMost MultiQuery.callCost Q → distinguisher.QueryCostAtMost MultiQuery.proofCost k →
-    let real := Rpm.Pr (Rpm.run (distinguisher.interp realAnswer)) (· = true)
-    let ideal := Rpm.Pr ((distinguisher.interp (idealAnswer simulator)).run' simulator.start) (· = true)
-    real - ideal ≤ zkMultiBound k Q ∧ ideal - real ≤ zkMultiBound k Q
 
 /-! ## Simulation-extractability -/
 

@@ -45,7 +45,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 125.85 bits | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls, several proofs | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at `2^97.5` calls; `zkPreBound N`: the same with `2^-109` last, 97.5 bits; `zkMultiBound k Q` (below) | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at `2^97.5` calls; `zkPreBound N`: the same with `2^-109` last, 97.5 bits | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -55,9 +55,6 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   simulated proof added, or a path it tainted) every frame that reuses a simulated proof's commitments, Merkle paths or
   openings, such as a simulated proof under another contract address or its `W` under another `root`, is outside the
   statement, not excluded by it. No freshness of the statement is asked.
-- **`zkMultiBound k Q`** is `k` times `zkPreBound`'s terms at `N = 2Q + k · 2^33` calls (with `2^-108` for the
-  constant) plus `(Q + k · 2^33)²/2^508`: about `k(k+1) · 2^-86` at `Q = 0` (`2^-85` for one proof, `2^-78` for 16) and
-  `k · 2^-54` at `Q = 2^64`.
 - **Zero knowledge is statistical in the model, for uniform coins** (`uniformDraw`); the deployed prover draws them
   from ChaCha12 ("Trusted").
 
@@ -208,7 +205,7 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,245 jobs, about 3 min (186 s) on 32 threads of an AMD EPYC 9355P (its critical path,
+executable of `Test/` is 12,203 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
 through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A module is rebuilt when the public part of one it imports changes:
 an edit to a comment rebuilds its module alone; a new statement in a low module (`Base.Facts`) rebuilds the 649
 modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
@@ -424,7 +421,7 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
-`zeroKnowledge_holds`, `zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds` (`Compose/Holds.lean`), by
+`zeroKnowledge_holds`, `zeroKnowledgePre_holds` (`Compose/Holds.lean`), by
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
 (`Security.Membership`, for well-formed statements, `WellFormed`: a 32-byte key with no `piop_key`, as the deployed
 contract requires; the one-proof first step is the pre-proof one with no call before the choice, `realClose_of_pre`):
@@ -467,24 +464,9 @@ of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing a
 data point not hiding at `s ∈ sNear` or `t = 1`, `hides_of_claimsAt`; a coordinate in `K`), a fresh answer
 (`kRun_bad`, `PcsUse.fresh_le`); or a level-`0` fold challenge in `K`, the challenge of a duplex run
 (`PcsUse.FoldChal`), a fresh duplex answer (`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls
-(`deployedGameF_cost`). `deployedClose_holds`, `realClosePre_holds`.
+(`deployedGameF_cost`). `realClosePre_holds`.
 
-**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_holds`): `ZeroKnowledgeMulti
-simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls,
-`ProofCostR Cd` in the model's, `maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
-
-| Step | Statement | Status |
-|---|---|---|
-| every deployed proof to `hybW1`'s prover, in the model | `chainR` (`hybR`, `cutR`, `stepR`: `DeployedClose` at each cut, `hybW1`'s refusal charged) | proved from `DeployedClose` |
-| the refusals at the cuts | `abortBound_of_end` (the cut moved to the random-oracle model, `abort_le`: the one-proof chain at the constant decision `true`) | proved from `EndClose` |
-| the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
-| the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
-
-The errors fit `zkMultiBound k Q` for every `k` (`multi_arith`; the bound charges the transfer's
-`(Q + k · 2^33)²/2^508`): a proof's calls are at most `2^33` (`Multi/Cost.lean`: `proofCost_holds`,
-`proofCostR_holds`, `maskedZ_cost`, from leanPCS's counts level by level in `PcsUse.Cost`; about `2^32.4`, the
-openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_holds` takes only the evaluated
-`wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
+`SimExtractable` is stated for a frame whose check reads no
 answer a simulated proof programmed (`Simulator.fromProof`, the simulator's own predicate; membership's
 `memFromProof`: a call that hits an edge a simulated proof added, or extends a path a simulated proof tainted; so a
 frame reusing a simulated proof's commitments or openings is out of scope, "What is proved") and is **proved with no

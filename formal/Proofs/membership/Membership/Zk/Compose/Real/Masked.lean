@@ -195,16 +195,6 @@ theorem embedZ_maskedZ (statement : Statement) (witness : Witness) :
   funext α c
   exact (lazyOps_lift c).symm
 
-/-- In an environment's oracles, the prover is the game's. -/
-theorem embedE_maskedProverWith (statement : Statement) (witness : Witness) :
-    embedE (maskedProverWith envOps.hash envOps.perm (fun c ↦ liftE c) statement witness) =
-      maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift statement witness := by
-  rw [maskedProverWith_natural (fun x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_hash,
-    embedE_envOps_perm]
-  congr 1
-  funext α c
-  exact embedE_liftE' c
-
 /-- **The model's prover, read in VCVio, is the transfer's with SHAKE256-320 the sponge.** -/
 theorem toOracleComp_maskedRpm (statement : Statement) (witness : Witness) :
     Rpm.toOracleComp (maskedRpm statement witness) = simulateQ toModel (maskedZ statement witness) := by
