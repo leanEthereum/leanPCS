@@ -70,7 +70,7 @@ theorem p0Of_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
     p0Of (firstIn data) = scalarOfBytes ((data.drop 16).take 24) := by
   unfold p0Of challengeAt
   rw [rateBytes_firstIn hd]
-  simp [List.drop_take, List.take_take]
+  simp [List.drop_take, List.take_take, stateBytes]
 
 attribute [local irreducible] pcsKit Common.absorb kitAt
 

@@ -93,7 +93,7 @@ theorem windowAt_pair {c : KeccakState} {m : Spec.Bytes} (hm : m.length = 80) (h
 
 /-- Byte `128` of a one-block SHAKE256 input of a `128`-byte message is the padding's `0x1F`. -/
 theorem getD_blockOf_128 {msg : Spec.Bytes} (hl : msg.length = 128) :
-    (Spec.rateBytes (blockOf msg)).getD 128 0 = 1 := by
+    (Spec.rateBytes (blockOf msg)).getD 128 0 = 0x1F := by
   rw [rateBytes_blockOf (by rw [hl]; decide)]
   unfold Spec.LeanPcs.shakePadBlock
   have hr : rate = 136 := rfl
