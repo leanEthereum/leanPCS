@@ -5,6 +5,7 @@ public import Test.Fast.Membership
 public import Spec.Pi2.Prover
 public import Spec.Pi2.Data.Setup
 public import Spec.Recursion
+public import Test.Fast.Packed
 import Fast.Copy
 
 /-!
@@ -71,31 +72,120 @@ theorem eval_preFormula (f : Formula) (gammas cell : Nat → E) :
     (preFormula f gammas).eval cell = f.eval cell gammas := by
   simp only [preFormula, FormulaE.eval, Formula.eval, List.foldl_map, eval_preLin, Coeff.eval]
 
-/-- `Spec.Pi2.qValues`, its entries computed by tasks, the groups' formulas' coefficients evaluated once. -/
+/-- A product by an element of `K` on the right: three products of `K`. -/
+@[inline] def mulEK (x : E) (k : K) : E := ⟨x.c0 * k, x.c1 * k, x.c2 * k⟩
+
+/-- A product by an element of `K` on the left: three products of `K`. -/
+@[inline] def mulKE (k : K) (x : E) : E := ⟨k * x.c0, k * x.c1, k * x.c2⟩
+
+theorem mul_ofK (x : E) (k : K) : x * ofK k = mulEK x k := by
+  show E.mul x (ofK k) = _
+  simp only [E.mul, ofK, mulEK, K.mul_zero', K.add_zero', K.zero_add']
+
+theorem ofK_mul (k : K) (x : E) : ofK k * x = mulKE k x := by
+  show E.mul (ofK k) x = _
+  simp only [E.mul, ofK, mulKE, K.zero_mul', K.add_zero']
+
+/-- `LinE.eval` on a row's cells `i ⊕ c ⊕ role`, read from packed words. -/
+def LinE.evalAt (l : LinE) (wP : ByteArray) (i role : Nat) : E :=
+  l.terms.foldl (fun acc (c, j) ↦ acc + mulEK c (kAt wP (i ^^^ (j ^^^ role)))) l.constant
+
+/-- `FormulaE.eval` on a row's cells `i ⊕ c ⊕ role`, read from packed words. -/
+def FormulaE.evalAt (f : FormulaE) (wP : ByteArray) (i role : Nat) : E :=
+  f.products.foldl (fun acc (c, a, b) ↦ acc + c * a.evalAt wP i role * b.evalAt wP i role) (f.lin.evalAt wP i role)
+
+theorem LinE.evalAt_eq (l : LinE) (wP : ByteArray) (wD : Array K) (hw : ∀ j, kAt wP j = wD.getD j 0)
+    (i role : Nat) : l.evalAt wP i role = l.eval (fun c ↦ kE (wD.getD (i ^^^ (c ^^^ role)) 0)) := by
+  simp only [LinE.evalAt, LinE.eval, hw, kE, mul_ofK]
+
+theorem FormulaE.evalAt_eq (f : FormulaE) (wP : ByteArray) (wD : Array K) (hw : ∀ j, kAt wP j = wD.getD j 0)
+    (i role : Nat) : f.evalAt wP i role = f.eval (fun c ↦ kE (wD.getD (i ^^^ (c ^^^ role)) 0)) := by
+  simp only [FormulaE.evalAt, FormulaE.eval, LinE.evalAt_eq _ _ _ hw]
+
+/-- `Spec.Pi2.zhats` on the constants' array. -/
+def zhatsA (count : Nat) (cs : Array K) (x : K) : Array K :=
+  (List.range count).foldl (fun zt s ↦ let z := zt.back!; zt.push (z + cs.getD s 0 * (z * z))) #[x]
+
+theorem zhats_eq (spec : VerifierSpec) (x : K) : zhats spec x = zhatsA spec.maxLogRows spec.c.toArray x := by
+  simp only [zhats, zhatsA, Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getD_eq_getElem?_getD]
+
+theorem foldl_add_acc (a : Nat → K) (l : List Nat) (s : K) :
+    l.foldl (fun s p ↦ s + a p) s = s + l.foldl (fun s p ↦ s + a p) 0 := by
+  induction l generalizing s with
+  | nil => simp only [List.foldl_nil, K.add_zero']
+  | cons p l ih =>
+    simp only [List.foldl_cons, ih (s + a p), K.zero_add']
+    rw [ih (a p), K.add_assoc']
+
+/-- `Σ zv · a_p` as `zv · Σ a_p`: the product distributes over the sum. -/
+theorem foldl_mul_distrib (zv : K) (a : Nat → K) (l : List Nat) (s : K) :
+    l.foldl (fun s p ↦ s + zv * a p) s = s + zv * l.foldl (fun s p ↦ s + a p) 0 := by
+  induction l generalizing s with
+  | nil => simp only [List.foldl_nil, K.mul_zero', K.add_zero']
+  | cons p l ih =>
+    simp only [List.foldl_cons, ih (s + zv * a p), K.zero_add']
+    rw [foldl_add_acc a l (a p), K.mul_add, K.add_assoc']
+
+/-- What a task of `qValuesPar` reads, made in the task: the groups with their formulas' coefficients evaluated, the
+pairs' block sizes and constants, `Ẑ`'s recursion constants. -/
+structure QEnv where
+  groups : List (Nat × Array Nat × FormulaE)
+  logRows : Array Nat
+  zs : Array K
+  cs : Array K
+  maxLog : Nat
+
+/-- A task's `QEnv`. -/
+def qEnv (spec : VerifierSpec) (gammas : Nat → E) : QEnv :=
+  ⟨spec.groups.map (fun g ↦ (g.role, g.pairs.toArray, preFormula g.formula gammas)), spec.pairs.map (·.logRows),
+    spec.pairs.map (·.z), spec.c.toArray, spec.maxLogRows⟩
+
+/-- `q` at the point `i` of `D` (`Spec.Pi2.qValues`' entry), from a task's environment and the packed tables. -/
+def qPoint (e : QEnv) (m : Nat) (offset zvOffset : K) (wP sP kP hP : ByteArray) (alpha : E) (i : Nat) : E :=
+  let x := offset + point i
+  let zv := zvOffset + point (i >>> m)
+  let zt := zhatsA e.maxLog e.cs x
+  let inverses := batchInverse (Array.ofFn (n := e.logRows.size) fun k ↦
+    zt.getD (e.logRows.getD k.val 0) 0 + e.zs.getD k.val 0)
+  let wx := kAt wP i
+  let pushes := e.groups.foldl (fun acc (role, pairs, fe) ↦
+    let selector := zv * pairs.foldl (fun s p ↦ s + inverses.getD p 0) 0
+    acc + mulKE selector (fe.evalAt wP i role + kE wx)) 0
+  let p := kE wx + pushes + kE (kAt kP i)
+  let (ax, asg) := (alpha + kE x, alpha + kE (kAt sP i))
+  mulEK (eAt hP i * ax * asg + mulKE wx asg + p * ax) zv⁻¹
+
+/-- `Spec.Pi2.qValues`: the tables packed, the points' values by tasks, each task with its own `QEnv`. -/
 def qValuesPar (spec : VerifierSpec) (wD sD kD : Array K) (hD : Array E) (alpha : E) (gammas : Nat → E) :
     Array E :=
   let m := spec.logN
   let offset := extensionOffset m
   let zvOffset := (Spec.Membership.chain offset (m + 1)).getD m 0
-  let groups := spec.groups.map fun g ↦ (g, preFormula g.formula gammas)
-  parOfFn (n := 2 ^ (m + 1)) fun i ↦
-    let i := i.val
-    let x := offset + point i
-    let zv := zvOffset + point (i >>> m)
-    let zt := zhats spec x
-    let inverses := batchInverse (spec.pairs.map fun p ↦ zt.getD p.logRows 0 + p.z)
-    let wx := wD.getD i 0
-    let cell := fun (c : Nat) ↦ kE (wD.getD (i ^^^ c) 0)
-    let pushes := groups.foldl (fun acc (g, fe) ↦
-      let selector := g.pairs.foldl (fun s p ↦ s + zv * inverses.getD p 0) 0
-      acc + kE selector * (fe.eval (fun c ↦ cell (c ^^^ g.role)) + kE wx)) 0
-    let p := kE wx + pushes + kE (kD.getD i 0)
-    let (ax, asg) := (alpha + kE x, alpha + kE (sD.getD i 0))
-    (hD.getD i 0 * ax * asg + kE wx * asg + p * ax) * kE zv⁻¹
+  let wP := packK wD
+  let sP := packK sD
+  let kP := packK kD
+  let hP := packE hD
+  parOfFnLocal (n := 2 ^ (m + 1)) (fun _ ↦ qEnv spec gammas) fun e i ↦
+    qPoint e m offset zvOffset wP sP kP hP alpha i.val
+
+theorem inverses_eq (spec : VerifierSpec) (zt : Array K) :
+    (Array.ofFn (n := (spec.pairs.map (·.logRows)).size) fun k ↦
+      zt.getD ((spec.pairs.map (·.logRows)).getD k.val 0) 0 + (spec.pairs.map (·.z)).getD k.val 0) =
+      spec.pairs.map fun p ↦ zt.getD p.logRows 0 + p.z := by
+  apply Array.ext
+  · simp
+  · intro k h1 h2
+    simp only [Array.size_map] at h2
+    simp [Array.getD, h2]
 
 @[csimp] theorem qValues_eq : @Spec.Pi2.qValues = @qValuesPar := by
   funext spec wD sD kD hD alpha gammas
-  simp only [Spec.Pi2.qValues, qValuesPar, parOfFn_eq, List.foldl_map, eval_preFormula]
+  simp only [Spec.Pi2.qValues, qValuesPar]
+  symm
+  apply parOfFnLocal_eq
+  intro _ i
+  simp only [qPoint, qEnv, kAt_packK, eAt_packE, ← zhats_eq, inverses_eq, List.foldl_map, kE, mul_ofK, ofK_mul,
+    FormulaE.evalAt_eq _ _ wD (kAt_packK wD), eval_preFormula, List.foldl_toArray, foldl_mul_distrib, K.zero_add']
 
 /-- `Spec.Pi2.limbwise`, a task a limb. -/
 def limbwisePar (f : Array K → Array K) (a : Array E) : Array E :=
