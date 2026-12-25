@@ -17,7 +17,7 @@ openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 
 Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
 transcripts' collisions (one SHAKE256 chain with a 40-byte state: `(Q + 2^42)^2 / 2^314` in the Lean's
-`Security.Recursion.pi2Bound`, 148.19 bits in D8t and 148.61 in S32; π1 accepted by its recorded graph at 144.0), the
+`Security.Recursion.pi2Bound`, 148.19 bits in D8t and 148.61 in S32; π1 accepted by its recorded graph at 151.95), the
 worst case over every adversary and every number of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction

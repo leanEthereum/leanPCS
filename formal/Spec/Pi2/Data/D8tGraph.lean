@@ -5,7 +5,7 @@ public import Spec.Evm.Graph
 /-!
 # π2: D8t's contract graph (generated)
 
-π2v10's PIOP contract in D8t's rows at the reference shape (`pi2::contract::compile_verifier`: `record_verifier`,
+π2v11's PIOP contract in D8t's rows at the reference shape (`pi2::contract::compile_verifier`: `record_verifier`,
 its claims `contract::calls`): 1352 nodes, 0 zero and 1 nonzero checks, 3 claim hashes given, 3 claims encoded.
 Written by `crates/leanvm/rec/tests/lean_evm_graph.rs` (`pi2_graph_lean_is_current`, which fails while it is stale;
 `UPDATE_LEAN=1` rewrites it). Do not edit.
