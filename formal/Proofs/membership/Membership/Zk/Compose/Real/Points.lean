@@ -8,8 +8,6 @@ public import Membership.Zk.Compose.Real.Couple
 
 Pieces of `UnifCoupling`:
 
-* `toWords_toArray_of_size`: `toWords n A` read back is `A` when `A` has `2^n` words (`W`'s data words,
-  `wDataOf`, are the columns' coefficients);
 * `wPoint_eq`: at a witness claim's point (`26` coordinates, `1, 0` at coordinates `19, 20`, as `embedPoint` makes
   them), `W`'s layout's point of its data point (`Spec.LeanPcs.Zk.point ∘ wPointOf`) is the point the deployed prover
   opens `W` at (`toPoint 26`);
@@ -25,13 +23,6 @@ Pieces of `UnifCoupling`:
 namespace Membership.Zk.Compose
 
 open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership
-
-/-- **`toWords` read back.** -/
-theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (toWords n A).toArray = A := by
-  apply Array.ext
-  · simp [toWords, h]
-  · intro i _ h2
-    simp [toWords, Array.getD_eq_getD_getElem?, h2]
 
 /-- **`W`'s point**: at a point of `26` coordinates with `1, 0` at coordinates `19, 20`, the layout's point of the
 data point is the point. -/

@@ -104,6 +104,12 @@ pub type Iv = [u8; STATE_BYTES];
 /// separation from the trees rests on the lengths, and on the random-permutation model for the rest).
 const STEP_LENGTHS: &str = "a chain step of 40 bytes of data: the input of a leanPCS Merkle parent";
 
+/// Asserts the rule above on a chain step absorbing `data_len` bytes of data (after the 40-byte state): here, and
+/// where the deployed objects are defined (the EVM recorder, the code generator, π2's circuit compiler).
+pub fn assert_step_length(data_len: usize) {
+    assert_ne!(data_len, STATE_BYTES, "{STEP_LENGTHS}");
+}
+
 /// The chain's padding byte: SHAKE256's domain bits and the first padding bit (`0x1F`; Keccak-256's is `0x01`).
 pub const CHAIN_PAD: u8 = 0x1f;
 
@@ -129,11 +135,6 @@ pub fn sponge_rate(data: &[u8], pad: u8) -> [u8; RATE_BYTES] {
         bytes.copy_from_slice(&lane.to_le_bytes());
     }
     out
-}
-
-/// Keccak-256's sponge on `data`, its whole rate after the last permutation (its first 32 bytes `keccak256(data)`).
-pub fn keccak256_rate(data: &[u8]) -> [u8; RATE_BYTES] {
-    sponge_rate(data, 0x01)
 }
 
 /// **The chain's hash**: SHAKE256 of `message`, its first [`RATE_BYTES`] output bytes (the rate after the last
@@ -427,8 +428,8 @@ impl Channel<E> for KeccakChannel<'_> {
     }
 
     fn sample_wide(&mut self, count: usize) -> Vec<E> {
+        assert_step_length(self.cursor - self.absorbed);
         let input = [&self.state[..], &self.data[self.absorbed..self.cursor]].concat();
-        assert_ne!(input.len(), 2 * STATE_BYTES, "{STEP_LENGTHS}");
         self.absorbed = self.cursor;
         let (state, challenges) = wide_draw(&input, count);
         self.state = state;
@@ -504,8 +505,8 @@ impl KeccakWriter {
 
     /// [`Channel::sample_wide`]'s challenges.
     pub fn sample_wide(&mut self, count: usize) -> Vec<E> {
+        assert_step_length(self.stream.len() - self.absorbed);
         let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
-        assert_ne!(input.len(), 2 * STATE_BYTES, "{STEP_LENGTHS}");
         self.absorbed = self.stream.len();
         let (state, challenges) = wide_draw(&input, count);
         self.state = state;
@@ -550,7 +551,7 @@ mod tests {
         assert_eq!(hex, shake_empty.replace(' ', ""));
         for len in [0usize, 1, 31, 32, 103, 104, 135, 136, 137, 271, 272, 1000] {
             let data: Vec<u8> = (0..len).map(|i| (i * 7 + 3) as u8).collect();
-            assert_eq!(keccak256_rate(&data)[..32], keccak256(&data), "length {len}");
+            assert_eq!(sponge_rate(&data, 0x01)[..32], keccak256(&data), "length {len}");
             let out = chain_rate(&data);
             assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
             let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();

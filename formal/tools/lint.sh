@@ -55,16 +55,22 @@ strip() {
 
 code=$(strip $files)
 fail=0
+# A regex grep rejects (status 2: BSD grep refuses an empty alternative, say) fails the lint, never skips the check.
 check() {  # check NAME REGEX [EXCEPT: a regex of the `FILE:LINE:` prefixes left out]
   local hits
-  hits=$(printf '%s\n' "$code" | grep -E "^[^:]+:[0-9]+:($2)" | grep -Ev "^(${3:-$^})")
+  hits=$(printf '%s\n' "$code" | grep -E "^[^:]+:[0-9]+:($2)")
+  if [ $? -gt 1 ]; then echo "== $1: grep rejected the check's regex"; fail=1; return; fi
+  if [ -n "${3:-}" ] && [ -n "$hits" ]; then
+    hits=$(printf '%s\n' "$hits" | grep -Ev "^($3)")
+    if [ $? -gt 1 ]; then echo "== $1: grep rejected the exception's regex"; fail=1; return; fi
+  fi
   if [ -n "$hits" ]; then
     printf '%s\n' "== $1" "$hits"
     fail=1
   fi
 }
 
-check "sorry, admit, native_decide or the kernel bypassed" '(|.*[^A-Za-z0-9_.?])(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
+check "sorry, admit, native_decide or the kernel bypassed" '(.*[^A-Za-z0-9_.?])?(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
 # The allow-list: `FILE<TAB>WHAT` pairs (`*` for every file).
 allow=$(grep -v '^#' tools/lint-allow.txt | grep -v '^ *$' | awk -F'\t' 'NF < 3 || $3 == "" { print "lint-allow.txt: no reason: " $0 > "/dev/stderr" } { print $1 "\t" $2 }')
@@ -114,7 +120,7 @@ LC_ALL=C awk '
   length(t) > 120 { n[FILENAME]++; if (!(FILENAME in first)) first[FILENAME] = FNR }
   END { for (f in n) print f ":" first[f] ":long lines:" n[f] " lines over 120 columns" }' $files | sort |
   deny "a line over 120 columns"
-check "a leftover of interactive work" '(|.*[^A-Za-z0-9_])(exact\?|apply\?|rw\?|simp\?|simp_all\?|aesop\?|show_term|#exit|dbg_trace|trace_state)|.*set_option (trace\.|profiler)'
+check "a leftover of interactive work" '(.*[^A-Za-z0-9_])?(exact\?|apply\?|rw\?|simp\?|simp_all\?|aesop\?|show_term|#exit|dbg_trace|trace_state)|.*set_option (trace\.|profiler)'
 bare=$(printf '%s\n' "$code" | awk -F: '
   { t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
   t ~ /#print axioms/ && t !~ /#guard_msgs/ && prev !~ /#guard_msgs( |\(.*\))* *in *$/ { print $1 ":" $2 ": " t }

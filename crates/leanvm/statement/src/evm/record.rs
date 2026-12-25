@@ -231,6 +231,7 @@ impl Channel<Sym> for Recorder {
 
     fn sample(&mut self) -> Sym {
         let _phase = crate::scalar::enter(TRANSCRIPT);
+        crate::transcript::assert_step_length((self.cursor - self.absorbed) as usize);
         self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
         self.absorbed = self.cursor;
         Sym::new(Node::Low(self.state.0))
@@ -239,6 +240,7 @@ impl Channel<Sym> for Recorder {
     fn sample_wide(&mut self, count: usize) -> Vec<Sym> {
         assert!((1..=crate::transcript::WIDE_MAX).contains(&count));
         let _phase = crate::scalar::enter(TRANSCRIPT);
+        crate::transcript::assert_step_length((self.cursor - self.absorbed) as usize);
         self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
         self.absorbed = self.cursor;
         std::iter::once(Sym::new(Node::Low(self.state.0)))
