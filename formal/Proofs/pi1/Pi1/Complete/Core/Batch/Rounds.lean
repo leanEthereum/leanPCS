@@ -298,7 +298,7 @@ theorem runC_lastRound (g : KeccakState → KeccakState) {c : KeccakChannel} (h 
         R (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).2 rest Z) := by
   unfold sumcheckRound
   rw [runC_bind, show 3 - 1 = [q0, q2].length from rfl, runC_nextScalars_R g h [q0, q2] rest Z]
-  simp only [pure_bind, ↓reduceIte]
+  simp only [pure_bind]
   rw [runC_bind, runC_sample_R g (h.write _) rest Z]
   simp only [pure_bind, runC_pure]
 

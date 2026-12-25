@@ -190,7 +190,7 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
     ring
   unfold prod target
   simp only [hgood.1, hgood.2.1, hgood.2.2, and_self, ↓reduceIte]
-  rw [(batchState3_full_np _ np _ _ _ rs hvars hrl).2, ← htg]
+  rw [(batchState3_full_np _ np _ _ rs hvars hrl).2, ← htg]
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, cm, commitments, List.getD_cons_zero,
     List.getD_cons_succ]
   have hM := weightMle_of D fb.batchSmall fb.slotsShort
