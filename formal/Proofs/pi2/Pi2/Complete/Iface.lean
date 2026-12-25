@@ -24,7 +24,7 @@ Completeness splits in three:
 
 namespace Pi2.Complete
 
-open Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop
+open Polynomial Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier Spec Spec.Pi2 Pi2.Piop
   Pi2.Sound
 
 /-- **The public scalars of the reads** as the verifier reads them (`readPublic`): the public input's four words, then

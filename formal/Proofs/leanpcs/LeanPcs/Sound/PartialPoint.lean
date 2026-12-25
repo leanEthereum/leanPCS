@@ -48,7 +48,7 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
@@ -76,7 +76,7 @@ namespace Spec.LeanPcs
 
 open _root_.LeanPcs
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
@@ -96,7 +96,7 @@ end Spec.LeanPcs
 namespace LeanPcs
 
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)

@@ -23,7 +23,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 

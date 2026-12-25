@@ -46,7 +46,7 @@ three.
 
 namespace Pi1.Rounds
 
-open Spec.Field LeanPcs.Protocol.Eq4 Pi1.Rounds Finset Polynomial CompPoly LeanPcs.Field
+open Spec.Field LeanPcs.Protocol.Eq4 Finset Polynomial CompPoly LeanPcs.Field
 open scoped ENNReal
 
 /-! ## A tuple's slots are the points of `Cube 4` -/

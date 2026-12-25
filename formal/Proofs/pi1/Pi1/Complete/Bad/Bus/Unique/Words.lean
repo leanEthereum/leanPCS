@@ -22,8 +22,8 @@ each column of `C1` (**`column_eq_of_words`**); `Bound.lean`'s `c1Words_determin
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core.Batch.Good Pi1.Complete.Core.Batch.Weights
+open LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.Pi1 Spec.Pi1.Prover
 
 /-- A piece of `C1`'s columns has a block. -/
 theorem block_of_mem {S : Spec.Pi1.Shape} {col : Column} {h : ℕ} (hm : (col, h, false) ∈ c1Columns S) :

@@ -31,7 +31,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet)
 open Spec.LeanPcs (Digest320)
 

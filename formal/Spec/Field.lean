@@ -218,10 +218,6 @@ def K.toBytes (a : K) : List UInt8 := Spec.Keccak.wordBytes a.lane
 def E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) ++ K.toBytes (x.limb 2)
 
-end Spec.Field
-
-namespace Spec.Field
-
 open Spec.Keccak
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves with a zero
@@ -229,12 +225,6 @@ top limb, `E(w0, w1, 0)`, `E(w2, w3, 0)`. -/
 def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
-
-end Spec.Field
-
-namespace Spec.Field
-
-open Spec.Keccak
 
 def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 

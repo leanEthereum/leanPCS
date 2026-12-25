@@ -21,7 +21,7 @@ sides' tuple counts, a function of the instance alone (`length_executed`, `lengt
 
 namespace Pi1.Heap
 
-open Spec.Field Lv42.Protocol Finset OracleComp
+open Lv42.Protocol Finset OracleComp
 open scoped ENNReal
 
 variable (I : M3Instance)

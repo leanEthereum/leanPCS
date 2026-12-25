@@ -90,7 +90,7 @@ theorem copy_out (trace : Trace) (hout : OutOk trace) (i : ℕ) (hi : i < 2 ^ tr
   rw [Array.getD_eq_getD_getElem?]
 
 /-- **`Copies` from the output lanes**: every lane column is its port word plus its constant. -/
-theorem copies_of_out (trace : Trace) (hout : OutOk trace) : _root_.Pi1.Complete.Core.Trace.Copies trace := by
+theorem copies_of_out (trace : Trace) (hout : OutOk trace) : Pi1.Complete.Core.Trace.Copies trace := by
   intro i hi c hc slot hslot
   rw [Pi1.Ids.sha3Columns_length] at hc
   rw [keccakSlot_sha3 c hc] at hslot
@@ -212,7 +212,7 @@ theorem outOk_of (hv : KvHolds program publicInput witness) (hfit : Fits shape p
 /-- **`SHA3`'s copies on the honest trace**. -/
 theorem copies_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
     {trace : Trace} (htr : traceOf shape program publicInput witness = some trace) :
-    _root_.Pi1.Complete.Core.Trace.Copies trace :=
+    Pi1.Complete.Core.Trace.Copies trace :=
   copies_of_out trace (outOk_of hv hfit htr)
 
 /-- **The honest trace's facts, given the bus alone**: for a valid execution fitting a valid shape, `traceOf`'s

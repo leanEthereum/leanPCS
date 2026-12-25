@@ -17,7 +17,7 @@ run them over the random permutation; with `keccakPermutation` in `Id` they are 
 
 namespace Spec.Frame
 
-open Spec.LeanIsa Spec.Keccak
+open Spec.Keccak
 
 /-- leanPCS's rate exponent: WHIR at rate `1/2` (`lean_pcs::LOG_INV_RATE`). -/
 def logInvRate : Nat := 1

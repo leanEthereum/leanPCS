@@ -17,7 +17,7 @@ The parts of Flock's data the round-by-round argument reads.
 
 namespace Pi1.Rounds.Flock
 
-open Spec.Field Spec.LeanIsa KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
+open Spec.Field KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-- `End`. -/
 inductive End where

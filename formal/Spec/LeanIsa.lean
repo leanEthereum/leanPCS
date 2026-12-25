@@ -56,12 +56,6 @@ def maxLogMem : Nat := 30
 /-- The greatest bytecode log-size, in instructions. -/
 def maxLogBytecode : Nat := 30
 
-end Spec.LeanIsa
-
-namespace Spec.LeanIsa
-
-open Spec.Field Spec.Keccak
-
 attribute [local instance] Spec.Keccak.decEqFinFunction
 
 /-! ## Memory -/
@@ -368,7 +362,7 @@ end Spec.LeanIsa
 
 namespace Spec.LeanIsa
 
-open Spec.Field Spec.Keccak
+open Spec.Field
 
 /-! ## The bytecode encoding (specification §8.1) -/
 
@@ -407,12 +401,6 @@ def instructionSlots (i : LeanIsaInstruction) : Vector K 16 :=
   let e := busEntry i
   #v[0, 0, 0, e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11], e[12]]
 
-end Spec.LeanIsa
-
-namespace Spec.LeanIsa
-
-open Spec.Field Spec.Keccak
-
 /-- The bytecode the verifier reads: the sixteen slots of every instruction (`instructionSlots`),
 slot by slot: word `i + 2^logSize · s` is slot `s` of instruction `i`. -/
 def bytecodeWords (program : LeanIsaProgram) : List K :=
@@ -423,7 +411,7 @@ end Spec.LeanIsa
 
 namespace Spec.LeanIsa.Guest
 
-open Spec.Field Spec.Keccak
+open Spec.Field
 
 /-! ## Writing instructions
 

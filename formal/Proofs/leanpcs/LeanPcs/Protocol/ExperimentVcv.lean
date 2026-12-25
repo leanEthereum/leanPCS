@@ -23,8 +23,8 @@ work in VCVio's, over the oracles of `LeanPcs.Common.RandomPermutation` with bou
 
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile LeanPcs.Common
+open Spec.Keccak
+open LeanPcs.Common
 open OracleComp OracleSpec
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationQuery PermutationEdges queryPermutation)
 open scoped ENNReal

@@ -27,8 +27,8 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
 
 /-! ## The experiment -/
@@ -103,8 +103,8 @@ namespace Security.LeanPcs
 open _root_.LeanPcs
 open OracleComp OracleSpec
 open scoped ENNReal
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
 
 /-! ## The adversaries -/
@@ -130,8 +130,8 @@ namespace LeanPcs
 
 open OracleComp OracleSpec
 open scoped ENNReal
-open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
 
 theorem toVcv_ofVcv (adversary : ExtractionAdversaryVcv) :

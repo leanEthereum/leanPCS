@@ -15,7 +15,7 @@ with their lemmas under appending a round.
 
 namespace Pi1.Rounds
 
-open Spec.Field Pi1.Rounds Finset
+open Spec.Field Finset
 open scoped ENNReal
 
 /-! ## The statement, the candidates -/

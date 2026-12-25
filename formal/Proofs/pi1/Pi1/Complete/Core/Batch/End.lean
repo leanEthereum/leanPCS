@@ -21,7 +21,7 @@ cache's base id is not read (`Pi1.Ids.weightBase_of_linear Pi1.Ids.weightAtLinea
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 section Batch
 

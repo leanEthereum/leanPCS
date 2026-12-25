@@ -17,7 +17,7 @@ bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 
 namespace Membership.F0.PcsCircuit
 
-open LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol
 open Base.Keccak
 
 /-! ## Numbers and bytes from bits -/

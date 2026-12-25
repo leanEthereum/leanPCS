@@ -53,7 +53,7 @@ namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
-open _root_.Spec.Field
+open Spec.Field
 
 variable {α β γ : Type}
 

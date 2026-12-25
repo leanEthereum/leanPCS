@@ -34,7 +34,7 @@ four the next challenge, kept until it is squeezed (`ground`). The initial state
 
 namespace Spec.Verifier.Compile
 
-open _root_.Spec.Field Spec.Keccak
+open Spec.Field Spec.Keccak
 
 def dsObserve : Nat := 1
 
@@ -99,12 +99,6 @@ def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
   pure (F1600.lane sponge.state 3, { sponge with ground := some (challengeOf sponge.state) })
 
 end Duplex
-
-end Spec.Verifier.Compile
-
-namespace Spec.Verifier.Compile
-
-open _root_.Spec.Field Spec.Keccak
 
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/

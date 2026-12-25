@@ -31,9 +31,8 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol.Rpm LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Verifier
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom
 
 /-! ## The extractor on the permutation queries -/

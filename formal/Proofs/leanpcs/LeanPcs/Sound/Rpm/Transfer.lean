@@ -26,8 +26,7 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 
 /-- The indifferentiability simulator's bookkeeping, on states with a digest part of 40 bytes. -/
 abbrev PcsSim := Common.SimState Common.DigestBytes320 Common.KRest320 Common.KCap

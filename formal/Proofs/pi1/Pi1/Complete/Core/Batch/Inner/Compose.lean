@@ -23,7 +23,7 @@ A relation of commitment `c` is **read** by the batch (`RelReads`) when either
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 open Pi1.Complete.Core
 
 /-- **Flock's ring-switch claim on `q_flock`**: the ring-switch weight at `p` (the map `rm`) summed against the stack

@@ -16,7 +16,7 @@ public import Mathlib.Algebra.BigOperators.Field
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 LeanPcs.Common
+open Spec.Field Spec.Pi2
 
 /-- **A fold of `addFraction` is the sum of its terms**, from a running fraction with a nonzero denominator. -/
 theorem foldl_addFraction {ι : Type} (l : List ι) (v d : ι → E) (hd : ∀ x ∈ l, d x ≠ 0) (acc : Option (E × E))

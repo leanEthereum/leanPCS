@@ -16,7 +16,6 @@ public import KeccakVmProofs.KeccakVm.Instance
 
 namespace KeccakArith
 
-open Spec.Field
 open KeccakVm KeccakVm.KeccakIsa
 open LeanPcs.Protocol (Column boolVec boolIndex boolVec_cast)
 open Lv42.Protocol (M3Instance)

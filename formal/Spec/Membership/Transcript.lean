@@ -16,7 +16,7 @@ digest is the new state, and its last 24 bytes the challenge. A 40-byte root rid
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Field Spec.Keccak
 
 /-- **`root_halves`**: a 40-byte root as two scalars, its first 16 bytes as a big-endian number (`c₁` its first 8
 bytes, `c₀` the next 8, `c₂ = 0`), then its last 24 as an element. -/

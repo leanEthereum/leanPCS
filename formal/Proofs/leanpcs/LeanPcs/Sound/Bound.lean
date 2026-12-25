@@ -20,7 +20,6 @@ The statement's bound is `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319` (`extractionBou
 
 namespace LeanPcs
 
-open LeanPcs
 open scoped ENNReal
 
 /-- **The linear term fits**: `N · 2^-160 ≤ (Q + 2^15) · 2^-160` for `N = Q + V`, `V < 2^15`. -/

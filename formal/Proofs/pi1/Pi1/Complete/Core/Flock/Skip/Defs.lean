@@ -16,7 +16,7 @@ terms elaborate as the prover's and `cosetValues_eq` is `rfl`.
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.FlockProver
 
 /-- The Lagrange weights at the coset's nodes `φ(8 + i)`, in `K`. -/
 def lwOf : Array (Array K) := Array.ofFn (n := 8) fun i ↦ (lagrange 8 (phi (8 + i.val))).map (·.c0)

@@ -20,7 +20,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open Spec Spec.Field Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)

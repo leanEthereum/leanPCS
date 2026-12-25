@@ -15,17 +15,13 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 namespace Spec.Prover
 
-open _root_.Spec.Field
+open Spec.Field
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
 `2^height` positions. -/
 abbrev Word : Type := Nat → List K
 
-end Spec.Prover
-
-namespace Spec.Prover
-
-open Spec.Field Spec.Verifier.Compile
+open Spec.Verifier.Compile
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where

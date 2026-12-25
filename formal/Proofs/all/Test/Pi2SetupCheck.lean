@@ -17,7 +17,7 @@ Arguments: label prefixes to run (default: all four), checked by tasks, together
 check run holds, and says so when not all four ran.
 -/
 
-open Spec Spec.Pi2
+open Spec.Pi2
 
 def deployments : List (String × Spec.Recursion.Deployment) :=
   [("D8t at 8 signatures", Spec.Recursion.bench8 .values), ("S32 at 8 signatures", Spec.Recursion.bench8 .block),

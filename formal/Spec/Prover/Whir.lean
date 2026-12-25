@@ -25,7 +25,7 @@ running claim, which it does not track.
 
 namespace Spec.Prover
 
-open Spec.Field Spec.Verifier Spec.Verifier.Compile
+open Spec.Field Spec.Verifier
 
 /-! ## Ring switching -/
 

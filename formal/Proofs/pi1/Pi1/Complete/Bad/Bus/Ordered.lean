@@ -22,7 +22,7 @@ recorded tree with the bus message's root has every call first answered in the o
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
-open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
+open Spec Spec.Pi1.Prover LeanPcs.Complete
 open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId
   liftId_pure liftId_bind)
 

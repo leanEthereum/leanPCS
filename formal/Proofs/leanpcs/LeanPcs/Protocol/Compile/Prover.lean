@@ -28,7 +28,7 @@ open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak
 open Spec.Prover (nonceOf)
 
 @[expose] public section

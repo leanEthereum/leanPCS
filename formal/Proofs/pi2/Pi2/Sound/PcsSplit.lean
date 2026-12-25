@@ -19,7 +19,7 @@ the openings, leanPCS's claims (`claimBytesOf_eq`) of their stacks' variables (`
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt)
 
 /-- **The claims of a reduction the verifier read off a chain**: `W`'s and `Q`'s roots of `40` bytes, the points of

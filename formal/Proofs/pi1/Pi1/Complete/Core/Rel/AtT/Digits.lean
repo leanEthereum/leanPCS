@@ -23,7 +23,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Spec Pi1.Sound.Code
 open Base.Novel (nov basisAt)
 
 /-! ## The digits -/

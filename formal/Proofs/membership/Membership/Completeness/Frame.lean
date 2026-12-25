@@ -24,7 +24,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership
+open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership
 
 /-! ## The frame's bytes -/
 

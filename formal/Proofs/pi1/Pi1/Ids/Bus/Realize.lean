@@ -14,7 +14,7 @@ The memory's pull rows and the bytecode's rows are the instance's (`memPull_row`
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open Spec.Field Pi1.Rounds Spec Spec.Pi1
 open Lv42.Protocol (Side M3Instance)
 
 section Rows

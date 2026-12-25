@@ -20,7 +20,7 @@ three values, the bytecode's two, the heap's value and the constraint quotient's
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm
+open Spec
 
 /-- **The values at `t`**: 118. -/
 theorem valuesCount_eq : valuesCount = 118 := by decide +kernel

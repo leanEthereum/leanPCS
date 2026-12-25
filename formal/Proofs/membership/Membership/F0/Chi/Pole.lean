@@ -23,7 +23,7 @@ row. Here it is **proved** of `membershipT 22` from the structure of its rows an
 
 namespace Membership.F0.ChiClosed
 
-open Spec.Membership ChiBridge ChiWiring
+open Spec.Membership ChiWiring
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

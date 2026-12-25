@@ -39,7 +39,6 @@ appears only in `g` (`Spec.Field`).
 -/
 
 namespace Lv42.Parameters
-open Spec.Field
 
 @[expose] public section
 

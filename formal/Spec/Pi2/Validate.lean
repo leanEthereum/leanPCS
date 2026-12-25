@@ -16,8 +16,6 @@ outside push for every pull-less position and a public term for every outside pu
 
 namespace Spec.Pi2
 
-open Spec.Field
-
 /-- The pair covering each position (`pair_of`), or `none` if two pairs cover one position. -/
 def Circuit.pairOf (c : Circuit) : Option (Array (Option Nat)) :=
   c.pairs.toList.zipIdx.foldlM (fun (out : Array (Option Nat)) (pair, p) ↦

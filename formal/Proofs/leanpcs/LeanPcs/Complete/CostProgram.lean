@@ -20,7 +20,7 @@ The calculus bounds a commitment's rows by `64` words; leanPCS's later levels co
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol Spec.Verifier
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 
 /-! ## The calculus with rows of `W` words -/

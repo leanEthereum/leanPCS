@@ -36,7 +36,7 @@ specification, §`keccak:perm`) speaks of a state as `1600` bits, position `j = 
 
 namespace LeanPcs.Protocol.KeccakGkr
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Keccak Spec.Verifier
 
 @[expose] public section
 

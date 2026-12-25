@@ -36,8 +36,7 @@ For a kit `K`:
 
 namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
-open Spec.Verifier
+open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 

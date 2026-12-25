@@ -36,7 +36,7 @@ verifier (`Spec.Verifier.verifyWhir`, transcribing `verify_whir`):
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
   Spec.Verifier.Compile.VerifierProgram Finset
 
 @[expose] public section

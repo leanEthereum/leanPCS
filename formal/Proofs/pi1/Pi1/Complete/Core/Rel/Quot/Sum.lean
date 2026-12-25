@@ -14,7 +14,7 @@ has no coefficient from `count` on (**`sumParts_ok`**).
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open Spec.Field Spec.Membership Spec.Pi1.Prover
+open Spec.Field Spec.Pi1.Prover
 open Base.Novel (getD_ofFn)
 
 theorem parts_foldl_max_ge (parts : List Quot) : ∀ (m : ℕ), m ≤ parts.foldl (fun m q ↦ max m q.novel.size) m := by

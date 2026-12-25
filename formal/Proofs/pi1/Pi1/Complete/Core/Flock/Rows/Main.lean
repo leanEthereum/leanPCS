@@ -19,7 +19,7 @@ On every block of `q_flock`'s lanes (`Witness.lanesOf`: block `o` is `blockWords
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field Spec.LeanIsa Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.Pi1.Prover Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
 
 /-- A bit of a word, in `E`, is its `ofBool`. -/
 theorem bitE_ofBool (x : UInt64) {b : ℕ} (hb : b < 64) :

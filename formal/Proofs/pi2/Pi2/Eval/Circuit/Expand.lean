@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Expand` that `pi2-witness-check` evaluates, with
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi1 Spec.Pi2.Compile
+open Spec.Field Spec.Pi1
 
 variable (iv P S : Spec.Bytes)
 

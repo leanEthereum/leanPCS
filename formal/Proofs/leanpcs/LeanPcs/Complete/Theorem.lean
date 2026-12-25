@@ -28,7 +28,7 @@ namespace LeanPcs.Complete
 
 open Spec.Prover (grindTries)
 
-open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
+open Security.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 

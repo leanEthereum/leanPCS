@@ -27,7 +27,7 @@ and leanPCS's completeness (`LeanPcs/Complete/Cost*.lean`, `ExpTools.lean`).
 
 namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
+open Spec.Field Spec.Keccak Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
   LeanPcs.Protocol.KeccakHash
 open Spec.Prover (searchM)
 open LeanPcs.Protocol (findNonceBelow)

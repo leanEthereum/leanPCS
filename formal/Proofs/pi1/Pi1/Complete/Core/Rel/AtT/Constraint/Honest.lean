@@ -22,7 +22,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 open Base.Novel (nov)
 
 /-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/

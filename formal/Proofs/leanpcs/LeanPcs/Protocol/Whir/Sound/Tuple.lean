@@ -44,7 +44,7 @@ domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed b
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field LeanPcs.Protocol.Whir Polynomial Finset
+open Spec.Field Polynomial Finset
 
 @[expose] public section
 

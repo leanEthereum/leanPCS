@@ -34,7 +34,7 @@ compares with the circuit's hashes.
 
 namespace Security.Recursion
 
-open Spec Spec.Field Spec.LeanIsa
+open Spec Spec.LeanIsa
 
 /-- **The deployments of a fold**: at 128 signatures (the reference) and 8 (the benchmark's). -/
 def deployments (fold : Spec.Pi2.Fold) : List Spec.Recursion.Deployment :=

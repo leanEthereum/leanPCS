@@ -32,9 +32,9 @@ namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec
@@ -395,7 +395,7 @@ end LeanPcs.Zk.Masked.Calls
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa
+open LeanPcs Security.LeanPcs Spec.Field
 open LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls
 open LeanPcs.Zk.Calls (HashCost)
 open LeanPcs.Zk.Calls (HashCost blocks)

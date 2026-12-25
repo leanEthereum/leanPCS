@@ -22,7 +22,7 @@ the input rows spell (`extractor`).
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field
+open Spec
 
 /-- **The deployed ingredients.** -/
 noncomputable def deployed : Ingredients where

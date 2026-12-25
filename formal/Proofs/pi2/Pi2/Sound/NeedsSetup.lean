@@ -35,7 +35,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2
+open Spec Spec.Field Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always CommitKnown)

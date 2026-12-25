@@ -15,7 +15,7 @@ required. The stream's reads and the challenges are in `Reads.lean`; the roots a
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Spec.Verifier LeanPcs.Common
+open Spec Spec.Pi1 Spec.Field Spec.Verifier
 
 variable {env : Env} {w : Val}
 

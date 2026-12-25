@@ -13,8 +13,6 @@ public import Spec.Frame.H40
 
 namespace Spec.Frame
 
-open Spec.Field
-
 instance : Inhabited Spec.LeanPcs.Commitment := ⟨⟨Vector.replicate 5 0, 0⟩⟩
 
 /-- The PCS version a claim's first byte names (`wire::VERSION`). -/

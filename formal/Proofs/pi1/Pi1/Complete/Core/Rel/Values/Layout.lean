@@ -18,7 +18,7 @@ import Pi1.Complete.Core.Rel.Quot.On
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-! ## The layout's blocks -/
 

@@ -33,7 +33,7 @@ open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field
 
 /-- Open a commitment at `positions` from the back of the proof's bytes, in the tree of digests of
 `w` words, as the statement's `openWith` does, with `complete q` applied to the leaf at the

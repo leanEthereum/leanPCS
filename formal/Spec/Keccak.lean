@@ -34,10 +34,6 @@ def bitLength (n : Nat) : Nat := if n = 0 then 0 else Nat.log2 n + 1
 `value = 0`, the height of a table with no row. -/
 def log2Ceil (value : Nat) : Nat := bitLength (value - 1)
 
-end Spec.Keccak
-
-namespace Spec.Keccak
-
 def keccakRC : List UInt64 := [
   0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
   0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
@@ -53,10 +49,6 @@ def keccakRho : List Nat :=
 /-- The lane permutation: where lane `i = x + 5y` lands,
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
 def keccakPi (i : Nat) : Nat := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
-
-end Spec.Keccak
-
-namespace Spec.Keccak
 
 /-! ### Keccak-f[1600] -/
 
@@ -97,10 +89,6 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
 end F1600
 
 def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl F1600.round a
-
-end Spec.Keccak
-
-namespace Spec.Keccak
 
 /-- A Keccak-256 digest: its `32` bytes as four little-endian 64-bit words, the first four lanes of
 the last state. -/

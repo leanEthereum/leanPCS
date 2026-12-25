@@ -18,8 +18,8 @@ block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
+open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Spec.Pi1 Pi1.Sound.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
 /-- **The first call's input of Keccak-256 over a message of at least a block**: its first `136` bytes XORed into

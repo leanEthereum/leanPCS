@@ -16,7 +16,7 @@ public import Mathlib.Tactic.IntervalCases
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.FlockBlock
+open Spec.Field Spec.Keccak Spec.Pi1.FlockBlock
 
 /-- `rotl` is the spec's rotation below 64. -/
 theorem rotl_eq_rot (x : UInt64) {r : ℕ} (hr : r < 64) : rotl x r = F1600.rot x r := by

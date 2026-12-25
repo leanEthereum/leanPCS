@@ -25,8 +25,6 @@ and the slices. The ring switch's map is drawn later in π1-rec4 (with `t`, then
 
 namespace Spec.Pi1
 
-open Spec.Field
-
 section Generic
 
 variable {S : Type} {M : Type → Type} [Monad M] [Channel S M] [Inhabited S]

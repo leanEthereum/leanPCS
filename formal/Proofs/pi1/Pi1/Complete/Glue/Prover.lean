@@ -16,7 +16,7 @@ opening is refused, and otherwise its proof is the written stream with the three
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}

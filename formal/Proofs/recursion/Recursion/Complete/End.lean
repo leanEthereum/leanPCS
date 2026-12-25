@@ -22,7 +22,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2
 open Security.Recursion
 
 /-- **The honest run's stops and degenerate challenges**: a choice in scope, π1's honest run not failing on its own, and

@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Facts` that `pi2-witness-check` evaluates, witho
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile
 
 /-- **The check of π2's compiled circuit** (a part of `acceptsCheck`): the flow of the compiler's run passes, and so
 does every Keccak-f instance of the run, D8t's in rows of 8, S32's in rows of 32. -/
@@ -29,12 +29,6 @@ variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K
 /-- The compiler's run's flow. -/
 def runFlow (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Flow :=
   flowOf (deployedRun rows graph iv).1 (deployedRun rows graph iv).2
-
-end Pi2.Circuit
-
-namespace Pi2.Circuit
-
-open Spec.Field Spec.Pi2 Lay
 
 /-- The index of the first port of a source. -/
 def portOf (c : Layout.Circuit) (src : Layout.Source) : Nat := (c.ports.findIdx? (·.source == src)).getD 0

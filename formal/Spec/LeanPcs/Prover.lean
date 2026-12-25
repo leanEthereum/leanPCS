@@ -28,7 +28,7 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed 
 
 namespace Spec.LeanPcs.Prover
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Field Spec.Keccak Spec.Verifier
 open Spec.Verifier.Compile Spec.Prover
 
 /-! ## The levels -/

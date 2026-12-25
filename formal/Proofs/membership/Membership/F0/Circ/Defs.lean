@@ -15,8 +15,6 @@ public import Spec.Bytes
 
 namespace Membership.F0.PcsCircuit
 
-open Spec.Field Spec.LeanIsa Spec.Verifier
-
 /-- The tree's depth. -/
 def depth : Nat := 32
 /-- The pad of `y`. -/

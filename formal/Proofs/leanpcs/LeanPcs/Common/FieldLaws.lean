@@ -309,8 +309,6 @@ end LeanPcs.Common
 
 namespace Spec.Field
 
-open LeanPcs.Common
-
 theorem K.card : Fintype.card K = 2 ^ 64 := by
   rw [Fintype.card_congr K.equivFin, Fintype.card_fin]
 

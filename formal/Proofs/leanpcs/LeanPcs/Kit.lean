@@ -23,7 +23,7 @@ verifier (`LeanPcs.run_eq`, in `LeanPcs.WithHash`).
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-- The root two scalars encode: the three words of the first, then the first two of the
@@ -116,8 +116,8 @@ namespace Spec.LeanPcs
 @[expose] public section
 
 open _root_.LeanPcs
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile
 
 /-- The state of a run of leanPCS's verifier as the state of a run at the kit. -/
 def PcsState.toRun (s : PcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
@@ -128,8 +128,8 @@ end Spec.LeanPcs
 @[expose] public section
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs LeanPcs.Protocol
+open LeanPcs.Protocol.Compile
 
 /-- The state of a run at the kit as the state of a run of leanPCS's verifier. -/
 def Protocol.Compile.RunState.toPcs (s : RunState 5) : PcsState :=
@@ -143,8 +143,8 @@ namespace Spec.LeanPcs
 @[expose] public section
 
 open _root_.LeanPcs
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile
 
 @[simp] theorem PcsState.toPcs_toRun (s : PcsState) : s.toRun.toPcs = s := rfl
 
@@ -154,8 +154,8 @@ end Spec.LeanPcs
 @[expose] public section
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile
 
 @[simp] theorem toRun_toPcs (s : RunState 5) : s.toPcs.toRun = s := rfl
 

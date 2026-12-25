@@ -15,8 +15,8 @@ calls on every proof at every shape, a hash costing the blocks of its padded mes
 
 namespace LeanPcs
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom Spec.Verifier LeanPcs.Protocol.Rpm
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open LeanPcs.Common (lazyRandomPermutationOracles)
 

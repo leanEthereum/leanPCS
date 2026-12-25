@@ -25,7 +25,7 @@ The verifier's view is in terms of `Spec.Pi2` and `Pi2.Piop` (`Head`, `valuesRed
 
 namespace Pi2.Sound
 
-open Spec Spec.Verifier Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
+open Spec Spec.Verifier Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
 open Security.Recursion (StreamCells deployments instanceAt programIv)
 
 /-! ## The words and the claims -/

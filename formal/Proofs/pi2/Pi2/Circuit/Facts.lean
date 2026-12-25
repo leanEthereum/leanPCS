@@ -19,7 +19,7 @@ On any witness satisfying the compiled circuit `Spec.Pi2.compileLayout rows grap
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
 
@@ -52,13 +52,7 @@ theorem keccak32_sound (h : circuitCheck .thirtyTwo graph iv = true)
   have h' := (Bool.and_eq_true _ _).mp h
   exact s32_inst_keccakF h'.1 hw (List.all_eq_true.mp h'.2 I hI) s hs
 
-end Pi2.Circuit
-
 /-! ## The end fact: the circuit computes π1's recorded graph (proved in `Pi2.Circuit.Accepts`) -/
-
-namespace Pi2.Circuit
-
-open Spec.Field Spec.Keccak Spec.Pi2 Lay LeanPcs.Field
 
 /-- Port `J`'s limb `l`: the word role `l` of its row holds (`Ports::port` places the limbs at roles `0 .. L`). -/
 def portLimb (c : Layout.Circuit) (w : Nat → K) (J l : Nat) : K :=

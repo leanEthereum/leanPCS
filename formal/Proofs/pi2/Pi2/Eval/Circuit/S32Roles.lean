@@ -14,7 +14,7 @@ The definitions of `Pi2.Circuit.S32Roles` that `pi2-witness-check` evaluates, wi
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile
+open Spec.Pi2 Spec.Pi2.Compile
 
 /-- The table's cell at row cell `p` (`at32`'s inverse on `0 .. 32`). -/
 def inv32 (p : Nat) : Nat := if p ≤ 14 ∨ p = 31 then p else if p = 15 then 30 else p - 1

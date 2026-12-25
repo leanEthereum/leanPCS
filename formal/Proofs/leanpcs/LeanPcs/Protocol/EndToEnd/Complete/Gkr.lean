@@ -29,7 +29,7 @@ namespace LeanPcs.Protocol.EndToEnd.Complete
 open Spec.Prover (Script)
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier
-open LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd Finset
+open LeanPcs.Protocol.Whir.Complete Finset
 
 @[expose] public section
 

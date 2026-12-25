@@ -20,7 +20,7 @@ regions mean what their construction says, whatever cancels.
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
+open Spec.Field Spec.Pi2.Compile LeanPcs.Field
 
 /-- One term's value: a linear term's (its key's second cell `linearKey`) or a quadratic term's. -/
 def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=

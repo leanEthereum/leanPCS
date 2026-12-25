@@ -23,7 +23,7 @@ open Security
 
 namespace Recursion.Reduce
 
-open OracleComp Spec Spec.Field Spec.Keccak Spec.LeanIsa
+open OracleComp Spec Spec.Keccak Spec.LeanIsa
 open Security.Recursion Pi2.Sound Recursion.Couple
 
 variable (cells : StreamCells) (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (pi1Extractor :

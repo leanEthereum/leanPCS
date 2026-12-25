@@ -58,7 +58,7 @@ namespace PcsUse.Chain
 
 section
 open OracleComp OracleSpec
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
@@ -147,7 +147,7 @@ end
 /-! ## Challenges -/
 
 section
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 /-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
@@ -158,7 +158,7 @@ end
 /-! ## Keccak-256 runs -/
 
 section
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open LeanPcs (PermutationTranscript)
@@ -191,7 +191,7 @@ end
 
 section
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Field Spec.Keccak LeanPcs.Protocol
 open PcsUse (Evals BadSet)
 open Spec.LeanPcs (Digest320)
 /-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
@@ -301,7 +301,7 @@ end
 /-! ## Fresh answers -/
 
 section
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)

@@ -17,7 +17,7 @@ reading the setup's tuple at `(α, ω_x)` (`suP_tuple_eval`: `Σ_s eq(α, s) · 
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
 open Lv42.Protocol (Side)
 
 /-! ## The heap's blocks -/

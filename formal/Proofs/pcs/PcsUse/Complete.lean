@@ -331,7 +331,7 @@ end Opening
 
 section SZ
 
-open LeanPcs.ZkAlg LeanPcs.Protocol.Whir Spec.Verifier LeanPcs.Protocol.Verifier Spec.Field
+open LeanPcs.ZkAlg LeanPcs.Protocol.Whir
 
 /-- The words' extension at a point is that of their table on the cube. -/
 theorem multilinearEval_eq_mleK {n : ℕ} (W : Vector K (2 ^ n)) (p : Fin n → E) :

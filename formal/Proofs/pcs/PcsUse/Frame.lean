@@ -25,7 +25,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field Spec.LeanIsa Spec
+open LeanPcs Spec.Field Spec
 open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/

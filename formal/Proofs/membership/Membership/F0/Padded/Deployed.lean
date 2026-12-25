@@ -22,7 +22,7 @@ namespace Membership.F0.PaddedDeployed
 
 open Base.Ntt
 
-open Spec.Membership ChiClosed ChiWiring PaddedCircuit Spec.Field Finset Membership.F1 Base.Ntt LeanPcs.Field
+open Spec.Membership ChiClosed ChiWiring PaddedCircuit Spec.Field Finset Membership.F1 LeanPcs.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

@@ -21,7 +21,6 @@ excess entry is ignored, as `zip` ignores it.
 namespace Spec.Verifier
 
 open Spec.Field Spec.Keccak
-open Spec.LeanIsa
 
 def kToNat (a : K) : Nat := a.lane.toNat
 

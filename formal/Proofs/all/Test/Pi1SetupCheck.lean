@@ -16,8 +16,6 @@ not a `JUMP`) and the deployed setup commitment is leanPCS's commitment with Kec
 hold the same bytecode.
 -/
 
-open Spec
-
 public def main (args : List String) : IO UInt32 := do
   let [dir] := args | do IO.println "usage: pi1-setup-check TRACE"; return 2
   let d ← Pi1Prover.Dump.load dir

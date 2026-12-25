@@ -26,9 +26,9 @@ open Security
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog RunIn FwdIn Always)
 open Security.Frame (recorded)
 

@@ -20,7 +20,7 @@ From the trace of a chain program's rounds (`RoundsTrace`), run from a channel w
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (SpSt)
 
 /-- Folding `pushZero` over `zs` appends `zs` to the channel's zeros. -/

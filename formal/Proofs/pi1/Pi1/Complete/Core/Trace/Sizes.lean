@@ -17,7 +17,7 @@ verifier's prefix reads of it, with no fact about its rows' contents.
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.LeanIsa Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover
+open Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover
 
 /-- **The honest trace's shape facts.** -/
 theorem traceSizes_of {shape : Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}

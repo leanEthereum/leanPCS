@@ -22,8 +22,7 @@ has the zero state's capacity (`capZero_eq`) and `x_(i+1)` has `y_i`'s (`capOf_s
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
 /-- The kit's padding is `LeanPcs.Common.padding320`. -/

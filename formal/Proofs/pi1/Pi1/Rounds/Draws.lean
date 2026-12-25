@@ -19,7 +19,7 @@ A round of π1-rec4 draws several challenges from one call, which serve several 
 
 namespace Pi1.Rounds
 
-open Pi1.Rounds Spec.Field OracleComp LeanPcs.Field
+open Spec.Field OracleComp LeanPcs.Field
 open scoped ENNReal
 
 /-- **`a + b` uniform draws are `a` uniform draws, then `b` more.** -/

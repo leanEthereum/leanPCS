@@ -20,9 +20,9 @@ namespace Pi1.Complete.Bad
 
 attribute [local irreducible] LeanPcs.pcsKit
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open Spec.Pi1.Prover LeanPcs.Complete
 open PcsUse (leafBytes)
 
 /-! ## `mapM` in `Id` -/

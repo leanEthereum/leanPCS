@@ -24,7 +24,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa
+open Spec Spec.LeanIsa
 open Security.Recursion
 
 /-! ## The frame check: what it reads, then its verdict -/

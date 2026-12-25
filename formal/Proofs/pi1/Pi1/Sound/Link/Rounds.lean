@@ -27,7 +27,7 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always SpSt always_bind always_map always_recorded_bind)
 open Security.Frame (recorded)
 

@@ -25,7 +25,7 @@ open Spec.Verifier.Compile LeanPcs.Protocol.Compile
 
 namespace LeanPcs.Sound
 
-open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field
 
 /-- A run of the node a read leads to, after the read, is a run of the read node. -/
 theorem reachable_read_cons {α : Type} {k : E → VerifierProgram α} {e : E} {h : List Ev}
@@ -50,9 +50,8 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec.Verifier
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol
+open Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
   LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Sound (wordE kNat limb_wordE kNat_ofBits reachable_drop esc_drop
   boundary_drop)

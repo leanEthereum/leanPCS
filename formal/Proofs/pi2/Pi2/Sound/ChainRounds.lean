@@ -23,8 +23,8 @@ public import Pi2.Sound.ChainDefs
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
-open Pi1.Sound.Chain Pi1.Sound.Rate
+open Spec Spec.Field Spec.Pi2 Pi2.Piop
+open Pi1.Sound.Chain
 open Security.Recursion (Setup instanceAt)
 
 /-! ## The challenges off the states -/

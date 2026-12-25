@@ -27,7 +27,7 @@ unless it is a `JUMP`.
 namespace KeccakArith
 
 open Spec.Field LeanPcs.Field
-open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 open Air.Flat (Component)
 open Lv42.Flat (component)
 

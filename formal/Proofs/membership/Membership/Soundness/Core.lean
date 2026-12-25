@@ -22,7 +22,7 @@ the relation on the extracted cells.
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa
+open Spec Spec.Membership Spec.Field
 open Membership.F1 (Params Cell Msg₁ Msg₂ Index State₁ State₂ State₃ State₄)
 open Membership.Claims (Holds)
 

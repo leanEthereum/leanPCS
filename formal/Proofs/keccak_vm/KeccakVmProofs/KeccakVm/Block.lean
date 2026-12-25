@@ -20,7 +20,7 @@ open Lv42.Parameters
 namespace KeccakVm
 
 open Spec.Field Spec.Keccak
-open LeanPcs.Protocol Spec.LeanIsa Lv42.Protocol CompPoly CPoly
+open LeanPcs.Protocol Lv42.Protocol CompPoly CPoly
 open Lv42.Parameters.Flock (kSkip)
 
 /-! ## The Keccak-f block -/
