@@ -268,7 +268,8 @@ uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^119 + (Q + 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
   another, shows `2|Q|` rows and two folds: outside Theorems 1 and 5, and may leak the witness. The API enforces it:
   `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W` and `T` once each,
-  `quotient::opening::open` is crate-private, `prove_with_seed` (deterministic) is for tests and vectors only.
+  `quotient::opening::open_once` is crate-private, the deterministic `prove_with_seed_insecure` is for tests and
+  benchmarks only (a chosen or repeated seed breaks zero knowledge).
 - **Randomness**: masks and padding words come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and
   the cells' digest (`prover::Randomness::derive`): deployed zero knowledge is computational; the statistical
   statement needs true randomness.

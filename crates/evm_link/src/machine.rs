@@ -302,7 +302,9 @@ impl Chain {
             return rejected;
         };
         let code = self.code(piop);
-        let precompile = piop.0[..19] == [0; 19] && piop.0[19] <= 0x11;
+        // The precompiles' addresses: `0x00..=0x11` and P256VERIFY's `0x100` (EIP-7951).
+        let precompile =
+            piop.0[..18] == [0; 18] && ((piop.0[18] == 0 && piop.0[19] <= 0x11) || piop.0[18..] == [0x01, 0x00]);
         let delegated = code.starts_with(&[0xef, 0x01, 0x00]);
         if precompile || piop == LEANPCS_VERIFIER || gas < COLD_ACCOUNT_ACCESS || code.is_empty() || delegated {
             return rejected;

@@ -22,8 +22,8 @@ commitment = root (40 bytes) || ood (24 bytes)
   bit 0 the least significant. In WHIR's terms the words are 64 lanes of `2^(n−6)` words, word `i` being word
   `i mod 2^(n−6)` of lane `i >> (n−6)`: `x_0 … x_{n−7}` in-lane, `x_{n−6} … x_{n−1}` the lane
   (`lean_pcs::tests::the_variable_order_is_bit_j_for_x_j`).
-- **Well-formed**: version 1, `n` in leanPCS's tables (`16 ≤ n ≤ 32`), exactly `90 + 24 n` bytes
-  (`PcsClaim::decode`). leanVM's claim bytes are the draft's: no conversion.
+- **Well-formed**: version 1, `1 ≤ n ≤ 32`, exactly `90 + 24 n` bytes (the draft's; `wire::well_formed`); version 1
+  verifies `16 ≤ n ≤ 32`, leanPCS's tables (`PcsClaim::decode`). leanVM's claim bytes are the draft's: no conversion.
 - **The commitment.** `root`: the SHAKE256-320 Merkle root of WHIR's commitment (the 64 lanes Reed–Solomon encoded at
   rate `1/2`; a leaf the 64 words of a codeword position, little-endian; a node the hash of its two 40-byte children).
   `ood = f(z)`, `z_j` the low 24 bytes of `keccak256("leanPCS-ood" ‖ 0x01 ‖ n ‖ root ‖ j)`
@@ -60,8 +60,8 @@ one out: `z` is a random-oracle output of the root, drawn after the list is fixe
 polynomials in `n` variables agree at a uniform point of `E^n` with probability `≤ n/2^192` (Schwartz–Zippel). So an
 adversary trying `Q` roots finds a list with two members sharing their answer with probability
 `≤ Q · C(L, 2) · n / 2^192`, plus the hash's collisions. With leanPCS's sharp Johnson lists at level 0
-(`L = 171 / 86 / 58` at `n = 24 / 26 / 28`; `params/leanvm_rec_params.py`, `LEANPCS_JL`) it is `2^-173.6`,
-`2^-175.5`, `2^-176.5` a root; with leanerVM's coarser `listHi` (825 / 414 / 277, `LEANPCS_LIST_HI`) `≤ 2^-169.0`.
+(`L = 171 / 86 / 58` at `n = 24 / 26 / 28`; `params/leanvm_univariate_params.py`, `JL`) it is `2^-173.6`,
+`2^-175.5`, `2^-176.5` a root; with leanerVM's coarser `listHi` (825 / 414 / 277, `LIST_HI`) `≤ 2^-169.0`.
 
 Hence every claim opened against `(root, ood)` is of the one list member with that answer: **claims on one commitment
 may be opened and proven separately, one opening a claim**, and the forward-compatibility upgrade by one

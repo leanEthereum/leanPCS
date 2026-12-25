@@ -28,7 +28,7 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 ## 2. The frame and `LEANPCS_VERIFIER`
 
 - `frame::proof_frame(key, msg, statement, transcript)`: `data = k ‖ m ‖ key ‖ msg ‖ statement (40) ‖ transcript`;
-  `frame::proof_start` is the draft's (`k ∈ {20, 52, 60}`, `32 ≤ m ≤ 64`, a nonzero key, room for the statement).
+  `frame::proof_start` is the draft's (`k ∈ {32, 52, 60}`, `32 ≤ m ≤ 64`, a nonzero key, room for the statement).
   Both lines use `key = piop ‖ bytes(12)` (the PIOP contract's 20-byte address, then an empty `piop_key`: `k = 32`).
   The **resolved claim** is `k ‖ m ‖ key ‖ msg`; `frame::statement(data)` the dependency
   `(LEANPCS_SCHEME, statement, PCS_VK_HASH)`, read without running the EVM.
@@ -89,9 +89,10 @@ another `piop_id`.
 
 ## 6. Where the prototype differs from the draft
 
-- EIP-8141 as linked asks `32 ≤ k ≤ 64`; the draft (and we) take `k ∈ {20, 52, 60}`, an unpadded address.
+- EIP-8141 as linked asks `32 ≤ k ≤ 64`; the draft (and we) take only `k ∈ {32, 52, 60}` of it: the 20-byte address
+  then a `piop_key` of 12 zero bytes (none), 32 or 40 bytes.
 - `STATICCALL` to a stateless precompile is allowed in the pure context; the mock halts every `STATICCALL` (no PIOP
-  here calls one); `is_precompile` is approximated by `0x01..=0x11`.
+  here calls one); `is_precompile` is approximated by `0x01..=0x11` and P256VERIFY's `0x100`.
 - Not modelled: `HASCLAIM`, `resolve_claim`'s signing-hash substitution, the wrappers, `DEPS_HASH`, the mempool rules,
   per-transaction and per-frame costs.
 - The membership contract checks `CALLVALUE` (always zero in the pure context; harmless).
