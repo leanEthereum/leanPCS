@@ -91,8 +91,8 @@ def main (args : List String) : IO UInt32 := do
     | .error e =>
       IO.println s!"error: {e}"
       failed := true
-  let partial := skipSound || points || selected.length < runs.length
-  if partial then
+  let isPartial := skipSound || points || selected.length < runs.length
+  if isPartial then
     IO.println s!"partial: {selected.length} of {runs.length} deployments\
       {if skipSound then ", setupCheck skipped" else ""}{if points then ", at other commitments" else ""}"
-  return if failed then 1 else if partial then 2 else 0
+  return if failed then 1 else if isPartial then 2 else 0
