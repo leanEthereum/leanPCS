@@ -20,7 +20,7 @@ Three events bound everything (`Needs`, what the PCS layer `PcsUse` proves):
   the index's committed words);
 * `ChainHit bad₁ bad₂ bad₃t bad₃r`: it is accepted and a challenge falls in its bad set, the bad sets read the words
   extracted at the commitments the transcript absorbed before the challenge (`α` after `W`, `s` after `T`, `t` and `r`
-  after the revealed values), each of at most `2^27` elements.
+  after the revealed values), of at most `badAlpha`, `badS`, `badT` and `badR` elements.
 -/
 
 @[expose] public section
@@ -176,32 +176,38 @@ def Budget (adversary : Security.Membership.Adversary) (Q : Nat) : Prop :=
   ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q
 
 open Classical in
-/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`, below `2^126` calls
-(above, `ksBound` exceeds one):
+/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`
+(`Security.Membership`'s terms, at `gameCalls Q` calls):
 
-* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`);
+* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm` and half of
+  `modelTerm`;
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
-  (`PcsUse.Frame`, `PcsUse.Complete`);
-* `chain`: the challenges miss bad sets of at most `2^27` elements each, chosen from the words extracted at the roots
-  absorbed before them (`PcsUse.Fs`, `PcsUse.Stable`).
+  (`PcsUse.Frame`, `PcsUse.Complete`): `openingsTerm + indexTerm`;
+* `chain`: the challenges miss the deployed bad sets, chosen from the words extracted at the roots absorbed before them
+  (`PcsUse.Fs`, `PcsUse.Stable`): `chainTerm + stateTerm` and half of `modelTerm`.
 
 Their bounds add up to `Security.Membership.ksBound`. -/
 structure Needs : Prop where
-  frame : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
+  frame : ∀ adversary Q, Budget adversary Q →
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
-      ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
-  pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
+      Security.Membership.frameTerm Q +
+        (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
+          2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
+  pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 250 →
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak pcsExt) ≤
-      3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128
+      Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q
   chain : ∀ (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
       (bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop),
-      (∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ 2 ^ 27) →
-      (∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ 2 ^ 27) →
-      (∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ 2 ^ 27) →
-      (∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ 2 ^ 27) →
-      ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
+      (∀ st W, (Finset.univ.filter (bad₁ st W)).card ≤ Security.Membership.badAlpha) →
+      (∀ st W α T, (Finset.univ.filter (bad₂ st W α T)).card ≤ Security.Membership.badS) →
+      (∀ st W α T s stream, (Finset.univ.filter (bad₃t st W α T s stream)).card ≤ Security.Membership.badT) →
+      (∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ Security.Membership.badR) →
+      ∀ adversary Q, Budget adversary Q →
         Rpm.Pr (Rpm.run (experimentT adversary)) (ChainHit pcsExt bad₁ bad₂ bad₃t bad₃r) ≤
-          ((Q : Rat) + proofCalls) / 2 ^ 127 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
+          Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
+            ((((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) /
+              2 ^ 512 + ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
+              ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)
 
 end Membership.Soundness
 
