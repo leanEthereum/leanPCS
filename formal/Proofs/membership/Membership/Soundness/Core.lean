@@ -10,9 +10,9 @@ index, the readings of `W` and `T` as F1's messages, a witness from cells, (P5z)
 if F1's verifier accepts their polynomials (`accepts`), and cells satisfying `P` spelling a witness (`relation`).
 
 The bad sets are F1's: `α` (`bad₁`) and `s` (`bad₂`) whose drawing turns a false state of the round-by-round argument
-true (`State₁ … State₄`), at most `E1 ≤ 2^27` and `D2 ≤ 2^27` of them; `t` passing the conic witness claim on a wrong
-revealed triple (`bad₃t`, at most two) and `r` passing the wiring claim on wrong `next_u, next_v` (`bad₃r`, at most
-one), the two ways F1's verifier accepts at a false `State₄` (`Rounds.lean`'s step 1). **`extracts_of`**: an
+true (`State₁ … State₄`), at most `E1 ≤ 3 · 2^24 + 4` (`badAlpha`) and `D2 = 2^25` (`badS`) of them; `t` passing the
+conic witness claim on a wrong revealed triple (`bad₃t`, at most two, `badT`) and `r` passing the wiring claim on wrong
+`next_u, next_v` (`bad₃r`, at most one, `badR`), the two ways F1's verifier accepts at a false `State₄` (`Rounds.lean`'s step 1). **`extracts_of`**: an
 accepted traced outcome outside `FrameMismatch`, `PcsBreak` and `ChainHit` (at these bad sets) is one from which the
 extractor finds a witness: the claims hold, so F1's verifier accepts, so each state back to `State₁` holds, which is
 the relation on the extracted cells.
@@ -183,8 +183,9 @@ theorem card_cells_eq : Fintype.card (Cell ing.P.R') = 2 ^ 24 := by
   rw [Membership.F1.card_cells, ing.hR]; norm_num
 
 open Classical in
-/-- At most `2^27` values of `α` are bad. -/
-theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ ing st W)).card ≤ 2 ^ 27 := by
+/-- At most `badAlpha = 3 · 2^24 + 4` values of `α` are bad. -/
+theorem card_bad₁ (st : Statement) (W : WWords) :
+    (Finset.univ.filter (bad₁ ing st W)).card ≤ Security.Membership.badAlpha := by
   by_cases h : State₁ (F0.stmtOf st) (ing.readW W)
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun α _ hb ↦ hb.1 h
@@ -194,12 +195,13 @@ theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ 
       exact hα.2
     · have := Membership.F1.E1_le (P := ing.P)
       rw [card_cells_eq] at this
+      unfold Security.Membership.badAlpha
       omega
 
 open Classical in
-/-- At most `2^27` values of `s` are bad. -/
+/-- At most `badS = 2^25` values of `s` are bad. -/
 theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
-    (Finset.univ.filter (bad₂ ing st W α T)).card ≤ 2 ^ 27 := by
+    (Finset.univ.filter (bad₂ ing st W α T)).card ≤ Security.Membership.badS := by
   by_cases h : State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T)
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun s _ hb ↦ hb.1 h
@@ -208,12 +210,12 @@ theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
     · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hs ⊢
       exact hs.2
     · unfold Membership.F1.D2
-      rw [Membership.F1.card_T', ing.hR]; norm_num
+      rw [Membership.F1.card_T', ing.hR]; norm_num [Security.Membership.badS]
 
 open Classical in
-/-- At most `2^27` values of `t` are bad. -/
+/-- At most `badT = 2` values of `t` are bad. -/
 theorem card_bad₃t (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
-    (Finset.univ.filter (bad₃t ing st W α T s stream)).card ≤ 2 ^ 27 := by
+    (Finset.univ.filter (bad₃t ing st W α T s stream)).card ≤ Security.Membership.badT := by
   by_cases hv : Membership.F1.trueTriple (ing.readW W).1 s = (revealed stream).1
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun t _ hb ↦ hb.1 hv
@@ -229,20 +231,20 @@ theorem card_bad₃t (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E)
       · exact hcon.1
       · exact hcon.2.2
       · simpa [Membership.F1.trueVals, Membership.F1.expand, Membership.F1.trueTriple] using hcon.2.1
-    refine (Finset.card_le_card fun t ht ↦ ?_).trans ((Membership.F1.card_conic_le s _ _ hxy).trans (by norm_num))
+    refine (Finset.card_le_card fun t ht ↦ ?_).trans (Membership.F1.card_conic_le s _ _ hxy)
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢
     exact ht.2
 
 open Classical in
-/-- At most `2^27` values of `r` are bad. -/
+/-- At most `badR = 1` value of `r` is bad. -/
 theorem card_bad₃r (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) (stream : List E) :
-    (Finset.univ.filter (bad₃r ing st W α T s stream)).card ≤ 2 ^ 27 := by
+    (Finset.univ.filter (bad₃r ing st W α T s stream)).card ≤ Security.Membership.badR := by
   by_cases hn : (revealed stream).2.1 = (Membership.F1.mapE ing.I.sigmaU).eval s ∧
       (revealed stream).2.2 = (Membership.F1.mapE ing.I.sigmaV).eval s
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun r _ hb ↦ hb.1 hn
   · refine (Finset.card_le_card fun r hr ↦ ?_).trans
-      ((Membership.F1.card_wiring_le _ _ _ _ hn).trans (by norm_num))
+      (Membership.F1.card_wiring_le _ _ _ _ hn)
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr ⊢
     exact hr.2
 

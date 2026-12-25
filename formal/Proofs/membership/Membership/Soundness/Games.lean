@@ -7,6 +7,7 @@ public import PcsUse.Games
 public import PcsUse.Complete
 public import PcsUse.Sponge
 public import PcsUse.Basic
+public import PcsUse.Cost
 public import LeanPcs.Sound.Calls
 
 /-!
@@ -65,6 +66,22 @@ theorem keccak_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
     (Keccak.keccak256With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.Sound.Calls.blocks n) :=
   cost_mono (keccak_cost d) (blocks_mono h)
+
+/-- **SHAKE256-320 over the model's `π` makes one call a block.** -/
+theorem shake_cost (d : Bytes) :
+    (Spec.LeanPcs.shake256_320With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks d.length) := by
+  rw [Rpm.queryCostAtMost_permutationCallCost_iff,
+    LeanPcs.Natural.shake256_320With_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
+      (fun x f ↦ Rpm.toOracleComp_bind x f)]
+  simp only [Rpm.toOracleComp_queryPermutation]
+  exact PcsUse.hashCost.1 d
+
+/-- SHAKE256-320 of at most `n` bytes costs at most `blocks n` permutation calls. -/
+theorem shake_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
+    (Spec.LeanPcs.shake256_320With Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks n) :=
+  cost_mono (shake_cost d) (blocks_mono h)
 
 /-- `K320` of `x`: two blocks counts of `x` and one byte. -/
 theorem k320_cost (x : Bytes) {n : ℕ} (h : x.length + 1 ≤ n) :
@@ -211,9 +228,18 @@ theorem Pr_capped (adversary : Security.Membership.Adversary) (E : TraceOutcome 
 
 /-! ## The capped experiment's calls -/
 
-/-- The capped setup costs at most `2^40`. -/
-theorem setupC_cost : setupC.QueryCostAtMost Rpm.permutationCallCost (2 ^ 40) :=
-  cost_map _ (PcsUse.commit_cost _ _)
+/-- leanPCS's commitment at the index's `2^24` words makes `setupCalls` calls. -/
+theorem commitCost_index : LeanPcs.Zk.Masked.Calls.commitCost indexShape = Security.Membership.setupCalls := by
+  decide +kernel
+
+/-- leanPCS's opening at the index's `2^24` words makes at most `indexOpenCalls` calls. -/
+theorem openCost_index :
+    LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries indexShape = Security.Membership.indexOpenCalls := by
+  decide +kernel
+
+/-- The capped setup costs at most `setupCalls`. -/
+theorem setupC_cost : setupC.QueryCostAtMost Rpm.permutationCallCost Security.Membership.setupCalls :=
+  cost_map _ (commitCost_index ▸ PcsUse.commit_cost' _ _)
 
 /-- An adversary within budget `Q` costs at most `Q`. -/
 theorem adv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budget adversary Q) :
