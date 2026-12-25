@@ -1,6 +1,6 @@
 -- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit
--- 6175f1a07f0dc33bd3d640de0063d1006143ee91, file common/Common/Rerun.lean (MIT OR Apache-2.0), which leanVM
--- `3f48028f`'s `common` lacks. Changes: its two weight lemmas only.
+-- 6175f1a07f0dc33bd3d640de0063d1006143ee91, file common/Common/Rerun.lean (MIT OR Apache-2.0), which
+-- `LeanPcs.Common` lacks. Changes: its two weight lemmas only.
 module
 
 public import LeanPcs.Common.RomComm

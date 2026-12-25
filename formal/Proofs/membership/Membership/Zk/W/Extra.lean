@@ -12,7 +12,7 @@ import LeanPcs.Zk.Alg.Cancel
 /-!
 # `W`'s masks set the out-of-domain value and the first round message
 
-As vendored `LeanPcs/Pcs/Zk/Alg/Bad.lean` (`exists_masks_oodValue`) and `FirstMessage.lean`
+As `LeanPcs.Zk.Alg.Bad` (`exists_masks_oodValue`) and `FirstMessage.lean`
 (`exists_masks_firstCoeff`), with the masks on the first `2^12` cells of the halves `h = 0` of
 lane `0` (a data lane) and lane `1` (the partner lane of group `0`, in `D`), where `W`'s pruned
 layout has masks: stage 3 alone sets the out-of-domain answer, and the two lanes set the first

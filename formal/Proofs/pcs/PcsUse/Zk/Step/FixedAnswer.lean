@@ -8,9 +8,8 @@ public import LeanPcs.Zk.Step.FixedAnswer
 /-!
 # The strategies of the two tables, cut at the first bad history, are fixed-answer equivalent
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/FixedAnswer.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.FixedAnswer` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The Merkle-lazy game's strategies on the honest table and on the simulator's
 (`gameStrategy (realPick n data)`, `gameStrategy (fakePick n)`), each cut at the first bad history

@@ -6,9 +6,8 @@ public import LeanPcs.Zk.Step.RunIdealInv
 /-!
 # The run against the ideal opening: the invariant of the simulator is kept
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealInv.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.RunIdealInv` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 Every computation keeps the invariant of the simulator (`SimInv`) but for a coincidence of a
 fresh answer (`simInv_kept_proved`), a call at a time.

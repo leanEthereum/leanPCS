@@ -97,7 +97,7 @@ theorem exists_two_notK_six {n : ℕ} (hn : 6 ≤ n) (p : Vector E n) (hp : wHid
   exact ⟨⟨i, by omega⟩, ⟨j, by omega⟩, fun h ↦ hij (by simpa using h), key i hi hqi,
     key j hj hqj⟩
 
-/-- A nonzero `vanishingLane` is a lane that vanishes on the points (as vendored `BadConds.lean`). -/
+/-- A nonzero `vanishingLane` is a lane that vanishes on the points (as `LeanPcs.Zk.Alg.BadConds`). -/
 theorem vanishingLane_mem' {Y : Set K} (h : vanishingLane Y ≠ 0) :
     vanishingLane Y ∈ GQ (hatW lowBits) Y := by
   by_cases hex : ∃ U ∈ GQ (hatW lowBits) Y, U ≠ 0

@@ -1,4 +1,4 @@
--- New here: leanPCS's transfer of its tree hash for any game of the transfer's oracles (after leanVM `3f48028f`'s
+-- New here: leanPCS's transfer of its tree hash for any game of the transfer's oracles (after leanPCS's
 -- `real_close_rom`, `PcsUse/Zk/Stop/Real.lean`).
 module
 
@@ -12,7 +12,7 @@ random-permutation model with SHAKE256-320 the sponge over the permutation (`sim
 random-oracle model of the Merkle-lazy games (`runRom (simulateQ (lazyImpl plainBase) (embedZ X))`), where `H` is a
 random oracle and the indifferentiability simulator answers `π`, `π⁻¹`.
 
-* `realSide_eq`: the first is `common`'s real game of the two-oracle transfer (`zkGame_evalDistEq`'s argument);
+* `realSide_eq`: the first is `LeanPcs.Common`'s real game of the two-oracle transfer (`zkGame_evalDistEq`'s argument);
 * `romSide_eq`: the second is its random-oracle game (`romWorld_eq`'s);
 * **`transferZ`**: for a game of at most `q` permutation calls (`zCost`: a call of SHAKE256-320 counted by the blocks
   of its padded input), the two output `true` with probabilities within `q² / 2^508`, both ways

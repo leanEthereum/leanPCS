@@ -9,7 +9,7 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 # Facts on the fields `K` and `E`
 
 The characteristic-2 identities, `ofK` through finite sums and products and a lane's xor, each stated once for every
-package. `ofK_zero`, `ofK_one`, `ofK_add`, `ofK_mul`, `ofK_pow` are leanVM's (`Spec.Field.Field`).
+package. `ofK_zero`, `ofK_one`, `ofK_add`, `ofK_mul`, `ofK_pow` are `LeanPcs.Field`'s.
 -/
 
 @[expose] public section

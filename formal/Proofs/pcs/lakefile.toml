@@ -15,7 +15,7 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 # Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
-# the core's compiled copies of them (as in leanVM's packages).
+# the core's compiled copies of them.
 weak.linter.unreachableTactic = false
 weak.linter.unnecessarySeqFocus = false
 linter.extra.unreachableTactic = true
@@ -23,7 +23,7 @@ linter.extra.unnecessarySeqFocus = true
 # Mathlib's flexible linter: `simp` without `only` (and other flexible tactics) only where it closes the goal.
 weak.linter.flexible = true
 
-# The statement (`Spec/`, `Security/`) and the vendored leanPCS proofs (`common`, `lean_vm`, leanVM `3f48028f`).
+# The statement (`Spec/`, `Security/`) and leanPCS's proofs (`leanpcs`).
 [[require]]
 name = "spec"
 path = "../../Spec"
@@ -42,7 +42,7 @@ name = "eip-base"
 path = "../base"
 
 
-# The pins are leanVM `3f48028f`'s (`Proofs/lean_vm/lakefile.toml`), exactly: one revision of each in `formal/`.
+# The pins: one revision of each in `formal/`.
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

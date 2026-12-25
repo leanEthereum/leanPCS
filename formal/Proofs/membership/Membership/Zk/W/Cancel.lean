@@ -9,7 +9,7 @@ import LeanPcs.Field
 /-!
 # `W`'s pruned masks cancel a data difference (Lemma 3′)
 
-The three stages of leanPCS's construction (vendored `LeanPcs/Pcs/Zk/Alg/Cancel.lean`), on the lanes
+The three stages of leanPCS's construction (`LeanPcs.Zk.Alg.Cancel`), on the lanes
 `W`'s pruned layout masks (`docs/membership.md` §6.4), under the conditions `WConds`:
 
 * `stage1W`: the halves `h = 1` of the partner lanes of `G`: dense on `D` (the span of the

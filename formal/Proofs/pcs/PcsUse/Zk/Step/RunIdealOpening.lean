@@ -15,9 +15,8 @@ public import LeanPcs.Zk.Step.RunIdealOpening
 /-!
 # The opening from a fresh start
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealOpening.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.RunIdealOpening` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
+The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 Step S5 of the run against the ideal opening (`RunIdealSteps.lean`) is
 `opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:

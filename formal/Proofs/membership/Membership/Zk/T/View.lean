@@ -13,7 +13,7 @@ claim's lines.
 `viewVanishes_tCells`: the view of level `0` of a table with `T`'s cells vanishes when the claim's
 value is zero, the lanes weighed by `eq(α, ·)` sum to zero cell by cell, the opened rows are zero,
 and the table is zero on the lines `1 … 5` of the claim's point and `0 … 5` of the out-of-domain
-point (vendored `viewVanishes_of_lines`).
+point (`LeanPcs.Zk`'s `viewVanishes_of_lines`).
 -/
 
 @[expose] public section

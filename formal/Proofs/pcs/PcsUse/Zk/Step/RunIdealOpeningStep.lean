@@ -6,8 +6,8 @@ public import PcsUse.Zk.Step.RunIdealDriver
 /-!
 # The opening from a fresh start: the step
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealOpeningStep.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+Generalizes `LeanPcs.Zk.Step.RunIdealOpeningStep` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any
+`ZkLayout`.
 
 `opening_step_proved`, step S5 of the run against the ideal opening (`RunIdealSteps.lean`), from
 its three steps: the run in the environment is the driver's run in the

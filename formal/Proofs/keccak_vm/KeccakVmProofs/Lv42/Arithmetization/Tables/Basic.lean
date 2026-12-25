@@ -20,7 +20,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Channels
 
 Nothing here is transcribed. The limb arithmetic the tables share (`add_limbs`, `mul_limbs`,
 `ofK_eq_ofLimbs`, `isInK_ofLimbs`, `ofLimbs_of_isInK`, `ofLimbs_eq_zero_iff`) is
-`Spec.Field.Field`'s. A row's three-limb column `v` is the word
+`LeanPcs.Field`'s. A row's three-limb column `v` is the word
 `E.ofLimbs v[0] v[1] v[2]`, spelled as `MemPull.Guarantees` spells it.
 
 `guard_bind_eq_some_iff` is the `Option` fact the `*_refines_iff` characterisations need:

@@ -8,7 +8,7 @@ public import Base.Heap.Cantor
 # π2's PIOP: the points and the digits
 
 The PIOP's polynomials live over `E` (`Spec.Field.E`, `Spec.Field`), a field of characteristic two
-(`Common.FieldLaws`). Position `i` is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`,
+(`LeanPcs.Common.FieldLaws`). Position `i` is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`,
 `crates/membership/quotient/src/domain.rs`).
 
 **The one fact** about the basis is `CantorOK`, decided by the kernel (`cantorOK`): `β_0 = 1` and `S(β_(k+1)) = β_k`

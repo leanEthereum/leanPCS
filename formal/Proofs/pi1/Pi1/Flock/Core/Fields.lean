@@ -38,7 +38,7 @@ open Lv42.Parameters Lv42.Protocol Spec.Field LeanPcs.Protocol CompPoly CMlPolyn
 
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
-leanVM `3f48028f` proves these in `LeanPcs.Protocol.Ring` (`Protocol/RingFields.lean`, on its fields `K`, `E`):
+leanPCS's proofs prove these in `LeanPcs.Protocol.RingFields` (namespace `LeanPcs.Protocol.Ring`, on `K`, `E`):
 restated here under the names the proofs use. `K.pow_two_pow_sixtyFour` is `Spec.Field`'. -/
 
 /-- In characteristic two, `x^(2^a) = x^(2^b)` with `a ≤ b` gives `x^(2^(b-a)) = x`. -/

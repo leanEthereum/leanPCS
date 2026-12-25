@@ -91,7 +91,7 @@ theorem sum_testBit (n : ℕ) :
   apply toPolyBF64_injective
   rw [toPolyBF64_sum fun i => n.testBit i, toPolyBF64_ofNat]
 
-/-- **`F64` is the statement's `K`**, as fields: the word unchanged (`common`'s `K.ringEquivBF`). -/
+/-- **`F64` is the statement's `K`**, as fields: the word unchanged (`LeanPcs.Common`'s `K.ringEquivBF`). -/
 def ringEquivK : F64 ≃+* K := K.ringEquivBF.symm
 
 end F64

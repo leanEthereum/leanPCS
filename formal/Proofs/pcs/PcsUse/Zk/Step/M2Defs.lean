@@ -6,9 +6,8 @@ public import PcsUse.Zk.Hybrids
 /-!
 # The leaves the commitments plant
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/M2Defs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M2Defs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The Merkle-lazy commitment on the honest table plants, for each masks it tries, the tree of the
 rows of level `0` of the table of the data and these masks. `plantedLeaves` is the bytes of these
@@ -43,7 +42,7 @@ open OracleComp
 open scoped ENNReal
 
 /-- **Two planted leaves are equal rarely** over the masks, at every admitted shape: in leanPCS's
-layout, vendored `Step/M2Rows.lean`'s `plantedCollide_le`. -/
+layout, `LeanPcs.Zk.Step.M2Rows`' `plantedCollide_le`. -/
 class ZkLayoutM2 : Prop where
   plantedCollide : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate → ∀ data : Vector K (ZkLayout.dataLen n),
     Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤

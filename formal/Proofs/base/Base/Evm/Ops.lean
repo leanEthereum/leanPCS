@@ -1,5 +1,5 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `mul_conj` is leanVM `3f48028f`'s
--- (`formal/Proofs/common/Common/FieldLaws.lean`, private there; MIT OR Apache-2.0).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `mul_conj` is
+-- `LeanPcs.Common.FieldLaws`' (private there).
 module
 
 public import Base.Evm.Look

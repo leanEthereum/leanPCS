@@ -13,8 +13,8 @@ public import LeanPcs.Zk.Stop.IdealEvent
 
 `leanPcsLayout`: leanPCS's zero-knowledge layout (`LeanPcs.Zk.table`, `LeanPcs.Zk.point`,
 `LeanPcs.Zk.hides`, at the shapes of `ZkValid`) as a `ZkLayout`, its `good` challenges and bounds
-those of the vendored proof (`LeanPcs/Pcs/Zk/AlgFacts.lean`, `Stop/IdealEvent.lean`). Its algebra
-(`leanPcs_facts`) is the vendored proof's lemmas, so `ZkLayoutFacts` holds of at least one layout.
+those of leanPCS's proof (`LeanPcs.Zk.AlgFacts`, `LeanPcs.Zk.Stop.IdealEvent`). Its algebra
+(`leanPcs_facts`) is that proof's lemmas, so `ZkLayoutFacts` holds of at least one layout.
 -/
 
 @[expose] public section
@@ -49,7 +49,7 @@ section Facts
 
 attribute [local instance] leanPcsLayout
 
-/-- **The algebra of leanPCS's layout**, from the vendored proof's `algFacts'`, `free_family`,
+/-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
 theorem leanPcs_facts : ZkLayoutFacts where
   layoutEval hv data masks p := LeanPcs.Zk.algFacts'.layoutEval _ _ hv data masks p

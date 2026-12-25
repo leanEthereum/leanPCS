@@ -25,8 +25,8 @@ At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`. Specification Lemma 6.
 Corollary 6.5 (`doc/leanvm/body/06-bus-interactions.tex`, §6.2 "Flush rules" and §6.3), stated over
 abstract lists so that the memory pair and the bytecode pair (`KeccakArith.SMemChannel`,
 `KeccakArith.SBcChannel`) are two instances of one argument: the counting argument of the
-lookup theorem. It uses only the field `K` and its generator `g` (`Spec.Field.Field`,
-`Spec.Field.Generator`), nothing about the witness.
+lookup theorem. It uses only the field `K` and its generator `g` (`LeanPcs.Field`,
+`LeanPcs.Generator`), nothing about the witness.
 
 **Lemma 6.3** (`eq_nil_of_perm_map_mul_g`): a list `P` of nonzero elements of `K` with
 `g · P` a permutation of `P` and fewer than `2^64 - 1` entries is empty. An entry `c` gives the

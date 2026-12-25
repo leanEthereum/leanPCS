@@ -36,7 +36,7 @@ The verifier rejects an announcement outside these caps before any reduction run
 `2^64 - 1`, the bound the bus argument needs (specification §6.2). Each cap is a log-2 size, as
 announced, so that `Program.logSize_le`, `HasPublicBoundary` and `Caps` state the verifier's
 checks by name. The codes are symbolic powers of `g`; the value of `g`
-appears only in `Spec.Field.Generator`.
+appears only in `g` (`Spec.Field`).
 -/
 
 namespace Lv42.Parameters

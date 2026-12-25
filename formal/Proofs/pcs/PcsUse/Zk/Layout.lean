@@ -10,7 +10,7 @@ public import LeanPcs.Zk.Hybrids
 
 leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `LeanPcs.ZeroKnowledge`) is about one
 layout, `LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
-uniform. Its proof (vendored leanVM `3f48028f`, `LeanPcs/Pcs/Zk`) reads that layout only through
+uniform. Its proof (`LeanPcs.Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
 **masked layout** (`ZkLayout`): the data of `dataLen n` words and a table of `2^(n+2)` uniform
 words, the masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point

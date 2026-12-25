@@ -5,7 +5,7 @@ public import Membership.Zk.W.Extra
 /-!
 # Rows of `W`'s tables with uniform masks are distinct
 
-As vendored `LeanPcs/Pcs/Zk/Step/M2Rows.lean` and `Step/M1Leaf.lean` (`free_family`), with the
+As `LeanPcs.Zk.Step.M2Rows` and `LeanPcs.Zk.Step.M1Leaf` (`free_family`), with the
 shifts (`M2.bump`) on the data lanes only, whose halves `h = 0` keep masks on their first `2^12`
 cells in `W`'s pruned layout: adding `t v` to the first (or second) cell of the half `h = 0` of the
 data lane of group `v` adds `t v` times a basis polynomial to the lane (`laneAt_table_bump_W`).

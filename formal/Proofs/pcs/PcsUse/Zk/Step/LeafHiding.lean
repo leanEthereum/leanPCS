@@ -6,9 +6,8 @@ public import PcsUse.Zk.Step.LeafEnv
 /-!
 # An environment whose point hides the data turns the history bad as often
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/LeafHiding.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.LeafHiding` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 An environment is turned into one whose point always hides the data (`hidingEnv`), of
 the same number of calls (`hidingEnv_callsAtMost`). The history of its run turns bad

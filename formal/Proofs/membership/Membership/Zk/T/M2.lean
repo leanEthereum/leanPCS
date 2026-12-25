@@ -5,7 +5,7 @@ public import Membership.Zk.T.Facts
 /-!
 # Rows of `T`'s tables with uniform masks are distinct
 
-As vendored `LeanPcs/Pcs/Zk/Step/M2Rows.lean`, with the shifts on the free words of the slot
+As `LeanPcs.Zk.Step.M2Rows`, with the shifts on the free words of the slot
 `(0, 0)` of the partner lanes of the groups `0 … 4` (in `G`), at their first or second cell
 (`shiftT`): two leaves are equal with probability at most `1 / |K|^5`, and two planted leaves with
 probability at most `m2Error` (`t_m2`).

@@ -7,8 +7,7 @@ import PcsUse.Zk.Step.RunIdealPlant
 /-!
 # The run against the ideal opening: the batching challenge
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealSample.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+Generalizes `LeanPcs.Zk.Step.RunIdealSample` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
 
 The step S3 of `run_le_ideal` (`sample_step_proved`): the script's first `sample`, at the start of
 an opening from a seed that the simulator holds, is one call of `π` at the duplex input of the

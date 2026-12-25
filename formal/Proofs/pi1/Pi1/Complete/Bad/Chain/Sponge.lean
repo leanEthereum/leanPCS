@@ -7,8 +7,8 @@ public import Pi1.Complete.Bad.Bind.Chain
 /-!
 # Keccak-256's sponge as a chain of calls
 
-Keccak-256's state over the permutation is `common`'s sponge over the kit's states (`keccakStateWith_eq_kit`): each
-block is XORed into the rate (`Common.absorb`, the capacity kept) and the permutation called. As forward calls
+Keccak-256's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states (`keccakStateWith_eq_kit`):
+each block is XORed into the rate (`Common.absorb`, the capacity kept) and the permutation called. As forward calls
 (`fwdF`, `kitF`) at a function `g`, absorbing blocks has the sponge's end as its value and the sponge's inputs as its
 forward inputs (`fwdLog`): **`absorbAll_kitF`** (`spongeEnd`, `spongeInputs`). These inputs are the chain
 `x_0 … x_n`: `x_0` absorbs the first block into the zero state, `x_(i+1)` the next block into `y_i = g x_i`, so `x_0`

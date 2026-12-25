@@ -33,7 +33,7 @@ def Pi2ContractIsVerifier (fold : Spec.Pi2.Fold) : Prop :=
   ContractIsVerifier (Spec.Pi2.contract fold) (Spec.Pi2.verifyFrame fold)
 
 /-- Commitments are equal when their roots and out-of-domain answers are. (`Spec` derives none for
-`LeanPcs.Commitment`, a vendored type; should it ever, this instance goes.) -/
+`LeanPcs.Commitment`; should it ever, this instance goes.) -/
 instance : DecidableEq LeanPcs.Commitment := fun a b ↦
   decidable_of_iff (a.root = b.root ∧ a.oodValue = b.oodValue) (by cases a; cases b; simp)
 

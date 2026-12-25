@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The three definitions leanerVM `mumbai`'s
--- `Statement/Field.lean` and `LeanPcs/Parameters/Field.lean` had and leanVM `3f48028f`'s do not, as `Lv42` reads them.
+-- `Statement/Field.lean` and its parameters' `Field.lean` had and `Spec.Field` does not, as `Lv42` reads them.
 module
 
 public import LeanPcs.Field

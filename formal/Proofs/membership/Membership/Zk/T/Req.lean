@@ -9,8 +9,8 @@ public import Membership.Zk.T.M2
   round message is set by masks at the out-of-domain points that read the `κ`-masks
   (`ZkLayout.oodOk`: `eKap(z₂₀, z₂₁) ≠ 0`), which good challenges have.
 * `t_rare`: `T`'s good challenges are leanPCS's at the shuffled point (`tShuffleN`), at an
-  out-of-domain point with `eKap(z₂₀, z₂₁) ≠ 0`. The ideal opening misses the first with the
-  vendored proof's bounds, and the second with probability at most `2 / 2^192`: of the two uniform
+  out-of-domain point with `eKap(z₂₀, z₂₁) ≠ 0`. The ideal opening misses the first with
+  leanPCS's bounds, and the second with probability at most `2 / 2^192`: of the two uniform
   points the ideal commitment tries, each has `eKap(z₂₀, z₂₁) = 0` for at most one value of `z₂₀`.
 * `t_isTLayout`: `tZkLayout` is `IsTLayout` (`PcsUse.Zk.Layouts`): its table is
   `Spec.Membership.tTable` of the data (`tDataOf`) and of masks read at their positions
@@ -87,8 +87,8 @@ theorem hides_tShuffleN {p : Vector E (20 + 6)} (h : wHides p = true) :
   refine le_trans h1 (List.Sublist.length_le (List.Sublist.filter _ ?_))
   exact List.take_sublist_take_left (by omega)
 
-/-- The ideal draws at the shuffled points are those at the points, shuffled, as the vendored
-proof's challenges. -/
+/-- The ideal draws at the shuffled points are those at the points, shuffled, as leanPCS's
+challenges. -/
 theorem idealDraws_shuffle {n : Nat} (choose : List E → Vector E n × E)
     (queries : ProbComp (List Nat)) :
     LeanPcs.Zk.idealDraws (fun z ↦ (tShuffleN (choose z).1, (choose z).2)) queries =
@@ -169,7 +169,7 @@ theorem goodStop_iffT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Le
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg, hp, hk⟩
 
-/-- **A view in `T`'s `LeafOpen`**, at such points, is in the vendored proof's `LeafOpen` at the
+/-- **A view in `T`'s `LeafOpen`**, at such points, is in leanPCS's `LeafOpen` at the
 shuffled point. -/
 theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) (hk : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0)
@@ -194,7 +194,7 @@ theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Lev
           (by rw [hq]; exact hz), hp, hk⟩
     · exact .inl hlen
 
-/-- **The challenges of `T`'s layout are good but rarely**: the vendored proof's
+/-- **The challenges of `T`'s layout are good but rarely**: leanPCS's
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at the shuffled points (which hide
 the data in leanPCS's sense, `hides_tShuffleN`), and the out-of-domain point reads the `κ`-masks
 but with probability `2 / 2^192` (`idealDraws_eKap_le`). -/

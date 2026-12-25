@@ -8,9 +8,8 @@ public import LeanPcs.Zk.Step.RunIdeal
 /-!
 # The run against the ideal opening
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdeal.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.RunIdeal` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `run_le_ideal`: in the Merkle-lazy run on the honest table, after the choice of an environment
 of at most `Q` calls, the history has a mismatch, or the challenges of its opening are in a set

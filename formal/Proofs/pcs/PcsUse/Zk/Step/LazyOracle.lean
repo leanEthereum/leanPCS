@@ -6,9 +6,8 @@ public import LeanPcs.Zk.Step.LazyOracle
 /-!
 # The oracles of the Merkle-lazy run answer a repeated call alike
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/LazyOracle.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.LazyOracle` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 In the run of the Merkle-lazy game over the two random oracles lazily sampled (`runS`), the tree
 hash `H` is answered from a cache and the permutation by the indifferentiability simulator, which

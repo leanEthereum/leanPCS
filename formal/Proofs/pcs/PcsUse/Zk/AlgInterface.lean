@@ -6,12 +6,11 @@ public import LeanPcs.Zk.AlgInterface
 /-!
 # What the zero-knowledge proof takes from the algebra of the layout
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/AlgInterface.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanPcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.AlgInterface` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
-which `LeanPcs/Pcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
+which `LeanPcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
 specification's functions, for any layout, as the class `ZkLayoutFacts` that the steps' proofs
 assume.
 
@@ -42,8 +41,8 @@ open LeanPcs.WhirProver (stackWordFast stackTableA basisTableA prodRound prodFol
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`
-(vendored `LeanPcs/Pcs/Zk/AlgInterface.lean`), `free_family` (`Step/M1Leaf.lean`) and
-`exists_masks_firstMessage` (`FirstMessage.lean`), proved from `LeanPcs/Pcs/Zk/Alg/`. -/
+(`LeanPcs.Zk.AlgInterface`), `free_family` (`Step/M1Leaf.lean`) and
+`exists_masks_firstMessage` (`FirstMessage.lean`), proved from `LeanPcs/Zk/Alg/`. -/
 class ZkLayoutFacts : Prop where
   /-- The table takes at the point of the table the value of the data at the point, whatever the
   masks. -/

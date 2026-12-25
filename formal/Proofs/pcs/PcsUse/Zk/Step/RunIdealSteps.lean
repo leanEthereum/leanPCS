@@ -7,8 +7,7 @@ public import PcsUse.Zk.Step.RunIdealChoice
 /-!
 # The run against the ideal opening: the steps
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanPcs/Pcs/Zk/Step/RunIdealSteps.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+Generalizes `LeanPcs.Zk.Step.RunIdealSteps` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
 
 The steps from which `run_le_ideal` is proved (`RunIdeal.lean`), one for each move of the run and
 one for the masks. Each is a statement about one step of the environment (`gameEnv plainBase`)
