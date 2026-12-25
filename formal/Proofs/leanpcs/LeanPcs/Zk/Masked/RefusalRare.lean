@@ -422,7 +422,7 @@ theorem decideNone_le {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q) :
       exact plant_refused_le hv _ m c.2.1 c.2.2
     have h3 := attempt_refused_le_tight hsz hv (realPick c.1.n c.1.data) m
     have hn : c.1.n ≤ 30 := by
-      have h2 := hv.1.2.1
+      have h2 := hv.zk.1.2.1
       dsimp only at h2
       unfold LeanPcs.maxVariables at h2
       omega
