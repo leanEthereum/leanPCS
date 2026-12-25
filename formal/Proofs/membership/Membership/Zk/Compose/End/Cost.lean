@@ -15,7 +15,7 @@ Merkle-lazy ones (`envT`), the Keccak-256 chain of the transcript and the verifi
 `envCalls = 2^84`, for a statement whose resolved claim has at most `2^80` bytes (the label the chain hashes twice):
 **`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
 
-The counts are crude, from `Proofs/leanpcs/LeanPcs/Zk/Masked/Calls.lean`'s (`commitH_cost`, `zkCommitH_cost`, `zkProveStopH_cost'`) and,
+The counts are crude, from `LeanPcs.Zk.Masked.Calls`' (`commitH_cost`, `zkCommitH_cost`, `zkProveStopH_cost'`) and,
 for `W`'s Merkle-lazy commitment and opening, from `Step/HashedLe.lean`'s driver count with a reprogramming of `H`
 at each opened leaf charged two calls (`lazyProveE_cost`).
 -/

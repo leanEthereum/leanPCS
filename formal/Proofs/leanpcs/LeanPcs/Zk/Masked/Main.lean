@@ -7,7 +7,6 @@ public import LeanPcs.Zk.Masked.Step.RomCloseLazy
 public import LeanPcs.Zk.Masked.Step.EverBad
 public import LeanPcs.Zk.Masked.Step.RefuseClose
 public import LeanPcs.Zk.Masked.Step.EnvNatural
-public import LeanPcs.Zk.Main
 
 /-!
 # The zero-knowledge steps in a masked layout, and their errors
@@ -71,8 +70,53 @@ theorem errors_le (Q : Nat) :
       _ = (Q : Rat) / 2 ^ 189 := by ring
   linarith
 
-/-! ## The chain -/
-
 end LeanPcs.Zk.Masked
+
+namespace LeanPcs.Zk
+
+open OracleComp OracleSpec
+open scoped ENNReal
+
+/-! ## Chaining the steps' bounds -/
+
+/-- The transfer's error, of `ℝ≥0∞`, is the statement's second term, of `Rat`. -/
+theorem transferError_eq (Q : Nat) :
+    ((Q + 2 ^ 82 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508 =
+      ENNReal.ofReal ((((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 : Rat) : ℝ) := by
+  rw [Rpm.ofReal_ratCast_div_two_pow, Rpm.ofReal_ratCast_pow _ (by positivity),
+    Rpm.ofReal_ratCast_add (by positivity) (by positivity), Rpm.ofReal_ratCast_natCast,
+    Rpm.ofReal_ratCast_pow _ (by positivity), Rpm.ofReal_ratCast_ofNat, div_eq_mul_inv,
+    ENNReal.inv_pow, Nat.cast_add, Nat.cast_pow, Nat.cast_ofNat]
+
+/-- Four bounds in a row. -/
+theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 : p1 ≤ p2 + e2)
+    (h3 : p2 ≤ p3 + e3) (h4 : p3 ≤ b + e4) : a ≤ b + (e1 + (e2 + e3 + e4)) :=
+  calc a ≤ p1 + e1 := h1
+    _ ≤ p2 + e2 + e1 := by gcongr
+    _ ≤ p3 + e3 + e2 + e1 := by gcongr
+    _ ≤ b + e4 + e3 + e2 + e1 := by gcongr
+    _ = b + (e1 + (e2 + e3 + e4)) := by ring
+
+/-- A bound of `ℝ≥0∞` between probabilities of `Rat` is one of `Rat`. -/
+theorem rat_le_of_ofReal_le {a b e1 e2 e3 e4 : Rat} (hb : 0 ≤ b) (h1 : 0 ≤ e1) (h2 : 0 ≤ e2)
+    (h3 : 0 ≤ e3) (h4 : 0 ≤ e4)
+    (h : ENNReal.ofReal (a : ℝ) ≤ ENNReal.ofReal (b : ℝ) +
+      (ENNReal.ofReal (e1 : ℝ) + (ENNReal.ofReal (e2 : ℝ) + ENNReal.ofReal (e3 : ℝ) +
+        ENNReal.ofReal (e4 : ℝ)))) :
+    a ≤ b + (e1 + (e2 + e3 + e4)) := by
+  rw [← Rpm.ofReal_ratCast_add h2 h3, ← Rpm.ofReal_ratCast_add (add_nonneg h2 h3) h4,
+    ← Rpm.ofReal_ratCast_add h1 (add_nonneg (add_nonneg h2 h3) h4),
+    ← Rpm.ofReal_ratCast_add hb (add_nonneg h1 (add_nonneg (add_nonneg h2 h3) h4)),
+    ENNReal.ofReal_le_ofReal_iff (Rat.cast_nonneg.mpr
+      (add_nonneg hb (add_nonneg h1 (add_nonneg (add_nonneg h2 h3) h4))))] at h
+  exact_mod_cast h
+
+/-- Two chains of bounds, one each way, within a bound on the errors' sum. -/
+theorem bounds_of_chain {real ideal t l w r bound : Rat}
+    (hri : real ≤ ideal + (t + (l + w + r))) (hir : ideal ≤ real + (r + (w + l + t)))
+    (hbound : t + (l + w + r) ≤ bound) : real - ideal ≤ bound ∧ ideal - real ≤ bound := by
+  constructor <;> linarith
+
+end LeanPcs.Zk
 
 end
