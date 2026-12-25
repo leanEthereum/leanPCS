@@ -174,7 +174,7 @@ The sender proves the openings of its transaction's statements client side, as o
 
 ### Why `PCS_GAS` is 5000
 
-2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7623](./eip-7623.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once.
+2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7976](./eip-7976.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once.
 
 ### How a proof signs its transaction
 
@@ -248,7 +248,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5544ac754eb7e37d348bbcd867397f5b1d46c8d6/crates/lean_pcs).
+Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/6a633f6480f553e8170bd88910618d4507bbcb65/crates/lean_pcs).
 
 ## Security Considerations
 
