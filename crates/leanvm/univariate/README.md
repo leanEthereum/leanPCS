@@ -13,7 +13,8 @@ per commitment (a point of its whole stack). Design: [`docs/pi1.md`](../../../do
 - `tests/vectors/` holds the committed real π1-rec4 proofs (the input and the claims): `keccak8_rec4.txt` (8
   signatures, the benchmark), `keccak128_rec4.txt` (128, the reference) and `keccak_rec4.txt` (400); replayed by
   `tests/evm_vectors.rs` against the Rust verifier, written by `tests/prove_real.rs` (`WRITE_VECTORS=<dir>`).
-  `tests/lean_keccak_vectors.rs` writes the vectors of `formal/UniKeccak`'s differential runner.
+  `tests/lean_keccak_vectors.rs` writes the vectors of `formal/`'s `lake exe pi1-differential`
+  (`formal/Proofs/all/Test/Pi1Differential.lean`).
 
 ```sh
 cargo test --release -p leanvm_univariate                                    # vectors, Flock, stacks
