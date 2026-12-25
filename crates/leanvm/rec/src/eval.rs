@@ -64,9 +64,6 @@ pub fn evaluate(graph: &Graph, seed: [u8; 32], public: &[u8; 32], stream: &[u8])
                 Value::State(keccak256(&input))
             }
             Node::Low(h) => Value::E(challenge_of(&values[h as usize].state())),
-            Node::Narrow(h) => Value::E(leanvm_statement::transcript::narrow(challenge_of(
-                &values[h as usize].state(),
-            ))),
             // A wide draw's challenge `k`: the hash `h`'s sponge rate, recomputed from its input.
             Node::Wide(h, k) => {
                 let Node::Hash(s, from, to) = graph.nodes[h as usize] else {

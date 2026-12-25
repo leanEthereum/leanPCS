@@ -74,7 +74,6 @@ fn node_text(node: &Node) -> String {
         Node::Seed => ".seed".to_string(),
         Node::Hash(state, from, to) => format!(".hash {state} {from} {to}"),
         Node::Low(h) => format!(".low {h}"),
-        Node::Narrow(h) => format!(".narrow {h}"),
         Node::Wide(h, k) => format!(".wide {h} {k}"),
         Node::Bits(v, shift, width) => format!(".bits {v} {shift} {width}"),
         Node::RingWeight(kernel, n) => format!(".ringWeight {kernel} {n}"),

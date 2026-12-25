@@ -759,7 +759,6 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
             Read::Integer(bytes) => public.push(channel.next_integer(bytes as usize)?),
             Read::Root => public.extend(channel.next_root()?),
             Read::Scalar => public.push(channel.next_scalar()?),
-            Read::Narrow => public.push(channel.next_narrow()?),
             Read::Hash => {
                 for _ in 0..PAYLOAD_WORDS {
                     public.push(channel.next_integer(8)?);

@@ -81,7 +81,7 @@ fn source_text(s: Source) -> String {
 }
 
 /// The circuit as `formal/`'s `pi2-circuit-diff` runner prints its own: the regions (the formulas' constant terms
-/// included), blocks, ports, calls, the hashed claims, the narrow elements, `κ`, `σ` by an FNV-1a hash and its
+/// included), blocks, ports, calls, the hashed claims, `κ`, `σ` by an FNV-1a hash and its
 /// Keccak-256 (of its little-endian `u32`s, as `pi2::circuit::Circuit::digest` hashes it), and the digest of the PIOP's
 /// circuit (`pi2::adapt`).
 pub fn circuit_text(c: &Circuit) -> String {
@@ -120,7 +120,6 @@ pub fn circuit_text(c: &Circuit) -> String {
     }
     let list = |l: &[u32]| l.iter().map(|i| format!(" {i}")).collect::<String>();
     writeln!(o, "hashed {}{}", c.hashed.len(), list(&c.hashed)).unwrap();
-    writeln!(o, "narrow {}{}", c.narrow.len(), list(&c.narrow)).unwrap();
     writeln!(o, "kappa {}", c.kappa.len()).unwrap();
     for &(i, k) in &c.kappa {
         writeln!(o, "k {i} {:x}", k.0).unwrap();

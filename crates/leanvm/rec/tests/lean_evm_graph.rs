@@ -61,7 +61,6 @@ fn node(n: &Node) -> String {
             format!("h {state} {} {}", STREAM_AT + from as usize, STREAM_AT + to as usize)
         }
         Node::Low(h) => format!("l {h}"),
-        Node::Narrow(h) => format!("n {h}"),
         Node::Wide(h, k) => format!("w {h} {k}"),
         Node::Bits(v, shift, width) => format!("b {v} {shift} {width}"),
         Node::RingWeight(k, n) => format!("r {k} {n}"),
@@ -194,7 +193,6 @@ fn lean_node(text: &str) -> String {
         "s" => ".seed".into(),
         "h" => format!(".hash {args}"),
         "l" => format!(".low {args}"),
-        "n" => format!(".narrow {args}"),
         "w" => format!(".wide {args}"),
         "b" => format!(".bits {args}"),
         "r" => format!(".ringWeight {args}"),

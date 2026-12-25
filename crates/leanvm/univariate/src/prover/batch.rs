@@ -172,7 +172,7 @@ fn poly_mul(a: &[F192], b: &[F192]) -> Vec<F192> {
 }
 
 /// The batching sumcheck over `stacks` (each its words and variables) and their `weights`, with `λ`, written to
-/// `writer` (docs/pi1.md, the verifier's `transcript::sumcheck_pairs_drawn` at degree 2, narrow challenges): two
+/// `writer` (docs/pi1.md, the verifier's `transcript::sumcheck_pairs` at degree 2): two
 /// variables a round. Pair `j`'s
 /// polynomial is `G(X) = G̃(y_0(X), y_1(X))`, `G̃(u_0, u_1)` the sum with its two variables free (degree 2 in each),
 /// `(y_0, y_1)` `V_2`'s coordinate functionals (`pair_point`): its stream holds `c_0, c_1, c_2, c_4 … c_8` (the claim
@@ -312,7 +312,7 @@ pub fn prove_pairs(
                 writer.send(E::from(x));
             }
         }
-        let z = writer.sample_narrow();
+        let z = writer.sample();
         let [u0, u1] = pair_point(z).map(F192::from);
         let zf = F192::from(z);
         claim = c.iter().rev().fold(F192::ZERO, |acc, &x| acc * zf + x);
@@ -335,12 +335,12 @@ pub fn prove_pairs(
         round += 2;
     }
     if round < vars {
-        // The last variable, a plain round (`transcript::sumcheck_drawn`'s, narrow).
+        // The last variable, a plain round (`transcript::sumcheck`'s).
         assert!(!folded.is_empty(), "past the rounds that read the words");
         let (q0, q2) = sums(&weights, &folded, &e, None);
         writer.send(E::from(q0));
         writer.send(E::from(q2));
-        let r = F192::from(writer.sample_narrow());
+        let r = F192::from(writer.sample());
         point.push(r);
         for (k, f) in folded.iter_mut().enumerate() {
             f.fold(r);

@@ -103,7 +103,7 @@ fn assert_typed(graph: &Graph) {
                 )
             }
             Node::Bits(v, ..) => assert!(!is_state(earlier(v)), "a bit field reads an element"),
-            Node::Hash(s, ..) | Node::Low(s) | Node::Narrow(s) => {
+            Node::Hash(s, ..) | Node::Low(s) => {
                 assert!(is_state(earlier(s)), "a hash or a challenge reads a state")
             }
             Node::Wide(s, k) => {
@@ -149,7 +149,6 @@ pub fn expand(graph: &Graph) -> (Graph, Vec<u32>) {
                 Node::Mul(a, b) => m(a) * m(b),
                 Node::Hash(s, from, to) => Sym::new(Node::Hash(m(s).0, from, to)),
                 Node::Low(h) => Sym::new(Node::Low(m(h).0)),
-                Node::Narrow(h) => Sym::new(Node::Narrow(m(h).0)),
                 Node::Wide(h, k) => Sym::new(Node::Wide(m(h).0, k)),
                 Node::Bits(v, shift, width) => m(v).bits(shift as usize, width as usize),
                 Node::RingWeight(k, n) => {
@@ -222,7 +221,7 @@ fn be_bits(bit: &dyn Fn(usize) -> Value, first: usize, nbytes: usize) -> Vec<(us
 /// `y_0(z) = z + β_1 · y_1(z)` of a challenge `z`: `(z, the coordinate)`. Then `z` is the port, not the coordinate.
 fn pair_coordinate(g: &Graph, id: u32) -> Option<(u32, u8)> {
     let node = |id: u32| g.nodes[id as usize];
-    let is_challenge = |z: u32| matches!(node(z), Node::Narrow(_) | Node::Low(_) | Node::Wide(..));
+    let is_challenge = |z: u32| matches!(node(z), Node::Low(_) | Node::Wide(..));
     let y1_of = |id: u32| -> Option<u32> {
         let Node::Add(a, b) = node(id) else { return None };
         [(a, b), (b, a)].into_iter().find_map(|(square, z)| match node(square) {
@@ -592,16 +591,6 @@ fn compile_hashing(
                 });
                 (l, true)
             }
-            // A narrow challenge: limb 2 is the low 32 bits of the digest's bytes 8..16, its bytes 12..16.
-            Node::Narrow(h) => {
-                packings += 1;
-                let d = &digests[&h];
-                let digest_bit = |i: usize| d[i];
-                let l0 = packer.pack(&mut b, &mut sponge.constants, &be_bits(&digest_bit, 24, 8));
-                let l1 = packer.pack(&mut b, &mut sponge.constants, &be_bits(&digest_bit, 16, 8));
-                let l2 = packer.pack(&mut b, &mut sponge.constants, &be_bits(&digest_bit, 12, 4));
-                ([l0, l1, l2], true)
-            }
             Node::Bits(v, shift, width) => {
                 let Node::Input { offset, len } = g.nodes[v as usize] else {
                     panic!("a bit field of a read integer")
@@ -896,11 +885,6 @@ fn compile_hashing(
     }
     b.calls = circuit_calls;
     b.hashed = hashed_claims.iter().map(|&ci| ci as u32).collect();
-    // The narrow challenges among the elements: π2 reads them as 20 bytes (their limb 2 is packed from 32 bits).
-    b.narrow = (element_nodes.iter().enumerate())
-        .filter(|&(_, &id)| matches!(g.nodes[id as usize], Node::Narrow(_)))
-        .map(|(e, _)| e as u32)
-        .collect();
     let keccak_permutations = sponge.permutations;
     let (finished, internals) = b.finish_keeping(keep);
     let elements: Vec<E> = element_nodes
@@ -955,7 +939,7 @@ fn operands(graph: &Graph, node: Node) -> Vec<u32> {
     match node {
         Node::Add(a, b) | Node::Mul(a, b) => vec![a, b],
         Node::Hash(s, _, _) => vec![s],
-        Node::Low(h) | Node::Narrow(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
+        Node::Low(h) | Node::Wide(h, _) | Node::Bits(h, _, _) => vec![h],
         Node::RingWeight(k, _) => graph.kernels[k as usize].clone(),
         Node::Const(_) | Node::Statement(_) | Node::Input { .. } | Node::Seed => vec![],
     }

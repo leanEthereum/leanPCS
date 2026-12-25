@@ -20,8 +20,7 @@
 //! ```
 //!
 //! (each list a count then its elements; an element `c0:c1:c2`, lowercase hex limbs.) The logging channel and the
-//! accepting streams are this file's, with each challenge of a `sample_wide` logged in order and `sample_narrow`
-//! logged as drawn.
+//! accepting streams are this file's, with each challenge of a `sample_wide` logged in order.
 
 use std::fmt::Write as _;
 
@@ -35,7 +34,7 @@ use leanvm_statement::field::{E, ONE, ZERO};
 use leanvm_statement::flock_min::walked_terminal_with;
 use leanvm_statement::keccak_flock::{KeccakWalked, structured_terminal};
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, narrow, scalar_bytes};
+use leanvm_statement::transcript::{Channel, Checks, KeccakChannel, ROOT_BYTES, keccak_seed, scalar_bytes};
 use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{NAME, SetupRoots, contract_iv, record_verifier, sample_stream};
 use leanvm_univariate::{KECCAK_REC4, Opening, Shape, Variant, reduce};
@@ -48,7 +47,7 @@ struct Reduced {
     openings: Vec<(Commitment, Opening<E>)>,
 }
 
-/// The contract's chain, logging what the verifier draws and checks (narrow challenges as drawn).
+/// The contract's chain, logging what the verifier draws and checks.
 struct Logging<'a> {
     inner: KeccakChannel<'a>,
     cursor: usize,
@@ -75,12 +74,6 @@ impl Channel<E> for Logging<'_> {
 
     fn sample(&mut self) -> E {
         let challenge = self.inner.sample();
-        self.challenges.push(challenge);
-        challenge
-    }
-
-    fn sample_narrow(&mut self) -> E {
-        let challenge = narrow(self.inner.sample());
         self.challenges.push(challenge);
         challenge
     }
