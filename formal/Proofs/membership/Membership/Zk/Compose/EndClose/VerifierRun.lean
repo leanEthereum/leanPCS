@@ -399,6 +399,7 @@ theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)
   rw [h20, List.drop_left]
   simp
 
+-- `sCalls Q + 2 ^ 33`: the calls before `s` and those of `T`'s lazy commitment (`lazyCommit_two_cost`), not a proof's.
 /-- **The verifier on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not
 constant, `α` and `s` not degenerate and the verifier returns no claims with probability at most `commitBoundF` at
 `T`'s shape and the terms of `pr_sRest_le`. -/
@@ -462,6 +463,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   exact pr_sRest_le hok' hsz' zg.1.1 hwf zi.1.1 _ _ za.1.1 hac hst32
     (fun σ'' c'' hle' ↦ hre σ'' c'' (by rw [ht1] at hle; exact hle.trans hle')) C hr
 
+-- `sCalls Q + 2 ^ 33`: the calls before `s` and those of `T`'s lazy commitment (`lazyCommit_two_cost`), not a proof's.
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **The verifier's bound in closed form**: for a first phase of fewer than `2^123` calls, within `halfError Q`. -/
