@@ -465,8 +465,8 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
 -- `sCalls Q + 2 ^ 33`: the calls before `s` and those of `T`'s lazy commitment (`lazyCommit_two_cost`), not a proof's.
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
-/-- **The verifier's bound in closed form**: for a first phase of fewer than `2^123` calls, within `halfError Q`. -/
-theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 123) :
+/-- **The verifier's bound in closed form**: for a first phase of fewer than `2^197` calls, within `halfError Q`. -/
+theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
         (1 / 2 ^ 512 + ((3 * (sCalls Q + 2 ^ 33) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
           (((sCalls Q + 2 ^ 33 + 2 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192)) ≤ ENNReal.ofReal (halfError Q) := by
@@ -485,9 +485,8 @@ theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 123) :
     ← ENNReal.ofReal_add (by positivity) (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by positivity
-  unfold halfError Security.Membership.proofCalls at hsq ⊢
-  push_cast at hN hsq ⊢
+  unfold halfError
+  push_cast at hN ⊢
   linarith
 
 /-- **The verifier accepts the honest stream, off the degenerate challenges, but rarely not.** After a first phase in
@@ -504,21 +503,8 @@ def VerifierAccepts : Prop :=
 theorem verifierAccepts : VerifierAccepts := by
   intro start Q hQ
   rw [pr_runRom]
-  by_cases hbig : 2 ^ 123 ≤ Q
-  · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
-    have hQr : (2 : ℝ) ^ 123 ≤ Q := by exact_mod_cast hbig
-    have hp : (0 : ℝ) ≤ Security.Membership.proofCalls := Nat.cast_nonneg _
-    have h2 : ((2 : ℝ) ^ 123) ^ 2 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 :=
-      pow_le_pow_left₀ (by positivity) (by linarith) 2
-    have h3 : 1 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 := by
-      rw [le_div_iff₀ (by positivity)]
-      norm_num at h2 ⊢
-      linarith
-    unfold halfError Security.Membership.proofCalls at h3 ⊢
-    push_cast at h3 ⊢
-    have : (0 : ℝ) ≤ ((Q : ℝ) + 8589934592) / 2 ^ 124 := by positivity
-    norm_num at h3 ⊢
-    linarith
+  by_cases hbig : 2 ^ 197 ≤ Q
+  · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_halfError hbig))
   · exact (pr_preA_t_le start Q hQ).trans (tBound_le (not_le.mp hbig))
 
 end W2

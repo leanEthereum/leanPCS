@@ -431,9 +431,10 @@ fn gas_report() {
     );
     println!("FIELD_MUL  : {}", contract.field_muls);
     println!(
-        "KECCAK256  : {} (transcript), 6 for the claims' hashes, 2 for the statement",
-        contract.hashes
+        "SHAKE256   : {} (the transcript's chain, {} KECCAKF1600)",
+        contract.hashes, contract.permutations
     );
+    println!("KECCAK256  : 6 for the claims' hashes, 2 for the statement");
     println!("claims     : 3 (witness on W, wiring, copy on T)");
     println!(
         "code       : {} bytes (EIP-170 limit 24,576)",

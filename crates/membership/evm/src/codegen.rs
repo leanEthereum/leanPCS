@@ -3,8 +3,9 @@
 // the assembly now `crates/evm_link`'s (`front`, `assemble`), this file the code of each node, the entry and the
 // outputs; with leanPCS, 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS
 // proof frame: its input the frame's resolved claim and transcript, the circuit's commitment in its code, and the
-// statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`); the transcript's chain SHAKE256-320 on
-// EIP-8563's `KECCAKF1600` (`evm_link::sponge`), its state in a sponge buffer of memory. MIT OR Apache-2.0; see AGENTS.md.
+// statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`); the transcript's chain
+// SHAKE256-320 on EIP-8563's `KECCAKF1600` (`evm_link::sponge`), its state in a sponge buffer of memory.
+// MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one
 //! kept in a memory slot, which is reused after its last read.
 
@@ -227,7 +228,9 @@ impl Dag for Nodes<'_> {
 pub struct Contract {
     pub code: Vec<u8>,
     pub field_muls: usize,
+    /// The transcript's SHAKE256-320 hashes (the seed and the chain's steps), and their `KECCAKF1600`s.
     pub hashes: usize,
+    pub permutations: usize,
     /// Memory it touches, in words.
     pub memory_words: usize,
 }
@@ -314,6 +317,14 @@ pub fn compile(
         code: assembled.code,
         field_muls: used(&|node| matches!(node, Node::Mul(..))),
         hashes: used(&|node| matches!(node, Node::Hash(..) | Node::Seed)),
+        permutations: (graph.nodes.iter().zip(&compiled.uses))
+            .filter(|&(_, &uses)| uses > 0)
+            .map(|(node, _)| match *node {
+                Node::Seed => sponge::padded_len(name.len() + 64 + CLAIM_BYTES) / sponge::RATE,
+                Node::Hash(_, _, n) => sponge::padded_len(40 + 32 * n as usize) / sponge::RATE,
+                _ => 0,
+            })
+            .sum(),
         memory_words: assembled.memory_words,
     }
 }

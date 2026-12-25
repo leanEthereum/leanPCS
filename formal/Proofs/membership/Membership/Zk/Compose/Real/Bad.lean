@@ -13,7 +13,7 @@ On every recorded run of the reporting game (`deployedGameF`) a report is a dege
 (`always_recorded_deployedGameF`, from `good_proveCellsHFG` at the deployed index), so a capacity collision
 (`PcsUse.capBad_le`), a fresh Keccak-256 answer whose challenge lies in `fixedSet` (at most `2^68` values, `2^196`
 digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (`2^192` digests:
-`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
+`PcsUse.rawFresh_le`): `17 / 2^128` a call. The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
 
 * **`deployedBad_holds`**: `DeployedBad`, given `wiringCheck`;
 * **`realClosePre_holds`**: the first step of membership's zero knowledge.
@@ -83,21 +83,18 @@ theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- The bound's arithmetic. -/
-theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
+/-- **The bound's arithmetic**: `2^196 + 2^192` digests of `2^320` a call are `17 / 2^128`; the squares' `2^-506.4`
+are within `2^-505`. -/
+theorem bad_arith (q : ℚ) :
     q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * 2 ^ 196 / 2 ^ 320 + q ^ 2 / 2 ^ 508 +
-      (q * 2 ^ 192 / 2 ^ 320 + q ^ 2 / 2 ^ 508)) ≤ q / 2 ^ 122 + q ^ 2 / 2 ^ 198 + 1 / 2 ^ 126 := by
+      (q * 2 ^ 192 / 2 ^ 320 + q ^ 2 / 2 ^ 508)) ≤ 17 * q / 2 ^ 128 + q ^ 2 / 2 ^ 505 := by
   have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * 2 ^ 196 / 2 ^ 320 + q ^ 2 / 2 ^ 508 +
       (q * 2 ^ 192 / 2 ^ 320 + q ^ 2 / 2 ^ 508)) =
-      q * (2 ^ 196 / 2 ^ 320 + 2 ^ 192 / 2 ^ 320) + q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) := by ring
+      17 * q / 2 ^ 128 + q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) := by ring
   rw [e]
-  have h1 : q * (2 ^ 196 / 2 ^ 320 + 2 ^ 192 / 2 ^ 320) ≤ q / 2 ^ 122 := by
-    rw [div_eq_mul_one_div q (2 ^ 122)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) hq
-  have h2 : q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) ≤ q ^ 2 / 2 ^ 198 := by
-    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 198)]
+  have h2 : q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) ≤ q ^ 2 / 2 ^ 505 := by
+    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 505)]
     exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
-  have h3 : (0 : ℚ) ≤ 1 / 2 ^ 126 := by positivity
   linarith
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
@@ -122,11 +119,11 @@ theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad :
             _ = 2 ^ 196 := by norm_num))
       (PcsUse.rawFresh_le _ hc PcsUse.foldBad PcsUse.card_foldBad_le)))).trans ?_)
   refine le_of_eq_of_le ?_
-    ((bad_arith ((N : ℚ) + Security.Membership.proofCalls) (by positivity)).trans (le_of_eq ?_))
+    ((bad_arith ((N : ℚ) + Security.Membership.proofCalls)).trans (le_of_eq ?_))
   · push_cast
     ring
-  · unfold gapError Security.Membership.proofCalls
-    norm_num
+  · unfold gapError
+    ring
 
 /-- **The first step of membership's zero knowledge**, given `wiringCheck`. -/
 theorem realClosePre_holds (hW : Completeness.wiringCheck = true) : RealClosePre :=
