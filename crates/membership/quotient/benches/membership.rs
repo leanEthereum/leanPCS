@@ -13,7 +13,7 @@ use quotient::circuit::{membership, membership_inputs};
 use quotient::statement::{DEPTH, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
-use quotient::v5z::prover::prove_with_seed;
+use quotient::v5z::prover::prove_with_seed_insecure;
 use quotient::v5z::verifier::{digest, open, verify, verify_openings};
 
 #[global_allocator]
@@ -65,7 +65,7 @@ fn main() {
     let cells = circuit.cells(&membership_inputs(&secret));
     let witness_secs = time("witness (cells)", start);
     let start = Instant::now();
-    let proved = prove_with_seed(&half, &index, &commitment, &statement, &cells, &seed);
+    let proved = prove_with_seed_insecure(&half, &index, &commitment, &statement, &cells, &seed);
     let reduction_secs = time("reduction (commit W and T)", start);
     let peak_reduction = peak();
     let proof = proved.proof.clone();

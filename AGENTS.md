@@ -57,8 +57,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   With the point above, no Fiat–Shamir state needs to be in the header.
 - **The forward-compatibility upgrade by one Schwartz–Zippel point** needs the new commitment to bind one table: the
   out-of-domain answer gives it.
-- **Zero knowledge over plain WHIR** (the EIP assumes ZK-WHIR; the membership proof neither needs it nor uses leanPCS's
-  own zero-knowledge layout). The openings are leanPCS's as is; what is committed hides the witness
+- **Zero knowledge over plain WHIR** (the EIP's version 1 is not zero knowledge: applications get zero knowledge from
+  their committed data; the membership proof does, without leanPCS's own zero-knowledge layout). The openings are
+  leanPCS's as is; what is committed hides the witness
   ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a` masked layout (`2^26` words, Theorem 1) and `T` in
   the kernel layout with partner lanes (`2^28`, Theorem 5), both pruned to the lanes the constructions use (`W` 42 of
   64, `T` 35; Lemmas 3' and 6'), and 315,689 random padding rows that make the revealed `X, C, V + Y` uniform. Each
@@ -224,8 +225,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
   witness. The API enforces it: `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W`
-  and `T` once each, `quotient::opening::open` is crate-private, and `prove_with_seed` (deterministic) is for tests
-  and vectors only.
+  and `T` once each, `quotient::opening::open_once` is crate-private, and the deterministic
+  `prove_with_seed_insecure` (and `Randomness::derive_insecure`) are for tests and benchmarks only: a chosen or
+  repeated seed breaks zero knowledge.
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', `T`'s
   Merkle hybrid from a leaf's second sponge block), argued and tested, and proved in the Lean for uniform coins given
