@@ -16,8 +16,7 @@ digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (
 `PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
 
 * **`deployedBad_holds`**: `DeployedBad`, given `wiringCheck`;
-* **`deployedClose_holds`**, **`realClosePre_holds`**: the deployed prover's step and the first step of membership's
-  zero knowledge (with `unifCoupling_holds`).
+* **`realClosePre_holds`**: the first step of membership's zero knowledge.
 -/
 
 @[expose] public section
@@ -128,11 +127,6 @@ theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad :
     ring
   · unfold gapError Security.Membership.proofCalls
     norm_num
-
-/-- **The deployed prover's step**, given `wiringCheck`. -/
-theorem deployedClose_holds (hW : Completeness.wiringCheck = true) : DeployedClose :=
-  deployedClose_of (deployedCoupled_of (deployedCoupling_of (proverCoupling_of_unif unifCoupling_holds)))
-    (deployedBad_holds hW)
 
 /-- **The first step of membership's zero knowledge**, given `wiringCheck`. -/
 theorem realClosePre_holds (hW : Completeness.wiringCheck = true) : RealClosePre :=

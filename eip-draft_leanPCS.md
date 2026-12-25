@@ -7,7 +7,7 @@ status: Draft
 type: Standards Track
 category: Core
 created: 2026-11-01
-requires: 8141, 8288
+requires: 8141, 8288, 8563
 ---
 
 ## Abstract
@@ -36,7 +36,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 | `LEANPCS_SCHEME`               | `0x12`            |
 | `PCS_VK_HASH`                  | TBD (32 bytes)    |
 
-This draft assumes [EIP-8141 with length-prefixed claims and the 40-byte signing hash](https://github.com/soispoke/EIPs/blob/3930777c446a076a55a6c792e18e6db9c5dfd8a6/EIPS/eip-8141.md) and [EIP-8288's dependency triples, wrappers and recursive STARK](https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md) rebased on proof frames. Byte slices below start at zero and exclude the end index. Quoted hash prefixes are ASCII without a terminator.
+This draft assumes [EIP-8141 with length-prefixed claims and the 40-byte signing hash](https://github.com/soispoke/EIPs/blob/3930777c446a076a55a6c792e18e6db9c5dfd8a6/EIPS/eip-8141.md) and [EIP-8288's dependency triples, wrappers and recursive STARK](https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md) rebased on proof frames. PIOP contracts need two opcodes: `MULFIELD`, products in $E$ ([MULFIELD draft](https://github.com/leanEthereum/leanPCS/blob/zk-with-basic-WHIR/eip-draft-mulfield.md)), and `KECCAKF1600`, the Keccak-f[1600] permutation for SHAKE256 ([EIP-8563](https://github.com/ethereum/EIPs/pull/12961)). Byte slices below start at zero and exclude the end index. Quoted hash prefixes are ASCII without a terminator.
 
 ### Fields
 

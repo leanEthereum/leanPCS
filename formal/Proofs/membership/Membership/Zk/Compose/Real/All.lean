@@ -40,6 +40,6 @@ public import Membership.Zk.Compose.Real.BadCost
   (`tData_none_mem`).
 * `BadRun.lean`: the reporting prover's reports are degenerate events of its transcript (`Ev`, `good_proveCellsHFG`,
   `hit_of_ev`).
-* `Bad.lean`: `DeployedBad` holds given `wiringCheck` (`deployedBad_holds`), so do `DeployedClose` and `RealClosePre`
-  (`deployedClose_holds`, `realClosePre_holds`).
+* `Bad.lean`: `DeployedBad` holds given `wiringCheck` (`deployedBad_holds`), so does `RealClosePre`
+  (`realClosePre_holds`).
 -/

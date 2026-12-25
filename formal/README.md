@@ -28,8 +28,9 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments
   and membership's `h40` are calls of it. The relations (membership's Keccak-256 Merkle path, π1's `KvHolds`), π2's
   circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
-- **Bits** are `log₂(Q/ε)` at `Q = 2^64`. Each bound has a floor at `Q = 0` and reaches 1 at some `Q`, given in the
-  tables; "about `Q · 2^-126`" means the linear term at moderate `Q`.
+- **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
+  game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership,
+  `Q + 2^61` for π1). The transcripts' Keccak-256 collisions, quadratic, cap the soundness bounds near `2^125` calls.
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
@@ -41,10 +42,10 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | the contract is the verifier; the games' verifier the deployed one, the deployed index commitment the games' honest one | `Membership.Contract.contractIsVerifier`, `modelIsDeployed` | exact: `Spec.Membership.contract` is `Spec.Evm.run` of the recorded graph `Data.graph`; the model at `Data.indexCommitment`, leanPCS's commitment with Keccak-f[1600] of the index's words (`MembershipIndexIsDeployed`) | `index` for the model (the bytecode: "Trusted") |
-| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 126.0 bits; `2^-93` at `Q = 0`; `≥ 1` from `Q ≈ 2^126` | none |
+| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 125.85 bits | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
-| completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: `2^-127` at `Q = 0`, `2^-96` at `2^64` | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls, several proofs | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: `2^-86.0` at `Q = 0`, `2^-55` at `2^64`, the quadratic term ahead from `Q ≈ 2^76`, `≥ 1` from `Q ≈ 2^97.5`; `zkPreBound N`: the same with `2^-109` last; `zkMultiBound k Q` (below) | `wiringCheck` |
+| completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = (Q+2^33)/2^119 + (Q+2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at `2^97.5` calls; `zkPreBound N`: the same with `2^-109` last, 97.5 bits | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -54,9 +55,6 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   simulated proof added, or a path it tainted) every frame that reuses a simulated proof's commitments, Merkle paths or
   openings, such as a simulated proof under another contract address or its `W` under another `root`, is outside the
   statement, not excluded by it. No freshness of the statement is asked.
-- **`zkMultiBound k Q`** is `k` times `zkPreBound`'s terms at `N = 2Q + k · 2^33` calls (with `2^-108` for the
-  constant) plus `(Q + k · 2^33)²/2^508`: about `k(k+1) · 2^-86` at `Q = 0` (`2^-85` for one proof, `2^-78` for 16) and
-  `k · 2^-54` at `Q = 2^64`.
 - **Zero knowledge is statistical in the model, for uniform coins** (`uniformDraw`); the deployed prover draws them
   from ChaCha12 ("Trusted").
 
@@ -66,11 +64,11 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^250`: 144.0 bits; `2^-96.0` at `Q = 0`; `≥ 1` from `Q ≈ 2^125` | none (the deployed program in scope: `pi1Setups`, below) |
-| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 144.0 bits | none |
-| π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: `2^-126` at `Q = 0`, `2^-96` at `2^64` | none |
-| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q`: 148.19 bits in D8t, 148.61 in S32 (the weakest round alone: 148.20, 148.62), at least `2^-96` at every `Q`; **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
-| the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (`2^-125` at `Q = 0`, `2^-96` at `2^64`), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^250`: 125.0 bits | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 124.5 bits | none |
+| π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 157.8 bits | none |
+| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q`: 127.5 bits in both folds (its weakest round `2^-148.20` a call in D8t, `2^-148.62` in S32; at least `2^-96` at every `Q`); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
+| the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (125.0 bits), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
 | π2's contracts are its verifiers, at the reference (128 signatures) | `Pi2.Contract.pi2ContractIsVerifier` | exact: `Spec.Pi2.contract fold` is `Spec.Evm.run` of the recorded graph | `Pi2Deployed` |
 | the games' π2 verifier is the deployed one, at the reference, and π2's deployed setup commitment the games' honest one at π1's (`Pi2ModelIsDeployed`) | `Pi2.Contract.pi2ModelIsDeployed`, `EipFormal.instanceAt_reference` | exact, at `setupReference` (π1's) and the fold's reference setup (π2's), the latter leanPCS's commitment with Keccak-f[1600] of `σ` of the circuit compiled at the former | `graph`, `instances`, `pi2Setups` |
 | π1's deployed setup commitments are the games' honest ones of a program in scope (`Pi1SetupsAreDeployed`) | evaluated, not proved: the hypothesis restated (`RecursionTheorems.pi1Setups`) | exact: one program, `Deployment.Valid` at both shapes, whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `pi1Setups` |
@@ -86,14 +84,15 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `pi2Bound` (proved) plus the probabilities that two adversaries built explicitly from the given one (with π2's
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
   collision at Keccak-f[1600]. Both are at a fixed function: no theorem bounds them. The random-permutation analogue
-  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 144.0 bits), but using it is not a theorem.
+  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 124.5 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
   only, while `pi1Adversary` gets both setups and the setups' calls (π2's commitment would have to be recomputed, at
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
-  these, the recursion is at about 144 bits in the Lean's terms
-  (`params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after `C2`, with the identities' exact
-  degrees; `Security.Pi1.ksBound` charges the rounds summed, at the identities' degree bound `2^31`).
+  these, the recursion is at about 124.5 bits in the Lean's terms, the transcripts' Keccak-256 collisions the cap (the
+  rounds alone, not a security level: `params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after
+  `C2`, with the identities' exact degrees; `Security.Pi1.ksBound` charges the rounds summed, `2^-144` a call, at the
+  identities' degree bound `2^31`).
 - **The recursion's completeness** leaves `Pr[pi1Fails]` free: π1's honest run at Keccak-f[1600] failing, which also
   counts π1's prover making no proof (π1's own `Completeness` bounds that in the random-permutation model only).
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment
@@ -102,7 +101,9 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   outside the theorem (the runners check the 8-signature graph, instances and setups). The 400-signature shape is outside `formal/`.
 
 **leanPCS** (`Proofs/leanpcs`): `LeanPcs.theorems_hold : Security.LeanPcsTheorems` (extraction, completeness, and
-completeness and zero knowledge in its own masked layout, `docs/leanpcs/zk_for_free.tex`), with no hypothesis.
+completeness and zero knowledge in its own masked layout, `docs/leanpcs/zk_for_free.tex`), with no hypothesis:
+extraction 159.0 bits (`extractionBound Q = (Q+2^15)/2^160 + (Q+2^15)²/2^319`), completeness 188.0, zero knowledge
+189.0.
 
 ## Hypotheses
 
@@ -204,7 +205,7 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,245 jobs, about 3 min (186 s) on 32 threads of an AMD EPYC 9355P (its critical path,
+executable of `Test/` is 12,203 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
 through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A module is rebuilt when the public part of one it imports changes:
 an edit to a comment rebuilds its module alone; a new statement in a low module (`Base.Facts`) rebuilds the 649
 modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
@@ -389,7 +390,7 @@ absorbed before them: an accepted frame whose challenges fall in them; `ChainBad
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
-`completenessBound Q` (about `2^-127` at `Q = 0`). Every call of the game is
+`completenessBound Q` (125.0 bits). Every call of the game is
 charged: the adversary's `Q` and `2^33` more (`Games.honestCalls_le`, about `2^32.4`): the setup's and the three
 commitments at leanPCS's count level by level (`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three
 openings' (`PcsUse.prove_cost'`, about `2^31` each, grinding included), the chain's and the frame check's
@@ -420,7 +421,7 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 
 ## Membership v5d: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
-`zeroKnowledge_holds`, `zeroKnowledgePre_holds`, `zeroKnowledgeMulti_holds` (`Compose/Holds.lean`), by
+`zeroKnowledge_holds`, `zeroKnowledgePre_holds` (`Compose/Holds.lean`), by
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
 (`Security.Membership`, for well-formed statements, `WellFormed`: a 32-byte key with no `piop_key`, as the deployed
 contract requires; the one-proof first step is the pre-proof one with no call before the choice, `realClose_of_pre`):
@@ -463,24 +464,9 @@ of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing a
 data point not hiding at `s ∈ sNear` or `t = 1`, `hides_of_claimsAt`; a coordinate in `K`), a fresh answer
 (`kRun_bad`, `PcsUse.fresh_le`); or a level-`0` fold challenge in `K`, the challenge of a duplex run
 (`PcsUse.FoldChal`), a fresh duplex answer (`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls
-(`deployedGameF_cost`). `deployedClose_holds`, `realClosePre_holds`.
+(`deployedGameF_cost`). `realClosePre_holds`.
 
-**Several proofs** (`Compose/Multi/`, `zeroKnowledgeMulti_of`, `zeroKnowledgeMulti_holds`): `ZeroKnowledgeMulti
-simulator` from `DeployedClose`, `EndClose` and the provers' calls (`ProofCost maskedE C` in an environment's calls,
-`ProofCostR Cd` in the model's, `maskedZ` within `Cz`), when the errors fit `zkMultiBound`:
-
-| Step | Statement | Status |
-|---|---|---|
-| every deployed proof to `hybW1`'s prover, in the model | `chainR` (`hybR`, `cutR`, `stepR`: `DeployedClose` at each cut, `hybW1`'s refusal charged) | proved from `DeployedClose` |
-| the refusals at the cuts | `abortBound_of_end` (the cut moved to the random-oracle model, `abort_le`: the one-proof chain at the constant decision `true`) | proved from `EndClose` |
-| the hash transfer, once | `multiTransfer_of` (`transferZ`) | proved |
-| the hybrid over the requests in the random-oracle model | `zeroKnowledgeMulti_of` (`Multi/Chain.lean`: `hyb`, `cut`, `cut_honest`, `cut_fake`; `stepClose_of_end`: one request is the one-proof chain after a first phase holding the earlier simulated proofs) | proved from `EndClose` |
-
-The errors fit `zkMultiBound k Q` for every `k` (`multi_arith`; the bound charges the transfer's
-`(Q + k · 2^33)²/2^508`): a proof's calls are at most `2^33` (`Multi/Cost.lean`: `proofCost_holds`,
-`proofCostR_holds`, `maskedZ_cost`, from leanPCS's counts level by level in `PcsUse.Cost`; about `2^32.4`, the
-openings' 81 grinds of `2^25` nonces nearly all of it). So `zeroKnowledgeMulti_holds` takes only the evaluated
-`wiringCheck`. `SimExtractable` is stated for a frame whose check reads no
+`SimExtractable` is stated for a frame whose check reads no
 answer a simulated proof programmed (`Simulator.fromProof`, the simulator's own predicate; membership's
 `memFromProof`: a call that hits an edge a simulated proof added, or extends a path a simulated proof tainted; so a
 frame reusing a simulated proof's commitments or openings is out of scope, "What is proved") and is **proved with no
@@ -514,10 +500,9 @@ The identities' degrees bound is evaluated by the kernel at the reference shape 
 
 ## π1-rec4: completeness (`Proofs/pi1/Pi1/Complete`)
 
-`completeness` (its bound's first two terms about `2^-96` at `Q = 2^64`; the degenerate challenges charged on every call
-of the adversary, the prover and the verifier, the commitment's binding on every pair), for the honest prover
-`Spec.Pi1.proveWith` (`Spec/Pi1/Prover/*`, the Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its
-parts:
+`completeness` (157.8 bits; the degenerate challenges charged on every call of the adversary, the prover and the
+verifier, the commitment's binding on every pair), for the honest prover `Spec.Pi1.proveWith` (`Spec/Pi1/Prover/*`, the
+Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 
 | Module | What it proves |
 |---|---|

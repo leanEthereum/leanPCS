@@ -157,7 +157,6 @@ theorem membership_holds (h : MembershipHypotheses) :
   completeness := Membership.Completeness.completeness_holds h.wiring
   zeroKnowledge := Membership.Zk.Compose.zeroKnowledge_holds h.wiring
   zeroKnowledgePre := Membership.Zk.Compose.zeroKnowledgePre_holds h.wiring
-  zeroKnowledgeMulti := Membership.Zk.Compose.zeroKnowledgeMulti_holds h.wiring
   simExtractable := Membership.Se.simExtractable_holds
   contract := Membership.Contract.contractIsVerifier
   model := Membership.Contract.modelIsDeployed h.index

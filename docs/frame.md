@@ -61,10 +61,10 @@ Accepted, a frame says: the PIOP contract at `piop`, on `claim ‖ transcript`, 
 verifier leaves (the contract = the Rust verifier, by tests). If `L ≠ L'`, either the two hash lists differ (another
 length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the lists are
 concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is two Keccak-256 calls on
-distinct inputs: as a random oracle, a collision among `Q` queries has probability `≤ Q² / 2^321`; the tags differ
-within the first word, so no input of one use is an input of the other. So off a `2^-193` event at `Q = 2^64`
-(**160 bits**, the enshrined target) `L = L'`, and the PIOP's knowledge soundness applies unchanged. Order matters: a
-reordered, shortened or extended list is another statement.
+distinct inputs: as a random oracle, a collision among `T` queries has probability `≤ T² / 2^321`; the tags differ
+within the first word, so no input of one use is an input of the other. So off that event (**160.5 bits**, the worst
+case over every number of calls `T` as `−log₂ sup ε/T`; the enshrined target is 160) `L = L'`, and the PIOP's
+knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
 
 For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
 three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_6)` with `claim_hash(c'_i) = H_i`;
