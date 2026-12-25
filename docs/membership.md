@@ -125,8 +125,8 @@ a candidate made to fit an answer named before its point was known, paid once a 
 `2^-164.19` a call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
 state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every
 adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's
-honest opening included): the Lean proves `ksBound` at **157.4 bits**, the openings' `3 · 2^-160` a call the limit;
-the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged there too
+honest opening included): the Lean proves `ksBound` at **157.3 bits**, the four extractions' `4 · 2^-160` a call
+(three openings and the index) the limit; the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged there too
 ([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
