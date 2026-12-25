@@ -21,56 +21,52 @@ all the masks (`leafTail`). There the masks are a secret the environment never r
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
+variable (L) in
 /-- **The leaves of all the masks**: for each masks of a draw, the leaves its commitment would
 plant. -/
-def allLeaves (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n))
+def allLeaves (n logInvRate : Nat) (data : Vector K (L.dataLen n))
     (masks : List (Vector K (2 ^ (n + 2)))) : List Bytes :=
-  masks.flatMap (plantedLeaves n logInvRate data)
+  masks.flatMap (plantedLeaves L n logInvRate data)
 
 /-- **The Merkle-lazy game on the honest table, with the leaves of all the masks.** -/
-def leafGame (env : Environment) : OracleComp LSpec (Bool × List Bytes) :=
+def leafGame (env : Environment L) : OracleComp LSpec (Bool × List Bytes) :=
   lazyOps.env env >>= fun choice ↦
-    if ZkLayout.Valid choice.n choice.logInvRate then
+    if L.Valid choice.n choice.logInvRate then
       lazyOps.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
-        fun masks ↦ (fun b ↦ (b, allLeaves choice.n choice.logInvRate choice.data masks)) <$>
-          (lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks >>=
-            commitTail choice (realPick choice.n choice.data))
+        fun masks ↦ (fun b ↦ (b, allLeaves L choice.n choice.logInvRate choice.data masks)) <$>
+          (lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
+            commitTail choice (realPick L choice.n choice.data))
     else pure (false, [])
 
-omit [ZkLayoutM2] in
 /-- The bit of `leafGame` is the Merkle-lazy game's. -/
-theorem fst_leafGame (env : Environment) :
-    Prod.fst <$> leafGame env = lazyGame false realPick env := by
+theorem fst_leafGame [ZkLayoutFacts L] (env : Environment L) :
+    Prod.fst <$> leafGame env = lazyGame false (realPick L) env := by
   rw [lazyGame_eq_commitTail, leafGame, map_bind]
   refine bind_congr fun choice ↦ ?_
-  by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
+  by_cases hvalid : L.Valid choice.n choice.logInvRate
   · simp only [hvalid, ↓reduceIte, map_bind, Functor.map_map, id_map']
   · simp only [hvalid, ↓reduceIte, map_pure]
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- The game after the masks is the commitment and the game after it. -/
-theorem afterMasks_eq (choice : EnvChoice)
+theorem afterMasks_eq (choice : EnvChoice L)
     (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     M2.afterMasks choice masks =
-      lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks >>=
-        commitTail choice (realPick choice.n choice.data) := by
+      lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks >>=
+        commitTail choice (realPick L choice.n choice.data) := by
   unfold M2.afterMasks
   refine bind_congr fun made ↦ ?_
   cases made <;> rfl
 
-omit [ZkLayoutFacts] in
 /-- A mapped computation plants what the computation plants. -/
 theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List Bytes → Prop}
     (hx : M2.Plants x R) (f : α → β) : M2.Plants (f <$> x) fun b w ↦ ∃ a, f a = b ∧ R a w := by
@@ -82,13 +78,12 @@ theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List 
   obtain ⟨w, hw, hR⟩ := hx σ s y hy
   exact ⟨w, hw, y.1.1, rfl, hR⟩
 
-omit [ZkLayoutFacts] in
 /-- **`leafGame` plants only leaves that it returns.** -/
-theorem plants_leafGame (env : Environment) :
+theorem plants_leafGame [ZkLayoutM2 L] (env : Environment L) :
     M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
   unfold leafGame
   refine M2.Quiet.bind (M2.quiet_env _) fun choice ↦ ?_
-  by_cases hvalid : ZkLayout.Valid choice.n choice.logInvRate
+  by_cases hvalid : L.Valid choice.n choice.logInvRate
   · simp only [hvalid, ↓reduceIte]
     refine M2.Quiet.bind (M2.quiet_lift _) fun masks ↦ ?_
     rw [← afterMasks_eq]
@@ -98,9 +93,8 @@ theorem plants_leafGame (env : Environment) :
   · simp only [hvalid, ↓reduceIte]
     exact (M2.quiet_pure _).mono fun _ w hw data hdata ↦ by simp [hw] at hdata
 
-omit [ZkLayoutM2] in
 /-- **The logged world is the logged run of `leafGame`**, its leaves forgotten. -/
-theorem lazyWorldLogged_eq_leafGame (env : Environment) :
+theorem lazyWorldLogged_eq_leafGame [ZkLayoutFacts L] (env : Environment L) :
     lazyWorldLogged env = (fun z ↦ (z.1.1.1, z.2.2)) <$>
       M2.run (leafGame env) (Common.SimState.init Common.KState320.zero) (∅, []) := by
   simp only [lazyWorldLogged, ← fst_leafGame, M2.run, simulateQ_map, StateT.run'_eq,
@@ -108,7 +102,6 @@ theorem lazyWorldLogged_eq_leafGame (env : Environment) :
 
 /-! ## The run on `quietBase` -/
 
-omit [ZkLayoutFacts] in
 /-- A coin of the game in the run over `quietBase`. -/
 theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
     (inRom quietBase (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _) := by
@@ -123,29 +116,29 @@ theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
 /-- **The game after the environment's choice, as the strategy in the environment over
 `quietBase`, with the leaves of all the masks**: on an admitted layout the masks, the strategy's
 run from the game's first state, and the end; false with no leaf otherwise. -/
-noncomputable def leafTail (c : EnvChoice × (RomSim × QState)) :
+noncomputable def leafTail (c : EnvChoice L × (RomSim × QState)) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
-  if ZkLayout.Valid c.1.n c.1.logInvRate then do
+  if L.Valid c.1.n c.1.logInvRate then do
     let masks ← masksLaw (c.1.n + 2)
-    let z ← ((gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).interp
+    let z ← ((gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).interp
       (gameEnv quietBase c.1)).run (GameState.start c.1.n, c.2)
     let out ← gamePost quietBase c.1 z
-    pure ((out.1, allLeaves c.1.n c.1.logInvRate c.1.data masks), out.2)
+    pure ((out.1, allLeaves L c.1.n c.1.logInvRate c.1.data masks), out.2)
   else pure ((false, []), c.2)
 
 /-- **The Merkle-lazy world over `quietBase` with the leaves of all the masks**: the
 environment's choice, then `leafTail`. -/
-noncomputable def leafWorld (env : Environment) :
+noncomputable def leafWorld (env : Environment L) :
     ProbComp ((Bool × List Bytes) × (RomSim × QState)) :=
   choiceRun quietBase env quietStart >>= leafTail
 
 /-- **The run of `leafGame` on `quietBase` is the strategy in the environment.** -/
-theorem inRom_leafGame (env : Environment) (s : RomSim × QState) :
+theorem inRom_leafGame [ZkLayoutFacts L] [ZkLayoutM2 L] (env : Environment L) (s : RomSim × QState) :
     (inRom quietBase (leafGame env)).run s =
       choiceRun quietBase env s >>= leafTail := by
   rw [leafGame, choiceRun, inRom_bind, StateT.run_bind]
   refine bind_congr fun c ↦ ?_
-  by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
   · simp only [leafTail, hvalid, ↓reduceIte]
     rw [inRom_bind, StateT.run_bind, inRom_liftCoins quietBase inRom_quietBase_coin, bind_map_left]
     refine bind_congr fun masks ↦ ?_
@@ -158,7 +151,7 @@ theorem inRom_leafGame (env : Environment) (s : RomSim × QState) :
 
 /-- **`M1` in the logged world is `M1On` in the world over `quietBase`**, for the leaves of all
 the masks. A bound on the number of queries of `H` of the logged world is carried along. -/
-theorem prEvent_m1_le_quiet (env : Environment) (N : Nat)
+theorem prEvent_m1_le_quiet [ZkLayoutFacts L] [ZkLayoutM2 L] (env : Environment L) (N : Nat)
     (hN : ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N) :
     Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤
       Pr{let z ← leafWorld env}[

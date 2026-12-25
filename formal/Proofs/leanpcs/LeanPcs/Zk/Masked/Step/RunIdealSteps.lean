@@ -30,12 +30,10 @@ general form is `simInv_kept_proved` (`RunIdealInv.lean`).
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
@@ -49,7 +47,7 @@ open scoped ENNReal
 `u`: both points of the answer are `u`, only the planted levels of the game's own state change,
 the simulator holds the point of the planted root, the states have grown by at most `plantCost`
 and have the invariant of the simulator. -/
-def PlantPost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
+def PlantPost (choice : EnvChoice L) (N : Nat) (st : GState choice.n)
     (w : (List E × List E) × GState choice.n) (u : Fin (choice.n + 2) → E) : Prop :=
   w.1.1 = List.ofFn u ∧ w.1.2 = List.ofFn u ∧ w.2.1 = { st.1 with levels := w.2.1.levels } ∧
     PointAt choice.n choice.logInvRate w.2.2.1
@@ -63,14 +61,14 @@ root: the states have grown by at most the environment's calls and `openCost` an
 invariant of the simulator; if the point does not hide the data the opening's run is untouched;
 otherwise the claimed value is the data's, the point hides the data, the out-of-domain point is
 `z` again, and the opening's run starts from a seed that the simulator holds. -/
-def AnnouncePost (choice : EnvChoice) (N Q₂ : Nat) (st : GState choice.n) (z : List E)
+def AnnouncePost (choice : EnvChoice L) (N Q₂ : Nat) (st : GState choice.n) (z : List E)
     (o : E) (w : Option (Vector E choice.n × E × List E) × GState choice.n) : Prop :=
   Sized3 (N + Q₂ + openCost) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2 ∧
     match w.1 with
     | none => w.2.1.driver = st.1.driver
     | some (p, v, z') =>
-      v = ZkLayout.value choice.data p ∧ ZkLayout.hides p = true ∧ z' = z ∧
-        ∃ seed, w.2.1.driver = openDriver choice.n choice.logInvRate st.1.levels
+      v = L.value choice.data p ∧ L.hides p = true ∧ z' = z ∧
+        ∃ seed, w.2.1.driver = openDriver L choice.n choice.logInvRate st.1.levels
             ⟨plantedRoot choice.n choice.logInvRate st.1.levels, o⟩ p v z seed ∧
           SeedAt w.2.2.1 seed
 
@@ -80,7 +78,7 @@ def AnnouncePost (choice : EnvChoice) (N Q₂ : Nat) (st : GState choice.n) (z :
 a state `state` of the sponge and is not zero, the opening's run is `sampledDriver`, the states
 have one entry more and the invariant of the simulator, and the opening starts fresh
 (`FreshStartAt`) at every scalar that no edge has in the first three lanes of its input. -/
-def SamplePost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
+def SamplePost (choice : EnvChoice L) (N : Nat) (st : GState choice.n)
     (w : E × GState choice.n) : Prop :=
   ∃ state : KeccakState, w.1 = challengeOf state ∧ w.1 ≠ 0 ∧
     w.2.1 = { st.1 with driver := sampledDriver st.1.driver w.1 state } ∧

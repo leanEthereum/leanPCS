@@ -44,12 +44,10 @@ open Spec.LeanPcs.Zk Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
@@ -233,7 +231,6 @@ section Moves
 
 variable (fb : History → Nat × List Nat)
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A move at ready drivers decides**: a move other than the rows sent keeps the comparison of
 the drivers if it does from agreeing drivers that have neither stopped, nor await rows, nor failed;
 from drivers that have stopped or await rows, the move stops both. -/
@@ -367,7 +364,6 @@ theorem stepLe_commit (word : Word) {M r : Nat} {d d' : LazyDriver (List E)} {s 
       Or.inr (hbd.2.2.2.2.mono (fun _ h ↦ h) (by omega))⟩ le_rfl
   | _ => exact stepLe_stop hinv rfl rfl
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **An opening asked**: the positions named, by both drivers alike. -/
 theorem stepLe_query {M r : Nat} {d d' : LazyDriver (List E)} {s : RomSim} {c : RomCache}
     (hinv : HInv M r d d' s c) :
@@ -769,7 +765,7 @@ theorem driverLeIdeal : DriverLeIdeal :=
 verification on the zero-knowledge ladder, ended at the first fold challenge of level `0` in `K`,
 grinds within `queryGrindingBits` and costs at most a sample and the levels' costs; the ladder is
 crude (`Calls.Crude`). -/
-theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
+theorem opening_moves_cost {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
     {first : Level} {rest' : List Level} (hl : ladder (n + 2) logInvRate = some (first :: rest'))
     (pt : List E) (v : E) (z : List E) (o : E) :
     LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Verifier.Whir.queryGrindingBits) True (fun _ ↦ True)
@@ -812,15 +808,15 @@ theorem opening_moves_cost {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
 /-- **The opening's driver after its batching challenge**: the stopped verification samples it and
 then reads a scalar, and the driver holds the planted tree, the challenge in its history, and that
 read next. -/
-theorem sampledDriver_openDriver_read {choice : EnvChoice} {first : Level} {rest' : List Level}
+theorem sampledDriver_openDriver_read {choice : EnvChoice L} {first : Level} {rest' : List Level}
     (hl' : zkLevels choice.n choice.logInvRate = first :: rest')
     (hfold : first.whir.fold = Spec.Verifier.Whir.initialFold) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) :
     ∃ (kV k' : E → VerifierProgram (List E)),
       stopInK 1 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.verifyWhir (first :: rest') (choice.n + 2)
-        (ZkLayout.point p).toList v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
-      sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
+        (L.point p).toList v z commitment.oodValue) = .sample kV ∧ kV ε = .read k' ∧
+      sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed) ε
           state =
         ⟨.read k', ⟨state, [], none⟩,
           [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
@@ -834,32 +830,32 @@ theorem sampledDriver_openDriver_read {choice : EnvChoice} {first : Level} {rest
 
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
 challenge of level `0` in `K`, keeps its moves and its budget. -/
-theorem opening_le_idealDriver {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
+theorem opening_le_idealDriver [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
     (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      choice.logInvRate (ZkLayout.point p).toList z table = .query .sample rest)
+      choice.logInvRate (L.point p).toList z table = .query .sample rest)
     (hs : Sized3 N s cch)
     (hfresh : FreshStartAt s cch state
-      ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0))
+      ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0))
     (Ev : History → Prop) :
     Pr{let w ← runS (((rest ε).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
+          (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed)
             ε state)) s cch}[Ev w.1.1.2.heard ∨ w.1.1.2.failed = true] ≤
       Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-          (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed)
+          (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed)
             ε state)}[Ev w.2.heard] +
         ENNReal.ofReal (openErr N) + ENNReal.ofReal grindError := by
   obtain ⟨first, rest', hl, hfold, -⟩ := ladder_zkValid hvalid.zk
   have hl' : zkLevels choice.n choice.logInvRate = first :: rest' := by
     simp only [zkLevels, hl, Option.getD_some]
-  obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (ZkLayout.point p).toList v z
+  obtain ⟨hM, hC, hcr⟩ := opening_moves_cost hvalid hl (L.point p).toList v z
     commitment.oodValue
   -- the script and the program after the batching challenge: a scalar sent, a scalar read
   obtain ⟨k, hk⟩ := tableMoves_eq_sample_send (logInvRate := choice.logInvRate) first rest'
-    hfold (ZkLayout.point p).toList z table
+    hfold (L.point p).toList z table
   rw [hl', hk] at hrest
   injection hrest with _ hrest'
   obtain ⟨kV, k', hV, hR, hshape⟩ := sampledDriver_openDriver_read hl' hfold levels commitment p v z
@@ -869,8 +865,8 @@ theorem opening_le_idealDriver {choice : EnvChoice}
       (fun _ ↦ True) (fun _ ↦ False) (kV ε) := hM ε
   have hC2 := hC.2 ε
   rw [hR] at hM2 hC2
-  have hM3 := hM2 ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0)
-  have hC3 := hC2.2 ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0)
+  have hM3 := hM2 ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)
+  have hC3 := hC2.2 ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)
   have hbudget : lazyCosts.sample + (first :: rest').length * Calls.levelCost lazyCosts -
       lazyCosts.sample - lazyCosts.read ≤ 2 ^ 81 := by
     have h7 := Nat.mul_le_mul_right (Calls.levelCost lazyCosts) hcr.1
@@ -882,20 +878,20 @@ theorem opening_le_idealDriver {choice : EnvChoice}
   rw [interp_send_run, driveLazy_send_first, pure_bind, interp_send_run, driveIdeal_send_first,
     pure_bind]
   have h := driverLeIdeal N (2 ^ 81) (k ε ())
-    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0),
-      ⟨state, [((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0, dsObserve)],
+    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0),
+      ⟨state, [((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0, dsObserve)],
         none⟩,
       [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
         (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
-      [] ++ ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0).toBytes, [],
+      [] ++ ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0).toBytes, [],
       [⟨.sample, ε⟩], false, false, false⟩
-      (.send ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0)) ())
-    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0),
+      (.send ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)) ())
+    (LazyDriver.hear ⟨k' ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0),
       ⟨state, [], none⟩,
       [(⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩,
         (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)],
       [], [], [⟨.sample, ε⟩], false, false, false⟩
-      (.send ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0)) ())
+      (.send ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0)) ())
     s cch Ev ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl (Nat.le_of_ble_eq_true rfl) hs hfresh
     (Or.inr hM3)
     (Or.inr (hC3.mono (fun _ h ↦ h) hbudget))

@@ -32,7 +32,6 @@ open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
 
-attribute [local instance] wZkLayout
 
 open Classical in
 /-- `hybW1`'s prover's answers in the transfer's oracles. -/

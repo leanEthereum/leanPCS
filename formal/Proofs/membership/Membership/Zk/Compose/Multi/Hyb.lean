@@ -35,7 +35,6 @@ open LeanPcs.Zk (LSpec RomCache RomSim runS_bind runS_pure)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 
-attribute [local instance] wZkLayout
 
 /-- **A request in scope**: a witness in the relation, a well-formed statement. -/
 def InScope (statement : Statement) (witness : Witness) : Prop :=

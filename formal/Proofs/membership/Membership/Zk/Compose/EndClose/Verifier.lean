@@ -102,7 +102,7 @@ theorem fImpl_liftCoins {α : Type} (c : Rpm.Coins α) :
 
 section W
 
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
+attribute [local instance] Membership.Zk.W.w_facts
 
 theorem fImpl_hash (data : Spec.Bytes) : simulateQ fImpl (fOps.hash data) = lazyOps.hash data := by
   simp only [fOps, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]

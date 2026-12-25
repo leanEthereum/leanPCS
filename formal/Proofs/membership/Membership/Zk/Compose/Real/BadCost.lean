@@ -44,7 +44,6 @@ attribute [local irreducible] deployedIndex deployedWTbl deployedTTbl
 
 section Pieces
 
-attribute [local instance] leanPcsLayout
 
 /-- The model's SHAKE256-320. -/
 abbrev shakeR : List UInt8 → Rpm.Comp Digest320 := Spec.LeanPcs.shake256_320With Rpm.queryPermutation

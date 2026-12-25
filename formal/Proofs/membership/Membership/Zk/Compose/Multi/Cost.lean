@@ -29,8 +29,6 @@ about `2^32.4`, below `2^33`:
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose.Multi
 
@@ -81,7 +79,6 @@ include hc
 
 section Chain
 
-attribute [local instance] wZkLayout
 
 theorem indexOpenWithG_cost (index : Option (Prover.Committed indexShapeD)) (r : Option (Commitments × Claims)) :
     Common.QueryCostAtMost (indexOpenWith H F index r) cost (openCost grindTries indexShapeD) := by
@@ -94,17 +91,16 @@ end Chain
 
 section W
 
-attribute [local instance] wZkLayout
 
-theorem wCommitG_cost (data : Vector K (ZkLayout.dataLen wDataVars)) (masks : List (Vector K (2 ^ (wDataVars + 2))))
+theorem wCommitG_cost (data : Vector K (wZkLayout.dataLen wDataVars)) (masks : List (Vector K (2 ^ (wDataVars + 2))))
     (hm : masks.length = zkAttempts) :
-    Common.QueryCostAtMost (maskedCommitH H F Spec.Frame.logInvRate data masks) cost
+    Common.QueryCostAtMost (maskedCommitH wZkLayout H F Spec.Frame.logInvRate data masks) cost
       (zkAttempts * (commitCost wShapeD + (wDataVars + 2))) := by
   rw [← hm]
   exact Calls.zkCommitH_cost' hc _ data masks
 
 theorem wOpenG_cost (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E wDataVars) :
-    Common.QueryCostAtMost (zkProveStopH H F c p grindTries) cost
+    Common.QueryCostAtMost (zkProveStopH wZkLayout H F c p grindTries) cost
       (openCost grindTries wShapeD + foldsCost wShapeD) :=
   Calls.zkProveStopH_cost'' hc wValid c p grindTries
 
@@ -112,17 +108,16 @@ end W
 
 section T
 
-attribute [local instance] tZkLayout
 
-theorem tCommitG_cost (data : Vector K (ZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
+theorem tCommitG_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
     (hm : masks.length = zkAttempts) :
-    Common.QueryCostAtMost (maskedCommitH H F Spec.Frame.logInvRate data masks) cost
+    Common.QueryCostAtMost (maskedCommitH tZkLayout H F Spec.Frame.logInvRate data masks) cost
       (zkAttempts * (commitCost tShapeD + (tDataVars + 2))) := by
   rw [← hm]
   exact Calls.zkCommitH_cost' hc _ data masks
 
 theorem tOpenG_cost (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E tDataVars) :
-    Common.QueryCostAtMost (zkProveStopH H F c p grindTries) cost
+    Common.QueryCostAtMost (zkProveStopH tZkLayout H F c p grindTries) cost
       (openCost grindTries tShapeD + foldsCost tShapeD) :=
   Calls.zkProveStopH_cost'' hc tValid c p grindTries
 
@@ -150,7 +145,6 @@ theorem prefixWithG_bind_cost {β : Type} (witness : Witness)
     (f : Option (Prover.Committed indexShapeD) × Columns → OracleComp spec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) cost E) :
     Common.QueryCostAtMost (prefixWith H F lift witness >>= f) cost (commitCost indexShapeD + E) := by
-  have _ : ZkLayout := wZkLayout
   unfold prefixWith
   simp only [bind_assoc, pure_bind]
   refine cost_bind (a := commitCost indexShapeD) (b := E) (Calls.commitH_cost' hc indexShapeD _)
@@ -184,7 +178,6 @@ theorem maskedAfterAlphaG_cost (st : Statement) (index : Option (Prover.Committe
               | none => default) grindTries
           pure (some (proofOfAll index (tDataAt st cols a.1) wC.commitment tC.commitment revealed r wO iO tO)))
       cost afterAlphaBudget := by
-  have _ : ZkLayout := wZkLayout
   unfold afterAlphaBudget
   refine hlift _ _ _ fun tm htm ↦ ?_
   refine cost_bind (tCommitG_cost hc _ tm (length_of_mem_support_draws _ _ tm htm)) (fun c ↦ ?_) le_rfl
@@ -200,7 +193,6 @@ theorem maskedAfterAlphaG_cost (st : Statement) (index : Option (Prover.Committe
 theorem maskedProverWith_cost (st : Statement) (w : Witness)
     (hl : ∀ index, blocks (label index st).length ≤ 2) :
     Common.QueryCostAtMost (maskedProverWith H F lift st w) cost maskedBudget := by
-  have _ : ZkLayout := wZkLayout
   unfold maskedProverWith maskedBudget
   refine prefixWithG_bind_cost hc lift hlift w _ _ fun x ↦ ?_
   refine hlift _ _ _ fun wm hwm ↦ ?_
@@ -227,7 +219,6 @@ theorem maskedBudget_le : maskedBudget ≤ proofCalls := by
 /-- **`hybW1`'s prover in an environment** makes at most `2^33` calls, for a statement in scope. -/
 theorem maskedA_cost {st : Statement} {w : Witness} (h : InScope st w) :
     Common.QueryCostAtMost (maskedA st w) envCost proofCalls := by
-  have _ : ZkLayout := wZkLayout
   exact (maskedProverWith_cost hashCost_envOps (fun c ↦ liftE c)
     (fun c f E hf ↦ liftE_liftCoins_bind_cost c f E hf) st w fun index ↦
       (blocks_label_inScope h index).le).mono maskedBudget_le
@@ -235,7 +226,6 @@ theorem maskedA_cost {st : Statement} {w : Witness} (h : InScope st w) :
 /-- **`hybW1`'s prover, a refusal read as no proof**, in an environment. -/
 theorem maskedE_cost {st : Statement} {w : Witness} (h : InScope st w) :
     Common.QueryCostAtMost (maskedE st w) envCost proofCalls := by
-  have _ : ZkLayout := wZkLayout
   unfold maskedE
   rw [map_eq_bind_pure_comp]
   exact cost_bind (maskedA_cost h) (fun _ ↦ cost_pure _ 0) (by omega)
@@ -243,7 +233,6 @@ theorem maskedE_cost {st : Statement} {w : Witness} (h : InScope st w) :
 /-- **`hybW1`'s prover in the transfer's oracles** makes at most `2^33` calls, for a statement in scope. -/
 theorem maskedZ_cost {st : Statement} {w : Witness} (h : InScope st w) :
     Common.QueryCostAtMost (maskedZ st w) zCost proofCalls := by
-  have _ : ZkLayout := wZkLayout
   exact (maskedProverWith_cost hashCost_zCost (fun c ↦ liftZ c) (fun c f E hf ↦ liftZ_liftCoins_bind_cost c f E hf)
     st w fun index ↦ (blocks_label_inScope h index).le).mono maskedBudget_le
 
@@ -251,7 +240,6 @@ theorem maskedZ_cost {st : Statement} {w : Witness} (h : InScope st w) :
 message, a call of `π` one. -/
 theorem toModel_cost (t : ZSpec.Domain) :
     Common.QueryCostAtMost (toModel t) Common.permutationCallCost (zCost t) := by
-  have _ : ZkLayout := wZkLayout
   rcases t with n | data | q
   · exact Common.isWeightBound_query Common.permutationCallCost (.inl n)
   · rw [show zCost (.inr (.inl data)) = blocks data.length from LeanPcs.Zk.Calls.shakePad_length data]
@@ -262,7 +250,6 @@ theorem toModel_cost (t : ZSpec.Domain) :
 statement in scope. -/
 theorem maskedNone_cost {st : Statement} {w : Witness} (h : InScope st w) :
     (maskedNone st w).QueryCostAtMost Rpm.permutationCallCost proofCalls := by
-  have _ : ZkLayout := wZkLayout
   unfold maskedNone
   rw [Rpm.queryCostAtMost_permutationCallCost_iff, Rpm.toOracleComp_map, toOracleComp_maskedRpm,
     map_eq_bind_pure_comp]
@@ -360,10 +347,10 @@ def lazyOpenCost (shape : Shape) : Nat :=
 
 section Lazy
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 /-- **The Merkle-lazy commitment** on `k` masks within `k · lazyCommitCost`. -/
-theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit envOps pick logInvRate masks) envCost
         (masks.length * lazyCommitCost ⟨n + 2, logInvRate⟩)
@@ -394,9 +381,9 @@ theorem lazyCommitE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkL
       · exact (lazyCommitE_cost' pick logInvRate hv rest).mono (by rw [hc])
 
 /-- **The Merkle-lazy opening** within `lazyOpenCost`. -/
-theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate)
+theorem lazyProveE_cost' {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Common.QueryCostAtMost (lazyProve envOps pick logInvRate committed p value) envCost
+    Common.QueryCostAtMost (lazyProve L envOps pick logInvRate committed p value) envCost
       (lazyOpenCost ⟨n + 2, logInvRate⟩) := by
   unfold lazyProve
   split
@@ -462,7 +449,6 @@ theorem fakeBudget_le : fakeBudget ≤ proofCalls := by
 /-- **The simulator's proof, as an environment's, makes at most `2^33` calls** for a statement in scope. -/
 theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
     Common.QueryCostAtMost (toE (fakeProof st)) envCost proofCalls := by
-  have _ : ZkLayout := wZkLayout
   have hl : ∀ index, blocks (label index st).length ≤ 2 := fun index ↦ (blocks_label_inScope h index).le
   refine Common.QueryCostAtMost.mono ?_ fakeBudget_le
   unfold fakeProof fakeBudget

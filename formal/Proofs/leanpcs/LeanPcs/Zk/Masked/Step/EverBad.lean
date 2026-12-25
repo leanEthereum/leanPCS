@@ -28,12 +28,10 @@ points are paid for in `goodError`.
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -42,25 +40,22 @@ open scoped ENNReal
 
 /-! ## Events of the run -/
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- Whether the history turns bad is an event of the run. -/
-theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
+theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) :
     turnsBad pick = runHas pick fun choice τ _ ↦
-      Security.Rpm.Free.EverBad (GBad choice.logInvRate choice.data) τ :=
+      Security.Rpm.Free.EverBad (GBad L choice.logInvRate choice.data) τ :=
   rfl
 
-omit [ZkLayoutM2] [ZkLayoutRare] in
-omit [ZkLayoutFacts] in
 /-- An event of the run that implies another on the histories the strategy follows is at most
 as likely, after any draw of the environment's choice. -/
-theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    {event₁ event₂ : (choice : EnvChoice) → GHistory choice.n → GameState choice.n →
+theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+    {event₁ event₂ : (choice : EnvChoice L) → GHistory choice.n → GameState choice.n →
       Prop}
-    (h : ∀ (choice : EnvChoice) (masks : List (Vector K (2 ^ (choice.n + 2))))
+    (h : ∀ (choice : EnvChoice L) (masks : List (Vector K (2 ^ (choice.n + 2))))
       (τ : GHistory choice.n) (g : GameState choice.n),
-      (gameStrategy (pick choice.n choice.data) choice.logInvRate masks).Follows τ () →
+      (gameStrategy L (pick choice.n choice.data) choice.logInvRate masks).Follows τ () →
         event₁ choice τ g → event₂ choice τ g)
-    (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
+    (mx : ProbComp (EnvChoice L × (RomSim × RomCache))) :
     Pr{let b ← mx >>= runHas pick event₁}[b] ≤ Pr{let b ← mx >>= runHas pick event₂}[b] := by
   refine prEvent_bind_mono _ _ _ fun c ↦ ?_
   unfold runHas
@@ -74,27 +69,26 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `wordsError Q`. -/
 theorem goodError_add_le (Q : Nat) :
-    goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
+    goodError L + freshError Q + grindError ≤ ((wordsError L Q : ℚ) : ℝ) := by
   unfold goodError freshError grindError wordsError
   push_cast
   linarith
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
-theorem everBad_le : EverBadLe := by
+theorem everBad_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : EverBadLe L := by
   intro env Q hD
   rw [turnsBad_eq_runHas]
-  refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop n logInvRate p z' c)
-      (ENNReal.ofReal goodError) (fun n logInvRate hvalid choose hchoose queries hqueries ↦
+  refine (prEvent_runHas_mono (realPick L) (fun choice masks τ g _ h ↦ ?_) _).trans
+    ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop L n logInvRate p z' c)
+      (ENNReal.ofReal (goodError L)) (fun n logInvRate hvalid choose hchoose queries hqueries ↦
         idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries)
       fun _ _ _ _ _ hz ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)).trans ?_)
   · rcases everBad_gBad h with h | h
     · exact .inl h
     · exact .inr (.inl h)
-  · have h0 : (0 : ℝ) ≤ goodError := goodError_nonneg
+  · have h0 : (0 : ℝ) ≤ goodError L := goodError_nonneg
     have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
     have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
     rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]
@@ -102,7 +96,7 @@ theorem everBad_le : EverBadLe := by
 
 /-- The Merkle-lazy worlds on the honest table and on the simulator's are close
 (`LazyCloseFake`). -/
-theorem lazy_close_fake : LazyCloseFake := lazy_close_fake_of everBad_le
+theorem lazy_close_fake [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : LazyCloseFake L := lazy_close_fake_of everBad_le
 
 end LeanPcs.Zk.Masked
 

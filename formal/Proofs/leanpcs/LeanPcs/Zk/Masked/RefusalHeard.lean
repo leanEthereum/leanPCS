@@ -24,12 +24,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Prover (grindTries)
 
@@ -66,7 +64,7 @@ theorem driveLazy_heard_append (fuel : Nat) (fallback : History → Nat × List 
 /-! ## A move of the game in the environment -/
 
 /-- A move of the game in the environment is a move of the game in the run. -/
-theorem gameEnv_support {choice : EnvChoice} (q : GMove choice.n)
+theorem gameEnv_support [ZkLayoutFacts L] {choice : EnvChoice L} (q : GMove choice.n)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : q.Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice q).run (g, s))) :
@@ -77,7 +75,7 @@ theorem gameEnv_support {choice : EnvChoice} (q : GMove choice.n)
   exact mem_support_inRom_run hr
 
 /-- A planted tree leaves the driver as it is. -/
-theorem gameEnv_plant_driver {choice : EnvChoice} (g : GameState choice.n)
+theorem gameEnv_plant_driver [ZkLayoutFacts L] {choice : EnvChoice L} (g : GameState choice.n)
     (s : RomSim × RomCache) {z : (GMove.plant (n := choice.n)).Answer × GameState choice.n ×
       (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice .plant).run (g, s))) :
@@ -89,7 +87,7 @@ theorem gameEnv_plant_driver {choice : EnvChoice} (g : GameState choice.n)
   exact congrArg (fun t ↦ t.1.1.2.driver) h
 
 /-- An announced commitment leaves the driver with an empty history if it had one. -/
-theorem gameEnv_announce_heard {choice : EnvChoice} (o : E) (g : GameState choice.n)
+theorem gameEnv_announce_heard [ZkLayoutFacts L] {choice : EnvChoice L} (o : E) (g : GameState choice.n)
     (s : RomSim × RomCache) (hg : g.driver.heard = [])
     {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
@@ -106,7 +104,7 @@ theorem gameEnv_announce_heard {choice : EnvChoice} (o : E) (g : GameState choic
     exact (congrArg (fun t ↦ t.1.1.2.driver.heard) h).trans hg
 
 /-- A move of the script appends itself to the driver's history. -/
-theorem gameEnv_iop_heard {choice : EnvChoice} (m : Move Word)
+theorem gameEnv_iop_heard [ZkLayoutFacts L] {choice : EnvChoice L} (m : Move Word)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : (GMove.iop (n := choice.n) m).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.iop m)).run (g, s))) :
@@ -125,7 +123,7 @@ theorem gameEnv_iop_heard {choice : EnvChoice} (m : Move Word)
 /-! ## The history of the run -/
 
 /-- **A script's moves in the environment** append their history to the driver's. -/
-theorem heard_iopMoves {choice : EnvChoice} {α : Type}
+theorem heard_iopMoves [ZkLayoutFacts L] {choice : EnvChoice L} {α : Type}
     (c : Rpm.Free (Move Word) Move.Answer α) :
     ∀ (s : GameState choice.n × (RomSim × RomCache))
       (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -153,13 +151,13 @@ theorem heard_iopMoves {choice : EnvChoice} {α : Type}
 
 /-- **The history of the driver is the script's moves of the game's history**, at the end of a run
 of the strategy from a state whose driver has none. -/
-theorem heard_gameStrategy {choice : EnvChoice} (pick : Pick choice.n)
+theorem heard_gameStrategy [ZkLayoutFacts L] {choice : EnvChoice L} (pick : Pick choice.n)
     (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2))))
       (s : GameState choice.n × (RomSim × RomCache)), s.1.driver.heard = [] →
       ∀ (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
         (GameState choice.n × (RomSim × RomCache)) × Unit),
-      y ∈ support ((gameStrategy pick logInvRate masks).runTrace (gameEnv plainBase choice) s) →
+      y ∈ support ((gameStrategy L pick logInvRate masks).runTrace (gameEnv plainBase choice) s) →
       (Rpm.Free.Trace.finalState s y.1).1.driver.heard = iopPart y.1.transcript := by
   intro masks
   induction masks with

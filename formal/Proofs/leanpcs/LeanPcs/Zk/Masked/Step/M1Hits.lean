@@ -28,12 +28,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
@@ -43,7 +41,6 @@ open scoped ENNReal
 
 /-! ## Logs -/
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- **`M1On` on a log with more events**, with no `M1On` before: one of the queries of `H` of the
 events is one of the leaves, and no event of the log opens it. -/
 theorem m1On_append {leaves : List Bytes} {log w : List LazyEvent}
@@ -69,18 +66,20 @@ with them. -/
 def stepGuesses {n : Nat} (N : Nat) (s s' : GameState n × (RomSim × QState)) : List Bytes :=
   (hashedOf ((logOf s').drop (logOf s).length)).take (N - (hashedOf (logOf s)).length)
 
+variable (L) in
 /-- **A guess hits**, for given leaves, after a history and a move: the history is not bad, the
 guess is one of the leaves, and the history and the move do not send it for the tree of level
 `0`. -/
-def leafHit {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (leaves : List Bytes)
+def leafHit {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (leaves : List Bytes)
     (τ : GHistory n) (q : GMove n) (g : Bytes) : Prop :=
-  ¬LeafBad logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRowAt τ q g
+  ¬LeafBad L logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRowAt τ q g
 
+variable (L) in
 /-- **A guess hits at the end**, after a whole history: the history is not bad, the guess is one
 of the leaves, and the history does not send it for the tree of level `0`. -/
-def leafHitEnd {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (leaves : List Bytes)
+def leafHitEnd {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (leaves : List Bytes)
     (τ : GHistory n) (g : Bytes) : Prop :=
-  ¬LeafBad logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRow τ g
+  ¬LeafBad L logInvRate data τ ∧ g ∈ leaves ∧ ¬SentRow τ g
 
 /-- **The queries of `H` that the end of the game appends to the log**, at most `N` of them. -/
 def endGuesses {n : Nat} (N : Nat) (s : GameState n × (RomSim × QState))
@@ -94,18 +93,18 @@ def M1Inv {n : Nat} (N : Nat) (leaves : List Bytes) (τ : GHistory n)
   EnvInv τ s ∧ ((hashedOf (logOf s)).length ≤ N → ¬M1On leaves (logOf s))
 
 /-- **A step keeps `M1Inv`, unless the history is bad or a guess of the step hits.** -/
-theorem m1Inv_step (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_step [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (q : GMove choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
-      (LeafBad choice.logInvRate choice.data τ ∨ ∃ g ∈ stepGuesses N s z.2,
-        leafHit choice.logInvRate choice.data leaves τ q g) ∨
+      (LeafBad L choice.logInvRate choice.data τ ∨ ∃ g ∈ stepGuesses N s z.2,
+        leafHit L choice.logInvRate choice.data leaves τ q g) ∨
       M1Inv N leaves (τ ++ [⟨q, z.1⟩]) z.2 := by
   intro z hz
   obtain ⟨hinv, w, hw, hkind⟩ := envInv_step choice τ q s h.1 z hz
-  by_cases hbad : LeafBad choice.logInvRate choice.data τ
+  by_cases hbad : LeafBad L choice.logInvRate choice.data τ
   · exact .inl (.inl hbad)
-  by_cases hhit : ∃ g ∈ stepGuesses N s z.2, leafHit choice.logInvRate choice.data leaves τ q g
+  by_cases hhit : ∃ g ∈ stepGuesses N s z.2, leafHit L choice.logInvRate choice.data leaves τ q g
   · exact .inl (.inr hhit)
   refine .inr ⟨hinv, fun hcount hM ↦ ?_⟩
   rw [hw, hashedOf_append, List.length_append] at hcount
@@ -122,16 +121,16 @@ theorem m1Inv_step (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
 
 /-- **`M1On` after the end of the game is a guess of the end that hits, or a bad history**, from
 a state with `M1Inv`. -/
-theorem m1Inv_end (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_end [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) (out : Bool × (RomSim × QState))
     (hout : out ∈ support (gamePost quietBase choice ((), s))) (hM : M1On leaves out.2.2.2)
     (hN : (hashedOf out.2.2.2).length ≤ N) :
-    LeafBad choice.logInvRate choice.data τ ∨
-      ∃ g ∈ endGuesses N s out, leafHitEnd choice.logInvRate choice.data leaves τ g := by
+    LeafBad L choice.logInvRate choice.data τ ∨
+      ∃ g ∈ endGuesses N s out, leafHitEnd L choice.logInvRate choice.data leaves τ g := by
   obtain ⟨w, hw⟩ := gamePost_log choice ((), s) out hout
   have hw' : out.2.2.2 = logOf s ++ w := hw
-  by_cases hbad : LeafBad choice.logInvRate choice.data τ
+  by_cases hbad : LeafBad L choice.logInvRate choice.data τ
   · exact .inl hbad
   rw [hw', hashedOf_append, List.length_append] at hN
   rw [hw'] at hM
@@ -144,7 +143,7 @@ theorem m1Inv_end (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
 `quietBase` and of the end of the game, if the last log has `M1On` for some leaves and at most `N`
 queries of `H`: a query of `H` of the first log is one of the leaves, or a guess of a step hits,
 or a guess of the end hits, or the history turns bad. -/
-theorem m1On_hits (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
+theorem m1On_hits [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (s₀ : GameState choice.n × (RomSim × QState))
     (c : Rpm.Free (GMove choice.n) GMove.Answer Unit)
     (y : Trace (GMove choice.n) GMove.Answer (GameState choice.n × (RomSim × QState)) × Unit)
@@ -154,14 +153,14 @@ theorem m1On_hits (choice : EnvChoice) (N : Nat) (leaves : List Bytes)
     (hM : M1On leaves out.2.2.2) (hN : (hashedOf out.2.2.2).length ≤ N) :
     (∃ g ∈ (hashedOf (logOf s₀)).take N, g ∈ leaves) ∨
       Trace.Any (fun τ q s _ s' ↦ ∃ g ∈ stepGuesses N s s',
-        leafHit choice.logInvRate choice.data leaves τ q g) s₀ y.1 ∨
+        leafHit L choice.logInvRate choice.data leaves τ q g) s₀ y.1 ∨
       (∃ g ∈ endGuesses N (Trace.finalState s₀ y.1) out,
-        leafHitEnd choice.logInvRate choice.data leaves (Trace.transcript y.1) g) ∨
-      Rpm.Free.EverBad (LeafBad choice.logInvRate choice.data) (Trace.transcript y.1) := by
+        leafHitEnd L choice.logInvRate choice.data leaves (Trace.transcript y.1) g) ∨
+      Rpm.Free.EverBad (LeafBad L choice.logInvRate choice.data) (Trace.transcript y.1) := by
   by_cases h0 : (hashedOf (logOf s₀)).length ≤ N → ¬M1On leaves (logOf s₀)
   · rcases Rpm.Free.any_or_inv_of_mem_support (gameEnv quietBase choice) (M1Inv N leaves)
-      (fun τ q s _ s' ↦ LeafBad choice.logInvRate choice.data τ ∨ ∃ g ∈ stepGuesses N s s',
-        leafHit choice.logInvRate choice.data leaves τ q g)
+      (fun τ q s _ s' ↦ LeafBad L choice.logInvRate choice.data τ ∨ ∃ g ∈ stepGuesses N s s',
+        leafHit L choice.logInvRate choice.data leaves τ q g)
       (m1Inv_step choice N leaves) c s₀ ⟨envInv_nil s₀, h0⟩ y hy with h | h
     · rcases any_or_iff.mp h with h | h
       · exact .inr (.inr (.inr (everBad_of_any h)))

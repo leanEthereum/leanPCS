@@ -129,7 +129,6 @@ theorem maskedGameZ_cost (hc : MaskedCost) {γ : Type} (pre : Rpm.Comp γ) (sel 
       (fun c rest ↦ ∀ proof, (dec c proof).QueryCostAtMost Rpm.permutationCallCost rest))
     (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80) :
     Common.QueryCostAtMost (maskedGameZ pre sel dec) zCost (N + 2 ^ 90) := by
-  have _ : ZkLayout := wZkLayout
   refine liftZ_bind_cost pre N (2 ^ 90) _ hN _ fun c rest hrest ↦ ?_
   rcases h : sel c with _ | ⟨st, w⟩
   · exact Common.isWeightBound_pure _ _ _
@@ -188,7 +187,6 @@ theorem hybW1_pre_oeq :
     OEq (@realGameE wZkLayout (envWWith (Subtype.val <$> startPre pre)))
       (embedZ (maskedGameZ pre selOf fun c ↦ c.distinguish)) := by
   classical
-  have _ : ZkLayout := wZkLayout
   rw [realGameE_envWWith]
   simp only [startPre, Functor.map_map, embedE_map, embedE_liftE', maskedGameZ, embedZ_bind, ← lazyOps_lift,
     bind_map_left]

@@ -30,7 +30,6 @@ open Membership.Zk.T (tZkLayout)
 
 section Generic
 
-attribute [local instance] wZkLayout
 
 section AnyOracles
 
@@ -80,34 +79,32 @@ end Generic
 
 section W
 
-attribute [local instance] wZkLayout
 
 /-- `W`'s shape is valid for the zero-knowledge layout. -/
 theorem wValid : ZkValid wDataVars Spec.Frame.logInvRate :=
-  ZkLayout.Valid.zk (show ZkLayout.Valid wDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
+  ZkLayout.Valid.zk (show wZkLayout.Valid wDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
 
-theorem wCommitZ_cost (data : Vector K (ZkLayout.dataLen wDataVars)) (masks : List (Vector K (2 ^ (wDataVars + 2))))
+theorem wCommitZ_cost (data : Vector K (wZkLayout.dataLen wDataVars)) (masks : List (Vector K (2 ^ (wDataVars + 2))))
     (hm : masks.length = zkAttempts) :
-    Common.QueryCostAtMost (maskedCommitH callH callPi Spec.Frame.logInvRate data masks) zCost tCommitCalls :=
+    Common.QueryCostAtMost (maskedCommitH wZkLayout callH callPi Spec.Frame.logInvRate data masks) zCost tCommitCalls :=
   (Calls.zkCommitH_cost hashCost_zCost _ wValid data masks).mono (by rw [hm]; exact Nat.le_refl _)
 
 theorem wOpenZ_cost (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E wDataVars) :
-    Common.QueryCostAtMost (zkProveStopH callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
+    Common.QueryCostAtMost (zkProveStopH wZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost wValid c p grindTries
 
 end W
 
 section T
 
-attribute [local instance] tZkLayout
 
-theorem tCommitZ_cost (data : Vector K (ZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
+theorem tCommitZ_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
     (hm : masks.length = zkAttempts) :
-    Common.QueryCostAtMost (maskedCommitH callH callPi Spec.Frame.logInvRate data masks) zCost tCommitCalls :=
+    Common.QueryCostAtMost (maskedCommitH tZkLayout callH callPi Spec.Frame.logInvRate data masks) zCost tCommitCalls :=
   (Calls.zkCommitH_cost hashCost_zCost _ tValid data masks).mono (by rw [hm]; exact Nat.le_refl _)
 
 theorem tOpenZ_cost (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E tDataVars) :
-    Common.QueryCostAtMost (zkProveStopH callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
+    Common.QueryCostAtMost (zkProveStopH tZkLayout callH callPi c p grindTries) zCost (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_zCost tValid c p grindTries
 
 end T
@@ -123,7 +120,6 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
     (f : Option (Prover.Committed indexShapeD) × Columns → OracleComp ZSpec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) zCost E) :
     Common.QueryCostAtMost (prefixWith callH callPi liftZ witness >>= f) zCost (commitCalls + E) := by
-  have _ : ZkLayout := wZkLayout
   unfold prefixWith
   simp only [bind_assoc, pure_bind]
   refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) (LeanPcs.Zk.Calls.commitH_cost hashCost_zCost indexShapeD_valid _)
@@ -158,7 +154,6 @@ theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed
           pure (some (proofOfAll index (tDataAt st cols a.1) wC.commitment tC.commitment revealed r wO iO tO)))
       zCost (tCommitCalls + ((labelCalls + 10) + ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))
       := by
-  have _ : ZkLayout := wZkLayout
   refine liftZ_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
   refine cost_bind (a := tCommitCalls) (tCommitZ_cost _ tm (length_of_mem_support_draws _ _ tm htm))
     (fun c ↦ ?_) le_rfl
@@ -173,7 +168,6 @@ theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed
 /-- **The masked prover makes at most `2^90` calls** in the transfer's oracles. -/
 theorem maskedCost_holds : MaskedCost := by
   intro st w hst
-  have _ : ZkLayout := wZkLayout
   have hl : ∀ index, blocks (label index st).length ≤ labelCalls := blocks_label_le hst
   have hown := maskedOwn_le
   unfold maskedZ maskedProverWith

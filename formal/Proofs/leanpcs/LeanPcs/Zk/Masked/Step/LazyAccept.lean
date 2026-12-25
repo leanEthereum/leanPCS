@@ -40,12 +40,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
@@ -63,25 +61,25 @@ level `0` is in `K`**. In every outcome of the run of the prover's moves in `dri
 nonce; or one of the challenges `1` to `6` of the history is in `K`; or the driver wrote a proof
 on which every outcome of the verifier's run returns fold challenges, those of level `0` the
 challenges `1` to `6` of the history. -/
-theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vector K (ZkLayout.dataLen n))
+theorem lazyOpen_accepted [ZkLayoutFacts L] {n r : ℕ} (hvalid : L.Valid n r) (data : Vector K (L.dataLen n))
     (masks : Vector K (2 ^ (n + 2))) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E n) (oodPoint : List E) (seed : KeccakState) (σ : RomSim) (c : RomCache)
     (hroot : commitment.root = plantedRoot n r levels)
-    (hvalue : commitment.oodValue = evalWords (ZkLayout.table data masks) oodPoint)
+    (hvalue : commitment.oodValue = evalWords (L.table data masks) oodPoint)
     (hood : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
       oodPointWith (M := Id) π ⟨n + 2, r⟩ commitment.root = oodPoint)
     (hseed : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
-      claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨ZkLayout.point p, ZkLayout.value data p⟩ = seed)
+      claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨L.point p, L.value data p⟩ = seed)
     (hnodes : NodesIn c (zkHeight n r) levels)
-    (hnd : (plantedLeaves n r data masks).Nodup) :
-    ∀ z ∈ support (runS (((tableMoves (zkLevels n r) (n + 2) r (ZkLayout.point p).toList oodPoint
-        (ZkLayout.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
-        (openDriver n r levels commitment p (ZkLayout.value data p) oodPoint seed)) σ c),
+    (hnd : (plantedLeaves L n r data masks).Nodup) :
+    ∀ z ∈ support (runS (((tableMoves (zkLevels n r) (n + 2) r (L.point p).toList oodPoint
+        (L.table data masks)).interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run
+        (openDriver L n r levels commitment p (L.value data p) oodPoint seed)) σ c),
       z.1.1.2.failed = true ∨
         (∃ x ∈ ((challengesOf z.1.1.2.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
         ∃ proof, z.1.1.2.proof = some proof ∧
           ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
-              ⟨ZkLayout.point p, ZkLayout.value data p⟩ proof) z.1.2 z.2),
+              ⟨L.point p, L.value data p⟩ proof) z.1.2 z.2),
             ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
               ((challengesOf z.1.1.2.heard).drop 1).take Spec.Verifier.Whir.initialFold := by
   intro z hz
@@ -101,61 +99,61 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
     rw [← hood π₀ hπ₀]
     exact LeanPcs.Complete.length_oodPointWith π₀ ⟨n + 2, r⟩ commitment.root
   have hshape : RowShaped (2 ^ laneBits) (2 ^ laneBits)
-      (stackWordFast (n + 2) r (ZkLayout.table data masks).toArray) :=
-    LeanPcs.Complete.rowShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (ZkLayout.table data masks)
+      (stackWordFast (n + 2) r (L.table data masks).toArray) :=
+    LeanPcs.Complete.rowShaped_word0 (shape := ⟨n + 2, r⟩) hvalid.zk.1 (L.table data masks)
   have hlen : ∀ x, (leafBytesOf ⟨zkHeight n r,
-      stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩ x).length = 512 := by
+      stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x).length = 512 := by
     intro x
-    show ((stackWordFast (n + 2) r (ZkLayout.table data masks).toArray x).flatMap K.toBytes).length = 512
+    show ((stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes).length = 512
     rw [length_flatMap_toBytes, hshape.wellShaped x]
     rfl
   have hclash : ∀ x < 2 ^ zkHeight n r, ∀ x' < 2 ^ zkHeight n r,
-      leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩ x =
-        leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+      leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩ x =
+        leafBytesOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
           x' →
-      leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+      leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
           x =
-        leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+        leafDigestOf ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
           x' := by
     intro x hx x' hx' he
     rw [hheight] at hx hx'
     have hinj := List.inj_on_of_nodup_map (f := fun x ↦
-      (stackWordFast (n + 2) r (ZkLayout.table data masks).toArray x).flatMap K.toBytes)
+      (stackWordFast (n + 2) r (L.table data masks).toArray x).flatMap K.toBytes)
       (l := List.range (2 ^ (n - 4 + r))) hnd
     rw [hinj (List.mem_range.mpr hx) (List.mem_range.mpr hx') he]
   have hF : LeanPcs.Protocol.Whir.Complete.Follows (fun _ _ _ ↦ True)
-      (proveWhir (first' :: rest') (n + 2) (ZkLayout.table data masks).toArray (ZkLayout.point p).toList
+      (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList
         oodPoint)
-      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
+      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p)
         oodPoint commitment.oodValue)
-      (cmts ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+      (cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) []) := by
     have h := LeanPcs.Complete.follows_verifyWhir (shape := ⟨n + 2, r⟩) hvalid.zk.1 hl'
-      (ZkLayout.table data masks) (ZkLayout.point p).toList oodPoint (by simp) holen
-    have hcm : cmts ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+      (L.table data masks) (L.point p).toList oodPoint (by simp) holen
+    have hcm : cmts ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
         (2 ^ laneBits) [] =
         [(n + 2 - laneBits + r, 2 ^ laneBits,
-          stackWordFast (n + 2) r (ZkLayout.table data masks).toArray)] := by
-      show [(zkHeight n r, 2 ^ laneBits, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray)] = _
+          stackWordFast (n + 2) r (L.table data masks).toArray)] := by
+      show [(zkHeight n r, 2 ^ laneBits, stackWordFast (n + 2) r (L.table data masks).toArray)] = _
       rw [hheight, show n - 4 + r = n + 2 - laneBits + r by show n - 4 + r = n + 2 - 6 + r; omega]
-    rw [show multilinearEval ((ZkLayout.table data masks).toList.map ofK) (ZkLayout.point p).toList =
-      ZkLayout.value data p from ZkLayoutFacts.layoutEval hvalid data masks p] at h
+    rw [show multilinearEval ((L.table data masks).toList.map ofK) (L.point p).toList =
+      L.value data p from ZkLayoutFacts.layoutEval hvalid data masks p] at h
     rw [hcm, hvalue]
     exact h
   have hM := LeanPcs.Complete.moves_verifyWhir (B := Spec.Verifier.Whir.queryGrindingBits) le_rfl
-    (first' :: rest') hq (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p) oodPoint
+    (first' :: rest') hq (n + 2) (L.point p).toList (L.value data p) oodPoint
     commitment.oodValue
   have hT := tracks_verifyWhir (p := fun w ↦ 8 * w ≠ 512)
     (fun f ↦ by show 8 * (3 * 2 ^ f) ≠ 512; omega) first' rest' hfold (n + 2)
-    (ZkLayout.point p).toList (ZkLayout.value data p) oodPoint commitment.oodValue
+    (L.point p).toList (L.value data p) oodPoint commitment.oodValue
   unfold tableMoves openDriver at hz
   rw [hzl] at hz
   rcases lazyWalkStop grindTries (fun _ ↦ (0, [])) 1 Spec.Verifier.Whir.initialFold
-      ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray, levels⟩
+      ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray, levels⟩
       (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes 512 hshape hlen (by norm_num) hclash
-      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (ZkLayout.point p).toList (ZkLayout.value data p)
+      (Spec.LeanPcs.verifyWhir (first' :: rest') (n + 2) (L.point p).toList (L.value data p)
         oodPoint commitment.oodValue)
-      (proveWhir (first' :: rest') (n + 2) (ZkLayout.table data masks).toArray (ZkLayout.point p).toList
+      (proveWhir (first' :: rest') (n + 2) (L.table data masks).toArray (L.point p).toList
         oodPoint) 1 Spec.Verifier.Whir.initialFold ⟨seed, [], none⟩ [] [] [] [] σ c (by simp [challengesOf])
       (by simp [challengesOf]) (by simp [challengesOf]) hF hM hT (.inl rfl) hnodes
       (fun b hb ↦ absurd hb List.not_mem_nil) z hz with
@@ -166,11 +164,11 @@ theorem lazyOpen_accepted {n r : ℕ} (hvalid : ZkLayout.Valid n r) (data : Vect
     · rw [LazyDriver.proof, hnf, hfront, hback]
       simp
     · obtain ⟨he', hc', hfz⟩ := (isHP_verifyFoldsH ⟨n + 2, r⟩ commitment
-        ⟨ZkLayout.point p, ZkLayout.value data p⟩ (F ++ Bk)).frozen z.1.2 z.2 w hw
+        ⟨L.point p, L.value data p⟩ (F ++ Bk)).frozen z.1.2 z.2 w hw
       obtain ⟨H, π, hH, hπ⟩ := exists_ext w.1.2 w.2
       have hπσ : PermExt σ π := (hπ.mono he').mono he
       have hrun' := hrun H π (hH.mono hc') (hπ.mono he')
-      have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r (ZkLayout.table data masks).toArray,
+      have hroots : vRoots ⟨zkHeight n r, stackWordFast (n + 2) r (L.table data masks).toArray,
           levels⟩ (2 ^ laneBits) (⟨n + 2, r⟩ : Shape).lanes [] =
           [(commitment.root, levelHeight (n + 2) first'.whir, (⟨n + 2, r⟩ : Shape).lanes,
             (⟨n + 2, r⟩ : Shape).lanes)] := by
@@ -214,14 +212,14 @@ theorem mem_support_runS_plantStep {n r : ℕ} {σ : RomSim} {c : RomCache}
 
 /-- **The start of an opening, in the run**: the oracles keep what they held, and the simulator
 answers the out-of-domain point and the seed. -/
-theorem mem_support_runS_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+theorem mem_support_runS_openStep [ZkLayoutFacts L] {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {σ : RomSim} {c : RomCache} {y : ((List E × KeccakState) × RomSim) × RomCache}
-    (hy : y ∈ support (runS (openStep n r commitment p value) σ c)) :
+    (hy : y ∈ support (runS (openStep L n r commitment p value) σ c)) :
     c ≤ y.2 ∧ EdgesLe σ y.1.2 ∧
       (∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
         oodPointWith (M := Id) π ⟨n + 2, r⟩ commitment.root = y.1.1.1) ∧
       ∀ π : KeccakState → Id KeccakState, PermExt y.1.2 π →
-        claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨ZkLayout.point p, value⟩ = y.1.1.2 := by
+        claimSeedWith (M := Id) π ⟨n + 2, r⟩ commitment ⟨L.point p, value⟩ = y.1.1.2 := by
   rw [openStep, runS_bind, mem_support_bind_iff] at hy
   obtain ⟨y₁, hy₁, hy⟩ := hy
   rw [runS_bind, mem_support_bind_iff] at hy
@@ -230,7 +228,7 @@ theorem mem_support_runS_openStep {n r : ℕ} {commitment : Commitment} {p : Vec
   subst hy
   obtain ⟨he₁, hc₁, hf₁⟩ := (isHP_oodPoint ⟨n + 2, r⟩ commitment.root).frozen_perm σ c y₁ hy₁
   obtain ⟨he₂, hc₂, hf₂⟩ := (isHP_claimSeed ⟨n + 2, r⟩ commitment
-    ⟨ZkLayout.point p, value⟩).frozen_perm y₁.1.2 y₁.2 y₂ hy₂
+    ⟨L.point p, value⟩).frozen_perm y₁.1.2 y₁.2 y₂ hy₂
   exact ⟨hc₁.trans hc₂, he₁.trans he₂, fun π hπ ↦ hf₁ π (hπ.mono he₂), hf₂⟩
 
 /-- **The end of an opening the verifier accepts**: if a grind found no nonce, or one of the six
@@ -244,10 +242,10 @@ theorem lazyEnd_none {n r : ℕ} {commitment : Commitment} {p : Vector E n} {val
       (∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true) ∨
       ∃ proof, driver.proof = some proof ∧
       ∀ w ∈ support (runS (verifyFoldsH lazyOps.hash lazyOps.perm ⟨n + 2, r⟩ commitment
-          ⟨ZkLayout.point p, value⟩ proof) σ c),
+          ⟨L.point p, value⟩ proof) σ c),
         ∃ folds, w.1.1 = some folds ∧ folds.take Spec.Verifier.Whir.initialFold =
           ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold) :
-    ∀ u ∈ support (runS (lazyEnd n r commitment p value driver) σ c), u.1.1 = none →
+    ∀ u ∈ support (runS (lazyEnd L n r commitment p value driver) σ c), u.1.1 = none →
       driver.failed = true ∨
         ∃ x ∈ ((challengesOf driver.heard).drop 1).take Spec.Verifier.Whir.initialFold, inK x = true := by
   intro u hu hnone
@@ -285,7 +283,7 @@ out-of-domain point `first` of its root, the environment's choice of the point k
 the commitment of the honest table on the masks `m` is announced and opened, and at the end the
 environment decides, with the function its choice of the point `p` gave (`Φ`), on a proof that is
 none, if `p` hides the data, only for a cause of `OpenCause`. -/
-theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+theorem attempt_end [ZkLayoutFacts L] (choice : EnvChoice L) (hvalid : L.Valid choice.n choice.logInvRate)
     (Φ : Vector E choice.n → (Option Proof → OracleComp ESpec Bool) → Prop)
     (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
@@ -295,15 +293,15 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
     (hfirst : ∀ π : KeccakState → Id KeccakState, PermExt σ π →
       oodPointWith (M := Id) π ⟨choice.n + 2, choice.logInvRate⟩
         (plantedRoot choice.n choice.logInvRate g.levels) = first) :
-    ∀ z ∈ support (runS (((attemptMoves (realPick choice.n choice.data) choice.logInvRate m
+    ∀ z ∈ support (runS (((attemptMoves L (realPick L choice.n choice.data) choice.logInvRate m
         first).interp (gameMove choice)).run g) σ c),
       ∃ (p : Vector E choice.n) (decide : Option Proof → OracleComp ESpec Bool),
         z.1.1.2.decide = some decide ∧ Φ p decide ∧
         ∀ w ∈ support (runS (gameEnd choice z.1.1.2) z.1.2 z.2),
           ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
             w ∈ support (runS (lazyOps.env (decide proof)) σ' c') ∧
-            (ZkLayout.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
-              (¬ (plantedLeaves choice.n choice.logInvRate choice.data m).Nodup)) := by
+            (L.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
+              (¬ (plantedLeaves L choice.n choice.logInvRate choice.data m).Nodup)) := by
   intro z hz
   rw [attemptMoves, Rpm.Free.interp_query, StateT.run_bind, gameMove_announce_run] at hz
   simp only [bind_assoc] at hz
@@ -311,7 +309,7 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
   obtain ⟨y, hy, hz⟩ := hz
   obtain ⟨hΦy, hc₁⟩ := hΦ _ σ c y hy
   have hs₁ := runS_edges_suffix _ σ c y hy
-  cases hh : ZkLayout.hides y.1.1.1
+  cases hh : L.hides y.1.1.1
   · simp only [hh, Bool.false_eq_true, ↓reduceIte, pure_bind, openingMoves,
       Rpm.Free.interp_pure, StateT.run_pure, runS_pure, support_pure,
       Set.mem_singleton_iff] at hz
@@ -327,10 +325,10 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
     have hs₂ := runS_edges_suffix _ y.1.2 y.2 y₂ hy₂
     have hs₃ := runS_edges_suffix _ y₂.1.2 y₂.2 y₃ hy₃
     refine ⟨y.1.1.1, y.1.1.2, rfl, hΦy, fun w hw ↦ ?_⟩
-    have hw' : w ∈ support (runS (lazyEnd choice.n choice.logInvRate
+    have hw' : w ∈ support (runS (lazyEnd L choice.n choice.logInvRate
         ⟨plantedRoot choice.n choice.logInvRate g.levels,
-          evalWords (ZkLayout.table choice.data m) first⟩ y.1.1.1
-        (ZkLayout.value choice.data y.1.1.1) y₃.1.1.2 >>= fun proof ↦
+          evalWords (L.table choice.data m) first⟩ y.1.1.1
+        (L.value choice.data y.1.1.1) y₃.1.1.2 >>= fun proof ↦
           lazyOps.env (y.1.1.2 proof)) y₃.1.2 y₃.2) := hw
     rw [runS_bind, mem_support_bind_iff] at hw'
     obtain ⟨u, hu, hw'⟩ := hw'
@@ -343,7 +341,7 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
     by_cases hsrc : SrcNodup y₃.1.2
     swap
     · exact Or.inr (Or.inr (Or.inl hsrc))
-    by_cases hndp : (plantedLeaves choice.n choice.logInvRate choice.data m).Nodup
+    by_cases hndp : (plantedLeaves L choice.n choice.logInvRate choice.data m).Nodup
     swap
     · exact Or.inr (Or.inr (Or.inr hndp))
     exfalso
@@ -353,7 +351,7 @@ theorem attempt_end (choice : EnvChoice) (hvalid : ZkLayout.Valid choice.n choic
     have hsame : first = y₂.1.1.1 := (hfirst π (hπ.mono hle)).symm.trans (hood π hπ)
     rcases lazyEnd_none (lazyOpen_accepted hvalid choice.data m g.levels
         ⟨plantedRoot choice.n choice.logInvRate g.levels,
-          evalWords (ZkLayout.table choice.data m) first⟩
+          evalWords (L.table choice.data m) first⟩
         y.1.1.1 y₂.1.1.1 y₂.1.1.2 y₂.1.2 y₂.2 rfl (by rw [hsame]) hood hseed
         (fun l hl j hj ↦ hc₂ (hc₁ (hnodes l hl j hj))) hndp y₃ hy₃) u hu hnone with h | h
     · exact hfl h
@@ -365,8 +363,8 @@ strategy's run on masks of `all`, no commitment was made, every attempt refused;
 environment decides, with the function its choice of the point `p` gave (`Φ`), on a proof that is
 none, if `p` hides the data, only for a cause of `OpenCause`, two leaves of the tables of `all`
 having the same bytes. -/
-theorem gameStrategy_end (choice : EnvChoice)
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+theorem gameStrategy_end [ZkLayoutFacts L] (choice : EnvChoice L)
+    (hvalid : L.Valid choice.n choice.logInvRate)
     (Φ : Vector E choice.n → (Option Proof → OracleComp ESpec Bool) → Prop)
     (hΦ : ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
@@ -374,7 +372,7 @@ theorem gameStrategy_end (choice : EnvChoice)
     (all : List (Vector K (2 ^ (choice.n + 2)))) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))), (∀ m ∈ masks, m ∈ all) →
       ∀ (g : GameState choice.n) (σ : RomSim) (c : RomCache), g.decide = none →
-      ∀ z ∈ support (runS (((gameStrategy (realPick choice.n choice.data) choice.logInvRate
+      ∀ z ∈ support (runS (((gameStrategy L (realPick L choice.n choice.data) choice.logInvRate
           masks).interp (gameMove choice)).run g) σ c),
         z.1.1.2.decide = none ∨
           ∃ (p : Vector E choice.n) (decide : Option Proof → OracleComp ESpec Bool),
@@ -382,8 +380,8 @@ theorem gameStrategy_end (choice : EnvChoice)
             ∀ w ∈ support (runS (gameEnd choice z.1.1.2) z.1.2 z.2),
               ∃ (proof : Option Proof) (σ' : RomSim) (c' : RomCache),
                 w ∈ support (runS (lazyOps.env (decide proof)) σ' c') ∧
-                (ZkLayout.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
-                  (PlantedCollide choice.n choice.logInvRate choice.data all))
+                (L.hides p = true → proof = none → OpenCause z.1.1.2.driver z.1.2
+                  (PlantedCollide L choice.n choice.logInvRate choice.data all))
   | [], _, g, σ, c, hg, z, hz => by
     simp only [gameStrategy, Rpm.Free.interp_pure, StateT.run_pure, runS_pure, support_pure,
       Set.mem_singleton_iff] at hz
@@ -425,7 +423,7 @@ theorem mem_support_inRom_run {α : Type} {X : OracleComp LSpec α} {s : RomSim 
   exact hr
 
 /-- The run of the game's moves in the environment is the real run of the moves in the game. -/
-theorem mem_support_gameEnv_run {choice : EnvChoice} {α : Type}
+theorem mem_support_gameEnv_run [ZkLayoutFacts L] {choice : EnvChoice L} {α : Type}
     (x : Rpm.Free (GMove choice.n) GMove.Answer α) (g : GameState choice.n)
     (s : RomSim × RomCache) {z : α × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((x.interp (gameEnv plainBase choice)).run (g, s))) :
@@ -437,35 +435,36 @@ theorem mem_support_gameEnv_run {choice : EnvChoice} {α : Type}
     exact ⟨z, hz, rfl⟩
   exact mem_support_inRom_run h
 
+variable (L) in
 /-- **How an environment that counts the refusals decides**, from its point `p`: false exactly
 when `p` hides the data and it is given no proof; or always true. -/
 def RefusalDecides {n : ℕ} (p : Vector E n) (decide : Option Proof → OracleComp ESpec Bool) :
     Prop :=
-  decide = (fun proof ↦ pure (!(ZkLayout.hides p && proof.isNone))) ∨ decide = fun _ ↦ pure true
+  decide = (fun proof ↦ pure (!(L.hides p && proof.isNone))) ∨ decide = fun _ ↦ pure true
 
 /-- **A choice that counts the refusals**: admitted, its choice of the point keeping the cache and
 deciding as `RefusalDecides` says. -/
-def CountsRefusals (choice : EnvChoice) : Prop :=
-  ZkLayout.Valid choice.n choice.logInvRate ∧
+def CountsRefusals (choice : EnvChoice L) : Prop :=
+  L.Valid choice.n choice.logInvRate ∧
     ∀ (commitment : Commitment) (σ : RomSim) (c : RomCache),
       ∀ y ∈ support (runS (lazyOps.env (choice.choosePoint commitment)) σ c),
-        RefusalDecides y.1.1.1 y.1.1.2 ∧ c ≤ y.2
+        RefusalDecides L y.1.1.1 y.1.1.2 ∧ c ≤ y.2
 
 /-- The run of the strategy on the honest table in the environment, from the game's first state
 and the state the environment's choice left. -/
-noncomputable abbrev strategyEndRun (c : EnvChoice × (RomSim × RomCache))
+noncomputable abbrev strategyEndRun (c : EnvChoice L × (RomSim × RomCache))
     (masks : List (Vector K (2 ^ (c.1.n + 2)))) :
     ProbComp (Unit × GameState c.1.n × (RomSim × RomCache)) :=
-  ((gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).interp
+  ((gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).interp
     (gameEnv plainBase c.1)).run (GameState.start c.1.n, c.2)
 
 /-- **A cause of a refusal**, of the last state of the strategy's run: no commitment was made,
 every attempt refused, or a cause of `OpenCause`. -/
-def RefusalCause (c : EnvChoice × (RomSim × RomCache))
+def RefusalCause (c : EnvChoice L × (RomSim × RomCache))
     (masks : List (Vector K (2 ^ (c.1.n + 2))))
     (z : Unit × GameState c.1.n × (RomSim × RomCache)) : Prop :=
   z.2.1.decide = none ∨ OpenCause z.2.1.driver z.2.2.1
-    (PlantedCollide c.1.n c.1.logInvRate c.1.data masks)
+    (PlantedCollide L c.1.n c.1.logInvRate c.1.data masks)
 
 /-- **The refusals of the Merkle-lazy world on the honest table.** For a choice that counts the
 refusals, at the end of the strategy's run in the environment, on any masks, the bit is false only
@@ -473,7 +472,7 @@ for a cause of a refusal (`RefusalCause`): no commitment was made, every attempt
 cause of `OpenCause`, on the last state of the game and of the simulator: a grind found no nonce,
 one of the six fold challenges of level `0` is in `K`, an inverse call drew a state the simulator
 had answered a forward call at, or two leaves of the tables of the masks have the same bytes. -/
-theorem refusal_causes (c : EnvChoice × (RomSim × RomCache)) (hc : CountsRefusals c.1) :
+theorem refusal_causes [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache)) (hc : CountsRefusals c.1) :
     ∀ masks : List (Vector K (2 ^ (c.1.n + 2))),
     ∀ z ∈ support (strategyEndRun c masks),
     ∀ b ∈ support (gamePost plainBase c.1 z), b.1 = false → RefusalCause c masks z := by
@@ -482,15 +481,15 @@ theorem refusal_causes (c : EnvChoice × (RomSim × RomCache)) (hc : CountsRefus
   have hb' : ((b.1, b.2.1), b.2.2) ∈
       support (runS (gameEnd c.1 z.2.1) z.2.2.1 z.2.2.2) :=
     mem_support_inRom_run hb
-  rcases gameStrategy_end c.1 hc.1 RefusalDecides hc.2 masks masks
+  rcases gameStrategy_end c.1 hc.1 (RefusalDecides L) hc.2 masks masks
       (fun _ h ↦ h) (GameState.start _) c.2.1 c.2.2 rfl _ hz' with
     hnone | ⟨p, decide, -, hΦ, hend⟩
   · exact Or.inl hnone
   · obtain ⟨proof, σ', c', hw, hcause⟩ := hend _ hb'
     rcases hΦ with rfl | rfl
     · simp only [lazyOps_env, embedE_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hw
-      have hb1 : b.1 = !(ZkLayout.hides p && proof.isNone) := congrArg (fun t ↦ t.1.1) hw
-      have h2 : (ZkLayout.hides p && proof.isNone) = true := by
+      have hb1 : b.1 = !(L.hides p && proof.isNone) := congrArg (fun t ↦ t.1.1) hw
+      have h2 : (L.hides p && proof.isNone) = true := by
         rw [hfalse] at hb1
         simpa using hb1.symm
       rw [Bool.and_eq_true] at h2
@@ -503,8 +502,8 @@ theorem refusal_causes (c : EnvChoice × (RomSim × RomCache)) (hc : CountsRefus
 /-- **Whether the strategy's run ends with a cause of a refusal**, after the environment's
 choice and the state it leaves: on an admitted layout the masks are drawn and the strategy on the
 honest table runs in the environment. Never on another layout. -/
-noncomputable def refusalCauses (c : EnvChoice × (RomSim × RomCache)) : ProbComp Prop :=
-  if ZkLayout.Valid c.1.n c.1.logInvRate then
+noncomputable def refusalCauses (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
+  if L.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦ RefusalCause c masks <$> strategyEndRun c masks
   else pure False
 
@@ -513,16 +512,16 @@ the refusals at most as often as the strategy's run ends with a cause of a refus
 commitment made, a grind that found no nonce, a fold challenge of level `0` in `K`, an inverse
 call that drew a state the simulator had answered a forward call at, or two leaves of the
 committed tables with the same bytes. -/
-theorem prEvent_refusal_le (env : Environment)
+theorem prEvent_refusal_le [ZkLayoutFacts L] (env : Environment L)
     (hcount : ∀ c ∈ support (choiceRun plainBase env
       (Common.SimState.init Common.KState320.zero, ∅)), CountsRefusals c.1) :
-    Pr{let b ← lazyWorld false realPick env}[b = false] ≤
+    Pr{let b ← lazyWorld false (realPick L) env}[b = false] ≤
       Pr{let x ← choiceRun plainBase env
             (Common.SimState.init Common.KState320.zero, ∅) >>= refusalCauses}[x] := by
   rw [lazyWorld_eq_strategyWorld, strategyWorld, prEvent_map, strategyRun]
   have hc : ∀ c ∈ support (choiceRun plainBase env
       (Common.SimState.init Common.KState320.zero, ∅)),
-      Pr{let y ← strategyTail plainBase realPick c}[y.1 = false] ≤
+      Pr{let y ← strategyTail plainBase (realPick L) c}[y.1 = false] ≤
         Pr{let x ← refusalCauses c}[x] := by
     intro c hc
     have hcount' := hcount c hc
@@ -543,7 +542,7 @@ theorem prEvent_refusal_le (env : Environment)
     simpa only [id_map'] using h2
   have key := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
     (choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅))
-    (strategyTail plainBase realPick) refusalCauses (fun y ↦ y.1 = false) (fun x ↦ x)
+    (strategyTail plainBase (realPick L)) refusalCauses (fun y ↦ y.1 = false) (fun x ↦ x)
     (fun c hc' ↦ by simpa only [id_map'] using hc c hc')
   simpa only [id_map'] using key
 

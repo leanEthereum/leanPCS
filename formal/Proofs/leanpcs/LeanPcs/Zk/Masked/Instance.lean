@@ -53,11 +53,10 @@ noncomputable def leanPcsLayout : ZkLayout where
 
 section Facts
 
-attribute [local instance] leanPcsLayout
 
 /-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
-theorem leanPcs_facts : ZkLayoutFacts where
+theorem leanPcs_facts : ZkLayoutFacts leanPcsLayout where
   layoutEval hv data masks p := LeanPcs.Zk.algFacts'.layoutEval _ _ hv data masks p
   hides_of_good h := h.1
   existsHiding {n _} hv := ⟨LeanPcs.Zk.hidingPoint n, LeanPcs.Zk.hides_hidingPoint (by
@@ -76,17 +75,17 @@ theorem leanPcs_facts : ZkLayoutFacts where
   firstMessage hv p z hlen hood _ ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
 
 /-- **Two planted leaves of leanPCS's layout are equal rarely** (`LeanPcs.Zk.plantedCollide_le`). -/
-theorem leanPcs_m2 : ZkLayoutM2 where
+theorem leanPcs_m2 : ZkLayoutM2 leanPcsLayout where
   plantedCollide hv data := LeanPcs.Zk.plantedCollide_le hv data
 
 /-- `goodStop` of leanPCS's layout is leanPCS's. -/
 theorem goodStop_iff {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins} :
-    goodStop n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := Iff.rfl
+    goodStop leanPcsLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := Iff.rfl
 
 /-- **A view in the layout's `LeafOpen` is in leanPCS's**: good challenges that are no more good
 with a leaf among their positions have a lane of the leaves (`LeanPcs.Zk.good_queries`). -/
 theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (h : LeafOpen n logInvRate p z c) : LeanPcs.Zk.LeafOpen n logInvRate p z c := by
+    (h : LeafOpen leanPcsLayout n logInvRate p z c) : LeanPcs.Zk.LeafOpen n logInvRate p z c := by
   rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
   · exact .inl h
   · refine .inr ?_
@@ -105,14 +104,14 @@ theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {z : List E} {c :
     · exact .inl hlen
 
 /-- The layout's `goodError` is leanPCS's. -/
-theorem goodError_eq : goodError = LeanPcs.Zk.goodError := by
+theorem goodError_eq : goodError leanPcsLayout = LeanPcs.Zk.goodError := by
   show (((69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.goodError
   push_cast
   rfl
 
 /-- The layout's `leafError` is leanPCS's. -/
-theorem leafError_eq : leafError = LeanPcs.Zk.leafError := by
+theorem leafError_eq : leafError leanPcsLayout = LeanPcs.Zk.leafError := by
   show (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.leafError
   push_cast
@@ -120,7 +119,7 @@ theorem leafError_eq : leafError = LeanPcs.Zk.leafError := by
 
 /-- **The challenges of leanPCS's layout are good but rarely**: `LeanPcs.Zk`'s
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le`. -/
-theorem leanPcs_rare : ZkLayoutRare where
+theorem leanPcs_rare : ZkLayoutRare leanPcsLayout where
   notGoodStop_le hv choose hchoose queries hqueries := by
     rw [goodError_eq]
     exact LeanPcs.Zk.idealOpening_not_goodStop_le hv choose hchoose queries hqueries
@@ -136,7 +135,6 @@ end Facts
 
 section Distinguisher
 
-attribute [local instance] leanPcsLayout
 
 open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.KeccakHash Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
   Spec.Verifier
@@ -145,7 +143,7 @@ open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.KeccakHash Spec.Field LeanPcs.Pro
 
 /-- **A distinguisher of leanPCS's zero knowledge as an environment**: its three phases, each a
 computation of the statement's model (`liftE`). -/
-def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment :=
+def envOf (distinguisher : ZeroKnowledgeDistinguisher) : Environment leanPcsLayout :=
   (fun choice ↦ ⟨choice.n, choice.logInvRate, choice.data, fun commitment ↦
     (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$> liftE (choice.choosePoint commitment)⟩) <$>
     liftE distinguisher
@@ -163,7 +161,7 @@ theorem envOf_callsAtMost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 theorem maskedCommitH_eq {M : Type → Type} [Monad M] (H : Bytes → M Digest320)
     (π : KeccakState → M KeccakState) {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-      maskedCommitH H π logInvRate data masks = Prover.Zk.commitH H π logInvRate data masks
+      maskedCommitH leanPcsLayout H π logInvRate data masks = Prover.Zk.commitH H π logInvRate data masks
   | [] => rfl
   | masks :: rest => by
     simp only [maskedCommitH, Prover.Zk.commitH, maskedCommitH_eq H π logInvRate data rest]
@@ -184,13 +182,13 @@ theorem romWorld_eq_romWorldE (distinguisher : ZeroKnowledgeDistinguisher) :
     bind_map_left, maskedCommitH_eq]
   refine bind_congr fun choice ↦ ?_
   by_cases hv : ZkValid choice.n choice.logInvRate
-  · have hv' : ZkLayout.Valid choice.n choice.logInvRate := hv
+  · have hv' : leanPcsLayout.Valid choice.n choice.logInvRate := hv
     simp only [hv, hv', ↓reduceIte]
     refine bind_congr fun masks ↦ bind_congr fun c ↦ ?_
     rcases c with _ | committed
     · rfl
     · exact bind_congr fun pd ↦ rfl
-  · have hv' : ¬ZkLayout.Valid choice.n choice.logInvRate := hv
+  · have hv' : ¬leanPcsLayout.Valid choice.n choice.logInvRate := hv
     simp only [hv, hv', ↓reduceIte]
 
 end Distinguisher

@@ -31,12 +31,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked.M2
 
-variable [ZkLayout] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
@@ -266,7 +264,7 @@ instance : Monad QuietComp where
 /-- The computation of a quiet computation. -/
 def QuietComp.val (q : QuietComp α) : OracleComp LSpec α := q.1
 
-instance : LawfulMonad QuietComp := LawfulMonad.mk'
+instance [ZkLayoutM2 L] : LawfulMonad QuietComp := LawfulMonad.mk'
   (id_map := fun x ↦ Subtype.ext (bind_pure x.1))
   (pure_bind := fun a f ↦ Subtype.ext (pure_bind a fun a ↦ (f a).1))
   (bind_assoc := fun x f g ↦ Subtype.ext (bind_assoc x.1 (fun a ↦ (f a).1) fun b ↦ (g b).1))
@@ -275,32 +273,34 @@ instance : LawfulMonad QuietComp := LawfulMonad.mk'
 theorem QuietComp.quiet {x : OracleComp LSpec α} (q : QuietComp α) (h : q.val = x) : Quiet x :=
   h ▸ q.2
 
+variable (L) in
 /-- The tree hash, quiet. -/
-def hashQ (data : Bytes) : QuietComp Digest320 := ⟨lazyOps.hash data, quiet_hash data⟩
+def hashQ [ZkLayoutM2 L] (data : Bytes) : QuietComp Digest320 := ⟨lazyOps.hash data, quiet_hash data⟩
 
+variable (L) in
 /-- The permutation, quiet. -/
-def permQ (x : KeccakState) : QuietComp KeccakState := ⟨lazyOps.perm x, quiet_perm x⟩
+def permQ [ZkLayoutM2 L] (x : KeccakState) : QuietComp KeccakState := ⟨lazyOps.perm x, quiet_perm x⟩
 
 /-- An absorption plants nothing. -/
 theorem quiet_absorb (sp : Sponge) (x : E) (t : Nat) : Quiet (Compile.absorb lazyOps.perm sp x t) :=
   QuietComp.quiet _ (absorb_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x t)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) sp x t)
 
 /-- A squeeze plants nothing. -/
 theorem quiet_squeeze (sp : Sponge) : Quiet (squeeze lazyOps.perm sp) :=
   QuietComp.quiet _ (squeeze_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) sp)
 
 /-- The absorption of a nonce plants nothing. -/
 theorem quiet_absorbNonce (sp : Sponge) (x : E) : Quiet (absorbNonce lazyOps.perm sp x) :=
   QuietComp.quiet _ (absorbNonce_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ sp x)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) sp x)
 
 /-- A proof-of-work search plants nothing. -/
 theorem quiet_findNonceBelow (bits : Nat) (sp : Sponge) (fuel : Nat) :
     Quiet (findNonceBelow lazyOps.perm bits sp fuel) :=
   QuietComp.quiet _ (findNonceBelow_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ bits sp fuel)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) bits sp fuel)
 
 /-- An array of computations that plant nothing plants nothing. -/
 theorem quiet_arrayMapM {γ δ : Type} (f : γ → OracleComp LSpec δ) (hf : ∀ a, Quiet (f a))
@@ -312,32 +312,32 @@ theorem quiet_arrayMapM {γ δ : Type} (f : γ → OracleComp LSpec δ) (hf : �
 theorem quiet_levelsH (k : Nat) (level : Array Digest320) :
     Quiet (levelsH lazyOps.hash k level) :=
   QuietComp.quiet _ (levelsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ k level)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashQ L) k level)
 
 /-- The building of a tree plants nothing. -/
 theorem quiet_buildTreeH (height : Nat) (word : Word) :
     Quiet (buildTreeH lazyOps.hash height word) :=
   QuietComp.quiet _ (buildTreeH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ height word)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashQ L) height word)
 
 /-- The out-of-domain point plants nothing. -/
 theorem quiet_oodPointWith (shape : Shape) (root : Digest320) :
     Quiet (oodPointWith lazyOps.perm shape root) :=
   QuietComp.quiet _ (oodPointWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape root)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) shape root)
 
 /-- The claim's seed plants nothing. -/
 theorem quiet_claimSeedWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) : Quiet (claimSeedWith lazyOps.perm shape commitment claim) :=
   QuietComp.quiet _ (claimSeedWith_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permQ shape commitment claim)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permQ L) shape commitment claim)
 
 /-- The verifier's folds plant nothing. -/
 theorem quiet_verifyFoldsH (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
     (proof : Proof) :
     Quiet (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
   QuietComp.quiet _ (verifyFoldsH_natural (m := QuietComp) (n := OracleComp LSpec) QuietComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashQ permQ shape commitment claim proof)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashQ L) (permQ L) shape commitment claim proof)
 
 /-- A list of computations that plant nothing, run for their effects, plants nothing. -/
 theorem quiet_forM {γ : Type} (f : γ → OracleComp LSpec PUnit) (hf : ∀ a, Quiet (f a)) :
@@ -385,9 +385,9 @@ theorem quiet_interp {Q σ : Type} {Ans : Q → Type}
     exact (henv q s).bind fun r ↦ quiet_interp env henv (k r.1) r.2
 
 /-- The Merkle-lazy opening plants nothing. -/
-theorem quiet_lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat)
+theorem quiet_lazyProve [ZkLayoutM2 L] {n : Nat} (pick : Pick n) (logInvRate : Nat)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Quiet (lazyProve lazyOps pick logInvRate committed p value) := by
+    Quiet (lazyProve L lazyOps pick logInvRate committed p value) := by
   unfold lazyProve
   split
   · exact quiet_pure _
@@ -411,7 +411,7 @@ theorem Quiet.prefix {x : OracleComp LSpec α} (hx : Quiet x) (l : List Bytes) :
   hx.mono fun _ _ hw ↦ hw ▸ List.nil_prefix
 
 /-- **The commitment plants the leaves of the first masks it tries.** -/
-theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) :
+theorem plants_lazyCommit [ZkLayoutM2 L] {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Plants (lazyCommit lazyOps pick logInvRate masks) fun _ w ↦
         w <+: masks.flatMap fun m ↦ leafContents (n - 4 + logInvRate)
@@ -444,33 +444,33 @@ theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate
 
 /-- **The game after the masks**: the commitment, the environment's point, the opening and the
 environment's bit. -/
-def afterMasks (choice : EnvChoice) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
+def afterMasks (choice : EnvChoice L) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     OracleComp LSpec Bool := do
-  let made ← lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks
+  let made ← lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks
   match made with
   | none => pure false
   | some committed =>
     let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)
-    let value := ZkLayout.value choice.data p
+    let value := L.value choice.data p
     let (proof, _) ←
-      lazyProve lazyOps (realPick choice.n choice.data) choice.logInvRate committed p value
+      lazyProve L lazyOps (realPick L choice.n choice.data) choice.logInvRate committed p value
     lazyOps.env (decide proof)
 
 /-- The Merkle-lazy game on the honest table: the choice, the masks, and the game after them. -/
-theorem lazyGame_eq (env : Environment) :
-    lazyGame false realPick env = (do
+theorem lazyGame_eq (env : Environment L) :
+    lazyGame false (realPick L) env = (do
       let choice ← lazyOps.env env
-      if ZkLayout.Valid choice.n choice.logInvRate then
+      if L.Valid choice.n choice.logInvRate then
         lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
           afterMasks choice
       else pure false) :=
   rfl
 
 /-- **The game after the masks plants the leaves of the first masks the commitment tries.** -/
-theorem plants_afterMasks (choice : EnvChoice)
-    (hv : ZkLayout.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
+theorem plants_afterMasks [ZkLayoutM2 L] (choice : EnvChoice L)
+    (hv : L.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     Plants (afterMasks choice masks) fun _ w ↦
-      w <+: masks.flatMap (plantedLeaves choice.n choice.logInvRate choice.data) := by
+      w <+: masks.flatMap (plantedLeaves L choice.n choice.logInvRate choice.data) := by
   unfold afterMasks
   refine Plants.bind (plants_lazyCommit hv _ masks) (S := fun _ _ w ↦ w = []) (fun made ↦ ?_)
     (fun _ w₁ _ w₂ h₁ h₂ ↦ by subst h₂; rw [List.append_nil]; exact h₁)
@@ -483,7 +483,7 @@ end LeanPcs.Zk.Masked.M2
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Common
 open OracleComp
@@ -491,23 +491,23 @@ open scoped ENNReal
 
 /-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
 masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
-theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)), ZkLayout.Valid n logInvRate →
-      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤ ε)
-    (env : Environment) :
+theorem prEvent_m2_le [ZkLayoutM2 L] {ε : ℝ≥0∞}
+    (h : ∀ (n logInvRate : Nat) (data : Vector K (L.dataLen n)), L.Valid n logInvRate →
+      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide L n logInvRate data masks] ≤ ε)
+    (env : Environment L) :
     Pr{let z ← lazyWorldLogged env}[M2 z.2] ≤ ε := by
   have hrun : lazyWorldLogged env = (fun z ↦ (z.1.1, z.2.2)) <$>
-      M2.run (lazyGame false realPick env) (Common.SimState.init Common.KState320.zero)
+      M2.run (lazyGame false (realPick L) env) (Common.SimState.init Common.KState320.zero)
         (∅, []) := by
     simp only [lazyWorldLogged, M2.run, StateT.run'_eq, StateT.run_map, Functor.map_map]
   rw [hrun, prEvent_map, M2.lazyGame_eq, M2.run_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun z₁ hz₁ ↦ ?_
   obtain ⟨w₁, hw₁, rfl⟩ := M2.quiet_env env _ _ z₁ hz₁
   have h₁ : M2.planted z₁.2.2 = [] := hw₁
-  by_cases hv : ZkLayout.Valid z₁.1.1.n z₁.1.1.logInvRate
+  by_cases hv : L.Valid z₁.1.1.n z₁.1.1.logInvRate
   · simp only [hv, ↓reduceIte, M2.run_bind]
     refine (prEvent_bind_le_prEvent_of_support _ _
-      (fun z₂ ↦ PlantedCollide z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
+      (fun z₂ ↦ PlantedCollide L z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
       fun z₂ hz₂ hnd ↦ ?_).trans ?_
     · refine prEvent_eq_zero_of_forall_mem_support _ _ fun z₃ hz₃ hM ↦ hM ?_
       obtain ⟨w₂, hw₂, rfl⟩ := M2.quiet_lift _ _ _ z₂ hz₂

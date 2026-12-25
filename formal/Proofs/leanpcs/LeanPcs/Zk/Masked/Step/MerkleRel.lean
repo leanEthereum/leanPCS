@@ -32,12 +32,10 @@ run (`runL`, the same with the log of the bad events `M1` and `M2`).
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
@@ -83,7 +81,6 @@ structure CacheRel (e : List Bytes) (c : RomCache) (s : RomCache × List LazyEve
     LazyEvent.hashed (hKey data) ∈ s.2 ∨ LazyEvent.opened data ∈ s.2
   opened : OpenedOK s.2
 
-omit [ZkLayout] in
 /-- `OpenedOK` is kept when a query of `H` is logged. -/
 theorem opened_append_hashed {log : List LazyEvent} {d : Bytes} (h : OpenedOK log) :
     OpenedOK (log ++ [LazyEvent.hashed d]) := by
@@ -92,7 +89,6 @@ theorem opened_append_hashed {log : List LazyEvent} {d : Bytes} (h : OpenedOK lo
   · cases h2
   · exact h before after' data h1
 
-omit [ZkLayout] in
 /-- A query of `H` off the pending leaves that the caches answer keeps them related. -/
 theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel e c s) (input : Bytes) :
@@ -106,7 +102,6 @@ theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × Lis
     · exact Or.inr (List.mem_append_left _ h)
   opened := opened_append_hashed hg.opened
 
-omit [ZkLayout] in
 /-- A fresh query of `H` off the pending leaves, answered alike, keeps the caches related. -/
 theorem CacheRel.hashed_miss {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel e c s) {input : Bytes} (hn : ∀ data, Pending e s.2 data → input ≠ hKey data)

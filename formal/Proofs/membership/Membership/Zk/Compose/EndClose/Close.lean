@@ -74,7 +74,6 @@ theorem pr_bind_eq_of_support {α β : Type} (mx : ProbComp α) (f : α → Prob
 
 section W
 
-attribute [local instance] wZkLayout
 
 /-- `preAWith`'s end after `preL`: the padding words, the revealed values, the verifier's claims. -/
 noncomputable def tailL (y : GoodStart × Option (Prover.Committed indexShapeD) × Mid) : OracleComp LSpec Run := do

@@ -192,7 +192,6 @@ noncomputable def maskedRpm (statement : Statement) (witness : Witness) : Rpm.Co
 theorem embedZ_maskedZ (statement : Statement) (witness : Witness) :
     embedZ (maskedZ statement witness) =
       maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift statement witness := by
-  have _ : ZkLayout := wZkLayout
   rw [maskedZ, maskedProverWith_natural (fun x ↦ embedZ x) embedZ_pure embedZ_bind, lazyOps_hash, lazyOps_perm]
   congr 1
   funext α c
@@ -265,7 +264,6 @@ theorem realGameE_envWWith (start : OracleComp ESpec Start) :
     @realGameE wZkLayout (envWWith start) =
       embedE start >>= fun s ↦ maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift s.1 s.2.1 >>=
         orFalse fun p ↦ embedE (s.2.2 p) := by
-  have _ : ZkLayout := wZkLayout
   have hv : @ZkLayout.Valid wZkLayout wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [realGameE, lazyOps_env, envWWith, maskedProverWith, prefixWith, embedE_bind', embedE_pure',
     bind_assoc, pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_prefixE, embedE_alphaE, embedE_maskedCommitH]

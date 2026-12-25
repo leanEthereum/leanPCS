@@ -19,8 +19,6 @@ it give (the first phase's `Q`, the index's commitment, `W`'s two attempts, `α`
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
@@ -34,7 +32,7 @@ open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
 /-- **Two attempts of a Merkle-lazy commitment cost at most `2^33` entries.** -/
-theorem lazyCommit_two_cost [ZkLayout] {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+theorem lazyCommit_two_cost {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m₁ m₂ : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m₁, m₂]) callCost (2 ^ 33) := by
   rw [lazyCommit_cons lazyOps pick hv m₁ [m₂]]
@@ -45,7 +43,7 @@ theorem lazyCommit_two_cost [ZkLayout] {n logInvRate : Nat} (hv : ZkLayout.Valid
 
 section W
 
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
+attribute [local instance] Membership.Zk.W.w_facts
 
 /-- What the run returns, the computation may return. -/
 theorem mem_support_runS_fst {α : Type} {A : OracleComp LSpec α} {σ : RomSim} {c : RomCache}
@@ -78,7 +76,7 @@ theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm)
   congr 1
 
 /-- `W`'s layout admits its shape. -/
-theorem wValidL : ZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+theorem wValidL : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
 
 /-! ## Steps and events -/
 
@@ -129,10 +127,9 @@ end W
 
 section T
 
-attribute [local instance] tZkLayout
 
 /-- `T`'s layout admits its shape. -/
-theorem tValidL : ZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+theorem tValidL : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
 
 /-- **`s` after `T`'s masks, its two attempts and the chain state `⟨st, []⟩`**: from states of size at most `N`, an
 event that implies `P s` has probability at most `commitBoundF` plus a uniform coordinate's of `P`. -/
@@ -171,7 +168,7 @@ end T
 
 section W2
 
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
+attribute [local instance] Membership.Zk.W.w_facts
 
 /-- **A step**: an event after it is bounded by its bound after each of the step's results. -/
 theorem pr_step {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp LSpec β) (σ : RomSim) (c : RomCache)

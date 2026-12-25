@@ -25,12 +25,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
@@ -76,13 +74,10 @@ theorem logs_program (data : Bytes) (digest : Digest320) :
   subst hz
   exact ⟨_, rfl, rfl⟩
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 theorem hashOnly_hash (data : Bytes) : HashOnly (lazyOps.hash data) := hashOnly_inl _
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 theorem hashOnly_perm (x : KeccakState) : HashOnly (lazyOps.perm x) := hashOnly_inl _
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- A computation of the statement's model appends queries of `H` only. -/
 theorem hashOnly_lift (c : Rpm.Comp α) : HashOnly (lazyOps.lift c) := by
   show HashOnly (c.interp askL)
@@ -106,9 +101,11 @@ theorem logs_env (x : OracleComp ESpec α) : Logs (lazyOps.env x) fun _ _ ↦ Tr
 
 /-! ## The computations that append queries of `H` only, a monad -/
 
+variable (L) in
 /-- The tree hash, among the computations that append queries of `H` only. -/
 def hashH (data : Bytes) : HashComp Digest320 := ⟨lazyOps.hash data, hashOnly_hash data⟩
 
+variable (L) in
 /-- The permutation, among the computations that append queries of `H` only. -/
 def permH (x : KeccakState) : HashComp KeccakState := ⟨lazyOps.perm x, hashOnly_perm x⟩
 
@@ -116,50 +113,50 @@ def permH (x : KeccakState) : HashComp KeccakState := ⟨lazyOps.perm x, hashOnl
 theorem hashOnly_absorb (sp : Sponge) (x : E) (t : Nat) :
     HashOnly (absorb lazyOps.perm sp x t) :=
   HashComp.hashOnly _ (absorb_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp x t)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp x t)
 
 /-- Squeezing appends queries of `H` only. -/
 theorem hashOnly_squeeze (sp : Sponge) : HashOnly (squeeze lazyOps.perm sp) :=
   HashComp.hashOnly _ (squeeze_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp)
 
 /-- Absorbing a nonce appends queries of `H` only. -/
 theorem hashOnly_absorbNonce (sp : Sponge) (x : E) : HashOnly (absorbNonce lazyOps.perm sp x) :=
   HashComp.hashOnly _ (absorbNonce_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH sp x)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) sp x)
 
 /-- The nonce search appends queries of `H` only. -/
 theorem hashOnly_findNonceBelow (bits : Nat) (sp : Sponge) (fuel : Nat) :
     HashOnly (findNonceBelow lazyOps.perm bits sp fuel) :=
   HashComp.hashOnly _ (findNonceBelow_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH bits sp fuel)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) bits sp fuel)
 
 theorem hashOnly_levelsH (k : Nat) (level : Array Digest320) :
     HashOnly (levelsH lazyOps.hash k level) :=
   HashComp.hashOnly _ (levelsH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH k level)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) k level)
 
 /-- Building a tree appends queries of `H` only. -/
 theorem hashOnly_buildTreeH (height : Nat) (word : Word) :
     HashOnly (buildTreeH lazyOps.hash height word) :=
   HashComp.hashOnly _ (buildTreeH_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH height word)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) height word)
 
 theorem hashOnly_oodPointWith (shape : Shape) (root : Digest320) :
     HashOnly (oodPointWith lazyOps.perm shape root) :=
   HashComp.hashOnly _ (oodPointWith_natural (m := HashComp) (n := OracleComp LSpec) HashComp.val
-    (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape root)
+    (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) shape root)
 
 theorem hashOnly_claimSeedWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) : HashOnly (claimSeedWith lazyOps.perm shape commitment claim) :=
   HashComp.hashOnly _ (claimSeedWith_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) permH shape commitment claim)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) (permH L) shape commitment claim)
 
 theorem hashOnly_verifyFoldsH (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
     HashOnly (verifyFoldsH lazyOps.hash lazyOps.perm shape commitment claim proof) :=
   HashComp.hashOnly _ (verifyFoldsH_natural (m := HashComp) (n := OracleComp LSpec)
-    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) hashH permH shape commitment claim proof)
+    HashComp.val (fun _ ↦ rfl) (fun _ _ ↦ rfl) (hashH L) (permH L) shape commitment claim proof)
 
 theorem hashOnly_plantLevels (height : Nat) : HashOnly (plantLevels lazyOps height) := by
   unfold plantLevels
@@ -261,15 +258,14 @@ theorem hashOnly_plantStep (n logInvRate : Nat) : HashOnly (plantStep n logInvRa
     (hashOnly_oodPointWith _ _).bind fun _ ↦ hashOnly_pure _
 
 /-- Starting an opening appends queries of `H` only. -/
-theorem hashOnly_openStep (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
-    (value : E) : HashOnly (openStep n logInvRate commitment p value) := by
+theorem hashOnly_openStep [ZkLayoutFacts L] [ZkLayoutM2 L] (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
+    (value : E) : HashOnly (openStep L n logInvRate commitment p value) := by
   unfold openStep
   exact (hashOnly_oodPointWith _ _).bind fun _ ↦ (hashOnly_claimSeedWith _ _ _).bind fun _ ↦
     hashOnly_pure _
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- **A move of the script in the game appends what it appends in the run of the opening.** -/
-theorem logs_gameMove_iop (choice : EnvChoice) (mv : Move Word)
+theorem logs_gameMove_iop (choice : EnvChoice L) (mv : Move Word)
     (g : GameState choice.n) {R : mv.Answer × LazyDriver (List E) → List LazyEvent → Prop}
     (h : Logs ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) mv).run g.driver) R) :
     Logs ((gameMove choice (.iop mv)).run g) fun y w ↦
@@ -280,7 +276,7 @@ theorem logs_gameMove_iop (choice : EnvChoice) (mv : Move Word)
 
 /-- A move of the game other than a `query` and a `rows` move of the script appends to the log:
 queries of `H`, and for `announce` what the environment's choice of the point appends. -/
-theorem logs_gameMove (choice : EnvChoice) (q : GMove choice.n)
+theorem logs_gameMove [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (q : GMove choice.n)
     (hq : q ≠ .iop .query) (hrows : ∀ opened, q ≠ .iop (.rows opened))
     (g : GameState choice.n) : Logs ((gameMove choice q).run g) fun _ _ ↦ True := by
   cases q with
@@ -299,9 +295,9 @@ theorem logs_gameMove (choice : EnvChoice) (q : GMove choice.n)
     exact (logs_gameMove_iop choice mv g (hashOnly_driveLazy _ _ mv (fun h ↦ hq (congrArg _ h))
       (fun opened h ↦ hrows opened (congrArg _ h)) g.driver)).mono fun _ _ _ ↦ trivial
 
-theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
+theorem hashOnly_lazyEnd [ZkLayoutFacts L] [ZkLayoutM2 L] (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n)
     (value : E) (driver : LazyDriver (List E)) :
-    HashOnly (lazyEnd n logInvRate commitment p value driver) := by
+    HashOnly (lazyEnd L n logInvRate commitment p value driver) := by
   unfold lazyEnd
   split
   · exact hashOnly_pure _
@@ -310,7 +306,7 @@ theorem hashOnly_lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vec
 
 /-- The end of the game appends to the log: the verifier's queries of `H`, and what the
 environment's decision appends. -/
-theorem logs_gameEnd (choice : EnvChoice) (g : GameState choice.n) :
+theorem logs_gameEnd [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (g : GameState choice.n) :
     Logs (gameEnd choice g) fun _ _ ↦ True := by
   unfold gameEnd
   split
@@ -323,7 +319,7 @@ theorem logs_gameEnd (choice : EnvChoice) (g : GameState choice.n) :
 /-! ## The environment -/
 
 /-- **A `query` of the script in the game** returns one answer and state, with no call. -/
-theorem gameMove_query_run (choice : EnvChoice) (g : GameState choice.n) :
+theorem gameMove_query_run [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (g : GameState choice.n) :
     ∃ v : Move.Answer (Move.query : Move Word) × LazyDriver (List E),
       (gameMove choice (.iop .query)).run g = pure (v.1, { g with driver := v.2 }) ∧
         ∀ ps : List Nat, v.1 = ((0, ps) : Move.Answer (Move.query : Move Word)) →
@@ -335,9 +331,8 @@ theorem gameMove_query_run (choice : EnvChoice) (g : GameState choice.n) :
   rw [hv]
   rfl
 
-omit [ZkLayoutFacts] in
 /-- The support of a move of the environment over `quietBase`. -/
-theorem mem_support_gameEnv {choice : EnvChoice} {q : GMove choice.n}
+theorem mem_support_gameEnv {choice : EnvChoice L} {q : GMove choice.n}
     {s : GameState choice.n × (RomSim × QState)}
     {z : q.Answer × GameState choice.n × (RomSim × QState)}
     (hz : z ∈ support ((gameEnv quietBase choice q).run s)) :
@@ -348,7 +343,7 @@ theorem mem_support_gameEnv {choice : EnvChoice} {q : GMove choice.n}
 
 /-- **A move of the environment keeps `EnvInv` and appends to the log**: a `rows` move programmed
 points only. -/
-theorem envInv_step (choice : EnvChoice) (τ : GHistory choice.n) (q : GMove choice.n)
+theorem envInv_step [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (τ : GHistory choice.n) (q : GMove choice.n)
     (s : GameState choice.n × (RomSim × QState)) (h : EnvInv τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
       EnvInv (τ ++ [⟨q, z.1⟩]) z.2 ∧
@@ -399,7 +394,7 @@ theorem envInv_step (choice : EnvChoice) (τ : GHistory choice.n) (q : GMove cho
       exact hawait
 
 /-- **The end of the game appends to the log.** -/
-theorem gamePost_log (choice : EnvChoice)
+theorem gamePost_log [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L)
     (z : Unit × GameState choice.n × (RomSim × QState)) :
     ∀ out ∈ support (gamePost quietBase choice z), ∃ w, out.2.2.2 = logOf z.2 ++ w :=
   fun out hout ↦ (logs_gameEnd choice z.2.1 z.2.2 out hout).imp fun _ h ↦ h.1

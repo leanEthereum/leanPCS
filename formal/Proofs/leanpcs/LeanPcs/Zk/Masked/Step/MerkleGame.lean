@@ -31,12 +31,10 @@ open Spec.LeanPcs.Zk
 
 -- Would need more than three `omit … in` (unused: `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 
@@ -50,17 +48,18 @@ open scoped ENNReal
 
 variable {α γ δ : Type}
 
+variable (L) in
 /-- **What the real commitment and the Merkle-lazy commitment leave**: both refused, or the same
 masks, commitment and levels, the real tree the tree of level `0` of the table, and its leaves in
 the real cache and in the log. -/
-def CommitRel {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) (c : RomCache) (log : List LazyEvent) :
+def CommitRel {n r : Nat} (data : Vector K (L.dataLen n)) (c : RomCache) (log : List LazyEvent) :
     Option (Committed ⟨n + 2, r⟩) → Option (LazyCommitted n) → Prop
   | none, none => True
   | some cm, some lc =>
-    cm.words = ZkLayout.table data lc.masks ∧ cm.commitment = lc.commitment ∧
+    cm.words = L.table data lc.masks ∧ cm.commitment = lc.commitment ∧
       ∃ first rest, ladder (n + 2) r = some (first :: rest) ∧
         cm.tree = ⟨levelHeight (n + 2) first.whir,
-          stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray, lc.levels⟩ ∧
+          stackWordFast (n + 2) r (L.table data lc.masks).toArray, lc.levels⟩ ∧
         TreesOK c log cm.tree
   | _, _ => False
 
@@ -154,11 +153,11 @@ theorem treesPending_mono (t : Tree) (c c' : RomCache) (l w : List LazyEvent) (h
 
 /-- **The commitments side by side**, from related caches: the same masks tried on both sides, the
 real tree built beside the planted tree. -/
-theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
+theorem Coupled.zkCommit [ZkLayoutFacts L] {n r : Nat} (data : Vector K (L.dataLen n)) :
     ∀ ms : List (Vector K (2 ^ (n + 2))),
-    Coupled [] (maskedCommitH lazyOps.hash lazyOps.perm r data ms)
-      (lazyCommit lazyOps (realPick n data) r ms) (CacheRel [])
-      fun a b c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 a b ∧
+    Coupled [] (maskedCommitH L lazyOps.hash lazyOps.perm r data ms)
+      (lazyCommit lazyOps (realPick L n data) r ms) (CacheRel [])
+      fun a b c s ↦ CacheRel [] c s ∧ CommitRel L data c s.2 a b ∧
         ∀ cm, a = some cm → PendingRows cm.tree s.2
   | [] => by
     simp only [maskedCommitH, lazyCommit]
@@ -179,7 +178,7 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
         | cons first tail =>
           simp only [bind_assoc, pure_bind, realPick]
           set height := levelHeight (n + 2) first.whir with hheight
-          set word := stackWordFast (n + 2) r (ZkLayout.table data masks).toArray with hword
+          set word := stackWordFast (n + 2) r (L.table data masks).toArray with hword
           refine Coupled.bind_right (e₁ := [])
             (mid := fun _ c s ↦ CacheRel [] c s ∧
               (∀ d ∈ leafContents height word, Pending [] s.2 d ∧ c (.inl (hKey d)) = none) ∧
@@ -222,54 +221,54 @@ theorem Coupled.zkCommit {n r : Nat} (data : Vector K (ZkLayout.dataLen n)) :
 
 /-- **The openings side by side**: from related caches and the commitments related, the same proof
 and the caches related. -/
-theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (ZkLayout.dataLen n))
+theorem Coupled.zkProve [ZkLayoutFacts L] {n r : Nat} (hz : L.Valid n r) (data : Vector K (L.dataLen n))
     (cm : Committed ⟨n + 2, r⟩) (lc : LazyCommitted n) (p : Vector E n) :
-    Coupled [] (zkProveStopH lazyOps.hash lazyOps.perm cm p grindTries)
-      (lazyProve lazyOps (realPick n data) r lc p
-        (ZkLayout.value data p))
-      (fun c s ↦ CacheRel [] c s ∧ CommitRel data c s.2 (some cm) (some lc))
+    Coupled [] (zkProveStopH L lazyOps.hash lazyOps.perm cm p grindTries)
+      (lazyProve L lazyOps (realPick L n data) r lc p
+        (L.value data p))
+      (fun c s ↦ CacheRel [] c s ∧ CommitRel L data c s.2 (some cm) (some lc))
       fun proof res c s ↦ proof = res.1 ∧ CacheRel [] c s := by
-  refine Coupled.of_pre (P := cm.words = ZkLayout.table data lc.masks ∧
+  refine Coupled.of_pre (P := cm.words = L.table data lc.masks ∧
       cm.commitment = lc.commitment ∧ ∃ first rest, ladder (n + 2) r = some (first :: rest) ∧
         cm.tree = ⟨levelHeight (n + 2) first.whir,
-          stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray, lc.levels⟩)
+          stackWordFast (n + 2) r (L.table data lc.masks).toArray, lc.levels⟩)
     (fun c s h ↦ ⟨h.2.1, h.2.2.1, h.2.2.2.imp fun first h ↦ h.imp fun rest h ↦ ⟨h.1, h.2.1⟩⟩) ?_
   rintro ⟨hw, hcomm, first, rest, hl, htree⟩
   refine Coupled.mono (pre := fun c s ↦ CacheRel [] c s ∧ TreesOK c s.2 cm.tree) ?_
     (fun c s h ↦ ⟨h.1, by obtain ⟨-, -, f, r, -, -, hT⟩ := h.2; exact hT⟩) fun _ _ _ _ h ↦ h
   unfold zkProveStopH lazyProve
-  by_cases hh : (!ZkLayout.hides p) = true
+  by_cases hh : (!L.hides p) = true
   · simp only [hh, ↓reduceIte]
     exact Coupled.pure_pure fun c s h ↦ ⟨rfl, h.1⟩
   · simp only [hh, Bool.false_eq_true, ↓reduceIte]
     unfold proveStopH
     dsimp only
     simp only [hl, bind_assoc]
-    have hv : cm.claimAt (ZkLayout.point p) =
-        ⟨ZkLayout.point p, ZkLayout.value data p⟩ := by
+    have hv : cm.claimAt (L.point p) =
+        ⟨L.point p, L.value data p⟩ := by
       unfold Committed.claimAt
-      rw [hw, show multilinearEval ((ZkLayout.table data lc.masks).toList.map ofK)
-        (ZkLayout.point p).toList = ZkLayout.value data p from
+      rw [hw, show multilinearEval ((L.table data lc.masks).toList.map ofK)
+        (L.point p).toList = L.value data p from
         ZkLayoutFacts.layoutEval hz data lc.masks p]
     rw [hv, hw, hcomm, htree]
     simp only [realPick, List.head?_cons, Option.map_some, Option.getD_some]
     refine Coupled.bindZ_mem (isZ_oodPoint _ _) (I := fun c l ↦ TreesOK c l
-      ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
+      ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (L.table data lc.masks).toArray,
         lc.levels⟩) TreesOK.mono fun oodPoint hood ↦ ?_
     refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
     have hF := weakFollows_stopScript _ _ 1 Spec.Verifier.Whir.initialFold _
-      (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.zk.1 hl (ZkLayout.table data lc.masks)
-        (ZkLayout.point p).toList oodPoint (by simp) (length_oodPointWith hood)
-        (ZkLayout.value data p) lc.commitment.oodValue)
+      (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.zk.1 hl (L.table data lc.masks)
+        (L.point p).toList oodPoint (by simp) (length_oodPointWith hood)
+        (L.value data p) lc.commitment.oodValue)
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
       (stopScript 1 Spec.Verifier.Whir.initialFold
-        (proveWhir (first :: rest) (n + 2) (ZkLayout.table data lc.masks).toArray (ZkLayout.point p).toList
+        (proveWhir (first :: rest) (n + 2) (L.table data lc.masks).toArray (L.point p).toList
           oodPoint))
-      (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
+      (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (L.table data lc.masks).toArray,
         lc.levels⟩, (⟨n + 2, r⟩ : Shape).lanes)
       (stopInK 1 Spec.Verifier.Whir.initialFold
-        (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
-          (ZkLayout.value data p) oodPoint lc.commitment.oodValue))
+        (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
+          (L.value data p) oodPoint lc.commitment.oodValue))
       ⟨seed, [], none⟩ [] [] [] [] (by simpa using hF)
     refine Coupled.bind' (mid := fun rb res c s ↦ CacheRel [] c s ∧ res.2.proof = rb)
       (hwalk.mono (fun c s h ↦ h) fun r res c s h ↦ ⟨h.1, by simpa using h.2⟩) fun rb res ↦ ?_
@@ -358,19 +357,19 @@ theorem Coupled.ofE_tree (tree : Tree) (x : OracleComp ESpec α) :
 
 /-- **The real game beside the Merkle-lazy game**: from related caches, the same bit; or the log
 turns bad. -/
-theorem Coupled.game (env : Environment) :
-    Coupled [] (realGameE env) (lazyWorldWith lazyOps false realPick env) (CacheRel [])
+theorem Coupled.game [ZkLayoutFacts L] (env : Environment L) :
+    Coupled [] (realGameE env) (lazyWorldWith lazyOps false (realPick L) env) (CacheRel [])
       fun b r _ _ ↦ b = r := by
   unfold realGameE lazyWorldWith
   refine Coupled.bind' (Coupled.ofE [] env) fun choice choice' ↦ ?_
   refine Coupled.of_pre (P := choice = choice') (fun c s h ↦ h.1) ?_
   rintro rfl
-  by_cases hv : ZkLayout.Valid choice.n choice.logInvRate
+  by_cases hv : L.Valid choice.n choice.logInvRate
   · simp only [hv, ↓reduceIte, Bool.false_eq_true]
     refine Coupled.bind' (Coupled.coins _ _ _) fun masks masks' ↦ ?_
     refine Coupled.of_pre (P := masks = masks') (fun c s h ↦ h.1) ?_
     rintro rfl
-    refine Coupled.bind' (mid := fun a b c s ↦ CacheRel [] c s ∧ CommitRel choice.data c s.2 a b ∧
+    refine Coupled.bind' (mid := fun a b c s ↦ CacheRel [] c s ∧ CommitRel L choice.data c s.2 a b ∧
         ∀ cm, a = some cm → PendingRows cm.tree s.2)
       ((Coupled.zkCommit choice.data masks).mono (fun c s h ↦ h.2.2.2) fun _ _ _ _ h ↦ h)
       fun made made' ↦ ?_
@@ -378,18 +377,18 @@ theorem Coupled.game (env : Environment) :
     · exact Coupled.pure_pure fun c s h ↦ rfl
     · exact Coupled.of_pre (P := False) (fun c s h ↦ h.2.1) fun h ↦ h.elim
     · exact Coupled.of_pre (P := False) (fun c s h ↦ h.2.1) fun h ↦ h.elim
-    · refine Coupled.of_pre (P := cm.words = ZkLayout.table choice.data lc.masks ∧
+    · refine Coupled.of_pre (P := cm.words = L.table choice.data lc.masks ∧
           cm.commitment = lc.commitment ∧ ∃ first rest, ladder (choice.n + 2) choice.logInvRate =
             some (first :: rest) ∧ cm.tree = ⟨levelHeight (choice.n + 2) first.whir,
               stackWordFast (choice.n + 2) choice.logInvRate
-                (ZkLayout.table choice.data lc.masks).toArray, lc.levels⟩)
+                (L.table choice.data lc.masks).toArray, lc.levels⟩)
         (fun c s h ↦ ⟨h.2.1.1, h.2.1.2.1,
           h.2.1.2.2.imp fun first h ↦ h.imp fun rest h ↦ ⟨h.1, h.2.1⟩⟩) fun hstat ↦ ?_
       obtain ⟨hw, hcm, first, rest, hl, htree⟩ := hstat
       dsimp only
       rw [hcm]
       refine Coupled.bind' (mid := fun pd pd' c s ↦ pd = pd' ∧ CacheRel [] c s ∧
-          CommitRel choice.data c s.2 (some cm) (some lc))
+          CommitRel L choice.data c s.2 (some cm) (some lc))
         ((Coupled.ofE_tree cm.tree _).mono
           (fun c s h ↦ ⟨h.1, (by obtain ⟨-, -, f, r, -, -, hT⟩ := h.2.1; exact hT), h.2.2 cm rfl⟩)
           fun _ _ c s h ↦ ⟨h.1, h.2.1, hw, hcm, first, rest, hl, htree, h.2.2.1⟩) fun pd pd' ↦ ?_

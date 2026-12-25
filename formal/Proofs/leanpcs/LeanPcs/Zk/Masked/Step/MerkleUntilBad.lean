@@ -15,12 +15,10 @@ the Merkle-lazy world computes (`relTriple_runS_runL`).
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -33,7 +31,6 @@ section Erase
 
 variable {α : Type}
 
-omit [ZkLayoutFacts] in
 /-- **The logged run is the real run with a log**: the two runs of a computation of the game,
 from one cache, are coupled with the same value, state of the simulator and cache. -/
 theorem relTriple_runS_runL (Y : OracleComp LSpec α) (σ : RomSim)
@@ -70,7 +67,6 @@ end Erase
 
 /-! ## The step -/
 
-omit [ZkLayout] [ZkLayoutFacts] in
 /-- The empty caches are related. -/
 theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
   other _ := rfl
@@ -80,14 +76,14 @@ theorem cacheRel_empty : CacheRel [] (∅ : RomCache) (∅, []) where
   opened before after data h := by simp at h
 
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
-theorem merkleLazy_untilBad : MerkleUntilBad := by
+theorem merkleLazy_untilBad [ZkLayoutFacts L] : MerkleUntilBad L := by
   intro env
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
   set R := realGameE env with hR
-  set L := lazyWorldWith lazyOps false realPick env with hL
+  set L := lazyWorldWith lazyOps false (realPick L) env with hL
   have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runS R σ₀ ∅ := by
     simp [romWorldE, runRom, runS, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runS L σ₀ ∅ := by
+  have hhyb : lazyWorld false (realPick L) env = (fun z ↦ z.1.1) <$> runS L σ₀ ∅ := by
     simp [lazyWorld, lazyGame, runRom, runS, StateT.run'_eq, hσ₀, hL]
   have hlog : lazyWorldLogged env =
       (fun w ↦ (w.1.1, w.2.2)) <$> runL L σ₀ (∅, []) := by

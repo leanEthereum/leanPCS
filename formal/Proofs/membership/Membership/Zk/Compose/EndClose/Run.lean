@@ -59,7 +59,6 @@ def RunShape (x : Run) : Prop :=
 
 section W
 
-attribute [local instance] wZkLayout
 
 /-- **Every run of `preAWith` has the shape.** -/
 theorem mem_support_preA (wc : WCommit) (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : RomCache}
@@ -103,7 +102,6 @@ theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (
 theorem honestRunGood_of_challenges (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) :
     HonestRunGood := by
   intro start Q hQ
-  have _ : ZkLayout := wZkLayout
   refine le_trans ?_ (h start Q hQ)
   rw [pr_runRom, pr_runRom]
   refine prEvent_mono_of_support _ _ _ fun z hz hn hg ↦ hn (runGood_of hW (mem_support_preA _ _ hz) hg)

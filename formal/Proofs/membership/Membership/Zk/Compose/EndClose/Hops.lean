@@ -31,7 +31,6 @@ open scoped ENNReal
 
 section W
 
-attribute [local instance] wZkLayout
 
 /-! ## Identical until a bad event -/
 

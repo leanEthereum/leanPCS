@@ -108,7 +108,6 @@ theorem embedE_zkProveStopH {n logInvRate : Nat} (committed : Prover.Committed �
 
 section T
 
-attribute [local instance] tZkLayout
 
 variable (start : OracleComp ESpec Start)
 
@@ -120,7 +119,7 @@ theorem realGameE_envT :
         (fun committed p value ↦ embedE (@lazyProve wZkLayout _ _ envOps _ (@fakePick wZkLayout wDataVars)
           Spec.Frame.logInvRate committed p value))
         (fun _ _ ↦ pure false) := by
-  have hv : ZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [realGameE, lazyOps_env, envTWith, gameWith, embedE_bind', embedE_pure', bind_assoc, pure_bind,
     embedE_liftE', hv, ↓reduceIte]
   refine bind_congr fun st ↦ ?_
@@ -139,20 +138,19 @@ end T
 
 section W
 
-attribute [local instance] wZkLayout
 
 variable (start : OracleComp ESpec Start)
 
 /-- **`W`'s cut, `W` simulated, is the game** with `W`'s Merkle-lazy commitment and opening run by the game, and,
 when `T` is refused, `W`'s opening at the default point before `false`. -/
 theorem lazyGame_envW :
-    lazyGame true (fun n _ ↦ fakePick n) (envWWith start) =
+    lazyGame true (fun n _ ↦ fakePick wZkLayout n) (envWWith start) =
       gameWith start
-        (fun masks ↦ lazyCommit lazyOps (fakePick wDataVars) Spec.Frame.logInvRate masks)
-        (fun committed p value ↦ lazyProve lazyOps (fakePick wDataVars) Spec.Frame.logInvRate committed p value)
-        (fun committed cols ↦ lazyProve lazyOps (fakePick wDataVars) Spec.Frame.logInvRate committed default
-          (ZkLayout.value (wDataOf cols) default) >>= fun _ ↦ pure false) := by
-  have hv : ZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+        (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
+        (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value)
+        (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed default
+          (wZkLayout.value (wDataOf cols) default) >>= fun _ ↦ pure false) := by
+  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envWWith, gameWith, embedE_bind', embedE_pure', bind_assoc,
     pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_maskedCommitH]
   refine bind_congr fun st ↦ ?_
@@ -174,7 +172,6 @@ end W
 
 section Runs
 
-attribute [local instance] wZkLayout
 
 /-- **Two computations of the game run alike**: from every state, the same value, state and cache. -/
 def REq {α : Type} (X Y : OracleComp LSpec α) : Prop :=

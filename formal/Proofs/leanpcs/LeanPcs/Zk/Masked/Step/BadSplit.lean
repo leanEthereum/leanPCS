@@ -26,12 +26,10 @@ permutation), or one whose opening no good challenges complete.
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -39,38 +37,40 @@ open OracleComp OracleSpec
 
 /-! ## The two parts -/
 
+variable (L) in
 /-- **A mismatch in a history of the game** on `data`. An answer to `plant` gives two different
 out-of-domain points, or a point that has not `n + 2` coordinates. Or an answer to `announce`
 claims a value that is not the data's at the point, or gives an out-of-domain point that is not
 the first of an accepted answer to `plant`. -/
-def Mismatch {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (history : GHistory n) : Prop :=
+def Mismatch {n : Nat} (data : Vector K (L.dataLen n)) (history : GHistory n) : Prop :=
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
     (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) ∨
   ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
     (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-      (v ≠ ZkLayout.value data p ∨
+      (v ≠ L.value data p ∨
         ∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
           (z.2.all fun x ↦ !inK x) = true ∧ z.1 ≠ z')
 
 /-! ## Prefixes -/
 
 /-- A mismatch of a prefix of a history is one of the history. -/
-theorem Mismatch.of_prefix {n : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ' τ : GHistory n}
-    (hp : τ' <+: τ) (h : Mismatch data τ') : Mismatch data τ := by
+theorem Mismatch.of_prefix {n : Nat} {data : Vector K (L.dataLen n)} {τ' τ : GHistory n}
+    (hp : τ' <+: τ) (h : Mismatch L data τ') : Mismatch L data τ := by
   rcases h with ⟨z, hz, h⟩ | ⟨o, p, v, z', hmem, h | ⟨z, hz, h⟩⟩
   · exact .inl ⟨z, hp.subset hz, h⟩
   · exact .inr ⟨o, p, v, z', hp.subset hmem, .inl h⟩
   · exact .inr ⟨o, p, v, z', hp.subset hmem, .inr ⟨z, hp.subset hz, h⟩⟩
 
+variable (L) in
 /-- **Some good challenges complete the challenges `c` of a history.** -/
 def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
-  ∃ coins, Completes c coins ∧ ZkLayout.good n logInvRate p z coins
+  ∃ coins, Completes c coins ∧ L.good n logInvRate p z coins
 
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
-theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
-    (h : Security.Rpm.Free.EverBad (GBad logInvRate data) τ) :
-    Mismatch data τ ∨ OpenedIn (fun p z' c ↦ ¬goodStop n logInvRate p z' c) τ := by
+theorem everBad_gBad [ZkLayoutFacts L] {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
+    (h : Security.Rpm.Free.EverBad (GBad L logInvRate data) τ) :
+    Mismatch L data τ ∨ OpenedIn (fun p z' c ↦ ¬goodStop L n logInvRate p z' c) τ := by
   obtain ⟨τ', hp, hbad⟩ := h
   rcases hbad with h | ⟨o, p, v, z', hmem, h | h | h⟩
   · exact .inl (Mismatch.of_prefix hp (.inl h))

@@ -35,7 +35,6 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-attribute [local instance] wZkLayout
 
 /-! ## The prover of `hybW1` -/
 
@@ -167,7 +166,6 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
     (hb : ∀ s ∈ support start, s.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80) :
     Pr{let a ← runRom (simulateQ (lazyImpl plainBase) (proverRun start))}[¬ a.2.isSome = true] ≤
       ENNReal.ofReal (chainError N) := by
-  have _ : ZkLayout := wZkLayout
   set st := trueStart <$> start
   have hN' : StartBudget st (fun s ↦ s.1.2.2) N := fun proof ↦ by
     have h0 := queryCostAtMost_of_bind (hN proof)
@@ -210,7 +208,6 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
 `2 · chainError N`. -/
 theorem stepClose_of_end (hend : EndClose) : StepClose maskedE (fun N ↦ 2 * chainError N) := by
   intro start N hN hb
-  have _ : ZkLayout := wZkLayout
   obtain ⟨c1, c2⟩ := hybW1_close hend start N hN hb
   have hab := abort_le hend start N hN hb
   have hc := chainError_nonneg N

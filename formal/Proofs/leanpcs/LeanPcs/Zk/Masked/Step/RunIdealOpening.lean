@@ -46,12 +46,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
@@ -110,7 +108,6 @@ def DriverLeIdeal : Prop :=
 
 /-! ## The steps -/
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- **Every move joins the history with its answer.** -/
 theorem driveLazy_heard {A : Type} (fuel : Nat) (fallback : History → Nat × List Nat)
     (q : Move Word) (d : LazyDriver A) :
@@ -158,10 +155,9 @@ theorem driveLazy_heard {A : Type} (fuel : Nat) (fallback : History → Nat × L
         · exact forall_support_pure rfl
     · exact forall_support_pure rfl
 
-omit [ZkLayoutFacts] in
 /-- **The script's move of the environment is the driver's move in the oracles**, the game's own
 state keeping all but the driver's. -/
-theorem gameEnv_iop_run (choice : EnvChoice) (q : Move Word) (st : GState choice.n) :
+theorem gameEnv_iop_run (choice : EnvChoice L) (q : Move Word) (st : GState choice.n) :
     (gameEnv plainBase choice (.iop q)).run st =
       (fun w ↦ (w.1.1.1, ({ st.1 with driver := w.1.1.2 }, (w.1.2, w.2)))) <$>
         runS ((driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1
@@ -171,11 +167,10 @@ theorem gameEnv_iop_run (choice : EnvChoice) (q : Move Word) (st : GState choice
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) q).run st.1.driver) st.2.1 st.2.2 = _
   rw [runS_map, Functor.map_map]
 
-omit [ZkLayoutFacts] in
 /-- **The run of a script in the environment is the driver's run in the oracles**: an event of
 the history of the driver, which is its history at the start and then the script's moves, and
 of whether a proof of work failed. -/
-theorem opening_run_le {choice : EnvChoice}
+theorem opening_run_le [ZkLayoutM2 L] {choice : EnvChoice L}
     (c : Rpm.Free (Move Word) Move.Answer Unit) (st : GState choice.n)
     (Ev : History → Bool → Prop) :
     Pr{let b ← (fun y ↦ Ev (st.1.driver.heard ++ iopPart y.1.transcript)

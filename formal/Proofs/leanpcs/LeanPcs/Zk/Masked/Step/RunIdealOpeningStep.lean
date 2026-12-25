@@ -17,12 +17,10 @@ ideal ones (`idealDriver_coins_le_proved`).
 
 open Spec.LeanPcs.Zk Security
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Protocol.Rpm
@@ -33,19 +31,19 @@ open scoped ENNReal
 
 /-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal
 ones. -/
-theorem opening_step_proved {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
+theorem opening_step_proved [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
     (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      choice.logInvRate (ZkLayout.point p).toList z table = .query .sample rest)
+      choice.logInvRate (L.point p).toList z table = .query .sample rest)
     (hz : z.length = choice.n + 2)
     (hd : st.1.driver = sampledDriver
-      (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε state)
+      (openDriver L choice.n choice.logInvRate levels commitment p v z seed) ε state)
     (hs : Sized3 N st.2.1 st.2.2)
     (hfresh : FreshStartAt st.2.1 st.2.2 state
-      ((prodRound (level0Fold ε (ZkLayout.point p).toList z table [])).headD 0))
+      ((prodRound (level0Fold ε (L.point p).toList z table [])).headD 0))
     (B : Vector E choice.n → List E → Level0Coins → Prop) :
     Pr{let b ← (fun y ↦ B p z (coinsOf (⟨.sample, ε⟩ :: iopPart y.1.transcript)) ∨
           (Rpm.Free.Trace.finalState st y.1).1.driver.failed = true) <$>

@@ -23,8 +23,6 @@ reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
@@ -363,32 +361,31 @@ theorem oodAll_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.LeanPcs
 
 section Stop
 
-variable [ZkLayout] [ZkLayoutFacts] (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
+variable {L : ZkLayout} (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
-omit [ZkLayoutFacts] in
 /-- The stopped opening gives none where the honest proof is none. -/
-theorem zkProveStopH_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+theorem zkProveStopH_none {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
     (fuel : Nat)
-    (hp : (proveH H π c (ZkLayout.point q) fuel).run = none) : (zkProveStopH H π c q fuel).run = none := by
+    (hp : (proveH H π c (L.point q) fuel).run = none) : (zkProveStopH L H π c q fuel).run = none := by
   rw [Id.run, ← zkProveH_eq_stop H π hv c q fuel]
   unfold maskedProveH
   split
   · rfl
-  · have hp' : proveH H π c (ZkLayout.point q) fuel = none := hp
+  · have hp' : proveH H π c (L.point q) fuel = none := hp
     simp only [hp']
     rfl
 
 /-- The stopped opening is the honest proof where the run is not reported. -/
-theorem zkProveStopH_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
+theorem zkProveStopH_some [ZkLayoutFacts L] {n l : Nat} (hv : L.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
     (fuel : Nat)
-    {proof : Spec.Bytes} (hh : ZkLayout.hides q = wHides q)
-    (hp : (proveH H π c (ZkLayout.point q) fuel).run = some proof)
-    (hb : (openBad H π c (ZkLayout.point q) q proof).run = false) : (zkProveStopH H π c q fuel).run = some proof := by
-  have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof :
+    {proof : Spec.Bytes} (hh : L.hides q = wHides q)
+    (hp : (proveH H π c (L.point q) fuel).run = some proof)
+    (hb : (openBad H π c (L.point q) q proof).run = false) : (zkProveStopH L H π c q fuel).run = some proof := by
+  have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof :
       Option (List E)) with
     | none => true
     | some folds => !((folds.take Spec.Verifier.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
-  cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof : Option (List E)) with
+  cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (L.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'
     simp at hb'

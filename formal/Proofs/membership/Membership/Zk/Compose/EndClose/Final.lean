@@ -32,7 +32,7 @@ open scoped ENNReal
 
 section W
 
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
+attribute [local instance] Membership.Zk.W.w_facts
 
 /-- **The last step from `HonestAccepts`**, given the evaluated `wiringCheck`. -/
 theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h : HonestAccepts) : EndClose :=

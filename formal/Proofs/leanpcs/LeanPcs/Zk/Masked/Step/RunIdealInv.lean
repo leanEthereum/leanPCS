@@ -28,12 +28,10 @@ fresh answer (`simInv_kept_proved`), a call at a time.
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
@@ -42,7 +40,6 @@ open scoped ENNReal
 
 /-! ## A step of the simulator -/
 
-omit [ZkLayoutFacts] in
 /-- **An inverse call keeps the invariant** but for a fresh answer with a zero digest or a zero
 capacity, `1 / 2^192 + 1 / 2^512` at most. -/
 theorem simStep_inverse_inv_le (y : Common.KState320) {s : RomSim} {c : RomCache}
@@ -69,7 +66,6 @@ theorem simStep_inverse_inv_le (y : Common.KState320) {s : RomSim} {c : RomCache
     subst hw
     exact hinv
 
-omit [ZkLayoutFacts] in
 /-- **A forward call that completes a padded message keeps the invariant** but for an answer
 whose capacity is that of a rooted state or an answer. -/
 theorem simStep_absorbed_inv_le {x : Common.KState320} {s : RomSim} {c : RomCache}

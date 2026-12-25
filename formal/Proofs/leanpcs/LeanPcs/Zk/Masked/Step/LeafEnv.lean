@@ -30,12 +30,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
@@ -49,34 +47,36 @@ open scoped ENNReal
 /-! ## A point that hides the data -/
 
 open Classical in
+variable (L) in
 /-- A point that hides the data, if there is one (`ZkLayoutFacts.existsHiding`). -/
 noncomputable def hidingPoint (n : Nat) : Vector E n :=
-  if h : ∃ q : Vector E n, ZkLayout.hides q = true then h.choose else Vector.replicate n 0
+  if h : ∃ q : Vector E n, L.hides q = true then h.choose else Vector.replicate n 0
 
 /-- `hidingPoint` hides the data if some point does. -/
-theorem hides_hidingPoint {n : Nat} (hn : ∃ q : Vector E n, ZkLayout.hides q = true) :
-    ZkLayout.hides (hidingPoint n) = true := by
+theorem hides_hidingPoint {n : Nat} (hn : ∃ q : Vector E n, L.hides q = true) :
+    L.hides (hidingPoint L n) = true := by
   unfold hidingPoint
   split
   · next h => exact h.choose_spec
   · next h => exact absurd hn h
 
+variable (L) in
 /-- A point if it hides the data, and `hidingPoint` otherwise. -/
 noncomputable def hidePoint {n : Nat} (p : Vector E n) : Vector E n :=
-  if ZkLayout.hides p = true then p else hidingPoint n
+  if L.hides p = true then p else hidingPoint L n
 
 /-- `hidePoint` gives a point that hides the data, if some point does. -/
-theorem hides_hidePoint {n : Nat} (hn : ∃ q : Vector E n, ZkLayout.hides q = true) (p : Vector E n) :
-    ZkLayout.hides (hidePoint p) = true := by
+theorem hides_hidePoint [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n : Nat} (hn : ∃ q : Vector E n, L.hides q = true) (p : Vector E n) :
+    L.hides (hidePoint L p) = true := by
   rw [hidePoint]
   split_ifs with h
   exacts [h, hides_hidingPoint hn]
 
 /-- **A choice whose point hides the data**: the same layout, data and decision, and the point
 of the choice read through `hidePoint`. Reducible, so that its layout is the choice's. -/
-@[reducible] noncomputable def hidingChoice (c : EnvChoice) : EnvChoice :=
+@[reducible] noncomputable def hidingChoice (c : EnvChoice L) : EnvChoice L :=
   ⟨c.n, c.logInvRate, c.data,
-    fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint pd.1, pd.2)⟩
+    fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint L pd.1, pd.2)⟩
 
 /-! ## What a computation of the game returns -/
 
@@ -98,7 +98,6 @@ local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
   | with_reducible refine Keeps.bind (hashOnly_buildTreeH _ _) fun _ ↦ ?_
   | split)
 
-omit [ZkLayoutRare] in
 /-- **A move of the script keeps the planted tree first.** -/
 theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)
     (d : LazyDriver A) (hd : TreeInv height d) :
@@ -121,31 +120,31 @@ theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)
     · exact keeps_pure (TreeInv.of_stopped rfl)
 
 /-- The height of the tree of level `0`, on an admitted layout. -/
-theorem zkHeight_eq {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate) :
+theorem zkHeight_eq {n logInvRate : Nat} (h : L.Valid n logInvRate) :
     zkHeight n logInvRate = n - 4 + logInvRate := by
   obtain ⟨first, rest, hl, -⟩ := ladder_zkValid h.zk
   rw [← levelHeight_first h.zk hl]
   simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
 
 /-- The first state of the run of an opening has the planted tree first. -/
-theorem treeInv_openDriver {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate)
+theorem treeInv_openDriver [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n logInvRate : Nat} (h : L.Valid n logInvRate)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E n) (value : E)
     (oodPoint : List E) (seed : KeccakState) :
     TreeInv (n - 4 + logInvRate)
-      (openDriver n logInvRate levels commitment p value oodPoint seed) :=
+      (openDriver L n logInvRate levels commitment p value oodPoint seed) :=
   fun _ ↦ ⟨_, _, rfl, zkHeight_eq h⟩
 
 /-! ## The answers of the environment -/
 
 /-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
 planted tree first. -/
-theorem keeps_announce_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem keeps_announce_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate)
     (o : E) (g : GameState c.n) :
     Keeps ((gameMove (hidingChoice c) (.announce o)).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧ y.1 ≠ none := by
   have hn := ZkLayoutFacts.existsHiding hvalid
   rw [gameMove_announce_run]
-  show Keeps (lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
+  show Keeps (lazyOps.env (c.choosePoint _ >>= fun pd ↦ pure (hidePoint L pd.1, pd.2)) >>= _) _
   rw [lazyOps_env, embedE_bind, bind_assoc]
   refine Keeps.bind (logs_env _) fun pd ↦ ?_
   rw [embedE_pure, pure_bind]
@@ -155,7 +154,7 @@ theorem keeps_announce_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.log
 
 /-- **A move of the environment of a hiding choice keeps the planted tree first and gives an
 answer with `AnswerOk`.** -/
-theorem keeps_gameMove_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem keeps_gameMove_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate)
     (q : GMove c.n) (g : GameState c.n) (hg : TreeInv (c.n - 4 + c.logInvRate) g.driver) :
     Keeps ((gameMove (hidingChoice c) q).run g) fun y ↦
       TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧
@@ -206,7 +205,7 @@ theorem keeps_gameMove_hiding (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.log
 
 /-- **A move of the environment of a hiding choice over `plainBase`** keeps the planted tree
 first and gives an answer with `AnswerOk`, on the support of the move. -/
-theorem answerOk_step (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
+theorem answerOk_step [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate)
     (q : GMove c.n) (st : GameState c.n × (RomSim × RomCache))
     (hst : TreeInv (c.n - 4 + c.logInvRate) st.1.driver) :
     ∀ z ∈ support ((gameEnv plainBase (hidingChoice c) q).run st),
@@ -224,7 +223,7 @@ theorem answerOk_step (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate)
 /-- **The histories of the run of a hiding choice**, on an admitted layout, from the game's
 first state: each `announce` is answered by a point, and the matrix `0` is opened at leaves of
 the tree of level `0` only. -/
-theorem hiding_run_ok (c : EnvChoice) (hvalid : ZkLayout.Valid c.n c.logInvRate) {α : Type}
+theorem hiding_run_ok [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hvalid : L.Valid c.n c.logInvRate) {α : Type}
     (strategy : Rpm.Free (GMove c.n) GMove.Answer α) (s : RomSim × RomCache) :
     ∀ y ∈ support (strategy.runTrace (gameEnv plainBase (hidingChoice c))
         (GameState.start c.n, s)),

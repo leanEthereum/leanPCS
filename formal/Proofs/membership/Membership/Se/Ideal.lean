@@ -38,7 +38,6 @@ open LeanPcs.Zk (embedZ lazyImpl liftZ liftZ_cost plainBase runRom toModel)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-attribute [local instance] Membership.Zk.W.wZkLayout
 
 /-! ## Coins -/
 

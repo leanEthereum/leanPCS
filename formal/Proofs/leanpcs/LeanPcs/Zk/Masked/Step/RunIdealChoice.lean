@@ -25,12 +25,10 @@ bounded whenever the choice leaves states of bounded size with the invariant of 
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
@@ -39,20 +37,19 @@ open scoped ENNReal
 
 /-! ## The choice -/
 
-omit [ZkLayoutFacts] in
 /-- **The choice from any states**, by induction on the environment. From states of size `N`
 with the invariant of the simulator, for an environment whose three phases cost at most `B`
 together, `N + B ≤ Q`: an event that has probability at most `β` and `Q₂ / 2^192` whenever the
 choice leaves states of size `Q₁` with the invariant and chooses its point in at most `Q₂` calls,
 `Q₁ + Q₂ ≤ Q`, has after the choice probability at most `β` and the error of `B` calls. -/
-theorem choice_run_le {Q : Nat} (K : EnvChoice × (RomSim × RomCache) → ProbComp Prop)
+theorem choice_run_le {Q : Nat} (K : EnvChoice L × (RomSim × RomCache) → ProbComp Prop)
     (β : ℝ≥0∞)
-    (h : ∀ (c : EnvChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
+    (h : ∀ (c : EnvChoice L × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
       Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
       (∀ commitment, Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost
         Q₂) →
       Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192))
-    (D : OracleComp ESpec EnvChoice) (B N : Nat) (s : RomSim) (c : RomCache)
+    (D : OracleComp ESpec (EnvChoice L)) (B N : Nat) (s : RomSim) (c : RomCache)
     (hNB : N + B ≤ Q) (hs : Sized3 N s c) (hinv : SimInv s c)
     (hD : ∀ commitment proof, Common.QueryCostAtMost
       (D >>= fun c ↦ c.choosePoint commitment >>= fun pd ↦ pd.2 proof) envCost B) :
@@ -60,7 +57,7 @@ theorem choice_run_le {Q : Nat} (K : EnvChoice × (RomSim × RomCache) → ProbC
       β + ENNReal.ofReal (choiceErr Q B) := by
   induction D using OracleComp.inductionOn generalizing B N s c with
   | pure choice =>
-    have e : runS (lazyOps.env (pure choice : OracleComp ESpec EnvChoice)) s c =
+    have e : runS (lazyOps.env (pure choice : OracleComp ESpec (EnvChoice L))) s c =
         pure ((choice, s), c) := by
       rw [lazyOps_env, embedE_pure]
       exact runS_pure choice s c
@@ -110,17 +107,16 @@ theorem choice_run_le {Q : Nat} (K : EnvChoice × (RomSim × RomCache) → ProbC
           simpa [callCost, envCost, show B - 1 - 1 = B - 2 by omega] using this
       simpa [callCost] using h2
 
-omit [ZkLayoutFacts] in
 /-- **The environment's choice.** Let an event after the choice have probability at most `β`
 plus `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant of the
 simulator and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`. Then after the choice of a
 environment of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
 coincidences of capacities: a call of the choice is paid once, by the invariant if the choice
 makes it and by the event if it is left for the point. -/
-theorem choice_step_proved {env : Environment} {Q : Nat}
+theorem choice_step_proved {env : Environment L} {Q : Nat}
     (hD : env.CallsAtMost Q)
-    (K : EnvChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
-    (h : ∀ (c : EnvChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
+    (K : EnvChoice L × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
+    (h : ∀ (c : EnvChoice L × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
       Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
       (∀ commitment, Common.QueryCostAtMost (lazyOps.env (c.1.choosePoint commitment)) callCost
         Q₂) →

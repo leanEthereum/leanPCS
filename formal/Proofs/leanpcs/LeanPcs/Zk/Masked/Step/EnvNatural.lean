@@ -20,12 +20,10 @@ open Security
 
 -- Would need more than three `omit … in` (unused: the layout instances, `[LawfulMonad _]`, the `h…` hypotheses).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
@@ -143,8 +141,8 @@ theorem driveLazy_natural (fuel : Nat) (fallback : History → Nat × List Nat) 
 /-- **A monad morphism commutes with the Merkle-lazy opening.** -/
 theorem lazyProve_natural {k : Nat} (pick : Pick k) (logInvRate : Nat)
     (committed : LazyCommitted k) (p : Vector E k) (value : E) :
-    φ (lazyProve ops₁ pick logInvRate committed p value) =
-      lazyProve ops₂ pick logInvRate committed p value := by
+    φ (lazyProve L ops₁ pick logInvRate committed p value) =
+      lazyProve L ops₂ pick logInvRate committed p value := by
   simp only [lazyProve]
   split
   · exact hpure _
@@ -166,7 +164,6 @@ end Natural
 
 /-! ## The game's calls in an environment -/
 
-variable [ZkLayoutFacts]
 
 theorem toE_pure {α : Type} (a : α) : toE (pure a : OracleComp LSpec α) = pure a := by
   simp [toE]
@@ -187,10 +184,10 @@ theorem toE_lazyCommit {k : Nat} (pick : Pick k) (logInvRate : Nat)
 
 /-- **A Merkle-lazy opening run with the game's calls in an environment** is the game's, read as
 an environment's. -/
-theorem toE_lazyProve {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : LazyCommitted k)
+theorem toE_lazyProve [ZkLayoutFacts L] {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : LazyCommitted k)
     (p : Vector E k) (value : E) :
-    toE (lazyProve lazyOps pick logInvRate committed p value) =
-      lazyProve envOps pick logInvRate committed p value :=
+    toE (lazyProve L lazyOps pick logInvRate committed p value) =
+      lazyProve L envOps pick logInvRate committed p value :=
   lazyProve_natural (fun x ↦ toE x) toE_pure toE_bind lazyOps envOps
     (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
     toE_lazyOps_note pick logInvRate committed p value

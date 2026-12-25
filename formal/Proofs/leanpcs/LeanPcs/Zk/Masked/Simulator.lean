@@ -17,12 +17,11 @@ open scoped ENNReal
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier
 
-omit [ZkLayout] in
 /-- A coin of the game in the random-oracle run. -/
 theorem simulateQ_coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
     ((simulateQ (lazyImpl plainBase) (askL (.coin n))).run σ).run cache =

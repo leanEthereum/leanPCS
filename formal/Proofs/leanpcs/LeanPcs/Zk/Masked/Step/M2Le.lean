@@ -16,15 +16,13 @@ trees have the same bytes with probability at most `m2Error`.
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 /-- **`M2` is rare.** -/
-theorem m2_le_proved : M2Le := fun env ↦
+theorem m2_le_proved [ZkLayoutM2 L] : M2Le L := fun env ↦
   prEvent_m2_le (fun _ _ data hv ↦ ZkLayoutM2.plantedCollide hv data) env
 
 end LeanPcs.Zk.Masked

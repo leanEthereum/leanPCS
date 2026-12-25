@@ -42,7 +42,6 @@ open Membership.Zk.T (tZkLayout)
 
 section Runs
 
-attribute [local instance] wZkLayout
 
 /-- A sequence whose parts run alike runs alike. -/
 theorem REq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
@@ -236,13 +235,12 @@ def witnessCells (g : GoodStart) : Array K := cells (deployedIndex ()).circuit g
 
 section T
 
-attribute [local instance] tZkLayout
 
 /-- **`hybT2`'s game is `gameA` with `W`'s calls run as an environment's.** -/
 theorem lazyGame_envT (start : OracleComp ESpec GoodStart) :
-    lazyGame true (fun n _ ↦ fakePick n) (envTWith (Subtype.val <$> start)) =
+    lazyGame true (fun n _ ↦ fakePick tZkLayout n) (envTWith (Subtype.val <$> start)) =
       gameAWith wCommitEnv wProveEnv start := by
-  have hv : ZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envTWith, embedE_bind', embedE_pure', bind_assoc, pure_bind,
     embedE_liftE', hv, ↓reduceIte, bind_map_left, prefixE, claimsE, gameAWith, preAWith, contA, endWith, midWith,
     indexL, padL, verifyL, wCommitEnv, wProveEnv, dataR, wDataValue, tDataValue]
@@ -252,7 +250,6 @@ end T
 
 section W
 
-attribute [local instance] wZkLayout
 
 /-- `gameA`'s prefix runs alike with `W`'s calls run by the game or as an environment's. -/
 theorem preA_req (start : OracleComp ESpec GoodStart) :
@@ -269,7 +266,7 @@ theorem preA_req (start : OracleComp ESpec GoodStart) :
 theorem contA_req (x : Run) : REq (contA wProveEnv x) (contA wProveLazy x) := by
   unfold contA endWith
   refine REq.bind ?_ fun _ ↦ REq.refl _
-  show REq (embedE (lazyProve envOps _ _ _ _ _)) (lazyProve lazyOps _ _ _ _ _)
+  show REq (embedE (lazyProve wZkLayout envOps _ _ _ _ _)) (lazyProve wZkLayout lazyOps _ _ _ _ _)
   rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]
   exact REq.toE _
 

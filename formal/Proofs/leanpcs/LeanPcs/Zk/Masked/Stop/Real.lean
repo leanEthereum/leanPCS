@@ -42,12 +42,10 @@ both give none.
 
 -- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
@@ -88,7 +86,6 @@ def StopCases (fuel : ℕ) {A : Type} (B : Type) [Inhabited B] (P : VerifierProg
         ∀ (back : Bytes) (roots : List (Digest320 × ℕ × ℕ × ℕ)),
           runH (M := Id) H π (stopInK s n P) ⟨sp, front ++ back, roots⟩ = none
 
-omit [ZkLayoutFacts] in
 /-- A read: the scalar sent, absorbed by both runs, then the program after it. -/
 theorem stopCases_read (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
     (ih : ∀ x, StopCases H π fuel B (k x)) : StopCases H π fuel B (.read k) := by
@@ -105,7 +102,6 @@ theorem stopCases_read (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → Verifi
   · simp only [runH, takeScalar_toBytes_append, hg]
     rfl
 
-omit [ZkLayoutFacts] in
 /-- A sample: a challenge in `K` that the stopped program checks ends it; otherwise the program
 after it. -/
 theorem stopCases_sample (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → VerifierProgram A}
@@ -136,7 +132,6 @@ theorem stopCases_sample (fuel : ℕ) {A B : Type} [Inhabited B] {k : E → Veri
     simp only [runH_sample_eq]
     exact hf back roots
 
-omit [ZkLayoutFacts] in
 /-- A proof of work: a nonce found is sent and checked by both runs, then the program after it. -/
 theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k : VerifierProgram A}
     (ih : StopCases H π fuel B k) : StopCases H π fuel B (.grind bits k) := by
@@ -159,7 +154,6 @@ theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k 
     · simp only [runH, takeScalar_toBytes_append, hg]
       rfl
 
-omit [ZkLayoutFacts] in
 /-- A commitment: the root sent and absorbed by both runs, then the program after it. -/
 theorem stopCases_commit (fuel : ℕ) {A B : Type} [Inhabited B] {ht w r : ℕ} {k : VerifierProgram A}
     (ih : StopCases H π fuel B k) : StopCases H π fuel B (.commit ht w r k) := by
@@ -282,14 +276,13 @@ theorem stopTracks_query {A : Type} {p : ℕ → Prop} {Q : List E → A → Pro
   obtain ⟨cs', hQ, -⟩ := ih leaves s n cs _ a' st' (hT leaves) hr
   exact ⟨cs', hQ, fun _ ↦ hr0⟩
 
-omit [ZkLayoutFacts] in
 /-- **For every tree hash and every permutation, the honest prover and the stopped one give the
 same proof**, on an admitted layout: where no fold challenge of level `0` is in `K` the two runs
 are one, and where one is both give none. -/
-theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvRate)
+theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : L.Valid n logInvRate)
     (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : ℕ) :
-    maskedProveH (M := Id) H π committed p fuel =
-      zkProveStopH (M := Id) H π committed p fuel := by
+    maskedProveH L (M := Id) H π committed p fuel =
+      zkProveStopH L (M := Id) H π committed p fuel := by
   obtain ⟨first, rest, hl, hfold, -, -, -⟩ := ladder_zkValid hvalid.zk
   unfold maskedProveH zkProveStopH
   split
@@ -298,11 +291,11 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
     generalize oodPointWith π _ _ = oodPoint
     generalize claimSeedWith π _ _ _ = seed
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
-      (ZkLayout.point p).toList (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue
-    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
-      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1
+      (L.point p).toList (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue
+    rcases runFromH_stop_cases H π fuel (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
+      (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue) 1
         Spec.Verifier.Whir.initialFold
-      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (ZkLayout.point p).toList oodPoint))
+      (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (L.point p).toList oodPoint))
       ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
       h | ⟨front, hf, hp, hb⟩
     · simp only [Option.map_some] at h
@@ -311,8 +304,8 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
     · simp only [Option.map_some] at hf hp
       rw [hf]
       dsimp only
-      have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
-        (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) hT
+      have e := endOf_none H π (Spec.LeanPcs.verifyWhir (first :: rest) (n + 2) (L.point p).toList
+        (committed.claimAt (L.point p)).value oodPoint committed.commitment.oodValue) hT
         ⟨seed, [], none⟩
         [(committed.commitment.root, levelHeight (n + 2) first.whir, Shape.lanes ⟨n + 2, logInvRate⟩,
           Shape.lanes ⟨n + 2, logInvRate⟩)] front (fun back roots ↦ hb back roots)

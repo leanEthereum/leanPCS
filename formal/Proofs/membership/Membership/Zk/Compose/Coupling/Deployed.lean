@@ -19,8 +19,6 @@ words, as
 
 open Security
 
--- The layout is an instance of the statement, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
@@ -68,18 +66,18 @@ theorem toWords_toArray {n : Nat} (v : Vector K (2 ^ n)) : toWords n v.toArray =
 
 /-- **`W`'s committed table is the layout's**: `toWords` of `wTable` of the data and the masks read from a uniform
 table is `ZkLayout.table` of `W`'s deployed layout. -/
-theorem toWords_wTable [ZkLayout] (h : IsWLayout) (data : Vector K (ZkLayout.dataLen wDataVars))
+theorem toWords_wTable {L : ZkLayout} (h : IsWLayout L) (data : Vector K (L.dataLen wDataVars))
     (masks : Vector K (2 ^ (wDataVars + 2))) :
     toWords (wDataVars + 2) (wTable (wDataVars + 2) data.toArray (wMaskLow (wDataVars + 2) masks.toArray)
-        (wMaskHigh (wDataVars + 2) masks.toArray)) = ZkLayout.table data masks := by
+        (wMaskHigh (wDataVars + 2) masks.toArray)) = L.table data masks := by
   rw [← h.table, toWords_toArray]
 
 /-- **`T`'s committed table is the layout's**: `toWords` of `tTable` of the data (`tDataOf`) and the masks read
 from a uniform table is `ZkLayout.table` of `T`'s deployed layout. -/
-theorem toWords_tTable [ZkLayout] (h : IsTLayout) (data : Vector K (ZkLayout.dataLen tDataVars))
+theorem toWords_tTable {L : ZkLayout} (h : IsTLayout L) (data : Vector K (L.dataLen tDataVars))
     (masks : Vector K (2 ^ (tDataVars + 2))) :
     toWords (tDataVars + 2) (tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)) =
-      ZkLayout.table data masks := by
+      L.table data masks := by
   rw [← h.table, toWords_toArray]
 
 end Membership.Zk.Compose

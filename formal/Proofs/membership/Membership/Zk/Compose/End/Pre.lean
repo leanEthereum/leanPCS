@@ -71,7 +71,6 @@ def RealClosePre : Prop :=
 theorem goodOf_cost {c : ZkChoice} {r : Nat}
     (h : ∀ proof, (c.distinguish proof).QueryCostAtMost Rpm.permutationCallCost r) (proof : Option Proof) :
     Common.QueryCostAtMost ((goodOf c).1.2.2 proof) envCost r := by
-  have _ : ZkLayout := wZkLayout
   unfold goodOf
   split
   · exact liftE_cost _ r (h proof)
@@ -80,7 +79,6 @@ theorem goodOf_cost {c : ZkChoice} {r : Nat}
 /-- **A pre-proof phase's budget** is its first phase's. -/
 theorem startBudget_pre {pre : PreDistinguisher} {N : Nat} (h : pre.CallsAtMost N) :
     StartBudget (startPre pre) (fun s ↦ s.1.2.2) N := fun proof ↦ by
-  have _ : ZkLayout := wZkLayout
   unfold startPre
   rw [map_eq_bind_pure_comp, bind_assoc]
   simp only [Function.comp_apply, pure_bind]
@@ -135,7 +133,6 @@ theorem idealPre_Pr (pre : PreDistinguisher) :
     ENNReal.ofReal (Rpm.Pr (Security.Membership.idealWorldPre simulator pre) (· = true)) =
       Pr{let b ← idealWith (startPre pre)}[b = true] := by
   classical
-  have _ : ZkLayout := wZkLayout
   rw [← Rpm.prEvent_toProbComp, idealWorldPre_toProbComp]
   have hO : OEq (idealPreGame pre)
       (embedE (startPre pre) >>= fun s ↦ fakeProof s.1.1 >>= fun proof ↦ embedE (s.1.2.2 proof)) := by
@@ -205,7 +202,6 @@ theorem realClose_of_pre (h : RealClosePre) : RealClose := by
     rfl
   have hstart : Subtype.val <$> startPre (pure ⟨statement, witness, distinguisher⟩) =
       pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
-    have _ : ZkLayout := wZkLayout
     simp [startPre, goodOf, hrel, hwf, liftE]
   rw [hreal, hstart] at hpre
   exact hpre
