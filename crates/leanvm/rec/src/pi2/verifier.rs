@@ -65,8 +65,8 @@ pub const NAME: &[u8] = b"leanvm-rec-pi2v10";
 /// circuit of rows of 16).
 pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v10-block";
 
-/// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, benchmark 2.a)
-/// and the block fold in rows of 32 (S32, benchmark 2.b).
+/// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
+/// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fold {
     /// The `2^r` fold values `a_k` (π2v10), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.

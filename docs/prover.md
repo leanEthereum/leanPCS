@@ -9,13 +9,13 @@ a toy circuit's; the pipeline asserts the Keccak-256 prints of π1's stream and 
 
 ## Measuring
 
-`bench.sh` reproduces the EIP draft's benchmarks: 1 (membership), 2.a and 2.b (leanVM at `XMSS=8` signatures, D8t
-and S32). It writes leanVM `9d50c92a3`'s trace once (patched by `dump_keccak/apply.sh`), builds unpinned, then runs
-the three provers `REPEAT` times interleaved and reports medians: the membership figure is
-`cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the index excluded), the leanVM
-figure the pipeline's total (`tests/pipeline.rs`, each run itself the median of 5 warm passes). Then the gas
-(`gas_report`, `real_end_to_end`) and the EIP's table, whose prover column is the median plus 0.1 s a PCS claim (the
-client's aggregation).
+`bench.sh` reproduces the EIP draft's benchmarks: membership, recursion Slow-Prover/Low-Gas and recursion
+Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32). It writes leanVM `9d50c92a3`'s trace once
+(patched by `dump_keccak/apply.sh`), builds unpinned, then runs the three provers `REPEAT` times interleaved and reports
+medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the
+index excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`, each run itself the median of 5 warm
+passes). Then the gas (`gas_report`, `real_end_to_end`) and the EIP's table, whose prover column is the median plus
+0.1 s a PCS claim (the client's aggregation).
 
 ```sh
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
@@ -68,11 +68,11 @@ Measurements: [`mobile/aggregate/README.md`](../mobile/aggregate/README.md); wha
 
 ## One process: the recursion and its aggregation (`mobile/e2e`)
 
-A warm proof has nothing to overlap: at 8 threads the pipeline keeps 7.5 of 8 cores busy, and the aggregation keeps
-them busy after its first 80 ms. A process that proves once also pays two setups that the benchmarks leave out. Each
-is mostly one thread's work: π2's per-circuit setup (the compiler, the witness plan, the setup commitment: about
-1.0–1.3 s at 2.b, 1.6–1.9 s at 2.a) and the aggregation guest's compilation (about 1.0–1.5 s). `mobile/e2e` runs
-π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
+A warm proof has nothing to overlap: at 8 threads the pipeline keeps 7.5 of 8 cores busy, and the aggregation keeps them
+busy after its first 80 ms. A process that proves once also pays two setups that the benchmarks leave out. Each is
+mostly one thread's work: π2's per-circuit setup (the compiler, the witness plan, the setup commitment: about 1.0–1.3 s
+at Fast-Prover/High-Gas, 1.6–1.9 s at Slow-Prover/Low-Gas) and the aggregation guest's compilation (about 1.0–1.5 s).
+`mobile/e2e` runs π1, π2 and the aggregation of the frame's openings in one process and overlaps the setups:
 
 - the guest compiles on its own thread from the start;
 - π1's proof runs while π2's setup is made (`Pipeline::new_proving`);
@@ -93,16 +93,16 @@ medians of 5 interleaved cold runs, a new process each):
 
 | | sequential | overlapped |
 |---|---:|---:|
-| 2.b, the Ryzen (2026-12-24) | 5.21 s | **3.72 s** (−29%) |
-| 2.a, the Ryzen (2026-12-24) | 6.89 s | **4.90 s** (−29%) |
-| 2.b, the Core Ultra (2026-12-23, before the aggregation's speedups) | 4.19 s | **2.81 s** (−33%) |
-| 2.a, the Core Ultra (2026-12-23, before the aggregation's speedups) | 5.51 s | **3.94 s** (−28%) |
+| Fast-Prover/High-Gas, the Ryzen (2026-12-24) | 5.21 s | **3.72 s** (−29%) |
+| Slow-Prover/Low-Gas, the Ryzen (2026-12-24) | 6.89 s | **4.90 s** (−29%) |
+| Fast-Prover/High-Gas, the Core Ultra (2026-12-23, before the aggregation's speedups) | 4.19 s | **2.81 s** (−33%) |
+| Slow-Prover/Low-Gas, the Core Ultra (2026-12-23, before the aggregation's speedups) | 5.51 s | **3.94 s** (−28%) |
 
-One process holds the pipeline's tables while it aggregates. Its peak is 4.9–5.1 GB with the full-memory
-aggregation. With the low-memory aggregation on the Core Ultra at 2.b, the peak is 2.09 GB sequential, 2.24–2.31 GB
-overlapped and 2.08 GB with `--once`. The gain shrinks with fewer cores: on the Core Ultra at 2.b with the low-memory
-aggregation it is −24% on 4 cores and −10% on 2. Shipping the per-circuit artifacts (π2's plan, adapted circuit and
-`σ`'s commitment; the compiled guest) would take π2's setup off the cold path. That is not done.
+One process holds the pipeline's tables while it aggregates. Its peak is 4.9–5.1 GB with the full-memory aggregation.
+With the low-memory aggregation on the Core Ultra at Fast-Prover/High-Gas, the peak is 2.09 GB sequential, 2.24–2.31 GB
+overlapped and 2.08 GB with `--once`. The gain shrinks with fewer cores: on the Core Ultra at Fast-Prover/High-Gas with
+the low-memory aggregation it is −24% on 4 cores and −10% on 2. Shipping the per-circuit artifacts (π2's plan, adapted
+circuit and `σ`'s commitment; the compiled guest) would take π2's setup off the cold path. That is not done.
 
 ## Checks of the fast paths
 
