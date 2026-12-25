@@ -29,8 +29,10 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   and membership's `h40` are calls of it. The relations (membership's Keccak-256 Merkle path, π1's `KvHolds`), π2's
   circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
-  game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership,
-  `Q + 2^61` for π1). The transcripts' Keccak-256 collisions, quadratic, cap the soundness bounds near `2^125` calls.
+  game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership's
+  completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^61` for π1).
+  The Keccak-256 collisions, quadratic, cap the soundness bounds near `2^125`–`2^128` calls: π1's and π2's
+  transcripts', and the frame's `h40`'s (membership's transcript is a SHAKE256-320 chain, its collisions at `2^-320`).
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
@@ -42,9 +44,9 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | the contract is the verifier; the games' verifier the deployed one, the deployed index commitment the games' honest one | `Membership.Contract.contractIsVerifier`, `modelIsDeployed` | exact: `Spec.Membership.contract` is `Spec.Evm.run` of the recorded graph `Data.graph`; the model at `Data.indexCommitment`, leanPCS's commitment with Keccak-f[1600] of the index's words (`MembershipIndexIsDeployed`) | `index` for the model (the bytecode: "Trusted") |
-| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 125.85 bits | none |
+| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·chainCount/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT ≈ 2^39.30`, `2^-152.70` a call), `g(6g+2)/2^320`, `g²/2^256` (the frame's `h40`), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 4g²/2^508`: 128.0 bits, the frame's `h40` the limit; 152.7 without it | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
-| completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
+| completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + (Q+2^85)/2^187 + 2^-112 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
@@ -377,28 +379,29 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 | `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopy_residues`), the merge by `Y³ ∉ K` (`merge_Y3`), the errors forced to zero by peeling under (P5z) (`errors_zero_of_peeled`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_round1_le5`, `card_round2_le5`, `card_conic_le`: `E1`, `D2`, `2 \|E\|`; the states, `card_state₂_le`, `card_state₄_le`), the half domain on a Cantor basis (`Params.ofCantor`) |
 | `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`, Keccak-256 bit by bit) |
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
-| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s three terms; off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
+| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's nine SHAKE256-320 calls, `PcsUse.ShakeChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s lists `86`, `58` by `decide +kernel`); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
-**`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^126` calls (above it `ksBound Q ≥ 1`):
+**`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^153` calls (above it `ksBound Q ≥ 1`):
 `frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` collision over `π`;
 `FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor reads at
-`W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `2^27` challenges each,
-the third challenge's split into the conic's `t` and the wiring's `r`, chosen from the words extracted at the roots
-absorbed before them: an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`).
+`W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `badAlpha = 3·2^24 + 4`
+values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's `r`, chosen from the
+words extracted at the roots absorbed before them, `listW = 2·86` and `listT = 2·58` candidates a root, each a
+separate factor: an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`).
 
 ## Membership v5e: completeness (`Proofs/membership`, `Membership.Completeness`)
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
-`completenessBound Q` (125.0 bits). Every call of the game is
+`completenessBound Q` (159.0 bits). Every call of the game is
 charged: the adversary's `Q` and `2^33` more (`Games.honestCalls_le`, about `2^32.4`): the setup's and the three
 commitments at leanPCS's count level by level (`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three
 openings' (`PcsUse.prove_cost'`, about `2^31` each, grinding included), the chain's and the frame check's
 (`Games.expG_cost`). The terms:
-the chain's degenerate challenges, each a fresh Keccak-256 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most
-`2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166` a call, with the
-transcript's state reuses, Keccak-256 collisions, capacity collisions and changed answers (`PcsUse.fresh_le`,
-`PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls before its commitment and between
+the chain's degenerate challenges, each a fresh SHAKE256-320 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at
+most `2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166.2` a call, with
+the transcript's 40-byte state reuses and repeated answers (`2^-319` a pair), capacity collisions and changed answers
+(`PcsUse.fresh_le`, `PcsUse.ShakeChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls before its commitment and between
 it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 
 | Module | What it proves |
@@ -412,7 +415,7 @@ it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 | `Completeness.Experiment`, `End` (on `PcsUse.Honest`) | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`PcsUse.Honest.bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `completeness_of_needs`, `completeness_holds` |
 | `Completeness.Staged` | the deployed prover in `ExceptT`, each stop named (`Fail`: a commitment, `T`'s data, the verifier's refusal, each opening), equal to the prover with its stops forgotten (`proveCellsWith_eq`); the experiment with its stop named (`expI`, `expT_eq_expI`) |
 | `Completeness.Costs`, `Games` (on `PcsUse.Opening`) | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`PcsUse.Opening.openingGame_le`); the honest run's calls (`proveAll_cost`, `honestCalls_le`); the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `Security.LeanPcs.completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
-| `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^33)/2^160 + (Q + 2^33)²/2^250` (`Pr_chain_le`) |
+| `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^33)/2^165 + (Q + 2^33)²/2^318` (`Pr_chain_le`) |
 | `Completeness.Bound` | the stops that never happen (`always_noStop`: a commitment of a valid shape, a statement in scope well-formed); `Needs` and `needs_holds`, the PCS layer's bound `needsBound` |
 
 **`Needs`**, on `expT`, for an adversary of at most `Q < 2^200` calls: a choice in scope with no proof made (a
