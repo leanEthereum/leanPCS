@@ -159,7 +159,7 @@ Definitions transcribed from the Rust in `Spec/`, games and end statements in `S
 package each, dependencies one way (Spec ← Security ← Proofs).
 
 **Provenance.** leanPCS's Lean (its specification in `Spec/{Field,Keccak,LeanIsa}.lean` and `Spec/{Verifier,Prover,
-Schemes}/`, `Security/{Probability,LeanPcs}.lean`, the proofs `Proofs/leanpcs` and `Proofs/fast`) is derived from
+LeanPcs}/`, `Security/{Rpm,LeanPcs}.lean`, the proofs `Proofs/leanpcs` and `Proofs/fast`) is derived from
 leanVM `3f48028f` (<https://github.com/leanEthereum/leanVM>, `formal/`; Copyright (c) 2026 leanEthereum, MIT OR
 Apache-2.0, [`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)), cut to what this repository's theorems
 and runners use; it is this repository's code, maintained here. The construction it proves is explained in
@@ -167,11 +167,11 @@ and runners use; it is this repository's code, maintained here. The construction
 
 | Directory | Lake package | Library | Contents |
 |---|---|---|---|
-| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover,Schemes}`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
+| `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: the fields (`Spec.Field`: `K`, `E`), Keccak, the ISA (`Spec.LeanIsa`), leanPCS's verifier and prover (`Spec/{Verifier,Prover}`, `Spec.LeanPcs`), `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
 | `Security/` | `security` | `Security` | the random-permutation model (`Security.Rpm`), leanPCS's statements (`Security.LeanPcs`), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}` |
 | `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
-| `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`); the axiom audit (`LeanPcs.AxiomAudit`) |
-| `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the fields (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
+| `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
+| `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
