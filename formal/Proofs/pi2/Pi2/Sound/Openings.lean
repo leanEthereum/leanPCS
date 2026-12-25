@@ -189,7 +189,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
     have hn : fold.name.length ≤ 26 := by cases fold <;> decide
     refine cost_mono (cost_bind_always (b := 13 * LeanPcs.Sound.Calls.blocks (Spec.Pi1.stateBytes + 384))
       (chain_cost _ (n := 135) (by
-        simp only [List.length_append, Instance.iv, PcsUse.length_chainState]; omega))
+        simp only [List.length_append, Instance.iv, PcsUse.length_chainState, Spec.Pi1.stateBytes]; omega))
       (Pi1.Sound.Link.always_chainStateWith_length _) fun seed hseed ↦ ?_) (by decide)
     rw [← Nat.add_zero (13 * _)]
     refine cost_bind (cost_mono (chainWith_cost _ seed hseed (segs_length 0 (blocks_le fold))) ?_)
