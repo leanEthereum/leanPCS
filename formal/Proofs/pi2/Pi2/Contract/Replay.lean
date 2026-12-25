@@ -244,7 +244,6 @@ def readPublicR (reads : List Read) (statement : List Nat) : RecM (List Nat × L
       let ((head, tail), p) ← nextRootR g
       return (acc.1 ++ [head, tail], acc.2.1, acc.2.2 ++ [p])
     | .scalar => do return (acc.1 ++ [← inputR g 24], acc.2)
-    | .narrow => do return (acc.1 ++ [← inputR g 20], acc.2)
     | .hash => do
       let (ws, p) ← hashWordsR g
       return (acc.1 ++ ws, acc.2.1 ++ [p], acc.2.2))

@@ -25,8 +25,9 @@ use leanvm_statement::transcript::{Checks, KeccakChannel, ROOT_BYTES, keccak_see
 use crate::claims::Commitment;
 use crate::verifier::{Reduced, Shape, Variant, reduce};
 
-/// The transcript's 16-byte name.
-pub const NAME: [u8; 16] = *b"leanVM-univar-v1";
+/// The transcript's 16-byte name, the seed's first bytes: its version is π1's Fiat–Shamir version (`v2`: the batch's
+/// challenges whole elements of `E`), so that a proof of one version is not one of another.
+pub const NAME: [u8; 16] = *b"leanVM-univar-v2";
 
 /// The setup commitment the contract's IV binds, a constant of the code (docs/pi1.md): `F`'s root and
 /// out-of-domain answer, from the program and the shape (`prover::setup::shape_roots`). [`SetupRoots::REFERENCE`]'s

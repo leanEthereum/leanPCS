@@ -39,7 +39,6 @@ theorem evalWith_values (env : Env) (g : Spec.Pi1.Graph) {values values' : Array
     simp only [Node.evalWith, h a (by simp [nodeArgs]), h b (by simp [nodeArgs])]
   | hash s f t => simp only [Node.evalWith, h s (by simp [nodeArgs])]
   | low s => simp only [Node.evalWith, h s (by simp [nodeArgs])]
-  | narrow s => simp only [Node.evalWith, h s (by simp [nodeArgs])]
   | wide s k => simp only [Node.evalWith, h s (by simp [nodeArgs])]
   | bits s sh wd => simp only [Node.evalWith, h s (by simp [nodeArgs])]
   | ringWeight k m =>

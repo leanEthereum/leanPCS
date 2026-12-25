@@ -1,4 +1,4 @@
--- New here: the verifier's reads of scalars and narrow draws on a written stream, in `Id`.
+-- New here: the verifier's reads of scalars and draws on a written stream, in `Id`.
 module
 
 public import Pi1.Complete.Sync
@@ -12,7 +12,7 @@ The verifier at the reader of a written stream (`Pi1.Complete.Sync`), its run in
 
 * `nextScalars` of `n` scalars reads the `n` scalars written next (`runC_nextScalars_R`), as `sendAll` wrote them
   (`sendAll_run`);
-* a narrow draw is the writer's (`runC_sampleNarrow_R`, `sampleNarrowW_run`).
+* a draw is the writer's (`runC_sample_R`, `sampleW_run_R`).
 -/
 
 @[expose] public section
@@ -76,21 +76,20 @@ theorem stream_sample (c : KeccakChannel) (g : KeccakState → KeccakState) :
   rw [sampleWith_eq]
   rfl
 
-/-- **A narrow draw of the reader** is the writer's, narrowed. -/
-theorem runC_sampleNarrow_R (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (rest : Bytes)
+/-- **A draw of the reader** is the writer's. -/
+theorem runC_sample_R (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (rest : Bytes)
     (Z : Array E) :
-    runC (Channel.sampleNarrow (S := E) (M := ChannelM Id)) (permOf g) (R c rest Z) =
-      pure (.ok (narrow (Id.run (c.sampleWith (permOf g))).1), R (Id.run (c.sampleWith (permOf g))).2 rest Z) := by
-  rw [runC_sampleNarrow]
+    runC (Channel.sample (S := E) (M := ChannelM Id)) (permOf g) (R c rest Z) =
+      pure (.ok (Id.run (c.sampleWith (permOf g))).1, R (Id.run (c.sampleWith (permOf g))).2 rest Z) := by
+  rw [runC_sample]
   simp only [R, absorbing_on h, sampleWith_eq]
   rfl
 
-/-- `sample_narrow()` of the writer. -/
-theorem sampleNarrowW_run (g : KeccakState → KeccakState) (c : KeccakChannel) :
-    (sampleNarrowW (permOf g)).run c =
-      pure (narrow (Id.run (c.sampleWith (permOf g))).1, (Id.run (c.sampleWith (permOf g))).2) := by
-  unfold sampleNarrowW
-  rw [StateT.run_map, sampleW_run]
+/-- `sample()` of the writer, in `Id`. -/
+theorem sampleW_run_R (g : KeccakState → KeccakState) (c : KeccakChannel) :
+    (sampleW (permOf g)).run c =
+      pure ((Id.run (c.sampleWith (permOf g))).1, (Id.run (c.sampleWith (permOf g))).2) := by
+  rw [sampleW_run]
   rfl
 
 end Pi1.Complete

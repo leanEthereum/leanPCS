@@ -17,7 +17,7 @@ use leanvm_statement::layout::{
 use leanvm_statement::multilinear::{eq_kernel, log2_ceil};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::{Scalar, enter};
-use leanvm_statement::transcript::{Channel, Draws, squares, sumcheck_pairs_drawn};
+use leanvm_statement::transcript::{Channel, Draws, squares, sumcheck_pairs};
 
 use crate::claims::{COMMITMENTS, Column, Combined, Commitment, Relations, Term, term};
 use crate::domain::{
@@ -378,7 +378,7 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
 /// from one Keccak-f ([`Channel::sample_wide`]): `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that
 /// absorbs `C1`'s commitment ([`bus_challenges`]); `t` and the ring switch's map's `f_0 … f_3` after `C2`'s
 /// ([`point_challenge`]); `ρ`, the batch's `λ` and `f_4`, `f_5` after the values at `t` ([`late_challenges`]). The
-/// batching sumcheck takes two variables a round with narrow challenges ([`sumcheck_pairs_drawn`]). 107 Keccak-f in
+/// batching sumcheck takes two variables a round ([`sumcheck_pairs`]). 107 Keccak-f in
 /// π1's transcript at the reference shape. It has no EVM contract of its own (`KECCAK256` gives no sponge rate):
 /// π2's circuit runs it.
 pub const KECCAK_REC4: Variant = Variant { skip: 3 };
@@ -905,7 +905,7 @@ fn weight_at<S: Scalar>(claim: &Combined<S>, layout: &StackLayout, r: &[S], base
 
 /// The batching sumcheck (docs/pi1.md): `Σ_k λ^k Σ_u W_k(u) C_k(u)` over the longest stack, the others zero-extended;
 /// at its end point `r`, the prover sends each `C_k(r)` and the verifier checks the sum with `W_k(r)`. `λ` was drawn
-/// with `ρ`; the rounds take two variables each, with narrow challenges (`docs/pi1.md`).
+/// with `ρ`; the rounds take two variables each (`docs/pi1.md`).
 pub fn batch<S: Scalar + PartialEq, C: Channel<S>>(
     channel: &mut C,
     combined: &[(Commitment, Combined<S>)],
@@ -921,7 +921,7 @@ pub fn batch<S: Scalar + PartialEq, C: Channel<S>>(
         target += scale * claim.value;
         scale *= lambda;
     }
-    let (r, _, last) = sumcheck_pairs_drawn(channel, target, 2, vars, true)?;
+    let (r, _, last) = sumcheck_pairs(channel, target, 2, vars)?;
     let values = channel.next_scalars(combined.len())?;
     let _weights = enter("claims: the batch's weights at its point (eq, selectors, twists)");
     let mut sum = S::zero();

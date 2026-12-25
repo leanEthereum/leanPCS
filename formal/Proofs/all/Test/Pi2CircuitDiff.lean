@@ -7,8 +7,8 @@ import Spec.Recursion
 
 Reads the vectors `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,lean_pad_counts}.rs` write
 (`LEAN_CIRCUIT_OUT`), runs the Lean transcription (`Spec.Pi2.Compile`) and prints its circuit as
-`tests/support/mod.rs`'s `circuit_text` prints the Rust's: the regions, blocks, ports, calls, hashed claims, narrow
-elements, `κ`, `σ` (by an FNV-1a hash and its Keccak-256) and the digest of `Spec.Pi2.adapt`'s circuit. Every line must
+`tests/support/mod.rs`'s `circuit_text` prints the Rust's: the regions, blocks, ports, calls, hashed claims, `κ`,
+`σ` (by an FNV-1a hash and its Keccak-256) and the digest of `Spec.Pi2.adapt`'s circuit. Every line must
 be equal.
 
 - `pi2-circuit-diff graph G C…`: π1's recording `G` (`<vector>.graph`) compiled at each circuit file's width.
@@ -76,8 +76,8 @@ def circuitText (c : Layout.Circuit) : List String :=
     [s!"blocks {c.blocks.length}"] ++ c.blocks.map (fun b ↦ s!"block {b.row} {b.logRows} {b.region}") ++
     [s!"ports {c.ports.length}"] ++ c.ports.map (fun p ↦ s!"port {p.position} {sourceText p.source}") ++
     [s!"calls {c.calls.length}"] ++ c.calls.map (fun w ↦ s!"call {w.length}{String.join (w.map callWordText)}") ++
-    [s!"hashed {c.hashed.length}{list c.hashed}", s!"narrow {c.narrow.length}{list c.narrow}",
-      s!"kappa {c.kappa.length}"] ++ c.kappa.map (fun (i, k) ↦ s!"k {i} {hexK k}") ++
+    [s!"hashed {c.hashed.length}{list c.hashed}", s!"kappa {c.kappa.length}"] ++
+      c.kappa.map (fun (i, k) ↦ s!"k {i} {hexK k}") ++
     [s!"sigma {c.sigma.size} {hexNat (fnv c.sigma).toNat}", s!"sigma_keccak {hexBytes (sigmaHashOf c.sigma)}",
       s!"digest {hexBytes (adapt c).digest}", "end"]
 
@@ -105,7 +105,6 @@ def parseNode (l : String) : Node :=
   | ["D"] => .seed
   | ["H", s, f, t] => .hash (nat s) (nat f) (nat t)
   | ["L", h] => .low (nat h)
-  | ["N", h] => .narrow (nat h)
   | ["V", h, k] => .wide (nat h) (nat k)
   | ["B", v, s, w] => .bits (nat v) (nat s) (nat w)
   | ["W", k, n] => .ringWeight (nat k) (nat n)

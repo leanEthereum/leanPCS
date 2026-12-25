@@ -249,8 +249,6 @@ pub enum Read {
     Root,
     /// A 24-byte element of `E`: one scalar.
     Scalar,
-    /// A narrow element (`c2 < 2^32`: π1's batch challenges) as its low 20 bytes (`Channel::next_narrow`): one scalar.
-    Narrow,
     /// A 40-byte hash in the stream (one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
     /// `spec::Source::ClaimHash`): its five big-endian 64-bit words (`Channel::next_integer(8)` each), five scalars.
     Hash,
@@ -270,7 +268,6 @@ impl Read {
             Read::Integer(b) => b as usize,
             Read::Root => leanvm_statement::transcript::ROOT_BYTES,
             Read::Scalar => 24,
-            Read::Narrow => 20,
             Read::Hash => leanvm_statement::transcript::PAYLOAD_BYTES,
         }
     }
@@ -563,7 +560,6 @@ impl Circuit {
                 Read::Integer(b) => (0, *b as u64),
                 Read::Root => (1, leanvm_statement::transcript::ROOT_BYTES as u64),
                 Read::Scalar => (2, 24),
-                Read::Narrow => (3, 20),
                 Read::Hash => (4, leanvm_statement::transcript::PAYLOAD_BYTES as u64),
             };
             put(&mut bytes, kind);

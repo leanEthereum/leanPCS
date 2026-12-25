@@ -82,7 +82,6 @@ theorem post_readPublic (reads : List Read) (acc : List E × List Bytes × List 
         let ((head, scalar), bytes) ← nextRoot (m := Id)
         return (scalars ++ [head, scalar], hashes, roots ++ [bytes])
       | .scalar => do return (scalars ++ [← nextScalar (m := Id)], hashes, roots)
-      | .narrow => do return (scalars ++ [← nextNarrow (m := Id)], hashes, roots)
       | .hash => do
         let b ← take (m := Id) 40
         return (scalars ++ (List.range 5).map (fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))), hashes ++ [b],

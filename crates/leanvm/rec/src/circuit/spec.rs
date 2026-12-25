@@ -296,9 +296,6 @@ pub struct Circuit {
     /// `docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
     /// the last dropped first.
     pub hashed: Vec<u32>,
-    /// The elements that are narrow challenges (`c2 < 2^32`, `transcript::narrow`), increasing: π2 reads them as 20
-    /// bytes (`pi2::circuit::Read::Narrow`).
-    pub narrow: Vec<u32>,
 }
 
 /// Why a witness is not accepted (the first failure found).
@@ -727,7 +724,6 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
             source: Source::Element(0),
         }],
         calls: vec![vec![CallWord::Const([7; 32]), CallWord::Element(0)]],
-        narrow: vec![],
         hashed: vec![],
     };
     let v = K(6) * K(6) + K(4);

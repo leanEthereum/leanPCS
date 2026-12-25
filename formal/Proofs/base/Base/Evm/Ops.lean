@@ -152,7 +152,7 @@ graph of thousands of nodes, most of a contract's evaluated check. `checkNodesAt
 /-- `isWord`, the node read in the index. -/
 def isWordAt (ix : Index) (k : Nat) : Bool :=
   match nodeAt ix k with
-  | some (.const _) | some (.add _ _) | some (.mul _ _) | some (.frob _) | some (.low _) | some (.narrow _)
+  | some (.const _) | some (.add _ _) | some (.mul _ _) | some (.frob _) | some (.low _)
   | some (.bits _ _ _) | some (.wide _ _) | some (.ringWeight _ _) => true
   | some (.calldata _ len) => decide (len ≤ 24)
   | _ => false
@@ -186,7 +186,7 @@ theorem wordClosed_of_at {ix : Index} {L : List Node} (hix : ix.Sound L) :
   | .frob a, h => isWord_of_at hix h
   | .bits a _ _, h => isWord_of_at hix h
   | .const _, _ | .calldata _ _, _ | .mul _ _, _ | .seed, _ | .hash _ _ _, _ | .absorb _ _, _ | .low _, _
-  | .narrow _, _ | .wide _ _, _ | .ringWeight _ _, _ => rfl
+  | .wide _ _, _ | .ringWeight _ _, _ => rfl
 
 theorem checkNodes_of_at {L : List Node} {kernels : Array (List Nat)}
     (h : checkNodesAt (Index.of L) L kernels = true) : checkNodes L kernels = true := by

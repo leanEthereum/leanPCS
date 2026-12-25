@@ -720,7 +720,6 @@ def expandBody (g : Pi1Record) (map : Array Nat) (node : Spec.Pi1.Node) : RM (Ar
       | .mul a b => symMul (m a) (m b)
       | .hash s f t => symNew (.hash (m s) f t)
       | .low h => symNew (.low (m h))
-      | .narrow h => symNew (.narrow (m h))
       | .wide h k => symNew (.wide (m h) k)
       | .bits v shift width => symBits (m v) shift width
       | .ringWeight k n =>
@@ -847,10 +846,6 @@ theorem expand_step (graph : Graph) (pi1 : Pi1Record) (hker : pi1.kernels = grap
     refine h.new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (h.2.2 s0 hs).1) ?_
     rw [hVi]; simp only [Node.evalWith]; rw [hval s0 hs]
   | low h' =>
-    have hh := hreads h' (by simp [nodeReads])
-    refine h.new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (h.2.2 h' hh).1) ?_
-    rw [hVi]; simp only [Node.evalWith]; rw [hval h' hh]
-  | narrow h' =>
     have hh := hreads h' (by simp [nodeReads])
     refine h.new _ (by simp only [operandsOf, List.mem_singleton, forall_eq]; exact (h.2.2 h' hh).1) ?_
     rw [hVi]; simp only [Node.evalWith]; rw [hval h' hh]

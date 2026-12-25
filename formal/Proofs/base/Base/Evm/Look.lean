@@ -64,7 +64,6 @@ def nodeKey0 : Node → Nat
   | .hash s f t => mix [6, s, f, t]
   | .absorb s xs => mix (7 :: s :: xs)
   | .low h => mix [8, h]
-  | .narrow h => mix [9, h]
   | .wide h k => mix [10, h, k]
   | .bits v s w => mix [11, v, s, w]
   | .ringWeight k n => mix [12, k, n]

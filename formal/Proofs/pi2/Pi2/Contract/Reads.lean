@@ -148,11 +148,10 @@ theorem Sim.readPublic {reads : List Read} (hreads : ∀ r ∈ reads, r = .hash)
     C.Sim (readPublicR C.ix reads st) (Spec.Pi2.readPublic (m := Id) reads ste) C.PubRel := by
   unfold readPublicR Spec.Pi2.readPublic
   refine Sim.foldlM C _ (fun acc r ↦ ?_) (fun r hr acc accE h ↦ ?_) _ _ ⟨hst, List.Forall₂.nil, rfl, rfl⟩
-  · rcases r with _ | _ | _ | _ | _
+  · rcases r with _ | _ | _ | _
     · exact RMono.bind (RMono.bind (Sim.take C _).1 fun _ ↦ RMono.lift _) fun _ ↦ RMono.pure _
     · exact RMono.bind (Sim.nextRoot C).1 fun _ ↦ RMono.pure _
     · exact RMono.bind (Sim.input C 24 (le_refl _)).1 fun _ ↦ RMono.pure _
-    · exact RMono.bind (Sim.input C 20 (by omega)).1 fun _ ↦ RMono.pure _
     · exact RMono.bind (Sim.hashWords C).1 fun _ ↦ RMono.pure _
   · obtain rfl := hreads r hr
     obtain ⟨s, hs, rs⟩ := accE

@@ -11,7 +11,7 @@ import PcsUse.Frame
 The stream's scalars and integers (a node at the cursor, its bytes the verifier's while they are in the stream; past
 its end the verifier stops and the recorder's cursor is past the end too), and the challenges: the transcript's step is
 a hash node of the state node and the bytes read since the last challenge, whose rate is Keccak-256's last state; a
-challenge is the rate's bytes `8..32` (`challengeOf` of the digest, the rate's first 32 bytes), a narrow one cut, a wide
+challenge is the rate's bytes `8..32` (`challengeOf` of the digest, the rate's first 32 bytes), a wide
 draw's `k`-th its bytes `8 + 24k ..`.
 -/
 
@@ -202,23 +202,14 @@ theorem runE_sample (c : KeccakChannel) :
         c.absorbing)) :=
   rfl
 
-theorem runE_sampleNarrow (c : KeccakChannel) :
-    runE env (Channel.sampleNarrow (S := E) (M := ChannelM Id)) c =
-      (.ok (narrow (challengeOf (Spec.keccak256With env.π c.absorbing))),
-        afterChallenge c (Spec.keccak256With env.π c.absorbing)) := rfl
-
 theorem runE_sampleWide (count : Nat) (c : KeccakChannel) :
     runE env (Channel.sampleWide (S := E) (M := ChannelM Id) count) c =
       (.ok ((List.range count).map (challengeAt (keccak256RateWith env.π c.absorbing))),
         afterChallenge c ((keccak256RateWith env.π c.absorbing).take 32)) := rfl
 
-/-- **A challenge**: the step, then a node of the hash's bytes `8..32` (cut when narrow). -/
-theorem sim_challenge (narrowed : Bool) :
-    SimAt env w (do
-        let h ← Record.step
-        Record.node (if narrowed then Node.narrow h else Node.low h))
-      (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id)
-        else Channel.sample (S := E) (M := ChannelM Id)) := by
+/-- **A challenge** (`sample`): the step, then a node of the hash's bytes `8..32`. -/
+theorem sim_sample :
+    SimAt env w (Channel.sample (S := Nat) (M := RecordM)) (Channel.sample (S := E) (M := ChannelM Id)) := by
   intro r hg _
   obtain ⟨h, r1, hstep, hg1, hle1, hfix1, hh, hv1⟩ := step_spec (env := env) hg
   let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
@@ -229,19 +220,18 @@ theorem sim_challenge (narrowed : Bool) :
     rw [show valueAt env r2 h = valueAt env r1 h by
       unfold valueAt; rw [vals_of_nodes (r := r1) (r' := r2) rfl rfl], hv1]
   obtain ⟨i, r3, hnode, hn3, hg3, hle3, hfix3, -, hv3⟩ :=
-    node_spec (env := env) (n := if narrowed then Node.narrow h else Node.low h) hg2
-      ⟨fun a ha ↦ by cases narrowed <;> simp only [nodeArgs, Bool.false_eq_true, ↓reduceIte,
-        List.mem_singleton] at ha <;> rw [ha] <;> exact hh, by cases narrowed <;> simp⟩
-  have hrun : runR (do
-      let h ← Record.step
-      Record.node (if narrowed then Node.narrow h else Node.low h)) r = (.ok i, r3) := by
-    rw [runR_bind, hstep]
+    node_spec (env := env) (n := Node.low h) hg2
+      ⟨fun a ha ↦ by simp only [nodeArgs, List.mem_singleton] at ha; rw [ha]; exact hh, by simp⟩
+  have hrun : runR (Channel.sample (S := Nat) (M := RecordM)) r = (.ok i, r3) := by
+    rw [show (Channel.sample (S := Nat) (M := RecordM)) = (do Record.node (.low (← Record.step))) from rfl,
+      runR_bind, hstep]
     exact hnode
-  have hval : valE env r3 i = if narrowed then narrow (challengeAt X 0) else challengeAt X 0 := by
+  have hval : valE env r3 i = challengeAt X 0 := by
     unfold valE
     rw [hv3]
-    cases narrowed <;> simp only [nodeVal, Node.evalWith, Bool.false_eq_true, ↓reduceIte] <;>
-      rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh] <;> rfl
+    simp only [nodeVal, Node.evalWith]
+    rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh]
+    rfl
   have hch : chanOf env r3 = afterChallenge (chanOf env r) (Spec.keccak256With env.π (chanOf env r).absorbing) := by
     rw [chanOf_fixed hg2 hle3 hfix3]
     exact chanOf_step hg hle1 hfix1 hv1
@@ -251,23 +241,7 @@ theorem sim_challenge (narrowed : Bool) :
   refine ⟨i, valE env r3 i, rfl, hg3, hle2.trans hle3, Nat.le_of_eq hcur.symm,
     by simp [hfix3.roots, hfix1.roots, r2], ⟨by rw [valOf_size hg3]; exact (Array.getElem?_eq_some_iff.mp hn3).1,
       valOf_v hg3 i⟩, trivial, Or.inr ?_⟩
-  rw [hch, hval]
-  cases narrowed
-  · simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [runE_sample, keccak256With_eq, Bytes.challengeOf_take]
-  · simp only [↓reduceIte]
-    rw [runE_sampleNarrow, keccak256With_eq, Bytes.challengeOf_take]
-
-/-- `sample` on the recorder simulates `sample` on `E`. -/
-theorem sim_sample :
-    SimAt env w (Channel.sample (S := Nat) (M := RecordM)) (Channel.sample (S := E) (M := ChannelM Id)) :=
-  sim_challenge (env := env) false
-
-/-- `sampleNarrow` on the recorder simulates `sampleNarrow` on `E`. -/
-theorem sim_sampleNarrow :
-    SimAt env w (Channel.sampleNarrow (S := Nat) (M := RecordM))
-      (Channel.sampleNarrow (S := E) (M := ChannelM Id)) :=
-  sim_challenge (env := env) true
+  rw [hch, hval, runE_sample, keccak256With_eq, Bytes.challengeOf_take]
 
 /-! ## A wide draw -/
 

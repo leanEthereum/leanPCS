@@ -2,7 +2,9 @@
 module
 
 public import Pi1.Ids.Build
-public import Pi1.Piop.Narrow4
+public import Pi1.Piop.Sound4b
+public import Pi1.Piop.Counts
+public import Pi1.Rounds.Batch3
 
 @[expose] public section
 

@@ -10,7 +10,7 @@ A chain program (`Pi1.Rounds.ChainProg`, `Pi1/Rounds/Prog.lean`: rounds of `Roun
 a tail and its zeros, the result, each a function of the transcript so far, `Pi1.Rounds.Done`) is run here on
 `Spec.Pi1.ChannelM m` (any monad `m`, any permutation). π1-rec4's stream says more than the rounds do: a round may
 start with 4-byte integers (the row counts) and read scalars before its root (`C2`'s slices), and a round draws its
-challenges one way (`sample`, `sampleNarrow`, or one `sampleWide`). That is the **layout** (`Layout`, by the round's
+challenges one way (`sample`, or one `sampleWide`). That is the **layout** (`Layout`, by the round's
 index); a round's message (`Pi1.Rounds.UMsg`) is its root's two scalars and all its values in the order read (the
 integers, as `eK` scalars, then the scalars).
 
@@ -28,18 +28,15 @@ namespace Pi1.Sound.Code
 
 open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds
 
-/-- **How a round draws its challenges**: one (`sample`), one narrow (`sampleNarrow`), or `n` from one hash's rate
-(`sampleWide n`). -/
+/-- **How a round draws its challenges**: one (`sample`), or `n` from one hash's rate (`sampleWide n`). -/
 inductive Draw where
   | plain
-  | narrow
   | wide (n : Nat)
   deriving DecidableEq, Repr, Inhabited
 
 /-- The challenges a draw gives. -/
 def Draw.count : Draw → Nat
   | .plain => 1
-  | .narrow => 1
   | .wide n => n
 
 /-- **A chain program's layout in the stream**, by round index: its 4-byte integers (read first), its scalars read
@@ -70,7 +67,6 @@ def requireZeros : List E → ChannelM m Unit
 /-- A draw's challenges. -/
 def Draw.run : Draw → ChannelM m (List E)
   | .plain => (fun x ↦ [x]) <$> Channel.sample (S := E) (M := ChannelM m)
-  | .narrow => (fun x ↦ [x]) <$> Channel.sampleNarrow (S := E) (M := ChannelM m)
   | .wide n => Channel.sampleWide (S := E) (M := ChannelM m) n
 
 /-- **Round `j`'s message**: its integers, its scalars before its root, the root, its other scalars. -/
@@ -121,13 +117,6 @@ theorem runC_drawPlain (π : KeccakState → m KeccakState) (c : KeccakChannel) 
     runC (Draw.plain.run (m := m)) π c =
       (fun s ↦ (.ok [challengeOf s], afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
   rw [Draw.run, runC_map, runC_sample, Functor.map_map]
-  rfl
-
-/-- A narrow draw returns one narrowed challenge from the hash of the absorbed bytes. -/
-theorem runC_drawNarrow (π : KeccakState → m KeccakState) (c : KeccakChannel) :
-    runC (Draw.narrow.run (m := m)) π c =
-      (fun s ↦ (.ok [narrow (challengeOf s)], afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
-  rw [Draw.run, runC_map, runC_sampleNarrow, Functor.map_map]
   rfl
 
 /-- A wide draw returns `n` challenges read off the hash's rate. -/

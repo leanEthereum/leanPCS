@@ -7,7 +7,7 @@
 //!   claim, and the Rust prover's stream, π2's claims and their openings (`pi2::prover::prove`, `open`). The Lean
 //!   runner reads the layout, adapts it, commits the setup, runs its prover on the same witness and compares the stream,
 //!   the claims and the openings byte for byte. Besides the example as it is (its one public element a scalar read), a
-//!   variant reads that element narrow (`Read::Narrow`) and declares one hashed claim (`Read::Hash`). The circuits are
+//!   variant declares one hashed claim (`Read::Hash`). The circuits are
 //!   of `2^10` and `2^11` positions (a commitment's words are whole lanes: `2^10` words at least).
 //! - `lean_pi2_prover_real` (`PI2_VECTOR`, default `keccak8_rec4`): π2's proof of a committed π1 proof in D8t's rows
 //!   (in S32's with `PI2_ROWS=32`, the block fold), as `tests/pi2_real.rs` makes it: the resolved claim, π1's public input and stream, the witness's, `W`'s and
@@ -63,7 +63,6 @@ fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInput
 fn vector(log_n: u8, variant: bool, out: &mut String) {
     let (mut c, w, mut public) = padded_example(log_n);
     if variant {
-        c.narrow = vec![0];
         c.hashed = vec![0];
         public.claim_hashes = vec![[0x5a; 40]];
     }
@@ -86,13 +85,12 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     writeln!(
         out,
         "VECTOR example {log_n}{}",
-        if variant { " narrow-frame" } else { "" }
+        if variant { " hashed-frame" } else { "" }
     )
     .unwrap();
     writeln!(out, "SHAPE {} {}", c.log_n, c.log_width).unwrap();
     let list = |xs: &[u32]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ");
     writeln!(out, "HASHED {}", list(&c.hashed)).unwrap();
-    writeln!(out, "NARROW {}", list(&c.narrow)).unwrap();
     for region in &c.regions {
         let roles: Vec<String> = region
             .roles
@@ -155,7 +153,6 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             Read::Integer(b) => format!("I{b}"),
             Read::Root => "R".to_string(),
             Read::Scalar => "S".to_string(),
-            Read::Narrow => "N".to_string(),
             Read::Hash => "H".to_string(),
         })
         .collect();
@@ -198,7 +195,7 @@ fn lean_pi2_prover_vectors() {
 }
 
 /// The public reads' bytes as the prover sends them (`prove`'s writer): an integer's `bytes` big-endian, a root's and a
-/// hash's 40 bytes, an element's 24 (`c2, c1, c0` big-endian), a narrow one's low 20.
+/// hash's 40 bytes, an element's 24 (`c2, c1, c0` big-endian).
 fn reads_bytes(reads: &[Read], values: &[PublicValue]) -> Vec<u8> {
     let element = |x: primitives::field::F192| -> Vec<u8> {
         [x.c2, x.c1, x.c0].iter().flat_map(|l| l.to_be_bytes()).collect()
@@ -209,7 +206,6 @@ fn reads_bytes(reads: &[Read], values: &[PublicValue]) -> Vec<u8> {
             (Read::Integer(bytes), PublicValue::Integer(x)) => out.extend(&x.to_be_bytes()[8 - bytes as usize..]),
             (Read::Root, PublicValue::Root(b)) => out.extend(b),
             (Read::Scalar, PublicValue::Scalar(x)) => out.extend(element(x)),
-            (Read::Narrow, PublicValue::Scalar(x)) => out.extend(&element(x)[4..]),
             (Read::Hash, PublicValue::Hash(b)) => out.extend(b),
             other => panic!("a public value of another kind than its read: {other:?}"),
         }

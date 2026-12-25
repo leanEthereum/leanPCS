@@ -20,7 +20,9 @@ crates/leanvm/statement/src/layout.rs):
 - a table's leaf identity is checked times Z_act(t), whose degree is the prover's row count (at most 2^r);
 - the heap's blocks are `heap.rs`'s, the unused blocks included, each an identity of degree < 2^r;
 - the bus's polynomial has degree 16 a tuple in (c, beta) (alpha = (c, c^2, c^4, c^8)), with every table full (the
-  counts are the prover's);
+  counts are the prover's); the leaves and the root multiply out to the two sides' products being equal, so a row
+  whose pull and push fingerprints both vanish is a root of their difference, inside that bound;
+- rho combines each commitment's relations (C1, C2, F) separately, one power of rho a relation;
 - Flock on the Keccak-f block (crates/leanvm/flock/src/keccak.rs, docs/pi1.md): log_n = 17 + h_SHA3, a univariate
   skip of 3, seven fixed zerocheck coordinates then the drawn ones (the squares of one), the lincheck's 11 rounds, the
   slices sent and the terminal computed from the block's structure (no matrix committed, no claim), the ring map in
@@ -29,7 +31,8 @@ crates/leanvm/statement/src/layout.rs):
   c from one query; t and the ring map's f_0 .. f_3 (after C2's commitment) from one; rho, lambda and f_4, f_5 from
   one. A query's error is then the sum of its challenges' errors, each over the lists of the latest commitment before
   it (the ring map's whole 6/|E| charged to both of its queries);
-- the batching sumcheck runs two variables a round (degree 8) with 160-bit challenges.
+- the batching sumcheck runs two variables a round (degree 8), its challenges whole elements of E, as every other
+  round's.
 
 The Fiat-Shamir composition: an adversary of Q permutation queries breaks pi1 with probability about
 Q (eps_open + max over rounds of the round's error times its lists), the openings charged once (`uni_bound128`). So
@@ -40,7 +43,6 @@ from fractions import Fraction
 import math
 
 LOGQ = 192  # |E| = 2^192
-NARROW = 160  # the batch's challenges: the hash's low 160 bits
 
 # leanVM 42422001's five tables and the Keccak VM's SHA3 (layout.rs): per flush, the degree in the columns of its pull
 # and push tuples (2 for an address fp*o or a product, 1 otherwise; `verifier::tuple_degree`); the counters; the
@@ -238,13 +240,13 @@ def rounds(a, l1, l2):
         (f"Flock: the lincheck's {LINCHECK_ROUNDS} rounds, degree 2", 2, LOGQ, LINCHECK_ROUNDS, l1),
         ("t and the ring map's f_0 … f_3, after C2: one Keccak-f", sum(a["ids"].values()) + RING_MAP, LOGQ, 1,
          l1 * l2),
-        (f"ρ (C1's {a['rel']['C1']} relations), λ (3 claims), the ring map's f_4, f_5: one Keccak-f",
-         a["rel"]["C1"] - 1 + 2 + RING_MAP, LOGQ, 1, l1 * l2),
+        (f"ρ ({' + '.join(str(n) for n in a['rel'].values())} relations), λ (3 claims), the ring map's f_4, f_5:"
+         " one Keccak-f", sum(n - 1 for n in a["rel"].values()) + 2 + RING_MAP, LOGQ, 1, l1 * l2),
     ]
     v = a["batch_vars"]
-    out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
+    out.append((f"batch: {v // 2} pairs, degree 8", 8, LOGQ, v // 2, l1 * l2))
     if v % 2:
-        out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
+        out.append(("batch: the plain round, degree 2", 2, LOGQ, 1, l1 * l2))
     return out
 
 

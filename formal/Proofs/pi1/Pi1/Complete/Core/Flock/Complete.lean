@@ -88,31 +88,30 @@ theorem linRounds_length : ∀ (count : Nat) (rs : List E) (u v : Array E) (c0 :
 /-! ## The verifier and the prover, in steps -/
 
 /-- `stepV` over any monad. -/
-def stepVm {m : Type → Type} [Monad m] (count : Nat) (narrowed : Bool) :
+def stepVm {m : Type → Type} [Monad m] (count : Nat) :
     Array E × E → Option E → ChannelM m (Array E × E) :=
   fun (point, claim) equality ↦ do
     let message ← sumcheckRoundPoly count claim equality
-    let challenge ← if narrowed then Channel.sampleNarrow else Channel.sample
+    let challenge ← Channel.sample
     pure (point.push challenge, ← polyEval message challenge)
 
-theorem stepVm_id (count : Nat) (narrowed : Bool) : stepVm (m := Id) count narrowed = stepV count narrowed := rfl
+theorem stepVm_id (count : Nat) : stepVm (m := Id) count = stepV count := rfl
 
-theorem sumcheckDrawn_eqm {m : Type → Type} [Monad m] (claim : E) (count : Nat) (eqs : List (Option E))
-    (narrowed : Bool) :
-    (sumcheckDrawn claim count eqs narrowed : ChannelM m (List E × E)) =
-      (do let (p, c) ← eqs.foldlM (stepVm count narrowed) (#[], claim); pure (p.toList, c)) := rfl
+theorem sumcheck_eqm {m : Type → Type} [Monad m] (claim : E) (count : Nat) (eqs : List (Option E)) :
+    (sumcheck claim count eqs : ChannelM m (List E × E)) =
+      (do let (p, c) ← eqs.foldlM (stepVm count) (#[], claim); pure (p.toList, c)) := rfl
 
 theorem verifyWalked_steps {m : Type → Type} [Monad m] [LawfulMonad m] (κ : Nat) (c' : E) :
     (verifyWalked (keccakR1csLogSize + κ) skip c' : ChannelM m (List E × List E)) = (do
       let coset ← nextScalars (S := E) (M := ChannelM m) 8
       let z ← Channel.sample (S := E) (M := ChannelM m)
-      let pr ← ((zcR (14 + κ) c').map some).foldlM (stepVm 3 false)
+      let pr ← ((zcR (14 + κ) c').map some).foldlM (stepVm 3)
         (#[], KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 z)
           (List.replicate 8 0 ++ coset))
       let vA ← Channel.nextScalar (S := E) (M := ChannelM m)
       let vB ← Channel.nextScalar (S := E) (M := ChannelM m)
       let alpha ← Channel.sample (S := E) (M := ChannelM m)
-      let lr ← (List.replicate (Keccak.logSize - packing) none).foldlM (stepVm 3 false)
+      let lr ← (List.replicate (Keccak.logSize - packing) none).foldlM (stepVm 3)
         (#[], vA + alpha * vB + Pi1.Sound.Code.powE alpha 2 * (pr.2 + vA * vB) + Pi1.Sound.Code.powE alpha 3)
       let slices ← nextScalars (S := E) (M := ChannelM m) 64
       Channel.requireZero (S := E) (M := ChannelM m)
@@ -126,11 +125,11 @@ theorem verifyWalked_steps {m : Type → Type} [Monad m] [LawfulMonad m] (κ : N
     congr 2
     simp only [keccakR1csLogSize, skip]
     omega
-  unfold verifyWalked zerocheck lagrangeInterpolate sumcheck
+  unfold verifyWalked zerocheck lagrangeInterpolate
   have hc : List.mapM (Channel.const (S := E) (M := ChannelM m)) Spec.Pi1.fixedChallenges =
       pure Spec.Pi1.fixedChallenges := Pi1.Flock.mapM_congr_pure _ id (fun _ ↦ rfl) _
   simp only [hc, Pi1.Sound.Code.squares_eq, Pi1.Flock.zero_eq, pure_bind, show (skip > 0) = True from by decide,
-    ite_true, Pi1.Flock.lagrangeWeights_eq, Pi1.Flock.dot_eq, sumcheckDrawn_eqm,
+    ite_true, Pi1.Flock.lagrangeWeights_eq, Pi1.Flock.dot_eq, sumcheck_eqm,
     Pi1.Sound.Code.pow_eq, Pi1.Flock.structuredTerminal_eq, Pi1.Flock.add_eq, Pi1.Flock.mul_eq,
     show 2 ^ skip = 8 from rfl, show 2 ^ (skip + 1) = 16 from rfl, show kBits = 64 from rfl, bind_assoc, hr]
   rfl

@@ -133,19 +133,12 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
         }
     }
     let (roots, elements) = public_counts(c);
-    let element_read = |e: usize| {
-        if c.narrow.contains(&(e as u32)) {
-            Read::Narrow
-        } else {
-            Read::Scalar
-        }
-    };
     // The hashed claims' hashes (in order), then the stream's roots and elements.
     let hashes = c.hashed.len();
     let reads = [
         vec![Read::Hash; hashes],
         vec![Read::Root; roots],
-        (0..elements).map(element_read).collect(),
+        vec![Read::Scalar; elements],
     ]
     .concat();
     let words = leanvm_statement::transcript::PAYLOAD_WORDS;

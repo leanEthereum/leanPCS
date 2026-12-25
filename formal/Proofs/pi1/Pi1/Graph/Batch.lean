@@ -398,10 +398,9 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
 /-! ## The batch -/
 
 /-- The sumcheck's point has its variables. -/
-theorem post_sumcheckDrawn (claim count : Nat) (equalities : List (Option Nat)) (narrowed : Bool) :
-    Post (sumcheckDrawn (M := RecordM) claim count equalities narrowed) fun res ↦
-      res.1.length = equalities.length := by
-  unfold sumcheckDrawn
+theorem post_sumcheck (claim count : Nat) (equalities : List (Option Nat)) :
+    Post (sumcheck (M := RecordM) claim count equalities) fun res ↦ res.1.length = equalities.length := by
+  unfold sumcheck
   refine Post.bind (Post.foldlM_count (fun acc : Array Nat × Nat ↦ acc.1.size) 1 (fun a x ↦ ?_) _ _)
     fun res hres ↦ ?_
   · obtain ⟨point, cl⟩ := a
@@ -410,9 +409,9 @@ theorem post_sumcheckDrawn (claim count : Nat) (equalities : List (Option Nat)) 
     apply Post.pure'
     simpa using hres
 
-theorem post_sumcheckPairsDrawn (claim degree vars : Nat) (narrowed : Bool) :
-    Post (sumcheckPairsDrawn (M := RecordM) claim degree vars narrowed) fun res ↦ res.1.length = vars := by
-  unfold sumcheckPairsDrawn
+theorem post_sumcheckPairs (claim degree vars : Nat) :
+    Post (sumcheckPairs (M := RecordM) claim degree vars) fun res ↦ res.1.length = vars := by
+  unfold sumcheckPairs
   refine Post.bind (Post.foldlM_count (fun acc : Array Nat × Array Nat × Nat ↦ acc.1.size) 2 (fun a x ↦ ?_) _ _)
     fun res hres ↦ ?_
   · obtain ⟨point, ch, cl⟩ := a
@@ -421,7 +420,7 @@ theorem post_sumcheckPairsDrawn (claim degree vars : Nat) (narrowed : Bool) :
     simp only [List.length_range, Array.size_empty, Nat.zero_add] at hres
     dsimp only
     split
-    · refine Post.bind (post_sumcheckDrawn _ _ _ _) fun q hq ↦ ?_
+    · refine Post.bind (post_sumcheck _ _ _) fun q hq ↦ ?_
       obtain ⟨last, cl'⟩ := q
       simp only [List.length_cons, List.length_nil] at hq
       apply Post.pure'
@@ -448,7 +447,7 @@ theorem sim_batch {w : Val} {combined : List (Commitment × Combined Nat)}
   sop
   sop
   sop
-  refine SimAt.bindPost (sim_sumcheckPairsDrawn (by srel) _ _ _) (post_sumcheckPairsDrawn _ _ _ _)
+  refine SimAt.bindPost (sim_sumcheckPairs (by srel) _ _) (post_sumcheckPairs _ _ _)
     fun w1 q q' hw1 hq hqlen ↦ ?_
   rel_up hw1
   obtain ⟨r, ch, last⟩ := q

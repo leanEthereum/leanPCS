@@ -31,7 +31,7 @@ bits, err = uni.bits, uni.err
 
 # MEASURED (tests/circuit.rs, keccak_rec4_*_d8t): π2v10's circuit in D8t's rows of 8, π1-rec4's three claims each
 # hashed with its tag (h40), positions used of 2^24.
-POSITIONS_D8T = {128: 16_025_416, 400: 16_289_000}
+POSITIONS_D8T = {128: 16_025_920, 400: 16_289_504}
 D8T = (24, 8)  # N = 2^24, rows of 8
 S32 = (23, 32)  # N = 2^23, rows of 32
 PORTS = 128  # a bound on the outside tags J (99 at 128 signatures, 102 at 400)
@@ -97,10 +97,10 @@ def main():
         ):
             lw, lq, rs = rounds(log_n, row, table)
             worst, pi2_bits = bound(rs)
-            rec = {x: recursion_bits(worst, pi1[x]["weakest"][1]) for x in (8, 128)}
+            rec = {x: recursion_bits(worst, pi1[x]["weakest"][1]) for x in (8, 128, 400)}
             print(f"  π2, {label} (N = 2^{log_n}, W at 2^{stack(1 << log_n)}, Q at 2^{stack(16 << log_n)}, lists"
                   f" {lw} · {lq}): {pi2_bits:.2f} bits (weakest {bits(worst):.2f}); the recursion {rec[8]:.2f} at 8"
-                  f" signatures, {rec[128]:.2f} at 128")
+                  f" signatures, {rec[128]:.2f} at 128, {rec[400]:.2f} at 400")
             for r_label, num, union in rs:
                 print(f"      {r_label:72s} {bits(err(num, LOGQ)):6.1f} {bits(err(num, LOGQ) * union):6.1f}")
 

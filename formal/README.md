@@ -66,8 +66,8 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^136 + (Q+2^61)/2^157 + (Q+2^41)²/2^250`: 136.0 bits; `2^-94.4` at `Q = 0`; `≥ 1` from `Q ≈ 2^125` | none (the deployed program in scope: `pi1Setups`, below) |
-| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 136.0 bits | none |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^250`: 144.0 bits; `2^-96.0` at `Q = 0`; `≥ 1` from `Q ≈ 2^125` | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 144.0 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: `2^-126` at `Q = 0`, `2^-96` at `2^64` | none |
 | the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q`: 148.19 bits in D8t, 148.61 in S32 (the weakest round alone: 148.20, 148.62), at least `2^-96` at every `Q`; **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
 | the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (`2^-125` at `Q = 0`, `2^-96` at `2^64`), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
@@ -86,14 +86,14 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `pi2Bound` (proved) plus the probabilities that two adversaries built explicitly from the given one (with π2's
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
   collision at Keccak-f[1600]. Both are at a fixed function: no theorem bounds them. The random-permutation analogue
-  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 136.0 bits), but using it is not a theorem.
+  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 144.0 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
   only, while `pi1Adversary` gets both setups and the setups' calls (π2's commitment would have to be recomputed, at
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
-  these, the recursion is at about 136 bits in the Lean's terms
-  (`params/` gives 137.63 bits at 8 signatures from π1's weakest round; `Security.Pi1.ksBound` charges the rounds
-  summed).
+  these, the recursion is at about 144 bits in the Lean's terms
+  (`params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after `C2`, with the identities' exact
+  degrees; `Security.Pi1.ksBound` charges the rounds summed, at the identities' degree bound `2^31`).
 - **The recursion's completeness** leaves `Pr[pi1Fails]` free: π1's honest run at Keccak-f[1600] failing, which also
   counts π1's prover making no proof (π1's own `Completeness` bounds that in the random-permutation model only).
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment
@@ -507,7 +507,7 @@ most `ksBound Q`. Its parts:
 | `Pi1.Ids.Bus.*`, `Pi1.Ids.Polys.Main` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
 | `Pi1.Ids.Eval.*` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
 | `Pi1.Ids.Functionals.*` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |
-| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees (`degTotal ≤ 2^31`), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 3 · 2^950` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`): `3 · 2^-138 ≈ 2^-136.4` a call at both shapes, `ksBound`'s `2^-136`; the assembly (`knowledgeSoundness_of_ids`) |
+| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees (`degTotal ≤ 2^31`), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 2^944` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`): `2^-144` a call at both shapes, `C2`'s round (`t`) dominant, `ksBound`'s `2^-144`; the assembly (`knowledgeSoundness_of_ids`) |
 
 The identities' degrees bound is evaluated by the kernel at the reference shape in about 6 minutes
 (`degTotal_reference`).

@@ -170,11 +170,6 @@ theorem natC_sample :
         (Channel.sample (S := E) (M := ChannelM n)) := fun c ↦ by
   simp only [runC_sample, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
 
-theorem natC_sampleNarrow :
-    NatC (n := n) @φ π (Channel.sampleNarrow (S := E) (M := ChannelM m))
-        (Channel.sampleNarrow (S := E) (M := ChannelM n)) :=
-  fun c ↦ by simp only [runC_sampleNarrow, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
-
 /-- `sampleWide` commutes with `φ`. -/
 theorem natC_sampleWide (count : Nat) :
     NatC (n := n) @φ π (Channel.sampleWide (S := E) (M := ChannelM m) count)
@@ -182,22 +177,20 @@ theorem natC_sampleWide (count : Nat) :
   simp only [runC_sampleWide, map_natural φ hpure hbind, keccak256RateWith_natural φ hpure hbind]
 
 /-- `sumcheckRound` commutes with `φ`. -/
-theorem natC_sumcheckRound (count : Nat) (narrowed : Bool) :
-    NatC (n := n) @φ π (sumcheckRound (m := m) count narrowed) (sumcheckRound (m := n) count narrowed) := by
+theorem natC_sumcheckRound (count : Nat) :
+    NatC (n := n) @φ π (sumcheckRound (m := m) count) (sumcheckRound (m := n) count) := by
   unfold sumcheckRound
   refine natC_bind @φ hpure hbind π (natC_nextScalars @φ hpure hbind π _) fun _ ↦ ?_
-  cases narrowed <;> simp only [Bool.false_eq_true, ↓reduceIte]
-  · exact natC_bind @φ hpure hbind π (natC_sample @φ hpure hbind π) fun _ ↦ natC_pure @φ hpure hbind π _
-  · exact natC_bind @φ hpure hbind π (natC_sampleNarrow @φ hpure hbind π) fun _ ↦ natC_pure @φ hpure hbind π _
+  exact natC_bind @φ hpure hbind π (natC_sample @φ hpure hbind π) fun _ ↦ natC_pure @φ hpure hbind π _
 
 theorem natC_batchRoundsRead (vars : Nat) :
     NatC (n := n) @φ π (batchRoundsRead (m := m) vars) (batchRoundsRead (m := n) vars) := by
   unfold batchRoundsRead pairRound
   refine natC_bind @φ hpure hbind π (natC_mapM @φ hpure hbind π _ _ (fun _ ↦ natC_bind @φ hpure hbind π
-    (natC_nextScalars @φ hpure hbind π _) fun _ ↦ natC_bind @φ hpure hbind π (natC_sampleNarrow @φ hpure hbind π)
+    (natC_nextScalars @φ hpure hbind π _) fun _ ↦ natC_bind @φ hpure hbind π (natC_sample @φ hpure hbind π)
       fun _ ↦ natC_pure @φ hpure hbind π _) _) fun _ ↦ ?_
   split
-  · exact natC_bind @φ hpure hbind π (natC_map @φ hpure hbind π _ (natC_sumcheckRound @φ hpure hbind π _ _))
+  · exact natC_bind @φ hpure hbind π (natC_map @φ hpure hbind π _ (natC_sumcheckRound @φ hpure hbind π _))
       fun _ ↦ natC_pure @φ hpure hbind π _
   · exact natC_bind @φ hpure hbind π (natC_pure @φ hpure hbind π _) fun _ ↦ natC_pure @φ hpure hbind π _
 
@@ -223,9 +216,8 @@ macro "natc_step" : tactic => `(tactic| first
   | with_reducible exact natC_nextScalars @φ hpure hbind π _
   | with_reducible exact natC_requireZero @φ hpure hbind π _
   | with_reducible exact natC_sample @φ hpure hbind π
-  | with_reducible exact natC_sampleNarrow @φ hpure hbind π
   | with_reducible exact natC_sampleWide @φ hpure hbind π _
-  | with_reducible exact natC_sumcheckRound @φ hpure hbind π _ _
+  | with_reducible exact natC_sumcheckRound @φ hpure hbind π _
   | with_reducible exact natC_batchRoundsRead @φ hpure hbind π _
   | with_reducible exact natC_reject @φ hpure hbind π _
   | with_reducible exact natC_throw @φ hpure hbind π _

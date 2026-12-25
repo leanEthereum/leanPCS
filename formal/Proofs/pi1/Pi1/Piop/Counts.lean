@@ -3,7 +3,6 @@ module
 
 public import Pi1.Piop.Adapt
 public import Pi1.Sound.Chain.Sound
-public import Pi1.Rounds.Narrow
 
 @[expose] public section
 
@@ -11,13 +10,9 @@ public import Pi1.Rounds.Narrow
 # A round's error as the chain's count
 
 The chain theorem (`Pi1.Sound.Chain.Pr_lostWon_le`) counts, for each round `j`, the rate answers whose challenges turn
-the round from lost to won. For a round of a round-by-round PIOP whose error is at most `X / |E|`:
-
-* **`ncard_turn_le`**: its challenges a wide draw of `n ≤ 5` (a plain draw: `n = 1`) read off the rate
-  (`Rate.chalsOf n`), at most `X · 2^896` answers (`ncard_turn_le_of_sound`: `X / |E| = X |E|^(n−1) / |E|^n`);
-* **`ncard_narrow_turn_le`**: its one challenge narrowed (`narrowE` of the rate's first), at most `X · 2^896` answers
-  when its state after the challenge reads it only narrowed (`post s p m [narrowE x] ↔ post s p m [x]`), as the
-  batch's does (`BatchState3 … narrowE`).
+the round from lost to won. For a round of a round-by-round PIOP whose error is at most `X / |E|`, its challenges a
+wide draw of `n ≤ 5` (a plain draw: `n = 1`) read off the rate (`Rate.chalsOf n`), at most `X · 2^896` answers
+(**`ncard_turn_le`**; `ncard_turn_le_of_sound`: `X / |E| = X |E|^(n−1) / |E|^n`).
 -/
 
 namespace Pi1.Piop
@@ -53,31 +48,6 @@ theorem ncard_turn_le (R : RbrPiop rounds St M) {j n X : ℕ} (hj : j < rounds.l
   rw [hn, div_card_eq X n (by omega)] at h
   exact (Pi1.Sound.Chain.ncard_turn_le_of_sound hn5 (fun c ↦ ¬ R.pre s p mm ∧ R.post s p mm c) h).trans
     (le_of_eq (pow_896 (by omega) hn5 X))
-
-theorem chalsOf_one (a : RateAns) : chalsOf 1 a = [(chalsOf 1 a).headD 0] := rfl
-
-/-- **A narrow round's count**: its one challenge the narrow cut of the rate's first, read only narrowed. -/
-theorem ncard_narrow_turn_le (R : RbrPiop rounds St M) {j X : ℕ} (hj : j < rounds.length)
-    (hn : (rounds.getD j ⟨false, 0, 0⟩).ns = 0)
-    (herr : R.err j ≤ (X : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)) (s : St) (p : Op M) (mm : Option M × List E)
-    (hp : p.length = j) (hnar : ∀ x, R.post s p mm [Pi1.Rounds.narrowE x] ↔ R.post s p mm [x]) :
-    {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [Pi1.Rounds.narrowE ((chalsOf 1 a).headD 0)]}.ncard ≤
-      X * 2 ^ 896 := by
-  have he : {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [Pi1.Rounds.narrowE ((chalsOf 1 a).headD 0)]} =
-      {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (chalsOf 1 a)} := by
-    ext a
-    simp only [Set.mem_ofPred_eq]
-    rw [hnar, ← chalsOf_one]
-  rw [he]
-  exact ncard_turn_le R hj (by rw [hn]) (by norm_num) herr s p mm hp
-
-/-- **A narrow cut twice is one.** -/
-theorem narrowE_narrowE (x : E) : Pi1.Rounds.narrowE (Pi1.Rounds.narrowE x) = Pi1.Rounds.narrowE x := by
-  show KeccakVmProofs.UniStatement.eNew ((Pi1.Rounds.narrowE x).limb 0).lane ((Pi1.Rounds.narrowE x).limb 1).lane
-    (((Pi1.Rounds.narrowE x).limb 2).lane &&& 0xFFFFFFFF) = Pi1.Rounds.narrowE x
-  rw [Pi1.Rounds.narrowE_limb0, Pi1.Rounds.narrowE_limb1, Pi1.Rounds.narrowE_limb2, Pi1.Rounds.K_lane_ofLane,
-    UInt64.and_assoc, UInt64.and_self]
-  rfl
 
 end Pi1.Piop
 

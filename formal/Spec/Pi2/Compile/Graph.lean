@@ -168,7 +168,6 @@ def expand (g : Pi1Record) : Array Node × Array Nat :=
       | .mul a b => symMul (m a) (m b)
       | .hash s f t => symNew (.hash (m s) f t)
       | .low h => symNew (.low (m h))
-      | .narrow h => symNew (.narrow (m h))
       | .wide h k => symNew (.wide (m h) k)
       | .bits v shift width => symBits (m v) shift width
       | .ringWeight k n =>
@@ -182,7 +181,7 @@ def expand (g : Pi1Record) : Array Node × Array Nat :=
 def operands : Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .hash s _ _ => [s]
-  | .low h | .narrow h | .wide h _ | .bits h _ _ => [h]
+  | .low h | .wide h _ | .bits h _ _ => [h]
   | _ => []
 
 /-- The nodes `outputs` read, through their operands (`compile::live`): a depth-first search, each step popping one

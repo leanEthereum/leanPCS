@@ -338,7 +338,7 @@ impl Stack {
 pub fn iv(pi1_iv: &[u8; 32], circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> [u8; 32] {
     primitives::hash::hash(
         &[
-            b"leanvm-rec-iv-v4".as_slice(),
+            b"leanvm-rec-iv-v5".as_slice(),
             pi1_iv,
             setup_root,
             &pcs_claim::element_bytes(setup_ood),
@@ -1339,7 +1339,6 @@ fn prove_inner(
             (Read::Integer(bytes), PublicValue::Integer(x)) => writer.send_integer(x, bytes as usize),
             (Read::Root, PublicValue::Root(bytes)) => writer.send_root(&bytes),
             (Read::Scalar, PublicValue::Scalar(x)) => writer.send(E::from(x)),
-            (Read::Narrow, PublicValue::Scalar(x)) => writer.send_narrow(E::from(x)),
             (Read::Hash, PublicValue::Hash(bytes)) => {
                 for word in bytes.chunks(8) {
                     writer.send_integer(u64::from_be_bytes(word.try_into().expect("8 bytes")), 8);

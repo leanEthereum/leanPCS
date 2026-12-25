@@ -33,8 +33,6 @@ pub enum Node {
     Hash(u32, u32, u32),
     /// The low 192 bits of a state: a challenge.
     Low(u32),
-    /// A hash's low 160 bits: a narrow challenge (`transcript::Channel::sample_narrow`).
-    Narrow(u32),
     /// Challenge `k` (`1 ≤ k < transcript::WIDE_MAX`) of the wide draw whose hash is the state `.0`
     /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `8 + 24k .. 32 + 24k`; challenge 0 is
     /// [`Node::Low`]). π1-rec4's; no EVM code computes it (π1-rec4 runs in π2's circuit).
@@ -236,13 +234,6 @@ impl Channel<Sym> for Recorder {
         Sym::new(Node::Low(self.state.0))
     }
 
-    fn sample_narrow(&mut self) -> Sym {
-        let _phase = crate::scalar::enter(TRANSCRIPT);
-        self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
-        self.absorbed = self.cursor;
-        Sym::new(Node::Narrow(self.state.0))
-    }
-
     fn sample_wide(&mut self, count: usize) -> Vec<Sym> {
         assert!((1..=crate::transcript::WIDE_MAX).contains(&count));
         let _phase = crate::scalar::enter(TRANSCRIPT);
@@ -266,10 +257,5 @@ impl Channel<Sym> for Recorder {
     fn next_integer(&mut self, bytes: usize) -> Result<Sym, VerifierError> {
         assert!((1..=8).contains(&bytes));
         Ok(self.input(bytes as u8))
-    }
-
-    /// A 20-byte read: the contract's `CALLDATALOAD` shifted right by 96, the element with `c2 < 2^32`.
-    fn next_narrow(&mut self) -> Result<Sym, VerifierError> {
-        Ok(self.input(20))
     }
 }

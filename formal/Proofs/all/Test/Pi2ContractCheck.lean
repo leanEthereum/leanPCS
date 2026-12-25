@@ -53,7 +53,6 @@ def pRead : Read → String
   | .integer b => s!".integer {b}"
   | .root => ".root"
   | .scalar => ".scalar"
-  | .narrow => ".narrow"
   | .hash => ".hash"
 
 def pPair (p : SpecPair) : String := s!"⟨{p.logRows}, {pK p.z}⟩"

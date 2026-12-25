@@ -83,25 +83,25 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
     (verifyWalked (keccakR1csLogSize + κ) skip c' : ChannelM m (List E × List E)) = (do
       let coset ← nextScalars (S := E) (M := ChannelM m) 8
       let z ← Channel.sample (S := E) (M := ChannelM m)
-      let zc ← (List.range (14 + κ)).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+      let zc ← (List.range (14 + κ)).mapM fun _ ↦ sumcheckRound (m := m) 3
       let vab ← nextScalars (S := E) (M := ChannelM m) 2
       let alpha ← Channel.sample (S := E) (M := ChannelM m)
-      let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3 false
+      let lc ← (List.range 11).mapM fun _ ↦ sumcheckRound (m := m) 3
       let slices ← nextScalars (S := E) (M := ChannelM m) 64
       Channel.requireZero (S := E) (M := ChannelM m) (flockTermE κ c' coset z zc vab alpha lc slices)
       pure (flockOutE κ c' coset z zc vab alpha lc, slices)) := by
-  unfold verifyWalked zerocheck lagrangeInterpolate sumcheck
+  unfold verifyWalked zerocheck lagrangeInterpolate
   have hc : List.mapM (Channel.const (S := E) (M := ChannelM m)) Spec.Pi1.fixedChallenges =
       pure Spec.Pi1.fixedChallenges := mapM_congr_pure _ id (fun _ ↦ rfl) _
   have hl : (List.map some (Spec.Pi1.fixedChallenges ++
       squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges))).length = 14 + κ := by
     simp [length_squaresE, Spec.Pi1.fixedChallenges, keccakR1csLogSize, skip, nFixedChallenges]; omega
   simp only [hc, squares_eq, zero_eq, pure_bind, show (skip > 0) = True from by decide, ite_true,
-    lagrangeWeights_eq, dot_eq, sumcheckDrawn_eq 3 (by norm_num), pow_eq, structuredTerminal_eq, add_eq, mul_eq,
+    lagrangeWeights_eq, dot_eq, sumcheck_eq 3 (by norm_num), pow_eq, structuredTerminal_eq, add_eq, mul_eq,
     show 2 ^ skip = 8 from rfl, show 2 ^ (skip + 1) = 16 from rfl, show kBits = 64 from rfl]
   rw [mapM_const_range (List.map some (Spec.Pi1.fixedChallenges ++
-      squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges))) (sumcheckRound 3 false), hl,
-    mapM_const_range (List.replicate lincheckRounds (none : Option E)) (sumcheckRound 3 false),
+      squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges))) (sumcheckRound 3), hl,
+    mapM_const_range (List.replicate lincheckRounds (none : Option E)) (sumcheckRound 3),
     List.length_replicate, show lincheckRounds = 11 from rfl]
   rw [nextScalars_two]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]

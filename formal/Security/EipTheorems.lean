@@ -48,7 +48,7 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (136 bits; `2^-94.4` at `Q = 0`). -/
+  `Pi1.ksBound Q` (144 bits; `2^-96.0` at `Q = 0`). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
   merge hazard's `Pi1.hazardBound Q`. -/

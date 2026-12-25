@@ -38,8 +38,6 @@ inductive Node where
   | hash (state «from» to : Nat)
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
-  /-- A state's low 160 bits: a narrow challenge. -/
-  | narrow (h : Nat)
   /-- Challenge `k ≥ 1` of the wide draw whose hash is `h`. -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of an integer `v`. -/
@@ -152,7 +150,6 @@ instance : Channel Nat RecordM where
     pure (← Record.input 16, ← Record.input 24)
   nextInteger bytes := Record.input bytes
   sample := do Record.node (.low (← Record.step))
-  sampleNarrow := do Record.node (.narrow (← Record.step))
   sampleWide count := do
     let h ← Record.step
     pure ((← Record.node (.low h)) :: (← (List.range' 1 (count - 1)).mapM fun k ↦ Record.node (.wide h k)))
@@ -227,7 +224,6 @@ def Node.evalWith (g : Graph) (iv publicInput stream : Bytes) (values : Array Va
   | .hash st f t => do
     pure (.rate (← keccak256RateWith π (values[st]!.bytes.take 32 ++ (stream.drop f).take (t - f))))
   | .low h => pure (.elem (challengeAt values[h]!.bytes 0))
-  | .narrow h => pure (.elem (Spec.Pi1.narrow (challengeAt values[h]!.bytes 0)))
   | .wide h k => pure (.elem (challengeAt values[h]!.bytes k))
   | .bits v shift width => pure (.elem (eBits values[v]!.toE shift width))
   | .ringWeight kernel n =>

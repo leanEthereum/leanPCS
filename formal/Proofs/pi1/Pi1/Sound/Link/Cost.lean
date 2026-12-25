@@ -119,7 +119,6 @@ theorem calls_draw (d : Draw) (c : KeccakChannel) :
     Calls (runC (d.run (m := Rpm.Comp)) Rpm.queryPermutation c) (LeanPcs.Sound.Calls.blocks c.absorbing.length) := by
   cases d with
   | plain => rw [runC_drawPlain]; exact (calls_map_iff _ _ _).mpr (keccak256With_calls _)
-  | narrow => rw [runC_drawNarrow]; exact (calls_map_iff _ _ _).mpr (keccak256With_calls _)
   | wide n => rw [runC_drawWide]; exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls _)
 
 /-- **What a successful run did**, without its calls. -/

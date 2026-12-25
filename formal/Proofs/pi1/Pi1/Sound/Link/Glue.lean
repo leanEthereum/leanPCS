@@ -10,7 +10,6 @@ public import Pi1.Bytes
 The facts an instance of `Parts.link` reads off its hypotheses:
 
 * `doneFits_of`: a transcript read off whole chunks with drawn challenges fits the rounds (`DoneFits`);
-* `narrow_of`: a narrow round's challenges are one narrowed challenge;
 * `claimExtracted_claimOf`: an extracted claim of `Spec.Pi1.claimOf` holds of the words leanPCS's extractor reads under
   the root and answer it names.
 -/
@@ -66,12 +65,6 @@ theorem doneFits_of (L : Layout) (rounds : List RoundSpec) (hfit : L.Fits rounds
   rw [hg] at h1
   refine ⟨h1 ▸ parseRound_fits L k _ (hfit k hk').1 _, ?_⟩
   rw [h2, length_drawChals', (hfit k hk').2]
-
-/-- **A narrow round's challenges** are one narrowed challenge. -/
-theorem narrow_of {c : List E} {d : Draw} (hd : d = .narrow) {a : RateAns} (h : c = drawChals d a) :
-    ∃ z, c = [Pi1.Rounds.narrowE z] := by
-  subst hd h
-  exact ⟨_, rfl⟩
 
 /-- **An extracted claim of `claimOf`** holds of the words leanPCS's extractor reads under the root and answer it
 names, at a valid shape. -/

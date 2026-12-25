@@ -1,13 +1,12 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from
--- `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`, `NARROW_BITS`, `narrow`,
--- `Channel::sample_narrow`, `cantor_beta1`, `pair_point`) and `crates/leanvm/univariate/src/verifier.rs` (`batch`'s
--- rounds).
+-- `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`, `cantor_beta1`, `pair_point`) and
+-- `crates/leanvm/univariate/src/verifier.rs` (`batch`'s rounds).
 module
 
 public import KeccakVmProofs.UniStatement.Basic
 
 /-!
-# π1's Fiat–Shamir shapes: the narrow challenges, the squares, the pairs' points
+# π1's Fiat–Shamir shapes: the squares, the pairs' points
 
 The pure functions of π1's transcript the round-by-round argument reads.
 -/
@@ -17,9 +16,6 @@ The pure functions of π1's transcript the round-by-round argument reads.
 namespace Pi1.Rounds
 
 open Spec.Field KeccakVmProofs.UniStatement
-
-/-- **`narrow(x)`**: the narrow challenge of a hash's challenge, its limb 2 cut to 32 bits. -/
-def narrowE (x : E) : E := eNew (x.limb 0).lane (x.limb 1).lane ((x.limb 2).lane &&& 0xFFFFFFFF)
 
 /-- **`squares(first, count)`**: `first, first², first⁴, …`, `count` terms, each the square of the one before. -/
 def squares : E → ℕ → List E

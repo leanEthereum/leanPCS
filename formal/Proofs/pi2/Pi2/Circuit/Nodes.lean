@@ -302,40 +302,6 @@ theorem challenge_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array 
     show 24 * k + 24 - 8 * 0 = 8 + 24 * k + 16 by omega, show 24 * k + 24 - 8 * 1 = 8 + 24 * k + 8 by omega,
     show 24 * k + 24 - 8 * 2 = 8 + 24 * k by omega]
 
-theorem mask32_bit (j : Nat) : (0xFFFFFFFF : UInt64).toBitVec.getLsbD j = decide (j < 32) := by
-  rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 from rfl,
-    Nat.testBit_two_pow_sub_one]
-
-/-- **A narrow challenge's limbs hold it**: its top limb the digest's bytes `12 .. 16`. -/
-theorem narrow_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat} {bytes : Spec.Bytes}
-    (hL : L.size = 3) (hlen : 32 ≤ bytes.length)
-    (hbits : ∀ p < 256, F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
-    (h0 : packBytes c F (L.getD 0 0) bits 24 8 = true) (h1 : packBytes c F (L.getD 1 0) bits 16 8 = true)
-    (h2 : packBytes c F (L.getD 2 0) bits 12 4 = true) :
-    ElemOk (F.val c w) L (narrow (challengeAt bytes 0)) := by
-  have v0 := packBytes_val hok hw h0 (by omega) fun p _ hp ↦ hbits p (by omega)
-  have v1 := packBytes_val hok hw h1 (by omega) fun p _ hp ↦ hbits p (by omega)
-  have v2 := packBytes_val hok hw h2 (by omega) fun p _ hp ↦ hbits p (by omega)
-  refine ⟨hL, ?_⟩
-  rw [v0, v1, v2]
-  unfold narrow challengeAt scalarOfBytes eNew
-  simp only
-  rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
-  congr 2
-  apply UInt64.toBitVec_inj.mp
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  rw [UInt64.toBitVec_and, BitVec.getLsbD_and, mask32_bit j, beWord_bit _ hj, beWord_bit _ hj]
-  have l1 : ((bytes.drop 12).take 4).length = 4 := by simp; omega
-  have l2 : ((bytes.drop (8 + 0)).take 8).length = 8 := by simp; omega
-  rw [l1, l2]
-  by_cases hj32 : j < 32
-  · simp only [hj32, decide_true, show j < 8 * 8 by omega, Bool.true_and, Bool.and_true]
-    unfold byteBit
-    rw [getD_take_drop' _ (by omega), getD_take_drop' _ (by omega),
-      show 12 + (4 - 1 - j / 8) = 8 + 0 + (8 - 1 - j / 8) by omega]
-  · simp [hj32]
-
 /-! ## Bit fields -/
 
 /-- If `f` is false on the list away from `e0`, the XOR of `f` over a duplicate-free list is `f e0` when `e0` is in it,
@@ -813,11 +779,6 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     unfold packBytes at hp0
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hp0
     exact challenge_ok hok hw hL (by omega) (fun p hp' ↦ hrate p (by omega)) hp
-  | narrow h =>
-    simp only [Bool.and_eq_true, beq_iff_eq, and_assoc] at hc
-    obtain ⟨hL, hh, h0, h1, h2⟩ := hc
-    obtain ⟨hl136, -, hdig, -⟩ := (hops h (by simp [operandsOf])).2.hash hh
-    exact narrow_ok hok hw hL (by omega) hdig h0 h1 h2
   | bits v shift width =>
     rw [← hX]
     exact bitsNode_ok hok hw hb hchk hN (by have := (hops v (by simp [operandsOf])).1; omega)
