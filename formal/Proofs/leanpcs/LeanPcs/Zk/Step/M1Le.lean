@@ -308,42 +308,6 @@ theorem guesses_le (Q N : Nat) (hN : N ≤ hashedRoom Q) :
     _ ≤ ((Q : Real) + 2 ^ 82) * (1 / 2 ^ 1000) := mul_le_mul_of_nonneg_left e hQ
     _ = ((Q : Real) + 2 ^ 82) / 2 ^ 1000 := by ring
 
--- The bound's constants are powers of two past `2^256`.
-set_option exponentiation.threshold 1200 in
-/-- `m1Bound`, at `leafBadError` and a number of queries of `H` within `hashedRoom`, is within
-`m1Error`. -/
-theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
-    m1Bound (ENNReal.ofReal (leafBadError Q)) N ≤ ENNReal.ofReal (m1Error Q) := by
-  have hleaf : leafProb = ENNReal.ofReal ((2 : Real) ^ 31 / 2 ^ 1088) := by
-    rw [leafProb, ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
-      ENNReal.ofReal_pow (by norm_num), ENNReal.ofReal_ofNat]
-  have hterm : (3 : ℝ≥0∞) * N * leafProb =
-      ENNReal.ofReal (3 * (N : Real) * ((2 : Real) ^ 31 / 2 ^ 1088)) := by
-    rw [hleaf, ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by norm_num),
-      ENNReal.ofReal_ofNat, ENNReal.ofReal_natCast]
-  have hM : ((m1Error Q : Rat) : Real) =
-      ((leafBadError Q : Rat) : Real) + ((Q : Real) + 2 ^ 82) / 2 ^ 1000 := by
-    unfold m1Error
-    push_cast
-    rfl
-  have hQ : (0 : Real) ≤ Q := Nat.cast_nonneg Q
-  have hL : (0 : Real) ≤ ((leafBadError Q : Rat) : Real) := by
-    unfold leafBadError
-    push_cast
-    positivity
-  rw [m1Bound, hterm, hM, ← ENNReal.ofReal_add hL (by positivity)]
-  exact ENNReal.ofReal_le_ofReal (add_le_add le_rfl (guesses_le Q N hN))
-
-/-- **`M1` is rare** (`M1Le`), if the history of the strategy's run over `plainBase` turns bad
-(`LeafBad`) with probability at most `leafBadError Q` and the logged world makes at most `N Q`
-queries of `H`, within `hashedRoom Q`. -/
-theorem m1_le_proved {N : Nat → Nat}
-    (hbad : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q)) (hN : HashedLe N)
-    (hroom : ∀ Q, N Q ≤ hashedRoom Q) : M1Le :=
-  fun distinguisher Q hD ↦
-    (prEvent_m1_le (leafBadLe_of_plain hbad) hN distinguisher Q hD).trans
-      (m1Bound_le_m1Error Q (N Q) (hroom Q))
-
 end LeanPcs.Zk
 
 end

@@ -75,30 +75,10 @@ def MerkleUntilBad : Prop :=
         Pr{let b ← romWorld distinguisher}[b = true] +
           Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2]
 
-/-- **`M1` is rare.** -/
-def M1Le : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤ ENNReal.ofReal (m1Error Q)
-
 /-- **`M2` is rare.** -/
 def M2Le : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
     Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ENNReal.ofReal m2Error
-
-/-- **The Merkle-lazy step from its parts.** -/
-theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
-    RomCloseLazy := by
-  intro distinguisher Q hD
-  have hbad : Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ≤
-      ENNReal.ofReal (lazyError Q) := by
-    refine (prEvent_or_le _ _ _).trans ?_
-    refine (add_le_add (hm1 distinguisher Q hD) (hm2 distinguisher)).trans ?_
-    rw [← ENNReal.ofReal_add
-      (by unfold m1Error leafBadError; push_cast; positivity)
-      (by unfold m2Error; positivity)]
-    exact ENNReal.ofReal_le_ofReal (by unfold lazyError; push_cast; exact le_rfl)
-  obtain ⟨h1, h2⟩ := huntil distinguisher
-  exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
 
 end LeanPcs.Zk
 

@@ -31,23 +31,6 @@ open scoped ENNReal
 
 /-! ## The error terms -/
 
--- The bound's constants are powers of two past `2^256`.
-set_option exponentiation.threshold 400 in
-/-- The terms of the bound are within `leafBadError Q`. -/
-theorem leafTerms_le (Q : Nat) :
-    goodError + leafError + freshError Q + grindError ≤
-      ((leafBadError Q : ℚ) : ℝ) := by
-  have e : ((leafBadError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 36) / 2 ^ 191 +
-      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [leafBadError]
-    push_cast
-    ring
-  rw [e]
-  unfold goodError leafError freshError grindError
-  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
-    1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 + 2 ^ 36 / 2 ^ 309 ≤ 2 ^ 36 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by
-    norm_num]
-
 /-! ## The bound -/
 
 /-- **The history of the run of a hiding choice that turns bad for a leaf** has a
@@ -70,27 +53,6 @@ theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCa
     · exact .inr (.inl h)
   · simp only [hvalid, ↓reduceIte]
     exact le_rfl
-
-/-- **A leaf of a planted tree stops being hidden rarely, in the game**
-(`LeafBadPlainLe` at `leafBadError`). -/
-theorem leafBad_le_proved :
-    LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by
-  intro distinguisher Q hD
-  have hideal := run_le_ideal (hidingDistinguisher_callsAtMost hD)
-    (fun n logInvRate ↦ LeafOpen n logInvRate)
-    (ENNReal.ofReal (goodError + leafError))
-    fun n logInvRate hvalid choose hchoose queries hqueries ↦
-      idealOpening_leafOpen_le hvalid choose hchoose queries hqueries
-  rw [choiceRun_hiding, bind_assoc] at hideal
-  simp only [pure_bind] at hideal
-  refine ((prEvent_bind_mono _ _ _ fun c ↦
-    (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans
-      hideal).trans ?_
-  have h0 : (0 : ℝ) ≤ goodError + leafError := by unfold goodError leafError; positivity
-  have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
-  have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
-  rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]
-  exact ENNReal.ofReal_le_ofReal (leafTerms_le Q)
 
 end LeanPcs.Zk
 

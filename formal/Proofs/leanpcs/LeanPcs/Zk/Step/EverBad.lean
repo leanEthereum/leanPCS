@@ -34,12 +34,6 @@ open scoped ENNReal
 
 /-! ## Events of the run -/
 
-/-- Whether the history turns bad is an event of the run. -/
-theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
-    turnsBad pick = runHas pick fun choice τ _ ↦
-      Rpm.Free.EverBad (GBad choice.logInvRate choice.data) τ :=
-  rfl
-
 /-- An event that implies another on the possible values of a draw is at most as likely. -/
 theorem prEvent_mono_of_support {α : Type} (mx : ProbComp α) (p q : α → Prop)
     (h : ∀ x ∈ support mx, p x → q x) : Pr{let x ← mx}[p x] ≤ Pr{let x ← mx}[q x] := by
@@ -91,42 +85,6 @@ theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q
   · exact .inr (.inr h)
 
 /-! ## The bound -/
-
--- The bound's constants are powers of two past `2^256`.
-set_option exponentiation.threshold 400 in
-/-- The terms of the bound are within `wordsError Q`. -/
-theorem goodError_add_le (Q : Nat) :
-    goodError + freshError Q + grindError ≤ ((wordsError Q : ℚ) : ℝ) := by
-  have e : ((wordsError Q : ℚ) : ℝ) = ((Q : ℝ) + 2 ^ 35) / 2 ^ 191 +
-      ((Q : ℝ) + 2 ^ 37) / 2 ^ 309 := by
-    simp only [wordsError]
-    push_cast
-    ring
-  rw [e]
-  unfold goodError freshError grindError
-  linarith [show (69 : ℝ) / 2 ^ 192 + 1024 / 2 ^ 256 + 1 / 2 ^ 200 + 2 ^ 34 / 2 ^ 191 +
-    2 ^ 36 / 2 ^ 309 ≤ 2 ^ 35 / 2 ^ 191 + 2 ^ 37 / 2 ^ 309 by norm_num]
-
-/-- **The history turns bad rarely** (`EverBadLe`). -/
-theorem everBad_le : EverBadLe := by
-  intro distinguisher Q hD
-  rw [turnsBad_eq_runHas]
-  refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun n logInvRate p z' c ↦ ¬goodStop n logInvRate p z' c)
-      (ENNReal.ofReal goodError) fun n logInvRate hvalid choose hchoose queries hqueries ↦
-        idealOpening_not_goodStop_le hvalid choose hchoose queries hqueries).trans ?_)
-  · rcases everBad_gBad h with h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-  · have h0 : (0 : ℝ) ≤ goodError := by unfold goodError; positivity
-    have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
-    have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
-    rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]
-    exact ENNReal.ofReal_le_ofReal (goodError_add_le Q)
-
-/-- The Merkle-lazy worlds on the honest table and on the simulator's are close
-(`LazyCloseFake`). -/
-theorem lazy_close_fake : LazyCloseFake := lazy_close_fake_of everBad_le
 
 end LeanPcs.Zk
 
