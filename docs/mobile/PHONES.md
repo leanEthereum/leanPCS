@@ -10,7 +10,7 @@ aggregation of `dac65778` with Fast-Prover/High-Gas's block fold, `65f407eb`; th
 Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e83347`, the same phone code rebuilt
 (the same proofs; its membership statement file made anew, the membership aggregate proof x86's on that file).
 
-| Benchmark | What it proves | In the transaction (calldata) | Gas |
+| Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
 | **Membership** | a value is a leaf of a Keccak-256 Merkle tree of depth 32, without revealing which | 386 B | 29,704 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |

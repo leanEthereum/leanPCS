@@ -133,7 +133,7 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the frame pays: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`; it excludes per-transaction and per-frame overheads.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
 
 | Application | Frame data | Gas | PCS claims |
 |---|---|---|---|
