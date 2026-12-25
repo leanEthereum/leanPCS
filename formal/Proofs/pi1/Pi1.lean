@@ -31,8 +31,8 @@ public import Pi1.Complete.Bad
 # π1-rec4
 
 **Knowledge soundness** (`Pi1.Sound`): **`Pi1.Sound.knowledgeSoundness_holds :
-Security.Pi1.KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**, with no hypothesis, at `ksBound Q` (about
-144 bits as `Q/ε`): `C1`'s words, extracted by leanPCS's extractor under the commitment the stream names and decoded
+Security.Pi1.KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode)`**, with no hypothesis, at `ksBound Q` (125.0
+bits): `C1`'s words, extracted by leanPCS's extractor under the commitment the stream names and decoded
 (`Pi1.Sound.decode`: the memory read off `C1`'s columns, the halting step count), satisfy `Spec.KeccakVm.KvHolds`. Its
 parts:
 

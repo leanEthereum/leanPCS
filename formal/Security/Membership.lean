@@ -12,15 +12,15 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`: `2^-93` at `Q = 0`, about `Q · 2^-126` above, 126 bits as `Q/ε` at `Q = 2^64`, `≥ 1`
-  from `Q ≈ 2^126`. No running time is asked of the extractor.
+  accepted; bound `ksBound Q`: 125.85 bits, the worst case over every number of calls `T` as `−log₂ sup ε/T`. No
+  running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), several proofs on one
   state of the simulator (`ZeroKnowledgeMulti`); bound `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`:
-  `2^-86` at `Q = 0`, the quadratic term ahead from `Q ≈ 2^76`, `≥ 1` from `Q ≈ 2^97.5` (`zkMultiBound k Q`: about
+  97.5 bits, the quadratic term reaching 1 at `2^97.5` calls (`zkMultiBound k Q`: about
   `k (k + 1) · 2^-86` at `Q = 0`). For well-formed statements (`WellFormed`: a key of a PIOP contract with no
   `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
@@ -122,8 +122,8 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-126` a call (the rounds' largest error times
 `W`'s and `T`'s lists, `docs/membership.md` §4), charged on the adversary's calls and `2^33` more (the setup's and
 the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
-`(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. About `2^-62` at `Q = 2^64`: 126 bits as
-`Q/ε`; `2^-93` at `Q = 0`; `≥ 1` from `Q ≈ 2^126`. -/
+`(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`: 125.85 bits as `−log₂ sup ε/T`,
+`T = Q + 2^33`. -/
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 255 +
     3 * Security.LeanPcs.extractionBound (Q + proofCalls)
@@ -174,8 +174,7 @@ Keccak-256 answer, `2^-166` a call of the game, and the transcript's capacity co
 leanPCS's completeness for the three openings; every call of the game charged, the adversary's and `2^33` more (the
 setup's commitment, the honest prover's four commitments and three openings, about `2^31` each, its grinds nearly all
 of it, and the frame check's):
-`(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`, about `2^-127` at `Q =
-0`. -/
+`(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`: 125.0 bits. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 160 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 250 +
     3 * Security.LeanPcs.completenessBound (Q + proofCalls)
@@ -230,8 +229,8 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `2^-119` a call (the field's, through `λ`'s and
 the masks' bad events, `docs/membership.md` §6.4) charged on its calls and the prover's `2^33`, the Merkle hybrid's
-quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; `2^-86` at `Q = 0`, `2^-55` at
-`Q = 2^64`, the quadratic term ahead from `Q ≈ 2^76`, `≥ 1` from `Q ≈ 2^97.5`. -/
+quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; 97.5 bits as `−log₂ sup ε/T`,
+`T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^97.5`. -/
 def zkBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 119 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
 

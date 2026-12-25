@@ -15,8 +15,8 @@ accepted by leanPCS's verifier (`acceptsWith`).
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode` instructions, the last not a `JUMP`; `pi1-setup-check`
-  checks the deployed program); bound `ksBound Q`: `2^-96.0` at `Q = 0`, about `Q · 2^-144` above, 144 bits as `Q/ε`
-  at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is asked of the extractor.
+  checks the deployed program); bound `ksBound Q`: 125.0 bits, the worst case over every number of calls `T` as
+  `−log₂ sup ε/T`. No running time is asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
   `ksBound Q + hazardBound Q`, the graph differing from the verifier only by the merge hazard.
@@ -134,7 +134,7 @@ chain's lists (the sum over its rounds of each round's error times the lists of 
 leanPCS's level-0 Johnson lists, at most `2^-144` at both shapes, `Pi1.Sound.hcs_of`, `C2`'s round dominant: the
 identities' degree `2^31` at `t`, after both lists); `2^-157` a call for leanPCS's extraction of the three claims and
 of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
-`(Q + 2^41) / 2^144 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 144 bits as `Q/ε`. -/
+`(Q + 2^41) / 2^144 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 125.0 bits as `−log₂ sup ε/T`, `T = Q + 2^61`. -/
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 41) / 2 ^ 144 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
 
