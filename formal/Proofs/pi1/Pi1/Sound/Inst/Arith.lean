@@ -54,21 +54,44 @@ theorem setupN_le {S : Shape} (hd : S ∈ shapes) : ((setupShape S).n : ℚ) ≤
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
+/-- **The out-of-domain events' bound**: below `2^-170` a call, and collisions. -/
+theorem errOod_le (X : ℕ) :
+    errOod X ≤ (X : ℚ) / 2 ^ 170 + (X : ℚ) ^ 2 / 2 ^ 320 + 2 * ((X : ℚ) ^ 2 / 2 ^ 508) := by
+  have hch : Nat.choose 171 2 = 14535 := by rw [Nat.choose_two_right]
+  unfold errOod Chain.oodChainBound
+  rw [hch]
+  push_cast
+  have hX : (0 : ℚ) ≤ X := Nat.cast_nonneg _
+  ring_nf
+  linarith [hX, sq_nonneg (X : ℚ)]
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The three terms are within the bound**, at every number of calls. -/
 theorem arith_le {deployment : Deployment} (hd : deployment.shape ∈ shapes) (Q : ℕ) :
     pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q +
       (capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + (errChain (2 ^ 40 + Q + (2 ^ 8 + 2)) +
         errOod (2 ^ 40 + Q + (2 ^ 8 + 2)))) ≤ ksBound Q := by
   have hn := setupN_le hd
-  have hch : Nat.choose 171 2 = 14535 := by rw [Nat.choose_two_right]
-  unfold errOod Chain.oodChainBound
-  rw [hch]
-  push_cast
-  unfold pcsTerm setupTerm capTerm errChain ksBound Security.LeanPcs.extractionBound Security.LeanPcs.completenessBound
-    LeanPcs.verifierCallBound
-  push_cast
-  have hX : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
-  nlinarith [hX, sq_nonneg (Q : ℚ), hn]
+  have hood := errOod_le (2 ^ 40 + Q + (2 ^ 8 + 2))
+  have hmain : pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q +
+      (capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + errChain (2 ^ 40 + Q + (2 ^ 8 + 2))) +
+      ((((2 ^ 40 + Q + (2 ^ 8 + 2) : ℕ) : ℚ)) / 2 ^ 170 + (((2 ^ 40 + Q + (2 ^ 8 + 2) : ℕ) : ℚ)) ^ 2 / 2 ^ 320 +
+        2 * ((((2 ^ 40 + Q + (2 ^ 8 + 2) : ℕ) : ℚ)) ^ 2 / 2 ^ 508)) ≤ ksBound Q := by
+    unfold pcsTerm setupTerm capTerm errChain ksBound Security.LeanPcs.extractionBound
+      Security.LeanPcs.completenessBound LeanPcs.verifierCallBound
+    push_cast
+    have hX : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
+    nlinarith [hX, sq_nonneg (Q : ℚ), hn]
+  revert hood hmain
+  generalize errOod (2 ^ 40 + Q + (2 ^ 8 + 2)) = O
+  generalize pcsTerm (2 ^ 8 + 2) Q = a
+  generalize setupTerm deployment Q = b
+  generalize capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) = c
+  generalize errChain (2 ^ 40 + Q + (2 ^ 8 + 2)) = e
+  generalize ksBound Q = K
+  intro hood hmain
+  linarith
 
 end Pi1.Sound.Inst
 

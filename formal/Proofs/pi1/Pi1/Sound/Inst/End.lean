@@ -45,8 +45,8 @@ theorem herr_of (nums : Shape → Nums)
   intro shape hs Q
   unfold errRounds errOod
   have := chainBound_le (hcs shape hs) (rounds_length_le shape hs) (2 ^ 40 + Q + (2 ^ 8 + 2))
-  have := Chain.oodChainBound_mono (rounds_length_le shape hs) (rounds_length_le shape hs) le_rfl le_rfl
-    (2 ^ 40 + Q + (2 ^ 8 + 2))
+  have := Chain.oodChainBound_mono (L := 171) (L' := 171) (nmax := 32) (nmax' := 32) (rounds_length_le shape hs)
+    (rounds_length_le shape hs) le_rfl le_rfl (2 ^ 40 + Q + (2 ^ 8 + 2))
   linarith
 
 theorem harith_of : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 157,

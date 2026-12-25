@@ -4,6 +4,7 @@ module
 public import Pi1.Sound.Inst.Parts
 public import Pi1.Ids.Checks.Errors
 public import Pi1.Sound.Link.Bound
+import Pi1.Sound.Link.Shapes
 
 /-!
 # The rounds' bound from π1-rec4's identity model
