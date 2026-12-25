@@ -1,10 +1,8 @@
 /-
   LeanPcs.Protocol.EndToEnd.Complete.TableMath
 
-  The multilinear facts the table sumcheck's honest prover rests on: functions of a point that are
-  polynomials of bounded degree in each coordinate, the table weights of the verifier as products
-  of one factor per coordinate, the multilinear extension at cube points, and the cube sum of the
-  high-coordinate product.
+  The equality weight as a product over the coordinates, and the multilinear extension at a cube
+  point.
 -/
 
 module
@@ -17,23 +15,12 @@ import Mathlib.Algebra.CharP.Two
 import Mathlib.Algebra.BigOperators.Intervals
 
 /-!
-# Multilinear facts for the table sumcheck
+# Multilinear facts: the equality weight and cube points
 
-Nothing is transcribed. The table sumcheck of the verifier program
-(`LeanPcs.Protocol.Verifier.tableSumcheck`, `crates/verifier/src/bus.rs`)
-sums, over the cube of `n` coordinates, a summand built
-from the tables' weights (`tableWeights`), the columns' multilinear extensions and degree-two
-forms. Its honest prover needs:
-
-* `CoordPoly d n f`: on points of `n` coordinates, `f` is a polynomial of degree at most `d` in
-  each coordinate, the others fixed (`PolyLE`); closed under sums, products and constants.
-  `coordPoly_prod_range`: a product of one affine factor per coordinate has degree one in each;
-  `coordPoly_multilinearEval_take`: the extension of a table at the first `h` coordinates.
-* `eqEval_eq_prod_range`: `eq_eval` as a product over the coordinates.
-* `getD_tableWeights`: the verifier's weight of a table of log-height `h` at a point is
-  `Π_{v < h} (1 + e_v + r_v) · Π_{h ≤ v} r_v`.
-* `multilinearEval_boolPoint_getD`: the extension at a cube point reads the entry.
-* `sum_prod_bits`: `Σ_z Π_v z_v = 1` over the cube: only the all-ones corner survives.
+* `eqEval_eq_prod_range`: `eq_eval` of two points of `h` coordinates as a product over the
+  coordinates.
+* `multilinearEval_boolPoint_getD`: the extension of a table of `2^m` entries at a cube point reads
+  the entry.
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Complete

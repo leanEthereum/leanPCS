@@ -2,8 +2,8 @@
   LeanPcs.Protocol.EndToEnd.Complete.Sumcheck
 
   The honest prover of the verifier program's sumcheck rounds: the coefficients of the true round
-  polynomial, sent with the one coefficient the verifier derives left out, and the simulation of
-  the program's `sumcheck` by it, in both of the program's modes.
+  polynomial, sent with the one coefficient the verifier derives left out, in both of the
+  program's modes.
 -/
 
 module
@@ -21,26 +21,15 @@ import Mathlib.Algebra.CharP.Two
 # Honest sumcheck rounds on the wire
 
 The verifier program's `sumcheck claim count modes` (`LeanPcs.Protocol.Verifier.sumcheck`,
-`crates/verifier/src/transcript.rs`) reads,
-per round, a polynomial of `count` coefficients with one coefficient left out: in plain mode
-(`none`) the linear one, in equality mode (`some r`) the constant one, which it derives from the
-running claim. Then it samples the challenge and moves to the polynomial's value there.
+`crates/verifier/src/transcript.rs`) reads, per round, a polynomial of `count` coefficients with
+one coefficient left out: in plain mode (`none`) the linear one, in equality mode (`some r`) the
+constant one, which it derives from the running claim. Then it samples the challenge and moves to
+the polynomial's value there.
 
-The honest prover is given the *claims* as a function `claimOf` of the challenges drawn so far:
-the running claim after the challenges `pre`. It is honest for the rounds `modes` from `pre` when
-
-* every next claim is a polynomial of degree below `count` in the next challenge (`PolyLE`), and
-* the next claims at `0` and `1` split the current one as the mode's check reads it
-  (`RoundSplit`): `c(0) + c(1) = c` in plain mode, `(1 + r)·c(0) + r·c(1) = c` in equality mode.
-
-Its round message (`coeffsOf`) is then the coefficient list of the next claim as a polynomial; the
-wire carries it without the coefficient the verifier derives (`wire`), and the verifier rebuilds
-it exactly (`follows_sumcheckRoundPoly`), in characteristic two. `follows_sumcheck`: the honest
-script `hSumcheck` follows the program from `claimOf pre`, to the challenges drawn and the final
-claim `claimOf (pre ++ challenges)`.
-
-Nothing here is specific to a phase: the bus's GKR layers (equality mode), the table sumcheck
-and the Keccak reduction's sumchecks all instantiate it.
+The honest prover `hSumcheck` is given the *claims* as a function `claimOf` of the challenges
+drawn so far: the running claim after the challenges `pre`. Its round message is the coefficient
+list (`coeffsOf`) of the next claim as a polynomial of degree below `count` (`PolyLE`), without
+the coefficient the verifier derives (`wire`).
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Complete

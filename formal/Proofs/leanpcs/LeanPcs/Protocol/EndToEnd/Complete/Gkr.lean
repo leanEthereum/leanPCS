@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.EndToEnd.Complete.Gkr
 
-  The honest prover of the verifier program's batched GKR over three grand-product trees: the
-  roots, the round polynomials of every layer's equality-mode sumcheck, and the children's
-  values, against which `verifyGkrGrandProducts` returns the leaves' extensions at its point.
+  Cube points: the equality weight of two cube points, and the multilinear extension at a cube
+  point.
 -/
 
 module
@@ -17,44 +16,12 @@ import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.LinearCombination
 
 /-!
-# Completeness of the batched GKR
+# The equality weight and the extension at cube points
 
-The verifier is `verifyGkrGrandProducts` (`LeanPcs.Protocol.Verifier`,
-`crates/verifier/src/bus.rs`). It
-reads one root shared by the first two trees and the third tree's root, then walks the three trees
-from the root to the leaves, one level first when the remaining depth is odd and two at a time
-after, each step drawing its combiner `λ` first. Nothing here is specific to the bus: the trees
-are any three lists of `2^D` leaves whose first two have the same product.
-
-## The trees
-
-A tree over the leaves `L` of `2^D` entries has, `k` levels above the leaves, the layer
-`up k L`: adjacent pairs multiplied `k` times (`mulPairs`). Entry `i` of `up k L` is the product
-of the `2^k` leaves `j + 2^k·i` (`getD_up`): the node's index is the leaves' high bits. Its root
-`up D L` is `[L.prod]`.
-
-## One step
-
-A step of `step` levels starts at a state whose values are the three layers' extensions at the
-point `p` (`GkrInv`). Its children are the layers `C_t = up k L_t` below, and the claim is
-
-`Σ_t λ^t · C̃ₜ⁽ˢᵗᵉᵖ⁾(p) = Σ_b eq(p, b) · F(b)`,  `F(z) = Σ_t λ^t Π_j C̃_t(j, z)`
-
-(`stepF`, in the Horner order of `polyEval`), a product of `2^step` multilinear factors per tree.
-The honest sumcheck (`hSumcheck`, equality mode on `p`) takes the running claim
-`Σ_b eq(p_{≥k}, b) F(x, b)` (`stepClaim`), a polynomial of degree `2^step` in each challenge;
-the children it sends are `C̃_t(j, x)` for every `j` (`child`), whose products close the step; the
-new values are the children's extensions at the fresh `y`, which are `C̃_t(y, x)`
-(`multilinearEval_child`), at the point `y ++ x`.
-
-## Main results
-
-* `follows_gkrStep`: one step keeps the invariant, `k + step` levels above the leaves to `k`.
-* `follows_gkrLayers`: the loop ends at the leaves.
-* `follows_verifyGkrGrandProducts`: the honest prover (`hGkr`) follows the verifier to the third
-  tree's root, a point of `D` coordinates and the three leaf lists' extensions there.
-
-No `require` of the GKR fails on the honest prover.
+* `eqEval_boolPoint_boolPoint`: the equality weight `eq_eval` of two cube points (`boolPoint`) is
+  the indicator of their equality.
+* `multilinearEval_boolPoint`: the multilinear extension of a table at a cube point is the table's
+  entry.
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Complete
