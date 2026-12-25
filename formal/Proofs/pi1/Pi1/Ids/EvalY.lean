@@ -14,7 +14,8 @@ import LeanVM.Parameters.Field
 # `y(t)` is its own merged point off `Z_bad`'s roots
 
 * `y(t)`, the `SHA3` coordinate functionals at `t`, is the coordinate functionals' polynomials at `t`
-  (`coordinatesAtE_getD`); `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)` (`zb_eval`).
+  (`coordinatesAtE_getD`); `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)` (`zBad_eval`), so off `Z_bad`'s roots no `C1` point
+  strictly extends `y(t)` (`eq_y_of_prefix`).
 * **`merged_y`**: off `Z_bad`'s roots, no `C1` point extends `y(t)` (the digits start with `t ≠ y_0(t)`, Flock's
   point with `p_0 ≠ y_0(t)`, `relsAt_kinds`), so `y(t)` is its own merged point, and a slot reads `q_flock`'s claim
   at `(bits(j), y(t))`.
@@ -72,10 +73,40 @@ theorem yOf_getD (S : Shape) (t : E) {l : ℕ} (hl : l < S.heights.getD opSha3 0
   coordinatesAtE_getD _ _ _ (by rw [Pi1.size_coordinateFunctionals]; exact hl)
 
 /-- **`Z_bad` at `t`**: `(y_0(t) + t)(y_0(t) + p_0)`. -/
-theorem zb_eval (D : Dep) (fd : Done) (t : E) (hκ : 1 ≤ D.κ) :
-    (zb D fd).eval t = ((yOf D.shape t).getD 0 0 + t) * ((yOf D.shape t).getD 0 0 + (flockPointAt D.κ fd).getD 0 0) := by
-  rw [yOf_getD D.shape t hκ]
-  simp [zb, zBad]
+theorem zBad_eval (shape : Shape) (p0 t : E) (hκ : 1 ≤ kappa shape) :
+    (zBad shape p0).eval t = ((yOf shape t).getD 0 0 + t) * ((yOf shape t).getD 0 0 + p0) := by
+  rw [yOf_getD shape t hκ]
+  simp [zBad]
+
+/-- **Off `Z_bad`'s roots, no point of a `C1` relation strictly extends `y(t)`**: the digits start with `t`, Flock's
+point with `p_0`, and `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)`. -/
+theorem eq_y_of_prefix {shape : Shape} {t : E} {fp q : List E} (hκ : 1 ≤ kappa shape)
+    (hz : (zBad shape (fp.getD 0 0)).eval t ≠ 0)
+    (hq : (∃ k, q = (digitsAt shape t).take k) ∨ q = yOf shape t ∨ q = fp) (hpre : yOf shape t <+: q) :
+    q = yOf shape t := by
+  have hyl : 1 ≤ (yOf shape t).length := by rw [yOf_length]; exact hκ
+  have hy0 : (yOf shape t).getD 0 0 = q.getD 0 0 := by
+    have := congrArg (fun l ↦ l.getD 0 0) (List.prefix_iff_eq_take.mp hpre)
+    rw [take_getD _ hyl] at this
+    exact this
+  have hzt := zBad_eval shape (fp.getD 0 0) t hκ
+  rcases hq with ⟨k, rfl⟩ | h | rfl
+  · exfalso
+    have hk1 : 1 ≤ k := by
+      by_contra h0
+      have : k = 0 := by omega
+      subst this
+      have h1 := hpre.length_le
+      rw [List.length_take] at h1
+      omega
+    rw [take_getD _ hk1, digitsAt_getD _ _ (by unfold digitCount; omega), eval_digitP] at hy0
+    simp only [Function.iterate_zero, id] at hy0
+    rw [hy0, CharTwo.add_self_eq_zero, zero_mul] at hzt
+    exact hz hzt
+  · exact h
+  · exfalso
+    rw [hy0, CharTwo.add_self_eq_zero, mul_zero] at hzt
+    exact hz hzt
 
 /-! ## The points of a commitment's relations -/
 
@@ -115,29 +146,7 @@ theorem merged_y (hκ : 1 ≤ D.κ) (hz : (zb D fd).eval t ≠ 0) (hy : IsPt D s
   have hr'c : r'.commitment = .c1 := by simpa using (List.mem_filter.mp hr').2
   have hk := (relsAt_kinds D s ch fd t vals r' (List.mem_filter.mp hr').1).1 hr'c tm' htm'
   rw [hpt'] at hk
-  have hyl : 1 ≤ (yOf D.shape t).length := by rw [yOf_length]; exact hκ
-  have hy0 : (yOf D.shape t).getD 0 0 = q.getD 0 0 := by
-    have := congrArg (fun l ↦ l.getD 0 0) (List.prefix_iff_eq_take.mp hpre)
-    rw [take_getD _ hyl] at this
-    exact this
-  have hzt := zb_eval D fd t hκ
-  rcases hk with ⟨k, rfl⟩ | rfl | rfl
-  · exfalso
-    have hk1 : 1 ≤ k := by
-      by_contra h0
-      have : k = 0 := by omega
-      subst this
-      have h1 := hpre.length_le
-      rw [List.length_take] at h1
-      omega
-    rw [take_getD _ hk1, digitsAt_getD _ _ (by unfold digitCount; omega), eval_digitP] at hy0
-    simp only [Function.iterate_zero, id] at hy0
-    rw [hy0, CharTwo.add_self_eq_zero, zero_mul] at hzt
-    exact hz hzt
-  · rfl
-  · exfalso
-    rw [hy0, CharTwo.add_self_eq_zero, mul_zero] at hzt
-    exact hz hzt
+  exact eq_y_of_prefix hκ hz hk hpre
 
 end Y
 
