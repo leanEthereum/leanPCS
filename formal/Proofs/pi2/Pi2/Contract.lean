@@ -19,8 +19,9 @@ principle; in practice `VerifierSpec.of` runs out of memory and the IV takes min
 Keccak-f[1600] evaluation.
 
 `pi2ModelIsDeployed`: the games' verifier (`Spec.Recursion.instanceAt` at the deployment, over Keccak-f[1600]) is the
-deployed one, given that the instance the games build is the deployed one (`Spec.Recursion.instanceAgrees`, evaluated
-by `pi2-circuit-diff deployed`).
+deployed one, and the deployed setup commitment the games' honest one, given that the instance the games build is
+the deployed one (`Spec.Recursion.instanceAgrees`, evaluated by `pi2-circuit-diff deployed`) and that its setup
+commitment is the honest one of its circuit (`Security.Contracts.Pi2SetupHolds`, evaluated by `pi2-setup-check`).
 -/
 
 @[expose] public section
@@ -43,13 +44,21 @@ theorem pi2ContractIsVerifier (h : Pi2Deployed) (fold : Fold) : Security.Contrac
   | .values => d8t_contract (h .values)
   | .block => s32_contract (h .block)
 
-/-- **The games' verifier is the deployed one**, given that the instance the games build is the deployed one. -/
+/-- **The games' verifier is the deployed one, and the deployed setup commitment the games' honest one**, given that
+the instance the games build is the deployed one and that its setup commitment is the honest one of its circuit
+(`Security.Contracts.Pi2SetupHolds`, evaluated by `lake exe pi2-setup-check`). -/
 theorem pi2ModelIsDeployed (fold : Fold)
     (h : Spec.Recursion.instanceAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
-      Spec.Pi1.Data.setupReference (Spec.Recursion.reference fold).inst.setup = referenceInstance fold) :
-    Security.Contracts.Pi2ModelIsDeployed fold := fun input ↦ by
-  rw [h]
-  rfl
+      Spec.Pi1.Data.setupReference (Spec.Recursion.reference fold).inst.setup = referenceInstance fold)
+    (hs : Security.Contracts.Pi2SetupHolds (Spec.Recursion.reference fold)) :
+    Security.Contracts.Pi2ModelIsDeployed fold := by
+  refine ⟨?_, fun input ↦ by rw [h]; rfl⟩
+  have key : ∀ c : Circuit, c = (Spec.Recursion.reference fold).inst.circuit →
+      Security.Contracts.keccakCommitment c.setupShape (setupWords c) =
+        some (Spec.Recursion.reference fold).inst.setup := by
+    rintro c rfl
+    exact hs
+  exact key _ (congrArg Instance.circuit h)
 
 end Pi2.Contract
 

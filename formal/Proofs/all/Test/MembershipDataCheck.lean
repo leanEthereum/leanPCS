@@ -1,7 +1,7 @@
 module
 
 public import Spec.Membership.Data.Circuit
-public import Test.Fast.Membership
+public import Test.Fast.Contracts
 public import Spec.Membership.Data.Index
 
 /-!
@@ -10,8 +10,10 @@ public import Spec.Membership.Data.Index
 `lake exe membership-data-check` builds the deployed circuit (`membership logRows`, `2^22` rows) and its index in
 Lean and checks them against the data the Rust writes (`crates/membership/quotient/tests/lean_data.rs`): the rows
 used (`Data.circuitUsedRows`, `usedRows`), the padded wiring's digest (`Data.circuitDigest`), the pole condition
-(`peel` resolves every term, as `Index::new` asserts), and the index commitment (`Data.indexCommitment`, leanPCS's
-commitment of the wiring table computed by the Lean's prover). Not part of the proofs.
+(`peel` resolves every term, as `Index::new` asserts), and the index commitment: `membershipIndexCheck ()`, the
+hypothesis `index` of `EipFormal.MembershipHypotheses` decided (`Security.Contracts.MembershipIndexIsDeployed`, by
+`membershipIndexCheck_iff`: leanPCS's commitment with Keccak-f[1600] of the index's words, by the Lean's prover, is
+`Data.indexCommitment`). It exits `0` exactly when every check holds.
 -/
 
 open Spec Spec.Membership
@@ -25,8 +27,6 @@ public def main : IO UInt32 := do
   let circuitOk := c.usedRows == Data.circuitUsedRows && c.usedRows == usedRows && digest == Data.circuitDigest &&
     p.complete
   IO.println s!"circuit: {if circuitOk then "agrees" else "DISAGREES"}"
-  let index := Index.of c
-  let com := indexCommitment index
-  let indexOk := LeanPcs.digestBytes com.root == Data.indexRoot && com.oodValue == Data.indexOod
-  IO.println s!"index commitment: {if indexOk then "agrees" else "DISAGREES"}"
+  let indexOk := Security.Contracts.membershipIndexCheck ()
+  IO.println s!"index commitment (MembershipIndexIsDeployed): {if indexOk then "agrees" else "DISAGREES"}"
   return if circuitOk && indexOk then 0 else 1

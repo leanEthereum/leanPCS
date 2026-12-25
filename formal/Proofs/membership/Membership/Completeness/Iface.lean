@@ -2,6 +2,7 @@ module
 
 public import Membership.Claims.Accepts
 public import Membership.F0.Deployed
+public import Membership.Completeness.Wiring
 public import Spec.Membership.Prover
 
 /-!
@@ -19,8 +20,8 @@ The honest prover (`Spec.Membership.proveCellsWith` on `deployedIndex`) builds, 
 
 **The degenerate `α`** (`alphaBad`): a label (`α = B(j)`, `j < 2^24`: then some `D_u D_v` vanishes on `T'`), or a root
 of the `b` correction's denominator `d₀ + d₁ α + d₂ α²` (`Index.bDenominator`). The evaluated check `wiringCheck`
-(`Index::new`'s second check, `lake exe eip-check-wiring`) says the denominator is not the zero polynomial, so
-`alphaBad` has at most `2^24 + 2` elements.
+(`Index::new`'s second check, in `Completeness.Wiring`; `lake exe eip-check-wiring`) says the denominator is not the
+zero polynomial, so `alphaBad` has at most `2^24 + 2` elements.
 
 The algebra's two halves, as propositions (proved in `Cells.lean` and `Quotient.lean`):
 
@@ -94,12 +95,6 @@ def tData (st : Statement) (u v : Array K) (α : E) : Option TData :=
   tableData (2 ^ 23) qd.1 qd.2 hC sigmaTop
 
 /-! ## The degenerate `α` -/
-
-/-- **The evaluated check** (`Index::new`'s second check): the `b` correction's denominator `d₀ + d₁ α + d₂ α²` is not
-the zero polynomial. Evaluated by `lake exe eip-check-wiring`. -/
-def wiringCheck : Bool :=
-  let d := deployedIndex.bDenominator
-  d.1 != 0 || d.2.1 != 0 || d.2.2 != 0
 
 /-- The `b` correction's denominator as a polynomial in `α`. -/
 noncomputable def bPoly : E[X] :=

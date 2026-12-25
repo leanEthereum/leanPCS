@@ -151,15 +151,23 @@ root = "Test.MembershipDifferential"
 name = "pi2-contract-check"
 root = "Test.Pi2ContractCheck"
 
-# The membership specification's generated data, evaluated at `2^22` rows.
+# The membership specification's generated data, evaluated at `2^22` rows, and the hypothesis `index` of
+# `EipFormal.MembershipHypotheses` (`Security.Contracts.MembershipIndexIsDeployed`).
 [[lean_exe]]
 name = "membership-data-check"
 root = "Test.MembershipDataCheck"
 
-# π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) against the deployed ones.
+# π2's setup commitments computed in Lean (`Spec.Pi2.setupWords`, leanPCS's prover) against the deployed ones: the
+# hypothesis `pi2Setups` of `EipFormal.RecursionHypotheses` (`Security.Contracts.Pi2SetupHolds`).
 [[lean_exe]]
 name = "pi2-setup-check"
 root = "Test.Pi2SetupCheck"
+
+# π1's setup commitments computed in Lean from the program of leanVM's trace against the deployed ones, the program in
+# scope: the hypothesis `pi1Setups` of `EipFormal.RecursionHypotheses` (`Security.Contracts.Pi1SetupsHold`).
+[[lean_exe]]
+name = "pi1-setup-check"
+root = "Test.Pi1SetupCheck"
 
 # π2's honest prover (`Spec.Pi2.proveWitnessWith`, `streamWith`, the witness plan) against the Rust's
 # (`crates/leanvm/rec/tests/lean_pi2_prover.rs`).
@@ -168,13 +176,14 @@ name = "pi2-prover-diff"
 root = "Test.Pi2ProverDiff"
 
 # π2's check (`Pi2.Complete.witnessCheck`: soundness's `Pi2.Sound.setupCheck` and the honest witness plan's) at the
-# deployed setup commitments, the hypothesis `witness` of `EipFormal.theorems_hold`.
+# deployed setup commitments, the hypothesis `witness` of `EipFormal.RecursionHypotheses`; with `--points`, at other
+# setup commitments (what `Pi2.Complete.WitnessUniform` assumes of every one).
 [[lean_exe]]
 name = "pi2-witness-check"
 root = "Test.Pi2WitnessCheck"
 
-# Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
-# completeness.
+# Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis `wiring` of
+# `EipFormal.MembershipHypotheses` (its completeness and zero knowledge).
 [[lean_exe]]
 name = "eip-check-wiring"
 root = "Test.WiringCheck"
