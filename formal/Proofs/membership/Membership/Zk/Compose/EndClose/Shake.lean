@@ -232,6 +232,16 @@ theorem chainHashWith_eq {M : Type → Type} [Monad M] [LawfulMonad M] (π : Kec
     Function.comp_def]
   rfl
 
+/-- **A challenge of the chain is SHAKE256 of its state and pending scalars**, read as the challenge and the new
+state. -/
+theorem sampleWith_shake {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
+    (ch : Spec.Membership.Chain) :
+    ch.sampleWith π = (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (stateDigest320 y), []⟩ :
+      Spec.Membership.Chain))) <$>
+        shakeStateWith π (ch.state ++ ch.pending.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) := by
+  rw [Spec.Membership.Chain.sampleWith, chainHashWith_eq]
+  simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, shakeCoord]
+
 /-! ## A message free in `H` -/
 
 /-- **`H` holds no answer at the message an input's path pads with the block `B` after it.** -/

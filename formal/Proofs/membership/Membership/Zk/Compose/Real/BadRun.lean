@@ -9,14 +9,14 @@ public import PcsUse.FoldChal
 # The reports of the deployed prover in the transcript
 
 **`Ev T`**: at every function its forward queries agree with (`PcsUse.FwdAgree`), the transcript `T` has a
-Keccak-256 run whose challenge lies in `fixedSet` (`alphaBad`, `sNear`, `1` and `K`) or a duplex challenge in `K`
-(`PcsUse.DuplexChal`). **`good_proveCellsHFG`**: every run of the reporting prover reports such an event (given
+Keccak-256 run whose challenge lies in `K`, a SHAKE256-320 run whose challenge lies in `fixedSet` (`alphaBad`, `sNear`
+and `1`) or a duplex challenge in `K` (`PcsUse.DuplexChal`). **`good_proveCellsHFG`**: every run of the reporting prover reports such an event (given
 `wiringCheck`; on the games, `always_recorded_deployedGameF` in `Bad.lean`). Case by case:
 
 * a commitment not made: none at a function (`PcsUse.commitH_id_isSome`), so no function agrees;
 * an out-of-domain coordinate in `K`: a Keccak-256 answer in `K` (`always_recorded_oodBad`);
 * `T`'s data missing: `α ∈ alphaBad` (`tData_none_mem`);
-* a data point not hiding: `s ∈ sNear` or `t = 1` (`hides_of_claimsAt`), Keccak-256 answers of the verifier's chain;
+* a data point not hiding: `s ∈ sNear` or `t = 1` (`hides_of_claimsAt`), SHAKE256-320 answers of the verifier's chain;
 * the honest opening rejected: impossible at a function (`PcsUse.verifyFoldsH_id_proveH`);
 * a fold challenge of level `0` in `K`: a duplex challenge in `K` (`PcsUse.always_recorded_verifyFoldsH`).
 
@@ -37,7 +37,8 @@ open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Spec.LeanPcs.Prover (Committed)
 open Spec.Prover (grindTries)
-open PcsUse.Chain (KRun chalOf)
+open PcsUse.Chain (KRun)
+open PcsUse.ShakeChain (SRun)
 open Membership.Zk.W (wHides)
 
 -- The deployed index is a large computation: never unfold it.
@@ -45,21 +46,25 @@ attribute [local irreducible] deployedIndex
 
 /-! ## The degenerate events -/
 
-/-- **The fixed degenerate challenges**: `alphaBad`, `sNear`, `1` and `K`. -/
-noncomputable def fixedSet : Finset E :=
-  Completeness.alphaBad ∪ sNear ∪ {1} ∪ Finset.univ.filter fun e ↦ inK e = true
+/-- **The chain's fixed degenerate challenges**: `alphaBad`, `sNear` and `1`. -/
+noncomputable def fixedSet : Finset E := Completeness.alphaBad ∪ sNear ∪ {1}
 
 /-- **A degenerate event of a transcript**: at every function its forward queries agree with, a Keccak-256 run of it
-whose challenge lies in `fixedSet`, or a duplex challenge of it in `K`. -/
+whose challenge lies in `K`, a SHAKE256-320 run whose challenge lies in `fixedSet`, or a duplex challenge of it in
+`K`. -/
 def Ev (T : LeanPcs.PermutationTranscript) : Prop :=
-  ∀ f, FwdAgree f T → (∃ x d, KRun T x d ∧ chalOf d ∈ fixedSet) ∨ ∃ c, DuplexChal T c ∧ inK c = true
+  ∀ f, FwdAgree f T → (∃ x d, KRun T x d ∧ inK (PcsUse.Chain.chalOf d) = true) ∨
+    (∃ x d, SRun T x d ∧ PcsUse.ShakeChain.chalOf d ∈ fixedSet) ∨ ∃ c, DuplexChal T c ∧ inK c = true
 
 theorem Ev.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : Ev T) : Ev T' := fun f hf ↦
-  (hT f (hf.mono h)).imp (fun ⟨x, d, hr, hd⟩ ↦ ⟨x, d, hr.mono h, hd⟩)
-    fun ⟨c, hc, hk⟩ ↦ ⟨c, PcsUse.DuplexChal.mono h hc, hk⟩
+  (hT f (hf.mono h)).imp (fun ⟨x, d, hr, hd⟩ ↦ ⟨x, d, hr.mono h, hd⟩) fun h' ↦
+    h'.imp (fun ⟨x, d, hr, hd⟩ ↦ ⟨x, d, hr.mono h, hd⟩) fun ⟨c, hc, hk⟩ ↦ ⟨c, PcsUse.DuplexChal.mono h hc, hk⟩
 
 theorem ev_of_kRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
-    (hd : chalOf d ∈ fixedSet) : Ev T := fun _ _ ↦ Or.inl ⟨x, d, hr, hd⟩
+    (hd : inK (PcsUse.Chain.chalOf d) = true) : Ev T := fun _ _ ↦ Or.inl ⟨x, d, hr, hd⟩
+
+theorem ev_of_sRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
+    (hd : PcsUse.ShakeChain.chalOf d ∈ fixedSet) : Ev T := fun _ _ ↦ Or.inr (Or.inl ⟨x, d, hr, hd⟩)
 
 theorem ev_of_false {T : LeanPcs.PermutationTranscript} (h : ∀ f, FwdAgree f T → False) : Ev T := fun f hf ↦ (h f
     hf).elim
@@ -73,9 +78,6 @@ theorem mem_fixedSet_s {e : E} (h : e ∈ sNear) : e ∈ fixedSet := by
 theorem mem_fixedSet_one : (1 : E) ∈ fixedSet := by
   unfold fixedSet; simp
 
-theorem mem_fixedSet_k {e : E} (h : inK e = true) : e ∈ fixedSet := by
-  unfold fixedSet; simp [h]
-
 /-- **A degenerate event is a capacity collision, a fresh answer in `fixedBad fixedSet` or a fresh duplex answer in
 `foldBad`.** -/
 theorem hit_of_ev {T : LeanPcs.PermutationTranscript} (h : Ev T) :
@@ -83,8 +85,11 @@ theorem hit_of_ev {T : LeanPcs.PermutationTranscript} (h : Ev T) :
   by_cases hc : PcsUse.CapBad T
   · exact Or.inl hc
   obtain ⟨f, hf⟩ := PcsUse.exists_fwdAgree hc
-  rcases h f hf with ⟨x, d, hr, hd⟩ | ⟨c, ⟨bs, t, hr, hne, hnf, rfl⟩, hk⟩
-  · rcases kRun_bad hr hd with h' | h'
+  rcases h f hf with ⟨x, d, hr, hd⟩ | ⟨x, d, hr, hd⟩ | ⟨c, ⟨bs, t, hr, hne, hnf, rfl⟩, hk⟩
+  · rcases kRun_bad fixedSet hr hd with h' | h'
+    · exact Or.inl h'
+    · exact Or.inr (Or.inl h')
+  · rcases sRun_bad hr hd with h' | h'
     · exact Or.inl h'
     · exact Or.inr (Or.inl h')
   · exact Or.inr (Or.inr (PcsUse.rawFreshBad_of_run hc hr hne hnf ((PcsUse.inK_challengeOf_iff t).mp hk)))
@@ -171,10 +176,10 @@ theorem ev_of_commitH_none {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
 
 /-- **An out-of-domain coordinate in `K` is a degenerate event**: a Keccak-256 challenge in `K`. -/
 theorem ev_of_oodBad {L L' : Rpm.Log}
-    (h : ∃ x d, KRun (LeanPcs.commitQueries L') x d ∧ inK (chalOf d) = true) :
+    (h : ∃ x d, KRun (LeanPcs.commitQueries L') x d ∧ inK (PcsUse.Chain.chalOf d) = true) :
     Ev (LeanPcs.commitQueries (L ++ L')) := by
   obtain ⟨x, d, hr, hk⟩ := h
-  exact ev_of_kRun (hr.mono (fun _ ↦ mem_commitQueries_append_right)) (mem_fixedSet_k hk)
+  exact ev_of_kRun (hr.mono (fun _ ↦ mem_commitQueries_append_right)) hk
 
 /-- **The claim points hide the data off `sNear` and `t = 1`**: at claims of `claimsAt` whose `s` is not in `sNear`
 and whose `t` is not `1`, both data points hide the data. -/
@@ -196,19 +201,20 @@ abbrev TDataOnlyBad (mv : Nat) (index : Index) (statement : Statement) : Prop :=
     α ∈ Completeness.alphaBad
 
 /-- **A claim point that does not hide the data is a degenerate event**: by `hhide`, the verifier's
-`s` is in `sNear` or its `t` is `1`, both Keccak-256 challenges of the transcript. -/
+`s` is in `sNear` or its `t` is `1`, both SHAKE256-320 challenges of the transcript. -/
 theorem ev_of_not_hides
     (hhide : HidesOff)
     {T : LeanPcs.PermutationTranscript} {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
     {ys yt : Bytes} {ds dt : Digest320}
     (hcl : claimsAt logRows words α s t r x c sum nU nV = some cl)
-    (hs : KRun T ys ds) (hss : s = chalOf ds) (ht : KRun T yt dt) (htt : t = chalOf dt)
+    (hs : SRun T ys ds) (hss : s = PcsUse.ShakeChain.chalOf ds) (ht : SRun T yt dt)
+    (htt : t = PcsUse.ShakeChain.chalOf dt)
     (hn : wHides (wPointOf cl.witness.point) = false ∨ wHides (tPointOf cl.copy.point) = false) :
     Ev T := by
   by_cases hs' : s ∈ sNear
-  · exact ev_of_kRun hs (hss ▸ mem_fixedSet_s hs')
+  · exact ev_of_sRun hs (hss ▸ mem_fixedSet_s hs')
   by_cases ht' : t = 1
-  · exact ev_of_kRun ht (by rw [← htt, ht']; exact mem_fixedSet_one)
+  · exact ev_of_sRun ht (by rw [← htt, ht']; exact mem_fixedSet_one)
   obtain ⟨h1, h2⟩ := hhide hcl hs' ht'
   rcases hn with hn | hn
   · rw [h1] at hn; cases hn
@@ -268,7 +274,8 @@ theorem ev_of_opening
         point grindTries).run)
     {words' : List K} {α s t r x c' sum nU nV : E} {cl : Claims} {ys yt : Bytes} {ds dt : Digest320}
     (hcl : claimsAt logRows words' α s t r x c' sum nU nV = some cl)
-    (hs : KRun Tk ys ds) (hss : s = chalOf ds) (ht : KRun Tk yt dt) (htt : t = chalOf dt)
+    (hs : SRun Tk ys ds) (hss : s = PcsUse.ShakeChain.chalOf ds) (ht : SRun Tk yt dt)
+    (htt : t = PcsUse.ShakeChain.chalOf dt)
     (hdp : wHides dataPoint = false →
       wHides (wPointOf cl.witness.point) = false ∨ wHides (tPointOf cl.copy.point) = false)
     (hrep : wHides dataPoint = false ∨
@@ -297,7 +304,8 @@ theorem good_openingsHFG (hhide : HidesOff) {nI nW nT : Nat}
       some tc = (LeanPcs.Prover.commitH (M := Id) (Spec.LeanPcs.shake256_320With (M := Id) f) f _ wordsT).run)
     (commitments : Commitments) {claims : Claims} (transcript : Bytes) {words : List K} {α s t r x c sum nU nV : E}
     {ys yt : Bytes} {ds dt : Digest320} (hcl : claimsAt logRows words α s t r x c sum nU nV = some claims)
-    (hs : KRun Tk ys ds) (hss : s = chalOf ds) (ht : KRun Tk yt dt) (htt : t = chalOf dt) :
+    (hs : SRun Tk ys ds) (hss : s = PcsUse.ShakeChain.chalOf ds) (ht : SRun Tk yt dt)
+    (htt : t = PcsUse.ShakeChain.chalOf dt) :
     Good L (openingsHFG (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation ic wc tc commitments
       claims transcript) := by
   unfold openingsHFG
@@ -360,7 +368,7 @@ theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spe
   rotate_left
   · -- `T`'s data missing: `α ∈ alphaBad`
     next _ hnone =>
-    exact good_pure _ _ fun _ ↦ ev_of_kRun (hα.mono (fun _ ↦ mem_commitQueries_append_right))
+    exact good_pure _ _ fun _ ↦ ev_of_sRun (hα.mono (fun _ ↦ mem_commitQueries_append_right))
       (mem_fixedSet_alpha (htd _ _ _ (Option.eq_none_iff_forall_ne_some.mpr fun d h ↦ hnone d h)))
   next data htdd =>
   refine good_bind' fun p8 ↦ ?_
