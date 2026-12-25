@@ -46,8 +46,13 @@ game's setup commits (`Security.Membership.setup`: the index's, `2^24` words). -
 def MembershipIndexIsDeployed : Prop :=
   keccakCommitment Spec.Membership.indexShape Spec.Membership.indexWords = some Spec.Membership.Data.indexCommitment
 
-instance : Decidable MembershipIndexIsDeployed := by
-  unfold MembershipIndexIsDeployed; infer_instance
+/-- `MembershipIndexIsDeployed` decided (`membershipIndexCheck_iff`), a function of `()` so that no program importing
+this module evaluates it when it starts. -/
+def membershipIndexCheck (_ : Unit) : Bool :=
+  decide (keccakCommitment Spec.Membership.indexShape Spec.Membership.indexWords =
+    some Spec.Membership.Data.indexCommitment)
+
+theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ MembershipIndexIsDeployed := decide_eq_true_iff
 
 /-- **Membership's model is its verifier**: the deployed index commitment is the game's setup's with Keccak-f[1600]
 (`MembershipIndexIsDeployed`), and with Keccak-f[1600] and that commitment the verifier over a permutation returns the
@@ -102,5 +107,8 @@ def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
         Spec.Frame.keccakPermutation input)
 
 end Security.Contracts
+
+/-- info: 'Security.Contracts.membershipIndexCheck_iff' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Security.Contracts.membershipIndexCheck_iff
 
 end
