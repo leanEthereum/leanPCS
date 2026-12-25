@@ -22,7 +22,7 @@ attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membe
 /-! ## The closed circuit -/
 
 /-- The public words' wires (`public_words`). -/
-def pw : List (List Src) := publicWordWires qr.1.1 qr.1.2
+def pw : List (List Src) := publicWordWires qr.1
 
 /-- Each public word has `64` wires. -/
 theorem pw_length : ∀ bits ∈ pw, bits.length = 64 := by
@@ -32,11 +32,11 @@ theorem pw_length : ∀ bits ∈ pw, bits.length = 64 := by
   obtain ⟨J, _, rfl⟩ := h
   simp [wordBits]
 
-/-- There are `8` public words. -/
-theorem pw_len : pw.length = 8 := by simp [pw, publicWordWires, publicWords]
+/-- There are `5` public words. -/
+theorem pw_len : pw.length = 5 := by simp [pw, publicWordWires, publicWords]
 
 /-- The anchors' sources: the packed words, then the constants `0`, `1`, `3`. -/
-def sources : List Src := (List.range 8).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [.zero, .one, .three]
+def sources : List Src := (List.range 5).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [.zero, .one, .three]
 
 /-- Anchor `k`: `(0, 0, s_k)`, or `(0, c, c)` for the constants one and three. -/
 def anchorRow (k : ℕ) : Row :=
@@ -45,7 +45,7 @@ def anchorRow (k : ℕ) : Row :=
 
 /-- **Row `r` of the closed circuit**, by its kind. -/
 def closedRow (r : ℕ) : Row :=
-  if r < 11 then anchorRow r
+  if r < 8 then anchorRow r
   else if 2 ^ 22 - 16 ≤ r then (RandomShape.of (2 ^ 22 - 1 - r)).row
   else if r < qr.2.rows.size then qr.2.rows.getD r idle
   else (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle
@@ -57,14 +57,14 @@ theorem membership_eq : membershipT 22 = finishT 22 pw qr.2 := by
 
 /-- Packing the public words appends `packAll` and returns each word's last row. -/
 theorem run_pw : qrun (pw.mapM packWord) qr.2 =
-    ((List.range 8).map (fun J ↦ .row (qr.2.rows.size + 63 * J + 62)),
+    ((List.range 5).map (fun J ↦ .row (qr.2.rows.size + 63 * J + 62)),
       ⟨qr.2.rows ++ (packAll pw qr.2.rows.size).toArray, qr.2.inputs⟩) := by
   rw [run_packWords pw qr.2 pw_length, pw_len]
 
 /-- `finishT`'s rows, for general arguments. -/
 theorem finish_rows_getD (logRows : ℕ) (pub : List (List Src)) (b : Builder) (r : ℕ) (hr : r < 2 ^ logRows) :
     (finishT logRows pub b).rows.getD r idle =
-      if r < 11 then
+      if r < 8 then
         (let c : Src := ((qrun (pub.mapM packWord) b).1 ++ [Src.zero, Src.one, Src.three]).getD r Src.zero
          (⟨.zero, (if c = .one ∨ c = .three then c else .zero), c⟩ : Row))
       else if 2 ^ logRows - 16 ≤ r then (RandomShape.of (2 ^ logRows - 1 - r)).row
@@ -90,7 +90,7 @@ theorem append_getD_rows (a : Array Row) (l : List Row) (r : ℕ) :
 theorem rows_getD (r : ℕ) (hr : r < 2 ^ 22) : (membershipT 22).rows.getD r idle = closedRow r := by
   rw [membership_eq, finish_rows_getD 22 pw qr.2 r hr, run_pw]
   unfold closedRow anchorRow sources
-  by_cases h11 : r < 11
+  by_cases h11 : r < 8
   · rw [ite_eq_left h11, ite_eq_left h11]
   · rw [ite_eq_right h11, ite_eq_right h11]
     by_cases hR : 2 ^ 22 - 16 ≤ r
@@ -112,19 +112,19 @@ theorem inputs_eq : (membershipT 22).inputs = qr.2.inputs := by
 
 /-! ## The builder's rows, read back -/
 
-/-- There are at least `11` built rows. -/
-theorem S_ge : 11 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_facts.1.size
+/-- There are at least `8` built rows. -/
+theorem S_ge : 8 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_facts.1.size
 
-/-- There are at most `4010315` built rows. -/
-theorem S_le : qr.2.rows.size ≤ 4010315 := by
+/-- There are at most `4127048` built rows. -/
+theorem S_le : qr.2.rows.size ≤ 4127048 := by
   rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq ChiCircuit.buildRows_eq)
 
 theorem srcTr_eq_row {s : Src} {r : ℕ} (h : srcTr s = .row r) : s = .row r := by
   cases s <;> simp_all [srcTr]
 
-/-- What a source a row may read (`ChiCircuit.Below`) is: zero, one, or a row from `11` on before `r`. -/
+/-- What a source a row may read (`ChiCircuit.Below`) is: zero, one, or a row from `8` on before `r`. -/
 theorem below_cases {r : ℕ} {s : Src} (h : ChiCircuit.Below r (srcTr s)) :
-    s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < r := by
+    s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < r := by
   cases s with
   | zero => exact Or.inl rfl
   | one => exact Or.inr (Or.inl rfl)
@@ -133,11 +133,11 @@ theorem below_cases {r : ℕ} {s : Src} (h : ChiCircuit.Below r (srcTr s)) :
   | row r' => exact Or.inr (Or.inr ⟨r', rfl, h⟩)
 
 /-- **A built row**: an input reads its own output three times; another row reads zero, one or earlier rows from
-`11` on. -/
-theorem builder_row (r : ℕ) (h1 : 11 ≤ r) (h2 : r < qr.2.rows.size) :
+`8` on. -/
+theorem builder_row (r : ℕ) (h1 : 8 ≤ r) (h2 : r < qr.2.rows.size) :
     (r ∈ qr.2.inputs ∧ qr.2.rows.getD r idle = ⟨.row r, .row r, .row r⟩) ∨
       (r ∉ qr.2.inputs ∧ ∀ s ∈ [(qr.2.rows.getD r idle).x, (qr.2.rows.getD r idle).y, (qr.2.rows.getD r idle).c],
-        s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < r) := by
+        s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < r) := by
   have hwf := builder_facts.1
   have h2' : r < (bTr qr.2).rows.size := by rw [bTr_size]; exact h2
   by_cases hin : r ∈ qr.2.inputs
@@ -159,17 +159,13 @@ theorem builder_row (r : ℕ) (h1 : 11 ≤ r) (h2 : r < qr.2.rows.size) :
     · exact below_cases this.2.1
     · exact below_cases this.2.2
 
-/-- **A wire of `y` or of the root**: zero, one, or a built row from `11` on. -/
+/-- **A wire of the message**: zero, one, or a built row from `8` on. -/
 theorem wire_cases (k : ℕ) (hk : k < 320) :
-    (∀ s ∈ [qr.1.1.getD k .zero, qr.1.2.getD k .zero], s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' <
-        qr.2.rows.size) := by
-  intro s hs
-  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hs
+    qr.1.getD k .zero = .zero ∨ qr.1.getD k .zero = .one ∨
+      ∃ r', qr.1.getD k .zero = .row r' ∧ 8 ≤ r' ∧ r' < qr.2.rows.size := by
   have hv := builder_facts.2.2.2.1 k hk
   rw [← bTr_size]
-  rcases hs with rfl | rfl
-  · exact below_cases hv.1
-  · exact below_cases hv.2
+  exact below_cases hv
 
 end Membership.F0.ChiClosed
 

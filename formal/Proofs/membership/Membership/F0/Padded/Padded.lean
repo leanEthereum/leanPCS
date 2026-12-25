@@ -13,9 +13,9 @@ make every row from its `usedRows` on (the idle rows and the `16` random rows' p
 cells are fixed points of the wiring, the other cells keep their cyclic order
 (`crates/membership/quotient/src/half.rs`, `padded_sigma`).
 
-**v5c's anchors** read `(zero, zero, s_k)` for every public word and constant (`membershipT`'s anchors `9` and `10`,
-the constants one and three, also read them as `Y`): `pRow r` below `11` is `⟨zero, zero, (closedRow r).c⟩`. So the
-only cells whose slot differs from `membershipT`'s are the `Y` cells `37` and `41` of anchors `9` and `10`
+**v5c's anchors** read `(zero, zero, s_k)` for every public word and constant (`membershipT`'s anchors `6` and `7`,
+the constants one and three, also read them as `Y`): `pRow r` below `8` is `⟨zero, zero, (closedRow r).c⟩`. So the
+only cells whose slot differs from `membershipT`'s are the `Y` cells `25` and `29` of anchors `6` and `7`
 (slots `1` and `2` in `membershipT`, slot `0` here).
 
 Here the padded wiring is **the Statement's `wiring` of the padded rows** (`PR`): a free cell joins no slot (a fixed
@@ -23,14 +23,14 @@ point), a padding row's `V` cell is alone in its slot (no used row reads a paddi
 its used cells in cell order, its output cell first: the Rust's splice of the padding cells out of `membershipT`'s
 cycles. `SigmaEq.lean` proves the two equal (`paddedSigma_eq`; on the deployed circuit, `paddedSigma_agree`).
 
-For the deployed circuit (`usedR = S + 504` rows used, `S` the builder's rows):
+For the deployed circuit (`usedR = S + 315` rows used, `S` the builder's rows):
 
 * `PR` read row by row (`prows_getD`: `pRow r` below `2^22`);
 * `sigP` is `ChiWiring`'s cyclic successor in each slot of the padded rows (`sigP_eq`), **fixes every padding cell**
   (`sigP_fixed`), keeps a used cell used and in its padded slot (`sigP_used`), and fixes an anchor's `V` cell
   (`sigP_anchor_out`: nothing reads an anchor);
 * values `σ` keeps (`CopiesP`) are constant on the used cells of each padded slot (`copiesP_slot`), and on those of
-  `membershipT`'s slots but for the cells `37`, `41` (`copiesP_used`).
+  `membershipT`'s slots but for the cells `25`, `29` (`copiesP_used`).
 -/
 
 namespace Membership.F0.PaddedCircuit
@@ -46,17 +46,17 @@ def freeRow : Row := ⟨.free, .free, .free⟩
 
 /-! ## The deployed circuit's padded rows -/
 
-/-- The rows the deployed circuit's gates use: the builder's rows and the `504` packing rows (`3,878,615`). -/
-def usedR : ℕ := qr.2.rows.size + 504
+/-- The rows the deployed circuit's gates use: the builder's rows and the `315` packing rows (`3,878,615`). -/
+def usedR : ℕ := qr.2.rows.size + 315
 
-/-- `usedR` is the number of built rows plus `504`. -/
-theorem usedR_eq : usedR = qr.2.rows.size + 504 := rfl
+/-- `usedR` is the number of built rows plus `315`. -/
+theorem usedR_eq : usedR = qr.2.rows.size + 315 := rfl
 
 /-- `usedR` is at most `2^22 - 16`. -/
 theorem usedR_le : usedR ≤ 2 ^ 22 - 16 := (le_of_eq usedR_eq).trans size_lt_random
 
-/-- `usedR` is at least `11`. -/
-theorem usedR_ge : 11 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 504).trans (le_of_eq usedR_eq.symm))
+/-- `usedR` is at least `8`. -/
+theorem usedR_ge : 8 ≤ usedR := S_ge.trans ((Nat.le_add_right _ 315).trans (le_of_eq usedR_eq.symm))
 
 /-- The built rows are fewer than `usedR`. -/
 theorem S_lt_usedR : qr.2.rows.size < usedR := (Nat.lt_add_of_pos_right (by norm_num)).trans_le (le_of_eq usedR_eq.symm)
@@ -70,7 +70,7 @@ theorem usedRows_eq : (membershipT 22).usedRows = usedR := by
   simp only [Array.size_append, List.size_toArray, length_packAll_pw]
 
 /-- **v5c's anchors**: `(zero, zero, s_k)` (`membershipT`'s `C` source kept), every other used row `membershipT`'s. -/
-def v5cRow (r : ℕ) : Row := if r < 11 then ⟨.zero, .zero, (closedRow r).c⟩ else closedRow r
+def v5cRow (r : ℕ) : Row := if r < 8 then ⟨.zero, .zero, (closedRow r).c⟩ else closedRow r
 
 /-- Row `r` of the padded rows: v5c's below `usedR`, free above. -/
 def pRow (r : ℕ) : Row := if r < usedR then v5cRow r else freeRow
@@ -114,41 +114,41 @@ theorem kSlot_lt {s : Src} {a : ℕ} (hs : RowBelow usedR s) (h : kSlot s = some
 /-! ## v5c's anchors -/
 
 /-- From index `8` on, the sources are the constants `0`, `1`, `3`. -/
-theorem sources_ge {k : ℕ} (h8 : 8 ≤ k) :
-    sources.getD k .zero = [Src.zero, Src.one, Src.three].getD (k - 8) .zero := by
+theorem sources_ge {k : ℕ} (h8 : 5 ≤ k) :
+    sources.getD k .zero = [Src.zero, Src.one, Src.three].getD (k - 5) .zero := by
   unfold sources
   rw [List.getD_append_right _ _ _ _ (by simp; omega)]
   simp
 
-/-- Anchors `0 … 8` read zero as `Y` in `membershipT` too (the constants one and three, anchors `9`, `10`, read
+/-- Anchors `0 … 5` read zero as `Y` in `membershipT` too (the constants one and three, anchors `6`, `7`, read
 themselves). -/
-theorem closedRow_anchor_y {k : ℕ} (hk : k < 9) : (closedRow k).y = .zero := by
+theorem closedRow_anchor_y {k : ℕ} (hk : k < 6) : (closedRow k).y = .zero := by
   rw [closedRow_anchor (by omega)]
-  by_cases h8 : k < 8
+  by_cases h8 : k < 5
   · have hc : sources.getD k .zero = .row (qr.2.rows.size + 63 * k + 62) := anchorRow_c k h8
     unfold anchorRow
     simp only [hc]
     rw [ite_eq_right (by simp)]
-  · have e : k = 8 := by omega
+  · have e : k = 5 := by omega
     subst e
     unfold anchorRow
-    simp only [sources_ge (by norm_num : 8 ≤ 8)]
+    simp only [sources_ge (by norm_num : 5 ≤ 5)]
     rfl
 
-theorem closedRow_anchor_x {k : ℕ} (hk : k < 11) : (closedRow k).x = .zero := by
+theorem closedRow_anchor_x {k : ℕ} (hk : k < 8) : (closedRow k).x = .zero := by
   rw [closedRow_anchor hk]; rfl
 
-theorem pRow_anchor {k : ℕ} (hk : k < 11) : pRow k = ⟨.zero, .zero, (closedRow k).c⟩ := by
+theorem pRow_anchor {k : ℕ} (hk : k < 8) : pRow k = ⟨.zero, .zero, (closedRow k).c⟩ := by
   unfold pRow v5cRow
   rw [ite_eq_left (lt_of_lt_of_le hk usedR_ge), ite_eq_left hk]
 
-theorem pRow_ge {r : ℕ} (h1 : 11 ≤ r) (h2 : r < usedR) : pRow r = closedRow r := by
+theorem pRow_ge {r : ℕ} (h1 : 8 ≤ r) (h2 : r < usedR) : pRow r = closedRow r := by
   unfold pRow v5cRow
   rw [ite_eq_left h2, ite_eq_right (by omega)]
 
-/-- v5c's row equals `membershipT`'s but at anchors `9`, `10`'s `Y` source. -/
-theorem pRow_eq {r : ℕ} (hr : r < usedR) (h9 : r ≠ 9) (h10 : r ≠ 10) : pRow r = closedRow r := by
-  by_cases h : r < 11
+/-- v5c's row equals `membershipT`'s but at anchors `6`, `7`'s `Y` source. -/
+theorem pRow_eq {r : ℕ} (hr : r < usedR) (h9 : r ≠ 6) (h10 : r ≠ 7) : pRow r = closedRow r := by
+  by_cases h : r < 8
   · rw [pRow_anchor h]
     have hx := closedRow_anchor_x h
     have hy := closedRow_anchor_y (k := r) (by omega)
@@ -161,7 +161,7 @@ theorem v5c_reads {r : ℕ} (hr : r < usedR) :
     RowBelow usedR (pRow r).x ∧ RowBelow usedR (pRow r).y ∧ RowBelow usedR (pRow r).c := by
   have hb := closedRow_reads r
   rw [← usedR_eq] at hb
-  by_cases h : r < 11
+  by_cases h : r < 8
   · rw [pRow_anchor h]
     exact ⟨rowBelow_const (Or.inl rfl), rowBelow_const (Or.inl rfl), hb.2.2⟩
   · rw [pRow_ge (by omega) hr]; exact hb
@@ -214,16 +214,16 @@ theorem pslot_out (r : ℕ) : slotOfCell PR (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
 
-/-- **A used cell's slot is `membershipT`'s**, but for the `Y` cells `37`, `41` of anchors `9`, `10`. -/
-theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) (h37 : c ≠ 37) (h41 : c ≠ 41) :
+/-- **A used cell's slot is `membershipT`'s**, but for the `Y` cells `25`, `29` of anchors `6`, `7`. -/
+theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) (h37 : c ≠ 25) (h41 : c ≠ 29) :
     slotOfCell PR c = slotOfCell (membershipT 22).rows c := by
   have hu := usedR_le
   have hr : c / 4 < 2 ^ 22 := by omega
   have h' : c / 4 < usedR := by omega
   unfold slotOfCell
   rw [prows_getD _ hr, rows_getD _ hr]
-  by_cases hne : c / 4 = 9 ∨ c / 4 = 10
-  · -- the cells of anchors `9`, `10`: only the `Y` cell differs
+  by_cases hne : c / 4 = 6 ∨ c / 4 = 7
+  · -- the cells of anchors `6`, `7`: only the `Y` cell differs
     have hx : pRow (c / 4) = ⟨(closedRow (c / 4)).x, .zero, (closedRow (c / 4)).c⟩ := by
       rw [pRow_anchor (by omega)]
       rw [closedRow_anchor_x (by omega)]
@@ -232,8 +232,8 @@ theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) (h37 : c ≠ 37) (h41 : c ≠ 
     simp only [ite_eq_right hy]
   · rw [pRow_eq h' (by omega) (by omega)]
 
-/-- Anchors `9`, `10`'s `Y` cells are on the zero slot. -/
-theorem pslot_y_anchor {k : ℕ} (hk : k < 11) : slotOfCell PR (4 * k + 1) = some 0 := by
+/-- Anchors `6`, `7`'s `Y` cells are on the zero slot. -/
+theorem pslot_y_anchor {k : ℕ} (hk : k < 8) : slotOfCell PR (4 * k + 1) = some 0 := by
   have hr : k < 2 ^ 22 := by omega
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 =
@@ -241,7 +241,7 @@ theorem pslot_y_anchor {k : ℕ} (hk : k < 11) : slotOfCell PR (4 * k + 1) = som
   rfl
 
 /-- Anchors' `X` cells are on the zero slot. -/
-theorem pslot_x_anchor {k : ℕ} (hk : k < 11) : slotOfCell PR (4 * k) = some 0 := by
+theorem pslot_x_anchor {k : ℕ} (hk : k < 8) : slotOfCell PR (4 * k) = some 0 := by
   have hr : k < 2 ^ 22 := by omega
   unfold slotOfCell
   rw [ite_eq_left (by omega), show 4 * k / 4 = k by omega, prows_getD _ hr, pRow_anchor hk]
@@ -257,14 +257,14 @@ theorem pslot_pad {c : ℕ} (h1 : 4 * usedR ≤ c) (h2 : c < 4 * 2 ^ 22) (h3 : c
   simp only [freeRow, kSlot]
   split_ifs <;> first | rfl | omega
 
-/-- **Nothing reads an anchor**: a reading cell of a used row reads a row from `11` on. -/
+/-- **Nothing reads an anchor**: a reading cell of a used row reads a row from `8` on. -/
 theorem slot_read_ge {d r : ℕ} (hd : d < 4 * usedR) (h3 : d % 4 ≠ 3)
-    (h : slotOfCell (membershipT 22).rows d = some (3 + r)) : 11 ≤ r := by
+    (h : slotOfCell (membershipT 22).rows d = some (3 + r)) : 8 ≤ r := by
   have hu := usedR_le
   have hr : d / 4 < 2 ^ 22 := by omega
   unfold slotOfCell at h
   rw [rows_getD _ hr] at h
-  have key : ∀ s : Src, (∀ r', s = .row r' → 11 ≤ r') → kSlot s = some (3 + r) → 11 ≤ r := by
+  have key : ∀ s : Src, (∀ r', s = .row r' → 8 ≤ r') → kSlot s = some (3 + r) → 8 ≤ r := by
     intro s hs h
     cases s with
     | zero => simp only [kSlot, Option.some.injEq] at h; omega
@@ -276,12 +276,12 @@ theorem slot_read_ge {d r : ℕ} (hd : d < 4 * usedR) (h3 : d % 4 ≠ 3)
       have e : r'' = r := by omega
       subst e
       exact hs r'' rfl
-  have hO : ∀ s : Src, (∀ r', s = .row r' → 11 ≤ r' ∧ (d / 4 < 11 ∨ r' < d / 4)) → ∀ r', s = .row r' → 11 ≤ r' :=
+  have hO : ∀ s : Src, (∀ r', s = .row r' → 8 ≤ r' ∧ (d / 4 < 8 ∨ r' < d / 4)) → ∀ r', s = .row r' → 8 ≤ r' :=
     fun s hs r' e => (hs r' e).1
-  have hO' : ∀ s : Src, (∀ r', s = .row r' → 11 ≤ r') → ∀ r', s = .row r' → 11 ≤ r' := fun s hs => hs
+  have hO' : ∀ s : Src, (∀ r', s = .row r' → 8 ≤ r') → ∀ r', s = .row r' → 8 ≤ r' := fun s hs => hs
   rcases closedRow_order (d / 4) with ⟨h11, -, -, hrow⟩ | ⟨hx, hy, hc⟩
   · rw [hrow] at h
-    have hk : ∀ r', Src.row (d / 4) = .row r' → 11 ≤ r' := fun r' e => by injection e with e; omega
+    have hk : ∀ r', Src.row (d / 4) = .row r' → 8 ≤ r' := fun r' e => by injection e with e; omega
     by_cases h0 : d % 4 = 0
     · rw [ite_eq_left h0] at h; exact key _ hk h
     rw [ite_eq_right h0] at h
@@ -301,9 +301,9 @@ theorem slot_read_ge {d r : ℕ} (hd : d < 4 * usedR) (h3 : d % 4 ≠ 3)
     · rw [ite_eq_left h2] at h; exact key _ (hO _ hc) h
     omega
 
-/-- A cell in row `r`'s slot is `r`'s output cell, or a used cell reading a used row (from `11` on). -/
+/-- A cell in row `r`'s slot is `r`'s output cell, or a used cell reading a used row (from `8` on). -/
 theorem pslot_row {d r : ℕ} (hd : d < 4 * 2 ^ 22) (h : slotOfCell PR d = some (3 + r)) :
-    d = 4 * r + 3 ∨ (d < 4 * usedR ∧ r < usedR ∧ 11 ≤ r) := by
+    d = 4 * r + 3 ∨ (d < 4 * usedR ∧ r < usedR ∧ 8 ≤ r) := by
   by_cases h3 : d % 4 = 3
   · have e : d = 4 * (d / 4) + 3 := by omega
     rw [e, pslot_out] at h
@@ -311,12 +311,12 @@ theorem pslot_row {d r : ℕ} (hd : d < 4 * 2 ^ 22) (h : slotOfCell PR d = some 
     left; omega
   · right
     by_cases hU : d < 4 * usedR
-    · by_cases h37 : d = 37 ∨ d = 41
+    · by_cases h37 : d = 25 ∨ d = 29
       · exfalso
         rcases h37 with rfl | rfl
-        · rw [show (37 : ℕ) = 4 * 9 + 1 from rfl, pslot_y_anchor (by norm_num)] at h
+        · rw [show (25 : ℕ) = 4 * 6 + 1 from rfl, pslot_y_anchor (by norm_num)] at h
           exact absurd (Option.some.inj h) (by omega)
-        · rw [show (41 : ℕ) = 4 * 10 + 1 from rfl, pslot_y_anchor (by norm_num)] at h
+        · rw [show (29 : ℕ) = 4 * 7 + 1 from rfl, pslot_y_anchor (by norm_num)] at h
           exact absurd (Option.some.inj h) (by omega)
       · rw [pslot_used hU (by omega) (by omega)] at h
         have h1 := slot_read_row hd h3 h
@@ -370,7 +370,7 @@ theorem sigP_free {c : ℕ} (hc : c < 4 * 2 ^ 22) (h : slotOfCell PR c = none) :
   rw [sigP_eq, sigma_free _ _ pcell_slots_lt hc' h]
 
 /-- **σ fixes an anchor's `V` cell**: its slot holds no other cell, nothing reads an anchor. -/
-theorem sigP_anchor_out {r : ℕ} (hr : r < 11) : sigP (4 * r + 3) = 4 * r + 3 := by
+theorem sigP_anchor_out {r : ℕ} (hr : r < 8) : sigP (4 * r + 3) = 4 * r + 3 := by
   have hu := usedR_ge
   have hc' : 4 * r + 3 < 4 * PR.size := by rw [prows_size]; omega
   obtain ⟨hlt, hsl⟩ := sigma_slot _ _ pcell_slots_lt hc' (pslot_out r)
@@ -402,9 +402,9 @@ theorem copiesP_slot {w : ℕ → E} (hc : CopiesP w) {c d a : ℕ} (hcl : c < 4
   rw [← sigP_eq] at hk
   rw [← hk, copiesP_iter hc c hcl k]
 
-/-- **Two used cells of one of `membershipT`'s slots hold one value**, but for the `Y` cells `37`, `41`. -/
+/-- **Two used cells of one of `membershipT`'s slots hold one value**, but for the `Y` cells `25`, `29`. -/
 theorem copiesP_used {w : ℕ → E} (hc : CopiesP w) {c d a : ℕ} (hcl : c < 4 * usedR) (hdl : d < 4 * usedR)
-    (hc37 : c ≠ 37) (hc41 : c ≠ 41) (hd37 : d ≠ 37) (hd41 : d ≠ 41)
+    (hc37 : c ≠ 25) (hc41 : c ≠ 29) (hd37 : d ≠ 25) (hd41 : d ≠ 29)
     (h1 : slotOfCell (membershipT 22).rows c = some a) (h2 : slotOfCell (membershipT 22).rows d = some a) :
     w c = w d := by
   have hu := usedR_le

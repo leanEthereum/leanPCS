@@ -13,11 +13,11 @@ the wiring but a lone cell's holds a cell that is neither a row's first cell, no
 row. Here it is **proved** of `membershipT 22` from the structure of its rows and of `finishT`'s wiring
 (nothing evaluates the circuit):
 
-* every row reads only rows below `S + 504` (`S` the built rows, then `504` packing rows), so never a random row
+* every row reads only rows below `S + 315` (`S` the built rows, then `315` packing rows), so never a random row
   (`closedRow_reads`);
 * σ is the cyclic successor in each slot's list of cells and fixes a free cell (`ChiWiring`), so a cell `c` with
   `σ c ≠ c` is on its slot's cycle, which holds: for the slot of the constant `0`, `1` or `3`, the `Y` cell of anchor
-  `8`, `9` or `10` (`(0, 0, 0)`, `(0, 1, 1)`, `(0, 3, 3)`); for the slot of a row `r'`, its `V` cell `4 r' + 3`, and
+  `5`, `6` or `7` (`(0, 0, 0)`, `(0, 1, 1)`, `(0, 3, 3)`); for the slot of a row `r'`, its `V` cell `4 r' + 3`, and
   `r'` is read by some cell, so it is no random row.
 -/
 
@@ -34,7 +34,7 @@ def RowBelow (B : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → r' < B
 theorem rowBelow_const {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ s = .three ∨ s = .free) : RowBelow B s := by
   intro r' hr; rcases h with rfl | rfl | rfl | rfl <;> cases hr
 
-theorem rowBelow_of_cases {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < B) :
+theorem rowBelow_of_cases {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < B) :
     RowBelow B s := by
   rcases h with rfl | rfl | ⟨r', rfl, -, h⟩
   · exact rowBelow_const (Or.inl rfl)
@@ -45,67 +45,62 @@ theorem RowBelow.mono {B B' : ℕ} {s : Src} (h : RowBelow B s) (hB : B ≤ B') 
   fun r' hr => lt_of_lt_of_le (h r' hr) hB
 
 /-- The public words' wires, bit by bit (`public_words`). -/
-theorem pw_getD (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    (pw.getD J []).getD j .zero =
-      if 8 * (8 * J + 7 - j / 8) + j % 8 < 192 then qr.1.1.getD (8 * (8 * J + 7 - j / 8) + j % 8) .zero
-      else qr.1.2.getD (8 * (8 * J + 7 - j / 8) + j % 8 - 192) .zero := by
+theorem pw_getD (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
+    (pw.getD J []).getD j .zero = qr.1.getD (8 * (8 * J + 7 - j / 8) + j % 8) .zero := by
   unfold pw publicWordWires
   have hJ' : J < publicWords := hJ
   have hj' : j < wordBits := hj
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ', Option.map_some,
     Option.getD_some, List.getElem?_range hj']
 
-/-- The root's wire index of bit `j` of word `J` is below `320`. -/
-theorem wire_index_lt (J j : ℕ) (hJ : J < 8) (hj : j < 64) : 8 * (8 * J + 7 - j / 8) + j % 8 - 192 < 320 := by
+/-- The wire index of bit `j` of word `J` is below `320`. -/
+theorem wire_index_lt (J j : ℕ) (hJ : J < 5) (hj : j < 64) : 8 * (8 * J + 7 - j / 8) + j % 8 < 320 := by
   omega
 
 /-- A public word's bit wire reads zero, one, or a built row. -/
-theorem pw_rowBelow (J j : ℕ) (hJ : J < 8) (hj : j < 64) : RowBelow qr.2.rows.size ((pw.getD J []).getD j .zero) := by
+theorem pw_rowBelow (J j : ℕ) (hJ : J < 5) (hj : j < 64) : RowBelow qr.2.rows.size ((pw.getD J []).getD j .zero) := by
   rw [pw_getD J j hJ hj]
-  split
-  · exact rowBelow_of_cases (wire_cases _ (by omega) _ (List.mem_cons_self ..))
-  · exact rowBelow_of_cases
-      (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  exact rowBelow_of_cases (wire_cases _ (wire_index_lt J j hJ hj))
 
-/-- The public words take `504` packing rows. -/
-theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 504 := by
+/-- The public words take `315` packing rows. -/
+theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 315 := by
   rw [length_packAll pw _ pw_length, pw_len]
 
-/-- Row `r < 11` of the closed circuit is the anchor row. -/
-theorem closedRow_anchor {r : ℕ} (h : r < 11) : closedRow r = anchorRow r := by
+/-- Row `r < 8` of the closed circuit is the anchor row. -/
+theorem closedRow_anchor {r : ℕ} (h : r < 8) : closedRow r = anchorRow r := by
   unfold closedRow; rw [ite_eq_left h]
 
 /-- The last `16` rows are the random rows. -/
-theorem closedRow_random {r : ℕ} (h1 : ¬ r < 11) (h2 : 2 ^ 22 - 16 ≤ r) :
+theorem closedRow_random {r : ℕ} (h1 : ¬ r < 8) (h2 : 2 ^ 22 - 16 ≤ r) :
     closedRow r = (RandomShape.of (2 ^ 22 - 1 - r)).row := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_left h2]
 
 /-- A row below the built size that is neither anchor nor random is the built row. -/
-theorem closedRow_built {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : r < qr.2.rows.size) :
+theorem closedRow_built {r : ℕ} (h1 : ¬ r < 8) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : r < qr.2.rows.size) :
     closedRow r = qr.2.rows.getD r idle := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
 
 /-- A row past the built rows that is not random is a packing row, or idle. -/
-theorem closedRow_pack {r : ℕ} (h1 : ¬ r < 11) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : ¬ r < qr.2.rows.size) :
+theorem closedRow_pack {r : ℕ} (h1 : ¬ r < 8) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : ¬ r < qr.2.rows.size) :
     closedRow r = (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle := by
   unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
 
-/-- **Every row of the closed circuit reads rows below `S + 504` only.** -/
+/-- **Every row of the closed circuit reads rows below `S + 315` only.** -/
 theorem closedRow_reads (r : ℕ) :
-    RowBelow (qr.2.rows.size + 504) (closedRow r).x ∧ RowBelow (qr.2.rows.size + 504) (closedRow r).y ∧
-      RowBelow (qr.2.rows.size + 504) (closedRow r).c := by
-  have hsrc : ∀ k, RowBelow (qr.2.rows.size + 504) (sources.getD k .zero) := by
+    RowBelow (qr.2.rows.size + 315) (closedRow r).x ∧ RowBelow (qr.2.rows.size + 315) (closedRow r).y ∧
+      RowBelow (qr.2.rows.size + 315) (closedRow r).c := by
+  have hsrc : ∀ k, RowBelow (qr.2.rows.size + 315) (sources.getD k .zero) := by
     intro k r' hr
     unfold sources at hr
     rw [List.getD_eq_getElem?_getD] at hr
-    by_cases hk : k < 8
+    by_cases hk : k < 5
     · rw [List.getElem?_append_left (by simpa using hk)] at hr
       simp only [List.getElem?_map, List.getElem?_range hk, Option.map_some, Option.getD_some] at hr
       cases hr; omega
     · rw [List.getElem?_append_right (by simpa using hk)] at hr
       simp only [List.length_map, List.length_range] at hr
-      rcases h : k - 8 with _ | _ | _ | m <;> simp [h] at hr
-  by_cases h1 : r < 11
+      rcases h : k - 5 with _ | _ | _ | m <;> simp [h] at hr
+  by_cases h1 : r < 8
   · rw [closedRow_anchor h1]
     unfold anchorRow
     refine ⟨rowBelow_const (Or.inl rfl), ?_, hsrc r⟩
@@ -127,7 +122,7 @@ theorem closedRow_reads (r : ℕ) :
             (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _
             (List.mem_cons_of_mem _ (List.mem_cons_self ..))))).mono (by omega)⟩
   · rw [closedRow_pack h1 h2 h3]
-    by_cases hp : r - qr.2.rows.size < 504
+    by_cases hp : r - qr.2.rows.size < 315
     · have hJ : (r - qr.2.rows.size) / 63 < pw.length := by rw [pw_len]; omega
       have he : r - qr.2.rows.size = 63 * ((r - qr.2.rows.size) / 63) + (r - qr.2.rows.size) % 63 := by omega
       rw [he, packAll_getD pw _ _ _ pw_length hJ (Nat.mod_lt _ (by decide))]
@@ -140,7 +135,7 @@ theorem closedRow_reads (r : ℕ) :
       exact ⟨rowBelow_const (by simp [idle]), rowBelow_const (by simp [idle]), rowBelow_const (by simp [idle])⟩
 
 /-- The built and packing rows end below the random rows. -/
-theorem size_lt_random : qr.2.rows.size + 504 ≤ 2 ^ 22 - 16 := by
+theorem size_lt_random : qr.2.rows.size + 315 ≤ 2 ^ 22 - 16 := by
   have := S_le; norm_num; omega
 
 /-! ## σ on the cells -/
@@ -157,7 +152,7 @@ theorem slots_lt : ∀ r < (membershipT 22).rows.size, ∀ a,
   have hb := closedRow_reads r
   have hsz := size_lt_random
   rw [rows_size]
-  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 504) s → kSlot s = some a → a < 2 ^ 22 + 3 := by
+  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some a → a < 2 ^ 22 + 3 := by
     intro s hs h
     cases s with
     | zero => cases h; omega
@@ -203,12 +198,12 @@ theorem slotOfCell_out (r : ℕ) : slotOfCell (membershipT 22).rows (4 * r + 3) 
 
 /-- A reading cell's slot is a row's only if it reads that row. -/
 theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
-    (h : slotOfCell (membershipT 22).rows c = some (3 + r')) : r' < qr.2.rows.size + 504 := by
+    (h : slotOfCell (membershipT 22).rows c = some (3 + r')) : r' < qr.2.rows.size + 315 := by
   unfold slotOfCell at h
   have hr : c / 4 < 2 ^ 22 := by omega
   rw [rows_getD _ hr] at h
   have hb := closedRow_reads (c / 4)
-  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 504) s → kSlot s = some (3 + r') → r' < qr.2.rows.size + 504 := by
+  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some (3 + r') → r' < qr.2.rows.size + 315 := by
     intro s hs h
     cases s with
     | zero => simp only [kSlot, Option.some.injEq] at h; omega
@@ -230,15 +225,15 @@ theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
   · rw [ite_eq_left h2] at h; exact key _ hb.2.2 h
   omega
 
-/-- The `Y` cell of anchor `k ∈ {8, 9, 10}` is in the slot of constant `k - 8`. -/
-theorem anchor_y (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
-    slotOfCell (membershipT 22).rows (4 * k + 1) = some (k - 8) := by
+/-- The `Y` cell of anchor `k ∈ {5, 6, 7}` is in the slot of constant `k - 5`. -/
+theorem anchor_y (k : ℕ) (hk : 5 ≤ k) (hk' : k < 8) :
+    slotOfCell (membershipT 22).rows (4 * k + 1) = some (k - 5) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 = k by omega, rows_getD k (by omega)]
   unfold closedRow anchorRow sources
   rw [ite_eq_left (by omega)]
-  have e : ((List.range 8).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
-      k .zero = [Src.zero, Src.one, Src.three].getD (k - 8) .zero := by
+  have e : ((List.range 5).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
+      k .zero = [Src.zero, Src.one, Src.three].getD (k - 5) .zero := by
     rw [List.getD_append_right _ _ _ _ (by simp; omega)]
     simp
   rw [e]

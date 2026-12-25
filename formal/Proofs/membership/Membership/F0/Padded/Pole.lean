@@ -17,7 +17,7 @@ its `V` cell. A cell is **good** (`Good`) when the term owning its edge, if any,
 * `good_fixed`: a fixed point is good (its edge is its in-edge and its out-edge: a double pole, resolved at once);
 * the seeds: a non-anchor row's output (`V`) cell is unowned, and an anchor's is a fixed point (`sigP_anchor_out`:
   nothing reads an anchor), so **every output cycle is good** (`good_out`); the `Y` cells are unowned, anchor `0`'s `Y`
-  cell reads zero, so **the zero cycle is good** (`good_zero`); anchors `9` and `10` read zero at `X`, so their terms
+  cell reads zero, so **the zero cycle is good** (`good_zero`); anchors `6` and `7` read zero at `X`, so their terms
   are peeled and **the one and three cycles**, which hold their `C` cells, **are good** (`good_anchor_c`); the other
   cells (padding rows' `X`, `Y`, `C`) are fixed points;
 * **`p5z_deployed`**: every term owns a good cell's edge, so every term is peeled.
@@ -60,8 +60,8 @@ theorem not_owns_y (t : Term R5) (y : R5) : ¬ wiring5.Owns t (y, 1) := by
   | inl r => rintro (h | h) <;> simp_all
   | inr k => intro h; change (y, (1 : Fin 4)) = wiring5.pinCell k at h; unfold Wiring.pinCell at h; simp_all
 
-/-- The `V` cell of a row from `11` on is unowned. -/
-theorem not_owns_out_ge (t : Term R5) (r : ℕ) (hr : r < 2 ^ 22) (h11 : 11 ≤ r) :
+/-- The `V` cell of a row from `8` on is unowned. -/
+theorem not_owns_out_ge (t : Term R5) (r : ℕ) (hr : r < 2 ^ 22) (h11 : 8 ≤ r) :
     ¬ wiring5.Owns t (rowE ⟨r, hr⟩, 3) := by
   cases t with
   | inl r' => rintro (h | h) <;> simp_all
@@ -139,9 +139,9 @@ theorem good_zero (i : Cell R5) (hi : slotOfCell PR (idx i) = some 0) : Good i :
   rw [idx_cellAt]
   exact pslot_y_anchor (k := 0) (by norm_num)
 
-/-- Anchor `k`'s term (`k = 9, 10`: `X` reads zero) is peeled, and its `C` cell, on the slot `k − 8`, is good. -/
-theorem good_anchor_c (k : ℕ) (h9 : 9 ≤ k) (h11 : k < 11) :
-    Good (cellAt k (by omega) 2) ∧ slotOfCell PR (idx (cellAt k (by omega) 2)) = some (k - 8) := by
+/-- Anchor `k`'s term (`k = 6, 10`: `X` reads zero) is peeled, and its `C` cell, on the slot `k − 8`, is good. -/
+theorem good_anchor_c (k : ℕ) (h9 : 6 ≤ k) (h11 : k < 8) :
+    Good (cellAt k (by omega) 2) ∧ slotOfCell PR (idx (cellAt k (by omega) 2)) = some (k - 5) := by
   have hu := usedR_ge
   have hX : slotOfCell PR (idx (cellAt k (by omega) 0)) = some 0 := by
     rw [idx_cellAt (j := 0)]
@@ -154,7 +154,7 @@ theorem good_anchor_c (k : ℕ) (h9 : 9 ≤ k) (h11 : k < 11) :
 
 /-- **Every output cycle is good**: a non-anchor row's `V` cell is unowned, an anchor's is a fixed point. -/
 theorem good_out (r : ℕ) (hr : r < 2 ^ 22) : Good (cellAt r hr 3) := by
-  by_cases h11 : 11 ≤ r
+  by_cases h11 : 8 ≤ r
   · exact fun t ht => absurd ht (not_owns_out_ge t r hr h11)
   · apply good_fixed
     apply idx_injective
@@ -176,11 +176,11 @@ theorem good_all (i : Cell R5) : Good i := by
     · subst a0; exact good_zero i hs
     by_cases a1 : a = 1
     · subst a1
-      obtain ⟨hg, hsl⟩ := good_anchor_c 9 (by norm_num) (by norm_num)
+      obtain ⟨hg, hsl⟩ := good_anchor_c 6 (by norm_num) (by norm_num)
       exact good_of_slot hsl hg i hs
     by_cases a2 : a = 2
     · subst a2
-      obtain ⟨hg, hsl⟩ := good_anchor_c 10 (by norm_num) (by norm_num)
+      obtain ⟨hg, hsl⟩ := good_anchor_c 7 (by norm_num) (by norm_num)
       exact good_of_slot hsl hg i hs
     · obtain ⟨r, rfl⟩ : ∃ r, a = 3 + r := ⟨a - 3, by omega⟩
       have hr : r < 2 ^ 22 := by omega

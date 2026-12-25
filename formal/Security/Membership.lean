@@ -59,9 +59,9 @@ def piop (index : Spec.LeanPcs.Commitment) (input : Bytes) : Rpm.Comp (Option By
 def accepts (index : Spec.LeanPcs.Commitment) (attempt : Frame.Attempt) : Rpm.Comp Bool :=
   Frame.frameAccepts (piop index) Frame.idealPcsStatement attempt.data attempt.openings
 
-/-- **The statement a frame names**: `msg = y ‖ root`, the key the PIOP contract's address and its `piop_key`. -/
+/-- **The statement a frame names**: its `msg`, the key the PIOP contract's address and its `piop_key`. -/
 def statementOf (claim : Spec.Frame.ResolvedClaim) : Statement :=
-  ⟨claim.msg.take 24, claim.msg.drop 24, claim.key⟩
+  ⟨claim.msg, claim.key⟩
 
 /-- **The honest prover's coins**: `count` uniform words of `K` for every stream it draws. -/
 def uniformDraw (_stream : UInt64) (count : Nat) : Rpm.Comp (List K) :=
@@ -369,10 +369,10 @@ def ZeroKnowledgePre (simulator : Simulator) : Prop :=
 
 /-! ## Simulation-extractability -/
 
-/-- **A statement simulation-extractability simulates**: well-formed, with a 24-byte `y` and a 40-byte `root`, as the Rust's
-types hold it (`Spec.Membership.Statement.wellFormed`; `Relation` forces both lengths). -/
+/-- **A statement simulation-extractability simulates**: well-formed, with a 40-byte `msg`, as the Rust's
+types hold it (`Spec.Membership.Statement.wellFormed`; `Relation` forces its length). -/
 def Simulable (statement : Statement) : Prop :=
-  WellFormed statement ∧ statement.y.length = 24 ∧ statement.root.length = 40
+  WellFormed statement ∧ statement.msg.length = 40
 
 /-- **A query of a simulation-extractability adversary**: a query of the model, or a simulated proof of a
 statement of its choice (no witness; answered `none` unless the statement is `Simulable`). -/

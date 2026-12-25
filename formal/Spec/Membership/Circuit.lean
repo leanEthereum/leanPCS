@@ -13,10 +13,10 @@ Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, 
 input bit is a row whose three inputs read its own output (`v = v + v + v²`, so `v² = v`).
 
 **The builder** is transcribed step by step, in the Rust's order, since the order of the rows is the circuit: the
-`11` anchor rows first, constants folded as the Rust folds them (`not`, `xor`, `chi`), Keccak-f[1600] one row per
+`8` anchor rows first, constants folded as the Rust folds them (`not`, `xor`, `chi`), Keccak-f[1600] one row per
 χ bit and per XOR of θ, the membership statement. `finish` closes it on `2^logRows` rows: the **packing rows**
 after every row built (each public `K`-word from its `64` bits by `63` rows of Horner's rule, `(3, b, acc)`), the
-**anchors** in the first `11` rows (anchor `k` is `(0, 0, s_k)`, `s_k` the packed word `k` for `k < 8`, then the
+**anchors** in the first `8` rows (anchor `k` is `(0, 0, s_k)`, `s_k` the packed word `k` for `k < 5`, then the
 constants `0`, `1`, `3`), the last `16` rows **random rows** (`RandomShape`), and the **wiring** `σ`, each cell to
 the next of its cycle, a cycle being a source (a constant, or a row's `V` cell) and the cells reading it, in cell
 order; a free cell is its own cycle.
@@ -36,7 +36,7 @@ Rust's `membership_lean_data_is_current` pin. -/
 def usedRows : Nat := 3899177
 
 /-- `PUBLIC_WORDS`: the public `K`-words. -/
-def publicWords : Nat := 8
+def publicWords : Nat := 5
 
 /-- `PUBLIC_ROWS`: the anchor rows, one a public word, then one a constant (`0`, `1`, `3`). -/
 def publicRows : Nat := publicWords + 3
@@ -58,7 +58,7 @@ def pinnedCell (k : Nat) : Nat := 4 * k + 3
 
 /-- `anchor_values`: the anchors' values, the public words, then `0`, `1`, `3`. -/
 def anchorValues (words : List K) (k : Nat) : K :=
-  if k < publicWords then words.getD k 0 else if k = 8 then 0 else if k = 9 then 1 else three
+  if k < publicWords then words.getD k 0 else if k = 5 then 0 else if k = 6 then 1 else three
 
 /-- What a cell reads (`Src`): a constant, row `r`'s `V` cell, or nothing (a free cell, its own cycle). -/
 inductive Src where
@@ -262,7 +262,7 @@ def packWord (bits : List Src) : BuildM Src :=
     (bits.getD (wordBits - 1) .zero)
 
 /-- **Close the circuit** on `2^logRows` rows (`Builder::finish`), `public_[J][j]` bit `j` of public word `J`: the
-packing rows after every row built; the anchors `(0, 0, s_k)` in the first `11` rows; idle rows to `2^logRows`;
+packing rows after every row built; the anchors `(0, 0, s_k)` in the first `8` rows; idle rows to `2^logRows`;
 the last `16` rows random rows, the `k`-th from the last of shape `RandomShape.of k` (the Rust asserts room for
 them); the wiring. -/
 def finish (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit :=
@@ -278,14 +278,11 @@ def finish (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit :
     else b.rows.getD r.val idle
   ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start)⟩
 
-/-- `public_words`: the message `y ‖ root` (`y` the first `192` wires of `y`'s hash, the root's `320`; bit `i` bit
-`i % 8` of byte `i / 8`) as the eight public words, a word being eight bytes, big-endian: bit `j` of word `k` is bit
-`j % 8` of the message's byte `8k + 7 − j / 8`. -/
-def publicWordWires (y root : List Src) : List (List Src) :=
+/-- `public_words`: the message's `320` wires (bit `i` bit `i % 8` of byte `i / 8`) as the five public words, a word
+being eight bytes, big-endian: bit `j` of word `k` is bit `j % 8` of the message's byte `8k + 7 − j / 8`. -/
+def publicWordWires (msg : List Src) : List (List Src) :=
   (List.range publicWords).map fun word ↦
-    (List.range wordBits).map fun j ↦
-      let i := 8 * (8 * word + 7 - j / 8) + j % 8
-      if i < 192 then y.getD i .zero else root.getD (i - 192) .zero
+    (List.range wordBits).map fun j ↦ msg.getD (8 * (8 * word + 7 - j / 8) + j % 8) .zero
 
 /-- `tag_block`: the `256` constant wires of `tag32 tag` (`Spec.Frame.tag32`), byte order, low bit first. -/
 def tagBlock (tag : Bytes) : List Src :=
@@ -295,11 +292,12 @@ def tagBlock (tag : Bytes) : List Src :=
 /-- An empty builder: the anchor rows, idle until `finish` (`Builder::new`). -/
 def Builder.new : Builder := ⟨Array.replicate publicRows idle, #[]⟩
 
-/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `h40("membership-y", x)` (`y` its
-first `192` wires) and the leaf `h40("membership-leaf", x)` (`shake320` of the tag's constant wires and `x`'s); each level: the sibling's `320`
+/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `y = h40("membership-y", x)` and the
+leaf `h40("membership-leaf", x)` (`shake320` of the tag's constant wires and `x`'s); each level: the sibling's `320`
 input bits, the direction's, `left = node ⊕ (direction ∧ differ)` (one χ reading `¬direction`), `right = left ⊕
-differ`, the node `h40("membership-node", left ‖ right)`. The wires of `y` and the root. -/
-def membershipBuilder : BuildM (List Src × List Src) := do
+differ`, the node `h40("membership-node", left ‖ right)`; the message `h40("membership-msg", y ‖ root)`, its wires.
+-/
+def membershipBuilder : BuildM (List Src) := do
   let x ← (List.range 256).mapM fun _ ↦ Build.input
   let y ← Build.shake320 (tagBlock yTag ++ x)
   let mut node ← Build.shake320 (tagBlock leafTag ++ x)
@@ -315,12 +313,12 @@ def membershipBuilder : BuildM (List Src × List Src) := do
       right := right.push (← Build.xor l differ)
       left := left.push l
     node ← Build.shake320 (tagBlock nodeTag ++ left.toList ++ right.toList)
-  return (y, node)
+  Build.shake320 (tagBlock msgTag ++ y ++ node)
 
 /-- **The membership circuit** on `2^logRows` rows (`membership`; deployed at `logRows = 22`). -/
 def membership (logRows : Nat) : Circuit :=
   let r := (membershipBuilder.run Builder.new).run
-  finish logRows (publicWordWires r.1.1 r.1.2) r.2
+  finish logRows (publicWordWires r.1) r.2
 
 /-- The bits of `count` bytes, a byte's low bit first (zeros past the end of `bytes`). -/
 def bitsOfBytes (count : Nat) (bytes : Bytes) : List Bool :=
@@ -342,7 +340,7 @@ def readBit (v : Array Bool) : Src → Bool
   | .row r => v.getD r false
   | .free => false
 
-/-- Every row's output bit from the free inputs (`Circuit::outputs`): the inputs set, then each row from `11` on
+/-- Every row's output bit from the free inputs (`Circuit::outputs`): the inputs set, then each row from `8` on
 and the anchors last. -/
 def Circuit.outputs (c : Circuit) (inputs : List Bool) : Array Bool := Id.run do
   let mut v : Array Bool := Array.replicate c.rows.size false

@@ -26,9 +26,9 @@ scalar has a third limb, and a degenerate challenge (a zero among `1 + w_k(s)`, 
 `1 + t + s`, `s`, `Z'(s)`). The Rust inverts one product after that check; here each inverse is taken alone, the
 same values.
 
-**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (346 bytes: `32, 64`, the key, `y`,
-`root`, two 40-byte roots, seven 24-byte scalars) it returns `pcs_statement` of the three claims, or reverts: input
-of another length, other lengths than `32, 64`, a nonempty `piop_key`, a proof the verifier rejects. (It also
+**The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (322 bytes: `32, 40`, the key, `msg`,
+two 40-byte roots, seven 24-byte scalars) it returns `pcs_statement` of the three claims, or reverts: input
+of another length, other lengths than `32, 40`, a nonempty `piop_key`, a proof the verifier rejects. (It also
 reverts on value, which a pure call never carries.)
 -/
 
@@ -92,10 +92,10 @@ def limbCoordinates : (E × E) × E :=
 def label (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes :=
   name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
 
-/-- The statement as the Rust's types hold it: a 24-byte `y`, a 40-byte `root`, a 32-byte key whose `piop_key` (its bytes
+/-- The statement as the Rust's types hold it: a 40-byte `msg`, a 32-byte key whose `piop_key` (its bytes
 after the 20-byte address) is empty (`key_is_empty`). -/
 def Statement.wellFormed (s : Statement) : Bool :=
-  s.y.length == 24 && s.root.length == 40 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
+  s.msg.length == 40 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
 
 /-- **The claims at the challenges** (`reduce` after its reads), or `none` on a degenerate challenge. -/
 def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
@@ -189,15 +189,15 @@ def Claim.bytes (claim : Claim) (on : Spec.LeanPcs.Commitment) : Bytes :=
 def Claims.pcsClaims (claims : Claims) (index : Spec.LeanPcs.Commitment) (commitments : Commitments) : List Bytes :=
   [claims.witness.bytes commitments.witness, claims.wiring.bytes index, claims.copy.bytes commitments.table]
 
-/-- The contract's input's length: the resolved claim (98), two roots (80), seven scalars (168). -/
-def inputLen : Nat := 346
+/-- The contract's input's length: the resolved claim (74), two roots (80), seven scalars (168). -/
+def inputLen : Nat := 322
 
-/-- The statement and the stream of the contract's input (`parse`): the key, `y`, `root` from the claim; each
+/-- The statement and the stream of the contract's input (`parse`): the key and `msg` from the claim; each
 root's two scalars (`rootHalves`) then its answer, then the five other scalars. -/
 def parseInput (input : Bytes) : Statement × List E :=
-  let scalar (i : Nat) : E := elementOfBytes ((input.drop (178 + 24 * i)).take 24)
-  let root (k : Nat) : E × E := rootHalves ((input.drop (98 + 40 * k)).take 40)
-  (⟨(input.drop 34).take 24, (input.drop 58).take 40, (input.drop 2).take 32⟩,
+  let scalar (i : Nat) : E := elementOfBytes ((input.drop (154 + 24 * i)).take 24)
+  let root (k : Nat) : E × E := rootHalves ((input.drop (74 + 40 * k)).take 40)
+  (⟨(input.drop 34).take 40, (input.drop 2).take 32⟩,
     [(root 0).1, (root 0).2, scalar 0, (root 1).1, (root 1).2, scalar 1] ++ (List.range 5).map (scalar ∘ (· + 2)))
 
 section With
@@ -207,7 +207,7 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- **The PIOP contract's function** over `π`, at an index commitment and a size: on `claim ‖ transcript`, the three
 claims' bytes (`W`'s, the index's, `T`'s), whose `pcs_statement` the contract returns, or `none` where it reverts. -/
 def verifyFrameAt (index : Spec.LeanPcs.Commitment) (logRows : Nat) (input : Bytes) : m (Option (List Bytes)) := do
-  if input.length != inputLen || input.take 2 != [32, 64] then return none
+  if input.length != inputLen || input.take 2 != [32, 40] then return none
   let (statement, stream) := parseInput input
   let some (commitments, claims) ← verifyWith π index statement stream logRows | return none
   return some (claims.pcsClaims index commitments)

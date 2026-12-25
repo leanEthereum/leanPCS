@@ -649,7 +649,7 @@ theorem size5 : (Spec.Membership.membership 22).rows.size = 2 ^ 22 := by
   exact rows_size
 
 /-- **Row `r` of the deployed circuit** is v5c's (`v5cRow`: the anchors `(0, 0, s_k)`, `membershipT`'s rows from
-`11` on). -/
+`8` on). -/
 theorem rows5_getD {r : ℕ} (hr : r < 2 ^ 22) :
     (Spec.Membership.membership 22).rows.getD r idle = PaddedCircuit.v5cRow r := by
   have hr' : r < (membershipT 22).rows.size := by rw [rows_size]; exact hr
@@ -664,19 +664,19 @@ theorem usedRows5 : (Spec.Membership.membership 22).usedRows = PaddedCircuit.use
 
 theorem logRows5 : (Spec.Membership.membership 22).logRows = 22 := logRows_v5c 22
 
-/-- **Every row of v5c's circuit reads rows below `S + 504` only.** -/
+/-- **Every row of v5c's circuit reads rows below `S + 315` only.** -/
 theorem v5cRow_reads (r : ℕ) :
-    RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).x ∧
-      RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).y ∧
-      RowBelow (qr.2.rows.size + 504) (PaddedCircuit.v5cRow r).c := by
+    RowBelow (qr.2.rows.size + 315) (PaddedCircuit.v5cRow r).x ∧
+      RowBelow (qr.2.rows.size + 315) (PaddedCircuit.v5cRow r).y ∧
+      RowBelow (qr.2.rows.size + 315) (PaddedCircuit.v5cRow r).c := by
   have hb := closedRow_reads r
   unfold PaddedCircuit.v5cRow
-  by_cases h : r < 11
+  by_cases h : r < 8
   · rw [ite_eq_left h]
     exact ⟨rowBelow_const (Or.inl rfl), rowBelow_const (Or.inl rfl), hb.2.2⟩
   · rw [ite_eq_right h]; exact hb
 
-theorem key_below {N a : ℕ} (hN : qr.2.rows.size + 504 ≤ N) {s : Src} (hs : RowBelow (qr.2.rows.size + 504) s)
+theorem key_below {N a : ℕ} (hN : qr.2.rows.size + 315 ≤ N) {s : Src} (hs : RowBelow (qr.2.rows.size + 315) s)
     (h : kSlot s = some a) : a < N + 3 := by
   cases s with
   | zero => cases h; omega
@@ -685,8 +685,8 @@ theorem key_below {N a : ℕ} (hN : qr.2.rows.size + 504 ≤ N) {s : Src} (hs : 
   | free => cases h
   | row r' => cases h; have := hs r' rfl; omega
 
-/-- The cells' slots in v5c's rows are below `N + 3` when every row reads below `S + 504 ≤ N`. -/
-theorem slot_lt_of_below {N : ℕ} (hN : qr.2.rows.size + 504 ≤ N) (hNr : N ≤ 2 ^ 22) {x a : ℕ} (hx : x < 4 * N)
+/-- The cells' slots in v5c's rows are below `N + 3` when every row reads below `S + 315 ≤ N`. -/
+theorem slot_lt_of_below {N : ℕ} (hN : qr.2.rows.size + 315 ≤ N) (hNr : N ≤ 2 ^ 22) {x a : ℕ} (hx : x < 4 * N)
     (h : slotOfCell (Spec.Membership.membership 22).rows x = some a) : a < N + 3 := by
   have hr : x / 4 < 2 ^ 22 := by omega
   have hb := v5cRow_reads (x / 4)
@@ -722,7 +722,7 @@ theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Pa
 theorem paddedSigma_agree :
     Spec.Membership.paddedSigma (Spec.Membership.membership 22) = PaddedCircuit.paddedSigma := by
   have hU := PaddedCircuit.usedR_le
-  have hN : qr.2.rows.size + 504 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
+  have hN : qr.2.rows.size + 315 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
   have h :=
       paddedSigma_eq (Spec.Membership.membership 22) (by rw [logRows5]; exact sigma_eq_wiring 22)
       (by rw [size5, logRows5])

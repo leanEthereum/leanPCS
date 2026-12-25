@@ -29,10 +29,10 @@ def GatesIdx (w : ℕ → E) : Prop :=
 def CopiesIdx (w : ℕ → E) : Prop := ∀ c < 4 * 2 ^ 22, w (sigC c) = w c
 
 /-- The pinned cells hold the statement's words and the constants. -/
-def PinsIdx (s : Statement) (w : ℕ → E) : Prop := ∀ k < 11, w (4 * k + 2) = ofK (anchorValues s.words k)
+def PinsIdx (s : Statement) (w : ℕ → E) : Prop := ∀ k < 8, w (4 * k + 2) = ofK (anchorValues s.words k)
 
-/-- The pinned constants: anchors `8`, `9`, `10` hold `0`, `1`, `3` in their `C` cells. -/
-def PinsC (w : ℕ → E) : Prop := w (4 * 8 + 2) = 0 ∧ w (4 * 9 + 2) = 1 ∧ w (4 * 10 + 2) = ofK three
+/-- The pinned constants: anchors `5`, `6`, `7` hold `0`, `1`, `3` in their `C` cells. -/
+def PinsC (w : ℕ → E) : Prop := w (4 * 5 + 2) = 0 ∧ w (4 * 6 + 2) = 1 ∧ w (4 * 7 + 2) = ofK three
 
 theorem sigC_lt (c : ℕ) (hc : c < 4 * 2 ^ 22) : sigC c < 4 * 2 ^ 22 := by
   have hc' : c < 4 * (membershipT 22).rows.size := by rw [rows_size]; exact hc
@@ -67,31 +67,31 @@ def valE (w : ℕ → E) : Src → E
   | .free => 0
 
 /-- The anchors of the constants read them as `C`. -/
-theorem anchor_c (k : ℕ) (hk : 8 ≤ k) (hk' : k < 11) :
-    slotOfCell (membershipT 22).rows (4 * k + 2) = some (k - 8) := by
+theorem anchor_c (k : ℕ) (hk : 5 ≤ k) (hk' : k < 8) :
+    slotOfCell (membershipT 22).rows (4 * k + 2) = some (k - 5) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 2) / 4 = k by omega,
     rows_getD k (by omega), closedRow_anchor (by omega)]
   unfold anchorRow sources
-  have e : ((List.range 8).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
-      k .zero = [Src.zero, Src.one, Src.three].getD (k - 8) .zero := by
+  have e : ((List.range 5).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
+      k .zero = [Src.zero, Src.one, Src.three].getD (k - 5) .zero := by
     rw [List.getD_append_right _ _ _ _ (by simp; omega)]
     simp
   rw [e]
   interval_cases k <;> rfl
 
-/-- Anchors `8`, `9`, `10` take the values `0`, `1`, `three`. -/
+/-- Anchors `5`, `6`, `7` take the values `0`, `1`, `three`. -/
 theorem anchorValues_const (s : Statement) :
-    anchorValues s.words 8 = 0 ∧ anchorValues s.words 9 = 1 ∧ anchorValues s.words 10 = three := by
+    anchorValues s.words 5 = 0 ∧ anchorValues s.words 6 = 1 ∧ anchorValues s.words 7 = three := by
   refine ⟨?_, ?_, ?_⟩ <;> simp [anchorValues, publicWords]
 
 /-- Cells holding the statement's pinned values satisfy `PinsC`. -/
 theorem pinsC_of {s : Statement} {w : ℕ → E} (hp : PinsIdx s w) : PinsC w := by
   have hv := anchorValues_const s
   refine ⟨?_, ?_, ?_⟩
-  · rw [hp 8 (by norm_num), hv.1]; exact map_zero (algebraMap K E)
-  · rw [hp 9 (by norm_num), hv.2.1]; exact map_one (algebraMap K E)
-  · rw [hp 10 (by norm_num), hv.2.2]
+  · rw [hp 5 (by norm_num), hv.1]; exact map_zero (algebraMap K E)
+  · rw [hp 6 (by norm_num), hv.2.1]; exact map_one (algebraMap K E)
+  · rw [hp 7 (by norm_num), hv.2.2]
 
 /-- **A reading cell holds what it reads.** -/
 theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (hcl : c < 4 * 2 ^ 22)
@@ -100,13 +100,13 @@ theorem read_cell {w : ℕ → E} (hc : CopiesIdx w) (hp : PinsC w) {c : ℕ} (h
   cases src with
   | free => exact absurd rfl hfree
   | zero =>
-    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 8 (by norm_num) (by norm_num))]
+    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 5 (by norm_num) (by norm_num))]
     exact hp.1
   | one =>
-    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 9 (by norm_num) (by norm_num))]
+    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 6 (by norm_num) (by norm_num))]
     exact hp.2.1
   | three =>
-    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 10 (by norm_num) (by norm_num))]
+    rw [copies_slot hc hcl (by norm_num) hsrc (anchor_c 7 (by norm_num) (by norm_num))]
     exact hp.2.2
   | row r' =>
     have := hrow r' rfl
@@ -130,7 +130,7 @@ theorem slot_c (r : ℕ) (hr : r < 2 ^ 22) :
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show (4 * r + 2) / 4 =
       r by omega, rows_getD r hr]
 
-theorem rowBelow_lt {s : Src} (h : RowBelow (qr.2.rows.size + 504) s) : ∀ r', s = .row r' → r' < 2 ^ 22 := by
+theorem rowBelow_lt {s : Src} (h : RowBelow (qr.2.rows.size + 315) s) : ∀ r', s = .row r' → r' < 2 ^ 22 := by
   intro r' hr
   exact lt_of_lt_of_le (h r' hr) (le_trans size_lt_random (Nat.sub_le _ _))
 

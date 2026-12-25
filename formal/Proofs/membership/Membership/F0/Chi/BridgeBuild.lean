@@ -9,7 +9,7 @@ public import Membership.F0.Chi.BridgeKeccak
 # The membershipT rows: the two builders make the same rows
 
 `sim_membershipBuilder`: from every builder, the statement's `membershipBuilder` and `ChiCircuit`'s
-`membershipBuild` make the same rows and inputs and return the same wires of `y` and of the root
+`membershipBuild` make the same rows and inputs and return the same wires of the message
 (read by `srcTr`).
 -/
 
@@ -39,12 +39,12 @@ def levelStep (node : List Src) : BuildM (ForInStep (List Src)) := do
   pure (ForInStep.yield node)
 
 /-- The membershipT rows. -/
-def membershipBuilder : BuildM (List Src × List Src) := do
+def membershipBuilder : BuildM (List Src) := do
   let x ← (List.range 256).mapM fun _ => input
   let y ← shake320 (tagBlock yTag ++ x)
   let node ← shake320 (tagBlock leafTag ++ x)
   let root ← forIn [:depth] node fun _ node => levelStep node
-  pure (y, root)
+  shake320 (tagBlock msgTag ++ y ++ root)
 
 end Q
 
@@ -125,7 +125,7 @@ theorem sim_levelStep (node : List Spec.Membership.Src) :
 /-- **The membershipT rows**: the same rows and inputs, the same wires of `y` and of the root. -/
 theorem sim_membershipBuilder :
     SimR Spec.Membership.membershipBuilder ChiCircuit.membershipBuild
-      (fun r r' => r'.1 = (r.1.map srcTr).toArray ∧ r'.2 = (r.2.map srcTr).toArray) := by
+      (fun r r' => r' = (r.map srcTr).toArray) := by
   rw [membershipBuilder_eq]
   unfold Q.membershipBuilder ChiCircuit.membershipBuild
   simp only [ChiCircuit.Builder.freeBits, bind_assoc, pure_bind]
@@ -143,10 +143,16 @@ theorem sim_membershipBuilder :
   refine (sim_shake320 _).bind fun leaf leaf' hl' => ?_
   subst hl'
   rw [forIn_range, ← depth_eq]
-  exact (simR_forIn_foldlM (List.range Spec.Membership.depth) _ _
+  refine (simR_forIn_foldlM (List.range Spec.Membership.depth) _ _
     (fun s t => t = (s.map srcTr).toArray) leaf _ rfl fun _ _ s t hst => by
       subst hst
-      exact sim_levelStep s).bind fun root root' hr => SimR.pure ⟨rfl, hr⟩
+      exact sim_levelStep s).bind fun root root' hr => ?_
+  subst hr
+  have hm : ((Spec.Membership.tagBlock Spec.Membership.msgTag ++ y ++ root).map srcTr).toArray =
+      ChiCircuit.tagBlock Spec.Membership.msgTag ++ (y.map srcTr).toArray ++ (root.map srcTr).toArray := by
+    rw [List.map_append, List.map_append, ← tagBlock_map, ← List.append_toArray, ← List.append_toArray]
+  rw [← hm]
+  exact sim_shake320 _
 
 end Membership.F0.ChiBridge
 

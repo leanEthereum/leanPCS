@@ -40,7 +40,7 @@ def finishT (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit 
 /-- The membership circuit closed by `finishT`. -/
 def membershipT (logRows : Nat) : Circuit :=
   let r := (membershipBuilder.run Builder.new).run
-  finishT logRows (publicWordWires r.1.1 r.1.2) r.2
+  finishT logRows (publicWordWires r.1) r.2
 
 /-- **A circuit with v5c's anchors**: every anchor row (`k < publicRows`) `(0, 0, s_k)`, the wiring rebuilt. -/
 def circuitV5c (c : Circuit) : Circuit :=

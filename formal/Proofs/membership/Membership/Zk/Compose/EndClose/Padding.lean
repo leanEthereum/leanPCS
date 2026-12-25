@@ -17,7 +17,7 @@ padding words are drawn just before (`padD`), uniform on the lists of `paddingCo
 * `pr_padD_bind`: an event after the padding words is the average over the three tables;
 * `pr_padD_le`: two continuations that agree on average over `c, e` for every `x` off `Bad` differ by at most the
   uniform probability of `Bad`, `badX`;
-* `badX_le`: `badX ≤ 2^-126`, the deployed circuit having at least `183,485` padding rows (`paddingRows_ge`);
+* `badX_le`: `badX ≤ 2^-126`, the deployed circuit having at least `66,941` padding rows (`paddingRows_ge`);
 * **`gameLate_le`**: `gameLate witnessCells` and `gameLate (fun _ ↦ #[])` output `true` within the probability that
   the decision is not constant and `s ∈ K`, plus `badX`, both ways.
 -/
@@ -48,8 +48,8 @@ def padList (t : PadT) : List K := (paddingOf t.1 t.2.1 t.2.2).toList
 /-- The padding words the prover draws, in the model's coins. -/
 noncomputable def padD : ProbComp (List K) := (draws paddingCount uniformWord).toProbComp
 
-/-- At least `183,485` padding rows: the builder's rows are at most `4,010,315` (`S_le`). -/
-theorem paddingRows_ge : 183485 ≤ 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows := by
+/-- At least `66,941` padding rows: the builder's rows are at most `4,127,048` (`S_le`). -/
+theorem paddingRows_ge : 66941 ≤ 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows := by
   rw [Membership.Completeness.deployedIndex_circuit, Claims.membership_logRows,
     show (logRows : Nat) = 22 from rfl, F0.SigmaEq.usedRows5, Membership.F0.PaddedCircuit.usedR_eq]
   have h := Membership.F0.ChiClosed.S_le

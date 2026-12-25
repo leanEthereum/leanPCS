@@ -9,7 +9,7 @@ public import Membership.F0.Chi.Folds
 /-!
 # The order of the rows
 
-`closedRow_order`: an input row reads itself; every other row of `membershipT 22` reads rows from `11` on, before it
+`closedRow_order`: an input row reads itself; every other row of `membershipT 22` reads rows from `8` on, before it
 unless it is an anchor.
 -/
 
@@ -26,55 +26,48 @@ def Reads (r r' : ℕ) : Prop :=
   ((membershipT 22).rows.getD r idle).x = .row r' ∨ ((membershipT 22).rows.getD r idle).y = .row r' ∨
     ((membershipT 22).rows.getD r idle).c = .row r'
 
-/-- What a row may read for the honest computation's order: a row from `11` on, before it unless it is an
+/-- What a row may read for the honest computation's order: a row from `8` on, before it unless it is an
 anchor. -/
-def OkSrc (r : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → 11 ≤ r' ∧ (r < 11 ∨ r' < r)
+def OkSrc (r : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → 8 ≤ r' ∧ (r < 8 ∨ r' < r)
 
 theorem okSrc_const {r : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ s = .three ∨ s = .free) : OkSrc r s := by
   intro r' hr; rcases h with rfl | rfl | rfl | rfl <;> cases hr
 
-theorem okSrc_cases {r : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' < r) :
+theorem okSrc_cases {r : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < r) :
     OkSrc r s := by
   rcases h with rfl | rfl | ⟨r', rfl, h1, h2⟩
   · exact okSrc_const (Or.inl rfl)
   · exact okSrc_const (Or.inr (Or.inl rfl))
   · intro r'' e; injection e with e; subst e; exact ⟨h1, Or.inr h2⟩
 
-theorem pw_ok (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    ∀ r', (pw.getD J []).getD j .zero = .row r' → 11 ≤ r' ∧ r' < qr.2.rows.size := by
+theorem pw_ok (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
+    ∀ r', (pw.getD J []).getD j .zero = .row r' → 8 ≤ r' ∧ r' < qr.2.rows.size := by
   intro r' e
   rw [pw_getD J j hJ hj] at e
-  split at e
-  · rcases wire_cases (8 * (8 * J + 7 - j / 8) + j % 8) (by omega) _ (List.mem_cons_self ..) with
-      h | h | ⟨r'', h, h1, h2⟩
-    · rw [h] at e; cases e
-    · rw [h] at e; cases e
-    · rw [h] at e; injection e with e; subst e; exact ⟨h1, h2⟩
-  · rcases wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) with
-      h | h | ⟨r'', h, h1, h2⟩
-    · rw [h] at e; cases e
-    · rw [h] at e; cases e
-    · rw [h] at e; injection e with e; subst e; exact ⟨h1, h2⟩
+  rcases wire_cases _ (wire_index_lt J j hJ hj) with h | h | ⟨r'', h, h1, h2⟩
+  · rw [h] at e; cases e
+  · rw [h] at e; cases e
+  · rw [h] at e; injection e with e; subst e; exact ⟨h1, h2⟩
 
-/-- **The order of the rows**: an input row reads itself; every other row reads rows from `11` on, before it
+/-- **The order of the rows**: an input row reads itself; every other row reads rows from `8` on, before it
 unless it is an anchor. -/
 theorem closedRow_order (r : ℕ) :
-    (11 ≤ r ∧ r < qr.2.rows.size ∧ r ∈ qr.2.inputs ∧ closedRow r = ⟨.row r, .row r, .row r⟩) ∨
+    (8 ≤ r ∧ r < qr.2.rows.size ∧ r ∈ qr.2.inputs ∧ closedRow r = ⟨.row r, .row r, .row r⟩) ∨
       (OkSrc r (closedRow r).x ∧ OkSrc r (closedRow r).y ∧ OkSrc r (closedRow r).c) := by
   have h11 := S_ge
-  have hsrc : ∀ k, k < 11 → OkSrc k (sources.getD k .zero) := by
+  have hsrc : ∀ k, k < 8 → OkSrc k (sources.getD k .zero) := by
     intro k hk r' hr
     refine ⟨?_, Or.inl hk⟩
     unfold sources at hr
     rw [List.getD_eq_getElem?_getD] at hr
-    by_cases hk8 : k < 8
+    by_cases hk8 : k < 5
     · rw [List.getElem?_append_left (by simpa using hk8)] at hr
       simp only [List.getElem?_map, List.getElem?_range hk8, Option.map_some, Option.getD_some] at hr
       cases hr; omega
     · rw [List.getElem?_append_right (by simpa using hk8)] at hr
       simp only [List.length_map, List.length_range] at hr
-      rcases h : k - 8 with _ | _ | _ | m <;> simp [h] at hr
-  by_cases h1 : r < 11
+      rcases h : k - 5 with _ | _ | _ | m <;> simp [h] at hr
+  by_cases h1 : r < 8
   · right
     rw [closedRow_anchor h1]
     unfold anchorRow
@@ -96,7 +89,7 @@ theorem closedRow_order (r : ℕ) :
         okSrc_cases (hs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))⟩
   · right
     rw [closedRow_pack h1 h2 h3]
-    by_cases hp : r - qr.2.rows.size < 504
+    by_cases hp : r - qr.2.rows.size < 315
     · have hJ : (r - qr.2.rows.size) / 63 < pw.length := by rw [pw_len]; omega
       have he : r - qr.2.rows.size = 63 * ((r - qr.2.rows.size) / 63) + (r - qr.2.rows.size) % 63 := by omega
       rw [he, packAll_getD pw _ _ _ pw_length hJ (Nat.mod_lt _ (by decide))]
@@ -112,7 +105,7 @@ theorem closedRow_order (r : ℕ) :
     · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_packAll_pw]; omega)]
       exact ⟨okSrc_const (by simp [idle]), okSrc_const (by simp [idle]), okSrc_const (by simp [idle])⟩
 
-theorem no_reads {a b : ℕ} (ha : a < 2 ^ 22) (hab : (11 ≤ a ∧ a < b) ∨ b < 11) (hne : a ≠ b) : ¬ Reads a b := by
+theorem no_reads {a b : ℕ} (ha : a < 2 ^ 22) (hab : (8 ≤ a ∧ a < b) ∨ b < 8) (hne : a ≠ b) : ¬ Reads a b := by
   unfold Reads
   rw [rows_getD a ha]
   rcases closedRow_order a with ⟨-, -, -, hrow⟩ | ⟨hx, hy, hc⟩
@@ -125,7 +118,7 @@ theorem no_reads {a b : ℕ} (ha : a < 2 ^ 22) (hab : (11 ≤ a ∧ a < b) ∨ b
 
 /-- A row reading itself is an input row, its three sources itself. -/
 theorem reads_self {a : ℕ} (ha : a < 2 ^ 22) (h : Reads a a) :
-    11 ≤ a ∧ a < qr.2.rows.size ∧ a ∈ qr.2.inputs ∧ closedRow a = ⟨.row a, .row a, .row a⟩ := by
+    8 ≤ a ∧ a < qr.2.rows.size ∧ a ∈ qr.2.inputs ∧ closedRow a = ⟨.row a, .row a, .row a⟩ := by
   unfold Reads at h
   rw [rows_getD a ha] at h
   rcases closedRow_order a with h' | ⟨hx, hy, hc⟩
@@ -137,22 +130,22 @@ theorem reads_self {a : ℕ} (ha : a < 2 ^ 22) (h : Reads a a) :
     · have := hc a e; omega
 
 /-- The loops' lists: no row reads one set after it. -/
-theorem order_pairwise (lo n : ℕ) (hlo : 11 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
-    (List.range' lo n ++ List.range 11).Pairwise (fun a b => a ≠ b ∧ ¬ Reads a b) := by
+theorem order_pairwise (lo n : ℕ) (hlo : 8 ≤ lo) (hn : lo + n ≤ 2 ^ 22) :
+    (List.range' lo n ++ List.range 8).Pairwise (fun a b => a ≠ b ∧ ¬ Reads a b) := by
   rw [List.pairwise_append]
   refine ⟨?_, ?_, ?_⟩
   · refine (List.pairwise_lt_range' (s := lo) (n := n)).imp_of_mem fun {a b} ha hb hab => ?_
     simp only [List.mem_range'_1] at ha hb
     exact ⟨by omega, no_reads (by omega) (Or.inl ⟨by omega, hab⟩) (by omega)⟩
-  · refine (List.pairwise_lt_range (n := 11)).imp_of_mem fun {a b} ha hb hab => ?_
+  · refine (List.pairwise_lt_range (n := 8)).imp_of_mem fun {a b} ha hb hab => ?_
     simp only [List.mem_range] at ha hb
     exact ⟨by omega, no_reads (by omega) (Or.inr hb) (by omega)⟩
   · intro a ha b hb
     simp only [List.mem_range'_1, List.mem_range] at ha hb
     exact ⟨by omega, no_reads (by omega) (Or.inr hb) (by omega)⟩
 
-/-- Input rows lie between `11` and the number of built rows. -/
-theorem inputs_lt (r : ℕ) (h : r ∈ qr.2.inputs) : 11 ≤ r ∧ r < qr.2.rows.size := by
+/-- Input rows lie between `8` and the number of built rows. -/
+theorem inputs_lt (r : ℕ) (h : r ∈ qr.2.inputs) : 8 ≤ r ∧ r < qr.2.rows.size := by
   have := builder_facts.1.input_range r (by rw [bTr_inputs]; exact h)
   rw [bTr_size] at this
   exact this

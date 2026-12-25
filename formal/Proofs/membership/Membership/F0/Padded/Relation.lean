@@ -11,7 +11,7 @@ public import Membership.F0.Padded.Padded
 For values `w` of the cells whose gates hold on the used rows, which the **padded** wiring keeps (`CopiesP`) and which
 hold the pins (`PinsV`: the anchors' `V` cells, v5c), `membershipT`'s `ChiClosed.relation_of_sat` applies to `wT w`:
 
-* the used cells kept but for the cells of anchors `9`, `10` that differ (v5c's `Y` cells read zero, `membershipT`'s
+* the used cells kept but for the cells of anchors `6`, `7` that differ (v5c's `Y` cells read zero, `membershipT`'s
   read the constants one and three: `wT` puts `1`, `3` at them, and `0` at the `V` cells, `V = Y + C + X C = 0` on
   `X = 0`, `Y = C = 1` (`3`));
 * every padding cell given the constant `membershipT` reads there (`1` at a random row's `X` cell reading one, `0`
@@ -22,7 +22,7 @@ constants), its copies (each of its slots holds one value: its used cells by `co
 slot's constant; a padding row's output cell is alone in its slot) and its pins on the `C` cells: by the anchors' gates
 (`anchor_facts`: all of an anchor's `X`, `Y` cells hold the pinned zero, so its gate carries the pin from `V` to
 `C`; the zero cycle: `V = z²` on anchor `8`). The secret is the one the input rows' `V` cells spell, and those cells are
-used (rows from `11` on), so it is read off `w` itself.
+used (rows from `8` on), so it is read off `w` itself.
 -/
 
 namespace Membership.F0.PaddedCircuit
@@ -32,15 +32,15 @@ open Spec.Membership ChiClosed ChiWiring Spec.Field LeanPcs.Field
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 
 /-- v5c's pins: the anchors' `V` cells hold the statement's words and the constants. -/
-def PinsV (s : Statement) (w : ℕ → E) : Prop := ∀ k < 11, w (4 * k + 3) = ofK (anchorValues s.words k)
+def PinsV (s : Statement) (w : ℕ → E) : Prop := ∀ k < 8, w (4 * k + 3) = ofK (anchorValues s.words k)
 
 /-- A padding cell's value in the transfer: `1` where `membershipT` reads one, `0` elsewhere. -/
 noncomputable def padVal (c : ℕ) : E := if slotOfCell (membershipT 22).rows c = some 1 then 1 else 0
 
-/-- **v5c's cells moved to `membershipT`**: the used cells kept but for anchors `9`, `10`'s `Y` and `V` cells
+/-- **v5c's cells moved to `membershipT`**: the used cells kept but for anchors `6`, `7`'s `Y` and `V` cells
 (`1`, `0` and `3`, `0`), the padding cells `membershipT`'s constants. -/
 noncomputable def wT (w : ℕ → E) (c : ℕ) : E :=
-  if c = 37 then 1 else if c = 41 then ofK three else if c = 39 ∨ c = 43 then 0
+  if c = 25 then 1 else if c = 29 then ofK three else if c = 27 ∨ c = 31 then 0
   else if c < 4 * usedR then w c else padVal c
 
 /-- The value a slot of `membershipT` holds under `wT w`: `0`, `1`, `3`, or row `r`'s `V` cell. -/
@@ -71,40 +71,41 @@ theorem slotVal_row (w : ℕ → E) (r : ℕ) : slotVal w (3 + r) = wT w (4 * r 
   unfold slotVal
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show 3 + r - 3 = r by omega]
 
-theorem wT_used {w : ℕ → E} {c : ℕ} (h : c < 4 * usedR) (hn : c ≠ 37 ∧ c ≠ 39 ∧ c ≠ 41 ∧ c ≠ 43) :
+theorem wT_used {w : ℕ → E} {c : ℕ} (h : c < 4 * usedR) (hn : c ≠ 25 ∧ c ≠ 27 ∧ c ≠ 29 ∧ c ≠ 31) :
     wT w c = w c := by
   unfold wT
   rw [ite_eq_right hn.1, ite_eq_right hn.2.2.1, ite_eq_right (by omega), ite_eq_left h]
 
-theorem wT_37 (w : ℕ → E) : wT w 37 = 1 := by unfold wT; rw [ite_eq_left rfl]
-theorem wT_41 (w : ℕ → E) : wT w 41 = ofK three := by unfold wT; rw [ite_eq_right (by norm_num), ite_eq_left rfl]
-theorem wT_39 (w : ℕ → E) : wT w 39 = 0 := by
+theorem wT_25 (w : ℕ → E) : wT w 25 = 1 := by unfold wT; rw [ite_eq_left rfl]
+theorem wT_29 (w : ℕ → E) : wT w 29 = ofK three := by unfold wT; rw [ite_eq_right (by norm_num), ite_eq_left rfl]
+theorem wT_27 (w : ℕ → E) : wT w 27 = 0 := by
   unfold wT; rw [ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left (Or.inl rfl)]
-theorem wT_43 (w : ℕ → E) : wT w 43 = 0 := by
+theorem wT_31 (w : ℕ → E) : wT w 31 = 0 := by
   unfold wT; rw [ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left (Or.inr rfl)]
 
 theorem wT_pad {w : ℕ → E} {c : ℕ} (h : 4 * usedR ≤ c) : wT w c = padVal c := by
   have hu := usedR_ge
   unfold wT
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+  rw [ite_eq_right (show ¬ c = 25 by omega), ite_eq_right (show ¬ c = 29 by omega),
+    ite_eq_right (show ¬ (c = 27 ∨ c = 31) by omega), ite_eq_right (show ¬ c < 4 * usedR by omega)]
 
 /-- **The anchors' cells under v5c's pins and gates**: `X` and `Y` read zero (the zero cycle holds `z` with
 `z² = V₈ = 0`), so the gate carries the pin from `V` to `C`. -/
 theorem anchor_facts {s : Statement} {w : ℕ → E}
     (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
-    (hc : CopiesP w) (hp : PinsV s w) (k : ℕ) (hk : k < 11) :
+    (hc : CopiesP w) (hp : PinsV s w) (k : ℕ) (hk : k < 8) :
     w (4 * k) = 0 ∧ w (4 * k + 1) = 0 ∧ w (4 * k + 2) = ofK (anchorValues s.words k) := by
   have hu := usedR_ge
-  have hz : w (4 * 8) = 0 := by
-    have e1 : w (4 * 8) = w (4 * 8 + 1) :=
+  have hz : w (4 * 5) = 0 := by
+    have e1 : w (4 * 5) = w (4 * 5 + 1) :=
       copiesP_slot hc (by omega) (by omega) (pslot_x_anchor (by norm_num)) (pslot_y_anchor (by norm_num))
-    have e2 : w (4 * 8) = w (4 * 8 + 2) := by
+    have e2 : w (4 * 5) = w (4 * 5 + 2) := by
       refine copiesP_slot hc (by omega) (by omega) (pslot_x_anchor (by norm_num)) ?_
       rw [pslot_used (by omega) (by omega) (by omega)]
-      exact anchor_c 8 (by norm_num) (by norm_num)
-    have g := hg 8 (by omega)
-    have hp8 : w (4 * 8 + 3) = 0 := by
-      rw [hp 8 (by norm_num), (anchorValues_const s).1]; exact ofK_zero
+      exact anchor_c 5 (by norm_num) (by norm_num)
+    have g := hg 5 (by omega)
+    have hp8 : w (4 * 5 + 3) = 0 := by
+      rw [hp 5 (by norm_num), (anchorValues_const s).1]; exact ofK_zero
     unfold Chi.gate at g
     rw [hp8, ← e1, ← e2] at g
     rw [zero_add, CharTwo.add_self_eq_zero, zero_add] at g
@@ -129,9 +130,9 @@ theorem pinsC_of_v5 {s : Statement} {w : ℕ → E}
     (hc : CopiesP w) (hp : PinsV s w) : PinsC w := by
   have hv := anchorValues_const s
   refine ⟨?_, ?_, ?_⟩
-  · rw [(anchor_facts hg hc hp 8 (by norm_num)).2.2, hv.1]; exact ofK_zero
-  · rw [(anchor_facts hg hc hp 9 (by norm_num)).2.2, hv.2.1]; exact ofK_one
-  · rw [(anchor_facts hg hc hp 10 (by norm_num)).2.2, hv.2.2]
+  · rw [(anchor_facts hg hc hp 5 (by norm_num)).2.2, hv.1]; exact ofK_zero
+  · rw [(anchor_facts hg hc hp 6 (by norm_num)).2.2, hv.2.1]; exact ofK_one
+  · rw [(anchor_facts hg hc hp 7 (by norm_num)).2.2, hv.2.2]
 
 /-- **Under `wT w`, every cell of a slot of `membershipT` holds the slot's value.** -/
 theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd : d < 4 * 2 ^ 22)
@@ -142,38 +143,38 @@ theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd 
   · have e : d = 4 * (d / 4) + 3 := by omega
     rw [e, slotOfCell_out] at h
     rw [← Option.some.inj h, slotVal_row, ← e]
-  by_cases hd37 : d = 37
-  · subst hd37
-    rw [show (37 : ℕ) = 4 * 9 + 1 from rfl, anchor_y 9 (by norm_num) (by norm_num)] at h
-    rw [← Option.some.inj h, wT_37]
+  by_cases hd25 : d = 25
+  · subst hd25
+    rw [show (25 : ℕ) = 4 * 6 + 1 from rfl, anchor_y 6 (by norm_num) (by norm_num)] at h
+    rw [← Option.some.inj h, wT_25]
     unfold slotVal; rw [ite_eq_right (by norm_num), ite_eq_left rfl]
-  by_cases hd41 : d = 41
-  · subst hd41
-    rw [show (41 : ℕ) = 4 * 10 + 1 from rfl, anchor_y 10 (by norm_num) (by norm_num)] at h
-    rw [← Option.some.inj h, wT_41]
+  by_cases hd29 : d = 29
+  · subst hd29
+    rw [show (29 : ℕ) = 4 * 7 + 1 from rfl, anchor_y 7 (by norm_num) (by norm_num)] at h
+    rw [← Option.some.inj h, wT_29]
     unfold slotVal; rw [ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left rfl]
   by_cases hdU : d < 4 * usedR
   · rw [wT_used hdU (by omega)]
-    have hk : ∀ k, 8 ≤ k → k < 11 → slotOfCell (membershipT 22).rows d = some (k - 8) →
+    have hk : ∀ k, 5 ≤ k → k < 8 → slotOfCell (membershipT 22).rows d = some (k - 5) →
         w d = w (4 * k + 2) := fun k h8 h11 hs =>
-      copiesP_used hc hdU (by omega) hd37 hd41 (by omega) (by omega) hs (anchor_c k h8 h11)
+      copiesP_used hc hdU (by omega) hd25 hd29 (by omega) (by omega) hs (anchor_c k h8 h11)
     by_cases a0 : a = 0
     · subst a0
-      rw [hk 8 (by norm_num) (by norm_num) h, hp.1]
+      rw [hk 5 (by norm_num) (by norm_num) h, hp.1]
       unfold slotVal; rw [ite_eq_left rfl]
     by_cases a1 : a = 1
     · subst a1
-      rw [hk 9 (by norm_num) (by norm_num) h, hp.2.1]
+      rw [hk 6 (by norm_num) (by norm_num) h, hp.2.1]
       unfold slotVal; rw [ite_eq_right (by norm_num), ite_eq_left rfl]
     by_cases a2 : a = 2
     · subst a2
-      rw [hk 10 (by norm_num) (by norm_num) h, hp.2.2]
+      rw [hk 7 (by norm_num) (by norm_num) h, hp.2.2]
       unfold slotVal; rw [ite_eq_right (by norm_num), ite_eq_right (by norm_num), ite_eq_left rfl]
     · obtain ⟨r', rfl⟩ : ∃ r', a = 3 + r' := ⟨a - 3, by omega⟩
       have hr' := slot_read_row hd h3 h
       have hr11 := slot_read_ge hdU h3 h
       rw [slotVal_row, wT_used (by omega) (by omega)]
-      exact copiesP_used hc hdU (by omega) hd37 hd41 (by omega) (by omega) h (slotOfCell_out r')
+      exact copiesP_used hc hdU (by omega) hd25 hd29 (by omega) (by omega) h (slotOfCell_out r')
   · rw [wT_pad (by omega)]
     unfold padVal
     have e : d = 4 * (d / 4) + d % 4 := by omega
@@ -213,19 +214,19 @@ theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
   have hu := usedR_ge
   intro r hr
   by_cases hU : r < usedR
-  · by_cases h9 : r = 9
+  · by_cases h9 : r = 6
     · subst h9
-      have f := anchor_facts hg hc hp 9 (by norm_num)
+      have f := anchor_facts hg hc hp 6 (by norm_num)
       have hv := (anchorValues_const s).2.1
-      rw [wT_used (by omega) (by omega), wT_37, wT_used (by omega) (by omega), wT_39, f.1,
+      rw [wT_used (by omega) (by omega), wT_25, wT_used (by omega) (by omega), wT_27, f.1,
         f.2.2, hv, ofK_one]
       unfold Chi.gate
       rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
-    by_cases h10 : r = 10
+    by_cases h10 : r = 7
     · subst h10
-      have f := anchor_facts hg hc hp 10 (by norm_num)
+      have f := anchor_facts hg hc hp 7 (by norm_num)
       have hv := (anchorValues_const s).2.2
-      rw [wT_used (by omega) (by omega), wT_41, wT_used (by omega) (by omega), wT_43, f.1,
+      rw [wT_used (by omega) (by omega), wT_29, wT_used (by omega) (by omega), wT_31, f.1,
         f.2.2, hv]
       unfold Chi.gate
       rw [zero_mul, add_zero, zero_add, CharTwo.add_self_eq_zero]
@@ -256,12 +257,12 @@ theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
   exact (anchor_facts hg hc hp k hk).2.2
 
 /-- **v5c's cells satisfying its gates (on the used rows), its padded copies and its pins spell a secret of the
-statement**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to `y` and the root. -/
-theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hy : s.y.length = 24) (hr : s.root.length = 40)
+statement**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to the message. -/
+theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hm : s.msg.length = 40)
     (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) :
-    (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by
-  have h := relation_of_sat hy hr (gatesIdx_wT hg hc hp) (copiesIdx_wT hc (pinsC_of_v5 hg hc hp))
+    (secretOfW w).msg = s.msg := by
+  have h := relation_of_sat hm (gatesIdx_wT hg hc hp) (copiesIdx_wT hc (pinsC_of_v5 hg hc hp))
     (pinsIdx_wT hg hc hp)
   have e : secretOfW (wT w) = secretOfW w := by
     unfold secretOfW vOf

@@ -14,12 +14,11 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
 
 1. every built row's `V` cell holds a bit, the gate's output on bits of what it reads (`built_bit`; an input row
    reads its own output, so `v² = v`): the bits `vOf w` satisfy `ChiCircuit`'s rows (`sat_vOf`), and so the wires of
-   `y` and of the root hold the bits of `Secret.y` and `Secret.root` of the secret the input bits spell
-   (`builder_facts`);
+   the message hold the bits of `Secret.msg` of the secret the input bits spell (`builder_facts`);
 2. the packing rows hold Horner's rule on those wires (`pack_acc`), so the anchors' pins say that the packed words,
-   the numbers the wires spell, are the statement's words (`word_bit`), bit for bit the bytes of `y` and of the root;
+   the numbers the wires spell, are the statement's words (`word_bit`), bit for bit the bytes of the message;
 3. hence **`relation_of_sat`**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to the
-   statement's `y` and root.
+   statement's message.
 -/
 
 namespace Membership.F0.ChiClosed
@@ -44,7 +43,7 @@ theorem valE_bit {src : Src} (h : src = .zero ∨ src = .one ∨ ∃ r', src = .
   · simp only [valE, srcTr, ChiCircuit.read, vOf]
     exact bE_bit _ hb
 
-theorem srcs_not_free {r : ℕ} {src : Src} (h : src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 11 ≤ r' ∧ r' < r) :
+theorem srcs_not_free {r : ℕ} {src : Src} (h : src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 8 ≤ r' ∧ r' < r) :
     src ≠ .free := by
   rcases h with rfl | rfl | ⟨r', rfl, -⟩ <;> simp
 
@@ -52,7 +51,7 @@ theorem S_lt_random : qr.2.rows.size ≤ 2 ^ 22 - 16 := le_trans (Nat.le_add_rig
 
 /-- **A built row's `V` cell holds a bit**, the gate's output on bits of what it reads. -/
 theorem built_bit (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) :
-    ∀ r, 11 ≤ r → r < qr.2.rows.size → IsBit (w (4 * r + 3)) ∧
+    ∀ r, 8 ≤ r → r < qr.2.rows.size → IsBit (w (4 * r + 3)) ∧
       vOf w r = ChiCircuit.Row.eval (vOf w) ((bTr qr.2).rows.getD r .idle) := by
   intro r
   induction r using Nat.strong_induction_on with
@@ -106,31 +105,26 @@ theorem valE_row (r : ℕ) : valE w (.row r) = w (4 * r + 3) := rfl
 /-- Bit `j` of public word `J`, the bit its wire holds. -/
 def bJ (w : ℕ → E) (J j : ℕ) : Bool := ChiCircuit.read (vOf w) (srcTr ((pw.getD J []).getD j .zero))
 
-theorem valE_wire (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
+theorem valE_wire (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
     valE w ((pw.getD J []).getD j .zero) = bE (bJ w J j) := by
   unfold bJ
   refine valE_bit ?_
   rw [pw_getD J j hJ hj]
-  have key : ∀ src : Src, (src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 11 ≤ r' ∧ r' < qr.2.rows.size) →
+  have key : ∀ src : Src, (src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 8 ≤ r' ∧ r' < qr.2.rows.size) →
       src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ IsBit (w (4 * r' + 3)) := by
     intro src hs
     rcases hs with h | h | ⟨r', rfl, h1, h2⟩
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
     · exact Or.inr (Or.inr ⟨r', rfl, (built_bit hg hc hp r' h1 h2).1⟩)
-  split
-  · exact key _ (wire_cases _ (by omega) _ (List.mem_cons_self ..))
-  · exact key _ (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  exact key _ (wire_cases _ (wire_index_lt J j hJ hj))
 
-theorem src_not_free_wire (J j : ℕ) (hJ : J < 8) (hj : j < 64) : (pw.getD J []).getD j .zero ≠ .free := by
+theorem src_not_free_wire (J j : ℕ) (hJ : J < 5) (hj : j < 64) : (pw.getD J []).getD j .zero ≠ .free := by
   rw [pw_getD J j hJ hj]
-  split
-  · exact srcs_not_free (r := qr.2.rows.size) (wire_cases _ (by omega) _ (List.mem_cons_self ..))
-  · exact srcs_not_free (r := qr.2.rows.size)
-      (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  exact srcs_not_free (r := qr.2.rows.size) (wire_cases _ (wire_index_lt J j hJ hj))
 
 /-- Packing row `i` of word `J`. -/
-theorem closedRow_packing (J i : ℕ) (hJ : J < 8) (hi : i < 63) :
+theorem closedRow_packing (J i : ℕ) (hJ : J < 5) (hi : i < 63) :
     closedRow (qr.2.rows.size + 63 * J + i) = ⟨.three, (pw.getD J []).getD (62 - i) .zero,
       if i = 0 then (pw.getD J []).getD 63 .zero else .row (qr.2.rows.size + 63 * J + i - 1)⟩ := by
   have h11 := S_ge
@@ -140,7 +134,7 @@ theorem closedRow_packing (J i : ℕ) (hJ : J < 8) (hi : i < 63) :
     packAll_getD pw _ J i pw_length (by rw [pw_len]; exact hJ) hi]
 
 /-- **The packing rows compute Horner's rule** on the word's bits, from bit `63` down. -/
-theorem pack_acc (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J : ℕ) (hJ : J < 8) :
+theorem pack_acc (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J : ℕ) (hJ : J < 5) :
     ∀ i < 63, w (4 * (qr.2.rows.size + 63 * J + i) + 3) =
       ∑ t ∈ Finset.range (i + 2), bE (bJ w J (62 - i + t)) * X2 ^ t := by
   have hS := size_lt_random
@@ -185,22 +179,22 @@ theorem pack_acc (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J : ℕ) (
 
 /-! ## The packed words are the statement's -/
 
-/-- Word `J` of the statement is the big-endian bytes `8 J … 8 J + 7` of its message `y ‖ root`. -/
-theorem words_getD (st : Statement) (J : ℕ) (hJ : J < 8) :
+/-- Word `J` of the statement is the big-endian bytes `8 J … 8 J + 7` of its message. -/
+theorem words_getD (st : Statement) (J : ℕ) (hJ : J < 5) :
     st.words.getD J 0 = K.ofBits (Spec.beNat ((st.msg.drop (8 * J)).take 8)) := by
   unfold Statement.words Spec.wordsOf Spec.wordOfBytes
   rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ]
   rfl
 
-/-- Anchor `J < 8` reads in `C` the last packing row of word `J`. -/
-theorem anchorRow_c (J : ℕ) (hJ : J < 8) : (anchorRow J).c = .row (qr.2.rows.size + 63 * J + 62) := by
+/-- Anchor `J < 5` reads in `C` the last packing row of word `J`. -/
+theorem anchorRow_c (J : ℕ) (hJ : J < 5) : (anchorRow J).c = .row (qr.2.rows.size + 63 * J + 62) := by
   unfold anchorRow sources
   simp only
   rw [List.getD_append _ _ _ _ (by simpa using hJ), List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hJ, Option.map_some, Option.getD_some]
 
 /-- **The packed word `J` is the statement's word `J`.** -/
-theorem packed_word (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (J : ℕ) (hJ : J < 8) :
+theorem packed_word (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (J : ℕ) (hJ : J < 5) :
     K.ofBits (PcsCircuit.bitsToNat ((List.range 64).map (bJ w J))) = s.words.getD J 0 := by
   have hS := size_lt_random
   have hA := pack_acc hg hc (pinsC_of hp) J hJ 62 (by norm_num)
@@ -213,7 +207,7 @@ theorem packed_word (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (J :
     (by simp) (fun r' h => by cases h; omega)
   rw [valE_row, ← hpack, hp J (by omega)] at hcell
   have hv : anchorValues s.words J = s.words.getD J 0 := by
-    unfold anchorValues; rw [ite_eq_left (by show J < 8; exact hJ)]
+    unfold anchorValues; rw [ite_eq_left (by show J < 5; exact hJ)]
   rw [hv] at hcell
   exact ((algebraMap K E).injective hcell).symm
 
@@ -223,8 +217,8 @@ theorem take_drop_getD (B : List UInt8) (o i : ℕ) (hi : i < 8) :
     ((B.drop o).take 8).getD i 0 = B.getD (o + i) 0 := by
   simp [List.getD_eq_getElem?_getD, hi]
 
-theorem word_bit (hm : s.msg.length = 64) (hg : GatesIdx w) (hc : CopiesIdx w)
-    (hp : PinsIdx s w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
+theorem word_bit (hm : s.msg.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w)
+    (hp : PinsIdx s w) (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
     bJ w J j = (s.msg.getD (8 * J + (7 - j / 8)) 0).toNat.testBit (j % 8) := by
   have h := packed_word hg hc hp J hJ
   rw [words_getD s J hJ] at h
@@ -244,8 +238,7 @@ def secretOfW (w : ℕ → E) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => vOf w (qr.2.inputs.getD k 0)
 
 theorem wire_bits (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (k : ℕ) (hk : k < 320) :
-    (k < 192 → ChiCircuit.read (vOf w) (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).y k) ∧
-      ChiCircuit.read (vOf w) (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).root k :=
+    ChiCircuit.read (vOf w) (srcTr (qr.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).msg k :=
   builder_facts.2.2.2.2 (secretOfW w) (secretOfBits_wellFormed _) (vOf w) (sat_vOf hg hc hp)
     (secretInputs_ofBits _ _) k hk
 
@@ -264,12 +257,10 @@ theorem list_eq_of_bits {n : ℕ} {a b : List UInt8} (ha : a.length = n) (hb : b
   · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by norm_num) (by omega))),
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by norm_num) (by omega)))]
 
-/-- **Bit `q` of the message `y ‖ root`, as the circuit's wires read it**: its first `192` bits `y`'s wires, the
-rest the root's. -/
-theorem msg_bit (hm : s.msg.length = 64) (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (q : ℕ)
-    (hq : q < 512) :
-    ChiCircuit.read (vOf w) (srcTr (if q < 192 then qr.1.1.getD q .zero else qr.1.2.getD (q - 192) .zero)) =
-      (s.msg.getD (q / 8) 0).toNat.testBit (q % 8) := by
+/-- **Bit `q` of the message, as the circuit's wires read it.** -/
+theorem msg_bit (hm : s.msg.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (q : ℕ)
+    (hq : q < 320) :
+    ChiCircuit.read (vOf w) (srcTr (qr.1.getD q .zero)) = (s.msg.getD (q / 8) 0).toNat.testBit (q % 8) := by
   have hw := word_bit hm hg hc hp (q / 64) (8 * (7 - q / 8 % 8) + q % 8) (by omega) (by omega)
   unfold bJ at hw
   rw [pw_getD _ _ (by omega) (by omega)] at hw
@@ -289,24 +280,13 @@ theorem inputs_size : qr.2.inputs.size = 10528 := by
   rw [builder_facts.2.2.1]; rfl
 
 /-- **Cells satisfying the gates, the copies and the pins spell a secret of the statement**: the secret the input
-rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's `y` and root. -/
-theorem relation_of_sat (hy : s.y.length = 24) (hr : s.root.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w)
-    (hp : PinsIdx s w) : (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by
-  have hm : s.msg.length = 64 := by simp [Statement.msg, hy, hr]
-  constructor
-  · have hl : (secretOfW w).y.length = 24 := by
-      simp [PcsCircuit.Secret.y, Spec.Membership.yOf, PcsCircuit.h40_length]
-    refine list_eq_of_bits hl hy fun p hp24 t ht => ?_
-    have hb := msg_bit hm hg hc hp (8 * p + t) (by omega)
-    rw [ite_eq_left (show 8 * p + t < 192 by omega), show (8 * p + t) / 8 = p by omega,
-      show (8 * p + t) % 8 = t by omega, Statement.msg, List.getD_append _ _ _ _ (by omega)] at hb
-    rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).1 (by omega), hb]
-  · refine list_eq_of_bits (ChiCircuit.path_length _ _ (PcsCircuit.h40_length _ _) _) hr fun p hp40 t ht => ?_
-    have hb := msg_bit hm hg hc hp (192 + 8 * p + t) (by omega)
-    rw [ite_eq_right (show ¬ 192 + 8 * p + t < 192 by omega), show (192 + 8 * p + t) / 8 = 24 + p by omega,
-      show (192 + 8 * p + t) % 8 = t by omega, show 192 + 8 * p + t - 192 = 8 * p + t by omega, Statement.msg,
-      List.getD_append_right _ _ _ _ (by omega), hy, show 24 + p - 24 = p by omega] at hb
-    rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
+rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's message. -/
+theorem relation_of_sat (hm : s.msg.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w)
+    (hp : PinsIdx s w) : (secretOfW w).msg = s.msg := by
+  refine list_eq_of_bits (PcsCircuit.h40_length _ _) hm fun p hp40 t ht => ?_
+  have hb := msg_bit hm hg hc hp (8 * p + t) (by omega)
+  rw [show (8 * p + t) / 8 = p by omega, show (8 * p + t) % 8 = t by omega] at hb
+  rw [← bitOf_eq _ p t ht, ← wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega), hb]
 
 end Membership.F0.ChiClosed
 

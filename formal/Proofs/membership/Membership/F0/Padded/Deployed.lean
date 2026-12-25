@@ -11,7 +11,7 @@ public import Membership.F0.Basis
 
 The cells `R' × Fin 4` numbered `4 r + role` (`Membership.F0.idx`), the wiring `σ` the padded wiring
 (`PaddedCircuit.sigP`, the wiring of the padded rows) on those numbers (`sigma5`), the pins the `V` cells of anchor
-rows `0 … 10` (`pins5`): `wiring5`.
+rows `0 … 7` (`pins5`): `wiring5`.
 
 **`relation_of_sat_deployed5`**: cells holding the gates of every row, the copies of `wiring5` and the pins at the
 statement's pinned values spell a secret of the statement (the input rows' `V` cells, read `= 1`), by
@@ -52,7 +52,7 @@ theorem idx_sigma5 (i : Cell R5) : idx (sigma5 i) = sigP (idx i) := by
   unfold sigma5 idx
   simp [Equiv.permCongr_apply, sigFinP]
 
-/-- The pins: anchor rows `0 … 10`. -/
+/-- The pins: anchor rows `0 … 7`. -/
 noncomputable def pins5 : Fin pinCount ↪ R5 where
   toFun k := rowE ⟨k.val, by have := k.isLt; unfold pinCount at this; omega⟩
   inj' := fun a b h => Fin.ext (by have := congrArg Fin.val (rowE.injective h); simpa using this)
@@ -87,12 +87,12 @@ theorem chi_gate_ofK (x y c v : K) : Chi.gate (ofK x) (ofK y) (ofK c) (ofK v) = 
   simp only [Chi.gate, LeanPcs.Field.ofK_add, LeanPcs.Field.ofK_mul]
 
 /-- **Cells satisfying the deployed instance spell a secret of the statement**: the secret the input rows' `V`
-cells spell, read `= 1`, hashes to `y` and the root. -/
-theorem relation_of_sat_deployed5 {s : Statement} (hy : s.y.length = 24) (hr : s.root.length = 40)
+cells spell, read `= 1`, hashes to the message. -/
+theorem relation_of_sat_deployed5 {s : Statement} (hm : s.msg.length = 40)
     (w : Cell R5 → K) (h : deployedParams5.Sat (fun k => anchorValues s.words k.val) w) :
-    (secretOfW (wIdx w)).y = s.y ∧ (secretOfW (wIdx w)).root = s.root := by
+    (secretOfW (wIdx w)).msg = s.msg := by
   obtain ⟨hg, hc, hp⟩ := h
-  refine relation_of_sat5 hy hr (fun r hr => ?_) (fun c hcl => ?_) (fun k hk => ?_)
+  refine relation_of_sat5 hm (fun r hr => ?_) (fun c hcl => ?_) (fun k hk => ?_)
   · have hr' : r < 2 ^ 22 := lt_of_lt_of_le hr (usedR_le.trans (Nat.sub_le _ _))
     have e : ∀ j : Fin 4, wIdx w (4 * r + j) = ofK (w (rowE ⟨r, hr'⟩, j)) := fun j => by
       rw [← wIdx_idx, idx_row]

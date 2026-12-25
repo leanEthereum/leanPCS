@@ -17,9 +17,9 @@ On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and i
 * **`wiring`**: the padded wiring as F1's `Wiring` on the cells `R' × Fin 4` (`idx_sigma`: a cell's successor is
   `paddedSigma`'s at its number), the pins the `V` cells of the anchors `0 … 10` (`idx_pinCell`);
 * **`deployedParams`**: the half domain on the statement's Cantor basis with that wiring, its labels `half::label`'s;
-* **`relation_of_sat`**: cells satisfying `deployedParams.Sat` at the statement's pinned values (`stmtOf`: its eight
+* **`relation_of_sat`**: cells satisfying `deployedParams.Sat` at the statement's pinned values (`stmtOf`: its five
   words, then `0`, `1`, `3`) spell a witness of the statement (`witnessOfCells`: the input rows' `V` cells read
-  `= 1`, in `membershipInputs`'s order), for a `24`-byte `y` and a `40`-byte root;
+  `= 1`, in `membershipInputs`'s order), for a `40`-byte message;
 * **`p5z_deployed`**: the pole condition (P5z) of the deployed wiring, by the circuit's structure.
 -/
 
@@ -96,22 +96,22 @@ theorem secretOfBits_directions_lt (B : ℕ → Bool) : (PcsCircuit.secretOfBits
   have := PcsCircuit.bitsToNat_lt ((List.range PcsCircuit.depth).map fun i => B (256 + 321 * i + 320))
   simpa [PcsCircuit.secretOfBits, PcsCircuit.depth, depth] using this
 
-/-- A secret of bits, read as a witness, is in the relation with a statement whose `y` and root are its own. -/
-theorem relation_of_secret {s : Statement} (B : ℕ → Bool) (ey : (PcsCircuit.secretOfBits B).y = s.y)
-    (er : (PcsCircuit.secretOfBits B).root = s.root) :
+/-- A secret of bits, read as a witness, is in the relation with a statement whose message is its own. -/
+theorem relation_of_secret {s : Statement} (B : ℕ → Bool) (em : (PcsCircuit.secretOfBits B).msg = s.msg) :
     Relation s ⟨(PcsCircuit.secretOfBits B).x, (PcsCircuit.secretOfBits B).siblings,
       (PcsCircuit.secretOfBits B).directions⟩ :=
   ⟨PcsCircuit.bytesOfBits_length _ _, secretOfBits_siblings_length B, secretOfBits_sibling_length B,
-    secretOfBits_directions_lt B, by rw [← ey]; rfl, by rw [← er, secret_root_eq _ (secretOfBits_siblings_length B)]⟩
+    secretOfBits_directions_lt B, by
+      rw [← em, PcsCircuit.Secret.msg, secret_root_eq _ (secretOfBits_siblings_length B)]; rfl⟩
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
   Spec.Membership.membership PaddedDeployed.wIdx
 
 /-- **Cells satisfying the deployed instance at the statement's pinned values spell a witness of the statement**,
-for a `24`-byte `y` and a `40`-byte root. -/
-theorem relation_of_sat {s : Statement} (hy : s.y.length = 24) (hr : s.root.length = 40) {w : Cell R' → K}
+for a `40`-byte message. -/
+theorem relation_of_sat {s : Statement} (hm : s.msg.length = 40) {w : Cell R' → K}
     (h : deployedParams.Sat (stmtOf s) w) : Relation s (witnessOfCells w) := by
-  obtain ⟨ey, er⟩ := PaddedDeployed.relation_of_sat_deployed5 hy hr w h
+  have em := PaddedDeployed.relation_of_sat_deployed5 hm w h
   have hw : witnessOfCells w = ⟨(PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
       (ChiClosed.qr.2.inputs.getD k 0)).x, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
       (ChiClosed.qr.2.inputs.getD k 0)).siblings, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf
@@ -120,7 +120,7 @@ theorem relation_of_sat {s : Statement} (hy : s.y.length = 24) (hr : s.root.leng
     rw [show logRows = 22 from rfl, inputs_v5c, ChiClosed.inputs_eq]
     rfl
   rw [hw]
-  exact relation_of_secret _ ey er
+  exact relation_of_secret _ em
 
 end Membership.F0
 

@@ -16,7 +16,7 @@ Statement's (`formal/Spec/Membership/Circuit.lean`): the same rows in the same o
 
 The sources are the Statement's five (`zero`, `one`, `three`, `row r`, `free`); the builder before `finishT` reads
 only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on bits: a NOT is `(0, 1, a)`, an XOR
-`(0, a, b)`, a χ `a ⊕ (¬b ∧ c)` the row `(b, a, c)`. The builder starts with the `11` anchor rows, idle until
+`(0, a, b)`, a χ `a ⊕ (¬b ∧ c)` the row `(b, a, c)`. The builder starts with the `8` anchor rows, idle until
 `finishT`.
 -/
 
@@ -46,14 +46,14 @@ structure Row where
 def Row.idle : Row := ⟨.zero, .zero, .zero⟩
 
 /-- The anchor rows (`PUBLIC_ROWS`): the builder's first rows, idle until `finishT`. -/
-def publicRows : Nat := 11
+def publicRows : Nat := 8
 
 /-- The gate on bits: `y ⊕ (c ∧ ¬x)` (`gate_bits`). -/
 def gateBits (x y c : Bool) : Bool := y ^^ (c && !x)
 
 /-! ## The builder -/
 
-/-- The rows made so far, the `11` anchor rows first (idle until `finishT`), and the rows that are free input
+/-- The rows made so far, the `8` anchor rows first (idle until `finishT`), and the rows that are free input
 bits, in the order they were made (`circuit::Builder`). -/
 structure Builder where
   rows : Array Row
@@ -194,13 +194,14 @@ def level (node : Array Src) : BuildM (Array Src) := do
   shake320Block (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray)
 
 /-- The rows of `membershipT` before `finishT`: `x`, `y = h40("membership-y", x)`, the leaf
-`h40("membership-leaf", x)`, the `32` levels; the result is `(y, root)`. -/
-def membershipBuild : BuildM (Array Src × Array Src) := do
+`h40("membership-leaf", x)`, the `32` levels, the message `h40("membership-msg", y ‖ root)`; the result is the
+message's wires. -/
+def membershipBuild : BuildM (Array Src) := do
   let x ← freeBits 256
   let y ← shake320Block (tagBlock Spec.Membership.yTag ++ x)
   let leaf ← shake320Block (tagBlock Spec.Membership.leafTag ++ x)
   let root ← (List.range PcsCircuit.depth).foldlM (fun node _ => level node) leaf
-  pure (y, root)
+  shake320Block (tagBlock Spec.Membership.msgTag ++ y ++ root)
 
 /-- Run a builder program from a builder: its result and the grown builder. -/
 def runBuild {α : Type} (m : BuildM α) (b : Builder) : α × Builder := (m.run b).run
