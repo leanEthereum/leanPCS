@@ -4,13 +4,19 @@ module
 public import Membership.Zk.Compose.Real.Flags
 public import Membership.Zk.Compose.Real.FirstAttempt
 public import Membership.Zk.Compose.Real.ChalAfter
+public import Membership.Zk.Compose.Real.FlagGame
 
 /-!
 # The flags `w1`, `t1` and `sn` in the random-oracle model
 
 `maskedFl` raises `w1` at `W`'s first attempt refused, `t1` at `T`'s, `sn` at `s ∈ sNear`; each flag is decided by
-the run up to its event, the rest of the run leaving it down (`maskedFl_eq`, `flAfterW_w1`, `flAfterT_t1`,
-`flOpen_sn`).
+the run up to its event, the rest of the run leaving it down (`maskedFl_eq`, `flAfterW_w1`, `flAfterT_proj`,
+`flOpen_proj`). In the game (`flL`, the transfer's flagged game `embedZ_flGameZ`), each is at most an event of a
+leanPCS environment's run:
+
+* **`flag_w1_le`**: `W`'s first attempt refused, `realFirst_le` at the `W`-cut environment (`envW1`);
+* **`flag_t1_le`**: `T`'s, `realFirst_le` at the `T`-cut environment with `W` honest (`envT1`);
+* **`flag_sn_le`**: `s ∈ sNear` drawn after `T`'s commitment, `romChal_le` after the `T`-cut first phase (`preSn`).
 -/
 
 @[expose] public section
@@ -586,6 +592,53 @@ theorem flL_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statemen
         ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) :=
   (flL_sn_le_chal pre sel).trans (romChal_le (L := tZkLayout) ⟨rfl, rfl⟩ (preSn_cost hN hsel) (preSn_state pre sel)
     _ prEvent_oodCoord_sNear_le (chalEnvSn_calls hN hsel _))
+
+/-! ## The transfer's flagged game -/
+
+/-- **The transfer's flagged game, in the game, is `flL`.** -/
+theorem embedZ_flGameZ {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) (i : KFlags → Bool) :
+    LeanPcs.Zk.embedZ (flGameZ pre sel i) = flL pre sel i := by
+  unfold flGameZ flL maskedFlZ
+  rw [LeanPcs.Zk.embedZ_bind, ← lazyOps_lift]
+  refine bind_congr fun c ↦ ?_
+  rcases sel c with _ | ⟨st, w⟩
+  · exact LeanPcs.Zk.embedZ_pure _
+  · dsimp only
+    rw [natural_map (fun x ↦ LeanPcs.Zk.embedZ x) LeanPcs.Zk.embedZ_pure LeanPcs.Zk.embedZ_bind,
+      maskedFl_natural (fun x ↦ LeanPcs.Zk.embedZ x) LeanPcs.Zk.embedZ_pure LeanPcs.Zk.embedZ_bind, lazyOps_hash,
+      lazyOps_perm]
+    congr 2
+    funext α c
+    exact (lazyOps_lift c).symm
+
+/-- **`w1` in the transfer's flagged game.** -/
+theorem flag_w1_le {γ : Type} {pre : Rpm.Comp γ} (sel : γ → Option (Statement × Witness)) {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.w1)))}[b = true] ≤
+      ENNReal.ofReal (attemptErrorSharp wDataVars (N + indexCommitCalls)) +
+        ENNReal.ofReal (lazyError wZkLayout (N + indexCommitCalls)) := by
+  rw [embedZ_flGameZ]
+  exact flL_w1_le sel hN
+
+/-- **`t1` in the transfer's flagged game**, for statements of at most `98` bytes. -/
+theorem flag_t1_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.t1)))}[b = true] ≤
+      ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) +
+        ENNReal.ofReal (lazyError tZkLayout (tCutCalls N)) := by
+  rw [embedZ_flGameZ]
+  exact flL_t1_le hN hsel
+
+/-- **`sn` in the transfer's flagged game**, for statements of at most `98` bytes. -/
+theorem flag_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.sn)))}[b = true] ≤
+      commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
+        ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) := by
+  rw [embedZ_flGameZ]
+  exact flL_sn_le hN hsel
 
 end Membership.Zk.Compose
 
