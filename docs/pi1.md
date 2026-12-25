@@ -121,7 +121,8 @@ aligned blocks (`src/heap.rs`, largest first): memory and bytecode (`D_init / D_
 a table's `(R_b P_b + P'_b) Z_pad + (R_b + 1) Z_act = Q_b w_r`, checked times `Z_act` (on an active row the leaf is the
 ratio, on a padding row 1, whatever it holds: padding rows need no constraint); memory and bytecode
 `R_b D_fin + D_init ≡ 0 mod w_r`; unused `R_u(o_u + t) = 1`. **Root**: `T(1)·fp(init state) = fp(final state)`, a
-product. Every heap identity only multiplies, so a vanishing fingerprint needs no exclusion. One quotient per identity:
+product. Every heap identity only multiplies (nothing is inverted), but a leaf whose pull and push fingerprints both
+vanish at the drawn `(β, c)` leaves its ratio free: soundness charges a pulled tuple's fingerprint vanishing (§8). One quotient per identity:
 with two proof commitments, no challenge after `C2` could batch the identities involving `C2`, and one before it lets
 the prover trade errors between them. Degrees: `SHA3`'s leaf `≈ 54.5 n` (26 memory accesses with a degree-2 address),
 XOR, MUL, DEREF, JUMP `≈ 8.5 n`, SET `≈ 4.5 n`.
@@ -187,10 +188,10 @@ signatures, before the lists (`params/leanvm_univariate_params.py`, `rounds(.., 
 
 | query | error |
 |---|---|
-| `α`'s call | bus `16N/|E|` (`N = 2^21.62` tuples a side) + `γ`'s `60/|E|` + the zerocheck point's `(2^22 − 1)/|E|` |
+| `α`'s call | bus `16N/|E|` (`N = 2^21.62` tuples a side) + a vanishing pull fingerprint `16N/|E|` + `γ`'s `60/|E|` + the zerocheck point's `(2^22 − 1)/|E|` |
 | Flock's rounds | the skip `(2^(k+1) − 1)/|E|`, degree-3 and degree-2 rounds: `≤ 15/|E|` each |
 | `t`'s call | the identities' `Σ deg ≈ 2^24.07` at their committed capacities, + the ring map's `6/|E|` |
-| `ρ`'s call | `115/|E|` + `λ`'s 2 + the map's 6 |
+| `ρ`'s call | `(115 + 13 + 1)/|E|` (`C1`'s, `C2`'s and `F`'s relations) + `λ`'s 2 + the map's 6 |
 | the batch's pairs | `8/|E|` each (degree 8); the plain round `2/|E|` |
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
