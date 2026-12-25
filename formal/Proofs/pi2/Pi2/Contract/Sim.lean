@@ -276,7 +276,7 @@ theorem St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
 /-- A hash node's state has 40 bytes. -/
 theorem length_St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) : (C.St h).length = 40 := by
   rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
-  simp [Value.state, rateBytes, wordBytes_length]
+  simp [Value.state, PcsUse.length_rateBytes]
 
 /-- A hash node's word is its state's bytes `8 .. 40`. -/
 theorem W_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
@@ -323,7 +323,7 @@ theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.
     refine ⟨fun _ ↦ ⟨_, _, runS_sample _, ⟨?_, ?_⟩, ⟨rfl, rfl, rfl, hS.symm, hg⟩⟩, fun g ↦ absurd hg g⟩
     · simp only
       have hl := C.length_St_hash hhn
-      rw [← hS, challengeOf_eq hl, Ctx.V, Base.Evm.V, W_low C.hg C.d hln, C.W_hash hhn]
+      rw [← hS, challengeOf_eq hl, Ctx.V, Base.Evm.V, W_low C.hg C.d hln, ← Ctx.W, C.W_hash hhn]
     · simp [isWord, hln]
 
 /-- **`require_nonzero`**: the replay records the node, the verifier rejects at once if it is zero. -/
