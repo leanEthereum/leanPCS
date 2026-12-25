@@ -1,8 +1,8 @@
 /-
   LeanPcs.Protocol.OpenPruned
 
-  The pruned opening of a labelled tree is read back: `openWithHash` accepts its bytes and returns
-  the tree's leaves and paths.
+  The pruned opening of a labelled tree is read back: its rows at the distinct positions and,
+  level by level, its siblings.
 -/
 
 module
@@ -23,19 +23,15 @@ import Mathlib.Tactic.NormNum
 
 A labelling `node level index` of a tree's nodes, consistent along the paths of the positions
 opened (each node the hash of its two children, the leaves' the hashes of their leaves, the
-`height`-th the root), has a pruned opening, `prunedTokens`: the rows at the distinct positions,
-then a level at a time the siblings no path gives (`prunedSiblings`), as `Tree.openingTokens` writes
-them (`Tree.openingTokens_eq`). Its bytes, `prunedBytes`, are the tokens last first, the verifier
-reading them from the back.
+`height`-th the root), has a pruned opening: the rows at the distinct positions (`leafRows`), then
+a level at a time the siblings no path gives (`levelSiblings`, over the level's parents
+`parentsOf`). Its bytes are the tokens last first, the verifier reading them from the back.
 
 * the bytes read back: `takeWord_toBytes_append`, `takeScalar_toBytes_append`,
   `takeWords_toBytes_append` from the front, `takeBytesBack_append`, `takeRowBack_toBytes`,
-  `takeDigestBack_digestBytes` from the back, `takeDigest_digestBytes_append` from the front;
-* `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
-* `climbLevelsWithHash_pruned`: the levels' siblings are read back, the climb reaching the
-  labelling's top nodes;
-* **`openWithHash_pruned`**: `openWithHash` accepts `prunedBytes` and returns, at each position, the
-  leaf and the siblings of the labelling (`pathAt`), with the bytes before them.
+  `takeDigestBack_digestBytes` from the back;
+* `readLeaves_pruned`: the rows at the distinct positions are read back;
+* `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes.
 -/
 
 @[expose] public section
@@ -251,11 +247,10 @@ theorem parentsOf_pairwise {is : List ℕ} (hasc : is.Pairwise (· < ·)) :
   have := h.ascending
   rwa [map_fst_map] at this
 
-/-! ## The levels -/
+/-! ## The leaves -/
 
 variable (H : Bytes → Id Digest256)
 
-/-! ## The opening -/
 
 /-- The rows of the leaves of a labelled tree are read back. -/
 theorem readLeaves_pruned {width row : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
