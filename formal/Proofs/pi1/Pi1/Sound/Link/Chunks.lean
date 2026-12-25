@@ -38,7 +38,7 @@ variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Rpm.Log)
 
 /-- A traced run's messages carry the stream cut into the rounds' chunks. -/
 theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
-    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
+    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = stateBytes →
       xs.map (fun p ↦ p.1.drop stateBytes) = chunksFrom L done.length rs (rest c) ∧
         ∀ k (hk : k < xs.length),
           (xs[k].1.drop stateBytes).length = L.roundBytes (done.length + k) (rs.getD k ⟨false, 0, 0⟩)

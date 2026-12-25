@@ -277,7 +277,7 @@ theorem St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
 /-- A hash node's state has 40 bytes. -/
 theorem length_St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) : (C.St h).length = 40 := by
   rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
-  simp [Value.state, PcsUse.length_rateBytes]
+  simp [Value.state]
 
 /-- A hash node's word is its state's bytes `8 .. 40`. -/
 theorem W_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
