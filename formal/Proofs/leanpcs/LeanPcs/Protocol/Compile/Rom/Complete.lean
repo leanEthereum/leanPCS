@@ -50,7 +50,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The proof-of-work predicate, exactly -/

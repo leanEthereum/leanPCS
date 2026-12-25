@@ -11,7 +11,7 @@ In a log without failure the decoder's reading agrees with the compiled verifier
 accepted run from a doomed boundary has potential at least one. In order:
 
 * stability of the decoding without failure (`known_of_set`);
-* the final inequality (`final_ineq`).
+* the final inequality (`final_ineqGen`).
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom
@@ -548,11 +548,10 @@ end
 /-!
 ## The final inequality
 
-`final_ineqGen`: let `C : Cert P` be a doom certificate whose escape bound is below one at every
-history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded run accepts
-with every query answered by `ℓ`. If some boundary prefix of the run's history is doomed, then
-`1 ≤ pot C.D σ P ℓ`. `final_ineq` is its form for a stock family of seedings and the seeded
-verifier (`verify`, `extractedFrom`).
+`final_ineqGen`: let `C : CertG P G` be a doom certificate whose escape bound is below one at
+every history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded run
+accepts with every query answered by `ℓ`. If some boundary prefix of the run's history is doomed
+while the history fails `G`, then `1 ≤ pot C.D σ P ℓ`.
 
 The run is followed group by group. A *boundary* of the run is the seed or the point right after
 a prover move (a scalar, a commitment, a proof of work). At each boundary `h`, with node `p`, the
@@ -575,8 +574,10 @@ because the answers are injective (`answer_of_openWithHashC`). So the record's t
 `[D h] · esc D` at the group's end, which is `1` if `D h` holds there and not at the end
 (`group`).
 
-The run's final history is not doomed (`Cert.final`) and prover moves keep doom (`Cert.read`,
-`Cert.grind`, `Cert.commit`), so from the first doomed boundary some group leaves doom; its record
+The run's final history fails `G`, so it is not doomed (`CertG.final`), and prover moves keep doom
+
+(`CertG.read`, `CertG.grind`, `CertG.commit`), so
+ from the first doomed boundary some group leaves doom; its record
 has term `1` (`from_boundary`). A prover move absorbs its scalars, a permutation being forced
 when four wait (`absorb_step`): the decoder reads the forced permutation at its entry, and its
 output is decoded at the move's position. Commitments read the word extracted from the entries
@@ -590,7 +591,7 @@ section
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open scoped ENNReal
 
-/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool} {cmp : Completion}

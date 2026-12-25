@@ -16,7 +16,7 @@ public import LeanPcs.Protocol.Compile.Rom.Programmed
 /-!
 # The random-oracle theorem, general form
 
-`romSound_logGen` is the random-oracle theorem of the compiled verifier. For a verifier program
+`romSound_logGen_lintegral` is the random-oracle theorem of the compiled verifier. For a verifier program
 `P` with a doom certificate `C : CertG P G`:
 
 * **the seedings** are a family `σ : SeedsGen kit X`: the statement may give the roots of commitments
@@ -33,7 +33,8 @@ public import LeanPcs.Protocol.Compile.Rom.Programmed
   hash beyond the seeding and the run, as leanPCS's verifier does for its out-of-domain points.
 
 The bound is the stock one, `(QA + QV) · εmax + failBound σ.toHashRefs (QA + QV)`, on the probability that
-`V` accepts while an event `bad` of the log holds, if `bad`, on accepted proofs without failure,
+`V` accepts while an event `bad` of the log holds, plus `εmax` times the expected number of
+programmed entries of the final log (`progCount`), if `bad`, on accepted proofs without failure,
 gives a doomed boundary prefix of the extracted history (`DoomedGen`) and the extracted history
 (`extractedGen`) failing `G`. With `O` uniform on the programmed inputs the experiment is
 `logExperiment` (`LeanPcs.Protocol.Compile.Rom.Eager`), so a bound at every `O` is a bound on the
@@ -60,7 +61,7 @@ open scoped ENNReal
 
 variable {dw : ℕ} {kit : HashKit dw}
 
-/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 section Defs
@@ -171,7 +172,8 @@ private theorem potProg_logProgStepAt {X : Type} {P : VerifierProgram Bool} {G :
     exact add_le_add (step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)) le_rfl
 
 /-- **The random-oracle theorem, general form, with the programmed entries counted.** As
-`romSound_logGen`, for `εmax < 1`: the probability that the verifier `V` accepts while `bad` holds,
+the module's, for `εmax < 1`: the probability
+ that the verifier `V` accepts while `bad` holds,
 plus `εmax` times the expected number of programmed entries of the final log, is at most
 `(QA + QV) · εmax + failBound σ (QA + QV)`. A programmed answer is not drawn, so its query's share
 `εmax` of the bound is not spent by the engine: it is left to a cost of that query counted

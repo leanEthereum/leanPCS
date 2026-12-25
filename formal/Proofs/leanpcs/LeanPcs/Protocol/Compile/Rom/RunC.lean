@@ -20,16 +20,12 @@ rows opened. It cannot carry the committed words, which are read off the oracle'
 once the run is over, so it records each commitment with the empty word: its history is the
 *skeleton* (`skel`) of the extracted history.
 
-* `runWithHashC_stock`: at the Keccak-256 kit the stock completion gives `runWithHash`, what it recorded
-  forgotten.
 * `xrunC_of_runWithHashC`: for a completion that reads the skeleton only (`Completion.Skeletal`),
   an accepting run in `Option` has an extracted history: `xrunC` returns the same value and
   state.
-* `simulateQ_runWithHashC`: interpreting the queries of the run by an implementation is the run
-  with that implementation as the hash and the permutation.
-* `after_skel`: a program follows a history as it follows its skeleton, so a completion defined
-  from the node of a program at the history is skeletal.
+* `Completion.skeletal_stock`: the stock completion reads no history.
 -/
+
 
 namespace LeanPcs.Protocol.Compile.Rom
 
