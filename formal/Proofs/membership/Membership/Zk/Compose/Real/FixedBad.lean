@@ -60,7 +60,15 @@ theorem card_fixedBad_le (S : Finset E) (H : Evals) (m : Bytes) :
   have hS : (Finset.univ.filter fun e : E ↦ e ∈ S).card ≤ S.card :=
     Finset.card_le_card fun e he ↦ (Finset.mem_filter.mp he).2
   rw [add_mul]
-  exact add_le_add (h1.trans (Nat.mul_le_mul_right _ hK)) (h2.trans (Nat.mul_le_mul_right _ (by convert hS)))
+  refine add_le_add ?_ ?_
+  · have := h1.trans (Nat.mul_le_mul_right (2 ^ 128) (le_trans (le_of_eq (by congr)) hK))
+    convert this using 2
+    ext d
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+  · have := h2.trans (Nat.mul_le_mul_right (2 ^ 128) (le_trans (le_of_eq (by congr)) hS))
+    convert this using 2
+    ext d
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and]
 
 end Membership.Zk.Compose
 

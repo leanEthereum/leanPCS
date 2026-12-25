@@ -248,7 +248,7 @@ theorem ev_of_openReport {shape : Spec.LeanPcs.Shape} (hv : shape.Valid)
       (hp f (hf.mono hTp)).symm
     rw [hn f (hf.mono hTo)] at hfo
     cases hfo
-  · exact fun f _ ↦ Or.inr ⟨c', PcsUse.DuplexChal.mono hTo hd, hk⟩
+  · exact fun f _ ↦ Or.inr (Or.inr ⟨c', PcsUse.DuplexChal.mono hTo hd, hk⟩)
 
 /-! ## The reporting prover -/
 
