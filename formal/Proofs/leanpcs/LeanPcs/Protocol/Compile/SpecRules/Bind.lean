@@ -23,8 +23,7 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
   return, `f a`'s. The potential at a return in doom is at most `Lf` (`f`'s lead) and so at most
   `p`'s (`retDoom` of `S`), which is what makes `p`'s supermartingale and bound carry over.
 * `Spec.bind'`: the same for `p >>= f`; `Spec.ite`, `Spec.congr`: case splits; `Spec.dead`: any
-  program from an unsatisfiable precondition; `Spec.hold`: any program from a precondition no
-  challenge or move changes, which gives the postcondition.
+  program from an unsatisfiable precondition.
 -/
 
 namespace LeanPcs.Protocol.Compile
