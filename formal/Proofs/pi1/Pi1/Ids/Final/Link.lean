@@ -32,7 +32,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
   (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **The last link of π1-rec4.** -/
 theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : List E)
@@ -73,13 +73,13 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
   refine ⟨stk w1, ?_, stk w2, ?_, ?_, ?_, ?_⟩
   · rw [rd_opT_zero, r0Op, rd_open _ _ 0 (by omega), wsOf_zero]
     rfl
-  · rw [rd_opT_c2 _ (by omega), rd_open _ _ (28 + D.κ) (by omega), wsOf_c2]
+  · rw [rd_opT_c2 _ (by omega), rd_open _ _ (flockEnd D.κ) (by omega), wsOf_c2]
     rfl
   · rw [fdOf_opT_open _ _ _ (by omega)]
     exact doneFits_fdD done hd
   · rw [fdOf_opT_open _ _ _ (by omega)]
     exact zerosVanish_fdD D.shape (publicWords pi) done tl hd hz
-  · have r2 := rd_open (wsOf D.κ w1 w2) done (28 + D.κ) (by omega)
+  · have r2 := rd_open (wsOf D.κ w1 w2) done (flockEnd D.κ) (by omega)
     have rv := rd_open (wsOf D.κ w1 w2) done (29 + D.κ) (by omega)
     have r0 := rd_open (wsOf D.κ w1 w2) done 0 (by omega)
     rw [← hQ] at r2 rv r0

@@ -10,7 +10,7 @@ public import Pi1.Rounds.BusSq
 # π1-rec3's Flock bad family on the Keccak-f block catches
 
 π1-rec3's Flock transcript `done` (rounds `kRounds κ r0Rec3`) is read as the main line's (`expandK κ done`: the
-first round's one challenge `c` written out as `squares c (7 + κ)`), whose parse (`parseK κ`) is `FlockSound`'s run
+first round's one challenge `c` written out as `squares c (7 + κ)`), whose parse (`parseK κ`) is `Pi1.Flock`'s run
 with `τs = sqPt (7 + κ) c` (`parseK_expandK_τs`). Its zero and result are the main line's on the expanded transcript
 (`kTerm_expandK`, `kOutT_expandK`).
 

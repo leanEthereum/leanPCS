@@ -211,7 +211,7 @@ noncomputable def polys (D : Dep) (s : St4) (c1 : Stk) (ch : List E) (fd : Done)
 
 /-- **The identities read Flock's transcript but its last round** (`hP` of `Pi1.Ids.piop`). -/
 theorem polys_front (D : Dep) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk)
-    (hd : fd.length = 28 + D.κ) : polys D s c1 ch (fd ++ [x]) c2 = polys D s c1 ch (fd ++ [y]) c2 := by
+    (hd : fd.length = flockEnd D.κ) : polys D s c1 ch (fd ++ [x]) c2 = polys D s c1 ch (fd ++ [y]) c2 := by
   unfold polys
   rw [zb_front D fd x y hd]
 

@@ -54,8 +54,7 @@ open LeanVM.Parameters LeanVM.Semantics
 values, and its challenges. -/
 abbrev Op (M : Type) := Opened M E
 
-/-- **A protocol's round-by-round soundness on its rounds** (`Compose.Piop`, with the rounds in
-place of the chain's specification). -/
+/-- **A protocol's round-by-round soundness on its rounds** (the rounds in place of the chain's specification). -/
 structure RbrPiop (rounds : List RoundSpec) (St M : Type) where
   pre : St → Op M → Option M × List E → Prop
   post : St → Op M → Option M × List E → List E → Prop

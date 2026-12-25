@@ -78,7 +78,7 @@ noncomputable def slotEquiv : Fin 16 ≃ Pi1.Flock.Cube 4 :=
 noncomputable def tupleTable (t : Vector K 16) : Pi1.Flock.Cube 4 → E :=
   fun b ↦ ofK t[slotEquiv.symm b]
 
-/-- **The fingerprint is the table's multilinear extension** (FlockSound's `mle`) at `α`. -/
+/-- **The fingerprint is the table's multilinear extension** (`Pi1.Flock`'s `mle`) at `α`. -/
 theorem fingerprint_eq_mle (α : Fin 4 → E) (t : Vector K 16) :
     fingerprint α t = Pi1.Flock.mle (tupleTable t) α := by
   rw [Pi1.Flock.mle, ← Fintype.sum_equiv slotEquiv

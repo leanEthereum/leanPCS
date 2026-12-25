@@ -11,7 +11,7 @@ public import KeccakVmProofs.UniStatement.BasicFacts
 # The transcription lemmas: the code's evaluators are the soundness proof's objects
 
 Flock's verifier (`UniStatement.Flock`) computes with `List`s, `Array`s and folds; the soundness proof
-(`FlockSound`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
+(`Pi1.Flock`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
 a large array):
 
 * **the skip**: `phi` is `F_2`-linear (`phi_xor`) and every node's denominator is the window's

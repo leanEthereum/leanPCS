@@ -41,7 +41,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
   (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **Round `j`'s error, times `|E|`**, at `κ`, the bus bound `N`, the constraint vectors' length `ncv`, the
 identities' degrees `d`, the relations' number `n`, `Z_bad`'s degree and `np` pair rounds. -/

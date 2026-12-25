@@ -46,7 +46,7 @@ theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = flockEnd κ) (x 
   simp only [Pi1.Flock.Keccak.kOutT, Pi1.Flock.Keccak.kOutOf, e0, e1, e2, e3, e4]
 
 /-- **The merge polynomial reads Flock's front only.** -/
-theorem zb_front (D : Dep) (fd : Done) (x y : UMsg × List E) (hd : fd.length = 28 + D.κ) :
+theorem zb_front (D : Dep) (fd : Done) (x y : UMsg × List E) (hd : fd.length = flockEnd D.κ) :
     zb D (fd ++ [x]) = zb D (fd ++ [y]) := by
   unfold zb flockPointAt
   rw [kOutT_fst_append D.κ fd hd x y]
@@ -60,7 +60,7 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
   (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **π1-rec4's PIOP on the chain's words**: the statement the public input, round `0`'s row counts read off its
 values. -/

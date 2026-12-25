@@ -59,7 +59,7 @@ def sOf : St4 := (pi, (roundAt done 0).1.2.take 6)
 def chOf : List E := (roundAt done 0).2.take 3
 
 /-- The point `t`. -/
-def tOf : E := ((roundAt done (28 + D.κ)).2.take 1).headD 0
+def tOf : E := ((roundAt done (flockEnd D.κ)).2.take 1).headD 0
 
 /-- The values at `t`. -/
 def valsOf : List E := (roundAt done (29 + D.κ)).1.2
@@ -113,26 +113,26 @@ theorem finalE_eq_end (D : Dep) (pi : Spec.Bytes) (done : Done) (tl : List E) {n
     (hd : DoneFits (rec4Rounds 7 D.κ nV np) done) (h6 : D.shape.heights.length = 6) :
     (finalE D.shape (publicWords pi) done tl).2 = (endOf D pi done tl).2 ∧
       (finalE D.shape (publicWords pi) done tl).1.openings = (endOf D pi done tl).1 := by
-  have hc2 : c2Round D.shape = 28 + D.κ := c2Round_eq _
+  have hc2 : c2Round D.shape = flockEnd D.κ := c2Round_eq _
   have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
   obtain ⟨x0, M, y, v, B, hdone, hc⟩ := rec4_cut done hd
   have hM := hc.flock_length
   have l0 : (roundAt done 0).2.length = 4 := by rw [hdone]; exact hc.zero_chals
-  have l2 : (roundAt done (28 + D.κ)).2.length = 5 := by
+  have l2 : (roundAt done (flockEnd D.κ)).2.length = 5 := by
     rw [hdone, roundAt_cut_c2 x0 M y v B hM]; exact hc.c2_chals
   have lv : (roundAt done (29 + D.κ)).2.length = 4 := by
     rw [hdone, roundAt_cut_v x0 M y v B hM]; exact hc.values_chals
   have b0 : (roundAt done 0).2[0]! = (chOf done).getD 0 0 := bang_getD _ 0 3 (by omega) (by omega)
   have b1 : (roundAt done 0).2[1]! = (chOf done).getD 1 0 := bang_getD _ 1 3 (by omega) (by omega)
   have b2 : (roundAt done 0).2[2]! = (chOf done).getD 2 0 := bang_getD _ 2 3 (by omega) (by omega)
-  have bt : (roundAt done (28 + D.κ)).2[0]! = tOf D done := bang_headD _ 1 (by omega) (by omega)
+  have bt : (roundAt done (flockEnd D.κ)).2[0]! = tOf D done := bang_headD _ 1 (by omega) (by omega)
   have bρ : (roundAt done (29 + D.κ)).2[0]! = rhoOf D done := bang_headD _ 2 (by omega) (by omega)
   have bl : (roundAt done (29 + D.κ)).2[1]! = lamOf D done := bang_getD _ 1 2 (by omega) (by omega)
-  have brm : List.drop 1 (roundAt done (28 + D.κ)).2 ++ [(roundAt done (29 + D.κ)).2[2]!,
+  have brm : List.drop 1 (roundAt done (flockEnd D.κ)).2 ++ [(roundAt done (29 + D.κ)).2[2]!,
       (roundAt done (29 + D.κ)).2[3]!] = ringMapAt D.κ (fdD D.κ done) := by
     rw [ringMapAt, flockLast_fdD D.κ done (by omega), lastD, drop_two_four _ lv]
-  have bsl : List.take kBits (roundAt done (28 + D.κ)).1.2 = (flockLast D.κ (fdD D.κ done)).1.2 := by
+  have bsl : List.take kBits (roundAt done (flockEnd D.κ)).1.2 = (flockLast D.κ (fdD D.κ done)).1.2 := by
     rw [flockLast_fdD D.κ done (by omega)]
     rfl
   have bfp : flockPointE (kappa D.shape) done = flockPointAt D.κ (fdD D.κ done) := by
@@ -144,7 +144,7 @@ theorem finalE_eq_end (D : Dep) (pi : Spec.Bytes) (done : Done) (tl : List E) {n
   have bv : (roundAt done (29 + D.κ)).1.2 = valsOf D done := rfl
   have bi : List.take D.shape.heights.length (roundAt done 0).1.2 = (sOf pi done).2 := by rw [h6]; rfl
   unfold finalE endOf batchOf combinedOf relsAt
-  simp only [hc2, show 28 + D.κ + 1 = 29 + D.κ by omega, show 28 + D.κ + 2 = 30 + D.κ by omega, b0, b1, b2,
+  simp only [hc2, show flockEnd D.κ + 1 = 29 + D.κ by omega, show flockEnd D.κ + 2 = 30 + D.κ by omega, b0, b1, b2,
     bt, bρ, bl, brm, bsl, bfp, bv, bi, heapRelationsE_snd]
   exact ⟨rfl, rfl⟩
 

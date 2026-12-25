@@ -12,7 +12,7 @@ public import Pi1.Rounds.Piop
 /-!
 # The Keccak verifier's Flock transcript as Flock's run, and its bad family
 
-`parseK κ d` reads a transcript of the main line's Flock rounds (`kRounds κ (r0Main κ)`) as `FlockSound`'s run
+`parseK κ d` reads a transcript of the main line's Flock rounds (`kRounds κ (r0Main κ)`) as `Pi1.Flock`'s run
 (`Front E 3 3 11 κ (7 + κ) 6`): `τ`'s sampled coordinates (round `0`), the coset values and `z` (round `1`), the
 zerocheck's `14 + κ` rounds (each message decoded from the claim before it, as the code decodes it), `v_a`, `v_b`, `α`
 (round `16 + κ`), the lincheck's `11` rounds, the slices and the ring map (round `28 + κ`). Every field reads the

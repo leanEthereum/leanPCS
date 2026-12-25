@@ -18,7 +18,7 @@ derives the third from the running claim. Here:
   that the verifier's sumcheck is these reads decoded, is not here);
 * **`decode_consistent`** (characteristic two): the decoded message, as a polynomial (`msgPoly`,
   degree at most `2`), has the halves the round's variable weights to the claim, and
-  `polyEval` is its evaluation: the runs `decodeSC` reads are `Consistent` (`FlockSound.Sumcheck`).
+  `polyEval` is its evaluation: the runs `decodeSC` reads are `Consistent` (`Pi1.Flock.Core.Sumcheck`).
 -/
 
 namespace Pi1.Flock.Uni

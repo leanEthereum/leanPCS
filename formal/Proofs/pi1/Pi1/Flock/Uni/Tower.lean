@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The evaluators are transcribed from
--- `crates/leanvm/statement/src/ring_tower.rs`; the staged map is `FlockSound.Frobenius`'s.
+-- `crates/leanvm/statement/src/ring_tower.rs`; the staged map is `Pi1.Flock.Core.Frobenius`'s.
 module
 
 public import Pi1.Flock.Uni.TxBasic
