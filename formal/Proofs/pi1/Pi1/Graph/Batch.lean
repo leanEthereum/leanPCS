@@ -263,7 +263,79 @@ theorem rowOk_push {claim : Combined Nat} {n : Nat} {rows : Array ((Nat × Nat �
   · exact h e he
   · exact hx
 
-/-- **The weight at the batch point**, when the ring-twist terms' lengths allow the ring weight's node. -/
+/-- **What `weightAt`'s fold over the terms keeps**: its rows' lengths (`RowOk`), the columns summed with their
+variables (`PartsOk`), and the eq cache's `1 + r` of the batch point's length `n`. -/
+abbrev TermsInv (claim : Combined Nat) (layout : StackLayout) (n : Nat)
+    (acc : Array ((Nat × Nat × Nat) × Nat) × Array (Nat × Nat) × List (Nat × Nat) × List (Column × Nat × Nat) ×
+      EqCache Nat) : Prop :=
+  (∀ e ∈ acc.1.toList, RowOk claim n e) ∧ PartsOk layout acc.2.2.2.1 ∧ acc.2.2.2.2.onePlusR.length = n
+
+/-- **A term on a column keeps `TermsInv`** (`weightAt`'s fold, a term not on a `q_flock` slot): its row has its
+column's variables, so its lengths when it is the ring twist's (`RingOk`). -/
+theorem post_weightAt_column {claim : Combined Nat} {layout : StackLayout} {n : Nat} (basis : List Nat)
+    {rows : Array ((Nat × Nat × Nat) × Nat)} {slots : Array (Nat × Nat)} {slotBitsOf : List (Nat × Nat)}
+    {parts : List (Column × Nat × Nat)} {cache : EqCache Nat} {column : Column} {p twist coefficient : Nat}
+    (hx : RingOk claim layout n (column, p, twist, coefficient)) (hcol : ∀ j, column ≠ .qflockSlot j)
+    (ha : TermsInv claim layout n (rows, slots, slotBitsOf, parts, cache)) :
+    Post (do
+      let ((vars, sum), parts, cache) ← weightPart (M := RecordM) layout basis parts cache column
+      let c ← Channel.mul coefficient sum
+      let rows ← match rows.findIdx? (·.1 == (p, vars, twist)) with
+        | some i => do pure (rows.set! i ((p, vars, twist), ← Channel.add rows[i]!.2 c))
+        | none => pure (rows.push ((p, vars, twist), c))
+      pure (rows, slots, slotBitsOf, parts, cache)) (TermsInv claim layout n) := by
+  obtain ⟨hrows, hparts, hc1⟩ := ha
+  have hrows' : ∀ e ∈ rows.toList, RowOk claim n e := hrows
+  have hc1' : cache.onePlusR.length = n := hc1
+  refine Post.bind (post_weightPart layout basis parts cache column hparts) fun res hres ↦ ?_
+  obtain ⟨⟨vars, sum⟩, parts', cache'⟩ := res
+  obtain ⟨hv, hparts', hfix⟩ := hres
+  have hv' : vars = colVarsIn layout column := hv
+  have hnew : ∀ s, RowOk claim n ((p, vars, twist), s) := fun s htw ↦ by
+    rw [hv']
+    exact hx htw hcol
+  have hc' : cache'.onePlusR.length = n := by
+    rw [show cache'.onePlusR = cache.onePlusR from hfix.2]
+    exact hc1'
+  have hpp : PartsOk layout parts' := hparts'
+  pfin (by first
+    | exact ⟨rowOk_set! hrows' _ (hnew _), hpp, hc'⟩
+    | exact ⟨rowOk_push hrows' (hnew _), hpp, hc'⟩)
+
+/-- **A row of the weight** (`weightAt`'s fold over the rows): the ring twist's by `ringWeight` on its lengths (at
+most the point's and the batch point's, `RowOk`), the others by the eq cache's row. -/
+theorem sim_weightAt_row {w : Val} {claim : Combined Nat} {claim' : Combined E}
+    (hpts : Rel.R w claim.points claim'.points) {ringMap : List Nat} {ringMap' : List E}
+    (hm : Rel.R w ringMap ringMap') (baseId p len twist : Nat) {total sum : Nat} {total' sum' : E}
+    (htotal : Rel.R w total total') (hsum : Rel.R w sum sum') {c : EqCache Nat} {c' : EqCache E}
+    (hcc : Rel.R w c c') {n : Nat} (hcn : c.onePlusR.length = n)
+    (hrow : RowOk claim n ((p, len, twist), sum)) :
+    SimAt env w
+      (do
+        let (row, cache) ← if twist = ringTwist then do
+            pure (← Channel.ringWeight ((claim.points.getD p []).take len) (c.onePlusR.take len) ringMap, c)
+          else c.row (M := RecordM) (baseId + p) (claim.points.getD p []) len twist
+        pure (← Channel.add total (← Channel.mul row sum), cache))
+      (do
+        let (row, cache) ← if twist = ringTwist then do
+            pure (← Channel.ringWeight ((claim'.points.getD p []).take len) (c'.onePlusR.take len) ringMap', c')
+          else c'.row (M := ChannelM Id) (baseId + p) (claim'.points.getD p []) len twist
+        pure (← Channel.add total' (← Channel.mul row sum'), cache)) := by
+  have hp := rel_getD hpts p (d := []) (d' := []) List.Forall₂.nil
+  refine SimAt.ite (twist = ringTwist) (fun h ↦ ?_) (fun _ ↦ ?_)
+  · refine SimAt.bind (sim_ringWeight (rel_take _ hp) (rel_take _ hcc.2.1) hm ?_) fun w9 x x' hw9 hx ↦ ?_
+    · obtain ⟨h1, h2⟩ := hrow h
+      dsimp only at h1 h2
+      simp only [List.length_take]
+      omega
+    · rel_up hw9
+      sauto
+  · sstep (sim_eqCacheRow hcc _ hp _ _)
+    sauto
+
+/-- **The weight at the batch point**, when the ring-twist terms' lengths allow the ring weight's node. The fold over
+the terms keeps `TermsInv` (`post_weightAt_column`); the fold over the rows computes each row
+(`sim_weightAt_row`); then the slots. -/
 theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc : Rel.R w claim claim')
     (layout : StackLayout) {r : List Nat} {r' : List E} (hr : Rel.R w r r') (baseId : Nat)
     {ringMap : List Nat} {ringMap' : List E} (hm : Rel.R w ringMap ringMap')
@@ -272,6 +344,7 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
       (weightAt (M := ChannelM Id) claim' layout r' baseId ringMap') := by
   have hl : ∀ p, (claim'.points.getD p []).length = (claim.points.getD p []).length := fun p ↦
     (rel_length' (rel_getD hc.1 p (List.Forall₂.nil))).symm
+  have hpts : Rel.R w claim.points claim'.points := hc.1
   unfold weightAt
   simp only [hl]
   refine SimAt.bindPost (sim_eqCacheNew hr) (post_cacheNew r) fun w1 cache cache' hw1 hcache hcn ↦ ?_
@@ -281,36 +354,18 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
   rel_split
   -- The terms: rows (the ring twist's at most its lengths), slots, the columns summed, the cache.
   refine SimAt.bindPost (SimAt.foldlM (fun w3 a b x x' hw3 hab hx ↦ ?_) (by srel) (by srel))
-    (Post.foldlM (RingOk claim layout r.length) (I := fun acc ↦ (∀ e ∈ acc.1.toList, RowOk claim r.length e) ∧
-      PartsOk layout acc.2.2.2.1 ∧ acc.2.2.2.2.onePlusR.length = r.length) (fun a x hx ha ↦ ?_) claim.terms _ hring
-      ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, hcn⟩) fun w4 acc acc' hw4 hacc hI ↦ ?_
+    (Post.foldlM (RingOk claim layout r.length) (I := TermsInv claim layout r.length) (fun a x hx ha ↦ ?_)
+      claim.terms _ hring ⟨fun _ h ↦ by simp at h, fun _ h ↦ by simp at h, hcn⟩) fun w4 acc acc' hw4 hacc hI ↦ ?_
   · rel_up hw3
     rel_split
     sauto
   · obtain ⟨rows, slots, slotBitsOf, parts, c⟩ := a
     obtain ⟨column, p, twist, coefficient⟩ := x
-    obtain ⟨hrows, hparts, hc1⟩ := ha
-    have hrows' : ∀ e ∈ rows.toList, RowOk claim r.length e := hrows
-    have hparts' : PartsOk layout parts := hparts
-    have hc1' : c.onePlusR.length = r.length := hc1
     dsimp only
     split
-    · pfin ⟨hrows', hparts', hc1'⟩
+    · pfin ha
     · rename_i hcol
-      refine Post.bind (post_weightPart layout basis parts c column hparts') fun res hres ↦ ?_
-      obtain ⟨⟨vars, sum⟩, parts'', c'⟩ := res
-      obtain ⟨hv, hparts'', hfix⟩ := hres
-      have hv' : vars = colVarsIn layout column := hv
-      have hnew : ∀ s, RowOk claim r.length ((p, vars, twist), s) := fun s htw ↦ by
-        rw [hv']
-        exact hx htw fun j h ↦ hcol j h
-      have hc' : c'.onePlusR.length = r.length := by
-        rw [show c'.onePlusR = c.onePlusR from hfix.2]
-        exact hc1'
-      have hpp : PartsOk layout parts'' := hparts''
-      pfin (by first
-        | exact ⟨rowOk_set! hrows' _ (hnew _), hpp, hc'⟩
-        | exact ⟨rowOk_push hrows' (hnew _), hpp, hc'⟩)
+      exact post_weightAt_column basis hx (fun j h ↦ hcol j h) ha
   -- The rows: the ring twist's weight node of one length.
   rel_up hw4
   rel_split
@@ -330,18 +385,7 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
     cases Rel.Data.eq hlen
     cases Rel.Data.eq htw
     rel_up hw6
-    dsimp only
-    refine SimAt.ite (twist = ringTwist) (fun h ↦ ?_) (fun _ ↦ ?_)
-    · refine SimAt.bind (sim_ringWeight (by srel) (rel_take _ hcc.2.1) (by srel) ?_) fun w9 x x' hw9 hx ↦ ?_
-      · obtain ⟨h1, h2⟩ := hP h
-        dsimp only at h1 h2
-        have h3 : c.onePlusR.length = r.length := ha
-        simp only [List.length_take]
-        omega
-      · rel_up hw9
-        sauto
-    · sstep (sim_eqCacheRow hcc _ (by srel) _ _)
-      sauto
+    exact sim_weightAt_row hpts hm baseId p len twist htotal hsum hcc (n := r.length) ha hP
   · obtain ⟨total, c⟩ := a
     obtain ⟨⟨p, len, twist⟩, sum⟩ := x
     have ha' : c.onePlusR.length = r.length := ha
