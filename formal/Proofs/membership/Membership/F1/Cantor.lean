@@ -10,7 +10,7 @@ public import Base.Chi.Cantor
 /-!
 # The half domain on a Cantor basis
 
-`Params.ofCantor5 B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
+`Params.ofCantor B m hm wiring`: on a Cantor basis `β₀ = 1, β₁, …` of `K` with `m + 2 ≤ N` vectors, the rows'
 points `R' = span(β₁ … β_m)` (`cantorR'`), `γ = β_{m+1}`, the given wiring; `T' = R' ∪ (R' + 1) = span(β₀ … β_m)`
 (`T'_eq`), so **`T'` sums low-degree polynomials to zero** (`Chi.sum_cells_eq_zero`), and the labels are the points
 of `span(β₀ … β_{m+1})` with distinct bits (`label_eq_point`), distinct (`CantorBasis.point_injective`).
@@ -107,7 +107,7 @@ theorem cellBits_injective {m : ℕ} {x x' : Fin m → Bool} {c c' : Fin 4}
   fin_cases c <;> fin_cases c' <;> simp_all
 
 /-- **The half domain on a Cantor basis**: rows `span(β₁ … β_m)`, `γ = β_{m+1}`, the given wiring. -/
-noncomputable def Params.ofCantor5 (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR' B m)) : Params K where
+noncomputable def Params.ofCantor (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR' B m)) : Params K where
   R' := cantorR' B m
   γ := B.β (m + 1)
   wiring := wiring
@@ -127,7 +127,7 @@ noncomputable def Params.ofCantor5 (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring
 
 /-- The half domain on a Cantor basis has `2^m` rows. -/
 theorem ofCantor5_card_R' (m : ℕ) (hm : m + 2 ≤ N) (wiring : Wiring (cantorR' B m)) :
-    (Params.ofCantor5 B m hm wiring).R'.card = 2 ^ m :=
+    (Params.ofCantor B m hm wiring).R'.card = 2 ^ m :=
   card_cantorR' B (by omega)
 
 variable {E : Type*} [Field E] [Algebra K E] [CharP E 2] [Fintype E] [DecidableEq E]

@@ -12,7 +12,7 @@ import Base.Facts
 /-!
 # The deployed half domain's fixed polynomials, as the verifier evaluates them
 
-On `P = Params.ofCantor5 cB 22 _ wiring` (`R' = span(β₁ … β₂₂)`, `T' = span(β₀ … β₂₂)`, `γ = β₂₃`), for any wiring
+On `P = Params.ofCantor cB 22 _ wiring` (`R' = span(β₁ … β₂₂)`, `T' = span(β₀ … β₂₂)`, `γ = β₂₃`), for any wiring
 whose pin `k` is row `k`:
 
 * `chain_getD`: the verifier's digits `chain s n` are `w_k(s) = S^k(s)`;
@@ -71,8 +71,8 @@ theorem ofK_inv (a : K) : ofK a⁻¹ = (ofK a)⁻¹ := map_inv₀ (algebraMap K 
 
 variable (wiring : Wiring R')
 
-/-- **The deployed half domain** with the wiring `wiring`: F1's `Params.ofCantor5` on the statement's basis. -/
-noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
+/-- **The deployed half domain** with the wiring `wiring`: F1's `Params.ofCantor` on the statement's basis. -/
+noncomputable abbrev params : Membership.F1.Params K := Membership.F1.Params.ofCantor cB 22 (by decide) wiring
 
 theorem params_R' : (params wiring).R' = R' := rfl
 

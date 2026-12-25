@@ -27,7 +27,7 @@ The algebra's two halves, as propositions (proved in `Cells.lean` and `Quotient.
 
 * **`SatHonest`**: the padded cells of a witness satisfy the deployed instance at the statement's pinned values;
 * **`ConsistentHonest`**: given cells satisfying it, off `alphaBad` `T`'s data exists and the second message is
-  consistent with the first (`Membership.F1.Consistent5`: the identity holds as polynomials).
+  consistent with the first (`Membership.F1.Consistent`: the identity holds as polynomials).
 -/
 
 @[expose] public section
@@ -107,13 +107,13 @@ noncomputable def alphaBad : Finset E :=
 
 /-- **The honest second message is consistent**: for columns whose padded cells satisfy the deployed instance at a
 statement's pinned values, off `alphaBad` (given `wiringCheck`) `T`'s data exists and its message satisfies F1's
-identity (`Membership.F1.Consistent5` with `Y³`, the deployed index). -/
+identity (`Membership.F1.Consistent` with `Y³`, the deployed index). -/
 def ConsistentHonest : Prop :=
   wiringCheck = true → ∀ (st : Statement) (u v : Array K), u.size = 2 ^ 23 → v.size = 2 ^ 23 →
     Membership.F0.deployedParams.Sat (Membership.F0.stmtOf st)
       (Membership.F1.cells Membership.F0.deployedParams (msg₁ u v)) →
     ∀ α ∉ alphaBad, ∃ data, tData st u v α = some data ∧
-      Membership.F1.Consistent5 y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
+      Membership.F1.Consistent y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
         (Membership.F0.stmtOf st) (msg₁ u v) (msg₂ data) α
 
 end Membership.Completeness

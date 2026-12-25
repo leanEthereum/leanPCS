@@ -8,7 +8,7 @@ public import Base.Facts
 # The claims hold of tables only if F1's verifier accepts their polynomials
 
 **`accepts_of_claims`**: if `claimsAt logRows` returns claims (`Spec.Membership.Verifier`) and `W` (`26` variables),
-the committed index words (`24`) and `T` (`28`) satisfy them (`Holds`), then `Membership.F1.Accepts5 Y³ I` holds of
+the committed index words (`24`) and `T` (`28`) satisfy them (`Holds`), then `Membership.F1.Accepts Y³ I` holds of
 `readW W`, `readT T` at the challenges and the stream's values, for the index `I = index wiring hσ` (`Read`), any
 wiring whose successors are the padded wiring's and whose pin `k` is row `k`. **`y3_not_mem_range`**: `Y³ = Y + 1 ∉
 K`. **`claimsAt_lengths`**: the three points have `26`, `24`, `28` coordinates.
@@ -498,7 +498,7 @@ theorem copyCheck_of_copy
 end Claims
 
 /-- **The claims hold of tables only if F1's verifier accepts their polynomials**: if `claimsAt` returns claims and
-`W`, the committed index words and `T` satisfy them, `Membership.F1.Accepts5 Y³` holds of `readW W`, `readT T` at
+`W`, the committed index words and `T` satisfy them, `Membership.F1.Accepts Y³` holds of `readW W`, `readT T` at
 the challenges and the stream's values, for the index `index wiring hσ`. -/
 theorem accepts_of_claims
     (hσ : ∀ i, idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0)
@@ -507,7 +507,7 @@ theorem accepts_of_claims
     (h : claimsAt logRows stmt.words α s t r x c sum nU nV = some cl)
     (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
     (hW : Holds W cl.witness) (hI : Holds (indexWords : Vector K (2 ^ 24)) cl.wiring) (hT : Holds T cl.copy) :
-    Membership.F1.Accepts5 y3 (index wiring hσ) (fun k ↦ anchorValues stmt.words k.val) (readW wiring W).1
+    Membership.F1.Accepts y3 (index wiring hσ) (fun k ↦ anchorValues stmt.words k.val) (readW wiring W).1
       (readT wiring T).1 α s ![x, c, sum] nU nV t r := by
   rw [claimsAt_eq] at h
   split_ifs at h with hdeg

@@ -48,7 +48,7 @@ theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 
 
 /-- **The deployed instance**: the half domain on the statement's basis, `2^22` rows, the padded wiring. -/
 noncomputable def deployedParams : Membership.F1.Params K :=
-  Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring
+  Membership.F1.Params.ofCantor cB 22 (by decide) wiring
 
 /-- **(P5z)** of the deployed wiring, proved from the circuit's structure. -/
 theorem p5z_deployed : deployedParams.P5z := PaddedDeployed.p5z_deployed

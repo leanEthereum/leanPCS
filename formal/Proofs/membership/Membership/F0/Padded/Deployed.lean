@@ -65,9 +65,9 @@ theorem idx_pinCell (k : Fin pinCount) : idx (wiring5.pinCell k) = 4 * (k : ℕ)
   show idx (rowE ⟨k.val, _⟩, 3) = _
   rw [idx_row]; rfl
 
-/-- **The deployed instance on the half domain**: `F1.Params.ofCantor5` on the statement's basis, `2^22` rows, the
+/-- **The deployed instance on the half domain**: `F1.Params.ofCantor` on the statement's basis, `2^22` rows, the
 padded wiring. -/
-noncomputable def deployedParams5 : Params K := Membership.F1.Params.ofCantor5 cB 22 (by decide) wiring5
+noncomputable def deployedParams5 : Params K := Membership.F1.Params.ofCantor cB 22 (by decide) wiring5
 
 /-! ## The relation -/
 
