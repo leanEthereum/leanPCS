@@ -15,9 +15,6 @@ Merkle-lazy world on the honest table with that log, and `M1` and `M2` are the b
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]

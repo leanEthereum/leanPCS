@@ -28,6 +28,16 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
+/-- **Two attempts of a Merkle-lazy commitment cost at most `2^33` entries.** -/
+theorem lazyCommit_two_cost [ZkLayout] {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m₁ m₂ : Vector K (2 ^ (n + 2))) :
+    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m₁, m₂]) callCost (2 ^ 33) := by
+  rw [lazyCommit_cons lazyOps pick hv m₁ [m₂]]
+  refine ((lazyCommit_callCost hv pick m₁).bind (b := 2 ^ 32) fun res ↦ ?_).mono (by norm_num)
+  rcases res with _ | c
+  · exact lazyCommit_callCost hv pick m₂
+  · exact Common.isWeightBound_pure _ _ _
+
 section W
 
 attribute [local instance] wZkLayout Membership.Zk.W.w_facts
@@ -76,16 +86,6 @@ theorem mem_support_runR_liftCoins_val {α : Type} {coins : Rpm.Coins α} {σ : 
   rw [h, support_map] at hw
   obtain ⟨a, ha, rfl⟩ := hw
   exact ha
-
-/-- **Two attempts of a Merkle-lazy commitment cost at most `2^33` entries.** -/
-theorem lazyCommit_two_cost [ZkLayout] {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
-    (m₁ m₂ : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m₁, m₂]) callCost (2 ^ 33) := by
-  rw [lazyCommit_cons lazyOps pick hv m₁ [m₂]]
-  refine ((lazyCommit_callCost hv pick m₁).bind (b := 2 ^ 32) fun res ↦ ?_).mono (by norm_num)
-  rcases res with _ | c
-  · exact lazyCommit_callCost hv pick m₂
-  · exact Common.isWeightBound_pure _ _ _
 
 /-- An event after a step that implies one of the step's. -/
 theorem pr_bind_le_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (p : α → Prop) (q : β → Prop)
