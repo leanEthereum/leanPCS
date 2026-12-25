@@ -14,8 +14,12 @@ Fast-Prover/High-Gas (leanVM at `XMSS=8` signatures, π2 in D8t and in S32). It 
 (patched by `dump_keccak/apply.sh`), builds unpinned, then runs the three provers `REPEAT` times interleaved and reports
 medians: the membership figure is `cargo bench -p quotient --bench membership`'s prover total (one cold proof a run, the
 index excluded), each recursion figure the pipeline's total (`tests/pipeline.rs`, each run itself the median of 5 warm
-passes). Then the gas (`gas_report`, `real_end_to_end`) and the EIP's table, whose prover column is the median plus
-0.1 s a PCS claim (the client's aggregation).
+passes). Then it exports each benchmark's statement with the openings of its claims (`membership_statement`, a proof
+of its own; `recursion_statement`, from the same trace) and runs `mobile/aggregate` on each `REPEAT` times interleaved
+(every opening proven in one leanVM proof, the default memory mode, `LEANVM_NUM_THREADS` threads; each run the median
+of 5 warm proofs). Then the gas (`gas_report`, `real_end_to_end`) and the EIP's table: the prover column is the proof
+plus the aggregation, each with its median time and peak memory, then the calldata, the PIOP gas, the claims and the
+total.
 
 ```sh
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
