@@ -21,8 +21,9 @@ of `w`. Consecutive lines meet, the last one ends at the fold challenges, where 
 decides, and the extension of a table is affine on a line.
 
 So if the table is zero at the points `linePoint α w j`, `j < 6`, of every claim, the folded table
-is zero, and no fold challenge is the matching lane coordinate of a claim's point, then the round
-polynomials and the claims' values are zero (`vanish_of_lines`).
+is zero, no fold challenge is the matching lane coordinate of a claim's point, and the queried rows
+are zero, then the view vanishes: the round polynomials and the claims' values are zero
+(`viewVanishes_of_lines`).
 -/
 
 @[expose] public section

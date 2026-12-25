@@ -17,9 +17,9 @@ the halves `h = 1` of the lanes with `u_0 = 0`.
 
 * **The table's extension by cells** (`eval_cells'`), and through it the extension of
   `Zk.table data masks` at `Zk.point p`, which is the data's at `p` (`multilinearEval_table`).
-* **The rows** (`getD_stackWordFast`): the word of a row for the lane `u` is `A(y) + Ŵ_e(y) B(y)`,
+* **The rows** (`stackWordFast_eq_laneAt`): the word of a row for the lane `u` is `A(y) + Ŵ_e(y) B(y)`,
   `A` and `B` the two halves of the lane as polynomials in the novel basis and `y` the row's point.
-* **The folded table** (`foldAll_stack₀_eq_zero`): zero when the lanes, weighed by `eq(α, ·)`, sum
+* **The folded table** (`foldAll_stack₀_getD_eq_zero`): zero when the lanes, weighed by `eq(α, ·)`, sum
   to zero cell by cell.
 * **The cells of the layout** (`cell_table`), and masks with any cells (`exists_masks`).
 -/
