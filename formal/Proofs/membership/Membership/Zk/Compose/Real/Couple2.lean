@@ -64,6 +64,7 @@ theorem maskedCommitHF_first_ok {n logInvRate : Nat} (hv : L.Valid n logInvRate)
   simp only [maskedCommitHF, hmin, ↓reduceIte]
   rw [show (commitH h π ⟨n + 2, logInvRate⟩ (L.table data m0) : Option _) = some c from hc]
   simp only [bind, pure, hall, ↓reduceIte]
+  rfl
 
 /-- **The first attempt refused**: made, with an out-of-domain coordinate in `K`. -/
 theorem maskedCommitHF_first_bad {n logInvRate : Nat} (hv : L.Valid n logInvRate)
@@ -106,14 +107,14 @@ theorem wStop_none (c : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (q
     (hp : (proveH h π c (wZkLayout.point q) grindTries).run = some proof)
     (hb : (openBad h π c (wZkLayout.point q) q proof).run = true) (hw : wHides q = true) :
     (zkProveStopH wZkLayout h π c q grindTries).run = none :=
-  zkProveStopH_none_of_bad h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
+  zkProveStopH_none_of_bad (L := wZkLayout) (n := wDataVars) h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
 
 /-- `T`'s stopped opening gives none at a report on a point that hides the data. -/
 theorem tStop_none (c : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (q : Vector E tDataVars) {proof : Spec.Bytes}
     (hp : (proveH h π c (tZkLayout.point q) grindTries).run = some proof)
     (hb : (openBad h π c (tZkLayout.point q) q proof).run = true) (hw : wHides q = true) :
     (zkProveStopH tZkLayout h π c q grindTries).run = none :=
-  zkProveStopH_none_of_bad h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
+  zkProveStopH_none_of_bad (L := tZkLayout) (n := tDataVars) h π ⟨rfl, rfl⟩ c q grindTries rfl hp hb hw
 
 end First
 
@@ -300,6 +301,9 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
         (by rw [htp]; exact hto) (by rw [htp]; exact hb) (hhides h1).2, (hhides h1).2⟩
     unfold openingsHFG
     simp only [proveH_pure, openBad_pure, pure_bind]
+    rw [zkProveStopH_pure (L := tZkLayout) (n := tDataVars) (logInvRate := Spec.Frame.logInvRate)
+      (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p tC]
+    simp only [pure_bind]
     split
     next wO hwo =>
       split
@@ -307,34 +311,41 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
         split
         next tO hto =>
           simp only [map_pure]
-          refine relTriple_pure_pure fun hrep ↦ ?_
+          refine relTriple_pure_pure ?_
+          intro hrep
           cases h1 : tOneOf cl
           · left
             dsimp only at hrep
             rcases Bool.or_eq_true_iff.mp hrep with hb | hb
             · obtain ⟨hz, hw⟩ := keyW wO hwo hb h1
-              simp [KFlags.any, hz, hw]
+              simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+              exact Or.inl hz
             · obtain ⟨hz, hw⟩ := keyT tO hto hb h1
-              simp [KFlags.any, hz, hw]
-          · exact Or.inr h1
+              simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+              exact Or.inr hz
+          · exact Or.inr rfl
         next =>
           simp only [map_pure]
-          refine relTriple_pure_pure fun hrep ↦ ?_
+          refine relTriple_pure_pure ?_
+          intro hrep
           cases h1 : tOneOf cl
           · left
             dsimp only at hrep
             obtain ⟨hz, hw⟩ := keyW wO hwo (by simpa using hrep) h1
-            simp [KFlags.any, hz, hw]
-          · exact Or.inr h1
+            simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+            exact Or.inl hz
+          · exact Or.inr rfl
       next =>
         simp only [map_pure]
-        refine relTriple_pure_pure fun hrep ↦ ?_
+        refine relTriple_pure_pure ?_
+        intro hrep
         cases h1 : tOneOf cl
         · left
           dsimp only at hrep
           obtain ⟨hz, hw⟩ := keyW wO hwo (by simpa using hrep) h1
-          simp [KFlags.any, hz, hw]
-        · exact Or.inr h1
+          simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+          exact Or.inl hz
+        · exact Or.inr rfl
     next =>
       simp only [map_pure]
       exact flag_pure_not rfl
@@ -396,13 +407,22 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
         rw [tTable_eq]
         split
         next tC hTc =>
-          cases htb : (oodBad (m := Id) p tC : Bool)
+          cases htb : (oodBad (m := Id) p tC).run
           · rw [map_report_false, maskedCommitHF_first_ok (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
               (oodAll_of_oodBad p tC htb)]
             dsimp only
             rw [map_t1_false]
-            refine tail_flags p index hlog st ic wC tC _ _ _ ?_
-            exact Prod.mk.eta.symm
+            exact tail_flags p index hlog st ic wC tC
+              ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
+                coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
+                coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
+                [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
+                  (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run.1
+              (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
+                [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
+                  (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run.2
+              Prod.mk.eta.symm
           · rw [maskedCommitHF_first_bad (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
               (oodAll_false_of_oodBad p tC htb)]
             exact relTriple_t1_bad _ _
