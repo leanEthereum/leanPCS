@@ -1,8 +1,8 @@
 -- New here: the verifier's digits of `t` and the novel basis at them (completeness, the identities at `t`).
 module
 
-public import Pi1.Complete.Core.Rel.Quot
-public import Pi1.Complete.Core.Rel.Values
+public import Pi1.Sound.Code.Pure
+public import Base.Ntt.Novel
 
 /-!
 # The digits of `t` and the novel basis
@@ -23,7 +23,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
+open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code
 open Base.Novel (nov basisAt)
 
 /-! ## The digits -/

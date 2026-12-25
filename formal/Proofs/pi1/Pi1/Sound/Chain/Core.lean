@@ -3,6 +3,8 @@
 module
 
 public import Pi1.Sound.Chain.Count
+public import PcsUse.Sponge
+public import PcsUse.Stable
 
 /-!
 # The chain off its bad answers

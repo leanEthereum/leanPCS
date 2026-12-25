@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.AtT.Digits
+public import Pi1.Complete.Core.Rel.Holds
 
 /-!
 # A quotient's chunks at `t`
@@ -24,7 +25,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
 open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
 
 /-! ## The chunks' decomposition -/

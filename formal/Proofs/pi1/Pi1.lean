@@ -12,6 +12,21 @@ public import Pi1.Hazard.CombineT
 public import Pi1.Hazard.CombineRec
 public import Pi1.Hazard.Weights
 public import Pi1.Hazard.Main
+public import Pi1.Sound.Code
+public import Pi1.Sound.Link
+public import Pi1.Sound.Rate
+public import Pi1.Complete.Core.Trace
+public import Pi1.Complete.Core.Flock.Term
+public import Pi1.Complete.Core.Flock.Lin
+public import Pi1.Complete.Core.Rel.Values
+public import Pi1.Complete.Core.Rel.Heap
+public import Pi1.Complete.Core.Rel.Quot
+public import Pi1.Complete.Core.Rel.AtT
+public import Pi1.Complete.Core.Rel.Assemble.C1
+public import Pi1.Complete.Core.Batch.Weights
+public import Pi1.Complete.Glue
+public import Pi1.Complete.Phase
+public import Pi1.Complete.Bad
 
 /-!
 # π1-rec4

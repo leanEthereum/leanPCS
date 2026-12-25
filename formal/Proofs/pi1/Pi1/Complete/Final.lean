@@ -1,9 +1,12 @@
 -- New here: π1-rec4's completeness, assembled from the deterministic core and the degenerate challenges' bound.
 module
 
-public import Pi1.Complete.Bad
-public import Pi1.Complete.Glue
-public import Pi1.Complete.Phase
+public import Pi1.Complete.Phase.Glue
+public import Pi1.Complete.Glue.Placed
+public import Pi1.Complete.Bad.Y
+public import Pi1.Complete.Bad.Chain.Cost
+public import Pi1.Complete.Bad.Bus.Keyed
+public import Pi1.Complete.Bad.Bus.First
 public import Pi1.Complete.Core.Rel.Assemble.Final
 
 /-!

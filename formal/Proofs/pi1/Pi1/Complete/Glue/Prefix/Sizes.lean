@@ -1,7 +1,9 @@
 -- New here: the honest trace's shape facts the verifier's prefix needs, from the choice alone.
 module
 
-public import Pi1.Complete.Core.Trace
+public import Pi1.Complete.Core.Trace.Inv
+public import Pi1.Complete.Core.Trace.Some
+public import Pi1.Basic
 
 /-!
 # The honest trace's shape

@@ -3,6 +3,7 @@
 module
 
 public import Pi1.Sound.Chain.Main
+public import Pi1.Sound.Rate.Count
 
 /-!
 # The chain theorem

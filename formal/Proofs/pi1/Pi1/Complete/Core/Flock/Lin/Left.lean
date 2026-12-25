@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Flock.Lin.Sums
+public import Pi1.Complete.Core.Flock.Term.Eq
 
 /-!
 # `LinInit` from the rows on each block

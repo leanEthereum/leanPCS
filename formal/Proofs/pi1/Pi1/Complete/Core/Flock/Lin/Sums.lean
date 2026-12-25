@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Flock.Main
-public import Pi1.Complete.Core.Flock.Term
+public import Pi1.Complete.Core.Flock.Term.Rows
 import Pi1.Complete.Core.Flock.Skip.Poly
 
 /-!

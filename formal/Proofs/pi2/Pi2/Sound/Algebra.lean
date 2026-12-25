@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Sound.Trace
-public import Pi2.Piop
+public import Pi2.Piop.Block
 public import Pi2.Eval.Sound.Algebra
 
 /-!

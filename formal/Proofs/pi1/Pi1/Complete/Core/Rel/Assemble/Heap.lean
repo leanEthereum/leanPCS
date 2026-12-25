@@ -2,7 +2,9 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Block
-public import Pi1.Complete.Core.Rel.Heap
+public import Pi1.Complete.Core.Rel.AtT.Leaf
+public import Pi1.Complete.Core.Rel.AtT.Tree
+public import Pi1.Complete.Core.Rel.Quot.Leaf.All
 
 /-!
 # The heap's relations at `t`

@@ -2,6 +2,7 @@ module
 
 public import Pi2.Sound.ChainDefs
 public import Pi2.Sound.CommitFacts
+public import Pi1.Sound.Rate.Run
 
 /-!
 # π2's chain in the experiment

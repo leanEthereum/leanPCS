@@ -1,7 +1,7 @@
 -- New here: a quotient's chunks at `t`, on the chunk sizes `chunks` makes (completeness).
 module
 
-public import Pi1.Complete.Core.Rel.AtT
+public import Pi1.Complete.Core.Rel.AtT.Chunks
 
 /-!
 # The chunks `chunks` makes

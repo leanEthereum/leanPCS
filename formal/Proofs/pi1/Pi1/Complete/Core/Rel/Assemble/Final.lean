@@ -3,7 +3,6 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Value
 public import Pi1.Complete.Core.Rel.Assemble.Used.Table
-public import Pi1.Complete.Core.Rel.Assemble.C1
 public import Pi1.Complete.Glue.Flushes
 public import Pi1.Complete.Phase.Count
 

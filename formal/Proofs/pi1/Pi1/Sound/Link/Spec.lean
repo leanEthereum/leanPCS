@@ -3,6 +3,7 @@ module
 
 public import Pi1.Sound.Code.Prog
 public import Pi1.Sound.Chain.Defs
+public import Pi1.Sound.Rate.Count
 public import Pi1.Rounds.RecStatement
 
 /-!
