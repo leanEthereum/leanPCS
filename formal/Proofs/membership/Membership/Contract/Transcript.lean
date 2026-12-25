@@ -8,12 +8,13 @@ public import Mathlib.Tactic.IntervalCases
 
 On a contract input `d` (346 bytes, its claim's lengths `32, 64`), the verifier (`Spec.Membership.reduceWith` at
 Keccak-f[1600]) reads the statement and the stream of `parseInput d` (`stmtOf`, `rootAt`, `scalarAt`) and draws
-`α, s, t, r` from its Keccak-256 chain (`chain0`, `draw1` … `draw4`); then it is `claimsAt` at those leaves
-(`reduce_eq`, by unfolding). The graph's first 30 nodes compute the same chain: its seed is the chain's first state
-(`W_seed`: the seed's prefix and the calldata's first 98 bytes are the label), each `absorb` node the next state and
-each `low` node the challenge (`W_absorb`, `V_low`), from the calldata's words, which are the stream's scalars
-(`toE_calldata16`, `toE_calldata24`) and the statement's words (`toE_calldata8`). So the graph's leaves hold the
-verifier's (`leafOK`).
+`α, s, t, r` from its SHAKE256-320 chain (`chain0`, `draw1` … `draw4`); then it is `claimsAt` at those leaves
+(`reduce_eq`, by unfolding). The graph's first 30 nodes compute the same chain: a hash node's 40 bytes (`St`) are the
+chain's state, the seed's the first (`St_seed`: the seed's prefix and the calldata's first 98 bytes are the label),
+each `shakeAbsorb` node's the next (`St_shakeAbsorb`); a hash node's word is its last 32 bytes (`W_shake`), so each
+`low` node holds the challenge, the state's last 24 bytes (`V_low`); the scalars hashed are the calldata's words,
+which are the stream's scalars (`toE_calldata16`, `toE_calldata24`) and the statement's words (`toE_calldata8`). So
+the graph's leaves hold the verifier's (`leafOK`).
 -/
 
 @[expose] public section
@@ -99,34 +100,51 @@ theorem absorbAll_pending (c : Chain) (xs : List E) : (c.absorbAll xs).pending =
     rw [ih]
     simp [Chain.absorb]
 
-theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.state.length = 32 :=
-  LeanPcs.Protocol.KeccakHash.digestBytes_length _
+/-- The chaining function at Keccak-f[1600] is its sponge's first 40 bytes. -/
+theorem chainHash_eq (data : Bytes) : Id.run (chainHashWith keccakPerm data) =
+    (rateBytes (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm data))).take 40 :=
+  digestBytes_shake256_320 data
+
+theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.state.length = 40 := by
+  show (Id.run (chainHashWith keccakPerm _)).length = 40
+  rw [chainHash_eq]
+  simp
 
 theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
-theorem toWord_sponge (S : Spec.Keccak.KeccakState) : (Value.sponge S).toWord = beNat ((rateBytes S).take 32) :=
-  rfl
+/-- **A hash node's 40 bytes** (`Value.state`): a chain state. -/
+def St (d : Bytes) (k : Nat) : Bytes := ((vals Data.graph d).getD k (.word 0)).state
 
-/-- **An `absorb` node is the chain's next state**: from a state node holding the chain's state and scalar nodes
+/-- A SHAKE256-320 node's word is its 40 bytes' last 32. -/
+theorem W_shake {k : Nat} {S : Spec.Keccak.KeccakState} (h : (vals Data.graph d).getD k (.word 0) = .shake S) :
+    W d k = beNat ((St d k).drop 8) := by
+  rw [W_def, wordAt, h, toWord_shake, St, h]
+
+/-- **A `shakeAbsorb` node is the chain's next state**: from a state node holding the chain's state and scalar nodes
 holding its pending scalars. -/
-theorem W_absorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.absorb st xs)) (c : Chain)
-    (hst : W d st = beNat c.state) (hlen : c.state.length = 32) (hxs : ∀ i ∈ xs, isWord nodesL i = true)
-    (hpend : xs.map (V d) = c.pending) :
-    W d k = beNat (Id.run (c.sampleWith keccakPerm)).2.state := by
-  rw [W_def, wordAt, vals_absorb replayable d h, toWord_sponge]
-  have e : ((st :: xs).flatMap fun i ↦ wordBytes (W d i)) =
+theorem St_shakeAbsorb {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.shakeAbsorb st xs)) (c : Chain)
+    (hst : St d st = c.state) (hxs : ∀ i ∈ xs, isWord nodesL i = true) (hpend : xs.map (V d) = c.pending) :
+    St d k = (Id.run (c.sampleWith keccakPerm)).2.state := by
+  rw [St, vals_shakeAbsorb replayable d h, state_shake]
+  have e : (((vals Data.graph d).getD st (.word 0)).state ++ xs.flatMap fun i ↦ wordBytes (W d i)) =
       c.state ++ c.pending.flatMap fun x ↦ List.replicate 8 0 ++ elementBytes x := by
-    rw [List.flatMap_cons, hst, wordBytes_beNat hlen, ← hpend, List.flatMap_map]
+    rw [show ((vals Data.graph d).getD st (.word 0)).state = St d st from rfl, hst, ← hpend, List.flatMap_map]
     refine congrArg (c.state ++ ·) ?_
     exact List.flatMap_congr fun i hi ↦ by rw [ofE_V replayable d (hxs i hi), wordBytes_ofE]
   rw [e]
-  show _ = beNat (Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm _)))
-  rw [digestBytes_keccak256]
+  show _ = Id.run (chainHashWith keccakPerm _)
+  rw [chainHash_eq]
 
-/-- **A `low` node is the chain's challenge.** -/
-theorem V_low {j k : Nat} (h : nodesL[j]? = some (.low k)) {st : Bytes} (hW : W d k = beNat st)
-    (hl : st.length = 32) : V d j = elementOfBytes (st.drop 8) := by
-  rw [Base.Evm.V, W_low replayable d h, hW, toE_low hl]
+/-- A `shakeAbsorb` node's word: its 40 bytes' last 32. -/
+theorem W_hash {k st : Nat} {xs : List Nat} (h : nodesL[k]? = some (.shakeAbsorb st xs)) {b : Bytes}
+    (hb : St d k = b) : W d k = beNat (b.drop 8) := by
+  rw [W_shake (vals_shakeAbsorb replayable d h), hb]
+
+/-- **A `low` node is the chain's challenge**: the state's last 24 bytes. -/
+theorem V_low {j k : Nat} (h : nodesL[j]? = some (.low k)) {st : Bytes} (hW : W d k = beNat (st.drop 8))
+    (hl : st.length = 40) : V d j = elementOfBytes (st.drop 16) := by
+  rw [Base.Evm.V, W_low replayable d h, hW, toE_low (by simp [hl])]
+  simp only [List.drop_drop]
 
 /-- The seed's prefix: the name, the index commitment's root and answer. -/
 theorem seedPrefix_eq : Data.graph.seedPrefix =
@@ -145,11 +163,11 @@ theorem resolvedClaim_bytes (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) :
     List.drop_drop]
   rfl
 
-theorem W_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : W d 0 = beNat (chain0 d).state := by
-  have hn : nodesL[0]? = some .seed := rfl
-  rw [W_def, wordAt, vals_seed replayable d hn, toWord_sponge]
-  show _ = beNat (Keccak.digestBytes (Id.run (Keccak.keccak256With keccakPerm _)))
-  rw [digestBytes_keccak256, label, seedPrefix_eq, resolvedClaim_bytes hlen h2,
+theorem St_seed (hlen : d.length = 346) (h2 : d.take 2 = [32, 64]) : St d 0 = (chain0 d).state := by
+  have hn : nodesL[0]? = some .shakeSeed := rfl
+  rw [St, vals_shakeSeed replayable d hn, state_shake]
+  show _ = Id.run (chainHashWith keccakPerm _)
+  rw [chainHash_eq, label, seedPrefix_eq, resolvedClaim_bytes hlen h2,
     show Data.graph.seedLen = 98 from rfl, bytesAt_eq (by omega)]
   rfl
 
@@ -193,54 +211,57 @@ theorem V_word {k i : Nat} (h : nodesL[k]? = some (.calldata (34 + 8 * i) 8)) (h
 
 include h2
 
-theorem W_14 : W d 14 = beNat (draw1 d).2.state := by
+theorem St_14 : St d 14 = (draw1 d).2.state := by
   have hc := absorbAll_state (chain0 d) [(rootAt d 0).1, (rootAt d 0).2, scalarAt d 0]
-  refine W_absorb (st := 0) (xs := [11, 12, 13]) rfl
-    ((chain0 d).absorbAll [(rootAt d 0).1, (rootAt d 0).2, scalarAt d 0]) (by rw [hc]; exact W_seed hlen h2)
-    (by rw [hc]; exact LeanPcs.Protocol.KeccakHash.digestBytes_length _) (by decide +kernel) ?_
+  refine St_shakeAbsorb (st := 0) (xs := [11, 12, 13]) rfl
+    ((chain0 d).absorbAll [(rootAt d 0).1, (rootAt d 0).2, scalarAt d 0]) (by rw [hc]; exact St_seed hlen h2)
+    (by decide +kernel) ?_
   rw [absorbAll_pending, chain0_pending]
   simp only [List.map_cons, List.map_nil, List.nil_append]
   rw [V_rootFst hlen (j := 0) rfl (by omega), V_rootSnd hlen (j := 0) rfl (by omega),
     V_scalar hlen (i := 0) rfl (by omega)]
 
-theorem W_19 : W d 19 = beNat (draw2 d).2.state := by
+theorem St_19 : St d 19 = (draw2 d).2.state := by
   have hc := absorbAll_state (draw1 d).2 [(rootAt d 1).1, (rootAt d 1).2, scalarAt d 1]
-  refine W_absorb (st := 14) (xs := [16, 17, 18]) rfl
-    ((draw1 d).2.absorbAll [(rootAt d 1).1, (rootAt d 1).2, scalarAt d 1]) (by rw [hc]; exact W_14 hlen h2)
-    (by rw [hc]; exact length_sample_state _) (by decide +kernel) ?_
+  refine St_shakeAbsorb (st := 14) (xs := [16, 17, 18]) rfl
+    ((draw1 d).2.absorbAll [(rootAt d 1).1, (rootAt d 1).2, scalarAt d 1]) (by rw [hc]; exact St_14 hlen h2)
+    (by decide +kernel) ?_
   rw [absorbAll_pending, show (draw1 d).2.pending = [] from rfl]
   simp only [List.map_cons, List.map_nil, List.nil_append]
   rw [V_rootFst hlen (j := 1) rfl (by omega), V_rootSnd hlen (j := 1) rfl (by omega),
     V_scalar hlen (i := 1) rfl (by omega)]
 
-theorem W_26 : W d 26 = beNat (draw3 d).2.state := by
+theorem St_26 : St d 26 = (draw3 d).2.state := by
   have hc := absorbAll_state (draw2 d).2 [scalarAt d 2, scalarAt d 3, scalarAt d 4, scalarAt d 5, scalarAt d 6]
-  refine W_absorb (st := 19) (xs := [21, 22, 23, 24, 25]) rfl
+  refine St_shakeAbsorb (st := 19) (xs := [21, 22, 23, 24, 25]) rfl
     ((draw2 d).2.absorbAll [scalarAt d 2, scalarAt d 3, scalarAt d 4, scalarAt d 5, scalarAt d 6])
-    (by rw [hc]; exact W_19 hlen h2) (by rw [hc]; exact length_sample_state _) (by decide +kernel) ?_
+    (by rw [hc]; exact St_19 hlen h2) (by decide +kernel) ?_
   rw [absorbAll_pending, show (draw2 d).2.pending = [] from rfl]
   simp only [List.map_cons, List.map_nil, List.nil_append]
   rw [V_scalar hlen (i := 2) rfl (by omega), V_scalar hlen (i := 3) rfl (by omega),
     V_scalar hlen (i := 4) rfl (by omega), V_scalar hlen (i := 5) rfl (by omega),
     V_scalar hlen (i := 6) rfl (by omega)]
 
-theorem W_28 : W d 28 = beNat (draw4 d).2.state :=
-  W_absorb (st := 26) (xs := []) rfl (draw3 d).2 (W_26 hlen h2) (length_sample_state _) (by decide) rfl
+theorem St_28 : St d 28 = (draw4 d).2.state :=
+  St_shakeAbsorb (st := 26) (xs := []) rfl (draw3 d).2 (St_26 hlen h2) (by decide) rfl
 
 /-- **The graph's leaves hold the verifier's.** -/
 theorem leafOK : LeafOK d (leafVals d) where
   s := by
     intro k hk
     interval_cases k <;> exact V_word hlen (by decide +kernel) (by omega)
-  α := V_low (j := 15) (k := 14) rfl (W_14 hlen h2) (length_sample_state _)
-  sp := V_low (j := 20) (k := 19) rfl (W_19 hlen h2) (length_sample_state _)
+  α := V_low (j := 15) (k := 14) rfl (W_hash (st := 0) (xs := [11, 12, 13]) rfl (St_14 hlen h2))
+    (length_sample_state _)
+  sp := V_low (j := 20) (k := 19) rfl (W_hash (st := 14) (xs := [16, 17, 18]) rfl (St_19 hlen h2))
+    (length_sample_state _)
   x := V_scalar hlen (i := 2) rfl (by omega)
   c := V_scalar hlen (i := 3) rfl (by omega)
   sm := V_scalar hlen (i := 4) rfl (by omega)
   nU := V_scalar hlen (i := 5) rfl (by omega)
   nV := V_scalar hlen (i := 6) rfl (by omega)
-  tc := V_low (j := 27) (k := 26) rfl (W_26 hlen h2) (length_sample_state _)
-  r := V_low (j := 29) (k := 28) rfl (W_28 hlen h2) (length_sample_state _)
+  tc := V_low (j := 27) (k := 26) rfl (W_hash (st := 19) (xs := [21, 22, 23, 24, 25]) rfl (St_26 hlen h2))
+    (length_sample_state _)
+  r := V_low (j := 29) (k := 28) rfl (W_hash (st := 26) (xs := []) rfl (St_28 hlen h2)) (length_sample_state _)
 
 end Leaves
 

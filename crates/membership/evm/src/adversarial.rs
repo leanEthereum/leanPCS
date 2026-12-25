@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use evm_link::machine::{Chain, FIELD_MUL_GAS, Outcome};
+use evm_link::machine::{Chain, FIELD_MUL_GAS, KECCAKF1600_GAS, Outcome};
 use evm_link::op::FIELD_MUL;
 use primitives::field::F192;
 use quotient::opening::Commitment;
@@ -349,8 +349,8 @@ fn memory_cost(words: u64) -> u64 {
 }
 
 /// Walk `code` from its start to its `STOP` or `RETURN`, no jump taken, pricing each instruction as Cancun (and
-/// Prague, Osaka) does. Offsets and sizes must be pushed constants. Any instruction the pure context forbids (state,
-/// calls, frames) panics: the walk knows none.
+/// Prague, Osaka) does, and `KECCAKF1600` as EIP-8563. Offsets and sizes must be pushed constants. Any instruction the
+/// pure context forbids (state, calls, frames) panics: the walk knows none.
 fn walk(code: &[u8]) -> Walk {
     let mut walk = Walk::default();
     let mut stack: Vec<Option<u64>> = vec![];
@@ -439,6 +439,10 @@ fn walk(code: &[u8]) -> Walk {
                 let offset = pop(&mut stack);
                 pop(&mut stack);
                 ("MSTORE8", 3 + expand(&mut walk, offset, Some(1)))
+            }
+            0x21 => {
+                let offset = pop(&mut stack);
+                ("KECCAKF1600", KECCAKF1600_GAS + expand(&mut walk, offset, Some(200)))
             }
             0x20 => {
                 let (offset, size) = (pop(&mut stack), pop(&mut stack));

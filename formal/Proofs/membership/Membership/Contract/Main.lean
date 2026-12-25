@@ -23,7 +23,7 @@ claims' bytes (`claimBytes_eq`), whose `pcs_statement` it returns.
 Everything is over the whole input space: no hypothesis on the calldata, no evaluated check. The equality is at
 Keccak-f[1600], the deployed permutation (`Spec.Evm.run`); the games run the verifier over the random permutation
 (`Spec.Membership.verifyFrameWith`), not the graph, so no statement of the graph over a permutation is needed: the
-graph evaluates every node, and its five Keccak calls are the verifier's chain's, in order.
+graph evaluates every node, and its five SHAKE256-320 calls are the verifier's chain's, in order.
 -/
 
 @[expose] public section

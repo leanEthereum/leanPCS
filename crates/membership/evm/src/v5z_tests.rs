@@ -99,7 +99,7 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
     output.as_deref().and_then(|output| decode(output, LOG_ROWS))
 }
 
-/// The seed's layout is v5d's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
+/// The seed's layout is v5e's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
 /// piop || y || root`.
 #[test]
 fn label_is_the_seeds_layout() {
@@ -116,7 +116,7 @@ fn label_is_the_seeds_layout() {
     let expected = [NAME, &some.root, &element_bytes(some.ood), &claim].concat();
     assert_eq!(label(&some, &statement), expected);
     assert_eq!(statement.resolved_claim()[..], claim[..]);
-    assert_eq!(NAME, b"membership-v5d");
+    assert_eq!(NAME, b"membership-v5e");
 }
 
 /// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the stream's layout is what
@@ -392,8 +392,8 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "60b4e56eff57ead4dbd94198c28eb02f3983238e3f25d5412f050ab43eb21bb3",
-            "8729c2e873c8e14c158c8d977adf58c9343aea4b0bed586deb61574c2a3cd24f",
+            "b13e898701173dec46ace247a075979093d6ae738c4f20ad56c5c634b34db53c",
+            "89fdb59ab4304d17ef60b5acee32605dbc3b058dde7637b41624aa05f0006e72",
         ]
     );
 }
@@ -431,9 +431,10 @@ fn gas_report() {
     );
     println!("FIELD_MUL  : {}", contract.field_muls);
     println!(
-        "KECCAK256  : {} (transcript), 6 for the claims' hashes, 2 for the statement",
-        contract.hashes
+        "SHAKE256   : {} (the transcript's chain, {} KECCAKF1600)",
+        contract.hashes, contract.permutations
     );
+    println!("KECCAK256  : 6 for the claims' hashes, 2 for the statement");
     println!("claims     : 3 (witness on W, wiring, copy on T)");
     println!(
         "code       : {} bytes (EIP-170 limit 24,576)",

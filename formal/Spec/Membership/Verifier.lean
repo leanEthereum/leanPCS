@@ -10,7 +10,7 @@ public import Spec.Membership.Data.Index
 `embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `supported`) and the PIOP contract's function
 (`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
 
-**Transcript** (label `membership-v5d ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
+**Transcript** (label `membership-v5e ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
 (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
 
 **Claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`):
@@ -39,7 +39,7 @@ namespace Spec.Membership
 open Spec.Field Spec.Keccak
 
 /-- The transcript's name (`v5z::NAME`). -/
-def name : Bytes := ascii "membership-v5d"
+def name : Bytes := ascii "membership-v5e"
 
 /-- The rows supported (`MIN_LOG_ROWS`, `MAX_LOG_ROWS`). -/
 def minLogRows : Nat := 14

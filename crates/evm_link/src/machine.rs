@@ -3,9 +3,9 @@
 // and crates/leanvm/statement/src/evm/machine.rs (adapted from it): a `Chain` that deploys or installs contracts and
 // keeps their storage across transactions, every instruction's gas, and the EIP draft's `LEANPCS_VERIFIER` in
 // EIP-8141's pure context. MIT OR Apache-2.0; see AGENTS.md.
-//! The EVM the contracts run on in tests: revm with `FIELD_MUL` and EIP-8563's `KECCAKF1600`, the EIP draft's `LEANPCS_VERIFIER`
-//! ([`Chain::leanpcs_verifier`]: a leanPCS proof frame's PIOP contract run in EIP-8141's pure context), and
-//! per-instruction gas.
+//! The EVM the contracts run on in tests: revm with `FIELD_MUL` and EIP-8563's `KECCAKF1600`, the EIP draft's
+//! `LEANPCS_VERIFIER` ([`Chain::leanpcs_verifier`]: a leanPCS proof frame's PIOP contract run in EIP-8141's pure
+//! context), and per-instruction gas.
 
 use primitives::field::F192;
 use revm::bytecode::Bytecode;

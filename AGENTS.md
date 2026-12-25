@@ -16,10 +16,11 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **The membership benchmark, v5d** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge Keccak-256 Merkle
+- **The membership benchmark, v5e** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge Keccak-256 Merkle
   membership proof as the PIOP contract of a proof frame. Three claims on two commitments and the circuit's; zero
   knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the lanes the constructions use) and random
-  padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5d`.
+  padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5e`, a
+  SHAKE256-320 chain (40-byte state; the contract on EIP-8563's `KECCAKF1600`).
 - **The recursion benchmarks, leanVM proofs by recursion, π2v10** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
@@ -69,13 +70,13 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 ## Where things are
 
 Every commitment is a PCS claim's (`crates/pcs_claim`): a root and an out-of-domain answer, one point a claim, one
-opening a claim. Both lines' PIOPs use Keccak-256 Fiat–Shamir.
+opening a claim. Membership's PIOP uses a SHAKE256-320 Fiat–Shamir chain, the recursion's a Keccak-256 one.
 
 **Zero-knowledge Merkle membership** (Keccak-256, depth 32), reduced to three PCS claims by seven field elements, as
 in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of `2^22` rows, the public values
 packed into eight pinned `K`-words), relabelled on the half domain.
 
-- `crates/membership/quotient`: the circuit (`circuit::membership`) and v5d in the module `v5z` (`half::cell_at`'s
+- `crates/membership/quotient`: the circuit (`circuit::membership`) and v5e in the module `v5z` (`half::cell_at`'s
   placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier (`v5z::verifier::reduce`), its label
   the frame's resolved claim (`Statement::resolved_claim`); the openings (`opening`); the prover's transforms (`ntt`:
   AVX-512, AVX2 or NEON) and kernels (`poly`).
@@ -140,19 +141,19 @@ and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
+| | Membership (v5e) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
 |---|---|---|---|
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
-| PIOP execution (pure context) | 12,120 | 19,206 | 36,988 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 21,806 | 39,588 |
-| Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
+| PIOP execution (pure context) | 13,728 | 19,206 | 36,988 |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 16,328 | 21,806 | 39,588 |
+| Gas, standard / **floor (paid)** | 27,120 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 17,240 B |
+| Contract code (EIP-170: 24,576 B) | 5,914 B | 8,584 B | 17,240 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,872 positions of `2^24` | π2: 6,382,048 of `2^23` (the block layout) |
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
-| Soundness (the Lean) | **125.85 bits** | **124.5 bits**: π1-rec4 by its recorded graph 124.5, π2 127.5; besides two terms no theorem bounds (below) | **124.5 bits**: as Slow-Prover/Low-Gas, π2 127.5 |
+| Soundness (the Lean) | **128.0 bits** (152.7 without the frame's `h40` term) | **124.5 bits**: π1-rec4 by its recorded graph 124.5, π2 127.5; besides two terms no theorem bounds (below) | **124.5 bits**: as Slow-Prover/Low-Gas, π2 127.5 |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
@@ -176,9 +177,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
-- **Soundness** (the Lean, bits as above). Membership: 125.85 bits (`ksBound`: the PIOP's `2^-126` a call, the conic
-  `≤ 2/|E|`, [`docs/membership.md`](docs/membership.md), and the transcript's collisions `(Q + 2^33)²/2^255`);
-  completeness 125.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
+- **Soundness** (the Lean, bits as above). Membership: 128.0 bits (`ksBound`, a sum of named terms at
+  `T = Q + 2^30.65`, the game's calls with the index's honest opening: the PIOP's rounds `2^-152.70` a call, `s` the
+  dominant round and each round's candidate lists a separate factor, [`docs/membership.md`](docs/membership.md) §4;
+  the SHAKE256-320 transcript's state reuses `T²/2^319`; the frame's `h40` collision `T²/2^256` the limit, 152.7 bits
+  without it); completeness 159.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
   (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
   for uniform coins. The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
   `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
@@ -342,7 +345,7 @@ cargo test --release --workspace                                         # every
 # the membership proof
 cargo test --release -p quotient -p evm                                  # incl. the contract == the Rust verifier
 cargo bench -p quotient --bench membership                               # prover / verifier timings and sizes
-cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas (v5d)
+cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas (v5e)
 
 # the leanVM line
 cargo test --release -p leanvm_univariate -p leanvm_rec

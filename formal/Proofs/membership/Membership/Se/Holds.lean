@@ -4,7 +4,7 @@ module
 public import Membership.Se.Main
 
 /-!
-# Membership v5d's simulation-extractability
+# Membership v5e's simulation-extractability
 
 **`simExtractable_holds`**: `Security.Membership.SimExtractable` for knowledge soundness's extractor
 (`Soundness.membershipExtractor`) and membership's simulator (`simulator`). An adversary of at most `Q` calls and `k`
@@ -28,11 +28,21 @@ theorem allQueries_mono {Q : Type} {A : Q → Type} {α : Type} {G G' : Q → Pr
   | .pure _, _ => trivial
   | .query q _, hc => ⟨h q hc.1, fun r ↦ allQueries_mono h (hc.2 r)⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- More calls, a larger knowledge-soundness bound. -/
 theorem ksBound_mono {Q Q' : Nat} (h : Q ≤ Q') : ksBound Q ≤ ksBound Q' := by
-  unfold ksBound
-  have h' : (Q : ℚ) ≤ Q' := by exact_mod_cast h
-  have he := PcsUse.extractionBound_mono (Nat.add_le_add_right h proofCalls)
+  have hg : ((Security.Membership.gameCalls Q : ℕ) : ℚ) ≤ (Security.Membership.gameCalls Q' : ℕ) := by
+    have : Security.Membership.gameCalls Q ≤ Security.Membership.gameCalls Q' := by
+      unfold Security.Membership.gameCalls; omega
+    exact_mod_cast this
+  have e1 := PcsUse.extractionBound_mono
+    (Nat.add_le_add_right (Nat.add_le_add_left h Security.Membership.setupCalls) (2 ^ 9 + 3 * (2 ^ 15 - 2)))
+  have e2 := PcsUse.extractionBound_mono
+    (Nat.add_le_add_right (Nat.add_le_add_left h Security.Membership.setupCalls) Security.Membership.indexOpenCalls)
+  have e3 := PcsUse.completenessBound_mono h
+  unfold ksBound Security.Membership.chainTerm Security.Membership.stateTerm Security.Membership.frameTerm
+    Security.Membership.openingsTerm Security.Membership.indexTerm Security.Membership.modelTerm
   gcongr
 
 /-- Every query of an adversary that asks for no proof is allowed to the reduction that does not run the setup
@@ -67,7 +77,7 @@ theorem allQueries_seGood {α : Type} (k : Nat) :
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
-/-- **Membership v5d's simulation-extractability.** -/
+/-- **Membership v5e's simulation-extractability.** -/
 theorem simExtractable_holds :
     Security.Membership.SimExtractable Soundness.membershipExtractor Membership.Zk.Compose.simulator := by
   intro adversary k Q hQ hk

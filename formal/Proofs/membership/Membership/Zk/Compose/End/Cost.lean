@@ -12,7 +12,7 @@ public import PcsUse.Cost
 leanPCS's steps apply to an environment of at most `Q` calls (`Environment.CallsAtMost`, the cost `envCost`: a coin
 nothing, `H`, `π`, `π⁻¹` one, a reprogramming two). `envW` and `envT` (`Games.lean`) make the distinguisher's calls
 and their own: the index's honest commitment and opening, `T`'s honest commitment and opening (`envW`) or `W`'s
-Merkle-lazy ones (`envT`), the Keccak-256 chain of the transcript and the verifier's run. Their own are at most
+Merkle-lazy ones (`envT`), the SHAKE256-320 chain of the transcript and the verifier's run. Their own are at most
 `envCalls = 2^33`, for a statement whose resolved claim has at most `98` bytes (a label of two blocks, which the chain
 hashes twice): **`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
 
@@ -101,8 +101,8 @@ theorem liftE_liftCoins_bind_cost {α β : Type} (c : Rpm.Coins α) (f : α → 
 
 /-! ## The chain -/
 
-/-- A chain's state is `32` bytes and it holds at most `5` scalars. -/
-def ChainOk (chain : Chain) : Prop := chain.state.length = 32 ∧ chain.pending.length ≤ 5
+/-- A chain's state is `40` bytes and it holds at most `5` scalars. -/
+def ChainOk (chain : Chain) : Prop := chain.state.length = 40 ∧ chain.pending.length ≤ 5
 
 theorem absorbAll_state (xs : List E) : ∀ chain : Chain, (chain.absorbAll xs).state = chain.state := by
   induction xs with
@@ -120,7 +120,7 @@ theorem absorbAll_pending (xs : List E) :
     simp [Chain.absorb]
 
 /-- A chain of no scalars with at most `5` more absorbed is within `ChainOk`. -/
-theorem chainOk_absorbAll {chain : Chain} (h : chain.state.length = 32) (hp : chain.pending = []) {xs : List E}
+theorem chainOk_absorbAll {chain : Chain} (h : chain.state.length = 40) (hp : chain.pending = []) {xs : List E}
     (hx : xs.length ≤ 5) : ChainOk (chain.absorbAll xs) := by
   refine ⟨by rw [absorbAll_state, h], ?_⟩
   rw [absorbAll_pending, hp]
@@ -135,19 +135,19 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
 
 /-- A chain on a label holds a digest and no scalars. -/
 theorem mem_support_initWithG {label : Spec.Bytes} {chain : Chain}
-    (h : chain ∈ support (Chain.initWith F label)) : chain.state.length = 32 ∧ chain.pending = [] := by
-  unfold Chain.initWith at h
+    (h : chain ∈ support (Chain.initWith F label)) : chain.state.length = 40 ∧ chain.pending = [] := by
+  unfold Chain.initWith chainHashWith at h
   simp only [bind_pure_comp, support_map, Set.mem_image] at h
-  obtain ⟨d, -, rfl⟩ := h
-  exact ⟨KeccakHash.digestBytes_length _, rfl⟩
+  obtain ⟨_, ⟨d, -, rfl⟩, rfl⟩ := h
+  exact ⟨LeanPcs.Zk.Calls.digestBytes_length _, rfl⟩
 
 /-- A chain after a challenge holds a digest and no scalars. -/
 theorem mem_support_sampleWithG {chain : Chain} {r : E × Chain} (h : r ∈ support (chain.sampleWith F)) :
-    r.2.state.length = 32 ∧ r.2.pending = [] := by
-  unfold Chain.sampleWith at h
+    r.2.state.length = 40 ∧ r.2.pending = [] := by
+  unfold Chain.sampleWith chainHashWith at h
   simp only [bind_pure_comp, support_map, Set.mem_image] at h
-  obtain ⟨d, -, rfl⟩ := h
-  exact ⟨KeccakHash.digestBytes_length _, rfl⟩
+  obtain ⟨_, ⟨d, -, rfl⟩, rfl⟩ := h
+  exact ⟨LeanPcs.Zk.Calls.digestBytes_length _, rfl⟩
 
 variable (hc : HashCost cost H F)
 include hc
@@ -155,14 +155,16 @@ include hc
 /-- **The chain on a label** costs the blocks of the label. -/
 theorem initWithG_cost (label : Spec.Bytes) :
     Common.QueryCostAtMost (Chain.initWith F label) cost (blocks label.length) := by
-  unfold Chain.initWith
-  exact cost_bind (LeanPcs.Zk.Calls.keccak256With_cost hc label) (fun _ ↦ cost_pure _ 0) (by omega)
+  unfold Chain.initWith chainHashWith
+  exact cost_bind (Common.isWeightBound_map _ (LeanPcs.Zk.Calls.shake256_320With_cost hc label))
+    (fun _ ↦ cost_pure _ 0) (by omega)
 
 /-- **A challenge** costs at most two calls from a chain within `ChainOk`. -/
 theorem sampleWithG_cost {chain : Chain} (h : ChainOk chain) :
     Common.QueryCostAtMost (chain.sampleWith F) cost 2 := by
-  unfold Chain.sampleWith
-  refine cost_bind (b := 0) (LeanPcs.Zk.Calls.keccak256With_cost hc _) (fun _ ↦ cost_pure _ 0) ?_
+  unfold Chain.sampleWith chainHashWith
+  refine cost_bind (b := 0) (Common.isWeightBound_map _ (LeanPcs.Zk.Calls.shake256_320With_cost hc _))
+    (fun _ ↦ cost_pure _ 0) ?_
   have hl : ∀ l : List E,
       (l.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x).length = 32 * l.length := by
     intro l
@@ -175,7 +177,7 @@ theorem sampleWithG_cost {chain : Chain} (h : ChainOk chain) :
       ring
   rw [List.length_append, hl, h.1]
   have := h.2
-  show (32 + 32 * chain.pending.length) / 136 + 1 + 0 ≤ 2
+  show (40 + 32 * chain.pending.length) / 136 + 1 + 0 ≤ 2
   omega
 
 /-- **The verifier's run** (`verifyWith`) costs at most the label's blocks and eight calls. -/
@@ -251,7 +253,7 @@ theorem alphaE_cost (statement : Statement) (indexCom wCom : Commitment) :
   exact sampleWithG_cost hashCost_envOps (chainOk_absorbAll h1 h2 (by simp))
 
 theorem mem_support_alphaE {statement : Statement} {indexCom wCom : Commitment} {r : E × Chain}
-    (h : r ∈ support (alphaE statement indexCom wCom)) : r.2.state.length = 32 ∧ r.2.pending = [] := by
+    (h : r ∈ support (alphaE statement indexCom wCom)) : r.2.state.length = 40 ∧ r.2.pending = [] := by
   unfold alphaE at h
   simp only [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
@@ -259,7 +261,7 @@ theorem mem_support_alphaE {statement : Statement} {indexCom wCom : Commitment} 
 
 /-- **`s`, the revealed values and the claims** cost the label's blocks and ten calls. -/
 theorem claimsE_cost (statement : Statement) (indexCom wCom tCom : Commitment) {chain : Chain}
-    (h1 : chain.state.length = 32) (h2 : chain.pending = []) (cols : Columns) :
+    (h1 : chain.state.length = 40) (h2 : chain.pending = []) (cols : Columns) :
     Common.QueryCostAtMost (claimsE statement indexCom wCom tCom chain cols) envCost
       (blocks (label indexCom statement).length + 10) := by
   unfold claimsE

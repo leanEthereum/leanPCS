@@ -1,18 +1,34 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
-// PCS-openings-aggregation, commit 651453c6, `FiatShamirState::keccak` (crates/fiat_shamir/src/lib.rs).
-// MIT OR Apache-2.0; see AGENTS.md.
-//! The reduction's transcript: a Keccak-256 chain, because its verifier is also an EVM contract, where
-//! `KECCAK256` is one instruction.
+// PCS-openings-aggregation, commit 651453c6, `FiatShamirState::keccak` (crates/fiat_shamir/src/lib.rs); new here: the
+// chain SHAKE256-320 with a 40-byte state (`chain_hash`) in place of Keccak-256. MIT OR Apache-2.0; see AGENTS.md.
+//! The reduction's transcript: a SHAKE256-320 chain (as leanPCS's trees), which its verifier, an EVM contract,
+//! computes with EIP-8563's `KECCAKF1600`.
 //!
-//! The state is a 256-bit word. A challenge is one Keccak-256 of the state and of every scalar sent since
-//! the last challenge, each a 256-bit big-endian word (limb 0 lowest, which is how the EVM holds a field
-//! element); the digest is the new state, and its low 192 bits the challenge. The protocol fixes how many
-//! scalars precede each challenge, so no length or tag is hashed. A commitment's 40-byte root (leanPCS's) rides the
-//! stream as the two scalars of [`root_halves`]; the seed is the Keccak-256 of a label that holds the statement.
+//! The state is 40 bytes, first [`chain_hash`] of the label. A challenge is [`chain_hash`] of the state and of every
+//! scalar sent since the last challenge, each a 32-byte big-endian word (limb 0 lowest, which is how the EVM holds a
+//! field element); the digest is the new state, and its low 192 bits (its bytes `16..40`, big-endian) the challenge
+//! (as π1's and π2's chains, `leanvm_statement::transcript`). The protocol fixes how many scalars precede each
+//! challenge, so no length or tag is hashed. A commitment's 40-byte root (leanPCS's) rides the stream as the two
+//! scalars of [`root_halves`]; the seed is [`chain_hash`] of a label that holds the statement (its name, the
+//! transcript's version, separates it from every other chain).
+//!
+//! The chaining function is [`chain_hash`] alone (here, in the contract's code generator and in the Lean's
+//! `Spec.Membership.Transcript`): a 40-byte digest of one sponge, so that a state reused by two messages costs a
+//! 320-bit collision.
 
 use pcs_claim::lean_pcs::Root;
 use primitives::field::F192;
-use primitives::hash::hash as keccak256;
+
+/// The bytes of the chain's state.
+pub const STATE_BYTES: usize = 40;
+
+/// **The chaining function**: SHAKE256 (FIPS 202) of `data`, its first 40 bytes (`lean_pcs_verifier::shake256_320`,
+/// leanPCS's hash). The state of the chain is its digest, the label's first, then each step's.
+pub fn chain_hash(data: &[u8]) -> [u8; STATE_BYTES] {
+    let mut out = [0u8; STATE_BYTES];
+    primitives::hash::shake256(&[data], &mut out);
+    out
+}
 
 /// A 40-byte root as the two scalars the membership stream carries: its first 16 bytes as a big-endian number (`c1`
 /// its first 8 bytes, `c0` the next 8, `c2` zero), then its last 24 as an element (`pcs_claim::element_of`: `c2`
@@ -58,7 +74,7 @@ pub struct Proof {
 /// The chain itself, shared by both sides.
 #[derive(Clone, Debug)]
 struct Chain {
-    state: [u8; 32],
+    state: [u8; STATE_BYTES],
     pending: Vec<F192>,
     draws: usize,
 }
@@ -73,26 +89,26 @@ thread_local! {
 impl Chain {
     fn new(label: &[u8]) -> Self {
         Self {
-            state: keccak256(label),
+            state: chain_hash(label),
             pending: Vec::new(),
             draws: 0,
         }
     }
 
     fn sample(&mut self) -> F192 {
-        let mut input = Vec::with_capacity(32 * (1 + self.pending.len()));
+        let mut input = Vec::with_capacity(STATE_BYTES + 32 * self.pending.len());
         input.extend_from_slice(&self.state);
         for x in self.pending.drain(..) {
             input.extend_from_slice(&[0u8; 8]);
             input.extend_from_slice(&pcs_claim::element_bytes(x));
         }
-        self.state = keccak256(&input);
+        self.state = chain_hash(&input);
         self.draws += 1;
         #[cfg(test)]
         if let Some(x) = FIXED.with(|fixed| fixed.borrow().as_ref().map(|f| f[self.draws - 1])) {
             return x;
         }
-        pcs_claim::element_of(self.state[8..].try_into().unwrap())
+        pcs_claim::element_of(self.state[16..].try_into().unwrap())
     }
 }
 
