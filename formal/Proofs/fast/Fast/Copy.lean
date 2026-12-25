@@ -46,8 +46,8 @@ def eType : Expr := mkConst `Spec.Field.E
 /-- Whether a type is `E`, up to reducible unfolding. -/
 def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
 
-/-- The value with every product and power in `E` replaced by `mulE` and `powE`, where they are
-defined (`Arith.lean`, which the fields' own copies come before). -/
+/-- The value with every product and power in `E` replaced by `mulE` and `powE`, where the
+environment defines them; the value unchanged otherwise. -/
 def rewriteArith (e : Expr) : MetaM Expr := do
   unless (← getEnv).contains `Fast.mulE do return e
   Meta.transform e (post := fun t ↦ do
