@@ -168,6 +168,10 @@ failing modules none of whose imports fail. The common breakages are local by co
   off only in the files it flags.
 - No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
   imports, not 2 s and 4.2 GB.
+- A module imports the modules it reads, not a package's root (`Base`, `PcsUse`, `KeccakVmProofs`, `Pi1`, `Pi2`: only
+  `EipFormal` and the other roots import them) nor, on the long paths, a directory's (`Pi2.Sound`,
+  `Pi1.Complete.Core`, …): a root waits for all it gathers, and the build's critical path with it. `lake shake
+  --explain MODULE` (from `Proofs/all`) lists what each module of MODULE's package reads.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
   leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
 
