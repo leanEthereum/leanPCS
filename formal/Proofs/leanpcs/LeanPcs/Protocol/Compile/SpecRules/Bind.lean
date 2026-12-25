@@ -314,6 +314,19 @@ theorem bind_query {h₀ l : List Ev} {i : ℕ} {ps : List ℕ} {k : List (List 
     · exact (F a).le_one _ _
     · exact (F a).query h2 hfa (by rw [List.append_assoc, ← he]; exact hans)
 
+/-- Before a prover move outside the composite's doom, its potential is `1`. -/
+theorem bind_moveEnd {h₀ l : List Ev} {q' : VerifierProgram β} (hl : (p.bind f).Reach h₀ l)
+    (ha : (p.bind f).after l = some q') (hm : q'.IsMove) (hD : ¬ bindD S F h₀ l) :
+    1 ≤ bindV S F h₀ l := by
+  rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
+  · rw [ha, Option.some.injEq] at hb
+    subst hb
+    rw [bindV_none hs]
+    exact S.moveEnd hr hq ((bind_isMove hnr).1 hm) (fun h ↦ hD ((bindD_none hs).2 h))
+  · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
+    · exact h
+    · rw [h]; exact (F a).moveEnd h2 (hb.symm.trans ha) hm hn
+
 /-- At a boundary in the composite's doom, the discounted potential is at most `εmax`. -/
 theorem bind_bound {h₀ l : List Ev} (hl : (p.bind f).Reach h₀ l) (hne : l ≠ [])
     (hm : EndsMove l) (hD : bindD S F h₀ l) :
@@ -394,16 +407,7 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
     | _ => simp [VerifierProgram.bind] at hb
   sample hl ha := bind_sample hl ha
   query hl ha hans := bind_query hl ha hans
-  moveEnd := by
-    intro h₀ l q' hl ha hm hD
-    rcases reach_bind_pos hl with ⟨hs, hr, q, hq, hnr, hb⟩ | ⟨a, l₁, l₂, hs, -, -, -, h2, hb⟩
-    · rw [ha, Option.some.injEq] at hb
-      subst hb
-      rw [bindV_none hs]
-      exact S.moveEnd hr hq ((bind_isMove hnr).1 hm) (fun h ↦ hD ((bindD_none hs).2 h))
-    · rcases bindV_of_not_bindD hs hD with h | ⟨h, hn⟩
-      · exact h
-      · rw [h]; exact (F a).moveEnd h2 (hb.symm.trans ha) hm hn
+  moveEnd hl ha hm hD := bind_moveEnd hl ha hm hD
   retEnd := by
     intro h₀ l b hl ha hD
     obtain ⟨a, l₁, l₂, hs, -, h2, hf⟩ := reach_bind_ret hl ha
