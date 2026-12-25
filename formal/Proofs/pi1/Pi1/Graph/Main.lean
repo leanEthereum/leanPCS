@@ -32,7 +32,7 @@ theorem good_r0 : Good r0 := by
   refine ⟨fun n i h ↦ ?_, fun i n h a ha ↦ ?_, fun i k n h ↦ ?_, by decide, by simp [r0], rfl⟩
   · simp only [r0, Std.HashMap.get?_eq_getElem?, Std.HashMap.getElem?_insert, Std.HashMap.getElem?_empty] at h
     split at h
-    · rename_i he
+    next he =>
       cases Option.some.inj h
       cases (beq_iff_eq.mp he)
       rfl

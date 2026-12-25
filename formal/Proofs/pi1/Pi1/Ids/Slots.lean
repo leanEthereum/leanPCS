@@ -25,7 +25,7 @@ theorem mergeTermE_pred (Q : Column → ℕ → Prop) (arr : Array TermT) (col :
     ∀ x ∈ (mergeTermE arr col p tw c).toList, Q x.1 x.2.1 := by
   unfold mergeTermE
   split
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, hp, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     intro x hx
     simp only [Array.set!_eq_setIfInBounds, Array.toList_setIfInBounds] at hx

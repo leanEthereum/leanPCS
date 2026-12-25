@@ -1,6 +1,7 @@
 -- New here: the prover's rows are the Keccak-f block's matrices' rows.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Term.Marginal
 public import Pi1.Complete.Core.Flock.Term.Ring
 public import KeccakVmProofs.KeccakFlock.Block
@@ -116,7 +117,7 @@ theorem pos_val' (w z : ℕ) (hw : w < 2048) (hz : z < 64) : (KeccakFlock.pos w 
 /-- Closes one side of a row's comparison. -/
 macro "rows_close" : tactic => `(tactic| first
   | (rw [bSlots_eq _ _ _ (by omega) (by omega)]
-     have hc : Keccak.constantColumn = 64 := rfl
+     have hc := constantColumn_eq
      simp only [List.map_cons, KeccakFlock.cpos_val, hc]
      exact List.perm_append_singleton _ _)
   | (rw [show ∀ (L : List ℕ), L ++ (if false = true then [Keccak.constantColumn] else []) = L from
@@ -138,14 +139,14 @@ local macro "rows_unfold" : tactic => `(tactic| (
   have hz : s % 64 < 64 := Nat.mod_lt _ (by norm_num)
   have hsd : s = 64 * (s / 64) + s % 64 := (Nat.div_add_mod s 64).symm
   unfold rowA rowB FlockBlock.rowForm KeccakFlock.row KeccakFlock.rowW KeccakFlock.portRow KeccakFlock.roundRow
-  have k1 : Keccak.quads = 32 := rfl
-  have k2 : Keccak.roleX = 0 := rfl
-  have k3 : Keccak.roleY = 1 := rfl
-  have k4 : Keccak.roleC = 2 := rfl
-  have k5 : Keccak.roleV = 3 := rfl
-  have k6 : Keccak.lanes = 25 := rfl
-  have k7 : Keccak.xQuad = 25 := rfl
-  have k8 : Keccak.rounds = 24 := rfl
+  have k1 := quads_eq
+  have k2 := roleX_eq
+  have k3 := roleY_eq
+  have k4 := roleC_eq
+  have k5 := roleV_eq
+  have k6 := lanes_eq
+  have k7 := xQuad_eq
+  have k8 := rounds_eq
   generalize s / 64 = w at *
   generalize s % 64 = z at *))
 

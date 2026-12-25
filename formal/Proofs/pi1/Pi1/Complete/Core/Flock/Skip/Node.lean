@@ -73,7 +73,7 @@ theorem cosetValues_getD (r : List E) (n : Nat) (hr : r.length = n) (h3 : 3 ≤ 
       eval_hatP_coset _ _ _ hj', eval_hatP_coset _ _ _ hj', hcube j hj']
   rw [Finset.sum_congr rfl hterm]
   split
-  · rename_i hnz
+  next hnz =>
     rw [scaleK_eq, restOf_get r hw', hdrop, uSum, show ofK = ofKHom from rfl, map_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun j hj ↦ ?_
     have hj' := Finset.mem_range.mp hj
@@ -84,11 +84,11 @@ theorem cosetValues_getD (r : List E) (n : Nat) (hr : r.length = n) (h3 : 3 ≤ 
         ofK_tableOf (byteOf_lt _ _) hi]
       simp only [byteVal, hL]
       ring
-    · rename_i hz
+    next hz =>
       have h0 : byteOf a[w]! j = 0 ∧ byteOf b[w]! j = 0 ∧ byteOf cz[w]! j = 0 := by omega
       rw [h0.1, h0.2.1, h0.2.2, byteVal_zero, map_zero]
       ring
-  · rename_i hz
+  next hz =>
     simp only [ne_eq, Decidable.not_not, UInt64.or_eq_zero_iff] at hz
     obtain ⟨⟨ha, hb⟩, hc⟩ := hz
     refine (Finset.sum_eq_zero fun j _ ↦ ?_).symm

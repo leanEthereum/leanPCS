@@ -1,6 +1,7 @@
 -- New here: `C2`'s heap relations at `t` on the honest stacks (completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Assemble.Block
 public import Pi1.Complete.Core.Rel.AtT.Leaf
 public import Pi1.Complete.Core.Rel.AtT.Tree
@@ -112,7 +113,7 @@ theorem tree_rel' (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh
     · rfl
     · have := Nat.two_pow_pos (min 13 (trace.shape.heap.h - 1))
       exact (hq0 a (by omega)).symm
-  have hB : Spec.Membership.basisSize = 36 := rfl
+  have hB := quotientBasisSize_eq
   refine tree_rel trace program z alphas beta gamma heap hF (N := Spec.Membership.basisSize) (by omega) t heapValue
     hval (fun a ha ↦ by rw [hget]; exact hq0 a ha) ?_
   have hc : nov 0 Spec.Membership.basisSize (fun a ↦ (c2Tree trace heap).novel.getD a 0) =

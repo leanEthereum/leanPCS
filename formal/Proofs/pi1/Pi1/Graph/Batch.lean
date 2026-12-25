@@ -361,7 +361,7 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
     dsimp only
     split
     · pfin ha
-    · rename_i hcol
+    next hcol =>
       exact post_weightAt_column basis hx (fun j h ↦ hcol j h) ha
   -- The rows: the ring twist's weight node of one length.
   rel_up hw4

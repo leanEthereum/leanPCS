@@ -79,7 +79,7 @@ theorem card_betaPairs (trace : Trace) (program : Spec.KeccakVm.Program) :
     (betaPairs trace program).card ≤ 2 ^ 192 * 2 ^ 30 := by
   unfold betaPairs
   split
-  · rename_i h
+  next h =>
     refine Finset.card_biUnion_le.trans ?_
     refine (Finset.sum_le_card_nsmul _ _ (2 ^ 30) fun c _ ↦ ?_).trans ?_
     · exact Finset.card_image_le.trans ((Core.badBeta_card trace program _).trans h)

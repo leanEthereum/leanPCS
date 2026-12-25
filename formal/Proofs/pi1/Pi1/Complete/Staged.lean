@@ -201,7 +201,7 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_pure, pure_bind]
     split
-    · rename_i hord
+    next hord =>
       rw [hord]
       simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, res_liftM]
       refine bind_congr fun o1 ↦ ?_

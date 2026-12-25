@@ -47,7 +47,7 @@ theorem addTermE_val (terms : Array (Nat × E)) (column : Nat) (c : E) :
     termsVal at_ (addTermE terms column c).toList = termsVal at_ terms.toList + c * at_ column := by
   unfold addTermE termsVal
   split
-  · rename_i i hi
+  next i hi =>
     have hlt : i < terms.size := (Array.findIdx?_eq_some_iff_getElem.mp hi).1
     have hcol : terms[i].1 = column := by
       have := (Array.findIdx?_eq_some_iff_getElem.mp hi).2.1

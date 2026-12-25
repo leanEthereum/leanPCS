@@ -1,6 +1,7 @@
 -- New here: what the placed trace keeps of the shape it is placed at.
 module
 
+public import Pi1.Api.Columns
 public import Spec.Pi1.Prover
 public import Mathlib.Tactic
 
@@ -21,8 +22,8 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 /-- `C1`'s shape depends on the memory's and the bytecode's sizes and the heights only. -/
 theorem c1Shape_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
     (h3 : s.heights = s'.heights) : c1Shape s = c1Shape s' := by
-  unfold c1Shape c1Columns
-  rw [h1, h2, h3]
+  unfold c1Shape
+  rw [c1Columns_congr h1 h2 h3]
 
 /-- **The placed trace keeps the shape's sizes and heights.** -/
 theorem traceOf_shape {shape : Shape} {program : KeccakVm.Program} {publicInput : Bytes}

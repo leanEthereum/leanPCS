@@ -224,7 +224,7 @@ theorem targetE_unfold (s map : List E) :
       (xorNetwork.2.toList.map fun sum ↦ sum.foldl (fun acc v ↦ acc + (netVals s.toArray xorNetwork.1)[v]!) 0) with
       | root :: _ => root
       | [] => 0) = _
-  split <;> (rename_i h; rw [h]; rfl)
+  split <;> (next h => rw [h]; rfl)
 
 theorem zip_range_six (map : List E) (hm : map.length = 6) :
     map.zip (List.range map.length) = (List.range 6).map fun j ↦ (map.getD j 0, j) := by

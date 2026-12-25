@@ -1,6 +1,7 @@
 -- New here: the prover's three stacks have their layouts' sizes.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Basic
 public import Pi1.Complete.Core.Batch.Prove
 public import Pi1.Ids.RingIn
@@ -41,8 +42,7 @@ theorem layoutsOf_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s
   unfold layoutsOf stackLayouts
   rw [leafChunksOf_code, leafChunksOf_code, Pi1.Sound.Code.leafChunksOf_eq, Pi1.Sound.Code.leafChunksOf_eq,
     heap_congr h1 h2 h3, constraintCount_congr h1 h3]
-  unfold c1Columns setupColumns
-  rw [h1, h2, h3]
+  rw [c1Columns_congr h1 h2 h3, setupColumns_congr h1 h2]
 
 /-! ## `C2` -/
 

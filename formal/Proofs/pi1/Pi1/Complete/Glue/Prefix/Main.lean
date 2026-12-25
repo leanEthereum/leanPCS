@@ -56,11 +56,8 @@ theorem countsRead_eq {rows : List Nat} (h : ∀ v ∈ rows, v < 2 ^ 32) :
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
 /-- A reference shape's heights are at most `31`. -/
-theorem heights_le_31 (hD : deployment.shape ∈ shapes) : ∀ r ∈ deployment.shape.heights, r ≤ 31 := by
-  have hv := validate_of hD
-  unfold Shape.validate at hv
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true] at hv
-  exact hv.1.2
+theorem heights_le_31 (hD : deployment.shape ∈ shapes) : ∀ r ∈ deployment.shape.heights, r ≤ 31 :=
+  (validate_iff.mp (validate_of hD)).2.2.1
 
 /-- The honest trace has one row count a height of the deployment's shape. -/
 theorem heights_length_rows (hD : deployment.shape ∈ shapes) (hV : choice.Valid deployment)

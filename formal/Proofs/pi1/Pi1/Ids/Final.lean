@@ -96,10 +96,10 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
         rw [← he.2]
         exact hclaims
       have hvals : ValsFit (valsOf D done) := by
-        obtain ⟨x0, M, y, v, B, hdn, hM, -, -, -, -, -, ⟨-, hvl⟩, -, -⟩ := rec4_cut done hd
+        obtain ⟨x0, M, y, v, B, hdn, hc⟩ := rec4_cut done hd
         unfold ValsFit valsOf
-        have hvl' : v.1.2.length = valuesCount := hvl
-        rw [hdn, roundAt_cut_v x0 M y v B hM, hvl']
+        have hvl' : v.1.2.length = valuesCount := hc.values_fits.2
+        rw [hdn, roundAt_cut_v x0 M y v B hc.flock_length, hvl']
         unfold valuesCount
         omega
       exact batch_state D fb br.vars pi done tl w1 w2 hd ⟨hcf, hfg, hvals⟩ hzb hnar htl hzero hcl

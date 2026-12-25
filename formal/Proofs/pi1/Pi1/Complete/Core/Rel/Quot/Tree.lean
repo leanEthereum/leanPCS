@@ -1,6 +1,7 @@
 -- New here: the tree quotient is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Prefix
 import Base.Heap.Tree
 
@@ -34,7 +35,7 @@ open Base.Novel (getD_ofFn)
 theorem exists_quot {N : E[X]} {d count : ℕ} (hd : d ≤ 32) (hc : count ≤ 2 ^ 33)
     (hvan : ∀ j < 2 ^ d, N.eval (ofK (point j)) = 0) (hdeg : N.natDegree < count + 2 ^ d) :
     ∃ q : ℕ → E, (∀ a, count ≤ a → q a = 0) ∧ N = nov 0 basisSize q * digitPoly d := by
-  have h36 : basisSize = 36 := rfl
+  have h36 := quotientBasisSize_eq
   obtain ⟨Q, hNQ, hQ⟩ := div_of_vanishing (count := count) (by omega) hvan hdeg
   have h33 : (2 : ℕ) ^ 33 < 2 ^ basisSize := by rw [h36]; norm_num
   obtain ⟨q, hq, hqz⟩ := exists_nov basisSize Q (by
@@ -81,7 +82,7 @@ theorem treeNum_eval (P : E[X]) {j : ℕ} (hj : j < 2 ^ basisSize) :
     (treeNum P).eval (ofK (point j)) = (P.eval (ofK (point (j >>> 1))) +
       P.eval (ofK (point j)) * P.eval (ofK (point (j ^^^ 1)))) * ofK (point (j >>> 1)) := by
   have h1 : (digitPoly 1 : E[X]).eval (ofK (point j)) = ofK (point (j >>> 1)) := by
-    rw [digitPoly_eval_ofK, iterate_pointK hj (by unfold basisSize; omega)]
+    rw [digitPoly_eval_ofK, iterate_pointK hj (by pi1_omega)]
   unfold treeNum
   rw [eval_mul, eval_add, eval_mul, eval_comp, eval_comp, h1, eval_add, eval_X, eval_one, ofK_point_xor_one]
 
@@ -193,7 +194,7 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
         Array.ofFn (n := 2 ^ h + 2 ^ min 13 (h - 1)) (fun a ↦ q a.val) ∧
       (treeQuotient h (coefficientsE h 0 heap)).holds = true ∧
       (treeQuotient h (coefficientsE h 0 heap)).fits = true := by
-  have h36 : basisSize = 36 := rfl
+  have h36 := quotientBasisSize_eq
   have hh36 : h ≤ basisSize := by rw [h36]; omega
   set novel := coefficientsE h 0 heap with hnovel
   have hs : novel.size = 2 ^ h := coefficientsE_size h 0 heap hsize

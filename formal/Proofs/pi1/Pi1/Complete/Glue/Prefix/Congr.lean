@@ -25,14 +25,13 @@ structure SameKey (s s' : Shape) : Prop where
 
 variable {s s' : Shape}
 
-theorem SameKey.heap (h : SameKey s s') : s.heap = s'.heap := by
-  unfold Shape.heap; rw [h.heights, h.logMemory, h.logBytecode]
+theorem SameKey.heap (h : SameKey s s') : s.heap = s'.heap := heap_congr h.logMemory h.logBytecode h.heights
 
-theorem SameKey.constraintVars (h : SameKey s s') : s.constraintVars = s'.constraintVars := by
-  unfold Shape.constraintVars; rw [h.heights, h.logMemory]
+theorem SameKey.constraintVars (h : SameKey s s') : s.constraintVars = s'.constraintVars :=
+  constraintVars_congr h.logMemory h.heights
 
-theorem SameKey.constraintCount (h : SameKey s s') : Spec.Pi1.constraintCount s = Spec.Pi1.constraintCount s' := by
-  unfold Spec.Pi1.constraintCount; rw [h.heights, h.logMemory]
+theorem SameKey.constraintCount (h : SameKey s s') : Spec.Pi1.constraintCount s = Spec.Pi1.constraintCount s' :=
+  constraintCount_congr h.logMemory h.heights
 
 theorem SameKey.constraintTableStepE (h : SameKey s s') :
     Pi1.Sound.Code.constraintTableStepE s = Pi1.Sound.Code.constraintTableStepE s' := by

@@ -324,9 +324,9 @@ theorem alwaysOk_pre1 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploym
   unfold pre1
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
-  · rename_i trace ht
+  next trace ht =>
     exact alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, hF.traceIn _ _ _ _ _ ht⟩
-  · exact alwaysOk_throw _ _
+  next => exact alwaysOk_throw _ _
 
 theorem alwaysE_commitS (k : Fin 3) (choice : CompletenessChoice) (shape : LeanPcs.Shape)
     (w : Vector K (2 ^ shape.n)) :
@@ -547,10 +547,10 @@ theorem pre3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   unfold pre3
   refine costE_bind (stage0_cost deployment hQ) fun b ↦ ?_
   split
-  · rename_i trace ht
+  next trace ht =>
     rw [← hF.traceShape _ _ _ _ _ ht]
     exact costE_bind (commitS_cost _ _ _) fun _ ↦ costE_pure _ _
-  · exact costE_throw _ _
+  next => exact costE_throw _ _
 
 theorem mid3_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B3)
@@ -588,10 +588,10 @@ theorem alwaysOk_pre3 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploym
   unfold pre3
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
-  · rename_i trace ht
+  next trace ht =>
     exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
       alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, hF.traceIn _ _ _ _ _ ht⟩
-  · exact alwaysOk_throw _ _
+  next => exact alwaysOk_throw _ _
 
 /-- **The setup's opening is refused with probability at most leanPCS's completeness bound** at the adversary's
 calls, the setup's and `C1`'s commitments', the seed's, the writer's, `C2`'s commitment's and `C1`'s and `C2`'s
@@ -769,7 +769,7 @@ theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploym
   unfold pre2
   refine alwaysOk_bind (alwaysOk_true _) fun b _ ↦ ?_
   split
-  · rename_i trace ht
+  next trace ht =>
     have htr := hF.traceIn _ _ _ _ _ ht
     refine alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_bind (alwaysOk_true _) fun _ _ ↦
       alwaysOk_bind (alwaysOk_lift _ (seedOf_length _ _ _ _)) fun seed hseed ↦ alwaysOk_bind (alwaysOk_lift _
@@ -777,7 +777,7 @@ theorem alwaysOk_pre2 {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploym
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact alwaysOk_throw _ _
     · exact alwaysOk_pure ⟨hF.traceShape _ _ _ _ _ ht, (hr.1 c2 alphas beta rfl).1, hseed, hr.2.1, hr.2.2⟩
-  · exact alwaysOk_throw _ _
+  next => exact alwaysOk_throw _ _
 
 theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) {adversary : CompletenessAdversary} {Q : Nat} (hQ : Within adversary Q) :
@@ -787,7 +787,7 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
   unfold pre2
   refine costE_bind (stage0_cost deployment hQ) fun b ↦ ?_
   split
-  · rename_i trace ht
+  next trace ht =>
     have hs := hF.traceShape _ _ _ _ _ ht
     refine costE_bind (costE_mono (commitS_cost _ _ _) (le_of_eq (by rw [hs]))) fun _ ↦
       costE_bind (commitS_cost _ _ _) fun _ ↦ ?_
@@ -798,7 +798,7 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
     rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
     · exact costE_throw _ _
     · exact costE_pure _ _
-  · exact costE_throw _ _
+  next => exact costE_throw _ _
 
 theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B2 deployment.shape)

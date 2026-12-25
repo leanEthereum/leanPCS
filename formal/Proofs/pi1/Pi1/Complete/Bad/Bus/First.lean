@@ -144,7 +144,7 @@ theorem treeFirst : TreeFirst := by
   unfold treeCalls at hcalls ⊢
   unfold LeanPcs.Prover.commit at hcm
   split at hcm
-  · rename_i first rest hl
+  next first rest hl =>
     simp only [hl] at hcalls ⊢
     set h := LeanVM.Protocol.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
     set word := LeanVM.Prover.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate

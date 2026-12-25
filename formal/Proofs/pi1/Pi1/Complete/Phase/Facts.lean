@@ -1,6 +1,7 @@
 -- New here: what the staged run needs of the transcribed phases, proved.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Phase.Front
 public import Pi1.Complete.TraceShape
 public import Pi1.Complete.Openings
@@ -55,14 +56,13 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
     (by simp [pending, KeccakChannel.writer, KeccakChannel.start])
   refine ⟨calls_mono h1 ?_, PcsUse.Always.mono (fun r hr ↦ ⟨hr.1, ?_⟩) h2⟩
   · have hb := blocks_le (32 + 0 + (24 + 64 + (48 * (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) +
-      2160))) 3816 (by unfold keccakR1csLogSize; omega)
+      2160))) 3816 (by pi1_omega)
     have := Nat.mul_le_mul (show 1 + (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0 + 11) ≤ 44 by
-      unfold keccakR1csLogSize; omega) hb
+      pi1_omega) hb
     omega
   · have := hr.2
     unfold pending at this
-    unfold keccakR1csLogSize at this
-    omega
+    pi1_omega
 
 /-- **The writer's calls after `C2`'s commitment**: at most `2^12`. -/
 theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (trace : Trace)

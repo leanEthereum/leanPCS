@@ -158,38 +158,37 @@ theorem proveAll_openings (g : KeccakState → KeccakState) (deployment : Deploy
   obtain ⟨hv1, hvf, -, -, -⟩ := shapes_facts _ hd
   unfold proveAll
   split
-  rotate_left
-  · exact okIs_throw _ _
-  rename_i trace ht
-  have hin := traceIn_of_traceOf ht
-  have hv1' : (c1Shape trace.shape).Valid := by rw [c1Shape_traceOf ht]; exact hv1
-  refine okIs_bind (okIs_commitS _ _ _ _) fun c1 hc1 ↦ okIs_bind (okIs_commitS _ _ _ _) fun f hf ↦
-    okIs_bind (okIs_liftM _) fun seed _ ↦ okIs_bind (okIs_liftM _) fun r hr ↦ ?_
-  rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
-  · exact okIs_throw _ _
-  have hfr := congrArg Prod.fst hr.symm
-  obtain ⟨a, b, γ, hc2⟩ := front_c2_at g deployment.shape deployment.program trace (qflockOf trace) c1.commitment
-    (KeccakChannel.writer seed) hfr
-  have hv2 : (c2Shape deployment.shape c2).Valid := by
-    rw [c2Shape_of_c2Of hin hc2]
-    exact (c2Shape_facts _ hd).1
-  refine okIs_bind (okIs_commitS _ _ _ _) fun c2c hc2c ↦ okIs_bind (okIs_liftM _) fun r' hr' ↦ ?_
-  rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
-  · exact okIs_throw _ _
-  have hord := back_order_at g deployment.shape seed choice.publicInput trace c1.words.toArray f.words.toArray c2
-    alphas beta c2c.commitment ch (congrArg Prod.fst hr'.symm)
-  dsimp only
-  subst hord
-  refine okIs_bind (okIs_liftM _) fun o1 ho1 ↦ okIs_bind (okIs_liftM _) fun o2 ho2 ↦
-    okIs_bind (okIs_liftM _) fun o3 ho3 ↦ ?_
-  rcases o1 with _ | a1 <;> rcases o2 with _ | a2 <;> rcases o3 with _ | a3 <;>
-    try exact okIs_throw _ _
-  refine okIs_pure fun o ho ↦ ?_
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
-  rcases ho with rfl | rfl | rfl
-  · exact openingWith_verifies g hv1' rfl hc1 point ho1.symm
-  · exact openingWith_verifies g hv2 rfl hc2c point ho2.symm
-  · exact openingWith_verifies g hvf rfl hf point ho3.symm
+  next trace ht =>
+    have hin := traceIn_of_traceOf ht
+    have hv1' : (c1Shape trace.shape).Valid := by rw [c1Shape_traceOf ht]; exact hv1
+    refine okIs_bind (okIs_commitS _ _ _ _) fun c1 hc1 ↦ okIs_bind (okIs_commitS _ _ _ _) fun f hf ↦
+      okIs_bind (okIs_liftM _) fun seed _ ↦ okIs_bind (okIs_liftM _) fun r hr ↦ ?_
+    rcases r with ⟨_ | ⟨c2, alphas, beta⟩, ch⟩
+    · exact okIs_throw _ _
+    have hfr := congrArg Prod.fst hr.symm
+    obtain ⟨a, b, γ, hc2⟩ := front_c2_at g deployment.shape deployment.program trace (qflockOf trace)
+      c1.commitment (KeccakChannel.writer seed) hfr
+    have hv2 : (c2Shape deployment.shape c2).Valid := by
+      rw [c2Shape_of_c2Of hin hc2]
+      exact (c2Shape_facts _ hd).1
+    refine okIs_bind (okIs_commitS _ _ _ _) fun c2c hc2c ↦ okIs_bind (okIs_liftM _) fun r' hr' ↦ ?_
+    rcases r' with ⟨_ | ⟨order, point⟩, ch'⟩
+    · exact okIs_throw _ _
+    have hord := back_order_at g deployment.shape seed choice.publicInput trace c1.words.toArray f.words.toArray
+      c2 alphas beta c2c.commitment ch (congrArg Prod.fst hr'.symm)
+    dsimp only
+    subst hord
+    refine okIs_bind (okIs_liftM _) fun o1 ho1 ↦ okIs_bind (okIs_liftM _) fun o2 ho2 ↦
+      okIs_bind (okIs_liftM _) fun o3 ho3 ↦ ?_
+    rcases o1 with _ | a1 <;> rcases o2 with _ | a2 <;> rcases o3 with _ | a3 <;>
+      try exact okIs_throw _ _
+    refine okIs_pure fun o ho ↦ ?_
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
+    rcases ho with rfl | rfl | rfl
+    · exact openingWith_verifies g hv1' rfl hc1 point ho1.symm
+    · exact openingWith_verifies g hv2 rfl hc2c point ho2.symm
+    · exact openingWith_verifies g hvf rfl hf point ho3.symm
+  next => exact okIs_throw _ _
 
 /-! ## The core, accepted -/
 

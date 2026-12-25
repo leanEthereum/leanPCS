@@ -28,7 +28,7 @@ theorem mergeTermE_mem (Q : Column → ℕ → ℕ → Prop) (arr : Array TermT)
   intro x hx
   unfold mergeTermE at hx
   split at hx
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, -, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     rw [getElem!_pos arr i hlt] at hx
     have hmem : arr[i] ∈ arr := Array.getElem_mem hlt

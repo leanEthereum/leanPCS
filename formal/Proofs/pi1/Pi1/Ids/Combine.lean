@@ -46,7 +46,7 @@ theorem mergeTermE_phi (G : Column → ℕ → ℕ → E) (arr : Array TermT) (c
     phi G (mergeTermE arr col p tw c) = phi G arr + c * G col p tw := by
   unfold mergeTermE
   split
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, hp, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     rw [getElem!_pos arr i hlt]
     rcases hai : arr[i] with ⟨a, b, k, e⟩

@@ -91,7 +91,7 @@ theorem unusedBlocks_mem (base : Nat) :
   | fuel + 1, offset, b, hb => by
     unfold unusedBlocks at hb
     split at hb
-    · rename_i hlt
+    next hlt =>
       rcases List.mem_cons.mp hb with rfl | hb
       · refine ⟨rfl, le_refl _, ?_⟩
         simp only

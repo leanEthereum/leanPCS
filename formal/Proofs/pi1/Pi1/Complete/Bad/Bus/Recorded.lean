@@ -108,7 +108,7 @@ theorem treeCalls_mem {g : KeccakState → KeccakState} {shape : LeanPcs.Shape} 
   unfold treeCalls at h
   unfold LeanPcs.Prover.commit
   split at h
-  · rename_i first rest hl
+  next first rest hl =>
     simp only [hl]
     rw [fwdLog_bind]
     refine List.mem_append_left _ ?_

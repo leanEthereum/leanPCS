@@ -83,6 +83,11 @@ def gaussStepWith (mul : K → K → K) (inv : K → K) (r : Nat) (rows : Array 
       rows.set! i ((rows.getD i #[]).zipWith (fun x p ↦ x + mul factor p) (rows.getD col #[]))
     else rows) rows
 
+/-- `gaussStep` is `gaussStepWith` over `K`'s product and inverse. -/
+theorem gaussStep_eq_with (r : Nat) : gaussStep r = gaussStepWith (· * ·) (fun a ↦ a⁻¹) r := by
+  funext rows col
+  simp only [gaussStep, gaussStepWith]
+
 /-- `coordinateFunctionals` over `mul` and `inv`. -/
 def cfWith (mul : K → K → K) (inv : K → K) (r : Nat) : Array (Array K) :=
   let rows : Array (Array K) := Array.ofFn (n := r) fun j ↦
@@ -96,8 +101,7 @@ the rewriting on open terms and evaluates only `h`. -/
 theorem cf_eq_of {r : Nat} {A : Array (Array K)} (h : cfWith mulNat (invWith mulNat) r = A) :
     coordinateFunctionals r = A := by
   have e : coordinateFunctionals r = cfWith (· * ·) (fun a ↦ a⁻¹) r := by
-    simp only [coordinateFunctionals, cfWith, frobK_eq_with]
-    rfl
+    simp only [coordinateFunctionals, cfWith, frobK_eq_with, gaussStep_eq_with]
   rw [e, inv_eq_with, mul_fun_eq]
   exact h
 

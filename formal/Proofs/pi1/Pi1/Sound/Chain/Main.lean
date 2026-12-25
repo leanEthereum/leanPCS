@@ -185,10 +185,10 @@ theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S 
     unfold WordsAt at hw
     unfold ChainSpec.choices
     split at hw
-    · rename_i hcn
+    next hcn =>
       rw [hcn, hw]
       rfl
-    · rename_i sh cm hcs
+    next sh cm hcs =>
       obtain ⟨W, hW, hwe⟩ := hw
       rw [hcs, hwe]
       refine ⟨W, mem_candsOf S R hf hstab (hkb i (by omega)) (by omega) hcs ?_ hKT hlog htc hW, rfl⟩

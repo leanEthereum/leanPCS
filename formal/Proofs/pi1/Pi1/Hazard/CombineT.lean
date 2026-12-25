@@ -168,7 +168,7 @@ theorem mergeTermE_supp (Q : Column → ℕ → ℕ → Prop) (arr : Array TermT
     ∀ y ∈ (mergeTermE arr col p tw c).toList, Q y.1 y.2.1 y.2.2.1 := by
   unfold mergeTermE
   split
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, -, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     rw [getElem!_pos arr i hlt]
     have hmem : arr[i] ∈ arr.toList := Array.getElem_mem_toList _

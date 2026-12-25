@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Basic
 public import Pi1.Ids.Functionals
 public import Pi1.Ids.MainTree
@@ -83,7 +84,7 @@ theorem slotP_eval {S : Shape} (hs : S ∈ Security.Pi1.shapes) (c : Stk) {slot 
     (slotP S c slot).eval (pointE x) = ofK (c (qfOff S + (slot + 2 ^ 11 * x))) := by
   have hκ : S.heights.getD opSha3 0 ≤ 21 := by
     rcases Pi1.shape_cases hs with rfl | rfl <;> decide
-  have hq : qflockRowBits = 11 := rfl
+  have hq := qflockRowBits_eq
   obtain ⟨off, hl, hin⟩ := limbs_single _ _ _ (c1Columns_qflock_filter hs)
   rw [hq] at hl hin
   have hlo : (layoutOf S .c1).limbs .qflock = [(0, S.heights.getD opSha3 0 + 11, off)] := hl
@@ -397,7 +398,7 @@ theorem copies_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} (htab
         c1Val S c (.table opSha3 (34 + l.val)) (S.heights.getD opSha3 0) x =
           c (qfOff S + 4 * l.val + 2 ^ qflockRowBits * x) := by
   intro x hx l
-  have hq : qflockRowBits = 11 := rfl
+  have hq := qflockRowBits_eq
   have hwid : ∀ col < 86, col < (tables.getD opSha3 default).width := fun col h ↦ by
     rw [sha3_table]
     simpa [Table.width, sha3Columns_length] using h

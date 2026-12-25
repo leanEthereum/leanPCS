@@ -139,10 +139,6 @@ theorem memAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (t 
   rw [← memory_value trace program c2 k, C1.hst_c1]
   exact C1.hmem_honest hF t hk
 
-theorem c1_bytecodeFinal_mem (s : Shape) : (Column.bytecodeFinal, s.logBytecode, false) ∈ c1Columns s := by
-  unfold c1Columns
-  exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
-
 /-- **The bytecode's final counts at `t`.** -/
 theorem finalAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (t : E)
     (hlb : trace.shape.logBytecode ≤ digitCount trace.shape) :

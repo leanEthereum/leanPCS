@@ -1,6 +1,7 @@
 -- New here: `prefixQuotient` on a numerator vanishing on `V_r` (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Div
 
 /-!
@@ -129,7 +130,7 @@ theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E}
       (prefixQuotient r count piece).novel =
         Array.ofFn (n := T (prefixSizes count (r - 2))) (fun a ↦ q a.val) ∧
       (prefixQuotient r count piece).holds = true ∧ (prefixQuotient r count piece).fits = true := by
-  have h36 : basisSize = 36 := rfl
+  have h36 := quotientBasisSize_eq
   have h32 : (2 : ℕ) ^ 32 < 2 ^ basisSize := by rw [h36]; norm_num
   have hdr : 2 ^ d ≤ 2 ^ r := Nat.pow_le_pow_right (by norm_num) hd
   obtain ⟨Q, hNQ, hQ⟩ := div_of_vanishing (by omega) hvan hdeg

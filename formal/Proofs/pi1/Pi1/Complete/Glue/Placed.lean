@@ -25,10 +25,6 @@ namespace Pi1.Complete.Glue
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
   Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Glue.Placed
 
-theorem constraintVars_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h3 : X.heights = S.heights) :
-    X.constraintVars = S.constraintVars := by
-  unfold Shape.constraintVars; rw [h1, h3]
-
 theorem digitCount_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) : digitCount X = digitCount S := by
   unfold digitCount; rw [Pi1.heap_congr h1 h2 h3, constraintVars_congr h1 h3]

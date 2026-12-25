@@ -111,7 +111,7 @@ theorem addTermE_read (X : ℕ → E) (terms : Array (ℕ × E)) (column : ℕ) 
     readT X (addTermE terms column coefficient) = readT X terms + coefficient * X column := by
   unfold addTermE
   split
-  · rename_i i hi
+  next i hi =>
     obtain ⟨hlt, hp, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hi
     simp only [beq_iff_eq] at hp
     unfold readT

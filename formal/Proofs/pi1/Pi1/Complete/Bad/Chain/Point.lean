@@ -31,7 +31,7 @@ theorem startAt_some {g : KeccakState → KeccakState} {deployment : Deployment}
           choice.publicInput f.commitment) := by
   unfold startAt at h
   split at h
-  · rename_i c1' f' h1 h2
+  next c1' f' h1 h2 =>
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
     exact ⟨h1, f', h2, rfl⟩
