@@ -175,7 +175,7 @@ theorem chanMap_sampleWith : chanMap φ (sampleWith (m := m) π) = sampleWith (m
   unfold sampleWith
   rw [chanMap_bind φ hpure hbind, chanMap_get φ hpure]
   refine bind_congr fun c ↦ ?_
-  rw [chanMap_bind φ hpure hbind, chanMap_lift φ hpure hbind, PcsUse.keccak256With_natural φ hpure hbind]
+  rw [chanMap_bind φ hpure hbind, chanMap_lift φ hpure hbind, PcsUse.chainStateWith_natural φ hpure hbind]
   refine bind_congr fun st ↦ ?_
   rw [chanMap_bind φ hpure hbind, chanMap_set φ hpure]
   exact bind_congr fun _ ↦ chanMap_pure φ hpure _
@@ -220,7 +220,7 @@ theorem verifyWith_natural (inst : Instance) (claim stream : Bytes) :
   split
   · exact hpure _
   next publicInput _ =>
-    rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
+    rw [hbind, PcsUse.chainStateWith_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind]
     have hmap : chanMap φ (do

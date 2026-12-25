@@ -55,7 +55,7 @@ theorem evalWith_natural (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) (v
     (node : Spec.Pi1.Node) :
     φ (node.evalWith π g iv publicInput stream values) =
       node.evalWith (fun x ↦ φ (π x)) g iv publicInput stream values := by
-  cases node <;> simp only [Spec.Pi1.Node.evalWith, hpure, hbind, keccak256RateWith_natural φ hpure hbind]
+  cases node <;> simp only [Spec.Pi1.Node.evalWith, hpure, hbind, PcsUse.chainRateWith_natural φ hpure hbind]
 
 /-- **The recorded graph's run through a monad morphism.** -/
 theorem runWith_natural (g : Spec.Pi1.Graph) (iv publicInput stream : Bytes) :

@@ -7,8 +7,8 @@ public import Base.Evm.Ops
 # The replay simulates the verifier
 
 A replay step `r : RecM α` and a verifier step `s : ChanM Id β` correspond (`Sim r s P`) when, from a replay channel
-and a verifier channel that agree (`Rel`: same cursor and bytes absorbed, the verifier's Keccak state the word of the
-replay's state node, every node required nonzero so far nonzero on the calldata), whatever the replay gives, the
+and a verifier channel that agree (`Rel`: same cursor and bytes absorbed, the verifier's state the replay's state
+node's (`St`), every node required nonzero so far nonzero on the calldata), whatever the replay gives, the
 verifier gives a related result with agreeing channels, unless the replay read past the stream or required a node
 nonzero that is zero, and then the verifier rejects. The replay depends on no calldata; the verifier runs on the
 calldata `d`, the graph's node values on it are `V`.
@@ -114,6 +114,9 @@ abbrev V (i : Nat) : E := Base.Evm.V C.g C.d i
 /-- The word of node `i` on the calldata. -/
 abbrev W (i : Nat) : Nat := Base.Evm.W C.g C.d i
 
+/-- The state of node `i` on the calldata. -/
+abbrev St (i : Nat) : Bytes := Base.Evm.St C.g C.d i
+
 /-- **Node `i` is the value node of `e`.** -/
 def Is (i : Nat) (e : E) : Prop := C.V i = e ∧ isWord C.L i = true
 
@@ -125,7 +128,7 @@ def Good (rs : RS) : Prop := rs.cursor ≤ C.stream.length ∧ ∀ i ∈ rs.nonz
 
 /-- **The channels agree.** -/
 def Rel (rs : RS) (c : Chan) : Prop :=
-  c.data = C.stream ∧ c.cursor = rs.cursor ∧ c.absorbed = rs.absorbed ∧ c.state = wordBytes (C.W rs.state) ∧
+  c.data = C.stream ∧ c.cursor = rs.cursor ∧ c.absorbed = rs.absorbed ∧ c.state = C.St rs.state ∧
     C.Good rs
 
 /-- **The replay step `r` simulates the verifier step `s`**, their results related by `P`. -/
@@ -261,19 +264,26 @@ theorem Sim.input (n : Nat) (hn : n ≤ 24) :
   exact C.W_input hl (by omega) hb2
 
 theorem runS_sample (c : Chan) : runS (sampleWith keccakPerm) c =
-    let st := Id.run (keccak256With keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
+    let st := Id.run (Pi1.chainStateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
     some (Pi1.challengeOf st, { c with absorbed := c.cursor, state := st }) := rfl
 
-/-- A hash node's word is its sponge's digest. -/
+/-- A hash node's state is the chain's state of its operand's state and the calldata it reads. -/
+theorem St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
+    C.St h = Id.run (Pi1.chainStateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
+  rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
+  rfl
+
+/-- A hash node's state has 40 bytes. -/
+theorem length_St_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) : (C.St h).length = 40 := by
+  rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
+  simp [Value.state, rateBytes, wordBytes_length]
+
+/-- A hash node's word is its state's bytes `8 .. 40`. -/
 theorem W_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
-    wordBytes (C.W h) = Id.run (keccak256With keccakPerm (wordBytes (C.W s) ++ bytesAt C.d fr (upto - fr))) := by
-  have hw : C.W h = beNat ((rateBytes (Id.run (keccakStateWith keccakPerm
-      (wordBytes (C.W s) ++ bytesAt C.d fr (upto - fr))))).take 32) := by
-    rw [Ctx.W, Base.Evm.W, wordAt, vals_hash C.hg C.d hn]
-    rfl
-  rw [hw, wordBytes_beNat (by simp)]
-  show _ = Spec.Keccak.digestBytes (Id.run (Spec.Keccak.keccak256With keccakPerm _))
-  rw [digestBytes_keccak256]
+    C.W h = beNat ((C.St h).drop 8) := by
+  rw [Ctx.W, Base.Evm.W, wordAt, Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
+  simp only [Value.toWord, Value.state]
+  rw [List.drop_take]
 
 /-- **A challenge** (`sample`): the low node of the hash of the state and the bytes read since the last one. -/
 theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.Is i e := by
@@ -308,13 +318,12 @@ theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.
       · rw [show rs.cursor - rs.absorbed = 0 by omega]
         simp [slice, bytesAt]
         omega
-    have hW := C.W_hash hhn
-    rw [← hsl] at hW
-    refine ⟨fun _ ↦ ⟨_, _, runS_sample _, ⟨?_, ?_⟩, ⟨rfl, rfl, rfl, hW.symm, hg⟩⟩, fun g ↦ absurd hg g⟩
+    have hS := C.St_hash hhn
+    rw [← hsl] at hS
+    refine ⟨fun _ ↦ ⟨_, _, runS_sample _, ⟨?_, ?_⟩, ⟨rfl, rfl, rfl, hS.symm, hg⟩⟩, fun g ↦ absurd hg g⟩
     · simp only
-      rw [← hW, challengeOf_eq (by simp [wordBytes]), Ctx.V, Base.Evm.V, W_low C.hg C.d hln, wordBytes,
-        beNat_beBytes, Nat.and_two_pow_sub_one_eq_mod, Nat.and_two_pow_sub_one_eq_mod,
-        show (256 : Nat) ^ 32 = 2 ^ 64 * 2 ^ 192 by norm_num, Nat.mod_mul_left_mod]
+      have hl := C.length_St_hash hhn
+      rw [← hS, challengeOf_eq hl, Ctx.V, Base.Evm.V, W_low C.hg C.d hln, C.W_hash hhn]
     · simp [isWord, hln]
 
 /-- **`require_nonzero`**: the replay records the node, the verifier rejects at once if it is zero. -/

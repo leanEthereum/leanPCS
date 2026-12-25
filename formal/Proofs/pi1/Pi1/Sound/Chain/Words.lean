@@ -10,7 +10,7 @@ public import Pi1.Sound.Chain.Core
 
 On a transcript with no bad rate answer (`allBad`) and no unstable root (`PcsUse.stableBad`): the words under a root a
 chain message names, from the step that message is born on, are the words under it at the end (`known_of_named`:
-else the root was named before its tree, `rootBad`), so the words leanPCS's extractor reads under it from any prefix
+else the root was named before its tree or by that message itself, `rootBad`), so the words leanPCS's extractor reads under it from any prefix
 of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
 -/
 
@@ -35,9 +35,9 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 include hf
 
 /-- **A root a chain message names has its answers from that message's birth on.** -/
-theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x ++ [keccakTag]) a k)
+theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x ++ [shakeTag]) a k)
     {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
-    (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
+    (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take Kt) z = some cm.root := by
   intro z hz
   have hzr : ∀ {t : ℕ} {r : Digest320}, PcsUse.shakeAt (T.take t) z = some r → r = cm.root := fun {t r} h ↦ by
@@ -49,32 +49,31 @@ theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x 
   rcases hzj : PcsUse.shakeAt (T.take Kt) z with _ | r'
   · exfalso
     obtain ⟨b, hKb, hbT, hb0, hb1⟩ := PcsUse.exists_birth hKT hzj (by
-      show answersOf T (z ++ [LeanPcs.shakeTag]) ≠ none
-      rw [show answersOf T (z ++ [LeanPcs.shakeTag]) = some cm.root from hz]
+      show answersOf T (z ++ [shakeTag]) ≠ none
+      rw [show answersOf T (z ++ [shakeTag]) = some cm.root from hz]
       simp)
     rw [← rate_none_iff] at hb0
-    have hb1' : rateAnswersOf (T.take (b + 1)) (z ++ [LeanPcs.shakeTag]) ≠ none := by
+    have hb1' : rateAnswersOf (T.take (b + 1)) (z ++ [shakeTag]) ≠ none := by
       rwa [ne_eq, rate_none_iff]
     obtain ⟨az, haz⟩ := Option.ne_none_iff_exists'.mp hb1'
-    have hbz : Born T (z ++ [LeanPcs.shakeTag]) az b := ⟨hbT, hb0, haz⟩
+    have hbz : Born T (z ++ [shakeTag]) az b := ⟨hbT, hb0, haz⟩
     have hd : az.digest = cm.root := hzr (t := b + 1) (by rw [PcsUse.shakeAt, answersOf_eq_map, haz]; rfl)
-    have hkb : k < b := by
-      rcases Nat.lt_or_eq_of_le (hkK.trans hKb) with h | h
-      · exact h
-      · subst h
-        have e := eq_of_born_same hb hbz
-        have := congrArg List.getLast? e
-        simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
-        have ht : keccakTag = LeanPcs.shakeTag := Option.some.inj this
-        exact absurd ht (by decide)
-    refine not_bad_of_born S R hf hbz (Or.inr (Or.inr (Or.inl ⟨_, hb.mem hkb, i, hi, sh, cm, ?_, hd.symm⟩)))
-    simpa using hc
+    rcases Nat.lt_or_eq_of_le (hkK.trans hKb) with hkb | hkb
+    · refine not_bad_of_born S R hf hbz (Or.inr (Or.inr (Or.inl ⟨_, List.mem_cons_of_mem _
+        (List.mem_map_of_mem (f := Prod.fst) (hb.mem hkb)), i, hi, sh, cm, ?_, hd.symm⟩)))
+      simpa using hc
+    · subst hkb
+      have e := eq_of_born_same hb hbz
+      refine not_bad_of_born S R hf hbz (Or.inr (Or.inr (Or.inl ⟨_, List.mem_cons_self, i, hi, sh, cm, ?_, hd.symm⟩)))
+      rw [← e]
+      simpa using hc
   · exact congrArg some (hzr hzj)
 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
 theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns} {k : ℕ}
-    (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
-    {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt)
+    (hb : Born T (x ++ [shakeTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
+    {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ}
+    (hkK : k ≤ Kt)
     (hKT : Kt ≤ T.length) {log : Security.Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :

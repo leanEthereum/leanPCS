@@ -8,9 +8,9 @@ public import Pi1.Rounds.Rbr
 /-!
 # A Fiat–Shamir chain of `n` rounds
 
-π1's verifier (`Spec.Pi1.KeccakChannel`) hashes, for each round `j`, its state (32 bytes) and the stream's bytes read
+π1's verifier (`Spec.Pi1.KeccakChannel`) hashes, for each round `j`, its state (40 bytes) and the stream's bytes read
 since the last draw (round `j`'s **chunk**), and draws the round's challenges from the hash's rate; the next state is
-the rate's first 32 bytes; the first state is the hash of the **label** (`name ‖ iv ‖ public input`). A **chain
+the rate's first 40 bytes (`stateOfA`); the first state is the hash of the **label** (`name ‖ iv ‖ public input`). A **chain
 specification** (`ChainSpec`) gives, for each round: its chunk's commitment, if any (a shape, a root and an
 out-of-domain answer the chunk names), the values the round-by-round argument reads in it, and its challenges read
 off a rate answer; and the statement a label names.
@@ -50,19 +50,16 @@ variable {St : Type} (S : ChainSpec St)
 
 /-! ## Walking the chain back -/
 
-/-- **The state a rate answer leaves**: its first 32 bytes, Keccak-256's digest. -/
-def stateOfA (a : RateAns) : Bytes := (rateOf a).take 32
-
-/-- **The Keccak-256 evaluation whose state is `st`**, the first found. -/
+/-- **The chain's (SHAKE256) evaluation whose state is `st`**, the first found. -/
 def prevR (H : RateEvals) (st : Bytes) : Option (Bytes × RateAns) :=
-  H.find? fun p ↦ p.1.getLast? == some keccakTag && stateOfA p.2 == st
+  H.find? fun p ↦ p.1.getLast? == some shakeTag && stateOfA p.2 == st
 
 /-- **Walking `k` chain messages back** from the chain message `x` (without its suffix byte): the label and the `k`
 messages before `x` with their answers, oldest first. -/
 def walk (H : RateEvals) : ℕ → Bytes → Option (Bytes × List (Bytes × RateAns))
-  | 0, x => (prevR H (x.take 32)).map fun p ↦ (p.1.dropLast, [])
+  | 0, x => (prevR H (x.take Spec.Pi1.stateBytes)).map fun p ↦ (p.1.dropLast, [])
   | k + 1, x => do
-    let p ← prevR H (x.take 32)
+    let p ← prevR H (x.take Spec.Pi1.stateBytes)
     let r ← walk H k p.1.dropLast
     pure (r.1, r.2 ++ [(p.1.dropLast, p.2)])
 
@@ -122,15 +119,15 @@ def ChainSpec.choices (H : RateEvals) (k : ℕ) (chunk : Bytes) : Set (Option Wo
 
 /-- The choices of the chain messages `xs` (without their suffix byte), in order. -/
 def ChainSpec.choiceList (H : RateEvals) (xs : List Bytes) : List (Set (Option Words)) :=
-  xs.zipIdx.map fun (x, k) ↦ S.choices H k (x.drop 32)
+  xs.zipIdx.map fun (x, k) ↦ S.choices H k (x.drop Spec.Pi1.stateBytes)
 
 /-- **The opened rounds** of chain messages with their answers, at a choice of words `ws`. -/
 def ChainSpec.opened (ws : List (Option Words)) (msgs : List (Bytes × RateAns)) : Op Words :=
-  msgs.zipIdx.map fun ((x, a), k) ↦ ((ws.getD k none, S.values k (x.drop 32)), S.chals k a)
+  msgs.zipIdx.map fun ((x, a), k) ↦ ((ws.getD k none, S.values k (x.drop Spec.Pi1.stateBytes)), S.chals k a)
 
 /-- Round `j`'s opened message, the chain message `x`, at a choice of words. -/
 def ChainSpec.openedAt (ws : List (Option Words)) (j : ℕ) (x : Bytes) : Option Words × List E :=
-  (ws.getD j none, S.values j (x.drop 32))
+  (ws.getD j none, S.values j (x.drop Spec.Pi1.stateBytes))
 
 /-! ## The bad answers -/
 
@@ -139,7 +136,7 @@ variable (R : RbrPiop S.rounds St Words)
 /-- **Round `j`'s bad answers**: `m` a chain message whose `j` previous messages and label `H` gives, and a choice of
 words among the candidates under the roots they name with which `a`'s challenges turn round `j` from lost to won. -/
 def BadAt (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
-  m.getLast? = some keccakTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧ ∃ s, S.label lab = some s ∧
+  m.getLast? = some shakeTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧ ∃ s, S.label lab = some s ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws (S.choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
       ¬ R.pre s (S.opened ws prev) (S.openedAt ws j m.dropLast) ∧
       R.post s (S.opened ws prev) (S.openedAt ws j m.dropLast) (S.chals j a)

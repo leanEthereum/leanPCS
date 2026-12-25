@@ -165,7 +165,7 @@ theorem verifyTWith_natural (inst : Instance) (claim stream : Bytes) :
   split
   · exact hpure _
   next publicInput _ =>
-    rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
+    rw [hbind, PcsUse.chainStateWith_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind, run_chanMap φ]
     have hmap : chanMap φ (do

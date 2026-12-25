@@ -50,7 +50,7 @@ def rootHeadOfBytes (b : Bytes) : E := eNew (beWord ((b.drop 8).take 8)) (beWord
 def rootBytes (head tail : E) : Bytes := wordBe head.c1.lane ++ wordBe head.c0.lane ++ scalarBytes tail
 
 /-- `STATE_BYTES`: the chain's state, SHAKE256-320's 40 bytes. -/
-def stateBytes : Nat := 40
+abbrev stateBytes : Nat := 40
 
 /-- `challenge_of(state)`: the state's last 24 bytes, limb `0` the last 8, big-endian. -/
 def challengeOf (state : Bytes) : E := scalarOfBytes ((state.drop (stateBytes - 24)).take 24)
@@ -66,10 +66,9 @@ section With
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The chain's hash** (`shake256_rate(data)`), over `π`: SHAKE256's sponge on `data` (rate 136, padding `0x1F`,
-`Spec.LeanPcs.shakeAbsorbWith`), its whole rate after the last permutation, whose first 40 bytes are
+`Spec.LeanPcs.shakeStateWith`), its whole rate after the last permutation, whose first 40 bytes are
 SHAKE256-320(`data`). -/
-def chainRateWith (data : Bytes) : m Bytes :=
-  rateBytes <$> Spec.LeanPcs.shakeAbsorbWith π (data.length / Keccak.rate) (Vector.replicate 25 0) data
+def chainRateWith (data : Bytes) : m Bytes := rateBytes <$> Spec.LeanPcs.shakeStateWith π data
 
 /-- **The chain's state of a message**, over `π`: the hash's first `stateBytes` bytes. -/
 def chainStateWith (data : Bytes) : m Bytes := (·.take stateBytes) <$> chainRateWith π data

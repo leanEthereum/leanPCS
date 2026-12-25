@@ -11,11 +11,11 @@ import PcsUse.Basic
 /-!
 # A wide draw computed in a game reads its transcript's rate answer
 
-π1's wide draw hashes the channel's absorbed bytes `x` with Keccak-256 and reads the whole rate after the last
-permutation (`Spec.Pi1.keccak256RateWith`). Computed in a game over the model's `π`, it is the sponge run of
-`x ++ [0x01]`'s padding in the game's transcript (`always_recorded_keccak256RateWith`), its result the 136 bytes of
-the run's end rate (`rateBytes_state_symm`: the digest part, then the rest). That run's end rate is the transcript's
-rate answer of `x ++ [0x01]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
+π1's draw hashes the channel's absorbed bytes `x` with SHAKE256 and reads the whole rate after the last permutation
+(`Spec.Pi1.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x1F]`'s padding
+in the game's transcript (`always_recorded_chainRateWith`), its result the 136 bytes of the run's end rate
+(`rateBytes_state_symm`: the digest part, then the rest). That run's end rate is the transcript's rate answer of
+`x ++ [0x1F]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
 `¬ PcsUse.CapBad`, bounded by `PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer
 (`challengeAt_rateOf`).
 -/
@@ -52,38 +52,38 @@ theorem rateAnswersOf_of_run {T : PermutationTranscript} (h : ¬ PcsUse.CapBad T
     (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad m) t) : rateAnswersOf T m = some t.1 :=
   rateAnswersOf_of_mem (mem_rateEvals_of_run h hrun)
 
-/-! ## Keccak-256's state is the kit's sponge -/
+/-! ## SHAKE256's state is the kit's sponge -/
 
 section Sponge
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- **Keccak-256's state over a permutation of the lanes** is `LeanPcs.Common`'s sponge of the padding
-`LeanPcs.Common.padding320` of `x ++ [0x01]`, read back on lanes. -/
-theorem keccakStateWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
-    Spec.keccakStateWith (lanePerm π₀) x =
+/-- **SHAKE256's state over a permutation of the lanes** is `LeanPcs.Common`'s sponge of the padding
+`LeanPcs.Common.padding320` of `x ++ [0x1F]`, read back on lanes. -/
+theorem shakeStateWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
+    Spec.shakeStateWith (lanePerm π₀) x =
       (fun y ↦ KState.ofRpm (Common.stateRegroup.symm y)) <$>
         Common.absorbAll (fun y ↦ Common.stateRegroup <$> π₀ (Common.stateRegroup.symm y))
-          Common.KState320.zero (Common.padding320.pad (x ++ [keccakTag])) := by
-  have h := absorbSuffixWith_lanePerm π₀ keccakTag (x.length / rate) (Vector.replicate 25 0) x rfl
-  have e1 : Spec.keccakStateWith (lanePerm π₀) x =
-      absorbSuffixWith keccakTag (lanePerm π₀) (x.length / rate) (Vector.replicate 25 0) x :=
-    absorbWith_eq_absorbSuffixWith _ _ _ _
+          Common.KState320.zero (Common.padding320.pad (x ++ [shakeTag])) := by
+  have h := absorbSuffixWith_lanePerm π₀ shakeTag (x.length / rate) (Vector.replicate 25 0) x rfl
+  have e1 : Spec.shakeStateWith (lanePerm π₀) x =
+      absorbSuffixWith shakeTag (lanePerm π₀) (x.length / rate) (Vector.replicate 25 0) x :=
+    LeanPcs.shakeAbsorbWith_eq _ _ _ _
   rw [e1, h, toRpm_zero, Common.padding320_pad, Common.tagPadBytes,
-    Common.tagSplit_concat (t := keccakTag) (by decide), ← Common.stateRegroup_zero,
+    Common.tagSplit_concat (t := shakeTag) (by decide), ← Common.stateRegroup_zero,
     Common.absorbAll_mapRate Common.regroup Common.regroup_rxor π₀, Functor.map_map]
   simp only [Equiv.symm_apply_apply]
 
-/-- **Keccak-256's state over a permutation is the kit's sponge** of `x ++ [0x01]`, read back on lanes. -/
-theorem keccakStateWith_eq_kit (π : KeccakState → m KeccakState) (x : Bytes) :
-    Spec.keccakStateWith π x = pcsKit.state.symm <$>
+/-- **SHAKE256's state over a permutation is the kit's sponge** of `x ++ [0x1F]`, read back on lanes. -/
+theorem shakeStateWith_eq_kit (π : KeccakState → m KeccakState) (x : Bytes) :
+    Spec.shakeStateWith π x = pcsKit.state.symm <$>
       Common.absorbAll (fun y ↦ pcsKit.state <$> π (pcsKit.state.symm y)) pcsKit.iv
-        (pcsKit.pad.pad (x ++ [keccakTag])) := by
+        (pcsKit.pad.pad (x ++ [shakeTag])) := by
   have hπ : π = lanePerm (fun y ↦ KState.toRpm <$> π (KState.ofRpm y)) := by
     funext s
     simp only [lanePerm, Functor.map_map, ofRpm_toRpm, id_map']
   conv_lhs => rw [hπ]
-  rw [keccakStateWith_lanePerm]
+  rw [shakeStateWith_lanePerm]
   simp only [Functor.map_map]
   rfl
 
@@ -141,25 +141,34 @@ theorem rateBytes_state_symm (t : SpSt) : Spec.rateBytes (pcsKit.state.symm t) =
 
 /-! ## A wide draw computed in a game -/
 
-/-- **Keccak-256's state computed in a game over the model's `π` is a sponge run of its transcript**: the run of its
-input with the suffix byte `0x01`, its result the run's end on lanes. -/
-theorem always_recorded_keccakStateWith (x : Bytes) :
-    Always (recorded (Spec.keccakStateWith Rpm.queryPermutation x)) fun p ↦
-      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
+/-- **SHAKE256's state computed in a game over the model's `π` is a sponge run of its transcript**: the run of its
+input with the suffix byte `0x1F`, its result the run's end on lanes. -/
+theorem always_recorded_shakeStateWith (x : Bytes) :
+    Always (recorded (Spec.shakeStateWith Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
         p.1 = pcsKit.state.symm t := by
-  rw [keccakStateWith_eq_kit, PcsUse.recorded_map]
+  rw [shakeStateWith_eq_kit, PcsUse.recorded_map]
   exact PcsUse.always_map ((PcsUse.always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩)
 
-/-- **Keccak-256's rate computed in a game over the model's `π` is a sponge run of its transcript**
-(`Spec.Pi1.keccak256RateWith`): the run of its input with the suffix byte `0x01`, its result the 136 bytes of the
-run's end rate block. -/
-theorem always_recorded_keccak256RateWith (x : Bytes) :
-    Always (recorded (Spec.Pi1.keccak256RateWith Rpm.queryPermutation x)) fun p ↦
-      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [keccakTag])) t ∧
+/-- **The chain's rate computed in a game over the model's `π` is a sponge run of its transcript**
+(`Spec.Pi1.chainRateWith`): the run of its input with the suffix byte `0x1F`, its result the 136 bytes of the run's
+end rate block. -/
+theorem always_recorded_chainRateWith (x : Bytes) :
+    Always (recorded (Spec.Pi1.chainRateWith Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
         p.1 = rateOf t.1 := by
-  rw [Spec.Pi1.keccak256RateWith, PcsUse.recorded_map]
-  exact PcsUse.always_map ((always_recorded_keccakStateWith x).mono fun p ⟨t, ht, he⟩ ↦
+  rw [Spec.Pi1.chainRateWith, PcsUse.recorded_map]
+  exact PcsUse.always_map ((always_recorded_shakeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
     ⟨t, ht, by rw [he, rateBytes_state_symm]⟩)
+
+/-- **The chain's state computed in a game over the model's `π` is a sponge run of its transcript**
+(`Spec.Pi1.chainStateWith`): its result the digest part of the run's end rate block. -/
+theorem always_recorded_chainStateWith (x : Bytes) :
+    Always (recorded (Spec.Pi1.chainStateWith Rpm.queryPermutation x)) fun p ↦
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
+        p.1 = stateOfA t.1 := by
+  rw [Spec.Pi1.chainStateWith, PcsUse.recorded_map]
+  exact PcsUse.always_map ((always_recorded_chainRateWith x).mono fun p ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]; rfl⟩)
 
 /-- **A wide draw's challenge is read off the rate block** (`Spec.Pi1.challengeAt`). -/
 theorem challengeAt_rateOf (t : SpSt) (k : ℕ) :
