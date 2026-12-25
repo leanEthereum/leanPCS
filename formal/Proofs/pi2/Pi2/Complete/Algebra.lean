@@ -274,9 +274,8 @@ theorem algebraFacts_values : AlgebraFacts .values := by
       exact absurd h0 (valuesAll_ne hF.shape h16 hF.logN_le head _ hα ht)
     · exact ⟨_, rfl⟩
   rw [ev] at hred
-  split at hred
+  split_ifs at hred with hall
   · cases hred
-  rename_i hall
   obtain rfl := Option.some.inj hred
   exact values_honestClaims (α := α) (γ := γ) (t := t) hF hr hl hreads publicInput hσb hH hsat hwW hqW hα hall _
 

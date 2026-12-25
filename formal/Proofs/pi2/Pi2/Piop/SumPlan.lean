@@ -440,9 +440,8 @@ theorem groupAtoms_planned (hcell : ∀ x < W, val x = at! v x) (P : List (Nat �
       kE k + (set.map val).sum = g.formula.eval (fun c ↦ at! v c) gammas := by
   rw [groupAtoms_eq] at h hpre
   unfold groupAtoms' at h hpre
-  split at h
+  split_ifs at h with hc
   · cases h
-  rename_i hc
   rw [ite_eq_right hc] at hpre
   simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, Bool.not_eq_false] at hc
   obtain ⟨⟨hrole, hbase⟩, hone⟩ := hc

@@ -63,11 +63,16 @@ theorem frame_parse32 {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.len
 
 /-- **The frame's resolved claim of a choice in scope**: a 32-byte key naming a nonzero address, the public input,
 `66` bytes, π2's (`publicInputOf`). -/
+structure ClaimFacts (choice : CompletenessChoice) : Prop where
+  keyLen : (claimOf choice).key.length = 32
+  msgLen : (claimOf choice).msg.length = 32
+  keyNonzero : (claimOf choice).key.any (· != 0) = true
+  bytesLen : (claimOf choice).bytes.length = claimBytesLen
+  publicInput : Spec.Pi2.publicInputOf (claimOf choice).bytes = some choice.publicInput
+
 theorem claimOf_facts {choice : CompletenessChoice} (hpi : choice.publicInput.length = 32)
     (ha : choice.address.length = Frame.piopBytes) (hz : choice.address.any (· != 0) = true) :
-    (claimOf choice).key.length = 32 ∧ (claimOf choice).msg.length = 32 ∧
-      (claimOf choice).key.any (· != 0) = true ∧ (claimOf choice).bytes.length = claimBytesLen ∧
-      Spec.Pi2.publicInputOf (claimOf choice).bytes = some choice.publicInput := by
+    ClaimFacts choice := by
   have hk : (claimOf choice).key.length = 32 := by simp [claimOf, Frame.emptyKey, ha, Frame.piopBytes]
   have hkz : (claimOf choice).key.any (· != 0) = true := by simp only [claimOf, Frame.emptyKey, List.any_append, hz,
     Bool.true_or]
@@ -354,7 +359,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
   set w := plan.witness (plan.words choice.publicInput pi1.stream)
   set reads := plan.reads w
   have hc1 : inst.pi1Calls = [] := hcalls
-  have hpo := (claimOf_facts hpi haddr hnz).2.2.2.2
+  have hpo := (claimOf_facts hpi haddr hnz).publicInput
   -- π2's proof, unfolded, and the verifier's head
   have h2' : Id.run (proveWitnessWith (m := Id) g inst (claimOf choice).bytes reads w) = some pi2 := by
     unfold Spec.Pi2.proveWith at h2

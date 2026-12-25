@@ -192,7 +192,7 @@ theorem alwaysE_pre0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment
       · refine alwaysE_throw fun ⟨hv, _, _⟩ ↦ ?_
         have hv' : choice.Valid d program := hv
         obtain ⟨h1, -, -, h4, h5⟩ := hv'
-        rw [(claimOf_facts h1 h4 h5).2.2.2.2] at hpi
+        rw [(claimOf_facts h1 h4 h5).publicInput] at hpi
         cases hpi
       · exact alwaysE_pure _ _
 

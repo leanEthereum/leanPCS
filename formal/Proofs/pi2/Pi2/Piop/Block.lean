@@ -600,9 +600,8 @@ theorem blockFinish_quotient_value {c : Circuit} (head : Head) (x : E) (b : Arra
   obtain ⟨q, hq, hred⟩ := Option.map_eq_some_iff.mp hfin
   rw [show red.quotient = q by rw [← hred]]
   unfold quotientOpt at hq
-  split at hq
+  split_ifs at hq with hall0
   · cases hq
-  rename_i hall0
   cases hq
   have hall : quotientAll w α t sigma tl.den at_.cDen ≠ 0 := hall0
   have hall2 := hall
