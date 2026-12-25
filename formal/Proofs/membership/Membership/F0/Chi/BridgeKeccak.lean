@@ -13,7 +13,7 @@ import Base.Facts
 `Spec.Membership.Build.round` (one `do` block of `for` loops, filling arrays by `set!`; ρ and π by the
 forward assignment) is cut into its loops (`Q.round`, equal by definition, `round_eq`), and each
 loop is simulated by `ChiCircuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
-`sim_round`, `sim_keccakF`, `sim_keccak256Block`: for every message, the statement's Keccak-256 on
+`sim_round`, `sim_keccakF`, `sim_shake320`: for every message, the statement's SHAKE256-320 on
 wires and `ChiCircuit`'s make the same rows, in the same order, and return the same wires (read by `srcTr`).
 -/
 
@@ -424,7 +424,7 @@ theorem sim_iotaA (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
       congr 1
       omega
 
-/-! ## A round, Keccak-f[1600], Keccak-256 of a block -/
+/-! ## A round, Keccak-f[1600], SHAKE256-320 of a block -/
 
 theorem sim_round (a : WireState) (ha : a.size = 1600) (rc : UInt64) :
     SimR (Spec.Membership.Build.round a rc) (ChiCircuit.Builder.round (a.map srcTr) rc)
@@ -448,36 +448,37 @@ theorem sim_keccakF (a : WireState) (ha : a.size = 1600) :
   obtain ⟨rfl, hs⟩ := hst
   exact sim_round s hs rc
 
-/-- **Keccak-256 of a 64-byte block on wires**: the same rows, the same digest wires. -/
-theorem sim_keccak256Block (m : List Spec.Membership.Src) :
-    SimR (Spec.Membership.Build.keccak256Block m) (ChiCircuit.Builder.keccak256Block (m.map srcTr).toArray)
+/-- **SHAKE256-320 of a one-block message on wires**: the same rows, the same digest wires. -/
+theorem sim_shake320 (m : List Spec.Membership.Src) :
+    SimR (Spec.Membership.Build.shake320 m) (ChiCircuit.Builder.shake320Block (m.map srcTr).toArray)
       (fun o c => c = (o.map srcTr).toArray) := by
-  unfold Spec.Membership.Build.keccak256Block ChiCircuit.Builder.keccak256Block
+  unfold Spec.Membership.Build.shake320 ChiCircuit.Builder.shake320Block
   have hst : (Array.ofFn (n := 1600) fun i : Fin 1600 =>
-      if i.val < 512 then m.getD i.val Spec.Membership.Src.zero
-      else if i.val = 64 * 8 ∨ i.val = 64 * 16 + 63 then Spec.Membership.Src.one
+      if i.val < m.length then m.getD i.val Spec.Membership.Src.zero
+      else if i.val < m.length + 5 then Spec.Membership.Src.one
+      else if i.val = 64 * 16 + 63 then Spec.Membership.Src.one
       else Spec.Membership.Src.zero).map srcTr =
       ((List.range 1600).map fun k =>
-        if k < 512 then (m.map srcTr).toArray.getD k .zero
-        else if k = 64 * 8 then .one
+        if k < (m.map srcTr).toArray.size then (m.map srcTr).toArray.getD k .zero
+        else if k < (m.map srcTr).toArray.size + 5 then .one
         else if k = 64 * 16 + 63 then .one
         else .zero).toArray := by
     apply Array.ext (by simp)
     intro k h1 h2
     simp only [Array.size_map, Array.size_ofFn] at h1
     simp only [Array.getElem_map, Array.getElem_ofFn, List.getElem_toArray, List.getElem_map,
-      List.getElem_range]
-    by_cases hk : k < 512
+      List.getElem_range, List.size_toArray, List.length_map]
+    by_cases hk : k < m.length
     · simp only [hk, ite_true]
       simp only [List.getD_eq_getElem?_getD, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
         List.getElem?_map]
       cases m[k]? <;> rfl
     · simp only [hk, ite_false]
-      by_cases h8 : k = 64 * 8
-      · simp [h8]
+      by_cases h5 : k < m.length + 5
+      · simp [h5]
       · by_cases h16 : k = 64 * 16 + 63
         · simp [h16]
-        · simp [h8, h16]
+        · simp [h5, h16]
   rw [← hst]
   refine (sim_keccakF _ (by simp)).bind fun out out' h => SimR.pure ?_
   rw [h.1]

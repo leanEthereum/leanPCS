@@ -10,7 +10,7 @@ public import Spec.Membership.Data.Index
 `embed_point`, `verify`, `Claims::pcs_claims`), `v5z/mod.rs` (`NAME`, `supported`) and the PIOP contract's function
 (`crates/membership/evm/src/v5z.rs`, `codegen.rs`'s entry).
 
-**Transcript** (label `membership-v5e ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
+**Transcript** (label `membership-v5f ‖ index root ‖ index ood ‖ resolved claim`): `W` (root, answer) → `α` → `T`
 (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
 
 **Claims**, `p_k = w_k(s) / (1 + w_k(s))` (`k < h = m − 1`):
@@ -39,7 +39,7 @@ namespace Spec.Membership
 open Spec.Field Spec.Keccak
 
 /-- The transcript's name (`v5z::NAME`). -/
-def name : Bytes := ascii "membership-v5e"
+def name : Bytes := ascii "membership-v5f"
 
 /-- The rows supported (`MIN_LOG_ROWS`, `MAX_LOG_ROWS`). -/
 def minLogRows : Nat := 14
@@ -92,10 +92,10 @@ def limbCoordinates : (E × E) × E :=
 def label (index : Spec.LeanPcs.Commitment) (statement : Statement) : Bytes :=
   name ++ Spec.LeanPcs.digestBytes index.root ++ elementBytes index.oodValue ++ statement.resolvedClaim.bytes
 
-/-- The statement as the Rust's types hold it: 32-byte `y` and `root`, a 32-byte key whose `piop_key` (its bytes
+/-- The statement as the Rust's types hold it: a 24-byte `y`, a 40-byte `root`, a 32-byte key whose `piop_key` (its bytes
 after the 20-byte address) is empty (`key_is_empty`). -/
 def Statement.wellFormed (s : Statement) : Bool :=
-  s.y.length == 32 && s.root.length == 32 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
+  s.y.length == 24 && s.root.length == 40 && s.piop.length == 32 && (s.piop.drop 20).all (· == 0)
 
 /-- **The claims at the challenges** (`reduce` after its reads), or `none` on a degenerate challenge. -/
 def claimsAt (logRows : Nat) (words : List K) (alpha s t r x c sum nextU nextV : E) : Option Claims :=
@@ -197,7 +197,7 @@ root's two scalars (`rootHalves`) then its answer, then the five other scalars. 
 def parseInput (input : Bytes) : Statement × List E :=
   let scalar (i : Nat) : E := elementOfBytes ((input.drop (178 + 24 * i)).take 24)
   let root (k : Nat) : E × E := rootHalves ((input.drop (98 + 40 * k)).take 40)
-  (⟨(input.drop 34).take 32, (input.drop 66).take 32, (input.drop 2).take 32⟩,
+  (⟨(input.drop 34).take 24, (input.drop 58).take 40, (input.drop 2).take 32⟩,
     [(root 0).1, (root 0).2, scalar 0, (root 1).1, (root 1).2, scalar 1] ++ (List.range 5).map (scalar ∘ (· + 2)))
 
 section With

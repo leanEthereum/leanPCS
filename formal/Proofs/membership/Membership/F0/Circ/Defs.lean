@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Spec.Bytes
+public import Spec.Membership.Relation
 
 @[expose] public section
 
@@ -9,18 +9,15 @@ public import Spec.Bytes
 # The statement, bit-level helpers and the wiring's join
 
 * `join`: one step of `finish`'s wiring, a cell joining the cycle of its slot after its last cell;
-* the statement the circuit computes, natively: `Secret` (`x`, the siblings, the directions), `H` (Keccak-256,
-  Spec's `keccak256`), `Secret.y`, `Secret.root`.
+* the statement the circuit computes, natively: `Secret` (`x`, the siblings, the directions), `Secret.y`,
+  `Secret.root`, by `Spec.Membership`'s `yOf`, `leafOf` and `pair` (`h40` with the tags `membership-y`,
+  `membership-leaf`, `membership-node`).
 -/
 
 namespace Membership.F0.PcsCircuit
 
 /-- The tree's depth. -/
 def depth : Nat := 32
-/-- The pad of `y`. -/
-def yPad : UInt8 := 0x11
-/-- The pad of a leaf. -/
-def leafPad : UInt8 := 0x22
 
 /-- The state of the wiring's construction: each slot's first and last cell so far (`NONE` as `none`), and σ. -/
 structure Joins where
@@ -40,26 +37,24 @@ def join (st : Joins) (slotAt cell : Nat) : Joins :=
 
 /-! ## The statement -/
 
-/-- `H`: Keccak-256 of a byte string, its `32` bytes. -/
-def H (data : List UInt8) : List UInt8 := Spec.Keccak.digestBytes (Spec.Keccak.keccak256 data)
-
-/-- What the prover knows: `x`, the `32` siblings (`32` bytes each), and the directions, bit `i` saying that the
+/-- What the prover knows: `x`, the `32` siblings (`40` bytes each), and the directions, bit `i` saying that the
 sibling is on the left at level `i`. -/
 structure Secret where
   x : List UInt8
   siblings : List (List UInt8)
   directions : Nat
 
-/-- The node above `node` at level `i`: the hash of the ordered pair. -/
+/-- The node above `node` at level `i`: the hash of the ordered pair (`Spec.Membership.pair`). -/
 def Secret.up (s : Secret) (node : List UInt8) (i : Nat) : List UInt8 :=
-  if s.directions.testBit i then H (s.siblings.getD i [] ++ node) else H (node ++ s.siblings.getD i [])
+  if s.directions.testBit i then Spec.Membership.pair (s.siblings.getD i []) node
+  else Spec.Membership.pair node (s.siblings.getD i [])
 
-/-- `y = H(x ‖ 0x11^32)`. -/
-def Secret.y (s : Secret) : List UInt8 := H (s.x ++ List.replicate 32 yPad)
+/-- `y = h40("membership-y", x)`. -/
+def Secret.y (s : Secret) : List UInt8 := Spec.Membership.yOf s.x
 
-/-- `root`: from the leaf `H(x ‖ 0x22^32)` up the `32` levels. -/
+/-- `root`: from the leaf `h40("membership-leaf", x)` up the `32` levels. -/
 def Secret.root (s : Secret) : List UInt8 :=
-  (List.range depth).foldl s.up (H (s.x ++ List.replicate 32 leafPad))
+  (List.range depth).foldl s.up (Spec.Membership.leafOf s.x)
 
 end Membership.F0.PcsCircuit
 

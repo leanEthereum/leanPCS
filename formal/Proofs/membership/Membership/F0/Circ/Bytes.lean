@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.F0.Circ.Keccak256Spec
+public import Membership.F0.Circ.Shake320Spec
 import Base.Evm.Words
 
 @[expose] public section
@@ -9,10 +9,10 @@ import Base.Evm.Words
 /-!
 # Bytes as bits, and the statement bit by bit
 
-`bitOf bytes q` is bit `q % 8` of byte `q / 8`. `pair_bits`: the bits of `H(A ‖ B)` for two 32-byte
-strings are `KeccakBits.hash` of the concatenated bits (`keccak256_bits`); `foldl_bytes_testBit`: bit `j` of a
-big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's input
-bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
+`bitOf bytes q` is bit `q % 8` of byte `q / 8`. `h40_bits`: the bits of `h40(tag, data)` for a message of at most
+`103` bytes are `ShakeBits.hash` of the bits of `tag32 tag ‖ data` (`shake320_bits`); `foldl_bytes_testBit`: bit `j`
+of a big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's
+input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
 
 namespace Membership.F0.PcsCircuit
@@ -57,59 +57,73 @@ theorem byteOfBits_testBit (f : Nat → Bool) (t : Nat) (ht : t < 8) :
   rw [UInt8.toNat_ofNat_of_lt' (by simpa [UInt8.size] using hlt), bitsToNat_testBit]
   simp [ht]
 
-/-- The `32` bytes whose bits are `f 0, f 1, …, f 255`, byte order, low bit first. -/
-def bytesOfBits (f : Nat → Bool) : List UInt8 :=
-  (List.range 32).map fun p => byteOfBits fun t => f (8 * p + t)
+/-- The `n` bytes whose bits are `f 0, f 1, …, f (8n − 1)`, byte order, low bit first. -/
+def bytesOfBits (n : Nat) (f : Nat → Bool) : List UInt8 :=
+  (List.range n).map fun p => byteOfBits fun t => f (8 * p + t)
 
-/-- `bytesOfBits f` has `32` bytes. -/
-theorem bytesOfBits_length (f : Nat → Bool) : (bytesOfBits f).length = 32 := by simp [bytesOfBits]
+/-- `bytesOfBits n f` has `n` bytes. -/
+theorem bytesOfBits_length (n : Nat) (f : Nat → Bool) : (bytesOfBits n f).length = n := by simp [bytesOfBits]
 
-/-- Bit `k < 256` of `bytesOfBits f` is `f k`. -/
-theorem bitOf_bytesOfBits (f : Nat → Bool) (k : Nat) (hk : k < 256) : bitOf (bytesOfBits f) k = f k := by
+/-- Bit `k < 8n` of `bytesOfBits n f` is `f k`. -/
+theorem bitOf_bytesOfBits (n : Nat) (f : Nat → Bool) (k : Nat) (hk : k < 8 * n) :
+    bitOf (bytesOfBits n f) k = f k := by
   simp only [bitOf, bytesOfBits, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range
-    (show k / 8 < 32 by omega), Option.map_some, Option.getD_some]
+    (show k / 8 < n by omega), Option.map_some, Option.getD_some]
   rw [byteOfBits_testBit _ _ (Nat.mod_lt _ (by decide))]
   congr 1; omega
 
-/-- The secret whose input bits are `bits`: `x`, then each level's `256` sibling
-bits and its direction bit. -/
+/-- The bits a level takes: the sibling's `320`, then the direction. -/
+def levelBits : Nat := 321
+
+/-- The secret whose input bits are `bits`: `x`'s `256`, then each level's `320` sibling bits and its direction
+bit. -/
 def secretOfBits (bits : Nat → Bool) : Secret where
-  x := bytesOfBits bits
-  siblings := (List.range depth).map fun i => bytesOfBits fun j => bits (256 + 257 * i + j)
-  directions := bitsToNat ((List.range depth).map fun i => bits (256 + 257 * i + 256))
+  x := bytesOfBits 32 bits
+  siblings := (List.range depth).map fun i => bytesOfBits 40 fun j => bits (256 + 321 * i + j)
+  directions := bitsToNat ((List.range depth).map fun i => bits (256 + 321 * i + 320))
 
-/-! ## Hashes of pairs -/
+/-! ## Hashes of tagged messages -/
 
-theorem bitOf_append (A B : List UInt8) (hA : A.length = 32) (p : Nat) (hp : p < 512) :
-    bitOf (A ++ B) p = if p < 256 then bitOf A p else bitOf B (p - 256) := by
-  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_append, hA]
-  by_cases h : p < 256
-  · have : p / 8 < 32 := by omega
+theorem bitOf_append (A B : List UInt8) (p : Nat) :
+    bitOf (A ++ B) p = if p < 8 * A.length then bitOf A p else bitOf B (p - 8 * A.length) := by
+  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_append]
+  by_cases h : p < 8 * A.length
+  · have : p / 8 < A.length := by omega
     simp [h, this]
-  · have : ¬ p / 8 < 32 := by omega
+  · have : ¬ p / 8 < A.length := by omega
     simp only [h, this, ite_false]
-    rw [show p / 8 - 32 = (p - 256) / 8 by omega, show p % 8 = (p - 256) % 8 by omega]
+    rw [show p / 8 - A.length = (p - 8 * A.length) / 8 by omega, show p % 8 = (p - 8 * A.length) % 8 by omega]
 
-/-- `KeccakBits.hash` depends only on the first `512` message bits. -/
-theorem hash_congr {m m' : Nat → Bool} (h : ∀ p < 512, m p = m' p) (k : Nat) (hk : k < 256) :
-    KeccakBits.hash m k = KeccakBits.hash m' k := by
-  have hI : BitsEq (KeccakBits.init m) (KeccakBits.init m') := by
+/-- `ShakeBits.hash L` depends only on the first `8 L` message bits. -/
+theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' p) (k : Nat) (hk : k < 320) :
+    ShakeBits.hash L m k = ShakeBits.hash L m' k := by
+  have hI : BitsEq (ShakeBits.init L m) (ShakeBits.init L m') := by
     intro i hi z hz
-    simp only [KeccakBits.init]
+    simp only [ShakeBits.init]
     split
     · exact h _ (by assumption)
     · rfl
   exact foldl_round_congr _ hI _ (by omega) _ (mod64_lt k)
 
-/-- The bits of `H(A ‖ B)`, for two 32-byte strings. -/
-theorem pair_bits (A B : List UInt8) (hA : A.length = 32) (hB : B.length = 32) (m : Nat → Bool)
-    (hm : ∀ p < 512, m p = if p < 256 then bitOf A p else bitOf B (p - 256)) (k : Nat) (hk : k < 256) :
-    KeccakBits.hash m k = bitOf (H (A ++ B)) k := by
-  rw [keccak256_bits _ (by simp [hA, hB]) k hk]
-  exact hash_congr (fun p hp => by rw [hm p hp, bitOf_append A B hA p hp]) k hk
+/-- `tag32 tag` has `32` bytes. -/
+theorem tag32_length (tag : List UInt8) : (Spec.Frame.tag32 tag).length = 32 := by
+  simp only [Spec.Frame.tag32, Spec.Frame.tagBytes, List.length_append, List.length_take, List.length_replicate]
+  omega
 
-/-- `H` returns `32` bytes. -/
-theorem H_length (data : List UInt8) : (H data).length = 32 := LeanPcs.Protocol.KeccakHash.digestBytes_length _
+/-- **The bits of `h40(tag, data)`**, for a message `tag32 tag ‖ data` of one block: `ShakeBits.hash` of the bits of
+the tag, then of the data. -/
+theorem h40_bits (tag data : List UInt8) (hd : data.length ≤ 103) (m : Nat → Bool)
+    (hm : ∀ p < 8 * (32 + data.length), m p =
+      if p < 256 then bitOf (Spec.Frame.tag32 tag) p else bitOf data (p - 256)) (k : Nat) (hk : k < 320) :
+    ShakeBits.hash (32 + data.length) m k = bitOf (Spec.Frame.h40 tag data) k := by
+  have hl : (Spec.Frame.tag32 tag ++ data).length = 32 + data.length := by
+    rw [List.length_append, tag32_length]
+  rw [h40_eq_S320, shake320_bits _ (by omega) k hk, hl]
+  refine hash_congr (fun p hp => ?_) k hk
+  rw [hm p hp, bitOf_append, tag32_length]
+
+/-- `h40` returns `40` bytes. -/
+theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := PcsUse.length_h40 _ _
 
 /-! ## The public words -/
 

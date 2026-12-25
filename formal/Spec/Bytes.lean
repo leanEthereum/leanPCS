@@ -77,6 +77,10 @@ def wordOfBytes (bytes : Bytes) : Spec.Field.K := Spec.Field.K.ofBits (beNat byt
 def wordsOf32 (bytes : Bytes) : List Spec.Field.K :=
   (List.range 4).map fun k ↦ wordOfBytes ((bytes.drop (8 * k)).take 8)
 
+/-- The first `count` `K`-words of bytes, eight bytes each, big-endian. -/
+def wordsOf (count : Nat) (bytes : Bytes) : List Spec.Field.K :=
+  (List.range count).map fun k ↦ wordOfBytes ((bytes.drop (8 * k)).take 8)
+
 end Spec
 
 end

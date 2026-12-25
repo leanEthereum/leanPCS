@@ -152,16 +152,16 @@ def round (a : State) (rc : UInt64) : BuildM State := do
 /-- `Builder::keccak_f`: Keccak-f[1600], the `24` rounds of leanerVM's `keccakRC`. -/
 def keccakF (a : State) : BuildM State := keccakRC.foldlM round a
 
-/-- `Builder::keccak256_64`: Keccak-256 of a 64-byte block, its `512` bits in byte order and low bit first;
-Keccak's padding of a 64-byte message in one block; the digest's `256` bits likewise. -/
-def keccak256Block (message : Array Src) : BuildM (Array Src) := do
+/-- `Builder::shake320`: SHAKE256-320 of a message of one block (`L ≤ 135` bytes), its `8 L` bits in byte order
+and low bit first; SHAKE256's padding (bits `8L … 8L + 4` and `1087` one); the digest's `320` bits likewise. -/
+def shake320Block (message : Array Src) : BuildM (Array Src) := do
   let state : State := ((List.range 1600).map fun k =>
-    if k < 512 then message.getD k .zero
-    else if k = 64 * 8 then .one
+    if k < message.size then message.getD k .zero
+    else if k < message.size + 5 then .one
     else if k = 64 * 16 + 63 then .one
     else .zero).toArray
   let out ← keccakF state
-  pure ((List.range 256).map fun k => out.getD k .zero).toArray
+  pure ((List.range 320).map fun k => out.getD k .zero).toArray
 
 /-- `n` free bits. -/
 def freeBits (n : Nat) : BuildM (Array Src) := do
@@ -174,30 +174,31 @@ end Builder
 
 open Builder
 
-/-- `constant_block`: `32` copies of a byte, as `256` constant wires, low bit first. -/
-def constantBlock (byte : UInt8) : Array Src :=
-  ((List.range 256).map fun i => if byte.toNat.testBit (i % 8) then Src.one else Src.zero).toArray
+/-- `tag_block`: `tag32 tag` as `256` constant wires, byte order, low bit first. -/
+def tagBlock (tag : List UInt8) : Array Src :=
+  ((List.range 256).map fun i =>
+    if ((Spec.Frame.tag32 tag).getD (i / 8) 0).toNat.testBit (i % 8) then Src.one else Src.zero).toArray
 
-/-- One level of the path: the sibling's `256` bits and the direction bit as inputs, the ordered pair by a swap
+/-- One level of the path: the sibling's `320` bits and the direction bit as inputs, the ordered pair by a swap
 (`keep = ¬direction`, `left = χ(node, keep, differ) = node ⊕ (direction ∧ differ)`, `right = left ⊕ differ`,
-`differ = node ⊕ sibling`), then its hash. -/
+`differ = node ⊕ sibling`), then its hash `h40("membership-node", left ‖ right)`. -/
 def level (node : Array Src) : BuildM (Array Src) := do
-  let sibling ← freeBits 256
+  let sibling ← freeBits 320
   let direction ← input
   let keep ← notG direction
-  let lr ← (List.range 256).mapM fun i => do
+  let lr ← (List.range 320).mapM fun i => do
     let differ ← xorG (node.getD i .zero) (sibling.getD i .zero)
     let l ← chiG (node.getD i .zero) keep differ
     let r ← xorG l differ
     pure (l, r)
-  keccak256Block ((lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray)
+  shake320Block (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++ (lr.map Prod.snd).toArray)
 
-/-- The rows of `membershipT` before `finishT`: `x`, `y = H(x ‖ 0x11^32)`, the leaf `H(x ‖ 0x22^32)`, the `32`
-levels; the result is `(y, root)`. -/
+/-- The rows of `membershipT` before `finishT`: `x`, `y = h40("membership-y", x)`, the leaf
+`h40("membership-leaf", x)`, the `32` levels; the result is `(y, root)`. -/
 def membershipBuild : BuildM (Array Src × Array Src) := do
   let x ← freeBits 256
-  let y ← keccak256Block (x ++ constantBlock PcsCircuit.yPad)
-  let leaf ← keccak256Block (x ++ constantBlock PcsCircuit.leafPad)
+  let y ← shake320Block (tagBlock Spec.Membership.yTag ++ x)
+  let leaf ← shake320Block (tagBlock Spec.Membership.leafTag ++ x)
   let root ← (List.range PcsCircuit.depth).foldlM (fun node _ => level node) leaf
   pure (y, root)
 

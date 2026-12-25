@@ -4,7 +4,7 @@ public import Security.Frame
 public import Spec.Membership.Prover
 
 /-!
-# Membership v5e's security statements
+# Membership v5f's security statements
 
 In the random-permutation model (`Security/Rpm.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
@@ -61,7 +61,7 @@ def accepts (index : Spec.LeanPcs.Commitment) (attempt : Frame.Attempt) : Rpm.Co
 
 /-- **The statement a frame names**: `msg = y ‖ root`, the key the PIOP contract's address and its `piop_key`. -/
 def statementOf (claim : Spec.Frame.ResolvedClaim) : Statement :=
-  ⟨claim.msg.take 32, claim.msg.drop 32, claim.key⟩
+  ⟨claim.msg.take 24, claim.msg.drop 24, claim.key⟩
 
 /-- **The honest prover's coins**: `count` uniform words of `K` for every stream it draws. -/
 def uniformDraw (_stream : UInt64) (count : Nat) : Rpm.Comp (List K) :=
@@ -369,10 +369,10 @@ def ZeroKnowledgePre (simulator : Simulator) : Prop :=
 
 /-! ## Simulation-extractability -/
 
-/-- **A statement simulation-extractability simulates**: well-formed, with a 32-byte `y` and `root`, as the Rust's
+/-- **A statement simulation-extractability simulates**: well-formed, with a 24-byte `y` and a 40-byte `root`, as the Rust's
 types hold it (`Spec.Membership.Statement.wellFormed`; `Relation` forces both lengths). -/
 def Simulable (statement : Statement) : Prop :=
-  WellFormed statement ∧ statement.y.length = 32 ∧ statement.root.length = 32
+  WellFormed statement ∧ statement.y.length = 24 ∧ statement.root.length = 40
 
 /-- **A query of a simulation-extractability adversary**: a query of the model, or a simulated proof of a
 statement of its choice (no witness; answered `none` unless the statement is `Simulable`). -/

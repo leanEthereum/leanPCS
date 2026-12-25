@@ -204,16 +204,18 @@ def round (a : WireState) (rc : UInt64) : BuildM WireState := do
 def keccakF (a : WireState) : BuildM WireState :=
   Spec.Keccak.keccakRC.foldlM round a
 
-/-- **Keccak-256 of a 64-byte block** on wires (`keccak256_64`): the message's `512` bits (byte order, low bit
-first) in the first eight lanes, the padding of a 64-byte message (`0x01` at byte `64`, `0x80` at byte `135`), the
-digest's `256` bits likewise. -/
-def keccak256Block (message : List Src) : BuildM (List Src) := do
+/-- **SHAKE256-320 of a message of one block** on wires (`shake320`), the message of `L ≤ 135` bytes given by its
+`8 L` bits (byte order, low bit first): its bits at state bits `0 … 8L − 1` (lane `b / 64`, bit `b % 64`), SHAKE256's
+padding (`0x1F` at byte `L`: bits `8L … 8L + 4` one; `0x80` at byte `135`: bit `1087` one), one Keccak-f[1600], the
+digest its first `320` bits (lanes `0 … 4`). -/
+def shake320 (message : List Src) : BuildM (List Src) := do
   let state : WireState := Array.ofFn (n := 1600) fun i ↦
-    if i.val < 512 then message.getD i.val .zero
-    else if i.val = 64 * 8 ∨ i.val = 64 * 16 + 63 then .one
+    if i.val < message.length then message.getD i.val .zero
+    else if i.val < message.length + 5 then .one
+    else if i.val = 64 * 16 + 63 then .one
     else .zero
   let out ← keccakF state
-  return (List.range 256).map fun b ↦ out.getD b .zero
+  return (List.range 320).map fun b ↦ out.getD b .zero
 
 end Build
 
@@ -276,39 +278,43 @@ def finish (logRows : Nat) (public_ : List (List Src)) (b : Builder) : Circuit :
     else b.rows.getD r.val idle
   ⟨logRows, b.rows.size, rows, b.inputs, wiring logRows rows, (start, b.rows.size - start)⟩
 
-/-- `public_words`: the `256` wires of `y` and of `root` (bit `i` bit `i % 8` of byte `i / 8`) as the eight public
-words, a word being eight bytes, big-endian. -/
+/-- `public_words`: the message `y ‖ root` (`y` the first `192` wires of `y`'s hash, the root's `320`; bit `i` bit
+`i % 8` of byte `i / 8`) as the eight public words, a word being eight bytes, big-endian: bit `j` of word `k` is bit
+`j % 8` of the message's byte `8k + 7 − j / 8`. -/
 def publicWordWires (y root : List Src) : List (List Src) :=
   (List.range publicWords).map fun word ↦
     (List.range wordBits).map fun j ↦
-      (if word < 4 then y else root).getD (8 * (8 * (word % 4) + 7 - j / 8) + j % 8) .zero
+      let i := 8 * (8 * word + 7 - j / 8) + j % 8
+      if i < 192 then y.getD i .zero else root.getD (i - 192) .zero
 
-/-- `constant_block`: the `256` constant wires of 32 copies of `byte`. -/
-def constantBlock (byte : UInt8) : List Src :=
-  (List.range 256).map fun i ↦ if (byte >>> (i % 8).toUInt8) &&& 1 = 1 then .one else .zero
+/-- `tag_block`: the `256` constant wires of `tag32 tag` (`Spec.Frame.tag32`), byte order, low bit first. -/
+def tagBlock (tag : Bytes) : List Src :=
+  (List.range 256).map fun i ↦
+    if ((Frame.tag32 tag).getD (i / 8) 0 >>> (i % 8).toUInt8) &&& 1 = 1 then .one else .zero
 
 /-- An empty builder: the anchor rows, idle until `finish` (`Builder::new`). -/
 def Builder.new : Builder := ⟨Array.replicate publicRows idle, #[]⟩
 
-/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `y = H(x ‖ 0x11^32)` and the leaf
-`H(x ‖ 0x22^32)`; each level: the sibling's `256` input bits, the direction's, `left = node ⊕ (direction ∧ differ)`
-(one χ reading `¬direction`), `right = left ⊕ differ`, the node `H(left ‖ right)`. The wires of `y` and the root. -/
+/-- The membership statement's rows (`membership`): `x`'s `256` input bits; `h40("membership-y", x)` (`y` its
+first `192` wires) and the leaf `h40("membership-leaf", x)` (`shake320` of the tag's constant wires and `x`'s); each level: the sibling's `320`
+input bits, the direction's, `left = node ⊕ (direction ∧ differ)` (one χ reading `¬direction`), `right = left ⊕
+differ`, the node `h40("membership-node", left ‖ right)`. The wires of `y` and the root. -/
 def membershipBuilder : BuildM (List Src × List Src) := do
   let x ← (List.range 256).mapM fun _ ↦ Build.input
-  let y ← Build.keccak256Block (x ++ constantBlock yPad)
-  let mut node ← Build.keccak256Block (x ++ constantBlock leafPad)
+  let y ← Build.shake320 (tagBlock yTag ++ x)
+  let mut node ← Build.shake320 (tagBlock leafTag ++ x)
   for _ in [0:depth] do
-    let sibling ← (List.range 256).mapM fun _ ↦ Build.input
+    let sibling ← (List.range 320).mapM fun _ ↦ Build.input
     let direction ← Build.input
     let keep ← Build.not direction
     let mut left : Array Src := #[]
     let mut right : Array Src := #[]
-    for i in [0:256] do
+    for i in [0:320] do
       let differ ← Build.xor (node.getD i .zero) (sibling.getD i .zero)
       let l ← Build.chi (node.getD i .zero) keep differ
       right := right.push (← Build.xor l differ)
       left := left.push l
-    node ← Build.keccak256Block (left.toList ++ right.toList)
+    node ← Build.shake320 (tagBlock nodeTag ++ left.toList ++ right.toList)
   return (y, node)
 
 /-- **The membership circuit** on `2^logRows` rows (`membership`; deployed at `logRows = 22`). -/
@@ -316,14 +322,14 @@ def membership (logRows : Nat) : Circuit :=
   let r := (membershipBuilder.run Builder.new).run
   finish logRows (publicWordWires r.1.1 r.1.2) r.2
 
-/-- The bits of 32 bytes, a byte's low bit first. -/
-def bitsOf (bytes : Bytes) : List Bool :=
-  (List.range 256).map fun i ↦ (bytes.getD (i / 8) 0 >>> (i % 8).toUInt8) &&& 1 = 1
+/-- The bits of `count` bytes, a byte's low bit first (zeros past the end of `bytes`). -/
+def bitsOf (count : Nat) (bytes : Bytes) : List Bool :=
+  (List.range (8 * count)).map fun i ↦ (bytes.getD (i / 8) 0 >>> (i % 8).toUInt8) &&& 1 = 1
 
-/-- `membership_inputs`: the free inputs of `membership` for a witness, `x`'s bits, then each level's sibling's
-bits and its direction. -/
+/-- `membership_inputs`: the free inputs of `membership` for a witness, `x`'s `256` bits, then each level's
+sibling's `320` bits and its direction. -/
 def membershipInputs (w : Witness) : List Bool :=
-  bitsOf w.x ++ (List.range depth).flatMap fun i ↦ bitsOf (w.siblings.getD i []) ++ [w.directions.testBit i]
+  bitsOf 32 w.x ++ (List.range depth).flatMap fun i ↦ bitsOf 40 (w.siblings.getD i []) ++ [w.directions.testBit i]
 
 /-! ## Cells -/
 
