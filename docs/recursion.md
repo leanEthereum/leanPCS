@@ -75,9 +75,9 @@ filled to a power of two; a `K` constant `c ∉ {0, 1}` packed from ones by the 
 **Sponges** (`circuit/keccak.rs`): one fresh sponge a Keccak-256 call (the 32-byte state, the data and the padding in
 the first block, zeros in the capacity); later blocks XOR into the rate, a free bit at its state bit's own slot
 (`units::Bools::bit_fused`, 2 positions a bit); the digest's lanes forwarded into the next call and packed into the
-challenge (`transcript::challenge_of`; a wide one reads lanes `1 + 3k … 3 + 3k` of the same output). **Claim hashes**: `Sponge::k320` of `"leanPCS-claim"`'s word and the claim's encoding, the two
-Keccak-256 sharing every block but the last (751, 727 and 655 bytes at 128 signatures: 20 Keccak-f), into a five-limb
-port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits and a top window of 3; `E` products
+challenge (`transcript::challenge_of`; a wide one reads lanes `1 + 3k … 3 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_320` of `"leanPCS-claim"`'s word and the claim's encoding, one
+SHAKE256 sponge (padding `0x1F … 0x80`; 770, 746 and 674 bytes at 128 signatures: 17 Keccak-f), its first five lanes
+into a five-limb port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits and a top window of 3; `E` products
 and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`, `c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`,
 `c₂ = a₀b₂ + a₁b₁ + a₂b₀ + a₂b₂`), an operand that cannot end at its unit copied first; free bits (a self-loop and a
 copy: 2 positions a bit); never-hashed reads (the batch's three end values) as free cycles bound by the ports.
@@ -85,8 +85,9 @@ copy: 2 positions a bit); never-hashed reads (the batch's three end values) as f
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
-0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,025,920 positions of `2^24` (95.5%), at 400
-16,289,504 (97.1%: 487,712 to spare), at 8 14,771,872.
+0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,647,720 positions of `2^24` (93.3%), at 400
+15,910,144 (94.8%: 867,072 to spare), at 8 14,392,008; S32 6,217,504 / 6,756,032 / 6,875,072 of `2^23` at 8 / 128 /
+400.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
 
@@ -237,16 +238,16 @@ The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contrac
 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
 commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
 value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
-8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (S32), under EIP-170. Every frame
-is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (S32; standard 57,560 at 8 signatures), at 8, 128 and 400
-signatures alike.
+10,133 B at 8 signatures, 10,518 at 128 (D8t); 18,614 / 18,719 (S32), under EIP-170. D8t's frame is floor-bound: 570 B
+and 41,480 gas at 8, 128 and 400 signatures alike (standard 38,191 at 8). S32's is not: 834 B (floor 58,376) and
+59,805 gas at 8 signatures, 60,030 at 128 (the statement's SHAKE256 on `KECCAKF1600`).
 
-**Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (97.1% in D8t); past it the
+**Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.8% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).
 
 ## 9. Tests
 
-- `lib`: the sponge in both widths (Keccak-256 at every length, wide-draw lanes, `K320` at every length, rows a
+- `lib`: the sponge in both widths (Keccak-256 at every length, wide-draw lanes, SHAKE256-320 at every length, rows a
   permutation), indicators, `Q`'s slots, `mul_x`.
 - `tests/circuit.rs` (real π1-rec4 proofs, D8t): `Circuit::check` holds, the public calls are the vector's
   claims, every digest and element is `eval::evaluate`'s, mutations caught, claims dropped last first at smaller

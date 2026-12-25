@@ -278,7 +278,7 @@ deployed prover's degenerate challenges on every call of the game, `17 / 2^128` 
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (5,082 B). **Input** (346 B, no selector): the resolved claim (`32, 64`,
+graph to straight-line code (6,548 B). **Input** (346 B, no selector): the resolved claim (`32, 64`,
 `piop ‖ bytes(12)`, `y`, `root`; 98 B), `W`'s and `T`'s roots (98..178), seven scalars (178..346: `W`'s and `T`'s
 answers, `X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 64`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.

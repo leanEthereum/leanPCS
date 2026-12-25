@@ -53,7 +53,8 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 the rest at 4 tokens a byte whatever its value: a proof is elided from the signature hash) at 4 gas a token, plus the
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
-costs are left out. Every deployed frame is floor-bound: its bytes set the price. The figures: `AGENTS.md`,
+costs are left out. Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
+Fast-Prover/High-Gas's pays its standard gas, its statement's SHAKE256 on `KECCAKF1600` past the floor. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame
