@@ -20,9 +20,10 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words after its
   header word (`"leanPCS-claim" ‖ 0x01 ‖ n`, then root, answer, point, value; a 40-byte root as two words, its first
   32 bytes and a word whose top 8 bytes are its last 8), hashed by the SHAKE256 sponge on EIP-8563's `KECCAKF1600`
-  (`evm_link::sponge`: padded in place, absorbed into one 200-byte state, no capacity byte written) and its 40 bytes
-  copied into its slot of the hash list (after `given` hashes copied from calldata: π1's claims, hashed in π2's
-  circuit), the list hashed after `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
+  (`evm_link::sponge::Sponge`: the tag a constant, the packed claim read from memory into one 200-byte state placed at
+  the claim's slot of the hash list, so its first 40 bytes are the hash; the padding a constant, no capacity byte
+  written), after `given` hashes copied from calldata (π1's claims, hashed in π2's circuit); the list hashed after
+  `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
   six claims, `n` from 1 to 32, given hashes first or alone); `pcs_claim/tests/eip_vectors.rs` reproduces every
   vector of the draft's Test Cases.
 
