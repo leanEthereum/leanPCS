@@ -16,8 +16,6 @@ The traced experiment (`experimentT`) is the setup's record, the adversary's rec
 (`experimentT_eq`, the shape of `PcsUse.recordedSeq`). Its events that need an accepted frame are no likelier than
 in the **capped experiment** (`experimentC`, `Pr_capped`), which verifies the openings only when the frame could be
 accepted: at most sixteen claims, each well-formed, so its calls are bounded (`Chals.lean`, `experimentC_cost`).
-
-* `cost_bind_always`: a sequence's calls, the second part's counted on the first part's values only.
 -/
 
 @[expose] public section
@@ -31,8 +29,6 @@ open PcsUse.Chain
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
-
-/-! ## Probabilities -/
 
 /-! ## Calls -/
 

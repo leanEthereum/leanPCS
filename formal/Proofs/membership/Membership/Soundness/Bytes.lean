@@ -5,11 +5,10 @@ public import LeanVM.Pcs.OpenPruned
 import PcsUse.Claim
 
 /-!
-# A claim's bytes decode to the claim
+# Elements' bytes decode to the elements
 
-`LeanPcs.decodeClaim` reads a claim's bytes (`LeanPcs.claimBytes`) back: at a valid shape, the bytes of a claim on a
-commitment decode to that shape, commitment and claim (`PcsUse.decodeClaim_claimBytes`). So the frame's claims, the bytes
-the PIOP contract returns, are the claims it computed, as leanPCS's verifier reads them.
+**`element_flatMap`**: the `k`-th 24-byte word of the concatenated bytes of elements of `E` decodes to the `k`-th
+element. (A claim's bytes decode to the claim by `PcsUse.decodeClaim_claimBytes`.)
 -/
 
 @[expose] public section

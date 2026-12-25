@@ -9,7 +9,7 @@ public import Membership.F0.Circ.Bytes
 /-!
 # The membershipT rows compute the statement
 
-`spec_swap`: the swap of a level (`differ = node ⊕ sibling`, `left = χ(node, ¬direction, differ)`,
+`spec_swapBit`: the swap of a level (`differ = node ⊕ sibling`, `left = χ(node, ¬direction, differ)`,
 `right = left ⊕ differ`) computes the ordered pair. `spec_level`: a level computes `H` of the ordered
 pair, its sibling and direction being `257` new inputs. `spec_levels`: `n` levels compute the path.
 `spec_membershipBuild`: the rows of `membershipT` before `finishT` compute `y = H(x ‖ 0x11^32)` and

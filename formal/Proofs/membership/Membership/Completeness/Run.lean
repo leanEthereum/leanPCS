@@ -8,10 +8,12 @@ public import PcsUse.Honest
 /-!
 # The honest run at a function
 
-At a function `g` for the permutation (`π = pure ∘ g`) and any coins `draw` in any lawful monad, the honest prover's
-proof (`proveWith`) is accepted by the frame check at `g` (`accId`, `Security.Membership.accepts` read in `Id`) unless
-the frame's first challenge `α` is degenerate (`alphaBad`): **`honest_run`**, stated with `Sats` (the result satisfies a
-predicate on every run: `Sats p x` holds when `x` is the values of a computation of `{a // p a}`).
+At a function `g` for the permutation (`π = pure ∘ g`) and any coins `draw` in any lawful monad, **`walk`**: every
+proof the honest prover makes (`proveCellsWith`) has a property that holds of the proof built from the values its run
+computes (`proofOf`), stated with `Sats` (the result satisfies a predicate on every run: `Sats p x` holds when `x` is
+the values of a computation of `{a // p a}`). Also the frame check at `g` (`accId`, `Security.Membership.accepts`
+read in `Id`), the honest frame (`frameOf`) and a first challenge `α` that is not degenerate (`GoodAlpha`):
+`Accept.lean` applies `walk` to the frame check (`honest_accepts`).
 -/
 
 @[expose] public section

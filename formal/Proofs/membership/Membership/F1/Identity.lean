@@ -14,7 +14,7 @@ public import Base.Ntt.Basis
 * **The sum by the layout** (`consistent_sum5`, `docs/membership.md` §3): if `I ≡ 0` and `D_u D_v(0) ≠ 0`, then
   `P(0) = 0`, so `B₀(0) = 0`, `h := P / y = B₀ / y + Z' B₁` with `B₀ / y` of degree `≤ n' − 2`: `Σ_{T'} h = 0`, and
   dividing by `y`, `Z' q = h D_u D_v + rest` as polynomials.
-* **The identity on `T'`** (`identityOnT'_of`): there it is `Kc5.Half`'s `IdentityOnT'` with `κ = (Z'/Z_{P'})(ũ + v)`
+* **The identity on `T'`** (`identityOnT'_of`): there it is `Half.lean`'s `IdentityOnT'` with `κ = (Z'/Z_{P'})(ũ + v)`
   and `z = Z_{R'+1} G` (`rest_eval_pos`: `D_u, D_v, S_u, S_v` at position `y_r + j` are `Dc, Sc` of the cells
   there).
 * **The errors** (`errOf_row`, `errOf_pin`): row `r`'s is `Z_{R'+1}(y_r) · gate`, `Z_{R'+1}(y_r) ≠ 0`; pin `k`'s is
@@ -157,7 +157,7 @@ theorem rest_eval_pos (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (α : E)
 
 /-! ### The sum by the layout -/
 
-/-- **The identity on `T'`**: dividing the identity by `y` gives `Kc5.Half`'s `IdentityOnT'`, `h` the quotient
+/-- **The identity on `T'`**: dividing the identity by `y` gives `Half.lean`'s `IdentityOnT'`, `h` the quotient
 `P / y`, `κ = (Z'/Z_{P'})(ũ + v)`, `z = Z_{R'+1} G`. -/
 theorem identityOnT'_of [CharP E 2] (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α : E)
     (hp : E[X])

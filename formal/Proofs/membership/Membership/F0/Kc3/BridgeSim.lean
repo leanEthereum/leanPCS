@@ -13,8 +13,8 @@ public import Mathlib.Data.List.Nodup
 /-!
 # The two builders, step by step: the simulation
 
-The statement's circuit (`Spec.Membership`, `formal/Statement/Spec.Membership/Circuit.lean`) and F0b's
-(`PcsCircuit`) transcribe the same Rust builder
+The statement's circuit (`Spec.Membership`, `formal/Spec/Membership/Circuit.lean`) and `Kc3Circuit`
+(`Defs.lean`) transcribe the same Rust builder
 (`quotient::circuit`) with two types of sources (`Spec.Membership.Src`, `Kc3Circuit.Src`, the same five
 constructors). `srcTr` reads one as the other, `rowTr` a row, `bTr` a builder (its rows read, its
 inputs kept). **`SimR p q R`**: run from any statement builder `b`, `p` and `q` (from `bTr b`) end in

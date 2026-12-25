@@ -13,7 +13,7 @@ The specification's prover (`proveCellsWith`), verifier (`reduceWith`, `verifyWi
 (`Chain.initWith`, `Chain.sampleWith`), index commitment and frame hashes (`pcsStatementWith`) are written over a
 permutation `π` (and coins `draw`) in any monad. A monad morphism `φ` commutes with each: the function over `π`,
 mapped by `φ`, is the function over `φ ∘ π` (and `φ ∘ draw`). Two uses: `φ = pure` from `Id` (a run whose permutation
-is a function), and the model's interpretation at a function (`Bridge.lean`).
+is a function), and the model's interpretation at a function (`PcsUse.Honest.bridge`).
 -/
 
 @[expose] public section

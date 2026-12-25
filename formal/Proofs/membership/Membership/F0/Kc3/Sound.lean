@@ -17,7 +17,7 @@ For values `w` of the cells of `membershipT 22` whose gates (`GatesIdx`), copies
    `y` and of the root hold the bits of `Secret.y` and `Secret.root` of the secret the input bits spell
    (`builder_facts`);
 2. the packing rows hold Horner's rule on those wires (`pack_acc`), so the anchors' pins say that the packed words,
-   the numbers the wires spell, are the statement's words (`word_bits`), bit for bit the bytes of `y` and of the root;
+   the numbers the wires spell, are the statement's words (`word_bit`), bit for bit the bytes of `y` and of the root;
 3. hence **`relation_of_sat`**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to the
    statement's `y` and root.
 -/

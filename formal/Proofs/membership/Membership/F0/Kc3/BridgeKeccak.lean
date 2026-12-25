@@ -12,9 +12,9 @@ import Base.Facts
 
 `Spec.Membership.Build.round` (one `do` block of `for` loops, filling arrays by `set!`; ρ and π by the
 forward assignment) is cut into its loops (`Q.round`, equal by definition, `round_eq`), and each
-loop is simulated by F0b's `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chi`, `sim_iota`), so
+loop is simulated by `Kc3Circuit`'s `mapM` (`sim_theta`, `sim_rhoPi`, `sim_chiA`, `sim_iotaA`), so
 `sim_round`, `sim_keccakF`, `sim_keccak256Block`: for every message, the statement's Keccak-256 on
-wires and F0b's make the same rows, in the same order, and return the same wires (read by `srcTr`).
+wires and `Kc3Circuit`'s make the same rows, in the same order, and return the same wires (read by `srcTr`).
 -/
 
 namespace Membership.F0.Kc3Bridge

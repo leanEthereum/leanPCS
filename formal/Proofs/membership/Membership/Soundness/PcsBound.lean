@@ -12,7 +12,7 @@ index's committed words is one of
   soundness experiment is a frame game (`ksExperiment_eq`, `PcsUse.frameExperiment`), so `PcsUse.frame_extracted_lt`
   at `k = 3` bounds it by `3 · extractionBound (Q + 2^40 + 2^9 + 3 · verifierCallBound)`;
 * an index whose extracted words are not its committed ones (`IndexNotExtracted`), decided before the frame check:
-  the setup and the adversary are a game with an honest commitment (`recorded_honestCommitGame`), so
+  the setup and the adversary are a game with an honest commitment (`recorded_indexGame`), so
   `PcsUse.honest_extracted` bounds it.
 
 Below `2^126` calls both fit in `3 · extractionBound (Q + 2^33) + (Q + 2^33)/2^128`.

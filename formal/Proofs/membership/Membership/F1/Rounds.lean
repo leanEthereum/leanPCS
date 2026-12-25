@@ -11,16 +11,14 @@ public import Membership.F1.Conic
 
 * **`α`** (`card_round1_le5`, `docs/membership.md` §3): if the cells of `W` fail the relation, at most
   `E1 = 2n + d + 4` values `α ∈ E` admit a consistent second message: the labels (`n`), the roots of
-  `D_u D_v(0)` (`4`), and off them `Kc5.Half`'s `card_round1_half` (`n + d`) through the sum by the layout
+  `D_u D_v(0)` (`4`), and off them `Half.lean`'s `card_round1_half` (`n + d`) through the sum by the layout
   (`consistent_sum5`) and the identity on `T'` (`identityOnT'_of`); no error and the copies give the relation
   (`sat_of_errOf`). Needs (P5z) and `Y³ ∉ K`.
 * **`s`** (`card_round2_le5`, step 2): the identity has degree `≤ 4 n'` (`natDegree_identity5_le`), so if the
   second message is not consistent, at most `D2 = 4 n'` points `s` make it vanish.
-* **`c₀, c₂₃, r`** (step 1): with the true values the copy claim is the identity at `s`
-  (`copyCheck_true`); a wrong `(X, C, Y, V)` passes the witness claim for at most `2|E|` pairs `(c₀, c₂₃)`
-  (`card_witness_le`: the rank-one points `(1 + c₂₃, c₂₃) ⊗ (1 + c₀, c₀)` span `E⁴`, and the partial values
-  determine the values), a wrong `(next_u, next_v)` the wiring claim for at most one `r` (`card_wiring_le`): at
-  most `3|E|²` triples.
+* **`t, r`** (step 1): with the true values the copy claim is the identity at `s` (`copyCheck_true`); a wrong
+  revealed triple `(X, C, V + Y)` passes the conic witness claim for at most two `t` (`card_conic_le`, `Conic.lean`),
+  a wrong `(next_u, next_v)` the wiring claim for at most one `r` (`card_wiring_le`, by `card_affine_le_one`).
 * **The states** (`card_state₂_le`, `card_state₄_le`): the first two rounds' bad challenges, `E1 ≤ 3 n + 4`
   (`E1_le`).
 -/
@@ -274,7 +272,7 @@ theorem card_round2_le5 [Fintype E] (I : Index P) (stmt : Params.Stmt K) (g : Ms
     _ ≤ (identity5 Y3 I stmt g.1 R.1 α).natDegree := card_roots' _
     _ ≤ D2 P := natDegree_identity5_le Y3 I stmt g R α
 
-/-! ### The third challenge: the witness and wiring claims' binding -/
+/-! ### The third challenge: the copy claim at the true values, the wiring claim's binding -/
 
 /-- With the true triple, the copy claim is the identity at `s`. -/
 theorem copyCheck_true (I : Index P) (stmt : Params.Stmt K) (g : WMsg K) (R : TMsg E) (α s : E) :
