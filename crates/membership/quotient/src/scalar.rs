@@ -53,7 +53,7 @@ impl Scalar for F192 {
 
 /// Where the verifier reads the statement and the proof, and draws its challenges.
 pub trait Channel<S> {
-    /// The statement's eight `K`-words ([`Statement::words`]): `y`'s four, then `root`'s.
+    /// The statement's five `K`-words ([`Statement::words`]): the message's.
     fn statement(&mut self) -> [S; PUBLIC_WORDS];
     /// A commitment's root, as the two scalars it rides the proof as.
     fn next_root(&mut self) -> Result<[S; 2], TranscriptError>;

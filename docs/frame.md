@@ -78,7 +78,10 @@ of one use is an input of the other. `h40` is leanPCS's tree hash too: a stateme
 statement as its digest. This is harmless: a commitment's root is a parent's digest (80 bytes of input), and no
 statement or claim input is 80 bytes (`32 + 40k`, `32 + 90 + 24n`). Likewise a PIOP author keeping a SHAKE256
 Fiat–Shamir chain (π1's, π2's, membership's) must make every step absorb data of a length no leanPCS hash input has
-(here no step absorbs exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`). So
+(here no step absorbs exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`).
+Membership's statement hashes (`y`, its leaves, nodes and `msg`, [`membership.md`](membership.md) §1) are `h40`s of
+64 and 112 bytes, lengths some chain steps have too: their tags keep them apart (a step's state would have to begin
+with a `tag32`). So
 off that event (**160.0 bits**, the worst case over every number of calls `T`
 as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's
 knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
@@ -90,7 +93,7 @@ three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_
 ([`recursion.md`](recursion.md) §7).
 
 **Binding the claim.** The label absorbs `k, m, key, msg` before any challenge, so a transcript is tied to its
-statement and its contract; the entry pins the lengths (`k = 52, m = 44` has membership's total length and reverts)
+statement and its contract; the entry pins the lengths (`k = 52, m = 20` has membership's total length and reverts)
 and an empty `piop_key`. The key is absorbed, not compared with `ADDRESS`: another address with the same code is
 another `piop_id`.
 
@@ -98,9 +101,16 @@ another `piop_id`.
 
 - Test `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim (the draft's first Security
   Consideration).
-- **The frame binds no transaction.** `msg` is explicit and never substituted: membership's is `y ‖ root`, π2's is
-  π1's public input. Anyone can copy a pending frame into another transaction; what a consumer authorizes must be in
-  `msg` (its own `y`, or an echo-PIOP).
+- **The frame binds no transaction.** `msg` is explicit and never substituted: membership's is
+  `h40("membership-msg", y ‖ root)`, π2's is π1's public input. Anyone can copy a pending frame into another
+  transaction; what a consumer authorizes must be in `msg` (its own `y`, or an echo-PIOP).
+- **A membership consumer** holds the tree's `root` (in its storage), reads `y` from its own calldata, recomputes
+  `msg = h40("membership-msg", y ‖ root)` (one `KECCAKF1600`: the tag's word, `y`, `root`, 112 bytes) and tests
+  `HASCLAIM(LEANPCS_VERIFIER, …)` on the claim `32 ‖ 40 ‖ key ‖ msg`, `key` the membership contract's address and
+  12 zero bytes. A frame for
+  another `y` or `root` has another `msg` except for a SHAKE256-320 collision. The test EVM's consumer
+  (`crates/membership/evm`'s `a_consumer_recomputes_the_message`) does exactly this, `HASCLAIM` aside (not
+  modelled), and recomputes the message of the real frame `LEANPCS_VERIFIER` accepts.
 - The result does not depend on the gas: with enough it returns the statement, with one gas less it halts
   (`the_frame_proves_the_statement`).
 

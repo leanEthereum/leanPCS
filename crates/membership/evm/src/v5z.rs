@@ -18,24 +18,23 @@
 //!
 //! # The proof frame
 //!
-//! `data = claim || statement (40) || transcript`, [`frame`]: `claim = 32 || 64 || piop || y || root` (the key the
-//! contract's address, no `piop_key`; the message the membership statement), `statement` the claims' `pcs_statement`,
-//! the transcript [`TRANSCRIPT_LEN`] (248) bytes. The contract's input is the claim then the transcript,
-//! [`INPUT_LEN`] (346) bytes:
+//! `data = claim || statement (40) || transcript`, [`frame`]: `claim = 32 || 40 || piop || msg` (the key the
+//! contract's address, no `piop_key`; the message the membership statement, `h40("membership-msg", y || root)`),
+//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes. The contract's input is the claim then the transcript,
+//! [`INPUT_LEN`] (322) bytes:
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|
-//! | `0..2`     | `32, 64`: the key's and the message's lengths                                                 |
+//! | `0..2`     | `32, 40`: the key's and the message's lengths                                                 |
 //! | `2..34`    | `piop`, the key: the contract's address, then 12 zero bytes (an empty `piop_key`)             |
-//! | `34..58`   | `y` (24 bytes)                                                                                |
-//! | `58..98`   | `root` (40 bytes)                                                                             |
-//! | `98..178`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
-//! | `178..346` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
+//! | `34..74`   | `msg`, 40 bytes                                                                               |
+//! | `74..154`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
+//! | `154..322` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
 //!
 //! The transcript's label absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5f`, the
 //! circuit's commitment, the claim) before any challenge. The contract reverts on input of another length, on value,
-//! on a claim's lengths other than `32, 64`, and on a proof the verifier rejects; otherwise it returns the statement,
-//! 40 bytes. A contract trusting the proof tests `HASCLAIM(LEANPCS_VERIFIER, p, 98)` on the claim, never the PIOP
+//! on a claim's lengths other than `32, 40`, and on a proof the verifier rejects; otherwise it returns the statement,
+//! 40 bytes. A contract trusting the proof tests `HASCLAIM(LEANPCS_VERIFIER, p, 74)` on the claim, never the PIOP
 //! contract's.
 //!
 //! **Deployment**: the creation code ([`init_code`]), no argument; one contract a circuit commitment.
@@ -45,7 +44,7 @@ use pcs_claim::lean_pcs::PcsClaim;
 use pcs_claim::{element_bytes, element_of};
 use primitives::field::F192;
 use quotient::opening::{Claim, Commitment};
-use quotient::statement::{MSG_AT, MSG_BYTES, Statement, Y_BYTES};
+use quotient::statement::{MSG_AT, MSG_BYTES, Statement};
 use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
 use quotient::v5z::verifier::{Claims, Commitments, Reduced, reduce, stream};
 use quotient::v5z::{NAME, table_vars};
@@ -223,11 +222,11 @@ pub fn input(statement: &Statement, proof: &Proof) -> Result<Vec<u8>, Transcript
 }
 
 /// The leanPCS proof frame's `data` of a statement and its proof, its statement `pcs` (the claims' `pcs_statement`):
-/// `32 || 64 || piop || y || root || pcs || transcript`.
+/// `32 || 40 || piop || msg || pcs || transcript`.
 pub fn frame(statement: &Statement, proof: &Proof, pcs: &[u8; 40]) -> Result<Vec<u8>, TranscriptError> {
     Ok(evm_link::frame::proof_frame(
         &statement.piop,
-        &statement.msg(),
+        &statement.msg,
         pcs,
         &transcript(proof)?,
     ))
@@ -247,8 +246,7 @@ pub fn parse(input: &[u8]) -> (Statement, Proof) {
     stream.extend((2..INPUTS).map(scalar));
     let statement = Statement {
         piop: input[2..MSG_AT].try_into().unwrap(),
-        y: input[MSG_AT..MSG_AT + Y_BYTES].try_into().unwrap(),
-        root: input[MSG_AT + Y_BYTES..MSG_AT + MSG_BYTES].try_into().unwrap(),
+        msg: input[MSG_AT..MSG_AT + MSG_BYTES].try_into().unwrap(),
     };
     (statement, Proof { stream })
 }
