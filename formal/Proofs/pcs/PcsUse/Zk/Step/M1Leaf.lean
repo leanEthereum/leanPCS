@@ -8,7 +8,8 @@ public import LeanVM.Pcs.Zk.Step.M1Leaf
 # A leaf that is not opened is hidden
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Leaf.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 Given that the honest table's strategy reaches a move after a history that is not bad
 (`LeafBad`), or follows it to its end, bytes that the history does not send for the tree of

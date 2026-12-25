@@ -8,7 +8,8 @@ public import LeanVM.Pcs.Zk.Step.MerkleDefs
 # The Merkle-lazy step: its bad events and its parts
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleDefs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `rom_close_lazy_of`: the Merkle-lazy step `RomCloseLazy` from three parts, each a statement here.
 

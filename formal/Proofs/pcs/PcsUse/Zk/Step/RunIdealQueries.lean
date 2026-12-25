@@ -9,7 +9,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealQueries
 # The number of opened positions of level `0`
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealQueries.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The verifier's sampling of the query positions asks for a count of them and returns that many at
 most, on any challenges. With `first.whir.queries + 3 ≤ 2^9` at an admitted layout, the ideal law

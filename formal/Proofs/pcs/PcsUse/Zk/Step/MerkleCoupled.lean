@@ -9,7 +9,8 @@ public import LeanVM.Pcs.Zk.Step.MerkleCoupled
 # The real and the Merkle-lazy game, coupled a step at a time
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleCoupled.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `Coupled e X Y pre post`: from caches that satisfy `pre`, the real run of `X` and the logged run
 of `Y` are coupled so that the simulator's states are the same and `post` holds of the values and

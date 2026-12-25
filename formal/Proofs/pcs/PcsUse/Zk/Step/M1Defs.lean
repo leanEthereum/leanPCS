@@ -8,7 +8,8 @@ public import LeanVM.Pcs.Zk.Step.M1Defs
 # The bad event `M1`: its guesses, its bad histories and its error terms
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Defs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 In the run of the game's strategy over `quietBase` the masks are a secret, and a query of `H` is
 a guess of the bytes of a leaf. This module states what the bound on `M1` is made of.

@@ -11,7 +11,8 @@ public import LeanVM.Pcs.Zk.Step.MerkleRel
 # The real and the logged random-oracle run, a step of the oracles at a time
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleRel.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`) couples two runs of the
 two random oracles `H` and `F`: the real run (`runS`, the oracles lazily sampled) and the logged

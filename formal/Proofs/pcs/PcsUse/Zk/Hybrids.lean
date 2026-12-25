@@ -12,7 +12,8 @@ public import LeanVM.Pcs.Zk.Invisible
 # The hybrids of leanPCS's zero knowledge
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Hybrids.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
 and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.

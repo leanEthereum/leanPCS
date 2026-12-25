@@ -18,7 +18,8 @@ public import LeanVM.Pcs.Zk.Step.Strategy
 # The Merkle-lazy game as a strategy with a secret
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Strategy.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 After the environment's choice, the Merkle-lazy game reads the masks only through the table the
 prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose

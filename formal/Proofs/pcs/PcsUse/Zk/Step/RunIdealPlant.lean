@@ -7,7 +7,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealPlant
 # The run against the ideal opening: a planted tree
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealPlant.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `plant_step_proved`: the step S1 of `RunIdealSteps.lean`. From states of size `N` with the
 invariant of the simulator, an event computed after `plant` is at most as likely as an event

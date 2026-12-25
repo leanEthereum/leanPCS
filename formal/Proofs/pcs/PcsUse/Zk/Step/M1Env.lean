@@ -7,7 +7,8 @@ public import LeanVM.Pcs.Zk.Step.M1Env
 # What the environment over `quietBase` writes in the log
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Env.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The facts on the environment of the game's moves that the bound on `M1` reads, each on the
 support of one move.

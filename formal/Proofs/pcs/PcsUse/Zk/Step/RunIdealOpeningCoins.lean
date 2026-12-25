@@ -24,7 +24,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealOpeningCoins
 # The ideal driver's challenges of level `0`
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealOpeningCoins.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `idealDriver_coins_le_proved`, step S5c of the opening from a fresh start
 (`RunIdealOpening.lean`): in the ideal driver's run of the script of an

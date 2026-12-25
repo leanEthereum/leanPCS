@@ -9,7 +9,8 @@ public import LeanVM.Pcs.Zk.Step.M1Le
 # The bad event `M1` is rare
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Le.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
 `m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most

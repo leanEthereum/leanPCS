@@ -8,7 +8,8 @@ public import LeanVM.Pcs.Zk.Step.M1Quiet
 # The logged random oracles without the record of the planted leaves
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Quiet.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `loggedBase` appends the leaves of each planted tree to its log, and they depend on the masks.
 `quietBase` is `loggedBase` whose record of a planted tree does nothing, so the factorization of

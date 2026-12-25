@@ -7,7 +7,8 @@ public import LeanVM.Pcs.Zk.Step.FreshRoot
 # The root of a planted tree is a fresh answer of `H`
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/FreshRoot.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 A planted tree (`plantLevels`) draws uniform leaf digests and hashes the nodes above them through
 the random oracle `H`. Its root is a fresh uniform answer of `H`, written last in the cache,

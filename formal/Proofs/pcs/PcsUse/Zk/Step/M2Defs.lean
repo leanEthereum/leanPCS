@@ -7,7 +7,8 @@ public import PcsUse.Zk.Hybrids
 # The leaves the commitments plant
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M2Defs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The Merkle-lazy commitment on the honest table plants, for each masks it tries, the tree of the
 rows of level `0` of the table of the data and these masks. `plantedLeaves` is the bytes of these

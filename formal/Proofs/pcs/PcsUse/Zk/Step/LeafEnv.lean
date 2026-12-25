@@ -9,7 +9,8 @@ public import PcsUse.Zk.Step.M1Plain
 # The histories of an environment whose point hides the data
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafEnv.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 An environment's choice is turned into one whose point always hides the data (`hidingChoice`):
 the point it chooses, or a fixed point that hides the data. In the environment of such a choice,

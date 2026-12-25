@@ -11,7 +11,8 @@ public import LeanVM.Pcs.Zk.Step.RunIdealDriver
 # The driver against the ideal driver
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealDriver.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `driverLeIdeal`: the comparison of the two drivers on any script (`DriverLeIdeal` of
 `RunIdealOpening.lean`), for a driver whose sponge holds at most `rateScalars` waiting scalars.

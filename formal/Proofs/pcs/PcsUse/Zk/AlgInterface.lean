@@ -7,7 +7,8 @@ public import LeanVM.Pcs.Zk.AlgInterface
 # What the zero-knowledge proof takes from the algebra of the layout
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/AlgInterface.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
 which `LeanVM/Pcs/Zk/Alg/` proves for leanPCS's own. This module states them on the

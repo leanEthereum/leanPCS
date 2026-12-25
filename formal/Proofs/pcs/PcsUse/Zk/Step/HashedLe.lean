@@ -8,7 +8,8 @@ public import LeanVM.Pcs.Zk.Step.HashedLe
 # The queries of `H` of the logged Merkle-lazy world
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/HashedLe.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `hashed_le_proved`: the logged world makes at most `Q + 2^82` queries of `H`.
 
