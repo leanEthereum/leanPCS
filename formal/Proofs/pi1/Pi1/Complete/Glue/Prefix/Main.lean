@@ -143,7 +143,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
   have hc1 : s.c1.words.toArray = c1Of s.trace := by rw [commit_words s.hc1]; rfl
   have hf : s.f.words.toArray = setupOf s.trace deployment.program := by
     rw [commit_words s.hf]; exact setupWords_toArray hlm.symm hlb.symm
-  unfold Stages.out honestOut Stages.rels honestRels honestRelations relationsWith digitsAt outE
+  unfold Stages.out honestOut Stages.rels honestRels honestRelations relationsWith digitsAt outE Pi1.Hazard.outRelsE
   simp only [hc1, hf, hcounts, hpi, busSquares_four, list_getElem!_eq_getD, hkey.heights, hkey.heap, hkey.constraintVars,
     hkey.mainRelsE, hkey.heapRelationsE]
   simp only [CombinedOut.mk.injEq, Array.size_push, List.length_append, Array.toList_push, List.length_singleton,

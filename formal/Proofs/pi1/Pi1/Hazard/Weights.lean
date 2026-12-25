@@ -23,8 +23,8 @@ Route: `weightAtE` is the sum of its terms' contributions (`Pi1.Ids.weightAtE_eq
 `ρ`-combination of the relations' terms at their merged points (`combineEqT`, `Pi1.Ids.combineEq`). A non-slot term's
 contribution reads its point only up to its column's variables (`rowVal_take`), where both merged points agree with the
 term's (each extends it: by tag, hence by value when tags determine values, `TagsDetermine`). A slot term reads its
-point `y(t)` whole; off `Z_bad`'s roots no point of a `C1` relation strictly extends `y(t)` (`eq_y_of_prefix`), so both
-merged points are `y(t)`.
+point `y(t)` whole; off `Z_bad`'s roots no point of a `C1` relation strictly extends `y(t)`
+(`Pi1.Ids.eq_y_of_prefix`), so both merged points are `y(t)`.
 -/
 
 @[expose] public section
@@ -109,41 +109,6 @@ theorem rowVal_take (r rm pt : List E) (len tw : ℕ) : rowVal r rm pt len tw = 
 theorem rowVal_congr {r rm p q : List E} {len tw : ℕ} (h : p.take len = q.take len) :
     rowVal r rm p len tw = rowVal r rm q len tw := by
   rw [rowVal_take r rm p, h, ← rowVal_take]
-
-/-! ## `y(t)` is extended by no point off `Z_bad`'s roots -/
-
-/-- **Off `Z_bad`'s roots, no point of a `C1` relation strictly extends `y(t)`**: the digits start with `t`, Flock's
-point with `p_0`, and `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)`. -/
-theorem eq_y_of_prefix {shape : Shape} {t : E} {fp q : List E} (hκ : 1 ≤ kappa shape)
-    (hz : (zBad shape (fp.getD 0 0)).eval t ≠ 0)
-    (hq : (∃ k, q = (digitsAt shape t).take k) ∨ q = yOf shape t ∨ q = fp) (hpre : yOf shape t <+: q) :
-    q = yOf shape t := by
-  have hyl : 1 ≤ (yOf shape t).length := by rw [yOf_length]; exact hκ
-  have hy0 : (yOf shape t).getD 0 0 = q.getD 0 0 := by
-    have := congrArg (fun l ↦ l.getD 0 0) (List.prefix_iff_eq_take.mp hpre)
-    rw [take_getD _ hyl] at this
-    exact this
-  have hzt : (zBad shape (fp.getD 0 0)).eval t =
-      ((yOf shape t).getD 0 0 + t) * ((yOf shape t).getD 0 0 + fp.getD 0 0) := by
-    rw [yOf_getD shape t hκ]
-    simp [zBad]
-  rcases hq with ⟨k, rfl⟩ | h | rfl
-  · exfalso
-    have hk1 : 1 ≤ k := by
-      by_contra h0
-      have : k = 0 := by omega
-      subst this
-      have h1 := hpre.length_le
-      rw [List.length_take] at h1
-      omega
-    rw [take_getD _ hk1, digitsAt_getD _ _ (by unfold digitCount; omega), eval_digitP] at hy0
-    simp only [Function.iterate_zero, id] at hy0
-    rw [hy0, CharTwo.add_self_eq_zero, zero_mul] at hzt
-    exact hz hzt
-  · exact h
-  · exfalso
-    rw [hy0, CharTwo.add_self_eq_zero, mul_zero] at hzt
-    exact hz hzt
 
 /-- **A term's merged point (by value) is a term's point.** -/
 theorem mergedPoint_back (ms : List (Relation E)) {r : Relation E} (hr : r ∈ ms) {t : Term E} (ht : t ∈ r.terms) :

@@ -2,6 +2,7 @@
 module
 
 public import Spec.Pi1.Verifier
+public import Spec.Pi1.Prover.Claims
 
 /-!
 # The verifier, split before its merges
@@ -9,7 +10,8 @@ public import Spec.Pi1.Verifier
 `Spec.Pi1.reduce` compares two scalars only in `combine` (`samePoint`), at its end. **`reduceRels`** is `reduce`'s code
 before its `combine`, line for line (the same channel operations in the same order), and returns what the rest reads,
 and `t` and Flock's point; **`tailOf`** is the rest: one combined claim a commitment, then the batch.
-**`reduce_eq_rels`**: in every lawful monad and for every scalar, `reduce` is `reduceRels` followed by `tailOf`.
+**`reduce_eq_rels`**: in every lawful monad and for every scalar, `reduce` is `reduceRels` followed by `tailOf`;
+**`reduceCombined_eq_rels`**: `Spec.Pi1.Prover.reduceCombined` is `reduceRels` followed by the merges.
 -/
 
 @[expose] public section
@@ -158,6 +160,16 @@ theorem reduce_eq_rels (shape : Shape) (publicWords : List S) :
   cases hv : shape.validate <;>
     simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind] <;> rfl
 
+/-- **`reduceCombined` is `reduceRels`, then the merges.** -/
+theorem reduceCombined_eq_rels (shape : Shape) (publicWords : List S) :
+    (Prover.reduceCombined shape publicWords : M (Prover.CombinedOut S)) =
+      (reduceRels shape publicWords : M (RelsOut S)) >>= fun out ↦ (do
+        let combined ← combineAll out.relations.toList out.rho
+        pure ⟨out.roots, out.oods, out.relations.size, combined, out.layouts, out.ringMap, out.lambda⟩) := by
+  unfold Prover.reduceCombined reduceRels combineAll
+  cases hv : shape.validate <;>
+    simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind] <;> rfl
+
 end Generic
 
 end Pi1.Hazard
@@ -166,3 +178,6 @@ end
 
 /-- info: 'Pi1.Hazard.reduce_eq_rels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Hazard.reduce_eq_rels
+
+/-- info: 'Pi1.Hazard.reduceCombined_eq_rels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Hazard.reduceCombined_eq_rels

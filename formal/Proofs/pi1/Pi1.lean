@@ -3,8 +3,6 @@ module
 public import Pi1.Sound.Holds
 public import Pi1.Complete.Final
 public import Pi1.Hazard.Defs
-public import Pi1.Hazard.Nf
-public import Pi1.Hazard.NfProof
 public import Pi1.Hazard.Safe
 public import Pi1.Hazard.Game
 public import Pi1.Hazard.Bound

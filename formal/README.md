@@ -442,7 +442,7 @@ whose only scalar comparisons are `combine`'s merges of points, by node on the r
 | Module | Contents |
 |---|---|
 | `Pi1.Graph` | the recorder's run simulates the verifier on `E` (`SimG`, `Rel Nat E`: a node and its value), every function but `combine`; a read past the stream's end is the only escape (`sim_reduceRels`, `sim_batch`) |
-| `Pi1.Hazard.{Split,Nf,NfProof,Safe}` | `reduce` = its prefix before the merges, then the merges and the batch (`reduce_eq_rels`); the prefix's normal form on `E` and what its relations are (`PrefixFacts`: `MergeSafe`, the layouts) |
+| `Pi1.Hazard.{Split,Safe}`, `Pi1.Complete.Glue.Prefix.Form` | `reduce` = its prefix before the merges, then the merges and the batch (`reduce_eq_rels`); the prefix's normal form on `E` (`reduceRels_eq_nf`) and what its relations are (`PrefixFacts`: `MergeSafe`, the layouts) |
 | `Pi1.Hazard.{CombineT,CombineRec,Weights}` | the recorder's merges read at values (`combine_record`, `combineT`); off the roots of `Z_bad = (y_0 + X)(y_0 + p_0)` they give the verifier's weights (`weightAtE_combineT`: a merge by value strictly extends a point only at `y(t)`, and only there) |
 | `Pi1.Hazard.{Tail*,Main}` | **`graphOrHazard`**: wherever the graph returns claims, the verifier returns the same, or the stream is a merge hazard (`HazardRun`: `t` a root of `Z_bad`) |
 | `Pi1.Hazard.{Game,Chain*,Bound}` | **`Pr_hazard_le`**: in the random-permutation model, an adversary of `Q` calls hits the hazard with probability at most `hazardBound Q` (the chain theorem, one round, `Z_bad ≠ 0` of degree `≤ 2^17`, `natDegree_zBad_le`) |
