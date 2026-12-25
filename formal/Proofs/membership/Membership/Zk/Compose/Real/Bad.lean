@@ -81,53 +81,10 @@ theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
   unfold fixedSet
   omega
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **The bound's arithmetic**: `2^196 + 2^192` digests of `2^320` a call are `17 / 2^128`; the squares' `2^-506.4`
-are within `2^-505`. -/
-theorem bad_arith (q : ℚ) :
-    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * 2 ^ 196 / 2 ^ 320 + q ^ 2 / 2 ^ 508 +
-      (q * 2 ^ 192 / 2 ^ 320 + q ^ 2 / 2 ^ 508)) ≤ 17 * q / 2 ^ 128 + q ^ 2 / 2 ^ 505 := by
-  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * 2 ^ 196 / 2 ^ 320 + q ^ 2 / 2 ^ 508 +
-      (q * 2 ^ 192 / 2 ^ 320 + q ^ 2 / 2 ^ 508)) =
-      17 * q / 2 ^ 128 + q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) := by ring
-  rw [e]
-  have h2 : q ^ 2 * (2 / 2 ^ 512 + 3 / 2 ^ 508) ≤ q ^ 2 / 2 ^ 505 := by
-    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 505)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
-  linarith
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-open Classical in
-/-- **The deployed prover's reported runs are rare**, given `wiringCheck`. -/
-theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad := by
-  intro γ pre sel dec N hN hwf
-  have hc := deployedGameF_cost pre sel dec N hN hwf
-  rw [PcsUse.Pr_run_recorded]
-  refine (PcsUse.Pr_run_le_of_always (always_recorded_deployedGameF hW pre sel dec)
-    (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
-      PcsUse.FreshBad (fixedBad fixedSet) (LeanPcs.commitQueries p.2) ∨
-        PcsUse.RawFreshBad PcsUse.foldBad (LeanPcs.commitQueries p.2))
-    fun p hp hm ↦ hit_of_ev (hp hm)).trans ?_
-  refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    ((PcsUse.Pr_run_or_le _ _ _).trans (add_le_add
-      (PcsUse.fresh_le _ hc (fixedBad fixedSet) (b := 2 ^ 196) fun L m _ ↦
-        (card_fixedBad_le fixedSet L m).trans (by
-          have := card_fixedSet_le
-          calc fixedSet.card * 2 ^ 128 ≤ 2 ^ 68 * 2 ^ 128 := Nat.mul_le_mul_right _ this
-            _ = 2 ^ 196 := by norm_num))
-      (PcsUse.rawFresh_le _ hc PcsUse.foldBad PcsUse.card_foldBad_le)))).trans ?_)
-  refine le_of_eq_of_le ?_
-    ((bad_arith ((N : ℚ) + Security.Membership.proofCalls)).trans (le_of_eq ?_))
-  · push_cast
-    ring
-  · unfold gapError
-    ring
-
-/-- **The first step of membership's zero knowledge**, given `wiringCheck`. -/
-theorem realClosePre_holds (hW : Completeness.wiringCheck = true) : RealClosePre :=
-  realClosePre_of_bad (deployedBad_holds hW)
+/-- **The first step of membership's zero knowledge**, from the deployed prover's reported runs' bound (`DeployedBad`,
+assembled from `BadAt.lean`, the flags and `GapArith.lean`). -/
+theorem realClosePre_holds (hb : DeployedBad) : RealClosePre :=
+  realClosePre_of_bad hb
 
 end Membership.Zk.Compose
 

@@ -262,9 +262,9 @@ does (only (N2), on in-lane coordinates, concerns the point). The bound: per pro
 in a degenerate set (an out-of-domain or level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
 about `2^-120`; per call, an input of the prover guessed ahead of it (`2^-189` and below). The Lean proves zero
 knowledge in the random-permutation model, for uniform coins, given `wiringCheck`, at
-`17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504`, **123.9 bits**: its first step charges the
-deployed prover's degenerate challenges on every call of the game, `17 / 2^128` a call (one proof, a proof after calls;
-[`formal/README.md`](../formal/README.md)).
+`517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`, **152.0 bits** over the game's calls (`T = Q + 2^33`): each
+degenerate challenge of the honest proof charged once, at its own draw, `α ∈ alphaBad` and `t = 1` by a union over
+the calls (`2^-168` a call) (one proof, a proof after calls; [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
   another, shows `2|Q|` rows and two folds: outside Theorems 1 and 5, and may leak the witness. The API enforces it:
