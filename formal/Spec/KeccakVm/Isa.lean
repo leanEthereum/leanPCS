@@ -5,7 +5,7 @@ public import Spec.Bytes
 /-!
 # The Keccak VM: instructions
 
-The Keccak VM (`docs/leanvm/univariate/KECCAK.md`) is leanVM `42422001`'s instruction set (`crates/leanvm_core/src/cpu/
+The Keccak VM (`docs/pi1.md` §1) is leanVM `42422001`'s instruction set (`crates/leanvm_core/src/cpu/
 isa.rs` there) with its hash instruction replaced by leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell
 sponge over Keccak-f[1600].
 
