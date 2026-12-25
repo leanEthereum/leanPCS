@@ -522,7 +522,7 @@ theorem towerTheta_getD (j : ℕ) (hj : j < 6) : towerTheta.getD j 0 = ofK (gK ^
   by_cases h5 : j = 5
   · rw [ite_eq_left (by rw [towerStages_eq]; omega), h5, gen_eq_ofK, show thetaExp 5 = 1 by norm_num [thetaExp],
       pow_one]
-  · rw [ite_eq_right (by rw [towerStages_eq]; omega), UniSound.epow_eq_pow, gen_eq_ofK, ← ofK_pow]
+  · rw [ite_eq_right (by rw [towerStages_eq]; omega), Pi1.Rounds.epow_eq_pow, gen_eq_ofK, ← ofK_pow]
     rfl
 
 /-- **`θ_j ∈ F_(j+1)`.** -/
@@ -537,7 +537,7 @@ theorem theta_conj_ne (j : ℕ) (hj : j < 6) :
   exact theta_K_not_fixed j hj (ofK_injective ((Pi1.Flock.add_eq_zero_iff_eq'.mp h).symm))
 
 theorem epow_gen_eq (i : ℕ) : epow gen i = ofK (gK ^ i) := by
-  rw [UniSound.epow_eq_pow, gen_eq_ofK, ofK_pow]
+  rw [Pi1.Rounds.epow_eq_pow, gen_eq_ofK, ofK_pow]
 
 /-- `x^i ∈ F_6 = K`. -/
 theorem epow_gen_inF (i : ℕ) : InF 6 (epow gen i) := by

@@ -25,7 +25,7 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
-variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
   {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}
   {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))

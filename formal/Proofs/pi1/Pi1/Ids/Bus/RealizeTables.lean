@@ -11,7 +11,7 @@ public import Pi1.Heap.LeanIsa
 # The heap read off `C1` realizes the Keccak VM's bus: the tables
 
 Towards **`hdOf_realizes`** (`Pi1.Ids.Bus.Realize`): where the copies hold (so the counts fit), the heap read off `C1`
-(`hdOf`) has, on each side, a permutation of the Keccak VM's instance's tuples (`Pi1.Heap.Realizes`) at the stack `C1`
+(`hdOf`) has, on each side, a permutation of the Keccak VM's instance's tuples (`Heap.Realizes`) at the stack `C1`
 carries (`stackK`):
 
 * the heap's blocks are, by kind and size, the memory's, the bytecode's and the six tables' (`HeapGood`), unused
@@ -43,7 +43,7 @@ theorem heapSide_perm (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (counts :
   have e1 : (D.shape.heap.blocks.flatMap fun b ↦ sideTuples σ (blockOfK D counts c b)) =
       (D.shape.heap.blocks.map fun b ↦ (b.leaves, b.r)).flatMap fun k ↦ sideTuples σ (kindBlock D counts c k) := by
     rw [List.flatMap_map]; rfl
-  have e2 := Pi1.Heap.LeanIsa.flatMap_filter_of_nil (fun k : Leaves × ℕ ↦ k.1 != .unused)
+  have e2 := Heap.LeanIsa.flatMap_filter_of_nil (fun k : Leaves × ℕ ↦ k.1 != .unused)
     (fun k ↦ sideTuples σ (kindBlock D counts c k)) (D.shape.heap.blocks.map fun b ↦ (b.leaves, b.r))
     (fun k _ hk ↦ by
       simp only [bne_eq_false_iff_eq] at hk
@@ -70,15 +70,15 @@ theorem tableSide_eq (S : Shape) (counts : List ℕ) (c : Stk) (σ : Side) (r : 
 /-- **A table's executed rows' tuples, read off the instance**, are `rowTuplesK` at `C1`'s rows. -/
 theorem rowTuples_eq (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) (t : Fin 6) (σ : Side) {x : ℕ}
     (hx : x < (countsNat s).getD t 0) :
-    Pi1.Heap.rowTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ x =
+    Heap.rowTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ x =
       rowTuplesK t σ (c1Row D.shape c t
         (rowPosition ((countsNat s).getD t 0) (D.shape.heights.getD t 0) x)) := by
   have hτ : x < 2 ^ (instK D hp s).τ (Lv42.Protocol.LeanIsa.opIdx t) :=
     lt_of_lt_of_le hx ((sizesK D s).rows_le t)
-  unfold Pi1.Heap.rowTuples rowTuplesK
+  unfold Heap.rowTuples rowTuplesK
   simp only [hτ, ↓reduceDIte]
   refine List.map_congr_left fun f _ ↦ ?_
-  unfold Pi1.Heap.flushTuple
+  unfold Heap.flushTuple
   congr 1
   funext P
   congr 1
@@ -91,7 +91,7 @@ theorem rowTuples_eq (D : Dep) (hp : D.program.Valid) (s : St4) (c : Stk) (t : F
 theorem tableSide_perm (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Security.Pi1.shapes) (s : St4) (c : Stk)
     (hfit : CountsFit D.shape s.2) (t : Fin 6) (σ : Side) :
     (sideTuples σ (kindBlock D (countsNat s) c (.table t, D.shape.heights.getD t 0))).Perm
-      (Pi1.Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ) := by
+      (Heap.tableTuples (instK D hp s) (stackK D hp s c) (Lv42.Protocol.LeanIsa.opIdx t) σ) := by
   set n := (countsNat s).getD t 0 with hn
   set h := D.shape.heights.getD t 0 with hh
   have hS6 : D.shape.heights.length = 6 := Pi1.heights_length hs
@@ -110,7 +110,7 @@ theorem tableSide_perm (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Securi
   rw [e1]
   refine ((active_perm h n hnh).symm.flatMap_right _).trans ?_
   rw [List.flatMap_map]
-  refine List.Perm.trans ?_ (Pi1.Heap.rows_perm_tableTuples _ _ _ σ)
+  refine List.Perm.trans ?_ (Heap.rows_perm_tableTuples _ _ _ σ)
   have hrows : (instK D hp s).rows (Lv42.Protocol.LeanIsa.opIdx t) = n := by
     show (sizesK D s).rows t = n
     rfl

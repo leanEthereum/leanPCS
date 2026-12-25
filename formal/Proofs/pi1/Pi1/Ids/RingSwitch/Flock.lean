@@ -56,7 +56,7 @@ theorem rd_last (κ : ℕ) (fd : Done) : Pi1.Flock.Uni.rd (fd.drop (28 + κ)) 0 
   rw [Pi1.Flock.Uni.rd_drop]
   rfl
 
-variable {F : _root_.KeccakVm.KeccakFlockSpec} (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable {F : _root_.KeccakVm.KeccakFlockSpec} (hT : Pi1.Flock.Keccak.TerminalSpecK F)
 
 /-- **`diffsFlock`**, given the ring term's inner product (`RingInner`). -/
 theorem diffsFlock_of (D : Dep) (hI : RingInner D) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t : E)

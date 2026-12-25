@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Heap.Fp
+import Base.Ntt.Novel
 
 /-!
 # The leaves

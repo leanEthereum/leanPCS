@@ -30,7 +30,7 @@ theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = UniStatement.polyEva
 /-- **Spec's `β_1` is the PIOP's.** -/
 theorem cantorBeta1_eq : Spec.Pi1.cantorBeta1 = Pi1.Rounds.cantorBeta1 := by
   unfold Spec.Pi1.cantorBeta1 Pi1.Rounds.cantorBeta1
-  rw [UniSound.epow_eq_pow]
+  rw [Pi1.Rounds.epow_eq_pow]
   rfl
 
 /-- **A pair round's polynomial** (`pair_round_poly` at degree `2`, its eight coefficients read) is `pairCoeffs`. -/

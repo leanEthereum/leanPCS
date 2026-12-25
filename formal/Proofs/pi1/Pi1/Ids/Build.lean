@@ -30,7 +30,7 @@ namespace Pi1.Ids
 open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
 open scoped ENNReal
 
-variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
 
 /-- **The bridges** of π1-rec4's identity model at a deployment. -/
 structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3Instance}

@@ -13,7 +13,7 @@ public import KeccakVmProofs.Tables
 
 The verifier's heap identities (`treeP`, `rootP`, `blockP`; `crates/leanvm/univariate/src/verifier.rs`, the heap's
 tree, root and leaf identities) speak of the heap of `C2` at `(α, β)`; the tuples its leaves push and pull are read
-off `C1`, the setup and the shape (**`hdOf D s c`**, a `Pi1.Heap.HeapData`):
+off `C1`, the setup and the shape (**`hdOf D s c`**, a `Heap.HeapData`):
 
 * a table block (`tableBlockK`): `C1`'s row `y` of the table, when the row is one of the count's active rows
   (`rowActive`: the cosets of the count's set bits, `active_vanishing_from_bits`), pushes and pulls the instance's
@@ -97,7 +97,7 @@ noncomputable def blockOfK (D : Dep) (counts : List ℕ) (c : Stk) (b : Block) :
   | .unused => Heap.LeafBlock.unused b.r
 
 /-- **The heap the verifier reads off `C1`** (`BusModelG.hd`). -/
-noncomputable def hdOf (D : Dep) (s : St4) (c : Stk) : Pi1.Heap.HeapData :=
+noncomputable def hdOf (D : Dep) (s : St4) (c : Stk) : Heap.HeapData :=
   ⟨D.shape.heap.h, D.shape.heap.blocks.map (blockOfK D (countsNat s) c), initK, finK D.shape⟩
 
 /-! ## The heap's layout -/

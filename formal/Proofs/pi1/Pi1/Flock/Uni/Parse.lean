@@ -17,7 +17,7 @@ challenges (`length_fixedChallenges`).
 
 namespace Pi1.Flock.Uni
 
-open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
 
 /-- There are `7` fixed challenges. -/

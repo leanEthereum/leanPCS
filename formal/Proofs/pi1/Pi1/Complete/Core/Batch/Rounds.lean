@@ -48,7 +48,7 @@ theorem pairCheck {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
     (Spec.Pi1.Prover.pairPolynomial (roundG scales t)).getD 3 0 +
       (Spec.Pi1.Prover.pairPolynomial (roundG scales t)).getD 6 0 = P.T r := by
   set c := Spec.Pi1.Prover.pairPolynomial (roundG scales t)
-  have hb := UniSound.cantorBeta1_spec
+  have hb := Pi1.Rounds.cantorBeta1_spec
   have hsum := pairSum hb (c.getD 3 0 + c.getD 6 0) (c.take 3 ++ c.drop 4)
   rw [pairCoeffs_of_nine c (length_pairPolynomial _)] at hsum
   rw [← hsum, P.T_eq_pair _ hb r hr]

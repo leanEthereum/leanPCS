@@ -116,7 +116,7 @@ variable (F : KeccakVm.KeccakFlockSpec)
 residual's sampled tables; the later ones the main line's on the expanded transcript. -/
 noncomputable def kBad3 (κ : ℕ) : KBadFamily κ := fun qf done msg pre ↦
   if done.length = 0 then
-    FlockSound.kronBad (7 + κ) (Pi1.Flock.sampledTables (kSetup F κ).hsize (kSetup F κ).fixed
+    Pi1.Flock.kronBad (7 + κ) (Pi1.Flock.sampledTables (kSetup F κ).hsize (kSetup F κ).fixed
       (Pi1.Flock.Front.zRes (kSetup F κ) (zOfK qf)))
   else kBad F κ qf (expandK κ done) msg pre
 
@@ -130,7 +130,7 @@ theorem card_kBad3 (κ : ℕ) : ∀ qf done msg pre,
   unfold kBad3 dBound3K
   by_cases h : done.length = 0
   · rw [ite_eq_left h, ite_eq_left h]
-    exact FlockSound.card_kronBad_le _ _
+    exact Pi1.Flock.card_kronBad_le _ _
   · rw [ite_eq_right h, ite_eq_right h, ← length_expandK κ done]
     exact card_kBad F κ qf _ msg pre
 

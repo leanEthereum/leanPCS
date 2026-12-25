@@ -145,9 +145,9 @@ theorem sqPt_getD_squaresE (c : E) (k : ℕ) (hk : k < 4) :
 /-- **The heap's fingerprint at the expanded challenges** is `β + Σ_s eq(α, s) τ_s`, `eq(α, ·)` the verifier's
 weights. -/
 theorem fp_expand (ch : List E) (t : Vector K 16) :
-    Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
+    Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
       ch.getD 1 0 + ∑ s : Fin 16, (weightsOf (ch.getD 0 0)).getD s.val 0 * ofK t[s] := by
-  rw [Pi1.Heap.fp, expandCh_beta, expandCh_alpha]
+  rw [Heap.fp, expandCh_beta, expandCh_alpha]
   refine congrArg (ch.getD 1 0 + ·) ?_
   rw [LeanVM.Protocol.Eq4.fingerprint, LeanVM.Protocol.Eq4.fingerprintWeights]
   refine Finset.sum_congr rfl fun s _ ↦ ?_

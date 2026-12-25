@@ -40,7 +40,7 @@ theorem conjugate_eq_flock (c : E) (j : ℕ) : conjugate c j = Pi1.Rounds.Flock.
 
 theorem intoSubfield_eq (j : ℕ) : intoSubfield Spec.Pi1.gen j = Pi1.Rounds.Flock.intoSubfield UniStatement.gen j := by
   unfold intoSubfield Pi1.Rounds.Flock.intoSubfield
-  rw [UniSound.epow_eq_pow]
+  rw [Pi1.Rounds.epow_eq_pow]
   rfl
 
 theorem theta_getD (j : ℕ) : theta.getD j 0 = Pi1.Rounds.Flock.towerTheta.getD j 0 := by
@@ -110,7 +110,7 @@ theorem leaves_eq : leaves = Pi1.Rounds.Flock.towerLeaves := by
   have hk : Spec.Pi1.Tower.kBits = 64 := rfl
   have hs : stages = 6 := rfl
   rw [hk, hs, show (List.range 6).reverse = [5, 4, 3, 2, 1, 0] from rfl, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl]
-  simp only [List.foldl_cons, List.foldl_nil, splitLevel_eq, UniSound.epow_eq_pow]
+  simp only [List.foldl_cons, List.foldl_nil, splitLevel_eq, Pi1.Rounds.epow_eq_pow]
   rfl
 
 /-! ## The leaves' sums -/

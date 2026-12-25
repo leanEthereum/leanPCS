@@ -222,18 +222,18 @@ pairs `(c, β)`. -/
 theorem card_fpProd_eq_le_sq {l₁ l₂ : List (Vector K 16)} (h : ¬ l₁.Perm l₂) {N : ℕ}
     (h₁ : l₁.length ≤ N) (h₂ : l₂.length ≤ N) :
     (univ.filter fun cb : E × E ↦
-        Heap.fpProd (Pi1.Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₁ =
-          Heap.fpProd (Pi1.Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₂).card ≤
+        Heap.fpProd (Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₁ =
+          Heap.fpProd (Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₂).card ≤
       16 * N * Fintype.card E := by
   have hne : (l₁ : Multiset (Vector K 16)) ≠ l₂ := fun he ↦ h (Multiset.coe_eq_coe.mp he)
   refine le_of_eq_of_le (congrArg Finset.card (Finset.filter_congr fun cb _ ↦ ?_))
     (card_sideProduct_sq_collision_le hne (N := N) (by simpa using h₁) (by simpa using h₂))
-  rw [Pi1.Heap.fpProd_fp_eq_sideProduct, Pi1.Heap.fpProd_fp_eq_sideProduct]
+  rw [Heap.fpProd_fp_eq_sideProduct, Heap.fpProd_fp_eq_sideProduct]
 
 open Classical in
 /-- **The heap's soundness with squares, counting form**: a well-formed heap whose pushes and pulls are not
 permutations of each other holds at no more than `16·N·|E|` pairs `(c, β)`, `α = sqPt 4 c`. -/
-theorem card_sat_le_sq {D : Pi1.Heap.HeapData} (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls)
+theorem card_sat_le_sq {D : Heap.HeapData} (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls)
     {N : ℕ} (h₁ : D.pushes.length ≤ N) (h₂ : D.pulls.length ≤ N) :
     (univ.filter fun cb : E × E ↦ D.Sat (Pi1.Flock.sqPt 4 cb.1) cb.2).card ≤
       16 * N * Fintype.card E :=
@@ -247,17 +247,17 @@ open Classical in
 `α = sqPt 4 c`: for a well-formed layout realizing the bus of `q`, at most `16·N·|E|` pairs
 `(c, β)` make the heap hold while `q` is not balanced. -/
 theorem card_sat_not_balanced_le_sq {I : Lv42.Protocol.M3Instance}
-    {q : LeanVM.Protocol.Column I.μ} {D : Pi1.Heap.HeapData} (hD : D.WellFormed)
-    (hR : Pi1.Heap.Realizes q D) {N : ℕ} (hpush : Pi1.Heap.busCount I .push ≤ N)
-    (hpull : Pi1.Heap.busCount I .pull ≤ N) :
+    {q : LeanVM.Protocol.Column I.μ} {D : Heap.HeapData} (hD : D.WellFormed)
+    (hR : Heap.Realizes q D) {N : ℕ} (hpush : Heap.busCount I .push ≤ N)
+    (hpull : Heap.busCount I .pull ≤ N) :
     (univ.filter fun cb : E × E ↦ D.Sat (Pi1.Flock.sqPt 4 cb.1) cb.2 ∧ ¬ I.Balanced q).card ≤
       16 * N * Fintype.card E := by
   by_cases hb : I.Balanced q
   · simp [hb]
   · refine (card_le_card fun cb hcb ↦ ?_).trans (card_sat_le_sq hD
       (fun hp ↦ hb (hR.balanced_iff.mpr hp))
-      (by rw [hR.push.length_eq, Pi1.Heap.length_tuples]; exact hpush)
-      (by rw [hR.pull.length_eq, Pi1.Heap.length_tuples]; exact hpull))
+      (by rw [hR.push.length_eq, Heap.length_tuples]; exact hpush)
+      (by rw [hR.pull.length_eq, Heap.length_tuples]; exact hpull))
     rw [mem_filter] at hcb ⊢
     exact ⟨hcb.1, hcb.2.1⟩
 

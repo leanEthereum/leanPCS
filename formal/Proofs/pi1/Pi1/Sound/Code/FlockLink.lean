@@ -154,14 +154,14 @@ theorem squaresE_eq (first : E) : ∀ n, squaresE first n = Pi1.Rounds.squares f
 
 theorem fixedChallenges_eq : Spec.Pi1.fixedChallenges = UniStatement.Flock.fixedChallenges := by
   simp only [fixedChallenges, phi_eq, pow_zero, pow_one, Nat.reducePow, UniStatement.Flock.fixedChallenges,
-      UniSound.epow_eq_pow, List.cons.injEq, and_true, true_and]
+      Pi1.Rounds.epow_eq_pow, List.cons.injEq, and_true, true_and]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem powE_two (a : E) : powE a 2 = UniStatement.epow a 2 := by
-  rw [UniSound.epow_eq_pow]; simp [powE, powLoopE]; ring
+  rw [Pi1.Rounds.epow_eq_pow]; simp [powE, powLoopE]; ring
 
 theorem powE_three (a : E) : powE a 3 = UniStatement.epow a 3 := by
-  rw [UniSound.epow_eq_pow]; simp [powE, powLoopE]; ring
+  rw [Pi1.Rounds.epow_eq_pow]; simp [powE, powLoopE]; ring
 
 theorem vFront4_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc rest : Pi1.Rounds.Done)
     (hzc : zc.length = 14 + κ) (hlc : lc.length = 11) :

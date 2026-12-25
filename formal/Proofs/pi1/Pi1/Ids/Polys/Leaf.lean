@@ -199,14 +199,14 @@ theorem tupleP_eval (tup : List Form) (c : E) (cols : ℕ → Polynomial E) (row
     (weightsOf c) (by rw [hw]; exact hlen), hw, ← Fin.sum_univ_eq_sum_range]
 
 theorem fp_vec (ch : List E) (t : Vector K 16) :
-    Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
+    Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0) t =
       ch.getD 1 0 + ∑ s : Fin 16, (weightsOf (ch.getD 0 0)).getD s.val 0 * (t.map ofK)[s] := by
   rw [fp_expand]
   simp [Vector.getElem_map]
 
 /-- **The fingerprints' product of a table side at a row** is the product over its forms. -/
 theorem fpProd_rowTuples (j : Fin 6) (side : Side) (R : ℕ → K) (ch : List E) :
-    Heap.fpProd (Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0)) (rowTuplesK j side R) =
+    Heap.fpProd (Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0)) (rowTuplesK j side R) =
       ((KeccakVmProofs.Tables.sideForms j side).map fun tup ↦ ch.getD 1 0 + ∑ s : Fin 16,
         (weightsOf (ch.getD 0 0)).getD s.val 0 *
           (tup.getD s.val default).evaluate (KeccakVmProofs.Tables.rowE (KeccakVmProofs.Tables.specTable j).width R)).prod := by
@@ -248,7 +248,7 @@ theorem pullP_eval (j : Fin 6) (R : ℕ → K) (cols : ℕ → Polynomial E) (θ
     (hcol : ∀ i, (cols i).eval θ =
       (KeccakVmProofs.Tables.rowE (KeccakVmProofs.Tables.specTable j).width R).getD i 0) :
     (pullP (tables.getD j default) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) cols).eval θ =
-      Heap.fpProd (Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0))
+      Heap.fpProd (Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0))
         (rowTuplesK j .pull R) := by
   obtain ⟨hlen, htup⟩ := tablesShort j
   change (tables.getD (j : ℕ) default).flushes.pull.length = (tables.getD (j : ℕ) default).flushes.push.length
@@ -272,7 +272,7 @@ theorem pushP_eval (j : Fin 6) (R : ℕ → K) (cols : ℕ → Polynomial E) (θ
     (hcol : ∀ i, (cols i).eval θ =
       (KeccakVmProofs.Tables.rowE (KeccakVmProofs.Tables.specTable j).width R).getD i 0) :
     (pushP (tables.getD j default) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) cols).eval θ =
-      Heap.fpProd (Pi1.Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0))
+      Heap.fpProd (Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0))
         (rowTuplesK j .push R) := by
   obtain ⟨hlen, htup⟩ := tablesShort j
   change (tables.getD (j : ℕ) default).flushes.pull.length = (tables.getD (j : ℕ) default).flushes.push.length
