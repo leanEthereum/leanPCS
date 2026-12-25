@@ -76,9 +76,9 @@ theorem extractAt_eq_some {μ R A : ℕ} {W : Word} {p : List (Option E)} {v : E
     (h : survivors μ R A W p v = {q}) : extractAt μ R A W p v = some q.values := by
   unfold extractAt
   split
-  · rename_i hex
+  next hex =>
     rw [Set.singleton_eq_singleton_iff.mp (hex.choose_spec.symm.trans h)]
-  · rename_i hne
+  next hne =>
     exact absurd ⟨q, h⟩ hne
 
 /-- **The extractor along a sequence of partial points.** Along partial points `p 0, …, p T` from

@@ -58,7 +58,7 @@ theorem retExp_shift (g : α → List Ev → ENNReal) :
     exact Finset.sum_congr rfl fun c _ ↦ retExp_shift g (k c) h₀ l _
   | .query i ps k, h₀, l, m => by
     simp only [retExp, List.append_assoc]
-    split <;> rename_i h
+    split
     · exact retExp_shift g _ h₀ l _
     · rfl
 

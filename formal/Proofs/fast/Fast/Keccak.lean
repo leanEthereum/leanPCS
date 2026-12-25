@@ -262,7 +262,7 @@ theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
       (keccakRC.drop i).foldl roundLanes a := by
   rw [keccakLoop]
   split
-  · rename_i h
+  next h =>
     have hd : keccakRC.drop i = keccakRC.getD i 0 :: keccakRC.drop (i + 1) := by
       have hi : i < keccakRC.length := by simpa [keccakRC] using h
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
@@ -271,7 +271,7 @@ theorem keccakLoop_lanes (i : Nat) (a : KeccakState) :
       simp [keccakRCArray, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
     rw [hd, List.foldl_cons, ← keccakLoop_lanes (i + 1) (roundLanes a (keccakRC.getD i 0)), hrc]
     rfl
-  · rename_i h
+  next h =>
     have : keccakRC.drop i = [] := List.drop_eq_nil_of_le (by simp [keccakRC]; omega)
     rw [this, List.foldl_nil]
     apply Vector.toArray_inj.mp

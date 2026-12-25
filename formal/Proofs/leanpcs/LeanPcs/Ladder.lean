@@ -72,7 +72,7 @@ theorem ladder_facts {shape : Shape} (h : shape.Valid) :
   have hc := List.all_eq_true.1 hc r (List.mem_range'_1.2 (by omega))
   unfold checkShape at hc
   split at hc
-  · rename_i levels hl
+  next levels hl =>
     exact ⟨levels, hl, of_decide_eq_true hc⟩
   · exact absurd hc (by simp)
 

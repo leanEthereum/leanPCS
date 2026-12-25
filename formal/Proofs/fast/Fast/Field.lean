@@ -121,7 +121,7 @@ theorem and_mask (x a : UInt64) :
     apply UInt64.toBitVec_inj.mp
     apply BitVec.eq_of_getLsbD_eq
     intro i hi
-    split <;> rename_i h <;> cases i <;> simp_all
+    split <;> cases i <;> simp_all
   rw [h1]
   split
   · apply UInt64.toBitVec_inj.mp
@@ -346,7 +346,7 @@ theorem mulFrom_eq (a b : UInt64) (p : UInt64 × UInt64)
       Nat.mod_eq_of_lt hk] at this
   unfold K.mulFrom
   split
-  · rename_i h
+  next h =>
     have h2 : a.toNat < 2 := by
       have := congrArg UInt64.toNat h
       simp [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] at this
