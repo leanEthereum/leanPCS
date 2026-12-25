@@ -8,11 +8,11 @@ public import Spec.Membership.Prover
 
 In the random-permutation model (`Probability.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a call of the permutation.
+Keccak-256 (the transcript) and SHAKE256-320 (leanPCS's trees, `h40`) call a call of the permutation.
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`: 125.85 bits, the worst case over every number of calls `T` as `−log₂ sup ε/T`. No
+  accepted; bound `ksBound Q`: 125.92 bits, the worst case over every number of calls `T` as `−log₂ sup ε/T`. No
   running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
@@ -121,10 +121,11 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-126` a call (the rounds' largest error times
 `W`'s and `T`'s lists, `docs/membership.md` §4), charged on the adversary's calls and `2^33` more (the setup's and
 the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
-`(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`: 125.85 bits as `−log₂ sup ε/T`,
-`T = Q + 2^33`. -/
+`(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^256 + 3 · extractionBound (Q + 2^33)`: 125.92 bits as `−log₂ sup ε/T`,
+`T = Q + 2^33`. The frame's `h40` (SHAKE256-320) collisions, at most `(Q + 2^33)/2^271 + (Q + 2^33)² / 2^320`, are
+within the linear term below `2^126` calls. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 255 +
+  ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256 +
     3 * Security.LeanPcs.extractionBound (Q + proofCalls)
 
 /-- **Knowledge soundness**, for the extractor `extractor`: an adversary of at most `Q` calls of `π`, `π⁻¹` on every

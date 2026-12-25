@@ -16,7 +16,8 @@ statement or reverts (`none`). This is what the compiled contract computes (`cra
 * **the statement** (`Item::Statement`, `assemble.rs`'s `statement` and `pack_claim`): `h40("leanPCS-statement", …)`
   of the `given` hashes copied from calldata and each claim's hash `h40("leanPCS-claim", c)`, `c` packed from its
   fields' words: `1 ‖ n`, the root's first word, then a word of the root tail's top 8 bytes `OR` the answer's word, then
-  each element's low 24 bytes.
+  each element's low 24 bytes. Each `h40` is SHAKE256-320 (`Frame.h40With`), which the code computes by the sponge on
+  EIP-8563's `KECCAKF1600` (`evm_link::sponge::absorb`).
 
 Straight-line code runs the same instructions on every calldata of its length, so its stack depth and gas do not
 depend on the calldata, past the revert: the contract's tests run it within both (`limits.execution`), and the model

@@ -19,7 +19,7 @@ namespace Security
 
 /-- **Membership's end statements**, at its extractor and simulator (stateful, as leanPCS's). -/
 structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Membership.Simulator) : Prop where
-  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (125.85 bits). -/
+  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (125.92 bits). -/
   knowledgeSoundness : Membership.KnowledgeSoundness extractor
   /-- The honest frame is rejected with probability at most `Membership.completenessBound Q`. -/
   completeness : Membership.Completeness

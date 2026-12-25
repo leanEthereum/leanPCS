@@ -47,12 +47,12 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
 * `PcsUse.Sponge`: **hashes computed in a game are answered in its transcript**: Keccak-256 and
   SHAKE256-320 over the model's `π` are sponge runs of the transcript (`always_recorded_keccak256With`), the
   transcript's answers (`answersOf_of_run`) unless a fresh answer repeats a capacity (`capBad_le`,
-  `Q · 2Q / 2^512 + Q² / 2^508`); and Keccak-256 collisions among them (`keccak_eq_of_runs`,
-  `keccakCollision_le`);
+  `Q · 2Q / 2^512 + Q² / 2^508`); and collisions among them: Keccak-256's (`keccak_eq_of_runs`,
+  `keccakCollision_le`), SHAKE256-320's (`shake_eq_of_runs`, `shakeCollision_le`, `Q · Q / 2^320 + Q² / 2^508`);
 * `PcsUse.FrameRpm`: **the frame's binding in the random-permutation model** (`statementCollision_le`): two lists of
   claims with one `pcs_statement`, both computed in a recorded game over the model's `π`
   (`always_recorded_pcsStatementWith`), with probability at most
-  `Q · 2Q / 2^512 + Q · Q · 2^64 / 2^320 + 2 Q² / 2^508`;
+  `Q · 2Q / 2^512 + Q · Q / 2^320 + 2 Q² / 2^508` (`h40` is SHAKE256-320: a collision of it, or of a capacity);
 * `PcsUse.Complete`: **an honest opening is accepted, however late it is verified** (`honestOpening_accepted`,
   bound `completenessBound`), and **an honest commitment extracts to its words** (`honest_extracted`: leanPCS's
   extraction at a uniform point, its completeness and Schwartz–Zippel);

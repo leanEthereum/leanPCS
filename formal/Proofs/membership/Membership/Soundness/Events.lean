@@ -179,17 +179,17 @@ open Classical in
 /-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`, below `2^126` calls
 (above, `ksBound` exceeds one):
 
-* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`);
+* `frame`: an `h40` (SHAKE256-320) collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`);
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
   (`PcsUse.Frame`, `PcsUse.Complete`);
 * `chain`: the challenges miss bad sets of at most `2^27` elements each, chosen from the words extracted at the roots
   absorbed before them (`PcsUse.Fs`, `PcsUse.Stable`).
 
-Their bounds add up to `Security.Membership.ksBound`. -/
+Their bounds add up to at most `Security.Membership.ksBound`. -/
 structure Needs : Prop where
   frame : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
-      ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256
+      ((Q : Rat) + proofCalls) / 2 ^ 271 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 320
   pcs : ∀ adversary Q, Budget adversary Q → Q < 2 ^ 126 →
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak pcsExt) ≤
       3 * Security.LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128

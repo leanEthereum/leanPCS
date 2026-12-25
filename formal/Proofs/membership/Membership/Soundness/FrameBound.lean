@@ -8,7 +8,8 @@ public import Membership.Soundness.Runs
 **`frame_le`**: a frame accepted with openings of other claims than the PIOP's has two lists of claims of one
 `pcs_statement` in the transcript, both computed over the model's `π` (the PIOP's, returned by the contract, and the
 openings', computed by the block; `always_experimentC`): `PcsUse.statementCollision_le` on the capped experiment
-(`Pr_capped`), of at most `Q + 2^40 + 2^20` calls, below `(Q + 2^33)/2^128 + (Q + 2^33)²/2^256` for `Q < 2^126`.
+(`Pr_capped`), of at most `Q + 2^40 + 2^20` calls: `h40` is SHAKE256-320, its collision about `(Q + 2^40)² / 2^320`,
+below `(Q + 2^33)/2^271 + (Q + 2^33)²/2^320` for `Q < 2^126`.
 -/
 
 @[expose] public section
@@ -53,9 +54,9 @@ set_option exponentiation.threshold 1024 in
 theorem frame_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
     (((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) * ((2 * (2 ^ 40 + Q + 2 ^ 20) : ℕ) : ℚ) / 2 ^ 512 +
         ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-      (((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) * (((2 ^ 40 + Q + 2 ^ 20) * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 +
+      (((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) * ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) / 2 ^ 320 +
         ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) ^ 2 / 2 ^ 508) ≤
-      ((Q : ℚ) + proofCalls) / 2 ^ 128 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 256 := by
+      ((Q : ℚ) + proofCalls) / 2 ^ 271 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 320 := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   have hq : (Q : ℚ) ≤ 2 ^ 126 := by exact_mod_cast hQ.le
   have hqq : (Q : ℚ) * Q ≤ 2 ^ 126 * Q := mul_le_mul_of_nonneg_right hq hq0
@@ -69,7 +70,7 @@ theorem frame_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
 theorem frame_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q)
     (hQ : Q < 2 ^ 126) :
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
-      ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256 := by
+      ((Q : Rat) + proofCalls) / 2 ^ 271 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 320 := by
   refine (Pr_capped adversary _ fun o h ↦ h.1).trans ?_
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary) fun p hp hm ↦ ?_).trans

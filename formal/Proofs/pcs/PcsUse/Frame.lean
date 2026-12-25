@@ -37,8 +37,8 @@ theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by
-  rw [Frame.h40_eq, List.length_append, length_keccak256, List.length_take, length_keccak256]
-  rfl
+  rw [Frame.h40_eq]
+  exact LeanPcs.digestBytes_length _
 
 /-- A claim's hash has 40 bytes. -/
 theorem length_claimHash (claim : Bytes) : (Frame.claimHash claim).length = 40 := length_h40 _ _

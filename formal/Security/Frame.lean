@@ -71,7 +71,7 @@ def frameRun (piop : Bytes → Rpm.Comp (Option Bytes)) (pcsStatementOf : List B
   let accepted ← frameAccepts piop pcsStatementOf attempt.data attempt.openings
   return ⟨attempt.data, attempt.openings, accepted⟩
 
-/-- `pcs_statement` over the random permutation (`h40`'s Keccak-256 idealized). -/
+/-- `pcs_statement` over the random permutation (`h40`'s SHAKE256-320 idealized). -/
 def idealPcsStatement (claims : List Bytes) : Rpm.Comp Bytes :=
   Spec.Frame.pcsStatementWith Rpm.queryPermutation claims
 
