@@ -1,10 +1,10 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
-# Membership: a zero-knowledge Keccak-256 Merkle membership proof (v5d)
+# Membership: a zero-knowledge Keccak-256 Merkle membership proof (v5e)
 
 A prover knows a leaf `x` and a depth-32 Keccak-256 Merkle path to a public `root`, and proves it in zero knowledge.
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (v5c's PIOP,
-deployed as v5d: transcript `membership-v5d`) and returns `pcs_statement` of three PCS claims. The openings are
+deployed as v5e: transcript `membership-v5e`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims. The openings are
 leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from random padding rows.
 Figures: `AGENTS.md`, "Numbers" (386 B, 29,704 gas). Code: `crates/membership/quotient` (module `v5z`, the domain
 `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
@@ -65,8 +65,13 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 `b D_u D_v` added to `q`'s values, `b ∈ E` solving `b((D_u D_v)_{n'} + c_u c_v) = q_{n'} + q_{2n'}`, `B_1 = b`
 (the index keeps the denominator's three scalars; completeness error `≤ 2/|E|`).
 
-**Transcript** (`quotient::transcript`, Keccak-256, 32-byte state): the label
-`"membership-v5d" ‖ index root (40) ‖ index answer (24) ‖ resolved claim (98)`; then `W` (root, answer) → `α` →
+**Transcript** (`quotient::transcript`): a chain of SHAKE256-320 (leanPCS's hash: SHAKE256 read to 40 bytes,
+`chain_hash`, the one chaining function), its state 40 bytes. The seed is `chain_hash` of the label
+`"membership-v5e" ‖ index root (40) ‖ index answer (24) ‖ resolved claim (98)`; a challenge is the state's last 24
+bytes after `state ← chain_hash(state ‖ words)`, `words` the scalars sent since the last challenge, each a 32-byte
+big-endian word. A state reused costs a 320-bit collision (the Keccak-256 chain's 32-byte state cost 256 bits, which
+capped soundness near `2^128` calls). The messages are 176 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
+contract computes it with EIP-8563's `KECCAKF1600` (§7). Order: `W` (root, answer) → `α` →
 `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16
 bytes as a 128-bit number, then 24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`:
 `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`,
@@ -278,7 +283,10 @@ model, for uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (5,082 B). **Input** (346 B, no selector): the resolved claim (`32, 64`,
+graph to straight-line code (CODESIZE B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
+the message padded in place in memory, each block XORed into a 200-byte sponge buffer and permuted; the chain's
+state, the buffer's first 40 bytes, stays there from one step to the next: 9 permutations a proof). **Input** (346 B,
+no selector): the resolved claim (`32, 64`,
 `piop ‖ bytes(12)`, `y`, `root`; 98 B), `W`'s and `T`'s roots (98..178), seven scalars (178..346: `W`'s and `T`'s
 answers, `X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 64`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.

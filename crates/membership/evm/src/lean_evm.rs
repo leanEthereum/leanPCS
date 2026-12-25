@@ -4,8 +4,8 @@
 //! the graph must return exactly what the bytecode returns (revm, the pure context).
 //!
 //! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `Spec.Evm.Node`s (`Statement`, `Root`, `Input`
-//! as calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `shakeAbsorb`); the seed's prefix is the transcript's name and the
-//! circuit's commitment's two words, then the resolved claim. Run with `LEAN_EVM_GRAPH=<file>` (ignored: it proves a
+//! as calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `shakeAbsorb`); the seed's prefix is
+//! the transcript's name and the circuit's commitment's two words, then the resolved claim. Run with `LEAN_EVM_GRAPH=<file>` (ignored: it proves a
 //! full-size proof); the file is a test input, not checked in.
 
 use evm_link::machine::Chain;

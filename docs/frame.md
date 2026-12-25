@@ -32,7 +32,8 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   Both lines use `key = piop ‖ bytes(12)` (the PIOP contract's 20-byte address, then an empty `piop_key`: `k = 32`).
   The **resolved claim** is `k ‖ m ‖ key ‖ msg`; `frame::statement(data)` the dependency
   `(LEANPCS_SCHEME, statement, PCS_VK_HASH)`, read without running the EVM.
-- `Chain::leanpcs_verifier(data, gas)` (`evm_link::machine`, feature `machine`: revm with `FIELD_MUL` at 10 gas):
+- `Chain::leanpcs_verifier(data, gas)` (`evm_link::machine`, feature `machine`: revm with `FIELD_MUL` at 10 gas and
+  EIP-8563's `KECCAKF1600` at 60 gas and the memory's expansion):
   `proof_start`; `piop = data[2..22]`, not a precompile, not the verifier, not empty or delegated code;
   `COLD_ACCOUNT_ACCESS` (2,600) charged; the PIOP run in the **pure context** (`Chain::execute_pure`: every
   environment, storage, transient-storage, call, log, creation and `SELFDESTRUCT` opcode halts) on
@@ -41,7 +42,8 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - The block: `frame::block_proves(statement, claims, verify)`: `1 ≤ k ≤ 16`, each claim well-formed with a successful
   `pcs_verify`, `pcs_statement(claims) = statement`. With `lean_pcs_verifier`: `pcs_claim::lean_pcs::block_proves`.
 - Each PIOP contract reads only its input and its code (no storage, no call: its commitments are code constants, one
-  contract a circuit), is straight-line (no `GAS`), and reverts on input of another length, on value, on claim
+  contract a circuit), is straight-line (no `GAS`), needs the draft's `MULFIELD` and EIP-8563's `KECCAKF1600` (the
+  membership contract's SHAKE256-320 transcript), and reverts on input of another length, on value, on claim
   lengths other than its own, and on a nonempty `piop_key`. Its label absorbs the whole resolved claim (both lengths
   included) before the first challenge.
 

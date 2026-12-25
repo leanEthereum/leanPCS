@@ -250,10 +250,9 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    // Re-pinned 2026-12-19 (`docs/frame.md`): v5d's label (the name `membership-v5e`, the proof frame's
-    // resolved claim) changes every challenge and the masks' key; again for the 32-byte key (`k = 32`, 12 zero bytes).
-    // Re-pinned 2026-12-20: leanPCS's WHIR shape (`crates/upstream/README.md`) changes the openings, not the proof.
-    assert_eq!(hex, "92633263688740d287c0d4180b153a2167b53b705f20dd2f1ba67bff65608ec3");
+    // Pinned at v5e: its label (the name `membership-v5e`, the proof frame's resolved claim) and its SHAKE256-320
+    // chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the openings.
+    assert_eq!(hex, "3b509ae91aafe1c8e9471f84cfa47466a4b8e245b91da915c8232eec8a42de04");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -758,8 +757,8 @@ fn completeness_on_membership() {
         "the index commitment"
     );
     assert_eq!(
-        digest, "2cf6ebe89275bd1b99e74a8165b57bf3ded828ea7b287d1bba15067a0c6e64cf",
-        "the proof (the pruned masks, docs/membership.md; v5d's label, docs/frame.md; leanPCS's WHIR shape, \
+        digest, "9bdafcb682fb432b6cc3c8f8e5333c4921497f8111d1a2b1466db4adfa167244",
+        "the proof (the pruned masks, docs/membership.md; v5e's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );
     assert_eq!(
