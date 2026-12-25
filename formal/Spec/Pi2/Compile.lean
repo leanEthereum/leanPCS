@@ -7,8 +7,9 @@ public import Spec.Pi2.Compile.Keccak
 
 `crates/leanvm/rec/src/circuit/compile.rs` (`pi2`, `compile`, `compile_hashing`, `konst`, `be_bits`,
 `pair_coordinate`): π1's recorded graph (`Compile.Pi1Record`), expanded, compiled into π2's circuit in rows of 8 (D8t)
-or 32 (S32). The seed and the hashes are the transcript chain's SHAKE256 calls (`chainLanes`) on the template's rows; the stream's hashed bytes and the
-public input are free bits (a copy in a first block, an XOR slot of their own after it); reads, challenges, the
+or 32 (S32). The seed and the hashes are the transcript chain's SHAKE256 calls (`chainLanes`, a 40-byte state) on
+the template's rows; the stream's hashed bytes and the public input are free bits (a copy in a first block, an XOR
+slot of their own after it); reads, challenges (a state's bytes `16 .. 40`, a wide draw's `16 + 24k ..`), the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
 zeros and packings of ones (no `κ`); π1's claims that fit are hashed by `h40("leanPCS-claim", ·)` (`K320` of the
 tagged claim) into five-limb ports; the zero checks, the statement, the roots and the calls' elements are ports.
