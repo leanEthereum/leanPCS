@@ -3,7 +3,6 @@ module
 
 public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Assemble.Heap
-public import Pi1.Complete.Core.Rel.Quot
 public import Pi1.Complete.Core.Rel.QuotHonest
 
 /-!

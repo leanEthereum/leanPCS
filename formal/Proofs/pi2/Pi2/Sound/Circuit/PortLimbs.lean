@@ -2,6 +2,7 @@ module
 
 public import Pi2.Sound.Circuit.Pairs
 import Mathlib.Tactic.IntervalCases
+public import Pi2.Circuit.Facts
 
 /-!
 # π2's compiled circuit: the ports' limbs are the public scalars

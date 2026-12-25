@@ -1,6 +1,6 @@
 module
 
-public import Pi2.Piop
+public import Pi2.Piop.Block
 public import LeanVM.Pcs.Natural
 public import PcsUse.Basic
 

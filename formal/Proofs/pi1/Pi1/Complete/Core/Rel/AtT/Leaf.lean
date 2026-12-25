@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.AtT.Chunks
+public import Pi1.Complete.Core.Rel.Values.ReadBack
 
 /-!
 # The heap's root and its blocks' leaves at `t`

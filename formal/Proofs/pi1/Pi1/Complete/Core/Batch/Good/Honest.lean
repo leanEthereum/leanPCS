@@ -3,7 +3,7 @@ module
 
 public import Pi1.Complete.Core.Batch.Good.Combine
 public import Pi1.Complete.Core.Batch.Good.Twist
-public import Pi1.Complete.Core.Batch.Weights
+public import Pi1.Complete.Core.Batch.Weights.Entry
 public import Pi1.Complete.Core.Rel.Statement
 public import Pi1.Ids.EvalShapes
 

@@ -1,7 +1,7 @@
 -- New here: the bus draw bound to the honest trace at the deployment's sizes.
 module
 
-public import Pi1.Complete.Bad.Bus.Unique
+public import Pi1.Complete.Bad.Bus.Unique.Bound
 public import Pi1.Complete.Bad.Bus.Ordered
 
 /-!

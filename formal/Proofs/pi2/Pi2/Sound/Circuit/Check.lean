@@ -2,6 +2,7 @@ module
 
 public import Pi2.Sound.Cells
 public import Pi2.Sound.Good
+public import Pi2.Circuit.Flow
 public import Pi2.Eval.Sound.Circuit.Check
 
 /-!

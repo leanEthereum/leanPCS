@@ -1,8 +1,8 @@
 -- New here: the honest trace's facts, every field proved.
 module
 
-public import Pi1.Complete.Core.Trace.Bus
-public import Pi1.Complete.Core.Trace.Copies
+public import Pi1.Complete.Core.Trace.Bus.Final
+public import Pi1.Complete.Core.Trace.Copies.Main
 
 /-!
 # The honest trace's facts

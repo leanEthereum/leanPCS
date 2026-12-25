@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.Good
+public import Pi2.Piop.SumPlan
 
 /-!
 # S32's chain: the block fold, then the identity

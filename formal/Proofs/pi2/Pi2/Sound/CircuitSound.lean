@@ -8,6 +8,7 @@ import Pi2.Sound.Circuit.Pairs
 public import Pi2.Sound.Circuit.Check
 public import Pi2.Sound.Good
 import PcsUse.Frame
+public import Pi2.Circuit.Accepts
 
 /-!
 # π2's circuit part, from the evaluated checks

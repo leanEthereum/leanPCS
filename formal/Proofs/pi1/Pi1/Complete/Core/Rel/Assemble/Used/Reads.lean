@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Exact
-public import Pi1.Complete.Core.Rel.Assemble.C1
+public import Pi1.Complete.Core.Rel.Assemble.C1.Constraint
 
 /-!
 # The columns the leaf relations read at `t`

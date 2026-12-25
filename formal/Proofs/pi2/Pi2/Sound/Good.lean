@@ -3,7 +3,6 @@ module
 public import Pi2.Sound.Algebra
 public import Pi2.Sound.Rel
 public import Pi2.Sound.Slots
-public import Pi2.Piop
 
 /-!
 # π2's algebra: the bad sets and D8t's chain

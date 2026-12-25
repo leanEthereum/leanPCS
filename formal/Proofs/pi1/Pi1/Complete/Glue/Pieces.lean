@@ -2,10 +2,8 @@
 module
 
 public import Pi1.Complete.Glue.End
-public import Pi1.Complete.Glue.Prefix
 public import Pi1.Complete.Glue.FlockForm
 public import Pi1.Complete.Glue.Flushes
-public import Pi1.Complete.Core.Flock.Lin
 public import Pi1.Complete.Core.Flock.Skip
 public import Pi1.Complete.Core.Flock.Witness.Holds
 public import Pi1.Complete.Core.Flock.Rows.Main

@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Flock.Keccak.Instance
+public import Pi1.Flock.Keccak.Rec3
 import Pi1.Rounds.PiopSound
 
 @[expose] public section

@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Batch.Tables
 public import Pi1.Complete.Core.Batch.Reads
+public import Pi1.Sound.Code.BatchLink
 
 /-!
 # The batch's rounds, prover and verifier

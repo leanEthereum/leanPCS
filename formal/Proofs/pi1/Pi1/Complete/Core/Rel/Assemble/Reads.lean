@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Columns
+public import Pi1.Complete.Core.Rel.AtT.Chunks
 
 /-!
 # `C2`'s columns read back

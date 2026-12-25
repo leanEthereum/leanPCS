@@ -22,7 +22,7 @@ rounds by position (`rd`), so a prefix of a transcript parses too.
 (`badAtK`: `pointBad`, `skipBad`, `zcBad`, `alphaBad`, `sumBad`, `ringBad`) of the parse of the rounds so far, this
 round's message and its challenges so far, at the setup `kSetup F κ`. Its sizes (`dBoundK`, from `card_badM`): `1`
 for each of `τ`'s `7 + κ` coordinates, `15` for `z`, `2` for each zerocheck round, `3` for `α`, `2` for each lincheck
-round, `1` for each of the ring map's six stages.
+round, `1` for each of the ring map's six stages; each at most `15` (`dBoundK_le`).
 
 **The prefix property** (`badAtK_congr`): the bad set at `(j, i)` reads only the rounds before `j`, round `j`'s
 message and its challenges before `i` (`AgreeAt`).
@@ -138,6 +138,11 @@ noncomputable def kBad (κ : ℕ) : KBadFamily κ := fun qf done msg pre ↦
 def dBoundK (κ : ℕ) (j _i : ℕ) : ℕ :=
   if j = 0 then 1 else if j = 1 then 15 else if j < 16 + κ then 2 else if j = 16 + κ then 3
   else if j < 28 + κ then 2 else 1
+
+/-- Every bad set size `dBoundK κ j i` is at most `15`. -/
+theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by
+  unfold dBoundK
+  split_ifs <;> omega
 
 theorem card_badAtK (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6) (j i : ℕ) :
     (badAtK F qf R j i).card ≤ dBoundK κ j i := by

@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.Circuit.Check
+public import Pi2.Circuit.Graph
 
 /-!
 # π2's witness holds π1's stream at its cells

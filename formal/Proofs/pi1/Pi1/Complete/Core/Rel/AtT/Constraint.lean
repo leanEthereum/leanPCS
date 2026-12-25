@@ -3,6 +3,8 @@ module
 
 public import Pi1.Complete.Core.Rel.AtT.Digits
 public import Base.Facts
+public import Pi1.Complete.Core.Rel.Holds
+public import Pi1.Complete.Core.Rel.Values.ReadBack
 
 /-!
 # The constraint quotient's relation at `t`

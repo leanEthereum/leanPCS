@@ -1,7 +1,6 @@
 module
 
 public import Pi2.Sound.Table
-public import Pi2.Circuit
 public import Security.Recursion
 import Base.Facts
 public import Pi2.Eval.Sound.Cells

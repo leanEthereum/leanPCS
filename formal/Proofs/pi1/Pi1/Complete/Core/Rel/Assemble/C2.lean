@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Read
+public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
 
 /-!
 # `C2`, its parts named

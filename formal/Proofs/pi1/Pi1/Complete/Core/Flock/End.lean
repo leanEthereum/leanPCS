@@ -2,7 +2,6 @@
 module
 
 public import Pi1.Complete.Core.Flock.Complete
-public import Pi1.Complete.Core.Flock.Term
 public import Pi1.Complete.Glue.Defs
 
 /-!

@@ -2,7 +2,7 @@
 -- (`Proofs/membership/Membership/Soundness/ChainBad.lean`) to `n` rounds and to π1's wide draws.
 module
 
-public import Pi1.Sound.Rate
+public import Pi1.Sound.Rate.Fresh
 public import Pi1.Rounds.Rbr
 
 /-!

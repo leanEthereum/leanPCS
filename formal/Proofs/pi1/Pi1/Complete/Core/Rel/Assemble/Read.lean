@@ -3,6 +3,10 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Place
 import Pi1.Ids.EvalCore
+public import Pi1.Complete.Core.Rel.AtT.Digits
+public import Pi1.Complete.Core.Rel.Quot.Cube
+public import Pi1.Complete.Core.Rel.Values.Bridge
+public import Pi1.Complete.Core.Rel.Values.Layout
 
 /-!
 # A placed `E` column read back

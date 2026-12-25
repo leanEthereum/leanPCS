@@ -2,7 +2,8 @@
 module
 
 public import Pi1.Basic
-public import Pi1.Complete.Core.Batch.Weights
+public import Pi1.Complete.Core.Batch.Prove
+public import Pi1.Ids.RingIn
 public import Pi1.Complete.TraceShape
 public import Pi1.Sound.Link.Shapes
 

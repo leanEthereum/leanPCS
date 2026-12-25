@@ -6,6 +6,7 @@ public import Pi1.Complete.Core.Rel.Quot.PartSha3
 public import Pi1.Complete.Core.Rel.Quot.Sum
 public import Pi1.Complete.Core.Trace.Copies.Names
 public import Security.Pi1
+public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 
 /-!
 # `Q_W` on the placed trace

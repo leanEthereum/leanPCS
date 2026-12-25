@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Sync
-public import Pi1.Sound.Code
+public import Pi1.Sound.Code.Values
 
 /-!
 # Reads and draws on a written stream

@@ -3,7 +3,6 @@ module
 
 public import Pi1.Hazard.ChainProg
 public import Pi1.Sound.Chain.Sound
-public import Pi1.Sound.Link
 public import Pi1.Ids.ZbNe
 public import Pi1.Ids.Shapes
 

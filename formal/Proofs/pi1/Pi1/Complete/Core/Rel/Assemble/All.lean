@@ -3,6 +3,8 @@ module
 
 public import Pi1.Complete.Core.Rel.Assemble.Fits
 import Base.Facts
+public import Pi1.Complete.Core.Rel.Values.Check
+public import Pi1.Complete.Core.Rel.Values.Tuple
 
 /-!
 # The relations at `t`, assembled

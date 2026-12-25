@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Common
-public import Pi1.Complete.Core.Rel.Heap
+public import Pi1.Complete.Core.Rel.Heap.Spec
 import Pi1.Complete.Core.Rel.Values.ReadBack
 
 /-!
