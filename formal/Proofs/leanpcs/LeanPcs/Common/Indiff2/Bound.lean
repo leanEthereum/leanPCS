@@ -100,6 +100,9 @@ fresh points (`ideal1_evalDistEq_ideal1F`): the simulator becomes `simulator2`, 
 the adversary's permutation queries and the honest direct calls (`ideal1FImpl`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common
@@ -504,6 +507,9 @@ Both worlds carry a book (`Book`) of the fresh draws, the direct calls' answers,
 the disagreement flag (`ideal1F_le_shadow`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common
@@ -748,6 +754,9 @@ a sponge path from another rooted state of the same capacity (`SInv.flag`). Unde
 discipline the violation flag stays down (`viol_false`), and each fresh draw collides with
 probability at most `q / |C|` (`prEvent_b0_le`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -1158,6 +1167,9 @@ uniform capacity, which collides with the at most `q` earlier capacities with pr
 `q / |C|` (`prEvent_b0_le`). So the worlds disagree with probability at most `q² / |C|`
 (`prEvent_disagree_le`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal

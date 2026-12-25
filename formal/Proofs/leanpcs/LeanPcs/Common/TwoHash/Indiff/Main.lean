@@ -586,6 +586,9 @@ input; `x` is a fresh rooted node, whose path is hidden (the distinguisher reach
 sponge has already been through) or new; `x` is a fresh unrooted node.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
@@ -1105,6 +1108,9 @@ reads back for the messages of `P.outs m` are the random oracle's (`inv_combHash
 these nodes.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
@@ -1450,6 +1456,9 @@ satisfies it. In particular, an answer of the full view differs from the simulat
 visible or a hidden collision (`diff_imp_bad_or_EC`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
@@ -1584,6 +1593,9 @@ path queries' answers are never used, and random-oracle queries commute
 path queries, the values of hidden paths are first drawn in the end phase, fresh: this is what
 the hidden-collision bound uses.
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
@@ -1800,6 +1812,9 @@ paths, and how rooted states hang off each other. So a fresh rooted node's value
 uniform draw, and so are the hidden paths' values drawn in the end phase.
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
@@ -1975,6 +1990,9 @@ The simulator over path values (`idealTImpl`) draws a rooted node's value from t
 (`VStruct`), the two agree in distribution once the path oracle's cache is forgotten
 (`idealTGame_evalDistEq_idealGame`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
@@ -2238,6 +2256,9 @@ random oracles' cache are forgotten, the real world over a lazily sampled random
 path whose oracle points have never been queried (`UInv`), which is a fresh uniform state too
 (`combReal_run_evalDistEq`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec
 
@@ -2680,6 +2701,9 @@ and the random permutation redraws there (`permFlag`, `funFlag`). Until the flag
 agree; a fresh permutation answer drawn by rejection is uniform over the unused points
 (`uniformAvoiding_rejection`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
@@ -3161,6 +3185,9 @@ Together: probability at most `(3q² + 2q) / |C|` for a distinguisher of cost `q
 (`prEvent_visRun_le`).
 -/
 
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
+
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -3636,6 +3663,9 @@ The proof chains the games of the previous modules:
 5. the combined game's ideal side is the ideal world (`map_run_combIdeal`,
    `map_run_visImpl_false`, `idealTGame_evalDistEq_idealGame`).
 -/
+
+-- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
+set_option linter.unusedSectionVars false
 
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal

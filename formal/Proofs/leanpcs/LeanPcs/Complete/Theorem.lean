@@ -64,6 +64,8 @@ theorem completenessBound_nonneg (Q : Nat) : 0 ≤ completenessBound Q := by
   unfold completenessBound
   positivity
 
+-- The bound's constants are powers of two past `2^256`.
+set_option exponentiation.threshold 600 in
 /-- The bound is at least one from `2^254` calls on. -/
 theorem one_le_completenessBound {Q : Nat} (hbig : 2 ^ 254 ≤ Q) : (1 : ℚ) ≤ completenessBound Q := by
   have hq : ((2 : ℚ) ^ 254) ≤ Q := by exact_mod_cast hbig
