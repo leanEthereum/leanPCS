@@ -153,17 +153,8 @@ private theorem find_keccakPi : ∀ p < 25,
   | n + 25, h => exact absurd h (by omega)
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ | 8, _ | 9, _ | 10, _ | 11, _ | 12, _
   | 13, _ | 14, _ | 15, _ | 16, _ | 17, _ | 18, _ | 19, _ | 20, _ | 21, _ | 22, _ | 23, _ | 24, _ =>
-    simp only [Keccak.lane, Array.getD_eq_getD_getElem?, Vector.size_toArray,
-      Fin.is_lt, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Vector.getElem?_toArray,
-      UInt64.xor_assoc, Vector.toArray_ofFn, keccakRho, List.getD_eq_getElem?_getD,
-      getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, List.length_cons, List.length_nil,
-      Nat.zero_add, Nat.reduceAdd, Option.map_some, Vector.getElem_replicate, Array.size_ofFn,
-      Array.getElem_ofFn, List.getElem_cons_zero, Nat.mod_succ, Nat.lt_add_one,
-      Nat.reduceLT, Nat.one_mod, Nat.zero_mod, Nat.sub_self, List.getElem_cons_succ,
-      Nat.reduceMod, Vector.getElem_setIfInBounds_self, roundLanes, Vector.getElem_mk,
-      List.getElem_toArray, ne_eq, Nat.zero_ne_one, not_false_eq_true,
-      Vector.getElem_setIfInBounds_ne, Vector.getElem_ofFn, Nat.reduceEqDiff, Nat.mod_self,
-      Nat.add_zero, Nat.sub_zero, Nat.add_one_sub_one, Nat.reduceSub]
+    simp [Keccak.lane, Array.getD_eq_getD_getElem?, keccakRho, List.getD_eq_getElem?_getD,
+      getElem_foldl_setIfInBounds, find_keccakPi, rhoPiSrc, roundLanes, UInt64.xor_assoc]
 
 /-- `keccakF1600`, restated. -/
 def keccakFLanes (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a

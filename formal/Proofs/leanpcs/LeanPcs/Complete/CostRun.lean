@@ -259,15 +259,15 @@ theorem calls_runFromLog (fuel height : ℕ) (hh : height ≤ 36) {α β : Type}
       omega
   | .commit ht w row k, S, sp, cs, n, Q, hp, hS => by
     unfold runFromLog
-    have h1 := hp.2.2.1
-    have hht : ht ≤ 36 := hp.1.trans hh
+    obtain ⟨hht0, -, h1, hk⟩ := hp
+    have hht : ht ≤ 36 := hht0.trans hh
     have hp2 : 2 ^ ht ≤ 2 ^ 36 := Nat.pow_le_pow_right (by norm_num) hht
     have hT := calls_buildTree ht 96 (Script.wordOf S) (wordOf_length hS)
     have hU : 7 * 2 ^ 36 + 2 ≤ 2 * runUnit fuel := by unfold runUnit; omega
     refine Calls.mono (N := (2 ^ ht * (8 * 96 / 136 + 1) + 2 ^ ht) +
       (1 + (1 + ((n - 2) * runUnit fuel + 0))))
       (hT.bind fun tree ↦ (calls_absorb _ _ _).bind fun sp0 ↦ (calls_absorb _ _ _).bind
-        fun sp1 ↦ (calls_runFromLog fuel height hh k _ sp1 _ (n - 2) Q hp.2.2.2
+        fun sp1 ↦ (calls_runFromLog fuel height hh k _ sp1 _ (n - 2) Q hk
           (optWordsLE_afterCommit hS)).bind fun _ ↦ Calls.pure' _ 0) ?_
     generalize runUnit fuel = U at *
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 := ⟨n - 2, by omega⟩
