@@ -280,11 +280,11 @@ theorem t_isTLayout : IsTLayout tZkLayout where
   table data masks := t_table data masks
   point p := t_point p
 
-/-- **`T`'s bad challenges' bounds**: leanPCS's and the `κ`-masks' `2 / 2^192`, below `2^-120`, and
-`2^-156`, below `2^-150`. -/
+/-- **`T`'s bad challenges' bounds**: leanPCS's and the `κ`-masks' `2 / 2^192`, below `2^-185`, and
+`2^-156`, below `2^-155`. -/
 theorem t_errors : MembershipErrors tZkLayout := by
-  show (69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 120 ∧
-    (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 150
+  show (69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 185 ∧
+    (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 155
   constructor <;> norm_num
 
 /-- **What `T`'s layout must satisfy holds** (Lemma 6′): `tZkLayout` is `T`'s deployed layout,

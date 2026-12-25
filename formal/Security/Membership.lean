@@ -20,8 +20,8 @@ Keccak-256 (`h40`) and SHAKE256-320 (the transcript, leanPCS's trees) call a cal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
-  `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`: 97.5 bits, the quadratic term reaching 1 at
-  `2^97.5` calls. For well-formed statements (`WellFormed`: a key of a PIOP contract with no
+  `zkBound Q = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504`: 123.9 bits, the first term's
+  `17 / 2^128` a call the limit. For well-formed statements (`WellFormed`: a key of a PIOP contract with no
   `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
@@ -290,12 +290,14 @@ answered by the simulator, one state throughout. -/
 def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : Distinguisher) : Rpm.Coins Bool :=
   (do (distinguisher (← simulator.simulate statement)).interp simulator.handle).run' simulator.start
 
-/-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `2^-119` a call (the field's, through `λ`'s and
-the masks' bad events, `docs/membership.md` §6.4) charged on its calls and the prover's `2^33`, the Merkle hybrid's
-quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; 97.5 bits as `−log₂ sup ε/T`,
-`T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^97.5`. -/
+/-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `17 / 2^128` a call, its calls' and the prover's
+`2^33` (a fresh answer whose challenge would be degenerate: in `K`, a label, near `sNear`; `docs/membership.md` §6.7),
+the calls' freshness at `2^-187`, the challenges drawn after the commitments (`2^-112`) and the capacity collisions:
+`17 (Q + 2^33) / 2^128 + (Q + 2^85) / 2^187 + 2^-112 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
+`T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
-  ((Q : Rat) + proofCalls) / 2 ^ 119 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
+  17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + 2 ^ 85) / 2 ^ 187 + 1 / 2 ^ 112 +
+    ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504
 
 /-- **Zero knowledge, one proof**, for the simulator `simulator`: for every well-formed statement and witness in the
 relation and every distinguisher of at most `Q` calls of `π`, `π⁻¹` on every path, the probabilities of `true` in
@@ -346,9 +348,8 @@ noncomputable def idealWorldPre (simulator : Simulator) (distinguisher : PreDist
       (choice.distinguish (← simulator.simulate choice.statement)).interp simulator.handle
     else pure false).run' simulator.start
 
-/-- **The bound with a first phase** at `N` calls in all: `zkBound`'s with `2^-109` for its constant. -/
-def zkPreBound (N : Nat) : Rat :=
-  ((N : Rat) + proofCalls) / 2 ^ 119 + ((N : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 109
+/-- **The bound with a first phase** at `N` calls in all: `zkBound`'s. -/
+def zkPreBound (N : Nat) : Rat := zkBound N
 
 /-- **Zero knowledge with a pre-proof phase**, for the simulator `simulator`: a distinguisher that first calls `π`,
 `π⁻¹`, then chooses the statement and the witness from their answers (a pair outside the relation, or a statement not
