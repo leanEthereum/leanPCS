@@ -13,7 +13,7 @@ public import PcsUse.Honest
 Coins cost nothing (`liftCoins_cost`), so neither do the prover's draws (`drawsW_cost`, `drawsT_cost`); a commitment
 makes at most `commitCost` calls and an opening `openCost` (`PcsUse.commit_cost'`, `PcsUse.prove_cost'`: leanPCS's
 counts level by level, about `5 · 2^23` and `2^31` at `2^28` words); the chain's draws and
-the verifier's reduction a few Keccak-256 calls each, the label `176` bytes for a well-formed statement
+the verifier's reduction a few SHAKE256-320 calls each (`chainHash_cost`), the label `176` bytes for a well-formed statement
 (`stageA_cost`, `stageS_cost`); the frame of an honest proof, whose three claims have at most `858` bytes
 (`alwaysOk_proveAll`), at most `2^8 + 2^20` (`frameS_cost`).
 -/
@@ -29,7 +29,6 @@ open PcsUse.Honest
 open LeanPcs LeanPcs.Protocol Spec.Keccak
 open Spec.Field Spec Spec.Membership
 open PcsUse (Always)
-open Membership.Soundness (keccak_cost_le)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-! ## Coins -/
@@ -95,50 +94,64 @@ section Chain
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
 
-/-- `Chain.initWith` hashes the label with Keccak-256 and starts the chain at the digest. -/
+/-- `Chain.initWith` hashes the label and starts the chain at the digest. -/
 theorem initWith_eq (lab : Bytes) :
-    Chain.initWith π lab = (fun h ↦ (⟨digestBytes h, []⟩ : Chain)) <$> Keccak.keccak256With π lab := by
+    Chain.initWith π lab = (fun h ↦ (⟨h, []⟩ : Chain)) <$> chainHashWith π lab := by
   unfold Chain.initWith
   rw [map_eq_bind_pure_comp]
   rfl
 
 /-- `sampleWith` hashes the state and pending words; the digest gives the challenge and the state. -/
 theorem sampleWith_eq (chain : Chain) :
-    chain.sampleWith π = (fun h ↦ (PcsUse.Chain.chalOfDigest h, (⟨digestBytes h, []⟩ : Chain))) <$>
-      Keccak.keccak256With π (chain.state ++ Membership.Soundness.pend chain.pending) := by
+    chain.sampleWith π = (fun h ↦ (elementOfBytes (h.drop 16), (⟨h, []⟩ : Chain))) <$>
+      chainHashWith π (chain.state ++ Membership.Soundness.pend chain.pending) := by
   unfold Chain.sampleWith
   rw [map_eq_bind_pure_comp]
   rfl
 
 end Chain
 
-/-- A chain fresh from a draw: a 32-byte state, nothing pending. -/
-def freshChain (chain : Chain) : Prop := chain.state.length = 32 ∧ chain.pending = []
+/-- The chaining function's digest has `40` bytes. -/
+theorem always_chainHash (d : Bytes) :
+    Always (chainHashWith Rpm.queryPermutation d) fun h ↦ h.length = 40 := by
+  unfold chainHashWith
+  exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦ LeanPcs.digestBytes_length h)
+
+/-- **The chaining function** on at most `n` bytes makes at most `blocks n` calls. -/
+theorem chainHash_cost (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
+    (chainHashWith Rpm.queryPermutation d).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks n) := by
+  unfold chainHashWith
+  refine cost_map _ (cost_mono ?_ (LeanPcs.Sound.Calls.blocks_mono h))
+  rw [Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.Natural.shake256_320With_natural
+    (fun x ↦ Rpm.toOracleComp x) Rpm.toOracleComp_pure Rpm.toOracleComp_bind]
+  simp only [Rpm.toOracleComp_queryPermutation]
+  exact PcsUse.hashCost.hash d
+
+/-- A chain fresh from a draw: a 40-byte state, nothing pending. -/
+def freshChain (chain : Chain) : Prop := chain.state.length = 40 ∧ chain.pending = []
 
 /-- `Chain.initWith` always returns a fresh chain. -/
 theorem always_initWith (lab : Bytes) :
     Always (Chain.initWith Rpm.queryPermutation lab) freshChain := by
   rw [initWith_eq]
-  exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
-    ⟨KeccakHash.digestBytes_length h, rfl⟩)
+  exact PcsUse.always_map ((always_chainHash _).mono fun _ h ↦ ⟨h, rfl⟩)
 
 /-- `sampleWith` always leaves a fresh chain. -/
 theorem always_sampleWith (chain : Chain) :
     Always (chain.sampleWith Rpm.queryPermutation) fun p ↦ freshChain p.2 := by
   rw [sampleWith_eq]
-  exact PcsUse.always_map ((PcsUse.Chain.always_true _).mono fun h _ ↦
-    ⟨KeccakHash.digestBytes_length h, rfl⟩)
+  exact PcsUse.always_map ((always_chainHash _).mono fun _ h ↦ ⟨h, rfl⟩)
 
 /-- Initialising a chain on at most `n` label bytes costs at most `blocks n` permutation calls. -/
 theorem initWith_cost (lab : Bytes) {n : ℕ} (h : lab.length ≤ n) :
     (Chain.initWith Rpm.queryPermutation lab).QueryCostAtMost Rpm.permutationCallCost (LeanPcs.Sound.Calls.blocks n) :=
       by
   rw [initWith_eq]
-  exact cost_map _ (keccak_cost_le _ h)
+  exact cost_map _ (chainHash_cost _ h)
 
-/-- Absorbing `xs` into a fresh chain and sampling costs at most `blocks n` permutation calls when `32 + 32 · xs.length
+/-- Absorbing `xs` into a fresh chain and sampling costs at most `blocks n` permutation calls when `40 + 32 · xs.length
   ≤ n`. -/
-theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n : ℕ} (h : 32 + 32 * xs.length ≤ n) :
+theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n : ℕ} (h : 40 + 32 * xs.length ≤ n) :
     ((chain.absorbAll xs).sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost
       (LeanPcs.Sound.Calls.blocks n) := by
   obtain ⟨st, p⟩ := chain
@@ -146,14 +159,15 @@ theorem sampleWith_cost {chain : Chain} (hc : freshChain chain) (xs : List E) {n
   dsimp only at hs hp
   subst hp
   rw [absorbAll_eq, sampleWith_eq]
-  refine cost_map _ (keccak_cost_le _ ?_)
+  refine cost_map _ (chainHash_cost _ ?_)
   simp only [List.nil_append, List.length_append, hs, Membership.Soundness.length_pend]
   exact h
 
-/-- **The reduction of a well-formed statement makes at most `7` calls.** -/
+/-- **The reduction of a well-formed statement makes at most `9` calls**: two blocks for the label (`176` bytes), for
+`α`'s and `s`'s messages (`136`) and for `t`'s (`200`), one for `r`'s (`40`). -/
 theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf : st.wellFormed = true) (stream : List
     E) :
-    (reduceWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 7 := by
+    (reduceWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 9 := by
   unfold reduceWith
   rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
     ⟨nU, _ | ⟨nV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;> try exact trivial
@@ -162,24 +176,24 @@ theorem reduceWith_cost (index : Spec.LeanPcs.Commitment) {st : Statement} (hwf 
   · exact trivial
   · have h0 := cost_mono (initWith_cost (label index st) (n := 176) (Membership.Soundness.length_label index hwf).le)
       (b := 2) (by decide)
-    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 5) h0 (always_initWith _) fun ch hch ↦ ?_
-    have h1 := cost_mono (sampleWith_cost hch [w0, w1, wOod] (n := 128) (by simp)) (b := 1) (by decide)
-    refine PcsUse.Chain.cost_bind_always (a := 1) (b := 4) h1 (always_sampleWith _) fun p hp ↦ ?_
-    have h2 := cost_mono (sampleWith_cost hp [t0, t1, tOod] (n := 128) (by simp)) (b := 1) (by decide)
-    refine PcsUse.Chain.cost_bind_always (a := 1) (b := 3) h2 (always_sampleWith _) fun q hq ↦ ?_
-    have h3 := cost_mono (sampleWith_cost hq [x, c, sum, nU, nV] (n := 192) (by simp)) (b := 2) (by decide)
+    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 7) h0 (always_initWith _) fun ch hch ↦ ?_
+    have h1 := cost_mono (sampleWith_cost hch [w0, w1, wOod] (n := 136) (by simp)) (b := 2) (by decide)
+    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 5) h1 (always_sampleWith _) fun p hp ↦ ?_
+    have h2 := cost_mono (sampleWith_cost hp [t0, t1, tOod] (n := 136) (by simp)) (b := 2) (by decide)
+    refine PcsUse.Chain.cost_bind_always (a := 2) (b := 3) h2 (always_sampleWith _) fun q hq ↦ ?_
+    have h3 := cost_mono (sampleWith_cost hq [x, c, sum, nU, nV] (n := 200) (by simp)) (b := 2) (by decide)
     refine PcsUse.Chain.cost_bind_always (a := 2) (b := 1) h3 (always_sampleWith _) fun r hr ↦ ?_
     have h4 : (r.2.sampleWith Rpm.queryPermutation).QueryCostAtMost Rpm.permutationCallCost 1 :=
-      cost_mono (sampleWith_cost hr [] (n := 32) (by simp)) (by decide)
+      cost_mono (sampleWith_cost hr [] (n := 40) (by simp)) (by decide)
     exact cost_bind (a := 1) (b := 0) h4 fun _ ↦ cost_pure _ 0
 
-/-- **The verifier's reduction makes at most `7` calls.** -/
+/-- **The verifier's reduction makes at most `9` calls.** -/
 theorem verifyWith_cost (index : Spec.LeanPcs.Commitment) (st : Statement) (stream : List E) :
-    (verifyWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 7 := by
+    (verifyWith Rpm.queryPermutation index st stream logRows).QueryCostAtMost Rpm.permutationCallCost 9 := by
   unfold verifyWith
   by_cases hwf : st.wellFormed = true
   · simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-    refine cost_bind (a := 7) (b := 0) (reduceWith_cost index hwf stream) fun o ↦ ?_
+    refine cost_bind (a := 9) (b := 0) (reduceWith_cost index hwf stream) fun o ↦ ?_
     split
     · split
       · split
@@ -259,16 +273,16 @@ theorem proveS_cost {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (c : Spec.Le
     CostE (proveS Rpm.queryPermutation err c z f) (openCost Spec.Prover.grindTries shape) :=
   costE_someOr (PcsUse.prove_cost' hv c z) _
 
-/-- `stageA` costs at most `3` on a well-formed statement. -/
+/-- `stageA` costs at most `4` on a well-formed statement. -/
 theorem stageA_cost (index : Index) {st : Statement} (hwf : st.wellFormed = true) (cells : Array K)
     (icom : Spec.LeanPcs.Commitment) (padding : List K) (wcom : Spec.LeanPcs.Commitment) :
-    CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 3 := by
+    CostE (stageA Rpm.queryPermutation Security.Membership.uniformDraw err index st cells icom padding wcom) 4 := by
   unfold stageA
-  refine costE_bind_always (a := 2) (b := 1) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 176)
+  refine costE_bind_always (a := 2) (b := 2) (costE_lift (cost_mono (initWith_cost (label icom st) (n := 176)
     (Membership.Soundness.length_label icom hwf).le) (by decide))) (alwaysOk_lift _ (always_initWith _))
     fun ch hch ↦ ?_
-  rw [← Nat.add_zero 1]
-  refine costE_bind (costE_lift (cost_mono (sampleWith_cost hch _ (n := 128) (by simp [sentOf])) (by decide)))
+  rw [← Nat.add_zero 2]
+  refine costE_bind (costE_lift (cost_mono (sampleWith_cost hch _ (n := 136) (by simp [sentOf])) (by decide)))
     fun p ↦ ?_
   rcases tdAt index st cells padding p.1 with _ | data
   · exact costE_throw _ _
@@ -287,15 +301,15 @@ theorem alwaysOk_stageA (index : Index) (st : Statement) (cells : Array K) (icom
   · exact alwaysOk_bind (alwaysOk_true _) fun _ _ ↦ alwaysOk_pure hp
   · exact alwaysOk_throw _ _
 
-/-- `stageS` from a fresh chain costs at most `8`. -/
+/-- `stageS` from a fresh chain costs at most `11`. -/
 theorem stageS_cost (index : Index) (hl : index.circuit.logRows = logRows) (st : Statement) (cells : Array K)
     (padding : List K) (icom wcom : Spec.LeanPcs.Commitment) {chain : Chain} (hc : freshChain chain)
     (tcom : Spec.LeanPcs.Commitment) :
-    CostE (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom) 8 := by
+    CostE (stageS Rpm.queryPermutation err index st cells padding icom wcom chain tcom) 11 := by
   unfold stageS
-  refine costE_bind (a := 1) (b := 7) (costE_lift (cost_mono (sampleWith_cost hc _ (n := 128) (by simp [sentOf]))
+  refine costE_bind (a := 2) (b := 9) (costE_lift (cost_mono (sampleWith_cost hc _ (n := 136) (by simp [sentOf]))
     (by decide))) fun q ↦ ?_
-  rw [← Nat.add_zero 7]
+  rw [← Nat.add_zero 9]
   refine costE_bind (costE_lift ?_) fun o ↦ ?_
   · rw [hl]
     exact verifyWith_cost _ _ _
