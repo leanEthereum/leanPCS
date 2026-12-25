@@ -72,7 +72,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 ## Where things are
 
 Every commitment is a PCS claim's (`crates/pcs_claim`): a root and an out-of-domain answer, one point a claim, one
-opening a claim. Membership's PIOP uses a SHAKE256-320 Fiat–Shamir chain, the recursion's a Keccak-256 one.
+opening a claim. Every PIOP's Fiat–Shamir is a SHAKE256 chain with a 40-byte state.
 
 **Zero-knowledge Merkle membership** (Keccak-256, depth 32), reduced to three PCS claims by seven field elements, as
 in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,878,615 of `2^22` rows, the public values
@@ -88,7 +88,7 @@ packed into eight pinned `K`-words), relabelled on the half domain.
   length, on value, on claim lengths other than `32, 64`, on a nonempty `piop_key` and on degenerate proofs.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (leanVM
-`9d50c92a3`: `42422001` with a `SHA3` table, one Keccak-f step a row). Its PIOPs and transcripts are at about 125 bits;
+`9d50c92a3`: `42422001` with a `SHA3` table, one Keccak-f step a row). Its PIOPs and transcripts are at about 155 bits;
 its commitments and claims are leanPCS's.
 
 - `crates/leanvm/univariate` (π1-rec4, `KECCAK_REC4`): a univariate PIOP for the Keccak VM's statement (two proof
@@ -101,7 +101,7 @@ its commitments and claims are leanPCS's.
   π2's PIOP and its contract (`pi2`), and the pipeline from a trace to both proofs (`pipeline`, low memory by default:
   `Q` committed in parts, its codeword not kept, the big-buffer arena).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier, the
-  Keccak-f block's terminal, the Keccak-256 transcript, the EVM recorder and code generator, the workloads.
+  Keccak-f block's terminal, the SHAKE256 transcript chain, the EVM recorder and code generator, the workloads.
 - `crates/leanvm/flock`: π1's Flock prover (from leanVM `42422001`), with the Keccak-f block and the univariate-skip
   zerocheck. `crates/leanvm/gf2_linear`: the prover's GF(2)-linear maps.
 - **The reference workload is 128 signatures**: `leanvm_rec::REFERENCE` = `leanvm_statement::shapes::reference()`
@@ -136,6 +136,8 @@ calls `T` of the permutation (the adversary's and the honest parties' the bound 
 `ε` the Lean's bound. Gas is transaction gas without the 21,000 base and the per-transaction and
 per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(data) + 5,000` (EIP-7976), the larger paid
 (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`; [`docs/frame.md`](docs/frame.md)).
+Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional), and a PIOP address of
+20 nonzero bytes (a frame that pays its standard gas pays 4 tokens a nonzero byte of its claim, 1 a zero byte).
 Provers: 8 cores (`taskset -c 0-7`), every opening by `lean_pcs_prover` ([`docs/prover.md`](docs/prover.md)), on an
 Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra), an AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512; the Ryzen)
 and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'s recursion benchmarks at 8 signatures
@@ -204,9 +206,9 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400 signatures outside it. Every transcript is a
   SHAKE256 chain with a 40-byte state, colliding after about `2^157` calls, below the linear terms. The statement:
   `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits. The rounds alone (`params/`,
-  openings at `2^-160` a query, each commitment bound to one list element by its out-of-domain answer), not a security
-  level: π1-rec4 159.98 bits at 128 signatures, 160.00 at 8, 159.95 at 400; π2 159.98 in D8t, 159.99 in S32; the
-  recursion 158.98 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
+  openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a
+  security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32;
+  the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 

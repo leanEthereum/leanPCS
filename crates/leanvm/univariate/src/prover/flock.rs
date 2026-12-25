@@ -26,7 +26,7 @@ pub struct FlockWitness {
 }
 
 /// The contract's chain as leanVM's flock prover's transcript: a scalar sent is 24 calldata bytes, a challenge one
-/// Keccak-256 of the state and the bytes since the last; every challenge is kept, in order.
+/// SHAKE256 of the 40-byte state and the bytes since the last; every challenge is kept, in order.
 pub struct Chain<'a> {
     pub writer: &'a mut KeccakWriter,
     pub samples: Vec<E>,

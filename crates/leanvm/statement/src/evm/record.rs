@@ -27,8 +27,8 @@ pub enum Node {
     },
     Add(u32, u32),
     Mul(u32, u32),
-    /// The transcript's seed: the chain's hash (`transcript::chain_seed`) of the name, the program's IV and the public
-    /// input, a 40-byte state.
+    /// The transcript's seed: the chain's hash (`transcript::chain_seed`) of the name, the 40-byte contract IV and the
+    /// public input, a 40-byte state.
     Seed,
     /// The transcript's step: the chain's hash (`transcript::chain_rate`) of a state and of the stream's bytes
     /// `from..to`, the next 40-byte state.

@@ -200,15 +200,15 @@ out-of-domain events; a wide query is charged the sum of its challenges' errors.
 |---|---|
 | `α`'s call | bus `16N/|E|` (`N = 2^21.62` tuples a side) + `γ`'s `60/|E|` + the zerocheck point's `(2^22 − 1)/|E|` |
 | Flock's rounds | the skip `(2^(k+1) − 1)/|E|`, degree-3 and degree-2 rounds: `≤ 15/|E|` each |
-| `t`'s call | the identities' `Σ deg ≈ 2^24.07` at their committed capacities, + the ring map's `6/|E|` |
+| `t`'s call | the identities' `Σ deg ≈ 2^24.07` at their committed capacities (`params/`'s sum, 17,653,749; the Lean's `degTotal` bounds it by 23,445,507), + the ring map's `6/|E|` |
 | `ρ`'s call | `(115 + 13 + 1)/|E|` (`C1`'s, `C2`'s and `F`'s relations) + `λ`'s 2 + the map's 6 |
 | the batch's pairs | `8/|E|` each (degree 8); the plain round `2/|E|` |
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
 stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `α`'s call
 (`2^-166.3` at 128 signatures). With leanPCS's openings (`2^-160` a query, charged once), a query's error is
-`2^-159.98` at 128 signatures, `2^-160.00` at 8, `2^-159.95` at 400 (`params/leanvm_univariate_params.py`: the rounds
-alone, not a security level; charged over the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean
+`2^-159.96` at 128 signatures, `2^-159.99` at 8, `2^-159.90` at 400 (`params/leanvm_univariate_params.py`: the rounds
+alone over two words a commitment, as the Lean charges them, not a security level; charged over the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean
 (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two
 words a commitment (the survivor in each of two readings of the word): `2^-163` a call at 8 and 128 signatures, with
 the out-of-domain events below `2^-170`, `2^-157` for the extraction of the claims and the setup, and the

@@ -92,7 +92,8 @@ JL = {16: 194, 17: 429, 18: 148, 19: 155, 20: 164, 21: 169, 22: 170, 23: 171, 24
       28: 58, 29: 58, 30: 43, 31: 35, 32: 29}
 EPS_OPEN = Fraction(1, 2 ** 160)
 # The out-of-domain answer: each commitment carries its polynomial's value at a point drawn from its root, which singles
-# out one element of its list; the rounds are then charged over that element alone (`OOD`), plus, a query, the chance
+# out one element of its list; the rounds are then charged as the Lean charges them, over two words a commitment (the
+# survivor in each of two readings of the word, the Lean's `listB = 2`) (`OOD`), plus, a query, the chance
 # that a fresh coordinate makes two list elements agree (`C(L, 2)` values) or one fit an answer already named (`L`
 # values), with leanPCS's Johnson lists `JL` (the Lean's `Pi1.Sound.Chain.collBad`, `lateBad`).
 OOD = "ood"
@@ -230,7 +231,7 @@ def values_at_t():
 
 def lists(a, table=None):
     if table == OOD:
-        return 1, 1
+        return 2, 2
     table = LIST_HI if table is None else table
     return table.get(a["s1"]), table.get(a["s2"])
 

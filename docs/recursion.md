@@ -150,9 +150,11 @@ committed, novel basis).
 π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t)
 the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant:
 `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)`
-(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The contract
-computes the chain with EIP-8563's `KECCAKF1600` (`evm_link::sponge::absorb`; the state kept in its sponge's memory
-between hashes, `leanvm_statement::evm::codegen::chain_code`).
+(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The
+circuit's digest (`Circuit::digest`) is a Keccak-256, and π1's contract IV takes leanVM's 32-byte program IV, so the
+IV binds the width, the layout and the program at `2^128` collision resistance, not `2^160`. The contract computes the
+chain with EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`; the state kept in place between hashes, the data
+absorbed from calldata, `leanvm_statement::evm::codegen::chain_code`).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a
 product: `ω_{2k+1} = ω_{2k} + 1`); the groups' indicator fractions; `P_v(t) + κ(t) = v_0 + w_m A/B`; `c(α) = C_n/C_d`;
@@ -223,14 +225,15 @@ rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds alo
 Charged over the lists instead (`listHi`, `L_W L_Q` = 825 · 277 in D8t, 824 · 414 in S32), `t`'s round would be at
 148.2 and 148.6 bits.
 
-**π2's rounds: `2^-166.0` a query (D8t), `2^-167.0` (S32), with the out-of-domain events; with the openings,
-`2^-160` a query charged once: 159.98 and 159.99 bits.** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
+**π2's rounds: `2^-164.0` a query (D8t), `2^-165.0` (S32), over two words a commitment (the out-of-domain answer's
+survivor in each of two readings, as the Lean charges it), with the out-of-domain events; with the openings, `2^-160`
+a query charged once: 159.91 and 159.96 bits.** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
 composition**: off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
 ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
-Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
+SHAKE256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
 π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root of
 `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`), about
-`2^-174` a query. **The recursion's rounds**: 158.98 bits at 128 signatures in both folds (`params/`), π2's and π1's
+`2^-174` a query. **The recursion's rounds**: 158.94 bits at 128 signatures in D8t, 158.96 in S32 (`params/`), π2's and π1's
 openings the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is π2's (`pi2Bound`: its
 rounds summed, `(2^29 + 2^18)/2^192` a call with two words a commitment (the survivor in each of two readings of the
 word) and the out-of-domain events, `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three)

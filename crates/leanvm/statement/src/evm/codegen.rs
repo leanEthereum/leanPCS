@@ -18,8 +18,8 @@ use evm_link::{Options, Program, Tags, sponge};
 use crate::evm::record::{Graph, Node};
 use crate::transcript::{CHAIN_PAD, STATE_BYTES};
 
-/// The chain's sponge state: Keccak-f's 200 bytes, where the state lives between hashes; the message is laid out after
-/// it ([`chain_code`]).
+/// The chain's sponge state: Keccak-f's 200 bytes, where the state lives between hashes; a step absorbs its data into
+/// it from calldata, no message buffer ([`chain_code`]).
 const CHAIN_STATE: usize = sponge::STATE_BYTES;
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian

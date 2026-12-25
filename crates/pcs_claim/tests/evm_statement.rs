@@ -30,6 +30,12 @@ fn claim(rng: &mut StdRng, n: usize, seed: u8) -> PcsClaim {
 /// A contract whose outputs are these claims' words (copied from its code; the even claims' answer as a word
 /// `root[32..40] || ood`), returning the statement of `given` hashes at calldata offset `at`, then of the claims.
 fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
+    contract_with(claims, given, 0).code
+}
+
+/// [`contract`] with `scratch` bytes of scratch memory, filled with `0xff` bytes first (dead by the statement, which
+/// then lays its buffers over them: `assemble`'s `pack = 0`).
+fn contract_with(claims: &[PcsClaim], given: Option<(usize, usize)>, scratch: usize) -> evm_link::Assembled {
     let mut data = Vec::new();
     let mut words = Vec::new();
     for (index, c) in claims.iter().enumerate() {
@@ -56,6 +62,10 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     }
     let outputs = data.len() / 32;
     let mut items = Vec::new();
+    for at in (0..scratch).step_by(32) {
+        let junk = [&op::push(&[0xff; 32])[..], &op::push_usize(at), &[op::MSTORE]].concat();
+        items.push((Item::Code(junk), TAG));
+    }
     if outputs > 0 {
         items.push((
             Item::CopyConst {
@@ -70,11 +80,11 @@ fn contract(claims: &[PcsClaim], given: Option<(usize, usize)>) -> Vec<u8> {
     let program = Program {
         items,
         data,
-        scratch: 0,
+        scratch,
         outputs,
         ending: Ending::Statement,
     };
-    assemble(&program, &Options::default()).code
+    assemble(&program, &Options::default())
 }
 
 #[test]
@@ -99,6 +109,28 @@ fn the_contracts_statement_is_pcs_statement() {
         let output = machine::call(&code, &[], &calldata).output;
         let hashes: Vec<[u8; 40]> = given.iter().copied().chain(claims.iter().map(PcsClaim::hash)).collect();
         assert_eq!(output, Some(statement_of_hashes(&hashes).to_vec()), "{ns:?}");
+    }
+    // The statement's buffers over dead scratch memory full of `0xff` (`pack = 0`): the memory is the scratch and the
+    // outputs alone, and the statement the same.
+    for ns in [&[16usize][..], &[24, 26, 28], &[28; 6]] {
+        let claims: Vec<PcsClaim> = ns
+            .iter()
+            .enumerate()
+            .map(|(k, &n)| claim(&mut rng, n, k as u8))
+            .collect();
+        let given: Vec<[u8; 40]> = (0..3).map(|k| [k as u8 + 7; 40]).collect();
+        let calldata = [&[0xee; 5][..], given.as_flattened()].concat();
+        let scratch = 8192;
+        let assembled = contract_with(&claims, Some((5, 3)), scratch);
+        let outputs = claims.iter().map(|c| 4 + c.point.len()).sum::<usize>();
+        assert_eq!(
+            assembled.memory_words,
+            (scratch + 32 * outputs).div_ceil(32),
+            "{ns:?}: no memory past the outputs"
+        );
+        let output = machine::call(&assembled.code, &[], &calldata).output;
+        let hashes: Vec<[u8; 40]> = given.iter().copied().chain(claims.iter().map(PcsClaim::hash)).collect();
+        assert_eq!(output, Some(statement_of_hashes(&hashes).to_vec()), "{ns:?} over dead scratch");
     }
     // Given hashes alone.
     let calldata = [9u8; 80];

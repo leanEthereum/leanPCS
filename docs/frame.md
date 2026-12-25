@@ -55,9 +55,11 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 the rest at 4 tokens a byte whatever its value: a proof is elided from the signature hash) at 4 gas a token, plus the
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
-costs are left out. Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
+costs are left out. Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional).
+Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
 Fast-Prover/High-Gas's pays its standard gas, its transcript's and statement's SHAKE256 on `KECCAKF1600` past the
-floor. The figures: `AGENTS.md`,
+floor, so its price depends on the zero bytes of its claim (the PIOP's address and the public input: 12 gas each):
+the figures take an address of 20 nonzero bytes. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame
@@ -70,7 +72,13 @@ concatenations of 40-byte hashes), or the lists are equal and `claim_hash` colli
 Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output bits among `T` permutation calls with
 probability about `T² / 2^320` (the Lean's `PcsUse.statementCollision_le`: `T·T/2^320` for the outputs, plus the
 sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags differ within the first word, so no input
-of one use is an input of the other. So off that event (**160.0 bits**, the worst case over every number of calls `T`
+of one use is an input of the other. `h40` is leanPCS's tree hash too: a statement of 12 claims hashes
+`tag32("leanPCS-statement") ‖ H_1 ‖ … ‖ H_12`, 512 bytes, the size of a level-0 leaf, so that leaf would have the
+statement as its digest. This is harmless: a commitment's root is a parent's digest (80 bytes of input), and no
+statement or claim input is 80 bytes (`32 + 40k`, `32 + 90 + 24n`). Likewise a PIOP author keeping a SHAKE256
+Fiat–Shamir chain (π1's, π2's, membership's) must make every step absorb data of a length no leanPCS hash input has
+(here no step absorbs exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`). So
+off that event (**160.0 bits**, the worst case over every number of calls `T`
 as `−log₂ sup min(1, ε)/T`; the enshrined target is 160) `L = L'`, and the PIOP's
 knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.
 

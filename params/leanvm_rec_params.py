@@ -49,9 +49,10 @@ def stack(words):
 
 def pi2_rounds(log_n, row, table):
     """pi2's rounds in D8t's rows (W's fold at rho): (label, error numerator over 2^192, union). Q holds H, q's two
-    digits and the zero slot G (16 slots of N). With the out-of-domain answer (`uni.OOD`) each list is one element."""
+    digits and the zero slot G (16 slots of N). With the out-of-domain answer (`uni.OOD`) each list is two words, as the
+    Lean charges it (the survivor in each of two readings)."""
     n = 1 << log_n
-    lw, lq = (1, 1) if table == uni.OOD else (table[stack(n)], table[stack(16 * n)])
+    lw, lq = (2, 2) if table == uni.OOD else (table[stack(n)], table[stack(16 * n)])
     return lw, lq, [
         # Σ_V h − c(α) = Σ_p r_p / (α + p) over the N + J poles V ∪ T: nonzero unless every residue is (each pull the
         # push sent to it, each hole zero, each port's fingerprint F_J); its numerator below N + J; D vanishing on V_m
@@ -93,7 +94,7 @@ def main():
     print("== π2's circuit in D8t's rows of 8 (MEASURED)")
     for xmss, used in POSITIONS_D8T.items():
         print(f"  {xmss} signatures: {used:,} positions of 2^24 ({100 * used / 2 ** 24:.1f}%), π1's three claims hashed")
-    for name, table in (("bound to one element by the out-of-domain answer", uni.OOD), ("listHi", uni.LIST_HI),
+    for name, table in (("two words a commitment by the out-of-domain answer", uni.OOD), ("listHi", uni.LIST_HI),
                         ("jl", uni.JL)):
         pi1 = {x: uni.pi1(x, table) for x in (8, 128, 400)}
         print(f"\n== lists {name}, the rounds alone (params/), not a security level: pi1-rec4 {pi1[128]['total']:.2f}"

@@ -379,8 +379,7 @@ pub fn expand_ring<S: Scalar>(claim: &Combined<S>, map: &[S]) -> Combined<S> {
 /// absorbs `C1`'s commitment ([`bus_challenges`]); `t` and the ring switch's map's `f_0 … f_3` after `C2`'s
 /// ([`point_challenge`]); `ρ`, the batch's `λ` and `f_4`, `f_5` after the values at `t` ([`late_challenges`]). The
 /// batching sumcheck takes two variables a round ([`sumcheck_pairs`]). 107 Keccak-f in
-/// π1's transcript at the reference shape. It has no EVM contract of its own (`KECCAK256` gives no sponge rate):
-/// π2's circuit runs it.
+/// π1's transcript at the reference shape. It has no EVM contract of its own: π2's circuit runs it.
 pub const KECCAK_REC4: Variant = Variant { skip: 3 };
 
 /// The challenges after `C1`'s commitment, one wide draw: the bus's `α` (`c, c², c⁴, c⁸` of one `c`), `β`, the

@@ -28,8 +28,9 @@ pub use crate::frame::{FrameTxGas, PCS_GAS};
 /// The gas of `FIELD_MUL` (the EIP draft's `MULFIELD`).
 pub const FIELD_MUL_GAS: u64 = 10;
 
-/// Where [`call`] installs a contract.
-pub const VERIFIER: Address = Address::with_last_byte(0xc0);
+/// Where [`call`] installs a contract: an address of 20 nonzero bytes, as a deployed one has about (the proof frame's
+/// key, whose zero bytes cost 1 token and the others 4: a frame that pays its standard gas pays for them).
+pub const VERIFIER: Address = Address::new([0x11; 20]);
 /// Who calls contracts, unless said otherwise.
 pub const CALLER: Address = Address::with_last_byte(0xca);
 /// Who deploys contracts.

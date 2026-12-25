@@ -12,7 +12,7 @@
 //! - [`circuit`]: the membership circuit (one χ gate on bits, [`circuit::membership`]) and its witness;
 //!   [`statement`]: the statement and its secret.
 //! - [`domain`], [`ntt`], [`half`], [`poly`]: the Cantor-basis domain, its transforms, the half domain's labels and
-//!   the prover's polynomial kernels; [`scalar`]: the verifier's scalar and channel; [`transcript`]: the Keccak-256
+//!   the prover's polynomial kernels; [`scalar`]: the verifier's scalar and channel; [`transcript`]: the SHAKE256-320
 //!   Fiat–Shamir chain; [`opening`]: commitments and openings.
 
 pub mod circuit;
