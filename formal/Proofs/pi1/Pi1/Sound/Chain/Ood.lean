@@ -130,7 +130,7 @@ theorem ext_point {t t' : ℕ} (h : t ≤ t') (n : ℕ) (r : Digest320) :
   rcases hbn : (List.range n)[b]? with _ | b'
   · rw [hbn] at hb
     cases hb
-  · rw [hbn] at hb ⊢
+  · rw [hbn] at hb
     simp only [Option.map_some, Option.some.injEq, Option.map_eq_some_iff, keccakOf] at hb ⊢
     obtain ⟨d, ⟨d', hd', rfl⟩, hc⟩ := hb
     exact ⟨_, ⟨d', answersOf_mono h hd', rfl⟩, hc⟩
@@ -172,11 +172,11 @@ theorem point_step {s : ℕ} (hs : s < T.length) {n : ℕ} (hn : n < 256) (r : D
       rw [← partialPoint_update hn hb]
       refine partialPoint_congr fun b' hb' ↦ ?_
       by_cases hbb : LeanPcs.oodInput n r b' = LeanPcs.oodInput n r b
-      · rw [if_pos hbb, hbb]
+      · rw [hbb, ite_eq_left_of_eq_true _ _ (eq_self _)]
         change (answersOf (T.take (s + 1)) (oodMsg n r b)).map truncate256 = _
         rw [answersOf_eq_map, ha]
         rfl
-      · rw [if_neg hbb]
+      · rw [ite_eq_right_of_eq_false _ _ (eq_false hbb)]
         change (answersOf (T.take (s + 1)) (oodMsg n r b')).map truncate256 =
           (answersOf (T.take s) (oodMsg n r b')).map truncate256
         congr 1

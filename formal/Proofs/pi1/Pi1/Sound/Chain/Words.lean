@@ -119,7 +119,7 @@ theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (l
   -- the reading `Wd`: the word the extractor read, a reading at every later step and at every earlier coordinate's
   obtain ⟨Wd, hWtc, hlate, hearly, htarget⟩ : ∃ Wd : Spec.Prover.Word, wordUnder (answersOf (T.take tc)) sh r = Wd ∧
       (∀ s, Kt ≤ s → s ≤ T.length → Wd ∈ readings sh (rateEvals (T.take s)) r) ∧
-      (∀ s b a', s < Kt → Born T (oodMsg sh.n r b) a' s → Wd ∈ readings sh (rateEvals (T.take s)) r) ∧
+      (∀ s b a', s < Kt → b < sh.n → Born T (oodMsg sh.n r b) a' s → Wd ∈ readings sh (rateEvals (T.take s)) r) ∧
       (∀ w, w ∈ soleOf sh Wd (P Kt) v → w ∈ survOf sh (rateEvals (T.take Kt)) cm) := by
     by_cases hknown : ∃ z, PcsUse.shakeAt (T.take tc) z = some r
     · obtain ⟨z, hz⟩ := hknown
@@ -128,14 +128,14 @@ theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (l
       have hwT : ∀ s, s ≤ T.length → (∃ z', PcsUse.shakeAt (T.take s) z' = some r) →
           wordUnder (answersOf (T.take s)) sh r = wordUnder (answersOf T) sh r := fun s hsT ⟨z', hz'⟩ ↦
         PcsUse.wordUnder_take_eq hs hsT sh hz'
-      refine ⟨wordUnder (answersOf T) sh r, hwT tc htc ⟨z, hz⟩, fun s hKs hsT ↦ ?_, fun s b a' hsK hb' ↦ ?_,
+      refine ⟨wordUnder (answersOf T) sh r, hwT tc htc ⟨z, hz⟩, fun s hKs hsT ↦ ?_, fun s b a' hsK hbn hb' ↦ ?_,
         fun w hw ↦ ?_⟩
       · refine List.mem_cons.mpr (Or.inl ?_)
         rw [hev, hwT s hsT ⟨z, answersOf_mono hKs (hend z hzT)⟩]
       · refine List.mem_cons.mpr (Or.inl ?_)
         rw [hev]
         by_cases hks : ∃ z', PcsUse.shakeAt (T.take s) z' = some r
-        · exact hwT s (by omega) hks
+        · exact (hwT s (by omega) hks).symm
         · exfalso
           -- the root is found between the coordinate's birth and `Kt`
           have hzK := hend z hzT
@@ -167,14 +167,14 @@ theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (l
           rw [hev]
           exact hwT Kt hKT ⟨z, hend z hzT⟩
         unfold soleOf at hw ⊢
-        rw [hK, hev]
+        rw [hK, ptOf, hev]
         exact hw
     · have hnone : wordUnder (answersOf (T.take tc)) sh r = wordUnder (fun _ ↦ none) sh r :=
         PcsUse.wordUnder_of_unknown _ sh fun z hz ↦ hknown ⟨z, hz⟩
       refine ⟨_, hnone, fun s _ _ ↦ List.mem_cons_of_mem _ List.mem_cons_self,
-        fun s _ _ _ _ ↦ List.mem_cons_of_mem _ List.mem_cons_self, fun w hw ↦ Set.mem_union_right _ ?_⟩
+        fun s _ _ _ _ _ ↦ List.mem_cons_of_mem _ List.mem_cons_self, fun w hw ↦ Set.mem_union_right _ ?_⟩
       unfold soleOf at hw ⊢
-      rw [hev]
+      rw [ptOf, hev]
       exact hw
   rw [hWtc] at hqm
   obtain ⟨hqc, hqf⟩ := hqm
@@ -202,7 +202,7 @@ theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (l
       point_transition (P := fun p ↦ AgreeOn q' q p) hn r (Nat.zero_le Kt) hKT
         (by rw [point_zero]; exact not_agreeOn_replicate hne) (hq'f.agreeOn hfit)
     refine hod ⟨s, hborn.lt, _, a', hborn.after, hborn.before, Or.inl ⟨?_, sh, hsh, r, b, hb', rfl, Wd,
-      hearly s b a' hsK hborn, q', hq'c, q, hqc, ?_, ?_⟩⟩
+      hearly s b a' hsK hb' hborn, q', hq'c, q, hqc, ?_, ?_⟩⟩
     · rw [hev, answersOf_eq_map, hborn.before]
       rfl
     · rw [ptOf, hev]
