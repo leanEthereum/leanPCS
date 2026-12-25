@@ -16,17 +16,19 @@ import Mathlib.LinearAlgebra.Lagrange
 /-!
 # Folding interleaved words without the lane factor
 
-`exists_pair_of_lineExact` pays one exceptional set per lane. A family `b` of an extension `F'` of
+Folding lane by lane pays one exceptional set per lane. A family `b` of an extension `F'` of
 `F`, linearly independent over `F`, packs the lanes `w : ρ → ι → F` into the one word
 `x ↦ ∑ u, w u x • b u` over `F'`, and a tuple `P` of polynomials over `F` into the polynomial
 `∑ u, b u (P u)` over `F'`, which determines `P`. Exact line agreement of the code over `F'`, on
 the same domain, then gives one exceptional set for all lanes.
 
-* `exists_pair_of_lineExact_ext`: **the fold by exact line agreement over an extension.** With a
-  threshold `A ≥ k`, the statement of `exists_pair_of_lineExact` with at most `⌊B⌋₊` exceptional
-  challenges, whatever the number of lanes. A polynomial of degree below `k` over `F'` taking a
-  packed word on at least `k` points is the packing of a tuple over `F`, which is why the
-  threshold exceeds the degree.
+* `exists_pair_of_lineExact_ext`: **the fold by exact line agreement over an extension.** If the
+  code over `F'` has uniform exact line agreement with a threshold `A ≥ k`, at most `⌊B⌋₊`
+  challenges `s` are exceptional, whatever the number of lanes, and for every other `s` every
+  tuple `P` of degree below `k` agreeing with the fold `(1 − s) f + s g` on a set `S` of at least
+  `A` columns is `(1 − s) P₀ + s P₁` for a pair of degree below `k` agreeing with `(f, g)` on all
+  of `S`. A polynomial of degree below `k` over `F'` taking a packed word on at least `k` points
+  is the packing of a tuple over `F`, which is why the threshold exceeds the degree.
 * `exists_pair_of_lineExact_interleaved`: the same from exact line agreement over every field, at
   the extension `RatFunc F`.
 -/

@@ -27,8 +27,11 @@ state or into the answer of an earlier call, keeping the capacity. On lane state
 The verifier's Fiat-Shamir sponge (`Spec/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
-state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover,
-`duplexVm_romHonestComp`.
+state, itself the seed or a later answer (`admissibleVm_seedInput`, `admissibleVm_duplexInput`).
+The sponge's steps keep the discipline (`duplexP_duplex`, `duplexP_absorb`, `duplexP_squeeze`,
+`duplexP_absorbNonce`), and so does the honest prover's proof-of-work search (`duplexP_searchM`,
+`duplexP_findNonceBelow`).
+
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
