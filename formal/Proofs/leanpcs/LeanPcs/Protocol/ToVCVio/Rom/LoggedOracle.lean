@@ -24,15 +24,15 @@ The bounds of `LeanPcs.Protocol.ToVCVio.Rom.Potential` apply to `loggedRO`
 (`loggedRO_isLazySampler`). For `Φ` on logs whose expectation rises by at most `δ` at every
 fresh query to either oracle (`LogFreshStepBound Φ δ`, `logFreshStepBound_iff`), a computation
 with at most `Q` queries run from `ℓ₀` reaches an event forcing `1 ≤ Φ` of the final log with
-probability at most `Φ ℓ₀ + Q · δ` (`prEvent_run_loggedRO_le_of_freshStepBound`). The
-length-indexed form (`prEvent_run_loggedRO_le_of_freshStepAt`) takes an increment `δ k` at logs of
-length `k` and sums it over the lengths the run passes.
+probability at most `Φ ℓ₀ + Q · δ` (`prEvent_run_loggedRO_le_of_freshStepBound`).
 
 The log determines a cache, its lookup function (`cacheOf`). Running `loggedRO` from `ℓ₀` and
 reading the final log as a cache has the same distribution of output and cache as VCVio's
 `randomOracle` run from `cacheOf ℓ₀` (`map_run_simulateQ_loggedRO`). So a bound proved with an
 order-aware potential on logs is a bound about `randomOracle`
-(`prEvent_romExperiment_le_of_logFreshStepAt`).
+(`prEvent_run_randomOracle_eq_loggedRO`): the adversary-then-verifier experiment `romExperiment`
+is the experiment against `loggedRO` (`logExperiment`, `prEvent_romExperiment_eq_logExperiment`).
+
 -/
 
 namespace LeanPcs.Protocol

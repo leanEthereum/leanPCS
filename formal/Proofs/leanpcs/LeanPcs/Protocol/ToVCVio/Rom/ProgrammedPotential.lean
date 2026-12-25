@@ -23,9 +23,10 @@ The potential bounds of `LeanPcs.Protocol.ToVCVio.Rom.Potential` hold against a 
 when a programmed answer raises the potential no more than its budget allows: for a potential
 indexed by the remaining query budget that a fresh uniform answer does not raise in expectation
 and a programmed answer does not raise, the expected payoff of a computation with at most `Q`
-queries is at most `Φ Q s₀` (`lintegral_run_le_of_programmedBudgeted`). The size-indexed Markov
-form (`prEvent_run_le_of_programmedStepAt`) takes an increment `δ k` at states of size `k`, in
+queries is at most `Φ Q s₀` (`lintegral_run_le_of_programmedBudgeted`). The size-indexed form
+(`lintegral_run_le_of_programmedStepAt`) takes an increment `δ k` at states of size `k`, in
 expectation at a uniform answer and outright at a programmed one.
+
 -/
 
 namespace LeanPcs.Protocol

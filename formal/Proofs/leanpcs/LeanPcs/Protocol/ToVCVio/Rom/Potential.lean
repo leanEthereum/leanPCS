@@ -31,10 +31,10 @@ point `t` that `s` does not answer, the expected potential after recording a uni
 
   `(∑ u, Φ (record s t u)) / |R t| ≤ Φ s + δ`.
 
-The conclusion is global (`lintegral_run_le_of_freshStepBound`): after a run of a computation
-with at most `Q` queries from the state `s₀`, the expected potential of the final state is at
-most `Φ s₀ + Q · δ`. By Markov's inequality at one, an event on the output and final state that
-forces `1 ≤ Φ` has probability at most `Φ s₀ + Q · δ` (`prEvent_run_le_of_freshStepBound`). The
+The conclusion is global: after a run of a computation with at most `Q` queries from the state
+`s₀`, the expected potential of the final state is at most `Φ s₀ + Q · δ`. By Markov's inequality
+at one, an event on the output and final state that forces `1 ≤ Φ` has probability at most
+`Φ s₀ + Q · δ` (`prEvent_run_le_of_freshStepBound`). The
 process `Φ (state after j queries) - j · δ` is a supermartingale; the lemma is the
 supermartingale form of a union bound over fresh random-oracle queries. Cache hits leave the
 state, and so the potential, unchanged; they spend query budget all the same, which only
@@ -44,12 +44,9 @@ The constant-increment form does not cover every argument: the birthday bound pa
 the query that meets a cache with `k` entries. The budgeted form `IsLazyBudgetedPotential`
 indexes the potential by the number of queries still allowed, `Φ n s`, and asks that a fresh
 query take `Φ (n + 1)` down to `Φ n` in expectation and that more budget never lowers the
-potential. The final bound is then `Φ Q s₀` (`lintegral_run_le_of_budgeted`). Two instances
-are provided: the constant form `Φ n s = Φ s + n · δ` (`IsLazyBudgetedPotential.ofFreshStep`),
-and the size-indexed form (`IsLazyBudgetedPotential.ofFreshStepAt`), for a size that a fresh query
-raises by one, such as the length of a log, and an increment `δ k` at states of size `k`, such as a
-failure probability proportional to the log length: `Φ n s = Φ s + δ (size s) + ⋯ +
-δ (size s + n - 1)`.
+potential. The final bound is then `Φ Q s₀` (`lintegral_run_le_of_budgeted`,
+`prEvent_run_le_of_budgeted`). The constant form `Φ n s = Φ s + n · δ` is an instance
+(`IsLazyBudgetedPotential.ofFreshStep`).
 
 Potentials need not be indicator functions. A potential may be a conditional probability: the
 probability, given the current state, that the remaining fresh queries complete a bad pattern.
@@ -65,12 +62,11 @@ preserves lookups and recordings produce the same outcome distribution up to `f`
 (`map_run_simulateQ_eq_of_isLazySampler`); this is how a bound proved over ordered logs transfers
 to VCVio's `randomOracle`.
 
-For VCVio's `randomOracle` the module specialises the bounds to caches (`FreshStepBound`,
-`prEvent_run_randomOracle_le_of_freshStepBound`) and states the
+VCVio's `randomOracle` is a lazy sampler (`randomOracle_isLazySampler`). The module states the
 adversary-then-verifier experiment `romExperiment`: an adversary and then a verifier on the
-adversary's output run against one shared oracle from the empty cache, and
-`prEvent_romExperiment_le` bounds the probability that the verifier accepts while a bad
-condition holds by `(Q_A + Q_V) · δ`.
+adversary's output run against one shared oracle from the empty cache, the staged run
+(`romExperiment_eq`).
+
 
 Expectations are Lebesgue integrals against VCVio's output measure `𝒟[·]`; the expectation
 statements take a measurable-space instance on the outcome type together with

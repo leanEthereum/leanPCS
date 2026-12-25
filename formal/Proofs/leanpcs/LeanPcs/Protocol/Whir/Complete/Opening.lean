@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Complete.Opening
 
-  The honest prover of the WHIR opening, the statement's own (`openingFast`'s levels on the
-  stack's and the claims' tables), the commitment it opens, and the completeness of the stacked
-  opening as the simulation `OpeningComplete`.
+  The starting claim of the WHIR opening: the batched basis of the stack claims, and its table in
+  the WHIR variable order.
 -/
 
 module
@@ -14,25 +13,20 @@ public import Spec.Prover.Whir
 import Spec.Verifier.Parameters
 
 /-!
-# Completeness of the WHIR opening
+# The starting claim of the WHIR opening
 
-The verifier is `LeanPcs.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
-(`crates/verifier/src/lib.rs`, `whir.rs`), with the commitment `commitStack`.
-The honest prover is the statement's (`LeanPcs.WhirProver.levelsA`, `Spec/Prover/Whir.lean`) run
-on the stack's table and the batched claims' weight table in the WHIR variable order
-(`stackTable`, `basisTable`): the fold rounds on novel-basis coefficient tables, the next
-level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.
+The verifier is `LeanPcs.Protocol.Verifier.verifyStackedOpening` (`crates/verifier/src/lib.rs`).
+It batches the stack claims into one weight, `batchedBasis` (`evaluate_basis`),
+`p ↦ Σ_k s_k·w_k(p)` for the scales `s_k` and the claims' weights `w_k`.
 
-* `honestOpening μ R q claims`: the batching challenge, then those levels.
-* `stackCommit μ R q`, `follows_commitStack`: the stack's word, which `commitStack` reads, its
-  leaves carried from the first lane that holds a nonzero cell on.
-* `OpeningComplete`: **perfect completeness of the stacked opening as a simulation**: for an
-  admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
-  multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
-  `[stackCommit μ R q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. The consequences below take it as a hypothesis.
-* `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
-  interactive run it gives against every challenge function.
+
+* `isMultilinearFn_batchedBasis`: the batched basis of multilinear weights is multilinear.
+* `dot_values_eq_sum`: the batched value of claims that hold is the batched basis paired with the
+  stack.
+* `basisTable`: the batched basis at the rotated point, the weight table of the opening's starting
+  claim; `multilinearEval_basisTable`: the batched basis is its extension; `dot_values_eq_dot`:
+  **the starting claim**, the batched value is the pairing of the basis table with the stack table,
+  both in the WHIR variable order.
 -/
 
 namespace LeanPcs.Protocol.Whir.Complete

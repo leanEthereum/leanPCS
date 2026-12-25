@@ -26,14 +26,13 @@ has no query bound (`lintegral_run_add_le_of_costStep`): after a run from `s₀`
 
   `E[g] + c s₀ ≤ Φ s₀ + E[h]`
 
-for every payoff `g` and every `h` with `g + c ≤ Φ + h` on the reachable outcomes. With `h` the
-cost of the final state, an event that forces `1 ≤ Φ` has probability at most
-`Φ s₀ + E[c (final state)] - c s₀` (`prEvent_run_add_le_of_costStep`); `h` is free so that the
-bound composes over the stages of an experiment, the second stage's bound being the first stage's
-leaf condition.
+for every payoff `g` and every `h` with `g + c ≤ Φ + h` on the reachable outcomes; `h` is free so
+that the bound composes over the stages of an experiment, the second stage's bound being the
+first stage's leaf condition.
 
 For the logged oracle (`Rom.loggedRO`) the step condition is one oracle at a time
-(`LogCostStep`, `logCostStep_lazy`). Its instance for an event of fresh entries: `BadAt bad ℓ`
+(`LogCostStep`, `logCostStep_lazy`, `lintegral_run_loggedRO_add_le_of_costStep`).
+ Its instance for an event of fresh entries: `BadAt bad ℓ`
 says some entry of the log is bad for the entries before it, and `countL P ℓ` counts the left
 entries whose input satisfies `P`. If only an answer to an input of `P` can be bad, at most a `δ`
 fraction of the answers to a fresh one are, and no right entry is, the indicator of `BadAt bad` is
