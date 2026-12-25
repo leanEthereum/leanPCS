@@ -133,13 +133,13 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames. *Soundness* is the PIOP's $\log_2(Q/\varepsilon)$ against an adversary making $Q = 2^{64}$ hash calls; the PCS openings and the statement are at 160 bits.
 
-| Application | Frame data | Gas | PCS claims |
-|---|---|---|---|
-| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 |
-| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 |
+| Application | Frame data | Gas | PCS claims | Soundness |
+|---|---|---|---|---|
+| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 126 bits |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 137 bits |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 | 137 bits |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
