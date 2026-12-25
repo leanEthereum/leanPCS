@@ -88,8 +88,13 @@ theorem padAt_val {dom : UInt8} {msg : Array Bit} {data : Spec.Bytes} (hlen : ms
     · rw [ite_eq_right h2]
       have : ((decide (j < 8 * data.length + 8) && dom.toNat.testBit (j - 8 * data.length)) ||
           decide (j = 1088 * (data.length / 136 + 1) - 1)) = false := by
-        simpa only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.not_eq_true,
-          not_or, not_and, Bool.not_eq_false] using h2
+        obtain ⟨ha, hb⟩ := not_or.mp h2
+        rw [Bool.or_eq_false_iff]
+        refine ⟨?_, decide_eq_false hb⟩
+        by_cases hj : j < 8 * data.length + 8
+        · rw [decide_eq_true hj, Bool.true_and]
+          exact Bool.eq_false_iff.mpr fun h ↦ ha ⟨hj, h⟩
+        · rw [decide_eq_false hj, Bool.false_and]
       rw [this]; rfl
 
 theorem eval_blockBit (hok : F.ok c = true) (hw : Satisfied c w) {dom : UInt8} (hdom : dom.toNat < 128)

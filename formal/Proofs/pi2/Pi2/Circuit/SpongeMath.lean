@@ -183,7 +183,7 @@ theorem padBlockD_bit (dom : UInt8) (hdom : dom.toNat < 128) (rest : Spec.Bytes)
   by_cases hqr : q < r
   · rw [ite_eq_left hqr, ite_eq_left hqr]
   · rw [ite_eq_right hqr, ite_eq_right hqr, UInt8.toNat_xor, Nat.testBit_xor]
-    have h7 : dom.toNat.testBit 7 = false := Nat.testBit_eq_false_of_lt (by omega)
+    have h7 : dom.toNat.testBit 7 = false := Nat.testBit_lt_two_pow (by omega)
     by_cases h1 : q = r <;> by_cases h2 : q = 135
     · rw [ite_eq_left h1, ite_eq_left h2, decide_eq_true h1, decide_eq_true h2, testBit_x80 ht]
       by_cases h : t = 7
