@@ -3,14 +3,15 @@ module
 public import Spec.Pi2.Compile.Units
 
 /-!
-# π2's compiler: Keccak-f and the Keccak sponges as rows
+# π2's compiler: Keccak-f and the SHAKE256 sponges as rows
 
 `crates/leanvm/rec/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
 `crates/leanvm/rec/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and
 `crates/leanvm/rec/src/circuit/keccak.rs` (`Sponge`: the blocks, later blocks XORed into the rate at the bits' own XOR
-slots where they have one, `keccak256_lanes`, `chain_lanes`, `shake256_320`, `close_fused`): Keccak-256 (padding byte
-`0x01`), SHAKE256-320 (the claim hashes' `h40`, `shake256_320`, `0x1F`, its 40 bytes the first five lanes) and the
-transcript chain's SHAKE256 (`chainLanes`, `0x1F`, its 40-byte state the first five lanes). The round constants, rotations and lane permutation are Keccak's (`keccakRC`, `keccakRho`, `keccakPi`).
+slots where they have one, `chain_lanes`, `shake256_320`, `close_fused`): SHAKE256-320 (the claim hashes' `h40`,
+`shake256_320`, padding byte `0x1F`, its 40 bytes the first five lanes) and the transcript chain's SHAKE256
+(`chainLanes`, `0x1F`, its 40-byte state the first five lanes). The round constants, rotations and lane permutation are
+Keccak's (`keccakRC`, `keccakRho`, `keccakPi`).
 -/
 
 @[expose] public section
@@ -318,9 +319,6 @@ def spongeLanes (pad : UInt8) (message : Array Bit) (lanes : Nat) : BM (Array Na
   let st ← absorb pad none message (List.range (message.size / rateBits + 1)) lanes
   return st.extract 0 (64 * lanes)
 
-/-- Keccak-256's sponge on `message`: its first `lanes` lanes (`Sponge::keccak256_lanes`). -/
-def keccak256Lanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := spongeLanes 0x01 message lanes
-
 /-- `CHAIN_PAD`: the transcript chain's padding byte, SHAKE256's (`transcript::CHAIN_PAD`). -/
 def chainPad : UInt8 := 0x1F
 
@@ -330,9 +328,6 @@ def stateLanes : Nat := 5
 /-- **The transcript chain's hash** (`Sponge::chain_lanes`, `transcript::chain_rate`): SHAKE256's sponge on
 `message`, its first `lanes` lanes (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate). -/
 def chainLanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := spongeLanes chainPad message lanes
-
-/-- Keccak-256's digest bits (`Sponge::keccak256`). -/
-def keccak256 (message : Array Bit) : BM (Array Nat) := keccak256Lanes message 4
 
 /-- A byte's bits, low first, as constants. -/
 def byteBits (b : UInt8) : List Bit := (List.range 8).map fun j ↦ if (b >>> j.toUInt8) &&& 1 == 1 then .one else .zero
