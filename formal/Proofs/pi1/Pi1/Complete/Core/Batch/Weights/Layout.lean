@@ -2,6 +2,7 @@
 -- column's variables.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Batch.Weights.Entry
 public import Pi1.Ids.EvalHeap
 
@@ -108,24 +109,17 @@ def c1VarsOf (S : Shape) : Column → ℕ
 /-- Each column of `c1Columns` has one number of variables. -/
 theorem functional_c1 (S : Shape) : Functional (c1Columns S) := by
   refine functional_of _ (c1VarsOf S) fun e he ↦ ?_
-  unfold c1Columns at he
-  dsimp only at he
-  rcases List.mem_append.mp he with he | he
-  · rcases List.mem_append.mp he with he | he
-    · rcases List.mem_append.mp he with he | he
-      · rw [List.mem_singleton] at he; subst he; rfl
-      · obtain ⟨t, -, he⟩ := List.mem_flatMap.mp he
-        rcases List.mem_append.mp he with he | he
-        · obtain ⟨c, -, rfl⟩ := List.mem_map.mp he; rfl
-        · rw [List.mem_singleton] at he; subst he; rfl
-    · obtain ⟨k, -, rfl⟩ := List.mem_map.mp he; rfl
-  · rw [List.mem_singleton] at he; subst he; rfl
+  obtain ⟨col, v, b⟩ := e
+  obtain ⟨-, ⟨rfl, rfl⟩ | ⟨_, -, _, -, rfl, rfl⟩ | ⟨_, -, rfl, rfl⟩ | ⟨_, -, rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ :=
+    mem_c1Columns.mp he
+  all_goals rfl
 
 theorem functional_setup (S : Shape) : Functional (setupColumns S) := by
   refine functional_of _ (fun c ↦ match c with | .bytecodeTuple => S.logBytecode + 4 | _ => S.logMemory)
     fun e he ↦ ?_
-  simp only [setupColumns, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl <;> rfl
+  obtain ⟨col, v, b⟩ := e
+  obtain ⟨-, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := mem_setupColumns.mp he
+  all_goals rfl
 
 /-- `C2`'s columns' variables. -/
 def c2VarsOf (h : ℕ) (cc : List ℕ) (lc : List (ℕ × List ℕ)) : Column → ℕ
@@ -150,17 +144,16 @@ theorem lookup_of_mem_nodup {β : Type} : ∀ {l : List (ℕ × β)} {k : ℕ} {
 theorem functional_c2 (h : ℕ) (cc : List ℕ) (lc : List (ℕ × List ℕ)) (hn : (lc.map Prod.fst).Nodup) :
     Functional (c2Columns h cc lc) := by
   refine functional_of _ (c2VarsOf h cc lc) fun e he ↦ ?_
-  unfold c2Columns at he
-  rcases List.mem_append.mp he with he | he
-  · rcases List.mem_append.mp he with he | he
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl | rfl <;> rfl
-    · obtain ⟨⟨x, c⟩, hx, rfl⟩ := List.mem_map.mp he
-      exact (Pi1.Ids.getD_of_mem_zipIdx 0 hx).symm
-  · obtain ⟨⟨block, sizes⟩, hb, he⟩ := List.mem_flatMap.mp he
-    obtain ⟨⟨y, chunk⟩, hy, rfl⟩ := List.mem_map.mp he
-    show y = ((lc.lookup block).getD []).getD chunk 0
-    rw [lookup_of_mem_nodup hn hb, Option.getD_some, Pi1.Ids.getD_of_mem_zipIdx 0 hy]
+  obtain ⟨col, v, b⟩ := e
+  obtain ⟨-, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨c, hc, rfl⟩ | ⟨block, sizes, hb, c, hc, rfl⟩⟩ :=
+    mem_c2Columns.mp he
+  · rfl
+  · rfl
+  · rfl
+  · show v = cc.getD c 0
+    rw [List.getD_eq_getElem?_getD, hc, Option.getD_some]
+  · show v = ((lc.lookup block).getD []).getD c 0
+    rw [lookup_of_mem_nodup hn hb, Option.getD_some, List.getD_eq_getElem?_getD, hc, Option.getD_some]
 
 /-! ## The leaf blocks are distinct -/
 

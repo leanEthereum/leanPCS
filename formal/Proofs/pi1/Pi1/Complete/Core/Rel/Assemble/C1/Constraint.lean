@@ -1,6 +1,7 @@
 -- New here: the honest constraint relation at `t`, from `C1`'s reads and the exact quotients (completeness).
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Rel.Assemble.C1.Sent
 public import Pi1.Complete.Core.Flock.Lin.Size
 public import LeanVM.ToMathlib.List
@@ -27,55 +28,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Cod
 open Pi1.Complete.Core.Quot (honestColumns)
 open Pi1.Complete.Core.QuotHonest (invOfT invValsOf quoOfT constraint_exact_deployed)
 open Base.Novel (nov novK)
-
-/-! ## `C1`'s column list -/
-
-theorem c1_table_mem (s : Shape) {t : Table} (ht : t ∈ tables) {c : ℕ} (hc : c < t.width) :
-    (Column.table t.opcode c, s.heights.getD t.opcode 0, false) ∈ c1Columns s := by
-  unfold c1Columns
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-    (List.mem_flatMap.mpr ⟨t, ht, List.mem_append_left _ (List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩)⟩)))
-
-theorem c1_inverse_mem (s : Shape) {t : Table} (ht : t ∈ tables) :
-    (Column.inverse t.opcode, s.heights.getD t.opcode 0, false) ∈ c1Columns s := by
-  unfold c1Columns
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-    (List.mem_flatMap.mpr ⟨t, ht, List.mem_append_right _ (List.mem_singleton.mpr rfl)⟩)))
-
-theorem c1_memory_mem (s : Shape) {k : ℕ} (hk : k < 4) :
-    (Column.memory k, s.logMemory, false) ∈ c1Columns s := by
-  unfold c1Columns
-  exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))
-
-theorem c1_qflock_mem (s : Shape) :
-    (Column.qflock, s.heights.getD opSha3 0 + qflockRowBits, false) ∈ c1Columns s := by
-  unfold c1Columns
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_singleton.mpr rfl)))
-
-theorem c1_inverse {s : Shape} {op v : ℕ} {e : Bool} (h : (Column.inverse op, v, e) ∈ c1Columns s) :
-    v = s.heights.getD op 0 ∧ e = false := by
-  unfold c1Columns at h
-  simp only [List.mem_append, List.mem_singleton, List.mem_flatMap, List.mem_map, List.mem_range] at h
-  rcases h with ((h | ⟨t, ht, h⟩) | ⟨k, -, h⟩) | h
-  · simp at h
-  · rcases h with ⟨c', -, h⟩ | h
-    · simp at h
-    · simp only [Prod.mk.injEq, Column.inverse.injEq] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      exact ⟨rfl, rfl⟩
-  · simp at h
-  · simp at h
-
-theorem c1_qflock {s : Shape} {v : ℕ} {e : Bool} (h : (Column.qflock, v, e) ∈ c1Columns s) :
-    v = s.heights.getD opSha3 0 + qflockRowBits ∧ e = false := by
-  unfold c1Columns at h
-  simp only [List.mem_append, List.mem_singleton, List.mem_flatMap, List.mem_map, List.mem_range] at h
-  rcases h with ((h | ⟨t, ht, h⟩) | ⟨k, -, h⟩) | h
-  · simp only [Prod.mk.injEq, true_and] at h
-    exact h
-  · rcases h with ⟨c', -, h⟩ | h <;> simp at h
-  · simp at h
-  · simp at h
 
 /-! ## The honest reads -/
 
@@ -120,7 +72,7 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
   by_cases hc : c < table.width
   · have hvals : ((trace.tables.getD table.opcode #[]).getD c #[]).size = 2 ^ trace.shape.heights.getD table.opcode 0 :=
       hF.column_size _ hop c (by rw [htab]; exact hc)
-    rw [digitsAt_eq_digitsE, c1_read trace (fun _ _ hm ↦ ⟨(Values.c1_table hm).1, (Values.c1_table hm).2.1⟩)
+    rw [digitsAt_eq_digitsE, c1_read trace (fun _ _ hm ↦ ⟨(c1_table hm).1, (c1_table hm).2.1⟩)
       (c1_table_mem _ ht hc) ((trace.tables.getD table.opcode #[]).getD c #[]) rfl hvals
       (height_le_digits trace.shape table.opcode) t]
     unfold Pi1.Complete.Core.Quot.colP honestColumns
@@ -150,7 +102,7 @@ theorem hmem_honest {trace : Trace} {program : Program} {publicInput : Bytes}
         ((digitsAt trace.shape t).take trace.shape.logMemory) =
       (Base.Novel.novK trace.shape.logMemory (novelK trace.shape.logMemory (trace.memory.getD k #[]))).eval t := by
   rw [digitsAt_eq_digitsE]
-  exact c1_read trace (fun _ _ hm ↦ Values.c1_memory hm) (c1_memory_mem _ hk) (trace.memory.getD k #[]) rfl
+  exact c1_read trace (fun _ _ hm ↦ c1_memory hm) (c1_memory_mem _ hk) (trace.memory.getD k #[]) rfl
     (hF.memory_size.2 k hk) (logMemory_le_digits trace.shape) t
 
 theorem qflock_size (trace : Trace) :

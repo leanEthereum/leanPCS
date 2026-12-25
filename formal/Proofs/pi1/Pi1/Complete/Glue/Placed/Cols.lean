@@ -1,6 +1,7 @@
 -- New here: the stacks' column lists, each column once, and where each of the relations' columns sits.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Glue.Placed.Lin
 public import Pi1.Complete.Core.Rel.Assemble.Columns
 public import Pi1.Complete.Core.Batch.Weights.Layout
@@ -80,51 +81,39 @@ theorem colIn_table {X : Shape} {o c : ℕ} (ho : o < 6) (hc : c < (tables.getD 
     ColIn X (.table o c) := by
   refine ⟨false, ?_⟩
   show (Column.table o c, X.heights.getD o 0, false) ∈ c1Columns X
-  unfold c1Columns
-  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
-  refine List.mem_flatMap.mpr ⟨tables.getD o default, Pi1.Ids.tables_mem ho, ?_⟩
-  apply List.mem_append_left
-  refine List.mem_map.mpr ⟨c, List.mem_range.mpr hc, ?_⟩
-  rw [tables_opcodeE o ho]
+  have h := c1_table_mem X (Pi1.Ids.tables_mem ho) hc
+  rwa [tables_opcodeE o ho] at h
 
 /-- Each table's inverse column is listed in its commitment. -/
 theorem colIn_inverse {X : Shape} {o : ℕ} (ho : o < 6) : ColIn X (.inverse o) := by
   refine ⟨false, ?_⟩
   show (Column.inverse o, X.heights.getD o 0, false) ∈ c1Columns X
-  unfold c1Columns
-  apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right
-  refine List.mem_flatMap.mpr ⟨tables.getD o default, Pi1.Ids.tables_mem ho, ?_⟩
-  apply List.mem_append_right
-  rw [tables_opcodeE o ho]
-  exact List.mem_singleton_self _
+  have h := c1_inverse_mem X (Pi1.Ids.tables_mem ho)
+  rwa [tables_opcodeE o ho] at h
 
 /-- The memory columns are listed in their commitment. -/
 theorem colIn_memory {X : Shape} {k : ℕ} (hk : k < 4) : ColIn X (.memory k) := by
   refine ⟨false, ?_⟩
   show (Column.memory k, X.logMemory, false) ∈ c1Columns X
-  unfold c1Columns
-  apply List.mem_append_left; apply List.mem_append_right
-  exact List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩
+  exact c1_memory_mem X hk
 
 /-- `bytecodeFinal` is listed in its commitment. -/
 theorem colIn_bytecodeFinal {X : Shape} : ColIn X .bytecodeFinal := by
   refine ⟨false, ?_⟩
   show (Column.bytecodeFinal, X.logBytecode, false) ∈ c1Columns X
-  unfold c1Columns
-  apply List.mem_append_right
-  exact List.mem_singleton_self _
+  exact c1_bytecodeFinal_mem X
 
 /-- The heap column is listed in its commitment. -/
 theorem colIn_heap {X : Shape} : ColIn X .heap :=
-  ⟨true, by show (Column.heap, X.heap.h, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
+  ⟨true, by show (Column.heap, X.heap.h, true) ∈ c2Columns _ _ _; exact c2_heap_mem _ _ _⟩
 
 /-- Tree quotient `0` is listed in its commitment. -/
 theorem colIn_tree0 {X : Shape} : ColIn X (.treeQuotient 0) :=
-  ⟨true, by show (Column.treeQuotient 0, X.heap.h, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
+  ⟨true, by show (Column.treeQuotient 0, X.heap.h, true) ∈ c2Columns _ _ _; exact c2_tree0_mem _ _ _⟩
 
 /-- Tree quotient `1` is listed in its commitment. -/
 theorem colIn_tree1 {X : Shape} : ColIn X (.treeQuotient 1) :=
-  ⟨true, by show (Column.treeQuotient 1, 0, true) ∈ c2Columns _ _ _; unfold c2Columns; simp⟩
+  ⟨true, by show (Column.treeQuotient 1, 0, true) ∈ c2Columns _ _ _; exact c2_tree1_mem _ _ _⟩
 
 /-- Each constraint quotient chunk is listed in its commitment. -/
 theorem colIn_cq {X : Shape} {c : ℕ} (hc : c < (chunks (constraintCount X)).length) :
@@ -132,11 +121,7 @@ theorem colIn_cq {X : Shape} {c : ℕ} (hc : c < (chunks (constraintCount X)).le
   refine ⟨true, ?_⟩
   show (Column.constraintQuotient c, (chunks (constraintCount X)).getD c 0, true) ∈
     c2Columns X.heap.h (chunks (constraintCount X)) (Pi1.Ids.leafChunksOf X)
-  unfold c2Columns
-  apply List.mem_append_left; apply List.mem_append_right
-  refine List.mem_map.mpr ⟨((chunks (constraintCount X))[c], c), List.mem_iff_getElem.mpr ⟨c, by simpa using hc,
-    by simp⟩, ?_⟩
-  simp [List.getElem?_eq_getElem hc]
+  exact c2_constraintQuotient_mem _ (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc])
 
 /-- Each leaf quotient chunk is listed in its commitment. -/
 theorem colIn_leaf {X : Shape} {b c : ℕ} {sizes : List ℕ} (hb : (b, sizes) ∈ Pi1.Ids.leafChunksOf X)
@@ -145,11 +130,7 @@ theorem colIn_leaf {X : Shape} {b c : ℕ} {sizes : List ℕ} (hb : (b, sizes) �
   show (Column.leafQuotient b c, (blockSizes (X.heap.blocks.getD b default)).getD c 0, true) ∈
     c2Columns X.heap.h (chunks (constraintCount X)) (Pi1.Ids.leafChunksOf X)
   rw [← mem_leafChunksOf hb]
-  unfold c2Columns
-  apply List.mem_append_right
-  refine List.mem_flatMap.mpr ⟨(b, sizes), hb, ?_⟩
-  refine List.mem_map.mpr ⟨(sizes[c], c), List.mem_iff_getElem.mpr ⟨c, by simpa using hc, by simp⟩, ?_⟩
-  simp [List.getElem?_eq_getElem hc]
+  exact c2_leafQuotient_mem _ hb (by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc])
 
 /-- The bytecode tuple is listed in its commitment. -/
 theorem colIn_tuple {X : Shape} : ColIn X .bytecodeTuple :=

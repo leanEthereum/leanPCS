@@ -1,6 +1,7 @@
 -- New here: where `StackLayout.new` puts a column, and a column's value read at a prefix of the digits.
 module
 
+public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Rel.Values.Bridge
 import Pi1.Complete.Core.Rel.Quot.On
 
@@ -11,8 +12,6 @@ import Pi1.Complete.Core.Rel.Quot.On
   variables are the entry's, its limb below the entry's limb count (`3` for an `E` column, else `1`).
 * **`mleLimbs_take`**: a column whose blocks have at most `n` variables has the same value at `w` and at its first `n`
   coordinates; **`mleLimbs_kColumn`**: a `K` column's value (one limb) is `mleB` of its block (`stackK`).
-* The entries of the three stacks' column lists (`c1Columns`, `setupColumns`, `c2Columns`) for the columns the
-  values at `t` read.
 -/
 
 @[expose] public section
@@ -140,81 +139,6 @@ theorem mleLimbs_kColumn (layout : StackLayout) (words : Array K) (column : Colu
   rcases (layout.limbs column).head? with _ | ⟨l, v, o⟩
   · simp [mleB, log2Ceil]
   · rfl
-
-/-! ## The columns the values at `t` read -/
-
-/-- A table column of `C1` has its table's height and an index below the width. -/
-theorem c1_table {s : Shape} {op c v : Nat} {e : Bool} (h : (Column.table op c, v, e) ∈ c1Columns s) :
-    v = s.heights.getD op 0 ∧ e = false ∧ ∃ t ∈ tables, t.opcode = op ∧ c < t.width := by
-  unfold c1Columns at h
-  simp only [List.mem_append, List.mem_singleton, List.mem_flatMap, List.mem_map, List.mem_range] at h
-  rcases h with ((h | ⟨t, ht, h⟩) | ⟨k, -, h⟩) | h
-  · simp at h
-  · rcases h with ⟨c', hc', h⟩ | h
-    · simp only [Prod.mk.injEq, Column.table.injEq] at h
-      obtain ⟨⟨rfl, rfl⟩, rfl, rfl⟩ := h
-      exact ⟨rfl, rfl, t, ht, rfl, hc'⟩
-    · simp at h
-  · simp at h
-  · simp at h
-
-/-- A memory column of `C1` has `logMemory` variables. -/
-theorem c1_memory {s : Shape} {k v : Nat} {e : Bool} (h : (Column.memory k, v, e) ∈ c1Columns s) :
-    v = s.logMemory ∧ e = false := by
-  unfold c1Columns at h
-  simp only [List.mem_append, List.mem_singleton, List.mem_flatMap, List.mem_map, List.mem_range] at h
-  rcases h with ((h | ⟨t, ht, h⟩) | ⟨k', -, h⟩) | h
-  · simp at h
-  · rcases h with ⟨c', -, h⟩ | h <;> simp at h
-  · simp only [Prod.mk.injEq, Column.memory.injEq] at h
-    exact ⟨h.2.1.symm, h.2.2.symm⟩
-  · simp at h
-
-/-- `bytecodeFinal` in `C1` has `logBytecode` variables. -/
-theorem c1_bytecodeFinal {s : Shape} {v : Nat} {e : Bool} (h : (Column.bytecodeFinal, v, e) ∈ c1Columns s) :
-    v = s.logBytecode ∧ e = false := by
-  unfold c1Columns at h
-  simp only [List.mem_append, List.mem_singleton, List.mem_flatMap, List.mem_map, List.mem_range] at h
-  rcases h with ((h | ⟨t, ht, h⟩) | ⟨k', -, h⟩) | h
-  · simp at h
-  · rcases h with ⟨c', -, h⟩ | h <;> simp at h
-  · simp at h
-  · simp only [Prod.mk.injEq, true_and] at h
-    exact ⟨h.1, h.2⟩
-
-/-- The setup's `address` column has `logMemory` variables. -/
-theorem setup_address {s : Shape} {v : Nat} {e : Bool} (h : (Column.address, v, e) ∈ setupColumns s) :
-    v = s.logMemory ∧ e = false := by
-  unfold setupColumns at h
-  simp only [List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with h | h
-  · simp at h
-  · simp only [Prod.mk.injEq, true_and] at h
-    exact h
-
-/-- The heap column of `C2` has `h` variables. -/
-theorem c2_heap {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {v : Nat} {e : Bool}
-    (hm : (Column.heap, v, e) ∈ c2Columns h cc lc) : v = h := by
-  unfold c2Columns at hm
-  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap, List.mem_map] at hm
-  rcases hm with ((hm | hm | hm) | ⟨_, -, hm⟩) | ⟨_, -, _, -, hm⟩
-  · simp only [Prod.mk.injEq, true_and] at hm
-    exact hm.1
-  all_goals simp at hm
-
-/-- Constraint quotient chunk `c` of `C2` has `cc[c]` variables. -/
-theorem c2_constraintQuotient {h : Nat} {cc : List Nat} {lc : List (Nat × List Nat)} {c v : Nat} {e : Bool}
-    (hm : (Column.constraintQuotient c, v, e) ∈ c2Columns h cc lc) : cc[c]? = some v := by
-  unfold c2Columns at hm
-  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap, List.mem_map] at hm
-  rcases hm with ((hm | hm | hm) | ⟨⟨v', c'⟩, hz, hm⟩) | ⟨_, -, _, -, hm⟩
-  · simp at hm
-  · simp at hm
-  · simp at hm
-  · simp only [Prod.mk.injEq, Column.constraintQuotient.injEq] at hm
-    obtain ⟨rfl, rfl, -⟩ := hm
-    exact List.mem_zipIdx_iff_getElem?.mp hz
-  · simp at hm
 
 end Pi1.Complete.Core.Values
 
