@@ -105,7 +105,7 @@ cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom be
 
 ## Build
 
-On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 47 GB at once, its largest module,
+On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 30 GB at once, its largest module,
 `Pi2.Contract.S32`, 10 GB; with less memory, use fewer threads). Copying the repository there, leave out `.lake` and
 `.packages`.
 
@@ -118,7 +118,8 @@ systemd-run --scope -p MemoryMax=160G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 17,738 jobs, about 5 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only:
+executable of `Test/` is 12,303 jobs, about 3 min on 32 threads of an AMD EPYC 9355P (its critical path, through
+`Pi1.Ids` and `Pi1.Complete`, about 160 s). Build from `Proofs/all` only:
 Lake reads `packagesDir` of the root package alone.
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same

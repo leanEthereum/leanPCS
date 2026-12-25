@@ -97,6 +97,6 @@ executables, the tests) is vendored.
 ## Build
 
 From the root package (`README.md`): `cd formal/Proofs/all && lake build LeanVM`, which builds the vendored closure
-and checks `LeanPcs.theorems_hold`'s axioms (`#guard_msgs`). From scratch with Mathlib from its cache: 10,075 jobs.
+and checks `LeanPcs.theorems_hold`'s axioms (`#guard_msgs`). From scratch with Mathlib from its cache: 9,684 jobs.
 Before the move (2026-12-20, `cd formal/LeanPcs/Proofs/lean_vm && lake build LeanVM`, on an AMD EPYC 9575F): 10,069
 jobs, 30 s wall, Lake's artifact cache restoring all but 35 modules; on an AMD EPYC 9355P, 1 min 32 s wall.
