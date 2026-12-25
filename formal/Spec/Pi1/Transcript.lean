@@ -6,14 +6,13 @@ public import Spec.Pi1.Tower
 # π1: the transcript
 
 `crates/leanvm/statement/src/transcript.rs`: the Keccak-256 chain over the stream (`KeccakChannel`), and the
-sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs_drawn`).
+sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).
 
 * The stream is calldata bytes. A **scalar** is 24 bytes, big-endian (`c2`, `c1`, `c0`); a **root** is leanPCS's
   40-byte digest, read as two scalars: its bytes `0..16` (`c1`, `c0`), then its bytes `16..40` as a scalar
   (`root_halves`); a **packed integer** is big-endian.
 * A **challenge** is one Keccak-256 of the state and of the stream's bytes since the last challenge, as they are:
-  the digest is the new state, its low 192 bits the challenge (`challenge_of`). A **narrow** one cuts limb `2` to
-  32 bits. A **wide draw** of `count ≤ 5` takes challenge `k` from the sponge's rate after the hash's last
+  the digest is the new state, its low 192 bits the challenge (`challenge_of`). A **wide draw** of `count ≤ 5` takes challenge `k` from the sponge's rate after the hash's last
   permutation, bytes `8 + 24k .. 32 + 24k` (`keccak256_rate`, `challenge_at`); challenge `0` is the digest's.
 * The **seed** is the Keccak-256 of the 16-byte name, the contract's IV and the public input (`keccak_seed`).
 
@@ -98,18 +97,13 @@ def sumcheckRoundPoly (count : Nat) (claim : S) (eqFactor : Option S) : M (List 
     let tail ← nextScalars (count - 1)
     pure ([← add claim (← mul r (← sumList tail))] ++ tail)
 
-/-- `sumcheck_drawn(claim, count, equalities, narrow)`: one round an entry of `equalities`, its challenge narrow
-when `narrowed`; the point and the last claim. -/
-def sumcheckDrawn (claim : S) (count : Nat) (equalities : List (Option S)) (narrowed : Bool) : M (List S × S) := do
+/-- `sumcheck(claim, count, equalities)`: one round an entry of `equalities`; the point and the last claim. -/
+def sumcheck (claim : S) (count : Nat) (equalities : List (Option S)) : M (List S × S) := do
   let (point, claim) ← equalities.foldlM (fun (point, claim) equality ↦ do
     let message ← sumcheckRoundPoly count claim equality
-    let challenge ← if narrowed then sampleNarrow else sample
+    let challenge ← sample
     pure (point.push challenge, ← polyEval message challenge)) ((#[] : Array S), claim)
   pure (point.toList, claim)
-
-/-- `sumcheck(claim, count, equalities)`. -/
-def sumcheck (claim : S) (count : Nat) (equalities : List (Option S)) : M (List S × S) :=
-  sumcheckDrawn claim count equalities false
 
 /-- `pair_point(z) = (z + β_1 y_1, y_1)`, `y_1 = z² + z`: a pair's coordinates at its challenge. -/
 def pairPoint (z : S) : M (S × S) := do
@@ -126,16 +120,16 @@ def pairRoundPoly (degree : Nat) (claim : S) : M (List S) := do
     if (k + 4) % 3 = 0 then add c3 c else pure c3) claim
   pure (low ++ [c3] ++ high)
 
-/-- `sumcheck_pairs_drawn(claim, degree, vars, narrow)`: `vars` variables two a round, one challenge a pair, its
-two coordinates `pair_point`; an odd last variable an ordinary round. The point, the challenges, the last claim. -/
-def sumcheckPairsDrawn (claim : S) (degree vars : Nat) (narrowed : Bool) : M (List S × List S × S) := do
+/-- `sumcheck_pairs(claim, degree, vars)`: `vars` variables two a round, one challenge a pair, its two coordinates
+`pair_point`; an odd last variable an ordinary round. The point, the challenges, the last claim. -/
+def sumcheckPairs (claim : S) (degree vars : Nat) : M (List S × List S × S) := do
   let (point, challenges, claim) ← (List.range (vars / 2)).foldlM (fun (point, challenges, claim) _ ↦ do
     let message ← pairRoundPoly degree claim
-    let z ← if narrowed then sampleNarrow else sample
+    let z ← sample
     let (y0, y1) ← pairPoint z
     pure ((point.push y0).push y1, challenges.push z, ← polyEval message z)) ((#[] : Array S), (#[] : Array S), claim)
   if vars % 2 = 1 then
-    let (last, claim) ← sumcheckDrawn claim (degree + 1) [none] narrowed
+    let (last, claim) ← sumcheck claim (degree + 1) [none]
     pure ((point ++ last.toArray).toList, (challenges ++ last.toArray).toList, claim)
   else
     pure (point.toList, challenges.toList, claim)
@@ -237,11 +231,6 @@ instance {m : Type → Type} [Monad m] : Channel E (ChannelM m) where
     let (x, c) ← (c.sampleWith (← read) : m _)
     set c
     pure x
-  sampleNarrow := do
-    let c ← get
-    let (x, c) ← (c.sampleWith (← read) : m _)
-    set c
-    pure (narrow x)
   sampleWide count := do
     let c ← get
     let (xs, c) ← (c.sampleWideWith (← read) count : m _)

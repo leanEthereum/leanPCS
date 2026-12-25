@@ -135,8 +135,6 @@ inductive Read where
   | root
   /-- A 24-byte element: one scalar. -/
   | scalar
-  /-- A narrow element as its low 20 bytes: one scalar. -/
-  | narrow
   /-- A 40-byte claim hash: five 8-byte words, five scalars. -/
   | hash
   deriving Inhabited, DecidableEq
@@ -152,7 +150,6 @@ def Read.bytes : Read → Nat
   | .integer b => b
   | .root => 40
   | .scalar => 24
-  | .narrow => 20
   | .hash => 40
 
 /-- One term of the public side: `F / (α + ω_tag)`, `F = value` on the public scalars (`PublicTerm`). -/
@@ -207,7 +204,6 @@ def Read.encode : Read → Bytes
   | .integer b => le64 0 ++ le64 b
   | .root => le64 1 ++ le64 40
   | .scalar => le64 2 ++ le64 24
-  | .narrow => le64 3 ++ le64 20
   | .hash => le64 4 ++ le64 40
 
 /-- The circuit's encoding, its `σ` and `κ` by their hashes (`Circuit::digest`'s `bytes`). -/

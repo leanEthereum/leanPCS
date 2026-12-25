@@ -48,7 +48,7 @@ def isHashNode : Spec.Pi1.Node → Bool
 def operandsOf : Spec.Pi1.Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .hash s _ _ => [s]
-  | .low h | .narrow h | .wide h _ => [h]
+  | .low h | .wide h _ => [h]
   | .bits v _ _ => [v]
   | _ => []
 
@@ -167,11 +167,6 @@ def nodeCheck (id : Nat) : Bool :=
   | .wide h k =>
     L.size == 3 && isHashNode (tr.nodes.getD h default) &&
       (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.rates.getD h #[]) (24 * k + 24 - 8 * i) 8
-  | .narrow h =>
-    L.size == 3 && isHashNode (tr.nodes.getD h default) &&
-      packBytes c F (L.getD 0 0) (tr.digests.getD h #[]) 24 8 &&
-          packBytes c F (L.getD 1 0) (tr.digests.getD h #[]) 16 8 &&
-      packBytes c F (L.getD 2 0) (tr.digests.getD h #[]) 12 4
   | .bits v shift width =>
     L.size == 3 && zeroVal c F (L.getD 1 0) && zeroVal c F (L.getD 2 0) &&
       match tr.nodes.getD v default with

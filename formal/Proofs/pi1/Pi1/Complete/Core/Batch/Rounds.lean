@@ -11,10 +11,10 @@ public import Pi1.Sound.Code.BatchLink
 On tables that are the folds of a sum of products `P` at the point so far (`TabsAt`), with the claim `P.T` there:
 
 * **a pair round** (`pair_run`, `pairStepE_honest`): the prover's check passes (`c_3 + c_6` is the claim:
-  `pairPolynomial`'s sum over `V_2`), it writes eight coefficients and draws a narrow challenge `z`; the tables are the
+  `pairPolynomial`'s sum over `V_2`), it writes eight coefficients and draws a challenge `z`; the tables are the
   folds at the pair point and the new claim `P.T` there; the verifier's `pairRound` reads the eight and draws `z`, and
   its step (`pairStepE`) rebuilds the same polynomial and claim;
-* **the last round** (`last_run`, `runC_lastRound`, `vars` odd): two coefficients, a narrow challenge, the same on both
+* **the last round** (`last_run`, `runC_lastRound`, `vars` odd): two coefficients, a challenge, the same on both
   sides.
 
 `pairs_sync` chains the pair rounds, **`rounds_sync`** all the rounds.
@@ -66,7 +66,7 @@ theorem pairCheck_bne {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTable
   rw [pairCheck h hr scales hs]; simp
 
 /-- **A pair round of the prover, run**: on honest tables its check passes; it writes the polynomial but `c_3`, draws
-a narrow `z`, binds the pair point, and goes on from `G(z)`. -/
+a `z`, binds the pair point, and goes on from `G(z)`. -/
 theorem pair_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables}
     (h : TabsAt P r t) (hr : r.length + 2 ≤ P.vars) (scales : List E) (hs : ∀ k < P.n, scales.getD k 0 = P.coef k)
     (fuel : ℕ) (c : KeccakChannel) :
@@ -74,13 +74,13 @@ theorem pair_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t
       let cs := Spec.Pi1.Prover.pairPolynomial (roundG scales t)
       let c1 := c.write (scalarsBytes (cs.take 3 ++ cs.drop 4))
       let s := Id.run (c1.sampleWith (permOf g))
-      let u := Spec.Pi1.Prover.pairPointE (narrow s.1)
+      let u := Spec.Pi1.Prover.pairPointE s.1
       (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel
         ((t.fold u.1 r.length).fold u.2 (r.length + 1), r ++ [u.1, u.2],
-          Spec.Pi1.Prover.polyEvalE cs (narrow s.1))).run s.2 := by
+          Spec.Pi1.Prover.polyEvalE cs s.1)).run s.2 := by
   simp only [Spec.Pi1.Prover.batchRounds, hr, ↓reduceIte, ← roundG.eq_def]
   rw [pairCheck_bne h hr scales hs]
-  simp only [Bool.false_eq_true, ↓reduceIte, StateT.run_bind, sendAll_run, pure_bind, sampleNarrowW_run]
+  simp only [Bool.false_eq_true, ↓reduceIte, StateT.run_bind, sendAll_run, pure_bind, sampleW_run_R]
 
 theorem length_msg (g : Array E) :
     ((Spec.Pi1.Prover.pairPolynomial g).take 3 ++ (Spec.Pi1.Prover.pairPolynomial g).drop 4).length = 8 := by
@@ -104,12 +104,12 @@ theorem pair_next {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
 theorem runC_pairRound (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (msg : List E)
     (hm : msg.length = 8) (rest : Bytes) (Z : Array E) :
     runC (pairRound (m := Id)) (permOf g) (R c (scalarsBytes msg ++ rest) Z) =
-      pure (.ok (msg, narrow (Id.run ((c.write (scalarsBytes msg)).sampleWith (permOf g))).1),
+      pure (.ok (msg, (Id.run ((c.write (scalarsBytes msg)).sampleWith (permOf g))).1),
         R (Id.run ((c.write (scalarsBytes msg)).sampleWith (permOf g))).2 rest Z) := by
   unfold pairRound
   rw [runC_bind, ← hm, runC_nextScalars_R g h msg rest Z]
   simp only [pure_bind]
-  rw [runC_bind, runC_sampleNarrow_R g (h.write _) rest Z]
+  rw [runC_bind, runC_sample_R g (h.write _) rest Z]
   simp only [pure_bind, runC_pure]
 
 /-- **The verifier's pair step** on the prover's round rebuilds its polynomial and claim. -/
@@ -165,7 +165,7 @@ theorem pairs_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Lis
     set msg := cs.take 3 ++ cs.drop 4
     set c1 := c.write (scalarsBytes msg)
     set s := Id.run (c1.sampleWith (permOf g))
-    set z := narrow s.1
+    set z := s.1
     set u := Spec.Pi1.Prover.pairPointE z
     obtain ⟨hT, hclaim⟩ := pair_next h hr scales hs z
     have hc1 : Written s.2 := written_sample (hc.write _) g
@@ -282,24 +282,24 @@ theorem last_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t
       let c1 := c.write (scalarsBytes [q.1, q.2])
       let s := Id.run (c1.sampleWith (permOf g))
       (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel
-        (t.fold (narrow s.1) r.length, r ++ [narrow s.1],
-          q.1 + (claim + q.2) * narrow s.1 + q.2 * narrow s.1 * narrow s.1)).run s.2 := by
+        (t.fold s.1 r.length, r ++ [s.1],
+          q.1 + (claim + q.2) * s.1 + q.2 * s.1 * s.1)).run s.2 := by
   have h1 : ¬ r.length + 2 ≤ P.vars := by omega
   have h2 : r.length < P.vars := by omega
   simp only [Spec.Pi1.Prover.batchRounds, h1, h2, ↓reduceIte, ← lastQ.eq_def]
-  simp only [StateT.run_bind, send_run, pure_bind, sampleNarrowW_run, write_write, scalarsBytes]
+  simp only [StateT.run_bind, send_run, pure_bind, sampleW_run_R, write_write, scalarsBytes]
   rfl
 
-/-- **The verifier's last round** reads the prover's two coefficients and draws its narrow challenge. -/
+/-- **The verifier's last round** reads the prover's two coefficients and draws its challenge. -/
 theorem runC_lastRound (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (q0 q2 : E)
     (rest : Bytes) (Z : Array E) :
-    runC (sumcheckRound (m := Id) 3 true) (permOf g) (R c (scalarsBytes [q0, q2] ++ rest) Z) =
-      pure (.ok ([q0, q2], narrow (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).1),
+    runC (sumcheckRound (m := Id) 3) (permOf g) (R c (scalarsBytes [q0, q2] ++ rest) Z) =
+      pure (.ok ([q0, q2], (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).1),
         R (Id.run ((c.write (scalarsBytes [q0, q2])).sampleWith (permOf g))).2 rest Z) := by
   unfold sumcheckRound
   rw [runC_bind, show 3 - 1 = [q0, q2].length from rfl, runC_nextScalars_R g h [q0, q2] rest Z]
   simp only [pure_bind, ↓reduceIte]
-  rw [runC_bind, runC_sampleNarrow_R g (h.write _) rest Z]
+  rw [runC_bind, runC_sample_R g (h.write _) rest Z]
   simp only [pure_bind, runC_pure]
 
 /-- **The verifier's last fold** on the prover's last round is its claim. -/
@@ -353,7 +353,7 @@ theorem rounds_sync (g : KeccakState → KeccakState) {P : ProdSum} (scales : Li
     set q := lastQ scales t1
     set c2 := c1.write (scalarsBytes [q.1, q.2])
     set sm := Id.run (c2.sampleWith (permOf g))
-    set z := narrow sm.1
+    set z := sm.1
     have hlast := last_eval hT1 (by omega) scales hs z
     refine ⟨t1.fold z more.length, more ++ [z], sm.2, recsBytes recs ++ scalarsBytes [q.1, q.2],
       recs ++ [([q.1, q.2], z)], ?_, hT1.fold (by omega) z, hv1, by simp; omega,

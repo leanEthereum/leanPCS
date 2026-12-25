@@ -393,7 +393,7 @@ def pairRoundPolyE (degree : Nat) (claim : E) (vals : List E) : List E :=
   let c3 := (high.zip (List.range high.length)).foldl (fun c3 (c, k) ↦ if (k + 4) % 3 = 0 then c3 + c else c3) claim
   low ++ [c3] ++ high
 
-/-- **`sumcheck_pairs_drawn(claim, degree, vars, narrow)`** on its rounds (coefficients read, challenge drawn): the
+/-- **`sumcheck_pairs(claim, degree, vars)`** on its rounds (coefficients read, challenge drawn): the
 point, the challenges, the last claim. -/
 def sumcheckPairsE (claim : E) (degree vars : Nat) (rounds : List (List E × E)) : List E × List E × E :=
   let (point, challenges, claim) := ((rounds.take (vars / 2)).foldl

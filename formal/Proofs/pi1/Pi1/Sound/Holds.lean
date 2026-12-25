@@ -20,7 +20,8 @@ public import Pi1.Ids.Functionals.ZbNe
 **The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with leanPCS's level-0 lists
 (`86` at `C1`'s `27` variables and at `C2`'s `26`; `171` at the benchmark's `23`), the identity model's numbers
 (`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `2^31`, the relations' number,
-`Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `3 · 2^950`.
+`Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `2^944` (`C2`'s round dominant: the
+identities' degree `2^31` times both lists).
 -/
 
 namespace Pi1.Sound
@@ -73,7 +74,7 @@ theorem listsOf_bench8 :
 /-- **The sum over rounds at the reference shape**, for constraint vectors of at most `1000` entries. -/
 theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.reference) (countsOf' Data.reference (numsOf ncv Data.reference))
-      (rounds Data.reference).length ≤ 3 * 2 ^ 950 := by
+      (rounds Data.reference).length ≤ 2 ^ 944 := by
   refine (chainSum_mono _ _ _ _ (countsOf_mono _ h)).trans ?_
   rw [listsOf_reference, rounds_rec4_of (by simp [shapes]), Pi1.Piop.length_rec4Rounds]
   unfold countsOf' numsOf
@@ -83,7 +84,7 @@ theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
 /-- **The sum over rounds at the benchmark's shape.** -/
 theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.bench8) (countsOf' Data.bench8 (numsOf ncv Data.bench8))
-      (rounds Data.bench8).length ≤ 3 * 2 ^ 950 := by
+      (rounds Data.bench8).length ≤ 2 ^ 944 := by
   refine (chainSum_mono _ _ _ _ (countsOf_mono _ h)).trans ?_
   rw [listsOf_bench8, rounds_rec4_of (by simp [shapes]), Pi1.Piop.length_rec4Rounds]
   unfold countsOf' numsOf
@@ -91,7 +92,7 @@ theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
   decide +kernel
 
 theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
-    ∀ S ∈ shapes, Chain.chainSum (listsOf S) (countsOf' S (numsOf (ncv S) S)) (rounds S).length ≤ 3 * 2 ^ 950 := by
+    ∀ S ∈ shapes, Chain.chainSum (listsOf S) (countsOf' S (numsOf (ncv S) S)) (rounds S).length ≤ 2 ^ 944 := by
   intro S hS
   rcases shape_cases hS with rfl | rfl
   · exact hcs_reference (h _ hS)

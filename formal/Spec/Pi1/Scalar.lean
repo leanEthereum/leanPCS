@@ -40,7 +40,7 @@ inductive Error where
 * `ringWeight point onePlusR map`: `Scalar::ring_weight` (`ring_tower::weight_at`);
 * `same`: `PartialEq` (on `E` equality, on the recorder's symbol the node's index);
 * `nextScalar`, `nextRoot`, `nextInteger`: the stream's 24-byte scalar, 40-byte root (two scalars) and packed integer;
-* `sample`, `sampleNarrow`, `sampleWide`: a challenge, a narrow one, a wide draw;
+* `sample`, `sampleWide`: a challenge, a wide draw;
 * `requireZero`: an identity the verifier requires; `reject`: an error before the checks. -/
 class Channel (S : Type) (M : Type → Type) where
   const : E → M S
@@ -53,7 +53,6 @@ class Channel (S : Type) (M : Type → Type) where
   nextRoot : M (S × S)
   nextInteger : Nat → M S
   sample : M S
-  sampleNarrow : M S
   sampleWide : Nat → M (List S)
   requireZero : S → M Unit
   reject : {α : Type} → Error → M α
@@ -169,9 +168,6 @@ def gpow (i : Nat) : E := gen ^ i
 def eBits (x : E) (shift width : Nat) : E :=
   let mask : UInt64 := if width ≥ 64 then (0 : UInt64) - 1 else ((1 : UInt64) <<< width.toUInt64) - 1
   eK ((x.c0.lane >>> shift.toUInt64) &&& mask)
-
-/-- `narrow(x)`: limb `2` cut to 32 bits (`transcript::narrow`). -/
-def narrow (x : E) : E := ⟨x.c0, x.c1, K.ofLane (x.c2.lane &&& 0xFFFFFFFF)⟩
 
 /-- `log2_ceil(v) = 64 − clz(v − 1)` (`multilinear.rs`), `0` at `0` and `1`. -/
 def log2Ceil (v : Nat) : Nat := if v ≤ 1 then 0 else Nat.log2 (v - 1) + 1

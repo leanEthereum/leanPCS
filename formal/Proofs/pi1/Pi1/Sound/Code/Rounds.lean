@@ -18,8 +18,8 @@ The rounds `Spec.Pi1.reduce` reads and draws, at a shape (`rounds`), in the Rust
 | the lincheck's 11 rounds | two coefficients each | one each |
 | `C2`'s | the 64 slices, `C2`'s root, its out-of-domain answer | wide, 5: `t`, `f_0 … f_3` |
 | the values at `t` | `valuesCount` scalars | wide, 4: `ρ`, `λ`, `f_4`, `f_5` |
-| the batch's pair rounds | `⌊vars / 2⌋` rounds, eight coefficients each | narrow, one each |
-| the batch's last round, `vars` odd | two coefficients | narrow, one |
+| the batch's pair rounds | `⌊vars / 2⌋` rounds, eight coefficients each | one each |
+| the batch's last round, `vars` odd | two coefficients | one |
 
 then the tail: the three stacks' values at the batch's point. `logN = 17 + h_SHA3`; `vars` the largest stack's
 variables (`batchVars`). Each count is a function of the shape (`tableReadsE`, `Pure.lean`).
@@ -68,7 +68,7 @@ def flockLogN (shape : Shape) : Nat := keccakR1csLogSize + shape.heights.getD op
 /-- The zerocheck's rounds: the seven fixed coordinates and the drawn ones. -/
 def zerocheckRounds (shape : Shape) : Nat := nFixedChallenges + (flockLogN shape - skip - nFixedChallenges)
 
-/-- **The batch's rounds** (`sumcheck_pairs_drawn(…, 2, vars, true)`): `⌊vars / 2⌋` pair rounds of eight
+/-- **The batch's rounds** (`sumcheck_pairs(…, 2, vars)`): `⌊vars / 2⌋` pair rounds of eight
 coefficients, then, `vars` odd, one round of two. -/
 def batchRounds (vars : Nat) : List RoundSpec :=
   List.replicate (vars / 2) ⟨false, 8, 0⟩ ++ if vars % 2 = 1 then [⟨false, 2, 0⟩] else []
@@ -90,16 +90,15 @@ def rounds (shape : Shape) : List RoundSpec :=
 def c2Round (shape : Shape) : Nat := 1 + (flockRounds shape).length
 
 /-- **π1-rec4's layout**: `C1`'s round starts with the row counts, `C2`'s reads the slices before its root; the
-rounds of `C1`, `C2` and the values draw wide, Flock's plain, the batch's narrow. -/
+rounds of `C1`, `C2` and the values draw wide, the others (Flock's, the batch's) one challenge. -/
 def layout (shape : Shape) : Layout where
   ints j := if j = 0 then shape.heights.length else 0
   pre j := if j = c2Round shape then Spec.Pi1.kBits else 0
   draw j :=
     if j = 0 then .wide 4
-    else if j < c2Round shape then .plain
     else if j = c2Round shape then .wide 5
     else if j = c2Round shape + 1 then .wide 4
-    else .narrow
+    else .plain
 
 /-- The tail: the three stacks' values at the batch's point. -/
 def tailCount : Nat := 3

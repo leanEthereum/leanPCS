@@ -6,10 +6,9 @@ public import Pi1.Flock.Bridge.Pure
 /-!
 # The sumcheck as a chain program
 
-`Spec.Pi1.sumcheckDrawn claim count equalities narrowed` (`transcript.rs`, `sumcheck_drawn`) on `E` over `ChannelM m`:
-one round an entry of `equalities`, each reading `count − 1` coefficients (with an eq factor, `c1, c2, …`; without,
-`c0, c2, …`) and drawing one challenge (narrow when `narrowed`). It is the chain of those rounds and a pure fold of
-them (`sumcheckDrawn_eq`): its point and last claim are `sumcheckOut` of the rounds' coefficients and challenges.
+`Spec.Pi1.sumcheck claim count equalities` (`transcript.rs`, `sumcheck`) on `E` over `ChannelM m`: one round an
+entry of `equalities`, each reading `count − 1` coefficients (with an eq factor, `c1, c2, …`; without, `c0, c2, …`)
+and drawing one challenge. It is the chain of those rounds and a pure fold of them (`sumcheck_eq`): its point and last claim are `sumcheckOut` of the rounds' coefficients and challenges.
 
 * `nextScalars_succ`: a read of `n + 1` scalars is one scalar, then `n`;
 * `polyEval_eq`: Horner's rule on `E` is `pure` (`polyEvalE`);
@@ -88,24 +87,23 @@ theorem foldlM_reads {σ α ρ : Type} (f : σ → α → ChannelM m σ) (round 
     rfl
 
 /-- **One round of the sumcheck** as the channel reads it: its `count − 1` coefficients, its challenge. -/
-def sumcheckRound (count : Nat) (narrowed : Bool) : ChannelM m (List E × E) := do
+def sumcheckRound (count : Nat) : ChannelM m (List E × E) := do
   let vals ← nextScalars (S := E) (M := ChannelM m) (count - 1)
-  let ch ← if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM m)
-    else Channel.sample (S := E) (M := ChannelM m)
+  let ch ← Channel.sample (S := E) (M := ChannelM m)
   pure (vals, ch)
 
-/-- **The sumcheck is its rounds, then a pure fold** (`count ≥ 2`): `sumcheckDrawn` reads one round an entry of
-`eqs` and returns `sumcheckFold` of them. -/
-theorem sumcheckDrawn_eq (count : Nat) (hc : 2 ≤ count) (claim : E) (eqs : List (Option E)) (narrowed : Bool) :
-    (sumcheckDrawn claim count eqs narrowed : ChannelM m (List E × E)) =
-      (fun rs ↦ sumcheckFold eqs rs claim) <$> eqs.mapM (fun _ ↦ sumcheckRound count narrowed) := by
-  unfold sumcheckDrawn
-  rw [foldlM_reads _ (sumcheckRound count narrowed)
+/-- **The sumcheck is its rounds, then a pure fold** (`count ≥ 2`): `sumcheck` reads one round an entry of `eqs` and
+returns `sumcheckFold` of them. -/
+theorem sumcheck_eq (count : Nat) (hc : 2 ≤ count) (claim : E) (eqs : List (Option E)) :
+    (sumcheck claim count eqs : ChannelM m (List E × E)) =
+      (fun rs ↦ sumcheckFold eqs rs claim) <$> eqs.mapM (fun _ ↦ sumcheckRound count) := by
+  unfold sumcheck
+  rw [foldlM_reads _ (sumcheckRound count)
     (fun s eq r ↦ (s.1.push r.2, polyEvalE (roundPolyE s.2 eq r.1) r.2)) (fun s eq ↦ by
       obtain ⟨point, cl⟩ := s
       simp only [sumcheckRoundPoly_eq count hc, sumcheckRound, map_bind, bind_map_left]
       refine bind_congr fun vals ↦ ?_
-      cases narrowed <;> simp [polyEval_eq])]
+      simp [polyEval_eq])]
   simp only [bind_map_left, sumcheckFold]
   rfl
 

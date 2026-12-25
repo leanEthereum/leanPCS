@@ -17,7 +17,7 @@ values each round requires zero, a tail of three values, and the reduction (`Lin
 A transcript's round (`Done`) is its message (`C1`'s and `C2`'s root halves; the values in read order: round `0`'s
 six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-of-domain answer) and its challenges
 (round `0`'s `c, β, γ` and Flock's first eq coordinate `c'`; `C2`'s `t` and the ring map's `f_0 … f_3`; the values'
-`ρ, λ, f_4, f_5`; one a Flock round; one, narrow, a batch round).
+`ρ, λ, f_4, f_5`; one a Flock round; one a batch round).
 
 * **The zeros**: round `0`'s range checks of the row counts (`countZerosE`); `C2`'s round, Flock's structured
   terminal plus the lincheck's last claim on the slices (`flockZeroE`: the terminal on Flock's front read as

@@ -18,7 +18,7 @@ commitment, then one wide draw (`t`, the ring switch's map's `f_0 … f_3`); the
 they take part in (each table's sent values and fingerprints, the memory, the bytecode); the constraint quotient's
 identity; `C2`'s heap (tree, root, leaves) and quotients; one wide draw (`ρ`, the batch's `λ`, `f_4`, `f_5`); the
 ring switch's claim; the relations combined by `ρ` into one claim a commitment (`combine`); the paired batching
-sumcheck with narrow challenges, the stacks' values at its point and its terminal (`batch`).
+sumcheck, the stacks' values at its point and its terminal (`batch`).
 
 Generic over the scalar (`Channel S M`, `Scalar.lean`): on `E` it is the verifier (`reduceWith`, `reduceWithK4`,
 `verifyWith`), on the recorder the recorded graph (`Record.lean`).
@@ -282,7 +282,7 @@ def weightAt (claim : Combined S) (layout : StackLayout) (r : List S) (baseId : 
   pure total
 
 /-- **`batch`** at π1-rec4 (`λ` drawn with `ρ`): `Σ_k λ^k claim_k` by the paired sumcheck over the longest stack
-(narrow challenges, degree 2), the stacks' values at its point, and its terminal `Σ_k λ^k W_k(r) ext_k(r) C_k(r)`
+(degree 2), the stacks' values at its point, and its terminal `Σ_k λ^k W_k(r) ext_k(r) C_k(r)`
 required equal to the last claim. -/
 def batch (combined : List (Commitment × Combined S)) (layouts : List (Commitment × StackLayout))
     (ringMap : List S) (lambda : S) : M (List (Commitment × List S × S)) := do
@@ -291,7 +291,7 @@ def batch (combined : List (Commitment × Combined S)) (layouts : List (Commitme
   let scale ← one
   let (target, _) ← combined.foldlM (fun (target, scale) (_, claim) ↦ do
     pure (← add target (← mul scale claim.value), ← mul scale lambda)) (target, scale)
-  let (r, _, last) ← sumcheckPairsDrawn target 2 vars true
+  let (r, _, last) ← sumcheckPairs target 2 vars
   let values ← nextScalars combined.length
   let sum ← zero
   let scale ← one
@@ -484,7 +484,7 @@ end Generic
 /-! ## The verifier on the stream -/
 
 /-- The contract's 16-byte name (`contract::NAME`). -/
-def name : Bytes := ascii "leanVM-univar-v1"
+def name : Bytes := ascii "leanVM-univar-v2"
 
 /-- The tag the contract's IV starts with. -/
 def ivTag : Bytes := ascii "leanVM-univar-iv"

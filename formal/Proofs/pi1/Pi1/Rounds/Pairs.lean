@@ -1,11 +1,13 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The paired batch is π1-rec3's
 -- (`crates/leanvm/statement/src/transcript.rs`: `cantor_beta1`, `pair_point`, `pair_round_poly`,
--- `sumcheck_pairs_drawn`; `docs/pi1.md` §7), transcribed as `Pi1.Rounds.cantorBeta1` (`Pi1.Rounds.RecStatement`),
+-- `sumcheck_pairs`; `docs/pi1.md` §7), transcribed as `Pi1.Rounds.cantorBeta1` (`Pi1.Rounds.RecStatement`),
 -- `pairPoint` and `pairCoeffs`.
 module
 
-public import Pi1.Rounds.Narrow
+public import Pi1.Rounds.Sumcheck
+public import Pi1.Rounds.RecStatement
 public import LeanPcs.Generator
+public import LeanPcs.Field
 public import Pi1.Flock.Core.Fields
 
 @[expose] public section
@@ -13,7 +15,7 @@ public import Pi1.Flock.Core.Fields
 /-!
 # The batching sumcheck two variables a round (π1-rec3)
 
-π1-rec3's batch (the Rust's `sumcheck_pairs_drawn`) runs the `V = 2 np + 1` variables of `Σ_k c_k A_k B_k`
+π1-rec3's batch (the Rust's `sumcheck_pairs`) runs the `V = 2 np + 1` variables of `Σ_k c_k A_k B_k`
 (`ProdSum`, each summand of degree `2` in each variable) two at a time, low first, then the last one as an ordinary
 round:
 
@@ -25,18 +27,18 @@ round:
   `c_0, c_1, c_2` read, `c_3 = claim + c_6`, `c_4 … c_8` read; `pairCoeffs_eq_rust`): its sum over `V_2` is the
   claim by construction (`pairSum`); its polynomial `pairPolyP` (`polyEval_pairCoeffs`) has degree at most `8`.
 * **`PairOracle b`**: `SumOracle` two variables a round: the honest polynomial `H r` of `X ↦ T(r ++ pairPoint b X)`,
-  of degree at most `8`, `T r = Σ_(x ∈ V_2) H r (x)`. **`PairOracle.round_sound`**: with a narrow challenge (any
-  cut `nw` of fibers at most `2^32`), a false claim turns true with probability at most `8 · 2^32 / |E|`
+  of degree at most `8`, `T r = Σ_(x ∈ V_2) H r (x)`. **`PairOracle.round_sound`**: a false claim turns true with
+  probability at most `8 / |E|`
   (Schwartz–Zippel on `G − H r ≠ 0`); **`PairOracle.step_sound`** on the pair rounds' state (`PairState`,
   `claimAfterPairs`, `pointAfterPairs`).
 * **`ProdSum.pairOracle`**: `P.T` itself (its tables folded low coordinate first) with `H r` the product of each
   table's quadruples folded at `(y_0(X), y_1(X))` (degree `4` each, `8` the products); `T_eq` from `ProdSum.T_eq`
   twice and the corners.
-* **The whole batch** (`BatchState3 b nw P target rs`): the first `P.vars / 2` records are pair rounds, the rest
-  plain narrow rounds (`claimAfterN`, `roundCoeffs`) continuing from the pairs' claim and point
+* **The whole batch** (`BatchState3 b P target rs`): the first `P.vars / 2` records are pair rounds, the rest
+  plain rounds (`claimAfterPlain`, `roundCoeffs`; `SumOracle.round_sound`, `2 / |E|`) continuing from the pairs' claim and point
   (`claimAfter3`, `pointAfter3`). **`batchState3_step`**: at `P.vars = 2 np + 1`, a record `rs.length ≤ np`
-  turns the state true with probability at most `8 · 2^32 / |E|` for a pair (`rs.length < np`) and
-  `2 · 2^32 / |E|` for the last plain round; `batchState3_nil` (the start: the target is the sum),
+  turns the state true with probability at most `8 / |E|` for a pair (`rs.length < np`) and
+  `2 / |E|` for the last plain round; `batchState3_nil` (the start: the target is the sum),
   `batchState3_full`, `batchState3_full_np` (the end: the claim is `Σ_k c_k Â_k(r) B̂_k(r)` at the point,
   `ProdSum.T_full`).
 * **The verifier's constants**: `cantorBeta1_spec` (`β_1² + β_1 = 1` for `Pi1.Rounds.cantorBeta1`, algebraically:
@@ -47,8 +49,8 @@ round:
 Choices:
 * `b` is a parameter with the hypothesis `hb : b * b + b = 1` where it is used (the power sums, the corners), so
   the pairs' soundness is proved for any root and instantiated at `cantorBeta1` (`cantorBeta1_spec`).
-* The claims (`claimAfterPairs nw claim rs`) do not take `b`: a pair's round polynomial does not depend on it, only
-  the point does (`pointAfterPairs b nw rs`).
+* The claims (`claimAfterPairs claim rs`) do not take `b`: a pair's round polynomial does not depend on it, only
+  the point does (`pointAfterPairs b rs`).
 * `V_2` is the list `V2 b = [0, 1, b, b + 1]` (the Cantor order `ω_0 … ω_3`), its sums `List.sum` of maps.
 * `ProdSum.pairOracle`'s `T_eq` uses `ProdSum.T_eq` twice (each its `sum_range_two_mul`) rather than the sums
   directly; the honest polynomial is built from the quadruples (`ProdSum.quad`).
@@ -207,6 +209,55 @@ theorem pairSumP {b : E} (hb : b * b + b = 1) (claim : E) (m : List E) :
   simp only [← polyEval_pairCoeffs]
   exact pairSum hb claim m
 
+/-! ## A plain sumcheck round -/
+
+/-- **A plain round of the sumcheck is sound**: from a false claim, the round's challenge makes the next claim true
+with probability at most `2 / |E|`, whatever the message. -/
+theorem SumOracle.round_sound (O : SumOracle) (r : List E) (hr : r.length < O.vars) (claim c0 c2 : E) :
+    Pr{let c ← Pi1.Rounds.draws E 1}[claim ≠ O.T r ∧
+        polyEval (roundCoeffs claim c0 c2) (c.headD 0) = O.T (r ++ [c.headD 0])] ≤
+      ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+  set D : Polynomial E := roundPolyP claim c0 c2 - O.H r with hD
+  have himp : ∀ c : List E, (claim ≠ O.T r ∧
+      polyEval (roundCoeffs claim c0 c2) (c.headD 0) = O.T (r ++ [c.headD 0])) →
+        ∃ p ∈ [D], p ≠ 0 ∧ p.eval (c.headD 0) = 0 := by
+    intro c ⟨hne, heq⟩
+    refine ⟨D, List.mem_singleton_self _, fun h0 => hne ?_, ?_⟩
+    · have h1 : roundPolyP claim c0 c2 = O.H r := sub_eq_zero.mp h0
+      rw [O.T_eq r hr, ← h1, roundPolyP_sum]
+    · rw [hD, Polynomial.eval_sub, ← polyEval_roundCoeffs, O.eval_H, heq, sub_self]
+  refine (prEvent_mono _ _ _ himp).trans ((prEvent_root_le [D]).trans ?_)
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+  exact ENNReal.div_le_div_right (Nat.cast_le.mpr
+    ((natDegree_sub_le _ _).trans (max_le (natDegree_roundPolyP_le _ _ _) (O.deg_H r)))) _
+
+/-- **The claims along plain rounds**: each round's `c0, c2` and its challenge give the next claim. -/
+def claimAfterPlain : E → List (List E × List E) → E
+  | claim, [] => claim
+  | claim, (m, c) :: rest =>
+    claimAfterPlain (polyEval (roundCoeffs claim (m.getD 0 0) (m.getD 1 0)) (c.headD 0)) rest
+
+/-- The plain rounds' point: each round's challenge. -/
+def pointAfterPlain (rounds : List (List E × List E)) : List E :=
+  rounds.map fun x => x.2.headD 0
+
+/-- One more round maps the claim by its round polynomial at the challenge. -/
+theorem claimAfterPlain_append (claim : E) (rs : List (List E × List E)) (m c : List E) :
+    claimAfterPlain claim (rs ++ [(m, c)]) =
+      polyEval (roundCoeffs (claimAfterPlain claim rs) (m.getD 0 0) (m.getD 1 0)) (c.headD 0) := by
+  induction rs generalizing claim with
+  | nil => rfl
+  | cons x rs ih => exact ih _
+
+/-- One more round appends its challenge to the point. -/
+theorem pointAfterPlain_append (rs : List (List E × List E)) (m c : List E) :
+    pointAfterPlain (rs ++ [(m, c)]) = pointAfterPlain rs ++ [c.headD 0] := by
+  simp [pointAfterPlain]
+
+/-- The point has one coordinate a round. -/
+theorem length_pointAfterPlain (rs : List (List E × List E)) : (pointAfterPlain rs).length = rs.length := by
+  simp [pointAfterPlain]
+
 /-! ## The pair rounds' oracle -/
 
 /-- **A pair oracle** over `V` variables: the true partial sum at each prefix of coordinates, and the honest pair
@@ -219,30 +270,28 @@ structure PairOracle (b : E) where
   T_eq : ∀ r, r.length + 2 ≤ vars → T r = ((V2 b).map fun x => (H r).eval x).sum
   deg_H : ∀ r, (H r).natDegree ≤ 8
 
-/-- **A pair round with a narrow challenge is sound**: from a false claim, the round's narrow challenge makes the
-next claim true with probability at most `8 · 2^32 / |E|`, whatever the message. -/
-theorem PairOracle.round_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (r : List E) (hr : r.length + 2 ≤ O.vars)
+/-- **A pair round is sound**: from a false claim, the round's challenge makes the next claim true with probability
+at most `8 / |E|`, whatever the message. -/
+theorem PairOracle.round_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1)
+    (r : List E) (hr : r.length + 2 ≤ O.vars)
     (claim : E) (m : List E) :
     Pr{let c ← Pi1.Rounds.draws E 1}[claim ≠ O.T r ∧
-        polyEval (pairCoeffs claim m) (nw (c.headD 0)) = O.T (r ++ pairPoint b (nw (c.headD 0)))] ≤
-      ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+        polyEval (pairCoeffs claim m) (c.headD 0) = O.T (r ++ pairPoint b (c.headD 0))] ≤
+      ((8 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   set D : Polynomial E := pairPolyP claim m - O.H r with hD
   have himp : ∀ c : List E, (claim ≠ O.T r ∧
-      polyEval (pairCoeffs claim m) (nw (c.headD 0)) = O.T (r ++ pairPoint b (nw (c.headD 0)))) →
-        ∃ p ∈ [D], p ≠ 0 ∧ p.eval (nw (c.headD 0)) = 0 := by
+      polyEval (pairCoeffs claim m) (c.headD 0) = O.T (r ++ pairPoint b (c.headD 0))) →
+        ∃ p ∈ [D], p ≠ 0 ∧ p.eval (c.headD 0) = 0 := by
     intro c ⟨hne, heq⟩
     refine ⟨D, List.mem_singleton_self _, fun h0 => hne ?_, ?_⟩
     · have h1 : pairPolyP claim m = O.H r := sub_eq_zero.mp h0
       rw [O.T_eq r hr, ← h1]
       exact (pairSumP hb claim m).symm
     · rw [hD, Polynomial.eval_sub, ← polyEval_pairCoeffs, O.eval_H, heq, sub_self]
-  refine (prEvent_mono _ _ _ himp).trans ((prEvent_narrow_root_le nw hnw [D]).trans ?_)
+  refine (prEvent_mono _ _ _ himp).trans ((prEvent_root_le [D]).trans ?_)
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-  refine ENNReal.div_le_div_right (Nat.cast_le.mpr ?_) _
-  rw [mul_comm 8]
-  exact Nat.mul_le_mul_left _
-    ((natDegree_sub_le _ _).trans (max_le (natDegree_pairPolyP_le _ _) (O.deg_H r)))
+  exact ENNReal.div_le_div_right (Nat.cast_le.mpr
+    ((natDegree_sub_le _ _).trans (max_le (natDegree_pairPolyP_le _ _) (O.deg_H r)))) _
 
 /-! ## Products of tables, two coordinates at a time -/
 
@@ -352,186 +401,186 @@ end ProdSum
 /-! ## The pair rounds' claims and point -/
 
 /-- **The claims along the pair rounds**: from `claim`, each round's `8` scalars `m` and its challenge `c` give the
-next claim `G(nw c)` (`sumcheckPairsDrawn`'s loop). -/
-def claimAfterPairs (nw : E → E) : E → List (List E × List E) → E
+next claim `G(c)` (`sumcheckPairs`'s loop). -/
+def claimAfterPairs : E → List (List E × List E) → E
   | claim, [] => claim
-  | claim, x :: rest => claimAfterPairs nw (polyEval (pairCoeffs claim x.1) (nw (x.2.headD 0))) rest
+  | claim, x :: rest => claimAfterPairs (polyEval (pairCoeffs claim x.1) (x.2.headD 0)) rest
 
-/-- **The pair rounds' point**: each challenge's two coordinates `pairPoint b (nw c)`, low first. -/
-def pointAfterPairs (b : E) (nw : E → E) : List (List E × List E) → List E
+/-- **The pair rounds' point**: each challenge's two coordinates `pairPoint b c`, low first. -/
+def pointAfterPairs (b : E) : List (List E × List E) → List E
   | [] => []
-  | x :: rest => pairPoint b (nw (x.2.headD 0)) ++ pointAfterPairs b nw rest
+  | x :: rest => pairPoint b (x.2.headD 0) ++ pointAfterPairs b rest
 
-theorem claimAfterPairs_append (nw : E → E) (claim : E) (rs : List (List E × List E)) (m c : List E) :
-    claimAfterPairs nw claim (rs ++ [(m, c)]) =
-      polyEval (pairCoeffs (claimAfterPairs nw claim rs) m) (nw (c.headD 0)) := by
+theorem claimAfterPairs_append (claim : E) (rs : List (List E × List E)) (m c : List E) :
+    claimAfterPairs claim (rs ++ [(m, c)]) =
+      polyEval (pairCoeffs (claimAfterPairs claim rs) m) (c.headD 0) := by
   induction rs generalizing claim with
   | nil => rfl
   | cons x rs ih => exact ih _
 
-theorem pointAfterPairs_append (b : E) (nw : E → E) (rs : List (List E × List E)) (m c : List E) :
-    pointAfterPairs b nw (rs ++ [(m, c)]) = pointAfterPairs b nw rs ++ pairPoint b (nw (c.headD 0)) := by
+theorem pointAfterPairs_append (b : E) (rs : List (List E × List E)) (m c : List E) :
+    pointAfterPairs b (rs ++ [(m, c)]) = pointAfterPairs b rs ++ pairPoint b (c.headD 0) := by
   induction rs with
   | nil => simp [pointAfterPairs]
   | cons x rs ih => simp [pointAfterPairs, ih]
 
-theorem length_pointAfterPairs (b : E) (nw : E → E) :
-    ∀ rs : List (List E × List E), (pointAfterPairs b nw rs).length = 2 * rs.length
+theorem length_pointAfterPairs (b : E) :
+    ∀ rs : List (List E × List E), (pointAfterPairs b rs).length = 2 * rs.length
   | [] => rfl
   | _ :: rest => by
-    simp only [pointAfterPairs, List.length_append, length_pairPoint, length_pointAfterPairs b nw rest,
+    simp only [pointAfterPairs, List.length_append, length_pairPoint, length_pointAfterPairs b rest,
       List.length_cons]
     ring
 
 /-- **The pair rounds' state** after the records `rs` from `target`: the claim is the partial sum at the point so
 far. -/
-def PairState {b : E} (O : PairOracle b) (nw : E → E) (target : E) (rs : List (List E × List E)) : Prop :=
-  claimAfterPairs nw target rs = O.T (pointAfterPairs b nw rs)
+def PairState {b : E} (O : PairOracle b) (target : E) (rs : List (List E × List E)) : Prop :=
+  claimAfterPairs target rs = O.T (pointAfterPairs b rs)
 
-/-- **Each pair round**, as the chain's: its state from false to true with probability at most `8 · 2^32 / |E|`. -/
-theorem PairOracle.step_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
+/-- **Each pair round**, as the chain's: its state from false to true with probability at most `8 / |E|`. -/
+theorem PairOracle.step_sound {b : E} (O : PairOracle b) (hb : b * b + b = 1)
+    (target : E) (rs : List (List E × List E))
     (hr : 2 * rs.length + 2 ≤ O.vars) (m : List E) :
-    Pr{let c ← Pi1.Rounds.draws E 1}[¬ PairState O nw target rs ∧ PairState O nw target (rs ++ [(m, c)])] ≤
-      ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  have himp : ∀ c : List E, (¬ PairState O nw target rs ∧ PairState O nw target (rs ++ [(m, c)])) →
-      (claimAfterPairs nw target rs ≠ O.T (pointAfterPairs b nw rs) ∧
-        polyEval (pairCoeffs (claimAfterPairs nw target rs) m) (nw (c.headD 0)) =
-          O.T (pointAfterPairs b nw rs ++ pairPoint b (nw (c.headD 0)))) := by
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ PairState O target rs ∧ PairState O target (rs ++ [(m, c)])] ≤
+      ((8 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+  have himp : ∀ c : List E, (¬ PairState O target rs ∧ PairState O target (rs ++ [(m, c)])) →
+      (claimAfterPairs target rs ≠ O.T (pointAfterPairs b rs) ∧
+        polyEval (pairCoeffs (claimAfterPairs target rs) m) (c.headD 0) =
+          O.T (pointAfterPairs b rs ++ pairPoint b (c.headD 0))) := by
     intro c ⟨h1, h2⟩
     refine ⟨h1, ?_⟩
     unfold PairState at h2
     rwa [claimAfterPairs_append, pointAfterPairs_append] at h2
   exact (prEvent_mono _ _ _ himp).trans
-    (O.round_sound hb nw hnw _ (by rw [length_pointAfterPairs]; exact hr) _ _)
+    (O.round_sound hb _ (by rw [length_pointAfterPairs]; exact hr) _ _)
 
 /-! ## The whole batch: the pair rounds, then the plain ones -/
 
-/-- **The batch's claim** after the records `rs`: the first `np` pair rounds, then plain narrow rounds from the
+/-- **The batch's claim** after the records `rs`: the first `np` pair rounds, then plain rounds from the
 pairs' claim. -/
-def claimAfter3 (nw : E → E) (np : ℕ) (target : E) (rs : List (List E × List E)) : E :=
-  claimAfterN nw (claimAfterPairs nw target (rs.take np)) (rs.drop np)
+def claimAfter3 (np : ℕ) (target : E) (rs : List (List E × List E)) : E :=
+  claimAfterPlain (claimAfterPairs target (rs.take np)) (rs.drop np)
 
 /-- **The batch's point** after the records `rs`: the pairs' coordinates, then the plain rounds' challenges. -/
-def pointAfter3 (b : E) (nw : E → E) (np : ℕ) (rs : List (List E × List E)) : List E :=
-  pointAfterPairs b nw (rs.take np) ++ pointAfterN nw (rs.drop np)
+def pointAfter3 (b : E) (np : ℕ) (rs : List (List E × List E)) : List E :=
+  pointAfterPairs b (rs.take np) ++ pointAfterPlain (rs.drop np)
 
 /-- The point has two coordinates a pair round and one a later round. -/
-theorem length_pointAfter3 (b : E) (nw : E → E) (np : ℕ) (rs : List (List E × List E)) :
-    (pointAfter3 b nw np rs).length = 2 * min np rs.length + (rs.length - np) := by
-  simp only [pointAfter3, List.length_append, length_pointAfterPairs, length_pointAfterN, List.length_take,
+theorem length_pointAfter3 (b : E) (np : ℕ) (rs : List (List E × List E)) :
+    (pointAfter3 b np rs).length = 2 * min np rs.length + (rs.length - np) := by
+  simp only [pointAfter3, List.length_append, length_pointAfterPairs, length_pointAfterPlain, List.length_take,
     List.length_drop]
 
 /-- **π1-rec3's batch state** after the records `rs` from `target`: the claim is the partial sum at the point so far,
 the first `P.vars / 2` records pair rounds, the others plain rounds. -/
-def BatchState3 (b : E) (nw : E → E) (P : ProdSum) (target : E) (rs : List (List E × List E)) : Prop :=
-  claimAfter3 nw (P.vars / 2) target rs = P.T (pointAfter3 b nw (P.vars / 2) rs)
+def BatchState3 (b : E) (P : ProdSum) (target : E) (rs : List (List E × List E)) : Prop :=
+  claimAfter3 (P.vars / 2) target rs = P.T (pointAfter3 b (P.vars / 2) rs)
 
 /-- **At the start** the state is: the target is the sum. -/
-theorem batchState3_nil (b : E) (nw : E → E) (P : ProdSum) (target : E) :
-    BatchState3 b nw P target [] ↔ target = P.T [] := by
+theorem batchState3_nil (b : E) (P : ProdSum) (target : E) :
+    BatchState3 b P target [] ↔ target = P.T [] := by
   simp only [BatchState3, claimAfter3, pointAfter3, List.take_nil, List.drop_nil]
   exact Iff.rfl
 
 /-- Within the pair rounds the batch state is the pair state. -/
-theorem batchState3_iff_pairs (P : ProdSum) {b : E} (hb : b * b + b = 1) (nw : E → E) (target : E)
+theorem batchState3_iff_pairs (P : ProdSum) {b : E} (hb : b * b + b = 1) (target : E)
     (rs : List (List E × List E)) (hr : rs.length ≤ P.vars / 2) :
-    BatchState3 b nw P target rs ↔ PairState (P.pairOracle b hb) nw target rs := by
+    BatchState3 b P target rs ↔ PairState (P.pairOracle b hb) target rs := by
   unfold BatchState3 claimAfter3 pointAfter3
   rw [List.take_of_length_le hr, List.drop_of_length_le hr]
-  simp only [claimAfterN, pointAfterN, List.map_nil, List.append_nil]
+  simp only [claimAfterPlain, pointAfterPlain, List.map_nil, List.append_nil]
   exact Iff.rfl
 
-/-- **A pair round of the batch**: at most `8 · 2^32 / |E|`. -/
-theorem batchState3_step_pair (P : ProdSum) {b : E} (hb : b * b + b = 1) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
+/-- **A pair round of the batch**: at most `8 / |E|`. -/
+theorem batchState3_step_pair (P : ProdSum) {b : E} (hb : b * b + b = 1)
+    (target : E) (rs : List (List E × List E))
     (m : List E) (hr : rs.length < P.vars / 2) :
-    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
-        BatchState3 b nw P target (rs ++ [(m, c)])] ≤
-      ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
-  have himp : ∀ c : List E, (¬ BatchState3 b nw P target rs ∧ BatchState3 b nw P target (rs ++ [(m, c)])) →
-      (¬ PairState (P.pairOracle b hb) nw target rs ∧
-        PairState (P.pairOracle b hb) nw target (rs ++ [(m, c)])) := by
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b P target rs ∧
+        BatchState3 b P target (rs ++ [(m, c)])] ≤
+      ((8 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+  have himp : ∀ c : List E, (¬ BatchState3 b P target rs ∧ BatchState3 b P target (rs ++ [(m, c)])) →
+      (¬ PairState (P.pairOracle b hb) target rs ∧
+        PairState (P.pairOracle b hb) target (rs ++ [(m, c)])) := by
     intro c ⟨h1, h2⟩
-    exact ⟨fun h => h1 ((batchState3_iff_pairs P hb nw target rs hr.le).mpr h),
-      (batchState3_iff_pairs P hb nw target _ (by simp only [List.length_append, List.length_singleton]; omega)).mp
+    exact ⟨fun h => h1 ((batchState3_iff_pairs P hb target rs hr.le).mpr h),
+      (batchState3_iff_pairs P hb target _ (by simp only [List.length_append, List.length_singleton]; omega)).mp
         h2⟩
-  exact (prEvent_mono _ _ _ himp).trans ((P.pairOracle b hb).step_sound hb nw hnw target rs
+  exact (prEvent_mono _ _ _ himp).trans ((P.pairOracle b hb).step_sound hb target rs
     (by show 2 * rs.length + 2 ≤ P.vars; omega) m)
 
-/-- **A plain round of the batch**, after the pairs: at most `2 · 2^32 / |E|`. -/
-theorem batchState3_step_last (P : ProdSum) (b : E) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
+/-- **A plain round of the batch**, after the pairs: at most `2 / |E|`. -/
+theorem batchState3_step_last (P : ProdSum) (b : E)
+    (target : E) (rs : List (List E × List E))
     (m : List E) (h1 : P.vars / 2 ≤ rs.length) (h2 : rs.length < P.vars - P.vars / 2) :
-    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
-        BatchState3 b nw P target (rs ++ [(m, c)])] ≤
-      ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b P target rs ∧
+        BatchState3 b P target (rs ++ [(m, c)])] ≤
+      ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have happ : ∀ c : List E,
-      claimAfter3 nw (P.vars / 2) target (rs ++ [(m, c)]) =
-        polyEval (roundCoeffs (claimAfter3 nw (P.vars / 2) target rs) (m.getD 0 0) (m.getD 1 0))
-          (nw (c.headD 0)) ∧
-      pointAfter3 b nw (P.vars / 2) (rs ++ [(m, c)]) =
-        pointAfter3 b nw (P.vars / 2) rs ++ [nw (c.headD 0)] := by
+      claimAfter3 (P.vars / 2) target (rs ++ [(m, c)]) =
+        polyEval (roundCoeffs (claimAfter3 (P.vars / 2) target rs) (m.getD 0 0) (m.getD 1 0))
+          (c.headD 0) ∧
+      pointAfter3 b (P.vars / 2) (rs ++ [(m, c)]) =
+        pointAfter3 b (P.vars / 2) rs ++ [c.headD 0] := by
     intro c
     unfold claimAfter3 pointAfter3
-    rw [List.take_append_of_le_length h1, List.drop_append_of_le_length h1, claimAfterN_append,
-      pointAfterN_append, List.append_assoc]
+    rw [List.take_append_of_le_length h1, List.drop_append_of_le_length h1, claimAfterPlain_append,
+      pointAfterPlain_append, List.append_assoc]
     exact ⟨rfl, rfl⟩
-  have himp : ∀ c : List E, (¬ BatchState3 b nw P target rs ∧ BatchState3 b nw P target (rs ++ [(m, c)])) →
-      (claimAfter3 nw (P.vars / 2) target rs ≠ P.oracle.T (pointAfter3 b nw (P.vars / 2) rs) ∧
-        polyEval (roundCoeffs (claimAfter3 nw (P.vars / 2) target rs) (m.getD 0 0) (m.getD 1 0))
-            (nw (c.headD 0)) =
-          P.oracle.T (pointAfter3 b nw (P.vars / 2) rs ++ [nw (c.headD 0)])) := by
+  have himp : ∀ c : List E, (¬ BatchState3 b P target rs ∧ BatchState3 b P target (rs ++ [(m, c)])) →
+      (claimAfter3 (P.vars / 2) target rs ≠ P.oracle.T (pointAfter3 b (P.vars / 2) rs) ∧
+        polyEval (roundCoeffs (claimAfter3 (P.vars / 2) target rs) (m.getD 0 0) (m.getD 1 0))
+            (c.headD 0) =
+          P.oracle.T (pointAfter3 b (P.vars / 2) rs ++ [c.headD 0])) := by
     intro c ⟨h3, h4⟩
     refine ⟨h3, ?_⟩
     unfold BatchState3 at h4
     rw [(happ c).1, (happ c).2] at h4
     exact h4
-  refine (prEvent_mono _ _ _ himp).trans (P.oracle.round_sound_narrow nw hnw _ ?_ _ _ _)
-  show (pointAfter3 b nw (P.vars / 2) rs).length < P.vars
+  refine (prEvent_mono _ _ _ himp).trans (P.oracle.round_sound _ ?_ _ _ _)
+  show (pointAfter3 b (P.vars / 2) rs).length < P.vars
   rw [length_pointAfter3]
   omega
 
 /-- **Each round of π1-rec3's batch** over `P.vars = 2 np + 1` variables, as the chain's: a pair round
-(`rs.length < np`) at most `8 · 2^32 / |E|`, the last plain round `2 · 2^32 / |E|`. -/
-theorem batchState3_step (P : ProdSum) (np : ℕ) {b : E} (hb : b * b + b = 1) (nw : E → E)
-    (hnw : ∀ s, (univ.filter fun x ↦ nw x = s).card ≤ 2 ^ 32) (target : E) (rs : List (List E × List E))
+(`rs.length < np`) at most `8 / |E|`, the last plain round `2 / |E|`. -/
+theorem batchState3_step (P : ProdSum) (np : ℕ) {b : E} (hb : b * b + b = 1)
+    (target : E) (rs : List (List E × List E))
     (m : List E) (hv : P.vars = 2 * np + 1) (hr : rs.length ≤ np) :
-    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b nw P target rs ∧
-        BatchState3 b nw P target (rs ++ [(m, c)])] ≤
-      if rs.length < np then ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
-      else ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 b P target rs ∧
+        BatchState3 b P target (rs ++ [(m, c)])] ≤
+      if rs.length < np then ((8 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
+      else ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have hnp : P.vars / 2 = np := by omega
   split_ifs with h
-  · exact batchState3_step_pair P hb nw hnw target rs m (by omega)
-  · exact batchState3_step_last P b nw hnw target rs m (by omega) (by omega)
+  · exact batchState3_step_pair P hb target rs m (by omega)
+  · exact batchState3_step_last P b target rs m (by omega) (by omega)
 
-theorem length_pointAfter3_full (P : ProdSum) (b : E) (nw : E → E) (rs : List (List E × List E))
-    (hr : rs.length = P.vars - P.vars / 2) : (pointAfter3 b nw (P.vars / 2) rs).length = P.vars := by
+theorem length_pointAfter3_full (P : ProdSum) (b : E) (rs : List (List E × List E))
+    (hr : rs.length = P.vars - P.vars / 2) : (pointAfter3 b (P.vars / 2) rs).length = P.vars := by
   rw [length_pointAfter3]
   omega
 
 /-- **At the end** (all `P.vars - P.vars / 2` records), the state is: the claim is `Σ_k c_k Â_k(r) B̂_k(r)` at the
 batch's point `r` (`ProdSum.T_full`). -/
-theorem batchState3_full (P : ProdSum) (b : E) (nw : E → E) (target : E) (rs : List (List E × List E))
+theorem batchState3_full (P : ProdSum) (b : E) (target : E) (rs : List (List E × List E))
     (hr : rs.length = P.vars - P.vars / 2) :
-    BatchState3 b nw P target rs ↔ claimAfter3 nw (P.vars / 2) target rs =
-      ∑ k ∈ range P.n, P.coef k * (foldAll (P.A k) (pointAfter3 b nw (P.vars / 2) rs) 0 *
-        foldAll (P.B k) (pointAfter3 b nw (P.vars / 2) rs) 0) := by
+    BatchState3 b P target rs ↔ claimAfter3 (P.vars / 2) target rs =
+      ∑ k ∈ range P.n, P.coef k * (foldAll (P.A k) (pointAfter3 b (P.vars / 2) rs) 0 *
+        foldAll (P.B k) (pointAfter3 b (P.vars / 2) rs) 0) := by
   unfold BatchState3
-  rw [P.T_full _ (length_pointAfter3_full P b nw rs hr)]
+  rw [P.T_full _ (length_pointAfter3_full P b rs hr)]
 
 /-- **At the end, at `P.vars = 2 np + 1`** (the `np` pairs and the last plain round): the point has `2 np + 1`
 coordinates and the state is the claim `Σ_k c_k Â_k(r) B̂_k(r)` there. -/
-theorem batchState3_full_np (P : ProdSum) (np : ℕ) (b : E) (nw : E → E) (target : E)
+theorem batchState3_full_np (P : ProdSum) (np : ℕ) (b : E) (target : E)
     (rs : List (List E × List E)) (hv : P.vars = 2 * np + 1) (hr : rs.length = np + 1) :
-    (pointAfter3 b nw np rs).length = P.vars ∧
-      (BatchState3 b nw P target rs ↔ claimAfter3 nw np target rs =
-        ∑ k ∈ range P.n, P.coef k * (foldAll (P.A k) (pointAfter3 b nw np rs) 0 *
-          foldAll (P.B k) (pointAfter3 b nw np rs) 0)) := by
+    (pointAfter3 b np rs).length = P.vars ∧
+      (BatchState3 b P target rs ↔ claimAfter3 np target rs =
+        ∑ k ∈ range P.n, P.coef k * (foldAll (P.A k) (pointAfter3 b np rs) 0 *
+          foldAll (P.B k) (pointAfter3 b np rs) 0)) := by
   have hnp : P.vars / 2 = np := by omega
-  have h1 := length_pointAfter3_full P b nw rs (by omega)
-  have h2 := batchState3_full P b nw target rs (by omega)
+  have h1 := length_pointAfter3_full P b rs (by omega)
+  have h2 := batchState3_full P b target rs (by omega)
   rw [hnp] at h1 h2
   exact ⟨h1, h2⟩
 
@@ -603,15 +652,15 @@ theorem cantorBeta1_spec : cantorBeta1 * cantorBeta1 + cantorBeta1 = 1 := by
   · exact order3_spec cantorG_pow_three cantorG_ne_one
   · exact order3_spec_succ cantorG_pow_three cantorG_ne_one
 
-/-- **π1-rec3's batch at the verifier's constants** (`cantorBeta1`, `narrowE`): `batchState3_step` with no
+/-- **π1-rec3's batch at the verifier's constants** (`cantorBeta1`): `batchState3_step` with no
 hypothesis left but the shape. -/
 theorem batchState3_step_rec3 (P : ProdSum) (np : ℕ) (target : E) (rs : List (List E × List E)) (m : List E)
     (hv : P.vars = 2 * np + 1) (hr : rs.length ≤ np) :
-    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 cantorBeta1 narrowE P target rs ∧
-        BatchState3 cantorBeta1 narrowE P target (rs ++ [(m, c)])] ≤
-      if rs.length < np then ((8 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
-      else ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
-  batchState3_step P np cantorBeta1_spec narrowE card_narrowE_fiber_le target rs m hv hr
+    Pr{let c ← Pi1.Rounds.draws E 1}[¬ BatchState3 cantorBeta1 P target rs ∧
+        BatchState3 cantorBeta1 P target (rs ++ [(m, c)])] ≤
+      if rs.length < np then ((8 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
+      else ((2 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
+  batchState3_step P np cantorBeta1_spec target rs m hv hr
 
 end Pi1.Rounds
 

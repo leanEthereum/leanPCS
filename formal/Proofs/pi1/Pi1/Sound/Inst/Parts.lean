@@ -21,8 +21,8 @@ import Base.Evm.Words
 **`partsOf`**: at a deployment in scope, the chain program of the code link (`Code.prog`, `reduce_obsEq`), C1's and
 C2's commitments at rounds `0` and `c2Round` (`shapesOf`), π1-rec4's PIOP (`Pi1.Ids.piop`, on its identity model's
 bridges) and the decoding (`decode`) are an instance of the chain (`Link.Parts`). Its link (`link_of`) reads, off an
-accepted run: the transcript fitting the rounds, its row counts in range (round `0`'s zeros), the batch's challenges
-narrow, the three claims as the rounds' words (`words_of_claim`, `setup_of_claim`, on `OutFacts`), and round `0`'s
+accepted run: the transcript fitting the rounds, its row counts in range (round `0`'s zeros), the three claims as the rounds'
+words (`words_of_claim`, `setup_of_claim`, on `OutFacts`), and round `0`'s
 relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`.
 -/
 
@@ -168,21 +168,6 @@ theorem countsFit_round0 {S : Shape} (hd : S ∈ shapes) (pw : List E) (stream :
   obtain ⟨i, -, rfl⟩ := List.mem_map.mp hx
   exact int_facts _ (by simp)
 
-/-- **The batch's rounds drew narrow challenges**: on a transcript whose draws are the layout's, every round from
-`c2Round S + 2` on drew one narrow challenge. -/
-theorem narrow_of_draws {S : Shape} {done : Done}
-    (hdraw : ∀ k (hk : k < done.length), ∃ a, (done[k]).2 = drawChals ((layout S).draw k) a) :
-    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [Pi1.Rounds.narrowE z] := by
-  intro x hx
-  obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
-  rw [List.getElem_drop] at hix
-  have hj : c2Round S + 2 + i < done.length := by simp at hi; omega
-  obtain ⟨a, ha⟩ := hdraw _ hj
-  rw [← hix]
-  refine narrow_of ?_ ha
-  simp only [layout]
-  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-
 section Link
 
 open Pi1.Ids Pi1.Piop
@@ -255,11 +240,10 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
     (by rw [rounds_c2]; simp [layout, hc2]) hp2.2.1 (by rw [rounds_c2]; simp [layout, hc2])
     (by rw [← hp2.1, ← hrd2]; exact hr2) (by rw [← hp2.1, ← hrd2]; exact ho2) (by rw [hl2]; rfl)
     (c2Shape_valid hd) he1
-  have hκ : c2Round deployment.shape = 28 + (depOf deployment).κ := c2Round_eq _
   have hWc : LeanPcs.pcsExtractor (c1Shape deployment.shape) (c1Commitment stream) log = some W1 := by
     rw [← chunk0_commitment _ h6 stream]; exact hW1
   refine ⟨Pi1.Ids.wsOf (depOf deployment).κ ⟨_, W1⟩ ⟨_, W2⟩, fun k _ ↦ wordsOn_wsOf hW1 hW2 k, ?_⟩
-  -- The PIOP's `lostWon`: the counts in range, the batch's challenges narrow, the three claims on the words.
+  -- The PIOP's `lostWon`: the counts in range, the three claims on the words.
   have hclaims : ∀ op ∈ out.openings,
       Pi1.Ids.HoldsW (Pi1.Ids.wordsFor (depOf deployment) ⟨_, W1⟩ ⟨_, W2⟩ op.1) op.2.1 op.2.2 := by
     rw [hop]
@@ -272,8 +256,7 @@ theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape �
       exact setup_of_claim hsetup hl3 (Pi1.Sound.setupShape_valid _ hd) he2
   exact Pi1.Ids.lostWon (depOf deployment) hT B P br hr hP fb pi done tl _ _ hd' htl3 hz
     (countsFit_round0 hd _ stream hdl0 hp0.1 hz) (Pi1.Ids.flockGood_fdD (depOf deployment) done (hr ▸ hd')) h6
-    (by rw [show 30 + (depOf deployment).κ = c2Round deployment.shape + 2 by omega]
-        exact narrow_of_draws fun k hk ↦ (hparse k hk).2.2) hclaims
+    hclaims
     (Pi1.Ids.not_rel4 deployment pi _ _ (not_relK hd hval hWc hkv _))
 
 /-- **π1's instance of the chain** at a deployment in scope, from the code link's result facts, π1-rec4's PIOP on its

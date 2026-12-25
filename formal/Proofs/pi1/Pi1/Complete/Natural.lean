@@ -161,9 +161,6 @@ theorem natW_sampleW : NatW φ (sampleW (m := m) π) (sampleW (m := n) (fun x �
   refine natW_bind φ hpure hbind (natW_lift φ hpure hbind (sampleWith_natural φ hpure hbind π c)) fun p ↦ ?_
   exact natW_bind φ hpure hbind (natW_set φ hpure hbind _) fun _ ↦ natW_pure φ hpure hbind _
 
-theorem natW_sampleNarrowW : NatW φ (sampleNarrowW (m := m) π) (sampleNarrowW (m := n) (fun x ↦ φ (π x))) :=
-  natW_map φ hpure hbind _ (natW_sampleW φ hpure hbind π)
-
 /-- `sampleWideW` commutes with `φ`. -/
 theorem natW_sampleWideW (count : Nat) :
     NatW φ (sampleWideW (m := m) π count) (sampleWideW (m := n) (fun x ↦ φ (π x)) count) := by
@@ -232,11 +229,11 @@ theorem natW_batchRounds (scales : List E) (vars : Nat) : ∀ (fuel : Nat) (s : 
     refine natW_ite φ hpure hbind _ ?_ (natW_ite φ hpure hbind _ ?_ (natW_pure φ hpure hbind _))
     · refine natW_ite φ hpure hbind _ (natW_pure φ hpure hbind _) ?_
       refine natW_bind φ hpure hbind (natW_sendAll φ hpure hbind _) fun _ ↦ ?_
-      exact natW_bind φ hpure hbind (natW_sampleNarrowW φ hpure hbind π) fun z ↦
+      exact natW_bind φ hpure hbind (natW_sampleW φ hpure hbind π) fun z ↦
         natW_batchRounds scales vars fuel _
     · refine natW_bind φ hpure hbind (natW_send φ hpure hbind _) fun _ ↦ ?_
       refine natW_bind φ hpure hbind (natW_send φ hpure hbind _) fun _ ↦ ?_
-      exact natW_bind φ hpure hbind (natW_sampleNarrowW φ hpure hbind π) fun r ↦
+      exact natW_bind φ hpure hbind (natW_sampleW φ hpure hbind π) fun r ↦
         natW_batchRounds scales vars fuel _
 
 /-- **The batching sumcheck through a monad morphism.** -/

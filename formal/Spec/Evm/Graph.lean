@@ -23,7 +23,7 @@ calldata offsets made absolute:
 | `Add`, `Mul`, `Frobenius` | `Add`, `Mul` | `add`, `mul`, `frob` |
 | `Seed`: the name, the circuit's commitment, the resolved claim | `Seed`: the name, the IV, the bytes before the stream | `seed` (`Graph.seedPrefix`, `Graph.seedLen`) |
 | `Hash(state, scalars, n)`: the state and `n` scalars' words | `Hash(state, from, to)`: the state and a run of the stream | `absorb`, `hash` |
-| `Low` | `Low`, `Narrow`, `Wide`, `Bits`, `RingWeight` | `low`, `narrow`, `wide`, `bits`, `ringWeight` |
+| `Low` | `Low`, `Wide`, `Bits`, `RingWeight` | `low`, `wide`, `bits`, `ringWeight` |
 
 The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
 `evm_link::LeanClaim`s of them (`crates/evm_link/src/lib.rs`). `Spec.Evm.run` gives a graph its meaning.
@@ -60,8 +60,6 @@ inductive Node where
   | absorb (state : Nat) (scalars : List Nat)
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
-  /-- A state's low 160 bits: a narrow challenge. -/
-  | narrow (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
   `8 + 24 k .. 32 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
   | wide (h k : Nat)
@@ -75,7 +73,7 @@ inductive Node where
 /-- The nodes a node reads (a ring-weight node's are its kernel's). -/
 def Node.operands (kernels : Array (List Nat)) : Node → List Nat
   | .add a b | .mul a b => [a, b]
-  | .frob a | .low a | .narrow a | .wide a _ | .bits a _ _ | .hash a _ _ => [a]
+  | .frob a | .low a | .wide a _ | .bits a _ _ | .hash a _ _ => [a]
   | .absorb s scalars => s :: scalars
   | .ringWeight k _ => kernels.getD k []
   | _ => []

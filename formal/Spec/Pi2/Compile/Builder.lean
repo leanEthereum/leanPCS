@@ -101,7 +101,6 @@ structure St where
   producer : Array Nat := #[]
   calls : List (List CallWord) := []
   hashed : List Nat := []
-  narrow : List Nat := []
   -- `keccak::Constants`
   constUnits : Option Units := none
   spare : Array (Nat × Nat) := #[]
@@ -332,8 +331,7 @@ def finish : BM Finished := do
         sigma := sigma.set! (fpos at_) (fpos (endOf.getD v 0))
     let kappa := (s.kappa.map fun (p, k) ↦ (fpos p, k)).qsort fun a b ↦ a.1 < b.1
     return ⟨{ logN, logWidth := s.logWidth, regions := s.regions.toList, blocks := blocks.toList, sigma
-              kappa := kappa.toList, ports := ports.toList, calls := s.calls, hashed := s.hashed
-              narrow := s.narrow }, total⟩
+              kappa := kappa.toList, ports := ports.toList, calls := s.calls, hashed := s.hashed }, total⟩
 
 end Spec.Pi2.Compile
 

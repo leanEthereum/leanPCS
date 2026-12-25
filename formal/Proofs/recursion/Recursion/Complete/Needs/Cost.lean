@@ -247,11 +247,8 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
       simp [Layout.Source.limbs]) p.layout.publicCounts.1
   have h3 := length_flatMap_range_le (c := 40) (fun i ↦
     let l := p.portLimbs w (.element i)
-    let bytes := beBytes 8 (l.getD 2 0).lane.toNat ++ beBytes 8 (l.getD 1 0).lane.toNat ++
-      beBytes 8 (l.getD 0 0).lane.toNat
-    if p.layout.narrow.contains i then bytes.drop 4 else bytes) (fun i ↦ by
-      dsimp only
-      split <;> simp) p.layout.publicCounts.2
+    beBytes 8 (l.getD 2 0).lane.toNat ++ beBytes 8 (l.getD 1 0).lane.toNat ++ beBytes 8 (l.getD 0 0).lane.toNat)
+    (fun i ↦ by simp) p.layout.publicCounts.2
   dsimp only at h1 h2 h3 ⊢
   omega
 

@@ -12,7 +12,7 @@ public import Test.Hex
 Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2ProverVectors/*.txt`):
 
 * **an example** (`lean_pi2_prover_vectors`: the compiler's example circuit, `2^10` and `2^11` positions, a variant
-  with a narrow element and a hashed claim): the layout is read and adapted (`Spec.Pi2.adapt`), the setup committed by
+  with a hashed claim): the layout is read and adapted (`Spec.Pi2.adapt`), the setup committed by
   leanPCS's prover (its root against the Rust's), the IV; then `Spec.Pi2.proveWitnessWith` at Keccak-f[1600] on the
   vector's witness and public reads: the stream, π2's claims and their openings, byte for byte;
 * **a real proof** (`lean_pi2_prover_real`: `keccak8_rec4` in D8t's rows, or S32's with the block fold): the deployed
@@ -109,7 +109,6 @@ def parseRead (t : String) : Read :=
   | 'I' :: b => .integer (String.ofList b).toNat!
   | 'R' :: _ => .root
   | 'S' :: _ => .scalar
-  | 'N' :: _ => .narrow
   | _ => .hash
 
 /-- The example's layout from its vector's lines. -/
@@ -130,8 +129,7 @@ def layoutOf (fs : List (String × String)) : Layout.Circuit :=
       | [q, s] => ⟨q.toNat!, parseSource s⟩
       | _ => default
     calls := (all "CALL").map fun c ↦ (words c).map parseCallWord
-    hashed := (words (get "HASHED")).map String.toNat!
-    narrow := (words (get "NARROW")).map String.toNat! }
+    hashed := (words (get "HASHED")).map String.toNat! }
 
 /-- The openings' lines: each claim's bytes, its opening's length and Keccak-256. -/
 def openingsOf (fs : List (String × String)) : List (Bytes × Nat × Bytes) :=

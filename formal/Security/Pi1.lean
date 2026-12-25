@@ -15,7 +15,7 @@ accepted by leanPCS's verifier (`acceptsWith`).
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode` instructions, the last not a `JUMP`; `pi1-setup-check`
-  checks the deployed program); bound `ksBound Q`: `2^-94.4` at `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε`
+  checks the deployed program); bound `ksBound Q`: `2^-96.0` at `Q = 0`, about `Q · 2^-144` above, 144 bits as `Q/ε`
   at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
@@ -128,16 +128,15 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
       (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-136` a call, charged on the adversary's calls
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-144` a call, charged on the adversary's calls
 and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
 chain's lists (the sum over its rounds of each round's error times the lists of the commitments before it, twice
-leanPCS's level-0 Johnson lists, at most `3 · 2^-138 ≈ 2^-136.4` at both shapes, `Pi1.Sound.hcs_of`;
-`params/leanvm_univariate_params.py` gives the sum as `2^-136.7` at 8 signatures and `2^-138.4` at 128, its narrow
-batch rounds dominant, and its 137.63 and 139.61 bits from the weakest round alone); `2^-157` a call for leanPCS's
-extraction of the three claims and of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
-`(Q + 2^41) / 2^136 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 136 bits as `Q/ε`. -/
+leanPCS's level-0 Johnson lists, at most `2^-144` at both shapes, `Pi1.Sound.hcs_of`, `C2`'s round dominant: the
+identities' degree `2^31` at `t`, after both lists); `2^-157` a call for leanPCS's extraction of the three claims and
+of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
+`(Q + 2^41) / 2^144 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 144 bits as `Q/ε`. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 41) / 2 ^ 136 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 144 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1

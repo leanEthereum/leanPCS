@@ -48,7 +48,6 @@ def node (ws : List String) : Except String Evm.Node := do
   | "h", [st, fr, upto] => pure (.hash st fr upto)
   | "a", st :: scalars => pure (.absorb st scalars)
   | "l", [h] => pure (.low h)
-  | "n", [h] => pure (.narrow h)
   | "w", [h, k] => pure (.wide h k)
   | "b", [v, sh, wd] => pure (.bits v sh wd)
   | "r", [k, n] => pure (.ringWeight k n)

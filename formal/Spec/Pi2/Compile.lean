@@ -48,7 +48,7 @@ def elementWord (x : E) : Bytes :=
 `y_0(z) = z + β_1 · y_1(z)` of a challenge `z`: `(z, the coordinate)`. -/
 def pairCoordinate (g : Array Node) (id : Nat) : Option (Nat × Nat) :=
   let node := fun (i : Nat) ↦ g.getD i default
-  let isChallenge := fun (z : Nat) ↦ match node z with | .narrow _ | .low _ | .wide _ _ => true | _ => false
+  let isChallenge := fun (z : Nat) ↦ match node z with | .low _ | .wide _ _ => true | _ => false
   let y1Of := fun (i : Nat) ↦ match node i with
     | .add a b => [(a, b), (b, a)].findSome? fun (sq, z) ↦ match node sq with
       | .mul x y => if x == z && y == z && isChallenge z then some z else none
@@ -261,13 +261,6 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
       let limb := fun (i : Nat) ↦ pack (beBits (rt.getD · 0) (24 * k + 24 - 8 * i) 8)
       limbs := limbs.insert id #[← limb 0, ← limb 1, ← limb 2]
       endable := endable.insert id true
-    | .narrow h =>
-      let d := digests.getD h #[]
-      let l0 ← pack (beBits (d.getD · 0) 24 8)
-      let l1 ← pack (beBits (d.getD · 0) 16 8)
-      let l2 ← pack (beBits (d.getD · 0) 12 4)
-      limbs := limbs.insert id #[l0, l1, l2]
-      endable := endable.insert id true
     | .bits v shift width =>
       let (offset, len) := match nodeAt v with
         | .input o l => (o, l)
@@ -401,9 +394,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
           ws := ws.push (.element e)
     calls := calls.push ws.toList
   for (id, e) in elementNodes.zipIdx do portOf (limbs.getD id #[]) (.element e)
-  let narrow := (elementNodes.zipIdx.toList.filter fun (id, _) ↦
-    match nodeAt id with | .narrow _ => true | _ => false).map (·.2)
-  modify fun s ↦ { s with calls := calls.toList, hashed := hashedClaims, narrow }
+  modify fun s ↦ { s with calls := calls.toList, hashed := hashedClaims }
   return { given, nodes := g, map, live := liveNodes, hashed, firstBlock, bitSelf, bitCopy, publicSelf, publicCopy,
            perm, digests, rates, statementLimb, limbs, claims := claims.toList }
 where

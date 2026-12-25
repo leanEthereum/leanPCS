@@ -90,7 +90,7 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
     simp only [Node.operands, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at hw
     simp only [step, stepWith, hw.1, hw.2]
-  | frob a | low a | narrow a | bits a _ _ | hash a _ _ =>
+  | frob a | low a | bits a _ _ | hash a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at hw
     simp only [step, stepWith, hw]
   | wide a k =>
@@ -115,7 +115,7 @@ end Generic
 /-- The nodes whose words are elements': below `2^192`. -/
 def isWord (L : List Node) (k : Nat) : Bool :=
   match L[k]? with
-  | some (.const _) | some (.add _ _) | some (.mul _ _) | some (.frob _) | some (.low _) | some (.narrow _)
+  | some (.const _) | some (.add _ _) | some (.mul _ _) | some (.frob _) | some (.low _)
   | some (.bits _ _ _) | some (.wide _ _) | some (.ringWeight _ _) => true
   | some (.calldata _ len) => decide (len ≤ 24)
   | _ => false
@@ -259,11 +259,6 @@ theorem W_lt (k : Nat) (h : isWord L k = true) : W g data k < 2 ^ 192 := by
   | low a =>
     rw [W_low hg data hn, Nat.and_two_pow_sub_one_eq_mod]
     exact Nat.mod_lt _ (by positivity)
-  | narrow a =>
-    rw [W_eq hg data hn]
-    show W g data a &&& (2 ^ 160 - 1) < 2 ^ 192
-    rw [Nat.and_two_pow_sub_one_eq_mod]
-    exact lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (by norm_num)
   | bits a s w =>
     simp only [wordClosed] at hc
     simp only [Node.operands, List.mem_singleton, forall_eq] at hop

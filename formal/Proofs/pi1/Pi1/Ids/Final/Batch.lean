@@ -128,10 +128,10 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
     (hd : DoneFits (rec4Rounds 7 D.κ nV np) done)
     (hgood : CountsFit D.shape (sOf pi done).2 ∧ FlockGood D.κ (fdD D.κ done) ∧ ValsFit (valsOf D done))
     (hzb : (zb D (fdD D.κ done)).eval (tOf D done) ≠ 0)
-    (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z]) (htl : tl.length = 3)
+    (htl : tl.length = 3)
     (hzero : (endOf D pi done tl).2 = 0)
     (hclaims : ∀ op ∈ (endOf D pi done tl).1, HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2) :
-    BatchState3 Pi1.Rounds.cantorBeta1 narrowE
+    BatchState3 Pi1.Rounds.cantorBeta1
       (prod D (sOf pi done) (stk w1) (chOf done) (fdD D.κ done) (stk w2) (tOf D done) (valsOf D done)
         (rhoOf D done) (lamOf D done))
       (target D (sOf pi done) (stk w1) (chOf done) (fdD D.κ done) (stk w2) (tOf D done) (valsOf D done)
@@ -142,20 +142,20 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
   obtain ⟨hBl, hB8, hB2⟩ := doneFits_batch np B hc.batch_fits
   set rs := (done.drop (30 + D.κ)).map fun x ↦ (x.1.2, x.2) with hrs
   have hrl : rs.length = np + 1 := by rw [hrs, List.length_map, hdrop, hBl]
-  have hp : ∀ x ∈ rs.take np, x.1.length = 8 ∧ ∃ z, x.2 = [narrowE z] := by
+  have hp : ∀ x ∈ rs.take np, x.1.length = 8 := by
     intro x hx
     rw [hrs, hdrop, ← List.map_take] at hx
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
-    exact ⟨hB8 b hb, hnar b (by rw [hdrop]; exact List.mem_of_mem_take hb)⟩
-  have hlast : ∀ x ∈ rs.drop np, x.1.length = 2 ∧ ∃ z, x.2 = [narrowE z] := by
+    exact hB8 b hb
+  have hlast : ∀ x ∈ rs.drop np, x.1.length = 2 := by
     intro x hx
     rw [hrs, hdrop, ← List.map_drop] at hx
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
-    exact ⟨hB2 b hb, hnar b (by rw [hdrop]; exact List.mem_of_mem_drop hb)⟩
+    exact hB2 b hb
   have hcomb := combinedOf_eq D fb pi done
   obtain ⟨v0, v1, v2, rfl⟩ := List.length_eq_three.mp htl
-  have hbo : batchOf D pi done = (pointAfter3 Pi1.Rounds.cantorBeta1 narrowE np rs, rs.map (fun x ↦ x.2.headD 0),
-      claimAfter3 narrowE np (batchTargetE (combinedOf D pi done) (lamOf D done)) rs) := by
+  have hbo : batchOf D pi done = (pointAfter3 Pi1.Rounds.cantorBeta1 np rs, rs.map (fun x ↦ x.2.headD 0),
+      claimAfter3 np (batchTargetE (combinedOf D pi done) (lamOf D done)) rs) := by
     unfold batchOf
     rw [hvars, ← sumcheckPairsE_eq np _ rs hrl hp hlast, hrs, List.map_map]
     rfl
@@ -167,7 +167,7 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
   rw [batchEndE_three] at hend
   rw [hend] at hzero hclaims
   simp only [hbo] at hzero hclaims
-  set pt := pointAfter3 Pi1.Rounds.cantorBeta1 narrowE np rs with hpt
+  set pt := pointAfter3 Pi1.Rounds.cantorBeta1 np rs with hpt
   have hptl : pt.length = batchV D.shape := by rw [hpt, length_pointAfter3, hrl, hvars]; omega
   have hc0 := hclaims (.c1, pt.take (layoutOf D.shape .c1).vars, v0) (by simp)
   have hc1 := hclaims (.c2, pt.take (layoutOf D.shape .c2).vars, v1) (by simp)

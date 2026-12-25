@@ -24,8 +24,7 @@ theorem plan_reads_length (p : Plan) (w : Array K) (h : (adapt p.layout).reads =
     (p.reads w).length = 120 := by
   have hr : (adapt p.layout).reads = List.replicate p.layout.hashed.length Read.hash ++
       List.replicate p.layout.publicCounts.1 Read.root ++
-      (List.range p.layout.publicCounts.2).map fun e ↦
-        if p.layout.narrow.contains e then Read.narrow else Read.scalar := rfl
+      List.replicate p.layout.publicCounts.2 Read.scalar := rfl
   rw [hr] at h
   have hroot : p.layout.publicCounts.1 = 0 := by
     by_contra hne
@@ -35,16 +34,14 @@ theorem plan_reads_length (p : Plan) (w : Array K) (h : (adapt p.layout).reads =
     cases mem_replicate_hash this
   have hel : p.layout.publicCounts.2 = 0 := by
     by_contra hne
-    have hm : (if p.layout.narrow.contains 0 then Read.narrow else Read.scalar) ∈ List.replicate 3 Read.hash := by
+    have hm : Read.scalar ∈ List.replicate 3 Read.hash := by
       rw [← h]
-      exact List.mem_append_right _ (List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.pos_of_ne_zero hne), rfl⟩)
-    have := mem_replicate_hash hm
-    split at this <;> cases this
+      exact List.mem_append_right _ (List.mem_replicate.mpr ⟨hne, rfl⟩)
+    cases mem_replicate_hash hm
   have hh : p.layout.hashed.length = 3 := by
     have := congrArg List.length h
-    simp only [hroot, List.replicate_zero, List.append_nil, List.contains_eq_mem, decide_eq_true_eq, hel,
-        List.range_zero, List.map_nil, List.length_replicate, List.reduceReplicate, List.length_cons, List.length_nil,
-        zero_add, Nat.reduceAdd] at this
+    simp only [hroot, List.replicate_zero, List.append_nil, hel, List.length_replicate, List.reduceReplicate,
+        List.length_cons, List.length_nil, zero_add, Nat.reduceAdd] at this
     exact this
   unfold Plan.reads
   simp only [List.length_append, List.length_flatMap, hroot, hel, hh]

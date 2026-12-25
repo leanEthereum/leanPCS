@@ -7,8 +7,8 @@ public import Pi1.Sound.Code.FlockLink
 # The batch as rounds
 
 `Spec.Pi1.batch` (`crates/leanvm/univariate/src/verifier.rs`, `batch` at π1-rec4) runs the paired sumcheck
-(`sumcheck_pairs_drawn(…, 2, vars, true)`: `⌊vars / 2⌋` pair rounds of eight coefficients and a narrow challenge,
-then, `vars` odd, one round of two), reads the stacks' values, and requires its terminal zero (**`batch_eq`**): what
+(`sumcheck_pairs(…, 2, vars)`: `⌊vars / 2⌋` pair rounds of eight coefficients and a challenge, then, `vars` odd,
+one round of two), reads the stacks' values, and requires its terminal zero (**`batch_eq`**): what
 it computes is pure (`sumcheckPairsE`, `batchEndE`).
 -/
 
@@ -41,16 +41,16 @@ theorem mapM_bind_congr {α β γ : Type} (f : α → ChannelM m β) (l : List �
   rw [mapM_eq_mapMLen, bind_map_left, bind_map_left]
   exact bind_congr fun r ↦ hgh r.1 r.2
 
-/-- A pair round as the channel reads it: eight coefficients, a narrow challenge. -/
+/-- A pair round as the channel reads it: eight coefficients, a challenge. -/
 def pairRound : ChannelM m (List E × E) := do
   let vals ← nextScalars (S := E) (M := ChannelM m) 8
-  let z ← Channel.sampleNarrow (S := E) (M := ChannelM m)
+  let z ← Channel.sample (S := E) (M := ChannelM m)
   pure (vals, z)
 
 /-- **The batch's rounds as the channel reads them**: its pair rounds, then, `vars` odd, its last round. -/
 def batchRoundsRead (vars : Nat) : ChannelM m (List (List E × E)) := do
   let ps ← (List.range (vars / 2)).mapM fun _ ↦ pairRound (m := m)
-  let ls ← if vars % 2 = 1 then (fun x ↦ [x]) <$> sumcheckRound (m := m) 3 true else pure []
+  let ls ← if vars % 2 = 1 then (fun x ↦ [x]) <$> sumcheckRound (m := m) 3 else pure []
   pure (ps ++ ls)
 
 theorem pairRoundPoly_eq (claim : E) :
@@ -71,7 +71,7 @@ theorem foldl_zip_snd {α β σ : Type} (g : σ → β → σ) : ∀ (l : List �
   | _ :: _, [], _ => by simp
   | _ :: l, r :: rs, s => by simp [foldl_zip_snd g l rs]
 
-/-- A pair round's step of `sumcheck_pairs_drawn`. -/
+/-- A pair round's step of `sumcheck_pairs`. -/
 def pairStepE (acc : Array E × Array E × E) (rz : List E × E) : Array E × Array E × E :=
   let (point, challenges, claim) := acc
   let message := pairRoundPolyE 2 claim rz.1
@@ -88,13 +88,13 @@ theorem sumcheckPairsE_eq (claim : E) (vars : Nat) (rounds : List (List E × E))
       else (acc.1.toList, acc.2.1.toList, acc.2.2) := rfl
 
 /-- **The paired sumcheck is its rounds, then pure.** -/
-theorem sumcheckPairsDrawn_eq (claim : E) (vars : Nat) :
-    (sumcheckPairsDrawn claim 2 vars true : ChannelM m (List E × List E × E)) =
+theorem sumcheckPairs_eq (claim : E) (vars : Nat) :
+    (sumcheckPairs claim 2 vars : ChannelM m (List E × List E × E)) =
       (fun rs ↦ sumcheckPairsE claim 2 vars rs) <$> batchRoundsRead vars := by
-  unfold sumcheckPairsDrawn
+  unfold sumcheckPairs
   rw [foldlM_reads _ (pairRound (m := m)) (fun s _ rz ↦ pairStepE s rz) (fun s _ ↦ by
     obtain ⟨point, challenges, cl⟩ := s
-    simp only [pairRoundPoly_eq, pairRound, ite_true, map_bind, bind_map_left]
+    simp only [pairRoundPoly_eq, pairRound, map_bind, bind_map_left]
     refine bind_congr fun vals ↦ bind_congr fun z ↦ ?_
     simp [pairPoint, pairStepE, pairPointE, polyEval_eq, square_eq, add_eq, mul_eq, const_eq])]
   unfold batchRoundsRead
@@ -105,7 +105,7 @@ theorem sumcheckPairsDrawn_eq (claim : E) (vars : Nat) :
   rw [List.take_of_length_le (le_of_eq hl)]
   simp only [sumcheckPairsE_eq]
   by_cases hodd : vars % 2 = 1
-  · simp only [hodd, ↓reduceIte, sumcheckDrawn_eq 3 (by norm_num)]
+  · simp only [hodd, ↓reduceIte, sumcheck_eq 3 (by norm_num)]
     simp [List.take_left' hl, List.drop_left' hl]
   · simp [hodd, List.take_of_length_le (le_of_eq hl)]
 
@@ -125,7 +125,7 @@ theorem batch_eq (combined : List (Commitment × Combined E)) (layouts : List (C
   rw [show (List.foldl (fun (acc : E × E) (cc : Commitment × Combined E) ↦ (acc.1 + acc.2 * cc.2.value,
       acc.2 * lambda)) (0, 1) combined).1 = batchTargetE combined lambda from rfl]
   rw [show layouts.foldl (fun m (x : Commitment × StackLayout) ↦ max m x.2.vars) 0 = batchVarsOf layouts from rfl,
-    sumcheckPairsDrawn_eq, bind_map_left]
+    sumcheckPairs_eq, bind_map_left]
   refine bind_congr fun rs ↦ bind_congr fun values ↦ ?_
   rw [foldlM_congr_pure _ (batchStepE layouts ringMap lambda
     (sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts) rs).1) (fun acc x ↦ ?_), pure_bind]

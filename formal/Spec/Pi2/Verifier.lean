@@ -131,7 +131,6 @@ def readPublic (reads : List Read) (statement : List E) : ChanM m (List E × Lis
       let ((head, scalar), bytes) ← nextRoot
       return (scalars ++ [head, scalar], hashes, roots ++ [bytes])
     | .scalar => do return (scalars ++ [← nextScalar], hashes, roots)
-    | .narrow => do return (scalars ++ [← nextNarrow], hashes, roots)
     | .hash => do
       let b ← take 40
       return (scalars ++ (List.range 5).map (fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))), hashes ++ [b], roots))
@@ -421,9 +420,9 @@ structure Instance where
 def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circuit
 
 /-- The IV's tag (`prover::iv`). -/
-def ivTag : Bytes := ascii "leanvm-rec-iv-v4"
+def ivTag : Bytes := ascii "leanvm-rec-iv-v5"
 
-/-- **The IV** (`prover::iv`): Keccak-256 of `leanvm-rec-iv-v4`, π1's contract IV, the setup's root and out-of-domain
+/-- **The IV** (`prover::iv`): Keccak-256 of `leanvm-rec-iv-v5`, π1's contract IV, the setup's root and out-of-domain
 answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
   keccak256 (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
@@ -462,7 +461,7 @@ def claimBytesOf (root : Bytes) (ood : E) (claim : Claim) : Bytes :=
 
 /-- The public scalars' indices of the elements read (`read_indices`). -/
 def elementIndices (reads : List Read) : List Nat :=
-  (reads.foldl (fun (out, at_) r ↦ (match r with | .scalar | .narrow => out ++ [at_] | _ => out, at_ + r.scalars))
+  (reads.foldl (fun (out, at_) r ↦ (match r with | .scalar => out ++ [at_] | _ => out, at_ + r.scalars))
     (([] : List Nat), 4)).1
 
 /-- A word of one of π1's claims the contract encodes (`claim_words`' `word`). -/

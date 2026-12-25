@@ -7,7 +7,7 @@ import Pi1.Flock.Uni.Decode
 /-!
 # The rounds, synchronised
 
-The verifier's sumcheck (`Spec.Pi1.sumcheckDrawn`, one step a round: `stepV`) on the stream the honest prover's
+The verifier's sumcheck (`Spec.Pi1.sumcheck`, one step a round: `stepV`) on the stream the honest prover's
 rounds wrote reads every message, draws the prover's challenges and ends on the claim the rounds stand for:
 
 * **the zerocheck** (`zc_rounds`): on `FlockProver.zcRounds`' stream, its eq factors the coordinates `r`, from the
@@ -24,11 +24,11 @@ open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 variable (g : KeccakState → KeccakState)
 
-/-- **`sumcheck_drawn`'s step**: the round polynomial, the challenge, the polynomial at it. -/
-def stepV (count : Nat) (narrowed : Bool) : Array E × E → Option E → ChannelM Id (Array E × E) :=
+/-- **`sumcheck`'s step**: the round polynomial, the challenge, the polynomial at it. -/
+def stepV (count : Nat) : Array E × E → Option E → ChannelM Id (Array E × E) :=
   fun (point, claim) equality ↦ do
     let message ← sumcheckRoundPoly count claim equality
-    let challenge ← if narrowed then Channel.sampleNarrow else Channel.sample
+    let challenge ← Channel.sample
     pure (point.push challenge, ← polyEval message challenge)
 
 theorem polyEval3 (c0 c1 c2 x : E) :
@@ -43,7 +43,7 @@ theorem polyEval3 (c0 c1 c2 x : E) :
 /-- **One zerocheck round's run** of the verifier on the prover's `G(0) + G(1) + G_∞` and `G_∞`. -/
 theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h : Written c0) {S : Bytes}
     (hS : Pre (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).2 S) (Z : Array E) :
-    vrun g (stepV 3 false (pt, claim) (some r0)) (c0.on S Z) =
+    vrun g (stepV 3 (pt, claim) (some r0)) (c0.on S Z) =
       (.ok (pt.push (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1,
           claim + r0 * (s1 + s2) + s1 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1 +
             s2 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1 ^ 2),
@@ -106,7 +106,7 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
     (pt : Array E) (claim : E), Written c0 → Pre (wrun (zcRounds (permOf g) r chis a b c) c0).2 S →
     a.size = 2 ^ r.length → b.size = 2 ^ r.length → c.size = 2 ^ r.length → claim = zcSum r a b c →
     ∃ new : List E, (wrun (zcRounds (permOf g) r chis a b c) c0).1.1 = chis.reverse ++ new ∧
-      vrun g ((r.map some).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
+      vrun g ((r.map some).foldlM (stepV 3) (pt, claim)) (c0.on S Z) =
         (.ok (pt ++ new.toArray, (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.1 *
             (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 +
                 (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
@@ -156,7 +156,7 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
 /-- **One lincheck round's run** of the verifier on the prover's `q(0)` and `q_∞`. -/
 theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h : Written c0) {S : Bytes}
     (hS : Pre (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).2 S) (Z : Array E) :
-    vrun g (stepV 3 false (pt, claim) none) (c0.on S Z) =
+    vrun g (stepV 3 (pt, claim) none) (c0.on S Z) =
       (.ok (pt.push (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1,
           e0 + (claim + eInf) * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1 +
             eInf * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1 ^ 2),
@@ -219,7 +219,7 @@ theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (
     u.size = 2 ^ (count + k) → v.size = u.size → claim = linSum u v →
     ∃ new : List E, (wrun (linRounds (permOf g) count rs u v) c0).1.1 = rs.reverse ++ new ∧
       (wrun (linRounds (permOf g) count rs u v) c0).1.2 = new.foldl foldTop v ∧
-      vrun g ((List.replicate count none).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
+      vrun g ((List.replicate count none).foldlM (stepV 3) (pt, claim)) (c0.on S Z) =
         (.ok (pt ++ new.toArray, linSum (new.foldl foldTop u) (new.foldl foldTop v)),
           (wrun (linRounds (permOf g) count rs u v) c0).2.on S Z)
   | 0, rs, u, v, c0, S, Z, pt, claim, _, _, _, _, hc => by

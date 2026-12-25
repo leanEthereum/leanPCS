@@ -147,7 +147,7 @@ def circuit : Circuit where
     ⟨2046032, 2, 7, 39, false⟩,
     ⟨2046036, 1, 7, 40, false⟩,
     ⟨2046038, 0, 7, 41, false⟩]
-  reads := [.hash, .hash, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .narrow, .scalar]
+  reads := [.hash, .hash, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar, .scalar]
   publicTerms := [
     ⟨16777216, ⟨[], none⟩⟩,
     ⟨16777217, ⟨[], none⟩⟩,

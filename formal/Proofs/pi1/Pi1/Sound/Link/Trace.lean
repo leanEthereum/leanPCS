@@ -45,10 +45,6 @@ theorem ok_draw (d : Draw) (c : KeccakChannel) :
     rw [runC_drawPlain, Pi1.Bytes.keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
       ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
-  | narrow =>
-    rw [runC_drawNarrow, Pi1.Bytes.keccak256With_eq_take, Functor.map_map, PcsUse.recorded_map]
-    exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦
-      ⟨t, ht, by cases ha; rw [he, Pi1.Bytes.challengeOf_take]; rfl, by rw [he]⟩)
   | wide n =>
     rw [runC_drawWide, PcsUse.recorded_map]
     exact always_map ((always_recorded_keccak256RateWith _).mono fun p ⟨t, ht, he⟩ a ha ↦

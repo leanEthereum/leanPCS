@@ -14,8 +14,8 @@ import Pi1.Rounds.PiopSound
 **`last_link`**: on a completed run of the code link's chain program (`Pi1.Sound.Code.prog`, its rounds
 `rec4Rounds 7 κ valuesCount np`) whose zeros vanish and whose three openings hold of the commitments' words (`C1`'s
 `w1`, `C2`'s `w2`, the setup's), the opened transcript (`Link.openedOf (wsOf κ w1 w2) done`) ends in `piop`'s last
-state — given the row counts in range (`CountsFit`), Flock's result of its shape (`FlockGood`), the batch's challenges
-narrow, and the bridges `FinalBridges`.
+state — given the row counts in range (`CountsFit`), Flock's result of its shape (`FlockGood`), and the bridges
+`FinalBridges`.
 
 **`lostWon`**: with round `0`'s relation false of `C1`'s words, that transcript is lost at the start and won at the
 end (`RbrPiop.LostWon`), the chain's `LostWonIn` at π1's instance.
@@ -40,7 +40,6 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
     (hz : (prog D.shape (publicWords pi)).ZerosVanish done tl)
     (hcf : CountsFit D.shape ((roundAt done 0).1.2.take 6)) (hfg : FlockGood D.κ (fdD D.κ done))
     (h6 : D.shape.heights.length = 6)
-    (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z])
     (hclaims : ∀ op ∈ ((prog D.shape (publicWords pi)).out done tl).openings,
       HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2) :
     ∃ p m c, Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done = p ++ [(m, c)] ∧
@@ -103,7 +102,7 @@ theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : Li
         rw [hdn, roundAt_cut_v x0 M y v B hc.flock_length, hvl']
         unfold valuesCount
         omega
-      exact batch_state D fb br.vars pi done tl w1 w2 hd ⟨hcf, hfg, hvals⟩ hzb hnar htl hzero hcl
+      exact batch_state D fb br.vars pi done tl w1 w2 hd ⟨hcf, hfg, hvals⟩ hzb htl hzero hcl
 
 /-- **The opened transcript of a completed run is lost at the start and won at the end**, when round `0`'s relation
 is false of `C1`'s words at the row counts the run carries. -/
@@ -111,12 +110,12 @@ theorem lostWon (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : List
     (w1 w2 : Pi1.Sound.Chain.Words) (hd : DoneFits (rounds D.shape) done) (htl : tl.length = 3)
     (hz : (prog D.shape (publicWords pi)).ZerosVanish done tl)
     (hcf : CountsFit D.shape ((roundAt done 0).1.2.take 6)) (hfg : FlockGood D.κ (fdD D.κ done))
-    (h6 : D.shape.heights.length = 6) (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z])
+    (h6 : D.shape.heights.length = 6)
     (hclaims : ∀ op ∈ ((prog D.shape (publicWords pi)).out done tl).openings,
       HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2)
     (hrel : ¬ rel (pi, (roundAt done 0).1.2.take 6) (stk w1)) :
     (piop D hT B P br hr hP).LostWon pi (Pi1.Sound.Link.openedOf (wsOf D.κ w1 w2) done) := by
-  obtain ⟨p, m, c, he, hpost⟩ := last_link D hT B P br hr hP fb pi done tl w1 w2 hd htl hz hcf hfg h6 hnar hclaims
+  obtain ⟨p, m, c, he, hpost⟩ := last_link D hT B P br hr hP fb pi done tl w1 w2 hd htl hz hcf hfg h6 hclaims
   have hl := DoneFits.length_eq hd
   rw [hr, length_rec4Rounds] at hl
   obtain ⟨d0, rest, hdn⟩ := List.exists_cons_of_ne_nil (List.ne_nil_of_length_pos (by omega) : done ≠ [])

@@ -19,7 +19,7 @@ specification (`specOf`) reads a chunk the way the channel does (`Spec.Pi1.Kecca
 * `chunkCommitment L j b`: the commitment the chunk names, its root's 40 bytes and the scalar after them (the
   out-of-domain answer, the first value after the root);
 * `drawChals d a`: the challenges a draw `d` reads off its rate answer `a` (a plain draw: `chalsOf 1`; a wide one
-  of `n`: `chalsOf n`; a narrow one: the plain challenge, narrowed).
+  of `n`: `chalsOf n`).
 -/
 
 @[expose] public section
@@ -60,7 +60,6 @@ def chunkCommitment (L : Layout) (j : Nat) (b : Bytes) : Spec.LeanPcs.Commitment
 def drawChals : Draw → RateAns → List E
   | .plain, a => chalsOf 1 a
   | .wide n, a => chalsOf n a
-  | .narrow, a => [Pi1.Rounds.narrowE ((chalsOf 1 a).headD 0)]
 
 /-- **The chain specification of a laid-out chain program**: its rounds; round `k`'s commitment the one its chunk
 names, at the shape `shapes k` (none where the round commits nothing); its values and challenges read as the channel

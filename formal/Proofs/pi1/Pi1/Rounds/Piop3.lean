@@ -10,11 +10,11 @@ public import Pi1.Rounds.RecStatement
 /-!
 # π1-rec3's batch rounds, abstractly
 
-`PairBatch np`: a state on the records of the batching sumcheck's `np` pair rounds (`8` scalars each, one narrow
-challenge) and its last plain round (`c0, c2`, one narrow challenge), the claim being the partial sum at the point
+`PairBatch np`: a state on the records of the batching sumcheck's `np` pair rounds (`8` scalars each, one challenge)
+and its last plain round (`c0, c2`, one challenge), the claim being the partial sum at the point
 so far; at the start the target being the sum; each round's error (`errPair` for a pair, `errLast` for the plain
-round). `pairBatchRec3` (`Pi1.Rounds.Batch3`) instantiates it (`8 · 2^32 / |E|`, `2 · 2^32 / |E|`: narrow challenges,
-a pair's polynomial of degree `8`).
+round). `pairBatchRec3` (`Pi1.Rounds.Batch3`) instantiates it (`8 / |E|`, `2 / |E|`: a pair's polynomial of degree
+`8`).
 -/
 
 namespace Pi1.Rounds
