@@ -162,9 +162,9 @@ theorem zeroKnowledgePre_of_steps (hreal : RealClosePre) (hend : EndClose) :
   have hC : envCalls ≤ 2 ^ 84 := le_rfl
   obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded pre)
   have h0 := hreal pre N hN
-  have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+  have hW := layout_close
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
-  have hT := @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+  have hT := layout_close
     Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB := boundaryEq (Subtype.val <$> startPre pre)
   have hE := hend _ N (startBudget_pre hN)

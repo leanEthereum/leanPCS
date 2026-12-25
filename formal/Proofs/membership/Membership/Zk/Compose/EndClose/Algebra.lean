@@ -118,7 +118,7 @@ theorem tTable_zero (d : TData) :
     tZkLayout.table (n := tDataVars) (tWordsOf (some d)) (Vector.replicate _ 0) =
       Membership.Completeness.tWords d
         (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray) := by
-  have h := IsTLayout.table (L := tZkLayout) Membership.Zk.T.t_isTLayout (tWordsOf (some d)) (Vector.replicate _ 0)
+  have h := Membership.Zk.T.t_isTLayout.table (tWordsOf (some d)) (Vector.replicate _ 0)
   rw [tTable_tWordsOf] at h
   rw [Membership.Completeness.tWords_eq, ← toWords_toArray (tZkLayout.table (n := tDataVars) (tWordsOf (some d))
     (Vector.replicate _ 0)), h]
@@ -140,7 +140,7 @@ theorem wTable_zero (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (
       Membership.Completeness.wWords cols.u cols.v
         (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray) := by
-  have h := IsWLayout.table (L := wZkLayout) Membership.Zk.W.w_isWLayout (wDataOf cols) (Vector.replicate _ 0)
+  have h := Membership.Zk.W.w_isWLayout.table (wDataOf cols) (Vector.replicate _ 0)
   have hd : (wDataOf cols).toArray = coefficients 23 0 cols.u ++ coefficients 23 0 cols.v := by
     have h1 := Membership.Completeness.coefficients23_size cols.u hus
     have h2 := Membership.Completeness.coefficients23_size cols.v hvs
@@ -178,9 +178,9 @@ theorem wValue_eq (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv
       evalWords (Membership.Completeness.wWords cols.u cols.v
         (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)) (embedPoint q) := by
-  have h := @ZkLayoutFacts.layoutEval wZkLayout Membership.Zk.W.w_facts wDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩
+  have h := ZkLayoutFacts.layoutEval (L := wZkLayout) (n := wDataVars) (logInvRate := Spec.Frame.logInvRate) ⟨rfl, rfl⟩
     (wDataOf cols) (Vector.replicate _ 0) (wPointOf (embedPoint q))
-  rw [← h, wTable_zero cols hu hv hus hvs, IsWLayout.point (L := wZkLayout) Membership.Zk.W.w_isWLayout,
+  rw [← h, wTable_zero cols hu hv hus hvs, Membership.Zk.W.w_isWLayout.point,
     wPointOf_embedPoint hq]
   rfl
 

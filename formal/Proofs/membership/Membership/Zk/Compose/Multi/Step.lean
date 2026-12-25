@@ -105,9 +105,9 @@ theorem hybW1_close (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : 
     obtain ⟨g, hg, rfl⟩ := hs
     exact hb g hg
   obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_val hN) hbv
-  have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+  have hW := layout_close
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
-  have hT := @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+  have hT := layout_close
     Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB := boundaryEq (Subtype.val <$> start)
   have hE := hend start N hN

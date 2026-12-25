@@ -328,13 +328,13 @@ theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
         Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybW2 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybW1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
-    exact @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+    exact layout_close
       Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
   have hT : Pr{let b ← hybT1 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybT2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybT1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
-    exact @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+    exact layout_close
       Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
       Pr{let b ← hybT1 statement witness distinguisher}[b = true] := by

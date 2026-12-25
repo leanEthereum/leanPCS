@@ -267,7 +267,7 @@ theorem wTable_layout (c : Array K) (hs : c.size = 2 ^ wDataVars) (a : Vector K 
     toWords (wDataVars + 2) (wTable (wDataVars + 2) c (wMaskLow (wDataVars + 2) a.toArray)
         (wMaskHigh (wDataVars + 2) a.toArray)) =
       wZkLayout.table (n := wDataVars) (toWords wDataVars c) a := by
-  have e := toWords_wTable (L := wZkLayout) Membership.Zk.W.w_isWLayout (toWords wDataVars c) a
+  have e := toWords_wTable Membership.Zk.W.w_isWLayout (toWords wDataVars c) a
   rwa [toWords_toArray_of_size hs] at e
 
 /-- `W`'s data at an index of `2^22` rows (the two columns' coefficients) has `2^24` words. -/
@@ -319,7 +319,7 @@ theorem tTable_tDataOf (d : TData) (masks : Nat → Nat → Array K) :
 theorem tTable_eq (d : TData) (a : Vector K (2 ^ (tDataVars + 2))) :
     toWords (wDataVars + 4) (tTable tKernel d (tMaskWords tKernel a.toArray)) =
       tZkLayout.table (n := tDataVars) (tWordsOf (some d)) a := by
-  rw [← toWords_tTable (L := tZkLayout) Membership.Zk.T.t_isTLayout, tTable_tDataOf]
+  rw [← toWords_tTable Membership.Zk.T.t_isTLayout, tTable_tDataOf]
   rfl
 
 /-- `T`'s point of a copy claim's point. -/
