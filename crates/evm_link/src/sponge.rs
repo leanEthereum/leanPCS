@@ -641,6 +641,25 @@ mod tests {
     }
 
     /// Every length to past three blocks, whole, from memory, from calldata and as constants, fresh and kept.
+    /// Constants with words of zeros (skipped in the first block, whose state is zeroed with the padding; XORed as any
+    /// word after it is not needed): in the first block, across its end and in a later block, fresh and kept.
+    #[test]
+    fn zero_constant_words() {
+        for len in [64usize, 136, 200, 300] {
+            let mut d = data(len);
+            for (i, byte) in d.iter_mut().enumerate() {
+                if (32..96).contains(&i) || (128..176).contains(&i) || (224..288).contains(&i) {
+                    *byte = 0;
+                }
+            }
+            check(&d, 0, &[Part::Const(len)]);
+            check(&d, 0, &[Part::Const(len.min(100)), Part::Memory(len - len.min(100))]);
+            if len > 40 {
+                check(&d, 40, &[Part::Const(len - 40)]);
+            }
+        }
+    }
+
     #[test]
     fn whole_messages() {
         for len in 0..=3 * RATE + 2 {

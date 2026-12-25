@@ -41,10 +41,11 @@ pub const REFERENCE: Shape = Shape {
     table_rows: [24_260, 36_229, 24_626, 35_812, 15_509, 17_712],
 };
 
-/// Keccak-256's rate in bytes.
+/// SHAKE256's rate in bytes (Keccak-f\[1600\]'s at 512 bits of capacity).
 pub const KECCAK_RATE: usize = 136;
 
-/// Keccak-f\[1600\] permutations of one Keccak-256 of `len` bytes: pad10*1 adds at least one byte.
+/// Keccak-f\[1600\] permutations of one SHAKE256 call on `len` bytes (one squeeze): the padding adds at least one
+/// byte.
 pub fn permutations(len: usize) -> usize {
     len / KECCAK_RATE + 1
 }

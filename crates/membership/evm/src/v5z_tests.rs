@@ -17,8 +17,9 @@ use quotient::v5z::verifier::{Openings, label, open, verify, verify_openings};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::{TxKind, U256};
 
-/// Where the tests' chain has the contract, the key of its proof frames.
-const PIOP: Address = Address::with_last_byte(0x5c);
+/// Where the tests' chain has the contract, the key of its proof frames: 20 nonzero bytes, as a deployed address has
+/// about.
+const PIOP: Address = Address::new([0x5c; 20]);
 /// Where it has the claims contract.
 const CLAIMS_AT: Address = Address::with_last_byte(0x5d);
 /// Gas enough for any run of either contract.

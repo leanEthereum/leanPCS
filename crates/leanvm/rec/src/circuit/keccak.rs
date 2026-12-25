@@ -1,9 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Keccak sponges as rows (docs/recursion.md): [`Sponge`], over D8t's Keccak-f\[1600\] template (`keccak8`, rows of
 //! 8; S32's, `keccak32`): the first block's rate from the input bits and the padding (fresh constants), its capacity
-//! known zero; later blocks XORed into the rate. Keccak-256, its digest the first four lanes; SHAKE256-320 (the claim
-//! hashes' `h40`), its output the first five; the transcript chain's hash ([`Sponge::chain_lanes`], SHAKE256), its
-//! 40-byte state the first five.
+//! known zero; later blocks XORed into the rate. SHAKE256-320 (the claim hashes' `h40`), its output the first five
+//! lanes; the transcript chain's hash ([`Sponge::chain_lanes`], SHAKE256), its 40-byte state the first five.
 
 use leanvm_statement::field::K;
 
@@ -12,12 +11,11 @@ use super::keccak32::S32;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
-/// Keccak-256's rate, in lanes and bits (SHAKE256's too).
+/// SHAKE256's rate, in lanes and bits.
 pub const RATE_LANES: usize = 17;
 pub const RATE_BITS: usize = 64 * RATE_LANES;
 
-/// The padding's first byte: Keccak-256's (pad10*1) and SHAKE256's (its suffix `1111`, then pad10*1).
-const KECCAK_DOMAIN: u8 = 0x01;
+/// The padding's first byte: SHAKE256's (its suffix `1111`, then pad10*1).
 const SHAKE_DOMAIN: u8 = 0x1F;
 
 /// SHAKE256-320's lanes: its 40 output bytes.
@@ -158,7 +156,7 @@ impl Default for Constants {
     }
 }
 
-/// One input bit of a Keccak-256 call.
+/// One input bit of a sponge call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bit {
     /// A value that may end at the permutation's slot (it has no other slot placement).
@@ -210,7 +208,7 @@ impl Template {
     }
 }
 
-/// The Keccak sponge on rows: Keccak-256 (π1's transcript) and SHAKE256-320 (the claims' `h40`).
+/// The Keccak sponge on rows: SHAKE256 (π1's transcript chain) and SHAKE256-320 (the claims' `h40`).
 pub struct Sponge {
     /// Keccak-f's template ([`D8`], rows of 8; [`S32`], rows of 32).
     pub permutation: Template,
@@ -279,18 +277,6 @@ impl Sponge {
         slots.len()
     }
 
-    /// Keccak-256 of `message` (bits in byte order, low bit first): the digest's 256 bits, likewise.
-    pub fn keccak256(&mut self, b: &mut Builder, message: &[Bit]) -> Vec<Value> {
-        self.keccak256_lanes(b, message, 4)
-    }
-
-    /// Keccak-256's sponge on `message`: its first `lanes` lanes after the last permutation (`4 ≤ lanes ≤ 17`: the
-    /// digest, then the rest of the rate, `transcript::keccak256_rate`), `64 · lanes` bits in byte order.
-    pub fn keccak256_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
-        assert!((4..=RATE_LANES).contains(&lanes), "the digest's lanes and the rate's");
-        self.sponge_lanes(b, message, lanes, KECCAK_DOMAIN)
-    }
-
     /// **The transcript chain's hash** (`transcript::chain_rate`, SHAKE256) of `message`: its first `lanes` lanes after
     /// the last permutation (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate), `64 · lanes` bits in byte
     /// order. The one place π2's circuit fixes the chain's construction (its padding byte, `transcript::CHAIN_PAD`).
@@ -308,7 +294,7 @@ impl Sponge {
     }
 
     /// SHAKE256-320 of `message` (`lean_pcs_verifier::shake256_320`; the EIP draft's `h40(tag, x)` is it of
-    /// `tag32 ‖ x`): SHAKE256's sponge, the rate Keccak-256's (136 bytes), its padding `0x1F` after the message and
+    /// `tag32 ‖ x`): SHAKE256's sponge (rate 136 bytes), its padding `0x1F` after the message and
     /// `0x80` in the block's last byte (`0x9F` when one byte is left), its first 40 output bytes the last state's
     /// first five lanes, so one squeeze: 320 bits in byte order.
     pub fn shake256_320(&mut self, b: &mut Builder, message: &[Bit]) -> Vec<Value> {
@@ -326,7 +312,7 @@ impl Sponge {
     }
 
     /// The sponge's blocks `blocks` of `message` (padded after its last bit: the byte `domain`, then zeros, and the
-    /// last bit of the last block set: Keccak's `0x01`, SHAKE's `0x1F`), from `state` (the state after the blocks
+    /// last bit of the last block set: SHAKE256's `0x1F`), from `state` (the state after the blocks
     /// before them; `None` for a fresh sponge, whose first block is the input itself): the state after them, the last
     /// permutation making `lanes` lanes (a later block reads the whole state).
     fn absorb(
@@ -340,7 +326,7 @@ impl Sponge {
     ) -> Vec<Value> {
         let total = message.len() / RATE_BITS + 1;
         let padded_len = total * RATE_BITS;
-        // The domain byte after the message (Keccak-256's `0x01`, SHAKE256's `0x1F`), `0x80` in the last byte (ORed
+        // The domain byte after the message (SHAKE256's `0x1F`), `0x80` in the last byte (ORed
         // into the domain byte when it is the last).
         let bit_of = |i: usize| -> Bit {
             if i < message.len() {

@@ -78,6 +78,11 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
     let (slot, slots) = allocate(program);
     let w = options.jump_width;
     let returned = program.scratch + 32 * slots;
+    // One statement a program: `Ending::Statement` returns the first's, and `pack` is decided from the last item.
+    assert!(
+        program.items.iter().filter(|(item, _)| matches!(item, Item::Statement(_))).count() <= 1,
+        "at most one statement a program"
+    );
     let last_statement = match program.items.last() {
         Some((Item::Statement(spec), _)) => Some(Regions::of(spec).end),
         _ => None,

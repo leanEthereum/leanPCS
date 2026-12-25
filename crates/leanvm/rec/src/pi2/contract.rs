@@ -251,7 +251,13 @@ fn entry(inst: &Instance, recorded: &Recorded, measure: bool) -> Entry {
 /// How many of π1's claims hashes the transcript starts with (`Read::Hash`: those π2's circuit computes), which the
 /// statement hashes first.
 fn given_hashes(spec: &Spec) -> usize {
-    spec.reads.iter().filter(|r| **r == Read::Hash).count()
+    let hashes = spec.reads.iter().take_while(|r| **r == Read::Hash).count();
+    assert_eq!(
+        spec.reads.iter().filter(|r| **r == Read::Hash).count(),
+        hashes,
+        "the hashes are read first"
+    );
+    hashes
 }
 
 /// The PIOP contract of π2's leanPCS proof frame: it reverts unless its input is π2's resolved claim and a transcript

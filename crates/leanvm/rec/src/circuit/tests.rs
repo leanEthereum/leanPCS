@@ -3,7 +3,6 @@
 //! the compiler's [`LOG_WIDTH`]).
 
 use leanvm_statement::field::K;
-use leanvm_statement::transcript::keccak256;
 
 use super::compile::LOG_WIDTH;
 use super::keccak::{Bit, Sponge};
@@ -27,7 +26,8 @@ fn no_public() -> PublicInputs {
     }
 }
 
-/// Hash `messages` with free bits in rows of `2^log_width`; returns the finished layout and each digest's values.
+/// Hash `messages` by the chain's SHAKE256 with free bits in rows of `2^log_width`; returns the finished layout and
+/// each 40-byte state's values.
 fn hash_all(messages: &[Vec<u8>], log_width: u8) -> (Finished, Vec<Vec<Value>>) {
     let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
@@ -39,15 +39,15 @@ fn hash_all(messages: &[Vec<u8>], log_width: u8) -> (Finished, Vec<Vec<Value>>) 
             .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
             .map(|bit| Bit::V(bools.bit_and_copy(&mut b, bit).1))
             .collect();
-        digests.push(sponge.keccak256(&mut b, &bits));
+        digests.push(sponge.chain_lanes(&mut b, &bits, 5));
     }
     // The `one` region's rows to a power of two (`Constants::close`).
     sponge.constants.close(&mut b);
     (b.finish(), digests)
 }
 
-fn digest_bytes(f: &Finished, digest: &[Value]) -> [u8; 32] {
-    let mut out = [0u8; 32];
+fn digest_bytes(f: &Finished, digest: &[Value]) -> [u8; 40] {
+    let mut out = [0u8; 40];
     for (i, &v) in digest.iter().enumerate() {
         let w = f.words[v as usize];
         assert!(w == K(0) || w == K(1), "a digest bit is a bit");
@@ -56,7 +56,7 @@ fn digest_bytes(f: &Finished, digest: &[Value]) -> [u8; 32] {
     out
 }
 
-fn check_keccak(log_width: u8) {
+fn check_chain(log_width: u8) {
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;
     let messages: Vec<Vec<u8>> = [0usize, 1, 32, 80, 135, 136, 137, 271, 300]
         .iter()
@@ -69,7 +69,8 @@ fn check_keccak(log_width: u8) {
         "every pull equals its push"
     );
     for (m, d) in messages.iter().zip(&digests) {
-        assert_eq!(digest_bytes(&f, d), keccak256(m), "the digest of {} bytes", m.len());
+        let rate = leanvm_statement::transcript::chain_rate(m);
+        assert_eq!(digest_bytes(&f, d)[..], rate[..40], "the state of {} bytes", m.len());
     }
     println!("{:?}", f.stats);
     // A changed word at any wired position (not a self-loop no formula reads) is caught.
@@ -141,15 +142,15 @@ fn a_constant_region_is_not_padded() {
 }
 
 #[test]
-fn keccak256_on_random_inputs() {
-    check_keccak(LOG_WIDTH);
+fn chain_on_random_inputs() {
+    check_chain(LOG_WIDTH);
 }
 
-/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`): Keccak-256,
+/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`): the chain's state,
 /// the rate lanes and SHAKE256-320 on random inputs, the circuit holding and every wired change caught.
 #[test]
 fn s32_keccak_on_random_inputs() {
-    check_keccak(5);
+    check_chain(5);
     rate_lanes(5);
     shake320_random(5);
 }
@@ -188,9 +189,9 @@ fn d8_rows_a_permutation() {
     println!("{:?}", f.stats);
 }
 
-/// The sponge's rate lanes (π1-rec4's wide draws, `transcript::keccak256_rate`): a last round of 3 or 4 planes (13 or
-/// 16 lanes read) and a whole one (17: all planes), on one- and several-block messages, against the native sponge;
-/// the circuit holds, and every wired change is caught.
+/// The chain's rate lanes (π1-rec4's wide draws, `transcript::chain_rate`, the deployed `Sponge::chain_lanes`): a
+/// last round of 1, 3 or 4 planes (5, 14 or 17 lanes read), on one- and several-block messages, against the native
+/// sponge; the circuit holds, and every wired change is caught.
 #[test]
 fn rate_lanes_on_random_inputs() {
     rate_lanes(LOG_WIDTH);
@@ -198,7 +199,7 @@ fn rate_lanes_on_random_inputs() {
 
 fn rate_lanes(log_width: u8) {
     let mut seed = 0x51ed_270b_27d1_a5a5u64;
-    let cases: Vec<(Vec<u8>, usize)> = [(80usize, 13usize), (100, 16), (200, 16), (300, 17), (32, 4)]
+    let cases: Vec<(Vec<u8>, usize)> = [(80usize, 14usize), (100, 17), (200, 14), (300, 17), (32, 5)]
         .iter()
         .map(|&(len, lanes)| ((0..len).map(|_| xorshift(&mut seed) as u8).collect(), lanes))
         .collect();
@@ -212,7 +213,7 @@ fn rate_lanes(log_width: u8) {
             .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
             .map(|bit| Bit::V(bools.bit_and_copy(&mut b, bit).1))
             .collect();
-        outs.push(sponge.keccak256_lanes(&mut b, &bits, *lanes));
+        outs.push(sponge.chain_lanes(&mut b, &bits, *lanes));
     }
     let unmade = sponge.planes_unmade;
     sponge.constants.close(&mut b);
@@ -223,7 +224,7 @@ fn rate_lanes(log_width: u8) {
         "every pull equals its push"
     );
     for ((m, lanes), out) in cases.iter().zip(&outs) {
-        let rate = leanvm_statement::transcript::keccak256_rate(m);
+        let rate = leanvm_statement::transcript::chain_rate(m);
         let mut bytes = vec![0u8; 8 * lanes];
         for (i, &v) in out.iter().enumerate() {
             let w = f.words[v as usize];
@@ -232,8 +233,8 @@ fn rate_lanes(log_width: u8) {
         }
         assert_eq!(bytes[..], rate[..8 * lanes], "{} bytes, {lanes} lanes", m.len());
     }
-    // Planes unmade in the last blocks: 13 lanes 2, 16 lanes 1 (twice), 17 lanes 1, 4 lanes 4; a later block's none.
-    assert_eq!(unmade, 2 + 1 + 1 + 1 + 4);
+    // Planes unmade in the last blocks: 14 lanes 2 (twice), 17 lanes 1 (twice), 5 lanes 4; a later block's none.
+    assert_eq!(unmade, 2 + 1 + 2 + 1 + 4);
     let wired: Vec<usize> = (0..f.stats.positions_used)
         .filter(|&i| f.circuit.sigma[i] as usize != i)
         .collect();

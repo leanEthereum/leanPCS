@@ -1,8 +1,8 @@
 // Part of this repository (from the adversarial review of D8t, `docs/recursion.md`). The evaluator is
 // `tests/support`'s (`Audit`), with several forced pushes. MIT OR Apache-2.0; see AGENTS.md.
 //! Attacks on D8t's Keccak-f gadget (`circuit::keccak8`, rows of 8) and on π2's PIOP in rows of 8 (`r = 3`), on a
-//! small circuit built with the compiler's own units: a one-block Keccak-256 whose digest is the statement's port, a
-//! two-block sponge read on 13 lanes (three planes of its last round made, the other D values in `keccak8/d` rows,
+//! small circuit built with the compiler's own units: a one-block chain hash (SHAKE256, `Sponge::chain_lanes`) whose
+//! state's first 32 bytes are the statement's port, a two-block chain hash read on 13 lanes (three planes of its last round made, the other D values in `keccak8/d` rows,
 //! its second block's bits XORed at fused slots) whose lanes are element ports, and `E` units whose slot operand is
 //! copied first (rows of 8 have no forwarded unit).
 //!
@@ -21,7 +21,7 @@
 //! - a wrong padding or capacity constant, a wrong XOR of a later block, a wrong copy of an `E` unit's operand;
 //! - a raw change of one cell of every role (no recomputation): rejected, but at a Χ row's role 7, a forward no
 //!   formula reads, which is free and changes nothing;
-//! - other message bits, recomputed: the witness holds and its ports are Keccak-256's and the sponge's of the new
+//! - other message bits, recomputed: the witness holds and its ports are the chain's of the new
 //!   message (the gadget computes Keccak-f on the prover's bits, whatever they are);
 //! - the stream: each of the 8 fold values and `σ(t)` changed leaves its claim false (π2v7, `docs/recursion.md`).
 //!
@@ -49,7 +49,7 @@ use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sampl
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, prove_with, verify_openings};
 use leanvm_rec::pi2::verifier::{Spec, verify};
 use leanvm_statement::field::{E, K};
-use leanvm_statement::transcript::{Checks, keccak256, keccak256_rate};
+use leanvm_statement::transcript::{Checks, chain_rate};
 use pcs_claim::lean_pcs::verify_claim;
 use primitives::field::F192;
 
@@ -74,10 +74,11 @@ struct Built {
     bits_b_later: usize,
 }
 
-/// The public inputs of the messages: the statement Keccak-256 of `a`; the elements the first 12 lanes of the sponge's
-/// rate after `b`, three lanes each, then the product, the sum and the square of elements 0 and 1.
+/// The public inputs of the messages: the statement the first 32 bytes of the chain's state of `a`; the elements the
+/// first 12 lanes of the chain's rate after `b`, three lanes each, then the product, the sum and the square of
+/// elements 0 and 1.
 fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
-    let rate = keccak256_rate(b);
+    let rate = chain_rate(b);
     let lane = |l: usize| u64::from_le_bytes(rate[8 * l..8 * l + 8].try_into().expect("8 bytes"));
     let mut elements: Vec<E> = (0..4)
         .map(|i| E::new(lane(3 * i), lane(3 * i + 1), lane(3 * i + 2)))
@@ -85,7 +86,7 @@ fn reference(a: &[u8], b: &[u8]) -> PublicInputs {
     let (x, y) = (elements[0], elements[1]);
     elements.extend([x * y, x + y, y * y]);
     PublicInputs {
-        statement: keccak256(a),
+        statement: chain_rate(a)[..32].try_into().expect("32 bytes"),
         roots: vec![],
         elements,
         claim_hashes: vec![],
@@ -121,8 +122,8 @@ fn build_with(a: &[u8], m: &[u8], konst: Option<[K; 3]>) -> Built {
         sponge.fused.insert(v, slot);
         bits_b.push(Bit::V(v));
     }
-    let digest = sponge.keccak256(&mut b, &bits_a);
-    let lanes = sponge.keccak256_lanes(&mut b, &bits_b, LANES_B);
+    let digest = sponge.chain_lanes(&mut b, &bits_a, 5);
+    let lanes = sponge.chain_lanes(&mut b, &bits_b, LANES_B);
     assert_eq!(sponge.close_fused(&mut b), 0);
     // The statement's limbs: limb `l` the big-endian word of the digest's bytes `8l .. 8l + 8`.
     let statement: Vec<Value> = (0..4)
@@ -314,7 +315,7 @@ fn attacks() {
         "N = 2^{}, {} positions used, {} pairs, rows {:?}",
         c.log_n, fx.built.f.stats.positions_used, fx.built.f.stats.pairs, fx.built.f.stats.rows
     );
-    // The honest witness: the ports are Keccak-256's and the sponge's (the reference), the evaluator reproduces it,
+    // The honest witness: the ports are the chain's (the reference), the evaluator reproduces it,
     // π2's proof of it leaves three true claims and its openings verify.
     assert_eq!(c.check(&honest, &fx.built.public), Ok(()));
     let a = Audit::new(c);
@@ -707,7 +708,7 @@ fn attacks() {
             assert_eq!(fx.piop.claims(&w, &fx.built.public), [true, true, false]);
         }
     }
-    println!("other messages, recomputed from their bits: Keccak-256 and the sponge's lanes at the ports");
+    println!("other messages, recomputed from their bits: the chain's state and lanes at the ports");
 }
 
 // π2v8 (`docs/recursion.md`: no setup constant), from its adversarial review: the constant-free circuit (the `one`

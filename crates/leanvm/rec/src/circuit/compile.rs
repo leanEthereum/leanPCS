@@ -184,7 +184,7 @@ pub struct Compiled {
     pub expanded: Graph,
     pub map: Vec<u32>,
     pub limbs: BTreeMap<u32, Limbs>,
-    /// Each Keccak-256 call's digest values, by its (expanded) node.
+    /// Each chain hash's state values (its first 40 bytes), by its (expanded) node.
     pub digests: BTreeMap<u32, Vec<Value>>,
     pub keccak_calls: usize,
     pub permutations: usize,

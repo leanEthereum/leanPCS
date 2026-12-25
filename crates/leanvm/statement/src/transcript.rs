@@ -10,7 +10,7 @@
 //!   40-byte state and of the bytes read since the last challenge, exactly as they are in calldata ([`chain_rate`], the
 //!   one place the construction lives: π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its
 //!   Keccak-f block). A scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte
-//!   halves (`c1`, `c0`), so it has one encoding. The seed is SHAKE256-320 of a 16-byte name, the program's 32-byte IV
+//!   halves (`c1`, `c0`), so it has one encoding. The seed is SHAKE256-320 of a 16-byte name, the 40-byte contract IV
 //!   and the public input's 32 bytes. The next state is SHAKE256-320 of the message ([`STATE_BYTES`]); the challenge is
 //!   its low 192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes
 //!   up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after
@@ -98,6 +98,11 @@ pub const STATE_BYTES: usize = 40;
 
 /// An IV the seed hashes: SHAKE256-320 of the deployment's constants ([`chain_seed`]), as the chain's states.
 pub type Iv = [u8; STATE_BYTES];
+
+/// No step of the chain absorbs exactly 40 bytes of data: its input, the state and the data, is then never 80 bytes, a
+/// leanPCS Merkle parent's input (the chain is the same SHAKE256 as leanPCS's hashes, with no tag between them; the
+/// separation from the trees rests on the lengths, and on the random-permutation model for the rest).
+const STEP_LENGTHS: &str = "a chain step of 40 bytes of data: the input of a leanPCS Merkle parent";
 
 /// The chain's padding byte: SHAKE256's domain bits and the first padding bit (`0x1F`; Keccak-256's is `0x01`).
 pub const CHAIN_PAD: u8 = 0x1f;
@@ -323,7 +328,7 @@ pub fn keccak256(data: &[u8]) -> [u8; 32] {
     revm::primitives::keccak256(data).0
 }
 
-/// The chain's seed: SHAKE256-320 of the name, the program's IV and the public input.
+/// The chain's seed: SHAKE256-320 of the name, the 40-byte contract IV and the public input.
 pub fn keccak_seed(name: &[u8; 16], iv: &Iv, public_input: &[u8; 32]) -> [u8; STATE_BYTES] {
     chain_seed(&[&name[..], iv, public_input].concat())
 }
@@ -423,6 +428,7 @@ impl Channel<E> for KeccakChannel<'_> {
 
     fn sample_wide(&mut self, count: usize) -> Vec<E> {
         let input = [&self.state[..], &self.data[self.absorbed..self.cursor]].concat();
+        assert_ne!(input.len(), 2 * STATE_BYTES, "{STEP_LENGTHS}");
         self.absorbed = self.cursor;
         let (state, challenges) = wide_draw(&input, count);
         self.state = state;
@@ -499,6 +505,7 @@ impl KeccakWriter {
     /// [`Channel::sample_wide`]'s challenges.
     pub fn sample_wide(&mut self, count: usize) -> Vec<E> {
         let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
+        assert_ne!(input.len(), 2 * STATE_BYTES, "{STEP_LENGTHS}");
         self.absorbed = self.stream.len();
         let (state, challenges) = wide_draw(&input, count);
         self.state = state;
@@ -548,6 +555,13 @@ mod tests {
             assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
             let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();
             assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| all[i] != all[j])));
+        }
+        // The chain's state is SHAKE256-320 (leanPCS's hash) at every length, a block's edges included.
+        for len in 0..=300usize {
+            let data: Vec<u8> = (0..len).map(|i| (i * 13 + 5) as u8).collect();
+            let mut shake = [0u8; STATE_BYTES];
+            primitives::hash::shake256(&[&data], &mut shake);
+            assert_eq!(chain_rate(&data)[..STATE_BYTES], shake, "length {len}");
         }
         let seed = keccak_seed(b"leanVM-flock-gas", &[7; 40], &[9; 32]);
         let mut writer = KeccakWriter::new(seed);
