@@ -33,7 +33,6 @@ openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes
 | iPhone 13 | 2021 | 4 GB | 14.4 s | 30.0 s | **13.2 s** |
 | Pixel 3a | 2019 | 4 GB | 50.9 s | 88.3 s | **46.6 s** |
 | Galaxy A15 5G | 2023 | 4 GB | 62.0 s | 105.2 s | **46.3 s** |
-| Galaxy A14 5G | 2023 | 4 GB | — | — | — |
 
 The aggregation (membership, Slow-Prover/Low-Gas and Fast-Prover/High-Gas: 3 / 6 / 6 openings, every figure below in
 this order) runs in its `full` mode (the default) on the Androids of 8 GB or more (peak 2.2 / 4.2 / 4.2 GB): S25 1.0 /
@@ -50,11 +49,9 @@ and 1.7–1.8 GB for Fast-Prover/High-Gas (3.3–3.4 GB on the S25 and the Pixel
 round and 6.1 s in the other, at thermal state 1; the Pixel 8a's Fast-Prover/High-Gas proof 6.8 s and 7.9 s, with 4.5 GB
 available in both. The S21 ran slower than on 2026-12-23 (its membership proof, unchanged, 15.5 s against 13.9 s), and
 the A15's Slow-Prover/Low-Gas took 88.8 s for the proof with 1.63 GB available (2.05 GB at Fast-Prover/High-Gas's):
-Device Farm gives one phone of a model, not the same one, and a 4 GB phone's time follows what it has free. The Galaxy
-A14 5G stalled in both runs (Device Farm's 15-minute job limit ended each): the first proved membership in 46.0 s (the
-x86 digests) and then made no progress in its aggregation for 12 minutes, the second none in the membership proof, at a
-load average of 28 with 1.4–1.5 GB available; on 2026-12-23 it took 56.8 s (membership) and 89.5 s
-(Slow-Prover/Low-Gas).
+Device Farm gives one phone of a model, not the same one, and a 4 GB phone's time follows what it has free. A Galaxy
+A14 5G is not in the table: both its runs stalled (Device Farm's 15-minute job limit ended each), at a load average of
+28 with 1.4–1.5 GB available.
 
 **What bounds the phones.** At 8 signatures π2 is most of the recursion's time (its circuit is `2^24` positions in
 D8t, `2^23` in S32, whatever π1's size): `Q`'s commitment and opening lead, then `q` on the extension coset. The
@@ -114,7 +111,7 @@ mobile/android/build.sh`, then `LEANVM_TRACE=. ./e2e_base --once` (`--memory low
 phone.
 
 The devices (us-west-2): Galaxy S21 `BD033A4151EB4C06BB755BBB0715C3C9`, Pixel 3a `F1C3B0D61013491A8EE2FA19FAA80306`,
-Galaxy A14 5G `79F9A58D576F4D2AB1A8AAF683201ADB`, Galaxy A15 `9B74AD95597D4BF39827A4EAD83B9F6D`, Galaxy S25 (Android 15)
+Galaxy A15 `9B74AD95597D4BF39827A4EAD83B9F6D`, Galaxy S25 (Android 15)
 `69977E819F314BD481F194580E8EFC16`, Galaxy A56 `095A27676116466584F0071460D04960`, Pixel 10 (Android 17)
 `B581CB032FB243778741BAE3FFA901D1`, Pixel 8a (Android 17) `A571183F1FF74A798C9C5DA2AEC820D8`; iPhone 13 (iOS 17.6.1)
 `8CEAE5F634954F51BBE746628DBE576E`, iPhone 18 Pro (iOS 27.0) `4BB1315200B34E73B4CC6A438BE31D15` (each
