@@ -96,6 +96,166 @@ theorem ladderOK_cons {mu : ℕ} {l : Level} {r : List Level} (h : ladderOK mu (
     simp only [ladderOK, Bool.and_eq_true, decide_eq_true_eq] at h
     exact h.1
 
+/-- The openings of a committed word at positions below its leaf count are its rows there. -/
+theorem answerOf_of_getElem? {cs : Commits} {index h width : ℕ} {word : Word}
+    (hcsi : cs[index]? = some (h, width, word)) {qs : List ℕ} (hqs : ∀ q ∈ qs, q < 2 ^ h) :
+    answerOf cs index qs = some (qs.map word) := by
+  rw [answerOf, hcsi, Option.map_some]
+  exact congrArg some (List.map_congr_left fun q hq ↦ by
+    simp only; rw [Nat.mod_eq_of_lt (hqs q hq)])
+
+/-- `follows_levelsA`'s statement at the levels `levels`. -/
+abbrev LevelsFollow (μ lf : ℕ) (B : List E → E) (levels : List Level) : Prop :=
+  ∀ (index mu : ℕ) (w p : Array E) (sv : WhirState) (cs : Commits) (word : Word) (width : ℕ),
+    ladderOK mu levels = true → cs.length = index + 1 →
+    (∀ level ∈ levels.head?,
+      cs[index]? = some (mu - level.whir.fold + level.whir.logInvRate, width, word) ∧
+      LevelInv μ lf B (mu - level.whir.fold) level.whir.fold
+        (2 ^ (mu - level.whir.fold + level.whir.logInvRate))
+        (fun q ↦ lanesOfV index (word q)) sv w p) →
+    Follows (fun _ _ _ ↦ True) (Prover.levelsA mu levels w p)
+      (whirLevels μ lf B index levels sv) cs
+
+/-- **The last level follows the verifier's** after its fold rounds: the folded table sent, the
+queries answered by the committed word, the final sumcheck and its check. -/
+theorem follows_lastLevel {lf : ℕ} {B : List E → E} {level : Spec.Whir.Level}
+    {index κ width : ℕ} {w' p' : Array E} {sv : WhirState} {αs : List E} {cs : Commits}
+    {word : Word} (hcsi : cs[index]? = some (κ + level.logInvRate, width, word)) (h30 : κ ≤ 30)
+    (hw' : w'.size = 2 ^ κ) (hp' : p'.size = 2 ^ κ)
+    (hW' : ∀ x, x.length = κ →
+      runW B lf { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } x =
+        multilinearEval w'.toList x)
+    (hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
+      foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q)) :
+    Follows (fun _ _ _ ↦ True)
+      ((Script.sendList p'.toList).bind fun _ ↦
+        (Script.grindBits Spec.Whir.queryGrindingBits).bind fun _ ↦
+        (Script.follow (sampleQueries (κ + level.logInvRate) level.queries)).bind fun _ ↦
+        Script.queryS.bind fun _ ↦ (foldRoundsA κ w' p').bind fun _ ↦ Script.ret ())
+      ((VerifierProgram.readScalars (2 ^ κ)).bind fun folded ↦
+        (VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits).bind fun _ ↦
+        (sampleQueries (κ + level.logInvRate) level.queries).bind fun queries ↦
+        (VerifierProgram.queryOpenings index queries).bind fun words ↦
+        (VerifierProgram.require (((queries.zip words).all fun x ↦ decide
+            (foldRow (lanesOfV index x.2) αs = novelEval folded (subspaceAt κ (K.ofBits x.1)))) =
+              true)).bind fun _ ↦
+        (sumcheck (dot w'.toList p'.toList) 3 (List.replicate κ none)).bind fun r ↦
+        (VerifierProgram.require
+            (List.foldl (fun weight glued ↦ weight +
+                glued.scalar * glued.weightAt (List.drop glued.foldStart (sv.alphas ++ αs ++ r.1)))
+              (B (List.drop lf (sv.alphas ++ αs ++ r.1) ++ List.take lf (sv.alphas ++ αs ++ r.1)))
+              sv.glued * multilinearEval folded r.1 = r.2)).bind fun _ ↦
+        pure (sv.alphas ++ αs))
+      cs := by
+  have hplen : p'.toList.length = 2 ^ κ := by simp [hp']
+  rw [← hplen]
+  refine Follows.bind (fun cs₂ _ folded h ↦ ?_) _ _ _ (Follows.sendList_readN cs p'.toList)
+  obtain ⟨rfl, rfl⟩ := h
+  refine Follows.bind (fun cs₃ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs₂)
+  subst h
+  refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueries _ _ cs₃)
+  obtain ⟨rfl, rfl, hq⟩ := h
+  refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _
+    (Follows.queryS_queryP (answerOf_of_getElem? hcsi hq)
+      fun c hc ↦ by rw [hcsi] at hc; obtain rfl := Option.some.inj hc; exact hq)
+  obtain ⟨rfl, -, rfl⟩ := h
+  rw [require_bind_of]
+  · simp only [foldRoundsA, Script.bind_assoc, Script.ret_bind]
+    refine Follows.bind (fun cs₆ _ b h ↦ ?_) _ _ _
+      (follows_prodSumcheck cs₅ κ 1 w' p' (by simp [hw']) (by simp [hp']))
+    obtain ⟨-, -, hbl, -, hb⟩ := h
+    rw [require_bind_of]
+    · trivial
+    · change runW B lf
+        { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } b.1 * _ = _
+      rw [hW' b.1 hbl, hb, dot_foldAllA b.1 w' p' (by rw [hw', hbl]) (by rw [hp', hbl])]
+  · rw [← List.map_prod_left_eq_zip, List.all_eq_true]
+    intro x hx
+    obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hx
+    refine decide_eq_true ?_
+    rw [hrow0 q (hq q hq'), novelEval_subspaceAt (by omega) _ (by
+        rw [hplen, pow_succ]; omega), laneVal_zero]
+    simp only [hplen, Enc.array_getD_toList, hp']
+
+/-- **A level before the last follows the verifier's** after its fold rounds, given that the
+next levels do: the next commitment, its out-of-domain answer, the queries answered, and the
+next level's invariant from the glued claims. -/
+theorem follows_nextLevel {μ lf : ℕ} {B : List E → E} {level next : Spec.Whir.Level}
+    {nextBits : ℕ} {rest' : List Level} {index κ width : ℕ} {w' p' : Array E} {sv : WhirState}
+    {αs : List E} {cs : Commits} {word : Word} (hcs : cs.length = index + 1)
+    (hcsi : cs[index]? = some (κ + level.logInvRate, width, word)) (h30 : κ ≤ 30)
+    (hok' : ladderOK κ (⟨next, nextBits⟩ :: rest') = true)
+    (hw' : w'.size = 2 ^ κ) (hp' : p'.size = 2 ^ κ)
+    (hW' : ∀ x, x.length = κ →
+      runW B lf { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } x =
+        multilinearEval w'.toList x)
+    (hrow0 : ∀ q < 2 ^ (κ + level.logInvRate),
+      foldRow (lanesOfV index (word q)) αs = laneVal p' 0 0 (K.ofBits q))
+    (hlen : (sv.alphas ++ αs).length + κ = μ)
+    (ih : LevelsFollow μ lf B (⟨next, nextBits⟩ :: rest')) :
+    Follows (fun _ _ _ ↦ True)
+      ((Script.commitS (levelWordFast (κ - next.fold) next.fold next.logInvRate p')).bind fun _ ↦
+        (Script.sampleN κ).bind fun z ↦
+        (Script.sendE (dotA p' (eqTable z))).bind fun _ ↦
+        (Script.grindBits Spec.Whir.queryGrindingBits).bind fun _ ↦
+        (Script.follow (sampleQueries (κ + level.logInvRate) level.queries)).bind fun queries ↦
+        Script.sampleE.bind fun lam ↦
+        Script.queryS.bind fun _ ↦
+        Prover.levelsA κ (⟨next, nextBits⟩ :: rest')
+          (glueTablesA lam w' [eqTable z, queryTableA κ queries (powers lam queries.length)]) p')
+      ((VerifierProgram.readCommitment (levelHeight κ next) (3 * 2 ^ next.fold)
+          (3 * 2 ^ next.fold)).bind fun _ ↦
+        (VerifierProgram.sampleChallenges κ).bind fun oodPoint ↦
+        VerifierProgram.readScalar.bind fun oodValue ↦
+        (VerifierProgram.grindProofOfWork Spec.Whir.queryGrindingBits).bind fun _ ↦
+        (sampleQueries (κ + level.logInvRate) level.queries).bind fun queries ↦
+        VerifierProgram.sampleChallenge.bind fun lam ↦
+        (VerifierProgram.queryOpenings index queries).bind fun words ↦
+        whirLevels μ lf B (index + 1) (⟨next, nextBits⟩ :: rest')
+          (glueLevel { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs }
+            lam κ oodPoint oodValue queries (powers lam queries.length)
+            (sumE (List.zipWith (fun row queryWeight ↦
+              queryWeight * foldRow (lanesOfV index row) αs) words (powers lam queries.length)))))
+      cs := by
+  simp only [levelHeight]
+  obtain ⟨hn1, -⟩ := ladderOK_cons hok'
+  dsimp only at hn1
+  have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
+  refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
+    (Follows.commitS_commitP
+      (rowShaped_self.mpr (by rw [hwf]; exact wellShaped_levelWord _ _ _ _)) cs)
+  subst h
+  refine Follows.bind (fun cs₄ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ κ)
+  obtain ⟨rfl, rfl, hz⟩ := h
+  refine Follows.bind (fun cs₆ _ y h ↦ ?_) _ _ _ (Follows.sendE_readE (dotA p' (eqTable z)) _)
+  obtain ⟨rfl, rfl⟩ := h
+  refine Follows.bind (fun cs₇ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ _)
+  subst h
+  refine Follows.bind (fun cs₈ queries queries' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
+  obtain ⟨rfl, rfl, hq⟩ := h
+  refine Follows.bind (fun cs₁₀ lam lam' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
+  obtain ⟨rfl, rfl⟩ := h
+  have hcsi' : (cs ++ [(κ - next.fold + next.logInvRate, 3 * 2 ^ next.fold,
+      levelWordFast (κ - next.fold) next.fold next.logInvRate p')])[index]? =
+        some (κ + level.logInvRate, width, word) := by
+    rw [List.getElem?_append_left (by omega), hcsi]
+  refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _
+    (Follows.queryS_queryP (answerOf_of_getElem? hcsi' hq)
+      fun c hc ↦ by rw [hcsi'] at hc; obtain rfl := Option.some.inj hc; exact hq)
+  obtain ⟨rfl, -, rfl⟩ := h
+  refine ih (index + 1) κ _ p' _ _ (levelWordFast (κ - next.fold) next.fold next.logInvRate p')
+    (3 * 2 ^ next.fold) hok' (by simp [hcs]) ?_
+  intro level' hl'
+  simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hl'
+  subst hl'
+  refine ⟨by rw [List.getElem?_append_right (by omega)]; simp [hcs], ?_⟩
+  refine levelInv_next hn1 (by omega) hp' hw' rfl hlen hW' z hz lam queries _ ?_ _ ?_
+  · exact batched_eq (lanesOfV index) word αs p' hp' (by omega) queries _
+      fun q hq' ↦ hrow0 q (hq q hq')
+  · intro q hq'
+    simp only [lanesOfV, Nat.add_one_ne_zero, ite_false]
+    rw [hwf, extRow_levelWord _ _ _ _ hq']
+
 /-- **The honest levels follow the verifier's**, from the invariant of a level. -/
 theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
     ∀ (levels : List Level) (index mu : ℕ) (w p : Array E) (sv : WhirState) (cs : Commits)
@@ -139,95 +299,21 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨hl1, hv⟩ := hrows q hq
       exact foldRow_laneVal _ αs p _ (2 ^ κ) (by rw [hp, hl, mul_comm]) (by rw [hl1, hl])
         (by rw [hl]; exact hv)
-    have hans : ∀ qs : List ℕ, (∀ q ∈ qs, q < 2 ^ (κ + level.logInvRate)) →
-        answerOf cs index qs = some (qs.map word) := by
-      intro qs hqs
-      rw [answerOf, hcsi, Option.map_some]
-      exact congrArg some (List.map_congr_left fun q hq ↦ by
-        simp only; rw [Nat.mod_eq_of_lt (hqs q hq)])
     cases rest with
     | nil =>
       dsimp only
-      have hplen : p'.toList.length = 2 ^ κ := by simp [hp']
-      rw [← hplen]
-      refine Follows.bind (fun cs₂ _ folded h ↦ ?_) _ _ _ (Follows.sendList_readN cs p'.toList)
-      obtain ⟨rfl, rfl⟩ := h
-      refine Follows.bind (fun cs₃ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs₂)
-      subst h
-      refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueries _ _ cs₃)
-      obtain ⟨rfl, rfl, hq⟩ := h
-      refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq)
-        fun c hc ↦ by rw [hcsi] at hc; obtain rfl := Option.some.inj hc; exact hq)
-      obtain ⟨rfl, -, rfl⟩ := h
-      rw [require_bind_of]
-      · simp only [foldRoundsA, Script.bind_assoc, Script.ret_bind]
-        refine Follows.bind (fun cs₆ _ b h ↦ ?_) _ _ _
-          (follows_prodSumcheck cs₅ κ 1 w' p' (by simp [hw']) (by simp [hp']))
-        obtain ⟨-, -, hbl, -, hb⟩ := h
-        rw [require_bind_of]
-        · trivial
-        · change runW B lf
-            { sv with claim := dot w'.toList p'.toList, alphas := sv.alphas ++ αs } b.1 * _ = _
-          rw [hW' b.1 hbl, hb, dot_foldAllA b.1 w' p' (by rw [hw', hbl]) (by rw [hp', hbl])]
-      · simp only [lanesOfV] at hrow0
-        rw [← List.map_prod_left_eq_zip, List.all_eq_true]
-        intro x hx
-        obtain ⟨q, hq', rfl⟩ := List.mem_map.mp hx
-        refine decide_eq_true ?_
-        rw [hrow0 q (hq q hq'), novelEval_subspaceAt (by omega) _ (by
-            rw [hplen, pow_succ]; omega), laneVal_zero]
-        simp only [hplen, Enc.array_getD_toList, hp']
+      exact follows_lastLevel hcsi h30 hw' hp' hW' hrow0
     | cons next rest' =>
       obtain ⟨next, nextBits⟩ := next
       dsimp only
-      simp only [levelHeight]
       have hok' : ladderOK κ (⟨next, nextBits⟩ :: rest') = true := by
         rw [ladderOK] at hok
         simp only [Bool.and_eq_true] at hok
         exact hok.2
-      obtain ⟨hn1, -⟩ := ladderOK_cons hok'
-      dsimp only at hn1
-      have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate p'
-      refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
-        (Follows.commitS_commitP
-          (rowShaped_self.mpr (by rw [hwf]; exact wellShaped_levelWord _ _ _ _)) cs)
-      subst h
-      refine Follows.bind (fun cs₄ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ κ)
-      obtain ⟨rfl, rfl, hz⟩ := h
-      refine Follows.bind (fun cs₆ _ y h ↦ ?_) _ _ _ (Follows.sendE_readE (dotA p' (eqTable z)) _)
-      obtain ⟨rfl, rfl⟩ := h
-      refine Follows.bind (fun cs₇ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ _)
-      subst h
-      refine Follows.bind (fun cs₈ queries queries' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
-      obtain ⟨rfl, rfl, hq⟩ := h
-      refine Follows.bind (fun cs₁₀ lam lam' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
-      obtain ⟨rfl, rfl⟩ := h
-      have hans' : answerOf (cs ++ [(κ - next.fold + next.logInvRate, 3 * 2 ^ next.fold,
-          levelWordFast (κ - next.fold) next.fold next.logInvRate p')]) index queries =
-            some (queries.map word) := by
-        rw [answerOf, List.getElem?_append_left (by omega), hcsi, Option.map_some]
-        exact congrArg some (List.map_congr_left fun q hq' ↦ by
-          simp only; rw [Nat.mod_eq_of_lt (hq q hq')])
-      refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP hans'
-        fun c hc ↦ by
-          rw [List.getElem?_append_left (by omega), hcsi] at hc
-          obtain rfl := Option.some.inj hc
-          exact hq)
-      obtain ⟨rfl, -, rfl⟩ := h
-      refine follows_levelsA μ lf B (⟨next, nextBits⟩ :: rest') (index + 1) κ _ p' _ _
-        (levelWordFast (κ - next.fold) next.fold next.logInvRate p') (3 * 2 ^ next.fold) hok'
-        (by simp [hcs]) ?_
-      intro level' hl'
-      simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hl'
-      subst hl'
-      refine ⟨by rw [List.getElem?_append_right (by omega)]; simp [hcs]; rfl, ?_⟩
-      refine levelInv_next hn1 (by omega) hp' hw' rfl (by simp only [List.length_append]; omega)
-        hW' z hz lam queries _ ?_ _ ?_
-      · exact batched_eq (lanesOfV index) word αs p' hp' (by omega) queries _
-          fun q hq' ↦ hrow0 q (hq q hq')
-      · intro q hq'
-        simp only [lanesOfV, Nat.add_one_ne_zero, ite_false]
-        rw [hwf, extRow_levelWord _ _ _ _ hq']
+      exact follows_nextLevel hcs hcsi h30 hok' hw' hp' hW' hrow0
+        (by simp only [List.length_append]; omega)
+        fun index mu w p sv cs word width ↦
+          follows_levelsA μ lf B (⟨next, nextBits⟩ :: rest') index mu w p sv cs word width
 
 /-! ## The ladder of a valid shape -/
 
