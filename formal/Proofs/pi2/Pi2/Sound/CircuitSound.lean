@@ -86,8 +86,10 @@ theorem layoutCheck_spec {fold : Fold} {graph : Spec.Pi1.Graph} {L : Layout.Circ
     (h : layoutCheck fold graph L F tr = true) : LayoutChecked fold graph L F tr := by
   unfold layoutCheck at h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, and_assoc] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
+  obtain ⟨hlogN, hlogWidth, hfold, hreads, hcalls, hhashed, hgraphCalls, hkappa, hblocks, hpairs, hshape, hsigma,
+    hports, hstream⟩ := h
+  exact ⟨hlogN, hlogWidth, hfold, hreads, hcalls, hhashed, hgraphCalls, hkappa, hblocks, hpairs, hshape, hsigma,
+    hports, hstream⟩
 
 /-- **Positions and public tags are below `2 ^ extBasis`**: the layout has at most `2 ^ 24` of each. -/
 theorem lt_extBasis {L : Layout.Circuit} (hS : shapeOk (adapt L) = true) {x : Nat}
