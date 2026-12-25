@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.ChainBad
-public import PcsUse.Chain
+public import PcsUse.ShakeChain
 
 /-!
 # The transcript off its bad answers
@@ -9,8 +9,8 @@ public import PcsUse.Chain
 On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse.CapBad`):
 
 * a message answered at the end has a step at which it is first answered (`PcsUse.Chain.born_of_answer`), a chain
-  message is born after the message whose state it starts with (`PcsUse.Chain.born_before`, as `allBad` holds
-  `stateBad`), and that message is the one its state finds (`PcsUse.Chain.prevOf_eq`, as it holds `keccakBad`);
+  message is born after the message whose state it starts with (`PcsUse.ShakeChain.born_before`), and that message
+  is the one its state finds (`PcsUse.ShakeChain.prevOf_eq`), as `allBad` holds `stateBad`;
 * the words under a root a chain message names, from the step that message is born on, are the words under it at
   the end (`known_of_named`: else the root was named before its tree, `rootBad`), so a word the extractor
   reads under it from any prefix of the transcript is among `candsOf` at that step (`mem_candsOf`).
@@ -20,7 +20,8 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
 
 namespace Membership.Soundness
 
-open PcsUse.Chain
+open PcsUse.Chain (Born born_mem not_bad_of_born freshBad_mono)
+open PcsUse.ShakeChain (stateBad)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
@@ -45,16 +46,12 @@ theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
 omit hf in
 /-- `allBad` holds `stateBad`. -/
 theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
-  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inl h)))
+  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr h))
 
-omit hf in
-/-- `allBad` holds `keccakBad`. -/
-theorem allBad_of_keccak : ∀ H m d, PcsUse.keccakBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
-  fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
 
 /-- **A root a chain message names has its answers from that message's birth on**: a message the end answers with
 the root is answered with it at every later prefix. -/
-theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.keccakTag]) d k)
+theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) d k)
     {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some r → PcsUse.shakeAt (T.take j) z = some r := by
   intro z hz
@@ -68,20 +65,16 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
     have hrr : r'' = r := Option.some.inj ((PcsUse.answersOf_take_end hf hr'').symm.trans hz)
     subst hrr
     have hbz : Born T (z ++ [LeanPcs.shakeTag]) r'' b := ⟨hbT, hb0, hr''⟩
-    have hkb : k < b := by
-      rcases Nat.lt_or_eq_of_le (hkj.trans hjb) with h | h
-      · exact h
-      · subst h
-        have e := PcsUse.eq_of_born_same hb.lt hb.before (by rw [hb.after]; simp) hb0 (by rw [hr'']; simp)
-        have := congrArg List.getLast? e
-        simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
-        exact absurd (Option.some.inj this) (by decide)
-    exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl ⟨_, born_mem hf hb hkb, by simpa using hr⟩)))
+    rcases Nat.lt_or_eq_of_le (hkj.trans hjb) with hkb | hkb
+    · exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl (Or.inl ⟨_, born_mem hf hb hkb, by simpa using hr⟩))))
+    · subst hkb
+      have e := PcsUse.eq_of_born_same hb.lt hb.before (by rw [hb.after]; simp) hb0 (by rw [hr'']; simp)
+      exact not_bad_of_born hf hbz (Or.inr (Or.inr (Or.inl (Or.inr (by rw [← e]; simpa using hr)))))
   · have := (PcsUse.answersOf_take_end hf hzj).symm.trans hz
     rw [Option.some.inj this]
 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
-theorem mem_candsOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.keccakTag]) d k)
+theorem mem_candsOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) d k)
     {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length) {log : Security.Rpm.Log} {tc :
       ℕ}
     (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) (shape : Spec.LeanPcs.Shape)

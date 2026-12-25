@@ -8,12 +8,13 @@ public import Spec.Membership.Prover
 
 In the random-permutation model (`Probability.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a call of the permutation.
+Keccak-256 (`h40`) and SHAKE256-320 (the transcript, leanPCS's trees) call a call of the permutation.
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`: 125.85 bits, the worst case over every number of calls `T` as `−log₂ sup ε/T`. No
-  running time is asked of the extractor.
+  accepted; bound `ksBound Q`, a sum of named terms: 128.0 bits, the worst case over every number of calls `T` as
+  `−log₂ sup min(1, ε)/T`, the frame's `h40` collision the limit (150.5 without it). No running time is asked of the
+  extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
@@ -118,14 +119,77 @@ def knowledgeSoundnessExperiment (adversary : Adversary) : Rpm.Comp Outcome := d
 def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop :=
   outcome.accepted = true ∧ ¬ Extracts extractor outcome.attempt.data outcome.log
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-126` a call (the rounds' largest error times
-`W`'s and `T`'s lists, `docs/membership.md` §4), charged on the adversary's calls and `2^33` more (the setup's and
-the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
-`(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`: 125.85 bits as `−log₂ sup ε/T`,
-`T = Q + 2^33`. -/
+/-! ### The knowledge-soundness bound, term by term -/
+
+/-- **The setup's calls**: the index's honest commitment (leanPCS's `commitCost` at its `2^24` words). -/
+def setupCalls : Nat := 5 * 2 ^ 19 + 24
+
+/-- **The frame check's calls**, of a frame that could be accepted: the challenges' `9`, two `pcs_statement`s' `2^8`
+each, sixteen openings' `2^15 − 2` each. -/
+def checkCalls : Nat := 9 + 2 ^ 8 + 16 * (2 ^ 15 - 2) + 2 ^ 8
+
+/-- **The game's calls** at `Q` calls of the adversary: the setup's, the adversary's, the frame check's. -/
+def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
+
+/-- **The index's honest opening's calls** (leanPCS's `openCost` at `2^24` words), charged only in the reduction that
+extracts the index's words from its commitment. -/
+def indexOpenCalls : Nat := 1679213208
+
+/-- **`W`'s candidate words under a root**: leanPCS's level-0 list at `2^26` words (`86`), from the answers known
+and from none. -/
+def listW : Nat := 2 * 86
+
+/-- **`T`'s candidate words under a root**: leanPCS's level-0 list at `2^28` words (`58`), from the answers known
+and from none. -/
+def listT : Nat := 2 * 58
+
+/-- **`α`'s bad values** (`docs/membership.md` §4): `E1 = 2 · 2^24 + d + 4 ≤ 3 · 2^24 + 4`. -/
+def badAlpha : Nat := 3 * 2 ^ 24 + 4
+
+/-- **`s`'s bad values**: the identity's degree `D2 = 4 n' = 2^25`. -/
+def badS : Nat := 2 ^ 25
+
+/-- **`t`'s bad values**: the conic's two. -/
+def badT : Nat := 2
+
+/-- **`r`'s bad values**: the wiring line's one. -/
+def badR : Nat := 1
+
+/-- **The bad challenges of one chain message**, each round's bad values times its roots' candidates: `α` after `W`,
+`s`, `t` and `r` after `W` and `T`. -/
+def chainCount : Nat := badAlpha * listW + badS * (listW * listT) + badT * (listW * listT) + badR * (listW * listT)
+
+/-- **The chain**: each call's answer is a challenge in its round's bad set, `chainCount` of `2^192`. -/
+def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * chainCount / 2 ^ 192
+
+/-- **The chain's states and the roots' words**: a new answer is a state used before, an answer repeated, a root named
+before, or a word under a known root (`6 |H| + 2` digests of `2^320`). -/
+def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (6 * gameCalls Q + 2) / 2 ^ 320
+
+/-- **The frame's `h40` statement collision** (Keccak-256, 256 bits). -/
+def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 256
+
+/-- **The openings' extraction**: leanPCS's at each of the three claims, on the setup's, the adversary's, the PIOP
+contract's (`2^9`) and three verifications' calls. -/
+def openingsTerm (Q : Nat) : Rat :=
+  3 * Security.LeanPcs.extractionBound (setupCalls + Q + (2 ^ 9 + 3 * (2 ^ 15 - 2)))
+
+/-- **The index's words extracted from its honest commitment**: leanPCS's completeness and extraction of an honest
+opening at a uniform point, and Schwartz–Zippel at `2^24` words. -/
+def indexTerm (Q : Nat) : Rat :=
+  Security.LeanPcs.completenessBound Q + Security.LeanPcs.extractionBound (setupCalls + Q + indexOpenCalls) +
+    24 / 2 ^ 192
+
+/-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling. -/
+def modelTerm (Q : Nat) : Rat :=
+  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 4 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
+
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^21.6` (the
+game's calls, `gameCalls`): about `T / 2^152.7` (the chain) `+ T² / 2^256` (the frame's `h40`) `+ T / 2^158.4` (the
+openings) `+ T / 2^160 + 2^-129.4` (the index), so `128.0` bits as `−log₂ sup min(1, ε)/T`, and `150.5` without the
+frame's term. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 255 +
-    3 * Security.LeanPcs.extractionBound (Q + proofCalls)
+  chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 
 /-- **Knowledge soundness**, for the extractor `extractor`: an adversary of at most `Q` calls of `π`, `π⁻¹` on every
 path, whatever the index commitment, makes a frame accepted from which the extractor finds no witness with

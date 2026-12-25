@@ -2,17 +2,17 @@ module
 
 public import LeanPcs.Sound.Seedings
 public import Membership.Soundness.Games
-public import PcsUse.Chain
+public import PcsUse.ShakeChain
 
 /-!
-# The challenges: five Keccak-256 calls
+# The challenges: five SHAKE256-320 calls
 
-Past its checks, the PIOP contract's draw of the challenges (`chalsWith`) is five Keccak-256 calls (`chalsBody`,
-`chalsWith_cases`): of the label, then of each state with the scalars sent since (`pend`), the challenge the last 24
-bytes of each new state. So it makes at most `8` calls (`chalsWith_cost`); the PIOP contract at most `2^9`
-(`piop_cost`: the challenges, then `pcs_statement` of claims of `26`, `24`, `28` coordinates); the capped frame check
-at most `2^20` (`acceptsC_cost`: sixteen openings' and two `pcs_statement`s' calls besides); the capped experiment at
-most `Q + 2^40 + 2^20` (`experimentC_cost`).
+Past its checks, the PIOP contract's draw of the challenges (`chalsWith`) is five SHAKE256-320 calls (`chalsBody`,
+`chalsWith_cases`): of the label, then of each 40-byte state with the scalars sent since (`pend`), the challenge the
+last 24 bytes of each new state. So it makes at most `9` calls (`chalsWith_cost`: messages of `176`, `136`, `136`,
+`200` and `40` bytes); the PIOP contract at most `2^9` (`piop_cost`: the challenges, then `pcs_statement` of claims of
+`26`, `24`, `28` coordinates); the capped frame check at most `checkCalls` (`acceptsC_cost`: sixteen openings' and
+two `pcs_statement`s' calls besides); the capped experiment at most `gameCalls Q` (`experimentC_cost`).
 -/
 
 @[expose] public section
@@ -21,7 +21,8 @@ open Security
 
 namespace Membership.Soundness
 
-open PcsUse.Chain
+open PcsUse.Chain (cost_bind cost_mono cost_pure cost_map cost_mapM)
+open PcsUse.ShakeChain (chalOf)
 
 open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -38,12 +39,12 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **The challenges' five calls**: the label's, then each state's with the scalars sent since. -/
 def chalsBody (lab : Bytes) (ws ts xs : List E) : m (Option Chals) := do
-  let h0 ← Keccak.keccak256With π lab
-  let hα ← Keccak.keccak256With π (digestBytes h0 ++ pend ws)
-  let hs ← Keccak.keccak256With π (digestBytes hα ++ pend ts)
-  let ht ← Keccak.keccak256With π (digestBytes hs ++ pend xs)
-  let hr ← Keccak.keccak256With π (digestBytes ht)
-  return some (chalOfDigest hα, chalOfDigest hs, chalOfDigest ht, chalOfDigest hr)
+  let h0 ← Spec.LeanPcs.shake256_320With π lab
+  let hα ← Spec.LeanPcs.shake256_320With π (Spec.LeanPcs.digestBytes h0 ++ pend ws)
+  let hs ← Spec.LeanPcs.shake256_320With π (Spec.LeanPcs.digestBytes hα ++ pend ts)
+  let ht ← Spec.LeanPcs.shake256_320With π (Spec.LeanPcs.digestBytes hs ++ pend xs)
+  let hr ← Spec.LeanPcs.shake256_320With π (Spec.LeanPcs.digestBytes ht)
+  return some (chalOf hα, chalOf hs, chalOf ht, chalOf hr)
 
 variable [LawfulMonad m]
 
@@ -71,7 +72,8 @@ theorem chalsWith_cases (index : Spec.LeanPcs.Commitment) (input : Bytes) :
         simp only [h3, ↓reduceIte]
       · right
         refine ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, rfl, by simpa using h2, ?_⟩
-        simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, chalsBody, pend, chalOfDigest]
+        simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, chainHashWith, chalsBody, pend,
+          chalOf, PcsUse.ShakeChain.stateOf, map_eq_bind_pure_comp]
 
 end Body
 
@@ -99,23 +101,23 @@ theorem length_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.
     length_name, LeanPcs.digestBytes_length, Base.Keccak.length_elementBytes, List.length_cons, List.length_nil, hy,
     hr, hp]
 
-/-- **The challenges make at most `8` calls.** -/
+/-- **The challenges make at most `9` calls.** -/
 theorem chalsWith_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
-    (chalsWith Rpm.queryPermutation index input).QueryCostAtMost Rpm.permutationCallCost 8 := by
+    (chalsWith Rpm.queryPermutation index input).QueryCostAtMost Rpm.permutationCallCost 9 := by
   rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
     -, hwf, h⟩
   · rw [h]
     exact trivial
   · rw [h]
     unfold chalsBody
-    have hd : ∀ (h : Digest256) (xs : List E), (digestBytes h ++ pend xs).length = 32 + 32 * xs.length :=
-      fun h xs ↦ by rw [List.length_append, KeccakHash.digestBytes_length, length_pend]
-    refine cost_mono (cost_bind (b := 6) (keccak_cost_le _ (n := 176) (length_label index hwf).le) fun h0 ↦ ?_)
-      (by decide)
-    refine cost_bind (a := 1) (b := 5) (keccak_cost_le _ (n := 128) (by rw [hd]; rfl)) fun hα ↦ ?_
-    refine cost_bind (a := 1) (b := 4) (keccak_cost_le _ (n := 128) (by rw [hd]; rfl)) fun hs ↦ ?_
-    refine cost_bind (a := 2) (b := 2) (keccak_cost_le _ (n := 192) (by rw [hd]; rfl)) fun ht ↦ ?_
-    refine cost_bind (a := 1) (b := 1) (keccak_cost_le _ (n := 32) (KeccakHash.digestBytes_length _).le) fun _ ↦ ?_
+    have hd : ∀ (h : Spec.LeanPcs.Digest320) (xs : List E),
+        (Spec.LeanPcs.digestBytes h ++ pend xs).length = 40 + 32 * xs.length :=
+      fun h xs ↦ by rw [List.length_append, LeanPcs.digestBytes_length, length_pend]
+    refine cost_bind (a := 2) (b := 7) (shake_cost_le _ (n := 176) (length_label index hwf).le) fun h0 ↦ ?_
+    refine cost_bind (a := 2) (b := 5) (shake_cost_le _ (n := 136) (by rw [hd]; rfl)) fun hα ↦ ?_
+    refine cost_bind (a := 2) (b := 3) (shake_cost_le _ (n := 136) (by rw [hd]; rfl)) fun hs ↦ ?_
+    refine cost_bind (a := 2) (b := 1) (shake_cost_le _ (n := 200) (by rw [hd]; rfl)) fun ht ↦ ?_
+    refine cost_bind (a := 1) (b := 0) (shake_cost_le _ (n := 40) (LeanPcs.digestBytes_length _).le) fun _ ↦ ?_
     exact cost_pure _ _
 
 /-! ## The PIOP contract's and the frame check's calls -/
@@ -149,9 +151,10 @@ theorem piop_cost (index : Spec.LeanPcs.Commitment) (input : Bytes) :
       obtain ⟨h3, hl⟩ := claimBytesOf_facts h
       exact cost_map _ (pcsStatement_cost claims (by omega) hl)
 
-/-- **The frame check of a frame that could be accepted makes at most `2^20` calls.** -/
+/-- **The frame check of a frame that could be accepted makes at most `checkCalls` calls**: the challenges' `9`, two
+`pcs_statement`s' `2^8` each, sixteen openings' `verifierCallBound` each. -/
 theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Frame.Attempt) :
-    (acceptsC index attempt).QueryCostAtMost Rpm.permutationCallCost (2 ^ 20) := by
+    (acceptsC index attempt).QueryCostAtMost Rpm.permutationCallCost Security.Membership.checkCalls := by
   unfold acceptsC
   split
   · rename_i hcap
@@ -171,7 +174,8 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
       · simp at this
     unfold acceptsT
     split
-    · refine cost_mono (cost_bind (b := 2 ^ 8 + (2 ^ 19 + 2 ^ 8)) (chalsWith_cost _ _) fun o ↦ ?_) (by norm_num)
+    · refine cost_mono (cost_bind (b := 2 ^ 8 + (16 * LeanPcs.verifierCallBound + 2 ^ 8)) (chalsWith_cost _ _)
+        fun o ↦ ?_) (by unfold Security.Membership.checkCalls LeanPcs.verifierCallBound; norm_num)
       rcases o with _ | chals
       · exact trivial
       · dsimp only
@@ -185,9 +189,7 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
             · refine cost_mono (cost_mapM _ _ fun o _ ↦ PcsUse.verifyBytesWith_cost _ _ _) ?_
               have h16 : attempt.openings.length ≤ 16 := by
                 simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk
-              calc attempt.openings.length * LeanPcs.verifierCallBound
-                  ≤ 16 * LeanPcs.verifierCallBound := Nat.mul_le_mul_right _ h16
-                _ ≤ 2 ^ 19 := by unfold LeanPcs.verifierCallBound; norm_num
+              exact Nat.mul_le_mul_right _ h16
             · rw [← Nat.add_zero (2 ^ 8)]
               refine cost_bind (pcsStatement_cost _ (by simpa [Spec.Frame.maxPcsClaimsPerStatement] using hk) hl)
                 fun _ ↦ cost_pure _ 0
@@ -195,9 +197,9 @@ theorem acceptsC_cost (index : Spec.LeanPcs.Commitment) (attempt : Security.Fram
     · exact trivial
   · exact trivial
 
-/-- **The capped experiment makes at most `Q + 2^40 + 2^20` calls.** -/
+/-- **The capped experiment makes at most `gameCalls Q` calls**: the setup's, the adversary's, the frame check's. -/
 theorem experimentC_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budget adversary Q) :
-    (experimentC adversary).QueryCostAtMost Rpm.permutationCallCost (2 ^ 40 + Q + 2 ^ 20) := by
+    (experimentC adversary).QueryCostAtMost Rpm.permutationCallCost (Security.Membership.gameCalls Q) := by
   refine cost_bind (PcsUse.recordedSeq_cost setupC_cost (adv_cost h)) fun z ↦ ?_
   unfold checkWith
   split
