@@ -26,7 +26,6 @@ on a commit log whose hash evaluations are the hash answers of the oracles' log 
 namespace LeanPcs
 
 open Spec.LeanPcs Security.LeanPcs LeanPcs.Protocol
-open LeanPcs.Protocol.Compile
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

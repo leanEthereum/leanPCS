@@ -46,6 +46,8 @@ open scoped ENNReal
 
 namespace LeanPcs.Common
 
+/-! ## The random oracle part of a cache (for the simulator over path values) -/
+
 section RoPart
 
 variable {Msg Dg τ : Type} [DecidableEq Msg] [DecidableEq τ] [SampleableType Dg]

@@ -100,12 +100,6 @@ def absorbNonce (sponge : Sponge) (nonce : E) : m (UInt64 × Sponge) := do
 
 end Duplex
 
-end Spec.Verifier.Compile
-
-namespace Spec.Verifier.Compile
-
-open Spec.Field Spec.Keccak
-
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/
 inductive VerifierProgram (α : Type) : Type where

@@ -25,7 +25,7 @@ open scoped ENNReal
 namespace LeanPcs
 
 open Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom
+open LeanPcs.Protocol.Compile.Rom
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationQuery)
 
 /-! ## The adversary's transcript -/

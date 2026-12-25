@@ -14,10 +14,10 @@ permutation calls in all, counting the sponge's (`realGame_funGame_le`).
 
 The proof first unfolds the hash queries into the sponge's permutation queries (`toPerm`), so
 that each step makes at most one fresh draw; then compares the two lazy samplers with a
-collision flag (`Indiff.PermFlag`): a fresh draw of the random function that falls on a used point raises the flag,
-and the random permutation redraws there (`permFlag`, `funFlag`). Until the flag rises the two
-agree; a fresh permutation answer drawn by rejection is uniform over the unused points
-(`uniformAvoiding_rejection`).
+collision flag (`Indiff.PermFlag`): a fresh draw of the random function that falls on a used
+point raises the flag, and the random permutation redraws there (`permFlag`, `funFlag`). Until
+the flag rises the two agree; a fresh permutation answer drawn by rejection is uniform over the
+unused points (`uniformAvoiding_rejection`).
 -/
 
 -- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).

@@ -26,7 +26,6 @@ namespace Spec.Verifier.Compile.VerifierProgram
 
 @[expose] public section
 
-open Spec.Field
 variable {α : Type}
 
 /-! ## A follower that starts with a challenge -/

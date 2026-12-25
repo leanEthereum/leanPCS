@@ -21,11 +21,7 @@ open Spec.Field
 `2^height` positions. -/
 abbrev Word : Type := Nat → List K
 
-end Spec.Prover
-
-namespace Spec.Prover
-
-open Spec.Field Spec.Verifier.Compile
+open Spec.Verifier.Compile
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where
