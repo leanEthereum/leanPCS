@@ -20,9 +20,6 @@ of those games that reads the head of each hash answer (`toSingle`), with the sa
 same output distribution in both worlds (`realGame_eq_single`, `idealGame_eq_single`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

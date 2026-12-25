@@ -19,9 +19,6 @@ it keeps holds; the two-oracle model's `pathsOf_ideal2` reads the simulator's ha
 transcript so.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
