@@ -19,7 +19,7 @@ block's relation is `memory_rel`, `bytecode_rel` or `table_rel` (`used_rel`). **
 namespace Pi1.Complete.Core.Rel.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
-  Values Heap QuotHonest C1
+  Values Pi1.Complete.Core.Rel.Heap QuotHonest C1
 open Base.Novel (nov nov_congr)
 
 /-- **The prover's `Q_W` value is `C1.qwAt`.** -/
