@@ -56,7 +56,7 @@ PCS_claim = version (1 byte) || n (1 byte) || commitment (64 bytes) || point_0 |
 
 Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z)$ = `ood` and $f$(`point`) = `value`. The first check is what ties a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answer at $z$, a point drawn from the root, singles one out.
 
-We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, in order to support 160 bits of security.
+We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, for 160-bit security.
 
 ### leanPCS claims
 
@@ -133,13 +133,13 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the frame pays: the floor, 64 gas per byte of frame data plus `PCS_GAS`, which exceeds the standard price for each. It excludes per-transaction and per-frame overheads.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the frame pays: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`; it excludes per-transaction and per-frame overheads.
 
 | Application | Frame data | Gas | PCS claims |
 |---|---|---|---|
-| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 |
-| leanVM verification (here 8 leanXMSS signatures) by recursion, Slow-Prover/Low-Gas, i.e. any computation | 570 bytes | 41,480 | 6 |
-| the same, Fast-Prover/High-Gas | 834 bytes | 58,376 | 6 |
+| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
@@ -174,7 +174,7 @@ The sender proves the openings of its transaction's statements client side, as o
 
 ### Why `PCS_GAS` is 5000
 
-About half, 2560 gas, pays for the statement's 40 bytes at the calldata floor of [EIP-7623](./eip-7623.md), the only data the PCS adds: the dependency record is derived from the statement and two constants. The other half pays for the mempool verifying the statement's proof once.
+2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7623](./eip-7623.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once.
 
 ### How a proof signs its transaction
 
@@ -200,7 +200,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Contracts compute claim and statement hashes with `KECCAK256`, which returns 32 bytes. `h40` hashes the full tagged input twice, appending `0x00` or `0x01` rather than rehashing a 32-byte digest. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input. Implementations with access to Keccak-f can process the full 136-byte blocks of `tag32 || x` once for both hashes. `h40` is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
+Contracts compute claim and statement hashes with `KECCAK256`, which returns 32 bytes. `h40` hashes the full tagged input twice, appending `0x00` or `0x01` rather than rehashing a 32-byte digest. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input. Implementations with access to Keccak-f can process the full 136-byte blocks of `tag32 || x` once for both hashes. `h40` is neither SHAKE256 nor the extended signing hash in EIP-8141.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -248,7 +248,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5544ac754eb7e37d348bbcd867397f5b1d46c8d6/crates/lean_pcs), with the WHIR shape of this repository's `crates/upstream` (after level 0 the domain shrinks by 4 bits instead of 3, and every later level folds 5 variables instead of 4; the query counts and grinds searched again at 160 bits).
+Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5544ac754eb7e37d348bbcd867397f5b1d46c8d6/crates/lean_pcs).
 
 ## Security Considerations
 
@@ -266,7 +266,7 @@ Version `1`: leanVM's [`lean_pcs`](https://github.com/leanEthereum/leanVM/tree/5
 
 **Challenge soundness.** A false polynomial identity of total degree $d$ fixed before a uniform challenge over $E$ holds with probability at most $d / 2^{192}$ per attempt. Check for exceptional challenges too: a uniform element of $E$ lies in $K$ with probability $2^{-128}$ and in the largest proper subfield, $\mathrm{GF}(2^{96})$, with probability $2^{-96}$. If a prover can pass whenever the challenge falls in one of these subfields, that event alone bounds the check's security. An application can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
-**Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each distinct statement counts `PCS_GAS` toward `MAX_VERIFY_GAS`, which covers less than verifying a full-size proof: a node verifies each statement's proof once, and may wait until a payer approves. Repeated attempts are not bounded.
+**Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each distinct statement counts only `PCS_GAS` toward `MAX_VERIFY_GAS`, less than verifying a full-size proof costs, so a node verifies each statement's proof once and may wait until a payer approves. Repeated attempts are not bounded.
 
 ## Copyright
 
