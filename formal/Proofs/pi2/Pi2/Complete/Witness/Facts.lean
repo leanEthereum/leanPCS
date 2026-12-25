@@ -1,6 +1,16 @@
 module
 
 public import Pi2.Complete.Witness.Fp
+import Pi2.Complete.Witness.Reads
+import Pi2.Complete.Witness.Piop
+import Pi2.Complete.Witness.Poly
+import Pi2.Complete.Witness.Zero
+public import Pi2.Complete.Witness.Honest
+public import Pi2.Complete.Iface
+import Pi2.Sound.CircuitSound
+import Pi2.Circuit.Words
+import Base.Evm.Words
+import PcsUse.Frame
 
 /-!
 # π2's honest witness: `WitnessFacts`
@@ -41,7 +51,7 @@ theorem slice_flatMap (g : Nat → Bytes) (hg : ∀ l, (g l).length = 8) {n l : 
 theorem beK_beBytes (x : K) : beK (Spec.beBytes 8 x.lane.toNat) = x := by
   unfold beK
   rw [Base.Evm.beNat_beBytes, Nat.mod_eq_of_lt (by have := x.lane.toNat_lt; simpa using this)]
-  exact K.ext (by simp [K.ofBits])
+  exact K.ext (by simp [K.ofBits, K.toBitVec])
 
 /-! ## The checks, read -/
 

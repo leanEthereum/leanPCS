@@ -20,7 +20,6 @@ public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
-public import Base
 public import Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run

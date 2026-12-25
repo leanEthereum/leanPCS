@@ -4,6 +4,9 @@ module
 public import Pi1.Basic
 public import Pi1.Ids.EvalKinds
 public import Pi1.Ids.Degrees
+import KeccakVmProofs.KeccakFlock.TerminalWalk
+import Base.Facts
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

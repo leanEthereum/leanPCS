@@ -2,6 +2,10 @@ module
 
 public import Pi2.Sound.CommitRun
 public import Pi1.Sound.Rate.Unique
+import PcsUse.Honest
+import PcsUse.Prefix
+public import PcsUse.Sponge
+import PcsUse.Basic
 
 /-!
 # An honest commitment's transcript

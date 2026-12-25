@@ -5,6 +5,13 @@ module
 public import Pi1.Ids.ZbNe
 public import Pi1.Stack.Basis
 public import Base.Heap.Cantor
+import Pi1.Stack.BetaAgree
+public import Pi1.Stack.Mapping
+public import Pi1.Ids.BPolys
+import Pi1.Rounds.Mle
+public import Base.Ntt.Transform
+import Base.Field.Facts
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

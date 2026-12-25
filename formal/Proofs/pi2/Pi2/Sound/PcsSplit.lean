@@ -2,6 +2,10 @@ module
 
 public import Pi2.Sound.Claims
 public import Pi2.Sound.Bound
+public import Pi2.Sound.Core
+public import PcsUse.Multi
+import LeanVM.Pcs.OpenPruned
+public import LeanVM.Pcs.Sound.PcsExtractor
 
 /-!
 # leanPCS's break, split

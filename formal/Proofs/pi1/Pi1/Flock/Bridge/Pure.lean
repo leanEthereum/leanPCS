@@ -1,7 +1,8 @@
 module
 
 public import Spec.Pi1.Verifier
-public import KeccakVmProofs
+public import KeccakVmProofs.UniStatement.FlockFacts
+public import KeccakVmProofs.UniStatement.FlockBase
 
 /-!
 # The verifier's helpers on `E` are pure

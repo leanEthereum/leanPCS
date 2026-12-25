@@ -2,6 +2,16 @@
 module
 
 public import Pi1.Complete.Glue.Stages
+public import Pi1.Complete.Glue.Main
+import Pi1.Complete.Glue.Writer
+import Pi1.Complete.Core.Batch.Good.Sizes
+import Pi1.Complete.Core.Batch.Weights.OnCube
+import Pi1.Complete.Core.Batch.Inner.End
+public import Pi1.Complete.Core.Batch.Inner.Finish
+import Pi1.Complete.TraceShape
+import Pi1.Complete.Shapes
+import Pi1.Ids.RingIn
+import Pi1.Sound.Link.Shapes
 
 /-!
 # After `C2`'s commitment

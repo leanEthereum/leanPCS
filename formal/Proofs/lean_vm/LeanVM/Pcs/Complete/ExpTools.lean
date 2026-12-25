@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Pcs.Complete.ExpReplay
 public import LeanVM.Protocol.ExperimentBridge
-public import LeanVM.Protocol.Rpm.Cost
+public import LeanVM.Protocol.Rpm.CostBase
 public import Security.Probability
 public import Common.Probability
 import Common.QueryCost

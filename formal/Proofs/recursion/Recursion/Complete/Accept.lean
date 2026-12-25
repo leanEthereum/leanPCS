@@ -5,6 +5,11 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Honest
 public import Recursion.End
+public import Recursion.Complete.Trace
+import Pi2.Sound.Claims
+import PcsUse.Claim
+import LeanVM.Pcs.Complete.Deterministic
+import LeanVM.Pcs.OpenPruned
 
 /-!
 # The honest frame is accepted at any permutation, off a degenerate `α`

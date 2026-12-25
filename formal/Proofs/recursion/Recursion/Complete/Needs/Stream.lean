@@ -1,6 +1,8 @@
 module
 
 public import Recursion.Complete.Trace
+import Recursion.Natural
+public import Pi2.Complete.Algebra.Stream
 
 /-!
 # π2's honest stream, staged at its commitments

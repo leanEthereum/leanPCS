@@ -1,6 +1,9 @@
 module
 
 public import Pi1.Flock.Bridge.Pure
+public import Spec.Pi1.Terminal
+import KeccakVmProofs.KeccakFlock.TerminalShifts
+public import KeccakVmProofs.KeccakFlock.Terminal
 
 /-!
 # The structured terminal's loops and tables, as sums

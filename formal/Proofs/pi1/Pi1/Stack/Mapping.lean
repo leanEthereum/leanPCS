@@ -4,7 +4,8 @@
 module
 
 public import Spec.Pi1.Verifier
-public import KeccakVmProofs
+public import KeccakVmProofs.KeccakArith.Column
+public import KeccakVmProofs.KeccakVm.Instance
 
 /-!
 # `C1`'s words as the Keccak VM's stack

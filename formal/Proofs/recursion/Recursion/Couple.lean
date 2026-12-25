@@ -1,9 +1,11 @@
 module
 
-public import Pi2
 public import Recursion.Natural
-public import PcsUse
 public import Common.RandomPermutationEager
+public import Spec.Pi2.Verifier
+public import PcsUse.Basic
+public import LeanVM.Pcs.Natural
+public import Common.Probability
 
 /-!
 # Games compared with the permutation fixed

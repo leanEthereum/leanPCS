@@ -4,6 +4,17 @@ module
 public import Pi1.Basic
 public import Pi1.Sound.Inst.Claims
 public import Pi1.Sound.Code
+import Pi1.Sound.Link.First
+public import Pi1.Sound.Decode
+import Pi1.Sound.Link.Glue
+public import Pi1.Sound.Link.Rounds
+public import Pi1.Ids.Counts
+import Pi1.Ids.Final
+public import Pi1.Ids.Assemble
+import Pi1.Sound.Code.Link
+import Pi1.Sound.Link.Shapes
+import Pi1.Bytes
+import Base.Evm.Words
 
 /-!
 # π1's instance of the chain (`Link.Parts`), from the PIOP and the code link

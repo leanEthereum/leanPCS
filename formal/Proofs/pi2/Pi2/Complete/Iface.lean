@@ -1,7 +1,7 @@
 module
 
-public import Pi2.Sound
 public import Spec.Pi2.Prover
+public import Pi2.Sound.Good
 
 /-!
 # π2's completeness: the parts and how they meet

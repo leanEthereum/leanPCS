@@ -3,6 +3,8 @@ module
 
 public import Pi1.Sound.Stack
 public import Pi1.Sound.End
+import KeccakVmProofs.KeccakArith.ASound
+public import KeccakVmProofs.KeccakArith.WitnessOf
 
 /-!
 # The witness decoded from `C1`'s words, and the first link

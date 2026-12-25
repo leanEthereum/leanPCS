@@ -4,6 +4,9 @@
 module
 
 public import Pi1.Sound.Rate.Unique
+public import Pi1.Sound.Rate.Defs
+public import PcsUse.Sponge
+import PcsUse.Basic
 
 /-!
 # A wide draw computed in a game reads its transcript's rate answer

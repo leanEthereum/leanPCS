@@ -4,6 +4,10 @@ public import Pi2.Complete.Algebra.Stream
 public import Pi2.Circuit.Words
 import Pi1.Complete.Sync
 import Base.Facts
+public import Pi2.Complete.Iface
+public import Pi2.Sound.Chals
+import Pi1.Bytes
+import LeanVM.Pcs.OpenPruned
 
 /-!
 # The verifier on the honest stream

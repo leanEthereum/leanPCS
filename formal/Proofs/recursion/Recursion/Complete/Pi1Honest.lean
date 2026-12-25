@@ -1,7 +1,16 @@
 module
 
 public import Recursion.Complete.Defs
-public import Pi1
+public import Pi1.Complete.Bad.Chain.Cost
+public import Pi1.Complete.Phase.Facts
+public import Pi1.Complete.Phase.Front
+public import Pi1.Complete.Shapes
+public import Pi1.Complete.Games
+public import Pi1.Complete.NaturalProver
+public import PcsUse.Chain
+public import PcsUse.Claim
+public import LeanVM.Pcs.Natural
+public import LeanVM.Pcs.Complete.Deterministic
 
 /-!
 # π1-rec4's honest prover in the recursion (`Pi1Honest`)

@@ -1,6 +1,10 @@
 module
 
 public import Membership.Zk.W.Sep
+public import Membership.Zk.W.Basic
+public import LeanVM.Pcs.Zk.Alg.Cancel
+import LeanVM.Pcs.Zk.Alg.Steer
+import LeanVM.Parameters.Field
 
 /-!
 # `W`'s pruned masks cancel a data difference (Lemma 3′)

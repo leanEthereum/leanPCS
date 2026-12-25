@@ -1,6 +1,9 @@
 module
 
 public import Pi2.Complete.Algebra.BadT
+import Pi2.Complete.Algebra.Honest
+public import Pi2.Complete.Algebra.QPoly
+import Pi2.Sound.CircuitSetup
 
 /-!
 # The honest fold values, `σ(t)` and the claims on `W` and the setup

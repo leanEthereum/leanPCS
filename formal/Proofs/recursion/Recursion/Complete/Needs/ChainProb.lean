@@ -2,6 +2,11 @@ module
 
 public import Recursion.Complete.Needs.ChainGame
 public import Recursion.Complete.Needs.ChainReads
+public import Recursion.Complete.Needs.ChainV
+public import Recursion.Complete.Needs.Bound
+import Pi2.Sound.ChainGame
+import PcsUse.Games
+import PcsUse.Basic
 
 /-!
 # The chain's degenerate events, bounded

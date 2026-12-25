@@ -2,6 +2,12 @@ module
 
 public import Membership.Zk.W.Conds
 public import PcsUse.Zk.Instance
+public import Membership.Zk.W.Basic
+public import PcsUse.Zk.AlgInterface
+import Base.Field.Facts
+import LeanVM.Pcs.Zk.FirstMessage
+import LeanVM.Pcs.Zk.Alg.Bad
+import LeanVM.Pcs.Zk.Alg.Cancel
 
 /-!
 # `W`'s masks set the out-of-domain value and the first round message

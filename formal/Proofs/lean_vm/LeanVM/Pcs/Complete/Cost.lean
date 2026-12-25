@@ -6,7 +6,7 @@ public import LeanVM.Pcs.Complete.CostProgram
 public import LeanVM.Pcs.Complete.CostCalls
 public import LeanVM.Pcs.Complete.CostRun
 public import LeanVM.Pcs.Complete.CostVerify
-public import LeanVM.Protocol.Rpm.Cost
+public import LeanVM.Protocol.Rpm.CostBase
 public import LeanVM.Protocol.Rpm.Duplex
 public import LeanVM.Protocol.Compile.Cost
 public import LeanVM.Protocol.Compile.Rom.Prover

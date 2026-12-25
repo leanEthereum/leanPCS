@@ -3,6 +3,10 @@ module
 
 public import Pi1.Sound.Inst.Arith
 public import Pi1.Sound.Code.Out
+import Pi1.Sound.Inst.Cost
+public import Pi1.Sound.Inst.Rounds
+import Pi1.Sound.Link.Shapes
+import Pi1.Basic
 
 /-!
 # π1-rec4's knowledge soundness from its identity model

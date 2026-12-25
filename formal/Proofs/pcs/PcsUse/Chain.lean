@@ -3,7 +3,6 @@ module
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
-public import Base
 public import Security.Frame
 public import PcsUse.Basic
 public import PcsUse.Run
@@ -35,6 +34,7 @@ public import Base.QuotientSecurity.Tables
 public import LeanVM.Parameters.Field
 public import Security.Membership
 public import Common.Probability
+public import Base.Keccak.Bytes
 
 /-!
 # The Keccak-256 chain of a transcript, and costs

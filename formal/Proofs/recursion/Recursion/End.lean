@@ -1,6 +1,8 @@
 module
 
 public import Recursion.Reduce
+import Pi2.Sound.Frame
+import PcsUse.Frame
 
 /-!
 # The recursion's knowledge soundness, from π2's

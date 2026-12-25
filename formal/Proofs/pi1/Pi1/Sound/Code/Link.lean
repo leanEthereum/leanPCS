@@ -3,6 +3,12 @@ module
 
 public import Pi1.Sound.Code.BatchLink
 public import Security.Pi1
+public import Pi1.Sound.Code.FlockLink
+import Pi1.Sound.Code.Values
+import Pi1.Sound.Code.PureEq
+import Pi1.Sound.Code.Chain
+import Pi1.Flock.Bridge.Pure
+import KeccakVmProofs.UniStatement.BasicFacts
 
 /-!
 # π1-rec4's verifier runs as its chain program

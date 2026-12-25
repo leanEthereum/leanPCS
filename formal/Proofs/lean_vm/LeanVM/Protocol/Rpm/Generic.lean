@@ -8,7 +8,12 @@
 
 module
 
-public import LeanVM.Protocol.LeanVMRpm
+public import LeanVM.Protocol.Rpm.CostBase
+public import LeanVM.Protocol.Rpm.Discipline
+public import LeanVM.Protocol.Rpm.Game
+public import LeanVM.Protocol.Rpm.KitTransfer
+public import LeanVM.Protocol.Errors
+public import LeanVM.Protocol.ToVCVio.Rom.Potential
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Rpm.RpmRelabel
