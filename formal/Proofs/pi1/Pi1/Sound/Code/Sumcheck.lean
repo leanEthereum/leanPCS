@@ -7,8 +7,9 @@ public import Pi1.Flock.Bridge.Pure
 # The sumcheck as a chain program
 
 `Spec.Pi1.sumcheck claim count equalities` (`transcript.rs`, `sumcheck`) on `E` over `ChannelM m`: one round an
-entry of `equalities`, each reading `count − 1` coefficients (with an eq factor, `c1, c2, …`; without, `c0, c2, …`)
-and drawing one challenge. It is the chain of those rounds and a pure fold of them (`sumcheck_eq`): its point and last claim are `sumcheckOut` of the rounds' coefficients and challenges.
+entry of `equalities`, each reading `count − 1` coefficients (with an eq factor, `c1, c2, …`; without,
+`c0, c2, …`) and drawing one challenge. It is the chain of those rounds and a pure fold of them (`sumcheck_eq`): its
+point and last claim are `sumcheckOut` of the rounds' coefficients and challenges.
 
 * `nextScalars_succ`: a read of `n + 1` scalars is one scalar, then `n`;
 * `polyEval_eq`: Horner's rule on `E` is `pure` (`polyEvalE`);

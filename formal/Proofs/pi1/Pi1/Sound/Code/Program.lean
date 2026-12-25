@@ -281,7 +281,8 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
       simp
     rw [hget] at hx
     have := ns_flockRounds shape _ (List.mem_of_getElem? hx.symm)
-    simp [show j ≠ 0 by omega, h2, show j ≠ c2Round shape by omega, Draw.count, this]
+    simp [show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega, Draw.count,
+      this]
   rcases Nat.lt_or_ge j (c2Round shape + 1) with h3 | h3
   · obtain rfl : j = c2Round shape := by omega
     have hx : (rounds shape)[c2Round shape]? = some ⟨true, Spec.Pi1.kBits + 1, 4⟩ := by
@@ -303,8 +304,8 @@ theorem layout_fits (shape : Shape) : (layout shape).Fits (rounds shape) := by
       omega
     rw [hget] at hx
     have := ns_batchRounds _ _ (List.mem_of_getElem? hx.symm)
-    simp [show j ≠ 0 by omega, show ¬ j < c2Round shape by omega, show j ≠ c2Round shape by omega,
-      show j ≠ c2Round shape + 1 by omega, Draw.count, this]
+    simp [show j ≠ 0 by omega, show j ≠ c2Round shape by omega, show j ≠ c2Round shape + 1 by omega, Draw.count,
+      this]
 
 end Pi1.Sound.Code
 

@@ -12,8 +12,9 @@ sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).
   40-byte digest, read as two scalars: its bytes `0..16` (`c1`, `c0`), then its bytes `16..40` as a scalar
   (`root_halves`); a **packed integer** is big-endian.
 * A **challenge** is one Keccak-256 of the state and of the stream's bytes since the last challenge, as they are:
-  the digest is the new state, its low 192 bits the challenge (`challenge_of`). A **wide draw** of `count ≤ 5` takes challenge `k` from the sponge's rate after the hash's last
-  permutation, bytes `8 + 24k .. 32 + 24k` (`keccak256_rate`, `challenge_at`); challenge `0` is the digest's.
+  the digest is the new state, its low 192 bits the challenge (`challenge_of`). A **wide draw** of `count ≤ 5` takes
+  challenge `k` from the sponge's rate after the hash's last permutation, bytes `8 + 24k .. 32 + 24k`
+  (`keccak256_rate`, `challenge_at`); challenge `0` is the digest's.
 * The **seed** is the Keccak-256 of the 16-byte name, the contract's IV and the public input (`keccak_seed`).
 
 Every hash goes through the permutation `π` (`…With π`, in any monad): Keccak-f[1600] deployed, the random

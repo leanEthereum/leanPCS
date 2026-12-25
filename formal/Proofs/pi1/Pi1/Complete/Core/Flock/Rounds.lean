@@ -54,8 +54,7 @@ theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h 
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 1 : ℕ) = 2 from rfl]
   rw [vrun_bind g hR]
   simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_two,
-      Bool.false_eq_true,
-    ↓reduceIte, List.singleton_append]
+    List.singleton_append]
   rw [vrun_bind g (vrun_sample g (h.write _) (Pre.of_sample g hS) Z)]
   simp only [polyEval3, pure_bind]
   rfl
@@ -171,8 +170,8 @@ theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h 
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 2 : ℕ) = 1 from rfl]
   rw [vrun_bind g hR1]
   rw [vrun_bind g hR2]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_one, Bool.false_eq_true, ↓reduceIte,
-    List.cons_append, List.nil_append]
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_one, List.cons_append,
+    List.nil_append]
   have hw : (c0.write (scalarBytes e0)).write ([eInf].flatMap scalarBytes) =
       c0.write ([e0, eInf].flatMap scalarBytes) := by simp [List.flatMap_cons, write_write]
   rw [hw, vrun_bind g (vrun_sample g (h.write _) (Pre.of_sample g hS) Z)]

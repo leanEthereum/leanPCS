@@ -21,9 +21,9 @@ import Base.Evm.Words
 **`partsOf`**: at a deployment in scope, the chain program of the code link (`Code.prog`, `reduce_obsEq`), C1's and
 C2's commitments at rounds `0` and `c2Round` (`shapesOf`), π1-rec4's PIOP (`Pi1.Ids.piop`, on its identity model's
 bridges) and the decoding (`decode`) are an instance of the chain (`Link.Parts`). Its link (`link_of`) reads, off an
-accepted run: the transcript fitting the rounds, its row counts in range (round `0`'s zeros), the three claims as the rounds'
-words (`words_of_claim`, `setup_of_claim`, on `OutFacts`), and round `0`'s
-relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`.
+accepted run: the transcript fitting the rounds, its row counts in range (round `0`'s zeros), the three claims as
+the rounds' words (`words_of_claim`, `setup_of_claim`, on `OutFacts`), and round `0`'s relation false of `C1`'s
+extracted words (`not_relK`); then the PIOP's `lostWon`.
 -/
 
 @[expose] public section

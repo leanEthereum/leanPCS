@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from
--- `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`, `cantor_beta1`, `pair_point`) and `crates/leanvm/univariate/src/verifier.rs` (`batch`'s
--- rounds).
+-- `crates/leanvm/statement/src/transcript.rs` (`FsShape`, `squares`, `cantor_beta1`, `pair_point`) and
+-- `crates/leanvm/univariate/src/verifier.rs` (`batch`'s rounds).
 module
 
 public import KeccakVmProofs.UniStatement.Basic

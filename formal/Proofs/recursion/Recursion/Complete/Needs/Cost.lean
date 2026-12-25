@@ -236,7 +236,7 @@ theorem limbBytes_length_le (p : Plan) (w : Array K) (src : Layout.Source) (h : 
 /-- **The public reads are at most `40` bytes a read** of the circuit's. -/
 theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (adapt p.layout).reads.length := by
   unfold Plan.reads
-  simp only [adapt, List.length_append, List.length_replicate, List.length_map, List.length_range]
+  simp only [adapt, List.length_append, List.length_replicate]
   have h1 := length_flatMap_range_le (fun i ↦ (p.portLimbs w (.claimHash i)).flatMap fun k ↦ beBytes 8 k.lane.toNat)
     (c := 40) (fun i ↦ limbBytes_length_le p w _ (by simp [Layout.Source.limbs])) p.layout.hashed.length
   have h2 := length_flatMap_range_le (fun i ↦ (p.portLimbs w (.root i)).reverse.flatMap fun k ↦ beBytes 8 k.lane.toNat)

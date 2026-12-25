@@ -76,7 +76,8 @@ def circuitText (c : Layout.Circuit) : List String :=
     [s!"blocks {c.blocks.length}"] ++ c.blocks.map (fun b ↦ s!"block {b.row} {b.logRows} {b.region}") ++
     [s!"ports {c.ports.length}"] ++ c.ports.map (fun p ↦ s!"port {p.position} {sourceText p.source}") ++
     [s!"calls {c.calls.length}"] ++ c.calls.map (fun w ↦ s!"call {w.length}{String.join (w.map callWordText)}") ++
-    [s!"hashed {c.hashed.length}{list c.hashed}", s!"kappa {c.kappa.length}"] ++ c.kappa.map (fun (i, k) ↦ s!"k {i} {hexK k}") ++
+    [s!"hashed {c.hashed.length}{list c.hashed}", s!"kappa {c.kappa.length}"] ++
+      c.kappa.map (fun (i, k) ↦ s!"k {i} {hexK k}") ++
     [s!"sigma {c.sigma.size} {hexNat (fnv c.sigma).toNat}", s!"sigma_keccak {hexBytes (sigmaHashOf c.sigma)}",
       s!"digest {hexBytes (adapt c).digest}", "end"]
 
