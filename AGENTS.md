@@ -154,7 +154,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 17,256 | 23,932 | 41,778 |
 | Gas, standard / floor, **paid** | 28,276 / **29,704** = 64 · 386 + 5,000 (floor) | 37,908 / **41,480** = 64 · 570 + 5,000 (floor) | **59,978** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 6,887 B | 10,185 B | 18,934 B |
+| Contract code (EIP-170: 24,576 B) | 6,887 B | 10,183 B | 18,931 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.974 s** (the index's 0.29 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.39 GiB** | **3.44 GB** | **1.87 GB** |
