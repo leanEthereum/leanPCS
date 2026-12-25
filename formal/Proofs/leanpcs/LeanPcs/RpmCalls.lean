@@ -60,7 +60,7 @@ def pcsHashWith (x : Bytes) : m Digest320 := do
 /-- **On `x ++ [0x1F]` the hash is SHAKE256-320 of `x`.** -/
 theorem pcsHashWith_shake (x : Bytes) :
     pcsHashWith π (x ++ [shakeTag]) = shake256_320With π x := by
-  rw [pcsHashWith, Common.tagSplit_concat (t := shakeTag) (by decide), shake256_320With,
+  rw [pcsHashWith, Common.tagSplit_concat (t := shakeTag) (by decide), shake256_320With, shakeStateWith,
     shakeAbsorbWith_eq]
 
 /-- **The first 256 bits of the hash on `x ++ [0x01]` are Keccak-256 of `x`.** -/

@@ -89,7 +89,7 @@ def weightAt (point onePlusR map : List E) : E :=
       (fun g i ↦ g.modify (2 * step * i) (· + squareN fj.1 (2 * step * i) * g.getD (2 * step * i + step) 0)) g
   (map.zipIdx.foldl stage twisted.toArray).getD 0 0
 
-/-- **A node's value**: a word, a Keccak-256 hash's state, or a SHAKE256 hash's state. -/
+/-- **A node's value**: a word, a Keccak-256 hash's state, or a SHAKE256-320 hash's state. -/
 inductive Value where
   | word (w : Nat)
   | sponge (s : KeccakState)
