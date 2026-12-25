@@ -185,7 +185,7 @@ theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budge
     (hQ : Q < 2 ^ 250) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak LeanPcs.pcsExtractor) ≤
       Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q :=
-  (Rpm.Pr_mono _ fun o h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans
+  (Rpm.Pr_mono _ fun _ h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans
     (add_le_add (Pr_openingsBroken_le adversary hb) (Pr_indexNotExtracted_le adversary hb hQ)))
 
 end Membership.Soundness

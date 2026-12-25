@@ -21,10 +21,13 @@ open Security.Membership (gameCalls)
 
 variable (ing : Ingredients) (pcsExt : Security.LeanPcs.CommitmentExtractor)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- The three bounds add up to `ksBound`. -/
 theorem bounds_eq (Q : Nat) :
     (Security.Membership.frameTerm Q +
-        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + 2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
+        (((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
+          2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))) +
       ((Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q) +
         (Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
           ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
@@ -34,6 +37,8 @@ theorem bounds_eq (Q : Nat) :
   push_cast
   ring
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- From `2^153` calls on, `ksBound` is at least one: the chain's term alone is. -/
 theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 153) : 1 ≤ Security.Membership.ksBound Q := by
   have hQ' : (2 : Rat) ^ 153 ≤ (gameCalls Q : ℕ) := by

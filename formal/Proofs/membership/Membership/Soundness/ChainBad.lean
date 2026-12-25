@@ -254,7 +254,8 @@ theorem card_badR (H : Evals) (x : Bytes) : (Finset.univ.filter (BadR bad₃r H 
   exact hc
 
 /-- **The bad challenges of one message**: each round's bad values times its roots' candidates. -/
-def chainCountOf (b₁ b₂ b₃ b₄ : ℕ) : ℕ := b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT)
+def chainCountOf (b₁ b₂ b₃ b₄ : ℕ) : ℕ :=
+  b₁ * listW + b₂ * (listW * listT) + b₃ * (listW * listT) + b₄ * (listW * listT)
 
 include h₁ h₂ h₃ h₄ in
 theorem card_chalBad (H : Evals) (x : Bytes) :

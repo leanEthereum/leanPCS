@@ -47,7 +47,7 @@ theorem always_mapM {α β : Type} (f : α → Rpm.Comp β) {P : β → Prop} (h
     · exact hy
     · exact hys.2 z hz
 
-/-! ### Keccak-256 and `pcs_statement` -/
+/-! ### SHAKE256-320, Keccak-256 and `pcs_statement` -/
 
 /-- **Keccak-256 over the model's `π` makes one call a block.** -/
 theorem keccak_cost (d : Bytes) :

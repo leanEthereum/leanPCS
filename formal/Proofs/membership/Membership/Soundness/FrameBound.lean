@@ -48,6 +48,8 @@ theorem colliding_of_mismatch {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRu
   exact ⟨_, _, _, fun he ↦ hne he.symm, h1.mono fun _ ↦ PcsUse.mem_commitQueries_append_right,
     h2.mono fun _ ↦ PcsUse.mem_commitQueries_append_right⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- The frame's arithmetic. -/
 theorem frame_arith (Q : ℕ) :
     (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +

@@ -176,8 +176,8 @@ def Budget (adversary : Security.Membership.Adversary) (Q : Nat) : Prop :=
   ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q
 
 open Classical in
-/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt` (`Security.Membership`'s
-terms, at `gameCalls Q` calls):
+/-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`
+(`Security.Membership`'s terms, at `gameCalls Q` calls):
 
 * `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm` and half of
   `modelTerm`;

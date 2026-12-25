@@ -8,8 +8,9 @@ public import PcsUse.ShakeChain
 
 Recorded, the capped experiment's log is the setup's and the adversary's (the traced outcome's log, which the
 extractor reads), then the verifier's (`always_experimentC`). In the verifier's part of the transcript are, as sponge
-runs over the model's `π` (`PcsUse.Sponge`): the challenges' five SHAKE256-320 calls (`ChalRuns`, `PcsUse.ShakeChain.SRun`), the PIOP's
-`pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check read (`ReadsRuns`).
+runs over the model's `π` (`PcsUse.Sponge`): the challenges' five SHAKE256-320 calls (`ChalRuns`,
+`PcsUse.ShakeChain.SRun`), the PIOP's `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check
+read (`ReadsRuns`).
 -/
 
 @[expose] public section

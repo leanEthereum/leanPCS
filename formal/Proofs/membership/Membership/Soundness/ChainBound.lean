@@ -302,6 +302,8 @@ theorem chainCountOf_deployed :
     chainCountOf Security.Membership.badAlpha Security.Membership.badS Security.Membership.badT
       Security.Membership.badR = Security.Membership.chainCount := rfl
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic: `fresh_le`'s bound is the chain's and the states' terms and the transfer's. -/
 theorem chain_arith (Q : ℕ) :
     ((Security.Membership.gameCalls Q : ℕ) : ℚ) *
@@ -311,6 +313,8 @@ theorem chain_arith (Q : ℕ) :
   push_cast
   ring
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 open Classical in
 /-- **The chain's bound**, for bad sets of `badAlpha`, `badS`, `badT` and `badR` values. -/
 theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statement → WWords → E → TWords → E → Prop)
