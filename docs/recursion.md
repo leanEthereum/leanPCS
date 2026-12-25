@@ -214,12 +214,14 @@ off an `h40` collision the statement's claims are π1's three as its verifier le
 Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
 π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root
 of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`),
-about `2^-174` a query. What Lean proves is the random-permutation statement: π1 accepted by its graph, its
-Fiat–Shamir over the random permutation, is knowledge sound at `ksBound + hazardBound`
-(`Security.Pi1.RecordedKnowledgeSoundness`). The recursion's π1 term, at the fixed Keccak-f[1600], is bounded by it
-heuristically (the Fiat–Shamir heuristic), like π1's own term: **the recursion is π1-rec4's 139.61 bits** at 128
-signatures (137.63 at 8, 140.77 at 400), π1's narrow batch the limit. Both layers are random-oracle Fiat–Shamir over
-Keccak-256 at 128 bits; the statement at 160.
+about `2^-174` a query. **The recursion is π1-rec4's 139.61 bits** at 128 signatures (137.63 at 8, 140.77 at 400;
+`params/`), π1's narrow batch the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is
+π2's (`pi2Bound`, 148.19 bits in D8t, 148.61 in S32), π1 broken by its recorded graph with Keccak-f[1600] as its
+Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds them.
+The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
+hazardBound`: 136.0 bits, the rounds summed), for programs whose last instruction is not a `JUMP`; taking it for the
+π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)). Both layers
+are random-oracle Fiat–Shamir over Keccak-256 at 128 bits; the statement at 160.
 
 **Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; 2.b also `p_0 = (1 + x) u_0`), below
 `2^-160` in all.

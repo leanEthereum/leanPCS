@@ -11,18 +11,24 @@ contract run in a proof frame (`Security.Frame`), the index committed by leanPCS
 Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a call of the permutation.
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
-  calls the setup and the adversary made, and finds a witness whenever the frame is accepted; bound `ksBound Q`, about
-  `Q · 2^-126`, 126 bits as `Q/ε`.
+  queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
+  accepted; bound `ksBound Q`: `2^-93` at `Q = 0`, about `Q · 2^-126` above, 126 bits as `Q/ε` at `Q = 2^64`, `≥ 1`
+  from `Q ≈ 2^126`. No running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `LeanPcs.Simulator`): in the ideal world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), with a phase of calls before the statement is chosen (`ZeroKnowledgePre`), several proofs on one
-  state of the simulator (`ZeroKnowledgeMulti`); bound about `2^-86 + Q · 2^-119`. For well-formed statements
-  (`WellFormed`: a key of a PIOP contract with no `piop_key`, as the deployed contract requires).
+  state of the simulator (`ZeroKnowledgeMulti`); bound `zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`:
+  `2^-86` at `Q = 0`, the quadratic term ahead from `Q ≈ 2^76`, `≥ 1` from `Q ≈ 2^97.5` (`zkMultiBound k Q`: about
+  `k (k + 1) · 2^-86` at `Q = 0`). For well-formed statements (`WellFormed`: a key of a PIOP contract with no
+  `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
-  answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the calls made before
-  the check.
+  answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the queries made before
+  the check. The exclusion is the simulator's own predicate, which zero knowledge does not constrain; for the deployed
+  simulator it leaves out every frame that reuses a simulated proof's commitments, Merkle paths or openings (a
+  simulated proof under another key, its `W` under another `root`): weaker than the usual notion, which asks a fresh
+  statement or proof instead.
 
 The honest prover's coins are uniform words (`uniformDraw`): the deployed prover draws them from ChaCha12 under a
 Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on ChaCha12's pseudorandomness too.
@@ -72,9 +78,9 @@ def honestFrame (statement : Statement) (proof : Proof) : Rpm.Comp Frame.Attempt
 
 /-! ## Knowledge soundness -/
 
-/-- **A straight-line extractor**: a witness from the statement, the frame's data and the calls of the setup and the
-adversary with their answers (`Rpm.Log`), oldest first. It neither calls the permutation nor runs the adversary
-again. -/
+/-- **A straight-line extractor**: a witness from the statement, the frame's data and the queries of the setup and
+the adversary (coins and calls) with their answers (`Rpm.Log`), oldest first. It neither calls the permutation nor
+runs the adversary again; no running time is asked of it. -/
 abbrev Extractor : Type := Statement → Bytes → Rpm.Log → Witness
 
 /-- **The extractor finds a witness** for a frame: the frame names a resolved claim, and the extracted witness is in
@@ -86,13 +92,13 @@ def Extracts (extractor : Extractor) (data : Bytes) (log : Rpm.Log) : Prop :=
 /-- An adversary: given the index commitment, a frame and its openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Frame.Attempt
 
-/-- What the experiment outputs: the frame, the calls of the setup and the adversary, the verdict. -/
+/-- What the experiment outputs: the frame, the queries of the setup and the adversary, the verdict. -/
 structure Outcome where
   attempt : Frame.Attempt
   log : Rpm.Log
   accepted : Bool
 
-/-- **The knowledge-soundness experiment**: the setup, the adversary given the index commitment (its calls recorded),
+/-- **The knowledge-soundness experiment**: the setup, the adversary given the index commitment (its queries recorded),
 then the frame checked (`accepts`). An index with no commitment makes the frame rejected. -/
 def knowledgeSoundnessExperiment (adversary : Adversary) : Rpm.Comp Outcome := do
   let (index, setupLog) ← setup
@@ -111,7 +117,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (outcome : Outcome) : Prop 
 `W`'s and `T`'s lists, `docs/membership.md` §4), charged on the adversary's calls and `2^33` more (the setup's and
 the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extraction of the three claims:
 `(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. About `2^-62` at `Q = 2^64`: 126 bits as
-`Q/ε`. -/
+`Q/ε`; `2^-93` at `Q = 0`; `≥ 1` from `Q ≈ 2^126`. -/
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 33) / 2 ^ 126 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
 
@@ -217,7 +223,8 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: `2^-119` a call (the field's, through `λ`'s and
 the masks' bad events, `docs/membership.md` §6.4) charged on its calls and the prover's `2^33`, the Merkle hybrid's
-quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; about `2^-86` at `Q = 0`. -/
+quadratic term, and `2^-123`: `(Q + 2^33) / 2^119 + (Q + 2^33)² / 2^195 + 2^-123`; `2^-86` at `Q = 0`, `2^-55` at
+`Q = 2^64`, the quadratic term ahead from `Q ≈ 2^76`, `≥ 1` from `Q ≈ 2^97.5`. -/
 def zkBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 119 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 123
 
@@ -330,7 +337,8 @@ noncomputable def idealAnswer (simulator : Simulator) : (q : MultiQuery) → Sta
 /-- **The bound for `k` proofs** at `Q` calls of the distinguisher: `k` times the pre-proof bound at
 `N = 2 Q + k · 2^33` calls, with `2^-108` for its constant, and `(Q + k · 2^33)² / 2^508` for the game's calls,
 the distinguisher's and the proofs': the simulator answers them by an indifferentiability simulator, which only
-approximates the permutation. -/
+approximates the permutation. About `k (k + 1) · 2^-86` at `Q = 0` (`2^-85` for one proof), `k · 2^-54` at
+`Q = 2^64`. -/
 def zkMultiBound (k Q : Nat) : Rat :=
   let N : Rat := 2 * (Q : Rat) + (k : Rat) * proofCalls
   (k : Rat) * ((N + proofCalls) / 2 ^ 119 + (N + proofCalls) ^ 2 / 2 ^ 195 + 1 / 2 ^ 108) +

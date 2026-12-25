@@ -11,8 +11,10 @@ Each deployed PIOP contract computes its verifier's function on every input: the
 verifier rejects (`ContractIsVerifier`). And each verifier the games run over the random permutation is, with
 Keccak-f[1600] itself and the deployed constants, the deployed verifier (`MembershipModelIsDeployed`,
 `Pi2ModelIsDeployed`), so that the games of `Security.Membership` and `Security.Recursion` are about the contracts.
-The deployed constants themselves are the honest commitments of their words with Keccak-f[1600]
-(`MembershipIndexIsDeployed` for the index): facts about data, evaluated, not proved here.
+That the deployed constants themselves are the honest commitments of their words with Keccak-f[1600]
+(`MembershipIndexIsDeployed` for the index) is a fact about data in no theorem: the runners `membership-data-check`
+and `pi2-setup-check` evaluate it for the index and π2's setups; π1's setup commitments are not checked against their
+constants.
 -/
 
 @[expose] public section
