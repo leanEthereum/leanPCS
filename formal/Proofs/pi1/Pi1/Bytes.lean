@@ -190,9 +190,6 @@ theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
 
 /-! ## The chain: the state is the rate's first 40 bytes -/
 
-/-- A state's rate has 136 bytes. -/
-theorem length_rateBytes (s : KeccakState) : (rateBytes s).length = 136 := rfl
-
 /-- The challenge of the first `40` bytes of `out` is the challenge of `out` at `0`. -/
 theorem challengeOf_take (out : Bytes) : challengeOf (out.take stateBytes) = challengeAt out 0 := by
   unfold challengeOf challengeAt

@@ -90,10 +90,10 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
     simp only [Node.operands, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at hw
     simp only [step, stepWith, hw.1, hw.2]
-  | frob a | low a | bits a _ _ | hash a _ _ =>
+  | frob a | low a | bits a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at hw
     simp only [step, stepWith, hw]
-  | wide a k =>
+  | wide a _ | hash a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at h
     simp only [step, stepWith, h]
   | absorb s scalars =>
@@ -101,12 +101,17 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
         (s :: scalars).flatMap fun i ↦ wordBytes (wordAt v₂ i) :=
       List.flatMap_congr fun i hi ↦ by rw [hw i hi]
     simp only [step, stepWith, e]
+  | shakeAbsorb s scalars =>
+    have hs : v₁.getD s (.word 0) = v₂.getD s (.word 0) := h s (by simp [Node.operands])
+    have e : (scalars.flatMap fun i ↦ wordBytes (wordAt v₁ i)) = scalars.flatMap fun i ↦ wordBytes (wordAt v₂ i) :=
+      List.flatMap_congr fun i hi ↦ by rw [hw i (by simp [Node.operands, hi])]
+    simp only [step, stepWith, hs, e]
   | ringWeight k n =>
     have e : ((g.kernels.getD k []).map fun i ↦ toE (wordAt v₁ i)) =
         (g.kernels.getD k []).map fun i ↦ toE (wordAt v₂ i) :=
       List.map_congr_left fun i hi ↦ by rw [hw i hi]
     simp only [step, stepWith, e]
-  | const _ | calldata _ _ | seed => rfl
+  | const _ | calldata _ _ | seed | shakeSeed => rfl
 
 end Generic
 

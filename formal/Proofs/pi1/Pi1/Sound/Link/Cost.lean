@@ -84,7 +84,7 @@ theorem always_chainStateWith_length (d : Bytes) :
   unfold chainStateWith chainRateWith
   rw [Functor.map_map]
   exact always_map ((PcsUse.always_true _).mono fun s _ ↦ by
-    rw [List.length_take, Pi1.Bytes.length_rateBytes]
+    rw [List.length_take, PcsUse.length_rateBytes]
     rfl)
 
 /-- `keccak256With` makes one call a block of the input. -/
