@@ -3,7 +3,7 @@ module
 public import Membership.Zk.Compose.EndClose.Final
 
 /-!
-# Membership v5d's zero knowledge: the last step
+# Membership v5e's zero knowledge: the last step
 
 * `Flat.lean`: `hybT2` and the ideal world written flat (`gameA`, `gameB`, `gameLate`; `hybT2_pr`, `ideal_pr`); the
   simulator reveals from columns with no cell (`blankColumns`).

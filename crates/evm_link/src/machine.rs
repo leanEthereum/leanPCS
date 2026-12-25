@@ -454,7 +454,10 @@ mod tests {
 
     fn hex(text: &str) -> Vec<u8> {
         let text: String = text.split_whitespace().collect();
-        (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect()
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
     }
 
     /// `KECCAKF1600` at `offset` after `setup`, then the first `out` bytes of memory returned; the instruction's gas.
@@ -469,27 +472,30 @@ mod tests {
     /// EIP-8563's vectors 1 and 2: the permutation, little-endian lanes, and its gas (60 and the memory's expansion).
     #[test]
     fn eip_8563_vectors() {
-        let one = hex(
-            "e7dde140798f25f18a47c033f9ccd584eea95aa61e2698d54d49806f304715bd
+        let one = hex("e7dde140798f25f18a47c033f9ccd584eea95aa61e2698d54d49806f304715bd
              57d05362054e288bd46f8e7f2da497ffc44746a4a0e5fe90762e19d60cda5b8c
              9c05191bf7a630ad64fc8fd0b75a933035d617233fa95aeb0321710d26e6a6a9
              5f55cfdb167ca58126c84703cd31b8439f56a5111a2ff20161aed9215a63e505
              f270c98cf2febe641166c47b95703661cb0ed04f555a7cb8c832cf1c8ae83e8c
              14263aae22790c94e409c5a224f94118c26504e72635f5163ba1307fe944f675
-             49a2ec5c7bfff1ea",
-        );
+             49a2ec5c7bfff1ea");
         assert_eq!(permute(&[], &[0], 200), (Some(one), 81));
-        let two = hex(
-            "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a
+        let two = hex("a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a
              5266beb7346bf3e26695ccca215987ff89bab376577bd9803b316afc55bdde28
              cc8ee4f1193dac03e934e4c1ec3a1978791ee8af23a987c2331f6001e34a6821
              5fe7099e467e2e28b8b682c2d21e7dd14e43afadd2e050f0b089a96afbf67553
              1ef1fa3260b9c6c2b2a155f0d34d6863b2c28e988b3908d926d30b3e90103f91
              1798474d6634fc3358de8f071a5c712b79973651927c0b145eebbdaaa7437385
-             e5707bfb0e6e1392",
-        );
+             e5707bfb0e6e1392");
         // `B[0] = 0x06`, `B[135] = 0x80`: memory of 160 bytes before.
-        let setup = [&push_usize(6)[..], &[PUSH0, MSTORE8], &push_usize(0x80), &push_usize(135), &[MSTORE8]].concat();
+        let setup = [
+            &push_usize(6)[..],
+            &[PUSH0, MSTORE8],
+            &push_usize(0x80),
+            &push_usize(135),
+            &[MSTORE8],
+        ]
+        .concat();
         assert_eq!(permute(&setup, &[0], 200), (Some(two), 66));
     }
 
@@ -516,14 +522,11 @@ mod tests {
         // Stack underflow.
         assert_eq!(call(&[KECCAKF1600], &[], &[]).output, None);
         // Offsets no memory reaches.
-        for offset in [
-            (1u128 << 64) - 200,
-            1 << 64,
-        ] {
+        for offset in [(1u128 << 64) - 200, 1 << 64] {
             assert_eq!(permute(&[], &offset.to_be_bytes(), 0).0, None);
         }
         for low in [231u8, 200, 1] {
-            let mut offset = [0xff; 32];
+            let mut offset = [0xffu8; 32];
             offset[31] = offset[31].wrapping_sub(low - 1);
             assert_eq!(permute(&[], &offset, 0).0, None);
         }

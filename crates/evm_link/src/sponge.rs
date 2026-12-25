@@ -43,9 +43,23 @@ pub fn absorb(message: usize, len: usize, state: usize, first: u8) -> Vec<u8> {
     }
     // The padding: `first` after the message, `0x80` in the block's last byte (one byte if they are the same).
     if len % RATE == RATE - 1 {
-        code.extend([&push_usize(usize::from(first | 0x80))[..], &push_usize(message + len), &[MSTORE8]].concat());
+        code.extend(
+            [
+                &push_usize(usize::from(first | 0x80))[..],
+                &push_usize(message + len),
+                &[MSTORE8],
+            ]
+            .concat(),
+        );
     } else {
-        code.extend([&push_usize(usize::from(first))[..], &push_usize(message + len), &[MSTORE8]].concat());
+        code.extend(
+            [
+                &push_usize(usize::from(first))[..],
+                &push_usize(message + len),
+                &[MSTORE8],
+            ]
+            .concat(),
+        );
         code.extend([&push_usize(0x80)[..], &push_usize(message + padded - 1), &[MSTORE8]].concat());
     }
     for block in 0..padded / RATE {
@@ -97,7 +111,9 @@ mod tests {
     /// either side of each other.
     #[test]
     fn the_sponge_is_shake256_and_keccak256() {
-        for len in [0, 1, 31, 32, 40, 104, 134, 135, 136, 137, 176, 200, 270, 271, 272, 273, 300, 407, 408] {
+        for len in [
+            0, 1, 31, 32, 40, 104, 134, 135, 136, 137, 176, 200, 270, 271, 272, 273, 300, 407, 408,
+        ] {
             let data: Vec<u8> = (0..len).map(|i| (7 * i + 3) as u8).collect();
             for (message, state) in [(0, 700), (5, 1001), (600, 13), (1000, 0)] {
                 let shake = call(&program(message, len, state, SHAKE_PAD, 136), &[], &data);

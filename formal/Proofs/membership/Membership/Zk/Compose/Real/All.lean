@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.Real.Bad
 public import Membership.Zk.Compose.Real.BadCost
 
 /-!
-# Membership v5d's zero knowledge: the first step
+# Membership v5e's zero knowledge: the first step
 
 * `Honest.lean`: the deployed prover with leanPCS's tree hash a call (`proveCellsH`).
 * `Transfer.lean`: the transfer of leanPCS's hash for any game of the transfer's oracles (`transferZ`).

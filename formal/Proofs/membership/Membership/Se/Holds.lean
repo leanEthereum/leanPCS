@@ -4,7 +4,7 @@ module
 public import Membership.Se.Main
 
 /-!
-# Membership v5d's simulation-extractability
+# Membership v5e's simulation-extractability
 
 **`simExtractable_holds`**: `Security.Membership.SimExtractable` for knowledge soundness's extractor
 (`Soundness.membershipExtractor`) and membership's simulator (`simulator`). An adversary of at most `Q` calls and `k`
@@ -67,7 +67,7 @@ theorem allQueries_seGood {α : Type} (k : Nat) :
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
-/-- **Membership v5d's simulation-extractability.** -/
+/-- **Membership v5e's simulation-extractability.** -/
 theorem simExtractable_holds :
     Security.Membership.SimExtractable Soundness.membershipExtractor Membership.Zk.Compose.simulator := by
   intro adversary k Q hQ hk

@@ -99,7 +99,7 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
     output.as_deref().and_then(|output| decode(output, LOG_ROWS))
 }
 
-/// The seed's layout is v5d's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
+/// The seed's layout is v5e's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
 /// piop || y || root`.
 #[test]
 fn label_is_the_seeds_layout() {
@@ -116,7 +116,7 @@ fn label_is_the_seeds_layout() {
     let expected = [NAME, &some.root, &element_bytes(some.ood), &claim].concat();
     assert_eq!(label(&some, &statement), expected);
     assert_eq!(statement.resolved_claim()[..], claim[..]);
-    assert_eq!(NAME, b"membership-v5d");
+    assert_eq!(NAME, b"membership-v5e");
 }
 
 /// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the stream's layout is what

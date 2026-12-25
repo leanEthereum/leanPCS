@@ -4,7 +4,7 @@ public import Security.Frame
 public import Spec.Membership.Prover
 
 /-!
-# Membership v5d's security statements
+# Membership v5e's security statements
 
 In the random-permutation model (`Probability.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every

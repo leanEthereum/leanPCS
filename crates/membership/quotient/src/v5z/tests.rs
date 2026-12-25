@@ -250,7 +250,7 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    // Re-pinned 2026-12-19 (`docs/frame.md`): v5d's label (the name `membership-v5d`, the proof frame's
+    // Re-pinned 2026-12-19 (`docs/frame.md`): v5d's label (the name `membership-v5e`, the proof frame's
     // resolved claim) changes every challenge and the masks' key; again for the 32-byte key (`k = 32`, 12 zero bytes).
     // Re-pinned 2026-12-20: leanPCS's WHIR shape (`crates/upstream/README.md`) changes the openings, not the proof.
     assert_eq!(hex, "92633263688740d287c0d4180b153a2167b53b705f20dd2f1ba67bff65608ec3");

@@ -32,7 +32,7 @@
 //! | `98..178`  | the roots of `W`'s commitment and of `T`'s, 40 bytes each                                     |
 //! | `178..346` | the proof's seven other scalars, 24 bytes each, big-endian, in the stream's order: `W`'s and `T`'s out-of-domain answers, `X`, `C`, `S`, `next_u`, `next_v` |
 //!
-//! The transcript's label absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5d`, the
+//! The transcript's label absorbs the whole claim (`quotient::v5z::verifier::label`: the name `membership-v5e`, the
 //! circuit's commitment, the claim) before any challenge. The contract reverts on input of another length, on value,
 //! on a claim's lengths other than `32, 64`, and on a proof the verifier rejects; otherwise it returns the statement,
 //! 40 bytes. A contract trusting the proof tests `HASCLAIM(LEANPCS_VERIFIER, p, 98)` on the claim, never the PIOP

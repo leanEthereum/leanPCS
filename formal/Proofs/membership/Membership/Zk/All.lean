@@ -5,7 +5,7 @@ public import Membership.Zk.T.Req
 public import Membership.Zk.Compose.All
 
 /-!
-# Membership v5d's zero knowledge
+# Membership v5e's zero knowledge
 
 * `W/`: `W`'s pruned masked layout (`Spec.Membership.wTable`) as a `ZkLayout`, and the facts of
   leanPCS's zero-knowledge proof for it (Lemma 3′ of `docs/membership.md` §6.4): `W.w_layoutReq`.
