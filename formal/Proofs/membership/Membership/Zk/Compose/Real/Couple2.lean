@@ -412,7 +412,7 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
               (oodAll_of_oodBad p tC htb)]
             dsimp only
             rw [map_t1_false]
-            exact tail_flags p index hlog st ic wC tC
+            have H := tail_flags p index hlog st ic wC tC
               ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩
@@ -423,6 +423,8 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
                 [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
                   (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run.2
               Prod.mk.eta.symm
+            dsimp only at H
+            exact H
           · rw [maskedCommitHF_first_bad (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
               (oodAll_false_of_oodBad p tC htb)]
             exact relTriple_t1_bad _ _
