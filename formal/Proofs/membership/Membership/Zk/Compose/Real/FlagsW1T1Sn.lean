@@ -24,6 +24,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.LeanPcs.Prover LeanPcs.Prover Spec.Membershi
 open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
+open scoped ENNReal
 
 /-! ## `maskedFl` in parts -/
 
@@ -401,6 +402,190 @@ theorem flL_t1_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statemen
       ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) +
         ENNReal.ofReal (lazyError tZkLayout (tCutCalls N)) :=
   (flL_t1_le_first pre sel).trans (realFirst_le (envT1_calls hN hsel) fun _ _ h ↦ h.1)
+
+/-! ## `sn` -/
+
+/-- **The `T`-cut first phase for `s`**: the first phase; on its pair, the prefix, `W`'s masks and honest commitment,
+`α`, and `T`'s data with the chain's state after `α`; zero data and a zero state where there is no pair or `W` is
+refused. -/
+noncomputable def preSn {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    OracleComp ESpec (Vector K (tZkLayout.dataLen tDataVars) × Spec.Bytes) := do
+  let c ← liftE pre
+  match sel c with
+  | none => pure (tWordsOf none, List.replicate 32 0)
+  | some (st, w) => do
+    let (idx, cols) ← prefixE w
+    let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
+    match ← maskedCommitH wZkLayout envOps.hash envOps.perm (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+        wMasks with
+    | none => pure (tWordsOf none, List.replicate 32 0)
+    | some wC => do
+      let (alpha, ch) ← alphaE st (indexComOf idx) wC.commitment
+      pure (tWordsOf (tDataAt st cols alpha), ch.state)
+
+/-- After the claims, the flag `sn` is `s`'s. -/
+theorem sn_open (d : Bool) (idx : Option (Prover.Committed ⟨(deployedIndex ()).vars, Spec.Frame.logInvRate⟩))
+    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩)
+    (r : Option (Commitments × Claims)) :
+    (fun f : KFlags ↦ d || f.sn) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r =
+      (fun _ ↦ d) <$> flOpen lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r := by
+  have h := congrArg (fun x ↦ (fun p : Bool × Bool × Bool ↦ d || p.2.2) <$> x)
+    (flOpen_proj lazyOps.hash lazyOps.perm (deployedIndex ()) idx wC tC r)
+  simp only [Functor.map_map, Bool.or_false] at h ⊢
+  exact h
+
+/-- **The flag `sn` is at most `s ∈ sNear` after the `T`-cut first phase's commitment.** -/
+theorem flL_sn_le_chal {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
+      Pr{let b ← romWorldE (chalEnv Spec.Frame.logInvRate (preSn pre sel) fun s ↦ decide (s ∈ sNear))}[
+        b = true] := by
+  unfold romWorldE
+  rw [pr_runRom, pr_runRom]
+  unfold flL realGameE chalEnv preSn
+  simp only [lazyOps_env, embedE_bind', embedE_liftE', bind_assoc]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun z _ ↦ ?_
+  rcases sel z.1.1 with _ | ⟨st, w⟩
+  · simp [runS_pure]
+  dsimp only
+  simp only [embedE_bind', bind_assoc, embedE_prefixE, prefixWith_eq_G, embedE_liftE',
+    embedE_maskedCommitH_any, maskedFl_eq, map_bind]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun y _ ↦ ?_
+  obtain ⟨⟨⟨idx, cols⟩, σ'⟩, c'⟩ := y
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun v _ ↦ ?_
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := v
+  dsimp only
+  rcases wres with _ | wC
+  · simp [flAfterW, runS_pure, KFlags.none]
+  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  simp only [flAfterW, Functor.map_map, map_bind, embedE_bind', embedE_pure', bind_assoc, pure_bind, hv, ite_true]
+  rw [← indexComOf_eq_G, ← embedE_alphaE, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ya hya ↦ ?_
+  have hch := (alphaRun_chain hya).1
+  obtain ⟨⟨⟨alpha, ⟨st0, pend⟩⟩, σ3⟩, c3⟩ := ya
+  simp only [Chain.mk.injEq, true_and] at hch
+  subst hch
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yt _ ↦ ?_
+  rw [tDataAt_eq_G, ← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun v _ ↦ ?_
+  obtain ⟨⟨⟨tres, t1⟩, σ4⟩, c4⟩ := v
+  dsimp only
+  rcases tres with _ | tC
+  · simp [flAfterT, runS_pure, KFlags.none]
+  simp only [flAfterT, map_bind, Functor.map_map, embedE_sampleWith_lazy]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun sc _ ↦ ?_
+  simp only [sn_open]
+  by_cases hd : sc.1.1.1 ∈ sNear
+  · refine (prEvent_le_one _).trans (le_of_eq (prEvent_eq_one_of_forall_mem_support _ _ fun b hb ↦ ?_).symm)
+    have hb' := mem_support_runS_fst hb
+    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hb'
+    obtain ⟨_, -, hb'⟩ := hb'
+    rw [hb']
+    simp [hd]
+  · refine le_of_eq_of_le (b := 0) (prEvent_eq_zero_of_forall_mem_support _ _ fun b hb hq ↦ ?_) (by positivity)
+    have hb' := mem_support_runS_fst hb
+    simp only [mem_support_bind_iff, support_map, Set.mem_image] at hb'
+    obtain ⟨_, -, _, -, hb'⟩ := hb'
+    rw [← hb'] at hq
+    simp [hd] at hq
+
+/-- **The `T`-cut first phase's calls**, for statements of at most `98` bytes. -/
+theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Common.QueryCostAtMost (preSn pre sel) envCost (tCutCalls N) := by
+  unfold preSn tCutCalls
+  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 2))
+    (liftE_cost _ _ hN) (fun c ↦ ?_) (by omega)
+  rcases h : sel c with _ | ⟨st, w⟩
+  · exact Common.isWeightBound_pure _ _ _
+  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 2)) fun x ↦ ?_).mono (by omega)
+  obtain ⟨idx, cols⟩ := x
+  refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
+  have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
+  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 2)
+    ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ masks).mono ?_)
+    (fun r ↦ ?_) le_rfl
+  · rw [hlen]
+    have := LeanPcs.Zk.Masked.Calls.commitCost_26
+    show zkAttempts * (LeanPcs.Zk.Masked.Calls.commitCost ⟨26, 1⟩ + 26) ≤ wCommitCallsD
+    unfold zkAttempts wCommitCallsD
+    omega
+  rcases r with _ | wC
+  · exact Common.isWeightBound_pure _ _ _
+  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
+    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_two (hsel c st w h) _) 2))
+    (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
+
+/-- The `T`-cut first phase's chain state is `32` bytes. -/
+theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    ∀ o ∈ support (preSn pre sel), o.2.length = 32 := by
+  intro o ho
+  unfold preSn at ho
+  simp only [mem_support_bind_iff] at ho
+  obtain ⟨c, -, ho⟩ := ho
+  rcases h : sel c with _ | ⟨st, w⟩
+  · simp only [h, support_pure, Set.mem_singleton_iff] at ho
+    rw [ho]
+    simp
+  simp only [h, mem_support_bind_iff] at ho
+  obtain ⟨⟨idx, cols⟩, -, wm, -, r, -, ho⟩ := ho
+  rcases r with _ | wC
+  · simp only [support_pure, Set.mem_singleton_iff] at ho
+    rw [ho]
+    simp
+  simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at ho
+  obtain ⟨ac, hac, rfl⟩ := ho
+  exact (mem_support_alphaE hac).1
+
+/-- **The environment of `s` after the `T`-cut first phase** makes its first phase's calls and the challenge's two. -/
+theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) (Bad : E → Bool) :
+    (chalEnv Spec.Frame.logInvRate (preSn pre sel) Bad).CallsAtMost (tCutCalls N + 2) := by
+  intro commitment proof
+  unfold chalEnv
+  simp only [bind_assoc, pure_bind]
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (preSn_cost hN hsel) fun o ho ↦ ?_
+  obtain ⟨data, st⟩ := o
+  have h32 : st.length = 32 := preSn_state pre sel _ ho
+  dsimp only
+  refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 0)
+    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h32 rfl (by simp))) fun _ _ ↦ ?_).mono (by omega)
+  exact Common.isWeightBound_pure _ _ _
+
+/-- A uniform coordinate is in `sNear` with probability at most `2^67 / 2^192`. -/
+theorem prEvent_oodCoord_sNear_le :
+    Pr{let y ← $ᵗ Common.KState320}[decide (LeanPcs.Zk.oodCoord (state320Equiv.symm y) ∈ sNear) = true] ≤
+      ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) := by
+  classical
+  refine (prEvent_mono _ _ _ fun y hy ↦ (⟨LeanPcs.Zk.oodCoord (state320Equiv.symm y),
+    Finset.mem_toList.mpr (of_decide_eq_true hy), rfl⟩ :
+      ∃ g ∈ sNear.toList, LeanPcs.Zk.oodCoord (state320Equiv.symm y) = g)).trans ?_
+  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ (fun g y ↦ LeanPcs.Zk.oodCoord (state320Equiv.symm y) = g)
+    fun g _ ↦ LeanPcs.Zk.prEvent_oodCoord_eq g).trans ?_
+  gcongr
+  rw [Finset.length_toList]
+  exact card_sNear_le
+
+/-- **The flag `sn` is rare**: `s ∈ sNear` after `T`'s commitment, within `commitBoundF` at the `T`-cut first
+phase's calls, `2^67 / 2^192`, and the Merkle-lazy step's error. -/
+theorem flL_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
+      commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
+        ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) :=
+  (flL_sn_le_chal pre sel).trans (romChal_le (L := tZkLayout) ⟨rfl, rfl⟩ (preSn_cost hN hsel) (preSn_state pre sel)
+    _ prEvent_oodCoord_sNear_le (chalEnvSn_calls hN hsel _))
 
 end Membership.Zk.Compose
 
