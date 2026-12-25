@@ -25,7 +25,7 @@ At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26
 are `crates/leanvm_core/src/tables.rs:441-461` (`mod arith`, shared with `XOR`, in that order), the
 flushes `tables.rs:488-500` (`Arith::flushes` with `is_xor = false`), the result coordinates
 `tables.rs:45-49` and `:466-478` (`TOWER_LANES`, `arith_result`), all matching specification
-§7.2 (`doc/leanvm/body/07-instruction-tables.tex:28-50`). There is no constraint: the bus
+§7.2. There is no constraint: the bus
 balance is the assertion `[o_C] = [o_A] · [o_B]` (§5, "M3").
 
 **The row** `MulRow` is the column list: `pc, fp`; the operands `o_A, o_B, o_C`; the two read

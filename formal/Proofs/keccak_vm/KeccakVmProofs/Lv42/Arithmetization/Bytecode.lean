@@ -18,17 +18,17 @@ public import KeccakVmProofs.Lv42.Semantics.Lemmas
 
 At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, transcribed from:
 
-* specification §8.1 (`doc/leanvm/body/08-end-to-end-protocol.tex:4-24`): instruction `z` is
-  sixteen `K` slots, the opcode in slot 3, the operands and immediate lanes in slots 4 to 10, zero
-  elsewhere (`:8`); the table at `:12-23` gives every instruction's slots;
-* specification §6.4 (`06-bus-interactions.tex:93`): a bytecode entry on the bus is the opcode
-  plus seven operands, eight coordinates after the separator, the address, and the count; §5.1
-  (`05-arithmetization.tex:12`): shorter tuples are zero-padded to the `m = 16` slots;
+* leanVM's specification §8.1: instruction `z` is sixteen `K` slots, the opcode in slot 3, the
+  operands and immediate lanes in slots 4 to 10, zero elsewhere; its table gives every
+  instruction's slots;
+* §6.4: a bytecode entry on the bus is the opcode
+  plus seven operands, eight coordinates after the separator, the address, and the count; §5.1:
+  shorter tuples are zero-padded to the `m = 16` slots;
 * `crates/leanvm_core/src/cpu/layout.rs:228-289` (`bytecode_columns`): the eight public program
   columns `(opcode, o1, o2, o3, fpc, ffp, extra0, extra1)`, with `SET_CONSTANT`'s immediate
   lanes at `o2, o3, fpc` (`:251-270`) (and the hash instruction's last four operands at `fpc, ffp,
   extra0, extra1`, `:266-286`, the Keccak VM's `SHA3`'s); the seed and finalize blocks carry them at `:384-394`;
-* `crates/leanvm_core/src/cpu/isa.rs:58-75` and specification §7.4 (`07-instruction-tables.tex:76`):
+* `crates/leanvm_core/src/cpu/isa.rs:58-75` and §7.4:
   the `DEREF` store mode as the flag pair `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`,
   `fp = (0, 1)`.
 

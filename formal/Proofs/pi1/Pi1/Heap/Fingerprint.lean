@@ -44,8 +44,7 @@ end LeanPcs.Protocol.Eq4
 /-!
 # Fingerprints and the products of the bus
 
-Specification §5.2 (`doc/leanvm/body/05-arithmetization.tex:22-59` at leanVM
-`127510d14c98ade4e8a97646c44fa7f1ff5e752d`). A bus tuple is sixteen elements of `K`. The verifier
+leanVM's bus (`docs/pi1.md` §1). A bus tuple is sixteen elements of `K`. The verifier
 draws `α ∈ E⁴` and maps a tuple `t` to `π_α(t) = Σ_{i<16} eq(α, i)·t_i` (`fingerprint`), where
 `eq(α, i)` is the equality kernel at `α` and the four bits of `i`, low bit first: the tuple read
 as a table on four variables and evaluated at `α` (`fingerprintWeights`). It then draws `β ∈ E`, and a side of the
