@@ -94,11 +94,11 @@ theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {z : List E} {c :
     · refine .inr ⟨leaf, hleaf, ?_⟩
       rcases h with h | h
       · exact .inl (Classical.byContradiction fun hz ↦ h
-          (LeanPcs.Zk.good_queries (coins := coins) hgood [leaf] (by simp [LeanPcs.Zk.lowBits]) hz))
+          (LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood [leaf] (by simp [LeanPcs.Zk.lowBits]) hz))
       · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
         have hl : (LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
             coins.queries.length := List.length_filter_le _ _
-        exact LeanPcs.Zk.good_queries (coins := coins) hgood
+        exact LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood
           (leaf :: LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries)
           (by simp only [List.length_cons]; rw [← hq] at hlen; omega) (by rw [hq]; exact hz)
     · exact .inl hlen

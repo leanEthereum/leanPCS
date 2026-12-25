@@ -36,7 +36,7 @@ open OracleComp OracleSpec
 open scoped ENNReal
 open Masked (ZkLayout leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare envOf envOf_callsAtMost)
 
-attribute [local instance] leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare
+attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-! ## The errors -/
 
@@ -46,10 +46,10 @@ set_option exponentiation.threshold 1100 in
 challenges' bounds. -/
 theorem errors_le (Q : Nat) :
     ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 +
-        (Masked.lazyError Q + Masked.wordsError Q + refuseError Q) ≤ zeroKnowledgeBound Q := by
+        (Masked.lazyError leanPcsLayout Q + Masked.wordsError leanPcsLayout Q + refuseError Q) ≤ zeroKnowledgeBound Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  have hg : (ZkLayout.goodError : Rat) = 69 / 2 ^ 192 + 1024 / 2 ^ 256 := rfl
-  have hl : (ZkLayout.leafError : Rat) = 2 ^ 36 / 2 ^ 192 := rfl
+  have hg : (leanPcsLayout.goodError : Rat) = 69 / 2 ^ 192 + 1024 / 2 ^ 256 := rfl
+  have hl : (leanPcsLayout.leafError : Rat) = 2 ^ 36 / 2 ^ 192 := rfl
   unfold Masked.lazyError Masked.m1Error Masked.leafBadError m2Error Masked.wordsError refuseError
     zeroKnowledgeBound
   rw [hg, hl]
@@ -68,8 +68,8 @@ theorem errors_le (Q : Nat) :
 /-- **leanPCS is zero knowledge in the random-permutation model**, for the simulator
 `zkSimulator`, from the steps: the transfer at the distinguisher, the masked layouts' steps at its
 environment (`envOf`). -/
-theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : Masked.RomCloseLazy)
-    (hwords : Masked.LazyCloseFake) (hrefuse : Masked.RefuseClose) (hideal : IdealEq) :
+theorem zeroKnowledge_of_steps (hreal : RealCloseRom) (hlazy : Masked.RomCloseLazy leanPcsLayout)
+    (hwords : Masked.LazyCloseFake leanPcsLayout) (hrefuse : Masked.RefuseClose leanPcsLayout) (hideal : IdealEq) :
     ZeroKnowledge zkSimulator := by
   intro distinguisher Q hD
   have hE := envOf_callsAtMost hD

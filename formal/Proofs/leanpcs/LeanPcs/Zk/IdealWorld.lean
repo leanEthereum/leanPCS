@@ -41,7 +41,6 @@ open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open Masked (ZkLayout leanPcsLayout envOf)
 
-attribute [local instance] leanPcsLayout
 
 /-- **The simulator's state**: the indifferentiability simulator's state, the cache of the two
 random oracles, and the commitment made, with the number of variables of its data. -/
@@ -65,7 +64,7 @@ noncomputable def SimWorld.run {α : Type} (world : SimWorld) (x : OracleComp LS
 commitment to zero data, or the commitment that stands for none. -/
 noncomputable def simCommit (n logInvRate : Nat) : OracleComp LSpec (LazyCommitted n) := do
   let masks ← Masked.lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (n + 2))))
-  let made ← Masked.lazyCommit Masked.lazyOps (Masked.fakePick n) logInvRate masks
+  let made ← Masked.lazyCommit Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate masks
   pure (made.getD (LazyCommitted.none n))
 
 /-- **The simulator's opening** from the commitment it made: the Merkle-lazy opening on the
@@ -76,7 +75,7 @@ noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n log
   match made with
   | some ⟨n', committed⟩ =>
     if h : n' = n then
-      Prod.fst <$> Masked.lazyProve Masked.lazyOps (Masked.fakePick n) logInvRate (h ▸ committed) p value
+      Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate (h ▸ committed) p value
     else pure none
   | none => pure none
 
@@ -98,7 +97,7 @@ commitment is made: they output `true` with the same probability. -/
 def IdealEq : Prop :=
   ∀ distinguisher : ZeroKnowledgeDistinguisher,
     ENNReal.ofReal (Rpm.Pr (idealWorld zkSimulator distinguisher) (· = true)) =
-      Pr{let b ← Masked.lazyWorld true (fun n _ ↦ Masked.fakePick n) (envOf distinguisher)}[b = true]
+      Pr{let b ← Masked.lazyWorld true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)}[b = true]
 
 /-! ## The game's computations on the simulator's states -/
 
@@ -217,24 +216,24 @@ theorem idealWorld_toProbComp (distinguisher : ZeroKnowledgeDistinguisher) :
 noncomputable def gameTail (choice : ZeroKnowledgeChoice) (committed : LazyCommitted choice.n) :
     OracleComp LSpec Bool := do
   let pd ← Masked.lazyOps.lift (choice.choosePoint committed.commitment)
-  let proof ← Prod.fst <$> Masked.lazyProve Masked.lazyOps (Masked.fakePick choice.n) choice.logInvRate committed pd.1
+  let proof ← Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n) choice.logInvRate committed pd.1
     (multilinearEval (choice.data.toList.map ofK) pd.1.toList)
   Masked.lazyOps.lift (pd.2 proof)
 
 /-- **The Merkle-lazy game on the simulator's table that goes on when no commitment is made**,
 by the simulator's commitment. -/
 theorem lazyGame_fake (distinguisher : ZeroKnowledgeDistinguisher) :
-    Masked.lazyGame true (fun n _ ↦ Masked.fakePick n) (envOf distinguisher) =
+    Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) =
       (do
         let choice ← Masked.lazyOps.lift distinguisher
         if ZkValid choice.n choice.logInvRate then
           let committed ← simCommit choice.n choice.logInvRate
           gameTail choice committed
         else pure false) := by
-  have hvalid_iff : ∀ n logInvRate, ZkLayout.Valid n logInvRate ↔ ZkValid n logInvRate :=
+  have hvalid_iff : ∀ n logInvRate, leanPcsLayout.Valid n logInvRate ↔ ZkValid n logInvRate :=
     fun _ _ ↦ Iff.rfl
-  have hvalue : ∀ {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (p : Vector E n),
-      ZkLayout.value data p = multilinearEval (data.toList.map ofK) p.toList := fun _ _ ↦ rfl
+  have hvalue : ∀ {n : Nat} (data : Vector K (leanPcsLayout.dataLen n)) (p : Vector E n),
+      leanPcsLayout.value data p = multilinearEval (data.toList.map ofK) p.toList := fun _ _ ↦ rfl
   simp only [Masked.lazyGame, Masked.lazyWorldWith, envOf, Masked.lazyOps_env, Masked.embedE_map,
     Masked.embedE_liftE, bind_map_left, hvalid_iff, hvalue]
   refine bind_congr fun choice ↦ ?_
@@ -254,7 +253,7 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
       (proveStep choice.n choice.logInvRate p value).run
           (w.withCommitted (some ⟨choice.n, committed⟩)) =
         (fun r ↦ (r.1, r.2.withCommitted (some ⟨choice.n, committed⟩))) <$>
-          w.run (Prod.fst <$> Masked.lazyProve Masked.lazyOps (Masked.fakePick choice.n) choice.logInvRate committed p
+          w.run (Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n) choice.logInvRate committed p
             value) := fun p value w ↦ by
     show (w.withCommitted _).run (simProve (some ⟨choice.n, committed⟩) choice.n choice.logInvRate
       p value) = _
@@ -271,7 +270,7 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
 /-- **The ideal world on the simulator's states gives the game's bit**, from every state. -/
 theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : SimWorld) :
     Prod.fst <$> (idealSteps distinguisher).run world =
-      Prod.fst <$> world.run (Masked.lazyGame true (fun n _ ↦ Masked.fakePick n) (envOf distinguisher)) := by
+      Prod.fst <$> world.run (Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
   rw [lazyGame_fake, idealSteps, StateT.run_bind, SimWorld.run_bind, map_bind, map_bind]
   refine bind_congr fun r ↦ ?_
   by_cases hvalid : ZkValid r.1.n r.1.logInvRate
@@ -287,7 +286,7 @@ theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : Sim
 theorem ideal_eq : IdealEq := by
   intro distinguisher
   have h : (idealWorld zkSimulator distinguisher).toProbComp =
-      Masked.lazyWorld true (fun n _ ↦ Masked.fakePick n) (envOf distinguisher) := by
+      Masked.lazyWorld true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher) := by
     rw [idealWorld_toProbComp, idealSteps_run, Masked.lazyWorld, runRom, SimWorld.run]
     simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
     rfl

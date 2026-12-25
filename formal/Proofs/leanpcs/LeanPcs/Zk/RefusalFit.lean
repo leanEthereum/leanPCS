@@ -20,7 +20,7 @@ namespace LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
 
-attribute [local instance] leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare
+attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
 by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/
@@ -82,7 +82,7 @@ set_option exponentiation.threshold 1100 in
 /-- **The Merkle-lazy step's error in leanPCS's layout**: the leaves' bad histories, the calls of
 `H` that meet a hidden leaf, and two equal leaves. -/
 theorem lazyError_eq (Q : Nat) :
-    lazyError Q = leafBadTrue Q + ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 + m2Error := by
+    lazyError leanPcsLayout Q = leafBadTrue Q + ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 + m2Error := by
   show 69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 ^ 36 / 2 ^ 192 +
       (((Q : ℚ) + 2 ^ 34) / 2 ^ 191 + ((Q : ℚ) + 2 ^ 36) / 2 ^ 309 + 1 / 2 ^ 200) +
       ((Q : ℚ) + 2 ^ 82) / 2 ^ 1000 + m2Error = _

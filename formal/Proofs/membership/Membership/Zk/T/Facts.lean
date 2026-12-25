@@ -201,7 +201,7 @@ theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0
   obtain ⟨masks, hcells⟩ := exists_masks_cells S A hS hA
   have hP : tableEval (tTab (n := 20 + 1 + 5) data masks) (tPointFn c₁T c₂T (qOf p)) = 0 := by
     rw [← multilinearEval_toList, ← tPt_toList]
-    exact (t_layoutEval data masks p).trans hdata
+    exact (t_layoutEval data masks p).trans (by simpa only [tZkLayout] using hdata)
   have hv := hview (tTab data masks) (hcells data) hP
   rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_⟩

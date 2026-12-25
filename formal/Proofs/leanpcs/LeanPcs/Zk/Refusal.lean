@@ -32,18 +32,18 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-attribute [local instance] leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare
+attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-- The probability that the Merkle-lazy world on the honest table, in leanPCS's layout, says
 `true` to a distinguisher. -/
 noncomputable def lazyTrue (distinguisher : ZeroKnowledgeDistinguisher) : ℝ≥0∞ :=
-  Pr{let b ← lazyWorld false realPick (envOf distinguisher)}[b = true]
+  Pr{let b ← lazyWorld false (realPick leanPcsLayout) (envOf distinguisher)}[b = true]
 
 /-! ## Leaving the real world -/
 
 /-- **The error of leaving the real world** for the Merkle-lazy world on the honest table: the
 transfer's `(Q + 2^82)² / 2^508`, then the Merkle-lazy step's `lazyError Q`. -/
-noncomputable def leaveError (Q : ℕ) : ℚ := ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508 + lazyError Q
+noncomputable def leaveError (Q : ℕ) : ℚ := ((Q : ℚ) + 2 ^ 82) ^ 2 / 2 ^ 508 + lazyError leanPcsLayout Q
 
 /-- **The Merkle-lazy world says `true` at most `leaveError Q` more often than the real world.** -/
 theorem lazyLeReal : Complete.LazyLeReal lazyTrue leaveError := by
@@ -54,12 +54,12 @@ theorem lazyLeReal : Complete.LazyLeReal lazyTrue leaveError := by
   rw [← romWorld_eq_romWorldE] at h2
   have ht : (0 : ℝ) ≤ ((((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 : Rat) : ℝ) :=
     Rat.cast_nonneg.mpr (div_nonneg (sq_nonneg _) (pow_nonneg (by norm_num) _))
-  have hl : (0 : ℝ) ≤ ((lazyError Q : Rat) : ℝ) := Rat.cast_nonneg.mpr (lazyError_nonneg Q)
+  have hl : (0 : ℝ) ≤ ((lazyError leanPcsLayout Q : Rat) : ℝ) := Rat.cast_nonneg.mpr (lazyError_nonneg Q)
   calc lazyTrue distinguisher
-      ≤ Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q) := h2
+      ≤ Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError leanPcsLayout Q) := h2
     _ ≤ ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
           ENNReal.ofReal ((((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 : Rat) : ℝ) +
-          ENNReal.ofReal (lazyError Q) := by gcongr
+          ENNReal.ofReal (lazyError leanPcsLayout Q) := by gcongr
     _ = ENNReal.ofReal (Rpm.Pr (Rpm.run (realWorld distinguisher)) (· = true)) +
           ENNReal.ofReal (leaveError Q) := by
         rw [add_assoc, ← ENNReal.ofReal_add ht hl, leaveError, Rat.cast_add]
@@ -109,7 +109,7 @@ theorem refusal_counts (adversary : ZkCompletenessAdversary) (s : RomSim × RomC
       (⟨(Complete.refusalChoice ch).n, (Complete.refusalChoice ch).logInvRate,
         (Complete.refusalChoice ch).data, fun commitment ↦
         (fun pd ↦ (pd.1, fun proof ↦ liftE (pd.2 proof))) <$>
-          liftE ((Complete.refusalChoice ch).choosePoint commitment)⟩ : EnvChoice)) <$>
+          liftE ((Complete.refusalChoice ch).choosePoint commitment)⟩ : EnvChoice leanPcsLayout)) <$>
       lazyOps.lift adversary) s.1 s.2) := by
     have h := mem_support_inRom_run hc
     simp only [lazyOps_env, envOf, Complete.refusalDistinguisher, embedE_map, embedE_liftE,
@@ -137,7 +137,7 @@ theorem lazyRefusalRare : Complete.LazyRefusalRare lazyTrue refusalErrorZk := by
   intro adversary Q hA
   have h := lazyFalse_le (fun _ ↦ trivial)
     (envOf_callsAtMost (Complete.refusalDistinguisher_calls hA)) (refusal_counts adversary _)
-  have h1 : Pr{let b ← lazyWorld false realPick (envOf (Complete.refusalDistinguisher adversary))}[
+  have h1 : Pr{let b ← lazyWorld false (realPick leanPcsLayout) (envOf (Complete.refusalDistinguisher adversary))}[
       b = false] = 1 - lazyTrue (Complete.refusalDistinguisher adversary) := by
     unfold lazyTrue
     rw [← prEvent_not_eq_one_sub]
