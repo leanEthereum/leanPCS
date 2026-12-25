@@ -63,7 +63,7 @@ namespace LeanPcs.Protocol.Compile.Rom
 
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
 open LeanPcs.Protocol.Rom OracleComp OracleSpec
-open LeanPcs.WhirProver (Tree buildTreeWithHash searchM findNonceBelow)
+open LeanPcs.WhirProver (nonceOf searchM findNonceBelow)
 open scoped ENNReal
 
 @[expose] public section

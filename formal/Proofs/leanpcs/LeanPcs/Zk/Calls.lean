@@ -30,7 +30,7 @@ namespace LeanPcs.Zk.Calls
 
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open LeanPcs.WhirProver (Script Tree findNonceBelow grindTries)
+open LeanPcs.WhirProver (Script findNonceBelow grindTries)
 open OracleComp OracleSpec
 
 /-- The blocks of the padded message of `len` bytes. -/

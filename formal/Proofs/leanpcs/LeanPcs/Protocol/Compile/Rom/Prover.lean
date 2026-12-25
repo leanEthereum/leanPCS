@@ -1,9 +1,7 @@
 /-
   LeanPcs.Protocol.Compile.Rom.Prover
 
-  The honest prover of a compiled verifier program with the hash in any monad: the prover of
-  `LeanPcs.Protocol.Compile.Prover` written so that it runs against the random oracle, with its
-  `Id` instance the pure prover, its commutation with simulation, and its query bound.
+  The honest prover's proof-of-work search: its `Id` instance, and its queries to the permutation.
 -/
 
 module
@@ -16,45 +14,29 @@ import LeanPcs.ToMathlib.List
 import LeanPcs.Common.MonadMorphism
 
 /-!
-# The honest prover against the random oracles
+# The proof-of-work search against the random oracles
 
-`proveM H F P S seed fuel` is the honest prover `prove` (`LeanPcs.Protocol.Compile.Prover`) with
-the hash `H : Bytes → m Digest256` and the permutation `F : KState → m KState` in any monad `m`, as
-the verifier `run` is. Its `Id` instance is `prove` (`proveM_id`); at `H = callKeccak256` and
-`F = callKeccakF1600` it is an oracle computation, the honest prover of the random-oracle model.
+The search (`LeanPcs.WhirProver.searchM`, `Spec/Prover/Run.lean`) tries the nonces `0, 1, …, fuel - 1` in
+order, each absorbed into the sponge with tag `4` and permuted, the permutation's fourth lane checked
+(`absorbNonce`).
 
-It is written with the statement's pieces (`Spec/Prover/Run.lean`), so that it makes the
-moves of the statement's runner `LeanPcs.WhirProver.runFrom` (`Spec/Prover/Run.lean`):
-
-* a commitment builds its Merkle tree once, every level stored (`LeanPcs.WhirProver.buildTreeM`), and
-  the trees committed so far are carried along, each with the rows the proof carries of it; an
-  opening reads the stored tree (`LeanPcs.WhirProver.Tree.openingBytes`) and queries nothing;
-* the proof-of-work search tries the nonces `0, 1, …, fuel - 1` in order, each absorbed into the
-  sponge with tag `4` and permuted, the permutation's fourth lane checked (`absorbNonce`,
-  `LeanPcs.WhirProver.searchM`).
-
-* `simulateQ_proveM`: interpreting the queries of `proveM callKeccak256 callKeccakF1600` by any implementation is
-  running `proveM` with that implementation as the hash and the permutation.
-* `simulateQ_id_of_look`: a computation whose run against a log's answers returns `r` returns
-  `r` against every hash function and permutation that agree with the log.
-* `isTotalQueryBound_proveM`: a program of cost `n` at height `h` (`VerifierProgram.CostLE`, in
-  quarters) makes the prover query the oracles at most `n · (2^(h + 1) + 2 · fuel + 2)` times, after
-  the seed.
+* `searchM_id`, `findNonceBelow_id`: over `Id`, it is the first nonce that passes (`findNonce`);
+* `isTotalQueryBound_absorb_le`, `isTotalQueryBound_squeeze_le`, `isTotalQueryBound_absorbNonce_le`,
+  `isTotalQueryBound_searchM`, `isTotalQueryBound_findNonceBelow`: against the oracles, an absorption
+  and a squeeze query the permutation at most once, a nonce at most twice, a search of `fuel` nonces at
+  most `2 · fuel` times.
 -/
 
 namespace LeanPcs.Protocol.Compile
 
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
-open LeanPcs.WhirProver (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash
-  searchM findNonceBelow)
+open LeanPcs.WhirProver (nonceOf searchM findNonceBelow)
 open OracleComp OracleSpec
 
 @[expose] public section
 
-/-! ## The prover with the hash in any monad -/
-
-/-! ## The `Id` instance is the pure prover -/
+/-! ## Over `Id` -/
 
 section Pure
 
@@ -78,11 +60,7 @@ theorem findNonceBelow_id (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
 
 end Pure
 
-/-! ## Simulation commutes with the prover -/
-
-/-! ## From a log's answers to a hash function and a permutation -/
-
-/-! ## The prover's queries -/
+/-! ## The queries -/
 
 section Queries
 

@@ -38,7 +38,7 @@ namespace LeanPcs.RpmVcv
 
 open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.WhirProver (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceBelow)
+open LeanPcs.WhirProver (searchM findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The rules at the verifier's calls -/

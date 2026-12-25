@@ -10,6 +10,7 @@ module
 public import LeanPcs.Protocol.OpenPruned
 public import LeanPcs.Protocol.Compile.Prog
 public import Spec.Schemes.LeanPcsProver
+public import LeanPcs.WithHash
 import LeanPcs.Facts.Lanes
 import LeanPcs.Protocol.KeccakHash
 import LeanPcs.ToMathlib.List
@@ -19,12 +20,12 @@ import Mathlib.Tactic.NormNum
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree is the verifier's (`Spec/Verifier/Transcript.lean`) with SHAKE256-320 digests. The proofs of
-`LeanPcs.Protocol.OpenPruned` are redone for it over a labelling `node level index` of the tree's
-nodes, consistent along the paths of the positions opened, which the levels of `buildTreeM` are
-(`levelsM_node`):
+leanPCS's Merkle tree of SHAKE256-320 digests (`Spec/Schemes/LeanPcsVerifier.lean`), read back over a
+labelling `node level index` of the tree's nodes, consistent along the paths of the positions opened,
+which the levels of `buildTreeM` are (`levelsM_node`):
 
-* `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes;
+* `pairUp_pruned`: one level's siblings are read back, pairing the level's nodes, so a level's
+  parents are in ascending positions (`parentsOf_pairwise`);
 * `climbLevels_pruned`: the levels' siblings are read back, the climb reaching the labelling's
   nodes at the top;
 * `openWith_pruned`: `openWith` accepts the pruned opening of a labelling and returns its leaves;
@@ -41,7 +42,7 @@ open LeanPcs.WhirProver (sibling)
 open LeanPcs.Protocol.KeccakHash (littleEndianLane wordBytes wordBytes_length
   littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
 open LeanPcs.Protocol.Compile (RowShaped Word Bytes distinctPositions parentsOf leafRows readLeaves
-  readLeaves_pruned find?_of_pairwise sibling_even sibling_odd mem_parentsOf parentsOf_pairwise
+  readLeaves_pruned find?_of_pairwise sibling_even sibling_odd mem_parentsOf
   distinctPositions_pairwise mem_distinctPositions takeBytesBack_append)
 
 /-! ## Bytes read back -/
@@ -255,6 +256,19 @@ termination_by is => is.length
 section Climb
 
 variable {π : KeccakState → Id KeccakState}
+
+private theorem map_fst_map {β : Type} (f : ℕ → β) : ∀ l : List ℕ,
+    (l.map fun i ↦ (i, f i)).map (·.1) = l
+  | [] => rfl
+  | a :: l => by rw [List.map_cons, List.map_cons, map_fst_map f l]
+
+/-- A level's parents are in ascending positions. -/
+theorem parentsOf_pairwise {is : List ℕ} (hasc : is.Pairwise (· < ·)) :
+    (parentsOf is).Pairwise (· < ·) := by
+  have h := Protocol.Compile.Merkle.pairUp_paired _ _ (by rwa [map_fst_map])
+    ((pairUp_eq _ _).symm.trans (pairUp_pruned (fun _ ↦ default) is [] hasc))
+  have := h.ascending
+  rwa [map_fst_map] at this
 
 private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
   | [] => rfl

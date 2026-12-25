@@ -28,7 +28,7 @@ open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Kecc
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
 open LeanPcs.Protocol.Rom
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
-open LeanPcs.WhirProver (Script findNonceBelow grindTries)
+open LeanPcs.WhirProver (Script nonceOf findNonceBelow grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 

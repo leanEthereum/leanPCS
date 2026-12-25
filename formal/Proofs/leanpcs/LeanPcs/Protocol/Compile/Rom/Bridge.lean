@@ -39,7 +39,7 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-export LeanPcs (KeccakCalls callKeccak256 callKeccakF1600 HashCalls callPermutationHash)
+export LeanPcs (KeccakCalls callKeccak256 callKeccakF1600 HashCalls callPermutation)
 
 variable {dw : ℕ} {kit : HashKit dw}
 
@@ -60,8 +60,8 @@ def _root_.LeanPcs.Protocol.Compile.HashKit.implHash (kit : HashKit dw) : Bytes 
   fun x ↦ impl (.inl (x ++ kit.tag))
 
 theorem simulateQ_callPermutation (s : KeccakState) :
-    simulateQ impl (callPermutationHash s) = implF impl s := by
-  simp [callPermutationHash, implF]
+    simulateQ impl (callPermutation s) = implF impl s := by
+  simp [callPermutation, implF]
 
 end Commute
 
