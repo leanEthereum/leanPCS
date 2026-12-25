@@ -108,6 +108,13 @@ theorem preW_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
 theorem stopB_ne {d : Spec.Recursion.Deployment} {b : B0} {s s' : Stop} (h : s ≠ s') : ¬ (stopB d b s).stop = some s' :=
   fun e ↦ h (Option.some.inj e)
 
+/-- The staged steps that stop at another stop than the game's (`stopB_ne`), then the result: the game's stop never
+happens (`alwaysE_bind`, `alwaysE_someOr'`). -/
+local macro "other_stops" : tactic =>
+  `(tactic| repeat' first
+    | exact alwaysE_pure _ _
+    | refine alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ ?_)
+
 /-! ## `W`'s opening -/
 
 section W
@@ -154,11 +161,7 @@ theorem expN_eq_W (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
 theorem alwaysE_midW (x : B1) (c : LeanPcs.Commitment) :
     AlwaysE (midW d x c) fun z ↦ ¬ z.stop = some .wProve := by
   unfold midW
-  exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+  other_stops
 
 theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d x.1).circuit.witnessShape.n)
     (o : Bytes) : Always (restW d x c p o).run fun r ↦ ¬ (mergeE r).stop = some .wProve := by
@@ -270,17 +273,13 @@ theorem expN_eq_S (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
 theorem alwaysE_preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (preS d program adversary) fun z ↦ ¬ z.stop = some .sProve := by
   unfold preS
-  exact alwaysE_bind (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+  refine alwaysE_bind (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) fun _ ↦ ?_
+  other_stops
 
 theorem alwaysE_midS (y : SPre d) (c : LeanPcs.Commitment) :
     AlwaysE (midS d y c) fun z ↦ ¬ z.stop = some .sProve := by
   unfold midS
-  exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+  other_stops
 
 theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instOf d y.1).circuit.setupShape.n)
     (o : Bytes) : Always (restS d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .sProve := by
@@ -405,9 +404,8 @@ theorem expN_eq_Q (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.C
 theorem alwaysE_preQ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice) :
     AlwaysE (preQ d program adversary) fun z ↦ ¬ z.stop = some .qProve := by
   unfold preQ
-  exact alwaysE_bind (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+  refine alwaysE_bind (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) fun _ ↦ ?_
+  other_stops
 
 /-- What the run holds before `Q`'s commitment: a claim of π2's form, nothing pending on the channel. -/
 def PreQ (y : QPre d) : Prop := PreOk y.1 ∧ ChanOk 0 y.2.2.2
@@ -426,11 +424,7 @@ theorem alwaysOk_preQ {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (
 theorem alwaysE_midQ (y : QPre d) (c : LeanPcs.Commitment) :
     AlwaysE (midQ d y c) fun z ↦ ¬ z.stop = some .qProve := by
   unfold midQ
-  exact alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦
-    alwaysE_bind (alwaysE_someOr' _ (stopB_ne (by decide))) fun _ ↦ alwaysE_pure _ _
+  other_stops
 
 theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n)
     (o : Bytes) : Always (restQ d y c p o).run fun r ↦ ¬ (mergeE r).stop = some .qProve := by
