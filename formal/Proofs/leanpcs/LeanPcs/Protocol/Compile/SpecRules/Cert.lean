@@ -12,14 +12,13 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
 /-!
 # From a specification to a doom certificate
 
-A specification `S : Spec P (fun _ ↦ False) (fun b _ ↦ b = false) εmax L 0` of a whole verifier
-program `P : VerifierProgram Bool` (no follower; the postcondition is rejection; the precondition is
-discharged at the start by hand) is a doom certificate `S.toCert` with doom `S.D []` and the
-escape bound of the group at `h` the potential `S.V [] h` (where `h` is a reachable boundary in
-doom, `0` elsewhere). The certificate's escape bounds, discounted by the proof of work before
-each group, are at most `εmax` (`Spec.toCert_bound`), given the start group's bound.
-`Spec.toCertOfLead` takes instead a specification from the empty history with lead at most
-`εmax`.
+A specification `S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G h) εmax L 0` of a whole
+verifier program `P : VerifierProgram Bool` (no follower; the postcondition is rejection or `G`;
+the precondition is discharged at the start by hand) is a doom certificate `S.toCertG` with doom
+`S.D []` and the escape bound of the group at `h` the potential `S.V [] h` (where `h` is a
+reachable boundary in doom, `0` elsewhere; `certε`). The certificate's escape bounds, discounted
+by the proof of work before each group, are at most `εmax` (`Spec.toCertG_bound`), given the
+start group's bound.
 
 The core is `Spec.esc_le`: from a reachable history, the probability that the group escapes doom
 is at most the potential, because the potential is a supermartingale over the challenges, does

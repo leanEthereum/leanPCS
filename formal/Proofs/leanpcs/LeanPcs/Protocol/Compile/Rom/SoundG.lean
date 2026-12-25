@@ -171,10 +171,9 @@ private theorem potProg_logProgStepAt {X : Type} {P : VerifierProgram Bool} {G :
     rw [avg_add_const, add_right_comm]
     exact add_le_add (step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)) le_rfl
 
-/-- **The random-oracle theorem, general form, with the programmed entries counted.** As
-the module's, for `εmax < 1`: the probability
- that the verifier `V` accepts while `bad` holds,
-plus `εmax` times the expected number of programmed entries of the final log, is at most
+/-- **The random-oracle theorem, general form, with the programmed entries counted.** For
+`εmax < 1`: the probability that the verifier `V` accepts while `bad` holds, plus `εmax` times the
+expected number of programmed entries of the final log, is at most
 `(QA + QV) · εmax + failBound σ (QA + QV)`. A programmed answer is not drawn, so its query's share
 `εmax` of the bound is not spent by the engine: it is left to a cost of that query counted
 elsewhere. -/

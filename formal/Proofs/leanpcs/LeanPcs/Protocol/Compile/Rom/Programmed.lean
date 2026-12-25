@@ -27,7 +27,6 @@ experiment the random-oracle theorem of the compiled verifier is proved for, at 
 * `loggedROProg_run`: one query, by cases on the log and on `progAnswer`.
 * `ProgLog S O ℓ`: every programmed entry of `ℓ` holds `O`'s answer; every log the experiment
   reaches does (`progLog_of_mem_support`).
-* `loggedROProg_false`: programming nothing is `loggedRO`.
 -/
 
 namespace LeanPcs.Protocol
