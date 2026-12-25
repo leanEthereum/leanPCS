@@ -34,20 +34,20 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 /-- **A chain of the transcript**: the label's answer, then each message's, each message starting with the state
 its predecessor's answer leaves. -/
 def ChainIn (T : LeanPcs.PermutationTranscript) (lab : Spec.Bytes) (msgs : List (Spec.Bytes × RateAns)) : Prop :=
-  ∃ a₀, rateAnswersOf T (lab ++ [keccakTag]) = some a₀ ∧
-    ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [keccakTag]) = some msgs[k].2 ∧
-      msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2
+  ∃ a₀, rateAnswersOf T (lab ++ [shakeTag]) = some a₀ ∧
+    ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [shakeTag]) = some msgs[k].2 ∧
+      msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2
 
 /-- **The words read under round `k`'s commitment** from `log`: leanPCS's extractor's, none without a commitment. -/
 def WordsAt (log : Rpm.Log) (k : ℕ) (x : Spec.Bytes) (w : Option Words) : Prop :=
-  match S.commit k (x.drop 32) with
+  match S.commit k (x.drop Spec.Pi1.stateBytes) with
   | none => w = none
   | some (sh, cm) => ∃ W, LeanPcs.pcsExtractor sh cm log = some W ∧ w = some ⟨sh.n, W⟩
 
 /-- A message starting with a state starts with it with its suffix byte. -/
-theorem take_append_tag {x : Spec.Bytes} {a : RateAns} (h : x.take 32 = stateOfA a) :
-    (x ++ [keccakTag]).take 32 = stateOfA a := by
-  have hl : (x.take 32).length = 32 := by
+theorem take_append_tag {x : Spec.Bytes} {a : RateAns} (h : x.take Spec.Pi1.stateBytes = stateOfA a) :
+    (x ++ [shakeTag]).take Spec.Pi1.stateBytes = stateOfA a := by
+  have hl : (x.take Spec.Pi1.stateBytes).length = Spec.Pi1.stateBytes := by
     rw [h, stateOfA, List.length_take, length_rateOf]
     rfl
   rw [List.take_append_of_le_length (by rw [List.length_take] at hl; omega), h]
@@ -55,7 +55,8 @@ theorem take_append_tag {x : Spec.Bytes} {a : RateAns} (h : x.take 32 = stateOfA
 /-! ## The opened transcript -/
 
 theorem opened_getElem? (ws : List (Option Words)) (msgs : List (Spec.Bytes × RateAns)) (k : ℕ) :
-    (S.opened ws msgs)[k]? = msgs[k]?.map fun p ↦ ((ws.getD k none, S.values k (p.1.drop 32)), S.chals k p.2) := by
+    (S.opened ws msgs)[k]? = msgs[k]?.map fun p ↦
+      ((ws.getD k none, S.values k (p.1.drop Spec.Pi1.stateBytes)), S.chals k p.2) := by
   simp only [ChainSpec.opened, List.getElem?_map, List.getElem?_zipIdx, Option.map_map, Nat.zero_add]
   rfl
 
@@ -88,11 +89,12 @@ include hf
 
 /-- **The walk from a chain message finds the chain before it**, at a step after the births of the label and the
 messages before it. -/
-theorem walk_eq {lab : Spec.Bytes} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [keccakTag]) a₀ kl)
+theorem walk_eq {lab : Spec.Bytes} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [shakeTag]) a₀ kl)
     {msgs : List (Spec.Bytes × RateAns)}
-    (hs : ∀ k (hk : k < msgs.length), msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
+    (hs : ∀ k (hk : k < msgs.length),
+      msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
     (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i (h : i < msgs.length),
-        Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 (kb i h))
+        Born T (msgs[i].1 ++ [shakeTag]) msgs[i].2 (kb i h))
     {K : ℕ} (hlK : kl < K) :
     ∀ i (hi : i < msgs.length), (∀ i' (h' : i' < i), kb i' (by omega) < K) →
       walk (rateEvals (T.take K)) i msgs[i].1 = some (lab, msgs.take i)
@@ -117,10 +119,10 @@ end Off
 /-- **A chain's answers are born in order**: off the bad answers, the label's answer before every message's, and each
 message's after every earlier one's (each message starts with the state its predecessor's answer leaves). -/
 theorem born_ordered {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Spec.Bytes}
-    {msgs : List (Spec.Bytes × RateAns)} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [keccakTag]) a₀ kl)
-    (hch : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [keccakTag]) = some msgs[k].2 ∧
-      msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
-    (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i h, Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 (kb i h)) :
+    {msgs : List (Spec.Bytes × RateAns)} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [shakeTag]) a₀ kl)
+    (hch : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [shakeTag]) = some msgs[k].2 ∧
+      msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
+    (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i h, Born T (msgs[i].1 ++ [shakeTag]) msgs[i].2 (kb i h)) :
     ∀ i (h : i < msgs.length), kl < kb i h ∧ ∀ i' (h' : i' < i), kb i' (by omega) < kb i h := by
   intro i
   induction i with
@@ -164,7 +166,7 @@ theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (a
     rw [← opened_take, he, hj, List.take_left]
   -- the births, in order
   obtain ⟨kl, hl⟩ := born_of_answer ha₀
-  have hB : ∀ i (h : i < msgs.length), ∃ k, Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 k :=
+  have hB : ∀ i (h : i < msgs.length), ∃ k, Born T (msgs[i].1 ++ [shakeTag]) msgs[i].2 k :=
     fun i h ↦ born_of_answer (hch i h).1
   choose kb hkb using hB
   have hord := born_ordered S R hf hl hch kb hkb
@@ -176,7 +178,7 @@ theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (a
     (List.range (j + 1)).map fun i ↦ ws.getD i none, ?_, ?_, ?_⟩
   · rw [List.dropLast_concat]
     exact walk_eq S R hf hl (fun k hk ↦ (hch k hk).2) kb hkb (hord j hjl).1 j hjl fun i' h' ↦ (hord j hjl).2 i' h'
-  · have hxs : (msgs.take j).map Prod.fst ++ [(msgs[j].1 ++ [keccakTag]).dropLast] =
+  · have hxs : (msgs.take j).map Prod.fst ++ [(msgs[j].1 ++ [shakeTag]).dropLast] =
         (msgs.take (j + 1)).map Prod.fst := by
       rw [List.dropLast_concat, List.take_add_one, List.getElem?_eq_getElem hjl, Option.toList_some, List.map_append]
       rfl

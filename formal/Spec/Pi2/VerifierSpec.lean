@@ -21,7 +21,7 @@ namespace Spec.Pi2
 
 open Spec.Field
 
-/-- **The fold**: the row's cells at `t` from the fold values (D8t, π2v10) or by the one-round block fold, for
+/-- **The fold**: the row's cells at `t` from the fold values (D8t, π2v11) or by the one-round block fold, for
 circuits whose products lie in one half of the row (S32) (`Fold`). -/
 inductive Fold where
   | values

@@ -142,7 +142,7 @@ def afterDraw (c : KeccakChannel) (s : Bytes) : KeccakChannel := { c with absorb
 /-- `sample` hashes the absorbed bytes and returns the digest's challenge. -/
 theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sample (S := E) (M := ChannelM m)) π c =
-      (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> Spec.keccak256With π c.absorbing := by
+      (fun s ↦ (.ok (challengeOf s), afterDraw c s)) <$> chainStateWith π c.absorbing := by
   show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWith π) >>= fun p ↦
     match p with | (x, c) => set c >>= fun _ ↦ pure x) π c = _
   simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,
@@ -152,8 +152,8 @@ theorem runC_sample (π : KeccakState → m KeccakState) (c : KeccakChannel) :
 /-- `sampleWide` reads `count` challenges off the hash's rate. -/
 theorem runC_sampleWide (count : Nat) (π : KeccakState → m KeccakState) (c : KeccakChannel) :
     runC (Channel.sampleWide (S := E) (M := ChannelM m) count) π c =
-      (fun out ↦ (.ok ((List.range count).map (challengeAt out)), afterDraw c (out.take 32))) <$>
-        keccak256RateWith π c.absorbing := by
+      (fun out ↦ (.ok ((List.range count).map (challengeAt out)), afterDraw c (out.take stateBytes))) <$>
+        chainRateWith π c.absorbing := by
   show runC (get >>= fun c ↦ read >>= fun π ↦ monadLift (c.sampleWideWith π count) >>= fun p ↦
     match p with | (x, c) => set c >>= fun _ ↦ pure x) π c = _
   simp only [runC_bind, runC_get, runC_readπ, runC_lift, runC_set, pure_bind, bind_assoc, map_eq_bind_pure_comp,

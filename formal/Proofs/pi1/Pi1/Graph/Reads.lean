@@ -10,9 +10,9 @@ import PcsUse.Frame
 
 The stream's scalars and integers (a node at the cursor, its bytes the verifier's while they are in the stream; past
 its end the verifier stops and the recorder's cursor is past the end too), and the challenges: the transcript's step is
-a hash node of the state node and the bytes read since the last challenge, whose rate is Keccak-256's last state; a
-challenge is the rate's bytes `8..32` (`challengeOf` of the digest, the rate's first 32 bytes), a wide
-draw's `k`-th its bytes `8 + 24k ..`.
+a hash node of the state node and the bytes read since the last challenge, whose rate is SHAKE256's last state; a
+challenge is the rate's bytes `16..40` (`challengeOf` of the state, the rate's first 40 bytes), a wide
+draw's `k`-th its bytes `16 + 24k ..`.
 -/
 
 @[expose] public section
@@ -23,12 +23,11 @@ open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
 
 variable {env : Env} {w : Val}
 
-/-! ## Keccak-256: the digest is the rate's first 32 bytes -/
+/-! ## The chain: the state is the rate's first 40 bytes -/
 
-/-- `keccak256With` is the first 32 bytes of `keccak256RateWith`. -/
-theorem keccak256With_eq (π : KeccakState → Id KeccakState) (d : Bytes) :
-    Spec.keccak256With π d = (keccak256RateWith π d).take 32 :=
-  (Bytes.rateBytes_take _).symm
+/-- `chainStateWith` is the first 40 bytes of `chainRateWith`. -/
+theorem chainStateWith_eq (π : KeccakState → Id KeccakState) (d : Bytes) :
+    chainStateWith π d = (chainRateWith π d).take stateBytes := rfl
 
 /-! ## The stream's bytes -/
 
@@ -150,7 +149,7 @@ Keccak-256's rate on what the verifier's channel absorbs; the state is the hash,
 theorem step_spec {r : Recorder} (hg : Good r) :
     ∃ h r1, runR Record.step r = (.ok h, { r1 with state := h, absorbed := r.cursor }) ∧ Good r1 ∧ Le r r1 ∧
       Fixed r r1 ∧ h < r1.nodes.size ∧
-      valueAt env r1 h = .rate (keccak256RateWith env.π (chanOf env r).absorbing) := by
+      valueAt env r1 h = .rate (chainRateWith env.π (chanOf env r).absorbing) := by
   obtain ⟨h, r1, hrun, hn, hg1, hle, hfix, -, hv⟩ :=
     node_spec (env := env) (n := .hash r.state r.absorbed r.cursor) hg
       ⟨fun a ha ↦ by simp only [nodeArgs, List.mem_singleton] at ha; rw [ha]; exact hg.state, by simp⟩
@@ -180,9 +179,9 @@ theorem good_step {r1 : Recorder} (hg : Good r1) {h : Nat} (hh : h < r1.nodes.si
 
 /-- After the step the recorder stands for the verifier's channel after its challenge. -/
 theorem chanOf_step {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fixed r r1) {h : Nat}
-    (hv : valueAt env r1 h = .rate (keccak256RateWith env.π (chanOf env r).absorbing)) :
+    (hv : valueAt env r1 h = .rate (chainRateWith env.π (chanOf env r).absorbing)) :
     chanOf env { r1 with state := h, absorbed := r.cursor } =
-      afterChallenge (chanOf env r) (Spec.keccak256With env.π (chanOf env r).absorbing) := by
+      afterChallenge (chanOf env r) (chainStateWith env.π (chanOf env r).absorbing) := by
   have h0 := chanOf_fixed (env := env) hg hle hfix
   have hv1 : valE env { r1 with state := h, absorbed := r.cursor } = valE env r1 := funext (valE_of_nodes rfl rfl)
   have hv2 : valueAt env { r1 with state := h, absorbed := r.cursor } = valueAt env r1 := funext fun i ↦ by
@@ -190,7 +189,7 @@ theorem chanOf_step {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fixe
   have hz : r1.zero.map (valE env r1) = r.zero.map (valE env r) := by
     have := congrArg KeccakChannel.zeros h0
     simpa [chanOf] using this
-  rw [keccak256With_eq]
+  rw [chainStateWith_eq]
   generalize (chanOf env r).absorbing = A at hv ⊢
   unfold chanOf afterChallenge
   rw [hv1, hv2]
@@ -198,16 +197,16 @@ theorem chanOf_step {r r1 : Recorder} (hg : Good r) (hle : Le r r1) (hfix : Fixe
 
 theorem runE_sample (c : KeccakChannel) :
     runE env (Channel.sample (S := E) (M := ChannelM Id)) c =
-      (.ok (challengeOf (Spec.keccak256With env.π c.absorbing)), afterChallenge c (Spec.keccak256With env.π
+      (.ok (challengeOf (chainStateWith env.π c.absorbing)), afterChallenge c (chainStateWith env.π
         c.absorbing)) :=
   rfl
 
 theorem runE_sampleWide (count : Nat) (c : KeccakChannel) :
     runE env (Channel.sampleWide (S := E) (M := ChannelM Id) count) c =
-      (.ok ((List.range count).map (challengeAt (keccak256RateWith env.π c.absorbing))),
-        afterChallenge c ((keccak256RateWith env.π c.absorbing).take 32)) := rfl
+      (.ok ((List.range count).map (challengeAt (chainRateWith env.π c.absorbing))),
+        afterChallenge c ((chainRateWith env.π c.absorbing).take stateBytes)) := rfl
 
-/-- **A challenge** (`sample`): the step, then a node of the hash's bytes `8..32`. -/
+/-- **A challenge** (`sample`): the step, then a node of the hash's bytes `16..40`. -/
 theorem sim_sample :
     SimAt env w (Channel.sample (S := Nat) (M := RecordM)) (Channel.sample (S := E) (M := ChannelM Id)) := by
   intro r hg _
@@ -215,7 +214,7 @@ theorem sim_sample :
   let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
   have hg2 : Good r2 := good_step hg1 hh _
   have hle2 : Le r r2 := ⟨hle1.nodes, hle1.kernels, hle1.roots⟩
-  let X := keccak256RateWith env.π (chanOf env r).absorbing
+  let X := chainRateWith env.π (chanOf env r).absorbing
   have hvh : valueAt env r2 h = .rate X := by
     rw [show valueAt env r2 h = valueAt env r1 h by
       unfold valueAt; rw [vals_of_nodes (r := r1) (r' := r2) rfl rfl], hv1]
@@ -232,7 +231,7 @@ theorem sim_sample :
     simp only [nodeVal, Node.evalWith]
     rw [show (vals env r2)[h]! = valueAt env r2 h from rfl, hvh]
     rfl
-  have hch : chanOf env r3 = afterChallenge (chanOf env r) (Spec.keccak256With env.π (chanOf env r).absorbing) := by
+  have hch : chanOf env r3 = afterChallenge (chanOf env r) (chainStateWith env.π (chanOf env r).absorbing) := by
     rw [chanOf_fixed hg2 hle3 hfix3]
     exact chanOf_step hg hle1 hfix1 hv1
   have hcur : r3.cursor = r.cursor := by rw [hfix3.cursor]; show r1.cursor = _; rw [hfix1.cursor]
@@ -241,7 +240,7 @@ theorem sim_sample :
   refine ⟨i, valE env r3 i, rfl, hg3, hle2.trans hle3, Nat.le_of_eq hcur.symm,
     by simp [hfix3.roots, hfix1.roots, r2], ⟨by rw [valOf_size hg3]; exact (Array.getElem?_eq_some_iff.mp hn3).1,
       valOf_v hg3 i⟩, trivial, Or.inr ?_⟩
-  rw [hch, hval, runE_sample, keccak256With_eq, Bytes.challengeOf_take]
+  rw [hch, hval, runE_sample, chainStateWith_eq, Bytes.challengeOf_take]
 
 /-! ## A wide draw -/
 
@@ -284,7 +283,7 @@ theorem sim_sampleWide (count : Nat) (hcount : count ≠ 0) :
   obtain ⟨h, r1, hstep, hg1, hle1, hfix1, hh, hv1⟩ := step_spec (env := env) hg
   let r2 : Recorder := { r1 with state := h, absorbed := r.cursor }
   have hg2 : Good r2 := good_step hg1 hh _
-  let X := keccak256RateWith env.π (chanOf env r).absorbing
+  let X := chainRateWith env.π (chanOf env r).absorbing
   have hvh : valueAt env r2 h = .rate X := by
     rw [show valueAt env r2 h = valueAt env r1 h by
       unfold valueAt; rw [vals_of_nodes (r := r1) (r' := r2) rfl rfl], hv1]
@@ -306,9 +305,9 @@ theorem sim_sampleWide (count : Nat) (hcount : count ≠ 0) :
     rw [runR_bind, hwides]
     rfl
   have hle24 : Le r r4 := (⟨hle1.nodes, hle1.kernels, hle1.roots⟩ : Le r r2).trans (hle3.trans hle4)
-  have hch : chanOf env r4 = afterChallenge (chanOf env r) (X.take 32) := by
+  have hch : chanOf env r4 = afterChallenge (chanOf env r) (X.take stateBytes) := by
     rw [chanOf_fixed hg3 hle4 hfix4, chanOf_fixed hg2 hle3 hfix3]
-    rw [chanOf_step hg hle1 hfix1 hv1, keccak256With_eq]
+    rw [chanOf_step hg hle1 hfix1 hv1, chainStateWith_eq]
   have hcur : r4.cursor = r.cursor := by
     rw [hfix4.cursor, hfix3.cursor]; show r1.cursor = _; rw [hfix1.cursor]
   rw [hrunR]

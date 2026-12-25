@@ -22,7 +22,7 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Field
 open PcsUse (FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
+open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length coefBytes foldInputsOf blockInputsOf)
 
 /-- **The prover's verifier refusing its own block-fold stream, in a transcript.** -/
@@ -30,11 +30,11 @@ def HitVB (T : LeanPcs.PermutationTranscript) (inst : Instance) (claim : Bytes) 
   ∃ (lab publicInput reads : Bytes) (wc qc : Spec.LeanPcs.Commitment) (w : Array K) (d0 d1 d2 d3 d4 d0' : Digest320)
     (sts : List Bytes), publicInputOf claim = some publicInput ∧ reads.length = 120 ∧ WFacts T inst.circuit wc w ∧
     Pi2.Complete.wPoly inst.circuit.logN w ≠ 0 ∧
-    KRun T lab d0 ∧ KRun T (stateOf d0 ++ (reads ++ comBytes wc)) d1 ∧ KRun T (stateOf d1 ++ []) d2 ∧
-    KRun T (stateOf d2 ++ comBytes qc) d3 ∧
-    KRun T (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+    SRun T lab d0 ∧ SRun T (stateOf d0 ++ (reads ++ comBytes wc)) d1 ∧ SRun T (stateOf d1 ++ []) d2 ∧
+    SRun T (stateOf d2 ++ comBytes qc) d3 ∧
+    SRun T (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
       (blockInputsOf inst claim reads (chalOf d1) (chalOf d2) (chalOf d3))) d4 ∧
-    KRun T lab d0' ∧
+    SRun T lab d0' ∧
     KChain T (stateOf d0') (Pi2.Sound.segs (blockStreamOf inst claim reads w wc qc (chalOf d1) (chalOf d2)
       (chalOf d3) (chalOf d4)) 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
     Pi2.Sound.verifyCore .block inst.spec (statementWords publicInput)
@@ -71,9 +71,9 @@ theorem hitVB_hit {Bad : PcsUse.BadSet} {T : LeanPcs.PermutationTranscript} {ins
     (h : HitVB T inst claim) : HitA T inst.circuit ∨ HitTB T inst.circuit ∨ HitXB T inst.circuit := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw, hw0, h0, h1, h2, h3, h4, h0', hch,
     hv⟩ := h
-  have ans : ∀ {y : Bytes} {e : Digest320}, KRun T y e → answersOf T (y ++ [LeanPcs.keccakTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, SRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
-  have uniq : ∀ {y : Bytes} {a b : Digest320}, KRun T y a → KRun T y b → a = b :=
+  have uniq : ∀ {y : Bytes} {a b : Digest320}, SRun T y a → SRun T y b → a = b :=
     fun ha hb ↦ Option.some.inj ((ans ha).symm.trans (ans hb))
   have hl5 : inst.circuit.logRow = 5 := hl
   have e0 := uniq h0' h0

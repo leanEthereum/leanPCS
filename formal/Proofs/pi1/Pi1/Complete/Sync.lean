@@ -179,14 +179,14 @@ variable [LawfulMonad m]
 /-- `sample()` changes only the absorbed count and the state. -/
 theorem sampleWith_eq (c : KeccakChannel) :
     c.sampleWith π = (fun st ↦ (challengeOf st, { c with absorbed := c.cursor, state := st })) <$>
-      Spec.keccak256With π c.absorbing := by
+      chainStateWith π c.absorbing := by
   unfold KeccakChannel.sampleWith
   simp [map_eq_bind_pure_comp]
 
 /-- `sample_wide()` changes only the absorbed count and the state. -/
 theorem sampleWideWith_eq (c : KeccakChannel) (count : Nat) :
     c.sampleWideWith π count = (fun out ↦ ((List.range count).map (challengeAt out),
-      { c with absorbed := c.cursor, state := out.take 32 })) <$> keccak256RateWith π c.absorbing := by
+      { c with absorbed := c.cursor, state := out.take stateBytes })) <$> chainRateWith π c.absorbing := by
   unfold KeccakChannel.sampleWideWith
   simp [map_eq_bind_pure_comp]
 

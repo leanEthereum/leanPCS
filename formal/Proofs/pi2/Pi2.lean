@@ -10,7 +10,7 @@ public import Pi2.Complete
 /-!
 # Pi2
 
-π2v10's proofs, both folds. `Pi2.Piop`: the PIOP's soundness at the polynomial level. `Pi2.Circuit`: what a witness
+π2v11's proofs, both folds. `Pi2.Piop`: the PIOP's soundness at the polynomial level. `Pi2.Circuit`: what a witness
 satisfying the compiled circuit computes. `Pi2.Sound`: π2's soundness in the recursion. `Pi2.Contract`: the deployed
 contracts are the verifiers. `Pi2.Complete`: π2's honest prover's facts, for the recursion's completeness.
 -/

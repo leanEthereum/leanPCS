@@ -124,13 +124,17 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
 
 /-! ## The verifier, unfolded -/
 
+/-- The verifier's seed on calldata `d`: the chain's state of the name, the IV and the resolved claim. -/
+def seedOn (fold : Fold) (spec : VerifierSpec) (d : Bytes) : Bytes :=
+  Id.run (Pi1.chainStateWith keccakPerm (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base))
+
 /-- **The verifier's run** on calldata: its claim's checks, the reduction then `finish` on the stream from the seed,
 the statement of the claim hashes the stream carries and of the claims it encodes. -/
 theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceInstance fold).spec = spec)
     (d : Bytes) : verifyFrame fold d = match publicInputOf (d.take base) with
       | none => none
       | some pi => (runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-          (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base))).map
+          (Chan.init (seedOn fold spec d) (d.drop base))).map
           fun p ↦
               Frame.statementOfHashes (p.1.hashes ++ ((referenceInstance fold).claims p.1).map Frame.claimHash) := by
   unfold verifyFrame Spec.Pi2.verifyFrameWith Instance.verifyFrameWith Instance.verifyWith
@@ -138,14 +142,14 @@ theorem verifyFrame_eq (fold : Fold) {spec : VerifierSpec} (hspec : (referenceIn
   rcases publicInputOf (d.take base) with _ | pi
   · rfl
   · show (match (runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-        (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base))).map
+        (Chan.init (seedOn fold spec d) (d.drop base))).map
           (·.1) with
         | none => none
         | some reduced => some (Id.run (Frame.statementOfHashesWith keccakPerm (reduced.hashes ++
             Id.run (((referenceInstance fold).claims reduced).mapM (Frame.claimHashWith keccakPerm)))))) = _
     dsimp only
     generalize runS (do let r ← reduceAnyWith keccakPerm spec (statementWords pi); finish; Pure.pure r)
-        (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base)) = o
+        (Chan.init (seedOn fold spec d) (d.drop base)) = o
     rcases o with _ | ⟨r, c⟩
     · rfl
     · simp only [Option.map_some]
@@ -178,17 +182,12 @@ theorem statementR_is : Holds (statementR C.ix) fun st ↦ C.IsL st (statementWo
   rw [e]
   exact C.word8_at hl (by have := C.hd; simp [base, claimBytesLen, keyBytes, msgBytes] at this ⊢; omega)
 
-/-- **The seed**: the seed node's state is Keccak-256 of the name, the IV and the resolved claim. -/
-theorem W_seed {i : Nat} (h : C.L[i]? = some .seed) {pre : Bytes} (hpre : C.g.seedPrefix = pre)
+/-- **The seed**: the seed node's state is the chain's state of the name, the IV and the resolved claim. -/
+theorem St_seed {i : Nat} (h : C.L[i]? = some .shakeSeed) {pre : Bytes} (hpre : C.g.seedPrefix = pre)
     (hlen : C.g.seedLen = base) :
-    wordBytes (C.W i) = keccak256 (pre ++ C.d.take base) := by
-  have hw : C.W i = beNat ((rateBytes (Id.run (keccakStateWith keccakPerm
-      (C.g.seedPrefix ++ bytesAt C.d 0 C.g.seedLen)))).take 32) := by
-    rw [Ctx.W, Base.Evm.W, wordAt, vals_seed C.hg C.d h]
-    rfl
-  rw [hw, wordBytes_beNat (by simp), hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
-  show _ = Spec.Keccak.digestBytes (Id.run (Spec.Keccak.keccak256With keccakPerm _))
-  rw [digestBytes_keccak256]
+    C.St i = Id.run (Pi1.chainStateWith keccakPerm (pre ++ C.d.take base)) := by
+  rw [Ctx.St, Base.Evm.St, vals_shakeSeed C.hg C.d h, hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
+  rfl
 
 /-! ## The claims' bytes -/
 
@@ -290,11 +289,12 @@ end Ctx
 /-! ## The replay's and the verifier's runs -/
 
 theorem verifyR_parts {ix : Index} {spec : VerifierSpec} {R : ReducedR} {rsF : RS}
-    (h : verifyR ix spec = some (R, rsF)) : ∃ seed st rs1, look ix .seed = some seed ∧ statementR ix = some st ∧
+    (h : verifyR ix spec = some (R, rsF)) :
+    ∃ seed st rs1, look ix .shakeSeed = some seed ∧ statementR ix = some st ∧
       reduceR ix spec st ⟨0, 0, seed, [], false⟩ = some (R, rs1) ∧ rsF.cursor = rs1.cursor ∧
         rsF.nonzero = rs1.nonzero := by
   unfold verifyR at h
-  rcases hs : look ix .seed with _ | seed
+  rcases hs : look ix .shakeSeed with _ | seed
   · simp [hs] at h
   rcases hst : statementR ix with _ | st
   · simp [hs, hst] at h
@@ -375,8 +375,8 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
   let C : Ctx := ⟨fold.graph, L, Index.of L, d, hF.replayable, Index.of_sound L, hbase⟩
   have hst' : C.IsL st (statementWords ((d.take base).drop 34)) := C.statementR_is st hst
   have hR0 : C.Rel ⟨0, 0, seed, [], false⟩
-      (Chan.init (keccak256 (spec.fold.name ++ (referenceInstance fold).iv ++ d.take base)) (d.drop base)) :=
-    ⟨rfl, rfl, rfl, (C.W_seed hseedNode hD.2 hF.seedLen).symm, Nat.zero_le _, by simp⟩
+      (Chan.init (seedOn fold spec d) (d.drop base)) :=
+    ⟨rfl, rfl, rfl, (C.St_seed hseedNode hD.2 hF.seedLen).symm, Nat.zero_le _, by simp⟩
   obtain ⟨ok, bad⟩ := (Ctx.Sim.reduce C spec hF.reads hF.logRow hst').2 _ _ _ _ hR0 hred
   dsimp only
   rw [runS_reduce_finish]

@@ -13,7 +13,7 @@ A channel program (`Spec.Pi1.ChannelM`) run over the model's permutation from a 
 calls satisfy `Post`. It composes (`Ok.bind`), and the channel's reads satisfy it: a read of `n` bytes (`ok_read`,
 `ok_nextScalar`, `ok_nextInteger`, `ok_nextRoot`, `ok_nextScalars`, `ok_nextIntegers`, a round's message
 `ok_readRound`): the cursor moves by `n` over the stream's bytes `bytesAt c n`, nothing else changes, no call is made.
-`Drawn` is a sponge run of some bytes' Keccak-256 padding in the calls; `Trace.lean` gives the values required zero
+`Drawn` is a sponge run of some bytes' SHAKE256 padding in the calls; `Trace.lean` gives the values required zero
 and the draws (`ok_requireZeros`, `ok_draw`).
 -/
 
@@ -29,10 +29,10 @@ open Security.Frame (recorded)
 
 /-! ## Sponge runs in the calls -/
 
-/-- **The Keccak-256 of `x` was computed with these calls**: a sponge run of `x ++ [0x01]`'s padding in the log's
+/-- **The chain's hash of `x` was computed with these calls**: a sponge run of `x ++ [0x1F]`'s padding in the log's
 transcript, ending at `t`. -/
 def Drawn (log : Rpm.Log) (x : Bytes) (t : SpSt) : Prop :=
-  RunIn (FwdIn (LeanPcs.commitQueries log)) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t
+  RunIn (FwdIn (LeanPcs.commitQueries log)) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.shakeTag])) t
 
 theorem Drawn.mono {L L' : Rpm.Log} (hL : ∀ e ∈ LeanPcs.commitQueries L, e ∈ LeanPcs.commitQueries L') {x : Bytes}
     {t : SpSt} (h : Drawn L x t) : Drawn L' x t :=

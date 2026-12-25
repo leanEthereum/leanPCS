@@ -9,15 +9,15 @@ public import Pi1.Sound.Rate.Count
 # The chain theorem
 
 **`ncard_allBad_le`**: the transcript's bad rate answers of a message, after `|H|` evaluations, number at most
-`chainSum L B n + (2 |H| + 1) · 2^832 + |H| · n · 2^768` (`stateBad`, `keccakBad`: an answer's state fixes 256 of
-its 1088 bits; `rootBad`: its digest fixes 320).
+`chainSum L B n + (2 |H| + 1) · 2^768 + (|H| + 1) · n · 2^768` (`stateBad`, `shakeBad`: an answer's state, its
+digest, fixes 320 of its 1088 bits; `rootBad`: so does a root its digest must be).
 
 **`Pr_lostWon_le` (the chain theorem)**: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, an outcome whose
 transcript holds a chain (`ChainIn`) of at most `n` messages, whose label names a statement, read with the words
 leanPCS's extractor reads under its commitments from a log of a prefix of the transcript (`WordsAt`), and lost at the
 start and won at the end for the round-by-round PIOP `R`, has probability at most
 
-`Q · (chainSum L B n + (2Q + 1) · 2^832 + Q · n · 2^768) / 2^1088 + Q · 3Q / 2^320 + 2 Q² / 2^508`
+`Q · (chainSum L B n + (2Q + 1) · 2^768 + (Q + 1) · n · 2^768) / 2^1088 + Q · 3Q / 2^320 + 2 Q² / 2^508`
 
 (`not_lostWon`, `card_chainBad_le` and `Rate.freshRate_le` on all the bad answers, `PcsUse.fresh_le` on
 `PcsUse.stableBad`).
@@ -26,7 +26,7 @@ start and won at the end for the round-by-round PIOP `R`, has probability at mos
 (its rounds; round `k`'s commitment in its chunk: `C1`'s root at bytes `24 … 64` and answer at `64 … 88` of round
 `0`, `C2`'s after its 64 slices; the values; the challenges: `Rate.chalsOf (ns + 1)` for a wide or plain draw; the
 label `name ‖ iv ‖ public input` naming the statement); that an
-accepted run's draws are a `ChainIn` of the game's transcript (`Rate.always_recorded_keccak256RateWith`,
+accepted run's draws are a `ChainIn` of the game's transcript (`Rate.always_recorded_chainRateWith`,
 `Rate.rateAnswersOf_of_run`, off `PcsUse.capBad_le`); and the last link: an accepted run whose claims hold of the words
 `WordsAt` reads makes the last round won, and round `0`'s state the Keccak VM's relation of the decoded witness.
 -/
@@ -70,21 +70,15 @@ theorem ncard_exists_mem_le {ι : Type} (B : ι → RateAns → Prop) {b : ℕ} 
     rw [List.length_cons]
     linarith
 
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 2048 in
-/-- **The rate answers of one state**: at most `2^832`. -/
-theorem ncard_stateOfA_eq_le (st : Spec.Bytes) : {a : RateAns | stateOfA a = st}.ncard ≤ 2 ^ 832 := by
-  have hinj : Set.InjOn (fun a : RateAns ↦
-      (⟨((rateOf a).drop 32).toArray, by simp [length_rateOf]⟩ : Vector UInt8 104)) {a | stateOfA a = st} := by
+/-- **The rate answers of one state**: at most `2^768`, the state being the digest part. -/
+theorem ncard_stateOfA_eq_le (st : Spec.Bytes) : {a : RateAns | stateOfA a = st}.ncard ≤ 2 ^ 768 := by
+  have hinj : Set.InjOn (fun a : RateAns ↦ a.2) {a | stateOfA a = st} := by
     intro a ha b hb hab
-    have hab' : (rateOf a).drop 32 = (rateOf b).drop 32 := by
-      simpa using congrArg (fun v : Vector UInt8 104 ↦ v.toList) hab
-    have ht : (rateOf a).take 32 = (rateOf b).take 32 := (show stateOfA a = st from ha).trans hb.symm
-    refine rateOf_injective ?_
-    rw [← List.take_append_drop 32 (rateOf a), ← List.take_append_drop 32 (rateOf b), ht, hab']
+    have h1 : a.1.toList = b.1.toList := by
+      rw [← stateOfA_eq, ← stateOfA_eq, show stateOfA a = st from ha, show stateOfA b = st from hb]
+    exact Prod.ext (Vector.toList_inj.mp h1) hab
   refine (Set.ncard_le_ncard_of_injOn _ (Set.mapsTo_univ _ _) hinj (Set.toFinite _)).trans (le_of_eq ?_)
-  rw [Set.ncard_univ, Nat.card_eq_fintype_card, Common.card_vector_uInt8]
-  norm_num
+  rw [Set.ncard_univ, Nat.card_eq_fintype_card, card_kRest320]
 
 /-- **The rate answers of one digest**: `2^768`. -/
 theorem ncard_digest_eq_le (r : Digest320) : {a : RateAns | a.digest = r}.ncard ≤ 2 ^ 768 := by
@@ -100,22 +94,22 @@ theorem ncard_digest_eq_le (r : Digest320) : {a : RateAns | a.digest = r}.ncard 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 theorem ncard_stateBad_le (H : RateEvals) (m : Spec.Bytes) :
-    {a | stateBad H m a}.ncard ≤ (H.length + 1) * 2 ^ 832 := by
-  have h1 : {a | ∃ p ∈ H, p.1.take 32 = stateOfA a}.ncard ≤ H.length * 2 ^ 832 :=
+    {a | stateBad H m a}.ncard ≤ (H.length + 1) * 2 ^ 768 := by
+  have h1 : {a | ∃ p ∈ H, p.1.take Spec.Pi1.stateBytes = stateOfA a}.ncard ≤ H.length * 2 ^ 768 :=
     (ncard_mono fun a ⟨p, hp, he⟩ ↦ ⟨p, hp, he.symm⟩).trans
-      (ncard_exists_mem_le (fun p a ↦ stateOfA a = p.1.take 32) (fun p ↦ ncard_stateOfA_eq_le _) H)
-  have h2 : {a | m.take 32 = stateOfA a}.ncard ≤ 2 ^ 832 :=
-    (ncard_mono fun a h ↦ h.symm).trans (ncard_stateOfA_eq_le (m.take 32))
+      (ncard_exists_mem_le (fun p a ↦ stateOfA a = p.1.take Spec.Pi1.stateBytes) (fun _ ↦ ncard_stateOfA_eq_le _) H)
+  have h2 : {a | m.take Spec.Pi1.stateBytes = stateOfA a}.ncard ≤ 2 ^ 768 :=
+    (ncard_mono fun a h ↦ h.symm).trans (ncard_stateOfA_eq_le (m.take Spec.Pi1.stateBytes))
   refine (ncard_or_le _ _).trans ((add_le_add h1 h2).trans (le_of_eq ?_))
   ring
 
-theorem ncard_keccakBad_le (H : RateEvals) (m : Spec.Bytes) :
-    {a | keccakBad H m a}.ncard ≤ H.length * 2 ^ 832 :=
+theorem ncard_shakeBad_le (H : RateEvals) (m : Spec.Bytes) :
+    {a | shakeBad H m a}.ncard ≤ H.length * 2 ^ 768 :=
   (ncard_mono (q := fun a ↦ ∃ p ∈ H, stateOfA a = stateOfA p.2) fun _ ⟨_, p, hp, _, _, he⟩ ↦ ⟨p, hp, he.symm⟩).trans
     (ncard_exists_mem_le _ (fun _ ↦ ncard_stateOfA_eq_le _) H)
 
 theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
-    {a | rootBad S H m a}.ncard ≤ H.length * (S.rounds.length * 2 ^ 768) := by
+    {a | rootBad S H m a}.ncard ≤ (H.length + 1) * (S.rounds.length * 2 ^ 768) := by
   have hround : ∀ (x : Spec.Bytes) (k : ℕ), {a : RateAns |
       ∃ sh cm, S.commit k x = some (sh, cm) ∧ cm.root = a.digest}.ncard ≤ 2 ^ 768 := fun x k ↦ by
     rcases hc : S.commit k x with _ | ⟨sh, cm⟩
@@ -126,13 +120,14 @@ theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
     · refine (ncard_mono fun a ⟨sh', cm', h, hr⟩ ↦ ?_).trans (ncard_digest_eq_le cm.root)
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
       exact hr.symm
-  have hp : ∀ p : Spec.Bytes × RateAns, {a : RateAns | ∃ k < S.rounds.length,
-      ∃ sh cm, S.commit k (p.1.dropLast.drop 32) = some (sh, cm) ∧ cm.root = a.digest}.ncard ≤
-        S.rounds.length * 2 ^ 768 := fun p ↦ by
-    have := ncard_exists_mem_le _ (hround (p.1.dropLast.drop 32)) (List.range S.rounds.length)
+  have hp : ∀ x : Spec.Bytes, {a : RateAns | ∃ k < S.rounds.length,
+      ∃ sh cm, S.commit k (x.dropLast.drop Spec.Pi1.stateBytes) = some (sh, cm) ∧ cm.root = a.digest}.ncard ≤
+        S.rounds.length * 2 ^ 768 := fun x ↦ by
+    have := ncard_exists_mem_le _ (hround (x.dropLast.drop Spec.Pi1.stateBytes)) (List.range S.rounds.length)
     rw [List.length_range] at this
     exact (ncard_mono fun a ⟨k, hk, hrest⟩ ↦ ⟨k, List.mem_range.mpr hk, hrest⟩).trans this
-  exact ncard_exists_mem_le _ hp H
+  have h := ncard_exists_mem_le _ hp (m :: H.map Prod.fst)
+  rwa [List.length_cons, List.length_map] at h
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
@@ -142,20 +137,20 @@ theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
       {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (S.chals j a)}.ncard ≤ B j)
     (H : RateEvals) (m : Spec.Bytes) :
     {a | allBad S R H m a}.ncard ≤
-      chainSum L B S.rounds.length + (2 * H.length + 1) * 2 ^ 832 + H.length * S.rounds.length * 2 ^ 768 := by
+      chainSum L B S.rounds.length + (2 * H.length + 1) * 2 ^ 768 + (H.length + 1) * S.rounds.length * 2 ^ 768 := by
   have h1 : {a | chainBad S R H m a}.ncard ≤ chainSum L B S.rounds.length := by
     classical
     have := card_chainBad_le S R hL (fun j hj s p mm hp ↦ by
       rw [← Set.ncard_coe_finset, Finset.coe_filter_univ]
       exact hB j hj s p mm hp) H m
     rwa [← Set.ncard_coe_finset, Finset.coe_filter_univ] at this
-  have e1 := ncard_or_le (chainBad S R H m) fun a ↦ stateBad H m a ∨ rootBad S H m a ∨ keccakBad H m a
-  have e2 := ncard_or_le (stateBad H m) fun a ↦ rootBad S H m a ∨ keccakBad H m a
-  have e3 := ncard_or_le (rootBad S H m) (keccakBad H m)
+  have e1 := ncard_or_le (chainBad S R H m) fun a ↦ stateBad H m a ∨ rootBad S H m a ∨ shakeBad H m a
+  have e2 := ncard_or_le (stateBad H m) fun a ↦ rootBad S H m a ∨ shakeBad H m a
+  have e3 := ncard_or_le (rootBad S H m) (shakeBad H m)
   have h2 := ncard_stateBad_le H m
   have h3 := ncard_rootBad_le S H m
-  have h4 := ncard_keccakBad_le H m
-  change {a | chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ keccakBad H m a}.ncard ≤ _
+  have h4 := ncard_shakeBad_le H m
+  change {a | chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ shakeBad H m a}.ncard ≤ _
   nlinarith
 
 /-! ## The chain theorem -/
@@ -170,7 +165,7 @@ def LostWonIn (T : LeanPcs.PermutationTranscript) : Prop :=
 
 /-- The chain theorem's bound. -/
 def chainBound (L B : ℕ → ℕ) (n Q : ℕ) : ℚ :=
-  (Q : ℚ) * ((chainSum L B n + (2 * Q + 1) * 2 ^ 832 + Q * n * 2 ^ 768 : ℕ) : ℚ) / 2 ^ 1088 +
+  (Q : ℚ) * ((chainSum L B n + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * n * 2 ^ 768 : ℕ) : ℚ) / 2 ^ 1088 +
     (Q : ℚ) * ((3 * Q : ℕ) : ℚ) / 2 ^ 320 + 2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
@@ -193,7 +188,7 @@ theorem Pr_lostWon_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostA
     exact not_lostWon S R hno.1 hno.2 hc hlen hlab hlog htc hws hlw
   refine (PcsUse.Pr_run_mono _ himp).trans ((PcsUse.Pr_run_or_le _ _ _).trans ?_)
   have h1 := freshRate_le G hG (allBad S R)
-    (b := chainSum L B S.rounds.length + (2 * Q + 1) * 2 ^ 832 + Q * S.rounds.length * 2 ^ 768)
+    (b := chainSum L B S.rounds.length + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * S.rounds.length * 2 ^ 768)
     fun H m hH ↦ by
       rw [Fintype.card_eq_nat_card]
       refine ((Nat.card_coe_set_eq {a | allBad S R H m a}).trans_le (ncard_allBad_le S R hL hB H m)).trans ?_

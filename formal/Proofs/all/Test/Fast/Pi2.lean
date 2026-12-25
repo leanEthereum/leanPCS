@@ -293,7 +293,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let n := 2 ^ mm
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
-  let seed ← Spec.keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+  let seed ← Spec.Pi1.seedWith π spec.fold.name inst.iv claim
   let wNovelT := Task.spawn fun _ ↦ coefficientsK mm 0 (Spec.Membership.padTo w n)
   let sWordsT := Task.spawn fun _ ↦ (setupWords c).toArray
   let sigmaNovelT := Task.spawn fun _ ↦

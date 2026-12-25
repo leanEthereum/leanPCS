@@ -6,11 +6,11 @@ public import Pi1.Complete.Bad.Bus.First.Old
 /-!
 # The tree's calls before the bus draw
 
-**`treeFirst : TreeFirst`**: for edges `A ++ (x, y) :: E'`, `(x, y)` the bus draw's edge on the block of a `120`-byte
-message, every call of a recorded `C1` tree whose root is the message's bytes `56 … 96` is first answered by an edge
+**`treeFirst : TreeFirst`**: for edges `A ++ (x, y) :: E'`, `(x, y)` the bus draw's edge on the block of a `128`-byte
+message, every call of a recorded `C1` tree whose root is the message's bytes `64 … 104` is first answered by an edge
 older than the bus edge (`Old`), unless some edge is a binding collision (`BindColl`).
 
-From the root down (**`levels_old`**): the root's digest is held by the bus edge (its input's window at `56`); a node
+From the root down (**`levels_old`**): the root's digest is held by the bus edge (its input's window at `64`); a node
 whose digest an edge of `(x, y) :: E'` holds has its one call (`pairCall`) old (`old_of_shake`; a node's call is never
 the bus draw's block, `pairCall_ne_blockOf`), and that call's older edge holds its two children (its input's windows
 at `0` and `40`, `windowAt_pair`); the tree has at least one level above its leaves (the rate exponent `1`), so every
@@ -44,7 +44,7 @@ theorem pairMsg_drop (L : Array Digest320) (j : ℕ) :
 call of the levels above it is old and every node of the level is held so (by an older edge, below the top), unless
 some edge is a binding collision. -/
 theorem levels_old {A E' : PermutationEdges KeccakState} {x y : KeccakState} {msg : Spec.Bytes}
-    (hml : msg.length = 120) (hx : x = blockOf msg) :
+    (hml : msg.length = 128) (hx : x = blockOf msg) :
     ∀ (k : ℕ) (L : Array Digest320),
       (∀ c ∈ levelLog (gOf (A ++ (x, y) :: E')) k L, Recorded (A ++ (x, y) :: E') c) →
       HeldE E' x y (topOf (gOf (A ++ (x, y) :: E')) k L) →
@@ -124,8 +124,8 @@ theorem ladder_head {n r : ℕ} {first : Spec.LeanPcs.Level} {rest : List Spec.L
   obtain ⟨q, b, hfirst⟩ := zipWith_zip_head _ _ _ _ _ _ _ h
   rw [hfirst]
 
-/-- The bus message's root is its block's window at `56`. -/
-theorem windowAt_bus {msg : Spec.Bytes} (hml : msg.length = 120) : windowAt (blockOf msg) 56 = busRoot msg := by
+/-- The bus message's root is its block's window at `64`. -/
+theorem windowAt_bus {msg : Spec.Bytes} (hml : msg.length = 128) : windowAt (blockOf msg) 64 = busRoot msg := by
   unfold windowAt busRoot
   rw [rateBytes_blockOf (by rw [hml]; decide)]
   have ht := take_padBlock (data := msg) (by rw [hml]; decide)

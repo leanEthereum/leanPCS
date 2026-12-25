@@ -6,11 +6,11 @@ public import Spec.Pi2.Layout
 public import Spec.Frame.Oracle
 
 /-!
-# π2v10: the verifier
+# π2v11: the verifier
 
 `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
 `formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and `pi2/contract.rs` (`claim_words`,
-`expected_claims`, `Instance::new`, the statement the contract returns), over `E` with the Keccak-256 chain made of a
+`expected_claims`, `Instance::new`, the statement the contract returns), over `E` with the SHAKE256 chain made of a
 permutation `π` (`Stream`), the deployed chain at `π = keccakPerm` (Keccak-f[1600]).
 
 The stream: the public data (`Read`s: π1's claim hashes first), `W`'s root and out-of-domain answer, then `α, γ`;
@@ -28,10 +28,10 @@ namespace Spec.Pi2
 open Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-- The transcript's name with the fold values (`NAME`). -/
-def name : Bytes := ascii "leanvm-rec-pi2v10"
+def name : Bytes := ascii "leanvm-rec-pi2v11"
 
 /-- The transcript's name with the block fold (`NAME_BLOCK`). -/
-def nameBlock : Bytes := ascii "leanvm-rec-pi2v10-block"
+def nameBlock : Bytes := ascii "leanvm-rec-pi2v11-block"
 
 /-- The fold's transcript name (`Spec::name`). -/
 def Fold.name : Fold → Bytes
@@ -420,12 +420,12 @@ structure Instance where
 def Instance.spec (inst : Instance) : VerifierSpec := VerifierSpec.of inst.circuit
 
 /-- The IV's tag (`prover::iv`). -/
-def ivTag : Bytes := ascii "leanvm-rec-iv-v5"
+def ivTag : Bytes := ascii "leanvm-rec-iv-v6"
 
-/-- **The IV** (`prover::iv`): Keccak-256 of `leanvm-rec-iv-v5`, π1's contract IV, the setup's root and out-of-domain
-answer, the circuit's digest and `log N`. -/
+/-- **The IV** (`prover::iv`): SHAKE256-320 (`Pi1.chainStateWith`, 40 bytes) of `leanvm-rec-iv-v6`, π1's contract
+IV, the setup's root and out-of-domain answer, the circuit's digest and `log N`. -/
 def Instance.iv (inst : Instance) : Bytes :=
-  keccak256 (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
+  Id.run <| Pi1.chainStateWith keccakPerm (ivTag ++ inst.pi1Iv ++ Spec.LeanPcs.digestBytes inst.setup.root ++
     elementBytes inst.setup.oodValue ++ inst.circuit.digest ++ [inst.circuit.logN.toUInt8])
 
 /-- **The shape of `W`'s commitment** for a circuit (`stack_vars`), at leanPCS's rate. -/
@@ -490,14 +490,14 @@ section Frame
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The verifier** over `π` (`verify`): the resolved claim π2's, the seed `keccak256(name ‖ IV ‖ claim)`, the
+/-- **The verifier** over `π` (`verify`): the resolved claim π2's, the seed `SHAKE256-320(name ‖ IV ‖ claim)`, the
 reduction, the stream read whole. -/
 def Instance.verifyWith (inst : Instance) (claim stream : Bytes) : m (Option Reduced) := do
   match publicInputOf claim with
   | none => return none
   | some publicInput =>
     let spec := inst.spec
-    let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+    let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
     let run : ChanM m Reduced := do
       let reduced ← reduceAnyWith π spec (statementWords publicInput)
       finish

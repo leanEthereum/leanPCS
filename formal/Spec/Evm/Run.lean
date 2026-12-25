@@ -129,7 +129,8 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
   | .mul a b => pure (.word (fieldMul (wordAt vals a) (wordAt vals b)))
   | .frob a => pure (.word (frobWord (wordAt vals a)))
   | .seed => Value.sponge <$> keccakStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
-  | .hash s fr upto => Value.sponge <$> keccakStateWith π (wordBytes (wordAt vals s) ++ bytesAt data fr (upto - fr))
+  | .hash s fr upto =>
+    Value.shake <$> LeanPcs.shakeStateWith π ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
   | .absorb s scalars =>
     Value.sponge <$> keccakStateWith π ((s :: scalars).flatMap fun i ↦ wordBytes (wordAt vals i))
   | .shakeSeed => Value.shake <$> LeanPcs.shakeStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
@@ -137,7 +138,7 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
     Value.shake <$> LeanPcs.shakeStateWith π
       ((vals.getD s (.word 0)).state ++ scalars.flatMap fun i ↦ wordBytes (wordAt vals i))
   | .low h => pure (.word (wordAt vals h &&& (2 ^ 192 - 1)))
-  | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (8 + 24 * k)).take 24)))
+  | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (16 + 24 * k)).take 24)))
   | .bits v shift width => pure (.word (bitsWord (wordAt vals v) shift width))
   | .ringWeight k n =>
     let ops := (g.kernels.getD k []).map fun i ↦ toE (wordAt vals i)

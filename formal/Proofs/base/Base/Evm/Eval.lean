@@ -91,10 +91,10 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
     simp only [Node.operands, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at hw
     simp only [step, stepWith, hw.1, hw.2]
-  | frob a | low a | bits a _ _ | hash a _ _ =>
+  | frob a | low a | bits a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at hw
     simp only [step, stepWith, hw]
-  | wide a k =>
+  | wide a _ | hash a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at h
     simp only [step, stepWith, h]
   | absorb s scalars =>
@@ -167,6 +167,9 @@ def W (g : Graph) (data : Bytes) (k : Nat) : Nat := wordAt (vals g data) k
 /-- **The element node `k` stands for**: its word's low 192 bits. -/
 def V (g : Graph) (data : Bytes) (k : Nat) : E := toE (W g data k)
 
+/-- The state of node `k` a transcript step hashes (`Value.state`). -/
+def St (g : Graph) (data : Bytes) (k : Nat) : Bytes := ((vals g data).getD k (.word 0)).state
+
 omit hg in
 /-- Node `k`'s word is `wordAt` of the graph's values at `k`. -/
 theorem W_def (k : Nat) : W g data k = wordAt (vals g data) k := rfl
@@ -211,10 +214,10 @@ theorem vals_seed {k : Nat} (h : L[k]? = some .seed) :
       .sponge (Id.run (keccakStateWith keccakPerm (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
   vals_getD hg data h
 
-/-- A `hash` node is the Keccak state of node `s`'s word and the calldata from `fr` to `upto`. -/
+/-- A `hash` node is the SHAKE256 state of node `s`'s 40 bytes and the calldata from `fr` to `upto`. -/
 theorem vals_hash {k s fr upto : Nat} (h : L[k]? = some (.hash s fr upto)) :
     (vals g data).getD k (.word 0) =
-      .sponge (Id.run (keccakStateWith keccakPerm (wordBytes (W g data s) ++ bytesAt data fr (upto - fr)))) :=
+      .shake (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (St g data s ++ bytesAt data fr (upto - fr)))) :=
   vals_getD hg data h
 
 /-- An `absorb` node is the Keccak state of the words of `s` and of the nodes `xs`. -/

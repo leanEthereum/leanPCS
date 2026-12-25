@@ -8,7 +8,7 @@ public import Pi1.Bytes
 /-!
 # The verifier's calls
 
-Over the model's permutation, a chain program laid out in the stream makes one Keccak-256 a round, of the state and
+Over the model's permutation, a chain program laid out in the stream makes one SHAKE256 a round, of the state and
 the round's bytes (`calls_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.Sound.Calls.blocks`); reads
 and checks make none. π1's verifier adds the contract's IV and the seed (`calls_verifyWith`); its reduction, being
 observationally the chain program, makes the program's calls (`calls_of_obsEq`).
@@ -52,7 +52,7 @@ theorem calls_bind_always {α β : Type} :
         have := hc.1; omega]
       exact h⟩
 
-/-! ## Keccak-256 -/
+/-! ## The sponges -/
 
 theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
     Calls (Spec.Keccak.absorbWith Rpm.queryPermutation n s d) (n + 1)
@@ -61,16 +61,38 @@ theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]
     exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ absorbWith_calls n s' _
 
-/-- `keccak256RateWith` makes one call a block of the input. -/
-theorem keccak256RateWith_calls (d : Bytes) :
-    Calls (keccak256RateWith Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) :=
-  (calls_map_iff _ _ _).mpr (absorbWith_calls _ _ _)
+theorem shakeAbsorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
+    Calls (Spec.LeanPcs.shakeAbsorbWith Rpm.queryPermutation n s d) (n + 1)
+  | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
+  | n + 1, s, d => by
+    rw [show n + 1 + 1 = 1 + (n + 1) by omega]
+    exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ shakeAbsorbWith_calls n s' _
+
+/-- `chainRateWith` makes one call a block of the input. -/
+theorem chainRateWith_calls (d : Bytes) :
+    Calls (chainRateWith Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) :=
+  (calls_map_iff _ _ _).mpr (shakeAbsorbWith_calls _ _ _)
+
+/-- `chainStateWith` makes one call a block of the input. -/
+theorem chainStateWith_calls (d : Bytes) :
+    Calls (chainStateWith Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) :=
+  (calls_map_iff _ _ _).mpr (chainRateWith_calls d)
+
+/-- The chain's state has `stateBytes` bytes. -/
+theorem always_chainStateWith_length (d : Bytes) :
+    Always (chainStateWith Rpm.queryPermutation d) fun h ↦ h.length = stateBytes := by
+  unfold chainStateWith chainRateWith
+  rw [Functor.map_map]
+  exact always_map ((PcsUse.always_true _).mono fun s _ ↦ by
+    rw [List.length_take, PcsUse.length_rateBytes]
+    rfl)
 
 /-- `keccak256With` makes one call a block of the input. -/
 theorem keccak256With_calls (d : Bytes) :
     Calls (Spec.keccak256With Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) := by
-  rw [Pi1.Bytes.keccak256With_eq_take]
-  exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls d)
+  unfold Spec.keccak256With Spec.Keccak.keccak256With
+  rw [calls_map_iff, ← Nat.add_zero (LeanPcs.Sound.Calls.blocks _)]
+  exact calls_bind (absorbWith_calls _ _ _) fun _ ↦ trivial
 
 /-! ## Reads and checks make no call -/
 
@@ -118,8 +140,8 @@ theorem free0_requireZeros (zs : List E) : Free0 (requireZeros (m := Rpm.Comp) z
 theorem calls_draw (d : Draw) (c : KeccakChannel) :
     Calls (runC (d.run (m := Rpm.Comp)) Rpm.queryPermutation c) (LeanPcs.Sound.Calls.blocks c.absorbing.length) := by
   cases d with
-  | plain => rw [runC_drawPlain]; exact (calls_map_iff _ _ _).mpr (keccak256With_calls _)
-  | wide n => rw [runC_drawWide]; exact (calls_map_iff _ _ _).mpr (keccak256RateWith_calls _)
+  | plain => rw [runC_drawPlain]; exact (calls_map_iff _ _ _).mpr (chainStateWith_calls _)
+  | wide n => rw [runC_drawWide]; exact (calls_map_iff _ _ _).mpr (chainRateWith_calls _)
 
 /-- **What a successful run did**, without its calls. -/
 theorem always_of_ok {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
@@ -128,14 +150,14 @@ theorem always_of_ok {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
   rw [← PcsUse.fst_recorded (runC p Rpm.queryPermutation c)]
   exact always_map (PcsUse.Always.mono (fun q hq a ha ↦ ⟨q.2, hq a ha⟩) h)
 
-/-- **The rounds' calls**: one Keccak-256 a round, of the state and the round's bytes. -/
+/-- **The rounds' calls**: one SHAKE256 a round, of the state and the round's bytes. -/
 def roundsCost (L : Layout) : ℕ → List RoundSpec → ℕ
   | _, [] => 0
-  | j, s :: rs => LeanPcs.Sound.Calls.blocks (32 + L.roundBytes j s) + roundsCost L (j + 1) rs
+  | j, s :: rs => LeanPcs.Sound.Calls.blocks (stateBytes + L.roundBytes j s) + roundsCost L (j + 1) rs
 
 theorem calls_runRoundsW {α : Type} (P : ChainProg α) (L : Layout) :
     ∀ (rs : List RoundSpec) (done : Done) (c : KeccakChannel), c.absorbed = c.cursor →
-      c.state.length = 32 →
+      c.state.length = stateBytes →
       (∀ k (h : k < rs.length), L.ints (done.length + k) + L.pre (done.length + k) ≤ rs[k].nv) →
       Calls (runC (runRoundsW (m := Rpm.Comp) P L rs done) Rpm.queryPermutation c) (roundsCost L done.length rs)
   | [], _, _, _, _, _ => trivial
@@ -171,7 +193,7 @@ theorem calls_runRoundsW {α : Type} (P : ChainProg α) (L : Layout) :
 
 /-- A chain program makes at most `roundsCost` calls. -/
 theorem calls_runW {α : Type} (P : ChainProg α) (L : Layout) (c : KeccakChannel) (ha : c.absorbed = c.cursor)
-    (hs : c.state.length = 32) (hfit : L.Fits P.rounds) :
+    (hs : c.state.length = stateBytes) (hfit : L.Fits P.rounds) :
     Calls (runC (runW (m := Rpm.Comp) P L) Rpm.queryPermutation c) (roundsCost L 0 P.rounds) := by
   unfold runW
   rw [runC_bind, ← Nat.add_zero (roundsCost L 0 P.rounds)]
@@ -212,14 +234,14 @@ theorem calls_verifyWith (shape : Shape) (hh : shape.heights.length = 6) (setup 
     Calls (verifyWith Rpm.queryPermutation shape setup Data.programIv publicInput stream)
       (1 + (1 + (roundsCost L 0 P.rounds + 0) + 0)) := by
   unfold verifyWith contractIvWith
-  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun iv hiv ↦ ?_
+  refine calls_bind_always (calls_mono (chainStateWith_calls _) ?_) (always_chainStateWith_length _) fun iv hiv ↦ ?_
   · simp only [List.length_append, length_commitment_bytes, shapeBytes, List.length_map, hh, List.length_cons,
       List.length_nil]
     decide
   refine calls_bind ?_ fun _ ↦ trivial
   unfold reduceWith KeccakChannel.initWith seedWith
   rw [bind_assoc]
-  refine calls_bind_always (calls_mono (keccak256With_calls _) ?_) (always_keccak256With_length _) fun st hst ↦ ?_
+  refine calls_bind_always (calls_mono (chainStateWith_calls _) ?_) (always_chainStateWith_length _) fun st hst ↦ ?_
   · simp only [List.length_append, hiv, hpi]
     decide
   rw [pure_bind]

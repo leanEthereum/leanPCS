@@ -9,7 +9,7 @@ public import Pi1.Sound.Rate.Run
 # Outputs with bad challenges, counted
 
 A wide draw of `count ≤ 5` challenges reads them off the rate of the permutation's output `y`
-(`Spec.Pi1.challengeAt (Spec.rateBytes y) k`, bytes `8 + 24k … 32 + 24k`). **`cardLe_chals`**: the outputs whose
+(`Spec.Pi1.challengeAt (Spec.rateBytes y) k`, bytes `16 + 24k … 40 + 24k`). **`cardLe_chals`**: the outputs whose
 challenges fall in a set of `c` tuples are at most `c · 2^(1600 − 192 count)` (the soundness side's count of rate
 blocks, `Pi1.Sound.Rate.card_chals_le`, times the `2^512` capacities).
 -/

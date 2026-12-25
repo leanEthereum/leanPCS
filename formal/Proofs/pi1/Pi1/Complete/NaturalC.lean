@@ -26,7 +26,7 @@ namespace Pi1.Complete
 
 open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
 open LeanPcs.Common.OverPermutation (map_natural)
-open PcsUse (keccak256With_natural)
+
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -168,13 +168,13 @@ theorem natC_requireZero (x : E) :
 theorem natC_sample :
     NatC (n := n) @φ π (Channel.sample (S := E) (M := ChannelM m))
         (Channel.sample (S := E) (M := ChannelM n)) := fun c ↦ by
-  simp only [runC_sample, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
+  simp only [runC_sample, map_natural φ hpure hbind, PcsUse.chainStateWith_natural φ hpure hbind]
 
 /-- `sampleWide` commutes with `φ`. -/
 theorem natC_sampleWide (count : Nat) :
     NatC (n := n) @φ π (Channel.sampleWide (S := E) (M := ChannelM m) count)
       (Channel.sampleWide (S := E) (M := ChannelM n) count) := fun c ↦ by
-  simp only [runC_sampleWide, map_natural φ hpure hbind, keccak256RateWith_natural φ hpure hbind]
+  simp only [runC_sampleWide, map_natural φ hpure hbind, PcsUse.chainRateWith_natural φ hpure hbind]
 
 /-- `sumcheckRound` commutes with `φ`. -/
 theorem natC_sumcheckRound (count : Nat) :

@@ -20,10 +20,11 @@ calldata offsets made absolute:
 * membership's `Root(2 j)`, `Root(2 j + 1)` (root `j`'s first 16 bytes, its last 24) and `Input(i)` (24 bytes at
   `SCALARS + 24 i`), leanVM's `Input { offset, len }` (`len` bytes at the stream's `offset`): `calldata offset len`;
 * `Add`, `Mul` (both), membership's `Frobenius`: `add`, `mul`, `frob`;
-* membership's `Seed` (SHAKE256-320 of the name, the circuit's commitment, the resolved claim): `shakeSeed`; leanVM's
-  (Keccak-256 of the name, the IV, the bytes before the stream): `seed` (both `Graph.seedPrefix`, `Graph.seedLen`);
+* `Seed` (both, SHAKE256-320 of the name, then the circuit's commitment or the IV, then the bytes before the stream):
+  `shakeSeed` (`Graph.seedPrefix`, `Graph.seedLen`);
 * membership's `Hash(state, scalars, n)` (SHAKE256-320 of the state's 40 bytes and `n` scalars' words):
-  `shakeAbsorb`; leanVM's `Hash(state, from, to)` (Keccak-256 of the state and a run of the stream): `hash`;
+  `shakeAbsorb`; leanVM's `Hash(state, from, to)` (SHAKE256-320 of the state's 40 bytes and a run of the stream):
+  `hash`;
 * `Low` (both), leanVM's `Wide`, `Bits`, `RingWeight`: `low`, `wide`, `bits`, `ringWeight`.
 
 The outputs are `codegen::Word`s (membership's `Calldata` and `Index`, leanVM's `Stream` and `Const`), and the claims
@@ -51,16 +52,16 @@ inductive Node where
   | mul (a b : Nat)
   /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The Keccak-256 transcript's seed (leanVM's): Keccak-256 of `Graph.seedPrefix` and the calldata's first
-  `Graph.seedLen` bytes. -/
+  /-- The Keccak-256 transcript's seed: Keccak-256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen`
+  bytes (no recorder writes it: both chains are SHAKE256-320). -/
   | seed
-  /-- The Keccak-256 transcript's step (leanVM's `Hash`): Keccak-256 of the state `state`'s word and of the
+  /-- The SHAKE256-320 transcript's step (leanVM's `Hash`): SHAKE256 of the state `state`'s 40 bytes and of the
   calldata's bytes `from .. to`. -/
   | hash (state «from» to : Nat)
   /-- The Keccak-256 transcript's step on scalars: Keccak-256 of the state `state`'s word and of the scalars' words,
   in order (no recorder writes it since membership's chain is SHAKE256-320). -/
   | absorb (state : Nat) (scalars : List Nat)
-  /-- The SHAKE256-320 transcript's seed (membership's): SHAKE256 of `Graph.seedPrefix` and the calldata's first
+  /-- The SHAKE256-320 transcript's seed (both chains'): SHAKE256 of `Graph.seedPrefix` and the calldata's first
   `Graph.seedLen` bytes, in the sponge buffer the contract keeps (`evm_link::sponge`). -/
   | shakeSeed
   /-- The SHAKE256-320 transcript's step (membership's `Hash`): SHAKE256 of the state `state`'s 40 bytes and of the
@@ -69,7 +70,7 @@ inductive Node where
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `8 + 24 k .. 32 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
   | bits (v shift width : Nat)

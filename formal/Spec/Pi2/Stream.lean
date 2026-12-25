@@ -3,14 +3,14 @@ module
 public import Spec.Pi2.Cantor
 
 /-!
-# π2: the transcript's Keccak-256 chain, over a permutation
+# π2: the transcript's SHAKE256 chain, over a permutation
 
 `crates/leanvm/statement/src/transcript.rs`'s `KeccakChannel`, the reads π2's verifier makes (`next_scalar`,
-`next_root`, `next_integer`, `sample`, `require_nonzero`, `finish`), with every Keccak-256 call made of
-the permutation `π` (`Spec.keccak256With π`, as leanPCS's `Spec`); the deployed chain is `π = keccakPerm`.
+`next_root`, `next_integer`, `sample`, `require_nonzero`, `finish`), with every hash of the chain made of the
+permutation `π` (π1's `Pi1.chainStateWith π`, SHAKE256-320); the deployed chain is `π = keccakPerm`.
 
-The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's low
-192 bits after `state ← keccak256(state ‖ stream[absorbed .. cursor])`. Scalars, roots and challenges are decoded as
+The channel holds the stream, the bytes read (`cursor`), those absorbed and the state: a challenge is the state's last
+24 bytes after `state ← SHAKE256-320(state ‖ stream[absorbed .. cursor])`. Scalars, roots and challenges are decoded as
 π1's channel decodes them (`Pi1.scalarOfBytes`, `Pi1.rootHeadOfBytes`, `Pi1.challengeOf`); the channel is π2's own
 (π1's `KeccakChannel` is generic over the scalar for the recorder and collects its zero checks; π2's rejects at once).
 -/
@@ -22,7 +22,7 @@ namespace Spec.Pi2
 open Spec.Field Spec.Keccak
 
 
-/-- **The channel**'s state (`KeccakChannel`): the stream, the bytes read and absorbed, the Keccak state. -/
+/-- **The channel**'s state (`KeccakChannel`): the stream, the bytes read and absorbed, the 40-byte state. -/
 structure Chan where
   data : Bytes
   cursor : Nat
@@ -82,7 +82,7 @@ def finish : ChanM m Unit := do
 /-- A challenge over `π` (`sample`): the state hashed with the bytes read since the last challenge. -/
 def sampleWith (π : KeccakState → m KeccakState) : ChanM m E := do
   let c ← get
-  let state ← (keccak256With π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  let state ← (Pi1.chainStateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
   set { c with absorbed := c.cursor, state }
   return Pi1.challengeOf state
 

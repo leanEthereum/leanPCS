@@ -11,16 +11,16 @@ public import Pi2.Eval.Circuit.Graph
 
 `crates/leanvm/rec/src/circuit/compile.rs`'s node loop, checked against the circuit: every live node of the expanded
 graph (`Spec.Pi2.Compile.expand`) has its value in the circuit, on any satisfying witness. An element node's three
-limbs (the trace's `limbs`) hold its element; a seed's or a hash's digest bits (and the rate's, for a wide draw) hold
+limbs (the trace's `limbs`) hold its element; a seed's or a hash's state bits (and the rate's, for a wide draw) hold
 its rate's bits. The graph is read on the public input the statement port spells (`Facts.statementBytes`) and the
 stream the witness's free bits and free limbs spell (`streamOf`).
 
 `nodeCheck`, evaluable, asks of each live node what the compiler does: a constant's limbs evaluate to its words; a
 statement word is its packed limb; a hashed read's limbs pack its stream bytes' bits, a read never hashed is a
 24-byte scalar owning its bytes; a sum's limbs are the operands' sums (an `e-add` unit), a product's an `e-mul` unit's
-of the operands' limbs; a challenge's limbs pack its digest's (or rate's) bytes; a bit field packs the field's
-bits; a seed's or a hash's Keccak-256 is a checked chain of Keccak-f instances (`Sponge.chainOk`) on its message, its
-digest bits the last instance's outputs. `nodes_ok` proves every live node holds its value, by induction over the
+of the operands' limbs; a challenge's limbs pack its state's (or rate's) bytes; a bit field packs the field's
+bits; a seed's or a hash's SHAKE256 is a checked chain of Keccak-f instances (`Sponge.chainOk`) on its message, its
+state bits the last instance's outputs. `nodes_ok` proves every live node holds its value, by induction over the
 nodes.
 -/
 

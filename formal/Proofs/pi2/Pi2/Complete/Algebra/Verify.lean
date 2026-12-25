@@ -12,7 +12,7 @@ import LeanPcs.OpenPruned
 /-!
 # The verifier on the honest stream
 
-`Pi2.Sound.verifyWith_eq`: the verifier is the chain of Keccak-256 calls over the stream's segments, then arithmetic. On
+`Pi2.Sound.verifyWith_eq`: the verifier is the chain of SHAKE256 calls over the stream's segments, then arithmetic. On
 the honest stream (`streamOf`'s: the reads, `W`'s and `Q`'s commitments, the fold values and `σ(t)`), the segments are
 its parts, so the chain is the prover's and the reduction reads back what the prover sent.
 -/
@@ -169,7 +169,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
       List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
       List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,
       List.drop_of_length_le, List.take_of_length_le, Option.map_some, honestHead, Sound.headOf,
-      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and]
+      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and,
+      Spec.Pi1.seedWith]
   refine ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', rfl, rfl, rfl⟩
 
 end Pi2.Complete.Alg

@@ -484,7 +484,7 @@ end Generic
 /-! ## The verifier on the stream -/
 
 /-- The contract's 16-byte name (`contract::NAME`). -/
-def name : Bytes := ascii "leanVM-univar-v2"
+def name : Bytes := ascii "leanVM-univar-v3"
 
 /-- The tag the contract's IV starts with. -/
 def ivTag : Bytes := ascii "leanVM-univar-iv"
@@ -503,10 +503,11 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the Keccak-256 of the tag, the program's IV,
-the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the shape and the variant. -/
+/-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: SHAKE256-320 (`chainStateWith`, 40 bytes)
+of the tag, the program's IV, the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the
+shape and the variant. -/
 def contractIvWith (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : m Bytes :=
-  keccak256With π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
+  chainStateWith π (ivTag ++ programIv ++ setup.bytes ++ shapeBytes shape ++ variantBytes)
 
 /-- **The verifier on the stream**, over `π` (`rust_verifier_with`): the seed of the contract's IV and the public
 input, the reduction, nothing of the stream left. The reduction or its error, and the channel (whose `zeros` are

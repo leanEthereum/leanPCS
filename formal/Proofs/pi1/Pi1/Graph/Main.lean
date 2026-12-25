@@ -212,10 +212,10 @@ theorem claims_eq {env : Env} {rF : Recorder} (hg : Good rF) (setup : Spec.LeanP
 theorem chan_r0 (env : Env) :
     KeccakChannel.start (Id.run (seedWith env.π name env.iv env.publicInput)) env.stream = chanOf env r0 := by
   unfold chanOf KeccakChannel.start
-  have hv : valueAt env r0 r0.state = .rate (Id.run (keccak256RateWith env.π (name ++ env.iv ++ env.publicInput))) :=
+  have hv : valueAt env r0 r0.state = .rate (Id.run (chainRateWith env.π (name ++ env.iv ++ env.publicInput))) :=
     valueAt_of_node good_r0 (rfl : r0.nodes[0]? = some .seed)
   rw [hv]
-  simp only [r0, seedWith, keccak256With_eq, Value.bytes, Array.map_empty]
+  simp only [r0, seedWith, chainStateWith_eq, Value.bytes, Array.map_empty]
   rfl
 
 /-- Evaluating the final graph's nodes in order gives `vals env rF`. -/

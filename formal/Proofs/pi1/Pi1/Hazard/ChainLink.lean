@@ -67,11 +67,11 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
           LostWonIn (hazardSpec shape) (hazardR shape) (LeanPcs.commitQueries (Lg ++ r.2)) := by
   subst hpw
   unfold relsWith KeccakChannel.initWith seedWith
-  simp only [Pi1.Bytes.keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
-  refine always_recorded_bind (always_recorded_keccak256RateWith _) fun q hq ↦ ?_
+  simp only [Pi1.Bytes.chainStateWith_eq_take, bind_assoc, bind_map_left, pure_bind]
+  refine always_recorded_bind (always_recorded_chainRateWith _) fun q hq ↦ ?_
   obtain ⟨t₀, ht₀, he⟩ := hq
   change Always (recorded (runC (reduceRels shape (publicWords publicInput)) Rpm.queryPermutation
-    (KeccakChannel.start (q.1.take 32) stream))) _
+    (KeccakChannel.start (q.1.take stateBytes) stream))) _
   rw [hnf]
   refine (always_nf shape _ _ rfl).mono fun r hr out hout hz Lg ↦ ?_
   obtain ⟨xs, done, c₁, htr, htf⟩ := hr out hout
@@ -79,7 +79,8 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
   · exact Or.inl hcap
   right
   rw [he] at htr
-  have hs : (KeccakChannel.start ((rateOf t₀.1).take 32) stream).state.length = 32 := length_rateOf_take _
+  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream).state.length = stateBytes :=
+    length_rateOf_take _
   obtain ⟨hxl, hdone⟩ := trace_done (preProg shape (publicWords publicInput)) (layout shape) r.2 htr hs
   have hT : ∀ e ∈ LeanPcs.commitQueries (q.2 ++ r.2), e ∈ LeanPcs.commitQueries (Lg ++ (q.2 ++ r.2)) :=
     fun e he ↦ by rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he

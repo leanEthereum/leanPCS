@@ -101,8 +101,8 @@ def qCOf (c : Circuit) (w : Array K) (α γ : E) : Array E :=
 /-- `Q`'s words (`streamWith`'s step 4). -/
 def qWordsOf (c : Circuit) (w : Array K) (α γ : E) : Array K := quotientWords c.logN (hCOf c w α γ) (qCOf c w α γ)
 
-/-- A Keccak-256 call at the permutation. -/
-abbrev kg (data : Bytes) : Bytes := Id.run (Spec.keccak256With (pg g) data)
+/-- A call of the chain's hash at the permutation. -/
+abbrev kg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainStateWith (pg g) data)
 
 /-- A commitment's root bytes and out-of-domain answer, as the stream carries them. -/
 def comBytes (com : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes com.root ++ Pi1.scalarBytes
@@ -180,7 +180,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
   simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, Base.id_bind,
     id_map, Base.id_pure, Chan.init, List.nil_append, zero_add,
     List.append_nil, qWordsOf, hCOf, qCOf,
-    gammasAt, kg, comBytes, Instance.spec]
+    gammasAt, kg, comBytes, Instance.spec, Pi1.seedWith]
   obtain ⟨F, hF⟩ : ∃ F, (VerifierSpec.of inst.circuit).fold = F := ⟨_, rfl⟩
   rw [hF]
   rcases hW : Spec.LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape.n

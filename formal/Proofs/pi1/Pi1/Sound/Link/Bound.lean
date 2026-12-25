@@ -80,7 +80,7 @@ theorem drop_label {iv pi : Bytes} (h : pi.length = 32) : labelOf (name ++ iv ++
 theorem getElem_doneOf (L : Layout) (rounds : List RoundSpec) (xs : List (Bytes × SpSt))
     (hl : xs.length = rounds.length) (k : ℕ) (hk : k < (doneOf L [] rounds xs).length) :
     (doneOf L [] rounds xs)[k] =
-      (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop 32).getD k []),
+      (parseRound L k (rounds.getD k ⟨false, 0, 0⟩) ((xs.map fun p ↦ p.1.drop stateBytes).getD k []),
       drawChals (L.draw k) (xs[k]'(by simp [doneOf, hl] at hk; omega)).2.1) := by
   have hk' : k < xs.length := by simp [doneOf, hl] at hk; omega
   simp [doneOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk',
@@ -89,9 +89,9 @@ theorem getElem_doneOf (L : Layout) (rounds : List RoundSpec) (xs : List (Bytes 
 /-- **A traced transcript is its chunks parsed**: round `k`'s message is its chunk parsed, the chunk of the layout's
 length, its challenges a draw of the layout's. -/
 theorem doneOf_parsed (L : Layout) (rounds : List RoundSpec) (xs : List (Bytes × SpSt)) (stream : Bytes)
-    (hxl : xs.length = rounds.length) (hch : xs.map (fun p ↦ p.1.drop 32) = chunksFrom L 0 rounds stream)
+    (hxl : xs.length = rounds.length) (hch : xs.map (fun p ↦ p.1.drop stateBytes) = chunksFrom L 0 rounds stream)
     (hchl : ∀ k (hk : k < xs.length),
-      (xs[k].1.drop 32).length = L.roundBytes (0 + k) (rounds.getD k ⟨false, 0, 0⟩)) :
+      (xs[k].1.drop stateBytes).length = L.roundBytes (0 + k) (rounds.getD k ⟨false, 0, 0⟩)) :
     ∀ k (hk : k < (doneOf L [] rounds xs).length),
       ((doneOf L [] rounds xs)[k]).1 = parseRound L k (rounds.getD k ⟨false, 0, 0⟩)
           ((chunksFrom L 0 rounds stream).getD k []) ∧
@@ -108,7 +108,7 @@ theorem doneOf_parsed (L : Layout) (rounds : List RoundSpec) (xs : List (Bytes �
 
 /-- Words on a round's chunk (its message past the state) are the words at its message. -/
 theorem wordsAt_of_on {S : ChainSpec Bytes} {log : Rpm.Log} {k : ℕ} {x : Bytes} {w : Option Words}
-    (h : WordsOn S log k (x.drop 32) w) : WordsAt S log k x w := by
+    (h : WordsOn S log k (x.drop stateBytes) w) : WordsAt S log k x w := by
   unfold WordsAt
   split
   · next h' => exact h.1 h'
@@ -153,11 +153,12 @@ theorem always_reach (adversary : Adversary) :
   right
   have hT : ∀ e ∈ LeanPcs.commitQueries r.2, e ∈ LeanPcs.commitQueries (Lg' ++ r.2) := fun e he ↦ by
     rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he
-  have hs : (KeccakChannel.start ((rateOf t₀.1).take 32) a.stream).state.length = 32 := length_rateOf_take _
+  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) a.stream).state.length = stateBytes :=
+    length_rateOf_take _
   obtain ⟨hxl, hdone⟩ := trace_done (pa.prog pw) pa.layout r.2 htr hs
   rw [pa.prog_rounds] at hxl
   obtain ⟨hch, hchl⟩ := trace_chunks (pa.prog pw) pa.layout r.2 htr hs
-  have hrest : rest (KeccakChannel.start ((rateOf t₀.1).take 32) a.stream) = a.stream := by
+  have hrest : rest (KeccakChannel.start ((rateOf t₀.1).take stateBytes) a.stream) = a.stream := by
     simp [rest, KeccakChannel.start]
   rw [hrest, pa.prog_rounds] at hch
   simp only [List.length_nil] at hch hchl hdone

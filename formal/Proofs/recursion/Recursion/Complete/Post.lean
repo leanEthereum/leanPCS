@@ -159,14 +159,14 @@ theorem verifyT_parts {inst : Instance} {claim stream : Bytes} {head : Head} {r 
     (h : Id.run (verifyTWith π inst claim stream) = some (head, r)) :
     ∃ publicInput s₁ s₂, Spec.Pi2.publicInputOf claim = some publicInput ∧
       ((headWith π inst.spec (statementWords publicInput)).run
-          (Chan.init (Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run =
+          (Chan.init (Id.run (Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run =
         some (head, s₁) ∧ ((tailWith π inst.spec head).run s₁).run = some (r, s₂) := by
   unfold verifyTWith at h
   rcases hp : Spec.Pi2.publicInputOf claim with _ | publicInput
   · rw [hp] at h; cases h
   · rw [hp] at h
     simp only [Id.run_bind] at h
-    set seed := Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))
+    set seed := Id.run (Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim))
     rcases hrun : ((do
         let head ← headWith π inst.spec (statementWords publicInput)
         let reduced ← tailWith π inst.spec head
@@ -190,7 +190,7 @@ theorem headOf_of_verifyT {inst : Instance} {claim stream : Bytes} {head : Head}
   rw [hp]
   simp only
   change Option.map Prod.fst (((headWith π inst.spec (statementWords publicInput)).run
-    (Chan.init (Id.run (Spec.keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run) = some head
+    (Chan.init (Id.run (Spec.Pi1.chainStateWith π (inst.spec.fold.name ++ inst.iv ++ claim))) stream)).run) = some head
   rw [h1]
   rfl
 

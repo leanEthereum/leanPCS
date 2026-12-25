@@ -13,7 +13,7 @@ The prefix's chain (`hazardSpec`): π1-rec4's rounds up to the values at `t` lai
 words are read: the lists are `1`), any label. Its round-by-round state (`hazardR`, statements `Unit`): the opened
 transcript has reached `C2`'s round and that round's first challenge `t` is a root of
 `Z_bad = (y_0 + X)(y_0 + p_0)` at Flock's point `p` of the rounds before it (`HitOp`). The state is monotone, so the
-only round that can turn it is `C2`'s, whose wide draw's first challenge is read off the rate's bytes `8 … 32`: at most
+only round that can turn it is `C2`'s, whose wide draw's first challenge is read off the rate's bytes `16 … 40`: at most
 `deg Z_bad · 2^896 ≤ 2^17 · 2^896` rate answers (**`counts_le`**; `Z_bad ≠ 0` and of degree at most `2 · 2^κ` at the
 reference shapes, `zBad_ne_zero`, `natDegree_zBad_le`).
 -/

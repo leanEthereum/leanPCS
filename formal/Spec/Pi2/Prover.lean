@@ -7,7 +7,7 @@ public import Spec.Membership.Prover
 public import Spec.Pi1.Data.Shapes
 
 /-!
-# π2v10: the honest prover
+# π2v11: the honest prover
 
 `crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
 `crates/membership/quotient/src/ntt.rs` (`coefficients_cols_of`, `subset_sums`, `values`) and
@@ -307,7 +307,7 @@ def streamWith (inst : Instance) (claim reads : Bytes) (w : Array K) :
   let n := 2 ^ mm
   let qv := (stackVars mm).2.1
   let offset := extensionOffset mm
-  let seed ← keccak256With π (spec.fold.name ++ inst.iv ++ claim)
+  let seed ← Pi1.seedWith π spec.fold.name inst.iv claim
   let wNovel := Membership.coefficients mm 0 (Membership.padTo w n)
   let wWords := subsetSums mm wNovel
   let sWords := (setupWords c).toArray

@@ -325,7 +325,7 @@ theorem valOf_le {env : Env} {r r' : Recorder} (hg : Good r) (hle : Le r r') (hr
 /-- **The verifier's channel** the recorder's state stands for: the stream, the cursor, the bytes absorbed, the
 state node's digest, the zeros' values. -/
 def chanOf (env : Env) (r : Recorder) : KeccakChannel :=
-  ⟨env.stream.toArray, r.cursor, r.absorbed, (valueAt env r r.state).bytes.take 32, r.zero.map (valE env r)⟩
+  ⟨env.stream.toArray, r.cursor, r.absorbed, (valueAt env r r.state).bytes.take stateBytes, r.zero.map (valE env r)⟩
 
 end Pi1.Graph
 
