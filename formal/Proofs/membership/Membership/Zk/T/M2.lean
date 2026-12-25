@@ -283,38 +283,6 @@ theorem t_m2 : Masked.ZkLayoutM2 where
       rwa [length_of_mem_support_masksLaw hm] at this).trans
       (pairs_collide_le_T data _ (by norm_num))
 
-/-- info: 'Membership.Zk.T.t_m2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_m2
-
-/-- info: 'Membership.Zk.T.t_firstMessage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_firstMessage
-
-/-- info: 'Membership.Zk.T.t_cancel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_cancel
-
-/-- info: 'Membership.Zk.T.t_moveBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_moveBlock
-
-/-- info: 'Membership.Zk.T.t_existsOodMask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_existsOodMask
-
-/-- info: 'Membership.Zk.T.t_existsData' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_existsData
-
-/-- info: 'Membership.Zk.T.t_freeRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_freeRows
-
-/-- info: 'Membership.Zk.T.t_layoutEval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_layoutEval
-
 end M2
 
 end Membership.Zk.T

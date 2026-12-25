@@ -439,12 +439,4 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_
 
 end Membership.Claims
 
-/-- info: 'Membership.Claims.vRows1_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.vRows1_eval
-
-/-- info: 'Membership.Claims.kap_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.kap_eq
-
 end

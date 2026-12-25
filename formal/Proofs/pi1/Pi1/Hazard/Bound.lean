@@ -190,15 +190,3 @@ theorem Pr_hazard_le :
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.always_hazard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.always_hazard
-
-/-- info: 'Pi1.Hazard.Pr_hazard_le_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.Pr_hazard_le_of
-
-/-- info: 'Pi1.Hazard.Pr_hazard_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.Pr_hazard_le

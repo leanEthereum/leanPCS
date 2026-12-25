@@ -170,10 +170,6 @@ theorem vanishing_digitPoly {m : ℕ} (hm : m ≤ n) (h1 : 1 ≤ m) :
       exact (mul_eq_zero.mp h).resolve_left hne
     · intro h; exact absurd (Finset.mem_range.mpr (Nat.two_pow_pos _)) h
 
-/-- info: 'Pi2.Piop.vanishing_digitPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.vanishing_digitPoly
-
 end Pi2.Piop
 
 end

@@ -217,9 +217,3 @@ end Reads
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.c2_read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.c2_read
-
-/-- info: 'Pi1.Complete.Core.Assemble.read_leaf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.read_leaf

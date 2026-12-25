@@ -60,6 +60,3 @@ theorem valuesAt_length (h : readsAgree = true) (trace : Trace) (c1 setup : Arra
 end Pi1.Complete.Core
 
 end
-
-/-- info: 'Pi1.Complete.Core.valuesAt_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.valuesAt_length

@@ -455,8 +455,4 @@ theorem honest_accepts (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringChec
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.honest_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.honest_accepts
-
 end

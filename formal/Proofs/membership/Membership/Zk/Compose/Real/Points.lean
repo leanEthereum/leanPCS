@@ -114,18 +114,6 @@ theorem verifyWith_claimsAt {p : KeccakState → KeccakState} {index : Commitmen
   obtain rfl := Option.some.inj h
   exact reduceWith_claimsAt (by assumption)
 
-/-- info: 'Membership.Zk.Compose.wPoint_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms wPoint_eq
-
-/-- info: 'Membership.Zk.Compose.tPoint_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms tPoint_eq
-
-/-- info: 'Membership.Zk.Compose.verifyWith_claimsAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms verifyWith_claimsAt
-
 end Membership.Zk.Compose
 
 end

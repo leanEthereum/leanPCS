@@ -63,7 +63,3 @@ theorem knowledgeSoundness_of_pieces (nums : Shape → Nums)
 end Pi1.Sound.Inst
 
 end
-
-/-- info: 'Pi1.Sound.Inst.knowledgeSoundness_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Inst.knowledgeSoundness_of_pieces

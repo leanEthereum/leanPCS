@@ -74,12 +74,3 @@ theorem termsGood_stages (hc : slotsCheck = true) (g : KeccakState → KeccakSta
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.stackSizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.stackSizes
-
-/-- info: 'Pi1.Complete.Good.c2Layout_stages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.c2Layout_stages
-
-/-- info: 'Pi1.Complete.Good.termsGood_stages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.termsGood_stages

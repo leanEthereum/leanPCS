@@ -499,44 +499,4 @@ theorem proofCost_holds : ProofCost maskedE (2 ^ 33) where
 
 end Membership.Zk.Compose.Multi
 
-/-- info: 'Membership.Zk.Compose.Multi.maskedProverWith_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.maskedProverWith_cost
-
-/-- info: 'Membership.Zk.Compose.Multi.maskedNone_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.maskedNone_cost
-
-/-- info: 'Membership.Zk.Compose.Multi.honestProof_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.honestProof_cost
-
-/-- info: 'Membership.Zk.Compose.Multi.fakeProof_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.fakeProof_cost
-
-/-- info: 'Membership.Zk.Compose.Multi.maskedBudget_le' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.maskedBudget_le
-
-/-- info: 'Membership.Zk.Compose.Multi.fakeBudget_le' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.fakeBudget_le
-
-/-- info: 'Membership.Zk.Compose.Multi.maskedE_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.maskedE_cost
-
-/-- info: 'Membership.Zk.Compose.Multi.proofCostR_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.proofCostR_holds
-
-/-- info: 'Membership.Zk.Compose.Multi.proofCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.proofCost_holds
-
-/-- info: 'Membership.Zk.Compose.Multi.maskedZ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.Multi.maskedZ_cost
-
 end

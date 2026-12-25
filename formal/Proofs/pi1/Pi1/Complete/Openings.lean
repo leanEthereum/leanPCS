@@ -42,8 +42,4 @@ theorem openingBounds_of {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (hC :
 
 end Pi1.Complete
 
-/-- info: 'Pi1.Complete.openingBounds_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.openingBounds_of
-
 end

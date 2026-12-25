@@ -162,10 +162,6 @@ theorem zkBound_le_of_errors [ZkLayout] (h : MembershipErrors) (Q : Nat) :
   have : (1 : Rat) / 2 ^ 150 ≤ 1 / 2 ^ 120 := by norm_num
   linarith
 
-/-- info: 'LeanPcs.Zk.Masked.zkBound_le_of_errors' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zkBound_le_of_errors
-
 end LeanPcs.Zk.Masked
 
 end

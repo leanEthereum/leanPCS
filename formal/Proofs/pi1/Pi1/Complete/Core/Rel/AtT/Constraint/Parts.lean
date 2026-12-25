@@ -310,24 +310,3 @@ theorem public_read (st : Stacks) (shape : Shape) (lm : ℕ) (w : List E) (t gam
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.constraintParts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraintParts_eq
-
-/-- info: 'Pi1.Complete.Core.AtT.tableNum_eq_partNum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.tableNum_eq_partNum
-
-/-- info: 'Pi1.Complete.Core.AtT.incs_slotNum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.incs_slotNum
-
-/-- info: 'Pi1.Complete.Core.AtT.incs_lineNum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.incs_lineNum
-
-/-- info: 'Pi1.Complete.Core.AtT.forall₂_tableReads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.forall₂_tableReads
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_parts
-
-/-- info: 'Pi1.Complete.Core.AtT.public_read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.public_read

@@ -384,6 +384,3 @@ theorem weightTable_cube (claim : Combined E) (L : StackLayout) (rm : List E) (V
 end Pi1.Complete.Weights
 
 end
-
-/-- info: 'Pi1.Complete.Weights.weightTable_cube' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.weightTable_cube

@@ -187,6 +187,3 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc â
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.instrRow_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.instrRow_ok

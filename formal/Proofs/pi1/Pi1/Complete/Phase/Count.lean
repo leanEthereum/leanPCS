@@ -40,11 +40,3 @@ theorem valuesAt_length (trace : Trace) (c1 setup : Array K) (c2 : C2Data) (alph
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.valuesAt_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.valuesAt_length
-
-/-- info: 'Pi1.Complete.readsAgree_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.readsAgree_eq

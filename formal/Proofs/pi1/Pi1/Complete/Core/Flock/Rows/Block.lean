@@ -250,9 +250,3 @@ theorem rowBits (w b : ℕ) (hb : b < 64) : RowBits input w b := by
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.linParity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linParity
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.rowBits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.rowBits

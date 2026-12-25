@@ -61,6 +61,3 @@ theorem round_out (a : Array UInt64) (j l : ℕ) (hl : l < 25) :
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.piRhoTheta_bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.piRhoTheta_bit

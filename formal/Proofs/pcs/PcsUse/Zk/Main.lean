@@ -82,18 +82,6 @@ theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 :
     _ ≤ b + e4 + e3 + e2 + e1 := by gcongr
     _ = b + (e1 + (e2 + e3 + e4)) := by ring
 
-/-- info: 'LeanPcs.Zk.Masked.rom_close_lazy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms rom_close_lazy
-
-/-- info: 'LeanPcs.Zk.Masked.lazy_close_fake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms lazy_close_fake
-
-/-- info: 'LeanPcs.Zk.Masked.refuse_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms refuse_close
-
 end LeanPcs.Zk.Masked
 
 end

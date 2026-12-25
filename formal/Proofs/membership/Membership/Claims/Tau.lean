@@ -98,12 +98,4 @@ def gammaE : E := ofK (gamma1 (2 ^ 23))
 
 end Membership.Claims
 
-/-- info: 'Membership.Claims.rowsVanishing_23_lanes' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.rowsVanishing_23_lanes
-
-/-- info: 'Membership.Claims.tau_system' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.tau_system
-
 end

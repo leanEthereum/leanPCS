@@ -81,7 +81,3 @@ theorem diffsFlock_of (D : Dep) (hI : RingInner D) (s : St4) (c1 : Stk) (ch : Li
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.diffsFlock_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.diffsFlock_of

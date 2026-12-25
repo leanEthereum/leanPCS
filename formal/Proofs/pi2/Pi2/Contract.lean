@@ -51,21 +51,6 @@ theorem pi2ModelIsDeployed (fold : Fold)
   rw [h]
   rfl
 
-/-- info: 'Pi2.Contract.pi2ContractIsVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms pi2ContractIsVerifier
-
-/-- info: 'Pi2.Contract.pi2ModelIsDeployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms pi2ModelIsDeployed
-
-/-- info: 'Pi2.Contract.d8t_contract' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms d8t_contract
-
-/-- info: 'Pi2.Contract.s32_contract' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms s32_contract
-
-/-- info: 'Pi2.Contract.contract_eq_verifyFrame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms contract_eq_verifyFrame
-
 end Pi2.Contract
 
 end

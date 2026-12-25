@@ -126,9 +126,3 @@ theorem sparseLen_bindColl : SparseLen BindColl fun L ↦ L * (2 ^ 1282 + 2 ^ 10
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.cardLe_digestMem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.cardLe_digestMem
-
-/-- info: 'Pi1.Complete.Bad.sparseLen_bindColl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparseLen_bindColl

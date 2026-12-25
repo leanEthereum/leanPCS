@@ -82,16 +82,4 @@ theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : Li
 
 end Pi1.Flock
 
-/-- info: 'Pi1.Flock.structuredTerminal_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.structuredTerminal_eq
-
-/-- info: 'Pi1.Flock.lagrangeWeights_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.lagrangeWeights_eq
-
-/-- info: 'Pi1.Flock.eqKernel_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.eqKernel_eq
-
 end

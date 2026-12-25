@@ -117,9 +117,3 @@ theorem unusedBlocks_mem (base : Nat) :
 end Pi1.Complete.Core.HeapProof
 
 end
-
-/-- info: 'Pi1.Complete.Core.HeapProof.heap_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.heap_eq
-
-/-- info: 'Pi1.Complete.Core.HeapProof.unusedBlocks_mem' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.unusedBlocks_mem

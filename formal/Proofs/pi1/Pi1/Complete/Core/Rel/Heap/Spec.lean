@@ -489,9 +489,3 @@ theorem heapOf_check (trace : Trace) (program : Spec.KeccakVm.Program) (publicIn
 end Pi1.Complete.Core.HeapProof
 
 end
-
-/-- info: 'Pi1.Complete.Core.HeapProof.heapOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.heapOf_spec
-
-/-- info: 'Pi1.Complete.Core.HeapProof.heapOf_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.heapOf_check

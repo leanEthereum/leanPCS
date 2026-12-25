@@ -368,19 +368,3 @@ theorem completeness_of_core' {Bad : (KeccakState → KeccakState) → Deploymen
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.residual_of_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.residual_of_core
-
-/-- info: 'Pi1.Complete.completeness_of_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_core
-
-/-- info: 'Pi1.Complete.tailG_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.tailG_natural
-
-/-- info: 'Pi1.Complete.completeness_of_core'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_core'

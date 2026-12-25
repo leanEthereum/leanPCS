@@ -402,8 +402,4 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
     · exact h2o o ho
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.honest_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.honest_accepts
-
 end

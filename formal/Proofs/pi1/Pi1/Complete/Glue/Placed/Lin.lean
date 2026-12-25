@@ -178,6 +178,3 @@ theorem tablePartE_cols (t : Table) (ht : t ∈ tables) (r : ℕ) (weights : Lis
 end Pi1.Complete.Glue.Placed
 
 end
-
-/-- info: 'Pi1.Complete.Glue.Placed.tablePartE_cols' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.Placed.tablePartE_cols

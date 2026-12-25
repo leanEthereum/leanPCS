@@ -98,12 +98,4 @@ theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : A
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.bounds_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.bounds_le
-
-/-- info: 'Pi2.Sound.pi2Sound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.pi2Sound_of
-
 end

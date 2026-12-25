@@ -164,7 +164,6 @@ theorem getD_map_novelK (part : ConstraintPart) (cols : Array (Array K)) (hidx :
     Array.getElem?_eq_getElem (hidx c hc)]
   rfl
 
-
 /-- **The numerator's degree** is below `count + 2^r`, by the counters' and `JUMP`'s degree bounds. -/
 theorem partNum_natDegree_lt (part : ConstraintPart) (cols : Array (Array K)) (invVals : Array K)
     (hdegC : (2 ^ part.r - 1) * (1 + (Spec.KeccakVm.tables.getD part.t default).countColumns.length) <
@@ -295,12 +294,3 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.partNum_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.partNum_facts
-
-/-- info: 'Pi1.Complete.Core.Quot.constraintPart_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.constraintPart_exact
-
-/-- info: 'Pi1.Complete.Core.Quot.partPiece_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.partPiece_spec

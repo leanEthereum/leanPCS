@@ -140,12 +140,4 @@ theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode
 
 end Pi1.Sound
 
-/-- info: 'Pi1.Sound.knowledgeSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundness_of
-
-/-- info: 'Pi1.Sound.knowledgeSoundness_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundness_le
-
 end

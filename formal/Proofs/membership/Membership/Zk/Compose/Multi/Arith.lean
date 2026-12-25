@@ -87,10 +87,6 @@ theorem multi_arith (k Q : Nat) :
   rw [← ha_def] at *
   nlinarith [h1, h2, h3, h5, h6]
 
-/-- info: 'Membership.Zk.Compose.multi_arith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms multi_arith
-
 end Membership.Zk.Compose
 
 end

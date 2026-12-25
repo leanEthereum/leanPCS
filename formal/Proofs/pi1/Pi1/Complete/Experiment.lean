@@ -157,8 +157,4 @@ theorem completenessExperiment_eq (deployment : Deployment) (adversary : Complet
 
 end Pi1.Complete
 
-/-- info: 'Pi1.Complete.completenessExperiment_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completenessExperiment_eq
-
 end

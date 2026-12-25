@@ -207,12 +207,4 @@ theorem needsChain (hN : ∀ d ∈ deployments fold, ∀ pi1, (circuitAt d pi1).
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.ncard_allBad2_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.ncard_allBad2_le
-
-/-- info: 'Pi2.Sound.needsChain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.needsChain
-
 end

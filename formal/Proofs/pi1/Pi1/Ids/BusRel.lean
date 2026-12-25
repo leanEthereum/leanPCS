@@ -394,15 +394,3 @@ theorem relOf (deployment : Security.Pi1.Deployment) (hp : deployment.program.Va
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.rowPosition_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.rowPosition_lt
-
-/-- info: 'Pi1.Ids.auxOfFlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.auxOfFlock
-
-/-- info: 'Pi1.Ids.relOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.relOf

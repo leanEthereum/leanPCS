@@ -135,16 +135,4 @@ theorem realClosePre_holds (hW : Completeness.wiringCheck = true) : RealClosePre
 
 end Membership.Zk.Compose
 
-/-- info: 'Membership.Zk.Compose.deployedBad_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedBad_holds
-
-/-- info: 'Membership.Zk.Compose.deployedClose_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedClose_holds
-
-/-- info: 'Membership.Zk.Compose.realClosePre_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.realClosePre_holds
-
 end

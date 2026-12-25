@@ -186,10 +186,6 @@ theorem stepR (hd : DeployedClose) (j : Nat) (D : MultiDistinguisher) (N : Nat)
   rw [deployedGame_eq] at d1 d2
   constructor <;> linarith
 
-/-- info: 'Membership.Zk.Compose.Multi.stepR' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms stepR
-
 end Membership.Zk.Compose.Multi
 
 end

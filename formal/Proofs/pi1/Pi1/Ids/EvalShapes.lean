@@ -73,11 +73,3 @@ theorem slotsShort (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) : SlotsShort
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.diffsEval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.diffsEval
-
-/-- info: 'Pi1.Ids.slotsShort' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.slotsShort

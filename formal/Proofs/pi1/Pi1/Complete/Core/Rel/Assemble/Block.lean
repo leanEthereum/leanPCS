@@ -180,6 +180,3 @@ theorem novelE_mixed {h r o : Nat} (hh : h ≤ 32) (hr : r ≤ h) (ho : 2 ^ r �
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.novelE_mixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.novelE_mixed

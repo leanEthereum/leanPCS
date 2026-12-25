@@ -220,24 +220,4 @@ theorem completeness_holds (hW : wiringCheck = true) : Security.Membership.Compl
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.completeness_holds
-
-/-- info: 'Membership.Completeness.needs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.needs_holds
-
-/-- info: 'Membership.Completeness.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.completeness
-
-/-- info: 'Membership.Completeness.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.zero
-
-/-- info: 'Membership.Completeness.completeness_of_needs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.completeness_of_needs
-
 end

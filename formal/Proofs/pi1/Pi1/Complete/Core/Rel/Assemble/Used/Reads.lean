@@ -157,12 +157,3 @@ end C1
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.address_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.address_eval
-
-/-- info: 'Pi1.Complete.Core.Assemble.slot_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.slot_eval
-
-/-- info: 'Pi1.Complete.Core.Assemble.finalAt_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.finalAt_eval

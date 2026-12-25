@@ -80,3 +80,5 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "PcsUse"
+# The package and its axiom audit (`PcsUse/Axioms.lean`, `Base.AxiomAudit`).
+roots = ["PcsUse", "PcsUse.Axioms"]

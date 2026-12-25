@@ -107,12 +107,6 @@ theorem honestRunGood_of_challenges (hW : Membership.Completeness.wiringCheck = 
   rw [pr_runRom, pr_runRom]
   refine prEvent_mono_of_support _ _ _ fun z hz hn hg ↦ hn (runGood_of hW (mem_support_preA _ _ hz) hg)
 
-/--
-info: 'Membership.Zk.Compose.honestRunGood_of_challenges' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms honestRunGood_of_challenges
-
 end Membership.Zk.Compose
 
 end

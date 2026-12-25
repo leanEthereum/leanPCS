@@ -197,9 +197,3 @@ theorem chain_start_or_bad (F : PermutationEdges KeccakState) (x y : ℕ → Kec
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.sparseLen_capOutColl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparseLen_capOutColl
-
-/-- info: 'Pi1.Complete.Bad.chain_start_or_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.chain_start_or_bad

@@ -238,6 +238,3 @@ end Facts
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.traceFacts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceFacts_of

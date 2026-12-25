@@ -73,7 +73,3 @@ theorem zb_ne_zero (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (fd : Done) 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.zb_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.zb_ne_zero

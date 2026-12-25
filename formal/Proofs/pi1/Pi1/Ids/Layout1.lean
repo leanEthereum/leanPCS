@@ -134,11 +134,3 @@ theorem limbs_absent (columns : List (Column × ℕ × Bool)) (col : Column)
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.limbs_single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.limbs_single
-
-/-- info: 'Pi1.Ids.limbs_absent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.limbs_absent

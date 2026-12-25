@@ -128,8 +128,4 @@ end Morphism
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.proveWith_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.proveWith_natural
-
 end

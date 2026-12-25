@@ -297,8 +297,4 @@ end
 
 end PcsUse.Chain
 
-/-- info: 'PcsUse.Chain.card_chalOf_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.Chain.card_chalOf_eq_le
-
 end

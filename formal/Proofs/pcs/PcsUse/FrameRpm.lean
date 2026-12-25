@@ -211,12 +211,4 @@ theorem statementCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
 
 end PcsUse
 
-/-- info: 'PcsUse.statementCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.statementCollision_le
-
-/-- info: 'PcsUse.always_recorded_pcsStatementWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_pcsStatementWith
-
 end

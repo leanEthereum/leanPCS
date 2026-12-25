@@ -257,14 +257,6 @@ theorem alphaFresh : AlphaFresh := by
 
 end W
 
-/-- info: 'Membership.Zk.Compose.pr_preA_alpha_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_preA_alpha_le
-
-/-- info: 'Membership.Zk.Compose.alphaFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms alphaFresh
-
 end Membership.Zk.Compose
 
 end

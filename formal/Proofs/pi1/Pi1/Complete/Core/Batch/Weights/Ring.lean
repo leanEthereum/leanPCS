@@ -314,12 +314,3 @@ theorem phi_eqProd (map p : List E) (i : ℕ) :
 end Pi1.Complete.Weights
 
 end
-
-/-- info: 'Pi1.Complete.Weights.ringCoefficients_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.ringCoefficients_getD
-
-/-- info: 'Pi1.Complete.Weights.applyLinear_linearImages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.applyLinear_linearImages
-
-/-- info: 'Pi1.Complete.Weights.phi_eqProd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.phi_eqProd

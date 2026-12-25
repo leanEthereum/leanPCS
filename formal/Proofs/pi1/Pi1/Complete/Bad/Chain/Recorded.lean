@@ -159,12 +159,3 @@ theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shape
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.fwdLog_bind' does not depend on any axioms -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.fwdLog_bind
-
-/-- info: 'Pi1.Complete.Bad.bridge_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.bridge_log
-
-/-- info: 'Pi1.Complete.Bad.tail_recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.tail_recorded

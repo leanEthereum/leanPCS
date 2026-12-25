@@ -376,14 +376,8 @@ theorem qfBlock (D : Dep) : QfBlock D := by
     have h4 : total ≤ max total 2 := le_max_left _ _
     exact h.trans (h4.trans (h2.trans h3))
 
-/-- info: 'Pi1.Ids.qfBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.qfBlock
-
 /-- **`RingInner`** at a batch of at most `64` variables. -/
 theorem ringInner_holds (D : Dep) (hV : batchV D.shape ≤ 64) : RingInner D := ringInner_of D hV (qfBlock D)
-
-/-- info: 'Pi1.Ids.ringInner_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.ringInner_of
 
 end Pi1.Ids
 

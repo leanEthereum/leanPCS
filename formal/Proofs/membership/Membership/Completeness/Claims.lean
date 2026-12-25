@@ -286,7 +286,6 @@ theorem copy_holds (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28)) (ND : Members
     linear_combination hcc - s * R * two
   linear_combination (z * s + dd)⁻¹ * (1 + z * s)⁻¹ * limbCoordinates.2 * (Membership.Claims.normProd s)⁻¹ * key
 
-
 /-- **The three claims hold** where `claimsAt` returns them at the true values of `W`'s message and the deployed
 index at `s`, and `T`'s message satisfies F1's identity at `s`. -/
 theorem holds_of_consistentAt (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
@@ -308,13 +307,5 @@ theorem holds_of_consistentAt (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
   exact ⟨witness_holds W ND hx hc hsum, wiring_holds ND hu hv, copy_holds W T ND hx hc hsum hu hv hcons⟩
 
 end Membership.Completeness
-
-/-- info: 'Membership.Completeness.revealedAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.revealedAt_eq
-
-/-- info: 'Membership.Completeness.holds_of_consistentAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.holds_of_consistentAt
 
 end

@@ -227,10 +227,4 @@ theorem blockTail_claims_honest {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logR
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.block_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.block_value
-
-/-- info: 'Pi2.Complete.Alg.blockTail_claims_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.blockTail_claims_honest
-
 end

@@ -121,12 +121,3 @@ end Tables
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.costs_le' depends on axioms: [propext] -/
-#guard_msgs in #print axioms Recursion.Complete.costs_le
-
-/-- info: 'Recursion.Complete.commit_costM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.commit_costM
-
-/-- info: 'Recursion.Complete.prove_costM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.prove_costM

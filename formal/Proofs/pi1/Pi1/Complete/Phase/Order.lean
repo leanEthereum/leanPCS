@@ -162,7 +162,3 @@ theorem reduceCombined_out (shape : Shape) (pw : List E) :
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.reduceCombined_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.reduceCombined_out

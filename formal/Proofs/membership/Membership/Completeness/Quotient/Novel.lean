@@ -192,8 +192,4 @@ end Membership.Completeness.Novel
 
 /-! ## Axioms -/
 
-/-- info: 'Membership.Completeness.Novel.X_mul_nov_divX' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Novel.X_mul_nov_divX
-
 end

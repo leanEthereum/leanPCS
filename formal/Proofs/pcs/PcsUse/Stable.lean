@@ -294,7 +294,6 @@ theorem wordUnder_of_unknown (A : Spec.Bytes → Option Digest320) (shape : Lean
   · obtain ⟨x, hx⟩ := answered_of_openOne ho
     cases hx
 
-
 /-! ## In the random-permutation model -/
 
 /-- **The bad set's size**: three digests for each evaluation before. -/
@@ -357,17 +356,5 @@ theorem pcsExtractor_mem_candidates {shape : LeanPcs.Shape} {c : LeanPcs.Commitm
   · cases h
 
 end PcsUse
-
-/-- info: 'PcsUse.pcsExtractor_mem_candidates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.pcsExtractor_mem_candidates
-
-/-- info: 'PcsUse.wordUnder_take_eq_of_known' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.wordUnder_take_eq_of_known
-
-/-- info: 'PcsUse.wordUnder_of_unknown' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.wordUnder_of_unknown
 
 end

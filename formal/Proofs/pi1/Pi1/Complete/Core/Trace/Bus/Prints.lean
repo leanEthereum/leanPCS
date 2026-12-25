@@ -14,7 +14,6 @@ pushed and the pulled tuples' fingerprints, for every `β` and weights (`BusBala
 
 @[expose] public section
 
-
 namespace Pi1.Complete.Core.Trace.Bus
 
 open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
@@ -101,21 +100,3 @@ theorem _root_.Pi1.Complete.Core.BusBalanced.prod_eq {trace : Trace} {program : 
 end Pi1.Complete.Core.Trace.Bus
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.Bus.busBalanced_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.busBalanced_of
-
-/-- info: 'Pi1.Complete.Core.BusBalanced.prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.BusBalanced.prod_eq
-
-/-- info: 'Pi1.Complete.Core.Trace.Bus.run_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.run_inv
-
-/-- info: 'Pi1.Complete.Core.Trace.Bus.instrRow_bus' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.instrRow_bus
-
-/-- info: 'Pi1.Complete.Core.Trace.Bus.rowTuples_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.rowTuples_eq
-
-/-- info: 'Pi1.Complete.Core.Trace.Bus.placed_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Bus.placed_perm

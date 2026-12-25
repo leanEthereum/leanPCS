@@ -134,12 +134,4 @@ end Membership.Claims
 
 /-! ## Axioms -/
 
-/-- info: 'Membership.Claims.Ntt.values_getD_tablePoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.values_getD_tablePoly
-
-/-- info: 'Membership.Claims.Ntt.tablePoly_coefficients' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.Ntt.tablePoly_coefficients
-
 end

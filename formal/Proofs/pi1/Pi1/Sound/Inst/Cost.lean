@@ -48,7 +48,3 @@ theorem verifierCost : VerifierCost (2 ^ 8 + 2) :=
 end Pi1.Sound.Inst
 
 end
-
-/-- info: 'Pi1.Sound.Inst.verifierCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Inst.verifierCost

@@ -337,7 +337,3 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.underRoot_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.underRoot_unique

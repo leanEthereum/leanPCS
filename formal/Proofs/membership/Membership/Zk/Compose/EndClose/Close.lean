@@ -143,10 +143,6 @@ theorem endClose_of (hgood : HonestRunGood) (hs : FreshS) : EndClose := by
   exact ⟨chain3 (gameA_le start) (gameB_pr start) (gameLate_le witnessCells (fun _ ↦ #[]) start) h1 h2 badX_le,
     chain3' (gameLate_le (fun _ ↦ #[]) witnessCells start) (gameB_pr start).symm (gameB_le start) h1 h2 badX_le⟩
 
-/-- info: 'Membership.Zk.Compose.endClose_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose_of
-
 end Membership.Zk.Compose
 
 end

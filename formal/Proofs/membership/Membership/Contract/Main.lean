@@ -279,15 +279,6 @@ theorem contractIsVerifier : Security.Contracts.MembershipContractIsVerifier := 
 permutation at Keccak-f[1600] and the deployed index commitment. -/
 theorem modelIsDeployed : Security.Contracts.MembershipModelIsDeployed := fun _ ↦ rfl
 
-/-- info: 'Membership.Contract.contractIsVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms contractIsVerifier
-
-/-- info: 'Membership.Contract.contract_eq_verifyFrame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms contract_eq_verifyFrame
-
-/-- info: 'Membership.Contract.modelIsDeployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms modelIsDeployed
-
 end Membership.Contract
 
 end

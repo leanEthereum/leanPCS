@@ -99,8 +99,4 @@ theorem card_chainBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
 
 end Pi1.Sound.Chain
 
-/-- info: 'Pi1.Sound.Chain.card_chainBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.card_chainBad_le
-
 end

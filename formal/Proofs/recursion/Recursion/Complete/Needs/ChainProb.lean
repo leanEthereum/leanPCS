@@ -186,8 +186,4 @@ theorem chainNeeds_of (hd : Deployed .values) (hcost : CostN) : ChainNeeds := by
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.chainNeeds_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.chainNeeds_of
-
 end

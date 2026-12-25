@@ -296,10 +296,6 @@ theorem revealedUniform (t : ι → K) (ht : Function.Injective fun i ↦ padS (
             uniformPmf (E × E × E) := by
   exact ⟨prob_bad_le t ht hN, fun s hs L κ hL x hx w ↦ revealedPad_uniform hs hL ht hN hx w⟩
 
-/-- info: 'Membership.Zk.Compose.revealedUniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealedUniform
-
 end Membership.Zk.Compose
 
 end

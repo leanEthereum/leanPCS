@@ -296,11 +296,3 @@ theorem pushP_eval (j : Fin 6) (R : ℕ → K) (cols : ℕ → Polynomial E) (θ
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.zActP_eval_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.zActP_eval_eq_zero_iff
-
-/-- info: 'Pi1.Ids.pullP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.pullP_eval

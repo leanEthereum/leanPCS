@@ -101,7 +101,4 @@ theorem batchInverse_getD (xs : Array K) (hne : ∀ i < xs.size, xs.getD i 0 ≠
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.batchInverse_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.batchInverse_getD
-
 end

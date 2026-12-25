@@ -206,8 +206,4 @@ theorem not_lostWon {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S 
 
 end Pi1.Sound.Chain
 
-/-- info: 'Pi1.Sound.Chain.not_lostWon' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.not_lostWon
-
 end

@@ -611,31 +611,3 @@ end Ids
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.heapRelationsE_mems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.heapRelationsE_mems
-
-/-- info: 'Pi1.Ids.qTerms_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.qTerms_eval
-
-/-- info: 'Pi1.Ids.evAt_col' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.evAt_col
-
-/-- info: 'Pi1.Ids.treeP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.treeP_eval
-
-/-- info: 'Pi1.Ids.rootP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.rootP_eval
-
-/-- info: 'Pi1.Ids.block_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.block_eval
-
-/-- info: 'Pi1.Ids.cq_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.cq_eval

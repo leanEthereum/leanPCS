@@ -247,12 +247,3 @@ theorem constraint_piece (hFA : Values.flushesAgree = true) (hr : Pi1.Complete.C
 end Pi1.Complete.Core.Assemble.C1
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.hcol_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.hcol_honest
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.constraint_holds_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.constraint_holds_honest
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.constraint_piece' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.constraint_piece

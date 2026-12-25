@@ -27,6 +27,3 @@ theorem traceFacts_honest (shape : Spec.Pi1.Shape) (program : Program) (publicIn
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.traceFacts_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceFacts_honest

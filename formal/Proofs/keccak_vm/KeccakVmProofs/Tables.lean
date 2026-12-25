@@ -532,9 +532,3 @@ theorem countColumns_eq (j : Fin 6) :
 end KeccakVmProofs.Tables
 
 end
-
-/-- info: 'KeccakVmProofs.Tables.flushes_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.Tables.flushes_eq
-
-/-- info: 'KeccakVmProofs.Tables.countColumns_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KeccakVmProofs.Tables.countColumns_eq

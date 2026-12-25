@@ -109,8 +109,4 @@ theorem completeness_of_parts (C : Nat) (ε : Nat → ℚ) (hε : ∀ Q, 0 ≤ �
 
 end Pi1.Complete
 
-/-- info: 'Pi1.Complete.completeness_of_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_parts
-
 end

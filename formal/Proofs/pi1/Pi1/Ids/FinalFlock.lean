@@ -196,7 +196,3 @@ theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {n
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.zerosVanish_fdD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.zerosVanish_fdD

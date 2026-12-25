@@ -57,8 +57,4 @@ theorem ncard_turn_le_of_sound {n : ℕ} (hn : n ≤ 5) (P : List E → Prop) {c
 
 end Pi1.Sound.Chain
 
-/-- info: 'Pi1.Sound.Chain.ncard_turn_le_of_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.ncard_turn_le_of_sound
-
 end

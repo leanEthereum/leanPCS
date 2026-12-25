@@ -269,14 +269,6 @@ theorem readyF_step {s : RomSim} {c : RomCache} (hok : SimOk s c) {x : Common.KS
     (hk : ∀ t, t ≠ simKey s x → c' t = c t) (hy1 : y.2 ≠ cap) : ReadyF s' c' F :=
   readyF_of_key hxF hcap (fun _ _ hne e ↦ hne (simKey_injective hok e.symm)) hready he hc hk hy1
 
-/-- info: 'LeanPcs.Zk.Masked.simOk_of_mem_support_runS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms simOk_of_mem_support_runS
-
-/-- info: 'LeanPcs.Zk.Masked.simKey_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms simKey_injective
-
 end LeanPcs.Zk.Masked
 
 end

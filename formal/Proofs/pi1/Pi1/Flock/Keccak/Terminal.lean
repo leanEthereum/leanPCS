@@ -190,7 +190,3 @@ theorem terminalSpecK : TerminalSpecK KeccakFlock.keccakFlockSpec := by
 end UniKeccakSound.KF
 
 end
-
-/-- info: 'UniKeccakSound.KF.terminalSpecK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.terminalSpecK

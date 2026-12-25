@@ -145,11 +145,3 @@ theorem batchVars_bench8 : batchVars Data.bench8 = 23 := by
 end Pi1.Sound.Link
 
 end
-
-/-- info: 'Pi1.Sound.Link.batchVars_reference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.batchVars_reference
-
-/-- info: 'Pi1.Sound.Link.batchVars_bench8' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.batchVars_bench8

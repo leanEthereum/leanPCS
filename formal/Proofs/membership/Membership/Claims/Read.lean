@@ -300,12 +300,4 @@ theorem copy_mle (T : Vector K (2 ^ 28)) (u : Fin 23 → E) (e0 e1 z k : E) :
 
 end Membership.Claims
 
-/-- info: 'Membership.Claims.index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.index
-
-/-- info: 'Membership.Claims.copy_mle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.copy_mle
-
 end

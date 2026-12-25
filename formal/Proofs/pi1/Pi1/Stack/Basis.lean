@@ -340,15 +340,3 @@ theorem setupAddress_value (program : Spec.KeccakVm.Program) {shape : Spec.Pi1.S
 end Pi1.Stack
 
 end
-
-/-- info: 'Pi1.Stack.point_eq_membership' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.point_eq_membership
-
-/-- info: 'Pi1.Stack.basisValue_bCoefficients' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.basisValue_bCoefficients
-
-/-- info: 'Pi1.Stack.setupAddress_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.setupAddress_value

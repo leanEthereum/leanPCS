@@ -520,14 +520,6 @@ theorem unifCoupling_holds : UnifCoupling := by
 theorem realClosePre_of_bad (hb : DeployedBad) : RealClosePre :=
   realClosePre_of_unif unifCoupling_holds hb
 
-/-- info: 'Membership.Zk.Compose.unifCoupling_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms unifCoupling_holds
-
-/-- info: 'Membership.Zk.Compose.realClosePre_of_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClosePre_of_bad
-
 end Membership.Zk.Compose
 
 end

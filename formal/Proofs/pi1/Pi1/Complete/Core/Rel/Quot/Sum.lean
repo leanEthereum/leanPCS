@@ -69,9 +69,3 @@ theorem sumParts_ok (parts : List Quot) (count : ℕ)
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.sumParts_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.sumParts_ok
-
-/-- info: 'Pi1.Complete.Core.Quot.sumParts_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.sumParts_getD

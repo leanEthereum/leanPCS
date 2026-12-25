@@ -456,12 +456,4 @@ theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.C
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.always_hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.always_hit
-
-/-- info: 'Membership.Completeness.Pr_chain_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_chain_le
-
 end

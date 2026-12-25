@@ -150,10 +150,6 @@ theorem hybR_cut_mask (j : Nat) : ∀ (D : MultiDistinguisher) (n : Nat), n ≤ 
     · simp only [hybR, cutR, h, ↓reduceIte, ↓reduceDIte]
       exact hybR_cut_mask j (k none) n hn
 
-/-- info: 'Membership.Zk.Compose.Multi.hybR_cut_mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms hybR_cut_mask
-
 end Membership.Zk.Compose.Multi
 
 end

@@ -279,33 +279,3 @@ theorem coreFacts_of_open (hrel : RelationsAtT) (hterms : TermsRead) : CoreFacts
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.slotsCheck_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.slotsCheck_eq
-
-/-- info: 'Pi1.Complete.Glue.c2Layout_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.c2Layout_holds
-
-/-- info: 'Pi1.Complete.Glue.order_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.order_holds
-
-/-- info: 'Pi1.Complete.Glue.ringReads_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.ringReads_holds
-
-/-- info: 'Pi1.Complete.Glue.termsGood_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.termsGood_holds
-
-/-- info: 'Pi1.Complete.Glue.corePieces_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.corePieces_of
-
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_open' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_open
-
-/-- info: 'Pi1.Complete.Glue.flock_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.flock_holds
-
-/-- info: 'Pi1.Complete.Glue.badY_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.badY_iff
-
-/-- info: 'Pi1.Complete.Glue.zBad_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.zBad_ne_zero

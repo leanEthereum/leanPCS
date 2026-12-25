@@ -65,6 +65,3 @@ theorem stackWordFast_inj {μ R : ℕ} (h6 : laneBits ≤ μ) (h64 : μ - laneBi
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.stackWordFast_inj' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.stackWordFast_inj

@@ -199,9 +199,3 @@ theorem coreFacts_of_pieces (P : CorePieces) : CoreFacts Bad := by
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_pieces
-
-/-- info: 'Pi1.Complete.Glue.claims_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.claims_eq

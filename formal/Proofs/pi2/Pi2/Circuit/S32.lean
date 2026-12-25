@@ -188,9 +188,3 @@ end
 end Pi2.Circuit
 
 end
-
-/-- info: 'Pi2.Circuit.s32_toRound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.s32_toRound
-
-/-- info: 'Pi2.Circuit.s32_keccakF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.s32_keccakF

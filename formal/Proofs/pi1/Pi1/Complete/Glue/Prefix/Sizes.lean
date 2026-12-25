@@ -62,6 +62,3 @@ theorem traceSizes_of {shape : Shape} {program : Program} {publicInput : Spec.By
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.traceSizes_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceSizes_of

@@ -135,24 +135,3 @@ theorem completeness : Security.Pi1.Completeness := completeness_of_rel Core.Ass
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.busAt_of_stagesA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.busAt_of_stagesA
-
-/-- info: 'Pi1.Complete.hits_glue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.hits_glue
-
-/-- info: 'Pi1.Complete.badBound2_glue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.badBound2_glue
-
-/-- info: 'Pi1.Complete.badYBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.badYBound
-
-/-- info: 'Pi1.Complete.completeness_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness_final
-
-/-- info: 'Pi1.Complete.completeness_of_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness_of_rel
-
-/-- info: 'Pi1.Complete.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness

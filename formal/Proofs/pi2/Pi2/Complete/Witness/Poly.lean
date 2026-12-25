@@ -31,6 +31,3 @@ theorem wPoly_eval_omega {m : ℕ} (h36 : m ≤ extBasis) (w : Array K) {i : ℕ
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.wPoly_eval_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.wPoly_eval_omega

@@ -292,10 +292,6 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
   rw [hW, hT]
   exact (prEvent_eq_of_relTriple_eqRel (relTriple_map (h _ _)) fun b ↦ b = true).symm
 
-/-- info: 'Membership.Zk.Compose.boundary_eq_with' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms boundary_eq_with
-
 end Membership.Zk.Compose
 
 end

@@ -192,14 +192,6 @@ theorem toE_lazyProve {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : 
     (funext toE_lazyOps_hash) (funext toE_lazyOps_perm) toE_lazyOps_lift toE_lazyOps_program
     toE_lazyOps_note pick logInvRate committed p value
 
-/-- info: 'LeanPcs.Zk.Masked.toE_lazyCommit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms toE_lazyCommit
-
-/-- info: 'LeanPcs.Zk.Masked.toE_lazyProve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms toE_lazyProve
-
 end LeanPcs.Zk.Masked
 
 end

@@ -166,20 +166,4 @@ theorem challengeAt_rateOf (t : SpSt) (k : ℕ) :
 
 end Pi1.Sound.Rate
 
-/-- info: 'Pi1.Sound.Rate.rateAnswersOf_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.rateAnswersOf_of_run
-
-/-- info: 'Pi1.Sound.Rate.keccakStateWith_eq_kit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.keccakStateWith_eq_kit
-
-/-- info: 'Pi1.Sound.Rate.rateBytes_state_symm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.rateBytes_state_symm
-
-/-- info: 'Pi1.Sound.Rate.always_recorded_keccak256RateWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.always_recorded_keccak256RateWith
-
 end

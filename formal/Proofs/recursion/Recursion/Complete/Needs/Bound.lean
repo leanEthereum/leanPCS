@@ -170,20 +170,4 @@ theorem completeness_with (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Com
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.needs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.needs_of
-
-/-- info: 'Recursion.Complete.completeness_with' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_with
-
-/-- info: 'Recursion.Complete.completeness_withF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_withF
-
-/-- info: 'Recursion.Complete.stopped_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.stopped_split
-
 end

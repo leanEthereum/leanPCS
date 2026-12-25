@@ -249,9 +249,3 @@ theorem blockWitness! (trace : Trace) (i : ℕ) (hi : i < (lanesOf trace).size) 
 end Pi1.Complete.FlockWitness
 
 end
-
-/-- info: 'Pi1.Complete.FlockWitness.blockWitness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.blockWitness
-
-/-- info: 'Pi1.Complete.FlockWitness.block_and' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.block_and

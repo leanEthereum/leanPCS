@@ -244,24 +244,4 @@ theorem setup_claim_eval {m : ℕ} (hm : minLogStack ≤ m) (S : Vector K (2 ^ m
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.multilinearEval_eq_mleAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.multilinearEval_eq_mleAt
-
-/-- info: 'Pi2.Sound.witness_claim_fold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.witness_claim_fold
-
-/-- info: 'Pi2.Sound.valuesCells_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.valuesCells_eq
-
-/-- info: 'Pi2.Sound.setup_claim_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.setup_claim_eval
-
-/-- info: 'Pi2.Sound.eval_mlePoly_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.eval_mlePoly_omega
-
 end

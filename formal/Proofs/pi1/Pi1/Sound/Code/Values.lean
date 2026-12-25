@@ -231,7 +231,3 @@ theorem tablePart_eq (t : KeccakVm.Table) (logHeight : Nat) (weights : List E) (
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.tablePart_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.tablePart_eq

@@ -109,15 +109,3 @@ end States
 end Pi1.Piop
 
 end
-
-/-- info: 'Pi1.Piop.uniPostK4_narrow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Piop.uniPostK4_narrow
-
-/-- info: 'Pi1.Piop.ncard_turn_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Piop.ncard_turn_le
-
-/-- info: 'Pi1.Piop.ncard_narrow_turn_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Piop.ncard_narrow_turn_le

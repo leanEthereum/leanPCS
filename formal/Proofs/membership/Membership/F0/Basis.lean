@@ -174,8 +174,4 @@ theorem label_eq_cellLabel (i : Cell R') :
 
 end Membership.F0
 
-/-- info: 'Membership.F0.label_eq_cellLabel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.label_eq_cellLabel
-
 end

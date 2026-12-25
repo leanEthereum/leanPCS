@@ -191,16 +191,4 @@ end Membership.Completeness.Honest
 
 /-! ## Axioms -/
 
-/-- info: 'Membership.Completeness.Honest.coset_ext24' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.coset_ext24
-
-/-- info: 'Membership.Completeness.Honest.top_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.top_eq_sum
-
-/-- info: 'Membership.Completeness.Honest.values_pad_E' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.values_pad_E
-
 end

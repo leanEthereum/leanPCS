@@ -107,7 +107,3 @@ theorem roundsBound_of_pieces {Qv : â„•} (hv : VerifierCost Qv) (nums : Shape â†
 end Pi1.Sound.Inst
 
 end
-
-/-- info: 'Pi1.Sound.Inst.roundsBound_of_pieces' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Inst.roundsBound_of_pieces

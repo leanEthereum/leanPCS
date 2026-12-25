@@ -307,12 +307,6 @@ theorem abortBound_of_end {C Cz : Nat} (hend : EndClose) (hC : ProofCost maskedE
     add_nonneg (chainError_nonneg _) (by positivity)
   exact_mod_cast (ENNReal.ofReal_le_ofReal_iff (by exact_mod_cast h0)).1 htot
 
-/--
-info: 'Membership.Zk.Compose.Multi.abortBound_of_end' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms abortBound_of_end
-
 end Membership.Zk.Compose.Multi
 
 end

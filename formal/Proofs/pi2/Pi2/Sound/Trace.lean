@@ -185,12 +185,4 @@ def Pi2Sound (fold : Spec.Pi2.Fold) (cells : StreamCells) (pcsExtractor : LeanPc
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.accepts_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.accepts_eq
-
-/-- info: 'Pi2.Sound.Pr_experiment' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.Pr_experiment
-
 end

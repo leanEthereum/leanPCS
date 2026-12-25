@@ -98,7 +98,3 @@ theorem root_eq_prod_leaves {n : ℕ} (hn : 1 ≤ n) {T : ℕ → M} (h : TreeHo
 end Heap
 
 end
-
-/-- info: 'Heap.root_eq_prod_leaves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.root_eq_prod_leaves

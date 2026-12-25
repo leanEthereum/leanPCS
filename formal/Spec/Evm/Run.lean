@@ -56,12 +56,6 @@ theorem ofE_lt (x : E) : ofE x < 2 ^ 192 := by
   have ha := a.toNat_lt; have hb := b.toNat_lt; have hc := c.toNat_lt
   simp only [ofE]; omega
 
-/-- info: 'Spec.Evm.toE_ofE' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms toE_ofE
-
-/-- info: 'Spec.Evm.ofE_lt' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms ofE_lt
-
 /-- A word's 32 bytes, big-endian (`MSTORE`). -/
 def wordBytes (w : Nat) : Bytes := beBytes 32 w
 

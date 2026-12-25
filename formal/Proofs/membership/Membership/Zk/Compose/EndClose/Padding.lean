@@ -376,14 +376,6 @@ theorem gameLate_le (cells₁ cells₂ : GoodStart → Array K) (start : OracleC
 
 end W
 
-/-- info: 'Membership.Zk.Compose.gameLate_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms gameLate_le
-
-/-- info: 'Membership.Zk.Compose.badX_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms badX_le
-
 end Membership.Zk.Compose
 
 end

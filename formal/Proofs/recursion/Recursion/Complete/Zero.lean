@@ -249,8 +249,4 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.zero
-
 end

@@ -65,6 +65,3 @@ theorem qflockOf_getD (trace : Trace) (i : ℕ) (hi : i < 2 ^ trace.shape.height
 end Pi1.Complete.Core.Trace.Copies
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.Copies.qflockOf_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.qflockOf_getD

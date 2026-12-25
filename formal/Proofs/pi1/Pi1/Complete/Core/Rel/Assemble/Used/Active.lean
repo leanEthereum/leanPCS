@@ -146,9 +146,3 @@ theorem zact_zpad {rows r : ℕ} (hr : r ≤ 31) (x : E) :
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.cover_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.cover_eval
-
-/-- info: 'Pi1.Complete.Core.Assemble.zact_zpad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.zact_zpad

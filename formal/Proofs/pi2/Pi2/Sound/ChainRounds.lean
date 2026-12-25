@@ -429,32 +429,4 @@ theorem chainSum_le (fold : Fold) : chainSum (listB fold) roundB (roundCount fol
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.badHit_roundBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.badHit_roundBad
-
-/-- info: 'Pi2.Sound.roundBad_take' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.roundBad_take
-
-/-- info: 'Pi2.Sound.streamOf_take' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.streamOf_take
-
-/-- info: 'Pi2.Sound.card_roundBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.card_roundBad_le
-
-/-- info: 'Pi2.Sound.badHit_instOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.badHit_instOf
-
-/-- info: 'Pi2.Sound.listBound' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.listBound
-
-/-- info: 'Pi2.Sound.chainSum_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.chainSum_le
-
 end

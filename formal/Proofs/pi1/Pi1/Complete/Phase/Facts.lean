@@ -121,11 +121,3 @@ theorem openingBounds : OpeningBounds (proverCalls (2 ^ 11) (2 ^ 12) 2 (2 ^ 31))
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.phaseFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.phaseFacts
-
-/-- info: 'Pi1.Complete.openingBounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.openingBounds

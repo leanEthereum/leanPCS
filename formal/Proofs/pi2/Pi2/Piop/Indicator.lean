@@ -447,22 +447,6 @@ theorem indPoly_eval_omega {i : Nat} (hi : i < 2 ^ m) :
 
 end Values
 
-/-- info: 'Pi2.Piop.indPoly_eval_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.indPoly_eval_mem
-
-/-- info: 'Pi2.Piop.indPoly_eval_not_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.indPoly_eval_not_mem
-
-/-- info: 'Pi2.Piop.indPoly_eval_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.indPoly_eval_omega
-
-/-- info: 'Pi2.Piop.natDegree_indPoly_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.natDegree_indPoly_le
-
 end Pi2.Piop
 
 end

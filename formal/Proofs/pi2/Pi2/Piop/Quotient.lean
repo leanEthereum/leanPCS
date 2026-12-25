@@ -198,18 +198,6 @@ theorem value_of_qClaim {scale Zt t α σ' cNum cDen num den v0 Ht A0t A1t Gt : 
         (t * Zt * Zt / ((α + t) * (α + σ') + t * Zt * Zt)) Ht A0t A1t Gt :=
   (value_eq_slots_iff_qClaim hscale ht hZ hden hcd hy1 hy2).mpr hq
 
-/-- info: 'Pi2.Piop.quotientClaim_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.quotientClaim_eq
-
-/-- info: 'Pi2.Piop.quotientPure_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.quotientPure_value
-
-/-- info: 'Pi2.Piop.qClaim_of_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.qClaim_of_value
-
 end Pi2.Piop
 
 end

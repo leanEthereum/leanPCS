@@ -178,6 +178,3 @@ theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : Le
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.tree_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.tree_unique

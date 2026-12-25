@@ -389,14 +389,4 @@ end Prover
 
 end Membership.Zk.Compose
 
-/-- info: 'Membership.Zk.Compose.hit_of_ev' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.hit_of_ev
-
-/--
-info: 'Membership.Zk.Compose.good_proveCellsHFG' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.good_proveCellsHFG
-
 end

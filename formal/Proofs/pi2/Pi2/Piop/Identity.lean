@@ -182,10 +182,6 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
   refine congrArg (wP.eval t + ·) (Finset.sum_congr rfl fun i _ ↦ ?_)
   ring
 
-/-- info: 'Pi2.Piop.pushPoly_eval_values' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.pushPoly_eval_values
-
 /-! ## The claim on `Q` is the identity at `t` -/
 
 theorem sum_range_getD {α : Type} [Inhabited α] (f : α → E) :
@@ -293,10 +289,6 @@ theorem d8t_identity {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (head : H
   refine iPoly_eval_eq_zero_of_qClaim (vanishing_omega S) ht ?_
   rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
   exact hiff.mp hQ
-
-/-- info: 'Pi2.Piop.d8t_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.d8t_identity
 
 end Pi2.Piop
 

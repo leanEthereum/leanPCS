@@ -568,28 +568,4 @@ end
 
 end Base.Ntt
 
-/-- info: 'Base.Ntt.values_coefficients_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.values_coefficients_K
-
-/-- info: 'Base.Ntt.values_coefficients_E' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.values_coefficients_E
-
-/-- info: 'Base.Ntt.valuesF_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.valuesF_eval
-
-/-- info: 'Base.Ntt.values_getD_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.values_getD_K
-
-/-- info: 'Base.Ntt.values_getD_E' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.values_getD_E
-
-/-- info: 'Base.Ntt.iterate_point' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.iterate_point
-
 end

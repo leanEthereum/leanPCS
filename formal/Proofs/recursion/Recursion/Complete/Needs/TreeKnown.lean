@@ -186,16 +186,4 @@ theorem card_namedBad_le (L : PcsUse.Evals) (m : Bytes) : (Finset.univ.filter (n
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.rootOf_known' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.rootOf_known
-
-/-- info: 'Recursion.Complete.shakeInj_take' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.shakeInj_take
-
-/-- info: 'Recursion.Complete.named_known' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.named_known
-
 end

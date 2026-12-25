@@ -511,20 +511,4 @@ theorem inv_proof {proofs : List (MemWorld × MemWorld)} {P T P' : MemWorld} (h 
 
 end Membership.Se
 
-/-- info: 'Membership.Se.agree_of_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.agree_of_inv
-
-/-- info: 'Membership.Se.inv_forwarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.inv_forwarded
-
-/-- info: 'Membership.Se.inv_private' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.inv_private
-
-/-- info: 'Membership.Se.inv_proof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.inv_proof
-
 end

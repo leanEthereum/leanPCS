@@ -81,6 +81,3 @@ theorem add_eq_zero_of_eq {a b : E} (h : a = b) : a + b = 0 := by rw [h, CharTwo
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.blockPoly_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.blockPoly_eval

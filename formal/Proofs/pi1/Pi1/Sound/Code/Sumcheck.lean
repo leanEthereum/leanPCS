@@ -114,7 +114,3 @@ end Lemmas
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.sumcheckDrawn_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.sumcheckDrawn_eq

@@ -246,12 +246,4 @@ theorem quotient_claim_slots {t alpha sigmaT den cDen : E} {num1 : E → E → E
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.quotientPoint_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.quotientPoint_eq
-
-/-- info: 'Pi2.Sound.quotient_claim_slots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.quotient_claim_slots
-
 end

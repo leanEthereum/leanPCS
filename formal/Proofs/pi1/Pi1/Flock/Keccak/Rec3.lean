@@ -231,11 +231,3 @@ theorem catches3K (hT : TerminalSpecK F) : CatchesK F (kProg3 κ) (kBad3 F κ) :
 end UniKeccakSound.KF
 
 end
-
-/-- info: 'UniKeccakSound.KF.catches3K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.catches3K
-
-/-- info: 'UniKeccakSound.KF.card_kBad3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.card_kBad3

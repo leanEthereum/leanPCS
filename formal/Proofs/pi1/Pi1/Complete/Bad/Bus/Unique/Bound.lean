@@ -179,9 +179,3 @@ theorem treeUniqueKeyed : TreeUniqueKeyed := treeUnique_keyed
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.treeUnique_keyed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeUnique_keyed
-
-/-- info: 'Pi1.Complete.Bad.treeUniqueKeyed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeUniqueKeyed

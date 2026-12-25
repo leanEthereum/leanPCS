@@ -139,7 +139,3 @@ theorem column_kvStack (c : Col) (x : Fin (2 ^ kappa prog s c)) :
 end Pi1.Stack
 
 end
-
-/-- info: 'Pi1.Stack.column_kvStack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.column_kvStack

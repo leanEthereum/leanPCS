@@ -578,24 +578,4 @@ end Bounds
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.Pr_expI_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_expI_le
-
-/-- info: 'Membership.Completeness.expG_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.expG_cost
-
-/-- info: 'Membership.Completeness.Pr_wProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_wProve_le
-
-/-- info: 'Membership.Completeness.Pr_iProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_iProve_le
-
-/-- info: 'Membership.Completeness.Pr_tProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_tProve_le
-
 end

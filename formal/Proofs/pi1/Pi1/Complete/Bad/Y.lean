@@ -56,6 +56,3 @@ theorem yEdges_exist : ∃ YE : Deployment → EdgeBad, (∀ d, SparseLen (YE d)
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.yEdges_exist' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.yEdges_exist

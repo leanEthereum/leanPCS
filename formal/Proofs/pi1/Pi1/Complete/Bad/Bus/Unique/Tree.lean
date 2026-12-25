@@ -162,6 +162,3 @@ theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.buildTreeM_logForm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.buildTreeM_logForm

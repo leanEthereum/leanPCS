@@ -183,9 +183,3 @@ theorem leafChunk_mem {X : Shape} {bi : Block × ℕ} (hbi : bi ∈ X.heap.block
 end Pi1.Complete.Glue.Placed
 
 end
-
-/-- info: 'Pi1.Complete.Glue.Placed.nodup_columnsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.Placed.nodup_columnsOf
-
-/-- info: 'Pi1.Complete.Glue.Placed.colBlocks_of_colIn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.Placed.colBlocks_of_colIn

@@ -508,8 +508,6 @@ theorem flockPointE_front (hzc : zc.length = 14 + kappa shape) (hlc : lc.length 
   simp only [List.append_assoc]
   exact flockPointE_frontDone shape hzc hlc _
 
-
-
 /-- **Flock's zero** in `C2`'s round, after the front, is Flock's terminal check on what it read. -/
 theorem flockZeroE_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (slices : List E) :
     flockZeroE (kappa shape) (frontDone ints root1 ood1 bus coset z zc vab alpha lc) slices =
@@ -518,7 +516,6 @@ theorem flockZeroE_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.leng
     flockZeroE_eq _ _ _ _ _ _ _ (by simpa using hzc) (by simpa using hlc)]
   simp [valsChal, kappa, Function.comp_def]
   rfl
-
 
 /-- **`C2`'s round requires Flock's zero**: after the front, the chain program's zero on `C2`'s message (the `64`
 slices, then the out-of-domain answer) is Flock's terminal check. -/
@@ -790,11 +787,3 @@ theorem reduce_obsEq (shape : Shape) (hs : shape ∈ Security.Pi1.shapes) (pw : 
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.reduce_obsEq_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.reduce_obsEq_of
-
-/-- info: 'Pi1.Sound.Code.reduce_obsEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.reduce_obsEq

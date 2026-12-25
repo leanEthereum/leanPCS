@@ -562,11 +562,3 @@ theorem jump_sent : tables.all (fun tab ↦ tab.opcode != opJump ||
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.tablePartE_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.tablePartE_spec
-
-/-- info: 'Pi1.Ids.linTable_tables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.linTable_tables

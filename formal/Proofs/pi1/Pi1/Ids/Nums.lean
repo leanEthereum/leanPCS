@@ -143,7 +143,3 @@ theorem degTotal_le {S : Shape} (hs : S âˆˆ Security.Pi1.shapes) : degTotal S â‰
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.rounds_rec4_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.rounds_rec4_of

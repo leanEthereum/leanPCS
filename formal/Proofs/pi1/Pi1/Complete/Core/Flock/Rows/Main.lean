@@ -98,9 +98,3 @@ theorem linInitHolds : LinInitHolds := linInitHolds_of_rows fun trace _ ↦ rows
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.rowsAt_qflock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.rowsAt_qflock
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.linInitHolds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linInitHolds

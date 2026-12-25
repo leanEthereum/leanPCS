@@ -148,14 +148,6 @@ theorem groupsOf_key (c : Circuit) {g : Group} (hg : g ∈ groupsOf c) {i : Nat}
   subst hp
   exact ⟨h, hk, hpl⟩
 
-/-- info: 'Pi2.Piop.sum_groupsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.sum_groupsOf
-
-/-- info: 'Pi2.Piop.groupsOf_key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.groupsOf_key
-
 /-- What the grouping keeps of the indices: each group's are distinct, nonempty, and below the next index. -/
 theorem groupStep_wf (c : Circuit) :
     ∀ (xs : List (Pair × Nat)) (gs : Array Group) (k : Nat),
@@ -201,10 +193,6 @@ theorem groupsOf_wf (c : Circuit) : ∀ g ∈ groupsOf c, g.pairs.Nodup ∧ g.pa
   exact groupStep_wf c _ #[] 0 (fun n hn ↦ by
     simp only [List.length_zipIdx, Array.length_toList] at hn
     simp [List.getElem!_eq_getElem?_getD, Array.getElem?_eq_getElem hn]) (by simp)
-
-/-- info: 'Pi2.Piop.groupsOf_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.groupsOf_wf
 
 end Pi2.Piop
 

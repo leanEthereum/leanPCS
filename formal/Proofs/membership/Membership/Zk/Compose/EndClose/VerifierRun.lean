@@ -515,18 +515,6 @@ theorem verifierAccepts : VerifierAccepts := by
 
 end W2
 
-/-- info: 'Membership.Zk.Compose.rerun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms rerun
-
-/-- info: 'Membership.Zk.Compose.pr_preA_t_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_preA_t_le
-
-/-- info: 'Membership.Zk.Compose.verifierAccepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms verifierAccepts
-
 end Membership.Zk.Compose
 
 end

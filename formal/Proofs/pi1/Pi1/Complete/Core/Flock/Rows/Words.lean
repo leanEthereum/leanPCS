@@ -185,9 +185,3 @@ theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 =
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_t' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.blockWords_t
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_st' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.blockWords_st

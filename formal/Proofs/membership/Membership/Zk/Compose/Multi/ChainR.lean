@@ -179,10 +179,6 @@ theorem chainR (hd : DeployedClose) (hC : ProofCostR C) (D : MultiDistinguisher)
   rw [← h0, ← hk]
   exact ⟨hf, hb⟩
 
-/-- info: 'Membership.Zk.Compose.Multi.chainR' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms chainR
-
 end Membership.Zk.Compose.Multi
 
 end

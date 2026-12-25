@@ -243,11 +243,3 @@ theorem pair_of_leaf (R M Q wr M' : Polynomial E) (θ : E) (h0 : R * M + Q * wr 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.cvec_of_wP' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.cvec_of_wP
-
-/-- info: 'Pi1.Ids.tree_of_treeP' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.tree_of_treeP

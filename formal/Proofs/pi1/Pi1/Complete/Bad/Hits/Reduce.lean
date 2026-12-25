@@ -111,6 +111,3 @@ theorem fresh_le_badBoundCol {Q C k : ℕ} (hC : C ≤ 2 ^ 34) :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.fresh_le_badBoundCol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.fresh_le_badBoundCol

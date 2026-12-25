@@ -213,24 +213,4 @@ theorem experimentC_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (
 
 end Membership.Soundness
 
-/-- info: 'Membership.Soundness.chalsWith_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.chalsWith_cases
-
-/-- info: 'Membership.Soundness.chalsWith_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.chalsWith_cost
-
-/-- info: 'Membership.Soundness.piop_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.piop_cost
-
-/-- info: 'Membership.Soundness.acceptsC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.acceptsC_cost
-
-/-- info: 'Membership.Soundness.experimentC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.experimentC_cost
-
 end

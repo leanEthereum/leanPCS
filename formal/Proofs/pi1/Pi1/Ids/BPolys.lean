@@ -218,7 +218,3 @@ theorem polys_front (D : Dep) (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.polys_front' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.polys_front

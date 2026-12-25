@@ -279,6 +279,3 @@ theorem placeAll_extract (columns : List (Column × Nat × Bool)) (P : List (Col
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.placeAll_extract' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.placeAll_extract

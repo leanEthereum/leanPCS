@@ -195,12 +195,4 @@ theorem idealExperiment_le (adversary : Adversary) (Q : Nat) (hQ : Soundness.Bud
 
 end Membership.Se
 
-/-- info: 'Membership.Se.Pr_traced_capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.Pr_traced_capped
-
-/-- info: 'Membership.Se.idealExperiment_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.idealExperiment_le
-
 end

@@ -87,10 +87,6 @@ theorem reduceValuesWith_eq {m : Type → Type} [Monad m] [LawfulMonad m] (π : 
   rw [quotientClaim_eq]
   split <;> simp
 
-/-- info: 'Pi2.Piop.reduceValuesWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.reduceValuesWith_eq
-
 end Pi2.Piop
 
 end

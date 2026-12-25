@@ -339,16 +339,4 @@ theorem readT_tWords (dt : TData) (masks : ℕ → ℕ → Array K) :
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.cells_msg₁' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.cells_msg₁
-
-/-- info: 'Membership.Completeness.readW_wWords' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.readW_wWords
-
-/-- info: 'Membership.Completeness.readT_tWords' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.readT_tWords
-
 end

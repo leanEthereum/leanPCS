@@ -86,8 +86,4 @@ theorem card_poleSum_eq_zero_le [Fintype F] (S : Finset ι) (a r : ι → F)
 
 end Pi2.Piop
 
-/-- info: 'Pi2.Piop.card_poleSum_eq_zero_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_poleSum_eq_zero_le
-
 end

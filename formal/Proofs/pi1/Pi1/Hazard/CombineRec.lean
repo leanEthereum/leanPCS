@@ -565,9 +565,3 @@ theorem combineAll_record (env : Env) {r : Recorder} (hg : Good r) {rels : List 
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.combine_record' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combine_record
-
-/-- info: 'Pi1.Hazard.combineAll_record' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineAll_record

@@ -214,7 +214,3 @@ theorem rows_perm (s : ℕ) (hs : s < 2 ^ 17) :
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.rows_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.rows_perm

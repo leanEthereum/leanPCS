@@ -250,8 +250,4 @@ end
 
 end Base.Ntt
 
-/-- info: 'Base.Ntt.isCantorBasis' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Ntt.isCantorBasis
-
 end

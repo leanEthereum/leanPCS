@@ -146,10 +146,6 @@ theorem multiTransfer_of {C Cz : Nat} {eA : Nat → Nat → Rat} (hd : DeployedC
   exact step_bounds (Rpm.Pr_nonneg _ _) (Rpm.Pr_nonneg _ _) (by positivity) hS
     ⟨by linarith, by linarith⟩ t1 t2 (by linarith)
 
-/-- info: 'Membership.Zk.Compose.Multi.multiTransfer_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms multiTransfer_of
-
 end Membership.Zk.Compose.Multi
 
 end

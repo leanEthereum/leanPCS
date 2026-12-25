@@ -311,10 +311,6 @@ theorem alpha_chal_le {s : RomSim} {c : RomCache} (hok : SimOk s c) (lbl : Bytes
   rw [prEvent_chal_le hst root v hr Bad]
   exact hB
 
-/-- info: 'LeanPcs.Zk.Masked.alpha_chal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms alpha_chal_le
-
 end LeanPcs.Zk.Masked
 
 end

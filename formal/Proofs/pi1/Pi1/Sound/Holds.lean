@@ -168,15 +168,3 @@ theorem knowledgeSoundness_holds : KnowledgeSoundness (extractor LeanPcs.pcsExtr
 end Pi1.Sound
 
 end
-
-/-- info: 'Pi1.Sound.hcs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.hcs_of
-
-/-- info: 'Pi1.Sound.knowledgeSoundness_of_ids' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundness_of_ids
-
-/-- info: 'Pi1.Sound.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.knowledgeSoundness_holds

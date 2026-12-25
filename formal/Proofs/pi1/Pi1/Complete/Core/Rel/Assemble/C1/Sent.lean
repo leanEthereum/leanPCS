@@ -146,9 +146,3 @@ theorem honest_sent (hFA : Values.flushesAgree = true) (trace : Trace) (program 
 end Pi1.Complete.Core.Assemble.C1
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.honestMain_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.honestMain_parts
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.honest_sent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.honest_sent

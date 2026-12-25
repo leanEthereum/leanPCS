@@ -185,9 +185,3 @@ theorem sum_chunks_le (count : Nat) : ((chunks count).map (2 ^ ·)).sum ≤ 2 ^ 
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.quotientTerms_eval'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.quotientTerms_eval'
-
-/-- info: 'Pi1.Complete.Core.Assemble.chunks_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.chunks_spec

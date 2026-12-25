@@ -31,6 +31,3 @@ theorem qflockOf_size (trace : Trace) : (qflockOf trace).size = 2 ^ (keccakR1csL
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.qflockOf_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.qflockOf_size

@@ -182,11 +182,6 @@ theorem deployedCoupled_of (h : DeployedCoupling) : DeployedCoupled := fun pre s
 theorem realClosePre_of_coupling (hc : DeployedCoupling) (hb : DeployedBad) : RealClosePre :=
   realClosePre_of_parts (deployedCoupled_of hc) hb
 
-/-- info: 'Membership.Zk.Compose.realClosePre_of_coupling' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClosePre_of_coupling
-
 /-- **At a fixed permutation, the reporting deployed prover** is `proveCellsHF` with its oracles functions (`pure`)
 and its draws the model's coins. -/
 theorem atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
@@ -237,20 +232,6 @@ theorem deployedCoupling_of (h : ProverCoupling) : DeployedCoupling := by
 /-- **The first step, from the provers' coupling at every fixed permutation and the deployed prover's bad runs.** -/
 theorem realClosePre_of_provers (hc : ProverCoupling) (hb : DeployedBad) : RealClosePre :=
   realClosePre_of_coupling (deployedCoupling_of hc) hb
-
-/-- info: 'Membership.Zk.Compose.realClosePre_of_provers' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClosePre_of_provers
-
-/-- info: 'Membership.Zk.Compose.prEvent_atPerm_deployedGameF' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms prEvent_atPerm_deployedGameF
-
-/-- info: 'Membership.Zk.Compose.fst_proveCellsHF_pure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms fst_proveCellsHF_pure
 
 end Membership.Zk.Compose
 

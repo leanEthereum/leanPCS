@@ -152,12 +152,4 @@ theorem Pr_setupNotExtracted_le (adversary : Adversary) {Q : ℕ}
 
 end Pi1.Sound
 
-/-- info: 'Pi1.Sound.Pr_openingsBroken_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Pr_openingsBroken_le
-
-/-- info: 'Pi1.Sound.Pr_setupNotExtracted_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Pr_setupNotExtracted_le
-
 end

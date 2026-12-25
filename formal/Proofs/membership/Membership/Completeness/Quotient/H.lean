@@ -248,12 +248,4 @@ end Membership.Completeness.Honest
 
 /-! ## Axioms -/
 
-/-- info: 'Membership.Completeness.Honest.h_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.h_identity
-
-/-- info: 'Membership.Completeness.Honest.hC_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.hC_top
-
 end

@@ -635,15 +635,3 @@ theorem cvec_ok (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Security.Pi1.
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.slotP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.slotP_eval
-
-/-- info: 'Pi1.Ids.rowConstraints_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.rowConstraints_of
-
-/-- info: 'Pi1.Ids.cvec_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.cvec_ok

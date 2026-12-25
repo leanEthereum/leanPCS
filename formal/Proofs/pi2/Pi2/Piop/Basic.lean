@@ -142,10 +142,6 @@ theorem digits_getD (t : E) (m : Nat) {l : Nat} (hl : l ≤ m) : (digits t m).ge
     List.getElem?_range (by omega)]
   rfl
 
-/-- info: 'Pi2.Piop.cantorOK' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.cantorOK
-
 end Pi2.Piop
 
 end

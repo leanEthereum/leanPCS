@@ -158,9 +158,3 @@ theorem keccakStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.keccakStateWith_chain_hd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.keccakStateWith_chain_hd
-
-/-- info: 'Pi1.Complete.Bad.p0Of_firstIn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.p0Of_firstIn

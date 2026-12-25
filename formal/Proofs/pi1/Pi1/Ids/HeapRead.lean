@@ -162,7 +162,3 @@ theorem hdOf_wf (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : St4) (c : 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.hdOf_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.hdOf_wf

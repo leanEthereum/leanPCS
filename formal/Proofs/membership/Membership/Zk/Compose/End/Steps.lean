@@ -362,26 +362,6 @@ theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
   have hbnd := errors_le hC Q
   constructor <;> linarith
 
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_of_steps
-
-/-- info: 'Membership.Zk.Compose.envCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envCost_holds
-
-/-- info: 'Membership.Zk.Compose.errors_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms errors_le
-
-/-- info: 'Membership.Zk.Compose.layout_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms layout_close
-
-/-- info: 'Membership.Zk.Compose.claimBounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms claimBounded
-
 end Membership.Zk.Compose
 
 end

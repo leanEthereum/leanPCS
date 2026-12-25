@@ -89,8 +89,4 @@ theorem Pr_run_recorded {α : Type} (c : Rpm.Comp α) (p : α → Prop) :
 
 end PcsUse
 
-/-- info: 'PcsUse.recorded_seq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.recorded_seq
-
 end

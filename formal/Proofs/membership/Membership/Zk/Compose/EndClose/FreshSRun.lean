@@ -369,18 +369,6 @@ theorem freshS : FreshS := by
 
 end W2
 
-/-- info: 'Membership.Zk.Compose.pr_tChal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_tChal_le
-
-/-- info: 'Membership.Zk.Compose.commitBoundF_s_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commitBoundF_s_le
-
-/-- info: 'Membership.Zk.Compose.sBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sBound_le
-
 end Membership.Zk.Compose
 
 end

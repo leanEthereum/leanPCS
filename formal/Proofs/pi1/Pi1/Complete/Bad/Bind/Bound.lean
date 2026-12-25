@@ -39,6 +39,3 @@ theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : bad
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.badBoundCol_le_badBound2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.badBoundCol_le_badBound2

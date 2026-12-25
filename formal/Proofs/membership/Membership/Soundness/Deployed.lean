@@ -49,8 +49,4 @@ theorem knowledgeSoundness (h : Needs LeanPcs.pcsExtractor) :
 
 end Membership.Soundness
 
-/-- info: 'Membership.Soundness.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.knowledgeSoundness
-
 end

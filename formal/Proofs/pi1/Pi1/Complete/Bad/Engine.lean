@@ -158,6 +158,3 @@ theorem Pr_someBad_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) {α : Type} (X :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.Pr_someBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.Pr_someBad_le

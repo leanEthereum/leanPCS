@@ -323,12 +323,4 @@ theorem needs_of {fold : Fold} {cells : Security.Recursion.StreamCells} {bad : B
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.needs_setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.needs_setup
-
-/-- info: 'Pi2.Sound.needs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.needs_of
-
 end

@@ -173,11 +173,3 @@ theorem fp_expand (ch : List E) (t : Vector K 16) :
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.c1P_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.c1P_eval
-
-/-- info: 'Pi1.Ids.fp_expand' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.fp_expand

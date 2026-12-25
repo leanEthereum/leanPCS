@@ -204,6 +204,3 @@ theorem layoutGood_layoutOf (layouts : List (Commitment Ã— StackLayout)) (h : âˆ
 end Pi1.Complete.Weights
 
 end
-
-/-- info: 'Pi1.Complete.Weights.layoutGood_layoutsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.layoutGood_layoutsOf

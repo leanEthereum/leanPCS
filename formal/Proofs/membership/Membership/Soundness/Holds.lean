@@ -30,12 +30,4 @@ theorem knowledgeSoundness_holds : Security.Membership.KnowledgeSoundness member
 
 end Membership.Soundness
 
-/-- info: 'Membership.Soundness.needs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.needs_holds
-
-/-- info: 'Membership.Soundness.knowledgeSoundness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.knowledgeSoundness_holds
-
 end

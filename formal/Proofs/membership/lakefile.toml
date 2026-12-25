@@ -82,3 +82,5 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "Membership"
+# The package and its axiom audit (`Membership/Axioms.lean`, `Base.AxiomAudit`).
+roots = ["Membership", "Membership.Axioms"]
