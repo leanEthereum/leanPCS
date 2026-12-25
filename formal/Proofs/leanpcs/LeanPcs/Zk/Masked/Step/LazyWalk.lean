@@ -79,7 +79,7 @@ theorem IsHP.frozen {X : OracleComp LSpec α}
         HashExt z.2 H → PermExt z.1.2 π → XI H π = z.1.1 := by
   obtain ⟨Z, rfl, hZ⟩ := h
   intro z hz
-  obtain ⟨h1, h2, h3⟩ := LeanPcs.Zk.frozen Z σ c z hz
+  obtain ⟨h1, h2, h3⟩ := LeanPcs.Zk.Masked.frozen Z σ c z hz
   exact ⟨h1, h2, fun H π hH hπ ↦ (hZ H π).symm.trans (h3 H π hH hπ)⟩
 
 /-- Such a computation that calls the permutation only, in the run. -/
