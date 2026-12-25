@@ -8,7 +8,9 @@ leanVM's. Medians of 2 rounds (the 4 GB phones: one; an iPhone round is the medi
 aggregation of `dac65778` with Fast-Prover/High-Gas's block fold, `65f407eb`; the Rust of `zk-with-basic-WHIR`
 `b928045d`); the Pixel 10 and the iPhone 18 Pro the same day with the same phone code (the iPhone 13's build); the
 Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e83347`, the same phone code rebuilt
-(the same proofs; its membership statement file made anew, the membership aggregate proof x86's on that file).
+(the same proofs; its membership statement file made anew, the membership aggregate proof x86's on that file). All
+were measured before the SHAKE256 protocol (`h40` and the transcripts as SHAKE256, membership-v5e, π2v11); the Apple
+M4 Max's figures moved by 1–2% with it (AGENTS.md, "Numbers").
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|
@@ -16,8 +18,7 @@ Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e8
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |
 | **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,978 |
 
-Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas; the sumcheck fold
-before it had 906 B, 62,984 gas and seven openings to aggregate).
+Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 
 What the transaction carries is the proof frame: the claim, the 40-byte statement and the PIOP's transcript. The
 openings are not sent: the leanVM proof that aggregates them (313–326 KB) goes to the block.

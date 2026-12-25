@@ -8,7 +8,7 @@ public import Spec.Recursion
 
 For each fold of π2 (`Spec.Pi2.Fold`: D8t's fold values, S32's block fold), the leanVM recursion's frame: π2's PIOP
 contract, whose circuit runs π1-rec4's verifier on π1's proof and hashes π1's three claims, in a proof frame whose
-block proves π1's three claims and π2's own. In the random-permutation model (`Probability.lean`): both setups
+block proves π1's three claims and π2's own. In the random-permutation model (`Security/Rpm.lean`): both setups
 committed by leanPCS over the permutation, π2's transcript and every opening over the permutation; what π2's circuit
 computes (π1's Fiat–Shamir, the claims' `h40`) is Keccak-f[1600] itself, and so `pcs_statement`, which the block
 compares with the circuit's hashes.

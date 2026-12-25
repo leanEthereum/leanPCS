@@ -6,13 +6,13 @@ public import Security.Rpm
 /-!
 # leanPCS
 
-Everything that is proved of leanPCS, in the random-permutation model (`Probability.lean`): the end
+Everything that is proved of leanPCS, in the random-permutation model (`Security/Rpm.lean`): the end
 statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
-* **Extraction** (`Security.LeanPcs.Extraction`), on the verifier (`Spec/Schemes/LeanPcsVerifier.lean`): the
+* **Extraction** (`Security.LeanPcs.Extraction`), on the verifier (`Spec/LeanPcs/Verifier.lean`): the
   commitment binds a polynomial. Its definitions name no honest prover.
 * **Completeness** (`Security.LeanPcs.Completeness`, and `Security.LeanPcs.ZkCompleteness` in the zero-knowledge
-  layout), on the honest prover (`Spec/Schemes/LeanPcsProver.lean`).
+  layout), on the honest prover (`Spec/LeanPcs/Prover.lean`).
 * **Zero knowledge** (`Security.LeanPcs.ZeroKnowledge`), on the honest prover in the zero-knowledge layout.
 -/
 

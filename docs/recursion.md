@@ -88,7 +88,7 @@ copy: 2 positions a bit); never-hashed reads (the batch's three end values) as f
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
 0.01 s), checked against the compiler's. **Fill**: at 128 signatures 15,647,848 positions of `2^24` (93.3%), at 400
-15,910,280 (94.8%: 867,936 to spare), at 8 14,392,120; S32 6,217,632 / 6,756,160 / 6,875,200 of `2^23` at 8 / 128 /
+15,910,280 (94.8%: 866,936 to spare), at 8 14,392,120; S32 6,217,632 / 6,756,160 / 6,875,200 of `2^23` at 8 / 128 /
 400.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
@@ -188,13 +188,13 @@ statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose 
 
 ## 7. Soundness
 
-Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. Each commitment's
-out-of-domain answer singles out one element of leanPCS's level-0 list ([`pcs.md`](pcs.md) §3), fixed before the
-challenges drawn after the commitment enters the transcript: fix `W`'s and `Q`'s, and charge each round over it alone.
-An adversary may name a commitment before asking its point: then the element is decided by coordinates drawn later,
-and a coordinate making some list element fit an answer already named is an event of its own, `L/|E|` a commitment
-and coordinate; a coordinate making two list elements agree, `C(L, 2)/|E|` (the Lean's `collBad`, `lateBad`). The
-rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
+Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T`. Each
+commitment's out-of-domain answer singles out one element of leanPCS's level-0 list ([`pcs.md`](pcs.md) §3), fixed
+before the challenges drawn after the commitment enters the transcript: fix `W`'s and `Q`'s, and charge each round over
+it alone. An adversary may name a commitment before asking its point: then the element is decided by coordinates drawn
+later, and a coordinate making some list element fit an answer already named is an event of its own, `L/|E|` a
+commitment and coordinate; a coordinate making two list elements agree, `C(L, 2)/|E|` (the Lean's `collBad`, `lateBad`).
+The rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds alone, not a security level.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
    claim makes `σ(t)` exact; `κ(t)` is the verifier's. S32: `ρ` is drawn after the 16 values and `W`'s claim is a
@@ -226,24 +226,25 @@ Charged over the lists instead (`listHi`, `L_W L_Q` = 825 · 277 in D8t, 824 · 
 148.2 and 148.6 bits.
 
 **π2's rounds: `2^-164.0` a query (D8t), `2^-165.0` (S32), over two words a commitment (the out-of-domain answer's
-survivor in each of two readings, as the Lean charges it), with the out-of-domain events; with the openings, `2^-160`
-a query charged once: 159.91 and 159.96 bits.** The circuit binds Keccak-f[1600] exactly (§3, §4). **The
-composition**: off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
-([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on which π1's verifier (its graph,
-SHAKE256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
-π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root of
-`Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`), about
-`2^-174` a query. **The recursion's rounds**: 158.94 bits at 128 signatures in D8t, 158.96 in S32 (`params/`), π2's and π1's
-openings the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is π2's (`pi2Bound`: its
-rounds summed, `(2^29 + 2^18)/2^192` a call with two words a commitment (the survivor in each of two readings of the
-word) and the out-of-domain events, `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three)
-and the setups', and the collisions `(Q + 2^42)²/2^315`; **157.11 bits** in both folds), π1 broken by its recorded
-graph with Keccak-f[1600] as its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
-them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`, the rounds summed: **155.63 bits**), for programs whose last instruction is not a `JUMP`; taking it for
-the π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)): the
-recursion at about 155.4 bits, the openings' extraction and the collisions the limit. Both layers are random-oracle
-Fiat–Shamir over one SHAKE256 chain with a 40-byte state, which collides after about `2^157` calls; the statement's
+survivor in each of the word's two readings, as the Lean charges it, [`formal/README.md`](../formal/README.md)), with
+the out-of-domain events; with the openings, `2^-160` a query charged once: 159.91 and 159.96 bits.** The circuit binds
+Keccak-f[1600] exactly (§3, §4). **The composition**: off an `h40` collision the statement's claims are π1's three as
+its verifier leaves them and π2's three ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on
+which π1's verifier (its graph, SHAKE256 bit for bit) outputs them; the block proves them, and π1's soundness applies.
+The errors add: π2's, and π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier
+only if `t` is a root of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds
+it by `2^17`), about `2^-174` a query. **The recursion's rounds**: 158.94 bits at 128 signatures in D8t, 158.96 in S32
+(`params/`), π2's and π1's openings the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is
+π2's (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192` a call with two words a commitment (as above) and the
+out-of-domain events, `3 · 2^-160` for the extraction of π2's own three openings (the frame's last three) and the
+setups', and the collisions `(Q + 2^42)²/2^315`; **157.11 bits** in both folds), π1 broken by its recorded graph with
+Keccak-f[1600] as its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no
+theorem bounds them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`,
+`ksBound + hazardBound`, the rounds summed: **155.63 bits**), for programs whose last instruction is not a `JUMP`;
+taking it for the π1 term is the Fiat–Shamir heuristic, as for π1 on its own
+([`formal/README.md`](../formal/README.md)): the recursion at about 155.4 bits, the openings' extraction and the
+collisions the limit. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, whose
+collisions cost about one bit (π2 158.36 → 157.11 bits, [`formal/README.md`](../formal/README.md)); the statement's
 `h40` (SHAKE256-320) at 160.0 bits.
 
 **Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; S32 also `p_0 = (1 + x) u_0`), below
@@ -268,8 +269,12 @@ compiler drops claim hashes, the last first. `2^22` is out of reach (below one p
 
 ## 9. Tests
 
-- `lib`: the sponge in both widths (Keccak-256 at every length, wide-draw lanes, SHAKE256-320 at every length, rows a
-  permutation), indicators, `Q`'s slots, `mul_x`.
+- `lib`: the sponge (`circuit::tests`): the chain's state (`chain_on_random_inputs`), its rate lanes
+  (`rate_lanes_on_random_inputs`), SHAKE256-320 on random inputs, against known answers (in both widths) and at every
+  length to 420 bytes and π1's claims' lengths (`shake320_on_random_inputs`, `shake320_known_answers`,
+  `shake320_at_all_lengths`); the chain, the rate lanes and SHAKE256-320 on random inputs in S32's rows
+  (`s32_keccak_on_random_inputs`); the rows a permutation (`d8_rows_a_permutation`, `s32_rows_a_permutation`);
+  indicators, `Q`'s slots, `mul_x`.
 - `tests/circuit.rs` (real π1-rec4 proofs, D8t): `Circuit::check` holds, the public calls are the vector's
   claims, every digest and element is `eval::evaluate`'s, mutations caught, claims dropped last first at smaller
   bounds. `tests/circuit_audit.rs` (ignored; D8t and S32 at 8, 128, 400): the witness from the circuit's description

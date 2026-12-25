@@ -10,7 +10,7 @@ What a proof frame proves (`eip-draft_leanPCS.md`, `crates/evm_link/src/frame.rs
 `claim ‖ statement ‖ transcript`; the PIOP contract, run on `claim ‖ transcript`, returns `S`; `S` is the frame's
 statement; and the block proves `S`: each claim it is given is well-formed and its opening accepted by leanPCS's
 verifier, and `pcs_statement` of the claims is `S` (`frameAccepts`). Everything runs in the model of
-`Probability.lean`: leanPCS's verifier over the random permutation, and `pcs_statement` as the protocol's model says
+`Security/Rpm.lean`: leanPCS's verifier over the random permutation, and `pcs_statement` as the protocol's model says
 (over the permutation for membership, Keccak-f[1600] itself in the recursion, where π2's circuit hashes π1's claims).
 
 The games of `Security.Membership`, `Security.Pi1` and `Security.Recursion` are built on these, with the adversaries'
