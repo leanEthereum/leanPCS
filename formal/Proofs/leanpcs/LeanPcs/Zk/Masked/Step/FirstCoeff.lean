@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.FirstCoeff
 /-!
 # The first round message is uniform given the history up to the opening's first challenge
 
-Generalizes `LeanPcs.Zk.Step.FirstCoeff` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.FirstCoeff`'s, which this module imports.
 
 Before the opening's first challenge the strategy of the honest table reads the masks of the
 announced attempt only through the value it announces, the committed table's at the out-of-domain

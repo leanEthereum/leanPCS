@@ -27,13 +27,6 @@ table output `true` with probabilities within `lazyError Q`, from the three part
 
 namespace LeanPcs.Zk
 
-/-- `M1` is rare. -/
-theorem m1_le : M1Le :=
-  m1_le_proved leafBad_le_proved hashed_le_proved fun _ ↦ le_rfl
-
-/-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
-theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved
-
 end LeanPcs.Zk
 
 end

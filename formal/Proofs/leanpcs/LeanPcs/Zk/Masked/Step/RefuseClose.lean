@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Step.RefuseClose
 /-!
 # The refusals' step
 
-Generalizes `LeanPcs.Zk.Step.RefuseClose` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.RefuseClose`'s, which this module imports.
 
 `refuse_close : RefuseClose`: the Merkle-lazy world on the simulator's table, false when no
 commitment is made, and the same world going on with the commitment that stands for none output

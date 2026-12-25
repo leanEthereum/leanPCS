@@ -6,8 +6,8 @@ public import LeanPcs.Zk.AlgInterface
 /-!
 # What the zero-knowledge proof takes from the algebra of the layout
 
-Generalizes `LeanPcs.Zk.AlgInterface` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.AlgInterface`'s, which this module imports.
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
 which `LeanPcs/Zk/Alg/` proves for leanPCS's own. This module states them on the

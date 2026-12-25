@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.MerkleDefs
 /-!
 # The Merkle-lazy step: its bad events and its parts
 
-Generalizes `LeanPcs.Zk.Step.MerkleDefs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.MerkleDefs`'s, which this module imports.
 
 `rom_close_lazy_of`: the Merkle-lazy step `RomCloseLazy` from three parts, each a statement here.
 

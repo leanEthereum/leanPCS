@@ -23,8 +23,8 @@ public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 /-!
 # The ideal driver's challenges of level `0`
 
-Generalizes `LeanPcs.Zk.Step.RunIdealOpeningCoins` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any
-`ZkLayout`. The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.RunIdealOpeningCoins`'s, which this module imports.
 
 `idealDriver_coins_le_proved`, step S5c of the opening from a fresh start
 (`RunIdealOpening.lean`): in the ideal driver's run of the script of an

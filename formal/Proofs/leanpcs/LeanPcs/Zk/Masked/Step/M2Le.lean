@@ -5,8 +5,6 @@ public import LeanPcs.Zk.Masked.Step.M2Planted
 /-!
 # `M2` is rare
 
-Generalizes `LeanPcs.Zk.Step.M2Le` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `m2_le_proved : M2Le`: in the Merkle-lazy world on the honest table, two leaves of the planted
 trees have the same bytes with probability at most `m2Error`.
 

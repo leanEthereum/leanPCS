@@ -22,8 +22,8 @@ public import LeanPcs.Zk.Stop.Real
 /-!
 # The real world with the stopped opening
 
-Generalizes `LeanPcs.Zk.Stop.Real` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Stop.Real`'s, which this module imports.
 
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
 `0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and

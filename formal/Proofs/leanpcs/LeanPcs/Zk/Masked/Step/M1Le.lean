@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Step.M1Le
 /-!
 # The bad event `M1` is rare
 
-Generalizes `LeanPcs.Zk.Step.M1Le` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Le`'s, which this module imports.
 
 `prEvent_m1_le`: in the logged Merkle-lazy world on the honest table, `M1` has probability at most
 `m1Bound (ε Q) (N Q)`, if the history of the strategy's run turns bad with probability at most

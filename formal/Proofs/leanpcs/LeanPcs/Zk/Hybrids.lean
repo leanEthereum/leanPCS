@@ -59,29 +59,6 @@ def realPick (n : Nat) (data : Vector K (2 ^ n)) : Pick n where
   committed masks := Zk.table data masks
   opened masks _ _ _ := Zk.table data masks
 
-open Classical in
-/-- **Data with a given value at a point**, if there is any; the zero data otherwise. -/
-noncomputable def fakeData {n : Nat} (p : Vector E n) (value : E) : Vector K (2 ^ n) :=
-  if h : ∃ data : Vector K (2 ^ n), evalWords data p.toList = value then h.choose
-  else Vector.replicate _ 0
-
-open Classical in
-/-- **Masks that cancel the data** `fakeData p value` at the out-of-domain point, if there are
-any; the zero masks otherwise. -/
-noncomputable def fakeMask {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E) :
-    Vector K (2 ^ (n + 2)) :=
-  if h : ∃ masks : Vector K (2 ^ (n + 2)),
-      evalWords (Zk.table (fakeData p value) masks) oodPoint = 0 then h.choose
-  else Vector.replicate _ 0
-
-/-- **The simulator's table**: the layout's table of zero data for the commitment; for the
-opening, data with the claimed value at the point, the masks shifted so that the table keeps
-its value at the out-of-domain point. -/
-noncomputable def fakePick (n : Nat) : Pick n where
-  committed masks := Zk.table (Vector.replicate _ 0) masks
-  opened masks oodPoint p value :=
-    Zk.table (fakeData p value) (addWords masks (fakeMask oodPoint p value))
-
 /-! ## The Merkle-lazy prover -/
 
 /-- A uniform lane, from one coin with `2^64` answers. -/
@@ -383,30 +360,9 @@ noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n
 
 /-! ## The error terms -/
 
-/-- **The error left to the bad histories** of the Merkle-lazy step: the challenges that are not
-good, the leaves whose lane the out-of-domain point vanishes on, a proof of work that finds no
-nonce, and the freshness of the oracles' answers, for a leaf of a planted tree to stop being
-hidden. -/
-def leafBadError (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 36) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
-
-/-- The error of `M1`: each call of `H` meets a planted leaf that is not opened with probability
-at most `2^-1088` for each leaf, for good challenges, and the challenges are good but rarely. -/
-def m1Error (Q : Nat) : Rat := leafBadError Q + ((Q : Rat) + 2 ^ 82) / 2 ^ 1000
-
 /-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on
 their first `17` words with probability `2^-1088`. -/
 def m2Error : Rat := 1 / 2 ^ 200
-
-/-- **The error of the Merkle-lazy step**: `H` asked at the bytes of a planted leaf that is not
-opened, two equal leaves, and the challenges for which a leaf is not hidden. -/
-def lazyError (Q : Nat) : Rat := m1Error Q + m2Error
-
-/-- **The error of the tables' step**: a duplex input of the opening asked before the opening,
-the first of which holds the first round message, uniform given the commitment; then, every
-challenge fresh, the challenges for which the opening does not hide the data. -/
-def wordsError (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 35) / 2 ^ 191 + ((Q : Rat) + 2 ^ 37) / 2 ^ 309
 
 /-- **The error of the refusals' step**: every commitment refused, each by an out-of-domain
 point, a fresh hash of its root, with a coordinate in `K`. The first attempt is refused with
@@ -416,38 +372,6 @@ the product. -/
 def refuseError (Q : Nat) : Rat := ((Q : Rat) + 2 ^ 41) / 2 ^ 200
 
 /-! ## The steps -/
-
-/-- **`H1` and the Merkle-lazy world on the honest table** output `true` with probabilities
-within `lazyError Q`, both ways. -/
-def RomCloseLazy : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          ENNReal.ofReal (lazyError Q) ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] + ENNReal.ofReal (lazyError Q)
-
-/-- **The Merkle-lazy worlds on the honest table and on the simulator's** output `true` with
-probabilities within `wordsError Q`, both ways. -/
-def LazyCloseFake : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
-          ENNReal.ofReal (wordsError Q) ∧
-      Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          ENNReal.ofReal (wordsError Q)
-
-/-- **The Merkle-lazy world on the simulator's table, false or going on when no commitment is
-made**, outputs `true` with probabilities within `refuseError Q`, both ways. -/
-def RefuseClose : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] +
-          ENNReal.ofReal (refuseError Q) ∧
-      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) distinguisher}[b = true] +
-          ENNReal.ofReal (refuseError Q)
 
 end LeanPcs.Zk
 

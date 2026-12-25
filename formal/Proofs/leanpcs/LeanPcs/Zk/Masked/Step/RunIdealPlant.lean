@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Step.RunIdealPlant
 /-!
 # The run against the ideal opening: a planted tree
 
-Generalizes `LeanPcs.Zk.Step.RunIdealPlant` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk`'s, which this module imports.
 
 `plant_step_proved`: the step S1 of `RunIdealSteps.lean`. From states of size `N` with the
 invariant of the simulator, an event computed after `plant` is at most as likely as an event

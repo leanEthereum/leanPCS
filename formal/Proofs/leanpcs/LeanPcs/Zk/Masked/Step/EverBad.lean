@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Masked.Step.RunIdeal
 /-!
 # The history turns bad rarely
 
-Generalizes `LeanPcs.Zk.Step.EverBad` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.EverBad`'s, which this module imports.
 
 `everBad_le : EverBadLe`: in the run of the honest table's strategy in the environment, after the
 choice of an environment of at most `Q` calls, the history turns bad with probability at most

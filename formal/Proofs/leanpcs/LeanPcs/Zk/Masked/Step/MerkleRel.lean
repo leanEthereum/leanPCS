@@ -10,8 +10,8 @@ public import LeanPcs.Zk.Step.MerkleRel
 /-!
 # The real and the logged random-oracle run, a step of the oracles at a time
 
-Generalizes `LeanPcs.Zk.Step.MerkleRel` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.MerkleRel`'s, which this module imports.
 
 The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`) couples two runs of the
 two random oracles `H` and `F`: the real run (`runS`, the oracles lazily sampled) and the logged

@@ -67,19 +67,6 @@ theorem lift_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α �
       refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
         simp only [callCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
 
-/-- **The choice and the masks cost at most the distinguisher's calls**: they call neither `H`
-nor its programming. -/
-theorem lazyPre_cost {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Common.QueryCostAtMost (lazyPre lazyOps distinguisher) callCost Q := by
-  unfold lazyPre
-  refine lift_bind_cost distinguisher Q 0 _ hD _ fun choice r _ ↦ ?_
-  split
-  · refine ((lift_liftCoins_cost _).bind (b := 0) fun a ↦
-      ((lift_liftCoins_cost _).bind (b := 0) fun b ↦ Common.isWeightBound_pure _ _ _).mono
-        (by omega)).mono (by omega)
-  · exact Common.isWeightBound_pure _ _ _
-
 /-- The costs of the game's oracles in entries of the states: a call of the tree hash and a call
 of `π` cost one. -/
 theorem hashCost_callCost : HashCost callCost lazyOps.hash lazyOps.perm where
@@ -98,34 +85,6 @@ theorem plantLevels_callCost (height : Nat) :
     (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ lift_liftCoins_cost _
   rw [Array.size_range] at h
   exact h
-
-/-- **The commitment of one masks costs at most `2^32` entries** on an admitted layout: the hashes
-of a planted tree of at most `2^30` leaves and the calls of the out-of-domain point, twice. -/
-theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
-  have hh := levelHeight_first hv hl
-  obtain ⟨⟨-, h2, -, h4⟩, h5⟩ := hv
-  dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
-  have hn : n + 2 ≤ 32 := h2
-  have hp : 2 ^ levelHeight (n + 2) first.whir ≤ 2 ^ 30 := by
-    rw [hh]
-    exact Nat.pow_le_pow_right (by norm_num) (by omega)
-  simp only [lazyCommit, hmin, hl, ite_false]
-  refine cost_bind (a := 0) (b := 2 ^ 32)
-    (Common.isWeightBound_query (spec := LSpec) callCost (.inr (.inr _))) (fun _ ↦ ?_) le_rfl
-  refine cost_bind (a := 2 ^ 30) (b := 64) ((plantLevels_callCost _).mono hp) (fun levels ↦ ?_)
-    (by norm_num)
-  refine cost_bind (a := 32) (b := 32)
-    ((Calls.oodPointWith_cost hashCost_callCost _ _).mono hn) (fun _ ↦ ?_) le_rfl
-  refine cost_bind (a := 32) (b := 0)
-    ((Calls.oodPointWith_cost hashCost_callCost _ _).mono hn) (fun _ ↦ ?_) le_rfl
-  split
-  · exact cost_pure _ _
-  · exact cost_pure _ _
 
 /-! ## The states a computation reaches -/
 
@@ -344,20 +303,6 @@ theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
     attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) :=
   (attemptBound_le_sharp hn hh).trans (ENNReal.ofReal_le_ofReal (attemptErrorSharp_le_tight n N))
 
-/-- **One attempt is refused rarely, in the first closed form.** From states of the oracles of
-size at most `N`, on an admitted layout, the first attempt of the commitment is refused with
-probability at most `(n + 2) / 2^128 + (94 N + 2^37) / 2^320`. -/
-theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
-      ENNReal.ofReal (attemptErrorSharp n N) := by
-  have hb := attempt_refused_le_exact h hv pick m
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
-  dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
-  exact hb.trans (attemptBound_le_sharp (by omega) (by omega))
-
 /-- **One attempt is refused rarely, in closed form.** From states of the oracles of size at
 most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
 at most `(n + 2) / 2^128 + (N + 2^40) / 2^200`. -/
@@ -380,11 +325,6 @@ private theorem lazyOps_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Co
 
 private theorem lazyOps_pure {α : Type} (a : α) :
     lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
-
-/-- The commitment stage from the first states of the two random oracles. -/
-noncomputable def headRunS (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp ((HeadResult × RomSim) × RomCache) :=
-  runS (lazyHead lazyOps pick distinguisher) (Common.SimState.init Common.KState320.zero) ∅
 
 /-- An event computed after a draw, zero where the draw is outside a set and at most `c` inside
 it, for each value the draw takes, is at most the probability of the set times `c`. -/
@@ -446,61 +386,6 @@ theorem refuse_arith (n Q : Nat) (hn : n ≤ 30) (hQ : (Q : ℝ) + 2 ^ 41 < 2 ^ 
   have e : (u + L) * (u + (L + k)) = u * u + 2 * (u * L) + u * k + L * L + L * k := by ring
   rw [e]
   linarith
-
-/-- **The commitment stage is refused rarely**: the first attempt is refused with probability at
-most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,
-so both are, with probability at most the product. -/
-theorem headRefused_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n) :
-    Pr{let w ← headRunS pick distinguisher}[Refused w.1.1] ≤
-      ENNReal.ofReal (((Q : ℝ) + 2 ^ 41) / 2 ^ 200) := by
-  by_cases hQ : (2 : ℝ) ^ 200 ≤ (Q : ℝ) + 2 ^ 41
-  · refine (prEvent_le_one _).trans ?_
-    rw [← ENNReal.ofReal_one]
-    exact ENNReal.ofReal_le_ofReal ((one_le_div (by positivity)).mpr hQ)
-  have hQ' := not_le.mp hQ
-  unfold headRunS
-  rw [lazyHead_eq lazyOps lazyOps_bind lazyOps_pure, runS_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w hw ↦ ?_
-  obtain ⟨⟨r, s⟩, c⟩ := w
-  have hreach : Reachable Q s c := ⟨_, lazyPre lazyOps distinguisher, r, lazyPre_cost hD, hw⟩
-  rcases r with _ | ⟨choice, a, b⟩
-  · simp [lazyPost, runS, Refused]
-  · by_cases hv : ZkValid choice.n choice.logInvRate
-    · simp only [lazyPost, hv, ite_true]
-      rw [lazyCommit_cons lazyOps _ hv, bind_assoc, runS_bind]
-      have hn : choice.n ≤ 30 := by
-        have h2 := hv.1.2.1
-        dsimp only at h2
-        unfold LeanPcs.maxVariables at h2
-        omega
-      refine (prEvent_bind_le_mul_of_support _ _ (fun w ↦ w.1.1 = none) _
-        (c := ENNReal.ofReal (attemptErrorSharp choice.n (Q + 2 ^ 32))) ?_ ?_).trans ?_
-      · intro w hw hnp
-        obtain ⟨⟨x, s'⟩, c'⟩ := w
-        rcases x with _ | x
-        · exact absurd rfl hnp
-        · simp [runS, Refused]
-      · intro w hw hp
-        obtain ⟨⟨x, s'⟩, c'⟩ := w
-        have hsz := sized_of_mem_support_runS _ (lazyCommit_callCost hv _ a) hreach.sized _ hw
-        have hx : x = none := hp
-        subst hx
-        have hs := attempt_refused_le_sharp hsz hv (pick choice.n choice.data) b
-        refine le_trans (le_of_eq ?_) hs
-        simp only [bind_pure_comp, runS_map]
-        simp only [prEvent_map]
-        refine prEvent_congr _ _ _ fun w ↦ ?_
-        obtain ⟨⟨x, -⟩, -⟩ := w
-        cases x <;> simp [Refused]
-      · have hx0 : 0 ≤ attemptErrorSharp choice.n Q := by unfold attemptErrorSharp; positivity
-        calc _ ≤ ENNReal.ofReal (attemptErrorSharp choice.n Q) *
-              ENNReal.ofReal (attemptErrorSharp choice.n (Q + 2 ^ 32)) :=
-            mul_le_mul' (attempt_refused_le_sharp hreach.sized hv _ a) le_rfl
-          _ = ENNReal.ofReal (attemptErrorSharp choice.n Q *
-              attemptErrorSharp choice.n (Q + 2 ^ 32)) := (ENNReal.ofReal_mul hx0).symm
-          _ ≤ _ := ENNReal.ofReal_le_ofReal (refuse_arith choice.n Q hn hQ')
-    · simp [lazyPost, hv, runS, Refused]
 
 end LeanPcs.Zk
 

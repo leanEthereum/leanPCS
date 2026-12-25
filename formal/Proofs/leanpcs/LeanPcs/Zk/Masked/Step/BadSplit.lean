@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.RunIdealOpeningCoins
 /-!
 # The bad histories, in two parts
 
-Generalizes `LeanPcs.Zk.Step.BadSplit` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.BadSplit`'s, which this module imports.
 
 A bad history of the game (`GBad`) is one with a mismatch (`Mismatch`: an answer to `plant` or to
 `announce` that the environment does not give, but for a coincidence of the simulated

@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Masked.Step.M1Env
 /-!
 # `M1` is a guess that hits a hidden leaf, or a bad history
 
-Generalizes `LeanPcs.Zk.Step.M1Hits` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Hits`'s, which this module imports.
 
 `m1On_hits`: on the support of the strategy's run over `quietBase` and of the end of the game, if
 the last log has `M1On` for some leaves and at most `N` queries of `H`, then one of four holds.

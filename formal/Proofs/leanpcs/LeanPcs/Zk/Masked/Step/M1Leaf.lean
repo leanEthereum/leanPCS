@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.M1Leaf
 /-!
 # A leaf that is not opened is hidden
 
-Generalizes `LeanPcs.Zk.Step.M1Leaf` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Leaf`'s, which this module imports.
 
 Given that the honest table's strategy reaches a move after a history that is not bad
 (`LeafBad`), or follows it to its end, bytes that the history does not send for the tree of

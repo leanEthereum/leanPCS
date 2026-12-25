@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Masked.Hybrids
 /-!
 # The leaves the commitments plant
 
-Generalizes `LeanPcs.Zk.Step.M2Defs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M2Defs`'s, which this module imports.
 
 The Merkle-lazy commitment on the honest table plants, for each masks it tries, the tree of the
 rows of level `0` of the table of the data and these masks. `plantedLeaves` is the bytes of these

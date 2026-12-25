@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.M1Quiet
 /-!
 # The logged random oracles without the record of the planted leaves
 
-Generalizes `LeanPcs.Zk.Step.M1Quiet` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Quiet`'s, which this module imports.
 
 `loggedBase` appends the leaves of each planted tree to its log, and they depend on the masks.
 `quietBase` is `loggedBase` whose record of a planted tree does nothing, so the factorization of

@@ -11,8 +11,8 @@ public import LeanPcs.Zk.Invisible
 /-!
 # The hybrids of leanPCS's zero knowledge
 
-Generalizes `LeanPcs.Zk.Hybrids` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Hybrids`'s, which this module imports.
 
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
 and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.

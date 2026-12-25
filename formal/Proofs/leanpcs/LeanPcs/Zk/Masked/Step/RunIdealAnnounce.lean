@@ -7,9 +7,6 @@ import LeanPcs.Zk.Masked.Step.RunIdealPlant
 /-!
 # The run against the ideal opening: the announcement
 
-Generalizes `LeanPcs.Zk.Step.RunIdealAnnounce` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any
-`ZkLayout`.
-
 The step S2 of `run_le_ideal` (`announce_step_proved`): from states that hold the out-of-domain
 point of the planted root, `announce` computes that point again and starts the opening from a seed
 that the simulator holds, but for a coincidence of a fresh answer.

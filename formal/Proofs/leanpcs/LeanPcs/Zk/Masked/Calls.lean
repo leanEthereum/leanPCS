@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Calls
 /-!
 # The calls of leanPCS's honest prover in the layout
 
-Generalizes `LeanPcs.Zk.Calls` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Calls`'s, which this module imports.
 
 Worst-case counts of the permutation calls of the forms with a tree hash of their own
 (`LeanPcs.Zk.WithHash`), over any oracles whose tree hash costs the blocks of its SHAKE-padded

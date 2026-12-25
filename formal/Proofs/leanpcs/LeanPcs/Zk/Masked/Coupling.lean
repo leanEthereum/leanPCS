@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Coupling
 /-!
 # The coupling of the honest prover's masks and the simulator's
 
-Generalizes `LeanPcs.Zk.Coupling` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Coupling`'s, which this module imports.
 
 For data `data` and a point `p` that hides it, the simulator opens the table of
 `fakeData p value` with the masks `R + fakeMask oodPoint p value` (`fakePick`), `value` the value
