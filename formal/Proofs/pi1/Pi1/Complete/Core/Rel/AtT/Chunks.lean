@@ -3,6 +3,7 @@ module
 
 public import Pi1.Complete.Core.Rel.AtT.Digits
 public import Pi1.Complete.Core.Rel.Holds
+public import Pi1.Complete.Core.Rel.Quot.Interp
 
 /-!
 # A quotient's chunks at `t`
