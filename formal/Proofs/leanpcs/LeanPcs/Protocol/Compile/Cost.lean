@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Compile.Cost
 
-  The query cost of a verifier program: a budget calculus on the verifier language that bounds
-  the number of hash queries of every compiled run, and the total query bound of the seeded
-  compiled verifier against the random oracle that `romSound_logGen` asks for.
+  The query cost of a verifier program: a budget calculus on the verifier language, and the
+  query counts of the compiled run's sponge steps.
 -/
 
 module
@@ -14,10 +13,7 @@ public import LeanPcs.Protocol.WithHash
 /-!
 # The query cost of a verifier program
 
-The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.SoundG`, `romSound_logGen`) needs a bound `QV`
-on the number of oracle queries the compiled verifier makes on *every* proof
-(`IsTotalQueryBound (verifierComp σ P π) QV`). The compiled run (`LeanPcs.Protocol.Compile.run`)
-makes, per node of the program,
+The compiled run (`LeanPcs.Protocol.Compile.run`) makes, per node of the program,
 
 * `read`: one absorption, which permutes the sponge (one query) when four scalars wait;
 * `sample`: one permutation, none when a proof of work drew its challenge;
@@ -31,22 +27,20 @@ A permutation forced by an absorption empties the four waiting scalars, so at mo
 absorption in four forces one. The cost is counted in quarters of a query: an absorption costs
 `1` (a quarter of the permutation it may force), a permutation `4`, a hash query `4`. So a read
 costs `1`, a sample `4`, a proof of work `5`, a commitment `2`, and an opening of `k` positions
-`4 · k · (1 + height)`.
+`4 · k · (1 + height)` (`openCost`).
 
 A program's cost depends on the heights of its commitments. `VerifierProgram.Costs height p n Q`
 says: every commitment `p` reads has height at most `height` and rows of at most `64` words, every
-run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`. The postcondition is what lets a cost
-depend on the values earlier parts of the program return (the announced sizes, the number of
-query positions): the sequencing rule (`VerifierProgram.Costs.bind`) charges the continuation only
-at the values the first part can return. `VerifierProgram.CostLE height p n` is the cost without a
-postcondition.
+run of `p` costs at most `n` quarters, and every value `p` returns satisfies `Q`. The postcondition
+is what lets a cost depend on the values earlier parts of the program return (the announced sizes,
+the number of query positions): the sequencing rule (`VerifierProgram.Costs.bind`) charges the
+continuation only at the values the first part can return. The rules: `mono`, `bind`, `seq`,
+`ite`, and one per operation (`readE`, `sampleE`, `readN`, `sampleN`, `grindP`, `queryP`,
+`require`, `pure0`).
 
-* `isTotalQueryBound_run`: a program of cost `n`, run from a state whose roots have height at
-  most `height` and whose sponge has `k ≤ 4` scalars waiting, makes at most `(n + k) / 4`
-  queries (the waiting scalars' quarters are paid by the permutation that empties them);
-* `isTotalQueryBound_verifierComp`: the seeded compiled verifier makes at most
-  `|σ.hs| + 1 + n / 4` queries on every proof (the seed's hashes and permutation, then the
-  program).
+The sponge's steps, each followed by a continuation, against a total query bound:
+`absorb_bind`, `squeeze_bind`, `squeeze_bind_ground`, `absorbNonce_bind`,
+`isTotalQueryBound_queryF_bind`.
 -/
 
 namespace LeanPcs.Protocol.Compile
