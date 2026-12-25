@@ -1,5 +1,5 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md on the Keccak VM: pi2v10's soundness round by round after the union bounds over
+"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round after the union bounds over
 leanPCS's level-0 lists of W and Q, in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24) and in S32's rows
 of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
 (params/leanvm_univariate_params.py), and their composition.
@@ -65,7 +65,7 @@ def pi2_rounds(log_n, row, table):
 
 def pi2_block_rounds(log_n, row, table):
     """pi2's rounds with the block fold (Fast-Prover/High-Gas, docs/recursion.md; transcript
-    `leanvm-rec-pi2v10-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
+    `leanvm-rec-pi2v11-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
     the half row's row / 2 values b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …),
     the values' fold of degree row / 2 − 1 (15 / |E| in rows of 32). W and Q are bound before t, so the union is over
     both lists; one claim on W, so no term for two claims on one table."""

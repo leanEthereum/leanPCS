@@ -5,7 +5,7 @@
 A Keccak VM proof verified on the EVM by recursion. π1 is `crates/leanvm/univariate`'s π1-rec4 (`KECCAK_REC4`,
 `leanvm_rec::PI1`); π2 is a univariate SNARK of π1's verifier minus its openings. Its circuit (`circuit`) is compiled
 from π1's recorded verifier graph in D8t's rows of 8 and also hashes each of π1's three PCS claims,
-`h40("leanPCS-claim", c)`. π2 is **π2v11** (transcript `leanvm-rec-pi2v10`, IV tag `leanvm-rec-iv-v5`): π2v8's PIOP
+`h40("leanPCS-claim", c)`. π2 is **π2v11** (transcript `leanvm-rec-pi2v11`, IV tag `leanvm-rec-iv-v6`): π2v8's PIOP
 (the linear copy argument with virtual pushes, one claim on `Q`, the setup `σ` alone) as the PIOP contract of a
 leanPCS proof frame (`pi2::contract`): it runs π2's verifier on `claim ‖ transcript` and returns `pcs_statement` of
 π1's three claims (their hashes read from the transcript) and π2's three.
