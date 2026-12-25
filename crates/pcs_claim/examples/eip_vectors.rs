@@ -1,5 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Test cases for the EIP draft's "PCS claims" section: a polynomial on `n = 15` variables whose word `i` is the low
+//! This example uses the GF(2^192) prototype. For the draft v1 encoding see `eip-draft_leanPCS.md`, "PCS claims".
+//! It uses a polynomial on `n = 15` variables whose word `i` is the low
 //! 64 bits of `keccak256("leanPCS-test" || i)` (`i` 8 bytes, big-endian), its commitment (root, out-of-domain point
 //! and answer), and a claim at a point whose coordinate `j` is the element the low 24 bytes of
 //! `keccak256("leanPCS-point" || j)` encode: the encoded claim, its `keccak256` (the dependency's payload), and

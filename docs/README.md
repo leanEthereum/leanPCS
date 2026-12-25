@@ -4,7 +4,7 @@ Each document describes the deployed code (main); superseded protocols and figur
 The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP draft is
 [`../eip-draft_leanPCS.md`](../eip-draft_leanPCS.md).
 
-- [`PCS_CLAIM.md`](PCS_CLAIM.md): the EIP draft's PCS claim as `crates/pcs_claim` implements it (version 1).
+- [`PCS_CLAIM.md`](PCS_CLAIM.md): the GF(2^192) prototype claim implemented by `crates/pcs_claim`.
 - [`PERF_PROVER.md`](PERF_PROVER.md): how the provers are measured, where their time goes, their speedups (the same
   proofs) and what was rejected.
 - [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port of the deployed protocols (both lines are ported) and what it leaves.
