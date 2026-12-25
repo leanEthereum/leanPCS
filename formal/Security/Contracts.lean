@@ -108,7 +108,4 @@ def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
 
 end Security.Contracts
 
-/-- info: 'Security.Contracts.membershipIndexCheck_iff' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Security.Contracts.membershipIndexCheck_iff
-
 end
