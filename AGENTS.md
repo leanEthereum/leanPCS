@@ -185,9 +185,9 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   words ([`docs/pi1.md`](docs/pi1.md)).
 - **Soundness** (the Lean, bits as above). Membership: 125.85 bits (`ksBound`: the PIOP's `2^-126` a call, the conic
   `≤ 2/|E|`, [`docs/membership.md`](docs/membership.md), and the transcript's collisions `(Q + 2^33)²/2^255`);
-  completeness 125.0. Zero knowledge: 97.5 bits (`zkBound = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, the Merkle
-  hybrid's quadratic term reaching 1 at `2^97.5` calls), for uniform coins (the design's argument, without that term:
-  about 119 bits). The recursion, at 8 and 128 signatures: π2 148.19 bits in D8t and 148.61 in S32 (`pi2Bound`: its
+  completeness 125.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 +
+  (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
+  for uniform coins. The recursion, at 8 and 128 signatures: π2 148.19 bits in D8t and 148.61 in S32 (`pi2Bound`: its
   weakest round, `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and the transcript's
   collisions `(Q + 2^42)²/2^314`); π1-rec4 144.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
   `(Q + 2^41)²/2^313`), 144.0 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
