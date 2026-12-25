@@ -128,6 +128,197 @@ theorem flagRel_of_not {pb : (Option Proof × Bool) × Bool} {fl : KFlags} (h : 
 
 end Rel
 
+/-! ## Wrappers -/
+
+section Wrap
+
+variable {α : Type}
+
+theorem map_report_false (x : ProbComp ((Option Proof × Bool) × Bool)) :
+    (fun r ↦ ((r.1.1, false || r.1.2), r.2)) <$> x = x := by
+  simp only [Bool.false_or, Prod.mk.eta, id_map']
+
+theorem map_w1_false (y : ProbComp KFlags) : (fun f ↦ { f with w1 := false || f.w1 }) <$> y = y := by
+  simp only [Bool.false_or]
+  exact id_map' y
+
+theorem map_t1_false (y : ProbComp KFlags) : (fun f ↦ { f with t1 := false || f.t1 }) <$> y = y := by
+  simp only [Bool.false_or]
+  exact id_map' y
+
+theorem map_sn_false (y : ProbComp KFlags) : (fun f ↦ { f with sn := false || f.sn }) <$> y = y := by
+  simp only [Bool.false_or]
+  exact id_map' y
+
+/-- A report raised beside `w1` raised. -/
+theorem relTriple_w1_bad (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
+    RelTriple ((fun r ↦ ((r.1.1, true || r.1.2), r.2)) <$> x) ((fun f ↦ { f with w1 := true || f.w1 }) <$> y)
+      FlagRel :=
+  relTriple_map (relTriple_all fun _ _ ↦ flagRel_of_any (by simp [KFlags.any]))
+
+/-- A report raised beside `t1` raised. -/
+theorem relTriple_t1_bad (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
+    RelTriple ((fun r ↦ ((r.1.1, true || r.1.2), r.2)) <$> x) ((fun f ↦ { f with t1 := true || f.t1 }) <$> y)
+      FlagRel :=
+  relTriple_map (relTriple_all fun _ _ ↦ flagRel_of_any (by simp [KFlags.any]))
+
+/-- Anything beside `sn` raised. -/
+theorem relTriple_sn (x : ProbComp ((Option Proof × Bool) × Bool)) (y : ProbComp KFlags) :
+    RelTriple x ((fun f ↦ { f with sn := true || f.sn }) <$> y) FlagRel := by
+  rw [← id_map x]
+  exact relTriple_map (relTriple_all fun _ _ ↦ flagRel_of_any (by simp [KFlags.any]))
+
+end Wrap
+
+/-! ## The claims -/
+
+/-- Where the witness claim's data point has no coordinate `1`, the verifier's `t` is not `1`. -/
+theorem t_ne_one_of_tOneOf {words : List K} {α s t r x c sum nU nV : E} {cl : Claims}
+    (hcl : claimsAt logRows words α s t r x c sum nU nV = some cl) (h : tOneOf cl = false) : t ≠ 1 := by
+  rintro rfl
+  obtain ⟨hw, -⟩ := claimsAt_points hcl
+  unfold tOneOf at h
+  rw [hw, wPointOf_embed] at h
+  generalize hA : [((1 : E) + s) * (1 + 1 + s)⁻¹] ++ (pts s).drop 1 = A at h
+  have hA1 : A.length = 23 := by rw [← hA]; simp [length_pts]
+  have h' : (toPoint wDataVars (A ++ [1])).toList.all (· != 1) = true := by simpa using h
+  have h23 := getD_toPoint (n := wDataVars) (A ++ [1]) (i := 23) (by decide)
+  have hlast : (A ++ [1]).getD 23 0 = 1 := by
+    rw [List.getD_append_right _ _ _ _ (by omega), hA1]
+    rfl
+  have hlen : 23 < (toPoint wDataVars (A ++ [1])).toList.length := by
+    rw [Vector.length_toList]
+    decide
+  have hmem : (toPoint wDataVars (A ++ [1])).toList.getD 23 0 ∈ (toPoint wDataVars (A ++ [1])).toList := by
+    rw [List.getD_eq_getElem _ _ hlen]
+    exact List.getElem_mem hlen
+  rw [h23, hlast] at hmem
+  have := List.all_eq_true.mp h' 1 hmem
+  simp at this
+
+/-! ## The coupling -/
+
+/-- No out-of-domain coordinate in `K` reported: none in `K`. -/
+theorem oodAll_false_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.LeanPcs.Shape} (c : Committed shape)
+    (hb : (oodBad (m := Id) p c).run = true) :
+    (oodPointWith (M := Id) p shape c.commitment.root).all (fun x ↦ !inK x) = false := by
+  revert hb
+  unfold oodBad
+  generalize oodPointWith (M := Id) p shape c.commitment.root = z
+  intro hb
+  have hb' : (!(z.all fun x ↦ !inK x)) = true := hb
+  simpa using hb'
+
+/-- **The tails coupled**: after `T`'s commitment, at a permutation `p` and SHAKE256-320 over it, the second
+reporting prover's tail (`tailHFG2`) and the masked prover's (`tailFl`), the chain after `α` its. -/
+theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : index.circuit.logRows = logRows)
+    (st : Statement) (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩)
+    (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩)
+    (cols : Columns) (alpha : E) (ch : Chain)
+    (hch : (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
+      [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run = (alpha, ch)) :
+    RelTriple
+      (tailHFG2 (m := ProbComp) (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run)
+        (fun x ↦ pure (p x)) index st ic wC tC cols.uC cols.vC ch)
+      (tailFl (m := ProbComp) (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
+        index st (some ic) cols wC tC ch) FlagRel := by
+  unfold tailHFG2 tailFl
+  simp only [Completeness.sampleWith_pure, Completeness.verifyWith_pure, zkProveStopH_pure, indexOpenG_pure,
+    pure_bind, bind_assoc, indexComOfG_some, streamOf]
+  by_cases hsn : (Chain.sampleWith (m := Id) p (ch.absorbAll
+      [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
+        (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1 ∈ sNear
+  · simp only [hsn, decide_true]
+    exact relTriple_sn _ _
+  simp only [hsn, decide_false]
+  rw [map_sn_false]
+  split
+  next cm cl hV =>
+    simp only [hV]
+    done
+  next hV =>
+    done
+
+-- The provers' runs at functions are long terms.
+set_option maxHeartbeats 2000000 in
+/-- **The flags' coupling at any index** of `2^22` rows and a valid shape, at a permutation `p` and SHAKE256-320 over
+it: the second reporting prover on uniform tables and `maskedFl`. -/
+theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakState) (index : Index)
+    (hlog : index.circuit.logRows = logRows)
+    (hvI : (⟨index.vars, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid) (st : Statement) (cells : Array K) :
+    RelTriple
+      (proveCellsHFG2 (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
+        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) wDataVars
+        index st cells)
+      (maskedFl (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
+        (fun c ↦ atPerm σ c) index st cells) FlagRel := by
+  have hvW : (⟨wDataVars + 2, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
+  have hvT : (⟨wDataVars + 4, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid := by decide
+  unfold proveCellsHFG2 maskedFl prefixG openingsHFG
+  simp only [commitH_pure, oodBad_pure, Completeness.initWith_pure,
+    Completeness.sampleWith_pure, Completeness.verifyWith_pure, maskedCommitHF_pure,
+    zkProveStopH_pure, alphaWith_pure, indexOpenG_pure, proveH_pure, openBad_pure, pure_bind, bind_assoc]
+  -- the index's commitment
+  split
+  next ic hI =>
+    simp only [hI, indexComOfG_some, alphaWith_run, columnsG, tDataAtG, wDataOf, streamOf]
+    -- the padding: the same draw
+    refine relTriple_bind (relTriple_refl _) fun pad _ hp ↦ ?_
+    obtain rfl := hp
+    -- `W`'s mask table: the deployed prover's draw is the masked prover's first
+    simp only [unifWTbl_eq, atPerm_draws_zk, bind_map_left, bind_assoc, pure_bind]
+    refine relTriple_bind (relTriple_refl _) fun a _ ha ↦ ?_
+    obtain rfl := ha
+    refine relTriple_bind_right fun b ↦ ?_
+    rw [wTable_layout _ (wData_size hlog cells pad.toArray) a]
+    -- `W`'s commitment
+    split
+    next wC hW =>
+      cases hb : (oodBad (m := Id) p wC).run
+      · rw [map_report_false, maskedCommitHF_first_ok (L := wZkLayout) _ p ⟨rfl, rfl⟩ _ a [b] hW
+          (oodAll_of_oodBad p wC hb)]
+        simp only [Id.run]
+        rw [map_w1_false]
+        -- `α` and `T`'s data, the second report where none
+        generalize hA : (Chain.sampleWith (m := Id) p
+          ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll _)).run = ac
+        obtain ⟨alpha, ch⟩ := ac
+        dsimp only
+        generalize hD : tableData _ _ _ _ _ = od
+        rcases od with _ | data
+        · exact relTriple_pure_left_all fun _ ↦ flagRel_of_snd rfl
+        dsimp only
+        -- `T`'s mask table and commitment, as `W`'s
+        simp only [unifTTbl_eq, bind_map_left]
+        refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
+        obtain rfl := ha
+        refine relTriple_bind_right fun b' ↦ ?_
+        rw [tTable_eq]
+        split
+        next tC hTc =>
+          cases htb : (oodBad (m := Id) p tC).run
+          · rw [map_report_false, maskedCommitHF_first_ok (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
+              (oodAll_of_oodBad p tC htb)]
+            simp only [Id.run]
+            rw [map_t1_false]
+            dsimp only
+            done
+          · rw [maskedCommitHF_first_bad (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
+              (oodAll_false_of_oodBad p tC htb)]
+            exact relTriple_t1_bad _ _
+        next hTc =>
+          obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvT p _)
+          exact absurd hc (hTc c)
+      · rw [maskedCommitHF_first_bad (L := wZkLayout) _ p ⟨rfl, rfl⟩ _ a [b] hW (oodAll_false_of_oodBad p wC hb)]
+        exact relTriple_w1_bad _ _
+    next hW =>
+      obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvW p _)
+      exact absurd hc (hW c)
+  next hI =>
+    obtain ⟨c, hc⟩ := Option.isSome_iff_exists.mp (PcsUse.commitH_id_isSome hvI p (toWords index.vars index.table))
+    exact absurd hc (hI c)
+
 end Membership.Zk.Compose
 
 end

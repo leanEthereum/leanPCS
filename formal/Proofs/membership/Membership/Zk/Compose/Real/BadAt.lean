@@ -137,7 +137,7 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
     (L : Rpm.Log) :
     GoodAt L (proveCellsHFG2 (Spec.LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation draw wTbl
       tTbl mv index statement cells) := by
-  unfold proveCellsHFG2
+  unfold proveCellsHFG2 tailHFG2
   -- the index's commitment
   refine goodAt_bind' fun p1 ↦ ?_
   obtain ⟨_ | ic, L1⟩ := p1

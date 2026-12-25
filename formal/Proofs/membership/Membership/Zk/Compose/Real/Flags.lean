@@ -124,6 +124,25 @@ section G
 variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : KeccakState → m KeccakState)
   (lift : ∀ {α : Type}, Rpm.Comp α → m α) (index : Index)
 
+/-- **The masked prover's run after `T`'s commitment, with its flags**: `s` (`sn`), the verifier's claims, the
+stopped openings of `W` and `T` (`ws`, `ts`) and the index's opening between them. -/
+noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
+    (cols : Columns) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩)
+    (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) : m KFlags := do
+  let (s, _) ← (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
+    (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith π
+  let revealed := revealedAt index cols.uC cols.vC s
+  (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>
+    match ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
+      index.circuit.logRows with
+    | none => pure KFlags.none
+    | some (cm, claims) => do
+      let wO ← zkProveStopH wZkLayout H π wC (wPointOf claims.witness.point) grindTries
+      let _ ← indexOpenG H π index idx (some (cm, claims))
+      let tO ← zkProveStopH tZkLayout H π tC (tPointOf claims.copy.point) grindTries
+      pure ⟨false, false, false, wHides (wPointOf claims.witness.point) && wO.isNone,
+        wHides (tPointOf claims.copy.point) && tO.isNone⟩
+
 /-- **The masked prover's run up to its openings, with its flags** (`maskedG`'s steps, the commitments with
 `maskedCommitHF`, `s` drawn in sight). Each flag is raised where its event happens (`w1 || ·` and so on), whatever
 follows. -/
