@@ -23,7 +23,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.QuotHonest
 
-open Spec.Field Spec Spec.Pi1.Prover
+open Spec.Field Spec Spec.Pi1.Prover LeanPcs.Field
 open Pi1.Complete.Core.Rel.Quot
 open Pi1.Complete.Core.Rel.AtT (partOf copiesFrom numPart partOf_t partOf_r)
 open Base.Novel (nov)

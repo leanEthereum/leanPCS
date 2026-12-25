@@ -31,7 +31,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 
 /-! ## One block -/

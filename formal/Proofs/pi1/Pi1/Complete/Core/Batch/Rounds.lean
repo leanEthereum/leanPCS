@@ -36,7 +36,7 @@ theorem pairCoeffs_of_nine (c : List E) (hc : c.length = 9) :
   all_goals try omega
   simp only [pairCoeffs, List.take, List.drop, List.cons_append, List.nil_append, List.getD_cons_zero,
     List.getD_cons_succ, List.cons.injEq, and_true, true_and]
-  linear_combination c6 * Base.two_eq_zero_E
+  linear_combination c6 * LeanPcs.Field.two_eq_zero_E
 
 /-- `pairPolynomial` has `9` coefficients. -/
 theorem length_pairPolynomial (g : Array E) : (Spec.Pi1.Prover.pairPolynomial g).length = 9 := by
@@ -263,7 +263,7 @@ theorem last_eval {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
     simp only [a0, a1, b0, b1]
     linear_combination P.coef k * (2 * foldAll (P.A k) r (2 * i) * foldAll (P.B k) r (2 * i) +
       foldAll (P.A k) r (2 * i) * foldAll (P.B k) r (2 * i + 1) +
-      foldAll (P.A k) r (2 * i + 1) * foldAll (P.B k) r (2 * i)) * Base.two_eq_zero_E
+      foldAll (P.A k) r (2 * i + 1) * foldAll (P.B k) r (2 * i)) * LeanPcs.Field.two_eq_zero_E
   have hTx : P.T (r ++ [x]) = ∑ k ∈ range P.n, ∑ i ∈ range (2 ^ m),
       P.coef k * ((a0 k i + x * (a0 k i + a1 k i)) * (b0 k i + x * (b0 k i + b1 k i))) := by
     unfold ProdSum.T
@@ -272,7 +272,7 @@ theorem last_eval {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
   rw [hq, hT, hTx]
   simp only [Finset.sum_mul, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun k _ ↦ Finset.sum_congr rfl fun i _ ↦ ?_
-  linear_combination P.coef k * x * a1 k i * b1 k i * Base.two_eq_zero_E
+  linear_combination P.coef k * x * a1 k i * b1 k i * LeanPcs.Field.two_eq_zero_E
 
 /-- **The prover's last round, run** (`vars` odd, one variable left). -/
 theorem last_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables}

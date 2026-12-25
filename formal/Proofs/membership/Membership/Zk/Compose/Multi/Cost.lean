@@ -34,7 +34,7 @@ namespace Membership.Zk.Compose.Multi
 
 open Security.Membership (proofCalls)
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick ZSpec chain hashCost_zCost length_of_mem_support_draws liftZ
     liftZ_liftCoins_bind_cost openCost toModel zCost)

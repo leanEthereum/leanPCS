@@ -134,7 +134,7 @@ end Common
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 
 /-- **leanPCS's hash evaluations are unchanged by repeated calls**: calls of `D` that `L₁` holds, after it. -/
 theorem commitEvals_insert {L₁ D L₂ : Rpm.Log}

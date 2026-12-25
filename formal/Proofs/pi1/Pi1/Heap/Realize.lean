@@ -20,7 +20,7 @@ These are generic in the instance; `Pi1.Ids.Bus.Realize` assembles the Keccak VM
 
 namespace Pi1.Heap
 
-open Spec.Field Lv42.Protocol
+open Spec.Field Lv42.Protocol LeanPcs.Field
 
 /-- **Transposition**: a list of lists indexed by `(a, b)`, read `a`-major or `b`-major, is one
 multiset. -/

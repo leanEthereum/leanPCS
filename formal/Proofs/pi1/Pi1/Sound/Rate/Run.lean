@@ -24,7 +24,7 @@ rate answer of `x ++ [0x01]` unless the transcript has a capacity-bad step (`rat
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog RunIn FwdIn Always)
 open Security.Frame (recorded)

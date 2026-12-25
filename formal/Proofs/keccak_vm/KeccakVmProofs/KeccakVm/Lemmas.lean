@@ -21,7 +21,7 @@ set. Nothing here is about the hash: the proofs are Lv42's, at `KeccakVm`'s defi
 
 namespace KeccakVm
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open Lv42.Semantics (Regs MemImage gLog? gLog?_spec gLog?_eq_none_iff DerefMode)
 open Lv42.Arithmetization (derefFlags derefMode? derefMode?_flags)
 

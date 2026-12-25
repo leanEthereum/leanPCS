@@ -23,7 +23,7 @@ open Finset
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.AtT LeanPcs.Field
 
 /-- **An element is its limbs**: `c0 + y c1 + y² c2`. -/
 theorem limbs_recombine (e : E) : ofK e.c0 + (⟨0, 1, 0⟩ : E) * ofK e.c1 + (⟨0, 0, 1⟩ : E) * ofK e.c2 = e := by

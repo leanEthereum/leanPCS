@@ -19,7 +19,7 @@ bits, its point's product and `q_flock`'s selectors where its point has at most 
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds KeccakVmProofs.UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset
+open Spec.Field Pi1.Rounds KeccakVmProofs.UniStatement Spec Spec.Pi1 Pi1.Sound.Code Finset LeanPcs.Field
 
 /-! ## Multilinear functions of the batch's point -/
 

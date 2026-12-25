@@ -142,7 +142,7 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
       have hb' : b.size = 2 ^ (rest.length + 1) := by rw [hb, List.length_cons]
       have hc' : c.size = 2 ^ (rest.length + 1) := by rw [hc, List.length_cons]
       rw [zcSum_fold rest a b c _ ha' hb' hc', hcl, zcSum_cons, hM]
-      linear_combination (r0 * M.1 + r0 * M.2.1 + r0 * M.2.2) * Base.two_eq_zero_E
+      linear_combination (r0 * M.1 + r0 * M.2.1 + r0 * M.2.2) * LeanPcs.Field.two_eq_zero_E
     obtain ⟨new, hnew, hv⟩ := zc_rounds rest (p.1 :: chis) (foldLow a p.1) (foldLow b p.1) (foldLow c p.1) p.2 S Z
       (pt.push p.1) _ hW hS (hsz a ha) (hsz b hb) (hsz c hc) hclaim
     refine ⟨p.1 :: new, by rw [hnew]; simp, ?_⟩

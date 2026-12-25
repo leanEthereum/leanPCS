@@ -18,7 +18,7 @@ single coordinates by `linearIndependent_cubeEq`.
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Zk Finset
+open Spec.Field LeanPcs.Zk Finset LeanPcs.Field
 
 /-- The product `Π_{b ∈ B} (t_b - κ_b)` separates the point `i` from the others when each factor
 is nonzero at `i` and every other point meets some factor. -/

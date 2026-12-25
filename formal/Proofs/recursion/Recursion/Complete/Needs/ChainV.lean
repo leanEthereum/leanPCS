@@ -15,7 +15,7 @@ reduction refused at a degenerate `α` or `t` (`verifyCore_refused`): a hit `Hit
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier LeanPcs.Field
 open PcsUse (FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)

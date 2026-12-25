@@ -19,7 +19,7 @@ else `1 + x_l`)` and `mleAt r a x = Σ_(k<2^r) eqW r x k · a_k`; and the verifi
 
 namespace Pi2.Piop
 
-open Finset Spec.Field Spec.Pi2
+open Finset Spec.Field Spec.Pi2 LeanPcs.Field
 
 section Generic
 

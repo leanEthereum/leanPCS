@@ -28,7 +28,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field
 open Membership.Zk.W (wHides)
 open LeanPcs (inK)
 

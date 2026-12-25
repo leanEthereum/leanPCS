@@ -34,7 +34,7 @@ the last eight, and returns the target and the weight. Its helpers transcribe th
 
 namespace LeanPcs.Protocol.Ring
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field
 open scoped ENNReal
 
 @[expose] public section

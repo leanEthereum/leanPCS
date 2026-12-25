@@ -27,7 +27,7 @@ degenerate point draw for the slots leaves one of them, a binding collision (`Bi
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in

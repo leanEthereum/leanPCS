@@ -24,7 +24,7 @@ terms at their points, additive in the coefficients, is `Σ_i ρ^i` of the relat
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code LeanPcs.Field
 
 /-- A claim's term: column, point index, twist, coefficient. -/
 abbrev TermT : Type := Column × ℕ × ℕ × E

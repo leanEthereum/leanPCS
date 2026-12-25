@@ -27,9 +27,22 @@ imports CompPoly only privately: its importers see `K` and `E` alone. The bits o
 `LeanPcs.Common.KBits`'.
 -/
 
+@[expose] public section
+
 namespace Spec.Field
 
-@[expose] public section
+/-- `K` enumerated through its bits. -/
+def K.equivFin : K ≃ Fin (2 ^ 64) where
+  toFun a := a.toBitVec.toFin
+  invFun i := K.ofBitVec (BitVec.ofFin i)
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+end Spec.Field
+
+namespace LeanPcs.Field
+
+open Spec.Field
 
 /-! ## `K` is a field -/
 
@@ -78,27 +91,24 @@ instance instCharPK : CharP K 2 := ⟨fun n ↦ by
   rw [Nat.dvd_iff_mod_eq_zero]
   split <;> simp_all [show (1 : K) ≠ 0 by decide]⟩
 
-/-- `K` enumerated through its bits. -/
-def K.equivFin : K ≃ Fin (2 ^ 64) where
-  toFun a := a.toBitVec.toFin
-  invFun i := K.ofBitVec (BitVec.ofFin i)
-  left_inv _ := rfl
-  right_inv _ := rfl
-
 instance : Finite K := Finite.of_equiv (Fin (2 ^ 64)) K.equivFin.symm
 
 /-- A proof-only enumeration of `K`: compiled, or evaluated by `decide`, it would list `2^64`
 elements. -/
 noncomputable instance instFintypeK : Fintype K := Fintype.ofFinite K
 
-theorem K.card : Fintype.card K = 2 ^ 64 := by
-  rw [Fintype.card_congr K.equivFin, Fintype.card_fin]
-
 /-! ## The limbs of `E` -/
 
 /-! ### The defining equations of `E`'s arithmetic -/
 
 theorem ofK_def (a : K) : ofK a = E.ofLimbs a 0 0 := by unfold ofK; rfl
+
+end LeanPcs.Field
+
+namespace Spec.Field
+
+open LeanPcs.Field
+
 theorem E.zero_def : (0 : E) = E.ofLimbs 0 0 0 := by show E.zero = _; unfold E.zero; rfl
 theorem E.one_def : (1 : E) = E.ofLimbs 1 0 0 := by show E.one = _; unfold E.one; rfl
 theorem E.add_def (x y : E) : x + y = E.ofLimbs (x.c0 + y.c0) (x.c1 + y.c1) (x.c2 + y.c2) := by
@@ -214,6 +224,12 @@ theorem E.mul_inv_cancel {x : E} (hx : x ≠ 0) : x * x⁻¹ = 1 := by
   apply E.toExt_injective
   rw [E.toExt_mul, E.toExt_mul, ← mul_assoc, ← E.toExt_mul, hxm, ← E.toExt_mul, hK]
 
+end Spec.Field
+
+namespace LeanPcs.Field
+
+open Spec.Field
+
 /-- Casts by parity, as in characteristic two. -/
 instance : NatCast E := ⟨fun n ↦ if n % 2 = 0 then 0 else 1⟩
 instance : IntCast E := ⟨Int.castDef⟩
@@ -267,10 +283,6 @@ instance : Finite E := Finite.of_equiv (Fin 3 → K) E.equivFn.symm
 /-- A proof-only enumeration of `E`. -/
 noncomputable instance instFintypeE : Fintype E := Fintype.ofFinite E
 
-theorem E.card : Fintype.card E = 2 ^ 192 := by
-  rw [Fintype.card_congr E.equivFn, Fintype.card_fun, K.card, Fintype.card_fin]
-  norm_num
-
 /-- The embedding `K ↪ E`, a ring map. -/
 def ofKHom : K →+* E where
   toFun := ofK
@@ -293,6 +305,19 @@ theorem algebraMap_eq_ofK : algebraMap K E = ofKHom := rfl
 @[simp] theorem algebraMap_apply_eq_ofK (a : K) : algebraMap K E a = ofK a := by
   rw [algebraMap_eq_ofK]; rfl
 
-end
+end LeanPcs.Field
+
+namespace Spec.Field
+
+open LeanPcs.Field
+
+theorem K.card : Fintype.card K = 2 ^ 64 := by
+  rw [Fintype.card_congr K.equivFin, Fintype.card_fin]
+
+theorem E.card : Fintype.card E = 2 ^ 192 := by
+  rw [Fintype.card_congr E.equivFn, Fintype.card_fun, K.card, Fintype.card_fin]
+  norm_num
 
 end Spec.Field
+
+end

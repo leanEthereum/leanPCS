@@ -20,7 +20,7 @@ namespace LeanPcs.Complete
 
 open LeanPcs.WhirProver (grindTries)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Prover (Committed)
 open LeanPcs.Natural

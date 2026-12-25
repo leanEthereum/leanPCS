@@ -27,7 +27,7 @@ and the invariant at level `0` from the two batched claims (`follows_verifyWhir`
 
 namespace LeanPcs.Complete
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Field
   LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver
   LeanPcs.WhirProver.Enc Finset
 

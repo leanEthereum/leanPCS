@@ -48,7 +48,7 @@ proofs read an opening through what it returns:
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
 
 /-! ## Reading bytes -/
 

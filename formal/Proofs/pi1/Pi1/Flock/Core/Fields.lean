@@ -15,7 +15,7 @@ public import Mathlib.FieldTheory.Finite.Basic
 public import Mathlib.LinearAlgebra.Vandermonde
 public import Mathlib.Tactic.LinearCombination
 public import LeanPcs.Protocol.RingFields
-public import Base.Field.Facts
+public import LeanPcs.Field
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ each a kernel check on `K` words and algebra (leanerVM's):
 
 namespace Pi1.Flock
 
-open Lv42.Parameters Lv42.Protocol Spec.Field LeanPcs.Protocol CompPoly CMlPolynomialEval
+open Lv42.Parameters Lv42.Protocol Spec.Field LeanPcs.Protocol CompPoly CMlPolynomialEval LeanPcs.Field
 
 /-! ## Frobenius periods, the conjugates of `x`, ring switching
 
@@ -95,7 +95,7 @@ private theorem betaK_independent : ∀ f : Fin (2 ^ 3) → Bool,
 /-- The low Lagrange basis of the fixed point is `betaK`. -/
 private theorem lagrangeBasis_low (a : Fin (2 ^ 3)) :
     (lagrangeBasis (lowVec (k := 3) (m := 4) Flock.fixedPoint))[a] = ofK (betaK a) := by
-  rw [Fin.getElem_fin, lagrangeBasis_getElem_nat _ a.isLt, betaK, Base.ofK_prod]
+  rw [Fin.getElem_fin, lagrangeBasis_getElem_nat _ a.isLt, betaK, LeanPcs.Field.ofK_prod]
   refine Finset.prod_congr rfl fun j _ ↦ ?_
   have hj : (lowVec (k := 3) (m := 4) Flock.fixedPoint)[j] = ofK (phiK j) := by
     simp only [lowVec, Fin.getElem_fin, Vector.getElem_ofFn]
@@ -304,7 +304,7 @@ theorem fixedWeights_independent (c : Fin (2 ^ 7) → E) (hc : ∀ v, c v = 0 �
   have hε : ∀ j : Fin (2 ^ 4),
       ∑ a : Fin (2 ^ 3), ofK (betaK a) * c (cubeIndex a j) = ofK (e j) := by
     intro j
-    simp only [he, Base.ofK_sum]
+    simp only [he, LeanPcs.Field.ofK_sum]
     refine Finset.sum_congr rfl fun a _ ↦ ?_
     rw [hbits]
     split_ifs

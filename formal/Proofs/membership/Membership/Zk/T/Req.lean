@@ -22,7 +22,7 @@ public import Membership.Zk.T.M2
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (Level0Coins idealDraws idealPoint otherRows prEvent_bind_mono prEvent_idealPoint_le
     prEvent_uniform_coord_le)

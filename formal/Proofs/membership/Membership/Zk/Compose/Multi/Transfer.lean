@@ -24,7 +24,7 @@ public import Membership.Zk.Compose.Multi.Step
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
 open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure liftZ toModel zCost)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)

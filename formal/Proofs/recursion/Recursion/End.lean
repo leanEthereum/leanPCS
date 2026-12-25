@@ -22,7 +22,7 @@ execution.
 
 namespace Recursion.Reduce
 
-open OracleComp Spec Spec.Field LeanPcs.Semantics
+open OracleComp Spec Spec.Field LeanPcs.Semantics LeanPcs.Field
 open Security.Recursion Pi2.Sound Recursion.Couple
 
 /-! ## Lists of claims and their hashes -/

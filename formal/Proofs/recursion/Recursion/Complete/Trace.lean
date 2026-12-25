@@ -19,7 +19,7 @@ and π2's circuit (`expT_eq`). After the setup and the adversary, its honest par
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF)
 

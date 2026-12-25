@@ -69,7 +69,7 @@ namespace PcsUse.Honest
 /-! ## Through a monad morphism -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
   (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
@@ -109,7 +109,7 @@ end
 /-! ## The honest frame -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 /-- `pcs_statement` is `40` bytes. -/
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
@@ -152,7 +152,7 @@ end
 /-! ## Runs at a function -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 section Pure
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
 /-- `Id` into `m`. -/
@@ -182,7 +182,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec
+open LeanPcs Spec.Field LeanPcs.Semantics Spec LeanPcs.Field
 /-- A query of a computation with no inverse call: a coin of `n`, or `π x`. -/
 inductive FQuery where
   | coin (n : ℕ)
@@ -309,7 +309,7 @@ end
 /-! ## Embedded computations -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 section Natural
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -345,7 +345,7 @@ end
 /-! ## Staged runs -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 section Stages
 variable {m : Type → Type} [Monad m]
 
@@ -425,7 +425,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 open PcsUse (Always)
 /-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
 theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
@@ -489,7 +489,7 @@ end
 /-! ## Costs and refusals -/
 
 section
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership LeanPcs.Field
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -596,7 +596,7 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership LeanPcs.Field
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
@@ -670,7 +670,7 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 /-- A commitment at a valid shape is always `some`. -/
 theorem always_commit_some {shape : LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     PcsUse.Always (LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
@@ -694,7 +694,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 /-- `evalAt g` of `pure` is `pure`. -/
 theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalAt g (pure a : FComp α) = pure a := rfl

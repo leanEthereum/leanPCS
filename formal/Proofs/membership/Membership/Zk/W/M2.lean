@@ -20,7 +20,7 @@ data lane of group `v` adds `t v` times a basis polynomial to the lane (`laneAt_
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.M2
 open LeanPcs.WhirProver (stackWordFast)
 open OracleComp

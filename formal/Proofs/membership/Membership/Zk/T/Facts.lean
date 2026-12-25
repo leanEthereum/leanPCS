@@ -15,7 +15,7 @@ bad challenges (`Conds.lean`), its constructions (`Cancel.lean`) and the masks t
 
 namespace Membership.Zk.T
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open Base.Ntt (bitsOf)
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 

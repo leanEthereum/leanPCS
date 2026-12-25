@@ -55,7 +55,7 @@ messages make the same claims.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial CompPoly
+open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial CompPoly LeanPcs.Field
   CMlPolynomialEval
 
 /-! ### Messages of tuples -/
@@ -359,7 +359,7 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
 
 section
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial
+open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir Finset Polynomial LeanPcs.Field
 
 /-! ### Doubling the basis -/
 

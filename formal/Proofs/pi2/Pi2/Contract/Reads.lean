@@ -15,7 +15,7 @@ stream's at the replay's position), a claim hash (`Sim.hashWords`: its 40 bytes,
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field LeanPcs.Field
 
 namespace Ctx
 

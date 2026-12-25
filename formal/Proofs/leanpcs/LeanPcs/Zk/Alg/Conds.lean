@@ -23,7 +23,7 @@ coordinates.
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
 
 /-! ## The coordinates -/
 

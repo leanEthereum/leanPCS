@@ -17,7 +17,7 @@ first) is the table's fold at `w`'s first `n` coordinates (`mleB_eq_foldAll`), h
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset LeanPcs.Field
 
 /-- `mleB`'s step: one fold of the table on its low coordinate. -/
 def mleStep (cur : Array E) (x : E) : Array E :=

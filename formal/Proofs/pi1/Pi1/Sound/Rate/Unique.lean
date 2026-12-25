@@ -23,7 +23,7 @@ cache; it cannot change either, for a structural reason that holds on every repl
 
 namespace Pi1.Sound.Rate
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog)
 

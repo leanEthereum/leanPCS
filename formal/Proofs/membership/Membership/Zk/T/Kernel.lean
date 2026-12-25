@@ -4,7 +4,7 @@ public import Membership.Zk.T.Cancel
 public import Membership.Zk.T.Cells
 import Base.Ntt.Basis
 public import Spec.Membership.Verifier
-import Base.Field.Facts
+import LeanPcs.Field
 
 /-!
 # `T`'s slot constants: (C1), (C2)
@@ -26,7 +26,7 @@ over `K` (`Y³ = Y + 1`):
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Field
 open Base.Ntt (ey_cube one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 
 /-! ## (C1) -/
@@ -59,7 +59,7 @@ theorem eKap_limb : eKap c₁T c₂T = 0 := by
   have hY3 := ey_cube
   have hD : ((1 - c₁T) + c₁T * c₂T) * ((1 + Y * Y) * (1 + Y)) = 0 := by
     linear_combination (-(1 + Y) + c₂T * (1 + Y)) * e0 + Y * Y * e1 + hY3 +
-      (1 + Y) * Base.two_eq_zero_E
+      (1 + Y) * LeanPcs.Field.two_eq_zero_E
   exact (mul_eq_zero.1 hD).resolve_right (mul_ne_zero one_add_ey_sq_ne_zero one_add_ey_ne_zero)
 
 /-- The slot `(0, 0)` is read with a nonzero weight at `T`'s slot constants. -/

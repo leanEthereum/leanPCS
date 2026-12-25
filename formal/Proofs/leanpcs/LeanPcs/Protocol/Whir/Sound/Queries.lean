@@ -28,7 +28,7 @@ possibly straddling two limbs.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset LeanPcs.Field
   LeanPcs.Protocol.Whir
 
 /-! ### `int(e)` is uniform on `[0, 2^192)` -/

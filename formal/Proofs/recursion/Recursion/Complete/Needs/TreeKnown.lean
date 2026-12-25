@@ -21,7 +21,7 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 
 namespace Recursion.Complete
 
-open Spec Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open PcsUse (FreshBad BadSet answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)

@@ -29,7 +29,7 @@ of a row that is not opened.
 
 namespace Membership.Zk.W
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Zk LeanPcs.ZkAlg
 
 noncomputable section

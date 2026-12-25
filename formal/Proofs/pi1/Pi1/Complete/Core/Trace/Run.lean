@@ -15,7 +15,7 @@ instruction of its opcode the machine executes (`traceRun_of_run`; `Spec.KeccakV
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover LeanPcs.Field
 
 variable {env : TraceEnv} {κ : ℕ}
 

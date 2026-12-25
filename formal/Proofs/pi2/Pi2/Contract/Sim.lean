@@ -21,7 +21,7 @@ calldata `d`, the graph's node values on it are `V`.
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field LeanPcs.Semantics
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field LeanPcs.Semantics LeanPcs.Field
 
 /-- **What the simulation is about**: a graph `g` with nodes `L`, their index `ix`, and calldata `d` that holds at
 least the resolved claim. -/

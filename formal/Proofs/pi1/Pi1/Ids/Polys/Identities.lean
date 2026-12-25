@@ -27,7 +27,7 @@ the `hP` of `Pi1.Ids.piop`).
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial LeanPcs.Field
 
 /-! ## Columns as polynomials -/
 

@@ -53,7 +53,7 @@ Outside these events and the engine's failure the extractor is correct given the
 
 namespace LeanPcs
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
 

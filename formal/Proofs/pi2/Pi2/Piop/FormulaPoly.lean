@@ -26,7 +26,7 @@ The verifier's powers of `γ`, `at! (powers γ (M + 1))`, are `γ^k` up to `M` (
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial LeanPcs.Field
 
 /-- `powers x n` holds `x^k` at `k < n`. -/
 theorem at_powers (x : E) {n k : Nat} (hk : k < n) : at! (powers x n) k = x ^ k := by

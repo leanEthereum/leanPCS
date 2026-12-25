@@ -23,7 +23,7 @@ computable search. This module converts one into the other and proves that they 
 
 namespace KeccakVmProofs
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open LeanPcs.Semantics (KeccakState)
 
 /-! ## Conversions -/

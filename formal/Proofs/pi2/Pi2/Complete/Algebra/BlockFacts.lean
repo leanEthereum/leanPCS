@@ -30,7 +30,7 @@ coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` 
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Field
 
 namespace Alg
 

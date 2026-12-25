@@ -184,7 +184,7 @@ theorem headD_prodRound_level0 (ε : E) (P z : Fin (e + 7) → E) (t : Vector K 
     have h : (whirPt w).getD 0 0 = w (laneC 0) := (whirPt_getD hn w 0).trans
       (congrArg w (Fin.ext (show e + 7 - 6 + 0 = e + 1 + 0 by omega)))
     rw [h]
-    linear_combination w (laneC 0) * two_eq_zero_E
+    linear_combination w (laneC 0) * LeanPcs.Field.two_eq_zero_E
   show (prodRound (basisTableA (e + 7) [1, ε] [.ood (List.ofFn P) 0, .ood (List.ofFn z) 0],
     stackTableA (e + 7) t.toArray)).headD 0 = _
   rw [headD_prodRound _ _ hsize, toList_basisTableA_ood, toList_stackTableA_toArray,
@@ -279,7 +279,7 @@ theorem exists_masks_firstCoeff (he : 2 ≤ e) (p : Vector E (e + 5)) (z : List 
     refine (multilinearEval_toList (n := e + 7) _ zf).trans ?_
     rw [hev, cubeEq_cons, cubeEq_cons, hDdef]
     simp only [eqb_true, eqb_false]
-    linear_combination hA' + hB' + (c / ε) * two_eq_zero_E
+    linear_combination hA' + hB' + (c / ε) * LeanPcs.Field.two_eq_zero_E
   · rw [toList_point, ← ofFn_getD z hz]
     refine (headD_prodRound_level0 ε (pointFn p) zf _).trans ?_
     rw [hev, hev, linePoint_one_hC (pointFn p), pointFn_hC, linePoint_one_hC zf,

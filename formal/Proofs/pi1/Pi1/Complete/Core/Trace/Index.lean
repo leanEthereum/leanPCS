@@ -9,14 +9,14 @@ public import KeccakVmProofs.Bridge
 
 `Spec.Pi1.Prover.traceOf` looks addresses up in a hash map of the powers `g^0 … g^(n − 1)` (`powerIndex (gPowers n)`)
 where the machine searches (`Spec.KeccakVm.gLog?`). On at most `2^32` words they agree (`powerIndex_gPowers`): the
-powers are distinct (`g` has order `2^64 − 1`, `Spec.Field.gpow_injOn`).
+powers are distinct (`g` has order `2^64 − 1`, `LeanPcs.Field.gpow_injOn`).
 -/
 
 @[expose] public section
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.Pi1.Prover
+open Spec.Field Spec.Pi1.Prover LeanPcs.Field
 
 /-- **The powers**: `gPowers n` is `g^0, …, g^(n − 1)`. -/
 theorem gPowers_eq (n : ℕ) : gPowers n = ((List.range n).map (g ^ ·)).toArray := by

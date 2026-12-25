@@ -27,7 +27,7 @@ open OracleComp OracleSpec
 
 namespace Pi1.Sound
 
-open Spec Security.Pi1 Spec.Field
+open Spec Security.Pi1 Spec.Field LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 

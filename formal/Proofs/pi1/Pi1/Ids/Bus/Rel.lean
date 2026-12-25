@@ -23,7 +23,7 @@ the shape's memory and the counts (`instK`), and a `C1` stack `c` names the Kecc
 
 namespace Pi1.Ids
 
-open Spec.Field LeanPcs.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Stack
+open Spec.Field LeanPcs.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Stack LeanPcs.Field
 open _root_.KeccakVm.KeccakIsa (Col kappa keccakIsaμ blocks flockCol sha3Col)
 open Spec.KeccakVm (opSha3)
 

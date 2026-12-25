@@ -28,7 +28,7 @@ circuit `adapt L`, each an evaluable check whose meaning the lemmas below state:
 
 namespace Pi2.Sound
 
-open Spec.Field Spec.Pi2 Pi2.Circuit
+open Spec.Field Spec.Pi2 Pi2.Circuit LeanPcs.Field
 open Spec.Pi2.Compile (noneV Trace)
 
 /-- A block holds row `y` (`Lay.regionAt`'s test). -/

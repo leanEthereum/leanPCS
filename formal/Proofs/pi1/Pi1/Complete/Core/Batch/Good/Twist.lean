@@ -17,7 +17,7 @@ kernel does not evaluate `String.toNat?`; `sha3Slots_lt`). The other relations a
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Ids Pi1.Sound.Code LeanPcs.Field
 
 /-- **A term untwisted, its slot below `2^11`.** -/
 def TwSl (tm : Term E) : Prop := tm.twist = 0 ∧ ∀ j, tm.column = .qflockSlot j → j < 2 ^ 11

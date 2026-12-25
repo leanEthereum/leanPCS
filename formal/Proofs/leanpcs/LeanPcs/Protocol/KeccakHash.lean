@@ -23,7 +23,7 @@ injectivity of the byte encodings.
 
 namespace LeanPcs.Protocol
 
-open Spec.Field LeanPcs.Semantics
+open Spec.Field LeanPcs.Semantics LeanPcs.Field
 
 @[expose] public section
 

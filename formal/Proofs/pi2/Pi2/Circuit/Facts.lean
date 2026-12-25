@@ -19,7 +19,7 @@ On any witness satisfying the compiled circuit `Spec.Pi2.compileLayout rows grap
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field LeanPcs.Semantics Spec.Pi2 Spec.Pi2.Compile Lay LeanPcs.Field
 
 variable {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Spec.Bytes} {w : Nat → K}
 
@@ -58,7 +58,7 @@ end Pi2.Circuit
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Lay
+open Spec.Field Spec.Pi2 Lay LeanPcs.Field
 
 /-- Port `J`'s limb `l`: the word role `l` of its row holds (`Ports::port` places the limbs at roles `0 .. L`). -/
 def portLimb (c : Layout.Circuit) (w : Nat → K) (J l : Nat) : K :=

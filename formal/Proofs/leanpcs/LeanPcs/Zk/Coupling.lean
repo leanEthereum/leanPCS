@@ -25,7 +25,7 @@ The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps the
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Field
 
 /-! ## Sums of words -/
 

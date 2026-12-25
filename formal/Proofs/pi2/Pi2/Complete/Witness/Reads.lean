@@ -19,7 +19,7 @@ scalars the verifier reads off three hashes are the public input's four words an
 
 namespace Pi2.Complete
 
-open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Sound
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Sound LeanPcs.Field
 
 /-! ## Finding a port -/
 

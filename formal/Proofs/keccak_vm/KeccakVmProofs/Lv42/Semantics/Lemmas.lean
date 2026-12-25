@@ -23,8 +23,8 @@ address (`gLog?_spec`, `gLog?_eq_none_iff`), and reading at the address of index
 
 namespace Lv42.Semantics
 
-open Spec.Field
-open Lv42.Parameters
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters LeanPcs.Field
 
 @[expose] public section
 

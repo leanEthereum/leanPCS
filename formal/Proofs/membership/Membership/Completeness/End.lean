@@ -36,7 +36,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/

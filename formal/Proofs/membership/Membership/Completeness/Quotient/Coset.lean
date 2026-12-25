@@ -27,7 +27,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field
 open Membership.Completeness.Novel Base.Novel
 open Base.Ntt (cubeIdx)
 
@@ -153,7 +153,7 @@ noncomputable def BE : CantorBasis E basisSize where
 
 theorem BE_point {m : ℕ} (x : Fin m → Bool) : BE.point x = ofK (Base.Ntt.cB.point x) := by
   unfold CantorBasis.point
-  rw [Base.ofK_sum]
+  rw [LeanPcs.Field.ofK_sum]
   refine Finset.sum_congr rfl fun j _ => ?_
   split_ifs
   · rfl

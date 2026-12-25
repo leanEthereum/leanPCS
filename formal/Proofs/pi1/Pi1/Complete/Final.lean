@@ -35,7 +35,7 @@ first answered before the bus draw (`TreeFirst`); both are proved (`Core.Rel.Ass
 namespace Pi1.Complete
 
 open OracleComp OracleSpec Common LeanPcs.Semantics LeanPcs.Complete
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Bad
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Bad LeanPcs.Field
 
 /-- **The honest bus draw at `g` is the run's**: the stages to the bus draw give `busAt`'s trace and challenges. -/
 theorem busAt_of_stagesA {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}

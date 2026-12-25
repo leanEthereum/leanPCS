@@ -23,7 +23,7 @@ import Pi1.Complete.Core.Rel.Quot.On
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open Spec.Field Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack
+open Spec.Field Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack LeanPcs.Field
 
 /-! ## The fold as a sum -/
 

@@ -17,7 +17,7 @@ by the blocks of its padded input, `hashCost_zCost`): **`maskedCost_holds`**, `M
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost length_of_mem_support_draws liftZ

@@ -26,7 +26,7 @@ row `r` the drawn `X, Y, C` and `V = Y + C + X C`):
 
 namespace Membership.Completeness
 
-open Spec.Membership Spec.Field Membership.F0 Base.Ntt Membership.F0.ChiClosed Membership.F0.ChiFold
+open Spec.Membership Spec.Field Membership.F0 Base.Ntt Membership.F0.ChiClosed Membership.F0.ChiFold LeanPcs.Field
   Membership.F0.PaddedCircuit Membership.F0.ChiBridge Membership.F0.ChiWiring Membership.F0.ChiWords
   Membership.Completeness.Honest
 

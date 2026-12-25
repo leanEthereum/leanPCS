@@ -28,7 +28,9 @@ Clean's current source uses Lean's module system, as does this bridge. The field
 separate in `Spec.Field` for the Semantics layer.
 -/
 
-namespace Spec.Field
+namespace LeanPcs.Field
+
+open Spec.Field
 
 /-- Clean's `FiniteField K`: `val` is the word's value and `fromNat` its inverse below `2^64`. -/
 instance instFiniteFieldK : FiniteField K where
@@ -41,4 +43,4 @@ instance instFiniteFieldK : FiniteField K where
   val_zero := rfl
   val_one := rfl
 
-end Spec.Field
+end LeanPcs.Field

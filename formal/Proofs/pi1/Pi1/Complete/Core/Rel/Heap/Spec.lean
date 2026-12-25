@@ -26,7 +26,7 @@ heap is made (`heapOf … = some heap`) and it satisfies `HeapFacts`:
 namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core LeanPcs.Field
 
 /-! ## `heapOf`, unfolded -/
 

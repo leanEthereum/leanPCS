@@ -23,7 +23,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 
 /-! ## The frame check, traced -/
 

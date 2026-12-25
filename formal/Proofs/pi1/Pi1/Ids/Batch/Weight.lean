@@ -18,7 +18,7 @@ contributions (`weightAtE_eq`), each its coefficient times the term's alone at i
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code LeanPcs.Field
 
 theorem lookup_mem {α β : Type} [BEq α] [LawfulBEq α] :
     ∀ {l : List (α × β)} {k : α} {v : β}, l.lookup k = some v → (k, v) ∈ l

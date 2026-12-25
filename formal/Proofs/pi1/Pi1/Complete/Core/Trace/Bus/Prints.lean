@@ -16,7 +16,7 @@ pushed and the pulled tuples' fingerprints, for every `β` and weights (`BusBala
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core LeanPcs.Field
 
 /-- A fold over entries that are zero adds nothing. -/
 theorem foldl_zeros (w : Array E) :

@@ -26,7 +26,7 @@ namespace Membership.Completeness.Honest
 
 open Base.Novel
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field
 open Base.Ntt (stageF coefficientsF valuesF lamAt)
 
 /-! ## The transform is linear -/

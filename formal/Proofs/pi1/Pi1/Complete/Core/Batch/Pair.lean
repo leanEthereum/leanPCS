@@ -91,7 +91,7 @@ theorem pairStep_alg (g0 g1 g2 g3 g4 g5 g6 g7 g8 a b c d a' b' c' d' u0 u1 : E) 
         (a + b * u0 + c * u1 + d * (u0 * u1)) * (a' + b' * u0 + c' * u1 + d' * (u0 * u1)) := by
   rw [pairForm_lit, pairForm_lit]
   linear_combination ((a * a' + b * b') * u0 + (a * a' + c * c') * u1 + (b * b' + d * d') * u0 ^ 2 * u1 +
-    (c * c' + d * d') * u0 * u1 ^ 2 + (a * a' + b * b' + c * c' + d * d') * u0 * u1) * Base.two_eq_zero_E
+    (c * c' + d * d') * u0 * u1 ^ 2 + (a * a' + b * b' + c * c' + d * d') * u0 * u1) * LeanPcs.Field.two_eq_zero_E
 
 /-- **A quadruple's step adds its forms' product.** -/
 theorem pairForm_pairStep (w c g : Array E) (q : ℕ) (u0 u1 : E) :

@@ -31,7 +31,7 @@ open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values LeanPcs.Field
 open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
 
 /-! ## The coordinates at `t` -/

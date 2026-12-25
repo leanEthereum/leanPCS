@@ -32,7 +32,7 @@ import LeanPcs.ToMathlib.Array
 
 namespace LeanPcs.WhirProver.Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.EndToEnd Finset
 
 @[expose] public section

@@ -22,7 +22,7 @@ sumcheck and its end (`finalE_eq_end`). `C2`'s leaf chunks read the shape only
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop LeanPcs.Field
 
 /-- A fold's second component, when each step's reads only the accumulator's second. -/
 theorem foldl_snd {α β γ δ : Type} (l : List α) (f : β × γ → α → β × γ) (g : δ × γ → α → δ × γ)

@@ -35,7 +35,7 @@ The pieces of a pruned opening that do not depend on the tree's digests (leanPCS
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.WhirProver (sibling)
 
 /-! ## Bytes read back -/

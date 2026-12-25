@@ -27,7 +27,7 @@ opened by `zkProveStopH`, the tree hash a call of `H`; `none` where `hybW1` deci
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec chain lazyImpl plainBase runRom runS runS_bind runS_pure)
 open LeanPcs.WhirProver (grindTries)

@@ -15,7 +15,7 @@ conditions of the cancelling mask (`Conds`) hold unless the challenges are bad (
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg LeanPcs.Field
 
 /-! ## Helpers -/
 

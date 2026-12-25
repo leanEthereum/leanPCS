@@ -27,7 +27,7 @@ the verifier accepts the honest opening (`verifyFoldsH_id_proveH`, from `LeanPcs
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Field
 open LeanPcs.WhirProver (grindTries)
 open Security.Frame (recorded)
 

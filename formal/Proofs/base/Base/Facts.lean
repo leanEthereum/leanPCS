@@ -2,7 +2,7 @@
 module
 
 public import LeanPcs.Field
-public import Base.Field.Facts
+public import LeanPcs.Field
 public import LeanPcs.Common.FieldLaws
 public import Security.Probability
 public import Mathlib.Algebra.BigOperators.Intervals
@@ -13,14 +13,14 @@ public import Mathlib.Control.Lawful
 # Generic facts
 
 Lemmas on lists, arrays, folds, monads, probabilities and the fields `K`, `E` that several packages' proofs use, each
-stated once here (none mentions a definition of the proofs' packages); the fields' own facts are in `Base.Field.Facts`.
+stated once here (none mentions a definition of the proofs' packages); the fields' own facts are in `LeanPcs.Field`.
 -/
 
 @[expose] public section
 
 namespace Base
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field
 
 /-- Left folds agree when the step functions agree on the list's members. -/
 theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :

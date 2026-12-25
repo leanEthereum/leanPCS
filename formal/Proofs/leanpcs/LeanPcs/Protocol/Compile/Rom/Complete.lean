@@ -61,7 +61,7 @@ prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection 
 
 namespace LeanPcs.Protocol.Compile.Rom
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.Rom OracleComp OracleSpec
 open LeanPcs.WhirProver (nonceOf searchM findNonceBelow)
 open scoped ENNReal

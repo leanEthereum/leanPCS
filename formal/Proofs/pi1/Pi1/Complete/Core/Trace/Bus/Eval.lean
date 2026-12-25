@@ -15,7 +15,7 @@ row's columns (`rowTuples_eq`): a form's value is its normal form's (`KeccakVmPr
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core LeanPcs.Field
 open KeccakVmProofs.Tables (SP spEval spNorm tupSP formSP rowE CoeffsInK specTable specSide sideForms)
 
 /-- A form at a row whose columns past `n` are zero is its evaluation on the row's first `n` columns. -/

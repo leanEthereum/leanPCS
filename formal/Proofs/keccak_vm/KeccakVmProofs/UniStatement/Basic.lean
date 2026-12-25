@@ -30,7 +30,7 @@ The verifier reads in range everywhere.
 
 namespace KeccakVmProofs.UniStatement
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 
 /-- `E::new(c0, c1, c2)`: the element `c0 + c1·y + c2·y²` of three 64-bit words. -/
 def eNew (c0 c1 c2 : UInt64) : E := E.ofLimbs (K.ofLane c0) (K.ofLane c1) (K.ofLane c2)

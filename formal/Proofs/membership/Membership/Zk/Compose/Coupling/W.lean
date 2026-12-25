@@ -22,7 +22,7 @@ so are the table's words at the runs' positions, which are distinct (the runs li
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open Spec.Field LeanPcs LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
 
 /-- **The honest prover's draws of `W`'s masks** (`proveCellsWith`, word for word): each run of `wDraws n` drawn and
 stored at its lane, the `h = 0` runs then the `h = 1` runs. -/

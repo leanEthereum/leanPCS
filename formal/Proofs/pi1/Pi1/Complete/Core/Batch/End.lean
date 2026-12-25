@@ -159,7 +159,7 @@ theorem batchEnd_honest (r values : List E) (hr : r.length = batchVarsOf layouts
   unfold endTerm
   simp only [zero_add]
   linear_combination (lambda ^ k * weightAtE x.2 (layoutOf layouts x.1) r (10000 * k) ringMap *
-    extOf (layoutOf layouts x.1).vars (batchVarsOf layouts) r * values.getD k 0) * Base.two_eq_zero_E
+    extOf (layoutOf layouts x.1).vars (batchVarsOf layouts) r * values.getD k 0) * LeanPcs.Field.two_eq_zero_E
 
 end Batch
 

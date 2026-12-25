@@ -22,7 +22,7 @@ transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open Pi2.Complete.Alg (wWordsOf)
 open LeanPcs (Digest320)
 open LeanPcs.Protocol.Compile (Word)

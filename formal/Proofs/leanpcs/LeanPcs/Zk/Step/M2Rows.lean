@@ -27,7 +27,7 @@ equal with probability at most `m2Error` over the masks.
 
 namespace LeanPcs.Zk.M2
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.ZkAlg
 open LeanPcs.WhirProver (stackWordFast)
 open OracleComp
@@ -298,7 +298,7 @@ end LeanPcs.Zk.M2
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Protocol
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
 open OracleComp
 open scoped ENNReal
 

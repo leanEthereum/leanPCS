@@ -19,11 +19,11 @@ import Mathlib.Tactic.Ring
 (`testBit_eval`), so bit `k` of `clmulN a b` is the parity of the product's coefficient `k`
 (`testBit_clmulN`). -/
 
-namespace Spec.Field
+@[expose] public section
 
 open Polynomial
 
-@[expose] public section
+namespace LeanPcs.Field
 
 /-! ## Integers as polynomials evaluated at `256` -/
 
@@ -110,6 +110,6 @@ theorem testBit_clmulN (a b k : ℕ) :
     simp [hk]
   · simp [hk, coeff_bitsPoly_mul_of_le _ _ (show 127 ≤ k by omega)]
 
-end
+end LeanPcs.Field
 
-end Spec.Field
+end

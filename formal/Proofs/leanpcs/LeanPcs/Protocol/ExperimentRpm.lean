@@ -22,7 +22,7 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationQuery)
 

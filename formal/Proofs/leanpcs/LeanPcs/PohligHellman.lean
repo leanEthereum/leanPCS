@@ -28,9 +28,11 @@ The nine words are literals, so a run computes none of them; they are checked he
 of `ℕ`). This module imports the field and the products on words (`MulN`) only.
 -/
 
-namespace Spec.Field
-
 @[expose] public section
+
+namespace LeanPcs.Field
+
+open Spec.Field
 
 /-- `g^((2^64-1)/3)`, of order `3`. -/
 def phBase3 : K := K.ofBits 0x19c9369f278adc02
@@ -66,6 +68,6 @@ theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := by
 theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
   rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 
-end
+end LeanPcs.Field
 
-end Spec.Field
+end

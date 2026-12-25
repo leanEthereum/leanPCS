@@ -18,7 +18,7 @@ the deployment's memory and bytecode sizes, `C1`'s shape valid, at most `31` var
 namespace Pi1.Complete.Bad
 
 open LeanPcs hiding Shape
-open OracleComp OracleSpec Common Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec Common Spec.Field LeanPcs.Semantics LeanPcs.Field
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 
 /-- The deployed shapes' memory and bytecode sizes are of at most `31` variables. -/

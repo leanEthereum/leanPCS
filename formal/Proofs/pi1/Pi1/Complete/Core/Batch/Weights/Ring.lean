@@ -22,7 +22,7 @@ import Base.Facts
 
 namespace Pi1.Complete.Core.Batch.Weights
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Finset Pi1.Ids.TowerNet
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Finset Pi1.Ids.TowerNet LeanPcs.Field
 
 /-! ## The coefficients -/
 

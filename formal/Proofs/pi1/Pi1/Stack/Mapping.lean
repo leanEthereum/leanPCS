@@ -28,7 +28,7 @@ values in `KeccakVm.keccakIsaInstance`'s layout. The map:
 
 namespace Pi1.Stack
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open KeccakVm.KeccakIsa (Col blocks stackOrder kappa keccakIsaμ blockOf size_blockOf blocks_fits)
 open Lv42.Protocol.LeanIsa (Sizes)
 

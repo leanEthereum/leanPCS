@@ -20,7 +20,7 @@ limbs' tables (`QuotientSecurity.tablePoly`, the novel basis' digit products) on
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 

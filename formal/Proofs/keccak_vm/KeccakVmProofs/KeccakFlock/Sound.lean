@@ -24,8 +24,8 @@ so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the 
 
 namespace KeccakFlock
 
-open Spec.Field
-open LeanPcs.Semantics LeanPcs.Protocol Lv42.Protocol CompPoly
+open Spec.Field LeanPcs.Field
+open LeanPcs.Semantics LeanPcs.Protocol Lv42.Protocol CompPoly LeanPcs.Field
 open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
