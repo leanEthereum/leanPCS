@@ -7,7 +7,7 @@ import Base.Facts
 public import Pi2.Complete.Iface
 public import Pi2.Sound.Chals
 import Pi1.Bytes
-import LeanVM.Pcs.OpenPruned
+import LeanPcs.OpenPruned
 
 /-!
 # The verifier on the honest stream
@@ -21,7 +21,7 @@ its parts, so the chain is the prover's and the reduction reads back what the pr
 
 namespace Pi2.Complete.Alg
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
 /-- A commitment takes `64` bytes. -/
 theorem comBytes_length (c : LeanPcs.Commitment) : (comBytes c).length = 64 := by

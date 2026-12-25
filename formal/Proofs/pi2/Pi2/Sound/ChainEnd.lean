@@ -21,9 +21,9 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 
 variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program}
@@ -60,7 +60,7 @@ theorem card_badAt2_le {j : ℕ} (hj : j < roundCount fold) (H : RateEvals) (m :
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, lab', prev', hw', _⟩ ↦ by
       rw [hw] at hw'; cases hw')]
     exact Nat.zero_le _
-  rcases hc : c1Of d program (LeanVM.RpmVcv.lookupEval (digests H)) with _ | c1
+  rcases hc : c1Of d program (LeanPcs.RpmVcv.lookupEval (digests H)) with _ | c1
   · rw [Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun a _ ⟨_, _, _, _, c1', hc', _⟩ ↦ by
       rw [hc] at hc'; cases hc')]
     exact Nat.zero_le _

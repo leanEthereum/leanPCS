@@ -17,7 +17,7 @@ stream's tables are leanPCS's commitments at the permutation (`streamWith_commit
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
 
 /-- **Every successful run of `x` ends in `P`.** -/
 def Post {α : Type} (x : ChanM Id α) (P : α → Prop) : Prop :=

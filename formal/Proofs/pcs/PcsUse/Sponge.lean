@@ -32,15 +32,15 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Capacity freshness -/
@@ -399,7 +399,7 @@ theorem always_true {α : Type} : ∀ c : Rpm.Comp α, Always c fun _ ↦ True
 /-- Keccak-256 computed in a game returns 32 bytes on every path. -/
 theorem always_keccak256With_length (d : Spec.Bytes) :
     Always (Spec.keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
-  always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
+  always_map ((always_true _).mono fun d _ ↦ LeanPcs.Protocol.KeccakHash.digestBytes_length d)
 
 /-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
 theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}

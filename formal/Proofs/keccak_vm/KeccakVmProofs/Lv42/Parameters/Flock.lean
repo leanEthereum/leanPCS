@@ -13,12 +13,12 @@
 
 module
 
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Two
 
 namespace Lv42.Parameters
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 @[expose] public section
 
@@ -98,7 +98,7 @@ end Lv42.Parameters
 
 namespace Lv42.Parameters.Flock
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters
 
 @[expose] public section

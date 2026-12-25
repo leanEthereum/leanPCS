@@ -2,18 +2,17 @@ module
 
 public import PcsUse.Zk.Transfer
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
-public import LeanVM.Pcs.Zk.Moves
-public import Common.Interactive
-public import LeanVM.Pcs.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Invisible
+public import LeanPcs.Zk.Stop.Defs
+public import LeanPcs.Zk.Moves
+public import LeanPcs.Common.Interactive
+public import LeanPcs.Zk.Hybrids
+public import LeanPcs.Zk.Invisible
 
 /-!
 # The hybrids of leanPCS's zero knowledge
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Hybrids.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Hybrids` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The games between hybrid `H1` (`romWorld`, the real world in the two-oracle random-oracle model)
 and the ideal world, and the errors of the steps between them, which `Main.lean` assembles.
@@ -52,9 +51,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -300,16 +299,16 @@ def lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat) (committed : LazyComm
   let height := levelHeight shape.n ((levels.head?.map (·.whir)).getD ⟨0, 0, 0⟩)
   let planted : Tree := ⟨height, fun _ ↦ [], committed.levels⟩
   let start : LazyDriver (List E) :=
-    ⟨stopInK 1 Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
+    ⟨stopInK 1 Spec.Whir.initialFold verifier, ⟨seed, [], none⟩, [(planted, shape.lanes)], [], [], [],
       false, false, false⟩
   let (_, driver) ←
-    (((stopScript 1 Whir.initialFold prover).moves id
+    (((stopScript 1 Spec.Whir.initialFold prover).moves id
         [stackWordFast shape.n shape.logInvRate table.toArray]).interp
       (driveLazy ops grindTries fun _ ↦ (0, []))).run start
   let some proof := driver.proof | pure (none, driver.heard)
   let some folds ← verifyFoldsH ops.hash ops.perm shape committed.commitment claim proof
     | pure (none, driver.heard)
-  return (if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none,
+  return (if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none,
     driver.heard)
 
 /-- **The Merkle-lazy world.** The environment's choice; if the layout is admitted, the masks,

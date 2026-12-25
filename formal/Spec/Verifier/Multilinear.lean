@@ -18,10 +18,10 @@ excess entry is ignored, as `zip` ignores it.
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
+open Spec.Field
+open LeanPcs.Semantics
 
 def kToNat (a : K) : Nat := a.lane.toNat
 
@@ -92,7 +92,7 @@ def dot (left right : List E) : E :=
   (List.zipWith (· * ·) left right).foldl (· + ·) 0
 
 /-- `pad_n(point)`, the multilinear extension of `[z ≥ n]` for `n ≤ 2^|point|`, unrolled from
-the low bit (`doc/leanvm`, Lemma `lem:suffix`). -/
+the low bit. -/
 def paddingWeight (point : List E) (n : Nat) : E :=
   (1 + eOfNat ((n >>> point.length) % 2)) *
     point.zipIdx.foldl (fun pad (r, k) ↦
@@ -116,6 +116,6 @@ def polyEval (coefficients : List E) (point : E) : E :=
 def selectorPoint (selector length : Nat) : List E :=
   (List.range length).map fun bit ↦ eOfNat ((selector >>> bit) % 2)
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

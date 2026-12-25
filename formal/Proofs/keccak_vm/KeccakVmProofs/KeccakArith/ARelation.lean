@@ -18,9 +18,9 @@ columns are (`countsNonzero_iff`).
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
-open LeanVM.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
+open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
     mem_toM3_count_iff)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)
 open Lv42.Protocol.LeanIsa (Sizes sideOf counted)

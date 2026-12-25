@@ -16,7 +16,7 @@ A slot term `c · q_flock_j(p)` is weighted on the batch's cube by the eq produc
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 open Pi1.Complete.Core
 
 theorem foldl_zip_mul : ∀ (pt r : List E) (fr : ℕ) (c : E), fr + pt.length ≤ r.length →

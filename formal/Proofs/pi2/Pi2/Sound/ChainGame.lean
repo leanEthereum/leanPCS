@@ -18,7 +18,7 @@ give the states (`VerRuns`, `ChainRuns`); its log starts with π1's honest commi
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
@@ -37,12 +37,12 @@ theorem always_recorded_keccak256 (x : Bytes) :
 
 /-- **A chain's runs**: its states as many as its segments, each the run end of the state before (the start `st`
 for the first) and its segment. -/
-def ChainRuns (T : LeanVM.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
+def ChainRuns (T : LeanPcs.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
   sts.length = segs.length ∧ ∀ k (hk : k < segs.length), ∃ t,
     RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad ((st :: sts).getD k [] ++ segs[k] ++ [LeanPcs.keccakTag]))
       t ∧ sts.getD k [] = stateOfA t.1
 
-theorem ChainRuns.mono {T T' : LeanVM.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
+theorem ChainRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
     {segs sts : List Bytes} (hc : ChainRuns T st segs sts) : ChainRuns T' st segs sts :=
   ⟨hc.1, fun k hk ↦ by
     obtain ⟨t, ht, he⟩ := hc.2 k hk
@@ -74,7 +74,7 @@ theorem always_recorded_chainWith :
       exact List.mem_append_right _ he''
 
 /-- **The verifier's runs**: where it read a chain, its label's run gives the seed, and its chain's runs. -/
-def VerRuns (T : LeanVM.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
+def VerRuns (T : LeanPcs.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
   ∀ c r, x = some (some c, r) →
     (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.keccakTag])) t ∧
       c.seed = stateOfA t.1) ∧ ChainRuns T c.seed c.segs c.states

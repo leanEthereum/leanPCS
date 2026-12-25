@@ -21,7 +21,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (nov natDegree_nov_lt natDegree_novK novK)
 open Base.Novel (getD_ofFn)
 

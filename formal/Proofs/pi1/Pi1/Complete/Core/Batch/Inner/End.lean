@@ -19,7 +19,7 @@ zero, given the weight tables are the weights on the cube (`WeightsOnCube`).
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core
 
 /-- **The verifier's end on the honest proof, from its relations.** -/

@@ -22,7 +22,7 @@ tags (`samePointT`), coefficients and values computed on the values, the claim's
 
 namespace Pi1.Hazard
 
-open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Pi1.Sound.Code Pi1.Ids
 
 /-! ## Tags -/
 

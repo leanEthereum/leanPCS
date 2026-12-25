@@ -27,7 +27,7 @@ computation (the deployed prover, its tree hash a call of `H`):
 
 namespace Membership.Zk.Compose.Multi
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec RomCache RomSim runS_bind runS_pure)
 open Security.Membership (MultiQuery MultiDistinguisher)

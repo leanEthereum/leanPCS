@@ -25,7 +25,7 @@ probability at most `pcsTerm Qv Q + setupTerm deployment Q + err Q`.
 
 namespace Pi1.Sound
 
-open Spec Security.Pi1 LeanVM.Parameters
+open Spec Security.Pi1 Spec.Field
 
 /-- The decoding of `C1`'s words into a witness, with the deployment (the shape and the program) and the stream's
 row counts. -/

@@ -29,8 +29,8 @@ That the verifier's terminal (`Spec.Pi1.structuredTerminal`, monadic) is `Keccak
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open KeccakVmProofs.UniStatement LeanVM.Parameters Finset Pi1.Flock Pi1.Flock.Uni
-open LeanVM.Protocol (Column)
+open KeccakVmProofs.UniStatement Spec.Field Finset Pi1.Flock Pi1.Flock.Uni
+open LeanPcs.Protocol (Column)
 open scoped ENNReal
 
 /-! ## Positions and weights on the cube -/
@@ -38,8 +38,8 @@ open scoped ENNReal
 /-- A block position as a number: packing index `cy`, word `ch`, `cy + 64 ch`. -/
 theorem posFinM11_val (cy : Cube (3 + 3)) (ch : Cube 11) :
     ((posFinM (k := 3) (l := 3) 11 rfl (cy, ch) : Fin _) : ℕ) = cubeFin (3 + 3) cy + 64 * cubeFin 11 ch := by
-  simp only [posFinM, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, LeanVM.Protocol.cubeSplit_apply,
-    LeanVM.Protocol.cubeIndex]
+  simp only [posFinM, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map, LeanPcs.Protocol.cubeSplit_apply,
+    LeanPcs.Protocol.cubeIndex]
   rfl
 
 /-- **The low weights** at a cube point of the row's `6` packing bits: `lowW`. -/

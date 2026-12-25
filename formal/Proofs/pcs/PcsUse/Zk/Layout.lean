@@ -2,15 +2,15 @@ module
 
 public import Security.LeanPcs
 public import Spec.Schemes.LeanPcsProver
-public import LeanVM.Pcs.Zk.AlgInterface
-public import LeanVM.Pcs.Zk.Hybrids
+public import LeanPcs.Zk.AlgInterface
+public import LeanPcs.Zk.Hybrids
 
 /-!
 # Masked layouts
 
 leanPCS's zero-knowledge statement (`Security/LeanPcs.lean`, `LeanPcs.ZeroKnowledge`) is about one
 layout, `LeanPcs.Zk.table`: data of `2^n` words in a table of `2^(n+2)` words whose other words are
-uniform. Its proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`) reads that layout only through
+uniform. Its proof (`LeanPcs.Zk`) reads that layout only through
 the facts `AlgFacts` and a few lemmas on the rows. This module states the same game for any
 **masked layout** (`ZkLayout`): the data of `dataLen n` words and a table of `2^(n+2)` uniform
 words, the masks, are embedded, `K`-linearly, into the committed table of `2^(n+2)` words; a data point
@@ -31,8 +31,8 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 
 /-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
 which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,

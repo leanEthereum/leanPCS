@@ -18,7 +18,7 @@ last check passes (`c2Fits`): the tree quotient (`treeQuotient_honest`), each us
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 open Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot Pi1.Complete.Core.Rel.QuotHonest
 
 /-- `2^(r − 1) < v` for `r = ⌈log₂ v⌉ ≥ 1`. -/

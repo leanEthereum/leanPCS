@@ -2,8 +2,8 @@
 module
 
 public import Pi1.Complete.Staged
-public import LeanVM.Pcs.Natural
-public import Common.MonadMorphism
+public import LeanPcs.Natural
+public import LeanPcs.Common.MonadMorphism
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Honest
@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -38,7 +38,7 @@ include hpure hbind
 theorem keccakStateWith_natural (d : Bytes) :
     φ (keccakStateWith π d) = keccakStateWith (fun x ↦ φ (π x)) d := by
   unfold keccakStateWith
-  exact LeanVM.Protocol.KeccakHash.absorbWith_natural φ hbind π _ _ _
+  exact LeanPcs.Protocol.KeccakHash.absorbWith_natural φ hbind π _ _ _
 
 /-- `keccak256RateWith` commutes with `φ`. -/
 theorem keccak256RateWith_natural (d : Bytes) :

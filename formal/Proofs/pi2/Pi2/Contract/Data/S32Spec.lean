@@ -13,7 +13,7 @@ public import Spec.Pi2.VerifierSpec
 
 namespace Pi2.Contract.Data
 
-open Spec.Pi2 LeanVM.Parameters
+open Spec.Pi2 Spec.Field
 
 /-- S32's verifier view. -/
 def s32Spec : VerifierSpec where

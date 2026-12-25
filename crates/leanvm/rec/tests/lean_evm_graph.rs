@@ -242,7 +242,7 @@ fn lean_graph(rows: &str, log_width: u8) -> String {
         claims.len()
     )
     .unwrap();
-    writeln!(w, "@[expose] public section\n\nnamespace Spec.Pi2.Data\n\nopen LeanVM.Parameters Spec.Evm\n").unwrap();
+    writeln!(w, "@[expose] public section\n\nnamespace Spec.Pi2.Data\n\nopen Spec.Field Spec.Evm\n").unwrap();
     let chunks: Vec<&[Node]> = graph.nodes.chunks(CHUNK).collect();
     for (k, chunk) in chunks.iter().enumerate() {
         writeln!(w, "/-- Nodes {}..{}. -/", k * CHUNK, k * CHUNK + chunk.len()).unwrap();

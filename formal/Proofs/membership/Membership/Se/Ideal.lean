@@ -28,7 +28,7 @@ be accepted is (`Pr_traced_capped`).
 
 namespace Membership.Se
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics
 open Security.Membership (Adversary Outcome BreaksKnowledgeSoundness ksBound knowledgeSoundnessExperiment)
 open Membership.Soundness (TraceOutcome experimentT experimentC acceptsT acceptsC checkWith capped)
 open LeanPcs.Zk.Masked Membership.Zk.Compose

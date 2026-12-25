@@ -21,7 +21,7 @@ finalizes (`allSends_eq`); the read counts are nonzero (`opRecs_counts_nonzero`)
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)

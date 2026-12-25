@@ -18,7 +18,7 @@ read off Flock's front only (`hzb`, `hpolys`).
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Spec.Field Pi1.Rounds Pi1.Flock Finset
 open Pi1.Flock.Keccak (stateOfK kBad3 HitInK HitRoundK dBound3K)
 open scoped ENNReal
 open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)

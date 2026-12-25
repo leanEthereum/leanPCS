@@ -3,7 +3,7 @@ module
 public import Membership.Soundness.End
 public import Membership.F0.Deployed
 public import Membership.Claims.Accepts
-public import LeanVM.Pcs.Sound.PcsExtractor
+public import LeanPcs.Sound.PcsExtractor
 
 /-!
 # Membership v5d's knowledge soundness at the deployed instance
@@ -22,7 +22,7 @@ the input rows spell (`extractor`).
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership LeanVM.Parameters
+open Spec Spec.Membership Spec.Field
 
 /-- **The deployed ingredients.** -/
 noncomputable def deployed : Ingredients where

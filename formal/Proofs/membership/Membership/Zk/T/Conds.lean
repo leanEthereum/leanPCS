@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.T.Kernel
-import LeanVM.ToMathlib.List
+import LeanPcs.ToMathlib.List
 
 /-!
 # `T`'s conditions outside leanPCS's bad challenges
@@ -19,7 +19,7 @@ coordinates read the `κ`-masks (`eKap ≠ 0`), `T`'s conditions hold.
 
 namespace Membership.Zk.T
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 
 variable {d : ℕ}
 

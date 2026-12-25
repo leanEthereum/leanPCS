@@ -28,7 +28,7 @@ resolved. `Index::new` asserts it.
 
 namespace Spec.Membership
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-! ## Labels -/
 

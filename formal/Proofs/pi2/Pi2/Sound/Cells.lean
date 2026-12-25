@@ -21,7 +21,7 @@ positions' values π2's extractor reads.
 
 namespace Pi2.Sound
 
-open Finset LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Finset Spec.Field Spec.Pi2 Pi2.Circuit
 open Spec.Pi2.Compile (Trace)
 
 /-- **The cells of a compiler's run**: per stream byte, its eight free bits' places, or its limb's place and index. -/

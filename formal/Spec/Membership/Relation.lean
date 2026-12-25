@@ -13,7 +13,7 @@ PIOP contract's key; the witness `x`, its siblings and directions.
 
 namespace Spec.Membership
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- The tree's depth (`DEPTH`). -/
 def depth : Nat := 32

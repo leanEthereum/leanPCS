@@ -18,7 +18,7 @@ lost at the start and won at the end (`always_reach`), through the verifier's tr
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain Security.Pi1
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 

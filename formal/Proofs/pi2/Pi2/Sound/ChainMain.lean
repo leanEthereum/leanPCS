@@ -28,9 +28,9 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf RunIn FwdIn)
 open Security.Recursion (Setup instanceAt circuitAt)
 

@@ -8,8 +8,8 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The specification (`Spec`), whose compiled definitions this package makes fast. Nothing else: the
-# machine-code proofs (`Proofs/lean_sig_asm`) require it beside the leanVM proofs (`Proofs/common`).
+# The specification (`Spec`), whose compiled definitions this package makes fast. Nothing else: leanPCS's
+# proofs (`Proofs/leanpcs`) require it beside the specification.
 [[require]]
 name = "spec"
 path = "../../Spec"

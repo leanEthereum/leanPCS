@@ -44,7 +44,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain lazyImpl plainBase refuseError runRom)
 open Membership.Zk.W (wZkLayout)

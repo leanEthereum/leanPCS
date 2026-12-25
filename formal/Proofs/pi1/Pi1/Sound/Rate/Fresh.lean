@@ -27,8 +27,8 @@ open scoped ENNReal
 
 namespace Pi1.Sound.Rate
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog Hfs simRun SimInv)
 
 /-- **A bad set of rate answers**, of the rate evaluations before and the message. -/

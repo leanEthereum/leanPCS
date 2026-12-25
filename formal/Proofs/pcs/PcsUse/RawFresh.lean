@@ -28,8 +28,8 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open Security.Frame (recorded)
 
 /-! ## The bad steps -/

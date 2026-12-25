@@ -40,9 +40,9 @@ equal sizes come, is the instance's to say, not this module's.
 -/
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters CompPoly CMlPolynomialEval
 
 @[expose] public section

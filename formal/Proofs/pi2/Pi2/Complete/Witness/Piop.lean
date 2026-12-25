@@ -15,7 +15,7 @@ positions hold zero and whose ports' fingerprints are their public values, π2's
 
 namespace Pi2.Complete
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Pi2.Circuit
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Pi2.Circuit
 
 variable {L : Layout.Circuit}
 

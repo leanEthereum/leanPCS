@@ -12,7 +12,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 public import Mathlib.Algebra.CharP.Defs
 
 /-!
@@ -38,7 +38,7 @@ Generic over the ring; nothing here transcribes a source.
 -/
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
 open CompPoly
 

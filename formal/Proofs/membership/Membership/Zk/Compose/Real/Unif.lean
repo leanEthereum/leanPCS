@@ -26,10 +26,10 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
 
@@ -381,7 +381,7 @@ theorem zkProveStopH_some {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed �
   have hb' : (!wHides q || match (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof :
       Option (List E)) with
     | none => true
-    | some folds => !((folds.take Whir.initialFold).all fun x ↦ !inK x)) = false := hb
+    | some folds => !((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x)) = false := hb
   cases hf : (verifyFoldsH H π ⟨n + 2, l⟩ c.commitment (c.claimAt (ZkLayout.point q)) proof : Option (List E)) with
   | none =>
     rw [hf] at hb'

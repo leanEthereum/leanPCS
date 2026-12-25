@@ -12,7 +12,7 @@ public import Pi2.Complete.Algebra.BadT
 import Pi2.Sound.CircuitSetup
 import Pi2.Sound.S32
 import Pi1.Bytes
-import LeanVM.Pcs.OpenPruned
+import LeanPcs.OpenPruned
 
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
@@ -30,7 +30,7 @@ coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` 
 
 namespace Pi2.Complete
 
-open Finset Polynomial LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 namespace Alg
 

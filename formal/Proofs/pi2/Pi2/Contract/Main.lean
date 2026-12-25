@@ -18,7 +18,7 @@ verifier view and seed, `Deployed`), the contract returns, on every calldata, wh
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-! ## The claims the replay packs -/
 
@@ -186,7 +186,7 @@ theorem W_seed {i : Nat} (h : C.L[i]? = some .seed) {pre : Bytes} (hpre : C.g.se
     rw [Ctx.W, Base.Evm.W, wordAt, vals_seed C.hg C.d h]
     rfl
   rw [hw, wordBytes_beNat (by simp), hpre, hlen, bytesAt_eq (by simpa using C.hd), List.drop_zero]
-  show _ = LeanVM.Protocol.KeccakHash.digestBytes (Id.run (LeanVM.Protocol.KeccakHash.keccak256With keccakPerm _))
+  show _ = LeanPcs.Protocol.KeccakHash.digestBytes (Id.run (LeanPcs.Protocol.KeccakHash.keccak256With keccakPerm _))
   rw [digestBytes_keccak256]
 
 /-! ## The claims' bytes -/

@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Rows` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- The roles of the row holding position `q`: its region's, none in no block. -/
 def rowRoles (c : Layout.Circuit) (q : Nat) : List Layout.Formula :=

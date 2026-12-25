@@ -3,7 +3,7 @@
 module
 
 public import Membership.Completeness.Accept
-public import LeanVM.Pcs.Complete.ExpTools
+public import LeanPcs.Complete.ExpTools
 public import PcsUse.Run
 public import PcsUse.Honest
 
@@ -23,7 +23,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 
 /-! ## The frame check, traced -/
 

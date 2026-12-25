@@ -17,7 +17,7 @@ public import Base.Rpm.Weight
 /-!
 # Base
 
-The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_vm`:
+The generic lemmas the proofs share, on leanPCS's proofs (`Proofs/leanpcs`):
 
 * `Base.Evm` (imported by the contracts' proofs, not here): a contract's words and bytes (`Base.Evm.Words`), its graph
   run node by node (`Base.Evm.Eval`), and a verifier replayed against a recorded graph (`Base.Evm.Look`,
@@ -30,7 +30,8 @@ The generic lemmas the proofs share, on leanVM `3f48028f`'s `common` and `lean_v
 * `Base.Keccak.Bits`: Keccak-f[1600] bit by bit (`keccakF_bits`), which the membership circuit and the Keccak VM's
   Keccak-f block compute;
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
-* `Base.Rpm.Weight`: query weights of a prefix and through a simulation (leanerVM `mumbai`'s, which `3f48028f` lacks);
+* `Base.Rpm.Weight`: query weights of a prefix and through a simulation (leanerVM `mumbai`'s, which `LeanPcs.Common`
+  lacks);
 * `Base.QuotientSecurity`, `Base.Chi`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the
   sums over a Cantor subspace, the membership circuit's gate, and the heap's tree lemmas the membership, π1 and π2
   proofs build on (namespaces `QuotientSecurity`, `Chi`, `Heap`);

@@ -130,7 +130,7 @@ theorem ksAnswer_pub {q : Rpm.PermutationQuery} {t : RState × Rpm.Log × MemWor
         t.2.1 ++ [⟨.permutation q, r.1⟩], r.2))) <$> simulator.answer t.2.2 q := by
   have e : (rAnswer (.model (.permutation q))).run t.1 =
       (fun a ↦ (a, { t.1 with world := stepW t.1.world (toLanes q) (LeanPcs.state320Equiv a) })) <$>
-        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanVM.Semantics.KeccakState) := by
+        (Rpm.Free.ask (Rpm.Query.permutation q) : Rpm.Comp LeanPcs.Semantics.KeccakState) := by
     show (if t.1.fromProofs q then _ else _) = _
     rw [ite_eq_right (by simp [h])]
   show (fun z ↦ (z.1.1.1, (z.1.1.2, z.1.2, z.2))) <$>

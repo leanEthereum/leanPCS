@@ -29,14 +29,14 @@ at every π1 setup commitment. A transcript's births off the bad answers are `Pc
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad)
 
 /-! ## The bad answers -/
@@ -55,7 +55,7 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 /-- **π1's setup commitment, as evaluations give it**: leanPCS's honest commitment of π1's setup words, recomputed
 from their answers (`Pi2.Sound.honestCommitOf`). -/
 def c1At (H : Evals) : Option LeanPcs.Commitment :=
-  Pi2.Sound.honestCommitOf (LeanVM.RpmVcv.lookupEval H) (Spec.Pi1.setupShape d.pi1Shape)
+  Pi2.Sound.honestCommitOf (LeanPcs.RpmVcv.lookupEval H) (Spec.Pi1.setupShape d.pi1Shape)
     (Spec.Pi1.setupWords program d.pi1Shape)
 
 attribute [local irreducible] c1At

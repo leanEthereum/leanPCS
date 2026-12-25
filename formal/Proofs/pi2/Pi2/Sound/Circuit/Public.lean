@@ -16,7 +16,7 @@ claim hash's limbs determine the hash.
 
 namespace Pi2.Sound
 
-open LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
+open Spec.Field Spec Spec.Pi2 Pi2.Circuit
 
 /-! ## Bytes in eight-byte words -/
 

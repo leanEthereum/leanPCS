@@ -1,22 +1,21 @@
 module
 
 public import PcsUse.Zk.Step.MerkleWalk
-public import LeanVM.Pcs.Complete.Levels
-public import LeanVM.Prover.Mle
-public import LeanVM.Pcs.Zk.Step.MerkleFollows
+public import LeanPcs.Complete.Levels
+public import LeanPcs.WhirProver.Mle
+public import LeanPcs.Zk.Step.MerkleFollows
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
-public import LeanVM.Protocol.Compile.SpecRules.Grind
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanPcs.Zk.Stop.Defs
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanPcs.Zk.Stop.Program
 public import PcsUse.Zk.AlgInterface
 
 /-!
 # The real game beside the Merkle-lazy game
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleGame.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.MerkleGame` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `Coupled.game`: the real world (`realWorldStopWith`) and the Merkle-lazy world on the honest table
 (`lazyWorldWith`) give the same bit, from related caches, until the log turns bad.
@@ -39,9 +38,9 @@ variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.Natural (claimSeedWith_natural oodPointWith_natural)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
@@ -255,17 +254,17 @@ theorem Coupled.zkProve {n r : Nat} (hz : ZkLayout.Valid n r) (data : Vector K (
       ⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
         lc.levels⟩) TreesOK.mono fun oodPoint hood ↦ ?_
     refine Coupled.bindZ (isZ_claimSeed _ _ _) TreesOK.mono fun seed ↦ ?_
-    have hF := weakFollows_stopScript _ _ 1 Whir.initialFold _
+    have hF := weakFollows_stopScript _ _ 1 Spec.Whir.initialFold _
       (proveWhir_weakFollows (shape := ⟨n + 2, r⟩) hz.zk.1 hl (ZkLayout.table data lc.masks)
         (ZkLayout.point p).toList oodPoint (by simp) (length_oodPointWith hood)
         (ZkLayout.value data p) lc.commitment.oodValue)
     have hwalk := Coupled.walk grindTries (fun _ ↦ ((0 : ℕ), ([] : List ℕ)))
-      (stopScript 1 Whir.initialFold
+      (stopScript 1 Spec.Whir.initialFold
         (proveWhir (first :: rest) (n + 2) (ZkLayout.table data lc.masks).toArray (ZkLayout.point p).toList
           oodPoint))
       (⟨levelHeight (n + 2) first.whir, stackWordFast (n + 2) r (ZkLayout.table data lc.masks).toArray,
         lc.levels⟩, (⟨n + 2, r⟩ : Shape).lanes)
-      (stopInK 1 Whir.initialFold
+      (stopInK 1 Spec.Whir.initialFold
         (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
           (ZkLayout.value data p) oodPoint lc.commitment.oodValue))
       ⟨seed, [], none⟩ [] [] [] [] (by simpa using hF)

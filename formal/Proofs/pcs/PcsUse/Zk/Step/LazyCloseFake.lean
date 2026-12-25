@@ -1,14 +1,13 @@
 module
 
 public import PcsUse.Zk.Step.FixedAnswer
-public import LeanVM.Pcs.Zk.Step.LazyCloseFake
+public import LeanPcs.Zk.Step.LazyCloseFake
 
 /-!
 # The tables' step
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LazyCloseFake.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.LazyCloseFake` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
+The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `lazy_close_fake_of`: the Merkle-lazy worlds on the honest table and on the simulator's output
 `true` with probabilities within `wordsError Q` (`LazyCloseFake`), from the bound on the bad
@@ -31,8 +30,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

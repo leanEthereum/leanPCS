@@ -8,8 +8,8 @@ public import Recursion.End
 public import Recursion.Complete.Trace
 import Pi2.Sound.Claims
 import PcsUse.Claim
-import LeanVM.Pcs.Complete.Deterministic
-import LeanVM.Pcs.OpenPruned
+import LeanPcs.Complete.Deterministic
+import LeanPcs.OpenPruned
 
 /-!
 # The honest frame is accepted at any permutation, off a degenerate `α`
@@ -26,7 +26,7 @@ claims and π2's three, and each opening is accepted (π1's by `Pi1Honest`, π2'
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
 open Security.Recursion
 
 /-! ## The frame's bytes -/
@@ -194,7 +194,7 @@ theorem eq_of_flatten_eq {k : ℕ} (hk : 0 < k) :
 theorem claimAt_value {n : ℕ} (c : LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩) (pt : List E)
     (h : pt.length = n) :
     (c.claimAt (Membership.toPoint n pt)).value =
-      LeanVM.Protocol.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
+      LeanPcs.Protocol.Verifier.multilinearEval (c.words.toList.map ofK) pt := by
   subst h
   unfold LeanPcs.Prover.Committed.claimAt
   rw [PcsUse.Honest.toPoint_eq]

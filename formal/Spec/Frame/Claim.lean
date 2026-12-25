@@ -13,7 +13,7 @@ public import Spec.Frame.H40
 
 namespace Spec.Frame
 
-open LeanVM.Parameters
+open Spec.Field
 
 instance : Inhabited LeanPcs.Commitment := ⟨⟨Vector.replicate 5 0, 0⟩⟩
 

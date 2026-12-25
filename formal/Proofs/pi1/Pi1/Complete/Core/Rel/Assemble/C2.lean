@@ -17,7 +17,7 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 section Parts
 

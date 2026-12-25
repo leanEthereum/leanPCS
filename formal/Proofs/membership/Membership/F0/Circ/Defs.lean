@@ -15,7 +15,7 @@ public import Spec.Bytes
 
 namespace Membership.F0.PcsCircuit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 
 /-- The tree's depth. -/
 def depth : Nat := 32

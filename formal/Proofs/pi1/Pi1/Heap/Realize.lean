@@ -20,7 +20,7 @@ These are generic in the instance; `Pi1.Ids.Bus.Realize` assembles the Keccak VM
 
 namespace Pi1.Heap
 
-open LeanVM.Parameters Lv42.Protocol
+open Spec.Field Lv42.Protocol
 
 /-- **Transposition**: a list of lists indexed by `(a, b)`, read `a`-major or `b`-major, is one
 multiset. -/
@@ -30,7 +30,7 @@ theorem perm_flatMap_map_comm {α β γ : Type*} (as : List α) (bs : List β) (
   simp only [← Multiset.map_coe, ← Multiset.bind_singleton]
   exact Multiset.bind_bind _ _
 
-variable (I : M3Instance) (q : LeanVM.Protocol.Column I.μ)
+variable (I : M3Instance) (q : LeanPcs.Protocol.Column I.μ)
 
 /-- The tuple a flush sends from row `x` of table `j`. -/
 def flushTuple (j : Fin I.ntab) (f : Side × Vector (CPoly.CMvPolynomial (I.width j) K) 16)

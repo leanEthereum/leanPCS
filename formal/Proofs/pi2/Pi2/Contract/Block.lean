@@ -15,7 +15,7 @@ The replay's `reduceBlockR` simulates `Spec.Pi2.reduceBlockWith` at Keccak-f[160
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-- `o · x`, `x` if `o` is none. -/
 def optMul (o : Option E) (x : E) : E :=

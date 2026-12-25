@@ -4,21 +4,21 @@ module
 public import PcsUse.Sponge
 public import PcsUse.FrameRpm
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
+public import LeanPcs.Zk.Stop.Defs
 public import PcsUse.Zk.Step.LazyOracle
-public import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Complete.Coupling
-public import LeanVM.Pcs.Complete.Moves
-public import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Pcs.Zk.Step.LazyWalk
+public import LeanPcs.OpenPruned
+public import LeanPcs.Complete.Coupling
+public import LeanPcs.Complete.Moves
+public import LeanPcs.ToMathlib.List
+public import LeanPcs.Protocol.KeccakHash
+public import LeanPcs.Zk.Step.LazyWalk
 public import PcsUse.Zk.Instance
 
 /-!
 # The fold challenges of an opening are duplex challenges of the transcript
 
 leanPCS's verifier (`LeanPcs.verifyFoldsH`) draws its challenges from a duplex sponge over `π`
-(`LeanVM.Protocol.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
+(`LeanPcs.Protocol.Compile.duplex`, `squeeze`, `absorbNonce`), seeded by `π` of `seedInput`, whose
 lanes `8..24` are zero. Every permutation input of the duplex keeps lanes `16..24` of the state
 before it, so on states with a digest part of 40 bytes (`LeanPcs.pcsKit`) it is that state with a
 non-final block absorbed (`pcsKit_laws.keep`): the duplex is a sponge run of the transcript from the
@@ -39,8 +39,8 @@ open OracleComp OracleSpec
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Duplex runs of a transcript -/
@@ -164,9 +164,9 @@ theorem always_recorded_duplex {T0 : PermutationTranscript} (sp : Sponge) (hr : 
 
 theorem always_recorded_absorb {T0 : PermutationTranscript} (sp : Sponge) (x : E) (tag : Nat)
     (hr : DuplexRooted T0 sp.state) :
-    Always (recorded (LeanVM.Protocol.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
+    Always (recorded (LeanPcs.Protocol.Compile.absorb Rpm.queryPermutation sp x tag)) fun p ↦
       DuplexRooted (T0 ++ commitQueries p.2) p.1.state ∧ p.1.ground = sp.ground := by
-  unfold LeanVM.Protocol.Compile.absorb
+  unfold LeanPcs.Protocol.Compile.absorb
   split
   · refine always_recorded_bind (always_recorded_duplex sp hr) fun p hp ↦ ?_
     rw [recorded_pure]
@@ -368,10 +368,10 @@ theorem always_recorded_verifyFoldsH {shape : LeanPcs.Shape} (hs : shape.Valid) 
     (claim : PcsClaim shape.n) (proof : Proof) :
     Always (recorded (LeanPcs.verifyFoldsH (shake256_320With Rpm.queryPermutation) Rpm.queryPermutation
         shape commitment claim proof))
-      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take Whir.initialFold,
+      fun p ↦ ∀ folds, p.1 = some folds → ∀ c ∈ folds.take Spec.Whir.initialFold,
         DuplexChal (commitQueries p.2) c := by
   obtain ⟨first, rest, hl, hf, -, -, -⟩ := LeanPcs.Complete.exists_ladder hs
-  have hfold : first.whir.fold = Whir.initialFold := hf.trans (by decide)
+  have hfold : first.whir.fold = Spec.Whir.initialFold := hf.trans (by decide)
   have htr := @LeanPcs.Zk.tracks_verifyWhir (fun _ ↦ True) (fun _ ↦ trivial) first rest hfold
   unfold LeanPcs.verifyFoldsH
   simp only [hl]

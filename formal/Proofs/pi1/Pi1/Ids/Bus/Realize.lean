@@ -14,7 +14,7 @@ The memory's pull rows and the bytecode's rows are the instance's (`memPull_row`
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
 open Lv42.Protocol (Side M3Instance)
 
 section Rows
@@ -35,7 +35,7 @@ theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
   interval_cases k <;>
       simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c,
       logMem_eq D s hs,
-    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, channelSep_mem_pull, channelSep_mem] <;> rfl
+    Lv42.Protocol.idxColumn, LeanPcs.Protocol.powersTable, channelSep_mem_pull, channelSep_mem] <;> rfl
 
 include hp in
 theorem tupleSlot_tail {x : ℕ} (hx : x < 2 ^ D.program.logSize) {k : ℕ} (hk11 : 11 ≤ k) (hk : k < 16) :
@@ -87,7 +87,7 @@ theorem bcPush_row (hlb : D.program.logSize = D.shape.logBytecode) :
     simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
     rw [List.getD_append _ _ _ _ (by simp; omega)]
     interval_cases k <;> simp [M3Instance.coordCell, tupleSlot, channelSep_bc_push, Spec.KeccakVm.gk,
-      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn]
+      Lv42.Protocol.idxColumn, LeanPcs.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn]
 
 theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
     Heap.boundaryRows (instK D hp s) (stackK D hp s c) (bndAt D hp s 5) =
@@ -105,7 +105,7 @@ theorem bcPull_row (hlb : D.program.logSize = D.shape.logBytecode) :
     simp only [bndAt, KeccakVm.KeccakIsa.coords, hx', ↓reduceDIte, Vector.getElem_map, bcTupleK, Vector.getElem_ofFn]
     rw [List.getD_append _ _ _ _ (by simp; omega)]
     interval_cases k <;> simp [M3Instance.coordCell, tupleSlot, channelSep_bc_pull, Spec.KeccakVm.gk,
-      Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn,
+      Lv42.Protocol.idxColumn, LeanPcs.Protocol.powersTable, KeccakVmProofs.progOf, Vector.get_ofFn,
       column_bfcnt D hp s c, hlb]
     rfl
 

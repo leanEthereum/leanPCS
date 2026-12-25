@@ -24,8 +24,8 @@ state `t`. `keccakFlockSpec` assembles `r1cs`, `cpos`, `inSlot`, `outSlot`, `Sou
 
 namespace KeccakFlock
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Semantics LeanVM.Protocol Lv42.Protocol CompPoly
+open Spec.Field
+open LeanPcs.Semantics LeanPcs.Protocol Lv42.Protocol CompPoly
 open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 

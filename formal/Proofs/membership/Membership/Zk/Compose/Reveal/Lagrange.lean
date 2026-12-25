@@ -20,7 +20,7 @@ at `z`, `L_y(z) = Π_{y' ∈ T', y' ≠ y} (z + y')/(y + y')`, is `κ/(z + y)` w
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- A finite set of `K` closed under addition and holding `0`: an additive subgroup in characteristic 2. -/
 structure AddClosed (D : Finset K) : Prop where

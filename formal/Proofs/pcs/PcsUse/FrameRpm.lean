@@ -21,8 +21,8 @@ Keccak-256 collision among its evaluations (`FreshBad keccakBad`) (`collidingSta
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs
 open Security.Frame (recorded)
 
 /-! ## Keccak-256 runs and `pcs_statement` of their outputs -/

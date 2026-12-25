@@ -19,7 +19,7 @@ a pair's polynomial of degree `8`).
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters Pi1.Rounds Finset
+open Spec.Field Pi1.Rounds Finset
 open scoped ENNReal
 
 /-! ## The batch's rounds, abstractly -/

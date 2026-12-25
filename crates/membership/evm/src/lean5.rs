@@ -69,7 +69,7 @@ pub fn render() -> String {
         recorded.graph.nonzero.len(),
         claims.len()
     ));
-    out.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen LeanVM.Parameters Spec.Evm\n\n");
+    out.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen Spec.Field Spec.Evm\n\n");
     for (i, chunk) in chunks.iter().enumerate() {
         out.push_str(&format!(
             "/-- The graph's nodes `{}` to `{}`. -/\ndef graphNodes{i} : List Node := [\n  {}]\n\n",

@@ -21,7 +21,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open Spec.Field LeanPcs LeanPcs.Zk.Masked Spec.Membership
 
 /-! ## The model's coins -/
 

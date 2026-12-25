@@ -21,7 +21,7 @@ no pending term; from `C2`'s round on the states carry Flock's zeros (the struct
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Spec.Field Pi1.Rounds Pi1.Flock Finset
 open scoped ENNReal
 
 /-! ## The identity model -/
@@ -32,7 +32,7 @@ phase `F3` on the Keccak-f block: round `0`'s three challenges, Flock's ring cla
 structure UniIdsK3 {St : Type} (F : KeccakVm.KeccakFlockSpec) (rel : St → Stk → Prop) {κ : ℕ} (F3 : KFlockRbr F κ)
     (np : ℕ) where
   nV : ℕ
-  qf : Stk → LeanVM.Protocol.Column (KeccakVm.kWords + κ)
+  qf : Stk → LeanPcs.Protocol.Column (KeccakVm.kWords + κ)
   MainHolds : St → Stk → Prop
   rel_of : ∀ s c, MainHolds s c → KFlockHolds F κ (qf c) → rel s c
   MainOK : St → Stk → List E → Prop

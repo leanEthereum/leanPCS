@@ -1,10 +1,10 @@
 module
 
 public import Security.Frame
-public import Common.Probability
-public import LeanVM.Pcs.Sound.Main
-public import Common.RandomPermutation
-public import Common.QueryCost
+public import LeanPcs.Common.Probability
+public import LeanPcs.Sound.Main
+public import LeanPcs.Common.RandomPermutation
+public import LeanPcs.Common.QueryCost
 
 /-!
 # Recorded computations, probabilities and the verifier's calls
@@ -28,7 +28,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Security.Frame (recorded)
 
 /-! ## Recorded computations -/
@@ -254,10 +254,10 @@ over `φ ∘ π`. -/
 theorem keccak256With_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-    (π : LeanVM.Semantics.KeccakState → m LeanVM.Semantics.KeccakState) (d : Spec.Bytes) :
+    (π : LeanPcs.Semantics.KeccakState → m LeanPcs.Semantics.KeccakState) (d : Spec.Bytes) :
     φ (Spec.keccak256With π d) = Spec.keccak256With (fun x ↦ φ (π x)) d := by
   simp only [Spec.keccak256With, HashSig.OverPermutation.map_natural φ hpure hbind,
-    LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
+    LeanPcs.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
 end PcsUse
 

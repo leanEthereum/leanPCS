@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.XSem` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1
+open Spec.Field Spec.Pi1
 
 /-- The indices a node's value reads: its operands, a ring weight's kernel. -/
 def nodeReads (g : Graph) : Node → List Nat

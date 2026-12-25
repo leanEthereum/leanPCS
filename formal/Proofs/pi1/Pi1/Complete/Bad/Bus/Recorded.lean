@@ -22,7 +22,7 @@ block of the bus message (`busCall_mem_tail`). So **`honestRecorded : HonestReco
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF)
 
@@ -81,7 +81,7 @@ theorem lift_bind {α β : Type} (x : StateM (List KeccakState) α) (f : α → 
   rfl
 
 /-- **The tree's calls are its forward inputs**, reversed, at any tape. -/
-theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word)
+theorem buildTreeM_log (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word)
     (t : List ℕ) :
     ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2 =
       (fwdLog g (LeanPcs.Prover.buildTreeM fwdF height word) t).reverse := by
@@ -184,7 +184,7 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitm
     (hf : Id.run (LeanPcs.Prover.commit (M := Id) g (setupShape deployment.shape)
       (setupWords deployment.program deployment.shape)) = some f)
     (hlen : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
-      choice.publicInput f.commitment)) trace c1.commitment).length < LeanVM.Protocol.KeccakHash.rate)
+      choice.publicInput f.commitment)) trace c1.commitment).length < LeanPcs.Protocol.KeccakHash.rate)
     (t : List ℕ) :
     blockOf (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
       choice.publicInput f.commitment)) trace c1.commitment) ∈ fwdLog g
@@ -236,7 +236,7 @@ theorem honestRecorded : HonestRecorded := by
     r.1.choice.publicInput f'.commitment) hlen6 c1.commitment
   have hlt : (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment.shape
       deployment.programIv r.1.choice.publicInput f'.commitment)) trace c1.commitment).length <
-      LeanVM.Protocol.KeccakHash.rate := by
+      LeanPcs.Protocol.KeccakHash.rate := by
     rw [hml]; exact (by decide : (120 : ℕ) < 136)
   rw [hseed]
   exact forwardLookup_isSome_of_mem r.2 _ _

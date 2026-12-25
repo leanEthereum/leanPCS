@@ -20,7 +20,7 @@ public import Pi1.Ids.Columns.C1Read
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## The constraint vectors -/
 

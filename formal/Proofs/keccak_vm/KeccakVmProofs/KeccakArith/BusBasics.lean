@@ -1,5 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The lemmas are leanerVM's
--- `lean_vm/LeanVM/Arithmetization/Completeness/{Bus,Satisfied}.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), which hold
+-- `lean_vm/LeanVM/Arithmetization/Completeness/{Bus,Satisfied}.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), which
+-- hold
 -- for any instruction set.
 module
 
@@ -16,7 +17,7 @@ shape (`sendsOf`) sends on each of the six channels. They are about messages onl
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Arithmetization
 open Lv42.Semantics (Regs)
 

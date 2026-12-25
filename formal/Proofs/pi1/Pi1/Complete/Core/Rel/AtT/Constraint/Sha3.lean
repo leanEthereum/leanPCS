@@ -8,7 +8,7 @@ import Base.Facts
 import Pi1.Complete.Core.Rel.AtT.Digits
 import Pi1.Complete.Core.Rel.Values.Bridge
 import KeccakVmProofs.KeccakFlock.TerminalWalk
-import LeanVM.Parameters.Field
+import LeanPcs.Field
 
 /-!
 # `SHA3`'s part at `t`
@@ -31,7 +31,7 @@ open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
 
 /-! ## The coordinates at `t` -/

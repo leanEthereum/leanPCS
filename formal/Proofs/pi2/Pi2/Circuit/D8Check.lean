@@ -20,7 +20,7 @@ witness (`d8_inst_keccakF`), the Χ rows of the last round push `keccakF1600` of
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-! ## The roles' formulas -/
 

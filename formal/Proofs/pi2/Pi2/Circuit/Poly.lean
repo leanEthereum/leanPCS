@@ -1,7 +1,7 @@
 module
 
 public import Spec.Pi2.Compile.Builder
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Tactic.Abel
 public import Mathlib.Tactic.Ring
@@ -20,7 +20,7 @@ regions mean what their construction says, whatever cancels.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile
 
 /-- One term's value: a linear term's (its key's second cell `linearKey`) or a quadratic term's. -/
 def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=

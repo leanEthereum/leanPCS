@@ -8,7 +8,7 @@ public import Mathlib.Tactic.IntervalCases
 # The Keccak-f block's rounds
 
 `Spec.Pi1.FlockBlock.round` (`keccak.rs`' `round`: `π ρ θ`, then χ and ι) is the spec's round
-(`LeanVM.Semantics.Keccak.round`) on the same lanes (`flockRound_eq`), so the block's 24 rounds are Keccak-f[1600]
+(`LeanPcs.Semantics.Keccak.round`) on the same lanes (`flockRound_eq`), so the block's 24 rounds are Keccak-f[1600]
 (`flockRounds_eq`).
 -/
 
@@ -16,7 +16,7 @@ public import Mathlib.Tactic.IntervalCases
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock
+open Spec.Field LeanPcs.Semantics Spec.Pi1.FlockBlock
 
 /-- `rotl` is the spec's rotation below 64. -/
 theorem rotl_eq_rot (x : UInt64) {r : ℕ} (hr : r < 64) : rotl x r = Keccak.rot x r := by

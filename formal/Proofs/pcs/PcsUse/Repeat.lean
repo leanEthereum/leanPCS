@@ -134,19 +134,19 @@ end Common
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 
 /-- **leanPCS's hash evaluations are unchanged by repeated calls**: calls of `D` that `L₁` holds, after it. -/
 theorem commitEvals_insert {L₁ D L₂ : Rpm.Log}
     (h : ∀ e ∈ commitQueries D, ∃ e' ∈ commitQueries L₁, e'.1 = e.1) :
     commitEvals (L₁ ++ D ++ L₂) = commitEvals (L₁ ++ L₂) := by
-  unfold commitEvals pcsEvaluations LeanVM.RpmVcv.SpongeKit.evaluations Common.pathsOf
+  unfold commitEvals pcsEvaluations LeanPcs.RpmVcv.SpongeKit.evaluations Common.pathsOf
   rw [commitQueries_append, commitQueries_append, commitQueries_append, List.map_append, List.map_append,
     List.map_append, Common.replay_insert]
   intro e he
   obtain ⟨e₀, he₀, rfl⟩ := List.mem_map.mp he
   obtain ⟨e', he', hq⟩ := h e₀ he₀
-  exact ⟨_, List.mem_map_of_mem he', by simp [LeanVM.RpmVcv.SpongeKit.entryTo, hq]⟩
+  exact ⟨_, List.mem_map_of_mem he', by simp [LeanPcs.RpmVcv.SpongeKit.entryTo, hq]⟩
 
 /-- **leanPCS's extractor is unchanged by repeated calls** and by coins: it reads `L₁ ++ D ++ L₂` as `L₁ ++ L₂`
 when every call of `D` is one of `L₁`'s. -/

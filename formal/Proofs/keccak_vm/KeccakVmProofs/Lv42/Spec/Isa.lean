@@ -31,7 +31,7 @@ through which the verifier receives a program.
 -/
 
 namespace Lv42.Parameters
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 @[expose] public section
 
@@ -72,7 +72,7 @@ end Lv42.Parameters
 
 namespace Lv42.Semantics
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters
 
 @[expose] public section
@@ -203,7 +203,7 @@ end Lv42.Semantics
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 @[expose] public section

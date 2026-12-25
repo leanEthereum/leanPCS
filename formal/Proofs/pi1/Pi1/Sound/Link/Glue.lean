@@ -19,7 +19,7 @@ The facts an instance of `Parts.link` reads off its hypotheses:
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 
 theorem doneFits_iff : ∀ (rs : List RoundSpec) (done : Done),
     DoneFits rs done ↔ done.length = rs.length ∧ ∀ k (hk : k < done.length) (hk' : k < rs.length),

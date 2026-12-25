@@ -30,7 +30,7 @@ relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- Words read at a shape equal to another are read at it. -/
 theorem extracted_at {n : ℕ} {sh : LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh)
@@ -187,7 +187,7 @@ open Pi1.Ids Pi1.Piop
 
 variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : Pi1.Flock.Keccak.TerminalSpecK F)
   {inst : St4 → Lv42.Protocol.M3Instance}
-  {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
+  {stack : (s : St4) → Stk → LeanPcs.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
   {d n degBad np : ℕ} (br : Bridges4 (depOf deployment) hT (rel4 deployment) B P d n degBad np)
   (hr : rounds deployment.shape = rec4Rounds 7 (depOf deployment).κ valuesCount np)

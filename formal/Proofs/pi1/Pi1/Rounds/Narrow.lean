@@ -5,7 +5,7 @@ module
 
 public import Pi1.Rounds.Sumcheck
 public import Pi1.Rounds.RecStatement
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import KeccakVmProofs.KeccakArith.Sha3Table
 
 @[expose] public section
@@ -35,7 +35,7 @@ the event, as the verifier applies it (`sampleNarrow`); the bounds are stated wi
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
+open Spec.Field OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## The fibers of `narrowE` -/

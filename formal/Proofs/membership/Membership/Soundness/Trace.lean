@@ -1,7 +1,7 @@
 module
 
 public import Security.Membership
-public import Common.Probability
+public import LeanPcs.Common.Probability
 public import PcsUse.Run
 
 /-!
@@ -25,7 +25,7 @@ verdicts and their `pcs_statement`. Everything else the verifier computes is a f
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics
 open Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/

@@ -18,7 +18,7 @@ setup, in this order, and the stacks' layouts of the shape (`stackLayouts shape 
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock
 open PcsUse (Always always_bind always_pure)
 
 -- A read of the channel is a step the prefix only names: elaboration never unfolds it.

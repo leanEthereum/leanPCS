@@ -37,10 +37,10 @@ cells (top limb zero, the lone cell's middle limb zero) is the literal zeros of 
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 open Lv42.Flat (component)
-abbrev KState := LeanVM.Semantics.KeccakState
+abbrev KState := LeanPcs.Semantics.KeccakState
 
 /-! ## The row -/
 
@@ -182,8 +182,8 @@ theorem readCells_eq_some (read : K → Option E) (fp : K) (offset : Fin 13 → 
 @[simp] theorem ofLane_lane (a : K) : K.ofLane a.lane = a := rfl
 
 /-- Lane `i < 25` of a state is its entry `i`. -/
-theorem lane_eq_getElem (s : KState) (i : ℕ) (h : i < 25) : LeanVM.Semantics.Keccak.lane s i = s[i] := by
-  simp [LeanVM.Semantics.Keccak.lane, Array.getD, h]
+theorem lane_eq_getElem (s : KState) (i : ℕ) (h : i < 25) : LeanPcs.Semantics.Keccak.lane s i = s[i] := by
+  simp [LeanPcs.Semantics.Keccak.lane, Array.getD, h]
 
 /-- A state is read back off its cells. -/
 theorem stateOfCells_cellsOfState (s : KState) : stateOfCells (cellsOfState s) = s := by
@@ -497,13 +497,13 @@ theorem flushForms_eq : flushForms (component sha3Table) = Sha3Table.flushExprs 
 
 /-! ## The M3 table -/
 
-open LeanVM.Protocol in
+open LeanPcs.Protocol in
 /-- The `SHA3` table as one table of the M3 model, as Lv42 reads its opcode tables (`Component.toM3` with leanISA's
 separators, directions and counted channels). -/
 def sha3M3 : M3Table K Lv42.Arithmetization.Direction :=
   ((component sha3Table) : Air.Flat.Component K).toM3 channelSep channelDir Lv42.Protocol.LeanIsa.counted
 
-open LeanVM.Protocol in
+open LeanPcs.Protocol in
 /-- The sixteen coordinate polynomials of an interaction are `KeccakVm.Sha3Table.tuple` of its separator and
 message. -/
 theorem flushPolys_eq_tuple (i : AbstractInteraction K) :

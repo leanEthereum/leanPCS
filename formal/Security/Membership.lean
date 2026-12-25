@@ -38,7 +38,7 @@ Keccak-256 key (`Spec.Chacha`), so the deployed prover's zero knowledge rests on
 
 namespace Security.Membership
 
-open Spec LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Field LeanPcs.Semantics
 open Spec.Membership (Statement Witness Relation Proof)
 
 /-! ## The deployed membership proof in the model -/

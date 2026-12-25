@@ -17,7 +17,7 @@ stream holds the roots, its length, the contract's IV.
 
 namespace Spec.Pi2.Compile
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- **A recorded value** (`record::Node`): π1's recorder's (`Spec.Pi1.Node`). -/
 abbrev Node := Spec.Pi1.Node

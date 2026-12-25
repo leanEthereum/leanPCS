@@ -30,7 +30,7 @@ v5z_statement_vectors -- VECTORS [--index]`) and checks the Lean's `Spec.Members
 It prints the counts of each kind and fails if any line disagrees.
 -/
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics
 
 namespace MembershipDifferential
 

@@ -2,16 +2,16 @@
 module
 
 public import Pi1.Complete.Bad.Bus.Unique.Root
-public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.Whir.NovelCode
-public import LeanVM.Pcs.Complete.Levels
+public import LeanPcs.WhirProver.Ntt
+public import LeanPcs.Protocol.Whir.NovelCode
+public import LeanPcs.Complete.Levels
 
 /-!
 # The level-0 word determines the stack
 
 The stack's level-`0` word holds, at each leaf `p < 2^(μ-6+R)`, the `64` lanes' codeword entries at `x_p`
-(`LeanVM.Prover.Enc.stackWordFast_eq`); the encoder `Enc_{κ,R}` is injective for `κ + R ≤ 64`
-(`LeanVM.Protocol.Whir.enc_injective`), so two stacks with the same word at every leaf of the domain are equal
+(`LeanPcs.WhirProver.Enc.stackWordFast_eq`); the encoder `Enc_{κ,R}` is injective for `κ + R ≤ 64`
+(`LeanPcs.Protocol.Whir.enc_injective`), so two stacks with the same word at every leaf of the domain are equal
 (**`stackWordFast_inj`**).
 -/
 
@@ -19,8 +19,8 @@ The stack's level-`0` word holds, at each leaf `p < 2^(μ-6+R)`, the `64` lanes'
 
 namespace Pi1.Complete.Bad
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete
-  LeanVM.Protocol.EndToEnd LeanVM.Prover LeanVM.Prover.Enc LeanPcs.Complete
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete
+  LeanPcs.Protocol.EndToEnd LeanPcs.WhirProver LeanPcs.WhirProver.Enc LeanPcs.Complete
 
 /-- A lane's encoder entries on the domain determine the lane. -/
 theorem encKAt_inj {κ R : ℕ} (h : κ + R ≤ 64) {a b : (Fin κ → Bool) → K}

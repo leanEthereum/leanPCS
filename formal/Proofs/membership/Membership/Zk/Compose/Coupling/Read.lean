@@ -1,7 +1,7 @@
 module
 
 public import PcsUse.Zk.Layouts
-public import LeanVM.Pcs.Zk.Masks
+public import LeanPcs.Zk.Masks
 public import PcsUse.Zk.Hybrids
 import Mathlib.Algebra.CharP.Two
 import Base.Facts
@@ -27,7 +27,7 @@ table reads:
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters LeanPcs
+open Spec.Field LeanPcs
 open LeanPcs.Zk (addWords addWords_getD addWords_cancel_right)
 /-! ## The prover's loop -/
 

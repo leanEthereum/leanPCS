@@ -20,7 +20,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 

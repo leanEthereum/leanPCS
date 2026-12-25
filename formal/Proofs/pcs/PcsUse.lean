@@ -61,11 +61,11 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 * `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`: a recorded setup and a recorded
   adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
   (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
-* `PcsUse.Zk`: the steps of leanPCS's zero-knowledge proof (vendored leanVM `3f48028f`, `LeanVM/Pcs/Zk`)
+* `PcsUse.Zk`: the steps of leanPCS's zero-knowledge proof (`LeanPcs.Zk`)
   generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`), which membership's zero knowledge
   composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy. Only the
   declarations that the layout or the environment changes are here: the others (the Merkle-lazy prover, the runs,
-  the costs, the stopped program, the masks' law, …) are the vendored ones, which each module imports;
+  the costs, the stopped program, the masks' law, …) are leanPCS's, which each module imports;
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
   permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`);

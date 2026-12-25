@@ -16,7 +16,7 @@ rounds in form, `linRounds_form`). Nothing of the zerocheck's or the lincheck's 
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset Pi1.Rounds
 
 variable (g : KeccakState → KeccakState)
 

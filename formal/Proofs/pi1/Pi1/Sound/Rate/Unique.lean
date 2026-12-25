@@ -23,8 +23,8 @@ cache; it cannot change either, for a structural reason that holds on every repl
 
 namespace Pi1.Sound.Rate
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog)
 
 /-- **The chains' invariant**: one chain a block list, and each chain but the initial one extends a chain by an

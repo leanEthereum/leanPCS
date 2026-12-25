@@ -22,7 +22,7 @@ errors before the checks, the channel. This file gives, for every lawful monad `
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 
 section Run
 

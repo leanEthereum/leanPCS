@@ -22,7 +22,7 @@ and **`completeness_with`**: the recursion's completeness of a fold at `proposed
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Security.Recursion
 open PcsUse.Honest (mergeE)
 

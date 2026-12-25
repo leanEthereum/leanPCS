@@ -32,7 +32,7 @@ nonzero, a challenge the verifier rejects) are `none`.
 
 namespace Spec.Membership
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- **A proof**: the frame's transcript (two 40-byte roots, seven 24-byte scalars), and each claim's bytes with its
 opening, in order `W`, index, `T`. -/

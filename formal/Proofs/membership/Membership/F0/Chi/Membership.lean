@@ -21,7 +21,7 @@ namespace Membership.F0.ChiCircuit
 open Base.Keccak (Bits)
 open PcsCircuit (bitOf hash_congr pair_bits H_length H Secret depth yPad leafPad)
 
-open LeanVM.Parameters Builder
+open _root_.Spec.Field Builder
 
 -- Facts about the sources a gadget returns must not be unfolded: reducing `IsRow a` or `Valid b a` by
 -- its match would evaluate the gadget's run.

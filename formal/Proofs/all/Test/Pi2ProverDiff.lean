@@ -24,7 +24,7 @@ Reads the vectors `crates/leanvm/rec/tests/lean_pi2_prover.rs` writes (`Test/Pi2
 `lake exe pi2-prover-diff [--open] Test/Pi2ProverVectors/*.txt`
 -/
 
-open Spec Spec.Pi2 Test LeanVM.Parameters
+open Spec Spec.Pi2 Test Spec.Field
 
 /-- The vector's lines, `(key, rest)`. -/
 def fieldsOf (text : String) : List (String × String) :=

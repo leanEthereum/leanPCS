@@ -28,7 +28,7 @@ verifier merges them by value. The two differ only where a merge by value strict
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
 
 /-- **A column's variables** in its commitment's layout (`weightPart`'s). -/
 def colVars (layouts : List (Commitment × StackLayout)) (col : Column) : Nat :=

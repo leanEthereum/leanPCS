@@ -24,7 +24,7 @@ rate.
 
 namespace Pi1.Complete.Bad
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
 
 /-- The honest trace of a choice at a deployment. -/
 def traceAt (deployment : Deployment) (choice : CompletenessChoice) : Option Trace :=

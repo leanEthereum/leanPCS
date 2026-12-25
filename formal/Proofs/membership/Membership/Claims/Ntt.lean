@@ -23,7 +23,7 @@ polynomial to its values at `offset + point i`, one butterfly layer per basis ve
 
 @[expose] public section
 
-open LeanVM.Parameters Spec.Membership QuotientSecurity Finset
+open Spec.Field Spec.Membership QuotientSecurity Finset
 
 namespace Membership.Claims
 

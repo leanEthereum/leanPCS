@@ -4,7 +4,7 @@ module
 public import Membership.Completeness.Natural
 public import Membership.Soundness.Bytes
 public import Base.Evm.Words
-public import LeanVM.Pcs.Complete.Deterministic
+public import LeanPcs.Complete.Deterministic
 public import Security.Membership
 public import PcsUse.Honest
 
@@ -24,7 +24,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
 
 /-! ## The frame's bytes -/
 
@@ -76,7 +76,7 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Lea
     {words : Vector K (2 ^ n)} {c : LeanPcs.Prover.Committed ⟨n, Frame.logInvRate⟩}
     (hc : LeanPcs.Prover.commit (M := Id) g ⟨n, Frame.logInvRate⟩ words = some c)
     (point : List E) (hlen : point.length = n) (value : E)
-    (hval : LeanVM.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
+    (hval : LeanPcs.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
     {op : Bytes} (hp : LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
     Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
         op) = true := by

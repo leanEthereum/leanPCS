@@ -12,7 +12,7 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 
 * `w_facts`, `w_m2`, `w_rare`: the facts of the proof (`ZkLayoutFacts`, `ZkLayoutM2`,
   `ZkLayoutRare`), from the pruned constructions of `Cancel.lean`, `Extra.lean`, `M2.lean` and the
-  vendored bounds on leanPCS's bad challenges.
+  bounds on leanPCS's bad challenges (`LeanPcs.Zk`).
 
 `Deployed.lean` shows it is `W`'s deployed layout (`w_isWLayout`, `w_layoutReq`).
 -/
@@ -21,7 +21,7 @@ the data of `2^24` words in leanPCS's zero-knowledge layout of `2^26` words (`Le
 
 namespace Membership.Zk.W
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked
 open LeanPcs.Zk (Level0Coins addWords evalWords otherRows)
 open OracleComp OracleSpec
@@ -127,7 +127,7 @@ theorem w_m2 : ZkLayoutM2 where
 
 attribute [local instance] w_facts
 
-/-! ## The ideal opening, as the vendored proof's -/
+/-! ## The ideal opening, as leanPCS's -/
 
 theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) :
@@ -138,8 +138,8 @@ theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Le
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg, hp⟩
 
-/-- **A view in `W`'s `LeafOpen`, at a point that hides the data in `W`'s sense, is in the vendored
-proof's `LeafOpen`.** -/
+/-- **A view in `W`'s `LeafOpen`, at a point that hides the data in `W`'s sense, is in leanPCS's
+`LeafOpen`.** -/
 theorem leafOpen_zk' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) (h : LeafOpen n logInvRate p z c) :
     LeanPcs.Zk.LeafOpen n logInvRate p z c := by
@@ -183,7 +183,7 @@ theorem idealDraws_point {n : Nat} {choose : List E → Vector E n × E}
   obtain ⟨w, -, a, -, pos, -, rfl⟩ := hy
   exact ⟨_, rfl⟩
 
-/-- **The challenges of `W`'s layout are good but rarely**, the vendored proof's
+/-- **The challenges of `W`'s layout are good but rarely**, leanPCS's
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at points that hide the data in
 `W`'s sense (and so in leanPCS's). -/
 theorem w_rare : ZkLayoutRare where

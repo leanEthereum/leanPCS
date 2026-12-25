@@ -37,7 +37,7 @@ def c1Commitment (stream : Bytes) : LeanPcs.Commitment :=
 setup and the adversary, decoded by `decode` (with the deployment and the stream's row counts); the default witness
 where nothing is extracted. -/
 noncomputable def extractor (pcsExt : LeanPcs.CommitmentExtractor)
-    (decode : (deployment : Deployment) → Bytes → Vector LeanVM.Parameters.K (2 ^ (c1Shape deployment.shape).n) →
+    (decode : (deployment : Deployment) → Bytes → Vector Spec.Field.K (2 ^ (c1Shape deployment.shape).n) →
       Spec.KeccakVm.Witness) : Extractor :=
   fun deployment _ stream log ↦
     match pcsExt (c1Shape deployment.shape) (c1Commitment stream) log with

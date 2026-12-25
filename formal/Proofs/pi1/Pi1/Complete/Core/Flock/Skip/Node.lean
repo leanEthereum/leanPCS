@@ -18,7 +18,7 @@ first three coordinates lie in `K`. The loop's sums (`cvLoop_eq`) are read in `E
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds Polynomial
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds Polynomial
 
 /-- A byte's value at a point whose weights are `L`: its bits' weights. -/
 noncomputable def byteVal (L : Nat → E) (byte : Nat) : E := ∑ s ∈ range 8, if byte.testBit s then L s else 0

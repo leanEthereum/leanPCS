@@ -7,17 +7,16 @@ public import PcsUse.Zk.Step.RomCloseLazy
 public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
 public import PcsUse.Zk.Step.EnvNatural
-public import LeanVM.Pcs.Zk.Main
+public import LeanPcs.Zk.Main
 
 /-!
 # The zero-knowledge steps in a masked layout, and their errors
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Main.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout` with its facts
-(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps of leanPCS's proof between `romWorldE` and the
-ideal world hold for every environment (`Environment`, `Hybrids.lean`); every world runs the opening that
-stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`,
-`stopScript`), and so does the simulator (`Simulator.lean`):
+Generalizes `LeanPcs.Zk.Main` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout` with its facts
+(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps of leanPCS's proof between `romWorldE` and the ideal world
+hold for every environment (`Environment`, `Hybrids.lean`); every world runs the opening that stops at the first fold
+challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator
+(`Simulator.lean`):
 
 | step | from | to | error |
 | --- | --- | --- | --- |

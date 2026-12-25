@@ -2,7 +2,7 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 #
 # The proofs' conventions, checked on the sources alone (no build; bash, grep, awk): run `formal/tools/lint.sh`.
-# It checks this repository's Lean files, not the vendored ones (`formal/VENDORED.md`), and fails on
+# It checks every Lean file of `Spec/`, `Security/` and `Proofs/`, and fails on
 #   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
 #   * an option the allow-list `tools/lint-allow.txt` does not grant (lines `FILE<TAB>WHAT<TAB>REASON`, `FILE` a path
 #     from `formal/`, `DIR/` for the files under a directory, or `*` for every file): `maxHeartbeats`
@@ -23,8 +23,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
-vendored='^(Spec/(Field|Keccak|LeanIsa|LeanVm)\.lean|Spec/(Verifier|Prover|Schemes)/|Security/(Probability|LeanPcs|CostMachine|LeanVmSoundness|LeanVmCompleteness)\.lean|Proofs/(common|fast|lean_vm)/)'
-files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*' | sed 's|^\./||' | grep -Ev "$vendored" | sort)
+files=$(find Spec Security Proofs -name '*.lean' -not -path '*/.lake/*' | sed 's|^\./||' | sort)
 
 # Each file without its comments and string literals (nested block comments, line comments), as `path:line:text`.
 strip() {
@@ -127,7 +126,7 @@ check "#print axioms outside an Axioms.lean (one audit a package: #audit_axioms)
 # Each proof package's axiom audit: present, a root of its library, importing every module of the package.
 for lake in Proofs/*/lakefile.toml; do
   dir=${lake%/lakefile.toml}
-  case "$dir" in Proofs/common|Proofs/fast|Proofs/lean_vm) continue ;; esac
+  case "$dir" in Proofs/fast) continue ;; esac  # `Fast` is audited with `Spec` and `Security` (`EipFormal.Axioms`)
   root=$(awk -F'"' '/^\[\[lean_lib\]\]/ { getline; print $2; exit }' "$lake")
   audit="$dir/$root/Axioms.lean"
   if ! grep -qE "^#audit_axioms $root( |$)" "$audit" 2>/dev/null; then

@@ -19,7 +19,7 @@ by the inverse lane map (`piInv`, `rho`), χ, ι. `round_bits`: it is `Spec.Kecc
 
 namespace Base.Keccak
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- The lane π sends to lane `j` (`PI` inverted: `PI[piInv j] = j`). -/
 def piInv : Nat → Nat
@@ -121,9 +121,9 @@ theorem rho_eq : ∀ i < 25, keccakRho.getD i 0 = rho i := by decide
 theorem round_bits (a : KeccakState) (rc : UInt64) : ∀ i < 25, ∀ z < 64,
     laneBits (Keccak.round a rc) i z = KeccakBits.round (laneBits a) rc i z := by
   intro i hi z hz
-  rw [LeanVM.Fast.Keccak.round_eq_roundLanes]
+  rw [Fast.Keccak.round_eq_roundLanes]
   interval_cases i
-  all_goals simp only [laneBits, Keccak.lane, LeanVM.Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
+  all_goals simp only [laneBits, Keccak.lane, Fast.Keccak.roundLanes, Array.getD_eq_getD_getElem?,
     Vector.size_toArray, Nat.ofNat_pos, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Nat.reduceLT,
     Nat.lt_add_one, Nat.one_lt_ofNat, List.size_toArray, List.length_cons, List.length_nil, zero_add, Nat.reduceAdd,
     List.getElem_toArray, List.getElem_cons_zero, UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not,
@@ -234,8 +234,8 @@ theorem keccakF_congr {s s' : Bits} (h : BitsEq s s') : BitsEq (KeccakBits.kecca
 
 /-- Bit `t` of byte `k` of a lane's little-endian bytes is the lane's bit `8k + t`. -/
 theorem wordBytes_bit (w : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
-    ((LeanVM.Protocol.KeccakHash.wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
-  simp only [LeanVM.Protocol.KeccakHash.wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat,
+    ((LeanPcs.Protocol.KeccakHash.wordBytes w).getD k 0).toNat.testBit t = w.toBitVec.getLsbD (8 * k + t) := by
+  simp only [LeanPcs.Protocol.KeccakHash.wordBytes, Nat.toUInt64_eq, UInt64.ofNat_mul, UInt64.reduceOfNat,
     List.getD_eq_getElem?_getD, List.length_map, List.length_range, hk, getElem?_pos, List.getElem_map,
     List.getElem_range, Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, UInt64.toNat_mul,
     UInt64.reduceToNat, UInt64.toNat_ofNat', Nat.reducePow, Nat.mul_mod_mod, Nat.reduceDvd, Nat.mod_mod_of_dvd]

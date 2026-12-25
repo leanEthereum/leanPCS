@@ -25,7 +25,7 @@ layout's at π1's layouts (`layoutsOf`). The prover's stacks (`proverStacks`: `C
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
 /-- **The prover's stacks** (`proveWith`'s `stacks`): `C1`'s and the setup's committed words, `C2`'s words. -/
 def proverStacks {s1 sf : LeanPcs.Shape} (c1 : LeanPcs.Prover.Committed s1) (f : LeanPcs.Prover.Committed sf)

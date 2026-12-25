@@ -34,7 +34,7 @@ compares with the circuit's hashes.
 
 namespace Security.Recursion
 
-open Spec LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Field LeanPcs.Semantics
 
 /-- **The deployments of a fold**: at 128 signatures (the reference) and 8 (the benchmark's). -/
 def deployments (fold : Spec.Pi2.Fold) : List Spec.Recursion.Deployment :=

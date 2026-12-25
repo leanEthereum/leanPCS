@@ -4,12 +4,12 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Spec.Membership.Prover
 public import Spec.Membership.Half
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Base.Chi.Cantor
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
-public import LeanVM.Parameters.Field
-public import LeanVM.Pcs.Zk.Alg.Layout
+public import LeanPcs.Field
+public import LeanPcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 
 /-!
@@ -296,7 +296,7 @@ end
 
 section
 open Finset Polynomial QuotientSecurity
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 open Base.Ntt (cubeIdx)
 /-- `ofK` commutes with `sq`. -/
 theorem ofK_sq (x : K) : ofK (QuotientSecurity.sq x) = QuotientSecurity.sq (ofK x) := by

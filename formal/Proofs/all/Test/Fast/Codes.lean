@@ -14,8 +14,8 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 
 namespace Test.Fast
 
-open LeanVM.Parameters LeanVM.Prover LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs
+open Spec.Field LeanPcs.WhirProver LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs
 
 @[expose] public section
 

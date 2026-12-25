@@ -34,7 +34,7 @@ hashes are those. The steps:
 
 namespace Pi2.Sound
 
-open Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Circuit
+open Polynomial Spec.Field Spec Spec.Pi2 Pi2.Circuit
 open Spec.Pi2.Compile (Trace)
 open Pi2.Piop (pushesAt Shape omega cantorOK gammasOf CopyValid)
 

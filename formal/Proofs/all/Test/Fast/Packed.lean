@@ -4,7 +4,7 @@ public import Spec.Field
 
 namespace Test.Fast
 
-open LeanVM.Parameters
+open Spec.Field
 
 @[expose] public section
 

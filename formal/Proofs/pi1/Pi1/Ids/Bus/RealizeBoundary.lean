@@ -16,7 +16,7 @@ proves the other boundary rows and assembles them with the tables' (`hdOf_realiz
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
 open Lv42.Protocol (Side M3Instance)
 
 /-! ## The separators and the entries -/
@@ -208,7 +208,7 @@ theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
   interval_cases k <;>
       simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c,
       logMem_eq D s hs,
-    Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable] <;> rfl
+    Lv42.Protocol.idxColumn, LeanPcs.Protocol.powersTable] <;> rfl
 
 end Rows
 

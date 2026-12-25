@@ -1,14 +1,13 @@
 module
 
 public import PcsUse.Zk.Step.M1Quiet
-public import LeanVM.Pcs.Zk.Step.M1World
+public import LeanPcs.Zk.Step.M1World
 
 /-!
 # The bad event `M1` in the run of the strategy
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1World.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M1World` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `prEvent_m1_le_quiet`: `M1` in the logged Merkle-lazy world on the honest table has at most the
 probability of `M1On` in `leafWorld`: the environment's choice, then on an admitted layout the
@@ -29,8 +28,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

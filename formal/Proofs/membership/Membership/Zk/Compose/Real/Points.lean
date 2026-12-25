@@ -24,7 +24,7 @@ Pieces of `UnifCoupling`:
 
 namespace Membership.Zk.Compose
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked Spec.Membership
 
 /-- **`toWords` read back.** -/
 theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (toWords n A).toArray = A := by

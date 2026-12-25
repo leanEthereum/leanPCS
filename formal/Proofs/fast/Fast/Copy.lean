@@ -9,7 +9,7 @@ A `@[csimp]` lemma acts where code is compiled. The statement (`Spec/`, `Securit
 with its own definitions and its compiled functions call one another, so the fast forms
 (`Field.lean`, `Keccak.lean`) change nothing in them. This module recompiles them: for a definition
 `f`, `f.fast` has `f`'s value with every product `x * y` and power `x ^ n` in `E` replaced by
-`mulE x y` and `powE x n` (`Proofs/common/Common/Fast/Arith.lean`, which compute on machine words)
+`Fast.mulE x y` and `Fast.powE x n` where the environment defines them (they compute on machine words)
 and `f`'s compiler attributes, and `f.fast_eq : @f = @f.fast`, proved by `rfl` (`mulE x y` is
 `x * y` by definition), is `@[csimp]`. Copied callee-first, each copy is compiled with the lemmas in
 scope, the fast forms' and those of the copies of what it calls, so its code calls them. The code is
@@ -36,12 +36,12 @@ The copier walks the environment's constants at every command, so this file impo
 
 public meta section
 
-namespace LeanVM.Fast
+namespace Fast
 
 open Lean Meta Elab Command
 
 /-- `E`, the type whose products are replaced. -/
-def eType : Expr := mkConst `LeanVM.Parameters.E
+def eType : Expr := mkConst `Spec.Field.E
 
 /-- Whether a type is `E`, up to reducible unfolding. -/
 def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
@@ -49,16 +49,16 @@ def isE (t : Expr) : MetaM Bool := withReducible (isDefEq t eType)
 /-- The value with every product and power in `E` replaced by `mulE` and `powE`, where they are
 defined (`Arith.lean`, which the fields' own copies come before). -/
 def rewriteArith (e : Expr) : MetaM Expr := do
-  unless (← getEnv).contains `LeanVM.Fast.mulE do return e
+  unless (← getEnv).contains `Fast.mulE do return e
   Meta.transform e (post := fun t ↦ do
     match t.getAppFnArgs with
     | (``HMul.hMul, #[α, β, γ, _, a, b]) =>
       if (← isE α) && (← isE β) && (← isE γ) then
-        return .done (mkApp2 (mkConst `LeanVM.Fast.mulE) a b)
+        return .done (mkApp2 (mkConst `Fast.mulE) a b)
       return .continue
     | (``HPow.hPow, #[α, β, γ, _, a, n]) =>
       if (← isE α) && (← withReducible (isDefEq β (mkConst ``Nat))) && (← isE γ) then
-        return .done (mkApp2 (mkConst `LeanVM.Fast.powE) a n)
+        return .done (mkApp2 (mkConst `Fast.powE) a n)
       return .continue
     | _ => return .continue)
 
@@ -175,7 +175,7 @@ def modulesDecls (ps : Array Name) : MetaM (Array Name) := do
   for (c, _) in env.constants.map₁.toList do
     if let some idx := env.getModuleIdxFor? c then
       let m := mods[idx.toNat]!
-      -- The generated data (`Spec/Data/`) stays as it is compiled.
+      -- Modules under `Spec.Data` stay as they are compiled.
       if ps.any (·.isPrefixOf m) && !(`Spec.Data).isPrefixOf m && copyable env c then
         cands := cands.insert c
   -- Callee-first: a depth-first walk over the references among the candidates.
@@ -254,6 +254,6 @@ elab_rules : command
   | `(fast_copy_modules_complete $ps*) => liftTermElabM <| withOptions (Elab.async.set · false) do
     copyModules (ps.map (·.getId)) #[] true
 
-end LeanVM.Fast
+end Fast
 
 end

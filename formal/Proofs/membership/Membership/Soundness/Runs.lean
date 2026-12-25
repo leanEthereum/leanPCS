@@ -18,10 +18,10 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 
 /-! ## Keccak-256 runs -/

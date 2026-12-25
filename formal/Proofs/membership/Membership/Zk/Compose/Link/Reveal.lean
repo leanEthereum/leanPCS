@@ -23,7 +23,7 @@ open scoped ENNReal
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 
 /-- Three values as the prover's list. -/
 def revealedList (r : E × E × E) : List E := [r.1, r.2.1, r.2.2]

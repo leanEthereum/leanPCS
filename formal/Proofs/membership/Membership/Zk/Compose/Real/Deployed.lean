@@ -34,10 +34,10 @@ With `deployedGameF` the deployed game reporting them:
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 open Membership.Zk.W (wHides)
 open scoped ENNReal
 
@@ -58,7 +58,7 @@ def openBad {shape : LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shap
   let folds ← verifyFoldsH H π shape committed.commitment (committed.claimAt point) proof
   return !wHides dataPoint || match folds with
     | none => true
-    | some folds => !((folds.take Whir.initialFold).all fun x ↦ !inK x)
+    | some folds => !((folds.take Spec.Whir.initialFold).all fun x ↦ !inK x)
 
 /-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
 claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/

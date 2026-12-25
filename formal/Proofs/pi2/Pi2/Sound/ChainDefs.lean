@@ -27,7 +27,7 @@ program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`,
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup instanceAt)
 
@@ -150,7 +150,7 @@ commitment `H` gives, and a choice of words among the candidates under the named
 in round `j`'s bad set. -/
 def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
   m.getLast? = some LeanPcs.keccakTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
-    ∃ c1, c1Of d program (LeanVM.RpmVcv.lookupEval (digests H)) = some c1 ∧
+    ∃ c1, c1Of d program (LeanPcs.RpmVcv.lookupEval (digests H)) = some c1 ∧
     ∃ P, labelInput fold lab = some P ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws ((chainSpec fold).choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
       roundBad fold badSets (instOf d c1) (statementWords P) (streamOf (prev.map Prod.fst ++ [m.dropLast]))

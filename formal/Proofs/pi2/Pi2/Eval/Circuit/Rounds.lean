@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.Rounds` that `pi2-witness-check` evaluates, with
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- `ρ_l`. -/
 def rho (l : Nat) : Nat := keccakRho.getD l 0

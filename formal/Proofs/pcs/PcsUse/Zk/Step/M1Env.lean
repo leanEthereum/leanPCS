@@ -1,14 +1,13 @@
 module
 
 public import PcsUse.Zk.Step.M1Defs
-public import LeanVM.Pcs.Zk.Step.M1Env
+public import LeanPcs.Zk.Step.M1Env
 
 /-!
 # What the environment over `quietBase` writes in the log
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Env.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M1Env` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The facts on the environment of the game's moves that the bound on `M1` reads, each on the
 support of one move.
@@ -34,9 +33,9 @@ variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal

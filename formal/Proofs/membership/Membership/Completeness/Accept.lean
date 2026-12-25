@@ -24,7 +24,8 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open LeanPcs hiding elementBytes elementOfBytes verifyWith
+open Spec.Field LeanPcs.Semantics Spec Spec.Membership
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 

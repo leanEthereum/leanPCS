@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Accepts` that `pi2-witness-check` evaluates, wit
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- The compiler's trace of the deployed run. -/
 def runTrace (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) : Trace :=

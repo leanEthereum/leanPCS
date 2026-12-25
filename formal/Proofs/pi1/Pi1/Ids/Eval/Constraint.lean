@@ -20,7 +20,7 @@ is `Σ_i γ^i M_i(t) W_i(t)` (**`constraintRelationE_read`**).
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-- The constraints' sum from the power `γ^k` on. -/
 noncomputable def cSum (gamma t : E) (k : ℕ) (L : List (Polynomial E × Polynomial E)) : E :=

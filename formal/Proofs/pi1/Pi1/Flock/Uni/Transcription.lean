@@ -28,7 +28,7 @@ The skip's lemmas hold for any `k ≤ 6`.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters Finset Polynomial
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset Polynomial
 
 /-! ## The constants -/
 

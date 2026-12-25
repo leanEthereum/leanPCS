@@ -16,7 +16,7 @@ SHAKE256-320 over the permutation `g` (in `Id`) is the kit's sponge over the blo
 
 namespace Pi1.Complete.Bad
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Sound.Rate
 
 /-- **The blocks SHAKE256-320 absorbs** for `x`: its padding with the suffix byte. -/
@@ -55,7 +55,7 @@ theorem shake_eq (g : KeccakState → KeccakState) (x : Spec.Bytes) :
     Id.run (shake256_320With (fun z ↦ (pure (g z) : Id KeccakState)) x) =
       pcsKit.digest.symm (spongeEnd g pcsKit.iv (shakeBlocks x)).1.1 := by
   rw [← pcsHashWith_shake, pcsHashWith_eq_kit]
-  unfold LeanVM.RpmVcv.SpongeKit.hashWith Common.spongeWith
+  unfold LeanPcs.RpmVcv.SpongeKit.hashWith Common.spongeWith
   show pcsKit.digest.symm (Id.run (Common.absorbAll _ pcsKit.iv (shakeBlocks x))).1.1 = _
   rw [absorbAll_id]
 
@@ -64,7 +64,7 @@ theorem hashWith_log (g : KeccakState → KeccakState) (m : Spec.Bytes) (L : Lis
     (pcsKit.hashWith (logPerm g) m).run L =
       (pcsKit.digest.symm (spongeEnd g pcsKit.iv (pcsKit.pad.pad m)).1.1,
         (spongeInputs g pcsKit.iv (pcsKit.pad.pad m)).reverse ++ L) := by
-  unfold LeanVM.RpmVcv.SpongeKit.hashWith Common.spongeWith
+  unfold LeanPcs.RpmVcv.SpongeKit.hashWith Common.spongeWith
   rw [StateT.run_map, StateT.run_map, absorbAll_log]
   rfl
 

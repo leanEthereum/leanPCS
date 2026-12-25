@@ -20,7 +20,7 @@ read of the stream is a node at its byte offset, every challenge a node of the K
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- **A recorded value** (`record::Node`); operands are indices of earlier nodes. -/
 inductive Node where

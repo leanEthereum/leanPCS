@@ -1,30 +1,29 @@
 module
 
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
+public import LeanPcs.Zk.Stop.Defs
 public import PcsUse.Zk.Step.MerkleWalk
-public import LeanVM.Protocol.Compile.SpecRules.Grind
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Pcs.Zk.Stop.Program
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanPcs.Zk.Stop.Program
 public import PcsUse.Zk.Step.LazyOracle
-public import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Complete.Coupling
-public import LeanVM.Pcs.Complete.Moves
-public import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Pcs.Zk.Step.LazyWalk
+public import LeanPcs.OpenPruned
+public import LeanPcs.Complete.Coupling
+public import LeanPcs.Complete.Moves
+public import LeanPcs.ToMathlib.List
+public import LeanPcs.Protocol.KeccakHash
+public import LeanPcs.Zk.Step.LazyWalk
 public import PcsUse.Zk.Calls
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Shapes
-public import Common.RandomPermutationEager
-public import LeanVM.Pcs.Zk.Stop.Real
+public import LeanPcs.Zk.Shapes
+public import LeanPcs.Common.RandomPermutationEager
+public import LeanPcs.Zk.Stop.Real
 
 /-!
 # The real world with the stopped opening
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/Real.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Stop.Real` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The honest prover of the layout, with the opening stopped at the first fold challenge of level
 `0` in `K` (`zkProveStopH`), gives the proof the honest prover gives, for every tree hash and
@@ -50,9 +49,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -144,7 +143,7 @@ theorem stopCases_grind (fuel : ℕ) {A B : Type} [Inhabited B] {bits : ℕ} {k 
   intro s n S sp cs
   show StopDich _ _ _
   simp only [stopInK, runFromH_grind_eq]
-  rcases hn : LeanVM.Prover.findNonceBelow π bits sp fuel with _ | nonce
+  rcases hn : LeanPcs.WhirProver.findNonceBelow π bits sp fuel with _ | nonce
   · exact Or.inl rfl
   · simp only [afterGrind_map_stopScript]
     refine StopDich.prepend _ (ih s n (Script.afterGrind S) (absorbNonce π sp nonce).2 cs)
@@ -301,7 +300,7 @@ theorem zkProveH_eq_stop {n logInvRate : ℕ} (hvalid : ZkLayout.Valid n logInvR
     have hT := tracks_verifyWhir (p := fun _ ↦ True) (fun _ ↦ trivial) first rest hfold (n + 2)
       (ZkLayout.point p).toList (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue
     rcases runFromH_stop_cases H π fuel (verifyWhir (first :: rest) (n + 2) (ZkLayout.point p).toList
-      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1 Whir.initialFold
+      (committed.claimAt (ZkLayout.point p)).value oodPoint committed.commitment.oodValue) 1 Spec.Whir.initialFold
       (some (proveWhir (first :: rest) (n + 2) committed.words.toArray (ZkLayout.point p).toList oodPoint))
       ⟨seed, [], none⟩ [(committed.tree, Shape.lanes ⟨n + 2, logInvRate⟩)] with
       h | ⟨front, hf, hp, hb⟩

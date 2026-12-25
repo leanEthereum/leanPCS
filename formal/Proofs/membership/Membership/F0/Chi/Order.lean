@@ -15,7 +15,7 @@ unless it is an anchor.
 
 namespace Membership.F0.ChiClosed
 
-open Spec.Membership ChiBridge ChiWiring ChiWords LeanVM.Parameters ChiFold
+open Spec.Membership ChiBridge ChiWiring ChiWords Spec.Field ChiFold
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

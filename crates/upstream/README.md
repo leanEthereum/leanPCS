@@ -43,7 +43,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   to the guest (`src/guest.rs`) and `keccak_gkr` (its bench `hash_batch` and the dev-dependencies only it used
   removed). The shared crates stay 10a632c8's with the changes below, and gain what the aggregation reads:
   - `verifier` is 6a633f64's (10a632c8's execution-proof verifier, removed below on 2026-12-21, back, and the WHIR
-    ladder of leanPCS's shape, below), its path to `formal/` this directory's;
+    ladder of leanPCS's shape, below), its path to `formal/` the repository's;
   - `lean_pcs_verifier`: 6a633f64's statement (`src/statement.rs`: `h40`, `statement`, `STATEMENT_BYTES`), the replay
     of an opening (`replay`, `Replay`, `RecordedTree`, `ShakePath`) and `OOD_TAG`; `element_bytes` and
     `element_of_bytes` stay public (`pcs_claim`);
@@ -97,10 +97,9 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   - `fiat_shamir_prover`: the re-export `SECURITY_BITS`;
   - `primitives`: `F192::pow` (its test now checks products against the verifier's);
   - `allocator`: the feature `library` (for a host program's `dlopen`).
-- `formal/`: the three Lean files of leanVM's `formal/` that tests read (`Spec/Prover/Run.lean`,
-  `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`), copied unchanged but for leanPCS's tables
-  below; the three paths to them (`fiat_shamir_prover`'s `src/lib.rs`, `lean_pcs_verifier`'s and `verifier`'s
-  `tests/whir_table/main.rs`) point here.
+- The tests that read Lean files (`fiat_shamir_prover`'s `src/lib.rs`: `Spec/Prover/Run.lean`; `lean_pcs_verifier`'s
+  and `verifier`'s `tests/whir_table/main.rs`: `Spec/Schemes/LeanPcsVerifier.lean`, `Spec/Verifier/Parameters.lean`)
+  read the repository's `formal/`, whose leanPCS Lean is derived from leanVM's.
 - **leanPCS's WHIR shape** (2026-12-20): after level 0 the domain shrinks by 4 bits instead of 3 (level 1 at rate
   1/8 instead of 1/16), and every later level folds 5 variables instead of 4; level 0 is leanVM's (64 lanes, rate
   1/2). `verifier`'s `whir.rs` gains `Ladder` and `WhirConfig::with_ladder` (`WhirConfig::new` is `with_ladder` on
@@ -108,7 +107,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the
   search's output at that shape, as are `Spec/Schemes/LeanPcsVerifier.lean`'s `queryTable` and `foldGrindingTable`,
   and its `ladder` reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by
-  `whir_table`; the file is `formal/Proofs/lean_vm`'s, whose proofs state this shape);
+  `whir_table`; the proofs of `formal/Proofs/leanpcs` state this shape);
   `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
   membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
   to verify the openings in leanVM.

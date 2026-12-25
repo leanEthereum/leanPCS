@@ -5,7 +5,7 @@ public import Membership.Claims.Tau
 public import Membership.Claims.Mle
 public import Base.QuotientSecurity.Concrete
 public import Base.QuotientSecurity.Tables
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Base.Ntt.Basis
 import Base.Facts
 
@@ -30,7 +30,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open LeanVM.Parameters Spec.Membership QuotientSecurity
+open Spec.Field Spec.Membership QuotientSecurity
 open Membership.F0 (R' rowE)
 open Base.Ntt (cB)
 open Membership.F1 (Wiring pinCount)

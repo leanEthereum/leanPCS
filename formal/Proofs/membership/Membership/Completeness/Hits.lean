@@ -26,10 +26,11 @@ open PcsUse.Honest
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs hiding verifyWith
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun stateOf chalOf)

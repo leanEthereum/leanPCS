@@ -24,8 +24,8 @@ block of its path's end: the digest part and the rest (`RateAns`).
 
 namespace Pi1.Sound.Rate
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog)
 
 /-- **A rate answer**: the rate block of a path's end, its digest part of 40 bytes and the 96 more bytes. -/

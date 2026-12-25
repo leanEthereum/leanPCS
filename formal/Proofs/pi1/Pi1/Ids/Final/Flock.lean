@@ -17,7 +17,7 @@ Flock rounds) is completed (`doneFits_fdD`), and its zero, the structured termin
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 theorem doneFits_append_split : ∀ (a b : List RoundSpec) (d : Done), DoneFits (a ++ b) d →
     ∃ d1 d2, d = d1 ++ d2 ∧ DoneFits a d1 ∧ DoneFits b d2

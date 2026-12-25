@@ -14,7 +14,7 @@ The definitions of `Pi2.Piop.Pushes` that `pi2-witness-check` evaluates, without
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 variable (c : Circuit)
 

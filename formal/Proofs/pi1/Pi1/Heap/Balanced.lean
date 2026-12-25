@@ -21,7 +21,7 @@ sides' tuple counts, a function of the instance alone (`length_executed`, `lengt
 
 namespace Pi1.Heap
 
-open LeanVM.Parameters Lv42.Protocol Finset OracleComp
+open Spec.Field Lv42.Protocol Finset OracleComp
 open scoped ENNReal
 
 variable (I : M3Instance)
@@ -37,7 +37,7 @@ theorem length_executed (j : Fin I.ntab) : (I.executed j).length = I.rows j := b
   rw [M3Instance.executed_eq, List.length_map, List.length_finRange]
 
 /-- Every stack has `busCount` tuples on each side. -/
-theorem length_tuples (q : LeanVM.Protocol.Column I.μ) (s : Side) :
+theorem length_tuples (q : LeanPcs.Protocol.Column I.μ) (s : Side) :
     (I.tuples q s).length = busCount I s := by
   simp only [M3Instance.tuples, M3Instance.flushTuples, M3Instance.boundaryTuples,
     List.length_append, List.length_flatMap, List.length_map, length_executed, List.length_finRange, busCount,
@@ -47,12 +47,12 @@ variable {I}
 
 /-- **A heap layout realizes the bus of the stack `q`**: its push tuples are a permutation of the
 instance's push tuples, its pull tuples of the instance's pull tuples. -/
-structure Realizes (q : LeanVM.Protocol.Column I.μ) (D : HeapData) : Prop where
+structure Realizes (q : LeanPcs.Protocol.Column I.μ) (D : HeapData) : Prop where
   push : D.pushes.Perm (I.tuples q .push)
   pull : D.pulls.Perm (I.tuples q .pull)
 
 /-- Where the layout realizes the bus, `Balanced` is the heap's own balance. -/
-theorem Realizes.balanced_iff {q : LeanVM.Protocol.Column I.μ} {D : HeapData}
+theorem Realizes.balanced_iff {q : LeanPcs.Protocol.Column I.μ} {D : HeapData}
     (h : Realizes q D) : I.Balanced q ↔ D.pushes.Perm D.pulls :=
   ⟨fun hb ↦ h.push.trans (hb.trans h.pull.symm), fun hp ↦ h.push.symm.trans (hp.trans h.pull)⟩
 

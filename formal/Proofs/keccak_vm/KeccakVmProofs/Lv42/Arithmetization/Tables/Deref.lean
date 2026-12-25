@@ -77,7 +77,7 @@ from the semantic premise through `deref_refines_iff`: the tuple `main` emits de
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

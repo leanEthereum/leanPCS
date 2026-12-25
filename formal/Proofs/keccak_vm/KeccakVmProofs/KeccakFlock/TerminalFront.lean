@@ -20,7 +20,7 @@ The facts that connect the two transcriptions' inputs to `structuredCore_eq`'s t
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
+open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-! ## Eq tables -/
 

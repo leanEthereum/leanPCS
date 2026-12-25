@@ -13,14 +13,14 @@ claim's lines.
 `viewVanishes_tCells`: the view of level `0` of a table with `T`'s cells vanishes when the claim's
 value is zero, the lanes weighed by `eq(α, ·)` sum to zero cell by cell, the opened rows are zero,
 and the table is zero on the lines `1 … 5` of the claim's point and `0 … 5` of the out-of-domain
-point (vendored `viewVanishes_of_lines`).
+point (`LeanPcs.Zk`'s `viewVanishes_of_lines`).
 -/
 
 @[expose] public section
 
 namespace Membership.Zk.T
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 
 variable {d : ℕ}

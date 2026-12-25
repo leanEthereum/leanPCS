@@ -22,7 +22,7 @@ declared, and π2's part does not hold; π2's soundness bounds it by `pi2Bound`.
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Field LeanPcs.Semantics
 open Security.Recursion
 
 /-! ## The frame check: what it reads, then its verdict -/

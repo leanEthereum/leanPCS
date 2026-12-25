@@ -1,7 +1,7 @@
 module
 
 public import Pi1.Graph.Sim
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -17,7 +17,7 @@ and ones dropped, `x + x = 0` (`ScalarSpec`), and simulates the verifier's (`sim
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
 
 variable {env : Env}
 

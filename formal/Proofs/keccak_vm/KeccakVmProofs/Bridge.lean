@@ -23,8 +23,8 @@ computable search. This module converts one into the other and proves that they 
 
 namespace KeccakVmProofs
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Semantics (KeccakState)
+open Spec.Field
+open LeanPcs.Semantics (KeccakState)
 
 /-! ## Conversions -/
 

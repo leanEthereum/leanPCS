@@ -22,9 +22,9 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 
 /-! ## Off the bad answers -/
@@ -87,7 +87,7 @@ theorem mem_candsOf {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [Le
     (oodValue : E) {W : Vector K (2 ^ shape.n)} (hW : LeanPcs.pcsExtractor shape ⟨r, oodValue⟩ log = some W) :
     W ∈ candsOf shape (LeanPcs.pcsEvaluations (T.take j)) r := by
   obtain ⟨q, hq, rfl⟩ := PcsUse.pcsExtractor_mem_candidates hW
-  have hw : LeanVM.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
+  have hw : LeanPcs.RpmVcv.lookupEval (LeanPcs.commitEvals log) = answersOf (T.take tc) := by
     unfold LeanPcs.commitEvals
     rw [hlog]
     rfl

@@ -28,7 +28,7 @@ honest stacks, at every `t`.
 
 namespace Pi1.Complete.Core
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-! ## The honest values and relations -/
 

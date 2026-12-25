@@ -25,7 +25,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover
 
 variable [ZkLayout] (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
@@ -47,7 +47,7 @@ theorem zkProveStopH_eq_proveH [ZkLayoutFacts] {n logInvRate : Nat} (hv : ZkLayo
     (hproof : proveH (M := Id) H π c (ZkLayout.point p) fuel = some proof) {folds : List E}
     (hfolds : verifyFoldsH (M := Id) H π ⟨n + 2, logInvRate⟩ c.commitment (c.claimAt (ZkLayout.point p)) proof =
       some folds)
-    (hk : (folds.take Whir.initialFold).all (fun x ↦ !inK x) = true) :
+    (hk : (folds.take Spec.Whir.initialFold).all (fun x ↦ !inK x) = true) :
     zkProveStopH (M := Id) H π c p fuel = some proof := by
   rw [← zkProveH_eq_stop H π hv c p fuel]
   simp only [maskedProveH, hp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]

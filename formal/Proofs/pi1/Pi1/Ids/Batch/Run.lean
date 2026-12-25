@@ -20,7 +20,7 @@ plain round of two, the challenges narrow) leaves the point and the last claim t
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code
+open Spec.Field Pi1.Rounds Pi1.Sound.Code
 
 /-- Horner's rule from the top is the fold from the right. -/
 theorem polyEvalE_eq (c : List E) (p : E) : polyEvalE c p = KeccakVmProofs.UniStatement.polyEval c p := by

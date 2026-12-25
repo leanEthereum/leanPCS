@@ -25,7 +25,7 @@ two calls of `π` at the digest of `s`'s answer and the revealed values (`verify
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (EdgesLe FreshAt LSpec LazyCommitted RomCache RomSim Sized blockInput callCost chain
     forwardLookup_cons_of_ne forwardLookup_cons_self lazyImpl length_of_mem_support_draws natCast_div_two_pow oodCoord

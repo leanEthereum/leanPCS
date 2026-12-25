@@ -18,7 +18,7 @@ import Base.Facts
 
 namespace Pi1.Complete.Core.Batch.Good
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
 /-! ## One block written -/
 

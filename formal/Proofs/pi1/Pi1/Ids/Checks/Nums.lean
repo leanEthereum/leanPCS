@@ -24,7 +24,7 @@ benchmark's (`23`).
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- **The code link's rounds are π1-rec4's.** -/
 theorem rounds_rec4 (S : Shape) (np : ℕ) (h6 : S.heights.length = 6) (hb : batchVars S = 2 * np + 1) :

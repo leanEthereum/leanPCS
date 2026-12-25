@@ -12,7 +12,7 @@
 
 module
 
-public import LeanVM.Protocol.ToCompPoly.Multilinear
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
 
 /-!
 # Aligned stacking
@@ -55,7 +55,7 @@ little-endian. The proofs are new.
 -/
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
 open CompPoly CMlPolynomialEval
 

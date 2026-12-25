@@ -33,8 +33,8 @@ leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
 
 namespace KeccakVm
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Semantics
+open Spec.Field
+open LeanPcs.Semantics
 open Lv42.Parameters (minLogMem maxLogMem maxLogBytecode)
 
 /-! ## Opcodes and instructions -/

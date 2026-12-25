@@ -18,7 +18,7 @@ not depend on the block's size, which the Keccak-f block's terminal (`KeccakVmPr
 
 namespace KeccakVmProofs.UniStatement.Flock
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- `PACKING`: 64 bits a `q_flock` word. -/
 def packing : ℕ := 6

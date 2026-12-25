@@ -7,8 +7,7 @@ import PcsUse.Zk.Step.RunIdealPlant
 /-!
 # The run against the ideal opening: the batching challenge
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealSample.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+Generalizes `LeanPcs.Zk.Step.RunIdealSample` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
 
 The step S3 of `run_le_ideal` (`sample_step_proved`): the script's first `sample`, at the start of
 an opening from a seed that the simulator holds, is one call of `π` at the duplex input of the
@@ -34,10 +33,10 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -58,7 +57,7 @@ theorem sample_run (choice : EnvChoice) (g : GameState choice.n)
         { g with driver := sampledDriver g.driver (challengeOf state) state }) :
           GMove.Answer (GMove.iop (n := choice.n) .sample) × GameState choice.n)) <$>
         lazyOps.perm (duplexInput ⟨seed, [], none⟩) := by
-  obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Whir.initialFold
+  obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Spec.Whir.initialFold
       (LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
         (ZkLayout.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>

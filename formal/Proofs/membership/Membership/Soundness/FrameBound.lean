@@ -15,7 +15,7 @@ openings', computed by the block; `always_experimentC`): `PcsUse.statementCollis
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Security.Membership (proofCalls)

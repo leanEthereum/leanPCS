@@ -16,7 +16,7 @@ public import Pi1.Complete.Bad.Bind.Bound
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec LeanPcs.Semantics Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse.Honest (fwdF)
 
 /-- `startAt`'s value: the two commitments made at `g` and the seed. -/

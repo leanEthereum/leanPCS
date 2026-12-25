@@ -25,7 +25,7 @@ its `V` cell. A cell is **good** (`Good`) when the term owning its edge, if any,
 
 namespace Membership.F0.PaddedDeployed
 
-open Spec.Membership ChiClosed ChiWiring PaddedCircuit LeanVM.Parameters Finset Membership.F1 Base.Ntt
+open Spec.Membership ChiClosed ChiWiring PaddedCircuit Spec.Field Finset Membership.F1 Base.Ntt
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
 

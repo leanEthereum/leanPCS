@@ -1,7 +1,7 @@
 module
 
 public import Spec.Pi2.Layout
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Pi2.Eval.Circuit.Sem
 
 /-!
@@ -20,7 +20,7 @@ lives; what the ports' pushes equal (the public side) is the PIOP's.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 namespace Lay
 

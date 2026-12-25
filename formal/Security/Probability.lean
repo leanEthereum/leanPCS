@@ -18,7 +18,7 @@ computation makes on every path.
 
 namespace Rpm
 
-open LeanVM.Semantics (KeccakState)
+open LeanPcs.Semantics (KeccakState)
 
 /-! ## Computations that ask queries -/
 

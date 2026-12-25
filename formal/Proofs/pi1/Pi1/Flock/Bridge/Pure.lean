@@ -17,7 +17,7 @@ compute are `pure` of the pure transcriptions `KeccakVmProofs` reasons about (`K
 
 namespace Pi1.Flock
 
-open Spec Spec.Pi1 LeanVM.Parameters Finset
+open Spec Spec.Pi1 Spec.Field Finset
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 

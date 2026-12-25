@@ -17,7 +17,7 @@ transcribed.
 
 namespace Spec.Pi2.Compile
 
-open LeanVM.Parameters Spec.Pi2.Layout
+open Spec.Field Spec.Pi2.Layout
 
 /-- `u32::MAX`: no value (`NONE`), a free value's producer (`FREE`), an output bit not made (`UNMADE`). -/
 def noneV : Nat := 4294967295

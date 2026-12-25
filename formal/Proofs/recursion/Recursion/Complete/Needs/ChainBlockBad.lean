@@ -22,14 +22,14 @@ honest tree has that root (`wAt`, unique off SHAKE256-320 collisions: `wAt_eq`).
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open PcsUse.Chain (stateOf chalOf prevOf stateBad card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
 
@@ -68,7 +68,7 @@ def tBB : BadSet := fun H m e ↦
   ∃ p q r c1, prevOf H (m.take 32) = some p ∧ prevOf H (p.1.take 32) = some q ∧ RootOfMsg q.1 r ∧
     c1At d program H = some c1 ∧
     chalOf e ∈ tBadBlock (Security.Recursion.circuitAt d c1)
-      (wAt (Security.Recursion.circuitAt d c1) (LeanVM.RpmVcv.lookupEval H) r) (chalOfState (p.1.take 32))
+      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.RpmVcv.lookupEval H) r) (chalOfState (p.1.take 32))
 
 /-- **A degenerate `x` at the block fold**: at the `α`, `γ`, `t` and the witness of the chain's answers before it. -/
 def xBB : BadSet := fun H m e ↦
@@ -76,7 +76,7 @@ def xBB : BadSet := fun H m e ↦
     prevOf H (q.1.take 32) = some s ∧
     RootOfMsg s.1 r ∧ c1At d program H = some c1 ∧
     chalOf e ∈ xBadBlock (Security.Recursion.circuitAt d c1)
-      (wAt (Security.Recursion.circuitAt d c1) (LeanVM.RpmVcv.lookupEval H) r) (chalOfState (q.1.take 32))
+      (wAt (Security.Recursion.circuitAt d c1) (LeanPcs.RpmVcv.lookupEval H) r) (chalOfState (q.1.take 32))
       (chalOfState (p.1.take 32)) (chalOfState (m.take 32))
 
 /-- **The honest chain's bad answers at the block fold.** -/
@@ -99,7 +99,7 @@ theorem card_tBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (tBB d program
     exact Nat.zero_le _
   set c := Security.Recursion.circuitAt d c1
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ tBadBlock c
-    (wAt c (LeanVM.RpmVcv.lookupEval H) (LeanPcs.digestOfBytes (chunk40 152 q.1))) (chalOfState (p.1.take 32)))
+    (wAt c (LeanPcs.RpmVcv.lookupEval H) (LeanPcs.digestOfBytes (chunk40 152 q.1))) (chalOfState (p.1.take 32)))
     fun e he ↦ ?_).trans ((card_chal_mem_le _).trans (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_tBadBlock _ _ _)))
   obtain ⟨p', q', r', c', hp', hq', hr', hc', hb⟩ := (Finset.mem_filter.mp he).2
   rw [hp] at hp'; obtain rfl := Option.some.inj hp'
@@ -127,7 +127,7 @@ theorem card_xBB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (xBB d program
     exact Nat.zero_le _
   set c := Security.Recursion.circuitAt d c1
   refine (Finset.card_le_card (t := Finset.univ.filter fun e ↦ chalOf e ∈ xBadBlock c
-    (wAt c (LeanVM.RpmVcv.lookupEval H) (LeanPcs.digestOfBytes (chunk40 152 s.1))) (chalOfState (q.1.take 32))
+    (wAt c (LeanPcs.RpmVcv.lookupEval H) (LeanPcs.digestOfBytes (chunk40 152 s.1))) (chalOfState (q.1.take 32))
       (chalOfState (p.1.take 32)) (chalOfState (m.take 32)))
     fun e he ↦ ?_).trans ((card_chal_mem_le _).trans
       (Nat.mul_le_mul_right _ (Pi2.Complete.Alg.card_xBadBlock _ _ _ _ _)))

@@ -10,13 +10,13 @@ public import Spec.Prover.Whir
 This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
 a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are deterministic.
 
-* **The commitment** is the tree of SHAKE256-320 over leanVM's level-`0` word of the words
+* **The commitment** is the tree of SHAKE256-320 over the level-`0` word of the words
   (`stackWordFast`), every lane committed, with the value of the words' multilinear extension at
   the out-of-domain point of the root.
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
-  steps: leanVM's honest prover of the WHIR levels (`LeanVM.Prover.levelsA`) with a grind before
+  steps: the honest prover of the WHIR levels (`LeanPcs.WhirProver.levelsA`) with a grind before
   each fold challenge, from the weight table of the two batched claims. Its only search is the
-  proof-of-work nonce search of each grind, bounded by `LeanVM.Prover.grindTries`.
+  proof-of-work nonce search of each grind, bounded by `LeanPcs.WhirProver.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
   whose other words are the prover's coins, and the opening of a claim on the data, with the
   cases in which the prover commits again or gives no opening.
@@ -26,8 +26,8 @@ a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are det
 
 namespace LeanPcs.Prover
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Prover
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.WhirProver
 
 /-! ## The levels -/
 
@@ -55,7 +55,7 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
     match rest with
     | [] => do
       Script.sendList p.toList
-      Script.grindBits Whir.queryGrindingBits
+      Script.grindBits Spec.Whir.queryGrindingBits
       let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       (foldRoundsA mu w p).bind fun _ ↦ .ret ()
@@ -64,7 +64,7 @@ def levelsA : Nat → List Level → Array E → Array E → Script Unit
       let z ← Script.sampleN mu
       let e := eqTable z
       Script.sendE (dotA p e)
-      Script.grindBits Whir.queryGrindingBits
+      Script.grindBits Spec.Whir.queryGrindingBits
       let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
@@ -133,9 +133,9 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
   pure ⟨height, word, levels.toArray⟩
 
 /-- **The prover's program `S` against the verifier's program `P`**, as the stock
-`LeanVM.Prover.runFrom`, in the tree of SHAKE256-320: the same moves. A `commit` builds the tree
+`LeanPcs.WhirProver.runFrom`, in the tree of SHAKE256-320: the same moves. A `commit` builds the tree
 and sends its root as its two scalars (`rootScalars`). It is none if a grind finds no nonce below
-`LeanVM.Prover.grindTries`. -/
+`LeanPcs.WhirProver.grindTries`. -/
 def runFrom {A B : Type} :
     VerifierProgram A → Option (Script B) → Sponge → List (Tree × Nat) → M (Option Bytes)
   | .ret _, _, _, _ => pure (some [])
@@ -181,7 +181,7 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
     PcsClaim shape.n :=
   ⟨point, multilinearEval (committed.words.toList.map ofK) point.toList⟩
 
-/-- **The honest commitment** over `π` to the words. It builds the tree of leanVM's level-`0` word
+/-- **The honest commitment** over `π` to the words. It builds the tree of the level-`0` word
 of the words (`stackWordFast`), and the commitment is its root with the value of the words'
 multilinear extension `f` at the point that `n` and the root fix (`oodPointWith`). It is none if
 the shape has no levels. -/
@@ -194,10 +194,10 @@ def commit (shape : Shape) (words : Vector K (2 ^ shape.n)) : M (Option (Committ
   return some ⟨words, ⟨tree.root, oodValue⟩, tree⟩
 
 /-- **The honest opening** over `π` of the claim at `point` (`Committed.claimAt`), with at most
-`LeanVM.Prover.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
+`LeanPcs.WhirProver.grindTries` nonce candidates per grind. It runs the prover's program (`proveWhir`)
 beside the verifier's program (`verifyWhir`), from `claimSeedWith`, the tree of level `0` as
 commitment `0`. It is none if the shape has no levels or if a grind finds no nonce below
-`LeanVM.Prover.grindTries`. -/
+`LeanPcs.WhirProver.grindTries`. -/
 def prove {shape : Shape} (committed : Committed shape) (point : Vector E shape.n) :
     M (Option Proof) := do
   let some levels := ladder shape.n shape.logInvRate | pure none
@@ -239,7 +239,7 @@ def Zk.prove {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩
   let some proof ← LeanPcs.Prover.prove π committed point | pure none
   let some folds ← verifyFoldsWith π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Run
 

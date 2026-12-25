@@ -24,7 +24,7 @@ distinct, the setup's two. A column listed once with its variables (**`ColIn`**)
 
 namespace Pi1.Complete.Glue.Placed
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
 
 /-- **A column listed in its commitment's column list with its variables.** -/
 def ColIn (X : Shape) (col : Column) : Prop := ∃ ev, (col, colV X col, ev) ∈ columnsOf X col.commitment

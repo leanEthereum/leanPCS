@@ -5,7 +5,7 @@
 module
 
 public import Pi1.Rounds.Narrow
-public import LeanVM.Parameters.Generator
+public import LeanPcs.Generator
 public import Pi1.Flock.Core.Fields
 
 @[expose] public section
@@ -59,7 +59,7 @@ Choices:
 
 namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
+open Spec.Field OracleComp Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## `GF(4)` -/
@@ -574,7 +574,7 @@ theorem epow_eq_pow (x : E) (n : ℕ) : epow x n = x ^ n := by
   rw [epow, epowAux_eq_pow _ _ _ _ Nat.lt_log2_self, one_mul]
 
 /-- `GEN = E(2)` is `x` in `K`, leanerVM's `g`. -/
-theorem gen_eq_ofK : KeccakVmProofs.UniStatement.gen = ofK LeanVM.Parameters.g := by
+theorem gen_eq_ofK : KeccakVmProofs.UniStatement.gen = ofK Spec.Field.g := by
   rw [ofK_eq_ofLimbs]
   rfl
 
@@ -584,7 +584,7 @@ def cantorG : E := epow KeccakVmProofs.UniStatement.gen ((2 ^ 64 - 1) / 3)
 theorem cantorBeta1_eq :
     cantorBeta1 = if (cantorG.limb 0).lane &&& 1 = 0 then cantorG else cantorG + 1 := rfl
 
-theorem cantorG_eq : cantorG = ofK (LeanVM.Parameters.g ^ ((2 ^ 64 - 1) / 3)) := by
+theorem cantorG_eq : cantorG = ofK (Spec.Field.g ^ ((2 ^ 64 - 1) / 3)) := by
   rw [cantorG, epow_eq_pow, gen_eq_ofK, ofK_pow]
 
 theorem cantorG_pow_three : cantorG ^ 3 = 1 := by

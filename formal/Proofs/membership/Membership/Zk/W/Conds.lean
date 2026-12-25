@@ -1,12 +1,12 @@
 module
 
 public import Membership.Zk.W.Cancel
-import LeanVM.ToMathlib.List
+import LeanPcs.ToMathlib.List
 import Membership.Zk.W.Sep
-public import LeanVM.Pcs.Zk.Step.LeafEnv
-import LeanVM.Pcs.Zk.Alg.BadConds
-import LeanVM.Pcs.Zk.Alg.Interp
-import LeanVM.Parameters.Field
+public import LeanPcs.Zk.Step.LeafEnv
+import LeanPcs.Zk.Alg.BadConds
+import LeanPcs.Zk.Alg.Interp
+import LeanPcs.Field
 
 /-!
 # `W`'s conditions outside leanPCS's bad challenges
@@ -24,7 +24,7 @@ on `2^6` cells, (N2)) and no coordinate `1` (the separating products' `eq(t_b, 0
 
 namespace Membership.Zk.W
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
 
 /-- **A data point hides the data in `W`'s layout**: two of its first six coordinates are outside
 `K`, and none of its coordinates is `1`. -/
@@ -97,7 +97,7 @@ theorem exists_two_notK_six {n : ℕ} (hn : 6 ≤ n) (p : Vector E n) (hp : wHid
   exact ⟨⟨i, by omega⟩, ⟨j, by omega⟩, fun h ↦ hij (by simpa using h), key i hi hqi,
     key j hj hqj⟩
 
-/-- A nonzero `vanishingLane` is a lane that vanishes on the points (as vendored `BadConds.lean`). -/
+/-- A nonzero `vanishingLane` is a lane that vanishes on the points (as `LeanPcs.Zk.Alg.BadConds`). -/
 theorem vanishingLane_mem' {Y : Set K} (h : vanishingLane Y ≠ 0) :
     vanishingLane Y ∈ GQ (hatW lowBits) Y := by
   by_cases hex : ∃ U ∈ GQ (hatW lowBits) Y, U ≠ 0

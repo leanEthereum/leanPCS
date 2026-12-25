@@ -22,7 +22,7 @@ Both are generic over the verifier's machine (`Channel`), each operation in the 
 
 namespace Spec.Pi1
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-! ## The skip's nodes and weights (`flock.rs`) -/
 

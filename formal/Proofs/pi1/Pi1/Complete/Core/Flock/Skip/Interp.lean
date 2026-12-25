@@ -15,7 +15,7 @@ interpolation of the values of a polynomial of degree below `16` at the nodes is
 
 namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Finset Polynomial
+open Spec.Field Spec Spec.Pi1 Finset Polynomial
 
 /-- The nodes `φ(0) … φ(15)`. -/
 def node16 (q : Fin (2 ^ 4)) : E := KeccakVmProofs.UniStatement.Flock.phi q

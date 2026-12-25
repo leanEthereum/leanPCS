@@ -2,13 +2,13 @@
 module
 
 import Pi1
-import Base.AxiomAudit
+import LeanPcs.AxiomAudit
 
 /-!
 # The axiom audit of `Pi1`
 
 Every declaration of `Pi1`'s modules depends on `propext`, `Classical.choice` and `Quot.sound` alone
-(`#audit_axioms`, `Base.AxiomAudit`). This module imports every module of the package and is a root of the
+(`#audit_axioms`, `LeanPcs.AxiomAudit`). This module imports every module of the package and is a root of the
 `Pi1` library, so `lake build Pi1` runs the audit. The end theorems README "What is proved" lists
 have their axioms pinned below as well, so that their exact set stays visible.
 -/

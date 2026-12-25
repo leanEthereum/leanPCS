@@ -1,6 +1,6 @@
 module
 
-public import LeanVM
+public import LeanPcs
 public import Base
 public import PcsUse
 public import KeccakVmProofs
@@ -9,12 +9,9 @@ public import Pi1
 public import Pi2
 public import Recursion
 public import Security.Contracts
-public import Security.CostMachine
 public import Security.EipTheorems
 public import Security.Frame
 public import Security.LeanPcs
-public import Security.LeanVmCompleteness
-public import Security.LeanVmSoundness
 public import Security.Membership
 public import Security.Pi1
 public import Security.Probability

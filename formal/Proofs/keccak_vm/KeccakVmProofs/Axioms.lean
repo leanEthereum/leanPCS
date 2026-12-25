@@ -2,13 +2,13 @@
 module
 
 import KeccakVmProofs
-import Base.AxiomAudit
+import LeanPcs.AxiomAudit
 
 /-!
 # The axiom audit of `KeccakVmProofs`
 
 Every declaration of `KeccakVmProofs`'s modules depends on `propext`, `Classical.choice` and `Quot.sound` alone
-(`#audit_axioms`, `Base.AxiomAudit`). This module imports every module of the package and is a root of the
+(`#audit_axioms`, `LeanPcs.AxiomAudit`). This module imports every module of the package and is a root of the
 `KeccakVmProofs` library, so `lake build KeccakVmProofs` runs the audit.
 -/
 

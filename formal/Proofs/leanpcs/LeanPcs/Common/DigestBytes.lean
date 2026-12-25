@@ -1,0 +1,22 @@
+module
+
+public import Spec.Keccak
+
+@[expose] public section
+
+/-!
+# A digest as 32 bytes
+
+The proofs' random oracle answers Keccak-256 as `32` bytes (`Common.DigestBytes`); the statement's
+digest is four 64-bit words (`LeanPcs.Protocol.Digest256`), whose bytes `Digest256.toBytes` lists, the
+statement's `digestBytes` as a vector.
+-/
+
+namespace Common
+
+/-- A 32-byte Keccak-256 digest. -/
+abbrev DigestBytes := Vector UInt8 32
+
+end Common
+
+end

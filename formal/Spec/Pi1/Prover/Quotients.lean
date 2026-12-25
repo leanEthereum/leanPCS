@@ -24,7 +24,7 @@ public import Spec.Pi1.Prover.Heap
 
 namespace Spec.Pi1.Prover
 
-open LeanVM.Parameters LeanVM.Semantics Spec.KeccakVm
+open Spec.Field LeanPcs.Semantics Spec.KeccakVm
 
 /-! ## Polynomials on cosets -/
 

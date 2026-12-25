@@ -18,7 +18,7 @@ honest commitment at most `2^40` (`honestCommitment_cost`).
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics
+open LeanPcs Spec.Field LeanPcs.Semantics
 open Security.Frame (recorded)
 
 /-! ## Calls -/

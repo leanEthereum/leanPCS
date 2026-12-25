@@ -19,7 +19,7 @@ With either fold's `ChainFold` (`chainFold`: `chainValues`, `chainBlock`): befor
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion

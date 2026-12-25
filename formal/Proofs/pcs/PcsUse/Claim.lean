@@ -1,8 +1,8 @@
 module
 
 public import PcsUse.Multi
-public import LeanVM.Pcs.OpenPruned
-import LeanVM.Facts.Lanes
+public import LeanPcs.OpenPruned
+import LeanPcs.Facts.Lanes
 
 /-!
 # A claim's bytes decode to the claim
@@ -19,8 +19,8 @@ bytes are extracted (`ClaimExtracted`) exactly when the claim holds of the extra
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs
 
 /-- The `k`-th lane of words' bytes, more bytes after them. -/
 theorem littleEndianLane_flatMap_wordBytes : ∀ (ws : List UInt64) (rest : Bytes) (k : ℕ)

@@ -21,7 +21,7 @@ open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
   Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Quot
 
 /-! ## Forms of degree at most two -/

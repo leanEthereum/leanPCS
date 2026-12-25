@@ -6,8 +6,8 @@ public import Pi1.Ids.Proved
 public import Pi1.Ids.Final.Batch
 public import Pi1.Sound.Statement
 public import PcsUse.Multi
-public import LeanVM.Pcs.OpenPruned
-public import LeanVM.Pcs.Sound.PcsExtractor
+public import LeanPcs.OpenPruned
+public import LeanPcs.Sound.PcsExtractor
 
 /-!
 # π1's claims, extracted, as the words of its rounds
@@ -25,7 +25,7 @@ that order, at points of their stacks' variables, on the roots and answers round
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `C2`'s commitment's shape. -/
 def c2Shape (shape : Shape) : LeanPcs.Shape := ⟨c2Vars shape, Spec.Frame.logInvRate⟩

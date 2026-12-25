@@ -16,7 +16,7 @@ the stream (`runC_runBlocks`), its result there when every block fits.
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
 
 section Chan
 

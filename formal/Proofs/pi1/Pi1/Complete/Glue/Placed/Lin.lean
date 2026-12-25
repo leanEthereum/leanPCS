@@ -18,7 +18,7 @@ the kernel).
 
 namespace Pi1.Complete.Glue.Placed
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids
 
 /-- A column index occurs in a tuple's forms. -/
 def InForms (tuple : List Form) (i : ℕ) : Prop := ∃ f ∈ tuple, ∃ mc ∈ f.terms, i ∈ mc.1

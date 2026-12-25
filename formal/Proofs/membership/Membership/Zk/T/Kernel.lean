@@ -26,7 +26,7 @@ over `K` (`Y³ = Y + 1`):
 
 namespace Membership.Zk.T
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
 open Base.Ntt (ey_cube one_add_ey_ne_zero one_add_ey_sq_ne_zero)
 
 /-! ## (C1) -/

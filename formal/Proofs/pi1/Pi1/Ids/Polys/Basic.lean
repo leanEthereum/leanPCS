@@ -18,7 +18,7 @@ the value at `t` of `mlP f n pt = Σ_{x<2^n} f(x) Π_l (pt_l if x_l else 1 + pt_
 
 namespace Pi1.Ids
 
-open Polynomial Finset LeanVM.Parameters Pi1.Rounds
+open Polynomial Finset Spec.Field Pi1.Rounds
 
 /-! ## Digits -/
 

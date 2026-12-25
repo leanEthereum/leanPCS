@@ -1,7 +1,7 @@
 module
 
 public import Membership.Zk.W.Basic
-public import LeanVM.Pcs.Zk.Alg.Sep
+public import LeanPcs.Zk.Alg.Sep
 
 /-!
 # Separation on a set of lanes: (N3′) and (N5′)
@@ -25,7 +25,7 @@ function on the cube) in the subset, `κ_b = 1` on the coordinates the support l
 
 namespace Membership.Zk.W
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg Finset
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg Finset
 
 /-! ## Pairing restricted relations -/
 

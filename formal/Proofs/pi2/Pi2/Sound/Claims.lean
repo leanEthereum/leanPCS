@@ -5,7 +5,7 @@ public import Base.Evm.Words
 public import Pi2.Sound.Algebra
 import PcsUse.Claim
 public import PcsUse.Multi
-public import LeanVM.Pcs.Sound.PcsExtractor
+public import LeanPcs.Sound.PcsExtractor
 
 /-!
 # π2's claims as leanPCS's
@@ -20,7 +20,7 @@ holds of words of its stack (`extracted_of`).
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/

@@ -26,7 +26,7 @@ unless it is a `JUMP`.
 
 namespace KeccakArith
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization KeccakVm
 open Air.Flat (Component)
 open Lv42.Flat (component)

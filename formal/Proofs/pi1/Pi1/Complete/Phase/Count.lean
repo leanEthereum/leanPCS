@@ -20,7 +20,7 @@ the prover's count of each table's values is the verifier's (`readsAgree_eq`), b
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- **The prover's values for the six tables**: `111`. -/
 theorem proverReads_sum : (Spec.KeccakVm.tables.map Pi1.Complete.Core.proverReads).sum = 111 := by decide +kernel

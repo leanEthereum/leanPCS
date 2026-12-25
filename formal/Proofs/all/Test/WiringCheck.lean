@@ -14,7 +14,7 @@ deployed index (`deployedIndex`, the membership circuit at `2^22` rows), the `b`
 the denominator's coefficients and exits `0` exactly when `wiringCheck = true`.
 -/
 
-open Spec Spec.Membership LeanVM.Parameters
+open Spec Spec.Membership Spec.Field
 
 /-- `wiringCheck`'s body on the denominator. -/
 def check (d : K × K × K) : Bool := d.1 != 0 || d.2.1 != 0 || d.2.2 != 0

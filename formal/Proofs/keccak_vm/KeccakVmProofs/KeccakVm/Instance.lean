@@ -48,8 +48,8 @@ position, and on every executed `SHA3` row `t`, output lane `l` is block `t`'s o
 
 namespace KeccakVm
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
-open LeanVM.Protocol LeanVM.Semantics Lv42.Protocol Lv42.Arithmetization CompPoly CPoly
+open Spec.Field
+open LeanPcs.Protocol LeanPcs.Semantics Lv42.Protocol Lv42.Arithmetization CompPoly CPoly
 open CMlPolynomialEval
 open Lv42.Parameters (Flock.kSkip)
 open Lv42.Protocol.LeanIsa (Sizes baseComponent baseTable sideOf minMu maxMu)

@@ -24,7 +24,7 @@ fast_copy_modules Spec holding Spec.Membership.Index.of Spec.Membership.Index.bD
 
 namespace Test.Fast
 
-open LeanVM.Parameters Spec.Membership
+open Spec.Field Spec.Membership
 
 /-- `Spec.Membership.Index.of`, its two transforms together (a task for the first). -/
 def indexOfPar (circuit : Circuit) : Index :=

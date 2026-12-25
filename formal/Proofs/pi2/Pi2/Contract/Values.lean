@@ -13,7 +13,7 @@ public import Pi2.Contract.Quotient
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-- A group's indicators summed, on `E`. -/
 def groupFraction (spec : VerifierSpec) (zt : Array E) (g : Group) : E × E :=

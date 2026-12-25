@@ -17,7 +17,7 @@ The definitions of `Pi2.Sound.Circuit.Check` that `pi2-witness-check` evaluates,
 
 namespace Pi2.Sound
 
-open LeanVM.Parameters Spec.Pi2 Pi2.Circuit
+open Spec.Field Spec.Pi2 Pi2.Circuit
 
 open Spec.Pi2.Compile (noneV Trace)
 

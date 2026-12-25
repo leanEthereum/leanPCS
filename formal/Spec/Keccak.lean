@@ -3,7 +3,7 @@ module
 /-!
 # Keccak
 
-Keccak-f[1600] as leanVM computes it, and Keccak-256 over any permutation of its state, in any
+Keccak-f[1600], and Keccak-256 over any permutation of its state, in any
 monad (`keccak256With`), the deployed one over Keccak-f[1600] (`keccak256`). Every party hashes with
 Keccak-256 over the permutation it is given, `π` in the model (`Probability.lean`). The
 permutation's state is one type throughout, `KeccakState`: `25` lanes of `64` bits, lane `x + 5y`
@@ -15,7 +15,7 @@ The hash is Keccak-256 as Ethereum computes it: rate `136` bytes, the message pa
 
 @[expose] public section
 
-namespace LeanVM
+namespace LeanPcs
 
 /-! ## Helpers
 
@@ -34,9 +34,9 @@ def bitLength (n : Nat) : Nat := if n = 0 then 0 else Nat.log2 n + 1
 `value = 0`, the height of a table with no row. -/
 def log2Ceil (value : Nat) : Nat := bitLength (value - 1)
 
-end LeanVM
+end LeanPcs
 
-namespace LeanVM.Parameters
+namespace Spec.Field
 
 def keccakRC : List UInt64 := [
   0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
@@ -54,11 +54,11 @@ def keccakRho : List Nat :=
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
 def keccakPi (i : Nat) : Nat := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 
-end LeanVM.Parameters
+end Spec.Field
 
-namespace LeanVM.Semantics
+namespace LeanPcs.Semantics
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-! ### Keccak-f[1600] -/
 
@@ -100,11 +100,11 @@ end Keccak
 
 def keccakF1600 (a : KeccakState) : KeccakState := keccakRC.foldl Keccak.round a
 
-end LeanVM.Semantics
+end LeanPcs.Semantics
 
-namespace LeanVM.Protocol
+namespace LeanPcs.Protocol
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- A Keccak-256 digest: its `32` bytes as four little-endian 64-bit words, the first four lanes of
 the last state. -/
@@ -165,4 +165,4 @@ def digestBytes (digest : Digest256) : List UInt8 := digest.toList.flatMap wordB
 
 end KeccakHash
 
-end LeanVM.Protocol
+end LeanPcs.Protocol

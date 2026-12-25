@@ -27,7 +27,7 @@ whenever the written bytes are a prefix of `S`:
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1
 
 /-! ## Bytes -/
 

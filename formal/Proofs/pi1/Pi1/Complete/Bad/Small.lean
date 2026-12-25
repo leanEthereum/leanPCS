@@ -21,7 +21,7 @@ Together: `PulledSmall` (`pulledSmall`).
 
 namespace Pi1.Complete.Bad
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
 open Pi1.Sound.Code (digitCount)
 
 /-- Each table pulls at most `28` tuples a row. -/

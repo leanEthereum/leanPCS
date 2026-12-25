@@ -25,7 +25,7 @@ nonzero, or fails. The kernel evaluates it at the deployed graphs (`Pi2.Contract
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 /-- The bytes before the stream: the resolved claim `k ‖ m ‖ key ‖ msg` (`CLAIM_BYTES`). -/
 abbrev base : Nat := claimBytesLen

@@ -14,7 +14,7 @@ Written by `crates/membership/quotient/tests/lean_data.rs` (`write_membership_le
 
 namespace Spec.Membership.Data
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- The index commitment's root. -/
 def indexRoot : Bytes :=

@@ -2,13 +2,13 @@
 module
 
 import Membership
-import Base.AxiomAudit
+import LeanPcs.AxiomAudit
 
 /-!
 # The axiom audit of `Membership`
 
 Every declaration of `Membership`'s modules depends on `propext`, `Classical.choice` and `Quot.sound` alone
-(`#audit_axioms`, `Base.AxiomAudit`). This module imports every module of the package and is a root of the
+(`#audit_axioms`, `LeanPcs.AxiomAudit`). This module imports every module of the package and is a root of the
 `Membership` library, so `lake build Membership` runs the audit. The end theorems README "What is proved" lists
 have their axioms pinned below as well, so that their exact set stays visible.
 -/

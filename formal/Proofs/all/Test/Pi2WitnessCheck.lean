@@ -34,7 +34,7 @@ def pseudoSetup (seed : UInt64) : LeanPcs.Commitment :=
   let w := ((List.range 8).foldl (fun (acc : List UInt64 × UInt64) _ ↦
     let x := xorshift acc.2; (acc.1 ++ [x], x)) ([], seed)).1
   ⟨Vector.ofFn fun (i : Fin 5) ↦ w.getD i.val 0,
-    LeanVM.Parameters.E.ofLimbs (.ofLane (w.getD 5 0)) (.ofLane (w.getD 6 0)) (.ofLane (w.getD 7 0))⟩
+    Spec.Field.E.ofLimbs (.ofLane (w.getD 5 0)) (.ofLane (w.getD 6 0)) (.ofLane (w.getD 7 0))⟩
 
 /-- **The other π1 setup commitments** `--points` evaluates `witnessCheck` at, for a deployment whose deployed one is
 `deployed`: degenerate roots and answers, the other shape's deployed commitment, and two pseudo-random ones. -/
@@ -42,10 +42,10 @@ def otherSetups (deployed : LeanPcs.Commitment) : List (String × LeanPcs.Commit
   let ones : UInt64 := 0xffffffffffffffff
   let other := if deployed.root == Spec.Pi1.Data.setupReference.root then Spec.Pi1.Data.setupBench8
     else Spec.Pi1.Data.setupReference
-  [("zero root, answer 0", ⟨Vector.replicate 5 0, LeanVM.Parameters.E.ofLimbs (.ofLane 0) (.ofLane 0) (.ofLane 0)⟩),
-    ("zero root, answer 1", ⟨Vector.replicate 5 0, LeanVM.Parameters.E.ofLimbs (.ofLane 1) (.ofLane 0) (.ofLane 0)⟩),
+  [("zero root, answer 0", ⟨Vector.replicate 5 0, Spec.Field.E.ofLimbs (.ofLane 0) (.ofLane 0) (.ofLane 0)⟩),
+    ("zero root, answer 1", ⟨Vector.replicate 5 0, Spec.Field.E.ofLimbs (.ofLane 1) (.ofLane 0) (.ofLane 0)⟩),
     ("all-ones root and answer",
-      ⟨Vector.replicate 5 ones, LeanVM.Parameters.E.ofLimbs (.ofLane ones) (.ofLane ones) (.ofLane ones)⟩),
+      ⟨Vector.replicate 5 ones, Spec.Field.E.ofLimbs (.ofLane ones) (.ofLane ones) (.ofLane ones)⟩),
     ("the other shape's deployed commitment", other),
     ("pseudo-random 1", pseudoSetup 0x9e3779b97f4a7c15),
     ("pseudo-random 2", pseudoSetup 0x2545f4914f6cdd1d)]

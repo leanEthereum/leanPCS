@@ -23,7 +23,7 @@ The recorder runs the verifier's code on nodes (`RecordM`, scalars `Nat`); the v
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics
 
 variable {env : Env}
 

@@ -3,7 +3,7 @@ module
 public import Pi2.Circuit.XSem
 public import Pi1.Graph.Basic
 public import Pi2.Circuit.Nodes
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Pi2.Eval.Circuit.Expand
 
 /-!
@@ -23,7 +23,7 @@ and only appends nodes (`Ext`), so values already made stay.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi1 Spec.Pi2.Compile
+open Spec.Field Spec.Pi1 Spec.Pi2.Compile
 
 variable (iv P S : Spec.Bytes)
 

@@ -16,7 +16,7 @@ witness spells π1's stream (`streamOf_honest`), from the given words' checks.
 
 namespace Pi2.Complete
 
-open LeanVM.Parameters Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
+open Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Lay
 
 /-- **The plan's checks**, read. -/
 structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) : Prop where

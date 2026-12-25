@@ -28,7 +28,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics
+open LeanPcs Spec.Field LeanPcs.Semantics
 open Security.Frame (recorded)
 
 /-! ## Claims and their words -/

@@ -21,7 +21,7 @@ recorded tree with the bus message's root has every call first answered in the o
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 open PcsUse.Honest (FComp FQuery evalAt fixedH fwdF evalAt_bind evalAt_fwdF evalAt_morphism_pure liftId
   liftId_pure liftId_bind)
@@ -44,7 +44,7 @@ theorem evalAt_congr {g g' : KeccakState → KeccakState} {α : Type} :
       rw [hx, ih.2]
 
 /-- **The tree at `g`** is its run as forward calls at `g`. -/
-theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
+theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word) :
     evalAt g (LeanPcs.Prover.buildTreeM fwdF height word) =
       pure (Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g x)) height word)) := by
   rw [LeanPcs.Natural.buildTreeM_natural (fun {_} x ↦ evalAt g x) (fun a ↦ evalAt_morphism_pure g a)
@@ -55,7 +55,7 @@ theorem evalAt_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word
     (fun x ↦ (pure (g x) : Id _)) height word).symm
 
 /-- **The tree at two functions agreeing on its calls** is the same tree, with the same calls. -/
-theorem buildTreeM_congr {g g' : KeccakState → KeccakState} {height : ℕ} {word : LeanVM.Protocol.Compile.Word}
+theorem buildTreeM_congr {g g' : KeccakState → KeccakState} {height : ℕ} {word : LeanPcs.Protocol.Compile.Word}
     (h : ∀ x ∈ ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) height word).run []).2,
       g' x = g x) :
     Id.run (LeanPcs.Prover.buildTreeM (M := Id) (fun x ↦ pure (g' x)) height word) =

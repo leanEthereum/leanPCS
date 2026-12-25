@@ -4,8 +4,8 @@ module
 
 public import PcsUse.Sponge
 public import PcsUse.FrameRpm
-public import LeanVM.Pcs.Zk.WithHash
-public import LeanVM.Pcs.Complete.Deterministic
+public import LeanPcs.Zk.WithHash
+public import LeanPcs.Complete.Deterministic
 
 /-!
 # Honest commitments and openings on a capacity-fresh transcript
@@ -27,8 +27,8 @@ the verifier accepts the honest opening (`verifyFoldsH_id_proveH`, from `LeanPcs
 
 namespace PcsUse
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile LeanPcs
-open LeanVM.Prover (grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
+open LeanPcs.WhirProver (grindTries)
 open Security.Frame (recorded)
 
 /-! ## Forward answers agreeing with a function -/

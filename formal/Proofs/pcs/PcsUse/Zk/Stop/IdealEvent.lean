@@ -1,19 +1,18 @@
 module
 
 public import PcsUse.Zk.Step.BadSplit
-public import LeanVM.Pcs.Zk.Alg.BadCount
-public import LeanVM.Protocol.FieldOracle
+public import LeanPcs.Zk.Alg.BadCount
+public import LeanPcs.Protocol.FieldOracle
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import Common.FieldLaws
-public import LeanVM.Pcs.Zk.Step.IdealOpening
-public import LeanVM.Pcs.Zk.Stop.IdealEvent
+public import LeanPcs.Common.FieldLaws
+public import LeanPcs.Zk.Step.IdealOpening
+public import LeanPcs.Zk.Stop.IdealEvent
 
 /-!
 # The events of the ideal opening
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/IdealEvent.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Stop.IdealEvent` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 What the bound of the run against the ideal opening is made of, for the opening that stops at the
 first fold challenge of level `0` in `K`. A history that stops has the challenges of the opening up
@@ -26,7 +25,7 @@ through the stop.
 * **The bound** (`ZkLayoutRare`, a fact on the layout): the ideal opening meets the first set with
   probability at most `goodError` (`idealOpening_not_goodStop_le`), and `LeafOpen` with
   probability at most `goodError + leafError` (`idealOpening_leafOpen_le`). In leanPCS's layout,
-  vendored `Stop/IdealEvent.lean` proves them from the bad set of `LeanVM/Pcs/Zk/Alg/Bad.lean`.
+  `LeanPcs.Zk.Stop.IdealEvent` proves them from the bad set of `LeanPcs.Zk.Alg.Bad`.
 -/
 
 @[expose] public section
@@ -40,8 +39,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec LeanPcs.ZkAlg
 open scoped ENNReal
 

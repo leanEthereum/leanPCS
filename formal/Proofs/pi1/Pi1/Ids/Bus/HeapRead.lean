@@ -29,7 +29,7 @@ each for the memory, the bytecode and the six tables, at their sizes (evaluated 
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
 open Lv42.Protocol (Side)
 
 /-! ## `C1`'s values -/

@@ -1,15 +1,14 @@
 module
 
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Step.M2Planted
-public import LeanVM.Pcs.Zk.Step.MerkleDefs
+public import LeanPcs.Zk.Step.M2Planted
+public import LeanPcs.Zk.Step.MerkleDefs
 
 /-!
 # The Merkle-lazy step: its bad events and its parts
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleDefs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.MerkleDefs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `rom_close_lazy_of`: the Merkle-lazy step `RomCloseLazy` from three parts, each a statement here.
 
@@ -28,8 +27,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

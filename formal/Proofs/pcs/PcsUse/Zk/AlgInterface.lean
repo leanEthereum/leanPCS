@@ -1,17 +1,16 @@
 module
 
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.AlgInterface
+public import LeanPcs.Zk.AlgInterface
 
 /-!
 # What the zero-knowledge proof takes from the algebra of the layout
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/AlgInterface.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.AlgInterface` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the layout,
-which `LeanVM/Pcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
+which `LeanPcs/Zk/Alg/` proves for leanPCS's own. This module states them on the
 specification's functions, for any layout, as the class `ZkLayoutFacts` that the steps' proofs
 assume.
 
@@ -36,14 +35,14 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (stackWordFast stackTableA basisTableA prodRound prodFold wire)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (stackWordFast stackTableA basisTableA prodRound prodFold wire)
 
 /-- **The algebra of a masked layout**: the facts of linear algebra over `K` and `E` on the layout
 that the proof takes, at every admitted shape. In leanPCS's own layout they are `AlgFacts`
-(vendored `LeanVM/Pcs/Zk/AlgInterface.lean`), `free_family` (`Step/M1Leaf.lean`) and
-`exists_masks_firstMessage` (`FirstMessage.lean`), proved from `LeanVM/Pcs/Zk/Alg/`. -/
+(`LeanPcs.Zk.AlgInterface`), `free_family` (`Step/M1Leaf.lean`) and
+`exists_masks_firstMessage` (`FirstMessage.lean`), proved from `LeanPcs/Zk/Alg/`. -/
 class ZkLayoutFacts : Prop where
   /-- The table takes at the point of the table the value of the data at the point, whatever the
   masks. -/

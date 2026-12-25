@@ -17,8 +17,8 @@ challenges (`length_fixedChallenges`).
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
-open LeanVM.Protocol (Column)
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field LeanPcs.Semantics Finset Polynomial
+open LeanPcs.Protocol (Column)
 
 /-- There are `7` fixed challenges. -/
 theorem length_fixedChallenges : Flock.fixedChallenges.length = 7 := rfl

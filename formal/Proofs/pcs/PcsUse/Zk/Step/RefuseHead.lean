@@ -6,8 +6,7 @@ public import VCVio.EvalDist.Monad.Disagreement.Measure
 /-!
 # The Merkle-lazy world as a commitment stage and the rest
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseHead.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+Generalizes `LeanPcs.Zk.Step.RefuseHead` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
 
 `lazyWorldWith` reads as `lazyHead` (the environment's choice, the masks and the commitment,
 which may be refused) followed by `lazyTail` (everything after). The two worlds of the refusals'
@@ -25,8 +24,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

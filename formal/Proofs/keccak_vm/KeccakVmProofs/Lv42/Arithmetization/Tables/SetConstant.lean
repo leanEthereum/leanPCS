@@ -58,7 +58,7 @@ reads the cell `fp·o` carrying the immediate. `Spec` is `SetSpec`.
 
 namespace Lv42.Arithmetization
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-! ## The row -/

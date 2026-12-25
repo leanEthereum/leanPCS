@@ -18,7 +18,7 @@ definition, then at `mulNat` by `mul_eq_mulNat`.
 
 namespace Base.KernelMul
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- `2^64`. -/
 abbrev word : Nat := 18446744073709551616

@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.S32` that `pi2-witness-check` evaluates, without
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Spec.Pi2.Compile
+open Spec.Field LeanPcs.Semantics Spec.Pi2 Spec.Pi2.Compile
 
 /-- Where the last round puts the (plane `y`, slice `z`) row: a χ row and its `k` (`planeRow`). -/
 def planeRow (y z : Nat) : Nat × Nat := ((64 * y + z) / 5, (64 * y + z) % 5)

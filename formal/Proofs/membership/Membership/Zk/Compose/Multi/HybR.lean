@@ -26,7 +26,7 @@ deployed one (`honestProof`):
 
 namespace Membership.Zk.Compose.Multi
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec.Membership
 open Security.Membership (MultiQuery MultiDistinguisher)
 
 /-- **`hybW1`'s prover in the model**, a refusal read as no proof. -/

@@ -101,14 +101,14 @@ theorem run_askL_perm (w : MemWorld) (q : Rpm.PermutationQuery) :
         (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
           Common.fwdStep2 Common.padding320 (LeanPcs.state320Equiv x) (w.sim, w.cache) := by
       rw [← Common.simulator2_fwd_run]
-      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanVM.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
     rw [e, fwdStep2_eq, Functor.map_map]
     rfl
   · have e : w.run (askL (.permutation (.inverse y))) =
         (fun r ↦ (LeanPcs.state320Equiv.symm r.1, (⟨r.2.1, r.2.2⟩ : MemWorld))) <$>
           Common.invStep2 (LeanPcs.state320Equiv y) (w.sim, w.cache) := by
       rw [← Common.simulator2_inv_run Common.padding320]
-      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanVM.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
+      simp [MemWorld.run, askL, lazyImpl, plainBase, toRSpec, LeanPcs.RpmVcv.mapQ, Common.advImpl2, Functor.map_map]
     rw [e, invStep2_eq, Functor.map_map]
     rfl
 

@@ -1,7 +1,7 @@
 module
 
 public import Pi2.Circuit.Rounds
-public import Common.Lanes
+public import LeanPcs.Common.Lanes
 public import Spec.Bytes
 public import Base.Keccak.Bits
 public import Pi2.Eval.Circuit.SpongeMath
@@ -9,7 +9,7 @@ public import Pi2.Eval.Circuit.SpongeMath
 /-!
 # Keccak-256's sponge, bit by bit
 
-Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `LeanVM.Protocol.KeccakHash.absorbWith`) block by block
+Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `LeanPcs.Protocol.KeccakHash.absorbWith`) block by block
 (`spongeAfter`: the state after each block, `keccakStateWith_eq`), and each block's input bit by bit: the state before
 XOR the padded message's bit (`padBit`, pad10*1 with `0x01 … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s
 `bit_of` writes it) in the rate (`sbit_absorbInput`, `msgBit_blockOf`). A byte string's bit `i` is bit `i mod 8` of
@@ -20,8 +20,8 @@ byte `i / 8` (`msgBit`), as the circuit's messages hold them.
 
 namespace Pi2.Circuit
 
-open LeanVM LeanVM.RpmVcv LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-  LeanVM.Protocol.KeccakGkr
+open LeanPcs LeanPcs.RpmVcv Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+  LeanPcs.Protocol.KeccakGkr
 
 /-- Keccak-256's padded message, bit `i`: the message's, then `0x01`'s bit after it and `0x80`'s at the end of the
 last block (`Sponge::absorb`'s `bit_of`). -/

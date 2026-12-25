@@ -58,7 +58,7 @@ set_option linter.concreteInstances false
 
 namespace LeanPcs.Zk.Masked
 
-open LeanVM.Parameters
+open Spec.Field
 
 open Spec.Membership
 

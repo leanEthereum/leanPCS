@@ -1,7 +1,7 @@
 module
 
 public import Spec.Pi2.Verifier
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Algebra.Polynomial.Degree.Operations
 import Mathlib.Algebra.Polynomial.Eval.Coeff
@@ -26,7 +26,7 @@ The verifier's powers of `γ`, `at! (powers γ (M + 1))`, are `γ^k` up to `M` (
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 /-- `powers x n` holds `x^k` at `k < n`. -/
 theorem at_powers (x : E) {n k : Nat} (hk : k < n) : at! (powers x n) k = x ^ k := by

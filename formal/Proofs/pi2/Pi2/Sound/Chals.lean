@@ -15,7 +15,7 @@ read whole, then the reduction read off what was read (`reduceValues_script` wit
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 Pi2.Piop
 
 /-! ## What the reads give -/
 

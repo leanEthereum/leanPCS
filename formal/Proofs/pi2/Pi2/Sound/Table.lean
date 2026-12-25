@@ -3,11 +3,11 @@ module
 public import Pi2.Piop.Multilinear
 public import Pi2.Piop.Values
 public import Base.QuotientSecurity.Tables
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 import Base.Facts
 public import PcsUse.Complete
-public import LeanVM.Pcs.Zk.Alg.Cancel
-public import LeanVM.Protocol.Whir.NovelBasis
+public import LeanPcs.Zk.Alg.Cancel
+public import LeanPcs.Protocol.Whir.NovelBasis
 
 /-!
 # A committed table as the polynomial the verifier reads
@@ -28,7 +28,7 @@ D8t's claim on `W` (`witnessByValues`, its point `witnessPoint_eq`) is the fold 
 
 namespace Pi2.Sound
 
-open Finset Polynomial LeanVM.Parameters Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop
 
 local notation "sq" => QuotientSecurity.sq
 
@@ -94,22 +94,22 @@ theorem eval_mlePoly_omega (m : ℕ) (words : List K) {i : ℕ} (hi : i < 2 ^ ex
 /-! ## leanPCS's claim as `mleAt` -/
 
 theorem eqW_bitsToNat {m : ℕ} (z : ℕ → E) (x : Fin m → Bool) :
-    eqW m z (LeanVM.Protocol.Whir.bitsToNat x) = ∏ b : Fin m, if x b then z b else 1 + z b := by
+    eqW m z (LeanPcs.Protocol.Whir.bitsToNat x) = ∏ b : Fin m, if x b then z b else 1 + z b := by
   unfold eqW
-  rw [← Fin.prod_univ_eq_prod_range (fun l ↦ if (LeanVM.Protocol.Whir.bitsToNat x).testBit l then z l else 1 + z l)]
+  rw [← Fin.prod_univ_eq_prod_range (fun l ↦ if (LeanPcs.Protocol.Whir.bitsToNat x).testBit l then z l else 1 + z l)]
   refine prod_congr rfl fun b _ ↦ ?_
-  rw [LeanVM.Protocol.Whir.testBit_bitsToNat]
+  rw [LeanPcs.Protocol.Whir.testBit_bitsToNat]
 
 /-- A sum over the cube is a sum over `range (2^m)`. -/
 theorem sum_cube_eq_sum_range {m : ℕ} (f : ℕ → E) :
-    ∑ x : Fin m → Bool, f (LeanVM.Protocol.Whir.bitsToNat x) = ∑ k ∈ range (2 ^ m), f k := by
+    ∑ x : Fin m → Bool, f (LeanPcs.Protocol.Whir.bitsToNat x) = ∑ k ∈ range (2 ^ m), f k := by
   rw [← Fin.sum_univ_eq_sum_range f (2 ^ m)]
-  exact Fintype.sum_equiv (LeanVM.Protocol.Whir.bitsEquiv m) _ _ fun x ↦ by
-    rw [LeanVM.Protocol.Whir.bitsEquiv_val]
+  exact Fintype.sum_equiv (LeanPcs.Protocol.Whir.bitsEquiv m) _ _ fun x ↦ by
+    rw [LeanPcs.Protocol.Whir.bitsEquiv_val]
 
 /-- **leanPCS's claim value is `mleAt`** of the words' table, at the point's coordinates. -/
 theorem multilinearEval_eq_mleAt {m : ℕ} (W : Vector K (2 ^ m)) (pt : List E) (hp : pt.length = m) :
-    LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) pt =
+    LeanPcs.Protocol.Verifier.multilinearEval (W.toList.map ofK) pt =
       mleAt m (tableOf W.toList) (fun l ↦ pt.getD l 0) := by
   have hpt : pt = List.ofFn (fun i : Fin m ↦ pt.getD i 0) := by
     refine List.ext_getElem (by simp [hp]) fun i h1 h2 ↦ ?_
@@ -125,7 +125,7 @@ theorem multilinearEval_eq_mleAt {m : ℕ} (W : Vector K (2 ^ m)) (pt : List E) 
 
 /-- `mleAt` is `QuotientSecurity.mle` of the table on the cube. -/
 theorem mleAt_eq_qsMle (m : ℕ) (A : ℕ → E) (z : ℕ → E) :
-    mleAt m A z = QuotientSecurity.mle (fun b : Fin m → Bool ↦ A (LeanVM.Protocol.Whir.bitsToNat b))
+    mleAt m A z = QuotientSecurity.mle (fun b : Fin m → Bool ↦ A (LeanPcs.Protocol.Whir.bitsToNat b))
       (fun k : Fin m ↦ z k) := by
   unfold mleAt QuotientSecurity.mle
   rw [← sum_cube_eq_sum_range (fun k ↦ eqW m z k * A k)]
@@ -181,7 +181,7 @@ theorem witnessPoint_eq (a : Array E) (rho t : E) {m r : ℕ} (hr : r ≤ m) (hm
 /-- **D8t's claim on `W` is the fold of the true fold values at `ρ`.** -/
 theorem witness_claim_fold {m r : ℕ} (hr : r ≤ m) (hm : minLogStack ≤ m) (W : Vector K (2 ^ m)) (a : Array E)
     (rho t : E) :
-    LeanVM.Protocol.Verifier.multilinearEval (W.toList.map ofK) (witnessByValues a rho (digits t m) r m).1 =
+    LeanPcs.Protocol.Verifier.multilinearEval (W.toList.map ofK) (witnessByValues a rho (digits t m) r m).1 =
       foldAt r (foldValues m r (tableOf W.toList) t) rho := by
   rw [multilinearEval_eq_mleAt W _ (by rw [witnessPoint_eq a rho t hr hm]; simp), witnessPoint_eq a rho t hr hm]
   have hsplit := mleAt_split r (tableOf W.toList)
@@ -236,7 +236,7 @@ theorem setupPoint_eq (t : E) {m : ℕ} (hm : minLogStack ≤ m) :
 
 /-- **The setup's claim is `σ(t)`.** -/
 theorem setup_claim_eval {m : ℕ} (hm : minLogStack ≤ m) (S : Vector K (2 ^ m)) (t : E) :
-    LeanVM.Protocol.Verifier.multilinearEval (S.toList.map ofK) (padded ((digits t m).toList.take m) (stackVars m).2.2)
+    LeanPcs.Protocol.Verifier.multilinearEval (S.toList.map ofK) (padded ((digits t m).toList.take m) (stackVars m).2.2)
       = (mlePoly m (tableOf S.toList)).eval t := by
   rw [setupPoint_eq t hm, multilinearEval_eq_mleAt S _ (by simp), eval_mlePoly]
   refine mleAt_congr_x _ _ fun l hl ↦ ?_

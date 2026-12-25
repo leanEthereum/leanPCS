@@ -21,7 +21,7 @@ Two events, each bounded on the capped game (`experimentO … preC`):
 
 namespace Pi1.Sound
 
-open Spec Security.Pi1 LeanVM.Parameters
+open Spec Security.Pi1 Spec.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 

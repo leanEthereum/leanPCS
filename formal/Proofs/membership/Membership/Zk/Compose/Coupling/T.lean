@@ -22,7 +22,7 @@ chunks uniform on the lists of their lengths and the table's words at the chunks
 
 namespace Membership.Zk.Compose
 
-open LeanVM.Parameters LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open Spec.Field LeanPcs LeanPcs.Zk.Masked Spec.Membership
 
 /-- **The honest prover's draws of `T`'s masks** (`proveCellsWith`, word for word): each chunk of `tDraws mv` drawn
 and stored at `lane · chunks + c`. -/

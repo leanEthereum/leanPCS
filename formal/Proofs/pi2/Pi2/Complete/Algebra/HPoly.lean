@@ -15,7 +15,7 @@ values on `V_m` (`hPoly_eval_omega`); its top coefficient is their sum over `V_m
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
 
 /-! ## Sums over `V_m` -/
 

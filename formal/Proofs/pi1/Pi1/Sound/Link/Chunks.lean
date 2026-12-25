@@ -18,7 +18,7 @@ public import Pi1.Sound.Chain.Main
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
 open PcsUse (SpSt)
 
 /-- **The rounds' chunks** of `b`, from round `j` on. -/
@@ -58,14 +58,14 @@ theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChanne
         simpa [Nat.add_assoc, Nat.add_comm 1 k] using this
 
 /-- A sponge run in a log's calls is the rate answer of a transcript holding them, off its capacity-bad steps. -/
-theorem rateAnswersOf_of_drawn {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {L₀ : Rpm.Log}
+theorem rateAnswersOf_of_drawn {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T) {L₀ : Rpm.Log}
     (hT : ∀ e ∈ LeanPcs.commitQueries L₀, e ∈ T) {x : Bytes} {t : SpSt} (h : Drawn L₀ x t) :
     rateAnswersOf T (x ++ [LeanPcs.keccakTag]) = some t.1 :=
   rateAnswersOf_of_run hc (PcsUse.RunIn.mono (fun _ hp ↦ PcsUse.FwdIn.mono hT hp) h)
 
 /-- **A traced run's draws are a chain** of a transcript holding its calls, from its seed's label, off the
 transcript's capacity-bad steps. -/
-theorem chainIn_of_trace {T : LeanVM.PermutationTranscript} (hc : ¬ PcsUse.CapBad T)
+theorem chainIn_of_trace {T : LeanPcs.PermutationTranscript} (hc : ¬ PcsUse.CapBad T)
     (hT : ∀ e ∈ LeanPcs.commitQueries Lg, e ∈ T) {lab : Bytes} {t₀ : SpSt} (h₀ : Drawn Lg lab t₀)
     {rs : List RoundSpec} {done : Done} {stream : Bytes} {xs : List (Bytes × SpSt)} {done' : Done}
     {c' : KeccakChannel}

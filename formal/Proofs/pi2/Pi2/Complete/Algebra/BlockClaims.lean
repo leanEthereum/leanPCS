@@ -20,7 +20,7 @@ import Mathlib.Tactic.LinearCombination
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
 
 local notation "sq" => QuotientSecurity.sq
 

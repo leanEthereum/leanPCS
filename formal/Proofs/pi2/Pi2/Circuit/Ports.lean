@@ -13,7 +13,7 @@ public input whose words are the statement limbs' and whose bits are the public 
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 variable {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace}
 

@@ -13,19 +13,19 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Compile
+namespace LeanPcs.Protocol.Compile
 
-open LeanVM.Parameters
+open _root_.Spec.Field
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
 `2^height` positions. -/
 abbrev Word : Type := Nat → List K
 
-end LeanVM.Protocol.Compile
+end LeanPcs.Protocol.Compile
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile
 
 /-- An honest prover as a program of its own moves. -/
 inductive Script (α : Type) : Type where
@@ -88,18 +88,6 @@ def commitS (word : Word) : Script Unit := commit word (ret ())
 /-- Receive opened rows. -/
 def queryS : Script (List (List K)) := query ret
 
-/-- **The script `S` beside the verifier's program `P`**: `S`'s moves, ending in `P`'s result,
-which `P` computes from them; `default` where they are not `P`'s, which an honest script never
-meets. A phase's prover hands the next phase the verifier's own values (claims, points). -/
-def alongside {α : Type} [Inhabited α] : VerifierProgram α → Script β → Script α
-  | .ret a, _ => ret a
-  | .read k, send x S => send x (alongside (k x) S)
-  | .sample k, sample S => sample fun c ↦ alongside (k c) (S c)
-  | .grind _ k, grind S => grind (alongside k S)
-  | .commit _ _ _ k, commit w S => commit w (alongside k S)
-  | .query _ _ k, query S => query fun rows ↦ alongside (k rows) (S rows)
-  | _, _ => ret default
-
 /-- **The script of a verifier program that reads nothing**: its samples and its grinds, ending in
 its result; `default` where it reads, which such a program never does. -/
 def follow {α : Type} [Inhabited α] : VerifierProgram α → Script α
@@ -128,6 +116,6 @@ def sumcheckBy {σ : Type} (round : σ → List E) (fold : σ → E → σ) :
     (Script.sendList (wire mode (round st))).bind fun _ ↦ Script.sampleE.bind fun c ↦
       (sumcheckBy round fold modes (fold st c)).bind fun r ↦ .ret (c :: r.1, r.2)
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

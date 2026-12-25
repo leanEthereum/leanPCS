@@ -17,7 +17,7 @@ round's `errLast` (`uniSoundK3_batch`). π1-rec4's PIOP (`uniPiopK4`) uses them.
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Spec.Field Pi1.Rounds Pi1.Flock Finset
 open scoped ENNReal
 
 variable {St : Type} {F : KeccakVm.KeccakFlockSpec} {rel : St → Stk → Prop} {κ : ℕ} (F3 : KFlockRbr F κ) {np : ℕ}

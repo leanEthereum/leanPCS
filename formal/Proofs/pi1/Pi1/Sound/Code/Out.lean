@@ -20,7 +20,7 @@ batch's point cut to each stack), on the roots and out-of-domain answers rounds 
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds
 
 /-! ## One claim a commitment -/
 

@@ -23,7 +23,7 @@ whose π2 proof was made, the frame check's `α` not degenerate, is accepted. So
 namespace Recursion.Complete
 
 open OracleComp OracleSpec
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Security.Recursion
 open PcsUse.Honest (FComp fwdF embed evalAt embed_pure embed_bind embed_fwdF evalAt_bind evalAt_fwdF
   liftId liftId_pure liftId_bind bridge mem_support_runFrom_bind mem_support_runFrom)

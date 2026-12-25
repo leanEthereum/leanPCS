@@ -15,7 +15,7 @@ binds the setup commitment, not a program IV.
 
 namespace Spec.KeccakVm
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- The least memory log-size, `2^16` words (`cpu/mod.rs`, `MIN_LOG_MEM`). -/
 def minLogMemory : Nat := 16

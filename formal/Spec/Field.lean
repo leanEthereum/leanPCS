@@ -5,8 +5,8 @@ public import Spec.Keccak
 /-!
 # The fields
 
-`K = GF(2^64)`, `E = GF(2^192)` and the generator `g` of leanVM (specification §2,
-`doc/leanvm/body/02-vm-specification.tex`), on machine words:
+`K = GF(2^64)`, `E = GF(2^192)` and the generator `g`, as leanVM's specification (§2) defines them,
+on machine words:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      a 64-bit lane, bit i the coefficient of x^i
@@ -22,13 +22,13 @@ through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a 
 and a digest as two `E` elements.
 
 These are the operations only. That they make fields, and that `y^3 + y + 1` is irreducible
-over `K`, is proved outside the statement (`common`), which also gives ring isomorphisms with
+over `K`, is proved outside the statement (`LeanPcs.Common`), which also gives ring isomorphisms with
 CompPoly's `BF64` and its degree-three extension.
 -/
 
 @[expose] public section
 
-namespace LeanVM.Parameters
+namespace Spec.Field
 
 /-! ## Powers by squaring -/
 
@@ -212,17 +212,17 @@ instance : DecidablePred IsInK :=
 abbrev addressOfIndex (i : Nat) : K := g ^ i
 
 /-- The eight little-endian bytes of a `K` word. -/
-def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
+def K.toBytes (a : K) : List UInt8 := LeanPcs.Protocol.KeccakHash.wordBytes a.lane
 
 /-- The 24 bytes of an `E` word: its three limbs' bytes, `y^0` first. -/
 def E.toBytes (x : E) : List UInt8 :=
   K.toBytes (x.limb 0) ++ K.toBytes (x.limb 1) ++ K.toBytes (x.limb 2)
 
-end LeanVM.Parameters
+end Spec.Field
 
-namespace LeanVM.Protocol.KeccakHash
+namespace LeanPcs.Protocol.KeccakHash
 
-open LeanVM.Parameters LeanVM.Semantics
+open Spec.Field LeanPcs.Semantics
 
 /-- A digest as the two field elements a transcript carries it in, its 128-bit halves with a zero
 top limb, `E(w0, w1, 0)`, `E(w2, w3, 0)`. -/
@@ -230,19 +230,17 @@ def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
 
-def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
+end LeanPcs.Protocol.KeccakHash
 
-end LeanVM.Protocol.KeccakHash
+namespace LeanPcs.Protocol.Verifier
 
-namespace LeanVM.Protocol.Verifier
-
-open LeanVM.Parameters
+open Spec.Field
 
 def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

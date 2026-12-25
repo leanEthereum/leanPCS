@@ -16,7 +16,7 @@ keeping the seed and the chain's states) read coarsely (`acceptsT_eq`), and the 
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt reduceOf statementOf)
 
 /-- **An instance of a fold's shape**: three claim hashes read, the fold's, rows of its width. -/

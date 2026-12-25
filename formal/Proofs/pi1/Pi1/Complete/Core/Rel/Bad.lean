@@ -16,7 +16,7 @@ of them (**`badBeta_card`**).
 
 namespace Pi1.Complete.Core
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 theorem foldl_fingerprint_shift (weights : Array E) (l : List (E × Nat)) (a : E) :
     l.foldl (fun acc (x, s) ↦ acc + weights.getD s 0 * x) a =

@@ -20,7 +20,7 @@ namespace Recursion.Complete
 /-- The algebra's commitment bytes. -/
 local notation "cB" => Pi2.Complete.Alg.comBytes
 
-open Polynomial Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Polynomial Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
 open Pi2.Sound (verifyCore results chunks blocksOf blockBlocks headBlocks streamLen coreOf coreBlock viewBlock)
 open Pi2.Complete.Alg (honestHead verifyCore_block_honest
   coefBytes halfBytes blockInputsOf foldInputsOf tBadBlock xBadBlock blockHead)

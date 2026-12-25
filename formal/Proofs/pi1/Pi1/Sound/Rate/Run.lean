@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Adapted from `Proofs/pcs/PcsUse/Sponge.lean`
 -- (`mem_simEvals_of_run`, `answersOf_of_run`, `always_recorded_keccak256With`) and
--- `Proofs/lean_vm/LeanVM/Pcs/RpmCalls.lean` (`pcsHashWith_lanePerm`, `pcsHashWith_eq_kit`), for the whole rate.
+-- `LeanPcs.RpmCalls` (`pcsHashWith_lanePerm`, `pcsHashWith_eq_kit`), for the whole rate.
 module
 
 public import Pi1.Sound.Rate.Unique
@@ -24,8 +24,8 @@ rate answer of `x ++ [0x01]` unless the transcript has a capacity-bad step (`rat
 
 namespace Pi1.Sound.Rate
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.RpmVcv LeanPcs
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.RpmVcv LeanPcs
 open PcsUse (SimSt SpSt SpQuery SimLog RunIn FwdIn Always)
 open Security.Frame (recorded)
 
@@ -55,7 +55,7 @@ section Sponge
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- **Keccak-256's state over a permutation of the lanes** is `common`'s sponge of the padding
+/-- **Keccak-256's state over a permutation of the lanes** is `LeanPcs.Common`'s sponge of the padding
 `Common.padding320` of `x ++ [0x01]`, read back on lanes. -/
 theorem keccakStateWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
     Spec.keccakStateWith (lanePerm π₀) x =

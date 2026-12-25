@@ -21,7 +21,7 @@ what the setup commits (`setupWords`).
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- **The row width**: D8t's rows of 8 (`keccak8`) or S32's rows of 32 (`keccak32`). -/
 inductive Rows where

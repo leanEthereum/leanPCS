@@ -22,7 +22,7 @@ each column of `C1` (**`column_eq_of_words`**); `Bound.lean`'s `c1Words_determin
 
 namespace Pi1.Complete.Bad
 
-open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core.Batch.Good Pi1.Complete.Core.Batch.Weights
 
 /-- A piece of `C1`'s columns has a block. -/

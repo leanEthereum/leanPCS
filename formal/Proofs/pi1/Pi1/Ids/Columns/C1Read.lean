@@ -20,7 +20,7 @@ public import Pi1.Ids.Columns.OneLimb
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
 
 /-! ## `C1`'s columns listed once -/
 
@@ -149,14 +149,14 @@ theorem fp_expand (ch : List E) (t : Vector K 16) :
       ch.getD 1 0 + ∑ s : Fin 16, (weightsOf (ch.getD 0 0)).getD s.val 0 * ofK t[s] := by
   rw [Heap.fp, expandCh_beta, expandCh_alpha]
   refine congrArg (ch.getD 1 0 + ·) ?_
-  rw [LeanVM.Protocol.Eq4.fingerprint, LeanVM.Protocol.Eq4.fingerprintWeights]
+  rw [LeanPcs.Protocol.Eq4.fingerprint, LeanPcs.Protocol.Eq4.fingerprintWeights]
   refine Finset.sum_congr rfl fun s _ ↦ ?_
   congr 1
   have hl : (squaresE (ch.getD 0 0) 4).length = 4 := Pi1.Sound.Code.length_squaresE _ 4
   have e : (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList.getD s 0 =
       (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).getD s 0 := by
     rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
-  rw [LeanVM.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
+  rw [LeanPcs.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
     e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hl]; exact s.isLt), hl, cubeEq,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun b _ ↦ ?_

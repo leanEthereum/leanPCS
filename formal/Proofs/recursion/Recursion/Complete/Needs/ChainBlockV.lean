@@ -18,9 +18,9 @@ degenerate `α`, `t` or `x` (`verifyCore_block_refused`): a hit `HitA`, `HitTB` 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier
 open PcsUse (FreshBad answersOf)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open Pi2.Complete.Alg (comBytes comBytes_length coefBytes foldInputsOf blockInputsOf)

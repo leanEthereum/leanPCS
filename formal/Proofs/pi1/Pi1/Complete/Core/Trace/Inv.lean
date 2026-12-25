@@ -14,7 +14,7 @@ sizes (`traceRun_ok`).
 
 namespace Pi1.Complete.Core.Trace
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1.Prover
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
 
 /-- **The run's state is sound**: six tables of rows of their tables, the read counts of `2^lm` and `2^lb`. -/
 def StateOk (lm lb : ℕ) (s : TraceState) : Prop :=

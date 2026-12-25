@@ -17,7 +17,7 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open LeanVM.Parameters Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec.Pi1.Prover Spec.KeccakVm
 
 /-- **Every table pulls a tuple.** -/
 theorem tables_pull_length : ∀ t < nTables, 0 < (Spec.KeccakVm.tables.getD t default).flushes.pull.length := by

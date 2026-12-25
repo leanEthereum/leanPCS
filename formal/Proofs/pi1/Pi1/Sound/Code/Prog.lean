@@ -26,7 +26,7 @@ scalar).
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Rounds
 
 /-- **How a round draws its challenges**: one (`sample`), one narrow (`sampleNarrow`), or `n` from one hash's rate
 (`sampleWide n`). -/

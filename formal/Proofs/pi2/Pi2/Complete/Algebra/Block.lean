@@ -23,7 +23,7 @@ the half row `b(x)` (`blockHalf`), draws `ρ`. Here:
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop
+open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop
 
 /-! ## Lagrange interpolation at four points -/
 

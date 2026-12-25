@@ -1,18 +1,17 @@
 module
 
 public import PcsUse.Zk.Step.MerkleDefs
-public import LeanVM.Pcs.Zk.Step.MerkleLog
+public import LeanPcs.Zk.Step.MerkleLog
 public import PcsUse.Zk.Step.LazyRun
 public import VCVio.ProgramLogic.Relational.Basic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-public import LeanVM.Pcs.Zk.Step.MerkleRel
+public import LeanPcs.Zk.Step.MerkleRel
 
 /-!
 # The real and the logged random-oracle run, a step of the oracles at a time
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/MerkleRel.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.MerkleRel` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`) couples two runs of the
 two random oracles `H` and `F`: the real run (`runS`, the oracles lazily sampled) and the logged
@@ -40,8 +39,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
 

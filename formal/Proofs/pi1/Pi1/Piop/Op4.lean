@@ -20,7 +20,7 @@ and `α`, the lincheck's `11`); `C2`'s round (the `64` slices and the out-of-dom
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Spec.Field Pi1.Rounds Pi1.Flock Finset
 
 /-- **Flock's rounds between round `0`'s draw and `C2`'s**. -/
 def kRoundsMid (κ : ℕ) : List RoundSpec :=

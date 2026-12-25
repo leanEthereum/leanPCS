@@ -16,7 +16,7 @@ next state, and puts on the bus what `RowBus` says (`instrRow_bus`), by the six 
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
 
 /-- **Reads of two lists** are the reads of the first, then of the second. -/
 theorem readWords_append (env : TraceEnv) :
@@ -55,10 +55,10 @@ theorem three_reads {env : TraceEnv} {κ : ℕ} (hidx : MemIndexed env κ) {a b 
     exact ⟨ca, cb, cc, rfl⟩
 
 /-- The cells of a state are canonical. -/
-theorem cellsOfState_canonical (st : LeanVM.Semantics.KeccakState) {c : ℕ} (hc : c < 13) :
+theorem cellsOfState_canonical (st : LeanPcs.Semantics.KeccakState) {c : ℕ} (hc : c < 13) :
     Sha3Canonical c ((cellsOfState st).getD c 0) := by
-  have : (cellsOfState st).getD c 0 = ⟨K.ofLane (LeanVM.Semantics.Keccak.lane st (sha3CellLanes c).1),
-      (match (sha3CellLanes c).2 with | some h => K.ofLane (LeanVM.Semantics.Keccak.lane st h) | none => 0), 0⟩ := by
+  have : (cellsOfState st).getD c 0 = ⟨K.ofLane (LeanPcs.Semantics.Keccak.lane st (sha3CellLanes c).1),
+      (match (sha3CellLanes c).2 with | some h => K.ofLane (LeanPcs.Semantics.Keccak.lane st h) | none => 0), 0⟩ := by
     simp only [cellsOfState, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, stateCells,
       hc, ↓reduceIte, Option.map_some, Option.getD_some]
     rcases (sha3CellLanes c).2 with _ | h <;> rfl

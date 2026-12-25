@@ -31,7 +31,7 @@ six row counts then `C1`'s out-of-domain answer, `C2`'s 64 slices then its out-o
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters Pi1.Rounds
+open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Pi1.Rounds
 
 /-! ## Reading a transcript -/
 

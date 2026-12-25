@@ -15,7 +15,7 @@ shuffled point (`tShuffleN`) with the out-of-domain point reading the `κ`-masks
 
 namespace Membership.Zk.T
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 open LeanPcs.Zk (evalWords)
 open OracleComp OracleSpec

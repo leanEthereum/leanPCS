@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Pcs.Zk.Alg.Layout
-public import LeanVM.Parameters.Field
+public import LeanPcs.Zk.Alg.Layout
+public import LeanPcs.Field
 
 /-!
 # Tables on the low bits, and the groups of `W`'s pruned layout
@@ -21,7 +21,7 @@ data lane (`a = 0`) and the partner lanes of `G`.
 
 namespace Membership.Zk.W
 
-open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk LeanPcs.ZkAlg
 
 /-! ## Tables on the low bits -/
 

@@ -16,7 +16,7 @@ then leanPCS's commitments over Keccak-f[1600]: `C1`'s root and out-of-domain an
 
 namespace Pi1Prover.TracePhase
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Spec.Pi1.Prover
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Spec.Pi1.Prover
 
 /-- Keccak-f[1600] in `Id`. -/
 def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)

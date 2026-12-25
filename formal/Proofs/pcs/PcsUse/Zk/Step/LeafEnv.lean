@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.LeafEnv
+public import LeanPcs.Zk.Step.LeafEnv
 public import PcsUse.Zk.Step.LeafOpen
 public import PcsUse.Zk.Step.M1Env
 public import PcsUse.Zk.Step.M1Plain
@@ -8,9 +8,8 @@ public import PcsUse.Zk.Step.M1Plain
 /-!
 # The histories of an environment whose point hides the data
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/LeafEnv.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.LeafEnv` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 An environment's choice is turned into one whose point always hides the data (`hidingChoice`):
 the point it chooses, or a fixed point that hides the data. In the environment of such a choice,
@@ -36,9 +35,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open Rpm.Free (Trace)

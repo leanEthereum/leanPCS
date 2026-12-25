@@ -28,7 +28,7 @@ stream is a merge hazard (`Pi1.Hazard.graphOrHazard`).
 
 namespace Recursion.Recorded
 
-open OracleComp Spec LeanVM.Parameters LeanVM.Semantics Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
+open OracleComp Spec Spec.Field LeanPcs.Semantics Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
 
 /-! ## The graph and the prefix through a monad morphism -/
 

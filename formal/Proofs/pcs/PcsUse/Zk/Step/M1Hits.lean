@@ -1,14 +1,13 @@
 module
 
-public import LeanVM.Pcs.Zk.Step.M1Hits
+public import LeanPcs.Zk.Step.M1Hits
 public import PcsUse.Zk.Step.M1Env
 
 /-!
 # `M1` is a guess that hits a hidden leaf, or a bad history
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Hits.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M1Hits` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `m1On_hits`: on the support of the strategy's run over `quietBase` and of the end of the game, if
 the last log has `M1On` for some leaves and at most `N` queries of `H`, then one of four holds.
@@ -34,8 +33,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open Rpm.Free (Trace)
 open scoped ENNReal

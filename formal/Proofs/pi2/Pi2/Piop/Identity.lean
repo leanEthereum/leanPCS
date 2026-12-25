@@ -18,7 +18,7 @@ cells are `w(t + ω_x)` (`pushPoly_eval_values`), its denominator `B` nonzero gi
 
 namespace Pi2.Piop
 
-open LeanVM.Parameters Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial
 
 local notation "sq" => QuotientSecurity.sq
 

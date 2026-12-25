@@ -7,17 +7,17 @@ public import Spec.Verifier.Parameters
 /-!
 # The verifier's layout
 
-The bus's constants, the instruction tables (their columns, bus flushes and constraints,
-`doc/leanvm`, `sec:tables`), and the layout the verifier derives from the bytecode and the
+The bus's constants, the instruction tables (their columns, bus flushes and constraints),
+and the layout the verifier derives from the bytecode and the
 announced sizes (`buildLayout`): each side's bus blocks and every column's place in the stack.
 -/
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
+open Spec.Field
+open LeanPcs.Semantics
 
 /-! ### Constants -/
 
@@ -66,7 +66,7 @@ def keccakBits : Nat := 1600
 def keccakLocalBits : Nat := 11
 
 /-- The domain separator of the state tuples on the bus; `sepMem` and `sepBytecode` are the
-memory's and the bytecode's (`doc/leanvm`, `sec:m3`). -/
+memory's and the bytecode's. -/
 def sepState : E := 1
 def sepMem : E := gen
 def sepBytecode : E := gen ^ 2
@@ -258,14 +258,6 @@ def inputWordWindows (v : Nat) : List Window :=
   else if v < iwPartLo + 3 then [⟨partBSlot, 0, 16 * (v - iwPartLo + 1), 0⟩]
   else [⟨partASlot, 0, 16 * (v - iwPartLo - 2), 0⟩]
 
-/-- A row's input words, from its input lanes, its flag word and its partial fills `part_b` and
-`part_a`. -/
-def inputWords (lanes : KeccakState) (flags partB partA : UInt64) : List UInt64 :=
-  let slot := fun s ↦
-    if s = flagSlot then flags else if s = partBSlot then partB
-    else if s = partASlot then partA else Keccak.lane lanes s
-  (List.range keccakInputWords).map fun v ↦ wordOf (inputWordWindows v) slot
-
 /-- `KECCAK`'s flags, bit `k` of its flag word `F` (`keccakFlagWord`, `LeanIsa.lean`): the message
 cells' layout, the written state's, the value slots read, then the write mode, exactly one: the
 state, its first two cells (`two`), or one of the eight placed writes, `place = 2c` at
@@ -275,7 +267,6 @@ def keccakFlagOutOdd : Nat := 1
 /-- The input's bytes `42…61` and `62…81` are the values in the slots `o_x0` and `o_x1`. -/
 def keccakFlagVal : Nat := 2
 def keccakFlagState : Nat := 3
-def keccakFlagTwo : Nat := 4
 def keccakFlagPlace : Nat := 5
 
 /-- The message cells a `KECCAK` reads, a block's nine; the capacity cells it reads, lanes
@@ -479,7 +470,7 @@ def flushesJump : Flushes :=
   f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
 
 /-- The `JUMP` table's constraints, `b + v_cond·w` and `v_cond·(b + 1)`: together they force
-`b = [v_cond ≠ 0]` (`doc/leanvm`, `sec:tab-jump`). -/
+`b = [v_cond ≠ 0]`. -/
 def jumpConstraints (columns : List E) : List E :=
   let c := columnIndexByName jumpColumns
   let condition := columns.getD (c "v_cond") 0
@@ -766,10 +757,10 @@ def columnKappas (logMemory logBytecode : Nat) (tableLogHeights : List Nat) : Li
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
 /-- The level-0 lanes a commitment to the first `placed` words of a `2^stackLog`-word stack
-encodes (`doc/leanvm`, `sec:pcs-opt`): lane `l` holds the `2^(stackLog − ℓ_0)` words from
+encodes: lane `l` holds the `2^(stackLog − ℓ_0)` words from
 `l·2^(stackLog − ℓ_0)` on, and the lanes past the placed words are zero. -/
 def committedLanes (placed stackLog : Nat) : Nat :=
-  (placed + 2 ^ (stackLog - Whir.initialFold) - 1) / 2 ^ (stackLog - Whir.initialFold)
+  (placed + 2 ^ (stackLog - Spec.Whir.initialFold) - 1) / 2 ^ (stackLog - Spec.Whir.initialFold)
 
 /-- The placements of every column, the stack's log-size and its committed lanes: the committed
 columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
@@ -788,7 +779,7 @@ def placementsOf (kappas : List Nat) : List (Option Placement) × Nat × Nat :=
     | none =>
       if column ∈ keccakVirtualColumns then none
       else some { variableCount := kappa, index := offsetOf column }
-  let stackLog := max Whir.minLogStack totalLog
+  let stackLog := max Spec.Whir.minLogStack totalLog
   (placements, stackLog,
     committedLanes (blockCols.map fun c ↦ 2 ^ kappas.getD c 0).sum stackLog)
 
@@ -802,7 +793,7 @@ def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : O
   match log2Strict bytecode.length with
   | none => none
   | some logLength =>
-    if busBits ≤ logLength ∧ minLogMem ≤ logMemory ∧ logMemory ≤ maxLogMem ∧
+    if busBits ≤ logLength ∧ Spec.LeanIsa.minLogMem ≤ logMemory ∧ logMemory ≤ Spec.LeanIsa.maxLogMem ∧
         tableRows.all (· ≤ 2 ^ 30) ∧ logLength - busBits ≤ 30 ∧
         tableRows.length = tables.length then
       let logBytecode := logLength - busBits
@@ -815,6 +806,6 @@ def buildLayout (bytecode : List K) (logMemory : Nat) (tableRows : List Nat) : O
         tableLogHeights⟩
     else none
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

@@ -17,7 +17,7 @@ balance `Inv` holds after the step if it held before (`step_inv`), hence along t
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
 
 /-- A flat map whose entry at `t` grows by `X`, the others unchanged. -/
 theorem flatMap_update_perm {α β : Type} (F F' : α → List β) (X : List β) (t : α) :

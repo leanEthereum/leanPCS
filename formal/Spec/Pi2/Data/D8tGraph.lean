@@ -15,7 +15,7 @@ Written by `crates/leanvm/rec/tests/lean_evm_graph.rs` (`pi2_graph_lean_is_curre
 
 namespace Spec.Pi2.Data
 
-open LeanVM.Parameters Spec.Evm
+open Spec.Field Spec.Evm
 
 /-- Nodes 0..512. -/
 def d8tNodes0 : Array Node := #[

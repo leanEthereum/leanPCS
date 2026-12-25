@@ -5,8 +5,7 @@ public import Spec.Prover.Script
 /-!
 # The additive NTT and the committed words
 
-The encoder of leanVM's binary Reed-Solomon code in the novel basis (Annex D,
-`doc/leanvm/body/d-novel-basis.tex`: `Enc(g)(x_p) = Σ_u g(u)·X_⟨u⟩(x_p)`,
+The encoder of the binary Reed-Solomon code in the novel basis (`Enc(g)(x_p) = Σ_u g(u)·X_⟨u⟩(x_p)`,
 `X_j = ∏_i Ŵ_i^{j_i}`, `Ŵ_i` the normalized subspace polynomials, `x_p = K.ofBits p`) for all
 `2^(κ+R)` domain points at once, in `O((κ+R)·2^(κ+R))` operations.
 `Ŵ_i(x_p)` depends only on `p >>> i` (`Ŵ_i` is additive and vanishes on `U_i`), so the transform
@@ -20,9 +19,9 @@ height `2^(κ+R)` only.
 
 @[expose] public section
 
-namespace LeanVM.Prover
+namespace LeanPcs.WhirProver
 
-open LeanVM.Parameters LeanVM.Protocol.Compile
+open Spec.Field LeanPcs.Protocol.Compile
 
 /-! ## The subspace polynomials on the basis -/
 
@@ -129,6 +128,6 @@ where
       [(codes.getD (3 * j) #[]).getD p 0, (codes.getD (3 * j + 1) #[]).getD p 0,
         (codes.getD (3 * j + 2) #[]).getD p 0]
 
-end LeanVM.Prover
+end LeanPcs.WhirProver
 
 end

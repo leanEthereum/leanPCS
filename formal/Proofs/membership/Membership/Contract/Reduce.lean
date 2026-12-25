@@ -21,7 +21,7 @@ product times `s Z'(s)`) vanishes, and otherwise `some (claims I)` (`claimsAt_eq
 
 namespace Membership.Contract
 
-open Spec Spec.Membership LeanVM.Parameters Base.Evm Program
+open Spec Spec.Membership Spec.Field Base.Evm Program
 open Membership.Claims (pinPoints_length gammaE)
 open QuotientSecurity (sq)
 

@@ -24,7 +24,7 @@ digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (
 
 namespace Membership.Zk.Compose
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (inK)

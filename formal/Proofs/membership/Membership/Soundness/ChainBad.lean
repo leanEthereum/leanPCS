@@ -25,13 +25,13 @@ transcript a message gets its first answer `d`, bad given the evaluations `H` be
 @[expose] public section
 
 /- The enumerations of the digests must never be unfolded by unification. -/
-attribute [local irreducible] LeanVM.Protocol.Compile.instFintypeDigest instFintypeVector
+attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
 
 namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet)
 open LeanPcs (Digest320)
 
@@ -54,9 +54,9 @@ def streamOf (a b c : Bytes) : List E :=
 /-- **The words the extractor may read under a root**, as far as `H` answers: a candidate's of the word under the
 root, or of the word under no answer. -/
 def candsOf (shape : LeanPcs.Shape) (H : Evals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
-  {w | ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
-      (LeanPcs.wordUnder (LeanVM.RpmVcv.lookupEval H) shape r), q.values = w} ∪
-    {w | ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
+  {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
+      (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval H) shape r), q.values = w} ∪
+    {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
       (LeanPcs.wordUnder (fun _ ↦ none) shape r), q.values = w}
 
 theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : Evals) (r : Digest320) :
@@ -64,19 +64,19 @@ theorem candsOf_facts {shape : LeanPcs.Shape} (hv : shape.Valid) (H : Evals) (r 
   have hL : LeanPcs.listMax0 shape ≤ 2 ^ 11 := by
     obtain ⟨_, _, F⟩ := LeanPcs.level0Facts hv
     exact F.hL11
-  have himg : ∀ W, {w | ∃ q ∈ LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape) W,
-      q.values = w} = (fun q ↦ q.values) '' LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
+  have himg : ∀ W, {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape) W,
+      q.values = w} = (fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
         (LeanPcs.thr0 shape) W := fun W ↦ by
     ext w
     simp
-  have hpart : ∀ W, ((fun q ↦ q.values) '' LeanVM.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
-      (LeanPcs.thr0 shape) W).Finite ∧ ((fun q ↦ q.values) '' LeanVM.Protocol.EndToEnd.Candidates shape.n
+  have hpart : ∀ W, ((fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
+      (LeanPcs.thr0 shape) W).Finite ∧ ((fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n
         shape.logInvRate (LeanPcs.thr0 shape) W).ncard ≤ 2 ^ 11 := fun W ↦ by
     obtain ⟨hf, hn⟩ := LeanPcs.candidates_facts hv W
     exact ⟨hf.image _, (Set.ncard_image_le hf).trans (hn.trans hL)⟩
   unfold candsOf
   rw [himg, himg]
-  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanVM.RpmVcv.lookupEval H) shape r)
+  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.RpmVcv.lookupEval H) shape r)
   obtain ⟨hf2, hn2⟩ := hpart (LeanPcs.wordUnder (fun _ ↦ none) shape r)
   exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
 

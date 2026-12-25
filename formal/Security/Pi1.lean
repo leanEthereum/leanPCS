@@ -30,7 +30,7 @@ accepted by leanPCS's verifier (`acceptsWith`).
 
 namespace Security.Pi1
 
-open Spec LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Field LeanPcs.Semantics
 
 /-- **What π1 is deployed with**: its shape and the Keccak VM's program. -/
 structure Deployment where

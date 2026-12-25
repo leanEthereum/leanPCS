@@ -3,23 +3,22 @@ module
 public import PcsUse.Zk.Simulator
 public import PcsUse.Zk.AlgInterface
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
-public import Common.FieldLaws
-public import LeanVM.Prover.Mle
-public import LeanVM.ToMathlib.Array
+public import LeanPcs.Zk.Stop.Defs
+public import LeanPcs.Common.FieldLaws
+public import LeanPcs.WhirProver.Mle
+public import LeanPcs.ToMathlib.Array
 public import Mathlib.Tactic.Ring
-public import LeanVM.Pcs.Zk.Invisible
-public import LeanVM.Pcs.Zk.Masks
+public import LeanPcs.Zk.Invisible
+public import LeanPcs.Zk.Masks
 public import PcsUse.Zk.Hybrids
-public import LeanVM.Pcs.Zk.Shapes
-public import LeanVM.Pcs.Zk.Step.Strategy
+public import LeanPcs.Zk.Shapes
+public import LeanPcs.Zk.Step.Strategy
 
 /-!
 # The Merkle-lazy game as a strategy with a secret
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Strategy.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.Strategy` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 After the environment's choice, the Merkle-lazy game reads the masks only through the table the
 prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose
@@ -53,9 +52,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script findNonceBelow stackWordFast grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script findNonceBelow stackWordFast grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -133,7 +132,7 @@ first fold challenge of level `0` in `K` (`stopInK`), the sponge on the seed, th
 level `0`, no byte and no move. -/
 def openDriver (n logInvRate : Nat) (levels : Array (Array Digest320)) (commitment : Commitment)
     (p : Vector E n) (value : E) (oodPoint : List E) (seed : KeccakState) : LazyDriver (List E) :=
-  ⟨stopInK 1 Whir.initialFold
+  ⟨stopInK 1 Spec.Whir.initialFold
       (verifyWhir (zkLevels n logInvRate) (n + 2) (ZkLayout.point p).toList value oodPoint
         commitment.oodValue),
     ⟨seed, [], none⟩,
@@ -151,7 +150,7 @@ def lazyEnd (n logInvRate : Nat) (commitment : Commitment) (p : Vector E n) (val
         ⟨ZkLayout.point p, value⟩ proof with
     | none => pure none
     | some folds =>
-      pure (if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none)
+      pure (if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none)
 
 /-- **The environment of the game's moves**, on the game's own state. `plant` plants a tree and
 computes the out-of-domain point of its root twice. `announce` forms the commitment of the last

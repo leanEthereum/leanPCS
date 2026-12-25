@@ -23,8 +23,8 @@ transcript holds a chain won at the end extracts a statement whose round `0` hol
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
-open LeanVM (PermutationTranscript)
+open Spec Spec.Field LeanPcs.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 
 variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)

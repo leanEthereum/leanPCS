@@ -13,7 +13,7 @@ stale; `UPDATE_LEAN=1` rewrites it). Do not edit.
 
 namespace Pi2Test.Dropped
 
-open LeanVM.Parameters Spec.Pi2
+open Spec.Field Spec.Pi2
 
 /-- D8t's circuit at 128 signatures, `F`'s claim encoded by the contract: `2^24` positions, rows of `2^3`, 42 formulas, 84 pairs (5 pull-less) in 58 groups, 15 reads, 87 public terms. -/
 def circuit : Circuit where

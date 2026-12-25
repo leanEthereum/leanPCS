@@ -58,7 +58,7 @@ fn lean_value(source: &str, head: &str) -> String {
 
 #[test]
 fn lean_tables_match_the_search() {
-    let path = format!("{}/../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/../../../../formal/{LEAN_VERIFIER}", env!("CARGO_MANIFEST_DIR"));
     let source = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
     let [queries, fold_grinding_bits] = tables();
     for (head, rows) in [

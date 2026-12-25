@@ -23,10 +23,11 @@ The membership chain's challenges and the out-of-domain points' coordinates are 
 
 namespace Membership.Zk.Compose
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Spec Spec.Membership
+open LeanPcs hiding verifyWith
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always BadSet FreshBad answersOf)
 open Security.Frame (recorded)
-open LeanVM (PermutationTranscript)
+open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320 inK)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun chalOf stateOf)

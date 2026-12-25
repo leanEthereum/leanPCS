@@ -4,7 +4,7 @@ module
 public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Rel.Assemble.C1.Sent
 public import Pi1.Complete.Core.Flock.Lin.Size
-public import LeanVM.ToMathlib.List
+public import LeanPcs.ToMathlib.List
 
 /-!
 # The honest constraint relation
@@ -24,7 +24,7 @@ verifier reads, `(seven …).getD 6 0`).
 
 namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
 open Pi1.Complete.Core.Rel.Quot (honestColumns)
 open Pi1.Complete.Core.Rel.QuotHonest (invOfT invValsOf quoOfT constraint_exact_deployed)
 open Base.Novel (nov novK)

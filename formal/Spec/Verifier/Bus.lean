@@ -18,11 +18,11 @@ verifier derives from the running claim: in plain mode (no equality factor)
 
 @[expose] public section
 
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
-open LeanVM.Parameters
-open LeanVM.Semantics
-open LeanVM.Protocol.Compile
+open Spec.Field
+open LeanPcs.Semantics
+open LeanPcs.Protocol.Compile
 
 def liftOption {α : Type} : Option α → VerifierProgram α
   | none => VerifierProgram.fail
@@ -52,9 +52,9 @@ def sumcheck (claim : E) (count : Nat) : List (Option E) → VerifierProgram (Li
 /-!
 ## The bus phase
 
-The fingerprint is sixteen independent slot weights and `β`. The three GKR trees (push, pull, count) are batched, their roots read as `shared, count`
-(push and pull share their root, which is the balance), the layers walked two at a time, one first
-when the depth is odd. The bytecode's share of the bytecode leaf is then reduced by a sumcheck over
+The fingerprint is sixteen independent slot weights and `β`. The three GKR trees (push, pull, count) are batched, their
+roots read as `shared, count` (push and pull share their root, which is the balance), the layers walked two at a time,
+one first when the depth is odd. The bytecode's share of the bytecode leaf is then reduced by a sumcheck over
 the tuple slot to one value of the stacked bytecode, at a point the verifier checks it at (or, an
 aggregate's verifier, defers). The leaf decomposition is pure (`accumulateSide`): every side's
 framework blocks are evaluated outright, its table blocks accumulate into the owner's form for that
@@ -249,6 +249,6 @@ def tableSumcheck (heights : List Nat) (busForms : List (List Form))
   VerifierProgram.require (final = claim)
   return evaluations
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

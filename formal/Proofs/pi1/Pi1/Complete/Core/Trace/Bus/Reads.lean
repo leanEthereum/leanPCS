@@ -16,7 +16,7 @@ permutation with the old and the new entry exchanged (`append_perm_set`).
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open LeanVM.Parameters Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
 
 /-- **Replacing entry `i`** by `a`: the list with `a` appended is the old entry followed by the replaced list. -/
 theorem append_perm_set {α : Type} [DecidableEq α] (L : List α) (i : ℕ) (hi : i < L.length) (a : α) :

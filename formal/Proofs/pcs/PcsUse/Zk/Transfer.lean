@@ -1,18 +1,17 @@
 module
 
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
-public import LeanVM.Pcs.Zk.Lanes320
-public import Common.Probability
-public import Common.QueryCost
-public import LeanVM.Pcs.Zk.Transfer
+public import LeanPcs.Zk.Stop.Defs
+public import LeanPcs.Zk.Lanes320
+public import LeanPcs.Common.Probability
+public import LeanPcs.Common.QueryCost
+public import LeanPcs.Zk.Transfer
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Transfer.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Transfer` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 leanPCS's zero-knowledge real world is a game of the two-oracle transfer of
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the
@@ -47,12 +46,12 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
 
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
 open LeanPcs.Natural (shake256_320With_natural)
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -60,7 +59,7 @@ open scoped ENNReal
 
 section Defs
 
-open LeanVM.Prover (Script)
+open LeanPcs.WhirProver (Script)
 open LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
@@ -74,7 +73,7 @@ def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRat
   let some proof ← proveStopH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
-  return if (folds.take Whir.initialFold).all fun x ↦ !inK x then some proof else none
+  return if (folds.take Spec.Whir.initialFold).all fun x ↦ !inK x then some proof else none
 
 end Defs
 

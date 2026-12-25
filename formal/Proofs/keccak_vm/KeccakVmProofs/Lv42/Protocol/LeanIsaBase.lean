@@ -13,7 +13,7 @@
 
 module
 
-public import LeanVM.Protocol.ToClean.ComponentPolynomial
+public import LeanPcs.Protocol.ToClean.ComponentPolynomial
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.Xor
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.MulNative
 public import KeccakVmProofs.Lv42.Arithmetization.Tables.SetConstant
@@ -23,9 +23,9 @@ public import KeccakVmProofs.Lv42.Protocol.Spine.Instance
 public import KeccakVmProofs.Lv42.Arithmetization.Flat
 
 namespace Lv42.Protocol
-open LeanVM.Protocol
+open LeanPcs.Protocol
 
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization CompPoly CPoly
 open Air.Flat (Component)
 open Lv42.Flat (component)

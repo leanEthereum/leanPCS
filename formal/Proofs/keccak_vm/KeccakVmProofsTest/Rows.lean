@@ -14,7 +14,7 @@ specification's R1CS, the lists `row k` summed in `E`) recomputes them. Built wi
 `lake build KeccakVmProofsTest` from `formal/Proofs/all`; a `#guard` fails on any difference.
 -/
 
-open LeanVM.Parameters LeanVM.Protocol KeccakFlock CompPoly
+open Spec.Field LeanPcs.Protocol KeccakFlock CompPoly
 
 namespace KeccakFlockTest.Rows
 

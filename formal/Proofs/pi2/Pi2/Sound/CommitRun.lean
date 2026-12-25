@@ -16,8 +16,8 @@ bytes, fixed by the words.
 
 namespace Pi2.Sound
 
-open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Protocol.Compile (Word)
+open Spec Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile (Word)
 open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`LeanPcs.Prover.commit`); none if the
@@ -25,8 +25,8 @@ shape has no levels. -/
 def treeOf (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Nat × Word) :=
   match LeanPcs.ladder shape.n shape.logInvRate with
   | some (first :: _) =>
-    some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
-      LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray)
+    some (LeanPcs.Protocol.Verifier.levelHeight shape.n first.whir,
+      LeanPcs.WhirProver.stackWordFast shape.n shape.logInvRate words.toArray)
   | _ => none
 
 /-- **The leaves' first `32` bytes** of the honest commitment of `words`. -/

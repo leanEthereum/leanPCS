@@ -13,7 +13,7 @@ The definitions of `Pi2.Circuit.Bits` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters
+open Spec.Field
 
 /-- A bit as a word of `K`. -/
 def ofBool (b : Bool) : K := if b then 1 else 0

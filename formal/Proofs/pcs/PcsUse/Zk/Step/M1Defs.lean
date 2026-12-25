@@ -2,14 +2,13 @@ module
 
 public import PcsUse.Zk.Step.M1World
 public import PcsUse.Zk.Step.FixedAnswer
-public import LeanVM.Pcs.Zk.Step.M1Defs
+public import LeanPcs.Zk.Step.M1Defs
 
 /-!
 # The bad event `M1`: its guesses, its bad histories and its error terms
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Defs.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M1Defs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 In the run of the game's strategy over `quietBase` the masks are a secret, and a query of `H` is
 a guess of the bytes of a leaf. This module states what the bound on `M1` is made of.
@@ -33,8 +32,8 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 

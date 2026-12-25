@@ -1,14 +1,13 @@
 module
 
 public import PcsUse.Zk.Step.RefuseBound
-public import LeanVM.Pcs.Zk.Step.RefuseClose
+public import LeanPcs.Zk.Step.RefuseClose
 
 /-!
 # The refusals' step
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RefuseClose.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.RefuseClose` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 `refuse_close : RefuseClose`: the Merkle-lazy world on the simulator's table, false when no
 commitment is made, and the same world going on with the commitment that stands for none output

@@ -15,7 +15,7 @@ range by tasks, recursively, and add them (`sumTree_eq`, `sumTreeE_eq`).
 
 namespace Test.Fast
 
-open LeanVM.Parameters LeanVM.Prover
+open Spec.Field LeanPcs.WhirProver
 
 @[expose] public section
 

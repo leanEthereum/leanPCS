@@ -13,7 +13,7 @@ The contract's entry checks (`Spec.Evm.entryOk`: the calldata's length, the clai
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm LeanVM.Parameters
+open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
 
 theorem beNat_pair (a b : UInt8) : beNat [a, b] = 256 * 32 + 32 ↔ a.toNat = 32 ∧ b.toNat = 32 := by
   simp only [beNat, List.foldl_cons, List.foldl_nil, Nat.zero_mul, Nat.zero_add]

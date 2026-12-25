@@ -28,7 +28,7 @@ rejected.
 namespace PcsUse.Opening
 
 open OracleComp OracleSpec
-open LeanVM LeanVM.Parameters LeanVM.Semantics
+open LeanPcs Spec.Field LeanPcs.Semantics
 open PcsUse.Honest (AlwaysE mergeE someOr run_someOr_bind always_and Pr_runFrom_bind_mono_always
   Pr_runFrom_eq_zero_of_always)
 

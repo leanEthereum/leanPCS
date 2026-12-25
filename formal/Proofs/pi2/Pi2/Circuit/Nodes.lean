@@ -18,7 +18,7 @@ the ports are.
 
 namespace Pi2.Circuit
 
-open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field LeanPcs.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **An element held by three limbs.** -/
 def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=

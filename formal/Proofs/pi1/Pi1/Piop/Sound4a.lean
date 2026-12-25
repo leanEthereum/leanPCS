@@ -19,7 +19,7 @@ round's; Flock's and the batch's π1-rec3's; `C2`'s and the values' in `Pi1.Piop
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
+open Spec.Field Pi1.Rounds Pi1.Flock Finset
 open Pi1.Flock.Keccak (stateOfK kBad3 HitInK HitRoundK dBound3K)
 open scoped ENNReal
 open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
@@ -27,7 +27,7 @@ open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
 section Hit
 
 variable {F : KeccakVm.KeccakFlockSpec} {κ : ℕ} (B : Keccak.KBadFamily κ)
-  (qf : LeanVM.Protocol.Column (KeccakVm.kWords + κ))
+  (qf : LeanPcs.Protocol.Column (KeccakVm.kWords + κ))
 
 theorem hitInK_of_round (done : Done) (msg : UMsg) (c : List E) (h : HitRoundK B qf done msg c) :
     HitInK B qf (done ++ [(msg, c)]) := by

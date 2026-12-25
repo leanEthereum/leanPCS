@@ -1,12 +1,12 @@
 module
 
-
 /-!
-# The leanVM verifier: its constants
+# The verifier: its constants
 
-The leanVM verifier, in reading order:
+The verifier, in reading order:
 
-* this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads `queryTable` and these constants from this file by path;
+* this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads
+  `queryTable` and these constants from this file by path;
 * `Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
@@ -24,15 +24,15 @@ The leanVM verifier, in reading order:
 ## The WHIR parameters
 
 The deployed WHIR parameters: the ladder geometry (`ladderShape`) and the query counts
-(`queryTable`). The specification describes the protocol these parameters instantiate (Annex B,
-`fig:protocol`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and gives no numbers.
+(`queryTable`). leanVM's specification describes the protocol these parameters instantiate (Annex B)
+and gives no numbers.
 
 An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* of levels
 (`ladderShape`): each level folds some variables, opens `queries` positions and, but for the last,
 commits its folded lane; the final level closes the variables that remain with a sumcheck.
 -/
 
-namespace LeanVM.Parameters.Whir
+namespace Spec.Whir
 
 /-- Variables folded at level 0: the lane fold. -/
 def initialFold : Nat := 6
@@ -130,28 +130,16 @@ def ladder (μ logInvRate : Nat) : Option (List Level) :=
     else none
   else none
 
-end LeanVM.Parameters.Whir
+end Spec.Whir
 
 /-! ## The security target and the stacked claims' cap -/
 
-namespace LeanVM.Protocol.Compile
-
-open LeanVM.Parameters
-
-/-- Every verifier message's round-by-round error, after its grind, is at most
-`2^-securityBits`. Outside the WHIR queries an error is at most `N / |E|`, `|E| = 2^192`, with
-`N ≤ 2^64` (the stack's out-of-domain sample binds its commitment to one polynomial), so no other
-message grinds. -/
-def securityBits : Nat := 128
-
-end LeanVM.Protocol.Compile
-
-namespace LeanVM.Protocol.Verifier
+namespace LeanPcs.Protocol.Verifier
 
 /-- The stacked opening's batching is accounted for up to this many claims, the ring-switched
 one included. -/
 def maxStackedClaims : Nat := 512
 
-end LeanVM.Protocol.Verifier
+end LeanPcs.Protocol.Verifier
 
 end

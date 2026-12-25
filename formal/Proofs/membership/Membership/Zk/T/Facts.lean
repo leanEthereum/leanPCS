@@ -15,7 +15,7 @@ bad challenges (`Conds.lean`), its constructions (`Cancel.lean`) and the masks t
 
 namespace Membership.Zk.T
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
 open Base.Ntt (bitsOf)
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 
@@ -218,7 +218,7 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Lev
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
       LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins
         (ZkLayout.table (Vector.replicate _ 0) masks) ∧
-      ZkLayout.rowBlock (LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+      ZkLayout.rowBlock (LeanPcs.WhirProver.stackWordFast (20 + 6 + 2) 1
         (ZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
   obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z (leaf :: coins.queries) := by
@@ -354,9 +354,9 @@ groups `0 … 16` at their first cell ((C2): the `κ`-masks reach every row). -/
 theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
     ∃ (T : Type) (_ : Fintype T) (κ : T → Vector K (2 ^ (20 + 6 + 2))),
       2 ^ 1088 ≤ Fintype.card T ∧
-        ∀ t t', LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+        ∀ t t', LeanPcs.WhirProver.stackWordFast (20 + 6 + 2) 1
             (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t)).toArray x =
-          LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
+          LeanPcs.WhirProver.stackWordFast (20 + 6 + 2) 1
             (tTab (n := 20 + 6) (Vector.replicate _ 0) (κ t')).toArray x → t = t' := by
   choose κ hκ using fun t : Fin 17 → K ↦
     exists_masks_cells (fun _ _ _ _ ↦ 0) (bumps t) (fun _ _ _ _ h ↦ absurd rfl h) (bumps_supp t)
@@ -571,7 +571,7 @@ theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 2
     (hε : ε ≠ 0) (c : E) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
       LeanPcs.Zk.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = 0 ∧
-      (LeanVM.Prover.prodRound (LeanPcs.Zk.level0Fold ε (tPt p).toList z
+      (LeanPcs.WhirProver.prodRound (LeanPcs.Zk.level0Fold ε (tPt p).toList z
         (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).headD 0 = c := by
   set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
   have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦

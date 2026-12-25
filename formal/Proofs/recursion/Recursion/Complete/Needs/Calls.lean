@@ -17,7 +17,7 @@ all of them), each table evaluated (`costs_le`). The recursion's shapes: π1's s
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics
 open Pi2.Sound (quotientShape)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-- A commitment's calls: at most `2^30`. -/
@@ -29,7 +29,7 @@ abbrev openMax : ℕ := 2 ^ 31
 /-- **The tables of the two counts**, evaluated: `commitCost` up to `32` variables, `openCost` up to `28`. -/
 theorem costs_le :
     (List.range 17).all (fun k ↦ decide (commitCost ⟨16 + k, Frame.logInvRate⟩ ≤ commitMax)) = true ∧
-      (List.range 13).all (fun k ↦ decide (openCost LeanVM.Prover.grindTries ⟨16 + k, Frame.logInvRate⟩ ≤ openMax))
+      (List.range 13).all (fun k ↦ decide (openCost LeanPcs.WhirProver.grindTries ⟨16 + k, Frame.logInvRate⟩ ≤ openMax))
         = true := by
   decide +kernel
 
@@ -39,7 +39,7 @@ theorem commitCost_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 32) : commitCost ⟨
   exact of_decide_eq_true h
 
 theorem openCost_le {n : ℕ} (h1 : 16 ≤ n) (h2 : n ≤ 28) :
-    openCost LeanVM.Prover.grindTries ⟨n, Frame.logInvRate⟩ ≤ openMax := by
+    openCost LeanPcs.WhirProver.grindTries ⟨n, Frame.logInvRate⟩ ≤ openMax := by
   have h := List.all_eq_true.mp costs_le.2 (n - 16) (List.mem_range.mpr (by omega))
   rw [show 16 + (n - 16) = n by omega] at h
   exact of_decide_eq_true h

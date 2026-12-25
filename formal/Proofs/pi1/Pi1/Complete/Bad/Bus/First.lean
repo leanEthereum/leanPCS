@@ -21,7 +21,7 @@ leaf is held by an older edge, and every call of its hash is old (`old_of_shake`
 
 namespace Pi1.Complete.Bad
 
-open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 open PcsUse (leafBytes)
 
@@ -146,8 +146,8 @@ theorem treeFirst : TreeFirst := by
   split at hcm
   next first rest hl =>
     simp only [hl] at hcalls ⊢
-    set h := LeanVM.Protocol.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
-    set word := LeanVM.Prover.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate
+    set h := LeanPcs.Protocol.Verifier.levelHeight (c1Shape T.shape).n first.whir with hh
+    set word := LeanPcs.WhirProver.stackWordFast (c1Shape T.shape).n (c1Shape T.shape).logInvRate
       (c1Words T (qflockOf T)).toArray with hword
     have hlog : ((LeanPcs.Prover.buildTreeM (M := StateM (List KeccakState)) (logPerm g) h word).run []).2 =
         treeLog g h word := by
@@ -161,7 +161,7 @@ theorem treeFirst : TreeFirst := by
     have hh1 : 1 ≤ h := by
       have hr := ladder_head hl
       have : (c1Shape T.shape).logInvRate = 1 := rfl
-      rw [hh, LeanVM.Protocol.Verifier.levelHeight, hr, this]
+      rw [hh, LeanPcs.Protocol.Verifier.levelHeight, hr, this]
       omega
     have htop : HeldE E' x y (topOf g h (leavesOf g h word)) := by
       refine ⟨(x, y), List.mem_cons_self .., ?_⟩

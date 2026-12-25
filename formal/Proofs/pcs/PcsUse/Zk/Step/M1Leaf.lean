@@ -1,15 +1,14 @@
 module
 
 public import PcsUse.Zk.Step.M1Defs
-import LeanVM.Protocol.Compile.Rom.Encoding
-public import LeanVM.Pcs.Zk.Step.M1Leaf
+import LeanPcs.Protocol.Compile.Rom.Encoding
+public import LeanPcs.Zk.Step.M1Leaf
 
 /-!
 # A leaf that is not opened is hidden
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M1Leaf.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.M1Leaf` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 Given that the honest table's strategy reaches a move after a history that is not bad
 (`LeafBad`), or follows it to its end, bytes that the history does not send for the tree of
@@ -29,9 +28,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Prover (Script stackWordFast stackCodes)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open LeanPcs.WhirProver (Script stackWordFast stackCodes)
 open OracleComp OracleSpec
 open scoped ENNReal
 

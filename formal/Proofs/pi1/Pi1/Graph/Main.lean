@@ -17,7 +17,7 @@ related values (`claims_eq`), and the graph's checks are the verifier's zeros (`
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Bytes
+open Spec Spec.Pi1 Spec.Field LeanPcs.Semantics Pi1.Bytes
 
 /-- The recorder's start (`record`'s). -/
 def start0 : Recorder := ⟨#[], {}, #[], #[], 0, 0, 0, #[]⟩

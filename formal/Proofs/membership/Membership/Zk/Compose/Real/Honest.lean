@@ -19,10 +19,10 @@ digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those 
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain)
-open LeanVM.Prover (grindTries)
+open LeanPcs.WhirProver (grindTries)
 
 section With
 

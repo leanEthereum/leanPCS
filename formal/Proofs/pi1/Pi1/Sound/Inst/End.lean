@@ -23,7 +23,7 @@ most `3 · 2^950` at both reference shapes (a call's error, after the lists, at 
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 theorem rounds_length_le : ∀ shape ∈ shapes, (rounds shape).length ≤ 64 := by
   intro shape hs

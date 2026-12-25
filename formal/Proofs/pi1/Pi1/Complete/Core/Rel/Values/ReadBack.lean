@@ -20,7 +20,7 @@ A relation `column(point) = value` holds on the honest stacks when the value is 
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-! ## A term's value -/
 

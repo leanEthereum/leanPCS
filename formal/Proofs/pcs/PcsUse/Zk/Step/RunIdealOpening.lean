@@ -2,22 +2,21 @@ module
 
 public import PcsUse.Zk.Step.RunIdealSteps
 public import PcsUse.Zk.Step.HashedLe
-public import LeanVM.Pcs.Complete.Moves
-public import LeanVM.Pcs.Complete.Levels
+public import LeanPcs.Complete.Moves
+public import LeanPcs.Complete.Levels
 public import PcsUse.Zk.Step.MerkleWalk
 public import PcsUse.Zk.WithHash
-public import LeanVM.Pcs.Zk.Stop.Defs
-public import LeanVM.Protocol.Compile.SpecRules.Grind
-public import LeanVM.Protocol.EndToEnd.Sound.Moves
-public import LeanVM.Pcs.Zk.Stop.Program
-public import LeanVM.Pcs.Zk.Step.RunIdealOpening
+public import LeanPcs.Zk.Stop.Defs
+public import LeanPcs.Protocol.Compile.SpecRules.Grind
+public import LeanPcs.Protocol.EndToEnd.Sound.Moves
+public import LeanPcs.Zk.Stop.Program
+public import LeanPcs.Zk.Step.RunIdealOpening
 
 /-!
 # The opening from a fresh start
 
-Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealOpening.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
-layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
+Generalizes `LeanPcs.Zk.Step.RunIdealOpening` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
+The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
 
 Step S5 of the run against the ideal opening (`RunIdealSteps.lean`) is
 `opening_step_proved` (`RunIdealOpeningStep.lean`), from three steps:
@@ -52,9 +51,9 @@ namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanVM.Prover (prodRound grindTries)
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
+open LeanPcs.WhirProver (prodRound grindTries)
 open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -101,7 +100,7 @@ def DriverLeIdeal : Prop :=
     (s : RomSim) (cch : RomCache) (Ev : History → Prop),
     Agree d d' → d.failed = false → d.sponge.pending.length ≤ rateScalars →
     Sized3 N s cch → SpFresh s cch d.sponge →
-    (d.stopped = true ∨ LeanVM.Protocol.EndToEnd.Sound.Moves (· ≤ Whir.queryGrindingBits) True
+    (d.stopped = true ∨ LeanPcs.Protocol.EndToEnd.Sound.Moves (· ≤ Spec.Whir.queryGrindingBits) True
       (fun _ ↦ True) (fun _ ↦ False) d.program) →
     DriverOk b d →
     Pr{let w ← runS ((c.interp (driveLazy lazyOps grindTries fun _ ↦ (0, []))).run d) s cch}[

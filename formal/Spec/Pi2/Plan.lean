@@ -24,7 +24,7 @@ and stream):
 
 namespace Spec.Pi2.Compile
 
-open LeanVM.Parameters Spec.Pi2.Layout Builder
+open Spec.Field Spec.Pi2.Layout Builder
 
 /-- Bit `k` of bytes, low bit first, as a word `0` or `1`. -/
 def bitWord (bytes : Array UInt8) (k : Nat) : K := K.ofBits ((bytes.getD (k / 8) 0).toNat / 2 ^ (k % 8) % 2)
@@ -89,7 +89,7 @@ end Spec.Pi2.Compile
 
 namespace Spec.Pi2
 
-open LeanVM.Parameters Compile
+open Spec.Field Compile
 
 /-- **π2's witness plan** of a compiled circuit: the circuit, the builder's state after the compiler's run and
 `finish`, and the given words' sources. -/

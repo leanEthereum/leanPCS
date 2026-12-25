@@ -1,9 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import LeanVM.Parameters.Field
+public import LeanPcs.Field
 public import Base.Field.Facts
-public import Common.FieldLaws
+public import LeanPcs.Common.FieldLaws
 public import Security.Probability
 public import Mathlib.Algebra.BigOperators.Intervals
 public import Mathlib.Algebra.CharP.Two
@@ -20,7 +20,7 @@ stated once here (none mentions a definition of the proofs' packages); the field
 
 namespace Base
 
-open LeanVM.Parameters Finset
+open Spec.Field Finset
 
 /-- Left folds agree when the step functions agree on the list's members. -/
 theorem foldl_congr_mem {α β : Type} (f g : β → α → β) :

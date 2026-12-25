@@ -30,15 +30,16 @@ leaves and levels, the folds of the sumcheck and the tables of WHIR.
 
 @[expose] public section
 
-fast_copy_modules Spec holding Spec.Membership.layer LeanVM.Prover.stackCodes LeanVM.Prover.levelCodes
-  LeanVM.Prover.foldPairsA LeanVM.Prover.stackTableA LeanVM.Prover.eqTable LeanPcs.Prover.buildTreeM
-  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanVM.Prover.glueTablesA
-  LeanVM.Prover.queryTableA LeanVM.Prover.tensorA LeanVM.Prover.mleA LeanVM.Protocol.Verifier.multilinearEval
+fast_copy_modules Spec holding Spec.Membership.layer LeanPcs.WhirProver.stackCodes LeanPcs.WhirProver.levelCodes
+  LeanPcs.WhirProver.foldPairsA LeanPcs.WhirProver.stackTableA LeanPcs.WhirProver.eqTable LeanPcs.Prover.buildTreeM
+  LeanPcs.Prover.levelsM LeanPcs.Prover.commit LeanPcs.Prover.Committed.claimAt LeanPcs.WhirProver.glueTablesA
+  LeanPcs.WhirProver.queryTableA LeanPcs.WhirProver.tensorA LeanPcs.WhirProver.mleA
+      LeanPcs.Protocol.Verifier.multilinearEval
 
 namespace Test.Fast
 
-open LeanVM.Parameters LeanVM.Prover LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanPcs
+open Spec.Field LeanPcs.WhirProver LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs
 
 /-- `Spec.Membership.layer`, its entries computed by tasks. -/
 def layerPar {M : Type} [Spec.Membership.Scalable M] (forward : Bool) (offsetDigits : List K) (k : Nat)
@@ -116,9 +117,9 @@ def stackTableAPar (μ : Nat) (stack : Array K) : Array E :=
 def eqTablePar (point : List E) : Array E :=
   point.foldl (fun out r ↦ parMap (· * (1 + r)) out ++ parMap (· * r) out) #[1]
 
-@[csimp] theorem eqTable_eq : @LeanVM.Prover.eqTable = @eqTablePar := by
+@[csimp] theorem eqTable_eq : @LeanPcs.WhirProver.eqTable = @eqTablePar := by
   funext point
-  simp only [LeanVM.Prover.eqTable, eqTablePar, parMap_eq]
+  simp only [LeanPcs.WhirProver.eqTable, eqTablePar, parMap_eq]
 
 /-- `LeanPcs.Prover.levelsM`, each level's parents computed by tasks (`parMapM`). -/
 def levelsMPar {M : Type → Type} [Monad M] (π : KeccakState → M KeccakState) :

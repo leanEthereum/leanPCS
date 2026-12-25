@@ -25,7 +25,7 @@ namespace Membership.F0.ChiCircuit
 
 open Base.Keccak
 
-open LeanVM.Parameters Builder
+open _root_.Spec.Field Builder
 
 /-! ## States and loops -/
 

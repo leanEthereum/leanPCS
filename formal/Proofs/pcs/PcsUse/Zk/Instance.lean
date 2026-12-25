@@ -1,27 +1,27 @@
 module
 
 public import PcsUse.Zk.Layouts
-public import LeanVM.Pcs.Zk.ExistsData
-public import LeanVM.Pcs.Zk.FirstMessage
-public import LeanVM.Pcs.Zk.Step.M1Leaf
-public import LeanVM.Pcs.Zk.Step.M2Rows
-public import LeanVM.Pcs.Zk.Step.LeafEnv
-public import LeanVM.Pcs.Zk.Stop.IdealEvent
+public import LeanPcs.Zk.ExistsData
+public import LeanPcs.Zk.FirstMessage
+public import LeanPcs.Zk.Step.M1Leaf
+public import LeanPcs.Zk.Step.M2Rows
+public import LeanPcs.Zk.Step.LeafEnv
+public import LeanPcs.Zk.Stop.IdealEvent
 
 /-!
 # leanPCS's own layout is a masked layout
 
 `leanPcsLayout`: leanPCS's zero-knowledge layout (`LeanPcs.Zk.table`, `LeanPcs.Zk.point`,
 `LeanPcs.Zk.hides`, at the shapes of `ZkValid`) as a `ZkLayout`, its `good` challenges and bounds
-those of the vendored proof (`LeanVM/Pcs/Zk/AlgFacts.lean`, `Stop/IdealEvent.lean`). Its algebra
-(`leanPcs_facts`) is the vendored proof's lemmas, so `ZkLayoutFacts` holds of at least one layout.
+those of leanPCS's proof (`LeanPcs.Zk.AlgFacts`, `LeanPcs.Zk.Stop.IdealEvent`). Its algebra
+(`leanPcs_facts`) is that proof's lemmas, so `ZkLayoutFacts` holds of at least one layout.
 -/
 
 @[expose] public section
 
 namespace LeanPcs.Zk.Masked
 
-open LeanVM LeanVM.Parameters LeanVM.Protocol
+open LeanPcs Spec.Field LeanPcs.Protocol
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -49,7 +49,7 @@ section Facts
 
 attribute [local instance] leanPcsLayout
 
-/-- **The algebra of leanPCS's layout**, from the vendored proof's `algFacts'`, `free_family`,
+/-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
 theorem leanPcs_facts : ZkLayoutFacts where
   layoutEval hv data masks p := LeanPcs.Zk.algFacts'.layoutEval _ _ hv data masks p

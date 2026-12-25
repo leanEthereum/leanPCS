@@ -104,7 +104,7 @@ fn lean_files() -> Vec<(PathBuf, String)> {
          `membership_lean_data_is_current`): the commitment of the membership circuit's wiring table (`2^22` rows), \
          its\n40-byte root and its out-of-domain answer, a constant of the deployed contract's code.\n-/\n\n",
     );
-    i.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen LeanVM.Parameters\n\n");
+    i.push_str("@[expose] public section\n\nnamespace Spec.Membership.Data\n\nopen Spec.Field\n\n");
     writeln!(
         i,
         "/-- The index commitment's root. -/\ndef indexRoot : Bytes :=\n  {}\n",

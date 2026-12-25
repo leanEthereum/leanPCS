@@ -11,7 +11,7 @@
 
 module
 
-public import LeanVM.Parameters.Generator
+public import LeanPcs.Generator
 public import KeccakVmProofs.Lv42.Spec.Isa
 
 /-!
@@ -36,11 +36,11 @@ The verifier rejects an announcement outside these caps before any reduction run
 `2^64 - 1`, the bound the bus argument needs (specification §6.2). Each cap is a log-2 size, as
 announced, so that `Program.logSize_le`, `HasPublicBoundary` and `Caps` state the verifier's
 checks by name. The codes are symbolic powers of `g`; the value of `g`
-appears only in `LeanVM.Parameters.Generator`.
+appears only in `g` (`Spec.Field`).
 -/
 
 namespace Lv42.Parameters
-open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
+open Spec.Field
 
 @[expose] public section
 
