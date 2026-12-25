@@ -107,14 +107,16 @@ variables. -/
 def indexCommitment (index : Index) : LeanPcs.Commitment :=
   (Id.run (indexCommitmentWith Frame.keccakPermutation index)).getD default
 
-/-- **The deployed index**: the membership circuit's at `2^22` rows. -/
-def deployedIndex : Index := Index.of (membership logRows)
+/-- **The deployed index**: the membership circuit's at `2^22` rows. A function of `()`: a compiled constant would be
+evaluated when every program importing this module starts. -/
+def deployedIndex (_ : Unit) : Index := Index.of (membership logRows)
 
 /-- The deployed index commitment's shape: `2^24` words at leanPCS's rate. -/
 def indexShape : LeanPcs.Shape := ⟨logRows + 2, Frame.logInvRate⟩
 
-/-- The deployed index's committed words (`Index::new`'s table): `σ_u`'s then `σ_v`'s coefficients. -/
-def indexWords : Vector K (2 ^ indexShape.n) := toWords indexShape.n deployedIndex.table
+/-- The deployed index's committed words (`Index::new`'s table): `σ_u`'s then `σ_v`'s coefficients. A function of
+`()`: a compiled constant would be evaluated when every program importing this module starts. -/
+def indexWords (_ : Unit) : Vector K (2 ^ indexShape.n) := toWords indexShape.n (deployedIndex ()).table
 
 end Spec.Membership
 

@@ -59,8 +59,8 @@ theorem atPerm_liftCoins_map (σ : Equiv.Perm KeccakState) {α β : Type} (f : �
 theorem deployedF_relTriple_unif (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     RelTriple (atPerm σ (deployedF st w))
       (proveCellsHFG (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
-        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) deployedIndex.vars
-        deployedIndex st (cells deployedIndex.circuit w)) (EqRel _) := by
+        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) (deployedIndex ()).vars
+        (deployedIndex ()) st (cells (deployedIndex ()).circuit w)) (EqRel _) := by
   rw [atPerm_deployedF]
   unfold proveCellsHF proveCellsHFAt
   refine relTriple_proveCellsHFG _ _ _ (fun d ↦ ?_) (fun d ↦ ?_) _ _ _ _
@@ -89,8 +89,8 @@ def UnifCoupling : Prop :=
   ∀ (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness),
     RelTriple
       (proveCellsHFG (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
-        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) deployedIndex.vars
-        deployedIndex st (cells deployedIndex.circuit w))
+        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (unifWTbl σ) (unifTTbl σ) (deployedIndex ()).vars
+        (deployedIndex ()) st (cells (deployedIndex ()).circuit w))
       (atPerm σ (maskedRpm st w)) fun pb r ↦ pb.2 = true ∨ r = some pb.1
 
 /-- The coupling from uniform tables gives `ProverCoupling`. -/

@@ -188,8 +188,8 @@ and its draws the model's coins. -/
 theorem atPerm_deployedF (σ : Equiv.Perm KeccakState) (st : Statement) (w : Witness) :
     atPerm σ (deployedF st w) =
       proveCellsHF (fun x ↦ pure (LeanPcs.shake256_320With (M := Id) (fun y ↦ σ y) x).run) (fun x ↦ pure (σ x))
-        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) deployedIndex st
-        (cells deployedIndex.circuit w) := by
+        (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) (deployedIndex ()) st
+        (cells (deployedIndex ()).circuit w) := by
   rw [deployedF, proveCellsHF_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f),
     funext (atPerm_shake σ), funext (atPerm_queryPermutation σ)]
 

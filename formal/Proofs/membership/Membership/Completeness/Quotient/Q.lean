@@ -428,10 +428,10 @@ theorem coeff_DuDv_top (α : E) :
       (2 ^ 23 - 1) + (2 ^ 23 - 1) :=
     natDegree_mul_le_of_le (natDegree_add_le_of_degree_le (hc' α) hsu) (natDegree_add_le_of_degree_le (hc' α) hsv)
   have htopU : (Membership.F1.mapE I0.sigmaU : E[X]).coeff (2 ^ 23 - 1) =
-      ofK (deployedIndex.sigmaU.getD (2 ^ 23 - 1) 0) := by
+      ofK ((deployedIndex ()).sigmaU.getD (2 ^ 23 - 1) 0) := by
     rw [I0_sigmaU, Membership.F1.mapE, map_nov, coeff_nov_top, algebraMap_apply_eq_ofK]
   have htopV : (Membership.F1.mapE I0.sigmaV : E[X]).coeff (2 ^ 23 - 1) =
-      ofK (deployedIndex.sigmaV.getD (2 ^ 23 - 1) 0) := by
+      ofK ((deployedIndex ()).sigmaV.getD (2 ^ 23 - 1) 0) := by
     rw [I0_sigmaV, Membership.F1.mapE, map_nov, coeff_nov_top, algebraMap_apply_eq_ofK]
   rw [e, show (2 ^ 24 : ℕ) = (1 + 1) + ((2 ^ 23 - 1) + (2 ^ 23 - 1)) by norm_num,
     coeff_mul_add_eq_of_natDegree_le hA hB, coeff_mul_add_eq_of_natDegree_le (hlin _ _) (hlin _ _),
@@ -537,11 +537,11 @@ variable (st : Statement) (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.size = 
 
 /-- `q`'s coefficients. -/
 noncomputable abbrev qC : Array E :=
-  (quotientCoefficients deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).1
+  (quotientCoefficients (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).1
 
 /-- `D_u D_v`'s coefficients. -/
 noncomputable abbrev ddC : Array E :=
-  (quotientCoefficients deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).2
+  (quotientCoefficients (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).2
 
 include hu in
 theorem cv_u {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (coefficients 23 0 u)).getD i 0 = (msg₁ u v).u.eval (xc i) := by
@@ -552,11 +552,11 @@ theorem cv_v {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (coefficients 23 0 v)).getD i 
   rw [cv, values_pad_K _ (by rw [Base.Ntt.coefficients_size, hv]) (by norm_num) hi, msg₁_v]
 
 /-- The coset values of `sigmaU` are those of the instance's `σ_u`. -/
-theorem cv_sigmaU {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 deployedIndex.sigmaU).getD i 0 = I0.sigmaU.eval (xc i) := by
+theorem cv_sigmaU {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (deployedIndex ()).sigmaU).getD i 0 = I0.sigmaU.eval (xc i) := by
   rw [cv, values_pad_K _ Membership.Claims.sigmaU_size (by norm_num) hi, I0_sigmaU]
 
 /-- The coset values of `sigmaV` are those of the instance's `σ_v`. -/
-theorem cv_sigmaV {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 deployedIndex.sigmaV).getD i 0 = I0.sigmaV.eval (xc i) := by
+theorem cv_sigmaV {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (deployedIndex ()).sigmaV).getD i 0 = I0.sigmaV.eval (xc i) := by
   rw [cv, values_pad_K _ Membership.Claims.sigmaV_size (by norm_num) hi, I0_sigmaV]
 
 theorem cv_h {i : ℕ} (hi : i < 2 ^ 24) : (cv 24 (hC u v α)).getD i 0 = (hPoly u v α).eval (ofK (xc i)) := by
@@ -570,8 +570,8 @@ include hu hv in
 theorem qPair_fst (Q : E[X])
     (hQ : Membership.F1.mapE (Membership.F1.vT' P0) * Q =
       numer I0 (Membership.F0.stmtOf st) (msg₁ u v) (hPoly u v α) α) {i : ℕ} (hi : i < 2 ^ 24) :
-    (qPair 24 st.words (cv 24 (coefficients 23 0 u)) (cv 24 (coefficients 23 0 v)) (cv 24 deployedIndex.sigmaU)
-        (cv 24 deployedIndex.sigmaV) (cv 24 (hC u v α)) α i).1 = Q.eval (ofK (xc i)) := by
+    (qPair 24 st.words (cv 24 (coefficients 23 0 u)) (cv 24 (coefficients 23 0 v)) (cv 24 (deployedIndex ()).sigmaU)
+        (cv 24 (deployedIndex ()).sigmaV) (cv 24 (hC u v α)) α i).1 = Q.eval (ofK (xc i)) := by
   have hu1 : (cv 24 (coefficients 23 0 u)).getD (i ^^^ 1) 0 = (msg₁ u v).u.eval (xc i + 1) := by
     rw [cv_u u v hu (xor_one_lt hi (by norm_num)), xc_xor_one]
   have hv1 : (cv 24 (coefficients 23 0 v)).getD (i ^^^ 1) 0 = (msg₁ u v).v.eval (xc i + 1) := by
@@ -587,18 +587,18 @@ theorem qPair_fst (Q : E[X])
 
 /-- **`D_u D_v`'s value at the coset point `i`.** -/
 theorem qPair_snd {i : ℕ} (hi : i < 2 ^ 24) :
-    (qPair 24 st.words (cv 24 (coefficients 23 0 u)) (cv 24 (coefficients 23 0 v)) (cv 24 deployedIndex.sigmaU)
-        (cv 24 deployedIndex.sigmaV) (cv 24 (hC u v α)) α i).2 =
+    (qPair 24 st.words (cv 24 (coefficients 23 0 u)) (cv 24 (coefficients 23 0 v)) (cv 24 (deployedIndex ()).sigmaU)
+        (cv 24 (deployedIndex ()).sigmaV) (cv 24 (hC u v α)) α i).2 =
       (Membership.F1.DuPoly I0 α * Membership.F1.DvPoly I0 α).eval (ofK (xc i)) :=
   code_point2 I0 α (xc i) _ _ _ (cv_sigmaU hi) (cv_sigmaV hi) gamma1_eq'
 
 theorem qC_eq : qC st u v α = coefficients 24 (cosetOffset 24)
-    ((qParts 24 deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.1)) := by
+    ((qParts 24 (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.1)) := by
   rw [qC, quotientCoefficients_fst, deployedIndex_vars]
 
 /-- `ddC` interpolates the second components of `qParts` on the coset. -/
 theorem ddC_eq : ddC st u v α = coefficients 24 (cosetOffset 24)
-    ((qParts 24 deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.2)) := by
+    ((qParts 24 (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map (·.2)) := by
   rw [ddC, quotientCoefficients_snd, deployedIndex_vars]
 
 include hu hv in

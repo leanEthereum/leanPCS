@@ -18,8 +18,8 @@ namespace Spec.Pi2.Data
 
 open Spec.Field
 
-/-- S32's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^23` positions, rows of `2^5`, 190 formulas, 301 pairs (9 pull-less) in 93 groups, 3 reads, 99 public terms. -/
-def s32Circuit : Circuit where
+/-- S32's circuit at the reference shape (128 signatures, `SetupRoots::REFERENCE`): `2^23` positions, rows of `2^5`, 190 formulas, 301 pairs (9 pull-less) in 93 groups, 3 reads, 99 public terms. A function of `()`: a compiled constant would be evaluated when every program importing this module starts. -/
+def s32Circuit (_ : Unit) : Circuit where
   logN := 23
   logRow := 5
   formulas := #[
@@ -621,8 +621,8 @@ def s32Circuit : Circuit where
   kappaHash := [0xed, 0x75, 0x67, 0x8a, 0x64, 0xb4, 0xcd, 0x82, 0xe2, 0x64, 0x0a, 0x42, 0x85, 0xfd, 0x30, 0x6f, 0x31, 0x7d, 0x54, 0xe4, 0x64, 0x9e, 0x98, 0xbf, 0x89, 0x17, 0xab, 0xd7, 0x98, 0x7c, 0x37, 0x43]
   sigma := (compileLayout .thirtyTwo Pi1.Data.graph pi1Iv).sigma
 
-/-- S32's circuit at 8 signatures (`keccak8_rec4`'s setup roots): `2^23` positions, rows of `2^5`, 190 formulas, 298 pairs (6 pull-less) in 93 groups, 3 reads, 92 public terms. -/
-def s32Circuit8 : Circuit where
+/-- S32's circuit at 8 signatures (`keccak8_rec4`'s setup roots): `2^23` positions, rows of `2^5`, 190 formulas, 298 pairs (6 pull-less) in 93 groups, 3 reads, 92 public terms. A function of `()`: a compiled constant would be evaluated when every program importing this module starts. -/
+def s32Circuit8 (_ : Unit) : Circuit where
   logN := 23
   logRow := 5
   formulas := #[

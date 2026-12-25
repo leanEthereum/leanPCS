@@ -5,8 +5,9 @@
 # 1. Zero-knowledge Keccak-256 Merkle membership (v5d, docs/membership.md): the prover's time, then the
 #    contract's gas.
 # 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from leanVM's execution trace to
-#    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: 2.a in D8t's rows
-#    of 8 (gas-optimized) and 2.b in S32's rows of 32 with the block fold (prover-optimized; docs/recursion.md).
+#    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: recursion
+#    Slow-Prover/Low-Gas in D8t's rows of 8 and recursion Fast-Prover/High-Gas in S32's rows of 32 with the block
+#    fold (docs/recursion.md).
 #    The trace is written once, by leanVM at commit 9d50c92a3 (the Keccak VM) patched by
 #    crates/leanvm/univariate/src/prover/dump_keccak/apply.sh, and kept in $BENCH_DIR. The gas is measured on the
 #    committed π1 proof at XMSS signatures (crates/leanvm/univariate/tests/vectors/keccak<XMSS>_rec4.txt).
@@ -19,8 +20,9 @@
 #
 # BENCH_DIR (default target/bench) keeps leanVM's tree, the trace and the runs' logs; LEANVM_REPO is where leanVM is
 # fetched from; RUSTFLAGS defaults to -C target-cpu=native. REPEAT (default 1) runs the three provers that many times,
-# interleaved (membership, leanVM 2.a, leanVM 2.b, membership, ...), and reports their medians; each leanVM run is
-# itself the median of 5 warm passes. BENCH_PIN prefixes the timed commands only (the builds run first, unpinned).
+# interleaved (membership, recursion Slow-Prover/Low-Gas, recursion Fast-Prover/High-Gas, membership, ...), and
+# reports their medians; each recursion run is itself the median of 5 warm passes. BENCH_PIN prefixes the timed
+# commands only (the builds run first, unpinned).
 #
 # The EIP draft's figures are medians of five interleaved runs on 8 physical cores of an idle AMD EPYC 9355P, with
 # RUSTFLAGS as AGENTS.md ("Build and test") gives them for Zen 5:
@@ -66,6 +68,9 @@ echo "== Building"
 quiet "$logs/build-membership" cargo bench -p quotient --bench membership --no-run
 quiet "$logs/build-leanvm" cargo test --release -p leanvm_rec --test pipeline --no-run
 
+# The name of the recursion variant with π2 in rows of PI2_ROWS (`variant <PI2_ROWS>`): D8t's 8 or S32's 32.
+variant() { if [ "$1" = 8 ]; then echo Slow-Prover/Low-Gas; else echo Fast-Prover/High-Gas; fi; }
+
 run=1
 while [ "$run" -le "$repeat" ]; do
     echo "== Provers (run $run of $repeat)"
@@ -74,7 +79,7 @@ while [ "$run" -le "$repeat" ]; do
     for rows in 8 32; do
         quiet "$logs/pipeline-$rows.$run" env LEANVM_TRACE="$trace" PI2_ROWS=$rows PIPELINE_REPEAT=5 $pin \
             cargo test --release -p leanvm_rec --test pipeline -- --ignored --nocapture
-        awk -v r=$rows '$2 == "s" && $3 == "total" { printf "leanVM %s  %.3f s\n", r == 8 ? "2.a" : "2.b", $1 }' \
+        awk -v l="$(variant $rows)" '$2 == "s" && $3 == "total" { printf "recursion %s  %.3f s\n", l, $1 }' \
             "$logs/pipeline-$rows.$run"
     done
     run=$((run + 1))
@@ -104,7 +109,7 @@ row() {
     c=$(bench "$4" "$5" claims)
     awk -v l="$1" -v p="$2" -v m="$3" -v c="$c" -v d="$(bench "$4" "$5" calldata)" \
         -v g="$(grouped "$(bench "$4" "$5" piop)")" -v t="$(grouped "$(bench "$4" "$5" total)")" 'BEGIN {
-        printf "%-11s prover %.2f s (measured %.3f s, peak %s), calldata %s bytes, PIOP %s gas, %s claims, total %s",
+        printf "%-31s prover %.2f s (measured %.3f s, peak %s), calldata %s bytes, PIOP %s gas, %s claims, total %s",
             l, p + 0.1 * c, p, m, d, g, c, t; print " gas" }'
 }
 
@@ -117,5 +122,5 @@ row "membership:" "$m_prover" "$m_memory GiB" "$logs/membership-gas" membership
 for rows in 8 32; do
     prover=$(cat "$logs"/pipeline-$rows.* | awk '$2 == "s" && $3 == "total" { print $1 }' | median)
     memory=$(cat "$logs"/pipeline-$rows.* | awk '/^peak RSS/ { print $3 }' | sort -g | tail -n 1)
-    row "leanVM $([ $rows = 8 ] && echo 2.a || echo 2.b):" "$prover" "$memory GB" "$logs/leanvm-gas-$rows" leanvm
+    row "recursion $(variant $rows):" "$prover" "$memory GB" "$logs/leanvm-gas-$rows" leanvm
 done

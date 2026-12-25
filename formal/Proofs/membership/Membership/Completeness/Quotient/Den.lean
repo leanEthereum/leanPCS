@@ -217,11 +217,13 @@ theorem coeffB_eq (su sv : Array K) (e : ℕ) (he : e ≤ 2) :
 
 theorem toWords_toArray (n : ℕ) (a : Array K) : (toWords n a).toArray = padTo a (2 ^ n) := rfl
 
-theorem bsu_getD {i : ℕ} (hi : i < 2 ^ 24) : (bsu deployedIndex).getD i 0 = (cv 24 deployedIndex.sigmaU).getD i 0 := by
+theorem bsu_getD {i : ℕ} (hi : i < 2 ^ 24) :
+    (bsu (deployedIndex ())).getD i 0 = (cv 24 (deployedIndex ()).sigmaU).getD i 0 := by
   rw [cv_sigmaU hi, bsu, deployedIndex_vars, toWords_toArray,
     values_pad_K _ Membership.Claims.sigmaU_size rfl hi, I0_sigmaU]
 
-theorem bsv_getD {i : ℕ} (hi : i < 2 ^ 24) : (bsv deployedIndex).getD i 0 = (cv 24 deployedIndex.sigmaV).getD i 0 := by
+theorem bsv_getD {i : ℕ} (hi : i < 2 ^ 24) :
+    (bsv (deployedIndex ())).getD i 0 = (cv 24 (deployedIndex ()).sigmaV).getD i 0 := by
   rw [cv_sigmaV hi, bsv, deployedIndex_vars, toWords_toArray,
     values_pad_K _ Membership.Claims.sigmaV_size rfl hi, I0_sigmaV]
 
@@ -233,14 +235,14 @@ variable (st : Statement) (u v : Array K) (α : E)
 
 /-- `D_u D_v`'s coset coefficient `n'` of the `α^e` part. -/
 noncomputable abbrev cE (e : ℕ) : K :=
-  coefficientsF lam24 24 (eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) e) (2 ^ 23)
+  coefficientsF lam24 24 (eK (cv 24 (deployedIndex ()).sigmaU) (cv 24 (deployedIndex ()).sigmaV) e) (2 ^ 23)
 
 /-- **The denominator's `D_u D_v` part, by linearity**: `Σ_e α^e c_e`. -/
 theorem ddC_top : (ddC st u v α).getD (2 ^ 23) 0 = ∑ e ∈ range 5, α ^ e * ofK (cE e) := by
   have hV : ∀ i < 2 ^ 24,
-      ((qParts 24 deployedIndex st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map
+      ((qParts 24 (deployedIndex ()) st.words (coefficients 23 0 u) (coefficients 23 0 v) (hC u v α) α).map
         (·.2)).getD i 0 =
-      ∑ e ∈ range 5, α ^ e * ofK (eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) e i) :=
+      ∑ e ∈ range 5, α ^ e * ofK (eK (cv 24 (deployedIndex ()).sigmaU) (cv 24 (deployedIndex ()).sigmaV) e i) :=
     fun i hi ↦ (qParts_getD _ _ _ _ _ _ _ hi).trans (pair_expand α _ _ i)
   rw [ddC_eq, Base.Ntt.coefficients_getD_E' 24 _ _ (qParts_size _ _ _ _ _ _ _) _ (by norm_num),
     coefficientsF_congr lam24 24 hV (by norm_num), coefficientsF_sum]
@@ -256,8 +258,8 @@ theorem cv_coefficientsF (a : Array K) (ha : a.size = 2 ^ 23) :
     padTo_getD_K _ (by norm_num), Base.arr_getD_ge a 0 (le_of_eq ha)]
 
 theorem c3_eq_zero : cE 3 = 0 := by
-  have e : eK (cv 24 deployedIndex.sigmaU) (cv 24 deployedIndex.sigmaV) 3 =
-      fun i ↦ ((cv 24 deployedIndex.sigmaU).getD i 0 + (cv 24 deployedIndex.sigmaV).getD i 0) +
+  have e : eK (cv 24 (deployedIndex ()).sigmaU) (cv 24 (deployedIndex ()).sigmaV) 3 =
+      fun i ↦ ((cv 24 (deployedIndex ()).sigmaU).getD i 0 + (cv 24 (deployedIndex ()).sigmaV).getD i 0) +
         gamma1 (2 ^ 23) * 1 := by
     funext i; rw [eK_3, mul_one]
   rw [cE, e, coefficientsF_add, coefficientsF_add, coefficientsF_mul,
@@ -266,13 +268,13 @@ theorem c3_eq_zero : cE 3 = 0 := by
   ring
 
 theorem coeffB_cE (e : ℕ) (he : e ≤ 2) :
-    coeffB 24 (bsu deployedIndex) (bsv deployedIndex) e = cE e := by
+    coeffB 24 (bsu (deployedIndex ())) (bsv (deployedIndex ())) e = cE e := by
   rw [coeffB_eq _ _ e he]
   exact coefficientsF_congr lam24 24 (fun i hi ↦ eK_congr (bsu_getD hi) (bsv_getD hi) e) (by norm_num)
 
 /-- **The denominator is `bPoly` at `α`.** -/
 theorem den_eq : (ddC st u v α).getD (2 ^ 23) 0 + ofK sigmaTop = bPoly.eval α := by
-  have hd : deployedIndex.bDenominator = (cE 0 + sigmaTop, cE 1, cE 2) := by
+  have hd : (deployedIndex ()).bDenominator = (cE 0 + sigmaTop, cE 1, cE 2) := by
     rw [bDenominator_eq, deployedIndex_vars, coeffB_cE 0 (by norm_num), coeffB_cE 1 (by norm_num),
       coeffB_cE 2 (by norm_num)]
     rfl
@@ -287,9 +289,9 @@ end Run
 /-- **`wiringCheck` makes `bPoly` nonzero.** -/
 theorem bPoly_ne (hW : wiringCheck = true) : bPoly ≠ 0 := by
   intro h
-  have h2 : bPoly.coeff 2 = ofK deployedIndex.bDenominator.2.2 := by unfold bPoly; simp
-  have h1 : bPoly.coeff 1 = ofK deployedIndex.bDenominator.2.1 := by unfold bPoly; simp
-  have h0 : bPoly.coeff 0 = ofK deployedIndex.bDenominator.1 := by unfold bPoly; simp
+  have h2 : bPoly.coeff 2 = ofK (deployedIndex ()).bDenominator.2.2 := by unfold bPoly; simp
+  have h1 : bPoly.coeff 1 = ofK (deployedIndex ()).bDenominator.2.1 := by unfold bPoly; simp
+  have h0 : bPoly.coeff 0 = ofK (deployedIndex ()).bDenominator.1 := by unfold bPoly; simp
   rw [h, coeff_zero] at h2 h1 h0
   have e2 := ofK_injective (h2.symm.trans ofK_zero.symm)
   have e1 := ofK_injective (h1.symm.trans ofK_zero.symm)

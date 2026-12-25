@@ -36,7 +36,7 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- `prefixE` in any monad. -/
 def prefixWith (witness : Witness) : m (Option (Prover.Committed indexShapeD) × Columns) := do
-  let index ← Prover.commitH H π indexShapeD (toWords deployedIndex.vars deployedIndex.table)
+  let index ← Prover.commitH H π indexShapeD (toWords (deployedIndex ()).vars (deployedIndex ()).table)
   let padding ← lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   return (index, columnsFrom witness padding.toArray)
 
@@ -51,8 +51,8 @@ def claimsWith (statement : Statement) (indexCom wCom tCom : Commitment) (chain 
     m (List E × Option (Commitments × Claims)) := do
   let (s, _) ← (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith π
-  let revealed := revealedAt deployedIndex cols.uC cols.vC s
-  let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) deployedIndex.circuit.logRows
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
+  let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)
 
 /-- `indexOpenE` in any monad. -/

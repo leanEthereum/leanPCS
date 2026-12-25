@@ -263,9 +263,18 @@ fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit, si
     {
         let spec = Spec::of(c);
         let (sigma_hash, kappa_hash) = column_hashes(c);
+        // A circuit with `σ` is a function of `()`: a compiled constant would be evaluated when a program starts.
+        let (lazy, unit) = match sigma {
+            Some(_) => (
+                " A function of `()`: a compiled constant would be evaluated when every program importing this module \
+                 starts.",
+                " (_ : Unit)",
+            ),
+            None => ("", ""),
+        };
         writeln!(
             w,
-            "/-- {rows}'s circuit at {at}: `2^{}` positions, rows of `2^{}`, {} formulas, {} pairs ({} pull-less) in {} groups, {} reads, {} public terms. -/",
+            "/-- {rows}'s circuit at {at}: `2^{}` positions, rows of `2^{}`, {} formulas, {} pairs ({} pull-less) in {} groups, {} reads, {} public terms.{lazy} -/",
             c.log_n,
             c.log_row,
             c.formulas.len(),
@@ -276,7 +285,7 @@ fn circuit_def(w: &mut String, rows: &str, name: &str, at: &str, c: &Circuit, si
             c.public.len()
         )
         .unwrap();
-        writeln!(w, "def {name} : Circuit where").unwrap();
+        writeln!(w, "def {name}{unit} : Circuit where").unwrap();
         writeln!(w, "  logN := {}", c.log_n).unwrap();
         writeln!(w, "  logRow := {}", c.log_row).unwrap();
         let formulas: Vec<String> = c.formulas.iter().map(|f| format!("    {}", formula_text(f))).collect();

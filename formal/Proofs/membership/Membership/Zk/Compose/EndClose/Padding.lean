@@ -38,7 +38,7 @@ open scoped ENNReal
 /-! ## The padding rows -/
 
 /-- The deployed circuit's padding rows: `2^22 − usedRows` of them. -/
-abbrev PadX : Type := PadRow deployedIndex → K
+abbrev PadX : Type := PadRow (deployedIndex ()) → K
 
 /-- Three tables of the padding rows' words: `x`, then `c` and `e` (`y`). -/
 abbrev PadT : Type := PadX × (PadX × PadX)
@@ -50,14 +50,14 @@ def padList (t : PadT) : List K := (paddingOf t.1 t.2.1 t.2.2).toList
 noncomputable def padD : ProbComp (List K) := (draws paddingCount uniformWord).toProbComp
 
 /-- At least `191,677` padding rows: the builder's rows are at most `4,002,123` (`S_le`). -/
-theorem paddingRows_ge : 191677 ≤ 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows := by
+theorem paddingRows_ge : 191677 ≤ 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows := by
   rw [Membership.Completeness.deployedIndex_circuit, Claims.membership_logRows,
     show (logRows : Nat) = 22 from rfl, F0.SigmaEq.usedRows5, Membership.F0.PaddedCircuit.usedR_eq]
   have h := Membership.F0.ChiClosed.S_le
   omega
 
-theorem paddingCount_eq : paddingCount = 3 * (2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows) :=
-  rfl
+theorem paddingCount_eq :
+    paddingCount = 3 * (2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows) := rfl
 
 /-- The tables are read back from their padding words. -/
 theorem padList_injective : Function.Injective padList := by
@@ -65,8 +65,8 @@ theorem padList_injective : Function.Injective padList := by
   have h' : paddingOf t.1 t.2.1 t.2.2 = paddingOf t'.1 t'.2.1 t'.2.2 := by
     have := congrArg List.toArray h
     simpa [padList] using this
-  obtain ⟨hx, he, hc⟩ := padWord_paddingOf (index := deployedIndex) t.1 t.2.1 t.2.2
-  obtain ⟨hx', he', hc'⟩ := padWord_paddingOf (index := deployedIndex) t'.1 t'.2.1 t'.2.2
+  obtain ⟨hx, he, hc⟩ := padWord_paddingOf (index := deployedIndex ()) t.1 t.2.1 t.2.2
+  obtain ⟨hx', he', hc'⟩ := padWord_paddingOf (index := deployedIndex ()) t'.1 t'.2.1 t'.2.2
   rw [h'] at hx he hc
   obtain ⟨a, b, c⟩ := t
   obtain ⟨a', b', c'⟩ := t'
@@ -75,7 +75,7 @@ theorem padList_injective : Function.Injective padList := by
 
 /-- **Every list of `paddingCount` words is the padding words of three tables.** -/
 theorem mem_range_padList {l : List K} (hl : l.length = paddingCount) : l ∈ Set.range padList := by
-  set N := 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows
+  set N := 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows
   refine ⟨(fun i ↦ l.getD (3 * i.val) 0, fun i ↦ l.getD (3 * i.val + 2) 0, fun i ↦ l.getD (3 * i.val + 1) 0), ?_⟩
   have key : ∀ (j : ℕ) (hj : j < l.length), l.getD j 0 = l[j] := fun j hj ↦ by
     simp [List.getD_eq_getElem?_getD, hj]
@@ -128,18 +128,18 @@ theorem pr_padD_bind {β : Type} (G : List K → ProbComp β) (q : β → Prop) 
 /-! ## Two continuations of the padding words -/
 
 /-- **The uniform probability of the bad `x`-words.** -/
-noncomputable def badX : ℝ≥0∞ := (uniformPmf PadX).toOuterMeasure (Bad (padPoint deployedIndex))
+noncomputable def badX : ℝ≥0∞ := (uniformPmf PadX).toOuterMeasure (Bad (padPoint (deployedIndex ())))
 
 /-- **Two continuations that agree on average over `c, e` for every `x` off `Bad`** differ by at most `badX`. -/
 theorem pr_padD_le {β : Type} (G₁ G₂ : List K → ProbComp β) (q : β → Prop)
-    (h : ∀ x ∉ Bad (padPoint deployedIndex), ∑' ce : PadX × PadX, Pr{let y ← G₁ (padList (x, ce))}[q y] =
+    (h : ∀ x ∉ Bad (padPoint (deployedIndex ())), ∑' ce : PadX × PadX, Pr{let y ← G₁ (padList (x, ce))}[q y] =
       ∑' ce : PadX × PadX, Pr{let y ← G₂ (padList (x, ce))}[q y]) :
     Pr{let y ← padD >>= G₁}[q y] ≤ Pr{let y ← padD >>= G₂}[q y] + badX := by
   classical
   have hp : ∀ F : PadT → ℝ≥0∞, ∑' t, F t = ∑' x : PadX, ∑' ce : PadX × PadX, F (x, ce) :=
     fun F ↦ tsum_prod (f := fun x ce ↦ F (x, ce))
   rw [pr_padD_bind, pr_padD_bind, ENNReal.tsum_mul_left, ENNReal.tsum_mul_left, hp, hp]
-  set B := Bad (padPoint deployedIndex)
+  set B := Bad (padPoint (deployedIndex ()))
   have hx : ∀ x : PadX, ∑' ce : PadX × PadX, Pr{let y ← G₁ (padList (x, ce))}[q y] ≤
       ∑' ce : PadX × PadX, Pr{let y ← G₂ (padList (x, ce))}[q y] +
         if x ∈ B then (Fintype.card (PadX × PadX) : ℝ≥0∞) else 0 := by
@@ -177,7 +177,7 @@ theorem pr_padD_le {β : Type} (G₁ G₂ : List K → ProbComp β) (q : β → 
 
 /-- **The revealed values** of the columns of the cells `cells` with the padding words `pad`, at `s`. -/
 def revOf (cells : Array K) (pad : List K) (s : E) : List E :=
-  revealedAt deployedIndex (colsOf cells pad.toArray).uC (colsOf cells pad.toArray).vC s
+  revealedAt (deployedIndex ()) (colsOf cells pad.toArray).uC (colsOf cells pad.toArray).vC s
 
 /-- The last two revealed values read no column. -/
 theorem revealedAt_drop' (index : Index) (uC vC : Array K) (s : E) :
@@ -207,48 +207,48 @@ theorem tsum_comp_eq {α β : Type} [Fintype α] [Nonempty α] (g : α → β) (
     (ENNReal.natCast_ne_top _), one_mul]
 
 /-- The reveal step's hypotheses on the deployed index. -/
-theorem reveal_hyps : deployedIndex.circuit.logRows + 1 ≤ basisSize ∧
-    deployedIndex.circuit.usedRows ≤ 2 ^ deployedIndex.circuit.logRows ∧
-    6 ≤ 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows := by
+theorem reveal_hyps : (deployedIndex ()).circuit.logRows + 1 ≤ basisSize ∧
+    (deployedIndex ()).circuit.usedRows ≤ 2 ^ (deployedIndex ()).circuit.logRows ∧
+    6 ≤ 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows := by
   have h := paddingRows_ge
   refine ⟨?_, ?_, by omega⟩
   · rw [Membership.Completeness.deployedIndex_circuit, Claims.membership_logRows]
     decide
-  · have : 0 < 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows := by omega
+  · have : 0 < 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows := by omega
     omega
 
 /-- **Off `Bad` and for `s ∉ K`, two cells' revealed values give a continuation one average over `c, e`.** -/
 theorem tsum_rev_eq {β : Type} (cells₁ cells₂ : Array K) {s : E} (hs : s ∉ Set.range (algebraMap K E))
-    (F : List E → ProbComp β) (q : β → Prop) {x : PadX} (hx : x ∉ Bad (padPoint deployedIndex)) :
+    (F : List E → ProbComp β) (q : β → Prop) {x : PadX} (hx : x ∉ Bad (padPoint (deployedIndex ()))) :
     ∑' ce : PadX × PadX, Pr{let y ← F (revOf cells₁ (padList (x, ce)) s)}[q y] =
       ∑' ce : PadX × PadX, Pr{let y ← F (revOf cells₂ (padList (x, ce)) s)}[q y] := by
   obtain ⟨hh, hused, hN⟩ := reveal_hyps
   have hsplit : ∀ (cells : Array K) (ce : PadX × PadX), revOf cells (padList (x, ce)) s =
-      (revealedAt deployedIndex
-        (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells (paddingOf x ce.1 ce.2)).1)
-        (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells (paddingOf x ce.1 ce.2)).2)
+      (revealedAt (deployedIndex ())
+        (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells (paddingOf x ce.1 ce.2)).1)
+        (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells (paddingOf x ce.1 ce.2)).2)
         s).take 3 ++ (revOf #[] [] s).drop 3 := fun cells ce ↦ by
     rw [← revOf_drop cells (padList (x, ce)) s, ← List.take_append_drop 3 (revOf cells (padList (x, ce)) s)]
     simp [revOf, padList, colsOf]
   simp only [hsplit]
-  rw [tsum_comp_eq (fun ce : PadX × PadX ↦ (revealedAt deployedIndex
-      (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells₁ (paddingOf x ce.1 ce.2)).1)
-      (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells₁ (paddingOf x ce.1 ce.2)).2)
+  rw [tsum_comp_eq (fun ce : PadX × PadX ↦ (revealedAt (deployedIndex ())
+      (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells₁ (paddingOf x ce.1 ce.2)).1)
+      (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells₁ (paddingOf x ce.1 ce.2)).2)
       s).take 3) (fun v ↦ Pr{let y ← F (v ++ (revOf #[] [] s).drop 3)}[q y]),
-    tsum_comp_eq (fun ce : PadX × PadX ↦ (revealedAt deployedIndex
-      (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells₂ (paddingOf x ce.1 ce.2)).1)
-      (coefficients (deployedIndex.vars - 1) 0 (columnsOf deployedIndex cells₂ (paddingOf x ce.1 ce.2)).2)
+    tsum_comp_eq (fun ce : PadX × PadX ↦ (revealedAt (deployedIndex ())
+      (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells₂ (paddingOf x ce.1 ce.2)).1)
+      (coefficients ((deployedIndex ()).vars - 1) 0 (columnsOf (deployedIndex ()) cells₂ (paddingOf x ce.1 ce.2)).2)
       s).take 3) (fun v ↦ Pr{let y ← F (v ++ (revOf #[] [] s).drop 3)}[q y]),
-    (revealed_uniform deployedIndex hh hused hN cells₁).2 s hs x hx,
-    (revealed_uniform deployedIndex hh hused hN cells₂).2 s hs x hx]
+    (revealed_uniform (deployedIndex ()) hh hused hN cells₁).2 s hs x hx,
+    (revealed_uniform (deployedIndex ()) hh hused hN cells₂).2 s hs x hx]
 
 /-- **`badX ≤ 2^-126`.** -/
 theorem badX_le : badX ≤ ENNReal.ofReal ((1 / 2 ^ 126 : Rat) : ℝ) := by
   obtain ⟨hh, hused, hN⟩ := reveal_hyps
-  refine ((revealed_uniform deployedIndex hh hused hN #[]).1).trans ?_
+  refine ((revealed_uniform (deployedIndex ()) hh hused hN #[]).1).trans ?_
   have hK : (2 : ℝ≥0∞) ≤ Fintype.card K := by exact_mod_cast Fintype.one_lt_card
   have hn := paddingRows_ge
-  generalize 2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows = n at hn ⊢
+  generalize 2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows = n at hn ⊢
   have hK0 : (Fintype.card K : ℝ≥0∞) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
   have hKt : (Fintype.card K : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hsplit : (Fintype.card K : ℝ≥0∞) ^ n = (Fintype.card K : ℝ≥0∞) ^ 17 * (Fintype.card K : ℝ≥0∞) ^ (n - 17) := by

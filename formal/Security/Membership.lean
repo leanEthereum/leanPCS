@@ -45,7 +45,7 @@ open Spec.Membership (Statement Witness Relation Proof)
 
 /-- **The setup**: the index committed by leanPCS over the random permutation, and the calls it made. -/
 def setup : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
-  Frame.honestCommitment Spec.Membership.indexShape Spec.Membership.indexWords
+  Frame.honestCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ())
 
 /-- **The PIOP contract in the model**, at the index commitment `index`: the verifier over the random permutation
 (`Spec.Membership.verifyFrameWith`), returning `pcs_statement` of its three claims, computed over the permutation. -/
@@ -75,6 +75,10 @@ claims, and its openings. -/
 def honestFrame (statement : Statement) (proof : Proof) : Rpm.Comp Frame.Attempt := do
   let pcsStatement ← Frame.idealPcsStatement (proof.openings.map Prod.fst)
   return ⟨Spec.Frame.proofFrame statement.resolvedClaim pcsStatement proof.transcript, proof.openings⟩
+
+/-- **The calls a proof**, `2^33`: the bounds charge each proof, honest or simulated, and the setup's and the
+verifier's calls, as that many calls of `π`, `π⁻¹`. -/
+def proofCalls : Nat := 2 ^ 33
 
 /-! ## Knowledge soundness -/
 
@@ -119,7 +123,8 @@ the verifier's), the transcript's Keccak-256 collisions, and leanPCS's extractio
 `(Q + 2^33) / 2^126 + (Q + 2^33)² / 2^255 + 3 · extractionBound (Q + 2^33)`. About `2^-62` at `Q = 2^64`: 126 bits as
 `Q/ε`; `2^-93` at `Q = 0`; `≥ 1` from `Q ≈ 2^126`. -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) / 2 ^ 126 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 255 + 3 * LeanPcs.extractionBound (Q + 2 ^ 33)
+  ((Q : Rat) + proofCalls) / 2 ^ 126 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 255 +
+    3 * LeanPcs.extractionBound (Q + proofCalls)
 
 /-- **Knowledge soundness**, for the extractor `extractor`: an adversary of at most `Q` calls of `π`, `π⁻¹` on every
 path, whatever the index commitment, makes a frame accepted from which the extractor finds no witness with
@@ -169,7 +174,8 @@ setup's commitment, the honest prover's four commitments and three openings, abo
 of it, and the frame check's):
 `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250 + 3 · LeanPcs.completenessBound (Q + 2^33)`, about `2^-127` at `Q = 0`. -/
 def completenessBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 33) / 2 ^ 160 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
+  ((Q : Rat) + proofCalls) / 2 ^ 160 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 250 +
+    3 * LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **Completeness**: an adversary of at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness; the choice
 is in scope and yet the honest frame is rejected, or none is made, with probability at most `completenessBound Q`. -/
@@ -203,9 +209,6 @@ def Simulator.handle (simulator : Simulator) : (q : Rpm.Query) → StateT simula
 def Simulator.simulate (simulator : Simulator) (statement : Statement) :
     StateT simulator.State Rpm.Coins (Option Proof) :=
   fun state ↦ simulator.prove state statement
-
-/-- **The prover's calls a proof**, `2^33`: the bounds charge each proof, honest or simulated, as that many calls. -/
-def proofCalls : Nat := 2 ^ 33
 
 /-! ## Zero knowledge, one proof -/
 

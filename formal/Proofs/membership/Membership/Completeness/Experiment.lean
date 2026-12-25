@@ -197,7 +197,7 @@ theorem embed_drawF (s : UInt64) (count : ℕ) : embed (drawF s count) = Securit
 
 /-- The setup's commitment. -/
 def setupF : FComp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF indexShape indexWords
+  (·.map (·.commitment)) <$> LeanPcs.Prover.commit fwdF indexShape (indexWords ())
 
 /-- **The traced outcome**: the choice, whether a proof was made, the challenges the check drew, the verdict. -/
 structure TOut where

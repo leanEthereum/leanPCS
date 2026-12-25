@@ -35,7 +35,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase
     runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)
-open Security.Membership (PreDistinguisher ZkChoice)
+open Security.Membership (PreDistinguisher ZkChoice proofCalls)
 open scoped ENNReal
 
 /-! ## The games -/
@@ -223,19 +223,19 @@ set_option exponentiation.threshold 1100 in
 /-- The deployed prover's step and the transfer fit in `realError`. -/
 theorem gap_transfer_le (N : Nat) :
     gapError N + ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ realError N := by
-  unfold gapError realError Security.Membership.proofCalls
-  push_cast
+  unfold gapError realError
   have hQ : (0 : Rat) ≤ N := Nat.cast_nonneg N
-  have h1 : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ ((N : Rat) + 2 ^ 33) ^ 2 / 2 ^ 198 := by
+  have hp : (proofCalls : Rat) = 2 ^ 33 := by norm_num [proofCalls]
+  have h1 : ((N : Rat) + 2 ^ 90) ^ 2 / 2 ^ 508 ≤ ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 := by
     rw [div_le_div_iff₀ (by positivity) (by positivity)]
-    have h2 : ((N : Rat) + 2 ^ 90) ≤ 2 ^ 57 * ((N : Rat) + 2 ^ 33) := by nlinarith
-    have h3 : ((N : Rat) + 2 ^ 90) ^ 2 ≤ 2 ^ 114 * ((N : Rat) + 2 ^ 33) ^ 2 := by nlinarith
+    have h2 : ((N : Rat) + 2 ^ 90) ≤ 2 ^ 57 * ((N : Rat) + proofCalls) := by rw [hp]; nlinarith
+    have h3 : ((N : Rat) + 2 ^ 90) ^ 2 ≤ 2 ^ 114 * ((N : Rat) + proofCalls) ^ 2 := by rw [hp] at h2 ⊢; nlinarith
     nlinarith
-  have h4 : ((N : Rat) + 2 ^ 33) / 2 ^ 122 * 2 = ((N : Rat) + 2 ^ 33) / 2 ^ 121 := by ring
-  have h5 : ((N : Rat) + 2 ^ 33) ^ 2 / 2 ^ 198 * 2 = ((N : Rat) + 2 ^ 33) ^ 2 / 2 ^ 197 := by ring
+  have h4 : ((N : Rat) + proofCalls) / 2 ^ 122 * 2 = ((N : Rat) + proofCalls) / 2 ^ 121 := by ring
+  have h5 : ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 * 2 = ((N : Rat) + proofCalls) ^ 2 / 2 ^ 197 := by ring
   have h6 : (1 : Rat) / 2 ^ 126 * 2 = 1 / 2 ^ 125 := by norm_num
-  have h7 : 0 ≤ ((N : Rat) + 2 ^ 33) / 2 ^ 122 := by positivity
-  have h8 : 0 ≤ ((N : Rat) + 2 ^ 33) ^ 2 / 2 ^ 198 := by positivity
+  have h7 : 0 ≤ ((N : Rat) + proofCalls) / 2 ^ 122 := by positivity
+  have h8 : 0 ≤ ((N : Rat) + proofCalls) ^ 2 / 2 ^ 198 := by positivity
   nlinarith
 
 /-- The two bounds of the step from the deployed prover's step and the transfer. -/

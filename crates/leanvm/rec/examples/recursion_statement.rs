@@ -4,7 +4,7 @@
 //! contract returns on the proof's input in EIP-8141's pure context.
 //!
 //! `LEANVM_TRACE=<dir of one trace> cargo run --release -p leanvm_rec --example recursion_statement -- leanvm.pcs`
-//! (`PI2_ROWS=32` for S32's rows, benchmark 2.b; D8t's, 2.a, by default).
+//! (`PI2_ROWS=32` for S32's rows, recursion Fast-Prover/High-Gas; D8t's, Slow-Prover/Low-Gas, by default).
 
 use leanvm_rec::circuit::compile::log_width_from_env;
 use leanvm_rec::pipeline::{Options, Pipeline};

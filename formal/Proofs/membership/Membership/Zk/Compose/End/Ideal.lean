@@ -32,8 +32,8 @@ open Membership.Zk.T (tZkLayout)
 
 /-- **The columns of the cells `cells`** with the padding words (`columnsOf`), and their coefficients. -/
 def colsOf (cells padding : Array K) : Columns :=
-  let uv := columnsOf deployedIndex cells padding
-  ⟨uv.1, uv.2, coefficients (deployedIndex.vars - 1) 0 uv.1, coefficients (deployedIndex.vars - 1) 0 uv.2⟩
+  let uv := columnsOf (deployedIndex ()) cells padding
+  ⟨uv.1, uv.2, coefficients ((deployedIndex ()).vars - 1) 0 uv.1, coefficients ((deployedIndex ()).vars - 1) 0 uv.2⟩
 
 /-- **The columns the simulator reveals from**: no cell (all zero), the padding rows' words `padding`. -/
 def blankColumns (padding : Array K) : Columns := colsOf #[] padding
@@ -43,7 +43,7 @@ honestly; `W` and `T` committed and opened Merkle-lazily on the simulator's tabl
 verifier's points with the verifier's values; the revealed values of `blankColumns` of fresh padding words. -/
 noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option Proof) := do
   let index ← embedE (Prover.commitH envOps.hash envOps.perm indexShapeD
-    (toWords deployedIndex.vars deployedIndex.table))
+    (toWords (deployedIndex ()).vars (deployedIndex ()).table))
   let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let wCommitted := (← lazyCommit lazyOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
     (LeanPcs.Zk.LazyCommitted.none wDataVars)
@@ -56,9 +56,9 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
     tCom.oodValue]).sampleWith envOps.perm)
   let padding ← lazyOps.lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   let cols := blankColumns padding.toArray
-  let revealed := revealedAt deployedIndex cols.uC cols.vC s
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← embedE (verifyWith envOps.perm (indexComOf index) statement (streamOf wCommitted.commitment tCom revealed)
-    deployedIndex.circuit.logRows)
+    (deployedIndex ()).circuit.logRows)
   let (wO, _) ← @lazyProve wZkLayout _ _ lazyOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted
     (match r with
       | some (_, claims) => wPointOf claims.witness.point

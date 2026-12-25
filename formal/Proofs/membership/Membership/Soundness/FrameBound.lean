@@ -18,6 +18,7 @@ namespace Membership.Soundness
 open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
+open Security.Membership (proofCalls)
 
 /-- The PIOP's claims, as the contract returned them. -/
 theorem claimBytesOf_view {o : TraceOutcome} {v : View} (h : o.accepted = true) (hv : o.view = some v) :
@@ -52,10 +53,11 @@ theorem frame_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
         ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
       (((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) * (((2 ^ 40 + Q + 2 ^ 20) * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 +
         ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) ^ 2 / 2 ^ 508) ≤
-      ((Q : ℚ) + 2 ^ 33) / 2 ^ 128 + ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 256 := by
+      ((Q : ℚ) + proofCalls) / 2 ^ 128 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 256 := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   have hq : (Q : ℚ) ≤ 2 ^ 126 := by exact_mod_cast hQ.le
   have hqq : (Q : ℚ) * Q ≤ 2 ^ 126 * Q := mul_le_mul_of_nonneg_right hq hq0
+  unfold proofCalls
   push_cast
   ring_nf
   ring_nf at hqq
@@ -65,7 +67,7 @@ theorem frame_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
 theorem frame_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q)
     (hQ : Q < 2 ^ 126) :
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤
-      ((Q : Rat) + 2 ^ 33) / 2 ^ 128 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256 := by
+      ((Q : Rat) + proofCalls) / 2 ^ 128 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256 := by
   refine (Pr_capped adversary _ fun o h ↦ h.1).trans ?_
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary) fun p hp hm ↦ ?_).trans

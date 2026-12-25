@@ -18,7 +18,7 @@
 //! of at least 2 MiB from the provers' allocator's first-fit arena (`prover_alloc`); the trees and the openings' deeper
 //! codewords are `lean_pcs_prover`'s to keep or not. `PIPELINE_FILES`: π2's big tables in files (by default on Android
 //! below 3 GiB available, `PIPELINE_NO_FILES` to refuse; docs/prover.md). `PI2_ROWS=32`: π2's circuit in S32's rows of
-//! 32 (benchmark 2.b), D8t's rows of 8 by default.
+//! 32 (recursion Fast-Prover/High-Gas), D8t's rows of 8 (Slow-Prover/Low-Gas) by default.
 
 #[global_allocator]
 static ALLOC: memprof::Counting = memprof::Counting;

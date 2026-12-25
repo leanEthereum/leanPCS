@@ -34,6 +34,7 @@ open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun stateOf chalOf)
+open Security.Membership (proofCalls)
 
 /-- A transcript's part is in the transcript. -/
 theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
@@ -213,12 +214,12 @@ theorem alwaysR_of_alwaysE {ε α : Type} {x : ExceptT ε Rpm.Comp α} {P : ε �
 
 /-- `T`'s data at the deployed index is `tData`'s. -/
 theorem tdAt_eq (st : Statement) (cs : Array K) (padding : List K) (α : E) :
-    tdAt deployedIndex st cs padding α = tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 α := by
+    tdAt (deployedIndex ()) st cs padding α = tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 α := by
   simp only [tdAt, tData, colsOf, cols, vars_sub_one, sigmaTop]
 
 /-- The revealed values at the deployed index. -/
 theorem revAt_eq (cs : Array K) (padding : List K) (s : E) :
-    revAt deployedIndex cs padding s =
+    revAt (deployedIndex ()) cs padding s =
       [(Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).u).eval s,
         (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).v).eval (s + 1),
         (Membership.F1.mapE (msg₁ (cols cs padding.toArray).1 (cols cs padding.toArray).2).u).eval (s + 1) +
@@ -231,7 +232,7 @@ theorem revAt_eq (cs : Array K) (padding : List K) (s : E) :
 /-- **A choice in scope makes `T`'s data at every `α` off `alphaBad`.** -/
 theorem tdAt_some (hW : wiringCheck = true) {choice : Security.Membership.CompletenessChoice} (hv : choice.Valid)
     (padding : List K) {α : E} (hα : α ∉ alphaBad) :
-    tdAt deployedIndex choice.statement (cells deployedIndex.circuit choice.witness) padding α ≠ none := by
+    tdAt (deployedIndex ()) choice.statement (cells (deployedIndex ()).circuit choice.witness) padding α ≠ none := by
   rw [tdAt_eq, deployedIndex_circuit]
   obtain ⟨data, hd, -⟩ := consistentHonest hW choice.statement _ _ (cols_fst_size _ _) (cols_snd_size _ _)
     (sat_msg₁ sat_honest hv.1 padding.toArray) α hα
@@ -441,18 +442,18 @@ open Classical in
 theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.CompletenessAdversary) {Q : ℕ}
     (hQ : ∀ index, (adversary index).QueryCostAtMost Rpm.permutationCallCost Q) :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) ChainEv ≤
-      ((Q : ℚ) + 2 ^ 33) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 250 := by
+      ((Q : ℚ) + proofCalls) / 2 ^ 160 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 := by
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_hit hW adversary)
     (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ PcsUse.FreshBad cBad (LeanPcs.commitQueries p.2))
     fun p hp hm ↦ hit_bad (hp hm)).trans ?_
-  have hc : (mergeE <$> (expG adversary).run).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 33) :=
+  have hc : (mergeE <$> (expG adversary).run).QueryCostAtMost Rpm.permutationCallCost (Q + proofCalls) :=
     PcsUse.Chain.cost_map _ (expG_cost hQ)
   refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + 2 ^ 33) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
+    (PcsUse.fresh_le _ hc cBad (b := 2 ^ 154 + (2 * (Q + proofCalls) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
   · refine (card_cBad_le L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
     exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1
-  · refine le_of_eq_of_le ?_ (chain_arith ((Q : ℚ) + 2 ^ 33) (by positivity))
+  · refine le_of_eq_of_le ?_ (chain_arith ((Q : ℚ) + proofCalls) (by positivity))
     push_cast
     ring
 

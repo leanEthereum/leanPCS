@@ -79,7 +79,7 @@ attribute [local instance] wZkLayout
 noncomputable def tailL (y : GoodStart × Option (Prover.Committed indexShapeD) × Mid) : OracleComp LSpec Run := do
   let padding ← padL
   let cols := columnsFrom y.1.1.2.1 padding.toArray
-  let revealed := revealedAt deployedIndex cols.uC cols.vC y.2.2.s
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC y.2.2.s
   let r ← verifyL y.1.1.1 y.2.1 y.2.2 revealed
   return ⟨y.1, y.2.1, cols, y.2.2, revealed, r⟩
 

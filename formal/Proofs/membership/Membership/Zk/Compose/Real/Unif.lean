@@ -121,30 +121,30 @@ end G
 /-! ## `maskedProverWith` is `maskedG` at the deployed index -/
 
 theorem tDataAt_eq_G (st : Statement) (cols : Columns) (alpha : E) :
-    tDataAt st cols alpha = tDataAtG deployedIndex st cols alpha := rfl
+    tDataAt st cols alpha = tDataAtG (deployedIndex ()) st cols alpha := rfl
 
 theorem prefixWith_eq_G {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α) (w : Witness) :
-    prefixWith H π lift w = prefixG H π lift deployedIndex (cells deployedIndex.circuit w) := rfl
+    prefixWith H π lift w = prefixG H π lift (deployedIndex ()) (cells (deployedIndex ()).circuit w) := rfl
 
 theorem indexComOf_eq_G (idx : Option (Prover.Committed indexShapeD)) :
-    indexComOf idx = indexComOfG deployedIndex idx := rfl
+    indexComOf idx = indexComOfG (deployedIndex ()) idx := rfl
 
 theorem proofOfAll_eq_G (idx : Option (Prover.Committed indexShapeD)) (data : Option TData)
     (wCom tCom : Commitment) (revealed : List E) (r : Option (Commitments × Claims)) (wO iO tO : Option Spec.Bytes) :
     proofOfAll idx data wCom tCom revealed r wO iO tO =
-      proofOfAllG deployedIndex idx data wCom tCom revealed r wO iO tO := by
+      proofOfAllG (deployedIndex ()) idx data wCom tCom revealed r wO iO tO := by
   rcases idx with _ | _ <;> rcases data with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> rcases wO with _ | _ <;>
     rcases iO with _ | _ <;> rcases tO with _ | _ <;> rfl
 
 theorem indexOpenWith_eq_G {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320)
     (π : KeccakState → m KeccakState) (idx : Option (Prover.Committed indexShapeD))
-    (r : Option (Commitments × Claims)) : indexOpenWith H π idx r = indexOpenG H π deployedIndex idx r := by
+    (r : Option (Commitments × Claims)) : indexOpenWith H π idx r = indexOpenG H π (deployedIndex ()) idx r := by
   rcases idx with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> rfl
 
 theorem claimsWith_eq_G {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (st : Statement)
     (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
-    claimsWith π st indexCom wCom tCom chain cols = claimsG π deployedIndex st indexCom wCom tCom chain cols := by
+    claimsWith π st indexCom wCom tCom chain cols = claimsG π (deployedIndex ()) st indexCom wCom tCom chain cols := by
   unfold claimsWith claimsG
   refine bind_congr fun x ↦ ?_
   rcases x with ⟨_, _⟩
@@ -153,7 +153,7 @@ theorem claimsWith_eq_G {m : Type → Type} [Monad m] (π : KeccakState → m Ke
 /-- **`hybW1`'s prover is `maskedG` at the deployed index and the witness's cells.** -/
 theorem maskedProverWith_eq_G {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320)
     (π : KeccakState → m KeccakState) (lift : ∀ {α : Type}, Rpm.Comp α → m α) (st : Statement) (w : Witness) :
-    maskedProverWith H π lift st w = maskedG H π lift deployedIndex st (cells deployedIndex.circuit w) := by
+    maskedProverWith H π lift st w = maskedG H π lift (deployedIndex ()) st (cells (deployedIndex ()).circuit w) := by
   unfold maskedProverWith maskedG
   rw [prefixWith_eq_G]
   refine bind_congr fun x ↦ ?_
@@ -515,8 +515,8 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
 /-- **`UnifCoupling` holds.** -/
 theorem unifCoupling_holds : UnifCoupling := by
   intro σ st w
-  rw [atPerm_maskedRpm, maskedProverWith_eq_G, show deployedIndex.vars = wDataVars from rfl]
-  exact unifCoupling_at σ _ _ deployedIndex rfl st (cells deployedIndex.circuit w)
+  rw [atPerm_maskedRpm, maskedProverWith_eq_G, show (deployedIndex ()).vars = wDataVars from rfl]
+  exact unifCoupling_at σ _ _ (deployedIndex ()) rfl st (cells (deployedIndex ()).circuit w)
 
 /-- **The first step, from the deployed prover's bad runs alone.** -/
 theorem realClosePre_of_bad (hb : DeployedBad) : RealClosePre :=

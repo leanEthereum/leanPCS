@@ -55,7 +55,7 @@ theorem revealedAt_five (index : Index) (uC vC : Array K) (s : E) :
 /-- **A run's shape**: its columns are the witness's with some padding words, its revealed values theirs at `s`. -/
 def RunShape (x : Run) : Prop :=
   (∃ pad : List K, x.cols = columnsFrom x.g.1.2.1 pad.toArray) ∧
-    x.revealed = revealedAt deployedIndex x.cols.uC x.cols.vC x.m.s
+    x.revealed = revealedAt (deployedIndex ()) x.cols.uC x.cols.vC x.m.s
 
 section W
 
@@ -82,7 +82,7 @@ theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (
     · exact h.1
     · exact absurd h hconst
   obtain ⟨⟨pad, hcols⟩, hrev⟩ := hs
-  have hrv : revealedAt deployedIndex (columnsFrom x.g.1.2.1 pad.toArray).uC
+  have hrv : revealedAt (deployedIndex ()) (columnsFrom x.g.1.2.1 pad.toArray).uC
       (columnsFrom x.g.1.2.1 pad.toArray).vC x.m.s =
       [x.revealed.getD 0 0, x.revealed.getD 1 0, x.revealed.getD 2 0, x.revealed.getD 3 0, x.revealed.getD 4 0] := by
     rw [← hcols]

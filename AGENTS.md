@@ -16,19 +16,19 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **Benchmark 1, membership v5d** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge Keccak-256 Merkle
+- **The membership benchmark, v5d** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge Keccak-256 Merkle
   membership proof as the PIOP contract of a proof frame. Three claims on two commitments and the circuit's; zero
   knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the lanes the constructions use) and random
   padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5d`.
-- **Benchmarks 2.a and 2.b, leanVM by recursion, π2v10** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
-  π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with
-  virtual pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the
-  hashes `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns
-  `pcs_statement` of π1's and π2's claims. **2.a**: Keccak-f in D8t's rows of 8 at `2^24` positions, gas-optimized
-  (transcript `leanvm-rec-pi2v10`). **2.b**: S32's rows of 32 at `2^23` positions with the block fold (every product
-  in one half of the row, so the row's form is a sum over two points of a line: one cubic round, the half row's 16
-  values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v10-block`), prover-optimized
-  (`PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v4`. π1 is the same in both.
+- **The recursion benchmarks, leanVM proofs by recursion, π2v10** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
+  π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
+  pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
+  `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
+  of π1's and π2's claims. **Recursion Slow-Prover/Low-Gas**: Keccak-f in D8t's rows of 8 at `2^24` positions
+  (transcript `leanvm-rec-pi2v10`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
+  block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
+  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v10-block`;
+  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v4`. π1 is the same in both.
 - **The security split**: what Ethereum enshrines (leanPCS, the statement) is at 160 bits; the PIOPs and their
   transcripts stay at 128 bits.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
@@ -130,39 +130,40 @@ per-frame costs: standard `4 · tokens + execution + 5,000`, floor `64 · len(da
 (`evm_link::frame::proof_frame_gas`; `gas_report`, `real_gas`, `real_end_to_end`; [`docs/frame.md`](docs/frame.md)).
 Provers: 8 cores (`taskset -c 0-7`), every opening by `lean_pcs_prover` ([`docs/prover.md`](docs/prover.md)), on an
 Intel Core Ultra 7 265 (AVX2 + GFNI + VPCLMULQDQ; the Core Ultra), an AMD Ryzen 7 PRO 8700GE (Zen 4, AVX-512; the Ryzen)
-and an AMD EPYC 9355P (AVX-512; the EPYC). The leanVM columns are `bench.sh`'s benchmark 2 at 8 signatures (medians of 3
-interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the gas on the committed proof
-`keccak8_rec4.txt`): **2.a** π2 in D8t's rows of 8, gas-optimized; **2.b** in S32's rows of 32 with the block fold,
-prover-optimized.
+and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'s recursion benchmarks at 8 signatures
+(medians of 3 interleaved runs, each the median of 5 warm passes of `tests/pipeline.rs`, low memory; the gas on the
+committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
+Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5d) | leanVM 2.a (π2v10, D8t) | leanVM 2.b (π2v10, S32) |
+| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
 |---|---|---|---|
-| Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as 2.a, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
+| Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
 | PIOP execution (pure context) | 12,120 | 19,206 | 36,988 |
 | `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 21,806 | 39,588 |
 | Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 17,240 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,440 positions of `2^24` | π2: 6,381,600 of `2^23` (the block layout) |
-| Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for 2.a in the same interleaved runs: −8% and −45%) |
+| Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
-| The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | 1.8 s (AVX2), 2.1 s (the Ryzen's AVX-512) |
+| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.6 s (1.76 + 0.82) | 1.9 s (1.08 + 0.82) |
 | Soundness, as `Q/ε` at `Q = 2^64` | 126.0 bits (the Lean) | π2 148.19 bits (the Lean; `params/` 148.20); the recursion 137.63 by `params/` (π1-rec4's at 8 signatures), a reduction in the Lean (below) | π2 148.61 bits (the Lean; `params/` 148.62); the recursion 137.63 by `params/` |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
-  openings into one leanVM proof): 2.b (the block fold) takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18 Pro, 6.6 s
-  on a Pixel 10, 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy S21, 46–47 s on 4 GB Androids; 2.a 6.3 s to
-  105 s; membership 5.6 s to 62 s.
+  openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
+  Pro, 6.6 s on a Pixel 10, 12.6 s on a Pixel 8a (2026-12-25), 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy
+  S21, 46–47 s on 4 GB Androids; Slow-Prover/Low-Gas 6.3 s to 105 s; membership 5.6 s to 62 s.
 - **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
-  2026-12-24): 2.b's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium` and `low` modes;
-  2.a's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same proof in every mode. **In one
-  process from a cold start** (`mobile/e2e`, the setups overlapped, [`docs/prover.md`](docs/prover.md)): the trace to
-  the aggregate proof in 4.90 s for 2.a on the Ryzen, against 6.89 s one after the other (−29%).
-- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376). 2.a at
-  128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the recursion's prover 3.915 s
-  on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the
-  EPYC; soundness 139.61 bits (π1-rec4's). 2.b at 128: PIOP 37,213, standard 57,785, 17,345 B of code
-  (400: 36,988, 17,240 B).
+  2026-12-24): Fast-Prover/High-Gas's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium`
+  and `low` modes; Slow-Prover/Low-Gas's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same
+  proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
+  [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for Slow-Prover/Low-Gas on the Ryzen,
+  against 6.89 s one after the other (−29%).
+- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376).
+  Slow-Prover/Low-Gas at 128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the
+  recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords,
+  `PIPELINE_FAST=1`), 2.007 s on the EPYC; soundness 139.61 bits (π1-rec4's). Fast-Prover/High-Gas at 128: PIOP 37,213,
+  standard 57,785, 17,345 B of code (400: 36,988, 17,240 B).
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
 - **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,416 positions) and 97.1% at 400 (16,289,000),
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
@@ -345,8 +346,8 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_univariate --test prove_real
 LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ignored \
   --nocapture                                                            # trace → π1 → π2, timed
 
-# the EIP draft's benchmarks: 1, membership; 2.a and 2.b, leanVM at XMSS=8 signatures in D8t and S32 (writes the
-# trace once, ends with the EIP's table; docs/prover.md)
+# the EIP draft's benchmarks: membership; recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas, leanVM at XMSS=8
+# signatures in D8t and S32 (writes the trace once, ends with the EIP's table; docs/prover.md)
 LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
 
 # the soundness models

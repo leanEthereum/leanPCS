@@ -45,12 +45,13 @@ def keccakCommitment (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : 
 /-- **The deployed index commitment is the honest one**: leanPCS's commitment with Keccak-f[1600] of the words the
 game's setup commits (`Security.Membership.setup`: the index's, `2^24` words). -/
 def MembershipIndexIsDeployed : Prop :=
-  keccakCommitment Spec.Membership.indexShape Spec.Membership.indexWords = some Spec.Membership.Data.indexCommitment
+  keccakCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ()) =
+    some Spec.Membership.Data.indexCommitment
 
 /-- `MembershipIndexIsDeployed` decided (`membershipIndexCheck_iff`), a function of `()` so that no program importing
 this module evaluates it when it starts. -/
 def membershipIndexCheck (_ : Unit) : Bool :=
-  decide (keccakCommitment Spec.Membership.indexShape Spec.Membership.indexWords =
+  decide (keccakCommitment Spec.Membership.indexShape (Spec.Membership.indexWords ()) =
     some Spec.Membership.Data.indexCommitment)
 
 theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ MembershipIndexIsDeployed := decide_eq_true_iff

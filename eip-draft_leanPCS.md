@@ -133,12 +133,22 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the frame pays: the floor, 64 gas per byte of frame data plus `PCS_GAS`, which exceeds the standard price for both. It excludes per-transaction and per-frame overheads. *Prover* is on 8 cores (Intel Core Ultra 7 265, AVX2; AMD EPYC 9355P, AVX-512), plus an estimated 0.1 s per claim for aggregating the openings client side.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the frame pays: the floor, 64 gas per byte of frame data plus `PCS_GAS`, which exceeds the standard price for each. It excludes per-transaction and per-frame overheads.
 
-| Application | Prover (AVX2 / AVX-512) | Frame data | Gas | PCS claims |
-|---|---|---|---|---|
-| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 2.4 s / 1.4 s | 386 bytes | 29,704 | 3 |
-| leanVM verification (here 128 leanXMSS signatures), i.e. any computation thanks to recursion | 4.5 s / 2.6 s | 570 bytes | 41,480 | 6 |
+| Application | Frame data | Gas | PCS claims |
+|---|---|---|---|
+| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 |
+| leanVM verification (here 8 leanXMSS signatures) by recursion, Slow-Prover/Low-Gas, i.e. any computation | 570 bytes | 41,480 | 6 |
+| the same, Fast-Prover/High-Gas | 834 bytes | 58,376 | 6 |
+
+*Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
+
+| Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
+|---|---|---|---|
+| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s |
+| Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s |
+| Mid-range phone (Galaxy A56, 2025) | 16.8 s | 21.2 s | 14.1 s |
+| Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s |
 
 ### Why one verifier with a PIOP contract
 

@@ -60,24 +60,24 @@ structure Columns where
 
 /-- **The columns of a witness** with the padding words (`columnsOf`), and their coefficients. -/
 def columnsFrom (witness : Witness) (padding : Array K) : Columns :=
-  let uv := columnsOf deployedIndex (cells deployedIndex.circuit witness) padding
-  ⟨uv.1, uv.2, coefficients (deployedIndex.vars - 1) 0 uv.1, coefficients (deployedIndex.vars - 1) 0 uv.2⟩
+  let uv := columnsOf (deployedIndex ()) (cells (deployedIndex ()).circuit witness) padding
+  ⟨uv.1, uv.2, coefficients ((deployedIndex ()).vars - 1) 0 uv.1, coefficients ((deployedIndex ()).vars - 1) 0 uv.2⟩
 
 /-- The padding words the prover draws: `x, y, c` of each padding row. -/
-def paddingCount : Nat := 3 * (2 ^ deployedIndex.circuit.logRows - deployedIndex.circuit.usedRows)
+def paddingCount : Nat := 3 * (2 ^ (deployedIndex ()).circuit.logRows - (deployedIndex ()).circuit.usedRows)
 
 /-- **`W`'s data**: the columns' coefficients, `ũ`'s then `ṽ`'s. -/
 def wDataOf (cols : Columns) : Vector K (2 ^ wDataVars) := toWords wDataVars (cols.uC ++ cols.vC)
 
 /-- The index's shape. -/
-abbrev indexShapeD : Shape := ⟨deployedIndex.vars, Spec.Frame.logInvRate⟩
+abbrev indexShapeD : Shape := ⟨(deployedIndex ()).vars, Spec.Frame.logInvRate⟩
 
 /-- **`T`'s data** (`tableData`) at `α`: none where the prover gives no proof. -/
 def tDataAt (statement : Statement) (cols : Columns) (alpha : E) : Option TData :=
-  let np := 2 ^ (deployedIndex.vars - 1)
-  let hC := hCoefficients deployedIndex cols.u cols.v alpha
-  let qd := quotientCoefficients deployedIndex statement.words cols.uC cols.vC hC alpha
-  tableData np qd.1 qd.2 hC (deployedIndex.sigmaU.getD (np - 1) 0 * deployedIndex.sigmaV.getD (np - 1) 0)
+  let np := 2 ^ ((deployedIndex ()).vars - 1)
+  let hC := hCoefficients (deployedIndex ()) cols.u cols.v alpha
+  let qd := quotientCoefficients (deployedIndex ()) statement.words cols.uC cols.vC hC alpha
+  tableData np qd.1 qd.2 hC ((deployedIndex ()).sigmaU.getD (np - 1) 0 * (deployedIndex ()).sigmaV.getD (np - 1) 0)
 
 /-- **`T`'s data as words** (`tDataOf`'s order): three columns of three limbs of `8 · 2^xb` words, then `B₁`'s limbs;
 the zero data for none. -/
@@ -114,7 +114,8 @@ variable (statement : Statement) (witness : Witness) (distinguisher : Security.M
 
 /-- **The first phase**: the index committed with the tree hash `H`, the padding words drawn, the columns. -/
 def prefixE : OracleComp ESpec (Option (Prover.Committed indexShapeD) × Columns) := do
-  let index ← Prover.commitH envOps.hash envOps.perm indexShapeD (toWords deployedIndex.vars deployedIndex.table)
+  let index ← Prover.commitH envOps.hash envOps.perm indexShapeD
+    (toWords (deployedIndex ()).vars (deployedIndex ()).table)
   let padding ← liftE (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   return (index, columnsFrom witness padding.toArray)
 
@@ -129,8 +130,8 @@ def claimsE (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     OracleComp ESpec (List E × Option (Commitments × Claims)) := do
   let (s, _) ← (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith envOps.perm
-  let revealed := revealedAt deployedIndex cols.uC cols.vC s
-  let r ← verifyWith envOps.perm indexCom statement (streamOf wCom tCom revealed) deployedIndex.circuit.logRows
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
+  let r ← verifyWith envOps.perm indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)
 
 /-- **The index's opening** at the wiring claim's point; none if the index or the claims are none. -/

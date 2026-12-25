@@ -118,7 +118,7 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
 
 /-- The setup, its calls not recorded. -/
 def setupC : Rpm.Comp (Option LeanPcs.Commitment) :=
-  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation indexShape indexWords
+  (·.map (·.commitment)) <$> LeanPcs.Prover.commit Rpm.queryPermutation indexShape (indexWords ())
 
 /-- The adversary, given the setup's commitment (none: the default frame). -/
 def adv (adversary : Security.Membership.Adversary) : Option LeanPcs.Commitment → Rpm.Comp Security.Frame.Attempt

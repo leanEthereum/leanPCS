@@ -207,9 +207,9 @@ def proveIndexWith (index : Index) (statement : Statement) (witness : Witness) :
   proveCellsWith π draw index statement (cells index.circuit witness)
 
 /-- **The deployed honest prover** over `π` with the coins `draw` (`count` words of stream `stream`: ChaCha12's when
-deployed, `prove`): `deployedIndex`, committed by the prover itself. -/
+deployed, `prove`): `deployedIndex ()`, committed by the prover itself. -/
 def proveWith (statement : Statement) (witness : Witness) : m (Option Proof) :=
-  proveIndexWith π draw deployedIndex statement witness
+  proveIndexWith π draw (deployedIndex ()) statement witness
 
 end With
 

@@ -26,6 +26,7 @@ open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)
+open Security.Membership (proofCalls)
 
 /-! ## A chain message's bytes -/
 
@@ -301,10 +302,11 @@ theorem chain_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
       (((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) *
           ((2 ^ 181 + 4 * (2 ^ 40 + Q + 2 ^ 20) + (2 * (2 ^ 40 + Q + 2 ^ 20) + 1) * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 +
         ((2 ^ 40 + Q + 2 ^ 20 : ℕ) : ℚ) ^ 2 / 2 ^ 508) ≤
-      ((Q : ℚ) + 2 ^ 33) / 2 ^ 127 + ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 256 := by
+      ((Q : ℚ) + proofCalls) / 2 ^ 127 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 256 := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   have hq : (Q : ℚ) ≤ 2 ^ 126 := by exact_mod_cast hQ.le
   have hqq : (Q : ℚ) * Q ≤ 2 ^ 126 * Q := mul_le_mul_of_nonneg_right hq hq0
+  unfold proofCalls
   push_cast
   ring_nf
   ring_nf at hqq
@@ -320,7 +322,7 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
     (h₄ : ∀ st W α T s stream, (Finset.univ.filter (bad₃r st W α T s stream)).card ≤ 2 ^ 27)
     (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q) (hQ : Q < 2 ^ 126) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (ChainHit LeanPcs.pcsExtractor bad₁ bad₂ bad₃t bad₃r) ≤
-      ((Q : Rat) + 2 ^ 33) / 2 ^ 127 + ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 256 := by
+      ((Q : Rat) + proofCalls) / 2 ^ 127 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 256 := by
   refine (Pr_capped adversary _ fun o h ↦ h.1).trans ?_
   rw [PcsUse.Pr_run_recorded]
   refine (PcsUse.Pr_run_le_of_always (always_experimentC adversary)

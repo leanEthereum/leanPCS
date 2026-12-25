@@ -49,6 +49,7 @@ open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (chain lazyImpl plainBase refuseError runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
+open Security.Membership (proofCalls)
 open scoped ENNReal
 
 /-! ## leanPCS's steps in a membership layout -/
@@ -269,7 +270,7 @@ theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
     realError Q + layoutError (Q + C) + layoutError (Q + C) + endError Q ≤ Security.Membership.zkBound Q := by
   have hCr : (C : Rat) ≤ 2 ^ 84 := by exact_mod_cast hC
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
-  unfold realError endError layoutError Security.Membership.zkBound Security.Membership.proofCalls
+  unfold realError endError layoutError Security.Membership.zkBound
   push_cast
   have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) ≤ (Q : Rat) / 2 ^ 120 + 2 ^ 86 / 2 ^ 189 := by
     have : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) = 2 * (Q : Rat) / 2 ^ 189 + 2 * ((C : Rat) + 2 ^ 35) / 2 ^ 189 := by
@@ -282,11 +283,12 @@ theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
       apply div_le_div_of_nonneg_right _ (by positivity)
       nlinarith
     linarith
-  have hconst : (6 : Rat) / 2 ^ 120 + 2 ^ 86 / 2 ^ 189 + 1 / 2 ^ 124 ≤ 2 ^ 33 / 2 ^ 120 + 1 / 2 ^ 123 := by norm_num
-  have hsq : 0 ≤ ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 197 := by positivity
-  have hsplit : ((Q : Rat) + 2 ^ 33) / 2 ^ 121 * 2 = (Q : Rat) / 2 ^ 120 + 2 ^ 33 / 2 ^ 120 := by ring
-  have hsq2 : ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 197 * 2 ≤ ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 195 := by
-    have : ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 197 * 2 = ((Q : Rat) + 2 ^ 33) ^ 2 / 2 ^ 196 := by ring
+  have hconst : (6 : Rat) / 2 ^ 120 + 2 ^ 86 / 2 ^ 189 + 1 / 2 ^ 124 ≤ proofCalls / 2 ^ 120 + 1 / 2 ^ 123 := by
+    norm_num [proofCalls]
+  have hsq : 0 ≤ ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 := by positivity
+  have hsplit : ((Q : Rat) + proofCalls) / 2 ^ 121 * 2 = (Q : Rat) / 2 ^ 120 + proofCalls / 2 ^ 120 := by ring
+  have hsq2 : ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 * 2 ≤ ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 := by
+    have : ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 * 2 = ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 196 := by ring
     rw [this]
     apply div_le_div_of_nonneg_left (by positivity) (by positivity) (by norm_num)
   have hlin2 : (Q : Rat) / 2 ^ 120 * 2 = (Q : Rat) / 2 ^ 119 := by ring

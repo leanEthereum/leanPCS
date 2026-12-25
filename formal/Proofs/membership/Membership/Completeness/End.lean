@@ -37,12 +37,14 @@ open PcsUse.Honest
 
 open OracleComp OracleSpec
 open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/
 
 /-- **The setup at a function** is the commitment there. -/
 theorem evalAt_setupF (g : KeccakState → KeccakState) :
-    evalAt g setupF = pure ((Id.run (LeanPcs.Prover.commit (M := Id) g indexShape indexWords)).map (·.commitment)) := by
+    evalAt g setupF =
+      pure ((Id.run (LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment)) := by
   unfold setupF
   rw [evalAt, Rpm.Free.interp_map, ← evalAt,
     LeanPcs.Natural.commit_natural (evalAt g) (evalAt_morphism_pure g) (evalAt_bind g)]
@@ -94,12 +96,12 @@ theorem commit_shape_congr (g : KeccakState → KeccakState) {n n' : ℕ} (h : n
 
 /-- **The setup's commitment is the prover's index commitment.** -/
 theorem setup_index (g : KeccakState → KeccakState) {index : LeanPcs.Commitment}
-    (h : (Id.run (LeanPcs.Prover.commit (M := Id) g indexShape indexWords)).map (·.commitment) = some index) :
-    ∃ ic, Id.run (deployedIndex.commitWith (m := Id) g) = some ic ∧ ic.commitment = index := by
-  have e := commit_shape_congr g (n := deployedIndex.vars) (n' := indexShape.n)
-    (by rw [deployedIndex_vars]; rfl) deployedIndex.table Frame.logInvRate
-  have h' : (Id.run (deployedIndex.commitWith (m := Id) g)).map (·.commitment) = some index := e.trans h
-  rcases hc : Id.run (deployedIndex.commitWith (m := Id) g) with _ | ic
+    (h : (Id.run (LeanPcs.Prover.commit (M := Id) g indexShape (indexWords ()))).map (·.commitment) = some index) :
+    ∃ ic, Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic ∧ ic.commitment = index := by
+  have e := commit_shape_congr g (n := (deployedIndex ()).vars) (n' := indexShape.n)
+    (by rw [deployedIndex_vars]; rfl) (deployedIndex ()).table Frame.logInvRate
+  have h' : (Id.run ((deployedIndex ()).commitWith (m := Id) g)).map (·.commitment) = some index := e.trans h
+  rcases hc : Id.run ((deployedIndex ()).commitWith (m := Id) g) with _ | ic
   · rw [hc] at h'; cases h'
   · rw [hc] at h'
     exact ⟨ic, rfl, Option.some.inj h'⟩
@@ -123,12 +125,12 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
   refine prEvent_eq_zero_of_forall_mem_support _ _ fun o ho hZ ↦ ?_
   obtain ⟨hvalid, hmade, hchal, hverdict⟩ := hZ
   obtain ⟨p, hp, ho⟩ := mem_support_runFrom_bind ho
-  have hs : (embed setupF).QueryCostAtMost Rpm.permutationCallCost (2 ^ 33) :=
+  have hs : (embed setupF).QueryCostAtMost Rpm.permutationCallCost proofCalls :=
     PcsUse.queryCostAtMost_mono _ setupF_cost
       (((Nat.le_add_right _ _).trans (Nat.le_add_right _ _)).trans honestCalls_le)
-  have hp2 : p.2.length ≤ 2 ^ 33 :=
+  have hp2 : p.2.length ≤ proofCalls :=
     by simpa using (LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
-      hs) [] (by norm_num) p hp).2
+      hs) [] (by norm_num [proofCalls]) p hp).2
   rcases hpi : p.1 with _ | index
   · rw [hpi] at ho
     obtain ⟨q, -, ho⟩ := mem_support_runFrom_bind ho
@@ -138,7 +140,7 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
   · rw [hpi] at ho
     obtain ⟨q, hq, ho⟩ := mem_support_runFrom_bind ho
     obtain ⟨hext1, -⟩ := LeanPcs.Complete.ext_of_support ((Rpm.queryCostAtMost_permutationCallCost_iff _ _).1
-      (hQ index)) p.2 (by omega) q hq
+      (hQ index)) p.2 (by unfold proofCalls at hp2; omega) q hq
     obtain ⟨r, hr, rfl⟩ := mem_support_runFrom ho
     set g := LeanPcs.Complete.gOf r.2
     have hg : ∀ x y, Common.forwardLookup r.2 x = some y → g x = y := LeanPcs.Complete.gOf_agrees r.2
@@ -199,12 +201,12 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
     exact h.bad adversary Q hQ hQs
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h3 := completenessBound_nonneg (Q + 2 ^ 33)
-    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + 2 ^ 33) / 2 ^ 160 := by
+    have h3 := completenessBound_nonneg (Q + proofCalls)
+    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 160 := by
       rw [le_div_iff₀ (by positivity)]
       have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
-      linarith
-    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 250 := by positivity
+      linarith [(Nat.cast_nonneg proofCalls : (0 : ℚ) ≤ proofCalls)]
+    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 := by positivity
     exact h4.trans (le_add_of_le_of_nonneg (le_add_of_nonneg_right h5) (by positivity))
 
 /-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS

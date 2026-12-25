@@ -18,7 +18,7 @@ asked, no setup run again): within `seBound k Q`.
 
 namespace Membership.Se
 
-open Security.Membership (SeQuery seBound ksBound)
+open Security.Membership (SeQuery seBound ksBound proofCalls)
 
 /-- Fewer queries allowed. -/
 theorem allQueries_mono {Q : Type} {A : Q → Type} {α : Type} {G G' : Q → Prop} (h : ∀ q, G q → G' q) :
@@ -30,7 +30,7 @@ theorem allQueries_mono {Q : Type} {A : Q → Type} {α : Type} {G G' : Q → Pr
 theorem ksBound_mono {Q Q' : Nat} (h : Q ≤ Q') : ksBound Q ≤ ksBound Q' := by
   unfold ksBound
   have h' : (Q : ℚ) ≤ Q' := by exact_mod_cast h
-  have he := PcsUse.extractionBound_mono (Nat.add_le_add_right h (2 ^ 33))
+  have he := PcsUse.extractionBound_mono (Nat.add_le_add_right h proofCalls)
   gcongr
 
 /-- Every query of an adversary that asks for no proof is allowed to the reduction that does not run the setup
@@ -72,23 +72,25 @@ theorem simExtractable_holds :
   have hgood : ∀ index, (adversary index).AllQueries (SeGood (decide (k ≠ 0))) := fun index ↦
     allQueries_seGood k (hk index)
   refine (se_le_ideal adversary _ hgood).trans ((idealExperiment_le _ _ (reduction_budget hQ _)).trans ?_)
-  unfold seBound Security.Membership.proofCalls
+  unfold seBound
   by_cases hk0 : k = 0
   · subst hk0
     simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte, Nat.cast_zero, zero_mul,
       add_zero]
-    have hT : ((Q : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 508 := by
-      gcongr <;> norm_num
-    push_cast at *
+    have hT : ((Q : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 508 := by
+      gcongr
+      norm_num [proofCalls]
     linarith
   · have hk1 : 1 ≤ k := Nat.one_le_iff_ne_zero.mpr hk0
     simp only [ne_eq, hk0, not_false_eq_true, decide_true, ↓reduceIte]
-    have hks := ksBound_mono (Q := Q + (5 * 2 ^ 19 + 24)) (Q' := Q + k * 2 ^ 33) (by
-      have : 2 ^ 33 ≤ k * 2 ^ 33 := Nat.le_mul_of_pos_left _ hk1
+    have hks := ksBound_mono (Q := Q + (5 * 2 ^ 19 + 24)) (Q' := Q + k * proofCalls) (by
+      have : proofCalls ≤ k * proofCalls := Nat.le_mul_of_pos_left _ hk1
+      unfold proofCalls at this ⊢
       omega)
     have hkq : (1 : ℚ) ≤ k := by exact_mod_cast hk1
     have hT : (((Q + (5 * 2 ^ 19 + 24) : ℕ) : ℚ) + 2 ^ 22) ^ 2 / 2 ^ 508 ≤
-        ((Q : ℚ) + (k : ℚ) * 2 ^ 33 + 2 ^ 33) ^ 2 / 2 ^ 508 := by
+        ((Q : ℚ) + (k : ℚ) * proofCalls + proofCalls) ^ 2 / 2 ^ 508 := by
+      unfold proofCalls
       push_cast
       gcongr ?_ ^ 2 / _
       nlinarith

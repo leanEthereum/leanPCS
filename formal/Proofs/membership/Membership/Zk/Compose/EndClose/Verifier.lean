@@ -217,7 +217,7 @@ theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitme
 theorem verifyL_hp (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (m : Mid)
     (revealed : List E) :
     verifyL statement index m revealed = hpGame (verifyWith hpPerm (indexComOf index) statement
-      (streamOf m.wC.commitment m.tC.commitment revealed) deployedIndex.circuit.logRows) := by
+      (streamOf m.wC.commitment m.tC.commitment revealed) (deployedIndex ()).circuit.logRows) := by
   rw [verifyL, Membership.Completeness.verifyWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind',
     Membership.Completeness.verifyWith_natural (fun {_} x ↦ hpGame x) hpGame_pure hpGame_bind]
   congr 1
@@ -274,7 +274,7 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   simp only [hpId_bind, hpId_initWith, hpId_sampleWith] at ea
   rw [hpId_sampleWith] at es
   rw [hpId_verifyWith] at er
-  have h5 := revealedAt_five deployedIndex (columnsFrom zg.1.1.1.2.1 zp.1.1.toArray).uC
+  have h5 := revealedAt_five (deployedIndex ()) (columnsFrom zg.1.1.1.2.1 zp.1.1.toArray).uC
     (columnsFrom zg.1.1.1.2.1 zp.1.1.toArray).vC zs.1.1.1
   rw [h5, streamOf, Membership.Completeness.logRows_circuit] at er
   simp only [List.cons_append, List.nil_append] at er

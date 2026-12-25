@@ -20,10 +20,10 @@ open Spec Spec.Membership Spec.Field
 def check (d : K × K × K) : Bool := d.1 != 0 || d.2.1 != 0 || d.2.2 != 0
 
 /-- The runner's check is `wiringCheck`. -/
-theorem check_eq : check deployedIndex.bDenominator = Membership.Completeness.wiringCheck := rfl
+theorem check_eq : check (deployedIndex ()).bDenominator = Membership.Completeness.wiringCheck := rfl
 
 public def main : IO UInt32 := do
-  let d := deployedIndex.bDenominator
+  let d := (deployedIndex ()).bDenominator
   IO.println s!"the b correction's denominator: d0 = {d.1.lane}, d1 = {d.2.1.lane}, d2 = {d.2.2.lane}"
   let ok := check d
   IO.println s!"wiringCheck: {if ok then "true" else "FALSE"}"
