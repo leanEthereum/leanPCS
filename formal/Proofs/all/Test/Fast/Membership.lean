@@ -48,7 +48,8 @@ def indexOfPar (circuit : Circuit) : Index :=
   let sigma := paddedSigma circuit
   let (su, sv) := sigmaValues circuit.logRows sigma
   let cu := Task.spawn fun _ ↦ coefficients (circuit.logRows + 1) 0 su
-  ⟨circuit, sigma, cu.get, coefficients (circuit.logRows + 1) 0 sv⟩
+  let cv := coefficients (circuit.logRows + 1) 0 sv
+  ⟨circuit, sigma, cu.get, cv⟩
 
 @[csimp] theorem indexOf_eq : @Index.of = @indexOfPar := rfl
 
