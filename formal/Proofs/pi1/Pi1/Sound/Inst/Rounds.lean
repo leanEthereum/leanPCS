@@ -56,10 +56,9 @@ noncomputable def Pieces.parts {deployment : Deployment} {nums : Nums} (pc : Pie
     Parts deployment :=
   partsOf deployment pc.hT pc.B pc.P pc.br pc.hr pc.hP pc.fb hd hval hout
 
-/-- **The chain's lists**: twice leanPCS's level-0 list at `C1`'s and `C2`'s rounds, one elsewhere. -/
-noncomputable def listsOf (shape : Shape) (k : ℕ) : ℕ :=
-  if k = 0 then max 1 (2 * LeanPcs.listMax0 (c1Shape shape))
-  else if k = c2Round shape then max 1 (2 * LeanPcs.listMax0 (c2Shape shape)) else 1
+/-- **The chain's choices**: two words under `C1`'s and `C2`'s commitments (`Chain.survOf_facts`), one elsewhere. -/
+def listsOf (shape : Shape) (k : ℕ) : ℕ :=
+  if k = 0 then 2 else if k = c2Round shape then 2 else 1
 
 /-- **The chain's counts**: round `j`'s error numerator over the rate's other bits. -/
 def countsOf' (shape : Shape) (nums : Nums) (j : ℕ) : ℕ :=
@@ -77,9 +76,42 @@ theorem listsOf_bound {deployment : Deployment} {nums : Nums} (pc : Pieces deplo
     cases he
     unfold shapesOf at hsh
     unfold listsOf
-    split_ifs at hsh ⊢ with h0 h2 <;> cases hsh
-    · exact ⟨c1Shape_valid hd, le_max_right _ _⟩
-    · exact ⟨c2Shape_valid hd, le_max_right _ _⟩
+    split_ifs at hsh ⊢ <;> omega
+
+/-- `C1`'s level-`0` list is at most `171`. -/
+theorem listMax0_c1 {S : Shape} (hd : S ∈ shapes) : LeanPcs.listMax0 (c1Shape S) ≤ 171 := by
+  rcases shape_cases hd with rfl | rfl
+  · unfold c1Shape; rw [c1Vars_reference]; decide +kernel
+  · unfold c1Shape; rw [c1Vars_bench8]; decide +kernel
+
+/-- `C2`'s level-`0` list is at most `171`. -/
+theorem listMax0_c2 {S : Shape} (hd : S ∈ shapes) : LeanPcs.listMax0 (c2Shape S) ≤ 171 := by
+  rcases shape_cases hd with rfl | rfl
+  · unfold c2Shape; rw [c2Vars_reference]; decide +kernel
+  · unfold c2Shape; rw [c2Vars_bench8]; decide +kernel
+
+/-- **The chain's shapes**: `C1`'s and `C2`'s, valid, of at most `171` candidates and `32` variables. -/
+theorem shapes_bound {deployment : Deployment} {nums : Nums} (pc : Pieces deployment nums)
+    (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape) :
+    Chain.ShapesBound (pc.parts hd hval hout).spec 171 32 := by
+  refine ⟨fun k hk chunk sh cm h ↦ ?_, fun sh hsh ↦ ?_⟩
+  · change (shapesOf deployment.shape k).map (fun sh ↦ (sh, chunkCommitment _ k chunk)) = some (sh, cm) at h
+    obtain ⟨sh', hsh, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    exact List.mem_filterMap.mpr ⟨k, List.mem_range.mpr hk, hsh⟩
+  · obtain ⟨k, -, hk⟩ := List.mem_filterMap.mp hsh
+    change shapesOf deployment.shape k = some sh at hk
+    unfold shapesOf at hk
+    have h32 : ∀ {s : Spec.LeanPcs.Shape}, s.Valid → s.n ≤ 32 := fun h ↦ h.2.1
+    split_ifs at hk <;> cases hk
+    · exact ⟨c1Shape_valid hd, listMax0_c1 hd, h32 (c1Shape_valid hd)⟩
+    · exact ⟨c2Shape_valid hd, listMax0_c2 hd, h32 (c2Shape_valid hd)⟩
+
+/-- The chain's shapes are at most its rounds. -/
+theorem shapes_length_le {deployment : Deployment} {nums : Nums} (pc : Pieces deployment nums)
+    (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape) :
+    (pc.parts hd hval hout).spec.shapes.length ≤ (rounds deployment.shape).length :=
+  (List.length_filterMap_le _ _).trans (le_of_eq (by rw [List.length_range]; rfl))
 
 theorem counts_bound {deployment : Deployment} {nums : Nums} (pc : Pieces deployment nums)
     (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape) :
@@ -97,11 +129,14 @@ theorem roundsBound_of_pieces {Qv : ℕ} (hv : VerifierCost Qv) (nums : Shape �
     (pieces : ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
       Pieces deployment (nums deployment.shape))
     (hout : ∀ shape ∈ shapes, OutFacts shape) {err : ℕ → ℚ}
-    (herr : ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + Qv) + Chain.chainBound (listsOf shape)
-      (countsOf' shape (nums shape)) (rounds shape).length (2 ^ 40 + Q + Qv) ≤ err Q) :
+    (herr : ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + Qv) + (Chain.chainBound (listsOf shape)
+      (countsOf' shape (nums shape)) (rounds shape).length (2 ^ 40 + Q + Qv) +
+        Chain.oodChainBound (rounds shape).length (rounds shape).length 171 32 (2 ^ 40 + Q + Qv)) ≤ err Q) :
     RoundsBound decode err :=
   roundsBound_of hv decode (fun d hd hval ↦ (pieces d hd hval).parts hd hval (hout _ hd)) (fun _ _ _ ↦ rfl)
-    listsOf (fun s ↦ countsOf' s (nums s)) (fun _ hd hval ↦ listsOf_bound _ hd hval (hout _ hd))
+    listsOf (fun s ↦ countsOf' s (nums s)) (fun _ hd hval ↦ listsOf_bound _ hd hval (hout _ hd)) 171 32
+    (fun _ hd hval ↦ shapes_bound _ hd hval (hout _ hd)) (fun s ↦ (rounds s).length)
+    (fun _ hd hval ↦ shapes_length_le _ hd hval (hout _ hd))
     (fun _ hd hval ↦ counts_bound _ hd hval (hout _ hd)) (fun s ↦ (rounds s).length) (fun _ _ _ ↦ rfl) herr
 
 end Pi1.Sound.Inst

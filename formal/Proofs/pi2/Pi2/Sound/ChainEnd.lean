@@ -179,13 +179,15 @@ theorem chain_arith (fold : Fold) {Q N : ℕ} (hN : N = 2 ^ 41 + Q + 2 ^ 6) :
       (by positivity)) hN0
   have hlate : (N : ℚ) * ((roundCount fold : ℚ) * (2 * 171 * 2 ^ 896 * 28)) ≤ N * (5 * (2 * 171 * 2 ^ 896 * 28)) :=
     mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hn (by positivity)) hN0
-  have hch : (Nat.choose 171 2 : ℚ) = 14535 := by norm_num [Nat.choose]
+  have hch : Nat.choose 171 2 = 14535 := by rw [Nat.choose_two_right]
   unfold chainBound chainB oodB lateB
-  push_cast
   rw [hch]
+  push_cast
   rw [hNe] at hrc hlate ⊢
   nlinarith [hrc, hlate, sq_nonneg (Q : ℚ)]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 open Classical in
 /-- **`Needs.chain`**: at circuits of `2^(foldLogN fold)` positions, the chain's challenges miss their bad sets but
 with probability `chainBound Q`. -/
@@ -204,14 +206,15 @@ theorem needsChain (hN : ∀ d ∈ deployments fold, ∀ pi1, (circuitAt d pi1).
         FreshRateBad (lateBad (chainSpec fold)) (LeanPcs.commitQueries p.2))) fun p hp h ↦ ?_).trans ?_
   · obtain ⟨Lv, hL, hset, hver⟩ := hp
     rw [hL]
-    rcases chainHitV_bad (hN d hd) (fun st hst ↦ ?_) hver h with h | h | h | h | h
+    have hcb := chainHitV_bad (hN d hd) (fun st hst ↦ by
+      obtain ⟨L1, L2, hl, hP⟩ := hset st hst
+      exact ⟨L1, L2, hl, hP st.pi1 rfl⟩) hver h
+    rcases hcb with h | h | h | h | h
     · exact Or.inl h
     · exact Or.inr (Or.inl (Or.inl h))
     · exact Or.inr (Or.inl (Or.inr h))
     · exact Or.inr (Or.inr (Or.inl h))
     · exact Or.inr (Or.inr (Or.inr h))
-    obtain ⟨L1, L2, hl, hP⟩ := hset st hst
-    exact ⟨L1, L2, hl, hP st.pi1 rfl⟩
   · have h1 := freshRate_le _ hc (allBad2 fold d program) (b := chainB fold (2 ^ 41 + Q + 2 ^ 6)) fun H m hH ↦ by
       rw [Fintype.card_eq_nat_card]
       refine ((Nat.card_coe_set_eq {a | allBad2 fold d program H m a}).trans_le (ncard_allBad2_le H m)).trans ?_

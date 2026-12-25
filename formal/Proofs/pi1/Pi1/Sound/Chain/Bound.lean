@@ -144,6 +144,21 @@ def oodChainBound (ns n L nmax Q : ℕ) : ℚ :=
   (Q : ℚ) * ((ns * (2 * L.choose 2 * 2 ^ 896) + Q * 2 ^ 768 : ℕ) : ℚ) / 2 ^ 1088 +
     (Q : ℚ) * ((n * (2 * L * 2 ^ 896 * nmax) : ℕ) : ℚ) / 2 ^ 1088 + 2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
+/-- The out-of-domain events' bound grows with the shapes, rounds, lists and variables. -/
+theorem oodChainBound_mono {ns ns' n n' L L' nmax nmax' : ℕ} (hs : ns ≤ ns') (hn : n ≤ n') (hL : L ≤ L')
+    (hm : nmax ≤ nmax') (Q : ℕ) : oodChainBound ns n L nmax Q ≤ oodChainBound ns' n' L' nmax' Q := by
+  unfold oodChainBound
+  have hc : L.choose 2 ≤ L'.choose 2 := Nat.choose_le_choose 2 hL
+  have h1 : ns * (2 * L.choose 2 * 2 ^ 896) + Q * 2 ^ 768 ≤ ns' * (2 * L'.choose 2 * 2 ^ 896) + Q * 2 ^ 768 := by
+    gcongr
+  have h2 : n * (2 * L * 2 ^ 896 * nmax) ≤ n' * (2 * L' * 2 ^ 896 * nmax') := by gcongr
+  have h1' : ((ns * (2 * L.choose 2 * 2 ^ 896) + Q * 2 ^ 768 : ℕ) : ℚ) ≤
+      ((ns' * (2 * L'.choose 2 * 2 ^ 896) + Q * 2 ^ 768 : ℕ) : ℚ) := by exact_mod_cast h1
+  have h2' : ((n * (2 * L * 2 ^ 896 * nmax) : ℕ) : ℚ) ≤ ((n' * (2 * L' * 2 ^ 896 * nmax') : ℕ) : ℚ) := by
+    exact_mod_cast h2
+  have hQ : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
+  gcongr
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 open Classical in
