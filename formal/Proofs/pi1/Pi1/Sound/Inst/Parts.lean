@@ -55,7 +55,7 @@ theorem int_facts (b : Bytes) (hb : b.length ≤ 4) :
 /-- The deployment as the identity model's. -/
 def depOf (deployment : Deployment) : Pi1.Ids.Dep := ⟨deployment.shape, deployment.program⟩
 
-theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0) (h2 : k ≠ 28 + κ) :
+theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0) (h2 : k ≠ flockEnd κ) :
     (Pi1.Ids.wsOf κ w1 w2).getD k none = none := by
   unfold Pi1.Ids.wsOf
   rw [List.getD_eq_getElem?_getD]

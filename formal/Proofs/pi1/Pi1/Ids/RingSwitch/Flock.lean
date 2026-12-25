@@ -48,11 +48,11 @@ theorem ringRel_mem (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals 
 /-- **Flock's ring end**, read off its last round. -/
 theorem kOutT_snd (κ : ℕ) (samp : Done → List E) (d : Done) :
     (Pi1.Flock.Keccak.kOutT κ samp d).2 =
-      .ring (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).2
-        (Flock.towerTarget (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).1.2 (Pi1.Flock.Uni.rd (d.drop (28 + κ)) 0).2) :=
+      .ring (Pi1.Flock.Uni.rd (d.drop (flockEnd κ)) 0).2
+        (Flock.towerTarget (Pi1.Flock.Uni.rd (d.drop (flockEnd κ)) 0).1.2 (Pi1.Flock.Uni.rd (d.drop (flockEnd κ)) 0).2) :=
   rfl
 
-theorem rd_last (κ : ℕ) (fd : Done) : Pi1.Flock.Uni.rd (fd.drop (28 + κ)) 0 = flockLast κ fd := by
+theorem rd_last (κ : ℕ) (fd : Done) : Pi1.Flock.Uni.rd (fd.drop (flockEnd κ)) 0 = flockLast κ fd := by
   rw [Pi1.Flock.Uni.rd_drop]
   rfl
 

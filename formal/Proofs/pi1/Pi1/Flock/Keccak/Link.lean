@@ -29,7 +29,16 @@ order) as the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29
 The result (`kOutT`) is the slices' point and the ring switch's end. At π1-rec3 the program is `kProg3 κ`
 (`r0Rec3`, `sampRec3`); `kTerm_shape`, `kOutT_shape` read the zero and the result off a full transcript's rounds.
 `Pi1.Flock.Uni.length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
+The notation `flockEnd κ` (scoped in `Pi1`) is `28 + κ`, the index of Flock's last round.
 -/
+
+namespace Pi1
+
+/-- **Flock's last round**, `28 + κ`: the slices' round, the last of Flock's `29 + κ` (`kRounds`), π1-rec4's `C2`
+round. A notation, not a definition, so that `omega` and `simp` read the sum. -/
+scoped notation "flockEnd " κ:max => 28 + κ
+
+end Pi1
 
 namespace Pi1.Flock.Uni
 
@@ -63,7 +72,7 @@ abbrev r0Main (κ : ℕ) : Pi1.Rounds.RoundSpec := ⟨false, 0, 6 + κ⟩
 abbrev r0Rec3 : Pi1.Rounds.RoundSpec := ⟨false, 0, 0⟩
 
 /-- `kRoundsPre` has `28 + κ` rounds. -/
-theorem length_kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRoundsPre κ r0).length = 28 + κ := by
+theorem length_kRoundsPre (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : (kRoundsPre κ r0).length = flockEnd κ := by
   simp only [kRoundsPre, List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   omega
 
@@ -106,14 +115,14 @@ def kTerm (κ : ℕ) (samp : Done → List E) (d : Done) (slices : List E) : E :
 def kOutT (κ : ℕ) (samp : Done → List E) (d : Done) : List E × Flock.End :=
   kOutOf (samp d) (rd d 1).1.2 ((rd d 1).2.headD 0) ((d.drop 2).take (14 + κ))
     ((rd (d.drop (16 + κ)) 0).1.2.getD 0 0) ((rd (d.drop (16 + κ)) 0).1.2.getD 1 0)
-    ((rd (d.drop (16 + κ)) 0).2.headD 0) ((d.drop (17 + κ)).take 11) (rd (d.drop (28 + κ)) 0).1.2
-    (rd (d.drop (28 + κ)) 0).2
+    ((rd (d.drop (16 + κ)) 0).2.headD 0) ((d.drop (17 + κ)).take 11) (rd (d.drop (flockEnd κ)) 0).1.2
+    (rd (d.drop (flockEnd κ)) 0).2
 
 /-- **The Keccak verifier's Flock phase as a chain program**, its first round `r0`, its sampled coordinates read by
 `samp`: its one zero the structured terminal's, in the slices' round. -/
 def kProgWith (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) : ChainProg (List E × Flock.End) where
   rounds := kRounds κ r0
-  zeros d msg := if d.length = 28 + κ then [kTerm κ samp d msg.2] else []
+  zeros d msg := if d.length = flockEnd κ then [kTerm κ samp d msg.2] else []
   tail := 0
   tailZeros _ _ := []
   out d _ := kOutT κ samp d
@@ -159,8 +168,8 @@ theorem kOutT_shape {κ : ℕ} (samp : Done → List E) (r0 r1 r4 r6 : UMsg × L
   have h17 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (17 + κ) = lc ++ [r6] := by
     rw [show 17 + κ = (16 + κ) + 1 by omega, ← List.drop_drop, h16]
     rfl
-  have h28 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (28 + κ) = [r6] := by
-    rw [show 28 + κ = (17 + κ) + 11 by omega, ← List.drop_drop, h17]
+  have h28 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop (flockEnd κ) = [r6] := by
+    rw [show flockEnd κ = (17 + κ) + 11 by omega, ← List.drop_drop, h17]
     exact List.drop_left' hlc
   have h2 : (r0 :: r1 :: (zc ++ r4 :: (lc ++ [r6]))).drop 2 = zc ++ r4 :: (lc ++ [r6]) := rfl
   rw [kOutT, h2, h16, h17, h28, List.take_left' hzc, List.take_left' hlc]

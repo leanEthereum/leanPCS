@@ -30,9 +30,9 @@ variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} 
 
 section Sound
 
-variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → I.zb (fd ++ [x]) = I.zb (fd ++ [y]))
+variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = flockEnd κ → I.zb (fd ++ [x]) = I.zb (fd ++ [y]))
   (hpolys : ∀ (s : St) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
 
 /-- **The identities' and the merge polynomial's Schwartz–Zippel at `t`**: some of them nonzero and vanishing at the
 first draw has probability at most `(degSum + degBad) / |E|`. -/
@@ -47,7 +47,7 @@ theorem c2_root_le (s : St) (c1 : Stk) (ch : List E) (vf : Done) (sl : List E) (
   exact Nat.add_le_add (I.deg_le s c1 ch _ c2) (I.zb_deg _)
 
 /-- **The ring map's first four bad sets** are hit with probability at most `60 / |E|`, after Flock's front `vf`. -/
-theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl : List E) :
+theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = flockEnd κ) (sl : List E) :
     Pr{let c ← Pi1.Rounds.draws E (4 + 1)}[∃ i < (c.drop 1).length, (c.drop 1).getD i 0 ∈
       kBad3 F κ (I.qf c1) vf (none, sl) ((c.drop 1).take i)] ≤ ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_drop 1 4 (fun y => ∃ i < y.length, y.getD i 0 ∈
@@ -61,7 +61,7 @@ theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl : List 
 include hzb hpolys in
 /-- **`C2`'s round, `t` and `f_0 … f_3`**: the identities' Schwartz–Zippel and the merge polynomial at `t`, the
 ring map's first four bad sets. -/
-theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = 28 + κ) (m : Option Stk × List E) :
+theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = flockEnd κ) (m : Option Stk × List E) :
     Pr{let c ← Pi1.Rounds.draws E (4 + 1)}[¬ uniPreK4 hT I BR s p m ∧ uniPostK4 hT I BR s p m c] ≤
       ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have hpre : uniPreK4 hT I BR s p m ↔ ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
@@ -71,12 +71,12 @@ theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = 28 + κ) (m : Optio
     unfold uniPreK4
     rw [ite_eq_right (by omega), ite_eq_left hp]
   have e0 : ∀ c : List E, rd (p ++ [(m, c)]) 0 = rd p 0 := fun c => rd_append_lt _ _ 0 (by omega)
-  have e2 : ∀ c : List E, rd (p ++ [(m, c)]) (28 + κ) = (m, c) := fun c => by rw [← hp, rd_append_self]
+  have e2 : ∀ c : List E, rd (p ++ [(m, c)]) (flockEnd κ) = (m, c) := fun c => by rw [← hp, rd_append_self]
   have ev : ∀ c : List E, vFrontO κ (p ++ [(m, c)]) = vFrontO κ p := fun c => vFrontO_append p _ (by omega)
   have hpost : ∀ c : List E, uniPostK4 hT I BR s p m c ↔ c2St hT I s (p ++ [(m, c)]) := fun c => by
     unfold uniPostK4 uniSK4
     rw [ite_eq_left (by simp; omega)]
-  have hvf : (vFrontO κ p).length = 28 + κ := length_vFrontO p (by omega)
+  have hvf : (vFrontO κ p).length = flockEnd κ := length_vFrontO p (by omega)
   rcases h0 : (rd p 0).1.1 with _ | c1
   · refine prEvent_le_of_forall_not _ _ _ fun c ⟨_, hq⟩ => ?_
     obtain ⟨c1, h1, -⟩ := (hpost c).mp hq
@@ -131,22 +131,22 @@ and `C2`'s round completed by the ring map's last two draws, and the merge polyn
 started with `ρ, λ`. -/
 theorem uniPostK4_vals_iff (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : Option Stk × List E) (c : List E) :
     uniPostK4 hT I BR s p m c ↔ ∃ c1, (rd p 0).1.1 = some c1 ∧
-      ∃ c2, (rd p (28 + κ)).1.1 = some c2 ∧
+      ∃ c2, (rd p (flockEnd κ)).1.1 = some c2 ∧
       FlockDoneK3 (kFlockRbr3 F hT κ)
-        (vFrontO κ p ++ [((none, (rd p (28 + κ)).1.2.take 64), (rd p (28 + κ)).2.drop 1 ++ c.drop 2)]) ∧
+        (vFrontO κ p ++ [((none, (rd p (flockEnd κ)).1.2.take 64), (rd p (flockEnd κ)).2.drop 1 ++ c.drop 2)]) ∧
       (kFlockRbr3 F hT κ).prog.ZerosVanish
-        (vFrontO κ p ++ [((none, (rd p (28 + κ)).1.2.take 64), (rd p (28 + κ)).2.drop 1 ++ c.drop 2)]) [] ∧
-      ((I.zb (vFrontO κ p ++ [((none, (rd p (28 + κ)).1.2.take 64), (rd p (28 + κ)).2.drop 1 ++ c.drop 2)])).eval
-          (((rd p (28 + κ)).2.take 1).headD 0) = 0 ∨
+        (vFrontO κ p ++ [((none, (rd p (flockEnd κ)).1.2.take 64), (rd p (flockEnd κ)).2.drop 1 ++ c.drop 2)]) [] ∧
+      ((I.zb (vFrontO κ p ++ [((none, (rd p (flockEnd κ)).1.2.take 64), (rd p (flockEnd κ)).2.drop 1 ++ c.drop 2)])).eval
+          (((rd p (flockEnd κ)).2.take 1).headD 0) = 0 ∨
         BR.St (I.prod s c1 ((rd p 0).2.take 3)
-            (vFrontO κ p ++ [((none, (rd p (28 + κ)).1.2.take 64), (rd p (28 + κ)).2.drop 1 ++ c.drop 2)]) c2
-            (((rd p (28 + κ)).2.take 1).headD 0) m.2 ((c.take 2).headD 0) ((c.take 2).getD 1 0))
+            (vFrontO κ p ++ [((none, (rd p (flockEnd κ)).1.2.take 64), (rd p (flockEnd κ)).2.drop 1 ++ c.drop 2)]) c2
+            (((rd p (flockEnd κ)).2.take 1).headD 0) m.2 ((c.take 2).headD 0) ((c.take 2).getD 1 0))
           (I.target s c1 ((rd p 0).2.take 3)
-            (vFrontO κ p ++ [((none, (rd p (28 + κ)).1.2.take 64), (rd p (28 + κ)).2.drop 1 ++ c.drop 2)]) c2
-            (((rd p (28 + κ)).2.take 1).headD 0) m.2 ((c.take 2).headD 0) ((c.take 2).getD 1 0)) []) := by
+            (vFrontO κ p ++ [((none, (rd p (flockEnd κ)).1.2.take 64), (rd p (flockEnd κ)).2.drop 1 ++ c.drop 2)]) c2
+            (((rd p (flockEnd κ)).2.take 1).headD 0) m.2 ((c.take 2).headD 0) ((c.take 2).getD 1 0)) []) := by
   have hq30 : 30 + κ ≤ (p ++ [(m, c)]).length := by simp; omega
   have eA : rd (p ++ [(m, c)]) 0 = rd p 0 := rd_append_lt _ _ 0 (by omega)
-  have eC : rd (p ++ [(m, c)]) (28 + κ) = rd p (28 + κ) := rd_append_lt _ _ _ (by omega)
+  have eC : rd (p ++ [(m, c)]) (flockEnd κ) = rd p (flockEnd κ) := rd_append_lt _ _ _ (by omega)
   have eV : rd (p ++ [(m, c)]) (29 + κ) = (m, c) := by rw [← hp, rd_append_self]
   have ev : vFrontO κ (p ++ [(m, c)]) = vFrontO κ p := vFrontO_append p _ (by omega)
   unfold uniPostK4
@@ -157,7 +157,7 @@ theorem uniPostK4_vals_iff (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : 
 
 /-- **Flock's front, from its completed transcript**: when Flock is done on the front `vf` and `C2`'s round, its
 zeros vanishing, `vf` fits the rounds before `C2`'s, the slices are `64` and Flock's terminal check vanishes. -/
-theorem front_of_flockDone {vf : Done} (hvf : vf.length = 28 + κ) {sl g : List E}
+theorem front_of_flockDone {vf : Done} (hvf : vf.length = flockEnd κ) {sl g : List E}
     (hFD : FlockDoneK3 (kFlockRbr3 F hT κ) (vf ++ [((none, sl), g)]))
     (hZV : (kFlockRbr3 F hT κ).prog.ZerosVanish (vf ++ [((none, sl), g)]) []) :
     DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) vf ∧ sl.length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) vf sl = 0 := by
@@ -165,8 +165,8 @@ theorem front_of_flockDone {vf : Done} (hvf : vf.length = 28 + κ) {sl g : List 
   refine ⟨?_, (doneFits_last _ _ _ _ hFD').1.2, ?_⟩
   · have h := doneFits_append_take _ _ _ hFD'
     rwa [Keccak.length_kRoundsPre, ← hvf, List.take_left' rfl] at h
-  · have hz := hZV.1 (28 + κ) (by simp; omega)
-    have htk : (vf ++ [((none, sl), g)]).take (28 + κ) = vf := List.take_left' hvf
+  · have hz := hZV.1 (flockEnd κ) (by simp; omega)
+    have htk : (vf ++ [((none, sl), g)]).take (flockEnd κ) = vf := List.take_left' hvf
     rw [htk, show (kFlockRbr3 F hT κ).prog = Keccak.kProgWith κ Keccak.r0Rec3 (Keccak.sampRec3 κ) from rfl,
       Keccak.kProgWith_zeros _ _ _ _ hvf] at hz
     have hz' := hz _ (List.mem_singleton_self _)
@@ -175,7 +175,7 @@ theorem front_of_flockDone {vf : Done} (hvf : vf.length = 28 + κ) {sl g : List 
 
 /-- **The ring map's last two bad sets** are hit with probability at most `30 / |E|`, after Flock's front `vf` and
 `C2`'s round. -/
-theorem vals_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : List E) :
+theorem vals_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = flockEnd κ) (sl fs : List E) :
     Pr{let c ← Pi1.Rounds.draws E (3 + 1)}[∃ i < (c.drop 2).length, (c.drop 2).getD i 0 ∈
       kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ (c.drop 2).take i)] ≤
       ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
@@ -211,7 +211,7 @@ include hzb in
 /-- **The values' round's bad event**: when `C2`'s state before was not reached (Flock's front, its zero, and the
 merge polynomial at `t` or Flock's state with the differences zero) but the post-state holds, the ring map's last two
 draws hit a bad set, or `ρ, λ` combine nonzero differences to zero. -/
-theorem vals_incl (s : St) (c1 c2 : Stk) (ch : List E) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : List E)
+theorem vals_incl (s : St) (c1 c2 : Stk) (ch : List E) {vf : Done} (hvf : vf.length = flockEnd κ) (sl fs : List E)
     (t : E) (vals c : List E)
     (hn : ¬ (DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) vf ∧ sl.length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) vf sl = 0 ∧
       ((I.zb (vf ++ [((none, sl), fs)])).eval t = 0 ∨
@@ -261,7 +261,7 @@ theorem uniSoundK4_vals (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : Opt
     rw [uniPreK4_ne hT I BR s p m (by omega) (by omega)]
     unfold uniSK4
     rw [ite_eq_left hp]
-  have hvf : (vFrontO κ p).length = 28 + κ := length_vFrontO p (by omega)
+  have hvf : (vFrontO κ p).length = flockEnd κ := length_vFrontO p (by omega)
   have hpost' := uniPostK4_vals_iff hT I BR s p hp m
   -- No root: no post-state.
   rcases h0 : (rd p 0).1.1 with _ | c1
@@ -269,22 +269,22 @@ theorem uniSoundK4_vals (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : Opt
     obtain ⟨c1, h1, -⟩ := (hpost' c).mp hq
     rw [h0] at h1
     cases h1
-  rcases h2 : (rd p (28 + κ)).1.1 with _ | c2
+  rcases h2 : (rd p (flockEnd κ)).1.1 with _ | c2
   · refine prEvent_le_of_forall_not _ _ _ fun c ⟨_, hq⟩ => ?_
     obtain ⟨c1, -, c2, h2', -⟩ := (hpost' c).mp hq
     rw [h2] at h2'
     cases h2'
-  have ht : ((rd p (28 + κ)).2.take 1).headD 0 = (rd p (28 + κ)).2.headD 0 := by
-    cases (rd p (28 + κ)).2 <;> rfl
+  have ht : ((rd p (flockEnd κ)).2.take 1).headD 0 = (rd p (flockEnd κ)).2.headD 0 := by
+    cases (rd p (flockEnd κ)).2 <;> rfl
   rw [hpre]
   simp only [ht] at hpost'
   unfold c2St
   rw [h0, h2]
   generalize hvfd : vFrontO κ p = vf at hpost' hvf ⊢
-  generalize hsld : (rd p (28 + κ)).1.2.take 64 = sl at hpost' ⊢
-  generalize hfsd : (rd p (28 + κ)).2.drop 1 = fs at hpost' ⊢
+  generalize hsld : (rd p (flockEnd κ)).1.2.take 64 = sl at hpost' ⊢
+  generalize hfsd : (rd p (flockEnd κ)).2.drop 1 = fs at hpost' ⊢
   generalize hchd : (rd p 0).2.take 3 = ch at hpost' ⊢
-  generalize htd : (rd p (28 + κ)).2.headD 0 = t at hpost' ⊢
+  generalize htd : (rd p (flockEnd κ)).2.headD 0 = t at hpost' ⊢
   -- The bad event: a hit of the last two bad sets, or the combinations' Schwartz–Zippel.
   refine le_trans (prEvent_mono _ _ _ fun c ⟨hn, hq⟩ => ?_) (((prEvent_or_le _ _ _).trans
     (add_le_add (vals_hit_le hT I c1 hvf sl fs) (vals_comb_le hT I s c1 ch vf sl fs c2 t m.2))).trans_eq
@@ -299,7 +299,7 @@ theorem uniSoundK4_vals (s : St) (p : Op Stk) (hp : p.length = 29 + κ) (m : Opt
 theorem uniPreK4_pre_post (s : St) (p : Op Stk) (m : Option Stk × List E) (c : List E)
     (m' : Option Stk × List E) (h : uniPreK4 hT I BR s (p ++ [(m, c)]) m') : uniPostK4 hT I BR s p m c := by
   unfold uniPostK4
-  by_cases hq : (p ++ [(m, c)]).length = 28 + κ
+  by_cases hq : (p ++ [(m, c)]).length = flockEnd κ
   · unfold uniPreK4 at h
     rw [ite_eq_right (by simp), ite_eq_left hq] at h
     obtain ⟨c1, c2, h1, -, hP, hS, hFD, -, -⟩ := h
@@ -307,8 +307,8 @@ theorem uniPreK4_pre_post (s : St) (p : Op Stk) (m : Option Stk × List E) (c : 
       uniSK3_le hT I BR s _ (by rw [length_opT_le _ (by simp) (by omega)]; omega)]
     refine ⟨c1, by rw [rd_opT_zero]; exact h1, by rw [rd_opT_zero]; exact I.main_of_polys _ _ _ _ _ hP, ?_, ?_⟩
     · rw [length_opT_le _ (by simp) (by omega), fdOf_opT_le _ (by simp) (by omega), hq,
-        show 28 + κ + 1 - 1 = 28 + κ by omega]
-      have ht : (kFlockRbr3 F hT κ).prog.rounds.take (28 + κ) = Keccak.kRoundsPre κ Keccak.r0Rec3 :=
+        show flockEnd κ + 1 - 1 = flockEnd κ by omega]
+      have ht : (kFlockRbr3 F hT κ).prog.rounds.take (flockEnd κ) = Keccak.kRoundsPre κ Keccak.r0Rec3 :=
         List.take_left' (Keccak.length_kRoundsPre κ _)
       rw [ht]
       exact hFD
@@ -332,15 +332,15 @@ theorem rec4_getD_mid (n0 nV j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) :
   simp only [Keccak.kRounds, kRoundsPre_eq, List.cons_append, List.getElem_cons_succ,
     List.getElem_append_left hi, List.getElem?_eq_getElem hi, Option.getD_some]
 
-theorem rec4_getD_c2 (n0 nV : ℕ) : (rec4Rounds n0 κ nV np).getD (28 + κ) ⟨false, 0, 0⟩ = ⟨true, 65, 4⟩ := by
-  rw [rec4_eq, show 28 + κ = (27 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
+theorem rec4_getD_c2 (n0 nV : ℕ) : (rec4Rounds n0 κ nV np).getD (flockEnd κ) ⟨false, 0, 0⟩ = ⟨true, 65, 4⟩ := by
+  rw [rec4_eq, show flockEnd κ = (27 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
     List.getElem?_append_right (by rw [length_kRoundsMid]), length_kRoundsMid, Nat.sub_self]
   rfl
 
 theorem rec4_getD_v (n0 nV : ℕ) : (rec4Rounds n0 κ nV np).getD (29 + κ) ⟨false, 0, 0⟩ = ⟨false, nV, 3⟩ := by
-  rw [rec4_eq, show 29 + κ = (28 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
+  rw [rec4_eq, show 29 + κ = (flockEnd κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
     List.getElem?_append_right (by rw [length_kRoundsMid]; omega), length_kRoundsMid,
-    show 28 + κ - (27 + κ) = 1 by omega]
+    show flockEnd κ - (27 + κ) = 1 by omega]
   rfl
 
 theorem rec4_getD_batch (n0 nV j : ℕ) (h1 : 30 + κ ≤ j) (h2 : j ≤ 30 + κ + np) :
@@ -380,7 +380,7 @@ noncomputable def uniPiopK4 (n0 : ℕ) : RbrPiop (rec4Rounds n0 κ I.nV np) St S
     · rw [ite_eq_left h1, rec4_getD_mid n0 I.nV j (by omega) h1]
       exact uniSoundK4_mid hT I BR j (by omega) h1 s p hp m
     rw [ite_eq_right h1]
-    by_cases h2 : j = 28 + κ
+    by_cases h2 : j = flockEnd κ
     · subst h2
       rw [ite_eq_left rfl, rec4_getD_c2]
       exact uniSoundK4_c2 hT I BR hzb hpolys s p hp m

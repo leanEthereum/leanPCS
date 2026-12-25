@@ -23,7 +23,7 @@ open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- **π1-rec4's candidates**: `C1`'s words at round `0`, `C2`'s at round `28 + κ`. -/
 def wsOf (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : List (Option Pi1.Sound.Chain.Words) :=
-  (List.range (29 + κ)).map fun k ↦ if k = 0 then some w1 else if k = 28 + κ then some w2 else none
+  (List.range (29 + κ)).map fun k ↦ if k = 0 then some w1 else if k = flockEnd κ then some w2 else none
 
 /-- A round's values and challenges. -/
 def proj {X : Type} (q : List ((X × List E) × List E)) : List (List E × List E) := q.map fun x ↦ (x.1.2, x.2)
@@ -50,7 +50,7 @@ theorem rd_open (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done) (j : �
 theorem wsOf_zero (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : (wsOf κ w1 w2).getD 0 none = some w1 := by
   simp [wsOf, List.getD_eq_getElem?_getD]
 
-theorem wsOf_c2 (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : (wsOf κ w1 w2).getD (28 + κ) none = some w2 := by
+theorem wsOf_c2 (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : (wsOf κ w1 w2).getD (flockEnd κ) none = some w2 := by
   simp [wsOf, List.getD_eq_getElem?_getD]
 
 /-! ## Flock's transcript and the batch's records -/
@@ -63,7 +63,7 @@ def vFrontD (κ : ℕ) (done : Done) : Done :=
 /-- **Flock's last round in a run's transcript**: the slices (`C2`'s round's first 64 values), the ring map
 `f_0 … f_3` (`C2`'s draw but `t`) and `f_4, f_5` (the values' draw but `ρ, λ`). -/
 def lastD (κ : ℕ) (done : Done) : UMsg × List E :=
-  ((none, (roundAt done (28 + κ)).1.2.take 64), (roundAt done (28 + κ)).2.drop 1 ++ (roundAt done (29 + κ)).2.drop 2)
+  ((none, (roundAt done (flockEnd κ)).1.2.take 64), (roundAt done (flockEnd κ)).2.drop 1 ++ (roundAt done (29 + κ)).2.drop 2)
 
 /-- **Flock's transcript in a run's**, π1-rec3's Flock rounds. -/
 def fdD (κ : ℕ) (done : Done) : Done := vFrontD κ done ++ [lastD κ done]
@@ -79,7 +79,7 @@ theorem fdOf_opT_open (κ : ℕ) (ws : List (Option Pi1.Sound.Chain.Words)) (don
     fdOf (29 + κ) (opT κ (mapOp (Pi1.Sound.Link.openedOf ws done))) = fdD κ done := by
   rw [fdOf_opT_ge _ (by rw [length_open]; exact hl)]
   unfold vFrontO lastOp fdD vFrontD lastD
-  rw [rd_open ws done 0 (by omega), rd_open ws done (28 + κ) (by omega), rd_open ws done (29 + κ) (by omega)]
+  rw [rd_open ws done 0 (by omega), rd_open ws done (flockEnd κ) (by omega), rd_open ws done (29 + κ) (by omega)]
   have e : (((mapOp (Pi1.Sound.Link.openedOf ws done)).drop 1).take (27 + κ)).map (fun x ↦ (((none : Option (E × E)), x.1.2), x.2)) =
       ((done.drop 1).take (27 + κ)).map fun x ↦ ((none, x.1.2), x.2) := by
     rw [take_map_proj, take_map_proj, proj_open]

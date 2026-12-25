@@ -81,18 +81,18 @@ theorem kTerm_expandK (d : Done) (h : d ≠ []) (s : List E) :
 theorem kOutT_expandK (d : Done) (h : d ≠ []) : kOutT κ (sampRec3 κ) d = kOutT κ sampMain (expandK κ d) := by
   unfold kOutT
   rw [sampMain_expandK d h, rd_expandK_succ, drop_expandK, show 16 + κ = (15 + κ) + 1 by omega, drop_expandK,
-    show 17 + κ = (16 + κ) + 1 by omega, drop_expandK, show 28 + κ = (27 + κ) + 1 by omega, drop_expandK]
+    show 17 + κ = (16 + κ) + 1 by omega, drop_expandK, show flockEnd κ = (27 + κ) + 1 by omega, drop_expandK]
 
 /-- **The zero of a completed transcript vanishes**, π1-rec3. -/
 theorem kTerm_zero3 {done : Done} (hl : done.length = 29 + κ) (hz : (kProg3 κ).ZerosVanish done []) :
-    kTerm κ (sampRec3 κ) done (rd done (28 + κ)).1.2 = 0 := by
-  have hlt : 28 + κ < done.length := by omega
-  have h := hz.1 (28 + κ) hlt
-  have hlen : (done.take (28 + κ)).length = 28 + κ := by rw [List.length_take]; omega
+    kTerm κ (sampRec3 κ) done (rd done (flockEnd κ)).1.2 = 0 := by
+  have hlt : flockEnd κ < done.length := by omega
+  have h := hz.1 (flockEnd κ) hlt
+  have hlen : (done.take (flockEnd κ)).length = flockEnd κ := by rw [List.length_take]; omega
   rw [show (kProg3 κ) = kProgWith κ r0Rec3 (sampRec3 κ) from rfl, kProgWith_zeros _ _ _ _ hlen] at h
   have h' := h _ (List.mem_singleton_self _)
   have hd : done ≠ [] := List.ne_nil_of_length_pos (by omega)
-  have hdt : done.take (28 + κ) ≠ [] := List.ne_nil_of_length_pos (by omega)
+  have hdt : done.take (flockEnd κ) ≠ [] := List.ne_nil_of_length_pos (by omega)
   rw [kTerm_expandK _ hdt, expandK_take κ _ _ (by omega), kTerm_take, ← kTerm_expandK _ hd,
     ← rd_eq_getElem hlt] at h'
   exact h'
@@ -190,7 +190,7 @@ theorem hitK_of_badSq (qf : Column (KeccakVm.kWords + κ)) {done : Done} (hd : d
       (by rw [(hF.mid _ (by omega) (by omega)).2]; omega) ?_
     rw [badAtK_lin, ← headD_eq_getD', ← rd_drop]
     exact ht
-  · refine hitIn3K_of_mem F qf (j := 28 + κ) (i := a) (by omega) (by omega)
+  · refine hitIn3K_of_mem F qf (j := flockEnd κ) (i := a) (by omega) (by omega)
       (by rw [hF.r6c]; exact (show (a : ℕ) < 6 from a.isLt)) ?_
     rw [badAtK_ring]
     exact ha
@@ -219,8 +219,8 @@ theorem catches3K (hT : TerminalSpecK F) : CatchesK F (kProg3 κ) (kBad3 F κ) :
   have hnot : ¬ R1CSHolds (kSetup F κ).A (kSetup F κ).B (zOfK qf) (kSetup F κ).cpos :=
     fun h ↦ hold ((kFlockHolds_iff F κ qf).mp h)
   have h0' := kTerm_zero3 hl hz
-  rw [kTerm_expandK done hd, show (rd done (28 + κ)).1.2 = (rd (expandK κ done) (28 + κ)).1.2 by
-    rw [show 28 + κ = (27 + κ) + 1 by omega, rd_expandK_succ], kTerm_parse F hF] at h0'
+  rw [kTerm_expandK done hd, show (rd done (flockEnd κ)).1.2 = (rd (expandK κ done) (flockEnd κ)).1.2 by
+    rw [show flockEnd κ = (27 + κ) + 1 by omega, rd_expandK_succ], kTerm_parse F hF] at h0'
   rcases flock_front_sq (kSetup F κ) (kSetup_valid F κ) (zOfK qf) (colBitsM_bool rfl qf)
       (colWordM (m := 11) qf) (colPackM rfl qf) (parseK κ (expandK κ done)) ((rd done 0).2.headD 0)
       (parseK_expandK_τs done hd) (zcK_consistent F hF).2 (linK_consistent F hF).2 (hringK F qf _ hend')

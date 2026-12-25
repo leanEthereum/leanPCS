@@ -97,7 +97,7 @@ def CountsFit (S : Shape) (ints : List E) : Prop :=
     ∀ j < ints.length, ∃ n : ℕ, n ≤ 2 ^ S.heights.getD j 0 ∧ n < 2 ^ 32 ∧ ints.getD j 0 = eK n.toUInt64
 
 /-- Flock's last round (the slices and the ring map `f_0 … f_5`) in its transcript. -/
-def flockLast (κ : ℕ) (fd : Done) : UMsg × List E := fd.getD (28 + κ) ((none, []), [])
+def flockLast (κ : ℕ) (fd : Done) : UMsg × List E := fd.getD (flockEnd κ) ((none, []), [])
 
 /-- **The ring map** `f_0 … f_5`. -/
 def ringMapAt (κ : ℕ) (fd : Done) : List E := (flockLast κ fd).2

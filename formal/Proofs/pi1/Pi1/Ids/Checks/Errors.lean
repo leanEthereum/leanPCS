@@ -47,7 +47,7 @@ identities' degrees `d`, the relations' number `n`, `Z_bad`'s degree and `np` pa
 def errNum (κ N ncv d n degBad np j : ℕ) : ℕ :=
   if j = 0 then 16 * N + (ncv - 1) + flErr κ 0
   else if j ≤ 27 + κ then flErr κ j
-  else if j = 28 + κ then d + degBad + 60
+  else if j = flockEnd κ then d + degBad + 60
   else if j = 29 + κ then max n 1 - 1 + (3 - 1) + 30
   else if j < 30 + κ + np then 8 * 2 ^ 32 else 2 * 2 ^ 32
 

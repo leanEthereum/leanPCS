@@ -115,9 +115,9 @@ theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (Pi1.Flock.Keccak
   rcases d2 with _ | ⟨⟨m, c⟩, _ | ⟨y, d2⟩⟩
   · exact h2.elim
   · obtain ⟨⟨-, hm⟩, hc, -⟩ := h2
-    have hx : (d1 ++ [(m, c)]).getD (28 + κ) ((none, []), []) = (m, c) := by
+    have hx : (d1 ++ [(m, c)]).getD (flockEnd κ) ((none, []), []) = (m, c) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega)]
-      simp [show 28 + κ - d1.length = 0 by omega]
+      simp [show flockEnd κ - d1.length = 0 by omega]
     unfold ringMapAt flockLast
     rw [hx]
     exact ⟨hm, hc⟩

@@ -36,7 +36,7 @@ variable {κ : ℕ}
 
 theorem kRounds_getElem (κ a : ℕ) (h : a < (kRounds κ (r0Main κ)).length) :
     (kRounds κ (r0Main κ))[a] = if a = 0 then ⟨false, 0, 6 + κ⟩ else if a = 1 then ⟨false, 8, 0⟩
-      else if a < 28 + κ then ⟨false, 2, 0⟩ else ⟨false, 64, 5⟩ := by
+      else if a < flockEnd κ then ⟨false, 2, 0⟩ else ⟨false, 64, 5⟩ := by
   have h' : a < 29 + κ := length_kRounds κ _ ▸ h
   simp only [kRounds, kRoundsPre, List.getElem_append, List.length_append, List.length_cons,
     List.length_replicate, List.length_nil, List.getElem_replicate, List.getElem_cons]
@@ -48,9 +48,9 @@ structure FitsK (κ : ℕ) (done : Done) : Prop where
   r0 : (rd done 0).2.length = 7 + κ
   r1v : (rd done 1).1.2.length = 8
   r1c : (rd done 1).2.length = 1
-  mid : ∀ a, 2 ≤ a → a < 28 + κ → (rd done a).1.2.length = 2 ∧ (rd done a).2.length = 1
-  r6v : (rd done (28 + κ)).1.2.length = 64
-  r6c : (rd done (28 + κ)).2.length = 6
+  mid : ∀ a, 2 ≤ a → a < flockEnd κ → (rd done a).1.2.length = 2 ∧ (rd done a).2.length = 1
+  r6v : (rd done (flockEnd κ)).1.2.length = 64
+  r6c : (rd done (flockEnd κ)).2.length = 6
 
 /-- A transcript that fits `kRounds` satisfies `FitsK`. -/
 theorem fitsK_of_doneFits {done : Done} (h : DoneFits (kRounds κ (r0Main κ)) done) : FitsK κ done := by
@@ -74,13 +74,13 @@ theorem fitsK_of_doneFits {done : Done} (h : DoneFits (kRounds κ (r0Main κ)) d
     rw [kRounds_getElem, ite_eq_right (by omega : ¬a = 0), ite_eq_right (by omega : ¬a = 1),
       ite_eq_left h28] at this
     exact this
-  · have := (at_ (28 + κ) (by omega)).1
-    rw [kRounds_getElem, ite_eq_right (by omega : ¬28 + κ = 0), ite_eq_right (by omega : ¬28 + κ = 1),
-      ite_eq_right (by omega : ¬28 + κ < 28 + κ)] at this
+  · have := (at_ (flockEnd κ) (by omega)).1
+    rw [kRounds_getElem, ite_eq_right (by omega : ¬flockEnd κ = 0), ite_eq_right (by omega : ¬flockEnd κ = 1),
+      ite_eq_right (by omega : ¬flockEnd κ < flockEnd κ)] at this
     exact this
-  · have := (at_ (28 + κ) (by omega)).2
-    rw [kRounds_getElem, ite_eq_right (by omega : ¬28 + κ = 0), ite_eq_right (by omega : ¬28 + κ = 1),
-      ite_eq_right (by omega : ¬28 + κ < 28 + κ)] at this
+  · have := (at_ (flockEnd κ) (by omega)).2
+    rw [kRounds_getElem, ite_eq_right (by omega : ¬flockEnd κ = 0), ite_eq_right (by omega : ¬flockEnd κ = 1),
+      ite_eq_right (by omega : ¬flockEnd κ < flockEnd κ)] at this
     exact this
 
 /-! ## The ring claim at `11 + κ` variables -/
@@ -230,7 +230,7 @@ theorem decodeK_lin :
 omit hF in
 theorem kOutT_eq (d : Done) :
     kOutT κ sampMain d = kOutOf (sampMain d) (kCoset d) (kZ d) ((d.drop 2).take (14 + κ)) (kVa κ d)
-      (kVb κ d) (kAlpha κ d) ((d.drop (17 + κ)).take 11) (rd d (28 + κ)).1.2 (rd d (28 + κ)).2 := by
+      (kVb κ d) (kAlpha κ d) ((d.drop (17 + κ)).take 11) (rd d (flockEnd κ)).1.2 (rd d (flockEnd κ)).2 := by
   simp only [kOutT, rd_drop, Nat.add_zero]
   rfl
 
@@ -248,8 +248,8 @@ theorem kOutT_parse :
         .ring (List.ofFn (parseK κ done).f)
           (Flock.towerTarget (sliceList (parseK κ done).s) (List.ofFn (parseK κ done).f))) := by
   obtain ⟨-, -, h11'⟩ := ofFn_three_parts (a := 3) (b := 11) (c := κ) (parseK κ done).zχ
-  have hmap : (rd done (28 + κ)).2 = List.ofFn (parseK κ done).f := eq_ofFn_getD hF.r6c 0
-  have hsl : (rd done (28 + κ)).1.2 = sliceList (parseK κ done).s := eq_sliceList hF.r6v
+  have hmap : (rd done (flockEnd κ)).2 = List.ofFn (parseK κ done).f := eq_ofFn_getD hF.r6c 0
+  have hsl : (rd done (flockEnd κ)).1.2 = sliceList (parseK κ done).s := eq_sliceList hF.r6v
   rw [kOutT_eq, kOutOf]
   simp only [decodeK_zc hF, decodeK_lin F hF]
   rw [h11', reverse_ofFn, hmap, hsl, ← List.ofFn_fin_append]
@@ -258,12 +258,12 @@ theorem kOutT_parse :
 /-- **The structured terminal's zero is the run's**: at the run's skip point, row point, lincheck points (the
 lincheck's challenges reversed), slices and `α`, plus `r_lc`. -/
 theorem kTerm_parse :
-    kTerm κ sampMain done (rd done (28 + κ)).1.2 =
+    kTerm κ sampMain done (rd done (flockEnd κ)).1.2 =
       KeccakFlock.Terminal.structuredTerminal (some (parseK κ done).z) (List.ofFn (Front.rl (kSetup F κ) (parseK κ done)))
         (List.ofFn (Front.rh (kSetup F κ) (parseK κ done))) (List.ofFn (Front.χ' (kSetup F κ) (parseK κ done)))
         (sliceList (parseK κ done).s) (parseK κ done).α + Front.rlc (kSetup F κ) (parseK κ done) := by
   obtain ⟨h3, h11, -⟩ := ofFn_three_parts (a := 3) (b := 11) (c := κ) (parseK κ done).zχ
-  have hsl : (rd done (28 + κ)).1.2 = sliceList (parseK κ done).s := eq_sliceList hF.r6v
+  have hsl : (rd done (flockEnd κ)).1.2 = sliceList (parseK κ done).s := eq_sliceList hF.r6v
   rw [kTerm_eq, kTermOf]
   simp only [decodeK_zc hF, decodeK_lin F hF]
   rw [h3, h11, reverse_ofFn, hsl]
@@ -272,19 +272,19 @@ theorem kTerm_parse :
 end Run
 
 /-- **The structured terminal reads the rounds before the slices only.** -/
-theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (28 + κ)) s = kTerm κ sampMain d s := by
+theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (flockEnd κ)) s = kTerm κ sampMain d s := by
   unfold kTerm
-  have h0 : sampMain (d.take (28 + κ)) = sampMain d := by
+  have h0 : sampMain (d.take (flockEnd κ)) = sampMain d := by
     unfold sampMain
     rw [rd_take (by omega)]
-  have h1 : rd (d.take (28 + κ)) 1 = rd d 1 := rd_take (by omega)
-  have h2 : ((d.take (28 + κ)).drop 2).take (14 + κ) = (d.drop 2).take (14 + κ) := by
+  have h1 : rd (d.take (flockEnd κ)) 1 = rd d 1 := rd_take (by omega)
+  have h2 : ((d.take (flockEnd κ)).drop 2).take (14 + κ) = (d.drop 2).take (14 + κ) := by
     rw [List.drop_take, List.take_take]
     congr 1
     omega
-  have h16 : rd ((d.take (28 + κ)).drop (16 + κ)) 0 = rd (d.drop (16 + κ)) 0 := by
+  have h16 : rd ((d.take (flockEnd κ)).drop (16 + κ)) 0 = rd (d.drop (16 + κ)) 0 := by
     rw [rd_drop, rd_drop, rd_take (by omega)]
-  have h17 : ((d.take (28 + κ)).drop (17 + κ)).take 11 = (d.drop (17 + κ)).take 11 := by
+  have h17 : ((d.take (flockEnd κ)).drop (17 + κ)).take 11 = (d.drop (17 + κ)).take 11 := by
     rw [List.drop_take, List.take_take]
     congr 1
     omega
@@ -292,8 +292,8 @@ theorem kTerm_take (d : Done) (s : List E) : kTerm κ sampMain (d.take (28 + κ)
 
 /-- The only zero of round `28 + κ` is the structured terminal `kTerm`. -/
 theorem kProgWith_zeros (r0 : Pi1.Rounds.RoundSpec) (samp : Done → List E) (d : Done) (msg : UMsg)
-    (h : d.length = 28 + κ) : (kProgWith κ r0 samp).zeros d msg = [kTerm κ samp d msg.2] := by
-  show (if d.length = 28 + κ then [kTerm κ samp d msg.2] else []) = _
+    (h : d.length = flockEnd κ) : (kProgWith κ r0 samp).zeros d msg = [kTerm κ samp d msg.2] := by
+  show (if d.length = flockEnd κ then [kTerm κ samp d msg.2] else []) = _
   rw [ite_eq_left h]
 
 /-! ## The terminal -/
@@ -381,7 +381,7 @@ theorem badAtK_lin (t : Fin 11) :
 
 /-- The bad set of the ring map's challenge `a` is `ringBad` of the slices' errors. -/
 theorem badAtK_ring (a : Fin (kSetup F κ).sh.length) :
-    badAtK F qf R (28 + κ) a = ringBad univ (kSetup F κ).w (kSetup F κ).sh
+    badAtK F qf R (flockEnd κ) a = ringBad univ (kSetup F κ).w (kSetup F κ).sh
       (fun cy ↦ R.s cy - strue (zOfK qf) (Front.rt (kSetup F κ) R) (Front.χ' (kSetup F κ) R) cy) R.f
       a := by
   unfold badAtK

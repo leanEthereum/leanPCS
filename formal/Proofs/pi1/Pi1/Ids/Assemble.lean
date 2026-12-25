@@ -28,7 +28,7 @@ open scoped ENNReal
 
 /-! ## Flock's point does not read its last round -/
 
-theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = 28 + κ) (x y : UMsg × List E) :
+theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = flockEnd κ) (x y : UMsg × List E) :
     (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [x])).1 =
       (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [y])).1 := by
   have e0 : ∀ x : UMsg × List E,

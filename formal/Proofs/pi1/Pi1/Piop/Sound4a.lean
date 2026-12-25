@@ -104,16 +104,16 @@ theorem nF3 : (kFlockRbr3 F hT κ).prog.rounds.length = 29 + κ := Keccak.length
 zero, and either `t` a root of the merge polynomial, or Flock's state with `f_0 … f_3` and the identities vanishing
 at `t` for some values and some further map. -/
 def c2St (s : St) (q : Op Stk) : Prop :=
-  ∃ c1, (rd q 0).1.1 = some c1 ∧ ∃ c2, (rd q (28 + κ)).1.1 = some c2 ∧
-    DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ q) ∧ ((rd q (28 + κ)).1.2.take 64).length = 64 ∧
-    Keccak.kTerm κ (Keccak.sampRec3 κ) (vFrontO κ q) ((rd q (28 + κ)).1.2.take 64) = 0 ∧
-    ((I.zb (vFrontO κ q ++ [((none, (rd q (28 + κ)).1.2.take 64), (rd q (28 + κ)).2.drop 1)])).eval
-        ((rd q (28 + κ)).2.headD 0) = 0 ∨
+  ∃ c1, (rd q 0).1.1 = some c1 ∧ ∃ c2, (rd q (flockEnd κ)).1.1 = some c2 ∧
+    DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ q) ∧ ((rd q (flockEnd κ)).1.2.take 64).length = 64 ∧
+    Keccak.kTerm κ (Keccak.sampRec3 κ) (vFrontO κ q) ((rd q (flockEnd κ)).1.2.take 64) = 0 ∧
+    ((I.zb (vFrontO κ q ++ [((none, (rd q (flockEnd κ)).1.2.take 64), (rd q (flockEnd κ)).2.drop 1)])).eval
+        ((rd q (flockEnd κ)).2.headD 0) = 0 ∨
       (stateOfK F (kBad3 F κ) (I.qf c1)
-          (vFrontO κ q ++ [((none, (rd q (28 + κ)).1.2.take 64), (rd q (28 + κ)).2.drop 1)]) ∧
+          (vFrontO κ q ++ [((none, (rd q (flockEnd κ)).1.2.take 64), (rd q (flockEnd κ)).2.drop 1)]) ∧
         ∃ vals g, ∀ d ∈ I.diffs s c1 ((rd q 0).2.take 3)
-          (vFrontO κ q ++ [((none, (rd q (28 + κ)).1.2.take 64), (rd q (28 + κ)).2.drop 1 ++ g)]) c2
-          ((rd q (28 + κ)).2.headD 0) vals, ∀ x ∈ d, x = 0))
+          (vFrontO κ q ++ [((none, (rd q (flockEnd κ)).1.2.take 64), (rd q (flockEnd κ)).2.drop 1 ++ g)]) c2
+          ((rd q (flockEnd κ)).2.headD 0) vals, ∀ x ∈ d, x = 0))
 
 /-- **The state after the opened rounds `q`**: π1-rec3's on `q` read as π1-rec3's, but after `C2`'s round. -/
 def uniSK4 (s : St) (q : Op Stk) : Prop :=
@@ -124,7 +124,7 @@ round's, the identities as polynomials for `C2`'s candidate, Flock's state on it
 terminal zero; else the state after the rounds before. -/
 def uniPreK4 (s : St) (p : Op Stk) (m : Option Stk × List E) : Prop :=
   if p.length = 0 then ∃ c, m.1 = some c ∧ rel s c
-  else if p.length = 28 + κ then ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
+  else if p.length = flockEnd κ then ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
       (∀ P ∈ I.polys s c1 ((rd p 0).2.take 3) (vFrontO κ p ++ [((none, m.2.take 64), [])]) c2, P = 0) ∧
       stateOfK F (kBad3 F κ) (I.qf c1) (vFrontO κ p) ∧ DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ p) ∧
       (m.2.take 64).length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) (vFrontO κ p) (m.2.take 64) = 0
@@ -138,7 +138,7 @@ def uniPostK4 (s : St) (p : Op Stk) (m : Option Stk × List E) (c : List E) : Pr
 noncomputable def uniErrK4 (j : ℕ) : ℝ≥0∞ :=
   if j = 0 then I.errMain + (kFlockRbr3 F hT κ).err 0
   else if j ≤ 27 + κ then (kFlockRbr3 F hT κ).err j
-  else if j = 28 + κ then
+  else if j = flockEnd κ then
     ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
   else if j = 29 + κ then
     ((I.nRel - 1 + (3 - 1) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((30 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
@@ -152,12 +152,12 @@ theorem uniSK4_ne (s : St) (q : Op Stk) (h : q.length ≠ 29 + κ) :
 
 /-- Except at rounds `0` and `28 + κ`, `uniPreK4` is `uniSK4`. -/
 theorem uniPreK4_ne (s : St) (p : Op Stk) (m : Option Stk × List E) (h0 : p.length ≠ 0)
-    (h1 : p.length ≠ 28 + κ) : uniPreK4 hT I BR s p m = uniSK4 hT I BR s p := by
+    (h1 : p.length ≠ flockEnd κ) : uniPreK4 hT I BR s p m = uniSK4 hT I BR s p := by
   unfold uniPreK4
   rw [ite_eq_right h0, ite_eq_right h1]
 
 /-- Past `28 + κ` rounds, appending a round keeps `vFrontO`. -/
-theorem vFrontO_append (p : Op Stk) (x : (Option Stk × List E) × List E) (h : 28 + κ ≤ p.length) :
+theorem vFrontO_append (p : Op Stk) (x : (Option Stk × List E) × List E) (h : flockEnd κ ≤ p.length) :
     vFrontO κ (p ++ [x]) = vFrontO κ p := by
   have hr : rd (p ++ [x]) 0 = rd p 0 := rd_append_lt _ _ 0 (by omega)
   unfold vFrontO
@@ -205,9 +205,9 @@ theorem getD_three (c : List E) : c.getD 3 0 = (c.drop 3).headD 0 := by
 
 section Sound
 
-variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = 28 + κ → I.zb (fd ++ [x]) = I.zb (fd ++ [y]))
+variable (hzb : ∀ (fd : Done) (x y : UMsg × List E), fd.length = flockEnd κ → I.zb (fd ++ [x]) = I.zb (fd ++ [y]))
   (hpolys : ∀ (s : St) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd κ → I.polys s c1 ch (fd ++ [x]) c2 = I.polys s c1 ch (fd ++ [y]) c2)
 
 /-- **Round `0`**: the bus at `c, β, γ` (`mainSound`) and Flock's first challenge `c'` (its first round's bad set). -/
 theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :

@@ -77,8 +77,8 @@ noncomputable def parseK (κ : ℕ) (d : Done) : Front E 3 3 11 κ (7 + κ) 6 wh
   lq t := msgPoly (decodeMsg (scClaim (kLc0 κ d) (List.replicate 11 none) (d.drop (17 + κ)) t) none
     (rd (d.drop (17 + κ)) t).1.2)
   lχ t := (rd (d.drop (17 + κ)) t).2.headD 0
-  s cy := (rd d (28 + κ)).1.2.getD (cubeFin (3 + 3) cy) 0
-  f a := (rd d (28 + κ)).2.getD a 0
+  s cy := (rd d (flockEnd κ)).1.2.getD (cubeFin (3 + 3) cy) 0
+  f a := (rd d (flockEnd κ)).2.getD a 0
 
 /-! ## The bad family -/
 
@@ -114,14 +114,14 @@ noncomputable def badAtK (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 1
         (skipVal (kSetup F κ).node (Front.zZ (zOfK qf)) R.z R.zχ)
         (zhat (zOfK qf) (Front.rt (kSetup F κ) R) (kSetup F κ).cpos)
     else ∅
-  else if h : j < 28 + κ then
+  else if h : j < flockEnd κ then
     if i = 0 then
       sumBad 2 11 (fun _ ↦ none)
         (linRev (linFun (kSetup F κ).A (kSetup F κ).B (zOfK qf) (kSetup F κ).cpos (kSetup F κ).node
           R.z (Front.rl (kSetup F κ) R) (Front.rh (kSetup F κ) R) (Front.rt (kSetup F κ) R) R.α))
         R.lq R.lχ ⟨j - (17 + κ), by omega⟩
     else ∅
-  else if j = 28 + κ then
+  else if j = flockEnd κ then
     if h : i < 6 then
       ringBad univ (kSetup F κ).w (kSetup F κ).sh
         (fun cy ↦ R.s cy - strue (zOfK qf) (Front.rt (kSetup F κ) R) (Front.χ' (kSetup F κ) R) cy) R.f
@@ -137,7 +137,7 @@ noncomputable def kBad (κ : ℕ) : KBadFamily κ := fun qf done msg pre ↦
 /-- **The bad sets' sizes** (`card_badM`), by position. -/
 def dBoundK (κ : ℕ) (j _i : ℕ) : ℕ :=
   if j = 0 then 1 else if j = 1 then 15 else if j < 16 + κ then 2 else if j = 16 + κ then 3
-  else if j < 28 + κ then 2 else 1
+  else if j < flockEnd κ then 2 else 1
 
 /-- Every bad set size `dBoundK κ j i` is at most `15`. -/
 theorem dBoundK_le (κ j i : ℕ) : dBoundK κ j i ≤ 15 := by
@@ -172,7 +172,7 @@ theorem card_badAtK (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ 
     · exact hα
     · simp
   rw [ite_eq_right h3]
-  by_cases h4 : j < 28 + κ
+  by_cases h4 : j < flockEnd κ
   · rw [dite_eq_left h4, show dBoundK κ j i = 2 by unfold dBoundK; split_ifs; omega]
     split_ifs
     · exact hlin _
@@ -279,14 +279,14 @@ theorem parseK_lχ (t : Fin 11) (h : rd d (17 + κ + t.val) = rd d' (17 + κ + t
   show (rd (d.drop (17 + κ)) t).2.headD 0 = (rd (d'.drop (17 + κ)) t).2.headD 0
   rw [rd_drop, rd_drop, h]
 
-theorem parseK_lχ_eq (h : ∀ a < 28 + κ, rd d a = rd d' a) : (parseK κ d).lχ = (parseK κ d').lχ := by
+theorem parseK_lχ_eq (h : ∀ a < flockEnd κ, rd d a = rd d' a) : (parseK κ d).lχ = (parseK κ d').lχ := by
   funext t
   have := t.isLt
   exact parseK_lχ t (h _ (by omega))
 
-theorem parseK_s (h : (rd d (28 + κ)).1 = (rd d' (28 + κ)).1) : (parseK κ d).s = (parseK κ d').s := by
+theorem parseK_s (h : (rd d (flockEnd κ)).1 = (rd d' (flockEnd κ)).1) : (parseK κ d).s = (parseK κ d').s := by
   funext cy
-  show (rd d (28 + κ)).1.2.getD _ 0 = (rd d' (28 + κ)).1.2.getD _ 0
+  show (rd d (flockEnd κ)).1.2.getD _ 0 = (rd d' (flockEnd κ)).1.2.getD _ 0
   rw [h]
 
 variable (F : KeccakVm.KeccakFlockSpec)
@@ -325,7 +325,7 @@ theorem rtK_congr (h : ∀ a < 16 + κ, rd d a = rd d' a) :
   show highPart (parseK κ d).zχ = highPart (parseK κ d').zχ
   rw [parseK_zχ_eq h]
 
-theorem χ'K_congr (h : ∀ a < 28 + κ, rd d a = rd d' a) :
+theorem χ'K_congr (h : ∀ a < flockEnd κ, rd d a = rd d' a) :
     Front.χ' (kSetup F κ) (parseK κ d) = Front.χ' (kSetup F κ) (parseK κ d') := by
   show (fun j ↦ (parseK κ d).lχ (Fin.rev j)) = fun j ↦ (parseK κ d').lχ (Fin.rev j)
   rw [parseK_lχ_eq h]
@@ -378,7 +378,7 @@ theorem badAtK_congr (qf : Column (KeccakVm.kWords + κ)) {d d' : Done} {j i : �
         parseK_zχ_eq hlt]
     · rfl
   simp only [ite_eq_right h3]
-  by_cases h4 : j < 28 + κ
+  by_cases h4 : j < flockEnd κ
   · simp only [dite_eq_left h4]
     split_ifs
     · have h16 : ∀ a < 16 + κ, rd d a = rd d' a := fun a ha ↦ hlt a (by omega)
@@ -393,7 +393,7 @@ theorem badAtK_congr (qf : Column (KeccakVm.kWords + κ)) {d d' : Done} {j i : �
         exact parseK_lχ u (hlt _ (by omega))
     · rfl
   simp only [dite_eq_right h4]
-  by_cases h5 : j = 28 + κ
+  by_cases h5 : j = flockEnd κ
   · rw [ite_eq_left h5, ite_eq_left h5]
     subst h5
     split_ifs

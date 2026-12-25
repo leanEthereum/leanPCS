@@ -102,8 +102,8 @@ section Cut
 variable {κ : ℕ} (x0 : UMsg × List E) (M : Done) (y v : UMsg × List E) (B : Done) (hM : M.length = 27 + κ)
 include hM
 
-theorem roundAt_cut_c2 : roundAt (x0 :: (M ++ y :: v :: B)) (28 + κ) = y := by
-  rw [roundAt, show 28 + κ = (27 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
+theorem roundAt_cut_c2 : roundAt (x0 :: (M ++ y :: v :: B)) (flockEnd κ) = y := by
+  rw [roundAt, show flockEnd κ = (27 + κ) + 1 by omega, List.getD_eq_getElem?_getD, List.getElem?_cons_succ,
     List.getElem?_append_right (by omega), hM, Nat.sub_self]
   rfl
 
@@ -148,7 +148,7 @@ theorem vFrontD_eq {n0 κ nV np : ℕ} (done : Done) (hd : DoneFits (rec4Rounds 
   unfold vFrontD vFront4
   rw [take_cut x0 M y v B hc.flock_length, strip_eq _ _ (root_kRoundsMid κ) hc.flock_fits]
 
-theorem length_vFrontD (κ : ℕ) (done : Done) (h : 28 + κ ≤ done.length) : (vFrontD κ done).length = 28 + κ := by
+theorem length_vFrontD (κ : ℕ) (done : Done) (h : flockEnd κ ≤ done.length) : (vFrontD κ done).length = flockEnd κ := by
   simp only [vFrontD, List.length_cons, List.length_map, List.length_take, List.length_drop]
   omega
 
@@ -156,7 +156,7 @@ theorem length_vFrontD (κ : ℕ) (done : Done) (h : 28 + κ ≤ done.length) : 
 
 theorem kProg3_zeros (κ : ℕ) (d : Done) (msg : UMsg) :
     (Pi1.Flock.Keccak.kProg3 κ).zeros d msg =
-      if d.length = 28 + κ then [Pi1.Flock.Keccak.kTerm κ (Pi1.Flock.Keccak.sampRec3 κ) d msg.2] else [] := rfl
+      if d.length = flockEnd κ then [Pi1.Flock.Keccak.kTerm κ (Pi1.Flock.Keccak.sampRec3 κ) d msg.2] else [] := rfl
 
 /-- **Flock's zero in a completed run vanishes**: π1-rec3's Flock zero on `fdD` is the run's `C2`-round zero. -/
 theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {np nV : ℕ}
@@ -165,39 +165,39 @@ theorem zerosVanish_fdD (S : Shape) (pw : List E) (done : Done) (tl : List E) {n
   set κ := kappa S with hκ
   have hl := DoneFits.length_eq hd
   rw [length_rec4Rounds] at hl
-  have hvl : (vFrontD κ done).length = 28 + κ := length_vFrontD κ done (by omega)
+  have hvl : (vFrontD κ done).length = flockEnd κ := length_vFrontD κ done (by omega)
   refine ⟨fun j hj z hzj ↦ ?_, fun z hz' ↦ absurd (show z ∈ ([] : List E) from hz') List.not_mem_nil⟩
   rw [kProg3_zeros] at hzj
   have hjl : ((fdD κ done).take j).length = j := by rw [List.length_take]; omega
   rw [hjl] at hzj
   split_ifs at hzj with hj28
   · subst hj28
-    have ht : (fdD κ done).take (28 + κ) = vFrontD κ done := by
+    have ht : (fdD κ done).take (flockEnd κ) = vFrontD κ done := by
       rw [fdD, List.take_left' hvl]
-    have hg : ((fdD κ done)[28 + κ]'hj) = lastD κ done := by
+    have hg : ((fdD κ done)[flockEnd κ]'hj) = lastD κ done := by
       simp only [fdD]
       rw [List.getElem_append_right (by omega)]
       simp [hvl]
     rw [ht, hg, List.mem_singleton] at hzj
-    have h := hz.1 (28 + κ) (by omega)
-    have hlen : (done.take (28 + κ)).length = c2Round S := by
+    have h := hz.1 (flockEnd κ) (by omega)
+    have hlen : (done.take (flockEnd κ)).length = c2Round S := by
       rw [List.length_take, c2Round_eq]; omega
-    have hpz : (prog S pw).zeros (done.take (28 + κ)) (done[28 + κ]'(by omega)).1 =
-        [flockZeroE κ (done.take (28 + κ)) ((done[28 + κ]'(by omega)).1.2.take Spec.Pi1.kBits)] := by
-      show (if (done.take (28 + κ)).length = 0 then _ else if (done.take (28 + κ)).length = c2Round S then _
+    have hpz : (prog S pw).zeros (done.take (flockEnd κ)) (done[flockEnd κ]'(by omega)).1 =
+        [flockZeroE κ (done.take (flockEnd κ)) ((done[flockEnd κ]'(by omega)).1.2.take Spec.Pi1.kBits)] := by
+      show (if (done.take (flockEnd κ)).length = 0 then _ else if (done.take (flockEnd κ)).length = c2Round S then _
         else []) = _
       rw [ite_eq_right (by rw [hlen, c2Round_eq]; omega), ite_eq_left hlen]
     rw [hpz] at h
     refine (h _ (List.mem_singleton_self _)).symm ▸ ?_
     rw [hzj]
     unfold flockZeroE lastD
-    have hv4 : vFront4 κ (done.take (28 + κ)) = vFront4 κ done := by
+    have hv4 : vFront4 κ (done.take (flockEnd κ)) = vFront4 κ done := by
       unfold vFront4 roundAt
       rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take_of_lt (by omega),
         List.drop_take, List.take_take]
       congr 3
       omega
-    have hr : roundAt done (28 + κ) = done[28 + κ]'(by omega) := by
+    have hr : roundAt done (flockEnd κ) = done[flockEnd κ]'(by omega) := by
       rw [roundAt, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]
       rfl
     rw [hv4, ← vFrontD_eq done hd, hr]
