@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.EndClose.All
 # Membership v5d's zero knowledge: the end
 
 **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**: proved, given only the evaluated `wiringCheck`
-(`realClosePre_holds`: `Real/`; `endClose`: `EndClose/`).
+(`realClosePre_holds'`: `Real/`; `endClose`: `EndClose/`).
 -/
 
 @[expose] public section
@@ -16,16 +16,16 @@ public import Membership.Zk.Compose.EndClose.All
 namespace Membership.Zk.Compose
 
 /-- **Membership's zero knowledge, one proof** (`Security.Membership.ZeroKnowledge`), given the evaluated
-`wiringCheck`: the first step (`realClosePre_holds`) and the last (`endClose`). -/
+`wiringCheck`: the first step (`realClosePre_holds'`) and the last (`endClose`). -/
 theorem zeroKnowledge_holds (hW : Membership.Completeness.wiringCheck = true) :
     Security.Membership.ZeroKnowledge simulator :=
-  (zeroKnowledge_both (realClosePre_holds hW) hW).1
+  (zeroKnowledge_both (realClosePre_holds' hW) hW).1
 
 /-- **Membership's zero knowledge with a pre-proof phase** (`Security.Membership.ZeroKnowledgePre`), given the
 evaluated `wiringCheck`. -/
 theorem zeroKnowledgePre_holds (hW : Membership.Completeness.wiringCheck = true) :
     Security.Membership.ZeroKnowledgePre simulator :=
-  (zeroKnowledge_both (realClosePre_holds hW) hW).2
+  (zeroKnowledge_both (realClosePre_holds' hW) hW).2
 
 end Membership.Zk.Compose
 

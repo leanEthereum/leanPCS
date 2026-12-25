@@ -5,6 +5,13 @@ public import Membership.Zk.Compose.Real.BadHit
 public import Membership.Zk.Compose.Real.Hides
 public import Membership.Zk.Compose.Real.Bad
 public import Membership.Zk.Compose.Real.BadCost
+public import Membership.Zk.Compose.Real.Assembly
+public import Membership.Zk.Compose.Real.FirstAttempt
+public import Membership.Zk.Compose.Real.Stops
+public import Membership.Zk.Compose.Real.ChalAfter
+public import Membership.Zk.Compose.Real.FlagsW1T1Sn
+public import Membership.Zk.Compose.Real.FlagsStops
+public import Membership.Zk.Compose.Real.GapArith
 
 /-!
 # Membership v5d's zero knowledge: the first step

@@ -6,6 +6,9 @@
 # Options for the whole file.
 *	linter.unusedSectionVars	where `omit … in` would be needed more than three times; the file's comment names the unused variables
 #
+# maxHeartbeats, each scoped to one declaration.
+Proofs/membership/Membership/Zk/Compose/Real/Couple2.lean	maxHeartbeats	the provers' runs at functions, elaborated whole by the case analysis (`tail_flags`, `unifFlags_at`)
+#
 # maxRecDepth, each scoped to one declaration.
 Proofs/membership/Membership/F0/Chi/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
 Proofs/pi1/Pi1/Complete/Phase/Facts.lean	maxRecDepth	`omega` on the shape's unfolded table sizes (`frontCost_holds`)

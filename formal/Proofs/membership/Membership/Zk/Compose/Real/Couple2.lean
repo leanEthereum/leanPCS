@@ -238,7 +238,7 @@ theorem oodAll_false_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.L
   have hb' : (!(z.all fun x ↦ !inK x)) = true := hb
   simpa using hb'
 
--- The provers' runs at functions are long terms.
+-- The provers' runs at functions are long terms: the case analysis elaborates them whole.
 set_option maxHeartbeats 2000000 in
 /-- **The tails coupled**: after `T`'s commitment, at a permutation `p` and SHAKE256-320 over it, the second
 reporting prover's tail (`tailHFG2`) and the masked prover's (`tailFl`), the chain after `α` its. -/
@@ -354,7 +354,7 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
     · exact flag_pure_not rfl
     · next cm' cl' hV' => exact absurd hV' (hV cm' cl')
 
--- The provers' runs at functions are long terms.
+-- The provers' runs at functions are long terms: the case analysis elaborates them whole.
 set_option maxHeartbeats 2000000 in
 /-- **The flags' coupling at any index** of `2^22` rows and a valid shape, at a permutation `p` and SHAKE256-320 over
 it: the second reporting prover on uniform tables and `maskedFl`. -/

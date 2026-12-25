@@ -82,7 +82,7 @@ theorem maskedFl_eq (statement : Statement) (cells : Array K) :
       let wMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
       let (wres, w1) ← maskedCommitHF wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks
       (fun f ↦ { f with w1 := w1 || f.w1 }) <$> flAfterW H π lift index statement idx cols wres) := by
-  unfold maskedFl
+  unfold maskedFl tailFl
   refine bind_congr fun p ↦ ?_
   obtain ⟨idx, cols⟩ := p
   refine bind_congr fun wm ↦ bind_congr fun r ↦ ?_
