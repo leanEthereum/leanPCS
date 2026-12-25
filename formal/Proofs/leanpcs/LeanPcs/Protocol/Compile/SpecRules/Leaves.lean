@@ -682,7 +682,7 @@ noncomputable def ofNoMove {p : VerifierProgram α} {e : ENNReal}
   start_D h₀ hPre := by
     unfold noMoveD
     split
-    · rename_i a ha
+    next a ha =>
       simp only [after, Option.some.injEq] at ha
       subst ha
       have := (h h₀ hPre).trans_lt he
