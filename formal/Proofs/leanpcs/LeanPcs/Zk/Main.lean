@@ -36,7 +36,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 open Masked (ZkLayout leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare envOf envOf_callsAtMost)
 
-attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-! ## The errors -/
 

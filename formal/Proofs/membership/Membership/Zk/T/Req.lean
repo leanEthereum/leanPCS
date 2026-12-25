@@ -35,7 +35,7 @@ section Req
 /-! ## The algebra -/
 
 /-- **The algebra of `T`'s pruned layout** (Lemma 6′). -/
-theorem t_facts : ZkLayoutFacts tZkLayout where
+instance t_facts : ZkLayoutFacts tZkLayout where
   layoutEval {n logInvRate} hv data masks p := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     dsimp only [tZkLayout]
@@ -64,7 +64,6 @@ theorem t_facts : ZkLayoutFacts tZkLayout where
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact t_firstMessage p z hlen hood hok ε hε c
 
-attribute [local instance] t_facts
 
 /-! ## The ideal opening at the shuffled point -/
 
@@ -199,7 +198,7 @@ theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Lev
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at the shuffled points (which hide
 the data in leanPCS's sense, `hides_tShuffleN`), and the out-of-domain point reads the `κ`-masks
 but with probability `2 / 2^192` (`idealDraws_eKap_le`). -/
-theorem t_rare : ZkLayoutRare tZkLayout where
+instance t_rare : ZkLayoutRare tZkLayout where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides

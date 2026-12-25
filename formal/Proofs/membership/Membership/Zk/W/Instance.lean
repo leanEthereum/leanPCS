@@ -62,7 +62,7 @@ theorem valid_eq {n logInvRate : Nat} (hv : wZkLayout.Valid n logInvRate) :
     n = 19 + 5 ∧ logInvRate = 1 := hv
 
 /-- **The algebra of `W`'s pruned layout** (Lemma 3′). -/
-theorem w_facts : ZkLayoutFacts wZkLayout where
+instance w_facts : ZkLayoutFacts wZkLayout where
   layoutEval hv data masks p :=
     LeanPcs.Zk.algFacts'.layoutEval _ _ (wZkLayout.valid_zk hv) data (pruneW masks) p
   hides_of_good h := h.2
@@ -112,7 +112,7 @@ theorem w_facts : ZkLayoutFacts wZkLayout where
     exact exists_masks_firstCoeff_W (e := 19) (by decide) p z hlen hood ε hε c
 
 /-- **Two planted leaves of `W`'s layout are equal rarely.** -/
-theorem w_m2 : ZkLayoutM2 wZkLayout where
+instance w_m2 : ZkLayoutM2 wZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     have h := plantedCollide_le_W (e := 19) (R := 1) (by decide) (by decide) (by decide) data
@@ -124,7 +124,6 @@ theorem w_m2 : ZkLayoutM2 wZkLayout where
       exact hc
     exact (prEvent_mono_of_support _ _ _ fun masks _ hc ↦ heq masks hc).trans h
 
-attribute [local instance] w_facts
 
 /-! ## The ideal opening, as leanPCS's -/
 
@@ -185,7 +184,7 @@ theorem idealDraws_point {n : Nat} {choose : List E → Vector E n × E}
 /-- **The challenges of `W`'s layout are good but rarely**, leanPCS's
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at points that hide the data in
 `W`'s sense (and so in leanPCS's). -/
-theorem w_rare : ZkLayoutRare wZkLayout where
+instance w_rare : ZkLayoutRare wZkLayout where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     have hn := (valid_eq hv).1
     have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦

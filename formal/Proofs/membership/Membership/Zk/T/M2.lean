@@ -274,7 +274,7 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
           (ENNReal.natCast_ne_top _)
 
 /-- **Two planted leaves of `T`'s tables are equal rarely** (`ZkLayoutM2` for `tZkLayout`). -/
-theorem t_m2 : Masked.ZkLayoutM2 tZkLayout where
+instance t_m2 : Masked.ZkLayoutM2 tZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact (_root_.prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by

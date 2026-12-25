@@ -43,7 +43,6 @@ theorem lazyCommit_two_cost {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n 
 
 section W
 
-attribute [local instance] Membership.Zk.W.w_facts
 
 /-- What the run returns, the computation may return. -/
 theorem mem_support_runS_fst {α : Type} {A : OracleComp LSpec α} {σ : RomSim} {c : RomCache}
@@ -168,7 +167,6 @@ end T
 
 section W2
 
-attribute [local instance] Membership.Zk.W.w_facts
 
 /-- **A step**: an event after it is bounded by its bound after each of the step's results. -/
 theorem pr_step {α β : Type} (A : OracleComp LSpec α) (K : α → OracleComp LSpec β) (σ : RomSim) (c : RomCache)

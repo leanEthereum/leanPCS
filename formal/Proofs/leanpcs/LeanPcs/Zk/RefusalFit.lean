@@ -20,7 +20,6 @@ namespace LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
 
-attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
 by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/

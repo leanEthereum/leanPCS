@@ -32,7 +32,6 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-attribute [local instance] leanPcs_facts leanPcs_m2 leanPcs_rare
 
 /-- The probability that the Merkle-lazy world on the honest table, in leanPCS's layout, says
 `true` to a distinguisher. -/

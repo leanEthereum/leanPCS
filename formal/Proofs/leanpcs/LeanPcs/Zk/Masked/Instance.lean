@@ -56,7 +56,7 @@ section Facts
 
 /-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
-theorem leanPcs_facts : ZkLayoutFacts leanPcsLayout where
+instance leanPcs_facts : ZkLayoutFacts leanPcsLayout where
   layoutEval hv data masks p := LeanPcs.Zk.algFacts'.layoutEval _ _ hv data masks p
   hides_of_good h := h.1
   existsHiding {n _} hv := ⟨LeanPcs.Zk.hidingPoint n, LeanPcs.Zk.hides_hidingPoint (by
@@ -75,7 +75,7 @@ theorem leanPcs_facts : ZkLayoutFacts leanPcsLayout where
   firstMessage hv p z hlen hood _ ε hε c := LeanPcs.Zk.exists_masks_firstMessage hv p z hlen hood ε hε c
 
 /-- **Two planted leaves of leanPCS's layout are equal rarely** (`LeanPcs.Zk.plantedCollide_le`). -/
-theorem leanPcs_m2 : ZkLayoutM2 leanPcsLayout where
+instance leanPcs_m2 : ZkLayoutM2 leanPcsLayout where
   plantedCollide hv data := LeanPcs.Zk.plantedCollide_le hv data
 
 /-- `goodStop` of leanPCS's layout is leanPCS's. -/
@@ -119,7 +119,7 @@ theorem leafError_eq : leafError leanPcsLayout = LeanPcs.Zk.leafError := by
 
 /-- **The challenges of leanPCS's layout are good but rarely**: `LeanPcs.Zk`'s
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le`. -/
-theorem leanPcs_rare : ZkLayoutRare leanPcsLayout where
+instance leanPcs_rare : ZkLayoutRare leanPcsLayout where
   notGoodStop_le hv choose hchoose queries hqueries := by
     rw [goodError_eq]
     exact LeanPcs.Zk.idealOpening_not_goodStop_le hv choose hchoose queries hqueries

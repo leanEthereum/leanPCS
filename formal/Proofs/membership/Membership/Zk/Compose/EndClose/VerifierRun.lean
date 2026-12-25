@@ -125,7 +125,6 @@ theorem pGame_perm : (fun x ↦ pGame (pPerm x)) = lazyOps.perm := by
 
 section W
 
-attribute [local instance] Membership.Zk.W.w_facts
 
 /-- A forward call the edges answer is answered by them, with no change. -/
 theorem runS_perm_hit {σ : RomSim} {c : RomCache} {x : KeccakState} {y : Common.KState320}
@@ -388,7 +387,6 @@ end T
 
 section W2
 
-attribute [local instance] Membership.Zk.W.w_facts
 
 /-- A statement in the relation with an empty key is well-formed (`Completeness.wellFormed_of_valid`). -/
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)

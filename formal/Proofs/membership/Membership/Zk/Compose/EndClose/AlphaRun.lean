@@ -30,7 +30,6 @@ open scoped ENNReal
 
 section W
 
-attribute [local instance] Membership.Zk.W.w_facts
 
 /-- `α`'s chain as the game's calls: the label hashed, `W`'s root and answer absorbed, a challenge. -/
 theorem embedE_alphaE_lazy (statement : Statement) (indexCom wCom : Commitment) :
