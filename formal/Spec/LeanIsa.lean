@@ -5,10 +5,10 @@ public import Spec.Field
 /-!
 # leanISA
 
-The instruction set, as §2 of leanVM's specification defines it: memory, registers, instructions,
-programs, one step, `run`, an execution and the public input it holds (`HoldsPublicInput`), the
-instruction counts, the encoding of an instruction as sixteen `K` slots (specification §8.1, how the
-verifier receives a program), and an abbreviation to write instructions with.
+The instruction set, as §2 of leanVM's specification defines it: memory, registers, instructions
+(the `KECCAK` instruction's cells, `stateOfCells`, `keccakInput`), programs, one step, `run`, the
+encoding of an instruction as sixteen `K` slots (specification §8.1, how the verifier receives a
+program), and an abbreviation to write instructions with.
 
 Words are elements of `E = K[y]/(y^3 + y + 1)`, `K = GF(2^64)`. Addresses are powers of the
 generator `g` of `K*`: memory word `i` and bytecode slot `i` both sit at `g^i`. The machine has two
