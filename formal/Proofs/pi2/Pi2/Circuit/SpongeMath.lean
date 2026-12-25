@@ -100,8 +100,8 @@ theorem absorb_from (dom : UInt8) (data : Spec.Bytes) (f : Nat → KeccakState �
 theorem keccakStateWith_eq (data : Spec.Bytes) :
     Id.run (Spec.keccakStateWith Spec.keccakPerm data) =
       spongeAfter Spec.Pi2.Compile.keccakDomain data (data.length / 136) := by
-  have := absorb_from Spec.Pi2.Compile.keccakDomain data (fun k s d ↦ Id.run (absorbWith Spec.keccakPerm k s d)) (fun _ _ ↦ rfl)
-    (fun _ _ _ ↦ rfl) (data.length / 136) 0 (by omega)
+  have := absorb_from Spec.Pi2.Compile.keccakDomain data (fun k s d ↦ Id.run (absorbWith Spec.keccakPerm k s d))
+    (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (data.length / 136) 0 (by omega)
   rw [Nat.mul_zero, List.drop_zero] at this
   exact this
 
@@ -109,7 +109,8 @@ theorem keccakStateWith_eq (data : Spec.Bytes) :
 theorem shakeStateWith_eq (data : Spec.Bytes) :
     Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data) =
       spongeAfter Spec.Pi2.Compile.shakeDomain data (data.length / 136) := by
-  have := absorb_from Spec.Pi2.Compile.shakeDomain data (fun k s d ↦ Id.run (Spec.LeanPcs.shakeAbsorbWith Spec.keccakPerm k s d))
+  have := absorb_from Spec.Pi2.Compile.shakeDomain data
+    (fun k s d ↦ Id.run (Spec.LeanPcs.shakeAbsorbWith Spec.keccakPerm k s d))
     (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (data.length / 136) 0 (by omega)
   rw [Nat.mul_zero, List.drop_zero] at this
   exact this
@@ -228,7 +229,8 @@ theorem msgBit_blockOf (dom : UInt8) (hdom : dom.toNat < 128) (data : Spec.Bytes
           simp only [Bool.and_eq_true, decide_eq_true_eq]
           omega
         rw [e]
-      · rw [decide_eq_false hq, decide_eq_false (show ¬ 1088 * (data.length / 136) + i < 8 * data.length + 8 by omega)]
+      · rw [decide_eq_false hq,
+          decide_eq_false (show ¬ 1088 * (data.length / 136) + i < 8 * data.length + 8 by omega)]
         rw [Bool.eq_iff_iff]
         simp only [Bool.false_and, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq]
         omega
