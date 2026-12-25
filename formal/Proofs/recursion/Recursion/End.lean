@@ -233,7 +233,7 @@ theorem break_cases (x : Pre)
 leanPCS's extractor gives the explicit reduction. -/
 theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold cells pcsExtractor) :
     KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor cells := by
-  intro deployment hd program adversary Q hQ
+  intro deployment hd program _ adversary Q hQ
   have h2 := h deployment hd program adversary Q hQ
   rw [Pr_experiment]
   have key : ∀ σ : Equiv.Perm KeccakState,

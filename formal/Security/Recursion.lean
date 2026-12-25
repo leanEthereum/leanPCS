@@ -167,7 +167,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
 
 /-- **π2's weakest round after its lists** (`params/leanvm_rec_params.py`, `listHi`): `t`'s identity `I` of degree at
 most `4N + 1`, over `W`'s and `Q`'s lists, `L_W L_Q (4N + 1) / 2^192`: D8t `825 · 277 · (2^26 + 1) / 2^192`
-(`N = 2^24`, 148.20 bits at `2^64` calls, `docs/night/rgas2.md` §3), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
+(`N = 2^24`, 148.20 bits at `2^64` calls; `docs/recursion.md`), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
 148.62 bits; the block fold's rounds after `t` are below it: `P`'s cubic `3 · 824 · 414 / 2^192`, the half row's fold
 `15 · 824 · 414 / 2^192`; `docs/recursion.md`). -/
 def pi2RoundError : Spec.Pi2.Fold → Rat
@@ -279,16 +279,19 @@ def collisionExperiment (deployment : Spec.Recursion.Deployment) (program : Spec
   | some setup => adversary setup
 
 /-- **Knowledge soundness of the recursion as an explicit reduction**, of a fold, for π1's extractor and leanPCS's,
-π2's witness read at the cells `cells`: at each deployment and every program, an adversary of at most `Q` calls of
-`π`, `π⁻¹`, whatever the setups, breaks knowledge soundness (with π1's extractor) with probability at most
-`pi2Bound fold Q`, plus the probabilities that `pi1Adversary` breaks π1-rec4 accepted by its recorded graph with
-Keccak-f[1600] as its Fiat–Shamir (whose analogue over the random permutation `Pi1.RecordedKnowledgeSoundness` bounds
-by `ksBound Q + hazardBound Q`), and that `collisionAdversary` outputs an `h40` collision. Both are built from the
-adversary and π2's extractor (`pi2Extractor`, leanPCS's extractor on `W`, read at `cells`); the first makes the
-adversary's calls only, the second those and π2's verifier's. -/
+π2's witness read at the cells `cells`: at each deployment and every program in scope (`Pi1.Deployment.Valid`: the
+shape's `2^logBytecode` instructions, the last not a `JUMP`), an adversary of at most `Q` calls of `π`, `π⁻¹`,
+whatever the setups, breaks knowledge soundness (with π1's extractor) with probability at most `pi2Bound fold Q`, plus
+the probabilities that `pi1Adversary` breaks π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its
+Fiat–Shamir, and that `collisionAdversary` outputs an `h40` collision. Both are built from the adversary and π2's
+extractor (`pi2Extractor`, leanPCS's extractor on `W`, read at `cells`); the first makes the adversary's calls only,
+the second those and π2's verifier's. The first term's analogue over the random permutation,
+`Pi1.RecordedKnowledgeSoundness` (bound `ksBound Q + hazardBound Q`), is stated for an adversary given π1's setup
+commitment alone; `pi1Adversary` is also given π2's setup commitment and the setups' calls (`Setup`). -/
 def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
     (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) : Prop :=
-  ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
+  ∀ deployment ∈ deployments fold, ∀ program : Spec.KeccakVm.Program, (pi1Deployment deployment program).Valid →
+  ∀ (adversary : Adversary) (Q : Nat),
     (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (experiment deployment program adversary))
         (BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program) ≤

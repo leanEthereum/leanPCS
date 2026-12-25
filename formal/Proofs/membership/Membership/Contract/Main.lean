@@ -10,7 +10,8 @@ public import Security.Contracts
 graph run on the calldata at Keccak-f[1600], `Spec.Evm.run`) returns exactly what the verifier
 (`Spec.Membership.verifyFrame`) returns: the statement `pcs_statement` of the three claims, or a revert where the
 verifier rejects. So `Security.Contracts.MembershipContractIsVerifier` holds (`contractIsVerifier`), kernel-checked,
-with no hypothesis. And the model of the games is the deployed verifier, by definition (`modelIsDeployed`).
+with no hypothesis. And the model of the games is the deployed verifier, by definition, given that the deployed
+index commitment is the games' honest one (`modelIsDeployed`).
 
 The proof: the entry's checks are the verifier's (`entryOk_iff`: the length, the lengths `32, 64`, a zero
 `piop_key`); the graph's leaves hold the verifier's transcript (`leafOK`); the node it requires nonzero holds the
@@ -275,9 +276,11 @@ theorem contract_eq_verifyFrame (d : Bytes) : Spec.Membership.contract d = verif
 /-- **`Security.Contracts.MembershipContractIsVerifier`**: the deployed contract is its verifier, on every input. -/
 theorem contractIsVerifier : Security.Contracts.MembershipContractIsVerifier := contract_eq_verifyFrame
 
-/-- **`Security.Contracts.MembershipModelIsDeployed`**: the deployed verifier is, by definition, the verifier over a
-permutation at Keccak-f[1600] and the deployed index commitment. -/
-theorem modelIsDeployed : Security.Contracts.MembershipModelIsDeployed := fun _ ↦ rfl
+/-- **`Security.Contracts.MembershipModelIsDeployed`**, given that the deployed index commitment is the honest one
+(`Security.Contracts.MembershipIndexIsDeployed`, evaluated by `lake exe membership-data-check`): the deployed verifier
+is, by definition, the verifier over a permutation at Keccak-f[1600] and the deployed index commitment. -/
+theorem modelIsDeployed (h : Security.Contracts.MembershipIndexIsDeployed) :
+    Security.Contracts.MembershipModelIsDeployed := ⟨h, fun _ ↦ rfl⟩
 
 /-- info: 'Membership.Contract.contractIsVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms contractIsVerifier

@@ -28,7 +28,8 @@ it satisfy the compiled circuit is not: the builder's state (`Plan.state`), its 
 besides soundness's checks (`Pi2.Sound.setupCheck`: the compiled circuit computes π1's graph, the layout's shape).
 
 The definitions alone, without the proofs about them, so that `pi2-witness-check` compiles no proof module;
-`Pi2.Complete.Witness.Check` joins them to the proofs.
+`Pi2.Complete.Witness.Check` joins them to the proofs. `witnessParts` names `witnessCheck`'s parts, which the runner
+evaluates by tasks (`witnessCheck_eq_parts`).
 -/
 
 @[expose] public section
@@ -246,6 +247,38 @@ def witnessCheck (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : Bool
     planCheck (planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s) (runFlow d.fold.rows graph iv)
       (runTrace d.fold.rows graph iv) graph
 
+/-- **`witnessCheck`'s parts**, named, as `pi2-witness-check` evaluates them by tasks: soundness's `setupCheck`, then
+`planCheck`'s, `givensOk` in its three (`witnessCheck_eq_parts`). -/
+def witnessParts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) : List (String × (Unit → Bool)) :=
+  let graph := Spec.Pi1.record d.pi1Shape s
+  let iv := Spec.Pi1.contractIv d.pi1Shape Spec.Pi1.Data.programIv s
+  let p := planAt d.fold d.pi1Shape Spec.Pi1.Data.programIv s
+  let F := runFlow d.fold.rows graph iv
+  let tr := runTrace d.fold.rows graph iv
+  let rows := rowMap p.state
+  let invRow := invRowOf rows (2 ^ (p.layout.logN - p.state.logWidth))
+  let ends := freeEndValues p.state
+  let given := givenMap p
+  [("soundness's setupCheck", fun _ ↦ Pi2.Sound.setupCheck d s),
+    ("rowsOk", fun _ ↦ rowsOk p rows invRow),
+    ("wordsOk", fun _ ↦ wordsOk p given),
+    ("slotsOk", fun _ ↦ slotsOk p rows invRow ends given),
+    ("reachOk", fun _ ↦ reachOk p invRow ends (sinvOf p.layout)),
+    ("givensStreamOk", fun _ ↦ givensStreamOk p invRow ends given F tr),
+    ("givensPublicOk", fun _ ↦ givensPublicOk p invRow ends given F tr),
+    ("givensFreeOk", fun _ ↦ givensFreeOk p rows invRow ends given F tr),
+    ("portsKindOk", fun _ ↦ portsKindOk p F tr graph),
+    ("oneOk", fun _ ↦ oneOk p invRow ends given)]
+
+/-- `witnessCheck` is the conjunction of its parts. -/
+theorem witnessCheck_eq_parts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commitment) :
+    witnessCheck d s = (witnessParts d s).all fun c ↦ c.2 () := by
+  simp only [witnessCheck, witnessParts, planCheck, givensOk, List.all_cons, List.all_nil, Bool.and_true,
+    Bool.and_assoc]
+
 end Pi2.Complete
+
+/-- info: 'Pi2.Complete.witnessCheck_eq_parts' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Pi2.Complete.witnessCheck_eq_parts
 
 end

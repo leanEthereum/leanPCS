@@ -52,6 +52,21 @@ def Deployment.Valid (deployment : Deployment) : Prop :=
   deployment.program.Valid ∧ Spec.KeccakVm.SentinelSafe deployment.program ∧
     deployment.program.logSize = deployment.shape.logBytecode
 
+instance (program : Spec.KeccakVm.Program) : Decidable (Spec.KeccakVm.SentinelSafe program) :=
+  match h : program.code[2 ^ program.logSize - 1]? with
+  | none => isTrue fun _ hi ↦ by rw [h] at hi; cases hi
+  | some ins =>
+    if hj : ins.opcode = .jump then isFalse fun hs ↦ hs ins h hj
+    else isTrue fun _ hi ↦ by rw [h] at hi; cases hi; exact hj
+
+instance (deployment : Deployment) : Decidable deployment.Valid := by
+  unfold Deployment.Valid; infer_instance
+
+/-- **The deployed setup commitments**: at the reference shape the one its contracts bind (`SetupRoots::REFERENCE`),
+at the benchmark's its proof's (`F`). -/
+def deployedSetups : List (Spec.Pi1.Shape × LeanPcs.Commitment) :=
+  [(Spec.Pi1.Data.reference, Spec.Pi1.Data.setupReference), (Spec.Pi1.Data.bench8, Spec.Pi1.Data.setupBench8)]
+
 /-- **The setup**: π1's setup words committed by leanPCS over the random permutation, and the calls it made. -/
 def setup (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
   Frame.honestCommitment (Spec.Pi1.setupShape deployment.shape)
