@@ -3,7 +3,7 @@
 //! [--sequential]`: the recursion
 //! end to end in one process, from a Keccak VM trace to the leanVM proof of its statement: π1-rec4 and π2
 //! (`leanvm_rec::pipeline`), then the aggregation of the frame's openings (`mobile/aggregate`). `PI2_ROWS=32` for
-//! S32's rows (benchmark 2.b), `LEANVM_NUM_THREADS` for the pool.
+//! S32's rows (recursion Fast-Prover/High-Gas), `LEANVM_NUM_THREADS` for the pool.
 //!
 //! The first proof is timed from the process's start, its setups included: what a process that proves once pays.
 //! Both setups are mostly one thread's work (π2's circuit and witness plan; the aggregation guest's compilation), so

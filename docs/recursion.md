@@ -3,12 +3,13 @@
 # The recursion: π2v10
 
 π2 is a univariate quotient SNARK proving that π1-rec4's verifier ([`pi1.md`](pi1.md)), without its PCS openings,
-accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the
-PIOP contract of a leanPCS proof frame ([`frame.md`](frame.md)) and returns `pcs_statement` of π1's claims and π2's.
-Two variants of π2's circuit, the same PIOP: **2.a, D8t** (rows of 8 at `N = 2^24`, gas-optimized, the default) and
-**2.b, S32** (rows of 32 at `2^23` with the block fold, prover-optimized; `PI2_ROWS=32`,
-`compile::S32_LOG_WIDTH`, `verifier::Fold::Block`). Figures: `AGENTS.md`, "Numbers". Code: `crates/leanvm/rec`
-(`circuit`: the compiler; `pi2`: the PIOP's prover, verifier, contract; `pipeline`; `eval`).
+accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the PIOP
+contract of a leanPCS proof frame ([`frame.md`](frame.md)) and returns `pcs_statement` of π1's claims and π2's. Two
+variants of π2's circuit, the same PIOP, the two recursion benchmarks: **recursion Slow-Prover/Low-Gas, D8t** (π2 in
+D8t's rows of 8 at `N = 2^24`, the default) and **recursion Fast-Prover/High-Gas, S32** (π2 in S32's rows of 32 at
+`2^23` with the block fold; `PI2_ROWS=32`, `compile::S32_LOG_WIDTH`, `verifier::Fold::Block`). Figures: `AGENTS.md`,
+"Numbers". Code: `crates/leanvm/rec` (`circuit`: the compiler; `pi2`: the PIOP's prover, verifier, contract; `pipeline`;
+`eval`).
 
 ## 1. π1's verifier as a graph
 
@@ -44,7 +45,7 @@ low `r` bits) and its row's region block `b` (an aligned block of rows). So `P_v
   π1's zero checks are ports of value 0, padded with constant-zero ports (`Source::Pad`) to an aligned coset: no term
   of the public side.
 
-## 3. D8t: Keccak-f in rows of 8 (2.a)
+## 3. D8t: Keccak-f in rows of 8 (Slow-Prover/Low-Gas)
 
 `circuit/keccak8.rs`. A round is two arrays of rows of 8, one per layer:
 
@@ -88,7 +89,7 @@ digits that save nothing). **Witness**: replayed per proof from a plan made once
 0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,025,416 positions of `2^24` (95.5%), at 400
 16,289,000 (97.1%), at 8 14,771,440.
 
-## 4. S32: Keccak-f in rows of 32 (2.b)
+## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
 
 `circuit/keccak32.rs`: one row a slice `(·, ·, z)`, where χ of round `j` and θ of round `j + 1` meet.
 
@@ -142,9 +143,9 @@ answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 +
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
-**Transcript** `leanvm-rec-pi2v10` (2.b: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved claim)`;
+**Transcript** `leanvm-rec-pi2v10` (S32: `leanvm-rec-pi2v10-block`): the seed `keccak256(NAME ‖ IV ‖ resolved claim)`;
 π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t)
-the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (2.b: the block fold's stream, below). The IV, a code constant:
+the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant:
 `keccak("leanvm-rec-iv-v4" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`;
 the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout).
 
@@ -157,7 +158,7 @@ is the claim on `Q`. One inversion (`w_m Y_1 Y_2 B C_d c_h` nonzero required).
 in `ρ`); the setup at `t`'s digits, value `σ(t)` (the setup honest: exact, no challenge); `Q` at
 `(u, z_0, z_1, y_0, y_1)`, the identity's value.
 
-**2.b's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v10-block`). In rows
+**S32's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v10-block`). In rows
 of 32 the 32 fold values cost 768 B; everything the identity reads of the cells is one number `Θ = X v_0 + Y A(v)`,
 `X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, so `num_1 = w_m c_h C_n B + Θ`. The halves of the row are the
 cosets `t + V_4` and `t + β_4 + V_4`, whose 16 cells each are linear in `b(X)_κ = ĝ(κ, X) = a_κ + X (a_κ + a_{κ+16})`
@@ -183,7 +184,7 @@ statement. Indicators by runs (`verifier::IndicatorRun`): a group's pairs whose 
 As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`). Fix `W`'s and `Q`'s list elements.
 
 1. **The values at `t`.** D8t: `W`'s claim binds the row's cells (degree 7 in `ρ`, `ρ` after them); the setup's
-   claim makes `σ(t)` exact; `κ(t)` is the verifier's. 2.b: `ρ` is drawn after the 16 values and `W`'s claim is a
+   claim makes `σ(t)` exact; `κ(t)` is the verifier's. S32: `ρ` is drawn after the 16 values and `W`'s claim is a
    polynomial identity of degree 15 in `ρ`, so the values are `b(w_4 + x)` of `W`'s list element but with `15/|E|`.
    Then the `σ(t)` the verifier solves for is the one for which the sent `P(x)` equals the true cubic's value at `x`;
    the setup's claim holds only if it is the true `σ(t)` (the setup is a fixed table), so the sent `P` agrees with the
@@ -201,12 +202,12 @@ As `Q/ε` at `Q = 2^64`, leanPCS's lists `listHi` (`params/leanvm_rec_params.py`
    `K`-words and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more
    than `k` positions.
 
-| round | error | D8t (`L_W` 825, `L_Q` 277) | S32 2.b (`L_W` 824, `L_Q` 414) |
+| round | error | D8t (`L_W` 825, `L_Q` 277) | S32 (`L_W` 824, `L_Q` 414) |
 |---|---|---:|---:|
 | copy argument `(α, γ)` | `(2N + 2J + 1)/|E|` over `L_W` | 157.3 | 158.3 |
 | `t`: `I`, degree `≤ 4N + 1` | over `L_W L_Q` | **148.2** | **148.6** |
-| 2.b: the block fold's round, degree 3 | `3/|E|` over `L_W L_Q` | | 172.0 |
-| `ρ`: `W`'s fold (D8t, degree 7; 2.b, the half row, degree 15) | over `L_W L_Q` | 171.4 | 169.7 |
+| S32: the block fold's round, degree 3 | `3/|E|` over `L_W L_Q` | | 172.0 |
+| `ρ`: `W`'s fold (D8t, degree 7; S32, the half row, degree 15) | over `L_W L_Q` | 171.4 | 169.7 |
 
 **π2: 148.20 bits (D8t), 148.62 (S32).** The circuit binds Keccak-f[1600] exactly (§3, §4). **The composition**:
 off an `h40` collision the statement's claims are π1's three as its verifier leaves them and π2's three
@@ -223,17 +224,17 @@ hazardBound`: 136.0 bits, the rounds summed), for programs whose last instructio
 π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)). Both layers
 are random-oracle Fiat–Shamir over Keccak-256 at 128 bits; the statement at 160.
 
-**Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; 2.b also `p_0 = (1 + x) u_0`), below
+**Completeness**: nonzero requirements (`t ∉ V`, `Y_1`, `Y_2`, `c_h`, `B`, `C_d`; S32 also `p_0 = (1 + x) u_0`), below
 `2^-160` in all.
 
 ## 8. The contract, gas, capacity
 
 The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contract`): input the resolved claim (`0x20 ‖
 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
-commitments 128, the 8 fold values and `σ(t)` 216; 2.b 728 B, its 20 values 480); it reverts on another length, on
+commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
 value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
-8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (2.b), under EIP-170. Every frame
-is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (2.b; standard 57,560 at 8 signatures), at 8, 128 and 400
+8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (S32), under EIP-170. Every frame
+is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (S32; standard 57,560 at 8 signatures), at 8, 128 and 400
 signatures alike.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (97.1% in D8t); past it the
