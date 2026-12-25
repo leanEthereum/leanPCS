@@ -79,8 +79,6 @@ theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
   · refine .inr ⟨o, p, v, z', hp.subset hmem, fun ⟨coins, hc, hg⟩ ↦ h ⟨coins, hg, ?_⟩⟩
     exact (within_of_completes hc).of_prefix (iopPart_prefix hp)
 
-/-! ## The histories of the strategy -/
-
 end LeanPcs.Zk.Masked
 
 end

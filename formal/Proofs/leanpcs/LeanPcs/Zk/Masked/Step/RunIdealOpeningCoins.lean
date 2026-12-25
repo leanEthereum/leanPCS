@@ -61,8 +61,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The challenges and the opened positions of a history -/
-
 /-! ## The ideal driver, a move at a time -/
 
 section Ideal
@@ -70,8 +68,6 @@ section Ideal
 variable {A α : Type}
 
 end Ideal
-
-/-! ## Draws of uniform challenges -/
 
 /-! ## The bound of a program -/
 
@@ -83,10 +79,6 @@ variable {φ : A → List Nat → List E → List Nat → ℝ≥0∞} {hts : Lis
   {qs : List Nat}
 
 end Bound
-
-/-! ## Programs that only sample -/
-
-/-! ## Programs that never open the committed matrix `0` -/
 
 /-! ## The ideal driver's run is within the bound of its program -/
 
@@ -254,8 +246,6 @@ theorem idealRunLe_query (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs
     exact h.trans (le_iSup (fun rows ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k rows) _ _ _) _)
 
 end IdealRun
-
-/-! ## The bound of the levels -/
 
 /-! ## The opening -/
 

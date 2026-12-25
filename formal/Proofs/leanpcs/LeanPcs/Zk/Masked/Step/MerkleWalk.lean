@@ -41,8 +41,6 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β γ δ : Type}
 
-/-! ## A script that follows a program until the program ends -/
-
 /-! ## More coupling rules -/
 
 namespace Coupled

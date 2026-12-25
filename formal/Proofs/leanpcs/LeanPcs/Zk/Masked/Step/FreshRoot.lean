@@ -41,8 +41,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Draws with small point probabilities -/
-
 /-! ## The hashes of a level, on the cache -/
 
 /-- Calls of SHAKE256-320 in the game are `hashRun` at their inputs of the hash, the simulator

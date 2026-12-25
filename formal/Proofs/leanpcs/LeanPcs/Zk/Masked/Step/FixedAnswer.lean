@@ -55,8 +55,6 @@ variable {Q : Type} {A : Q → Type} {α : Type}
 
 end Same
 
-/-! ## The script's moves in a history of the game -/
-
 /-! ## The bad histories -/
 
 /-- **A bad history of the game**: a mismatch, or an opening that no good challenges complete

@@ -41,10 +41,6 @@ open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 
 variable {α β : Type}
 
-/-! ## What the oracles hold -/
-
-/-! ## The edges -/
-
 /-! ## A call of `H` and a forward call of the permutation -/
 
 /-- **A call of `H` in the run**: the simulator is untouched, the cache keeps what it held, and

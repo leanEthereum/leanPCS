@@ -320,8 +320,6 @@ theorem firstCoeffHit_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvR
       h ⟨hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1⟩]
     exact zero_le
 
-/-! ## The coefficient is the one the strategy sends -/
-
 end LeanPcs.Zk.Masked
 
 end

@@ -54,8 +54,6 @@ variable {H : Bytes → OracleComp spec Digest320} {F : KeccakState → OracleCo
   (hc : HashCost w H F)
 include hc
 
-/-! ## The pieces -/
-
 end Generic
 
 section Generic2
@@ -122,8 +120,6 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat}
 include hc
 
 end Runs2
-
-/-! ## The levels of a valid shape -/
 
 /-! ## The commitment and the opening -/
 

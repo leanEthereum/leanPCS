@@ -37,12 +37,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The first states -/
-
-/-! ## The error of the calls of the choice -/
-
-/-! ## A call of the choice -/
-
 /-! ## The choice -/
 
 omit [ZkLayoutFacts] in

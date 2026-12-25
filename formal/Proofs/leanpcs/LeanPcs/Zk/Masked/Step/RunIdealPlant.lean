@@ -49,12 +49,6 @@ open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## An event after a draw against a uniform value -/
-
-/-! ## A coordinate takes a value -/
-
-/-! ## The rooted states of the simulator -/
-
 /-! ## The calls of a point, on the whole support -/
 
 /-- The calls of `π` at a list of inputs, the first apart. -/
@@ -202,8 +196,6 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
               mul_le_mul' ((prEvent_mono _ _ _ fun y hy ↦ hy.1).trans (prEvent_oodCoord_eq z))
                 le_rfl
           _ = (1 / 2 ^ 192) ^ (b :: bs).length := (pow_succ' _ _).symm
-
-/-! ## The inputs of the point of a fresh root -/
 
 /-! ## The cost of the step -/
 

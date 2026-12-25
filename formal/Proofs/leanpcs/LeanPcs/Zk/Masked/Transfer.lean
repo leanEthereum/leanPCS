@@ -106,14 +106,6 @@ theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' 
 
 end NaturalStop
 
-/-! ## On bytes: the transfer's adversary -/
-
-/-! ## The calls -/
-
-/-! ## Costs through the pieces -/
-
-/-! ## The transfer -/
-
 end LeanPcs.Zk.Masked
 
 end

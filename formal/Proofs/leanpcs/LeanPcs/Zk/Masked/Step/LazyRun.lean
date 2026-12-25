@@ -36,8 +36,6 @@ theorem runS_query_inl (t : ZSpec.Domain) (s : RomSim) (c : RomCache) :
         ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run s)).run c := by
   simp [runS, lazyImpl, plainBase]
 
-/-! ## The simulator's step -/
-
 /-! ## One call -/
 
 /-- **A call of SHAKE256-320** is a step of the random oracle `H` at the input of the hash for

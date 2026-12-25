@@ -46,8 +46,6 @@ open LeanPcs.WhirProver (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Events after draws -/
-
 /-! ## Traces -/
 
 section Trace

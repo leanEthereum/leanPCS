@@ -45,12 +45,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The point as calls of `π` -/
-
-/-! ## The inputs on bytes -/
-
-/-! ## A coordinate in `K` -/
-
 /-! ## The calls of the point -/
 
 /-- The coordinates read at the inputs `u b` for `b :: bs`: one forward step at `u b`, then those of

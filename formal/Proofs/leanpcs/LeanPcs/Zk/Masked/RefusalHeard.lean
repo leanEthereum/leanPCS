@@ -15,7 +15,7 @@ So the six fold challenges of level `0` that `OpenCause` reads from the driver a
 
 * `driveLazy_heard_append`: a move of the Merkle-lazy driver appends itself to the history.
 * `gameEnv_heard_*`: the same for a move of the game, in the environment.
-* `heard_runTrace`: the history of the driver at the end of a run of the strategy.
+* `heard_iopMoves`, `heard_gameStrategy`: the history of the driver at the end of a run of the strategy.
 -/
 
 @[expose] public section

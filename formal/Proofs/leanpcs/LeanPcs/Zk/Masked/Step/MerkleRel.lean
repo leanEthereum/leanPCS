@@ -60,8 +60,6 @@ variable {α β : Type}
 
 end Runs
 
-/-! ## The bad events, the leaves of level `0` counted before they are recorded -/
-
 /-! ## The relation between the caches -/
 
 /-- **Every opened point was planted, or asked of `H`, before it was opened**: the game opens

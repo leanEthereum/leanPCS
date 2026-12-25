@@ -37,8 +37,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The rows a history sends -/
-
 /-! ## The bad histories -/
 
 /-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
@@ -82,8 +80,6 @@ calls. -/
 def HashedLe (N : Nat → Nat) : Prop :=
   ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
     ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N Q
-
-/-! ## The terms of the bound -/
 
 end LeanPcs.Zk.Masked
 

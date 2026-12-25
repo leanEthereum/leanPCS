@@ -23,8 +23,7 @@ tree gives them two digests, and `H`, programmed at both, holds one.
 
 * `lazyOpen_accepted`: the driver's run and the verifier's, from a state of the oracles that holds
   the nodes of the planted tree and answers the out-of-domain point and the seed.
-* `lazyProve_accepted`: the same of `lazyProve`, whose history is that of the driver's last state.
-  `lazyEnd_none`: the end of an opening of `Step/Strategy.lean` is none only for a failed grind
+* `lazyEnd_none`: the end of an opening of `Step/Strategy.lean` is none only for a failed grind
   or a fold challenge of level `0` in `K`.
 * `attempt_end`, `gameStrategy_end`: the game's strategy in the environment of
   `Step/Strategy.lean`, then its end: the environment decides on a proof that is none, on a

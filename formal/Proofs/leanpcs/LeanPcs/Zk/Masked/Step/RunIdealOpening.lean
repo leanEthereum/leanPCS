@@ -58,8 +58,6 @@ open LeanPcs.Prover
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The sponge's next inputs -/
-
 /-! ## The ideal driver -/
 
 /-- **The driver against the ideal driver, on any script.** From states of the oracles of size

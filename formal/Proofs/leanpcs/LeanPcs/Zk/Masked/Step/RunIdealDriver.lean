@@ -57,12 +57,6 @@ open LeanPcs.Zk.Calls (cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Events after a draw -/
-
-/-! ## The error of the comparison -/
-
-/-! ## The states -/
-
 /-! ## Computations that never call `π` -/
 
 /-- A call of `H` is no call of `π`. -/
@@ -99,8 +93,6 @@ theorem height_of_mem_support_buildTreeH (height : Nat) (word : Word) :
   rw [buildTreeH_eq, support_map] at htree
   obtain ⟨levels, -, rfl⟩ := htree
   rfl
-
-/-! ## A call of `π` at a new input -/
 
 /-! ## A duplexing -/
 
@@ -144,8 +136,6 @@ theorem duplex_le {M : Nat} {s : RomSim} {c : RomCache} {sp : Sponge} (hs : Sz M
     have hsum : ∑ y : Common.KState320, a (state320Equiv.symm y) = ∑ u : KeccakState, a u :=
       Fintype.sum_equiv state320Equiv.symm (fun y ↦ a (state320Equiv.symm y)) a fun y ↦ rfl
     rw [hcard, hsum]
-
-/-! ## The sponge's next inputs -/
 
 /-! ## A move against the ideal driver's -/
 

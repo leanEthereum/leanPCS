@@ -34,8 +34,6 @@ open LeanPcs.WhirProver (Script stackWordFast stackCodes)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## A shifted event is rare, given an event that the shifts keep -/
-
 /-! ## The rows of a table and the leaves of the masks -/
 
 /-- The leaf of the table of the data and masks at a position: the bytes of its row. -/
@@ -202,8 +200,6 @@ theorem leaf_cond_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     rw [length_of_mem_support_masksLaw hρ] at hi
     exact ⟨(i, x), List.mem_product.mpr ⟨List.mem_range.mpr hi, List.mem_range.mpr hx⟩, hCρ, m,
       hm, hgx⟩
-
-/-! ## The rows a script sends -/
 
 /-! ## Each leaf is hidden or sent -/
 

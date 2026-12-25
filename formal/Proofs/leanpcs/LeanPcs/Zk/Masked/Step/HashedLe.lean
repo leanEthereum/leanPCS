@@ -41,8 +41,6 @@ open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost Costs PCost blocks cost_bind cost_pure cost_bind_of_support)
 open OracleComp OracleSpec
 
-/-! ## The queries of `H` in a log -/
-
 /-! ## The costs of the game's oracles -/
 
 /-- **The costs of the Merkle-lazy game's oracles**: a call of the tree hash costs one query of

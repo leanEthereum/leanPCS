@@ -129,8 +129,6 @@ theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRa
   · exact cost_pure _ _
   · exact cost_pure _ _
 
-/-! ## The states a computation reaches -/
-
 /-! ## One attempt -/
 
 /-- **The first attempt, after its levels**: on an admitted layout with

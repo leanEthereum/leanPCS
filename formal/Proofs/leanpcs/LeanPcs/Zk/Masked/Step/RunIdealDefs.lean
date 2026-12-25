@@ -67,15 +67,11 @@ noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) →
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
-/-! ## The error terms -/
-
 /-! ## The states of the two random oracles -/
 
 /-- The state of the environment of the game's moves: the game's own, the simulator's and the
 cache of the two random oracles. -/
 abbrev GState (n : Nat) : Type := GameState n × (RomSim × RomCache)
-
-/-! ## The challenges a history is within -/
 
 /-! ## The events of the strategy's histories -/
 
@@ -104,8 +100,6 @@ the history at `ε` (`FirstCoeffHit`). -/
 def Hit {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (l : List (Vector K (2 ^ (n + 2))))
     (τ : GHistory n) (q : GMove n) (_ : GState n) (r : q.Answer) (st' : GState n) : Prop :=
   ∃ ε, sampleOf q r = some ε ∧ ∃ e ∈ st'.2.1.edges, FirstCoeffHit data l τ q (ε, headOf e.1)
-
-/-! ## The error terms of the steps -/
 
 end LeanPcs.Zk.Masked
 

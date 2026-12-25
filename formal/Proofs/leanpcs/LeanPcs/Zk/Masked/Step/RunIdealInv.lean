@@ -40,12 +40,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## The bytes of a state -/
-
-/-! ## The coincidences of a uniform state -/
-
-/-! ## The invariant after a new edge -/
-
 /-! ## A step of the simulator -/
 
 omit [ZkLayoutFacts] in
@@ -103,12 +97,6 @@ theorem simStep_absorbed_inv_le {x : Common.KState320} {s : RomSim} {c : RomCach
         fun hl ↦ ?_⟩⟩) hn)
   exact Common.not_keccakNF320_of_pad m β _ ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm)
     (Common.keccakNF320_blockTo r x (lastByte_of_lastRate hl))
-
-/-! ## A call -/
-
-/-! ## The sum over the calls -/
-
-/-! ## Every computation -/
 
 end LeanPcs.Zk.Masked
 

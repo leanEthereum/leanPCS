@@ -36,8 +36,6 @@ variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
 
-/-! ## Sums of words -/
-
 /-! ## Sums of tables in the layout -/
 
 omit [ZkLayoutFacts] in
