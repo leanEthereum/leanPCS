@@ -12,6 +12,9 @@ pub const SHR: u8 = 0x1c;
 /// `FIELD_MUL`, the EIP draft's `MULFIELD` (unassigned on mainnet): the product in `GF(2^192)` of two words' low 192 bits.
 pub const FIELD_MUL: u8 = 0x1f;
 pub const KECCAK256: u8 = 0x20;
+/// `KECCAKF1600` (EIP-8563, draft; unassigned on mainnet): Keccak-f\[1600\] in place on the 200 bytes of memory at the
+/// offset it pops, its 25 lanes little-endian; 60 gas and the memory's expansion.
+pub const KECCAKF1600: u8 = 0x21;
 pub const CALLVALUE: u8 = 0x34;
 pub const CALLDATALOAD: u8 = 0x35;
 pub const CALLDATASIZE: u8 = 0x36;
@@ -22,6 +25,7 @@ pub const POP: u8 = 0x50;
 pub const MLOAD: u8 = 0x51;
 pub const MSTORE: u8 = 0x52;
 pub const MSTORE8: u8 = 0x53;
+pub const MCOPY: u8 = 0x5e;
 pub const SLOAD: u8 = 0x54;
 pub const JUMPI: u8 = 0x57;
 pub const JUMPDEST: u8 = 0x5b;
