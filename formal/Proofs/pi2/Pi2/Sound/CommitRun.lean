@@ -18,6 +18,7 @@ namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Word)
+open PcsUse (leafBytes)
 
 /-- The tree's height and level-`0` word of the honest commitment of `words` (`LeanPcs.Prover.commit`); none if the
 shape has no levels. -/
@@ -27,9 +28,6 @@ def treeOf (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : Option (Na
     some (LeanVM.Protocol.Verifier.levelHeight shape.n first.whir,
       LeanVM.Prover.stackWordFast shape.n shape.logInvRate words.toArray)
   | _ => none
-
-/-- A leaf's bytes: its words, little-endian (`hashLeafWith`). -/
-def leafBytes (word : Word) (x : Nat) : Bytes := (word x).flatMap K.toBytes
 
 /-- **The leaves' first `32` bytes** of the honest commitment of `words`. -/
 def leafHeads (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : List Bytes :=

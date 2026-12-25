@@ -23,11 +23,6 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 /-! ## The layout's blocks -/
 
-/-- `StackLayout.new`'s step: a block at the offset, the offset past it. -/
-def layoutStep (acc : List (Column × Nat × Nat × Nat) × Nat) (p : Column × Nat × Nat) :
-    List (Column × Nat × Nat × Nat) × Nat :=
-  (acc.1 ++ [(p.1, p.2.1, p.2.2, acc.2)], acc.2 + 2 ^ p.2.2)
-
 /-- `StackLayout.new`'s pieces, sorted. -/
 def layoutPieces (columns : List (Column × Nat × Bool)) : List (Column × Nat × Nat) :=
   (columns.flatMap fun (column, vars, eValued) ↦

@@ -62,8 +62,8 @@ attribute [local instance] wZkLayout
 
 /-- **Every run of `preAWith` has the shape.** -/
 theorem mem_support_preA (wc : WCommit) (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : RomCache}
-    {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runR (preAWith wc start) σ c)) : RunShape z.1.1 := by
-  simp only [preAWith, runR_bind, runR_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+    {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runS (preAWith wc start) σ c)) : RunShape z.1.1 := by
+  simp only [preAWith, runS_bind, runS_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨_, -, _, -, p, -, _, -, _, -, rfl⟩ := hz
   exact ⟨⟨p.1.1, rfl⟩, rfl⟩
 

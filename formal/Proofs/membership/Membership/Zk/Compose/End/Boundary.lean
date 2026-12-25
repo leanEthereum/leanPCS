@@ -174,16 +174,16 @@ attribute [local instance] wZkLayout
 
 /-- **Two computations of the game run alike**: from every state, the same value, state and cache. -/
 def REq {α : Type} (X Y : OracleComp LSpec α) : Prop :=
-  ∀ σ c, RelTriple (runR X σ c) (runR Y σ c) (EqRel _)
+  ∀ σ c, RelTriple (runS X σ c) (runS Y σ c) (EqRel _)
 
 /-- **Two computations of the game output alike**: from every state, the same value. -/
 def OEq {α : Type} (X Y : OracleComp LSpec α) : Prop :=
-  ∀ σ c, RelTriple (runR X σ c) (runR Y σ c) fun z w ↦ z.1.1 = w.1.1
+  ∀ σ c, RelTriple (runS X σ c) (runS Y σ c) fun z w ↦ z.1.1 = w.1.1
 
 theorem REq.refl {α : Type} (X : OracleComp LSpec α) : REq X X := fun _ _ ↦ relTriple_refl _
 
 theorem OEq.refl {α : Type} (X : OracleComp LSpec α) : OEq X X := fun σ c ↦
-  relTriple_post_mono (relTriple_refl (runR X σ c)) fun _ _ h ↦ by rw [show _ = _ from h]
+  relTriple_post_mono (relTriple_refl (runS X σ c)) fun _ _ h ↦ by rw [show _ = _ from h]
 
 /-- An environment's form of a computation of the game runs as the computation. -/
 theorem REq.toE {α : Type} (y : OracleComp LSpec α) : REq (embedE (toE y)) y := fun σ c ↦
@@ -192,7 +192,7 @@ theorem REq.toE {α : Type} (y : OracleComp LSpec α) : REq (embedE (toE y)) y :
 /-- A sequence whose first parts run alike and whose rests output alike outputs alike. -/
 theorem OEq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
     (hB : ∀ a, OEq (B a) (B' a)) : OEq (A >>= B) (A' >>= B') := fun σ c ↦ by
-  rw [runR_bind, runR_bind]
+  rw [runS_bind, runS_bind]
   refine relTriple_bind (hA σ c) fun z w h ↦ ?_
   rw [show z = w from h]
   exact hB _ _ _
@@ -200,10 +200,10 @@ theorem OEq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → Orac
 /-- A computation, then `false`, outputs as `false`. -/
 theorem OEq.then_false {α : Type} (X : OracleComp LSpec α) : OEq (X >>= fun _ ↦ pure false) (pure false) :=
   fun σ c ↦ by
-  rw [runR_bind, runR_pure, show (pure ((false, σ), c) : ProbComp ((Bool × RomSim) × RomCache)) =
+  rw [runS_bind, runS_pure, show (pure ((false, σ), c) : ProbComp ((Bool × RomSim) × RomCache)) =
     (pure () : ProbComp Unit) >>= fun _ ↦ pure ((false, σ), c) from (pure_bind _ _).symm]
   refine relTriple_bind (R := fun _ _ ↦ True) (relTriple_true _ _) fun z _ _ ↦ ?_
-  rw [runR_pure]
+  rw [runS_pure]
   exact relTriple_pure_pure rfl
 
 theorem OEq.symm {α : Type} {X Y : OracleComp LSpec α} (h : OEq X Y) : OEq Y X := fun σ c ↦
@@ -245,10 +245,10 @@ end Runs
 /-! ## The boundary -/
 
 /-- A game in the random-oracle model from the first state is its run's value. -/
-theorem runRom_eq_runR {α : Type} (X : OracleComp LSpec α) :
+theorem runRom_eq_runS {α : Type} (X : OracleComp LSpec α) :
     runRom (simulateQ (lazyImpl plainBase) X) =
-      (fun z ↦ z.1.1) <$> runR X (Common.SimState.init Common.KState320.zero) ∅ := by
-  simp [runRom, runR, StateT.run'_eq, StateT.run_map, Functor.map_map]
+      (fun z ↦ z.1.1) <$> runS X (Common.SimState.init Common.KState320.zero) ∅ := by
+  simp [runRom, runS, StateT.run'_eq, StateT.run_map, Functor.map_map]
 
 /-- **The end of `W`'s hybrids is the start of `T`'s**, after any first phase: `hybW2With` and `hybT1With` output
 `true` with the same probability. -/
@@ -272,7 +272,7 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
       rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]
       exact REq.toE _)
     (fun _ _ ↦ (OEq.then_false _).symm)
-  have hW : hybW2With start = (fun z ↦ z.1.1) <$> runR (gameWith start
+  have hW : hybW2With start = (fun z ↦ z.1.1) <$> runS (gameWith start
       (fun masks ↦ lazyCommit lazyOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
       (fun committed p value ↦ @lazyProve wZkLayout _ _ lazyOps _ (@fakePick wZkLayout wDataVars)
           Spec.Frame.logInvRate committed p value)
@@ -281,14 +281,14 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
             fun _ ↦ pure false)) (Common.SimState.init Common.KState320.zero) ∅ := by
     show runRom (simulateQ (lazyImpl plainBase)
       (@lazyGame wZkLayout true (fun n _ ↦ @fakePick wZkLayout n) (envWWith start))) = _
-    rw [@lazyGame_envW start, runRom_eq_runR]
-  have hT : hybT1With start = (fun z ↦ z.1.1) <$> runR (gameWith start
+    rw [@lazyGame_envW start, runRom_eq_runS]
+  have hT : hybT1With start = (fun z ↦ z.1.1) <$> runS (gameWith start
       (fun masks ↦ embedE (lazyCommit envOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks))
       (fun committed p value ↦ embedE (@lazyProve wZkLayout _ _ envOps _ (@fakePick wZkLayout wDataVars)
           Spec.Frame.logInvRate committed p value))
       (fun _ _ ↦ pure false)) (Common.SimState.init Common.KState320.zero) ∅ := by
     show runRom (simulateQ (lazyImpl plainBase) (@realGameE tZkLayout (envTWith start))) = _
-    rw [@realGameE_envT start, runRom_eq_runR]
+    rw [@realGameE_envT start, runRom_eq_runS]
   rw [hW, hT]
   exact (prEvent_eq_of_relTriple_eqRel (relTriple_map (h _ _)) fun b ↦ b = true).symm
 

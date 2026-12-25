@@ -20,19 +20,15 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm
 
-/-- `StackLayout::new`'s step: the piece at the running offset. -/
-def layStep (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × ℕ × ℕ) : List (Column × ℕ × ℕ × ℕ) × ℕ :=
-  (acc.1 ++ [(p.1, p.2.1, p.2.2, acc.2)], acc.2 + 2 ^ p.2.2)
-
 /-- The layout's fold: the blocks after `bs` are the pieces, each at the running offset, inside the final offset. -/
 theorem layFold_blocks : ∀ (l : List (Column × ℕ × ℕ)) (bs : List (Column × ℕ × ℕ × ℕ)) (o : ℕ),
-    (l.foldl layStep (bs, o)).1.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) = bs.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) ++ l ∧
-      o ≤ (l.foldl layStep (bs, o)).2 ∧
-      ∀ b ∈ (l.foldl layStep (bs, o)).1, b ∈ bs ∨ b.2.2.2 + 2 ^ b.2.2.1 ≤ (l.foldl layStep (bs, o)).2
+    (l.foldl layoutStep (bs, o)).1.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) = bs.map (fun b ↦ (b.1, b.2.1, b.2.2.1)) ++ l ∧
+      o ≤ (l.foldl layoutStep (bs, o)).2 ∧
+      ∀ b ∈ (l.foldl layoutStep (bs, o)).1, b ∈ bs ∨ b.2.2.2 + 2 ^ b.2.2.1 ≤ (l.foldl layoutStep (bs, o)).2
   | [], bs, o => ⟨by simp, le_rfl, fun b hb ↦ Or.inl hb⟩
   | p :: l, bs, o => by
     obtain ⟨h1, h2, h3⟩ := layFold_blocks l (bs ++ [(p.1, p.2.1, p.2.2, o)]) (o + 2 ^ p.2.2)
-    have hs : layStep (bs, o) p = (bs ++ [(p.1, p.2.1, p.2.2, o)], o + 2 ^ p.2.2) := rfl
+    have hs : layoutStep (bs, o) p = (bs ++ [(p.1, p.2.1, p.2.2, o)], o + 2 ^ p.2.2) := rfl
     rw [List.foldl_cons, hs]
     refine ⟨?_, le_trans (Nat.le_add_right _ _) h2, fun b hb ↦ ?_⟩
     · rw [h1]; simp
@@ -81,7 +77,7 @@ theorem limbs_single (columns : List (Column × ℕ × Bool)) (col : Column) (v 
     rw [hpf] at hp
     exact List.perm_singleton.mp hp
   obtain ⟨h1, h2, h3⟩ := layFold_blocks sorted [] 0
-  set r := sorted.foldl layStep ([], 0) with hr
+  set r := sorted.foldl layoutStep ([], 0) with hr
   have hlay : StackLayout.new columns = ⟨max (log2Ceil (max r.2 2)) minVariables, r.1⟩ := rfl
   simp only [List.map_nil, List.nil_append] at h1
   have hbf : (r.1.filter fun b ↦ b.1 == col).map (fun b ↦ (b.1, b.2.1, b.2.2.1)) = [(col, 0, v)] := by

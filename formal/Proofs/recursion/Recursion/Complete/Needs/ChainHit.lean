@@ -23,8 +23,6 @@ starts with does (`leafB` at that state's birth).
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
@@ -80,6 +78,7 @@ theorem c1At_of_born {k : ℕ} (hk : Tc.length ≤ k) :
     exact hpre
   exact hfacts.1 (T.take k) (rBad d program) hpk (PcsUse.not_capBad_take hc k) (PcsUse.not_freshBad_take hf k)
 
+omit hf in
 /-- **Born inside the setup's record**, a message of more than 55 bytes begins a leaf. -/
 theorem leaf_of_born {x : Bytes} {e : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.keccakTag]) e k)
     (hk : k < Tc.length) (hx : 32 ≤ x.length) (h55 : x.length ≠ 54) :
@@ -113,7 +112,7 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
   · obtain ⟨k, b⟩ := born_of_answer hf (ans h1)
     have hx : 32 ≤ (stateOf d0 ++ seg).length := by rw [List.length_append, length_stateOf]; omega
     rcases Nat.lt_or_ge k Tc.length with hk | hk
-    · have := leaf_of_born hfacts hpre hc hf b hk hx (by rw [List.length_append, length_stateOf, hl]; omega)
+    · have := leaf_of_born hfacts hpre hc b hk hx (by rw [List.length_append, length_stateOf, hl]; omega)
       rw [List.take_left' (length_stateOf d0)] at this
       exact leafAt h0 this
     · exact not_bad_of_born hf b (Or.inl ⟨c1, c1At_of_born hfacts hpre hc hf hk, hb⟩)
@@ -121,7 +120,7 @@ theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Se
     obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht)
     have hx : 32 ≤ (stateOf dγ ++ seg).length := by rw [List.length_append, length_stateOf]; omega
     rcases Nat.lt_or_ge kt Tc.length with hk | hk
-    · have := leaf_of_born hfacts hpre hc hf bt hk hx (by rw [List.length_append, length_stateOf, hl]; omega)
+    · have := leaf_of_born hfacts hpre hc bt hk hx (by rw [List.length_append, length_stateOf, hl]; omega)
       rw [List.take_left' (length_stateOf dγ)] at this
       exact leafAt hγ this
     · have hγ' : Born T (stateOf dα ++ [LeanPcs.keccakTag]) dγ kγ := bγ

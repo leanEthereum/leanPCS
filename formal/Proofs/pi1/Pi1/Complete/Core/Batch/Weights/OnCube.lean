@@ -27,7 +27,7 @@ variable (combined : List (Commitment × Combined E)) (layouts : List (Commitmen
 
 /-- **Each weight table is its claim's weight on the cube**, on good layouts, the claims' terms read as written. -/
 theorem weightsOnCube_of (hV : batchVarsOf layouts ≤ 64) (hL : ∀ x ∈ layouts, LayoutGood x.2)
-    (hT : ∀ x ∈ combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf layouts x.1) tm) :
+    (hT : ∀ x ∈ combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Sound.Code.layoutOf layouts x.1) tm) :
     WeightsOnCube combined layouts ringMap lambda stk := by
   intro k hk u hu
   show ((tables0 combined layouts ringMap stk).weights.getD k #[]).getD u 0 = _
@@ -48,7 +48,7 @@ theorem batchVars_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) : batchVar
 /-- **The weights on the cube at the reference shapes**, the claims' terms read as written. -/
 theorem weightsOnCube_layoutsOf (S : Shape) (hS : S ∈ Security.Pi1.shapes)
     (combined : List (Commitment × Combined E)) (ringMap : List E) (lambda : E) (stk : Commitment → Array K)
-    (hT : ∀ x ∈ combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf S) x.1) tm) :
+    (hT : ∀ x ∈ combined, ∀ tm ∈ x.2.terms, TermGood x.2 (Sound.Code.layoutOf (layoutsOf S) x.1) tm) :
     WeightsOnCube combined (layoutsOf S) ringMap lambda stk :=
   weightsOnCube_of combined (layoutsOf S) ringMap lambda stk (batchVars_shapes S hS) (layoutGood_layoutsOf S) hT
 

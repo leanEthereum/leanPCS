@@ -19,7 +19,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
-open Base.Novel (nov)
+open Base.Novel (nov novE novK)
 
 section Rels
 
@@ -79,7 +79,7 @@ theorem memory_rel (hR : readsAgree = true) (hF : TraceFacts trace program publi
   simp only [leafNumOf, hk, memNum] at hex
   have halg := leafAlg_plain hex t
   rw [memPrintP_eval, memPrintP_eval] at halg
-  have hm : ∀ k < 4, (memPoly trace.shape.logMemory ((honestMemory trace).getD k #[])).eval t =
+  have hm : ∀ k < 4, (novK trace.shape.logMemory ((honestMemory trace).getD k #[])).eval t =
       memoryAt trace.shape (c1Of trace) (digitsAt trace.shape t) k := fun k hk ↦ by
     rw [honestMemory_getD trace hk, memAt_eval hF (c2At trace program c beta gamma heap) t hk]
   rw [hm 0 (by norm_num), hm 1 (by norm_num), hm 2 (by norm_num), hm 3 (by norm_num), Polynomial.eval_one,
@@ -98,7 +98,7 @@ theorem memory_rel (hR : readsAgree = true) (hF : TraceFacts trace program publi
     hpush
   rw [hpush', hpull', seven_0, seven, sevenOf_getD2, weights_two, digit_r t U.hrt]
   have hRb : blockR heap b = blockPoly trace.shape.logMemory heap b.position := by
-    unfold blockR blockPoly heapPoly; rw [hr']
+    unfold blockR blockPoly novE; rw [hr']
   have hQ : leafQ trace program (busSquares c 4) beta heap b =
       nov 0 Spec.Membership.basisSize
         (fun a ↦ (leafQuotOf trace program heap (eqTableE (busSquares c 4)) beta b).novel.getD a 0) := rfl
@@ -139,7 +139,7 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
   set lb := trace.shape.logBytecode
   set W := eqTableE (busSquares c 4)
   set F := bytecodeFinalAt trace.shape (c1Of trace) (digitsAt trace.shape t)
-  set S : ℕ → E := fun s ↦ (memPoly lb ((honestSlots lb program).getD s #[])).eval t
+  set S : ℕ → E := fun s ↦ (novK lb ((honestSlots lb program).getD s #[])).eval t
   -- the numerator's identity at `t`
   have hex := leafNum_exact hF.valid hH hbm hu U.hr2 U.hr25 hrows
   simp only [leafNumOf, hk, bcNum] at hex
@@ -148,7 +148,7 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
   have hslot : ∀ two : E[X], ∀ s < 16, (slotPolys lb ((honestSlots lb program).getD · #[]) two s).eval t =
       if s = 2 then two.eval t else S s := fun two s _ ↦ by
     unfold slotPolys; split_ifs <;> rfl
-  have hF' : (memPoly lb (novelK lb trace.bytecodeFinal)).eval t = F :=
+  have hF' : (novK lb (novelK lb trace.bytecodeFinal)).eval t = F :=
     (finalAt_eval hF (c2At trace program c beta gamma heap) t U.hlb).symm
   rw [bytecodePrint_congr W beta (hslot _), bytecodePrint_congr W beta (hslot 1), hF', Polynomial.eval_one,
     bcPrint_one W beta F S] at halg
@@ -173,7 +173,7 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
     · exact slot_eval trace program U.hlm hs U.hlb t
   rw [hpush', hpull', seven_3, hpv, weights_two, digit_r t U.hrt]
   have hRb : blockR heap b = blockPoly lb heap b.position := by
-    unfold blockR blockPoly heapPoly; rw [hr']
+    unfold blockR blockPoly novE; rw [hr']
   have hQ : leafQ trace program (busSquares c 4) beta heap b =
       nov 0 Spec.Membership.basisSize
         (fun a ↦ (leafQuotOf trace program heap (eqTableE (busSquares c 4)) beta b).novel.getD a 0) := rfl

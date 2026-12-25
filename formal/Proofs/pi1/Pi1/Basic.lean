@@ -16,6 +16,7 @@ that both reach them without importing each other:
   constraint variables (`height_le_constraintVars`);
 * sizes: the coordinate functionals (`size_coordinateFunctionals`), a column placed into a stack's words
   (`size_placeLimb`, `size_placeE`);
+* `StackLayout.new`'s step (`layoutStep`);
 * the two deployed shapes (`shape_cases`, `heights_length`);
 * a list over `E` read with `[i]!` (`list_getElem!_eq_getD`).
 -/
@@ -106,6 +107,12 @@ theorem size_placeE (layout : StackLayout) (column : Column) (novel : Array E) (
   induction l generalizing words with
   | nil => rfl
   | cons a l ih => rw [List.foldl_cons, ih, size_placeLimb]
+
+/-! ## Stack layouts -/
+
+/-- `StackLayout.new`'s step: a block at the offset, the offset past it. -/
+def layoutStep (acc : List (Column × ℕ × ℕ × ℕ) × ℕ) (p : Column × ℕ × ℕ) : List (Column × ℕ × ℕ × ℕ) × ℕ :=
+  (acc.1 ++ [(p.1, p.2.1, p.2.2, acc.2)], acc.2 + 2 ^ p.2.2)
 
 /-! ## Lists -/
 

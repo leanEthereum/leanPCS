@@ -23,6 +23,7 @@ public import Base.Ntt.Basis
   (`sat_of_errOf`).
 -/
 
+-- Would need more than three `omit … in` (unused: `[CharP K 2]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial
@@ -31,7 +32,8 @@ namespace Membership.F1
 
 open Base.Ntt
 
-open Membership.F1 (Wiring Cell Term Params label gate pinCount)
+open Membership.F1 (Wiring Cell Term Params label pinCount)
+open Kc3 (gate)
 
 variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
 

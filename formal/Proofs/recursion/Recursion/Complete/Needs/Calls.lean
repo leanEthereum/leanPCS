@@ -18,6 +18,7 @@ of them), each table evaluated (`costs_le`). The recursion's shapes: π1's setup
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Pi2.Sound (quotientShape)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 
 /-- A commitment's calls: at most `2^30`. -/
@@ -74,7 +75,7 @@ theorem honestCommitment_costM {shape : LeanPcs.Shape} (hv : shape.Valid) (hr : 
 
 /-- **π2's shapes at a deployment's instance**: `W`'s, `Q`'s (at most `28` variables) and the setup's. -/
 theorem pi2Shapes_n {inst : Instance} (h : Pi2.Sound.Facts inst) :
-    inst.circuit.witnessShape.n ≤ 28 ∧ (qShapeOf inst.circuit).n ≤ 28 ∧ inst.circuit.setupShape.n ≤ 28 := by
+    inst.circuit.witnessShape.n ≤ 28 ∧ (quotientShape inst.circuit).n ≤ 28 ∧ inst.circuit.setupShape.n ≤ 28 := by
   have h1 := h.logN_ge
   have h2 := h.logN_le
   refine ⟨?_, ?_, ?_⟩ <;> simp only [Circuit.witnessShape, Circuit.setupShape, stackVars, minLogStack] <;>
@@ -91,8 +92,8 @@ theorem commitW_cost (w : Vector K (2 ^ inst.circuit.witnessShape.n)) :
       Rpm.permutationCallCost commitMax := commit_costM (pi2Shapes_valid h).1 rfl w
 
 /-- `Q`'s commitment. -/
-theorem commitQ_cost (w : Vector K (2 ^ (qShapeOf inst.circuit).n)) :
-    (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit) w).QueryCostAtMost
+theorem commitQ_cost (w : Vector K (2 ^ (quotientShape inst.circuit).n)) :
+    (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit) w).QueryCostAtMost
       Rpm.permutationCallCost commitMax := commit_costM (pi2Shapes_valid h).2.1 rfl w
 
 /-- The setup's commitment (made again by the prover). -/
@@ -106,7 +107,7 @@ theorem proveW_cost (c : LeanPcs.Prover.Committed inst.circuit.witnessShape) (z 
   prove_costM (pi2Shapes_valid h).1 rfl (pi2Shapes_n h).1 c z
 
 /-- `Q`'s opening. -/
-theorem proveQ_cost (c : LeanPcs.Prover.Committed (qShapeOf inst.circuit)) (z : Vector E _) :
+theorem proveQ_cost (c : LeanPcs.Prover.Committed (quotientShape inst.circuit)) (z : Vector E _) :
     (LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost openMax :=
   prove_costM (pi2Shapes_valid h).2.1 rfl (pi2Shapes_n h).2.1 c z
 

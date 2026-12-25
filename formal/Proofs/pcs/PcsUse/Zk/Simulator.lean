@@ -15,9 +15,6 @@ simulator (`lazyImpl plainBase`), is a uniform draw that leaves the state as it 
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 open OracleComp OracleSpec
 open scoped ENNReal
 

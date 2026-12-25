@@ -24,7 +24,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.AtT Pi1.Complete.Core.Quot
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
-open Base.Novel (nov nov_congr natDegree_nov_lt)
+open Base.Novel (nov nov_congr natDegree_nov_lt novE)
 
 section Rels
 
@@ -116,7 +116,7 @@ theorem tree_rel' (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh
   have hc : nov 0 Spec.Membership.basisSize (fun a ↦ (c2Tree trace heap).novel.getD a 0) =
       nov 0 Spec.Membership.basisSize q := nov_congr 0 _ fun a _ ↦ hget a
   rw [hc, ← hN]
-  unfold treeNumerator treeNum heapPoly heapCoeff c2HeapNovel
+  unfold treeNumerator treeNum novE heapCoeff c2HeapNovel
   ring
 
 /-- **The heap's polynomial at a leaf** `ω_j` is the leaf. -/

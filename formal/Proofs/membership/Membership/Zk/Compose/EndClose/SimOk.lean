@@ -15,6 +15,7 @@ new whatever the call's capacity (`readyF_step`).
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -265,17 +266,8 @@ theorem readyF_step {s : RomSim} {c : RomCache} (hok : SimOk s c) {x : Common.KS
     (hready : ReadyF s c F) {s' : RomSim} {c' : RomCache} {y : Common.KState320}
     (he : s'.edges = (x, y) :: s.edges)
     (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
-    (hk : ∀ t, t ≠ simKey s x → c' t = c t) (hy1 : y.2 ≠ cap) : ReadyF s' c' F := by
-  intro x' hx'
-  have hne : x ≠ x' := fun e ↦ hxF (e ▸ hx')
-  have hch : Common.chainOf s'.chains x' = Common.chainOf s.chains x' := by
-    rcases hc with hc | ⟨path, hc⟩
-    · rw [hc]
-    · rw [hc]
-      exact chainOf_cons_of_ne (by rw [hcap x' hx']; exact hy1)
-  refine ⟨by rw [he, forwardLookup_cons_of_ne hne]; exact (hready x' hx').1, ?_⟩
-  rw [simKey_congr hch, hk _ fun e ↦ hne (simKey_injective hok e.symm)]
-  exact (hready x' hx').2
+    (hk : ∀ t, t ≠ simKey s x → c' t = c t) (hy1 : y.2 ≠ cap) : ReadyF s' c' F :=
+  readyF_of_key hxF hcap (fun _ _ hne e ↦ hne (simKey_injective hok e.symm)) hready he hc hk hy1
 
 /-- info: 'LeanPcs.Zk.Masked.simOk_of_mem_support_runS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

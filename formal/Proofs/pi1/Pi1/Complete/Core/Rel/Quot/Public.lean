@@ -20,30 +20,19 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
 open Base.Novel (getD_ofFn)
-
-/-- A `K` column's polynomial over `E` from its `2^lm` novel coefficients. -/
-noncomputable def memPoly (lm : ℕ) (col : Array K) : E[X] := nov 0 lm fun j ↦ ofK (col.getD j 0)
 
 /-- **The public part's numerator**: `Σ_k g_k (M_k + low_k + X (low_k + high_k))`, in the prover's order. -/
 noncomputable def pubNum (lm : ℕ) (memory : List (Array K)) (gs : List E) (lines : List (K × K)) : E[X] :=
   (gs.zip lines).zipIdx.foldl (fun acc ((g, (low, high)), k) ↦
-    acc + C g * (memPoly lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) 0
-
-/-- `memPoly` at `ofK x` is the column's novel polynomial at `x`. -/
-theorem memPoly_eval (lm : ℕ) (col : Array K) (x : K) :
-    (memPoly lm col).eval (ofK x) = ofK ((nov 0 lm fun j ↦ col.getD j 0).eval x) := by
-  have h := Base.Novel.map_nov lm (fun j ↦ col.getD j 0)
-  simp only [algebraMap_apply_eq_ofK] at h
-  unfold memPoly
-  rw [← h, Base.Novel.map_eval_ofK]
+    acc + C g * (novK lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) 0
 
 theorem foldl_eval_pub (lm : ℕ) (memory : List (Array K)) (x : K) (m : ℕ → K)
-    (hm : ∀ k, (memPoly lm (memory.getD k #[])).eval (ofK x) = ofK (m k)) :
+    (hm : ∀ k, (novK lm (memory.getD k #[])).eval (ofK x) = ofK (m k)) :
     ∀ (l : List ((E × (K × K)) × ℕ)) (acc : E[X]),
       (l.foldl (fun acc ((g, (low, high)), k) ↦
-        acc + C g * (memPoly lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) acc).eval (ofK x) =
+        acc + C g * (novK lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) acc).eval (ofK x) =
       l.foldl (fun acc ((g, (low, high)), k) ↦ acc + g * ofK (m k + low + x * (low + high))) (acc.eval (ofK x))
   | [], acc => rfl
   | ((g, (low, high)), k) :: l, acc => by
@@ -65,7 +54,7 @@ theorem pubNum_natDegree {lm : ℕ} (hlm : 1 ≤ lm) (memory : List (Array K)) (
   unfold pubNum
   suffices h : ∀ (l : List ((E × (K × K)) × ℕ)) (acc : E[X]), acc.natDegree < 2 ^ lm →
       (l.foldl (fun acc ((g, (low, high)), k) ↦
-        acc + C g * (memPoly lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) acc).natDegree <
+        acc + C g * (novK lm (memory.getD k #[]) + C (ofK low) + X * C (ofK (low + high)))) acc).natDegree <
         2 ^ lm from h _ 0 (by rw [natDegree_zero]; positivity)
   intro l
   induction l with
@@ -138,7 +127,7 @@ theorem pubNum_vanishes {lm : ℕ} {memory : List (Array K)} {gs : List E} {line
     ∀ j < 2 ^ 1, (pubNum lm memory gs lines).eval (ofK (point j)) = 0 := by
   intro j hj
   unfold pubNum
-  rw [foldl_eval_pub lm memory (point j) _ (fun k ↦ memPoly_eval lm _ (point j)), eval_zero]
+  rw [foldl_eval_pub lm memory (point j) _ (fun k ↦ novK_eval_ofK lm _ (point j)), eval_zero]
   exact foldl_pub_zero (point j) (fun k ↦ (nov 0 lm fun i ↦ (memory.getD k #[]).getD i 0).eval (point j)) _
     (fun e he ↦ elem_zero hlines j hj e he) 0
 
@@ -159,7 +148,7 @@ theorem pubPiece_spec {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines 
     (fun k ↦ ((memory.map fun c ↦ valuesOnK lm c first p).getD k #[]).getD i 0) ?_, eval_zero]
   · rfl
   · intro k
-    rw [memPoly_eval]
+    rw [novK_eval_ofK]
     congr 1
     by_cases hk : k < memory.length
     · have hs := hsize k hk

@@ -25,6 +25,7 @@ open Finset Polynomial
 namespace Membership.Completeness
 
 open LeanVM.Parameters Spec.Membership QuotientSecurity
+open Membership.Claims (gammaE)
 
 /-! ## The polynomials -/
 
@@ -33,9 +34,6 @@ noncomputable def sigmaUE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23)
 
 /-- `σ_v` over `E`. -/
 noncomputable def sigmaVE : E[X] := Membership.F1.mapE (tablePoly (tab (m := 23) deployedIndex.sigmaV))
-
-/-- The copy slot's offset `γ₁` over `E`. -/
-def gammaE : E := ofK (gamma1 (2 ^ 23))
 
 /-- **The degenerate `α` of the reduction**: `alphaBad`, and `0, γ, σ_u(0), σ_v(0)`. -/
 noncomputable def alphaBadC : Finset E := alphaBad ∪ {0, gammaE, sigmaUE.eval 0, sigmaVE.eval 0}

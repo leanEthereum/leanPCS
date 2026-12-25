@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Hazard.ChainLink
-public import Pi1.Hazard.NfProof
+public import Pi1.Complete.Glue.Prefix.Form
 public import Pi1.Sound.Inst.Cost
 
 /-!

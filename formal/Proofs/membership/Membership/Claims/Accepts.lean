@@ -35,9 +35,6 @@ open Membership.F1 (Wiring Cell pinCount)
 /-- The verifier's `w_k(s)`, `k ≤ 23`. -/
 def wk (s : E) (k : ℕ) : E := (chain s 24).getD k 0
 
-/-- The copy slot's shifted offset `γ + 1`, in `E`. -/
-def gammaE : E := ofK (gamma1 (2 ^ 23))
-
 /-- The degeneracy check's factors. -/
 def dens (α s t nU nV : E) : List E :=
   let z := wk s 23

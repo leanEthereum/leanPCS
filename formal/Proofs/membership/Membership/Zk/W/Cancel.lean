@@ -570,10 +570,57 @@ theorem block_stackWordFast {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector 
 data lanes `62, 60, …, 30` (a row holds the lanes in reverse order). -/
 def wBlock (row : List K) : List K := (List.range 17).map fun k ↦ row.getD (2 * k + 1) 0
 
+/-- **The lane values that `wBlock` reads as `τ`**: `τ`'s words on the data lanes `62, 60, …, 30` (`u_0 = 0`,
+`30 ≤ u`), zero on the other lanes. -/
+def rowTarget (τ : Fin 17 → K) (u : Fin 6 → Bool) : K :=
+  if h : u 0 = false ∧ 30 ≤ bitsToNat u then
+    τ ⟨(62 - bitsToNat u) / 2, by have : bitsToNat u < 64 := (by simpa using bitsToNat_lt u); omega⟩
+  else 0
+
+/-- A lane off `L` is a partner lane: `u_0 = 1`. -/
+theorem partner_of_inL_false {u : Fin 6 → Bool} (hu : inL u = false) : u 0 = true := by
+  cases h : u 0
+  · simp [inL, h] at hu
+  · rfl
+
+/-- A lane off `L` is not a partner lane of a group of `D` (where `spanL`'s values may be nonzero). -/
+theorem not_partnerD_of_inL_false {u : Fin 6 → Bool} (hu : inL u = false) :
+    ¬ (u 0 = true ∧ inD (Fin.tail u) = true) := fun h ↦ by
+  simp [inL, inG, gG, inD, partner_of_inL_false hu] at hu h
+  simp_all
+
+/-- `rowTarget` vanishes off `L`. -/
+theorem rowTarget_of_inL_false (τ : Fin 17 → K) {u : Fin 6 → Bool} (hu : inL u = false) :
+    rowTarget τ u = 0 := by
+  simp [rowTarget, partner_of_inL_false hu]
+
+/-- **A row whose data lanes hold `rowTarget τ`**: then the words `wBlock` of the stacked row (`π` in range) are
+`τ`. -/
+theorem wBlock_of_rowTarget {m : ℕ} (he : m + 7 ≤ 64) (R : ℕ) (t : Vector K (2 ^ (m + 7))) {π : ℕ}
+    (hπ : π < 2 ^ (m + 1 + R)) (τ : Fin 17 → K)
+    (h : ∀ u : Fin 6 → Bool, u 0 = false → laneAt t u (K.ofBits π) = rowTarget τ u) :
+    wBlock (LeanVM.Prover.stackWordFast (m + 7) R t.toArray π) = List.ofFn τ := by
+  unfold wBlock
+  simp only [show ∀ k, 2 * k + 1 = 1 + 2 * k from fun k ↦ Nat.add_comm _ _]
+  refine block_stackWordFast he R t hπ 1 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
+  have hs : 64 - 1 - (1 + 2 * k) = 62 - 2 * k := by omega
+  have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) = 62 - 2 * k := by
+    rw [hs]; exact nat_bits_lt64 _ (by omega)
+  have hc : (64 - 1 - (1 + 2 * k)).testBit (0 : Fin 6) = false ∧
+      30 ≤ bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) := by
+    refine ⟨?_, by rw [hnat]; omega⟩
+    rw [hs]; simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
+  rw [h (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) hc.1, rowTarget, dite_eq_left hc]
+  congr 1
+  apply Fin.ext
+  simp only [hnat]
+  omega
+
 /-- **A mask of `W`'s pruned layout moves a row that is not opened.** Under the conditions
 `WConds` at the points of the rows at `Q` and at a position `π` that is not in `Q`, for every `τ`
 there are masks `ρ` such that the view of the table of zero data and `pruneW ρ` vanishes and the
-words `wBlock` of its row at `π` are `τ`. -/
+words `wBlock` of its row at `π` are `τ`. The construction: the lanes' values `rowTarget τ` on the row at `π`,
+completed by `spanL` to a zero combination, set by `stage2W` and corrected by `stage3W`. -/
 theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e + 1 + R ≤ 64)
     (p : Vector E (e + 5)) {α : Fin 6 → E} {z : Fin (e + 7) → E} (Q : List ℕ) (π : ℕ)
     (hπ : π < 2 ^ (e + 1 + R)) (hQπ : ∀ q ∈ Q, q < 2 ^ (e + 1 + R) ∧ q ≠ π)
@@ -589,25 +636,14 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
     ⟨q, List.mem_cons_of_mem _ hq, hy⟩
   have hmemπ : K.ofBits π ∈ rowPoints (π :: Q) := ⟨π, List.mem_cons_self, rfl⟩
   have hneQ : ∀ y ∈ rowPoints Q, y ≠ K.ofBits π := fun y ⟨q, hq, hy⟩ ↦ hy ▸ hyπ q hq
-  have hu64 : ∀ u : Fin 6 → Bool, bitsToNat u < 64 := fun u ↦ by simpa using bitsToNat_lt u
-  let tv : (Fin 6 → Bool) → K := fun u ↦
-    if h : u 0 = false ∧ 30 ≤ bitsToNat u then
-      τ ⟨(62 - bitsToNat u) / 2, by have := hu64 u; omega⟩
-    else 0
-  obtain ⟨lam, hlam0, hlam⟩ := spanL hN (-(∑ u, algebraMap K E (tv u) * cubeEq α u))
-  let T : (Fin 6 → Bool) → K → K := fun u y ↦ if y = K.ofBits π then tv u + lam u else 0
+  -- the lanes' values on the row at `π`, of zero combination
+  obtain ⟨lam, hlam0, hlam⟩ := spanL hN (-(∑ u, algebraMap K E (rowTarget τ u) * cubeEq α u))
+  let T : (Fin 6 → Bool) → K → K := fun u y ↦ if y = K.ofBits π then rowTarget τ u + lam u else 0
   have hT0 : ∀ u, inL u = false → ∀ y, T u y = 0 := fun u hu y ↦ by
-    have hu0 : u 0 = true := by
-      cases h : u 0
-      · simp [inL, h] at hu
-      · rfl
-    have htv : tv u = 0 := by simp [tv, hu0]
-    have hl : lam u = 0 := hlam0 u fun h ↦ by
-      simp [inL, inG, gG, inD, hu0] at hu h
-      simp_all
-    simp [T, htv, hl]
+    simp [T, rowTarget_of_inL_false τ hu, hlam0 u (not_partnerD_of_inL_false hu)]
+  -- the masks: stage 2 sets the values, stage 3 corrects the out-of-domain lines
   obtain ⟨A₂, hA₂supp, hA₂row, hA₂F⟩ :=
-    stage2W hN T hT0 fun y _ ↦ sum_rowTarget tv lam hlam (K.ofBits π) y
+    stage2W hN T hT0 fun y _ ↦ sum_rowTarget (rowTarget τ) lam hlam (K.ofBits π) y
   let B : (Fin 6 → Bool) → (Fin e → Bool) → K := fun _ _ ↦ 0
   obtain ⟨A, hAsupp, hAF, hArow, hAz⟩ := stage3W hN B A₂ hA₂F
   have hA := supp_of_correction hA₂supp hAsupp
@@ -634,25 +670,10 @@ theorem exists_masks_moving_row_of_wconds {R : ℕ} (he : e + 7 ≤ 64) (hR : e 
     · rw [hArow u y (hmemQ y hy), hA₂row u y (hmemQ y hy), hBz u y, mul_zero, add_zero]
       simp only [T, hneQ y hy, ↓reduceIte]
     · simp only [B, mleK_zero, mul_zero, Finset.sum_const_zero]
-  · show wBlock (LeanVM.Prover.stackWordFast (e + 7) R Δ.toArray π) = List.ofFn τ
-    unfold wBlock
-    simp only [show ∀ k, 2 * k + 1 = 1 + 2 * k from fun k ↦ Nat.add_comm _ _]
-    refine block_stackWordFast he R Δ hπ 1 (by norm_num) τ fun ⟨k, hk⟩ ↦ ?_
-    have hs : 64 - 1 - (1 + 2 * k) = 62 - 2 * k := by omega
-    have hnat : bitsToNat (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) = 62 - 2 * k := by
-      rw [hs]; exact nat_bits_lt64 _ (by omega)
-    have hu0 : (64 - 1 - (1 + 2 * k)).testBit (0 : Fin 6) = false := by
-      rw [hs]; simp only [Fin.val_zero, Nat.testBit_zero]; simp; omega
-    rw [laneAt, hA', hB', hBz (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) (K.ofBits π),
-      mul_zero, add_zero, hArow _ _ hmemπ, hA₂row _ _ hmemπ]
-    have hl : lam (fun b : Fin 6 ↦ (64 - 1 - (1 + 2 * k)).testBit b) = 0 :=
-      hlam0 _ fun h ↦ by simp_all
-    simp only [T, ↓reduceIte, hl, add_zero, tv]
-    rw [dite_eq_left ⟨hu0, by rw [hnat]; omega⟩]
-    congr 1
-    apply Fin.ext
-    simp only [hnat]
-    omega
+  · refine wBlock_of_rowTarget he R Δ hπ τ fun u hu0 ↦ ?_
+    have hl : lam u = 0 := hlam0 u fun h ↦ by rw [hu0] at h; exact Bool.false_ne_true h.1
+    rw [laneAt, hA', hB', hBz u (K.ofBits π), mul_zero, add_zero, hArow _ _ hmemπ, hA₂row _ _ hmemπ]
+    simp only [T, ↓reduceIte, hl, add_zero]
 
 end
 

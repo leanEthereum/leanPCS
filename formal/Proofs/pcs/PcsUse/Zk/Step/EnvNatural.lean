@@ -16,6 +16,7 @@ the game's calls in an environment is the game's, read as an environment's.
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: the layout instances, `[LawfulMonad _]`, the `h…` hypotheses).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false

@@ -5,6 +5,7 @@ module
 
 public import KeccakVmProofs.KeccakVm.Isa
 public import KeccakVmProofs.Lv42.Semantics.Lemmas
+public import KeccakVmProofs.Lv42.Arithmetization.Bytecode
 
 /-!
 # The Keccak VM's machine: lemmas
@@ -21,7 +22,7 @@ namespace KeccakVm
 
 open LeanVM.Parameters hiding Opcode minLogMem maxLogMem maxLogBytecode
 open Lv42.Semantics (Regs MemImage gLog? gLog?_spec gLog?_eq_none_iff DerefMode)
-open Lv42.Arithmetization (derefFlags)
+open Lv42.Arithmetization (derefFlags derefMode? derefMode?_flags)
 
 /-! ## Programs -/
 
@@ -107,13 +108,6 @@ theorem Opcode.code_injective : Function.Injective Opcode.code := by
   intro a b h
   cases a <;> cases b <;> first | rfl | exact absurd h (by decide +kernel)
 
-/-- The store mode of a flag pair, if it is one of the three. -/
-def derefMode? (fpc ffp : K) : Option DerefMode :=
-  if fpc = 0 ∧ ffp = 0 then some .cell
-  else if fpc = 1 ∧ ffp = 0 then some .pc
-  else if fpc = 0 ∧ ffp = 1 then some .fp
-  else none
-
 /-- The opcode of a code, if it is one of the six. -/
 def opcode? (a : K) : Option Opcode :=
   if a = Opcode.xor.code then some .xor
@@ -147,10 +141,6 @@ def decode (v : Vector K 8) : Option Instr :=
 private theorem vecCons_apply (om : Fin 4 → K) : ![om 0, om 1, om 2, om 3] = om := by
   funext i
   fin_cases i <;> rfl
-
-theorem derefMode?_flags (m : DerefMode) :
-    derefMode? (derefFlags m).1 (derefFlags m).2 = some m := by
-  cases m <;> simp [derefMode?, derefFlags]
 
 theorem opcode?_code (o : Opcode) : opcode? o.code = some o := by
   cases o <;> simp [opcode?, Opcode.code_injective.eq_iff]

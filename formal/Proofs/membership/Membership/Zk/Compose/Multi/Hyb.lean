@@ -135,10 +135,10 @@ theorem REq.symm {α : Type} {X Y : OracleComp LSpec α} (h : REq X Y) : REq Y X
 /-- A computation, then a constant, outputs as the constant. -/
 theorem OEq.then_const {α : Type} (X : OracleComp LSpec α) (b : Bool) :
     OEq (X >>= fun _ ↦ pure b) (pure b) := fun σ c ↦ by
-  rw [runR_bind, runR_pure, show (pure ((b, σ), c) : ProbComp ((Bool × RomSim) × RomCache)) =
+  rw [runS_bind, runS_pure, show (pure ((b, σ), c) : ProbComp ((Bool × RomSim) × RomCache)) =
     (pure () : ProbComp Unit) >>= fun _ ↦ pure ((b, σ), c) from (pure_bind _ _).symm]
   refine relTriple_bind (R := fun _ _ ↦ True) (relTriple_true _ _) fun z _ _ ↦ ?_
-  rw [runR_pure]
+  rw [runS_pure]
   exact relTriple_pure_pure rfl
 
 /-- **Hybrid `j` is the cut at `j`, then the honest proof, then the decision.** -/

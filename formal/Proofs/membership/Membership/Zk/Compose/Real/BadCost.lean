@@ -145,7 +145,7 @@ theorem proveCellsHFAt_cost (index : Index) (hv : index.vars = 24)
   have hv4 : (⟨index.vars + 4, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid := by rw [hv]; decide
   have hb2 : LeanPcs.VCalls.blocks 176 = 2 := by decide
   have hb1 : LeanPcs.VCalls.blocks 128 = 1 := by decide
-  unfold proveCellsHFAt proveCellsHFG reportBudget
+  unfold proveCellsHFAt proveCellsHFG openingsHFG reportBudget
   refine cost_bind_le (commitHR_cost _ _) (fun ic ↦ ?_) (by omega)
   rcases ic with _ | ic
   · exact cost_pure _ _

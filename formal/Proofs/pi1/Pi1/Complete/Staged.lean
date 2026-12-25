@@ -50,6 +50,14 @@ def commitS (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) : ExceptT �
 def c2Vector (shape : Shape) (c2 : C2Data) : Vector K (2 ^ (c2Shape shape c2).n) :=
   Vector.ofFn fun i ↦ c2.words.getD i.val 0
 
+/-- **The writer to the bus's draw** (`front`'s first steps): the row counts, `C1`'s root and out-of-domain answer,
+the wide draw of four. -/
+def frontA (trace : Trace) (c1 : LeanPcs.Commitment) : WriterM m (List E) := do
+  for rows in trace.shape.tableRows do sendInteger rows 4
+  sendRoot (LeanPcs.digestBytes c1.root)
+  send c1.oodValue
+  sampleWideW fs 4
+
 /-- **The writer before `C2`'s commitment**: the row counts, `C1`'s root and out-of-domain answer, the bus's wide
 draw, Flock's prover, `C2`'s data; `C2`'s data, `α` and `β`, or `none`. -/
 def front (shape : Shape) (program : KeccakVm.Program) (trace : Trace) (z : Array K) (c1 : LeanPcs.Commitment) :

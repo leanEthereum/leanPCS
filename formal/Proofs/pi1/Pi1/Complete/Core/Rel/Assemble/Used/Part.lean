@@ -17,6 +17,7 @@ flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at 
 @[expose] public section
 
 open Polynomial
+open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Assemble
 
@@ -116,10 +117,10 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
     (alphas : List E) (hα : alphas.length = 4) (beta gamma t : E) {o : ℕ} (ho : o < 6) :
     ((honestMain trace program c2 alphas beta gamma t).parts.toArray[o]!).pull =
         (prodP (tables.getD o default).flushes.pull (eqTableE alphas) beta
-          fun c ↦ memPoly (trace.shape.heights.getD o 0) ((honestColumns trace o).getD c #[])).eval t ∧
+          fun c ↦ novK (trace.shape.heights.getD o 0) ((honestColumns trace o).getD c #[])).eval t ∧
       ((honestMain trace program c2 alphas beta gamma t).parts.toArray[o]!).push =
         (prodP (tables.getD o default).flushes.push (eqTableE alphas) beta
-          fun c ↦ memPoly (trace.shape.heights.getD o 0) ((honestColumns trace o).getD c #[])).eval t := by
+          fun c ↦ novK (trace.shape.heights.getD o 0) ((honestColumns trace o).getD c #[])).eval t := by
   set a := tables.getD o default with hadef
   have ha : a ∈ tables := Pi1.Ids.tables_mem ho
   have hop : a.opcode = o := Pi1.Ids.tables_opcodeE o ho
@@ -142,7 +143,7 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
       exact ⟨_, _, _, (fun _ h ↦ by cases h), rfl⟩) (hrels rel hrel)
   obtain ⟨e1, e2, -⟩ := Pi1.Ids.tablePartE_spec a hlin _ _ beta w _ (evOf st) hlen hold
   have hX : Pi1.Ids.xOf a (w.take (trace.shape.heights.getD a.opcode 0)) (evOf st) =
-      fun c ↦ (memPoly r ((honestColumns trace o).getD c #[])).eval t := by
+      fun c ↦ (novK r ((honestColumns trace o).getD c #[])).eval t := by
     funext c
     show columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) (.table a.opcode c)
       (w.take (trace.shape.heights.getD a.opcode 0)) = _
@@ -153,17 +154,17 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
   have hpl := hlin.1.2
   constructor
   · rw [show ((a.flushes.pull.zip a.flushes.push).map fun fl ↦ beta + Pi1.Ids.tupleVal fl.1 (eqTableE alphas).toList
-        fun c ↦ (memPoly r ((honestColumns trace o).getD c #[])).eval t) =
+        fun c ↦ (novK r ((honestColumns trace o).getD c #[])).eval t) =
         ((a.flushes.pull.zip a.flushes.push).map Prod.fst).map (fun tu ↦ beta + Pi1.Ids.tupleVal tu
-          (eqTableE alphas).toList fun c ↦ (memPoly r ((honestColumns trace o).getD c #[])).eval t) by
+          (eqTableE alphas).toList fun c ↦ (novK r ((honestColumns trace o).getD c #[])).eval t) by
         rw [List.map_map]; rfl,
       List.map_fst_zip (by omega)]
     exact congrArg List.prod (List.map_congr_left fun tu htu ↦
       (fingerprintAt_tupleVal tu _ beta _ (lowDeg ha (Or.inl htu))).symm)
   · rw [show ((a.flushes.pull.zip a.flushes.push).map fun fl ↦ beta + Pi1.Ids.tupleVal fl.2 (eqTableE alphas).toList
-        fun c ↦ (memPoly r ((honestColumns trace o).getD c #[])).eval t) =
+        fun c ↦ (novK r ((honestColumns trace o).getD c #[])).eval t) =
         ((a.flushes.pull.zip a.flushes.push).map Prod.snd).map (fun tu ↦ beta + Pi1.Ids.tupleVal tu
-          (eqTableE alphas).toList fun c ↦ (memPoly r ((honestColumns trace o).getD c #[])).eval t) by
+          (eqTableE alphas).toList fun c ↦ (novK r ((honestColumns trace o).getD c #[])).eval t) by
         rw [List.map_map]; rfl,
       List.map_snd_zip (by omega)]
     exact congrArg List.prod (List.map_congr_left fun tu htu ↦

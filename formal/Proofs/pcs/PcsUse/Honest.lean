@@ -221,6 +221,66 @@ theorem toOracleComp_embed_query {α : Type} (q : FQuery) (k : q.Answer → FCom
       Rpm.toOracleComp (PcsUse.Honest.FQuery.toRpm q) >>= fun r ↦ Rpm.toOracleComp (embed (k r)) := by
   simp only [embed, Rpm.Free.interp_query, Rpm.toOracleComp_bind]
 
+/-- **A coin's run**: a run of a coin step draws a coin `u` and runs the continuation at `u` from the same edges. -/
+theorem exists_coin_of_mem_support {α : Type} {n : ℕ} {k : (FQuery.coin n).Answer → FComp α} {E : PcsUse.Edges}
+    {r : α × PcsUse.Edges}
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+      (Rpm.toOracleComp (embed (Rpm.Free.query (FQuery.coin n) k)))).run E)) :
+    ∃ u : Fin (n + 1),
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (k u)))).run E) := by
+  have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.coin n) k)) =
+      liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦ Rpm.toOracleComp (embed (k u)) := by
+    rw [toOracleComp_embed_query]; rfl
+  rw [e] at hr
+  simp only [simulateQ_bind, simulateQ_query,
+    OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
+    Set.mem_iUnion] at hr
+  obtain ⟨s, hs, hr⟩ := hr
+  have hs2 : s.2 = E := by
+    simp only [Common.lazyRandomPermutationOracles] at hs
+    simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
+        support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
+        Set.mem_range] at hs
+    obtain ⟨u, rfl⟩ := hs
+    rfl
+  exact ⟨s.1, hs2 ▸ hr⟩
+
+/-- **A forward call's run**: a run of a forward step answers `x` by some `y`, the edges grown to `E'` holding
+`x ↦ y`, and runs the continuation at `y` from `E'`. -/
+theorem exists_fwd_of_mem_support {α : Type} {x : KeccakState} {k : (FQuery.fwd x).Answer → FComp α}
+    {E : PcsUse.Edges} {r : α × PcsUse.Edges}
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+      (Rpm.toOracleComp (embed (Rpm.Free.query (FQuery.fwd x) k)))).run E)) :
+    ∃ y E', LeanPcs.Complete.Ext E E' ∧ Common.forwardLookup E' x = some y ∧
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed (k y)))).run E') := by
+  have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.fwd x) k)) =
+      liftM (Common.RandomPermutationOracles.query (.inr (.forward x))) >>= fun u ↦
+        Rpm.toOracleComp (embed (k u)) := by
+    rw [toOracleComp_embed_query]; rfl
+  rw [e] at hr
+  simp only [simulateQ_bind, simulateQ_query,
+    OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
+    Set.mem_iUnion] at hr
+  obtain ⟨s, hs, hr⟩ := hr
+  obtain ⟨hext, hlook⟩ := LeanPcs.Complete.forward_step x E s hs
+  exact ⟨s.1, s.2, hext, hlook, hr⟩
+
+/-- At a tape starting with the coin `u`, a coin step runs its continuation at `u` on the rest. -/
+theorem evalAt_coin_run {α : Type} (g : KeccakState → KeccakState) {n : ℕ} (k : (FQuery.coin n).Answer → FComp α)
+    (u : Fin (n + 1)) (t : List ℕ) :
+    (evalAt g (Rpm.Free.query (FQuery.coin n) k)).run (u.val :: t) = (evalAt g (k u)).run t := by
+  have hv : (⟨u.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = u :=
+    Fin.ext (Nat.mod_eq_of_lt u.isLt)
+  show (fixedH g (.coin n) >>= fun r ↦ evalAt g (k r)).run (u.val :: t) = _
+  simp only [fixedH, StateT.run_bind]
+  show (evalAt g (k ⟨u.val % (n + 1), _⟩)).run t = _
+  rw [hv]
+
+/-- A forward step runs its continuation at `g x`. -/
+theorem evalAt_fwd_run {α : Type} (g : KeccakState → KeccakState) {x : KeccakState}
+    (k : (FQuery.fwd x).Answer → FComp α) (t : List ℕ) :
+    (evalAt g (Rpm.Free.query (FQuery.fwd x) k)).run t = (evalAt g (k (g x))).run t := rfl
+
 /-- **A run of a computation of coins and forward calls is its value at a function agreeing with the final edges.** -/
 theorem bridge {α : Type} (g : KeccakState → KeccakState) :
     ∀ (c : FComp α) (E : PcsUse.Edges) (r : α × PcsUse.Edges),
@@ -234,54 +294,18 @@ theorem bridge {α : Type} (g : KeccakState → KeccakState) :
     subst hr
     exact ⟨LeanPcs.Complete.Ext.refl _, fun _ ↦ ⟨[], rfl⟩⟩
   | .query (.coin n) k, E, r, hr => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.coin n) k)) =
-        liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦ Rpm.toOracleComp (embed (k u)) := by
-      rw [toOracleComp_embed_query]; rfl
-    rw [e] at hr
-    simp only [simulateQ_bind, simulateQ_query,
-      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
-      Set.mem_iUnion] at hr
-    obtain ⟨s, hs, hr⟩ := hr
-    have hs2 : s.2 = E := by
-      simp only [Common.lazyRandomPermutationOracles] at hs
-      simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
-          support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
-          Set.mem_range] at hs
-      obtain ⟨u, rfl⟩ := hs
-      rfl
-    rw [hs2] at hr
-    obtain ⟨hext, heval⟩ := bridge g (k s.1) E r hr
+    obtain ⟨u, hr⟩ := exists_coin_of_mem_support hr
+    obtain ⟨hext, heval⟩ := bridge g (k u) E r hr
     refine ⟨hext, fun hg ↦ ?_⟩
     obtain ⟨t, ht⟩ := heval hg
-    refine ⟨s.1.val :: t, ?_⟩
-    have hv : (⟨s.1.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = s.1 :=
-      Fin.ext (Nat.mod_eq_of_lt s.1.isLt)
-    show ((fixedH g (.coin n) >>= fun r ↦ evalAt g (k r)).run (s.1.val :: t)).1 = r.1
-    simp only [fixedH, StateT.run_bind]
-    show ((evalAt g (k ⟨s.1.val % (n + 1), _⟩)).run t).1 = r.1
-    rw [hv]
-    exact ht
+    exact ⟨u.val :: t, by rw [evalAt_coin_run]; exact ht⟩
   | .query (.fwd x) k, E, r, hr => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.fwd x) k)) =
-        liftM (Common.RandomPermutationOracles.query (.inr (.forward x))) >>= fun u ↦
-          Rpm.toOracleComp (embed (k u)) := by
-      rw [toOracleComp_embed_query]; rfl
-    rw [e] at hr
-    simp only [simulateQ_bind, simulateQ_query,
-      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
-      Set.mem_iUnion] at hr
-    obtain ⟨s, hs, hr⟩ := hr
-    obtain ⟨hext1, hlook⟩ := LeanPcs.Complete.forward_step x E s hs
-    obtain ⟨hext2, heval⟩ := bridge g (k s.1) s.2 r hr
+    obtain ⟨y, E', hext1, hlook, hr⟩ := exists_fwd_of_mem_support hr
+    obtain ⟨hext2, heval⟩ := bridge g (k y) E' r hr
     refine ⟨hext1.trans hext2, fun hg ↦ ?_⟩
-    have hgx : g x = s.1 := hg x s.1 (hext2 x s.1 hlook)
+    have hgx : g x = y := hg x y (hext2 x y hlook)
     obtain ⟨t, ht⟩ := heval hg
-    refine ⟨t, ?_⟩
-    show ((fixedH g (.fwd x) >>= fun r ↦ evalAt g (k r)).run t).1 = r.1
-    simp only [fixedH, StateT.run_bind]
-    show ((evalAt g (k (g x))).run t).1 = r.1
-    rw [hgx]
-    exact ht
+    exact ⟨t, by rw [evalAt_fwd_run, hgx]; exact ht⟩
 
 end
 

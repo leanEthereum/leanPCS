@@ -38,6 +38,9 @@ open Spec Spec.Pi1 Spec.KeccakVm LeanVM.Parameters UniSound
 /-- Round `j` of a transcript (an empty round past its end). -/
 def roundAt (done : Done) (j : Nat) : UMsg × List E := done.getD j ((none, []), [])
 
+/-- A round's values and its first challenge (a sumcheck round as the verifier folds it). -/
+def valsChal (x : UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)
+
 /-- `SHA3`'s height, Flock's instance bits `κ`. -/
 def kappa (shape : Shape) : Nat := shape.heights.getD opSha3 0
 
@@ -217,13 +220,10 @@ def finalE (shape : Shape) (publicWords : List E) (done : Done) (tl : List E) : 
   let combined := commitments.filterMap fun commitment ↦
     (combineE relations.toList commitment rho).map (commitment, ·)
   let layouts := stackLayouts shape (c2Columns h (chunks (constraintCount shape)) leafChunks.toList)
-  let batchRounds := (done.drop (c2Round shape + 2)).map valsChalOf
+  let batchRounds := (done.drop (c2Round shape + 2)).map valsChal
   let (r, _, last) := sumcheckPairsE (batchTargetE combined lambda) 2 (batchVarsOf layouts) batchRounds
   let (openings, zero) := batchEndE combined layouts ringMap lambda r last tl
   (⟨(root1, root2), (ood1, ood2), openings, relations.size, layouts.map fun (c, l) ↦ (c, l.vars)⟩, zero)
-where
-  /-- A batch round's values and challenge. -/
-  valsChalOf (x : UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)
 
 /-! ## The chain program -/
 

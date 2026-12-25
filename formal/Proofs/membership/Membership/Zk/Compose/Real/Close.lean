@@ -209,7 +209,7 @@ theorem hybW1_pre_eq :
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (maskedGameZ pre selOf fun c ↦ c.distinguish)))}[
         b = true] := by
   unfold hybW1With romWorldE
-  rw [runRom_eq_runR, runRom_eq_runR]
+  rw [runRom_eq_runS, runRom_eq_runS]
   exact prEvent_eq_of_relTriple_eqRel (relTriple_map (hybW1_pre_oeq pre _ _)) fun b ↦ b = true
 
 end Pre

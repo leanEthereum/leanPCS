@@ -30,15 +30,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.Kecca
 def traceAt (deployment : Deployment) (choice : CompletenessChoice) : Option Trace :=
   traceOf deployment.shape deployment.program choice.publicInput choice.witness
 
-/-- **The writer up to the bus draw** (`front`'s first steps): the six row counts, `C1`'s root and out-of-domain
-answer, then the wide draw of four challenges. -/
-def busDrawW {m : Type → Type} [Monad m] (fs : KeccakState → m KeccakState) (trace : Trace)
-    (c1 : LeanPcs.Commitment) : WriterM m (List E) := do
-  for rows in trace.shape.tableRows do sendInteger rows 4
-  sendRoot (LeanPcs.digestBytes c1.root)
-  send c1.oodValue
-  sampleWideW fs 4
-
 /-- `C1`'s, the setup's commitments and the seed at `g`. -/
 def startAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) (trace : Trace) :
     Option (LeanPcs.Prover.Committed (c1Shape trace.shape) × LeanPcs.Commitment × Bytes) :=
@@ -55,7 +46,7 @@ def busAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : 
     Option (Trace × List E) := do
   let trace ← traceAt deployment choice
   let (c1, _, seed) ← startAt g deployment choice trace
-  pure (trace, (Id.run ((busDrawW (m := Id) (fun x ↦ pure (g x)) trace c1.commitment).run
+  pure (trace, (Id.run ((frontA (m := Id) (fun x ↦ pure (g x)) trace c1.commitment).run
     (KeccakChannel.writer seed))).1)
 
 end Pi1.Complete.Bad

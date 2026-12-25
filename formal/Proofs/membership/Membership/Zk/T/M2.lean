@@ -16,6 +16,7 @@ probability at most `m2Error` (`t_m2`).
 namespace Membership.Zk.T
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open Base.Ntt (bitsOf)
 open LeanVM.Protocol.Compile LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 open LeanVM.Prover (stackWordFast)
 open LeanPcs.Zk.Masked (tDataLen)
@@ -100,7 +101,7 @@ theorem laneAt_addWords {e : ℕ} (a b : Vector K (2 ^ (e + 7))) (u : Fin 6 → 
   ring
 
 /-- The groups `0 … 4`, in `G`. -/
-def gFive (i : Fin 5) : Fin 5 → Bool := natBits 5 i.val
+def gFive (i : Fin 5) : Fin 5 → Bool := bitsOf 5 i.val
 
 theorem bitsToNat_gFive (i : Fin 5) : bitsToNat (gFive i) = i.val :=
   bitsToNat_testBit (by have := i.isLt; omega)

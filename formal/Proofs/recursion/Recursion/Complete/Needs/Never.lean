@@ -30,6 +30,7 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw
@@ -116,7 +117,7 @@ theorem pi1SetupShape_valid {F : Fold} : ∀ d ∈ deployments F, (Spec.Pi1.setu
 
 /-- **π2's shapes at a deployment's instance are valid** (`Pi2.Sound.Facts`: `16 ≤ log N ≤ 24`). -/
 theorem pi2Shapes_valid {inst : Instance} (h : Pi2.Sound.Facts inst) :
-    inst.circuit.witnessShape.Valid ∧ (qShapeOf inst.circuit).Valid ∧ inst.circuit.setupShape.Valid := by
+    inst.circuit.witnessShape.Valid ∧ (quotientShape inst.circuit).Valid ∧ inst.circuit.setupShape.Valid := by
   have h1 := h.logN_ge
   have h2 := h.logN_le
   refine ⟨shape_valid ?_ ?_, shape_valid ?_ ?_, shape_valid ?_ ?_⟩ <;>

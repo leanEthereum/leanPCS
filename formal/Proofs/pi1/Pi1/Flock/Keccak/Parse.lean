@@ -36,9 +36,6 @@ open LeanVM.Protocol (Column)
 
 /-! ## The parse -/
 
-/-- `τ`'s sampled coordinates. -/
-def kSampled (d : Done) : List E := (rd d 0).2
-
 /-- The coset values. -/
 def kCoset (d : Done) : List E := (rd d 1).1.2
 
@@ -46,7 +43,7 @@ def kCoset (d : Done) : List E := (rd d 1).1.2
 def kZ (d : Done) : E := (rd d 1).2.headD 0
 
 /-- The zerocheck rounds' `eq` factors: the fixed coordinates, then the sampled. -/
-def kEs (d : Done) : List (Option E) := (Flock.fixedChallenges ++ kSampled d).map some
+def kEs (d : Done) : List (Option E) := (Flock.fixedChallenges ++ sampMain d).map some
 
 /-- The zerocheck's starting claim, as the code computes it. -/
 def kC0 (d : Done) : E := Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ kCoset d) (kZ d)
@@ -69,7 +66,7 @@ def kLc0 (κ : ℕ) (d : Done) : E :=
 
 /-- **The transcript as Flock's run.** -/
 noncomputable def parseK (κ : ℕ) (d : Done) : Front E 3 3 11 κ (7 + κ) 6 where
-  τs a := (kSampled d).getD a 0
+  τs a := (sampMain d).getD a 0
   cv b := (kCoset d).getD (cubeFin 3 b) 0
   z := kZ d
   zq t := msgPoly (decodeMsg (scClaim (kC0 d) (kEs d) (d.drop 2) t) ((kEs d).getD t none) (rd (d.drop 2) t).1.2)
@@ -209,7 +206,7 @@ theorem parseK_z (h : rd d 1 = rd d' 1) : (parseK κ d).z = (parseK κ d').z := 
   rw [h]
 
 theorem kEs_congr (h : rd d 0 = rd d' 0) : kEs d = kEs d' := by
-  simp only [kEs, kSampled, h]
+  simp only [kEs, sampMain, h]
 
 theorem kC0_congr (h : rd d 1 = rd d' 1) : kC0 d = kC0 d' := by
   simp only [kC0, kCoset, kZ, h]

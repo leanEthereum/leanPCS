@@ -42,7 +42,7 @@ end Lawful
 /-- **Two claims the batch reads alike** at points of at most `n` coordinates: one commitment, one value, one weight. -/
 def SameRead (layouts : List (Commitment × StackLayout)) (n : Nat) (a b : Commitment × Combined E) : Prop :=
   a.1 = b.1 ∧ a.2.value = b.2.value ∧ ∀ r : List E, r.length ≤ n → ∀ k rm,
-    weightAtE a.2 (layoutAt layouts a.1) r k rm = weightAtE b.2 (layoutAt layouts a.1) r k rm
+    weightAtE a.2 (Sound.Code.layoutOf layouts a.1) r k rm = weightAtE b.2 (Sound.Code.layoutOf layouts a.1) r k rm
 
 theorem foldl_forall₂ {α β σ : Type} {R : α → β → Prop} {f : σ → α → σ} {g : σ → β → σ}
     (h : ∀ s a b, R a b → f s a = g s b) {l1 : List α} {l2 : List β} (hl : List.Forall₂ R l1 l2) :
@@ -88,7 +88,7 @@ theorem batchEndE_congr {layouts : List (Commitment × StackLayout)} {n : Nat}
   subst hc hv hk
   unfold batchStepE
   have := hw r hr (10000 * ka) ringMap
-  simp only [layoutAt] at this
+  simp only [Sound.Code.layoutOf] at this
   dsimp only
   rw [this]
 

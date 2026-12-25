@@ -16,6 +16,7 @@ bad challenges (`Conds.lean`), its constructions (`Cancel.lean`) and the masks t
 namespace Membership.Zk.T
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
+open Base.Ntt (bitsOf)
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
 
 section Facts
@@ -367,8 +368,8 @@ theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
     have hrow0 : ∀ u y, rowDS (d := 20) (fun _ _ _ _ ↦ 0) (fun _ _ _ _ ↦ 0) u y = 0 := fun u y ↦ by
       simp [rowDS, dsPart, laneEval, LeanPcs.ZkAlg.novel]
     have hlane : ∀ t (g : Fin 17) y, laneEval (hatW 20)
-        (bumps t (Fin.cons false (natBits 5 g.val))) y = t g := fun t g y ↦ by
-      have hg : bitsToNat (natBits 5 g.val) = g.val := bitsToNat_testBit (by omega)
+        (bumps t (Fin.cons false (bitsOf 5 g.val))) y = t g := fun t g y ↦ by
+      have hg : bitsToNat (bitsOf 5 g.val) = g.val := bitsToNat_testBit (by omega)
       unfold laneEval LeanPcs.ZkAlg.novel
       rw [Finset.sum_eq_single (fun _ ↦ false) (fun x'' _ hx'' ↦ ?_) (by simp)]
       · simp only [bumps, Fin.cons_zero, Fin.tail_cons, hg, true_and, and_true]
@@ -377,17 +378,17 @@ theorem t_freeRows (x : Nat) (hx : x < 2 ^ (20 + 6 - 4 + 1)) :
       · simp [bumps, hx'']
     funext g
     have hb := LeanPcs.Zk.M2.laneAt_eq_of_bytes_eq (e := 20 + 1) (by norm_num) 1 _ _ hx hx
-      (congrArg (List.flatMap K.toBytes) h) (Fin.cons false (natBits 5 g.val))
+      (congrArg (List.flatMap K.toBytes) h) (Fin.cons false (bitsOf 5 g.val))
     rw [laneAt_tCells _ _ _ _ (hc t), laneAt_tCells _ _ _ _ (hc t'), hrow0, zero_add, zero_add,
       hlane, hlane] at hb
     exact mul_left_cancel₀ (cTwo_ofBits_ne_zero x (by simpa using hx)) hb
 
 /-- Data on the first `2^6` positions of the slot `0` of group `0`. -/
 def lowData (H : (Fin hRunBits → Bool) → K) : Vector K tDataLen :=
-  Vector.ofFn fun i ↦ if i.val < 64 then H (natBits hRunBits i.val) else 0
+  Vector.ofFn fun i ↦ if i.val < 64 then H (bitsOf hRunBits i.val) else 0
 
 theorem lowData_getD (H : (Fin hRunBits → Bool) → K) (i : ℕ) :
-    (lowData H).toArray.getD i 0 = if i < 64 then H (natBits hRunBits i) else 0 := by
+    (lowData H).toArray.getD i 0 = if i < 64 then H (bitsOf hRunBits i) else 0 := by
   rw [Array.getD_eq_getD_getElem?]
   by_cases hi : i < tDataLen
   · rw [Vector.getElem?_toArray, Vector.getElem?_eq_getElem hi, Option.getD_some]
@@ -407,9 +408,9 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
   have hv0 : v = (fun _ ↦ false) ↔ bitsToNat v = 0 := by
     constructor
     · rintro rfl; simp [bitsToNat]
-    · intro h; rw [← natBits_bitsToNat v, h]; funext b; simp [natBits]
+    · intro h; rw [← bitsOf_bitsToNat v, h]; funext b; simp [Base.Ntt.bitsOf]
   have hlow : lowExt hRunBits (by simp [hRunBits]) H x'' =
-      if bitsToNat x'' < 64 then H (natBits hRunBits (bitsToNat x'')) else 0 := by
+      if bitsToNat x'' < 64 then H (bitsOf hRunBits (bitsToNat x'')) else 0 := by
     unfold lowExt
     by_cases h : bitsToNat x'' < 64
     · have hb : ∀ b : Fin 20, hRunBits ≤ b.val → x'' b = false := fun b hb ↦ by
@@ -418,7 +419,7 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
           (by have := Nat.pow_le_pow_right (by norm_num : 0 < 2) hb; simpa [hRunBits] using this))
       rw [ite_eq_left hb, ite_eq_left h]
       congr 1; funext b
-      simp only [natBits]
+      simp only [Base.Ntt.bitsOf]
       exact (testBit_bitsToNat x'' (Fin.castLE (by simp [hRunBits]) b)).symm
     · have hb : ¬ ∀ b : Fin 20, hRunBits ≤ b.val → x'' b = false := fun hb ↦
         h (by simpa [hRunBits] using bitsToNat_lt_of_high (r := hRunBits) x'' hb)

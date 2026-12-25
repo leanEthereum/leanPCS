@@ -14,8 +14,6 @@ A claim's point is the data's point with coordinates inserted (`Fin.insertNth`, 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 open Finset
 
 namespace Membership.Claims
@@ -85,7 +83,7 @@ theorem cubeIdx_insertNth : ∀ {m : ℕ} (i : Fin (m + 1)) (x : Bool) (b : Fin 
 
 section Field
 
-variable {F : Type*} [Field F] [CharP F 2] {m : ℕ}
+variable {F : Type*} [Field F] {m : ℕ}
 
 /-- `mle` depends only on the table's values. -/
 theorem mle_congr {c d : (Fin m → Bool) → F} (h : ∀ b, c b = d b) (u : Fin m → F) : mle c u = mle d u := by

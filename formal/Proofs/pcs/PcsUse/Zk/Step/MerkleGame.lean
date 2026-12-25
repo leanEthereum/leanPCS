@@ -20,6 +20,7 @@ script (`Coupled.walk`) and runs the verifier's run on the same proof.
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -288,8 +289,8 @@ theorem Coupled.envQuery_tree (t : ESpec.Domain) (tree : Tree) :
       (I := fun c l ↦ TreesOK c l tree ∧ PendingRows tree l) (treesPending_mono tree)).mono
       (fun c s h ↦ ⟨h.1, h.2⟩) fun _ _ _ _ h ↦ ⟨h.1.1, h.1.2, h.2⟩
   intro σ c s ⟨hg, ht, hpr⟩
-  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runR_hash, runL_hash, bind_map_left, bind_map_left]
-  simp only [runR_program, runL_program]
+  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runS_hash, runL_hash, bind_map_left, bind_map_left]
+  simp only [runS_program, runL_program]
   by_cases hp : Pending [] s.2 data
   · exact relTriple_of_bad (badX_of_pending hp _ _ _)
   · have hsame : c (.inl (hKey data)) = s.1 (.inl (hKey data)) :=

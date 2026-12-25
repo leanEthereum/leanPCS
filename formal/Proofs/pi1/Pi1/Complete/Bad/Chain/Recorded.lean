@@ -92,62 +92,26 @@ theorem bridge_log {α : Type} (g : KeccakState → KeccakState) :
     subst hr
     exact ⟨[], rfl, fun x hx ↦ by simp [fwdLog] at hx⟩
   | .query (.coin n) k, E, r, hr, hg => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.coin n) k)) =
-        liftM (Common.RandomPermutationOracles.query (.inl n)) >>= fun u ↦ Rpm.toOracleComp (embed (k u)) := by
-      rw [PcsUse.Honest.toOracleComp_embed_query]; rfl
-    rw [e] at hr
-    simp only [simulateQ_bind, simulateQ_query,
-      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
-      Set.mem_iUnion] at hr
-    obtain ⟨s, hs, hr⟩ := hr
-    have hs2 : s.2 = E := by
-      simp only [Common.lazyRandomPermutationOracles] at hs
-      simp only [add_apply_inl, StateT.run_monadLift, monadLift_self, bind_pure_comp, MonadAttach.support_map,
-          support_liftM, OracleQuery.input_query, OracleQuery.cont_query, Set.range_id, Set.image_univ,
-          Set.mem_range] at hs
-      obtain ⟨u, rfl⟩ := hs
-      rfl
-    rw [hs2] at hr
-    obtain ⟨t, ht, hlog⟩ := bridge_log g (k s.1) E r hr hg
-    have hv : (⟨s.1.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = s.1 :=
-      Fin.ext (Nat.mod_eq_of_lt s.1.isLt)
-    refine ⟨s.1.val :: t, ?_, ?_⟩
-    · show ((fixedH g (.coin n) >>= fun r ↦ evalAt g (k r)).run (s.1.val :: t)).1 = r.1
-      simp only [fixedH, StateT.run_bind]
-      show ((evalAt g (k ⟨s.1.val % (n + 1), _⟩)).run t).1 = r.1
-      rw [hv]
-      exact ht
-    · intro x hx
-      have hx' : x ∈ fwdLog g (k ⟨s.1.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩) t := hx
-      rw [hv] at hx'
-      exact hlog x hx'
+    obtain ⟨u, hr⟩ := PcsUse.Honest.exists_coin_of_mem_support hr
+    obtain ⟨t, ht, hlog⟩ := bridge_log g (k u) E r hr hg
+    have hv : (⟨u.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = u :=
+      Fin.ext (Nat.mod_eq_of_lt u.isLt)
+    refine ⟨u.val :: t, by rw [PcsUse.Honest.evalAt_coin_run]; exact ht, fun x hx ↦ ?_⟩
+    have hx' : x ∈ fwdLog g (k ⟨u.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩) t := hx
+    rw [hv] at hx'
+    exact hlog x hx'
   | .query (.fwd x) k, E, r, hr, hg => by
-    have e : Rpm.toOracleComp (embed (Rpm.Free.query (PcsUse.Honest.FQuery.fwd x) k)) =
-        liftM (Common.RandomPermutationOracles.query (.inr (.forward x))) >>= fun u ↦
-          Rpm.toOracleComp (embed (k u)) := by
-      rw [PcsUse.Honest.toOracleComp_embed_query]; rfl
-    rw [e] at hr
-    simp only [simulateQ_bind, simulateQ_query,
-      OracleQuery.input_query, OracleQuery.cont_query, id_map, StateT.run_bind, support_bind,
-      Set.mem_iUnion] at hr
-    obtain ⟨s, hs, hr⟩ := hr
-    obtain ⟨-, hlook⟩ := LeanPcs.Complete.forward_step x E s hs
-    obtain ⟨hext2, -⟩ := PcsUse.Honest.bridge g (k s.1) s.2 r hr
-    have hx : Common.forwardLookup r.2 x = some s.1 := hext2 x s.1 hlook
-    have hgx : g x = s.1 := hg x s.1 hx
-    obtain ⟨t, ht, hlog⟩ := bridge_log g (k s.1) s.2 r hr hg
-    refine ⟨t, ?_, ?_⟩
-    · show ((fixedH g (.fwd x) >>= fun r ↦ evalAt g (k r)).run t).1 = r.1
-      simp only [fixedH, StateT.run_bind]
-      show ((evalAt g (k (g x))).run t).1 = r.1
-      rw [hgx]
-      exact ht
-    · intro z hz
-      have hz' : z ∈ x :: fwdLog g (k (g x)) t := hz
-      rw [hgx] at hz'
-      rcases List.mem_cons.mp hz' with rfl | hz'
-      · rw [hx, hgx]
-      · exact hlog z hz'
+    obtain ⟨y, E', -, hlook, hr⟩ := PcsUse.Honest.exists_fwd_of_mem_support hr
+    obtain ⟨hext2, -⟩ := PcsUse.Honest.bridge g (k y) E' r hr
+    have hx : Common.forwardLookup r.2 x = some y := hext2 x y hlook
+    have hgx : g x = y := hg x y hx
+    obtain ⟨t, ht, hlog⟩ := bridge_log g (k y) E' r hr hg
+    refine ⟨t, by rw [PcsUse.Honest.evalAt_fwd_run, hgx]; exact ht, fun z hz ↦ ?_⟩
+    have hz' : z ∈ x :: fwdLog g (k (g x)) t := hz
+    rw [hgx] at hz'
+    rcases List.mem_cons.mp hz' with rfl | hz'
+    · rw [hx, hgx]
+    · exact hlog z hz'
 
 /-! ## Edges -/
 

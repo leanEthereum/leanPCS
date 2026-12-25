@@ -39,9 +39,6 @@ def thC (c : ℕ → K) : K := c 0 + c 1 + c 2 + c 3 + c 4
 /-- The D slot: `D = c_s + c_(s+1)`, on its two cells `e`. -/
 def dSlot (e : ℕ → K) : K := e 0 + e 1
 
-/-- Χ roles 0–4 (without ι): `χ_x = c_x + c_(x+2) + c_(x+1)·c_(x+2)`. -/
-def chiRow (c : ℕ → K) (x : ℕ) : K := c x + c ((x + 2) % 5) + c ((x + 1) % 5) * c ((x + 2) % 5)
-
 /-! ### What the formulas evaluate to -/
 
 /-- Θ's `b` formula at lane `y` evaluates to `thB c y`. -/
@@ -57,18 +54,18 @@ theorem theta_c_eval (c : ℕ → K) :
     sem_linear, sem_empty, ofLane_one, thC]
   ring
 
-/-- The χ formula with the `ι` cell evaluates to `chiRow c 0 + c 7`. -/
+/-- The χ formula with the `ι` cell evaluates to `chiOut c 0 + c 7`. -/
 theorem chi_iota_eval (c : ℕ → K) :
     ((PolyBuilder.mk []).linear 0 1 |>.linear 2 1 |>.quadratic 1 2 1 |>.linear 7 1).build.eval c =
-      chiRow c 0 + c 7 := by
+      chiOut c 0 + c 7 := by
   rw [build_eval, sem_linear, sem_quadratic _ _ _ _ _ (by decide), sem_linear, sem_linear, sem_empty, ofLane_one,
-    chiRow]
+    chiOut]
   ring
 
-/-- `chi8 x` evaluates to `chiRow c x`. -/
-theorem chi8_eval (x : ℕ) (c : ℕ → K) : (chi8 x).build.eval c = chiRow c x := by
+/-- `chi8 x` evaluates to `chiOut c x`. -/
+theorem chi8_eval (x : ℕ) (c : ℕ → K) : (chi8 x).build.eval c = chiOut c x := by
   have h2 : max ((x + 1) % 5) ((x + 2) % 5) ≠ linearKey := by unfold linearKey; omega
-  rw [build_eval, chi8, sem_quadratic _ _ _ _ _ h2, sem_linear, sem_linear, sem_empty, ofLane_one, chiRow]
+  rw [build_eval, chi8, sem_quadratic _ _ _ _ _ h2, sem_linear, sem_linear, sem_empty, ofLane_one, chiOut]
   ring
 
 /-- The D unit's formula evaluates to `c s + c (s + 1)`. -/
@@ -99,7 +96,7 @@ structure D8Rel (L : ℕ) (A : ℕ → ℕ → ℕ → K) (T X S : ℕ → ℕ �
   iota7 : ∀ j < 24, ∀ y < 5, (j < 23 ∨ y < L) → ∀ z < 64, X j y z 7 = if y = 0 then rcBit j z else 0
   /-- Χ roles 0–4 push the next state; role 0 also adds cell 7 (ι). -/
   chi : ∀ j < 24, ∀ y < 5, (j < 23 ∨ y < L) → ∀ x < 5, ∀ z < 64,
-    A (j + 1) (x + 5 * y) z = chiRow (X j y z) x + (if x = 0 then X j y z 7 else 0)
+    A (j + 1) (x + 5 * y) z = chiOut (X j y z) x + (if x = 0 then X j y z 7 else 0)
 
 /-- `thC` of a Θ row holding the state's column is `colSum`. -/
 theorem thC_pull {A : ℕ → ℕ → K} {c : ℕ → K} {x z : ℕ} (h : ∀ y < 5, c y = A (x + 5 * y) z) :
@@ -136,7 +133,7 @@ theorem d8_toRound {L : ℕ} {A : ℕ → ℕ → ℕ → K} {T X S : ℕ → �
         · rw [ite_eq_left h0, ite_eq_left ⟨h0, h1⟩, hio, ite_eq_left h1]
         · rw [ite_eq_left h0, ite_eq_right (fun hh ↦ h1 hh.2), hio, ite_eq_right h1]
       · simp [h0]
-    simp only [chiRow, chiOut]
+    simp only [chiOut]
     rw [hi, hX x hx, hX ((x + 2) % 5) (Nat.mod_lt _ (by decide)), hX ((x + 1) % 5) (Nat.mod_lt _ (by decide))]
 
 /-- **D8t's Keccak-f is Keccak-f[1600]** (soundness): on the bits of a state of lanes, a satisfied instance's outputs

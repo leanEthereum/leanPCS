@@ -193,47 +193,9 @@ theorem prEvent_simRun_rate_le (Bad : RateBadSet) {b N : ℕ}
     ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s → s.1.2.length + Q ≤ N →
       Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
         StepRateBad Bad (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤
-        Q * ((b : ℝ≥0∞) / 2 ^ 1088) := by
-  induction A using OracleComp.inductionOn with
-  | pure a =>
-    intro Q _ s _ _
-    refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun w hw ⟨t, ht, h, _⟩ ↦ ?_)
-      zero_le
-    simp only [simRun, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact absurd h (by simp; omega)
-  | query_bind q k ih =>
-    intro Q hA s hs hN
-    rw [isTotalQueryBound_query_bind_iff] at hA
-    obtain ⟨hQ, hk⟩ := hA
-    rw [PcsUse.simRun_query_bind]
-    refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ StepRateBad Bad s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
-        ((b : ℝ≥0∞) / 2 ^ 1088)) fun v hv hnot ↦ ?_).trans ?_
-    · have hs' := PcsUse.simInv_step hs _ hv
-      refine (prEvent_mono_of_support _ _ _ fun w hw ⟨t, ht, h, hbad⟩ ↦ ?_).trans
-        (ih _ (Q - 1) (hk _) _ hs' (by simp; omega))
-      obtain ⟨L, hL⟩ := PcsUse.log_prefix_simRun _ _ w hw
-      rcases Nat.lt_or_ge t (s.1.2.length + 1) with hlt | hge
-      · exfalso
-        have ht' : t = s.1.2.length := by omega
-        subst ht'
-        refine hnot ?_
-        have hw' : w.2.1.2 = s.1.2 ++ (mapQ pcsKit.state q, v.1.1) :: L := by
-          rw [← hL]
-          simp
-        simp only [hw', List.take_left', List.getElem_append_right (le_refl _), Nat.sub_self,
-          List.getElem_cons_zero] at hbad
-        rwa [← hs.1] at hbad
-      · exact ⟨t, by simpa using hge, h, hbad⟩
-    · have hlen : (simRateEvals s.1.1).length < N := by
-        rw [length_simRateEvals]
-        have := hs.2.2.2
-        omega
-      have h1 := prEvent_stepRateBad_le Bad (mapQ pcsKit.state q) s.1.1 (fun m ↦ hb _ m hlen) s.2 hs.2.1
-      calc _ ≤ (b : ℝ≥0∞) / 2 ^ 1088 + ((Q - 1 : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 1088) :=
-            add_le_add h1 le_rfl
-        _ = _ := PcsUse.add_mul_pred_eq hQ _
+        Q * ((b : ℝ≥0∞) / 2 ^ 1088) :=
+  PcsUse.prEvent_simRun_step_le (StepRateBad Bad) (fun q s hs hlen ↦ prEvent_stepRateBad_le Bad q s.1.1
+    (fun m ↦ hb _ m (by rw [length_simRateEvals]; have := hs.2.2.2; omega)) s.2 hs.2.1) A
 
 /-- The simulator's log read on lanes, its rate answers replayed. -/
 theorem rateAnswersOf_map_entryOf (L : SimLog) :

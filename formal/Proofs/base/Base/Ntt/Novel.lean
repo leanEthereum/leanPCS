@@ -20,12 +20,10 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 `natDegree_nov_lt`, `coeff_nov_top`, `mul_nov` (the product by `w_s`, `mulCoeff`; `mulX_getD`: the statement's `mulX`),
 `tablePoly_cube`. Then the transform as a novel-basis polynomial: `nov_eval_K`, `values_getD_nov_K` (and `_E`):
 `values m o c` holds `nov 0 m c` at the points `o + B(p)`, and `coefficients m o v` interpolates `v` there
-(`nov_coefficients_K`, `_E`).
+(`nov_coefficients_K`, `_E`). An array's novel-basis polynomial over `E`, its entries in `E` or `K`: `novE`, `novK`.
 -/
 
 @[expose] public section
-
-set_option linter.unusedSectionVars false
 
 namespace Base.Novel
 
@@ -79,7 +77,7 @@ theorem lowBit_pos {j : ℕ} (h : 0 < j) : 0 < lowBit j := by
   omega
 
 section Poly
-variable {F : Type} [Field F] [CharP F 2]
+variable {F : Type} [Field F]
 /-- The basis element `X_j` at level `s` over `k` digits: `Π_{bit i of j, i < k} w_{s+i}`. -/
 noncomputable def basisAt (s k j : ℕ) : F[X] := ∏ i ∈ range k, if j.testBit i then digitPoly (s + i) else 1
 
@@ -145,7 +143,7 @@ theorem nov_succ (s k : ℕ) (f : ℕ → F) :
   · exact Finset.sum_congr rfl fun j _ => by rw [basisAt_odd]; ring
 
 /-- `w_s² = w_{s+1} + w_s` in characteristic two. -/
-theorem digit_sq (s : ℕ) : digitPoly (F := F) s * digitPoly s = digitPoly (s + 1) + digitPoly s := by
+theorem digit_sq [CharP F 2] (s : ℕ) : digitPoly (F := F) s * digitPoly s = digitPoly (s + 1) + digitPoly s := by
   have e : (digitPoly (s + 1) : F[X]) = digitPoly s ^ 2 + digitPoly s := by simp [digitPoly]
   rw [e, pow_two, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
@@ -169,7 +167,7 @@ theorem mulCoeff_even {R : Type*} [Add R] [Zero R] (f : ℕ → R) (y : ℕ) :
       show 2 * y + 2 * lowBit y - 1 = 2 * (y + lowBit y - 1) + 1 by omega]
 
 /-- **The product by `w_s` in the novel basis.** -/
-theorem mul_nov : ∀ (k s : ℕ) (f : ℕ → F),
+theorem mul_nov [CharP F 2] : ∀ (k s : ℕ) (f : ℕ → F),
     digitPoly s * nov s k f = nov s k (mulCoeff f) + C (f (2 ^ k - 1)) * digitPoly (s + k)
   | 0, s, f => by simp [nov_zero, mulCoeff, mul_comm]
   | k + 1, s, f => by
@@ -327,6 +325,24 @@ theorem map_nov (k : ℕ) (f : ℕ → K) :
   split_ifs
   · exact Base.Ntt.map_digitPoly _
   · exact Polynomial.map_one _
+
+/-- **The novel-basis polynomial** of `2^m` coefficients in `E`. -/
+noncomputable def novE (m : ℕ) (a : Array E) : E[X] := nov 0 m fun j ↦ a.getD j 0
+
+/-- **The novel-basis polynomial** of `2^m` coefficients in `K`, over `E`. -/
+noncomputable def novK (m : ℕ) (a : Array K) : E[X] := nov 0 m fun j ↦ ofK (a.getD j 0)
+
+/-- `novE m a` has degree below `2^m`. -/
+theorem natDegree_novE (m : ℕ) (a : Array E) : (novE m a).natDegree < 2 ^ m := natDegree_nov_lt m _
+
+/-- `novK m a` has degree below `2^m`. -/
+theorem natDegree_novK (m : ℕ) (a : Array K) : (novK m a).natDegree < 2 ^ m := natDegree_nov_lt m _
+
+/-- `novK m a` at a point of `K` is the novel-basis polynomial over `K` there. -/
+theorem novK_eval_ofK (m : ℕ) (a : Array K) (x : K) :
+    (novK m a).eval (ofK x) = ofK ((nov 0 m fun j ↦ a.getD j 0).eval x) := by
+  unfold novK
+  rw [show (fun j ↦ ofK (a.getD j 0)) = fun j ↦ algebraMap K E (a.getD j 0) from rfl, ← map_nov, map_eval_ofK]
 
 /-- `nov 0 m f` at a point of `K`. -/
 theorem nov_eval_K (m : ℕ) (f : ℕ → K) (x : K) :

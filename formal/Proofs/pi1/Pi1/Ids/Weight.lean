@@ -182,7 +182,7 @@ end Caches
 
 /-! ## The columns' sums -/
 
-/-- A column's variables (its first limb's). -/
+/-- A column's variables in a layout: its first limb's (`weightPart`'s). -/
 def lv (L : StackLayout) (col : Column) : ℕ := ((L.limbs col).head?.map (·.2.1)).getD 0
 
 /-- A limb's selector, times its basis element. -/

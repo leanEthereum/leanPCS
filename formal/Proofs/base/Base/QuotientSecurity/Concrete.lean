@@ -88,25 +88,8 @@ theorem exists_digitsEval : ∀ (m : ℕ) (g : Fin m → (Fin m → Bool) → F)
       simp only [Finset.univ_eq_empty, Finset.prod_empty, mul_one, Fintype.sum_unique]
       exact congrArg f (Subsingleton.elim _ _)⟩
   | m + 1, g, hg, f => by
-    have hrest : ∀ (x0 : Bool) (xs : Fin m → Bool) (k : Fin m),
-        g k.succ (Fin.cons x0 xs) = g k.succ (Fin.cons false xs) := by
-      intro x0 xs k
-      refine hg k.succ _ _ fun j hj => ?_
-      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp
-        (lt_of_le_of_lt (Fin.zero_le _) hj))
-      simp
-    have hzero : ∀ (x0 : Bool) (xs : Fin m → Bool),
-        g 0 (Fin.cons x0 xs) = g 0 (Fin.cons false xs) := by
-      intro x0 xs
-      refine hg 0 _ _ fun j hj => ?_
-      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp hj)
-      simp
-    have htri : ∀ (k : Fin m) (x x' : Fin m → Bool), (∀ j, k < j → x j = x' j) →
-        g k.succ (Fin.cons false x) = g k.succ (Fin.cons false x') := fun k x x' h =>
-      hg k.succ _ _ fun j hj => by
-        obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp
-          (lt_of_le_of_lt (Fin.zero_le _) hj))
-        simpa using h j' (Fin.succ_lt_succ_iff.mp hj)
+    have hc := triangular_cons hg
+    have htri := triangular_succ hg
     obtain ⟨c1, h1⟩ := exists_digitsEval m (fun k xs => g k.succ (Fin.cons false xs)) htri
       (fun xs => f (Fin.cons true xs) + f (Fin.cons false xs))
     obtain ⟨c0, h0⟩ := exists_digitsEval m (fun k xs => g k.succ (Fin.cons false xs)) htri
@@ -119,8 +102,7 @@ theorem exists_digitsEval : ∀ (m : ℕ) (g : Fin m → (Fin m → Bool) → F)
     unfold digitsEval at e0 e1 ⊢
     rw [← Equiv.sum_comp (Fin.consEquiv fun _ : Fin (m + 1) => Bool), Fintype.sum_prod_type]
     simp only [Fin.consEquiv, Equiv.coe_fn_mk, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ,
-      Fintype.sum_bool, Fin.tail_cons, ite_true, Bool.false_eq_true, ite_false, one_mul, hrest x0,
-      hzero x0]
+      Fintype.sum_bool, Fin.tail_cons, ite_true, Bool.false_eq_true, ite_false, one_mul, hc x0]
     have hfac : ∀ d : F, ∑ bs : Fin m → Bool, c1 bs * (d * ∏ k : Fin m,
         (if bs k then (if xs k then 1 else 0) + g k.succ (Fin.cons false xs) else 1))
           = d * (f (Fin.cons true xs) + f (Fin.cons false xs)) := by

@@ -28,6 +28,7 @@ fails; it depends on the points `t` alone (not on `s`, `α` or the witness). Wit
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).
 set_option linter.unusedSectionVars false
 
 namespace Membership.Zk.Compose
@@ -36,7 +37,7 @@ open Polynomial LeanVM.Parameters
 
 section Vanish
 
-variable {F : Type*} [Field F] [Fintype F]
+variable {F : Type*} [Field F]
 
 /-- **A polynomial of degree `< n` zero at `n` distinct points is zero**, by its coefficients. -/
 theorem coeffs_eq_zero {n : ℕ} (cf : Fin n → F) {ι : Type*} [Fintype ι] (f : ι → F)

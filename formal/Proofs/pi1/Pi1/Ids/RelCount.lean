@@ -148,7 +148,7 @@ theorem relCount (D : Dep) : ∀ s ch fd t vals, (relsAt D s ch fd t vals).lengt
   dsimp only
   rw [Array.length_toList, Array.size_push, heapRelationsE_size]
   have := mainRelsE_size D.shape (publicWords s.1) (squaresE (ch.getD 0 0) 4)
-    (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (wOf D.shape t) vals
+    (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList (ch.getD 1 0) (ch.getD 2 0) t (digitsAt D.shape t) vals
   omega
 
 end Pi1.Ids

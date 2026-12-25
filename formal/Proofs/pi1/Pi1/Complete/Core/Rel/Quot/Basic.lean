@@ -79,6 +79,7 @@ section Nov
 
 variable {F : Type} [Field F] [CharP F 2]
 
+omit [CharP F 2] in
 /-- **A zero novel polynomial has zero coefficients.** -/
 theorem nov_eq_zero : ∀ (k : ℕ) (f : ℕ → F), nov 0 k f = 0 → ∀ j < 2 ^ k, f j = 0
   | 0, f, h, j, hj => by
