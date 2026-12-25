@@ -207,10 +207,9 @@ theorem wire_K (ins : List Bool) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
   unfold wBit
   refine readK_bit ins le_rfl ?_
   rw [pw_getD J j hJ hj]
-  have h := wire_cases _ (wire_index_lt J j hj)
   split
-  · exact h _ (List.mem_cons_self ..)
-  · exact h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  · exact wire_cases _ (by omega) _ (List.mem_cons_self ..)
+  · exact wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
 
 /-- **The packing rows compute Horner's rule** on the word's bits, from bit `63` down. -/
 theorem horner (ins : List Bool) (J : ℕ) (hJ : J < 8) :
@@ -286,9 +285,9 @@ theorem sat_bits (ins : List Bool) :
 
 /-- The wires of `y` and the root hold the bits of the secret the input rows spell, for bits satisfying the built
 rows. -/
-theorem wires_gen (v : ℕ → Bool) (hv : ChiCircuit.Sat v (bTr qr.2)) (k : ℕ) (hk : k < 256) :
-    ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) =
-        PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).y k ∧
+theorem wires_gen (v : ℕ → Bool) (hv : ChiCircuit.Sat v (bTr qr.2)) (k : ℕ) (hk : k < 320) :
+    (k < 192 → ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) =
+        PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).y k) ∧
       ChiCircuit.read v (srcTr (qr.1.2.getD k .zero)) =
         PcsCircuit.bitOf (PcsCircuit.secretOfBits fun k => v (qr.2.inputs.getD k 0)).root k :=
   builder_facts.2.2.2.2 _ (secretOfBits_wellFormed _) v hv (secretInputs_ofBits v qr.2.inputs) k hk
@@ -297,19 +296,26 @@ theorem wires_gen (v : ℕ → Bool) (hv : ChiCircuit.Sat v (bTr qr.2)) (k : ℕ
 def secretOf (ins : List Bool) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => ((membership 22).outputs ins).getD (qr.2.inputs.getD k 0) false
 
-/-- **A wire of the public words holds the bit of the secret's `y` or root.** -/
+/-- A secret's `y` has `24` bytes. -/
+theorem secret_y_length (sec : PcsCircuit.Secret) : sec.y.length = 24 := by
+  simp [PcsCircuit.Secret.y, Spec.Membership.yOf, PcsCircuit.h40_length]
+
+/-- **A wire of the public words holds the bit of the secret's message `y ‖ root`.** -/
 theorem wire_bit (ins : List Bool) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    wBit ins J j = PcsCircuit.bitOf (if J < 4 then (secretOf ins).y else (secretOf ins).root)
-      (8 * (8 * (J % 4) + 7 - j / 8) + j % 8) := by
-  have hw := wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _ (wire_index_lt J j hj)
+    wBit ins J j = PcsCircuit.bitOf ((secretOf ins).y ++ (secretOf ins).root)
+      (8 * (8 * J + 7 - j / 8) + j % 8) := by
   unfold wBit
-  rw [pw_getD J j hJ hj, ← read_srcTr]
+  rw [pw_getD J j hJ hj, ← read_srcTr, PcsCircuit.bitOf_append, secret_y_length]
   split
-  · exact hw.1
-  · exact hw.2
+  · rename_i hq
+    exact (wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _ (by omega)).1 hq
+  · rename_i hq
+    rw [show 8 * (8 * J + 7 - j / 8) + j % 8 - 8 * 24 = 8 * (8 * J + 7 - j / 8) + j % 8 - 192 by omega]
+    exact (wires_gen (fun r => ((membership 22).outputs ins).getD r false) (sat_bits ins) _
+      (wire_index_lt J j hJ hj)).2
 
 /-- **An input row holds its input bit.** -/
-theorem input_bit (ins : List Bool) (hl : ins.length = 8480) (k : ℕ) (hk : k < 8480) :
+theorem input_bit (ins : List Bool) (hl : ins.length = 10528) (k : ℕ) (hk : k < 10528) :
     ((membership 22).outputs ins).getD (qr.2.inputs.getD k 0) false = ins.getD k false := by
   have hm : qr.2.inputs.getD k 0 ∈ qr.2.inputs := by
     simp [Array.getD_eq_getD_getElem?, inputs_size, hk]
@@ -341,20 +347,23 @@ theorem honest_word {st : Statement} {w : Witness} (h : Relation st w) (J : ℕ)
   have hsec := secretOf_eq h
   have hy : st.y = (secretOf (membershipInputs w)).y := by rw [hsec, secret_y h]
   have hr : st.root = (secretOf (membershipInputs w)).root := by rw [hsec, secret_root h]
-  have hyl : st.y.length = 32 := by rw [hy]; exact PcsCircuit.H_length _
-  have hrl : st.root.length = 32 := by rw [hr]; exact ChiCircuit.path_length _ _ (PcsCircuit.H_length _) _
-  have hlen : (((if J < 4 then st.y else st.root).drop (8 * (J % 4))).take 8).length = 8 := by
-    have : (if J < 4 then st.y else st.root).length = 32 := by split <;> assumption
-    simp only [List.length_take, List.length_drop, this]
+  have hm : st.msg = (secretOf (membershipInputs w)).y ++ (secretOf (membershipInputs w)).root := by
+    rw [Statement.msg, hy, hr]
+  have hml : st.msg.length = 64 := by
+    have hrl : (secretOf (membershipInputs w)).root.length = 40 :=
+      ChiCircuit.path_length _ _ (PcsCircuit.h40_length _ _) _
+    rw [hm, List.length_append, secret_y_length, hrl]
+  have hlen : ((st.msg.drop (8 * J)).take 8).length = 8 := by
+    simp only [List.length_take, List.length_drop, hml]
     omega
   refine congrArg K.ofBits ?_
   apply Nat.eq_of_testBit_eq
   intro t
   by_cases ht : t < 64
-  · rw [PcsCircuit.bitsToNat_testBit, beNat_testBit _ hlen t ht, take_drop_getD _ (8 * (J % 4)) (7 - t / 8) (by omega),
-      mapRange_getD _ _ _ _ ht, wire_bit _ J t hJ ht, ← hy, ← hr,
-      ← bitOf_eq _ (8 * (J % 4) + (7 - t / 8)) (t % 8) (Nat.mod_lt _ (by norm_num)),
-      show 8 * (8 * (J % 4) + 7 - t / 8) + t % 8 = 8 * (8 * (J % 4) + (7 - t / 8)) + t % 8 by omega]
+  · rw [PcsCircuit.bitsToNat_testBit, beNat_testBit _ hlen t ht, take_drop_getD _ (8 * J) (7 - t / 8) (by omega),
+      mapRange_getD _ _ _ _ ht, wire_bit _ J t hJ ht, ← hm,
+      ← bitOf_eq _ (8 * J + (7 - t / 8)) (t % 8) (Nat.mod_lt _ (by norm_num)),
+      show 8 * (8 * J + 7 - t / 8) + t % 8 = 8 * (8 * J + (7 - t / 8)) + t % 8 by omega]
   · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le (bitsToNat_lt64 _) (Nat.pow_le_pow_right (by norm_num) (by omega))),
       Nat.testBit_lt_two_pow (lt_of_lt_of_le (beNat_lt (le_of_eq hlen))
         (Nat.pow_le_pow_right (by norm_num) (by omega)))]

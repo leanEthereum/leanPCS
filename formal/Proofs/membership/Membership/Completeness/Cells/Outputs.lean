@@ -171,7 +171,7 @@ theorem bits_facts (ins : List Bool) :
   exact (size_foldl_set _ _ _).trans hsz
 
 /-- **The inputs set**: input row `k` holds input bit `k`. -/
-theorem inputsSet_input (ins : List Bool) (hl : ins.length = 8480) (k : ℕ) (hk : k < 8480) :
+theorem inputsSet_input (ins : List Bool) (hl : ins.length = 10528) (k : ℕ) (hk : k < 10528) :
     (inputsSet (membership 22) ins).getD (qr.2.inputs.getD k 0) false = ins.getD k false := by
   have hsz := inputs_size
   have hk' : k < (qr.2.inputs.toList.zip ins).length := by simp [hsz, hl, hk]
