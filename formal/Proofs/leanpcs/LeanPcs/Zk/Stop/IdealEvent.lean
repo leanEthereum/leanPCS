@@ -335,18 +335,6 @@ conjugate clauses of `Bad` (`15 / 2^192` and `18 / 2^192`); and its third clause
 two attempts, at the opened positions and at none (`4 · 9 / 2^192`). -/
 noncomputable def goodError : ℝ := 69 / 2 ^ 192 + 1024 / 2 ^ 256
 
-/-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
-theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
-    (∃ x ∈ c.alphas, inK x = true) ↔ ∃ x ∈ coins.alphas, inK x = true := by
-  unfold StopView at hv
-  split at hv
-  · rw [hv]
-  · next j hsome =>
-    obtain ⟨hj, hjK, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hsome
-    have hcj : c.alphas[j]? = some coins.alphas[j] := by
-      rw [getElem?_eq_of_take_eq hv.2.1 (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
-    exact ⟨fun _ ↦ ⟨_, List.getElem_mem hj, hjK⟩, fun _ ↦ ⟨_, List.mem_of_getElem? hcj, hjK⟩⟩
-
 /-- **Every view of challenges is completed by good ones**, if the challenges are not `Bad`, at
 their positions and at none: at a point that hides the data and an out-of-domain point of `n + 2`
 coordinates, none in `K`, for six fold challenges and at most `2^lowBits - 2` positions. -/

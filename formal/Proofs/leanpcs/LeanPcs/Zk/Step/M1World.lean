@@ -27,17 +27,6 @@ open scoped ENNReal
 /-- The state of the logged random oracles: the cache and the log. -/
 abbrev QState : Type := RomCache × List LazyEvent
 
-/-- A mapped computation plants what the computation plants. -/
-theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List Bytes → Prop}
-    (hx : M2.Plants x R) (f : α → β) : M2.Plants (f <$> x) fun b w ↦ ∃ a, f a = b ∧ R a w := by
-  intro σ s z hz
-  rw [map_eq_bind_pure_comp, M2.run_bind, mem_support_bind_iff] at hz
-  obtain ⟨y, hy, hz⟩ := hz
-  rw [Function.comp_apply, M2.run_pure, support_pure, Set.mem_singleton_iff] at hz
-  subst hz
-  obtain ⟨w, hw, hR⟩ := hx σ s y hy
-  exact ⟨w, hw, y.1.1, rfl, hR⟩
-
 /-! ## The run on `quietBase` -/
 
 /-- The first state of the run: the simulator's, no answer and no event. -/
