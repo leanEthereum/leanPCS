@@ -6,16 +6,13 @@ public import LeanPcs.Zk.Step.RefuseBound
 /-!
 # The run against the ideal opening: the distinguisher's choice
 
-`choice_step_proved`: after the choice of a distinguisher of at most `Q` calls, an event that is
-bounded whenever the choice leaves states of bounded size with the invariant of the simulator
-(`SimInv`) is bounded, with the error of the calls of the choice.
+What the step of the distinguisher's choice (`choice_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealChoice`)
+reads that is not of the layout.
 
 * `simInv_init`, `sized3_init`: the first states have the invariant and size `0`.
 * `choiceErr`: the error of `B` calls of a distinguisher of at most `Q` calls; `choiceErr_step`:
   the error of a call and of the calls after it.
 * `choice_query`: one call of the choice, then the rest of it.
-* `choice_run_le`: by induction on the distinguisher, with the budget left and the size of the
-  states.
 -/
 
 @[expose] public section
@@ -107,82 +104,6 @@ theorem choice_query {γ : Type} (G : (γ × RomSim) × RomCache → ProbComp Pr
   refine h'.trans ((add_le_add hq le_rfl).trans ?_)
   rw [add_left_comm]
   exact add_le_add le_rfl (choiceErr_step hNB hB)
-
-/-! ## The choice -/
-
-/-- **The choice from any states**, by induction on the distinguisher. From states of size `N`
-with the invariant of the simulator, for a distinguisher whose calls cost at most `B`,
-`N + B ≤ Q`, and leave a budget within which the point is chosen: an event that has probability
-at most `β` and `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant
-and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`, has after the choice probability at
-most `β` and the error of `B` calls. -/
-theorem choice_run_le {Q : Nat} (K : ZeroKnowledgeChoice × (RomSim × RomCache) → ProbComp Prop)
-    (β : ℝ≥0∞)
-    (h : ∀ (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
-      Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
-      (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
-        Q₂) →
-      Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192))
-    (next : ZeroKnowledgeChoice → Nat → Prop)
-    (hnext : ∀ choice rest, next choice rest → ∀ commitment,
-      Common.QueryCostAtMost (lazyOps.lift (choice.choosePoint commitment)) callCost rest)
-    (D : Rpm.Comp ZeroKnowledgeChoice) (B N : Nat) (s : RomSim) (c : RomCache)
-    (hNB : N + B ≤ Q) (hs : Sized3 N s c) (hinv : SimInv s c)
-    (hD : D.QueryCostWithin Rpm.permutationCallCost B next) :
-    Pr{let b ← runS (lazyOps.lift D) s c >>= fun r ↦ K (r.1.1, (r.1.2, r.2))}[b] ≤
-      β + ENNReal.ofReal (choiceErr Q B) := by
-  induction D generalizing B N s c with
-  | pure choice =>
-    have e : runS (lazyOps.lift (Rpm.Free.pure choice)) s c = pure ((choice, s), c) :=
-      runS_pure choice s c
-    rw [e, pure_bind]
-    refine (h (choice, (s, c)) N B hNB hs hinv (hnext choice B hD)).trans
-      (add_le_add le_rfl (ENNReal.ofReal_le_ofReal ?_))
-    unfold choiceErr
-    exact le_add_of_nonneg_right (by positivity)
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hD
-    rcases q with n | x | y
-    · exact choice_query _ (.inl (.inl n)) (fun r ↦ lazyOps.lift (k r)) hNB hq hs hinv
-        fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
-    · exact choice_query _ (.inl (.inr (.inr (.forward x)))) (fun r ↦ lazyOps.lift (k r)) hNB hq
-        hs hinv fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
-    · exact choice_query _ (.inl (.inr (.inr (.inverse y)))) (fun r ↦ lazyOps.lift (k r)) hNB hq
-        hs hinv fun u s' c' hs' hinv' ↦ ih u _ _ s' c' (by
-          have := hq
-          simp only [callCost, Rpm.permutationCallCost] at this ⊢
-          omega) hs' hinv' (hk u)
-
-/-- **The distinguisher's choice.** Let an event after the choice have probability at most `β`
-plus `Q₂ / 2^192` whenever the choice leaves states of size `Q₁` with the invariant of the
-simulator and chooses its point in at most `Q₂` calls, `Q₁ + Q₂ ≤ Q`. Then after the choice of a
-distinguisher of at most `Q` calls the event has probability at most `β`, `Q / 2^192` and the
-coincidences of capacities: a call of the choice is paid once, by the invariant if the choice
-makes it and by the event if it is left for the point. -/
-theorem choice_step_proved {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    (K : ZeroKnowledgeChoice × (RomSim × RomCache) → ProbComp Prop) (β : ℝ≥0∞)
-    (h : ∀ (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (Q₁ Q₂ : Nat), Q₁ + Q₂ ≤ Q →
-      Sized3 Q₁ c.2.1 c.2.2 → SimInv c.2.1 c.2.2 →
-      (∀ commitment, Common.QueryCostAtMost (lazyOps.lift (c.1.choosePoint commitment)) callCost
-        Q₂) →
-      Pr{let b ← K c}[b] ≤ β + ENNReal.ofReal ((Q₂ : ℝ) / 2 ^ 192)) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        K}[b] ≤
-      β + ENNReal.ofReal ((Q : ℝ) / 2 ^ 192 + (Q : ℝ) * (2 * Q + 3) / 2 ^ 512) := by
-  have hrun := choice_run_le K β h _ (fun choice rest hc commitment ↦ by
-    have hl := lift_bind_cost (choice.choosePoint commitment) rest 0 _ (hc commitment) pure
-      fun a r _ ↦ Common.isWeightBound_pure _ _ _
-    rwa [bind_pure, Nat.add_zero] at hl) distinguisher Q 0 _ _ (by omega) sized3_init
-    simInv_init hD
-  rw [choiceRun, inRom_run, bind_map_left]
-  exact hrun
 
 end LeanPcs.Zk
 

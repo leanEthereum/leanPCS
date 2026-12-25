@@ -4,7 +4,7 @@ module
 public import Membership.Zk.Compose.End.Sim
 public import Membership.Zk.W.Deployed
 public import Membership.Zk.T.Req
-public import PcsUse.Zk.Step.EnvNatural
+public import LeanPcs.Zk.Masked.Step.EnvNatural
 
 /-!
 # Membership's zero-knowledge hybrids
@@ -44,7 +44,6 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (chain)
 open LeanPcs.WhirProver (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)

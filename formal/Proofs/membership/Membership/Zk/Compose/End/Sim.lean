@@ -1,7 +1,7 @@
 -- New here: membership's simulator, a witness-free prover of the Merkle-lazy game run on the random oracles' state.
 module
 
-public import PcsUse.Zk.Simulator
+public import LeanPcs.Zk.Masked.Simulator
 public import Security.Membership
 
 /-!

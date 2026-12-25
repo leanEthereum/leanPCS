@@ -19,10 +19,9 @@ opening that ends at that challenge, on both sides of the Fiat-Shamir run:
 For `verifyWhir` and `proveWhir` the pair is `skip = 1` (the batching challenge) and
 `n = Whir.initialFold`. Neither reads past an opening, which comes after the seven samples.
 
-The generic facts (`Stop/Defs.lean` has `stopInK_zero`): the stopped program keeps what the steps
-of the proof ask of a program, its moves (`moves_stopInK`), and a script that follows it until it
-ends (`weakFollows_stopInK`, `weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in
-`Calls.lean`, and the challenges its values report (`tracks_stopInK`) in `Step/LazyWalk.lean`.
+The definitions are `Stop/Defs.lean`'s. Here: a program that starts with a sample or returns still does when stopped
+(`startsSample_stopInK`), the stopped program keeps its moves (`moves_stopInK`), and the stopped script follows
+it until it ends (`weakFollows_fail`, `weakFollows_stopScript`). Its budget (`pCost_stopInK`) is in `Calls.lean`.
 -/
 
 @[expose] public section

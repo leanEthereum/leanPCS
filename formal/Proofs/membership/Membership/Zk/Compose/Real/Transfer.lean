@@ -1,5 +1,5 @@
 -- New here: leanPCS's transfer of its tree hash for any game of the transfer's oracles (after leanPCS's
--- `real_close_rom`, `PcsUse/Zk/Stop/Real.lean`).
+-- `real_close_rom`, `Proofs/leanpcs/LeanPcs/Zk/Masked/Stop/Real.lean`).
 module
 
 public import Membership.Zk.Compose.Real.Honest

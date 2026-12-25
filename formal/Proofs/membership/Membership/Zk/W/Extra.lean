@@ -1,9 +1,9 @@
 module
 
 public import Membership.Zk.W.Conds
-public import PcsUse.Zk.Instance
+public import PcsUse.Zk.Layouts
 public import Membership.Zk.W.Basic
-public import PcsUse.Zk.AlgInterface
+public import LeanPcs.Zk.Masked.AlgInterface
 import LeanPcs.Field
 import LeanPcs.Zk.FirstMessage
 import LeanPcs.Zk.Alg.Bad

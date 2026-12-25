@@ -147,7 +147,7 @@ Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is
 |---|---|---|---|
 | Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s |
 | Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s |
-| Mid-range phone (Galaxy A56, 2025) | 16.8 s | 21.2 s | 14.1 s |
+| Mid-range phone (Pixel 8a, 2024) | 13.0 s | 17.3 s | 12.6 s |
 | Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s |
 
 ### Why one verifier with a PIOP contract

@@ -23,9 +23,8 @@ through the stop.
   (`idealOpening_laneZero_le`, from `idealOpening_point_queries_le`). None of them reads whether
   a fold challenge is in `K`.
 * **The bound.** `idealOpening_not_goodStop_le`: no good challenges complete a view of the
-  challenges, with probability at most `goodError`, which has no term for a fold challenge in `K`;
-  `idealOpening_view_foldInK_le`: a view has a fold challenge in `K` with probability at most
-  `foldError`.
+  challenges, with probability at most `goodError`, which has no term for a fold challenge in `K`.
+  That a view has a fold challenge in `K` (`idealOpening_view_foldInK_le`) is `LeanPcs.Zk.Masked.RefusalRare`'s.
 -/
 
 @[expose] public section
@@ -335,18 +334,6 @@ conjugate clauses of `Bad` (`15 / 2^192` and `18 / 2^192`); and its third clause
 two attempts, at the opened positions and at none (`4 · 9 / 2^192`). -/
 noncomputable def goodError : ℝ := 69 / 2 ^ 192 + 1024 / 2 ^ 256
 
-/-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
-theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
-    (∃ x ∈ c.alphas, inK x = true) ↔ ∃ x ∈ coins.alphas, inK x = true := by
-  unfold StopView at hv
-  split at hv
-  · rw [hv]
-  · next j hsome =>
-    obtain ⟨hj, hjK, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hsome
-    have hcj : c.alphas[j]? = some coins.alphas[j] := by
-      rw [getElem?_eq_of_take_eq hv.2.1 (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
-    exact ⟨fun _ ↦ ⟨_, List.getElem_mem hj, hjK⟩, fun _ ↦ ⟨_, List.mem_of_getElem? hcj, hjK⟩⟩
-
 /-- **Every view of challenges is completed by good ones**, if the challenges are not `Bad`, at
 their positions and at none: at a point that hides the data and an out-of-domain point of `n + 2`
 coordinates, none in `K`, for six fold challenges and at most `2^lowBits - 2` positions. -/
@@ -378,18 +365,6 @@ theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {z : List E}
     · rw [getElem?_eq_of_take_eq htake' hij, ← getElem?_eq_of_take_eq htake (by omega : i < j + 1)]
       exact hi
     · exact absurd hjK (Bool.eq_false_iff.mp (hguard j (by omega) _ hcj))
-
-/-- **A view of the challenges of the ideal opening has a fold challenge in `K`** with
-probability at most `foldError`: it has one exactly when the challenges have one. -/
-theorem idealOpening_view_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
-    (queries : ProbComp (List Nat)) :
-    Pr{let b ← idealOpening
-        (fun _ _ coins ↦ ∃ c, StopView coins c ∧ ∃ x ∈ c.alphas, inK x = true) choose
-        queries}[b] ≤ ENNReal.ofReal foldError := by
-  refine (prEvent_mono (idealDraws choose queries) _ _ fun y h ↦ ?_).trans
-    (idealOpening_foldInK_le choose queries)
-  obtain ⟨c, hv, hc⟩ := h
-  exact hv.exists_inK_iff.mp hc
 
 /-- **No good challenges complete a view of the challenges of the ideal opening** with
 probability at most `goodError`. -/
