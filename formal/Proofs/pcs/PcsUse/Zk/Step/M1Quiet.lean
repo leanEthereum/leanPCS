@@ -20,6 +20,7 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false

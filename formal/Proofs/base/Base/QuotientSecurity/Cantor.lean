@@ -17,6 +17,7 @@ polynomial evaluates to the table's digit expansion; and how one more coordinate
 chooses between its two halves.
 -/
 
+-- Would need more than three `omit … in` (unused: `[CharP F 2]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial

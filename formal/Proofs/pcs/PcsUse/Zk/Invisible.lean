@@ -29,6 +29,7 @@ table (`Within`), up to the first fold challenge of level `0` in `K`, where the 
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false

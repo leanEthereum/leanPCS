@@ -165,8 +165,8 @@ failing modules none of whose imports fail. The common breakages are local by co
   data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
   re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
 - The linters stay on: `linter.unusedSimpArgs` everywhere; `linter.unusedSectionVars` off only in the files where
-  `omit … in` would be needed more than three times (`set_option` at the top of the file); `linter.concreteInstances`
-  off only in the files it flags.
+  `omit … in` would be needed more than three times (`set_option` at the top of the file, after a comment naming the
+  unused variables); `linter.concreteInstances` off only in the files it flags (the layouts' `[ZkLayout]`).
 - No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
   imports, not 2 s and 4.2 GB.
 - A module imports the modules it reads, not a package's root (`Base`, `PcsUse`, `KeccakVmProofs`, `Pi1`, `Pi2`: only
