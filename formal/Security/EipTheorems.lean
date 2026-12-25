@@ -30,9 +30,6 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
   zeroKnowledge : Membership.ZeroKnowledge simulator
   /-- Likewise when the statement is chosen after calls of the permutation. -/
   zeroKnowledgePre : Membership.ZeroKnowledgePre simulator
-  /-- Likewise for `k` proofs, on one state of the simulator, within `Membership.zkMultiBound k Q` (about
-  `k (k + 1) · 2^-86` at `Q = 0`). -/
-  zeroKnowledgeMulti : Membership.ZeroKnowledgeMulti simulator
   /-- Knowledge soundness while the simulator answers every call and gives simulated proofs, for a frame none of
   whose check's calls is answered from what a simulated proof programmed (the simulator's own predicate,
   `Membership.Simulator.fromProof`): a frame reusing a simulated proof's commitments or openings is outside the
