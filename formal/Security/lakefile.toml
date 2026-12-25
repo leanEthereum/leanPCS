@@ -20,7 +20,6 @@ path = "../Spec"
 name = "Security"
 srcDir = ".."
 globs = ["Security.Probability", "Security.LeanPcs",
-  # The deployed protocols of this repository (leanVM's `Security.Guest*`, `Security.Theorems` and
-  # `Security.Corollaries` are not vendored; those names stay reserved).
+  # The deployed protocols' statements.
   "Security.Frame", "Security.Membership", "Security.Pi1", "Security.Recursion",
   "Security.Contracts", "Security.EipTheorems"]
