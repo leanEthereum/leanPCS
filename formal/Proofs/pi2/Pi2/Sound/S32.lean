@@ -271,8 +271,6 @@ theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
   unfold blockTailRead at hread
   dsimp only at hread
   split_ifs at hread with hcheck
-  swap
-  · cases hread
   obtain ⟨hq, hwit, hset⟩ := blockFinish_fields hread
   simp only [show spec.logN = m from rfl, show spec.logRow = r from rfl] at hwit hset
   -- the setup's claim is `σ(t)`; `ρ` not bad, the half row is the true line

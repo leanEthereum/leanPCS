@@ -275,7 +275,6 @@ theorem algebraFacts_values : AlgebraFacts .values := by
     · exact ⟨_, rfl⟩
   rw [ev] at hred
   split_ifs at hred with hall
-  · cases hred
   obtain rfl := Option.some.inj hred
   exact values_honestClaims (α := α) (γ := γ) (t := t) hF hr hl hreads publicInput hσb hH hsat hwW hqW hα hall _
 

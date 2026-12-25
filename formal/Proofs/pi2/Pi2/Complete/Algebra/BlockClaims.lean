@@ -84,8 +84,6 @@ theorem blockTail_sigma_honest {c : Circuit} (hrel : 5 ≤ c.logRow) (hd : (Veri
   unfold blockTailRead at hread
   dsimp only at hread
   split_ifs at hread with hcheck
-  swap
-  · cases hread
   set tl := BlockTail.of spec head μ b with htl
   obtain ⟨hne_t, hne_d, hne_c⟩ := blockFinish_ne_zero hread (BlockTail.of_w spec head μ b)
   -- the check holds at the true `σ(t)` too: the coefficients are the true cubic's

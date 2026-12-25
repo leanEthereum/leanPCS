@@ -441,7 +441,6 @@ theorem groupAtoms_planned (hcell : ∀ x < W, val x = at! v x) (P : List (Nat �
   rw [groupAtoms_eq] at h hpre
   unfold groupAtoms' at h hpre
   split_ifs at h with hc
-  · cases h
   rw [ite_eq_right hc] at hpre
   simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, Bool.not_eq_false] at hc
   obtain ⟨⟨hrole, hbase⟩, hone⟩ := hc
