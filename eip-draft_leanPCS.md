@@ -137,9 +137,9 @@ Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is
 
 | Application | Frame data | Gas | PCS claims | Soundness |
 |---|---|---|---|---|
-| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 126 bits |
-| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 137 bits |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 | 137 bits |
+| Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 125 bits |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 124 bits |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 | 124 bits |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
