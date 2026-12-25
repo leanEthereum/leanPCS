@@ -15,11 +15,11 @@ accepted by leanPCS's verifier (`acceptsWith`).
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode` instructions, the last not a `JUMP`; `pi1-setup-check`
-  checks the deployed program); bound `ksBound Q`: 151.95 bits, the worst case over every number of calls `T` as
-  `−log₂ sup ε/T`. No running time is asked of the extractor.
+  checks the deployed program); bound `ksBound Q`: 155.98 bits, the worst case over every number of calls `T` as
+  `−log₂ sup min(1, ε)/T`. No running time is asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
-  `ksBound Q + hazardBound Q` (151.95 bits), the graph differing from the verifier only by the merge hazard.
+  `ksBound Q + hazardBound Q` (155.63 bits), the graph differing from the verifier only by the merge hazard.
 * **Completeness** (`Completeness`) of the honest prover; bound `completenessBound Q`.
 
 π1 has no contract of its own: in the recursion π2's circuit runs its recorded graph with Keccak-f[1600] itself
@@ -136,7 +136,7 @@ readings; at most `2^-163` at both shapes, `Pi1.Sound.hcs_of`), and the out-of-d
 agree, a candidate made to fit late, below `2^-170`); `2^-157` a call for leanPCS's
 extraction of the three claims and of the setup (its commitment's `2^21` calls and its honest opening's `2^31`); the
 collisions (the transcript's 40-byte states, leanPCS's digests), quadratic:
-`(Q + 2^41) / 2^162 + (Q + 2^41) / 2^157 + (Q + 2^41)² / 2^313`; 155.98 bits as `−log₂ sup ε/T`, `T = Q + 2^41`
+`(Q + 2^41) / 2^162 + (Q + 2^41) / 2^157 + (Q + 2^41)² / 2^313`; 155.98 bits as `−log₂ sup min(1, ε)/T`, `T = Q + 2^41`
 (the linear terms alone, 156.96 bits). -/
 def ksBound (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 41) / 2 ^ 162 + ((Q : Rat) + 2 ^ 41) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 313

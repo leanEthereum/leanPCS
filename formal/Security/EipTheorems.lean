@@ -44,10 +44,10 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (151.95 bits). -/
+  `Pi1.ksBound Q` (155.98 bits). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
-  merge hazard's `Pi1.hazardBound Q` (151.95 bits). -/
+  merge hazard's `Pi1.hazardBound Q` (155.63 bits). -/
   recordedKnowledgeSoundness : Pi1.RecordedKnowledgeSoundness extractor
   /-- The honest proof is rejected with probability at most `Pi1.completenessBound Q`. -/
   completeness : Pi1.Completeness
@@ -56,7 +56,7 @@ structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
 holds π1's stream (π2's extractor in the reduction is leanPCS's, read there). -/
 structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (pi2StreamCells : Recursion.StreamCells) : Prop where
-  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 148.20 bits in D8t, 148.62 in S32)
+  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 157.1 bits in both folds)
   or one of two explicit adversaries' (π1's, by its recorded graph, and an `h40` collision), both at Keccak-f[1600]
   itself: a reduction, those two terms bounded by no theorem. -/
   knowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells
@@ -75,7 +75,7 @@ structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Secur
 
 /-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
 π1-rec4's extractor, and where π2's witness holds π1's stream. Bounds in the random-permutation model; "bits" are
-the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. -/
+the worst case over every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T`. -/
 structure EipTheorems (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (pcsSimulator : Security.LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
     (pi1Extractor : Pi1.Extractor) (pi2StreamCells : Recursion.StreamCells) : Prop where

@@ -186,7 +186,7 @@ def modelTerm (Q : Nat) : Rat :=
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
 game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^152.7` (the chain)
-`+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 8 T² / 2^320` (the states and the frame's `h40`), so
+`+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 7 T² / 2^320` (the states and the frame's `h40`), so
 `152.7` bits as `−log₂ sup min(1, ε)/T`. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
@@ -238,7 +238,7 @@ and the capacity collisions; and leanPCS's completeness for the three openings; 
 adversary's and `2^33` more (the setup's commitment, the honest prover's three commitments and three openings, about
 `2^31` each, its grinds nearly all of it, and the frame check's):
 `(Q + 2^33) / 2^165 + (Q + 2^33)² / 2^318 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`: 159.0 bits as
-`−log₂ sup ε/T`, `T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^159`. -/
+`−log₂ sup min(1, ε)/T`, `T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^159`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 165 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 318 +
     3 * Security.LeanPcs.completenessBound (Q + proofCalls)
@@ -295,7 +295,7 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 `2^33` (a fresh answer whose challenge would be degenerate: in `K`, a label, near `sNear`; `docs/membership.md` §6.7),
 the challenges drawn after the commitments (`349 / 2^128`: the out-of-domain coordinates in `K`, `α`, `s`, `t`), an
 input guessed before it is asked (`2^-187` a call) and the capacity collisions:
-`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
+`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup min(1, ε)/T`,
 `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
   17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + 349 / 2 ^ 128 + (Q : Rat) / 2 ^ 187 +

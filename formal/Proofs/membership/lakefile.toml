@@ -1,4 +1,4 @@
-# Membership v5d: the circuit (F0), the PIOP (F1), the claims, knowledge soundness, completeness, zero knowledge,
+# Membership v5e: the circuit (F0), the PIOP (F1), the claims, knowledge soundness, completeness, zero knowledge,
 # simulation-extractability and the contract.
 name = "eip-membership"
 version = "0.1.0"
