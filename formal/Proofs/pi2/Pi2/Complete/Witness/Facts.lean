@@ -193,7 +193,7 @@ theorem satAll_honest (hacc : acceptsCheck rows graph iv = true)
         ((planOf rows graph iv).witness ((planOf rows graph iv).words P S))) := by
   obtain ⟨hb, hstmt, -⟩ := acceptsCheck_parts hacc
   have hok := circuitCheck_flow (acceptsCheck_circuit hacc)
-  have h24 : (compileLayout rows graph iv).logN ≤ 24 := (shapeOk_spec hl.shape).2.1
+  have h24 : (compileLayout rows graph iv).logN ≤ 24 := (shapeOk_spec hl.shape).logN_le
   have hsat : Lay.Satisfied (planOf rows graph iv).layout (hwOf (planOf rows graph iv) P S) :=
     satisfied hf.rows hf.words hf.slots
   have hzp : ZeroPorts (compileLayout rows graph iv) (hwOf (planOf rows graph iv) P S) :=
@@ -293,8 +293,8 @@ theorem witnessFacts_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment}
   · rw [adapt_logN, planOf_layout, adapt_sigma]
     intro i hi
     have hs := (sigmaOk_spec hl.sigma).1 i hi
-    have h24 := (shapeOk_spec hl.shape).2.1
-    have hJ := (shapeOk_spec hl.shape).2.2.2.2.2.2.2.1
+    have h24 := (shapeOk_spec hl.shape).logN_le
+    have hJ := (shapeOk_spec hl.shape).pubJ_le
     simp only [pubJ, adapt_publicTerms, List.length_map, List.length_zipIdx, adapt_logN] at hJ h24
     have : 2 ^ (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape s)
         (Spec.Pi1.contractIv d.pi1Shape Security.Recursion.programIv s)).logN ≤ 2 ^ 24 :=
@@ -388,7 +388,7 @@ theorem wPoly_ne_zero_at {d : Spec.Recursion.Deployment} {s : LeanPcs.Commitment
   obtain ⟨-, hlay⟩ := (Bool.and_eq_true _ _).mp hal
   have hl := layoutFacts_of hlay
   have hf := planFacts_of hpc
-  have h24 := (shapeOk_spec hl.shape).2.1
+  have h24 := (shapeOk_spec hl.shape).logN_le
   simp only [adapt_logN] at h24
   dsimp only
   rw [adapt_logN]

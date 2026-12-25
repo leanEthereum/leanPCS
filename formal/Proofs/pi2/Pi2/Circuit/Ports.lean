@@ -83,7 +83,8 @@ theorem stmtPort_public (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChe
   have hf : ∀ l, (Spec.beBytes 8 (F.val c w (tr.statementLimb.getD l 0)).lane.toNat).length = 8 :=
     fun _ ↦ beBytes8_length _
   obtain ⟨hW, _, hps, _, _, hpub⟩ := bitsCheck_spec hb
-  refine ⟨by rw [hP, List.length_flatMap]; simp [beBytes8_length], fun k hk ↦ by rw [hP, flatMap_chunk_take _ hf hk], ?_⟩
+  refine ⟨by rw [hP, List.length_flatMap]; simp [beBytes8_length],
+    fun k hk ↦ by rw [hP, flatMap_chunk_take _ hf hk], ?_⟩
   intro j hj
   -- The limb's bits are the public bits.
   have hbit : ∀ k < 4, ∀ e < 64, (F.val c w (tr.statementLimb.getD k 0)).toBitVec.getLsbD e =

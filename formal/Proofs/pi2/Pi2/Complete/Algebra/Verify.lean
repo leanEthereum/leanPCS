@@ -160,7 +160,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
   have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
   have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
-  simp (disch := omega) only [zero_add, comBytes, List.append_assoc, List.length_append, hreads, hD, hO, hD', hO', slice,
+  simp (disch := omega) only [zero_add, comBytes, List.append_assoc, List.length_append, hreads, hD, hO,
+      hD', hO', slice,
       tsub_zero, List.drop_append, List.drop_zero, zero_tsub, List.take_append, Nat.sub_eq_zero_of_le, List.take_zero,
       List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
       List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,

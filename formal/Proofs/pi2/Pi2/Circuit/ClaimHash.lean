@@ -62,7 +62,8 @@ theorem beWord_toNat_aux (B : Spec.Bytes) :
     rw [ih _ hlt (by omega), hval]
 
 /-- **A big-endian word of at most 8 bytes is its number.** -/
-theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi1.beWord B) = K.ofBits (Spec.beNat B) := by
+theorem ofLane_beWord (B : Spec.Bytes) (hB : B.length ≤ 8) : K.ofLane (Spec.Pi1.beWord B) =
+    K.ofBits (Spec.beNat B) := by
   unfold Spec.Pi1.beWord Spec.beNat K.ofBits
   congr 1
   apply UInt64.toNat_inj.mp

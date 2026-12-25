@@ -63,7 +63,7 @@ theorem setFold_getD_none (c : Nat → Bool) (f : Nat → Nat) (g : Nat → K) (
   | n + 1, h => by
     rw [setFold_succ]
     split
-    · rename_i hc
+    next hc =>
       rw [Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_ne (h n (by omega) hc),
         ← Array.getD_eq_getD_getElem?]
       exact setFold_getD_none c f g init n fun q hq ↦ h q (by omega)
@@ -82,7 +82,7 @@ theorem setFold_getD (c : Nat → Bool) (f : Nat → Nat) (g : Nat → K) (init 
         Array.getElem?_setIfInBounds_self_of_lt (by rw [setFold_size]; exact hf), Option.getD_some]
     · have ih' := ih (fun a ha b hb ↦ hinj a (by omega) b (by omega)) (by omega)
       split
-      · rename_i hcn
+      next hcn =>
         rw [Array.set!_eq_setIfInBounds, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds_ne
           (fun e ↦ hqn (hinj n (by omega) q (by omega) hcn hc e).symm), ← Array.getD_eq_getD_getElem?, ih']
       · exact ih'
@@ -127,8 +127,8 @@ theorem words_eq (p : Plan) (P S : Bytes) :
   · intro v a
     unfold stepWord givenMap kappaMap
     split
-    · rename_i heq; rw [heq]
-    · rename_i heq; simp only [heq]; rfl
+    next heq => rw [heq]
+    next heq => simp only [heq]; rfl
 
 /-- **Value `v`'s word is `stepWord` on the words before it.** -/
 theorem words_getD (p : Plan) (P S : Bytes) {v : Nat} (hv : v < p.state.producer.size) :

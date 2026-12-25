@@ -256,7 +256,8 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
     (program : Spec.KeccakVm.Program) (adversary : Adversary) :
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (SetupLogNotExtracted d) ≤
       Rpm.Pr (Rpm.run (Security.Recursion.setup d program)) (fun s ↦ ∃ st, s = some st ∧
-        LeanPcs.pcsExtractor (circuitAt d st.pi1).setupShape st.pi2 st.log ≠ some (setupWords (circuitAt d st.pi1))) := by
+        LeanPcs.pcsExtractor (circuitAt d st.pi1).setupShape st.pi2 st.log ≠
+            some (setupWords (circuitAt d st.pi1))) := by
   unfold experimentF
   refine PcsUse.Pr_bind_le_prefix _ _ _ _ fun s hs ↦ ?_
   rcases s with _ | st

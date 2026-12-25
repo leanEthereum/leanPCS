@@ -6,10 +6,10 @@ import Base.Facts
 /-!
 # π2's pushes at the row's cells
 
-`crates/leanvm/rec/src/pi2/verifier.rs`: the pushes' fraction `A / B` at the row's cells `v` (`pushesAtCells`, `reduce`'s
-accumulation over the groups with `at_t`'s group fractions), the sum plan's atoms (`planAtoms`, `SumPlan::new`'s
-cells, products and pair sums) and the plan's exactness on the diagonal (`PlanDiag`, proved of the verifier's view in
-`Pi2.Piop.SumPlan`).
+`crates/leanvm/rec/src/pi2/verifier.rs`: the pushes' fraction `A / B` at the row's cells `v` (`pushesAtCells`,
+`reduce`'s accumulation over the groups with `at_t`'s group fractions), the sum plan's atoms (`planAtoms`,
+`SumPlan::new`'s cells, products and pair sums) and the plan's exactness on the diagonal (`PlanDiag`, proved of the
+verifier's view in `Pi2.Piop.SumPlan`).
 -/
 
 @[expose] public section
@@ -27,11 +27,11 @@ theorem at!_push (arr : Array E) (x : E) (j : ℕ) :
     at! (arr.push x) j = if j < arr.size then at! arr j else if j = arr.size then x else 0 := by
   simp only [at!, Array.getD_eq_getD_getElem?, Array.getElem?_push]
   split
-  · rename_i h; simp [h]
-  · rename_i h
+  next h => simp [h]
+  next h =>
     split
-    · rename_i h'; simp [h']
-    · rename_i h'; simp [h']
+    next h' => simp [h']
+    next h' => simp [h']
 
 /-- **The pushes' fraction at the cells `v`**, D8t-style (`reduce`'s accumulation over the groups, with `at_t`'s group
 fractions): every group's formula on the cells relative to its role, plus `v_0`. -/

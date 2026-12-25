@@ -68,7 +68,8 @@ theorem pad_slot {r j : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) (hj : j < 3) :
     cases sh <;> interval_cases j <;> simp [RandomShape.row, kSlot]
 
 theorem slotVal_row (w : ℕ → E) (r : ℕ) : slotVal w (3 + r) = wT w (4 * r + 3) := by
-  unfold slotVal; rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show 3 + r - 3 = r by omega]
+  unfold slotVal
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show 3 + r - 3 = r by omega]
 
 theorem wT_used {w : ℕ → E} {c : ℕ} (h : c < 4 * usedR) (hn : c ≠ 37 ∧ c ≠ 39 ∧ c ≠ 41 ∧ c ≠ 43) :
     wT w c = w c := by

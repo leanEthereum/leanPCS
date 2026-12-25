@@ -114,7 +114,8 @@ theorem always_recorded_checkTWith (d : Spec.Recursion.Deployment) (st : Setup) 
       cases hh
       exact ⟨input, P, d0, sts, rfl, hp, h0.mono fun e he ↦ mem_commitQueries_append_left he,
         hk.mono fun e he ↦ mem_commitQueries_append_left he, hh⟩
-    · refine PcsUse.always_recorded_bind (Q := fun (p : (Option Head × Bool) × Rpm.Log) ↦ p.1.1 = some head) ((Pi2.Sound.always_true _).mono
+    · refine PcsUse.always_recorded_bind (Q := fun (p : (Option Head × Bool) × Rpm.Log) ↦ p.1.1 = some head)
+        ((Pi2.Sound.always_true _).mono
         fun _ _ ↦ trivial) fun _ _ ↦ ?_
       rw [PcsUse.recorded_pure]; rfl
   · refine PcsUse.Always.mono (P := fun p ↦ p.1.1 = some head) (fun p' hp' h hh ↦ ?_) ?_

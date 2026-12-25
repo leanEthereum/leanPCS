@@ -67,7 +67,8 @@ theorem spec_swapBit {node sibling : Array Src} {keep : Src} {D : (Nat → Bool)
     ((spec_chiG hg1.wf (hn.1.of_ext hg1.ext) (hk.1.1.of_ext hg1.ext) hdc.1).mono
       (by rw [chiCost_row hdrow]) fun _ _ _ h => h) fun l b2 hg2 ⟨hlr, hlc⟩ => ?_
   refine Spec.bind (k := 1) (k' := 0) (spec_xorG hg2.wf hlc.1 (hdc.1.of_ext hg2.ext))
-    fun r b3 hg3 ⟨hrr, hrc⟩ => Spec.pure hg3.wf ⟨⟨fun _ => hlr ⟨hn.2, hk.2, hdrow⟩, ?_⟩, ⟨fun _ => hrr (Or.inr hdrow), ?_⟩⟩
+    fun r b3 hg3 ⟨hrr, hrc⟩ =>
+      Spec.pure hg3.wf ⟨⟨fun _ => hlr ⟨hn.2, hk.2, hdrow⟩, ?_⟩, ⟨fun _ => hrr (Or.inr hdrow), ?_⟩⟩
   · refine (hlc.of_ext hg3.ext).congr fun v hv => ?_
     have hv1 := hv.of_ext (hg2.ext.trans hg3.ext)
     have hv0 := hv1.of_ext hg1.ext
@@ -122,7 +123,8 @@ theorem spec_levelTail {node sibling : Array Src} {direction : Src} {b : Builder
     · simp only [h, ite_false]
       rw [toArray_getD_of_lt (lr.map Prod.snd) _ _ (by simp [hlen]; omega)]
       simpa using (hlr (p - 256) (by omega)).2
-  refine (spec_keccak256Block true hg2.wf (fun p hp => (hmsg p hp).2.1) (fun _ p hp => (hmsg p (by omega)).1 trivial)).mono
+  refine (spec_keccak256Block true hg2.wf (fun p hp => (hmsg p hp).2.1)
+      (fun _ p hp => (hmsg p (by omega)).1 trivial)).mono
     (Nat.le_refl _) fun out b3 hg3 hout k hk => ⟨fun _ => (hout k hk).1 rfl, (hout k hk).2.congr fun v hv => ?_⟩
   exact hash_congr (fun p hp => ((hmsg p hp).2.2 v (hv.of_ext hg3.ext))) k hk
 
@@ -400,7 +402,8 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
       · exact valid_zero b
   -- `y` and the leaf
   obtain ⟨hg2, hy⟩ := spec_keccak256Block (msg := x ++ constantBlock yPad) true h1wf
-    (fun p hp => (hmsg yPad b1 (RowsExt.refl _) p hp).1) (fun _ p hp => (hmsg yPad b1 (RowsExt.refl _) p (by omega)).2 hp)
+    (fun p hp => (hmsg yPad b1 (RowsExt.refl _) p hp).1)
+        (fun _ p hp => (hmsg yPad b1 (RowsExt.refl _) p (by omega)).2 hp)
   obtain ⟨⟨y, b2⟩, hr2⟩ : ∃ r, runB (keccak256Block (x ++ constantBlock yPad)) b1 = r := ⟨_, rfl⟩
   rw [hr2] at hg2 hy
   simp only at hg2 hy
@@ -438,7 +441,8 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   have hsat2 : Sat v b2 := hv.of_rowsExt e24
   have hlev := (spec_levels s hs.2 (fun v => ∀ k < 256, read v (x.getD k .zero) = bitOf s.x k) depth
     (Nat.le_refl _) leaf (H (s.x ++ List.replicate 32 leafPad)) b3 hg3.wf (H_length _) hleafv
-    (fun v hv hq => out_read hxs hs.1 leafPad leaf b3 hleaf v hv hq)).2.2.2.2.2 v hv hx (by rw [hin3s]; exact hin.2) k hk
+    (fun v hv hq => out_read hxs hs.1 leafPad leaf b3 hleaf v hv hq)).2.2.2.2.2 v hv hx
+        (by rw [hin3s]; exact hin.2) k hk
   exact ⟨out_read hxs hs.1 yPad y b2 hy v hsat2 hx k hk, hlev⟩
 /-- **The membershipT rows** (`membershipT` before `finishT`): well-formed, at most `4,002,123` rows,
 `256 + 257 · 32` inputs, and, for every valuation satisfying them whose input bits are a well-formed

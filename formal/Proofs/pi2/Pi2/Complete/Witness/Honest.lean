@@ -60,7 +60,7 @@ theorem produced_val (hf : PlanFacts p F tr graph) {u : Nat}
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, bne_iff_ne] at h
   obtain ⟨⟨⟨hpr, hne⟩, hlt⟩, hm⟩ := h
   split at hm
-  · rename_i Pl hfo
+  next Pl hfo =>
     unfold Flow.val
     rw [ite_eq_right (by simpa using hne), hpr]
     exact (produces_push hf.rows hf.words hlt hfo hm).symm
@@ -120,7 +120,7 @@ theorem givensStreamOk_spec (h : givensStreamOk p (invRowP p) (endsP p) (givenMa
     exact hi' j hj
   · rw [ite_eq_right (by simp [hh])] at hi'
     split at hi'
-    · rename_i o hn
+    next o hn =>
       simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true, List.mem_range] at hi'
       exact ⟨o, hn, hi'.1.1.1, hi'.1.1.2, hi'.2⟩
     · cases hi'

@@ -59,7 +59,8 @@ theorem restChunks_bytes (map : Array Nat) (S : Spec.Bytes) (X : Array Value) (V
 
 /-- **A claim's chunks spell `tag32 ‖ claim`**, the claim π1's graph run encodes. -/
 theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {words : List Spec.Pi1.Word}
-    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length) {chunks : List Chunk}
+    (hXV : ∀ id, Spec.Pi1.Word.node id ∈ words → X[map.getD id 0]! = V[id]!) (hw : 4 ≤ words.length)
+    {chunks : List Chunk}
     (h : claimChunks map words = some chunks)
     (hroot : ∀ a, words.head? = some (.stream a) → a + 40 ≤ S.length) :
     chunks.flatMap (chunkBytes S X) =
@@ -72,16 +73,17 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
     rw [List.append_assoc _ ((rest.map (Word.bytes S V)).dropLast.flatMap _), flatMap_drop_last]
     rw [hn] at h
     split at h
-    · rename_i a b rest' heq
+    next a b rest' heq =>
       simp only [List.cons.injEq] at heq
       obtain ⟨rfl, rfl, rfl⟩ := heq
       split at h
-      · rename_i hb
+      next hb =>
         subst hb
         simp only [Option.map_eq_some_iff] at h
         obtain ⟨cs, hcs, rfl⟩ := h
         have ha := hroot a rfl
-        simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
+        simp only [List.flatMap_cons, chunkBytes,
+            restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
         have e1 : Spec.bytesAt S a 32 = (S.drop a).take 32 := Base.Evm.bytesAt_eq (by omega)
         have e2 : (Spec.bytesAt S (a + 32) 32).take 8 = (S.drop (a + 32)).take 8 := by
           unfold Spec.bytesAt
@@ -91,12 +93,13 @@ theorem chunks_bytes (map : Array Nat) (S : Spec.Bytes) (X V : Array Value) {wor
         simp only [List.append_assoc, e1, e2, e3, List.map_cons, List.flatMap_cons]
         rfl
       · cases h
-    · rename_i x y rest' heq
+    next x y rest' heq =>
       simp only [List.cons.injEq] at heq
       obtain ⟨rfl, rfl, rfl⟩ := heq
       simp only [Option.map_eq_some_iff] at h
       obtain ⟨cs, hcs, rfl⟩ := h
-      simp only [List.flatMap_cons, chunkBytes, restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
+      simp only [List.flatMap_cons, chunkBytes,
+          restChunks_bytes map S X V _ (fun id hid ↦ hXV id (by simp [hid])) cs hcs, Word.bytes]
       simp only [List.append_assoc, List.map_cons, List.flatMap_cons]
       rfl
     · cases h
@@ -151,7 +154,8 @@ theorem scalarBytes_bit (x : E) {q : Nat} (hq : q < 192) :
         List.getD_append_right _ _ _ _ (by simp [hl]; omega), hl, wordBe_getD _ (by omega),
         shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
       congr 2; omega
-    · rw [ite_eq_right h0, ite_eq_right h1, List.getD_append_right _ _ _ _ (by simp [hl]; omega), List.length_append, hl, hl,
+    · rw [ite_eq_right h0, ite_eq_right h1, List.getD_append_right _ _ _ _ (by simp [hl]; omega),
+        List.length_append, hl, hl,
         wordBe_getD _ (by omega), shift_byte_bit _ (by omega) (Nat.mod_lt _ (by decide))]
       congr 2; omega
 
@@ -225,10 +229,10 @@ theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
     rw [hsum' li hli, ← hqli]
     exact freePack_bit (fun q' ↦ toBool (F.val c w (fe.bits.getD q' 0))) hq
   split
-  · rename_i h0; exact (key 2 (by decide) (by omega)).symm
+  next h0 => exact (key 2 (by decide) (by omega)).symm
   · split
-    · rename_i _ h1; exact (key 1 (by decide) (by omega)).symm
-    · rename_i h0 h1; exact (key 0 (by decide) (by omega)).symm
+    next _ h1 => exact (key 1 (by decide) (by omega)).symm
+    next h0 h1 => exact (key 0 (by decide) (by omega)).symm
 
 /-! ## Chunks' bits -/
 
@@ -298,10 +302,10 @@ theorem chunkBits_elem (tr : Trace) (e x : Nat) :
     chunkBits tr e (.elem x) = ((List.range 192).map (.free e ·), [x]) := by
   simp only [chunkBits]
   split
-  · rename_i c0 c1 c2 h; exact Or.inl ⟨c0, c1, c2, h, rfl⟩
-  · rename_i o h
+  next c0 c1 c2 h => exact Or.inl ⟨c0, c1, c2, h, rfl⟩
+  next o h =>
     split
-    · rename_i hall
+    next hall =>
       simp only [List.all_eq_true, List.mem_range] at hall
       exact Or.inr (Or.inl ⟨o, h, hall, rfl⟩)
     · exact Or.inr (Or.inr rfl)
@@ -337,7 +341,8 @@ theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c 
     · have hlen := hashed_range hall (by decide)
       have hX : X[x]! = .elem (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) := by
         rw [hXc x hxs (by rw [hN]; rfl), hN]; rfl
-      have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) = ((streamOf c F tr w).drop o).take 24 := by
+      have hB : scalarBytes (inputOf (Spec.bytesAt (streamOf c F tr w) o 24) 24) =
+          ((streamOf c F tr w).drop o).take 24 := by
         rw [Base.Evm.bytesAt_eq (by rw [streamOf_length]; exact hlen)]
         exact Pi1.Bytes.scalarBytes_scalarOfBytes (by simp [streamOf_length]; omega)
       rw [hcb]
@@ -431,7 +436,7 @@ theorem claimRoot_le {words : List Spec.Pi1.Word} {chunks : List Chunk}
   have hmem : MBit.stream (8 * a + 319) ∈ (chunksBits tr chunks 0).1 := by
     unfold claimChunks at hch
     split at hch
-    · rename_i a' b rest
+    next a' b rest =>
       simp only [List.head?_cons, Option.some.injEq, Spec.Pi1.Word.stream.injEq] at ha
       subst ha
       split at hch
@@ -467,7 +472,7 @@ theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F
   obtain ⟨⟨h4, _⟩, h⟩ := h
   split at h
   · cases h
-  · rename_i chunks hch
+  next chunks hch =>
     generalize hbf : chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
     simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h

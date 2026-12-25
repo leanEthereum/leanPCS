@@ -201,7 +201,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
       simp only [runC_failure, Base.id_pure, Option.map_none]
       split
       · rfl
-      · rename_i q hq
+      next q hq =>
         exact absurd hq (hQ q)
 
 end Pi2.Complete.Alg

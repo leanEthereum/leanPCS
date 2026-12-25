@@ -271,7 +271,8 @@ theorem always_recorded_absorbAll_steps :
 theorem always_recorded_pcsHash_steps (x : Bytes) :
     Always (recorded (LeanPcs.pcsHashWith Rpm.queryPermutation x)) fun p ↦
       StepOf (· = x) (LeanPcs.commitQueries p.2) := by
-  rw [LeanPcs.pcsHashWith_eq_kit, LeanVM.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map, PcsUse.recorded_map]
+  rw [LeanPcs.pcsHashWith_eq_kit, LeanVM.RpmVcv.SpongeKit.hashWith, Common.spongeWith, PcsUse.recorded_map,
+      PcsUse.recorded_map]
   refine PcsUse.always_map (PcsUse.always_map ((always_recorded_absorbAll_steps _ _ []).mono fun p hp e he ↦ ?_))
   obtain ⟨pre, B, hpre, s0, hr, hq⟩ := hp _ (fun _ h ↦ h) (RunIn.nil _) e he
   exact ⟨x, rfl, pre, B, by simpa using hpre, s0, hr, hq⟩
@@ -383,7 +384,7 @@ theorem always_recorded_commit_facts (shape : LeanPcs.Shape) (words : Vector K (
         ∃ h word, treeOf shape words = some (h, word) ∧ StepOf (Allowed h word) (LeanPcs.commitQueries p.2) := by
   unfold LeanPcs.Prover.commit
   split
-  · rename_i first rest hl
+  next first rest hl =>
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_buildTreeM_answers _ _)
       (always_recorded_buildTreeM_steps _ _)) fun p hp ↦ ?_
     refine PcsUse.always_recorded_bind (PcsUse.Honest.always_and (always_recorded_oodPoint_answers shape p.1.root)
@@ -585,9 +586,9 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
     (leafHeads shape words).length ≤ 2 ^ 64 := by
   unfold leafHeads treeOf
   split
-  · rename_i h word hl
+  next h word hl =>
     split at hl
-    · rename_i first rest hlad
+    next first rest hlad =>
       simp only [Option.some.injEq, Prod.mk.injEq] at hl
       obtain ⟨rfl, -⟩ := hl
       rw [List.length_map, List.length_range]

@@ -10,8 +10,8 @@ a committed π1 proof, in D8t's or S32's rows) and checks, for the matching inst
 shape at 128 signatures, the benchmark's at 8; and, as test data, the reference shape with `F`'s claim encoded by
 the contract, `Test/Pi2Dropped.lean`): the circuit's digest and the IV; the claims the contract encodes
 (`Instance.claims` of `Instance.verify`), byte-equal; the statement, and at the reference shape the deployed
-contract's recorded graph (`Spec.Pi2.contract`, `Evm.run`) returning it too; the statement `Instance.verifyFrame` returns on
-`claim ‖ transcript`, byte-equal; and no statement, or another, on the transcript cut or with a byte flipped.
+contract's recorded graph (`Spec.Pi2.contract`, `Evm.run`) returning it too; the statement `Instance.verifyFrame`
+returns on `claim ‖ transcript`, byte-equal; and no statement, or another, on the transcript cut or with a byte flipped.
 
 `lake exe pi2-differential Test/Pi2Vectors/*.txt`
 -/
@@ -25,7 +25,8 @@ def hexDigit (c : Char) : Nat :=
 /-- Bytes from hex. -/
 def unhex (s : String) : Bytes :=
   let cs := s.toList
-  (List.range (cs.length / 2)).map fun i ↦ (16 * hexDigit (cs.getD (2 * i) '0') + hexDigit (cs.getD (2 * i + 1) '0')).toUInt8
+  (List.range (cs.length / 2)).map fun i ↦
+      (16 * hexDigit (cs.getD (2 * i) '0') + hexDigit (cs.getD (2 * i + 1) '0')).toUInt8
 
 /-- Hex of bytes. -/
 def toHex (b : Bytes) : String :=

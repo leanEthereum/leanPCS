@@ -95,7 +95,7 @@ theorem alwaysR_pre0 (adversary : Setup → Rpm.Comp CompletenessChoice) :
     · dsimp only
       split
       · exact alwaysR_throw _ (preR_error d program rfl (by decide) _)
-      · rename_i publicInput hpi
+      next publicInput hpi =>
         obtain ⟨Tc, hpre, hc⟩ := hz st rfl
         exact alwaysR_pure _ (preR_ok d program (b := ⟨st, choice, pi1, publicInput⟩) hpi
           (hpre.trans (List.prefix_append _ _)) hc)

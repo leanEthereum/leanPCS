@@ -26,7 +26,7 @@ Step S5 of the run against the ideal opening (`RunIdealSteps.lean`) is
 | --- | --- | --- |
 | S5a | `opening_run_le` | the run in the environment is the driver's run in the oracles (proved) |
 | S5b | `driverLeIdeal` | the driver's run against the ideal driver's, on any script (`RunIdealDriver.lean`) |
-| S5c | `idealDriver_coins_le_proved` | the ideal driver's challenges of level `0` are the ideal ones (`RunIdealOpeningCoins.lean`) |
+| S5c | `idealDriver_coins_le_proved` | its level-`0` challenges are the ideal ones (`RunIdealOpeningCoins.lean`) |
 
 **The ideal driver** (`driveIdeal`) answers the script's moves as `driveLazy` does, with no
 oracle: a challenge is a uniform draw, a proof of work always finds a nonce and draws the

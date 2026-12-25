@@ -8,11 +8,11 @@ public import Pi2.Eval.Circuit.S32Roles
 # S32's rows: their roles and what they evaluate to
 
 The roles of `keccak32/theta` (`rows32 true`), `keccak32/slice` (`rows32 false`) and `keccak32/chi` (`chiRows32`) as
-lists (`s32RowList`, `s32ChiList`; the checks compare the circuit's regions with them): the table's roles (`s32RowTable`,
-`s32ChiTable`) at their places, role `i` at `at32 i` (`placed32`; `getD_placed`). Their formulas' values, on the row's
-cells `c` read in the table's order (`c ∘ at32`): role `l = x + 5y` of a round-`j` row pushes `thetaPush j`
-(`s32_lane_eval`), role `25 + x` the column sum `colOf j` (`s32_col_eval`), role `5k + x` of a χ row `chiQ`
-(`s32_chi_eval`).
+lists (`s32RowList`, `s32ChiList`; the checks compare the circuit's regions with them): the table's roles
+(`s32RowTable`, `s32ChiTable`) at their places, role `i` at `at32 i` (`placed32`; `getD_placed`). Their formulas'
+values, on the row's cells `c` read in the table's order (`c ∘ at32`): role `l = x + 5y` of a round-`j` row pushes
+`thetaPush j` (`s32_lane_eval`), role `25 + x` the column sum `colOf j` (`s32_col_eval`), role `5k + x` of a χ row
+`chiQ` (`s32_chi_eval`).
 -/
 
 @[expose] public section
@@ -85,10 +85,12 @@ theorem sem_chi32 {x y : Nat} (c : Nat → K) : (chi32 x y).sem c = chi32v (fun 
   unfold chi32 chi32v cell32
   simp only [Nat.mod_mod, Nat.mod_add_mod]
   by_cases h : x % 5 = 0 ∧ y = 0
-  · rw [ite_eq_left (by simpa using h), ite_eq_left h, sem_linear, sem_quadratic _ _ _ _ _ (by unfold cell32 at hq; simpa using hq),
+  · rw [ite_eq_left (by simpa using h), ite_eq_left h, sem_linear,
+      sem_quadratic _ _ _ _ _ (by unfold cell32 at hq; simpa using hq),
       sem_linear, sem_linear, sem_empty]
     simp only [ofLane_one]; ring
-  · rw [ite_eq_right (by simpa using h), ite_eq_right h, sem_quadratic _ _ _ _ _ (by unfold cell32 at hq; simpa using hq),
+  · rw [ite_eq_right (by simpa using h), ite_eq_right h,
+      sem_quadratic _ _ _ _ _ (by unfold cell32 at hq; simpa using hq),
       sem_linear, sem_linear, sem_empty]
     simp only [ofLane_one]; ring
 
@@ -115,7 +117,8 @@ theorem sem_column32 (lin : Bool) {j : Nat} (hj : lin = true ↔ j = 0) (x : Nat
 
 /-- **Role `l` of a round-`j` row pushes `thetaPush j`.** -/
 theorem s32_lane_eval (lin : Bool) {j l : Nat} (hj : lin = true ↔ j = 0) (c : Nat → K) :
-    (((stateB lin (l % 5) (l / 5)).add (column32 (l % 5 + 4) lin)).linear (at32 (25 + (l % 5 + 1) % 5)) 1).build.eval c =
+    (((stateB lin (l % 5) (l / 5)).add (column32 (l % 5 + 4) lin)).linear (at32 (25 + (l % 5 + 1) % 5))
+        1).build.eval c =
       thetaPush j (fun i ↦ c (at32 i)) l := by
   rw [build_eval, sem_linear, sem_add, sem_stateB lin hj, sem_column32 lin hj, ofLane_one, one_mul]
   rfl

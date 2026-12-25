@@ -128,11 +128,14 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     (cells : Array E) (hcells : ∀ x < 2 ^ c.logRow, at! cells x = wP.eval (t + omega x))
     (hden : (valuesFraction (VerifierSpec.of c) t gammas cells).2 ≠ 0) :
     (pushPoly c wP gammas).eval t = wP.eval t + sq^[c.logN] t *
-      ((valuesFraction (VerifierSpec.of c) t gammas cells).1 / (valuesFraction (VerifierSpec.of c) t gammas cells).2) := by
+      ((valuesFraction (VerifierSpec.of c) t gammas cells).1 /
+          (valuesFraction (VerifierSpec.of c) t gammas cells).2) := by
   have hgroups : (VerifierSpec.of c).groups = groupsOf c := rfl
   -- the fraction as a fold over the groups
-  have hfrac : valuesFraction (VerifierSpec.of c) t gammas cells = fractionOf ((VerifierSpec.of c).groups.foldl (fun acc g ↦ addFraction acc
-      (if g.pairs.length = 1 then groupValue gammas cells g else (gfold (groupDens c t g)).1 * groupValue gammas cells g)
+  have hfrac : valuesFraction (VerifierSpec.of c) t gammas cells =
+      fractionOf ((VerifierSpec.of c).groups.foldl (fun acc g ↦ addFraction acc
+      (if g.pairs.length =
+          1 then groupValue gammas cells g else (gfold (groupDens c t g)).1 * groupValue gammas cells g)
       (gfold (groupDens c t g)).2) none) := by
     unfold valuesFraction
     dsimp only
@@ -148,7 +151,8 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     rw [this] at hden
     simp only [fractionOf, Option.getD_none, one_mul] at hden
     exact fun g hg ↦ ne_zero_of_prod_ne_zero hden _ (List.mem_map_of_mem hg)
-  have hG : ∀ g ∈ (VerifierSpec.of c).groups, (∀ x ∈ groupDens c t g, x ≠ 0) ∧ N g / D g = ((groupDens c t g).map fun x ↦ 1 / x).sum :=
+  have hG : ∀ g ∈ (VerifierSpec.of c).groups, (∀ x ∈ groupDens c t g, x ≠ 0) ∧ N g / D g =
+      ((groupDens c t g).map fun x ↦ 1 / x).sum :=
     fun g hg ↦ groupFold_spec _ (hD g hg)
   obtain ⟨-, hsum⟩ := fractionOf_foldl_addFraction (VerifierSpec.of c).groups V D hD
   rw [hsum]
@@ -168,7 +172,7 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     have hVN : V g = N g * groupValue gammas cells g := by
       simp only [V]
       split
-      · rename_i hlen
+      next hlen =>
         obtain ⟨i, hi⟩ := List.length_eq_one_iff.mp hlen
         have : N g = 1 := by simp [N, gfold, groupDens, hi]
         rw [this, one_mul]

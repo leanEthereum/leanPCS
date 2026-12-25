@@ -63,11 +63,16 @@ theorem frame_parse32 {rc : Frame.ResolvedClaim} {S tr : Bytes} (hk : rc.key.len
 
 /-- **The frame's resolved claim of a choice in scope**: a 32-byte key naming a nonzero address, the public input,
 `66` bytes, π2's (`publicInputOf`). -/
+structure ClaimFacts (choice : CompletenessChoice) : Prop where
+  keyLen : (claimOf choice).key.length = 32
+  msgLen : (claimOf choice).msg.length = 32
+  keyNonzero : (claimOf choice).key.any (· != 0) = true
+  bytesLen : (claimOf choice).bytes.length = claimBytesLen
+  publicInput : Spec.Pi2.publicInputOf (claimOf choice).bytes = some choice.publicInput
+
 theorem claimOf_facts {choice : CompletenessChoice} (hpi : choice.publicInput.length = 32)
     (ha : choice.address.length = Frame.piopBytes) (hz : choice.address.any (· != 0) = true) :
-    (claimOf choice).key.length = 32 ∧ (claimOf choice).msg.length = 32 ∧
-      (claimOf choice).key.any (· != 0) = true ∧ (claimOf choice).bytes.length = claimBytesLen ∧
-      Spec.Pi2.publicInputOf (claimOf choice).bytes = some choice.publicInput := by
+    ClaimFacts choice := by
   have hk : (claimOf choice).key.length = 32 := by simp [claimOf, Frame.emptyKey, ha, Frame.piopBytes]
   have hkz : (claimOf choice).key.any (· != 0) = true := by simp only [claimOf, Frame.emptyKey, List.any_append, hz,
     Bool.true_or]
@@ -107,22 +112,22 @@ theorem proveWitness_some {inst : Instance} {claim reads : Bytes} {w : Array K} 
   unfold proveWitnessWith at h
   simp only [Id.run_bind] at h
   split at h
-  · rename_i stream wCom qCom h1
+  next stream wCom qCom h1 =>
     simp only [Id.run_bind] at h
     split at h
-    · rename_i reduced h2
+    next reduced h2 =>
       simp only [Id.run_bind] at h
       split at h
-      · rename_i sCom h3
+      next sCom h3 =>
         simp only [Id.run_bind] at h
         split at h
-        · rename_i pw h4
+        next pw h4 =>
           simp only [Id.run_bind] at h
           split at h
-          · rename_i ps h5
+          next ps h5 =>
             simp only [Id.run_bind] at h
             split at h
-            · rename_i pq h6
+            next pq h6 =>
               exact ⟨stream, wCom, qCom, reduced, sCom, pw, ps, pq, h1, h2, h3, h4, h5, h6,
                 (Option.some.inj h).symm⟩
             · simp at h
@@ -285,7 +290,8 @@ theorem blockProves_of_accepted {L : List (Bytes × Bytes)} (h1 : 1 ≤ L.length
   simpa [h1, h16] using fun a b h ↦ (hL (a, b) h).2
 
 /-- **π2's three honest openings are well-formed and accepted**: on the claims of a reduction of the honest stream
-that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest prover. -/
+that hold on the committed words (`Pi2.Complete.HonestClaims`), `W`'s, the setup's and `Q`'s openings made by the honest
+prover. -/
 theorem pi2_openings_accepted {inst : Instance} (hf : Pi2.Sound.Facts inst) {claim reads : Bytes} {w : Array K}
     {stream : Bytes} {wCom qCom} (hstr : Id.run (streamWith π inst claim reads w) = some (stream, wCom, qCom))
     {reduced : Reduced} (hc : Pi2.Complete.HonestClaims inst reads wCom qCom reduced)
@@ -324,7 +330,8 @@ end Honest
 one, a choice in scope, π1's proof made (π1's Fiat–Shamir Keccak-f[1600]) with π1's recorded graph returning its
 claims, π2's proof made: the traced frame check draws a head, and accepts unless its `α` is in `alphaBad`. -/
 theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
-    (hwz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
+    (hwz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {d : Spec.Recursion.Deployment}
+    (hdd : d ∈ deployments F)
     (g : KeccakState → KeccakState) (program : Spec.KeccakVm.Program) (st : Setup)
     {sc : LeanPcs.Prover.Committed (circuitAt d st.pi1).setupShape}
     (hsc : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d st.pi1).setupShape
@@ -338,7 +345,8 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
       (head.alpha ∉ Pi2.Complete.alphaBad (instanceAt d st).circuit →
         (Id.run (checkTWith (m := Id) g d st (frameOf choice pi1 pi2))).2 = true) := by
   obtain ⟨hpi, -, -, haddr, hnz⟩ := hv
-  obtain ⟨hl3, hop1⟩ := hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
+  obtain ⟨hl3, hop1⟩ :=
+      hp.accepted g d.pi1Shape (pi1Shape_mem hdd) programIv program choice.publicInput choice.witness pi1 h1
   have hgraph : (Spec.Pi1.record d.pi1Shape st.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)
       choice.publicInput pi1.stream = some (pi1.openings.map Prod.fst) := by
     unfold pi1FailsOf at hf
@@ -351,7 +359,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
   set w := plan.witness (plan.words choice.publicInput pi1.stream)
   set reads := plan.reads w
   have hc1 : inst.pi1Calls = [] := hcalls
-  have hpo := (claimOf_facts hpi haddr hnz).2.2.2.2
+  have hpo := (claimOf_facts hpi haddr hnz).publicInput
   -- π2's proof, unfolded, and the verifier's head
   have h2' : Id.run (proveWitnessWith (m := Id) g inst (claimOf choice).bytes reads w) = some pi2 := by
     unfold Spec.Pi2.proveWith at h2

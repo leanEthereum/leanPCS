@@ -182,7 +182,7 @@ theorem reduceF_cost (fold : Fold) (inst : Instance) (input : Bytes) :
   unfold reduceF
   split
   · exact trivial
-  · rename_i P hP
+  next P hP =>
     have hcl : (input.take claimBytesLen).length ≤ 66 := by simp [claimBytesLen, keyBytes, msgBytes]
     have hn : fold.name.length ≤ 26 := by cases fold <;> decide
     refine cost_mono (cost_bind_always (b := 13 * LeanPcs.VCalls.blocks (32 + 384))

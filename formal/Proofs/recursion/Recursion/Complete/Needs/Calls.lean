@@ -8,8 +8,8 @@ public import PcsUse.Cost
 
 leanPCS's honest commitment of a shape of `16 … 32` variables at leanPCS's rate makes at most `2^30` calls of `π`
 (`commitCost`, `PcsUse.commit_cost'`: `5 · 2^27 + 32` at `2^32` words), and its honest opening of a shape of `16 … 28`
-variables at most `2^31` (`openCost`, `PcsUse.prove_cost'`: about `2^31` at `2^28` words, the grinds' searches nearly all
-of them), each table evaluated (`costs_le`). The recursion's shapes: π1's setup (`2^23` words at both deployments),
+variables at most `2^31` (`openCost`, `PcsUse.prove_cost'`: about `2^31` at `2^28` words, the grinds' searches nearly
+all of them), each table evaluated (`costs_le`). The recursion's shapes: π1's setup (`2^23` words at both deployments),
 π2's `W` and setup (`2^m` words) and `Q` (`2^(m+4)`), `16 ≤ m ≤ 24` (`Pi2.Sound.Facts`).
 -/
 

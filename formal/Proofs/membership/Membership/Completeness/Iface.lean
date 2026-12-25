@@ -79,7 +79,8 @@ def tB (data : TData) : E := E.ofLimbs (data.b1.getD 0 0) (data.b1.getD 1 0) (da
 /-- **The second message** of `T`'s data: `A₀, A₁, B₀` the novel-basis polynomials of its columns `0, 1, 2`
 (`2^23` coefficients each), `B₁` the constant `b`. -/
 noncomputable def msg₂ (data : TData) : Membership.F1.TMsg E :=
-  ⟨tablePoly fun b : Fin 23 → Bool ↦ tCoeff data 0 (cubeIdx b), tablePoly fun b : Fin 23 → Bool ↦ tCoeff data 1 (cubeIdx b),
+  ⟨tablePoly fun b : Fin 23 → Bool ↦ tCoeff data 0 (cubeIdx b), tablePoly fun b : Fin 23 → Bool ↦
+      tCoeff data 1 (cubeIdx b),
     tablePoly fun b : Fin 23 → Bool ↦ tCoeff data 2 (cubeIdx b), C (tB data)⟩
 
 /-! ## The prover's `T` data -/

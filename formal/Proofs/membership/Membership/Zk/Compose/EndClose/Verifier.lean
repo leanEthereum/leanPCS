@@ -26,7 +26,8 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
-open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS runS_bind runS_coin runS_pure)
+open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS
+    runS_bind runS_coin runS_pure)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -282,11 +283,13 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorbAll
       [(rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).1,
         (rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).2,
-        (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = za.1.1 := ea
+        (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id)
+            π) = za.1.1 := ea
   have es' : Id.run ((za.1.1.2.absorbAll
       [(rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
         (rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
-        (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = zs.1.1 := es
+        (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id)
+            π) = zs.1.1 := es
   rw [ea', es'] at hcl
   exact ⟨_, _, hcl⟩
 

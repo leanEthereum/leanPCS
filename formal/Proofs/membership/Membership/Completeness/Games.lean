@@ -78,7 +78,8 @@ theorem always_frameS (index : LeanPcs.Commitment) (choice : Security.Membership
 /-- Proving and checking the frame keeps the choice. -/
 theorem always_choice (index : LeanPcs.Commitment) (choice : Security.Membership.CompletenessChoice) :
     Always (proveOf choice >>= frameS index choice).run fun r ↦ (mergeE r).choice = choice :=
-  alwaysM_bind (Q := fun z ↦ z.choice = choice) ((alwaysE_proveAll (failOut choice) Security.Membership.uniformDraw _ _ _).mono
+  alwaysM_bind (Q := fun z ↦ z.choice =
+      choice) ((alwaysE_proveAll (failOut choice) Security.Membership.uniformDraw _ _ _).mono
     fun _ ⟨_, he⟩ ↦ by rw [he]; rfl) fun proof ↦ (always_frameS index choice proof).mono fun _ h ↦ h.1
 
 /-- **An event of a choice in scope is no likelier in `expI` than in the guarded experiment.** -/
@@ -252,7 +253,8 @@ abbrev wordsW (x : BW) : Vector K (2 ^ (deployedIndex.vars + 2)) :=
     x.2.2.2.1 x.2.2.2.2)
 
 /-- After `W`: `T`'s data, its commitment, the verifier's claims. -/
-abbrev GW : Type := (Chain × TData × Array (Array K)) × LeanPcs.Prover.Committed ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ ×
+abbrev GW : Type :=
+    (Chain × TData × Array (Array K)) × LeanPcs.Prover.Committed ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ ×
   (List E × Commitments × Claims)
 
 /-- **From `W`'s commitment to its point.** -/
@@ -272,7 +274,8 @@ def restW (x : BW) (wc : LeanPcs.Prover.Committed ⟨deployedIndex.vars + 2, Fra
     .iProve
   let ot ← proveS Rpm.queryPermutation (failOut x.1.2) p.1.2.1
     (toPoint (deployedIndex.vars + 4) p.1.2.2.2.2.copy.point) .tProve
-  frameS x.1.1 x.1.2 (proofAt x.2.1.commitment wc.commitment p.1.2.1.commitment p.1.2.2.1 p.1.2.2.2.1 p.1.2.2.2.2 ow oi ot)
+  frameS x.1.1 x.1.2 (proofAt x.2.1.commitment wc.commitment p.1.2.1.commitment p.1.2.2.1 p.1.2.2.2.1
+      p.1.2.2.2.2 ow oi ot)
 
 /-- **The guarded experiment as a game with `W`'s opening.** -/
 theorem expG_eqW (adversary : Security.Membership.CompletenessAdversary) :

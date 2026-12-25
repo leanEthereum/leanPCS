@@ -14,8 +14,8 @@ The step S2 of `run_le_ideal` (`announce_step_proved`): from states that hold th
 point of the planted root, `announce` computes that point again and starts the opening from a seed
 that the simulator holds, but for a coincidence of a fresh answer.
 
-* `rooted_of_mem_support_runS`, `sized3_of_mem_support_runS`: a computation of cost at most `Q` adds at most `Q` rooted states,
-  so it takes states of size `N`, the rooted states counted, to states of size `N + Q`.
+* `rooted_of_mem_support_runS`, `sized3_of_mem_support_runS`: a computation of cost at most `Q` adds at most `Q` rooted
+  states, so it takes states of size `N`, the rooted states counted, to states of size `N + Q`.
 * `HeldAt`, `prEvent_not_heldAt_le`: the forward calls that the simulator answers at the inputs of
   a list stay, but for an inverse answer that is one of the inputs, one input among all the states
   at each call.

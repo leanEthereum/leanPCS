@@ -11,7 +11,8 @@ import Base.Evm.Words
 
 `bitOf bytes q` is bit `q % 8` of byte `q / 8`. `pair_bits`: the bits of `H(A ‖ B)` for two 32-byte
 strings are `KeccakBits.hash` of the concatenated bits (`keccak256_bits`); `foldl_bytes_testBit`: bit `j` of a
-big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
+big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's input
+bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
 
 namespace Membership.F0.PcsCircuit

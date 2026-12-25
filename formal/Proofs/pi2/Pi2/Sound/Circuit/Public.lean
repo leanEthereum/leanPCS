@@ -25,7 +25,8 @@ theorem slice_eight (X : Bytes) (l : Nat) : slice X (8 * l) (8 * l + 8) = (X.dro
   simp [slice]
 
 /-- A slice of eight bytes within bounds has length `8`. -/
-theorem slice_eight_length {X : Bytes} {l : Nat} (h : 8 * l + 8 ≤ X.length) : (slice X (8 * l) (8 * l + 8)).length = 8 := by
+theorem slice_eight_length {X : Bytes} {l : Nat} (h : 8 * l + 8 ≤
+    X.length) : (slice X (8 * l) (8 * l + 8)).length = 8 := by
   rw [slice_eight, List.length_take, List.length_drop]
   omega
 

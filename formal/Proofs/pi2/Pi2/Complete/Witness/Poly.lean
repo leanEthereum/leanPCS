@@ -26,7 +26,7 @@ theorem wPoly_eval_omega {m : ℕ} (h36 : m ≤ extBasis) (w : Array K) {i : ℕ
   rw [eval_mlePoly_omega _ _ (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) h36)),
     valueAt_subsetSums h36 _ (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi]
   unfold Spec.Membership.padTo
-  rw [getD_ofFn _ hi]
+  rw [Base.Novel.getD_ofFn _ hi]
 
 end Pi2.Complete
 

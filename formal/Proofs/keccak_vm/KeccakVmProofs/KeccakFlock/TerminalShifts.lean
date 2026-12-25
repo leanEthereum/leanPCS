@@ -44,7 +44,8 @@ variable (lr rd lh rh : ℕ → E) (kr5 kh5 α : E)
 /-- The coefficient of `Corr[rot_i]`. -/
 def laneA (i : ℕ) : E :=
   laneV lr rd rh kr5 kh5 α i * (lh (piInv i) + colSum lh ((piInv i % 5 + 4) % 5)) +
-    rd 2 * laneU lr kr5 α i * (portW lh rh kh5 (piInv i) 2 + colSum (fun q ↦ portW lh rh kh5 q 2) ((piInv i % 5 + 4) % 5))
+    rd 2 * laneU lr kr5 α i *
+        (portW lh rh kh5 (piInv i) 2 + colSum (fun q ↦ portW lh rh kh5 q 2) ((piInv i % 5 + 4) % 5))
 
 /-- The coefficient of `Corr[rot_i + 1]`. -/
 def laneB (i : ℕ) : E :=
@@ -84,7 +85,8 @@ theorem sum_shifts (c : ℕ → E) (hc : ∀ off, needed off = false → c off =
 /-- The rows reading `b[i]` in round `j`: the `t` rows of lanes `x − 1` (left) and `x − 2` (right, times `α`), the
 `A` row of lane `i`. -/
 def laneR (j i : ℕ) : E :=
-  wordW lr rd kr5 (tWord j ((i % 5 + 4) % 5 + 5 * (i / 5))) + α * wordW lr rd kr5 (tWord j ((i % 5 + 3) % 5 + 5 * (i / 5))) +
+  wordW lr rd kr5 (tWord j ((i % 5 + 4) % 5 + 5 * (i / 5))) + α *
+      wordW lr rd kr5 (tWord j ((i % 5 + 3) % 5 + 5 * (i / 5))) +
     wordW lr rd kr5 (stWord (j + 1) i)
 
 theorem laneR_mid {j i : ℕ} (hj : j < 23) (hi : i < 25) : laneR lr rd kr5 α j i = rd (j + 2) * laneU lr kr5 α i := by

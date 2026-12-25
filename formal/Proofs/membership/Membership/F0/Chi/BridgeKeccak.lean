@@ -157,7 +157,8 @@ theorem forIn_range_1_5 {β : Type} (init : β) (f : ℕ → β → Spec.Members
 theorem sim_thetaC (a : WireState) :
     SimR (Q.thetaC a) ((List.range 320).mapM fun k =>
         [1, 2, 3, 4].foldlM
-          (fun acc y => ChiCircuit.Builder.xorG acc (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
+          (fun acc y =>
+            ChiCircuit.Builder.xorG acc (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64 + 5 * y) (k % 64)))
           (ChiCircuit.Builder.State.get (a.map srcTr) (k / 64) (k % 64)))
       (fun c cs => cs.toArray = c.map srcTr ∧ c.size = 320) := by
   rw [mapM_range_320]

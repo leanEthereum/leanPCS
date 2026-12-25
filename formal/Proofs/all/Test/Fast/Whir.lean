@@ -669,7 +669,8 @@ theorem foldK2_eq (r0 r1 : E) (t : Array K) : foldK2 r0 r1 t = foldPairsA r1 (fo
   · simp [foldPairsA]
   · intro i h1 h2
     have hs : (foldPairsA r0 (t.map ofK)).size = t.size / 2 := by simp [foldPairsA]
-    have hR : (foldPairsA r1 (foldPairsA r0 (t.map ofK)))[i] = (foldPairsA r1 (foldPairsA r0 (t.map ofK))).getD i 0 := by
+    have hR : (foldPairsA r1 (foldPairsA r0 (t.map ofK)))[i] =
+        (foldPairsA r1 (foldPairsA r0 (t.map ofK))).getD i 0 := by
       rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2, Option.getD_some]
     simp only [Array.size_ofFn] at h1
     rw [hR, getD_foldPairsA, hs, getD_foldPairsA, getD_foldPairsA, Array.size_map]

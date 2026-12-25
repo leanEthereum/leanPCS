@@ -321,7 +321,8 @@ def outClaims (o : Out) : List (List Word × Word) :=
 
 /-- **The graph is `reduce`'s**: every node the program asks for is in the graph, and the points and values of
 the claims the contract returns are, node for node, the program's. -/
-theorem reduceIds_eq : reduceIds.map outClaims = some (Spec.Membership.Data.graph.claims.map fun c ↦ (c.point, c.value)) := by
+theorem reduceIds_eq : reduceIds.map outClaims =
+    some (Spec.Membership.Data.graph.claims.map fun c ↦ (c.point, c.value)) := by
   decide +kernel
 
 /-- The value it requires nonzero is the one the contract requires nonzero. -/

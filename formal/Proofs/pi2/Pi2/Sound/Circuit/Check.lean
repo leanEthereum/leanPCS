@@ -53,19 +53,30 @@ theorem adapt_publicTerms (L : Layout.Circuit) :
     (adapt L).publicTerms = L.ports.zipIdx.map fun (p, j) ↦ ⟨2 ^ L.logN + j, L.portValue L.publicCounts.1 p.source⟩ :=
   rfl
 
-/-- A passing `shapeOk` gives the sizes, shaped disjoint pairs and no `κ`. -/
-theorem shapeOk_spec {C : Circuit} (h : shapeOk C = true) :
-    16 ≤ C.logN ∧ C.logN ≤ 24 ∧ C.logRow ≤ 5 ∧ C.kappa = [] ∧ (∀ p ∈ C.pairs.toList, pairShapeOk C p = true) ∧
-      (∀ i < C.pairs.size, ∀ x ∈ (Piop.formulaAt C i).cells, x < 2 ^ C.logRow) ∧
-      (∀ i < C.pairs.size, ∀ i' < C.pairs.size, i ≠ i' →
-        pairsApart (C.pairs.getD i default) (C.pairs.getD i' default) = true) ∧
-      pubJ C ≤ 2 ^ 24 ∧ 1 ≤ C.maxGamma ∧ C.maxGamma ≤ 2 ^ 10 ∧
-      ∀ g ∈ (VerifierSpec.of C).groups, ∀ x ∈ g.formula.cells, x < 2 ^ C.logRow := by
+/-- What a passing `shapeOk` gives: the sizes, shaped disjoint pairs and no `κ`. -/
+structure ShapeOk (C : Circuit) : Prop where
+  logN_ge : 16 ≤ C.logN
+  logN_le : C.logN ≤ 24
+  logRow_le : C.logRow ≤ 5
+  kappa : C.kappa = []
+  pairs : ∀ p ∈ C.pairs.toList, pairShapeOk C p = true
+  cells : ∀ i < C.pairs.size, ∀ x ∈ (Piop.formulaAt C i).cells, x < 2 ^ C.logRow
+  apart : ∀ i < C.pairs.size, ∀ i' < C.pairs.size, i ≠ i' →
+    pairsApart (C.pairs.getD i default) (C.pairs.getD i' default) = true
+  pubJ_le : pubJ C ≤ 2 ^ 24
+  maxGamma_pos : 1 ≤ C.maxGamma
+  maxGamma_le : C.maxGamma ≤ 2 ^ 10
+  groupCells : ∀ g ∈ (VerifierSpec.of C).groups, ∀ x ∈ g.formula.cells, x < 2 ^ C.logRow
+
+/-- A passing `shapeOk` gives `ShapeOk`. -/
+theorem shapeOk_spec {C : Circuit} (h : shapeOk C = true) : ShapeOk C := by
   unfold shapeOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff, List.all_eq_true, List.mem_range,
     Bool.or_eq_true, beq_iff_eq, and_assoc] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, fun i hi i' hi' hne ↦ (h7 i hi i' hi').resolve_left hne, h8, h9, h10, h11⟩
+  obtain ⟨logN_ge, logN_le, logRow_le, kappa, pairs, cells, apart, pubJ_le, maxGamma_pos, maxGamma_le,
+    groupCells⟩ := h
+  exact ⟨logN_ge, logN_le, logRow_le, kappa, pairs, cells,
+    fun i hi i' hi' hne ↦ (apart i hi i' hi').resolve_left hne, pubJ_le, maxGamma_pos, maxGamma_le, groupCells⟩
 
 /-- Two of the layout's blocks holding one row are equal. -/
 theorem blocksOk_spec (h : blocksOk L = true) {b b' : Layout.Block} (hb : b ∈ L.blocks) (hb' : b' ∈ L.blocks) {y : Nat}

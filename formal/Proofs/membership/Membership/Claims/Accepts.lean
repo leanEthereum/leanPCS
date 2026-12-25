@@ -250,7 +250,8 @@ theorem normProd'_ne_zero {s : E} (h : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s
 /-- A first coordinate chooses between two halves. -/
 theorem mle_cons {F : Type*} [Field F] [CharP F 2] {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (e : F)
     (u : Fin m → F) :
-    mle c (Fin.cons e u) = (1 + e) * mle (fun b => c (Fin.cons false b)) u + e * mle (fun b => c (Fin.cons true b)) u := by
+    mle c (Fin.cons e u) = (1 + e) * mle (fun b => c (Fin.cons false b)) u + e *
+        mle (fun b => c (Fin.cons true b)) u := by
   rw [← Fin.insertNth_zero', mle_insertNth]
   simp only [Fin.insertNth_zero']
 
@@ -271,7 +272,8 @@ def half (x y : Bool) : E :=
 /-- `W`'s data extension at `witnessData s t` is the halves of `W` combined, over `normProd' s`. -/
 theorem witness_data_mle (h : ∀ k < 23, 1 + QuotientSecurity.sq^[k] s ≠ 0) :
     mle (fun b ↦ ofK (wData W b)) (witnessData s t) =
-      ((1 + t) * ((1 + (t + s) * (1 + t + s)⁻¹) * half W s false false + (t + s) * (1 + t + s)⁻¹ * half W s true false) +
+      ((1 + t) *
+          ((1 + (t + s) * (1 + t + s)⁻¹) * half W s false false + (t + s) * (1 + t + s)⁻¹ * half W s true false) +
         t * ((1 + (t + s) * (1 + t + s)⁻¹) * half W s false true +
           (t + s) * (1 + t + s)⁻¹ * half W s true true)) / normProd' s := by
   have hd : ∀ c : (Fin 22 → Bool) → E, mle c (fun k : Fin 22 ↦ coordFn s k.succ) =
@@ -295,7 +297,8 @@ theorem v_eval : (Membership.F1.mapE (E := E) (readW wiring W).1.v).eval s =
   rfl
 
 theorem digits_succ_add_one :
-    (fun k : Fin 22 ↦ QuotientSecurity.sq^[(k : ℕ) + 1] (s + 1)) = fun k : Fin 22 ↦ QuotientSecurity.sq^[(k : ℕ) + 1] s :=
+    (fun k : Fin 22 ↦ QuotientSecurity.sq^[(k : ℕ) + 1] (s + 1)) = fun k : Fin 22 ↦
+        QuotientSecurity.sq^[(k : ℕ) + 1] s :=
   funext fun k => sq_iterate_succ_add_one k s
 
 theorem u_eval_one : (Membership.F1.mapE (E := E) (readW wiring W).1.u).eval (s + 1) =

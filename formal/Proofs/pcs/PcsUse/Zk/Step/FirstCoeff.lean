@@ -229,9 +229,9 @@ theorem firstCoeffShift_refused {n logInvRate : Nat} {data : Vector K (ZkLayout.
 
 /-- **A shift of the masks of the announced attempt moves the first round message.** Along a
 history with no mismatch, whose announced out-of-domain points the layout admits, that gives a
-first round message, at a batching challenge that is not zero, for each `c` some masks added to those of one attempt keep whether the strategy of the
-honest table reaches the opening's first challenge, and add `c` to the first round message's
-constant coefficient. -/
+first round message, at a batching challenge that is not zero, for each `c` some masks added to those of one attempt
+keep whether the strategy of the honest table reaches the opening's first challenge, and add `c` to the first round
+message's constant coefficient. -/
 theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (ZkLayout.dataLen n)) (ε : E) (hε : ε ≠ 0) (c : E) :
     ∀ τ : GHistory n, ¬Mismatch data τ → OodOkIn τ →
@@ -273,8 +273,8 @@ theorem firstCoeff_shift {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvR
 
 /-- **The first round message is uniform given the history up to the opening's first
 challenge.** Among the masks whose strategy reaches the opening's first challenge after a history
-with no mismatch whose announced out-of-domain points the layout admits, each value of the first round message's constant coefficient, at a batching
-challenge that is not zero, has probability at most `1 / |E|`. -/
+with no mismatch whose announced out-of-domain points the layout admits, each value of the first round message's
+constant coefficient, at a batching challenge that is not zero, has probability at most `1 / |E|`. -/
 theorem firstCoeff_uniform {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
     (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) (hτ : ¬Mismatch data τ)
     (hok : OodOkIn τ) (ε : E) (hε : ε ≠ 0) (g : E) :

@@ -42,8 +42,8 @@ variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra 
 theorem label_uCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (uCell P r j) = pos P r j := by
   fin_cases j <;> simp [uCell, pos, Params.ℓ, label]
 
-/-- The `ṽ`-cell the slot at `y_r + j` pairs: `C` is labelled `y_r + 1 + γ`, `Y` is labelled `y_r + γ = (y_r + 1) + 1 + γ`
-(characteristic 2). -/
+/-- The `ṽ`-cell the slot at `y_r + j` pairs: `C` is labelled `y_r + 1 + γ`, `Y` is labelled
+`y_r + γ = (y_r + 1) + 1 + γ` (characteristic 2). -/
 theorem label_vCell (P : Params K) (r : P.R') (j : Fin 2) : P.ℓ (vCell P r j) = pos P r j + (P.γ + 1) := by
   have h2 : (1 : K) + 1 = 0 := CharTwo.add_self_eq_zero 1
   fin_cases j

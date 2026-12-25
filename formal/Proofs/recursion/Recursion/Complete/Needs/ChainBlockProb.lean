@@ -37,7 +37,7 @@ theorem wOf_nonzero {F : Fold} (hnz : WitnessNonzero F) (hdd : d ∈ deployments
     (hf : pi1FailsOf d b.setup b.choice b.pi1 = false) :
     Pi2.Complete.wPoly (instOf d b).circuit.logN (wOf d b) ≠ 0 := by
   obtain ⟨hpi, -, -, haddr, hz⟩ := hv
-  obtain ⟨-, -, -, -, hpo⟩ := claimOf_facts hpi haddr hz
+  have hpo := (claimOf_facts hpi haddr hz).publicInput
   have e : b.publicInput = b.choice.publicInput := Option.some.inj (hP.symm.trans hpo)
   have hgraph : (Spec.Pi1.record d.pi1Shape b.setup.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv b.setup.pi1)
       b.choice.publicInput b.pi1.stream = some (b.pi1.openings.map Prod.fst) := by

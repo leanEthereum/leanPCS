@@ -288,19 +288,22 @@ theorem port_eq : ∑ q ∈ range 32, ∑ r ∈ range 4, wordTerm Ew sv ρ γ α
       have := mem_range.mp hx
       exact wordTerm_portEmpty Ew sv ρ γ α (q := 25 + (x + 1)) (r := r) (by omega) (by omega) hr4 hr1 (by omega)
   have h0 : ∑ q ∈ range 32, T (4 * q + 0) = ∑ q ∈ range 25, T (stWord 24 q) + T (4 * 25 + 0) := by
-    have e : ∑ q ∈ range 32, T (4 * q + 0) = ∑ q ∈ range 25, T (4 * q + 0) + ∑ x ∈ range (6 + 1), T (4 * (25 + x) + 0) :=
+    have e : ∑ q ∈ range 32, T (4 * q + 0) = ∑ q ∈ range 25, T (4 * q + 0) + ∑ x ∈ range (6 + 1),
+        T (4 * (25 + x) + 0) :=
       Finset.sum_range_add _ 25 (6 + 1)
     rw [e, Finset.sum_range_succ' (fun x ↦ T (4 * (25 + x) + 0)) 6, hz 0 (by decide) (by decide), zero_add]
     rfl
   have h2 : ∑ q ∈ range 32, T (4 * q + 2) = ∑ q ∈ range 25, T (4 * q + 2) := by
-    have e : ∑ q ∈ range 32, T (4 * q + 2) = ∑ q ∈ range 25, T (4 * q + 2) + ∑ x ∈ range (6 + 1), T (4 * (25 + x) + 2) :=
+    have e : ∑ q ∈ range 32, T (4 * q + 2) = ∑ q ∈ range 25, T (4 * q + 2) + ∑ x ∈ range (6 + 1),
+        T (4 * (25 + x) + 2) :=
       Finset.sum_range_add _ 25 (6 + 1)
     have h25 : T (4 * (25 + 0) + 2) = 0 :=
       wordTerm_portEmpty Ew sv ρ γ α (q := 25 + 0) (r := 2) (by omega) (by omega) (by decide) (by decide) (by omega)
     rw [e, Finset.sum_range_succ' (fun x ↦ T (4 * (25 + x) + 2)) 6, hz 2 (by decide) (by decide), zero_add, h25,
       add_zero]
   have h3 : ∑ q ∈ range 32, T (4 * q + 3) = ∑ q ∈ range 25, T (4 * q + 3) + T (4 * 25 + 3) := by
-    have e : ∑ q ∈ range 32, T (4 * q + 3) = ∑ q ∈ range 25, T (4 * q + 3) + ∑ x ∈ range (6 + 1), T (4 * (25 + x) + 3) :=
+    have e : ∑ q ∈ range 32, T (4 * q + 3) = ∑ q ∈ range 25, T (4 * q + 3) + ∑ x ∈ range (6 + 1),
+        T (4 * (25 + x) + 3) :=
       Finset.sum_range_add _ 25 (6 + 1)
     rw [e, Finset.sum_range_succ' (fun x ↦ T (4 * (25 + x) + 3)) 6, hz 3 (by decide) (by decide), zero_add]
   rw [Finset.sum_congr rfl fun q _ ↦ hr q, Finset.sum_add_distrib, Finset.sum_add_distrib, Finset.sum_add_distrib,

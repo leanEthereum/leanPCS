@@ -7,9 +7,9 @@ public import Pi2.Eval.Circuit.Facts
 # π2's compiled circuit: the facts, at the deployed circuits
 
 `circuitCheck rows graph iv`, a part of `acceptsCheck` (evaluated by `lake exe pi2-witness-check` on the deployed
-circuits: π1-rec4's recorded graphs at 8 and 128 signatures, both widths), is the one check the facts below take: the flow of the compiler's run
-passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check. On any witness satisfying
-the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
+circuits: π1-rec4's recorded graphs at 8 and 128 signatures, both widths), is the one check the facts below take: the
+flow of the compiler's run passes `Flow.ok`, and every Keccak-f instance of the run passes its width's instance check.
+On any witness satisfying the compiled circuit `Spec.Pi2.compileLayout rows graph iv`:
 
 * every D8t instance (`keccak8_sound`) and every S32 instance (`keccak32_sound`) of the run pushes, at its last round's
   χ slots, `keccakF1600` of the state its first rows hold.

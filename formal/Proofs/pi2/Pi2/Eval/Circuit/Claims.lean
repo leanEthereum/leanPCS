@@ -156,7 +156,8 @@ def hashOk (i : Nat) (cr : ClaimRec) : Bool :=
   let last0 := insts.getD (ks0.getLast?.getD 0) default
   let last1 := insts.getD (ks1.getLast?.getD 0) default
   let J := portOf c (.claimHash i)
-  chainOk c F insts ks0 (cr.message ++ constantBits [0]) 4 && chainOk c F insts ks1 (cr.message ++ constantBits [1]) 4 &&
+  chainOk c F insts ks0 (cr.message ++ constantBits [0]) 4 &&
+      chainOk c F insts ks1 (cr.message ++ constantBits [1]) 4 &&
     cr.hash.size == 320 &&
     (List.range 320).all (fun j ↦ F.producerOf (cr.hash.getD j 0) != noneV &&
       F.producerOf (cr.hash.getD j 0) == if j < 256 then last0.outPos (j / 64) (j % 64)

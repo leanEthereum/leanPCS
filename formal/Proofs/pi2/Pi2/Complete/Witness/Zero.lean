@@ -27,7 +27,7 @@ theorem graph_zero_of_run {graph : Spec.Pi1.Graph} {iv P S : Bytes} {claims : Li
   · rw [runWith_values graph iv P S] at h
     simp only [Id.run_bind] at h
     split at h
-    · rename_i hz
+    next hz =>
       simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hz
       exact hz.1
     · cases h
@@ -86,7 +86,7 @@ theorem claimOk_free {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array
   obtain ⟨-, h⟩ := h
   split at h
   · cases h
-  · rename_i chunks _
+  next chunks _ =>
     generalize chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
     simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h

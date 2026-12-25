@@ -38,7 +38,8 @@ open Membership.F1 (Wiring pinCount)
 /-! ## Generic facts -/
 
 /-- The verifier's digits: entry `k < n` of `chain x n` is `S^k(x)`. -/
-theorem chain_getD {F : Type} [Field F] (x : F) {n k : ℕ} (hk : k < n) : (Spec.Membership.chain x n).getD k 0 = QuotientSecurity.sq^[k] x := by
+theorem chain_getD {F : Type} [Field F] (x : F) {n k : ℕ} (hk : k < n) : (Spec.Membership.chain x n).getD k 0 =
+    QuotientSecurity.sq^[k] x := by
   induction n generalizing x k with
   | zero => omega
   | succ n ih =>
@@ -106,7 +107,8 @@ theorem vT'_eq : Membership.F1.vT' (params wiring) = digitPoly 23 := by
   rw [T'_eq_image, prod_image fun a _ b _ h => point_inj23 h, ← e]
 
 /-- **`Z'(s) = w₂₃(s)`.** -/
-theorem vT'_eval (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.vT' (params wiring)) : E[X]).eval s = QuotientSecurity.sq^[23] s := by
+theorem vT'_eval (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.vT' (params wiring)) : E[X]).eval s =
+    QuotientSecurity.sq^[23] s := by
   rw [vT'_eq, Membership.F1.mapE, map_digitPoly, digitPoly_eval]
 
 /-! ## The rows' polynomial -/
@@ -255,7 +257,8 @@ theorem prod_pinSet_eval (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨
 
 /-- **`Z'(s) = (Z'/Z_{P'})(s) · Z_{P'}(s)`.** -/
 theorem cofPins_mul_nodE (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_of_lt_of_le k.isLt (by decide)⟩)
-    (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s * nodE s = QuotientSecurity.sq^[23] s := by
+    (s : E) : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s * nodE s =
+        QuotientSecurity.sq^[23] s := by
   rw [← vT'_eval wiring, ← prod_pinSet_eval hpins]
   have hsplit : Membership.F1.vT' (params wiring) =
       Membership.F1.cofPins (params wiring) * ∏ y ∈ Membership.F1.pinSet (params wiring), (X - C y) := by
@@ -392,7 +395,8 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_
     simp only [hval]
     rw [show ∏ i ∈ (univ : Finset (Fin pinCount)), (s - vE i) = nodE s from by
       unfold nodE vE; exact prod_congr rfl fun k _ => CharTwo.sub_eq_add _ _]
-  have hcof : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s = QuotientSecurity.sq^[23] s * (nodE s)⁻¹ := by
+  have hcof : (Membership.F1.mapE (E := E) (Membership.F1.cofPins (params wiring)) : E[X]).eval s =
+      QuotientSecurity.sq^[23] s * (nodE s)⁻¹ := by
     rw [← cofPins_mul_nodE hpins s, mul_assoc, mul_inv_cancel₀ hN, mul_one]
   have hw : ∀ i : Fin pinCount, Lagrange.nodalWeight univ vE i = ofK (pinWeights.getD i 0) := fun i => by
     rw [ofK_pinWeights i.isLt, Lagrange.nodalWeight, prod_inv_distrib]

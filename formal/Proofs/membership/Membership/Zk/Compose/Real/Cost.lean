@@ -20,7 +20,8 @@ namespace Membership.Zk.Compose
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
 open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
-open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost length_of_mem_support_draws liftZ liftZ_liftCoins_bind_cost zCost)
+open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost length_of_mem_support_draws liftZ
+    liftZ_liftCoins_bind_cost zCost)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -111,7 +112,8 @@ end T
 
 theorem maskedOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 2) + (tCommitCalls + ((labelCalls + 10) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls))))))) ≤ 2 ^ 90 := by
-  simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost, LeanPcs.Zk.Calls.proverCosts,
+  simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
+      LeanPcs.Zk.Calls.proverCosts,
     LeanPcs.Zk.Calls.verifierCosts, blocks, grindTries]
   norm_num
 

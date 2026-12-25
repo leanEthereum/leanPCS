@@ -33,7 +33,8 @@ theorem at_powers (x : E) {n k : Nat} (hk : k < n) : at! (powers x n) k = x ^ k 
   unfold at! powers
   suffices ∀ (l : List Nat) (out : Array E) (p : E), p = x ^ out.size →
       (∀ j < out.size, out.getD j 0 = x ^ j) →
-      ∀ j < out.size + l.length, (l.foldl (fun (acc : Array E × E) _ ↦ (acc.1.push acc.2, acc.2 * x)) (out, p)).1.getD j 0
+      ∀ j < out.size + l.length,
+          (l.foldl (fun (acc : Array E × E) _ ↦ (acc.1.push acc.2, acc.2 * x)) (out, p)).1.getD j 0
         = x ^ j by
     exact this (List.range n) #[] 1 (by simp) (by simp) k (by simpa using hk)
   intro l
@@ -78,7 +79,8 @@ theorem Formula_eval_congr (f : Formula) {g₁ g₂ : Nat → E} (h : ∀ x ∈ 
   rw [Lin_eval_congr f.lin (fun x hx ↦ hmem x (List.mem_append_left _ hx))]
   apply List.foldl_ext
   rintro acc ⟨c, a, b⟩ hp
-  show acc + c.eval gammas * a.eval g₁ gammas * b.eval g₁ gammas = acc + c.eval gammas * a.eval g₂ gammas * b.eval g₂ gammas
+  show acc + c.eval gammas * a.eval g₁ gammas * b.eval g₁ gammas = acc + c.eval gammas * a.eval g₂ gammas *
+      b.eval g₂ gammas
   rw [Lin_eval_congr a (fun x hx ↦ hmem x (List.mem_append_right _
       (List.mem_flatMap.mpr ⟨_, hp, List.mem_append_left _ hx⟩))),
     Lin_eval_congr b (fun x hx ↦ hmem x (List.mem_append_right _

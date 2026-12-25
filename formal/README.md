@@ -269,9 +269,9 @@ failing modules none of whose imports fail. The common breakages are local by co
   each module of MODULE's package reads.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom` or leftover of
   interactive work (`exact?`, `simp?`, `#exit`, …); no `maxHeartbeats` or `maxRecDepth` override, option for the whole
-  file or `import all` that `tools/lint-allow.txt` does not list; a reason beside every `set_option`; no `#print
-  axioms` outside the audits; and each proof package's audit present, a root of its library, importing every module
-  of the package.
+  file, `import all` or line over 120 columns that `tools/lint-allow.txt` does not list (long lines: generated data
+  only, and the files not wrapped yet); a reason beside every `set_option`; no `#print axioms` outside the audits; and
+  each proof package's audit present, a root of its library, importing every module of the package.
 
 ## Differential runners
 

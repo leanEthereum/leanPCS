@@ -273,7 +273,7 @@ theorem lin_eval_of_single {l : Lin} {x : Nat} (h : l.single = some x) (cell : N
         obtain ⟨k, x'⟩ := t
         simp only [Lin.single] at h
         split at h
-        · rename_i hk
+        next hk =>
           cases h
           show 0 + k.eval gammas * cell x = cell x
           rw [coeff_eval_of_isOne hg0 hk, zero_add, one_mul]
@@ -440,9 +440,7 @@ theorem groupAtoms_planned (hcell : ∀ x < W, val x = at! v x) (P : List (Nat �
       kE k + (set.map val).sum = g.formula.eval (fun c ↦ at! v c) gammas := by
   rw [groupAtoms_eq] at h hpre
   unfold groupAtoms' at h hpre
-  split at h
-  · cases h
-  rename_i hc
+  split_ifs at h with hc
   rw [ite_eq_right hc] at hpre
   simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, Bool.not_eq_false] at hc
   obtain ⟨⟨hrole, hbase⟩, hone⟩ := hc
@@ -459,7 +457,8 @@ theorem groupAtoms_planned (hcell : ∀ x < W, val x = at! v x) (P : List (Nat �
       refine ⟨congrArg List.sum (List.map_congr_left fun x hx ↦ hcell x (hcellsW x hx)), fun x hx ↦ ?_⟩
       have := hcellsW x hx; omega
     obtain ⟨hsum, hbd⟩ := foldl_atomStep_inv W v hg0 val Ps hprod g.formula.products P _ _ hpre hinit atoms hF
-    refine ⟨of_not_not hrole, nodup_cancelPairs (List.pairwise_mergeSort' (fun x1 x2 ↦ x1 ≤ x2) atoms), fun x hx ↦ ?_, ?_⟩
+    refine ⟨of_not_not hrole, nodup_cancelPairs (List.pairwise_mergeSort' (fun x1 x2 ↦ x1 ≤ x2) atoms),
+        fun x hx ↦ ?_, ?_⟩
     · have hx' := List.mem_mergeSort.mp (mem_of_mem_cancelPairs hx)
       have := hbd x hx'
       have := hpre.length_le
@@ -659,7 +658,8 @@ def SetsOK (next : Nat) (sets : List (Option (K × List Nat))) : Prop :=
 
 /-- One pairing: the sets holding both atoms swap them for the fresh atom `next = a + b`. -/
 theorem setsOK_pair {next : Nat} {sets : List (Option (K × List Nat))} (h : SetsOK v gammas val groups next sets)
-    {a b : Nat} (hab : a ≠ b) (hnext : ∀ set : List Nat, (∃ (gi : Nat) (k : K), sets[gi]? = some (some (k, set))) → a ∈ set → b ∈ set →
+    {a b : Nat} (hab : a ≠ b) (hnext : ∀ set : List Nat, (∃ (gi : Nat) (k : K), sets[gi]? = some (some (k, set))) →
+        a ∈ set → b ∈ set →
       val next = val a + val b) :
     SetsOK v gammas val groups (next + 1) (sets.map fun s ↦ s.map fun (k, set) ↦
       if set.contains a && set.contains b then

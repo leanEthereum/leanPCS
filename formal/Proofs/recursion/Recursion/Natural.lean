@@ -92,7 +92,8 @@ theorem chanMap_lift [LawfulMonad m] [LawfulMonad n] {α : Type} (y : m α) :
   simp only [hpure]
 
 include hpure hbind in
-theorem chanMap_mapM [LawfulMonad m] [LawfulMonad n] {α β : Type} (f : α → ChanM m β) (g : α → ChanM n β) (h : ∀ a, chanMap φ (f a) = g a) :
+theorem chanMap_mapM [LawfulMonad m] [LawfulMonad n] {α β : Type} (f : α → ChanM m β) (g : α → ChanM n β)
+    (h : ∀ a, chanMap φ (f a) = g a) :
     ∀ l : List α, chanMap φ (l.mapM f) = l.mapM g
   | [] => chanMap_pure φ hpure _
   | a :: l => by
@@ -124,7 +125,8 @@ theorem chanMap_nextScalar : chanMap φ (nextScalar (m := m)) = nextScalar := by
   exact bind_congr fun _ ↦ chanMap_pure φ hpure _
 
 include hpure hbind in
-theorem chanMap_nextScalars [LawfulMonad m] [LawfulMonad n] (k : Nat) : chanMap φ (nextScalars (m := m) k) = nextScalars k :=
+theorem chanMap_nextScalars [LawfulMonad m] [LawfulMonad n] (k : Nat) : chanMap φ (nextScalars (m := m) k) =
+    nextScalars k :=
   chanMap_mapM φ hpure hbind _ _ (fun _ ↦ chanMap_nextScalar φ hpure hbind) _
 
 include hpure hbind in
@@ -222,7 +224,7 @@ theorem verifyWith_natural (inst : Instance) (claim stream : Bytes) :
   unfold Instance.verifyWith
   split
   · exact hpure _
-  · rename_i publicInput _
+  next publicInput _ =>
     rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind]
