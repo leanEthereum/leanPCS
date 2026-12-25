@@ -116,15 +116,18 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
 
 The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier
 message. **The PIOP's rounds**, as the Lean charges them (each challenge a fresh SHAKE256-320 answer, `2^128` answers
-a value of `E`; a round's bad set times the candidate tables of the roots absorbed before it, leanPCS's level-0 lists
-`86` at `W`'s `2^26` words and `58` at `T`'s `2^28`, twice each): `α` at most `3 · 2^24 + 4` values (step 4) with `W`'s
-candidates, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both: `2^-152.70` a
-call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
+a value of `E`; a round's bad set times the words the commitments absorbed before it can be read as: two a commitment,
+the sole candidate of leanPCS's level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the
+commitment's out-of-domain answer on the point as far as known, in each of two readings of the word): `α` at most
+`3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic)
+and `r` one with both, and the out-of-domain events (two candidates made to agree by a coordinate, `C(86, 2)` pairs;
+a candidate made to fit an answer named before its point was known, paid once a commitment named and a coordinate):
+`2^-164.19` a call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
 state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every
 adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's
-honest opening included): the Lean proves `ksBound` at **152.7 bits**, the rounds the limit; the frame's `h40`
-collision (one SHAKE256-320 call, `T²/2^320`) is charged there too ([`formal/README.md`](../formal/README.md)). The
-statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
+honest opening included): the Lean proves `ksBound` at **157.4 bits**, the openings' `3 · 2^-160` a call the limit;
+the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged there too
+([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 

@@ -12,9 +12,9 @@ SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permuta
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`, a sum of named terms: 152.7 bits, the worst case over every number of calls `T` as
+  accepted; bound `ksBound Q`, a sum of named terms: 157.3 bits, the worst case over every number of calls `T` as
   `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
-  honest opening's calls), the chain the limit. No running time is asked of the extractor.
+  honest opening's calls), the openings' extraction the limit. No running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
@@ -135,13 +135,13 @@ def gameCalls (Q : Nat) : Nat := setupCalls + Q + checkCalls
 extracts the index's words from its commitment. -/
 def indexOpenCalls : Nat := 1679213208
 
-/-- **`W`'s candidate words under a root**: leanPCS's level-0 list at `2^26` words (`86`), from the answers known
-and from none. -/
-def listW : Nat := 2 * 86
+/-- **`W`'s words under a commitment**: the sole candidate of leanPCS's level-0 list that fits the commitment's
+out-of-domain answer on the point as far as known, in each of two readings of the word (from the answers known and
+from none). -/
+def listW : Nat := 2
 
-/-- **`T`'s candidate words under a root**: leanPCS's level-0 list at `2^28` words (`58`), from the answers known
-and from none. -/
-def listT : Nat := 2 * 58
+/-- **`T`'s words under a commitment**: as `W`'s. -/
+def listT : Nat := 2
 
 /-- **`α`'s bad values** (`docs/membership.md` §4): `E1 = 2 · 2^24 + d + 4 ≤ 3 · 2^24 + 4`. -/
 def badAlpha : Nat := 3 * 2 ^ 24 + 4
@@ -155,16 +155,23 @@ def badT : Nat := 2
 /-- **`r`'s bad values**: the wiring line's one. -/
 def badR : Nat := 1
 
-/-- **The bad challenges of one chain message**, each round's bad values times its roots' candidates: `α` after `W`,
+/-- **The bad challenges of one chain message**, each round's bad values times its commitments' words: `α` after `W`,
 `s`, `t` and `r` after `W` and `T`. -/
 def chainCount : Nat := badAlpha * listW + badS * (listW * listT) + badT * (listW * listT) + badR * (listW * listT)
 
-/-- **The chain**: each call's answer is a challenge in its round's bad set, `chainCount` of `2^192`. -/
-def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * chainCount / 2 ^ 192
+/-- **The out-of-domain events' coordinates a call**: two candidates of one of two readings, at `W`'s or `T`'s shape,
+made to agree (`2 · 2 · C(86, 2)`, `C(86, 2) = 3655`); a candidate made to fit late, paid once for each commitment
+named at each of the two shapes and each of its `28` coordinates (`2 · 2 · 86 · 28`). -/
+def oodCount : Nat := 4 * 3655 + 2 * (2 * 86 * 28)
+
+/-- **The chain**: each call's answer is a challenge in its round's bad set, or a coordinate in an out-of-domain
+event's, `chainCount + oodCount` of `2^192`. -/
+def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (chainCount + oodCount) / 2 ^ 192
 
 /-- **The chain's states and the roots' words**: a new answer is a state used before, an answer repeated, a root named
-before, or a word under a known root (`6 |H| + 2` digests of `2^320`). -/
-def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (6 * gameCalls Q + 2) / 2 ^ 320
+before or found after one of its coordinates was asked, or a word under a known root (`7 |H| + 2` digests of
+`2^320`). -/
+def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (7 * gameCalls Q + 2) / 2 ^ 320
 
 /-- **The frame's `h40` statement collision** (SHAKE256-320, 320 bits). -/
 def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 320
@@ -182,12 +189,12 @@ def indexTerm (Q : Nat) : Rat :=
 
 /-- **The permutation's model**: capacity collisions, in the chain's and the frame's games, and the lazy sampling. -/
 def modelTerm (Q : Nat) : Rat :=
-  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 4 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
+  2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 5 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
-game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^152.7` (the chain)
-`+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 7 T² / 2^320` (the states and the frame's `h40`), so
-`152.7` bits as `−log₂ sup min(1, ε)/T`. -/
+game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain, its
+out-of-domain events included) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 16 T² / 2^320` (the
+states, the frame's `h40` and the extractions' digests), so `157.3` bits as `−log₂ sup min(1, ε)/T`. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 
