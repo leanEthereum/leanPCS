@@ -309,13 +309,12 @@ theorem memTable_messages (idx cnt a b c : K) (data : ProverData K) :
       [(MemPush.name, #[idx, 1, a, b, c]), (MemPull.name, #[idx, cnt, a, b, c])] := by
   rw [Air.Flat.Component.interactionsValues_eq]
   simp only [Operations.interactionValues, Environment.fromArray, size, ProvableStruct.combinedSize,
-      ProvableStruct.combinedSize', instProvableTypeFields.eq_1, ProvableStruct.combinedSize'.eq_2,
-      ProvableStruct.combinedSize'.eq_1, Nat.add_zero, Nat.reduceAdd, toElements, ProvableStruct.structToElements_eq,
+      ProvableStruct.combinedSize', Nat.add_zero, Nat.reduceAdd, toElements, ProvableStruct.structToElements_eq,
       components, toComponents, ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl,
       Vector.getElem?_toArray, Component.rowOperations, Circuit.operations, memTable, CircuitType.var_of_provableType,
       MemPush, MemPull, Circuit.bind_def, Channel.push, Channel.pushed, Channel.pull, Channel.pulled, List.cons_append,
       List.nil_append, ↓ProvableStruct.varFromOffset_eq_varFromOffset, ProvableStruct.varFromOffset,
-      ProvableStruct.varFromOffset.go.eq_2, varFromOffset, fromElements, zero_add, Vector.mapRange_succ,
+      varFromOffset, fromElements, zero_add, Vector.mapRange_succ,
       Vector.mapRange_zero, Vector.push_mk, List.push_toArray, ProvableStruct.varFromOffset.go, add_zero,
       MemRow.fromComponents_cons, Operations.interactions_interact, Operations.interactions_nil, List.map_cons,
       AbstractInteraction.eval, ChannelInteraction.toRaw_channel, ChannelInteraction.toRaw_direction, pushed_direction,
@@ -340,8 +339,7 @@ theorem bytecodeTable_messages (idx cnt opc o₁ o₂ o₃ o₄ o₅ o₆ o₇ :
   simp only [List.cons.injEq, Prod.mk.injEq, true_and, and_true, AbstractInteraction.eval]
   simp only [Vector.mapRange_succ, Vector.mapRange_zero, Nat.add_zero, Vector.push_mk,
     Nat.reduceAdd, Array.push_empty, ChannelInteraction.toRaw_channel, Channel.toRaw_arity, size,
-    ProvableStruct.combinedSize, ProvableStruct.combinedSize', instProvableTypeFields.eq_1,
-    ProvableStruct.combinedSize'.eq_2, ProvableStruct.combinedSize'.eq_1, toElements,
+    ProvableStruct.combinedSize, ProvableStruct.combinedSize', toElements,
     ProvableStruct.structToElements_eq, components, toComponents,
     ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl,
     Vector.getElem?_toArray, ChannelInteraction.toRaw_msg, List.push_toArray, List.cons_append,

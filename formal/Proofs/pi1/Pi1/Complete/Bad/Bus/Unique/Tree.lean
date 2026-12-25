@@ -105,7 +105,7 @@ theorem levelsM_logForm (g : KeccakState → KeccakState) :
         Pure.pure (level :: rest))
       ((levelsM_logForm g k (parentsOf g k level)).bind
         (f := fun rest ↦ Pure.pure (level :: rest)) (LogForm.pure _))
-    rw [levelsM_succ_id, levelLog, LeanPcs.Prover.levelsM.eq_2]
+    rw [levelsM_succ_id, levelLog, LeanPcs.Prover.levelsM]
     simpa only [List.nil_append] using h
 
 /-- **The top of a level of `2^k` nodes** at `g`. -/

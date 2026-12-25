@@ -78,7 +78,7 @@ theorem pair_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t
       (Spec.Pi1.Prover.batchRounds (permOf g) scales P.vars fuel
         ((t.fold u.1 r.length).fold u.2 (r.length + 1), r ++ [u.1, u.2],
           Spec.Pi1.Prover.polyEvalE cs (narrow s.1))).run s.2 := by
-  simp only [Spec.Pi1.Prover.batchRounds, hr, ↓reduceIte, ← roundG.eq_1]
+  simp only [Spec.Pi1.Prover.batchRounds, hr, ↓reduceIte, ← roundG.eq_def]
   rw [pairCheck_bne h hr scales hs]
   simp only [Bool.false_eq_true, ↓reduceIte, StateT.run_bind, sendAll_run, pure_bind, sampleNarrowW_run]
 
@@ -286,7 +286,7 @@ theorem last_run (g : KeccakState → KeccakState) {P : ProdSum} {r : List E} {t
           q.1 + (claim + q.2) * narrow s.1 + q.2 * narrow s.1 * narrow s.1)).run s.2 := by
   have h1 : ¬ r.length + 2 ≤ P.vars := by omega
   have h2 : r.length < P.vars := by omega
-  simp only [Spec.Pi1.Prover.batchRounds, h1, h2, ↓reduceIte, ← lastQ.eq_1]
+  simp only [Spec.Pi1.Prover.batchRounds, h1, h2, ↓reduceIte, ← lastQ.eq_def]
   simp only [StateT.run_bind, send_run, pure_bind, sampleNarrowW_run, write_write, scalarsBytes]
   rfl
 
