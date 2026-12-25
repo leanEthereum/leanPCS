@@ -246,6 +246,7 @@ import LeanPcs.Zk.Coupling
 import LeanPcs.Zk.ExistsData
 import LeanPcs.Zk.FirstMessage
 import LeanPcs.Zk.Hybrids
+import LeanPcs.Zk.IdealWorld
 import LeanPcs.Zk.Invisible
 import LeanPcs.Zk.Lanes320
 import LeanPcs.Zk.Main

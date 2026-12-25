@@ -1,6 +1,10 @@
 module
 
 public import LeanPcs.Zk.Main
+public import LeanPcs.Zk.Calls
+public import LeanPcs.Zk.Step.RomCloseLazy
+public import LeanPcs.Zk.Step.EverBad
+public import LeanPcs.Zk.Step.RefuseClose
 public import LeanPcs.Complete.ZkRefusalLazy
 
 /-!
