@@ -37,7 +37,7 @@ crates/leanvm/statement/src/layout.rs):
 The figure printed is the rounds alone, not a security level: -log2 of a query's error, the weakest round after its
 lists plus the openings' 2^-160 (`rounds_bits`), the rounds summed printed too (the interactive protocol's error). It
 has no term for the transcript's collisions (a SHAKE256 chain with a 40-byte state: `(Q + 2^41)^2 / 2^313` in the
-Lean's `Security.Pi1.ksBound`, 144.0 bits with its rounds summed), the worst case over every adversary and every number
+Lean's `Security.Pi1.ksBound`, 151.95 bits with its rounds summed), the worst case over every adversary and every number
 of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
