@@ -82,6 +82,7 @@ theorem pcsStatementWith_natural (claims : List Bytes) :
     φ (Frame.pcsStatementWith π claims) = Frame.pcsStatementWith (fun y ↦ φ (π y)) claims := by
   simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, hbind,
     LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, h40With_natural φ hpure hbind]
+  rfl
 
 /-- **The index's commitment.** -/
 theorem commitWith_natural (index : Index) :

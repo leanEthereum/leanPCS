@@ -2,6 +2,7 @@ module
 
 public import LeanPcs.Protocol.KeccakHash
 public import PcsUse.Multi
+public import LeanPcs.OpenPruned
 
 /-!
 # The proof frame's binding
