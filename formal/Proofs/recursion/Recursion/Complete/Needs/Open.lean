@@ -498,7 +498,7 @@ end Q
 
 /-- **π2's openings refused**: at most three times leanPCS's completeness bound, given `Pi1Honest` and `Deployed`,
 with either fold. -/
-theorem openNeedsF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) : OpenNeedsF F := by
+theorem openNeeds (hp : Pi1Honest) {F : Fold} (hd : Deployed F) : OpenNeeds F := by
   intro d hdd program adversary Q hb
   have hw := pr_wProve_le d hp hd hdd program adversary Q hb
   have hs := pr_sProve_le d hp hd hdd program adversary Q hb
@@ -510,9 +510,6 @@ theorem openNeedsF (hp : Pi1Honest) {F : Fold} (hd : Deployed F) : OpenNeedsF F 
   beta_reduce at s1 s2
   unfold OpenEv
   linarith
-
-/-- **π2's openings refused** at D8t. -/
-theorem openNeeds (hp : Pi1Honest) (hd : Deployed .values) : OpenNeeds := openNeedsF hp hd
 
 end Recursion.Complete
 

@@ -375,7 +375,7 @@ theorem honest_accepts {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : Algeb
   have hc := ha inst g (claimOf choice).bytes reads w choice.publicInput stream wCom qCom head
     (hd.fold d hdd st.pi1) hfacts hpo hreads3 (hd.logRow d hdd st.pi1) (hd.blockDiag d hdd st.pi1)
     (by rw [hreads, Recursion.Reduce.length_flatten_claimHash, List.length_map, hl3]) hsig hholds hsat
-    (fun hb ↦ hwz hb d hdd st.pi1 choice.publicInput pi1.stream _ hpi hgraph) hstr
+    (hwz d hdd st.pi1 choice.publicInput pi1.stream _ hpi hgraph) hstr
     (headOf_of_verifyT g hT) halpha reduced hver
   have hhashes : reduced.hashes = (pi1.openings.map Prod.fst).map Frame.claimHash :=
     hashes_eq_claimHash (by rw [List.length_map, hl3]) hreads (by rw [hhs, hhl]; rfl)

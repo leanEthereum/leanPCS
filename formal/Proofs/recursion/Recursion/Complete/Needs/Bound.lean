@@ -14,8 +14,8 @@ not made or the frame check's `α` degenerate (`Stopped`) is one of (`stopped_sp
 * **`NeverEv`**: the setup without a commitment, π1's prover making no proof (π1's run then fails), a claim not π2's,
   a commitment not made, nothing made with no stop named, for a choice in scope.
 
-**`needs_of`**: `Needs proposedBound` from the three events' bounds (`OpenNeeds`, `ChainNeeds`, `NeverNeeds`), and
-**`completeness_with`**: the recursion's completeness at D8t at `proposedBound`, the bound of membership's form.
+**`needs_of`**: `Needs fold proposedBound` from the three events' bounds (`OpenNeeds`, `ChainNeeds`, `NeverNeeds`),
+and **`completeness_with`**: the recursion's completeness of a fold at `proposedBound`, the bound of membership's form.
 -/
 
 @[expose] public section
@@ -61,31 +61,22 @@ def Budget (adversary : Setup → Rpm.Comp CompletenessChoice) (Q : ℕ) : Prop 
   (∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) ∧ Q < 2 ^ 200
 
 /-- **π2's openings refused**, for a fold: at most leanPCS's completeness bound each. -/
-def OpenNeedsF (F : Fold) : Prop :=
+def OpenNeeds (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q →
     Rpm.Pr (Rpm.run (gameN d program adversary)) OpenEv ≤ 3 * LeanPcs.completenessBound (Q + 2 ^ 35)
 
 /-- **The chain's degenerate events**, for a fold: at most `(Q + 2^35) / 2^160 + (Q + 2^35)² / 2^250`. -/
-def ChainNeedsF (F : Fold) : Prop :=
+def ChainNeeds (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q →
     Rpm.Pr (Rpm.run (gameN d program adversary)) (ChainEv d program) ≤
       ((Q : ℚ) + 2 ^ 35) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 35) ^ 2 / 2 ^ 250
 
 /-- **The stops that never happen**, for a fold, have probability zero. -/
-def NeverNeedsF (F : Fold) : Prop :=
+def NeverNeeds (F : Fold) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q → Rpm.Pr (Rpm.run (gameN d program adversary)) (NeverEv d program) = 0
-
-/-- `OpenNeedsF` at D8t. -/
-abbrev OpenNeeds : Prop := OpenNeedsF .values
-
-/-- `ChainNeedsF` at D8t. -/
-abbrev ChainNeeds : Prop := ChainNeedsF .values
-
-/-- `NeverNeedsF` at D8t. -/
-abbrev NeverNeeds : Prop := NeverNeedsF .values
 
 /-- **The honest run's stops split** in the three events. -/
 theorem stopped_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o : NOut)
@@ -105,9 +96,9 @@ theorem stopped_split (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
     · exact Or.inl (Or.inr (Or.inl hs))
     · exact Or.inl (Or.inr (Or.inr hs))
 
-/-- **`NeedsF` at `proposedBound`**, from the three events' bounds. -/
-theorem needs_ofF {F : Fold} (hp : Pi1Honest) (ho : OpenNeedsF F) (hc : ChainNeedsF F) (hn : NeverNeedsF F) :
-    NeedsF F proposedBound := by
+/-- **`Needs` at `proposedBound`**, from the three events' bounds. -/
+theorem needs_of {F : Fold} (hp : Pi1Honest) (ho : OpenNeeds F) (hc : ChainNeeds F) (hn : NeverNeeds F) :
+    Needs F proposedBound := by
   intro d hd program adversary Q hQ hQs
   have hb : Budget adversary Q := ⟨hQ, hQs⟩
   rw [expT_eq_expN hp, PcsUse.Pr_run_map]
@@ -131,10 +122,6 @@ theorem needs_ofF {F : Fold} (hp : Pi1Honest) (ho : OpenNeedsF F) (hc : ChainNee
   generalize Rpm.Pr (Rpm.run (expN d program adversary).run) (fun a ↦ NeverEv d program (mergeE a)) = z at h0 s2
   linarith
 
-/-- **`Needs` at `proposedBound`**, from the three events' bounds (D8t). -/
-theorem needs_of (hp : Pi1Honest) (ho : OpenNeeds) (hc : ChainNeeds) (hn : NeverNeeds) : Needs proposedBound :=
-  needs_ofF hp ho hc hn
-
 /-- `proposedBound` reaches `1` past `2^200` calls. -/
 theorem proposedBound_big (Q : ℕ) (hQ : 2 ^ 200 ≤ Q) : 1 ≤ proposedBound Q := by
   unfold proposedBound
@@ -156,17 +143,10 @@ theorem proposedBound_eq (F : Fold) : proposedBound = completenessBound F := by
 
 /-- **The recursion's completeness of a fold at `proposedBound`**, from the witness's and the algebra's facts,
 `Pi1Honest`, `Deployed` and the three events' bounds. -/
-theorem completeness_withF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
-    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) (ho : OpenNeedsF F) (hc : ChainNeedsF F)
-    (hn : NeverNeedsF F) : CompletenessWith F proposedBound :=
-  completeness_of_needsF hw ha hnz hp hd (needs_ofF hp ho hc hn) proposedBound_big
-
-/-- **The recursion's completeness at D8t at `proposedBound`**, from the witness's and the algebra's facts,
-`Pi1Honest`, `Deployed` and the three events' bounds. -/
-theorem completeness_with (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed .values) (ho : OpenNeeds) (hc : ChainNeeds) (hn : NeverNeeds) :
-    CompletenessWith .values proposedBound :=
-  completeness_of_needs hw ha hp hd (needs_of hp ho hc hn) proposedBound_big
+theorem completeness_with {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) (ho : OpenNeeds F) (hc : ChainNeeds F)
+    (hn : NeverNeeds F) : CompletenessWith F proposedBound :=
+  completeness_of_needs hw ha hnz hp hd (needs_of hp ho hc hn) proposedBound_big
 
 end Recursion.Complete
 

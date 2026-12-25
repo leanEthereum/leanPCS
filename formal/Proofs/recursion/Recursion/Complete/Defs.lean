@@ -78,9 +78,8 @@ structure Deployed (F : Fold) : Prop where
 open Pi2.Complete Pi2.Sound in
 /-- **The algebra's claims half, for a fold**: an instance of the fold, shaped (`Facts`, three hash reads, its rows,
 `blockCheck`), a witness holding π2's relation with every public term and of nonzero polynomial, the honest stream at a
-permutation `g` (with the block fold, its polynomial nonzero): off a degenerate `α`, any reduction of it gives
-`Pi2.Complete.HonestClaims`. From `AlgebraFacts .values`
-(`algebraClaims_values`) and `AlgebraFactsBlock` (`algebraClaims_block`). -/
+permutation `g`: off a degenerate `α`, any reduction of it gives `Pi2.Complete.HonestClaims`. From
+`AlgebraFacts .values` (`algebraClaims_values`) and `AlgebraFactsBlock` (`algebraClaims_block`). -/
 def AlgebraClaims (F : Fold) : Prop :=
   ∀ (inst : Instance) (g : KeccakState → KeccakState) (claim reads : Bytes) (w : Array K) (publicInput : Bytes)
     stream wCom qCom head,
@@ -89,7 +88,7 @@ def AlgebraClaims (F : Fold) : Prop :=
     reads.length = 120 → (∀ i < 2 ^ inst.circuit.logN, inst.circuit.sigma.getD i 0 < 2 ^ extBasis) →
     Holds inst.circuit w (scalarsOf inst.spec publicInput reads) →
     SatAll inst.circuit (fun i ↦ inst.circuit.sigma.getD i 0) (scalarsOf inst.spec publicInput reads)
-      (wPoly inst.circuit.logN w) → (F = .block → wPoly inst.circuit.logN w ≠ 0) →
+      (wPoly inst.circuit.logN w) → wPoly inst.circuit.logN w ≠ 0 →
     Id.run (streamWith (fun x ↦ pure (g x)) inst claim reads w) = some (stream, wCom, qCom) →
     headOf (fun x ↦ pure (g x)) inst claim stream = some head → head.alpha ∉ alphaBad inst.circuit →
     ∀ reduced, Id.run (inst.verifyWith (fun x ↦ pure (g x)) claim stream) = some reduced →
@@ -107,21 +106,18 @@ theorem algebraClaims_block (ha : Pi2.Complete.AlgebraFactsBlock) : AlgebraClaim
   intro inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hb hrl hs hh hsat hnz hstr hhd ha'
     reduced hv
   obtain ⟨_, _, -, -, hA⟩ := ha
-  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hb hrl hs hh hsat (hnz rfl) hstr hhd
+  exact (hA inst g claim reads w publicInput stream wCom qCom head hf hF hp hr hl hb hrl hs hh hsat hnz hstr hhd
     ha').2 reduced hv
 
-/-- **The honest witness's polynomial is not zero** at the block fold's deployments, whenever π1's recorded graph accepts
-(the block fold's algebra takes it); nothing at the fold values. -/
+/-- **The honest witness's polynomial is not zero** at a fold's deployments, whenever π1's recorded graph accepts (the
+block fold's algebra takes it). -/
 def WitnessNonzero (F : Fold) : Prop :=
-  F = .block → ∀ d ∈ deployments F, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes) (claims : List Bytes),
+  ∀ d ∈ deployments F, ∀ (s : LeanPcs.Commitment) (publicInput stream : Bytes) (claims : List Bytes),
     publicInput.length = 32 →
     (Spec.Pi1.record d.pi1Shape s).run (Spec.Pi1.contractIv d.pi1Shape programIv s) publicInput stream =
       some claims →
     let plan := planAt d.fold d.pi1Shape programIv s
     Pi2.Complete.wPoly (adapt plan.layout).logN (plan.witness (plan.words publicInput stream)) ≠ 0
-
-/-- At the fold values, nothing. -/
-theorem witnessNonzero_values : WitnessNonzero .values := fun h ↦ nomatch h
 
 /-- **The recursion's completeness at a bound**: `Security.Recursion.Completeness`'s statement with `bound fold Q` for
 `completenessBound fold Q`. -/

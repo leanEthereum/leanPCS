@@ -9,13 +9,15 @@ import PcsUse.Games
 import PcsUse.Basic
 
 /-!
-# The chain's degenerate events, bounded
+# The chain's degenerate events: what each fold gives
 
 Before π2's prover (`pre0`), the record starts with π1's setup commitment's facts and the claim is π2's
-(`alwaysR_pre0`); after it, the chain's degenerate events are hits (`alwaysR_after0`), and a hit is a capacity
-collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`): `always_chain`. With at most `2^157 + (2N + 1) · 2^64`
-bad answers at `N = Q + 2^35` calls (`card_rBad_le`, `card_alphaBad_le`), **`chainNeeds_of`**: `ChainNeeds` from
-`Deployed` and the staged experiment's calls (`CostN`).
+(`alwaysR_pre0`). **`ChainFold`**: what the chain's bound takes of a fold: its bad answers, at most
+`2^exp + (mul · |H| + add) · 2^64` given `|H|` evaluations before, and after π1's proof the chain's degenerate events
+leaving a capacity collision or a fresh bad answer in the record. **`chainValues`**: D8t's, with `rBad`
+(`2^157 + (2N + 1) · 2^64`, `card_rBad_le`, `card_alphaBad_le`): its degenerate events are hits (`alwaysR_after0`), a
+hit a capacity collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`). The block fold's is `chainBlock`
+(`Needs.ChainBlockProb`), the bound from either `Needs.ChainNeeds`.
 -/
 
 @[expose] public section
@@ -103,14 +105,35 @@ theorem HitV.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c 
   ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0.mono h, h1.mono h, h2.mono h, h3.mono h,
     h0'.mono h, hch.mono h, hv⟩
 
-/-- **The staged experiment's chain events are capacity collisions or fresh bad answers of its record.** -/
-theorem alwaysR_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
-    (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    AlwaysR (expN d program adversary) fun r T ↦
-      ChainEv d program (mergeE r) → PcsUse.CapBad T ∨ FreshBad (rBad d program) T := by
-  unfold expN
-  refine alwaysR_bind (alwaysR_pre0 d program adversary) (fun e T h hc ↦ absurd hc (h.1 e rfl))
-    fun b T hb ↦ ?_
+open Classical in
+/-- **What the chain's bound takes of a fold**: its bad answers `rBad`, at most `2^exp + (mul · |H| + add) · 2^64` after
+`|H|` evaluations (the exponent at most `159`, `mul ≤ 3`, `add ≤ 2`) when the degenerate `α`s are at most `2^26`, and,
+on every recorded path after π1's proof from a run before it (`PreR`), a chain event leaving a capacity collision or a
+fresh bad answer in the record. -/
+structure ChainFold (F : Fold) where
+  /-- The bad answers. -/
+  rBad : Spec.Recursion.Deployment → Spec.KeccakVm.Program → PcsUse.BadSet
+  /-- Their number's exponent, `|H|`'s factor and the extra answers. -/
+  exp : ℕ
+  mul : ℕ
+  add : ℕ
+  exp_le : exp ≤ 159
+  mul_le : mul ≤ 3
+  add_le : add ≤ 2
+  card : ∀ (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program),
+    (∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26) →
+    ∀ (H : PcsUse.Evals) (m : Bytes),
+      Fintype.card {e // rBad d program H m e} ≤ 2 ^ exp + (mul * H.length + add) * 2 ^ 64
+  after : Deployed F → WitnessNonzero F → ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (b : B0)
+    (T : PermutationTranscript), PreR d program (.ok b) T →
+    AlwaysR (after0 d b) fun r T' ↦
+      ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBad d program) (T ++ T')
+
+/-- **D8t's chain after π1's proof**: a chain event is a capacity collision or a fresh bad answer of the record. -/
+theorem alwaysR_after0_values (hd : Deployed .values) (hdd : d ∈ deployments .values) (b : B0)
+    (T : PermutationTranscript) (hb : PreR d program (.ok b) T) :
+    AlwaysR (after0 d b) fun r T' ↦
+      ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBad d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl
   have hfacts := hd.facts d hdd b.1
   have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.1.pi1
@@ -133,58 +156,17 @@ theorem alwaysR_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
   · exact hno.1 h'
   · exact hno.2 h'
 
-/-- **The staged experiment's chain events, recorded.** -/
-theorem always_chain (hd : Deployed .values) (hdd : d ∈ deployments .values)
-    (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    Always (recorded (gameN d program adversary)) fun p ↦ ChainEv d program p.1 →
-      PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ FreshBad (rBad d program) (LeanPcs.commitQueries p.2) := by
-  rw [PcsUse.recorded_map]
-  exact PcsUse.always_map (alwaysR_chain d program hd hdd adversary)
-
-/-- **The staged experiment's calls**: at most `Q + 2^35` for an adversary of `Q`. -/
-def CostN : Prop :=
-  ∀ d ∈ deployments .values, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
-    (Q : ℕ), Budget adversary Q → (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 35)
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- The chain's arithmetic. -/
-theorem chainArith (q : ℚ) (hq : 0 ≤ q) :
-    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 157 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 + q ^ 2 / 2 ^ 508) ≤
-      q / 2 ^ 160 + q ^ 2 / 2 ^ 250 := by
-  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 157 + (2 * q + 1) * 2 ^ 64) / 2 ^ 320 +
-      q ^ 2 / 2 ^ 508) = q * (1 / 2 ^ 163 + 1 / 2 ^ 256) + q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) := by
-    ring
-  rw [e]
-  have h1 : q * (1 / 2 ^ 163 + 1 / 2 ^ 256) ≤ q / 2 ^ 160 := by
-    rw [div_eq_mul_one_div q (2 ^ 160)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) hq
-  have h2 : q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 2 / 2 ^ 256) ≤ q ^ 2 / 2 ^ 250 := by
-    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 250)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
-  linarith
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **`ChainNeeds`**, from `Deployed` and the staged experiment's calls: capacity collisions (`PcsUse.capBad_le`) and
-fresh answers in `rBad` (`PcsUse.fresh_le`). -/
-theorem chainNeeds_of (hd : Deployed .values) (hcost : CostN) : ChainNeeds := by
-  intro d hdd program adversary Q hb
-  have hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26 := fun s ↦
-    have hf := hd.facts d hdd ⟨s, default, default⟩
-    card_alphaBad_le hf.logN_le hf.pubJ_le
-  have hc := hcost d hdd program adversary Q hb
-  rw [PcsUse.Pr_run_recorded]
-  refine (PcsUse.Pr_run_le_of_always (always_chain d program hd hdd adversary)
-    (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ FreshBad (rBad d program) (LeanPcs.commitQueries p.2))
-    fun p hp hm ↦ hp hm).trans ?_
-  refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc (rBad d program) (b := 2 ^ 157 + (2 * (Q + 2 ^ 35) + 1) * 2 ^ 64) fun L m hL ↦ ?_)).trans ?_)
-  · refine (card_rBad_le d program hA L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
-    exact Nat.add_le_add_right (Nat.mul_le_mul_left 2 hL.le) 1
-  · refine le_of_eq_of_le ?_ (chainArith ((Q : ℚ) + 2 ^ 35) (by positivity))
-    push_cast
-    ring
+/-- **D8t's chain**: `rBad`, at most `2^157 + (2 |H| + 1) · 2^64`. -/
+def chainValues : ChainFold .values where
+  rBad := rBad
+  exp := 157
+  mul := 2
+  add := 1
+  exp_le := by norm_num
+  mul_le := by norm_num
+  add_le := by norm_num
+  card := card_rBad_le
+  after hd _ d hdd program := alwaysR_after0_values d program hd hdd
 
 end Recursion.Complete
 

@@ -8,11 +8,12 @@ public import Recursion.Complete.Zero
 A choice in scope whose honest frame is rejected is one of (on the traced experiment, `expT_eq`):
 
 * π1's honest run failed on its own (`pi1Fails`), the term `Security.Recursion.Completeness` keeps apart;
-* π2's proof not made, or the frame check's `α` degenerate: **`Needs`**, at most `bound Q`;
+* π2's proof not made, or the frame check's `α` degenerate: **`Needs fold`**, at most `bound Q`;
 * neither, which never happens (`zero`).
 
-**`completeness_of_needs`**: `CompletenessWith .values bound`, given `Needs bound` (below `2^200` calls, `bound` at least
-`1` past it), the witness's and the algebra's facts, `Pi1Honest` and `Deployed`.
+**`completeness_of_needs`**: `CompletenessWith fold bound`, given `Needs fold bound` (below `2^200` calls, `bound` at
+least `1` past it), the witness's and the algebra's facts, the witness's polynomial nonzero, `Pi1Honest` and
+`Deployed`.
 -/
 
 @[expose] public section
@@ -30,17 +31,15 @@ def Stopped (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (o
 
 /-- **What the PCS layer must bound** for a fold at a bound `bound`: the honest run's stops and degenerate challenges,
 below `2^200` calls of the adversary. -/
-def NeedsF (F : Fold) (bound : ℕ → ℚ) : Prop :=
+def Needs (F : Fold) (bound : ℕ → ℚ) : Prop :=
   ∀ d ∈ deployments F, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), (∀ st, (adversary st).QueryCostAtMost Rpm.permutationCallCost Q) → Q < 2 ^ 200 →
     Rpm.Pr (Rpm.run (expT d program adversary)) (Stopped d program) ≤ bound Q
 
-/-- `NeedsF` at D8t. -/
-abbrev Needs (bound : ℕ → ℚ) : Prop := NeedsF .values bound
-
 /-- **The recursion's completeness of a fold, from the honest run's bound.** -/
-theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
-    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {bound : ℕ → ℚ} (hn : NeedsF F bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
+theorem completeness_of_needs {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F)
+    (hnz : WitnessNonzero F) (hp : Pi1Honest) (hd : Deployed F) {bound : ℕ → ℚ} (hn : Needs F bound)
+    (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
     CompletenessWith F bound := by
   intro d hdd program adversary Q hQ
   rw [expT_eq hp, PcsUse.Pr_run_map, PcsUse.Pr_run_map]
@@ -64,12 +63,6 @@ theorem completeness_of_needsF {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha
     have h2 := PcsUse.Pr_run_nonneg (expT d program adversary)
       (fun o ↦ o.choice.Valid d program ∧ o.pi1Fails = true)
     linarith
-
-/-- **The recursion's completeness at D8t, from the honest run's bound.** -/
-theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Complete.AlgebraFacts .values)
-    (hp : Pi1Honest) (hd : Deployed .values) {bound : ℕ → ℚ} (hn : Needs bound) (hbig : ∀ Q, 2 ^ 200 ≤ Q → 1 ≤ bound Q) :
-    CompletenessWith .values bound :=
-  completeness_of_needsF hw (algebraClaims_values ha) witnessNonzero_values hp hd hn hbig
 
 end Recursion.Complete
 

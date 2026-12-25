@@ -229,15 +229,12 @@ theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deploymen
   exact alwaysN_bind (Q := Q) (alwaysE_lift _ _) fun _ ↦ always_pure (not_neverEv_made rfl rfl)
 
 /-- **The stops that never happen have probability zero**, given `Deployed`, with either fold. -/
-theorem neverNeedsF {F : Fold} (hd : Deployed F) : NeverNeedsF F := by
+theorem neverNeeds {F : Fold} (hd : Deployed F) : NeverNeeds F := by
   intro d hdd program adversary Q _
   refine le_antisymm ((PcsUse.Pr_run_le_of_always (P := fun o ↦ ¬ NeverEv d program o) (q := fun _ ↦ False)
     (always_map ?_)
     fun o h hn ↦ h hn).trans (le_of_eq (PcsUse.Pr_run_false _))) (PcsUse.Pr_run_nonneg _ _)
   exact alwaysN_bind (Q := fun o ↦ ¬ NeverEv d program o) (alwaysE_pre0 hd hdd program adversary) fun b ↦ always_after0 hd hdd program b
-
-/-- **The stops that never happen have probability zero** at D8t. -/
-theorem neverNeeds (hd : Deployed .values) : NeverNeeds := neverNeedsF hd
 
 end Recursion.Complete
 

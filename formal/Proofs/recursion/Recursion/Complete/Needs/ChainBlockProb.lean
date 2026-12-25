@@ -1,17 +1,16 @@
 module
 
-public import Recursion.Complete.Needs.End
+public import Recursion.Complete.Needs.ChainProb
 public import Recursion.Complete.Needs.ChainBlockRuns
+import Recursion.Complete.Needs.Never
 
 /-!
-# The chain's degenerate events at the block fold, bounded
+# The chain's degenerate events at the block fold
 
-As at D8t (`ChainProb`): before π2's prover the record starts with π1's setup commitment's facts and the claim is
-π2's (`alwaysR_pre0`); after it, the chain's degenerate events are hits (`alwaysR_after0_block`, the honest witness's
-polynomial not zero by `WitnessNonzero`), and a hit is a capacity collision or a fresh answer in `rBadB`
-(`hitVB_hit`, `hit_bad_block`): `always_chain_block`. With at most `2^159 + (3N + 2) · 2^64` bad answers at
-`N = Q + 2^35` calls (`card_rBadB_le`), **`chainNeeds_block`**: `ChainNeedsF .block` from `Pi1Honest`, `Deployed` and
-`WitnessNonzero` at the block fold.
+**`chainBlock`**: the block fold's `ChainFold` (`Needs.ChainProb`), with `rBadB` (`2^159 + (3N + 2) · 2^64`,
+`card_rBadB_le`): after π1's proof its degenerate events are hits (`alwaysR_after0_block`, the honest witness's
+polynomial not zero by `WitnessNonzero`), a hit a capacity collision or a fresh answer in `rBadB` (`hitVB_hit`,
+`hit_bad_block`).
 -/
 
 @[expose] public section
@@ -32,8 +31,8 @@ theorem wOf_size (b : B0) : (wOf d b).size = 2 ^ (instOf d b).circuit.logN :=
   Pi2.Complete.witness_size _ _
 
 /-- **The staged run's witness polynomial is not zero** for a choice in scope with π1's run not failing, at the
-block fold. -/
-theorem wOf_nonzero (hnz : WitnessNonzero .block) (hdd : d ∈ deployments .block) (b : B0)
+fold's deployment. -/
+theorem wOf_nonzero {F : Fold} (hnz : WitnessNonzero F) (hdd : d ∈ deployments F) (b : B0)
     (hP : Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2) (hv : b.2.1.Valid d program)
     (hf : pi1FailsOf d b.1 b.2.1 b.2.2.1 = false) :
     Pi2.Complete.wPoly (instOf d b).circuit.logN (wOf d b) ≠ 0 := by
@@ -45,19 +44,16 @@ theorem wOf_nonzero (hnz : WitnessNonzero .block) (hdd : d ∈ deployments .bloc
     unfold pi1FailsOf at hf
     simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hf
     exact hf.2
-  have h := hnz rfl d hdd b.1.pi1 b.2.1.publicInput b.2.2.1.stream _ hpi hgraph
+  have h := hnz d hdd b.1.pi1 b.2.1.publicInput b.2.2.1.stream _ hpi hgraph
   rw [← e] at h
   exact h
 
-/-- **The staged experiment's chain events at the block fold are capacity collisions or fresh bad answers of its
-record.** -/
-theorem alwaysR_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block) (hdd : d ∈ deployments .block)
-    (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    AlwaysR (expN d program adversary) fun r T ↦
-      ChainEv d program (mergeE r) → PcsUse.CapBad T ∨ FreshBad (rBadB d program) T := by
-  unfold expN
-  refine alwaysR_bind (alwaysR_pre0 d program adversary) (fun e T h hc ↦ absurd hc (h.1 e rfl))
-    fun b T hb ↦ ?_
+/-- **The block fold's chain after π1's proof**: a chain event is a capacity collision or a fresh bad answer of the
+record. -/
+theorem alwaysR_after0_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block)
+    (hdd : d ∈ deployments .block) (b : B0) (T : PermutationTranscript) (hb : PreR d program (.ok b) T) :
+    AlwaysR (after0 d b) fun r T' ↦
+      ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBadB d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl
   have hfacts := hd.facts d hdd b.1
   have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.1.pi1
@@ -85,56 +81,17 @@ theorem alwaysR_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block)
   · exact hno.1 h'
   · exact hno.2 h'
 
-/-- **The staged experiment's chain events at the block fold, recorded.** -/
-theorem always_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block) (hdd : d ∈ deployments .block)
-    (adversary : Setup → Rpm.Comp CompletenessChoice) :
-    Always (recorded (gameN d program adversary)) fun p ↦ ChainEv d program p.1 →
-      PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨ FreshBad (rBadB d program) (LeanPcs.commitQueries p.2) := by
-  rw [PcsUse.recorded_map]
-  exact PcsUse.always_map (alwaysR_chain_block d program hd hnz hdd adversary)
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- The chain's arithmetic at the block fold. -/
-theorem chainArithB (q : ℚ) (hq : 0 ≤ q) :
-    q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 159 + (3 * q + 2) * 2 ^ 64) / 2 ^ 320 + q ^ 2 / 2 ^ 508) ≤
-      q / 2 ^ 160 + q ^ 2 / 2 ^ 250 := by
-  have e : q * (2 * q) / 2 ^ 512 + q ^ 2 / 2 ^ 508 + (q * (2 ^ 159 + (3 * q + 2) * 2 ^ 64) / 2 ^ 320 +
-      q ^ 2 / 2 ^ 508) = q * (1 / 2 ^ 161 + 2 / 2 ^ 256) + q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 3 / 2 ^ 256) := by
-    ring
-  rw [e]
-  have h1 : q * (1 / 2 ^ 161 + 2 / 2 ^ 256) ≤ q / 2 ^ 160 := by
-    rw [div_eq_mul_one_div q (2 ^ 160)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) hq
-  have h2 : q ^ 2 * (2 / 2 ^ 512 + 2 / 2 ^ 508 + 3 / 2 ^ 256) ≤ q ^ 2 / 2 ^ 250 := by
-    rw [div_eq_mul_one_div (q ^ 2) (2 ^ 250)]
-    exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
-  linarith
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **`ChainNeedsF .block`**, from `Pi1Honest`, `Deployed` and `WitnessNonzero` at the block fold: capacity
-collisions (`PcsUse.capBad_le`) and fresh answers in `rBadB` (`PcsUse.fresh_le`). -/
-theorem chainNeeds_block (hp : Pi1Honest) (hd : Deployed .block) (hnz : WitnessNonzero .block) :
-    ChainNeedsF .block := by
-  intro d hdd program adversary Q hb
-  have hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.circuitAt d s)).card ≤ 2 ^ 26 := fun s ↦
-    have hf := hd.facts d hdd ⟨s, default, default⟩
-    card_alphaBad_le hf.logN_le hf.pubJ_le
-  have hc := costNF hp hd d hdd program adversary Q hb
-  rw [PcsUse.Pr_run_recorded]
-  refine (PcsUse.Pr_run_le_of_always (always_chain_block d program hd hnz hdd adversary)
-    (q := fun p ↦ PcsUse.CapBad (LeanPcs.commitQueries p.2) ∨
-      FreshBad (rBadB d program) (LeanPcs.commitQueries p.2))
-    fun p hp hm ↦ hp hm).trans ?_
-  refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add (PcsUse.capBad_le _ hc)
-    (PcsUse.fresh_le _ hc (rBadB d program) (b := 2 ^ 159 + (3 * (Q + 2 ^ 35) + 2) * 2 ^ 64)
-      fun L m hL ↦ ?_)).trans ?_)
-  · refine (card_rBadB_le d program hA L m).trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ ?_) _)
-    exact Nat.add_le_add_right (Nat.mul_le_mul_left 3 hL.le) 2
-  · refine le_of_eq_of_le ?_ (chainArithB ((Q : ℚ) + 2 ^ 35) (by positivity))
-    push_cast
-    ring
+/-- **The block fold's chain**: `rBadB`, at most `2^159 + (3 |H| + 2) · 2^64`. -/
+def chainBlock : ChainFold .block where
+  rBad := rBadB
+  exp := 159
+  mul := 3
+  add := 2
+  exp_le := le_rfl
+  mul_le := le_rfl
+  add_le := le_rfl
+  card := card_rBadB_le
+  after hd hnz d hdd program := alwaysR_after0_chain_block d program hd hnz hdd
 
 end Recursion.Complete
 
