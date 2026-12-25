@@ -10,8 +10,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `claim ‖ statement ‖ transcript`. `LEANPCS_VERIFIER` runs the frame's PIOP contract in EIP-8141's pure context on
   `claim ‖ transcript` and accepts iff it returns the 40-byte statement, which the block proves:
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
-  16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000). The PCS gas is a flat 5,000 a proof frame.
+  `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`;
+  leanVM's: a node of its aggregation verifies at most 16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000). The PCS
+  gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
@@ -33,8 +34,8 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
   contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
-  `h40`, SHAKE256-320, 160.0); the PIOPs at about 155 to 157 (bits as in "Numbers"): every transcript is a SHAKE256
-  chain with a 40-byte state (collisions after about `2^157` calls).
+  `h40`, SHAKE256-320, 160.0); the PIOPs at about 155 to 157 (bits as in "Numbers"), their openings' extraction the
+  limit; every transcript is a SHAKE256 chain with a 40-byte state.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
@@ -116,7 +117,8 @@ its commitments and claims are leanPCS's.
 - `crates/evm_link`: a recorded verifier graph compiled to straight-line EVM code and assembled into one contract;
   the claims' wire format and `pcs_statement` (`wire`); the proof frame and its gas (`frame`); with the feature
   `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
-  mock `LEANPCS_VERIFIER` in EIP-8141's pure context, exact gas); `sponge`, SHAKE256 in contract code on `KECCAKF1600`. Both contracts fit EIP-170.
+  mock `LEANPCS_VERIFIER` in EIP-8141's pure context, exact gas); `sponge`, SHAKE256 in contract code on
+  `KECCAKF1600`. Both contracts fit EIP-170.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
@@ -125,8 +127,8 @@ its commitments and claims are leanPCS's.
 - `mobile/`: the phone benchmarks (`android`, `ios`, with `crates/membership/ios_bench`) and the aggregation of the
   openings (`aggregate`), and the recursion with its aggregation in one process, their setups overlapped (`e2e`);
   [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
-- `params/`: π1-rec4's and π2's rounds, each commitment bound by its out-of-domain answer (Python, `python3 -I params/<file>.py`): the rounds alone,
-  not a security level.
+- `params/`: π1-rec4's and π2's rounds, each commitment bound by its out-of-domain answer (Python,
+  `python3 -I params/<file>.py`): the rounds alone, not a security level.
 - `formal/`: the Lean 4 proofs ([`formal/README.md`](formal/README.md)).
 
 ## Numbers
@@ -154,11 +156,14 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 6,887 B | 10,185 B | 18,934 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
-| Prover | **0.974 s** on the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs); 1.786 s on the Core Ultra (reduction 1.253, openings 0.525), 2.181 s on the Ryzen (both before membership-v5e); the index's 0.29 s excluded | **1.105 s** on the EPYC (2026-12-25); 1.971 s on the Core Ultra, 2.551 s on the Ryzen (both before π2v11) | **0.721 s** on the EPYC (2026-12-25); 1.158 s on the Core Ultra, 1.454 s on the Ryzen (2026-12-24, before π2v11) |
-| Prover memory (peak RSS) | **2.39 GiB** (EPYC) | **3.44 GB** (EPYC), 3.60 GB (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (EPYC), 1.87 GB (Core Ultra), 1.77 GB (Ryzen) |
+| Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.974 s** (the index's 0.29 s excluded) | **1.105 s** | **0.721 s** |
+| Prover memory (peak RSS), the EPYC | **2.39 GiB** | **3.44 GB** | **1.87 GB** |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
+- **The Core Ultra and the Ryzen**, before membership-v5e and π2v11: membership 1.786 s and 2.181 s;
+  Slow-Prover/Low-Gas 1.971 s and 2.551 s (3.60 and 3.47 GB); Fast-Prover/High-Gas 1.158 s and 1.454 s (1.87 and
+  1.77 GB; 2026-12-24).
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
   Pro, 6.6 s on a Pixel 10, 12.6 s on a Pixel 8a (2026-12-25), 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy
@@ -173,14 +178,14 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   against 6.89 s one after the other (−29%).
 - **At 128 and 400 signatures** the frames are the same (570 B; 834 B), and so is Slow-Prover/Low-Gas's paid gas
   (41,480, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 22,140, standard 38,716, 10,570 B of code (400: 22,434,
-  39,010, 10,710 B); the recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping
-  the codewords, `PIPELINE_FAST=1`), 2.007 s on the EPYC (both before h40's and the transcripts' SHAKE256); the same
-  soundness (the Lean's bounds hold at 128 and 8 signatures). Fast-Prover/High-Gas at 128: PIOP 39,402, standard and
-  paid 60,202, 19,039 B of code (400: 39,178, 59,978, 18,934 B). Its paid gas is past its floor (58,376) by 1,602 at
-  8 signatures and 1,826 at 128, and depends on the zero bytes of its claim (12 gas each: the address, the public
-  input): the transcript's SHAKE256 chain and the statement's `h40` run on EIP-8563's
-  `KECCAKF1600` (60 gas a permutation, the sponge's words moved and XORed by hand), where Keccak-256 had `KECCAK256`
-  (30 + 6 a word).
+  39,010, 10,710 B). Fast-Prover/High-Gas at 128: PIOP 39,402, standard and paid 60,202, 19,039 B of code (400:
+  39,178, 59,978, 18,934 B). The same soundness (the Lean's bounds hold at 128 and 8 signatures).
+- **Fast-Prover/High-Gas pays its standard gas**, past its floor (58,376) by 1,602 at 8 signatures and 1,826 at 128:
+  its transcript's SHAKE256 chain and its statement's `h40` run on EIP-8563's `KECCAKF1600` (60 gas a permutation,
+  the sponge's words moved and XORed by hand). So its price depends on the zero bytes of its claim (12 gas each: the
+  address, the public input).
+- **The recursion's prover at 128 signatures**, before h40's and the transcripts' SHAKE256: 3.915 s on the Core Ultra
+  (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the EPYC.
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
 - **π2's circuit** fills 93.3% of `2^24` at 128 signatures (15,647,848 positions) and 94.8% at 400 (15,910,280);
   S32 6,756,160 and 6,875,200 of `2^23` (80.5%, 82.0%);
@@ -189,27 +194,29 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
-- **Soundness** (the Lean, bits as above). Membership: 157.3 bits (`ksBound`, a sum of named terms at
-  `T = Q + 2^30.65`, the game's calls with the index's honest opening: the PIOP's rounds `2^-164.19` a call, `s` the
-  dominant round, two words a commitment (the out-of-domain answer's survivor in each of two readings) and the
-  out-of-domain events, [`docs/membership.md`](docs/membership.md) §4; the four extractions' `4 · 2^-160` (three
-  openings and the index) the limit; the states `g(7g + 2)/2^320`, the frame's `h40` collision `g²/2^320`); completeness 159.0.
-  Zero knowledge: 152.0 bits, `2^-119` a proof over its `2^33` calls (`zkBound = 517/2^128 + (Q + 2^35)/2^166 +
-  (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges, out-of-domain or fold coordinates in `K` and `s`
-  near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on every call in the first step, `2^-168` a call,
-  and once in the last), for uniform coins. The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds
-  (`pi2Bound`: its
-  rounds summed, `(2^29 + 2^18)/2^192` a call, each commitment read as the element of leanPCS's list its out-of-domain
-  answer fits, with the out-of-domain events; `3 · 2^-160` for its openings' and the setups' extraction; and the
-  collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the
-  out-of-domain events, `2^-157` for its openings' extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph
-  (`+ hazardBound`); the recursion only as a reduction, at most about 155.4 bits plus π1's Fiat–Shamir at
-  Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400 signatures outside it. Every transcript is a
-  SHAKE256 chain with a 40-byte state, colliding after about `2^157` calls, below the linear terms. The statement:
-  `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits. The rounds alone (`params/`,
-  openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a
-  security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32;
-  the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
+- **Soundness** (the Lean, bits as above). Membership: 157.3 bits (`ksBound`, a sum of named terms at `T = Q + 2^30.65`,
+  the game's calls with the index's honest opening: the PIOP's rounds `2^-164.19` a call, `s` the dominant round, two
+  words a commitment (the out-of-domain answer's survivor in each of the word's two readings,
+  [`formal/README.md`](formal/README.md)) and the out-of-domain events, [`docs/membership.md`](docs/membership.md) §4;
+  the four extractions' `4 · 2^-160` (three openings and the index) the limit; the states `g(7g + 2)/2^320`, the frame's
+  `h40` collision `g²/2^320`); completeness 159.0. Zero knowledge: 152.0 bits, `2^-119` a proof over its `2^33` calls
+  (`zkBound = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges,
+  out-of-domain or fold coordinates in `K` and `s` near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on
+  every call in the first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins. The
+  recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192`
+  a call, each commitment read as the element of leanPCS's list its out-of-domain answer fits, with the out-of-domain
+  events; `3 · 2^-160` for its openings' and the setups' extraction; and the collisions `(Q + 2^42)²/2^315`); π1-rec4
+  155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the out-of-domain events, `2^-157` for its openings'
+  extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph (`+ hazardBound`); the recursion only as a
+  reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
+  theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of the transcripts' 40-byte SHAKE256
+  states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.96 → 155.98 bits, π2 158.36 →
+  157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the Lean's charges (`/2^313` for π1,
+  `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The statement: `h40` (SHAKE256-320)
+  collisions, `T²/2^320`, 160.0 bits. The rounds alone (`params/`, openings at `2^-160` a query, two words a commitment
+  by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128 signatures,
+  159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128 signatures
+  ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 
@@ -248,8 +255,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **leanPCS** is checked by `lean_pcs_verifier` (the reference) and made by `lean_pcs_prover`, byte-equal across
   `pcs_claim`'s options to its dense commitment and opening (tested at `2^16` and `2^17` by default, up to `2^32` words
   ignored). Its tables rest on [Jo26] and the sharp Johnson list. The statement's `h40` is SHAKE256-320 (one sponge
-  call, computed in contracts with EIP-8563's `KECCAKF1600`), collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`, each zero-padded to one
-  32-byte word (`tag32`, `evm_link::wire`), keep its two uses apart.
+  call, computed in contracts with EIP-8563's `KECCAKF1600`), collisions at `2^160`; the tags `leanPCS-claim` and
+  `leanPCS-statement`, each zero-padded to one 32-byte word (`tag32`, `evm_link::wire`), keep its two uses apart.
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
   witness. The API enforces it: `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W`
