@@ -132,6 +132,6 @@ theorem point_escape : ∀ (m : ℕ) (t : ι → Cube m → F) (χ : Fin m → F
 
 end Bad
 
-end FlockSound
+end Pi1.Flock
 
 end

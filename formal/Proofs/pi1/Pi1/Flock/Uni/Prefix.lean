@@ -46,6 +46,6 @@ theorem agree_pfx {done : Done} {j : ℕ} (hj : j < done.length) (i : ℕ) :
     show ((rd done j).2.take i).getD b 0 = (rd done j).2.getD b 0
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hb, ite_true]
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

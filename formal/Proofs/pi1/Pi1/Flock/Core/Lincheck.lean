@@ -225,6 +225,6 @@ theorem lincheck_sound (A B : Pos k l m → Pos k l m → Bool) (Z : Cube (k + l
 
 end Bad
 
-end FlockSound
+end Pi1.Flock
 
 end

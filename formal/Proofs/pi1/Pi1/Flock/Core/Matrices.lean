@@ -71,6 +71,6 @@ theorem linFun_eq_colW (A B : Pos k l m → Pos k l m → Bool) (Z : Cube (k + l
     linFun A B Z cpos node z rl rh rt α χ' =
       ∑ cy, colW A B cpos node z rl rh χ' α cy * strue Z rt χ' cy := rfl
 
-end FlockSound
+end Pi1.Flock
 
 end

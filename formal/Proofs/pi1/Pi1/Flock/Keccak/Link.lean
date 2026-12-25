@@ -172,6 +172,6 @@ theorem sampRec3_cons (κ : ℕ) (r0 : UMsg × List E) (d : Done) :
 
 end Link
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

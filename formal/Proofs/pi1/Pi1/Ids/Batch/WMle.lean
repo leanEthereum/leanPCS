@@ -317,21 +317,6 @@ theorem ringWeightE_eq (point onePlusR map : List E) : Tower.ringWeightE point o
 def Good (V : ℕ) (S : List E → E) (G : List E → Array E) : Prop :=
   (∀ p q, (G p).size = (G q).size) ∧ ∀ i, Mle V (fun p ↦ (G p).getD i 0 * S p)
 
-theorem getD_set! (arr : Array E) (k i : ℕ) (v : E) :
-    (arr.set! k v).getD i 0 = if i = k ∧ k < arr.size then v else arr.getD i 0 := by
-  simp only [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
-  by_cases h1 : k = i
-  · subst h1
-    by_cases h2 : k < arr.size
-    · simp [h2]
-    · simp [h2]
-  · simp [h1, Ne.symm h1]
-
-theorem getD_push (arr : Array E) (i : ℕ) (v : E) :
-    (arr.push v).getD i 0 = if i = arr.size then v else arr.getD i 0 := by
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
-  split_ifs <;> rfl
-
 theorem Good.congr {V : ℕ} {S : List E → E} {G G' : List E → Array E} (h : Good V S G) (e : ∀ p, G' p = G p) :
     Good V S G' :=
   ⟨fun p q ↦ by rw [e, e]; exact h.1 p q, fun i ↦ Mle.congr (h.2 i) fun p _ ↦ by rw [e]⟩
@@ -342,11 +327,11 @@ theorem Good.set {V : ℕ} {S : List E → E} {G : List E → Array E} (hG : Goo
   obtain ⟨q0⟩ : Nonempty (List E) := ⟨[]⟩
   by_cases h : i = k ∧ k < (G q0).size
   · refine Mle.congr ((hG.2 k).add ((hG.2 (k + step)).const_mul pw)) fun p _ ↦ ?_
-    rw [getD_set!, ite_eq_left (show i = k ∧ k < (G p).size from ⟨h.1, by rw [hG.1 p q0]; exact h.2⟩)]
+    rw [Base.getD_set!, ite_eq_left (show k = i ∧ k < (G p).size from ⟨h.1.symm, by rw [hG.1 p q0]; exact h.2⟩)]
     ring
   · refine Mle.congr (hG.2 i) fun p _ ↦ ?_
-    rw [getD_set!, ite_eq_right (show ¬ (i = k ∧ k < (G p).size) from
-      fun h' ↦ h ⟨h'.1, by rw [← hG.1 p q0]; exact h'.2⟩)]
+    rw [Base.getD_set!, ite_eq_right (show ¬ (k = i ∧ k < (G p).size) from
+      fun h' ↦ h ⟨h'.1.symm, by rw [← hG.1 p q0]; exact h'.2⟩)]
 
 theorem good_inner {V : ℕ} {S : List E → E} (step : ℕ) : ∀ (l : List ℕ) (pw : E) (G : List E → Array E),
     Good V S G → (∃ pw', ∀ p, (l.foldl (rwInner step) (pw, G p)).1 = pw') ∧
@@ -380,9 +365,9 @@ theorem good_step1 {V : ℕ} {S : List E → E} (opr' : List E → List E)
       obtain ⟨q0⟩ : Nonempty (List E) := ⟨[]⟩
       by_cases h : i = (G q0).size
       · refine Mle.congr (hnew ch1) fun p _ ↦ ?_
-        rw [getD_push, ite_eq_left (show i = (G p).size by rw [hG.1 p q0]; exact h)]
+        rw [Base.getD_push, ite_eq_left (show i = (G p).size by rw [hG.1 p q0]; exact h)]
       · refine Mle.congr (hG.2 i) fun p _ ↦ ?_
-        rw [getD_push, ite_eq_right (show ¬ i = (G p).size by rw [hG.1 p q0]; exact h)]
+        rw [Base.getD_push, ite_eq_right (show ¬ i = (G p).size by rw [hG.1 p q0]; exact h)]
     exact good_step1 opr' hnew l ch1 _ hG1
 
 theorem getD_take_opr {V : ℕ} {p : List E} (hp : p.length = V) (len k : ℕ) (hk : k < min len V) :

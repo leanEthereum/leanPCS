@@ -236,6 +236,6 @@ theorem sumcheck_sound [Fintype F] [DecidableEq F] {d m : ℕ} {w : Fin m → Op
     (by rw [trueAt_zero]; exact h0) hlast
   exact ⟨j, hj⟩
 
-end FlockSound
+end Pi1.Flock
 
 end

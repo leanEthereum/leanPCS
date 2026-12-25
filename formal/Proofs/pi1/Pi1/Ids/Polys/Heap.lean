@@ -132,7 +132,7 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
     split_ifs with h4
     · rw [eval_C, List.getD_append _ _ _ _ (by omega)]
     · rw [eval_digitP_pointE _ hx32, List.getD_append_right _ _ _ _ (by omega), hα,
-        getD_map_range (fun l ↦ pointE (x >>> l)) (by omega)])]
+        Base.getD_map_range (fun l ↦ pointE (x >>> l)) 0 (by omega)])]
   -- the block's words
   have hblock : ∀ y < 2 ^ (lb + 4), stE (setupStk D) (StackLayout.new (setupColumns D.shape)).vars (off + y) =
       ofK ((bCoefficients lb (Array.ofFn (n := 2 ^ lb) fun i ↦ tupleSlot D.program (y % 16) i.val)).getD (y / 16) 0) := by

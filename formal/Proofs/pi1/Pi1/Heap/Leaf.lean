@@ -31,7 +31,7 @@ Generic in the commutative monoid of the values and the type of the tuples.
 
 namespace Pi1.Heap
 
-open Finset
+open Finset _root_.Heap
 
 /-! ## The leaf lemma -/
 
@@ -199,6 +199,6 @@ theorem heap_prod_eq {n : ℕ} (hn : 1 ≤ n) {bs : List (LeafBlock τ)} (hbs : 
   rw [← h.root]
   ac_rfl
 
-end Heap
+end Pi1.Heap
 
 end

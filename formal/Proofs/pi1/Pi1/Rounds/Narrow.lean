@@ -202,6 +202,6 @@ theorem length_pointAfterN (nw : E → E) (rs : List (List E × List E)) :
     (pointAfterN nw rs).length = rs.length := by
   simp [pointAfterN]
 
-end UniSound
+end Pi1.Rounds
 
 end

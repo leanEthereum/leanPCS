@@ -98,6 +98,6 @@ theorem sum_cube_rev {M : Type*} [AddCommMonoid M] {m : ℕ} (f : Cube m → M) 
 
 end Ring
 
-end FlockSound
+end Pi1.Flock
 
 end

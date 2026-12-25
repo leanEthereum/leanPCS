@@ -404,6 +404,6 @@ theorem hringK (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ
     tower_tx_target] at h
   exact h
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

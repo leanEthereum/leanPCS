@@ -107,6 +107,12 @@ theorem getD_set!_eq {α : Type} (a : Array α) {i : Nat} (x d : α) (h : i < a.
     (a.set! i x).getD i d = x := by
   rw [getD_set!, ite_eq_left ⟨rfl, h⟩]
 
+/-- `getD` after `push` is the pushed value at the old size, else the old entry. -/
+theorem getD_push {α : Type} (a : Array α) (i : Nat) (x d : α) :
+    (a.push x).getD i d = if i = a.size then x else a.getD i d := by
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_push]
+  split_ifs <;> rfl
+
 /-- `set!` keeps the size. -/
 theorem size_set! {α : Type} (a : Array α) (i : Nat) (x : α) : (a.set! i x).size = a.size := by
   simp [Array.set!]

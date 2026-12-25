@@ -163,6 +163,6 @@ theorem add_ne_of_ne {a b c : F} (h : a ≠ b + c) : a + c ≠ b := by
   apply h
   rw [← h', add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
-end FlockSound
+end Pi1.Flock
 
 end

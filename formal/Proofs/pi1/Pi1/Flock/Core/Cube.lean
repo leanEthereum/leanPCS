@@ -274,6 +274,6 @@ theorem indDeg_mle {m : ℕ} (t : Cube m → F) : IndDeg (mle t) 1 := by
 
 end Ring
 
-end FlockSound
+end Pi1.Flock
 
 end

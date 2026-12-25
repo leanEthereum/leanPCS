@@ -56,7 +56,7 @@ theorem cubeEq_bits {n i j : ℕ} (hi : i < 2 ^ n) (hj : j < 2 ^ n) :
   have hf : ∀ k ∈ range n, (1 + ((List.range n).map fun l ↦ if j.testBit l then (1 : E) else 0).getD k 0 +
       if i.testBit k then 1 else 0) = if i.testBit k = j.testBit k then 1 else 0 := by
     intro k hk
-    rw [getD_map_range _ (Finset.mem_range.mp hk)]
+    rw [Base.getD_map_range _ _ (Finset.mem_range.mp hk)]
     cases i.testBit k <;> cases j.testBit k <;> simp [CharTwo.add_self_eq_zero]
   rw [Finset.prod_congr rfl hf]
   split_ifs with h
@@ -121,7 +121,7 @@ theorem slotP_eval {S : Shape} (hs : S ∈ Security.Pi1.shapes) (c : Stk) {slot 
     simp only [Finset.mem_range, hj, ite_true]
     unfold stE
     rw [ite_eq_left_of_eq_true _ _ (eq_true (by omega)), hoff]
-  · rw [getD_map_range _ hl', hbit l]
+  · rw [Base.getD_map_range _ _ hl', hbit l]
     by_cases h11 : l < 11
     · simp only [h11, ↓reduceIte, eval_C]
     · simp only [h11, ↓reduceIte]
@@ -576,7 +576,7 @@ theorem countsNonzero_of (hR : RowConstraints D.shape (publicWords s.1) c) :
 
 theorem publicWords_lane (b : Bytes) (k : Fin 4) :
     (publicWords b).getD k.val 0 = ofK ((KeccakVmProofs.inputOf b).lanes k) := by
-  rw [publicWords, getD_map_range _ k.isLt]
+  rw [publicWords, Base.getD_map_range _ _ k.isLt]
   rfl
 
 /-- **`PublicLinesHold`** from the public lines on `C1`. -/

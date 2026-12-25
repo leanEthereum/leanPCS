@@ -260,6 +260,6 @@ theorem zerocheck_sound_sq {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {node : Bool 
 
 end Zerocheck
 
-end FlockSound
+end Pi1.Flock
 
 end

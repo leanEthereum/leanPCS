@@ -108,9 +108,6 @@ theorem eval_digitP_pointE_low {l i : ℕ} (hl : l ≤ 32) (hi : i < 2 ^ l) : (d
 
 /-! ## Moved points -/
 
-theorem getD_map_range (f : ℕ → E) {n l : ℕ} (hl : l < n) : ((List.range n).map f).getD l 0 = f l := by
-  rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map, List.getElem_range]
-
 /-- **A column's claim depends only on its point's values.** -/
 theorem colPoly_eval_congr (L : StackLayout) (C : Stk) (col : Column) (P P' : ℕ → Polynomial E) (x y : E)
     (h : ∀ l, (P l).eval x = (P' l).eval y) : (colPoly L C col P).eval x = (colPoly L C col P').eval y := by
@@ -120,9 +117,9 @@ theorem colPoly_eval_congr (L : StackLayout) (C : Stk) (col : Column) (P P' : �
   simp only [Function.comp_apply, Polynomial.eval_mul, eval_C]
   refine congrArg (limbScale b.1 * ·) ?_
   rw [eval_mlP _ _ _ x ((List.range b.2.1).map fun l ↦ (P l).eval x)
-      (fun l hl ↦ (getD_map_range (fun l ↦ (P l).eval x) hl).symm),
+      (fun l hl ↦ (Base.getD_map_range (fun l ↦ (P l).eval x) 0 hl).symm),
     eval_mlP _ _ _ y ((List.range b.2.1).map fun l ↦ (P l).eval x)
-      (fun l hl ↦ by rw [getD_map_range (fun l ↦ (P l).eval x) hl, h l])]
+      (fun l hl ↦ by rw [Base.getD_map_range (fun l ↦ (P l).eval x) 0 hl, h l])]
 
 theorem sq_iterate_one (l : ℕ) : QuotientSecurity.sq^[l] (1 : E) = if l = 0 then 1 else 0 := by
   rcases l with _ | l
