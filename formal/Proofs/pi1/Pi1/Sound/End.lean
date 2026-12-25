@@ -144,6 +144,8 @@ theorem setupCosts : ∀ shape ∈ shapes,
   rw [setupShape_23 shape hs]
   exact ⟨commitCost_23, openCost_23⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- From `2^157` calls on, `ksBound` is at least one. -/
 theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 157 ≤ Q) : 1 ≤ ksBound Q := by
   have hQ' : (2 : ℚ) ^ 157 ≤ Q := by exact_mod_cast hQ

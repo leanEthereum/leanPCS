@@ -184,7 +184,10 @@ theorem chain_arith (fold : Fold) {Q N : ℕ} (hN : N = 2 ^ 41 + Q + 2 ^ 6) :
   rw [hch]
   push_cast
   rw [hNe] at hrc hlate ⊢
-  nlinarith [hrc, hlate, sq_nonneg (Q : ℚ)]
+  have hQ2 : (0 : ℚ) ≤ (Q : ℚ) ^ 2 := sq_nonneg _
+  ring_nf
+  ring_nf at hrc hlate
+  linarith [hrc, hlate, hQ2, hq0]
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
