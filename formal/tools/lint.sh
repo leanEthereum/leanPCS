@@ -105,7 +105,7 @@ bare=$(printf '%s\n' "$code" | awk -F: '
   { prev = t }')
 if [ -n "$bare" ]; then printf '%s\n' "== #print axioms without #guard_msgs" "$bare"; fail=1; fi
 check "#print axioms outside an Axioms.lean (one audit a package: #audit_axioms)" \
-  '.*#print axioms' 'Proofs/[a-z_]+/[A-Za-z0-9]+/Axioms[.]lean:|Proofs/all/EipFormal[.]lean:|Proofs/all/Test/'
+  '.*#print axioms' 'Proofs/[a-z0-9_]+/[A-Za-z0-9]+/Axioms[.]lean:|Proofs/all/EipFormal[.]lean:|Proofs/all/Test/'
 
 # Each proof package's axiom audit: present, a root of its library, importing every module of the package.
 for lake in Proofs/*/lakefile.toml; do
@@ -119,7 +119,7 @@ for lake in Proofs/*/lakefile.toml; do
   if ! grep -qxF "roots = [\"$root\", \"$root.Axioms\"]" "$lake"; then
     echo "== $lake: the library $root does not build its audit (roots = [\"$root\", \"$root.Axioms\"])"; fail=1
   fi
-  unaudited=$(find "$dir/$root" "$dir/$root.lean" -name '*.lean' | awk -v dir="$dir/" -v start="$root.Axioms" '
+  unaudited=$(awk -v dir="$dir/" -v start="$root.Axioms" '
     FNR == 1 { m = substr(FILENAME, length(dir) + 1); sub(/[.]lean$/, "", m); gsub("/", ".", m); mods[m] = 1 }
     /^[ \t]*(public[ \t]+)?(meta[ \t]+)?import[ \t]/ { n = split($0, w, /[ \t]+/); edge[m] = edge[m] " " w[n] }
     END {
@@ -130,7 +130,7 @@ for lake in Proofs/*/lakefile.toml; do
           n = split(edge[x], d, " "); for (i = 1; i <= n; i++) if (!(d[i] in seen)) todo[d[i]] = 1 }
       }
       for (m in mods) if (!(m in seen)) print m
-    }' | sort)
+    }' $(find "$dir/$root" "$dir/$root.lean" -name '*.lean') | sort)
   if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not import (directly or not)" "$unaudited"; fail=1; fi
 done
 

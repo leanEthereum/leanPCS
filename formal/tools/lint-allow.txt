@@ -14,3 +14,15 @@ Proofs/pi1/Pi1/Complete/Phase/Order.lean	maxRecDepth	`alwc_step` walking the pre
 Proofs/pi1/Pi1/Hazard/Safe.lean	maxRecDepth	the normal form's bind chain (`nfRels_ends`)
 Proofs/pi2/Pi2/Contract/S32.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
 Proofs/pi2/Pi2/Piop/Basic.lean	maxRecDepth	`decide` on the 36 basis vectors in `K` (`cantorOK`)
+#
+# import all: core's private definitions, for the kernel to evaluate (`decide +kernel`) the tables' column names
+# (strings, `SHA3`'s built with `s!`) and `StateT`'s failure. Replacing the names by indices in `Spec` would remove them.
+Proofs/pi1/Pi1/Complete/Glue/Flushes.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Complete/Glue/Placed/Lin.lean	import all	the kernel evaluates the column names built with `s!` (`Nat.repr`)
+Proofs/pi1/Pi1/Complete/Phase/Count.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Ids/Cvec.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Ids/Nums.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Ids/EvalTables.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Sound/Code/ValuesCount.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi1/Pi1/Sound/Link/Shapes.lean	import all	the kernel evaluates the column names' tests (`String`'s private definitions)
+Proofs/pi2/Pi2/Piop/Tail.lean	import all	`StateT.failure` is not exposed: its unfolding gives `failure_bind`
