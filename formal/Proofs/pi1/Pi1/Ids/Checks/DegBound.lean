@@ -190,7 +190,7 @@ theorem mem_c2Columns {h : ℕ} {cc : List ℕ} {lc : List (ℕ × List ℕ)} {x
     obtain ⟨⟨e, c⟩, hec, rfl⟩ := List.mem_map.mp hx
     exact Or.inr (Or.inr (Or.inr (Or.inr ⟨(blk, sizes), hbs, (e, c), hec, rfl⟩)))
 
-theorem getD_of_mem_zipIdx {l : List ℕ} {ec : ℕ × ℕ} (h : ec ∈ l.zipIdx) : l.getD ec.2 0 = ec.1 := by
+theorem chunk_getD_of_mem {l : List ℕ} {ec : ℕ × ℕ} (h : ec ∈ l.zipIdx) : l.getD ec.2 0 = ec.1 := by
   rw [List.getD_eq_getElem?_getD, List.mem_zipIdx_iff_getElem?.mp h]
   rfl
 
@@ -219,7 +219,7 @@ theorem leafQ_vars {S : Shape} {index : ℕ} {b : Block} (hb : S.heap.blocks[ind
     rw [hbi', hs] at hbs'
     cases hbs'
     rw [← h2]
-    exact (getD_of_mem_zipIdx hec).ge
+    exact (chunk_getD_of_mem hec).ge
 
 /-- **A constraint quotient's chunk has its size's variables.** -/
 theorem consQ_vars (S : Shape) (c : ℕ) :
@@ -232,7 +232,7 @@ theorem consQ_vars (S : Shape) (c : ℕ) :
   · cases hx1
   · simp only [Column.constraintQuotient.injEq] at hx1
     rw [← hx1]
-    exact (getD_of_mem_zipIdx hec).ge
+    exact (chunk_getD_of_mem hec).ge
   · cases hx1
 
 /-- **The tree quotient's second chunk has no variables.** -/
