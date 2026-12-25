@@ -20,9 +20,9 @@ as they are).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble.C1
+namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
 open Base.Novel (nov novK)
 
 /-! ## `C1`'s words at a block -/
@@ -33,7 +33,7 @@ theorem c1Words_block (trace : Trace) (z : Array K) {col : Column} {l v o : ℕ}
     (c1Words trace z).toArray.getD (o + x) 0 = (c1ColumnWords trace z col v).getD x 0 := by
   set L := StackLayout.new (c1Columns trace.shape) with hLdef
   obtain ⟨pre, post, hsplit⟩ := List.append_of_mem hb
-  have hseq := Pi1.Complete.Good.blocks_seq (c1Columns trace.shape)
+  have hseq := Pi1.Complete.Core.Batch.Good.blocks_seq (c1Columns trace.shape)
   rw [← hLdef, hsplit] at hseq
   obtain ⟨-, hseq2, hcross⟩ := List.pairwise_append.mp hseq
   have hpost := (List.pairwise_cons.mp hseq2).1
@@ -41,15 +41,15 @@ theorem c1Words_block (trace : Trace) (z : Array K) {col : Column} {l v o : ℕ}
   have hpos : o + x < 2 ^ L.vars := by omega
   show (fillStack L.vars (L.blocks.map fun (column, _, vars, offset) ↦
     (offset, (c1ColumnWords trace z column vars).extract 0 (2 ^ vars)))).toArray.getD (o + x) 0 = _
-  rw [Pi1.Complete.Good.fillStack_getD _ _ _ hpos, hsplit, List.map_append, List.map_cons]
-  have key := Pi1.Complete.Good.fillWords_at
+  rw [Pi1.Complete.Core.Batch.Good.fillStack_getD _ _ _ hpos, hsplit, List.map_append, List.map_cons]
+  have key := Pi1.Complete.Core.Batch.Good.fillWords_at
     (pre.map fun (column, _, vars, offset) ↦ (offset, (c1ColumnWords trace z column vars).extract 0 (2 ^ vars)))
     (post.map fun (column, _, vars, offset) ↦ (offset, (c1ColumnWords trace z column vars).extract 0 (2 ^ vars)))
     o ((c1ColumnWords trace z col v).extract 0 (2 ^ v)) (2 ^ v) x hx
     (fun ob hob ↦ by
       obtain ⟨⟨c, l', v', o'⟩, hm, rfl⟩ := List.mem_map.mp hob
       have hb1 := hcross _ hm (col, l, v, o) List.mem_cons_self
-      simp only [Pi1.Complete.Good.Before] at hb1
+      simp only [Pi1.Complete.Core.Batch.Good.Before] at hb1
       dsimp only at hb1 ⊢
       simp only [Array.size_extract]
       rw [Nat.sub_zero]
@@ -57,7 +57,7 @@ theorem c1Words_block (trace : Trace) (z : Array K) {col : Column} {l v o : ℕ}
     (fun ob hob ↦ by
       obtain ⟨⟨c, l', v', o'⟩, hm, rfl⟩ := List.mem_map.mp hob
       have := hpost _ hm
-      simp only [Pi1.Complete.Good.Before] at this
+      simp only [Pi1.Complete.Core.Batch.Good.Before] at this
       dsimp only at this ⊢
       exact this)
     (Array.replicate (2 ^ L.vars) 0) (by simpa using hpos) (by simp [Array.getD_eq_getD_getElem?, hpos])
@@ -162,6 +162,6 @@ theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
   rw [novelE_eval v _ fun l hl ↦ getD_digitsE t (by omega)]
   rfl
 
-end Pi1.Complete.Core.Assemble.C1
+end Pi1.Complete.Core.Rel.Assemble.C1
 
 end

@@ -16,7 +16,7 @@ limb by limb, at `ofK ω_(first + i)`.
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov)
@@ -246,6 +246,6 @@ theorem valuesOnE_getD {m : ℕ} (hm : m ≤ basisSize) (c : Array E) (hc : c.si
   rw [hv _ E.c0_zero, hv _ E.c1_zero, hv _ E.c2_zero]
   simp only [getD_map_limb c _ E.c0_zero, getD_map_limb c _ E.c1_zero, getD_map_limb c _ E.c2_zero]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

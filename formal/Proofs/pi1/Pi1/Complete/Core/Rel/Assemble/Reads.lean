@@ -12,14 +12,14 @@ On `c2Data` (what `c2Of` makes), a column `c2Of` placed from novel coefficients 
 basis of those coefficients (**`c2_read`**); at the digits of `x`, as its polynomial at `x`. In particular the heap
 (`read_heap`), the tree quotient's two chunks (`read_tree0`, `read_tree1`), a constraint chunk (`read_constraint`),
 a leaf chunk (`read_leaf`): a chunk `c` of a quotient of coefficients `q` and chunk sizes `sizes` reads as the novel
-basis of `q`'s coefficients from `Quot.S sizes c` on.
+basis of `q`'s coefficients from `Pi1.Complete.Core.Rel.Quot.S sizes c` on.
 -/
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.AtT
 open Base.Novel (nov nov_congr)
 
 /-! ## The placements name `C2`'s columns -/
@@ -209,6 +209,6 @@ theorem read_leaf {index : Nat} {q : Quot} (hq : (index, q) ∈ c2Leaves trace p
 
 end Reads
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

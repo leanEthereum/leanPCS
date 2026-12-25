@@ -18,9 +18,9 @@ coefficients (**`tree_holds`**).
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov nov_split nov_extend nov_single)
 
 /-- The tree's numerator `w_1 (T ∘ S + T · T ∘ (X + 1))` of the heap's polynomial `T`. -/
@@ -74,6 +74,6 @@ theorem tree_holds (st : Stacks) {h n N : ℕ} (hh : 0 < h) (hn : h + 1 ≤ n) (
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   linear_combination hev + (QuotientSecurity.sq^[h] t * (nov 0 h q).eval t + QuotientSecurity.sq^[h] t * QuotientSecurity.sq^[h] t * q (2 ^ h)) * h2
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

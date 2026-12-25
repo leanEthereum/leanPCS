@@ -14,7 +14,7 @@ import Base.Facts
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -164,6 +164,6 @@ theorem zFold_getD (z : Array UInt64) (eqOuter : Array E) (c : ℕ) (hc : c < 2 
     refine ⟨by rw [b1, ih1], ?_⟩
     rw [b2 c (by rw [ih1]; exact hc), ih2, Finset.sum_range_succ, Array.getElem!_eq_getD, Pi1.Flock.default_E]
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

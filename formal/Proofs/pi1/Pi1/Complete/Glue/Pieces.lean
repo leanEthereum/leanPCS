@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Glue.End
-public import Pi1.Complete.Glue.FlockForm
+public import Pi1.Complete.Core.Flock.Form
 public import Pi1.Complete.Glue.Flushes
 public import Pi1.Complete.Core.Flock.Skip
 public import Pi1.Complete.Core.Flock.Witness.Holds
@@ -46,13 +46,13 @@ import LeanVM.Parameters.Field
 * `prefixRun`: the verifier's prefix on the honest stream (`prefixRun_of`, `readsAgree_eq`,
   `flushesAgree_eq`);
 * `ring`: Flock's ring-switch relation read by the batch (`ringReads_holds`, `ringInnerHolds_dep` on the
-  form of Flock's point and slices, `FlockCore.flockProve_form`, and `C1`'s `q_flock` block, `c1Of_qflock`);
+  form of Flock's point and slices, `Core.Flock.flockProve_form`, and `C1`'s `q_flock` block, `c1Of_qflock`);
 * `good`: the honest claims' terms well placed off the slots' degenerate point draw (`termsGood_holds`,
   `termsGood_stages`, `slotsCheck_eq`);
 * `sizes`: `stackSizes`;
 * `flock`: Flock's completeness (`flock_holds`), whence `prefixRun`.
 
-Two are hypotheses here, proved elsewhere: the relations at `t` (`RelationsAtT`, `Core.Assemble.relationsAtT`) and
+Two are hypotheses here, proved elsewhere: the relations at `t` (`RelationsAtT`, `Core.Rel.Assemble.relationsAtT`) and
 the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.lean`).
 **`coreFacts_of_open`**: those → `CoreFacts Bad`.
 -/
@@ -62,13 +62,13 @@ the batch's reading of their terms (`TermsRead`, from `TermsPlaced` in `Terms.le
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The `SHA3` lanes' slots -/
 
-/-- **The `SHA3` lanes' slots are below `2^11`** (`Good.slotsCheck`), from the lanes' slots (`keccakSlot_sha3`). -/
-theorem slotsCheck_eq : Pi1.Complete.Good.slotsCheck = true := by
-  unfold Pi1.Complete.Good.slotsCheck
+/-- **The `SHA3` lanes' slots are below `2^11`** (`Core.Batch.Good.slotsCheck`), from the lanes' slots (`keccakSlot_sha3`). -/
+theorem slotsCheck_eq : Pi1.Complete.Core.Batch.Good.slotsCheck = true := by
+  unfold Pi1.Complete.Core.Batch.Good.slotsCheck
   rw [List.all_eq_true]
   intro name hn
   obtain ⟨c, hc, rfl⟩ := List.getElem_of_mem hn
@@ -84,9 +84,9 @@ theorem slotsCheck_eq : Pi1.Complete.Good.slotsCheck = true := by
 /-- **`C2Layout`**: at the reference shapes, `c2Of`'s chunks are the verifier's. -/
 theorem c2Layout_holds : C2Layout := by
   intro S hS trace h1 h2 h3 program z alphas beta gamma c2 hc2
-  refine Pi1.Complete.Good.c2Layout_of trace program z alphas beta gamma c2 hc2 ?_
+  refine Pi1.Complete.Core.Batch.Good.c2Layout_of trace program z alphas beta gamma c2 hc2 ?_
   rw [Pi1.heap_congr h1 h2 h3]
-  exact Pi1.Complete.Good.blocks_r_shapes S hS
+  exact Pi1.Complete.Core.Batch.Good.blocks_r_shapes S hS
 
 /-! ## The claims' order -/
 
@@ -98,7 +98,7 @@ theorem c2_rel_mem (shape : Shape) (active weights : List E) (beta : E) (w : Lis
     ∃ r ∈ (heapRelationsE shape active weights beta w m relations).1, r.commitment = .c2 := by
   unfold heapRelationsE
   simp only []
-  exact ⟨_, Array.mem_push_of_mem _ (Pi1.Complete.Core.AtT.mem_foldl_heapBlockStepE _ _ _ _ _ _ _
+  exact ⟨_, Array.mem_push_of_mem _ (Pi1.Complete.Core.Rel.AtT.mem_foldl_heapBlockStepE _ _ _ _ _ _ _
     (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ Array.mem_push_self))), rfl⟩
 
 /-- **The honest relations have a relation on each commitment.** -/
@@ -116,7 +116,7 @@ theorem rels_hasRel (s : Stages g deployment choice) (c : Commitment) : HasRel s
     refine ⟨r, List.mem_append_left _ ?_, hc⟩
     unfold honestRelations relationsWith
     rw [Array.mem_toList_iff]
-    exact Pi1.Complete.Core.AtT.mem_heapRelationsE _ _ _ _ _ _ _ _ hr
+    exact Pi1.Complete.Core.Rel.AtT.mem_heapRelationsE _ _ _ _ _ _ _ _ hr
 
 /-- **`HonestOrder`**: the honest combined claims are `C1`'s, `C2`'s, the setup's. -/
 theorem order_holds : HonestOrder := by
@@ -134,7 +134,7 @@ theorem stages_flock (s : Stages g deployment choice) :
       s.point = new.reverse ++ c ∧
       s.slices = (new.foldl FlockProver.foldTop (FlockProver.zFold ((qflockOf s.trace).map (·.lane))
         (FlockProver.eqTable c))).toList :=
-  FlockCore.flockProve_form g _ _ _ _ s.hF
+  Core.Flock.flockProve_form g _ _ _ _ s.hF
 
 /-- The ring switch's map has six coordinates. -/
 theorem ringMap_length (s : Stages g deployment choice) : (ringMapOf s.pointDraw s.late).length = 6 := by
@@ -150,7 +150,7 @@ theorem ringMap_length (s : Stages g deployment choice) : (ringMapOf s.pointDraw
 theorem ringReads_holds : RingReads := by
   intro g deployment hD choice _ s
   obtain ⟨h1, h2, h3⟩ := traceOf_shape s.htrace
-  have hL := Pi1.Complete.Good.layoutsOf_congr h1 h2 h3
+  have hL := Pi1.Complete.Core.Batch.Good.layoutsOf_congr h1 h2 h3
   obtain ⟨new, c, hnew, hc, hpt, hsl⟩ := stages_flock s
   let D : Dep := ⟨s.trace.shape, deployment.program⟩
   have hV64 : batchV D.shape ≤ 64 := by
@@ -174,8 +174,8 @@ theorem ringReads_holds : RingReads := by
       K.ofLane ((qflockOf s.trace).map (·.lane))[x]! := by
     intro x hx
     rw [commit_words s.hc1]
-    exact Pi1.Complete.Good.c1Of_qflock s.trace x hx
-  have hring := FlockCore.ringInnerHolds_dep D hV64 (ringMapOf s.pointDraw s.late)
+    exact Pi1.Complete.Core.Batch.Good.c1Of_qflock s.trace x hx
+  have hring := Core.Flock.ringInnerHolds_dep D hV64 (ringMapOf s.pointDraw s.late)
     (mergedPoint (mine s.rels .c1) s.point) s.c1.words.toArray ((qflockOf s.trace).map (·.lane)) new c hnew
     (ringMap_length s) hκ hMPt hq
   have e1 : Pi1.Ids.layoutOf D.shape .c1 = Sound.Code.layoutOf (layoutsOf deployment.shape) .c1 := by
@@ -255,7 +255,7 @@ theorem termsGood_holds : TermsGood := by
   intro g deployment hD choice _ s hy
   obtain ⟨new, c, hnew, hc, hpt, -⟩ := stages_flock s
   have hy' := (badY_iff s (kappa_pos hD s)).not.mp hy
-  exact Pi1.Complete.Good.termsGood_stages slotsCheck_eq g deployment hD choice s
+  exact Pi1.Complete.Core.Batch.Good.termsGood_stages slotsCheck_eq g deployment hD choice s
     (by rw [hpt, List.length_append, List.length_reverse, hnew, hc])
     ⟨fun h ↦ hy' (Or.inl h), fun h ↦ hy' (Or.inr h)⟩
 
@@ -263,14 +263,14 @@ theorem termsGood_holds : TermsGood := by
 
 /-- **Flock's completeness**. -/
 theorem flock_holds : FlockComplete :=
-  FlockCore.flockComplete_of FlockCore.qflockSize FlockCore.zcInitHolds FlockCore.RowsProof.linInitHolds
+  Core.Flock.flockComplete_of Core.Flock.qflockSize Core.Flock.zcInitHolds Core.Flock.Rows.linInitHolds
 
 /-- **The pieces of the deterministic core**, from two of them: the relations at `t` and the batch's reading of
 their terms. -/
 theorem corePieces_of (hrel : RelationsAtT) (hterms : TermsRead) : CorePieces :=
   ⟨Core.Trace.traceFacts_honest, hrel, c2Layout_holds, order_holds, flock_holds,
     prefixRun_of flock_holds readsAgree_eq flushesAgree_eq, ringReads_holds, hterms, termsGood_holds,
-    Pi1.Complete.Good.stackSizes⟩
+    Pi1.Complete.Core.Batch.Good.stackSizes⟩
 
 /-- **The deterministic core from the open pieces.** -/
 theorem coreFacts_of_open (hrel : RelationsAtT) (hterms : TermsRead) : CoreFacts Bad :=

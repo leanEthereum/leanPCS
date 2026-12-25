@@ -17,7 +17,7 @@ import Pi1.Complete.Core.Flock.Skip.Poly
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -190,6 +190,6 @@ theorem lowAt_hatOf (κ : ℕ) (zSkip : E) (chi : List E) (hchi : chi.length = 1
     show (s + 8 * j + 64 * w) % 64 = 8 * j + s by omega]
   ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

@@ -59,7 +59,7 @@ theorem termsPlaced : TermsPlaced := by
   have hcomm : tm.column.commitment = r.commitment := commitment_of hcc tm htm
   obtain ⟨hin, hlen⟩ := hT tm htm hcol
   have hlay : Sound.Code.layoutOf (layoutsOf S) r.commitment = Pi1.Ids.layoutOf X r.commitment := by
-    rw [← Pi1.Complete.Good.layoutsOf_congr h1 h2 h3]; rfl
+    rw [← Pi1.Complete.Core.Batch.Good.layoutsOf_congr h1 h2 h3]; rfl
   refine ⟨hcomm, ?_, ?_⟩
   · rw [hlay, ← hcomm]
     exact colBlocks_of_colIn hin

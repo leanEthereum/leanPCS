@@ -15,7 +15,7 @@ eq product at the slot's word of each row.
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset
 
@@ -208,6 +208,6 @@ theorem weightTable_getD (claim : Combined E) (layout : StackLayout) (rm : List 
   rw [weightTable_eq, foldl_wStep claim layout _ u claim.terms _ (fun _ h ↦ by simp at h) (by simpa using hu)]
   simp [Array.getD_eq_getD_getElem?, hu]
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

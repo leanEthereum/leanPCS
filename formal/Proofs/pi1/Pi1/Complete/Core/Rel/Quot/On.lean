@@ -17,7 +17,7 @@ quotient's coefficients are `q`'s first `T`, its check holds and it fits its cou
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_extend nov_congr)
@@ -174,6 +174,6 @@ theorem quotientOn_exact {sizes : List ℕ} {base g cap count : ℕ} {piece : �
   rintro i ⟨k, hk, rfl⟩
   rw [one_mul, getD_ofFn _ (Nat.add_lt_of_lt_sub' hk), hq _ (Nat.le_add_right _ _)]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

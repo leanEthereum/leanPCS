@@ -14,7 +14,7 @@ Bit `z` of lane `i` of `Spec.Pi1.FlockBlock.piRhoTheta a` (`pi_rho_theta`) is `Ï
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.RowsProof
+namespace Pi1.Complete.Core.Flock.Rows
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
 
@@ -58,6 +58,6 @@ theorem round_out (a : Array UInt64) (j l : â„•) (hl : l < 25) :
   rw [flock_lane a j l hl, round_t a j l hl]
   rfl
 
-end Pi1.Complete.FlockCore.RowsProof
+end Pi1.Complete.Core.Flock.Rows
 
 end

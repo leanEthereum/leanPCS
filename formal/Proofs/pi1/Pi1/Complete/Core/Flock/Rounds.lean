@@ -18,7 +18,7 @@ rounds wrote reads every message, draws the prover's challenges and ends on the 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -251,6 +251,6 @@ theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (
     rw [e]
     rfl
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

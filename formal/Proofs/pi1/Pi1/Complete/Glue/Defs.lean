@@ -34,7 +34,7 @@ The facts the deterministic core is assembled from (`Glue/Main.lean`'s `CorePiec
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The writer's phases, cut -/
 

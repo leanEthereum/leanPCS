@@ -15,7 +15,7 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
@@ -185,6 +185,6 @@ theorem c2Of_eq (trace : Trace) (program : Spec.KeccakVm.Program) (z : Array K) 
   rw [c2Of_eq_do, hheap, ← c2DataRaw_eq]
   simp only [bind, Option.bind, guard, hroot, hfit, ↓reduceIte, pure]
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

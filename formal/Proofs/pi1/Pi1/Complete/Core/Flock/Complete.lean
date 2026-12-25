@@ -21,7 +21,7 @@ zerocheck's rounds, `v_a`, `v_b`, `α`, the lincheck's rounds, the slices, the r
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset UniSound
 
@@ -346,6 +346,6 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   have hl3 : s.L.1.1 = new2 := by rw [hrs]; simp
   simp only [hl1, hl2, hl3, ht, Base.add_self_E, vrun_pure]
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

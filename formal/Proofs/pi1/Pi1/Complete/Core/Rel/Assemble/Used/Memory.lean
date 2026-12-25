@@ -15,10 +15,10 @@ fingerprints of the columns at `t`).
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov novE novK)
 
 section Rels
@@ -53,7 +53,7 @@ theorem memory_rel (hR : readsAgree = true) (hF : TraceFacts trace program publi
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  obtain ⟨hr, -⟩ := HeapProof.used_block hF.valid hbm hu
+  obtain ⟨hr, -⟩ := Heap.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.logMemory := by rw [hr, hk]; rfl
   have hrows : ∀ t, b.leaves = .table t →
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r :=
@@ -115,7 +115,7 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  obtain ⟨hr, -⟩ := HeapProof.used_block hF.valid hbm hu
+  obtain ⟨hr, -⟩ := Heap.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.logBytecode := by rw [hr, hk]; rfl
   have hrows : ∀ t, b.leaves = .table t →
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r :=
@@ -182,6 +182,6 @@ theorem bytecode_rel (hR : readsAgree = true) (hF : TraceFacts trace program pub
 
 end Rels
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

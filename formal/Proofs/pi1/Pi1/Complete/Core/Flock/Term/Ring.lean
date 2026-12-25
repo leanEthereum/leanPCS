@@ -21,7 +21,7 @@ whose `q_flock` block is `z` (`ringInnerHolds_honest`, `RingInnerHolds` of `Pi1.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound UniStatement
 open Pi1.Sound.Code Pi1.Ids
@@ -195,6 +195,6 @@ theorem ringInnerHolds_dep (D : Dep) (hV : batchV D.shape ≤ 64) (rm MP : List 
   exact ringInnerHolds_honest _ rm _ (qfOff D.shape) MP a z new c hnew hrm hV (limbsSmall_of D.shape hV .c1)
     hl ha hi (layoutVars D.shape .c1) hMPt hq
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

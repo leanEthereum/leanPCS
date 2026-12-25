@@ -15,7 +15,7 @@ fit (`heapTotal_le`); then unused blocks covering the rest of `[base, 2·base)` 
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
@@ -114,6 +114,6 @@ theorem unusedBlocks_mem (base : Nat) :
         exact ⟨h1, le_trans (by rw [← Nat.add_assoc]; exact Nat.le_add_right _ _) h2, h3⟩
     · simp at hb
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

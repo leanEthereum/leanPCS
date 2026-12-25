@@ -25,7 +25,8 @@ open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Polynomial
 theorem yP_coeff_two (a : Array (Array K)) (l : ℕ) (h : 2 ≤ a.size) :
     (yP a l).coeff 2 = ofK ((a.getD l #[]).getD 1 0) := by
   unfold yP
-  rw [Complete.FlockCore.Skip.list_sum_map_range, show ∀ p : Polynomial E, p.coeff 2 = Polynomial.lcoeff E 2 p from fun _ ↦ rfl, map_sum]
+  rw [Complete.Core.Flock.Skip.list_sum_map_range,
+    show ∀ p : Polynomial E, p.coeff 2 = Polynomial.lcoeff E 2 p from fun _ ↦ rfl, map_sum]
   simp only [Polynomial.lcoeff_apply]
   rw [Finset.sum_eq_single 1]
   · rw [coeff_C_mul_X_pow]; simp

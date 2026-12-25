@@ -15,7 +15,7 @@ kernel does not evaluate `String.toNat?`; `sha3Slots_lt`). The other relations a
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
 
@@ -114,6 +114,6 @@ theorem constraintRelationE_twsl (hc : slotsCheck = true) (S : Shape) (parts : L
   exact lineStep_twsl _ _ _ _ _ _ _ (tablesStep_twsl hc S gamma t w _ _
     (fun tp htp ↦ (List.of_mem_zip htp).1) (by simp)) tm htm
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

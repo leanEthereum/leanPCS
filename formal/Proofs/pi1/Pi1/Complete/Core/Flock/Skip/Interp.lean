@@ -13,7 +13,7 @@ interpolation of the values of a polynomial of degree below `16` at the nodes is
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Finset Polynomial
 
@@ -57,6 +57,6 @@ theorem dot_eq_eval (P : E[X]) (hP : P.natDegree ≤ 15) (vals : List E)
   rw [hvals i i.isLt]
   exact congrArg (· * _) (lagrangeWeights16 z i)
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

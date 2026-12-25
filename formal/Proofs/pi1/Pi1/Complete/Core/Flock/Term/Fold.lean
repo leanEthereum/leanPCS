@@ -12,7 +12,7 @@ public import Pi1.Complete.Core.Flock.Algebra
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -54,6 +54,6 @@ theorem foldTops_getD : ∀ (new : List E) (a : ℕ) (t : Array E), t.size = 2 ^
       show i + 2 ^ a * (2 ^ rest.length + w) = 2 ^ (a + rest.length) + (i + 2 ^ a * w) by ring]
     ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

@@ -20,9 +20,9 @@ its prover's part's numerator at `t`, the parts' numerators and the public part'
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov)
 
 /-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/
@@ -118,6 +118,6 @@ theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.
     pub qp hpublic hpub _ hvalue
   exact h
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

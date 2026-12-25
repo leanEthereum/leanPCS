@@ -18,7 +18,7 @@ the last is the least, and they sum to at least `count` (`prefixSizes_desc`, `T_
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_extend natDegree_nov_lt)
@@ -197,6 +197,6 @@ theorem prefixQuotient_exact {r d count : ℕ} {piece : ℕ → ℕ → Array E}
       refine ⟨hs, fun i hi ↦ ?_⟩
       rw [hg i hi, hq, piece_of_div (by omega) (by omega) (by omega) hNQ])
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

@@ -26,7 +26,7 @@ zero vanishes given three algebraic facts about the honest prover's tables, the 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -167,6 +167,6 @@ theorem logN_sub (κ : Nat) : keccakR1csLogSize + κ - 3 = 14 + κ := by
 
 variable (g : KeccakState → KeccakState)
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

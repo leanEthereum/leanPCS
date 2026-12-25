@@ -22,9 +22,9 @@ At every `t`:
 open Polynomial
 open QuotientSecurity (digitPoly digitPoly_eval)
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Quot
 
 /-! ## The points -/
 
@@ -135,7 +135,7 @@ theorem zact_zpad {rows r : ℕ} (hr : r ≤ 31) (x : E) :
       filterMap_pairs' _ (rows.testBit ·) (fun b ↦ (b, 2 ^ (r - b) - 2)),
       List.map_append, List.prod_append, List.map_map, List.map_map, ← mul_assoc,
       prod_filterMap_split (List.range r).reverse (rows.testBit ·), List.map_reverse, List.prod_reverse,
-      FlockCore.Skip.list_prod_map_range]
+      Flock.Skip.list_prod_map_range]
     simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one, Function.comp_apply,
       Function.iterate_zero_apply]
     rw [ofK_pointK hlast]
@@ -143,6 +143,6 @@ theorem zact_zpad {rows r : ℕ} (hr : r ≤ 31) (x : E) :
       (cover_eval r hr x)
     simp only [ofK_pointK (hpt b (Finset.mem_range.mp hb))]
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

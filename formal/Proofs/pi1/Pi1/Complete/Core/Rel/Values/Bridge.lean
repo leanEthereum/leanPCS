@@ -21,7 +21,7 @@ import Pi1.Complete.Core.Rel.Quot.On
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack
 
@@ -194,6 +194,6 @@ theorem mleB_subsetSums (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) (w : List 
   · simp only [convE, hl', ↓reduceIte, f, hb, Bool.false_eq_true]
     rw [add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

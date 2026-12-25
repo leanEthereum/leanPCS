@@ -22,7 +22,7 @@ polynomials (`prodP`, `fingerprintP`, `formP`), `Z_act`, `Z_pad` the active and 
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree natDegree_novK novK)
@@ -671,7 +671,7 @@ theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.g
 
 /-- **Table `t`'s leaf numerator vanishes on `V_r`** at its block of a heap with its facts. -/
 theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
+    {heap : Array E} (hH : Heap.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .table t) (hbr : b.r = trace.shape.heights.getD t 0)
     (hr : trace.shape.heights.getD t 0 ≤ basisSize) :
     ∀ j < 2 ^ trace.shape.heights.getD t 0, (tableNum trace t (honestColumns trace t)
@@ -686,7 +686,7 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
       fun c ↦ ofK (trace.cell t c j) := funext (honestColumns_eval trace t hr hj)
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
-  simp only [HeapProof.leafDen, HeapProof.leafNum] at hleaf
+  simp only [Heap.leafDen, Heap.leafNum] at hleaf
   unfold tableNum
   simp only
   rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, prodP_eval, prodP_eval, hcol,
@@ -695,7 +695,7 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
     blockPoly_eval hr hpos hj]
   have hrow : ∀ (tuples : List (List Form)),
       tuples.foldl (fun acc f ↦ acc * fingerprintAt f weights beta fun c ↦ ofK (trace.cell t c j)) 1 =
-        HeapProof.rowProduct trace t weights beta tuples j := fun _ ↦ rfl
+        Heap.rowProduct trace t weights beta tuples j := fun _ ↦ rfl
   rw [hrow, hrow]
   cases hact : isActive j rows r
   · rw [hact] at hleaf
@@ -710,7 +710,7 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
 /-- **Table `t`'s leaf quotient on the honest trace** (`c2Of`'s arguments, the table's block of the heap): exact, its
 check holds, it fits. -/
 theorem tableLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
+    {heap : Array E} (hH : Heap.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block} {t : ℕ}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .table t) (hbr : b.r = trace.shape.heights.getD t 0)
     (hr : 2 ≤ trace.shape.heights.getD t 0) (hr30 : trace.shape.heights.getD t 0 ≤ 30)
     (hrows : 2 ^ (trace.shape.heights.getD t 0 - 1) < trace.shape.tableRows.getD t 0 ∧
@@ -736,6 +736,6 @@ theorem tableLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progra
   exact tableLeafQuotient_exact hr hr30 hrows hpull hcnt (honestColumns_size trace t) hpos weights beta
     (tableNum_vanishes hH hb hleaves hbr hr36)
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

@@ -16,7 +16,7 @@ first three coordinates lie in `K`. The loop's sums (`cvLoop_eq`) are read in `E
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound Polynomial
 
@@ -60,7 +60,7 @@ theorem cosetValues_getD (r : List E) (n : Nat) (hr : r.length = n) (h3 : 3 ≤ 
   have hw' : w < 2 ^ (r.drop 3).length := by rw [hdrop]; exact Finset.mem_range.mp hw
   have hcube : ∀ j < 8, cubeEq r n (j + 8 * w) = cubeEq (r.take 3) 3 j * cubeEq (r.drop 3) (n - 3) w := by
     intro j hj
-    have h := FlockCore.cubeEq_append (r.take 3) (r.drop 3) htake (n - 3) (w := j) (by simpa using hj) w
+    have h := Flock.cubeEq_append (r.take 3) (r.drop 3) htake (n - 3) (w := j) (by simpa using hj) w
     rw [List.take_append_drop, show 3 + (n - 3) = n by omega] at h
     exact h
   have hterm : ∀ j ∈ range 8, (Polynomial.C (cubeEq r n (j + 8 * w)) *
@@ -95,6 +95,6 @@ theorem cosetValues_getD (r : List E) (n : Nat) (hr : r.length = n) (h3 : 3 ≤ 
     rw [ha, hb, hc, byteOf_zero, byteVal_zero]
     ring
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

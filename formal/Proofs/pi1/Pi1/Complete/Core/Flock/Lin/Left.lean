@@ -16,7 +16,7 @@ is `blockSum A + α blockSum B + α² blockSum z + α³`, the right side of `Lin
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -111,6 +111,6 @@ theorem linInit_of_rows (κ : ℕ) (z : Array UInt64) (h : RowsAt z (FlockBlock.
   simp only [zBit]
   ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

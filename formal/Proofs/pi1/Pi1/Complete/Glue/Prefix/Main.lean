@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Glue.Prefix.Form
 public import Pi1.Complete.Glue.Prefix.Run
 public import Pi1.Complete.Glue.Prefix.Congr
-public import Pi1.Complete.Glue.Prefix.Sizes
+public import Pi1.Complete.Core.Trace.Sizes
 public import Pi1.Complete.Glue.Stages
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Core.Rel.Count
@@ -152,7 +152,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
 
 /-- **The verifier's prefix on the honest stream** (`PrefixRun`), from Flock's completeness and the evaluated
 `readsAgree`. -/
-theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Values.flushesAgree = true) :
+theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Rel.Values.flushesAgree = true) :
     PrefixRun := by
   intro g deployment hD choice hV s
   obtain ⟨hkv, hfit, -⟩ := id hV

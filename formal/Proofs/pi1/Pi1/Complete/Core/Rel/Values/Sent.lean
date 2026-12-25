@@ -16,7 +16,7 @@ constraint quotient's values) at its own digits of `t` (`proverDigits`), which a
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
@@ -158,6 +158,6 @@ theorem drop_valuesAt (h : readsAgree = true) (trace : Trace) (c1 setup : Array 
       sevenOf trace.shape c1 setup c2 alphas beta (proverDigits t (digitCount trace.shape)) := by
   rw [valuesAt_split, ← length_tableValuesOf h trace c1 setup c2 alphas beta t, List.drop_left]
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

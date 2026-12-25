@@ -15,7 +15,7 @@ point extends it (**`mergedPoint_self`**).
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
 open LeanVM.Parameters Spec Spec.Pi1 Pi1.Ids Pi1.Sound.Code
 
@@ -194,6 +194,6 @@ theorem mergedPoint_self (ms : List (Relation E)) (r : Relation E) (hr : r ∈ m
   rw [hm, ← htq]
   exact honly r' hr' tm htm (htq ▸ hpre)
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

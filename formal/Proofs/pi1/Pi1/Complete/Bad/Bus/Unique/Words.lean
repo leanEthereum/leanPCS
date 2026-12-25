@@ -12,8 +12,8 @@ public import Spec.Pi1.Prover.Columns
 /-!
 # `C1`'s words determine its columns
 
-Each column of `C1` is its basis-`B` coefficients at its block (`block_of_mem`; `Core.Assemble.C1.c1Words_block`,
-as `Good.c1Words_qflock` for `q_flock`), and the basis-`B` coefficients of `2^r` values determine them
+Each column of `C1` is its basis-`B` coefficients at its block (`block_of_mem`; `Core.Rel.Assemble.C1.c1Words_block`,
+as `Core.Batch.Good.c1Words_qflock` for `q_flock`), and the basis-`B` coefficients of `2^r` values determine them
 (`Pi1.Stack.basisValue_bCoefficients`). So two traces of one shape with the same words of `C1` have the same values in
 each column of `C1` (**`column_eq_of_words`**); `Bound.lean`'s `c1Words_determine` takes it to the trace.
 -/
@@ -23,7 +23,7 @@ each column of `C1` (**`column_eq_of_words`**); `Bound.lean`'s `c1Words_determin
 namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Good Pi1.Complete.Weights
+open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core.Batch.Good Pi1.Complete.Core.Batch.Weights
 
 /-- A piece of `C1`'s columns has a block. -/
 theorem block_of_mem {S : Spec.Pi1.Shape} {col : Column} {h : ℕ} (hm : (col, h, false) ∈ c1Columns S) :
@@ -57,8 +57,8 @@ theorem column_eq_of_words {T T' : Trace} (hs : T.shape = T'.shape) (z z' : Arra
     refine Base.Ntt.array_ext_getD_K (by rw [Pi1.Stack.bCoefficients_size,
       Pi1.Stack.bCoefficients_size, ha, ha']) fun x hx ↦ ?_
     rw [Pi1.Stack.bCoefficients_size, ha] at hx
-    rw [← hc, ← hc', ← Core.Assemble.C1.c1Words_block T z hmem hx,
-      ← Core.Assemble.C1.c1Words_block T' z' hmem' hx, hw]
+    rw [← hc, ← hc', ← Core.Rel.Assemble.C1.c1Words_block T z hmem hx,
+      ← Core.Rel.Assemble.C1.c1Words_block T' z' hmem' hx, hw]
   refine Base.Ntt.array_ext_getD_K (by rw [ha, ha']) fun x hx ↦ ?_
   rw [ha] at hx
   rw [← Pi1.Stack.basisValue_bCoefficients hh a ha hx, ← Pi1.Stack.basisValue_bCoefficients hh a' ha' hx, hB]

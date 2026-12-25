@@ -55,7 +55,7 @@ theorem nodup_c1_default : ((c1Columns default).map Prod.fst).Nodup := by decide
 /-- **Each commitment's column list names each column once.** -/
 theorem nodup_columnsOf (X : Shape) : ∀ c, ((columnsOf X c).map Prod.fst).Nodup
   | .c1 => by show ((c1Columns X).map Prod.fst).Nodup; rw [c1Columns_fst]; exact nodup_c1_default
-  | .c2 => Pi1.Complete.Core.Assemble.c2Columns_nodup _ _ _ (Pi1.Complete.Weights.leafChunks_nodup X)
+  | .c2 => Pi1.Complete.Core.Rel.Assemble.c2Columns_nodup _ _ _ (Pi1.Complete.Core.Batch.Weights.leafChunks_nodup X)
   | .setup => by show ((setupColumns X).map Prod.fst).Nodup; simp [setupColumns]
 
 /-- **A listed column has aligned blocks.** -/

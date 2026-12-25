@@ -23,7 +23,7 @@ heap is made (`heapOf … = some heap`) and it satisfies `HeapFacts`:
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
@@ -484,6 +484,6 @@ theorem heapOf_check (trace : Trace) (program : Spec.KeccakVm.Program) (publicIn
   obtain ⟨heap, h1, h2⟩ := heapOf_spec trace program publicInput hF alphas beta hb
   exact ⟨heap, h1, by rw [h2.root]; exact beq_self_eq_true _, h2⟩
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

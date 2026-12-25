@@ -6,7 +6,7 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 /-!
 # The heap's blocks and the tables' flush degrees
 
-(A block of the heap with leaves has the height its kind gives: `HeapProof.used_block`.)
+(A block of the heap with leaves has the height its kind gives: `Pi1.Complete.Core.Rel.Heap.used_block`.)
 
 * **`tables_pull_ne`**: every table pulls at least one tuple; **`tables_degrees`**: each table's flush degrees sum to
   at most `64` on either side (evaluated by the kernel), hence **`tableLeafCount_le`**: a table's leaf count plus
@@ -15,7 +15,7 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Pi1.Prover Spec.KeccakVm
 
@@ -52,6 +52,6 @@ theorem tableLeafCount_le {t r : ℕ} (ht : t < nTables) (hr : r ≤ 25) :
   have h65 : 65 * (n - 1) ≤ 65 * 2 ^ 25 := Nat.mul_le_mul_left _ (by omega)
   omega
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

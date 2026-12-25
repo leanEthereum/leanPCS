@@ -16,7 +16,7 @@ import Base.Facts
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
@@ -196,6 +196,6 @@ theorem c1Of_qflock (trace : Trace) (x : ℕ) (hx : x < 2 ^ (11 + kappa trace.sh
   simp only [Array.getD_eq_getD_getElem?, getElem!_def, Array.getElem?_map]
   cases (qflockOf trace)[x]? <;> rfl
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

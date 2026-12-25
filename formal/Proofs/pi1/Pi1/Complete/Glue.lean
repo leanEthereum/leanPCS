@@ -10,7 +10,7 @@ public import Pi1.Complete.Glue.Prover
 public import Pi1.Complete.Glue.Verify
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Glue.Prefix
-public import Pi1.Complete.Glue.FlockForm
+public import Pi1.Complete.Core.Flock.Form
 public import Pi1.Complete.Glue.Pieces
 public import Pi1.Complete.Glue.Terms
 public import Pi1.Complete.Glue.Placed

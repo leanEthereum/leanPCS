@@ -13,7 +13,7 @@ words (`qflockSize`).
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
@@ -28,6 +28,6 @@ theorem qflockOf_size (trace : Trace) : (qflockOf trace).size = 2 ^ (keccakR1csL
       simp only [keccakR1csLogSize, packing]; omega, pow_add]
   rfl
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

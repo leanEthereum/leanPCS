@@ -12,9 +12,9 @@ public import Pi1.Complete.Core.Rel.Heap.Spec
 # The honest heap
 
 `c2Of`'s first steps (`Spec.Pi1.Prover.heapOf`, then the root's check against `expectedRoot`), on a placed trace with
-its facts (`TraceFacts`) and a non-degenerate `β` (`¬ BadBeta`): **`HeapProof.heapOf_spec`** (the heap is made and
-satisfies `HeapProof.HeapFacts`: its size, its tree of products, every block's leaf identity `leaf · den = num` with
-`den ≠ 0`, its root the state boundary's ratio) and **`HeapProof.heapOf_check`** (the root's check passes).
+its facts (`TraceFacts`) and a non-degenerate `β` (`¬ BadBeta`): **`Rel.Heap.heapOf_spec`** (the heap is made and
+satisfies `Rel.Heap.HeapFacts`: its size, its tree of products, every block's leaf identity `leaf · den = num` with
+`den ≠ 0`, its root the state boundary's ratio) and **`Rel.Heap.heapOf_check`** (the root's check passes).
 
 * `Tree`: `treeLevels` is `Heap.heapOf` of its leaves (`treeLevels_getD`, `_leaf`, `_node`, `_root`);
 * `Layout`: `HeapLayout.new` unfolded (`heap_eq`): the used blocks end to end from `2^d` (`blocksFrom`), then unused

@@ -13,7 +13,7 @@ over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`la
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial
 
@@ -80,6 +80,6 @@ theorem lagrange_eval (z : E) (s : Fin 8) :
   simp only [Equiv.refl_apply] at h
   exact h.symm
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

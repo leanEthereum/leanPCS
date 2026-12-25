@@ -15,7 +15,7 @@ The prover computes each fingerprint its own way (`fingerprintAt` on a row's for
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
 
@@ -88,6 +88,6 @@ theorem rowProduct_eq (trace : Trace) (t : Nat) (weights : Array E) (beta : E) (
   rw [fingerprintAt_eq]
   rfl
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

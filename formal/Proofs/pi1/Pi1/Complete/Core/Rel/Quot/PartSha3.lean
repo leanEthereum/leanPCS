@@ -20,7 +20,7 @@ offset; on a piece's coset `y(ω_(first+i)) = δ + bits(i)` and `shiftedCube` co
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
@@ -280,6 +280,6 @@ theorem constraintPartSha3_exact (part : ConstraintPart) (cols : Array (Array K)
       (fun c hc ↦ by rw [hgetD c hc, novelK_size]) (fun x hx ↦ by rw [hgetDc x hx, novelK_size])
       (novelK_size _ _) hp hdiv hlt)
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

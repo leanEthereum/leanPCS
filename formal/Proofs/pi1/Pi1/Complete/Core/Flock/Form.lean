@@ -14,7 +14,7 @@ rounds in form, `linRounds_form`). Nothing of the zerocheck's or the lincheck's 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Finset UniSound
 
@@ -68,6 +68,6 @@ theorem flockProve_form (κ : ℕ) (c' : E) (z : Array K) (c : KeccakChannel) {p
     simp
   · rw [← hslices, hvs, s.hV, s.hw]
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

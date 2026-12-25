@@ -16,7 +16,7 @@ folds in `Id` (`Base.ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
@@ -120,6 +120,6 @@ theorem cvLoop_eq (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (pr
       rfl
     · rfl
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

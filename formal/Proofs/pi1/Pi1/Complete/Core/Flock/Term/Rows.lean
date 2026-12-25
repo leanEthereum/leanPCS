@@ -16,7 +16,7 @@ region (`rows_perm_port`, `rows_perm_product`, `rows_perm_state`, `rows_perm_gap
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
@@ -213,6 +213,6 @@ theorem rows_perm (s : ℕ) (hs : s < 2 ^ 17) :
     · exact rows_perm_gap s hs h1 h2 ho
   · exact rows_perm_empty s hs h
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

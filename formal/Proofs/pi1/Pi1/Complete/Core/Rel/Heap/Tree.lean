@@ -19,7 +19,7 @@ Also the array facts the heap's proofs use: `set!`, and the placement of a block
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
@@ -149,6 +149,6 @@ theorem treeLevels_root (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
   rw [mem_Ico] at hx
   exact Heap.heapOf_leaf _ hx.1 hx.2 (by have := Nat.one_le_two_pow (n := h - 1); omega)
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

@@ -18,10 +18,10 @@ bits (**`active_eq_zact`**, `activeOf_at`), `P`, `P'` its part's pull and push (
 
 open Polynomial
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov novE)
 
 /-! ## The algebra -/
@@ -47,7 +47,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
   have h32 : 2 ^ r ≤ 2 ^ 31 := Nat.pow_le_pow_right (by norm_num) hr
   have hrows32 : rows < 2 ^ 32 := by omega
   unfold activeVanishingFromBitsE
-  rw [Ids.TowerNet.foldl_mul_gen, FlockCore.Skip.list_prod_map_range, vanP_eval_at, bit_at hrows32 le_rfl (by omega), hw r le_rfl]
+  rw [Ids.TowerNet.foldl_mul_gen, Flock.Skip.list_prod_map_range, vanP_eval_at, bit_at hrows32 le_rfl (by omega), hw r le_rfl]
   by_cases hfull : rows = 2 ^ r
   · subst hfull
     rw [Finset.prod_eq_one (fun b hb ↦ ?_), Nat.testBit_two_pow_self]
@@ -62,7 +62,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
     rw [Nat.testBit_eq_false_of_lt hlt]
     simp only [activeFactors, hfull, ↓reduceIte]
     rw [filterMap_pairs _ (rows.testBit ·) (fun b ↦ (b, 2 ^ (r - b) - 2)), List.map_map,
-      prod_filterMap_ite, List.map_reverse, List.prod_reverse, FlockCore.Skip.list_prod_map_range]
+      prod_filterMap_ite, List.map_reverse, List.prod_reverse, Flock.Skip.list_prod_map_range]
     simp only [Bool.false_eq_true, ↓reduceIte, zero_mul, add_zero, one_mul]
     refine Finset.prod_congr rfl fun b hb ↦ ?_
     have hb' := Finset.mem_range.mp hb
@@ -135,7 +135,7 @@ theorem table_block_rows (hF : TraceFacts trace program publicInput) {b : Block}
       ∀ t', b.leaves = .table t' →
         2 ^ (b.r - 1) < trace.shape.tableRows.getD t' 0 ∧ trace.shape.tableRows.getD t' 0 ≤ 2 ^ b.r := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
-  obtain ⟨hr, htl⟩ := HeapProof.used_block hF.valid hbm hu
+  obtain ⟨hr, htl⟩ := Heap.used_block hF.valid hbm hu
   have hr' : b.r = trace.shape.heights.getD o 0 := by rw [hr, hk]; rfl
   obtain ⟨rows, hro⟩ : ∃ rows, trace.shape.tableRows[o]? = some rows := by
     rcases hv : trace.shape.tableRows[o]? with _ | rows
@@ -166,7 +166,7 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
         (mOf trace program c beta gamma t heap) (b, i)) := by
   have hu : b.leaves ≠ .unused := by rw [hk]; simp
   have hbm : b ∈ trace.shape.heap.blocks := List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp hbi)
-  have ho : o < nTables := (HeapProof.used_block hF.valid hbm hu).2 o hk
+  have ho : o < nTables := (Heap.used_block hF.valid hbm hu).2 o hk
   obtain ⟨rows, hro, hh, hrw, hr', hrle, hrows⟩ := table_block_rows hF hbm hk U
   have hhon := leafQuotOf_honest hF.valid hH hbm hu U.hr2 U.hr25 hrows
   have hcnt : (c2Leaf trace program (busSquares c 4) beta heap b).count =
@@ -212,6 +212,6 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
 
 end Rel
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

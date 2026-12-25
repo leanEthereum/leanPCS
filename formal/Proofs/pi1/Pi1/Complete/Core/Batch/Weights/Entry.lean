@@ -17,7 +17,7 @@ least its column's variables, a slot's point at most `q_flock`'s, and the slot f
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids UniSound Pi1.Sound.Code
 
@@ -381,6 +381,6 @@ theorem weightTable_cube (claim : Combined E) (L : StackLayout) (rm : List E) (V
   congr 1
   exact List.map_congr_left fun tm htm ↦ termEntry_eq claim L rm V hV hLV hL tm (hT tm htm) u hu
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

@@ -14,7 +14,7 @@ vanishes (`leafDen_ne`): every one is a pulled tuple's fingerprint, or a product
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
 
@@ -192,6 +192,6 @@ theorem leafDen_ne (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : L
       exact Or.inl (Or.inl (Or.inl (mem_tableTuples trace (·.pull) (hl t rfl) hi (by assumption) hf)))
     · exact one_ne_zero
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

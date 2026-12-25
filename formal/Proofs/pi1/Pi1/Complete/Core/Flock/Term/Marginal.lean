@@ -14,7 +14,7 @@ in row `s`'s left form (its columns, and the constant column if it adds it: `row
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak Finset
 
@@ -100,6 +100,6 @@ theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N
   rw [h0, sum_range_list, sum_range_list, Finset.sum_ite_eq' (range N) c, ite_eq_left (Finset.mem_range.mpr hc)]
   ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

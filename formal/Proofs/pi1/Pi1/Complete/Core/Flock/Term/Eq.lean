@@ -18,7 +18,7 @@ prover's rows are the block's (`rows_perm`), its row weights the terminal's (`ro
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
@@ -252,6 +252,6 @@ def TermEqL : Prop :=
 /-- `TermEqL` holds: the structured terminal at zerocheck points of at least `14` coordinates. -/
 theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

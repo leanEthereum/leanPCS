@@ -19,7 +19,7 @@ slices, one value required zero, which is zero) from `flock_complete` and `termE
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Spec.KeccakVm
 
@@ -71,6 +71,6 @@ theorem flockComplete_of (hq : QflockSize) (hZ : ZcInitHolds) (hL : LinInitHolds
     rw [hR, hv']
     rw [R, Array.push_eq_append]
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

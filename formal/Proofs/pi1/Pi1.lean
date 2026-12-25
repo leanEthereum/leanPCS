@@ -53,7 +53,7 @@ parts:
 **Completeness** (`Pi1.Complete`): **`Pi1.Complete.completeness : Security.Pi1.Completeness`**, with no hypothesis,
 for the honest prover `Spec.Pi1.proveWith`: the staged prover and its games (the three openings accepted but with
 leanPCS's completeness bound, the prover's calls `≤ 2^33`); the verifier on the honest stream phase by phase
-(`Pi1.Complete.Glue`, `Phase`), from the relations at `t` (`Core.Assemble.relationsAtT`: the trace's bus and `SHA3`
+(`Pi1.Complete.Glue`, `Phase`), from the relations at `t` (`Core.Rel.Assemble.relationsAtT`: the trace's bus and `SHA3`
 copies, Flock's prover, the heap, the quotients, the reads of `C1`, `C2` and the setup, the batch); the degenerate
 challenges `β` and `t` bound through the commitment's binding (`Pi1.Complete.Bad`).
 

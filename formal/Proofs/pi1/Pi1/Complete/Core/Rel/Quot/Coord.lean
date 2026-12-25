@@ -20,7 +20,7 @@ kernel, `coordOK`), `y_l(ω_i)` is bit `l` of `i` for `i < 2^r`.
 
 open Finset Polynomial
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 
@@ -253,6 +253,6 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
     · simp [h]
   rw [Finset.sum_congr rfl h2, Finset.sum_ite_eq (range r) l, ite_eq_left (Finset.mem_range.mpr hl)]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

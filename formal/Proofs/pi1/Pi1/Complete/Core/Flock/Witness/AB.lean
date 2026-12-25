@@ -17,7 +17,7 @@ other word `0`.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockWitness
+namespace Pi1.Complete.Core.Flock.Witness
 
 open Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
@@ -360,6 +360,6 @@ theorem abB_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
       simp only [(not_or.mp hn).1, (not_or.mp hn).2, ↓reduceIte]
     · exact b1_other z b i w hiw
 
-end Pi1.Complete.FlockWitness
+end Pi1.Complete.Core.Flock.Witness
 
 end

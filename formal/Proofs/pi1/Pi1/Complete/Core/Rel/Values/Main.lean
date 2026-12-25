@@ -16,7 +16,7 @@ constraint quotient's identity), which are stated by name. Given the evaluated `
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
@@ -127,6 +127,6 @@ theorem mainRels_holds (hFA : flushesAgree = true) (hα : alphas.length = 4) :
 
 end Main
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

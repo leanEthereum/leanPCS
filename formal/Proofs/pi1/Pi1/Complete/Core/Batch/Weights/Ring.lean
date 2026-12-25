@@ -20,7 +20,7 @@ import Base.Facts
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Finset Pi1.Ids.TowerNet
 
@@ -311,6 +311,6 @@ theorem phi_eqProd (map p : List E) (i : ℕ) :
   · rw [FlockSound.Uni.sqn_eq]
   · rw [frob_one_add, FlockSound.Uni.sqn_eq]
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

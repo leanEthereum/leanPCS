@@ -18,7 +18,7 @@ product's inverse, nonzero on every row, `N` vanishes on `V_r` and the quotient 
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
@@ -292,6 +292,6 @@ theorem constraintPart_exact (part : ConstraintPart) (cols : Array (Array K)) (i
     (fun first p _ hdiv _ hlt ↦ partPiece_spec hcopies hr
       (fun c hc ↦ by rw [hgetD c hc, novelK_size]) (novelK_size _ _) hdiv hlt)
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

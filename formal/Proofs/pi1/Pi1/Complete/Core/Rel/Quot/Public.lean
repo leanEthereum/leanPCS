@@ -18,7 +18,7 @@ holds the public input in cells `0` and `1` (**`publicQuotient_exact`**), so the
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
@@ -257,6 +257,6 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
     · exact hF.publicLine2.1
     · exact hF.publicLine2.2
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

@@ -27,7 +27,7 @@ at `g` (`verifyWith_honest`): **`coreFacts_of_pieces`**, `CorePieces → CoreFac
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -130,7 +130,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rw [hlen]; exact layoutOf_le _ c
   have v1 : (Sound.Code.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c1).vars = _
-    rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
+    rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
     rfl
   have v2 : (Sound.Code.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars = _
@@ -138,7 +138,7 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
     rfl
   have v3 : (Sound.Code.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
     show (Sound.Code.layoutOf (layoutsOf deployment.shape) .setup).vars = _
-    rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
+    rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_setup]
     rfl
   have l1 := hle .c1
   have l2 := hle .c2

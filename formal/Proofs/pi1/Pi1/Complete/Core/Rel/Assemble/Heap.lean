@@ -23,10 +23,10 @@ On `c2Data` (what `c2Of` makes from the honest heap), with C2's columns read bac
 
 open Finset Polynomial
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.AtT Pi1.Complete.Core.Quot
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap
 open Base.Novel (nov nov_congr natDegree_nov_lt novE)
 
 section Rels
@@ -184,6 +184,6 @@ theorem unused_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (h
 
 end Rels
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

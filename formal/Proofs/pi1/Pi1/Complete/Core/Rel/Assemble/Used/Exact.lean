@@ -15,9 +15,9 @@ quotient's coefficients are `q`'s, on `T = Σ 2^e ≥ count` of them (`getD_ofFn
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov)
 
 /-- **The coefficients of a prefix quotient** of count below `2^32` read back as `q`, `q` zero from the count on. -/
@@ -51,14 +51,14 @@ theorem exact_of_novel {N : E[X]} {qq : Spec.Pi1.Prover.Quot} {q : ℕ → E} {c
 
 /-- **A used block's leaf numerator is its leaf quotient's coefficients times `w_r`.** -/
 theorem leafNum_exact {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hv : trace.shape.validate = true) (hH : HeapProof.HeapFacts trace program weights beta heap)
+    {heap : Array E} (hv : trace.shape.validate = true) (hH : Heap.HeapFacts trace program weights beta heap)
     {b : Spec.Pi1.Block} (hb : b ∈ trace.shape.heap.blocks) (hl : b.leaves ≠ .unused) (hr2 : 2 ≤ b.r)
     (hr25 : b.r ≤ 25)
     (hrows : ∀ t, b.leaves = .table t →
       2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r) :
     leafNumOf trace program heap weights beta b =
       nov 0 basisSize (fun a ↦ (leafQuotOf trace program heap weights beta b).novel.getD a 0) * digitPoly b.r := by
-  obtain ⟨hr, ht⟩ := HeapProof.used_block hv hb hl
+  obtain ⟨hr, ht⟩ := Heap.used_block hv hb hl
   have h25 : 2 ^ b.r ≤ 2 ^ 25 := Nat.pow_le_pow_right (by norm_num) hr25
   unfold leafQuotOf leafNumOf
   cases hk : b.leaves with
@@ -88,6 +88,6 @@ theorem leafNum_exact {trace : Trace} {program : Spec.KeccakVm.Program} {weights
     exact h
   | unused => exact absurd hk hl
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

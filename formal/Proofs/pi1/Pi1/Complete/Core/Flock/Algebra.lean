@@ -20,7 +20,7 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
 
@@ -182,6 +182,6 @@ theorem linSum_fold (u v : Array E) (r : E) (hv : v.size = u.size) :
   rw [foldTop_getD u r hi, foldTop_getD v r (hv ▸ hi), hv]
   linear_combination (-(r * u.getD (u.size / 2 + i) 0 * v.getD (u.size / 2 + i) 0)) * Base.two_eq_zero_E
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

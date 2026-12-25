@@ -21,7 +21,7 @@ column of novel coefficients `v` read at a point `p` is the multilinear `novelE 
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code
 open Base.Novel (nov basisAt)
@@ -123,6 +123,6 @@ theorem next_digits {h : ℕ} (hh : h ≤ n) (h0 : 0 < h) :
 
 end Points
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

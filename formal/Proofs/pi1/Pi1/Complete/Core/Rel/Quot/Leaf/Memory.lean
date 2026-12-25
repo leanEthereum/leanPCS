@@ -20,7 +20,7 @@ quotient is exact and fits its count `2^lm − 1`; **`memoryLeafQuotient_honest`
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (nov natDegree_nov_lt natDegree_novK novK)
@@ -165,7 +165,7 @@ theorem honestMemory_getD (trace : Trace) {k : ℕ} (hk : k < 4) :
 
 /-- **The memory's leaf numerator vanishes on `V_lm`** at a memory block of a heap with its facts. -/
 theorem memNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
+    {heap : Array E} (hH : Heap.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .memory) (hbr : b.r = trace.shape.logMemory)
     (hlm : trace.shape.logMemory ≤ basisSize) :
     ∀ j < 2 ^ trace.shape.logMemory, (memNum trace.shape.logMemory (honestMemory trace)
@@ -193,7 +193,7 @@ theorem memNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weigh
 /-- **The memory's leaf quotient on the honest trace** (`c2Of`'s arguments, a memory block of the heap): exact, its
 check holds, it fits. -/
 theorem memoryLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
+    {heap : Array E} (hH : Heap.HeapFacts trace program weights beta heap) {b : Spec.Pi1.Block}
     (hb : b ∈ trace.shape.heap.blocks) (hleaves : b.leaves = .memory) (hbr : b.r = trace.shape.logMemory)
     (hlm : 2 ≤ trace.shape.logMemory) (hlm30 : trace.shape.logMemory ≤ 30) :
     let lm := trace.shape.logMemory
@@ -217,6 +217,6 @@ theorem memoryLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progr
     (fun k hk ↦ by rw [honestMemory_getD trace hk, novelK_size]) (novelK_size _ _) hpos weights beta
     (memNum_vanishes hH hb hleaves hbr hlm36)
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

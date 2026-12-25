@@ -13,9 +13,9 @@ column's: `entry_unique`). `Reads.lean` reads each placed column back (`c2_read`
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.AtT
 
 /-! ## The column list -/
 
@@ -111,6 +111,6 @@ theorem c2Cols_nodup (trace : Trace) (program : Spec.KeccakVm.Program) (z : Arra
     (beta gamma : E) (heap : Array E) : ((c2Cols trace program z alphas beta gamma heap).map Prod.fst).Nodup :=
   c2Columns_nodup _ _ _ (leafChunks_nodup trace program alphas beta heap)
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

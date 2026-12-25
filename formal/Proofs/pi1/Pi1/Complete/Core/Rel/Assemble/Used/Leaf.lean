@@ -14,10 +14,10 @@ public import Pi1.Complete.Core.Rel.Assemble.Value
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap
 open Base.Novel (nov)
 
 /-- **A used block's `pull, push, count, scale`** (`heapBlockStepE`'s). -/
@@ -128,6 +128,6 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
 
 end Rel
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

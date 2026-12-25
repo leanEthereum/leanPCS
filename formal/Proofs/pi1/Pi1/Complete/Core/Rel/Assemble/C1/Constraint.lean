@@ -12,7 +12,7 @@ public import LeanVM.ToMathlib.List
 `AtT.constraint_holds_reads` takes `C1`'s reads at `t` and the exact quotients. Here the reads are proved on the
 honest `C1` (`Block.c1_read`): every table column (`hcol_honest`), every counters' inverse column (`hinv_honest`), the
 memory's limbs (`hmem_honest`), `q_flock`'s block (`hq_honest`), and the parts' sent values (`Sent.honest_sent`);
-the quotients' exactness at the deployed shapes is `QuotHonest.constraint_exact_deployed`.
+the quotients' exactness at the deployed shapes is `Pi1.Complete.Core.Rel.QuotHonest.constraint_exact_deployed`.
 
 **`constraint_holds_honest`**: on a trace with its facts at a deployed shape (`DeployedSizes`), the honest constraint
 relation holds, given the value `C2`'s constraint chunks read: `Q_W(t)` (`qwAt`, `Q_W`'s coefficients the parts'
@@ -22,11 +22,11 @@ verifier reads, `(seven …).getD 6 0`).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble.C1
+namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-open Pi1.Complete.Core.Quot (honestColumns)
-open Pi1.Complete.Core.QuotHonest (invOfT invValsOf quoOfT constraint_exact_deployed)
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Pi1.Complete.Core.Rel.Quot (honestColumns)
+open Pi1.Complete.Core.Rel.QuotHonest (invOfT invValsOf quoOfT constraint_exact_deployed)
 open Base.Novel (nov novK)
 
 /-! ## The honest reads -/
@@ -61,7 +61,7 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
     (hF : TraceFacts trace program publicInput) (t : E) {table : Table} (ht : table ∈ tables) (c : ℕ) :
     columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) (.table table.opcode c)
         ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
-      (Pi1.Complete.Core.Quot.colP (trace.shape.heights.getD table.opcode 0) (honestColumns trace table.opcode) c).eval t := by
+      (Quot.colP (trace.shape.heights.getD table.opcode 0) (honestColumns trace table.opcode) c).eval t := by
   have hop := QuotHonest.opcode_lt ht
   have htab := Pi1.Ids.tables_getD_opcode ht
   have hwidth : (trace.tables.getD table.opcode #[]).size = table.width := by
@@ -72,14 +72,14 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
     rw [digitsAt_eq_digitsE, c1_read trace (fun _ _ hm ↦ ⟨(c1_table hm).1, (c1_table hm).2.1⟩)
       (c1_table_mem _ ht hc) ((trace.tables.getD table.opcode #[]).getD c #[]) rfl hvals
       (height_le_digits trace.shape table.opcode) t]
-    unfold Pi1.Complete.Core.Quot.colP honestColumns
+    unfold Pi1.Complete.Core.Rel.Quot.colP honestColumns
     rw [getD_map_lt _ _ #[] #[] (by rw [hwidth]; exact hc)]
   · have h0 := Values.table_value trace program default ht (digitsAt trace.shape t) c
     have hz : (Values.atArr trace.shape (c1Of trace) (digitsAt trace.shape t) table).getD c 0 = 0 := by
       simp [Values.atArr, Array.getD_eq_getD_getElem?, hc]
     rw [hz] at h0
     refine h0.trans ?_
-    unfold Pi1.Complete.Core.Quot.colP honestColumns
+    unfold Pi1.Complete.Core.Rel.Quot.colP honestColumns
     rw [getD_map_ge _ _ #[] (by rw [hwidth]; omega), novK_empty]
 
 /-- **Every counters' inverse column of the honest `C1`** at the digits of `t` is its polynomial at `t`. -/
@@ -104,7 +104,7 @@ theorem hmem_honest {trace : Trace} {program : Program} {publicInput : Bytes}
 
 theorem qflock_size (trace : Trace) :
     (qflockOf trace).size = 2 ^ (trace.shape.heights.getD opSha3 0 + qflockRowBits) := by
-  rw [Pi1.Complete.FlockCore.qflockOf_size]
+  rw [Pi1.Complete.Core.Flock.qflockOf_size]
   congr 1
   simp only [keccakR1csLogSize, packing, qflockRowBits]
   omega
@@ -143,7 +143,7 @@ theorem constraint_holds_honest (hFA : Values.flushesAgree = true) {trace : Trac
   obtain ⟨hexact, hpub, -, -, -⟩ := constraint_exact_deployed hF hs hh hlm gamma
   have hcol : ∀ table ∈ tables, ∀ c, columnAt (Values.hst trace program c2 .c1) (.table table.opcode c)
       ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
-        (Pi1.Complete.Core.Quot.colP (trace.shape.heights.getD table.opcode 0) (honestColumns trace table.opcode) c).eval t :=
+        (Quot.colP (trace.shape.heights.getD table.opcode 0) (honestColumns trace table.opcode) c).eval t :=
     fun table ht c ↦ hcol_honest hF t ht c
   have hmem : ∀ k < 3, columnAt (Values.hst trace program c2 .c1) (.memory k)
       ((digitsAt trace.shape t).take trace.shape.logMemory) =
@@ -170,7 +170,7 @@ theorem constraint_holds_honest (hFA : Values.flushesAgree = true) {trace : Trac
   exact hcol table (List.of_mem_zip hx).1 c
 
 /-- `honestMain`'s constraint value is the seventh value after the tables' (`Values.seven`). -/
-theorem constraintValue_seven (hr : Pi1.Complete.Core.readsAgree = true) (trace : Trace) (program : Program) (c2 : C2Data)
+theorem constraintValue_seven (hr : readsAgree = true) (trace : Trace) (program : Program) (c2 : C2Data)
     (alphas : List E) (beta gamma t : E) :
     (honestMain trace program c2 alphas beta gamma t).constraintValue =
       (Values.seven trace program c2 alphas beta t).getD 6 0 := by
@@ -193,6 +193,6 @@ theorem constraint_piece (hFA : Values.flushesAgree = true) (hr : Pi1.Complete.C
   rw [constraintValue_seven hr] at h
   exact h
 
-end Pi1.Complete.Core.Assemble.C1
+end Pi1.Complete.Core.Rel.Assemble.C1
 
 end

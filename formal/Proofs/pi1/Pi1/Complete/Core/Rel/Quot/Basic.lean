@@ -23,7 +23,7 @@ The facts the quotients' proofs use about the points `ω_j = B(j)` (`Spec.Member
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_split nov_extend natDegree_nov_lt nov_add nov_congr nov_zero_fun
@@ -139,6 +139,6 @@ theorem eq_of_eval_points {P Q : E[X]} {base T : ℕ} (hP : P.natDegree < T) (hQ
   · rw [Fintype.card_fin]
     exact lt_of_le_of_lt (natDegree_sub_le _ _) (max_lt hP hQ)
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

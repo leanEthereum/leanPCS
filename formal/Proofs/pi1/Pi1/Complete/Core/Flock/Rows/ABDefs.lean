@@ -13,7 +13,7 @@ import Base.Facts
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.RowsProof
+namespace Pi1.Complete.Core.Flock.Rows
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
@@ -52,6 +52,6 @@ theorem blockAB_eq (z : Array UInt64) : blockAB z = abFold z := by
   unfold blockAB abFold roundAB laneStep portStep stateOf
   simp only [Base.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
 
-end Pi1.Complete.FlockCore.RowsProof
+end Pi1.Complete.Core.Flock.Rows
 
 end

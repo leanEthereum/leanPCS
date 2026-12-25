@@ -21,11 +21,11 @@ The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`honestCol
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.QuotHonest
+namespace Pi1.Complete.Core.Rel.QuotHonest
 
 open LeanVM.Parameters Spec Spec.Pi1.Prover
-open Pi1.Complete.Core.Quot
-open Pi1.Complete.Core.AtT (partOf copiesFrom numPart partOf_t partOf_r)
+open Pi1.Complete.Core.Rel.Quot
+open Pi1.Complete.Core.Rel.AtT (partOf copiesFrom numPart partOf_t partOf_r)
 open Base.Novel (nov)
 
 /-! ## The tables -/
@@ -640,6 +640,6 @@ theorem constraint_exact_deployed {trace : Trace} {program : Spec.KeccakVm.Progr
   obtain ⟨hok, hsmall, h30⟩ := deployed_shape_facts hs
   exact constraint_exact hF (by rw [hh]; exact hok) (by rw [hh]; exact hsmall) (by rw [hlm]; exact h30) gamma
 
-end Pi1.Complete.Core.QuotHonest
+end Pi1.Complete.Core.Rel.QuotHonest
 
 end

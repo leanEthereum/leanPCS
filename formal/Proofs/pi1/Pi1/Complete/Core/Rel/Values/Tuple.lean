@@ -20,7 +20,7 @@ as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constr
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack
 
@@ -494,6 +494,6 @@ theorem constraintChunks_rel (trace : Trace) (program : Spec.KeccakVm.Program) (
   rw [seven, sevenOf_getD6, ← hcc]
   exact constraintChunks_holds trace program c2 _
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

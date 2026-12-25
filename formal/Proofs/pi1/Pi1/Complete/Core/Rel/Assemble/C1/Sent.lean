@@ -13,9 +13,9 @@ reads (`readCols`, a subset of `sentColumns`).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble.C1
+namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
 
 /-! ## The parts -/
 
@@ -143,6 +143,6 @@ theorem honest_sent (hFA : Values.flushesAgree = true) (trace : Trace) (program 
   rw [sent_getD table _ colAt hs (sent_lt hFA htable hs)]
   exact (Values.table_value trace program c2 htable w c).symm
 
-end Pi1.Complete.Core.Assemble.C1
+end Pi1.Complete.Core.Rel.Assemble.C1
 
 end

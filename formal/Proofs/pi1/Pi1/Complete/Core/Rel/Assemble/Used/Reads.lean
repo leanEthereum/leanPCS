@@ -15,10 +15,10 @@ values' novel coefficients at `t` (`mleB_bCoefficients`): **`address_eval`**, **
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values
 open Base.Novel (novK)
 
 /-- **Basis-`B` coefficients at the digits of `t`** are the values' novel polynomial at `t`. -/
@@ -92,7 +92,7 @@ theorem stackK_tuple (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 
 /-- **The address at `t`.** -/
 theorem address_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (t : E) :
     mleB (stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .address)
-      (digitsAt trace.shape t) = (novK trace.shape.logMemory (Pi1.Complete.Core.Quot.honestAddress
+      (digitsAt trace.shape t) = (novK trace.shape.logMemory (Pi1.Complete.Core.Rel.Quot.honestAddress
         trace.shape.logMemory)).eval t := by
   rw [stackK_address trace program hlm, C1.digitsAt_eq_digitsE]
   exact mleB_bCoefficients _ _ Array.size_ofFn (C1.logMemory_le_digits trace.shape) t
@@ -104,7 +104,7 @@ theorem slot_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) 
         (stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple).getD
           (s + 16 * k.val) 0) (digitsAt trace.shape t) =
       (novK trace.shape.logBytecode
-        ((Pi1.Complete.Core.Quot.honestSlots trace.shape.logBytecode program).getD s #[])).eval t := by
+        ((Pi1.Complete.Core.Rel.Quot.honestSlots trace.shape.logBytecode program).getD s #[])).eval t := by
   have hB : (slotB trace.shape program s).size = 2 ^ trace.shape.logBytecode := by
     unfold slotB; rw [Pi1.Stack.bCoefficients_size, Array.size_ofFn]
   have harr : (Array.ofFn (n := 2 ^ trace.shape.logBytecode) fun k ↦
@@ -120,7 +120,7 @@ theorem slot_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) 
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn]
     simp only [hlt, ↓reduceDIte, Option.getD_some, hm, hd]
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2, Option.getD_some]
-  rw [harr, C1.digitsAt_eq_digitsE, Pi1.Complete.Core.Quot.honestSlots_getD _ program hs]
+  rw [harr, C1.digitsAt_eq_digitsE, Pi1.Complete.Core.Rel.Quot.honestSlots_getD _ program hs]
   unfold slotB
   rw [mleB_bCoefficients _ _ Array.size_ofFn hlb t]
   congr 3
@@ -150,6 +150,6 @@ theorem finalAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (
 
 end C1
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

@@ -18,7 +18,7 @@ back substitution `Q_j = U_j + λ_j R_(j+1)` gives the coefficients.
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_split nov_extend nov_add nov_congr nov_smul)
@@ -639,6 +639,6 @@ theorem interpolatePrefix_eq (h : Hyp sz base q) (values : Array E) (hv : values
     unfold fq
     rw [S_zero, zero_add]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

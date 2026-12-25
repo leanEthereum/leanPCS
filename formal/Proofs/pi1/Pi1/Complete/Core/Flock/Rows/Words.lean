@@ -11,7 +11,7 @@ public import Pi1.Complete.Core.Flock.Witness.Block
 (`blockWords_in`):
 
 * each round `j`'s products `t_j` at `tWord j l` (`blockWords_t`) and its output `A_j` at `stateWord j l`
-  (`blockWords_st`), the round run on the state `S j` after the first `j` rounds (`Pi1.Complete.FlockWitness.stateAt`);
+  (`blockWords_st`), the round run on the state `S j` after the first `j` rounds (`Witness.stateAt`);
 * the output's copy `V` at `4l + 3` (`blockWords_v`);
 * the constants: `1` in every quad's `Y` word (`blockWords_y`), `2` in the `x` quad's `X` and `V` words
   (`blockWords_x`, `blockWords_xv`).
@@ -19,7 +19,7 @@ public import Pi1.Complete.Core.Flock.Witness.Block
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.RowsProof
+namespace Pi1.Complete.Core.Flock.Rows
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
@@ -85,15 +85,15 @@ theorem size_stepped (input : Array UInt64) (j : ℕ) :
     ((List.range j).foldl roundStep (preWords input, input)).1.size = 2048 := by
   rw [roundSteps_size, preWords_size]; rfl
 
-/-- **Round `j`'s products** at `tWord j l` (`FlockWitness.blockWords_t`). -/
+/-- **Round `j`'s products** at `tWord j l` (`Witness.blockWords_t`). -/
 theorem blockWords_t (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 25) :
-    (blockWords input)[tWord j l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]! := by
-  rw [Pi1.Complete.FlockWitness.blockWords_t input hj hl]
+    (blockWords input)[tWord j l]?.getD 0 = (round (Pi1.Complete.Core.Flock.Witness.stateAt input j) j).2.1[l]! := by
+  rw [Pi1.Complete.Core.Flock.Witness.blockWords_t input hj hl]
   rfl
 
 /-- **Round `j`'s output** at `stateWord j l`. -/
 theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 25) :
-    (blockWords input)[stateWord (j : Int) l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.2[l]! := by
+    (blockWords input)[stateWord (j : Int) l]?.getD 0 = (round (Witness.stateAt input j) j).2.2[l]! := by
   rw [blockWords_eq_bw, bw_split input j hj,
     write1_other _ _ _ _ _ (fun i hi ↦ by
       have := List.mem_range.mp hi
@@ -103,10 +103,10 @@ theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l <
       have hk' := List.mem_range'_1.mp hk
       simp only [rounds] at hk'
       refine ⟨by rw [stateWord_nat]; split_ifs <;> simp only [tWord] <;> omega, ?_⟩
-      rw [stateWord_nat, stateWord_nat]; split_ifs <;> omega), roundStep_eq, Pi1.Complete.FlockWitness.roundSteps_state]
+      rw [stateWord_nat, stateWord_nat]; split_ifs <;> omega), roundStep_eq, Witness.roundSteps_state]
   dsimp only
-  exact write2_hit (tWord j) (fun l ↦ (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]!) (stateWord (j : Int))
-    (fun l ↦ (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.2[l]!) (List.range lanes)
+  exact write2_hit (tWord j) (fun l ↦ (round (Witness.stateAt input j) j).2.1[l]!) (stateWord (j : Int))
+    (fun l ↦ (round (Pi1.Complete.Core.Flock.Witness.stateAt input j) j).2.2[l]!) (List.range lanes)
     ((List.range j).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl)
     List.nodup_range (fun i hi e ↦ by
       have := List.mem_range.mp hi; simp only [lanes] at this
@@ -118,14 +118,14 @@ theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l <
 
 /-- **The output's copy** `V` at `4l + 3`. -/
 theorem blockWords_v (input : Array UInt64) (l : ℕ) (hl : l < 25) :
-    (blockWords input)[4 * l + 3]?.getD 0 = (Pi1.Complete.FlockWitness.stateAt input 24)[l]! := by
+    (blockWords input)[4 * l + 3]?.getD 0 = (Pi1.Complete.Core.Flock.Witness.stateAt input 24)[l]! := by
   rw [blockWords_eq_bw]
   simp only [bw]
   rw [show 4 * l + 3 = portWord l roleV from rfl, write1_hit (fun l ↦ portWord l roleV)
     (fun l ↦ ((List.range rounds).foldl roundStep (preWords input, input)).2[l]!) (List.range lanes)
     ((List.range rounds).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleV] at e; omega)
-    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, FlockWitness.words_eq']; omega), Pi1.Complete.FlockWitness.roundSteps_state]
+    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, Witness.words_eq']; omega), Witness.roundSteps_state]
   rfl
 
 /-! ## The constants -/
@@ -159,7 +159,7 @@ theorem blockWords_y (input : Array UInt64) (q : ℕ) (hq : q < 32) : (blockWord
   have h := write1_hit (fun q ↦ portWord q roleY) (fun _ ↦ (1 : UInt64)) (List.range quads)
     (Array.replicate words 0) q (List.mem_range.mpr hq) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleY] at e; omega)
-    (by simp only [portWord, roleY, Array.size_replicate, FlockWitness.words_eq']; omega)
+    (by simp only [portWord, roleY, Array.size_replicate, Witness.words_eq']; omega)
   simpa only [portWord, roleY] using h
 
 /-- **The `x` quad's `X` word is two.** -/
@@ -167,7 +167,7 @@ theorem blockWords_x (input : Array UInt64) : (blockWords input)[100]?.getD 0 = 
   rw [blockWords_pre input _ (by omega) (Or.inr (Or.inl rfl)), preWords_other _ _ (fun l _ ↦ by omega),
     getD_set!_ne _ _ (by simp only [portWord, xQuad, roleV]; omega),
     (show (100 : ℕ) = portWord xQuad roleX from rfl),
-    getD_set!_eq _ _ (by rw [size_write1]; simp [FlockWitness.words_eq', portWord, xQuad, roleX])]
+    getD_set!_eq _ _ (by rw [size_write1]; simp [Witness.words_eq', portWord, xQuad, roleX])]
 
 /-- **The `x` quad's `V` word is two.** -/
 theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 = 2 := by
@@ -176,8 +176,8 @@ theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 =
     getD_set!_eq _ _ (by
       simp only [Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
       rw [size_write1]
-      simp [FlockWitness.words_eq', portWord, xQuad, roleV])]
+      simp [Witness.words_eq', portWord, xQuad, roleV])]
 
-end Pi1.Complete.FlockCore.RowsProof
+end Pi1.Complete.Core.Flock.Rows
 
 end
