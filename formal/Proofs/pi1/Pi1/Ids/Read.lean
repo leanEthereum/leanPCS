@@ -12,8 +12,8 @@ public import Pi1.Sound.Code.Program
 # A run's opened transcript, read as π1-rec3's
 
 The chain opens a run's transcript `done` (`Pi1.Sound.Code.prog`'s, on `Code.rounds`) with the candidate words of
-its commitments (`Pi1.Sound.Link.openedOf ws done`: `C1`'s words at round `0`, `C2`'s at `C2`'s round, `wsOf`). The PIOP's last
-state reads it as π1-rec3's (`opT`): this file computes what that reading sees, in terms of `done`
+its commitments (`Pi1.Sound.Link.openedOf ws done`: `C1`'s words at round `0`, `C2`'s at `C2`'s round, `wsOf`). The
+PIOP's last state reads it as π1-rec3's (`opT`): this file computes what that reading sees, in terms of `done`
 (`rd_open`, `fdOf_opT_open`: Flock's transcript `fdD κ done`, `brOf_opT_open`: the batch's records).
 -/
 
@@ -81,14 +81,16 @@ theorem fdOf_opT_open (κ : ℕ) (ws : List (Option Pi1.Sound.Chain.Words)) (don
   rw [fdOf_opT_ge _ (by rw [length_open]; exact hl)]
   unfold vFrontO lastOp fdD vFrontD lastD
   rw [rd_open ws done 0 (by omega), rd_open ws done (flockEnd κ) (by omega), rd_open ws done (29 + κ) (by omega)]
-  have e : (((mapOp (Pi1.Sound.Link.openedOf ws done)).drop 1).take (27 + κ)).map (fun x ↦ (((none : Option (E × E)), x.1.2), x.2)) =
+  have e : (((mapOp (Pi1.Sound.Link.openedOf ws done)).drop 1).take (27 + κ)).map
+      (fun x ↦ (((none : Option (E × E)), x.1.2), x.2)) =
       ((done.drop 1).take (27 + κ)).map fun x ↦ ((none, x.1.2), x.2) := by
     rw [take_map_proj, take_map_proj, proj_open]
   simp only [e]
 
 theorem brOf_opT_open (κ : ℕ) (ws : List (Option Pi1.Sound.Chain.Words)) (done : Done)
     (hl : 30 + κ ≤ done.length) :
-    brOf (29 + κ) (opT κ (mapOp (Pi1.Sound.Link.openedOf ws done))) = (done.drop (30 + κ)).map fun x ↦ (x.1.2, x.2) := by
+    brOf (29 + κ) (opT κ (mapOp (Pi1.Sound.Link.openedOf ws done))) = (done.drop (30 + κ)).map fun x ↦
+        (x.1.2, x.2) := by
   rw [brOf_opT _ (by rw [length_open]; exact hl)]
   unfold brOf
   rw [show 27 + κ + 3 = 30 + κ by omega]

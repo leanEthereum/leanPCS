@@ -19,8 +19,8 @@ public import Pi1.Ids.Functionals.ZbNe
 
 **The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with leanPCS's level-0 lists
 (`86` at `C1`'s `27` variables and at `C2`'s `26`; `171` at the benchmark's `23`), the identity model's numbers
-(`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `2^31`, the relations' number, `Z_bad`'s
-degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `3 · 2^950`.
+(`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `2^31`, the relations' number,
+`Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `3 · 2^950`.
 -/
 
 namespace Pi1.Sound

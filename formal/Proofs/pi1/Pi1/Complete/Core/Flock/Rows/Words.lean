@@ -125,7 +125,8 @@ theorem blockWords_v (input : Array UInt64) (l : ℕ) (hl : l < 25) :
     (fun l ↦ ((List.range rounds).foldl roundStep (preWords input, input)).2[l]!) (List.range lanes)
     ((List.range rounds).foldl roundStep (preWords input, input)).1 l (List.mem_range.mpr hl) List.nodup_range
     (fun i _ e ↦ by simp only [portWord, roleV] at e; omega)
-    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, Witness.words_eq']; omega), Witness.roundSteps_state]
+    (by rw [roundSteps_size, preWords_size]; simp only [portWord, roleV, Witness.words_eq']; omega),
+        Witness.roundSteps_state]
   rfl
 
 /-! ## The constants -/

@@ -48,7 +48,8 @@ theorem memPullP_eval {x : ℕ} (hx : x < 2 ^ D.shape.logMemory) :
       fpOf ch (memTupleK D.shape c1 (c1Val D.shape c1 (.memory 3) D.shape.logMemory x) x) := by
   have hc := (c1Single_of hs).2.2.1
   have hlm : D.shape.logMemory ≤ 32 := by have := (smallShape_of hs).2.1; omega
-  have hm : ∀ k < 4, (c1P D.shape c1 (.memory k)).eval (pointE x) = ofK (c1Val D.shape c1 (.memory k) D.shape.logMemory x) :=
+  have hm : ∀ k < 4, (c1P D.shape c1 (.memory k)).eval (pointE x) =
+      ofK (c1Val D.shape c1 (.memory k) D.shape.logMemory x) :=
     fun k hk ↦ c1P_eval c1 (hc k hk) hlm hx
   unfold fpOf
   rw [fp_expand]

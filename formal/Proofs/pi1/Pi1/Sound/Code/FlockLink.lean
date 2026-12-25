@@ -174,7 +174,8 @@ theorem vFront4_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc rest
 
 theorem flockArgs_eq (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : Pi1.Rounds.Done) (hzc : zc.length = 14 + κ) :
     sumcheckFold ((Spec.Pi1.fixedChallenges ++ squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges)).map
-        some) (zc.map valsChal) (UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z) (List.replicate 8 0 ++ coset)) =
+        some) (zc.map valsChal) (UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z)
+            (List.replicate 8 0 ++ coset)) =
       Pi1.Flock.Uni.decodeSC (UniStatement.Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ coset) z)
         ((UniStatement.Flock.fixedChallenges ++ Pi1.Rounds.squares c' (7 + κ)).map some) zc := by
   rw [sumcheckFold_eq_decodeSC _ _ _ (by
@@ -195,7 +196,8 @@ theorem flockZeroE_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc r
     Pi1.Flock.Keccak.sampRec3_cons]
   unfold Pi1.Flock.Keccak.kTermOf flockTermE
   simp only [List.headD_cons]
-  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc, sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
+  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc,
+      sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
     powE_two, powE_three]
   rfl
 
@@ -210,7 +212,8 @@ theorem flockPointE_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc 
   rw [Pi1.Flock.Keccak.kOutT_shape _ _ _ _ _ _ _ hzc hlc, Pi1.Flock.Keccak.sampRec3_cons]
   unfold Pi1.Flock.Keccak.kOutOf flockOutE
   simp only [List.headD_cons]
-  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc, sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
+  rw [flockArgs_eq κ _ r1.1.2 (r1.2.headD 0) zc hzc,
+      sumcheckFold_eq_decodeSC _ _ _ (by rw [List.length_replicate]; exact hlc),
     powE_two, powE_three]
   rfl
 

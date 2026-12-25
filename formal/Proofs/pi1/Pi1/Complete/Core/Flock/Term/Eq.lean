@@ -228,7 +228,8 @@ theorem termEq_len (zSkip alpha : E) (chi new : List E) (v : Array E) (hchi : 14
     columnMarginal_eq, linSum_folds new hn _ v (by rw [marginalN_size]; rfl),
     show (2 : ℕ) ^ Keccak.logSize = 2 ^ 17 from rfl, sum_marginal, bilinear_rows,
     sum_wCol_rowWeights zSkip chi new.reverse sl hchi hcp hsl, KeccakFlock.Core.eqEval_constantBits _ hcp]
-  have hW64 : KeccakFlock.Terminal.wCol new.reverse sl 64 = sl.getD 0 0 * (UniStatement.eqKernel new.reverse).getD 1 0 :=
+  have hW64 : KeccakFlock.Terminal.wCol new.reverse sl 64 = sl.getD 0 0 *
+      (UniStatement.eqKernel new.reverse).getD 1 0 :=
     rfl
   have hrows : ∀ s ∈ range (2 ^ 17), KeccakFlock.Terminal.eRow (some zSkip) (chi.take (packing - 3))
       ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) s *
@@ -250,7 +251,8 @@ def TermEqL : Prop :=
       linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
 
 /-- `TermEqL` holds: the structured terminal at zerocheck points of at least `14` coordinates. -/
-theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
+theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦
+    termEq_len zSkip alpha chi new v hchi hnew hv
 
 end Pi1.Complete.Core.Flock
 

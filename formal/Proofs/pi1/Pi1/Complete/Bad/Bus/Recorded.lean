@@ -160,7 +160,8 @@ theorem mem_commitS_left {ε β : Type} {err : Fail → ε} {shape : LeanPcs.Sha
   exact mem_lift_bind_left g h
 
 /-- **The calls of `C1`'s commitment are the honest tail's.** -/
-theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : Security.Pi1.CompletenessChoice)
+theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment)
+    (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
     (t : List ℕ) {y : KeccakState}
     (h : y ∈ fwdLog g (LeanPcs.Prover.commit fwdF (c1Shape trace.shape) (c1Words trace (qflockOf trace))) t) :
@@ -174,7 +175,8 @@ theorem c1Call_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitme
 
 /-- **The bus draw's call is the honest tail's**: the block of the bus message, given the honest run's values at `g`
 up to the seed. -/
-theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : Security.Pi1.CompletenessChoice)
+theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitment)
+    (choice : Security.Pi1.CompletenessChoice)
     {trace : Trace} (htr : traceOf deployment.shape deployment.program choice.publicInput choice.witness = some trace)
     {c1 : LeanPcs.Prover.Committed (c1Shape trace.shape)}
     (hc1 : Id.run (LeanPcs.Prover.commit (M := Id) g (c1Shape trace.shape) (c1Words trace (qflockOf trace))) = some c1)
@@ -185,7 +187,8 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : LeanPcs.Commitm
       choice.publicInput f.commitment)) trace c1.commitment).length < LeanVM.Protocol.KeccakHash.rate)
     (t : List ℕ) :
     blockOf (busMsg (Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv
-      choice.publicInput f.commitment)) trace c1.commitment) ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
+      choice.publicInput f.commitment)) trace c1.commitment) ∈ fwdLog g
+          (tailG fwdF deployment commitment choice) t := by
   unfold tailG
   rw [fwdLog_map, ExceptT.run_bind]
   refine mem_fwdLog_bind_left g ?_

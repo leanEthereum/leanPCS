@@ -36,7 +36,8 @@ theorem frobArr_spec (x : K) : ∀ n, (frobArr x n).size = n + 1 ∧ ∀ m ≤ n
     simp [frobArr]
   | n + 1 => by
     obtain ⟨hs, hg⟩ := frobArr_spec x n
-    have hstep : frobArr x (n + 1) = (frobArr x n).push (((frobArr x n).back?.getD x) * ((frobArr x n).back?.getD x)) := by
+    have hstep : frobArr x (n + 1) =
+        (frobArr x n).push (((frobArr x n).back?.getD x) * ((frobArr x n).back?.getD x)) := by
       unfold frobArr; rw [List.range_succ, List.foldl_append]; rfl
     have hback : (frobArr x n).back?.getD x = x ^ (2 ^ n) := by
       have := hg n le_rfl
@@ -85,7 +86,8 @@ theorem coordinatesK_getD (x : K) (fs : Array (Array K)) (l : ℕ) :
     (coordinatesK x fs).getD l 0 = ycoord (fs.getD l #[]) fs.size x := by
   unfold coordinatesK
   obtain ⟨hs, hg⟩ := frobArr_spec x fs.size
-  have hext : ((List.range fs.size).foldl (fun acc _ ↦ acc.push ((acc.back?.getD x) * (acc.back?.getD x))) #[x] |>.extract
+  have hext : ((List.range fs.size).foldl (fun acc _ ↦
+      acc.push ((acc.back?.getD x) * (acc.back?.getD x))) #[x] |>.extract
       0 fs.size) = (frobArr x fs.size).extract 0 fs.size := rfl
   simp only [hext]
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map]
@@ -230,7 +232,8 @@ theorem coords_point {r : ℕ} (hok : coordOK r = true) (hr : r ≤ basisSize) {
   rw [Base.Ntt.point_eq_sum_of_lt hr hi]
   have hsum : ∀ (s : Finset ℕ) (f : ℕ → K), ycoord ((Spec.Pi1.coordinateFunctionals r).getD l #[])
       (Spec.Pi1.coordinateFunctionals r).size (∑ t ∈ s, f t) =
-      ∑ t ∈ s, ycoord ((Spec.Pi1.coordinateFunctionals r).getD l #[]) (Spec.Pi1.coordinateFunctionals r).size (f t) := by
+      ∑ t ∈ s,
+          ycoord ((Spec.Pi1.coordinateFunctionals r).getD l #[]) (Spec.Pi1.coordinateFunctionals r).size (f t) := by
     intro s f
     induction s using Finset.induction_on with
     | empty => simp [ycoord_zero]

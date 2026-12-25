@@ -171,7 +171,8 @@ theorem read_tree1 (p : List E) :
 theorem read_constraint {c e : Nat} (hc : (c2ConstraintChunks trace z gamma)[c]? = some e) (p : List E) :
     mleLimbs ((c2Data trace program z alphas beta gamma heap).layout trace.shape)
       (c2Data trace program z alphas beta gamma heap).words (.constraintQuotient c) p =
-      novelE e (fun a ↦ (c2Constraint trace z gamma).novel.getD (Quot.S (c2ConstraintChunks trace z gamma) c + a) 0) p := by
+      novelE e (fun a ↦
+          (c2Constraint trace z gamma).novel.getD (Quot.S (c2ConstraintChunks trace z gamma) c + a) 0) p := by
   have hz : (e, c) ∈ (c2ConstraintChunks trace z gamma).zipIdx := List.mem_zipIdx_iff_getElem?.mpr hc
   rw [c2_read trace program z alphas beta gamma heap (novel := chunkNovel (c2Constraint trace z gamma).novel
     (c2ConstraintChunks trace z gamma) c) (v := e)

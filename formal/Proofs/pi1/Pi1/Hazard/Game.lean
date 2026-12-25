@@ -8,8 +8,8 @@ public import Pi1.Hazard.Defs
 
 **`hazardExperiment`**: π1's setup committed over the random permutation, the adversary given its commitment (its
 calls recorded), then the verifier's prefix before its merges (`relsWith`) over the random permutation, at the
-contract's IV, on the attempt's public input (32 bytes) and stream. **`HitsHazard`**: the prefix completes and its `t` is a root of
-`Z_bad` (`zbAt`).
+contract's IV, on the attempt's public input (32 bytes) and stream. **`HitsHazard`**: the prefix completes and its `t`
+is a root of `Z_bad` (`zbAt`).
 -/
 
 @[expose] public section

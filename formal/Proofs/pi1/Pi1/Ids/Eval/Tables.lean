@@ -45,7 +45,8 @@ def formVal (f : Form) (X : ℕ → E) : E := (f.terms.map (monoVal X)).sum
 def tupleVal (tuple : List Form) (weights : List E) (X : ℕ → E) : E :=
   ((tuple.zip weights).map fun fw ↦ fw.2 * formVal fw.1 X).sum
 
-theorem monoVal_add (X : ℕ → E) (m : List ℕ) (a b : E) : monoVal X (m, a + b) = monoVal X (m, a) + monoVal X (m, b) := by
+theorem monoVal_add (X : ℕ → E) (m : List ℕ) (a b : E) : monoVal X (m, a + b) = monoVal X (m, a) +
+    monoVal X (m, b) := by
   unfold monoVal
   rcases m with _ | ⟨i, _ | ⟨j, _ | ⟨k, l⟩⟩⟩ <;> simp <;> ring
 
@@ -305,7 +306,8 @@ theorem flushStepE_spec (cols : List ℕ) (hS : SentOK sent (xOf t pt ev))
       (TableRels t pt acc.2.2 → TableRels t pt (flushStepE t pt weights beta sent acc pp vs).2.2) ∧
       ((∀ r ∈ (flushStepE t pt weights beta sent acc pp vs).2.2, RelHolds ev r) →
         (flushStepE t pt weights beta sent acc pp vs).1 = acc.1 * (beta + tupleVal pp.1 weights (xOf t pt ev)) ∧
-        (flushStepE t pt weights beta sent acc pp vs).2.1 = acc.2.1 * (beta + tupleVal pp.2 weights (xOf t pt ev))) := by
+        (flushStepE t pt weights beta sent acc pp vs).2.1 = acc.2.1 *
+            (beta + tupleVal pp.2 weights (xOf t pt ev))) := by
   obtain ⟨pull, push, rels⟩ := acc
   obtain ⟨pulled, pushed⟩ := pp
   have L1 := lineariseE_read sent _ hS cols hsent pulled h1 weights

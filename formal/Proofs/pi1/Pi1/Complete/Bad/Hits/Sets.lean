@@ -51,7 +51,8 @@ theorem keccakStateWith_single {m : Type → Type} [Monad m] (π : KeccakState �
   rfl
 
 /-- The blocks of the messages of `n` bytes are at most `256^n`. -/
-theorem cardLe_blockOf (n : ℕ) : CardLe (fun x ↦ ∃ data : Spec.Bytes, data.length = n ∧ x = blockOf data) (256 ^ n) := by
+theorem cardLe_blockOf (n : ℕ) : CardLe (fun x ↦ ∃ data : Spec.Bytes, data.length = n ∧ x =
+    blockOf data) (256 ^ n) := by
   classical
   intro s hs
   have hsub : s ⊆ (Finset.univ : Finset (Vector UInt8 n)).image fun v ↦ blockOf v.toList := by

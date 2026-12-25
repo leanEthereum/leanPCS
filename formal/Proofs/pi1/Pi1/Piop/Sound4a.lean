@@ -224,7 +224,8 @@ theorem uniSoundK4_zero (s : St) (m : Option Stk × List E) :
       (kFlockRbr3 F hT κ).S (I.qf c1) [((none, []), [c.getD 3 0])] := by
     intro c
     unfold uniPostK4
-    rw [uniSK4_ne hT I BR s _ (by simp; omega), uniSK3_le hT I BR s _ (by rw [length_opT_le _ (by simp) (by simp; omega)]; simp; omega),
+    rw [uniSK4_ne hT I BR s _ (by simp; omega),
+        uniSK3_le hT I BR s _ (by rw [length_opT_le _ (by simp) (by simp; omega)]; simp; omega),
       length_opT_le _ (by simp) (by simp; omega), fdOf_opT_le _ (by simp) (by simp; omega), rd_opT_zero]
     simp [r0Op, rd, vFrontO]
   rcases hm : m.1 with _ | c1

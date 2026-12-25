@@ -26,13 +26,15 @@ def busBound (S : Shape) : ℕ :=
 /-- **The instance's push flushes are the verifier's**, table by table. -/
 theorem pushes_eq : ∀ j : Fin 6,
     ((_root_.KeccakVm.KeccakIsa.flushes ⟨j.val + 3, by omega⟩).filter fun f ↦
-      decide (f.1 = Lv42.Protocol.Side.push)).length = (Spec.KeccakVm.tables.getD j.val default).flushes.push.length := by
+      decide (f.1 = Lv42.Protocol.Side.push)).length =
+          (Spec.KeccakVm.tables.getD j.val default).flushes.push.length := by
   decide +kernel
 
 /-- **The instance's pull flushes are as many**, table by table. -/
 theorem pulls_eq : ∀ j : Fin 6,
     ((_root_.KeccakVm.KeccakIsa.flushes ⟨j.val + 3, by omega⟩).filter fun f ↦
-      decide (f.1 = Lv42.Protocol.Side.pull)).length = (Spec.KeccakVm.tables.getD j.val default).flushes.push.length := by
+      decide (f.1 = Lv42.Protocol.Side.pull)).length =
+          (Spec.KeccakVm.tables.getD j.val default).flushes.push.length := by
   decide +kernel
 
 /-- A side of the bus has at most `busBound` tuples at counts that fit. -/

@@ -37,7 +37,8 @@ theorem roundsCost_append (L : Layout) :
     omega
 
 /-- **The prefix's rounds make at most `2^8` calls** at the reference shapes. -/
-theorem roundsCost_pre_le {shape : Shape} (hs : shape ∈ shapes) : roundsCost (layout shape) 0 (preRounds shape) ≤ 2 ^ 8 := by
+theorem roundsCost_pre_le {shape : Shape} (hs : shape ∈ shapes) : roundsCost (layout shape) 0
+    (preRounds shape) ≤ 2 ^ 8 := by
   have h := Pi1.Sound.Inst.roundsCost_le shape hs []
   rw [prog_rounds, rounds_eq_pre, roundsCost_append] at h
   omega

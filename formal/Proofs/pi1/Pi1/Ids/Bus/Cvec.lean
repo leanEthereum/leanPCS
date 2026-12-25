@@ -244,7 +244,8 @@ theorem jump_idx : colIndex jumpColumns "b" = 13 ∧ colIndex jumpColumns "v_con
 
 /-- **The instance's count columns are the verifier's counters**, table by table. -/
 theorem counts_eq : ∀ j : Fin 6,
-    (_root_.KeccakVm.KeccakIsa.counts ⟨j.val + 3, by omega⟩).map (·.val) = (tables.getD j.val default).countColumns := by
+    (_root_.KeccakVm.KeccakIsa.counts ⟨j.val + 3, by omega⟩).map (·.val) =
+        (tables.getD j.val default).countColumns := by
   decide +kernel
 
 /-! ## The rows' constraints -/

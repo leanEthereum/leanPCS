@@ -98,7 +98,8 @@ theorem write1_hit (f : ℕ → ℕ) (g : ℕ → UInt64) :
     rw [List.foldl_cons]
     by_cases hsi : s = i
     · subst hsi
-      rw [write1_other f g (f s) L _ (fun k hk e ↦ (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk)),
+      rw [write1_other f g (f s) L _ (fun k hk e ↦
+          (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk)),
         write1, getD_set!_eq _ _ hlt]
     · have hs' : s ∈ L := (List.mem_cons.mp hs).resolve_left hsi
       exact write1_hit f g L _ s hs' (List.nodup_cons.mp hnd).2

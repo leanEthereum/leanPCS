@@ -38,7 +38,8 @@ variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.
 theorem last_link (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : List E)
     (w1 w2 : Pi1.Sound.Chain.Words) (hd : DoneFits (rounds D.shape) done) (htl : tl.length = 3)
     (hz : (prog D.shape (publicWords pi)).ZerosVanish done tl)
-    (hcf : CountsFit D.shape ((roundAt done 0).1.2.take 6)) (hfg : FlockGood D.κ (fdD D.κ done)) (h6 : D.shape.heights.length = 6)
+    (hcf : CountsFit D.shape ((roundAt done 0).1.2.take 6)) (hfg : FlockGood D.κ (fdD D.κ done))
+    (h6 : D.shape.heights.length = 6)
     (hnar : ∀ x ∈ done.drop (30 + D.κ), ∃ z, x.2 = [narrowE z])
     (hclaims : ∀ op ∈ ((prog D.shape (publicWords pi)).out done tl).openings,
       HoldsW (wordsFor D w1 w2 op.1) op.2.1 op.2.2) :

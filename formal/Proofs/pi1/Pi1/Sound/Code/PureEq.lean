@@ -230,7 +230,8 @@ theorem limbBasis_eq : (limbBasis : ChannelM m (List E)) = pure limbBasisE := by
 
 theorem weightPart_eq (layout : StackLayout) (basis : List E) (parts : List (Column × Nat × E)) (cache : EqCache E)
     (column : Column) :
-    (weightPart layout basis parts cache column : ChannelM m _) = pure (weightPartE layout basis parts cache column) := by
+    (weightPart layout basis parts cache column : ChannelM m _) =
+        pure (weightPartE layout basis parts cache column) := by
   unfold weightPart weightPartE
   rcases hf : parts.find? (·.1 == column) with _ | ⟨c, vars, sum⟩
   swap

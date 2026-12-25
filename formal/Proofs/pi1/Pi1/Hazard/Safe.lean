@@ -285,7 +285,8 @@ theorem blockRel_safe {S : Shape} (hH : HeapOK S) (active : List E) (t : E) (fp 
   rw [blockRelE_eq]
   have hb : bi.1 ∈ S.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
   have hc2 : ∀ tm ∈ term .heap (mixedOf S.heap.h (digitsAt S t) bi.1) (blockPPCS active (digitsAt S t) m bi.1).1 ::
-      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (digitsAt S t) (chunks (blockPPCS active (digitsAt S t) m bi.1).2.2.1) 0
+      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (digitsAt S t)
+          (chunks (blockPPCS active (digitsAt S t) m bi.1).2.2.1) 0
         (blockPPCS active (digitsAt S t) m bi.1).2.2.2,
       tm.column.commitment = .c2 := by
     intro tm htm

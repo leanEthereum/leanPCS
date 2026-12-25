@@ -239,7 +239,8 @@ some `cs`, and the outcome is an outcome of the honest tail (`tailG fwdF`, embed
 choice, run from some edges. -/
 theorem expI_tail (deployment : Deployment) (hd : deployment.shape ∈ shapes) (adversary : CompletenessAdversary)
     (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200) (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run [])) :
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+        (Rpm.toOracleComp (expI deployment adversary))).run [])) :
     ∃ (cs : LeanPcs.Prover.Committed (setupShape deployment.shape)) (q : CompletenessChoice × PcsUse.Edges),
       Id.run (LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
         (setupWords deployment.program deployment.shape)) = some cs ∧
@@ -293,7 +294,8 @@ theorem bad_of_rejected {Bad : (KeccakState → KeccakState) → Deployment → 
     (hC : CoreAccepts Bad) (deployment : Deployment) (hd : deployment.shape ∈ shapes)
     (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
     (r : IOut × PcsUse.Edges)
-    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (expI deployment adversary))).run []))
+    (hr : r ∈ support ((simulateQ Common.lazyRandomPermutationOracles
+        (Rpm.toOracleComp (expI deployment adversary))).run []))
     (hv : r.1.choice.Valid deployment) (hf : r.1.verdict = false) (hn : ∀ k, ¬ Refused k r.1) :
     Bad (LeanPcs.Complete.gOf r.2) deployment r.1.choice := by
   obtain ⟨cs, q, hcs, hr⟩ := expI_tail deployment hd adversary Q hQ hQs r hr

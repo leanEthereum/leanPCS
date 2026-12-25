@@ -194,7 +194,8 @@ def portFst (z : Array UInt64) : Array UInt64 :=
 
 /-- The port loop's `B`. -/
 def portSnd (z : Array UInt64) : Array UInt64 :=
-  (List.range (4 * quads)).foldl (condWrite portA (fun w ↦ if ConstRow w then z[w]! else ~~~0)) (Array.replicate words 0)
+  (List.range (4 * quads)).foldl (condWrite portA (fun w ↦ if ConstRow w then z[w]! else ~~~0))
+      (Array.replicate words 0)
 
 theorem abFold_fst (z : Array UInt64) :
     (abFold z).1 = (List.range rounds).foldl (rStep (gTa z) (fun j l ↦ z[tWord j l + 32]!)) (portFst z) := by
@@ -284,7 +285,8 @@ theorem blockAB_other_fst (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : Ro
   by_cases hs : w < 2048
   · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD,
       ite_eq_right (fun h ↦ by simp only [quads] at h; omega)]
-  · rw [Array.getElem?_eq_none (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
+  · rw [Array.getElem?_eq_none
+      (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
 
 /-- **`B` elsewhere in the round region is zero.** -/
 theorem blockAB_other_snd (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : RoundFree w) :
@@ -295,7 +297,8 @@ theorem blockAB_other_snd (z : Array UInt64) (w : ℕ) (hw : 128 ≤ w) (hf : Ro
   by_cases hs : w < 2048
   · rw [condWrite_get _ _ _ _ _ (by simp only [Array.size_replicate, Witness.words_eq']; omega), replicate_getD,
       ite_eq_right (fun h ↦ by simp only [quads] at h; omega)]
-  · rw [Array.getElem?_eq_none (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
+  · rw [Array.getElem?_eq_none
+      (by rw [condWrite_size]; simp only [Array.size_replicate, Witness.words_eq']; omega)]; rfl
 
 end Pi1.Complete.Core.Flock.Rows
 

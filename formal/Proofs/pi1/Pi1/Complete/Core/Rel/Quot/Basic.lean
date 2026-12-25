@@ -125,7 +125,8 @@ end Nov
 
 /-! ## Polynomials on the points -/
 
-/-- **Polynomials of degree below `T` agreeing at the points `ω_(base + i)`, `i < T`, are equal** (`base + T ≤ 2^36`). -/
+/-- **Polynomials of degree below `T` agreeing at the points `ω_(base + i)`, `i < T`, are equal**
+(`base + T ≤ 2^36`). -/
 theorem eq_of_eval_points {P Q : E[X]} {base T : ℕ} (hP : P.natDegree < T) (hQ : Q.natDegree < T)
     (hT : base + T ≤ 2 ^ basisSize) (h : ∀ i < T, P.eval (ofK (point (base + i))) = Q.eval (ofK (point (base + i)))) :
     P = Q := by

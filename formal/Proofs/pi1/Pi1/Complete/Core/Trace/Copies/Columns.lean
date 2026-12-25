@@ -53,7 +53,8 @@ theorem names_out (l : ℕ) (hl : l < 25) : sha3Columns.getD (34 + l) "" = "out_
 theorem names_cnt (k : ℕ) (hk : k < 26) : sha3Columns.getD (59 + k) "" = "cnt_" ++ toString k := by
   rw [sha3Columns_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (by simp [opNames]; omega),
     show 59 + k - opNames.length = 25 + (25 + k) by simp [opNames]; omega,
-    List.getElem?_append_right (by simp), show 25 + (25 + k) - ((List.range 25).map fun l ↦ "in_" ++ toString l).length =
+    List.getElem?_append_right (by simp), show 25 +
+        (25 + k) - ((List.range 25).map fun l ↦ "in_" ++ toString l).length =
       25 + k by simp,
     List.getElem?_append_right (by simp), show 25 + k - ((List.range 25).map fun l ↦ "out_" ++ toString l).length = k
       by simp, List.getElem?_append_left (by simp; omega), List.getElem?_map, List.getElem?_range hk]
@@ -106,7 +107,8 @@ theorem colIndex_in (l : ℕ) (hl : l < 25) : colIndex sha3Columns s!"in_{l}" = 
 
 /-- `SHA3`'s table: its columns, its width, its counters `59 … 85`. -/
 theorem sha3_table : (tables.getD opSha3 default).columns = sha3Columns ∧ (tables.getD opSha3 default).width = 86 ∧
-    ∀ l < 25, 34 + l ∉ (tables.getD opSha3 default).countColumns ∧ 9 + l ∉ (tables.getD opSha3 default).countColumns := by
+    ∀ l < 25, 34 + l ∉ (tables.getD opSha3 default).countColumns ∧ 9 +
+        l ∉ (tables.getD opSha3 default).countColumns := by
   have hc : (tables.getD opSha3 default).countColumns = KeccakVmProofs.Tables.counts 5 :=
     Pi1.Complete.Core.Trace.countCols 5
   refine ⟨rfl, ?_, fun l hl ↦ ?_⟩

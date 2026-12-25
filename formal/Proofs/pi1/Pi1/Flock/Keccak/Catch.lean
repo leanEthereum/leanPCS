@@ -259,7 +259,8 @@ theorem kOutT_parse :
 lincheck's challenges reversed), slices and `α`, plus `r_lc`. -/
 theorem kTerm_parse :
     kTerm κ sampMain done (rd done (flockEnd κ)).1.2 =
-      KeccakFlock.Terminal.structuredTerminal (some (parseK κ done).z) (List.ofFn (Front.rl (kSetup F κ) (parseK κ done)))
+      KeccakFlock.Terminal.structuredTerminal (some (parseK κ done).z)
+          (List.ofFn (Front.rl (kSetup F κ) (parseK κ done)))
         (List.ofFn (Front.rh (kSetup F κ) (parseK κ done))) (List.ofFn (Front.χ' (kSetup F κ) (parseK κ done)))
         (sliceList (parseK κ done).s) (parseK κ done).α + Front.rlc (kSetup F κ) (parseK κ done) := by
   obtain ⟨h3, h11, -⟩ := ofFn_three_parts (a := 3) (b := 11) (c := κ) (parseK κ done).zχ

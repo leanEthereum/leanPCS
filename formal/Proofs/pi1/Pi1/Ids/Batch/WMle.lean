@@ -310,7 +310,8 @@ def ringW (point onePlusR map : List E) : E :=
   let g := (List.range Tower.stages).foldl (rwStage map) g
   g.getD 0 0
 
-theorem ringWeightE_eq (point onePlusR map : List E) : Tower.ringWeightE point onePlusR map = ringW point onePlusR map :=
+theorem ringWeightE_eq (point onePlusR map : List E) : Tower.ringWeightE point onePlusR map =
+    ringW point onePlusR map :=
   rfl
 
 /-- **Entries multilinear times `S`**, of a size independent of the point. -/

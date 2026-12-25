@@ -141,7 +141,8 @@ theorem slotFold_spec (y : List E) (InF : Term E → Prop) (hev : EvOK S c1 t w 
       rw [e] at hF ⊢
       rw [List.filterMap_cons]
       simp only [hs, Option.map_some]
-      have hin := hF (term (.qflockSlot slot) y (gamma ^ k * lift)) (slotFold_mono gamma w table r y lift L _ _ (by simp))
+      have hin :=
+          hF (term (.qflockSlot slot) y (gamma ^ k * lift)) (slotFold_mono gamma w table r y lift L _ _ (by simp))
       obtain ⟨i1, i2⟩ := slotFold_spec y InF hev table h6 r hr lift hlift L _ _ (k + 1) hF
       refine ⟨?_, by rw [i2]; simp [List.length_cons]; ring_nf⟩
       rw [i1, cSum_cons, readC_push, readC_push]
@@ -314,7 +315,8 @@ theorem constraintRelationE_read (pw : List E) (cv : E) (parts : List (TablePart
   rw [hzip] at a1 a2
   unfold constraintRelationE
   dsimp only
-  generalize hA : (tables.zip parts).foldl (constraintTableStepE S gamma t w) ((0 : E), (#[] : Array (Term E)), (1 : E)) = A
+  generalize hA : (tables.zip parts).foldl (constraintTableStepE S gamma t w)
+      ((0 : E), (#[] : Array (Term E)), (1 : E)) = A
   have hA' : (tables.zip parts).foldl (constraintTableStepE S gamma t w) ((0 : E), (#[] : Array (Term E)), gamma ^ 0) =
       A := by rw [pow_zero, hA]
   rw [hA'] at a1 a2

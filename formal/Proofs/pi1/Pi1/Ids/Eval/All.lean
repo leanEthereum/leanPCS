@@ -59,7 +59,8 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
 omit H in
 /-- The memory's digits are a point of `C1`'s relations. -/
 theorem isPt_memory : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take D.shape.logMemory) := by
-  have hr : (⟨[term (.memory 3) ((digitsAt D.shape t).take D.shape.logMemory) 1], (restOf vals).getD 0 0⟩ : Relation E) ∈
+  have hr : (⟨[term (.memory 3) ((digitsAt D.shape t).take D.shape.logMemory) 1],
+      (restOf vals).getD 0 0⟩ : Relation E) ∈
       relsAt D s ch fd t vals := mem_relsAt_of_main (by rw [mOf_relations]; simp)
   exact isPt_of hr (by simp [term, Column.commitment]) (List.mem_singleton_self _)
 

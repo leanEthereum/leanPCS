@@ -33,7 +33,8 @@ theorem stateOfCells_cellsOfState (s : KeccakState) : stateOfCells (cellsOfState
   intro l hl
   obtain ⟨a, ha⟩ := s
   interval_cases l <;>
-    simp [stateOfCells, cellsOfState, laneCell, sha3CellLanes, LeanVM.Semantics.Keccak.lane, Array.getD_eq_getD_getElem?, stateCells,
+    simp [stateOfCells, cellsOfState, laneCell, sha3CellLanes, LeanVM.Semantics.Keccak.lane,
+        Array.getD_eq_getD_getElem?, stateCells,
       ha]
 
 /-- `stateLanes` has `25` lanes. -/

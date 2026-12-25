@@ -266,7 +266,8 @@ def CopiesK (D : Dep) (s : St4) (c : Stk) : Prop :=
 /-- Blocks of two columns whose cells agree have the same bit tables' blocks. -/
 theorem batchBlock_bitTable_congr {κ₁ κ₂ : ℕ} (c₁ : Column (_root_.KeccakVm.kWords + κ₁))
     (c₂ : Column (_root_.KeccakVm.kWords + κ₂)) (t₁ : Fin (2 ^ κ₁)) (t₂ : Fin (2 ^ κ₂))
-    (h : ∀ w : Fin (2 ^ _root_.KeccakVm.kWords), _root_.KeccakVm.kBlockCell c₁ t₁ w = _root_.KeccakVm.kBlockCell c₂ t₂ w) :
+    (h : ∀ w : Fin (2 ^ _root_.KeccakVm.kWords), _root_.KeccakVm.kBlockCell c₁ t₁ w =
+        _root_.KeccakVm.kBlockCell c₂ t₂ w) :
     Lv42.Protocol.BlockR1CS.batchBlock (Lv42.Protocol.bitTable c₁) t₁ =
       Lv42.Protocol.BlockR1CS.batchBlock (Lv42.Protocol.bitTable c₂) t₂ := by
   apply Vector.ext
@@ -305,7 +306,8 @@ theorem flock_cell (s : St4) (c : Stk) (t : Fin (2 ^ (sizesK D s).τ 5)) (w : Fi
   exact c1Block_qflock D.shape c hlt
 
 /-- **`SHA3`'s cell `x` of column `i` is `C1`'s at row `rowPosition x`.** -/
-theorem sha3_cell (s : St4) (c : Stk) (i : ℕ) (hi : i < _root_.KeccakVm.Sha3Table.width) (x : Fin (2 ^ (sizesK D s).τ 5)) :
+theorem sha3_cell (s : St4) (c : Stk) (i : ℕ) (hi : i < _root_.KeccakVm.Sha3Table.width)
+    (x : Fin (2 ^ (sizesK D s).τ 5)) :
     _root_.KeccakVm.sha3Cell (KeccakVmProofs.progOf D.program hp) (sizesK D s) (stackK D hp s c) i hi x =
       sha3Val D c i (rowPosition ((sizesK D s).rows 5) (D.shape.heights.getD 5 0) x.val) := by
   unfold _root_.KeccakVm.sha3Cell

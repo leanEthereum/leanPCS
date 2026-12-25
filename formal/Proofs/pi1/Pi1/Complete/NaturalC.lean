@@ -132,12 +132,14 @@ theorem natC_throw {α : Type} (e : Error) : NatC (n := n) @φ π (throw e : Cha
 
 /-- `reject` commutes with `φ`. -/
 theorem natC_reject {α : Type} (e : Error) :
-    NatC (n := n) @φ π (Channel.reject (S := E) (M := ChannelM m) (α := α) e) (Channel.reject (S := E) (M := ChannelM n) e) :=
+    NatC (n := n) @φ π (Channel.reject (S := E) (M := ChannelM m) (α := α) e)
+        (Channel.reject (S := E) (M := ChannelM n) e) :=
   natC_throw @φ hpure hbind π e
 
 /-- `nextScalar` commutes with `φ`. -/
 theorem natC_nextScalar :
-    NatC (n := n) @φ π (Channel.nextScalar (S := E) (M := ChannelM m)) (Channel.nextScalar (S := E) (M := ChannelM n)) :=
+    NatC (n := n) @φ π (Channel.nextScalar (S := E) (M := ChannelM m))
+        (Channel.nextScalar (S := E) (M := ChannelM n)) :=
   fun c ↦ by simp only [runC_nextScalar, hpure]
 
 /-- `nextRoot` commutes with `φ`. -/
@@ -158,16 +160,19 @@ theorem natC_nextScalars (count : Nat) :
 
 /-- `requireZero` commutes with `φ`. -/
 theorem natC_requireZero (x : E) :
-    NatC (n := n) @φ π (Channel.requireZero (S := E) (M := ChannelM m) x) (Channel.requireZero (S := E) (M := ChannelM n) x) :=
+    NatC (n := n) @φ π (Channel.requireZero (S := E) (M := ChannelM m) x)
+        (Channel.requireZero (S := E) (M := ChannelM n) x) :=
   fun c ↦ by simp only [runC_requireZero, hpure]
 
 /-- `sample` commutes with `φ`. -/
 theorem natC_sample :
-    NatC (n := n) @φ π (Channel.sample (S := E) (M := ChannelM m)) (Channel.sample (S := E) (M := ChannelM n)) := fun c ↦ by
+    NatC (n := n) @φ π (Channel.sample (S := E) (M := ChannelM m))
+        (Channel.sample (S := E) (M := ChannelM n)) := fun c ↦ by
   simp only [runC_sample, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
 
 theorem natC_sampleNarrow :
-    NatC (n := n) @φ π (Channel.sampleNarrow (S := E) (M := ChannelM m)) (Channel.sampleNarrow (S := E) (M := ChannelM n)) :=
+    NatC (n := n) @φ π (Channel.sampleNarrow (S := E) (M := ChannelM m))
+        (Channel.sampleNarrow (S := E) (M := ChannelM n)) :=
   fun c ↦ by simp only [runC_sampleNarrow, map_natural φ hpure hbind, keccak256With_natural φ hpure hbind]
 
 /-- `sampleWide` commutes with `φ`. -/

@@ -56,7 +56,8 @@ theorem slotStep_twsl (hc : slotsCheck = true) (table : Table) (r : ℕ) (w y : 
         cases hj
         exact sha3Slots_lt hc name (hL _ (List.mem_cons_self ..)) slot hs
 
-theorem tableStep_twsl (hc : slotsCheck = true) (S : Shape) (gamma t : E) (w : List E) (acc : ConstraintAcc) (tp : Table × TablePart E)
+theorem tableStep_twsl (hc : slotsCheck = true) (S : Shape) (gamma t : E) (w : List E) (acc : ConstraintAcc)
+    (tp : Table × TablePart E)
     (htab : tp.1 ∈ tables) (hacc : ∀ tm ∈ acc.2.1, TwSl tm) :
     ∀ tm ∈ (constraintTableStepE S gamma t w acc tp).2.1, TwSl tm := by
   obtain ⟨known, terms, power⟩ := acc
@@ -105,7 +106,8 @@ theorem tablesStep_twsl (hc : slotsCheck = true) (S : Shape) (gamma t : E) (w : 
       (tableStep_twsl hc S gamma t w acc tp (hL tp (List.mem_cons_self ..)) h)
 
 /-- **The constraint relation's terms** are untwisted, their slots below `2^11`. -/
-theorem constraintRelationE_twsl (hc : slotsCheck = true) (S : Shape) (parts : List (TablePart E)) (pw : List E) (gamma t : E)
+theorem constraintRelationE_twsl (hc : slotsCheck = true) (S : Shape) (parts : List (TablePart E))
+    (pw : List E) (gamma t : E)
     (w : List E) (cv : E) : ∀ tm ∈ (constraintRelationE S parts pw gamma t w cv).terms, TwSl tm := by
   intro tm htm
   unfold constraintRelationE at htm

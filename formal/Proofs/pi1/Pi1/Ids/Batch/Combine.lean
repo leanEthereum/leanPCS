@@ -264,7 +264,8 @@ theorem zsum_succ (ρ : E) (X : Relation E → E) : ∀ (l : List (Relation E)) 
     ring
 
 theorem zsum_cons (ρ : E) (X : Relation E → E) (a : Relation E) (l : List (Relation E)) :
-    (((a :: l).zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum = X a + ρ * ((l.zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum := by
+    (((a :: l).zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum = X a + ρ *
+        ((l.zipIdx).map fun ri ↦ ρ ^ ri.2 * X ri.1).sum := by
   simp only [List.zipIdx_cons, List.map_cons, List.sum_cons, zsum_succ ρ X l 0]
   simp
 

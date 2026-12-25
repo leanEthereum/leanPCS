@@ -59,7 +59,8 @@ theorem foldl_set_hit {n : ℕ} (f : ℕ → ℕ) (g : ℕ → UInt64) :
     rw [List.foldl_cons]
     by_cases hsi : s = i
     · subst hsi
-      rw [foldl_set_other f g (f s) L _ (fun k hk e ↦ (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk))]
+      rw [foldl_set_other f g (f s) L _ (fun k hk e ↦
+          (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk))]
       simp [Vector.toArray_setIfInBounds, Array.getD_eq_getD_getElem?, hlt]
     · have hs' : s ∈ L := (List.mem_cons.mp hs).resolve_left hsi
       exact foldl_set_hit f g L _ s hs' (List.nodup_cons.mp hnd).2
@@ -192,7 +193,8 @@ theorem keccakRC_eq : keccakRC = (List.range Spec.Pi1.Keccak.rounds).map Spec.Pi
 
 /-- Rounds of the block from a state are the spec's rounds. -/
 theorem foldl_round (L : List ℕ) : ∀ v : KeccakState,
-    L.foldl (fun s j ↦ (round s j).2.2) v.toArray = (L.foldl (fun v j ↦ Keccak.round v (Spec.Pi1.Keccak.rc j)) v).toArray := by
+    L.foldl (fun s j ↦ (round s j).2.2) v.toArray =
+        (L.foldl (fun v j ↦ Keccak.round v (Spec.Pi1.Keccak.rc j)) v).toArray := by
   induction L with
   | nil => intro v; rfl
   | cons j L ih =>

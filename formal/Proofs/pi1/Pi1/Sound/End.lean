@@ -13,8 +13,8 @@ import PcsUse.Basic
 A break of `Security.Pi1.KnowledgeSoundness` (an accepted attempt on 32 bytes whose extracted witness is not a valid
 execution) is, in the capped game, one of `OpeningsBroken`, `SetupNotExtracted`, or **`RoundsBreak`**: the attempt
 accepted with its three openings' claims and the setup's words extracted, and yet no valid execution decoded from
-`C1`'s words (`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what the rounds
-must bound (π1-rec4's round-by-round soundness against the extracted words, through the code link and the
+`C1`'s words (`breaks_imp`). The PCS layer bounds the first two (`Pcs.lean`); **`RoundsBound decode err`** names what
+the rounds must bound (π1-rec4's round-by-round soundness against the extracted words, through the code link and the
 Fiat–Shamir chain: `Pi1.Sound.Inst`, `Pi1.Sound.Holds`).
 
 **`knowledgeSoundness_le`**: with a verifier of at most `Qv` calls and the rounds' bound `err`, a break has

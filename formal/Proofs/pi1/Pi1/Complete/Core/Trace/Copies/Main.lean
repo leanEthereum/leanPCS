@@ -47,7 +47,8 @@ theorem size_rowInput (trace : Trace) (i : ℕ) : (rowInput trace i).size = 25 :
 /-- **A row's block input** is its read state with `END_BIT` on lane 16 (`Trace::keccak_flock`). -/
 theorem rowInput_eq (trace : Trace) (i : ℕ) :
     (⟨rowInput trace i, size_rowInput trace i⟩ : KeccakState) =
-      (cellsVec trace i).setIfInBounds endLane (LeanVM.Semantics.Keccak.lane (cellsVec trace i) endLane ^^^ endBit) := by
+      (cellsVec trace i).setIfInBounds endLane (LeanVM.Semantics.Keccak.lane (cellsVec trace i)
+          endLane ^^^ endBit) := by
   apply Vector.ext
   intro l hl
   have h1 := rowInput_getD trace i l hl

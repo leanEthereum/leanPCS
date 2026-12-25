@@ -82,7 +82,8 @@ def chalsAt (q : Op Words) (j : ℕ) : List E := ((q[j]?).map (·.2)).getD []
 `Z_bad` at Flock's point of the rounds before it. -/
 def HitOp (shape : Shape) (q : Op Words) : Prop :=
   c2Round shape < q.length ∧ (Pi1.Ids.zBad shape
-    ((flockPointE (kappa shape) (doneOfOp (q.take (c2Round shape)))).getD 0 0)).eval ((chalsAt q (c2Round shape))[0]!) = 0
+    ((flockPointE (kappa shape) (doneOfOp (q.take (c2Round shape)))).getD 0 0)).eval
+        ((chalsAt q (c2Round shape))[0]!) = 0
 
 /-- **The merge hazard's round-by-round state**: `HitOp` before and after a round's challenges. -/
 def hazardR (shape : Shape) : RbrPiop (hazardSpec shape).rounds Unit Words where

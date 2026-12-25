@@ -123,7 +123,8 @@ theorem foldl_max_ge' {α : Type} (g : ℕ → α → ℕ) (hg : ∀ d a, d ≤ 
   | a :: l, d => (hg d a).trans (foldl_max_ge' g hg l _)
 
 /-- The fold of `Spec.Pi1.tupleDegree` over a form's terms. -/
-def termsDeg (d : ℕ) (f : Form) : ℕ := f.terms.foldl (fun d (mc : List ℕ × E) ↦ if mc.2 ≠ 0 then max d mc.1.length else d) d
+def termsDeg (d : ℕ) (f : Form) : ℕ :=
+    f.terms.foldl (fun d (mc : List ℕ × E) ↦ if mc.2 ≠ 0 then max d mc.1.length else d) d
 
 theorem termsDeg_ge (d : ℕ) (f : Form) : d ≤ termsDeg d f :=
   foldl_max_ge' _ (fun d mc ↦ by split_ifs <;> omega) _ _
@@ -260,7 +261,8 @@ theorem vanP_eval (factors : List (ℕ × ℕ)) (hb : ∀ ba ∈ factors, ba.1 �
     intro a b hl h
     rw [List.foldl_cons, List.foldl_cons]
     refine ih _ _ (fun x hx ↦ hl x (by simp [hx])) ?_
-    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK, iterate_pointK hj (hl ba (by simp)), ofK_mul,
+    rw [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C, h, digitPoly_eval_ofK,
+        iterate_pointK hj (hl ba (by simp)), ofK_mul,
       ofK_add]
     rfl
 
@@ -604,7 +606,8 @@ theorem tablePiece_spec {trace : Trace} {t : ℕ} (hr : trace.shape.heights.getD
     ← vanP_eval _ (fun ba hba ↦ (paddingFactors_le _ _ ba hba).trans hr) hj]
   unfold tableNum
   simp only
-  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, prodP_eval, prodP_eval]
+  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul,
+      Polynomial.eval_mul, prodP_eval, prodP_eval]
 
 /-! ## Exactness -/
 
@@ -645,7 +648,8 @@ def honestColumns (trace : Trace) (t : ℕ) : Array (Array K) :=
   (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))
 
 theorem honestColumns_size (trace : Trace) (t : ℕ) :
-    ∀ c < (honestColumns trace t).size, ((honestColumns trace t).getD c #[]).size = 2 ^ trace.shape.heights.getD t 0 := by
+    ∀ c < (honestColumns trace t).size, ((honestColumns trace t).getD c #[]).size =
+        2 ^ trace.shape.heights.getD t 0 := by
   intro c hc
   unfold honestColumns at hc ⊢
   rw [Array.size_map] at hc
@@ -689,7 +693,8 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
   simp only [Heap.leafDen, Heap.leafNum] at hleaf
   unfold tableNum
   simp only
-  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_mul, prodP_eval, prodP_eval, hcol,
+  rw [Polynomial.eval_add, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_mul,
+      Polynomial.eval_mul, prodP_eval, prodP_eval, hcol,
     vanP_eval _ (fun ba hba ↦ (activeFactors_le _ _ ba hba).trans hr) hj36,
     vanP_eval _ (fun ba hba ↦ (paddingFactors_le _ _ ba hba).trans hr) hj36,
     blockPoly_eval hr hpos hj]

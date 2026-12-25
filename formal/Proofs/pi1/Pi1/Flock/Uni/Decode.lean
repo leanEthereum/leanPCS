@@ -71,24 +71,28 @@ theorem decode_consistent (c : E) (e : Option E) (a b : E) :
     | none =>
       simp only [decodeMsg, List.headD_cons, List.drop_succ_cons, List.drop_zero, esum_one,
         List.cons_append, List.nil_append, Pi1.Flock.roundL, Pi1.Flock.wt, msgPoly, List.getD_cons_succ,
-        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
+            Polynomial.eval_pow]
       have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
       linear_combination (a + b) * h2
     | some r =>
       simp only [decodeMsg, esum_two, List.cons_append, List.nil_append, Pi1.Flock.roundL,
         Pi1.Flock.wt, Pi1.Flock.eq1, msgPoly, List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add,
-        Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow, Bool.false_eq_true, ite_false, ite_true]
+        Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow, Bool.false_eq_true,
+            ite_false, ite_true]
       have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
       linear_combination (r * (a + b)) * h2
   · cases e with
     | none =>
       simp only [decodeMsg, List.headD_cons, List.drop_succ_cons, List.drop_zero, esum_one,
         List.cons_append, List.nil_append, polyEval_three, msgPoly, List.getD_cons_succ,
-        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
+            Polynomial.eval_pow]
       ring
     | some r =>
       simp only [decodeMsg, esum_two, List.cons_append, List.nil_append, polyEval_three, msgPoly,
-        List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
+            Polynomial.eval_X, Polynomial.eval_pow]
       ring
 
 end Pi1.Flock.Uni

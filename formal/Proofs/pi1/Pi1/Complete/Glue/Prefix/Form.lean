@@ -1,4 +1,5 @@
--- New here: the verifier's prefix (`reduceRels`, `reduceCombined`) as its reads and draws, then a pure function of them.
+-- New here: the verifier's prefix (`reduceRels`, `reduceCombined`) as its reads and draws, then a pure function of
+-- them.
 module
 
 public import Pi1.Complete.Glue.Prefix.Steps

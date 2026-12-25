@@ -74,7 +74,8 @@ theorem known_of_named {x : Spec.Bytes} {a : RateAns} {k : ℕ} (hb : Born T (x 
 /-- **The words the extractor reads under a named root** are among `candsOf` from the naming message's birth on. -/
 theorem mem_candsOf (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns} {k : ℕ}
     (hb : Born T (x ++ [keccakTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : LeanPcs.Shape}
-    {cm : LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Rpm.Log}
+    {cm : LeanPcs.Commitment} (hc : S.commit i (x.drop 32) = some (sh, cm)) {Kt : ℕ} (hkK : k ≤ Kt)
+    (hKT : Kt ≤ T.length) {log : Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}
     (hW : LeanPcs.pcsExtractor sh cm log = some W) :
     W ∈ candsOf sh (rateEvals (T.take Kt)) cm.root := by

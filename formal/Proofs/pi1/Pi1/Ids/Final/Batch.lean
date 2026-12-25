@@ -53,7 +53,8 @@ structure FinalBridges (D : Dep) : Prop where
   batchSmall : batchV D.shape ≤ 64
   slotsShort : SlotsShort D
   stackFold : ∀ (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E), w.1 ≤ V → r.length = V →
-    foldAll (stE (stk w) w.1) r 0 = extOf w.1 V r * LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1)
+    foldAll (stE (stk w) w.1) r 0 = extOf w.1 V r *
+        LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1)
   layoutVars : ∀ c, (layoutOf D.shape c).vars ≤ batchV D.shape
 
 /-- **The combined claims**, every commitment having relations. -/
@@ -194,8 +195,10 @@ theorem batch_state (D : Dep) (fb : FinalBridges D) {nV np : ℕ} (hvars : batch
   have hM := weightMle_of D fb.batchSmall fb.slotsShort
   rw [hM _ _ _ _ _ _ pt .c1 hgood.1 hgood.2.1 hzb hptl, hM _ _ _ _ _ _ pt .c2 hgood.1 hgood.2.1 hzb hptl,
     hM _ _ _ _ _ _ pt .setup hgood.1 hgood.2.1 hzb hptl, hB _ _ hc0, hB _ _ hc1, hB _ _ hc2,
-    weightBase_of_linear weightAtLinear _ _ pt 10000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .c2),
-    weightBase_of_linear weightAtLinear _ _ pt 20000 _ (by rw [hptl]; exact fb.batchSmall) (limbsSmall_of D.shape fb.batchSmall .setup)] at *
+    weightBase_of_linear weightAtLinear _ _ pt 10000 _ (by rw [hptl]; exact fb.batchSmall)
+        (limbsSmall_of D.shape fb.batchSmall .c2),
+    weightBase_of_linear weightAtLinear _ _ pt 20000 _ (by rw [hptl]; exact fb.batchSmall)
+        (limbsSmall_of D.shape fb.batchSmall .setup)] at *
   rw [← sub_eq_zero, CharTwo.sub_eq_add]
   linear_combination hzero
 

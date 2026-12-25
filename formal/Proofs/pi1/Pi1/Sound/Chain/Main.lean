@@ -89,7 +89,8 @@ messages before it. -/
 theorem walk_eq {lab : Spec.Bytes} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab ++ [keccakTag]) a₀ kl)
     {msgs : List (Spec.Bytes × RateAns)}
     (hs : ∀ k (hk : k < msgs.length), msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
-    (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 (kb i h))
+    (kb : ∀ i, i < msgs.length → ℕ) (hkb : ∀ i (h : i < msgs.length),
+        Born T (msgs[i].1 ++ [keccakTag]) msgs[i].2 (kb i h))
     {K : ℕ} (hlK : kl < K) :
     ∀ i (hi : i < msgs.length), (∀ i' (h' : i' < i), kb i' (by omega) < K) →
       walk (rateEvals (T.take K)) i msgs[i].1 = some (lab, msgs.take i)
@@ -102,7 +103,8 @@ theorem walk_eq {lab : Spec.Bytes} {a₀ : RateAns} {kl : ℕ} (hl : Born T (lab
     simp only [List.getElem_cons_succ] at h1
     have ih := walk_eq hl hs kb hkb hlK i (by omega) fun i' h' ↦ hK i' (by omega)
     simp only [walk, h1, prevR_eq S R hf (hkb i (by omega)) (hK i (by omega)), Option.bind_eq_bind,
-      Option.bind_some, List.dropLast_concat, ih, List.take_add_one, List.getElem?_eq_getElem (by omega : i < msgs.length),
+      Option.bind_some, List.dropLast_concat, ih, List.take_add_one,
+          List.getElem?_eq_getElem (by omega : i < msgs.length),
       Option.toList_some]
     rfl
 

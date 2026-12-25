@@ -181,7 +181,8 @@ theorem ev_setup (col : Column) (hc : col.commitment = .setup) (hcol : ∀ j, co
 
 /-- A `C1` column at the digits `w_{<k}`, `k` at least its variables. -/
 theorem ev_c1w (col : Column) (hc : col.commitment = .c1) (hcol : ∀ j, col ≠ .qflockSlot j) (k : ℕ)
-    (hk : k ≤ digitCount D.shape) (hv : colV D.shape col ≤ k) (hp : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take k)) :
+    (hk : k ≤ digitCount D.shape) (hv : colV D.shape col ≤ k)
+    (hp : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take k)) :
     evAt D s c1 ch fd c2 t vals col ((digitsAt D.shape t).take k) = (c1P D.shape c1 col).eval t :=
   ev_c1 H col hc hcol _ hp digitP (by rw [wtake_length _ _ hk]; exact hv) fun l hl ↦ by
     rw [wtake_getD _ _ hk (by omega)]
@@ -237,7 +238,8 @@ theorem mem_eval (hS : MainShape D.shape) :
 theorem bc_eval (hS : MainShape D.shape) :
     (restOf vals).getD 3 0 = (c1P D.shape c1 .bytecodeFinal).eval t ∧
       (mOf D s ch t vals).bytecodePull =
-        (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval t := by
+        (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0))
+            (ch.getD 1 0)).eval t := by
   have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
   have r4 := hm _ (by simp : (⟨[term .bytecodeFinal ((digitsAt D.shape t).take D.shape.logBytecode) 1],
@@ -293,7 +295,8 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
   · refine Finset.prod_congr rfl fun b hb ↦ ?_
     have := Finset.mem_range.mp hb
-    rw [list_getElem!_eq_getD, list_getElem!_eq_getD (digitsAt D.shape t), digitsAt_getD _ _ (show b < digitCount D.shape by omega)]
+    rw [list_getElem!_eq_getD, list_getElem!_eq_getD (digitsAt D.shape t),
+        digitsAt_getD _ _ (show b < digitCount D.shape by omega)]
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one, Nat.cast_one]
 
 /-- **A table's part at `t`**: its pull and push products are the polynomials' at `t`. -/
@@ -340,7 +343,8 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
     isPt_of (hrel _ hv0) (by simp [term, Column.commitment]) (List.mem_singleton_self _)
   have hr : D.shape.heights.getD (tables.getD o default).opcode 0 ≤ digitCount D.shape := by
     rw [hop]; exact (hS.heights o ho).le
-  have hX : xOf (tables.getD o default) ((digitsAt D.shape t).take (D.shape.heights.getD (tables.getD o default).opcode 0))
+  have hX : xOf (tables.getD o default) ((digitsAt D.shape t).take
+      (D.shape.heights.getD (tables.getD o default).opcode 0))
       (evAt D s c1 ch fd c2 t vals) = fun c ↦ (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t :=
     funext fun c ↦ ev_c1w H (.table _ c) rfl (fun _ h ↦ by cases h) _ hr le_rfl hp
   rw [hparts, e1, e2, hX]

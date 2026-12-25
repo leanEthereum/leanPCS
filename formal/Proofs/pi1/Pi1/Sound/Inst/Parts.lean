@@ -119,7 +119,8 @@ theorem wordsOn_wsOf {S : Shape} {log : Rpm.Log} {stream : Bytes} {W1 : Vector K
     (hW2 : LeanPcs.pcsExtractor (c2Shape S) (chunkCommitment (layout S) (c2Round S)
       ((chunksFrom (layout S) 0 (rounds S) stream).getD (c2Round S) [])) log = some W2) (k : ℕ) :
     WordsOn (specOf (rounds S) (layout S) (shapesOf S) labelOf) log k
-      ((chunksFrom (layout S) 0 (rounds S) stream).getD k []) ((Pi1.Ids.wsOf (kappa S) ⟨_, W1⟩ ⟨_, W2⟩).getD k none) := by
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD k [])
+          ((Pi1.Ids.wsOf (kappa S) ⟨_, W1⟩ ⟨_, W2⟩).getD k none) := by
   have hκ : c2Round S = 28 + kappa S := c2Round_eq _
   refine ⟨fun h ↦ ?_, fun sh cm h ↦ ?_⟩
   · simp only [specOf, Option.map_eq_none_iff, shapesOf] at h
@@ -194,7 +195,8 @@ variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : P
     fd.length = 28 + (depOf deployment).κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **π1's link** (`Parts.link`) from the PIOP's `lostWon`. -/
-theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape)
+theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
+    (hout : OutFacts deployment.shape)
     (pi stream : Bytes) (setup : LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E)
     (_h32 : pi.length = 32) (hdl : done.length = (rounds deployment.shape).length)
     (hparse : ∀ k (hk : k < done.length), (done[k]).1 = parseRound (layout deployment.shape) k

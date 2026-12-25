@@ -22,10 +22,12 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.
 def colCount (L : List ℕ) (c : ℕ) : E := (L.map fun col ↦ if col = c then (1 : E) else 0).sum
 
 /-- Row `s`'s left form as a list: its columns, then the constant column if it adds it. -/
-def rowA (s : ℕ) : List ℕ := (FlockBlock.rowForm s).1.columns ++ if (FlockBlock.rowForm s).1.one then [constantColumn] else []
+def rowA (s : ℕ) : List ℕ := (FlockBlock.rowForm s).1.columns ++
+    if (FlockBlock.rowForm s).1.one then [constantColumn] else []
 
 /-- Row `s`'s right form as a list. -/
-def rowB (s : ℕ) : List ℕ := (FlockBlock.rowForm s).2.columns ++ if (FlockBlock.rowForm s).2.one then [constantColumn] else []
+def rowB (s : ℕ) : List ℕ := (FlockBlock.rowForm s).2.columns ++
+    if (FlockBlock.rowForm s).2.one then [constantColumn] else []
 
 theorem colCount_append (L M : List ℕ) (c : ℕ) : colCount (L ++ M) c = colCount L c + colCount M c := by
   simp [colCount]
@@ -69,7 +71,8 @@ theorem rowStep_size (alpha : E) (e b : Array E) (a : ℕ) : (rowStep alpha e b 
 
 /-- **One row's step**: entry `c` gains `e_a (#A_a(c) + α #B_a(c))`. -/
 theorem rowStep_getD (alpha : E) (e b : Array E) (a c : ℕ) (hc : c < b.size) :
-    (rowStep alpha e b a).getD c 0 = b.getD c 0 + (e[a]! * colCount (rowA a) c + alpha * e[a]! * colCount (rowB a) c) := by
+    (rowStep alpha e b a).getD c 0 = b.getD c 0 +
+        (e[a]! * colCount (rowA a) c + alpha * e[a]! * colCount (rowB a) c) := by
   unfold rowStep rowA rowB
   have e1 : colCount [constantColumn] c = if constantColumn = c then 1 else 0 := by simp [colCount]
   have e0 : colCount [] c = 0 := by simp [colCount]

@@ -65,7 +65,8 @@ theorem foldTop_spec (delta : Array K) (e : ℕ) : ∀ (n : ℕ) (init : Array E
     rw [getD_ofFn _ (show a + 2 ^ e * b < init.size / 2 by rw [hhalf]; exact hab)]
     simp only [hhalf]
     rw [Finset.prod_range_succ, Finset.prod_range_succ]
-    have hlo : ∀ j ∈ range n, (if (2 ^ n + b).testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) =
+    have hlo : ∀ j ∈ range n,
+        (if (2 ^ n + b).testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) =
         (if b.testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) := by
       intro j hj
       rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]

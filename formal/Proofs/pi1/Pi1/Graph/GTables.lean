@@ -268,7 +268,8 @@ theorem sim_twistedPoint {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.
 /-- `EqCache.row` on the recorder simulates it on `E`. -/
 theorem sim_eqCacheRow {w : Val} {c : EqCache Nat} {c' : EqCache E} (hc : Rel.R w c c') (id : Nat)
     {point : List Nat} {point' : List E} (hp : Rel.R w point point') (len twist : Nat) :
-    SimAt env w (EqCache.row (M := RecordM) c id point len twist) (EqCache.row (M := ChannelM Id) c' id point' len twist) := by
+    SimAt env w (EqCache.row (M := RecordM) c id point len twist)
+        (EqCache.row (M := ChannelM Id) c' id point' len twist) := by
   unfold EqCache.row
   smatch
   · sstep (sim_twistedPoint ⟨‹_›, ‹_›, ‹_›, ‹_›, ‹_›⟩ id ‹_› twist)

@@ -58,7 +58,8 @@ theorem half_le_sub {M n k L : ℕ} (hM : M = 2 ^ n) (hn : n = k + 1) (hL : L < 
 section Generic
 
 /-- The points outside a list of fewer than `2^255` of them, in a set of `2^1600`: at least `2^1599`. -/
-theorem card_outside_ge_nat {S : Type} [Fintype S] [DecidableEq S] (hS : Fintype.card S = 2 ^ 1600) (l : List S) (hl : l.length < 2 ^ 255)
+theorem card_outside_ge_nat {S : Type} [Fintype S] [DecidableEq S] (hS : Fintype.card S = 2 ^ 1600) (l : List S)
+    (hl : l.length < 2 ^ 255)
     [DecidablePred fun y : S ↦ y ∉ l] : 2 ^ 1599 ≤ (Finset.univ.filter fun y ↦ y ∉ l).card := by
   have h1 : (Finset.univ.filter fun y ↦ y ∉ l) = Finset.univ \ l.toFinset := by
     ext y; simp
@@ -73,7 +74,8 @@ theorem exists_of_two_pow_le {S : Type} {s : Finset S} {k : ℕ} (h : 2 ^ k ≤ 
   Finset.card_pos.mp (lt_of_lt_of_le (Nat.two_pow_pos k) h)
 
 /-- **A fresh draw lands in a bad set** of at most `b` points with probability at most `b / 2^1599`. -/
-theorem prEvent_uniformAvoiding_le {S : Type} [Fintype S] [DecidableEq S] [SampleableType S] (hS : Fintype.card S = 2 ^ 1600) (l : List S) (hl : l.length < 2 ^ 255)
+theorem prEvent_uniformAvoiding_le {S : Type} [Fintype S] [DecidableEq S] [SampleableType S]
+    (hS : Fintype.card S = 2 ^ 1600) (l : List S) (hl : l.length < 2 ^ 255)
     (P : S → Prop) {b : ℕ} (hP : ∀ s : Finset S, (∀ y ∈ s, P y) → s.card ≤ b) :
     Pr{let y ← uniformAvoiding l}[P y] ≤ (b : ℝ≥0∞) / 2 ^ 1599 := by
   have := Classical.decPred P
@@ -109,7 +111,9 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         subst hs
         exact h0
       · rw [prEvent_map]
-        refine le_trans (prEvent_mono _ _ _ fun y hy ↦ ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.snd) (by simp only [List.length_map]; exact hE)
+        refine le_trans (prEvent_mono _ _ _ fun y hy ↦
+            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.snd)
+            (by simp only [List.length_map]; exact hE)
           (fun y ↦ B E x y) (hB.1 E x))
         rcases hy with hy | hy
         · exact hy
@@ -122,7 +126,9 @@ theorem prEvent_step_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) (t : RandomPer
         subst hs
         exact h0
       · rw [prEvent_map]
-        refine le_trans (prEvent_mono _ _ _ fun x hx ↦ ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.fst) (by simp only [List.length_map]; exact hE)
+        refine le_trans (prEvent_mono _ _ _ fun x hx ↦
+            ?_) (prEvent_uniformAvoiding_le LeanVM.Protocol.Compile.Rom.card_kstate (E.map Prod.fst)
+            (by simp only [List.length_map]; exact hE)
           (fun x ↦ B E x y) (hB.2 E y))
         rcases hx with hx | hx
         · exact hx
@@ -147,7 +153,8 @@ theorem Pr_someBad_le {B : EdgeBad} {b : ℕ} (hB : Sparse B b) {α : Type} (X :
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
       StateT.run_bind]
     have hc : permutationCallCost t ≤ N := hX.1
-    refine le_trans (prEvent_bind_le_prEvent_add_of_support _ _ (fun s : RandomPermutationOracles.Range t × PermutationEdges KeccakState ↦ SomeBad B s.2)
+    refine le_trans (prEvent_bind_le_prEvent_add_of_support _ _
+        (fun s : RandomPermutationOracles.Range t × PermutationEdges KeccakState ↦ SomeBad B s.2)
       (fun r : α × PermutationEdges KeccakState ↦ SomeBad B r.2)
       (ε := ((N - permutationCallCost t : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 1599)) fun s hs hn ↦ ?_) ?_
     · obtain ⟨-, hl⟩ := step_ext t E (by omega) s hs

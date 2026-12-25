@@ -98,7 +98,8 @@ theorem rowSum_filter_pair (vs : Array E) {row : List ℕ} (hn : row.Nodup) {a b
 
 /-- **One greedy step keeps the invariant**: the pair is two distinct variables. -/
 theorem netInv_step {L : Array ℕ} {rows : Array (List ℕ)} {xors : Array (ℕ × ℕ)}
-    (h : NetInv L rows xors) {a b : ℕ} (hab : a ≠ b) (ha : a < Tower.kBits + xors.size) (hb : b < Tower.kBits + xors.size) :
+    (h : NetInv L rows xors) {a b : ℕ} (hab : a ≠ b) (ha : a < Tower.kBits + xors.size)
+    (hb : b < Tower.kBits + xors.size) :
     NetInv L (rows.map fun row ↦ if (row.contains a && row.contains b) = true then
       (row.filter fun v ↦ v != a && v != b) ++ [Tower.kBits + xors.size] else row) (xors.push (a, b)) := by
   refine ⟨by simp [h.size], fun row hrow ↦ ?_, fun row hrow v hv ↦ ?_, fun j hj ↦ ?_, fun s hs w hw ↦ ?_⟩

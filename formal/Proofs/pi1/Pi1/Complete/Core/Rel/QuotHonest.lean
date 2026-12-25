@@ -11,8 +11,8 @@ public import Pi1.Complete.Core.Rel.Quot.Leaf.Table
 /-!
 # `Q_W` on the placed trace
 
-The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`honestColumns`), counters' inverses (`invOfT`) and
-`q_flock`'s words: each table's numerator is `Q · w_r` with the part's coefficients (**`honest_part_exact`**, from
+The parts `constraintParts` makes (`AtT.partOf`) at `c2Of`'s columns (`honestColumns`), counters' inverses (`invOfT`)
+and `q_flock`'s words: each table's numerator is `Q · w_r` with the part's coefficients (**`honest_part_exact`**, from
 `TraceFacts`: `JUMP`'s constraints, the counters nonzero, the lanes the `q_flock` words), the public part's too, and
 `Q_W` the sum of the parts holds and fits `constraintCount` (**`constraint_exact`**).
 -/
@@ -186,7 +186,8 @@ theorem foldl_mulK_ne (f : ℕ → K) : ∀ (l : List ℕ), (∀ c ∈ l, f c �
 theorem inv_row {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Spec.Bytes}
     (hF : TraceFacts trace program publicInput) {t : ℕ} (ht : t < Spec.KeccakVm.nTables) {i : ℕ}
     (hi : i < 2 ^ trace.shape.heights.getD t 0) :
-    (Spec.KeccakVm.tables.getD t default).countColumns.foldl (fun acc c ↦ acc * ((trace.tables.getD t #[]).getD c #[]).getD i 0)
+    (Spec.KeccakVm.tables.getD t default).countColumns.foldl
+        (fun acc c ↦ acc * ((trace.tables.getD t #[]).getD c #[]).getD i 0)
       ((invValsOf trace t).getD i 0) = 1 := by
   unfold invValsOf
   rw [Base.Novel.getD_ofFn _ hi, foldl_mulK]
@@ -299,7 +300,8 @@ theorem part_jump_rows {trace : Trace} {program : Spec.KeccakVm.Program} {public
     (hF : TraceFacts trace program publicInput) (gamma p : E) {table : Spec.KeccakVm.Table} :
     ∀ g1 g2, (partOf trace.shape gamma table p).jump = some (g1, g2) →
       ∀ i < 2 ^ (partOf trace.shape gamma table p).r,
-      let index := Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default).columns
+      let index :=
+          Spec.KeccakVm.colIndex (Spec.KeccakVm.tables.getD (partOf trace.shape gamma table p).t default).columns
       let cell := fun c ↦ ((trace.tables.getD table.opcode #[]).getD c #[]).getD i 0
       cell (index "b") + cell (index "v_cond") * cell (index "w") = 0 ∧
         cell (index "v_cond") * (cell (index "b") + 1) = 0 := by
@@ -479,7 +481,8 @@ theorem mem_partsFrom {shape : Spec.Pi1.Shape} {gamma : E} : ∀ (l : List Spec.
       exact ⟨table, List.mem_cons_of_mem _ hm, p', hp⟩
 
 theorem mem_constraintParts {shape : Spec.Pi1.Shape} {gamma : E} {part : ConstraintPart}
-    (h : part ∈ (constraintParts shape gamma).1) : ∃ table ∈ Spec.KeccakVm.tables, ∃ p', part = partOf shape gamma table p' := by
+    (h : part ∈ (constraintParts shape gamma).1) : ∃ table ∈ Spec.KeccakVm.tables, ∃ p', part =
+        partOf shape gamma table p' := by
   rw [AtT.constraintParts_eq] at h
   exact mem_partsFrom _ _ part h
 

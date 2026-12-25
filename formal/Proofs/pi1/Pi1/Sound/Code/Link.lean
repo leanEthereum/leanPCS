@@ -30,7 +30,8 @@ variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
 /-- A round without a root reads its `k` scalars. -/
 theorem readRound_noRoot (L : Layout) (j k ns : Nat) (hi : L.ints j = 0) (hp : L.pre j = 0) :
-    readRound (m := m) L j ⟨false, k, ns⟩ = (fun vals ↦ ((none, vals) : UMsg)) <$> nextScalars (S := E) (M := ChannelM m) k := by
+    readRound (m := m) L j ⟨false, k, ns⟩ =
+        (fun vals ↦ ((none, vals) : UMsg)) <$> nextScalars (S := E) (M := ChannelM m) k := by
   unfold readRound
   simp [hi, hp, nextScalars_zero, map_eq_bind_pure_comp]
 
@@ -71,7 +72,8 @@ theorem runRoundsW_replicate {α : Type} (P : ChainProg α) (L : Layout) (k : Na
 
 /-! ## Round `0`: the row counts -/
 
-/-- **The row counts' reads and checks** (`reduce`'s step 0) are the integers read, then their checks, observationally. -/
+/-- **The row counts' reads and checks** (`reduce`'s step 0) are the integers read, then their checks,
+observationally. -/
 theorem mapM_pure_fun {α β : Type} (f : α → β) (l : List α) :
     l.mapM (fun a ↦ (pure (f a) : ChannelM m β)) = pure (l.map f) :=
   mapM_congr_pure _ f (fun _ ↦ rfl) l
@@ -325,7 +327,8 @@ theorem exists_push (arr : Array (Relation E)) (x : Relation E) {c : Commitment}
                    or_false] at hr ⊢; exact Or.inl hr, hc⟩
 
 theorem heapBlockStepE_fst (h : Nat) (active w : List E) (mr : MainRels)
-    (acc : Array (Relation E) × Array (Nat × List Nat)) (bi : Block × Nat) : ∃ x, (heapBlockStepE h active w mr acc bi).1 = acc.1.push x := by
+    (acc : Array (Relation E) × Array (Nat × List Nat)) (bi : Block × Nat) : ∃ x,
+    (heapBlockStepE h active w mr acc bi).1 = acc.1.push x := by
   obtain ⟨rels, lcs⟩ := acc
   obtain ⟨block, index⟩ := bi
   unfold heapBlockStepE
@@ -437,7 +440,8 @@ theorem length_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length =
 
 /-- After the front, round `c2Round shape` is the next one. -/
 theorem roundAt_frontDone (hzc : zc.length = 14 + kappa shape) (hlc : lc.length = 11) (r : UMsg × List E)
-    (rest : Done) : roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ r :: rest) (c2Round shape) = r := by
+    (rest : Done) : roundAt (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ r :: rest)
+    (c2Round shape) = r := by
   have hl : (frontDone ints root1 ood1 bus coset z zc vab alpha lc).length = c2Round shape :=
     length_frontDone shape hzc hlc
   rw [roundAt, ← hl, List.getD_append_right _ _ _ _ le_rfl, Nat.sub_self]
@@ -536,7 +540,8 @@ theorem c2_obsEq {γ : Type} (pw : List E) (rest : List RoundSpec) (hzc : zc.len
     (hlc : lc.length = 11) (K : List E → E × E → E → List E → ChannelM m γ) (T : Done → ChannelM m γ)
     (hK : ∀ slices root2 ood2 pointDraw, slices.length = 64 →
       ObsEq (K slices root2 ood2 pointDraw) (runRoundsW (prog shape pw) (layout shape) rest
-        (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [((some root2, slices ++ [ood2]), pointDraw)]) >>= T)) :
+        (frontDone ints root1 ood1 bus coset z zc vab alpha lc ++ [((some root2, slices ++ [ood2]),
+            pointDraw)]) >>= T)) :
     ObsEq (do
         let slices ← nextScalars (S := E) (M := ChannelM m) 64
         Channel.requireZero (S := E) (M := ChannelM m)

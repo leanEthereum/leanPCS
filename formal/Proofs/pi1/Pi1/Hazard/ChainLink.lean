@@ -82,7 +82,8 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
   obtain ⟨hxl, hdone⟩ := trace_done (preProg shape (publicWords publicInput)) (layout shape) r.2 htr hs
   have hT : ∀ e ∈ LeanPcs.commitQueries (q.2 ++ r.2), e ∈ LeanPcs.commitQueries (Lg ++ (q.2 ++ r.2)) :=
     fun e he ↦ by rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he
-  have htr' := RoundsTrace.mono (preProg shape (publicWords publicInput)) (layout shape) (Lg' := q.2 ++ r.2) (fun e he ↦ by
+  have htr' :=
+      RoundsTrace.mono (preProg shape (publicWords publicInput)) (layout shape) (Lg' := q.2 ++ r.2) (fun e he ↦ by
     rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he) htr
   have h₀ : Drawn (q.2 ++ r.2) (name ++ iv ++ publicInput) t₀ := Drawn.append_right ht₀ r.2
   refine ⟨name ++ iv ++ publicInput, xs.map fun p ↦ (p.1, p.2.1), (), [], 0, [],

@@ -46,7 +46,8 @@ theorem ofK_pointK {a : ℕ} (ha : a < 2 ^ 32) : ofK (pointK a) = pointE a := (p
 
 /-- **The cosets and the last point cover `V_r`**: `Π_(b<r) (S^b(x) + ω_(2^(r−b)−2)) · (x + ω_(2^r−1)) = S^r(x)`. -/
 theorem cover_eval : ∀ (r : ℕ), r ≤ 31 → ∀ x : E,
-    (∏ b ∈ Finset.range r, (QuotientSecurity.sq^[b] x + pointE (2 ^ (r - b) - 2))) * (x + pointE (2 ^ r - 1)) = QuotientSecurity.sq^[r] x
+    (∏ b ∈ Finset.range r, (QuotientSecurity.sq^[b] x + pointE (2 ^ (r - b) - 2))) * (x + pointE (2 ^ r - 1)) =
+        QuotientSecurity.sq^[r] x
   | 0, _, x => by simp [Pi1.Ids.pointE_zero]
   | r + 1, hr, x => by
     have ih := cover_eval r (by omega) (QuotientSecurity.sq x)

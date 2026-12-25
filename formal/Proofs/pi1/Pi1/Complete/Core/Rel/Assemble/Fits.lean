@@ -42,7 +42,8 @@ theorem deployed_heap {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
 
 /-- `c2Of`'s leaf quotient is `leafQuotOf`. -/
 theorem c2Leaf_eq (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) (heap : Array E)
-    (b : Block) : c2Leaf trace program alphas beta heap b = leafQuotOf trace program heap (eqTableE alphas) beta b := rfl
+    (b : Block) : c2Leaf trace program alphas beta heap b =
+        leafQuotOf trace program heap (eqTableE alphas) beta b := rfl
 
 /-- `c2Of`'s constraint quotient is `sumParts` of the honest parts. -/
 theorem c2Constraint_eq (trace : Trace) (gamma : E) :
@@ -64,10 +65,13 @@ theorem c2Constraint_eq (trace : Trace) (gamma : E) :
   dsimp only
   have hA : (parts.map fun part ↦ constraintPartQuotient part ((c2TableNovel trace).getD part.t #[])
       ((c2Inverses trace).getD part.t #[]) (qflockOf trace)) =
-      parts.map fun part ↦ constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace) :=
+      parts.map fun part ↦
+          constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace) :=
     List.map_congr_left fun part hp ↦ by
-      have h1 : (c2TableNovel trace).getD part.t #[] = honestColumns trace part.t := Quot.tableNovel_getD trace (hmem part hp)
-      have h2 : (c2Inverses trace).getD part.t #[] = invOfT trace part.t := QuotHonest.inverses_getD trace (hmem part hp)
+      have h1 : (c2TableNovel trace).getD part.t #[] = honestColumns trace part.t :=
+          Quot.tableNovel_getD trace (hmem part hp)
+      have h2 : (c2Inverses trace).getD part.t #[] = invOfT trace part.t :=
+          QuotHonest.inverses_getD trace (hmem part hp)
       rw [h1, h2]
   rw [hA]
   unfold honestMemory

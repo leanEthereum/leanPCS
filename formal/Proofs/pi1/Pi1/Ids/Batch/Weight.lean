@@ -354,7 +354,8 @@ def contrib (r rm : List E) (L : StackLayout) (col : Column) (pt : List E) (tw :
   | col => rowVal r rm pt (lv L col) tw * (c * partSum r L col)
 
 theorem contrib_row (r rm : List E) (L : StackLayout) (col : Column) (pt : List E) (tw : ℕ) (c : E)
-    (hcol : ∀ j, col ≠ .qflockSlot j) : contrib r rm L col pt tw c = rowVal r rm pt (lv L col) tw * (c * partSum r L col) := by
+    (hcol : ∀ j, col ≠ .qflockSlot j) : contrib r rm L col pt tw c = rowVal r rm pt (lv L col) tw *
+    (c * partSum r L col) := by
   cases col <;> first | exact absurd rfl (hcol _) | rfl
 
 theorem contrib_linear (r rm : List E) (L : StackLayout) (col : Column) (pt : List E) (tw : ℕ) (c : E) :

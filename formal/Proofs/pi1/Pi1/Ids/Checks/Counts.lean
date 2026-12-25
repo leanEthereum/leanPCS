@@ -99,7 +99,8 @@ theorem countsFit_of_zeros (S : Shape) (ints : List E) (hlen : ints.length = S.h
   have hpair : (S.heights.getD j 0, ints.getD j 0) ∈ S.heights.zip ints := by
     rw [List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ hj, List.mem_iff_getElem]
     exact ⟨j, by simp; omega, by simp⟩
-  have hz1 := hz (eBits (ints.getD j 0) (S.heights.getD j 0 + 1) 32) (List.mem_flatMap.mpr ⟨_, hpair, List.mem_cons_self⟩)
+  have hz1 :=
+      hz (eBits (ints.getD j 0) (S.heights.getD j 0 + 1) 32) (List.mem_flatMap.mpr ⟨_, hpair, List.mem_cons_self⟩)
   have hz2 := hz (eBits (ints.getD j 0) (S.heights.getD j 0) 1 * eBits (ints.getD j 0) 0 (S.heights.getD j 0))
     (List.mem_flatMap.mpr ⟨_, hpair, List.mem_cons_of_mem _ List.mem_cons_self⟩)
   exact ⟨_, count_le_of_zeros _ _ (hh _ hr) h3 hz1 hz2, h3, eK_toNat _ h1 h2⟩

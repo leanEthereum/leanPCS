@@ -85,7 +85,8 @@ theorem claimExtracted_claimOf {log : Rpm.Log} {root : Bytes} {ood : E} {pt : Li
 /-- **A round's root and out-of-domain answer read off a whole chunk are the commitment the chunk names**: its root's
 two halves written back are the chunk's root bytes, and its last value (the one scalar after the root) is the answer. -/
 theorem parseRound_commitment (L : Layout) (j : ℕ) (s : RoundSpec) (hr : s.root = true)
-    (h1 : s.nv - L.ints j - L.pre j = 1) (b : Bytes) (hb : b.length = L.roundBytes j s) (hfit : L.ints j + L.pre j ≤ s.nv) :
+    (h1 : s.nv - L.ints j - L.pre j = 1) (b : Bytes) (hb : b.length = L.roundBytes j s)
+    (hfit : L.ints j + L.pre j ≤ s.nv) :
     ∃ hd tl, (parseRound L j s b).1 = some (hd, tl) ∧
       LeanPcs.digestOfBytes (rootBytes hd tl) = (chunkCommitment L j b).root ∧
       (parseRound L j s b).2.getLast? = some (chunkCommitment L j b).oodValue := by

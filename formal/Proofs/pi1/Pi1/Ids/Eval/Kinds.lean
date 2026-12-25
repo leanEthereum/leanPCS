@@ -173,7 +173,8 @@ theorem kind_of_pts {w y fp : List E} {r : Relation E}
 
 theorem mem_relsAt_cases (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) (r : Relation E)
     (hr : r ∈ relsAt D s ch fd t vals) :
-    r = ringRel D fd ∨ r ∈ (mOf D s ch t vals).relations ∨ r = heapValRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
+    r = ringRel D fd ∨ r ∈ (mOf D s ch t vals).relations ∨ r =
+        heapValRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
       r = treeRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
       r = rootRel D.shape (weightsOf (ch.getD 0 0)) (ch.getD 1 0) ∨
       r = cqRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨

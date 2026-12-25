@@ -27,7 +27,8 @@ challenges `ch = [c, β, γ]`, Flock's transcript `fd` (π1-rec3's Flock rounds:
 * **`q_flock`** (`qf`): `C1`'s `2^(11 + κ)` words from its offset.
 
 Out of range (row counts not as the verifier accepts them, `CountsFit`), for a Flock result not of its shape
-(`FlockGood`) or for fewer values than the verifier reads (`ValsFit`), the model is degenerate: the differences hold a `1`, the batch is empty with target `1`.
+(`FlockGood`) or for fewer values than the verifier reads (`ValsFit`), the model is degenerate: the differences hold a
+`1`, the batch is empty with target `1`.
 -/
 
 namespace Pi1.Ids

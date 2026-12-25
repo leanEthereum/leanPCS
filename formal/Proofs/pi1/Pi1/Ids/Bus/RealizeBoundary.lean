@@ -190,7 +190,9 @@ theorem fin_row (hlb : D.program.logSize = D.shape.logBytecode) :
     simp only [hx0, ↓reduceDIte]
     apply Vector.ext
     intro k hk
-    interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, finK, channelSep_state_pull, sepStateK_eq, KeccakVm.Program.finalPc,
+    interval_cases k <;>
+        simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, finK, channelSep_state_pull, sepStateK_eq,
+        KeccakVm.Program.finalPc,
       KeccakVmProofs.progOf, hlb]
 
 theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
@@ -203,7 +205,9 @@ theorem memPush_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+  interval_cases k <;>
+      simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c,
+      logMem_eq D s hs,
     Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable] <;> rfl
 
 end Rows

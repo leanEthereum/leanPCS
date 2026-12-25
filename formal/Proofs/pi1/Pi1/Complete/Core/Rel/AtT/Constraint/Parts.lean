@@ -223,7 +223,8 @@ theorem forall₂_tableReads (st : Stacks) (shape : Shape) (gamma t : E) (w : Li
     (P : ℕ × E → ConstraintPart → Prop) :
     ∀ (l : List KeccakVm.Table) (vparts : List (TablePart E)) (p : E),
       (∀ table vpart q, (table, vpart) ∈ l.zip vparts →
-        P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) q) (partOf shape gamma table q)) →
+        P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) q)
+            (partOf shape gamma table q)) →
       l.length ≤ vparts.length →
       List.Forall₂ P (tableReads st shape gamma t w (l.zip vparts) p) (partsFrom shape gamma l p)
   | [], _, _, _, _ => by simp [tableReads, partsFrom]

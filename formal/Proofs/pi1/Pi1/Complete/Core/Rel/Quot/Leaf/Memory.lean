@@ -11,9 +11,10 @@ import Pi1.Complete.Core.Rel.Values.ReadBack
 
 `memoryLeafQuotient lm memory address rNovel` divides **`memNum`** `= R · D_fin + D_init` by `w_lm`: `R` the heap
 block's polynomial, `D_fin` and `D_init` the memory tuple's fingerprint (`memPrintP`, `Bus::memory` on the columns'
-polynomials) at the final counts' column and at count `1`. At `ω_i`, `i < 2^lm`, it is `R(ω_i) D_fin(ω_i) + D_init(ω_i)`,
-zero when the heap's leaf `i` is `D_init / D_fin` (`HeapFacts.leaf`). **`memoryLeafQuotient_exact`**: then the
-quotient is exact and fits its count `2^lm − 1`; **`memoryLeafQuotient_honest`**: on `c2Of`'s arguments.
+polynomials) at the final counts' column and at count `1`. At `ω_i`, `i < 2^lm`, it is
+`R(ω_i) D_fin(ω_i) + D_init(ω_i)`, zero when the heap's leaf `i` is `D_init / D_fin`
+(`HeapFacts.leaf`). **`memoryLeafQuotient_exact`**: then the quotient is exact and fits its count
+`2^lm − 1`; **`memoryLeafQuotient_honest`**: on `c2Of`'s arguments.
 -/
 
 @[expose] public section
@@ -185,7 +186,8 @@ theorem memNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weigh
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
   unfold memNum
-  rw [Polynomial.eval_add, Polynomial.eval_mul, memPrintP_eval, memPrintP_eval, Polynomial.eval_one, hcol 0 (by norm_num), hcol 1 (by norm_num),
+  rw [Polynomial.eval_add, Polynomial.eval_mul, memPrintP_eval, memPrintP_eval, Polynomial.eval_one,
+      hcol 0 (by norm_num), hcol 1 (by norm_num),
     hcol 2 (by norm_num), hcol 3 (by norm_num), haddr, blockPoly_eval hlm hpos hj]
   apply add_eq_zero_of_eq
   exact hleaf

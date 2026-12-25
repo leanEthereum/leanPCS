@@ -153,7 +153,8 @@ theorem pubPiece_spec {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines 
     congr 1
     by_cases hk : k < memory.length
     · have hs := hsize k hk
-      have hmap : (memory.map fun c ↦ valuesOnK lm c first p).getD k #[] = valuesOnK lm (memory.getD k #[]) first p := by
+      have hmap : (memory.map fun c ↦ valuesOnK lm c first p).getD k #[] =
+          valuesOnK lm (memory.getD k #[]) first p := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
         rw [List.getElem?_eq_getElem hk]; rfl
       rw [hmap, valuesOnK_getD (by pi1_omega) _ hs hdiv hlt hi]

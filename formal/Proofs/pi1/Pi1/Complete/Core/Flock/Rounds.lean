@@ -53,7 +53,8 @@ theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h 
   unfold stepV
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 1 : ℕ) = 2 from rfl]
   rw [vrun_bind g hR]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_two, Bool.false_eq_true,
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_two,
+      Bool.false_eq_true,
     ↓reduceIte, List.singleton_append]
   rw [vrun_bind g (vrun_sample g (h.write _) (Pre.of_sample g hS) Z)]
   simp only [polyEval3, pure_bind]
@@ -107,7 +108,8 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
     ∃ new : List E, (wrun (zcRounds (permOf g) r chis a b c) c0).1.1 = chis.reverse ++ new ∧
       vrun g ((r.map some).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
         (.ok (pt ++ new.toArray, (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.1 *
-            (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 + (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
+            (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 +
+                (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
           (wrun (zcRounds (permOf g) r chis a b c) c0).2.on S Z)
   | [], chis, a, b, c, c0, S, Z, pt, claim, _, _, ha, _, _, hc => by
     refine ⟨[], by simp [zcRounds, wrun], ?_⟩

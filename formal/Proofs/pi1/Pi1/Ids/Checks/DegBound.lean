@@ -390,7 +390,8 @@ def memB (a1 a3 : ℕ) : ℕ := 0 + 0 + 2 ^ a3 + 2 ^ a1 + 2 ^ a1
 /-- The bytecode's pull fingerprint's bound. -/
 def bcB (a1 a3 : ℕ) : ℕ := 0 + 2 ^ a3 + 2 ^ a1
 
-theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights beta).natDegree ≤ memB (m1 S) (m3 S) := by
+theorem memPullP_le (weights : List E) (beta : E) : (memPullP S c1 setup weights beta).natDegree ≤
+    memB (m1 S) (m3 S) := by
   unfold memPullP memB
   refine ndeg_add (ndeg_add (ndeg_add (ndeg_add (ndeg_C _) (ndeg_C _))
     (ndeg_Cmul _ ((suP_le S setup _ _).trans (sum_le_pow _ _ natDegree_digitP))))

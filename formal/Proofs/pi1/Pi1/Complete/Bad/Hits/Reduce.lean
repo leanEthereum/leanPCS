@@ -43,7 +43,8 @@ theorem SomeBad.mono {B C : EdgeBad} (h : ∀ E x y, B E x y → C E x y) :
 /-- **The honest bus draw is bound to the honest trace**: its `[c, β]` are the first two challenges of an edge's
 output whose input is the block of a `120`-byte message the older edges bind at the deployment to a trace with the
 honest trace's degenerate `β`s, unless the edges hold a collision. -/
-def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace) (Col : Deployment → EdgeBad) :
+def BusBound (bind : Deployment → PermutationEdges KeccakState → Spec.Bytes → Option Trace)
+    (Col : Deployment → EdgeBad) :
     Prop :=
   ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ (adversary : CompletenessAdversary) (Q : Nat),
     Within adversary Q → Q < 2 ^ 200 → ∀ r ∈ support (simI deployment adversary),

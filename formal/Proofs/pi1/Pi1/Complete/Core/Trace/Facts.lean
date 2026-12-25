@@ -104,7 +104,8 @@ theorem cell_traceOfState {t c i : ℕ} (ht : t < nTables) (hcw : c < (tables.ge
 variable (sf : TraceState) in
 /-- The trace's memory limbs are the witness memory's. -/
 theorem memoryCell_traceOfState {k : ℕ} (hk : k < 3) (i : ℕ) :
-    (traceOfState shape program publicInput witness sf).memoryCell k i = (limbs (witness.memory.getD i 0)).getD k 0 := by
+    (traceOfState shape program publicInput witness sf).memoryCell k i =
+        (limbs (witness.memory.getD i 0)).getD k 0 := by
   unfold Trace.memoryCell
   rw [memory_getD sf hk, Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getD_eq_getD_getElem?]
   cases witness.memory[i]? with

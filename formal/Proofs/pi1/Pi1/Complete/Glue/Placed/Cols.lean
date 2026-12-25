@@ -13,8 +13,8 @@ public import Pi1.Ids.Bus.Cvec
 /-!
 # The stacks' column lists
 
-Each commitment's column list (`Pi1.Ids.columnsOf`) names each column once (`nodup_columnsOf`): `C1`'s keys do not depend
-on the shape (`c1Columns_fst`, by the kernel at one shape), `C2`'s by `c2Columns_nodup` with the leaf blocks
+Each commitment's column list (`Pi1.Ids.columnsOf`) names each column once (`nodup_columnsOf`): `C1`'s keys do not
+depend on the shape (`c1Columns_fst`, by the kernel at one shape), `C2`'s by `c2Columns_nodup` with the leaf blocks
 distinct, the setup's two. A column listed once with its variables (**`ColIn`**) has aligned blocks in its layout
 (`colBlocks_of_colIn`, by `colBlocks_new`), and its layout's variables for it are at most its own
 (`lv_le_colV`). Where the relations' columns sit: `colIn_table`, `colIn_inverse`, `colIn_memory`, …

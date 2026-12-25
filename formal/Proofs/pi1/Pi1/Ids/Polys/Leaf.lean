@@ -209,7 +209,8 @@ theorem fpProd_rowTuples (j : Fin 6) (side : Side) (R : ℕ → K) (ch : List E)
     Heap.fpProd (Heap.fp (fun i ↦ (expandCh ch).getD i.val 0) ((expandCh ch).getD 4 0)) (rowTuplesK j side R) =
       ((KeccakVmProofs.Tables.sideForms j side).map fun tup ↦ ch.getD 1 0 + ∑ s : Fin 16,
         (weightsOf (ch.getD 0 0)).getD s.val 0 *
-          (tup.getD s.val default).evaluate (KeccakVmProofs.Tables.rowE (KeccakVmProofs.Tables.specTable j).width R)).prod := by
+          (tup.getD s.val default).evaluate (KeccakVmProofs.Tables.rowE
+              (KeccakVmProofs.Tables.specTable j).width R)).prod := by
   have hf := KeccakVmProofs.Tables.flushes_eq j side R
   have e1 : (rowTuplesK j side R).map (fun t ↦ t.map ofK) =
       (KeccakVmProofs.Tables.sideForms j side).map fun tup ↦ Vector.ofFn fun s : Fin 16 ↦
@@ -258,7 +259,8 @@ theorem pullP_eval (j : Fin 6) (R : ℕ → K) (cols : ℕ → Polynomial E) (θ
   rw [fpProd_rowTuples, sideForms_pull]
   unfold pullP
   rw [eval_list_prod, List.map_map]
-  have hz := map_zip_fst' _ _ (le_of_eq hlen) (fun tup ↦ (C (ch.getD 1 0) + tupleP tup (weightsOf (ch.getD 0 0)) cols).eval θ)
+  have hz :=
+      map_zip_fst' _ _ (le_of_eq hlen) (fun tup ↦ (C (ch.getD 1 0) + tupleP tup (weightsOf (ch.getD 0 0)) cols).eval θ)
   rw [show (Polynomial.eval θ ∘ fun fl : List Form × List Form ↦ C (ch.getD 1 0) +
     tupleP fl.1 (weightsOf (ch.getD 0 0)) cols) = fun p ↦ (C (ch.getD 1 0) +
       tupleP p.1 (weightsOf (ch.getD 0 0)) cols).eval θ from rfl]

@@ -46,7 +46,6 @@ Spec/Pi2/Data/S32Graph.lean	long lines	generated: S32's graph
 Spec/Pi2/Data/Setup.lean	long lines	generated: the setups' data
 #
 # Lines over 120 columns, pending: files not yet wrapped (each a debt, like the options above).
-Proofs/pi1/	long lines	pending: π1's proofs are not wrapped yet
 Security/Recursion.lean	long lines	pending: not wrapped yet (the end statements)
 Spec/Evm/Graph.lean	long lines	pending: the Spec's transcriptions are not wrapped yet
 Spec/Frame/Frame.lean	long lines	pending: the Spec's transcriptions are not wrapped yet

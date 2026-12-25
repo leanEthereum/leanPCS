@@ -41,7 +41,8 @@ theorem backPre_run (trace : Trace) (c1w fw : Array K) (c2 : C2Data) (alphas : L
       ((p.1, q.1), q.2) := by
   unfold backPre
   simp only [StateT.run_bind, sendRoot_run, send_run, sampleWideW_run, pure_bind]
-  have hs : ∀ (xs : List E) (d : KeccakChannel), (sendAll xs : WriterM Id Unit).run d = ((), d.write (scalarsBytes xs)) :=
+  have hs : ∀ (xs : List E) (d : KeccakChannel), (sendAll xs : WriterM Id Unit).run d =
+      ((), d.write (scalarsBytes xs)) :=
     fun xs d ↦ sendAll_run xs d
   simp only [hs, StateT.run_pure]
   rfl

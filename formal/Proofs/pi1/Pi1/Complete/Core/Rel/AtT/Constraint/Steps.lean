@@ -88,8 +88,9 @@ theorem slotsStep_value (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : 
 
 /-! ## A table -/
 
-/-- **What a table's step reads**, over its lift, from the power `p`: `JUMP`'s `p (b + v_cond w(t)) + p γ v_cond (b + 1)`,
-the counters' `p' (Π c · z(t) + 1)` (`z` the inverse column), then `SHA3`'s lanes. -/
+/-- **What a table's step reads**, over its lift, from the power `p`: `JUMP`'s
+`p (b + v_cond w(t)) + p γ v_cond (b + 1)`, the counters' `p' (Π c · z(t) + 1)` (`z` the inverse column), then `SHA3`'s
+lanes. -/
 def tableNum (st : Stacks) (shape : Shape) (gamma t : E) (w : List E) (x : KeccakVm.Table × TablePart E) (p : E) :
     E :=
   let table := x.1

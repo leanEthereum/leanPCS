@@ -81,7 +81,8 @@ theorem prod_vars (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t :
 
 /-- **The batch's start**: `Σ_u g(u) + target` is the `λ`-combination of the commitments' `ρ`-combinations of their
 relations' differences. -/
-theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layoutOf D.shape c)) (s : St4) (c1 : Stk) (ch : List E) (fd : Done)
+theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layoutOf D.shape c)) (s : St4) (c1 : Stk)
+    (ch : List E) (fd : Done)
     (c2 : Stk) (t : E) (vals : List E) (ρ l : E) :
     (prod D s c1 ch fd c2 t vals ρ l).T [] + target D s c1 ch fd c2 t vals ρ l =
       powComb ((diffs D s c1 ch fd c2 t vals).map fun d ↦ powComb d ρ) l := by
@@ -133,7 +134,8 @@ noncomputable def ids4 {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protoco
   prod := prod D
   prod_vars s c1 ch fd c2 t vals ρ l := by rw [prod_vars]; exact br.vars
   target := target D
-  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.batchSmall (limbsSmall_of D.shape br.batchSmall) s c1 ch fd c2 t vals ρ l
+  batch_start s c1 ch fd c2 t vals ρ l _ :=
+      batch_start D br.batchSmall (limbsSmall_of D.shape br.batchSmall) s c1 ch fd c2 t vals ρ l
 
 end Pi1.Ids
 

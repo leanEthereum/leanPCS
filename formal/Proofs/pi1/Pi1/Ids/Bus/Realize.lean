@@ -32,7 +32,9 @@ theorem memPull_row (hs : D.shape ∈ Security.Pi1.shapes) :
   simp only [hx0, ↓reduceDIte]
   apply Vector.ext
   intro k hk
-  interval_cases k <;> simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c, logMem_eq D s hs,
+  interval_cases k <;>
+      simp [bndAt, KeccakVm.KeccakIsa.coords, M3Instance.coordCell, memTupleK, sepMemK, column_memCol D hp s c,
+      logMem_eq D s hs,
     Lv42.Protocol.idxColumn, LeanVM.Protocol.powersTable, channelSep_mem_pull, channelSep_mem] <;> rfl
 
 include hp in
