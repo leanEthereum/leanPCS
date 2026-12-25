@@ -67,9 +67,9 @@ theorem searchM_id (bits : ℕ) (sp : Sponge) :
   | count + 1, n => by
     rw [List.range'_succ, List.find?_cons]
     show (if nonceOk F bits sp (nonceOf n) then _ else _) = _
-    split <;> rename_i hp
-    · simp only [hp, Option.map_some]; rfl
-    · simp only [hp]; exact searchM_id bits sp count (n + 1)
+    split
+    next hp => simp only [hp, Option.map_some]; rfl
+    next hp => simp only [hp]; exact searchM_id bits sp count (n + 1)
 
 theorem findNonceBelow_id (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
     findNonceBelow (m := Id) F bits sp fuel = findNonce F bits sp fuel := by
