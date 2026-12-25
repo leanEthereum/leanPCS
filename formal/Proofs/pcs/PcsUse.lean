@@ -23,6 +23,7 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import PcsUse.Chain
+public import PcsUse.ShakeChain
 public import PcsUse.Honest
 public import PcsUse.Opening
 
@@ -64,6 +65,8 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
 * `PcsUse.Zk.Layouts`: what the membership proof's `W` and `T` layouts must satisfy to be masked layouts
   (`ZkLayout`) of leanPCS's zero-knowledge chain (`LeanPcs.Zk.Masked`), which membership's zero knowledge composes;
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
+* `PcsUse.ShakeChain`: the SHAKE256-320 chains (40-byte states): runs, counting answers by their challenges and
+  states (generic in the draw), the bad states (`2|H| + 1` digests), births in order;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
   permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`);
 * `PcsUse.Opening`: **a staged game's honest opening is refused with probability at most `completenessBound`**
