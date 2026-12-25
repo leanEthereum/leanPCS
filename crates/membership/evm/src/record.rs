@@ -18,7 +18,7 @@ pub const MAX_ABSORBED: usize = 9;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Node {
     Const([u64; 3]),
-    /// A `K`-word of the statement: of `y` (0 .. 4) or of `root` (4 .. 8), eight bytes big-endian each.
+    /// A `K`-word of the statement, the message's (0 .. 5), eight bytes big-endian each.
     Statement(u8),
     /// A scalar of a commitment: two a commitment, in the order they are sent.
     Root(u8),

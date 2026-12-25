@@ -17,12 +17,13 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
-  membership proof as the PIOP contract of a proof frame (the tree and the tag `y` by `h40` with their own tags: a
-  forged path is a 320-bit collision). Three claims on two commitments and the circuit's; zero
-  knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the lanes the constructions use) and random
-  padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5f`, a
-  SHAKE256-320 chain (40-byte state; the contract on EIP-8563's `KECCAKF1600`).
+- **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320
+  Merkle membership proof as the PIOP contract of a proof frame (the tree, the tag `y` and the message
+  `h40("membership-msg", y ‖ root)` by `h40` with their own tags: a forged path is a 320-bit collision). Three claims
+  on two commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to
+  the lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one
+  claim on a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's
+  `KECCAKF1600`).
 - **The recursion benchmarks, leanVM proofs by recursion, π2v11** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
@@ -68,7 +69,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   leanPCS's as is; what is committed hides the witness
   ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a` masked layout (`2^26` words, Theorem 1) and `T` in
   the kernel layout with partner lanes (`2^28`, Theorem 5), both pruned to the lanes the constructions use (`W` 42 of
-  64, `T` 35; Lemmas 3' and 6'), and 295,127 random padding rows that make the revealed `X, C, V + Y` uniform. Each
+  64, `T` 35; Lemmas 3' and 6'), and 181,823 random padding rows that make the revealed `X, C, V + Y` uniform. Each
   masked commitment is opened once (Security notes).
 
 ## Where things are
@@ -77,19 +78,20 @@ Every commitment is a PCS claim's (`crates/pcs_claim`): a root and an out-of-dom
 opening a claim. Every PIOP's Fiat–Shamir is a SHAKE256 chain with a 40-byte state.
 
 **Zero-knowledge Merkle membership** (SHAKE256-320, depth 32), reduced to three PCS claims by seven field elements, as
-in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (3,899,177 of `2^22` rows, the public values
-packed into eight pinned `K`-words), relabelled on the half domain.
+in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (4,012,481 of `2^22` rows, the public values
+packed into five pinned `K`-words, the message's), relabelled on the half domain.
 
-- `crates/membership/quotient`: the statement (`statement`: `y` the first 24 bytes of `h40("membership-y", x)`, the
-  leaf `h40("membership-leaf", x)`, a node `h40("membership-node", left ‖ right)`, 40 bytes), the circuit
+- `crates/membership/quotient`: the statement (`statement`: `y = h40("membership-y", x)`, the leaf
+  `h40("membership-leaf", x)`, a node `h40("membership-node", left ‖ right)`, the frame's message
+  `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit
   (`circuit::membership`) and v5f in the module `v5z` (`half::cell_at`'s
   placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier (`v5z::verifier::reduce`), its label
   the frame's resolved claim (`Statement::resolved_claim`); the openings (`opening`); the prover's transforms (`ntt`:
   AVX-512, AVX2 or NEON) and kernels (`poly`).
 - `crates/membership/evm`: the verifier compiled to the PIOP contract (ABI in `src/v5z.rs`). Its input is
-  `claim ‖ transcript` (346 B); it returns `pcs_statement` of `W`'s, the index's and `T`'s claims. The circuit's
+  `claim ‖ transcript` (322 B); it returns `pcs_statement` of `W`'s, the index's and `T`'s claims. The circuit's
   commitment is a constant of its code (no storage, no owner: one contract a circuit). It reverts on input of another
-  length, on value, on claim lengths other than `32, 64`, on a nonempty `piop_key` and on degenerate proofs.
+  length, on value, on claim lengths other than `32, 40`, on a nonempty `piop_key` and on degenerate proofs.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (leanVM
 `9d50c92a3`: `42422001` with a `SHA3` table, one Keccak-f step a row). Its PIOPs and transcripts are at about 155 bits;
@@ -152,13 +154,13 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
 | | Membership (v5f) | Recursion, Slow-Prover/Low-Gas (π2v11, D8t) | Recursion, Fast-Prover/High-Gas (π2v11, S32) |
 |---|---|---|---|
-| Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64: 24 + 40), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
-| PIOP execution (pure context) | 14,656 (the transcript's 9 and the statement's 20 `KECCAKF1600`) | 21,332 (the transcript 1,033, the claims and statement 5,243) | 39,178 (the transcript 1,548, the claims and statement 4,974) |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 17,256 | 23,932 | 41,778 |
-| Gas, standard / floor, **paid** | 28,288 / **29,704** = 64 · 386 + 5,000 (floor) | 37,908 / **41,480** = 64 · 570 + 5,000 (floor) | **59,978** (standard) / 58,376 |
+| Proof frame | **362 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
+| PIOP execution (pure context) | 14,160 (the transcript's 9 and the statement's 20 `KECCAKF1600`) | 21,332 (the transcript 1,033, the claims and statement 5,243) | 39,178 (the transcript 1,548, the claims and statement 4,974) |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 16,760 | 23,932 | 41,778 |
+| Gas, standard / floor, **paid** | 27,408 / **28,168** = 64 · 362 + 5,000 (floor) | 37,908 / **41,480** = 64 · 570 + 5,000 (floor) | **59,978** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 6,887 B | 10,183 B | 18,931 B |
-| Circuit (used of all) | 3,899,177 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
+| Contract code (EIP-170: 24,576 B) | 6,650 B | 10,183 B | 18,931 B |
+| Circuit (used of all) | 4,012,481 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.974 s** (the index's 0.29 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.39 GiB** | **3.44 GB** | **1.87 GB** |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
@@ -273,8 +275,10 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   masks of `T`'s empty groups. Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label
   and the cells' digest (`prover::Randomness::derive`): zero knowledge is computational.
 - **Using a proof frame**: a consumer tests `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim. The
-  frame binds no transaction: membership's `msg` is only `y ‖ root` and π2's is π1's public input, so what a consumer
-  authorizes must be in them ([`docs/frame.md`](docs/frame.md); the EIP draft's Security Considerations).
+  frame binds no transaction: membership's `msg` is only `h40("membership-msg", y ‖ root)` and π2's is π1's public
+  input, so what a consumer authorizes must be in them ([`docs/frame.md`](docs/frame.md); the EIP draft's Security
+  Considerations). A membership consumer stores and compares the 40-byte root whole (a `bytes32` key of it brings the
+  tree back to `2^128`).
 
 ## Remaining
 

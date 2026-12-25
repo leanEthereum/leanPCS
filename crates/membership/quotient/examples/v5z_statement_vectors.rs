@@ -5,7 +5,7 @@
 //!
 //! `cargo run --release -p quotient --example v5z_statement_vectors -- OUT [--index] [--full]`
 //!
-//! - `R log_rows index_root index_ood y root LEN s_1 .. s_LEN VERDICT`: the reduction alone
+//! - `R log_rows index_root index_ood msg LEN s_1 .. s_LEN VERDICT`: the reduction alone
 //!   ([`v5z::verifier::verify`]) on a raw stream, `VERDICT` = `REJECT` or `ACCEPT wroot wood troot tood CLAIM CLAIM
 //!   CLAIM` (the witness, wiring and copy claims, `CLAIM` = `npoints p_1 .. value`). Random 12-scalar streams (and a
 //!   few of other lengths, or with a root's first scalar whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes
@@ -23,18 +23,18 @@
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
 //!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
-//!   `REJECT` or `ACCEPT statement`: the input of 346 bytes, the claim's lengths `32, 64`, the statement and proof
+//!   `REJECT` or `ACCEPT statement`: the input of 322 bytes, the claim's lengths `32, 40`, the statement and proof
 //!   it holds ([`frame_verdict`]: the `piop_key` empty), [`verify`], then `pcs_statement` of the three claims. The
 //!   random streams' inputs (a random PIOP address), with a header, a key, a length broken; the honest proofs'.
 //!
-//! Circuits: `small14` (320 inputs, some rows of XORs and χ gates, `root = x`, `y` its first 24 bytes, `2^14` rows),
-//! `toy` (one node, `root = h40("membership-node", x ‖ x)`, `y` `x`'s first 24 bytes, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
+//! Circuits: `small14` (320 inputs, some rows of XORs and χ gates, `msg = x`, `2^14` rows), `toy` (one node,
+//! `msg = h40("membership-node", x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
 //! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
 //! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back).
 //!
-//! Tokens are separated by spaces: a hash is its bytes in hex (80 hex digits, a leanPCS root's too), an element of `E`
+//! Tokens are separated by spaces: a hash (the message, a leanPCS root) is its 40 bytes in hex, an element of `E`
 //! its three limbs `c0:c1:c2` in hex, a word of `K` 16 hex digits.
 
 use std::fmt::Write as _;
@@ -44,7 +44,7 @@ use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment};
-use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, Y_BYTES, key_of, pair};
+use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, key_of, pair};
 use quotient::transcript::{Proof, halves_root, root_halves};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -79,11 +79,10 @@ fn claim_tokens(out: &mut String, claim: &Claim) {
 fn head(out: &mut String, tag: &str, log_rows: usize, index: &Commitment, statement: &Statement, stream: &[F192]) {
     write!(
         out,
-        "{tag} {log_rows} {} {} {} {} {}",
+        "{tag} {log_rows} {} {} {} {}",
         hex_hash(&index.root),
         hex_e(index.ood),
-        hex_hash(&statement.y),
-        hex_hash(&statement.root),
+        hex_hash(&statement.msg),
         stream.len()
     )
     .unwrap();
@@ -135,11 +134,11 @@ fn frame_input(statement: &Statement, stream: &[F192]) -> Option<Vec<u8>> {
 /// The PIOP contract's function (`evm::v5z`'s `parse`, the entry's checks, [`verify`], `pcs_statement`): the
 /// statement it returns, or `None` where it reverts.
 fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u8; 40]> {
-    if input.len() != 346 || input[..2] != [32, 64] {
+    if input.len() != 322 || input[..2] != [32, 40] {
         return None;
     }
-    let scalar = |i: usize| element_of(input[178 + 24 * i..][..24].try_into().unwrap());
-    let root = |k: usize| root_halves(input[98 + 40 * k..][..40].try_into().unwrap());
+    let scalar = |i: usize| element_of(input[154 + 24 * i..][..24].try_into().unwrap());
+    let root = |k: usize| root_halves(input[74 + 40 * k..][..40].try_into().unwrap());
     let mut stream = Vec::new();
     for k in 0..2 {
         stream.extend(root(k));
@@ -148,8 +147,7 @@ fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u
     stream.extend((2..7).map(scalar));
     let statement = Statement {
         piop: input[2..34].try_into().unwrap(),
-        y: input[34..58].try_into().unwrap(),
-        root: input[58..98].try_into().unwrap(),
+        msg: input[34..74].try_into().unwrap(),
     };
     let (commitments, claims) = verify(index, &statement, &Proof { stream }, log_rows).ok()?;
     Some(pcs_claim::lean_pcs::pcs_statement(
@@ -244,7 +242,7 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     add("root's first scalar past 128 bits", &|w| {
         w.stream[stream::TABLE_ROOT].c2 = 1
     });
-    add("statement", &|w| w.statement.root[3] ^= 0x10);
+    add("statement", &|w| w.statement.msg[3] ^= 0x10);
     add("index root", &|w| w.index.root[39] ^= 1);
     add("index ood", &|w| w.index.ood += F192::ONE);
     add("opening's first byte", &|w| w.openings[0][0] ^= 1 << 7);
@@ -262,7 +260,7 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
 }
 
 /// A small circuit with the membership statement's shape: 320 input bits `x`, some rows of XORs and χ gates, and the
-/// inputs as the public values, `root = x`, `y` its first 24 bytes; `2^14` rows (v5z's fewest).
+/// inputs as the public value, `msg = x`; `2^14` rows (v5z's fewest).
 fn small14() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
@@ -275,16 +273,16 @@ fn small14() -> Circuit {
         };
     }
     let _ = b.not(acc);
-    b.finish(14, &public_words(&x[..8 * Y_BYTES], &x))
+    b.finish(14, &public_words(&x))
 }
 
-/// A circuit of one node of the tree, `root = pair(x, x) = h40("membership-node", x ‖ x)`, `y` the first 24 bytes of
-/// `x` (40 bytes; as `v5z/tests.rs`'s `toy`).
+/// A circuit of one node of the tree, `msg = pair(x, x) = h40("membership-node", x ‖ x)`, `x` 40 bytes (as
+/// `v5z/tests.rs`'s `toy`).
 fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
     let digest = b.h40(NODE_TAG, &[&x[..], &x[..]].concat());
-    b.finish(17, &public_words(&x[..8 * Y_BYTES], &digest))
+    b.finish(17, &public_words(&digest))
 }
 
 fn bits(x: &[u8]) -> Vec<bool> {
@@ -478,8 +476,7 @@ fn main() {
                 ood: random_e(&mut rng),
             };
             let statement = Statement {
-                y: random_hash(&mut rng),
-                root: random_hash(&mut rng),
+                msg: random_hash(&mut rng),
                 piop: [0; 32],
             };
             let mut stream: Vec<F192> = (0..stream::LEN).map(|_| random_e(&mut rng)).collect();
@@ -511,14 +508,7 @@ fn main() {
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
-            (
-                Statement {
-                    y: x[..Y_BYTES].try_into().unwrap(),
-                    root: x,
-                    piop: [0; 32],
-                },
-                bits(&x),
-            )
+            (Statement { msg: x, piop: [0; 32] }, bits(&x))
         })
         .collect();
     proofs(&mut lines, &mut rng, "small14", &small, &cases, true);
@@ -531,8 +521,7 @@ fn main() {
     peel_lines(&mut lines, "toy", &toy.circuit);
     let x = random_hash(&mut rng);
     let statement = Statement {
-        y: x[..Y_BYTES].try_into().unwrap(),
-        root: pair(&x, &x),
+        msg: pair(&x, &x),
         piop: [0; 32],
     };
     proofs(&mut lines, &mut rng, "toy", &toy, &[(statement, bits(&x))], false);

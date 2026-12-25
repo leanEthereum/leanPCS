@@ -31,16 +31,16 @@ const TRANSCRIPT_MEMORY: usize = 0x380;
 /// The longest transcript name the seed lays out: the low bytes of the word at 0.
 const MAX_NAME: usize = 32;
 
-/// The input's first bytes, the proof frame's resolved claim `k || m || piop || y || root`
+/// The input's first bytes, the proof frame's resolved claim `k || m || piop || msg`
 /// (`quotient::statement::Statement::resolved_claim`): `k = 32` (the key the contract's address then 12 zero bytes,
-/// an empty `piop_key`), `m = 64`.
+/// an empty `piop_key`), `m = 40`.
 pub const CLAIM_BYTES: usize = quotient::statement::RESOLVED_CLAIM_BYTES;
 /// Where the input holds the key's `piop_key` (after the 20-byte address), and its bytes: zero, an empty key.
 pub const PIOP_KEY_AT: usize = 2 + 20;
 pub const PIOP_KEY_BYTES: usize = quotient::statement::KEY_BYTES - 20;
 /// The claim's two length bytes, as one big-endian number.
 pub const CLAIM_HEADER: usize = (quotient::statement::KEY_BYTES << 8) | quotient::statement::MSG_BYTES;
-/// Where the input holds the statement's two words (the claim's `msg`).
+/// Where the input holds the statement's five words (the claim's `msg`).
 pub const STATEMENT: usize = quotient::statement::MSG_AT;
 /// Where the input holds the two commitments' 40-byte roots, the transcript's first bytes; the proof's other scalars
 /// follow them.
@@ -155,7 +155,7 @@ impl Dag for Nodes<'_> {
                 )
             }
             // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, two constants of
-            // the code), then the resolved claim copied from the input, `L + 64 + 98` bytes from `32 − L` for a name
+            // the code), then the resolved claim copied from the input, `L + 64 + 74` bytes from `32 − L` for a name
             // of `L` bytes. The name is the low `L` bytes of the word at 0; the commitment's words at 32 and 64, the
             // claim at 96. Its SHAKE256 left at `STATE`; the node's word the state's bytes `8 .. 40`.
             Node::Seed => {
@@ -238,9 +238,9 @@ pub struct Contract {
 
 /// The contract, its transcript named `name` (the label's first bytes, 1 to 32 of them), for the circuit committed as
 /// `index` (its two words, constants of the code). Its input is the proof frame's resolved claim ([`CLAIM_BYTES`]:
-/// `32 || 64 || piop || y || root`) then the transcript: the commitments' roots and `inputs` scalars of the proof, of
+/// `32 || 40 || piop || msg`) then the transcript: the commitments' roots and `inputs` scalars of the proof, of
 /// `SCALAR_BYTES` each. It reverts on input of another length, on value, or on a claim whose two length bytes are not
-/// `32, 64`, unless every node of `graph.nonzero` is nonzero (checked after the entry's checks); else it writes
+/// `32, 40`, unless every node of `graph.nonzero` is nonzero (checked after the entry's checks); else it writes
 /// `outputs` to a region of fresh memory, one word each, and ends as `ending` says. It reads no storage and makes no
 /// call: it runs in EIP-8141's pure context.
 pub fn compile(
@@ -287,7 +287,7 @@ pub fn compile(
         MESSAGE + sponge::message_extent(40 + 32 * absorbed.max().unwrap_or(0)) <= TRANSCRIPT_MEMORY,
         "a chain message within the transcript's memory"
     );
-    // Not a call of the verifier: input of another length, value, a claim of other lengths than `32, 64`, or a
+    // Not a call of the verifier: input of another length, value, a claim of other lengths than `32, 40`, or a
     // nonempty `piop_key` (the key's 12 bytes after the address, `22..34`, not all zero).
     let entry = [
         &[CALLDATASIZE][..],

@@ -6,32 +6,38 @@ A prover knows a leaf `x` and a depth-32 SHAKE256-320 Merkle path to a public `r
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (v5c's PIOP,
 deployed as v5f: transcript `membership-v5f`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims.
 The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from
-random padding rows. Figures: `AGENTS.md`, "Numbers" (386 B, 29,704 gas). Code: `crates/membership/quotient` (module
+random padding rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient` (module
 `v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
 
 ## 1. Statement and circuit
 
-- **Statement** (`quotient::statement`): `y` the first 24 bytes of `h40("membership-y", x)`, and a 32-step path from
-  the leaf `h40("membership-leaf", x)` to `root`, each node `h40("membership-node", left ‖ right)`; `h40(tag, m)` the
-  frame's SHAKE256-320 of `tag32 ‖ m` ([`frame.md`](frame.md)), `x` 32 bytes, the siblings and `root` 40: 34 hashes,
-  one Keccak-f each (64- and 112-byte inputs), which a contract maintaining the tree computes with EIP-8563's
-  `KECCAKF1600`. With the depth fixed, a path to a leaf not in the tree gives a SHAKE256-320 collision (`T²/2^320`,
-  about 160 bits; Keccak-256's `2^128` let an attacker who inserts leaves forge one). The tags cost nothing (constants
-  in the circuit, one block still) and keep `y`, leaves and nodes apart, and the tree apart from leanPCS's untagged
-  trees (whose 80-byte parents are a node's `left ‖ right`) and the frame's two tags. `msg = y ‖ root` (64 B, EIP-8141's
-  limit): `y`'s 24 bytes collide at `2^96` only for two leaves of one prover (one tag for both: self-harm), and another
-  leaf's `y` is a second preimage, `2^192`.
+- **Statement** (`quotient::statement`): the tag `y = h40("membership-y", x)`, a 32-step path from the leaf
+  `h40("membership-leaf", x)` to `root`, each node `h40("membership-node", left ‖ right)`, and the frame's message
+  `msg = h40("membership-msg", y ‖ root)`, the one public value; `h40(tag, m)` the frame's SHAKE256-320 of
+  `tag32 ‖ m` ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 35 hashes, one Keccak-f
+  each (64- and 112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. With the depth fixed, a path
+  to a leaf not in the tree, or a second `(y, root)` with one `msg`, gives a SHAKE256-320 collision (`T²/2^320`, about
+  160 bits; Keccak-256's `2^128` let an attacker who inserts leaves forge a path). The tags cost nothing (constants in
+  the circuit, one block still) and keep the four uses apart, and apart from leanPCS's untagged trees (whose 80-byte
+  parents are a node's `left ‖ right`), the frame's two tags and the transcripts' chain steps of the same lengths (a
+  state's first 32 bytes would have to equal a `tag32`). `msg` is 40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a
+  consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
+- **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two leaves with one tag are a 320-bit
+  collision, and hitting one of `N` given tags a second preimage, `2^320/N`); the PIOP is at 157.3 bits and its zero
+  knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's 128-bit target are
+  below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte root whole**:
+  keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to `2^128`.
 - **Rows** (`circuit::membership`): four cells `X, Y, C, V` and one gate **`V = Y + C + X·C`**; on bits
   `Y ⊕ (C ∧ ¬X)`: Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, a NOT with
   `(0, 1, a)`. A free input bit is a row whose three inputs are wired to its own output (`v = v + v + v²`, so
-  `v² = v`); every other row reads constants or earlier rows, so every cell is a bit. 3,899,177 rows of `2^22`.
-- **Public values** as eight pinned `K`-words (`y`'s three, `root`'s five) (`Statement::words`), each packed from its 64 bits by 63 Horner rows
-  `(X, Y, C) = (3, b, acc)`, `V = b + 2·acc`.
-- **Anchors**: the first 11 rows, `(0, 0, c)` for the eight words and the constants `0, 1, 3`; the pin fixes the
+  `v² = v`); every other row reads constants or earlier rows, so every cell is a bit. 4,012,481 rows of `2^22`.
+- **Public values**: `msg` as five pinned `K`-words (`Statement::words`), each packed from its 64 bits by 63 Horner
+  rows `(X, Y, C) = (3, b, acc)`, `V = b + 2·acc`.
+- **Anchors**: the first 8 rows, `(0, 0, c)` for the five words and the constants `0, 1, 3`; the pin fixes the
   anchor's `V` cell (`pinned_cell(k) = 4k + 3`) and its gate gives `C_k = V_k`, `C_k` on the value's cycle.
-- **Padding rows**: the 295,127 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
+- **Padding rows**: the 181,823 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
   `K`, `V = Y + C + X C`, every cell a fixed point of the wiring (`half::padded_sigma`). They make the revealed
   values uniform (§6.5).
 
@@ -73,9 +79,9 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 
 **Transcript** (`quotient::transcript`): a chain of SHAKE256-320 (leanPCS's hash: SHAKE256 read to 40 bytes,
 `chain_hash`, the one chaining function), its state 40 bytes. The seed is `chain_hash` of the label `"membership-v5f" ‖
-index root (40) ‖ index answer (24) ‖ resolved claim (98)`; a challenge is the state's last 24 bytes after `state ←
+index root (40) ‖ index answer (24) ‖ resolved claim (74)`; a challenge is the state's last 24 bytes after `state ←
 chain_hash(state ‖ words)`, `words` the scalars sent since the last challenge, each a 32-byte big-endian word. A state
-reused costs a 320-bit collision. The messages are 176 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
+reused costs a 320-bit collision. The messages are 152 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
 contract computes it with EIP-8563's `KECCAKF1600` (§7). Order: `W` (root, answer) → `α` → `T` (root, answer) → `s` →
 `X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16 bytes as a 128-bit number, then
 24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`,
@@ -153,7 +159,7 @@ have one denominator and `ε_r = ε_s` cancels for every `α` (`Index::new` refu
 
 **On the membership circuit** it holds by structure (a row's output cycle holds its unowned `V` cell; the zero, one
 and three cycles and the anchors' chains seed the constants; padding rows are fixed points, double poles): `half::peel`
-resolves all 4,194,315 terms (rows and pins), `d = 590,265`, `half::seeded` agrees, and `Index::new` asserts it
+resolves all 4,194,312 terms (rows and pins), `d = 363,654`, `half::seeded` agrees, and `Index::new` asserts it
 (`v5z::circuit::pole_condition_holds`).
 
 ## 6. Zero knowledge over plain WHIR
@@ -262,7 +268,7 @@ the view and `B_1`: `2^-640` a call. (`MASK_EMPTY_GROUPS` on restores 8 masked l
 `(X, C, S)` is uniform on `E³` given the statement, by the padding rows, in one stage. A padding row `r` holds
 `ũ[2r] = X_r`, `ṽ[2r] = Y_r`, `ṽ[2r+1] = C_r`, `ũ[2r+1] = V_r = Y_r + C_r(1 + X_r)`; with `a, b = L_{2r}(s),
 L_{2r+1}(s)` (`L_j(s + 1) = L_{j⊕1}(s)`), a `C` word moves `(X, C, S)` by `((1 + X_r) b, a, (1 + X_r) a + b)`, affine
-given the `X` and `Y` words. Over the 295,127 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but
+given the `X` and `Y` words. Over the 181,823 rows' `C` words the map is onto `E³` (rank 9 over `K`) for `s ∉ K`, but
 for `X` words in a set of probability about `|K|^{9 − rows}`: by the two lemmas of the hiding argument (Lemma A: a
 `K`-linear map `e ↦ Σ e_i g(i)/(σ + τ_i)` is onto iff the third divided differences of `τ^k g` span; Lemma B: that
 fails iff a nonzero quadratic relation `Σ ℓ_j(τ_i) g_j(i) = r(τ_i)` holds at every row, which fixes the `X` words).
@@ -297,12 +303,12 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,887 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
+graph to straight-line code (6,650 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
 the message read from memory, the first block copied into a 200-byte state, later blocks XORed in, each permuted,
 the padding a constant; the chain's state, the first 40 bytes, stays there from one step to the next: 9 permutations
-a proof; the statement's `h40`s another 20). **Input** (346 B, no selector): the resolved claim (`32, 64`,
-`piop ‖ bytes(12)`, `y` (24 B), `root` (40 B); 98 B), `W`'s and `T`'s roots (98..178), seven scalars (178..346: `W`'s
-and `T`'s answers, `X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 64`, on a
+a proof; the statement's `h40`s another 20). **Input** (322 B, no selector): the resolved claim (`32, 40`,
+`piop ‖ bytes(12)`, `msg`; 74 B), `W`'s and `T`'s roots (74..154), seven scalars (154..322: `W`'s and `T`'s answers,
+`X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 40`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.
 
 ## 8. Tests

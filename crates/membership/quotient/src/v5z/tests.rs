@@ -16,22 +16,21 @@ use crate::circuit::{Builder, Circuit, PUBLIC_ROWS, Src, anchor_cell, pinned_cel
 use crate::domain::{chain, point};
 use crate::half::cell_at;
 use crate::opening::{self, Commitment};
-use crate::statement::{Statement, Y_BYTES};
+use crate::statement::Statement;
 use crate::transcript::Proof;
 
-/// A small circuit with the membership statement's shape: `root` is the node `h40("membership-node", x ‖ x)` of the
-/// input `x` (40 bytes), `y` its first 24 bytes.
+/// A small circuit with the membership statement's shape: the message is the node `h40("membership-node", x ‖ x)` of
+/// the input `x` (40 bytes).
 fn toy() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
     let digest = b.h40(crate::statement::NODE_TAG, &[&x[..], &x[..]].concat());
-    b.finish(17, &public_words(&x[..8 * Y_BYTES], &digest))
+    b.finish(17, &public_words(&digest))
 }
 
 fn toy_statement(x: &[u8; 40]) -> Statement {
     Statement {
-        y: x[..Y_BYTES].try_into().unwrap(),
-        root: crate::statement::pair(x, x),
+        msg: crate::statement::pair(x, x),
         piop: [0; 32],
     }
 }
@@ -253,7 +252,7 @@ fn proofs_are_pinned() {
         .collect();
     // Pinned at v5f: its label (the name `membership-v5f`, the proof frame's resolved claim) and its SHAKE256-320
     // chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the openings.
-    assert_eq!(hex, "c160c562501f086ee331ac0d476110f2b1da35f9edbb45159f36cfbb0e56e0b1");
+    assert_eq!(hex, "1c75303f8058105d94c492124b38362cbcbb39a00a22f02987b2d33113fc6498");
 }
 
 /// An honest proof on the toy circuit leaves three true claims whose openings verify; the stream holds what
@@ -298,7 +297,7 @@ fn claims_hold_for_a_witness() {
 
     // Another statement.
     let mut other = s.statement;
-    other.root[5] ^= 0x01;
+    other.msg[5] ^= 0x01;
     let wrong = prove_with_seed(&s.circuit, &s.index, &s.commitment, &other, &s.cells, &seed(&mut rng));
     assert!(truth(&s.index, &wrong).contains(&false));
 }
@@ -689,8 +688,7 @@ fn the_sparse_mask_run_is_derived() {
 #[test]
 fn unsupported_sizes_are_rejected() {
     let statement = Statement {
-        y: [1; Y_BYTES],
-        root: [2; 40],
+        msg: [1; 40],
         piop: [3; 32],
     };
     let index = Commitment {
@@ -752,13 +750,13 @@ fn completeness_on_membership() {
     assert_eq!(
         (root.as_str(), [ood.c0, ood.c1, ood.c2]),
         (
-            "1c0801783c34234c0a55e25f2f4b2c03eff2dce5b43a6c82d982f5db9b0407c40d4cbfe16de7a0bf",
-            [0x72c33c82831f997a, 0x86eba8ee791b6e3a, 0xa76ead185bad5562]
+            "91e1f1097f27c381aba456383d094c5330634f7582f2f577d6163c8a53e47ce1e690abf40c96e8e1",
+            [0xa13e08e08905ecaa, 0x03e670f569835b34, 0x868eacf7946a73c7]
         ),
         "the index commitment"
     );
     assert_eq!(
-        digest, "dbdd8cf87bc81c14c356dbe42f142eb5be9a57ca19dae743fdb267f80733416f",
+        digest, "5094625e90ae3a32cee48d1f2786bc32382f9bf344190ba40eade5cdf2811fe9",
         "the proof (the pruned masks, docs/membership.md; v5f's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );

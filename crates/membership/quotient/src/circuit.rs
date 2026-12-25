@@ -14,11 +14,11 @@
 //! The product is of the row's first cell `X` (role 0) and `C` (role 2), the rest is `V + Y`. v5z ([`crate::v5z`])
 //! relabels the circuit on the half domain.
 //!
-//! **The public values** are eight `K`-words ([`crate::statement::Statement::words`]), each packed from its 64
+//! **The public values** are five `K`-words, the frame's message ([`crate::statement::Statement::words`]), each packed from its 64
 //! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
 //! polynomial basis, so the word is the number its bits spell), built after every other row. The first
 //! [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
-//! packed word `k` for `k < 8`, then the constants `0`, `1` and `3`; its output `V = s_k` reads nothing else. The
+//! packed word `k` for `k < 5`, then the constants `0`, `1` and `3`; its output `V = s_k` reads nothing else. The
 //! verifier pins the anchors' `V` cells to those values ([`pinned_cell`], [`crate::v5z::verifier`]); with the
 //! anchor's gate that pins its `C` cell ([`anchor_cell`]), and every cell on its cycle.
 //!
@@ -34,7 +34,7 @@
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};
 
-use crate::statement::{DEPTH, HASH_BYTES, LEAF_TAG, MSG_WORDS, NODE_TAG, Secret, TAG_BYTES, Y_BYTES, Y_TAG, tag32};
+use crate::statement::{DEPTH, HASH_BYTES, LEAF_TAG, MSG_TAG, MSG_WORDS, NODE_TAG, Secret, Y_TAG, tag32};
 
 /// The anchor rows, the first rows of the circuit: one a public word, then one a constant (`0`, `1`, `3`).
 pub const PUBLIC_ROWS: usize = PUBLIC_WORDS + 3;
@@ -268,10 +268,13 @@ impl Builder {
         a
     }
 
-    /// SHAKE256 of a message of at most 135 bytes (one block), read to 40 bytes: its bits in byte order and low bit
-    /// first; the digest likewise (320 bits).
+    /// SHAKE256 of a message of 64 or 112 bytes (one block: the two lengths [`Builder::h40`] hashes, and the only
+    /// ones tested), read to 40 bytes: its bits in byte order and low bit first; the digest likewise (320 bits).
     pub fn shake320(&mut self, message: &[Src]) -> Vec<Src> {
-        assert!(message.len() % 8 == 0 && message.len() < 8 * 136);
+        assert!(
+            message.len() == 8 * 64 || message.len() == 8 * 112,
+            "a 64- or 112-byte message"
+        );
         let mut state: State = [[Src::Zero; 64]; STATE_LANES];
         for (b, &bit) in message.iter().enumerate() {
             state[b / 64][b % 64] = bit;
@@ -426,11 +429,10 @@ fn gate_k(x: F64, y: F64, c: F64) -> F64 {
     y + c + x * c
 }
 
-/// The wires of `y` (192) and of `root` (320; bit `i` bit `i % 8` of byte `i / 8`) to the eight public words the
-/// message `y || root` is read as ([`crate::statement::words`]): a word is eight bytes, big-endian.
-pub fn public_words(y: &[Src], root: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
-    assert_eq!((y.len(), root.len()), (8 * Y_BYTES, 8 * HASH_BYTES));
-    let msg = [y, root].concat();
+/// The 320 wires of the message (bit `i` bit `i % 8` of byte `i / 8`) to the five public words it is read as
+/// ([`crate::statement::words`]): a word is eight bytes, big-endian.
+pub fn public_words(msg: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
+    assert_eq!(msg.len(), 8 * HASH_BYTES);
     std::array::from_fn(|word| {
         (0..WORD_BITS)
             .map(|j| msg[8 * (8 * word + 7 - j / 8) + j % 8])
@@ -451,15 +453,12 @@ fn constant_bytes(bytes: &[u8]) -> Vec<Src> {
         .collect()
 }
 
-const _: () = assert!(TAG_BYTES + 2 * HASH_BYTES < 136, "a node is one Keccak-f");
-
-/// The membership statement: `y`, the first 24 bytes of `h40("membership-y", x)`, and the path from the leaf
-/// `h40("membership-leaf", x)` up to `root`, each node `h40("membership-node", left | right)`.
+/// The membership statement: `y = h40("membership-y", x)`, the path from the leaf `h40("membership-leaf", x)` up to
+/// `root`, each node `h40("membership-node", left | right)`, and the message `h40("membership-msg", y | root)`.
 pub fn membership() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let mut y = b.h40(Y_TAG, &x);
-    y.truncate(8 * Y_BYTES);
+    let y = b.h40(Y_TAG, &x);
     let mut node = b.h40(LEAF_TAG, &x);
     for _ in 0..DEPTH {
         let sibling: Vec<Src> = (0..8 * HASH_BYTES).map(|_| b.input()).collect();
@@ -475,12 +474,17 @@ pub fn membership() -> Circuit {
         }
         node = b.h40(NODE_TAG, &[left, right].concat());
     }
-    b.finish(LOG_ROWS, &public_words(&y, &node))
+    let msg = b.h40(MSG_TAG, &[y, node].concat());
+    b.finish(LOG_ROWS, &public_words(&msg))
 }
 
 /// The free inputs of [`membership`] for a secret.
 pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
-    let bits = |bytes: &[u8]| -> Vec<bool> { (0..8 * bytes.len()).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect() };
+    let bits = |bytes: &[u8]| -> Vec<bool> {
+        (0..8 * bytes.len())
+            .map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1)
+            .collect()
+    };
     let mut inputs = bits(&secret.x);
     for (level, sibling) in secret.siblings.iter().enumerate() {
         inputs.extend(bits(sibling));
@@ -498,7 +502,7 @@ mod tests {
     /// random 32- and 80-byte messages, every tag.
     #[test]
     fn h40_matches() {
-        for (tag, len) in [(Y_TAG, 32), (LEAF_TAG, 32), (NODE_TAG, 80)] {
+        for (tag, len) in [(Y_TAG, 32), (LEAF_TAG, 32), (NODE_TAG, 80), (MSG_TAG, 80)] {
             let mut b = Builder::new();
             let message: Vec<Src> = (0..8 * len).map(|_| b.input()).collect();
             let digest = b.h40(tag, &message);
