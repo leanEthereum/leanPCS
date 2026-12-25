@@ -7,7 +7,7 @@ import Recursion.Complete.Needs.Never
 /-!
 # The chain's degenerate events at the block fold
 
-**`chainBlock`**: the block fold's `ChainFold` (`Needs.ChainProb`), with `rBadB` (`2^159 + (3N + 2) · 2^64`,
+**`chainBlock`**: the block fold's `ChainFold` (`Needs.ChainProb`), with `rBadB` (`2^159 + 6N + 1`,
 `card_rBadB_le`): after π1's proof its degenerate events are hits (`alwaysR_after0_block`, the honest witness's
 polynomial not zero by `WitnessNonzero`), a hit a capacity collision or a fresh answer in `rBadB` (`hitVB_hit`,
 `hit_bad_block`).
