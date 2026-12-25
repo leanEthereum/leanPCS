@@ -63,14 +63,17 @@ We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decodin
 `LEANPCS_VERIFIER` runs the **PIOP contract** named in the frame's key. The contract must return the proof's **statement**, a 40-byte hash of the ordered PCS claims that the block's recursive STARK proves. With `shake256(data, n)` the first `n` output bytes of SHAKE256:
 
 ```python
-def h40(tag, x):
+def tag32(tag):
     assert len(tag) <= 32
-    return shake256(tag.ljust(32, b"\x00") + x, 40)
+    return tag.ljust(32, b"\x00")
+
+def claim_hash(c):
+    return shake256(tag32(b"leanPCS-claim") + c, 40)
 
 def pcs_statement(claims):
     assert 1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT
-    hashes = b"".join(h40(b"leanPCS-claim", c) for c in claims)
-    return h40(b"leanPCS-statement", hashes)
+    hashes = b"".join(claim_hash(c) for c in claims)
+    return shake256(tag32(b"leanPCS-statement") + hashes, 40)
 ```
 
 Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. A statement is **true** if it is the result of `pcs_statement` on a list of well-formed claims that all hold.
@@ -199,7 +202,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-`h40` is one SHAKE256 call, the tree's hash, so its 320-bit output gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input. No `h40` input is 80 bytes, so none is a parent's input, and the tags keep its inputs apart from leaves of the same length. `h40` is not EIP-8141's 40-byte signing hash.
+Claims and statements are hashed with SHAKE256 to 320 bits, the tree's hash, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is 80 bytes, so none is a parent's input, and the tags keep them apart from leaves of the same length.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -226,8 +229,8 @@ left                         b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86
 right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f
 root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
 z_0                          a0466945fbc06cdd46464a539ce2cc13899000ba7624787e
-h40("leanPCS-claim", c_0)    5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
-h40("leanPCS-claim", c_1)    5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
+claim_hash(c_0)              5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
+claim_hash(c_1)              5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
 pcs_statement([c_0, c_1])    b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996
 pcs_statement([c_1, c_0])    766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502
 ```
@@ -237,7 +240,7 @@ The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `
 The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
 ```text
-c                       h40("leanPCS-claim", c)
+c                       claim_hash(c)
 0x0107 || bytes(256)    7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb
 0x0118 || bytes(664)    f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf
 0x0120 || bytes(856)    66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16
@@ -247,7 +250,7 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 ## Reference Implementation
 
-Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with `h40` as above.
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above.
 
 ## Security Considerations
 
