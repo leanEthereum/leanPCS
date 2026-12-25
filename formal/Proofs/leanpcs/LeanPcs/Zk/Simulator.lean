@@ -39,16 +39,6 @@ namespace LeanPcs.Zk
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 
-/-- A coin of the game in the random-oracle run. -/
-theorem simulateQ_coin_run (n : Nat) (σ : RomSim) (cache : RomCache) :
-    ((simulateQ (lazyImpl plainBase) (askL (.coin n))).run σ).run cache =
-      (fun a ↦ ((a, σ), cache)) <$> ($[0..n] : ProbComp _) := by
-  have h : (unifFwdImpl HFS n).run cache =
-      (fun x ↦ (x, cache)) <$> ($[0..n] : ProbComp _) := by
-    rw [unifFwdImpl, QueryImpl.liftTarget_apply_run]
-    rfl
-  simp [askL, lazyImpl, plainBase, toRSpec, Common.advImpl2, h]
-
 end LeanPcs.Zk
 
 end

@@ -379,18 +379,6 @@ theorem goodStop_of_stopView {n logInvRate : Nat} {p : Vector E n} {z : List E}
       exact hi
     · exact absurd hjK (Bool.eq_false_iff.mp (hguard j (by omega) _ hcj))
 
-/-- **A view of the challenges of the ideal opening has a fold challenge in `K`** with
-probability at most `foldError`: it has one exactly when the challenges have one. -/
-theorem idealOpening_view_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
-    (queries : ProbComp (List Nat)) :
-    Pr{let b ← idealOpening
-        (fun _ _ coins ↦ ∃ c, StopView coins c ∧ ∃ x ∈ c.alphas, inK x = true) choose
-        queries}[b] ≤ ENNReal.ofReal foldError := by
-  refine (prEvent_mono (idealDraws choose queries) _ _ fun y h ↦ ?_).trans
-    (idealOpening_foldInK_le choose queries)
-  obtain ⟨c, hv, hc⟩ := h
-  exact hv.exists_inK_iff.mp hc
-
 /-- **No good challenges complete a view of the challenges of the ideal opening** with
 probability at most `goodError`. -/
 theorem idealOpening_not_goodStop_le {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)

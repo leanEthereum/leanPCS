@@ -110,17 +110,6 @@ def M1On (leaves : List Bytes) (log : List LazyEvent) : Prop :=
   ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
     LazyEvent.opened data ∉ before ∧ data ∈ leaves
 
-/-- **`M1` on a log is `M1On` on the log without the planted trees**, for any leaves that hold
-the planted ones. -/
-theorem m1On_of_m1 {log : List LazyEvent} {leaves : List Bytes}
-    (hleaves : ∀ data ∈ M2.planted log, data ∈ leaves) (h : M1 log) :
-    M1On leaves (quietLog log) := by
-  obtain ⟨data, before, after, rfl, hopen, event, hevent, hdata⟩ := h
-  refine ⟨data, quietLog before, quietLog after, ?_, ?_, ?_⟩
-  · simp [quietLog, LazyEvent.isPlanted]
-  · exact fun hmem ↦ hopen (List.mem_of_mem_filter hmem)
-  · exact hleaves data (List.mem_flatMap.2 ⟨event, hevent, hdata⟩)
-
 end LeanPcs.Zk
 
 end

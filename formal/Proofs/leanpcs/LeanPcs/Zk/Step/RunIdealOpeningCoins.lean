@@ -907,19 +907,6 @@ theorem verifyWhir_eq_sample (levels : List Level) (n : Nat) (point : List E) (v
         (fun x ↦ eqEval point x + e * eqEval oodPoint x) 0 levels
         ⟨value + e * oodValue, [], []⟩ := rfl
 
-/-- The state of the opening's run after the batching challenge. -/
-theorem sampledDriver_openDriver (n logInvRate : Nat) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
-    (ε : E) :
-    sampledDriver (openDriver n logInvRate levels commitment p v z seed) ε state =
-      ⟨stopInK 0 Spec.Whir.initialFold
-          (LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
-            (fun x ↦ eqEval (Zk.point p).toList x + ε * eqEval z x) 0 (zkLevels n logInvRate)
-            ⟨v + ε * commitment.oodValue, [], []⟩),
-        ⟨state, [], none⟩,
-        [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
-        [], [], [⟨.sample, ε⟩], false, false, false⟩ := rfl
-
 /-- **An event of the challenges of level `0`, as an event of the challenges and of the positions
 opened in the committed matrix `0`**: the first challenge, the next six and the positions. -/
 def coinsEvent (B : Level0Coins → Prop) (cs : List E) (qs : List Nat) : Prop :=
@@ -948,105 +935,6 @@ theorem stopView_of_some {coins c : Level0Coins} {j : Nat}
     StopView coins c := by
   simp only [StopView, h]
   exact ⟨hε, hα, hq⟩
-
-/-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
-six uniform fold challenges and positions of the law `zkQueries`. -/
-theorem idealDriver_coins_le_proved {choice : ZeroKnowledgeChoice}
-    (hvalid : ZkValid choice.n choice.logInvRate) (levels : Array (Array Digest320))
-    (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
-    (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
-    (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
-    (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      choice.logInvRate (Zk.point p).toList z table = .query .sample rest)
-    (hz : z.length = choice.n + 2) (B : Vector E choice.n → List E → Level0Coins → Prop) :
-    Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-        (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
-          state)}[B p z (coinsOf w.2.heard)] ≤
-      Pr{let b ← idealCoins choice.logInvRate
-          (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
-  obtain ⟨first, tail, hl, hfold, -, -, htail⟩ := ladder_zkValid hvalid
-  obtain ⟨⟨fold, rate, queries⟩, bits⟩ := first
-  obtain rfl : fold = Spec.Whir.initialFold := hfold
-  have hzl : zkLevels choice.n choice.logInvRate =
-      ⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail := by
-    simp only [zkLevels, hl, Option.getD_some]
-  have hheight : zkHeight choice.n choice.logInvRate =
-      levelHeight (choice.n + 2) ⟨Spec.Whir.initialFold, rate, queries⟩ := by
-    simp only [zkHeight, hzl, List.head?_cons, Option.map_some, Option.getD_some]
-  -- the script follows the program until it ends
-  have hwf : WeakFollows
-      (stopScript 1 Spec.Whir.initialFold
-        (proveWhir (⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          table.toArray (Zk.point p).toList z))
-      (stopInK 1 Spec.Whir.initialFold
-        (LeanPcs.verifyWhir (⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          (Zk.point p).toList v z commitment.oodValue))
-      [(levelHeight (choice.n + 2) ⟨Spec.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] :=
-    weakFollows_stopScript _ _ _ _ _
-      (proveWhir_weakFollows (shape := ⟨choice.n + 2, choice.logInvRate⟩) hvalid.1 hl table _ _
-        (by simp) hz v commitment.oodValue)
-  obtain ⟨k0, hk0⟩ : ∃ k0 : E → Script Unit,
-      proveWhir (⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2) table.toArray
-        (Zk.point p).toList z = Script.sample k0 := ⟨_, rfl⟩
-  have hstopS : stopScript 1 Spec.Whir.initialFold (Script.sample k0) =
-      Script.sample fun c ↦ stopScript 0 Spec.Whir.initialFold (k0 c) := rfl
-  rw [hk0, hstopS, verifyWhir_eq_sample] at hwf
-  have hwf' : ∀ c : E, WeakFollows (stopScript 0 Spec.Whir.initialFold (k0 c))
-      (stopInK 0 Spec.Whir.initialFold (LeanPcs.whirLevels (choice.n + 2)
-        (((⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail : List Level).head?.map
-          (·.whir.fold)).getD 0)
-        (fun x ↦ eqEval (Zk.point p).toList x + c * eqEval z x) 0
-        (⟨⟨Spec.Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
-        ⟨v + c * commitment.oodValue, [], []⟩))
-      [(levelHeight (choice.n + 2) ⟨Spec.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] := hwf
-  rw [tableMoves, hzl, hk0, hstopS] at hrest
-  simp only [Script.moves] at hrest
-  injection hrest with _ hrest
-  subst hrest
-  -- the run is within the bound of the levels
-  have key := idealRun_le_walkBound (coinsEvent (B p z)) (endValue (coinsEvent (B p z)))
-    (one_le_endValue _) _ (stopScript 0 Spec.Whir.initialFold (k0 ε)) _ state [] _ [] []
-    [⟨.sample, ε⟩] false (pure none) (hwf' ε) (.inl rfl)
-    (show [(levelHeight (choice.n + 2) ⟨Spec.Whir.initialFold, rate, queries⟩,
-        stackWordFast (choice.n + 2) choice.logInvRate table.toArray)].map (·.1) =
-      [((⟨zkHeight choice.n choice.logInvRate, fun _ ↦ [], levels⟩ : Tree),
-        (⟨choice.n + 2, choice.logInvRate⟩ : Shape).lanes)].map (·.1.height) by
-      simp [hheight])
-  rw [pure_bind] at key
-  rw [sampledDriver_openDriver, hzl]
-  refine (key.trans (walkBound_stop_whirLevels_le _ _ _ _ ⟨Spec.Whir.initialFold, rate, queries⟩ _ _
-    htail _ rfl _ _)).trans ?_
-  -- the positions are those of `zkQueries`, and the challenges read are a view
-  have hzq : zkQueries choice.n choice.logInvRate =
-      (fun r : Option (List Nat) ↦ (r.getD []).map
-          (· % 2 ^ levelHeight (choice.n + 2) ⟨Spec.Whir.initialFold, rate, queries⟩)) <$>
-        sampleRun (sampleQueries (choice.n + 2 - Spec.Whir.initialFold + rate) queries) := by
-    simp only [zkQueries, hzl, List.head?_cons, hheight]
-  rw [idealCoins, hzq]
-  simp only [bind_pure_comp, Functor.map_map]
-  refine prEvent_bind_mono _ _ _ fun a ↦ prEvent_mono _ _ _ fun r ↦ ?_
-  have hc : challengesOf [(⟨.sample, ε⟩ : (q : Move Word) × q.Answer)] = [ε] := rfl
-  intro h
-  split at h
-  · rename_i hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc, coinsEvent_append] at h
-    exact ⟨_, stopView_of_none hfind, h⟩
-  · rename_i j hfind
-    obtain ⟨cs', h⟩ := h
-    rw [hc] at h
-    have hj : j < Spec.Whir.initialFold := by
-      have := (List.findIdx?_eq_some_iff_findIdx_eq.mp hfind).1
-      rwa [List.length_ofFn] at this
-    have h' : B p z ⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Spec.Whir.initialFold, []⟩ := h
-    refine ⟨⟨ε, ((List.ofFn a).take (j + 1) ++ cs').take Spec.Whir.initialFold, []⟩,
-      stopView_of_some (coins := ⟨ε, List.ofFn a, _⟩) hfind rfl ?_ rfl, h'⟩
-    show (((List.ofFn a).take (j + 1) ++ cs').take Spec.Whir.initialFold).take (j + 1) =
-      (List.ofFn a).take (j + 1)
-    rw [List.take_take, Nat.min_eq_left (by omega)]
-    exact List.take_left' (by rw [List.length_take, List.length_ofFn]; omega)
 
 end LeanPcs.Zk
 

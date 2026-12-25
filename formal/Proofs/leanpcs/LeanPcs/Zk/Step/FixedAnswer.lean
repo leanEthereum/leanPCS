@@ -192,32 +192,6 @@ theorem same_iopMoves {n : Nat} {α : Type} {c₁ c₂ : Rpm.Free (Move Word) Mo
 
 /-! ## The bad histories -/
 
-/-- **A bad history of the game**: a mismatch, or an opening that no good challenges complete
-(`good`), the script's moves of the history read up to the first fold challenge of level `0` in
-`K` (`Within`). -/
-def GBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (history : GHistory n) :
-    Prop :=
-  (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-    (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2)) ∨
-  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
-    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-      (v ≠ evalWords data p.toList ∨
-        (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ history ∧
-          (z.2.all fun x ↦ !inK x) = true ∧ z.1 ≠ z') ∨
-        ¬∃ coins, good n logInvRate p z' coins ∧ Within coins (iopPart history))
-
-/-- A bad history stays bad with an answer to `plant` before it. -/
-theorem gBad_cons_plant {n logInvRate : Nat} {data : Vector K (2 ^ n)} {history : GHistory n}
-    (z : List E × List E) (h : GBad logInvRate data history) :
-    GBad logInvRate data (⟨.plant, z⟩ :: history) := by
-  rcases h with ⟨z₀, hz₀, h⟩ | ⟨o, p, v, z', hmem, h⟩
-  · exact .inl ⟨z₀, List.mem_cons_of_mem _ hz₀, h⟩
-  · refine .inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, ?_⟩
-    rcases h with h | ⟨z₀, hz₀, hacc, hne⟩ | h
-    · exact .inl h
-    · exact .inr (.inl ⟨z₀, List.mem_cons_of_mem _ hz₀, hacc, hne⟩)
-    · exact .inr (.inr (by rwa [iopPart_cons_plant]))
-
 /-! ## The correspondence of the secrets -/
 
 /-! ## Fixed-answer equivalence -/

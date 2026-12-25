@@ -147,18 +147,6 @@ noncomputable def hashRun : List Bytes → RomCache → ProbComp (List Common.Di
     let r ← hashRun keys w.2
     pure (w.1 :: r.1, r.2)
 
-/-- Calls of SHAKE256-320 in the game are `hashRun` at their inputs of the hash, the simulator
-untouched. -/
-theorem runS_mapM_hash {ι : Type} (key : ι → Bytes) (s : RomSim) :
-    ∀ (l : List ι) (c : RomCache), runS (l.mapM fun j ↦ lazyOps.hash (key j)) s c =
-      (fun r ↦ ((r.1.map digest320Equiv.symm, s), r.2)) <$>
-        hashRun (l.map fun j ↦ hKey (key j)) c
-  | [], c => by simp [hashRun, runS_pure]
-  | j :: l, c => by
-    rw [List.mapM_cons, runS_bind, runS_hash]
-    simp only [bind_map_left, bind_pure_comp, runS_map, runS_mapM_hash key s l, List.map_cons,
-      hashRun, map_bind, Functor.map_map]
-
 /-- The answers of `hashRun` are as many as the messages, and the cache holds answers at the
 messages and where it held some. -/
 theorem hashRun_support : ∀ (keys : List Bytes) (c : RomCache)
@@ -209,42 +197,6 @@ noncomputable def levelsRun :
     let r ← hashRun ((List.range (2 ^ k)).map (pairKey level)) c
     let t ← levelsRun k (r.1.map digest320Equiv.symm).toArray r.2
     pure (level :: t.1, t.2)
-
-/-- The levels of a tree in the game are `levelsRun`, the simulator untouched. -/
-theorem runS_levelsH (s : RomSim) : ∀ (k : Nat) (level : Array Digest320) (c : RomCache),
-    runS (levelsH lazyOps.hash k level) s c = (fun t ↦ ((t.1, s), t.2)) <$> levelsRun k level c
-  | 0, level, c => by simp [levelsH, levelsRun, runS_pure]
-  | k + 1, level, c => by
-    have e : (Array.range (2 ^ k)).mapM (fun j ↦ hashPairH lazyOps.hash
-        (level.getD (2 * j) default) (level.getD (2 * j + 1) default)) =
-        List.toArray <$> (List.range (2 ^ k)).mapM fun j ↦ lazyOps.hash (pairBytes level j) := by
-      rw [Array.mapM_eq_mapM_toList, Array.toList_range]
-      rfl
-    have ek : (fun j ↦ hKey (pairBytes level j)) = pairKey level := rfl
-    rw [levelsH, e, runS_bind, runS_map, runS_mapM_hash, ek]
-    simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH s k, levelsRun,
-      map_bind, bind_pure_comp]
-
-/-- Coins drawn in a row in the game are drawn as they are, the states untouched. -/
-theorem runS_mapM_liftCoins {α ι : Type} (coins : Rpm.Coins α) (s : RomSim) (c : RomCache) :
-    ∀ l : List ι, runS (l.mapM fun _ ↦ lazyOps.lift (Rpm.liftCoins coins)) s c =
-      (fun as ↦ ((as, s), c)) <$> l.mapM fun _ ↦ coins.toProbComp
-  | [] => by simp [runS_pure]
-  | j :: l => by
-    rw [List.mapM_cons, runS_bind, runS_liftCoins]
-    simp only [bind_map_left, bind_pure_comp, runS_map, runS_mapM_liftCoins coins s c l,
-      List.mapM_cons, map_bind, Functor.map_map]
-
-/-- **The run of a planted tree**: uniform leaf digests, then the levels above them on the cache,
-the simulator untouched. -/
-theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
-    runS (plantLevels lazyOps height) s c =
-      (fun t ↦ ((t.1.toArray, s), t.2)) <$>
-        (((List.range (2 ^ height)).mapM fun _ ↦ uniformDigest.toProbComp) >>= fun leaves ↦
-          levelsRun height leaves.toArray c) := by
-  rw [plantLevels, Array.mapM_eq_mapM_toList, Array.toList_range, runS_bind, runS_map,
-    runS_mapM_liftCoins]
-  simp only [bind_map_left, Functor.map_map, runS_map, runS_levelsH, bind_pure_comp, map_bind]
 
 /-- As many draws as asked. -/
 theorem length_of_mem_support_draws_mapM {α ι : Type} (μ : ProbComp α) :

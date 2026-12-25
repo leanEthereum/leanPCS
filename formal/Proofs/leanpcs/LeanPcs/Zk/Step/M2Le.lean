@@ -18,10 +18,6 @@ trees have the same bytes with probability at most `m2Error`.
 
 namespace LeanPcs.Zk
 
-/-- **`M2` is rare.** -/
-theorem m2_le_proved : M2Le := fun distinguisher ↦
-  prEvent_m2_le (fun _ _ data hv ↦ plantedCollide_le hv data) distinguisher
-
 end LeanPcs.Zk
 
 end

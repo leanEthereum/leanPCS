@@ -461,44 +461,6 @@ open LeanPcs Spec.Field LeanPcs.Protocol
 open OracleComp
 open scoped ENNReal
 
-/-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
-masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
-theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (2 ^ n)), ZkValid n logInvRate →
-      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤ ε)
-    (distinguisher : ZeroKnowledgeDistinguisher) :
-    Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ε := by
-  have hrun : lazyWorldLogged distinguisher = (fun z ↦ (z.1.1, z.2.2)) <$>
-      M2.run (lazyGame false realPick distinguisher) (Common.SimState.init Common.KState320.zero)
-        (∅, []) := by
-    simp only [lazyWorldLogged, M2.run, StateT.run'_eq, StateT.run_map, Functor.map_map]
-  rw [hrun, prEvent_map, M2.lazyGame_eq, M2.run_bind]
-  refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun z₁ hz₁ ↦ ?_
-  obtain ⟨w₁, hw₁, rfl⟩ := M2.quiet_lift distinguisher _ _ z₁ hz₁
-  have h₁ : M2.planted z₁.2.2 = [] := hw₁
-  by_cases hv : ZkValid z₁.1.1.n z₁.1.1.logInvRate
-  · simp only [hv, ↓reduceIte, M2.run_bind]
-    refine (prEvent_bind_le_prEvent_of_support _ _
-      (fun z₂ ↦ PlantedCollide z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
-      fun z₂ hz₂ hnd ↦ ?_).trans ?_
-    · refine prEvent_eq_zero_of_forall_mem_support _ _ fun z₃ hz₃ hM ↦ hM ?_
-      obtain ⟨w₂, hw₂, rfl⟩ := M2.quiet_lift _ _ _ z₂ hz₂
-      obtain ⟨w₃, hw₃, hpre⟩ := M2.plants_afterMasks _ hv _ _ _ z₃ hz₃
-      show (M2.planted z₃.2.2).Nodup
-      rw [hw₃, hw₂, h₁, List.append_nil, List.nil_append]
-      exact (not_not.1 hnd).sublist hpre.sublist
-    · have hm := M2.map_run_liftCoins (draws zkAttempts (uniformTable (z₁.1.1.n + 2))) z₁.1.2 z₁.2
-      have hε := h z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data hv
-      rw [masksLaw, ← hm, prEvent_map] at hε
-      exact hε
-  · simp only [hv, ↓reduceIte, M2.run_pure]
-    refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hM ↦ hM ?_) zero_le
-    rw [support_pure, Set.mem_singleton_iff] at hz
-    subst hz
-    show (M2.planted z₁.2.2).Nodup
-    rw [h₁]
-    exact List.nodup_nil
-
 end LeanPcs.Zk
 
 end

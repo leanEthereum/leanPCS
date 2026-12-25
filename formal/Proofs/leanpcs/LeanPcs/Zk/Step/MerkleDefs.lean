@@ -48,14 +48,6 @@ noncomputable def loggedBase : RomBase (StateT (RomCache × List LazyEvent) Prob
     (s.1.cacheQuery (.inl (hKey data)) digest, s.2 ++ [.opened data])
   note leaves := modify fun s ↦ (s.1, s.2 ++ [.planted leaves])
 
-/-- **The Merkle-lazy world on the honest table with its log**: the bit, and the events in
-order. -/
-noncomputable def lazyWorldLogged (distinguisher : ZeroKnowledgeDistinguisher) :
-    ProbComp (Bool × List LazyEvent) :=
-  (fun r ↦ (r.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick distinguisher)).run'
-      (Common.SimState.init Common.KState320.zero)).run (∅, [])
-
 /-- **Bad event `M1`**: `H` is queried at the input of the hash for the bytes of a leaf of a
 planted tree (`hKey`), planted before or after the query, and not after that leaf was opened. -/
 def M1 (log : List LazyEvent) : Prop :=
@@ -64,21 +56,6 @@ def M1 (log : List LazyEvent) : Prop :=
 
 /-- **Bad event `M2`**: two leaves among those of all the planted trees have the same bytes. -/
 def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
-
-/-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
-def MerkleUntilBad : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2]
-
-/-- **`M2` is rare.** -/
-def M2Le : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ENNReal.ofReal m2Error
 
 end LeanPcs.Zk
 

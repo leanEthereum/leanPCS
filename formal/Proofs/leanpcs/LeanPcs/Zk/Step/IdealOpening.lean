@@ -55,10 +55,6 @@ noncomputable def idealOpening {n : Nat} (B : Vector E n → List E → Level0Co
 
 /-! ## The error terms -/
 
-/-- **A fold challenge of level `0` in `K`**: six uniform challenges, each in `K` with
-probability `2^-128`. -/
-noncomputable def foldError : ℝ := 6 / 2 ^ 128
-
 /-! ## Events after draws -/
 
 /-- A pointwise comparison of events that are computed after a common draw survives the draw. -/
@@ -359,22 +355,6 @@ theorem idealOpening_eq {n : Nat} (B : Vector E n → List E → Level0Coins →
             pure (B (choose (List.ofFn w)).1 (List.ofFn w)
               ⟨(choose (List.ofFn w)).2, List.ofFn a, positions⟩) := by
   simp only [idealOpening, idealDraws, map_bind, map_pure]
-
-/-- **A fold challenge of the ideal opening is in `K`** with probability at most `foldError`. -/
-theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
-    (queries : ProbComp (List Nat)) :
-    Pr{let b ← idealOpening (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) choose
-        queries}[b] ≤ ENNReal.ofReal foldError := by
-  rw [idealOpening_eq]
-  refine prEvent_bind_le _ _ fun w _ ↦ ?_
-  refine (prEvent_bind_mono _ _ (fun a ↦ pure (∃ i, inK (a i) = true)) fun a ↦ ?_).trans ?_
-  · refine prEvent_bind_le _ _ fun positions _ ↦ le_of_eq ?_
-    exact congrArg (fun P : Prop ↦ prEvent (pure P : ProbComp Prop))
-      (propext (by simp [List.mem_ofFn]))
-  · rw [bind_pure_comp]
-    refine (prEvent_uniform_exists_inK_le Spec.Whir.initialFold).trans
-      (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    simp [foldError, Spec.Whir.initialFold]
 
 end LeanPcs.Zk
 

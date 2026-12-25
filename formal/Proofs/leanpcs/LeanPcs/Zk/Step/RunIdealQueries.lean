@@ -77,22 +77,6 @@ theorem sampleQueriesAux_length (depth : Nat) :
       simp only [List.length_append, List.length_map, List.length_range]
       omega
 
-/-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
-layout. -/
-theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : ZkValid n logInvRate) :
-    ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 := by
-  obtain ⟨first, rest, hl, -, -, hq, -⟩ := ladder_zkValid hvalid
-  intro positions hp
-  simp only [zkQueries, zkLevels, hl, Option.getD_some, List.head?_cons, support_map,
-    Set.mem_image] at hp
-  obtain ⟨r, hr, rfl⟩ := hp
-  have : (r.getD []).length ≤ first.whir.queries := by
-    cases r with
-    | none => simp
-    | some l => exact sampleQueriesAux_length _ _ _ l hr
-  simp only [List.length_map]
-  omega
-
 end LeanPcs.Zk
 
 end

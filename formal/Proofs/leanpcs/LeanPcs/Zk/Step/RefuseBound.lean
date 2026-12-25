@@ -33,59 +33,6 @@ open scoped ENNReal
 
 /-! ## Costs -/
 
-/-- Coins cost nothing. -/
-theorem lift_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
-    Common.QueryCostAtMost (lazyOps.lift (Rpm.liftCoins c)) callCost 0 := by
-  induction c with
-  | pure a => trivial
-  | query n k ih =>
-    have e : lazyOps.lift (Rpm.liftCoins (Rpm.Free.query n k)) =
-        liftM (LSpec.query (.inl (.inl n))) >>= fun i ↦ lazyOps.lift (Rpm.liftCoins (k i)) := by
-      simp only [lazyOps, Rpm.liftCoins, Rpm.Free.interp_query, Rpm.Free.bind_def,
-        Rpm.Free.interp_bind, Rpm.Free.interp_ask, askL]
-      rfl
-    rw [e, Common.isWeightBound_query_bind_iff]
-    exact ⟨Nat.zero_le _, fun i ↦ ih i⟩
-
-/-- **A phase of the distinguisher, then a continuation**: the phase's budget `B` and what it
-leaves for the continuation, with `E` more. -/
-theorem lift_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
-    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp LSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) callCost (r + E)) :
-    Common.QueryCostAtMost (lazyOps.lift c >>= f) callCost (B + E) := by
-  induction c generalizing B with
-  | pure a => simpa [lazyOps] using hf a B hc
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : lazyOps.lift (Rpm.Free.query q k) >>= f =
-        askL q >>= fun r ↦ lazyOps.lift (k r) >>= f := by
-      simp only [lazyOps, Rpm.Free.interp_query, bind_assoc]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askL]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [callCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- The costs of the game's oracles in entries of the states: a call of the tree hash and a call
-of `π` cost one. -/
-theorem hashCost_callCost : HashCost callCost lazyOps.hash lazyOps.perm where
-  hash data := (Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inl data)))).mono
-    (by simp [callCost, blocks])
-  perm x := Common.isWeightBound_query (spec := LSpec) callCost (.inl (.inr (.inr (.forward x))))
-
-/-- A planted tree of `2^height` leaves costs at most `2^height` entries. -/
-theorem plantLevels_callCost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels lazyOps height) callCost (2 ^ height) := by
-  unfold plantLevels
-  refine cost_bind (a := 2 ^ height * 0) (b := 2 ^ height) ?_
-    (fun leaves ↦ cost_bind (Calls.levelsH_cost hashCost_callCost _ _)
-      (fun _ ↦ cost_pure _ 0) le_rfl) (by omega)
-  have h := Calls.arrayMapM_cost (w := callCost) (fun _ ↦ lazyOps.lift
-    (Rpm.liftCoins uniformDigest)) 0 (Array.range (2 ^ height)) fun _ _ ↦ lift_liftCoins_cost _
-  rw [Array.size_range] at h
-  exact h
-
 /-! ## The states a computation reaches -/
 
 /-- **A state of the oracles reached by a computation of cost at most `N`** from the first
@@ -161,68 +108,6 @@ theorem prEvent_not_ready_le (shape : Shape) (hn : shape.n ≤ 256) (s : RomSim)
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx
     by_contra hf
     exact hc ⟨b, hb, hf⟩
-
-/-- **One attempt is refused rarely, from states of bounded size.** From states of the oracles of
-size at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
-one masks) is refused with probability at most `attemptBound`. -/
-theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
-      attemptBound n (n - 4 + logInvRate) N := by
-  obtain ⟨hs, L, hLN, hL⟩ := h
-  obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv
-  have hmin : ¬ n + 2 < LeanPcs.Zk.minVariables := not_lt.2 hv.2
-  have hh := levelHeight_first hv hl
-  obtain ⟨⟨-, h2, -, -⟩, h5⟩ := hv
-  dsimp only at h2
-  unfold LeanPcs.maxVariables at h2
-  unfold Zk.minVariables at h5
-  obtain ⟨k, hk⟩ : ∃ k, n - 4 + logInvRate = k + 1 := ⟨n - 5 + logInvRate, by omega⟩
-  rw [hk]
-  rw [hk] at hh
-  simp only [lazyCommit, hmin, hl, ite_false, hh, oodPointWith_eq]
-  rw [runS_bind, runS_note, pure_bind, runS_bind, runS_plantLevels, bind_map_left]
-  dsimp only
-  refine (prEvent_bind_le_prEvent_add _ _
-    (fun t : List (Array Digest320) × RomCache ↦ ¬ Ready s t.2
-      ((List.range (n + 2)).map fun b ↦
-        oodState ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1) b)) _
-    (ε := ((n + 2 : ℕ) : ℝ≥0∞) * coordError) fun t ht ↦ ?_).trans ?_
-  · have hready := not_not.mp ht
-    refine (prEvent_ood_twice_le (oodInput ⟨n + 2, logInvRate⟩ (rootAt (k + 1) t.1))
-      Common.KState320.zero.2 (List.range (n + 2)) s t.2 ?_ ?_ hready
-      (fun p1 p2 ↦ if (p2.all fun x ↦ !inK x) = true then
-        pure (some (⟨m, t.1.toArray, ⟨rootAt (k + 1) t.1, evalWords (pick.committed m) p1⟩⟩ :
-          LazyCommitted n)) else pure none)
-      (fun r ↦ r = none) fun p1 p2 s' c' hp ↦ ?_).trans (by rw [List.length_range])
-    · exact List.nodup_range.map_on fun b hb b' hb' e ↦ (oodState_inj
-        ((List.mem_range.mp hb).trans_le (by omega))
-        ((List.mem_range.mp hb').trans_le (by omega)) e).2
-    · intro x hx
-      obtain ⟨b, -, rfl⟩ := List.mem_map.mp hx
-      exact oodState_cap _ _ _
-    · have hall : (p2.all fun x ↦ !inK x) = true := by
-        rw [List.all_eq_true]
-        intro x hx
-        rw [hp x hx]
-        rfl
-      simp only [hall, ↓reduceIte]
-      rw [runS_pure]
-      refine prEvent_eq_zero_of_forall_mem_support _ _ fun a ha ↦ ?_
-      simp only [support_pure, Set.mem_singleton_iff] at ha
-      subst ha
-      simp
-  · have hroot := plantRun_root_le (N + 2 ^ (k + 1))
-      (fun root c' ↦ ¬ Ready s c' ((List.range (n + 2)).map fun b ↦
-        oodState ⟨n + 2, logInvRate⟩ root b))
-      (((n + 2 : ℕ) : ℝ≥0∞) * (((N + (N + 2 ^ (k + 1)) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320))
-      (fun c2 key L2 hL2 hM2 _ ↦ prEvent_not_ready_le ⟨n + 2, logInvRate⟩ (by
-        show n + 2 ≤ 256
-        omega) s hs c2 key L2 hL2 hM2) k c L hL (by omega)
-    refine (add_le_add hroot le_rfl).trans (le_of_eq ?_)
-    rw [attemptBound, show N + (N + 2 ^ (k + 1)) + 1 = 2 * N + 2 ^ (k + 1) + 1 by omega]
-    exact add_comm _ _
 
 /-! ## The bound in closed form -/
 
@@ -302,20 +187,6 @@ theorem attemptErrorSharp_le_tight (n N : Nat) :
 theorem attemptBound_le {n h N : Nat} (hn : n ≤ 30) (hh : h ≤ 30) :
     attemptBound n h N ≤ ENNReal.ofReal (attemptErrorTight n N) :=
   (attemptBound_le_sharp hn hh).trans (ENNReal.ofReal_le_ofReal (attemptErrorSharp_le_tight n N))
-
-/-- **One attempt is refused rarely, in closed form.** From states of the oracles of size at
-most `N`, on an admitted layout, the first attempt of the commitment is refused with probability
-at most `(n + 2) / 2^128 + (N + 2^40) / 2^200`. -/
-theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
-    (m : Vector K (2 ^ (n + 2))) :
-    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
-      ENNReal.ofReal (attemptErrorTight n N) := by
-  have hb := attempt_refused_le_exact h hv pick m
-  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv
-  dsimp only at h2 h4
-  unfold LeanPcs.maxVariables at h2
-  exact hb.trans (attemptBound_le (by omega) (by omega))
 
 /-! ## The commitment stage -/
 

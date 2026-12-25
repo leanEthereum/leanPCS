@@ -353,11 +353,6 @@ noncomputable def runRom {α : Type} (x : StateT RomSim (StateT RomCache ProbCom
     ProbComp α :=
   (x.run' (Common.SimState.init Common.KState320.zero)).run' ∅
 
-/-- **The Merkle-lazy world in the two-oracle random-oracle model.** -/
-noncomputable def lazyWorld (total : Bool) (pick : (n : Nat) → Vector K (2 ^ n) → Pick n)
-    (distinguisher : ZeroKnowledgeDistinguisher) : ProbComp Bool :=
-  runRom (simulateQ (lazyImpl plainBase) (lazyGame total pick distinguisher))
-
 /-! ## The error terms -/
 
 /-- The error of `M2`: two rows of a table with uniform masks, or of two such tables, agree on

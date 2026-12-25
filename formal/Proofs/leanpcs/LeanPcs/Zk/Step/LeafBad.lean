@@ -33,27 +33,6 @@ open scoped ENNReal
 
 /-! ## The bound -/
 
-/-- **The history of the run of a hiding choice that turns bad for a leaf** has a
-mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
-theorem turnsLeafBadPlain_hiding_le (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
-    Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
-      Pr{let b ← runHas realPick (fun choice τ g ↦
-        Mismatch choice.data τ ∨ OpenedIn (LeafOpen choice.n choice.logInvRate) τ ∨
-          g.driver.failed = true) (hidingChoice c.1, c.2)}[b] := by
-  rw [turnsLeafBadPlain_hiding]
-  unfold runHas
-  by_cases hvalid : ZkValid c.1.n c.1.logInvRate
-  · simp only [hvalid, ↓reduceIte]
-    refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
-    refine prEvent_mono_of_support _ _ _ fun y hy h ↦ ?_
-    obtain ⟨hann, hrows⟩ := hiding_run_ok c.1 hvalid _ c.2 y hy
-    rcases everBad_leafBad (follows_of_mem_support_runTrace _ _ _ y hy) hann hrows h with
-      h | h
-    · exact .inl h
-    · exact .inr (.inl h)
-  · simp only [hvalid, ↓reduceIte]
-    exact le_rfl
-
 end LeanPcs.Zk
 
 end

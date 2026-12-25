@@ -83,48 +83,6 @@ def OpenedAt (history : History) (x : Nat) : Prop :=
 
 /-! ## The bad histories -/
 
-/-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
-history (`GBad`), an accepted out-of-domain point with no good challenges for some leaf, or an
-`announce` with no good challenges completing the history for some leaf that is not opened. -/
-def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (2 ^ n)) (τ : GHistory n) : Prop :=
-  GBad logInvRate data τ ∨
-  (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
-    (z.2.all fun x ↦ !inK x) = true ∧ ∃ leaf < 2 ^ (n - 4 + logInvRate),
-      ¬∃ (p : Vector E n) (coins : Level0Coins),
-        good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) ∨
-  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
-    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
-      ∃ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf ∧
-        ¬∃ coins : Level0Coins,
-          good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
-            Within coins (iopPart τ) ∧
-              ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
-
-/-- **Whether the history of the strategy's run over `quietBase` turns bad** (`LeafBad`), after
-the distinguisher's choice and the state it leaves: on an admitted layout the masks are drawn and
-the honest table's strategy runs in the environment, with its trace; never on another layout. -/
-noncomputable def turnsLeafBad (c : ZeroKnowledgeChoice × (RomSim × QState)) : ProbComp Prop :=
-  if ZkValid c.1.n c.1.logInvRate then
-    masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Rpm.Free.EverBad (LeafBad c.1.logInvRate c.1.data) y.1.transcript) <$>
-        (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).runTrace
-          (gameEnv quietBase c.1) (GameState.start c.1.n, c.2)
-  else pure False
-
-/-- **The history turns bad with probability at most `ε Q`**: for a distinguisher of at most `Q`
-calls of `π` and `π⁻¹`, in the run of the honest table's strategy in the environment over
-`quietBase` after the distinguisher's choice, the history turns bad (`LeafBad`) with probability
-at most `ε Q`. -/
-def LeafBadLe (ε : Nat → ℝ≥0∞) : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let b ← choiceRun quietBase distinguisher quietStart >>= turnsLeafBad}[b] ≤ ε Q
-
-/-- **The logged world makes at most `N Q` queries of `H`**, for a distinguisher of at most `Q`
-calls of `π` and `π⁻¹`. -/
-def HashedLe (N : Nat → Nat) : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    ∀ z ∈ support (lazyWorldLogged distinguisher), (hashedOf z.2).length ≤ N Q
-
 /-! ## The terms of the bound -/
 
 /-- **The probability that a guess is the bytes of a hidden leaf**: at most `zkAttempts` tables

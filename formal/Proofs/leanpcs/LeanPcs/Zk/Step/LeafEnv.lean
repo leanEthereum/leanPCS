@@ -80,32 +80,6 @@ theorem hides_hidingPoint {n : Nat} (hn : 7 ≤ n) : Zk.hides (hidingPoint n) = 
     List.filter_replicate, h, ↓reduceIte, List.length_replicate, decide_eq_true_eq]
   omega
 
-/-- A point if it hides the data, and the point of coordinates outside `K` otherwise. -/
-def hidePoint {n : Nat} (p : Vector E n) : Vector E n :=
-  if Zk.hides p = true then p else hidingPoint n
-
-/-- `hidePoint` gives a point that hides the data, of at least `2^7` words. -/
-theorem hides_hidePoint {n : Nat} (hn : 7 ≤ n) (p : Vector E n) :
-    Zk.hides (hidePoint p) = true := by
-  rw [hidePoint]
-  split_ifs with h
-  exacts [h, hides_hidingPoint hn]
-
-/-- **A choice whose point hides the data**: the same layout, data and decision, and the point
-of the choice read through `hidePoint`. Reducible, so that its layout is the choice's. -/
-@[reducible] def hidingChoice (c : ZeroKnowledgeChoice) : ZeroKnowledgeChoice :=
-  ⟨c.n, c.logInvRate, c.data,
-    fun commitment ↦ c.choosePoint commitment >>= fun pd ↦ pure (hidePoint pd.1, pd.2)⟩
-
-/-- A sequence of the statement's model in the game. -/
-theorem lazyOps_lift_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :
-    lazyOps.lift (c >>= f) = lazyOps.lift c >>= fun a ↦ lazyOps.lift (f a) := by
-  simp only [lazyOps, Rpm.Free.bind_def, Rpm.Free.interp_bind]
-
-/-- A value of the statement's model in the game. -/
-theorem lazyOps_lift_pure {α : Type} (a : α) :
-    lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
-
 /-! ## What a computation of the game returns -/
 
 /-- **A computation of the game returns values with `P`**, from every state of its run over
@@ -174,42 +148,6 @@ local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
   | with_reducible refine Keeps.bind (hashOnly_buildTreeH _ _) fun _ ↦ ?_
   | split)
 
-/-- **A move of the script keeps the planted tree first.** -/
-theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)
-    (d : LazyDriver A) (hd : TreeInv height d) :
-    Keeps ((driveLazy lazyOps fuel (fun _ ↦ (0, [])) q).run d) fun y ↦ TreeInv height y.2 := by
-  cases q with
-  | send x => simp only [driveLazy, StateT.run]; tree_steps hd
-  | sample => simp only [driveLazy, StateT.run]; tree_steps hd
-  | grind => simp only [driveLazy, StateT.run]; tree_steps hd
-  | commit word => simp only [driveLazy, StateT.run]; tree_steps hd
-  | query => simp only [driveLazy, StateT.run]; tree_steps hd
-  | rows opened =>
-    simp only [driveLazy, StateT.run]
-    split
-    · split
-      · exact keeps_pure (TreeInv.of_stopped rfl)
-      · split
-        · exact Keeps.bind (logs_forM _ (fun y ↦ rowBytes y.2) (fun ⟨_, _⟩ ↦ logs_program _ _) _)
-            fun _ ↦ keeps_pure (TreeInv.congr hd rfl rfl)
-        · exact keeps_pure (TreeInv.congr hd rfl rfl)
-    · exact keeps_pure (TreeInv.of_stopped rfl)
-
-/-- The height of the tree of level `0`, on an admitted layout. -/
-theorem zkHeight_eq {n logInvRate : Nat} (h : ZkValid n logInvRate) :
-    zkHeight n logInvRate = n - 4 + logInvRate := by
-  obtain ⟨first, rest, hl, -⟩ := ladder_zkValid h
-  rw [← levelHeight_first h hl]
-  simp only [zkHeight, zkLevels, hl, Option.getD_some, List.head?_cons, Option.map_some]
-
-/-- The first state of the run of an opening has the planted tree first. -/
-theorem treeInv_openDriver {n logInvRate : Nat} (h : ZkValid n logInvRate)
-    (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E n) (value : E)
-    (oodPoint : List E) (seed : KeccakState) :
-    TreeInv (n - 4 + logInvRate)
-      (openDriver n logInvRate levels commitment p value oodPoint seed) :=
-  fun _ ↦ ⟨_, _, rfl, zkHeight_eq h⟩
-
 /-! ## The answers of the environment -/
 
 /-- **What an answer of the environment of a hiding choice satisfies**: an `announce` is answered
@@ -219,110 +157,6 @@ def AnswerOk {n : Nat} (height : Nat) : (q : GMove n) → q.Answer → Prop
   | .iop .query, r => ∀ ps : List Nat,
       r = ((0, ps) : Move.Answer (Move.query : Move Word)) → ∀ x ∈ ps, x < 2 ^ height
   | _, _ => True
-
-/-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
-planted tree first. -/
-theorem keeps_announce_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
-    (o : E) (g : GameState c.n) :
-    Keeps ((gameMove (hidingChoice c) (.announce o)).run g) fun y ↦
-      TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧ y.1 ≠ none := by
-  have hn : 7 ≤ c.n := by
-    have := hvalid.2
-    simp only [Zk.minVariables] at this
-    omega
-  rw [gameMove_announce_run]
-  show Keeps (lazyOps.lift (c.choosePoint _ >>= fun pd ↦ pure (hidePoint pd.1, pd.2)) >>= _) _
-  rw [lazyOps_lift_bind, bind_assoc]
-  refine Keeps.bind (hashOnly_lift _) fun pd ↦ ?_
-  rw [lazyOps_lift_pure, pure_bind]
-  simp only [hides_hidePoint hn pd.1, ↓reduceIte]
-  exact Keeps.bind (hashOnly_openStep _ _ _ _ _) fun w ↦
-    keeps_pure ⟨treeInv_openDriver hvalid _ _ _ _ _ _, Option.some_ne_none _⟩
-
-/-- **A move of the environment of a hiding choice keeps the planted tree first and gives an
-answer with `AnswerOk`.** -/
-theorem keeps_gameMove_hiding (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
-    (q : GMove c.n) (g : GameState c.n) (hg : TreeInv (c.n - 4 + c.logInvRate) g.driver) :
-    Keeps ((gameMove (hidingChoice c) q).run g) fun y ↦
-      TreeInv (c.n - 4 + c.logInvRate) y.2.driver ∧
-        AnswerOk (c.n - 4 + c.logInvRate) q y.1 := by
-  cases q with
-  | plant =>
-    rw [gameMove_plant_run]
-    exact Keeps.bind (hashOnly_plantStep _ _) fun _ ↦ keeps_pure ⟨hg, trivial⟩
-  | announce o => exact keeps_announce_hiding c hvalid o g
-  | iop mv =>
-    have hk := keeps_driveLazy grindTries (c.n - 4 + c.logInvRate) mv g.driver hg
-    cases mv with
-    | query =>
-      obtain ⟨v, hv, hprop⟩ := driveLazy_query grindTries g.driver
-      have hrun : (gameMove (hidingChoice c) (.iop .query)).run g =
-          pure (v.1, { g with driver := v.2 }) := by
-        show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
-          (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .query).run g.driver = _
-        rw [hv]
-        rfl
-      rw [hv] at hk
-      have hT := hk.of_pure
-      rw [hrun]
-      refine keeps_pure ⟨hT, fun ps hps x hx ↦ ?_⟩
-      rcases hprop ps hps with rfl | ⟨hstop, -, ps₀, k, tree, row, -, htree, rfl⟩
-      · exact absurd hx List.not_mem_nil
-      · obtain ⟨tree', row', htree', hh⟩ := hT hstop
-        rw [htree] at htree'
-        obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj htree')
-        obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
-        rw [← hh]
-        exact Nat.mod_lt _ (Nat.two_pow_pos _)
-    | send x =>
-      exact (logs_gameMove_iop (hidingChoice c) _ g hk).mono fun _ _ ⟨_, ha, h⟩ ↦
-        ⟨ha ▸ h, trivial⟩
-    | sample =>
-      exact (logs_gameMove_iop (hidingChoice c) _ g hk).mono fun _ _ ⟨_, ha, h⟩ ↦
-        ⟨ha ▸ h, trivial⟩
-    | grind =>
-      exact (logs_gameMove_iop (hidingChoice c) _ g hk).mono fun _ _ ⟨_, ha, h⟩ ↦
-        ⟨ha ▸ h, trivial⟩
-    | commit word =>
-      exact (logs_gameMove_iop (hidingChoice c) _ g hk).mono fun _ _ ⟨_, ha, h⟩ ↦
-        ⟨ha ▸ h, trivial⟩
-    | rows opened =>
-      exact (logs_gameMove_iop (hidingChoice c) _ g hk).mono fun _ _ ⟨_, ha, h⟩ ↦
-        ⟨ha ▸ h, trivial⟩
-
-/-- **A move of the environment of a hiding choice over `plainBase`** keeps the planted tree
-first and gives an answer with `AnswerOk`, on the support of the move. -/
-theorem answerOk_step (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate)
-    (q : GMove c.n) (st : GameState c.n × (RomSim × RomCache))
-    (hst : TreeInv (c.n - 4 + c.logInvRate) st.1.driver) :
-    ∀ z ∈ support ((gameEnv plainBase (hidingChoice c) q).run st),
-      TreeInv (c.n - 4 + c.logInvRate) z.2.1.driver ∧
-        AnswerOk (c.n - 4 + c.logInvRate) q z.1 := by
-  intro z hz
-  have hq := plain_gameEnv (hidingChoice c) q (st.1, (st.2.1, (st.2.2, [])))
-  have hst' : (st.1, plainState (st.2.1, ((st.2.2, []) : QState))) = st := rfl
-  rw [hst'] at hq
-  rw [← hq, support_map] at hz
-  obtain ⟨z', hz', rfl⟩ := hz
-  obtain ⟨w, -, h⟩ := keeps_gameMove_hiding c hvalid q st.1 hst _ _ (mem_support_gameEnv hz')
-  exact h
-
-/-- **The histories of the run of a hiding choice**, on an admitted layout, from the game's
-first state: each `announce` is answered by a point, and the matrix `0` is opened at leaves of
-the tree of level `0` only. -/
-theorem hiding_run_ok (c : ZeroKnowledgeChoice) (hvalid : ZkValid c.n c.logInvRate) {α : Type}
-    (strategy : Rpm.Free (GMove c.n) GMove.Answer α) (s : RomSim × RomCache) :
-    ∀ y ∈ support (strategy.runTrace (gameEnv plainBase (hidingChoice c))
-        (GameState.start c.n, s)),
-      Announced (Trace.transcript y.1) ∧
-        RowsBelow (c.n - 4 + c.logInvRate) (Trace.transcript y.1) := by
-  intro y hy
-  have h := Rpm.Free.forall_mem_transcript_of_mem_support (gameEnv plainBase (hidingChoice c))
-    (fun st ↦ TreeInv (c.n - 4 + c.logInvRate) st.1.driver)
-    (AnswerOk (c.n - 4 + c.logInvRate))
-    (fun q st hst ↦ answerOk_step c hvalid q st hst) strategy _ (TreeInv.of_stopped rfl) y hy
-  exact ⟨fun o r hmem ↦ h ⟨.announce o, r⟩ hmem,
-    fun ps hmem ↦ h ⟨.iop .query, (0, ps)⟩ hmem ps rfl⟩
 
 end LeanPcs.Zk
 
