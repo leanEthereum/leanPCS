@@ -33,7 +33,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
   contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
-  `h40`, SHAKE256-320, 160.0); the PIOPs at about 152 to 157 (bits as in "Numbers"): every transcript is a SHAKE256
+  `h40`, SHAKE256-320, 160.0); the PIOPs at about 155 to 157 (bits as in "Numbers"): every transcript is a SHAKE256
   chain with a 40-byte state (collisions after about `2^157` calls).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
@@ -155,7 +155,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Prover | **0.974 s** on the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs); 1.786 s on the Core Ultra (reduction 1.253, openings 0.525), 2.181 s on the Ryzen (both before membership-v5e); the index's 0.29 s excluded | **1.105 s** on the EPYC (2026-12-25); 1.971 s on the Core Ultra, 2.551 s on the Ryzen (both before π2v11) | **0.721 s** on the EPYC (2026-12-25); 1.158 s on the Core Ultra, 1.454 s on the Ryzen (2026-12-24, before π2v11) |
 | Prover memory (peak RSS) | **2.39 GiB** (EPYC) | **3.44 GB** (EPYC), 3.60 GB (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (EPYC), 1.87 GB (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
-| Soundness (the Lean) | **152.7 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
+| Soundness (the Lean) | **157.4 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
@@ -186,11 +186,12 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
-- **Soundness** (the Lean, bits as above). Membership: 152.7 bits (`ksBound`, a sum of named terms at
-  `T = Q + 2^30.65`, the game's calls with the index's honest opening: the PIOP's rounds `2^-152.70` a call, the limit,
-  `s` the dominant round and each round's candidate lists a separate factor, [`docs/membership.md`](docs/membership.md)
-  §4; the SHAKE256-320 transcript's state reuses `T²/2^319`, the frame's `h40` collision `T²/2^320`); completeness
-  159.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
+- **Soundness** (the Lean, bits as above). Membership: 157.4 bits (`ksBound`, a sum of named terms at
+  `T = Q + 2^30.65`, the game's calls with the index's honest opening: the PIOP's rounds `2^-164.19` a call, `s` the
+  dominant round, two words a commitment (the out-of-domain answer's survivor in each of two readings) and the
+  out-of-domain events, [`docs/membership.md`](docs/membership.md) §4; the openings' `3 · 2^-160` the limit; the
+  SHAKE256-320 transcript's state reuses `T²/2^319`, the frame's `h40` collision `T²/2^320`); completeness 159.0.
+  Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
   (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
   for uniform coins. The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its
   rounds summed, `(2^29 + 2^18)/2^192` a call, each commitment read as the element of leanPCS's list its out-of-domain

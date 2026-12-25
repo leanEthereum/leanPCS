@@ -19,7 +19,7 @@ namespace Security
 
 /-- **Membership's end statements**, at its extractor and simulator (stateful, as leanPCS's). -/
 structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Membership.Simulator) : Prop where
-  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (152.7 bits). -/
+  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (157.4 bits). -/
   knowledgeSoundness : Membership.KnowledgeSoundness extractor
   /-- The honest frame is rejected with probability at most `Membership.completenessBound Q`. -/
   completeness : Membership.Completeness
@@ -44,7 +44,7 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (151.95 bits). -/
+  `Pi1.ksBound Q` (155.98 bits). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
   merge hazard's `Pi1.hazardBound Q` (151.95 bits). -/
