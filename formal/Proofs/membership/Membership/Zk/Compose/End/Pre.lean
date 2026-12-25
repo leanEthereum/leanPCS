@@ -148,10 +148,7 @@ theorem idealPre_Pr (pre : PreDistinguisher) :
 /-! ## Zero knowledge with a pre-proof phase -/
 
 /-- `zkBound` is at most `zkPreBound`. -/
-theorem zkBound_le_pre (N : Nat) : Security.Membership.zkBound N ≤ Security.Membership.zkPreBound N := by
-  unfold Security.Membership.zkBound Security.Membership.zkPreBound
-  have : (1 : Rat) / 2 ^ 123 ≤ 1 / 2 ^ 109 := by norm_num
-  linarith
+theorem zkBound_le_pre (N : Nat) : Security.Membership.zkBound N ≤ Security.Membership.zkPreBound N := le_rfl
 
 /-- **Membership's zero knowledge with a pre-proof phase, from its steps**: given the first step with a first phase
 (`RealClosePre`) and the last step (`EndClose`), the simulator `simulator` is zero knowledge with a pre-proof phase

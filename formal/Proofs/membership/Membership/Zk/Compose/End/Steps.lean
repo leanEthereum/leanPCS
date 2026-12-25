@@ -53,9 +53,9 @@ open scoped ENNReal
 
 /-! ## leanPCS's steps in a membership layout -/
 
-/-- **The error of leanPCS's three steps in a membership layout** at `Q` calls: the bad challenges, `3 · 2^-120`,
-and the freshness of the oracles' answers. -/
-def layoutError (Q : Nat) : Rat := 3 / 2 ^ 120 + ((Q : Rat) + 2 ^ 35) / 2 ^ 189
+/-- **The error of leanPCS's three steps in a membership layout** at `Q` calls: the bad challenges and the leaves'
+lanes, `2^-154`, and the freshness of the oracles' answers. -/
+def layoutError (Q : Nat) : Rat := 1 / 2 ^ 154 + ((Q : Rat) + 2 ^ 35) / 2 ^ 189
 
 /-- `layoutError` is nonnegative. -/
 theorem layoutError_nonneg (Q : Nat) : 0 ≤ layoutError Q := by unfold layoutError; positivity
@@ -130,16 +130,15 @@ end Layout
 
 /-- **The error of the first step**: the transfer of leanPCS's hash and the deployed prover's runs that differ from
 the masked one's (its single attempts, a point that does not hide the data, a fold challenge in `K`, a run with no
-proof), each a challenge in a set of `2^-121` a call. -/
+proof), each a fresh answer in a set of `17 / 2^128` a call (`Real/Bad.lean`), and the capacity collisions. -/
 def realError (Q : Nat) : Rat :=
-  ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 121 +
-    ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 197 + 1 / 2 ^ 125
+  17 * ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 128 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 504
 
 /-- **The error of the last step**: the revealed values off uniform (the padding rows' bad words, `s ∈ K`), the
-claimed values off the data's (a degenerate `α`), each a challenge in a set of `2^-121` a call. -/
+claimed values off the data's (a degenerate `α`, `s` or `t`), each a challenge drawn fresh after a Merkle-lazy
+commitment (`Compose/EndClose/`): `runError`, `sError` and the padding's `2^-126`. -/
 def endError (Q : Nat) : Rat :=
-  ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 121 +
-    ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 197 + 1 / 2 ^ 125
+  4 / 2 ^ 116 + 4 * (Q : Rat) / 2 ^ 197 + 1 / 2 ^ 126
 
 /-- `realError` is nonnegative. -/
 theorem realError_nonneg (Q : Nat) : 0 ≤ realError Q := by unfold realError; positivity
@@ -261,6 +260,8 @@ end One
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 600 in
 /-- **The errors sum to at most `zkBound`**, for environments of at most `2^84` calls besides the distinguisher's. -/
 theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
     realError Q + layoutError (Q + C) + layoutError (Q + C) + endError Q ≤ Security.Membership.zkBound Q := by
@@ -268,27 +269,15 @@ theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   unfold realError endError layoutError Security.Membership.zkBound
   push_cast
-  have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) ≤ (Q : Rat) / 2 ^ 120 + 2 ^ 86 / 2 ^ 189 := by
-    have : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) = 2 * (Q : Rat) / 2 ^ 189 + 2 * ((C : Rat) + 2 ^ 35) / 2 ^ 189 := by
-      ring
-    rw [this]
-    have h1 : 2 * (Q : Rat) / 2 ^ 189 ≤ (Q : Rat) / 2 ^ 120 := by
-      rw [div_le_div_iff₀ (by positivity) (by positivity)]
-      nlinarith
-    have h2 : 2 * ((C : Rat) + 2 ^ 35) / 2 ^ 189 ≤ 2 ^ 86 / 2 ^ 189 := by
-      apply div_le_div_of_nonneg_right _ (by positivity)
+  have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤ ((Q : Rat) + 2 ^ 85) / 2 ^ 187 := by
+    have e : ((Q : Rat) + 2 ^ 85) / 2 ^ 187 - (2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
+        (508 * (Q : Rat) + (2 ^ 95 - 512 * C - 2 ^ 44)) / 2 ^ 197 := by ring
+    have : 0 ≤ (508 * (Q : Rat) + (2 ^ 95 - 512 * C - 2 ^ 44)) / 2 ^ 197 := by
+      apply div_nonneg _ (by positivity)
       nlinarith
     linarith
-  have hconst : (6 : Rat) / 2 ^ 120 + 2 ^ 86 / 2 ^ 189 + 1 / 2 ^ 124 ≤ proofCalls / 2 ^ 120 + 1 / 2 ^ 123 := by
-    norm_num [proofCalls]
-  have hsq : 0 ≤ ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 := by positivity
-  have hsplit : ((Q : Rat) + proofCalls) / 2 ^ 121 * 2 = (Q : Rat) / 2 ^ 120 + proofCalls / 2 ^ 120 := by ring
-  have hsq2 : ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 * 2 ≤ ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 195 := by
-    have : ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 197 * 2 = ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 196 := by ring
-    rw [this]
-    apply div_le_div_of_nonneg_left (by positivity) (by positivity) (by norm_num)
-  have hlin2 : (Q : Rat) / 2 ^ 120 * 2 = (Q : Rat) / 2 ^ 119 := by ring
-  nlinarith [hlin, hconst, hsplit, hsq2, hlin2]
+  have hconst : (2 : Rat) / 2 ^ 154 + 4 / 2 ^ 116 + 1 / 2 ^ 126 ≤ 1 / 2 ^ 112 := by norm_num
+  linarith
 
 /-! ## Zero knowledge -/
 
