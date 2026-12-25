@@ -260,7 +260,7 @@ theorem getD_foldl_set_of_not_mem {α : Type} (k : ℕ) (d : α) : ∀ (ps : Lis
   | [], _, _ => rfl
   | p :: ps, b, h => by
     simp only [List.map_cons, List.mem_cons, not_or] at h
-    rw [List.foldl_cons, getD_foldl_set_of_not_mem k d ps _ h.2, PcsCircuit.getD_set!_ne _ _ _
+    rw [List.foldl_cons, getD_foldl_set_of_not_mem k d ps _ h.2, Base.getD_set!_ne _ _ _
       (Ne.symm h.1)]
 
 theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List (ℕ × α)) (b : Array α),
@@ -271,7 +271,7 @@ theorem getD_foldl_set_of_mem {α : Type} (k : ℕ) (v d : α) : ∀ (ps : List 
     rw [List.foldl_cons]
     simp only [List.map_cons, List.nodup_cons] at hn
     rcases List.mem_cons.mp hm with rfl | hm
-    · rw [getD_foldl_set_of_not_mem k d ps _ hn.1, PcsCircuit.getD_set!_eq _ _ _ hk]
+    · rw [getD_foldl_set_of_not_mem k d ps _ hn.1, Base.getD_set!_eq _ _ _ hk]
     · exact getD_foldl_set_of_mem k v d ps _ hn.2 hm (by rw [Base.size_set!]; exact hk)
 
 theorem rho_lt : ∀ i < 25, Base.Keccak.rho i < 64 := by decide

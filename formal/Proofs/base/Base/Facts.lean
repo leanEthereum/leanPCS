@@ -97,6 +97,16 @@ theorem getD_set! {α : Type} (a : Array α) (i j : Nat) (x d : α) :
   · subst h; by_cases hi : i < a.size <;> simp [hi]
   · simp [h]
 
+/-- `set!` leaves the other entries unchanged. -/
+theorem getD_set!_ne {α : Type} (a : Array α) {i j : Nat} (x d : α) (h : i ≠ j) :
+    (a.set! i x).getD j d = a.getD j d := by
+  rw [getD_set!, ite_eq_right (fun h' => h h'.1)]
+
+/-- The entry set in range is the new value. -/
+theorem getD_set!_eq {α : Type} (a : Array α) {i : Nat} (x d : α) (h : i < a.size) :
+    (a.set! i x).getD i d = x := by
+  rw [getD_set!, ite_eq_left ⟨rfl, h⟩]
+
 /-- `set!` keeps the size. -/
 theorem size_set! {α : Type} (a : Array α) (i : Nat) (x : α) : (a.set! i x).size = a.size := by
   simp [Array.set!]

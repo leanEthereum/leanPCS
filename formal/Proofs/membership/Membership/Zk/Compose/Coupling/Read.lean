@@ -4,6 +4,7 @@ public import PcsUse.Zk.Layouts
 public import LeanVM.Pcs.Zk.Masks
 public import PcsUse.Zk.Hybrids
 import Mathlib.Algebra.CharP.Two
+import Base.Facts
 
 /-!
 # The prover's mask draws and the uniform table: the general coupling
@@ -169,21 +170,13 @@ theorem setAll_map {α : Type} (key : α → Nat) (g : α → List K) :
   | [], _ => rfl
   | a :: l, init => by rw [List.map_cons, setAll_cons, setAll_map key g l, List.foldl_cons]
 
-theorem getD_set!_ne (r : Array (Array K)) {i k : Nat} (x : Array K) (h : i ≠ k) :
-    (r.set! i x).getD k #[] = r.getD k #[] := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
-theorem getD_set!_self (r : Array (Array K)) {i : Nat} (x : Array K) (h : i < r.size) :
-    (r.set! i x).getD i #[] = x := by
-  simp [Array.getD_eq_getD_getElem?, h]
-
 theorem foldl_set_getD_of_not_mem {α : Type} (key : α → Nat) (f : α → Array K) :
     ∀ (l : List α) (r : Array (Array K)) (k : Nat), k ∉ l.map key →
       (l.foldl (fun r a ↦ r.set! (key a) (f a)) r).getD k #[] = r.getD k #[]
   | [], _, _, _ => rfl
   | a :: l, r, k, h => by
     rw [List.foldl_cons, foldl_set_getD_of_not_mem key f l _ k fun h' ↦ h (List.mem_cons_of_mem _ h')]
-    exact getD_set!_ne r _ fun h' ↦ h (h' ▸ List.mem_cons_self ..)
+    exact Base.getD_set!_ne r _ _ fun h' ↦ h (h' ▸ List.mem_cons_self ..)
 
 theorem foldl_set_getD {α : Type} (key : α → Nat) (f : α → Array K) :
     ∀ (l : List α) (r : Array (Array K)), (l.map key).Nodup → ∀ a ∈ l, key a < r.size →
@@ -193,7 +186,7 @@ theorem foldl_set_getD {α : Type} (key : α → Nat) (f : α → Array K) :
     rw [List.map_cons, List.nodup_cons] at hnd
     rw [List.foldl_cons]
     rcases List.mem_cons.mp ha with rfl | ha'
-    · rw [foldl_set_getD_of_not_mem key f l _ _ hnd.1, getD_set!_self r _ hlt]
+    · rw [foldl_set_getD_of_not_mem key f l _ _ hnd.1, Base.getD_set!_eq r _ _ hlt]
     · exact foldl_set_getD key f l _ hnd.2 a ha' (by simpa using hlt)
 
 /-- **The run stored at a key is the run drawn for it**, the keys distinct. -/
