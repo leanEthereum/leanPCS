@@ -113,7 +113,8 @@ theorem commit_words {shape : LeanPcs.Shape} {W : Vector K (2 ^ shape.n)} {com :
     rw [← this]
   · cases h
 
-/-- **The honest stream's parts**: the committed words, and the stream the reads, the two commitments, the tail. -/
+/-- **The honest stream's parts**, either fold: the committed words, and the stream the reads, the two commitments,
+the fold's tail. -/
 theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {stream : Bytes}
     {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
     {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
@@ -124,7 +125,7 @@ theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {str
     wCom.words = stackOf _ (wWordsOf inst.circuit w) ∧
       qCom.words = stackOf _ (qWordsOf inst.circuit w (Pi1.challengeOf st1) (Pi1.challengeOf st2)) ∧
       stream = reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
-        tailBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3)) := by
+        foldTail g inst claim reads w st1 st2 st3 := by
   unfold streamOf at h
   dsimp only at h
   split at h
@@ -237,8 +238,9 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   have hfn : inst.spec.fold.name = Fold.values.name := by rw [hf]
   -- the stream
   have hs' : streamOf g inst claim reads w = some (stream, wCom, qCom) := by
-    rw [← streamWith_eq g inst hf claim reads w]; exact hs
+    rw [← streamWith_eq g inst claim reads w]; exact hs
   obtain ⟨hwW, hqW, rfl⟩ := streamOf_some g hs'
+  rw [foldTail_values g hf] at hh ⊢
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set st2 := kg g (st1 ++ [])
   set st3 := kg g (st2 ++ comBytes qCom.commitment)
