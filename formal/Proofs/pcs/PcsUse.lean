@@ -23,6 +23,7 @@ public import PcsUse.RawFresh
 public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import PcsUse.Chain
+public import PcsUse.ShakeChain
 public import PcsUse.Honest
 public import PcsUse.Opening
 
@@ -34,11 +35,12 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
 
 * `PcsUse.Basic`, `PcsUse.Run`: recorded games (`Security.Frame.recorded` composes), the model's probabilities
   (monotone, subadditive, read in VCVio), leanPCS's verifier's calls (`verifyBytesWith_cost`);
-* `PcsUse.Multi`: **several openings in one game** (`openings_extracted_lt`): every accepted
-  opening's claim holds of the words leanPCS's extractor reads under its commitment from the game's log, but with
-  probability `k · extractionBound (Q + Qpre + k · 2^15)`; claims on one commitment read one set of words;
-* `PcsUse.Frame`: **a frame accepted, its openings extracted** (`frame_extracted`, at most 16 claims;
-  `frame_extracted_lt`, the first `k`);
+* `PcsUse.Multi`: **several openings in one game** (`openings_extracted_idx`, `openings_extracted_lt`): every
+  accepted opening's claim, of `k` chosen from the game's value, holds of the words leanPCS's extractor reads under its
+  commitment from the game's log, but with probability `k · extractionBound (Q + Qpre + m · 2^15)`, the indices at
+  most `m`; claims on one commitment read one set of words;
+* `PcsUse.Frame`: **a frame accepted, its openings extracted** (`frame_extracted_lt`, the first `k`;
+  `frame_extracted_last`, the last `k`, at most 16 claims);
 * `PcsUse.Fs`: **fresh answers** (`fresh_le`): at some query of a recorded game's transcript a message gets its first
   hash answer in a bad set of at most `b` digests of the evaluations before it, or a changed answer, with probability
   at most `Q · b / 2^320 + Q² / 2^508`: the Fiat–Shamir challenges of the transcript's evaluations;
@@ -64,6 +66,8 @@ random-permutation model (`Security.Rpm.Comp`, `Security.Rpm.Pr`), generic in th
 * `PcsUse.Zk.Layouts`: what the membership proof's `W` and `T` layouts must satisfy to be masked layouts
   (`ZkLayout`) of leanPCS's zero-knowledge chain (`LeanPcs.Zk.Masked`), which membership's zero knowledge composes;
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
+* `PcsUse.ShakeChain`: the SHAKE256-320 chains (40-byte states): runs, counting answers by their challenges and
+  states (generic in the draw), the bad states (`2|H| + 1` digests), births in order;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
   permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`);
 * `PcsUse.Opening`: **a staged game's honest opening is refused with probability at most `completenessBound`**

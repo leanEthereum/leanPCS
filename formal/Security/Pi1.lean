@@ -128,15 +128,16 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
       (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-144` a call, charged on the adversary's calls
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-152` a call, charged on the adversary's calls
 and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
 chain's lists (the sum over its rounds of each round's error times the lists of the commitments before it, twice
-leanPCS's level-0 Johnson lists, at most `2^-144` at both shapes, `Pi1.Sound.hcs_of`, `C2`'s round dominant: the
-identities' degree `2^31` at `t`, after both lists); `2^-157` a call for leanPCS's extraction of the three claims and
-of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
-`(Q + 2^41) / 2^144 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 125.0 bits as `−log₂ sup ε/T`, `T = Q + 2^61`. -/
+leanPCS's level-0 Johnson lists: at most `2^-152` at both shapes, `Pi1.Sound.hcs_of`; `C2`'s round dominant, the
+identities' degrees at `t` summed, `2^24.5` and `2^21.9`, after both lists); `2^-157` a call for leanPCS's
+extraction of the three claims and of the setup (its commitment's `2^21` calls and its honest opening's `2^31`); the
+collisions, quadratic: `(Q + 2^41) / 2^152 + (Q + 2^41) / 2^157 + (Q + 2^41)² / 2^250`; 125.0 bits as
+`−log₂ sup ε/T`, `T = Q + 2^41`, the quadratic term the limit (the linear terms alone: 151.95 bits). -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 41) / 2 ^ 144 + ((Q : Rat) + 2 ^ 61) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 152 + ((Q : Rat) + 2 ^ 41) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 250
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1
