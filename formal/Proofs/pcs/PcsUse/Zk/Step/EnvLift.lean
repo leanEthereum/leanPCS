@@ -65,17 +65,17 @@ theorem cacheQuery_cacheQuery_self (c : RomCache) (t : HFS.Domain) (u v : HFS.Ra
 /-- **`H` asked at a point, then programmed there, runs as the programming alone** in the
 two-oracle random-oracle model: the answer of `H` is overwritten. -/
 theorem relTriple_reprogram (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
-    RelTriple (runR (lazyOps.hash data >>= fun _ ↦ lazyOps.program data digest) σ c)
-      (runR (lazyOps.program data digest) σ c) fun z w ↦ z = w := by
+    RelTriple (runS (lazyOps.hash data >>= fun _ ↦ lazyOps.program data digest) σ c)
+      (runS (lazyOps.program data digest) σ c) fun z w ↦ z = w := by
   cases hc : c (.inl (hKey data)) with
   | some u =>
-    rw [runR_bind, runR_hash, bind_map_left, runR_program, Common.roStep_of_some hc, pure_bind]
-    simp only [runR_program]
+    rw [runS_bind, runS_hash, bind_map_left, runS_program, Common.roStep_of_some hc, pure_bind]
+    simp only [runS_program]
     exact relTriple_pure_pure rfl
   | none =>
-    rw [runR_bind, runR_hash, bind_map_left, runR_program, Common.roStep_of_none hc]
+    rw [runS_bind, runS_hash, bind_map_left, runS_program, Common.roStep_of_none hc]
     simp only [bind_assoc, pure_bind]
-    simp only [runR_program, cacheQuery_cacheQuery_self]
+    simp only [runS_program, cacheQuery_cacheQuery_self]
     refine relTriple_post_mono (relTriple_prod (P := fun z ↦ z = (((), σ),
         c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)))
       (Q := fun w ↦ w = (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)))
@@ -84,7 +84,7 @@ theorem relTriple_reprogram (data : Bytes) (digest : Digest320) (σ : RomSim) (c
 /-- **A query of the game and the same query as an environment's run alike** in the two-oracle
 random-oracle model. -/
 theorem relTriple_lspecToE (t : LSpec.Domain) (σ : RomSim) (c : RomCache) :
-    RelTriple (runR (embedE (lspecToE t)) σ c) (runR (liftM (LSpec.query t)) σ c)
+    RelTriple (runS (embedE (lspecToE t)) σ c) (runS (liftM (LSpec.query t)) σ c)
       fun z w ↦ z = w := by
   rcases t with t | ⟨data, digest⟩ | leaves
   · have h : embedE (lspecToE (.inl t)) = liftM (LSpec.query (.inl t)) := by
@@ -98,24 +98,24 @@ theorem relTriple_lspecToE (t : LSpec.Domain) (σ : RomSim) (c : RomCache) :
     exact relTriple_reprogram data digest σ c
   · have h : embedE (lspecToE (.inr (.inr leaves))) = pure () := by
       simp [embedE, lspecToE]
-    rw [h, runR_pure, show (liftM (LSpec.query (.inr (.inr leaves))) : OracleComp LSpec Unit) =
-      lazyOps.note leaves from rfl, runR_note]
+    rw [h, runS_pure, show (liftM (LSpec.query (.inr (.inr leaves))) : OracleComp LSpec Unit) =
+      lazyOps.note leaves from rfl, runS_note]
     exact relTriple_pure_pure rfl
 
 /-- **A computation of the game, read as an environment's, runs as itself** in the two-oracle
 random-oracle model: the same value, state of the simulator and cache. -/
 theorem relTriple_toE (y : OracleComp LSpec α) (σ : RomSim) (c : RomCache) :
-    RelTriple (runR (embedE (toE y)) σ c) (runR y σ c) fun z w ↦ z = w := by
+    RelTriple (runS (embedE (toE y)) σ c) (runS y σ c) fun z w ↦ z = w := by
   induction y using OracleComp.inductionOn generalizing σ c with
   | pure a =>
-    simp only [toE, simulateQ_pure, embedE_pure, runR_pure]
+    simp only [toE, simulateQ_pure, embedE_pure, runS_pure]
     exact relTriple_pure_pure rfl
   | query_bind t k ih =>
     have e : embedE (toE (liftM (LSpec.query t) >>= k)) =
         embedE (lspecToE t) >>= fun u ↦ embedE (toE (k u)) := by
       simp only [toE, simulateQ_bind, simulateQ_query, OracleQuery.cont_query,
         OracleQuery.input_query, id_map, embedE_bind]
-    rw [e, runR_bind, runR_bind]
+    rw [e, runS_bind, runS_bind]
     refine relTriple_bind (relTriple_lspecToE t σ c) fun z w h ↦ ?_
     subst h
     exact ih z.1.1 z.1.2 z.2

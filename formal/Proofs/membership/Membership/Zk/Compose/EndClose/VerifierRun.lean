@@ -125,49 +125,48 @@ section W
 attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- A forward call the edges answer is answered by them, with no change. -/
-theorem runR_perm_hit {σ : RomSim} {c : RomCache} {x : KeccakState} {y : Common.KState320}
+theorem runS_perm_hit {σ : RomSim} {c : RomCache} {x : KeccakState} {y : Common.KState320}
     (h : Common.forwardLookup σ.edges (state320Equiv x) = some y) :
-    runR (lazyOps.perm x) σ c = pure ((state320Equiv.symm y, σ), c) := by
-  show runS (lazyOps.perm x) σ c = _
+    runS (lazyOps.perm x) σ c = pure ((state320Equiv.symm y, σ), c) := by
   rw [runS_perm, simStep_hit c h, map_pure]
 
 /-- **A run of forward calls keeps every forward call the simulator holds.** -/
 theorem pGame_edgesLe {α : Type} (X : OracleComp PSpec α) :
-    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runR (pGame X) σ c), EdgesLe σ z.1.2 := by
+    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runS (pGame X) σ c), EdgesLe σ z.1.2 := by
   induction X using OracleComp.inductionOn with
   | pure a =>
     intro σ c z hz
-    simp only [pGame_pure, runR_pure, support_pure, Set.mem_singleton_iff] at hz
+    simp only [pGame_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact EdgesLe.refl _
   | query_bind t k ih =>
     intro σ c z hz
     simp only [pGame, simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
       at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
-    exact (mem_support_runR_perm (x := t) hw).1.trans (ih w.1.1 w.1.2 w.2 z hz)
+    exact (mem_support_runS_perm (x := t) hw).1.trans (ih w.1.1 w.1.2 w.2 z hz)
 
 /-- **A run of forward calls again, from states that keep the edges it made**, is answered by them, with no change. -/
 theorem rerun {α : Type} (X : OracleComp PSpec α) :
-    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runR (pGame X) σ c), ∀ (σ' : RomSim) (c' : RomCache),
-      EdgesLe z.1.2 σ' → runR (pGame X) σ' c' = pure ((z.1.1, σ'), c') := by
+    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runS (pGame X) σ c), ∀ (σ' : RomSim) (c' : RomCache),
+      EdgesLe z.1.2 σ' → runS (pGame X) σ' c' = pure ((z.1.1, σ'), c') := by
   induction X using OracleComp.inductionOn with
   | pure a =>
     intro σ c z hz σ' c' _
-    simp only [pGame_pure, runR_pure, support_pure, Set.mem_singleton_iff] at hz ⊢
+    simp only [pGame_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hz ⊢
     subst hz
     rfl
   | query_bind t k ih =>
     intro σ c z hz σ' c' hle
     simp only [pGame, simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
       at hz ⊢
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
-    obtain ⟨-, -, y, hy, hwy⟩ := mem_support_runR_perm (x := t) hw
+    obtain ⟨-, -, y, hy, hwy⟩ := mem_support_runS_perm (x := t) hw
     have hy' : Common.forwardLookup σ'.edges (state320Equiv t) = some y :=
       hle _ _ (pGame_edgesLe _ _ _ z hz _ _ hy)
-    rw [runR_bind, show runR (pImpl t) σ' c' = pure ((state320Equiv.symm y, σ'), c') from runR_perm_hit hy',
+    rw [runS_bind, show runS (pImpl t) σ' c' = pure ((state320Equiv.symm y, σ'), c') from runS_perm_hit hy',
       pure_bind, ← hwy]
     exact ih w.1.1 w.1.2 w.2 z hz σ' c' hle
 
@@ -183,9 +182,9 @@ theorem embedE_alphaE_p (statement : Statement) (indexCom wCom : Commitment) :
 
 /-- **`α`'s chain again**, from states that keep the edges of a run of it, gives that run's result, with no change. -/
 theorem alpha_rerun {statement : Statement} {indexCom wCom : Commitment} {σ : RomSim} {c : RomCache}
-    {z : ((E × Chain) × RomSim) × RomCache} (hz : z ∈ support (runR (embedE (alphaE statement indexCom wCom)) σ c))
+    {z : ((E × Chain) × RomSim) × RomCache} (hz : z ∈ support (runS (embedE (alphaE statement indexCom wCom)) σ c))
     (σ' : RomSim) (c' : RomCache) (hle : EdgesLe z.1.2 σ') :
-    runR (embedE (alphaE statement indexCom wCom)) σ' c' = pure ((z.1.1, σ'), c') := by
+    runS (embedE (alphaE statement indexCom wCom)) σ' c' = pure ((z.1.1, σ'), c') := by
   rw [embedE_alphaE_p] at hz ⊢
   exact rerun _ σ c z hz σ' c' hle
 
@@ -224,13 +223,13 @@ blocks of `t`'s bytes have a new first input and `H` no answer at their message,
 theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodStart) (hwf : g.1.1.wellFormed = true)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns) (wC : LazyCommitted wDataVars)
     (tC : LazyCommitted tDataVars) (ac : E × Chain) (y : Common.KState320)
-    (hre : runR (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ c = pure ((ac, σ), c))
+    (hre : runS (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ c = pure ((ac, σ), c))
     (hac : ac.2 = ⟨ac.2.state, []⟩) (hst : ac.2.state.length = 32)
     (hy : Common.forwardLookup σ.edges (chalState ac.2.state tC.commitment.root tC.commitment.oodValue) = some y)
     (hf : FreshAt σ c (firstInput (tBytes y (revealedAt deployedIndex cols.uC cols.vC
       (oodCoord (state320Equiv.symm y))))))
     (hm : HFree σ c (tBytes y (revealedAt deployedIndex cols.uC cols.vC (oodCoord (state320Equiv.symm y))))) :
-    Pr{let z ← runR (verifyL g.1.1 index ⟨wC, ac.1, tC, oodCoord (state320Equiv.symm y)⟩
+    Pr{let z ← runS (verifyL g.1.1 index ⟨wC, ac.1, tC, oodCoord (state320Equiv.symm y)⟩
         (revealedAt deployedIndex cols.uC cols.vC (oodCoord (state320Equiv.symm y))) >>= fun r ↦
           pure (⟨g, index, cols, ⟨wC, ac.1, tC, oodCoord (state320Equiv.symm y)⟩,
             revealedAt deployedIndex cols.uC cols.vC (oodCoord (state320Equiv.symm y)), r⟩ : Run)) σ c}[
@@ -249,10 +248,10 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
   rw [verifyWith_stream _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hwf
     (by rw [Membership.Completeness.logRows_circuit]; rfl) rfl rfl, ← embedE_alphaE_lazy]
   simp only [bind_assoc]
-  rw [runR_bind, hre, pure_bind, hac, sampleWith_chal _ hst]
+  rw [runS_bind, hre, pure_bind, hac, sampleWith_chal _ hst]
   simp only [bind_map_left]
-  rw [runR_bind, show runR (lazyOps.perm (blockInput (chalData ac.2.state tC.commitment.root
-      tC.commitment.oodValue))) σ c = pure ((state320Equiv.symm y, σ), c) from runR_perm_hit hy, pure_bind]
+  rw [runS_bind, show runS (lazyOps.perm (blockInput (chalData ac.2.state tC.commitment.root
+      tC.commitment.oodValue))) σ c = pure ((state320Equiv.symm y, σ), c) from runS_perm_hit hy, pure_bind]
   -- `t`'s two calls
   have habs : ((⟨Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)), []⟩ : Chain).absorbAll
       [rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0]) =
@@ -260,10 +259,10 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
     rw [Completeness.absorbAll_eq, List.nil_append, ← h5]
   simp only [habs, Chain.sampleWith, bind_assoc, pure_bind]
   rw [show (Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) ++
-      rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runR_bind]
+      rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runS_bind]
   refine (pr_bind_le_of_support _ _ (fun w ↦ elementOfBytes ((Protocol.KeccakHash.digestBytes w.1.1).drop 8) =
     1 + oodCoord (state320Equiv.symm y)) _ fun w b hb hev ↦ ?_).trans ?_
-  · have hb' := mem_support_runR_fst hb
+  · have hb' := mem_support_runS_fst hb
     simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hb'
     obtain ⟨d, -, he⟩ := hb'
     rw [he] at hev
@@ -284,10 +283,10 @@ prover's run, the verifier returns no claims off a degenerate `α` or `s` with p
 theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (hsz : Sized N σ c)
     (g : GoodStart) (hwf : g.1.1.wellFormed = true) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
     (wC : LazyCommitted wDataVars) (ac : E × Chain) (hac : ac.2 = ⟨ac.2.state, []⟩) (hst : ac.2.state.length = 32)
-    (hre : ∀ σ' c', EdgesLe σ σ' → runR (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ' c' =
+    (hre : ∀ σ' c', EdgesLe σ σ' → runS (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ' c' =
       pure ((ac, σ'), c'))
     (C : LazyCommitted tDataVars) (hr : ReadyF σ c (chalFamily ac.2.state C.commitment.root)) :
-    Pr{let z ← runR (((⟨ac.2.state, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
+    Pr{let z ← runS (((⟨ac.2.state, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
         (rootHalves (digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>= fun sc ↦
           verifyL g.1.1 index ⟨wC, ac.1, C, sc.1⟩ (revealedAt deployedIndex cols.uC cols.vC sc.1) >>= fun r ↦
             pure (⟨g, index, cols, ⟨wC, ac.1, C, sc.1⟩, revealedAt deployedIndex cols.uC cols.vC sc.1, r⟩ : Run))
@@ -299,8 +298,8 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
   have hfx : FreshAt σ c (state320Equiv (blockInput (chalData ac.2.state C.commitment.root
       C.commitment.oodValue))) := hr _ ⟨_, rfl⟩
   obtain ⟨next, hdist, hnext⟩ := simStep_fresh hfx
-  rw [sampleWith_chal _ hst, bind_map_left, runR_bind,
-    show runR (lazyOps.perm (blockInput (chalData ac.2.state C.commitment.root C.commitment.oodValue))) σ c =
+  rw [sampleWith_chal _ hst, bind_map_left, runS_bind,
+    show runS (lazyOps.perm (blockInput (chalData ac.2.state C.commitment.root C.commitment.oodValue))) σ c =
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$> simStep (.forward (state320Equiv
         (blockInput (chalData ac.2.state C.commitment.root C.commitment.oodValue)))) σ c from runS_perm _ σ c,
     bind_map_left, (hdist.bind_left _).prEvent_eq, bind_map_left]
@@ -350,17 +349,17 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (K' : Option (LazyCommitted tDataVars) → E × Chain → OracleComp LSpec γ) (Ev : γ → Prop) {ε : ℝ≥0∞}
     (hK : ∀ (C : LazyCommitted tDataVars) (σ' : RomSim) (c' : RomCache), SimOk σ' c' →
       Sized (N + 2 ^ 33) σ' c' → EdgesLe σ σ' → ReadyF σ' c' (chalFamily st C.commitment.root) →
-      Pr{let z ← runR (((⟨st, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
+      Pr{let z ← runS (((⟨st, []⟩ : Chain).absorbAll [(rootHalves (digestBytes C.commitment.root)).1,
           (rootHalves (digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>=
             fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
-    Pr{let z ← runR (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
+    Pr{let z ← runS (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
           [(rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).1,
             (rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).2,
             (made.getD (LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
           fun sc ↦ K' made sc) σ c}[Ev z.1.1] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + ε := by
-  rw [runR_bind]
+  rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _ (fun w ↦ ¬ ((∃ C, w.1.1 = some C ∧
       ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) ∧ SimOk w.1.2 w.2 ∧ Sized (N + 2 ^ 33) w.1.2 w.2 ∧
       EdgesLe σ w.1.2)) _ (ε := ε) fun w hw ↦ ?_).trans (add_le_add ?_ le_rfl)
@@ -401,7 +400,7 @@ constant, `α` and `s` not degenerate and the verifier returns no claims with pr
 `T`'s shape and the terms of `pr_sRest_le`. -/
 theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) :
-    Pr{let z ← runR (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
+    Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ z.1.1.m.alpha ∉ Membership.Completeness.alphaBadC ∧
         ¬ Membership.Completeness.SBad z.1.1.m.alpha z.1.1.m.s ∧ z.1.1.r = none] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
@@ -414,27 +413,27 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
   have hwf : zg.1.1.1.1.wellFormed = true := wellFormed_of_rel hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
-  have hi := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
+  have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
   generalize paddingCount = n
   refine pr_step _ _ _ _ _ fun zp hzp ↦ ?_
-  have hp := sized_of_mem_runR _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
+  have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (LeanPcs.draws n LeanPcs.uniformWord)) hi zp hzp
   have hokp : SimOk zp.1.2 zp.2 := simOk_of_mem_support_runS _ hoki zp hzp
   refine pr_step _ _ _ _ _ fun zw hzw ↦ ?_
-  have hw := sized_of_mem_runR _
+  have hw := sized_of_mem_support_runS _
     (lift_liftCoins_cost (draws zkAttempts (uniformTable (wDataVars + 2)))) hp zw hzw
   have hokw : SimOk zw.1.2 zw.2 := simOk_of_mem_support_runS _ hokp zw hzw
-  have hlen : zw.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runR_liftCoins_val hzw)
+  have hlen : zw.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runS_liftCoins_val hzw)
   obtain ⟨m₁, m₂, hm⟩ : ∃ m₁ m₂, zw.1.1 = [m₁, m₂] := by
     match zw.1.1, hlen with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   refine pr_step _ _ _ _ _ fun zc hzc ↦ ?_
-  have hcm := sized_of_mem_runR _
+  have hcm := sized_of_mem_support_runS _
     (show Common.QueryCostAtMost (wCommitLazy zw.1.1) callCost (2 ^ 33) by
       rw [hm]; exact lazyCommit_two_cost wValidL _ m₁ m₂) hw zc hzc
   have hokc : SimOk zc.1.2 zc.2 := simOk_of_mem_support_runS _ hokw zc hzc
   refine pr_step _ _ _ _ _ fun za hza ↦ ?_
-  have ha := sized_of_mem_runR _ (embedE_cost callCost askE_callCost _ _ (alphaE_cost _ _ _)) hcm za hza
+  have ha := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ (alphaE_cost _ _ _)) hcm za hza
   have hoka : SimOk za.1.2 za.2 := simOk_of_mem_support_runS _ hokc za hza
   have hre := alpha_rerun hza
   obtain ⟨hac, hst32⟩ := alphaRun_chain hza
@@ -444,8 +443,8 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     omega)
   rw [hac]
   refine pr_step _ _ _ _ _ fun zt hzt ↦ ?_
-  obtain ⟨ht1, ht2⟩ := mem_support_runR_liftCoins hzt
-  have hlent : zt.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runR_liftCoins_val hzt)
+  obtain ⟨ht1, ht2⟩ := mem_support_runS_liftCoins hzt
+  have hlent : zt.1.1.length = 2 := length_of_mem_support_draws _ _ _ (mem_support_runS_liftCoins_val hzt)
   obtain ⟨t₁, t₂, htm⟩ : ∃ t₁ t₂, zt.1.1 = [t₁, t₂] := by
     match zt.1.1, hlent with
     | [a, b], _ => exact ⟨a, b, rfl⟩

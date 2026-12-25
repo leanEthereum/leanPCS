@@ -296,10 +296,10 @@ theorem contLate_eq (cellsOf : GoodStart → Array K) (g : GoodStart) (index : O
   simp only [contB, endWith]
 
 /-- The run of a sequence after the padding words: the words, then the rest. -/
-theorem runR_padL_bind {β : Type} (k : List K → OracleComp LSpec β) (σ : RomSim) (c : RomCache) :
-    runR (padL >>= k) σ c = padD >>= fun pad ↦ runR (k pad) σ c := by
-  rw [runR_bind]
-  have h : runR padL σ c = (fun a ↦ ((a, σ), c)) <$> padD := runS_liftCoins _ σ c
+theorem runS_padL_bind {β : Type} (k : List K → OracleComp LSpec β) (σ : RomSim) (c : RomCache) :
+    runS (padL >>= k) σ c = padD >>= fun pad ↦ runS (k pad) σ c := by
+  rw [runS_bind]
+  have h : runS padL σ c = (fun a ↦ ((a, σ), c)) <$> padD := runS_liftCoins _ σ c
   rw [h, bind_map_left]
 
 /-- **From every state, `gameLate`'s ends with two cells output `true` within `badX`**, where `s ∉ K` or the decision
@@ -307,10 +307,10 @@ is constant. -/
 theorem contLate_le (cells₁ cells₂ : GoodStart → Array K) (g : GoodStart)
     (index : Option (Prover.Committed indexShapeD)) (m : Mid) (h : IsConst g ∨ m.s ∉ Set.range (algebraMap K E))
     (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runR (contLate cells₁ g index m) σ c}[z.1.1 = true] ≤
-      Pr{let z ← runR (contLate cells₂ g index m) σ c}[z.1.1 = true] + badX := by
+    Pr{let z ← runS (contLate cells₁ g index m) σ c}[z.1.1 = true] ≤
+      Pr{let z ← runS (contLate cells₂ g index m) σ c}[z.1.1 = true] + badX := by
   rcases h with ⟨b, hb⟩ | hs
-  · have hconst : ∀ cellsOf : GoodStart → Array K, Pr{let z ← runR (contLate cellsOf g index m) σ c}[z.1.1 = true] =
+  · have hconst : ∀ cellsOf : GoodStart → Array K, Pr{let z ← runS (contLate cellsOf g index m) σ c}[z.1.1 = true] =
         if b = true then 1 else 0 := fun cellsOf ↦ by
       have e : contLate cellsOf g index m = (do
           let pad ← padL
@@ -326,9 +326,9 @@ theorem contLate_le (cells₁ cells₂ : GoodStart → Array K) (g : GoodStart)
       rw [e, pr_then_const]
     rw [hconst, hconst]
     exact le_self_add
-  · rw [contLate_eq, contLate_eq, runR_padL_bind, runR_padL_bind]
+  · rw [contLate_eq, contLate_eq, runS_padL_bind, runS_padL_bind]
     exact pr_padD_le _ _ _ fun x hx ↦
-      tsum_rev_eq (cells₁ g) (cells₂ g) hs (fun v ↦ runR (restL g index m v) σ c) (fun z ↦ z.1.1 = true) hx
+      tsum_rev_eq (cells₁ g) (cells₂ g) hs (fun v ↦ runS (restL g index m v) σ c) (fun z ↦ z.1.1 = true) hx
 
 /-- **An event after a common draw**: continuations within `ε` off a bad value differ by the bad value's probability
 plus `ε`. -/
@@ -364,10 +364,10 @@ theorem gameLate_le (cells₁ cells₂ : GoodStart → Array K) (start : OracleC
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (gameLate cells₁ start))}[b = true] ≤
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (gameLate cells₂ start))}[b = true] +
         Pr{let y ← runRom (simulateQ (lazyImpl plainBase) (preL start))}[SInK y] + badX := by
-  rw [pr_runRom, pr_runRom, pr_runRom, gameLate_eq cells₁, gameLate_eq cells₂, runR_bind, runR_bind]
-  refine pr_bind_le_add_bad_add (runR (preL start) (Common.SimState.init Common.KState320.zero) ∅)
-    (fun z ↦ runR (contLate cells₁ z.1.1.1 z.1.1.2.1 z.1.1.2.2) z.1.2 z.2)
-    (fun z ↦ runR (contLate cells₂ z.1.1.1 z.1.1.2.1 z.1.1.2.2) z.1.2 z.2) (fun z ↦ z.1.1 = true)
+  rw [pr_runRom, pr_runRom, pr_runRom, gameLate_eq cells₁, gameLate_eq cells₂, runS_bind, runS_bind]
+  refine pr_bind_le_add_bad_add (runS (preL start) (Common.SimState.init Common.KState320.zero) ∅)
+    (fun z ↦ runS (contLate cells₁ z.1.1.1 z.1.1.2.1 z.1.1.2.2) z.1.2 z.2)
+    (fun z ↦ runS (contLate cells₂ z.1.1.1 z.1.1.2.1 z.1.1.2.2) z.1.2 z.2) (fun z ↦ z.1.1 = true)
     (fun z ↦ SInK z.1.1) badX fun z hz ↦ ?_
   refine contLate_le cells₁ cells₂ _ _ _ ?_ _ _
   by_cases hc : IsConst z.1.1.1

@@ -13,7 +13,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Merkle
 with probabilities within that of the bad events `M1` or `M2` of the Merkle-lazy world's log.
 
 The real game and the Merkle-lazy game are coupled (`Coupled.game`); the log does not change what
-the Merkle-lazy world computes (`relTriple_runR_runL`).
+the Merkle-lazy world computes (`relTriple_runS_runL`).
 -/
 
 @[expose] public section
@@ -38,46 +38,40 @@ variable {α : Type}
 
 omit [ZkLayout] [ZkLayoutFacts] in
 /-- A call of `ZSpec` in the real run: the indifferentiability simulator over the oracles. -/
-theorem runR_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
-    runR (liftM (LSpec.query (.inl t))) σ c =
+theorem runS_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
+    runS (liftM (LSpec.query (.inl t))) σ c =
       (simulateQ HFS.romImpl
         ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
-  simp [runR, lazyImpl, plainBase]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- A record of planted leaves does nothing in the real run. -/
-theorem runR_note (leaves : List Bytes) (σ : RomSim) (c : RomCache) :
-    runR (lazyOps.note leaves) σ c = pure (((), σ), c) := by
-  simp [runR, lazyOps, lazyImpl, plainBase]
+  simp [runS, lazyImpl, plainBase]
 
 omit [ZkLayoutFacts] in
 /-- **The logged run is the real run with a log**: the two runs of a computation of the game,
 from one cache, are coupled with the same value, state of the simulator and cache. -/
-theorem relTriple_runR_runL (Y : OracleComp LSpec α) (σ : RomSim)
+theorem relTriple_runS_runL (Y : OracleComp LSpec α) (σ : RomSim)
     (s : RomCache × List LazyEvent) :
-    RelTriple (runR Y σ s.1) (runL Y σ s) fun z w ↦ z.1 = w.1 ∧ z.2 = w.2.1 := by
+    RelTriple (runS Y σ s.1) (runL Y σ s) fun z w ↦ z.1 = w.1 ∧ z.2 = w.2.1 := by
   induction Y using OracleComp.inductionOn generalizing σ s with
   | pure a =>
-    rw [runR_pure, runL_pure]
+    rw [runS_pure, runL_pure]
     exact relTriple_pure_pure ⟨rfl, rfl⟩
   | query_bind t k ih =>
-    rw [runR_bind, runL_bind]
+    rw [runS_bind, runL_bind]
     refine relTriple_bind (R := fun z w ↦ z.1 = w.1 ∧ z.2 = w.2.1) ?_ fun z w h ↦ ?_
     · rcases t with t | ⟨data, digest⟩ | leaves
-      · show RelTriple (runR (liftM (LSpec.query (.inl t))) σ s.1)
+      · show RelTriple (runS (liftM (LSpec.query (.inl t))) σ s.1)
           (runL (liftM (LSpec.query (.inl t))) σ s) _
-        rw [runR_query_inl, runL_query_inl]
+        rw [runS_query_inl, runL_query_inl]
         exact relTriple_simulateQ_run _ _ (fun c s ↦ c = s.1) _ (fun t c s hcs ↦ by
           subst hcs
           rw [loggedBase_oracle_run]
           exact relTriple_map_right (relTriple_post_mono (relTriple_refl _) fun a b hab ↦ by
             cases hab; exact ⟨rfl, rfl⟩)) s.1 s rfl
-      · show RelTriple (runR (lazyOps.program data digest) σ s.1)
+      · show RelTriple (runS (lazyOps.program data digest) σ s.1)
           (runL (lazyOps.program data digest) σ s) _
-        rw [runR_program, runL_program]
+        rw [runS_program, runL_program]
         exact relTriple_pure_pure ⟨rfl, rfl⟩
-      · show RelTriple (runR (lazyOps.note leaves) σ s.1) (runL (lazyOps.note leaves) σ s) _
-        rw [runR_note, runL_note]
+      · show RelTriple (runS (lazyOps.note leaves) σ s.1) (runL (lazyOps.note leaves) σ s) _
+        rw [runS_note, runL_note]
         exact relTriple_pure_pure ⟨rfl, rfl⟩
     · obtain ⟨h1, h2⟩ := h
       rw [h1, h2]
@@ -102,26 +96,26 @@ theorem merkleLazy_untilBad : MerkleUntilBad := by
   set σ₀ : RomSim := Common.SimState.init Common.KState320.zero with hσ₀
   set R := realGameE env with hR
   set L := lazyWorldWith lazyOps false realPick env with hL
-  have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runR R σ₀ ∅ := by
-    simp [romWorldE, runRom, runR, StateT.run'_eq, hσ₀, hR]
-  have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runR L σ₀ ∅ := by
-    simp [lazyWorld, lazyGame, runRom, runR, StateT.run'_eq, hσ₀, hL]
+  have hrom : romWorldE env = (fun z ↦ z.1.1) <$> runS R σ₀ ∅ := by
+    simp [romWorldE, runRom, runS, StateT.run'_eq, hσ₀, hR]
+  have hhyb : lazyWorld false realPick env = (fun z ↦ z.1.1) <$> runS L σ₀ ∅ := by
+    simp [lazyWorld, lazyGame, runRom, runS, StateT.run'_eq, hσ₀, hL]
   have hlog : lazyWorldLogged env =
       (fun w ↦ (w.1.1, w.2.2)) <$> runL L σ₀ (∅, []) := by
     simp [lazyWorldLogged, lazyGame, runL, StateT.run'_eq, hσ₀, hL]
-  have hcoupled : RelTriple (runR R σ₀ ∅) (runL L σ₀ (∅, []))
+  have hcoupled : RelTriple (runS R σ₀ ∅) (runL L σ₀ (∅, []))
       fun z w ↦ BadX [] w.2.2 ∨ (z.1.2 = w.1.2 ∧ z.1.1 = w.1.1) :=
     Coupled.game env σ₀ ∅ (∅, []) cacheRel_empty
-  have herase : Pr{let z ← runR L σ₀ ∅}[z.1.1 = true] =
+  have herase : Pr{let z ← runS L σ₀ ∅}[z.1.1 = true] =
       Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true] := by
-    have h := relTriple_runR_runL L σ₀ (∅, [])
+    have h := relTriple_runS_runL L σ₀ (∅, [])
     refine le_antisymm (prEvent_le_of_relTriple h fun z w hzw hz ↦ by rw [← hzw.1]; exact hz)
       (prEvent_le_of_relTriple (relTriple_symm h) fun w z hzw hw ↦ by rw [hzw.1]; exact hw)
   rw [hrom, hhyb, hlog]
   simp only [prEvent_map]
   rw [herase]
   constructor
-  · calc Pr{let z ← runR R σ₀ ∅}[z.1.1 = true]
+  · calc Pr{let z ← runS R σ₀ ∅}[z.1.1 = true]
         ≤ Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true ∨ (M1 w.2.2 ∨ M2 w.2.2)] :=
           prEvent_le_of_relTriple hcoupled fun z w h hz ↦ by
             rcases h with hb | ⟨-, h⟩
@@ -133,7 +127,7 @@ theorem merkleLazy_untilBad : MerkleUntilBad := by
             Pr{let w ← runL L σ₀ (∅, [])}[w.1.1 = true ∧ ¬ (M1 w.2.2 ∨ M2 w.2.2)] :=
           prEvent_le_prEvent_add_prEvent_and_not _ _ _
       _ ≤ Pr{let w ← runL L σ₀ (∅, [])}[M1 w.2.2 ∨ M2 w.2.2] +
-            Pr{let z ← runR R σ₀ ∅}[z.1.1 = true] := by
+            Pr{let z ← runS R σ₀ ∅}[z.1.1 = true] := by
           gcongr
           refine prEvent_le_of_relTriple (relTriple_symm hcoupled) fun w z h hw ↦ ?_
           rcases h with hb | ⟨-, h⟩

@@ -66,12 +66,12 @@ theorem runRom_bind_le {α : Type} (X : OracleComp LSpec α) (f g : α → Oracl
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (X >>= g))}[b = true] +
         Pr{let a ← runRom (simulateQ (lazyImpl plainBase) X)}[B a] := by
   classical
-  rw [runRom_eq_runR, runRom_eq_runR, runRom_eq_runR, prEvent_map, prEvent_map, prEvent_map, runR_bind, runR_bind,
-    prEvent_bind_eq_tsum, prEvent_bind_eq_tsum, prEvent_eq_tsum_ite (runR X _ _), ← tsum_add]
+  rw [runRom_eq_runS, runRom_eq_runS, runRom_eq_runS, prEvent_map, prEvent_map, prEvent_map, runS_bind, runS_bind,
+    prEvent_bind_eq_tsum, prEvent_bind_eq_tsum, prEvent_eq_tsum_ite (runS X _ _), ← tsum_add]
   refine tsum_le_tsum fun z ↦ ?_
   by_cases hB : B z.1.1
   · simp only [hB, ↓reduceIte]
-    calc _ ≤ Pr{let y ← runR X (Common.SimState.init Common.KState320.zero) ∅}[y = z] * 1 := by
+    calc _ ≤ Pr{let y ← runS X (Common.SimState.init Common.KState320.zero) ∅}[y = z] * 1 := by
           gcongr; apply prEvent_le_one
       _ ≤ _ := by rw [mul_one]; exact le_add_self
   · simp only [hB, ↓reduceIte, add_zero, h _ hB, le_refl]
@@ -185,7 +185,7 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
         simp only [st, embedE_map, bind_map_left, trueStart, bind_assoc, embedE_pure']
       rw [e]
       exact OEq.then_const _ true
-    rw [idealWith, pr_eq_of_oeq h, runRom_eq_runR, runR_pure]
+    rw [idealWith, pr_eq_of_oeq h, runRom_eq_runS, runS_pure]
     simp
   have hW : Pr{let b ← hybW1With (Subtype.val <$> st)}[b = true] =
       Pr{let a ← runRom (simulateQ (lazyImpl plainBase) (proverRun start))}[a.2.isSome = true] := by
@@ -197,8 +197,8 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
       simp only [st, proverRun, embedE_map, bind_map_left, trueStart, bind_assoc, pure_bind]
       refine bind_congr fun s ↦ bind_congr fun o ↦ ?_
       rcases o with _ | p <;> simp [orFalse, embedE_pure']
-    rw [e, runRom_eq_runR, runRom_eq_runR, runR_bind, map_bind, prEvent_map]
-    simp only [runR_pure, map_pure, bind_pure_comp, prEvent_map]
+    rw [e, runRom_eq_runS, runRom_eq_runS, runS_bind, map_bind, prEvent_map]
+    simp only [runS_pure, map_pure, bind_pure_comp, prEvent_map]
   rw [prEvent_not_eq_one_sub, ← hW]
   rw [hideal] at hc
   exact tsub_le_iff_left.mpr hc
