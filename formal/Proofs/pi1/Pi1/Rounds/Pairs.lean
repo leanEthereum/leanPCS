@@ -36,8 +36,8 @@ round:
   twice and the corners.
 * **The whole batch** (`BatchState3 b P target rs`): the first `P.vars / 2` records are pair rounds, the rest
   plain rounds (`claimAfterPlain`, `roundCoeffs`; `SumOracle.round_sound`, `2 / |E|`) continuing from the pairs'
-  claim and point (`claimAfter3`, `pointAfter3`). **`batchState3_step`**: at `P.vars = 2 np + 1`, a record `rs.length ≤ np`
-  turns the state true with probability at most `8 / |E|` for a pair (`rs.length < np`) and
+  claim and point (`claimAfter3`, `pointAfter3`). **`batchState3_step`**: at `P.vars = 2 np + 1`, a record
+  `rs.length ≤ np` turns the state true with probability at most `8 / |E|` for a pair (`rs.length < np`) and
   `2 / |E|` for the last plain round; `batchState3_nil` (the start: the target is the sum),
   `batchState3_full`, `batchState3_full_np` (the end: the claim is `Σ_k c_k Â_k(r) B̂_k(r)` at the point,
   `ProdSum.T_full`).
