@@ -94,7 +94,6 @@ include hpure hbind
 
 -- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
-omit [LawfulMonad m] [LawfulMonad n] in
 theorem chalsWith_natural (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     φ (Membership.Soundness.chalsWith π index input) =
       Membership.Soundness.chalsWith (fun x ↦ φ (π x)) index input := by

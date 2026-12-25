@@ -32,21 +32,24 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-omit [LawfulMonad m] [LawfulMonad n] in
+/-- **The chaining function.** -/
+theorem chainHashWith_natural (data : Bytes) :
+    φ (chainHashWith π data) = chainHashWith (fun x ↦ φ (π x)) data := by
+  simp only [chainHashWith, map_eq_bind_pure_comp, hbind, hpure, Function.comp_def,
+    LeanPcs.Natural.shake256_320With_natural φ hpure hbind]
+
 /-- **The chain's start.** -/
 theorem initWith_natural (label : Bytes) :
     φ (Chain.initWith π label) = Chain.initWith (fun x ↦ φ (π x)) label := by
-  simp only [Chain.initWith, hbind, hpure, LeanPcs.Common.keccak256With_natural φ hpure hbind]
+  simp only [Chain.initWith, hbind, hpure, chainHashWith_natural φ hpure hbind]
 
-omit [LawfulMonad m] [LawfulMonad n] in
 /-- **A challenge.** -/
 theorem sampleWith_natural (chain : Chain) :
     φ (chain.sampleWith π) = chain.sampleWith (fun x ↦ φ (π x)) := by
-  simp only [Chain.sampleWith, hbind, hpure, LeanPcs.Common.keccak256With_natural φ hpure hbind]
+  simp only [Chain.sampleWith, hbind, hpure, chainHashWith_natural φ hpure hbind]
 
 -- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
-omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The reduction.** -/
 theorem reduceWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :
@@ -59,7 +62,6 @@ theorem reduceWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     | split
     | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
 
-omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The verifier.** -/
 theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E)
     (logRows : ℕ) :
