@@ -86,7 +86,7 @@ theorem endWith_const (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) 
     endWith wp x wv tv data = (do
       let _ ← wp x.m.wC (wPointR x.r) wv
       let _ ← embedE (indexOpenE x.index x.r)
-      let _ ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+      let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
         (tPointR x.r) tv
       pure ()) >>= fun _ ↦ pure b := by
   simp only [endWith, hb, embedE_pure', bind_assoc, pure_bind]

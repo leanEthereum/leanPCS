@@ -182,7 +182,7 @@ theorem realWorldPre_eq :
 
 /-- **In the game, `hybW1` after the pre-proof phase outputs as the transfer's game.** -/
 theorem hybW1_pre_oeq :
-    OEq (@realGameE wZkLayout (envWWith (Subtype.val <$> startPre pre)))
+    OEq (realGameE (envWWith (Subtype.val <$> startPre pre)))
       (embedZ (maskedGameZ pre selOf fun c ↦ c.distinguish)) := by
   classical
   rw [realGameE_envWWith]

@@ -138,7 +138,7 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (hK : ∀ made sc σ' c', ∀ z ∈ support (runS (K' made sc) σ' c'), Ev z → P sc.1)
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>=
-        fun tMasks ↦ lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
+        fun tMasks ↦ lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
           [(rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
             (rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
@@ -155,7 +155,7 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     match zt.1.1, hlen with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   rw [hm]
-  refine le_trans ?_ (commit_chal_le hsz tValidL (@fakePick tZkLayout tDataVars) m₁ m₂ hst P hB)
+  refine le_trans ?_ (commit_chal_le hsz tValidL (fakePick tZkLayout tDataVars) m₁ m₂ hst P hB)
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun w _ ↦ ?_
   rw [runS_bind, embedE_sampleWith_lazy]

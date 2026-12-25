@@ -169,8 +169,8 @@ def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Optio
 def EnvCost (C : Nat) : Prop :=
   ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
     (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 2 ^ 80) →
-    @Environment.CallsAtMost wZkLayout (envWWith start) (Q + C) ∧
-      @Environment.CallsAtMost tZkLayout (envTWith start) (Q + C)
+    Environment.CallsAtMost (envWWith start) (Q + C) ∧
+      Environment.CallsAtMost (envTWith start) (Q + C)
 
 /-- **The environments' calls are proved** (`Cost.lean`): at most `envCalls = 2^84`. -/
 theorem envCost_holds : EnvCost envCalls := fun _ _ hQ hst ↦

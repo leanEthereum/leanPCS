@@ -86,10 +86,10 @@ theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (
     exact (revealedAt_five _ _ _ _).trans (by rw [← hrev])
   obtain ⟨hd, hw, ht⟩ := claims_good hW hrel pad.toArray hα hrv hcl
   refine Or.inr ⟨?_, ?_, ?_⟩
-  · show @ZkLayout.value wZkLayout _ (wDataOf x.cols) (wPointR x.r) = wValueR x.r
+  · show wZkLayout.value (wDataOf x.cols) (wPointR x.r) = wValueR x.r
     rw [hr, hcols]
     exact hw
-  · show @ZkLayout.value tZkLayout _ (tWordsOf (tDataAt x.g.1.1 x.cols x.m.alpha)) (tPointR x.r) = tValueR x.r
+  · show tZkLayout.value (tWordsOf (tDataAt x.g.1.1 x.cols x.m.alpha)) (tPointR x.r) = tValueR x.r
     rw [hr, hcols]
     exact ht
   · show (tDataAt x.g.1.1 x.cols x.m.alpha).isSome

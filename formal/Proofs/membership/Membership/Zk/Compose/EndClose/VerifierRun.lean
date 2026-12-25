@@ -356,7 +356,7 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
           (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm
             >>=
             fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
-    Pr{let z ← runS (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
+    Pr{let z ← runS (lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
           [(rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
             tDataVars)).commitment.root)).1,
@@ -373,7 +373,7 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     rw [hC, Option.getD_some, embedE_sampleWith_lazy]
     exact hK C _ _ hok' hsz hle hr
   · refine (prEvent_le_of_support _ _ _ fun w hws hn ↦ ?_).trans
-      (commit_readyF_le hσ tValidL (@fakePick tZkLayout tDataVars) m₁ m₂ hst)
+      (commit_readyF_le hσ tValidL (fakePick tZkLayout tDataVars) m₁ m₂ hst)
     by_contra hg
     have hfwd := hws
     rw [← lazyCommit_fwd] at hfwd

@@ -317,7 +317,7 @@ theorem contLate_le (cells₁ cells₂ : GoodStart → Array K) (g : GoodStart)
           let x : Run := ⟨g, index, colsOf #[] #[], m, revOf (cellsOf g) pad m.s, r⟩
           let _ ← wProveLazy x.m.wC (wPointR x.r) (wValueR x.r)
           let _ ← embedE (indexOpenE x.index x.r)
-          let _ ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+          let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
             (tPointR x.r) (tValueR x.r)
           pure ()) >>= fun _ ↦ pure b := by
         rw [contLate_eq]

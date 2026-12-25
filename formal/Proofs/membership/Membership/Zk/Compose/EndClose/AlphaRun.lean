@@ -66,7 +66,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     match zt.1.1, hlen with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   rw [hm]
-  refine le_trans ?_ (commit_alpha_le hsz hok' wValidL (@fakePick wZkLayout wDataVars) m₁ m₂
+  refine le_trans ?_ (commit_alpha_le hsz hok' wValidL (fakePick wZkLayout wDataVars) m₁ m₂
     (label indexCom statement) P hB)
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun w _ ↦ ?_

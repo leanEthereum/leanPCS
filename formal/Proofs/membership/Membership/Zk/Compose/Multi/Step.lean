@@ -48,7 +48,7 @@ noncomputable def maskedE (statement : Statement) (witness : Witness) : OracleCo
 /-- **`hybW1` after a first phase** is the phase, `hybW1`'s prover, then the decision (`false` on a refusal), as the
 game's output from every state. -/
 theorem realGameE_envW_oeq (start : OracleComp ESpec Start) :
-    OEq (@realGameE wZkLayout (envWWith start))
+    OEq (realGameE (envWWith start))
       (embedE start >>= fun s ↦ embedE (maskedA s.1 s.2.1) >>= orFalse fun p ↦ embedE (s.2.2 p)) := by
   rw [realGameE_envWWith]
   simp only [maskedA, embedE_maskedProverWith]

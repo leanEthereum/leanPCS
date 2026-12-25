@@ -71,24 +71,24 @@ otherwise the proof made (`proofOfAll`). -/
 noncomputable def maskedProverWith (statement : Statement) (witness : Witness) : m (Option (Option Proof)) := do
   let (index, cols) ← prefixWith H π lift witness
   let wMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  match ← @maskedCommitH wZkLayout _ _ H π wDataVars Spec.Frame.logInvRate (wDataOf cols) wMasks with
+  match ← maskedCommitH wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols) wMasks with
   | none => pure none
   | some wC =>
     let (alpha, ch) ← alphaWith π statement (indexComOf index) wC.commitment
     let data := tDataAt statement cols alpha
     let tMasks ← lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-    match ← @maskedCommitH tZkLayout _ _ H π tDataVars Spec.Frame.logInvRate (tWordsOf data) tMasks with
+    match ← maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate (tWordsOf data) tMasks with
     | none =>
-      let _ ← @zkProveStopH wZkLayout _ _ H π _ _ wC default grindTries
+      let _ ← zkProveStopH wZkLayout H π wC default grindTries
       pure none
     | some tC =>
       let (revealed, r) ← claimsWith π statement (indexComOf index) wC.commitment tC.commitment ch cols
-      let wO ← @zkProveStopH wZkLayout _ _ H π _ _ wC
+      let wO ← zkProveStopH wZkLayout H π wC
         (match r with
           | some (_, claims) => wPointOf claims.witness.point
           | none => default) grindTries
       let iO ← indexOpenWith H π index r
-      let tO ← @zkProveStopH tZkLayout _ _ H π _ _ tC
+      let tO ← zkProveStopH tZkLayout H π tC
         (match r with
           | some (_, claims) => tPointOf claims.copy.point
           | none => default) grindTries
@@ -136,22 +136,22 @@ theorem indexOpenWith_natural (index : Option (Prover.Committed indexShapeD)) (r
 theorem maskedProverWith_natural (statement : Statement) (witness : Witness) :
     φ (maskedProverWith H π lift statement witness) =
       maskedProverWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) statement witness := by
-  have hW : ∀ data masks, φ (@maskedCommitH wZkLayout _ _ H π wDataVars Spec.Frame.logInvRate data masks) =
-      @maskedCommitH wZkLayout _ _ (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) wDataVars Spec.Frame.logInvRate data
+  have hW : ∀ data masks, φ (maskedCommitH wZkLayout H π (n := wDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := wDataVars) Spec.Frame.logInvRate data
         masks :=
-    fun data masks ↦ @maskedCommitH_natural wZkLayout _ _ _ _ _ _ φ hpure hbind H π _ _ data masks
-  have hT : ∀ data masks, φ (@maskedCommitH tZkLayout _ _ H π tDataVars Spec.Frame.logInvRate data masks) =
-      @maskedCommitH tZkLayout _ _ (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) tDataVars Spec.Frame.logInvRate data
+    fun data masks ↦ maskedCommitH_natural (L := wZkLayout) φ hpure hbind H π _ data masks
+  have hT : ∀ data masks, φ (maskedCommitH tZkLayout H π (n := tDataVars) Spec.Frame.logInvRate data masks) =
+      maskedCommitH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (n := tDataVars) Spec.Frame.logInvRate data
         masks :=
-    fun data masks ↦ @maskedCommitH_natural tZkLayout _ _ _ _ _ _ φ hpure hbind H π _ _ data masks
+    fun data masks ↦ maskedCommitH_natural (L := tZkLayout) φ hpure hbind H π _ data masks
   have hWo : ∀ (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) p,
-      φ (@zkProveStopH wZkLayout _ _ H π _ _ c p grindTries) =
-        @zkProveStopH wZkLayout _ _ (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) _ _ c p grindTries :=
-    fun c p ↦ @zkProveStopH_natural wZkLayout _ _ _ _ _ _ φ hpure hbind H π _ _ c p _
+      φ (zkProveStopH wZkLayout H π c p grindTries) =
+        zkProveStopH wZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
+    fun c p ↦ zkProveStopH_natural (L := wZkLayout) φ hpure hbind H π c p _
   have hTo : ∀ (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) p,
-      φ (@zkProveStopH tZkLayout _ _ H π _ _ c p grindTries) =
-        @zkProveStopH tZkLayout _ _ (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) _ _ c p grindTries :=
-    fun c p ↦ @zkProveStopH_natural tZkLayout _ _ _ _ _ _ φ hpure hbind H π _ _ c p _
+      φ (zkProveStopH tZkLayout H π c p grindTries) =
+        zkProveStopH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
+    fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _
   unfold maskedProverWith
   simp only [hbind, prefixWith_natural φ hpure hbind, hW]
   refine bind_congr fun x ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_
@@ -259,10 +259,10 @@ theorem embedE_indexOpenE (index : Option (Prover.Committed indexShapeD)) (r : O
 
 /-- **`hybW1`'s game is the first phase, the masked prover, and `false` or the decision.** -/
 theorem realGameE_envWWith (start : OracleComp ESpec Start) :
-    @realGameE wZkLayout (envWWith start) =
+    realGameE (envWWith start) =
       embedE start >>= fun s ↦ maskedProverWith lazyOps.hash lazyOps.perm lazyOps.lift s.1 s.2.1 >>=
         orFalse fun p ↦ embedE (s.2.2 p) := by
-  have hv : @ZkLayout.Valid wZkLayout wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [realGameE, lazyOps_env, envWWith, maskedProverWith, prefixWith, embedE_bind', embedE_pure',
     bind_assoc, pure_bind, embedE_liftE', hv, ↓reduceIte, embedE_prefixE, embedE_alphaE, embedE_maskedCommitH]
   refine bind_congr fun s ↦ bind_congr fun i ↦ bind_congr fun pad ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_

@@ -115,12 +115,12 @@ theorem tTable_tWordsOf (d : TData) (masks : Nat → Nat → Array K) :
 
 /-- **`T`'s layout's table of some data's words with zero masks is `tWords`.** -/
 theorem tTable_zero (d : TData) :
-    @ZkLayout.table tZkLayout tDataVars (tWordsOf (some d)) (Vector.replicate _ 0) =
+    tZkLayout.table (n := tDataVars) (tWordsOf (some d)) (Vector.replicate _ 0) =
       Membership.Completeness.tWords d
         (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray) := by
-  have h := @IsTLayout.table tZkLayout Membership.Zk.T.t_isTLayout (tWordsOf (some d)) (Vector.replicate _ 0)
+  have h := IsTLayout.table (L := tZkLayout) Membership.Zk.T.t_isTLayout (tWordsOf (some d)) (Vector.replicate _ 0)
   rw [tTable_tWordsOf] at h
-  rw [Membership.Completeness.tWords_eq, ← toWords_toArray (@ZkLayout.table tZkLayout tDataVars (tWordsOf (some d))
+  rw [Membership.Completeness.tWords_eq, ← toWords_toArray (tZkLayout.table (n := tDataVars) (tWordsOf (some d))
     (Vector.replicate _ 0)), h]
   rfl
 
@@ -136,18 +136,18 @@ theorem toWords_toArray_of_size {n : Nat} {A : Array K} (h : A.size = 2 ^ n) : (
 /-- **`W`'s layout's table of the columns' data with zero masks is `wWords`.** -/
 theorem wTable_zero (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv : cols.vC = coefficients 23 0 cols.v)
     (hus : cols.u.size = 2 ^ 23) (hvs : cols.v.size = 2 ^ 23) :
-    @ZkLayout.table wZkLayout wDataVars (wDataOf cols) (Vector.replicate _ 0) =
+    wZkLayout.table (n := wDataVars) (wDataOf cols) (Vector.replicate _ 0) =
       Membership.Completeness.wWords cols.u cols.v
         (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray) := by
-  have h := @IsWLayout.table wZkLayout Membership.Zk.W.w_isWLayout (wDataOf cols) (Vector.replicate _ 0)
+  have h := IsWLayout.table (L := wZkLayout) Membership.Zk.W.w_isWLayout (wDataOf cols) (Vector.replicate _ 0)
   have hd : (wDataOf cols).toArray = coefficients 23 0 cols.u ++ coefficients 23 0 cols.v := by
     have h1 := Membership.Completeness.coefficients23_size cols.u hus
     have h2 := Membership.Completeness.coefficients23_size cols.v hvs
     rw [wDataOf, hu, hv]
     exact toWords_toArray_of_size (by rw [Array.size_append, h1, h2]; rfl)
   rw [hd] at h
-  rw [Membership.Completeness.wWords_eq, ← toWords_toArray (@ZkLayout.table wZkLayout wDataVars (wDataOf cols)
+  rw [Membership.Completeness.wWords_eq, ← toWords_toArray (wZkLayout.table (n := wDataVars) (wDataOf cols)
     (Vector.replicate _ 0)), h]
   rfl
 
@@ -174,13 +174,13 @@ theorem wPointOf_embedPoint {q : List E} (hq : q.length = 24) : (wPointOf (embed
 /-- **`W`'s layout's value at the data point of an embedded point** is the table's at the point. -/
 theorem wValue_eq (cols : Columns) (hu : cols.uC = coefficients 23 0 cols.u) (hv : cols.vC = coefficients 23 0 cols.v)
     (hus : cols.u.size = 2 ^ 23) (hvs : cols.v.size = 2 ^ 23) {q : List E} (hq : q.length = 24) :
-    @ZkLayout.value wZkLayout wDataVars (wDataOf cols) (wPointOf (embedPoint q)) =
+    wZkLayout.value (n := wDataVars) (wDataOf cols) (wPointOf (embedPoint q)) =
       evalWords (Membership.Completeness.wWords cols.u cols.v
         (wMaskLow (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)
         (wMaskHigh (wDataVars + 2) (Vector.replicate (2 ^ (wDataVars + 2)) (0 : K)).toArray)) (embedPoint q) := by
   have h := @ZkLayoutFacts.layoutEval wZkLayout Membership.Zk.W.w_facts wDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩
     (wDataOf cols) (Vector.replicate _ 0) (wPointOf (embedPoint q))
-  rw [← h, wTable_zero cols hu hv hus hvs, @IsWLayout.point wZkLayout Membership.Zk.W.w_isWLayout,
+  rw [← h, wTable_zero cols hu hv hus hvs, IsWLayout.point (L := wZkLayout) Membership.Zk.W.w_isWLayout,
     wPointOf_embedPoint hq]
   rfl
 
@@ -224,7 +224,7 @@ theorem tEmbed_tPointOf {p : List E} (hp : p.length = 23) (e0 e1 z k : E)
 
 /-- **`T`'s layout's value at the data point of a copy claim's point** is the table's at the point. -/
 theorem tValue_eq (d : TData) {p : List E} (hp : p.length = 23) (e0 e1 z k : E) (he : (e0, e1) = limbCoordinates.1) :
-    @ZkLayout.value tZkLayout tDataVars (tWordsOf (some d))
+    tZkLayout.value (n := tDataVars) (tWordsOf (some d))
         (tPointOf (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k])) =
       evalWords (Membership.Completeness.tWords d
         (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray))
@@ -258,9 +258,9 @@ theorem claims_good (hW : Membership.Completeness.wiringCheck = true) {st : Stat
     (hrv : revealedAt (deployedIndex ()) (columnsFrom w pad).uC (columnsFrom w pad).vC s = [X, C, S, NU, NV])
     (hcl : claimsAt logRows st.words α s t r X C S NU NV = some cl) :
     (tDataAt st (columnsFrom w pad) α).isSome ∧
-      @ZkLayout.value wZkLayout wDataVars (wDataOf (columnsFrom w pad)) (wPointOf cl.witness.point) =
+      wZkLayout.value (n := wDataVars) (wDataOf (columnsFrom w pad)) (wPointOf cl.witness.point) =
         cl.witness.value ∧
-      @ZkLayout.value tZkLayout tDataVars (tWordsOf (tDataAt st (columnsFrom w pad) α)) (tPointOf cl.copy.point) =
+      tZkLayout.value (n := tDataVars) (tWordsOf (tDataAt st (columnsFrom w pad) α)) (tPointOf cl.copy.point) =
         cl.copy.value := by
   have hcu : (columnsFrom w pad).u = (columnsOf (deployedIndex ()) (cells (deployedIndex ()).circuit w) pad).1 := by
     simp only [columnsFrom]

@@ -133,19 +133,19 @@ theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed
     (h1 : a.2.state.length = 32) (h2 : a.2.pending = [])
     (hl : blocks (label (indexComOf index) st).length ≤ labelCalls) :
     Common.QueryCostAtMost (liftZ (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>= fun tm ↦
-      @maskedCommitH tZkLayout _ _ callH callPi tDataVars Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm
+      maskedCommitH tZkLayout callH callPi (n := tDataVars) Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm
         >>= fun c ↦ match c with
         | none => do
-          let _ ← @zkProveStopH wZkLayout _ _ callH callPi _ _ wC default grindTries
+          let _ ← zkProveStopH wZkLayout callH callPi wC default grindTries
           pure none
         | some tC => do
           let (revealed, r) ← claimsWith callPi st (indexComOf index) wC.commitment tC.commitment a.2 cols
-          let wO ← @zkProveStopH wZkLayout _ _ callH callPi _ _ wC
+          let wO ← zkProveStopH wZkLayout callH callPi wC
             (match r with
               | some (_, claims) => wPointOf claims.witness.point
               | none => default) grindTries
           let iO ← indexOpenWith callH callPi index r
-          let tO ← @zkProveStopH tZkLayout _ _ callH callPi _ _ tC
+          let tO ← zkProveStopH tZkLayout callH callPi tC
             (match r with
               | some (_, claims) => tPointOf claims.copy.point
               | none => default) grindTries

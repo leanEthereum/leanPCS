@@ -160,19 +160,19 @@ theorem maskedAfterAlphaG_cost (st : Statement) (index : Option (Prover.Committe
     (h1 : a.2.state.length = 32) (h2 : a.2.pending = [])
     (hl : blocks (label (indexComOf index) st).length ≤ 2) :
     Common.QueryCostAtMost (lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>= fun tm ↦
-      @maskedCommitH tZkLayout _ _ H F tDataVars Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm
+      maskedCommitH tZkLayout H F (n := tDataVars) Spec.Frame.logInvRate (tWordsOf (tDataAt st cols a.1)) tm
         >>= fun c ↦ match c with
         | none => do
-          let _ ← @zkProveStopH wZkLayout _ _ H F _ _ wC default grindTries
+          let _ ← zkProveStopH wZkLayout H F wC default grindTries
           pure none
         | some tC => do
           let (revealed, r) ← claimsWith F st (indexComOf index) wC.commitment tC.commitment a.2 cols
-          let wO ← @zkProveStopH wZkLayout _ _ H F _ _ wC
+          let wO ← zkProveStopH wZkLayout H F wC
             (match r with
               | some (_, claims) => wPointOf claims.witness.point
               | none => default) grindTries
           let iO ← indexOpenWith H F index r
-          let tO ← @zkProveStopH tZkLayout _ _ H F _ _ tC
+          let tO ← zkProveStopH tZkLayout H F tC
             (match r with
               | some (_, claims) => tPointOf claims.copy.point
               | none => default) grindTries
@@ -453,11 +453,11 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   refine Common.QueryCostAtMost.mono ?_ fakeBudget_le
   unfold fakeProof fakeBudget
   simp only [toE_bind, toE_lazyCommit,
-    @toE_lazyProve wZkLayout,
-    @toE_lazyProve tZkLayout, toE_lazyOps_lift]
+    toE_lazyProve (L := wZkLayout),
+    toE_lazyProve (L := tZkLayout), toE_lazyOps_lift]
   refine cost_bind (toE_embedE_cost (Calls.commitH_cost' hashCost_embed indexShapeD _)) (fun index ↦ ?_) le_rfl
   refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
-  refine cost_bind (@lazyCommitE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ wm |>.mono (by
+  refine cost_bind (lazyCommitE_cost' (L := wZkLayout) _ _ ⟨rfl, rfl⟩ wm |>.mono (by
     rw [length_of_mem_support_draws _ _ wm hwm])) (fun wc ↦ ?_) le_rfl
   rw [alphaE_eq]
   refine LeanPcs.Zk.Calls.cost_bind_of_support (a := 2 +
@@ -467,7 +467,7 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   obtain ⟨_, ch⟩ := a
   dsimp only at h1 h2 ⊢
   refine liftE_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
-  refine cost_bind (@lazyCommitE_cost' tZkLayout _ _ _ ⟨rfl, rfl⟩ tm |>.mono (by
+  refine cost_bind (lazyCommitE_cost' (L := tZkLayout) _ _ ⟨rfl, rfl⟩ tm |>.mono (by
     rw [length_of_mem_support_draws _ _ tm htm])) (fun tc ↦ ?_) le_rfl
   refine cost_bind (a := 2) (toE_embedE_cost (sampleWithG_cost hashCost_embed (chainOk_absorbAll h1 h2 (by simp))))
     (fun sp ↦ ?_) le_rfl
@@ -479,11 +479,11 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   refine cost_bind (a := 2 + 8) (toE_embedE_cost ((verifyWithG_cost hashCost_embed _ _ _ _).mono
     (Nat.add_le_add_right (hl _) 8))) (fun r ↦ ?_) le_rfl
   refine cost_bind (a := lazyOpenCost wShapeD) (b := openCost grindTries indexShapeD + lazyOpenCost tShapeD)
-    (@lazyProveE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ _ _ _) (fun wO ↦ ?_) le_rfl
+    (lazyProveE_cost' (L := wZkLayout) _ _ ⟨rfl, rfl⟩ _ _ _) (fun wO ↦ ?_) le_rfl
   obtain ⟨_, _⟩ := wO
   refine cost_bind (a := openCost grindTries indexShapeD) (b := lazyOpenCost tShapeD)
     (toE_embedE_cost (indexOpenWithG_cost hashCost_embed _ _)) (fun _ ↦ ?_) le_rfl
-  refine cost_bind (a := lazyOpenCost tShapeD) (b := 0) (@lazyProveE_cost' tZkLayout _ _ _ ⟨rfl, rfl⟩ _ _ _)
+  refine cost_bind (a := lazyOpenCost tShapeD) (b := 0) (lazyProveE_cost' (L := tZkLayout) _ _ ⟨rfl, rfl⟩ _ _ _)
     (fun tO ↦ ?_) (by omega)
   obtain ⟨_, _⟩ := tO
   exact cost_pure _ _
