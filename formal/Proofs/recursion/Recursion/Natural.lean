@@ -216,7 +216,7 @@ include hpure hbind in
 /-- **π2's verifier through a monad morphism** is π2's verifier over `φ ∘ π`. -/
 theorem verifyWith_natural (inst : Instance) (claim stream : Bytes) :
     φ (inst.verifyWith (m := m) π claim stream) = inst.verifyWith (m := n) (fun x ↦ φ (π x)) claim stream := by
-  unfold Instance.verifyWith
+  unfold Instance.verifyWith Spec.Pi1.seedWith
   split
   · exact hpure _
   next publicInput _ =>

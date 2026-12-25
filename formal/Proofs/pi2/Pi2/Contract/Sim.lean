@@ -2,6 +2,7 @@ module
 
 public import Pi2.Contract.Replay
 public import Base.Evm.Ops
+import PcsUse.Basic
 
 /-!
 # The replay simulates the verifier

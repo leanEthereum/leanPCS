@@ -44,10 +44,10 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (125.0 bits). -/
+  `Pi1.ksBound Q` (144.0 bits). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
-  merge hazard's `Pi1.hazardBound Q` (124.5 bits). -/
+  merge hazard's `Pi1.hazardBound Q` (144.0 bits). -/
   recordedKnowledgeSoundness : Pi1.RecordedKnowledgeSoundness extractor
   /-- The honest proof is rejected with probability at most `Pi1.completenessBound Q`. -/
   completeness : Pi1.Completeness
@@ -56,7 +56,7 @@ structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
 holds π1's stream (π2's extractor in the reduction is leanPCS's, read there). -/
 structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (pi2StreamCells : Recursion.StreamCells) : Prop where
-  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 127.5 bits in both folds)
+  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 148.19 bits in D8t, 148.61 in S32)
   or one of two explicit adversaries' (π1's, by its recorded graph, and an `h40` collision), both at Keccak-f[1600]
   itself: a reduction, those two terms bounded by no theorem. -/
   knowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells

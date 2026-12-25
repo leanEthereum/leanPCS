@@ -23,6 +23,8 @@ open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2B
 theorem roundError_ge (fold : Fold) : (2 ^ 43 + 2 ^ 41) / 2 ^ 192 ≤ pi2RoundError fold := by
   cases fold <;> norm_num [pi2RoundError]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
 /-- From `2^149` calls on, `pi2Bound` is at least one. -/
 theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 149) : 1 ≤ pi2Bound fold Q := by
   have hQ' : (2 : Rat) ^ 149 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQ
