@@ -189,7 +189,76 @@ theorem joinInv_join_empty {P : List (Nat × Nat)} {S N a c : Nat} {first last :
     rw [getD_set!_ne _ _ _ (Ne.symm hxc)]
     exact hfix x hxN hxP
 
-/-- **A join keeps the invariant**: cell `c`, new, joins slot `a`. -/
+/-- A list whose head is `f` is nonempty, and `f` is its entry `0`. -/
+theorem head?_eq_some_getD {l : List Nat} {f : Nat} (h : l.head? = some f) : 0 < l.length ∧ f = l.getD 0 0 := by
+  cases l with
+  | nil => simp at h
+  | cons y ys =>
+    simp only [List.head?_cons, Option.some.injEq] at h
+    simp [h]
+
+/-- **A join to a nonempty slot keeps the invariant**: the new cell `c` comes after the slot's last cell and before
+its first `f`, and becomes its last. -/
+theorem joinInv_join_nonempty {P : List (Nat × Nat)} {S N a c f : Nat} {first last : Array (Option Nat)}
+    {sigma : Array Nat} (h : JoinInv P S N ⟨first, last, sigma⟩) (hP : OneSlot P) (hPN : ∀ p ∈ P, p.2 < N)
+    (haS : a < S) (hcN : c < N) (hcl : ∀ b, c ∉ cellsOf P b)
+    (hnew : ∀ x, x ∉ (P ++ [(a, c)]).map Prod.snd → x ≠ c ∧ x ∉ P.map Prod.snd)
+    (hfirst : first.getD a none = some f) :
+    JoinInv (P ++ [(a, c)]) S N
+      ⟨first, last.set! a (some c), (sigma.set! ((last.getD a none).getD 0) c).set! c f⟩ := by
+  obtain ⟨hfs, hls, hss, hf, hl, hcyc, hfix⟩ := h
+  simp only at hfs hls hss hf hl hcyc hfix
+  have hfa := hf a haS
+  have hla := hl a haS
+  have hcya := hcyc a haS
+  obtain ⟨l, hlP⟩ : ∃ l, cellsOf P a = l := ⟨_, rfl⟩
+  rw [hfirst, hlP] at hfa
+  rw [hlP] at hla hcya
+  have hlnd : l.Nodup := hlP ▸ cellsOf_nodup hP a
+  have hcl' : c ∉ l := hlP ▸ hcl a
+  obtain ⟨hlen, hf0⟩ := head?_eq_some_getD hfa.symm
+  -- the slot's last cell: in `P`, not `c`, in no other slot
+  have hprev : (last.getD a none).getD 0 = l.getD (l.length - 1) 0 := by
+    rw [hla, List.getLast?_eq_getElem?, List.getD_eq_getElem?_getD]
+  rw [hprev]
+  have hprev_mem : l.getD (l.length - 1) 0 ∈ l := Base.getD_mem' (by omega)
+  have hprevP : (a, l.getD (l.length - 1) 0) ∈ P := mem_cellsOf (hlP ▸ hprev_mem)
+  have hprevN : l.getD (l.length - 1) 0 < N := hPN _ hprevP
+  have hother : ∀ b, b ≠ a → ∀ x ∈ cellsOf P b, x ≠ c ∧ x ≠ l.getD (l.length - 1) 0 := by
+    intro b hba x hx
+    refine ⟨fun h' => hcl b (by rw [← h']; exact hx), fun h' => hba ?_⟩
+    exact slot_unique hP (mem_cellsOf hx) (by rw [h']; exact hprevP)
+  have hsz1 : (sigma.set! (l.getD (l.length - 1) 0) c).size = N := by rw [Base.size_set!, hss]
+  refine ⟨hfs, by simp [hls], by rw [Base.size_set!, hsz1],
+    fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
+  · rw [hf b hb, cellsOf_append]
+    by_cases hab : a = b
+    · subst hab; rw [hlP]; simp only [ite_true]
+      cases l with
+      | nil => exact absurd hlen (by simp)
+      | cons _ _ => rfl
+    · simp [hab]
+  · rw [Base.getD_set!, cellsOf_append]
+    by_cases hab : a = b
+    · subst hab; simp [hls, haS, hlP]
+    · simp [hab, hl b hb]
+  · simp only [cellsOf_append] at hi ⊢
+    by_cases hab : a = b
+    · subst hab
+      simp only [hlP, ite_true] at hi ⊢
+      exact cyclic_snoc hlnd hcl' hlen hf0 hcya (by rw [hss]; exact hprevN) (by rw [hss]; exact hcN) i hi
+    · simp only [hab, ite_false, List.append_nil] at hi ⊢
+      obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (Base.getD_mem' hi)
+      rw [getD_set!_ne _ _ _ (Ne.symm h1), getD_set!_ne _ _ _ (Ne.symm h2)]
+      exact hcyc b hb i hi
+  · obtain ⟨hxc, hxP⟩ := hnew x hx
+    have hxp : x ≠ l.getD (l.length - 1) 0 := fun h' =>
+      hxP (List.mem_map.mpr ⟨(a, x), by rw [h']; exact hprevP, rfl⟩)
+    rw [getD_set!_ne _ _ _ (Ne.symm hxc), getD_set!_ne _ _ _ (Ne.symm hxp)]
+    exact hfix x hxN hxP
+
+/-- **A join keeps the invariant**: cell `c`, new, joins slot `a`, empty (`joinInv_join_empty`) or not
+(`joinInv_join_nonempty`). -/
 theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : JoinInv P S N st)
     (hP : OneSlot (P ++ [(a, c)])) (hPN : ∀ p ∈ P ++ [(a, c)], p.1 < S ∧ p.2 < N) :
     JoinInv (P ++ [(a, c)]) S N (join st a c) := by
@@ -204,72 +273,15 @@ theorem joinInv_join {P : List (Nat × Nat)} {S N a c : Nat} {st : Joins} (h : J
   have hnew : ∀ x, x ∉ (P ++ [(a, c)]).map Prod.snd → x ≠ c ∧ x ∉ P.map Prod.snd := fun x hx =>
     ⟨fun h' => hx (by rw [h']; simp), fun h' => hx (by simp only [List.map_append, List.mem_append]; exact Or.inl h')⟩
   obtain ⟨first, last, sigma⟩ := st
-  obtain ⟨hfs, hls, hss, hf, hl, hcyc, hfix⟩ := h
-  simp only at hfs hls hss hf hl hcyc hfix
-  have hfa := hf a haS
   unfold join
   simp only
   cases hfirst : first.getD a none with
   | none =>
+    have hfa : first.getD a none = (cellsOf P a).head? := h.first a haS
     rw [hfirst] at hfa
-    exact joinInv_join_empty ⟨hfs, hls, hss, hf, hl, hcyc, hfix⟩ haS hcN hcl hnew
-      (List.head?_eq_none_iff.mp hfa.symm)
+    exact joinInv_join_empty h haS hcN hcl hnew (List.head?_eq_none_iff.mp hfa.symm)
   | some f =>
-    rw [hfirst] at hfa
-    have hla := hl a haS
-    have hcya := hcyc a haS
-    obtain ⟨l, hlP⟩ : ∃ l, cellsOf P a = l := ⟨_, rfl⟩
-    rw [hlP] at hfa hla hcya
-    have hlnd : l.Nodup := hlP ▸ cellsOf_nodup hP0 a
-    have hcl' : c ∉ l := hlP ▸ hcl a
-    have hlen : 0 < l.length := by
-      cases l with
-      | nil => simp at hfa
-      | cons _ _ => simp
-    have hf0 : f = l.getD 0 0 := by
-      cases l with
-      | nil => simp at hfa
-      | cons y ys => simp at hfa; simp [hfa]
-    have hprev : (last.getD a none).getD 0 = l.getD (l.length - 1) 0 := by
-      rw [hla, List.getLast?_eq_getElem?, List.getD_eq_getElem?_getD]
-    rw [hprev]
-    have hprev_mem : l.getD (l.length - 1) 0 ∈ l := Base.getD_mem' (by omega)
-    have hprevP : (a, l.getD (l.length - 1) 0) ∈ P := mem_cellsOf (hlP ▸ hprev_mem)
-    have hprevN : l.getD (l.length - 1) 0 < N :=
-      (hPN (a, l.getD (l.length - 1) 0) (List.mem_append_left _ hprevP)).2
-    have hpc : l.getD (l.length - 1) 0 ≠ c := fun h' => hcl' (h' ▸ hprev_mem)
-    have hother : ∀ b, b ≠ a → ∀ x ∈ cellsOf P b, x ≠ c ∧ x ≠ l.getD (l.length - 1) 0 := by
-      intro b hba x hx
-      refine ⟨fun h' => hcl b (by rw [← h']; exact hx), fun h' => hba ?_⟩
-      exact slot_unique hP0 (mem_cellsOf hx) (by rw [h']; exact hprevP)
-    have hsz1 : (sigma.set! (l.getD (l.length - 1) 0) c).size = N := by rw [Base.size_set!, hss]
-    refine ⟨hfs, by simp [hls], by rw [Base.size_set!, hsz1],
-      fun b hb => ?_, fun b hb => ?_, fun b hb i hi => ?_, fun x hxN hx => ?_⟩
-    · rw [hf b hb, cellsOf_append]
-      by_cases hab : a = b
-      · subst hab; rw [hlP]; simp only [ite_true]
-        cases l with
-        | nil => exact absurd hlen (by simp)
-        | cons _ _ => rfl
-      · simp [hab]
-    · rw [Base.getD_set!, cellsOf_append]
-      by_cases hab : a = b
-      · subst hab; simp [hls, haS, hlP]
-      · simp [hab, hl b hb]
-    · simp only [cellsOf_append] at hi ⊢
-      by_cases hab : a = b
-      · subst hab
-        simp only [hlP, ite_true] at hi ⊢
-        exact cyclic_snoc hlnd hcl' hlen hf0 hcya (by rw [hss]; exact hprevN) (by rw [hss]; exact hcN) i hi
-      · simp only [hab, ite_false, List.append_nil] at hi ⊢
-        obtain ⟨h1, h2⟩ := hother b (Ne.symm hab) _ (Base.getD_mem' hi)
-        rw [getD_set!_ne _ _ _ (Ne.symm h1), getD_set!_ne _ _ _ (Ne.symm h2)]
-        exact hcyc b hb i hi
-    · obtain ⟨hxc, hxP⟩ := hnew x hx
-      have hxp : x ≠ l.getD (l.length - 1) 0 := fun h' =>
-        hxP (List.mem_map.mpr ⟨(a, x), by rw [h']; exact hprevP, rfl⟩)
-      rw [getD_set!_ne _ _ _ (Ne.symm hxc), getD_set!_ne _ _ _ (Ne.symm hxp)]
-      exact hfix x hxN hxP
+    exact joinInv_join_nonempty h hP0 (fun p hp => (hPN p (List.mem_append_left _ hp)).2) haS hcN hcl hnew hfirst
 
 /-- **The joins of a list** keep the invariant. -/
 theorem joinInv_foldl {S N : Nat} : ∀ (Q P : List (Nat × Nat)) (st : Joins), JoinInv P S N st →
