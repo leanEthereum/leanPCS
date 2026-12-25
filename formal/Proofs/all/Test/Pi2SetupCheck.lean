@@ -33,7 +33,8 @@ def runOne (label : String) (d : Spec.Recursion.Deployment) : IO (List String ×
   let t1 ← IO.monoMsNow
   let ok := decide (Security.Contracts.Pi2SetupHolds d)
   let t2 ← IO.monoMsNow
-  return ([s!"{label}: σ ({c.sigma.size} tags) {if sigmaOk then "agrees with its hash" else "DISAGREES"} ({t1 - t0} ms)",
+  let sigmaLine := if sigmaOk then "agrees with its hash" else "DISAGREES"
+  return ([s!"{label}: σ ({c.sigma.size} tags) {sigmaLine} ({t1 - t0} ms)",
     s!"  Pi2SetupHolds (the setup commitment): {if ok then "agrees" else "DISAGREES"} ({t2 - t1} ms)"], sigmaOk && ok)
 
 /-- The deployments checked by tasks, together; their lines printed in order. -/

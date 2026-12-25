@@ -85,8 +85,8 @@ public import Spec.Recursion
 
 The build root of `formal/` (it imports every package's root) and its end theorem **`EipFormal.theorems_hold`**: every
 statement of `Security.EipTheorems` (leanPCS's, membership's, π1-rec4's, the recursion's and π2's contracts', both
-folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's witness's
-cells, given the evaluated checks and the named assumption of `Hypotheses`. Each part is proved from its own
+folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's
+witness's cells, given the evaluated checks and the named assumption of `Hypotheses`. Each part is proved from its own
 hypotheses alone: leanPCS's (`leanPcs_holds`) and π1-rec4's (`pi1_holds`) from none, membership's from
 `MembershipHypotheses` (`membership_holds`), the recursion's from `RecursionHypotheses` (`recursion_holds`).
 -/
@@ -125,7 +125,9 @@ structure RecursionHypotheses : Prop where
   /-- π2's checks at the deployed π1 setup commitments: the compiled circuit's and its layout's
   (`Pi2.Sound.setupCheck`) and the honest witness plan's (`lake exe pi2-witness-check`). -/
   witness : ∀ fold, ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Complete.witnessCheck p.1 p.2 = true
-  /-- **Assumed**: `witnessCheck` is uniform in π1's setup commitment (`Pi2.Complete.WitnessUniform`). -/
+  /-- **Assumed**: the Boolean `witnessCheck` takes, at every π1 setup commitment, its value at the deployed one
+  (`Pi2.Complete.WitnessUniform`); the compiled circuit itself depends on the commitment, and the check is evaluated
+  at the deployed commitments only. -/
   witnessUniform : ∀ fold, Pi2.Complete.WitnessUniform fold
 
 /-- **What the end theorems take**: membership's and the recursion's. -/

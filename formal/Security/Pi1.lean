@@ -15,7 +15,9 @@ accepted by leanPCS's verifier (`acceptsWith`).
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
   every program in scope (`Deployment.Valid`: `2^logBytecode`
-  instructions, the last not a `JUMP`); bound `ksBound Q`, about `Q · 2^-136`.
+  instructions, the last not a `JUMP`, which nothing checks of the deployed program); bound `ksBound Q`: `2^-94.4` at
+  `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε` at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is
+  asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
   `ksBound Q + hazardBound Q`, the graph differing from the verifier only by the merge hazard.
@@ -94,15 +96,15 @@ def acceptsWith (fs : KeccakState → Rpm.Comp KeccakState) (deployment : Deploy
 /-! ## Knowledge soundness -/
 
 /-- **A straight-line extractor**: the Keccak VM's witness from the deployment (the shape and the program: the
-statement), the public input, the proof's stream and the calls of the setup and the adversary with their answers,
-oldest first. It runs nothing again: it reads the stream for the commitment it extracts under (`C1`'s root and
-out-of-domain answer), and the program for the execution's step count. -/
+statement), the public input, the proof's stream and the queries of the setup and the adversary (coins and calls) with
+their answers, oldest first. It runs nothing again: it reads the stream for the commitment it extracts under (`C1`'s
+root and out-of-domain answer), and the program for the execution's step count. -/
 abbrev Extractor : Type := Deployment → Bytes → Bytes → Rpm.Log → Spec.KeccakVm.Witness
 
 /-- An adversary: given the setup commitment, a public input, a stream and openings, with coins, `π` and `π⁻¹`. -/
 abbrev Adversary : Type := LeanPcs.Commitment → Rpm.Comp Attempt
 
-/-- What the experiment outputs: the attempt, the calls of the setup and the adversary, the verdict. -/
+/-- What the experiment outputs: the attempt, the queries of the setup and the adversary, the verdict. -/
 structure Outcome where
   attempt : Attempt
   log : Rpm.Log
@@ -129,9 +131,10 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-136` a call, charged on the adversary's calls
 and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
-chain's lists (the honest sum over its rounds of each round's error times the lists of the commitments before it,
-twice leanPCS's level-0 Johnson lists: about `2^-136.7` at 8 signatures and `2^-138.4` at 128 by
-`params/leanvm_univariate_params.py`'s round errors, its narrow batch rounds dominant); `2^-157` a call for leanPCS's
+chain's lists (the sum over its rounds of each round's error times the lists of the commitments before it, twice
+leanPCS's level-0 Johnson lists, at most `3 · 2^-138 ≈ 2^-136.4` at both shapes, `Pi1.Sound.hcs_of`;
+`params/leanvm_univariate_params.py` gives the sum as `2^-136.7` at 8 signatures and `2^-138.4` at 128, its narrow
+batch rounds dominant, and its 137.63 and 139.61 bits from the weakest round alone); `2^-157` a call for leanPCS's
 extraction of the three claims and of the setup (its honest opening's `2^60` calls); the collisions, quadratic:
 `(Q + 2^41) / 2^136 + (Q + 2^61) / 2^157 + (Q + 2^41)² / 2^250`; 136 bits as `Q/ε`. -/
 def ksBound (Q : Nat) : Rat :=

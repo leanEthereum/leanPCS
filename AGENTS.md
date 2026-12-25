@@ -34,10 +34,16 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
-  from the Rust and checked against it), their end statements (`Security`) and proves them all
-  (`EipFormal.theorems_hold`), on leanPCS's own Lean (vendored from leanVM `3f48028f`), given five evaluated checks of
-  the deployed data and one named assumption (`WitnessUniform`: π2's checks do not depend on π1's setup commitment);
-  the list is in the README's "Hypotheses".
+  from the Rust and checked against it), their end statements (`Security`) and proves them (`EipFormal.theorems_hold`)
+  in the random-permutation model, on leanPCS's own Lean (vendored from leanVM `3f48028f`), given five evaluated checks
+  of the deployed data and one named assumption (`WitnessUniform`: π2's evaluated check `witnessCheck` has, at every
+  π1 setup commitment, its value at the deployed one; the circuit itself depends on the commitment), all in one
+  structure, so the theorem holds all or nothing. Not proved: the recursion's knowledge soundness is a reduction to
+  π2's proved bound plus π1's Fiat–Shamir and `h40` collisions at the fixed Keccak-f[1600], which no theorem bounds,
+  and its completeness leaves π1's honest run at Keccak-f[1600] free; π1's soundness holds for programs whose last
+  instruction is not a `JUMP`, unchecked for the deployed one; the deployed setup constants are tied to the games'
+  honest setups by runners only; membership's simulation-extractability leaves out frames that reuse a simulated
+  proof's commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -140,7 +146,7 @@ prover-optimized.
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for 2.a in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover column (+ 0.1 s a claim) | 2.1 s (AVX2), 1.4 s (the EPYC's AVX-512, 2026-12-19) | 2.6 s (AVX2), 3.2 s (the Ryzen's AVX-512) | 1.8 s (AVX2), 2.1 s (the Ryzen's AVX-512) |
-| Soundness, as `Q/ε` | about 126 bits | π2 148.20 bits; the recursion 137.63 (π1-rec4's at 8 signatures) | π2 148.62 bits; the recursion 137.63 |
+| Soundness, as `Q/ε` at `Q = 2^64` | 126.0 bits (the Lean) | π2 148.19 bits (the Lean; `params/` 148.20); the recursion 137.63 by `params/` (π1-rec4's at 8 signatures), a reduction in the Lean (below) | π2 148.61 bits (the Lean; `params/` 148.62); the recursion 137.63 by `params/` |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): 2.b (the block fold) takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18 Pro, 6.6 s
@@ -163,11 +169,16 @@ prover-optimized.
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
-- **Soundness.** Membership: the PIOP is the limit (the conic `≤ 2/|E|`; [`docs/membership.md`](docs/membership.md)),
-  about 126 bits as `Q/ε`, argued, not proved, on leanPCS; zero knowledge about `2^-86.6 + Q · 2^-119`. Recursion
-  (`params/`): openings at `2^-160` a query, lists `listHi`; π1-rec4 139.61 bits at 128 signatures, 137.63 at 8,
+- **Soundness**, as `Q/ε` at `Q = 2^64` permutation calls. Membership: the PIOP is the limit (the conic `≤ 2/|E|`;
+  [`docs/membership.md`](docs/membership.md)); the Lean proves 126.0 bits (`ksBound`). Zero knowledge: the Lean proves
+  `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, `2^-86.0` at `Q = 0`, `2^-55` at `2^64`, `2^-15` at `2^90`, for
+  uniform coins (the design's argument: about `2^-86.6 + Q · 2^-119`). Recursion, by `params/` (openings at `2^-160` a
+  query, lists `listHi`, the weakest round after its lists): π1-rec4 139.61 bits at 128 signatures, 137.63 at 8,
   140.77 at 400, its narrow batch challenges the limit; π2 148.20 in D8t, 148.62 in S32
-  ([`docs/recursion.md`](docs/recursion.md)). The statement: `h40` collisions at `2^160`.
+  ([`docs/recursion.md`](docs/recursion.md)). The Lean, at 8 and 128 signatures: π2's bound 148.19 and 148.61 bits;
+  π1-rec4 136.0 bits (its rounds summed, `3 · 2^-138` a call), by its recorded graph the same; the recursion only as a
+  reduction, π1's term at Keccak-f[1600] and `h40` collisions unbounded (with the Fiat–Shamir heuristic, about 136
+  bits); 400 signatures outside it. The statement: `h40` collisions at `2^160`.
 
 ## What is tested
 
@@ -194,8 +205,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   the real circuit, `pi2_real.rs`'s `real_block_fold`); the committed real π1 proofs replayed against the Rust verifier
   (`leanvm/univariate/tests/evm_vectors.rs`), each written by `prove_real.rs` with its openings verified.
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
-  the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
-  Keccak-256 KDF's key.
+  the recorded graph (by tests); that the deployed setup constants are the honest commitments of their words (the
+  Lean's runners check membership's index and π2's setups, not π1's) and that π1's deployed program does not end in a
+  `JUMP`; for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its Keccak-256 KDF's key.
 
 ## Security notes
 
@@ -213,17 +225,30 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   and vectors only.
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', `T`'s
-  Merkle hybrid from a leaf's second sponge block), argued and tested; `layout::MASK_EMPTY_GROUPS` restores the masks
-  of `T`'s empty groups. Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label and
-  the cells' digest (`prover::Randomness::derive`): zero knowledge is computational.
+  Merkle hybrid from a leaf's second sponge block), argued and tested, and proved in the Lean for uniform coins given
+  `wiringCheck` (one proof, a proof after calls, several proofs; "Numbers"); `layout::MASK_EMPTY_GROUPS` restores the
+  masks of `T`'s empty groups. Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label
+  and the cells' digest (`prover::Randomness::derive`): zero knowledge is computational.
 - **Using a proof frame**: a consumer tests `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim. The
   frame binds no transaction: membership's `msg` is only `y ‖ root` and π2's is π1's public input, so what a consumer
   authorizes must be in them ([`docs/frame.md`](docs/frame.md); the EIP draft's Security Considerations).
 
 ## Remaining
 
-- **The Lean**: `WitnessUniform` is assumed, not proved; the evaluated checks run as compiled code, not in the
-  kernel.
+- **The Lean** ([`formal/README.md`](formal/README.md), "What is proved"), each with what would close it:
+  - `WitnessUniform` is assumed, and evaluated at the deployed commitments only: prove the check invariant under the
+    commitment's constant bits, or charge the commitments where it fails in the bound; and give each statement only
+    the hypotheses it uses, so that a failure stays local.
+  - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and Keccak-256's
+    collision resistance, inherent to a circuit computing the real Keccak-f), and its completeness leaves π1's honest
+    run there free. Using π1's random-permutation bound also needs a program in scope (add it as a premise of
+    `KnowledgeSoundnessReduction`) and π1's adversary to recompute π2's setup.
+  - The deployed setup constants are not tied to the games' honest setups in the theorem (π1's are not checked against
+    their constants at all), nor the deployed program's last instruction: make them evaluated `Hypotheses`; the
+    8-signature contracts are outside the theorem.
+  - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask freshness of
+    the statement and proof instead.
+  - The evaluated checks run as compiled code, not in the kernel.
 - Membership: the prover's memory toward 2 GiB (the index and the working buffer at `T`'s commitment).
 - leanVM: capacity past 400 signatures (π2's circuit at 97.1% of `2^24` there).
 

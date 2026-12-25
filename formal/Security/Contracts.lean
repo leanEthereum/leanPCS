@@ -84,7 +84,8 @@ returns. -/
 def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
   (let circuit := Spec.Recursion.circuitAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
       Spec.Pi1.Data.setupReference
-    keccakCommitment circuit.setupShape (Spec.Pi2.setupWords circuit) = some (Spec.Recursion.reference fold).inst.setup) ∧
+    keccakCommitment circuit.setupShape (Spec.Pi2.setupWords circuit) =
+      some (Spec.Recursion.reference fold).inst.setup) ∧
   ∀ input, Spec.Pi2.verifyFrame fold input =
     Id.run ((Spec.Recursion.instanceAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
       Spec.Pi1.Data.setupReference (Spec.Recursion.reference fold).inst.setup).verifyFrameWith
