@@ -6,20 +6,17 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # leanPCS's extraction from the random-permutation model to the random-oracle model
 
-The transfer of `pcsDetRun_le_rom`, for `pcsDetRun (twoPhase logInvRate A) W.V` and a verifier `W`
-over leanPCS's calls (`PcsVerifier`): the verifier follows the duplex discipline and makes at most
-`QV` permutation calls, and `twoPhase` makes at most the adversary's `Q` queries
-(`callsAtMost_isTotalQueryBound`). So every event costs at most `rpmError (Q + QV)`
-(`detRun_le_rom_pcs`).
+The transfer for `pcsDetRun (twoPhase logInvRate A) W.V` and a verifier `W` over leanPCS's calls
+(`PcsVerifier`): the verifier follows the duplex discipline and makes at most `QV` permutation
+calls, and `twoPhase` makes at most the adversary's `Q` queries
+(`callsAtMost_isTotalQueryBound`), so every event costs at most `rpmError (Q + QV)`.
 
-`pcsDetRun_le_rom` ends with a deterministic adversary of the random oracles, chosen by
-derandomizing the transfer's adversary as one computation, which forgets where the commit phase
-ends. `detRun_le_romCommit` keeps it: the random-oracle game of the transfer, before any
-derandomization, is the commit phase run with the indifferentiability simulator against the random
-oracles (`commitRom`), then the opening and the verifier from the simulator's state and the cache
-the commit phase left (`openRom`). At the end of the commit phase, the hash evaluations of the
-commit transcript (`pcsEvaluations`), which the extractor reads, are exactly the cache's hash
-answers (`commitEvals_eq_prefix`).
+`detRun_le_romCommit` keeps where the commit phase ends: the random-oracle game of the transfer,
+before any derandomization, is the commit phase run with the indifferentiability simulator against
+the random oracles (`commitRom`), then the opening and the verifier from the simulator's state and
+the cache the commit phase left (`openRom`; `romGame_twoPhase`). At the end of the commit phase,
+the hash evaluations of the commit transcript (`pcsEvaluations`), which the extractor reads, are
+exactly the cache's hash answers (`commitEvals_eq_prefix`).
 -/
 
 @[expose] public section
