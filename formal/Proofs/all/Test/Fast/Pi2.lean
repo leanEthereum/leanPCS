@@ -24,21 +24,6 @@ namespace Test.Fast
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier Spec Spec.Pi2
 
-/-- `Spec.Pi2.hValues`, its entries computed by tasks. -/
-def hValuesPar (c : Circuit) (w : Array K) (alpha : E) (gammas : Nat → E) : Array E :=
-  let pairAt := pairCover c
-  let kappa := kappaValues c
-  parOfFn (n := 2 ^ c.logN) fun i ↦
-    let x := kE (point i.val)
-    let sigma := kE (point (c.sigma.getD i.val 0))
-    let p := pushAt c pairAt w gammas i.val + kE (kappa.getD i.val 0)
-    let wi := kE (w.getD i.val 0)
-    (wi * (alpha + sigma) + p * (alpha + x)) * ((alpha + x) * (alpha + sigma))⁻¹
-
-@[csimp] theorem hValues_eq : @Spec.Pi2.hValues = @hValuesPar := by
-  funext c w alpha gammas
-  simp only [Spec.Pi2.hValues, hValuesPar, parOfFn_eq]
-
 /-- A linear form with its coefficients evaluated at `γ`'s powers. -/
 structure LinE where
   terms : List (E × Nat)
@@ -101,6 +86,74 @@ theorem LinE.evalAt_eq (l : LinE) (wP : ByteArray) (wD : Array K) (hw : ∀ j, k
 theorem FormulaE.evalAt_eq (f : FormulaE) (wP : ByteArray) (wD : Array K) (hw : ∀ j, kAt wP j = wD.getD j 0)
     (i role : Nat) : f.evalAt wP i role = f.eval (fun c ↦ kE (wD.getD (i ^^^ (c ^^^ role)) 0)) := by
   simp only [FormulaE.evalAt, FormulaE.eval, LinE.evalAt_eq _ _ _ hw]
+
+/-- `LinE.eval` on the cells `base + c`, read from packed words. -/
+def LinE.evalOff (l : LinE) (wP : ByteArray) (base : Nat) : E :=
+  l.terms.foldl (fun acc (c, j) ↦ acc + mulEK c (kAt wP (base + j))) l.constant
+
+/-- `FormulaE.eval` on the cells `base + c`, read from packed words. -/
+def FormulaE.evalOff (f : FormulaE) (wP : ByteArray) (base : Nat) : E :=
+  f.products.foldl (fun acc (c, a, b) ↦ acc + c * a.evalOff wP base * b.evalOff wP base) (f.lin.evalOff wP base)
+
+theorem FormulaE.evalOff_eq (f : FormulaE) (wP : ByteArray) (w : Array K) (hw : ∀ j, kAt wP j = w.getD j 0)
+    (base : Nat) : f.evalOff wP base = f.eval (fun c ↦ ofK (w.getD (base + c) 0)) := by
+  simp only [FormulaE.evalOff, FormulaE.eval, LinE.evalOff, LinE.eval, hw, mul_ofK]
+
+/-- Each pair's formula with its coefficients evaluated (a task's, for `hValuesPar`). -/
+def pairFormulas (c : Circuit) (gammas : Nat → E) : Array FormulaE :=
+  c.pairs.map fun pr ↦ preFormula (c.formulas.getD pr.formula default) gammas
+
+/-- Position `i`'s push (`Spec.Pi2.pushAt`) from the pairs' formulas `fs` and the packed words. -/
+def hPush (c : Circuit) (gammas : Nat → E) (fs : Array FormulaE) (pairAt : Array Nat) (wP : ByteArray) (i : Nat) :
+    E :=
+  match pairAt.getD i 0 with
+  | 0 => ofK (kAt wP i)
+  | p + 1 =>
+    let f := if h : p < fs.size then fs[p] else preFormula (c.formulas.getD (default : Pair).formula default) gammas
+    f.evalOff wP (i / 2 ^ c.logRow * 2 ^ c.logRow)
+
+theorem hPush_eq (c : Circuit) (gammas : Nat → E) (pairAt : Array Nat) (w : Array K) (i : Nat) :
+    hPush c gammas (pairFormulas c gammas) pairAt (packK w) i = pushAt c pairAt w gammas i := by
+  unfold hPush pushAt
+  split
+  · rename_i heq; simp only [heq, kAt_packK]
+  · rename_i p heq
+    have hf : (if h : p < (pairFormulas c gammas).size then (pairFormulas c gammas)[p]
+        else preFormula (c.formulas.getD (default : Pair).formula default) gammas) =
+        preFormula (c.formulas.getD (c.pairs.getD p default).formula default) gammas := by
+      split
+      · rename_i h
+        simp only [pairFormulas, Array.size_map] at h
+        simp [pairFormulas, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h]
+      · rename_i h
+        simp only [pairFormulas, Array.size_map] at h
+        simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (show c.pairs.size ≤ p by omega)]
+    simp only [heq]
+    rw [hf, FormulaE.evalOff_eq _ _ w (kAt_packK w), eval_preFormula]
+
+/-- Position `i`'s value of `h` (`Spec.Pi2.hValues`' entry) from a task's formulas and the packed words. -/
+def hPoint (c : Circuit) (gammas : Nat → E) (fs : Array FormulaE) (pairAt : Array Nat) (wP kP : ByteArray)
+    (alpha : E) (i : Nat) : E :=
+  let x := kE (point i)
+  let sigma := kE (point (c.sigma.getD i 0))
+  let p := hPush c gammas fs pairAt wP i + kE (kAt kP i)
+  let wi := kE (kAt wP i)
+  (wi * (alpha + sigma) + p * (alpha + x)) * ((alpha + x) * (alpha + sigma))⁻¹
+
+/-- `Spec.Pi2.hValues`: the words packed, the positions' values by tasks, each task with its own formulas. -/
+def hValuesPar (c : Circuit) (w : Array K) (alpha : E) (gammas : Nat → E) : Array E :=
+  let pairAt := pairCover c
+  let wP := packK w
+  let kP := packK (kappaValues c)
+  parOfFnLocal (n := 2 ^ c.logN) (fun _ ↦ pairFormulas c gammas) fun fs i ↦ hPoint c gammas fs pairAt wP kP alpha i.val
+
+@[csimp] theorem hValues_eq : @Spec.Pi2.hValues = @hValuesPar := by
+  funext c w alpha gammas
+  simp only [Spec.Pi2.hValues, hValuesPar]
+  symm
+  apply parOfFnLocal_eq
+  intro _ i
+  simp only [hPoint, hPush_eq, kAt_packK]
 
 /-- `Spec.Pi2.zhats` on the constants' array. -/
 def zhatsA (count : Nat) (cs : Array K) (x : K) : Array K :=
