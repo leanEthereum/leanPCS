@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The digests' version of `Pi1/Sound/Rate/Budget.lean`
--- (`prEvent_simRun_budget_le`, `stepRateBad_budget`, `freshRate_budget_le`).
+-- (`stepRateBad_budget`, `freshRate_budget_le`), which uses `prEvent_simRun_budget_le` from here.
 module
 
 public import PcsUse.Fs
