@@ -162,10 +162,10 @@ theorem natDegree_novel {j : ℕ} (hj : j < 2 ^ 64) : (novel j).natDegree = j :=
   rw [bitsToNat, ← Finset.sum_range (fun i ↦ (j.testBit i).toNat * 2 ^ i)]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
   split
-  · rename_i h
+  next h =>
     rw [natDegree_normVanishing (Finset.mem_range.mp hi), h]
     simp
-  · rename_i h
+  next h =>
     simp [h]
 
 /-! ## The domain and the encoder -/

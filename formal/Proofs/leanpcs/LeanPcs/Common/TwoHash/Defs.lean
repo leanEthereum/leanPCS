@@ -16,9 +16,6 @@ The sponge over a permutation whose padding outputs several digests for one mess
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 namespace Common.TwoHash
 
 /-! ## Paddings with several outputs -/

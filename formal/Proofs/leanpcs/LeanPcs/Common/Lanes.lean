@@ -79,6 +79,9 @@ theorem bytes8_or {x0 x1 x2 x3 x4 x5 x6 x7 : ℕ} (h0 : x0 < 256) (h1 : x1 < 256
   rw [show (72057594037927936 : ℕ) = 2 ^ 56 by rfl, or_mul_two_pow _ (by omega)]
   ring
 
+/-- The eight byte positions of a lane. -/
+theorem range_eight : List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] := rfl
+
 /-- The 64-bit word of eight little-endian bytes. -/
 def bytesLane (b : List UInt8) : UInt64 :=
   UInt64.ofNat ((List.range 8).foldr (fun i acc ↦ (b.getD i 0).toNat + 256 * acc) 0)
@@ -90,10 +93,8 @@ theorem bytesLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
     bytesLane (wordBytes w ++ rest) = w := by
   apply UInt64.toNat_inj.mp
   have hw := w.toNat_lt
-  simp only [bytesLane, wordBytes, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.cons_append, List.foldr_cons,
-    List.foldr_nil, List.getD_eq_getElem?_getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
-    Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
+  simp only [bytesLane, wordBytes, range_eight, List.map, List.cons_append, List.foldr,
+    List.getD_cons_zero, List.getD_cons_succ, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
     Nat.shiftRight_eq_div_pow]
   norm_num
   omega
@@ -105,10 +106,9 @@ theorem leLane_eq_bytesLane (bs : List UInt8) (i : ℕ) :
   have hb : ∀ k, (bs[8 * i + k]?.getD 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
   have e : ∀ k, (bs.drop (8 * i)).getD k 0 = bs.getD (8 * i + k) 0 := fun k ↦ by
     simp [List.getD_eq_getElem?_getD]
-  simp only [littleEndianLane, bytesLane, e, List.range_succ, List.range_zero, List.nil_append,
-    List.foldl_append, List.foldr_append, List.foldl_cons, List.foldl_nil, List.foldr_cons,
-    List.foldr_nil, UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64,
-    List.getD_eq_getElem?_getD, UInt64.zero_or]
+  simp only [littleEndianLane, bytesLane, e, range_eight, List.foldl, List.foldr,
+    UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64, List.getD_eq_getElem?_getD,
+    UInt64.zero_or]
   have h0 := hb 0
   simp only [Nat.add_zero] at h0
   have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4; have h5 := hb 5
@@ -131,9 +131,7 @@ theorem wordBytes_bytesLane (b : List UInt8) :
   have hb : ∀ k, (b.getD k 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
   have h0 := hb 0; have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4
   have h5 := hb 5; have h6 := hb 6; have h7 := hb 7
-  simp only [wordBytes, bytesLane, List.range_succ, List.range_zero, List.nil_append,
-    List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil, List.cons_append, List.nil_append,
-        List.cons.injEq, and_true]
+  simp only [wordBytes, bytesLane, range_eight, List.map, List.foldr, List.cons.injEq, and_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
     simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;>
     generalize (b.getD 0 0).toNat = x0 at * <;>

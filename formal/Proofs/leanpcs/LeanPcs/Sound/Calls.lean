@@ -437,7 +437,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i x rest hs hg
+    next x rest hs hg =>
       exact cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _)
         (fun sp ↦ ih x _ _ (b - 1) (hk x) hr) (by omega)
     · exact cost_pure _ _
@@ -453,7 +453,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i n rest hs hg
+    next n rest hs hg =>
       refine cost_bind (a := 2) (b := b - 2) (absorbNonce_cost hc _ _) (fun r ↦ ?_) (by omega)
       obtain ⟨pow, sp⟩ := r
       dsimp only
@@ -466,7 +466,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨h1, h2, h3, hb, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i root rest hs hg
+    next root rest hs hg =>
       refine cost_bind (a := 1) (b := b - 1) (absorb_cost hc _ _ _) (fun sp0 ↦ ?_) (by omega)
       refine cost_bind (a := 1) (b := b - 2) (absorb_cost hc _ _ _) (fun sp1 ↦ ?_) (by omega)
       refine ih _ _ (b - 2) hk fun r hrr ↦ ?_
@@ -480,7 +480,7 @@ theorem runWithHashC_cost (hc : HashCost w S F) (hdw : 16 * dw < 136) (kit : Has
     obtain ⟨hq, hk⟩ := hP
     simp only [runWithHashC]
     split
-    · rename_i root height width row hri
+    next root height width row hri =>
       obtain ⟨hh, hrow, hww⟩ := hr _ (List.mem_of_getElem? hri)
       have ho := openWithHashC_cost hc.hash hdw root height width row hrow ps s.proof
       have hle : ps.length * (blocks (8 * width) + height) ≤
@@ -613,7 +613,7 @@ theorem verifyFoldsWithHash_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : 
       verifierCallBound := by
   unfold verifyFoldsWithHash
   split
-  · rename_i levels first rest hl
+  next levels first rest hl =>
     have hv : shape.Valid := valid_of_ladder hl
     obtain ⟨hh, hf, hw, ht⟩ := calls_facts hv hl
     unfold totalCalls at ht

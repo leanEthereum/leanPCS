@@ -48,11 +48,11 @@ theorem forward_step (x : KeccakState) (E : PermutationEdges KeccakState)
     Ext E r.2 ∧ forwardLookup r.2 x = some r.1 := by
   simp only [lazyRandomPermutationOracles, lazyRandomPermutation, StateT.run_mk] at hr
   split at hr
-  · rename_i y hl
+  next y hl =>
     simp only [support_pure, Set.mem_singleton_iff] at hr
     subst hr
     exact ⟨Ext.refl _, hl⟩
-  · rename_i hl
+  next hl =>
     simp only [support_map, Set.mem_image] at hr
     obtain ⟨y, -, rfl⟩ := hr
     exact ⟨ext_cons hl, by simp [forwardLookup]⟩

@@ -93,11 +93,11 @@ theorem isTotalQueryBound_grindRunAux (fuel W height : ℕ) {α β : Type} :
       rw [Nat.add_sub_cancel, Nat.add_mul]
       omega
   | .commit ht w row k, S, sp, cs, roots, n, Q, hp => by
+    obtain ⟨-, -, h1, hk⟩ := hp
     simp only [grindRun]
     refine (isTotalQueryBound_absorb_le (n := (n - 2) * (2 * fuel + 2) + 1) _ _ _ fun sp0 ↦
       isTotalQueryBound_absorb_le _ _ _ fun sp1 ↦
-        isTotalQueryBound_grindRunAux fuel W height k _ sp1 _ _ (n - 2) Q hp.2.2.2).mono ?_
-    have h1 := hp.2.2.1
+        isTotalQueryBound_grindRunAux fuel W height k _ sp1 _ _ (n - 2) Q hk).mono ?_
     obtain ⟨n', rfl⟩ : ∃ n', n = n' + 2 := ⟨n - 2, by omega⟩
     rw [Nat.add_sub_cancel, Nat.add_mul]
     omega

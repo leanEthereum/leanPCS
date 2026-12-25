@@ -137,7 +137,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .read k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i x rest hs hg
+    next x rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨sp, hsp, hr⟩ := hr
       rw [← skel_read, ← skel_append] at hr
@@ -154,11 +154,11 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .grind bits k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i n rest hs hg
+    next n rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨r, hr0, hr⟩ := hr
       split at hr
-      · rename_i hp
+      next hp =>
         rw [← skel_grind, ← skel_append] at hr
         obtain ⟨hist, hh⟩ := xrunC_of_runWithHashC kit hcmp H F k _ (h ++ [Ev.grind bits]) hr
         exact ⟨hist, by simp only [xrunC, hs, hg, hr0, Option.bind_some, hp, ↓reduceIte, hh]⟩
@@ -167,7 +167,7 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
   | .commit height width row k, s, h, _, _, hr => by
     simp only [runWithHashC] at hr
     split at hr
-    · rename_i root rest hs hg
+    next root rest hs hg =>
       simp only [bind, Option.bind_eq_some_iff] at hr
       obtain ⟨sp0, h0, sp1, h1, hr⟩ := hr
       rw [← skel_commit height width (extract H root height width), ← skel_append] at hr

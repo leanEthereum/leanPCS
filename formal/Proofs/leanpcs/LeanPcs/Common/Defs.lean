@@ -20,9 +20,6 @@ transcript of permutation queries (`pathsOf`). The statement's own model is on l
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 namespace Common
 
 /-! ## The sponge over a permutation; Keccak-256's state, blocks and padding -/

@@ -72,7 +72,7 @@ theorem esc_le {Q : Bool → List Ev → Prop} (S : Spec P (fun _ ↦ False) Q �
   | .query i ps k, l, hl, ha => by
     simp only [esc]
     split
-    · rename_i rows hans
+    next rows hans =>
       exact (esc_le S (k rows) (.query hl ha hans) (by rw [after_append_single _ ha]; simp [after])).trans
         (S.query (reach_nil_iff.2 hl) ha (by simpa using hans))
     · exact zero_le

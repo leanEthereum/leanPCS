@@ -236,7 +236,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | column layout c =>
     simp only [addClaim]
     split
-    · rename_i h
+    next h =>
       obtain ⟨hlen, hv, hμ⟩ := h
       obtain ⟨h1, h2⟩ := addSlice_spec (blockOff μ (layout.placement c.column).variableCount
         (layout.placement c.column).index) (eqTable c.point) s (eqTable c.point).size acc
@@ -251,7 +251,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | ring layout target point f g =>
     simp only [addClaim]
     split
-    · rename_i h
+    next h =>
       obtain ⟨hlen, hv, hf, hg⟩ := h
       obtain ⟨h1, h2⟩ := addSlice_spec (blockOff μ (layout.placement qkeccak).variableCount
         (layout.placement qkeccak).index) ((eqTable point).map (ringPhi f g)) s
@@ -268,7 +268,7 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
   | ood z value =>
     simp only [addClaim]
     split
-    · rename_i hz
+    next hz =>
       obtain ⟨h1, h2⟩ := addSlice_spec 0 (eqTable z) s (eqTable z).size acc
       refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
       have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
@@ -316,7 +316,7 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
   have hi' : i < 2 ^ μ := by simpa [hsz] using hi
   rw [toList_getD_E, basisTable, getD_tableOf _ _ _ hi', basisTableA]
   split
-  · rename_i h6
+  next h6 =>
     rw [Array.getD_ofFn _ hi']
     simp only
     obtain ⟨n, rfl⟩ : ∃ n, μ = 6 + n := ⟨μ - 6, by omega⟩

@@ -1037,7 +1037,7 @@ theorem wellShaped_extract (H : Bytes → Option (Digest dw)) (r : Digest dw) (h
   intro p
   unfold extract pickLeaf
   split
-  · rename_i h
+  next h =>
     exact ((openOne_eq_some_true_iff _ _ _ _ _ _).mp (Classical.choose_spec h)).1
   · simp
 
@@ -1072,9 +1072,9 @@ theorem extract_eq_of_openOne {R : HashRefs kit} {H : Bytes → Option (Digest d
   have hm := openOne_mod h
   unfold extract pickLeaf
   split
-  · rename_i hex
+  next hex =>
     exact leaf_eq_of_openOne hH (Classical.choose_spec hex) hm
-  · rename_i hex
+  next hex =>
     exact absurd ⟨o, hm⟩ hex
 
 /-! ### Stability of extraction -/

@@ -204,8 +204,7 @@ group, is at most `pcsEps = 2^-160`. -/
 theorem pcsAnyCert_bound (R : ℕ) (h : List Ev) :
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * (pcsAnyCert R).ε h ≤ pcsEps := by
   show _ * pcsAnyε R h ≤ _
-  rcases h with _ | ⟨_ | _ | _ | _ | _, h'⟩ <;> simp only [pcsAnyε, mul_zero, zero_le]
-  rename_i e
+  rcases h with _ | ⟨e | _ | _ | _ | _, h'⟩ <;> simp only [pcsAnyε, mul_zero, zero_le]
   rw [grindBits_read_cons]
   by_cases hv : (shapeOf R e).Valid
   · simp only [hv, ↓reduceDIte]

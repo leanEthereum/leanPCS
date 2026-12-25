@@ -333,7 +333,7 @@ theorem ntt_getD' {κ R : ℕ} (hκ : κ ≤ 64) (msg : Array K) (p : ℕ) :
       if p < 2 ^ (κ + R) then encKAt κ (fun u ↦ msg.getD (bitsToNat u) 0) p else 0 := by
   split
   · exact ntt_getD hκ msg (by assumption)
-  · rename_i hp
+  next hp =>
     rw [ntt, Array.getD_eq_getD_getElem?, Array.getElem?_eq_none]
     · rfl
     · rw [size_ntt_go _ _ _ _ _ Array.size_ofFn]

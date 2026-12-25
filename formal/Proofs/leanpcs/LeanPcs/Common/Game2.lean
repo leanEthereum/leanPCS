@@ -13,9 +13,6 @@ world (`realGame2`: `F` answered by `π`): the form the two-oracle transfer
 (`Common.transfer2_pow508`) takes.
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace Common

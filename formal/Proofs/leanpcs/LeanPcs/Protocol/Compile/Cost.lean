@@ -90,7 +90,9 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | read k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | sample k ih => exact ⟨by have := h.1; omega, fun x ↦ ih x (h.2 x) (by omega)⟩
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
-  | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
+  | commit ht w r k ih =>
+    obtain ⟨hht, hr, hn, hk⟩ := h
+    exact ⟨hht, hr, by omega, ih hk (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
@@ -115,9 +117,10 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     have := ih hp.2
     rwa [show n - 5 + m = n + m - 5 by have := hp.1; omega] at this
   | commit ht w r k ih =>
-    refine ⟨hp.1, hp.2.1, by have := hp.2.2.1; omega, ?_⟩
-    have := ih hp.2.2.2
-    rwa [show n - 2 + m = n + m - 2 by have := hp.2.2.1; omega] at this
+    obtain ⟨hht, hr, hn, hk⟩ := hp
+    refine ⟨hht, hr, by omega, ?_⟩
+    have := ih hk
+    rwa [show n - 2 + m = n + m - 2 by omega] at this
   | query i ps k ih =>
     refine ⟨by have := hp.1; omega, fun r ↦ ?_⟩
     have := ih r (hp.2 r)
@@ -214,10 +217,10 @@ theorem absorb_bind {β : Type} (sp : Sponge) (x : E) (tag : ℕ)
       else f { sp with pending := sp.pending ++ [(x, tag)] } := by
   unfold Compile.absorb duplex
   split
-  · rename_i h4
+  next h4 =>
     simp only [rateScalars] at h4
     simp [h4]
-  · rename_i h4
+  next h4 =>
     simp only [rateScalars] at h4
     simp [h4]
 

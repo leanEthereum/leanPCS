@@ -394,6 +394,63 @@ private theorem beside_holds (i : ℕ) (node s : Digest w) :
   · exact ⟨node, s, rfl, rfl⟩
   · exact ⟨s, node, rfl, rfl⟩
 
+/-- Two sibling nodes, paired together before a paired rest above them, are paired. -/
+private theorem paired_cons_siblings {i : ℕ} {node next : Digest w} {tl : List (ℕ × Digest w)}
+    {ps : List (ℕ × Digest w × Digest w)} (hi : i % 2 = 0) (hjtl : ∀ n ∈ tl, i + 1 < n.1)
+    (ih : Paired tl ps) : Paired ((i, node) :: (i + 1, next) :: tl) ((i / 2, node, next) :: ps) := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [List.map_cons, List.pairwise_cons]
+    refine ⟨fun a ha ↦ ?_, ih.ascending⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨n, hn, hn2⟩ := ih.over p hp
+    have := hjtl n hn
+    omega
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨(i, node), by simp, rfl⟩
+    · obtain ⟨n, hn, hn2⟩ := ih.over p hp
+      exact ⟨n, by simp [hn], hn2⟩
+  · intro i' d hm
+    simp only [List.mem_cons, Prod.mk.injEq] at hm
+    rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hm
+    · exact ⟨d, next, by simp, by simp only [hi, ↓reduceIte]⟩
+    · exact ⟨node, d, by simp [show (i + 1) / 2 = i / 2 by omega],
+        by simp only [show ¬(i + 1) % 2 = 0 by omega, ↓reduceIte]⟩
+    · obtain ⟨l, r, hlr, hd⟩ := ih.holds i' d hm
+      exact ⟨l, r, by simp [hlr], hd⟩
+
+/-- A node paired with a sibling from the proof, before a paired rest above it, is paired. -/
+private theorem paired_cons_beside {i j : ℕ} {node next s : Digest w} {tl : List (ℕ × Digest w)}
+    {ps : List (ℕ × Digest w × Digest w)} (hij : i < j) (hitl : ∀ n ∈ tl, i < n.1)
+    (hjtl : ∀ n ∈ tl, j < n.1) (hc : ¬(i % 2 = 0 ∧ j = i + 1)) (ih : Paired ((j, next) :: tl) ps) :
+    Paired ((i, node) :: (j, next) :: tl) (beside i node s :: ps) := by
+  obtain ⟨l, r, hb, hlr⟩ := beside_holds i node s
+  refine ⟨?_, ?_, ?_⟩
+  · rw [List.map_cons, List.pairwise_cons, beside_fst]
+    refine ⟨fun a ha ↦ ?_, ih.ascending⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨n, hn, hn2⟩ := ih.over p hp
+    have hin : i < n.1 := by
+      rcases List.mem_cons.mp hn with rfl | hn
+      · exact hij
+      · exact hitl n hn
+    have hjn : j ≤ n.1 := by
+      rcases List.mem_cons.mp hn with rfl | hn
+      · exact le_rfl
+      · exact (hjtl n hn).le
+    omega
+  · intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ⟨(i, node), by simp, (beside_fst i node s).symm⟩
+    · obtain ⟨n, hn, hn2⟩ := ih.over p hp
+      exact ⟨n, List.mem_cons_of_mem _ hn, hn2⟩
+  · intro i' d hm
+    rcases List.mem_cons.mp hm with hm | hm
+    · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hm
+      exact ⟨l, r, by simp [hb], hlr⟩
+    · obtain ⟨l', r', hlr', hd⟩ := ih.holds i' d hm
+      exact ⟨l', r', List.mem_cons_of_mem _ hlr', hd⟩
+
 /-- **A level of nodes in ascending positions is paired up.** -/
 theorem pairUp_paired : ∀ (nodes : List (ℕ × Digest w)) (bytes : Bytes)
     {pairs : List (ℕ × Digest w × Digest w)} {rest : Bytes},
@@ -431,59 +488,14 @@ theorem pairUp_paired : ∀ (nodes : List (ℕ × Digest w)) (bytes : Bytes)
       obtain ⟨⟨ps, b0⟩, hps, h⟩ := h
       simp only [Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      have ih := pairUp_paired tl bytes htl hps
-      refine ⟨?_, ?_, ?_⟩
-      · rw [List.map_cons, List.pairwise_cons]
-        refine ⟨fun a ha ↦ ?_, ih.ascending⟩
-        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
-        obtain ⟨n, hn, hn2⟩ := ih.over p hp
-        have := hjtl n hn
-        omega
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact ⟨(i, node), by simp, rfl⟩
-        · obtain ⟨n, hn, hn2⟩ := ih.over p hp
-          exact ⟨n, by simp [hn], hn2⟩
-      · intro i' d hm
-        simp only [List.mem_cons, Prod.mk.injEq] at hm
-        rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hm
-        · exact ⟨d, next, by simp, by simp only [hi, ↓reduceIte]⟩
-        · exact ⟨node, d, by simp [show (i + 1) / 2 = i / 2 by omega],
-            by simp only [show ¬(i + 1) % 2 = 0 by omega, ↓reduceIte]⟩
-        · obtain ⟨l, r, hlr, hd⟩ := ih.holds i' d hm
-          exact ⟨l, r, by simp [hlr], hd⟩
+      exact paired_cons_siblings hi hjtl (pairUp_paired tl bytes htl hps)
     · next hc =>
       simp only [bind, Option.bind_eq_some_iff, pure] at h
       obtain ⟨⟨s, b0⟩, -, ⟨ps, b1⟩, hps, h⟩ := h
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      have ih := pairUp_paired ((j, next) :: tl) b0 (List.pairwise_cons.mp hasc).2 hps
-      obtain ⟨l, r, hb, hlr⟩ := beside_holds i node s
-      refine ⟨?_, ?_, ?_⟩
-      · rw [List.map_cons, List.pairwise_cons, beside_fst]
-        refine ⟨fun a ha ↦ ?_, ih.ascending⟩
-        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
-        obtain ⟨n, hn, hn2⟩ := ih.over p hp
-        have hin : i < n.1 := by
-          rcases List.mem_cons.mp hn with rfl | hn
-          · exact hij
-          · exact hitl n hn
-        have hjn : j ≤ n.1 := by
-          rcases List.mem_cons.mp hn with rfl | hn
-          · exact le_rfl
-          · exact (hjtl n hn).le
-        omega
-      · intro p hp
-        rcases List.mem_cons.mp hp with rfl | hp
-        · exact ⟨(i, node), by simp, (beside_fst i node s).symm⟩
-        · obtain ⟨n, hn, hn2⟩ := ih.over p hp
-          exact ⟨n, List.mem_cons_of_mem _ hn, hn2⟩
-      · intro i' d hm
-        rcases List.mem_cons.mp hm with hm | hm
-        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hm
-          exact ⟨l, r, by simp [hb], hlr⟩
-        · obtain ⟨l', r', hlr', hd⟩ := ih.holds i' d hm
-          exact ⟨l', r', List.mem_cons_of_mem _ hlr', hd⟩
+      exact paired_cons_beside hij hitl hjtl hc
+        (pairUp_paired ((j, next) :: tl) b0 (List.pairwise_cons.mp hasc).2 hps)
 termination_by nodes => nodes.length
 
 /-- A node's sibling among its level's pairs. -/
@@ -659,7 +671,7 @@ theorem beside_eq (i : ℕ) (node sibling : Digest256) :
 theorem siblingIn_eq (pairs : List (ℕ × Digest256 × Digest256)) (q : ℕ) :
     siblingIn pairs q = Merkle.siblingIn pairs q := by
   unfold siblingIn Merkle.siblingIn
-  split <;> rename_i h <;> rw [h]
+  split <;> next h => rw [h]
 
 /-- The stock level of an opening is the level of the tree at any width. -/
 theorem pairUp_eq : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes),

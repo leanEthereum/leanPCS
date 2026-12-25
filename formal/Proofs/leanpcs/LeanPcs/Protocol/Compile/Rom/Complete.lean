@@ -223,7 +223,7 @@ theorem keyOf_spec {t : KeccakState} {κ : PowKey} (h : keyOf fuel t = some κ) 
     ∃ n, KeyOk κ ∧ n < fuel ∧ t = nonceInput κ.1 κ.2 n := by
   unfold keyOf at h
   split at h
-  · rename_i hex
+  next hex =>
     cases h
     exact hex.choose_spec
   · cases h
@@ -234,7 +234,7 @@ theorem keyOf_nonceInput (hfuel : fuel ≤ 2 ^ 64) {κ : PowKey} (hκ : KeyOk κ
       nonceInput κ.1 κ.2 n = nonceInput κ'.1 κ'.2 n' := ⟨κ, n, hκ, hn, rfl⟩
   unfold keyOf
   split
-  · rename_i hex'
+  next hex' =>
     obtain ⟨n', hκ', hn', he⟩ := hex'.choose_spec
     exact congrArg some (nonceInput_inj hκ hκ' (by omega) (by omega) he).1.symm
   · exact absurd hex ‹_›
@@ -432,12 +432,12 @@ theorem absorbNonce_option' {sp : Sponge} {n : ℕ} {r : UInt64 × Sponge}
   obtain ⟨sp', ha, u, hu, rfl⟩ := (absorbNonce_option _ _ _ _).mp h
   rw [absorb_option] at ha
   split at ha
-  · rename_i h4
+  next h4 =>
     obtain ⟨v, hv, rfl⟩ := ha
     refine ⟨capOf v, [], u, ?_, rfl, rfl, rfl, by simp [h4, hv]⟩
     rw [duplexInput_eq] at hu
     exact hu
-  · rename_i h4
+  next h4 =>
     subst ha
     refine ⟨capOf sp.state, sp.pending, u, ?_, rfl, rfl, rfl, by simp [h4]⟩
     rw [duplexInput_eq] at hu
@@ -453,7 +453,7 @@ theorem searchM_eq_some_none {bits : ℕ} {sp : Sponge} :
     obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
-    · rename_i hp
+    next hp =>
       intro j hj1 hj2
       rcases Nat.eq_or_lt_of_le hj1 with rfl | hlt
       · exact ⟨r, hr, Bool.eq_false_iff.mpr hp⟩
@@ -485,7 +485,7 @@ theorem proverSp_absorb {sp sp' : Sponge} (hsp : ProverSp sp) {x : E}
   split at ha
   · obtain ⟨v, -, rfl⟩ := ha
     exact ⟨by simp, by simp [dsObserve]⟩
-  · rename_i h4
+  next h4 =>
     subst ha
     refine ⟨by simp; have := hsp.1; omega, fun e he ↦ ?_⟩
     rcases List.mem_append.mp he with he | he

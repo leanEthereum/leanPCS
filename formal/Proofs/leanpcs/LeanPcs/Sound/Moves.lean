@@ -232,12 +232,12 @@ theorem reachable_of_after {α : Type} {P : VerifierProgram α} :
       · exact Reachable.read _ hl hp
       · exact Reachable.sample _ hl hp
       · split at hq
-        · rename_i hb
+        next hb =>
           subst hb
           exact Reachable.grind hl hp
         · cases hq
       · split at hq
-        · rename_i hc
+        next hc =>
           obtain ⟨rfl, rfl⟩ := hc
           exact Reachable.commit _ hl hp he
         · cases hq

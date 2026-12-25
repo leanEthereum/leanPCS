@@ -12,9 +12,6 @@ The two-oracle simulator (`simulator2`, its answers to rooted queries `rootedAns
 simulated adversary (`advS2`, `advImpl2`).
 -/
 
--- Some declarations of the section leave its instance arguments unused (`omit … in` at each otherwise).
-set_option linter.unusedSectionVars false
-
 open OracleComp OracleSpec
 
 namespace Common
