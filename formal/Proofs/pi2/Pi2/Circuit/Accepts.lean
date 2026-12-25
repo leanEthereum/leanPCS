@@ -104,9 +104,8 @@ theorem pi2CircuitAccepts_of_check (h : acceptsCheck rows graph iv = true) :
       (streamOf (compileLayout rows graph iv) (runFlow rows graph iv) (runTrace rows graph iv)) := by
   unfold acceptsCheck at h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, List.all_eq_true, List.mem_range, Bool.or_eq_true,
-    Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcc, hty⟩, hcalls⟩, hnz⟩, htn⟩, htm⟩, hlen⟩, hmsz⟩, hlsz⟩, hbits⟩, hnodes⟩, hstmt⟩,
-    hzero⟩, hhashed⟩, hclaims⟩ := h
+    Bool.not_eq_true', and_assoc] at h
+  obtain ⟨hcc, hty, hcalls, hnz, htn, htm, hlen, hmsz, hlsz, hbits, hnodes, hstmt, hzero, hhashed, hclaims⟩ := h
   have hok := circuitCheck_flow hcc
   unfold Pi2CircuitAccepts
   dsimp only

@@ -89,8 +89,8 @@ theorem claimOk_free {c : Layout.Circuit} {F : Flow} {tr : Trace} {insts : Array
   · rename_i chunks _
     generalize chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨-, hfl⟩, -⟩, hfr⟩, -⟩, -⟩ := h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h
+    obtain ⟨-, hfl, -, hfr, -, -⟩ := h
     intro fe hfe
     obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hfe
     have hz : k < (cr.free.zip frees).length := by rw [List.length_zip, ← hfl, Nat.min_self]; exact hk
@@ -132,8 +132,8 @@ theorem free_sum_zero (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = true)
   obtain ⟨-, -, hlimb, hbits⟩ := givensFreeOk_spec hf.free cr hcr fe hfe
   unfold freeOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true, List.mem_range,
-    List.any_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hL, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hsum⟩, -⟩ := h
+    List.any_eq_true, and_assoc] at h
+  obtain ⟨hL, -, -, -, -, -, -, -, hsum, -⟩ := h
   have e := linEq_eval (hsum li hli) (F.val p.layout (hwOf p P S))
   rw [linE_val hok hsat, LinForm.eval_add, LinForm.eval_atom, LinForm.eval_sum, List.map_map] at e
   rw [e, ← hL, valHere_val hf hok (hlimb li hli)]
@@ -193,9 +193,8 @@ theorem zeroPorts_honest {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (ha
     ZeroPorts (compileLayout rows graph iv) (hwOf (planOf rows graph iv) P S) := by
   unfold acceptsCheck at hacc
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, List.all_eq_true, List.mem_range, Bool.or_eq_true,
-    Bool.not_eq_true'] at hacc
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hcc, hty⟩, -⟩, -⟩, htn⟩, htm⟩, hlen⟩, -⟩, -⟩, hbits⟩, hnodes⟩, hstmt⟩, -⟩, -⟩, hclaims⟩ :=
-    hacc
+    Bool.not_eq_true', and_assoc] at hacc
+  obtain ⟨hcc, hty, -, -, htn, htm, hlen, -, -, hbits, hnodes, hstmt, -, -, hclaims⟩ := hacc
   have hok := circuitCheck_flow hcc
   set p := planOf rows graph iv
   set L := compileLayout rows graph iv

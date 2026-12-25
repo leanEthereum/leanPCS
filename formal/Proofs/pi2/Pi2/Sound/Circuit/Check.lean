@@ -63,8 +63,8 @@ theorem shapeOk_spec {C : Circuit} (h : shapeOk C = true) :
       ∀ g ∈ (VerifierSpec.of C).groups, ∀ x ∈ g.formula.cells, x < 2 ^ C.logRow := by
   unfold shapeOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff, List.all_eq_true, List.mem_range,
-    Bool.or_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
+    Bool.or_eq_true, beq_iff_eq, and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, fun i hi i' hi' hne ↦ (h7 i hi i' hi').resolve_left hne, h8, h9, h10, h11⟩
 
 /-- Two of the layout's blocks holding one row are equal. -/

@@ -78,8 +78,8 @@ theorem facts_of_check {fold : Fold} {L : List Node} {spec : VerifierSpec} {setu
   unfold factsCheck at h
   rcases hv : verifyR (Index.of L) spec with _ | ⟨R, rsF⟩ <;> rw [hv] at h
   · cases h
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hn, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq, and_assoc] at h
+  obtain ⟨hn, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
   exact ⟨R, rsF, Replayable.of_check hL (checkNodes_of_at hn), hv, h2, h3, h4, h5, h6, h7, h8, h9,
     fun i hi ↦ isWord_of_at (Index.of_sound L) (h10 i hi), h11, h12, h13, h14, h15⟩
 

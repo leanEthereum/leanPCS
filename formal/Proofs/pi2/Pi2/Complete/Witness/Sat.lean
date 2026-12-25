@@ -152,8 +152,8 @@ theorem produces_push (hr : rowsOk p (rowsP p) (invRowP p) = true) (hw : wordsOk
   set s := p.state
   set W := 2 ^ s.logWidth
   unfold producesOk at h
-  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, beq_iff_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨hvn, hvV⟩, hqn⟩, hqR⟩, hfq⟩, hfP⟩, hg⟩ := h
+  simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, beq_iff_eq, and_assoc] at h
+  obtain ⟨hvn, hvV, hqn, hqR, hfq, hfP, hg⟩ := h
   have hwidth : width p.layout = W := by unfold width; rw [hlw]
   unfold push
   rw [hf]
