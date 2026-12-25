@@ -18,7 +18,7 @@ public import Pi1.Complete.Bad.Y
 * `Reduce`: the experiment's calls (`ExpCost`), the fresh edges' bound within `badBound` (`fresh_le_badBound`);
 * `Defs`: the honest run's trace, commitments and bus draw at a function (`busAt`);
 * `Hits`: the bus draw's bad edges, their counts, the collisions' charge (`fresh_le_badBoundCol`);
-* `Small`: the honest trace's pulled tuples counted, and `tDigits` bounded, at the deployed shapes (`pulledSmall`);
+* `Small`: the honest trace's pulled tuples counted, and `digitCount` bounded, at the deployed shapes (`pulledSmall`);
 * `Bind`: the broken capacity chains (`CapChain`), the binding's charge within the completeness bound
   (`badBoundCol_le_badBound2`);
 * `Bus`: the bus draw bound to the honest trace;

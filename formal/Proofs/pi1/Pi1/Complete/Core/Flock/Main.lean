@@ -150,14 +150,14 @@ theorem zcR_length (n : Nat) (c' : E) (h : nFixedChallenges ≤ n) : (zcR n c').
 
 /-- The prover's zerocheck rounds return their challenges and the tables' values at them. -/
 theorem zcRounds_out (g : KeccakState → KeccakState) : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel),
-    ∃ new : List E, (wrun (zcRounds (pg g) r chis a b c) c0).1 =
+    ∃ new : List E, (wrun (zcRounds (permOf g) r chis a b c) c0).1 =
       (chis.reverse ++ new, lowAt a new, lowAt b new, lowAt c new)
   | [], chis, a, b, c, c0 => ⟨[], by simp [zcRounds, wrun, lowAt]⟩
   | r0 :: rest, chis, a, b, c, c0 => by
     rw [wrun_zcRounds_cons]
     set q := (Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 + (roundMessage a b c (eqTable rest)).2.1 +
       (roundMessage a b c (eqTable rest)).2.2, (roundMessage a b c (eqTable rest)).2.2].flatMap
-        scalarBytes)).sampleWith (pg g))) with hq
+        scalarBytes)).sampleWith (permOf g))) with hq
     obtain ⟨new, hnew⟩ := zcRounds_out g rest (q.1 :: chis) (foldLow a q.1) (foldLow b q.1) (foldLow c q.1) q.2
     exact ⟨q.1 :: new, by rw [hnew]; simp [lowAt]⟩
 

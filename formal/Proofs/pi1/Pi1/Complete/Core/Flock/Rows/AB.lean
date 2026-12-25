@@ -9,8 +9,8 @@ public import Pi1.Complete.Core.Flock.Rows.Words
 
 `Spec.Pi1.FlockBlock.blockAB z` (`derive_block`, as folds `abFold`, `blockAB_eq`):
 
-* below word `128` (the port region): `A` holds `z`'s word where the row reads it, `B` too on the constant rows and
-  `!0` on the lin-id ones (`blockAB_port_fst`, `blockAB_port_snd`);
+* below word `128` (the port region): `A` holds `z`'s word where the row reads it, `B` too on the constant rows
+  (`FlockWitness.ConstRow`) and `!0` on the lin-id ones (`blockAB_port_fst`, `blockAB_port_snd`);
 * round `j`'s products `t_j[l]`: `A` holds `!b[x+1]`, `B` holds `b[x+2]`, `b = πρθ` of the state read from `z`
   (`blockAB_t_fst`, `blockAB_t_snd`);
 * round `j`'s state `A_j[l]` (`j < 23`): `A` holds `z`'s word, `B` holds `!0` (`blockAB_s_fst`, `blockAB_s_snd`);
@@ -22,6 +22,7 @@ public import Pi1.Complete.Core.Flock.Rows.Words
 namespace Pi1.Complete.FlockCore.RowsProof
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
+open Pi1.Complete.FlockWitness (ConstRow)
 
 /-! ## Folds of pairs -/
 
@@ -80,12 +81,7 @@ theorem condWrite_get (c : ℕ → Prop) [DecidablePred c] (g : ℕ → UInt64) 
 /-- Where the port loop writes `A`. -/
 def portA (w : ℕ) : Prop := (w % 4 = roleY ∨ w / 4 = xQuad ∧ w % 4 ≠ roleC) ∨ w / 4 < lanes
 
-/-- Where the port loop writes `B` like `A`. -/
-def portB (w : ℕ) : Prop := w % 4 = roleY ∨ w / 4 = xQuad ∧ w % 4 ≠ roleC
-
 instance : DecidablePred portA := fun w ↦ by unfold portA; infer_instance
-
-instance : DecidablePred portB := fun w ↦ by unfold portB; infer_instance
 
 theorem portStep_fst (z : Array UInt64) (s : Array UInt64 × Array UInt64) (w : ℕ) :
     (portStep z s w).1 = condWrite portA (fun w ↦ z[w]!) s.1 w := by
@@ -95,8 +91,8 @@ theorem portStep_fst (z : Array UInt64) (s : Array UInt64 × Array UInt64) (w : 
   by_cases h1 : (w % 4 = 1 ∨ w / 4 = 25 ∧ w % 4 ≠ 2) <;> by_cases h2 : w / 4 < 25 <;> simp [h1, h2]
 
 theorem portStep_snd (z : Array UInt64) (s : Array UInt64 × Array UInt64) (w : ℕ) :
-    (portStep z s w).2 = condWrite portA (fun w ↦ if portB w then z[w]! else ~~~0) s.2 w := by
-  unfold portStep condWrite portA portB
+    (portStep z s w).2 = condWrite portA (fun w ↦ if ConstRow w then z[w]! else ~~~0) s.2 w := by
+  unfold portStep condWrite portA ConstRow
   dsimp only
   simp only [roleY, roleC, xQuad, lanes]
   by_cases h1 : (w % 4 = 1 ∨ w / 4 = 25 ∧ w % 4 ≠ 2) <;> by_cases h2 : w / 4 < 25 <;> simp [h1, h2]
@@ -198,7 +194,7 @@ def portFst (z : Array UInt64) : Array UInt64 :=
 
 /-- The port loop's `B`. -/
 def portSnd (z : Array UInt64) : Array UInt64 :=
-  (List.range (4 * quads)).foldl (condWrite portA (fun w ↦ if portB w then z[w]! else ~~~0)) (Array.replicate words 0)
+  (List.range (4 * quads)).foldl (condWrite portA (fun w ↦ if ConstRow w then z[w]! else ~~~0)) (Array.replicate words 0)
 
 theorem abFold_fst (z : Array UInt64) :
     (abFold z).1 = (List.range rounds).foldl (rStep (gTa z) (fun j l ↦ z[tWord j l + 32]!)) (portFst z) := by
@@ -245,7 +241,7 @@ theorem blockAB_port_fst (z : Array UInt64) (w : ℕ) (hw : w < 128) :
 
 /-- **The port region of `B`.** -/
 theorem blockAB_port_snd (z : Array UInt64) (w : ℕ) (hw : w < 128) :
-    (blockAB z).2[w]?.getD 0 = if portA w then (if portB w then z[w]! else ~~~0) else 0 := by
+    (blockAB z).2[w]?.getD 0 = if portA w then (if ConstRow w then z[w]! else ~~~0) else 0 := by
   rw [blockAB_eq, abFold_snd, rSteps_other _ _ _ _ (fun j hj l _ ↦ by
     have := List.mem_range.mp hj; simp only [rounds] at this
     exact ⟨by simp only [tWord]; omega, fun _ ↦ by simp only [tWord]; omega⟩)]

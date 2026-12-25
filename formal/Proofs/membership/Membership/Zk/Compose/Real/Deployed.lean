@@ -59,6 +59,24 @@ def openBad {shape : LeanPcs.Shape} {k : Nat} (committed : Prover.Committed shap
     | none => true
     | some folds => !((folds.take Whir.initialFold).all fun x ↦ !inK x)
 
+/-- **The reporting prover's openings** (`proveCellsHFG`'s last step): `W`'s, the index's and `T`'s at the verifier's
+claims, with the transcript into the proof; `true` where `openBad` holds of `W`'s or `T`'s opening. -/
+def openingsHFG {nI nW nT : Nat} (indexCommitted : Prover.Committed ⟨nI, Spec.Frame.logInvRate⟩)
+    (wCommitted : Prover.Committed ⟨nW, Spec.Frame.logInvRate⟩)
+    (tCommitted : Prover.Committed ⟨nT, Spec.Frame.logInvRate⟩) (commitments : Commitments) (claims : Claims)
+    (transcript : Spec.Bytes) : m (Option Proof × Bool) := do
+  let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
+    | return (none, false)
+  let wOpenBad ← openBad H π wCommitted (toPoint _ claims.witness.point) (wPointOf claims.witness.point) wOpening
+  (fun r ↦ (r.1, wOpenBad || r.2)) <$> do
+  let some iOpening ← LeanPcs.Prover.proveH H π indexCommitted (toPoint _ claims.wiring.point) grindTries
+    | return (none, false)
+  let some tOpening ← LeanPcs.Prover.proveH H π tCommitted (toPoint _ claims.copy.point) grindTries
+    | return (none, false)
+  let tOpenBad ← openBad H π tCommitted (toPoint _ claims.copy.point) (tPointOf claims.copy.point) tOpening
+  return (some ⟨transcript, (claims.pcsClaims indexCommitted.commitment commitments).zip
+    [wOpening, iOpening, tOpening]⟩, tOpenBad)
+
 /-- **The deployed prover reporting its degenerate runs**, its sizes from `mv`, its tables drawn by `wTbl`, `tTbl`
 (`proveCellsH` at `mv = index.vars` and the prover's draws, `proveCellsHFAt`):
 `true` where `oodBad` or `openBad` holds of `W`'s or `T`'s commitment or opening, or where `T`'s data is degenerate
@@ -98,18 +116,8 @@ def proveCellsHFG (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)
   let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
     tOod] ++ revealed
   let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return (none, false)
-  let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
-    | return (none, false)
-  let wOpenBad ← openBad H π wCommitted (toPoint _ claims.witness.point) (wPointOf claims.witness.point) wOpening
-  (fun r ↦ (r.1, wOpenBad || r.2)) <$> do
-  let some iOpening ← LeanPcs.Prover.proveH H π indexCommitted (toPoint _ claims.wiring.point) grindTries
-    | return (none, false)
-  let some tOpening ← LeanPcs.Prover.proveH H π tCommitted (toPoint _ claims.copy.point) grindTries
-    | return (none, false)
-  let tOpenBad ← openBad H π tCommitted (toPoint _ claims.copy.point) (tPointOf claims.copy.point) tOpening
-  let pcsClaims := claims.pcsClaims indexCom commitments
-  return (some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
-    pcsClaims.zip [wOpening, iOpening, tOpening]⟩, tOpenBad)
+  openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
+    (wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes)
 
 /-- **The deployed prover's tables**: `W`'s, `wTable` of the data and of its mask runs drawn (`wMasksWith`). -/
 def deployedWTbl (mv : Nat) (data : Array K) : m (Array K) :=

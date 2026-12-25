@@ -11,7 +11,7 @@ On `c2Data` (what `c2Of` makes), a column `c2Of` placed from novel coefficients 
 basis of those coefficients (**`c2_read`**); at the digits of `x`, as its polynomial at `x`. In particular the heap
 (`read_heap`), the tree quotient's two chunks (`read_tree0`, `read_tree1`), a constraint chunk (`read_constraint`),
 a leaf chunk (`read_leaf`): a chunk `c` of a quotient of coefficients `q` and chunk sizes `sizes` reads as the novel
-basis of `q`'s coefficients from `pre sizes c` on.
+basis of `q`'s coefficients from `Quot.S sizes c` on.
 -/
 
 @[expose] public section
@@ -120,8 +120,8 @@ theorem c2_read (trace : Trace) (program : Spec.KeccakVm.Program) (z : Array K) 
 
 /-- A chunk's coefficients: the quotient's from the chunk's start. -/
 theorem chunkNovel_getD (novel : Array E) (sizes : List Nat) (c a : Nat) (ha : a < 2 ^ sizes.getD c 0) :
-    (chunkNovel novel sizes c).getD a 0 = novel.getD (pre sizes c + a) 0 := by
-  unfold chunkNovel pre
+    (chunkNovel novel sizes c).getD a 0 = novel.getD (Quot.S sizes c + a) 0 := by
+  unfold chunkNovel Quot.S
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_extract]
   split_ifs with h
   · rfl
@@ -152,7 +152,7 @@ theorem read_tree0 (p : List E) :
   refine Finset.sum_congr rfl fun j hj ↦ ?_
   dsimp only
   rw [chunkNovel_getD _ _ 0 j (by simpa using hj)]
-  simp [pre]
+  simp [Quot.S]
 
 /-- The tree quotient's second chunk, its one coefficient, read back. -/
 theorem read_tree1 (p : List E) :
@@ -164,13 +164,13 @@ theorem read_tree1 (p : List E) :
   unfold novelE
   simp only [pow_zero, Finset.range_one, Finset.sum_singleton, Finset.range_zero, Finset.prod_empty, mul_one]
   rw [chunkNovel_getD _ _ 1 0 (by simp)]
-  simp [pre]
+  simp [Quot.S]
 
 /-- A constraint chunk read back. -/
 theorem read_constraint {c e : Nat} (hc : (c2ConstraintChunks trace z gamma)[c]? = some e) (p : List E) :
     mleLimbs ((c2Data trace program z alphas beta gamma heap).layout trace.shape)
       (c2Data trace program z alphas beta gamma heap).words (.constraintQuotient c) p =
-      novelE e (fun a ↦ (c2Constraint trace z gamma).novel.getD (pre (c2ConstraintChunks trace z gamma) c + a) 0) p := by
+      novelE e (fun a ↦ (c2Constraint trace z gamma).novel.getD (Quot.S (c2ConstraintChunks trace z gamma) c + a) 0) p := by
   have hz : (e, c) ∈ (c2ConstraintChunks trace z gamma).zipIdx := List.mem_zipIdx_iff_getElem?.mpr hc
   rw [c2_read trace program z alphas beta gamma heap (novel := chunkNovel (c2Constraint trace z gamma).novel
     (c2ConstraintChunks trace z gamma) c) (v := e)
@@ -193,7 +193,7 @@ theorem read_leaf {index : Nat} {q : Quot} (hq : (index, q) ∈ c2Leaves trace p
     (hc : (chunks q.count)[c]? = some e) (p : List E) :
     mleLimbs ((c2Data trace program z alphas beta gamma heap).layout trace.shape)
       (c2Data trace program z alphas beta gamma heap).words (.leafQuotient index c) p =
-      novelE e (fun a ↦ q.novel.getD (pre (chunks q.count) c + a) 0) p := by
+      novelE e (fun a ↦ q.novel.getD (Quot.S (chunks q.count) c + a) 0) p := by
   have hz : (e, c) ∈ (chunks q.count).zipIdx := List.mem_zipIdx_iff_getElem?.mpr hc
   rw [c2_read trace program z alphas beta gamma heap (novel := chunkNovel q.novel (chunks q.count) c) (v := e)
     (by

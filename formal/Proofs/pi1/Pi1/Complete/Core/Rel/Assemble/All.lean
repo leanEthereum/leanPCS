@@ -168,8 +168,8 @@ theorem deployed_sizes {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
   rcases hs with rfl | rfl <;> decide
 
 /-- The bytecode's size is below the digits of `t` the verifier takes. -/
-theorem logBytecode_le_tDigits {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ tDigits s := by
-  unfold tDigits Shape.constraintVars
+theorem logBytecode_le_digitCount {s : Shape} (h : s.logBytecode ≤ s.logMemory + 6) : s.logBytecode ≤ digitCount s := by
+  unfold digitCount Shape.constraintVars
   have := Base.le_foldl_max s.heights s.logMemory
   omega
 
@@ -217,17 +217,17 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
   rw [← hheapEq] at hh2 hh30 hblk
   have hsz := deployed_sizes hs
   have hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4 := by rw [hslm, hslb]; exact hsz.1
-  have hlb : trace.shape.logBytecode ≤ tDigits trace.shape :=
-    logBytecode_le_tDigits (by rw [hslm, hslb]; exact hsz.2)
+  have hlb : trace.shape.logBytecode ≤ digitCount trace.shape :=
+    logBytecode_le_digitCount (by rw [hslm, hslb]; exact hsz.2)
   obtain ⟨heap, hheap, hroot, hH⟩ := heapOf_check trace program publicInput hF (busSquares c 4) beta hb
   refine ⟨c2At trace program c beta gamma heap,
     c2Of_eq trace program _ _ beta gamma hheap hroot (fits_of hF ⟨shape, hs, hsh, hslm, hslb⟩ hH), ?_⟩
   intro r hr
   rw [honestRelations_eq] at hr
-  have hlen : (digitsAt trace.shape t).length = tDigits trace.shape := by
-    unfold digitsAt tDigits; rw [length_digitsE]
+  have hlen : (digitsAt trace.shape t).length = digitCount trace.shape := by
+    unfold digitsAt digitCount; rw [length_digitsE]
   have hdig : ∀ l < trace.shape.heap.h, (digitsAt trace.shape t).getD l 0 = QuotientSecurity.sq^[l] t :=
-    fun l hl ↦ getD_digitsE t (by unfold tDigits at hlen; omega)
+    fun l hl ↦ getD_digitsE t (by unfold digitCount at hlen; omega)
   have hheapV : (mOf trace program c beta gamma t heap).heapValue =
       (nov 0 trace.shape.heap.h (heapCoeff trace heap)).eval t := by
     unfold mOf

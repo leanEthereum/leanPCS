@@ -24,7 +24,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree natDegree_novK novK)
 open Base.Novel (getD_ofFn)
 
 /-! ## Forms and fingerprints on polynomials -/
@@ -437,7 +437,7 @@ noncomputable def tableNum (trace : Trace) (t : ℕ) (columns : Array (Array K))
   let table := Spec.KeccakVm.tables.getD t default
   let r := trace.shape.heights.getD t 0
   let rows := trace.shape.tableRows.getD t 0
-  let P := fun c ↦ memPoly r (columns.getD c #[])
+  let P := fun c ↦ novK r (columns.getD c #[])
   R * (prodP table.flushes.pull w β P * vanP (paddingFactors rows r) + vanP (activeFactors rows r)) +
     prodP table.flushes.push w β P * vanP (paddingFactors rows r) + vanP (activeFactors rows r)
 
@@ -466,8 +466,8 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     simp only [pS, hfl, List.map_cons, List.sum_cons]
     have := one_le_tupleDegree f; omega
   have hlr : Spec.Pi1.leastRows r = 2 ^ (r - 1) + 1 := by unfold Spec.Pi1.leastRows; rw [ite_eq_right (by omega)]
-  have hP : ∀ c, (memPoly r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
-    have := natDegree_memPoly_lt r (columns.getD c #[]); omega
+  have hP : ∀ c, (novK r (columns.getD c #[])).natDegree ≤ n - 1 := fun c ↦ by
+    have := natDegree_novK r (columns.getD c #[]); omega
   have hPull := prodP_natDegree (tuples := table.flushes.pull) (w := w) (β := β) hP
   have hPush := prodP_natDegree (tuples := table.flushes.push) (w := w) (β := β) hP
   change _ ≤ pS * (n - 1) at hPull
@@ -490,9 +490,9 @@ theorem tableNum_natDegree {trace : Trace} {t : ℕ} (columns : Array (Array K))
     simp only
     refine (natDegree_add_le _ _).trans (max_le ((natDegree_add_le _ _).trans (max_le ?_ ?_)) ?_)
     · refine natDegree_mul_le.trans ?_
-      have h1 := (natDegree_mul_le (p := prodP table.flushes.pull w β fun c ↦ memPoly r (columns.getD c #[]))
+      have h1 := (natDegree_mul_le (p := prodP table.flushes.pull w β fun c ↦ novK r (columns.getD c #[]))
         (q := vanP (paddingFactors rows r))).trans (add_le_add hPull hZp)
-      have hin := (natDegree_add_le (prodP table.flushes.pull w β (fun c ↦ memPoly r (columns.getD c #[])) *
+      have hin := (natDegree_add_le (prodP table.flushes.pull w β (fun c ↦ novK r (columns.getD c #[])) *
         vanP (paddingFactors rows r)) (vanP (activeFactors rows r))).trans (max_le_max h1 hZa)
       have hRn : R.natDegree ≤ n - 1 := by omega
       refine (add_le_add hRn hin).trans ?_
@@ -560,7 +560,7 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
     (hcols : ∀ c < columns.size, (columns.getD c #[]).size = 2 ^ r) {first p : ℕ} (hdiv : 2 ^ p ∣ first)
     (hlt : first + 2 ^ p ≤ 2 ^ basisSize) {i : ℕ} (hi : i < 2 ^ p) (c : ℕ) :
     ofK (((columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c #[]).getD i 0) =
-      (memPoly r (columns.getD c #[])).eval (ofK (point (first + i))) := by
+      (novK r (columns.getD c #[])).eval (ofK (point (first + i))) := by
   by_cases hc : c < columns.size
   · have hs := hcols c hc
     rw [arr_getD_map columns _ #[] #[] hc]
@@ -573,7 +573,7 @@ theorem colValue {r : ℕ} (hr : r ≤ basisSize) {columns : Array (Array K)}
       Base.arr_getD_ge _ _ (by rw [Array.size_map]; omega)
     have h2 : columns.getD c #[] = #[] := Base.arr_getD_ge _ _ (by omega)
     rw [h1, h2]
-    unfold memPoly
+    unfold novK
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero,
       Base.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero
@@ -595,7 +595,7 @@ theorem tablePiece_spec {trace : Trace} {t : ℕ} (hr : trace.shape.heights.getD
   rw [getD_ofFn _ hi]
   simp only
   have hcol : (fun c ↦ ofK (((columns.map fun c ↦ if c.isEmpty then #[] else valuesOnK r c first p).getD c
-      #[]).getD i 0)) = fun c ↦ (memPoly r (columns.getD c #[])).eval (ofK (point (first + i))) :=
+      #[]).getD i 0)) = fun c ↦ (novK r (columns.getD c #[])).eval (ofK (point (first + i))) :=
     funext (colValue hr hcols hdiv hlt hi)
   have hj : first + i < 2 ^ basisSize := by omega
   rw [hcol, blockPoly_valuesOnE hr hpos hdiv hlt hi,
@@ -654,16 +654,16 @@ theorem honestColumns_size (trace : Trace) (t : ℕ) :
 /-- The honest columns' polynomials take the trace's cells on `V_r`. -/
 theorem honestColumns_eval (trace : Trace) (t : ℕ) (hr : trace.shape.heights.getD t 0 ≤ basisSize) {j : ℕ}
     (hj : j < 2 ^ trace.shape.heights.getD t 0) (c : ℕ) :
-    (memPoly (trace.shape.heights.getD t 0) ((honestColumns trace t).getD c #[])).eval (ofK (point j)) =
+    (novK (trace.shape.heights.getD t 0) ((honestColumns trace t).getD c #[])).eval (ofK (point j)) =
       ofK (trace.cell t c j) := by
   unfold honestColumns
   by_cases hc : c < (trace.tables.getD t #[]).size
-  · rw [arr_getD_map _ _ #[] #[] hc, memPoly_novelK hr _ hj]
+  · rw [arr_getD_map _ _ #[] #[] hc, novK_novelK hr _ hj]
     rfl
   · rw [Base.arr_getD_ge _ _ (by rw [Array.size_map]; omega)]
     unfold Trace.cell
     rw [Base.arr_getD_ge (trace.tables.getD t #[]) #[] (by omega)]
-    unfold memPoly
+    unfold novK
     rw [show (fun j ↦ ofK ((#[] : Array K).getD j 0)) = fun _ ↦ (0 : E) from funext fun j ↦ ofK_zero,
       Base.Novel.nov_zero_fun, Polynomial.eval_zero]
     exact ofK_zero.symm
@@ -681,7 +681,7 @@ theorem tableNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {wei
   set r := trace.shape.heights.getD t 0
   set rows := trace.shape.tableRows.getD t 0
   have hj36 : j < 2 ^ basisSize := lt_of_lt_of_le hj (Nat.pow_le_pow_right (by norm_num) hr)
-  have hcol : (fun c ↦ (memPoly r ((honestColumns trace t).getD c #[])).eval (ofK (point j))) =
+  have hcol : (fun c ↦ (novK r ((honestColumns trace t).getD c #[])).eval (ofK (point j))) =
       fun c ↦ ofK (trace.cell t c j) := funext (honestColumns_eval trace t hr hj)
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf

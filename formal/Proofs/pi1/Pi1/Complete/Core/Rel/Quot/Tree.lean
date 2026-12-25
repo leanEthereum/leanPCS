@@ -24,7 +24,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree)
+open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree novE)
 open Base.Novel (getD_ofFn)
 
 /-! ## A numerator vanishing on `V_d` -/
@@ -71,9 +71,6 @@ theorem quotientOn_congr {sizes : List ℕ} {base g cap count : ℕ} {piece piec
 
 /-! ## The tree's numerator -/
 
-/-- The heap's polynomial from its novel coefficients. -/
-noncomputable def heapPoly (h : ℕ) (novel : Array E) : E[X] := nov 0 h fun j ↦ novel.getD j 0
-
 /-- **The tree quotient's numerator** `(T(w_1) + T · T(X + 1)) · w_1`. -/
 noncomputable def treeNum (P : E[X]) : E[X] := (P.comp (digitPoly 1) + P * P.comp (X + 1)) * digitPoly 1
 
@@ -113,10 +110,10 @@ theorem treeNum_natDegree {P : E[X]} {h : ℕ} (hP : P.natDegree < 2 ^ h) : (tre
 /-- **The numerator vanishes on `V_h`** when every inner node is its children's product. -/
 theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap : Array E) (hsize : heap.size = 2 ^ h)
     (hnode : ∀ i, 1 ≤ i → i < 2 ^ (h - 1) → heap.getD i 0 = heap.getD (2 * i) 0 * heap.getD (2 * i + 1) 0) :
-    ∀ j < 2 ^ h, (treeNum (heapPoly h (coefficientsE h 0 heap))).eval (ofK (point j)) = 0 := by
+    ∀ j < 2 ^ h, (treeNum (novE h (coefficientsE h 0 heap))).eval (ofK (point j)) = 0 := by
   intro j hj
   have hb : 2 ^ h ≤ 2 ^ basisSize := Nat.pow_le_pow_right (by norm_num) hh36
-  have hval : ∀ n < 2 ^ h, (heapPoly h (coefficientsE h 0 heap)).eval (ofK (point n)) = heap.getD n 0 := by
+  have hval : ∀ n < 2 ^ h, (novE h (coefficientsE h 0 heap)).eval (ofK (point n)) = heap.getD n 0 := by
     intro n hn
     have := nov_coefficientsE hh36 0 heap hsize hn
     rwa [zero_add] at this
@@ -157,7 +154,7 @@ theorem treePiece_getD {h : ℕ} (hh36 : h ≤ basisSize) {heapNovel : Array E} 
     {first p : ℕ} (hp : 1 ≤ p) (hdiv : 2 ^ p ∣ first) (hlt : first + 2 ^ p ≤ 2 ^ basisSize) {i : ℕ}
     (hi : i < 2 ^ p) :
     (treePiece h heapNovel first p).getD i 0 =
-      (treeNum (heapPoly h heapNovel)).eval (ofK (point (first + i))) * wInv h (first + i) := by
+      (treeNum (novE h heapNovel)).eval (ofK (point (first + i))) * wInv h (first + i) := by
   obtain ⟨c, rfl⟩ := hdiv
   have hp2 : 2 ^ p = 2 * 2 ^ (p - 1) := by rw [← pow_succ']; congr 1; omega
   have hev : 2 ∣ 2 ^ p * c := Dvd.dvd.mul_right (dvd_pow_self 2 (by omega)) c
@@ -191,7 +188,7 @@ zero from `2^h + 1` on; its check holds and it fits. -/
 theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Array E) (hsize : heap.size = 2 ^ h)
     (hnode : ∀ i, 1 ≤ i → i < 2 ^ (h - 1) → heap.getD i 0 = heap.getD (2 * i) 0 * heap.getD (2 * i + 1) 0) :
     ∃ q : ℕ → E, (∀ a, 2 ^ h + 1 ≤ a → q a = 0) ∧
-      treeNum (heapPoly h (coefficientsE h 0 heap)) = nov 0 basisSize q * digitPoly h ∧
+      treeNum (novE h (coefficientsE h 0 heap)) = nov 0 basisSize q * digitPoly h ∧
       (treeQuotient h (coefficientsE h 0 heap)).novel =
         Array.ofFn (n := 2 ^ h + 2 ^ min 13 (h - 1)) (fun a ↦ q a.val) ∧
       (treeQuotient h (coefficientsE h 0 heap)).holds = true ∧
@@ -200,9 +197,9 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
   have hh36 : h ≤ basisSize := by rw [h36]; omega
   set novel := coefficientsE h 0 heap with hnovel
   have hs : novel.size = 2 ^ h := coefficientsE_size h 0 heap hsize
-  have hP : (heapPoly h novel).natDegree < 2 ^ h := natDegree_nov_lt _ _
+  have hP : (novE h novel).natDegree < 2 ^ h := natDegree_nov_lt _ _
   have h30 : (2 : ℕ) ^ h ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hh30
-  obtain ⟨q, hqc, hNQ⟩ := exists_quot (N := treeNum (heapPoly h novel)) (d := h) (count := 2 ^ h + 1) (by omega)
+  obtain ⟨q, hqc, hNQ⟩ := exists_quot (N := treeNum (novE h novel)) (d := h) (count := 2 ^ h + 1) (by omega)
     (by have : (2 : ℕ) ^ 30 + 1 ≤ 2 ^ 33 := by norm_num
         omega)
     (treeNum_vanishes (by omega) hh36 heap hsize hnode)

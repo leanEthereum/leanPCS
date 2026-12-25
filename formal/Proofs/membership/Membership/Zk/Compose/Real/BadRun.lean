@@ -276,6 +276,50 @@ theorem ev_of_opening
   ev_of_openReport hv hTc hTp hTo hc hp
     (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono hTk) hss (ht.mono hTk) htt (hdp hn)) hrep
 
+/-- **The openings' reports are degenerate events** (`ev_of_opening`): after a transcript `L` holding `Tw` and `Tt`,
+at every function agreeing with which `W`'s and `T`'s commitments are made, and `Tk`, holding the Keccak-256 runs of
+the claims' challenges `s` and `t`, every report of `openingsHFG` is a degenerate event. -/
+theorem good_openingsHFG (hhide : HidesOff) {nI nW nT : Nat}
+    (hvW : (⟨nW, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
+    (hvT : (⟨nT, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid) {L : Rpm.Log} {Tw Tt Tk : PermutationTranscript}
+    (hTw : ∀ e ∈ Tw, e ∈ LeanPcs.commitQueries L) (hTt : ∀ e ∈ Tt, e ∈ LeanPcs.commitQueries L)
+    (hTk : ∀ e ∈ Tk, e ∈ LeanPcs.commitQueries L) (ic : Committed ⟨nI, Spec.Frame.logInvRate⟩)
+    {wc : Committed ⟨nW, Spec.Frame.logInvRate⟩} {tc : Committed ⟨nT, Spec.Frame.logInvRate⟩}
+    {wordsW : Vector K (2 ^ nW)} {wordsT : Vector K (2 ^ nT)}
+    (hwc : ∀ f, FwdAgree f Tw →
+      some wc = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f _ wordsW).run)
+    (htc : ∀ f, FwdAgree f Tt →
+      some tc = (LeanPcs.Prover.commitH (M := Id) (LeanPcs.shake256_320With (M := Id) f) f _ wordsT).run)
+    (commitments : Commitments) {claims : Claims} (transcript : Bytes) {words : List K} {α s t r x c sum nU nV : E}
+    {ys yt : Bytes} {ds dt : Digest320} (hcl : claimsAt logRows words α s t r x c sum nU nV = some claims)
+    (hs : KRun Tk ys ds) (hss : s = chalOf ds) (ht : KRun Tk yt dt) (htt : t = chalOf dt) :
+    Good L (openingsHFG (LeanPcs.shake256_320With Rpm.queryPermutation) Rpm.queryPermutation ic wc tc commitments
+      claims transcript) := by
+  unfold openingsHFG
+  -- `W`'s opening
+  refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p1 hp1 ↦ ?_
+  obtain ⟨_ | wO, L1⟩ := p1
+  · exact good_pure _ _ fun h ↦ by cases h
+  dsimp only
+  refine good_bind (always_recorded_openBad hvW _ _ _ _) fun p2 hp2 ↦ good_or (fun hb ↦
+    ev_of_opening hhide hvW (fun e he ↦ by simp [PcsUse.commitQueries_append, hTw e he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (fun _ ↦ mem_commitQueries_append_right)
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, hTk e he]) hwc hp1 hcl hs hss ht htt .inl (hp2 hb)) ?_
+  -- the index's opening
+  refine good_bind' fun p3 ↦ ?_
+  obtain ⟨_ | iO, L3⟩ := p3
+  · exact good_pure _ _ fun h ↦ by cases h
+  dsimp only
+  -- `T`'s opening
+  refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p4 hp4 ↦ ?_
+  obtain ⟨_ | tO, L4⟩ := p4
+  · exact good_pure _ _ fun h ↦ by cases h
+  dsimp only
+  refine good_bind (always_recorded_openBad hvT _ _ _ _) fun p5 hp5 ↦ good_pure _ _ fun hb ↦
+    ev_of_opening hhide hvT (fun e he ↦ by simp [PcsUse.commitQueries_append, hTt e he])
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (fun _ ↦ mem_commitQueries_append_right)
+      (fun e he ↦ by simp [PcsUse.commitQueries_append, hTk e he]) htc hp4 hcl hs hss ht htt .inr (hp5 hb)
+
 /-- **The reporting prover's reports are degenerate events**, at an index whose shapes are valid, whose rows are
 `logRows`, whose `T` data is missing only at `alphaBad` and whose claim points hide the data off `sNear` and `t = 1`. -/
 theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : LeanPcs.Shape).Valid)
@@ -336,29 +380,10 @@ theorem good_proveCellsHFG (hv0 : (⟨index.vars, Spec.Frame.logInvRate⟩ : Lea
   · exact good_pure _ _ fun h ↦ by cases h
   obtain ⟨α', s', t', rr, ys, yt, ds, dt, hcl, hs, hss, ht, htt⟩ := hp12 _ rfl
   dsimp only
-  -- `W`'s opening
-  refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p13 hp13 ↦ ?_
-  obtain ⟨_ | wO, L13⟩ := p13
-  · exact good_pure _ _ fun h ↦ by cases h
-  dsimp only
-  refine good_bind (always_recorded_openBad hv2 _ _ _ _) fun p14 hp14 ↦ good_or (fun hb ↦
-    ev_of_opening hhide hv2 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (fun _ ↦ mem_commitQueries_append_right)
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) hp4 hp13 hcl hs hss ht htt .inl (hp14 hb)) ?_
-  -- the index's opening
-  refine good_bind' fun p15 ↦ ?_
-  obtain ⟨_ | iO, L15⟩ := p15
-  · exact good_pure _ _ fun h ↦ by cases h
-  dsimp only
-  -- `T`'s opening
-  refine good_bind (PcsUse.always_recorded_proveH_agree _ _ _) fun p16 hp16 ↦ ?_
-  obtain ⟨_ | tO, L16⟩ := p16
-  · exact good_pure _ _ fun h ↦ by cases h
-  dsimp only
-  refine good_bind (always_recorded_openBad hv4 _ _ _ _) fun p17 hp17 ↦ good_pure _ _ fun hb ↦
-    ev_of_opening hhide hv4 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (fun _ ↦ mem_commitQueries_append_right)
-      (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) hp9 hp16 hcl hs hss ht htt .inr (hp17 hb)
+  -- the openings
+  exact good_openingsHFG hhide hv2 hv4 (fun e he ↦ by simp [PcsUse.commitQueries_append, he])
+    (fun e he ↦ by simp [PcsUse.commitQueries_append, he]) (fun _ ↦ mem_commitQueries_append_right) ic hp4 hp9
+    commitments _ hcl hs hss ht htt
 
 end Prover
 

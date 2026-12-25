@@ -23,6 +23,7 @@ public import Membership.F1.Conic
   (`E1_le`).
 -/
 
+-- Would need more than three `omit … in` (unused: `[DecidableEq K]`, `[CharP K 2]`, `[CharP E 2]`, `[DecidableEq E]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial
@@ -30,7 +31,7 @@ open scoped ENNReal
 
 namespace Membership.F1
 
-open Membership.F1 (Wiring Cell Term Params label gate pinCount)
+open Membership.F1 (Wiring Cell Term Params label pinCount)
 
 variable {K E : Type*} [Field K] [DecidableEq K] [CharP K 2] [Field E] [Algebra K E]
 variable {P : Params K} (Y3 : E)

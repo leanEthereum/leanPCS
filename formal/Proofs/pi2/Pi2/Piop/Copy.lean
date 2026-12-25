@@ -24,13 +24,11 @@ counts the `α` and the `γ` that reach it.
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Piop
 
 open Finset Polynomial
 
-variable {F : Type} [Field F] [CharP F 2]
+variable {F : Type} [Field F]
 
 /-! ## The sums and the residues -/
 
@@ -139,7 +137,7 @@ theorem sum_pub_eq (hV : CopyValid n σ J τ) {j : ℕ} (hj : j < J) : ∑ j' �
 
 /-- **The relation, concretely**: balanced iff every pull inside is the push meant for it, every position no push
 reaches is zero, and every push to a public tag is its public value. -/
-theorem balanced_iff (hV : CopyValid n σ J τ) :
+theorem balanced_iff [CharP F 2] (hV : CopyValid n σ J τ) :
     Balanced n σ J τ w P pub ↔
       (∀ i < n, σ i < n → w (σ i) = P i) ∧ (∀ k < n, (∀ i < n, σ i ≠ k) → w k = 0) ∧
         ∀ i < n, ∀ j < J, σ i = τ j → P i = pub j := by

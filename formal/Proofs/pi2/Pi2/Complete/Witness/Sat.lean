@@ -49,29 +49,29 @@ theorem hwOf_some (hr : rowsOk p (rowsP p) (invRowP p) = true) {k : Nat} (hk : k
 /-- A creation position's row cell `r` pulls, at its final position, what its creation row's cell `r` holds. -/
 theorem pull_row (hr : rowsOk p (rowsP p) (invRowP p) = true) {q r : Nat}
     (hq : q < p.state.rowRegion.size * 2 ^ p.state.logWidth) (hrw : r < 2 ^ p.state.logWidth) :
-    fposC p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r =
-        fposC p.state (rowsP p) (q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r) ∧
-      pullP p (fposC p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r) =
+    fposOf p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r =
+        fposOf p.state (rowsP p) (q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r) ∧
+      pullP p (fposOf p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r) =
         pullC p.state (endsP p) (q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r) ∧
-      fposC p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r < 2 ^ p.layout.logN := by
+      fposOf p.state (rowsP p) q / 2 ^ p.state.logWidth * 2 ^ p.state.logWidth + r < 2 ^ p.layout.logN := by
   obtain ⟨-, hle, -, hrows, -⟩ := rowsOk_spec hr
   set W := 2 ^ p.state.logWidth
   have hW : 0 < W := Nat.two_pow_pos _
   have hqr : q / W < p.state.rowRegion.size := by rw [Nat.div_lt_iff_lt_mul hW]; exact hq
-  have hdiv : fposC p.state (rowsP p) q / W = (rowsP p).getD (q / W) 0 := by
+  have hdiv : fposOf p.state (rowsP p) q / W = (rowsP p).getD (q / W) 0 := by
     show ((rowsP p).getD (q / W) 0 * W + q % W) / W = _
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hW, Nat.div_eq_of_lt (Nat.mod_lt _ hW), Nat.zero_add]
   have hq' : (q / W * W + r) / W = q / W := by
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hW, Nat.div_eq_of_lt hrw, Nat.zero_add]
   have hm' : (q / W * W + r) % W = r := by rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hrw]
-  have e1 : fposC p.state (rowsP p) q / W * W + r = fposC p.state (rowsP p) (q / W * W + r) := by
+  have e1 : fposOf p.state (rowsP p) q / W * W + r = fposOf p.state (rowsP p) (q / W * W + r) := by
     rw [hdiv]; show _ = (rowsP p).getD ((q / W * W + r) / W) 0 * W + (q / W * W + r) % W; rw [hq', hm']
   refine ⟨e1, ?_, ?_⟩
   · unfold pullP pullF
     dsimp only
-    have hk1 : (fposC p.state (rowsP p) q / W * W + r) / W = (rowsP p).getD (q / W) 0 := by
+    have hk1 : (fposOf p.state (rowsP p) q / W * W + r) / W = (rowsP p).getD (q / W) 0 := by
       rw [Nat.add_comm, Nat.add_mul_div_right _ _ hW, Nat.div_eq_of_lt hrw, Nat.zero_add, hdiv]
-    have hk2 : (fposC p.state (rowsP p) q / W * W + r) % W = r := by
+    have hk2 : (fposOf p.state (rowsP p) q / W * W + r) % W = r := by
       rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hrw]
     rw [hk1, hk2, (hrows _ hqr).2]
     have : (q / W == noneV) = false := by

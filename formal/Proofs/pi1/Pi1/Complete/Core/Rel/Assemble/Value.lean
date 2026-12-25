@@ -77,7 +77,7 @@ theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program 
           ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0)) 1) =
       (nov 0 ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0)
         (fun a ↦ (fun a ↦ (c2Constraint trace (qflockOf trace) gamma).novel.getD a 0)
-          (pre (chunks (c2Constraint trace (qflockOf trace) gamma).count) i + a))).eval t := by
+          (Quot.S (chunks (c2Constraint trace (qflockOf trace) gamma).count) i + a))).eval t := by
     intro i hi
     rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul]
     show columnAt (stOf trace program (qflockOf trace) (busSquares c 4) beta gamma heap .c2) _ _ = _

@@ -1,4 +1,4 @@
--- New here: the count of the pulled tuples, and the bound of `tDigits`, at the deployed shapes.
+-- New here: the count of the pulled tuples, and the bound of `digitCount`, at the deployed shapes.
 module
 
 public import Pi1.Complete.Bad.Hits.Reduce
@@ -12,7 +12,7 @@ public import Pi1.Sound.Link.Shapes
 At the deployed shapes the bus pulls fewer than `2^30` tuples (`pulled_length_le_of_shape`): the tables' pull
 tuples on their active rows (at most `2^16` rows of at most `28` pulls each, six tables), the memory's `2^20` cells
 at most, the bytecode's `2^18` instructions, the final state; so `β` is degenerate for at most `2^30` values
-(`Core.badBeta_card`). The count of `t`'s digits, `tDigits`, is at most `26` there (`tDigits_le`).
+(`Core.badBeta_card`). The count of `t`'s digits, `digitCount`, is at most `26` there (`digitCount_le`).
 Together: `PulledSmall` (`pulledSmall`).
 -/
 
@@ -21,6 +21,7 @@ Together: `PulledSmall` (`pulledSmall`).
 namespace Pi1.Complete.Bad
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
+open Pi1.Sound.Code (digitCount)
 
 /-- Each table pulls at most `28` tuples a row. -/
 theorem pulls_le (t : Nat) (ht : t < nTables) : ((KeccakVm.tables.getD t default).flushes.pull).length ≤ 28 := by
@@ -85,16 +86,16 @@ theorem pulled_length_le_of_shape {S : Shape} (hS : S ∈ shapes) (trace : Trace
   exact pulled_length_le trace program (fun t ht ↦ hh ▸ h1 t ht) (hm ▸ h2) (hb ▸ h3)
 
 /-- The count of `t`'s digits at the deployed shapes: at most `26`. -/
-theorem tDigits_le {S : Shape} (hS : S ∈ shapes) : Core.tDigits S ≤ 26 := by
+theorem digitCount_le {S : Shape} (hS : S ∈ shapes) : digitCount S ≤ 26 := by
   rcases Pi1.shape_cases hS with rfl | rfl
-  · rw [Core.tDigits, Pi1.Sound.Link.heap_reference]; decide +kernel
-  · rw [Core.tDigits, Pi1.Sound.Link.heap_bench8]; decide +kernel
+  · rw [digitCount, Pi1.Sound.Link.heap_reference]; decide +kernel
+  · rw [digitCount, Pi1.Sound.Link.heap_bench8]; decide +kernel
 
-/-- **The honest trace is small** (`PulledSmall`): at the deployed shapes `tDigits ≤ 26`, and the honest trace
+/-- **The honest trace is small** (`PulledSmall`): at the deployed shapes `digitCount ≤ 26`, and the honest trace
 (`traceAt`, the deployment's heights and sizes: `traceOf_shape`) pulls fewer than `2^30` tuples. -/
 theorem pulledSmall : PulledSmall := by
   intro deployment hd
-  refine ⟨tDigits_le hd, fun choice _ trace ht ↦ ?_⟩
+  refine ⟨digitCount_le hd, fun choice _ trace ht ↦ ?_⟩
   obtain ⟨hm, hb, hh⟩ := traceOf_shape (show traceOf _ _ _ _ = some trace from ht)
   exact pulled_length_le_of_shape hd trace deployment.program hh hm hb
 

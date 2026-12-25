@@ -22,8 +22,6 @@ the witness under it is the honest one (`wAt_eq`). Born inside the record, it be
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
@@ -31,7 +29,7 @@ open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open LeanPcs (Digest320)
 open LeanVM (PermutationTranscript)
 open PcsUse.Chain (KRun stateOf chalOf prevOf Born stateBad length_stateOf freshBad_mono)
-open Pi2.Complete.Alg (comBytes tBadBlock xBadBlock)
+open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
 /-- **`W`'s honest commitment of a witness, read off a transcript's answers.** -/
 def WFacts (T : PermutationTranscript) (c : Circuit) (wc : LeanPcs.Commitment) (w : Array K) : Prop :=
@@ -84,7 +82,7 @@ variable {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Program} {T Tc
   (h16 : minLogStack ≤ (Security.Recursion.circuitAt d c1).logN)
   (h36 : (Security.Recursion.circuitAt d c1).logN ≤ extBasis)
   (hv : (Security.Recursion.circuitAt d c1).witnessShape.Valid)
-include hfacts hpre hc hf h16 h36 hv
+include hf
 
 theorem not_rBad : ¬ FreshBad (rBad d program) T := fun h ↦ hf (freshBad_mono (fun _ _ _ h' ↦ Or.inl h') h)
 
@@ -94,15 +92,17 @@ theorem not_stable : ¬ FreshBad stableBad T :=
 theorem not_named : ¬ FreshBad namedBad T :=
   fun h ↦ hf (freshBad_mono (fun _ _ _ h' ↦ Or.inr (Or.inr (Or.inr (Or.inr h')))) h)
 
+include hc h16 h36 hv
+
 /-- **After the `α`-message's birth, the witness under its root is the honest one.** -/
 theorem wAt_of_born {s0 reads : Bytes} {wc : LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
     (h0 : s0.length = 32) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
     (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
     wAt (Security.Recursion.circuitAt d c1) (LeanVM.RpmVcv.lookupEval (LeanPcs.pcsEvaluations (T.take k))) wc.root =
       w := by
-  have hR := not_rBad hfacts hpre hc hf h16 h36 hv
-  have hS := not_stable hfacts hpre hc hf h16 h36 hv
-  have hN := not_named hfacts hpre hc hf h16 h36 hv
+  have hR := not_rBad hf
+  have hS := not_stable hf
+  have hN := not_named hf
   have hA : Pi2.Sound.Answers (answersOf T) T := fun _ t hr' ↦ PcsUse.answersOf_of_run hc hf hr'
   obtain ⟨hgt, word, htr, hroot⟩ := honestCommitOf_root (hw.2 _ hA)
   have hy : answersOf (T.take k) (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.keccakTag]) ≠ none := by
@@ -111,11 +111,13 @@ theorem wAt_of_born {s0 reads : Bytes} {wc : LeanPcs.Commitment} {w : Array K} {
   have hknown := named_known hS hN hkT hy (rootOfMsg_alpha s0 reads h0 hr wc)
   exact wAt_eq h16 h36 hv (shakeInj_take hS k) ⟨hw.1, hgt, word, htr, rootOf_known hS hkT hroot hknown⟩
 
+include hfacts hpre
+
 /-- **A degenerate challenge of the block fold's honest chain is a capacity collision or a fresh bad answer.** -/
 theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     HitTB T (Security.Recursion.circuitAt d c1) ∨
     HitXB T (Security.Recursion.circuitAt d c1)) : False := by
-  have hR := not_rBad hfacts hpre hc hf h16 h36 hv
+  have hR := not_rBad hf
   have hS := rBad_stateBad d program
   have hK := rBad_keccakBad d program
   have hS' : ∀ H m e, stateBad H m e → rBadB d program H m e := fun H m e h ↦ Or.inl (hS H m e h)
@@ -132,7 +134,7 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
       Born T (stateOf dp ++ seg ++ [LeanPcs.keccakTag]) e k → k < Tc.length → seg.length ≠ 22 → False :=
     fun {dp} {_} {seg} {_} {_} hp b hk hl ↦ by
       have hx : 32 ≤ (stateOf dp ++ seg).length := by rw [List.length_append, length_stateOf]; omega
-      have := leaf_of_born hfacts hpre hc hR b hk hx (by rw [List.length_append, length_stateOf]; omega)
+      have := leaf_of_born hfacts hpre hc b hk hx (by rw [List.length_append, length_stateOf]; omega)
       rw [List.take_left' (length_stateOf _)] at this
       exact leafAt hp this
   rcases h with hA | ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw, kα, kγ, kt, hl, hb⟩ |
@@ -153,7 +155,7 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hq
-    have hwk := wAt_of_born hfacts hpre hc hf h16 h36 hv h0 hr hw bα (o1.trans o2) bt.lt.le
+    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα (o1.trans o2) bt.lt.le
     refine not_bad_of_born hf bt (Or.inr (Or.inl ⟨_, _, wc.root, c1, hp, hq, rootOfMsg_alpha s0 reads h0 hr wc,
       c1At_of_born hfacts hpre hc hR hk, ?_⟩))
     rw [hwk, hq', ← chalOf_eq_state]
@@ -179,7 +181,7 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     have hq' : (stateOf dα ++ [] ++ [LeanPcs.keccakTag]).take 32 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hs
-    have hwk := wAt_of_born hfacts hpre hc hf h16 h36 hv h0 hr hw bα ((o1.trans o2).trans o3) bx.lt.le
+    have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα ((o1.trans o2).trans o3) bx.lt.le
     refine not_bad_of_born hf bx (Or.inr (Or.inr (Or.inl ⟨_, _, _, wc.root, c1, hp, hq, hs,
       rootOfMsg_alpha s0 reads h0 hr wc, c1At_of_born hfacts hpre hc hR hk, ?_⟩)))
     rw [hwk, hq', hpt, take_state_tagged (stateOf dt) seg2 (length_stateOf dt), ← chalOf_eq_state,

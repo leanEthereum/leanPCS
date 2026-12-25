@@ -27,7 +27,7 @@ open LeanPcs (Digest320)
 open PcsUse.Chain (KRun stateOf chalOf length_stateOf)
 open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
-open Pi2.Complete.Alg (comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
+open Pi2.Complete.Alg (wWordsOf comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
 /-- The third of three appended strings, sliced at their lengths. -/

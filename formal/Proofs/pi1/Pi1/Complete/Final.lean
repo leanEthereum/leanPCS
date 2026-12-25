@@ -48,7 +48,7 @@ theorem busAt_of_stagesA {g : KeccakState → KeccakState} {deployment : Deploym
       (setupWords deployment.program deployment.shape)) = some a.f := a.hf
   have h3 : Id.run (seedOf (m := Id) (fun x ↦ pure (g x)) deployment.shape deployment.programIv choice.publicInput
       a.f.commitment) = a.seed := a.hseed
-  have h4 : Id.run ((busDrawW (m := Id) (fun x ↦ pure (g x)) a.trace a.c1.commitment).run
+  have h4 : Id.run ((frontA (m := Id) (fun x ↦ pure (g x)) a.trace a.c1.commitment).run
       (KeccakChannel.writer a.seed)) = (a.bus, a.cA) := a.hA
   have hs : startAt g deployment choice a.trace = some (a.c1, a.f.commitment, a.seed) := by
     unfold startAt

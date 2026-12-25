@@ -144,16 +144,16 @@ theorem words_prefix (p : Plan) (P S : Bytes) {v u : Nat} (hv : v ≤ p.state.pr
 
 theorem witness_eq (p : Plan) (ws : Array K) :
     p.witness ws = setFold (fun q ↦ pullC p.state (freeEndValues p.state) q != noneV)
-      (fposC p.state (rowMap p.state)) (fun q ↦ ws.getD (pullC p.state (freeEndValues p.state) q) 0)
+      (fposOf p.state (rowMap p.state)) (fun q ↦ ws.getD (pullC p.state (freeEndValues p.state) q) 0)
       (Array.replicate (2 ^ p.layout.logN) 0) (p.state.rowRegion.size * 2 ^ p.state.logWidth) := by
   unfold Plan.witness
   simp only [Id.run]
   rw [Base.forIn_range_id, Base.forIn_id_yield _ _ _ (fun r q ↦
     if pullC p.state (freeEndValues p.state) q != noneV then
-      r.set! (fposC p.state (rowMap p.state) q) (ws.getD (pullC p.state (freeEndValues p.state) q) 0) else r)]
+      r.set! (fposOf p.state (rowMap p.state) q) (ws.getD (pullC p.state (freeEndValues p.state) q) 0) else r)]
   · rfl
   · intro q r
-    dsimp only [pullC, fposC]
+    dsimp only [pullC, fposOf]
     split_ifs <;> rfl
 
 /-- The plan's witness has `2^logN` words. -/
@@ -178,9 +178,9 @@ theorem two_pow_sub_mul {a b : Nat} (h : b ≤ a) : 2 ^ (a - b) * 2 ^ b = 2 ^ a 
 
 /-- **A creation position read back from its final position `k'`**: when `invRow` inverts `rows` on the row region,
 the row of `q` is `invRow`'s at `k' / W` and its column is `k' % W`. -/
-theorem invRow_of_fposC {s : St} {rows invRow : Array Nat}
+theorem invRow_of_fposOf {s : St} {rows invRow : Array Nat}
     (hrows : ∀ r < s.rowRegion.size, invRow.getD (rows.getD r 0) noneV = r) {q : Nat}
-    (hq : q < s.rowRegion.size * 2 ^ s.logWidth) {k' : Nat} (e : fposC s rows q = k') :
+    (hq : q < s.rowRegion.size * 2 ^ s.logWidth) {k' : Nat} (e : fposOf s rows q = k') :
     invRow.getD (k' / 2 ^ s.logWidth) noneV = q / 2 ^ s.logWidth ∧ q % 2 ^ s.logWidth = k' % 2 ^ s.logWidth := by
   have hW : 0 < 2 ^ s.logWidth := Nat.two_pow_pos _
   have hqr : q / 2 ^ s.logWidth < s.rowRegion.size := by rw [Nat.div_lt_iff_lt_mul hW]; exact hq
@@ -194,12 +194,12 @@ theorem invRow_of_fposC {s : St} {rows invRow : Array Nat}
   exact ⟨rfl, hmod.symm⟩
 
 /-- Two creation positions of the row region with one final position are one. -/
-theorem fposC_injOn {s : St} {rows invRow : Array Nat}
+theorem fposOf_injOn {s : St} {rows invRow : Array Nat}
     (hrows : ∀ r < s.rowRegion.size, invRow.getD (rows.getD r 0) noneV = r) {q q' : Nat}
     (hq : q < s.rowRegion.size * 2 ^ s.logWidth) (hq' : q' < s.rowRegion.size * 2 ^ s.logWidth)
-    (e : fposC s rows q = fposC s rows q') : q = q' := by
-  obtain ⟨a1, b1⟩ := invRow_of_fposC hrows hq rfl
-  obtain ⟨a2, b2⟩ := invRow_of_fposC hrows hq' e.symm
+    (e : fposOf s rows q = fposOf s rows q') : q = q' := by
+  obtain ⟨a1, b1⟩ := invRow_of_fposOf hrows hq rfl
+  obtain ⟨a2, b2⟩ := invRow_of_fposOf hrows hq' e.symm
   rw [a1] at a2
   rw [← Nat.div_add_mod q (2 ^ s.logWidth), ← Nat.div_add_mod q' (2 ^ s.logWidth), a2, b2, b1]
 
@@ -222,11 +222,11 @@ theorem witness_getD (p : Plan) (ws : Array K)
   have hW : 0 < W := Nat.two_pow_pos _
   have hN : FR * W = 2 ^ p.layout.logN := two_pow_sub_mul hle
   have hrows' : ∀ r < R, invRow.getD (rows.getD r 0) noneV = r := fun r hr ↦ (hrows r hr).2
-  have hfpos : ∀ q, fposC s rows q = rows.getD (q / W) 0 * W + q % W := fun _ ↦ rfl
-  have hat : ∀ q < R * W, ∀ k', fposC s rows q = k' → invRow.getD (k' / W) noneV = q / W ∧ q % W = k' % W :=
-    fun q hq k' e ↦ invRow_of_fposC hrows' hq e
+  have hfpos : ∀ q, fposOf s rows q = rows.getD (q / W) 0 * W + q % W := fun _ ↦ rfl
+  have hat : ∀ q < R * W, ∀ k', fposOf s rows q = k' → invRow.getD (k' / W) noneV = q / W ∧ q % W = k' % W :=
+    fun q hq k' e ↦ invRow_of_fposOf hrows' hq e
   have hinj : ∀ q < R * W, ∀ q' < R * W, (pullC s ends q != noneV) = true → (pullC s ends q' != noneV) = true →
-      fposC s rows q = fposC s rows q' → q = q' := fun q hq q' hq' _ _ e ↦ fposC_injOn hrows' hq hq' e
+      fposOf s rows q = fposOf s rows q' → q = q' := fun q hq q' hq' _ _ e ↦ fposOf_injOn hrows' hq hq' e
   rw [witness_eq]
   dsimp only
   unfold pullF
@@ -260,7 +260,7 @@ theorem witness_getD (p : Plan) (ws : Array K)
     have hqm : q % W = k % W := by
       show (r * W + k % W) % W = k % W
       rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_mod]
-    have hqk : fposC s rows q = k := by rw [hfpos, hqd, hqm, hrk, Nat.div_add_mod']
+    have hqk : fposOf s rows q = k := by rw [hfpos, hqd, hqm, hrk, Nat.div_add_mod']
     by_cases hc : pullC s ends q = noneV
     · rw [ite_eq_left hc, setFold_getD_none]
       · rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]

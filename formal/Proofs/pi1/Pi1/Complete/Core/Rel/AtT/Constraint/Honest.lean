@@ -69,9 +69,9 @@ theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 �
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
   exact hv.1.1.2.trans (List.foldl_max_ge _ _).1
 
-/-- The constraint variables are fewer than `tDigits shape`. -/
-theorem constraintVars_lt_tDigits (shape : Shape) : shape.constraintVars < tDigits shape := by
-  unfold tDigits; omega
+/-- The constraint variables are fewer than `digitCount shape`. -/
+theorem constraintVars_lt_digitCount (shape : Shape) : shape.constraintVars < digitCount shape := by
+  unfold digitCount; omega
 
 theorem size_foldReads_main (heights : List ℕ) (weights : List E) (beta : E) (w : List E) :
     ∀ (l : List KeccakVm.Table) (acc : Array (TablePart E) × Array (Relation E)) (vs : List E),
@@ -115,7 +115,7 @@ theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.
   have hlen : tables.length ≤ (honestMain trace program c2 alphas beta gamma t).parts.length := by
     unfold honestMain; rw [length_parts]
   have h := constraint_holds_parts st trace.shape (honestMain trace program c2 alphas beta gamma t).parts
-    (publicWords trace.publicInput) gamma t N (n := tDigits trace.shape) (constraintVars_lt_tDigits trace.shape)
+    (publicWords trace.publicInput) gamma t N (n := digitCount trace.shape) (constraintVars_lt_digitCount trace.shape)
     (one_le_constraintVars trace.shape hv) hlen (fun table _ ↦ height_le_constraintVars _ _) numOf quoOf hread hexact
     pub qp hpublic hpub _ hvalue
   exact h

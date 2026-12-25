@@ -56,16 +56,6 @@ theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Sha
   rw [Pi1.Bytes.keccak256With_eq_take]
   simp [keccak256RateWith]
 
-/-- **The bus draw's writer, run**: the row counts, `C1`'s root and out-of-domain answer written, then the draw of
-four (as `frontA_run`). -/
-theorem busDrawW_run (g : KeccakState → KeccakState) (trace : Trace) (c1 : LeanPcs.Commitment) (c : KeccakChannel) :
-    (busDrawW (m := Id) (fun x ↦ pure (g x)) trace c1).run c =
-      drawW g (((c.write (countsBytes trace.shape.tableRows)).write (LeanPcs.digestBytes c1.root)).write
-        (scalarBytes c1.oodValue)) 4 := by
-  unfold busDrawW
-  simp only [StateT.run_bind, forIn_sendInteger_run, sendRoot_run, send_run, sampleWideW_run, pure_bind]
-  rfl
-
 /-- **The honest bus draw at `g`**: the trace and four challenges, those of the output of `g` on the block of the bus
 message. -/
 theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.Deployment}
@@ -93,7 +83,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
       · cases hs
     refine ⟨c1, f, seed, rfl, hseed, ?_⟩
     rw [← hb]
-    rw [busDrawW_run]
+    rw [frontA_run]
     simp only [drawW, Id.run, KeccakChannel.sampleWideWith, absorbing_writes]
     have hlen : (seed ++ (countsBytes trace.shape.tableRows ++ LeanPcs.digestBytes c1.commitment.root ++
         scalarBytes c1.commitment.oodValue)).length < rate := by

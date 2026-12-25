@@ -29,6 +29,7 @@ table (`Within`), up to the first fold challenge of level `0` in `K`, where the 
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -62,6 +63,7 @@ theorem getD_of_size_le {A : Type} [Zero A] {t : Array A} {i : Nat} (h : t.size 
     t.getD i 0 = 0 := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- The entries of the sum of two vectors of words. -/
 theorem addWords_getD {n : Nat} (a b : Vector K n) (i : Nat) :
     (addWords a b).toArray.getD i 0 = a.toArray.getD i 0 + b.toArray.getD i 0 := by

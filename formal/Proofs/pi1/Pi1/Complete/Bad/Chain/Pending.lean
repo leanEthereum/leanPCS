@@ -157,7 +157,7 @@ theorem front_tailed (shape : Shape) (program : Spec.KeccakVm.Program) (trace : 
       (p >>= f).run c = (f (p.run c).1).run (p.run c).2 := fun _ _ _ ↦ rfl
   rw [e, e] at hrun
   have hA := (Glue.ext_frontA g trace c1 (KeccakChannel.writer seed) (Written.writer seed)).1
-  generalize (Glue.frontA (permOf g) trace c1).run (KeccakChannel.writer seed) = A at hA hrun
+  generalize (frontA (permOf g) trace c1).run (KeccakChannel.writer seed) = A at hA hrun
   generalize hF : (flockProve (permOf g) (keccakR1csLogSize + shape.heights.getD KeccakVm.opSha3 0) (A.1.getD 3 0)
     z).run A.2 = F at hrun
   obtain ⟨o, cO⟩ := F

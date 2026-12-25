@@ -39,7 +39,7 @@ theorem headWith_eq (spec : VerifierSpec) (hr : spec.reads = [.hash, .hash, .has
   simp only [hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, bind_assoc, pure_bind]
   simp only [runBlocks, Pi2.Sound.block, Pi2.Sound.takes, headBlocks, List.mapM_cons, List.mapM_nil, bind_assoc,
     pure_bind]
-  simp only [headOfRs, Pi2.Sound.headOf, Pi2.Sound.hashLimbs]
+  simp only [headOfRs, Pi2.Sound.headOf, Pi2.hashLimbs]
   rfl
 
 /-- **The rest of the verifier keeps the head.** -/

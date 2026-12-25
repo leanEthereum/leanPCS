@@ -23,6 +23,7 @@ namespace Pi1.Complete.Bad
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open PcsUse (leafBytes)
 
 /-- **A digest held by the bus edge or an older one.** -/
 def HeldE (E' : PermutationEdges KeccakState) (x y : KeccakState) (v : Digest320) : Prop :=
@@ -176,7 +177,7 @@ theorem treeFirst : TreeFirst := by
       rw [List.mem_reverse] at hci
       obtain ⟨d, hd, hdd⟩ := (hleaves i hi').2 (by omega)
       rw [leavesOf_getD _ h word hi'] at hdd
-      exact ((old_of_shake (leafMsg word i) (fun c' hc' ↦ hcalls c' (leaf_sub_treeLog _ h word hi' hc'))
+      exact ((old_of_shake (leafBytes word i) (fun c' hc' ↦ hcalls c' (leaf_sub_treeLog _ h word hi' hc'))
         (List.mem_cons_of_mem _ hd) (Or.inl hd) hdd).resolve_left hb) c hci
   · cases hcm
 

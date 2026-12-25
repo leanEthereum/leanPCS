@@ -27,6 +27,7 @@ open PcsUse.Chain
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
+open Membership.Claims (Holds)
 
 /-! ## The events -/
 

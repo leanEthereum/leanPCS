@@ -22,6 +22,8 @@ opening refused. **`expN`** runs in `ExceptT`, each stop thrown with its name, �
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Pi2.Complete.Alg (wWordsOf)
+open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse.Honest (someOr mergeE)
 
@@ -75,7 +77,7 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
     (stackOf inst.circuit.witnessShape.n (wWordsOf inst.circuit w))) (stopB d b .commit)
   let r1 ← someOr ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed (readsOf d b))).run
     (stopB d b .commit)
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit)
+  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit)
     (qWordsOf inst w r1.1.1 r1.1.2)) (stopB d b .commit)
   let r2 ← someOr ((tailQ Rpm.queryPermutation inst w claim (readsOf d b) r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d b .commit)
@@ -130,7 +132,7 @@ theorem proveWitnessWith_bind {β : Type} (inst : Instance) (claim reads : Bytes
         match ← ((midWQ Rpm.queryPermutation wCom.commitment).run (chan0 seed reads)).run with
         | none => k none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
             match ← ((tailQ Rpm.queryPermutation inst w claim reads alpha gamma qCom.commitment).run c1).run with

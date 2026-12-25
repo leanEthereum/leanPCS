@@ -37,6 +37,7 @@ with `k x₀ = 2`, the value sees only the double poles at `x₀`, the derivativ
 nonzero coefficient `rest a k m x₀ (-a x₀)`. These are the residue equations of `docs/membership.md` §5 at order 2 and 1.
 -/
 
+-- Would need more than three `omit … in` (unused: `[Fintype ι]`, `[DecidableEq ι]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial

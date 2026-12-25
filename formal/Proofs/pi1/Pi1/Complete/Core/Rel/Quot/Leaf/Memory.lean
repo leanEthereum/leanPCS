@@ -22,7 +22,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (nov natDegree_nov_lt natDegree_novK novK)
 open Base.Novel (getD_ofFn)
 
 /-! ## The memory tuple's fingerprint -/
@@ -52,21 +52,21 @@ theorem memPrintP_natDegree {w : Array E} {β : E} {A Cnt L0 L1 L2 : E[X]} {n : 
 /-- **The memory's leaf numerator** `R · D_fin + D_init`. -/
 noncomputable def memNum (lm : ℕ) (memory : List (Array K)) (address : Array K) (R : E[X]) (w : Array E) (β : E) :
     E[X] :=
-  R * memPrintP w β (memPoly lm address) (memPoly lm (memory.getD 3 #[])) (memPoly lm (memory.getD 0 #[]))
-      (memPoly lm (memory.getD 1 #[])) (memPoly lm (memory.getD 2 #[])) +
-    memPrintP w β (memPoly lm address) 1 (memPoly lm (memory.getD 0 #[])) (memPoly lm (memory.getD 1 #[]))
-      (memPoly lm (memory.getD 2 #[]))
+  R * memPrintP w β (novK lm address) (novK lm (memory.getD 3 #[])) (novK lm (memory.getD 0 #[]))
+      (novK lm (memory.getD 1 #[])) (novK lm (memory.getD 2 #[])) +
+    memPrintP w β (novK lm address) 1 (novK lm (memory.getD 0 #[])) (novK lm (memory.getD 1 #[]))
+      (novK lm (memory.getD 2 #[]))
 
 theorem memNum_natDegree {lm : ℕ} (memory : List (Array K)) (address : Array K) {R : E[X]}
     (hR : R.natDegree < 2 ^ lm) (w : Array E) (β : E) :
     (memNum lm memory address R w β).natDegree < 2 ^ lm - 1 + 2 ^ lm := by
   have hp : 0 < 2 ^ lm := by positivity
-  have hfin := memPrintP_natDegree (w := w) (β := β) hp (natDegree_memPoly_lt lm address)
-    (natDegree_memPoly_lt lm (memory.getD 3 #[])) (natDegree_memPoly_lt lm (memory.getD 0 #[]))
-    (natDegree_memPoly_lt lm (memory.getD 1 #[])) (natDegree_memPoly_lt lm (memory.getD 2 #[]))
-  have hinit := memPrintP_natDegree (w := w) (β := β) (Cnt := 1) hp (natDegree_memPoly_lt lm address)
-    (by rw [natDegree_one]; exact hp) (natDegree_memPoly_lt lm (memory.getD 0 #[]))
-    (natDegree_memPoly_lt lm (memory.getD 1 #[])) (natDegree_memPoly_lt lm (memory.getD 2 #[]))
+  have hfin := memPrintP_natDegree (w := w) (β := β) hp (natDegree_novK lm address)
+    (natDegree_novK lm (memory.getD 3 #[])) (natDegree_novK lm (memory.getD 0 #[]))
+    (natDegree_novK lm (memory.getD 1 #[])) (natDegree_novK lm (memory.getD 2 #[]))
+  have hinit := memPrintP_natDegree (w := w) (β := β) (Cnt := 1) hp (natDegree_novK lm address)
+    (by rw [natDegree_one]; exact hp) (natDegree_novK lm (memory.getD 0 #[]))
+    (natDegree_novK lm (memory.getD 1 #[])) (natDegree_novK lm (memory.getD 2 #[]))
   unfold memNum
   refine natDegree_lt_add ((natDegree_mul_le).trans_lt ?_) (by omega)
   omega
@@ -111,7 +111,7 @@ theorem memPiece_spec {lm : ℕ} (hlm : lm ≤ basisSize) {memory : List (Array 
   rw [getD_ofFn _ hi]
   simp only
   have hm : ∀ k < 4, ofK (((memory.map fun c ↦ valuesOnK lm c first p).getD k #[]).getD i 0) =
-      (memPoly lm (memory.getD k #[])).eval (ofK (point (first + i))) := by
+      (novK lm (memory.getD k #[])).eval (ofK (point (first + i))) := by
     intro k hk
     rw [getD_map_of_lt memory _ #[] #[] (by omega), ofK_valuesOnK hlm _ (hsz k hk) hdiv hlt hi]
   rw [hm 0 (by norm_num), hm 1 (by norm_num), hm 2 (by norm_num), hm 3 (by norm_num),
@@ -174,13 +174,13 @@ theorem memNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weigh
   have hpos : b.position + 2 ^ trace.shape.logMemory ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   set lm := trace.shape.logMemory
-  have hcol : ∀ k < 4, (memPoly lm ((honestMemory trace).getD k #[])).eval (ofK (point j)) =
+  have hcol : ∀ k < 4, (novK lm ((honestMemory trace).getD k #[])).eval (ofK (point j)) =
       ofK (trace.memoryCell k j) := by
     intro k hk
-    rw [honestMemory_getD trace hk, memPoly_novelK hlm _ hj]
+    rw [honestMemory_getD trace hk, novK_novelK hlm _ hj]
     rfl
-  have haddr : (memPoly lm (honestAddress lm)).eval (ofK (point j)) = ofK (Spec.KeccakVm.gk j) := by
-    rw [honestAddress, memPoly_novelK hlm _ hj, getD_ofFn _ hj]
+  have haddr : (novK lm (honestAddress lm)).eval (ofK (point j)) = ofK (Spec.KeccakVm.gk j) := by
+    rw [honestAddress, novK_novelK hlm _ hj, getD_ofFn _ hj]
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
   unfold memNum

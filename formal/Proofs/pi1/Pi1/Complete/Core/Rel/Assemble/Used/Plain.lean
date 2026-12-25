@@ -106,7 +106,7 @@ variable {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
   {heap : Array E}
 
 /-- The digit `w_r` the verifier takes. -/
-theorem digit_r (t : E) {r : ℕ} (hr : r < tDigits trace.shape) :
+theorem digit_r (t : E) {r : ℕ} (hr : r < digitCount trace.shape) :
     (digitsAt trace.shape t)[r]! = QuotientSecurity.sq^[r] t := by
   rw [list_getElem!_eq_getD, C1.digitsAt_eq_digitsE]
   exact getD_digitsE t hr
@@ -118,9 +118,9 @@ structure UsedFacts (trace : Trace) (b : Block) : Prop where
   hr : b.r ≤ trace.shape.heap.h
   hr2 : 2 ≤ b.r
   hr25 : b.r ≤ 25
-  hrt : b.r < tDigits trace.shape
+  hrt : b.r < digitCount trace.shape
   hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4
-  hlb : trace.shape.logBytecode ≤ tDigits trace.shape
+  hlb : trace.shape.logBytecode ≤ digitCount trace.shape
 
 /-- **A used block's relation from its identity at `t`** on the leaf quotient's count. -/
 theorem used_of_alg (hH : HeapFacts trace program (eqTableE (busSquares c 4)) beta heap) {b : Block} {i : ℕ}
@@ -129,7 +129,7 @@ theorem used_of_alg (hH : HeapFacts trace program (eqTableE (busSquares c 4)) be
     (hfits : (c2Leaf trace program (busSquares c 4) beta heap b).fits = true)
     (hcount : (leafData (activeOf trace t) (digitsAt trace.shape t) (mOf trace program c beta gamma t heap) b).2.2.1 =
       (c2Leaf trace program (busSquares c 4) beta heap b).count)
-    (hlog : Nat.log2 (c2Leaf trace program (busSquares c 4) beta heap b).count < tDigits trace.shape)
+    (hlog : Nat.log2 (c2Leaf trace program (busSquares c 4) beta heap b).count < digitCount trace.shape)
     (hlog36 : Nat.log2 (c2Leaf trace program (busSquares c 4) beta heap b).count + 1 ≤ 36)
     (halg : (leafData (activeOf trace t) (digitsAt trace.shape t) (mOf trace program c beta gamma t heap) b).1 *
         (blockR heap b).eval t +
@@ -141,7 +141,7 @@ theorem used_of_alg (hH : HeapFacts trace program (eqTableE (busSquares c 4)) be
         (mOf trace program c beta gamma t heap) (b, i)) := by
   rw [blockRel_used _ _ _ _ b i hu, hcount, C1.digitsAt_eq_digitsE]
   exact leaf_rel trace program (qflockOf trace) (busSquares c 4) beta gamma heap hH (by have := U.hh; omega) hbi hu
-    U.hal U.hr t (n := tDigits trace.shape) U.hrt.le hholds hfits hlog hlog36 _ _ _ halg
+    U.hal U.hr t (n := digitCount trace.shape) U.hrt.le hholds hfits hlog hlog36 _ _ _ halg
 
 end Rels
 

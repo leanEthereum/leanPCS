@@ -29,14 +29,14 @@ theorem constraintVars_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h3 
     X.constraintVars = S.constraintVars := by
   unfold Shape.constraintVars; rw [h1, h3]
 
-theorem nD_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
-    (h3 : X.heights = S.heights) : nD X = nD S := by
-  unfold nD; rw [Pi1.heap_congr h1 h2 h3, constraintVars_congr h1 h3]
+theorem digitCount_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
+    (h3 : X.heights = S.heights) : digitCount X = digitCount S := by
+  unfold digitCount; rw [Pi1.heap_congr h1 h2 h3, constraintVars_congr h1 h3]
 
 /-- The main facts depend on the sizes only. -/
 theorem mainShape_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) (h : MainShape S) : MainShape X := by
-  have hn := nD_congr h1 h2 h3
+  have hn := digitCount_congr h1 h2 h3
   have hp := Pi1.heap_congr h1 h2 h3
   exact ⟨by rw [h3]; exact h.h6, by rw [hn, h1]; exact h.lm, by rw [hn, h2]; exact h.lb,
     fun o ho ↦ by rw [hn, h3]; exact h.heights o ho, fun b hb ↦ h.blocks b (by rw [← hp]; exact hb)⟩
@@ -44,7 +44,7 @@ theorem mainShape_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.l
 /-- The heap's facts depend on the sizes only. -/
 theorem heapOK_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logBytecode = S.logBytecode)
     (h3 : X.heights = S.heights) (h : HeapOK S) : HeapOK X := by
-  have hn := nD_congr h1 h2 h3
+  have hn := digitCount_congr h1 h2 h3
   have hp := Pi1.heap_congr h1 h2 h3
   have hc := Pi1.constraintCount_congr h1 h3
   exact ⟨fun b hb ↦ by rw [hp] at hb ⊢; exact h.blocks_r b hb,
@@ -62,7 +62,7 @@ theorem termsPlaced : TermsPlaced := by
   obtain ⟨⟨cc, hcc⟩, hT⟩ := relationsWith_placed hM hH trace.publicInput (busSquares c 4) hα beta gamma t _ r hr
   have hcomm : tm.column.commitment = r.commitment := commitment_of hcc tm htm
   obtain ⟨hin, hlen⟩ := hT tm htm hcol
-  have hlay : Pi1.Complete.layoutOf (layoutsOf S) r.commitment = Pi1.Ids.layoutOf X r.commitment := by
+  have hlay : Sound.Code.layoutOf (layoutsOf S) r.commitment = Pi1.Ids.layoutOf X r.commitment := by
     rw [← Pi1.Complete.Good.layoutsOf_congr h1 h2 h3]; rfl
   refine ⟨hcomm, ?_, ?_⟩
   · rw [hlay, ← hcomm]

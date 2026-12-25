@@ -4,16 +4,18 @@ module
 public import Membership.F0.Basis
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
+public import Membership.Statement
 public import Base.Ntt.Basis
 
 /-!
 # A claim on words, as F1's multilinear extension
 
-A leanPCS claim on `2^n` words holds (`Holds`) when the multilinear extension of the words (`multilinearEval`, word `i`
-at the bits of `i`, bit `0` first) at the claim's point is its value. On a point of `n` coordinates that is Base's
-`QuotientSecurity.mle` of the table `b ↦ ofK words[cubeIdx b]` (`multilinearEval_eq_mle`); a coordinate inserted
-anywhere chooses between two halves of the table (`mle_insertNth`); at the point `w_k(s) / (1 + w_k(s))` the extension
-of a table of novel-basis coefficients is its polynomial at `s`, scaled (`QuotientSecurity.mle_eq_tablePoly_eval`).
+A leanPCS claim on `2^n` words holds (`Holds`, in `Membership.Statement`) when the multilinear extension of the
+words (`multilinearEval`, word `i` at the bits of `i`, bit `0` first) at the claim's point is its value. On a
+point of `n` coordinates that is Base's `QuotientSecurity.mle` of the table `b ↦ ofK words[cubeIdx b]`
+(`multilinearEval_eq_mle`); a coordinate inserted anywhere chooses between two halves of the table
+(`mle_insertNth`); at the point `w_k(s) / (1 + w_k(s))` the extension of a table of novel-basis coefficients is its
+polynomial at `s`, scaled (`QuotientSecurity.mle_eq_tablePoly_eval`).
 -/
 
 @[expose] public section
@@ -26,11 +28,6 @@ open Base.Ntt
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Complete
 open QuotientSecurity
-
-/-- **A claim holds of words**: the multilinear extension of the words at the claim's point is its value
-(leanPCS's `PcsClaim.Holds` on a `Spec.Membership.Claim`). -/
-def Holds {n : ℕ} (words : Vector K (2 ^ n)) (c : Spec.Membership.Claim) : Prop :=
-  multilinearEval (words.toList.map ofK) c.point = c.value
 
 /-- The table of words on the cube, in `E`. -/
 def cubeTable {n : ℕ} (words : Vector K (2 ^ n)) (b : Fin n → Bool) : E :=

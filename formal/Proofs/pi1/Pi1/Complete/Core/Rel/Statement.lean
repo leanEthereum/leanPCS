@@ -17,7 +17,7 @@ honest prover sends (`Spec.Pi1.Prover.valuesAt`) and the row counts it sends; Fl
 The degenerate challenge, **`BadBeta`**: a pulled tuple's fingerprint (`fingerprint`), or the initial state's,
 vanishes (then a table's pull product, a memory cell's or an instruction's final fingerprint, or `expected_root`'s
 denominator is zero). For given weights at most `|pulled| + 1` values of `β` (`Rel/Bad.lean`'s `badBeta_card`).
-**`tDigits`**: the count of `t`'s digits the verifier takes at a shape (`digitsAt`).
+The count of `t`'s digits the verifier takes at a shape is `Pi1.Sound.Code.digitCount` (the digits, `digitsAt`).
 
 **`RelationsAtT`** is what this part proves: on a trace with its facts (`TraceFacts`) at a deployed shape's sizes
 (`DeployedSizes`) and a non-degenerate `β`, `C2` is made (`c2Of` is some) and every relation at `t` holds on the
@@ -31,9 +31,6 @@ namespace Pi1.Complete.Core
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
 /-! ## The honest values and relations -/
-
-/-- **The digits of `t`** the verifier takes (`max h (r_W + 4) + 2` of them). -/
-def digitsAt (shape : Shape) (t : E) : List E := digitsE t (max shape.heap.h (shape.constraintVars + 4) + 2)
 
 /-- **The row counts as the verifier reads them** (`next_integer(4)`: big-endian, in limb `0`). -/
 def countsE (shape : Shape) : List E := shape.tableRows.map fun rows ↦ eK rows.toUInt64
@@ -71,9 +68,6 @@ def fingerprint (weights : Array E) (beta : E) (u : List E) : E :=
 /-- **A degenerate `β`**: a pulled tuple's fingerprint vanishes, or the initial state's. -/
 def BadBeta (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) : Prop :=
   ∃ u ∈ stateTuple 1 :: pulledTuples trace program, fingerprint (eqTableE alphas) beta u = 0
-
-/-- The count of `t`'s digits the verifier takes at a shape (`digitsAt`'s). -/
-def tDigits (shape : Shape) : Nat := max shape.heap.h (shape.constraintVars + 4) + 2
 
 /-! ## The claim -/
 

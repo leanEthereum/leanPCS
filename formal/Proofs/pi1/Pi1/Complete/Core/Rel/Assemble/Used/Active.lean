@@ -30,7 +30,7 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Cod
 
 theorem sq_pointE_even {k : ℕ} (hk : 2 * k < 2 ^ 32) : QuotientSecurity.sq (pointE (2 * k)) = pointE k := by
   have h := Pi1.Ids.eval_digitP_pointE 1 hk
-  rw [Pi1.Ids.eval_digitP, Pi1.Ids.sqE_eq_sq, Function.iterate_one] at h
+  rw [Pi1.Ids.eval_digitP, Function.iterate_one] at h
   rw [h]
   congr 1
   rw [Nat.shiftRight_eq_div_pow]

@@ -139,15 +139,15 @@ theorem blocks_r_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) :
 
 /-- The layout of `C1` is `StackLayout.new` of `c1Columns`. -/
 theorem layoutOf_layoutsOf_c1 (S : Shape) :
-    Pi1.Complete.layoutOf (layoutsOf S) .c1 = StackLayout.new (c1Columns S) := rfl
+    Sound.Code.layoutOf (layoutsOf S) .c1 = StackLayout.new (c1Columns S) := rfl
 
 theorem layoutOf_layoutsOf_c2 (S : Shape) :
-    Pi1.Complete.layoutOf (layoutsOf S) .c2 =
+    Sound.Code.layoutOf (layoutsOf S) .c2 =
       StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (Pi1.Ids.leafChunksOf S)) := rfl
 
 /-- The layout of the setup commitment is `StackLayout.new` of `setupColumns`. -/
 theorem layoutOf_layoutsOf_setup (S : Shape) :
-    Pi1.Complete.layoutOf (layoutsOf S) .setup = StackLayout.new (setupColumns S) := rfl
+    Sound.Code.layoutOf (layoutsOf S) .setup = StackLayout.new (setupColumns S) := rfl
 
 /-- **The prover's stacks have their layouts' sizes**, at a deployment in scope: `2^vars` words each. -/
 theorem proverStacks_size {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) {program : Spec.KeccakVm.Program}
@@ -155,7 +155,7 @@ theorem proverStacks_size {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) {
     (htr : traceOf shape program publicInput witness = some trace) (c1 : LeanPcs.Prover.Committed (c1Shape trace.shape))
     (f : LeanPcs.Prover.Committed (setupShape shape)) {z : Array K} {alphas : List E} {beta gamma : E} {c2 : C2Data}
     (hc2 : c2Of trace program z alphas beta gamma = some c2) (c : Commitment) :
-    (proverStacks c1 f c2 c).size = 2 ^ (Pi1.Complete.layoutOf (layoutsOf shape) c).vars := by
+    (proverStacks c1 f c2 c).size = 2 ^ (Sound.Code.layoutOf (layoutsOf shape) c).vars := by
   obtain ⟨h1, h2, h3⟩ := Pi1.Complete.traceOf_shape htr
   cases c
   · simp only [proverStacks, Vector.size_toArray, layoutOf_layoutsOf_c1]

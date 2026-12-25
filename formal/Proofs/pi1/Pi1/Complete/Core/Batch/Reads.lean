@@ -21,9 +21,6 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Sound.Code
 
-/-- The permutation `g` in `Id`. -/
-abbrev permOf (g : KeccakState → KeccakState) : KeccakState → Id KeccakState := fun x ↦ pure (g x)
-
 /-- **The reader at the writer's state `c` with `rest` unread**, the values required zero `Z`. -/
 def R (c : KeccakChannel) (rest : Bytes) (Z : Array E) : KeccakChannel := c.on (c.stream.toList ++ rest) Z
 

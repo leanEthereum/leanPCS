@@ -14,8 +14,6 @@ the staged prover (`proveAll_natural`: its run over `fs` and `pcs`, mapped by `�
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
@@ -72,6 +70,7 @@ omit hpure hbind in
 /-- **A staged computation through `φ`**: its run, mapped by `φ`, is `y`'s run. -/
 def NatE {ε α : Type} (x : ExceptT ε m α) (y : ExceptT ε n α) : Prop := φ x.run = y.run
 
+omit [LawfulMonad m] [LawfulMonad n] in
 /-- Binds of related staged computations are related. -/
 theorem natE_bind {ε α β : Type} {x : ExceptT ε m α} {y : ExceptT ε n α} {f : α → ExceptT ε m β}
     {g : α → ExceptT ε n β} (hx : NatE @φ x y) (hf : ∀ a, NatE @φ (f a) (g a)) : NatE @φ (x >>= f) (y >>= g) := by
@@ -83,10 +82,12 @@ theorem natE_bind {ε α β : Type} {x : ExceptT ε m α} {y : ExceptT ε n α} 
   | ok a => exact hf a
   | error e => exact hpure _
 
+omit [LawfulMonad m] [LawfulMonad n] hbind in
 /-- `pure` is related to `pure`. -/
 theorem natE_pure {ε α : Type} (a : α) : NatE @φ (pure a : ExceptT ε m α) (pure a) := by
   unfold NatE; simp only [ExceptT.run_pure, hpure]
 
+omit [LawfulMonad m] [LawfulMonad n] hbind in
 theorem natE_throw {ε α : Type} (e : ε) : NatE @φ (throw e : ExceptT ε m α) (throw e) := by
   unfold NatE; simp only [ExceptT.run_throw, hpure]
 
@@ -113,11 +114,11 @@ theorem proveAll_natural {ε : Type} (fs pcs : KeccakState → m KeccakState) (e
   show NatE @φ _ _
   unfold proveAll commitS someOrS
   rcases h : traceOf shape program publicInput witness with _ | trace <;> simp only []
-  · exact natE_throw @φ hpure hbind _
+  · exact natE_throw @φ hpure _
   repeat' (first
     | with_reducible refine natE_bind @φ hpure hbind ?_ fun _ ↦ ?_
-    | with_reducible exact natE_pure @φ hpure hbind _
-    | with_reducible exact natE_throw @φ hpure hbind _
+    | with_reducible exact natE_pure @φ hpure _
+    | with_reducible exact natE_throw @φ hpure _
     | with_reducible refine natE_lift @φ hpure hbind ?_
     | exact LeanPcs.Natural.commit_natural φ hpure hbind _ _ _
     | exact seedOf_natural φ hpure hbind _ _ _ _ _

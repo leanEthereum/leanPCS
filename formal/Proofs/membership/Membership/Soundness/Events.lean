@@ -2,6 +2,7 @@ module
 
 public import Membership.Soundness.Trace
 public import Membership.F1.Cantor
+public import Membership.Statement
 public import Common.FieldLaws
 
 /-!
@@ -28,19 +29,15 @@ namespace Membership.Soundness
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Security.Membership (Outcome)
+open Membership.Claims (Holds)
 
-/-! ## Shapes, claims holding -/
+/-! ## Shapes -/
 
 /-- `W`'s shape: `2^26` words at leanPCS's rate. -/
 def shapeW : LeanPcs.Shape := ⟨logRows + 4, Spec.Frame.logInvRate⟩
 
 /-- `T`'s shape: `2^28` words. -/
 def shapeT : LeanPcs.Shape := ⟨logRows + 6, Spec.Frame.logInvRate⟩
-
-/-- **A claim holds of words**: their multilinear extension takes its value at its point (leanPCS's
-`PcsClaim.Holds`). -/
-def Holds {n : Nat} (words : Vector K (2 ^ n)) (c : Claim) : Prop :=
-  multilinearEval (words.toList.map ofK) c.point = c.value
 
 /-! ## The view of a traced outcome -/
 

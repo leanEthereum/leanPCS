@@ -155,7 +155,7 @@ theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heig
     (hy : (yOf S t).getD 0 0 ≠ t ∧ (yOf S t).getD 0 0 ≠ point.getD 0 0) :
     ∀ x ∈ commitments.filterMap (fun c ↦ (combineE (relationsWith S pi alphas beta gamma t vals ++
         [⟨[⟨.qflock, point, ringTwist, 1⟩], targetE slices ringMap⟩]) c ρ).map (c, ·)),
-      ∀ tm ∈ x.2.terms, TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf S) x.1) tm := by
+      ∀ tm ∈ x.2.terms, TermGood x.2 (Sound.Code.layoutOf (layoutsOf S) x.1) tm := by
   set rels := relationsWith S pi alphas beta gamma t vals ++
     [(⟨[⟨.qflock, point, ringTwist, 1⟩], targetE slices ringMap⟩ : Relation E)] with hrels
   set D : Dep := ⟨S, default⟩

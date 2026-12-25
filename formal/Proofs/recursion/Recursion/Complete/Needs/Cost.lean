@@ -37,7 +37,7 @@ open PcsUse (Always always_bind always_pure always_map)
 open PcsUse.Honest (someOr mergeE AlwaysE AlwaysOk CostE costE_bind costE_lift costE_pure costE_throw
   costE_mono costE_bind_always alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind_always)
-open Pi2.Complete.Alg (comBytes)
+open Pi2.Complete.Alg (wWordsOf comBytes)
 
 /-! ## The channel's calls -/
 

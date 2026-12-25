@@ -144,7 +144,7 @@ theorem idealPre_Pr (pre : PreDistinguisher) :
       exact OEq.refl _
     · simp only [goodOf, dite_eq_right h, ite_eq_right h, embedE_pure]
       exact (OEq.then_false _).symm
-  rw [idealWith, runRom_eq_runR, runRom_eq_runR]
+  rw [idealWith, runRom_eq_runS, runRom_eq_runS]
   exact prEvent_eq_of_relTriple_eqRel (relTriple_map (hO _ _)) fun b ↦ b = true
 
 /-! ## Zero knowledge with a pre-proof phase -/

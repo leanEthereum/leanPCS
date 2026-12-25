@@ -25,9 +25,6 @@ def vrun {α : Type} (g : KeccakState → KeccakState) (v : ChannelM Id α) (st 
     Except Error α × KeccakChannel :=
   Id.run (((v.run (fun x ↦ pure (g x))).run).run st)
 
-/-- `g` as a permutation in `Id`. -/
-abbrev pg (g : KeccakState → KeccakState) : KeccakState → Id KeccakState := fun x ↦ pure (g x)
-
 variable (g : KeccakState → KeccakState)
 
 theorem vrun_pure {α : Type} (a : α) (st : KeccakChannel) : vrun g (pure a : ChannelM Id α) st = (.ok a, st) :=
@@ -69,13 +66,13 @@ theorem vrun_nextScalar {c : KeccakChannel} (h : Written c) (x : E) {S : Bytes}
 /-- **A challenge** drawn on a written stream: the writer's. -/
 theorem vrun_sample {c : KeccakChannel} (h : Written c) {S : Bytes} (hS : Pre c S) (Z : Array E) :
     vrun g (Channel.sample : ChannelM Id E) (c.on S Z) =
-      (.ok (Id.run (c.sampleWith (pg g))).1, (Id.run (c.sampleWith (pg g))).2.on S Z) := by
+      (.ok (Id.run (c.sampleWith (permOf g))).1, (Id.run (c.sampleWith (permOf g))).2.on S Z) := by
   obtain ⟨rest, hr⟩ := hS
   subst hr
   show (Id.run (do
-      let (x, c') ← (c.on (c.stream.toList ++ rest) Z).sampleWith (pg g)
+      let (x, c') ← (c.on (c.stream.toList ++ rest) Z).sampleWith (permOf g)
       pure (Except.ok x, c'))) = _
-  rw [sampleWith_on (pg g) h rest Z]
+  rw [sampleWith_on (permOf g) h rest Z]
   rfl
 
 /-- **A value required zero** is collected. -/
@@ -104,21 +101,21 @@ theorem wrun_send (x : E) (c : KeccakChannel) : wrun (send x : WriterM Id Unit) 
 
 /-- Running `sampleW` is the channel's `sampleWith`. -/
 theorem wrun_sampleW (c : KeccakChannel) :
-    wrun (sampleW (pg g) : WriterM Id E) c = Id.run (c.sampleWith (pg g)) := by
+    wrun (sampleW (permOf g) : WriterM Id E) c = Id.run (c.sampleWith (permOf g)) := by
   unfold wrun
   rw [sampleW_run]
 
 /-- A draw keeps the stream. -/
-theorem sampleWith_stream (c : KeccakChannel) : (Id.run (c.sampleWith (pg g))).2.stream = c.stream := rfl
+theorem sampleWith_stream (c : KeccakChannel) : (Id.run (c.sampleWith (permOf g))).2.stream = c.stream := rfl
 
 /-- Sampling keeps a channel `Written`. -/
-theorem sampleWith_written {c : KeccakChannel} (h : Written c) : Written (Id.run (c.sampleWith (pg g))).2 := h
+theorem sampleWith_written {c : KeccakChannel} (h : Written c) : Written (Id.run (c.sampleWith (permOf g))).2 := h
 
 theorem Pre.of_write {c : KeccakChannel} {b : Bytes} {S : Bytes} (h : Pre (c.write b) S) : Pre c S := by
   obtain ⟨t, ht⟩ := h
   exact ⟨b ++ t, by rw [← ht, write_stream, List.append_assoc]⟩
 
-theorem Pre.of_sample {c : KeccakChannel} {S : Bytes} (h : Pre (Id.run (c.sampleWith (pg g))).2 S) : Pre c S := by
+theorem Pre.of_sample {c : KeccakChannel} {S : Bytes} (h : Pre (Id.run (c.sampleWith (permOf g))).2 S) : Pre c S := by
   unfold Pre at *; rwa [sampleWith_stream] at h
 
 /-- `send` of each scalar: the stream the scalars' bytes. -/

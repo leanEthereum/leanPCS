@@ -3,6 +3,7 @@ module
 public import Recursion.Complete.Trace
 import Recursion.Natural
 public import Pi2.Complete.Algebra.Stream
+public import Pi2.Sound.Algebra
 
 /-!
 # π2's honest stream, staged at its commitments
@@ -17,17 +18,11 @@ commits to `Q`'s words (`qWordsOf`, of `α, γ`), then sends `Q`'s root and answ
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
-open Pi2.Complete.Alg (comBytes)
-
-/-- `W`'s words of a witness (`streamWith`'s `wWords`). -/
-abbrev wWordsOf (c : Circuit) (w : Array K) : Array K :=
-  subsetSums c.logN (Membership.coefficients c.logN 0 (Membership.padTo w (2 ^ c.logN)))
-
-/-- `Q`'s shape. -/
-abbrev qShapeOf (c : Circuit) : LeanPcs.Shape := ⟨(stackVars c.logN).2.1, Frame.logInvRate⟩
+open Pi2.Sound (quotientShape)
+open Pi2.Complete.Alg (wWordsOf comBytes)
 
 /-- **`Q`'s words** at `α, γ` (`streamWith`'s `h`, `q` and slots). -/
-def qWordsOf (inst : Instance) (w : Array K) (alpha gamma : E) : Vector K (2 ^ (qShapeOf inst.circuit).n) :=
+def qWordsOf (inst : Instance) (w : Array K) (alpha gamma : E) : Vector K (2 ^ (quotientShape inst.circuit).n) :=
   let c := inst.circuit
   let spec := inst.spec
   let mm := c.logN
@@ -122,7 +117,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
         | none => pure none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit π (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => pure none
           | some qCom =>
             return ((← ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run).map
@@ -155,7 +150,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
 /-- **The honest stream, staged, then a continuation.** -/
 theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w : Array K)
     (k : Option (Bytes × LeanPcs.Prover.Committed inst.circuit.witnessShape ×
-      LeanPcs.Prover.Committed (qShapeOf inst.circuit)) → m β) :
+      LeanPcs.Prover.Committed (quotientShape inst.circuit)) → m β) :
     streamWith π inst claim reads w >>= k = (do
       let seed ← keccak256With π (inst.spec.fold.name ++ inst.iv ++ claim)
       match ← LeanPcs.Prover.commit π inst.circuit.witnessShape
@@ -165,7 +160,7 @@ theorem streamWith_bind {β : Type} (inst : Instance) (claim reads : Bytes) (w :
         match ← ((midWQ π wCom.commitment).run (chan0 seed reads)).run with
         | none => k none
         | some ((alpha, gamma), c1) =>
-          match ← LeanPcs.Prover.commit π (qShapeOf inst.circuit) (qWordsOf inst w alpha gamma) with
+          match ← LeanPcs.Prover.commit π (quotientShape inst.circuit) (qWordsOf inst w alpha gamma) with
           | none => k none
           | some qCom =>
             ((tailQ π inst w claim reads alpha gamma qCom.commitment).run c1).run >>= fun r ↦

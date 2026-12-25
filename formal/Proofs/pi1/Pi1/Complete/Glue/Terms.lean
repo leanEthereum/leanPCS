@@ -51,15 +51,15 @@ def TermsPlaced : Prop :=
   ∀ r ∈ honestRelations trace program c2 (busSquares c 4) beta gamma t, ∀ tm ∈ r.terms,
     (∀ j, tm.column ≠ .qflockSlot j) →
       tm.column.commitment = r.commitment ∧
-      ColBlocks (Pi1.Complete.layoutOf (layoutsOf S) r.commitment) tm.column ∧
-      lv (Pi1.Complete.layoutOf (layoutsOf S) r.commitment) tm.column ≤ tm.point.length
+      ColBlocks (Sound.Code.layoutOf (layoutsOf S) r.commitment) tm.column ∧
+      lv (Sound.Code.layoutOf (layoutsOf S) r.commitment) tm.column ≤ tm.point.length
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
 /-- **The honest stacks are the layouts' at the deployment's shape and the committed words.** -/
 theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deployment choice) (c : Commitment) :
     honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2 c =
-      (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c, s.stacks c) := by
+      (Sound.Code.layoutOf (layoutsOf deployment.shape) c, s.stacks c) := by
   obtain ⟨h1, h2, h3⟩ := traceOf_shape s.htrace
   cases c
   · refine Prod.ext ?_ ?_
@@ -137,7 +137,7 @@ theorem termsRead_of (hP : TermsPlaced) : TermsRead := by
     (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) _ r hrel
   have htw : tm.twist = 0 := (hG.twsl tm htm).1
   have hV64 : batchVarsOf (layoutsOf deployment.shape) ≤ 64 := batchVars_shapes _ hD
-  have hLs : LimbsSmall (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c) :=
+  have hLs : LimbsSmall (Sound.Code.layoutOf (layoutsOf deployment.shape) c) :=
     limbsSmall_of deployment.shape hV64 c
   have hLV := Pi1.Complete.layoutOf_le (layouts := layoutsOf deployment.shape) c
   have hsize := Pi1.Complete.Good.stackSizes g deployment hD choice hV s c

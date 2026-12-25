@@ -153,64 +153,9 @@ theorem frameExperiment_eq :
   rw [map_eq_bind_pure_comp, bind_map_left]
   rfl
 
-/-- **A frame accepted, its openings extracted.** A game of at most `Q` calls whose contract makes
-at most `Qpiop`: the frame is accepted while some opened claim does not hold of the words leanPCS's
+/-- **A frame accepted, its first `k` openings extracted.** A game of at most `Q` calls whose contract makes at
+most `Qpiop`: the frame is accepted while an opened claim of index below `k` does not hold of the words leanPCS's
 extractor reads under its commitment from the game's log, with probability at most
-`16 · extractionBound (Q + Qpiop + 16 · verifierCallBound)`. -/
-theorem frame_extracted {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
-    (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
-    Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
-        (fun z ↦ z.2.2 = true ∧ ∃ o ∈ (attempt z.1).openings,
-          ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
-      Frame.maxPcsClaimsPerStatement * LeanPcs.extractionBound
-        (Q + (Qpiop + Frame.maxPcsClaimsPerStatement * LeanPcs.verifierCallBound)) := by
-  have hpre : ∀ a, (framePre (piop a) (attempt a).data).QueryCostAtMost Rpm.permutationCallCost
-      Qpiop := fun a ↦ by
-    unfold framePre
-    split
-    · exact hpiop _ _
-    · exact trivial
-  let pre : α → Rpm.Comp (Option Bytes) := fun a ↦ framePre (piop a) (attempt a).data
-  let gate : α → Option Bytes → Bool := fun a b ↦ frameGate (attempt a).data b
-  let ops : α → List (Bytes × Bytes) := fun a ↦ (attempt a).openings
-  let post : α → Option Bytes → List Bool → Rpm.Comp (Option Bytes) :=
-    fun a b _ ↦ framePost pcsStatementOf (attempt a).data (attempt a).openings b
-  let B : OpeningOutcome α (Option Bytes) (Option Bytes) → Prop :=
-    fun z ↦ ∃ i < Frame.maxPcsClaimsPerStatement, BrokenAt ops LeanPcs.pcsExtractor i z
-  have hfix := Pr_run_map (fixVerdicts gate ops) (openingExperiment game pre gate ops post) B
-  rw [← openingExperiment_fixVerdicts] at hfix
-  calc _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) (fun z ↦
-          frameVerdict (attempt (fixVerdicts gate ops z).value).data
-            (attempt (fixVerdicts gate ops z).value).openings (fixVerdicts gate ops z).checked
-            (fixVerdicts gate ops z).verdicts (fixVerdicts gate ops z).rest = true ∧
-          ∃ o ∈ (attempt (fixVerdicts gate ops z).value).openings,
-            ¬ ClaimExtracted LeanPcs.pcsExtractor (fixVerdicts gate ops z).log o.1) := by
-        rw [frameExperiment_eq, Pr_run_map, frameOpenings]
-        conv_lhs => rw [openingExperiment_fixVerdicts]
-        rw [Pr_run_map]
-    _ ≤ Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post))
-          (fun z ↦ B (fixVerdicts gate ops z)) := Pr_run_mono _ ?_
-    _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) B := hfix.symm
-    _ ≤ _ := openings_extracted_lt game pre gate ops post LeanPcs.pcsExtractor
-          LeanPcs.extraction_holds Frame.maxPcsClaimsPerStatement hgame hpre
-  rintro z ⟨hacc, o, ho, hno⟩
-  simp only [fixVerdicts, frameVerdict] at hacc ho hno ⊢
-  split at hacc
-  · simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hacc
-    obtain ⟨⟨⟨⟨⟨hg, -⟩, hlen⟩, -⟩, hv⟩, -⟩ := hacc
-    obtain ⟨i, hoi⟩ := List.mem_iff_getElem?.mp ho
-    have hi := (List.getElem?_eq_some_iff.mp hoi).1
-    refine ⟨i, lt_of_lt_of_le hi (of_decide_eq_true hlen), o, ?_, hoi, hno⟩
-    simp only [gate, hg, ite_true] at hv ⊢
-    have hi' : i < (fixLen (ops z.value).length z.verdicts).length := by
-      rw [length_fixLen]
-      exact hi
-    rw [List.getElem?_eq_getElem hi']
-    exact congrArg some (hv _ (List.getElem_mem hi'))
-  · exact absurd hacc (by simp)
-
-/-- **A frame accepted, its first `k` openings extracted**: as `frame_extracted`, for the openings
-of index below `k` (where the frame's claims are known to number `k`, as a PIOP's), at
 `k · extractionBound (Q + Qpiop + k · verifierCallBound)`. -/
 theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
     (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
@@ -262,6 +207,35 @@ theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
     rw [List.getElem?_eq_getElem hi']
     exact congrArg some (hv _ (List.getElem_mem hi'))
   · exact absurd hacc (by simp)
+
+/-- An accepted frame opens at most `MAX_PCS_CLAIMS_PER_STATEMENT` claims. -/
+theorem frameVerdict_length {data : Bytes} {openings : List (Bytes × Bytes)} {returned : Option Bytes}
+    {verdicts : List Bool} {computed : Option Bytes}
+    (h : frameVerdict data openings returned verdicts computed = true) :
+    openings.length ≤ Frame.maxPcsClaimsPerStatement := by
+  unfold frameVerdict at h
+  split at h
+  · simp only [Bool.and_eq_true] at h
+    exact of_decide_eq_true h.1.1.1.2
+  · exact absurd h (by simp)
+
+/-- **A frame accepted, its openings extracted.** A game of at most `Q` calls whose contract makes
+at most `Qpiop`: the frame is accepted while some opened claim does not hold of the words leanPCS's
+extractor reads under its commitment from the game's log, with probability at most
+`16 · extractionBound (Q + Qpiop + 16 · verifierCallBound)`: `frame_extracted_lt` at `16`, since an accepted
+frame opens at most `16` claims (`frameVerdict_length`). -/
+theorem frame_extracted {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
+    (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
+    Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
+        (fun z ↦ z.2.2 = true ∧ ∃ o ∈ (attempt z.1).openings,
+          ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
+      Frame.maxPcsClaimsPerStatement * LeanPcs.extractionBound
+        (Q + (Qpiop + Frame.maxPcsClaimsPerStatement * LeanPcs.verifierCallBound)) := by
+  refine le_trans ?_ (frame_extracted_lt game piop pcsStatementOf attempt _ hgame hpiop)
+  rw [frameExperiment_eq, Pr_run_map, Pr_run_map]
+  refine Pr_run_mono _ fun z ⟨hacc, o, ho, hno⟩ ↦ ⟨hacc, ?_⟩
+  obtain ⟨i, hoi⟩ := List.mem_iff_getElem?.mp ho
+  exact ⟨i, lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hoi).1 (frameVerdict_length hacc), o, hoi, hno⟩
 
 end FrameGame
 

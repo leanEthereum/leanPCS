@@ -27,11 +27,12 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 @[expose] public section
 
 open Finset Polynomial QuotientSecurity
+open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
-open Pi1.Complete.Core.Quot (colP memPoly partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
+open Pi1.Complete.Core.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
 
 /-! ## The coordinates at `t` -/
 
@@ -255,7 +256,7 @@ theorem tableNum_eq_sha3Num (st : Stacks) (shape : Shape) (gamma t : E) (w : Lis
     (hsent : ∀ c ∈ table.countColumns, (vpart.sent.getD c none).getD default =
       (colP (shape.heights.getD table.opcode 0) cols c).eval t)
     (hinv : columnAt (st .c1) (.inverse table.opcode) (w.take (shape.heights.getD table.opcode 0)) =
-      (memPoly (shape.heights.getD table.opcode 0) inverse).eval t)
+      (novK (shape.heights.getD table.opcode 0) inverse).eval t)
     (hlanes : ∀ cp ∈ (partOf shape gamma table p).copies,
       columnAt (st .c1) (.table table.opcode cp.2.1) (w.take (shape.heights.getD table.opcode 0)) =
         (colP (shape.heights.getD table.opcode 0) cols cp.2.1).eval t)
@@ -322,7 +323,7 @@ theorem constraint_holds_reads (st : Stacks) (trace : Trace) (program : Spec.Kec
         (colP (trace.shape.heights.getD table.opcode 0) (colsOf table.opcode) c).eval t)
     (hinv : ∀ table ∈ tables, columnAt (st .c1) (.inverse table.opcode)
       ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
-        (memPoly (trace.shape.heights.getD table.opcode 0) (invOf table.opcode)).eval t)
+        (novK (trace.shape.heights.getD table.opcode 0) (invOf table.opcode)).eval t)
     (hq : stackK (st .c1).1 (st .c1).2 .qflock = z)
     (hz : z.size = 2 ^ (trace.shape.heights.getD opSha3 0 + qflockRowBits))
     (quoOf : ConstraintPart → ℕ → E)

@@ -2,6 +2,7 @@
 module
 
 public import Membership.Contract.Program
+public import Base.QuotientSecurity.Cantor
 
 /-!
 # What the program's nodes hold
@@ -18,6 +19,7 @@ Statements about a program `p : Option α` are `Holds p Q`: whatever `p` gives m
 namespace Membership.Contract
 
 open Spec Spec.Evm LeanVM.Parameters Base.Evm Program
+open QuotientSecurity (sq)
 
 variable {data : Bytes}
 
@@ -47,9 +49,6 @@ theorem inverse_spec (x : Nat) (hx : isWord nodesL x = true) :
   (inverseWith_spec replayable nodeIndex_sound data (fun a ha ↦ frob_spec nodeIndex_sound a ha) hx).weaken fun _ h ↦ h.1
 
 /-! ## The blocks -/
-
-/-- `w_{k+1} = w_k² + w_k`. -/
-def sq (x : E) : E := x * x + x
 
 /-- `wChain t n` gives `n + 1` nodes, the `k`-th holding `sq^[k]` of node `t`'s value. -/
 theorem wChain_spec (t : Nat) : ∀ n, Holds (wChain t n) fun ws ↦

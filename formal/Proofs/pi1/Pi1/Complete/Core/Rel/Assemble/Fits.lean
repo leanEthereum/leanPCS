@@ -55,7 +55,7 @@ theorem c2Constraint_eq (trace : Trace) (gamma : E) :
         (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
       let publicPart := publicQuotient lm (memory.take 3) (constraintParts trace.shape gamma).2 lines
       let tableParts := (constraintParts trace.shape gamma).1.map fun part ↦
-        constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace)
+        constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace)
       sumParts (tableParts ++ [publicPart]) (Spec.Pi1.constraintCount trace.shape) := by
   have hmem : ∀ part ∈ (constraintParts trace.shape gamma).1, part.t < Spec.KeccakVm.nTables :=
     fun _ h ↦ constraintParts_t_lt h
@@ -65,13 +65,13 @@ theorem c2Constraint_eq (trace : Trace) (gamma : E) :
   dsimp only
   have hA : (parts.map fun part ↦ constraintPartQuotient part ((c2TableNovel trace).getD part.t #[])
       ((c2Inverses trace).getD part.t #[]) (qflockOf trace)) =
-      parts.map fun part ↦ constraintPartQuotient part (colsOfT trace part.t) (invOfT trace part.t) (qflockOf trace) :=
+      parts.map fun part ↦ constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace) :=
     List.map_congr_left fun part hp ↦ by
-      have h1 : (c2TableNovel trace).getD part.t #[] = colsOfT trace part.t := QuotHonest.tableNovel_getD trace (hmem part hp)
+      have h1 : (c2TableNovel trace).getD part.t #[] = honestColumns trace part.t := Quot.tableNovel_getD trace (hmem part hp)
       have h2 : (c2Inverses trace).getD part.t #[] = invOfT trace part.t := QuotHonest.inverses_getD trace (hmem part hp)
       rw [h1, h2]
   rw [hA]
-  unfold c2Memory
+  unfold honestMemory
   rfl
 
 /-- **Every quotient `c2Of` makes fits** at a deployed shape's sizes. -/

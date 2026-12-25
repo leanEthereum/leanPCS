@@ -85,6 +85,24 @@ depends on the higher bits only: this is `w_k(B(i)) = i_k + sum_{j > k} beta_{j 
 Cantor basis. Then the sum over the cells of a polynomial given by its coefficients is its top
 coefficient. -/
 
+/-- **A triangular digit does not see the lowest bit**: when `g k` reads only the bits above `k`, its value at
+`cons x0 xs` is its value at `cons false xs`. -/
+theorem triangular_cons {β : Type*} {g : Fin (m + 1) → (Fin (m + 1) → Bool) → β}
+    (hg : ∀ k x x', (∀ j, k < j → x j = x' j) → g k x = g k x') (x0 : Bool) (xs : Fin m → Bool)
+    (k : Fin (m + 1)) : g k (Fin.cons x0 xs) = g k (Fin.cons false xs) :=
+  hg k _ _ fun j hj => by
+    obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp (lt_of_le_of_lt (Fin.zero_le _) hj))
+    simp
+
+/-- **The higher digits stay triangular** on the higher bits, the lowest bit `false`. -/
+theorem triangular_succ {β : Type*} {g : Fin (m + 1) → (Fin (m + 1) → Bool) → β}
+    (hg : ∀ k x x', (∀ j, k < j → x j = x' j) → g k x = g k x') :
+    ∀ (k : Fin m) (x x' : Fin m → Bool), (∀ j, k < j → x j = x' j) →
+      g k.succ (Fin.cons false x) = g k.succ (Fin.cons false x') := fun k _ _ h =>
+  hg k.succ _ _ fun j hj => by
+    obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp (lt_of_le_of_lt (Fin.zero_le _) hj))
+    simpa using h j' (Fin.succ_lt_succ_iff.mp hj)
+
 /-- A product of triangular digits, some of them left out, sums to one if none is left out and
 to zero otherwise. -/
 theorem sum_prod_triangular : ∀ (m : ℕ) (g : Fin m → (Fin m → Bool) → F)
@@ -96,26 +114,9 @@ theorem sum_prod_triangular : ∀ (m : ℕ) (g : Fin m → (Fin m → Bool) → 
     rw [← Equiv.sum_comp (Fin.consEquiv fun _ : Fin (m + 1) => Bool), Fintype.sum_prod_type]
     simp only [Fin.consEquiv, Equiv.coe_fn_mk, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ,
       Fintype.sum_bool]
-    -- The digits above the lowest do not see the lowest bit.
-    have hrest : ∀ (x0 : Bool) (xs : Fin m → Bool) (k : Fin m),
-        g k.succ (Fin.cons x0 xs) = g k.succ (Fin.cons false xs) := by
-      intro x0 xs k
-      refine hg k.succ _ _ fun j hj => ?_
-      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp
-        (lt_of_le_of_lt (Fin.zero_le _) hj))
-      simp
-    have hzero : ∀ (x0 : Bool) (xs : Fin m → Bool),
-        g 0 (Fin.cons x0 xs) = g 0 (Fin.cons false xs) := by
-      intro x0 xs
-      refine hg 0 _ _ fun j hj => ?_
-      obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp hj)
-      simp
-    simp only [hrest true, hzero true]
+    simp only [triangular_cons hg true]
     have ih := sum_prod_triangular m (fun k xs => g k.succ (Fin.cons false xs))
-      (fun k x x' h => hg k.succ _ _ fun j hj => by
-        obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr (Fin.pos_iff_ne_zero.mp
-          (lt_of_le_of_lt (Fin.zero_le _) hj))
-        simpa using h j' (Fin.succ_lt_succ_iff.mp hj))
+      (triangular_succ hg)
       (fun k => b k.succ)
     by_cases h0 : b 0 = true
     · simp only [h0, ite_true, Bool.false_eq_true, ite_false, zero_add]
