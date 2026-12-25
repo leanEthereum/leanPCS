@@ -6,7 +6,7 @@ public import Pi1.Sound.Link.Trace
 /-!
 # What a traced run gives
 
-From the trace of a chain program's rounds (`RoundsTrace`), run from a channel whose state has 32 bytes:
+From the trace of a chain program's rounds (`RoundsTrace`), run from a channel whose state has 40 bytes:
 
 * `trace_done`: the transcript is the one read off the draws' messages (`parseRound` of each message's bytes after
   the state, `drawChals` of its sponge run's end rate);
@@ -30,9 +30,9 @@ theorem zeros_foldl_pushZero (zs : List E) (c : KeccakChannel) :
   | nil => simp
   | cons z zs ih => rw [List.foldl_cons, ih]; simp [pushZero]
 
-/-- The first 32 bytes of a rate answer have length 32. -/
-theorem length_rateOf_take (a : RateAns) : ((rateOf a).take stateBytes).length = 32 := by
-  simp [length_rateOf]
+/-- The first 40 bytes of a rate answer, its state, have length 40. -/
+theorem length_rateOf_take (a : RateAns) : ((rateOf a).take stateBytes).length = stateBytes := by
+  simp [length_rateOf, stateBytes]
 
 variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Security.Rpm.Log)
 
@@ -43,7 +43,7 @@ def doneOf (done : Done) (rs : List RoundSpec) (xs : List (Bytes × SpSt)) : Don
 
 /-- A traced run has one draw a round, and its transcript is read off the draws. -/
 theorem trace_done : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
-    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
+    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = stateBytes →
       xs.length = rs.length ∧ done' = doneOf L done rs xs
   | [], _, _, _, _, _, ⟨rfl, rfl, rfl⟩, _ => ⟨rfl, by simp [doneOf]⟩
   | s :: rs, done, c, _, done', c', ⟨t, xs', rfl, _, _, hr⟩, hs => by
@@ -74,7 +74,7 @@ def statesOf (st : Bytes) (xs : List (Bytes × SpSt)) : List Bytes := st :: xs.m
 
 /-- Each message of a traced run starts with the state the previous draw left. -/
 theorem trace_links : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
-    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
+    {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = stateBytes →
       ∀ k (hk : k < xs.length), xs[k].1.take stateBytes = (statesOf c.state xs)[k]'(by simp [statesOf]; omega)
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => by simp
   | _ :: _, _, c, _, _, _, ⟨t, xs', rfl, _, _, hr⟩, hs => by

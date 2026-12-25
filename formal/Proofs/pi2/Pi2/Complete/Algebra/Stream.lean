@@ -180,7 +180,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
   simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, Base.id_bind,
     id_map, Base.id_pure, Chan.init, List.nil_append, zero_add,
     List.append_nil, qWordsOf, hCOf, qCOf,
-    gammasAt, kg, comBytes, Instance.spec]
+    gammasAt, kg, comBytes, Instance.spec, Pi1.seedWith]
   obtain ⟨F, hF⟩ : ∃ F, (VerifierSpec.of inst.circuit).fold = F := ⟨_, rfl⟩
   rw [hF]
   rcases hW : Spec.LeanPcs.Prover.commit (pg g) inst.circuit.witnessShape (stackOf inst.circuit.witnessShape.n
