@@ -72,7 +72,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
     let iv = prover::iv(
-        &[0x11; 32],
+        &[0x11; 40],
         &circuit.digest(),
         &setup.root(),
         setup.ood(),

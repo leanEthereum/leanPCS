@@ -18,6 +18,7 @@
 
 mod support;
 
+use leanvm_statement::transcript::Iv;
 use support::deep;
 
 #[global_allocator]
@@ -37,7 +38,7 @@ use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::field::E;
 use primitives::field::{F64, F192};
 
-const PI1_IV: [u8; 32] = [0x11; 32];
+const PI1_IV: [u8; 40] = [0x11; 40];
 
 struct Fixture {
     circuit: Circuit,
@@ -46,7 +47,7 @@ struct Fixture {
     values: Vec<PublicValue>,
     spec: Spec,
     setup: Setup,
-    iv: [u8; 32],
+    iv: Iv,
 }
 
 fn fixture(circuit: Circuit, witness: Vec<F64>, public_input: [u8; 32], values: Vec<PublicValue>) -> Fixture {

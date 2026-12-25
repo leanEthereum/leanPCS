@@ -22,6 +22,7 @@
 //! (each list a count then its elements; an element `c0:c1:c2`, lowercase hex limbs.) The logging channel and the
 //! accepting streams are this file's, with each challenge of a `sample_wide` logged in order.
 
+use leanvm_statement::transcript::Iv;
 use std::fmt::Write as _;
 
 #[path = "vectors/mod.rs"]
@@ -133,12 +134,12 @@ struct Config {
 
 impl Config {
     /// The Keccak contract's IV (`contract_iv`) at the configuration's setup root.
-    fn contract_iv(&self) -> [u8; 32] {
+    fn contract_iv(&self) -> Iv {
         contract_iv(&self.shape, VARIANT, &self.program_iv, &self.roots)
     }
 }
 
-fn run(config: &Config, iv: &[u8; 32], public: &[u8; 32], stream: &[u8]) -> Run {
+fn run(config: &Config, iv: &Iv, public: &[u8; 32], stream: &[u8]) -> Run {
     let seed = keccak_seed(&NAME, iv, public);
     let mut channel = Logging {
         inner: KeccakChannel::new(seed, stream, Checks::Enforce),
@@ -182,7 +183,7 @@ fn count_bytes(counts: &[u64; 6]) -> [u8; 24] {
 /// A random stream announcing `counts`, made to pass every zero check, one check at a time, by solving for the scalar
 /// read last before it (every check of this verifier is affine in it: the counts' range checks aside, which `counts`
 /// meet; Flock's structured terminal in the last slice; the batch's terminal in the last stack value).
-fn accepting(config: &Config, iv: &[u8; 32], public: &[u8; 32], len: usize, seed: u64, counts: &[u64; 6]) -> Vec<u8> {
+fn accepting(config: &Config, iv: &Iv, public: &[u8; 32], len: usize, seed: u64, counts: &[u64; 6]) -> Vec<u8> {
     let mut stream = sample_stream(len, seed);
     stream[..24].copy_from_slice(&count_bytes(counts));
     let mut k = 0;
@@ -243,7 +244,7 @@ struct Writer {
 }
 
 impl Writer {
-    fn emit(&mut self, config: &Config, kind: &'static str, iv: &[u8; 32], public: &[u8; 32], stream: &[u8]) -> bool {
+    fn emit(&mut self, config: &Config, kind: &'static str, iv: &Iv, public: &[u8; 32], stream: &[u8]) -> bool {
         self.emit_with(config, kind, iv, public, stream, "")
     }
 
@@ -251,7 +252,7 @@ impl Writer {
         &mut self,
         config: &Config,
         kind: &'static str,
-        iv: &[u8; 32],
+        iv: &Iv,
         public: &[u8; 32],
         stream: &[u8],
         extra: &str,

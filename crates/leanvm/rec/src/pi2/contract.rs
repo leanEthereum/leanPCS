@@ -6,7 +6,7 @@
 //! frame (`docs/frame.md`), run on revm with `FIELD_MUL` in EIP-8141's pure context, as the mock
 //! `LEANPCS_VERIFIER` runs it (`leanvm_statement::evm::machine`).
 //!
-//! **Calldata** (no selector: the verifier is the only entry; π2v10, `docs/frame.md`): what the EIP
+//! **Calldata** (no selector: the verifier is the only entry; π2v11, `docs/frame.md`): what the EIP
 //! draft's `LEANPCS_VERIFIER` passes a PIOP contract, the proof frame's resolved claim `k ‖ m ‖ key ‖ msg` (66 bytes:
 //! `k = 32`, `m = 32`, the key this contract's address then 12 zero bytes, the message π1's public input), then the transcript, the
 //! stream: the hashes `h40("leanPCS-claim", c)` of π1's claims hashed in π2's circuit (40 bytes each), `W`'s commitment
@@ -23,6 +23,7 @@
 //! its last 8): π2's `W` and `Q` in calldata as its stream carries them, the setup's a constant; the out-of-domain
 //! answers are calldata's elements (after their roots) or a constant (the setup's).
 
+use leanvm_statement::transcript::Iv;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use evm_link::LeanClaim as Fields;
@@ -46,7 +47,7 @@ use crate::circuit::spec::CallWord;
 /// [`Instance::new`] from the validated circuit, which derives the IV.
 pub struct Instance<'a> {
     pub spec: &'a Spec,
-    pub iv: [u8; 32],
+    pub iv: Iv,
     pub setup_root: Hash,
     pub setup_ood: F192,
     pub pi1: &'a [Vec<CallWord>],
@@ -62,7 +63,7 @@ impl<'a> Instance<'a> {
         spec: &'a Spec,
         setup_root: Hash,
         setup_ood: F192,
-        pi1_iv: &[u8; 32],
+        pi1_iv: &Iv,
         pi1: &'a [Vec<CallWord>],
     ) -> Self {
         assert!(
@@ -332,7 +333,7 @@ pub fn parity(inst: &Instance, recorded: &Recorded, claim: &[u8], stream: &[u8])
 }
 
 /// A verifying contract compiled, and the IV of its instance.
-type CachedCode = (&'static [u8], [u8; 32], Vec<Vec<CallWord>>, Arc<Vec<u8>>);
+type CachedCode = (&'static [u8], Iv, Vec<Vec<CallWord>>, Arc<Vec<u8>>);
 
 /// Gas enough for any run of the PIOP (the frame's limit is the transaction's to set).
 pub const AMPLE: u64 = 30_000_000;

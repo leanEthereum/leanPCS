@@ -271,7 +271,7 @@ fn zerocheck_at_six_is_leanvms() {
             useful_bits_per_block: 16_000,
         };
         let [a, b, c] = witness(m, &padding, &mut rng);
-        let seed = keccak_seed(b"flock skip test!", &[m as u8; 32], &[6; 32]);
+        let seed = keccak_seed(b"flock skip test!", &[m as u8; 40], &[6; 32]);
         let (mut w1, mut w2) = (KeccakWriter::new(seed), KeccakWriter::new(seed));
         let theirs = {
             let mut chain = Chain {
@@ -311,7 +311,7 @@ fn zerocheck_skips_verify_and_are_faithful() {
                 useful_bits_per_block: 16_000,
             };
             let [a, b, c] = witness(m, &padding, &mut rng);
-            let seed = keccak_seed(b"flock skip test!", &[m as u8; 32], &[k as u8; 32]);
+            let seed = keccak_seed(b"flock skip test!", &[m as u8; 40], &[k as u8; 32]);
             let mut writer = KeccakWriter::new(seed);
             let claim = {
                 let mut chain = Chain {

@@ -8,6 +8,7 @@ import PcsUse.Games
 public import PcsUse.Complete
 public import PcsUse.Prefix
 import PcsUse.Basic
+public import PcsUse.Cost
 
 /-!
 # The setup's honest words, extracted
@@ -18,8 +19,9 @@ its commitment from the calls of the setups and the adversary, but with probabil
 
 * **`SetupLogNotExtracted`**: the words are not extracted from the setups' own log. The setups are a game with an
   honest commitment (π1's commitment, then π2's at π1's circuit: `PcsUse.honestCommitGame`, `setupGame`), so
-  `PcsUse.honest_extracted` bounds it (`Pr_setupLogNotExtracted_le_setup`); the adversary, who is given the setups' log,
-  plays no part in it.
+  `PcsUse.honest_extracted_of` bounds it (`Pr_setupLogNotExtracted_le_setup`), at π2's setup commitment's and honest
+  opening's own counts (`setupCosts`: `2^22` and `2^31` calls); the adversary, who is given the setups' log, plays no
+  part in it.
 * **`LogBad`**: the log of the setups and the adversary has a bad step (`PcsUse.CapBad`) or a fresh answer in
   `PcsUse.stableBad` (`PcsUse.FreshBad`); off it, the extractor reads from the whole log what it reads from the
   setups' (`PcsUse.pcsExtractor_prefix`: the setups' log holds π2's commitment's root and out-of-domain point,
@@ -271,19 +273,26 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
     cases h
     exact hs ⟨st, rfl, hne⟩
 
+/-- **π2's setup's commitment and honest opening**: at most `2^22` and `2^31` calls (`commitCost`, `openCost`: `2^23`
+or `2^24` words at leanPCS's rate). -/
+theorem setupCosts (fold : Fold) :
+    LeanPcs.Zk.Masked.Calls.commitCost (setupShape0 fold) ≤ 2 ^ 22 ∧
+      LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (setupShape0 fold) ≤ 2 ^ 31 := by
+  cases fold <;> decide +kernel
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The setup's bound, as the events' sum.** -/
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :
-    (Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 + 2 ^
-      60))) +
+    (Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 22 + (0 + 2 ^
+      31))) +
         ((setupShape0 fold).n : ℚ) / 2 ^ 192) +
       ((((2 ^ 41 + Q : ℕ) : ℚ) * ((2 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 512 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
         (((2 ^ 41 + Q : ℕ) : ℚ) * ((3 * (2 ^ 41 + Q) : ℕ) : ℚ) / 2 ^ 320 + ((2 ^ 41 + Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)) ≤
       setupBound Q := by
-  have hc : Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 40 + (0 +
-    2 ^ 60))) +
-      ((setupShape0 fold).n : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 99 := by
+  have hc : Security.LeanPcs.completenessBound (2 ^ 40 + 0) + Security.LeanPcs.extractionBound (2 ^ 40 + (2 ^ 22 + (0 +
+    2 ^ 31))) +
+      ((setupShape0 fold).n : ℚ) / 2 ^ 192 ≤ 1 / 2 ^ 119 := by
     cases fold <;> norm_num [Security.LeanPcs.completenessBound, Security.LeanPcs.extractionBound, setupShape0,
       foldLogN]
   have hq : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
@@ -311,8 +320,10 @@ theorem needs_setup {fold : Fold} (hN : ∀ d ∈ deployments fold, ∀ pi1, (ci
   refine (PcsUse.Pr_run_or_le _ _ _).trans ?_
   refine le_trans (add_le_add ((Pr_setupLogNotExtracted_le_setup fold d program adversary).trans
     ((Pr_setupLog_le_game d program hsh).trans ?_)) (Pr_logBad_le program hb)) (setupBound_ge fold Q)
-  exact PcsUse.honest_extracted (setupShape0 fold) _ (setupWordsAt d hsh) (fun _ _ ↦ (pure () : Rpm.Comp Unit)) hv
-    (Qpre := 2 ^ 40) (Qcont := 0) (PcsUse.honestCommitment_cost _ _) (fun _ _ ↦ trivial) (by norm_num)
+  exact PcsUse.honest_extracted_of (setupShape0 fold) _ (setupWordsAt d hsh) (fun _ _ ↦ (pure () : Rpm.Comp Unit)) hv
+    (Qpre := 2 ^ 40) (Qcont := 0) (Ccommit := 2 ^ 22) (Copen := 2 ^ 31) (PcsUse.honestCommitment_cost _ _)
+    (fun _ _ ↦ trivial) (fun _ ↦ PcsUse.queryCostAtMost_mono _ (PcsUse.commit_cost' _ _) (setupCosts fold).1)
+    (fun c z ↦ PcsUse.queryCostAtMost_mono _ (PcsUse.prove_cost' hv c z) (setupCosts fold).2) (by norm_num)
 
 /-- **`Needs.chain`'s statement**: the chain's challenges miss their bad sets but with probability `chainBound Q`. -/
 def NeedsChain (fold : Fold) (bad : BadSets) : Prop :=

@@ -2,7 +2,7 @@
 //! The prover (docs/pi1.md), phase by phase, on a Keccak VM trace: `C1`, the challenges, Flock, the heap
 //! and the quotients, `C2`, the values at `t`, the batching sumcheck, and the openings.
 //!
-//! It writes the stream the verifier reads (`crate::verifier::reduce`, through the contract's Keccak-256 chain) and
+//! It writes the stream the verifier reads (`crate::verifier::reduce`, through the contract's SHAKE256 chain) and
 //! one WHIR opening per claim (`crates/pcs_claim`). Before the batching sumcheck it runs the verifier itself on the
 //! stream so far (`reduce_combined`, which reads nothing after `ρ`) to learn the combined claims, as any prover may.
 

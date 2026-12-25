@@ -6,10 +6,10 @@
 //! - the graph is first **expanded**: replayed on the recorder's symbol with the ring switch's kernel computed
 //!   (`ring_tower::weight_at`), so every node is a read, a hash, a challenge, a bit field, a constant, a sum or a
 //!   product;
-//! - `Seed` and `Hash` → Keccak-256 calls ([`super::keccak::Sponge`]): the seed hashes the name, the contract's IV
-//!   (constants) and the public input's bits; a hash, the state's 256 digest bits and the stream's bits `from..to`; a
-//!   hash a `Wide` challenge reads (π1-rec4's wide draws) gives its rate's lanes up to that challenge's, another its
-//!   digest's four, its last round making those lanes' planes alone;
+//! - `Seed` and `Hash` → the chain's SHAKE256 calls ([`super::keccak::Sponge::chain_lanes`]): the seed hashes the
+//!   name, the contract's IV (constants) and the public input's bits; a hash, the state's 320 bits and the stream's
+//!   bits `from..to`; a hash a `Wide` challenge reads (π1-rec4's wide draws) gives its rate's lanes up to that
+//!   challenge's, another its state's five, its last round making those lanes' planes alone;
 //! - the stream's hashed bytes and the public input are **free bits**; a bit in a first block (it ends at the
 //!   permutation's input slot) has a copy;
 //! - `Input` (24-byte scalars, 4-byte integers), `Low`, `Wide`, `Statement`, `Bits` → **packings** of their bits into
@@ -25,10 +25,11 @@
 //!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
 //!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
-//!   and the contract encodes the other claims only (π2v10, `docs/frame.md`; `docs/recursion.md`).
+//!   and the contract encodes the other claims only (π2v11, `docs/frame.md`; `docs/recursion.md`).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
+use leanvm_statement::transcript::Iv;
 use std::collections::BTreeMap;
 
 use leanvm_statement::evm::codegen::Word;
@@ -36,10 +37,10 @@ use leanvm_statement::evm::record::{Graph, Node, Sym, record};
 use leanvm_statement::field::{E, K};
 use leanvm_statement::ring_tower;
 use leanvm_statement::scalar::Scalar;
-use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
+use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES, STATE_BYTES};
 use leanvm_univariate::contract::{NAME, Recorded, calls};
 
-use super::keccak::{Bit, Constants, Sponge};
+use super::keccak::{Bit, Constants, STATE_LANES, Sponge};
 use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
@@ -47,7 +48,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
-/// coordinates no other claim has) leave calldata (π2v10, `docs/frame.md`; docs/recursion.md). The compiler
+/// coordinates no other claim has) leave calldata (π2v11, `docs/frame.md`; docs/recursion.md). The compiler
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
@@ -177,7 +178,7 @@ pub struct Inputs<'a> {
 pub struct Compiled {
     pub finished: Finished,
     /// π1's contract IV, which the circuit's seed hashes (κ constants): `recorded.iv(program_iv)`.
-    pub pi1_iv: [u8; 32],
+    pub pi1_iv: Iv,
     pub public: PublicInputs,
     /// The expanded graph, the original nodes' images in it, and each live element node's limbs.
     pub expanded: Graph,
@@ -394,8 +395,8 @@ fn compile_hashing(
         {
             let (from, to) = (from as usize, to as usize);
             hashed[from..to].fill(true);
-            // The message is the 32-byte state, then the bytes: the first block holds 136 − 32 of them.
-            first_block[from..to.min(from + crate::KECCAK_RATE - 32)].fill(true);
+            // The message is the 40-byte state, then the bytes: the first block holds 136 − 40 of them.
+            first_block[from..to.min(from + crate::KECCAK_RATE - STATE_BYTES)].fill(true);
         }
     }
     // Free bits: the stream's hashed bytes', then the public input's (both in byte order, low bit first).
@@ -435,15 +436,16 @@ fn compile_hashing(
     }
     let stream_bit = |i: usize| bit_self[i].expect("a hashed bit");
 
-    // Keccak-256 calls, in the chain's order. A hash a live wide challenge reads gives its rate's lanes up to that
-    // challenge's (challenge `k`: bytes `8 + 24k .. 32 + 24k`, lanes `1 + 3k ..= 3 + 3k`); another, its digest's 4.
+    // The chain's hashes (`transcript::chain_rate`, `Sponge::chain_lanes`), in its order. A hash a live wide challenge
+    // reads gives its rate's lanes up to that challenge's (challenge `k`: bytes `16 + 24k .. 40 + 24k`, lanes
+    // `2 + 3k ..= 4 + 3k`); another, its state's 5.
     let mut lanes_of: BTreeMap<u32, usize> = BTreeMap::new();
     for (id, node) in g.nodes.iter().enumerate() {
         if let Node::Wide(h, k) = *node
             && live[id]
         {
-            let lanes = lanes_of.entry(h).or_insert(4);
-            *lanes = (*lanes).max(4 + 3 * k as usize);
+            let lanes = lanes_of.entry(h).or_insert(STATE_LANES);
+            *lanes = (*lanes).max(STATE_LANES + 3 * k as usize);
         }
     }
     let mut digests: BTreeMap<u32, Vec<Value>> = BTreeMap::new();
@@ -460,7 +462,7 @@ fn compile_hashing(
                 let mut message = constant_bits(&NAME);
                 message.extend(constant_bits(&pi1_iv));
                 message.extend(public_copy.iter().map(|&c| Bit::V(c)));
-                digests.insert(id as u32, sponge.keccak256(&mut b, &message));
+                digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
             }
             Node::Hash(s, from, to) if live[id] => {
                 let state = &digests[&s];
@@ -474,10 +476,10 @@ fn compile_hashing(
                         }));
                     }
                 }
-                let lanes = lanes_of.get(&(id as u32)).copied().unwrap_or(4);
-                let out = sponge.keccak256_lanes(&mut b, &message, lanes);
-                digests.insert(id as u32, out[..256].to_vec());
-                if lanes > 4 {
+                let lanes = lanes_of.get(&(id as u32)).copied().unwrap_or(STATE_LANES);
+                let out = sponge.chain_lanes(&mut b, &message, lanes);
+                digests.insert(id as u32, out[..64 * STATE_LANES].to_vec());
+                if lanes > STATE_LANES {
                     rates.insert(id as u32, out);
                 }
             }
@@ -573,21 +575,21 @@ fn compile_hashing(
                 let d = &digests[&h];
                 let digest_bit = |i: usize| d[i];
                 let mut limb = |i: usize, b: &mut Builder, consts: &mut Constants| {
-                    packer.pack(b, consts, &be_bits(&digest_bit, 24 - 8 * i, 8))
+                    packer.pack(b, consts, &be_bits(&digest_bit, 32 - 8 * i, 8))
                 };
                 let l0 = limb(0, &mut b, &mut sponge.constants);
                 let l1 = limb(1, &mut b, &mut sponge.constants);
                 let l2 = limb(2, &mut b, &mut sponge.constants);
                 ([l0, l1, l2], true)
             }
-            // A wide draw's challenge k: the rate's bytes 8 + 24k .. 32 + 24k, as `Low` packs the digest's 8 .. 32.
+            // A wide draw's challenge k: the rate's bytes 16 + 24k .. 40 + 24k, as `Low` packs the state's 16 .. 40.
             Node::Wide(h, k) => {
                 packings += 1;
                 let r = &rates[&h];
                 let rate_bit = |i: usize| r[i];
                 let at = 24 * k as usize;
                 let l: Limbs = std::array::from_fn(|i| {
-                    packer.pack(&mut b, &mut sponge.constants, &be_bits(&rate_bit, at + 24 - 8 * i, 8))
+                    packer.pack(&mut b, &mut sponge.constants, &be_bits(&rate_bit, at + 32 - 8 * i, 8))
                 });
                 (l, true)
             }
@@ -650,7 +652,7 @@ fn compile_hashing(
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`), each on its own (π2v10, `docs/frame.md`): the EIP draft's
+    // π1's claims hashed here (`hashed_claims`), each on its own (π2v11, `docs/frame.md`): the EIP draft's
     // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits

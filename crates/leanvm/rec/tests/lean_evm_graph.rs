@@ -190,7 +190,7 @@ fn lean_node(text: &str) -> String {
         "d" => format!(".calldata {args}"),
         "+" => format!(".add {args}"),
         "*" => format!(".mul {args}"),
-        "s" => ".seed".into(),
+        "s" => ".shakeSeed".into(),
         "h" => format!(".hash {args}"),
         "l" => format!(".low {args}"),
         "w" => format!(".wide {args}"),
@@ -230,7 +230,7 @@ fn lean_graph(rows: &str, log_width: u8) -> String {
     writeln!(w, "module\n\npublic import Spec.Evm.Graph\n\n/-!\n# π2: {rows}'s contract graph (generated)\n").unwrap();
     writeln!(
         w,
-        "π2v10's PIOP contract in {rows}'s rows at the reference shape (`pi2::contract::compile_verifier`: `record_verifier`,\n\
+        "π2v11's PIOP contract in {rows}'s rows at the reference shape (`pi2::contract::compile_verifier`: `record_verifier`,\n\
          its claims `contract::calls`): {} nodes, {} zero and {} nonzero checks, {given} claim hashes given, {} claims encoded.\n\
          Written by `crates/leanvm/rec/tests/lean_evm_graph.rs` (`pi2_graph_lean_is_current`, which fails while it is stale;\n\
          `UPDATE_LEAN=1` rewrites it). Do not edit.\n-/\n",

@@ -19,6 +19,7 @@
 #[path = "../../univariate/tests/vectors/mod.rs"]
 mod vectors;
 
+use leanvm_statement::transcript::Iv;
 use leanvm_rec::circuit::compile::{Compiled, Inputs, LOG_WIDTH, pi2_within};
 use leanvm_rec::circuit::spec::{CallWord, Failure};
 use leanvm_rec::eval::{Value, evaluate};
@@ -28,14 +29,14 @@ use leanvm_statement::shapes::PROGRAM_IV;
 use leanvm_statement::transcript::keccak_seed;
 use leanvm_univariate::contract::{NAME, Recorded, record_verifier_with};
 
-fn compiled(recorded: &Recorded, iv: [u8; 32], public: [u8; 32], stream: &[u8]) -> Compiled {
+fn compiled(recorded: &Recorded, iv: Iv, public: [u8; 32], stream: &[u8]) -> Compiled {
     compiled_within(recorded, iv, public, stream, 1 << 24)
 }
 
 /// [`compiled`] within `max_positions` used positions (`compile::pi2_within`).
 fn compiled_within(
     recorded: &Recorded,
-    iv: [u8; 32],
+    iv: Iv,
     public: [u8; 32],
     stream: &[u8],
     max_positions: usize,
@@ -54,7 +55,7 @@ fn compiled_within(
 }
 
 /// π1's real proof `name`: its recorded verifier, its stream and π1's contract IV.
-fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 32]) {
+fn real(name: &str) -> (vectors::Vector, Recorded, Vec<u8>, [u8; 40]) {
     let v = vectors::committed(name);
     let variant = vectors::variant_of(&v.config);
     // The contract binds the proof's setup commitment `F` (the third claim's).
@@ -182,7 +183,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
     // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
     // value: the claims the contract packs and hashes).
-    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v10); the others
+    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v11); the others
     // by their words.
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     let words: Vec<Vec<u8>> = (v.claims.iter().enumerate())
@@ -233,7 +234,7 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     let seed = keccak_seed(&NAME, &iv, &v.public);
     let values = evaluate(&c.expanded, seed, &v.public, &stream);
     for (&id, digest) in &c.digests {
-        let mut bytes = [0u8; 32];
+        let mut bytes = [0u8; 40];
         for (i, &d) in digest.iter().enumerate() {
             bytes[i / 8] |= (c.finished.words[d as usize].0 as u8) << (i % 8);
         }
@@ -411,7 +412,7 @@ fn keccak_rec4_128_any_stream() {
             let m = compiled(&recorded, iv, v.public, &st);
             let values = evaluate(&m.expanded, keccak_seed(&NAME, &iv, &v.public), &v.public, &st);
             for (&id, digest) in &m.digests {
-                let mut bytes = [0u8; 32];
+                let mut bytes = [0u8; 40];
                 for (i, &d) in digest.iter().enumerate() {
                     bytes[i / 8] |= (m.finished.words[d as usize].0 as u8) << (i % 8);
                 }

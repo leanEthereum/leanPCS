@@ -11,7 +11,8 @@ import PcsUse.Honest
 # π2's soundness in the recursion
 
 π2 failing is an opening not extracted (`Pr_openingsBroken_le`, proved: leanPCS's extraction of the frame's
-openings), a setup whose honest words are not extracted, or a challenge in its bad set. **`pi2Sound_of`**: with
+openings), a setup whose honest words are not extracted (`2^-119`, charged within the openings' share of the `2^42`
+calls), or a challenge in its bad set. **`pi2Sound_of`**: with
 `Algebra` (π2's PIOP on the compiled circuit) and the games' two bounds (`Needs`: the setup's honest words extracted,
 `setupBound`, proved in `NeedsSetup`; the chain's challenges off their bad sets, `chainBound`, proved in `ChainEnd`),
 π2's soundness `Pi2Sound fold cells LeanPcs.pcsExtractor` at `pi2Bound fold Q` (`bounds_le`).
@@ -26,11 +27,11 @@ namespace Pi2.Sound
 open Spec Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
-/-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted`:
-π1's commitment's `2^40` calls before π2's, the honest opening's `2^60`; below `2^-99`), then from the log of the setups
-and the adversary (no bad step and no fresh answer in `PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on
-their `2^41 + Q` calls). -/
-def setupBound (Q : Nat) : Rat := 1 / 2 ^ 99 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
+/-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log
+(`PcsUse.honest_extracted_of`: π1's commitment's `2^40` calls before π2's, π2's commitment's `2^22` and its honest
+opening's `2^31`, `setupCosts`; below `2^-119`), then from the log of the setups and the adversary (no bad step and no
+fresh answer in `PcsUse.stableBad`: `PcsUse.capBad_le`, `PcsUse.fresh_le` on their `2^41 + Q` calls). -/
+def setupBound (Q : Nat) : Rat := 1 / 2 ^ 119 + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 318
 
 /-- **The chain's bound**: bad sets of at most `2^43 + 1` challenges a call (`Pi2.Sound.chainSum_le`: lists and
 rounds below `2^43`, the rest a leaf's start and the stream's answers), and the transcript's collisions. -/
@@ -51,7 +52,8 @@ structure Needs (fold : Fold) (bad : BadSets) : Prop where
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- **The three bounds add up below `pi2Bound`.** -/
+/-- **The three bounds add up below `pi2Bound`**: the setup's constant `2^-119` within the openings' share of the
+`2^42` calls (their `2^41 + 2^20` calls at `2^-156` leave `2^40 / 2^156`). -/
 theorem bounds_le (fold : Fold) (Q : Nat) :
     16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) + setupBound Q +
       chainBound Q ≤ pi2Bound fold Q := by
@@ -59,14 +61,15 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
   have hq : (0 : Rat) ≤ Q := Nat.cast_nonneg _
   set A : Rat := (Q : Rat) + 2 ^ 42 with hA
   have hA0 : (0 : Rat) ≤ A := by rw [hA]; positivity
-  have hE : 16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) ≤
-      A / 2 ^ 156 + A ^ 2 / 2 ^ 315 := by
+  have hE : 16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) +
+      1 / 2 ^ 119 ≤ A / 2 ^ 156 + A ^ 2 / 2 ^ 315 := by
     unfold Security.LeanPcs.extractionBound LeanPcs.verifierCallBound
     set Y : Rat := ((2 ^ 41 + Q + (2 ^ 6 + 16 * (2 ^ 15 - 2)) : Nat) : Rat) + 2 ^ 15 with hY
     have hY0 : 0 ≤ Y := by rw [hY]; positivity
-    have hYA : Y ≤ A := by rw [hY, hA]; push_cast; norm_num; linarith
-    have hY2 : Y ^ 2 ≤ A ^ 2 := pow_le_pow_left₀ hY0 hYA 2
-    have e : 16 * (Y / 2 ^ 160 + Y ^ 2 / 2 ^ 319) = Y / 2 ^ 156 + Y ^ 2 / 2 ^ 315 := by ring
+    have hYA : Y + 2 ^ 37 ≤ A := by rw [hY, hA]; push_cast; norm_num; linarith
+    have hY2 : Y ^ 2 ≤ A ^ 2 := pow_le_pow_left₀ hY0 (by linarith [hYA, (by positivity : (0 : Rat) ≤ 2 ^ 37)]) 2
+    have e : 16 * (Y / 2 ^ 160 + Y ^ 2 / 2 ^ 319) + 1 / 2 ^ 119 = (Y + 2 ^ 37) / 2 ^ 156 + Y ^ 2 / 2 ^ 315 := by
+      ring
     rw [e]
     exact add_le_add (div_le_div_of_nonneg_right hYA (by positivity))
       (div_le_div_of_nonneg_right hY2 (by positivity))
@@ -81,8 +84,7 @@ theorem bounds_le (fold : Fold) (Q : Nat) :
         A ^ 2 * (1 / 2 ^ 314 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 316) := by ring
     have hc : (0 : Rat) ≤ 1 / 2 ^ 314 - 1 / 2 ^ 315 - 1 / 2 ^ 318 - 1 / 2 ^ 316 := by norm_num
     linarith [mul_nonneg (sq_nonneg A) hc]
-  have hcst : (1 : Rat) / 2 ^ 99 ≤ 1 / 2 ^ 96 := by norm_num
-  linarith [hE, h1, hsq, hcst]
+  linarith [hE, h1, hsq]
 
 /-- **π2's soundness in the recursion**, from `Algebra` and the games' two remaining bounds. -/
 theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Algebra fold cells bad)

@@ -15,7 +15,7 @@ compares with the circuit's hashes.
 
 * **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program, in π1's scope
   or not: an adversary that makes a frame accepted while π1's extractor finds no valid execution does so with
-  probability at most π2's bound (`pi2Bound`, 127.5 bits in both folds as `−log₂ sup ε/T`), plus the
+  probability at most π2's bound (`pi2Bound`, 148.19 bits in D8t and 148.61 in S32 as `−log₂ sup ε/T`), plus the
   probabilities that two adversaries built from it explicitly (with π2's extractor) break π1-rec4 accepted by its
   recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
   inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
@@ -179,13 +179,13 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
   | .block => 824 * 414 * (4 * 2 ^ 23 + 1) / 2 ^ 192
 
 /-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `2^-156` for the openings (leanPCS's extraction,
-`W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^42` more (the setups' two
-commitments, the verifier's, the block's), the collisions (the transcript's 40-byte states, leanPCS's digests), and
-`2^-96` for the setups' honest commitments, whose words the openings must extract:
-`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^314 + 2^-96`: 138.0 bits as `−log₂ sup ε/T`,
-`T = Q + 2^42`, with either fold (the constant `2^-96` at `T = 2^42`); at least `2^-96` at every `Q`. -/
+`W`'s and `Q`'s out-of-domain binding, and the setups' honest commitments, whose words the openings must extract) a
+call, charged on the adversary's calls and `2^42` more (the setups' two commitments and π2's setup's honest opening,
+the verifier's, the block's), and the collisions (the transcript's 40-byte states, leanPCS's digests):
+`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^314`: 148.19 bits (D8t) and 148.61 (S32) as
+`−log₂ sup ε/T`, `T = Q + 2^42` (the linear term reaching 1 first). -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 314 + 1 / 2 ^ 96
+  ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 314
 
 /-! ### The adversaries the reduction builds -/
 

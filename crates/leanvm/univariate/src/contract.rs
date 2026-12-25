@@ -20,14 +20,15 @@ pub use leanvm_statement::evm::deploy::sample_stream;
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, KeccakChannel, ROOT_BYTES, keccak_seed, statement_words};
+use leanvm_statement::transcript::{Checks, Iv, KeccakChannel, ROOT_BYTES, chain_seed, keccak_seed, statement_words};
 
 use crate::claims::Commitment;
 use crate::verifier::{Reduced, Shape, Variant, reduce};
 
-/// The transcript's 16-byte name, the seed's first bytes: its version is π1's Fiat–Shamir version (`v2`: the batch's
-/// challenges whole elements of `E`), so that a proof of one version is not one of another.
-pub const NAME: [u8; 16] = *b"leanVM-univar-v2";
+/// The transcript's 16-byte name, the seed's first bytes: its version is π1's Fiat–Shamir version (`v3`: the SHAKE256
+/// chain with a 40-byte state, `leanvm_statement::transcript::chain_rate`), so that a proof of one version is not one
+/// of another.
+pub const NAME: [u8; 16] = *b"leanVM-univar-v3";
 
 /// The setup commitment the contract's IV binds, a constant of the code (docs/pi1.md): `F`'s root and
 /// out-of-domain answer, from the program and the shape (`prover::setup::shape_roots`). [`SetupRoots::REFERENCE`]'s
@@ -90,17 +91,17 @@ pub fn variant_bytes(variant: Variant) -> Vec<u8> {
     out
 }
 
-/// The IV the transcript's seed hashes (docs/pi1.md): the Keccak-256 of a tag, the program's IV, the setup
+/// The IV the transcript's seed hashes (docs/pi1.md): SHAKE256-320 of a tag, the program's IV, the setup
 /// commitment ([`SetupRoots`]: `F`'s root and its out-of-domain answer, as a claim encodes them), the shape and
 /// [`variant_bytes`]. The seed then adds the public input. A constant of the code: it costs no gas.
-pub fn contract_iv(shape: &Shape, variant: Variant, program_iv: &[u8; 32], roots: &SetupRoots) -> [u8; 32] {
+pub fn contract_iv(shape: &Shape, variant: Variant, program_iv: &[u8; 32], roots: &SetupRoots) -> Iv {
     let mut data = b"leanVM-univar-iv".to_vec();
     data.extend_from_slice(program_iv);
     data.extend_from_slice(&roots.f);
     data.extend_from_slice(&element_word(roots.f_ood)[8..]);
     data.extend_from_slice(&shape_bytes(shape));
     data.extend_from_slice(&variant_bytes(variant));
-    leanvm_statement::transcript::keccak256(&data)
+    chain_seed(&data)
 }
 
 /// The verifier for one shape, recorded.
@@ -119,7 +120,7 @@ pub struct Recorded {
 impl Recorded {
     /// The contract's IV for the program's `program_iv` ([`contract_iv`] of the shape, the variant and the root it
     /// was recorded with).
-    pub fn iv(&self, program_iv: &[u8; 32]) -> [u8; 32] {
+    pub fn iv(&self, program_iv: &[u8; 32]) -> Iv {
         contract_iv(&self.shape, self.variant, program_iv, &self.roots)
     }
 }

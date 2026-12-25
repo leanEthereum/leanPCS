@@ -20,15 +20,17 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   membership proof as the PIOP contract of a proof frame. Three claims on two commitments and the circuit's; zero
   knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the lanes the constructions use) and random
   padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on a conic. Transcript `membership-v5d`.
-- **The recursion benchmarks, leanVM proofs by recursion, π2v10** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
+- **The recursion benchmarks, leanVM proofs by recursion, π2v11** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
   `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
   of π1's and π2's claims. **Recursion Slow-Prover/Low-Gas**: Keccak-f in D8t's rows of 8 at `2^24` positions
-  (transcript `leanvm-rec-pi2v10`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
+  (transcript `leanvm-rec-pi2v11`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
   block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
-  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v10-block`;
-  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v5`. π1 is the same in both.
+  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v11-block`;
+  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v6`. π1 is the same in both. π1's and
+  π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
+  contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
   `h40` 160.5); the PIOPs and their Keccak-256 transcripts at about 125 (their 32-byte chaining collides after about
   `2^125` calls; bits as in "Numbers").
@@ -140,15 +142,15 @@ and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v10, D8t) | Recursion, Fast-Prover/High-Gas (π2v10, S32) |
+| | Membership (v5d) | Recursion, Slow-Prover/Low-Gas (π2v11, D8t) | Recursion, Fast-Prover/High-Gas (π2v11, S32) |
 |---|---|---|---|
 | Proof frame | **386 B**: claim 98 (lengths 2, key 32, msg `y ‖ root` 64), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
-| PIOP execution (pure context) | 12,120 | 19,206 | 36,988 |
-| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 21,806 | 39,588 |
-| Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
+| PIOP execution (pure context) | 12,120 | 20,301 (the transcript 1,676: SHAKE256 on `KECCAKF1600`) | 38,807 (the transcript 2,567) |
+| `limits.execution` (+ `COLD_ACCOUNT_ACCESS`) | 14,720 | 22,901 | 41,407 |
+| Gas, standard / floor, **paid** | 25,512 / **29,704** = 64 · 386 + 5,000 (floor) | 36,649 / **41,480** = 64 · 570 + 5,000 (floor) | **59,379** (standard) / 58,376 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
-| Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 17,240 B |
-| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,872 positions of `2^24` | π2: 6,382,048 of `2^23` (the block layout) |
+| Contract code (EIP-170: 24,576 B) | 5,082 B | 9,117 B | 18,064 B |
+| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,984 positions of `2^24` | π2: 6,382,176 of `2^23` (the block layout) |
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
@@ -164,13 +166,17 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
   [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for Slow-Prover/Low-Gas on the Ryzen,
   against 6.89 s one after the other (−29%).
-- **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376).
-  Slow-Prover/Low-Gas at 128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the
+- **At 128 and 400 signatures** the frames are the same (570 B; 834 B), and so is Slow-Prover/Low-Gas's paid gas
+  (41,480, floor-bound). Slow-Prover/Low-Gas at 128: PIOP 22,844, standard 39,192, 10,320 B of code (400: 23,513,
+  39,861, 10,635 B); the
   recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords,
   `PIPELINE_FAST=1`), 2.007 s on the EPYC; the same soundness (the Lean's bounds hold at 128 and 8 signatures).
-  Fast-Prover/High-Gas at 128: PIOP 37,213, standard 57,785, 17,345 B of code (400: 36,988, 17,240 B).
+  Fast-Prover/High-Gas at 128: PIOP 39,032, standard and paid 59,604, 18,169 B of code (400: 38,807, 59,379, 18,064 B).
+  The transcripts' SHAKE256 chain (EIP-8563's `KECCAKF1600` at 60 gas a permutation, against `KECCAK256`'s 6 a word)
+  costs Slow-Prover/Low-Gas 1,095 gas of execution, under its floor, and Fast-Prover/High-Gas 1,819, above its floor:
+  its paid gas from 58,376 (floor) to 59,379 at 8 signatures (+1,003) and to 59,604 at 128 (+1,228).
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
-- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,920 positions) and 97.1% at 400 (16,289,504),
+- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,026,048 positions) and 97.1% at 400 (16,289,640),
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
   encodes those claims itself: `F`'s claim dropped at 128 signatures gives 842 B and 58,888 gas
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
@@ -181,7 +187,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   completeness 125.0. Zero knowledge: 97.5 bits (`zkBound = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, the Merkle
   hybrid's quadratic term reaching 1 at `2^97.5` calls), for uniform coins (the design's argument, without that term:
   about 119 bits). The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
-  `2^-148.2` a call in D8t and `2^-148.6` in S32; its constant `2^-96`, 138 bits at its `2^42` calls; and
+  `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
   `(Q + 2^42)²/2^255`); π1-rec4 125.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
   `(Q + 2^41)²/2^250`), 124.5 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
   124.5 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400

@@ -19,7 +19,7 @@ open Spec.Field Spec.Evm
 
 /-- Nodes 0..512. -/
 def s32Nodes0 : Array Node := #[
-  .seed,
+  .shakeSeed,
   .calldata 34 8,
   .calldata 42 8,
   .calldata 50 8,
@@ -2488,9 +2488,9 @@ def s32Graph : Graph where
   given := (66, 3)
   claims := [
     ⟨.calldata 186, .calldata 218, .node 23, [.node 64, .node 2330, .node 2331, .node 2332, .node 2370, .node 74, .node 76, .node 78, .node 80, .node 82, .node 84, .node 86, .node 88, .node 90, .node 92, .node 94, .node 96, .node 98, .node 100, .node 102, .node 104, .node 106, .node 108], .node 2369⟩,
-    ⟨.const 0xe7b0775278f4c5ef7aada00a73512f63947b144342fc3ac5850f58d1e8d59c3e, .const 0xc0b6e0f6a4ecb389000000000000000000000000000000000000000000000000, .const 0x7714c17bb7753e15643d76525ca2e1cf0fa72b7c86bbdd00, [.node 32, .node 66, .node 68, .node 70, .node 72, .node 74, .node 76, .node 78, .node 80, .node 82, .node 84, .node 86, .node 88, .node 90, .node 92, .node 94, .node 96, .node 98, .node 100, .node 102, .node 104, .node 106, .node 108], .node 2119⟩,
+    ⟨.const 0x19a6f85538eab9658ebbd42f583e6be77c1071dfec15ac8ebbd5d51a7440f1bd, .const 0xdb297e690002c28e000000000000000000000000000000000000000000000000, .const 0xff32560858bc8c03f91320e3b742edb4df19ae07b687f6ac, [.node 32, .node 66, .node 68, .node 70, .node 72, .node 74, .node 76, .node 78, .node 80, .node 82, .node 84, .node 86, .node 88, .node 90, .node 92, .node 94, .node 96, .node 98, .node 100, .node 102, .node 104, .node 106, .node 108], .node 2119⟩,
     ⟨.calldata 250, .calldata 282, .node 30, [.node 2285, .node 2287, .node 2289, .node 2291, .node 2293, .node 2295, .node 2297, .node 2299, .node 2301, .node 2303, .node 2305, .node 2307, .node 2309, .node 2311, .node 2313, .node 2315, .node 2317, .node 2319, .node 2321, .node 2323, .node 2325, .node 2327, .node 2329, .node 2278, .node 2279, .node 2276, .node 2277], .node 2283⟩]
-  seedPrefix := [0x6c, 0x65, 0x61, 0x6e, 0x76, 0x6d, 0x2d, 0x72, 0x65, 0x63, 0x2d, 0x70, 0x69, 0x32, 0x76, 0x31, 0x30, 0x2d, 0x62, 0x6c, 0x6f, 0x63, 0x6b, 0xd3, 0x39, 0x19, 0x3f, 0xf7, 0xa6, 0xf3, 0x54, 0xbb, 0xb1, 0x59, 0x2a, 0x6b, 0xbc, 0x7f, 0xc0, 0xb2, 0x71, 0xa9, 0xe9, 0x49, 0x9b, 0x3a, 0x19, 0xcf, 0xaa, 0xbb, 0xbc, 0xf0, 0x31, 0xc4, 0x3f]
+  seedPrefix := [0x6c, 0x65, 0x61, 0x6e, 0x76, 0x6d, 0x2d, 0x72, 0x65, 0x63, 0x2d, 0x70, 0x69, 0x32, 0x76, 0x31, 0x31, 0x2d, 0x62, 0x6c, 0x6f, 0x63, 0x6b, 0xcf, 0xd3, 0x7b, 0x01, 0xdb, 0x6c, 0x6d, 0x8a, 0xbc, 0xab, 0xe2, 0x76, 0x7d, 0x6e, 0x3d, 0xd1, 0x95, 0x41, 0xb2, 0x9f, 0x71, 0xcc, 0xf3, 0x60, 0xfb, 0x10, 0xa1, 0xe2, 0xdf, 0x15, 0x93, 0x8f, 0x54, 0x8c, 0x36, 0xad, 0x5e, 0xe8, 0x99, 0x92]
   seedLen := 66
   keyLen := 32
   msgLen := 32

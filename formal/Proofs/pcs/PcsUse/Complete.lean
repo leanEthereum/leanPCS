@@ -31,7 +31,8 @@ The verdict is `Spec.LeanPcs.verifyWith` on the commitment, `Committed.claimAt` 
 game that commits honestly to `words b` after `pre` and runs `cont` on the commitment
 (`honestCommitGame`), recorded, leanPCS's extractor reads other words, or none, from the game's
 log with probability at most
-`completenessBound (Qpre + Qcont) + extractionBound (Qpre + 2^40 + Qcont + 2^60) + n / 2^192`.
+`completenessBound (Qpre + Qcont) + extractionBound (Qpre + 2^40 + Qcont + 2^60) + n / 2^192`, the
+commitment's and the opening's `2^40` and `2^60` calls replaced by tighter counts in `honest_extracted_of`.
 The proof commits, as an extraction adversary, when the game ends (`honestAdversary`): it opens the
 honest commitment at a uniform point (`uniformPoint`); the opening is accepted
 (`honestOpening_accepted`), its claim holds of the extracted words (`LeanPcs.extraction_holds`),
@@ -709,23 +710,28 @@ theorem prove_cost (c : Spec.LeanPcs.Prover.Committed shape) (z : Vector E shape
     Rpm.queryCostAtMost_permutationCallCost_iff, LeanPcs.Complete.toOracleComp_proveLog]
   exact qc_simulate (LeanPcs.Complete.qc_proveLog _ _ (by norm_num [Spec.Prover.grindTries]))
 
-/-- **The extraction adversary's calls**: `pre`'s, the commitment's, `cont`'s and the opening's. -/
-theorem honestAdversary_callsAtMost {Qpre Qcont : ℕ}
+/-- **The extraction adversary's calls**: `pre`'s, the commitment's (at most `Ccommit`), `cont`'s and the opening's
+(at most `Copen`). -/
+theorem honestAdversary_callsAtMost_of {Qpre Qcont Ccommit Copen : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
-    (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont) :
-    (honestAdversary shape pre words cont).CallsAtMost (Qpre + (2 ^ 40 + (Qcont + 2 ^ 60))) := by
+    (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
+    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b)).QueryCostAtMost
+      Rpm.permutationCallCost Ccommit)
+    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed shape) z,
+      (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost Copen) :
+    (honestAdversary shape pre words cont).CallsAtMost (Qpre + (Ccommit + (Qcont + Copen))) := by
   rw [Security.LeanPcs.ExtractionAdversary.CallsAtMost, LeanPcs.queryCostWithin_iff, honestAdversary,
     bind_map_left]
   simp only [committedGame, bind_assoc, pure_bind]
   refine LeanPcs.Complete.free_bind _ hpre fun b ↦ ?_
-  refine LeanPcs.Complete.free_bind _ (commit_cost shape _) fun cm ↦ ?_
+  refine LeanPcs.Complete.free_bind _ (hcommit b) fun cm ↦ ?_
   refine LeanPcs.Complete.free_bind _ (hcont _ _) fun a ↦ ?_
   rw [LeanPcs.queryCostAtMost_map]
   rcases cm with _ | c
   · exact trivial
   · refine LeanPcs.Complete.liftCoins_bind _ (fun _ ↦ rfl) _ _ _ fun z ↦ ?_
-    rw [show (2 : ℕ) ^ 60 = 2 ^ 60 + 0 from rfl]
-    exact LeanPcs.Complete.free_bind _ (prove_cost shape _ _) fun _ ↦ trivial
+    rw [← Nat.add_zero Copen]
+    exact LeanPcs.Complete.free_bind _ (hprove _ _) fun _ ↦ trivial
 
 /-! ### The collision -/
 
@@ -773,16 +779,21 @@ theorem Pr_checkCollides_le :
 /-! ### Honest commitments extract to their words -/
 
 /-- **An honest commitment extracts to its words.** In a game of at most `Qpre` calls before an
-honest commitment to `words b` at a valid shape and `Qcont` after it, leanPCS's extractor, from the
-game's log, does not read the words under the commitment with probability at most
-`completenessBound (Qpre + Qcont) + extractionBound (Qpre + 2^40 + Qcont + 2^60) + n / 2^192`. -/
-theorem honest_extracted (hv : shape.Valid) {Qpre Qcont : ℕ}
+honest commitment to `words b` at a valid shape and `Qcont` after it, the commitment within `Ccommit` calls
+and an honest opening within `Copen`, leanPCS's extractor, from the game's log, does not read the words
+under the commitment with probability at most
+`completenessBound (Qpre + Qcont) + extractionBound (Qpre + Ccommit + Qcont + Copen) + n / 2^192`. -/
+theorem honest_extracted_of (hv : shape.Valid) {Qpre Qcont Ccommit Copen : ℕ}
     (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
     (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
+    (hcommit : ∀ b, (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape (words b)).QueryCostAtMost
+      Rpm.permutationCallCost Ccommit)
+    (hprove : ∀ (c : Spec.LeanPcs.Prover.Committed shape) z,
+      (Spec.LeanPcs.Prover.prove Rpm.queryPermutation c z).QueryCostAtMost Rpm.permutationCallCost Copen)
     (hQ : Qpre + Qcont < 2 ^ 250) :
     Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont))) (NotExtracted shape words) ≤
       Security.LeanPcs.completenessBound (Qpre + Qcont) +
-        Security.LeanPcs.extractionBound (Qpre + (2 ^ 40 + (Qcont + 2 ^ 60))) + (shape.n : ℚ) / 2 ^ 192 := by
+        Security.LeanPcs.extractionBound (Qpre + (Ccommit + (Qcont + Copen))) + (shape.n : ℚ) / 2 ^ 192 := by
   have hmid : ∀ b c, (midOf shape cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont :=
     fun b c ↦ by
       rw [show Qcont = Qcont + 0 from rfl]
@@ -801,7 +812,20 @@ theorem honest_extracted (hv : shape.Valid) {Qpre Qcont : ℕ}
           (honestOpening_accepted shape pre words (midOf shape cont) _ _ hv hpre hmid
             (Qpost := 0) (fun _ _ _ ↦ trivial) (by omega))
       · exact (Pr_checkBroken_le shape pre words cont).trans
-          (LeanPcs.extraction_holds _ _ _ (honestAdversary_callsAtMost shape pre words cont hpre hcont))
+          (LeanPcs.extraction_holds _ _ _
+            (honestAdversary_callsAtMost_of shape pre words cont hpre hcont hcommit hprove))
+
+/-- **An honest commitment extracts to its words** (`honest_extracted_of` at the commitment's `2^40` calls and the
+opening's `2^60`): with probability at most
+`completenessBound (Qpre + Qcont) + extractionBound (Qpre + 2^40 + Qcont + 2^60) + n / 2^192`. -/
+theorem honest_extracted (hv : shape.Valid) {Qpre Qcont : ℕ}
+    (hpre : pre.QueryCostAtMost Rpm.permutationCallCost Qpre)
+    (hcont : ∀ b c, (cont b c).QueryCostAtMost Rpm.permutationCallCost Qcont)
+    (hQ : Qpre + Qcont < 2 ^ 250) :
+    Rpm.Pr (Rpm.run (recorded (honestCommitGame shape pre words cont))) (NotExtracted shape words) ≤
+      Security.LeanPcs.completenessBound (Qpre + Qcont) +
+        Security.LeanPcs.extractionBound (Qpre + (2 ^ 40 + (Qcont + 2 ^ 60))) + (shape.n : ℚ) / 2 ^ 192 :=
+  honest_extracted_of shape pre words cont hv hpre hcont (fun _ ↦ commit_cost shape _) (prove_cost shape) hQ
 
 end Honest
 
