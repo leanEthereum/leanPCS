@@ -16,7 +16,7 @@ general arguments (nothing evaluates the `2^22`-row run):
 
 * `builder_facts`: the builder's run (`qr`: the wires of `y` and of the root, the builder) is `ChiCircuit`'s, read
   by `bTr` (`ChiBridge.sim_membershipBuilder`), so what `ChiCircuit.spec_membershipBuild` proves of its rows holds of
-  the Statement's: well-formed, at most `4,002,123` rows, `8480` inputs, the wires valid, and the wires hold the
+  the Statement's: well-formed, at most `4,010,315` rows, `10528` inputs, the wires valid, and the wires hold the
   bits of `y` and of the root under every valuation satisfying the rows whose input bits are a secret's;
 * the packing rows (`run_packWords`): word `J`'s `63` rows `(3, bit_{62 − i}, acc)` from `start + 63 J`, the word
   the last of them.
@@ -41,18 +41,18 @@ irreducible_def qr : (List Src × List Src) × Builder := qrun membershipBuilder
 theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array ChiCircuit.Src) (bf : ChiCircuit.Builder)
     (h2 : bTr q.2 = bf) (hy : y = (q.1.1.map srcTr).toArray) (hr : root = (q.1.2.map srcTr).toArray)
     (hwf : ChiCircuit.WF bf) (hsize : bf.rows.size ≤ ChiCircuit.buildRows)
-    (hin : bf.inputs.size = 256 + 257 * PcsCircuit.depth)
-    (hval : ∀ k < 256, ChiCircuit.Valid bf (y.getD k .zero) ∧ ChiCircuit.Valid bf (root.getD k .zero))
+    (hin : bf.inputs.size = 256 + 321 * PcsCircuit.depth)
+    (hval : ∀ k < 320, ChiCircuit.Valid bf (y.getD k .zero) ∧ ChiCircuit.Valid bf (root.getD k .zero))
     (hsem : ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v bf → ChiCircuit.SecretInputs s v bf.inputs →
-      ∀ k < 256, ChiCircuit.read v (y.getD k .zero) = PcsCircuit.bitOf s.y k ∧
+      ∀ k < 320, (k < 192 → ChiCircuit.read v (y.getD k .zero) = PcsCircuit.bitOf s.y k) ∧
         ChiCircuit.read v (root.getD k .zero) = PcsCircuit.bitOf s.root k) :
     ChiCircuit.WF (bTr q.2) ∧ (bTr q.2).rows.size ≤ ChiCircuit.buildRows ∧
-      q.2.inputs.size = 256 + 257 * PcsCircuit.depth ∧
-      (∀ k < 256, ChiCircuit.Valid (bTr q.2) (srcTr (q.1.1.getD k .zero)) ∧
+      q.2.inputs.size = 256 + 321 * PcsCircuit.depth ∧
+      (∀ k < 320, ChiCircuit.Valid (bTr q.2) (srcTr (q.1.1.getD k .zero)) ∧
         ChiCircuit.Valid (bTr q.2) (srcTr (q.1.2.getD k .zero))) ∧
       ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v (bTr q.2) →
-        ChiCircuit.SecretInputs s v q.2.inputs → ∀ k < 256,
-          ChiCircuit.read v (srcTr (q.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
+        ChiCircuit.SecretInputs s v q.2.inputs → ∀ k < 320,
+          (k < 192 → ChiCircuit.read v (srcTr (q.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k) ∧
             ChiCircuit.read v (srcTr (q.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
   subst h2 hy hr
   refine ⟨hwf, hsize, by rw [← hin, bTr_inputs], fun k hk => ?_, fun s hs v hv hsi k hk => ?_⟩
@@ -64,12 +64,12 @@ theorem facts_of (q : (List Src × List Src) × Builder) (y root : Array ChiCirc
 /-- **What the builder's rows compute**, through `ChiCircuit`'s (stated on `qr`'s projections: the kernel
 must never be asked to unfold a run). -/
 theorem builder_facts : ChiCircuit.WF (bTr qr.2) ∧ (bTr qr.2).rows.size ≤ ChiCircuit.buildRows ∧
-      qr.2.inputs.size = 256 + 257 * PcsCircuit.depth ∧
-      (∀ k < 256, ChiCircuit.Valid (bTr qr.2) (srcTr (qr.1.1.getD k .zero)) ∧
+      qr.2.inputs.size = 256 + 321 * PcsCircuit.depth ∧
+      (∀ k < 320, ChiCircuit.Valid (bTr qr.2) (srcTr (qr.1.1.getD k .zero)) ∧
         ChiCircuit.Valid (bTr qr.2) (srcTr (qr.1.2.getD k .zero))) ∧
       ∀ s : PcsCircuit.Secret, s.WellFormedK → ∀ v, ChiCircuit.Sat v (bTr qr.2) →
-        ChiCircuit.SecretInputs s v qr.2.inputs → ∀ k < 256,
-          ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k ∧
+        ChiCircuit.SecretInputs s v qr.2.inputs → ∀ k < 320,
+          (k < 192 → ChiCircuit.read v (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf s.y k) ∧
             ChiCircuit.read v (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf s.root k := by
   obtain ⟨y, root, bf, he, hwf, hsize, hin, hval, hsem⟩ := ChiCircuit.spec_membershipBuild
   have hs := sim_membershipBuilder Builder.new

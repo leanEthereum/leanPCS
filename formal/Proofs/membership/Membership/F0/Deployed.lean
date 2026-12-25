@@ -19,7 +19,7 @@ On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and i
 * **`deployedParams`**: the half domain on the statement's Cantor basis with that wiring, its labels `half::label`'s;
 * **`relation_of_sat`**: cells satisfying `deployedParams.Sat` at the statement's pinned values (`stmtOf`: its eight
   words, then `0`, `1`, `3`) spell a witness of the statement (`witnessOfCells`: the input rows' `V` cells read
-  `= 1`, in `membershipInputs`'s order), for `32`-byte `y` and root;
+  `= 1`, in `membershipInputs`'s order), for a `24`-byte `y` and a `40`-byte root;
 * **`p5z_deployed`**: the pole condition (P5z) of the deployed wiring, by the circuit's structure.
 -/
 
@@ -56,12 +56,12 @@ theorem p5z_deployed : deployedParams.P5z := PaddedDeployed.p5z_deployed
 /-! ## The relation -/
 
 /-- **The witness the cells spell**: the input rows' `V` cells, read `= 1`, in `membershipInputs`'s order
-(`x`'s `256` bits, then each level's sibling's `256` bits and its direction). -/
+(`x`'s `256` bits, then each level's sibling's `320` bits and its direction). -/
 noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
   let bit (k : ℕ) : Bool := decide (PaddedDeployed.wIdx w (4 * (membership logRows).inputs.getD k 0 + 3) = 1)
-  ⟨PcsCircuit.bytesOfBits bit,
-    (List.range depth).map fun i => PcsCircuit.bytesOfBits fun j => bit (256 + 257 * i + j),
-    PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 257 * i + 256))⟩
+  ⟨PcsCircuit.bytesOfBits 32 bit,
+    (List.range depth).map fun i => PcsCircuit.bytesOfBits 40 fun j => bit (256 + 321 * i + j),
+    PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 321 * i + 320))⟩
 
 /-- A fold over `zipIdx` is a fold over the indices. -/
 theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
@@ -86,14 +86,14 @@ theorem secretOfBits_siblings_length (B : ℕ → Bool) : (PcsCircuit.secretOfBi
   simp [PcsCircuit.secretOfBits, PcsCircuit.depth]
 
 theorem secretOfBits_sibling_length (B : ℕ → Bool) :
-    ∀ sib ∈ (PcsCircuit.secretOfBits B).siblings, sib.length = 32 := by
+    ∀ sib ∈ (PcsCircuit.secretOfBits B).siblings, sib.length = 40 := by
   intro sib hs
   simp only [PcsCircuit.secretOfBits, List.mem_map, List.mem_range] at hs
   obtain ⟨i, -, rfl⟩ := hs
-  exact PcsCircuit.bytesOfBits_length _
+  exact PcsCircuit.bytesOfBits_length _ _
 
 theorem secretOfBits_directions_lt (B : ℕ → Bool) : (PcsCircuit.secretOfBits B).directions < 2 ^ depth := by
-  have := PcsCircuit.bitsToNat_lt ((List.range PcsCircuit.depth).map fun i => B (256 + 257 * i + 256))
+  have := PcsCircuit.bitsToNat_lt ((List.range PcsCircuit.depth).map fun i => B (256 + 321 * i + 320))
   simpa [PcsCircuit.secretOfBits, PcsCircuit.depth, depth] using this
 
 /-- A secret of bits, read as a witness, is in the relation with a statement whose `y` and root are its own. -/
@@ -101,15 +101,15 @@ theorem relation_of_secret {s : Statement} (B : ℕ → Bool) (ey : (PcsCircuit.
     (er : (PcsCircuit.secretOfBits B).root = s.root) :
     Relation s ⟨(PcsCircuit.secretOfBits B).x, (PcsCircuit.secretOfBits B).siblings,
       (PcsCircuit.secretOfBits B).directions⟩ :=
-  ⟨PcsCircuit.bytesOfBits_length _, secretOfBits_siblings_length B, secretOfBits_sibling_length B,
+  ⟨PcsCircuit.bytesOfBits_length _ _, secretOfBits_siblings_length B, secretOfBits_sibling_length B,
     secretOfBits_directions_lt B, by rw [← ey]; rfl, by rw [← er, secret_root_eq _ (secretOfBits_siblings_length B)]⟩
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
   Spec.Membership.membership PaddedDeployed.wIdx
 
 /-- **Cells satisfying the deployed instance at the statement's pinned values spell a witness of the statement**,
-for `32`-byte `y` and root. -/
-theorem relation_of_sat {s : Statement} (hy : s.y.length = 32) (hr : s.root.length = 32) {w : Cell R' → K}
+for a `24`-byte `y` and a `40`-byte root. -/
+theorem relation_of_sat {s : Statement} (hy : s.y.length = 24) (hr : s.root.length = 40) {w : Cell R' → K}
     (h : deployedParams.Sat (stmtOf s) w) : Relation s (witnessOfCells w) := by
   obtain ⟨ey, er⟩ := PaddedDeployed.relation_of_sat_deployed5 hy hr w h
   have hw : witnessOfCells w = ⟨(PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)

@@ -111,7 +111,6 @@ theorem valE_wire (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J j : ℕ
   unfold bJ
   refine valE_bit ?_
   rw [pw_getD J j hJ hj]
-  have h := wire_cases _ (wire_index_lt J j hj)
   have key : ∀ src : Src, (src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ 11 ≤ r' ∧ r' < qr.2.rows.size) →
       src = .zero ∨ src = .one ∨ ∃ r', src = .row r' ∧ IsBit (w (4 * r' + 3)) := by
     intro src hs
@@ -120,15 +119,15 @@ theorem valE_wire (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J j : ℕ
     · exact Or.inr (Or.inl h)
     · exact Or.inr (Or.inr ⟨r', rfl, (built_bit hg hc hp r' h1 h2).1⟩)
   split
-  · exact key _ (h _ (List.mem_cons_self ..))
-  · exact key _ (h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  · exact key _ (wire_cases _ (by omega) _ (List.mem_cons_self ..))
+  · exact key _ (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 
 theorem src_not_free_wire (J j : ℕ) (hJ : J < 8) (hj : j < 64) : (pw.getD J []).getD j .zero ≠ .free := by
   rw [pw_getD J j hJ hj]
-  have h := wire_cases _ (wire_index_lt J j hj)
   split
-  · exact srcs_not_free (r := qr.2.rows.size) (h _ (List.mem_cons_self ..))
-  · exact srcs_not_free (r := qr.2.rows.size) (h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  · exact srcs_not_free (r := qr.2.rows.size) (wire_cases _ (by omega) _ (List.mem_cons_self ..))
+  · exact srcs_not_free (r := qr.2.rows.size)
+      (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 
 /-- Packing row `i` of word `J`. -/
 theorem closedRow_packing (J i : ℕ) (hJ : J < 8) (hi : i < 63) :
@@ -186,20 +185,12 @@ theorem pack_acc (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (J : ℕ) (
 
 /-! ## The packed words are the statement's -/
 
-/-- Word `J` of the statement is the big-endian eight bytes of `y` or of the root. -/
+/-- Word `J` of the statement is the big-endian bytes `8 J … 8 J + 7` of its message `y ‖ root`. -/
 theorem words_getD (st : Statement) (J : ℕ) (hJ : J < 8) :
-    st.words.getD J 0 = K.ofBits (Spec.beNat (((if J < 4 then st.y else st.root).drop (8 * (J % 4))).take 8)) := by
-  unfold Statement.words Spec.wordsOf32 Spec.wordOfBytes
-  rw [List.getD_eq_getElem?_getD]
-  by_cases h4 : J < 4
-  · rw [List.getElem?_append_left (by simpa using h4)]
-    simp [h4, Nat.mod_eq_of_lt h4]
-  · rw [List.getElem?_append_right (by simp; omega)]
-    simp only [List.length_map, List.length_range, h4, ite_false]
-    rw [List.getElem?_map, List.getElem?_range (by omega)]
-    simp only [Option.map_some, Option.getD_some]
-    congr 4
-    omega
+    st.words.getD J 0 = K.ofBits (Spec.beNat ((st.msg.drop (8 * J)).take 8)) := by
+  unfold Statement.words Spec.wordsOf Spec.wordOfBytes
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ]
+  rfl
 
 /-- Anchor `J < 8` reads in `C` the last packing row of word `J`. -/
 theorem anchorRow_c (J : ℕ) (hJ : J < 8) : (anchorRow J).c = .row (qr.2.rows.size + 63 * J + 62) := by
@@ -226,20 +217,19 @@ theorem packed_word (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (J :
   rw [hv] at hcell
   exact ((algebraMap K E).injective hcell).symm
 
-/-- **Bit `j` of public word `J` is the statement's**: bit `j % 8` of byte `8 (J % 4) + 7 − j / 8` of `y` (`J < 4`)
-or of the root. -/
+/-- **Bit `j` of public word `J` is the statement's**: bit `j % 8` of byte `8 J + 7 − j / 8` of its message
+`y ‖ root`. -/
 theorem take_drop_getD (B : List UInt8) (o i : ℕ) (hi : i < 8) :
     ((B.drop o).take 8).getD i 0 = B.getD (o + i) 0 := by
   simp [List.getD_eq_getElem?_getD, hi]
 
-theorem word_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
+theorem word_bit (hm : s.msg.length = 64) (hg : GatesIdx w) (hc : CopiesIdx w)
     (hp : PinsIdx s w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    bJ w J j = ((if J < 4 then s.y else s.root).getD (8 * (J % 4) + (7 - j / 8)) 0).toNat.testBit (j % 8) := by
+    bJ w J j = (s.msg.getD (8 * J + (7 - j / 8)) 0).toNat.testBit (j % 8) := by
   have h := packed_word hg hc hp J hJ
   rw [words_getD s J hJ] at h
-  have hlen : (((if J < 4 then s.y else s.root).drop (8 * (J % 4))).take 8).length = 8 := by
-    have : (if J < 4 then s.y else s.root).length = 32 := by split <;> assumption
-    simp only [List.length_take, List.length_drop, this]
+  have hlen : ((s.msg.drop (8 * J)).take 8).length = 8 := by
+    simp only [List.length_take, List.length_drop, hm]
     omega
   have hN := ofBits_inj (bitsToNat_lt64 (bJ w J)) (beNat_lt (le_of_eq hlen)) h
   have e : (PcsCircuit.bitsToNat ((List.range 64).map (bJ w J))).testBit j = _ := congrArg (fun n => n.testBit j) hN
@@ -253,16 +243,16 @@ theorem word_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx
 def secretOfW (w : ℕ → E) : PcsCircuit.Secret :=
   PcsCircuit.secretOfBits fun k => vOf w (qr.2.inputs.getD k 0)
 
-theorem wire_bits (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (k : ℕ) (hk : k < 256) :
-    ChiCircuit.read (vOf w) (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).y k ∧
+theorem wire_bits (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsC w) (k : ℕ) (hk : k < 320) :
+    (k < 192 → ChiCircuit.read (vOf w) (srcTr (qr.1.1.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).y k) ∧
       ChiCircuit.read (vOf w) (srcTr (qr.1.2.getD k .zero)) = PcsCircuit.bitOf (secretOfW w).root k :=
   builder_facts.2.2.2.2 (secretOfW w) (secretOfBits_wellFormed _) (vOf w) (sat_vOf hg hc hp)
     (secretInputs_ofBits _ _) k hk
 
-theorem list_eq_of_bits {a b : List UInt8} (ha : a.length = 32) (hb : b.length = 32)
-    (h : ∀ p < 32, ∀ t < 8, (a.getD p 0).toNat.testBit t = (b.getD p 0).toNat.testBit t) : a = b := by
+theorem list_eq_of_bits {n : ℕ} {a b : List UInt8} (ha : a.length = n) (hb : b.length = n)
+    (h : ∀ p < n, ∀ t < 8, (a.getD p 0).toNat.testBit t = (b.getD p 0).toNat.testBit t) : a = b := by
   refine List.ext_getElem (ha.trans hb.symm) fun p h1 h2 => ?_
-  have hp : p < 32 := by omega
+  have hp : p < n := by omega
   have ga : a.getD p 0 = a[p] := by simp [List.getD_eq_getElem?_getD, h1]
   have gb : b.getD p 0 = b[p] := by simp [List.getD_eq_getElem?_getD, h2]
   rw [← ga, ← gb]
@@ -274,14 +264,18 @@ theorem list_eq_of_bits {a b : List UInt8} (ha : a.length = 32) (hb : b.length =
   · rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by norm_num) (by omega))),
       Nat.testBit_eq_false_of_lt (lt_of_lt_of_le (UInt8.toNat_lt _) (Nat.pow_le_pow_right (by norm_num) (by omega)))]
 
-theorem byte_bit (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
-    (hp : PinsIdx s w) (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
-    ChiCircuit.read (vOf w) (srcTr ((if J < 4 then qr.1.1 else qr.1.2).getD
-      (8 * (8 * (J % 4) + 7 - j / 8) + j % 8) .zero)) =
-      ((if J < 4 then s.y else s.root).getD (8 * (J % 4) + (7 - j / 8)) 0).toNat.testBit (j % 8) := by
-  have hw := word_bit hy hr hg hc hp J j hJ hj
+/-- **Bit `q` of the message `y ‖ root`, as the circuit's wires read it**: its first `192` bits `y`'s wires, the
+rest the root's. -/
+theorem msg_bit (hm : s.msg.length = 64) (hg : GatesIdx w) (hc : CopiesIdx w) (hp : PinsIdx s w) (q : ℕ)
+    (hq : q < 512) :
+    ChiCircuit.read (vOf w) (srcTr (if q < 192 then qr.1.1.getD q .zero else qr.1.2.getD (q - 192) .zero)) =
+      (s.msg.getD (q / 8) 0).toNat.testBit (q % 8) := by
+  have hw := word_bit hm hg hc hp (q / 64) (8 * (7 - q / 8 % 8) + q % 8) (by omega) (by omega)
   unfold bJ at hw
-  rw [pw_getD J j hJ hj] at hw
+  rw [pw_getD _ _ (by omega) (by omega)] at hw
+  rw [show 8 * (8 * (q / 64) + 7 - (8 * (7 - q / 8 % 8) + q % 8) / 8) + (8 * (7 - q / 8 % 8) + q % 8) % 8 = q by
+      omega, show 8 * (q / 64) + (7 - (8 * (7 - q / 8 % 8) + q % 8) / 8) = q / 8 by omega,
+    show (8 * (7 - q / 8 % 8) + q % 8) % 8 = q % 8 by omega] at hw
   exact hw
 
 /-- Bit `8p + t` of the bytes is bit `t` of byte `p`. -/
@@ -290,28 +284,28 @@ theorem bitOf_eq (bytes : List UInt8) (p t : ℕ) (ht : t < 8) :
   unfold PcsCircuit.bitOf
   rw [show (8 * p + t) / 8 = p by omega, show (8 * p + t) % 8 = t by omega]
 
-/-- The builder has `8480` inputs. -/
-theorem inputs_size : qr.2.inputs.size = 8480 := by
+/-- The builder has `10528` inputs. -/
+theorem inputs_size : qr.2.inputs.size = 10528 := by
   rw [builder_facts.2.2.1]; rfl
 
 /-- **Cells satisfying the gates, the copies and the pins spell a secret of the statement**: the secret the input
 rows' `V` cells spell, read `= 1` (`secretOfW`), hashes to the statement's `y` and root. -/
-theorem relation_of_sat (hy : s.y.length = 32) (hr : s.root.length = 32) (hg : GatesIdx w) (hc : CopiesIdx w)
+theorem relation_of_sat (hy : s.y.length = 24) (hr : s.root.length = 40) (hg : GatesIdx w) (hc : CopiesIdx w)
     (hp : PinsIdx s w) : (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by
+  have hm : s.msg.length = 64 := by simp [Statement.msg, hy, hr]
   constructor
-  · refine list_eq_of_bits (PcsCircuit.H_length _) hy fun p hp32 t ht => ?_
-    have hb := byte_bit hy hr hg hc hp (p / 8) (8 * (7 - p % 8) + t) (by omega) (by omega)
-    rw [ite_eq_left (by omega), ite_eq_left (by omega), show 8 * (8 * (p / 8 % 4) + 7 - (8 * (7 - p % 8) + t) / 8) +
-      (8 * (7 - p % 8) + t) % 8 = 8 * p + t by omega, show 8 * (p / 8 % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
-      omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
-    rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).1, hb]
-  · refine list_eq_of_bits (ChiCircuit.path_length _ _ (PcsCircuit.H_length _) _) hr fun p hp32 t ht => ?_
-    have hb := byte_bit hy hr hg hc hp (4 + p / 8) (8 * (7 - p % 8) + t) (by omega) (by omega)
-    rw [ite_eq_right (by omega), ite_eq_right (by omega), show 8 *
-        (8 * ((4 + p / 8) % 4) + 7 - (8 * (7 - p % 8) + t) / 8) +
-      (8 * (7 - p % 8) + t) % 8 = 8 * p +
-          t by omega, show 8 * ((4 + p / 8) % 4) + (7 - (8 * (7 - p % 8) + t) / 8) = p by
-      omega, show (8 * (7 - p % 8) + t) % 8 = t by omega] at hb
+  · have hl : (secretOfW w).y.length = 24 := by
+      simp [PcsCircuit.Secret.y, Spec.Membership.yOf, PcsCircuit.h40_length]
+    refine list_eq_of_bits hl hy fun p hp24 t ht => ?_
+    have hb := msg_bit hm hg hc hp (8 * p + t) (by omega)
+    rw [ite_eq_left (show 8 * p + t < 192 by omega), show (8 * p + t) / 8 = p by omega,
+      show (8 * p + t) % 8 = t by omega, Statement.msg, List.getD_append _ _ _ _ (by omega)] at hb
+    rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).1 (by omega), hb]
+  · refine list_eq_of_bits (ChiCircuit.path_length _ _ (PcsCircuit.h40_length _ _) _) hr fun p hp40 t ht => ?_
+    have hb := msg_bit hm hg hc hp (192 + 8 * p + t) (by omega)
+    rw [ite_eq_right (show ¬ 192 + 8 * p + t < 192 by omega), show (192 + 8 * p + t) / 8 = 24 + p by omega,
+      show (192 + 8 * p + t) % 8 = t by omega, show 192 + 8 * p + t - 192 = 8 * p + t by omega, Statement.msg,
+      List.getD_append_right _ _ _ _ (by omega), hy, show 24 + p - 24 = p by omega] at hb
     rw [← bitOf_eq _ p t ht, ← (wire_bits hg hc (pinsC_of hp) (8 * p + t) (by omega)).2, hb]
 
 end Membership.F0.ChiClosed

@@ -122,6 +122,10 @@ theorem h40_bits (tag data : List UInt8) (hd : data.length ≤ 103) (m : Nat →
   refine hash_congr (fun p hp => ?_) k hk
   rw [hm p hp, bitOf_append, tag32_length]
 
+/-- The first `n` bytes keep their bits below `8 n`. -/
+theorem bitOf_take (l : List UInt8) (n k : Nat) (hk : k < 8 * n) : bitOf (l.take n) k = bitOf l k := by
+  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_take, show k / 8 < n by omega, ite_true]
+
 /-- `h40` returns `40` bytes. -/
 theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := PcsUse.length_h40 _ _
 

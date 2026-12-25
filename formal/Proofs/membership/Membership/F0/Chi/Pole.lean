@@ -47,25 +47,25 @@ theorem RowBelow.mono {B B' : ℕ} {s : Src} (h : RowBelow B s) (hB : B ≤ B') 
 /-- The public words' wires, bit by bit (`public_words`). -/
 theorem pw_getD (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
     (pw.getD J []).getD j .zero =
-      (if J < 4 then qr.1.1 else qr.1.2).getD (8 * (8 * (J % 4) + 7 - j / 8) + j % 8) .zero := by
+      if 8 * (8 * J + 7 - j / 8) + j % 8 < 192 then qr.1.1.getD (8 * (8 * J + 7 - j / 8) + j % 8) .zero
+      else qr.1.2.getD (8 * (8 * J + 7 - j / 8) + j % 8 - 192) .zero := by
   unfold pw publicWordWires
   have hJ' : J < publicWords := hJ
   have hj' : j < wordBits := hj
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ', Option.map_some,
     Option.getD_some, List.getElem?_range hj']
 
-/-- The wire index of bit `j` of word `J` is below `256`. -/
-theorem wire_index_lt (J j : ℕ) (hj : j < 64) : 8 * (8 * (J % 4) + 7 - j / 8) + j % 8 < 256 := by
-  have : J % 4 < 4 := Nat.mod_lt _ (by decide)
+/-- The root's wire index of bit `j` of word `J` is below `320`. -/
+theorem wire_index_lt (J j : ℕ) (hJ : J < 8) (hj : j < 64) : 8 * (8 * J + 7 - j / 8) + j % 8 - 192 < 320 := by
   omega
 
 /-- A public word's bit wire reads zero, one, or a built row. -/
 theorem pw_rowBelow (J j : ℕ) (hJ : J < 8) (hj : j < 64) : RowBelow qr.2.rows.size ((pw.getD J []).getD j .zero) := by
   rw [pw_getD J j hJ hj]
-  have h := wire_cases _ (wire_index_lt J j hj)
   split
-  · exact rowBelow_of_cases (h _ (List.mem_cons_self ..))
-  · exact rowBelow_of_cases (h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  · exact rowBelow_of_cases (wire_cases _ (by omega) _ (List.mem_cons_self ..))
+  · exact rowBelow_of_cases
+      (wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
 
 /-- The public words take `504` packing rows. -/
 theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 504 := by

@@ -88,7 +88,7 @@ theorem chi_gate_ofK (x y c v : K) : Chi.gate (ofK x) (ofK y) (ofK c) (ofK v) = 
 
 /-- **Cells satisfying the deployed instance spell a secret of the statement**: the secret the input rows' `V`
 cells spell, read `= 1`, hashes to `y` and the root. -/
-theorem relation_of_sat_deployed5 {s : Statement} (hy : s.y.length = 32) (hr : s.root.length = 32)
+theorem relation_of_sat_deployed5 {s : Statement} (hy : s.y.length = 24) (hr : s.root.length = 40)
     (w : Cell R5 → K) (h : deployedParams5.Sat (fun k => anchorValues s.words k.val) w) :
     (secretOfW (wIdx w)).y = s.y ∧ (secretOfW (wIdx w)).root = s.root := by
   obtain ⟨hg, hc, hp⟩ := h

@@ -257,7 +257,7 @@ theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
 
 /-- **v5c's cells satisfying its gates (on the used rows), its padded copies and its pins spell a secret of the
 statement**: the secret the input rows' `V` cells spell (read `= 1`, `secretOfW`) hashes to `y` and the root. -/
-theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hy : s.y.length = 32) (hr : s.root.length = 32)
+theorem relation_of_sat5 {s : Statement} {w : ℕ → E} (hy : s.y.length = 24) (hr : s.root.length = 40)
     (hg : ∀ r < usedR, Chi.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) :
     (secretOfW w).y = s.y ∧ (secretOfW w).root = s.root := by

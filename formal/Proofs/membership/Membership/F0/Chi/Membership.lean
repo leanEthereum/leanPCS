@@ -427,7 +427,8 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     WF bf ∧ bf.rows.size ≤ buildRows ∧ bf.inputs.size = 256 + 321 * depth ∧
     (∀ k < 320, Valid bf (y.getD k .zero) ∧ Valid bf (root.getD k .zero)) ∧
     ∀ s : Secret, s.WellFormedK → ∀ v, Sat v bf → SecretInputs s v bf.inputs →
-      ∀ k < 320, read v (y.getD k .zero) = bitOf s.y k ∧ read v (root.getD k .zero) = bitOf s.root k := by
+      ∀ k < 320, (k < 192 → read v (y.getD k .zero) = bitOf s.y k) ∧
+        read v (root.getD k .zero) = bitOf s.root k := by
   have hfb : runB (freeBits 256) b0 =
       ((runB ((List.range 256).mapM fun _ => input) b0).1.toArray,
         (runB ((List.range 256).mapM fun _ => input) b0).2) := by
@@ -499,17 +500,20 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
     (Nat.le_refl _) leaf (Spec.Membership.leafOf s.x) b3 hg3.wf (h40_length _ _) hleafv
     (fun v hv hq => out_read hs.1 _ leaf b3 hleaf v hv hq)).2.2.2.2.2 v hv hx
         (by rw [hin3s]; exact hin.2) k hk
-  exact ⟨out_read hs.1 _ y b2 hy v hsat2 hx k hk, hlev⟩
+  refine ⟨fun h192 => ?_, hlev⟩
+  rw [out_read hs.1 _ y b2 hy v hsat2 hx k hk, Secret.y, Spec.Membership.yOf, PcsCircuit.bitOf_take _ _ _ (by omega)]
 
 /-- **The membershipT rows** (`membershipT` before `finishT`): well-formed, at most `4,010,315` rows,
 `256 + 321 · 32` inputs, and, for every valuation satisfying them whose input bits are a well-formed
-secret's, the wires of `y` and `root` hold the bits of `y = h40("membership-y", x)` and of the root. -/
+secret's, the wires of `y` (its first `192`) and `root` hold the bits of `y`, the first `24` bytes of
+`h40("membership-y", x)`, and of the root. -/
 theorem spec_membershipBuild :
     ∃ y root bf, runB membershipBuild Builder.new = ((y, root), bf) ∧
     WF bf ∧ bf.rows.size ≤ buildRows ∧ bf.inputs.size = 256 + 321 * depth ∧
     (∀ k < 320, Valid bf (y.getD k .zero) ∧ Valid bf (root.getD k .zero)) ∧
     ∀ s : Secret, s.WellFormedK → ∀ v, Sat v bf → SecretInputs s v bf.inputs →
-      ∀ k < 320, read v (y.getD k .zero) = bitOf s.y k ∧ read v (root.getD k .zero) = bitOf s.root k :=
+      ∀ k < 320, (k < 192 → read v (y.getD k .zero) = bitOf s.y k) ∧
+        read v (root.getD k .zero) = bitOf s.root k :=
   spec_membershipBuild_from Builder.new wf_new new_size rfl
 
 end Membership.F0.ChiCircuit

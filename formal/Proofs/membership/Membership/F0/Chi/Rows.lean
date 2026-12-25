@@ -115,8 +115,8 @@ theorem inputs_eq : (membershipT 22).inputs = qr.2.inputs := by
 /-- There are at least `11` built rows. -/
 theorem S_ge : 11 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_facts.1.size
 
-/-- There are at most `4002123` built rows. -/
-theorem S_le : qr.2.rows.size ≤ 4002123 := by
+/-- There are at most `4010315` built rows. -/
+theorem S_le : qr.2.rows.size ≤ 4010315 := by
   rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq ChiCircuit.buildRows_eq)
 
 theorem srcTr_eq_row {s : Src} {r : ℕ} (h : srcTr s = .row r) : s = .row r := by
@@ -160,7 +160,7 @@ theorem builder_row (r : ℕ) (h1 : 11 ≤ r) (h2 : r < qr.2.rows.size) :
     · exact below_cases this.2.2
 
 /-- **A wire of `y` or of the root**: zero, one, or a built row from `11` on. -/
-theorem wire_cases (k : ℕ) (hk : k < 256) :
+theorem wire_cases (k : ℕ) (hk : k < 320) :
     (∀ s ∈ [qr.1.1.getD k .zero, qr.1.2.getD k .zero], s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 11 ≤ r' ∧ r' <
         qr.2.rows.size) := by
   intro s hs

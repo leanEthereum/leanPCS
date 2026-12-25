@@ -44,13 +44,14 @@ theorem pw_ok (J j : ℕ) (hJ : J < 8) (hj : j < 64) :
     ∀ r', (pw.getD J []).getD j .zero = .row r' → 11 ≤ r' ∧ r' < qr.2.rows.size := by
   intro r' e
   rw [pw_getD J j hJ hj] at e
-  have h := wire_cases _ (wire_index_lt J j hj)
   split at e
-  · rcases h _ (List.mem_cons_self ..) with h | h | ⟨r'', h, h1, h2⟩
+  · rcases wire_cases (8 * (8 * J + 7 - j / 8) + j % 8) (by omega) _ (List.mem_cons_self ..) with
+      h | h | ⟨r'', h, h1, h2⟩
     · rw [h] at e; cases e
     · rw [h] at e; cases e
     · rw [h] at e; injection e with e; subst e; exact ⟨h1, h2⟩
-  · rcases h _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) with h | h | ⟨r'', h, h1, h2⟩
+  · rcases wire_cases _ (wire_index_lt J j hJ hj) _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) with
+      h | h | ⟨r'', h, h1, h2⟩
     · rw [h] at e; cases e
     · rw [h] at e; cases e
     · rw [h] at e; injection e with e; subst e; exact ⟨h1, h2⟩

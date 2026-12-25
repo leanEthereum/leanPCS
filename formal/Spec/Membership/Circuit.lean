@@ -323,13 +323,14 @@ def membership (logRows : Nat) : Circuit :=
   finish logRows (publicWordWires r.1.1 r.1.2) r.2
 
 /-- The bits of `count` bytes, a byte's low bit first (zeros past the end of `bytes`). -/
-def bitsOf (count : Nat) (bytes : Bytes) : List Bool :=
+def bitsOfBytes (count : Nat) (bytes : Bytes) : List Bool :=
   (List.range (8 * count)).map fun i ↦ (bytes.getD (i / 8) 0 >>> (i % 8).toUInt8) &&& 1 = 1
 
 /-- `membership_inputs`: the free inputs of `membership` for a witness, `x`'s `256` bits, then each level's
 sibling's `320` bits and its direction. -/
 def membershipInputs (w : Witness) : List Bool :=
-  bitsOf 32 w.x ++ (List.range depth).flatMap fun i ↦ bitsOf 40 (w.siblings.getD i []) ++ [w.directions.testBit i]
+  bitsOfBytes 32 w.x ++
+    (List.range depth).flatMap fun i ↦ bitsOfBytes 40 (w.siblings.getD i []) ++ [w.directions.testBit i]
 
 /-! ## Cells -/
 
