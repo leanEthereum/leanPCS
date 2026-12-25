@@ -272,7 +272,8 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
       (Chain.sampleWith (m := Id) p (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
         (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1
     rw [hrev, hlog] at hV
-    obtain ⟨-, -, -, hcl, -⟩ := _root_.Membership.Completeness.verifyWith_spec p ic.commitment st _ _ _ _ _ _ x c sum nU nV hV
+    obtain ⟨-, -, -, hcl, -⟩ :=
+      _root_.Membership.Completeness.verifyWith_spec p ic.commitment st _ _ _ _ _ _ x c sum nU nV hV
     dsimp only at hcl
     rw [hch] at hcl
     dsimp only at hcl
