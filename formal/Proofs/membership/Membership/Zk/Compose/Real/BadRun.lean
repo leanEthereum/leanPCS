@@ -10,8 +10,9 @@ public import PcsUse.FoldChal
 
 **`Ev T`**: at every function its forward queries agree with (`PcsUse.FwdAgree`), the transcript `T` has a
 Keccak-256 run whose challenge lies in `K`, a SHAKE256-320 run whose challenge lies in `fixedSet` (`alphaBad`, `sNear`
-and `1`) or a duplex challenge in `K` (`PcsUse.DuplexChal`). **`good_proveCellsHFG`**: every run of the reporting prover reports such an event (given
-`wiringCheck`; on the games, `always_recorded_deployedGameF` in `Bad.lean`). Case by case:
+and `1`) or a duplex challenge in `K` (`PcsUse.DuplexChal`). **`good_proveCellsHFG`**: every run of the reporting
+prover reports such an event (given `wiringCheck`; on the games, `always_recorded_deployedGameF` in `Bad.lean`). Case
+by case:
 
 * a commitment not made: none at a function (`PcsUse.commitH_id_isSome`), so no function agrees;
 * an out-of-domain coordinate in `K`: a Keccak-256 answer in `K` (`always_recorded_oodBad`);
@@ -288,7 +289,7 @@ theorem ev_of_opening
     (fun hn ↦ ev_of_not_hides hhide hcl (hs.mono hTk) hss (ht.mono hTk) htt (hdp hn)) hrep
 
 /-- **The openings' reports are degenerate events** (`ev_of_opening`): after a transcript `L` holding `Tw` and `Tt`,
-at every function agreeing with which `W`'s and `T`'s commitments are made, and `Tk`, holding the Keccak-256 runs of
+at every function agreeing with which `W`'s and `T`'s commitments are made, and `Tk`, holding the SHAKE256-320 runs of
 the claims' challenges `s` and `t`, every report of `openingsHFG` is a degenerate event. -/
 theorem good_openingsHFG (hhide : HidesOff) {nI nW nT : Nat}
     (hvW : (⟨nW, Spec.Frame.logInvRate⟩ : Spec.LeanPcs.Shape).Valid)

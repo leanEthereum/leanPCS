@@ -35,9 +35,11 @@ public import Membership.Zk.Compose.Real.BadCost
   (`realClosePre_of_bad`).
 * `BadCost.lean`: the reporting prover's calls, at most `2^33` for a well-formed statement (`deployedF_cost`), and
   its game's (`deployedGameF_cost`).
-* `BadHit.lean`: the chain's challenges and the out-of-domain coordinates as Keccak-256 answers of the transcript
-  (`kRun_bad`, `always_recorded_oodBad`, `always_recorded_verifyWith_some`); `T`'s data missing only at `alphaBad`
-  (`tData_none_mem`).
+* `FixedBad.lean`: the fixed degenerate answers, a Keccak-256 challenge in `K` or a SHAKE256-320 one in a fixed set
+  (`fixedBad`, `card_fixedBad_le`).
+* `BadHit.lean`: the chain's challenges as SHAKE256-320 answers, the out-of-domain coordinates as Keccak-256 answers
+  of the transcript (`kRun_bad`, `sRun_bad`, `always_recorded_oodBad`, `always_recorded_verifyWith_some`); `T`'s data
+  missing only at `alphaBad` (`tData_none_mem`).
 * `BadRun.lean`: the reporting prover's reports are degenerate events of its transcript (`Ev`, `good_proveCellsHFG`,
   `hit_of_ev`).
 * `Bad.lean`: `DeployedBad` holds given `wiringCheck` (`deployedBad_holds`), so does `RealClosePre`

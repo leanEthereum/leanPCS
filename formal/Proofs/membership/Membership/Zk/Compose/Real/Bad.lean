@@ -12,8 +12,8 @@ public import Membership.Zk.Compose.Real.Unif
 On every recorded run of the reporting game (`deployedGameF`) a report is a degenerate event of the transcript
 (`always_recorded_deployedGameF`, from `good_proveCellsHFG` at the deployed index), so a capacity collision
 (`PcsUse.capBad_le`), a fresh answer in `fixedBad fixedSet` (a Keccak-256 challenge in `K` or a SHAKE256-320 one in
-`fixedSet`, at most `2^196` digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (`2^192` digests:
-`PcsUse.rawFresh_le`): `17 / 2^128` a call. The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
+`fixedSet`, at most `2^196` digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (`2^192`
+digests: `PcsUse.rawFresh_le`): `17 / 2^128` a call. The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
 
 * **`deployedBad_holds`**: `DeployedBad`, given `wiringCheck`;
 * **`realClosePre_holds`**: the first step of membership's zero knowledge.
