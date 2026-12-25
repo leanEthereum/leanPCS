@@ -848,43 +848,36 @@ elab "sop" : tactic => withMainContext do
       throwError "sop: {head} is not proved yet"
     evalTactic (← `(tactic| sstep $e))
 
-macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind
-    (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| smapA) => `(tactic| ((refine SimAt.bind
-    (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _)))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind
-    (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| smapL) => `(tactic| ((refine SimAt.bind
-    (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind
-    (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind
-    (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind
-    (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| sfold) => `(tactic| ((refine SimAt.bind
-    (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by srel))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic|
+    ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapA) => `(tactic|
+    ((refine SimAt.bind (SimAt.mapM_arr (fun _ _ _ hw hg ↦ ?_) (rel_toArray (rel_data_list _)))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic|
+    ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| smapL) => `(tactic|
+    ((refine SimAt.bind (SimAt.mapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic|
+    ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic|
+    ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ _ ↦ ?_) (by srel) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic|
+    ((refine SimAt.bind (SimAt.foldlM (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_data_list _) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;>
+        first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfold) => `(tactic|
+    ((refine SimAt.bind (SimAt.foldlM_arr (fun _ _ _ _ _ hw _ hg ↦ ?_) (rel_toArray (rel_data_list _)) (by srel))
+        (fun _ _ _ hw' _ ↦ ?_)) <;>
+        first | (cases Rel.Data.eq hg; rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
 macro_rules | `(tactic| sauto) => `(tactic| repeat' sop)
-macro_rules | `(tactic| sfilt) => `(tactic| ((refine SimAt.bind
-    (SimAt.filterMapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _))
-    (fun _ _ _ hw' _ ↦ ?_)) <;>
-  first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| sfilt) => `(tactic|
+    ((refine SimAt.bind (SimAt.filterMapM (fun _ _ _ hw hg ↦ ?_) (rel_data_list _))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 
 /-- **`gop`**: a step of the code under `SimG` (the roots read growing): a `let`, or the step by `sauto`. -/
 syntax "gop" : tactic
