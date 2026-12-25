@@ -28,6 +28,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open LeanPcs.Zk (chain)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout wHides)
 open Membership.Zk.T (tZkLayout)
@@ -358,6 +359,7 @@ section Stop
 
 variable [ZkLayout] [ZkLayoutFacts] (H : List UInt8 → Id Digest320) (π : KeccakState → Id KeccakState)
 
+omit [ZkLayoutFacts] in
 /-- The stopped opening gives none where the honest proof is none. -/
 theorem zkProveStopH_none {n l : Nat} (hv : ZkLayout.Valid n l) (c : Committed ⟨n + 2, l⟩) (q : Vector E n)
     (fuel : Nat)
@@ -419,7 +421,7 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
   simp only [proveH_pure, openBad_pure, pure_bind]
   dsimp only [indexOpenG]
   rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with _ | wO
-  · rw [@zkProveStopH_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
+  · rw [@zkProveStopH_none wZkLayout h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
       (by rw [hwp]; exact hwo)]
     exact relTriple_pure_pure (Or.inr rfl)
   dsimp only
@@ -429,7 +431,7 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
     rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with _ | iO
     · exact relTriple_pure_pure (Or.inr rfl)
     rcases hto : (proveH (M := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) grindTries).run with _ | tO
-    · rw [@zkProveStopH_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+    · rw [@zkProveStopH_none tZkLayout h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
         (by rw [htp]; exact hto)]
       exact relTriple_pure_pure (Or.inr rfl)
     dsimp only

@@ -26,6 +26,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec lazyImpl plainBase runRom)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 
@@ -45,11 +46,11 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
     (toWords deployedIndex.vars deployedIndex.table))
   let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let wCommitted := (← lazyCommit lazyOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
-    (LazyCommitted.none wDataVars)
+    (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (_, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
   let tCommitted := (← lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
-    (LazyCommitted.none tDataVars)
+    (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let tCom := tCommitted.commitment
   let (s, _) ← embedE ((ch.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
     tCom.oodValue]).sampleWith envOps.perm)

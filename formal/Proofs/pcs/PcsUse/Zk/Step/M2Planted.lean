@@ -2,13 +2,15 @@ module
 
 public import PcsUse.Zk.Step.M2Defs
 public import PcsUse.Zk.Step.MerkleDefs
-public import PcsUse.Zk.Shapes
+public import PcsUse.Zk.Hybrids
+public import LeanVM.Pcs.Zk.Shapes
 
 /-!
 # The planted leaves of the logged world are those of the masks
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/M2Planted.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `prEvent_m2_le`: in the Merkle-lazy world on the honest table, the leaves of the planted trees
 of the log are, in order, those of the first masks the commitment tries, so two of them are equal

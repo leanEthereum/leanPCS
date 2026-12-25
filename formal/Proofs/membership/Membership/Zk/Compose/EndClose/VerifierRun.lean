@@ -27,6 +27,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (EdgesLe FreshAt LSpec LazyCommitted RomCache RomSim Sized blockInput callCost chain forwardLookup_cons_of_ne forwardLookup_cons_self lazyImpl length_of_mem_support_draws natCast_div_two_pow oodCoord plainBase prEvent_oodCoord_eq runRom runS runS_bind runS_pure simStep simStep_fresh simStep_hit sized_of_mem_support_runS stateDigest)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -138,7 +139,7 @@ theorem pGame_edgesLe {α : Type} (X : OracleComp PSpec α) :
     intro σ c z hz
     simp only [pGame_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
   | query_bind t k ih =>
     intro σ c z hz
     simp only [pGame, simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
@@ -354,9 +355,9 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
             fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
     Pr{let z ← runS (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).1,
-            (rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).2,
-            (made.getD (LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
+          [(rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
+            (rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
+            (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
           fun sc ↦ K' made sc) σ c}[Ev z.1.1] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + ε := by
   rw [runS_bind]
@@ -467,7 +468,7 @@ theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 123) :
           (((sCalls Q + 2 ^ 33 + 2 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192)) ≤ ENNReal.ofReal (halfError Q) := by
   have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
     have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls Calls.blocks
+      unfold labelCalls LeanPcs.Zk.Calls.blocks
       norm_num
     exact_mod_cast this
   have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 81 := by

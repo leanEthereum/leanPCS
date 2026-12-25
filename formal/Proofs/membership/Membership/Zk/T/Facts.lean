@@ -64,7 +64,7 @@ theorem cells_tTab (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5
 /-- **The claim reads the data alone**: `T`'s table at its point is the data's lanes `a = 0`. -/
 theorem eval_tTab_point (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
     (p : Vector E (20 + 6)) :
-    Masked.evalWords (tTab (n := 20 + 1 + 5) data masks) (tPt p).toList =
+    LeanPcs.Zk.evalWords (tTab (n := 20 + 1 + 5) data masks) (tPt p).toList =
       ∑ u : Fin 6 → Bool, cubeEq (fun b ↦ tPointFn (d := 20) c₁T c₂T (qOf p) (laneC b)) u *
         (if u 0 = false then dsAt (tD (tDataOf data.toArray)) (fun _ _ _ _ ↦ 0) u
           (tPointFn (d := 20) c₁T c₂T (qOf p)) else 0) := by
@@ -174,8 +174,8 @@ theorem valid_eq {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
 /-- **The claim reads the data alone** (C1). -/
 theorem t_layoutEval (data : Vector K tDataLen) (masks : Vector K (2 ^ (20 + 1 + 5 + 2)))
     (p : Vector E (20 + 6)) :
-    Masked.evalWords (tTab (n := 20 + 1 + 5) data masks) (tPt p).toList =
-      Masked.evalWords (tTab (n := 20 + 1 + 5) data (Vector.replicate _ 0)) (tPt p).toList := by
+    LeanPcs.Zk.evalWords (tTab (n := 20 + 1 + 5) data masks) (tPt p).toList =
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 1 + 5) data (Vector.replicate _ 0)) (tPt p).toList := by
   rw [eval_tTab_point, eval_tTab_point]
 
 /-- The rows of level `0` of `T` are in `T`'s domain, where (C2) holds. -/
@@ -185,15 +185,15 @@ theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 
   exact cTwo_ofBits_ne_zero π (by simpa [inRange] using (List.mem_filter.1 hπ).2)
 
 /-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
-theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0Coins)
+theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins)
     (hgood : ZkLayout.good (20 + 6) 1 p z coins) (data : Vector K tDataLen)
     (hdata : ZkLayout.value data p = 0) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      Masked.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins (ZkLayout.table data masks) := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins (ZkLayout.table data masks) := by
   obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z coins.queries := by
     have := hbad 21 rfl
-    rwa [show (Masked.Level0Coins.toZk coins).alphas = coins.alphas from rfl, tShuffleN_eq] at this
+    rwa [tShuffleN_eq] at this
   have hN := tconds_of_not_bad (d := 20) (by norm_num) eKap_limb fstar_limb p hw coins.alphas z hα
     hz hαK hzK coins.queries (2 ^ (20 + 1 + 1 + 1)) hQ hbad' (c2_inRange _) hkz
   obtain ⟨S, A, hS, hA, hview⟩ := exists_cells_cancelling (R := 1) (by norm_num) coins.queries hN
@@ -206,24 +206,23 @@ theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0Coin
   rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_⟩
   rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
-  exact invisible_of_zk (LeanPcs.Zk.invisible_of_viewVanishes hα hv)
+  exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
 
 /-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
-theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0Coins) (leaf : Nat)
+theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
     (hgood : ZkLayout.good (20 + 6) 1 p z { coins with queries := leaf :: coins.queries })
     (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
     (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
     (block : List K) (hblock : block.length = 17) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      Masked.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins
         (ZkLayout.table (Vector.replicate _ 0) masks) ∧
       ZkLayout.rowBlock (LeanVM.Prover.stackWordFast (20 + 6 + 2) 1
         (ZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
   obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z (leaf :: coins.queries) := by
     have := hbad 21 rfl
-    rwa [show (Masked.Level0Coins.toZk { coins with queries := leaf :: coins.queries }).alphas =
-      coins.alphas from rfl, tShuffleN_eq] at this
+    rwa [tShuffleN_eq] at this
   have hin : inRange (2 ^ (20 + 1 + 1 + 1)) (leaf :: coins.queries) = leaf :: coins.queries := by
     refine List.filter_eq_self.2 fun q hq' ↦ ?_
     rcases List.mem_cons.1 hq' with rfl | hq'
@@ -242,7 +241,7 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : Masked.Level0C
   rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_, ?_⟩
   · rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
-    exact invisible_of_zk (LeanPcs.Zk.invisible_of_viewVanishes hα hv)
+    exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
   have hb : List.ofFn (fun i : Fin 17 ↦ block.getD i 0) = block :=
     List.ext_getElem (by simp [hblock]) fun i _ h2 ↦ by
       rw [List.getElem_ofFn, List.getD_eq_getElem _ _ h2]
@@ -302,7 +301,7 @@ theorem weight_lane1 (w : Fin (20 + 1 + 7) → E) (hw : ∀ k, w k ∉ Set.range
 theorem t_existsOodMask (z : List E) (hlen : z.length = 20 + 6 + 2)
     (hall : (z.all fun x ↦ !inK x) = true) (data : Vector K tDataLen) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      Masked.evalWords (tTab (n := 20 + 6) data masks) z = 0 := by
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data masks) z = 0 := by
   set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
   have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦ by
     refine notMem_range_of_inK_eq_false ?_
@@ -467,7 +466,7 @@ theorem tD_lowData (H : (Fin hRunBits → Bool) → K) (v : Fin 5 → Bool) (x''
 positions of the slot `0` of group `0`. -/
 theorem t_existsData (p : Vector E (20 + 6)) (hp : wHides p = true) (value : E) :
     ∃ data : Vector K tDataLen,
-      Masked.evalWords (tTab (n := 20 + 6) data (Vector.replicate _ 0)) (tPt p).toList = value := by
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 6) data (Vector.replicate _ 0)) (tPt p).toList = value := by
   have hp1 : ∀ k : Fin (20 + 6), qOf p k ≠ 1 := fun k ↦
     ne_one_of_wHides hp (by
       show p.toList.getD k 0 ∈ p.toList
@@ -570,8 +569,8 @@ theorem t_firstMessage (p : Vector E (20 + 6)) (z : List E) (hlen : z.length = 2
     (hood : ∀ x ∈ z, inK x = false) (hkz : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0) (ε : E)
     (hε : ε ≠ 0) (c : E) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      Masked.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = 0 ∧
-      (LeanVM.Prover.prodRound (Masked.level0Fold ε (tPt p).toList z
+      LeanPcs.Zk.evalWords (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) z = 0 ∧
+      (LeanVM.Prover.prodRound (LeanPcs.Zk.level0Fold ε (tPt p).toList z
         (tTab (n := 20 + 6) (Vector.replicate _ 0) masks) [])).headD 0 = c := by
   set zf : Fin (20 + 1 + 7) → E := fun k ↦ z.getD k 0
   have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := fun k ↦

@@ -7,7 +7,8 @@ public import PcsUse.Zk.Step.RunIdeal
 # The history turns bad rarely
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/EverBad.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 `everBad_le : EverBadLe`: in the run of the honest table's strategy in the environment, after the
 choice of an environment of at most `Q` calls, the history turns bad with probability at most
@@ -50,6 +51,7 @@ theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
   rfl
 
 omit [ZkLayoutM2] [ZkLayoutRare] in
+omit [ZkLayoutFacts] in
 /-- An event of the run that implies another on the histories the strategy follows is at most
 as likely, after any draw of the environment's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)

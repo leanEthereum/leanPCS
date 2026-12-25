@@ -17,6 +17,7 @@ namespace Membership.Zk.T
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
+open LeanPcs.Zk (evalWords)
 open OracleComp OracleSpec
 open scoped ENNReal
 
@@ -57,7 +58,7 @@ noncomputable def tZkLayout : ZkLayout where
   value {n} data p := evalWords (tTab (n := n) data (Vector.replicate _ 0)) (tPt p).toList
   rowBlock := tBlock
   oodOk z := eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
-  good n logInvRate p z c := LeanPcs.Zk.good n logInvRate (tShuffleN p) z c.toZk ∧
+  good n logInvRate p z c := LeanPcs.Zk.good n logInvRate (tShuffleN p) z c ∧
     wHides p = true ∧ eKap (z.getD 20 0) (z.getD 21 0) ≠ 0
   goodError := 69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192
   leafError := 2 ^ 36 / 2 ^ 192

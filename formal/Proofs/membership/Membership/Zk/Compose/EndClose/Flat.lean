@@ -30,6 +30,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (History LSpec LazyCommitted lazyImpl plainBase runRom runS_bind)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -106,11 +107,11 @@ structure Mid where
 noncomputable def midWith (wc : WCommit) (statement : Statement) (index : Option (Prover.Committed indexShapeD)) :
     OracleComp LSpec Mid := do
   let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  let wC := (← wc wMasks).getD (LazyCommitted.none wDataVars)
+  let wC := (← wc wMasks).getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let ac ← embedE (alphaE statement (indexComOf index) wC.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
   let tC := (← lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
-    (LazyCommitted.none tDataVars)
+    (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let sc ← embedE ((ac.2.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
     (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith envOps.perm)
   return ⟨wC, ac.1, tC, sc.1⟩

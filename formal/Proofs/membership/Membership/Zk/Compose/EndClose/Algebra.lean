@@ -30,6 +30,7 @@ namespace Membership.Zk.Compose
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (evalWords)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 

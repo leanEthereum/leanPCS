@@ -24,6 +24,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized attemptBound attemptBound_le attemptErrorTight callCost chain exists_ext length_of_mem_support_draws natCast_div_two_pow oodCoord prEvent_oodCoord_inK runS runS_bind runS_pure sized_init sized_of_mem_support_runS)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -139,9 +140,9 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>=
         fun tMasks ↦ lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).1,
-            (rootHalves (digestBytes (made.getD (LazyCommitted.none tDataVars)).commitment.root)).2,
-            (made.getD (LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
+          [(rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
+            (rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
+            (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
         fun sc ↦ K' made sc) σ c}[Ev z] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + δ := by
   rw [runS_bind]
@@ -286,7 +287,7 @@ theorem commitBoundF_s_le {Q : Nat} (hQ : Q < 2 ^ 123) :
   rw [hh, hn]
   have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
     have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls Calls.blocks
+      unfold labelCalls LeanPcs.Zk.Calls.blocks
       norm_num
     exact_mod_cast this
   have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 81 := by

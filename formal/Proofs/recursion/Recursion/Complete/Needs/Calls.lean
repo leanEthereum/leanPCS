@@ -20,7 +20,6 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
 open Pi2.Sound (quotientShape)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-
 /-- A commitment's calls: at most `2^30`. -/
 abbrev commitMax : ℕ := 2 ^ 30
 

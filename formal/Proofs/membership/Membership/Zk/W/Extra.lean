@@ -116,7 +116,7 @@ theorem exists_masks_firstCoeff_W (he : runBits ≤ e) (p : Vector E (e + 5)) (z
     (hz : z.length = e + 7) (hzK : ∀ x ∈ z, inK x = false) (ε : E) (hε : ε ≠ 0) (c : E) :
     ∃ ρ : Vector K (2 ^ (e + 5 + 2)),
       multilinearEval ((table (Vector.replicate _ 0) (pruneW ρ)).toList.map ofK) z = 0 ∧
-        (prodRound (Masked.level0Fold ε (point p).toList z
+        (prodRound (LeanPcs.Zk.level0Fold ε (point p).toList z
           (table (Vector.replicate _ 0) (pruneW ρ)) [])).headD 0 = c := by
   set zf : Fin (e + 7) → E := fun k ↦ z.getD k 0 with hzf
   have hout : ∀ k, zf k ∉ Set.range (algebraMap K E) := out_of_K hz hzK

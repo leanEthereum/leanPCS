@@ -1,12 +1,19 @@
 module
 
-public import PcsUse.Zk.Step.IdealOpening
+public import PcsUse.Zk.Step.BadSplit
+public import LeanVM.Pcs.Zk.Alg.BadCount
+public import LeanVM.Protocol.FieldOracle
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import Common.FieldLaws
+public import LeanVM.Pcs.Zk.Step.IdealOpening
+public import LeanVM.Pcs.Zk.Stop.IdealEvent
 
 /-!
 # The events of the ideal opening
 
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Stop/IdealEvent.lean` (vendored in
-`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
+`formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`. The declarations that the
+layout does not change are the vendored ones (`LeanVM.Pcs.Zk`), which this module imports.
 
 What the bound of the run against the ideal opening is made of, for the opening that stops at the
 first fold challenge of level `0` in `K`. A history that stops has the challenges of the opening up
@@ -40,25 +47,12 @@ open scoped ENNReal
 
 /-! ## The set -/
 
-/-- **The challenges `c` of a history that stops, whose fresh challenges are `coins`**: `coins`
-itself if none of its fold challenges is in `K`; otherwise the batching challenge and the fold
-challenges of `coins` up to the first in `K`, any after it, and no position. -/
-def StopView (coins c : Level0Coins) : Prop :=
-  match coins.alphas.findIdx? (fun x ↦ inK x) with
-  | none => c = coins
-  | some j => c.epsilon = coins.epsilon ∧ c.alphas.take (j + 1) = coins.alphas.take (j + 1) ∧
-      c.queries = []
-
 /-- Every challenges have a view. -/
 theorem StopView.exists (coins : Level0Coins) : ∃ c, StopView coins c := by
   unfold StopView
   split
   · exact ⟨coins, rfl⟩
   · exact ⟨{ coins with queries := [] }, rfl, rfl, rfl⟩
-
-/-- The positions of `Q` that are leaves of a tree of a height, other than `leaf`. -/
-def otherRows (height leaf : Nat) (Q : List Nat) : List Nat :=
-  Q.filter fun q ↦ decide (q < 2 ^ height ∧ q ≠ leaf)
 
 /-! ## The bounds of the layout -/
 

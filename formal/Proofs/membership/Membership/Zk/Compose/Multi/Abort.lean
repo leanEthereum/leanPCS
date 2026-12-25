@@ -22,6 +22,7 @@ cut as a first phase (`proverRun`), which `abort_le` bounds by the one-proof cha
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (LSpec ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ plainBase runRom runS runS_bind runS_pure toModel zCost)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
