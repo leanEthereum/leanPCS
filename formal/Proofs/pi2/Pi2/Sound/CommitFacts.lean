@@ -30,7 +30,7 @@ namespace Pi2.Sound
 
 open Spec LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.Compile (Word)
-open PcsUse (Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
+open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
 open Security.Frame (recorded)
 open LeanPcs (pcsKit)
 

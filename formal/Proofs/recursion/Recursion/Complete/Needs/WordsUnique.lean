@@ -99,7 +99,7 @@ theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ 
 /-- **A tree's leaves are the ones under its root.** -/
 theorem rootOf_inj {h : ℕ} {word₁ word₂ : Word} {r : Digest320} (h₁ : Pi2.Sound.rootOf A h word₁ = some r)
     (h₂ : Pi2.Sound.rootOf A h word₂ = some r) {x : ℕ} (hx : x < 2 ^ h) :
-    Pi2.Sound.leafBytes word₁ x = Pi2.Sound.leafBytes word₂ x := by
+    PcsUse.leafBytes word₁ x = PcsUse.leafBytes word₂ x := by
   simp only [Pi2.Sound.rootOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h₁ h₂
   obtain ⟨ls₁, hls₁, lv₁, hlv₁, e₁⟩ := h₁
   obtain ⟨ls₂, hls₂, lv₂, hlv₂, e₂⟩ := h₂

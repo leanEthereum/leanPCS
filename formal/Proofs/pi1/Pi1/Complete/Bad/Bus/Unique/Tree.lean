@@ -21,6 +21,7 @@ attribute [local irreducible] LeanPcs.pcsKit
 
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open PcsUse (leafBytes)
 
 /-- **A logged computation**: from every log, its value `v` and its calls `ℓ` prepended. -/
 def LogForm {α : Type} (c : StateM (List KeccakState) α) (v : α) (ℓ : List KeccakState) : Prop :=
@@ -129,21 +130,18 @@ theorem levelsM_top (g : KeccakState → KeccakState) :
 def leavesOf (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) : Array Digest320 :=
   Id.run ((Array.range (2 ^ height)).mapM fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x))
 
-/-- The bytes of leaf `x`. -/
-def leafMsg (word : LeanVM.Protocol.Compile.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
-
 /-- **The calls of a word's tree**, the last first: the levels', then the leaves'. -/
 def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) : List KeccakState :=
   levelLog g height (leavesOf g height word) ++
-    (Array.range (2 ^ height)).toList.reverse.flatMap fun x ↦ (shakeCalls g (leafMsg word x)).reverse
+    (Array.range (2 ^ height)).toList.reverse.flatMap fun x ↦ (shakeCalls g (leafBytes word x)).reverse
 
 /-- Logged `buildTreeM` returns the pure tree and logs the calls `treeLog`. -/
 theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
     LogForm (LeanPcs.Prover.buildTreeM (logPerm g) height word)
       (Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word)) (treeLog g height word) := by
   have hl := logForm_arrayMapM (fun x ↦ LeanPcs.hashLeafWith (logPerm g) (word x))
-    (fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x)) (fun x ↦ (shakeCalls g (leafMsg word x)).reverse)
-    (fun x ↦ shake_logForm g (leafMsg word x)) (Array.range (2 ^ height))
+    (fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x)) (fun x ↦ (shakeCalls g (leafBytes word x)).reverse)
+    (fun x ↦ shake_logForm g (leafBytes word x)) (Array.range (2 ^ height))
   have h := hl.bind (f := fun leaves ↦ do
       let levels ← LeanPcs.Prover.levelsM (logPerm g) height leaves
       Pure.pure (⟨height, word, levels.toArray⟩ : LeanPcs.Prover.Tree))

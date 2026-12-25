@@ -185,6 +185,9 @@ theorem Pr_run_exists_lt_le (game : Rpm.Comp α) (k : ℕ) (p : ℕ → α → P
 
 end Pr
 
+/-- A leanPCS leaf's bytes: its words, little-endian (`LeanPcs.hashLeafWith` hashes them). -/
+def leafBytes (word : Compile.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
+
 /-! ## The calls of leanPCS's verifier -/
 
 /-- A call of `π` costs one. -/
