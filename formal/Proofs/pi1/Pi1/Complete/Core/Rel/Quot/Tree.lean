@@ -1,6 +1,7 @@
 -- New here: the tree quotient is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Prefix
 import Base.Heap.Tree
 
@@ -81,7 +82,7 @@ theorem treeNum_eval (P : E[X]) {j : ℕ} (hj : j < 2 ^ basisSize) :
     (treeNum P).eval (ofK (point j)) = (P.eval (ofK (point (j >>> 1))) +
       P.eval (ofK (point j)) * P.eval (ofK (point (j ^^^ 1)))) * ofK (point (j >>> 1)) := by
   have h1 : (digitPoly 1 : E[X]).eval (ofK (point j)) = ofK (point (j >>> 1)) := by
-    rw [digitPoly_eval_ofK, iterate_pointK hj (by unfold basisSize; omega)]
+    rw [digitPoly_eval_ofK, iterate_pointK hj (by pi1_omega)]
   unfold treeNum
   rw [eval_mul, eval_add, eval_mul, eval_comp, eval_comp, h1, eval_add, eval_X, eval_one, ofK_point_xor_one]
 

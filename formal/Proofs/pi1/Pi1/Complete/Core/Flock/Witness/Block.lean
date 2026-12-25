@@ -1,6 +1,7 @@
 -- New here: the block witness `z` (`Spec.Pi1.FlockBlock.blockWords`) read word by word.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Witness.AB
 public import Pi1.Complete.Core.Trace.Copies.Block
 
@@ -74,22 +75,22 @@ theorem roundStep_t (j l : ℕ) (hj : j < rounds) (hl : l < lanes) (zs : Array U
   · intro z i hi; exact write2_ne _ _ _ _ z i _ hi
   · intro z hz
     unfold write2
-    rw [set!_other _ _ (by rw [stateWord_nat]; split_ifs <;> (unfold tWord; unfold lanes at hl; omega)),
+    rw [set!_other _ _ (by rw [stateWord_nat]; split_ifs <;> (pi1_omega)),
       set!_self _ _ (by omega)]
   · intro i hi hW
     have := List.mem_range.mp hi
     rcases hW with e | e
-    · unfold tWord at e; unfold lanes at hl this; omega
-    · rw [stateWord_nat] at e; split_ifs at e <;> (unfold tWord at e; unfold lanes at hl this; omega)
+    · pi1_omega
+    · rw [stateWord_nat] at e; split_ifs at e <;> (pi1_omega)
 
 /-- Round `i` writes its output at its lin-id words, before the last round. -/
 theorem roundStep_out (i l : ℕ) (hi : i + 1 < rounds) (hl : l < lanes) (zs : Array UInt64 × Array UInt64)
     (hz : zs.1.size = 2048) : (roundStep zs i).1[tWord i l + 32]? = some (round zs.2 i).2.2[l]! := by
-  have hlt : tWord i l + 32 < 2048 := by unfold tWord; unfold rounds lanes at *; omega
+  have hlt : tWord i l + 32 < 2048 := by pi1_omega
   have e : ∀ k, stateWord (i : Int) k = tWord i k + 32 := by
     intro k; rw [stateWord_nat]; split_ifs with h23
-    · unfold rounds at hi; omega
-    · unfold tWord; omega
+    · pi1_omega
+    · pi1_omega
   rw [roundStep_eq]
   dsimp only
   rw [← e l]
@@ -104,8 +105,8 @@ theorem roundStep_out (i l : ℕ) (hi : i + 1 < rounds) (hl : l < lanes) (zs : A
     have := List.mem_range.mp hk
     rw [e, e] at hW
     rcases hW with h | h
-    · unfold tWord at h; unfold lanes at hl this; omega
-    · unfold tWord at h; omega
+    · pi1_omega
+    · pi1_omega
 
 theorem preWords_size' (input : Array UInt64) : (preWords input).size = 2048 := preWords_size input
 
@@ -124,7 +125,7 @@ theorem blockWords_zero (input : Array UInt64) {w : ℕ} (hw : w < 2048)
   rw [fold_other _ (fun l w ↦ portWord l roleV = w) w (fun z i hi ↦ write1_ne _ _ z i w hi) _ _ (fun l hl hW ↦ by
       have := List.mem_range.mp hl
       subst hW
-      exact h1 ⟨by unfold portWord roleV lanes at *; omega, Or.inr (by unfold portWord roleV lanes at *; omega)⟩)]
+      exact h1 ⟨by pi1_omega, Or.inr (by pi1_omega)⟩)]
   rw [roundSteps_keep w _ _ (fun j hj l hl ↦ by
     have hj := List.mem_range.mp hj
     constructor
@@ -132,21 +133,21 @@ theorem blockWords_zero (input : Array UInt64) {w : ℕ} (hw : w < 2048)
     · intro e
       rw [stateWord_nat] at e
       split_ifs at e with h23
-      · subst e; exact h1 ⟨by unfold lanes at hl; omega, Or.inr (by unfold lanes at hl ⊢; omega)⟩
-      · exact h2 ⟨j, hj, l, hl, Or.inr ⟨by unfold rounds at hj ⊢; omega, by unfold tWord; omega⟩⟩)]
+      · subst e; exact h1 ⟨by pi1_omega, Or.inr (by pi1_omega)⟩
+      · exact h2 ⟨j, hj, l, hl, Or.inr ⟨by pi1_omega, by pi1_omega⟩⟩)]
   unfold preWords
   simp only
   rw [fold_other _ (fun l w ↦ portWord l roleC = w) w (fun z i hi ↦ write1_ne _ _ z i w hi) _ _ (fun l hl hW ↦ by
       have := List.mem_range.mp hl
       subst hW
-      exact h1 ⟨by unfold portWord roleC lanes at *; omega, Or.inr (by unfold portWord roleC lanes at *; omega)⟩)]
+      exact h1 ⟨by pi1_omega, Or.inr (by pi1_omega)⟩)]
   have hX : portWord xQuad roleV ≠ w := fun e ↦ h1 ⟨by subst e; decide, Or.inl (by subst e; decide)⟩
   have hX' : portWord xQuad roleX ≠ w := fun e ↦ h1 ⟨by subst e; decide, Or.inl (by subst e; decide)⟩
   rw [set!_other _ _ hX, set!_other _ _ hX']
   rw [fold_other _ (fun q w ↦ portWord q roleY = w) w (fun z i hi ↦ write1_ne _ _ z i w hi) _ _ (fun q hq hW ↦ by
       have := List.mem_range.mp hq
       subst hW
-      exact h1 ⟨by unfold portWord roleY quads at *; omega, Or.inl (by unfold ConstRow portWord roleY; omega)⟩)]
+      exact h1 ⟨by pi1_omega, Or.inl (by unfold ConstRow; pi1_omega)⟩)]
   simp [hw, words_eq']
 
 /-- The rounds `0 … j + k` split at round `j`. -/
@@ -161,7 +162,7 @@ theorem roundSteps_at (input : Array UInt64) {j : ℕ} (hj : j < rounds) :
       (((List.range (rounds - (j + 1))).map (j + 1 + ·)).foldl roundStep
         (roundStep ((List.range j).foldl roundStep (preWords input, input)) j)).1 := by
   rw [show List.range rounds = List.range (j + 1 + (rounds - (j + 1))) by
-    congr 1; unfold rounds at hj ⊢; omega, range_split, List.foldl_append, List.foldl_cons]
+    congr 1; pi1_omega, range_split, List.foldl_append, List.foldl_cons]
 
 /-- The state after `j` round steps is `stateAt input j`. -/
 theorem roundSteps_state (input : Array UInt64) (j : ℕ) :
@@ -175,30 +176,30 @@ theorem blockWords_t (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (hl : 
   rw [blockWords_eq_bw]
   unfold bw
   rw [fold_other _ (fun l w ↦ portWord l roleV = w) _ (fun z i hi ↦ write1_ne _ _ z i _ hi) _ _ (fun i hi hW ↦ by
-      have := List.mem_range.mp hi; unfold portWord roleV tWord lanes at *; omega)]
+      have := List.mem_range.mp hi; pi1_omega)]
   rw [roundSteps_at input hj, roundSteps_keep _ _ _ (fun k hk l' hl' ↦ by
     obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hk
     have hm := List.mem_range.mp hm
     constructor
-    · unfold tWord; unfold lanes at hl hl'; omega
-    · rw [stateWord_nat]; split_ifs <;> (unfold tWord; unfold lanes at hl hl'; omega))]
+    · pi1_omega
+    · rw [stateWord_nat]; split_ifs <;> (pi1_omega))]
   rw [roundStep_t j l hj hl _ (roundSteps_size' _ input), roundSteps_state input j]
 
 /-- **Round `i`'s output** at its lin-id word `tWord i l + 32`, before the last round. -/
 theorem blockWords_copy (input : Array UInt64) {i l : ℕ} (hi : i + 1 < rounds) (hl : l < lanes) :
     (blockWords input)[tWord i l + 32]? = some (round (stateAt input i) i).2.2[l]! := by
   have hj : i < rounds := by omega
-  have hlt : tWord i l + 32 < 2048 := by unfold tWord; unfold rounds lanes at *; omega
+  have hlt : tWord i l + 32 < 2048 := by pi1_omega
   rw [blockWords_eq_bw]
   unfold bw
   rw [fold_other _ (fun l w ↦ portWord l roleV = w) _ (fun z k hk ↦ write1_ne _ _ z k _ hk) _ _ (fun k hk hW ↦ by
-      have := List.mem_range.mp hk; unfold portWord roleV tWord lanes at *; omega)]
+      have := List.mem_range.mp hk; pi1_omega)]
   rw [roundSteps_at input hj, roundSteps_keep _ _ _ (fun k hk l' hl' ↦ by
     obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hk
     have hm := List.mem_range.mp hm
     constructor
-    · unfold tWord; unfold lanes at hl hl'; omega
-    · rw [stateWord_nat]; split_ifs <;> (unfold tWord; unfold lanes at hl hl'; omega))]
+    · pi1_omega
+    · rw [stateWord_nat]; split_ifs <;> (pi1_omega))]
   rw [roundStep_out i l hi hl _ (roundSteps_size' _ input), roundSteps_state input i]
 
 /-- **The state before round `j`** at `stateWord (j − 1) l`. -/
@@ -212,8 +213,8 @@ theorem blockWords_state (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (h
     have : (((i + 1 : ℕ) : Int) - 1) = ((i : ℕ) : Int) := by omega
     rw [this, stateWord_nat]
     split_ifs with h23
-    · unfold rounds at hj; omega
-    · unfold tWord; omega
+    · pi1_omega
+    · pi1_omega
   rw [hw, blockWords_copy input hj hl, stateAt_succ]
   rfl
 

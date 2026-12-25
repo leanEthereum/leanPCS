@@ -12,8 +12,11 @@ Small facts on `Spec.Pi1`'s definitions that π1's soundness and completeness pr
 that both reach them without importing each other:
 
 * the ceiling logarithm `Spec.Pi1.log2Ceil` (`le_pow_log2Ceil`, `log2Ceil_le`, `log2Ceil_pow`);
-* what a shape's heap and constraint count depend on (`heap_congr`, `constraintCount_congr`), its heights below its
-  constraint variables (`height_le_constraintVars`);
+* a valid shape (`validate_iff`: six tables, a memory of at least two cells, every height at most `31`, `SHA3`'s at
+  least `7`);
+* what a shape's heap, constraint variables and constraint count depend on (`heap_congr`, `constraintVars_congr`,
+  `constraintCount_congr`), its heights and memory below its constraint variables (`height_le_constraintVars`,
+  `logMemory_le_constraintVars`);
 * sizes: the coordinate functionals (`size_coordinateFunctionals`), a column placed into a stack's words
   (`size_placeLimb`, `size_placeE`);
 * `StackLayout.new`'s step (`layoutStep`);
@@ -57,6 +60,12 @@ theorem heap_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logB
   unfold Shape.heap
   rw [h1, h2, h3]
 
+/-- `constraintVars` depends only on the memory size and the heights. -/
+theorem constraintVars_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
+    s.constraintVars = s'.constraintVars := by
+  unfold Shape.constraintVars
+  rw [h1, h3]
+
 /-- `constraintCount` depends only on the memory size and the heights. -/
 theorem constraintCount_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h3 : s.heights = s'.heights) :
     constraintCount s = constraintCount s' := by
@@ -70,6 +79,21 @@ theorem height_le_constraintVars (shape : Shape) (op : ℕ) : shape.heights.getD
   cases h : shape.heights[op]? with
   | none => exact Nat.zero_le _
   | some v => exact (List.foldl_max_ge _ _).2 v (List.mem_of_getElem? h)
+
+/-- The memory's variables are at most the shape's constraint variables `r_W`. -/
+theorem logMemory_le_constraintVars (shape : Shape) : shape.logMemory ≤ shape.constraintVars :=
+  (List.foldl_max_ge _ _).1
+
+/-- **A valid shape** (`Shape::validate`): six tables, a memory of at least two cells, every height at most `31`,
+`SHA3`'s at least `7`. -/
+theorem validate_iff {s : Shape} :
+    s.validate = true ↔ s.tableRows.length = Spec.KeccakVm.nTables ∧ 1 ≤ s.logMemory ∧ (∀ h ∈ s.heights, h ≤ 31) ∧
+      7 ≤ s.heights.getD Spec.KeccakVm.opSha3 0 := by
+  simp only [Shape.validate, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, and_assoc]
+
+/-- A valid shape has one height a table. -/
+theorem length_heights_of_validate {s : Shape} (hv : s.validate = true) : s.heights.length = Spec.KeccakVm.nTables :=
+  by rw [Shape.heights, List.length_map, (validate_iff.mp hv).1]
 
 /-- A deployed shape is `Data.reference` or `Data.bench8`. -/
 theorem shape_cases {S : Shape} (hS : S ∈ Security.Pi1.shapes) : S = Data.reference ∨ S = Data.bench8 := by

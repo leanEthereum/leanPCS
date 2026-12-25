@@ -1,6 +1,7 @@
 -- New here: `Q_W`'s part of the `SHA3` table, with its lane copies, is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Part
 public import Pi1.Complete.Core.Rel.Quot.Coord
 public import Pi1.Complete.Core.Rel.Quot.Cube
@@ -109,7 +110,7 @@ theorem cube_piece {part : ConstraintPart} {z : Array K} (hok : coordOK part.r =
     {first p : ℕ} (hp : p ≤ part.r) (hdiv : 2 ^ p ∣ first) {i : ℕ} (hi : i < 2 ^ p) :
     (shiftedCube (rowsTableOf part z) (coordinatesK (pointK first) (Spec.Pi1.coordinateFunctionals part.r)) p).getD
         i 0 = (cubePoly part.r (rowsTableOf part z)).eval (ofK (point (first + i))) := by
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   rw [shiftedCube_getD (rowsTableOf_size part z) hp _ hi, cubePoly_eval]
   apply mleE_congr
   intro l hl
@@ -120,7 +121,7 @@ theorem cube_piece {part : ConstraintPart} {z : Array K} (hok : coordOK part.r =
 theorem cube_domain {part : ConstraintPart} {z : Array K} (hok : coordOK part.r = true) (hr : part.r ≤ 32)
     {i : ℕ} (hi : i < 2 ^ part.r) :
     (cubePoly part.r (rowsTableOf part z)).eval (ofK (point i)) = (rowsTableOf part z).getD i 0 := by
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   rw [cubePoly_eval, mleE_congr (pt' := fun l ↦ if i.testBit l then 1 else 0) _ _ (fun l hl ↦ by
     rw [coords_point hok hr36 hi hl]; split_ifs <;> simp []), mleE_bits _ _ hi]
 
@@ -146,7 +147,7 @@ theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {
       (partPiece part columns inverse z first p).getD i 0 =
         (sha3Num part columns inverse z).eval (ofK (point (first + i))) * wInv part.r (first + i) := by
   refine ⟨Array.size_ofFn, fun i hi ↦ ?_⟩
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   have hv : ∀ c, (columns.getD c #[]).size = 2 ^ part.r →
       ofK ((valuesOnK part.r (columns.getD c #[]) first p).getD i 0) =
         (colP part.r columns c).eval (ofK (point (first + i))) := by
@@ -244,7 +245,7 @@ theorem constraintPartSha3_exact (part : ConstraintPart) (cols : Array (Array K)
         Array.ofFn (n := T (prefixSizes part.count (part.r - 2))) (fun a ↦ q a.val) ∧
       (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).holds = true ∧
       (constraintPartQuotient part (cols.map (novelK part.r)) (novelK part.r invVals) z).fits = true := by
-  have hr36 : part.r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : part.r ≤ basisSize := by pi1_omega
   obtain ⟨hdeg0, hvan0, hgetD⟩ := partNum_facts part cols invVals hr hidx hdegC hdegJ hjumpRow hinvRow
   have hgetDc : ∀ x ∈ part.copies, (cols.map (novelK part.r)).getD x.2.1 #[] = novelK part.r (cols.getD x.2.1 #[]) := by
     intro x hx

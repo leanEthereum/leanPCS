@@ -73,11 +73,10 @@ theorem vals_getElem?_of_node {r : Recorder} (hg : Good r) {i : Nat} {n : Node} 
   rw [hl, getElem?_evalList_append env _ _ _ i (by simp; omega), evalList_concat]
   unfold evalStep
   rw [Array.getElem?_push]
-  split
+  split_ifs with hne
   · unfold nodeVal
     rw [evalWith_values env (graphOf r) n hargs]
-  · rename_i hne
-    exact absurd (by rw [size_evalList]; simp; omega) hne
+  · exact absurd (by rw [size_evalList]; simp; omega) hne
 
 /-- The value at node `i` is that node's `nodeVal`. -/
 theorem valueAt_of_node {r : Recorder} (hg : Good r) {i : Nat} {n : Node} (hn : r.nodes[i]? = some n) :
@@ -151,9 +150,8 @@ theorem node_spec {r : Recorder} {n : Node} (hg : Good r) (hn : NodeOk r n) :
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
       · intro n' j hj
         simp only [r', Std.HashMap.get?_eq_getElem?, Std.HashMap.getElem?_insert] at hj
-        split at hj
-        · rename_i heq
-          cases hj
+        split_ifs at hj with heq
+        · cases hj
           rw [beq_iff_eq] at heq
           subst heq
           exact hlast
@@ -275,13 +273,13 @@ theorem valE_of_constOf {r : Recorder} (hg : Good r) {i : Nat} {x : E} (h : cons
     valE env r i = x := by
   unfold constOf at h
   split at h
-  · rename_i c0 c1 c2 hn
+  next c0 c1 c2 hn =>
     cases h
     unfold valE
     rw [valueAt_of_node hg hn]
     simp only [nodeVal, Node.evalWith]
     rfl
-  · cases h
+  next => cases h
 
 theorem nodeVal_add (r : Recorder) (a b : Nat) :
     (nodeVal env r (.add a b)).toE = valE env r a + valE env r b := by
@@ -322,23 +320,21 @@ theorem add_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size
   rw [runR_bind, runR_value]
   dsimp only
   rcases hca : constOf r a with _ | x <;> rcases hcb : constOf r b with _ | y <;> dsimp only
-  · split
-    · exact hsame (beq_iff_eq.mp (by assumption))
+  · split_ifs with hab
+    · exact hsame (beq_iff_eq.mp hab)
     · exact hnode
   · have hy := valE_of_constOf (env := env) hg hcb
-    split
-    · rename_i h0; rw [beq_iff_eq] at h0
+    split_ifs with h0 hab
+    · rw [beq_iff_eq] at h0
       exact makes_pure hg ha (by rw [hy, h0, add_zero])
-    · split
-      · exact hsame (beq_iff_eq.mp (by assumption))
-      · exact hnode
+    · exact hsame (beq_iff_eq.mp hab)
+    · exact hnode
   · have hx := valE_of_constOf (env := env) hg hca
-    split
-    · rename_i h0; rw [beq_iff_eq] at h0
+    split_ifs with h0 hab
+    · rw [beq_iff_eq] at h0
       exact makes_pure hg hb (by rw [hx, h0, zero_add])
-    · split
-      · exact hsame (beq_iff_eq.mp (by assumption))
-      · exact hnode
+    · exact hsame (beq_iff_eq.mp hab)
+    · exact hnode
   · exact makes_const hg (by rw [valE_of_constOf hg hca, valE_of_constOf hg hcb])
 
 /-- **`Sym * Sym`** makes the product. -/
@@ -354,21 +350,19 @@ theorem mul_spec {r : Recorder} (hg : Good r) {a b : Nat} (ha : a < r.nodes.size
   rcases hca : constOf r a with _ | x <;> rcases hcb : constOf r b with _ | y <;> dsimp only
   · exact hnode
   · have hy := valE_of_constOf (env := env) hg hcb
-    split
-    · rename_i h0; rw [beq_iff_eq] at h0
+    split_ifs with h0 h1
+    · rw [beq_iff_eq] at h0
       exact makes_const hg (by rw [hy, h0, mul_zero])
-    · split
-      · rename_i _ h1; rw [beq_iff_eq] at h1
-        exact makes_pure hg ha (by rw [hy, h1, mul_one])
-      · exact hnode
+    · rw [beq_iff_eq] at h1
+      exact makes_pure hg ha (by rw [hy, h1, mul_one])
+    · exact hnode
   · have hx := valE_of_constOf (env := env) hg hca
-    split
-    · rename_i h0; rw [beq_iff_eq] at h0
+    split_ifs with h0 h1
+    · rw [beq_iff_eq] at h0
       exact makes_const hg (by rw [hx, h0, zero_mul])
-    · split
-      · rename_i _ h1; rw [beq_iff_eq] at h1
-        exact makes_pure hg hb (by rw [hx, h1, one_mul])
-      · exact hnode
+    · rw [beq_iff_eq] at h1
+      exact makes_pure hg hb (by rw [hx, h1, one_mul])
+    · exact hnode
   · exact makes_const hg (by rw [valE_of_constOf hg hca, valE_of_constOf hg hcb])
 
 /-! ## The recorder's arithmetic simulates the verifier's -/

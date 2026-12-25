@@ -1,6 +1,7 @@
 -- New here: the bytecode's leaf quotient is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Memory
 import Base.Facts
 
@@ -139,7 +140,7 @@ theorem bytecodeLeafQuotient_exact {lb : ℕ} (hlb : 2 ≤ lb) (hlb30 : lb ≤ 3
       (bytecodeLeafQuotient lb slots final (coefficientsE lb 0 (heap.extract pos (pos + 2 ^ lb))) w β
           (2 ^ lb - 1)).fits = true := by
   have h30 : 2 ^ lb ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hlb30
-  have hlb36 : lb ≤ basisSize := by unfold basisSize; omega
+  have hlb36 : lb ≤ basisSize := by pi1_omega
   rw [bytecodeLeafQuotient_eq]
   exact prefixQuotient_exact (r := lb) (d := lb) (by omega) le_rfl
     (by have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
@@ -209,7 +210,7 @@ theorem bytecodeLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Pro
   have hpos : b.position + 2 ^ trace.shape.logBytecode ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   intro lb slots final
-  have hlb36 : lb ≤ basisSize := by unfold basisSize; omega
+  have hlb36 : lb ≤ basisSize := by pi1_omega
   exact bytecodeLeafQuotient_exact hlb hlb30 (fun s hs ↦ by
       show ((honestSlots lb program).getD s #[]).size = _
       rw [honestSlots_getD lb program hs, novelK_size]) (novelK_size _ _) hpos weights beta

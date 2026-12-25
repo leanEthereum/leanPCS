@@ -1,6 +1,7 @@
 -- New here: a table's leaf quotient is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Bytecode
 import Base.Facts
 
@@ -631,7 +632,7 @@ theorem tableLeafQuotient_exact {trace : Trace} {t : ℕ} (hr : 2 ≤ trace.shap
         true := by
   intro r count
   have h30 : 2 ^ r ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hr30
-  have hr36 : r ≤ basisSize := by unfold basisSize; omega
+  have hr36 : r ≤ basisSize := by pi1_omega
   have hdeg := tableNum_natDegree columns w β hr hrows hpull (natDegree_blockPoly_lt r heap pos)
   rw [tableLeafQuotient_eq]
   exact prefixQuotient_exact (r := r) (d := r) (by omega) le_rfl hcnt hvan hdeg
@@ -729,7 +730,7 @@ theorem tableLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progra
           (coefficientsE r 0 (heap.extract b.position (b.position + 2 ^ r))) weights beta count).holds = true ∧
       (tableLeafQuotient trace t (honestColumns trace t)
           (coefficientsE r 0 (heap.extract b.position (b.position + 2 ^ r))) weights beta count).fits = true := by
-  have hr36 : trace.shape.heights.getD t 0 ≤ basisSize := by unfold basisSize; omega
+  have hr36 : trace.shape.heights.getD t 0 ≤ basisSize := by pi1_omega
   have hpos : b.position + 2 ^ trace.shape.heights.getD t 0 ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   exact tableLeafQuotient_exact hr hr30 hrows hpull hcnt (honestColumns_size trace t) hpos weights beta

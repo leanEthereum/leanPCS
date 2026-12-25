@@ -1,6 +1,7 @@
 -- New here: the honest writer before C2's commitment: C2's shape and the writer's calls.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Basic
 public import Pi1.Complete.Phase.Flock
 public import Pi1.Complete.Shapes
@@ -160,7 +161,7 @@ theorem wcost_front (shape : Shape) (program : Spec.KeccakVm.Program) (trace : T
   case row => exact (wcost_bind (wcost_sendInteger a 4) fun _ ↦ wcost_pure _)
   case tail =>
     dsimp only
-    refine WCost.mono (wcost_bind (wcost_flockProve _ _ _ (by unfold keccakR1csLogSize; omega)) (fun o ↦ ?_)
+    refine WCost.mono (wcost_bind (wcost_flockProve _ _ _ (by pi1_omega)) (fun o ↦ ?_)
       (S2 := 0) (W2 := 0) (C2 := 0)) (by omega) (by omega) (by omega)
     rcases o with _ | _
     · exact wcost_pure _

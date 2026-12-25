@@ -39,11 +39,8 @@ theorem height_le_digits (shape : Shape) (op : ℕ) : shape.heights.getD op 0 �
   (height_le_constraintVars shape op).trans (constraintVars_lt_digitCount shape).le
 
 /-- The memory's variables are at most `digitCount shape`. -/
-theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ digitCount shape := by
-  have : shape.logMemory ≤ shape.constraintVars := by
-    unfold Shape.constraintVars
-    exact (List.foldl_max_ge _ _).1
-  exact this.trans (constraintVars_lt_digitCount shape).le
+theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ digitCount shape :=
+  (logMemory_le_constraintVars shape).trans (constraintVars_lt_digitCount shape).le
 
 theorem novK_empty (r : ℕ) (t : E) : (Base.Novel.novK r #[]).eval t = 0 := by
   simp [Base.Novel.novK, nov]

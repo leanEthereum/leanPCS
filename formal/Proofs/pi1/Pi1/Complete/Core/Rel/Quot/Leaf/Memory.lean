@@ -1,6 +1,7 @@
 -- New here: the memory's leaf quotient is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Leaf.Common
 public import Pi1.Complete.Core.Rel.Heap.Spec
 import Pi1.Complete.Core.Rel.Values.ReadBack
@@ -136,7 +137,7 @@ theorem memoryLeafQuotient_exact {lm : ℕ} (hlm : 2 ≤ lm) (hlm30 : lm ≤ 30)
       (memoryLeafQuotient lm memory address (coefficientsE lm 0 (heap.extract pos (pos + 2 ^ lm))) w β
           (2 ^ lm - 1)).fits = true := by
   have h30 : 2 ^ lm ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hlm30
-  have hlm36 : lm ≤ basisSize := by unfold basisSize; omega
+  have hlm36 : lm ≤ basisSize := by pi1_omega
   rw [memoryLeafQuotient_eq]
   exact prefixQuotient_exact (r := lm) (d := lm) (by omega) le_rfl
     (by have : (2 : ℕ) ^ 30 + 2 ^ 30 ≤ 2 ^ 32 := by norm_num
@@ -211,7 +212,7 @@ theorem memoryLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progr
   have hpos : b.position + 2 ^ trace.shape.logMemory ≤ heap.size := by
     rw [hH.size, ← hbr]; exact (hH.leafLevel b hb).2
   intro lm
-  have hlm36 : lm ≤ basisSize := by unfold basisSize; omega
+  have hlm36 : lm ≤ basisSize := by pi1_omega
   exact memoryLeafQuotient_exact hlm hlm30 (honestMemory_length trace)
     (fun k hk ↦ by rw [honestMemory_getD trace hk, novelK_size]) (novelK_size _ _) hpos weights beta
     (memNum_vanishes hH hb hleaves hbr hlm36)

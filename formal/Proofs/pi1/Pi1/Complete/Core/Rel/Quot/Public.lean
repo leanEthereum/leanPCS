@@ -1,6 +1,7 @@
 -- New here: `Q_W`'s public part is exact (π1's quotients, completeness).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Rel.Quot.Prefix
 public import Pi1.Complete.Core.Rel.TraceFacts
 
@@ -155,7 +156,7 @@ theorem pubPiece_spec {lm : ℕ} {memory : List (Array K)} {gs : List E} {lines 
       have hmap : (memory.map fun c ↦ valuesOnK lm c first p).getD k #[] = valuesOnK lm (memory.getD k #[]) first p := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
         rw [List.getElem?_eq_getElem hk]; rfl
-      rw [hmap, valuesOnK_getD (by unfold basisSize; omega) _ hs hdiv hlt hi]
+      rw [hmap, valuesOnK_getD (by pi1_omega) _ hs hdiv hlt hi]
     · have hn1 : (memory.map fun c ↦ valuesOnK lm c first p).getD k #[] = #[] := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp only [List.length_map]; omega)]; rfl
       have hn2 : memory.getD k #[] = #[] := by
@@ -221,9 +222,7 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
       (publicQuotient lm (memory.take 3) gs lines).holds = true ∧
       (publicQuotient lm (memory.take 3) gs lines).fits = true := by
   intro lm memory words lines
-  have hv := hF.valid
-  unfold Spec.Pi1.Shape.validate at hv
-  have hlm : 1 ≤ lm := by simp only [Bool.and_eq_true, decide_eq_true_eq] at hv; exact hv.1.1.2
+  have hlm : 1 ≤ lm := (validate_iff.mp hF.valid).2.1
   have hmem : ∀ k < 3, (memory.take 3).getD k #[] = novelK lm (trace.memory.getD k #[]) := by
     intro k hk
     rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hk, List.getElem?_map,
@@ -240,7 +239,7 @@ theorem publicQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} 
         calc 2 = 2 ^ 1 := by norm_num
           _ ≤ 2 ^ lm := Nat.pow_le_pow_right (by norm_num) hlm
       omega
-    rw [hmem k hk3, novelK_eval (by unfold basisSize; omega) _ hjm]
+    rw [hmem k hk3, novelK_eval (by pi1_omega) _ hjm]
     have hpub := hF.publicLines
     have hpi := hF.publicInput_eq
     have hw : ∀ k < 4, words.getD k 0 = Spec.Pi1.beWord ((publicInput.drop (8 * k)).take 8) := by

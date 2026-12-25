@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Basic
 public import Pi1.Ids.BFlock
 public import Pi1.Ids.WMle
@@ -321,8 +322,8 @@ theorem qfBlock (D : Dep) : QfBlock D := by
   have hL : layoutOf D.shape .c1 = StackLayout.new (c1Columns D.shape) := rfl
   have hn : _root_.KeccakVm.kWords + D.κ = D.shape.heights.getD Spec.KeccakVm.opSha3 0 + qflockRowBits := by
     show 11 + kappa D.shape = _
-    unfold kappa qflockRowBits
-    omega
+    unfold kappa
+    pi1_omega
   have hperm : (piecesOf (c1Columns D.shape)).Perm (c1Pieces D.shape) := List.mergeSort_perm _ _
   have hsort : (piecesOf (c1Columns D.shape)).Pairwise (fun a b ↦ b.2.2 ≤ a.2.2) := by
     have := List.pairwise_mergeSort (le := fun a b : Column × ℕ × ℕ ↦ decide (a.2.2 ≥ b.2.2))

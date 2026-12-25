@@ -64,10 +64,8 @@ theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) 
 /-! ## The shape's facts -/
 
 /-- `1 ≤ r_W` at a valid shape. -/
-theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars := by
-  unfold Shape.validate at hv
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
-  exact hv.1.1.2.trans (List.foldl_max_ge _ _).1
+theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars :=
+  (validate_iff.mp hv).2.1.trans (logMemory_le_constraintVars shape)
 
 /-- The constraint variables are fewer than `digitCount shape`. -/
 theorem constraintVars_lt_digitCount (shape : Shape) : shape.constraintVars < digitCount shape := by
