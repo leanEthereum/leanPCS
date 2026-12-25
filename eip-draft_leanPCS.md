@@ -60,13 +60,12 @@ We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decodin
 
 ### leanPCS claims
 
-`LEANPCS_VERIFIER` runs the **PIOP contract** named in the frame's key. The contract must return the proof's **statement**, a 40-byte hash of the ordered PCS claims that the block's recursive STARK proves. Using Ethereum's `keccak256`:
+`LEANPCS_VERIFIER` runs the **PIOP contract** named in the frame's key. The contract must return the proof's **statement**, a 40-byte hash of the ordered PCS claims that the block's recursive STARK proves. With `shake256(data, n)` the first `n` output bytes of SHAKE256:
 
 ```python
 def h40(tag, x):
     assert len(tag) <= 32
-    tagged = tag.ljust(32, b"\x00") + x
-    return keccak256(tagged + b"\x00") + keccak256(tagged + b"\x01")[:8]
+    return shake256(tag.ljust(32, b"\x00") + x, 40)
 
 def pcs_statement(claims):
     assert 1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT
@@ -200,7 +199,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Contracts compute claim and statement hashes with `KECCAK256`, which returns 32 bytes. `h40` hashes the full tagged input twice, appending `0x00` or `0x01` rather than rehashing a 32-byte digest. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input. Implementations with access to Keccak-f can process the full 136-byte blocks of `tag32 || x` once for both hashes. `h40` is neither SHAKE256 nor the extended signing hash in EIP-8141.
+`h40` is one SHAKE256 call, the tree's hash, so its 320-bit output gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so `x` starts on a word boundary in contracts and in a circuit's Keccak input.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -227,21 +226,21 @@ left                         b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86
 right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f
 root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
 z_0                          a0466945fbc06cdd46464a539ce2cc13899000ba7624787e
-h40("leanPCS-claim", c_0)    e492ca525574599df56ba2ddab42882716d52b8b2b78f252811a161be3214effebf6f003d733d13a
-h40("leanPCS-claim", c_1)    17c42bbb9ef3c50d2fe850a2a1c5e0b0139c00362adff0e7e1fe2534706725ff3a2509ca80f2a645
-pcs_statement([c_0, c_1])    49fe0bede534054fd55b8e441715107e6fe215c2cd3a406e14a2d3cb8d32a1e8ca1bce959d40f626
-pcs_statement([c_1, c_0])    f7ae4cbd9da1b9f93ba9b48e3d6738880b1d5f4addf78b290b1367a4934d89b9b19114b20c92ecfa
+h40("leanPCS-claim", c_0)    5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
+h40("leanPCS-claim", c_1)    5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
+pcs_statement([c_0, c_1])    b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996
+pcs_statement([c_1, c_0])    766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x49fe0bede534054f`, `0xd55b8e441715107e`, `0x6fe215c2cd3a406e`, `0x14a2d3cb8d32a1e8`, `0xca1bce959d40f626`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xb4a4995367b8ffab`, `0x710c28234ca53215`, `0x7bda24910274943b`, `0xf071cd588e95d414`, `0x45ac227832496996`.
 
-No claim or statement ends exactly on a 136-byte Keccak block: `32 + 90 + 24n + 1` and `32 + 40k + 1` are odd. The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
+The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
 ```text
 c                       h40("leanPCS-claim", c)
-0x0107 || bytes(256)    fe4117485213d8154f80f78e11ed35da59b99ec230cc7c66820eebf084201282d2b63a9ec8974bea
-0x0118 || bytes(664)    1ffda4e41aed05b5e22559919af35e7ea396ef013a0ed2138f060ce758f5ba47dd1649a9daf61202
-0x0120 || bytes(856)    4992e6b78a21fe6db7a75187a46c2ba26832b767a921af6dab5faa0fa49d87f409316bc7cb52970e
+0x0107 || bytes(256)    7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb
+0x0118 || bytes(664)    f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf
+0x0120 || bytes(856)    66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16
 ```
 
 A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte remain distinct. Changing that byte only in the frame proof fails the PIOP return check. Changing it only in the wrapper's `deps` fails the comparison with the transactions' dependencies.

@@ -9,6 +9,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::op::*;
+use crate::sponge::{SHAKE_PAD, STATE_BYTES, absorb, message_extent};
 use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, TAG_BYTES, VERSION, tag32};
 use crate::{Assembled, Ending, Item, LeanClaim, LeanClaimWords, Options, Program, StatementSpec, Tag};
 
@@ -125,7 +126,7 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
                     Item::Statement(spec) => Some(spec),
                     _ => None,
                 });
-                let at = memory.pack + statement_at(spec.expect("a statement computed"));
+                let at = memory.pack + Regions::of(spec.expect("a statement computed")).state;
                 [&push_usize(H40_BYTES)[..], &push_usize(at), &[RETURN]].concat()
             }
         };
@@ -144,11 +145,10 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
         code.extend_from_slice(&program.data);
     }
     tags.resize(code.len(), options.tags.tail);
-    // The memory the claims' packing takes past the outputs: the claims' buffer, then the statement's (its tag's word,
-    // the hashes, the suffix's word).
+    // The memory the statement takes past the outputs: the claims' buffer, the sponge's state, the hashes' buffer.
     let buffer = (program.items.iter())
         .filter_map(|(item, _)| match item {
-            Item::Statement(spec) => Some(statement_at(spec) + 32 + 40 * spec.len() + 32),
+            Item::Statement(spec) => Some(Regions::of(spec).end),
             _ => None,
         })
         .max()
@@ -160,21 +160,37 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
     }
 }
 
-/// Where, from `pack`, an [`Item::Statement`] leaves its statement: past a claim's buffer (its tag's word from
-/// `pack + 30`, the claim from `pack + 62`, the longest claim, the suffix byte), rounded to words.
-fn statement_at(spec: &StatementSpec) -> usize {
-    let longest = spec.claims.iter().map(LeanClaim::claim_len).max().unwrap_or(0);
-    (30 + TAG_BYTES + longest + 1).div_ceil(32) * 32
+/// Where an [`Item::Statement`] works, from `pack`: the claims' buffer (a claim's header word at `32`, the tagged claim
+/// `tag32 || claim` from `30`, padded in place by the sponge), the sponge's 200-byte state (`state`: each hash, and at
+/// the end the statement, its first 40 bytes), the hashes' buffer (`hashes`: `tag32` then the hashes, padded in
+/// place), each from a word; `end` past them all.
+struct Regions {
+    state: usize,
+    hashes: usize,
+    end: usize,
 }
 
-/// [`Item::Statement`]: the statement's tag's word at `sb` (`tag32`, the hashes from `sb + 32`), the given hashes
-/// copied from calldata, each claim packed at `pack + 32` (the header `VERSION || n` the low 2 bytes of the word at
-/// `pack + 32`, the claim from `pack + 62`) and its tag's word `tag32` stored after it at `pack + 30`, hashed twice
-/// from `pack + 30` and its hash written in its place (the second digest's word after the first: its 24 tail bytes overwritten by the next hash, or past the
-/// hashes), then the statement's two hashes, left at `sb` (40 bytes).
+impl Regions {
+    fn of(spec: &StatementSpec) -> Self {
+        let longest = spec.claims.iter().map(LeanClaim::claim_len).max();
+        let claims = longest.map_or(0, |len| (30 + message_extent(TAG_BYTES + len)).next_multiple_of(32));
+        let state = claims;
+        let hashes = state + STATE_BYTES.next_multiple_of(32);
+        let end = hashes + message_extent(TAG_BYTES + H40_BYTES * spec.len()).next_multiple_of(32);
+        Self { state, hashes, end }
+    }
+}
+
+/// [`Item::Statement`]: `h40(tag, x)` is SHAKE256-320 of `tag32 || x` ([`crate::wire::h40`]), by the sponge on
+/// `KECCAKF1600` ([`crate::sponge::absorb`]). The statement's tag's word at `hashes` (`tag32`, the hashes from
+/// `hashes + 32`), the given hashes copied from calldata, each claim packed at `pack + 32` (the header `VERSION || n`
+/// the low 2 bytes of the word at `pack + 32`, the claim from `pack + 62`) and its tag's word `tag32` stored before it
+/// at `pack + 30`, hashed into the state and its hash (the state's first 40 bytes) written in its place (bytes
+/// `8..40`, then `0..32`), then the statement hashed: its 40 bytes left at `state`.
 fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
     let pack = memory.pack;
-    let sb = pack + statement_at(spec);
+    let regions = Regions::of(spec);
+    let (state, sb) = (pack + regions.state, pack + regions.hashes);
     let k = spec.len();
     let mut bytes = Vec::new();
     bytes.extend(push(&tag32(STATEMENT_TAG)));
@@ -194,19 +210,16 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
         bytes.extend(push(&tag32(CLAIM_TAG)));
         bytes.extend(push_usize(pack + 30));
         bytes.push(MSTORE);
-        let len = words.claim_len();
-        bytes.extend(two_hashes(pack + 30, pack + 62 + len, TAG_BYTES + len));
+        bytes.extend(absorb(pack + 30, TAG_BYTES + words.claim_len(), state, SHAKE_PAD));
         let at = sb + 32 + 40 * (given + j);
-        bytes.extend(push_usize(at + 32));
-        bytes.push(MSTORE);
-        bytes.extend(push_usize(at));
-        bytes.push(MSTORE);
+        for word in [8, 0] {
+            bytes.extend(push_usize(state + word));
+            bytes.push(MLOAD);
+            bytes.extend(push_usize(at + word));
+            bytes.push(MSTORE);
+        }
     }
-    bytes.extend(two_hashes(sb, sb + 32 + 40 * k, TAG_BYTES + 40 * k));
-    bytes.extend(push_usize(sb + 32));
-    bytes.push(MSTORE);
-    bytes.extend(push_usize(sb));
-    bytes.push(MSTORE);
+    bytes.extend(absorb(sb, TAG_BYTES + 40 * k, state, SHAKE_PAD));
     bytes
 }
 
@@ -266,20 +279,5 @@ fn pack_claim(words: &LeanClaimWords, at: usize, memory: &Memory, header: &[u8])
     bytes.extend(push(header));
     bytes.extend(push_usize(at));
     bytes.push(MSTORE);
-    bytes
-}
-
-/// The code that hashes `len` bytes from `start`, ending at `end`, twice: with the suffix byte `0x00` at `end`, then
-/// `0x01`; it leaves the two digests on the stack, the second on top.
-fn two_hashes(start: usize, end: usize, len: usize) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for suffix in [0usize, 1] {
-        bytes.extend(push_usize(suffix));
-        bytes.extend(push_usize(end));
-        bytes.push(MSTORE8);
-        bytes.extend(push_usize(len + 1));
-        bytes.extend(push_usize(start));
-        bytes.push(KECCAK256);
-    }
     bytes
 }
