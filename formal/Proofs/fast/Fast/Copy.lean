@@ -20,15 +20,15 @@ definition, and the kernel checks `f.fast_eq` by `rfl` as for the others. A well
 recursion is not copied: it waits, with its callers, for a copy written by hand.
 
 `fast_copy_modules p₁ p₂ …` copies, callee-first, every compiled definition, in the modules whose
-name starts with one of the prefixes, that names a constant with a `@[csimp]` lemma its module was compiled without (one from outside its imports), or calls a definition that
-needs a copy; `holding f …` leaves `f` and its callers for a later command, after a copy of `f`
-written by hand. `fast_copy_modules_complete` fails if a definition is left waiting. The kernel checks
-each equation before the next copy. `tools/fast-check.sh` checks that the compiled runs reach none of
-the statement's slow definitions.
+name starts with one of the prefixes, that names a constant with a `@[csimp]` lemma its module was
+compiled without (one from outside its imports), or calls a definition that needs a copy;
+`holding f …` leaves `f` and its callers for a later command, after a copy of `f` written by hand.
+`fast_copy_modules_complete` fails if a definition is left waiting. The kernel checks each equation
+before the next copy. `tools/fast_check.py` checks that the compiled runs reach none of the
+statement's slow definitions.
 
 The copier walks the environment's constants at every command, so this file imports only Lean and is
-compiled to a native library that the build loads
-(`FastElaborators`).
+compiled to a native library that the build loads (`FastElaborators`).
 -/
 
 public meta section
