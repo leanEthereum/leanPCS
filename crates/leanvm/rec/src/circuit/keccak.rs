@@ -1,7 +1,8 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Keccak-256 as rows (docs/recursion.md): [`Sponge`], Keccak-256 over D8t's Keccak-f\[1600\] template
-//! (`keccak8`, rows of 8): the first block's rate from the input bits and the padding (fresh constants),
-//! its capacity known zero; later blocks XORed into the rate; the digest the first four lanes.
+//! Keccak-256 and SHAKE256-320 as rows (docs/recursion.md): [`Sponge`], their sponge over D8t's Keccak-f\[1600\]
+//! template (`keccak8`, rows of 8; S32's, `keccak32`): the first block's rate from the input bits and the padding
+//! (fresh constants), its capacity known zero; later blocks XORed into the rate; Keccak-256's digest the first four
+//! lanes, SHAKE256-320's output the first five.
 
 use leanvm_statement::field::K;
 
@@ -10,9 +11,16 @@ use super::keccak32::S32;
 use super::layout::{Builder, PolyBuilder, Units, Value, forwards};
 use super::spec::{Formula, Poly};
 
-/// Keccak-256's rate, in lanes and bits.
+/// Keccak-256's rate, in lanes and bits (SHAKE256's too).
 pub const RATE_LANES: usize = 17;
 pub const RATE_BITS: usize = 64 * RATE_LANES;
+
+/// The padding's first byte: Keccak-256's (pad10*1) and SHAKE256's (its suffix `1111`, then pad10*1).
+const KECCAK_DOMAIN: u8 = 0x01;
+const SHAKE_DOMAIN: u8 = 0x1F;
+
+/// SHAKE256-320's lanes: its 40 output bytes.
+pub const SHAKE320_LANES: usize = 5;
 
 /// An output bit a permutation did not make (its lane is not read).
 pub const UNMADE: Value = u32::MAX;
@@ -199,7 +207,7 @@ impl Template {
     }
 }
 
-/// Keccak-256's sponge on rows.
+/// The Keccak sponge on rows: Keccak-256 (π1's transcript) and SHAKE256-320 (the claims' `h40`).
 pub struct Sponge {
     /// Keccak-f's template ([`D8`], rows of 8; [`S32`], rows of 32).
     pub permutation: Template,
@@ -279,42 +287,19 @@ impl Sponge {
         assert!((4..=RATE_LANES).contains(&lanes), "the digest's lanes and the rate's");
         assert!(message.len().is_multiple_of(8), "whole bytes");
         let blocks = message.len() / RATE_BITS + 1;
-        let state = self.absorb(b, None, message, 0..blocks, lanes);
+        let state = self.absorb(b, None, message, 0..blocks, lanes, KECCAK_DOMAIN);
         self.lanes(state, lanes)
     }
 
-    /// `K320(m) = keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[0..8]` (`pcs_claim::lean_pcs::k320`, a frame payload): its
-    /// 320 bits in byte order. The two hashes share every block that lies within `m`: they are absorbed once, and the
-    /// second hash's last block reads copies of that state (`copies`), so it costs one permutation more, not a hash.
-    pub fn k320(&mut self, b: &mut Builder, copies: &mut super::units::Copies, message: &[Bit]) -> Vec<Value> {
+    /// SHAKE256-320 of `message` (`lean_pcs_verifier::shake256_320`; the EIP draft's `h40(tag, x)` is it of
+    /// `tag32 ‖ x`): SHAKE256's sponge, the rate Keccak-256's (136 bytes), its padding `0x1F` after the message and
+    /// `0x80` in the block's last byte (`0x9F` when one byte is left), its first 40 output bytes the last state's
+    /// first five lanes, so one squeeze: 320 bits in byte order.
+    pub fn shake256_320(&mut self, b: &mut Builder, message: &[Bit]) -> Vec<Value> {
         assert!(message.len().is_multiple_of(8), "whole bytes");
-        let with = |suffix: u8| -> Vec<Bit> {
-            let mut m = message.to_vec();
-            m.extend((0..8).map(|j| if suffix >> j & 1 == 1 { Bit::One } else { Bit::Zero }));
-            m
-        };
-        let (m0, m1) = (with(0), with(1));
-        let blocks = m0.len() / RATE_BITS + 1;
-        // The blocks within `m`: the same in both messages.
-        let shared = (message.len() / RATE_BITS).min(blocks - 1);
-        let (first, second) = if shared == 0 {
-            // One block: no state to share; the second hash reads copies of the message's values.
-            let m1: Vec<Bit> = m1
-                .iter()
-                .map(|&bit| match bit {
-                    Bit::V(v) => Bit::V(copies.copy(b, v)),
-                    constant => constant,
-                })
-                .collect();
-            (self.keccak256(b, &m0), self.keccak256(b, &m1))
-        } else {
-            let state = self.absorb(b, None, message, 0..shared, 25);
-            let copied: Vec<Value> = state.iter().map(|&v| copies.copy(b, v)).collect();
-            let s0 = self.absorb(b, Some(state), &m0, shared..blocks, 4);
-            let s1 = self.absorb(b, Some(copied), &m1, shared..blocks, 4);
-            (self.lanes(s0, 4), self.lanes(s1, 4))
-        };
-        [&first[..], &second[..64]].concat()
+        let blocks = message.len() / RATE_BITS + 1;
+        let state = self.absorb(b, None, message, 0..blocks, SHAKE320_LANES, SHAKE_DOMAIN);
+        self.lanes(state, SHAKE320_LANES)
     }
 
     /// The first `lanes` lanes of a state, every bit made.
@@ -324,9 +309,10 @@ impl Sponge {
         out
     }
 
-    /// The sponge's blocks `blocks` of `message` (padded with pad10*1 after its last bit), from `state` (the state
-    /// after the blocks before them; `None` for a fresh sponge, whose first block is the input itself): the state after
-    /// them, the last permutation making `lanes` lanes (a later block reads the whole state).
+    /// The sponge's blocks `blocks` of `message` (padded after its last bit: the byte `domain`, then zeros, and the
+    /// last bit of the last block set), from `state` (the state after the blocks before them; `None` for a fresh
+    /// sponge, whose first block is the input itself): the state after them, the last permutation making `lanes` lanes
+    /// (a later block reads the whole state).
     fn absorb(
         &mut self,
         b: &mut Builder,
@@ -334,14 +320,16 @@ impl Sponge {
         message: &[Bit],
         blocks: std::ops::Range<usize>,
         lanes: usize,
+        domain: u8,
     ) -> Vec<Value> {
         let total = message.len() / RATE_BITS + 1;
         let padded_len = total * RATE_BITS;
-        // pad10*1: 0x01 after the message, 0x80 in the last byte.
+        // The domain byte after the message (Keccak-256's `0x01`, SHAKE256's `0x1F`), `0x80` in the last byte (ORed
+        // into the domain byte when it is the last).
         let bit_of = |i: usize| -> Bit {
             if i < message.len() {
                 message[i]
-            } else if i == message.len() || i == padded_len - 1 {
+            } else if (i < message.len() + 8 && domain >> (i - message.len()) & 1 == 1) || i == padded_len - 1 {
                 Bit::One
             } else {
                 Bit::Zero

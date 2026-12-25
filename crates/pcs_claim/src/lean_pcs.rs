@@ -19,7 +19,7 @@
 //! at `2^-160`. Elements of `E` are [`crate::element_bytes`]; the variables' order is the crate's.
 //!
 //! - [`PcsClaim`]: the claim; [`PcsClaim::encode`], [`PcsClaim::decode`], [`PcsClaim::hash`] (`h40("leanPCS-claim",
-//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`k320`];
+//!   claim)`); [`pcs_statement`] of a list of claims and [`block_proves`] (a leanPCS proof frame's statement); [`shake256_320`];
 //!   [`statement_file`], a statement with its openings, for leanVM's aggregation.
 //! - [`commit`], [`commit_leading`], [`commit_fresh`]: the commitments (`lean_pcs_prover::commit_leading_with`, its
 //!   zero lanes told as such and not encoded, its codeword kept or not).
@@ -53,7 +53,7 @@ pub const fn claim_len(n: usize) -> usize {
     evm_link::wire::lean_claim_len(n)
 }
 
-/// The bytes of a statement ([`pcs_statement`]) and of [`k320`].
+/// The bytes of a statement ([`pcs_statement`]) and of [`shake256_320`].
 pub const PAYLOAD_BYTES: usize = 40;
 
 /// The EIP draft's `pcs_statement` of these claims, in order (`evm_link::wire::pcs_statement`): what a PIOP contract
@@ -92,19 +92,10 @@ pub type Committed = crate::Committed;
 /// An opening's bytes, as `lean_pcs_verifier::verify` reads them.
 pub type Proof = Vec<u8>;
 
-/// `K320(m) = keccak256(m || 0x00) || keccak256(m || 0x01)[0..8]`: 320 bits from the EVM's one hash (`h40(tag, x)` is
-/// `K320(tag32 || x)`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::k320`).
-pub fn k320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
-    let mut buf = Vec::with_capacity(m.len() + 1);
-    buf.extend_from_slice(m);
-    buf.push(0);
-    let h0 = primitives::hash::hash(&buf);
-    *buf.last_mut().expect("the suffix") = 1;
-    let h1 = primitives::hash::hash(&buf);
-    let mut out = [0u8; PAYLOAD_BYTES];
-    out[..32].copy_from_slice(&h0);
-    out[32..].copy_from_slice(&h1[..8]);
-    out
+/// SHAKE256-320 of `m`, its first 40 output bytes (`lean_pcs_verifier::shake256_320`, leanPCS's tree hash): `h40(tag,
+/// x)` is it of `tag32 || x`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::shake256_320`.
+pub fn shake256_320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
+    lean_pcs_verifier::shake256_320(m).0
 }
 
 /// A leanPCS claim.

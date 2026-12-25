@@ -252,7 +252,8 @@ pub fn scalar_bytes(x: E) -> [u8; 24] {
 /// A commitment's root: leanPCS's SHAKE256-320 digest (`pcs_claim::lean_pcs::Root`).
 pub const ROOT_BYTES: usize = 40;
 
-/// A frame payload: `K320` of a PCS claim (`pcs_claim::lean_pcs::k320`).
+/// A claim's hash: `h40("leanPCS-claim", claim)`, SHAKE256-320 of the tagged claim
+/// (`pcs_claim::lean_pcs::shake256_320`).
 pub const PAYLOAD_BYTES: usize = 40;
 pub const PAYLOAD_WORDS: usize = PAYLOAD_BYTES / 8;
 
