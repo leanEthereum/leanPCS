@@ -27,7 +27,7 @@ variable (d : Spec.Recursion.Deployment) (b : B0)
 
 /-- The label's hash. -/
 abbrev seedOf : Rpm.Comp Bytes :=
-  keccak256With Rpm.queryPermutation ((instOf d b).spec.fold.name ++ (instOf d b).iv ++ (claimOf b.2.1).bytes)
+  keccak256With Rpm.queryPermutation ((instOf d b).spec.fold.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes)
 
 /-- `W`'s committed table. -/
 abbrev WCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.witnessShape
@@ -40,8 +40,8 @@ abbrev SCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.setupShape
 def kF (r2 : Unit × Chan) (reduced : Reduced) (pw ps pq : Bytes) : ExceptT NOut Rpm.Comp NOut := do
   let pi2 : Spec.Pi2.Proof :=
     ⟨r2.2.data, (((instOf d b).claims reduced).drop (instOf d b).pi1Calls.length).zip [pw, ps, pq]⟩
-  let r ← (checkTWith Rpm.queryPermutation d b.1 (frameOf b.2.1 b.2.2.1 pi2) : Rpm.Comp _)
-  pure ⟨⟨b.2.1, r.2, pi1FailsOf d b.1 b.2.1 b.2.2.1, true, r.1, (instOf d b).circuit⟩, none⟩
+  let r ← (checkTWith Rpm.queryPermutation d b.setup (frameOf b.choice b.pi1 pi2) : Rpm.Comp _)
+  pure ⟨⟨b.choice, r.2, pi1FailsOf d b.setup b.choice b.pi1, true, r.1, (instOf d b).circuit⟩, none⟩
 
 /-- `Q`'s opening. -/
 def kPQ (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduced) (pw ps : Bytes) : ExceptT NOut Rpm.Comp NOut := do
@@ -72,13 +72,13 @@ def kS (wCom : WCom d b) (qCom : QCom d b) (r2 : Unit × Chan) (reduced : Reduce
 
 /-- The verifier's reduction of the stream. -/
 def kV (wCom : WCom d b) (qCom : QCom d b) (r2 : Unit × Chan) : ExceptT NOut Rpm.Comp NOut := do
-  let reduced ← someOr ((instOf d b).verifyWith Rpm.queryPermutation (claimOf b.2.1).bytes r2.2.data)
+  let reduced ← someOr ((instOf d b).verifyWith Rpm.queryPermutation (claimOf b.choice).bytes r2.2.data)
     (stopB d b .verify)
   kS d b wCom qCom r2 reduced
 
 /-- `Q`'s root and answer, `t`, the fold. -/
 def kT (wCom : WCom d b) (qCom : QCom d b) (r1 : (E × E) × Chan) : ExceptT NOut Rpm.Comp NOut := do
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d b) (wOf d b) (claimOf b.2.1).bytes (readsOf d b) r1.1.1 r1.1.2
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d b) (wOf d b) (claimOf b.choice).bytes (readsOf d b) r1.1.1 r1.1.2
     qCom.commitment).run r1.2).run
     (stopB d b .commit)
   kV d b wCom qCom r2

@@ -50,9 +50,9 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 commitment's facts at a prefix of the record. -/
 def PreR (r : Except NOut B0) (T : PermutationTranscript) : Prop :=
   (∀ e, r = .error e → ¬ ChainEv d program e) ∧
-    ∀ b, r = .ok b → Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2 ∧
+    ∀ b, r = .ok b → Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput ∧
       ∃ Tc, Tc <+: T ∧
-        Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.1.pi1 Tc
+        Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.setup.pi1 Tc
 
 theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .verify) (T : PermutationTranscript) :
     PreR d program (.error e) T := by
@@ -64,8 +64,8 @@ theorem preR_error {e : NOut} {s : Stop} (hs : e.stop = some s) (hv : s ≠ .ver
     cases h
 
 theorem preR_ok {b : B0} {T Tc : PermutationTranscript}
-    (hp : Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2) (hpre : Tc <+: T)
-    (hc : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.1.pi1
+    (hp : Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput) (hpre : Tc <+: T)
+    (hc : Pi2.Sound.CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) b.setup.pi1
       Tc) : PreR d program (.ok b) T := by
   refine ⟨fun _ he ↦ (by cases he), fun _ hb ↦ ?_⟩
   cases hb
@@ -97,7 +97,7 @@ theorem alwaysR_pre0 (adversary : Setup → Rpm.Comp CompletenessChoice) :
       · exact alwaysR_throw _ (preR_error d program rfl (by decide) _)
       · rename_i publicInput hpi
         obtain ⟨Tc, hpre, hc⟩ := hz st rfl
-        exact alwaysR_pure _ (preR_ok d program (b := (st, choice, pi1, publicInput)) hpi
+        exact alwaysR_pure _ (preR_ok d program (b := ⟨st, choice, pi1, publicInput⟩) hpi
           (hpre.trans (List.prefix_append _ _)) hc)
 
 theorem HitV.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hV : HitV T c) : HitV T' c :=
@@ -135,13 +135,13 @@ theorem alwaysR_after0_values (hd : Deployed .values) (hdd : d ∈ deployments .
     AlwaysR (after0 d b) fun r T' ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBad d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl
-  have hfacts := hd.facts d hdd b.1
-  have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.1.pi1
-  have hf : (instOf d b).spec.fold = .values := hd.fold d hdd b.1.pi1
-  have hl : (instOf d b).spec.logRow = 3 := hd.logRow d hdd b.1.pi1
-  have hreads : (readsOf d b).length = 120 := plan_reads_length _ _ (hd.reads d hdd b.1.pi1)
+  have hfacts := hd.facts d hdd b.setup
+  have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.setup.pi1
+  have hf : (instOf d b).spec.fold = .values := hd.fold d hdd b.setup.pi1
+  have hl : (instOf d b).spec.logRow = 3 := hd.logRow d hdd b.setup.pi1
+  have hreads : (readsOf d b).length = 120 := plan_reads_length _ _ (hd.reads d hdd b.setup.pi1)
   have hl3 : (instOf d b).circuit.logRow = 3 := hl
-  have hcirc : (instOf d b).circuit = Security.Recursion.circuitAt d b.1.pi1 := rfl
+  have hcirc : (instOf d b).circuit = Security.Recursion.circuitAt d b.setup.pi1 := rfl
   refine (alwaysR_after0 d program b hr hf hl hreads hP).mono fun r T' h hch ↦ ?_
   by_contra hno
   rw [not_or] at hno

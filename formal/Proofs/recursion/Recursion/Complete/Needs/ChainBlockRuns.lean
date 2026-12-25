@@ -122,14 +122,14 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) (hf : (instOf d b).spec.fold = .block)
     (hl : (instOf d b).spec.logRow = 5) (hreads : (readsOf d b).length = 120)
     (hsize : (wOf d b).size = 2 ^ (instOf d b).circuit.logN)
-    (hP : Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2)
-    (hw0 : b.2.1.Valid d program → pi1FailsOf d b.1 b.2.1 b.2.2.1 = false →
+    (hP : Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput)
+    (hw0 : b.choice.Valid d program → pi1FailsOf d b.setup b.choice b.pi1 = false →
       Pi2.Complete.wPoly (instOf d b).circuit.logN (wOf d b) ≠ 0) :
     AlwaysR (after0 d b) fun r T ↦ ChainEv d program (mergeE r) →
-      HitVB T (instOf d b) (claimOf b.2.1).bytes ∨ HitA T (instOf d b).circuit := by
+      HitVB T (instOf d b) (claimOf b.choice).bytes ∨ HitA T (instOf d b).circuit := by
   unfold after0
   refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, KRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
-    (claimOf b.2.1).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_skeccak _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
+    (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_skeccak _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ cm, o = some cm → ∀ A, Pi2.Sound.Answers A T →
       Pi2.Sound.honestCommitOf A (instOf d b).circuit.witnessShape
         (stackOf (instOf d b).circuit.witnessShape.n (wWordsOf (instOf d b).circuit (wOf d b))) = some cm.commitment)
@@ -145,7 +145,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
   obtain rfl := Option.some.inj hr1
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
-  have ht := always_recorded_tailQ_block (instOf d b) hf (wOf d b) (claimOf b.2.1).bytes (readsOf d b)
+  have ht := always_recorded_tailQ_block (instOf d b) hf (wOf d b) (claimOf b.choice).bytes (readsOf d b)
     (Pi1.challengeOf (stateOf d1)) (Pi1.challengeOf (stateOf d2)) qCom.commitment
     { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
       absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
@@ -153,14 +153,14 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3 d4,
       KRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
       KRun T (stateOf d3 ++ coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-        (blockInputsOf (instOf d b) (claimOf b.2.1).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+        (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
           (Pi1.challengeOf (stateOf d2)) (chalOf d3))) d4 ∧
       r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
         coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-          (blockInputsOf (instOf d b) (claimOf b.2.1).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
           (Pi1.challengeOf (stateOf d2)) (chalOf d3)) ++
         halfBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-          (blockInputsOf (instOf d b) (claimOf b.2.1).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
           (Pi1.challengeOf (stateOf d2)) (chalOf d3))
           (chalOf d4)) _ _ ht
     (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun r2 T4 hr2 ↦ ?_
@@ -168,7 +168,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
   rw [hf] at h0
   subst e0
   have hl5 : (instOf d b).circuit.logRow = 5 := hl
-  have hstream : r2.2.data = blockStreamOf (instOf d b) (claimOf b.2.1).bytes (readsOf d b) (wOf d b)
+  have hstream : r2.2.data = blockStreamOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (wOf d b)
       wCom.commitment qCom.commitment (chalOf d1) (chalOf d2) (chalOf d3) (chalOf d4) := by
     rw [hdata, challengeOf_stateOf, challengeOf_stateOf]
     rfl
@@ -176,9 +176,9 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     rw [hdata]
     simp only [List.length_append, hreads, comBytes_length, coefBytes_length, halfBytes_length hl5]
   refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,
-      KRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.2.1).bytes) d0' ∧
+      KRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
       KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
-      o = Pi2.Sound.verifyCore .block (instOf d b).spec (statementWords b.2.2.2) r2.2.data sts) _ _
+      o = Pi2.Sound.verifyCore .block (instOf d b).spec (statementWords b.publicInput) r2.2.data sts) _ _
     (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR hc ↦ ?_) fun reduced T5 _ ↦ ?_
   · obtain ⟨d0', sts, h0', hk, hv⟩ := hR
     obtain ⟨hvalid, hpf, -⟩ := hc
@@ -186,7 +186,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     rw [hstream] at hk hv
     rw [challengeOf_stateOf, challengeOf_stateOf] at h4
     have sub : ∀ e ∈ T1, e ∈ T0 ++ (T1 ++ (T2 ++ (T3 ++ (T4 ++ T)))) := fun e he ↦ by simp [he]
-    exact ⟨_, b.2.2.2, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d4, d0', sts, hP,
+    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d4, d0', sts, hP,
       hreads, ⟨hsize, fun A hA ↦ hW1 A (hA.anti sub)⟩, hw0 hvalid hpf,
       h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
       h3.mono fun e he ↦ by simp [he], h4.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he],

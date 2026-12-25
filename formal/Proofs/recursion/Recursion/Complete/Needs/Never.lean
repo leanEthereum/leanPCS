@@ -200,7 +200,7 @@ theorem alwaysE_pre0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment
 theorem always_after0 {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F)
     (program : Spec.KeccakVm.Program) (b : B0) :
     Always (after0 d b).run fun r ↦ ¬ NeverEv d program (mergeE r) := by
-  have hf := hd.facts d hdd b.1
+  have hf := hd.facts d hdd b.setup
   obtain ⟨vW, vQ, vS⟩ := pi2Shapes_valid hf
   have nv : ∀ s : Stop, s ≠ .setup ∧ s ≠ .pi1 ∧ s ≠ .scope ∧ s ≠ .commit →
       ¬ NeverEv d program (stopB d b s) := fun s hs ↦ not_neverEv_stopB b hs

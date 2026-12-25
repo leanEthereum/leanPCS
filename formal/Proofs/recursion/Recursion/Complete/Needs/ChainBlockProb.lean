@@ -33,18 +33,18 @@ theorem wOf_size (b : B0) : (wOf d b).size = 2 ^ (instOf d b).circuit.logN :=
 /-- **The staged run's witness polynomial is not zero** for a choice in scope with π1's run not failing, at the
 fold's deployment. -/
 theorem wOf_nonzero {F : Fold} (hnz : WitnessNonzero F) (hdd : d ∈ deployments F) (b : B0)
-    (hP : Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2) (hv : b.2.1.Valid d program)
-    (hf : pi1FailsOf d b.1 b.2.1 b.2.2.1 = false) :
+    (hP : Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput) (hv : b.choice.Valid d program)
+    (hf : pi1FailsOf d b.setup b.choice b.pi1 = false) :
     Pi2.Complete.wPoly (instOf d b).circuit.logN (wOf d b) ≠ 0 := by
   obtain ⟨hpi, -, -, haddr, hz⟩ := hv
   obtain ⟨-, -, -, -, hpo⟩ := claimOf_facts hpi haddr hz
-  have e : b.2.2.2 = b.2.1.publicInput := Option.some.inj (hP.symm.trans hpo)
-  have hgraph : (Spec.Pi1.record d.pi1Shape b.1.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv b.1.pi1)
-      b.2.1.publicInput b.2.2.1.stream = some (b.2.2.1.openings.map Prod.fst) := by
+  have e : b.publicInput = b.choice.publicInput := Option.some.inj (hP.symm.trans hpo)
+  have hgraph : (Spec.Pi1.record d.pi1Shape b.setup.pi1).run (Spec.Pi1.contractIv d.pi1Shape programIv b.setup.pi1)
+      b.choice.publicInput b.pi1.stream = some (b.pi1.openings.map Prod.fst) := by
     unfold pi1FailsOf at hf
     simp only [Bool.or_eq_false_iff, bne_eq_false_iff_eq] at hf
     exact hf.2
-  have h := hnz d hdd b.1.pi1 b.2.1.publicInput b.2.2.1.stream _ hpi hgraph
+  have h := hnz d hdd b.setup.pi1 b.choice.publicInput b.pi1.stream _ hpi hgraph
   rw [← e] at h
   exact h
 
@@ -55,13 +55,13 @@ theorem alwaysR_after0_chain_block (hd : Deployed .block) (hnz : WitnessNonzero 
     AlwaysR (after0 d b) fun r T' ↦
       ChainEv d program (mergeE r) → PcsUse.CapBad (T ++ T') ∨ FreshBad (rBadB d program) (T ++ T') := by
   obtain ⟨hP, Tc, hpre, hc⟩ := hb.2 b rfl
-  have hfacts := hd.facts d hdd b.1
-  have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.1.pi1
-  have hf : (instOf d b).spec.fold = .block := hd.fold d hdd b.1.pi1
-  have hl : (instOf d b).spec.logRow = 5 := hd.logRow d hdd b.1.pi1
-  have hdg : (VerifierSpec.of (instOf d b).circuit).blockDiagonal = true := hd.blockDiag d hdd b.1.pi1
-  have hreads : (readsOf d b).length = 120 := plan_reads_length _ _ (hd.reads d hdd b.1.pi1)
-  have hcirc : (instOf d b).circuit = Security.Recursion.circuitAt d b.1.pi1 := rfl
+  have hfacts := hd.facts d hdd b.setup
+  have hr : (instOf d b).spec.reads = [.hash, .hash, .hash] := hd.reads d hdd b.setup.pi1
+  have hf : (instOf d b).spec.fold = .block := hd.fold d hdd b.setup.pi1
+  have hl : (instOf d b).spec.logRow = 5 := hd.logRow d hdd b.setup.pi1
+  have hdg : (VerifierSpec.of (instOf d b).circuit).blockDiagonal = true := hd.blockDiag d hdd b.setup.pi1
+  have hreads : (readsOf d b).length = 120 := plan_reads_length _ _ (hd.reads d hdd b.setup.pi1)
+  have hcirc : (instOf d b).circuit = Security.Recursion.circuitAt d b.setup.pi1 := rfl
   have h16 : minLogStack ≤ (instOf d b).circuit.logN := hfacts.logN_ge
   have h24 : (instOf d b).circuit.logN ≤ 24 := hfacts.logN_le
   have h36 : (instOf d b).circuit.logN ≤ extBasis := by unfold extBasis; omega

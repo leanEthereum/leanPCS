@@ -123,10 +123,10 @@ def midW (x : B1) (wc : LeanPcs.Commitment) :
   let r1 ← someOr ((midWQ Rpm.queryPermutation wc).run (chan0 x.2 (readsOf d x.1))).run (stopB d x.1 .commit)
   let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.choice).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d x.1 .commit)
-  let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.2.1).bytes r2.2.data)
+  let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.choice).bytes r2.2.data)
     (stopB d x.1 .verify)
   let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d x.1).circuit.setupShape
     (setupWords (instOf d x.1).circuit)) (stopB d x.1 .commit)
@@ -179,17 +179,17 @@ theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : 
     (midW d x c).run.QueryCostAtMost Rpm.permutationCallCost midWCalls := by
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
-  have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.1.pi1
-  have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.1.pi1
+  have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.setup.pi1
+  have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
   unfold midW
   refine costE_bind_always (costE_someOr (midWQ_cost c 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost c 120 _ hok).2) fun r1 hr1 ↦ ?_
-  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.1) _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.setup) _) _) fun qCom ↦ ?_
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
-  refine costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ ?_
-  exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.1) _) _) fun _ ↦ costE_pure _ 0
+  refine costE_bind (costE_someOr (verify_cost hd hdd x.1.setup hcl) _) fun _ ↦ ?_
+  exact costE_bind (costE_someOr (commitS_cost (hd.facts d hdd x.1.setup) _) _) fun _ ↦ costE_pure _ 0
 
 /-- **`W`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
@@ -206,7 +206,7 @@ theorem pr_wProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
   have key := openingGameD_le (Γ := GW d) (fun x ↦ (instOf d x.1).circuit.witnessShape) (preW d program adversary)
     (fun x ↦ stackOf (instOf d x.1).circuit.witnessShape.n (wWordsOf (instOf d x.1).circuit (wOf d x.1)))
     (midW d) (fun x ↦ stopB d x.1 .commit) (fun x _ ↦ stopB d x.1 .wProve) (restW d)
-    (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.1)).1)
+    (fun o ↦ o.stop = some .wProve) PreW (fun x _ ↦ (pi2Shapes_valid (hd.facts d hdd x.1.setup)).1)
     (alwaysE_preW d program adversary ⟨by decide, by decide, by decide⟩) (alwaysOk_preW d program adversary)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midW d) (always_restW d) (preW_cost hp d hd hdd program hb.1)
     (midW_cost d hd hdd) h1
@@ -235,10 +235,10 @@ def preS (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp Compl
     (stopB d x.1 .commit)
   let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d x.1).circuit)
     (qWordsOf (instOf d x.1) (wOf d x.1) r1.1.1 r1.1.2)) (stopB d x.1 .commit)
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.2.1).bytes (readsOf d x.1)
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d x.1) (wOf d x.1) (claimOf x.1.choice).bytes (readsOf d x.1)
     r1.1.1 r1.1.2 qCom.commitment).run r1.2).run
     (stopB d x.1 .commit)
-  let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.2.1).bytes r2.2.data)
+  let reduced ← someOr ((instOf d x.1).verifyWith Rpm.queryPermutation (claimOf x.1.choice).bytes r2.2.data)
     (stopB d x.1 .verify)
   pure ⟨x.1, wCom, qCom, r2, reduced⟩
 
@@ -303,21 +303,21 @@ theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
-  have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.1.pi1
-  have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.1.pi1
+  have hfold : (instOf d x.1).spec.fold = F := hd.fold d hdd x.1.setup.pi1
+  have hrow : (instOf d x.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd x.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hx.1).1
-  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.1) _) _) fun wCom ↦ ?_
+  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.setup) _) _) fun wCom ↦ ?_
   refine costE_bind_always (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _)
     (alwaysOk_someOr _ _ (midWQ_cost wCom.commitment 120 _ hok).2) fun r1 hr1 ↦ ?_
-  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.1) _) _) fun qCom ↦ ?_
+  refine costE_bind (costE_someOr (commitQ_cost (hd.facts d hdd x.1.setup) _) _) fun qCom ↦ ?_
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d x.1) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun _ ↦ ?_
-  exact costE_bind (costE_someOr (verify_cost hd hdd x.1.1 hcl) _) fun _ ↦ costE_pure _ 0
+  exact costE_bind (costE_someOr (verify_cost hd hdd x.1.setup hcl) _) fun _ ↦ costE_pure _ 0
 
 theorem midS_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : SPre d) (c : LeanPcs.Commitment) :
     (midS d y c).run.QueryCostAtMost Rpm.permutationCallCost (openMax + 0) := by
   unfold midS
-  exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
+  exact costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ costE_pure _ 0
 
 /-- **The setup's opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
@@ -336,7 +336,7 @@ theorem pr_sProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
   have key := openingGameD_le (Γ := fun _ ↦ Bytes) (fun y : SPre d ↦ (instOf d y.1).circuit.setupShape)
     (preS d program adversary) (fun y ↦ setupWords (instOf d y.1).circuit) (midS d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .sProve) (restS d)
-    (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.2)
+    (fun o ↦ o.stop = some .sProve) (fun _ ↦ True) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.setup)).2.2)
     (alwaysE_preS d program adversary) ((PcsUse.Chain.always_true _).mono fun _ _ _ _ ↦ trivial)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midS d) (always_restS d) (preS_cost d hp hd hdd program hb.1)
     (fun y _ c ↦ midS_cost d hd hdd y c) h1
@@ -372,9 +372,9 @@ abbrev GQ (_ : QPre d) : Type := (Unit × Chan) × Reduced × Bytes × Bytes
 setup's openings. -/
 def midQ (y : QPre d) (qc : LeanPcs.Commitment) :
     ExceptT NOut Rpm.Comp (GQ d y × Vector E (quotientShape (instOf d y.1).circuit).n) := do
-  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.1) (wOf d y.1) (claimOf y.1.2.1).bytes (readsOf d y.1)
+  let r2 ← someOr ((tailQ Rpm.queryPermutation (instOf d y.1) (wOf d y.1) (claimOf y.1.choice).bytes (readsOf d y.1)
     y.2.2.1.1 y.2.2.1.2 qc).run y.2.2.2).run (stopB d y.1 .commit)
-  let reduced ← someOr ((instOf d y.1).verifyWith Rpm.queryPermutation (claimOf y.1.2.1).bytes r2.2.data)
+  let reduced ← someOr ((instOf d y.1).verifyWith Rpm.queryPermutation (claimOf y.1.choice).bytes r2.2.data)
     (stopB d y.1 .verify)
   let sCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (instOf d y.1).circuit.setupShape
     (setupWords (instOf d y.1).circuit)) (stopB d y.1 .commit)
@@ -453,20 +453,20 @@ theorem preQ_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ dep
   refine costE_bind_always (preW_cost hp d hd hdd program hQ) (alwaysOk_preW d program adversary) fun x hx ↦ ?_
   have hok : ChanOk 120 (chan0 x.2 (readsOf d x.1)) :=
     ⟨hx.2, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd x.1; omega⟩
-  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.1) _) _) fun wCom ↦ ?_
+  refine costE_bind (costE_someOr (commitW_cost (hd.facts d hdd x.1.setup) _) _) fun wCom ↦ ?_
   exact costE_bind (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _) fun _ ↦ costE_pure _ 0
 
 theorem midQ_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (y : QPre d) (hy : PreQ d y)
     (c : LeanPcs.Commitment) : (midQ d y c).run.QueryCostAtMost Rpm.permutationCallCost midQCalls := by
-  have hfold : (instOf d y.1).spec.fold = F := hd.fold d hdd y.1.1.pi1
-  have hrow : (instOf d y.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd y.1.1.pi1
+  have hfold : (instOf d y.1).spec.fold = F := hd.fold d hdd y.1.setup.pi1
+  have hrow : (instOf d y.1).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd y.1.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hy.1).1
   unfold midQ
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d y.1) _ _ _ _ c y.2.2.2 hy.2).1 _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (verify_cost hd hdd y.1.1 hcl) _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (commitS_cost (hd.facts d hdd y.1.1) _) _) fun _ ↦ ?_
-  refine costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ ?_
-  exact costE_bind (costE_someOr (proveS_cost (hd.facts d hdd y.1.1) _ _) _) fun _ ↦ costE_pure _ 0
+  refine costE_bind (costE_someOr (verify_cost hd hdd y.1.setup hcl) _) fun _ ↦ ?_
+  refine costE_bind (costE_someOr (commitS_cost (hd.facts d hdd y.1.setup) _) _) fun _ ↦ ?_
+  refine costE_bind (costE_someOr (proveW_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ ?_
+  exact costE_bind (costE_someOr (proveS_cost (hd.facts d hdd y.1.setup) _ _) _) fun _ ↦ costE_pure _ 0
 
 /-- **`Q`'s opening is refused** with probability at most leanPCS's completeness bound. -/
 theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (program : Spec.KeccakVm.Program)
@@ -485,7 +485,7 @@ theorem pr_qProve_le (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ 
   have key := openingGameD_le (Γ := GQ d) (fun y : QPre d ↦ quotientShape (instOf d y.1).circuit)
     (preQ d program adversary) (fun y ↦ qWordsOf (instOf d y.1) (wOf d y.1) y.2.2.1.1 y.2.2.1.2) (midQ d)
     (fun y ↦ stopB d y.1 .commit) (fun y _ ↦ stopB d y.1 .qProve) (restQ d)
-    (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.1)).2.1)
+    (fun o ↦ o.stop = some .qProve) (PreQ d) (fun y _ ↦ (pi2Shapes_valid (hd.facts d hdd y.1.setup)).2.1)
     (alwaysE_preQ d program adversary) (alwaysOk_preQ d hd hdd program adversary)
     (fun _ ↦ stopB_ne (by decide)) (alwaysE_midQ d) (always_restQ d) (preQ_cost d hp hd hdd program hb.1)
     (midQ_cost d hd hdd) h1

@@ -68,7 +68,7 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
   · exact cost_pure _ _
 
 /-- What the run holds before π2's prover, and π1's proof's three openings. -/
-def PreOk3 (b : B0) : Prop := PreOk b ∧ b.2.2.1.openings.length = 3
+def PreOk3 (b : B0) : Prop := PreOk b ∧ b.pi1.openings.length = 3
 
 theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
     (adversary : Setup → Rpm.Comp CompletenessChoice) : AlwaysOk (pre0 d program adversary) PreOk3 := by
@@ -97,8 +97,8 @@ abbrev after0Calls : ℕ := LeanPcs.VCalls.blocks 124 + (commitMax +
 /-- **π2's prover and the frame check**, after π1's proof. -/
 theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b : B0) (hb : PreOk3 b) :
     CostE (after0 d b) after0Calls := by
-  have hfold : (instOf d b).spec.fold = F := hd.fold d hdd b.1.pi1
-  have hrow : (instOf d b).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd b.1.pi1
+  have hfold : (instOf d b).spec.fold = F := hd.fold d hdd b.setup.pi1
+  have hrow : (instOf d b).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd b.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hb.1).1
   rw [after0_eq]
   refine costE_bind_always (costE_lift (seed_cost hb.1)) (alwaysOk_lift _ (PcsUse.always_keccak256With_length _))
@@ -106,7 +106,7 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   have hok : ChanOk 120 (chan0 seed (readsOf d b)) :=
     ⟨hs, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd b; omega⟩
   unfold kW
-  have hF := hd.facts d hdd b.1
+  have hF := hd.facts d hdd b.setup
   refine costE_bind (costE_someOr (commitW_cost hF _) _) fun wCom ↦ ?_
   unfold kM
   refine costE_bind_always (costE_someOr (midWQ_cost wCom.commitment 120 _ hok).1 _)
@@ -117,7 +117,7 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   refine costE_bind (costE_someOr (tailQ_costF hfold hrow (wOf d b) _ _ _ _ qCom.commitment r1.2 hr1).1 _)
     fun r2 ↦ ?_
   unfold kV
-  refine costE_bind (costE_someOr (verify_cost hd hdd b.1 hcl) _) fun reduced ↦ ?_
+  refine costE_bind (costE_someOr (verify_cost hd hdd b.setup hcl) _) fun reduced ↦ ?_
   unfold kS
   refine costE_bind (costE_someOr (commitS_cost hF _) _) fun sCom ↦ ?_
   unfold kPW
@@ -127,7 +127,7 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   unfold kPQ
   refine costE_bind (costE_someOr (proveQ_cost hF _ _) _) fun pq ↦ ?_
   unfold kF
-  refine costE_bind (costE_lift (checkT_cost d hd hdd b.1 _ ?_)) fun _ ↦ costE_pure _ 0
+  refine costE_bind (costE_lift (checkT_cost d hd hdd b.setup _ ?_)) fun _ ↦ costE_pure _ 0
   simp only [frameOf, List.length_append, hb.2, List.length_zip, List.length_cons, List.length_nil]
   omega
 
