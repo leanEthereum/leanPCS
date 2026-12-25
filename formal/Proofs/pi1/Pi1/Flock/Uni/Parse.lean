@@ -1,8 +1,9 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Flock.Uni.Link
+public import Pi1.Flock.Uni.Shape
 public import Pi1.Flock.Uni.RoundByRound
+public import Pi1.Rounds.FlockStatement
 
 @[expose] public section
 
@@ -10,13 +11,17 @@ public import Pi1.Flock.Uni.RoundByRound
 # Congruence of the bad sets
 
 The sumcheck's true claims and its rounds' bad sets, and the zerocheck's, read only the challenges before their
-round (`trueAt_congr`, `claimAt_castSucc_congr`, `sumBad_congr'`, `zcBad_congr`).
+round (`trueAt_congr`, `claimAt_castSucc_congr`, `sumBad_congr'`, `zcBad_congr`). And Flock's verifier has `7` fixed
+challenges (`length_fixedChallenges`).
 -/
 
 namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
+
+/-- There are `7` fixed challenges. -/
+theorem length_fixedChallenges : Flock.fixedChallenges.length = 7 := rfl
 
 /-! ## Congruence of the bad sets -/
 

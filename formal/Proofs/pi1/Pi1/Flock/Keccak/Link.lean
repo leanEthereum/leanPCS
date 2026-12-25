@@ -2,7 +2,8 @@
 -- `crates/leanvm/statement/src/flock_min.rs` (`verify_walked_with::<S, Keccak>`).
 module
 
-public import Pi1.Flock.Uni.Rec3Link
+public import Pi1.Flock.Uni.Shape
+public import Pi1.Rounds.FlockStatement
 public import Pi1.Flock.Uni.Prog
 public import Pi1.Rounds.RecStatement
 public import KeccakVmProofs.KeccakFlock.Terminal
@@ -27,7 +28,19 @@ order) as the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29
 
 The result (`kOutT`) is the slices' point and the ring switch's end. At π1-rec3 the program is `kProg3 κ`
 (`r0Rec3`, `sampRec3`); `kTerm_shape`, `kOutT_shape` read the zero and the result off a full transcript's rounds.
+`FlockSound.Uni.length_squares`: `squares c n` (`c, c², c⁴, …`) has `n` elements.
 -/
+
+namespace FlockSound.Uni
+
+open UniStatement LeanVM.Parameters
+
+/-- `squares c n` has length `n`. -/
+theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
+  | _, 0 => rfl
+  | c, n + 1 => by simp [squares, length_squares (c * c) n]
+
+end FlockSound.Uni
 
 namespace UniKeccakSound.KF
 
