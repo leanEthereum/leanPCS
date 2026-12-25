@@ -15,7 +15,8 @@ its numbers (`nums`: the bus bound, the constraint vectors' length, the identiti
 `Z_bad`'s degree, the batch's pair rounds) fixed by the shape. **`roundsBound_of_pieces`**: with the code link's result
 facts (`OutFacts`) at the reference shapes and the verifier's calls `Qv`, the rounds' bound (`RoundsBound`) holds
 with the capacity-bad steps' term and the chain theorem's, at the lists `listsOf` (two words at
-`C1`'s and `C2`'s rounds, the out-of-domain answer's sole candidate in each of two readings) and the counts `errNum … j · 2^896` (`Pi1.Ids.piop_count`).
+`C1`'s and `C2`'s rounds, the out-of-domain answer's sole candidate in each of two readings) and the counts
+`errNum … j · 2^896` (`Pi1.Ids.piop_count`).
 -/
 
 @[expose] public section
