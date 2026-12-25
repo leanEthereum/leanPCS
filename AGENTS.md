@@ -35,15 +35,16 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
   from the Rust and checked against it), their end statements (`Security`) and proves them (`EipFormal.theorems_hold`)
-  in the random-permutation model, on leanPCS's own Lean (vendored from leanVM `3f48028f`), given five evaluated checks
-  of the deployed data and one named assumption (`WitnessUniform`: π2's evaluated check `witnessCheck` has, at every
-  π1 setup commitment, its value at the deployed one; the circuit itself depends on the commitment), all in one
-  structure, so the theorem holds all or nothing. Not proved: the recursion's knowledge soundness is a reduction to
-  π2's proved bound plus π1's Fiat–Shamir and `h40` collisions at the fixed Keccak-f[1600], which no theorem bounds,
-  and its completeness leaves π1's honest run at Keccak-f[1600] free; π1's soundness holds for programs whose last
-  instruction is not a `JUMP`, unchecked for the deployed one; the deployed setup constants are tied to the games'
-  honest setups by runners only; membership's simulation-extractability leaves out frames that reuse a simulated
-  proof's commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
+  in the random-permutation model, on leanPCS's own Lean (vendored from leanVM `3f48028f`), each part from its own
+  hypotheses: leanPCS's and π1-rec4's from none, membership's from two evaluated checks (the wiring's, and the deployed
+  index commitment the honest one), the recursion's from six evaluated checks of the deployed data (among them π1's
+  and π2's deployed setup commitments the honest ones, of a program whose last instruction is not a `JUMP`) and one
+  named assumption (`WitnessUniform`: π2's evaluated check `witnessCheck` has, at every π1 setup commitment, its value
+  at the deployed one; the circuit itself depends on the commitment; evaluated at the deployed ones and at six others
+  each). Not proved: the recursion's knowledge soundness is a reduction to π2's proved bound plus π1's Fiat–Shamir and
+  `h40` collisions at the fixed Keccak-f[1600], which no theorem bounds, and its completeness leaves π1's honest run at
+  Keccak-f[1600] free; membership's simulation-extractability leaves out frames that reuse a simulated proof's
+  commitments or openings. Each statement, its bound and its scope: the README's "What is proved".
 
 ## What the implementation adds to the EIP draft
 
@@ -205,9 +206,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   the real circuit, `pi2_real.rs`'s `real_block_fold`); the committed real π1 proofs replayed against the Rust verifier
   (`leanvm/univariate/tests/evm_vectors.rs`), each written by `prove_real.rs` with its openings verified.
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
-  the recorded graph (by tests); that the deployed setup constants are the honest commitments of their words (the
-  Lean's runners check membership's index and π2's setups, not π1's) and that π1's deployed program does not end in a
-  `JUMP`; for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its Keccak-256 KDF's key.
+  the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
+  Keccak-256 KDF's key. The deployed setup constants being the honest commitments of their words, and π1's deployed
+  program not ending in a `JUMP`, are evaluated hypotheses of the Lean's theorem.
 
 ## Security notes
 
@@ -236,16 +237,13 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 ## Remaining
 
 - **The Lean** ([`formal/README.md`](formal/README.md), "What is proved"), each with what would close it:
-  - `WitnessUniform` is assumed, and evaluated at the deployed commitments only: prove the check invariant under the
-    commitment's constant bits, or charge the commitments where it fails in the bound; and give each statement only
-    the hypotheses it uses, so that a failure stays local.
+  - `WitnessUniform` is assumed (evaluated at the deployed commitments and at six others each, degenerate and
+    pseudo-random): prove the check invariant under the commitment's constant bits, or charge the commitments where it
+    fails in the bound (both reach into π2's compiler and soundness proof).
   - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and Keccak-256's
     collision resistance, inherent to a circuit computing the real Keccak-f), and its completeness leaves π1's honest
-    run there free. Using π1's random-permutation bound also needs a program in scope (add it as a premise of
-    `KnowledgeSoundnessReduction`) and π1's adversary to recompute π2's setup.
-  - The deployed setup constants are not tied to the games' honest setups in the theorem (π1's are not checked against
-    their constants at all), nor the deployed program's last instruction: make them evaluated `Hypotheses`; the
-    8-signature contracts are outside the theorem.
+    run there free. Using π1's random-permutation bound also needs π1's adversary to recompute π2's setup.
+  - The 8-signature contracts and π2's 8-signature setups are outside the theorem (evaluated by the runners).
   - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask freshness of
     the statement and proof instead.
   - The evaluated checks run as compiled code, not in the kernel.

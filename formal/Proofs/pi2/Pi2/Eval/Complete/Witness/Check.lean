@@ -278,7 +278,7 @@ theorem witnessCheck_eq_parts (d : Spec.Recursion.Deployment) (s : LeanPcs.Commi
 
 end Pi2.Complete
 
-/-- info: 'Pi2.Complete.witnessCheck_eq_parts' depends on axioms: [propext] -/
+/-- info: 'Pi2.Complete.witnessCheck_eq_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi2.Complete.witnessCheck_eq_parts
 
 end

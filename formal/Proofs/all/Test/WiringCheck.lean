@@ -1,7 +1,6 @@
 module
 
-public import Membership.Completeness.Wiring
-public import Test.Fast.Membership
+public import Test.Fast.Wiring
 
 /-!
 # The evaluated check `wiringCheck`

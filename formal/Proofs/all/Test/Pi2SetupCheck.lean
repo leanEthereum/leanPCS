@@ -1,9 +1,8 @@
 module
 
 public import Spec.Pi2.Prover
-public import Test.Fast.Pi2
+public import Test.Fast.Contracts
 public import Spec.Recursion
-public import Security.Contracts
 public import Spec.Frame.Oracle
 
 /-!

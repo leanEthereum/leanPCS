@@ -46,6 +46,9 @@ game's setup commits (`Security.Membership.setup`: the index's, `2^24` words). -
 def MembershipIndexIsDeployed : Prop :=
   keccakCommitment Spec.Membership.indexShape Spec.Membership.indexWords = some Spec.Membership.Data.indexCommitment
 
+instance : Decidable MembershipIndexIsDeployed := by
+  unfold MembershipIndexIsDeployed; infer_instance
+
 /-- **Membership's model is its verifier**: the deployed index commitment is the game's setup's with Keccak-f[1600]
 (`MembershipIndexIsDeployed`), and with Keccak-f[1600] and that commitment the verifier over a permutation returns the
 claims whose `pcs_statement` the deployed verifier returns, on every input. -/
@@ -75,17 +78,24 @@ Keccak-f[1600] of its circuit's setup words (`σ`, `Spec.Pi2.setupWords`), evalu
 def Pi2SetupHolds (d : Spec.Recursion.Deployment) : Prop :=
   keccakCommitment d.inst.circuit.setupShape (Spec.Pi2.setupWords d.inst.circuit) = some d.inst.setup
 
+instance (d : Spec.Recursion.Deployment) : Decidable (Pi2SetupHolds d) := by
+  unfold Pi2SetupHolds; infer_instance
+
+/-- **π2's circuit in the games at the reference deployment**: compiled at the reference shape, the deployed program IV
+and π1's deployed setup commitment (`Spec.Recursion.circuitAt`, as `Security.Recursion.setup` compiles it). -/
+def referenceCircuit (fold : Spec.Pi2.Fold) : Spec.Pi2.Circuit :=
+  Spec.Recursion.circuitAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
+    Spec.Pi1.Data.setupReference
+
 /-- **π2's model is its verifier**, of a fold, at the reference deployment: π2's deployed setup commitment is the one
 the game's setup (`Security.Recursion.setup`) commits with Keccak-f[1600] at π1's deployed setup commitment (`σ` of
-the circuit compiled there, `Spec.Recursion.circuitAt`); and with Keccak-f[1600] π2's instance the games build there
+the circuit compiled there, `referenceCircuit`); and with Keccak-f[1600] π2's instance the games build there
 (`Spec.Recursion.instanceAt` at the reference deployment's π1 shape, the deployed program IV, π1's deployed setup
 commitment and the fold's deployed setup commitment) returns, on every input, the statement the deployed verifier
 returns. -/
 def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
-  (let circuit := Spec.Recursion.circuitAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
-      Spec.Pi1.Data.setupReference
-    keccakCommitment circuit.setupShape (Spec.Pi2.setupWords circuit) =
-      some (Spec.Recursion.reference fold).inst.setup) ∧
+  keccakCommitment (referenceCircuit fold).setupShape (Spec.Pi2.setupWords (referenceCircuit fold)) =
+      some (Spec.Recursion.reference fold).inst.setup ∧
   ∀ input, Spec.Pi2.verifyFrame fold input =
     Id.run ((Spec.Recursion.instanceAt fold (Spec.Recursion.reference fold).pi1Shape Spec.Pi1.Data.programIv
       Spec.Pi1.Data.setupReference (Spec.Recursion.reference fold).inst.setup).verifyFrameWith

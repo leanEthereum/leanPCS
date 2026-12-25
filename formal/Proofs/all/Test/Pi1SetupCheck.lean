@@ -1,7 +1,7 @@
 module
 
 public import Test.Pi1Prover.Dump
-public import Security.Contracts
+public import Test.Fast.Contracts
 
 /-!
 # `pi1-setup-check`: π1's deployed setup commitments, from the program

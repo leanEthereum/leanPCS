@@ -199,7 +199,8 @@ pairs, `8/2^160 · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charge
 `Q/ε` at `Q = 2^64`: **139.61 bits** at 128 signatures, 137.63 at 8, 140.77 at 400 (`params/leanvm_rec_params.py`).
 The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest,
 and bounds them by `3 · 2^-138` a call at 8 and 128 signatures: **136.0 bits**, in the random-permutation model, for a
-program whose last instruction is not a `JUMP`.
+program whose last instruction is not a `JUMP` (the deployed one's, whose setup words commit to the deployed setup
+roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the theorem).
 
 ## 9. The prover
 

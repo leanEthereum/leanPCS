@@ -1,9 +1,8 @@
 module
 
 public import Spec.Membership.Data.Circuit
-public import Test.Fast.Membership
+public import Test.Fast.Contracts
 public import Spec.Membership.Data.Index
-public import Security.Contracts
 
 /-!
 # The membership specification's generated data, evaluated
