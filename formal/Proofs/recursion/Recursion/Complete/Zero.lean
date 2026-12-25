@@ -217,7 +217,7 @@ theorem zero {F : Fold} (hw : Pi2.Complete.WitnessFacts F) (ha : AlgebraClaims F
     simp only [Id.run_bind, Id.run_map] at ht'
     split at ht'
     · cases ht'
-    · rename_i c1 hc1
+    next c1 hc1 =>
       simp only [Id.run_map, Option.map_map] at ht'
       rcases h2 : Id.run (LeanPcs.Prover.commit (M := Id) g (circuitAt d c1).setupShape
         (setupWords (circuitAt d c1))) with _ | c2

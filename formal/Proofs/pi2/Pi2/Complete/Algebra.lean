@@ -130,10 +130,10 @@ theorem streamOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {str
   dsimp only at h
   split at h
   · cases h
-  · rename_i wc hwc
+  next wc hwc =>
     split at h
     · cases h
-    · rename_i qc hqc
+    next qc hqc =>
       obtain ⟨rfl, rfl, rfl⟩ : _ ∧ wc = wCom ∧ qc = qCom := by
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         exact ⟨h.1, h.2.1, h.2.2⟩
@@ -269,7 +269,7 @@ theorem algebraFacts_values : AlgebraFacts .values := by
   refine ⟨fun ht ↦ ?_, fun reduced hred ↦ ?_⟩
   · rw [ev]
     split
-    · rename_i h0
+    next h0 =>
       rw [sigmaAt_honest inst.circuit w t] at h0
       exact absurd h0 (valuesAll_ne hF.shape h16 hF.logN_le head _ hα ht)
     · exact ⟨_, rfl⟩

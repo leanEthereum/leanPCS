@@ -268,9 +268,6 @@ theorem foldl_kE (l : List K) (x : E) : l.foldl (fun z kap ↦ z * (z + kE kap))
 def runVal (D : Nat → E) (run : IndicatorRun) : E :=
   kE (run.steps.foldl (fun acc kap ↦ acc * kap) 1) / run.steps.foldl (fun z kap ↦ z * (z + kE kap)) (D run.pair)
 
-theorem foldl_mul_eq_prod (l : List K) : l.foldl (fun acc kap ↦ acc * kap) 1 = l.prod :=
-  (List.prod_eq_foldl).symm
-
 /-- **A run's value is its coset's sum** `Σ_(y ∈ span) 1/(X + γ(y))`, `X = A + γ(k)`, `γ = kE ∘ g` additive. -/
 theorem runVal_coset (g : Nat → K) (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) = g a + g b) (A : E) (D : Nat → E)
     (k p : Nat) (basis : List Nat) (hX : D p = A + kE (g k))
@@ -288,7 +285,7 @@ theorem runVal_coset (g : Nat → K) (hg0 : g 0 = 0) (hg : ∀ a b, g (a ^^^ b) 
   have hval : ∀ y, D p + kE (g y) = A + kE (g (k ^^^ y)) := fun y ↦ by rw [hX, hGx, add_assoc]
   unfold runVal
   dsimp only
-  rw [foldl_mul_eq_prod, kE_prod, foldl_kE, hsteps, ← sum_inv_spanList]
+  rw [Base.foldl_mul_eq_prod, one_mul, kE_prod, foldl_kE, hsteps, ← sum_inv_spanList]
   · rw [hspanL, List.map_map]
     exact congrArg List.sum (List.map_congr_left fun y _ ↦ by simp only [Function.comp, hval])
   · rw [subZ_stepsOf, hspanL, List.map_map]

@@ -62,7 +62,7 @@ theorem sigmaOf_spec {i : ℕ} (h : ∃ j, j < 2 ^ extBasis ∧ (sigmaPolyOf ins
   classical
   unfold sigmaOf
   split
-  · rename_i h'
+  next h' =>
     exact Nat.find_spec h'
   · contradiction
 

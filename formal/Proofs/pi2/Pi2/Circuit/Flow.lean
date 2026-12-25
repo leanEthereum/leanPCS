@@ -32,7 +32,7 @@ theorem allFrom_iff (f : Nat → Bool) (i n : Nat) :
     allFrom f i n = true ↔ ∀ k, i ≤ k → k < n → f k = true := by
   unfold allFrom
   split
-  · rename_i h
+  next h =>
     rw [Bool.and_eq_true, allFrom_iff f (i + 1) n]
     constructor
     · rintro ⟨h1, h2⟩ k hk hkn
@@ -41,7 +41,7 @@ theorem allFrom_iff (f : Nat → Bool) (i n : Nat) :
       · exact h2 k hk' hkn
     · intro H
       exact ⟨H i le_rfl h, fun k hk hkn ↦ H k (by omega) hkn⟩
-  · rename_i h
+  next h =>
     simp only [true_iff]
     intro k hk hkn
     omega

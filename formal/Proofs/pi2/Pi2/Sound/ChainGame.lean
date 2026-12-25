@@ -255,7 +255,7 @@ theorem always_experimentV (fold : Fold) (d : Spec.Recursion.Deployment) (progra
     rw [PcsUse.recorded_map]
     unfold chainF
     split
-    · rename_i input _ _ _
+    next input _ _ _ =>
       rw [PcsUse.recorded_map, Functor.map_map, Functor.map_map]
       exact PcsUse.always_map ((always_recorded_reduceF fold _ input).mono fun q hq ↦ ⟨q.2, rfl, hz, hq⟩)
     · rw [PcsUse.recorded_pure, map_pure]

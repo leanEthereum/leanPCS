@@ -68,7 +68,7 @@ theorem post_take (n : ℕ) : Post (take (m := Id) n) fun b ↦ b.length = n := 
   unfold Pi2.Sound.runC at e
   rw [e] at hr
   split at hr
-  · rename_i hle
+  next hle =>
     cases hr
     simp only [slice, List.length_take, List.length_drop]
     omega

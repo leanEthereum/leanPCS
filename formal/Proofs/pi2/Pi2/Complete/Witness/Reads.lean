@@ -80,8 +80,8 @@ theorem publicCounts_zero {L : Layout.Circuit} (hc : L.calls = [])
   have h := hp J hJ
   rw [List.getD_eq_getElem _ _ hJ] at h
   split
-  · rename_i i e; exact absurd e (h i).1
-  · rename_i i e; exact absurd e (h i).2
+  next i e => exact absurd e (h i).1
+  next i e => exact absurd e (h i).2
   · rfl
 
 /-! ## The reads and their scalars -/

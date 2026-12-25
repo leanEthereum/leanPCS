@@ -186,7 +186,7 @@ theorem blockTail_eq_some_iff (spec : VerifierSpec) (head : Head) (c : List E) (
   · rintro ⟨h, rfl⟩
     split at h
     · cases h
-    · rename_i hs
+    next hs =>
       have hset := blockFinish_setup h
       rw [hset]
       have hs' : head.t * tl.at_.cDen * tl.den * tl.p0 ≠ 0 := hsolve ▸ hs
@@ -195,7 +195,7 @@ theorem blockTail_eq_some_iff (spec : VerifierSpec) (head : Head) (c : List E) (
       exact ⟨by rw [ite_eq_left hcheck]; exact h, fun h0 ↦ hs' (by rw [h0, mul_zero])⟩
   · rintro ⟨h, hp⟩
     split at h
-    · rename_i hcheck
+    next hcheck =>
       obtain ⟨ht, hd, hc⟩ := blockFinish_ne_zero h (BlockTail.of_w spec head x b)
       have hs' : head.t * tl.at_.cDen * tl.den * tl.p0 ≠ 0 := by simp [ht, hd, hc, hp]
       have hsol : tl.solved head.t (lastOf c x) = sigma :=
@@ -244,9 +244,9 @@ theorem foldCell_half (a : ℕ → E) (w : Array E) {r c : ℕ} (hr : 1 ≤ r) (
   rw [mleAt_succ]
   have hy : omega (c >>> s) = if c < 2 ^ s then 0 else 1 := by
     split
-    · rename_i hlt
+    next hlt =>
       rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt hlt, omega_zero]
-    · rename_i hge
+    next hge =>
       have h1 : c >>> s = 1 := by
         rw [Nat.shiftRight_eq_div_pow]
         have := Nat.div_lt_of_lt_mul (by rw [pow_succ] at hc; linarith : c < 2 ^ s * 2)
@@ -418,7 +418,7 @@ theorem blockPoly_spec (hd : spec.blockDiagonal = true) (hrole : ∀ g ∈ spec.
 theorem blockPoly_natDegree : (blockPoly spec head a sigma).natDegree ≤ 3 := by
   unfold blockPoly
   split
-  · rename_i h
+  next h =>
     exact (Classical.choose_spec (exists_blockPoly head a sigma h.1 h.2.1 h.2.2)).1
   · simp
 

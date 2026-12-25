@@ -175,11 +175,11 @@ theorem msgBit_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length /
     msgBit (blockOf data b) i = padBit data (1088 * b + i) := by
   unfold blockOf msgBit padBit
   split
-  · rename_i hwhole
+  next hwhole =>
     rw [getD_take_drop _ _ _ (by omega), ite_eq_left (by omega)]
     unfold msgBit
     rw [show (1088 * b + i) / 8 = 136 * b + i / 8 by omega, show (1088 * b + i) % 8 = i % 8 by omega]
-  · rename_i hlast
+  next hlast =>
     have hb' : b = data.length / 136 := by omega
     subst hb'
     have hlen : (data.drop (136 * (data.length / 136))).length = data.length - 136 * (data.length / 136) :=

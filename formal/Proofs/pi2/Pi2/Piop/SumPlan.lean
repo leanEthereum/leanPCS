@@ -273,7 +273,7 @@ theorem lin_eval_of_single {l : Lin} {x : Nat} (h : l.single = some x) (cell : N
         obtain ⟨k, x'⟩ := t
         simp only [Lin.single] at h
         split at h
-        · rename_i hk
+        next hk =>
           cases h
           show 0 + k.eval gammas * cell x = cell x
           rw [coeff_eval_of_isOne hg0 hk, zero_add, one_mul]

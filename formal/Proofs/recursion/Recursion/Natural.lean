@@ -222,7 +222,7 @@ theorem verifyWith_natural (inst : Instance) (claim stream : Bytes) :
   unfold Instance.verifyWith
   split
   · exact hpure _
-  · rename_i publicInput _
+  next publicInput _ =>
     rw [hbind, PcsUse.keccak256With_natural φ hpure hbind]
     refine bind_congr fun seed ↦ ?_
     rw [hbind]

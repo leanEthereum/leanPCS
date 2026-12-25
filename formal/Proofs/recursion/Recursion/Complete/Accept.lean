@@ -107,22 +107,22 @@ theorem proveWitness_some {inst : Instance} {claim reads : Bytes} {w : Array K} 
   unfold proveWitnessWith at h
   simp only [Id.run_bind] at h
   split at h
-  · rename_i stream wCom qCom h1
+  next stream wCom qCom h1 =>
     simp only [Id.run_bind] at h
     split at h
-    · rename_i reduced h2
+    next reduced h2 =>
       simp only [Id.run_bind] at h
       split at h
-      · rename_i sCom h3
+      next sCom h3 =>
         simp only [Id.run_bind] at h
         split at h
-        · rename_i pw h4
+        next pw h4 =>
           simp only [Id.run_bind] at h
           split at h
-          · rename_i ps h5
+          next ps h5 =>
             simp only [Id.run_bind] at h
             split at h
-            · rename_i pq h6
+            next pq h6 =>
               exact ⟨stream, wCom, qCom, reduced, sCom, pw, ps, pq, h1, h2, h3, h4, h5, h6,
                 (Option.some.inj h).symm⟩
             · simp at h

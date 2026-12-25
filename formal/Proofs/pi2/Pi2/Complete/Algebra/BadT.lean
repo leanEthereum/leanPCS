@@ -122,7 +122,7 @@ theorem tPoly_ne_zero {c : Circuit} (S : Shape c) (h16 : minLogStack ≤ c.logN)
 theorem card_tBad (c : Circuit) (α : E) : (tBad c α).card ≤ 2 ^ 28 := by
   unfold tBad
   split
-  · rename_i h24
+  next h24 =>
     have hch := natDegree_chPoly_le c α
     have h1 : (chPoly c α + X * QuotientSecurity.digitPoly c.logN).natDegree ≤ 2 ^ c.logN + 1 :=
       (natDegree_add_le _ _).trans (max_le (by omega) (by rw [natDegree_xz]))

@@ -73,7 +73,7 @@ theorem always_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
   unfold reduceF
   split
   · exact fun R h ↦ by cases h
-  · rename_i P hP
+  next P hP =>
     refine PcsUse.always_bind (always_true _) fun seed _ ↦ PcsUse.always_bind (always_true _) fun sts _ ↦ ?_
     exact fun R h ↦ ⟨_, P, rfl, hP, rfl, rfl, h⟩
 
@@ -87,7 +87,7 @@ theorem always_acceptsF (fold : Fold) (d : Spec.Recursion.Deployment) (st : Setu
         verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.states = some R := by
   unfold acceptsF
   split
-  · rename_i input statement hin hst
+  next input statement hin hst =>
     refine PcsUse.always_bind (always_reduceF fold _ input) fun p hp ↦ ?_
     obtain ⟨chain, r⟩ := p
     have key : ∀ (r' : ReadsF), r'.chain = chain → r'.reduced = r → ∀ input' r'' R,

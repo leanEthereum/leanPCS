@@ -202,7 +202,7 @@ theorem streamMsgBit_val (hok : F.ok c = true) (hw : Satisfied c w) {tr : Trace}
   show F.val c w (if (tr.bitCopy.getD (8 * i + j) noneV != noneV) = true then tr.bitCopy.getD (8 * i + j) 0
     else tr.bitSelf.getD (8 * i + j) 0) = _
   split
-  · rename_i hc
+  next hc =>
     rcases (hs i hi hh j hj).2 with h | h
     · simp only [bne_iff_ne, ne_eq] at hc; exact absurd h hc
     · rw [← Flow.linOf_eval hok hw (fun _ ↦ false) spongeFuel]

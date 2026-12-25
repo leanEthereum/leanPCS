@@ -91,7 +91,7 @@ theorem card_tBadBlock (c : Circuit) (w : Array K) (α : E) : (tBadBlock c w α)
   have h1 := card_tBad c α
   have h2 : (if c.logN ≤ 24 then (wPoly c.logN w).roots.toFinset else ∅).card ≤ 2 ^ 24 := by
     split
-    · rename_i h24
+    next h24 =>
       have hd : (wPoly c.logN w).natDegree < 2 ^ c.logN := by unfold wPoly; exact natDegree_mlePoly_lt _ _
       have hb : 2 ^ c.logN ≤ 2 ^ 24 := Nat.pow_le_pow_right (by norm_num) h24
       exact (Multiset.toFinset_card_le _).trans ((card_roots' _).trans (by omega))

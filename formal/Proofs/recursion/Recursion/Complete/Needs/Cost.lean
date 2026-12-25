@@ -334,7 +334,7 @@ theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.P
       dsimp only
       split
       · exact alwaysOk_throw _ _
-      · rename_i publicInput hpi
+      next publicInput hpi =>
         exact alwaysOk_pure hpi
 
 /-- **The label's hash** on a claim of π2's form: one block of at most `124` bytes. -/

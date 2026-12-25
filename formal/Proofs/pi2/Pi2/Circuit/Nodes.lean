@@ -211,7 +211,7 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
   unfold inputOf
   refine ⟨hL, ?_⟩
   split
-  · rename_i h24
+  next h24 =>
     subst h24
     simp only [ite_true, Bool.and_eq_true] at hpack
     obtain ⟨⟨h0, h1⟩, h2⟩ := hpack
@@ -220,10 +220,10 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
       pack_stream hok hw hb h2 (hr _ _ (by omega) (by omega)) (by omega)]
     unfold scalarOfBytes eNew
     rw [sub_slice _ _ _ _ _ (by omega), sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
-  · rename_i h24
+  next h24 =>
     rw [ite_eq_right h24] at hpack
     split
-    · rename_i h16
+    next h16 =>
       subst h16
       simp only [ite_true, Bool.and_eq_true] at hpack
       obtain ⟨⟨h0, h1⟩, h2⟩ := hpack
@@ -232,7 +232,7 @@ theorem input_hashed (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck 
       unfold rootHeadOfBytes eNew
       rw [sub_slice _ _ _ _ _ (by omega), List.take_take, Nat.min_eq_left (by omega)]
       rfl
-    · rename_i h16
+    next h16 =>
       rw [ite_eq_right h16] at hpack
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hpack
       obtain ⟨⟨⟨_, h0⟩, h1⟩, h2⟩ := hpack
@@ -367,11 +367,11 @@ theorem mask_bit (width : Nat) {j : Nat} (hj : j < 64) :
     (if width ≥ 64 then (0 : UInt64) - 1 else ((1 : UInt64) <<< width.toUInt64) - 1).toBitVec.getLsbD j =
       (decide (64 ≤ width) || decide (j < width)) := by
   split
-  · rename_i h
+  next h =>
     rw [← BitVec.testBit_toNat, UInt64.toNat_toBitVec, show ((0 : UInt64) - 1).toNat = 2 ^ 64 - 1 from rfl,
       Nat.testBit_two_pow_sub_one]
     simp [h, hj]
-  · rename_i h
+  next h =>
     have hw' : (width.toUInt64).toNat = width := UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)
     have h1 : ((1 : UInt64) <<< width.toUInt64).toNat = 2 ^ width := by
       rw [UInt64.toNat_shiftLeft, hw', Nat.mod_eq_of_lt (by omega : width < 64), UInt64.toNat_one, Nat.one_shiftLeft,
@@ -385,7 +385,7 @@ theorem inputOf_c0_bit (b : Spec.Bytes) (len : Nat) (hb : b.length = len) {j : N
     (inputOf b len).c0.toBitVec.getLsbD j = (decide (j < 8 * len) && byteBit b (len - 1 - j / 8) (j % 8)) := by
   unfold inputOf
   split
-  · rename_i h24
+  next h24 =>
     subst h24
     unfold scalarOfBytes eNew
     simp only [K.toBitVec_ofLane]
@@ -396,7 +396,7 @@ theorem inputOf_c0_bit (b : Spec.Bytes) (len : Nat) (hb : b.length = len) {j : N
     unfold byteBit
     rw [getD_take_drop' _ (by omega), show 16 + (8 - 1 - j / 8) = 24 - 1 - j / 8 by omega]
   · split
-    · rename_i _ h16
+    next _ h16 =>
       subst h16
       unfold rootHeadOfBytes eNew
       simp only [K.toBitVec_ofLane]
@@ -420,11 +420,11 @@ theorem shiftRight_bit (x : UInt64) {s : Nat} (hs : s < 64) (j : Nat) :
 theorem term_bit (P : Prop) [Decidable P] {k : Nat} (hk : P → k < 64) (β : Bool) (j : Nat) :
     (if P then mono k * ofBool β else 0).toBitVec.getLsbD j = (decide P && decide (j = k) && β) := by
   split
-  · rename_i hp
+  next hp =>
     cases β
     · simp
     · simp [mono_bit (hk hp) j, hp]
-  · rename_i hp
+  next hp =>
     simp [hp]
 
 /-- **A bit field's limb holds it**: the packed bits of the field, of a hashed read. -/
@@ -460,10 +460,10 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     intro e
     simp only [Function.comp_apply]
     split
-    · rename_i hcond
+    next hcond =>
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
       simp [Option.elim, hcond]
-    · rename_i hcond
+    next hcond =>
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
       simp [Option.elim, hcond]
   have hv : F.val c w (L.getD 0 0) = ((List.range (8 * len)).map fun e ↦
@@ -747,7 +747,7 @@ theorem bitsNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
   simp only [Bool.and_eq_true, beq_iff_eq] at hc
   obtain ⟨-, ⟨⟨hL, h1⟩, h2⟩, hc⟩ := hc
   split at hc
-  · rename_i offset len hvn
+  next offset len hvn =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true, and_assoc] at hc
     obtain ⟨hlen, hall, hs, hwd, -, hp⟩ := hc
     rw [valuesOf_getD hv (by rw [hvn]; simp [operandsOf]), hvn]
@@ -784,7 +784,7 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     obtain ⟨⟨hL, hlen⟩, hc⟩ := hc
     show ElemOk _ _ (inputOf (Spec.bytesAt (streamOf c F tr w) offset len) len)
     split at hc
-    · rename_i hall
+    next hall =>
       simp only [List.all_eq_true, List.mem_range] at hall
       exact input_hashed hok hw hb hlen hall hL hc
     · simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, Bool.not_eq_true'] at hc

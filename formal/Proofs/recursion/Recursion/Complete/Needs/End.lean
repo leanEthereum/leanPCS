@@ -42,7 +42,7 @@ theorem checkT_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (st
   have hs : Pi2.Sound.Shaped F (instanceAt d st) := ⟨hreads, hd.fold d hdd st.pi1, hd.logRow d hdd st.pi1⟩
   unfold checkTWith
   split
-  · rename_i input statement _ _
+  next input statement _ _ =>
     have hv : (verifyTWith Rpm.queryPermutation (instanceAt d st) (input.take claimBytesLen)
         (input.drop claimBytesLen)).QueryCostAtMost Rpm.permutationCallCost (2 ^ 6) := by
       have e := Pi2.Sound.reduceOf_eq hs input
@@ -85,7 +85,7 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
       dsimp only
       split
       · exact alwaysOk_throw _ _
-      · rename_i publicInput hpi
+      next publicInput hpi =>
         exact alwaysOk_pure ⟨hpi, ho pi1 rfl⟩
 
 /-- π2's prover's and the frame check's calls after π1's proof. -/

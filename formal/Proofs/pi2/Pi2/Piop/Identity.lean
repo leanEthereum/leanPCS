@@ -168,7 +168,7 @@ theorem pushPoly_eval_values {c : Circuit} (S : Shape c) (hrow : c.logRow < 5) (
     have hVN : V g = N g * groupValue gammas cells g := by
       simp only [V]
       split
-      · rename_i hlen
+      next hlen =>
         obtain ⟨i, hi⟩ := List.length_eq_one_iff.mp hlen
         have : N g = 1 := by simp [N, gfold, groupDens, hi]
         rw [this, one_mul]
