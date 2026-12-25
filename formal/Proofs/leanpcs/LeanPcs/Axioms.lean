@@ -33,6 +33,9 @@ import LeanPcs.Common.Transfer
 import LeanPcs.Common.TwoHash.Defs
 import LeanPcs.Common.TwoHash.Indiff.Games
 import LeanPcs.Common.TwoHash.Indiff.Main
+import LeanPcs.Common.TwoHash.Indiff.PermFlag
+import LeanPcs.Common.TwoHash.Indiff.PermFun
+import LeanPcs.Common.TwoHash.Indiff.Projections
 import LeanPcs.Common.TwoHash.Indiff.Support
 import LeanPcs.Common.TwoHash.Sponge
 import LeanPcs.Common.Weight
