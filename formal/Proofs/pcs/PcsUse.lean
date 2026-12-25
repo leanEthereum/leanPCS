@@ -24,6 +24,7 @@ public import PcsUse.Agree
 public import PcsUse.FoldChal
 public import PcsUse.Chain
 public import PcsUse.Honest
+public import PcsUse.Opening
 
 /-!
 # PcsUse
@@ -68,6 +69,8 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
 * `PcsUse.Chain`: the PIOPs' Keccak-256 chains in a transcript (runs, states, challenges, their bad sets), and costs;
 * `PcsUse.Honest`: what the completeness proofs share: honest runs through monad morphisms and at a function for the
   permutation (`bridge`), staged games and their stops (`AlwaysE`, `AlwaysR`, `CostE`);
+* `PcsUse.Opening`: **a staged game's honest opening is refused with probability at most `completenessBound`**
+  (`openingGame_le`, `openingGameD_le`: its shape chosen by the run, the game stopping without the opening or not);
 * `PcsUse.Agree`: on a capacity-fresh transcript, honest commitments, openings and the verifier return their run over a
   function agreeing with the transcript (`always_recorded_commitH_agree`, `always_recorded_verifyFoldsH_agree`);
 * `PcsUse.Cost`: leanPCS's prover's calls, level by level (`levelsCost`);

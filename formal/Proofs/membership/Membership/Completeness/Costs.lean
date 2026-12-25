@@ -1,7 +1,8 @@
 -- New here: the calls of membership's honest prover and of its frame's check.
 module
 
-public import Membership.Completeness.Opening
+public import Membership.Completeness.Staged
+public import PcsUse.Opening
 public import Membership.Soundness.Chals
 public import PcsUse.Cost
 public import PcsUse.Honest
