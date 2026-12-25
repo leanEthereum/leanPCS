@@ -190,7 +190,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   for uniform coins. The recursion, at 8 and 128 signatures: π2 148.20 bits in D8t and 148.62 in S32 (`pi2Bound`: its
   weakest round, `2^-148.2` a call in D8t and `2^-148.6` in S32, `3 · 2^-160` for its openings' and the setups'
   extraction; and the transcript's
-  collisions `(Q + 2^42)²/2^314`); π1-rec4 151.95 bits (`ksBound`: its rounds summed, `2^-152` a call, and
+  collisions `(Q + 2^42)²/2^315`); π1-rec4 151.95 bits (`ksBound`: its rounds summed, `2^-152` a call, and
   `(Q + 2^41)²/2^313`), 151.95 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
   148.20 bits in D8t and 148.62 in S32 plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
   theorem bounds; 400
