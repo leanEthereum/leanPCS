@@ -20,7 +20,7 @@ the Flock soundness of both blocks and the Keccak-f block's terminal (`KeccakVmP
 
 namespace KeccakVmProofs.UniStatement
 
-open KeccakVmProofs.UniStatement Spec.Field Finset
+open KeccakVmProofs.UniStatement Spec.Field Finset LeanPcs.Field
 
 /-- Subtraction is addition in `E`. -/
 theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
@@ -40,7 +40,7 @@ theorem tx_ofLane_phiFold (v : ℕ) : ∀ n : ℕ,
   | n + 1 => by
     rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.sum_range_succ,
       ← tx_ofLane_phiFold v n]
-    split_ifs <;> simp [Base.ofLane_xor]
+    split_ifs <;> simp [LeanPcs.Field.ofLane_xor]
 
 /-- **`phi` is `φ_8`**: the code's `UInt64` xor of the basis words is the sum in `K`. -/
 theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := by

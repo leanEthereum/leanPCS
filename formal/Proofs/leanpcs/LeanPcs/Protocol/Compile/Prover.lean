@@ -1,8 +1,7 @@
 /-
   LeanPcs.Protocol.Compile.Prover
 
-  The honest prover's proof-of-work search: the nonce encoding, the proof of work of a nonce and
-  the bounded search for the smallest passing nonce.
+  The honest prover's proof-of-work search over `Id`, and the check its nonce passes.
 -/
 
 module
@@ -15,32 +14,27 @@ public import LeanPcs.Protocol.OpenPruned
 import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# The honest prover's proof-of-work search
+# The proof-of-work search
 
 The proof of work is `grind` (`crates/prover/fiat_shamir_prover/src/lib.rs`): the smallest `u64`
-nonce `n`, as the scalar with limbs `(n, 0, 0)` (`nonceOf`), which absorbed as a nonce makes the low
-`bits` bits of the permutation's fourth lane zero (`powStep`, `nonceOk`). Here the search is bounded
-by a `fuel`: nonces `0, …, fuel - 1` (`findNonce`).
-
-## Main results
-
-* `powOk_of_findNonce`: a nonce the search returns passes the check `run` makes.
+nonce `n`, as the scalar with limbs `(n, 0, 0)` (`LeanPcs.WhirProver.nonceOf`), which absorbed as a
+nonce makes the low `bits` bits of the permutation's fourth lane zero. Here the search is bounded by a
+`fuel`: nonces `0, …, fuel - 1` (`findNonce`), and the nonce it finds passes the check the verifier
+makes (`powOk_of_findNonce`).
 -/
 
 namespace LeanPcs.Protocol.Compile
 
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
+open LeanPcs.WhirProver (nonceOf)
 
 @[expose] public section
 
-/-! ## The compiled honest prover -/
+/-! ## The search -/
 
 section Prover
 
 variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
-
-/-- The nonce `n` as a scalar: limb `0` holds the 64-bit word `n`. -/
-def nonceOf (n : ℕ) : E := E.ofLimbs (K.ofBits n) 0 0
 
 /-- The proof of work of a nonce at the sponge `sp`: the nonce absorbed with tag `4` and
 permuted, the permutation's fourth lane; and the sponge after it, with the waiting challenge
@@ -56,8 +50,6 @@ def findNonce (bits : ℕ) (sp : Sponge) (fuel : ℕ) : Option E :=
   ((List.range fuel).find? fun n ↦ nonceOk F bits sp (nonceOf n)).map nonceOf
 
 end Prover
-
-/-! ## The search's result -/
 
 section Simulation
 

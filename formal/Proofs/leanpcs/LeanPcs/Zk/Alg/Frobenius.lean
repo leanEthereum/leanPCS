@@ -32,7 +32,7 @@ import Mathlib.Tactic.LinearCombination
 
 namespace LeanPcs.ZkAlg
 
-open Polynomial Spec.Field
+open Polynomial Spec.Field LeanPcs.Field
 
 /-! ## The degree, and membership in `K` -/
 

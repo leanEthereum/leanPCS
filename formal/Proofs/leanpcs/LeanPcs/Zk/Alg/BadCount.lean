@@ -15,7 +15,7 @@ coordinate tied to a function of the others, and a zero of a nonzero multilinear
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg Finset
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.ZkAlg Finset LeanPcs.Field
 
 private theorem getD_ofFn {n : ℕ} (f : Fin n → E) (i : ℕ) (h : i < n) :
     (List.ofFn f).getD i 0 = f ⟨i, h⟩ := by

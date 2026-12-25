@@ -31,7 +31,7 @@ transfer starts from the stopped game (`real_close_rom`).
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open LeanPcs.WhirProver (Script)
 open LeanPcs.Prover

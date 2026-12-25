@@ -56,7 +56,7 @@ namespace PcsUse.Chain
 
 section
 open OracleComp OracleSpec
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 export PcsUse (always_true)
@@ -79,7 +79,7 @@ theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
     (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
     (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
+  LeanPcs.Complete.free_bind _ hc hf
 
 /-- `pure` makes no call. -/
 theorem cost_pure {α : Type} (x : α) (a : ℕ) :
@@ -145,7 +145,7 @@ end
 /-! ## Challenges -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 /-- The challenge of a Keccak-256 digest: its last 24 bytes. -/
@@ -156,7 +156,7 @@ end
 /-! ## Keccak-256 runs -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open PcsUse (Always)
 open LeanPcs (PermutationTranscript)
@@ -189,7 +189,7 @@ end
 
 section
 attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFintypeVector
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet)
 open LeanPcs (Digest320)
 /-- **The Keccak-256 evaluation of `H` whose chain state is `st`**, the first found. -/
@@ -233,7 +233,7 @@ open Classical
 theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = KeccakHash.wordBytes d[0] := by
   unfold stateOf KeccakHash.digestBytes LeanPcs.truncate256
   simp only [Vector.toList_mk, List.flatMap_cons]
-  exact List.take_left' (PcsUse.length_wordBytes _)
+  exact List.take_left' (LeanPcs.Protocol.KeccakHash.wordBytes_length _)
 
 /-- A chain state has 32 bytes. -/
 theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _
@@ -299,7 +299,7 @@ end
 /-! ## Fresh answers -/
 
 section
-open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open LeanPcs (Digest320)

@@ -33,7 +33,7 @@ commitments and openings over the permutation. From π1's completeness (`Pi1.Com
 
 namespace Recursion.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover PcsUse Pi1.Complete LeanPcs.Field
 open PcsUse.Honest (AlwaysOk alwaysOk_bind alwaysOk_lift alwaysOk_pure alwaysOk_throw alwaysOk_true CostE costE_bind
   costE_lift costE_pure costE_throw costE_mono costE_bind_always)
 

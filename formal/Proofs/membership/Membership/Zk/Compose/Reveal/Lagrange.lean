@@ -4,7 +4,7 @@ module
 public import Membership.Zk.Compose.Reveal.Reveal
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic
-public import Base.Field.Facts
+public import LeanPcs.Field
 
 /-!
 # The Lagrange basis of an additive subgroup meets `LagrangeAt`
@@ -20,7 +20,7 @@ at `z`, `L_y(z) = Π_{y' ∈ T', y' ≠ y} (z + y')/(y + y')`, is `κ/(z + y)` w
 
 namespace Membership.Zk.Compose
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 
 /-- A finite set of `K` closed under addition and holding `0`: an additive subgroup in characteristic 2. -/
 structure AddClosed (D : Finset K) : Prop where
@@ -47,15 +47,15 @@ theorem lagrangeW_mul {D : Finset K} (hD : AddClosed D) {y : K} (hy : y ∈ D) (
       rw [Finset.mem_erase] at hy' ⊢
       refine ⟨fun h ↦ hy'.1 ?_, hD.add _ hy _ hy'.2⟩
       have : y + y' + y = y := by rw [h, zero_add]
-      rw [add_comm y y', add_assoc, Base.add_self_K, add_zero] at this
+      rw [add_comm y y', add_assoc, LeanPcs.Field.add_self_K, add_zero] at this
       exact this
     · intro b hb
       rw [Finset.mem_erase] at hb ⊢
       refine ⟨fun h ↦ hb.1 ?_, hD.add _ hy _ hb.2⟩
       have : y + (y + b) = y + y := by rw [h]
-      rwa [← add_assoc, Base.add_self_K, zero_add] at this
-    · intro y' _; rw [← add_assoc, Base.add_self_K, zero_add]
-    · intro b _; rw [← add_assoc, Base.add_self_K, zero_add]
+      rwa [← add_assoc, LeanPcs.Field.add_self_K, zero_add] at this
+    · intro y' _; rw [← add_assoc, LeanPcs.Field.add_self_K, zero_add]
+    · intro b _; rw [← add_assoc, LeanPcs.Field.add_self_K, zero_add]
     · intro y' _; rfl
   unfold lagrangeW vanish
   rw [Finset.prod_div_distrib, ← map_prod, hden, div_mul_eq_mul_div, ← Finset.prod_erase_mul _ _ hy]
@@ -67,8 +67,8 @@ theorem vanish_add_one {D : Finset K} (hD : AddClosed D) (h1 : (1 : K) ∈ D) (z
   refine Finset.prod_nbij' (fun y ↦ 1 + y) (fun y ↦ 1 + y) ?_ ?_ ?_ ?_ ?_
   · intro y hy; exact hD.add _ h1 _ hy
   · intro y hy; exact hD.add _ h1 _ hy
-  · intro y _; rw [← add_assoc, Base.add_self_K, zero_add]
-  · intro y _; rw [← add_assoc, Base.add_self_K, zero_add]
+  · intro y _; rw [← add_assoc, LeanPcs.Field.add_self_K, zero_add]
+  · intro y _; rw [← add_assoc, LeanPcs.Field.add_self_K, zero_add]
   · intro y _
     simp only [map_add, map_one]
     ring

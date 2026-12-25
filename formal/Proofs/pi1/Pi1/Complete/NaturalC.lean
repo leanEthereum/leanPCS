@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Flock LeanPcs.Field
 open HashSig.OverPermutation (map_natural)
 open PcsUse (keccak256With_natural)
 

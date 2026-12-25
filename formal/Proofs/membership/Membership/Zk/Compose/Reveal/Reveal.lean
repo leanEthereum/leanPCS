@@ -36,7 +36,7 @@ of the uniform distribution is uniform (`map_uniform_of_card_fiber`).
 
 namespace Membership.Zk.Compose
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open LeanPcs.ZkAlg (combo combo_apply)
 
 section Fibers

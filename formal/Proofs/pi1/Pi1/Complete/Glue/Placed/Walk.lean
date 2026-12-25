@@ -21,7 +21,7 @@ constraint quotient's chunks, each heap block's.
 
 namespace Pi1.Complete.Glue.Placed
 
-open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core LeanPcs.Field
 
 /-- **A term placed**: a column term's column listed, its point of at least the column's variables. -/
 def TPlaced (X : Shape) (tm : Term E) : Prop :=

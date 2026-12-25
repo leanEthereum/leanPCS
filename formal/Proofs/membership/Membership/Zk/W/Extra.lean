@@ -4,7 +4,7 @@ public import Membership.Zk.W.Conds
 public import PcsUse.Zk.Instance
 public import Membership.Zk.W.Basic
 public import PcsUse.Zk.AlgInterface
-import Base.Field.Facts
+import LeanPcs.Field
 import LeanPcs.Zk.FirstMessage
 import LeanPcs.Zk.Alg.Bad
 import LeanPcs.Zk.Alg.Cancel
@@ -178,7 +178,7 @@ theorem exists_masks_firstCoeff_W (he : runBits ≤ e) (p : Vector E (e + 5)) (z
     refine (multilinearEval_toList (n := e + 7) _ zf).trans ?_
     rw [hev, cubeEq_cons, cubeEq_cons, hDdef]
     simp only [eqb_true, eqb_false]
-    linear_combination hA' + hB' + (c / ε) * Base.two_eq_zero_E
+    linear_combination hA' + hB' + (c / ε) * LeanPcs.Field.two_eq_zero_E
   · rw [toList_point, ← ofFn_getD z hz]
     refine (headD_prodRound_level0 ε (pointFn p) zf _).trans ?_
     rw [hev, hev, linePoint_one_hC (pointFn p), pointFn_hC, linePoint_one_hC zf,

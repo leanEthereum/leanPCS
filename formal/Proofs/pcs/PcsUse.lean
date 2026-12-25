@@ -60,7 +60,7 @@ random-permutation model (`Rpm.Comp`, `Rpm.Pr`), generic in the protocol:
   verifier on the claim (`verifyBytesWith_claimBytes`);
 * `PcsUse.Games`: a protocol's experiment as a recorded game (`recorded_seq`: a recorded setup and a recorded
   adversary are one recorded game, the logs one after the other; `Pr_run_recorded`), and the calls
-  (`queryCostAtMost_bind`, `queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
+  (`queryCostAtMost_recorded`, `honestCommitment_cost`: `2^40`);
 * `PcsUse.Zk`: the steps of leanPCS's zero-knowledge proof (`LeanPcs.Zk`)
   generalized to any masked layout (`ZkLayout`, namespace `LeanPcs.Zk.Masked`), which membership's zero knowledge
   composes; `PcsUse.Zk.Layouts`, what the membership proof's `W` and `T` layouts must satisfy. Only the

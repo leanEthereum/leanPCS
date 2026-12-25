@@ -93,8 +93,8 @@ the successor `main` returns is fixed by `xor_refines_iff` under `soundness`.
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics LeanPcs.Field
 
 /-! ## The row -/
 

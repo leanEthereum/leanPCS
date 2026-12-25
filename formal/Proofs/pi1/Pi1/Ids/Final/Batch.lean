@@ -27,7 +27,7 @@ commitments' words (`HoldsW`: `C1`'s `w1`, `C2`'s `w2`, the setup's words), the 
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset LeanPcs.Field
 
 /-- **A claim holds of words**: as many variables as the point's coordinates, and their multilinear extension
 (`multilinearEval`, word `t` at the bits of `t`, bit `0` first) at the point is the value (`LeanPcs.PcsClaim.Holds`). -/

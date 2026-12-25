@@ -26,7 +26,7 @@ claims and π2's three, and each opening is accepted (π1's by `Pi1Honest`, π2'
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural
+open Spec Spec.Pi2 Spec.Field LeanPcs.Semantics Recursion.Natural LeanPcs.Field
 open Security.Recursion
 
 /-! ## The frame's bytes -/

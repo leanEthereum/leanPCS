@@ -49,7 +49,7 @@ final inequality (below) uses.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 
 variable {X : Type} {σ : SeedsGen kit X} {P : VerifierProgram Bool}
 
@@ -587,7 +587,7 @@ factor is the proof of work's result on its third lane, `1`.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/

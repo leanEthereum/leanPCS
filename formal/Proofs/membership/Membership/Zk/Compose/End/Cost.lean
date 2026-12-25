@@ -364,8 +364,6 @@ section LazyW
 attribute [local instance] wZkLayout
 
 open LeanPcs.Prover
-open LeanPcs.WhirProver (Tree)
-
 theorem liftE_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
     Common.QueryCostAtMost (envOps.lift (Rpm.liftCoins c)) envCost 0 := by
   induction c with

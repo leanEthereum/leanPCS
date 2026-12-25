@@ -197,7 +197,7 @@ theorem rateBytes_take (s : KeccakState) :
   unfold rateBytes KeccakHash.digestBytes
   rw [h17, List.flatMap_append]
   apply List.take_left'
-  simp [PcsUse.length_wordBytes]
+  simp [LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- The challenge of the first `32` bytes of `out` is the challenge of `out` at `0`. -/
 theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by

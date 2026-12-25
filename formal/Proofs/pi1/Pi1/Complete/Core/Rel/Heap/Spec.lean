@@ -2,6 +2,7 @@
 -- the verifier's.
 module
 
+public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.Heap.Leaves
 public import Pi1.Complete.Core.Trace.Bus.Prints
 
@@ -26,7 +27,7 @@ heap is made (`heapOf … = some heap`) and it satisfies `HeapFacts`:
 namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core LeanPcs.Field
 
 /-! ## `heapOf`, unfolded -/
 
@@ -90,10 +91,6 @@ theorem blocksFrom_mem (base : Nat) : ∀ (used : List (Leaves × Nat)) (o : Nat
       have := Nat.two_pow_pos b.r
       exact ⟨List.mem_cons_of_mem _ h1, by omega, by omega⟩
 
-/-- The heights of a valid shape: one a table. -/
-theorem length_heights (s : Shape) (hv : s.validate = true) : s.heights.length = nTables :=
-  length_heights_of_validate hv
-
 /-- **The used blocks**: each its kind's size, a kind that has leaves, a table among the six. -/
 theorem usedOf_mem (s : Shape) (hv : s.validate = true) :
     ∀ p ∈ usedOf s.logMemory s.logBytecode s.heights,
@@ -112,7 +109,7 @@ theorem usedOf_mem (s : Shape) (hv : s.validate = true) :
     refine ⟨?_, by simp, fun t' ht' ↦ ?_⟩
     · simp [rOf, List.getD_eq_getElem?_getD, hi]
     · cases ht'
-      rw [← length_heights s hv]
+      rw [← Pi1.length_heights_of_validate hv]
       exact hi
 
 /-! ## Products -/
@@ -180,7 +177,7 @@ theorem prod_usedOf (trace : Trace) (hv : trace.shape.validate = true) (g : Leav
       g .memory * (g .bytecode * ((List.range nTables).map fun t ↦ g (.table t)).prod) := by
   have hz : ((trace.shape.heights.zipIdx.map fun (r, t) ↦ ((.table t : Leaves), r)).map (g ·.1)) =
       (List.range nTables).map fun t ↦ g (.table t) := by
-    rw [← length_heights _ hv]
+    rw [← Pi1.length_heights_of_validate hv]
     refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
     simp [List.getElem_zipIdx]
   simp only [usedOf, List.cons_append, List.nil_append, List.map_cons, List.prod_cons]

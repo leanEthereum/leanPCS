@@ -28,7 +28,7 @@ the caches, or the log is bad with the leaves `e` planted. The rules:
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal

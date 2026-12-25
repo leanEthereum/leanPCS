@@ -2,7 +2,7 @@
 module
 
 public import KeccakVmProofs.KeccakFlock.TerminalCore
-public import Base.Field.Facts
+public import LeanPcs.Field
 
 @[expose] public section
 
@@ -21,7 +21,7 @@ With the row and column word weights factored as the eq tables of an 11-coordina
 
 namespace KeccakFlock.Core
 
-open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement
+open Spec.Field Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement LeanPcs.Field
 open Base.Keccak
 
 /-- A word's eq weight from its lane, kind and round fields' tables. -/
@@ -180,7 +180,7 @@ theorem constants_eq : constants Ew lr rd kr5 = Ew 0 * ∑ q ∈ range 32, wordW
   simp only [Finset.sum_range_succ, Finset.sum_range_zero, zero_add, portW, groupW, kindW]
   norm_num
   linear_combination (-(Ew 0 * kr5 * (rd 0 + rd 1) * (lr (laneOf 0 1) + lr (laneOf 1 1) + lr (laneOf 2 1) +
-    lr (laneOf 3 1) + lr (laneOf 4 1) + lr (laneOf 5 1) + lr (laneOf 6 1) + lr (laneOf 7 1)))) * Base.two_eq_zero_E
+    lr (laneOf 3 1) + lr (laneOf 4 1) + lr (laneOf 5 1) + lr (laneOf 6 1) + lr (laneOf 7 1)))) * two_eq_zero_E
 
 /-- `b_one`: the `B = [1]` of the `A` rows (rounds 0..22 and the `X` words), the free inputs and the copies. -/
 theorem bOne_eq : bOne lr rd kr5 = ∑ j ∈ range 24, ∑ l ∈ range 25, wordW lr rd kr5 (stWord (j + 1) l) +

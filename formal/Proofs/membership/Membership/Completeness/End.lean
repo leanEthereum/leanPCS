@@ -2,6 +2,7 @@
 -- bounds of the PCS layer.
 module
 
+public import LeanPcs.Complete.Theorem
 public import Membership.Completeness.Experiment
 public import Membership.Completeness.Cells
 public import Membership.Completeness.Quotient
@@ -36,7 +37,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open OracleComp OracleSpec
-open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 open Security.Membership (proofCalls)
 
 /-! ## The parts at a function -/
@@ -177,9 +178,6 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
 
 /-! ## Completeness -/
 
-theorem completenessBound_nonneg (Q : ℕ) : 0 ≤ LeanPcs.completenessBound Q := by
-  unfold LeanPcs.completenessBound; positivity
-
 /-- **Membership v5d's completeness**, given the PCS layer's bound (`Needs`), the algebra's `ConsistentHonest` and the
 evaluated `wiringCheck`. -/
 theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) (h : Needs) :
@@ -201,7 +199,7 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
     exact h.bad adversary Q hQ hQs
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
-    have h3 := completenessBound_nonneg (Q + proofCalls)
+    have h3 := LeanPcs.Complete.completenessBound_nonneg (Q + proofCalls)
     have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 160 := by
       rw [le_div_iff₀ (by positivity)]
       have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)

@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Protocol.KeccakHash
 public import PcsUse.Multi
 
 /-!
@@ -27,14 +28,10 @@ open Security.Frame (recorded)
 
 /-! ## `pcs_statement` at Keccak-f[1600] -/
 
-/-- A 64-bit word has 8 bytes. -/
-theorem length_wordBytes (w : UInt64) : (LeanPcs.Protocol.KeccakHash.wordBytes w).length = 8 := by
-  simp [LeanPcs.Protocol.KeccakHash.wordBytes]
-
 /-- Keccak-256 has 32 bytes. -/
 theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
   show (LeanPcs.Protocol.KeccakHash.digestBytes _).length = 32
-  simp [LeanPcs.Protocol.KeccakHash.digestBytes, List.length_flatMap, length_wordBytes]
+  simp [LeanPcs.Protocol.KeccakHash.digestBytes, List.length_flatMap, LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by

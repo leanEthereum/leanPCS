@@ -30,7 +30,7 @@ scope whose challenges at `g` are not degenerate, the honest tail at `g` accepts
 namespace Pi1.Complete
 
 open OracleComp OracleSpec
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 

@@ -17,7 +17,7 @@ level `0` are those of a leaf of one of the masks with probability at most `leaf
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open LeanPcs.WhirProver (Script stackWordFast stackCodes)
 open OracleComp OracleSpec

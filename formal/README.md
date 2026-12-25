@@ -257,8 +257,8 @@ failing modules none of whose imports fail. The common breakages are local by co
   runners' (`Test/Fast/`).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.Functionals.Data`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
-  `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; `LeanPcs`'s own, such as `ofK_add`, are not
-  restated), not copied.
+  `Base.Facts`, one on the fields `K` and `E` in `LeanPcs.Field`, or in `Spec.Field.K` and `Spec.Field.E` for dot
+  notation), not copied.
 - Spec's definitions are read through lemmas stated once, not unfolded at each use: for π1, `Pi1.Api.Columns` (the
   stacks' column lists, entry by entry), `Pi1.Api.Constants` (the protocol's constants by value; `pi1_omega` is `omega`
   with them replaced) and `Pi1.Basic` (a valid shape, what the shape's numbers depend on, a stack's blocks, the

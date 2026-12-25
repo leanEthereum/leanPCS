@@ -42,7 +42,7 @@ tree (`pairUp_eq`, `takeDigestBack_eq`, `siblingsOf_eq`). The Keccak-256 hash ki
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Field
 
 /-! ## Reading bytes -/
 

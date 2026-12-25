@@ -77,8 +77,8 @@ from the semantic premise through `deref_refines_iff`: the tuple `main` emits de
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
-open Lv42.Parameters Lv42.Semantics
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics LeanPcs.Field
 
 /-! ## The row -/
 

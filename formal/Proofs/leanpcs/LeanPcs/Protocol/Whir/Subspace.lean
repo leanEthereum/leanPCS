@@ -9,7 +9,7 @@
 module
 
 public import LeanPcs.Common.FieldLaws
-import LeanPcs.Field
+public import LeanPcs.Field
 public import Mathlib.Algebra.Polynomial.BigOperators
 import Mathlib.Algebra.CharP.Two
 public import Spec.Field
@@ -62,8 +62,7 @@ def subspace (i : ℕ) : Finset K := (Finset.range (2 ^ i)).image K.ofBits
 /-- `e_0 = 1`. -/
 theorem basisVec_zero : basisVec 0 = 1 := rfl
 
-/-- `K.ofBits 0 = 0`. -/
-@[simp] theorem ofBits_zero : K.ofBits 0 = 0 := rfl
+attribute [simp] K.ofBits_zero
 
 /-- `x_{2^i + v} = e_i + x_v` for `v < 2^i`: the coset `e_i + U_i`. -/
 theorem ofBits_two_pow_add {i v : ℕ} (hv : v < 2 ^ i) :
@@ -166,7 +165,7 @@ theorem vanishingAt_add (i : ℕ) (a b : K) :
 /-- `W_i(0) = 0`. -/
 @[simp] theorem vanishingAt_zero (i : ℕ) : vanishingAt i 0 = 0 :=
   (vanishingAt_eq_zero_iff i 0).mpr
-    (Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (Nat.two_pow_pos i), ofBits_zero⟩)
+    (Finset.mem_image.mpr ⟨0, Finset.mem_range.mpr (Nat.two_pow_pos i), K.ofBits_zero⟩)
 
 /-- Lemma `lem:subspace`: `W_i(e_i) ≠ 0` for `i < 64`, since `e_i ∉ U_i`. -/
 theorem vanishingAt_basisVec_ne_zero {i : ℕ} (hi : i < 64) : vanishingAt i (basisVec i) ≠ 0 := by

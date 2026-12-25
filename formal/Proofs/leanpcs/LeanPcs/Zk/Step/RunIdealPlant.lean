@@ -31,7 +31,7 @@ computed after a uniform point, plus `plantErr N`.
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open LeanPcs.Prover
 open LeanPcs.Zk.Calls (HashCost cost_bind cost_pure blocks)

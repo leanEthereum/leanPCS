@@ -32,7 +32,7 @@ Where every entry of every row's constraint vector (`cvecOf`) vanishes on the co
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
 
 /-! ## The polynomials at the domain's points -/
 
@@ -150,8 +150,6 @@ theorem c1P_memory_eval {k x : ℕ} (hk : k < 4) (hx : x < 2 ^ S.logMemory) :
   c1P_eval c ((c1Single_of hs).2.2.1 k hk) ((smallShape_of hs).2.1.trans (by norm_num)) hx
 
 end Cols
-
-theorem logMemory_le_rW (S : Shape) : S.logMemory ≤ S.constraintVars := (List.foldl_max_ge _ _).1
 
 /-! ## The lanes' slots, `JUMP`'s columns, the counters -/
 
@@ -435,7 +433,7 @@ theorem lines_rows {S : Shape} (hs : S ∈ Security.Pi1.shapes) {c : Stk} {pw : 
     refine List.mem_append_right _ (List.mem_map.mpr ⟨((linesOf pw).getD k (0, 0), k), ?_, rfl⟩)
     rw [List.getD_eq_getElem _ _ (by rw [hlen]; exact hk)]
     exact mem_zipIdx_get _ _ _
-  have hrW : 1 ≤ S.constraintVars := h1.trans (logMemory_le_rW _)
+  have hrW : 1 ≤ S.constraintVars := h1.trans (Pi1.logMemory_le_constraintVars _)
   have e0 := hzero _ hmem 0 (Nat.two_pow_pos _)
   have e1 := hzero _ hmem 1 (Nat.one_lt_two_pow (by omega))
   rw [Polynomial.eval_mul, liftP_eval (by norm_num) (by norm_num), one_mul] at e0 e1

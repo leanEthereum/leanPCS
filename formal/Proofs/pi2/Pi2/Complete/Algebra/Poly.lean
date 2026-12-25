@@ -19,7 +19,7 @@ and takes the witness's words on `V_m` (`wPoly_eval_omega`).
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel LeanPcs.Field
 open Base.Novel (nov_coefficients_E nov_coefficients_K values_getD_nov_E values_getD_nov_K)
 
 /-- The point `ω_i` is the image of the `K` point `point i`. -/

@@ -23,7 +23,7 @@ public import Pi2.Piop.Subspace
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 

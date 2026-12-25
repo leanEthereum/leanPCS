@@ -30,7 +30,7 @@ theorem div_card_eq (X n : ℕ) (hn : 1 ≤ n) :
     (X : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) =
       ((X * 2 ^ (192 * (n - 1)) : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ n := by
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  rw [LeanPcs.Protocol.card_E, Nat.add_sub_cancel, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat,
+  rw [Spec.Field.E.card, Nat.add_sub_cancel, Nat.cast_mul, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat,
     show ((2 : ℝ≥0∞) ^ 192) ^ (k + 1) = 2 ^ (192 * k) * 2 ^ 192 by rw [pow_succ (2 ^ 192 : ℝ≥0∞) k, ← pow_mul],
     mul_comm (X : ℝ≥0∞), ENNReal.mul_div_mul_left _ _ (by positivity)
     (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)]

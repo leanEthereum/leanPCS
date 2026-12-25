@@ -25,7 +25,7 @@ through leanVM's `KeccakGkr.sbit_round`), on the lanes of the last round's plane
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr LeanPcs.Protocol.Verifier LeanPcs.Field
 
 /-- θ's column parity of a state of words (`A l z`: lane `l`, slice `z`). -/
 def colSum (A : ℕ → ℕ → K) (x z : ℕ) : K := A x z + A (x + 5) z + A (x + 10) z + A (x + 15) z + A (x + 20) z

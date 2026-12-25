@@ -26,6 +26,7 @@ public import Pi1.Ids.Functionals.ZbNe
 namespace Pi1.Sound
 
 open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Inst Pi1.Ids Security.Pi1
+open LeanPcs.Field
 
 /-- **The identity model's numbers** at a shape, `ncv` the constraint vectors' length. -/
 def numsOf (ncv : ℕ) (S : Shape) : Inst.Nums :=

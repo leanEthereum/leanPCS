@@ -23,7 +23,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs hiding verifyWith
-open Spec.Field LeanPcs.Semantics Spec Spec.Membership
+open Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)

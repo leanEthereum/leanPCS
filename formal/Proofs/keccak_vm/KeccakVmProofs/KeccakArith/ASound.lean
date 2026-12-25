@@ -22,8 +22,8 @@ represents a valid execution (`constraintSoundness`).
 
 namespace KeccakArith
 
-open Spec.Field
-open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa
+open Spec.Field LeanPcs.Field
+open Lv42.Arithmetization KeccakVm KeccakVm.KeccakIsa LeanPcs.Field
 open LeanPcs.Protocol (Column M3Table flushTuple tupleMsg powersTable CountsAreVariables countVar toM3_constraints_iff
     mem_toM3_count_iff)
 open Lv42.Protocol (M3Instance Side BoundaryBlock Coord idxColumn)

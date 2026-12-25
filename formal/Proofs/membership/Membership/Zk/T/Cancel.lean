@@ -27,7 +27,7 @@ claim and for no data with a row moved.
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs LeanPcs.Zk LeanPcs.ZkAlg
 open Membership.Zk.W
 

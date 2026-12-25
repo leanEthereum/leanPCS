@@ -10,7 +10,7 @@ public import Pi1.Stack.Mapping
 public import Pi1.Ids.Polys.Identities
 import Pi1.Rounds.Mle
 public import Base.Ntt.Transform
-import Base.Field.Facts
+import LeanPcs.Field
 import LeanPcs.Field
 
 @[expose] public section
@@ -29,7 +29,7 @@ The verifier's basis `β_0 … β_31` (`Spec.Pi1.beta`) is a Cantor basis (`β_0
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Finset Polynomial LeanPcs.Field
 
 theorem ofK_sq (a : K) : QuotientSecurity.sq (ofK a) = ofK (QuotientSecurity.sq a) := by
   simp only [QuotientSecurity.sq, ofK_add, ofK_mul]
@@ -74,7 +74,7 @@ theorem point_eq_sum (i : ℕ) :
 theorem pointE_eq_omega {n : ℕ} (hn : n ≤ 32) {i : ℕ} (hi : i < 2 ^ n) :
     pointE i = Base.Heap.omega (cantorN n hn) i := by
   unfold pointE Base.Heap.omega
-  rw [point_eq_sum, Base.ofK_sum, show range 32 = range (n + (32 - n)) by congr 1; omega, Finset.sum_range_add]
+  rw [point_eq_sum, LeanPcs.Field.ofK_sum, show range 32 = range (n + (32 - n)) by congr 1; omega, Finset.sum_range_add]
   have hz : ∑ k ∈ range (32 - n), ofK (if i.testBit (n + k) then Spec.Pi1.beta.getD (n + k) 0 else 0) = 0 :=
     Finset.sum_eq_zero fun k _ ↦ by
       rw [Nat.testBit_eq_false_of_lt (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by norm_num) (by omega)))]
@@ -206,7 +206,7 @@ theorem one_add_ite (a : E) (b : Bool) : 1 + a + (if b then 1 else 0) = if b the
 
 theorem ofK_cubeEqK (pt : List K) (n i : ℕ) : ofK (cubeEqK pt n i) = cubeEq (pt.map ofK) n i := by
   unfold cubeEqK cubeEq
-  rw [Base.ofK_prod]
+  rw [LeanPcs.Field.ofK_prod]
   refine Finset.prod_congr rfl fun l _ ↦ ?_
   rw [one_add_ite]
   have : (pt.map ofK).getD l 0 = ofK (pt.getD l 0) := by
@@ -229,7 +229,7 @@ theorem colPoly_eval_pointE (L : StackLayout) (C : Stk) (col : Column) (v off x 
       List.getElem?_range hl]
     rfl)]
   unfold Pi1.Stack.basisValue
-  rw [mleK_eq_sum _ _ (by simp), Base.ofK_sum]
+  rw [mleK_eq_sum _ _ (by simp), LeanPcs.Field.ofK_sum]
   simp only [List.length_map, List.length_range]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
   rw [Finset.mem_range] at hi

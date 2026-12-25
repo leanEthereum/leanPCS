@@ -21,7 +21,7 @@ cut around `T`) output `true` with the same probability.
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open LeanPcs.WhirProver (grindTries)

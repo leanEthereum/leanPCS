@@ -1,8 +1,7 @@
 /-
   LeanPcs.Protocol.Compile.Rom.Prover
 
-  The honest prover's proof-of-work search with the permutation in any monad: its `Id` instance
-  is the pure search, and its query bound against the random oracle.
+  The honest prover's proof-of-work search: its `Id` instance, and its queries to the permutation.
 -/
 
 module
@@ -15,31 +14,29 @@ import LeanPcs.ToMathlib.List
 import LeanPcs.Common.MonadMorphism
 
 /-!
-# The honest prover's search against the random oracles
+# The proof-of-work search against the random oracles
 
-The proof-of-work search `searchM` (`Spec/Prover/Run.lean`) and `findNonceBelow`
-(`LeanPcs.Protocol.WithHash`) take the permutation `F : KeccakState → m KeccakState` in any monad
-`m`; at `F = callKeccakF1600` they are oracle computations.
+The search (`LeanPcs.WhirProver.searchM`, `Spec/Prover/Run.lean`) tries the nonces `0, 1, …, fuel - 1` in
+order, each absorbed into the sponge with tag `4` and permuted, the permutation's fourth lane checked
+(`absorbNonce`).
 
-* `searchM_id`, `findNonceBelow_id`: the `Id` instance is the pure search `findNonce`
-  (`LeanPcs.Protocol.Compile.Prover`).
-* `isTotalQueryBound_absorb_le`, `isTotalQueryBound_squeeze_le`,
-  `isTotalQueryBound_absorbNonce_le`: an absorption queries at most once, a squeeze once, a
-  proof-of-work step at most twice; so the search over `fuel` nonces queries at most `2 · fuel`
-  times (`isTotalQueryBound_searchM`, `isTotalQueryBound_findNonceBelow`).
+* `searchM_id`, `findNonceBelow_id`: over `Id`, it is the first nonce that passes (`findNonce`);
+* `isTotalQueryBound_absorb_le`, `isTotalQueryBound_squeeze_le`, `isTotalQueryBound_absorbNonce_le`,
+  `isTotalQueryBound_searchM`, `isTotalQueryBound_findNonceBelow`: against the oracles, an absorption
+  and a squeeze query the permutation at most once, a nonce at most twice, a search of `fuel` nonces at
+  most `2 · fuel` times.
 -/
 
 namespace LeanPcs.Protocol.Compile
 
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
-open LeanPcs.WhirProver (Tree buildTreeWithHash leafDigestsWithHash parentsWithHash levelsWithHash
-  searchM findNonceBelow)
+open LeanPcs.WhirProver (nonceOf searchM findNonceBelow)
 open OracleComp OracleSpec
 
 @[expose] public section
 
-/-! ## The `Id` instance is the pure prover -/
+/-! ## Over `Id` -/
 
 section Pure
 
@@ -63,7 +60,7 @@ theorem findNonceBelow_id (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
 
 end Pure
 
-/-! ## The prover's queries -/
+/-! ## The queries -/
 
 section Queries
 

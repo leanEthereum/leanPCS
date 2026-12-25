@@ -28,7 +28,7 @@ open Finset Polynomial
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership QuotientSecurity
+open Spec.Field Spec.Membership QuotientSecurity LeanPcs.Field
 open Base.Ntt (cubeIdx cubeIdx_lt)
 
 /-! ## The half domain -/

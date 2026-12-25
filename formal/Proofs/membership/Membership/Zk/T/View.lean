@@ -20,7 +20,7 @@ point (`LeanPcs.Zk`'s `viewVanishes_of_lines`).
 
 namespace Membership.Zk.T
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
 
 variable {d : ℕ}

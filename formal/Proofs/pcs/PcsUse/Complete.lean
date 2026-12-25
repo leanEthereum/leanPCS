@@ -46,7 +46,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
 open Security.Frame (recorded)
 open LeanPcs.Complete (lazy_bind_le lazy_evalK ext_of_support Ext gOf gOf_agrees evalK
   evalK_commit evalK_proveLog evalK_verifyWith qc_simulate fwdOnly_simulate)
@@ -764,7 +764,7 @@ theorem Pr_checkCollides_le :
       exact hne' hne
     refine (prEvent_mono _ _ _ fun z ⟨W', h, _, hH⟩ ↦ ?_).trans
       ((prEvent_uniformPoint_eq_le hne).trans (le_of_eq ?_))
-    · rw [card_E, ENNReal.div_eq_inv_mul, mul_comm, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
+    · rw [Spec.Field.E.card, ENNReal.div_eq_inv_mul, mul_comm, Nat.cast_pow, Nat.cast_ofNat, ENNReal.inv_pow]
     · cases h
       exact hH
 

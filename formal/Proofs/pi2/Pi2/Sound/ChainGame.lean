@@ -18,7 +18,7 @@ give the states (`VerRuns`, `ChainRuns`); its log starts with π1's honest commi
 
 namespace Pi2.Sound
 
-open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec Spec.Field LeanPcs.Semantics Spec.Pi2 LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)

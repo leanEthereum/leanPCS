@@ -24,7 +24,7 @@ transcribe the Rust as `RingMap`'s do, `frobenius8` by a power rather than by sq
 
 namespace LeanPcs.Protocol.Ring
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field
 open scoped ENNReal
 
 @[expose] public section

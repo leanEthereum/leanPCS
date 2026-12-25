@@ -23,7 +23,7 @@ With the Frobenius `φ` of `E` over `K` (`LeanPcs.ZkAlg.frob`):
 
 namespace Membership.Zk.Compose
 
-open Spec.Field
+open Spec.Field LeanPcs.Field
 open LeanPcs.ZkAlg (frob trK trForm trForm_apply trForm_injective frob_algebraMap frob_ne_self_of_notMem
   frob_frob_ne_self_of_notMem finrank_K_E)
 

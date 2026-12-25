@@ -22,7 +22,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
 open LeanPcs.Zk (LSpec LazyCommitted Pick RomCache RomSim Sized attemptBound attemptBound_le attemptErrorTight callCost
     chain exists_ext length_of_mem_support_draws natCast_div_two_pow oodCoord prEvent_oodCoord_inK runS runS_bind
@@ -68,7 +68,7 @@ theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ 
   obtain ⟨H, π, hH, hπ⟩ := exists_ext z.1.2 z.2
   rw [← hX H π hH hπ]
   simp only [hpId_bind, hpId_initWith, hpId_sampleWith]
-  exact ⟨rfl, Base.Evm.length_digestBytes _⟩
+  exact ⟨rfl, LeanPcs.Protocol.KeccakHash.digestBytes_length _⟩
 
 /-- An environment's chain challenge in the game is the game's. -/
 theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm) = ch.sampleWith lazyOps.perm := by

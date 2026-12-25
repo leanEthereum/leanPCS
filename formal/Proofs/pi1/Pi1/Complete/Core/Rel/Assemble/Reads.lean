@@ -19,7 +19,7 @@ basis of `q`'s coefficients from `Pi1.Complete.Core.Rel.Quot.S sizes c` on.
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.AtT LeanPcs.Field
 open Base.Novel (nov nov_congr)
 
 /-! ## The placements name `C2`'s columns -/

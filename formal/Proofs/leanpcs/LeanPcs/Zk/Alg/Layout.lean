@@ -28,7 +28,7 @@ the halves `h = 1` of the lanes with `u_0 = 0`.
 
 namespace LeanPcs.Zk
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Field
 open LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.ZkAlg
 
 variable {e : ℕ}

@@ -15,9 +15,11 @@ products `LeanPcs.Common.FieldModulus`'; a module imports this one only where it
 
 @[expose] public section
 
+open CompPoly.Extension BF64
+
 namespace Spec.Field
 
-open CompPoly.Extension BF64
+open LeanPcs.Field
 
 /-! ## `K` is `BF64` -/
 

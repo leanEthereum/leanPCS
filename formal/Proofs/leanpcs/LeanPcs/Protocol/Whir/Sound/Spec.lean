@@ -66,7 +66,7 @@ The candidates are `LeanPcs.Protocol.EndToEnd.Candidates`: the stack's block `u`
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir LeanPcs.Field
   LeanPcs.Protocol.EndToEnd
 
 /-! ### The level-0 word and code -/
@@ -153,7 +153,7 @@ The calculus bounds a move-free fragment jointly (`Spec.ofNoMove`). Here:
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset LeanPcs.Field
 
 variable {α β : Type}
 
@@ -292,7 +292,7 @@ evaluated at the terminal point. Read as a weighted claim:
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir Finset
 
 /-! ### The running weight -/
@@ -509,7 +509,7 @@ predicate is kept by every move but a commitment, where the new word is appended
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram LeanPcs.Field
 
 /-! ### Commitments of histories -/
 
@@ -593,7 +593,7 @@ quadratic (`sumcheckRoundPoly 3 σ none`) and draws `α`, the claim the quadrati
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir VerifierProgram Finset
 
 /-! ### The predicate through the rounds -/
@@ -707,7 +707,7 @@ For a level `i` with code `P` and the next level's code `P'` (`P.κ = P'.ℓ + P
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir VerifierProgram Finset Polynomial
 
 /-- Commitment `i` has the level's shape. -/
@@ -901,7 +901,7 @@ invariant after all its rounds, the groups escape within `εmax` after their gri
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir VerifierProgram Finset
 
 /-! ### The program -/
@@ -1217,7 +1217,7 @@ sumcheck on it, each round's polynomial of degree two.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir VerifierProgram Finset
 
 /-- A tail round's escape, `2/|E|`. -/
@@ -1326,7 +1326,7 @@ not satisfy the level's predicate after its rounds.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir VerifierProgram Finset Polynomial
 
 /-! ### The final level's positions -/
@@ -1700,7 +1700,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir LeanPcs.Protocol.EndToEnd Finset Polynomial
 
 theorem bitsToNat_append {m n : ℕ} (x : Fin m → Bool) (u : Fin n → Bool) :
@@ -1969,7 +1969,7 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Field
   LeanPcs.Protocol.Whir LeanPcs.Protocol.EndToEnd Finset
 
 /-! ### The ladder -/

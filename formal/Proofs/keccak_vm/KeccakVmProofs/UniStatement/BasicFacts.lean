@@ -16,7 +16,7 @@ verifier's soundness and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFl
 
 namespace KeccakVmProofs.UniStatement
 
-open Spec.Field KeccakVmProofs.UniStatement Finset
+open Spec.Field KeccakVmProofs.UniStatement Finset LeanPcs.Field
 
 /-! ## `eqKernel` is the fingerprint's weights -/
 
@@ -81,7 +81,7 @@ end KeccakVmProofs.UniStatement
 
 namespace KeccakVmProofs.UniStatement
 
-open KeccakVmProofs.UniStatement Spec.Field Finset
+open KeccakVmProofs.UniStatement Spec.Field Finset LeanPcs.Field
 
 /-- An array's `getD` is its list's. -/
 theorem tx_array_getD (a : Array E) (i : ℕ) (d : E) : a.getD i d = a.toList.getD i d := by

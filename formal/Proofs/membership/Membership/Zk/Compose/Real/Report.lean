@@ -19,7 +19,7 @@ first output (`fst_atPerm_deployedGameF`), the first half of `DeployedCoupled`; 
 
 namespace Membership.Zk.Compose
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership LeanPcs.Field
 open LeanPcs.WhirProver (grindTries)
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)

@@ -139,11 +139,13 @@ end
 
 end BF64
 
-namespace Spec.Field
+@[expose] public section
 
 open BinaryField BF64 Fast.Field
 
-@[expose] public section
+namespace LeanPcs.Field
+
+open Spec.Field
 
 /-! ## Powers by squaring -/
 
@@ -167,6 +169,12 @@ theorem powBySquaring_map {α β : Type} [Mul α] [Monoid β] (f : α → β)
     · rw [ite_eq_right h1]
       congr 2
       omega
+
+end LeanPcs.Field
+
+namespace Spec.Field
+
+open LeanPcs.Field
 
 /-! ## `K` is `BF64` -/
 
@@ -223,6 +231,6 @@ theorem K.toBF_powTwoPow (a : K) (k : ℕ) : (K.powTwoPow a k).toBF = BF64.powTw
 
 theorem K.toBF_ofBits (n : ℕ) : (K.ofBits n).toBF = BF64.ofBitVec (BitVec.ofNat 64 n) := rfl
 
-end
-
 end Spec.Field
+
+end

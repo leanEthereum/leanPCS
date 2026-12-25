@@ -37,7 +37,7 @@ indicator of a bad return.
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field VerifierProgram
+open _root_.Spec.Field VerifierProgram LeanPcs.Field
 
 @[expose] public section
 

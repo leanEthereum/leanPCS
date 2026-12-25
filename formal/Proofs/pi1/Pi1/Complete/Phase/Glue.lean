@@ -24,7 +24,7 @@ import Base.Facts
 
 namespace Pi1.Complete
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
 open PcsUse (Always always_bind always_pure)
 open PcsUse.Honest (mergeE)
 

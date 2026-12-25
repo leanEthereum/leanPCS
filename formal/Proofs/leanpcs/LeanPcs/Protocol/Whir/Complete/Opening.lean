@@ -1,8 +1,7 @@
 /-
   LeanPcs.Protocol.Whir.Complete.Opening
 
-  The starting claim of the WHIR opening: the batched basis of the stack claims, and its table in
-  the WHIR variable order.
+  The starting claim of the WHIR opening: the stack claims' batched weight and its table.
 -/
 
 module
@@ -15,22 +14,16 @@ import Spec.Verifier.Parameters
 /-!
 # The starting claim of the WHIR opening
 
-The verifier is `LeanPcs.Protocol.Verifier.verifyStackedOpening` (`crates/verifier/src/lib.rs`).
-It batches the stack claims into one weight, `batchedBasis` (`evaluate_basis`),
-`p ↦ Σ_k s_k·w_k(p)` for the scales `s_k` and the claims' weights `w_k`.
+The verifier is `LeanPcs.Protocol.Verifier.verifyStackedOpening` / `verifyWhir`
+(`crates/verifier/src/lib.rs`, `whir.rs`). Its claims on the stack are batched into one weight
+(`batchedBasis`), multilinear when theirs are; the honest prover (`LeanPcs.Prover.levelsA`) starts
+from its table in the WHIR variable order (`basisTable`) and the stack's (`stackTable`).
 
-* `isMultilinearFn_batchedBasis`: the batched basis of multilinear weights is multilinear.
-* `dot_values_eq_sum`: the batched value of claims that hold is the batched basis paired with the
-  stack.
-* `basisTable`: the batched basis at the rotated point, the weight table of the opening's starting
-  claim; `multilinearEval_basisTable`: the batched basis is its extension; `dot_values_eq_dot`:
-  **the starting claim**, the batched value is the pairing of the basis table with the stack table,
-  both in the WHIR variable order.
+* `dot_values_eq_dot`: the batched value of claims that hold is the pairing of the two tables;
+* `multilinearEval_basisTable`: the batched weight at the rotated point is the extension of its table.
 -/
 
 namespace LeanPcs.Protocol.Whir.Complete
-
-open LeanPcs.WhirProver (Script levelsA)
 
 open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd
   LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir Finset

@@ -17,7 +17,7 @@ variables of one row (`CountInv`, `mostFrequent_spec`). Proved on the loops, nev
 
 namespace Pi1.Ids.TowerNet
 
-open Spec.Field Spec.Pi1 Spec.Pi1.Tower Finset
+open Spec.Field Spec.Pi1 Spec.Pi1.Tower Finset LeanPcs.Field
 
 /-! ## Arrays -/
 

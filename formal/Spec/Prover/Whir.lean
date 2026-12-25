@@ -4,10 +4,10 @@ public import Spec.Prover.Ntt
 public import Spec.Prover.Mle
 
 /-!
-# Ring switching and the WHIR opening
+# The WHIR opening's tables
 
-The honest prover of ring switching (`ringSwitch`) and of the stacked opening
-(`verifyStackedOpening`), on arrays.
+The tables of the honest prover of WHIR's levels (`LeanPcs.Prover.levelsA`,
+`Spec/Schemes/LeanPcsProver.lean`), on arrays.
 
 The claims are descriptions (`ClaimDesc`) whose denotations are the verifier's stack claims; their
 weights are closures the prover does not evaluate on the cube: the starting weight table is built
@@ -28,22 +28,6 @@ namespace LeanPcs.WhirProver
 open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile
 
 /-! ## Ring switching -/
-
-/-- What ring switching leaves for the opening: the target `Σ_i x^i Φ(s_i)`, the Keccak
-reduction's point on `q_keccak`, and the map's challenges `f` and `g`. -/
-structure RingOut where
-  target : E
-  point : List E
-  f : List E
-  g : List E
-
-/-- **The honest prover of ring switching** (`ringSwitch`): it sends nothing; the sixteen
-challenges, `f` then `g`; the target with the point and the challenges. -/
-def ringFast (point slices : List E) : Script RingOut := do
-  let challenges ← Script.sampleN (2 * ringMapWidth)
-  let f := challenges.take ringMapWidth
-  let g := challenges.drop ringMapWidth
-  return ⟨ringTarget slices f g, point, f, g⟩
 
 /-- `Φ(value) = Σ_p f_p Ψ(value)^(2^(8p))`, `Ψ(v) = Σ_b g_b v^(2^b)`, stage by stage, by
 squarings. -/
@@ -165,46 +149,6 @@ def dotA (a b : Array E) : E := sumRange (min a.size b.size) fun i ↦ a.getD i 
 each folding both at the low coordinate; the tables left. -/
 def foldRoundsA (k : Nat) (w p : Array E) : Script (Array E × Array E) :=
   (sumcheckBy prodRound prodFold (List.replicate k none) (w, p)).bind fun r ↦ .ret r.2
-
-/-- **The WHIR levels** from a level whose weight and folded polynomial are the tables `w` and
-`p`, `mu` the variables before its folds: its fold rounds; then on the final level the folded
-polynomial, a grind, the queries and the tail sumcheck; on another the next level's commitment to
-the folded polynomial, the out-of-domain point and value, a grind, the queries and `λ`, the
-openings, and the claims glued into the weight. -/
-def levelsA : Nat → List Spec.Whir.Level → Array E → Array E → Script Unit
-  | _, [], _, _ => return ()
-  | mu, level :: rest, w, p => do
-    let (w, p) ← foldRoundsA level.fold w p
-    let mu := mu - level.fold
-    let depth := mu + level.logInvRate
-    match rest with
-    | [] => do
-      Script.sendList p.toList
-      Script.grindBits Spec.Whir.queryGrindingBits
-      let _ ← Script.follow (sampleQueries depth level.queries)
-      let _ ← Script.queryS
-      (foldRoundsA mu w p).bind fun _ ↦ .ret ()
-    | next :: _ => do
-      Script.commitS (levelWordFast (mu - next.fold) next.fold next.logInvRate p)
-      let z ← Script.sampleN mu
-      let e := eqTable z
-      Script.sendE (dotA p e)
-      Script.grindBits Spec.Whir.queryGrindingBits
-      let queries ← Script.follow (sampleQueries depth level.queries)
-      let lam ← Script.sampleE
-      let _ ← Script.queryS
-      levelsA mu rest (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
-        p
-
-/-- **The honest prover of the stacked opening** (`verifyStackedOpening`):
-receive the batching challenge, then run the levels from the stack table and the weight table of
-the claims. -/
-def openingFast (μ R : Nat) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
-  let c ← Script.sampleE
-  let scales := powers c claims.length
-  match Spec.Whir.ladder μ R with
-  | none => return ()
-  | some config => levelsA μ config (basisTableA μ scales claims) (stackTableA μ stack)
 
 end LeanPcs.WhirProver
 

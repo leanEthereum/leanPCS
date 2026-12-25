@@ -26,7 +26,7 @@ set_option linter.concreteInstances false
 
 namespace Membership.Zk.Compose
 
-open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Field
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Prover Spec.Membership
 open LeanPcs.Zk (chain)
 open LeanPcs.WhirProver (grindTries)

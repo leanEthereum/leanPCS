@@ -28,7 +28,7 @@ The two statements on the edges the binding uses (`Bus.Keyed`'s `busBound_of`, w
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol
+open OracleComp OracleSpec Common LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Field
   LeanPcs.Protocol.KeccakHash
 open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Complete.Glue
 

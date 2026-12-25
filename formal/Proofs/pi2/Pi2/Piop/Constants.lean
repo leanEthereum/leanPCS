@@ -17,7 +17,7 @@ denominator `d_p = Ẑ_s(t) + z_p` is `Ẑ_s(t + ω_base)` (`pairDen_eq`) and **
 
 namespace Pi2.Piop
 
-open Spec.Field Spec.Pi2 Polynomial
+open Spec.Field Spec.Pi2 Polynomial LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 

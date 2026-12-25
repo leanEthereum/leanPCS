@@ -19,7 +19,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Quot
 
-open Spec.Field Spec.Membership Spec.Pi1.Prover
+open Spec.Field Spec.Membership Spec.Pi1.Prover LeanPcs.Field
 open Base.Novel (nov nov_split nov_congr nov_zero natDegree_nov_lt digit_monic digit_natDegree)
 
 /-! ## Polynomials in the novel basis -/

@@ -6,6 +6,7 @@
 
 module
 
+public import LeanPcs.Common.FieldLaws
 public import LeanPcs.Field
 public import CompPoly.Multilinear.Basic
 
@@ -16,7 +17,7 @@ The columns take values in `K` and the challenges in `E`, the cubic extension of
 (`Spec.Field`).
 
 * `Column n`: the value table of a `K`-multilinear on `n` variables, the stack's content.
-* `card_E`: `Fintype.card E = 2^192`, the one cardinality fact every error bound rewrites with.
+* `Spec.Field.E.card`: `Fintype.card E = 2^192`, the one cardinality fact every error bound rewrites with.
 
 The instances that make them usable by ArkLib's oracle-reduction framework, the uniform samplers
 and the inner-product oracle on a column, are in `LeanPcs.Protocol.FieldOracle`.
@@ -36,9 +37,6 @@ on `Vector`. -/
 structure Column (n : ℕ) where
   /-- The value table, CompPoly's hypercube representation. -/
   values : CMlPolynomialEval K n
-
-/-- `|E| = 2^192`: the size of the challenge space in every error bound. -/
-theorem card_E : Fintype.card E = 2 ^ 192 := E.card
 
 end
 end LeanPcs.Protocol

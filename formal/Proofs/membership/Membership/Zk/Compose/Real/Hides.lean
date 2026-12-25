@@ -28,7 +28,7 @@ open Finset Polynomial QuotientSecurity
 
 namespace Membership.Zk.Compose
 
-open Spec.Field Spec.Membership
+open Spec.Field Spec.Membership LeanPcs.Field
 open Membership.Zk.W (wHides)
 open LeanPcs (inK)
 
@@ -60,7 +60,7 @@ theorem card_filter_inK_eval_le (P : E[X]) (hP : 1 ≤ P.natDegree) :
       ≤ ∑ _a : K, P.natDegree := sum_le_sum fun a _ ↦
         (Multiset.toFinset_card_le _).trans ((card_roots' _).trans (le_of_eq (natDegree_sub_C)))
     _ = P.natDegree * 2 ^ 64 := by
-        rw [sum_const, card_univ, LeanPcs.Protocol.Compile.Rom.card_K, smul_eq_mul, mul_comm]
+        rw [sum_const, card_univ, Spec.Field.K.card, smul_eq_mul, mul_comm]
 
 /-- **At most `7 · 2^64` challenges are set apart.** -/
 theorem card_sNear_le : sNear.card ≤ 2 ^ 67 := by

@@ -27,7 +27,7 @@ table reads:
 
 namespace Membership.Zk.Compose
 
-open Spec.Field LeanPcs
+open Spec.Field LeanPcs LeanPcs.Field
 open LeanPcs.Zk (addWords addWords_getD addWords_cancel_right)
 /-! ## The prover's loop -/
 

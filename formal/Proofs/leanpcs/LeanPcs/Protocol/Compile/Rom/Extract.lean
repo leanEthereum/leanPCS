@@ -94,7 +94,7 @@ one with no such root (`Seeds.gen`).
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 open scoped ENNReal
 
 /- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
@@ -932,7 +932,7 @@ so far); the climb runs in `Option`, a missing answer failing it.
 
 section
 
-open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom LeanPcs.Field
 
 variable {dw : ℕ} {kit : HashKit dw}
 

@@ -21,11 +21,8 @@ import LeanPcs.ToMathlib.Array
 /-!
 # The executable weight table is the specification's
 
-`toList_basisTableA`: the executable weight table of the stack claims is the specification's
-basis table (`basisTable`, `LeanPcs.Protocol.Whir.Complete.Opening`), scattered claim by claim
-(`addClaim_spec`: on a window, `addSlice_spec`; on the whole cube, `addFull_spec`; the ring
-claim's weight on the cube, `ringSwitchClaim_boolPoint`). leanPCS's completeness and zero knowledge read it
-(`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
+`toList_basisTableA`: the executable weight table of the stack claims is the specification's.
+leanPCS's completeness and zero knowledge read it (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
 
 namespace LeanPcs.WhirProver
@@ -47,7 +44,7 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 
 namespace Enc
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol
+open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol LeanPcs.Field
 open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakGkr Finset
 
 /-! ### Scatter -/
@@ -334,7 +331,6 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
     rfl
 
 end Enc
-
 
 end
 

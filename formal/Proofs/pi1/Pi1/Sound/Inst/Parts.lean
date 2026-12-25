@@ -30,7 +30,7 @@ relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 LeanPcs.Field
 
 /-- Words read at a shape equal to another are read at it. -/
 theorem extracted_at {n : ℕ} {sh : LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh)

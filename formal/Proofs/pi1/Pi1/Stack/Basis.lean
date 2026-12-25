@@ -1,6 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
+public import LeanPcs.WhirProver.Ntt
 public import Pi1.Stack.Setup
 public import Pi1.Stack.BetaAgree
 public import Base.Ntt.Basis
@@ -28,7 +29,8 @@ four boolean coordinates and the digits of `ω_i`, is slot `s` of instruction `i
 
 namespace Pi1.Stack
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field
+open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The two bases agree (`beta_agree`, `Pi1.Stack.BetaAgree`) -/
 
@@ -72,14 +74,6 @@ def foldK (cur : Array K) (p : K) : Array K := Array.ofFn (n := cur.size / 2) fu
 
 theorem mleK_cons (c : Array K) (p : K) (ps : List K) : mleK c (p :: ps) = mleK (foldK c p) ps := rfl
 
-/-- Bit `l + 1` of `2i` is bit `l` of `i`. -/
-theorem testBit_two_mul (i l : ℕ) : (2 * i).testBit (l + 1) = i.testBit l := by
-  rw [Nat.testBit_add_one, show 2 * i / 2 = i by omega]
-
-/-- Bit `l + 1` of `2i + 1` is bit `l` of `i`. -/
-theorem testBit_two_mul_add_one (i l : ℕ) : (2 * i + 1).testBit (l + 1) = i.testBit l := by
-  rw [Nat.testBit_add_one, show (2 * i + 1) / 2 = i by omega]
-
 /-- **`mleK` is the multilinear extension**: `Σ_k c_k Π_l (k_l ? p_l : 1 + p_l)`. -/
 theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
     mleK c pts = ∑ k ∈ range (2 ^ pts.length), c.getD k 0 *
@@ -98,7 +92,7 @@ theorem mleK_eq : ∀ (pts : List K) (c : Array K), c.size = 2 ^ pts.length →
       simp [foldK, Array.getD_eq_getD_getElem?, hc, pow_succ, hi']
     have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [testBit_two_mul, testBit_two_mul_add_one, h0, h1, List.getD_cons_succ,
+    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, List.getD_cons_succ,
       List.getD_cons_zero, hg]
     simp only [Bool.false_eq_true, ↓reduceIte]
     ring

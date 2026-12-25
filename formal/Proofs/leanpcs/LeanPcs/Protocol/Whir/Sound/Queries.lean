@@ -28,7 +28,7 @@ possibly straddling two limbs.
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier VerifierProgram Finset LeanPcs.Field
   LeanPcs.Protocol.Whir
 
 /-! ### `int(e)` is uniform on `[0, 2^192)` -/
@@ -55,7 +55,7 @@ noncomputable def eNatEquiv : E ≃ Fin ((2 ^ 64) ^ 3) :=
   Equiv.ofBijective (fun e ↦ finFunctionFinEquiv (limbDigits e))
     ((Fintype.bijective_iff_injective_and_card _).mpr
       ⟨finFunctionFinEquiv.injective.comp limbDigits_injective, by
-        rw [card_E, Fintype.card_fin]; norm_num⟩)
+        rw [Spec.Field.E.card, Fintype.card_fin]; norm_num⟩)
 
 theorem eNatEquiv_val (e : E) : (eNatEquiv e : ℕ) = eToNat e := by
   rw [eToNat_eq]; rfl
@@ -154,7 +154,7 @@ theorem avg_chunks (depth n : ℕ) (hn : n * depth ≤ 192) (S : ℕ → Prop) [
     simp only [allIn, List.mem_map, List.mem_range, forall_exists_index, and_imp,
       forall_apply_eq_imp_iff₂, chunk_eq_shiftRight]
   simp only [hall]
-  rw [Finset.sum_boole, card_chunks depth n hn, card_E]
+  rw [Finset.sum_boole, card_chunks depth n hn, Spec.Field.E.card]
   set a := (univ.filter fun j : Fin (2 ^ depth) ↦ S j).card
   simp only [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat]
   have h192 : (2 : ENNReal) ^ 192 = 2 ^ (192 - n * depth) * (2 ^ depth) ^ n := by

@@ -17,7 +17,7 @@ reading the setup's tuple at `(α, ω_x)` (`suP_tuple_eval`: `Σ_s eq(α, s) · 
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack Pi1.Sound.Code Finset Polynomial LeanPcs.Field
 open Lv42.Protocol (Side)
 
 /-! ## The heap's blocks -/
@@ -173,7 +173,7 @@ theorem suP_tuple_eval (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (c : E) 
   have hvx : tupleSlot D.program s.val x = v.getD x 0 := by simp [v, Array.getD_eq_getD_getElem?, hx]
   rw [hvx, ← basisValue_bCoefficients (by omega) v hv hx]
   unfold basisValue
-  rw [mleK_eq_sum _ _ (by simp [bCoefficients_size, hv]), Base.ofK_sum]
+  rw [mleK_eq_sum _ _ (by simp [bCoefficients_size, hv]), LeanPcs.Field.ofK_sum]
   simp only [List.length_map, List.length_range]
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [ofK_mul, ofK_cubeEqK, List.map_map]

@@ -42,12 +42,9 @@ All of it is characteristic two: `E` has `1 + 1 = 0`.
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd Finset
+open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndToEnd Finset LeanPcs.Field
 
 @[expose] public section
-
-/-- `2 = 0` in `E`. -/
-theorem two_eq_zero_E : (2 : E) = 0 := CharTwo.two_eq_zero
 
 /-! ## Folds as sums -/
 

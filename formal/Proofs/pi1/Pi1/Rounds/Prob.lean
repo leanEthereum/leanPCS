@@ -23,7 +23,7 @@ The rounds' errors are counts of bad challenges over `|E| = 2^192`:
 
 namespace Pi1.Rounds
 
-open Spec.Field OracleComp Finset
+open Spec.Field OracleComp Finset LeanPcs.Field
 open scoped ENNReal
 
 /-! ## Counting challenges -/

@@ -14,7 +14,7 @@ good challenges (`algFacts'`).
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir LeanPcs.Field
 open LeanPcs.ZkAlg
 
 /-- A list with two elements satisfying `f` has two positions, one after the other, satisfying

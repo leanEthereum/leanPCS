@@ -38,9 +38,9 @@ answers `hist`, and each of its outcomes satisfies `Q` with the answers at its e
 
 namespace LeanPcs.RpmVcv
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile LeanPcs.Field
 open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
-open LeanPcs.WhirProver (Tree buildTreeWithHash parentsWithHash levelsWithHash searchM findNonceBelow)
+open LeanPcs.WhirProver (searchM findNonceBelow)
 open OracleComp OracleSpec
 
 /-! ## The rules at the verifier's calls -/

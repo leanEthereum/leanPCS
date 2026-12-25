@@ -17,7 +17,7 @@ takes it to `K` without moving its values at points of `K`.
 
 namespace LeanPcs.ZkAlg
 
-open Spec.Field LeanPcs.Zk Polynomial
+open Spec.Field LeanPcs.Zk Polynomial LeanPcs.Field
 
 private theorem exists_trK_eq_one : ∃ θ : E, trK θ = 1 := by
   obtain ⟨x, hx⟩ := exists_trK_ne_zero

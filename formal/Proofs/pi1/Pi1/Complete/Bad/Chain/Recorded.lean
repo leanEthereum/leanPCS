@@ -22,7 +22,7 @@ of it is an edge of the final edges, `(x, gOf r.2 x) ∈ r.2`.
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanPcs.Semantics
-open Spec.Field Spec Spec.Pi1 Security.Pi1
+open Spec.Field Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
 
 /-! ## Forward inputs -/

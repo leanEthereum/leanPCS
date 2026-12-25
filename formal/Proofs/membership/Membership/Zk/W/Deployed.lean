@@ -15,7 +15,7 @@ and the bounds (`MembershipErrors`), `W`'s requirement `WLayoutReq` holds (`w_la
 
 namespace Membership.Zk.W
 
-open LeanPcs Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs Spec.Field LeanPcs.Protocol.Whir LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
 
 /-- `W`'s short run at the deployed size: `2^(r+3)`, `2^r ≥ 288 + 2` (leanPCS's first-level
 queries at `2^26` words). -/

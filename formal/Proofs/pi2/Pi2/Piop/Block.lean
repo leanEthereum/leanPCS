@@ -36,7 +36,7 @@ for `σ(t)`; `W`'s one claim folds `b` at `(ρ, ρ², …)`, at `t`'s digit `r �
 
 namespace Pi2.Piop
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics Spec.Pi2
+open Finset Polynomial Spec.Field LeanPcs.Semantics Spec.Pi2 LeanPcs.Field
 
 local notation "sq" => QuotientSecurity.sq
 

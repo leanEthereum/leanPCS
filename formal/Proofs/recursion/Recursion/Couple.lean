@@ -108,7 +108,7 @@ theorem Pr_le_add2 {α β₁ β₂ : Type} (c : Rpm.Comp α) (p : α → Prop) (
   have c1 := Rat.cast_nonneg (K := ℝ) |>.mpr n1
   have c2 := Rat.cast_nonneg (K := ℝ) |>.mpr n2
   rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rat.cast_add, ENNReal.ofReal_add c1 c2]
-  simp only [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
+  simp only [Rpm.Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
     ← Finset.sum_add_distrib]
   exact ENNReal.div_le_div_right (Finset.sum_le_sum fun σ _ ↦ h σ) _
 
@@ -127,7 +127,7 @@ theorem Pr_le_add3 {α β₁ β₂ β₃ : Type} (c : Rpm.Comp α) (p : α → P
   have c3 := Rat.cast_nonneg (K := ℝ) |>.mpr n3
   rw [Rpm.Pr_run_le_iff _ _ (by positivity), Rat.cast_add, Rat.cast_add, ENNReal.ofReal_add (by positivity) c3,
     ENNReal.ofReal_add c1 c2]
-  simp only [PcsUse.ofReal_Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
+  simp only [Rpm.Pr_run, Common.prEvent_runWithRandomPermutation_eq_avg, ← ENNReal.add_div,
     ← Finset.sum_add_distrib]
   exact ENNReal.div_le_div_right (Finset.sum_le_sum fun σ _ ↦ h σ) _
 

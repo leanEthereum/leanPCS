@@ -26,7 +26,7 @@ two cells of a `d` row's unit; the same formula `c_s + c_(s+1)` at either place)
 
 namespace Pi2.Circuit
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakGkr Spec.Pi2 Spec.Pi2.Compile LeanPcs.Field
 
 /-! ## The formulas of D8t's rows -/
 

@@ -28,7 +28,7 @@ What the record of leanPCS's honest commitment (`LeanPcs.Prover.commit`) gives (
 
 namespace Pi2.Sound
 
-open Spec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open Spec LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Field
 open LeanPcs.Protocol.Compile (Word)
 open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
 open Security.Frame (recorded)

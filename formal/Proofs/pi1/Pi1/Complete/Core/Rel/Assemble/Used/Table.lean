@@ -29,7 +29,7 @@ open Base.Novel (nov novE)
 /-- **A table's leaf identity at `t`** from the numerator's and `Z_act Z_pad = w_r` there. -/
 theorem leafAlg_table_at {R P P' Q za zp wr : E} (hN : R * (P * zp + za) + P' * zp + za = Q * wr)
     (hZ : za * zp = wr) : (P * wr + za * za) * R + (wr * za) * Q = P' * wr + za * za := by
-  linear_combination za * hN - (R * P + P') * hZ + (wr * za * Q - P' * wr - za * za) * Base.two_eq_zero_E
+  linear_combination za * hN - (R * P + P') * hZ + (wr * za * Q - P' * wr - za * za) * LeanPcs.Field.two_eq_zero_E
 
 /-! ## `Z_act` from the count's bits -/
 
@@ -58,7 +58,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
       simp
     simp only [activeFactors, ↓reduceIte, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil,
       ofK_pointK (show 0 < 2 ^ 32 by norm_num), Pi1.Ids.pointE_zero, mul_one, add_zero, one_mul]
-    linear_combination Base.two_eq_zero_E
+    linear_combination LeanPcs.Field.two_eq_zero_E
   · have hlt : rows < 2 ^ r := lt_of_le_of_ne hrows hfull
     rw [Nat.testBit_eq_false_of_lt hlt]
     simp only [activeFactors, hfull, ↓reduceIte]
@@ -74,7 +74,7 @@ theorem active_eq_zact {rows r : ℕ} (hr : r ≤ 31) (hrows : rows ≤ 2 ^ r) (
     simp only [Function.comp_apply]
     split_ifs
     · rw [ofK_pointK hpt, cosetOffset]
-      linear_combination Base.two_eq_zero_E
+      linear_combination LeanPcs.Field.two_eq_zero_E
     · simp
 
 /-- **The verifier's `Z_act` of table `o`** at `t`. -/

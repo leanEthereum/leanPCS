@@ -19,7 +19,7 @@ lengths from `FlockGood`), and Flock's result is `kOutT`'s, its ring end read of
 
 namespace Pi1.Ids
 
-open Spec.Field LeanPcs.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Finset
+open Spec.Field LeanPcs.Protocol Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Finset LeanPcs.Field
 
 /-- **The ring term's inner product with `C1`** at the batch's cube: `Σ_k d_k q̂(φ^k(p))`, `p` Flock's point, `d_k`
 the map's tower-order coefficients, the term read at its merged point. -/

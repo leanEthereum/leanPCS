@@ -19,7 +19,7 @@ least its column's variables, a slot's point at most `q_flock`'s, and the slot f
 
 namespace Pi1.Complete.Core.Batch.Weights
 
-open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code
+open Spec.Field LeanPcs.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code LeanPcs.Field
 
 /-- **A layout's blocks** are aligned to their column's variables and inside the stack. -/
 def LayoutGood (L : StackLayout) : Prop :=

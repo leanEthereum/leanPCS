@@ -150,11 +150,11 @@ theorem honestCalls_le : setupCost + proverCalls + (2 ^ 8 + 2 ^ 20) ≤ proofCal
 /-- The setup costs at most `setupCost`. -/
 theorem setupF_cost : (embed setupF).QueryCostAtMost Rpm.permutationCallCost setupCost := by
   rw [embed_setupF, map_eq_bind_pure_comp, Security.Membership.setup, Security.Frame.honestCommitment]
-  refine PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (a := setupCost) (b := 0)
+  refine PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (a := setupCost) (b := 0)
     (PcsUse.queryCostAtMost_recorded ?_)
     (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega)
   rw [map_eq_bind_pure_comp]
-  exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0) (PcsUse.commit_cost' _ (indexWords ()))
+  exact PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (PcsUse.commit_cost' _ (indexWords ()))
     (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by rw [setupCost, Nat.add_zero])
 
 theorem stage0_cost {adversary : Security.Membership.CompletenessAdversary} {Q : ℕ}

@@ -21,7 +21,7 @@ with the capacity-bad steps' term and the chain theorem's, at the lists `listsOf
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 Pi1.Ids Pi1.Piop
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 Pi1.Ids Pi1.Piop LeanPcs.Field
 
 /-- The identity model's numbers: the bus bound `N`, the constraint vectors' length, the identities' degree `d`,
 the relations' number `n`, `Z_bad`'s degree, the batch's pair rounds. -/

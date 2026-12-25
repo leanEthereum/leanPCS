@@ -17,7 +17,7 @@ coefficients and the half row at `x`); its challenges are the chain's (`streamWi
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound
+open Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound LeanPcs.Field
 
 section Send
 

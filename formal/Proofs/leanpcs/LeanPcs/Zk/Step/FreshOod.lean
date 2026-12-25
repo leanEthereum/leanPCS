@@ -26,7 +26,7 @@ the root and the coordinate's index in one Keccak-padded block absorbed from the
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.RpmVcv
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -248,7 +248,7 @@ theorem prEvent_oodCoord_inK :
 /-- At most `2^64` elements of `E` lie in `K`. -/
 theorem card_filter_inK_le :
     (Finset.univ.filter fun c : E ↦ inK c = true).card ≤ 2 ^ 64 := by
-  rw [← Rom.card_K, ← Finset.card_univ]
+  rw [← Spec.Field.K.card, ← Finset.card_univ]
   refine Finset.card_le_card_of_injOn (fun c ↦ c.c0) (fun _ _ ↦ Finset.mem_univ _) ?_
   intro c hc c' hc' h
   have h1 : c.c1 = 0 ∧ c.c2 = 0 := of_decide_eq_true (Finset.mem_filter.mp hc).2

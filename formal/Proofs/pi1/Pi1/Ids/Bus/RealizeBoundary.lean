@@ -16,7 +16,7 @@ proves the other boundary rows and assembles them with the tables' (`hdOf_realiz
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Stack LeanPcs.Field
 open Lv42.Protocol (Side M3Instance)
 
 /-! ## The separators and the entries -/

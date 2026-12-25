@@ -51,7 +51,7 @@ of the statements here needs.
 
 namespace LeanPcs.Protocol.Whir
 
-open Spec.Field Polynomial
+open Spec.Field Polynomial LeanPcs.Field
 
 @[expose] public section
 

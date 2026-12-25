@@ -31,7 +31,7 @@ the out-of-domain table and the query table (`levelInv_next`); `follows_levelsA`
 
 namespace LeanPcs.Protocol.Whir.Complete
 
-open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile
+open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile LeanPcs.Field
   LeanPcs.Protocol.Whir LeanPcs.WhirProver LeanPcs.WhirProver.Enc Finset
 
 @[expose] public section

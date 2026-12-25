@@ -38,7 +38,7 @@ The declarations live in `LeanPcs.Protocol.Ring`.
 
 namespace LeanPcs.Protocol.Ring
 
-open Spec.Field Finset
+open Spec.Field Finset LeanPcs.Field
 open scoped ENNReal
 
 @[expose] public section
@@ -80,12 +80,6 @@ theorem K.eq_sum_bits (a : K) :
   by_cases h : a.toBitVec.getLsbD i = true
   · rw [ite_eq_left (show a.toBF.toBitVec.getLsbD i = true from h), ite_eq_left h, K.toBF_pow]
   · rw [ite_eq_right (show ¬a.toBF.toBitVec.getLsbD i = true from h), ite_eq_right h, K.toBF_zero]
-
-/-! ## `ofK` as a ring hom -/
-
-private theorem ofK_sum {ι : Type*} (s : Finset ι) (f : ι → K) :
-    ofK (∑ i ∈ s, f i) = ∑ i ∈ s, ofK (f i) :=
-  map_sum (algebraMap K E) f s
 
 /-! ## Frobenius periods -/
 

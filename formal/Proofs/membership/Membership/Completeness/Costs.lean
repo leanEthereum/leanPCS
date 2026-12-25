@@ -351,7 +351,7 @@ theorem alwaysOk_stageS (index : Index) (hl : index.circuit.logRows = logRows) (
 theorem claimBytes_length (cl : Claim) (on : LeanPcs.Commitment) :
     (cl.bytes on).length = 90 + 24 * cl.point.length := by
   unfold Claim.bytes
-  rw [Membership.Soundness.length_claimBytes]
+  rw [LeanPcs.length_claimBytes]
 
 /-- **The honest proof's three claims.** -/
 theorem proofShape_proofAt (icom wcom tcom : LeanPcs.Commitment) (rev : List E) (cm : Commitments) {cl : Claims}

@@ -29,7 +29,7 @@ namespace LeanPcs.Zk.M2
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
 
-open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
 open LeanPcs.WhirProver (Script findNonceBelow stackWordFast)
 open LeanPcs.Prover
@@ -457,7 +457,7 @@ end LeanPcs.Zk.M2
 
 namespace LeanPcs.Zk
 
-open LeanPcs Spec.Field LeanPcs.Protocol
+open LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
 open OracleComp
 open scoped ENNReal
 
