@@ -24,6 +24,10 @@ public import LeanPcs.Protocol.WithHash
 `eqKernel_getD_lt`: entry `w < 2^n` of `eqKernel pt`, `pt` of `n` coordinates, is `eqAt pt w`.
 -/
 
+namespace LeanPcs.WhirProver.KeccakGkr
+
+@[expose] public section
+
 section
 
 open Spec.Field LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakGkr Finset
