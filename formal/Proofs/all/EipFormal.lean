@@ -96,7 +96,10 @@ namespace EipFormal
 open Spec
 
 /-- **What the end theorems take**: five checks evaluated by the executables of `Test/` (each names its runner), and
-one assumption. -/
+one assumption. One structure: `theorems_hold` states every field of `Security.EipTheorems` under all of them, though
+each field's proof uses a part (`wiring`: membership's completeness and zero knowledge; `graph`, `instances`:
+`pi2Model`; `contracts`: `pi2Contracts`; `witness`, `witnessUniform`: the recursion's two statements). The deployed
+setup constants being honest commitments, and π1's deployed program in scope, are not among them. -/
 structure Hypotheses : Prop where
   /-- Membership's `b` correction's denominator is not the zero polynomial (`lake exe eip-check-wiring`). -/
   wiring : Membership.Completeness.wiringCheck = true
@@ -110,7 +113,9 @@ structure Hypotheses : Prop where
   /-- π2's checks at the deployed π1 setup commitments: the compiled circuit's and its layout's
   (`Pi2.Sound.setupCheck`) and the honest witness plan's (`lake exe pi2-witness-check`). -/
   witness : ∀ fold, ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Complete.witnessCheck p.1 p.2 = true
-  /-- **Assumed**: `witnessCheck` is uniform in π1's setup commitment (`Pi2.Complete.WitnessUniform`). -/
+  /-- **Assumed**: the Boolean `witnessCheck` takes, at every π1 setup commitment, its value at the deployed one
+  (`Pi2.Complete.WitnessUniform`); the compiled circuit itself depends on the commitment, and the check is evaluated
+  at the deployed commitments only. -/
   witnessUniform : ∀ fold, Pi2.Complete.WitnessUniform fold
 
 /-- The games' π2 instance at the reference deployment is the deployed one, from the recorded graph's and the
@@ -127,7 +132,9 @@ theorem instanceAt_reference (fold : Spec.Pi2.Fold)
   simp only [Spec.Recursion.reference] at hiv hc hcalls ⊢
   simp only [Spec.Recursion.instanceAt, Spec.Recursion.layoutAt, hGraph, hiv, hc, hcalls]
 
-/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the assumption. -/
+/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the assumption
+(all of `Hypotheses`). The recursion's knowledge soundness is a reduction, its π1 and `h40` terms at Keccak-f[1600]
+bounded by no theorem, and its completeness leaves π1's honest run at Keccak-f[1600] free (`Security.Recursion`). -/
 theorem theorems_hold (h : Hypotheses) :
     Security.EipTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator Membership.Soundness.membershipExtractor
       Membership.Zk.Compose.simulator (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode)

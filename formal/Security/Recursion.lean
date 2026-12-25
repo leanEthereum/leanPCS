@@ -13,17 +13,19 @@ committed by leanPCS over the permutation, π2's transcript and every opening ov
 computes (π1's Fiat–Shamir, the claims' `h40`) is Keccak-f[1600] itself, and so `pcs_statement`, which the block
 compares with the circuit's hashes.
 
-* **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`): an adversary that makes a frame
-  accepted while π1's extractor finds no valid execution does so with probability at most π2's bound (`pi2Bound`,
-  148 bits as `Q/ε`), plus the probabilities that two adversaries built from it explicitly (with π2's extractor)
-  break π1-rec4 accepted by its recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or
-  find an `h40` collision (two inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on
-  `W`, read at the cells of π2's circuit, so nothing in them is chosen by the proof. Keccak-f[1600] is a fixed
-  function: those two terms are the Fiat–Shamir heuristic and Keccak-256's collision resistance for these
-  adversaries, not bounds in the model. The first's analogue with the random permutation as π1's Fiat–Shamir is
-  bounded by `Pi1.RecordedKnowledgeSoundness` (`ksBound Q + hazardBound Q`).
+* **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program: an adversary that
+  makes a frame accepted while π1's extractor finds no valid execution does so with probability at most π2's bound
+  (`pi2Bound`, 148.19 bits as `Q/ε` at `Q = 2^64` in D8t, 148.61 in S32), plus the probabilities that two adversaries
+  built from it explicitly (with π2's extractor) break π1-rec4 accepted by its recorded graph (what π2's circuit runs)
+  with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two inputs of the frame's statement or of a
+  claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's circuit, so nothing in them is chosen by
+  the proof. Keccak-f[1600] is a fixed function: those two terms are the Fiat–Shamir heuristic and Keccak-256's
+  collision resistance for these adversaries, not bounds in the model. The first's analogue with the random permutation
+  as π1's Fiat–Shamir is bounded by `Pi1.RecordedKnowledgeSoundness` (`ksBound Q + hazardBound Q`), for programs in
+  scope and an adversary given π1's setup commitment alone (`pi1Adversary` is given both setups).
 * **Completeness** (`Completeness`): the honest frame (π1's prover, then π2's) is accepted, but with probability at
-  most `completenessBound` and that of π1's honest run at Keccak-f[1600] failing on its own.
+  most `completenessBound` and that of π1's honest run at Keccak-f[1600] failing on its own, a term no theorem
+  bounds.
 -/
 
 @[expose] public section
@@ -107,9 +109,9 @@ abbrev StreamCells : Type := Spec.Recursion.Deployment → LeanPcs.Commitment �
 
 /-- **π2's extractor**, explicit: π1's stream as π2's witness holds it, read at its cells (`Spec.Pi2.pi1StreamOf`)
 from the positions' values (`Spec.Pi2.positionValues`) of the words leanPCS's extractor `pcsExtractor` reads under
-`W`'s commitment (`Instance.witnessCommitment` of the
-frame's transcript) from the calls of the setups and the adversary; empty where there is no commitment or no words. It
-neither calls the permutation nor runs the adversary again. -/
+`W`'s commitment (`Instance.witnessCommitment` of the frame's transcript) from the queries of the setups and the
+adversary (coins and calls); empty where there is no commitment or no words. It neither calls the permutation nor runs
+the adversary again. -/
 def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtractor)
     (deployment : Spec.Recursion.Deployment) (setup : Setup) (attempt : Frame.Attempt) (log : Rpm.Log) : Bytes :=
   let inst := instanceAt deployment setup
@@ -122,7 +124,7 @@ def pi2Extractor (cells : StreamCells) (pcsExtractor : LeanPcs.CommitmentExtract
       Spec.Pi2.pi1StreamOf (cells deployment setup.pi1) (Spec.Pi2.positionValues inst.circuit.logN words.toList)
 
 /-- **An extractor**: the Keccak VM's witness from the deployment and the program (the statement), the setups, the
-frame and the calls of the setups and the adversary with their answers. -/
+frame and the queries of the setups and the adversary (coins and calls) with their answers. -/
 abbrev Extractor : Type :=
   Spec.Recursion.Deployment → Spec.KeccakVm.Program → Setup → Frame.Attempt → Rpm.Log → Spec.KeccakVm.Witness
 
@@ -167,7 +169,7 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Spec.Recursio
 
 /-- **π2's weakest round after its lists** (`params/leanvm_rec_params.py`, `listHi`): `t`'s identity `I` of degree at
 most `4N + 1`, over `W`'s and `Q`'s lists, `L_W L_Q (4N + 1) / 2^192`: D8t `825 · 277 · (2^26 + 1) / 2^192`
-(`N = 2^24`, 148.20 bits at `2^64` calls, `docs/night/rgas2.md` §3), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
+(`N = 2^24`, 148.20 bits at `2^64` calls, `docs/recursion.md` §7), S32 `824 · 414 · (2^25 + 1) / 2^192` (`N = 2^23`,
 148.62 bits; the block fold's rounds after `t` are below it: `P`'s cubic `3 · 824 · 414 / 2^192`, the half row's fold
 `15 · 824 · 414 / 2^192`; `docs/recursion.md`). -/
 def pi2RoundError : Spec.Pi2.Fold → Rat
@@ -178,8 +180,9 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
 `W`'s and `Q`'s out-of-domain binding) a call, charged on the adversary's calls and `2^42` more (the setups' two
 commitments, the verifier's, the block's), the transcript's Keccak-256 collisions, and `2^-96` for the setups'
 honest commitments, whose words the openings must extract:
-`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`. At `Q = 2^64`: 148.20 bits as `Q/ε` with
-the fold values, 148.62 with the block fold. -/
+`(Q + 2^42) (pi2RoundError fold + 2^-156) + (Q + 2^42)² / 2^255 + 2^-96`. At `Q = 2^64`: 148.19 bits as `Q/ε` with
+the fold values, 148.61 with the block fold (the weakest round alone: 148.20, 148.62); at least `2^-96` at every
+`Q`. -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255 + 1 / 2 ^ 96
 
@@ -285,7 +288,8 @@ def collisionExperiment (deployment : Spec.Recursion.Deployment) (program : Spec
 Keccak-f[1600] as its Fiat–Shamir (whose analogue over the random permutation `Pi1.RecordedKnowledgeSoundness` bounds
 by `ksBound Q + hazardBound Q`), and that `collisionAdversary` outputs an `h40` collision. Both are built from the
 adversary and π2's extractor (`pi2Extractor`, leanPCS's extractor on `W`, read at `cells`); the first makes the
-adversary's calls only, the second those and π2's verifier's. -/
+adversary's calls only, the second those and π2's verifier's. Every program is quantified, in π1's scope or not (for a
+program ending in a `JUMP` the π1 term may be close to 1). -/
 def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
     (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) : Prop :=
   ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
