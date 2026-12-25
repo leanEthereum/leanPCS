@@ -172,10 +172,10 @@ fn render() -> String {
     let draft = pcs_statement(&[&c0, &c1]);
     let words: Vec<u64> = draft
         .chunks(8)
-        .map(|w| u64::from_be_bytes(w.try_into().unwrap()))
+        .map(|w| u64::from_le_bytes(w.try_into().unwrap()))
         .collect();
     def(
-        "The draft's statement's five `K` words, 8-byte big-endian.",
+        "The draft's statement's five `K` words, 8-byte little-endian (the aggregation guest's `lean_pcs_cells`).",
         "kWords",
         "String × List UInt64",
         format!("({}, {})", s(&draft), list(words.iter().map(|w| format!("{w:#x}")))),

@@ -40,8 +40,9 @@ def checks : List (String × Bool) :=
     (s!"claimHash {i}", Frame.claimHash (unhex c) == unhex h)
   let statements := Data.statements.zipIdx.map fun ((cs, st), i) ↦
     (s!"pcsStatement {i}", Frame.pcsStatement (cs.map unhex) == unhex st)
-  let words := [("kWords", (List.range 5).map (fun k ↦ (wordOfBytes (((unhex Data.kWords.1).drop (8 * k)).take 8)).lane)
-      == Data.kWords.2)]
+  -- The words little-endian, as the aggregation guest reads them (`wordOfBytes` is big-endian: the bytes reversed).
+  let words := [("kWords", (List.range 5).map (fun k ↦
+      (wordOfBytes (((unhex Data.kWords.1).drop (8 * k)).take 8).reverse).lane) == Data.kWords.2)]
   let forms := Data.wellFormed.zipIdx.map fun ((c, ok), i) ↦ (s!"wellFormed {i}", Frame.wellFormed (unhex c) == ok)
   let frames := Data.frames.zipIdx.map fun ((d, start, st, input), i) ↦
     let d := unhex d

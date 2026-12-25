@@ -50,11 +50,12 @@ fn the_drafts_test_cases() {
         hex(&pcs_statement(&[&c1, &c0])),
         "766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502"
     );
-    // The five K words, in circuit input order: 8-byte big-endian words.
-    let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_be_bytes(w.try_into().unwrap())).collect();
+    // The five K words, in circuit input order: 8-byte little-endian words, as the aggregation guest reads them
+    // (`aggregation::statement::lean_pcs_cells`, `cells::low_limb`).
+    let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_le_bytes(w.try_into().unwrap())).collect();
     assert_eq!(
         words,
-        [0xb4a4995367b8ffab, 0x710c28234ca53215, 0x7bda24910274943b, 0xf071cd588e95d414, 0x45ac227832496996]
+        [0xabffb8675399a4b4, 0x1532a54c23280c71, 0x3b9474029124da7b, 0x14d4958e58cd71f0, 0x966949327822ac45]
     );
 
     // n = 7, 24 and 32.

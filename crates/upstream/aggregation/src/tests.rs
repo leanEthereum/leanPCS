@@ -3482,6 +3482,23 @@ fn attests(claims: &[(PcsClaim, Vec<u8>)]) {
     assert!(!node.1.verify(&other), "{k} claims, a byte flipped");
 }
 
+/// The EIP draft's statement `pcs_statement([c_0, c_1])` as the guest reads it (`lean_pcs_cells`): its five `K` words,
+/// the draft's, little-endian.
+#[test]
+fn the_eip_statement_words_are_the_guests() {
+    let hex = "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996";
+    let statement: [u8; 40] = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
+    let words = [0xabffb8675399a4b4, 0x1532a54c23280c71, 0x3b9474029124da7b, 0x14d4958e58cd71f0, 0x966949327822ac45];
+    assert_eq!(
+        lean_pcs_cells(&statement),
+        [
+            F192::new(words[0], words[1], 0),
+            F192::new(words[2], words[3], 0),
+            F192::new(words[4], 0, 0)
+        ]
+    );
+}
+
 /// The recursion's statement of six claims: `h40`'s input `tag32 ‖ 6 · 40` bytes is 272, two whole SHAKE256 blocks, so
 /// the guest's tail is a block of padding alone.
 #[test]
