@@ -26,6 +26,7 @@ table reads:
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters LeanPcs
+open LeanPcs.Zk.Masked (addWords addWords_getD addWords_cancel_right)
 
 /-! ## The prover's loop -/
 
@@ -100,18 +101,6 @@ theorem flatten_injOn {α : Type} (count : α → Nat) :
 
 /-! ## A function of the uniform table -/
 
-/-- The sum of two tables, word by word. -/
-def addTables {N : Nat} (a b : Vector K N) : Vector K N := Vector.zipWith (· + ·) a b
-
-theorem getD_addTables {N : Nat} (a b : Vector K N) (j : Nat) (hj : j < N) :
-    (addTables a b).toArray.getD j 0 = a.toArray.getD j 0 + b.toArray.getD j 0 := by
-  simp [addTables, Array.getD_eq_getD_getElem?, hj]
-
-/-- A table added twice is gone (characteristic two). -/
-theorem addTables_cancel {N : Nat} (a b : Vector K N) : addTables (addTables a b) b = a :=
-  Vector.ext fun i hi ↦ by
-    simp only [addTables, Vector.getElem_zipWith, add_assoc, CharTwo.add_self_eq_zero, add_zero]
-
 /-- The words of a table at the positions `P`. -/
 def readAt {N : Nat} (P : List Nat) (v : Vector K N) : List K := P.map (v.toArray.getD · 0)
 
@@ -138,15 +127,15 @@ theorem pr_readAt_eq {n : Nat} {P : List Nat} (hP : P.Nodup) (hlt : ∀ j ∈ P,
     have hl := hlt _ (List.getElem_mem hi)
     simp [δ, Array.getD_eq_getD_getElem?, hl, List.getElem_mem hi, hP.idxOf_getElem i hi]
   have hU := Zk.uniformTable_zUniformOn n
-  have hinj : Set.InjOn (fun v ↦ addTables v δ) Set.univ := fun x _ y _ h ↦ by
-    simpa only [addTables_cancel] using congrArg (addTables · δ) h
+  have hinj : Set.InjOn (fun v ↦ addWords v δ) Set.univ := fun x _ y _ h ↦ by
+    simpa only [addWords_cancel_right] using congrArg (addWords · δ) h
   have hshift := Rpm.zUniformOn_map_self hU (Set.mapsTo_univ _ _) hinj
   rw [Rpm.Coins.ZSameLaw.of_uniformOn hU hshift, Rpm.Pr_mapZ]
   refine Rpm.Pr_congrZ _ fun v ↦ ?_
   simp only [readAt]
   rw [map_eq_iff ha, map_eq_iff (by simp)]
   refine forall_congr' fun i ↦ forall_congr' fun hi ↦ ?_
-  rw [getD_addTables _ _ _ (hlt _ (List.getElem_mem hi)), hδ i hi]
+  rw [addWords_getD, hδ i hi]
   simp [hi]
 
 /-- **A function of the uniform table is uniform on `S`** if an encoding, injective on `S`, reads its value back as

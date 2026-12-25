@@ -111,9 +111,6 @@ def FlockGood (κ : ℕ) (fd : Done) : Prop :=
 def flockPointAt (κ : ℕ) (fd : Done) : List E :=
   (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1
 
-/-- The point `t`'s digits, as the verifier draws them. -/
-def wOf (S : Shape) (t : E) : List E := digitsE t (max S.heap.h (S.constraintVars + 4) + 2)
-
 /-- **`C2`'s leaf chunks** (`heapRelationsE`'s second part, which reads the shape only). -/
 def leafChunksOf (S : Shape) : List (ℕ × List ℕ) :=
   (heapRelationsE S [] [] 0 [] ⟨[], #[], 0, 0, 0, 0, 0, 0⟩ #[]).2.toList
@@ -137,7 +134,7 @@ def relsAt (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E)
   let (c, beta, gamma) := (ch.getD 0 0, ch.getD 1 0, ch.getD 2 0)
   let alphas := squaresE c 4
   let weights := (UniStatement.eqKernel alphas).toList
-  let w := wOf S t
+  let w := digitsAt S t
   let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
   let m := mainRelsE S (publicWords s.1) alphas weights beta gamma t w vals
   let relations := (heapRelationsE S active weights beta w m m.relations).1

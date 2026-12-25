@@ -64,7 +64,7 @@ theorem termsGood_stages (hc : slotsCheck = true) (g : KeccakState → KeccakSta
     (hy : (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 ≠ s.pointDraw.getD 0 0 ∧
       (yOf s.trace.shape (s.pointDraw.getD 0 0)).getD 0 0 ≠ s.point.getD 0 0) :
     ∀ x ∈ s.out.combined, ∀ tm ∈ x.2.terms,
-      TermGood x.2 (Pi1.Complete.layoutOf (layoutsOf deployment.shape) x.1) tm := by
+      TermGood x.2 (Sound.Code.layoutOf (layoutsOf deployment.shape) x.1) tm := by
   obtain ⟨h1, h2, h3⟩ := Pi1.Complete.traceOf_shape s.htrace
   have hκ : 1 ≤ s.trace.shape.heights.getD opSha3 0 := by
     rw [h3]; exact (evalShape_of ⟨deployment.shape, deployment.program⟩ hs).kappa

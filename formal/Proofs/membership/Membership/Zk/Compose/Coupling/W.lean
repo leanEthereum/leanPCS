@@ -20,8 +20,6 @@ so are the table's words at the runs' positions, which are distinct (the runs li
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters LeanPcs LeanPcs.Zk.Masked Spec.Membership
@@ -115,6 +113,30 @@ theorem flatten_map_runAt {α : Type} {N : Nat} (v : Vector K N) (pos : α → N
 section Shape
 
 variable {n : Nat} (hn : hRun ≤ 2 ^ (inLane n - 1))
+
+theorem wDraws_fst_keys : (wDraws n).1.map Prod.fst = (List.range 64).filter wLaneMasked := by
+  simp [wDraws, List.map_map, Function.comp_def]
+
+theorem wDraws_snd_keys :
+    (wDraws n).2.map Prod.fst = ((List.range 64).filter wLaneMasked).filter (· % 2 = 1) := by
+  simp [wDraws, List.map_map, Function.comp_def]
+
+theorem lt_of_mem_wDraws_fst {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).1) : e.1 < 64 := by
+  have : e.1 ∈ (wDraws n).1.map Prod.fst := List.mem_map_of_mem he
+  rw [wDraws_fst_keys] at this
+  exact (mem_wMasked.mp this).1
+
+theorem lt_of_mem_wDraws_snd {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).2) : e.1 < 64 := by
+  have : e.1 ∈ (wDraws n).2.map Prod.fst := List.mem_map_of_mem he
+  rw [wDraws_snd_keys] at this
+  exact (mem_wMasked.mp (List.mem_filter.mp this).1).1
+
+theorem count_le_of_mem_wDraws_fst {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).1) :
+    e.2.2 ≤ 2 ^ (inLane n - 1) := by
+  simp only [wDraws, List.mem_map] at he
+  obtain ⟨lane, -, rfl⟩ := he
+  exact min_le_right _ _
+
 include hn
 
 theorem seven_le_inLane : 7 ≤ inLane n := by
@@ -135,29 +157,6 @@ theorem two_pow_n : 2 ^ n = 64 * 2 ^ inLane n := by
   congr 1
   simp only [inLane, laneFold] at this ⊢
   omega
-
-theorem wDraws_fst_keys : (wDraws n).1.map Prod.fst = (List.range 64).filter wLaneMasked := by
-  simp [wDraws, List.map_map, Function.comp_def]
-
-theorem wDraws_snd_keys :
-    (wDraws n).2.map Prod.fst = ((List.range 64).filter wLaneMasked).filter (· % 2 = 1) := by
-  simp [wDraws, List.map_map, Function.comp_def]
-
-theorem lt_of_mem_wDraws_fst {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).1) : e.1 < 64 := by
-  have : e.1 ∈ (wDraws n).1.map Prod.fst := List.mem_map_of_mem he
-  rw [wDraws_fst_keys hn] at this
-  exact (mem_wMasked.mp this).1
-
-theorem lt_of_mem_wDraws_snd {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).2) : e.1 < 64 := by
-  have : e.1 ∈ (wDraws n).2.map Prod.fst := List.mem_map_of_mem he
-  rw [wDraws_snd_keys hn] at this
-  exact (mem_wMasked.mp (List.mem_filter.mp this).1).1
-
-theorem count_le_of_mem_wDraws_fst {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).1) :
-    e.2.2 ≤ 2 ^ (inLane n - 1) := by
-  simp only [wDraws, List.mem_map] at he
-  obtain ⟨lane, -, rfl⟩ := he
-  exact min_le_right _ _
 
 theorem count_le_of_mem_wDraws_snd {e : Nat × UInt64 × Nat} (he : e ∈ (wDraws n).2) :
     e.2.2 ≤ 2 ^ (inLane n - 1) := by
@@ -193,7 +192,7 @@ theorem nodup_wPositions : (wPositions n).Nodup := by
   · rw [List.map_append, List.map_map, List.map_map]
     have e1 : (Prod.fst ∘ fun e : Nat × UInt64 × Nat ↦ (2 * e.1, e.2.2)) = (2 * ·) ∘ Prod.fst := rfl
     have e2 : (Prod.fst ∘ fun e : Nat × UInt64 × Nat ↦ (2 * e.1 + 1, e.2.2)) = (2 * · + 1) ∘ Prod.fst := rfl
-    rw [e1, e2, ← List.map_map, ← List.map_map, wDraws_fst_keys hn, wDraws_snd_keys hn]
+    rw [e1, e2, ← List.map_map, ← List.map_map, wDraws_fst_keys, wDraws_snd_keys]
     refine List.nodup_append.mpr ⟨nodup_wMasked.map fun a b h ↦ by omega,
       (nodup_wMasked.filter _).map fun a b h ↦ by omega, ?_⟩
     intro a ha b hb hab
@@ -203,7 +202,7 @@ theorem nodup_wPositions : (wPositions n).Nodup := by
     omega
   · simp only [List.mem_append, List.mem_map] at he
     rcases he with ⟨e', he', rfl⟩ | ⟨e', he', rfl⟩
-    · exact count_le_of_mem_wDraws_fst hn he'
+    · exact count_le_of_mem_wDraws_fst he'
     · exact count_le_of_mem_wDraws_snd hn he'
 
 /-- **The runs' positions are in the table.** -/
@@ -214,11 +213,11 @@ theorem lt_of_mem_wPositions {p : Nat} (hp : p ∈ wPositions n) : p < 2 ^ n := 
     omega
   · simp only [List.mem_append, List.mem_map] at he
     rcases he with ⟨e', he', rfl⟩ | ⟨e', he', rfl⟩
-    · have := lt_of_mem_wDraws_fst hn he'; dsimp only; omega
-    · have := lt_of_mem_wDraws_snd hn he'; dsimp only; omega
+    · have := lt_of_mem_wDraws_fst he'; dsimp only; omega
+    · have := lt_of_mem_wDraws_snd he'; dsimp only; omega
   · simp only [List.mem_append, List.mem_map] at he
     rcases he with ⟨e', he', rfl⟩ | ⟨e', he', rfl⟩
-    · exact count_le_of_mem_wDraws_fst hn he'
+    · exact count_le_of_mem_wDraws_fst he'
     · exact count_le_of_mem_wDraws_snd hn he'
 
 /-- **What `W`'s masks read is uniform** on the lists of the runs' lengths. -/
@@ -289,7 +288,7 @@ theorem wTable_read {n : Nat} (hn : hRun ≤ 2 ^ (inLane n - 1)) (data : Array K
         (wDraws n).1 := by
       simp only [wDraws, List.mem_map, mem_wMasked]
       exact ⟨lane, ⟨hlane, hm⟩, rfl⟩
-    have hkeys : ((wDraws n).1.map Prod.fst).Nodup := by rw [wDraws_fst_keys hn]; exact nodup_wMasked
+    have hkeys : ((wDraws n).1.map Prod.fst).Nodup := by rw [wDraws_fst_keys]; exact nodup_wMasked
     have h := getD_setAll_map Prod.fst (fun e ↦ runAt v (wLowAt n e) e.2.2) (Array.replicate 64 #[]) hkeys hmem
       (by simpa using hlane)
     simp only at h
@@ -302,7 +301,7 @@ theorem wTable_read {n : Nat} (hn : hRun ≤ 2 ^ (inLane n - 1)) (data : Array K
       refine ⟨lane, ⟨⟨hlane, ?_⟩, by simpa using hodd⟩, rfl⟩
       simp [wLaneMasked, hp]
     have hkeys : ((wDraws n).2.map Prod.fst).Nodup := by
-      rw [wDraws_snd_keys hn]; exact nodup_wMasked.filter _
+      rw [wDraws_snd_keys]; exact nodup_wMasked.filter _
     have hx' : x < 2 ^ (inLane n - 1) := by split_ifs at hx <;> omega
     have h := getD_setAll_map Prod.fst (fun e ↦ runAt v (wHighAt n e) e.2.2) (Array.replicate 64 #[]) hkeys
       hmem (by simpa using hlane)

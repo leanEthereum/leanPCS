@@ -150,7 +150,7 @@ theorem rootOf_known {h : ℕ} {word : Word} {r : Digest320} (hr : Pi2.Sound.roo
     have := hkn i (hl ▸ hi)
     simpa using this
   have hls' := (Pi2.Sound.mapM_option_some_iff (fun x ↦ answersOf (T.take t)
-    (Pi2.Sound.leafBytes word x ++ [LeanPcs.shakeTag])) _ _).mpr
+    (PcsUse.leafBytes word x ++ [LeanPcs.shakeTag])) _ _).mpr
     (forall₂_imp_mem ((Pi2.Sound.mapM_option_some_iff _ _ _).mp hls) fun _ b hb hab ↦ hmem b hb _ hab)
   simp only [Pi2.Sound.rootOf, Option.bind_eq_bind, hls', Option.bind_some, hlv']
   exact e

@@ -23,15 +23,13 @@ The half-domain `D ⊂ K` (`T'`), the columns `u, v : K → K` read on `D`, thei
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters
 
 section Fill
 
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι : Type*} [Fintype ι]
 
 /-- The interpolant of the table `u` on `D` at `z`: `Σ_{y ∈ D} u(y) L_y(z)`. -/
 noncomputable def interpOn (L : K → E → E) (D : Finset K) (u : K → K) (z : E) : E :=
@@ -125,7 +123,7 @@ theorem revealedTable_eq (L : K → E → E) {D : Finset K} (s : E) {t : ι → 
 
 end Fill
 
-variable {ι : Type*} [Fintype ι] [DecidableEq ι]
+variable {ι : Type*}
 
 /-- **Distinct cells make the `padS(t_i)` distinct** (`padS(t) + padS(t') = (t + t')(t + t' + 1)`). -/
 theorem padS_injective {t : ι → K} (ht : Distinct t) : Function.Injective fun i ↦ padS (t i) := by
@@ -137,6 +135,8 @@ theorem padS_injective {t : ι → K} (ht : Distinct t) : Function.Injective fun
   · apply ht.inj
     linear_combination h0 - t j * h2
   · exact absurd (by linear_combination h0 - t j * h2) (ht.succ_ne i j)
+
+variable [Fintype ι] [DecidableEq ι]
 
 /-- **`revealedUniform` on tables**: for `N ≥ 6` distinct padding cells in `D`, `Pr[x ∈ Bad t] ≤ |K|^17/|K|^N`,
 and for every `s ∉ K`, every weights `L` with `LagrangeAt L κ s t`, every `x ∉ Bad t` and every witness tables

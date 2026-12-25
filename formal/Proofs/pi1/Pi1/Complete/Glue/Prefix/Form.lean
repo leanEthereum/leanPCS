@@ -1,43 +1,31 @@
--- New here: the verifier's prefix (`reduceCombined`) as its reads and draws, then a pure function of them.
+-- New here: the verifier's prefix (`reduceRels`, `reduceCombined`) as its reads and draws, then a pure function of them.
 module
 
 public import Pi1.Complete.Glue.Prefix.Steps
 public import Pi1.Complete.NaturalC
+public import Pi1.Hazard.Split
 
 /-!
 # The verifier's prefix, normalised
 
-`Spec.Pi1.Prover.reduceCombined` (`reduce` before its batch) reads the stream in a fixed order and computes everything
-else from what it read and drew. **`reduceCombined_eq_nf`**: at a valid shape it is `nfProg`: the six row counts
-(each with its range checks and bits, as `reduce` reads them), `C1`'s root and out-of-domain answer, the bus's wide
-draw, Flock (`verifyWalked`, kept whole), `C2`'s root and out-of-domain answer, the point draw, the values at `t`
-(`valuesCount` of them), the late draw, then **`outE`**: the soundness side's pure relations at `t` (`mainRelsE`,
-`heapRelationsE`), Flock's ring-switch relation, the combination by `ρ`, the layouts, the ring map and `λ`.
+`Pi1.Hazard.reduceRels` (`reduce` before its merges) reads the stream in a fixed order and computes everything else
+from what it read and drew. **`Pi1.Hazard.reduceRels_eq_nf`**: at a valid shape it is `nfRels`, `prefixReads` (the six
+row counts, each with its range checks and bits, as `reduce` reads them; `C1`'s root and out-of-domain answer; the
+bus's wide draw; Flock, `verifyWalked`, kept whole; `C2`'s root and out-of-domain answer; the point draw; the values at
+`t`, `valuesCount` of them; the late draw), then **`outRelsE`**: the soundness side's pure relations at `t`
+(`mainRelsE`, `heapRelationsE`), Flock's ring-switch relation, the layouts, the ring map, `ρ`, `λ`, `t` and Flock's
+point.
+
+**`reduceCombined_eq_nf`**: `Spec.Pi1.Prover.reduceCombined` (`reduce` before its batch) is `reduceRels` then the merges
+(`Pi1.Hazard.reduceCombined_eq_rels`), so at a valid shape it is `nfProg`: `prefixReads`, then **`outE`**,
+`outRelsE`'s output with the combination by `ρ`.
 -/
 
 @[expose] public section
 
-namespace Pi1.Complete.Glue
-
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Flock
 
-/-- **The prefix's output** from what it read and drew (`finalE`'s part before the batch). -/
-def outE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E)
-    (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) : CombinedOut E :=
-  let heights := shape.heights
-  let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
-  let alphas := squaresE c 4
-  let weights := (UniStatement.eqKernel alphas).toList
-  let t := pointDraw[0]!
-  let w := digitsE t (max shape.heap.h (shape.constraintVars + 4) + 2)
-  let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
-  let m := mainRelsE shape pw alphas weights beta gamma t w vals
-  let (relations, leafChunks) := heapRelationsE shape active weights beta w m m.relations
-  let ringMap := pointDraw.drop 1 ++ [late[2]!, late[3]!]
-  let relations := relations.push ⟨[⟨.qflock, fl.1, ringTwist, 1⟩], targetE fl.2 ringMap⟩
-  ⟨(root1, root2), (ood1, ood2), relations.size,
-    commitments.filterMap fun c ↦ (combineE relations.toList c late[0]!).map (c, ·),
-    stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape)) leafChunks.toList), ringMap, late[1]!⟩
+namespace Pi1.Complete.Glue
 
 section Prog
 
@@ -64,16 +52,45 @@ def prefixReads {α : Type} (shape : Shape) (out : List (List E) → E × E → 
   let late ← Channel.sampleWide (S := E) (M := ChannelM m) 4
   pure (out countBits root1 ood1 bus fl root2 ood2 pointDraw vals late)
 
-/-- **The prefix as its reads and draws**, then `outE`. -/
-def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := prefixReads shape (outE shape pw)
+end Prog
 
-/-- **The prefix is its normal form** at a valid shape. -/
-theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
-    (reduceCombined shape pw : ChannelM m (CombinedOut E)) = nfProg shape pw := by
-  unfold reduceCombined nfProg prefixReads
+end Pi1.Complete.Glue
+
+namespace Pi1.Hazard
+
+/-- **The prefix's output** from what it read and drew. -/
+def outRelsE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E)
+    (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) : RelsOut E :=
+  let heights := shape.heights
+  let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
+  let alphas := squaresE c 4
+  let weights := (UniStatement.eqKernel alphas).toList
+  let t := pointDraw[0]!
+  let w := digitsE t (max shape.heap.h (shape.constraintVars + 4) + 2)
+  let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
+  let m := mainRelsE shape pw alphas weights beta gamma t w vals
+  let (relations, leafChunks) := heapRelationsE shape active weights beta w m m.relations
+  let ringMap := pointDraw.drop 1 ++ [late[2]!, late[3]!]
+  let relations := relations.push ⟨[⟨.qflock, fl.1, ringTwist, 1⟩], targetE fl.2 ringMap⟩
+  ⟨(root1, root2), (ood1, ood2), relations,
+    stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape)) leafChunks.toList), ringMap,
+    late[0]!, late[1]!, t, fl.1⟩
+
+section Prog
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m]
+
+/-- **The prefix as its reads and draws**, then `outRelsE`. -/
+def nfRels (shape : Shape) (pw : List E) : ChannelM m (RelsOut E) :=
+  Pi1.Complete.Glue.prefixReads shape (outRelsE shape pw)
+
+/-- **The prefix before its merges is its normal form** at a valid shape. -/
+theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
+    (reduceRels shape pw : ChannelM m (RelsOut E)) = nfRels shape pw := by
+  unfold reduceRels nfRels Pi1.Complete.Glue.prefixReads
   simp only [hv, Bool.not_true, Bool.false_eq_true, ↓reduceIte, pure_bind, bits_eq, mul_eq, add_eq, one_eq, zero_eq,
     const_eq, mapM_pure_fun, squares_eq, eqKernel_eq, digits_eq, activeVanishingFromBits_eq,
-    tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq, combine_eq,
+    tablePart_eq _ _ _ (length_weights _), constraintRelation_eq, quotientTerms_eq,
     Pi1.Sound.Code.target_eq, equalRelation_eq, ite_pure, bind_assoc, bind_map_left, valuesCount,
     nextScalars_add, nextScalars_seven_bind]
   refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun ood1 ↦ bind_congr fun bus ↦
@@ -101,18 +118,51 @@ theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : 
     obtain ⟨block, index⟩ := bi
     unfold heapBlockStepE
     rcases hb : block.leaves with _ | _ | t | _ <;> simp [hb]
-  simp only [pure_bind, filterMapM_pure]
+  simp only [pure_bind]
   refine bind_congr fun late ↦ ?_
   obtain ⟨hfr, hd7⟩ := tableReads_seven htv memoryFinalCount address memoryPull bytecodeFinalCount bytecodePull
     heapValue constraintValue
-  simp only [outE, mainRelsE, heapRelationsE, hfr, hd7, List.getD_cons_succ, List.getD_cons_zero]
+  simp only [outRelsE, mainRelsE, heapRelationsE, hfr, hd7, List.getD_cons_succ, List.getD_cons_zero]
   simp only [heapBlockStepE_fields]
+
+end Prog
+
+end Pi1.Hazard
+
+namespace Pi1.Complete.Glue
+
+/-- **The prefix's output with its merges** (`finalE`'s part before the batch): `outRelsE`'s, its relations combined
+by `ρ` into one claim a commitment. -/
+def outE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : E × E) (ood1 : E) (bus : List E)
+    (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) : CombinedOut E :=
+  let out := Pi1.Hazard.outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
+  ⟨out.roots, out.oods, out.relations.size,
+    commitments.filterMap fun c ↦ (combineE out.relations.toList c out.rho).map (c, ·), out.layouts, out.ringMap,
+    out.lambda⟩
+
+section Prog
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m]
+
+/-- **The prefix as its reads and draws**, then `outE`. -/
+def nfProg (shape : Shape) (pw : List E) : ChannelM m (CombinedOut E) := prefixReads shape (outE shape pw)
+
+/-- **The prefix is its normal form** at a valid shape: `reduceRels`'s, then the merges, pure on `E`. -/
+theorem reduceCombined_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List E) :
+    (reduceCombined shape pw : ChannelM m (CombinedOut E)) = nfProg shape pw := by
+  rw [Pi1.Hazard.reduceCombined_eq_rels, Pi1.Hazard.reduceRels_eq_nf shape hv]
+  unfold Pi1.Hazard.nfRels nfProg prefixReads Pi1.Hazard.combineAll
+  simp only [bind_assoc, pure_bind, combine_eq, filterMapM_pure]
+  rfl
 
 end Prog
 
 end Pi1.Complete.Glue
 
 end
+
+/-- info: 'Pi1.Hazard.reduceRels_eq_nf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Pi1.Hazard.reduceRels_eq_nf
 
 /-- info: 'Pi1.Complete.Glue.reduceCombined_eq_nf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Pi1.Complete.Glue.reduceCombined_eq_nf

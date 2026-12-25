@@ -19,6 +19,7 @@ the writes, Flock's prover (`flockProve_natural`) and the batching sumcheck (`ba
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[LawfulMonad m]`, `[LawfulMonad n]`, `hpure`, `hbind`).
 set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete

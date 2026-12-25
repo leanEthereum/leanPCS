@@ -107,9 +107,6 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
 
 /-! ## Flock's reads as the chain program reads them -/
 
-/-- A round's values and its first challenge. -/
-def valsChal (x : UniSound.UMsg × List E) : List E × E := (x.1.2, x.2.headD 0)
-
 theorem polyEval_eq_polyEvalE (l : List E) (x : E) : UniStatement.polyEval l x = polyEvalE l x := by
   simp [polyEvalE, UniStatement.polyEval, List.foldl_reverse]
 

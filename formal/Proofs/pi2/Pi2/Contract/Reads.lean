@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Contract.Arith
+public import Pi2.HashLimbs
 
 /-!
 # The replay's reads are the verifier's
@@ -115,9 +116,7 @@ theorem word8_is {i o : Nat} (h : C.L[i]? = some (.calldata (base + o) 8)) (ho :
   refine ⟨?_, by simp [isWord, h]⟩
   rw [Ctx.V, Base.Evm.V, ← Ctx.W, C.W_input h (by omega) ho, toE_beNat8 (by simp; omega)]
 
-/-- A claim hash's five words. -/
-def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (Pi2.beK (slice b (8 * k) (8 * k + 8)))
-
+/-- A claim hash's five words are read as its `hashLimbs`. -/
 theorem hashLimbs_is {p : Nat} {b : Bytes} (hb : C.At p b) :
     Holds ((List.range 5).mapM fun k ↦ look C.ix (.calldata (base + p + 8 * k) 8)) fun ws ↦ C.IsL ws (hashLimbs b) := by
   refine holds_mapM _ fun k hk i hi ↦ ?_

@@ -74,7 +74,7 @@ variable (g : KeccakState → KeccakState)
 abbrev pg : KeccakState → Id KeccakState := fun x ↦ pure (g x)
 
 /-- `W`'s words: the witness's `B` coefficients. -/
-def wWordsOf (c : Circuit) (w : Array K) : Array K :=
+abbrev wWordsOf (c : Circuit) (w : Array K) : Array K :=
   subsetSums c.logN (Membership.coefficients c.logN 0 (Membership.padTo w (2 ^ c.logN)))
 
 /-- `γ`'s powers as the prover and verifier take them. -/

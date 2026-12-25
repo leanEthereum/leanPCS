@@ -55,6 +55,12 @@ def successorsTakeE (first : E) (next : E → E) (count : Nat) : List E :=
 /-- `digits(t, count)`. -/
 def digitsE (t : E) (count : Nat) : List E := successorsTakeE t (fun w ↦ w * w + w) count
 
+/-- **The count of `t`'s digits** the verifier takes at a shape (`reduce`'s `max h (r_W + 4) + 2`). -/
+def digitCount (shape : Shape) : Nat := max shape.heap.h (shape.constraintVars + 4) + 2
+
+/-- **The digits of `t`** the verifier takes at a shape (`digitCount shape` of them). -/
+def digitsAt (shape : Shape) (t : E) : List E := digitsE t (max shape.heap.h (shape.constraintVars + 4) + 2)
+
 /-- `coordinates_at(t, functionals)`. -/
 def coordinatesAtE (t : E) (functionals : Array (Array K)) : List E :=
   let frobenius := successorsTakeE t (fun x ↦ x * x) functionals.size
@@ -409,6 +415,10 @@ def batchTargetE (combined : List (Commitment × Combined E)) (lambda : E) : E :
 
 /-- The batch's largest stack. -/
 def batchVarsOf (layouts : List (Commitment × StackLayout)) : Nat := layouts.foldl (fun m (_, l) ↦ max m l.vars) 0
+
+/-- A stack's layout by its commitment (`batch`'s lookup, `batchProve`'s `layoutOf`). -/
+def layoutOf (layouts : List (Commitment × StackLayout)) (c : Commitment) : StackLayout :=
+  ((layouts.find? (·.1 == c)).map (·.2)).getD default
 
 /-- `batch`'s step on a stack's claim and value: its weight at the point, extended to the batch's variables. -/
 def batchStepE (layouts : List (Commitment × StackLayout)) (ringMap : List E) (lambda : E) (r : List E)

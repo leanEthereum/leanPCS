@@ -20,6 +20,7 @@ the next state's bits (`linParity`), the product rows' the `ρπθ` of the state
 namespace Pi1.Complete.FlockCore.RowsProof
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
+open Pi1.Complete.FlockWitness (ConstRow)
 
 /-- **The bits of a block**, by position: bit `p mod 64` of word `p / 64`. -/
 def betaOf (z : Array UInt64) : KeccakFlock.Pos → Bool :=
@@ -130,7 +131,7 @@ theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : Ro
   have hw : 4 * q + r < 128 := by omega
   have hA := blockAB_port_fst (blockWords input) (4 * q + r) hw
   have hB := blockAB_port_snd (blockWords input) (4 * q + r) hw
-  simp only [portA, portB, Spec.Pi1.Keccak.roleY, Spec.Pi1.Keccak.roleC, Spec.Pi1.Keccak.xQuad,
+  simp only [portA, ConstRow, Spec.Pi1.Keccak.roleY, Spec.Pi1.Keccak.roleC, Spec.Pi1.Keccak.xQuad,
     Spec.Pi1.Keccak.lanes, show (4 * q + r) % 4 = r by omega, show (4 * q + r) / 4 = q by omega] at hA hB
   unfold RowBits
   rw [KeccakFlock.rowW_port hq hr, hA, hB]

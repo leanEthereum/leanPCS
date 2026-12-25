@@ -20,6 +20,7 @@ butterfly layer per basis vector, and `coefficients` undoes it:
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[Algebra K M]`, `[CharP M 2]`).
 set_option linter.unusedSectionVars false
 
 namespace Base.Ntt

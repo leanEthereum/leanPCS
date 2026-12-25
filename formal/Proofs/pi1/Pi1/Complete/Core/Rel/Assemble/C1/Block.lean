@@ -23,7 +23,7 @@ as they are).
 namespace Pi1.Complete.Core.Assemble.C1
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.AtT
-open Base.Novel (nov)
+open Base.Novel (nov novK)
 
 /-! ## `C1`'s words at a block -/
 
@@ -148,7 +148,7 @@ theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
     (hcw : c1ColumnWords trace (qflockOf trace) col v = bCoefficients v vals) (hvals : vals.size = 2 ^ v)
     {n : ℕ} (hn : v ≤ n) (t : E) :
     columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) col ((digitsE t n).take v) =
-      (Pi1.Complete.Core.Quot.memPoly v (novelK v vals)).eval t := by
+      (Base.Novel.novK v (novelK v vals)).eval t := by
   simp only [columnAt]
   rw [Values.mleLimbs_kColumn _ _ _ _ (Values.limbs_kColumn fun v' e hm ↦
       ⟨(hone v' e hm).1.le, (hone v' e hm).2⟩),

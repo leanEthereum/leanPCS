@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Zk.Step.MerkleLog
+public import PcsUse.Zk.Step.LazyRun
 public import VCVio.ProgramLogic.Relational.Basic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
@@ -11,7 +12,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/Merkle
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 The Merkle-lazy step of leanPCS's zero knowledge (`merkleLazy_untilBad`) couples two runs of the
-two random oracles `H` and `F`: the real run (`runR`, the oracles lazily sampled) and the logged
+two random oracles `H` and `F`: the real run (`runS`, the oracles lazily sampled) and the logged
 run (`runL`, the same with the log of the bad events `M1` and `M2`).
 
 * `relTriple_support`, `relTriple_of_bad`, `relTriple_simulateQ_run_untilBad`: couplings
@@ -27,6 +28,7 @@ run (`runL`, the same with the log of the bad events `M1` and `M2`).
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -88,33 +90,17 @@ theorem relTriple_simulateQ_run_untilBad {ι : Type} {spec : OracleSpec.{0, 0} �
 
 end Rel
 
-/-! ## The two runs -/
+/-! ## The logged run -/
 
 section Runs
 
 variable {α β : Type}
-
-/-- **The real run** of a computation of the game: the two random oracles lazily sampled, from a
-state of the indifferentiability simulator and a cache. -/
-noncomputable def runR (X : OracleComp LSpec α) (σ : RomSim) (c : RomCache) :
-    ProbComp ((α × RomSim) × RomCache) :=
-  ((simulateQ (lazyImpl plainBase) X).run σ).run c
 
 /-- **The logged run** of a computation of the game: the two random oracles lazily sampled and
 logged, from a state of the indifferentiability simulator, a cache and a log. -/
 noncomputable def runL (X : OracleComp LSpec α) (σ : RomSim) (s : RomCache × List LazyEvent) :
     ProbComp ((α × RomSim) × (RomCache × List LazyEvent)) :=
   ((simulateQ (lazyImpl loggedBase) X).run σ).run s
-
-/-- The real run of a returned value. -/
-theorem runR_pure (a : α) (σ : RomSim) (c : RomCache) :
-    runR (pure a : OracleComp LSpec α) σ c = pure ((a, σ), c) := by
-  simp [runR]
-
-/-- The real run of a sequence. -/
-theorem runR_bind (X : OracleComp LSpec α) (f : α → OracleComp LSpec β) (σ : RomSim)
-    (c : RomCache) : runR (X >>= f) σ c = runR X σ c >>= fun z ↦ runR (f z.1.1) z.1.2 z.2 := by
-  simp [runR, StateT.run_bind]
 
 /-- The logged run of a returned value. -/
 theorem runL_pure (a : α) (σ : RomSim) (s : RomCache × List LazyEvent) :
@@ -389,9 +375,9 @@ theorem oracle_step (e : List Bytes) (t : HFSpec.Domain) (c : RomCache)
 and state of the simulator, the caches related, or the log turns bad. -/
 theorem relTriple_embedZ (e : List Bytes) (X : OracleComp ZSpec α) (σ : RomSim) (c : RomCache)
     (s : RomCache × List LazyEvent) (hg : CacheRel e c s) :
-    RelTriple (runR (embedZ X) σ c) (runL (embedZ X) σ s)
+    RelTriple (runS (embedZ X) σ c) (runL (embedZ X) σ s)
       fun z w ↦ BadX e w.2.2 ∨ (z.1 = w.1 ∧ CacheRel e z.2 w.2) := by
-  unfold runR runL
+  unfold runS runL
   rw [simulateQ_embedZ_run', simulateQ_embedZ_run']
   refine relTriple_simulateQ_run_untilBad _ _ (CacheRel e) (fun s ↦ BadX e s.2)
     (fun t s hb z hz ↦ ?_) (oracle_step e) _ c s hg

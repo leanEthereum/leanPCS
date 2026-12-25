@@ -15,9 +15,6 @@ lists of `zkAttempts` tables, so a bijection of these lists keeps their law, as 
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]

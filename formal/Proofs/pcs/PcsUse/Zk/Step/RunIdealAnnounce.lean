@@ -27,6 +27,7 @@ that the simulator holds, but for a coincidence of a fresh answer.
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -91,8 +92,8 @@ theorem prEvent_not_heldAt_query (xs : List Common.KState320) (t : LSpec.Domain)
   · cases q with
     | forward x =>
       refine hzero _ _ fun w hw ↦ ?_
-      have hw' : w ∈ support (runR (lazyOps.perm x) s c) := hw
-      exact HeldAt.of_edgesLe (mem_support_runR_perm hw').1
+      have hw' : w ∈ support (runS (lazyOps.perm x) s c) := hw
+      exact HeldAt.of_edgesLe (mem_support_runS_perm hw').1
     | inverse y =>
       rw [runS_permQuery, prEvent_map]
       show Pr{let w ← simStep (.inverse (state320Equiv y)) s c}[¬HeldAt xs s w.1.2] ≤
@@ -225,9 +226,9 @@ theorem seedAt_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsC
   intro w hw
   rw [claimSeedWith, runS_bind, mem_support_bind_iff] at hw
   obtain ⟨v, -, hw⟩ := hw
-  have hw' : w ∈ support (runR (lazyOps.perm (seedInput
+  have hw' : w ∈ support (runS (lazyOps.perm (seedInput
       #v[v.1.1[0], v.1.1[1], v.1.1[2], v.1.1[3]] #v[v.1.1[4], 0, 0, 0])) v.1.2 v.2) := hw
-  obtain ⟨-, -, y, hy, hwy⟩ := mem_support_runR_perm hw'
+  obtain ⟨-, -, y, hy, hwy⟩ := mem_support_runS_perm hw'
   exact ⟨_, seedLike_seedInput _ _, by rw [hwy, state320Equiv.apply_symm_apply]; exact hy⟩
 
 /-- **The start of an opening from states that hold the out-of-domain point of the root**: the

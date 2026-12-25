@@ -29,6 +29,7 @@ the caches, or the log is bad with the leaves `e` planted. The rules:
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -165,11 +166,11 @@ theorem isZ_hash (data : Bytes) : IsZ (lazyOps.hash data) := ⟨callH data, by r
 theorem isZ_lift (c : Rpm.Comp α) : IsZ (lazyOps.lift c) := ⟨liftZ c, lazyOps_lift c⟩
 
 /-- The real run of a computation of `ZSpec` only adds answers to the cache. -/
-theorem runR_cache_le {X : OracleComp LSpec α} (hX : IsZ X) (σ : RomSim) (c : RomCache) :
-    ∀ z ∈ support (runR X σ c), c ≤ z.2 := by
+theorem runS_cache_le {X : OracleComp LSpec α} (hX : IsZ X) (σ : RomSim) (c : RomCache) :
+    ∀ z ∈ support (runS X σ c), c ≤ z.2 := by
   obtain ⟨Z, rfl⟩ := hX
   intro z hz
-  rw [runR, simulateQ_embedZ_run] at hz
+  rw [runS, simulateQ_embedZ_run] at hz
   exact Common.le_of_mem_support_run _ c hz
 
 /-- **The logged run of a computation appends queries of `H` only.** -/
@@ -215,7 +216,7 @@ with the leaves `e` planted. -/
 def Coupled (e : List Bytes) (X : OracleComp LSpec α) (Y : OracleComp LSpec β)
     (pre : RomCache → RomCache × List LazyEvent → Prop)
     (post : α → β → RomCache → RomCache × List LazyEvent → Prop) : Prop :=
-  ∀ σ c s, pre c s → RelTriple (runR X σ c) (runL Y σ s)
+  ∀ σ c s, pre c s → RelTriple (runS X σ c) (runL Y σ s)
     fun z w ↦ BadX e w.2.2 ∨ (z.1.2 = w.1.2 ∧ post z.1.1 w.1.1 z.2 w.2)
 
 /-- A computation keeps a bad log bad, the planted leaves going from `e` to `e'`. -/
@@ -267,7 +268,7 @@ theorem bind {f : α → OracleComp LSpec γ} {g : β → OracleComp LSpec δ}
     (h₁ : Coupled e₁ X Y pre mid) (h₂ : ∀ a b, Coupled e₂ (f a) (g b) (mid a b) post)
     (hbad : ∀ b, BadKeeps e₁ e₂ (g b)) : Coupled e₂ (X >>= f) (Y >>= g) pre post := by
   intro σ c s hpre
-  rw [runR_bind, runL_bind]
+  rw [runS_bind, runL_bind]
   refine relTriple_bind (h₁ σ c s hpre) fun z w h ↦ ?_
   rcases h with hb | ⟨hσ, hmid⟩
   · exact relTriple_of_bad (hbad _ _ _ hb)
@@ -297,7 +298,7 @@ theorem withInit (h : ∀ c₀ s₀, pre c₀ s₀ → Coupled e X Y (fun c s �
 theorem pure_pure {a : α} {b : β} (h : ∀ c s, pre c s → post a b c s) :
     Coupled e (pure a) (pure b) pre post := by
   intro σ c s hp
-  rw [runR_pure, runL_pure]
+  rw [runS_pure, runL_pure]
   exact relTriple_pure_pure (Or.inr ⟨rfl, h c s hp⟩)
 
 /-- A step of the logged run alone that only changes the cache and the log. -/
@@ -307,7 +308,7 @@ theorem right_step {a : α} {b : β}
     (h : ∀ c s, pre c s → BadX e (f s).2 ∨ post a b c (f s)) :
     Coupled e (Pure.pure a) Y pre post := by
   intro σ c s hp
-  rw [runR_pure, hY]
+  rw [runS_pure, hY]
   exact relTriple_pure_pure ((h c s hp).imp id fun h ↦ ⟨rfl, h⟩)
 
 /-- **A computation of `ZSpec` is coupled with itself**: the same value, the caches related. -/
@@ -329,7 +330,7 @@ theorem frameH (hX : IsZ X) (hY : HashedL Y) {I : RomCache → List LazyEvent �
   refine relTriple_post_mono (relTriple_support (h σ c s hp.1)) fun z w h ↦ ?_
   obtain ⟨hR, hz, hw⟩ := h
   obtain ⟨w', hw', hall⟩ := hY σ s w hw
-  exact hR.imp id fun h ↦ ⟨h.1, h.2, hw' ▸ hI _ _ _ _ (runR_cache_le hX σ c z hz) hall hp.2⟩
+  exact hR.imp id fun h ↦ ⟨h.1, h.2, hw' ▸ hI _ _ _ _ (runS_cache_le hX σ c z hz) hall hp.2⟩
 
 /-- **The frame rule**: beside a computation of `ZSpec`, a fact of the real cache and of the log
 that stays as they grow is kept. -/
@@ -339,7 +340,7 @@ theorem frame (hX : IsZ X) {I : RomCache → List LazyEvent → Prop}
   intro σ c s hp
   refine relTriple_post_mono (relTriple_support (h σ c s hp.1)) fun z w h ↦ ?_
   obtain ⟨hR, hz, hw⟩ := h
-  exact hR.imp id fun h ↦ ⟨h.1, h.2, hI _ _ _ _ (runR_cache_le hX σ c z hz)
+  exact hR.imp id fun h ↦ ⟨h.1, h.2, hI _ _ _ _ (runS_cache_le hX σ c z hz)
     (runL_log_prefix Y σ s w hw) hp.2⟩
 
 /-- The value of the logged side is one its computation can return. -/
@@ -387,17 +388,6 @@ theorem lift_liftCoins_query (n : ℕ) (k : Fin (n + 1) → Rpm.Coins α) :
   simp only [lazyOps, Rpm.liftCoins, Rpm.Free.interp_query, Rpm.Free.bind_def,
     Rpm.Free.interp_bind, Rpm.Free.interp_ask]
 
-/-- Coins leave the states of the real run. -/
-theorem runR_liftCoins (c : Rpm.Coins α) (σ : RomSim) (ch : RomCache) :
-    runR (lazyOps.lift (Rpm.liftCoins c)) σ ch = (fun a ↦ ((a, σ), ch)) <$> c.toProbComp := by
-  induction c with
-  | pure a => simp [lazyOps, Rpm.liftCoins, runR]
-  | query n k ih =>
-    rw [lift_liftCoins_query, runR_bind, Rpm.Coins.toProbComp_query, map_bind]
-    rw [show runR (askL (.coin n)) σ ch = (fun a ↦ ((a, σ), ch)) <$> ($[0..n] : ProbComp _) from
-      simulateQ_coin_run n σ ch, bind_map_left]
-    exact bind_congr fun i ↦ ih i
-
 /-- Coins leave the states of the logged run. -/
 theorem runL_liftCoins (c : Rpm.Coins α) (σ : RomSim) (s : RomCache × List LazyEvent) :
     runL (lazyOps.lift (Rpm.liftCoins c)) σ s = (fun a ↦ ((a, σ), s)) <$> c.toProbComp := by
@@ -415,7 +405,7 @@ theorem Coupled.coins (c : Rpm.Coins α) (e : List Bytes)
     Coupled e (lazyOps.lift (Rpm.liftCoins c)) (lazyOps.lift (Rpm.liftCoins c)) pre
       fun a b ch s ↦ a = b ∧ a ∈ support c.toProbComp ∧ pre ch s := by
   intro σ ch s hp
-  rw [runR_liftCoins, runL_liftCoins]
+  rw [runS_liftCoins, runL_liftCoins]
   refine relTriple_map (relTriple_refl_of_mem_support _ fun a ha ↦ ?_)
   exact Or.inr ⟨rfl, rfl, ha, hp⟩
 
@@ -691,15 +681,6 @@ theorem uniformDigest_evalDistEq :
   rw [prEvent_map, prEvent_map, hl, hr, SampleableType.prEvent_uniformSample_eq_singleton_natCard,
     SampleableType.prEvent_uniformSample_eq_singleton_natCard, hcard]
 
-/-- The Merkle hash in the real run: a step of the random oracle `H` at the input of the hash
-for the data, read on lanes. -/
-theorem runR_hash (data : Bytes) (σ : RomSim) (c : RomCache) :
-    runR (lazyOps.hash data) σ c =
-      (fun r ↦ ((digest320Equiv.symm r.1, σ), r.2)) <$>
-        Common.roStep (hs := HFS) (.inl (hKey data)) c := by
-  rw [← Common.romImpl_inr_run]
-  simp [runR, lazyOps, lazyImpl, plainBase, toRSpec, Common.advImpl2]
-
 /-- **A fresh leaf hashed beside a uniform digest**: the same digest, which the real cache now
 holds at the leaf, the logged run's states as they were. -/
 theorem Coupled.plantLeaf (e : List Bytes) (data : Bytes) (c₀ : RomCache)
@@ -709,7 +690,7 @@ theorem Coupled.plantLeaf (e : List Bytes) (data : Bytes) (c₀ : RomCache)
       fun d d' c s ↦ d = d' ∧ c = c₀.cacheQuery (.inl (hKey data)) (digest320Equiv d) ∧
         s = s₀ := by
   rintro σ c s ⟨rfl, rfl⟩
-  rw [runR_hash, runL_liftCoins, Common.roStep_of_none hc]
+  rw [runS_hash, runL_liftCoins, Common.roStep_of_none hc]
   simp only [map_bind, map_pure]
   have e : ∀ X : ProbComp Common.DigestBytes320, (X >>= fun u ↦
       (pure ((digest320Equiv.symm u, σ), c.cacheQuery (.inl (hKey data)) u) :
@@ -900,12 +881,6 @@ theorem runL_hash (data : Bytes) (σ : RomSim) (s : RomCache × List LazyEvent) 
     Functor.map_map, Common.romImpl_inr_run]
   rfl
 
-/-- The programming of a point in the real run: written in the cache of `H`. -/
-theorem runR_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache) :
-    runR (lazyOps.program data digest) σ c =
-      pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := by
-  simp [runR, lazyOps, lazyImpl, plainBase]
-
 /-- The pending leaves after a point is asked of `H`, then opened: the others. -/
 theorem pending_append_reprogram (e : List Bytes) (log : List LazyEvent) (d data : Bytes) :
     Pending e (log ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d]) data ↔
@@ -973,11 +948,11 @@ theorem CacheRel.reprogram {e : List Bytes} {c c₁ : RomCache} {s : RomCache ×
 run and in the logged run. -/
 theorem run_askE_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache)
     (s : RomCache × List LazyEvent) :
-    runR (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
-        runR (lazyOps.hash data) σ c >>= (fun z ↦ runR (lazyOps.program data digest) z.1.2 z.2) ∧
+    runS (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ c =
+        runS (lazyOps.hash data) σ c >>= (fun z ↦ runS (lazyOps.program data digest) z.1.2 z.2) ∧
       runL (LeanPcs.Zk.Masked.askE (.inr (data, digest))) σ s =
         runL (lazyOps.hash data) σ s >>= fun z ↦ runL (lazyOps.program data digest) z.1.2 z.2 :=
-  ⟨runR_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c,
+  ⟨runS_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c,
     runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s⟩
 
 /-- **A pending leaf programmed is `M1`**: after `H` is asked at a leaf pending in the log and the
@@ -1006,8 +981,8 @@ theorem Coupled.envQuery (e : List Bytes) (t : ESpec.Domain) :
   rcases t with t | ⟨data, digest⟩
   · exact Coupled.ofZ ⟨liftM (ZSpec.query t), by simp [embedZ, LeanPcs.Zk.Masked.askE]⟩ e
   intro σ c s hg
-  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runR_hash, runL_hash, bind_map_left, bind_map_left]
-  simp only [runR_program, runL_program]
+  rw [(run_askE_program data digest σ c s).1, (run_askE_program data digest σ c s).2, runS_hash, runL_hash, bind_map_left, bind_map_left]
+  simp only [runS_program, runL_program]
   by_cases hp : Pending e s.2 data
   · exact relTriple_of_bad (badX_of_pending hp _ _ _)
   · have hsame : c (.inl (hKey data)) = s.1 (.inl (hKey data)) :=

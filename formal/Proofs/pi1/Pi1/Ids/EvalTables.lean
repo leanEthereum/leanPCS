@@ -266,6 +266,18 @@ theorem tableSentE_spec (t : Table) (pt : List E) :
       · rfl
       · exact hs
 
+/-- **A table's sent values** (`tableSentE` from no value): every sent value has its relation, every relation is a
+sent one, and every sent column within the table's width is sent when the values suffice. -/
+theorem tableSentE_facts (t : Table) (pt vals : List E) :
+    (∀ i v, (tableSentE t pt vals).1[i]?.join = some v →
+        (⟨[term (.table t.opcode i) pt 1], v⟩ : Relation E) ∈ (tableSentE t pt vals).2) ∧
+      (∀ r ∈ (tableSentE t pt vals).2, ∃ i v, r = (⟨[term (.table t.opcode i) pt 1], v⟩ : Relation E)) ∧
+      ∀ c ∈ sentColumns t, c < t.width → (sentColumns t).length ≤ vals.length →
+        ((tableSentE t pt vals).1[c]?.join).isSome := by
+  obtain ⟨h1, h2, -, h4⟩ := tableSentE_spec t pt ((sentColumns t).zip vals) (Array.replicate t.width none, #[])
+    (fun i v h ↦ by simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
+  exact ⟨h1, h2, fun c hc hw hlen ↦ h4 c (Or.inl ⟨by rw [List.map_fst_zip hlen]; exact hc, by simpa using hw⟩)⟩
+
 /-! ## A table's flushes -/
 
 section Flush
@@ -483,17 +495,9 @@ theorem tablePartE_spec (t : Table) (hlin : LinTable t = true) (r : ℕ) (weight
   obtain ⟨⟨hw, -⟩, hfl⟩ := hlin
   rw [tablePartE_eq] at hold ⊢
   simp only [Array.mem_toList_iff] at hold
-  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S at hold ⊢
-  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
-    (Array.replicate t.width none, #[]) (fun i v h ↦ by
-      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
-  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
-      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
-        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
-          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
-        (Array.replicate t.width none, #[]) := rfl
-  rw [← hSdef, hS] at hspec
-  obtain ⟨hs1, -, hsz, hs4⟩ := hspec
+  have hspec := tableSentE_facts t (w.take r) (vals.take (sentColumns t).length)
+  generalize tableSentE t (w.take r) (vals.take (sentColumns t).length) = S at hold hspec ⊢
+  obtain ⟨hs1, -, hs4⟩ := hspec
   have hmono := flushFoldE_mono t (w.take r) weights beta S.1 (t.flushes.pull.zip t.flushes.push) (1, 1, S.2)
     (vals.drop (sentColumns t).length)
   have hSok : SentOK S.1 (xOf t (w.take r) ev) := fun i v h ↦ by
@@ -501,8 +505,7 @@ theorem tablePartE_spec (t : Table) (hlin : LinTable t = true) (r : ℕ) (weight
     simp only [RelHolds, term, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
       one_mul] at this
     exact this.symm
-  have hsent : ∀ c ∈ sentColumns t, (S.1[c]?.join).isSome := fun c hc ↦ hs4 c (Or.inl ⟨by
-      rw [List.map_fst_zip (by simp; omega)]; exact hc, by simpa using hw c hc⟩)
+  have hsent : ∀ c ∈ sentColumns t, (S.1[c]?.join).isSome := fun c hc ↦ hs4 c hc (hw c hc) (by simp; omega)
   obtain ⟨-, -, hf⟩ := flushFoldE_spec t (w.take r) weights beta S.1 ev (sentColumns t) hSok hsent
     (t.flushes.pull.zip t.flushes.push) (1, 1, S.2) (vals.drop (sentColumns t).length) fun fl h ↦ by
       obtain ⟨⟨⟨a, b⟩, c⟩, d⟩ := hfl fl h
@@ -519,18 +522,10 @@ theorem tablePartE_terms (t : Table) (r : ℕ) (weights : List E) (beta : E) (w 
       ∃ c k, tm = term (.table t.opcode c) (w.take r) k := by
   rw [tablePartE_eq]
   simp only [Array.mem_toList_iff]
-  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S
-  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
-    (Array.replicate t.width none, #[]) (fun i v h ↦ by
-      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
-  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
-      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
-        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
-          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
-        (Array.replicate t.width none, #[]) := rfl
-  rw [← hSdef, hS] at hspec
+  have hspec := (tableSentE_facts t (w.take r) (vals.take (sentColumns t).length)).2.1
+  generalize tableSentE t (w.take r) (vals.take (sentColumns t).length) = S at hspec ⊢
   have h0 : TableRels t (w.take r) S.2 := fun rel hrel tm htm ↦ by
-    obtain ⟨i, v, rfl⟩ := hspec.2.1 rel hrel
+    obtain ⟨i, v, rfl⟩ := hspec rel hrel
     simp only [List.mem_singleton] at htm
     exact ⟨i, 1, htm⟩
   exact flushFoldE_rels t (w.take r) weights beta S.1 _ _ _ h0
@@ -543,18 +538,10 @@ theorem tablePartE_sentRel (t : Table) (hlin : LinTable t = true) (r : ℕ) (wei
   obtain ⟨⟨hw, -⟩, -⟩ := hlin
   rw [tablePartE_eq]
   simp only [Array.mem_toList_iff]
-  generalize hS : tableSentE t (w.take r) (vals.take (sentColumns t).length) = S
-  have hspec := tableSentE_spec t (w.take r) ((sentColumns t).zip (vals.take (sentColumns t).length))
-    (Array.replicate t.width none, #[]) (fun i v h ↦ by
-      simp only [Array.getElem?_replicate] at h; split_ifs at h <;> simp at h) (fun r h ↦ by simp at h)
-  have hSdef : tableSentE t (w.take r) (vals.take (sentColumns t).length) =
-      ((sentColumns t).zip (vals.take (sentColumns t).length)).foldl
-        (fun (acc : Array (Option E) × Array (Relation E)) cv ↦
-          (acc.1.set! cv.1 (some cv.2), acc.2.push ⟨[term (.table t.opcode cv.1) (w.take r) 1], cv.2⟩))
-        (Array.replicate t.width none, #[]) := rfl
-  rw [← hSdef, hS] at hspec
-  obtain ⟨hs1, -, -, hs4⟩ := hspec
-  have hsome := hs4 c (Or.inl ⟨by rw [List.map_fst_zip (by simp; omega)]; exact hc, by simpa using hw c hc⟩)
+  have hspec := tableSentE_facts t (w.take r) (vals.take (sentColumns t).length)
+  generalize tableSentE t (w.take r) (vals.take (sentColumns t).length) = S at hspec ⊢
+  obtain ⟨hs1, -, hs4⟩ := hspec
+  have hsome := hs4 c hc (hw c hc) (by simp; omega)
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hsome
   exact ⟨v, flushFoldE_mono t (w.take r) weights beta S.1 _ _ _ _ (hs1 c v hv)⟩
 

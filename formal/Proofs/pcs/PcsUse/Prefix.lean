@@ -84,6 +84,25 @@ theorem always_recorded_shake (x : Bytes) :
     Always (recorded (shake256_320With Rpm.queryPermutation x)) fun p ↦ ShakeRun (commitQueries p.2) p.1 :=
   (always_recorded_shake256_320With x).mono fun _ ⟨t, hr, he⟩ ↦ ⟨x, t, hr, he⟩
 
+/-- **The top of a tree's levels is a SHAKE256-320 result** of the records of its hashes: the first level's node when
+no level is added above it, else the last level's own. -/
+theorem shakeRun_top {k : ℕ} {p : List Digest320 × Rpm.Log} {q : List (Array Digest320) × Rpm.Log}
+    (hp : List.Forall₂ (fun _ b ↦ ShakeRun (commitQueries p.2) b) (Array.range (2 ^ k)).toList p.1)
+    (hq : k = 0 ∧ q.1 = [p.1.toArray] ∨ ShakeRun (commitQueries q.2) ((q.1.getD k #[]).getD 0 default)) :
+    ShakeRun (commitQueries (p.2 ++ₕ q.2)) ((q.1.getD k #[]).getD 0 default) := by
+  rcases hq with ⟨rfl, hq⟩ | hq
+  · rw [hq]
+    have hlen := hp.length_eq
+    simp only [Array.toList_range, List.length_range, pow_zero] at hlen
+    obtain ⟨b, hb⟩ : ∃ b, p.1 = [b] := List.length_eq_one_iff.mp hlen.symm
+    have hfa := hp
+    rw [hb] at hfa
+    simp only [Array.toList_range, pow_zero, List.range_one, List.forall₂_cons, List.Forall₂.nil,
+      and_true] at hfa
+    rw [hb]
+    simpa using hfa.mono fun _ ↦ mem_commitQueries_append_left
+  · exact hq.mono fun _ ↦ mem_commitQueries_append_right
+
 /-- **The levels of a tree, recorded**: with no level above the given one, the given one; else the last level's
 first node is a SHAKE256-320 result. -/
 theorem always_recorded_levelsM :
@@ -105,18 +124,7 @@ theorem always_recorded_levelsM :
     refine always_pure (Or.inr ?_)
     dsimp only
     rw [List.append_nil, List.getD_cons_succ]
-    rcases hq with ⟨rfl, hq⟩ | hq
-    · rw [hq]
-      have hlen := hp.length_eq
-      simp only [Array.toList_range, List.length_range, pow_zero] at hlen
-      obtain ⟨b, hb⟩ : ∃ b, p.1 = [b] := List.length_eq_one_iff.mp hlen.symm
-      have hfa := hp
-      rw [hb] at hfa
-      simp only [Array.toList_range, pow_zero, List.range_one, List.forall₂_cons, List.Forall₂.nil,
-        and_true] at hfa
-      rw [hb]
-      simpa using hfa.mono fun _ ↦ mem_commitQueries_append_left
-    · exact hq.mono fun _ ↦ mem_commitQueries_append_right
+    exact shakeRun_top hp hq
 
 /-- **A tree, recorded**: its root is a SHAKE256-320 result of its record. -/
 theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
@@ -136,18 +144,7 @@ theorem always_recorded_buildTreeM (height : ℕ) (word : Word) :
       (l.getD height #[]).getD 0 default := fun l ↦ by
     simp [LeanPcs.Prover.Tree.root, Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD]
   rw [hr]
-  rcases hq with ⟨rfl, hq⟩ | hq
-  · rw [hq]
-    have hlen := hp.length_eq
-    simp only [Array.toList_range, List.length_range, pow_zero] at hlen
-    obtain ⟨b, hb⟩ : ∃ b, p.1 = [b] := List.length_eq_one_iff.mp hlen.symm
-    have hfa := hp
-    rw [hb] at hfa
-    simp only [Array.toList_range, pow_zero, List.range_one, List.forall₂_cons, List.Forall₂.nil,
-      and_true] at hfa
-    rw [hb]
-    simpa using hfa.mono fun _ ↦ mem_commitQueries_append_left
-  · exact hq.mono fun _ ↦ mem_commitQueries_append_right
+  exact shakeRun_top hp hq
 
 /-- **The out-of-domain point, recorded**: each coordinate's input is a Keccak-256 input of the record. -/
 theorem always_recorded_oodPointWith (shape : LeanPcs.Shape) (root : Digest320) :

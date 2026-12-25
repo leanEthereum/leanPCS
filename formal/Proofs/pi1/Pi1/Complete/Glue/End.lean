@@ -99,7 +99,7 @@ theorem c2c_words (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   rw [commit_words s.hc2c]
   have hsz := P.sizes g deployment hD choice hV s .c2
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
-  have hn : (c2Shape deployment.shape s.c2).n = (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars := by
+  have hn : (c2Shape deployment.shape s.c2).n = (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars := by
     rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
   apply List.ext_getElem
@@ -121,23 +121,23 @@ theorem claims_eq (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : choi
   obtain ⟨hlm, hlb, hh⟩ := traceOf_shape s.htrace
   have hord := P.order g deployment hD choice hV s
   have ho : honestOpenings s.out s.stacks point = [.c1, .c2, .setup].map fun c ↦
-      (c, point.take (Pi1.Complete.layoutOf s.out.layouts c).vars,
+      (c, point.take (Sound.Code.layoutOf s.out.layouts c).vars,
         LeanVM.Protocol.Verifier.multilinearEval ((s.stacks c).toList.map ofK)
-          (point.take (Pi1.Complete.layoutOf s.out.layouts c).vars)) := by
+          (point.take (Sound.Code.layoutOf s.out.layouts c).vars)) := by
     rw [← hord, List.map_map]
     rfl
-  have hle : ∀ c, (Pi1.Complete.layoutOf s.out.layouts c).vars ≤ point.length := fun c ↦ by
+  have hle : ∀ c, (Sound.Code.layoutOf s.out.layouts c).vars ≤ point.length := fun c ↦ by
     rw [hlen]; exact layoutOf_le _ c
-  have v1 : (Pi1.Complete.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
-    show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c1).vars = _
+  have v1 : (Sound.Code.layoutOf s.out.layouts .c1).vars = (c1Shape s.trace.shape).n := by
+    show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c1).vars = _
     rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Shape_traceOf s.htrace]
     rfl
-  have v2 : (Pi1.Complete.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
-    show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c2).vars = _
+  have v2 : (Sound.Code.layoutOf s.out.layouts .c2).vars = (c2Shape deployment.shape s.c2).n := by
+    show (Sound.Code.layoutOf (layoutsOf deployment.shape) .c2).vars = _
     rw [layoutOf_c2, c2_layout_vars P hD s.hc2 hlm hlb hh]
     rfl
-  have v3 : (Pi1.Complete.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
-    show (Pi1.Complete.layoutOf (layoutsOf deployment.shape) .setup).vars = _
+  have v3 : (Sound.Code.layoutOf s.out.layouts .setup).vars = (setupShape deployment.shape).n := by
+    show (Sound.Code.layoutOf (layoutsOf deployment.shape) .setup).vars = _
     rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
     rfl
   have l1 := hle .c1

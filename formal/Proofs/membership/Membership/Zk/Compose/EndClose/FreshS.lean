@@ -23,6 +23,7 @@ out-of-domain calls of the commitment except when one of them is answered at the
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false
@@ -39,9 +40,11 @@ open scoped ENNReal
 /-- **Every input of a family is new.** -/
 def ReadyF (s : RomSim) (c : RomCache) (F : Common.KState320 → Prop) : Prop := ∀ x, F x → FreshAt s c x
 
-/-- **A new call outside a family of one capacity**, answered at another capacity, keeps the family new. -/
-theorem readyF_next {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Common.KCap}
-    {F : Common.KState320 → Prop} (hxF : ¬ F x) (hxcap : x.2 = cap) (hcap : ∀ x', F x' → x'.2 = cap)
+/-- **A new call outside a family keeps it new** when its key in the cache is no member's: its edge is not theirs,
+their chains are unchanged as its answer is rooted, if at all, at another capacity than the family's. -/
+theorem readyF_of_key {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Common.KCap}
+    {F : Common.KState320 → Prop} (hxF : ¬ F x) (hcap : ∀ x', F x' → x'.2 = cap)
+    (hkey : ∀ x', F x' → x ≠ x' → simKey s x' ≠ simKey s x)
     (hready : ReadyF s c F) {s' : RomSim} {c' : RomCache} {y : Common.KState320}
     (he : s'.edges = (x, y) :: s.edges)
     (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
@@ -54,8 +57,18 @@ theorem readyF_next {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Co
     · rw [hc]
       exact chainOf_cons_of_ne (by rw [hcap x' hx']; exact hy1)
   refine ⟨by rw [he, forwardLookup_cons_of_ne hne]; exact (hready x' hx').1, ?_⟩
-  rw [simKey_congr hch, hk _ fun e ↦ hne (simKey_inj (by rw [hxcap, hcap x' hx']) e.symm)]
+  rw [simKey_congr hch, hk _ (hkey x' hx' hne)]
   exact (hready x' hx').2
+
+/-- **A new call outside a family of one capacity**, answered at another capacity, keeps the family new. -/
+theorem readyF_next {s : RomSim} {c : RomCache} {x : Common.KState320} {cap : Common.KCap}
+    {F : Common.KState320 → Prop} (hxF : ¬ F x) (hxcap : x.2 = cap) (hcap : ∀ x', F x' → x'.2 = cap)
+    (hready : ReadyF s c F) {s' : RomSim} {c' : RomCache} {y : Common.KState320}
+    (he : s'.edges = (x, y) :: s.edges)
+    (hc : s'.chains = s.chains ∨ ∃ path, s'.chains = (y, path) :: s.chains)
+    (hk : ∀ t, t ≠ simKey s x → c' t = c t) (hy1 : y.2 ≠ cap) : ReadyF s' c' F :=
+  readyF_of_key hxF hcap (fun x' hx' hne e ↦ hne (simKey_inj (by rw [hxcap, hcap x' hx']) e.symm)) hready he hc hk
+    hy1
 
 /-- **The calls of `π` at new inputs of one capacity settle them, keep a family of that capacity new, and keep the
 edges' answers at a list they avoid**, except with probability `coordError` for each. -/

@@ -125,7 +125,7 @@ theorem rel_mapAll {r : Recorder} (hg : Good r) {out : List (Commitment × Combi
 
 /-- What the batch needs of the recorder's claims (`Pi1.Graph.sim_batch`). -/
 abbrev RingAll (layouts : List (Commitment × StackLayout)) (out : List (Commitment × Combined Nat)) : Prop :=
-  ∀ cc ∈ out, ∀ t ∈ cc.2.terms, RingOk cc.2 (layoutAt layouts cc.1) (batchVarsOf layouts) t
+  ∀ cc ∈ out, ∀ t ∈ cc.2.terms, RingOk cc.2 (Sound.Code.layoutOf layouts cc.1) (batchVarsOf layouts) t
 
 theorem length_getD_map {α β : Type} (f : α → β) (l : List (List α)) (i : Nat) :
     ((l.map (·.map f)).getD i []).length = (l.getD i []).length := by
@@ -162,7 +162,7 @@ theorem ringAll_of {shape : Shape} {out : RelsOut E} (hf : PrefixFacts shape out
     dsimp only at e1
     rw [e1]
     exact hcm
-  have hcv : colVarsIn (layoutAt out.layouts cc.1) tm.1 = colVars out.layouts tm.1 := by
+  have hcv : lv (Sound.Code.layoutOf out.layouts cc.1) tm.1 = colVars out.layouts tm.1 := by
     rw [← hcom]
     rfl
   refine ⟨?_, ?_⟩

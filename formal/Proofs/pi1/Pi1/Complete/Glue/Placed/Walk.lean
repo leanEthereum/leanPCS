@@ -41,15 +41,15 @@ theorem rplaced_single {X : Shape} (col : Column) (p : List E) (k v : E) (hc : C
   ⟨⟨col.commitment, fun tm htm ↦ by simp only [List.mem_singleton] at htm; subst htm; rfl⟩,
     fun tm htm ↦ by simp only [List.mem_singleton] at htm; subst htm; exact tplaced_of hc hl⟩
 
-/-- The first `k ≤ nD X` digits have length `k`. -/
-theorem take_len {X : Shape} (_hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
+/-- The first `k ≤ digitCount X` digits have length `k`. -/
+theorem take_len {X : Shape} (_hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ digitCount X) :
     ((digitsAt X t).take k).length = k := wtake_length X t hk
 
-/-- For `k ≤ nD X`, the first `k` digits of `t` number at least `k`. -/
-theorem le_take_len {X : Shape} (hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ nD X) :
+/-- For `k ≤ digitCount X`, the first `k` digits of `t` number at least `k`. -/
+theorem le_take_len {X : Shape} (hM : MainShape X) (t : E) {k : ℕ} (hk : k ≤ digitCount X) :
     k ≤ ((digitsAt X t).take k).length := by rw [take_len hM t hk]
 
-theorem height_lt {X : Shape} (hM : MainShape X) {o : ℕ} (ho : o < 6) : X.heights.getD o 0 < nD X :=
+theorem height_lt {X : Shape} (hM : MainShape X) {o : ℕ} (ho : o < 6) : X.heights.getD o 0 < digitCount X :=
   hM.heights o ho
 
 /-- A table column's term at its height's digits is placed. -/
@@ -161,8 +161,8 @@ theorem rplaced_c1 {X : Shape} {r : Relation E} (h : ∀ tm ∈ r.terms, CPlaced
 /-- **Every relation at `t` is placed**, at a shape with the main and heap facts. -/
 theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi : Bytes) (alphas : List E) (hα : alphas.length = 4) (beta gamma t : E)
     (vals : List E) : ∀ r ∈ relationsWith X pi alphas beta gamma t vals, RPlaced X r := by
-  have hh := h_lt_nD X
-  have hwl : (digitsAt X t).length = nD X := wOf_length X t
+  have hh := h_lt_digitCount X
+  have hwl : (digitsAt X t).length = digitCount X := digitsAt_length X t
   intro r hr
   unfold relationsWith at hr
   dsimp only at hr
@@ -207,7 +207,7 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
       obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
     · rw [h1]; rfl
     · rw [zero_add] at h1
-      have he : (chunks (constraintCount X)).getD i 0 < nD X := hH.cq _ (Base.getD_mem' hi)
+      have he : (chunks (constraintCount X)).getD i 0 < digitCount X := hH.cq _ (Base.getD_mem' hi)
       refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
       rw [h1, h2, take_len hM t he.le]
       exact le_refl _
@@ -229,7 +229,7 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
           simp only at hu
           subst hu
           simp [blockSizes, leafChunkOf] at hi
-        have he : (blockSizes bi.1).getD i 0 < nD X := hH.sizes _ hb _ (Base.getD_mem' hi)
+        have he : (blockSizes bi.1).getD i 0 < digitCount X := hH.sizes _ hb _ (Base.getD_mem' hi)
         refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
         rw [h1, h2, take_len hM t he.le]
         show (blockSizes (X.heap.blocks.getD bi.2 default)).getD i 0 ≤ _

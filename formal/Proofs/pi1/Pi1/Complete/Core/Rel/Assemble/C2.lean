@@ -33,13 +33,6 @@ def c2Inverses : Array (Array K) := (Array.range nTables).map fun t ↦
   let counters := (KeccakVm.tables.getD t default).countColumns
   novelK r (Array.ofFn (n := 2 ^ r) fun i ↦ (counters.foldl (fun acc c ↦ acc * trace.cell t c i.val) 1)⁻¹)
 
-/-- The memory's novel coefficients. -/
-def c2Memory : List (Array K) := (List.range 4).map fun k ↦ novelK trace.shape.logMemory (trace.memory.getD k #[])
-
-/-- The addresses' novel coefficients. -/
-def c2Address : Array K :=
-  novelK trace.shape.logMemory (Array.ofFn (n := 2 ^ trace.shape.logMemory) fun i ↦ KeccakVm.gk i.val)
-
 /-- The bytecode's slots' novel coefficients. -/
 def c2Slots : Array (Array K) := Array.ofFn (n := 16) fun s ↦
   novelK trace.shape.logBytecode (Array.ofFn (n := 2 ^ trace.shape.logBytecode) fun i ↦
@@ -59,8 +52,8 @@ def c2Leaf (block : Block) : Quot :=
   let rNovel := coefficientsE block.r 0 (heap.extract block.position (block.position + 2 ^ block.r))
   let n := 2 ^ block.r
   match block.leaves with
-  | .memory => memoryLeafQuotient trace.shape.logMemory (c2Memory trace) (c2Address trace) rNovel (eqTableE alphas)
-      beta (n - 1)
+  | .memory => memoryLeafQuotient trace.shape.logMemory (Quot.honestMemory trace)
+      (Quot.honestAddress trace.shape.logMemory) rNovel (eqTableE alphas) beta (n - 1)
   | .bytecode => bytecodeLeafQuotient trace.shape.logBytecode ((c2Slots trace program).getD · #[]) (c2Final trace)
       rNovel (eqTableE alphas) beta (n - 1)
   | .table t => tableLeafQuotient trace t ((c2TableNovel trace).getD t #[]) rNovel (eqTableE alphas) beta
@@ -80,7 +73,7 @@ def c2Constraint : Quot :=
   let words := (List.range 4).map fun k ↦ beWord ((trace.publicInput.drop (8 * k)).take 8)
   let lines := [(K.ofLane (words.getD 0 0), K.ofLane (words.getD 2 0)),
     (K.ofLane (words.getD 1 0), K.ofLane (words.getD 3 0)), (0, 0)]
-  let publicPart := publicQuotient trace.shape.logMemory ((c2Memory trace).take 3) publics lines
+  let publicPart := publicQuotient trace.shape.logMemory ((Quot.honestMemory trace).take 3) publics lines
   sumParts (tableParts ++ [publicPart]) (constraintCount trace.shape)
 
 /-- **Every quotient fits** (`c2Of`'s last check). -/

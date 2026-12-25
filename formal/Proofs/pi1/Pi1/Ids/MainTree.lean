@@ -119,8 +119,8 @@ theorem tree_of_treeP (S : Shape) (c2 : Stk) (hh1 : 1 ≤ S.heap.h) (hh : S.heap
         (fun l ↦ (digitP_eval_sq l x).symm),
       c2P_eval_congr _ _ _ (fun l ↦ if l = 0 then digitP 0 + 1 else digitP l) digitP x (x + 1)
         (fun l ↦ (digitP_eval_add_one l x).symm)] at this
-    simp only [eval_digitP, sqE_eq_sq, Function.iterate_one] at this
-    simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_digitP, sqE_eq_sq]
+    simp only [eval_digitP, Function.iterate_one] at this
+    simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_digitP]
     linear_combination this
   have h1 := Heap.treeHolds_omega (cantorN S.heap.h hh) hh1
     (T := fun x ↦ (c2P S c2 .heap digitP).eval x)

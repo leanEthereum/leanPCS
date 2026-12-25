@@ -53,7 +53,7 @@ theorem selT_bits (u V v off : ℕ) (hu : u < 2 ^ V) (hV : V ≤ v + 64) :
       if (v ≤ k → off.testBit k = u.testBit k) then 1 else 0 := by
     intro k hk
     have hkV := Finset.mem_range.mp hk
-    rw [bitsE_length', bitsE_getD_lt u V k hu, bitN]
+    rw [bitsE_length', bitsE_getD_lt u V k hu, bitE]
     by_cases hvk : v ≤ k
     · simp only [hvk, hkV, and_self, ↓reduceIte, true_implies]
       cases off.testBit k <;> cases u.testBit k <;> simp [CharTwo.add_self_eq_zero]
@@ -108,10 +108,10 @@ structure QfBlock (D : Dep) : Prop where
   aligned : qfOff D.shape % 2 ^ (_root_.KeccakVm.kWords + D.κ) = 0
   inside : qfOff D.shape + 2 ^ (_root_.KeccakVm.kWords + D.κ) ≤ 2 ^ (layoutOf D.shape .c1).vars
 
-theorem bitN_block (off x n m : ℕ) (hal : off % 2 ^ n = 0) (hx : x < 2 ^ n) (hm : m < n) :
-    bitN (off + x) m = bitN x m := by
+theorem bitE_block (off x n m : ℕ) (hal : off % 2 ^ n = 0) (hx : x < 2 ^ n) (hm : m < n) :
+    bitE (off + x) m = bitE x m := by
   obtain ⟨q, rfl⟩ : ∃ q, off = 2 ^ n * q := ⟨off / 2 ^ n, (Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero hal)).symm⟩
-  unfold bitN
+  unfold bitE
   rw [Nat.testBit_two_pow_mul_add q hx m]
   simp [hm]
 
@@ -122,8 +122,8 @@ theorem mleE_qf (S : Shape) (κ : ℕ) (c1 : Stk) (q : List E) :
   simp only [qf, Vector.get_ofFn]
   exact Fin.sum_univ_eq_sum_range (fun x ↦ cubeEq q (_root_.KeccakVm.kWords + κ) x * ofK (c1 (qfOff S + x))) _
 
-theorem bitsE_getD_V (u V m : ℕ) (hm : m < V) : (bitsE u V).getD m 0 = bitN u m := by
-  unfold bitsE bitN
+theorem bitsE_getD_V (u V m : ℕ) (hm : m < V) : (bitsE u V).getD m 0 = bitE u m := by
+  unfold bitsE bitE
   simp [List.getD_eq_getElem?_getD, hm]
 
 /-- **The ring term against a stack whose `q_flock` is one aligned block**: `Σ_k d_k Σ_x eq(φ^k(p), x) q(x)`
@@ -143,7 +143,7 @@ theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : 
     exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h2
   have hterm : ∀ u, termW L rm V .qflock MP ringTwist u =
       (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
-        ∏ m ∈ range n, (1 + bitN u m + sqn (p.getD m 0) k)) * selT (bitsE u V) n off 64 := by
+        ∏ m ∈ range n, (1 + bitE u m + sqn (p.getD m 0) k)) * selT (bitsE u V) n off 64 := by
     intro u
     have hbl : (bitsE u V).length = V := bitsE_length' u V
     unfold termW
@@ -171,17 +171,17 @@ theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : 
     rw [Nat.mod_eq_of_lt h1, Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero hal)]
   have hsum : ∑ u ∈ range (2 ^ V), termW L rm V .qflock MP ringTwist u * stE c1 L.vars u =
       ∑ x ∈ range (2 ^ n), (∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
-        ∏ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k)) * ofK (c1 (off + x)) := by
+        ∏ m ∈ range n, (1 + bitE x m + sqn (p.getD m 0) k)) * ofK (c1 (off + x)) := by
     rw [Finset.sum_congr rfl fun u _ ↦ by rw [hterm u]]
     rw [block_sum V n off (hnL.trans hLV) (by omega) (fun u ↦ ∑ k ∈ range 64,
-      (Flock.towerCoefficients rm).getD k 0 * ∏ m ∈ range n, (1 + bitN u m + sqn (p.getD m 0) k)) (stE c1 L.vars)]
+      (Flock.towerCoefficients rm).getD k 0 * ∏ m ∈ range n, (1 + bitE u m + sqn (p.getD m 0) k)) (stE c1 L.vars)]
     simp only [hoff']
     refine Finset.sum_congr rfl fun x hx ↦ ?_
     have hx' := Finset.mem_range.mp hx
     refine congrArg₂ (· * ·) ?_ ?_
     · refine Finset.sum_congr rfl fun k _ ↦ congrArg ((Flock.towerCoefficients rm).getD k 0 * ·) ?_
       exact Finset.prod_congr rfl fun m hm ↦ by
-        rw [bitN_block off x n m hal hx' (Finset.mem_range.mp hm)]
+        rw [bitE_block off x n m hal hx' (Finset.mem_range.mp hm)]
     · unfold stE
       rw [ite_eq_left (show off + x < 2 ^ L.vars by omega)]
   rw [hsum]
@@ -191,12 +191,12 @@ theorem ringInner_block (L : StackLayout) (rm : List E) (V n off : ℕ) (MP p : 
   rw [Finset.mul_sum]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   unfold cubeEq
-  have hpr : ∀ m ∈ range n, (1 + bitN x m + sqn (p.getD m 0) k) =
+  have hpr : ∀ m ∈ range n, (1 + bitE x m + sqn (p.getD m 0) k) =
       (1 + (twist p k).getD m 0 + if x.testBit m then 1 else 0) := by
     intro m hm
     have hm' : m < p.length := by rw [hp]; exact Finset.mem_range.mp hm
     simp only [twist, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hm',
-      Option.map_some, Option.getD_some, bitN]
+      Option.map_some, Option.getD_some, bitE]
     ring
   rw [Finset.prod_congr rfl hpr]
   ring

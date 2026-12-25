@@ -77,35 +77,32 @@ theorem Mle.listSum {α : Type} {V : ℕ} (l : List α) (G : α → List E → E
 
 /-! ## Products of affine factors -/
 
-/-- A number's bit `k`, in `E`. -/
-def bitN (u k : ℕ) : E := if u.testBit k then 1 else 0
+theorem bitE_zero (k : ℕ) : bitE 0 k = 0 := by simp [bitE]
 
-theorem bitN_zero (k : ℕ) : bitN 0 k = 0 := by simp [bitN]
-
-theorem bitN_two_mul (i k : ℕ) : bitN (2 * i) (k + 1) = bitN i k := by
+theorem bitE_two_mul (i k : ℕ) : bitE (2 * i) (k + 1) = bitE i k := by
   have h := testBit_two_mul_add i 0 k (by norm_num)
   rw [add_zero] at h
-  simp only [bitN, h]
+  simp only [bitE, h]
 
-theorem bitN_two_mul_one (i k : ℕ) : bitN (2 * i + 1) (k + 1) = bitN i k := by
-  simp only [bitN, testBit_two_mul_add i 1 k (by norm_num)]
+theorem bitE_two_mul_one (i k : ℕ) : bitE (2 * i + 1) (k + 1) = bitE i k := by
+  simp only [bitE, testBit_two_mul_add i 1 k (by norm_num)]
 
-theorem bitN_two_mul_zero (i : ℕ) : bitN (2 * i) 0 = 0 := by
+theorem bitE_two_mul_zero (i : ℕ) : bitE (2 * i) 0 = 0 := by
   have h := testBit_two_mul_add_zero i 0 (by norm_num)
   rw [add_zero] at h
-  simp [bitN, h]
+  simp [bitE, h]
 
-theorem bitN_two_mul_one_zero (i : ℕ) : bitN (2 * i + 1) 0 = 1 := by
-  simp [bitN, testBit_two_mul_add_zero i 1 (by norm_num)]
+theorem bitE_two_mul_one_zero (i : ℕ) : bitE (2 * i + 1) 0 = 1 := by
+  simp [bitE, testBit_two_mul_add_zero i 1 (by norm_num)]
 
 /-- An affine function of a coordinate (characteristic two). -/
 def Aff (φ : E → E) : Prop := ∀ y, φ y = φ 0 + y * (φ 0 + φ 1)
 
 /-- **A product of affine factors is fixed by the fold.** -/
 theorem foldAll_prod : ∀ (r : List E) (N : ℕ) (φ : ℕ → E → E) (c : E), (∀ k, Aff (φ k)) →
-    foldAll (fun u ↦ c * ∏ k ∈ range N, φ k (bitN u k)) r 0 = c * ∏ k ∈ range N, φ k (r.getD k 0)
+    foldAll (fun u ↦ c * ∏ k ∈ range N, φ k (bitE u k)) r 0 = c * ∏ k ∈ range N, φ k (r.getD k 0)
   | [], N, φ, c, _ => by
-    simp only [foldAll, List.foldl_nil, bitN_zero, List.getD_nil]
+    simp only [foldAll, List.foldl_nil, bitE_zero, List.getD_nil]
   | x :: r, 0, φ, c, hφ => by
     have h := foldAll_prod r 0 φ c hφ
     simp only [Finset.range_zero, Finset.prod_empty, mul_one] at h ⊢
@@ -116,11 +113,11 @@ theorem foldAll_prod : ∀ (r : List E) (N : ℕ) (φ : ℕ → E → E) (c : E)
     rw [hT]
     exact h
   | x :: r, n + 1, φ, c, hφ => by
-    have hT : foldT (fun u ↦ c * ∏ k ∈ range (n + 1), φ k (bitN u k)) x =
-        fun i ↦ (c * φ 0 x) * ∏ k ∈ range n, φ (k + 1) (bitN i k) := by
+    have hT : foldT (fun u ↦ c * ∏ k ∈ range (n + 1), φ k (bitE u k)) x =
+        fun i ↦ (c * φ 0 x) * ∏ k ∈ range n, φ (k + 1) (bitE i k) := by
       funext i
-      simp only [foldT, Finset.prod_range_succ', bitN_two_mul, bitN_two_mul_one, bitN_two_mul_zero,
-        bitN_two_mul_one_zero]
+      simp only [foldT, Finset.prod_range_succ', bitE_two_mul, bitE_two_mul_one, bitE_two_mul_zero,
+        bitE_two_mul_one_zero]
       rw [hφ 0 x]
       ring
     have h := foldAll_prod r n (fun k ↦ φ (k + 1)) (c * φ 0 x) (fun k ↦ hφ (k + 1))
@@ -129,8 +126,8 @@ theorem foldAll_prod : ∀ (r : List E) (N : ℕ) (φ : ℕ → E → E) (c : E)
     simp only [Finset.prod_range_succ', List.getD_cons_succ, List.getD_cons_zero]
     ring
 
-theorem bitsE_getD_lt (u V k : ℕ) (hu : u < 2 ^ V) : (bitsE u V).getD k 0 = bitN u k := by
-  unfold bitsE bitN
+theorem bitsE_getD_lt (u V k : ℕ) (hu : u < 2 ^ V) : (bitsE u V).getD k 0 = bitE u k := by
+  unfold bitsE bitE
   by_cases hk : k < V
   · simp [List.getD_eq_getElem?_getD, hk]
   · have : u.testBit k = false :=
@@ -142,7 +139,7 @@ theorem mle_prod (V N : ℕ) (φ : ℕ → E → E) (hφ : ∀ k, Aff (φ k)) (c
     Mle V (fun p ↦ c * ∏ k ∈ range N, φ k (p.getD k 0)) := by
   intro r hr
   have h := foldAll_prod r N φ c hφ
-  refine Eq.trans (foldAll_congr0 _ (fun u ↦ c * ∏ k ∈ range N, φ k (bitN u k)) r fun u hu ↦ ?_) h
+  refine Eq.trans (foldAll_congr0 _ (fun u ↦ c * ∏ k ∈ range N, φ k (bitE u k)) r fun u hu ↦ ?_) h
   rw [hr] at hu
   simp only [bitsE_getD_lt u V _ hu]
 

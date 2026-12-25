@@ -30,7 +30,7 @@ theorem relTriple_proveCellsHFG (H : List UInt8 → ProbComp Digest320) (π : Ke
     (cells : Array K) :
     RelTriple (proveCellsHFG H π draw w₁ t₁ mv index statement cells)
       (proveCellsHFG H π draw w₂ t₂ mv index statement cells) (EqRel _) := by
-  unfold proveCellsHFG
+  unfold proveCellsHFG openingsHFG
   simp only [map_eq_bind_pure_comp, bind_assoc]
   repeat' (first
     | exact relTriple_refl _

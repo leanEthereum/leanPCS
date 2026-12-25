@@ -457,15 +457,17 @@ theorem add_mul_pred_eq {n : ℕ} (hn : 1 ≤ n) (β : ℝ≥0∞) :
   ring
 
 open Classical in
-/-- **The run brings a fresh answer in the bad set with probability at most `Q · b / 2^320`**,
-for an adversary of at most `Q` queries, from a state with the invariant. -/
-theorem prEvent_simRun_le (Bad : BadSet) {b N : ℕ}
-    (hb : ∀ L m, L.length < N → Fintype.card {d // Bad L m d} ≤ b) {α : Type}
-    (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+/-- **The run brings a step event with probability at most `Q · ε`**, for an adversary of at most `Q` queries, from a
+state with the invariant, when one simulated step from a state with the invariant and a log shorter than `N` has the
+event with probability at most `ε`. -/
+theorem prEvent_simRun_step_le (Step : SimSt → SpQuery × SpSt → Prop) {ε : ℝ≥0∞} {N : ℕ}
+    (hone : ∀ (q : SpQuery) (s : (SimSt × SimLog) × Hfs.QueryCache), SimInv s → s.1.2.length < N →
+      Pr{let v ← (simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run s.1.1)).run s.2}[
+        Step s.1.1 (q, v.1.1)] ≤ ε)
+    {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
     ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s → s.1.2.length + Q ≤ N →
       Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
-        StepBad Bad (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤
-        Q * ((b : ℝ≥0∞) / 2 ^ 320) := by
+        Step (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤ Q * ε := by
   induction A using OracleComp.inductionOn with
   | pure a =>
     intro Q _ s _ _
@@ -480,23 +482,29 @@ theorem prEvent_simRun_le (Bad : BadSet) {b N : ℕ}
     obtain ⟨hQ, hk⟩ := hA
     rw [simRun_query_bind]
     refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ StepBad Bad s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) *
-        ((b : ℝ≥0∞) / 2 ^ 320)) fun v hv hnot ↦ ?_).trans ?_
+      (fun v ↦ Step s.1.1 (mapQ pcsKit.state q, v.1.1)) _ (ε := ((Q - 1 : ℕ) : ℝ≥0∞) * ε)
+      fun v hv hnot ↦ ?_).trans ?_
     · have hs' := simInv_step hs _ hv
       refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
         (ih _ (Q - 1) (hk _) _ hs' (by simp; omega))
       obtain ⟨t, ht, h, hbad⟩ := exists_step_after _ hs.1 hnot
         (by obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw; exact ⟨L, by rw [← hL]; simp⟩) hbad
       exact ⟨t, by simpa using ht, h, hbad⟩
-    · have hlen : (simEvals s.1.1).length < N := by
-        rw [simEvals, List.length_map]
-        have := hs.2.2.2
-        omega
-      have h1 := prEvent_stepBad_le Bad (mapQ pcsKit.state q) s.1.1 (fun m ↦ hb _ m hlen) s.2
-        hs.2.1 hs.2.2.1
-      calc _ ≤ (b : ℝ≥0∞) / 2 ^ 320 + ((Q - 1 : ℕ) : ℝ≥0∞) * ((b : ℝ≥0∞) / 2 ^ 320) :=
-            add_le_add h1 le_rfl
+    · calc _ ≤ ε + ((Q - 1 : ℕ) : ℝ≥0∞) * ε := add_le_add (hone _ s hs (by omega)) le_rfl
         _ = _ := add_mul_pred_eq hQ _
+
+open Classical in
+/-- **The run brings a fresh answer in the bad set with probability at most `Q · b / 2^320`**,
+for an adversary of at most `Q` queries, from a state with the invariant. -/
+theorem prEvent_simRun_le (Bad : BadSet) {b N : ℕ}
+    (hb : ∀ L m, L.length < N → Fintype.card {d // Bad L m d} ≤ b) {α : Type}
+    (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
+    ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s → s.1.2.length + Q ≤ N →
+      Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
+        StepBad Bad (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤
+        Q * ((b : ℝ≥0∞) / 2 ^ 320) :=
+  prEvent_simRun_step_le (StepBad Bad) (fun q s hs hlen ↦ prEvent_stepBad_le Bad q s.1.1
+    (fun m ↦ hb _ m (by rw [simEvals, List.length_map]; have := hs.2.2.2; omega)) s.2 hs.2.1 hs.2.2.1) A
 
 /-- The initial state has no path. -/
 theorem simPaths_init : Good (Common.SimState.init pcsKit.iv) ∅ := by

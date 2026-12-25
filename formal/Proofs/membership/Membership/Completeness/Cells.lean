@@ -66,8 +66,8 @@ theorem padRow_three (padding : Array K) (k : ℕ) :
     padRow padding k 3 = gateK (padRow padding k 0) (padRow padding k 1) (padRow padding k 2) := rfl
 
 /-- A gate on its own output holds. -/
-theorem gate_gateK (x y c : K) : Membership.F1.gate x y c (gateK x y c) = 0 := by
-  unfold Membership.F1.gate gateK
+theorem gate_gateK (x y c : K) : Kc3.gate x y c (gateK x y c) = 0 := by
+  unfold Kc3.gate gateK
   rw [show y + c + x * c + y + c + x * c = (y + c + x * c) + (y + c + x * c) by ring]
   exact CharTwo.add_self_eq_zero _
 
@@ -108,7 +108,7 @@ theorem out_src (ins : List Bool) {r : ℕ} (hr : r < usedR) :
 
 /-- **The honest cells hold every gate**, the padding rows' included. -/
 theorem gates_honest (ins : List Bool) (padding : Array K) (r : ℕ) :
-    Membership.F1.gate (padCells ((membership 22).cellsOf ins) padding (4 * r + ((0 : Fin 4) : ℕ)))
+    Kc3.gate (padCells ((membership 22).cellsOf ins) padding (4 * r + ((0 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((1 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((2 : Fin 4) : ℕ)))
       (padCells ((membership 22).cellsOf ins) padding (4 * r + ((3 : Fin 4) : ℕ))) = 0 := by
@@ -395,7 +395,7 @@ pinned values. -/
 theorem sat_honest : SatHonest := by
   intro st w h padding
   refine ⟨fun r => ?_, fun c => ?_, fun k => ?_⟩
-  · show Membership.F1.gate (padCells (cells (membership logRows) w) padding (idx (r, 0)))
+  · show Kc3.gate (padCells (cells (membership logRows) w) padding (idx (r, 0)))
       (padCells (cells (membership logRows) w) padding (idx (r, 1)))
       (padCells (cells (membership logRows) w) padding (idx (r, 2)))
       (padCells (cells (membership logRows) w) padding (idx (r, 3))) = 0

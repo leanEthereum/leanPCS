@@ -43,7 +43,7 @@ attribute [local instance] wZkLayout
 /-- A sequence whose parts run alike runs alike. -/
 theorem REq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
     (hB : ∀ a, REq (B a) (B' a)) : REq (A >>= B) (A' >>= B') := fun σ c ↦ by
-  rw [runR_bind, runR_bind]
+  rw [runS_bind, runS_bind]
   refine relTriple_bind (hA σ c) fun z w h ↦ ?_
   rw [show z = w from h]
   exact hB _ _ _
@@ -56,7 +56,7 @@ theorem OEq.of_req {α : Type} {X Y : OracleComp LSpec α} (h : REq X Y) : OEq X
 theorem pr_eq_of_oeq {X Y : OracleComp LSpec Bool} (h : OEq X Y) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) X)}[b = true] =
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) Y)}[b = true] := by
-  rw [runRom_eq_runR, runRom_eq_runR]
+  rw [runRom_eq_runS, runRom_eq_runS]
   exact prEvent_eq_of_relTriple_eqRel (relTriple_map (h _ _)) fun b ↦ b = true
 
 end Runs

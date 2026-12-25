@@ -195,8 +195,8 @@ theorem layoutGood_layoutsOf (S : Shape) : ∀ x ∈ layoutsOf S, LayoutGood x.2
 
 /-- If all layouts are good, so is `layoutOf layouts c`. -/
 theorem layoutGood_layoutOf (layouts : List (Commitment × StackLayout)) (h : ∀ x ∈ layouts, LayoutGood x.2)
-    (c : Commitment) : LayoutGood (Pi1.Complete.layoutOf layouts c) := by
-  unfold Pi1.Complete.layoutOf
+    (c : Commitment) : LayoutGood (Sound.Code.layoutOf layouts c) := by
+  unfold Sound.Code.layoutOf
   cases hf : layouts.find? (·.1 == c) with
   | none => exact layoutGood_default
   | some x => exact h x (List.mem_of_find?_eq_some hf)

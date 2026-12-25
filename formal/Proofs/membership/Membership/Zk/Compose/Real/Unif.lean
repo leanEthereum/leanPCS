@@ -15,8 +15,8 @@ provers are taken at any index (`maskedG`, `maskedProverWith_eq_G`) and coupled 
 the index's commitment, the padding (the same draw), `W`'s mask table (the deployed prover's draw is the masked prover's
 first, `wTable_layout`), `W`'s commitment (`maskedCommitH_first` off a reported out-of-domain point), `α`, `T`'s data,
 `T`'s mask table (`tTable_eq`, through `tDataOf ∘ tWordsOf`), `T`'s commitment, the claims (their points are the
-layouts', `claimsAt_layoutPoints`), and the openings (the stopped opening is the honest one off a reported opening,
-`zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
+layouts', `claimsAt_layoutPoints`), and the openings (`openings_coupled`: the stopped opening is the honest one off a
+reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_none`).
 -/
 
 @[expose] public section
@@ -265,6 +265,13 @@ theorem wTable_layout (c : Array K) (hs : c.size = 2 ^ wDataVars) (a : Vector K 
   have e := @toWords_wTable wZkLayout Membership.Zk.W.w_isWLayout (toWords wDataVars c) a
   rwa [toWords_toArray_of_size hs] at e
 
+/-- `W`'s data at an index of `2^22` rows (the two columns' coefficients) has `2^24` words. -/
+theorem wData_size {index : Index} (hlog : index.circuit.logRows = logRows) (cells padding : Array K) :
+    (coefficients (wDataVars - 1) 0 (columnsOf index cells padding).1 ++
+      coefficients (wDataVars - 1) 0 (columnsOf index cells padding).2).size = 2 ^ wDataVars := by
+  simp only [columnsOf, Array.size_append, Base.Ntt.coefficients_size, Array.size_ofFn, hlog]
+  rfl
+
 theorem ofFn_getD_lt {α : Type} {n : Nat} (f : Fin n → α) {i : Nat} (d : α) (h : i < n) :
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   simp [Array.getD_eq_getD_getElem?, h]
@@ -389,6 +396,50 @@ theorem run_some {α : Type} (a : α) : Id.run (some a : Id (Option α)) = some 
 
 /-! ## The coupling -/
 
+/-- **The openings coupled**: at functions for the oracles and at claims whose points are the layouts' points of their
+data points (`claimsAt_layoutPoints`), the reporting prover's openings (`openingsHFG`) are reported or make the proof
+that `maskedG`'s stopped openings make (`zkProveStopH_none`, `zkProveStopH_some`). -/
+theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → KeccakState) (index : Index)
+    (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩)
+    (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (data : TData) (revealed : List E) (cm : Commitments)
+    (cl : Claims)
+    (hwp : @ZkLayout.point wZkLayout wDataVars (wPointOf cl.witness.point) = toPoint (wDataVars + 2) cl.witness.point)
+    (htp : @ZkLayout.point tZkLayout tDataVars (tPointOf cl.copy.point) = toPoint (wDataVars + 4) cl.copy.point) :
+    RelTriple
+      (openingsHFG (m := ProbComp) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) ic wC tC cm cl
+        (digestBytes wC.commitment.root ++ digestBytes tC.commitment.root ++
+          ([wC.commitment.oodValue, tC.commitment.oodValue] ++ revealed).flatMap elementBytes))
+      (pure (some (proofOfAllG index (some ic) (some data) wC.commitment tC.commitment revealed (some (cm, cl))
+        (@zkProveStopH wZkLayout Id _ h p _ _ wC (wPointOf cl.witness.point) grindTries).run
+        (indexOpenG (m := Id) h p index (some ic) (some (cm, cl))).run
+        (@zkProveStopH tZkLayout Id _ h p _ _ tC (tPointOf cl.copy.point) grindTries).run)) :
+        ProbComp (Option (Option Proof)))
+      fun pb r ↦ pb.2 = true ∨ r = some pb.1 := by
+  unfold openingsHFG
+  simp only [proveH_pure, openBad_pure, pure_bind]
+  dsimp only [indexOpenG]
+  rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with _ | wO
+  · rw [@zkProveStopH_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
+      (by rw [hwp]; exact hwo)]
+    exact relTriple_pure_pure (Or.inr rfl)
+  dsimp only
+  cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) (wPointOf cl.witness.point) wO).run
+  · rw [map_false_or, @zkProveStopH_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩
+      wC _ grindTries wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
+    rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with _ | iO
+    · exact relTriple_pure_pure (Or.inr rfl)
+    rcases hto : (proveH (M := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) grindTries).run with _ | tO
+    · rw [@zkProveStopH_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+        (by rw [htp]; exact hto)]
+      exact relTriple_pure_pure (Or.inr rfl)
+    dsimp only
+    cases htob : (openBad (m := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) (tPointOf cl.copy.point) tO).run
+    · rw [@zkProveStopH_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+        tO rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
+      exact relTriple_pure_pure (Or.inr rfl)
+    · exact relTriple_pure_pure (Or.inl rfl)
+  · exact relTriple_map_bad
+
 /-- **The coupling at any index** of `2^22` rows: the reporting deployed prover on uniform tables (`unifWTbl`,
 `unifTTbl`) and `maskedG`. -/
 theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
@@ -400,23 +451,23 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
       (maskedG (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) (fun c ↦ atPerm σ c) index st cells)
       fun pb r ↦ pb.2 = true ∨ r = some pb.1 := by
   unfold proveCellsHFG maskedG prefixG
-  simp only [commitH_pure, oodBad_pure, openBad_pure, proveH_pure, Completeness.initWith_pure,
+  simp only [commitH_pure, oodBad_pure, Completeness.initWith_pure,
     Completeness.sampleWith_pure, Completeness.verifyWith_pure, maskedCommitH_pure,
     zkProveStopH_pure, alphaWith_pure, claimsG_pure, indexOpenG_pure, pure_bind, bind_assoc]
+  -- the index's commitment
   split
   next ic hI =>
     simp only [hI, indexComOfG_some, alphaWith_run, claimsG_run, columnsG, tDataAtG, wDataOf, streamOf]
+    -- the padding: the same draw
     refine relTriple_bind (relTriple_refl _) fun pad _ hp ↦ ?_
     obtain rfl := hp
+    -- `W`'s mask table: the deployed prover's draw is the masked prover's first
     simp only [unifWTbl_eq, atPerm_draws_zk, bind_map_left, bind_assoc, pure_bind]
     refine relTriple_bind (relTriple_refl _) fun a _ ha ↦ ?_
     obtain rfl := ha
     refine relTriple_bind_right fun b ↦ ?_
-    have hs : (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1 ++
-        coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2).size = 2 ^ wDataVars := by
-      simp only [columnsOf, Array.size_append, Base.Ntt.coefficients_size, Array.size_ofFn, hlog]
-      rfl
-    rw [wTable_layout _ hs a]
+    rw [wTable_layout _ (wData_size hlog cells pad.toArray) a]
+    -- `W`'s commitment: the masked prover's first attempt, off a reported out-of-domain point
     split
     next wC hW =>
       cases hb : (oodBad (m := Id) p wC).run
@@ -424,23 +475,13 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
         have hm := @maskedCommitH_first wZkLayout h p wDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩ _ a [b] wC hW
           (oodAll_of_oodBad p wC hb)
         simp only [hm, run_some]
-        generalize (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label ic.commitment st)).run.absorbAll
-          [(rootHalves (digestBytes wC.commitment.root)).1, (rootHalves (digestBytes wC.commitment.root)).2,
-            wC.commitment.oodValue])).run = ac
+        -- `α` and `T`'s data, reported where none
+        generalize (Chain.sampleWith (m := Id) p _).run = ac
         obtain ⟨alpha, ch⟩ := ac
-        generalize hD : tableData (2 ^ (wDataVars - 1))
-          (quotientCoefficients index st.words (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1)
-            (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2)
-            (hCoefficients index (columnsOf index cells pad.toArray).1 (columnsOf index cells pad.toArray).2 alpha)
-            alpha).1
-          (quotientCoefficients index st.words (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1)
-            (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2)
-            (hCoefficients index (columnsOf index cells pad.toArray).1 (columnsOf index cells pad.toArray).2 alpha)
-            alpha).2
-          (hCoefficients index (columnsOf index cells pad.toArray).1 (columnsOf index cells pad.toArray).2 alpha)
-          (index.sigmaU.getD (2 ^ (wDataVars - 1) - 1) 0 * index.sigmaV.getD (2 ^ (wDataVars - 1) - 1) 0) = od
+        generalize hD : tableData _ _ _ _ _ = od
         rcases od with _ | data
         · exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
+        -- `T`'s mask table and commitment, as `W`'s
         simp only [unifTTbl_eq, bind_map_left]
         refine relTriple_bind (relTriple_refl _) fun a' _ ha ↦ ?_
         obtain rfl := ha
@@ -451,53 +492,18 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
           cases htb : (oodBad (m := Id) p tC).run
           · rw [map_false_or]
             have hmT := @maskedCommitH_first tZkLayout h p tDataVars Spec.Frame.logInvRate ⟨rfl, rfl⟩ _ a' [b'] tC
-              hTc
-              (oodAll_of_oodBad p tC htb)
+              hTc (oodAll_of_oodBad p tC htb)
             rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) =
               some tC from rfl]
             dsimp only
-            generalize (Chain.sampleWith (m := Id) p (ch.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
-              (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue])).run.1 = s
-            generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st
-              ([(rootHalves (digestBytes wC.commitment.root)).1, (rootHalves (digestBytes wC.commitment.root)).2,
-                wC.commitment.oodValue, (rootHalves (digestBytes tC.commitment.root)).1,
-                (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue] ++
-                revealedAt index (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1)
-                  (coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2) s)
-              index.circuit.logRows).run = ov
+            -- the claims, whose points are the layouts', and the openings
+            generalize (Chain.sampleWith (m := Id) p (ch.absorbAll _)).run.1 = s
+            generalize hV : (Spec.Membership.verifyWith (m := Id) p ic.commitment st _ index.circuit.logRows).run = ov
             rcases ov with _ | ⟨cm, cl⟩
             · exact relTriple_pure_pure (Or.inr rfl)
-            have hV' := hV
-            rw [hlog] at hV'
-            obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt hV'
+            obtain ⟨_, _, _, _, _, _, _, _, _, hcl⟩ := verifyWith_claimsAt (hlog ▸ hV)
             obtain ⟨hwp, htp⟩ := claimsAt_layoutPoints hcl
-            dsimp only [indexOpenG]
-            rcases hwo : (proveH (M := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) grindTries).run with
-              _ | wO
-            · rw [@zkProveStopH_none wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩ wC _ grindTries
-                (by rw [hwp]; exact hwo)]
-              exact relTriple_pure_pure (Or.inr rfl)
-            dsimp only
-            cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point)
-              (wPointOf cl.witness.point) wO).run
-            · rw [map_false_or, @zkProveStopH_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩
-                wC _ grindTries wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
-              rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with
-                _ | iO
-              · exact relTriple_pure_pure (Or.inr rfl)
-              rcases hto : (proveH (M := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point) grindTries).run with
-                _ | tO
-              · rw [@zkProveStopH_none tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
-                  (by rw [htp]; exact hto)]
-                exact relTriple_pure_pure (Or.inr rfl)
-              dsimp only
-              cases htob : (openBad (m := Id) h p tC (toPoint (wDataVars + 4) cl.copy.point)
-                (tPointOf cl.copy.point) tO).run
-              · rw [@zkProveStopH_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
-                  tO rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
-                exact relTriple_pure_pure (Or.inr rfl)
-              · exact relTriple_pure_pure (Or.inl rfl)
-            · exact relTriple_map_bad
+            exact openings_coupled h p index ic wC tC data _ cm cl hwp htp
           · exact relTriple_map_bad
         next => exact relTriple_pure_left_all fun _ ↦ Or.inl rfl
       · exact relTriple_map_bad

@@ -17,6 +17,8 @@ and the fold (`kT`), the verifier's reduction (`kV`), the setup's commitment (`k
 namespace Recursion.Complete
 
 open Spec Spec.Pi2 LeanVM.Parameters LeanVM.Semantics
+open Pi2.Complete.Alg (wWordsOf)
+open Pi2.Sound (quotientShape)
 open Security.Recursion
 open PcsUse (Always always_bind)
 open PcsUse.Honest (someOr mergeE AlwaysE)
@@ -30,7 +32,7 @@ abbrev seedOf : Rpm.Comp Bytes :=
 /-- `W`'s committed table. -/
 abbrev WCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.witnessShape
 /-- `Q`'s committed table. -/
-abbrev QCom : Type := LeanPcs.Prover.Committed (qShapeOf (instOf d b).circuit)
+abbrev QCom : Type := LeanPcs.Prover.Committed (quotientShape (instOf d b).circuit)
 /-- The setup's committed table. -/
 abbrev SCom : Type := LeanPcs.Prover.Committed (instOf d b).circuit.setupShape
 
@@ -83,7 +85,7 @@ def kT (wCom : WCom d b) (qCom : QCom d b) (r1 : (E × E) × Chan) : ExceptT NOu
 
 /-- `Q`'s commitment. -/
 def kQ (wCom : WCom d b) (r1 : (E × E) × Chan) : ExceptT NOut Rpm.Comp NOut := do
-  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (qShapeOf (instOf d b).circuit)
+  let qCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation (quotientShape (instOf d b).circuit)
     (qWordsOf (instOf d b) (wOf d b) r1.1.1 r1.1.2)) (stopB d b .commit)
   kT d b wCom qCom r1
 

@@ -22,8 +22,6 @@ residues are polynomials in `γ` of degree at most `d` (`Pi2.Piop.pushG`, `d = m
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi2.Sound
 
 open Finset Polynomial Pi2.Piop
@@ -55,6 +53,7 @@ theorem lcOK_iff_poleSum (hσ : ∀ i < n, σ i ∈ tags n J τ) {w P pub : ℕ 
 noncomputable def poleG (T : Finset ℕ) (ω : ℕ → F) (rG : ℕ → F[X]) (α : F) : F[X] :=
   ∑ k ∈ T, C (α + ω k)⁻¹ * rG k
 
+omit [CharP F 2] in
 theorem eval_poleG (T : Finset ℕ) (rG : ℕ → F[X]) (α γ : F) :
     (poleG T ω rG α).eval γ = ∑ k ∈ T, (rG k).eval γ / (α + ω k) := by
   unfold poleG
@@ -62,18 +61,18 @@ theorem eval_poleG (T : Finset ℕ) (rG : ℕ → F[X]) (α γ : F) :
   refine sum_congr rfl fun k _ ↦ ?_
   rw [eval_mul, eval_C, div_eq_inv_mul]
 
+omit [CharP F 2] in
 theorem natDegree_poleG_le (T : Finset ℕ) (rG : ℕ → F[X]) (α : F) {d : ℕ}
     (hdeg : ∀ k ∈ T, (rG k).natDegree ≤ d) : (poleG T ω rG α).natDegree ≤ d :=
   natDegree_sum_le_of_forall_le _ _ fun k hk ↦ (natDegree_C_mul_le _ _).trans (hdeg k hk)
 
+omit [CharP F 2] in
 theorem coeff_poleG (T : Finset ℕ) (rG : ℕ → F[X]) (α : F) (j : ℕ) :
     (poleG T ω rG α).coeff j = ∑ k ∈ T, (rG k).coeff j / (α + ω k) := by
   unfold poleG
   rw [← lcoeff_apply, map_sum]
   refine sum_congr rfl fun k _ ↦ ?_
   rw [lcoeff_apply, coeff_C_mul, div_eq_inv_mul]
-
-variable [Fintype F] [DecidableEq F]
 
 /-- A pole: `α` is a tag's point. -/
 theorem pole_iff {α : F} : (∃ k ∈ tags n J τ, α = ω k) ↔ ¬ ∀ k ∈ tags n J τ, α + ω k ≠ 0 := by
@@ -85,6 +84,7 @@ theorem pole_iff {α : F} : (∃ k ∈ tags n J τ, α = ω k) ↔ ¬ ∀ k ∈ 
     obtain ⟨k, hk, he⟩ := h
     exact ⟨k, hk, CharTwo.add_eq_zero.mp he⟩
 
+variable [Fintype F] [DecidableEq F]
 variable (w : ℕ → F) (P pub : F → ℕ → F) (rG : ℕ → F[X]) (d : ℕ)
 
 open Classical in

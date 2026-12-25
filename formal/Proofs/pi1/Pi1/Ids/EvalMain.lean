@@ -85,7 +85,7 @@ def restOf (vals : List E) : List E := vals.drop (tables.map tableReadsE).sum
 
 /-- The tables' fold at round `0`'s challenges and `t`. -/
 def tfOf : Array (TablePart E) × Array (Relation E) :=
-  mfold D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) tables (#[], #[]) vals
+  mfold D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t) tables (#[], #[]) vals
 
 theorem mOf_parts : (mOf D s ch t vals).parts = (tfOf D ch t vals).1.toList := by
   unfold mOf mainRelsE
@@ -115,18 +115,18 @@ theorem mOf_constraintValue : (mOf D s ch t vals).constraintValue = (restOf vals
 
 /-- `mainRelsE`'s relations after the tables'. -/
 theorem mOf_relations : (mOf D s ch t vals).relations =
-    (((((((tfOf D ch t vals).2.push ⟨[term (.memory 3) ((wOf D.shape t).take D.shape.logMemory) 1],
-      (restOf vals).getD 0 0⟩).push ⟨[term .address ((wOf D.shape t).take D.shape.logMemory) 1],
+    (((((((tfOf D ch t vals).2.push ⟨[term (.memory 3) ((digitsAt D.shape t).take D.shape.logMemory) 1],
+      (restOf vals).getD 0 0⟩).push ⟨[term .address ((digitsAt D.shape t).take D.shape.logMemory) 1],
       (restOf vals).getD 1 0⟩).push
-      ⟨(List.range 3).map fun k ↦ term (.memory k) ((wOf D.shape t).take D.shape.logMemory)
+      ⟨(List.range 3).map fun k ↦ term (.memory k) ((digitsAt D.shape t).take D.shape.logMemory)
         (weightsOf (ch.getD 0 0))[3 + k]!,
         (restOf vals).getD 2 0 + ch.getD 1 0 + (weightsOf (ch.getD 0 0))[0]! * sepMem +
           (weightsOf (ch.getD 0 0))[1]! * (restOf vals).getD 1 0 +
           (weightsOf (ch.getD 0 0))[2]! * (restOf vals).getD 0 0⟩).push
-      ⟨[term .bytecodeFinal ((wOf D.shape t).take D.shape.logBytecode) 1], (restOf vals).getD 3 0⟩).push
-      ⟨[term .bytecodeTuple (squaresE (ch.getD 0 0) 4 ++ (wOf D.shape t).take D.shape.logBytecode) 1],
+      ⟨[term .bytecodeFinal ((digitsAt D.shape t).take D.shape.logBytecode) 1], (restOf vals).getD 3 0⟩).push
+      ⟨[term .bytecodeTuple (squaresE (ch.getD 0 0) 4 ++ (digitsAt D.shape t).take D.shape.logBytecode) 1],
         (restOf vals).getD 4 0 + ch.getD 1 0 + (weightsOf (ch.getD 0 0))[2]! * (restOf vals).getD 3 0⟩).push
-      (constraintRelationE D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t (wOf D.shape t)
+      (constraintRelationE D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t (digitsAt D.shape t)
         ((restOf vals).getD 6 0))) := by
   unfold mOf mainRelsE
   dsimp only [tfOf, mfold, restOf]
@@ -144,9 +144,9 @@ def tableIdxOK : Leaves → Bool
 the digits, the heap's table blocks on the six tables. -/
 structure MainShape (S : Shape) : Prop where
   h6 : S.heights.length = 6
-  lm : S.logMemory ≤ nD S
-  lb : S.logBytecode ≤ nD S
-  heights : ∀ o < 6, S.heights.getD o 0 < nD S
+  lm : S.logMemory ≤ digitCount S
+  lb : S.logBytecode ≤ digitCount S
+  heights : ∀ o < 6, S.heights.getD o 0 < digitCount S
   blocks : ∀ b ∈ S.heap.blocks, tableIdxOK b.leaves = true
 
 theorem foldl_mul_init {R : Type} [CommMonoid R] (f : ℕ → R) :
@@ -181,8 +181,8 @@ theorem ev_setup (col : Column) (hc : col.commitment = .setup) (hcol : ∀ j, co
 
 /-- A `C1` column at the digits `w_{<k}`, `k` at least its variables. -/
 theorem ev_c1w (col : Column) (hc : col.commitment = .c1) (hcol : ∀ j, col ≠ .qflockSlot j) (k : ℕ)
-    (hk : k ≤ nD D.shape) (hv : colV D.shape col ≤ k) (hp : IsPt D s ch fd t vals .c1 ((wOf D.shape t).take k)) :
-    evAt D s c1 ch fd c2 t vals col ((wOf D.shape t).take k) = (c1P D.shape c1 col).eval t :=
+    (hk : k ≤ digitCount D.shape) (hv : colV D.shape col ≤ k) (hp : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take k)) :
+    evAt D s c1 ch fd c2 t vals col ((digitsAt D.shape t).take k) = (c1P D.shape c1 col).eval t :=
   ev_c1 H col hc hcol _ hp digitP (by rw [wtake_length _ _ hk]; exact hv) fun l hl ↦ by
     rw [wtake_getD _ _ hk (by omega)]
 
@@ -198,23 +198,23 @@ theorem mem_eval (hS : MainShape D.shape) :
         (memPullP D.shape c1 (setupStk D) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval t := by
   have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
-  have r1 := hm _ (by simp : (⟨[term (.memory 3) ((wOf D.shape t).take D.shape.logMemory) 1],
+  have r1 := hm _ (by simp : (⟨[term (.memory 3) ((digitsAt D.shape t).take D.shape.logMemory) 1],
     (restOf vals).getD 0 0⟩ : Relation E) ∈ _)
-  have r2 := hm _ (by simp : (⟨[term .address ((wOf D.shape t).take D.shape.logMemory) 1],
+  have r2 := hm _ (by simp : (⟨[term .address ((digitsAt D.shape t).take D.shape.logMemory) 1],
     (restOf vals).getD 1 0⟩ : Relation E) ∈ _)
-  have r3 := hm _ (by simp : (⟨(List.range 3).map fun k ↦ term (.memory k) ((wOf D.shape t).take D.shape.logMemory)
+  have r3 := hm _ (by simp : (⟨(List.range 3).map fun k ↦ term (.memory k) ((digitsAt D.shape t).take D.shape.logMemory)
         (weightsOf (ch.getD 0 0))[3 + k]!,
         (restOf vals).getD 2 0 + ch.getD 1 0 + (weightsOf (ch.getD 0 0))[0]! * sepMem +
           (weightsOf (ch.getD 0 0))[1]! * (restOf vals).getD 1 0 +
           (weightsOf (ch.getD 0 0))[2]! * (restOf vals).getD 0 0⟩ : Relation E) ∈ _)
-  have hp1 : IsPt D s ch fd t vals .c1 ((wOf D.shape t).take D.shape.logMemory) :=
+  have hp1 : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take D.shape.logMemory) :=
     isPt_of r1 (by simp [term, Column.commitment]) (List.mem_singleton_self _)
-  have hp2 : IsPt D s ch fd t vals .setup ((wOf D.shape t).take D.shape.logMemory) :=
+  have hp2 : IsPt D s ch fd t vals .setup ((digitsAt D.shape t).take D.shape.logMemory) :=
     isPt_of r2 (by simp [term, Column.commitment]) (List.mem_singleton_self _)
-  have em : ∀ k, evAt D s c1 ch fd c2 t vals (.memory k) ((wOf D.shape t).take D.shape.logMemory) =
+  have em : ∀ k, evAt D s c1 ch fd c2 t vals (.memory k) ((digitsAt D.shape t).take D.shape.logMemory) =
       (c1P D.shape c1 (.memory k)).eval t := fun k ↦
     ev_c1w H (.memory k) rfl (fun _ h ↦ by cases h) _ hS.lm le_rfl hp1
-  have ea : evAt D s c1 ch fd c2 t vals .address ((wOf D.shape t).take D.shape.logMemory) =
+  have ea : evAt D s c1 ch fd c2 t vals .address ((digitsAt D.shape t).take D.shape.logMemory) =
       (suP D.shape (setupStk D) .address digitP).eval t :=
     ev_setup H .address rfl (fun _ h ↦ by cases h) _ hp2 digitP (by rw [wtake_length _ _ hS.lm]; rfl)
       fun l hl ↦ by rw [wtake_getD _ _ hS.lm hl]
@@ -240,15 +240,15 @@ theorem bc_eval (hS : MainShape D.shape) :
         (bcPullP D.shape c1 (setupStk D) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)).eval t := by
   have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
-  have r4 := hm _ (by simp : (⟨[term .bytecodeFinal ((wOf D.shape t).take D.shape.logBytecode) 1],
+  have r4 := hm _ (by simp : (⟨[term .bytecodeFinal ((digitsAt D.shape t).take D.shape.logBytecode) 1],
     (restOf vals).getD 3 0⟩ : Relation E) ∈ _)
   have r5 := hm _ (by simp : (⟨[term .bytecodeTuple (squaresE (ch.getD 0 0) 4 ++
-      (wOf D.shape t).take D.shape.logBytecode) 1],
+      (digitsAt D.shape t).take D.shape.logBytecode) 1],
       (restOf vals).getD 4 0 + ch.getD 1 0 + (weightsOf (ch.getD 0 0))[2]! * (restOf vals).getD 3 0⟩ :
         Relation E) ∈ _)
-  have hp4 : IsPt D s ch fd t vals .c1 ((wOf D.shape t).take D.shape.logBytecode) :=
+  have hp4 : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take D.shape.logBytecode) :=
     isPt_of r4 (by simp [term, Column.commitment]) (List.mem_singleton_self _)
-  have hp5 : IsPt D s ch fd t vals .setup (squaresE (ch.getD 0 0) 4 ++ (wOf D.shape t).take D.shape.logBytecode) :=
+  have hp5 : IsPt D s ch fd t vals .setup (squaresE (ch.getD 0 0) 4 ++ (digitsAt D.shape t).take D.shape.logBytecode) :=
     isPt_of r5 (by simp [term, Column.commitment]) (List.mem_singleton_self _)
   have hsq := length_squaresE (ch.getD 0 0) 4
   have eb := ev_c1w H .bytecodeFinal rfl (fun _ h ↦ by cases h) _ hS.lb le_rfl hp4
@@ -286,14 +286,14 @@ theorem active_eval (hS : MainShape D.shape) (hfit : CountsFit D.shape s.2) (o :
   unfold activeVanishingFromBitsE zActP
   dsimp only
   rw [Base.foldl_mul_range', Base.foldl_mul_range', Polynomial.eval_mul, Polynomial.eval_prod]
-  have hr' : D.shape.heights[o]'(by rw [hS.h6]; omega) < nD D.shape := by
+  have hr' : D.shape.heights[o]'(by rw [hS.h6]; omega) < digitCount D.shape := by
     rwa [List.getD_eq_getElem _ _ (by rw [hS.h6]; omega)] at hr
   congr 1
-  · rw [list_getElem!_eq_getD, list_getElem!_eq_getD (wOf D.shape t), wOf_getD _ _ hr']
+  · rw [list_getElem!_eq_getD, list_getElem!_eq_getD (digitsAt D.shape t), digitsAt_getD _ _ hr']
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one]
   · refine Finset.prod_congr rfl fun b hb ↦ ?_
     have := Finset.mem_range.mp hb
-    rw [list_getElem!_eq_getD, list_getElem!_eq_getD (wOf D.shape t), wOf_getD _ _ (show b < nD D.shape by omega)]
+    rw [list_getElem!_eq_getD, list_getElem!_eq_getD (digitsAt D.shape t), digitsAt_getD _ _ (show b < digitCount D.shape by omega)]
     simp only [Polynomial.eval_add, Polynomial.eval_mul, eval_C, Polynomial.eval_one, Nat.cast_one]
 
 /-- **A table's part at `t`**: its pull and push products are the polynomials' at `t`. -/
@@ -307,7 +307,7 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
       (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t := by
   have hm : ∀ r, r ∈ (mOf D s ch t vals).relations → r ∈ relsAt D s ch fd t vals := fun _ ↦ mem_relsAt_of_main
   rw [mOf_relations] at hm
-  obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+  obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
     tables (#[], #[]) vals hlen
   obtain ⟨v, hv1, hv2, hv3⟩ := h4 o (by rw [tables_lengthE]; exact ho)
   have htab : tables[o]'(by rw [tables_lengthE]; exact ho) = tables.getD o default :=
@@ -315,7 +315,7 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
   rw [htab] at hv1 hv2 hv3
   have hparts : (mOf D s ch t vals).parts.toArray[o]! = (tablePartE (tables.getD o default)
       (D.shape.heights.getD (tables.getD o default).opcode 0) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)
-      (wOf D.shape t) v).1.1 := by
+      (digitsAt D.shape t) v).1.1 := by
     rw [mOf_parts, Array.toArray_toList, tfOf]
     rw [show (#[] : Array (TablePart E)).size + o = o by simp] at hv2
     exact hv2
@@ -324,23 +324,23 @@ theorem part_eval (hS : MainShape D.shape) (hlen : (tables.map tableReadsE).sum 
   have hlin : LinTable (tables.getD o default) = true := List.all_eq_true.mp linTable_tables _ hmem
   have hop : (tables.getD o default).opcode = o := tables_opcodeE o ho
   have hrel : ∀ rel ∈ (tablePartE (tables.getD o default) (D.shape.heights.getD (tables.getD o default).opcode 0)
-      (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v).1.2, rel ∈ relsAt D s ch fd t vals :=
+      (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t) v).1.2, rel ∈ relsAt D s ch fd t vals :=
     fun rel h ↦ hm rel (by have h' : rel ∈ (tfOf D ch t vals).2 := hv3 rel h; simp [h'])
   have hold : ∀ rel ∈ (tablePartE (tables.getD o default) (D.shape.heights.getD (tables.getD o default).opcode 0)
-      (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v).1.2, RelHolds (evAt D s c1 ch fd c2 t vals) rel :=
+      (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t) v).1.2, RelHolds (evAt D s c1 ch fd c2 t vals) rel :=
     fun rel h ↦ H.of (hrel rel h) .c1 fun tm htm ↦ by
       obtain ⟨c, k, rfl⟩ := tablePartE_terms _ _ _ _ _ _ rel h tm htm
       exact ⟨rfl, rfl⟩
   obtain ⟨e1, e2, e3⟩ := tablePartE_spec _ hlin _ _ _ _ _ _ hv1 hold
   obtain ⟨c0, hc0⟩ := List.exists_mem_of_ne_nil _ (sentColumns_ne o ho)
   obtain ⟨v0, hv0⟩ := tablePartE_sentRel _ hlin (D.shape.heights.getD (tables.getD o default).opcode 0)
-    (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v hv1 c0 hc0
+    (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t) v hv1 c0 hc0
   have hp : IsPt D s ch fd t vals .c1
-      ((wOf D.shape t).take (D.shape.heights.getD (tables.getD o default).opcode 0)) :=
+      ((digitsAt D.shape t).take (D.shape.heights.getD (tables.getD o default).opcode 0)) :=
     isPt_of (hrel _ hv0) (by simp [term, Column.commitment]) (List.mem_singleton_self _)
-  have hr : D.shape.heights.getD (tables.getD o default).opcode 0 ≤ nD D.shape := by
+  have hr : D.shape.heights.getD (tables.getD o default).opcode 0 ≤ digitCount D.shape := by
     rw [hop]; exact (hS.heights o ho).le
-  have hX : xOf (tables.getD o default) ((wOf D.shape t).take (D.shape.heights.getD (tables.getD o default).opcode 0))
+  have hX : xOf (tables.getD o default) ((digitsAt D.shape t).take (D.shape.heights.getD (tables.getD o default).opcode 0))
       (evAt D s c1 ch fd c2 t vals) = fun c ↦ (c1P D.shape c1 (.table (tables.getD o default).opcode c)).eval t :=
     funext fun c ↦ ev_c1w H (.table _ c) rfl (fun _ h ↦ by cases h) _ hr le_rfl hp
   rw [hparts, e1, e2, hX]
@@ -355,8 +355,8 @@ theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : Count
       bi.1 bi.2).eval t = 0 := by
   have hb := block_eval H hH bi hbi
   have hbm : bi.1 ∈ D.shape.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
-  have hr : bi.1.r < nD D.shape := lt_of_le_of_lt (hH.blocks_r _ hbm) (h_lt_nD _)
-  have hwr : (wOf D.shape t)[bi.1.r]! = (digitP bi.1.r).eval t := wOf_bang _ _ hr
+  have hr : bi.1.r < digitCount D.shape := lt_of_le_of_lt (hH.blocks_r _ hbm) (h_lt_digitCount _)
+  have hwr : (digitsAt D.shape t)[bi.1.r]! = (digitP bi.1.r).eval t := digitsAt_bang _ _ hr
   have hW : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
   obtain ⟨⟨lv, r, pos⟩, i⟩ := bi
   cases lv with

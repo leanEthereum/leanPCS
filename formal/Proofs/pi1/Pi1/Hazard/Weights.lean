@@ -23,8 +23,8 @@ Route: `weightAtE` is the sum of its terms' contributions (`Pi1.Ids.weightAtE_eq
 `ρ`-combination of the relations' terms at their merged points (`combineEqT`, `Pi1.Ids.combineEq`). A non-slot term's
 contribution reads its point only up to its column's variables (`rowVal_take`), where both merged points agree with the
 term's (each extends it: by tag, hence by value when tags determine values, `TagsDetermine`). A slot term reads its
-point `y(t)` whole; off `Z_bad`'s roots no point of a `C1` relation strictly extends `y(t)` (`eq_y_of_prefix`), so both
-merged points are `y(t)`.
+point `y(t)` whole; off `Z_bad`'s roots no point of a `C1` relation strictly extends `y(t)`
+(`Pi1.Ids.eq_y_of_prefix`), so both merged points are `y(t)`.
 -/
 
 @[expose] public section
@@ -110,41 +110,6 @@ theorem rowVal_congr {r rm p q : List E} {len tw : ℕ} (h : p.take len = q.take
     rowVal r rm p len tw = rowVal r rm q len tw := by
   rw [rowVal_take r rm p, h, ← rowVal_take]
 
-/-! ## `y(t)` is extended by no point off `Z_bad`'s roots -/
-
-/-- **Off `Z_bad`'s roots, no point of a `C1` relation strictly extends `y(t)`**: the digits start with `t`, Flock's
-point with `p_0`, and `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)`. -/
-theorem eq_y_of_prefix {shape : Shape} {t : E} {fp q : List E} (hκ : 1 ≤ kappa shape)
-    (hz : (zBad shape (fp.getD 0 0)).eval t ≠ 0)
-    (hq : (∃ k, q = (wOf shape t).take k) ∨ q = yOf shape t ∨ q = fp) (hpre : yOf shape t <+: q) :
-    q = yOf shape t := by
-  have hyl : 1 ≤ (yOf shape t).length := by rw [yOf_length]; exact hκ
-  have hy0 : (yOf shape t).getD 0 0 = q.getD 0 0 := by
-    have := congrArg (fun l ↦ l.getD 0 0) (List.prefix_iff_eq_take.mp hpre)
-    rw [take_getD _ hyl] at this
-    exact this
-  have hzt : (zBad shape (fp.getD 0 0)).eval t =
-      ((yOf shape t).getD 0 0 + t) * ((yOf shape t).getD 0 0 + fp.getD 0 0) := by
-    rw [yOf_getD shape t hκ]
-    simp [zBad]
-  rcases hq with ⟨k, rfl⟩ | h | rfl
-  · exfalso
-    have hk1 : 1 ≤ k := by
-      by_contra h0
-      have : k = 0 := by omega
-      subst this
-      have h1 := hpre.length_le
-      rw [List.length_take] at h1
-      omega
-    rw [take_getD _ hk1, wOf_getD _ _ (by unfold nD; omega), eval_digitP] at hy0
-    simp only [Function.iterate_zero, id] at hy0
-    rw [hy0, CharTwo.add_self_eq_zero, zero_mul] at hzt
-    exact hz hzt
-  · exact h
-  · exfalso
-    rw [hy0, CharTwo.add_self_eq_zero, mul_zero] at hzt
-    exact hz hzt
-
 /-- **A term's merged point (by value) is a term's point.** -/
 theorem mergedPoint_back (ms : List (Relation E)) {r : Relation E} (hr : r ∈ ms) {t : Term E} (ht : t ∈ r.terms) :
     ∃ r' ∈ ms, ∃ tm' ∈ r'.terms, tm'.point = mergedPoint ms t.point := by
@@ -182,8 +147,8 @@ theorem read_eq (hsafe : MergeSafe shape layouts t fp (projRels trels))
     (hz : (zBad shape (fp.getD 0 0)).eval t ≠ 0) (htag : TagsDetermine v trels) (hκ : 1 ≤ kappa shape)
     {c : Commitment} {rel : Relation (ℕ × E)} (hrel : rel ∈ mineT trels c) {tm : Term (ℕ × E)}
     (htm : tm ∈ rel.terms) (r rm : List E) :
-    readC r rm (layoutAt layouts c) tm.column (valsOf (mergedPointT (mineT trels c) tm.point)) tm.twist =
-      readC r rm (layoutAt layouts c) tm.column (mergedPoint (projRels (mineT trels c)) (valsOf tm.point))
+    readC r rm (Sound.Code.layoutOf layouts c) tm.column (valsOf (mergedPointT (mineT trels c) tm.point)) tm.twist =
+      readC r rm (Sound.Code.layoutOf layouts c) tm.column (mergedPoint (projRels (mineT trels c)) (valsOf tm.point))
         tm.twist := by
   have hrelT : rel ∈ trels := (List.mem_filter.mp hrel).1
   have hrc : rel.commitment = c := by simpa using (List.mem_filter.mp hrel).2
@@ -208,7 +173,7 @@ theorem read_eq (hsafe : MergeSafe shape layouts t fp (projRels trels))
     have hc1 : c = .c1 := by rw [← hrc, ← projRel_commitment]; exact hk.2
     have hy : valsOf tm.point = yOf shape t := hk.1
     have hkind : ∀ r0 ∈ mineT trels c, ∀ t0 ∈ r0.terms,
-        (∃ k, valsOf t0.point = (wOf shape t).take k) ∨ valsOf t0.point = yOf shape t ∨ valsOf t0.point = fp :=
+        (∃ k, valsOf t0.point = (digitsAt shape t).take k) ∨ valsOf t0.point = yOf shape t ∨ valsOf t0.point = fp :=
       fun r0 hr0 t0 ht0 ↦ (hsafe.1 (projRel r0) (List.mem_map_of_mem (hmineT r0 hr0).1)).1
         (by rw [projRel_commitment, (hmineT r0 hr0).2, hc1]) (projTerm t0) (List.mem_map_of_mem ht0)
     have hT : valsOf (mergedPointT (mineT trels c) tm.point) = yOf shape t := by
@@ -223,7 +188,7 @@ theorem read_eq (hsafe : MergeSafe shape layouts t fp (projRels trels))
       exact eq_y_of_prefix hκ hz (hkind r0 hr0 t0 ht0) (by rw [hpt0, ← hy]; exact hvE)
     rw [hT, hE]
   · have hs' : ∀ j, tm.column ≠ .qflockSlot j := fun j hj ↦ hs ⟨j, hj⟩
-    have hlen : lv (layoutAt layouts c) tm.column ≤ (valsOf tm.point).length := by
+    have hlen : lv (Sound.Code.layoutOf layouts c) tm.column ≤ (valsOf tm.point).length := by
       have h2 : colVars layouts tm.column ≤ (valsOf tm.point).length := hsf.2 hs'
       unfold colVars at h2
       rw [hcc] at h2
@@ -291,16 +256,16 @@ at most `64` coordinates. -/
 theorem weightAtE_combineT {shape : Shape} {layouts : List (Commitment × StackLayout)} {t : E} {fp : List E}
     {trels : List (Relation (ℕ × E))} {v : ℕ → E} (hsafe : MergeSafe shape layouts t fp (projRels trels))
     (hz : (zBad shape (fp.getD 0 0)).eval t ≠ 0) (htag : TagsDetermine v trels) (hκ : 1 ≤ kappa shape)
-    (c : Commitment) (hL : LimbsSmall (layoutAt layouts c)) (ρ : E) (r : List E) (b : ℕ) (rm : List E)
+    (c : Commitment) (hL : LimbsSmall (Sound.Code.layoutOf layouts c)) (ρ : E) (r : List E) (b : ℕ) (rm : List E)
     (hr : r.length ≤ 64) :
-    weightAtE ((combineT trels c ρ).getD zeroClaim) (layoutAt layouts c) r b rm =
-      weightAtE ((combineE (projRels trels) c ρ).getD zeroClaim) (layoutAt layouts c) r b rm := by
+    weightAtE ((combineT trels c ρ).getD zeroClaim) (Sound.Code.layoutOf layouts c) r b rm =
+      weightAtE ((combineE (projRels trels) c ρ).getD zeroClaim) (Sound.Code.layoutOf layouts c) r b rm := by
   by_cases hm : mineT trels c = []
   · rw [(combineT_none hm ρ).1, (combineT_none hm ρ).2]
   · obtain ⟨cbT, hT, -, -, hFT⟩ := combineEqT trels c ρ hm
     obtain ⟨cbE, hE, -, hFE⟩ := combineEq (projRels trels) c ρ (mine_ne hm)
     rw [hT, hE, Option.getD_some, Option.getD_some, weightAtE_sum _ _ _ _ _ hr hL, weightAtE_sum _ _ _ _ _ hr hL,
-      hFT (readC r rm (layoutAt layouts c)), hFE (readC r rm (layoutAt layouts c)), mine_projRels,
+      hFT (readC r rm (Sound.Code.layoutOf layouts c)), hFE (readC r rm (Sound.Code.layoutOf layouts c)), mine_projRels,
       zipIdx_projRels, List.map_map]
     refine congrArg List.sum (List.map_congr_left fun ri hri ↦ ?_)
     simp only [Function.comp_apply, Prod.map_fst, Prod.map_snd, id_eq]
@@ -316,8 +281,8 @@ theorem weightAtE_combineT_out {shape : Shape} {out : RelsOut E} (hf : PrefixFac
     {trels : List (Relation (ℕ × E))} {v : ℕ → E} (hrels : out.relations.toList = projRels trels)
     (hz : zbAt shape out ≠ 0) (htag : TagsDetermine v trels) (c : Commitment) (ρ : E) (r : List E) (b : ℕ)
     (rm : List E) (hr : r.length ≤ 64) :
-    weightAtE ((combineT trels c ρ).getD zeroClaim) (layoutAt out.layouts c) r b rm =
-      weightAtE ((combineE out.relations.toList c ρ).getD zeroClaim) (layoutAt out.layouts c) r b rm := by
+    weightAtE ((combineT trels c ρ).getD zeroClaim) (Sound.Code.layoutOf out.layouts c) r b rm =
+      weightAtE ((combineE out.relations.toList c ρ).getD zeroClaim) (Sound.Code.layoutOf out.layouts c) r b rm := by
   have hsafe := hf.safe
   rw [hrels] at hsafe ⊢
   exact weightAtE_combineT hsafe hz htag hf.kappa c (hf.limbs c) ρ r b rm hr
