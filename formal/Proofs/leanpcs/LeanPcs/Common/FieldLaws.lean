@@ -19,12 +19,12 @@ import Mathlib.Tactic.Ring
 of characteristic two, `E` a `K`-algebra by `ofK`. Every operation of the instances is the
 statement's, or Mathlib's default built from them, so no diamond.
 
-`K`'s laws are `BF64`'s, read through the bijection `K.toBF` (`Common.FieldBridgeK`), and `E`'s
+`K`'s laws are `BF64`'s, read through the bijection `K.toBF` (`LeanPcs.Common.FieldBridgeK`), and `E`'s
 ring laws are CompPoly's `Ext3`'s, read through the injective map of sums and products `E.toExt`
-(`Common.FieldModulus`). `E`'s inverse multiplies by its conjugates over the norm, which vanishes
+(`LeanPcs.Common.FieldModulus`). `E`'s inverse multiplies by its conjugates over the norm, which vanishes
 only at `0` because `E` has no zero divisors, `y^3 + y + 1` being irreducible over `K`. This module
 imports CompPoly only privately: its importers see `K` and `E` alone. The bits of `K` are
-`Common.KBits`'.
+`LeanPcs.Common.KBits`'.
 -/
 
 namespace Spec.Field
@@ -166,7 +166,7 @@ def E.equivFn : E ≃ (Fin 3 → K) where
 /-! ## `E` is a field
 
 The ring laws are `Ext3`'s, through the injective map of sums and products `E.toExt`
-(`Common.FieldModulus`). The inverse multiplies by the product `m = σ(x)·σ²(x)` of `x`'s two
+(`LeanPcs.Common.FieldModulus`). The inverse multiplies by the product `m = σ(x)·σ²(x)` of `x`'s two
 conjugates: `x·m` lies in `K`, and is nonzero for `x ≠ 0` since `E` has no zero divisors. -/
 
 /-- The Frobenius sends only `0` to `0`. -/

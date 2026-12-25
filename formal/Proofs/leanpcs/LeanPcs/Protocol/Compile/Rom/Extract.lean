@@ -77,7 +77,7 @@ itself for a stock family of seedings, which programs nothing.
 
 ### The seeding
 
-leanVM's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
+The verifier's seed is `F(seedInput(H(tag ‖ bytecode), pi))`. A seeding (`Seed`) is
 a list of hash steps, each input a function of the answers before it, then one permutation step
 whose input is a function of all of them. The theorem takes a family of seedings, one per
 statement: the adversary chooses the statement. In a stock family (`Seeds`) every hash answer of a
@@ -288,7 +288,7 @@ def _root_.LeanPcs.Protocol.Compile.HashKit.hashAt (kit : HashKit dw) (ℓ : Log
     Bytes → Option (Digest dw) :=
   fun x ↦ lookH ℓ (x ++ kit.tag)
 
-/-- leanVM's kit has no suffix: its hash on messages is the log's. -/
+/-- The Keccak-256 kit has no suffix: its hash on messages is the log's. -/
 @[simp] theorem hashAt_keccak (ℓ : Log 4) : HashKit.keccak.hashAt ℓ = lookH ℓ :=
   funext fun x ↦ congrArg (lookH ℓ) (List.append_nil x)
 

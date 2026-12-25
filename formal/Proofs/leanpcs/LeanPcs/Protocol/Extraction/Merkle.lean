@@ -27,8 +27,7 @@ public import Mathlib.Tactic.IntervalCases
   It replaces the classical choice.
 * `subtreeLeaves_congr`: the computed leaves depend on the pairs only through the lookup.
 
-`AnswersInj` is a verbatim copy of leanerVM `lean_vm/LeanPcs/Protocol/Compile/Rom/Extract.lean`
-(`mumbai`, `935b9d40`).
+`AnswersInj` (`LeanPcs.Protocol.Compile.Rom.Extract`) follows leanerVM's (`mumbai`, `935b9d40`).
 -/
 
 namespace LeanPcs.Extraction.MerkleProofs

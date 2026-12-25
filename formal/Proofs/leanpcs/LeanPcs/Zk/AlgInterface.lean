@@ -6,7 +6,7 @@ public import LeanPcs.Zk.Hybrids
 # What the zero-knowledge proof takes from the algebra of the layout
 
 The steps of `Hybrids.lean` rest on facts of linear algebra over `K` and `E` about the
-zero-knowledge layout, which `LeanPcs/Pcs/Zk/Alg/` proves. This module states them on the
+zero-knowledge layout, which `LeanPcs/Zk/Alg/` proves. This module states them on the
 specification's functions, as the hypotheses `AlgFacts` of the steps' proofs.
 
 * `Level0Coins`: the challenges of an opening that the view of level `0` depends on: the batching

@@ -15,7 +15,7 @@ public import LeanPcs.Protocol.Compile.Prog
 
 A `Cert` (`LeanPcs.Protocol.Compile.VerifierProgram`) is stated on whole histories of a whole
 program. The
-leanVM verifier is a long `do`-block of sub-programs (sumcheck rounds, the bus, the WHIR levels),
+verifier is a long `do`-block of sub-programs (sumcheck rounds, the bus, the WHIR levels),
 and its groups of challenges straddle sub-programs (the ring-switching challenges and the
 opening's batching challenge; the query positions and the level's `λ`). `Spec` is a
 specification of a sub-program, run after any history `h₀`, that composes through `bind` and

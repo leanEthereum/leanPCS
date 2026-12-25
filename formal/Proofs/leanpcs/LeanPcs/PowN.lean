@@ -1,5 +1,5 @@
 /-
-  Spec.Field.PowN
+  LeanPcs.PowN
 
   The power of `K` on words in `ℕ`, for the kernel.
 -/

@@ -9,8 +9,8 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # The extraction experiment against a deterministic adversary
 
-leanVM bounds its experiment against an adversary with coins by one against a deterministic
-adversary (`LeanPcs.RpmVcv.rpmExperiment_le_det`) and runs the proofs on the latter. leanPCS's
+A run against an adversary with coins is bounded by one against a deterministic adversary
+(`LeanPcs.RpmVcv.rpmRun_le_det`), on which the proofs run. leanPCS's
 adversary has two phases, and the extractor reads the queries of the first. Derandomized as one
 computation, the second phase could choose what the first returned, the commitment included. So
 the coins are removed phase by phase (`exists_det_twoPhase`): the deterministic adversary's first

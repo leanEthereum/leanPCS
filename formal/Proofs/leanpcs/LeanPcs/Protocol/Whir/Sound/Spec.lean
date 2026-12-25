@@ -52,7 +52,7 @@ namespace LeanPcs.Protocol.Whir.Sound
 ## The level-0 list and the candidates
 
 The level-0 oracle of the deployed WHIR opening (`verify_whir` level `0`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`)
+`crates/verifier/src/whir.rs`)
 is the committed word read lane by lane: lane `u` of column `v` is `laneOf W u v`, word `63 − u`
 of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
 
@@ -1654,7 +1654,7 @@ end
 ## The starting relation
 
 The opening's input (`verify_whir(log_n, log_inv_rate, target, root, evaluate_basis)`,
-`crates/verifier/src/whir.rs` at leanVM `40f877dc`) is the
+`crates/verifier/src/whir.rs`) is the
 level-0 commitment `W₀`, a weight function `w` (the batched `evaluate_basis`, a function of a point
 of the stack's cube, bit `0` first) and a target `t`. Its relation, in the terms of
 `LeanPcs.Protocol.EndToEnd.Candidates`: **every candidate `q` of `W₀` at the Johnson threshold

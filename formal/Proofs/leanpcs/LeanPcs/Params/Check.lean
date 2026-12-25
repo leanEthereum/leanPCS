@@ -8,8 +8,8 @@ public import Spec.Schemes.LeanPcsVerifier
 /-!
 # The check of the certificates
 
-leanPCS's opening is leanVM's WHIR opening, so a level's code is leanVM's and its certificate is
-leanVM's `Cert` (`LeanPcs.Protocol.Whir.Params.Cert`). For each valid shape `(n, ν_0)`,
+leanPCS's opening is a WHIR opening, so a level's code is WHIR's and its certificate is
+WHIR's `Cert` (`LeanPcs.Protocol.Whir.Params.Cert`). For each valid shape `(n, ν_0)`,
 `pcsCertTable` (written by the Rust parameter search's `write_lean_cert_table`, untrusted) gives
 one certificate per level of `ladder n ν_0`. Level `i` is analysed at the degree `D_i = 2^(κ_i) − 1`, `κ_i` the
 variables left after its folds, on `n_i = 2^(κ_i + ν_i)` points, at the threshold `A_i = thrHi`,

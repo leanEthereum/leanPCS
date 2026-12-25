@@ -1,9 +1,9 @@
 /-
   LeanPcs.Protocol.Verifier.Cost
 
-  The query cost of leanVM's verifier program: per-phase cost bounds, an explicit bound over every
+  The query cost of the verifier program: per-phase cost bounds, an explicit bound over every
   announced size the verifier accepts, the Fiat-Shamir seed as a seeding, and the total query
-  bound of the compiled verifier against the random oracles that `romSound` asks for.
+  bound of the compiled verifier against the random oracles that `romSound_logGen` asks for.
 -/
 
 module
@@ -19,7 +19,7 @@ import LeanPcs.ToMathlib.List
 import Spec.Verifier.Layout
 
 /-!
-# The query cost of the leanVM verifier
+# The query cost of the verifier
 
 `leanVmVerifierProgram bytecode publicInput` (`LeanPcs.Protocol.Verifier`) is costed in the calculus
 of `LeanPcs.Protocol.Compile.Cost`, phase by phase, in quarters of a query: a scalar read costs `1`

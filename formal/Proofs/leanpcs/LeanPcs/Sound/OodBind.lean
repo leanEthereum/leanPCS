@@ -8,7 +8,7 @@ import ToCslib.Probability.UniformOn
 /-!
 # The commitment binds: the probabilities of the extractor's events
 
-The events of `extractOn_of_static` (`Pcs/Sound/ExtractStatic.lean`) are rare in the random-oracle
+The events of `extractOn_of_static` (`LeanPcs.Sound.ExtractStatic`) are rare in the random-oracle
 experiment split at the commitment (`commitRun`): a commit phase `A₁`, then a second phase `B` (the
 opening phase and the verifier) from the log the commit phase left, against the lazily sampled
 hash oracle and permutation over one ordered log (`Rom.loggedRO`); the outcome holds the two

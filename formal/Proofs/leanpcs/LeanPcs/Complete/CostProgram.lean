@@ -6,14 +6,14 @@ public import LeanPcs.Protocol.Verifier.Cost
 /-!
 # The cost of the verifier's program
 
-The cost, in leanVM's calculus (`VerifierProgram.Costs`), of leanPCS's `verifyWhir`: the levels'
+The cost, in the cost calculus (`VerifierProgram.Costs`), of leanPCS's `verifyWhir`: the levels'
 rounds, each a round polynomial, a proof of work and a challenge (`costs_foldRounds`), then the
 levels' commitments, samples and openings (`costs_whirLevels`). On every valid shape the levels
 are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck_all`).
 
-leanVM's calculus bounds a commitment's rows by `64` words, leanVM's widest; leanPCS's later levels
-commit rows of `3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words
-(`RCosts.ofCosts` lifts leanVM's costs to it).
+The calculus bounds a commitment's rows by `64` words; leanPCS's later levels commit rows of
+`3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words
+(`RCosts.ofCosts` lifts `Costs` to it).
 -/
 
 @[expose] public section
@@ -46,7 +46,7 @@ namespace RCosts
 
 variable {W height : ℕ} {α β : Type}
 
-/-- **leanVM's costs are costs with rows of `W ≥ 64` words.** -/
+/-- **`Costs` are costs with rows of `W ≥ 64` words.** -/
 theorem ofCosts (hW : 64 ≤ W) {p : VerifierProgram α} {n : ℕ} {Q : α → Prop}
     (h : VerifierProgram.Costs height p n Q) : RCosts W height p n Q := by
   induction p generalizing n with

@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.Whir.ColumnWeight
 
-  The column weights of leanVM's binary Reed-Solomon code: a codeword entry is the inner product
+  The column weights of the binary Reed-Solomon code: a codeword entry is the inner product
   of the message with a tensor weight, whose multilinear extension is a `κ`-factor product.
 -/
 
@@ -16,7 +16,7 @@ import Mathlib.Algebra.CharP.Two
 /-!
 # Column weights
 
-Annex D, Lemma `lem:colweight` (`doc/leanvm/body/d-novel-basis.tex`): for `x ∈ D_{κ,R}` the weight
+Annex D of leanVM's specification, Lemma `lem:colweight`: for `x ∈ D_{κ,R}` the weight
 `W_x(u) = ∏_i Ŵ_i(x)^{u_i}` (`colWeight`) satisfies
 
 * `Enc_{κ,R}(g)[x] = ⟨W_x, g⟩ = Σ_u W_x(u)·g(u)` (`enc_eq_sum_colWeight`, for `κ ≤ 64`), and
@@ -25,7 +25,7 @@ Annex D, Lemma `lem:colweight` (`doc/leanvm/body/d-novel-basis.tex`): for `x ∈
   extension is `CMlPolynomialEval.eval₂Mle` into `E`, the one `answer_eqWeight` speaks of.
 
 `colWeightE κ x` packages the two as a `Weight E κ` of the inner-product interface
-(`LeanPcs.Protocol.ToArkLib.InnerProduct`), whose evaluator is the product; `msgTable g` is the
+(`LeanPcs.Protocol.FieldOracle`), whose evaluator is the product; `msgTable g` is the
 message as a table.
 
 `mle(W_x)` is the multilinear extension of the weight over the *message* cube `{0,1}^κ`, not over

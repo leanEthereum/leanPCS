@@ -6,7 +6,7 @@ public import Spec.Schemes.LeanPcsVerifier
 /-!
 # The prover moves of leanPCS's verifier
 
-leanVM's `Moves` on `verifyWhir`: every proof of work of the opening asks for at most `B` bits,
+`Moves` on `verifyWhir`: every proof of work of the opening asks for at most `B` bits,
 for `B` at least the query grind and every fold grind of the levels, and is followed at once by
 a challenge: a fold grind by its fold challenge, a query grind by the first query sample of a
 level that queries.

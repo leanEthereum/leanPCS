@@ -26,7 +26,7 @@ challenges squeezed, the proofs of work, the commitments with their extracted wo
 * `xrun_of_run`: an accepting run in `Option` has an extracted history.
 * `xrun_prefix`: the history extends the history the run starts from.
 * `xrunC`: the run at a hash kit, on the bare state of a run (`RunState`), with a completion of
-  the opened leaves (`Completion`), which the final inequality follows; at leanVM's kit, the stock
+  the opened leaves (`Completion`), which the final inequality follows; at the Keccak-256 kit, the stock
   completion gives `xrun` (`xrun_eq_xrunC`).
 * `answer_of_openWithHashC`: when the answers are injective off the programmed inputs (no
   collision), the leaves an accepted opening rebuilds, completed to the commitment's width
@@ -81,7 +81,7 @@ variable (kit : HashKit dw) (cmp : Completion) (H : Bytes → Option (Digest dw)
 its extracted history: every commitment holds the word extracted for its root, read from the proof
 and absorbed as the kit says, every opening the rows it returned, its leaves completed by `cmp` at
 the history of the opening (`openWithHashC`). `none` on rejection or on a missing answer. At
-leanVM's kit the stock completion gives `xrun` (`xrun_eq_xrunC`). -/
+the Keccak-256 kit the stock completion gives `xrun` (`xrun_eq_xrunC`). -/
 noncomputable def xrunC {α : Type} : VerifierProgram α → RunState dw → List Ev →
     Option (α × RunState dw × List Ev)
   | .ret a, s, h => some (a, s, h)

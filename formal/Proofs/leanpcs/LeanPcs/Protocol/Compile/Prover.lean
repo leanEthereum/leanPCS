@@ -19,7 +19,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # The honest prover and the completeness of the compilation
 
-The prover is transcribed from leanVM:
+The prover is transcribed from the Rust prover:
 
 * the Fiat-Shamir sponge is the one `run` checks (`crates/prover/fiat_shamir_prover/src/lib.rs`, `observe`,
   `sample`): a scalar sent is absorbed with tag `1`, a challenge squeezed by a permutation;

@@ -7,8 +7,8 @@ public import Spec.Verifier.Parameters
 /-!
 # The verifier's layout
 
-The bus's constants, the instruction tables (their columns, bus flushes and constraints,
-`doc/leanvm`, `sec:tables`), and the layout the verifier derives from the bytecode and the
+The bus's constants, the instruction tables (their columns, bus flushes and constraints),
+and the layout the verifier derives from the bytecode and the
 announced sizes (`buildLayout`): each side's bus blocks and every column's place in the stack.
 -/
 
@@ -66,7 +66,7 @@ def keccakBits : Nat := 1600
 def keccakLocalBits : Nat := 11
 
 /-- The domain separator of the state tuples on the bus; `sepMem` and `sepBytecode` are the
-memory's and the bytecode's (`doc/leanvm`, `sec:m3`). -/
+memory's and the bytecode's. -/
 def sepState : E := 1
 def sepMem : E := gen
 def sepBytecode : E := gen ^ 2
@@ -470,7 +470,7 @@ def flushesJump : Flushes :=
   f.memoryCols (Form.prod fp (c "o_f")) (c "cnt_f") [c "v_fp"]
 
 /-- The `JUMP` table's constraints, `b + v_cond·w` and `v_cond·(b + 1)`: together they force
-`b = [v_cond ≠ 0]` (`doc/leanvm`, `sec:tab-jump`). -/
+`b = [v_cond ≠ 0]`. -/
 def jumpConstraints (columns : List E) : List E :=
   let c := columnIndexByName jumpColumns
   let condition := columns.getD (c "v_cond") 0
@@ -757,7 +757,7 @@ def columnKappas (logMemory logBytecode : Nat) (tableLogHeights : List Nat) : Li
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
 /-- The level-0 lanes a commitment to the first `placed` words of a `2^stackLog`-word stack
-encodes (`doc/leanvm`, `sec:pcs-opt`): lane `l` holds the `2^(stackLog − ℓ_0)` words from
+encodes: lane `l` holds the `2^(stackLog − ℓ_0)` words from
 `l·2^(stackLog − ℓ_0)` on, and the lanes past the placed words are zero. -/
 def committedLanes (placed stackLog : Nat) : Nat :=
   (placed + 2 ^ (stackLog - Spec.Whir.initialFold) - 1) / 2 ^ (stackLog - Spec.Whir.initialFold)

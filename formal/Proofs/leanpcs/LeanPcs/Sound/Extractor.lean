@@ -9,7 +9,7 @@ public import LeanPcs.Protocol.Compile.Rom.Extract
 # leanPCS's commit-time extractor
 
 The straight-line extractor of `LeanPcs.Extraction` (`Security/LeanPcs.lean`) and the
-events outside which it is correct given the static condition (`Static`, `Pcs/Sound/Cert.lean`).
+events outside which it is correct given the static condition (`Static`, `LeanPcs.Sound.Cert`).
 
 ## The extractor
 
@@ -28,7 +28,7 @@ inputs (a message, then the suffix byte of its padding):
 5. the words of the one survivor, if there is exactly one (`extractAt`).
 
 `extractAt` is the part that reads the word and the partial point alone, `extractOn` the extractor
-on hash answers, and leanPCS's extractor (`pcsExtractor`, `Pcs/Sound/PcsExtractor.lean`) is
+on hash answers, and leanPCS's extractor (`pcsExtractor`, `LeanPcs.Sound.PcsExtractor`) is
 `extractOn` at `wordUnder`, on the hash evaluations of the commit log. `extractAt_of_static` is
 its correctness along a sequence of partial points (`unique_fit_of_chain`).
 
@@ -46,7 +46,7 @@ digests of five words), `k` the length of its prefix at the commitment:
   coordinates known, which it did not before.
 
 Outside these events and the engine's failure the extractor is correct given the static condition
-(`Pcs/Sound/ExtractStatic.lean`); their probabilities are `Pcs/Sound/OodBind.lean`'s.
+(`LeanPcs.Sound.ExtractStatic`); their probabilities are `LeanPcs.Sound.OodBind`'s.
 -/
 
 @[expose] public section

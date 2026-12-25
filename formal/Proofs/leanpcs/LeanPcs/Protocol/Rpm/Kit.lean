@@ -3,7 +3,7 @@
 
   A sponge hash over Keccak-f[1600] as the transfer reads it: the padding, the split of the state
   into digest part, rest of the rate and capacity, and the digest on lanes. The random oracles and
-  the random permutation of `common`, on the split states, against those on lane states.
+  the random permutation of `LeanPcs.Common`, on the split states, against those on lane states.
 -/
 
 module
@@ -18,11 +18,11 @@ import VCVio.EvalDist.Monad.Basic
 /-!
 # The transfer's reading of a sponge hash
 
-`common`'s two-oracle transfer (`Common.transfer2`) is stated on states split into a digest part
+`LeanPcs.Common`'s two-oracle transfer (`Common.transfer2`) is stated on states split into a digest part
 `Dg`, the rest of the rate `E` and the capacity, for a padding into blocks `Dg × E`. A verifier
 hashes to digests `D` on lanes and permutes lane states (`CallsOf D`). A `SpongeKit D Dg E` holds
 what relates the two: the padding, the bijections of the states and of the digests, the initial
-state and the non-final blocks. leanVM's Keccak-256 is one (`keccakKit`, `RomRelabel.lean`), and
+state and the non-final blocks. Keccak-256 is one (`keccakKit`, `RomRelabel.lean`), and
 leanPCS's SHAKE256-320 with Keccak-256 another (`LeanPcs.pcsKit`).
 
 For a kit `K`:
@@ -64,16 +64,16 @@ structure SpongeKit.Laws {D Dg E : Type} [XorOp Dg] [XorOp E] (K : SpongeKit D D
   keep : ∀ x y : KeccakState, (∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]) →
     (K.state x).2 = (K.state y).2 ∧ K.NF (Common.blockTo (K.state y) (K.state x))
 
-/-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on split states. -/
+/-- The adversary's oracles in `LeanPcs.Common` (coins, the hash, `π` and `π⁻¹`), on split states. -/
 abbrev RSpecOf (Dg E : Type) := Common.dSpec Bytes Dg (Common.SpState Dg E Common.KCap)
 
-/-- The two random oracles of `common`, on split states: the hash and the permutation calls. -/
+/-- The two random oracles of `LeanPcs.Common`, on split states: the hash and the permutation calls. -/
 abbrev HFSOf (Dg E : Type) := Common.hfSpec Bytes Dg (Common.SpState Dg E Common.KCap)
 
-/-- The two random oracles of `common`, on split states, with coins. -/
+/-- The two random oracles of `LeanPcs.Common`, on split states, with coins. -/
 abbrev HFSpecOf (Dg E : Type) := unifSpec + HFSOf Dg E
 
-/-- The game's oracles in `common`'s two-oracle model, on split states. -/
+/-- The game's oracles in `LeanPcs.Common`'s two-oracle model, on split states. -/
 abbrev D2SpecOf (Dg E : Type) := Common.dSpec2 Bytes Dg (Common.SpState Dg E Common.KCap)
 
 /-- A verifier's calls, with coins. -/
@@ -268,7 +268,7 @@ theorem step_toRHF (t : (CallsOf D).Domain) (c : (HFSOf Dg E).QueryCache) :
       exact EvalDistEq.rfl
 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
-/-- **The verifier's queries read on split states**: against `common`'s two random oracles, the
+/-- **The verifier's queries read on split states**: against `LeanPcs.Common`'s two random oracles, the
 outputs are those against the two random oracles of the calls, the caches related by `cmap`. -/
 theorem run'_toRHF {β : Type} (V : OracleComp (CallsOf D) β) (c : (HFSOf Dg E).QueryCache) :
     (simulateQ (HFSOf Dg E).romImpl (simulateQ K.toRHF V)).run' c =ᵈ
@@ -317,7 +317,7 @@ theorem step_ofRHF (t : (HFSpecOf Dg E).Domain) (c : (HFSOf Dg E).QueryCache) :
 
 omit [XorOp Dg] [XorOp E] [Fintype Dg] [Fintype E] in
 /-- **A computation on the split-state oracles, read on lanes**: against the random oracles of
-the calls (with coins), it is the computation against `common`'s two random oracles, the final
+the calls (with coins), it is the computation against `LeanPcs.Common`'s two random oracles, the final
 cache read through `cmap`. -/
 theorem run_ofRHF {α : Type} (X : OracleComp (HFSpecOf Dg E) α) (c : (HFSOf Dg E).QueryCache) :
     (simulateQ (CallsOf D).romImpl (simulateQ K.ofRHF X)).run (K.cmap c) =ᵈ
@@ -328,7 +328,7 @@ theorem run_ofRHF {α : Type} (X : OracleComp (HFSpecOf Dg E) α) (c : (HFSOf Dg
 
 /-! ## The real world of the game -/
 
-/-- The real world of `common`'s two-oracle model: `H` the sponge over the lazily sampled
+/-- The real world of `LeanPcs.Common`'s two-oracle model: `H` the sponge over the lazily sampled
 permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
 noncomputable abbrev RR : QueryImpl (D2SpecOf Dg E)
     (StateT (Common.PermutationEdges (Common.SpState Dg E Common.KCap)) ProbComp) :=

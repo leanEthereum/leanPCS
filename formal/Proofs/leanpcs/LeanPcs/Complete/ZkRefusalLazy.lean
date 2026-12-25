@@ -7,7 +7,7 @@ public import LeanPcs.Complete.ZkRefusalEmbed
 
 The out-of-domain point of a commitment and the fold challenges of an opening are fresh for the
 adversary only where the tree of level `0` hides its leaves: in the Merkle-lazy world of the
-zero-knowledge proof (`LeanPcs.Zk.lazyWorld false LeanPcs.Zk.realPick`, `Pcs/Zk/Hybrids.lean`).
+zero-knowledge proof (`LeanPcs.Zk.lazyWorld false LeanPcs.Zk.realPick`, `LeanPcs.Zk.Hybrids`).
 This file takes two facts of that proof as hypotheses, the Merkle-lazy world being read only
 through the probability `lazyTrue` that it says `true` for a distinguisher:
 
@@ -19,7 +19,7 @@ through the probability `lazyTrue` that it says `true` for a distinguisher:
 `zkRefusalAtMost_of_zk`: they give `ZkRefusalAtMost` at `leaveError Q + refuseError Q`, the
 refusal experiment read in the real world of the zero-knowledge game (`pr_zkRefusal_le`).
 `zkRefusal_le_of_zk`: the statement's bound, if the two errors fit it below `2^189` calls, which
-`LeanPcs.Zk.refusal_fit` (`Pcs/Zk/RefusalFit.lean`) shows of the errors the zero-knowledge proof
+`LeanPcs.Zk.refusal_fit` (`LeanPcs.Zk.RefusalFit`) shows of the errors the zero-knowledge proof
 gives.
 -/
 
@@ -37,9 +37,9 @@ world says `true`.
 
 Owned by the zero-knowledge proof: `lazyTrue distinguisher` is
 `Pr{let b ← LeanPcs.Zk.lazyWorld false LeanPcs.Zk.realPick distinguisher}[b = true]`, and the
-fact is `LeanPcs.Zk.lazyLeReal_tight` (`Pcs/Zk/RefusalTight.lean`), at `leaveErrorTight`: the
-second halves of the Merkle-lazy step and of `LeanPcs.Zk.real_close_rom` (`Pcs/Zk/Stop/Real.lean`,
-statement `RealCloseRom` in `Pcs/Zk/Transfer.lean`), chained. -/
+fact is `LeanPcs.Zk.lazyLeReal_tight` (`LeanPcs.Zk.RefusalTight`), at `leaveErrorTight`: the
+second halves of the Merkle-lazy step and of `LeanPcs.Zk.real_close_rom` (`LeanPcs.Zk.Stop.Real`,
+statement `RealCloseRom` in `LeanPcs.Zk.Transfer`), chained. -/
 def LazyLeReal (lazyTrue : ZeroKnowledgeDistinguisher → ℝ≥0∞) (leaveError : ℕ → ℚ) : Prop :=
   ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : ℕ), distinguisher.CallsAtMost Q →
     lazyTrue distinguisher ≤
@@ -53,12 +53,12 @@ probability at least `1 - refuseError Q`.
 
 Owned by the zero-knowledge proof. The choice of this distinguisher is always admitted
 (`zkValid_refusalChoice`), so its Merkle-lazy world says `false` in two cases. Every attempt of
-the commitment is refused: `LeanPcs.Zk.headRefused_le` (`Pcs/Zk/Step/RefuseBound.lean`) at the
+the commitment is refused: `LeanPcs.Zk.headRefused_le` (`LeanPcs.Zk.Step.RefuseBound`) at the
 honest table (`LeanPcs.Zk.realPick`), within `LeanPcs.Zk.attemptError Q`. Or the Merkle-lazy
 opening (`LeanPcs.Zk.lazyProve`) of the honest table gives none on a point that hides the data:
 a fold challenge of level `0` lies in `K`, a proof-of-work search finds no nonce, or the
 verifier's run rejects the proof. The fact is `LeanPcs.Zk.lazyRefusalRare`
-(`Pcs/Zk/RefusalRare.lean`). -/
+(`LeanPcs.Zk.RefusalRare`). -/
 def LazyRefusalRare (lazyTrue : ZeroKnowledgeDistinguisher → ℝ≥0∞) (refuseError : ℕ → ℚ) : Prop :=
   ∀ (adversary : ZkCompletenessAdversary) (Q : ℕ), adversary.CallsAtMost Q →
     1 ≤ lazyTrue (refusalDistinguisher adversary) + ENNReal.ofReal (refuseError Q)

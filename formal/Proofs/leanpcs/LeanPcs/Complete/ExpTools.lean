@@ -12,7 +12,7 @@ import LeanPcs.Common.QueryCost
 
 What the cut of a completeness experiment uses, for any scheme:
 
-* the permutation calls of a hash over `π`, and of a computation over leanVM's two calls run
+* the permutation calls of a hash over `π`, and of a computation over the two calls (`KeccakCalls`) run
   over `π` (`qc_simulate`);
 * the cost of a bind in the statement's free monad (`free_bind`, `free_within_bind`,
   `liftCoins_bind`);

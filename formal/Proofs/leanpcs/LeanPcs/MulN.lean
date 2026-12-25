@@ -1,5 +1,5 @@
 /-
-  Spec.Field.MulN
+  LeanPcs.MulN
 
   The product of `K` on its words in `ℕ`, for the kernel.
 -/

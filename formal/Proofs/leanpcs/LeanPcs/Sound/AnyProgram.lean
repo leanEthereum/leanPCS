@@ -9,8 +9,7 @@ public import LeanPcs.Protocol.EndToEnd.Sound.Transport
 The random-oracle engine takes one verifier program and one doom certificate for all statements,
 and the adversary of leanPCS's extraction chooses `n` with its opening. The program
 (`pcsProgramI`) and its certificate (`pcsCert`) are per shape. At a rate exponent `R` they are
-glued over `n`, as leanVM's are over the bytecode
-(`LeanPcs.Protocol.EndToEnd.Sound.anyProgram`):
+glued over `n`:
 
 * `pcsAnyProgram R`: read a scalar, then run the program of the shape it names (`shapeOf`). The
   read is never absorbed: it only indexes the shape in the program.

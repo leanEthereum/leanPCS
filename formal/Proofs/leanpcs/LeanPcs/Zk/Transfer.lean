@@ -256,16 +256,16 @@ theorem hKey_injective : Function.Injective hKey := fun _ _ h ↦ List.append_ca
 
 @[simp] theorem hKey_inj {a b : Bytes} : hKey a = hKey b ↔ a = b := hKey_injective.eq_iff
 
-/-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
+/-- The adversary's oracles in `LeanPcs.Common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
 abbrev RSpec := Common.dSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- The two random oracles of `common`, on bytes, with coins. -/
+/-- The two random oracles of `LeanPcs.Common`, on bytes, with coins. -/
 abbrev HFSpec := unifSpec + Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- The two random oracles of `common`, on bytes: the hash and the permutation calls. -/
+/-- The two random oracles of `LeanPcs.Common`, on bytes: the hash and the permutation calls. -/
 abbrev HFS := Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
 
-/-- `ZSpec`'s queries on `common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
+/-- `ZSpec`'s queries on `LeanPcs.Common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
 with SHAKE's suffix byte (`hKey`), and a digest and a state are read on lanes. -/
 def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
   | .inl n => liftM (RSpec.query (.inl n))
@@ -279,7 +279,7 @@ def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
 def zkAdversary (distinguisher : ZeroKnowledgeDistinguisher) : OracleComp RSpec Bool :=
   simulateQ toRSpec (zkGame distinguisher)
 
-/-- The game's oracles in `common`'s two-oracle model, on bytes. -/
+/-- The game's oracles in `LeanPcs.Common`'s two-oracle model, on bytes. -/
 abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes320 Common.KState320
 
 /-- **The transfer game** of the real world: nothing before, the whole game as the adversary,
@@ -516,7 +516,7 @@ theorem toOracleComp_realWorld (distinguisher : ZeroKnowledgeDistinguisher) :
   rw [hL, hH, hF, hS]
   simp only [Rpm.toOracleComp_queryPermutation]
 
-/-- The real world of `common`'s two-oracle model: `H` the sponge over the lazily sampled
+/-- The real world of `LeanPcs.Common`'s two-oracle model: `H` the sponge over the lazily sampled
 permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
 noncomputable abbrev RR :
     QueryImpl D2Spec (StateT (Common.PermutationEdges Common.KState320) ProbComp) :=

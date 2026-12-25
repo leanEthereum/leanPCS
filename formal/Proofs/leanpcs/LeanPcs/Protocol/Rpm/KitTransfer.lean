@@ -85,7 +85,7 @@ theorem admissible_state (hK : K.Laws) {hist : List KeccakState} {x : KeccakStat
 
 /-- **The discipline on lanes is the discipline on split states**: a computation over the calls
 whose permutation calls follow the duplex discipline on lanes, read on split states, follows
-`common`'s duplex discipline. -/
+`LeanPcs.Common`'s duplex discipline. -/
 theorem duplex_toRHF (hK : K.Laws) (V : OracleComp (CallsOf D) β) (hist : List KeccakState)
     (hV : DuplexVm V hist) :
     Common.Duplex K.iv K.NF (simulateQ K.toRHF V) (hist.map K.state) := by
@@ -341,7 +341,7 @@ variable [DecidablePred K.NF]
 
 /-- **The transfer's game in the random-oracle model**: every event of `K.detRun A V` has at most
 the probability of the same event in the transfer's random-oracle game (the adversary with the
-indifferentiability simulator against `common`'s two random oracles, then the computation), plus
+indifferentiability simulator against `LeanPcs.Common`'s two random oracles, then the computation), plus
 `rpmError (Q + QV)`. -/
 theorem detRun_le_romGame (hK : K.Laws)
     (A : OracleComp (Common.permutationOracleSpec KeccakState) α)

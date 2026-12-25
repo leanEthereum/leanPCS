@@ -29,7 +29,7 @@ namespace LeanPcs.Protocol.Whir.Sound
 /-!
 ## Escapes at the level interface
 
-Annex B (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), proof of Theorem `thm:rbr`, "The
+Annex B of leanVM's specification, proof of Theorem `thm:rbr`, "The
 level interface", "OOD points", "Query message", "Batching challenge", for the deployed order of
 messages (`verify_whir`, `crates/verifier/src/whir.rs`): the next oracle `Q'`, the out-of-domain
 point `z` and answer `y`, a grind, the queries and `λ`, the openings. The level's claims are glued with powers of `λ`:

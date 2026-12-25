@@ -34,7 +34,7 @@ open OracleComp OracleSpec
 /-! ## The discipline -/
 
 /-- **The calls of a computation that hashes to digests `D` and permutes**: the hash, a function
-from byte strings to `D` (queries `.inl x`), and Keccak-f[1600] (queries `.inr s`). leanVM's
+from byte strings to `D` (queries `.inl x`), and Keccak-f[1600] (queries `.inr s`).
 `KeccakCalls` is at `Digest256`. -/
 abbrev CallsOf (D : Type) : OracleSpec (Bytes ⊕ KeccakState) :=
   (Bytes →ₒ D) + (KeccakState →ₒ KeccakState)
@@ -45,7 +45,7 @@ def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
   (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
 
 /-- The duplex discipline of an oracle computation (as `Common.Duplex`,
-`Proofs/common/Common/Keccak.lean`): along every run, every permutation query is admissible after
+`LeanPcs/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {D α : Type} : OracleComp (CallsOf D) α → List KeccakState → Prop
   | .pure _, _ => True

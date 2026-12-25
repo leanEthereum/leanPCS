@@ -14,7 +14,7 @@ public import LeanPcs.Protocol.RingFields
 /-!
 # Ring switching's map, target and weight
 
-Annex A of the specification (`doc/leanvm/body/a-ring-switching.tex`, §A.2 to §A.6) and
+Annex A of leanVM's specification (§A.2 to §A.6) and
 `crates/verifier/src/ring_switch.rs`. The verifier draws `f_0, …, f_7` then
 `g_0, …, g_7` in `E` and uses
 

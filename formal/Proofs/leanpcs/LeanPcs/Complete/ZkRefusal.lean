@@ -11,7 +11,7 @@ out-of-domain coordinate in `K`, or the opening it makes has a fold challenge of
 on an admitted layout and a point that hides the data with probability at most
 `2^-120 + (Q + 2^51) / 2^189`.
 
-It is proved in the zero-knowledge proof (`LeanPcs.Zk.zkRefusal_le_zk`, `Pcs/Zk/RefusalFit.lean`):
+It is proved in the zero-knowledge proof (`LeanPcs.Zk.zkRefusal_le_zk`, `LeanPcs.Zk.RefusalFit`):
 `zkRefusal_le_of_zk` (`ZkRefusalLazy.lean`) derives it from two facts on the Merkle-lazy world of
 that proof, where the hashed inputs are fresh for the adversary, with errors that fit the bound.
 -/

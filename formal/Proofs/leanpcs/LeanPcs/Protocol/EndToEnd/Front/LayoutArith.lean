@@ -17,8 +17,8 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The verifier's arithmetic as multilinear algebra
 
-The verifier program (`LeanPcs.Protocol.Verifier`, `crates/verifier/src/multilinear.rs` at leanVM
-`40f877dc`) computes with lists of `E`; the oracle
+The verifier program (`LeanPcs.Protocol.Verifier`, `crates/verifier/src/multilinear.rs`)
+computes with lists of `E`; the oracle
 protocol computes with CompPoly's tables `CMlPolynomialEval` and their extension `evalMle`. This
 module proves the two agree where the verifier calls them:
 

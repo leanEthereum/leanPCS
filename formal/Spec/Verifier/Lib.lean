@@ -6,7 +6,7 @@ public import Spec.Verifier.Keccak
 public import Spec.Verifier.RingSwitch
 
 /-!
-# The leanVM verifier
+# The verifier
 
 `verifyExecution` is the verifier in the verifier language, one `VerifierProgram` function per
 numbered step. The seed and the check that the proof is consumed are the compiled verifier's
@@ -204,8 +204,7 @@ end LeanPcs.Protocol.Verifier
 
 The verifier's first step reads the announced sizes and nothing else (`readAnnouncedSizes`): its
 reads only absorb, so no hash or permutation is consulted for a value, and running it with every
-permutation answered by `default` gives the layout the proof announces. The extractor's budget
-(`Security/CostMachine.lean`) grows with the stack size it announces. -/
+permutation answered by `default` gives the layout the proof announces. -/
 
 namespace LeanPcs.Protocol.Compile
 

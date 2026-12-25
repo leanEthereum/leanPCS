@@ -1,5 +1,5 @@
 /-
-  Spec.Field.Generator
+  LeanPcs.Generator
 
   The order of the generator `g = x` of `K^×` (`Spec.Field`): a kernel-checked
   certificate, and what exponent addressing needs of it.
@@ -20,10 +20,9 @@ import Mathlib.FieldTheory.Finite.Basic
 
 `g = x`, the word
 `0x2`, is transcribed from `crates/primitives/src/field/gf2_64.rs` (`F64::G = F64(2)`, "with
-`ord(x) = 2^64 - 1`") at leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, cross-checked
+`ord(x) = 2^64 - 1`"), cross-checked
 against `crates/verifier/src/field.rs` (`GEN: E = E::new(2, 0)`).
-Specification §2
-(`02-vm-specification.tex`) fixes a generator of `K^×` of order `2^64 - 1` without naming it.
+leanVM's specification (§2) fixes a generator of `K^×` of order `2^64 - 1` without naming it.
 The value appears exactly once, in `g` (`Spec.Field`), and is symbolic everywhere else.
 
 The order is certified, not asserted. `|K^×| = 2^64 - 1 = 3·5·17·257·641·65537·6700417`;
@@ -33,8 +32,7 @@ checked there by `decide +kernel` on the words' products in `ℕ`, not being `1`
 `orderOf_eq_of_pow_and_pow_div_prime` turns these into
 `orderOf g = 2^64 - 1`, hence `gpow_injOn`: addresses `g^i` and `g^j` with `i, j < 2^64 - 1`
 collide only when `i = j`. An element of smaller order passes six of
-the seven checks; `tests/LeanVMTests/Parameters/Isa.lean` exhibits `g^3` failing the
-seventh.
+the seven checks; `g^3` fails the seventh.
 
 Memory addresses and operands of later layers are `K` elements `gpow i = g ^ i`; `0` is never an
 address (`gpow_ne_zero`), and the fall-through successor of `pc` is `g * pc` (`gpow_succ`).

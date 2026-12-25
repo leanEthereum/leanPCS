@@ -10,7 +10,7 @@ section
 
 /-! # Indifferentiability: the two worlds and the simulator
 
-The setting is the abstract sponge of `Common.Sponge` over states `(Dg × E) × C` (rate `Dg × E`,
+The setting is the abstract sponge of `LeanPcs.Common.Sponge` over states `(Dg × E) × C` (rate `Dg × E`,
 digest `Dg`, capacity `C`), a padding `P` of messages `Msg` into rate blocks, and an initial state
 `iv`.
 

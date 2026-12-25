@@ -17,9 +17,9 @@ import LeanPcs.WhirProver.WeightTable
 `0`, for the claim and the out-of-domain claim that hold of the words: every round polynomial,
 every out-of-domain value, every opening and the terminal check pass, whatever the challenges.
 
-The levels are leanVM's with a proof of work before each fold challenge, so the proof is
-leanVM's (`LeanPcs.Protocol.Whir.Complete`): the fold rounds with their grinds
-(`follows_groundFoldRounds`), the levels from leanVM's invariant `LevelInv` (`follows_levelsA`),
+The levels are WHIR's with a proof of work before each fold challenge, so the proof is
+WHIR's (`LeanPcs.Protocol.Whir.Complete`): the fold rounds with their grinds
+(`follows_groundFoldRounds`), the levels from the invariant `LevelInv` (`follows_levelsA`),
 and the invariant at level `0` from the two batched claims (`follows_verifyWhir`).
 -/
 
@@ -96,7 +96,7 @@ theorem ladderOK_cons {mu : ℕ} {l : Level} {r : List Level} (h : ladderOK mu (
     simp only [ladderOK, Bool.and_eq_true, decide_eq_true_eq] at h
     exact h.1
 
-/-- **The honest levels follow the verifier's**, from leanVM's invariant of a level. -/
+/-- **The honest levels follow the verifier's**, from the invariant of a level. -/
 theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
     ∀ (levels : List Level) (index mu : ℕ) (w p : Array E) (sv : WhirState) (cs : Commits)
       (word : Word) (width : ℕ), ladderOK mu levels = true → cs.length = index + 1 →
@@ -267,7 +267,7 @@ theorem exists_ladder {shape : Shape} (h : shape.Valid) :
 
 /-! ## The opening -/
 
-/-- The words as a column of leanVM's stack. -/
+/-- The words as a column of the verifier's stack. -/
 def columnOf {n : ℕ} (words : Vector K (2 ^ n)) : Column n := ⟨words⟩
 
 /-- A claim at a point on the words holds of their column. -/

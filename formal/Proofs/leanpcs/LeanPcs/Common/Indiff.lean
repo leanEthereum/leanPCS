@@ -7,7 +7,7 @@ public import LeanPcs.Common.TwoHash.Indiff.Main
 /-!
 # Indifferentiability of the sponge with one output
 
-The games of `Common.TwoHash.Indiff.Games` for a sponge whose hash query outputs one digest, the
+The games of `LeanPcs.Common.TwoHash.Indiff.Games` for a sponge whose hash query outputs one digest, the
 digest part of the state after the last block (`spongeWith`): a distinguisher `D` asks coins, the
 hash `H m` and the permutation `π x`, `π⁻¹ y` (`dSpec`). In the real world (`realGame`) `π` is the
 lazily sampled random permutation and `H` the sponge over it; in the ideal world (`idealGame`) `H`

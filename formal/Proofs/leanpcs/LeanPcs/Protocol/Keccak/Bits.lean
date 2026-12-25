@@ -16,9 +16,8 @@ import Mathlib.Tactic.SplitIfs
 /-!
 # Keccak-f on bits
 
-The GKR reduction of `verifyKeccak` (`crates/verifier/src/keccak.rs` at leanVM `40f877dc`,
-`doc/leanvm/body/c-keccak-gkr.tex`,
-§`keccak:perm`) speaks of a state as `1600` bits, position `j = z + 64ℓ` being bit `z` (the
+The GKR reduction of `verifyKeccak` (`crates/verifier/src/keccak.rs`; Annex C of leanVM's
+specification, §`keccak:perm`) speaks of a state as `1600` bits, position `j = z + 64ℓ` being bit `z` (the
 *slice*) of lane `ℓ`. A round maps a state `a` to
 
   `b = L(a)`,  `a'[j] = b[j] + (1 + b[along j 1]) · b[along j 2] + [j < 64] · RC[j]`,
@@ -270,7 +269,7 @@ theorem sbit_iota (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
 end Stage
 
 /-- **A round on bits.** Bit `j` of `Keccak.round a rc` is `ι ∘ χ ∘ L` of the bits of `a`
-(`doc/leanvm`, eq. `keccak:eq:round`). -/
+(Annex C, eq. `keccak:eq:round`). -/
 theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
     sbit (Keccak.round a rc) j = roundB rc (sbit a) j := by
   rw [Stage.round_eq, Stage.sbit_iota _ _ hj, Stage.sbit_chi _ hj]

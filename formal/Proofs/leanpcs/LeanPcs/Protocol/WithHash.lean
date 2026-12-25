@@ -1,10 +1,8 @@
 /-
   LeanPcs.Protocol.WithHash
 
-  The verifier, the honest prover and the random-permutation experiments with Keccak-256 a call of
-  its own, beside the permutation: the form the proofs reason in. The statement's are over the
-  permutation alone (`Spec/Verifier/`, `Spec/LeanVm.lean`), Keccak-256 the
-  sponge over it; `LeanPcs.Protocol.WithHashBridge` proves them these with the sponge for the hash.
+  The Merkle tree and the nonce search with a hash of their own beside the permutation, the oracle
+  calls of the random-oracle steps, and the random-permutation model's oracles over them.
 -/
 
 module
@@ -16,18 +14,16 @@ public import Security.Probability
 public import LeanPcs.Protocol.ExperimentVcv
 
 /-!
-# The verifier, the prover and the experiments with a hash of their own
+# A hash of their own
 
-Each definition here is the statement's with a hash `H : Bytes → m Digest256` beside the permutation
-`F`, where the statement hashes with `keccak256With F`: the compiled verifier (`runWithHash`,
-`runProofWithHash`, `verifyWithHash`, `verifyDeferredWithHash`, in
-`LeanPcs.Protocol.RunWithHash`), the honest prover
-(`proveWithHash`), and the experiments in which Keccak-256 and Keccak-f[1600] are two oracle calls
-(`KeccakCalls`) that the model answers (`keccakCallsOverRandomPermutation`: Keccak-256 the sponge
-over the lazily sampled permutation, Keccak-f[1600] the permutation), with the adversary's
-transcript of permutation queries (`PermutationTranscript`). The random-oracle steps of the proofs
-replace the answers to the two calls; the statement's experiments are these, the sponge expanded
-(`LeanPcs.Protocol.WithHashBridge`).
+The statement hashes with `keccak256With F`, the sponge over the permutation `F`. Here the Merkle
+tree (`buildTreeWithHash`) and the nonce search (`findNonceBelow`) take a hash
+`H : Bytes → m Digest256` beside `F`, the form the proofs reason in; Keccak-256 and Keccak-f[1600]
+are two oracle calls (`KeccakCalls`; `HashCalls` at any digest width) that the model answers
+(`keccakCallsOverRandomPermutation`: Keccak-256 the sponge over the lazily sampled permutation,
+Keccak-f[1600] the permutation), with the adversary's transcript of permutation queries
+(`PermutationTranscript`). The random-oracle steps of the proofs replace the answers to the two
+calls.
 -/
 
 @[expose] public section

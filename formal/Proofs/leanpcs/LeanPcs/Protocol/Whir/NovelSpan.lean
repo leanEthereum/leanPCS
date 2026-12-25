@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.Whir.NovelSpan
 
-  The message polynomials of leanVM's encoder span exactly the polynomials of degree `< 2^κ`, and
+  The message polynomials of the encoder span exactly the polynomials of degree `< 2^κ`, and
   the message polynomial is injective.
 -/
 

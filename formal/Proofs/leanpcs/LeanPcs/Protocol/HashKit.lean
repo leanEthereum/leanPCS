@@ -15,7 +15,7 @@ public import Spec.Verifier.Lib
 
 The random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Rom`) is about a
 verifier whose Merkle trees and seed are hashed by one hash with digests of `w` 64-bit words
-(`Digest w`). leanVM's is Keccak-256 (`w = 4`, `HashKit.keccak`), leanPCS's SHAKE256-320 (`w = 5`).
+(`Digest w`). The verifier's is Keccak-256 (`w = 4`, `HashKit.keccak`), leanPCS's SHAKE256-320 (`w = 5`).
 
 * **The tree** (`Merkle`): the statement's tree (`pairUp`, `climbLevels`, `openWith`) at any width,
   with a hash `H : Bytes → m (Digest w)` called on the message: a node's is its two children's

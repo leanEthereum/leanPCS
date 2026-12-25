@@ -3,7 +3,7 @@
 
   What an opening read off the proof's bytes (`openWithHash`) gives: each query's rebuilt opening
   passes the check of one opening (`openOneWithHash`) against the root. The tree's facts are proved
-  at any digest width (`Merkle`), and leanVM's hash kit is defined here.
+  at any digest width (`Merkle`), and the Keccak-256 hash kit is defined here.
 -/
 
 module
@@ -25,7 +25,7 @@ siblings it reads (`pairUp`), hashes each pair once and compares the top with th
 of a level and of the climb are proved once, of the tree of digests of any width (`Merkle.pairUp`,
 `Merkle.climbLevels`, in the namespace `Merkle`); the statement's tree of four-word digests is that
 tree (`pairUp_eq`, `climbLevelsWithHash_eq`, `openOneWithHash_eq`), and its facts follow, under
-their own names. leanVM's hash kit (`HashKit.keccak`) is defined beside the bytes it reads. The
+their own names. The Keccak-256 hash kit (`HashKit.keccak`) is defined beside the bytes it reads. The
 proofs read an opening through what it returns:
 
 * the bytes: the front reads (`takeBytes_eq_some`, `takeScalar_eq_some`, `takeWords_eq_some`)
@@ -144,7 +144,7 @@ theorem Merkle.takeDigestBack_eq_some {w : ℕ} {bytes rest : Bytes} {d : Digest
     obtain ⟨-, rfl⟩ := h
     exact ⟨pre, takeBytesBack_eq_some hb⟩
 
-/-! ## Bytes read back, and leanVM's hash kit -/
+/-! ## Bytes read back, and the Keccak-256 hash kit -/
 
 theorem takeBytes_append {pre : Bytes} (rest : Bytes) :
     takeBytes pre.length (pre ++ rest) = some (pre, rest) := by
@@ -186,7 +186,7 @@ theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
   dsimp only
   rw [lanes_digestBytes]
 
-/-- **leanVM's hash kit**: Keccak-256, whose messages carry no suffix in the oracle; a root is its
+/-- **The Keccak-256 hash kit**: whose messages carry no suffix in the oracle; a root is its
 32 bytes in the proof and its two halves in the sponge. -/
 def HashKit.keccak : HashKit 4 where
   tag := []

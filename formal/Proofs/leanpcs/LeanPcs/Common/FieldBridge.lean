@@ -9,8 +9,8 @@ public import LeanPcs.Common.FieldModulus
 
 `K` is CompPoly's `BF64` and `E` its extension `BF64.Ext3` by `y^3 + y + 1`, as fields:
 `K.ringEquivBF` and `E.ringEquivExt` carry every operation of the statement to CompPoly's
-(`K.toBF_mul`, `E.toExt_mul`). The fields' laws are `Common.FieldLaws`', `E.toExt`'s sums and
-products `Common.FieldModulus`'; a module imports this one only where its proof reads CompPoly.
+(`K.toBF_mul`, `E.toExt_mul`). The fields' laws are `LeanPcs.Common.FieldLaws`', `E.toExt`'s sums and
+products `LeanPcs.Common.FieldModulus`'; a module imports this one only where its proof reads CompPoly.
 -/
 
 @[expose] public section

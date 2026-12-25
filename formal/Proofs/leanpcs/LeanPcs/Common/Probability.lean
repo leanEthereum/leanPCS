@@ -25,9 +25,9 @@ event in `Rat` (`Rpm.Pr`). This module carries them to VCVio's, once for every c
   (`forall_toOracleComp`);
 * a query cost bound is VCVio's (`queryCostAtMost_iff`);
 * a bound of `Rat` is one of `ℝ≥0∞` (`ofReal_bound`);
-* Keccak-256 over `π` commutes with any monad morphism (`KeccakHash.keccak256With_natural`, `Common.MonadMorphism`), so
-  Keccak-256 over the model's `π` read in VCVio is Keccak-256 over VCVio's
-  (`toOracleComp_keccak256With`).
+* Keccak-256 over `π` commutes with any monad morphism (`KeccakHash.keccak256With_natural`,
+  `LeanPcs.Common.MonadMorphism`), so Keccak-256 over the model's `π` read in VCVio is Keccak-256
+  over VCVio's (`toOracleComp_keccak256With`).
 -/
 
 @[expose] public section

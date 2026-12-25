@@ -1,5 +1,5 @@
 /-
-  Spec.Field.Field
+  LeanPcs.Field
 
   Lemmas about the fields `K = GF(2^64)` and `E = GF(2^192)` of `Spec.Field`: the limb
   view of `E` and its arithmetic.
@@ -17,10 +17,10 @@ import Mathlib.FieldTheory.Finite.Basic
 /-!
 # The fields `K` and `E`
 
-The moduli and the limb order are transcribed from specification §2,
-`doc/leanvm/body/02-vm-specification.tex`; `Common.FieldLaws` makes them fields, `K`'s laws
+The moduli and the limb order are transcribed from §2 of leanVM's specification;
+`LeanPcs.Common.FieldLaws` makes them fields, `K`'s laws
 read through its isomorphism with CompPoly's `BF64` and `E`'s on its limbs, and
-`Common.FieldBridge` proves `E` isomorphic to CompPoly's extension of `BF64` at `BF64.ext3Params`:
+`LeanPcs.Common.FieldBridge` proves `E` isomorphic to CompPoly's extension of `BF64` at `BF64.ext3Params`:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      BF64.basePoly_eq, BF64.basePoly_irreducible
@@ -51,7 +51,7 @@ literal words (`decide +kernel`).
 
 ## Clean's field interface
 
-Clean's `FiniteField K` is `instFiniteFieldK` in `Spec.Field.CleanField`, a separate
+Clean's `FiniteField K` is `instFiniteFieldK` in `LeanPcs.CleanField`, a separate
 module, keeping the field carrier independent of that interface for the Semantics layer.
 -/
 

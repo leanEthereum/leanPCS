@@ -14,10 +14,9 @@ public import ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.Lin
 /-!
 # Folding by exact line agreement
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
-`lem:fold-list`, in the per-agreement-set form the agreement-set extractor descends by. An
-interleaved word with lanes `ρ` and halves `f`, `g` folds at `s` to `(1 − s) f + s g`, lane by
-lane.
+Annex B of leanVM's specification, `lem:fold-list`, in the per-agreement-set form the agreement-set
+extractor descends by. An interleaved word with lanes `ρ` and halves `f`, `g` folds at `s` to
+`(1 − s) f + s g`, lane by lane.
 
 * `exists_pair_of_lineExact`: if the Reed-Solomon code of degree below `k` has ArkLib's uniform
   exact line agreement `ReedSolomon.LineExactAgreementBound domain k A B`, at most `|ρ| ⌊B⌋₊`

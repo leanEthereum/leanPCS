@@ -8,7 +8,7 @@ import Mathlib.Algebra.CharP.Two
 # The algebra of the layout, as the zero-knowledge proof takes it
 
 `algFacts`: the hypotheses `AlgFacts good` of the steps' proofs, from the algebra of
-`LeanPcs/Pcs/Zk/Alg/`, for the challenges `good`: the point hides the data, there are six fold
+`LeanPcs/Zk/Alg/`, for the challenges `good`: the point hides the data, there are six fold
 challenges of level `0`, none in `K`, the out-of-domain point has no coordinate in `K`, the opened
 positions are few, and the challenges are not `Bad`.
 

@@ -10,8 +10,8 @@ public import Spec.Schemes.LeanPcsProver
 # An honest script beside the verifier's program, compiled
 
 `run_runFrom`: for every permutation `π`, if the prover's script `S` follows the verifier's
-program `P` (leanVM's `Follows`) from the commitments `cs`, and every proof of work of `P` is
-followed at once by a challenge (leanVM's `Moves`), then every proof the prover's run
+program `P` (`Follows`) from the commitments `cs`, and every proof of work of `P` is
+followed at once by a challenge (`Moves`), then every proof the prover's run
 (`Prover.runFrom`) produces is accepted by the verifier's run (`LeanPcs.run`) from the same sponge
 and the roots of the same trees, with every byte read. The hashes of the tree are never opened:
 the statement holds for the tree of any leaf and node hash.

@@ -10,11 +10,11 @@ public import Spec.Prover.Whir
 This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
 a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are deterministic.
 
-* **The commitment** is the tree of SHAKE256-320 over leanVM's level-`0` word of the words
+* **The commitment** is the tree of SHAKE256-320 over the level-`0` word of the words
   (`stackWordFast`), every lane committed, with the value of the words' multilinear extension at
   the out-of-domain point of the root.
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
-  steps: leanVM's honest prover of the WHIR levels (`LeanPcs.WhirProver.levelsA`) with a grind before
+  steps: the honest prover of the WHIR levels (`LeanPcs.WhirProver.levelsA`) with a grind before
   each fold challenge, from the weight table of the two batched claims. Its only search is the
   proof-of-work nonce search of each grind, bounded by `LeanPcs.WhirProver.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
@@ -181,7 +181,7 @@ def Committed.claimAt {shape : Shape} (committed : Committed shape) (point : Vec
     PcsClaim shape.n :=
   ⟨point, multilinearEval (committed.words.toList.map ofK) point.toList⟩
 
-/-- **The honest commitment** over `π` to the words. It builds the tree of leanVM's level-`0` word
+/-- **The honest commitment** over `π` to the words. It builds the tree of the level-`0` word
 of the words (`stackWordFast`), and the commitment is its root with the value of the words'
 multilinear extension `f` at the point that `n` and the root fix (`oodPointWith`). It is none if
 the shape has no levels. -/

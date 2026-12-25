@@ -4,7 +4,7 @@
   The prover moves a verifier program allows: a structural predicate on programs of the verifier
   language (the bits of its proofs of work, whether it reads commitments, what it returns, and
   that a challenge follows each proof of work), its rules, and its instances on every phase of
-  leanVM's verifier program.
+  the verifier program.
 -/
 
 module
@@ -18,7 +18,7 @@ import LeanPcs.ToMathlib.List
 public import LeanPcs.Common.FieldLaws
 
 /-!
-# The prover moves of the leanVM verifier
+# The prover moves of the verifier
 
 `Moves g c Q G p` says that every proof of work `p` checks has its bits in `g` and is followed at
 once by a challenge, inside `p` or, where `p` returns right after it a value satisfying `G`, by
@@ -228,7 +228,7 @@ end Moves
 
 /-! ## The grinds' widths -/
 
-/-- The proofs of work the leanVM verifier checks: at most `64` bits. -/
+/-- The proofs of work the verifier checks: at most `64` bits. -/
 abbrev G64 : ℕ → Prop := (· ≤ 64)
 
 /-- The bits of the protocol's only proofs of work, WHIR's query grinds. -/

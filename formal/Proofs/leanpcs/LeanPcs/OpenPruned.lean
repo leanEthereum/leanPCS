@@ -19,7 +19,7 @@ import Mathlib.Tactic.NormNum
 /-!
 # The pruned opening of leanPCS's tree
 
-leanPCS's Merkle tree is leanVM's with SHAKE256-320 digests. The proofs of
+leanPCS's Merkle tree is the verifier's (`Spec/Verifier/Transcript.lean`) with SHAKE256-320 digests. The proofs of
 `LeanPcs.Protocol.OpenPruned` are redone for it over a labelling `node level index` of the tree's
 nodes, consistent along the paths of the positions opened, which the levels of `buildTreeM` are
 (`levelsM_node`):

@@ -20,7 +20,7 @@ rows opened. It cannot carry the committed words, which are read off the oracle'
 once the run is over, so it records each commitment with the empty word: its history is the
 *skeleton* (`skel`) of the extracted history.
 
-* `runWithHashC_stock`: at leanVM's kit the stock completion gives `runWithHash`, what it recorded
+* `runWithHashC_stock`: at the Keccak-256 kit the stock completion gives `runWithHash`, what it recorded
   forgotten.
 * `xrunC_of_runWithHashC`: for a completion that reads the skeleton only (`Completion.Skeletal`),
   an accepting run in `Option` has an extracted history: `xrunC` returns the same value and

@@ -13,8 +13,7 @@ public import Mathlib.Data.Fintype.Card
 /-!
 # The Johnson count
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
-`thm:johnson-general`, in integer form:
+Annex B of leanVM's specification, `thm:johnson-general`, in integer form:
 
 * `jl n a r = ⌊n (a - r) / (a² - n r)⌋`;
 * `card_le_jl`: a family of sets of at least `a` points of an `n`-set, meeting pairwise in at most
@@ -23,7 +22,7 @@ Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-sc
   divided.
 
 It depends on Mathlib and one Mathlib-only ArkLib file, so that the parameters' kernel checks
-import little; the real and interleaved forms are in `LeanVM.Protocol.ToArkLib.Whir.Johnson`.
+import little.
 -/
 
 namespace LeanPcs.Protocol.Whir

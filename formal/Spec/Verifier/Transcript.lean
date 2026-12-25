@@ -12,7 +12,7 @@ computes everything else from their results; `VerifierProgram α` is the free mo
 duplex sponge below, and the rows authenticated by pruned Merkle openings, which the sponge does
 not absorb.
 
-The proof is bytes read at both ends, none left over (`doc/leanvm`, `sec:e2e-proof`): what the
+The proof is bytes read at both ends, none left over: what the
 sponge absorbs from the front, the openings from the back. The pruning idea is scaraven's
 (https://github.com/scaraven).
 -/
@@ -21,16 +21,16 @@ sponge absorbs from the front, the openings from the back. The pruning idea is s
 
 /-! ## The duplex sponge
 
-The Fiat-Shamir sponge of the leanVM verifier and of LeanDA's membership challenges: a duplex
-over a permutation `π` of the Keccak state (deployed: Keccak-f[1600]) in overwrite mode, the rate
-lanes `0..16`, the capacity lanes `16..25`, and up to four absorbed scalars waiting, each with a
-tag, `1` for a scalar the prover sent (`dsObserve`) and `4` for a proof-of-work nonce
-(`dsPowNonce`). A permutation writes waiting scalar `i` over lanes `4i..4i+4` (its three limbs,
-then its tag), zeroes the rest of the rate, keeps the capacity, and empties the queue; absorbing a
-fifth scalar permutes the four waiting first. A challenge is drawn from the first four lanes of a
-permutation of its own (`challengeOf`), except after a grind: a nonce is absorbed and permuted at
-once, that permutation's fourth lane is the proof of work and its first four the next challenge,
-kept until it is squeezed (`ground`). The initial state is `spongeSeedWith`'s (`Lib.lean`). -/
+The verifier's Fiat-Shamir sponge: a duplex over a permutation `π` of the Keccak state (deployed:
+Keccak-f[1600]) in overwrite mode, the rate lanes `0..16`, the capacity lanes `16..25`, and up to
+four absorbed scalars waiting, each with a tag, `1` for a scalar the prover sent (`dsObserve`) and
+`4` for a proof-of-work nonce (`dsPowNonce`). A permutation writes waiting scalar `i` over lanes
+`4i..4i+4` (its three limbs, then its tag), zeroes the rest of the rate, keeps the capacity, and
+empties the queue; absorbing a fifth scalar permutes the four waiting first. A challenge is drawn
+from the first four lanes of a permutation of its own (`challengeOf`), except after a grind: a nonce
+is absorbed and permuted at once, that permutation's fourth lane is the proof of work and its first
+four the next challenge, kept until it is squeezed (`ground`). The initial state is
+`spongeSeedWith`'s (`Lib.lean`). -/
 
 namespace LeanPcs.Protocol.Compile
 

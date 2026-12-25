@@ -20,8 +20,8 @@ import Mathlib.Algebra.BigOperators.Intervals
 # Multilinear facts for the table sumcheck
 
 Nothing is transcribed. The table sumcheck of the verifier program
-(`LeanPcs.Protocol.Verifier.tableSumcheck`, `crates/verifier/src/bus.rs` at leanVM
-`40f877dc`) sums, over the cube of `n` coordinates, a summand built
+(`LeanPcs.Protocol.Verifier.tableSumcheck`, `crates/verifier/src/bus.rs`)
+sums, over the cube of `n` coordinates, a summand built
 from the tables' weights (`tableWeights`), the columns' multilinear extensions and degree-two
 forms. Its honest prover needs:
 

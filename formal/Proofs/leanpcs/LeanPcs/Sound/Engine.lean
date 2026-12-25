@@ -7,7 +7,7 @@ public import LeanPcs.Sound.VerifierRun
 
 The random-oracle engine (`romSound_logGen_lintegral`, `LeanPcs.Protocol.Compile.Rom.SoundG`) is
 used at the program of every shape (`pcsAnyProgram`), its certificate (`pcsAnyCert`) and the
-seedings `pcsSeeds R O` (`Pcs/Sound/Seedings.lean`), for the event that the verifier accepts while
+seedings `pcsSeeds R O` (`LeanPcs.Sound.Seedings`), for the event that the verifier accepts while
 the final log fails (`Fail pcsRefs`) or is not good for the opening:
 
 * `GoodLog R x ℓ`: the statement's shape is valid, the log `ℓ` answers the out-of-domain point of

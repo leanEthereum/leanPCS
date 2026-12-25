@@ -2,8 +2,7 @@
   LeanPcs.Protocol.EndToEnd.Front.RingWeight
 
   The Frobenius of `E` on sums, bits and equality weights, and the ring-switching program's weight
-  as a sum of equality kernels: the layout-free part of leanVM's `RingFidelity.lean`, the rest of
-  which is not vendored.
+  as a sum of equality kernels.
 -/
 
 module
@@ -21,7 +20,7 @@ import Mathlib.Tactic.LinearCombination
 
 `eqAt_frob`: the Frobenius of an equality weight raises its point; `ringWeight_eq_sum`: the
 program's weight is `Σ_k c_k eq(r^(2^k), ·)`; `eqEval_boolPoint_eqAt`: `eq_eval` against a cube
-point is the equality weight. Read by the executable weight table (`Prover/WeightTable.lean`).
+point is the equality weight. Read by the executable weight table (`LeanPcs.WhirProver.WeightTable`).
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Front

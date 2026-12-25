@@ -26,7 +26,7 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 A layer of the reduction (`verify_layer`, `crates/verifier/src/keccak.rs`) moves a claim's
 position weights across the round's linear map with `linear_transpose`
 (`keccak.rs`, `keccakLinearTranspose`), whose defining property is
-`⟨w, L(a)⟩ = ⟨Lᵀ(w), a⟩` (`doc/leanvm`, §`keccak:layer`, step 6). This module proves it:
+`⟨w, L(a)⟩ = ⟨Lᵀ(w), a⟩` (Annex C of leanVM's specification, §`keccak:layer`, step 6). This module proves it:
 
 * `bitE`: a bit as `0` or `1` of `E`; in characteristic two XOR is `+`, AND is `·` and NOT is
   `1 + ·` (`bitE_xor`, `bitE_and`, `bitE_not`);

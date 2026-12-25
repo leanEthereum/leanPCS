@@ -19,7 +19,7 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 /-!
 # Encodings and uniformity for the random-oracle theorem
 
-The random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Rom.Sound`) reads
+The random-oracle theorem of the compiled verifier (`LeanPcs.Protocol.Compile.Rom.SoundG`) reads
 the oracles' log back into the verifier's operations, and averages over one fresh answer at a
 time. Both rest on facts about the encodings of `LeanPcs.Protocol.Compile.run`, collected here.
 

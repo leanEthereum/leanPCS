@@ -32,7 +32,7 @@ namespace LeanPcs.Protocol.Whir.Sound
 /-!
 ## The code of a level
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`),
+Annex B of leanVM's specification,
 `sec:soundness`, "Thresholds", for the deployed code: level `i` commits `2^ℓ` lanes, each the
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
@@ -104,8 +104,8 @@ end
 /-!
 ## The verifier's weights
 
-The deployed verifier (`LeanPcs.Protocol.Verifier`, transcribing `verify_whir` at leanVM
-`40f877dc`, `crates/verifier/src/whir.rs`) evaluates
+The deployed verifier (`LeanPcs.Protocol.Verifier`, transcribing `verify_whir`,
+`crates/verifier/src/whir.rs`) evaluates
 three kinds of weights at the terminal point and computes one kind of value from opened rows.
 What the round-by-round analysis needs of each:
 

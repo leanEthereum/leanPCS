@@ -15,9 +15,9 @@ import VCVio.EvalDist.Monad.Basic
 
 In order:
 
-* adversaries with coins do no better than deterministic ones (`exists_det`, `exists_det_rpm`),
-  and the random-permutation experiments bounded by deterministic ones (`rpmExperiment_le_det`);
-* the experiment as a game of `common`'s two-oracle transfer (`game`, `romAdv`).
+* adversaries with coins do no better than deterministic ones (`exists_det_ro`, `exists_det_rpm`),
+  and the random-permutation runs bounded by deterministic ones (`rpmRun_le_det`);
+* a cache of `LeanPcs.Common`'s two-oracle transfer read on lanes (`cmap`).
 -/
 
 namespace LeanPcs.RpmVcv
@@ -33,14 +33,13 @@ than some deterministic adversary of as many oracle queries, coins not counted (
 at a coin, the best of the finitely many continuations; at an oracle query, the query followed by
 the best continuation at each answer. Two instances:
 
-* **the random oracles** (`exists_det`): the random-oracle adversary that the random-permutation
+* **the random oracles** (`exists_det_ro`): the random-oracle adversary that the random-permutation
   transfer produces (`Common.advS2`: the adversary with the indifferentiability simulator) also
   flips coins, and the random-oracle bound is for adversaries querying the two oracles only;
-* **the random permutation** (`exists_det_rpm`): the end statements of `Security/LeanVmSoundness.lean`
-  quantify over adversaries with coins against `loggedRandomPermutationOracles`, the state the permutation's edges
-  and the transcript the extractor reads. Each experiment is bounded by the experiment of a
-  deterministic adversary (`DetAdversary`; `rpmExperiment_le_det`, `rpmRun_le_det`), against
-  which the proofs run (`detExperiment`, `detRun`).
+* **the random permutation** (`exists_det_rpm`): an adversary with coins against
+  `loggedRandomPermutationOracles`, the state the permutation's edges and the transcript the
+  extractor reads. Each run is bounded by the run of a deterministic adversary (`rpmRun_le_det`),
+  against which the proofs run (`detRun`).
 -/
 
 section
@@ -153,7 +152,7 @@ theorem exists_det_ro {ι : Type} [DecidableEq ι] {spec : OracleSpec.{0, 0} ι}
 
 /-! ### The random-permutation experiments -/
 
-/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`Security/LeanVmSoundness.lean`) on `π`
+/-- The oracle of a deterministic adversary: `loggedRandomPermutationOracles` (`LeanPcs.Protocol.WithHash`) on `π`
 and `π⁻¹`. -/
 noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec KeccakState)
     (StateT (Common.PermutationEdges KeccakState × PermutationTranscript) ProbComp) :=
@@ -246,20 +245,11 @@ theorem rpmRun_le_det {α β : Type} {B : OracleComp (unifSpec + Common.permutat
 end
 
 /-!
-## The experiment as a transfer game
+## The transfer's byte oracles
 
-`common`'s two-oracle transfer (`Common.keccak256_transfer2`) is stated for games
+`LeanPcs.Common`'s two-oracle transfer (`Common.keccak256_transfer2`) is stated for games
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
-(`Common.DigestBytes`). Here:
-
-* `relP`, `logRel`, `advR`: the adversary of `Security/LeanVmSoundness.lean`, its queries read on bytes
-  (`permQueryToRpm`) and its answers on lanes (`KState.ofRpm`), recording its transcript;
-* `toRHF`, `postR`: the verifier, its hash and permutation queries read on bytes;
-* `game`: the transfer game (`pre` does nothing);
-* `ofRHF`, `romAdv`: the random-oracle adversary of the transfer (`Common.advS2`, the adversary
-  with the indifferentiability simulator), its queries read back on lanes, as an adversary with
-  coins against the two oracles of `Statement.lean`;
-* `cmap`: a cache of the byte oracles read on lanes.
+(`Common.DigestBytes`). `cmap` reads a cache of its byte oracles on lanes.
 -/
 
 section
@@ -268,7 +258,7 @@ open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 
-/-- The two random oracles of `common`, on bytes: the hash and the permutation calls. -/
+/-- The two random oracles of `LeanPcs.Common`, on bytes: the hash and the permutation calls. -/
 abbrev HFS := Common.hfSpec Bytes Common.DigestBytes Common.KState
 
 /-- A cache of the byte oracles, read on lanes. -/

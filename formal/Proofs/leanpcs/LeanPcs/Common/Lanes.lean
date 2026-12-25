@@ -10,14 +10,14 @@ public import LeanPcs.Common.Lemmas
 # Lanes and bytes
 
 The statement holds a Keccak state as `25` lanes of `64` bits (`LeanPcs.Semantics.KeccakState`) and
-Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `common` hold a state
+Keccak-256 as `keccak256With` over a permutation of the lanes; the proofs of `LeanPcs.Common` hold a state
 as bytes (`Common.KState`: 32 digest bytes, 104 more bytes of the rate, 64 bytes of capacity) and
 Keccak-256 as the sponge over a permutation of the bytes (`Common.keccak256With`). Byte `8i + k`
 is byte `k` of lane `i`, little-endian (`KState.toRpm`, `Digest256.ofRpm`).
 
 * `stateEquiv`, `digestEquiv`: the two bijections.
-* `keccak256With_rpm`: Keccak-256 over a permutation `π` of the lane states is `common`'s sponge
-  over `π` read on bytes, in every monad; the deployed Keccak-256 is `common`'s sponge over the
+* `keccak256With_rpm`: Keccak-256 over a permutation `π` of the lane states is `LeanPcs.Common`'s sponge
+  over `π` read on bytes, in every monad; the deployed Keccak-256 is `LeanPcs.Common`'s sponge over the
   deployed Keccak-f[1600] read on bytes (`keccak256_eq_rpm`).
 * `lazyPerm_relabel`: the lazily sampled permutation of the lane states is the one of the byte
   states read through `stateEquiv` (a fresh answer is uniform among the unused points on either
@@ -33,7 +33,7 @@ namespace LeanPcs
 
 open LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 
-/-- The 200 bytes of a Keccak state, as `common` splits them (32 digest bytes, 104 more bytes
+/-- The 200 bytes of a Keccak state, as `LeanPcs.Common` splits them (32 digest bytes, 104 more bytes
 of the rate, 64 bytes of capacity): byte `8i + k` is byte `k` of lane `i`, little-endian
 (`keccak_hash`'s `u64::from_le_bytes`, `crates/verifier/src/hash.rs`). -/
 def KState.toRpm (s : KeccakState) : Common.KState :=
@@ -553,7 +553,7 @@ theorem absorbWith_eq_absorbSuffixWith (π : KeccakState → m KeccakState) :
   | n + 1, s, data => by
     simp only [absorbWith, absorbSuffixWith, absorbWith_eq_absorbSuffixWith π n]
 
-/-- **A sponge with a suffix byte over a permutation of the lanes absorbs as `common`'s sponge**
+/-- **A sponge with a suffix byte over a permutation of the lanes absorbs as `LeanPcs.Common`'s sponge**
 over the permutation read on bytes, the blocks those of the bytes padded with the suffix byte. -/
 theorem absorbSuffixWith_lanePerm (suffix : UInt8) :
     ∀ (n : ℕ) (s : KeccakState) (data : List UInt8), data.length / 136 = n →
@@ -597,7 +597,7 @@ theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.len
   simp only [List.mem_range] at hk
   rw [List.getD_append _ _ _ _ (by omega)]
 
-/-- **Keccak-256 over a permutation is `common`'s Keccak-256 sponge over it**, in every
+/-- **Keccak-256 over a permutation is `LeanPcs.Common`'s Keccak-256 sponge over it**, in every
 monad: the sponge of rate 136 bytes and capacity 512 bits, with the Keccak padding, from the zero
 state, its first 32 bytes read as four little-endian lanes. -/
 theorem keccak256With_rpm (data : List UInt8) :

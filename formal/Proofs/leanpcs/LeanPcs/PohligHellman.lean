@@ -1,7 +1,7 @@
 /-
-  Spec.Field.PohligHellman
+  LeanPcs.PohligHellman
 
-  The constants of the discrete logarithm in `K^×` (`Fast/DiscreteLog.lean`): for each prime
+  The constants of the discrete logarithm in `K^×`: for each prime
   factor `p` of `2^64 - 1`, the element `g^((2^64-1)/p)` of order `p`, and the giant-step
   strides of the two largest primes, as literals, kernel-checked.
 -/
@@ -25,8 +25,7 @@ by baby steps `phBase p ^ j`, `j < s`, and giant steps by the inverse of `phBase
 
 The nine words are literals, so a run computes none of them; they are checked here by
 `decide +kernel` on the words of the exponentiations by squaring (`powLoopN`, on native operations
-of `ℕ`). This module imports the field and the products on words (`MulN`) only:
-`PohligHellmanFirewall.lean` fails to build if that changes.
+of `ℕ`). This module imports the field and the products on words (`MulN`) only.
 -/
 
 namespace Spec.Field

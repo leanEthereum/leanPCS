@@ -10,8 +10,8 @@ import Mathlib.Tactic.LinearCombination
 which has no root in `GF(2^64)` and so is irreducible (`BF64.ext3Poly_irreducible`). `E.toExt`
 reads a word's limbs as `Ext3`'s coefficients and carries `E`'s sum, product and powers to `Ext3`'s
 (`E.toExt_mul`: the product in `K[y]` reduced by `y^3 = y + 1`), so `E` has no zero divisors
-(`E.eq_zero_or_eq_zero_of_mul_eq_zero`). `Common.FieldLaws` builds `E`'s field on these, and
-`Common.FieldBridge` the ring isomorphism.
+(`E.eq_zero_or_eq_zero_of_mul_eq_zero`). `LeanPcs.Common.FieldLaws` builds `E`'s field on these, and
+`LeanPcs.Common.FieldBridge` the ring isomorphism.
 -/
 
 @[expose] public section

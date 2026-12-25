@@ -1,5 +1,5 @@
 /-
-  Spec.Field.CleanField
+  LeanPcs.CleanField
 
   Clean's field interface for `K`, over Clean's modular circuit interface.
 -/
@@ -21,12 +21,11 @@ with `val x = x.toBitVec.toNat`, `fromNat = K.ofBits`, and `size = 2^64`. Clean'
 never consumes `val` or `size`; only its witness-IR
 bridge does, and for a 64-bit field its `UInt64` truncation is the identity.
 
-Clean's `FiniteField.toField` is an instance, so
-`tests/LeanVMTests/Protocol/Typed.lean` guards that instance search for `Field K` still
-lands on `instFieldK`.
+Clean's `FiniteField.toField` is an instance; instance search for `Field K` must still land on
+`instFieldK`.
 
 Clean's current source uses Lean's module system, as does this bridge. The field carrier stays
-separate in `Spec.Field.Field` for the Semantics layer.
+separate in `Spec.Field` for the Semantics layer.
 -/
 
 namespace Spec.Field

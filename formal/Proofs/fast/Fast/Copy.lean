@@ -9,7 +9,7 @@ A `@[csimp]` lemma acts where code is compiled. The statement (`Spec/`, `Securit
 with its own definitions and its compiled functions call one another, so the fast forms
 (`Field.lean`, `Keccak.lean`) change nothing in them. This module recompiles them: for a definition
 `f`, `f.fast` has `f`'s value with every product `x * y` and power `x ^ n` in `E` replaced by
-`mulE x y` and `powE x n` (`Proofs/common/Common/Fast/Arith.lean`, which compute on machine words)
+`Fast.mulE x y` and `Fast.powE x n` where the environment defines them (they compute on machine words)
 and `f`'s compiler attributes, and `f.fast_eq : @f = @f.fast`, proved by `rfl` (`mulE x y` is
 `x * y` by definition), is `@[csimp]`. Copied callee-first, each copy is compiled with the lemmas in
 scope, the fast forms' and those of the copies of what it calls, so its code calls them. The code is
@@ -175,7 +175,7 @@ def modulesDecls (ps : Array Name) : MetaM (Array Name) := do
   for (c, _) in env.constants.map₁.toList do
     if let some idx := env.getModuleIdxFor? c then
       let m := mods[idx.toNat]!
-      -- The generated data (`Spec/Data/`) stays as it is compiled.
+      -- Modules under `Spec.Data` stay as they are compiled.
       if ps.any (·.isPrefixOf m) && !(`Spec.Data).isPrefixOf m && copyable env c then
         cands := cands.insert c
   -- Callee-first: a depth-first walk over the references among the candidates.

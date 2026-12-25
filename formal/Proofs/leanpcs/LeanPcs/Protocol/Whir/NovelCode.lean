@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.Whir.NovelCode
 
-  The range of leanVM's encoder `Enc_{κ,R}`: exactly the Reed-Solomon code of degree `2^κ` on
+  The range of the encoder `Enc_{κ,R}`: exactly the Reed-Solomon code of degree `2^κ` on
   `D_{κ,R}`, and the encoder injective.
 -/
 

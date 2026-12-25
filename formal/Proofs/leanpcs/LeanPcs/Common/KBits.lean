@@ -7,7 +7,7 @@ public import Spec.Field
 
 A `K` word as the 64 bits of its lane (`K.toBitVec`, `K.ofBitVec`), with the sum as their
 exclusive or. Lean's core alone: a module that reads words and not the fields' laws imports this
-one rather than `Common.FieldLaws`.
+one rather than `LeanPcs.Common.FieldLaws`.
 -/
 
 namespace Spec.Field

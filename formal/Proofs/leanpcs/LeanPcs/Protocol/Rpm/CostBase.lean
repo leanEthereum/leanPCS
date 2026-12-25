@@ -2,8 +2,7 @@
   LeanPcs.Protocol.Rpm.CostBase
 
   The permutation calls of a query (`hashBlocks`), short queries, and the sponge's and the grinding
-  search's queries: the verifier-independent part of leanVM's `Rpm/Cost.lean` and `hashBlocks_eq` of
-  its `LeanVMRpm.lean` (the rest of both not vendored).
+  search's queries.
 -/
 
 module
@@ -23,7 +22,7 @@ import VCVio.EvalDist.Monad.Basic
 A Keccak-256 hash of `n` bytes costs `⌊n / 136⌋ + 1` permutation calls, a permutation call one
 (`hashBlocks`, the kit's count, `hashBlocks_eq`); a short query (`Short`) costs at most `2^30`.
 The sponge's operations and the grinding search make only short queries. Read by `Generic.lean`
-and leanPCS's completeness (`Pcs/Complete/Cost*.lean`, `ExpTools.lean`).
+and leanPCS's completeness (`LeanPcs/Complete/Cost*.lean`, `ExpTools.lean`).
 -/
 
 namespace LeanPcs.RpmVcv
@@ -82,7 +81,7 @@ theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * 
   | nil => rfl
   | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
 
-/-- leanVM's count of a call's permutation calls is the kit's: a Keccak-256 hash of `n` bytes
+/-- The count of a call's permutation calls (`hashBlocks`) is the kit's: a Keccak-256 hash of `n` bytes
 pads to `⌊n / 136⌋ + 1` blocks. -/
 theorem hashBlocks_eq : hashBlocks = keccakKit.blocks := by
   funext t

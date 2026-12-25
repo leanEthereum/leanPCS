@@ -8,7 +8,7 @@ public import Spec.Keccak
 A monad morphism `φ` (`φ (pure a) = pure a`, `φ (x >>= f) = φ x >>= φ ∘ f`) commutes with `map`,
 `List.mapM` and Keccak-256 over a permutation: each over `π` becomes the same over `φ ∘ π`. This
 module holds them with no probability in sight, so that what needs one does not wait for
-`Common.Probability`.
+`LeanPcs.Common.Probability`.
 -/
 
 @[expose] public section

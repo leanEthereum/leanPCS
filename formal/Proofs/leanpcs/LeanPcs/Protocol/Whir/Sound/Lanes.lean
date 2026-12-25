@@ -20,7 +20,7 @@ import Mathlib.Tactic.ReduceModChar
 /-!
 # Lanes and folds
 
-The deployed verifier (`LeanPcs.Protocol.Verifier`, leanVM `40f877dc`,
+The deployed verifier (`LeanPcs.Protocol.Verifier`,
 `crates/verifier/src/whir.rs`, `multilinear.rs`)
 reduces an opened row of `2^ℓ` lanes with the equality kernel of the level's fold challenges,
 `dot(row, eq_kernel(folds))`, and evaluates the final residual table with `multilinear_eval`.

@@ -12,13 +12,11 @@ public import LeanPcs.Common.RandomPermutation
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
-# leanVM's experiments in VCVio
+# A transcript's permutation queries, in VCVio
 
-The statement's experiments (`Security/LeanVmSoundness.lean`, `LeanVmCompleteness.lean`, `CostMachine.lean`)
-are over its own model (`Rpm.Comp`, probabilities in `Rat`). The proofs work in VCVio's, over the
-oracles of `Common/RandomPermutation.lean` with bounds in `ℝ≥0∞`: here are the same experiments
-there, each named with the suffix `Vcv`. `LeanPcs/Protocol/ExperimentRpm.lean` proves the statement's
-forms from them.
+The statement's experiments are over its own model (`Rpm.Comp`, probabilities in `Rat`); the proofs
+work in VCVio's, over the oracles of `LeanPcs.Common.RandomPermutation` with bounds in `ℝ≥0∞`.
+`permutationQueriesVcv` reads the permutation queries of a VCVio transcript, with their answers.
 -/
 
 @[expose] public section
@@ -32,20 +30,12 @@ open Common
   (RandomPermutationOracles OracleQueryLog PermutationQuery PermutationEdges queryPermutation)
 open scoped ENNReal
 
-/-! ### The experiment -/
-
-/-! ### The extractor -/
-
 /-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
 def permutationQueriesVcv (transcript : OracleQueryLog) : List
     (PermutationQuery KeccakState × KeccakState) :=
   transcript.filterMap fun
     | ⟨.inl _, _⟩ => none
     | ⟨.inr q, y⟩ => some (q, y)
-
-/-! ### Knowledge soundness -/
-
-/-! ### Completeness -/
 
 end LeanPcs
 

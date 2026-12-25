@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.Whir.Complete.Opening
 
-  The honest prover of leanVM's WHIR opening, the statement's own (`openingFast`'s levels on the
+  The honest prover of the WHIR opening, the statement's own (`openingFast`'s levels on the
   stack's and the claims' tables), the commitment it opens, and the completeness of the stacked
   opening as the simulation `OpeningComplete`.
 -/
@@ -30,8 +30,7 @@ level's word, the out-of-domain values, the final level's folded lane and the ta
   admissible `(μ, R)` and at most `maxStackedClaims` stack claims that hold of `q` with
   multilinear weights, `honestOpening` follows `verifyStackedOpening` from the commitments
   `[stackCommit μ R q]`. Every `require` holds: the claim count, each level's query check of the
-  final level, and the terminal check. Its proof is `openingComplete` (`OpeningProof.lean`); the
-  consequences below take it as a hypothesis.
+  final level, and the terminal check. The consequences below take it as a hypothesis.
 * `follows_verifyStackedOpening`, `runFrom_verifyStackedOpening`: the simulation, and the
   interactive run it gives against every challenge function.
 -/

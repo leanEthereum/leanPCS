@@ -17,7 +17,7 @@ public import LeanPcs.Protocol.Rpm.Generic
 
 The honest side calls the permutation alone: the opening's hashes (SHAKE256-320 and Keccak-256
 over the same permutation) are made on the adversary's side and handed over (`Hints`), so
-leanVM's transfer for Keccak-256 and the duplex applies as it stands.
+the transfer for Keccak-256 and the duplex applies as it stands.
 -/
 
 @[expose] public section

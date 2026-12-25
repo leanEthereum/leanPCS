@@ -2,8 +2,7 @@
   LeanPcs.Protocol.EndToEnd.Sound.Transport
 
   Histories of reads, the transport of reachability, escape and boundaries past a prefix without
-  commitments, and words as scalars: the statement-free part of leanVM's `Statements.lean`, the rest
-  of which is not vendored.
+  commitments, and words as scalars.
 -/
 
 module
@@ -18,7 +17,7 @@ public import LeanPcs.Protocol.Compile.Rom.Potential
 A history of reads is reachable (`reachable_of_after_reads`); past a prefix without commitments,
 reachability, escape and boundaries are those of the node at the prefix (`reachable_drop`,
 `esc_drop`, `boundary_drop`); a word is read as a scalar's first limb (`wordE`, `limb_wordE`) and
-as a number (`kNat`). Read by leanPCS's soundness (`Pcs/Sound/AnyProgram.lean`).
+as a number (`kNat`). Read by leanPCS's soundness (`LeanPcs.Sound.AnyProgram`).
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Sound

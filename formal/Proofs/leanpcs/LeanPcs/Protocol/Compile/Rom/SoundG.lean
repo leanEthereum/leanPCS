@@ -16,16 +16,15 @@ public import LeanPcs.Protocol.Compile.Rom.Programmed
 /-!
 # The random-oracle theorem, general form
 
-`romSound_logGen` is the random-oracle theorem of `LeanPcs.Protocol.Compile.Rom.Sound` for a
-verifier that the stock one (`verifierFam`) does not cover. For a verifier program `P` with a doom
-certificate `C : CertG P G`:
+`romSound_logGen` is the random-oracle theorem of the compiled verifier. For a verifier program
+`P` with a doom certificate `C : CertG P G`:
 
 * **the seedings** are a family `σ : SeedsGen kit X`: the statement may give the roots of commitments
   the proof does not carry (`σ.pre`), the root history is a function of the words extracted for
   them (`σ.rootH`), each hash input holds earlier answers at its own offsets (`σ.offsOf`), and the
   hash is programmed on the inputs `σ.prog`;
 * **the opened leaves are completed** by `cmp : Completion`, which fits `P` (`Completion.Fits`);
-* **the experiment** is `logExperimentProg σ.prog O A V` (`LeanPcs.Protocol.Rom`), at any fixed
+* **the experiment** is `logExperimentProg σ.prog O A V` (`LeanPcs.Protocol.Compile.Rom.Programmed`), at any fixed
   `O`: a fresh hash query at a programmed input is answered by `O` and logged, and every other
   fresh query draws its answer;
 * **the verifier** is any oracle computation `V` whose acceptance, with every query answered by a

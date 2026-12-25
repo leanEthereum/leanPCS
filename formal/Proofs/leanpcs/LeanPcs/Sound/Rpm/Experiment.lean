@@ -8,9 +8,8 @@ public import LeanPcs.Protocol.ExperimentRpm
 
 The statement's experiment (`LeanPcs.extractionExperiment`) is over its own model (`Rpm.Comp`,
 probabilities in `Rat`). Here is the same experiment in VCVio, over the oracles of
-`Common/RandomPermutation.lean` with bounds in `ℝ≥0∞`, each definition named with the suffix
-`Vcv`, and the bridge `extraction_iff_vcv`, as `LeanPcs/Protocol/ExperimentRpm.lean` does for
-leanVM:
+`LeanPcs.Common.RandomPermutation` with bounds in `ℝ≥0∞`, each definition named with the suffix
+`Vcv`, and the bridge `extraction_iff_vcv`:
 
 * an adversary of the statement read in VCVio (`ExtractionAdversary.toVcv`: both its phases read
   by `Rpm.toOracleComp`), and every adversary of VCVio is one (`toVcv_ofVcv`);

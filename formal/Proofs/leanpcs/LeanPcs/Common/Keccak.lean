@@ -17,7 +17,7 @@ In parts:
 /-!
 ## Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
 
-A protocol such as leanVM calls the permutation `π` in two ways: through the sponge hash (`H`),
+A protocol such as the verifier calls the permutation `π` in two ways: through the sponge hash (`H`),
 and directly, in a Fiat-Shamir duplex (`F`). Its random-oracle-model (ROM) proofs use two
 independent oracles: a random oracle `H` and a random function `F` on states, both queried by the
 honest parties and by the adversary. In the random-permutation model (RPM) `H` is the sponge over
@@ -34,7 +34,7 @@ honest parties and by the adversary. In the random-permutation model (RPM) `H` i
 
 The duplex discipline: every direct call `F x` absorbs a non-final block (`NF`, a block that no
 padding ends with) into the initial state of the sponge or into the answer of an earlier direct
-call, keeping the capacity. leanVM's duplex (`crates/verifier/src/transcript.rs`) does: its
+call, keeping the capacity. The verifier's duplex (`Spec/Verifier/Transcript.lean`) does: its
 initial state is the zero state with lanes `0..8` set, and each duplexing adds (XORs) at most
 sixteen lanes into lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16,
 the lane of the padding's last byte `0x80`.
@@ -373,14 +373,14 @@ end
 /-!
 ## Keccak-256 in the random-permutation model
 
-The abstract results instantiated at Keccak-256 (`Common.Sponge`): states of 200 bytes, a
+The abstract results instantiated at Keccak-256 (`LeanPcs.Common.Sponge`): states of 200 bytes, a
 capacity of 64 bytes (`|C| = 2^512`), the Keccak padding and the all-zero initial state. A
 distinguisher making at most `q` calls to Keccak-f[1600] in all (its own forward and inverse
 calls, and the sponge's, one per 136-byte block of every padded message it hashes) tells
 Keccak-256 over a random permutation from a random oracle with the simulator with advantage at
 most `q² / 2^509` (`keccak_indiffBound_le`).
 
-With direct permutation calls in a duplex (leanVM's Fiat-Shamir transcript), the non-final
+With direct permutation calls in a duplex (the verifier's Fiat-Shamir transcript), the non-final
 blocks are those whose last byte (byte 135, the top byte of lane 16) has its top bit clear
 (`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
 duplexing that changes only lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16

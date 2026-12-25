@@ -26,7 +26,7 @@ the bracket's ends outward, natural numbers `thrLo ≤ ⌈(√ρ₋ + η) n⌉�
   domain of `n` points. `thrHi` is the threshold the level's analysis runs at.
 * `Cert.D_lt_thrHi`: the threshold exceeds the degree.
 
-The module depends on no field of leanVM, so that the parameters' kernel check imports little.
+The module depends on neither field, so that the parameters' kernel check imports little.
 -/
 
 namespace LeanPcs.Protocol.Whir.Params

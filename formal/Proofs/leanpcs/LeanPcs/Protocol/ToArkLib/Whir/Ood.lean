@@ -15,8 +15,7 @@ import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 /-!
 # Out-of-domain separation
 
-Annex B of the leanVM specification (leanVM `127510d1`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`), `lem:ood`, in count form, for CompPoly's
+Annex B of leanVM's specification, `lem:ood`, in count form, for CompPoly's
 hypercube tables `CMlPolynomialEval F κ` and their multilinear extension `evalMle`, evaluated at
 points `z : Vector F κ`.
 

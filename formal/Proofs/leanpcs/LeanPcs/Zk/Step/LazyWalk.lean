@@ -10,7 +10,7 @@ import LeanPcs.Protocol.KeccakHash
 # The Merkle-lazy run of a script that follows the verifier's program
 
 `lazyWalk`: in the run of the Merkle-lazy game, a script that follows the verifier's program
-(leanVM's `Follows`), its moves answered by `driveLazy` from the planted tree of level `0`, ends
+(`Follows`), its moves answered by `driveLazy` from the planted tree of level `0`, ends
 with a grind that found no nonce, or leaves bytes that the verifier's run accepts in `Id`, over
 every hash and permutation that answer as the oracles do at the end of the run, every byte read,
 at a result that the challenges of the history determine as the program says (`Tracks`).

@@ -14,8 +14,8 @@ public import Spec.Verifier.RingSwitch
 /-!
 # The verifier's ring switching
 
-`LeanPcs.Protocol.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs` at
-leanVM) draws sixteen challenges, `f` the first eight and `g`
+`LeanPcs.Protocol.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs`)
+draws sixteen challenges, `f` the first eight and `g`
 the last eight, and returns the target and the weight. Its helpers transcribe the Rust as
 `RingMap`'s do, `frobenius8` by a power rather than by squarings:
 

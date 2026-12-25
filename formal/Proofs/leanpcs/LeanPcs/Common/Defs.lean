@@ -59,7 +59,7 @@ def absorbAll {m : Type → Type} [Monad m] (π : SpState Dg E C → m (SpState 
 
 /-- A sponge padding: messages to lists of blocks, with a decoder. The statement uses only `pad`
 and `unpad`; the laws (`Padding.Lawful`: the decoder recognises exactly the paddings, which are
-nonempty) are proved for `keccakPadding` in `common`. -/
+nonempty) are proved for `keccakPadding` in `LeanPcs.Common`. -/
 structure Padding (Msg Blk : Type) where
   /-- The padded message, as a list of blocks. -/
   pad : Msg → List Blk

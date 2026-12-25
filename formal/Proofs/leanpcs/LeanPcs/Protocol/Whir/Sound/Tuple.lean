@@ -22,8 +22,7 @@ import Mathlib.Algebra.Polynomial.FieldDivision
 /-!
 # Polynomial tuples and their claims
 
-Annex B of the leanVM specification (`doc/leanvm/body/b-polynomial-commitment-scheme.tex`,
-Definition `def:interleaved`), for the deployed code: the
+Annex B of leanVM's specification (Definition `def:interleaved`), for the deployed code: the
 domain `D_{κ,R}` (`domain κ R`, `n = 2^(κ+R)` points of `K`), lanes indexed by the cube points of
 `m` lane variables, a word `Q : (Fin m → Bool) → Fin n → E`.
 

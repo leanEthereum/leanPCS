@@ -3644,7 +3644,7 @@ hash queries, `|pad m|` per message `m`: `queryCost`). For every event `p` of it
   `  ≤ q · q / |S| + (q (2q + 1) + q (q + 1)) / |C|`
 
 where `π` is a uniformly random permutation of the state type `S = (Dg × E) × C`, `H` a random
-oracle, `S` the simulator of `Common.TwoHash.Indiff.Games`, and `|C|` the number of capacities
+oracle, `S` the simulator of `LeanPcs.Common.TwoHash.Indiff.Games`, and `|C|` the number of capacities
 (`indiffBound`). This is the indifferentiability of the sponge construction of Bertoni, Daemen,
 Peeters and Van Assche (EUROCRYPT 2008) with inverse queries, for an output of several squeezes,
 each a projection of the rate.

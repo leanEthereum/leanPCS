@@ -5,12 +5,12 @@ public import LeanPcs.Sound.FoldGrind
 /-!
 # The opening of leanPCS, specified
 
-leanPCS's opening (`LeanPcs.verifyWhir`) is leanVM's WHIR opening of two claims batched by a
+leanPCS's opening (`LeanPcs.verifyWhir`) is the WHIR opening of two claims batched by a
 challenge `ε`, with a proof of work before each fold challenge. Its round-by-round specification
-is leanVM's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold rounds replaced by
+is WHIR's (`LeanPcs.Protocol.Whir.Sound.Spec`, Annex B's `thm:rbr`), the fold rounds replaced by
 `foldRoundsSpecG`:
 
-* `pcsLevelsG`, `verifyWhirG`: the levels and the opening, returning their trace (leanVM's
+* `pcsLevelsG`, `verifyWhirG`: the levels and the opening, returning their trace (WHIR's
   `WhirTrace`): the verifier's own programs return the fold challenges, which the trace holds
   (`whirLevels_eq`, `verifyWhir_eq`);
 * `PRounds`: the fold rounds' bounds of each level, at its own grind;
@@ -50,7 +50,7 @@ def traceAlphas : WhirTrace → List E
   | .final alphas _ => alphas
   | .mid alphas rest => alphas ++ traceAlphas rest
 
-/-- The last level of leanPCS's opening, by its fold rounds and leanVM's final level. -/
+/-- The last level of leanPCS's opening, by its fold rounds and WHIR's final level. -/
 theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Level)
     (s : WhirState) :
     whirLevels logN laneFolds eb index [level] s =
@@ -62,7 +62,7 @@ theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ
     VerifierProgram.ret_bind]
   rfl
 
-/-- A level of leanPCS's opening before the last, by its fold rounds and leanVM's level. -/
+/-- A level of leanPCS's opening before the last, by its fold rounds and WHIR's level. -/
 theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
     (level next : Level) (rest : List Level) (s : WhirState) :
     whirLevels logN laneFolds eb index (level :: next :: rest) s =

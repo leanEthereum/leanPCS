@@ -3,7 +3,7 @@
 
   The query cost of a verifier program: a budget calculus on the verifier language that bounds
   the number of hash queries of every compiled run, and the total query bound of the seeded
-  compiled verifier against the random oracle that `romSound` asks for.
+  compiled verifier against the random oracle that `romSound_logGen` asks for.
 -/
 
 module
@@ -14,7 +14,7 @@ public import LeanPcs.Protocol.WithHash
 /-!
 # The query cost of a verifier program
 
-The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.Sound`, `romSound`) needs a bound `QV`
+The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.SoundG`, `romSound_logGen`) needs a bound `QV`
 on the number of oracle queries the compiled verifier makes on *every* proof
 (`IsTotalQueryBound (verifierComp σ P π) QV`). The compiled run (`LeanPcs.Protocol.Compile.run`)
 makes, per node of the program,

@@ -1,10 +1,8 @@
 /-
   LeanPcs.Protocol.Rpm.RomRelabel
 
-  The random oracles of `common` (on bytes) against those of
-  `LeanPcs/Protocol/Rom/Statement.lean` (on lanes): a computation read through the bijections of
-  `common`'s `Common/Lanes.lean` has the same distribution, the caches related by `cmap`; and the
-  query count of the transfer's random-oracle adversary.
+  Keccak-256 as a sponge kit of the transfer (`keccakKit`), and a cache of `LeanPcs.Common`'s byte
+  oracles read on lanes (`cmap`).
 -/
 
 module
@@ -17,16 +15,11 @@ public import LeanPcs.Protocol.WithHash
 @[expose] public section
 
 /-!
-# Relabelling the random oracles
+# Keccak-256 as a kit, and the byte oracles' caches on lanes
 
-* `run'_toRHF`: the verifier's queries read on bytes, against `common`'s two random oracles,
-  give the verifier's outputs against the two random oracles of `Rom/Statement.lean`, the starting
-  caches related by `cmap`.
-* `run_ofRHF`: a computation on `common`'s oracles, its queries read on lanes, against the
-  random oracles of `Rom/Statement.lean` (with coins), is the computation against `common`'s, its
-  final cache read through `cmap`.
-* `isWeightBound_romAdv`: the random-oracle adversary of the transfer (`romAdv`) makes at most
-  one oracle query per query of the adversary to `π` or `π⁻¹`.
+* `keccakKit`, `keccakKit_laws`: Keccak-256 as the transfer reads it, a sponge kit on states with a
+  digest part of 32 bytes, and its laws.
+* `cmap_inl`, `cmap_inr`: a cache of `LeanPcs.Common`'s two byte oracles read on lanes (`cmap`).
 -/
 
 namespace LeanPcs.RpmVcv
@@ -35,9 +28,9 @@ open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.Verifier LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 
-/-! ## leanVM's Keccak-256 as a kit -/
+/-! ## Keccak-256 as a kit -/
 
-/-- **leanVM's Keccak-256, as the transfer reads it**: Keccak-256's padding, on states with a
+/-- **Keccak-256, as the transfer reads it**: Keccak-256's padding, on states with a
 digest part of 32 bytes. -/
 def keccakKit : SpongeKit Digest256 Common.DigestBytes Common.KRest where
   pad := Common.keccakPadding
@@ -60,12 +53,6 @@ theorem keccakKit_laws : keccakKit.Laws :=
 
 @[simp] theorem cmap_inr (c : HFS.QueryCache) (s : KeccakState) :
     cmap c (.inr s) = (c (.inr (KState.toRpm s))).map KState.ofRpm := rfl
-
-/-! ## The verifier's queries read on bytes -/
-
-/-! ## Byte-oracle computations read on lanes -/
-
-/-! ## The query count of the random-oracle adversary -/
 
 end LeanPcs.RpmVcv
 

@@ -7,13 +7,13 @@ public import Spec.Verifier.Whir
 
 leanPCS commits to `2^n` words of `K` and opens their multilinear extension `f` at one point of
 `E^n`. The public data hold the claimed value and the value `f` takes at a point that the
-commitment fixes. The opening is leanVM's WHIR opening (`Verifier/Whir.lean`, Annex B) of these two
+commitment fixes. The opening is the WHIR opening of `Verifier/Whir.lean` of these two
 claims, batched by a challenge `ε`, for `securityBits` bits of security, with four differences:
 
 * the Merkle trees are of SHAKE256-320 (`shake256_320With`), and a root travels as two scalars
   (`rootScalars`);
 * the ladder is leanPCS's own (`ladderShape`): after level `0` the domain shrinks by `4` bits
-  (leanVM `3`), and every later level folds `5` variables (leanVM `4`);
+  (`Whir.initialReduction` is `3`), and every later level folds `5` variables (`Whir`'s `4`);
 * the query counts are leanPCS's own (`queryTable`);
 * each fold challenge follows a proof of work (`foldGrindingTable`).
 
@@ -79,16 +79,15 @@ instance {shape : Shape} : Decidable shape.Valid :=
 
 /-! ## The ladder
 
-leanVM's ladder (`Whir.ladderShape`) but for two of its constants: level `0` folds the
-`2^Whir.initialFold` lanes, as leanVM's, the domain then shrinks by `initialReduction` bits, every
+`Whir.ladderShape` but for two of its constants: level `0` folds the
+`2^Whir.initialFold` lanes, as `Whir`'s, the domain then shrinks by `initialReduction` bits, every
 later level folds `subsequentFold` variables and shrinks the domain by `Whir.subsequentReduction`,
 until at most `Whir.residualMaxLog` variables remain. -/
 
-/-- Bits the Reed-Solomon domain shrinks by after level `0` (leanVM's `Whir.initialReduction` is
-`3`). -/
+/-- Bits the Reed-Solomon domain shrinks by after level `0` (`Whir.initialReduction` is `3`). -/
 def initialReduction : Nat := 4
 
-/-- Variables folded at every later level (leanVM's `Whir.subsequentFold` is `4`). -/
+/-- Variables folded at every later level (`Whir.subsequentFold` is `4`). -/
 def subsequentFold : Nat := 5
 
 /-- The levels after the first, as pairs (fold, rate exponent), as `Whir.levelsFrom` with
@@ -114,7 +113,7 @@ def ladderShape (n logInvRate : Nat) : List (Nat × Nat) :=
 
 /-- The query counts: list `ν_0 - 1` for the rate exponent `ν_0`, entry `n - minVariables` for
 `2^n` words, one count `ω_i` for each level. They are tabulated, not derived. They come from a
-parameter search with the round-by-round analysis of leanVM's `thm:rbr`, for an error of at most
+parameter search with the round-by-round analysis of WHIR (`thm:rbr`), for an error of at most
 `2^-securityBits` for each verifier message, with a query grind of `Whir.queryGrindingBits` bits
 and the fold grinds of `foldGrindingTable`. -/
 def queryTable : List (List (List Nat)) := [
@@ -152,7 +151,7 @@ def foldGrindingTable : List (List (List Nat)) := [
    [12, 10, 7, 5], [13, 11, 8, 6], [14, 12, 9, 8], [15, 13, 10, 9, 12], [16, 14, 11, 10, 12],
    [13, 15, 12, 11, 15], [14, 16, 13, 12, 14], [15, 11, 14, 13, 15], [16, 12, 15, 14, 16, 16]]]
 
-/-- One level of the opening: a level of leanVM's opening, and its fold grind. -/
+/-- One level of the opening: a level of `Whir`'s opening, and its fold grind. -/
 structure Level where
   /-- `ℓ_i`, `ν_i` and `ω_i`: the fold rounds, the rate exponent and the queries. -/
   whir : Spec.Whir.Level

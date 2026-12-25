@@ -10,7 +10,7 @@ public import LeanPcs.Common.Sponge
 The sponge over a permutation whose padding outputs several digests for one message (`Padding`,
 `spongeWith`), and the real world of the indifferentiability game (`realGame`). The generic sponge
 (`SpState`, `absorb`, `absorbAll`) and the simulator's bookkeeping (`SimState`, `replay`) are
-`Common.Defs`'.
+`LeanPcs.Common.Defs`'.
 -/
 
 open OracleComp OracleSpec MeasureTheory

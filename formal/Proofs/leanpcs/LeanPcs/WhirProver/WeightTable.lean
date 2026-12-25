@@ -23,8 +23,7 @@ import LeanPcs.ToMathlib.Array
 
 `toList_basisTableA`: the executable weight table of the stack claims is the specification's, and
 `openingFast_eq`, `corr_openingFast`: the executable opening is the specification's honest opening.
-The part of leanVM's `Prover/Assemble.lean` (the rest not vendored) that leanPCS's completeness and
-zero knowledge read (`Pcs/Complete/Levels.lean`, `Pcs/Zk/Alg/Lines.lean`).
+leanPCS's completeness and zero knowledge read them (`LeanPcs.Complete.Levels`, `LeanPcs.Zk.Alg.Lines`).
 -/
 
 namespace LeanPcs.WhirProver

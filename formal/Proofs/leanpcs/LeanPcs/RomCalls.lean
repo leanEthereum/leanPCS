@@ -13,7 +13,7 @@ steps of the proofs they are one lazily sampled function from byte strings to 32
 suffix byte kept as the last byte of the input (`callShake`, `callKeccak`), beside the permutation
 (`callPermutation`): the calls `PcsCalls`. Keccak-256 is the first 256 bits of its answer.
 
-It is leanVM's `KeccakCalls` (`LeanPcs.Protocol.WithHash`) with a digest of five words.
+It is `KeccakCalls` (`LeanPcs.Protocol.WithHash`) with a digest of five words.
 -/
 
 @[expose] public section

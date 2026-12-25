@@ -6,13 +6,13 @@ public import LeanPcs.Protocol.Whir.Sound.Spec
 /-!
 # The fold rounds of leanPCS, specified
 
-A level's fold rounds in leanPCS (`LeanPcs.foldRounds`) are leanVM's, a proof of work before each
-challenge `α`. Their doom is leanVM's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, Annex B's
+A level's fold rounds in leanPCS (`LeanPcs.foldRounds`) are WHIR's, a proof of work before each
+challenge `α`. Their doom is WHIR's (`LeanPcs.Protocol.Whir.Sound.RoundInv`, Annex B's
 `thm:rbr`), with two differences in the count of a round's bad challenges:
 
 * **no factor for the lanes.** A round folds an interleaved code, and the exceptional challenges
   of its exact line agreement are those of one pair of words of a code over an extension field:
-  `eFoldI P mca = (2 L + mca)/|E|` (`RoundBoundsI`), where leanVM's `eFold` pays `2^(ℓ−1) mca`;
+  `eFoldI P mca = (2 L + mca)/|E|` (`RoundBoundsI`), where WHIR's `eFold` pays `2^(ℓ−1) mca`;
 * **the grind.** The round's escape is held to `εmax` after its proof of work of `bits` bits,
   `2^-bits · eFoldI ≤ εmax`.
 

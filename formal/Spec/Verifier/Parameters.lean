@@ -1,9 +1,9 @@
 module
 
 /-!
-# The leanVM verifier: its constants
+# The verifier: its constants
 
-The leanVM verifier, in reading order:
+The verifier, in reading order:
 
 * this file: the WHIR parameters, the security target, the stacked claims' cap; a test outside `formal/` reads
   `queryTable` and these constants from this file by path;
@@ -24,8 +24,8 @@ The leanVM verifier, in reading order:
 ## The WHIR parameters
 
 The deployed WHIR parameters: the ladder geometry (`ladderShape`) and the query counts
-(`queryTable`). The specification describes the protocol these parameters instantiate (Annex B,
-`fig:protocol`, `doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and gives no numbers.
+(`queryTable`). leanVM's specification describes the protocol these parameters instantiate (Annex B)
+and gives no numbers.
 
 An opening of a stack of `2^μ` elements of `K` at rate `2^-R` runs a *ladder* of levels
 (`ladderShape`): each level folds some variables, opens `queries` positions and, but for the last,

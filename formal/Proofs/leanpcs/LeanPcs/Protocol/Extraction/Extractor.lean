@@ -7,8 +7,7 @@ public import Spec.Prover.Witness
 /-!
 # The knowledge extractor's pieces
 
-The pieces of the straight-line extractor the agreement-set extractor (`Extraction/AS/Lite.lean`,
-`LeanPcs.transcriptExtractor`, `Ram/End/Extractor.lean`) is built from and proved against. They read
+The pieces of a straight-line knowledge extractor. They read
 the statement (the program, its bytecode and the public input), the proof and the Keccak-256
 evaluations of the adversary's transcript, and nothing else; every definition is computable and
 deterministic.
@@ -22,7 +21,7 @@ deterministic.
    gives zero leaves.
 3. **The subspace polynomials** (`subspacePoly`).
 4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
-   Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
+   Annex D of leanVM's specification; `stackOf`, the stack of `2^μ` words of `64`
    lanes' low parts.
 5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
    for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
@@ -32,12 +31,11 @@ deterministic.
 6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
    byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
 
-**Not the statement.** The end statement takes the extractor as a cost-machine program within a
-size bound and a budget (`LeanPcs.extractorComputedBy`, `Security/CostMachine.lean`). The address
+**Not the statement.** The address
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Spec/Prover/Witness.lean`) are the statement's, for the honest prover.
 
-**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`Common.FieldLaws`;
+**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`LeanPcs.Common.FieldLaws`;
 github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
 novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in

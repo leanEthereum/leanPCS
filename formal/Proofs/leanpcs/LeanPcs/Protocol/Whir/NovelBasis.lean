@@ -2,7 +2,7 @@
   LeanPcs.Protocol.Whir.NovelBasis
 
   The novel polynomial basis `X_j = ∏_i Ŵ_i^{j_i}`, the evaluation domain `D_{κ,R}`, and the
-  encoder `Enc_{κ,R}` of leanVM's binary Reed-Solomon code.
+  encoder `Enc_{κ,R}` of the binary Reed-Solomon code.
 -/
 
 module
@@ -13,11 +13,9 @@ import LeanPcs.Field
 /-!
 # The novel basis and the encoder
 
-The leanVM specification at leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`: Annex B §B.2
-"Reed-Solomon codes over binary fields" (`sec:binary-rs`,
-`doc/leanvm/body/b-polynomial-commitment-scheme.tex`) and Annex D Definition `def:enc`
-(`doc/leanvm/body/d-novel-basis.tex`; in Annex B until `127510d1`). The
-definitions are the Annex's; the claims of `def:enc` are proved in `NovelSpan` and `NovelCode`.
+leanVM's specification: Annex B §B.2 "Reed-Solomon codes over binary fields" (`sec:binary-rs`) and
+Annex D Definition `def:enc`. The definitions are the Annex's; the claims of `def:enc` are proved in
+`NovelSpan` and `NovelCode`.
 
 * Cube points `u : Fin κ → Bool` are read bit `0` first: `bitsToNat u = ⟨u⟩ = Σ_i u_i 2^i`, and
   `bitsEquiv κ : (Fin κ → Bool) ≃ Fin (2^κ)` is the bijection, with inverse
@@ -45,8 +43,7 @@ of the statements here needs.
 
 ## Wrong readings excluded
 
-* `⟨u⟩` reads `u 0` as the *low* bit. Reading it high bit first is a different encoder (the
-  negative test in `LeanVMTests.Protocol.Whir.NovelBasis`).
+* `⟨u⟩` reads `u 0` as the *low* bit. Reading it high bit first is a different encoder.
 * No change of basis is applied to the message: `g(u)` is the coefficient of `X_⟨u⟩`, not of the
   monomial `X^⟨u⟩`.
 * The domain is the subspace `U_{κ+R}` itself, not a coset of it and not a multiplicative group.

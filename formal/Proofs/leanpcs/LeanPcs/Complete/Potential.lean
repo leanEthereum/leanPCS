@@ -7,7 +7,7 @@ public import LeanPcs.Protocol.Compile.Rom.Complete
 # The rejections of the honest side in the random-oracle model
 
 Against the two random oracles, the honest side (`honestV`) says false only at a proof of work
-whose `2^25` nonces all fail. leanVM's potential of the oracles' log bounds it (`powPot`,
+whose `2^25` nonces all fail. The potential of the oracles' log bounds it (`powPot`,
 `Compile/Rom/Complete.lean`): over the proof-of-work positions in the log, the chance that the
 untried nonces all fail a grind of `Whir.queryGrindingBits` bits, which every grind of the
 opening is at most.

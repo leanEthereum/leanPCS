@@ -14,10 +14,10 @@ public import LeanPcs.Protocol.Compile.Rom.Prover
 /-!
 # The calls of leanPCS's honest prover
 
-Worst-case counts of the permutation calls, over the two calls of leanVM's random-oracle model
+Worst-case counts of the permutation calls, over the two calls of the random-oracle model
 (`KeccakCalls`), the permutation call `callKeccakF1600` standing for `π`:
 
-* `costLE_verifyWhir`: the cost of the verifier's program on a valid shape, in leanVM's calculus
+* `costLE_verifyWhir`: the cost of the verifier's program on a valid shape, in the cost calculus
   (`VerifierProgram.Costs`);
 * `grindRun`, the prover's run with the roots given: few calls, all short, in the duplex
   discipline;

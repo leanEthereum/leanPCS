@@ -1,5 +1,5 @@
 /-
-  Spec.Field.MulNBits
+  LeanPcs.MulNBits
 
   The product of `K` on its words in `ℕ`: its definitions, and the ladders that spread and pack
   the bits.
@@ -14,7 +14,7 @@ import Mathlib.Algebra.Group.Nat.Even
 /-!
 # `mulN` and its bit ladders
 
-The definitions of `mulN` (`Spec.Field.MulN` proves it the product of `K`), and the bits of
+The definitions of `mulN` (`LeanPcs.MulN` proves it the product of `K`), and the bits of
 `spreadN` and `packN` (`spreadN_bits`, `packN_bits`), each a ladder of shifts and masks halving the
 blocks (`SpreadInv`, `PackInv`). -/
 

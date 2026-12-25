@@ -167,7 +167,7 @@ section Sponge
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- **The hash over a permutation of the lanes is `common`'s sponge** of the padding
+/-- **The hash over a permutation of the lanes is `LeanPcs.Common`'s sponge** of the padding
 `Common.padding320` over the permutation read on states with a digest part of 40 bytes. -/
 theorem pcsHashWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
     pcsHashWith (lanePerm π₀) x =

@@ -9,7 +9,7 @@ public import LeanPcs.Sound.Rpm.Commit
 
 `pcsExtractor`, the straight-line extractor of `LeanPcs.Extraction`
 (`Security/LeanPcs.lean`): the extractor on hash answers (`extractOn`,
-`Pcs/Sound/Extractor.lean`) at the word under the root (`wordUnder`), on the hash evaluations of
+`LeanPcs.Sound.Extractor`) at the word under the root (`wordUnder`), on the hash evaluations of
 the commit log (`commitEvals`).
 
 * `pcsExtractor_of_static`: its correctness given the static condition (`extract_of_static`), on a
@@ -17,7 +17,7 @@ the commit log (`commitEvals`).
 * `commitExperiment_eq`, `prEvent_ood_commitExperiment_le`, `prEvent_rootHit_commitExperiment_le`:
   the experiment split at the commitment (`commitExperiment`) is `commitRun` at the opening phase
   followed by the verifier, and the probabilities of the extractor's events in it
-  (`Pcs/Sound/OodBind.lean`), at the deployed list bound.
+  (`LeanPcs.Sound.OodBind`), at the deployed list bound.
 -/
 
 @[expose] public section

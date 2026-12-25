@@ -2,7 +2,7 @@
   LeanPcs.Facts.Lanes
 
   A 64-bit lane and its eight little-endian bytes (`littleEndianLane`, `wordBytes`), read through
-  `Common.Lanes`.
+  `LeanPcs.Common.Lanes`.
 -/
 
 module

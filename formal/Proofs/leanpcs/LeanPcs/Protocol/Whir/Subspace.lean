@@ -3,7 +3,7 @@
 
   The F₂-subspaces `U_i` of `K` spanned by the first `i` powers of `x`, their vanishing
   polynomials `W_i`, and the normalized `Ŵ_i = W_i / W_i(e_i)`: the subspace polynomials of
-  leanVM's binary Reed-Solomon code.
+  the binary Reed-Solomon code.
 -/
 
 module
@@ -18,11 +18,9 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # Subspace vanishing polynomials
 
-Annex D ("Novel polynomial basis and additive NTT", `app:ntt`; Annex B §B.6 until `127510d1`) of
-the leanVM specification, `doc/leanvm/body/d-novel-basis.tex` at leanVM pin
-`127510d14c98ade4e8a97646c44fa7f1ff5e752d`. The definitions are the Annex's, and the
-lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved here; its first sentence, added at
-`127510d1` (each `W_i` has only the monomials `X^(2^j)`), is not formalized.
+Annex D ("Novel polynomial basis and additive NTT", `app:ntt`) of leanVM's specification. The
+definitions are the Annex's, and the lemma is its Lemma `lem:subspace`, parts (i) and (ii) proved
+here; its first sentence (each `W_i` has only the monomials `X^(2^j)`) is not formalized.
 
 * `basisVec c` is `e_c = x^c`, the word `K.ofBits (2^c)`; `e_0 = 1`.
 * `subspace i` is `U_i = ⟨e_0, …, e_{i-1}⟩_{F₂}`, the words `K.ofBits v` for `v < 2^i`

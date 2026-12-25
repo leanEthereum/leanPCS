@@ -6,25 +6,13 @@ public import LeanPcs.Protocol.ExperimentVcv
 import LeanPcs.Protocol.WithHash
 
 /-!
-# The statement's experiments are VCVio's
+# The statement's transcripts are VCVio's logs
 
-`Security/LeanVmSoundness.lean` and `LeanVmCompleteness.lean` state knowledge soundness and completeness
-over the statement's model (`Rpm.Comp`, run by `Rpm.run`, probabilities in `Rat`);
-`ExperimentVcv.lean` states them in
-VCVio, where the proofs are. Through `Common/Probability.lean` (`Rpm.toOracleComp`,
-`Rpm.Pr_run_le_iff`, `Rpm.forall_toOracleComp`, `Rpm.queryCostAtMost_permutationCallCost_iff`):
-
-* the verifier and the honest prover over the statement's `π`, read in VCVio, are them over VCVio's
-  (`toOracleComp_leanVmVerifier`, `toOracleComp_prove`);
-* the adversary's run with its queries recorded (`Rpm.recordQuery`), read in VCVio, is its run with
-  VCVio's log, the log read entry by entry as the statement's transcript (`transcriptOfVcv`,
-  `toOracleComp_run_interp_recordQuery`);
-* so the experiments, read in VCVio and run, are VCVio's (`knowledgeSoundnessExperiment_eq`,
-  `completenessExperiment_eq`), the bounds in `Rat` VCVio's in `ℝ≥0∞` (`Rpm.ofReal_bound`),
-  and the extractor a program computes reads the same numbers from either transcript
-  (`extractorComputedBy_transcriptOfVcv`).
-
-`knowledgeSoundness_extractorComputedBy_iff_vcv` and `completeness_iff_vcv` conclude.
+The statement's model (`Rpm.Comp`, run by `Rpm.run`, probabilities in `Rat`) read in VCVio, where
+the proofs are (`LeanPcs.Common.Probability`: `Rpm.toOracleComp`): the adversary's run with its
+queries recorded (`Rpm.recordQuery`), read in VCVio, is its run with VCVio's log, the log read
+entry by entry as the statement's transcript (`transcriptOfVcv`,
+`toOracleComp_run_interp_recordQuery`).
 -/
 
 @[expose] public section
@@ -37,8 +25,6 @@ namespace LeanPcs
 open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationQuery)
-
-/-! ## The verifier and the prover over the statement's `π` -/
 
 /-! ## The adversary's transcript -/
 
@@ -83,12 +69,6 @@ theorem toOracleComp_run_interp_recordQuery {α : Type} (c : Rpm.Comp α) :
       refine bind_congr fun u ↦ ih u _ _ ?_
       rw [transcriptOfVcv, transcriptOfVcv, List.map_append]
       rfl
-
-/-! ## Knowledge soundness -/
-
-/-! ## The extractor a program computes -/
-
-/-! ## Completeness -/
 
 end LeanPcs
 

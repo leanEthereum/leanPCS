@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.FieldOracle
 
-  The instances that make leanVM's fields usable by ArkLib's oracle-reduction framework: uniform
+  The instances that make the fields `K` and `E` usable by ArkLib's oracle-reduction framework: uniform
   sampling of challenges in `E`, and the inner-product oracle on a committed column.
 -/
 
@@ -22,13 +22,12 @@ public import VCVio.OracleComp.Constructions.SampleableType.Basic
   `KoalaBear.Ext6.sampleableType`.
 * `innerProductOracle`: the interface of the one committed oracle, the stack, on `Column n`,
   the value table of a `K`-multilinear on `n` variables. A query is a weight `W : Weight E n`
-  (specification Definition 3.13, `def:ipcs`, `doc/leanvm/body/03-proving-primitives.tex`
-  at `127510d14c98ade4e8a97646c44fa7f1ff5e752d`): a table over the cube with an evaluator of its
+  (Definition 3.13 of leanVM's specification, `def:ipcs`): a table over the cube with an evaluator of its
   extension the verifier can run. The answer is `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E`. An evaluation
   `q̃(p)` at a point `p ∈ E^n` is the answer to the equality kernel `eqWeight p`
   (`answer_eqWeight`).
 The scalars and coefficient lists a phase sends need no interface of their own: a one-message
-schedule (`LeanPcs.Protocol.ToArkLib.Schedule`) reads its message whole.
+schedule reads its message whole.
 
 ## Wrong readings excluded
 

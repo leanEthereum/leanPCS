@@ -1,7 +1,7 @@
 /-
   LeanPcs.Protocol.Field
 
-  The proof system's columns over leanVM's fields, and the size of the challenge field.
+  The proof system's columns over `K` and `E`, and the size of the challenge field.
 -/
 
 module
@@ -12,8 +12,8 @@ public import CompPoly.Multilinear.Basic
 /-!
 # Fields for the proof system
 
-leanVM's columns take values in `K` and its challenges in `E`, the cubic extension of `K`
-(`Spec.Field.Field`).
+The columns take values in `K` and the challenges in `E`, the cubic extension of `K`
+(`Spec.Field`).
 
 * `Column n`: the value table of a `K`-multilinear on `n` variables, the stack's content.
 * `card_E`: `Fintype.card E = 2^192`, the one cardinality fact every error bound rewrites with.

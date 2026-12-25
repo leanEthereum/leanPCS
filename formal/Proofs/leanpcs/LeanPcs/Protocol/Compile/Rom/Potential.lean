@@ -22,7 +22,7 @@ variable {dw : ℕ} {kit : HashKit dw}
 /-!
 ## Decoding a log
 
-The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.Sound`) reads the log of the random
+The random-oracle theorem (`LeanPcs.Protocol.Compile.Rom.SoundG`) reads the log of the random
 oracles, entry by entry and in order, as moves of the verifier program `P` from the seed
 (`decode`). The reading is a fold: each entry is read with the entries before it (`decStep`).
 Only permutation entries are read; a hash entry leaves the decoder as it is.
