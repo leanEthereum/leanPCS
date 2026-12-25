@@ -39,26 +39,29 @@ fn the_drafts_test_cases() {
     let (c0, c1) = (c(0), c(1));
     assert_eq!(c0.len(), 90 + 24);
     assert!(evm_link::wire::well_formed(&c0));
-    assert_eq!(hex(&claim_hash(&c0)), "e492ca525574599df56ba2ddab42882716d52b8b2b78f252811a161be3214effebf6f003d733d13a");
-    assert_eq!(hex(&claim_hash(&c1)), "17c42bbb9ef3c50d2fe850a2a1c5e0b0139c00362adff0e7e1fe2534706725ff3a2509ca80f2a645");
+    assert_eq!(hex(&claim_hash(&c0)), "5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13");
+    assert_eq!(hex(&claim_hash(&c1)), "5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962");
+    // h40 is SHAKE256-320 of `tag32 || x`.
+    let tagged = [&b"leanPCS-claim"[..], &[0; 19], &c0].concat();
+    assert_eq!(claim_hash(&c0), shake256_320(&tagged).0);
     let statement = pcs_statement(&[&c0, &c1]);
-    assert_eq!(hex(&statement), "49fe0bede534054fd55b8e441715107e6fe215c2cd3a406e14a2d3cb8d32a1e8ca1bce959d40f626");
+    assert_eq!(hex(&statement), "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996");
     assert_eq!(
         hex(&pcs_statement(&[&c1, &c0])),
-        "f7ae4cbd9da1b9f93ba9b48e3d6738880b1d5f4addf78b290b1367a4934d89b9b19114b20c92ecfa"
+        "766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502"
     );
     // The five K words, in circuit input order: 8-byte big-endian words.
     let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_be_bytes(w.try_into().unwrap())).collect();
     assert_eq!(
         words,
-        [0x49fe0bede534054f, 0xd55b8e441715107e, 0x6fe215c2cd3a406e, 0x14a2d3cb8d32a1e8, 0xca1bce959d40f626]
+        [0xb4a4995367b8ffab, 0x710c28234ca53215, 0x7bda24910274943b, 0xf071cd588e95d414, 0x45ac227832496996]
     );
 
-    // n = 7, 24 and 32 (no claim fills a 136-byte block exactly: 32 + 90 + 24 n + 1 is odd).
+    // n = 7, 24 and 32.
     for (n, zeros, expected) in [
-        (7u8, 256, "fe4117485213d8154f80f78e11ed35da59b99ec230cc7c66820eebf084201282d2b63a9ec8974bea"),
-        (24, 664, "1ffda4e41aed05b5e22559919af35e7ea396ef013a0ed2138f060ce758f5ba47dd1649a9daf61202"),
-        (32, 856, "4992e6b78a21fe6db7a75187a46c2ba26832b767a921af6dab5faa0fa49d87f409316bc7cb52970e"),
+        (7u8, 256, "7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb"),
+        (24, 664, "f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf"),
+        (32, 856, "66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16"),
     ] {
         let claim = [&[1, n][..], &vec![0; zeros]].concat();
         assert_eq!(claim.len(), 90 + 24 * n as usize);

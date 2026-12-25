@@ -283,12 +283,26 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
             matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
             "{name}: claim hash {k}"
         );
-        // The claim's hash without the tag (π2v9's `K320` of the claim alone) is not the circuit's.
+        // The claim's hash without the tag (SHAKE256-320 of the claim alone) is not the circuit's.
         let mut other = c.public.clone();
-        other.claim_hashes[k] = pcs_claim::lean_pcs::k320(&v.claims[hashed[k]]);
+        other.claim_hashes[k] = pcs_claim::lean_pcs::shake256_320(&v.claims[hashed[k]]);
         assert!(
             matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
             "{name}: claim hash {k} untagged"
+        );
+        // Nor is the previous `h40` of the tagged claim (`keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[..8]`).
+        let tagged = [
+            &leanvm_rec::statement::tag32(leanvm_rec::statement::CLAIM_TAG)[..],
+            &v.claims[hashed[k]],
+        ]
+        .concat();
+        let keccak = |suffix: u8| primitives::hash::hash(&[&tagged[..], &[suffix]].concat());
+        let mut other = c.public.clone();
+        other.claim_hashes[k][..32].copy_from_slice(&keccak(0));
+        other.claim_hashes[k][32..].copy_from_slice(&keccak(1)[..8]);
+        assert!(
+            matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
+            "{name}: claim hash {k} by two Keccak-256"
         );
     }
     // The hashes in another order (the statement hashes them in π1's claims' order).
@@ -431,6 +445,30 @@ fn keccak_rec4_128_any_stream() {
                 m.limbs.len(),
                 recorded.graph.zero.len()
             );
+        }
+    });
+}
+
+/// π2's circuit at the committed vectors (8, 128 and 400 signatures) in D8t's rows of 8 and S32's of 32: the counts and
+/// the fill, as `report` prints them.
+#[test]
+#[ignore = "compiles π2's circuit at three shapes in both widths (2^24 and 2^23 positions)"]
+fn fills() {
+    vectors::deep(|| {
+        for name in ["keccak8_rec4", leanvm_rec::PI1_VECTOR_128, leanvm_rec::PI1_VECTOR_400] {
+            let (v, recorded, stream, _) = real(name);
+            let inputs = Inputs {
+                program_iv: PROGRAM_IV,
+                public: v.public,
+                stream: &stream,
+            };
+            for (layout, log_width) in [("D8t", LOG_WIDTH), ("S32", leanvm_rec::circuit::compile::S32_LOG_WIDTH)] {
+                report(
+                    name,
+                    layout,
+                    &leanvm_rec::circuit::compile::pi2(&recorded, &inputs, log_width),
+                );
+            }
         }
     });
 }

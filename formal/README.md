@@ -28,11 +28,16 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments
   and membership's `h40` are calls of it. The relations (membership's Keccak-256 Merkle path, π1's `KvHolds`), π2's
   circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
+- **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
+  leanPCS's tree hash). Over `π`, two claim lists of one `pcs_statement` computed in a game of `Q` calls have
+  probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`: a capacity collision,
+  `capBad_le`, or a SHAKE256-320 collision, `shakeCollision_le`): 160.0 bits as `−log₂ sup min(1, ε)/T`, the
+  collisions about `T²/2^320`. Membership's frame charges it at its game's calls `g`: `frameTerm = g²/2^320`.
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership's
   completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^41` for π1).
-  The Keccak-256 collisions, quadratic, cap the soundness bounds near `2^125`–`2^128` calls: π1's and π2's
-  transcripts', and the frame's `h40`'s (membership's transcript is a SHAKE256-320 chain, its collisions at `2^-320`).
+  The Keccak-256 collisions of π1's and π2's transcripts, quadratic, cap their soundness bounds near `2^125` calls
+  (membership's transcript and `h40` are SHAKE256-320, their collisions about `T²/2^320`).
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
@@ -44,7 +49,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | the contract is the verifier; the games' verifier the deployed one, the deployed index commitment the games' honest one | `Membership.Contract.contractIsVerifier`, `modelIsDeployed` | exact: `Spec.Membership.contract` is `Spec.Evm.run` of the recorded graph `Data.graph`; the model at `Data.indexCommitment`, leanPCS's commitment with Keccak-f[1600] of the index's words (`MembershipIndexIsDeployed`) | `index` for the model (the bytecode: "Trusted") |
-| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·chainCount/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT ≈ 2^39.30`, `2^-152.70` a call), `g(6g+2)/2^320`, `g²/2^256` (the frame's `h40`), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 4g²/2^508`: 128.0 bits, the frame's `h40` the limit; 152.7 without it | none |
+| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·chainCount/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT ≈ 2^39.30`, `2^-152.70` a call), `g(6g+2)/2^320`, `g²/2^320` (the frame's `h40`), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 4g²/2^508`: 152.7 bits, the chain the limit | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + 349/2^128 + Q/2^187 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
@@ -85,7 +90,8 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 - **The recursion's knowledge soundness is a reduction, not a bound.** `KnowledgeSoundnessReduction` bounds a break by
   `pi2Bound` (proved) plus the probabilities that two adversaries built explicitly from the given one (with π2's
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
-  collision at Keccak-f[1600]. Both are at a fixed function: no theorem bounds them. The random-permutation analogue
+  collision at Keccak-f[1600] (a SHAKE256-320 collision). Both are at a fixed function: no theorem bounds them (the
+  second's analogue over `π` is `PcsUse.statementCollision_le`'s, about `T²/2^320`). The random-permutation analogue
   of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 124.5 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
@@ -135,7 +141,7 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
   `pi2-witness-check --points` evaluates it at six other commitments a deployment (`otherSetups`: an all-zero root
   with the answers `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, two pseudo-random
   ones): true at all 24 (5.8 min, 43 GB, all at once on an AMD EPYC 9355P). The S32 plan's value count moves with `s`
-  (6,530,691 to 6,531,185 at 128 signatures), D8t's does not. With the `witness` check it gives `witnessCheck`, so
+  (6,379,854 to 6,380,348 at 128 signatures), D8t's does not. With the `witness` check it gives `witnessCheck`, so
   soundness's `setupCheck`, at every setup commitment (`Pi2.Complete.witnessCheck_all`, `setupCheck_all`). Why it is
   not proved: the check runs π2's compiler, its layout and the witness plan on π1's graph with the commitment's bits as
   constants; invariance needs a proof about the whole compiler, and charging the commitments where it fails instead
@@ -143,7 +149,8 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 
 **Trusted.** What the statements rest on beyond `Hypotheses`:
 - Keccak-f[1600] modelled as a random permutation (every bound above is in that model); for the recursion's two
-  unbounded terms, π1's Fiat–Shamir and `h40`'s collision resistance at the fixed Keccak-f[1600] (above).
+  unbounded terms, π1's Fiat–Shamir and `h40`'s (SHAKE256-320's) collision resistance at the fixed Keccak-f[1600]
+  (above).
 - The deployed setup constants (membership's index, π1's two, π2's) are evaluated hypotheses (`index`, `pi1Setups`,
   `pi2Setups`) stated in the theorem (`MembershipModelIsDeployed`, `RecursionTheorems.pi1Setups`,
   `Pi2ModelIsDeployed`); π2's at 8 signatures are evaluated by `pi2-setup-check` but in no theorem. `pi1Setups` is an
@@ -383,8 +390,8 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 | `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's nine SHAKE256-320 calls, `PcsUse.ShakeChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s lists `86`, `58` by `decide +kernel`); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
 **`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^153` calls (above it `ksBound Q ≥ 1`):
-`frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` collision over `π`;
-`FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor reads at
+`frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` (SHAKE256-320) collision over
+`π`; `FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor reads at
 `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `badAlpha = 3·2^24 + 4`
 values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's `r`, chosen from the
 words extracted at the roots absorbed before them, `listW = 2·86` and `listT = 2·58` candidates a root, each a

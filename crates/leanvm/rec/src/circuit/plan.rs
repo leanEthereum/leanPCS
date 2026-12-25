@@ -8,8 +8,8 @@
 //! 1. **The sequential words** (one thread): every value outside the Keccak-f permutations' rows (free bits and
 //!    limbs given by the inputs, XORs, nonzero constants, packings, `E` units; a copy is its operand's word, a zero
 //!    constant the zero word), in value order, and each permutation's 1600 output bits, computed natively
-//!    (`primitives::hash::keccak_f`) where its first output was made. The Keccak-256 chain is so computed first, at
-//!    the cost of its native permutations (116 at the reference shape).
+//!    (`primitives::hash::keccak_f`) where its first output was made. The Keccak-256 chain and the claims'
+//!    SHAKE256-320 are so computed first, at the cost of their native permutations (124 at the reference shape).
 //! 2. **The permutations' words** (in parallel): every permutation's rows are one *template*'s (checked when the
 //!    plan is made: the same local program on its inputs, its *leaves*: one template a last round's planes made), a program on bits
 //!    (coefficients 1, `κ` bits) that the plan compiles and runs on 64 permutations at once, bit `b` of a word

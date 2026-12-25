@@ -146,12 +146,12 @@ fn keccak256_on_random_inputs() {
 }
 
 /// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`): Keccak-256,
-/// the rate lanes and `K320` on random inputs, the circuit holding and every wired change caught.
+/// the rate lanes and SHAKE256-320 on random inputs, the circuit holding and every wired change caught.
 #[test]
 fn s32_keccak_on_random_inputs() {
     check_keccak(5);
     rate_lanes(5);
-    k320_random(5);
+    shake320_random(5);
 }
 
 /// S32's rows a permutation: 64 θ rows and `23 · 64` slice rows; a digest's last round 13 `chi` rows (plane 0's 64
@@ -245,18 +245,64 @@ fn rate_lanes(log_width: u8) {
     }
 }
 
-/// `K320` (`Sponge::k320`, the frame payload of a leanPCS claim) on messages of every block case (shorter than a block,
-/// a block's last bytes holding the suffix and padding, the suffix alone in a new block, several blocks), the later
-/// blocks' bits XORed at their own slots as the compiler makes them: the circuit holds, the payloads are
-/// `pcs_claim::lean_pcs::k320`'s, and changed words at wired positions are caught.
+/// SHAKE256-320 (`Sponge::shake256_320`, the claims' `h40` of their tagged encodings) on messages of every block case
+/// (shorter than a block, a block's last byte holding `0x9F`, the padding alone in a new block, several blocks), the
+/// later blocks' bits XORed at their own slots as the compiler makes them: the circuit holds, the outputs are
+/// `pcs_claim::lean_pcs::shake256_320`'s, and changed words at wired positions are caught.
 #[test]
-fn k320_on_random_inputs() {
-    k320_random(LOG_WIDTH);
+fn shake320_on_random_inputs() {
+    shake320_random(LOG_WIDTH);
 }
 
-fn k320_random(log_width: u8) {
+/// The bits of `m`: a copy in the first block (it ends at the permutation's input slot); after it, a fused bit, or (with
+/// `mixed`) also a plain bit through an XOR unit or a constant.
+fn message_bits(
+    b: &mut Builder,
+    sponge: &mut Sponge,
+    bools: &mut Bools,
+    m: &[u8],
+    mixed: Option<&mut u64>,
+) -> Vec<Bit> {
+    let mut mixed = mixed;
+    m.iter()
+        .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
+        .enumerate()
+        .map(|(i, bit)| {
+            if i < super::keccak::RATE_BITS {
+                return Bit::V(bools.bit_and_copy(&mut *b, bit).1);
+            }
+            match mixed.as_deref_mut().map(|seed| xorshift(seed) % 4) {
+                Some(0) => Bit::V(bools.bit(&mut *b, bit)),
+                Some(1) => {
+                    if bit {
+                        Bit::One
+                    } else {
+                        Bit::Zero
+                    }
+                }
+                _ => {
+                    let (v, slot) = bools.bit_fused(&mut *b, bit);
+                    sponge.fused.insert(v, slot);
+                    Bit::V(v)
+                }
+            }
+        })
+        .collect()
+}
+
+fn output_bytes(f: &Finished, out: &[Value]) -> [u8; 40] {
+    let mut got = [0u8; 40];
+    for (i, &v) in out.iter().enumerate() {
+        let w = f.words[v as usize];
+        assert!(w == K(0) || w == K(1), "an output bit is a bit");
+        got[i / 8] |= (w.0 as u8) << (i % 8);
+    }
+    got
+}
+
+fn shake320_random(log_width: u8) {
     let mut seed = 0x2545_f491_4f6c_dd1du64;
-    let lens = [0usize, 90, 134, 135, 136, 271, 642, 714, 738, 762];
+    let lens = [0usize, 90, 134, 135, 136, 271, 272, 674, 746, 770, 794];
     let messages: Vec<Vec<u8>> = lens
         .iter()
         .map(|&len| (0..len).map(|_| xorshift(&mut seed) as u8).collect())
@@ -264,25 +310,14 @@ fn k320_random(log_width: u8) {
     let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
-    let mut copies = super::units::Copies::new(&mut b);
-    let mut payloads = Vec::new();
+    let mut outs = Vec::new();
+    let perms = sponge.permutations;
     for m in &messages {
-        let bits: Vec<Bit> = m
-            .iter()
-            .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
-            .enumerate()
-            .map(|(i, bit)| {
-                Bit::V(if i < super::keccak::RATE_BITS {
-                    bools.bit_and_copy(&mut b, bit).1
-                } else {
-                    let (v, slot) = bools.bit_fused(&mut b, bit);
-                    sponge.fused.insert(v, slot);
-                    v
-                })
-            })
-            .collect();
-        payloads.push(sponge.k320(&mut b, &mut copies, &bits));
+        let bits = message_bits(&mut b, &mut sponge, &mut bools, m, None);
+        outs.push(sponge.shake256_320(&mut b, &bits));
     }
+    let blocks: usize = lens.iter().map(|len| len / 136 + 1).sum();
+    assert_eq!(sponge.permutations - perms, blocks, "one permutation a block");
     assert_eq!(
         sponge.close_fused(&mut b),
         0,
@@ -294,14 +329,13 @@ fn k320_random(log_width: u8) {
         Ok(()),
         "every pull equals its push"
     );
-    for (m, p) in messages.iter().zip(&payloads) {
-        let mut got = [0u8; 40];
-        for (i, &v) in p.iter().enumerate() {
-            let w = f.words[v as usize];
-            assert!(w == K(0) || w == K(1), "a payload bit is a bit");
-            got[i / 8] |= (w.0 as u8) << (i % 8);
-        }
-        assert_eq!(got, pcs_claim::lean_pcs::k320(m), "K320 of {} bytes", m.len());
+    for (m, out) in messages.iter().zip(&outs) {
+        assert_eq!(
+            output_bytes(&f, out),
+            pcs_claim::lean_pcs::shake256_320(m),
+            "SHAKE256-320 of {} bytes",
+            m.len()
+        );
     }
     let wired: Vec<usize> = (0..f.stats.positions_used)
         .filter(|&i| f.circuit.sigma[i] as usize != i)
@@ -315,21 +349,66 @@ fn k320_random(log_width: u8) {
     println!("{:?}", f.stats);
 }
 
-/// `Sponge::k320` (from the adversarial review of the leanPCS switch) on every message length `0 ..= 420` bytes, around
-/// the 5- and 6-block boundaries and at π1's claims' lengths (`90 + 24n` bytes), the bits of several kinds (a copy in
-/// the first block; after it, a fused bit, a plain bit through an XOR unit, or a constant): the circuit holds and the
-/// payloads are `pcs_claim::lean_pcs::k320`'s.
+/// SHAKE256-320 in the circuit against an independent SHAKE256 (Python's `hashlib.shake_256(m).digest(40)`) of
+/// `m = (i mod 251)_i`, at the padding's cases: `0x1F … 0x80` in one block, `0x9F` (135, 271 bytes), the padding alone
+/// in a new block (136, 272 bytes), and a tagged claim's length at 27 variables (770 bytes).
 #[test]
-fn k320_at_all_lengths() {
-    k320_lengths(LOG_WIDTH);
+fn shake320_known_answers() {
+    #[rustfmt::skip]
+    let known: [(usize, &str); 11] = [
+        (0, "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762fd75dc4ddd8c0f200"),
+        (1, "b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821"),
+        (32, "69f07c8840ce80024db30939882c3d5bbc9c98b3e31e4513ebd2ca9b4503cdd3c9c90742452c7173"),
+        (134, "391d31c757ba04f9ba9eb6b9293e297f09d07e52b6b66eb6d6c62837ed76e55e1978aa9a26c9dedd"),
+        (135, "c45dae624ad8a2f5aa7bac9d7557737fd91c96eedb70a6be5574d57a844eade07f4056bf081a1098"),
+        (136, "b7ff4073b3f5a8eabd6e17705ca7f6761a31058f9df781a6a47e3a3063b9d67a757e8dbf043dac48"),
+        (137, "01d90952c642a5eb2a8fc9d713f843a45d7ac05132dddcb2efc9bebc27e37bcbe42130c36f354025"),
+        (271, "946985982420b82481721a498ef0c8668d553177fd0da17bc67db9d2034d12ea378e76e66dfe75ec"),
+        (272, "e3299fa992163e7ffc875aff708dac93d2157e9b4ccaa2a13ba1ca4ef0b40f29a8922462cee97394"),
+        (273, "3bf949e3523de3b5a8cb9e105ae817050987d0f31655722fa601e460d60c5dda489a05902b8fc332"),
+        (770, "e7666764fe125d1bfc210ea1a4ab5ba1545176cafcf840341c9598168ecf25426f5742d838c03c36"),
+    ];
+    for log_width in [LOG_WIDTH, 5] {
+        let mut b = Builder::new(log_width);
+        let mut sponge = Sponge::new(&mut b);
+        let mut bools = Bools::new(&mut b);
+        let mut outs = Vec::new();
+        for &(len, _) in &known {
+            let m: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+            let bits = message_bits(&mut b, &mut sponge, &mut bools, &m, None);
+            outs.push(sponge.shake256_320(&mut b, &bits));
+        }
+        assert_eq!(sponge.close_fused(&mut b), 0);
+        let f = b.finish();
+        assert_eq!(f.circuit.check(&f.witness, &no_public()), Ok(()));
+        for (&(len, hex), out) in known.iter().zip(&outs) {
+            let want: Vec<u8> = (0..40)
+                .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("hex"))
+                .collect();
+            assert_eq!(
+                output_bytes(&f, out)[..],
+                want[..],
+                "SHAKE256-320 of {len} bytes, rows of 2^{log_width}"
+            );
+        }
+    }
 }
 
-fn k320_lengths(log_width: u8) {
+/// `Sponge::shake256_320` on every message length `0 ..= 420` bytes, around the 4-, 5- and 6-block boundaries and at
+/// π1's tagged claims' lengths (`122 + 24n` bytes), the bits of several kinds (a copy in the first block; after it, a
+/// fused bit, a plain bit through an XOR unit, or a constant): the circuit holds and the outputs are
+/// `pcs_claim::lean_pcs::shake256_320`'s.
+#[test]
+fn shake320_at_all_lengths() {
+    shake320_lengths(LOG_WIDTH);
+}
+
+fn shake320_lengths(log_width: u8) {
     let mut seed = 0x1234_5678_9abc_def1u64;
     let mut lens: Vec<usize> = (0..=420).collect();
     lens.extend(540..=548);
     lens.extend(676..=684);
-    lens.extend([738, 714, 642, 762, 810, 815, 816, 817, 858]);
+    lens.extend([674, 746, 770, 794, 810, 815, 816, 817, 858]);
     let mut checked = 0;
     for batch in lens.chunks(40) {
         let messages: Vec<Vec<u8>> = batch
@@ -339,36 +418,10 @@ fn k320_lengths(log_width: u8) {
         let mut b = Builder::new(log_width);
         let mut sponge = Sponge::new(&mut b);
         let mut bools = Bools::new(&mut b);
-        let mut copies = super::units::Copies::new(&mut b);
-        let mut payloads = Vec::new();
+        let mut outs = Vec::new();
         for m in &messages {
-            let bits: Vec<Bit> = m
-                .iter()
-                .flat_map(|byte| (0..8).map(move |j| byte >> j & 1 == 1))
-                .enumerate()
-                .map(|(i, bit)| {
-                    if i < super::keccak::RATE_BITS {
-                        Bit::V(bools.bit_and_copy(&mut b, bit).1)
-                    } else {
-                        match xorshift(&mut seed) % 4 {
-                            0 => Bit::V(bools.bit(&mut b, bit)),
-                            1 => {
-                                if bit {
-                                    Bit::One
-                                } else {
-                                    Bit::Zero
-                                }
-                            }
-                            _ => {
-                                let (v, slot) = bools.bit_fused(&mut b, bit);
-                                sponge.fused.insert(v, slot);
-                                Bit::V(v)
-                            }
-                        }
-                    }
-                })
-                .collect();
-            payloads.push(sponge.k320(&mut b, &mut copies, &bits));
+            let bits = message_bits(&mut b, &mut sponge, &mut bools, m, Some(&mut seed));
+            outs.push(sponge.shake256_320(&mut b, &bits));
         }
         assert_eq!(sponge.close_fused(&mut b), 0);
         let f = b.finish();
@@ -377,16 +430,15 @@ fn k320_lengths(log_width: u8) {
             Ok(()),
             "every pull equals its push"
         );
-        for (m, p) in messages.iter().zip(&payloads) {
-            let mut got = [0u8; 40];
-            for (i, &v) in p.iter().enumerate() {
-                let w = f.words[v as usize];
-                assert!(w == K(0) || w == K(1));
-                got[i / 8] |= (w.0 as u8) << (i % 8);
-            }
-            assert_eq!(got, pcs_claim::lean_pcs::k320(m), "K320 of {} bytes", m.len());
+        for (m, out) in messages.iter().zip(&outs) {
+            assert_eq!(
+                output_bytes(&f, out),
+                pcs_claim::lean_pcs::shake256_320(m),
+                "SHAKE256-320 of {} bytes",
+                m.len()
+            );
             checked += 1;
         }
     }
-    println!("K320 agrees on {checked} lengths, rows of 2^{log_width}");
+    println!("SHAKE256-320 agrees on {checked} lengths, rows of 2^{log_width}");
 }

@@ -22,8 +22,8 @@
 //!   ones (`keccak::Constants`);
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
 //! - π1's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
-//!   draft's `h40("leanPCS-claim", claim) = keccak256(tag32 ‖ claim ‖ 0x00) ‖ keccak256(tag32 ‖ claim ‖ 0x01)[0..8]`
-//!   ([`Sponge::k320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
+//!   draft's `h40("leanPCS-claim", claim)`, the first 40 bytes of `SHAKE256(tag32 ‖ claim)`
+//!   ([`Sponge::shake256_320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
 //!   and the contract encodes the other claims only (π2v10, `docs/frame.md`; `docs/recursion.md`).
 //!
@@ -51,9 +51,9 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
-/// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 751, 727 and 655 bytes, twenty permutations;
-/// 95.5% of `2^24` at 128 signatures, 97.1% at 400), with its transcript and the trimmed last rounds
-/// (`docs/recursion.md`).
+/// at 128 signatures, 28 at 400, `C2`'s at 26 and 28, `F`'s at 23: tagged, 770, 746 and 674 bytes at 128 signatures,
+/// SHAKE256-320's 6, 6 and 5 permutations; 93.3% of `2^24` at 128 signatures, 94.8% at 400), with its transcript and
+/// the trimmed last rounds (`docs/recursion.md`).
 pub const HASHED_CLAIMS: [usize; 3] = [0, 1, 2];
 
 /// The positions `π2`'s circuit must fit: `2^24`, D8t's design point; its quotient commitment `Q` is then a `2^28` stack
@@ -772,8 +772,8 @@ fn compile_hashing(
                 8 * (tag.len() + encoding.len()),
                 "a message bit a tagged claim's bit"
             );
-            // `h40` is `K320` of the tagged claim: two Keccak-256 sharing its whole blocks.
-            let hash = sponge.k320(&mut b, &mut copies, &message);
+            // `h40` is SHAKE256-320 of the tagged claim: one sponge, its output the last state's first five lanes.
+            let hash = sponge.shake256_320(&mut b, &message);
             let hash_bit = |i: usize| hash[i];
             let limbs: [Value; PAYLOAD_WORDS] =
                 std::array::from_fn(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&hash_bit, 8 * l, 8)));

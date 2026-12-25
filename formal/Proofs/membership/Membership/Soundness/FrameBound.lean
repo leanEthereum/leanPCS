@@ -8,7 +8,7 @@ public import Membership.Soundness.Runs
 **`frame_le`**: a frame accepted with openings of other claims than the PIOP's has two lists of claims of one
 `pcs_statement` in the transcript, both computed over the model's `π` (the PIOP's, returned by the contract, and the
 openings', computed by the block; `always_experimentC`): `PcsUse.statementCollision_le` on the capped experiment
-(`Pr_capped`), of at most `gameCalls Q` calls: `frameTerm Q = gameCalls Q² / 2^256` (Keccak-256's 256 bits), and
+(`Pr_capped`), of at most `gameCalls Q` calls: `frameTerm Q = gameCalls Q² / 2^320` (SHAKE256-320's 320 bits), and
 capacity collisions and the transfer's.
 -/
 
@@ -54,7 +54,7 @@ set_option exponentiation.threshold 1024 in
 theorem frame_arith (Q : ℕ) :
     (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +
         ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-      (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((Security.Membership.gameCalls Q * 2 ^ 64 : ℕ) : ℚ) / 2 ^ 320 +
+      (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 320 +
         ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) =
       Security.Membership.frameTerm Q +
         (((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) / 2 ^ 512 +

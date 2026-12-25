@@ -8,14 +8,13 @@ public import Spec.Membership.Prover
 
 In the random-permutation model (`Probability.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-Keccak-256 (`h40`) and SHAKE256-320 (the transcript, leanPCS's trees) call a call of the permutation.
+SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permutation.
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`, a sum of named terms: 128.0 bits, the worst case over every number of calls `T` as
+  accepted; bound `ksBound Q`, a sum of named terms: 152.7 bits, the worst case over every number of calls `T` as
   `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
-  honest opening's calls), the frame's `h40` collision the limit (152.7 without it). No running time is asked of the
-  extractor.
+  honest opening's calls), the chain the limit. No running time is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
@@ -167,8 +166,8 @@ def chainTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * chainCount / 2 ^ 192
 before, or a word under a known root (`6 |H| + 2` digests of `2^320`). -/
 def stateTerm (Q : Nat) : Rat := (gameCalls Q : Rat) * (6 * gameCalls Q + 2) / 2 ^ 320
 
-/-- **The frame's `h40` statement collision** (Keccak-256, 256 bits). -/
-def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 256
+/-- **The frame's `h40` statement collision** (SHAKE256-320, 320 bits). -/
+def frameTerm (Q : Nat) : Rat := (gameCalls Q : Rat) ^ 2 / 2 ^ 320
 
 /-- **The openings' extraction**: leanPCS's at each of the three claims, on the setup's, the adversary's, the PIOP
 contract's (`2^9`) and three verifications' calls. -/
@@ -187,8 +186,8 @@ def modelTerm (Q : Nat) : Rat :=
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
 game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^152.7` (the chain)
-`+ T² / 2^256` (the frame's `h40`) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index), so `128.0` bits as
-`−log₂ sup min(1, ε)/T`, and `152.7` without the frame's term. -/
+`+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 8 T² / 2^320` (the states and the frame's `h40`), so
+`152.7` bits as `−log₂ sup min(1, ε)/T`. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 

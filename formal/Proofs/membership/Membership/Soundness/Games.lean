@@ -9,6 +9,7 @@ public import PcsUse.Sponge
 public import PcsUse.Basic
 public import PcsUse.Cost
 public import LeanPcs.Sound.Calls
+public import LeanPcs.Natural
 
 /-!
 # The traced experiment as a recorded game
@@ -83,26 +84,16 @@ theorem shake_cost_le (d : Bytes) {n : ℕ} (h : d.length ≤ n) :
       (LeanPcs.Sound.Calls.blocks n) :=
   cost_mono (shake_cost d) (blocks_mono h)
 
-/-- `K320` of `x`: two blocks counts of `x` and one byte. -/
-theorem k320_cost (x : Bytes) {n : ℕ} (h : x.length + 1 ≤ n) :
-    (Spec.Frame.k320With Rpm.queryPermutation x).QueryCostAtMost Rpm.permutationCallCost
-      (LeanPcs.Sound.Calls.blocks n + LeanPcs.Sound.Calls.blocks n) := by
-  unfold Spec.Frame.k320With Spec.keccak256With
-  refine cost_bind (cost_map _ (keccak_cost_le _ (by simpa using h))) fun _ ↦ ?_
-  rw [← Nat.add_zero (LeanPcs.Sound.Calls.blocks n)]
-  exact cost_bind (cost_map _ (keccak_cost_le _ (by simpa using h))) fun _ ↦ cost_pure _ 0
+/-- `h40(tag, x)`: the blocks count of `tag32 ‖ x`. -/
+theorem h40_cost (tag x : Bytes) {n : ℕ} (h : (Spec.Frame.tag32 tag ++ x).length ≤ n) :
+    (Spec.Frame.h40With Rpm.queryPermutation tag x).QueryCostAtMost Rpm.permutationCallCost
+      (LeanPcs.Sound.Calls.blocks n) :=
+  cost_map _ (cost_mono (shake_cost _) (blocks_mono h))
 
-/-- `K320`'s value has 40 bytes. -/
-theorem always_k320 (x : Bytes) :
-    Always (Spec.Frame.k320With Rpm.queryPermutation x) fun h ↦ h.length = 40 := by
-  unfold Spec.Frame.k320With Spec.keccak256With
-  refine PcsUse.always_bind (PcsUse.always_map (P := fun h : Bytes ↦ h.length = 32) ?_) fun h0 h0l ↦
-    PcsUse.always_bind (PcsUse.always_map (P := fun h : Bytes ↦ h.length = 32) ?_) fun h1 h1l ↦ ?_
-  · exact (always_true _).mono fun d _ ↦ KeccakHash.digestBytes_length d
-  · exact (always_true _).mono fun d _ ↦ KeccakHash.digestBytes_length d
-  · show (h0 ++ h1.take 8).length = 40
-    rw [List.length_append, List.length_take, h0l, h1l]
-    rfl
+/-- `h40`'s value has 40 bytes. -/
+theorem always_h40 (tag x : Bytes) :
+    Always (Spec.Frame.h40With Rpm.queryPermutation tag x) fun h ↦ h.length = 40 :=
+  PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanPcs.digestBytes_length d)
 
 theorem length_tag32_claimTag : (Spec.Frame.tag32 Spec.Frame.claimTag).length = 32 := by decide
 
@@ -113,24 +104,23 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
     (Spec.Frame.pcsStatementWith Rpm.queryPermutation claims).QueryCostAtMost Rpm.permutationCallCost (2 ^ 8) := by
   unfold Spec.Frame.pcsStatementWith
   have hc : ∀ c ∈ claims, (Spec.Frame.claimHashWith Rpm.queryPermutation c).QueryCostAtMost
-      Rpm.permutationCallCost 14 := fun c hc ↦ by
-    unfold Spec.Frame.claimHashWith Spec.Frame.h40With
-    refine k320_cost _ (n := 891) ?_
+      Rpm.permutationCallCost 7 := fun c hc ↦ by
+    refine h40_cost _ _ (n := 890) ?_
     rw [List.length_append, length_tag32_claimTag]
     have := hl c hc
     omega
   have ha : Always (claims.mapM (Spec.Frame.claimHashWith Rpm.queryPermutation)) fun hs ↦
       hs.length = claims.length ∧ ∀ h ∈ hs, h.length = 40 :=
-    always_mapM _ (fun c ↦ always_k320 _) claims
-  refine cost_mono (cost_bind_always (b := 10) (cost_mapM _ claims hc) ha fun hs hhs ↦ ?_) ?_
-  · unfold Spec.Frame.statementOfHashesWith Spec.Frame.h40With
-    refine k320_cost _ (n := 673) ?_
+    always_mapM _ (fun c ↦ always_h40 _ _) claims
+  refine cost_mono (cost_bind_always (b := 5) (cost_mapM _ claims hc) ha fun hs hhs ↦ ?_) ?_
+  · unfold Spec.Frame.statementOfHashesWith
+    refine h40_cost _ _ (n := 672) ?_
     rw [List.length_append, length_tag32_statementTag, List.length_flatten]
     have : (hs.map List.length).sum = hs.length * 40 := by
       rw [List.map_congr_left (g := fun _ ↦ 40) hhs.2, List.map_const', List.sum_replicate, smul_eq_mul]
     rw [this, hhs.1]
     omega
-  · have : claims.length * 14 ≤ 16 * 14 := Nat.mul_le_mul_right _ hk
+  · have : claims.length * 7 ≤ 16 * 7 := Nat.mul_le_mul_right _ hk
     omega
 
 /-! ## The traced experiment's parts -/

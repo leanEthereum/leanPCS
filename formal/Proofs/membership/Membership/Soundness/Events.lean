@@ -179,14 +179,14 @@ open Classical in
 /-- **What the PCS layer must bound** on the traced experiment, for leanPCS's extractor `pcsExt`
 (`Security.Membership`'s terms, at `gameCalls Q` calls):
 
-* `frame`: an `h40` collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm` and half of
-  `modelTerm`;
+* `frame`: an `h40` (SHAKE256-320) collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm`
+  and half of `modelTerm`;
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
   (`PcsUse.Frame`, `PcsUse.Complete`): `openingsTerm + indexTerm`;
 * `chain`: the challenges miss the deployed bad sets, chosen from the words extracted at the roots absorbed before them
   (`PcsUse.Fs`, `PcsUse.Stable`): `chainTerm + stateTerm` and half of `modelTerm`.
 
-Their bounds add up to `Security.Membership.ksBound`. -/
+Their bounds add up to at most `Security.Membership.ksBound`. -/
 structure Needs : Prop where
   frame : ∀ adversary Q, Budget adversary Q →
     Rpm.Pr (Rpm.run (experimentT adversary)) FrameMismatch ≤

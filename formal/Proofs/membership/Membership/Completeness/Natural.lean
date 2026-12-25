@@ -74,15 +74,16 @@ theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     | split
     | (simp only [hbind, reduceWith_natural φ hpure hbind]))
 
-/-- **`K320`.** -/
-theorem k320With_natural (x : Bytes) : φ (Frame.k320With π x) = Frame.k320With (fun y ↦ φ (π y)) x := by
-  simp only [Frame.k320With, hbind, hpure, PcsUse.keccak256With_natural φ hpure hbind]
+/-- **`h40`.** -/
+theorem h40With_natural (tag x : Bytes) : φ (Frame.h40With π tag x) = Frame.h40With (fun y ↦ φ (π y)) tag x := by
+  simp only [Frame.h40With, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+    LeanPcs.Natural.shake256_320With_natural φ hpure hbind]
 
 /-- **`pcs_statement`.** -/
 theorem pcsStatementWith_natural (claims : List Bytes) :
     φ (Frame.pcsStatementWith π claims) = Frame.pcsStatementWith (fun y ↦ φ (π y)) claims := by
-  simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, Frame.h40With, hbind,
-    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, k320With_natural φ hpure hbind]
+  simp only [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.claimHashWith, hbind,
+    LeanPcs.Common.OverPermutation.mapM_natural φ hpure hbind, h40With_natural φ hpure hbind]
   rfl
 
 /-- **The index's commitment.** -/

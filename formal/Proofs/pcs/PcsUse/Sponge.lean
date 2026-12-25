@@ -23,10 +23,12 @@ answer of `π` or `π⁻¹` repeats a capacity: the initial state's, an earlier 
   (`Pr_run_le_of_always`), an event decided by its first part off that part (`Pr_bind_le_prefix`).
   Keccak-256 and SHAKE256-320 computed in a game are sponge runs of its transcript
   (`always_recorded_keccak256With`, `always_recorded_shake256_320With`).
-* Keccak-256 collisions: two Keccak-256 runs of a transcript with one result are of one input
+* Collisions (`collisionBad`, `collision_inj`): two Keccak-256 runs of a transcript with one result are of one input
   (`keccak_eq_of_runs`), unless a new Keccak-256 answer agrees on its first 256 bits with an earlier
   one of another message (`keccakBad`, through `fresh_le`: `keccakCollision_le`,
-  `Q · Q · 2^64 / 2^320 + Q² / 2^508`).
+  `Q · Q · 2^64 / 2^320 + Q² / 2^508`); two SHAKE256-320 runs with one result are of one input
+  (`shake_eq_of_runs`), unless a new SHAKE256-320 answer equals an earlier one of another message (`shakeBad`:
+  `shakeCollision_le`, `Q · Q / 2^320 + Q² / 2^508`).
 -/
 
 @[expose] public section
@@ -877,35 +879,46 @@ theorem exists_birth_nil {T : PermutationTranscript} {m : Bytes} (h : answersOf 
     (by rw [List.take_zero, answersOf, pcsEvaluations_nil]; rfl) h
   exact ⟨k, hk⟩
 
-/-- **Without a new answer in the collisions' bad set or a changed answer, two Keccak-256
-evaluations of a transcript with the same first 256 bits are of one message.** -/
-theorem keccak_inj {T : PermutationTranscript} (hT : ¬ FreshBad keccakBad T) {m m' : Bytes}
-    {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T) (hm' : (m', d') ∈ pcsEvaluations T)
-    (hk : IsKeccakMsg m) (hk' : IsKeccakMsg m') (hdd : truncate256 d = truncate256 d') :
-    m = m' := by
+/-- **A collision's bad set**: a new answer to a message with `P` whose image by `f` is that of an earlier answer to
+another message with `P`. -/
+def collisionBad {α : Type} (P : Bytes → Prop) (f : Digest320 → α) : BadSet := fun L m d ↦
+  P m ∧ ∃ p ∈ L, p.1 ≠ m ∧ P p.1 ∧ f p.2 = f d
+
+/-- **Without a new answer in a collision's bad set or a changed answer, two evaluations of a transcript of messages
+with `P`, with one image by `f`, are of one message.** -/
+theorem collision_inj {α : Type} {P : Bytes → Prop} {f : Digest320 → α} {T : PermutationTranscript}
+    (hT : ¬ FreshBad (collisionBad P f) T) {m m' : Bytes} {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T)
+    (hm' : (m', d') ∈ pcsEvaluations T) (hk : P m) (hk' : P m') (hdd : f d = f d') : m = m' := by
   by_contra hne
   have ha := answersOf_of_mem hT hm
   have ha' := answersOf_of_mem hT hm'
   obtain ⟨k, hkT, hk0, hk1⟩ := exists_birth_nil (by rw [ha]; simp : answersOf T m ≠ none)
   obtain ⟨k', hkT', hk0', hk1'⟩ := exists_birth_nil (by rw [ha']; simp : answersOf T m' ≠ none)
-  have key : ∀ {m m' : Bytes} {d d' : Digest320} {k k' : ℕ}, m ≠ m' → IsKeccakMsg m →
-      IsKeccakMsg m' → truncate256 d = truncate256 d' → answersOf T m = some d →
-      answersOf T m' = some d' → k < k' → k' < T.length →
+  have key : ∀ {m m' : Bytes} {d d' : Digest320} {k k' : ℕ}, m ≠ m' → P m → P m' → f d = f d' →
+      answersOf T m = some d → answersOf T m' = some d' → k < k' → k' < T.length →
       answersOf (T.take (k + 1)) m ≠ none → answersOf (T.take k') m' = none →
       answersOf (T.take (k' + 1)) m' ≠ none → False := by
     intro m m' d d' k k' hne hk hk' hdd ha ha' hlt hk'T h1 h0' h1'
     obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.mp h1
     have he' : answersOf (T.take k') m = some e := answersOf_take_le hT he k' (by omega)
     have hed : e = d := Option.some.inj ((answersOf_take_end hT he).symm.trans ha)
-    obtain ⟨f, hf⟩ := Option.ne_none_iff_exists'.mp h1'
-    have hfd : f = d' := Option.some.inj ((answersOf_take_end hT hf).symm.trans ha')
-    subst hed hfd
-    exact hT ⟨k', hk'T, m', f, hf, Or.inl ⟨h0', hk', (m, e), lookupEval_mem he', hne, hk, hdd⟩⟩
+    obtain ⟨g, hg⟩ := Option.ne_none_iff_exists'.mp h1'
+    have hgd : g = d' := Option.some.inj ((answersOf_take_end hT hg).symm.trans ha')
+    subst hed hgd
+    exact hT ⟨k', hk'T, m', g, hg, Or.inl ⟨h0', hk', (m, e), lookupEval_mem he', hne, hk, hdd⟩⟩
   rcases lt_trichotomy k k' with hlt | heq | hgt
   · exact key hne hk hk' hdd ha ha' hlt hkT' hk1 hk0' hk1'
   · subst heq
     exact hne (eq_of_born_same hkT hk0 hk1 hk0' hk1')
   · exact key (Ne.symm hne) hk' hk hdd.symm ha' ha hgt hkT hk1' hk0 hk1
+
+/-- **Without a new answer in the collisions' bad set or a changed answer, two Keccak-256
+evaluations of a transcript with the same first 256 bits are of one message.** -/
+theorem keccak_inj {T : PermutationTranscript} (hT : ¬ FreshBad keccakBad T) {m m' : Bytes}
+    {d d' : Digest320} (hm : (m, d) ∈ pcsEvaluations T) (hm' : (m', d') ∈ pcsEvaluations T)
+    (hk : IsKeccakMsg m) (hk' : IsKeccakMsg m') (hdd : truncate256 d = truncate256 d') :
+    m = m' :=
+  collision_inj (P := IsKeccakMsg) (f := truncate256) hT hm hm' hk hk' hdd
 
 open Classical in
 /-- **Keccak-256 collisions among the transcript's evaluations, in the random-permutation model**:
@@ -930,6 +943,48 @@ theorem keccak_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
     x = x' :=
   List.append_cancel_right (keccak_inj hT (mem_pcsEvaluations_of_run hcap hrun)
     (mem_pcsEvaluations_of_run hcap hrun') (by simp [IsKeccakMsg]) (by simp [IsKeccakMsg]) heq)
+
+/-! ## SHAKE256-320 collisions -/
+
+/-- A message of SHAKE256: with the suffix byte `0x1F`. -/
+def IsShakeMsg (m : Bytes) : Prop := m.getLast? = some shakeTag
+
+/-- **The SHAKE256-320 collisions' bad set**: a new SHAKE256-320 answer equal to an earlier SHAKE256-320 answer to
+another message. -/
+def shakeBad : BadSet := collisionBad IsShakeMsg id
+
+/-- **The SHAKE256-320 collisions' bad set has at most one digest for each evaluation before.** -/
+theorem card_shakeBad_le (L : Evals) (m : Bytes) [Fintype {d // shakeBad L m d}] :
+    Fintype.card {d // shakeBad L m d} ≤ L.length := by
+  classical
+  calc Fintype.card {d // shakeBad L m d}
+      = (Finset.univ.filter (shakeBad L m)).card := Fintype.card_subtype _
+    _ ≤ (L.map Prod.snd).toFinset.card := Finset.card_le_card fun d hd ↦ by
+        obtain ⟨-, p, hp, -, -, he⟩ := (Finset.mem_filter.mp hd).2
+        exact List.mem_toFinset.mpr (List.mem_map.mpr ⟨p, hp, he⟩)
+    _ ≤ (L.map Prod.snd).length := List.toFinset_card_le _
+    _ = L.length := List.length_map _
+
+open Classical in
+/-- **SHAKE256-320 collisions among the transcript's evaluations, in the random-permutation model**: in a recorded
+game of at most `Q` calls, a new SHAKE256-320 answer equals an earlier one of another message, or an answer changes,
+with probability at most `Q · Q / 2^320 + Q² / 2^508`. -/
+theorem shakeCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
+    (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
+    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ FreshBad shakeBad (commitQueries p.2)) ≤
+      (Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  fresh_le G hG shakeBad fun L m hL ↦ (card_shakeBad_le L m).trans hL.le
+
+/-- **SHAKE256-320 computed twice in a game, with one result, is computed on one input**, unless the transcript has a
+bad step, a new SHAKE256-320 answer equal to an earlier one, or a changed answer. -/
+theorem shake_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
+    (hT : ¬ FreshBad shakeBad T) {x x' : Bytes} {t t' : SpSt}
+    (hrun : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t)
+    (hrun' : RunIn (FwdIn T) pcsKit.iv (pcsKit.pad.pad (x' ++ [shakeTag])) t')
+    (heq : pcsKit.digest.symm t.1.1 = pcsKit.digest.symm t'.1.1) :
+    x = x' :=
+  List.append_cancel_right (collision_inj (P := IsShakeMsg) (f := id) hT (mem_pcsEvaluations_of_run hcap hrun)
+    (mem_pcsEvaluations_of_run hcap hrun') (by simp [IsShakeMsg]) (by simp [IsShakeMsg]) heq)
 
 end PcsUse
 

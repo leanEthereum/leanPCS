@@ -10,7 +10,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   `claim ‖ statement ‖ transcript`. `LEANPCS_VERIFIER` runs the frame's PIOP contract in EIP-8141's pure context on
   `claim ‖ transcript` and accepts iff it returns the 40-byte statement, which the block proves:
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
+  `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most
   16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
@@ -113,8 +113,8 @@ its commitments and claims are leanPCS's.
   checked by `lean_pcs_verifier`; `mask`, the masked layouts and their tests.
 - `crates/evm_link`: a recorded verifier graph compiled to straight-line EVM code and assembled into one contract;
   the claims' wire format and `pcs_statement` (`wire`); the proof frame and its gas (`frame`); with the feature
-  `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas and a mock `LEANPCS_VERIFIER` in
-  EIP-8141's pure context, exact gas). Both contracts fit EIP-170.
+  `machine`, the EVM the contracts run on in tests (revm with `FIELD_MUL` at 10 gas, EIP-8563's `KECCAKF1600` and a
+  mock `LEANPCS_VERIFIER` in EIP-8141's pure context, exact gas); `sponge`, SHAKE256 in contract code on `KECCAKF1600`. Both contracts fit EIP-170.
 - `crates/prover_alloc`: the provers' global allocator (jemalloc, and on Linux one first-fit arena for allocations of
   at least 2 MiB; [`docs/prover.md`](docs/prover.md)).
 - `crates/upstream`: leanVM `10a632c8`'s crates, vendored in leanVM's layout (its README lists them and every change),
@@ -230,8 +230,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   zero knowledge, see "One opening per masked commitment".
 - **leanPCS** is checked by `lean_pcs_verifier` (the reference) and made by `lean_pcs_prover`, byte-equal across
   `pcs_claim`'s options to its dense commitment and opening (tested at `2^16` and `2^17` by default, up to `2^32` words
-  ignored). Its tables rest on [Jo26] and the sharp Johnson list. The statement's `h40` is 320 bits from two
-  Keccak-256 calls, collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`, each zero-padded to one
+  ignored). Its tables rest on [Jo26] and the sharp Johnson list. The statement's `h40` is SHAKE256-320 (one sponge
+  call, computed in contracts with EIP-8563's `KECCAKF1600`), collisions at `2^160`; the tags `leanPCS-claim` and `leanPCS-statement`, each zero-padded to one
   32-byte word (`tag32`, `evm_link::wire`), keep its two uses apart.
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
@@ -255,7 +255,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   - `WitnessUniform` is assumed (evaluated at the deployed commitments and at six others each, degenerate and
     pseudo-random): prove the check invariant under the commitment's constant bits, or charge the commitments where it
     fails in the bound (both reach into π2's compiler and soundness proof).
-  - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and Keccak-256's
+  - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and SHAKE256-320's
     collision resistance, inherent to a circuit computing the real Keccak-f), and its completeness leaves π1's honest
     run there free. π1's random-permutation bound holds for programs in scope (the deployed one is, by `pi1Setups`)
     while the reduction holds for every program; using it also needs π1's adversary to recompute π2's setup.

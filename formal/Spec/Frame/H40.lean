@@ -5,11 +5,11 @@ public import Spec.Bytes
 /-!
 # `h40` and `pcs_statement`
 
-`crates/evm_link/src/wire.rs` and `crates/pcs_claim/src/lean_pcs.rs` (`k320`), the EIP draft's `h40`:
-`h40(tag, x) = keccak256(tag32 ‖ x ‖ 0x00) ‖ keccak256(tag32 ‖ x ‖ 0x01)[:8]`, `tag32` the tag then zeros to 32 bytes;
-a claim's hash `h40("leanPCS-claim", c)` and a statement `h40("leanPCS-statement", h_1 ‖ … ‖ h_k)`. Each is
-defined over a permutation `π` of the Keccak state (`…With`, the random-permutation model's form) and, by the frozen
-name, at Keccak-f[1600].
+`crates/evm_link/src/wire.rs` (`h40`) and `crates/upstream/lean_pcs/verifier/src/statement.rs` (`h40`), the EIP
+draft's `h40`: `h40(tag, x) = SHAKE256(tag32 ‖ x)`, its first 40 bytes (`Spec.LeanPcs.shake256_320With`, leanPCS's
+tree hash), `tag32` the tag then zeros to 32 bytes; a claim's hash `h40("leanPCS-claim", c)` and a statement
+`h40("leanPCS-statement", h_1 ‖ … ‖ h_k)`. Each is defined over a permutation `π` of the Keccak state (`…With`, the
+random-permutation model's form) and, by the frozen name, at Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -38,14 +38,9 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
 
-/-- `K320(x) = keccak256(x ‖ 0x00) ‖ keccak256(x ‖ 0x01)[0..8]` over `π` (`lean_pcs::k320`). -/
-def k320With (x : Bytes) : m Bytes := do
-  let h0 ← keccak256With π (x ++ [0])
-  let h1 ← keccak256With π (x ++ [1])
-  pure (h0 ++ h1.take 8)
-
-/-- `h40(tag, x) = K320(tag32 ‖ x)` over `π` (`wire::h40`). -/
-def h40With (tag x : Bytes) : m Bytes := k320With π (tag32 tag ++ x)
+/-- `h40(tag, x)`, SHAKE256-320 of `tag32 ‖ x` as its 40 bytes, over `π` (`wire::h40`). -/
+def h40With (tag x : Bytes) : m Bytes :=
+  Spec.LeanPcs.digestBytes <$> Spec.LeanPcs.shake256_320With π (tag32 tag ++ x)
 
 /-- A claim's hash `h40("leanPCS-claim", claim)` over `π`, of its complete encoding (`wire::claim_hash`). -/
 def claimHashWith (claim : Bytes) : m Bytes := h40With π claimTag claim
@@ -61,9 +56,6 @@ def pcsStatementWith (claims : List Bytes) : m Bytes := do
 
 end With
 
-/-- `K320` at Keccak-f[1600]. -/
-def k320 (x : Bytes) : Bytes := Id.run (k320With keccakPerm x)
-
 /-- `h40` at Keccak-f[1600]. -/
 def h40 (tag x : Bytes) : Bytes := Id.run (h40With keccakPerm tag x)
 
@@ -76,9 +68,9 @@ def statementOfHashes (hashes : List Bytes) : Bytes := Id.run (statementOfHashes
 /-- `pcs_statement` at Keccak-f[1600]. -/
 def pcsStatement (claims : List Bytes) : Bytes := Id.run (pcsStatementWith keccakPerm claims)
 
-/-- `h40` is the EIP draft's formula. -/
+/-- `h40` is the EIP draft's formula: SHAKE256-320 of `tag32 ‖ x` at Keccak-f[1600]. -/
 theorem h40_eq (tag x : Bytes) :
-    h40 tag x = keccak256 (tag32 tag ++ x ++ [0]) ++ (keccak256 (tag32 tag ++ x ++ [1])).take 8 := rfl
+    h40 tag x = Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm (tag32 tag ++ x))) := rfl
 
 /-- `pcs_statement` is the statement of the claims' hashes. -/
 theorem pcsStatement_eq (claims : List Bytes) :

@@ -9,8 +9,8 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 
 ## 1. The statement
 
-- `h40(tag, x) = keccak256(tag32 ‖ x ‖ 0x00) ‖ keccak256(tag32 ‖ x ‖ 0x01)[:8]`, `tag32` the tag then zeros to one
-  32-byte word (so `x` starts on a word, in the EVM and in leanVM's Keccak). 320 bits.
+- `h40(tag, x) = SHAKE256(tag32 ‖ x)[:40]`, `tag32` the tag then zeros to one 32-byte word (so `x` starts on a word,
+  in the EVM and in leanVM's Keccak-f): SHAKE256-320, leanPCS's tree hash, one sponge call. 320 bits.
 - `claim_hash(c) = h40("leanPCS-claim", c)`;
   `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", claim_hash(c_1) ‖ … ‖ claim_hash(c_k))`,
   `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (one named constant, `evm_link::wire`; provisional, set by leanVM's
@@ -19,9 +19,10 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   draft's `1 ≤ n ≤ 32` (leanPCS's own `decode` also asks `n` in its tables, `16..=32`).
 - **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words after its
   header word (`"leanPCS-claim" ‖ 0x01 ‖ n`, then root, answer, point, value; a 40-byte root as two words, its first
-  32 bytes and a word whose top 8 bytes are its last 8), hashed twice into its slot of the hash list (after `given`
-  hashes copied from calldata: π1's claims, hashed in π2's circuit), the list hashed after `"leanPCS-statement"`, the
-  40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
+  32 bytes and a word whose top 8 bytes are its last 8), hashed by the SHAKE256 sponge on EIP-8563's `KECCAKF1600`
+  (`evm_link::sponge`: padded in place, absorbed into one 200-byte state, no capacity byte written) and its 40 bytes
+  copied into its slot of the hash list (after `given` hashes copied from calldata: π1's claims, hashed in π2's
+  circuit), the list hashed after `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
   six claims, `n` from 1 to 32, given hashes first or alone); `pcs_claim/tests/eip_vectors.rs` reproduces every
   vector of the draft's Test Cases.
 
@@ -62,8 +63,9 @@ Accepted, a frame says: the PIOP contract at `piop`, on `claim ‖ transcript`, 
 `S = pcs_statement(L)` for a list `L` of true claims. The contract returns `pcs_statement(L')`, `L'` the claims its
 verifier leaves (the contract = the Rust verifier, by tests). If `L ≠ L'`, either the two hash lists differ (another
 length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the lists are
-concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is two Keccak-256 calls on
-distinct inputs: as a random oracle, a collision among `T` queries has probability `≤ T² / 2^321`; the tags differ
+concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is one SHAKE256 call: with
+Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output bits among `T` permutation calls with
+probability `≤ T² / 2^321` plus the sponge's inner collisions (512-bit capacity, `T² / 2^512`-order); the tags differ
 within the first word, so no input of one use is an input of the other. So off that event (**160.5 bits**, the worst
 case over every number of calls `T` as `−log₂ sup ε/T`; the enshrined target is 160) `L = L'`, and the PIOP's
 knowledge soundness applies unchanged. Order matters: a reordered, shortened or extended list is another statement.

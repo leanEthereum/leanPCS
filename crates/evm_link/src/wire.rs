@@ -32,7 +32,7 @@ pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 pub const H40_BYTES: usize = 40;
 
 /// The bytes of [`h40`]'s tag as hashed: the tag's bytes, then zeros (one word, so that `x` starts on a word in the
-/// EVM's memory and in leanVM's Keccak).
+/// EVM's memory and in leanVM's Keccak-f).
 pub const TAG_BYTES: usize = 32;
 
 /// A tag of at most 32 bytes, then zeros to 32 bytes: `tag32` in [`h40`].
@@ -51,16 +51,11 @@ pub const fn tag32(tag: &[u8]) -> [u8; TAG_BYTES] {
 /// statement must fit one proof: leanVM's aggregation verifies at most 16 raw openings a node (`RAW_PCS_WEIGHT`).
 pub const MAX_PCS_CLAIMS_PER_STATEMENT: usize = 16;
 
-/// The EIP draft's `h40(tag, x) = keccak256(tag32 || x || 0x00) || keccak256(tag32 || x || 0x01)[:8]`, `tag32` the
-/// tag's bytes then zeros to 32 bytes ([`tag32`]).
+/// The EIP draft's `h40(tag, x) = SHAKE256(tag32 || x)`, its first 40 bytes, `tag32` the tag's bytes then zeros to 32
+/// bytes ([`tag32`]): leanPCS's SHAKE256-320 (`lean_pcs_verifier::h40`).
 pub fn h40(tag: &[u8], x: &[u8]) -> [u8; H40_BYTES] {
-    let mut tagged = [&tag32(tag)[..], x, &[0]].concat();
-    let h0 = primitives::hash::hash(&tagged);
-    *tagged.last_mut().expect("the suffix") = 1;
-    let h1 = primitives::hash::hash(&tagged);
     let mut out = [0; H40_BYTES];
-    out[..32].copy_from_slice(&h0);
-    out[32..].copy_from_slice(&h1[..8]);
+    primitives::hash::shake256(&[&tag32(tag), x], &mut out);
     out
 }
 

@@ -10,7 +10,7 @@ public import Spec.Pi2.Compile.Keccak
 or 32 (S32). The seed and the hashes are Keccak-256 calls on the template's rows; the stream's hashed bytes and the
 public input are free bits (a copy in a first block, an XOR slot of their own after it); reads, challenges, the
 statement and bit fields are packings of their bits into `K` limbs; sums and products are `E` units; constants are
-zeros and packings of ones (no `κ`); π1's claims that fit are hashed by `h40("leanPCS-claim", ·)` (`K320` of the
+zeros and packings of ones (no `κ`); π1's claims that fit are hashed by `h40("leanPCS-claim", ·)` (SHAKE256-320 of the
 tagged claim) into five-limb ports; the zero checks, the statement, the roots and the calls' elements are ports.
 The circuit depends on the graph, its claims and the width only, not on a proof's stream: the witness is not
 transcribed (`plan.rs` replays it for the prover).
@@ -333,7 +333,7 @@ def compileSteps (pi1 : Pi1Record) (hashedClaims : List Nat) : BM Trace := do
           given := given ++ gs
       | _, .stream _ => pure ()
     let p := (← get).permutations
-    let hash ← k320 message
+    let hash ← shake256_320 message
     let mut hl : Array Nat := #[]
     for l in [0:5] do hl := hl.push (← pack (beBits (hash.getD · 0) (8 * l) 8))
     portOf hl (.claimHash k)

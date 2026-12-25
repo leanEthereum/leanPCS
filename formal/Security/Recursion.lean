@@ -20,7 +20,7 @@ compares with the circuit's hashes.
   recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
   inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
   circuit, so nothing in them is chosen by the proof. Keccak-f[1600] is a fixed function: those two terms are the
-  Fiat–Shamir heuristic and Keccak-256's collision resistance for these adversaries, not bounds in the model. The
+  Fiat–Shamir heuristic and SHAKE256-320's collision resistance for these adversaries, not bounds in the model. The
   first's analogue with the random permutation as π1's Fiat–Shamir is bounded by `Pi1.RecordedKnowledgeSoundness`
   (`ksBound Q + hazardBound Q`) for programs in π1's scope (`Pi1.Deployment.Valid`: the last instruction not a
   `JUMP`), such as the deployed one (checked by the evaluated `pi1Setups`), and an adversary given π1's setup
@@ -240,8 +240,8 @@ def Pi1Breaks (pi1Extractor : Pi1.Extractor) (deployment : Spec.Recursion.Deploy
       (pi1Extractor (pi1Deployment deployment program) outcome.attempt.publicInput outcome.attempt.stream
         outcome.log)
 
-/-- **An `h40` collision** at Keccak-f[1600]: a tag and two different inputs of one `h40` (each `h40` is two
-Keccak-256 calls, `Spec.Frame.k320`). -/
+/-- **An `h40` collision** at Keccak-f[1600]: a tag and two different inputs of one `h40` (each `h40` is one
+SHAKE256-320 call, `Spec.Frame.h40_eq`). -/
 def H40Collision (c : Bytes × Bytes × Bytes) : Prop :=
   c.2.1 ≠ c.2.2 ∧ Spec.Frame.h40 c.1 c.2.1 = Spec.Frame.h40 c.1 c.2.2
 
