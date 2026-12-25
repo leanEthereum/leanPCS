@@ -266,6 +266,142 @@ theorem flL_w1_le {γ : Type} {pre : Rpm.Comp γ} (sel : γ → Option (Statemen
         ENNReal.ofReal (lazyError wZkLayout (N + indexCommitCalls)) :=
   (flL_w1_le_first pre sel).trans (realFirst_le (envW1_calls sel hN) fun _ _ h ↦ h.1)
 
+/-! ## `t1` -/
+
+/-- A layout's honest commitment as an environment's, in the game. -/
+theorem embedE_maskedCommitH_any {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+    (masks : List (Vector K (2 ^ (n + 2)))) :
+    embedE (maskedCommitH L envOps.hash envOps.perm (n := n) logInvRate data masks) =
+      maskedCommitH L lazyOps.hash lazyOps.perm (n := n) logInvRate data masks := by
+  rw [maskedCommitH_natural (L := L) (fun {_} x ↦ embedE x) (fun a ↦ embedE_pure' a)
+    (fun x f ↦ embedE_bind' x f), embedE_envOps_hash, embedE_envOps_perm]
+
+/-- **The `T`-cut environment with `W` honest**: the first phase; on its pair, the prefix, `W`'s masks and its honest
+commitment in its layout, `α`, and `T`'s data; no call after; an inadmissible choice where there is no pair or `W` is
+refused. -/
+noncomputable def envT1 {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    Environment tZkLayout := do
+  let c ← liftE pre
+  match sel c with
+  | none => pure ⟨0, 0, Vector.replicate _ 0, fun _ ↦ pure (default, fun _ ↦ pure false)⟩
+  | some (st, w) => do
+    let (idx, cols) ← prefixE w
+    let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
+    match ← maskedCommitH wZkLayout envOps.hash envOps.perm (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+        wMasks with
+    | none => pure ⟨0, 0, Vector.replicate _ 0, fun _ ↦ pure (default, fun _ ↦ pure false)⟩
+    | some wC => do
+      let (alpha, _) ← alphaE st (indexComOf idx) wC.commitment
+      pure ⟨tDataVars, Spec.Frame.logInvRate, tWordsOf (tDataAt st cols alpha),
+        fun _ ↦ pure (default, fun _ ↦ pure false)⟩
+
+/-- After `T`'s commitment, the flag `t1` is its first attempt's. -/
+theorem t1_after (statement : Statement) (idx : Option (Prover.Committed ⟨(deployedIndex ()).vars,
+    Spec.Frame.logInvRate⟩)) (cols : Columns) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain)
+    (t1 : Bool) (tres : Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩)) :
+    (fun f : KFlags ↦ t1 || f.t1) <$>
+      flAfterT lazyOps.hash lazyOps.perm (deployedIndex ()) statement idx cols wC ch tres =
+      (fun _ ↦ t1) <$> flAfterT lazyOps.hash lazyOps.perm (deployedIndex ()) statement idx cols wC ch tres := by
+  have h := congrArg (fun x ↦ (fun p : Bool × Bool ↦ t1 || p.2) <$> x)
+    (flAfterT_proj lazyOps.hash lazyOps.perm (deployedIndex ()) statement idx cols wC ch tres)
+  simp only [Functor.map_map, Bool.or_false] at h ⊢
+  exact h
+
+/-- **The flag `t1` is at most the `T`-cut environment's first attempt refused.** -/
+theorem flL_t1_le_first {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.t1))}[b = true] ≤
+      Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (realFirst (envT1 pre sel)))}[b = true] := by
+  rw [pr_runRom, pr_runRom]
+  unfold flL realFirst lazyPre envT1
+  simp only [lazyOps_env, embedE_bind', embedE_liftE', bind_assoc]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun z _ ↦ ?_
+  rcases sel z.1.1 with _ | ⟨st, w⟩
+  · simp [runS_pure]
+  dsimp only
+  simp only [embedE_bind', bind_assoc, embedE_prefixE, prefixWith_eq_G, embedE_liftE',
+    embedE_maskedCommitH_any, maskedFl_eq, map_bind]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun y _ ↦ ?_
+  obtain ⟨⟨⟨idx, cols⟩, σ'⟩, c'⟩ := y
+  dsimp only
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ym _ ↦ ?_
+  rw [← fst_maskedCommitHF, bind_map_left, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun v _ ↦ ?_
+  obtain ⟨⟨⟨wres, w1⟩, σ''⟩, c''⟩ := v
+  dsimp only
+  rcases wres with _ | wC
+  · simp [flAfterW, runS_pure, KFlags.none]
+  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  simp only [flAfterW, Functor.map_map, map_bind, embedE_bind', embedE_pure', embedE_alphaE, bind_assoc, pure_bind,
+    hv, ite_true]
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
+  obtain ⟨⟨⟨alpha, ch⟩, σ3⟩, c3⟩ := ya
+  dsimp only
+  simp only [lift_draws_two lazyOps lazyOps_lift_bind' lazyOps_lift_pure', bind_assoc, pure_bind]
+  rw [tDataAt_eq_G, runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun ya _ ↦ ?_
+  rw [runS_bind, runS_bind]
+  refine pr_bind_mono_le _ _ _ _ _ fun yb _ ↦ ?_
+  refine le_trans ?_ (pr_firstHF_le (L := tZkLayout) _ _ ya.1.1 yb.1.1 _ _)
+  rw [runS_bind]
+  refine pr_bind_le_of_support _ _ _ _ fun v b hb hev ↦ ?_
+  rw [t1_after, runS_map, support_map] at hb
+  obtain ⟨u, -, rfl⟩ := hb
+  exact hev
+
+/-- `W`'s honest commitment on `zkAttempts` masks at its shape (`commitCost_26`). -/
+def wCommitCallsD : Nat := 2 * (5 * 2 ^ 21 + 26 + 26)
+
+/-- The calls of the `T`-cut environment's first phase: the phase's, the prefix, `W`'s commitment and `α`. -/
+def tCutCalls (N : Nat) : Nat := N + indexCommitCalls + wCommitCallsD + (labelBlocks + 2)
+
+/-- **The `T`-cut environment's calls**, for statements of at most `98` bytes. -/
+theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    (envT1 pre sel).CallsAtMost (tCutCalls N) := by
+  intro commitment proof
+  unfold envT1 tCutCalls
+  simp only [bind_assoc]
+  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 2))
+    (liftE_cost _ _ hN) (fun c ↦ ?_) (by omega)
+  rcases h : sel c with _ | ⟨st, w⟩
+  · simp only [pure_bind]
+    exact Common.isWeightBound_pure _ _ _
+  simp only [bind_assoc]
+  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 2)) fun x ↦ ?_).mono (by omega)
+  obtain ⟨idx, cols⟩ := x
+  refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
+  have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
+  refine LeanPcs.Zk.Calls.cost_bind (a := wCommitCallsD) (b := labelBlocks + 2)
+    ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ masks).mono ?_)
+    (fun r ↦ ?_) le_rfl
+  · rw [hlen]
+    have := LeanPcs.Zk.Masked.Calls.commitCost_26
+    show zkAttempts * (LeanPcs.Zk.Masked.Calls.commitCost ⟨26, 1⟩ + 26) ≤ wCommitCallsD
+    unfold zkAttempts wCommitCallsD
+    omega
+  rcases r with _ | wC
+  · simp only [pure_bind]
+    exact Common.isWeightBound_pure _ _ _
+  simp only [bind_assoc, pure_bind]
+  refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
+    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_two (hsel c st w h) _) 2))
+    (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
+
+/-- **The flag `t1` is rare**: `T`'s first attempt refused, within `attemptErrorSharp` and the Merkle-lazy step's
+error at the `T`-cut environment's calls. -/
+theorem flL_t1_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.t1))}[b = true] ≤
+      ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) +
+        ENNReal.ofReal (lazyError tZkLayout (tCutCalls N)) :=
+  (flL_t1_le_first pre sel).trans (realFirst_le (envT1_calls hN hsel) fun _ _ h ↦ h.1)
+
 end Membership.Zk.Compose
 
 end
