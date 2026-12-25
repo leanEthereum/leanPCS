@@ -176,7 +176,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
 | `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
-| `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
+| `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`) and the SHAKE256-320 chain (`PcsUse.ShakeChain`, membership's), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5e |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
@@ -463,8 +463,8 @@ decision), so the pre-proof statement uses them unchanged. The ideal worlds are 
 proved branch by branch for a generic index; **`deployedBad_holds`** (`Bad.lean`, given `wiringCheck`), the reported
 runs within `gapError N` for well-formed statements: on every recorded run a report is a degenerate event of the
 transcript (`always_recorded_deployedGameF`, `good_proveCellsHFG`): a commitment not made or an honest opening
-rejected, which no function agreeing with the transcript allows (`PcsUse.Agree`); a Keccak-256 answer of the chain or
-of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing at `α ∈ alphaBad`, `tData_none_mem`; a
+rejected, which no function agreeing with the transcript allows (`PcsUse.Agree`); a SHAKE256-320 answer of the chain
+or a Keccak-256 one of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing at `α ∈ alphaBad`, `tData_none_mem`; a
 data point not hiding at `s ∈ sNear` or `t = 1`, `hides_of_claimsAt`; a coordinate in `K`), a fresh answer
 (`kRun_bad`, `PcsUse.fresh_le`); or a level-`0` fold challenge in `K`, the challenge of a duplex run
 (`PcsUse.FoldChal`), a fresh duplex answer (`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls
