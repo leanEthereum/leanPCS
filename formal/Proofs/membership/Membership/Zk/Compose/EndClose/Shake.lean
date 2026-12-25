@@ -341,37 +341,14 @@ theorem prEvent_not_randCap_le {α : Type} (μ : ProbComp α) (f : α → Common
     push_cast
     ring
 
-/-- **SHAKE256-320 of two blocks from a new first input**, `H` holding no answer at the two blocks' message: its
-challenge falls in a set as a uniform answer's does, but for `(|edges| + 1) / 2^512` (the first answer's capacity is
-the zero capacity or an edge's input's). -/
-theorem shakeTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Spec.Bytes) (hlen : data.length / rate = 1)
-    (hf : FreshAt σ c (firstInput data))
-    (hm : HFreeAt σ c (firstInput data) (block320 (shakePadBlock (data.drop rate)))) (Bad : E → Prop) :
-    Pr{let w ← runS (shakeStateWith lazyOps.perm data) σ c}[Bad (shakeCoord w.1.1)] ≤
-      ((σ.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
-        Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] := by
-  set x1 := firstInput data with hx1
-  have hx1cap : x1.2 = Common.KState320.zero.2 := firstInput_cap data
-  obtain ⟨r, β, hch⟩ := chainOf_zero hok hx1cap
-  obtain ⟨next, hdist, hnext⟩ := simStep_fresh_rooted hf hch
-  have hrun : runS (shakeStateWith lazyOps.perm data) σ c =
-      simStep (.forward x1) σ c >>= fun w ↦
-        (fun w' ↦ ((state320Equiv.symm w'.1.1, w'.1.2), w'.2)) <$>
-          simStep (.forward (state320Equiv (absorbInput (state320Equiv.symm w.1.1)
-            (shakePadBlock (data.drop rate))))) w.1.2 w.2 := by
-    rw [shakeStateWith, hlen, runS_shakeAbsorbWith_succ]
-    refine bind_congr fun w ↦ ?_
-    rw [runS_shakeAbsorbWith_zero]
-  rw [hrun, (hdist.bind_left _).prEvent_eq, bind_map_left]
-  refine (prEvent_bind_le_prEvent_add _ _ (fun y : Common.KState320 ↦ ¬ RandCap Common.KState320.zero.2 σ.edges y.2)
-    _ (ε := Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))]) fun y hy ↦ ?_).trans
-      (add_le_add (prEvent_not_randCap_le _ (fun y : Common.KState320 ↦ y.2) prEvent_cap_eq _ _) le_rfl)
-  have hy' : RandCap Common.KState320.zero.2 σ.edges y.2 := not_not.mp hy
-  set B := block320 (shakePadBlock (data.drop rate))
-  have hx2 : state320Equiv (absorbInput (state320Equiv.symm y) (shakePadBlock (data.drop rate))) =
-      Common.absorb y B := by
-    rw [absorbInput, state320_absorbInput, state320Equiv.apply_symm_apply]
-  rw [hx2, prEvent_map]
+/-- **The second input after a new rooted first input is new**, when the first answer's capacity is in `RandCap`
+and `H` holds no answer at the two blocks' message. -/
+theorem fresh_second {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {x1 r : Common.KState320}
+    {β : List Common.KBlock320} (hx1cap : x1.2 = Common.KState320.zero.2)
+    (hch : Common.chainOf σ.chains x1 = some (r, β)) {next : Common.KState320 → RomCache}
+    (hnext : ∀ y, ∀ t, t ≠ simKey σ x1 → next y t = c t) {B : Common.KBlock320} (hm : HFreeAt σ c x1 B)
+    {y : Common.KState320} (hy' : RandCap Common.KState320.zero.2 σ.edges y.2) :
+    FreshAt ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ (next y) (Common.absorb y B) := by
   set x2 := Common.absorb y B
   have hx2cap : x2.2 = y.2 := rfl
   have hne : x1 ≠ x2 := fun e ↦ hy'.1 (by rw [← hx2cap, ← e, hx1cap])
@@ -379,42 +356,66 @@ theorem shakeTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data :
     Common.fwdLookup_eq_none_iff.mpr fun hm' ↦ by
       obtain ⟨e, he, hex⟩ := List.mem_map.mp hm'
       exact hy'.2 e he (by rw [hex]; rfl)
-  have hfresh : FreshAt ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ (next y) x2 := by
-    refine ⟨by rw [forwardLookup_cons_of_ne hne]; exact hlook, ?_⟩
-    have hch2 : Common.chainOf ((y, β ++ [Common.blockTo r x1]) :: σ.chains) x2 =
-        some (y, β ++ [Common.blockTo r x1]) := by
-      simp [Common.chainOf, hx2cap]
-    have hb : Common.blockTo y x2 = B := Common.blockTo_absorb y B
-    rcases hm2 : Common.padding320.unpad ((β ++ [Common.blockTo r x1]) ++ [B]) with _ | m
-    · have hk2 : simKey ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ x2 = .inr x2 := by
-        simp only [simKey, hch2, hb, hm2]
-      rw [hk2]
-      show next y (.inr x2) = none
-      rw [hnext y _ fun e ↦ ?_]
-      · by_contra hc
-        exact (hok.inr x2 hc) hlook
-      · rcases simKey_cases σ x1 with h1 | ⟨r', β', m', -, -, h1⟩ <;> rw [h1] at e
-        · exact hne (Sum.inr.inj e).symm
-        · cases e
-    · have hk2 : simKey ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ x2 = .inl m := by
-        simp only [simKey, hch2, hb, hm2]
-      rw [hk2]
-      show next y (.inl m) = none
-      rw [hnext y _ fun e ↦ ?_]
-      · exact hm r β m hch (by rw [← hm2, List.append_assoc]; rfl)
-      · rcases hm1 : Common.padding320.unpad (β ++ [Common.blockTo r x1]) with _ | m1
-        · have hk1 : simKey σ x1 = .inr x1 := by simp only [simKey, hch, hm1]
-          rw [hk1] at e
-          cases e
-        · have hk1 : simKey σ x1 = .inl m1 := by simp only [simKey, hch, hm1]
-          rw [hk1] at e
-          obtain rfl : m = m1 := Sum.inl.inj e
-          have e1 := ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm1).symm.trans
-            ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm2)
-          have := congrArg List.length e1
-          simp at this
-  obtain ⟨next2, hdist2, -⟩ := simStep_fresh hfresh
-  rw [hdist2.prEvent_eq, prEvent_map]
+  refine ⟨by rw [forwardLookup_cons_of_ne hne]; exact hlook, ?_⟩
+  have hch2 : Common.chainOf ((y, β ++ [Common.blockTo r x1]) :: σ.chains) x2 =
+      some (y, β ++ [Common.blockTo r x1]) := by
+    simp [Common.chainOf, hx2cap]
+  have hb : Common.blockTo y x2 = B := Common.blockTo_absorb y B
+  rcases hm2 : Common.padding320.unpad ((β ++ [Common.blockTo r x1]) ++ [B]) with _ | m
+  · have hk2 : simKey ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ x2 = .inr x2 := by
+      simp only [simKey, hch2, hb, hm2]
+    rw [hk2]
+    rw [hnext y _ fun e ↦ ?_]
+    · by_contra hc
+      exact (hok.inr x2 hc) hlook
+    · rcases simKey_cases σ x1 with h1 | ⟨r', β', m', -, -, h1⟩ <;> rw [h1] at e
+      · exact hne (Sum.inr.inj e).symm
+      · cases e
+  · have hk2 : simKey ⟨(x1, y) :: σ.edges, (y, β ++ [Common.blockTo r x1]) :: σ.chains⟩ x2 = .inl m := by
+      simp only [simKey, hch2, hb, hm2]
+    rw [hk2]
+    rw [hnext y _ fun e ↦ ?_]
+    · exact hm r β m hch (by rw [← hm2, List.append_assoc]; rfl)
+    · rcases hm1 : Common.padding320.unpad (β ++ [Common.blockTo r x1]) with _ | m1
+      · have hk1 : simKey σ x1 = .inr x1 := by simp only [simKey, hch, hm1]
+        rw [hk1] at e
+        cases e
+      · have hk1 : simKey σ x1 = .inl m1 := by simp only [simKey, hch, hm1]
+        rw [hk1] at e
+        obtain rfl : m = m1 := Sum.inl.inj e
+        have e1 := ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm1).symm.trans
+          ((Common.Padding.unpad_eq_some_iff _ _ _).mp hm2)
+        have := congrArg List.length e1
+        simp at this
+
+/-- **SHAKE256 of two blocks is two simulator steps.** -/
+theorem runS_shakeStateWith_two (data : Spec.Bytes) (hlen : data.length / rate = 1) (σ : RomSim) (c : RomCache) :
+    runS (shakeStateWith lazyOps.perm data) σ c =
+      simStep (.forward (firstInput data)) σ c >>= fun w ↦
+        (fun w' ↦ ((state320Equiv.symm w'.1.1, w'.1.2), w'.2)) <$>
+          simStep (.forward (Common.absorb w.1.1 (block320 (shakePadBlock (data.drop rate))))) w.1.2 w.2 := by
+  rw [shakeStateWith, hlen, runS_shakeAbsorbWith_succ]
+  refine bind_congr fun w ↦ ?_
+  rw [runS_shakeAbsorbWith_zero, absorbInput, state320_absorbInput, state320Equiv.apply_symm_apply]
+
+/-- **SHAKE256-320 of two blocks from a new first input**, `H` holding no answer at the two blocks' message: its
+challenge falls in a set as a uniform answer's does, but for `(|edges| + 1) / 2^512` (the first answer's capacity is
+the zero capacity or an edge's input's). -/
+theorem shakeTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Spec.Bytes)
+    (hlen : data.length / rate = 1) (hf : FreshAt σ c (firstInput data))
+    (hm : HFreeAt σ c (firstInput data) (block320 (shakePadBlock (data.drop rate)))) (Bad : E → Prop) :
+    Pr{let w ← runS (shakeStateWith lazyOps.perm data) σ c}[Bad (shakeCoord w.1.1)] ≤
+      ((σ.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+        Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] := by
+  have hx1cap : (firstInput data).2 = Common.KState320.zero.2 := firstInput_cap data
+  obtain ⟨r, β, hch⟩ := chainOf_zero hok hx1cap
+  obtain ⟨next, hdist, hnext⟩ := simStep_fresh_rooted hf hch
+  rw [runS_shakeStateWith_two data hlen, (hdist.bind_left _).prEvent_eq, bind_map_left]
+  refine (prEvent_bind_le_prEvent_add _ _ (fun y : Common.KState320 ↦ ¬ RandCap Common.KState320.zero.2 σ.edges y.2)
+    _ (ε := Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))]) fun y hy ↦ ?_).trans
+      (add_le_add (prEvent_not_randCap_le _ (fun y : Common.KState320 ↦ y.2) prEvent_cap_eq _ _) le_rfl)
+  obtain ⟨next2, hdist2, -⟩ := simStep_fresh (fresh_second hok hx1cap hch hnext hm (not_not.mp hy))
+  rw [prEvent_map, hdist2.prEvent_eq, prEvent_map]
 
 end LeanPcs.Zk.Masked
 

@@ -46,7 +46,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (K' : Option (LazyCommitted wDataVars) → E × Chain → OracleComp LSpec γ)
     (Ev : (γ × RomSim) × RomCache → Prop) (P : E → Prop) {δ : ℝ≥0∞}
     (hK : ∀ made ac σ' c', ∀ z ∈ support (runS (K' made ac) σ' c'), Ev z → P ac.1)
-    (hB : Pr{let y ← $ᵗ Common.KState320}[P (oodCoord (state320Equiv.symm y))] ≤ δ) :
+    (hB : Pr{let y ← $ᵗ Common.KState320}[P (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (lazyOps.lift (Security.Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2)))) >>=
         fun wMasks ↦ wCommitLazy wMasks >>= fun made ↦
           embedE (alphaE statement indexCom (made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment) >>=
@@ -54,7 +54,9 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
       commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) N
           (LeanPcs.Zk.Calls.blocks (label indexCom statement).length) +
         ((LeanPcs.Zk.Calls.blocks (label indexCom statement).length : ℕ) : ℝ≥0∞) *
-          (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
+          (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
+        (((N + 2 ^ 33 + LeanPcs.Zk.Calls.blocks (label indexCom statement).length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+          δ) := by
   rw [runS_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun zt hzt ↦ ?_
   obtain ⟨hs1, hs2⟩ := mem_support_runS_liftCoins hzt
@@ -82,14 +84,15 @@ theorem commitBoundG_mono {n h N Kl Kl' : Nat} (hK : Kl ≤ Kl') : commitBoundG 
 
 /-- **`α` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
 `α` lies in a set `Bad` (of uniform probability at most `δ`) with probability at most `commitBoundG … (aCalls Q)`, the
-label's term and `δ`. -/
+label's term, the challenge's two calls' and `δ`. -/
 theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) (Bad : E → Prop) {δ : ℝ≥0∞}
-    (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
+    (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha] ≤
         commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
-          (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
+          (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
+          (((aCalls Q + 2 ^ 33 + labelCalls + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
@@ -116,18 +119,13 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
 
 /-! ## `AlphaFresh` -/
 
-/-- A uniform coordinate is a degenerate `α` (`Completeness.alphaBadC`) with probability at most
+/-- A uniform challenge is a degenerate `α` (`Completeness.alphaBadC`) with probability at most
 `(2^24 + 6) / 2^192`. -/
-theorem prEvent_oodCoord_alphaBad_le :
-    Pr{let y ← $ᵗ Common.KState320}[oodCoord (state320Equiv.symm y) ∈ Membership.Completeness.alphaBadC] ≤
+theorem prEvent_shakeCoord_alphaBad_le :
+    Pr{let y ← $ᵗ Common.KState320}[shakeCoord (state320Equiv.symm y) ∈ Membership.Completeness.alphaBadC] ≤
       ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) := by
-  classical
-  refine (prEvent_mono _ _ _ fun y hy ↦ (⟨oodCoord (state320Equiv.symm y), Finset.mem_toList.mpr hy, rfl⟩ :
-      ∃ g ∈ Membership.Completeness.alphaBadC.toList, oodCoord (state320Equiv.symm y) = g)).trans ?_
-  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ (fun g y ↦ oodCoord (state320Equiv.symm y) = g)
-    fun g _ ↦ prEvent_oodCoord_eq g).trans ?_
+  refine (prEvent_shakeCoord_mem_le _).trans ?_
   gcongr
-  rw [Finset.length_toList]
   exact Membership.Completeness.card_alphaBadC_le
 
 /-- The error of each of `α`'s and the verifier's statements: `2^-116 + Q / 2^197`. -/
@@ -143,17 +141,17 @@ theorem one_le_halfError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (halfE
   linarith
 
 /-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
-`L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's `(2 M + 2^21 + 1) / 2^320` and the
-list's `27 L / 2^320`. -/
+`L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's
+`(3 M + 2^22 + 2) / 2^320 + 2^-192` and the list's `27 L / 2^320`. -/
 theorem attemptBoundG_w_le (M L : ℕ) :
     attemptBoundG 24 21 M L ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((M : ℝ) + 2 ^ 40) / 2 ^ 200) +
-      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+      ENNReal.ofReal (((3 * M + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
         ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
   have e : attemptBoundG 24 21 M L = attemptBound 24 21 M +
-      ENNReal.ofReal (((2 * M + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+      ENNReal.ofReal (((3 * M + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
         ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) := by
-    rw [← natCast_div_two_pow, ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast,
-      ← natCast_div_two_pow]
+    rw [ENNReal.ofReal_add (by positivity) (by positivity), ← natCast_div_two_pow, ← one_div_two_pow,
+      ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast, ← natCast_div_two_pow]
     unfold attemptBoundG attemptBoundF attemptBound
     ring
   rw [e]
@@ -167,7 +165,8 @@ label's term and a degenerate coordinate are within `halfError Q`. -/
 theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
         (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
-        ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) ≤ ENNReal.ofReal (halfError Q) := by
+        (((aCalls Q + 2 ^ 33 + labelCalls + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
+          ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) ≤ ENNReal.ofReal (halfError Q) := by
   have hh : wDataVars - 4 + Spec.Frame.logInvRate = 21 := rfl
   have hn : wDataVars = 24 := rfl
   rw [hh, hn]
@@ -194,9 +193,13 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
   have hlab : (L : ℝ≥0∞) * (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) =
       ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) := by
     rw [ENNReal.ofReal_mul (Nat.cast_nonneg _), ENNReal.ofReal_natCast, natCast_div_two_pow]
-  have hdeg : ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) =
-      ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
-    rw [mul_one_div, natCast_div_two_pow]
+  have hdeg : (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) =
+      ENNReal.ofReal (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
+    rw [mul_one_div, natCast_div_two_pow, natCast_div_two_pow, ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  have hY : (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512) ≤ (Q + 2 ^ 82) / 2 ^ 512 := by
+    rw [div_le_div_iff_of_pos_right (by positivity)]
+    push_cast
+    linarith
   have hLN : (L : ℝ) * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) ≤ 2 ^ 80 * ((Q + 2 ^ 58) / 2 ^ 512) := by
     refine mul_le_mul hl ?_ (by positivity) (by positivity)
     rw [div_le_div_iff_of_pos_right (by positivity)]
@@ -207,35 +210,37 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
   calc attemptBoundG 24 21 N L + attemptBound 24 21 N *
         (attemptBoundG 24 21 (N + 2 ^ 32) L + attemptBound 24 21 (N + 2 ^ 32)) +
         ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) +
-        ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192)
+        ENNReal.ofReal (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192)
       ≤ attemptBoundG 24 21 N L + (attemptBoundG 24 21 (N + 2 ^ 32) L + attemptBound 24 21 (N + 2 ^ 32)) +
           ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) +
-          ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
+          ENNReal.ofReal (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
         gcongr
         exact mul_le_of_le_one_left' a1
     _ ≤ ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200) +
-          ENNReal.ofReal (((2 * N + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+          ENNReal.ofReal (((3 * N + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
           ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) +
           (ENNReal.ofReal ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200) +
-            ENNReal.ofReal (((2 * (N + 2 ^ 32) + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+            ENNReal.ofReal (((3 * (N + 2 ^ 32) + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
             ENNReal.ofReal (L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320)) +
             ENNReal.ofReal ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200)) +
           ENNReal.ofReal (L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512)) +
-          ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
+          ENNReal.ofReal (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
         exact add_le_add (add_le_add (add_le_add (attemptBoundG_w_le N L)
           (add_le_add (attemptBoundG_w_le _ L) (a _))) le_rfl) le_rfl
     _ = ENNReal.ofReal ((24 + 2) / 2 ^ 128 + ((N : ℝ) + 2 ^ 40) / 2 ^ 200 +
-          ((2 * N + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320 + L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+          (((3 * N + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) + L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
           ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200 +
-            ((2 * (N + 2 ^ 32) + 2 ^ 21 + 1 : ℕ) : ℝ) / 2 ^ 320 + L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+            (((3 * (N + 2 ^ 32) + 2 * 2 ^ 21 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192) +
+              L * (((24 + 2 + 1 : ℕ) : ℝ) / 2 ^ 320) +
             ((24 + 2) / 2 ^ 128 + (((N + 2 ^ 32 : ℕ) : ℝ) + 2 ^ 40) / 2 ^ 200)) +
-          L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
+          L * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) +
+          (((N + 2 ^ 33 + L + 1 : ℕ) : ℝ) / 2 ^ 512 + ((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192)) := by
         repeat rw [← ENNReal.ofReal_add]
         all_goals positivity
     _ ≤ ENNReal.ofReal (halfError Q) := by
         refine ENNReal.ofReal_le_ofReal ?_
         unfold halfError
-        push_cast at hLN ⊢
+        push_cast at hLN hY ⊢
         linarith
 
 /-- **`α` is degenerate but rarely**: after a first phase in scope of at most `Q` calls, the decision is not constant
@@ -254,7 +259,7 @@ theorem alphaFresh : AlphaFresh := by
   by_cases hbig : 2 ^ 197 ≤ Q
   · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_halfError hbig))
   · exact (pr_preA_alpha_le start Q hQ (· ∈ Membership.Completeness.alphaBadC)
-      prEvent_oodCoord_alphaBad_le).trans (alphaBound_le (not_le.mp hbig))
+      prEvent_shakeCoord_alphaBad_le).trans (alphaBound_le (not_le.mp hbig))
 
 end W
 
