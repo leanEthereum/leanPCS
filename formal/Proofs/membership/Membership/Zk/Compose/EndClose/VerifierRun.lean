@@ -463,7 +463,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 98 := claimSmall _ _ hrel.1 hrel.2
   have hwf : zg.1.1.1.1.wellFormed = true := wellFormed_of_rel hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
@@ -492,8 +492,8 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hre := alpha_rerun hza
   obtain ⟨hac, hst32⟩ := alphaRun_chain hza
   have hsz : Sized (sCalls Q) za.1.2 za.2 := ha.mono (by
-    have := blocks_label_le hst (indexComOf zi.1.1)
-    unfold sCalls commitCalls
+    have := blocks_label_le_two hst (indexComOf zi.1.1)
+    unfold sCalls
     omega)
   rw [hac]
   refine pr_step _ _ _ _ _ fun zt hzt ↦ ?_
@@ -521,13 +521,8 @@ theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
         (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
           (1 / 2 ^ 512 + ((3 * (sCalls Q + 2 ^ 33 + 1) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 320 +
             (((sCalls Q + 2 ^ 33 + 3 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192))) ≤ ENNReal.ofReal (halfError Q) := by
-  have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
-    have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls LeanPcs.Zk.Calls.blocks
-      norm_num
-    exact_mod_cast this
-  have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 81 := by
-    unfold sCalls commitCalls
+  have hN : ((sCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 34 := by
+    unfold sCalls indexCommitCalls labelBlocks
     push_cast
     linarith
   refine (add_le_add (commitBoundF_s_le hQ) le_rfl).trans ?_

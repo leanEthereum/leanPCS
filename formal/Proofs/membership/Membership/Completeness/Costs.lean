@@ -14,8 +14,8 @@ Coins cost nothing (`liftCoins_cost`), so neither do the prover's draws (`drawsW
 makes at most `commitCost` calls and an opening `openCost` (`PcsUse.commit_cost'`, `PcsUse.prove_cost'`: leanPCS's
 counts level by level, about `5 · 2^23` and `2^31` at `2^28` words); the chain's draws and the verifier's reduction
 a few SHAKE256-320 calls each (`chainHash_cost`: a call a block of `136` bytes), the label `176` bytes for a
-well-formed statement (`stageA_cost`, `stageS_cost`); the frame of an honest proof, whose three claims have at most `858` bytes
-(`alwaysOk_proveAll`), at most `2^8 + 2^20` (`frameS_cost`).
+well-formed statement (`stageA_cost`, `stageS_cost`); the frame of an honest proof, whose three claims have at most
+`858` bytes (`alwaysOk_proveAll`), at most `2^8 + 2^20` (`frameS_cost`).
 -/
 
 @[expose] public section

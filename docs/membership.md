@@ -115,10 +115,16 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
    `≤ (2n + d)/|E| ≈ 2^-167` with `α` a label. `B ≡ 0` forces every gate and pin under the pole condition (§5).
 
 The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier
-message; the PIOP's rounds at `2^-126` a call. Bits here are the worst case over every adversary and every number of
-calls `T`, as `−log₂ sup ε/T`: the Lean's `ksBound` adds the transcript's Keccak-256 collisions,
-`(Q + 2^33)²/2^255`, and proves **125.85 bits** ([`formal/README.md`](../formal/README.md)). The statement's `h40` at
-160.5 bits ([`frame.md`](frame.md) §4).
+message. **The PIOP's rounds**, as the Lean charges them (each challenge a fresh SHAKE256-320 answer, `2^128` answers
+a value of `E`; a round's bad set times the candidate tables of the roots absorbed before it, leanPCS's level-0 lists
+`86` at `W`'s `2^26` words and `58` at `T`'s `2^28`, twice each): `α` at most `3 · 2^24 + 4` values (step 4) with `W`'s
+candidates, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both: `2^-152.70` a
+call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
+state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every
+adversary and every number of calls `T`, as `−log₂ sup ε/T` (`T` the game's calls: `Q + 2^30.65`, the index's honest
+opening included): the Lean proves `ksBound` at **128.0 bits**, the frame's `h40` collision (two Keccak-256 calls,
+`T²/2^256`) the limit, and **152.7 bits** without it ([`formal/README.md`](../formal/README.md)). The statement's
+`h40` at 160.5 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
@@ -267,7 +273,7 @@ does (only (N2), on in-lane coordinates, concerns the point). The bound: per pro
 in a degenerate set (an out-of-domain or level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
 about `2^-120`; per call, an input of the prover guessed ahead of it (`2^-189` and below). The Lean proves zero
 knowledge in the random-permutation model, for uniform coins, given `wiringCheck`, at
-`17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504`, **123.9 bits**: its first step charges the
+`17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504`, **123.9 bits**: its first step charges the
 deployed prover's degenerate challenges on every call of the game, `17 / 2^128` a call (one proof, a proof after calls;
 [`formal/README.md`](../formal/README.md)).
 

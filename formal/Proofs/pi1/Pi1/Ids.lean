@@ -45,6 +45,7 @@ public import Pi1.Ids.Final.Reduction
 public import Pi1.Ids.Functionals.Basic
 public import Pi1.Ids.Functionals.Data
 public import Pi1.Ids.Functionals.ZbNe
+public import Pi1.Ids.LeafChunks
 public import Pi1.Ids.Model
 public import Pi1.Ids.Polys.Basic
 public import Pi1.Ids.Polys.Heap
