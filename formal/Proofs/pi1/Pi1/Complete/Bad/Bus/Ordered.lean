@@ -74,7 +74,7 @@ theorem treeCalls_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Sh
     (h : ∀ x ∈ treeCalls g shape w, g' x = g x) : treeCalls g' shape w = treeCalls g shape w := by
   unfold treeCalls at h ⊢
   split
-  · rename_i first rest hl
+  next first rest hl =>
     rw [hl] at h
     exact (buildTreeM_congr h).2
   · rfl
@@ -87,7 +87,7 @@ theorem root_congr {g g' : KeccakState → KeccakState} {shape : LeanPcs.Shape} 
   unfold treeCalls at h
   unfold LeanPcs.Prover.commit at hc ⊢
   split at hc
-  · rename_i first rest hl
+  next first rest hl =>
     simp only [hl] at h ⊢
     have ht := (buildTreeM_congr h).1
     simp only [Id.run_bind] at hc ⊢

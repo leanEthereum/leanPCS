@@ -63,7 +63,7 @@ theorem mem_copiesFrom (gamma : E) : ∀ (l : List (String × ℕ)) (q : E) (x :
   | (name, c) :: l, q, x, h => by
     unfold copiesFrom at h
     split at h
-    · rename_i slot hslot
+    next slot hslot =>
       rcases List.mem_cons.mp h with rfl | h'
       · exact ⟨name, by simp, hslot, rfl⟩
       · obtain ⟨n, hn, h1, h2⟩ := mem_copiesFrom gamma l _ x h'
@@ -78,7 +78,7 @@ theorem copiesFrom_ne_nil (gamma : E) : ∀ (l : List (String × ℕ)) (q : E),
     unfold copiesFrom
     split
     · simp
-    · rename_i hnone
+    next hnone =>
       rcases List.mem_cons.mp hnc with rfl | h'
       · simp [hnone] at hs
       · exact copiesFrom_ne_nil gamma l q ⟨nc, h', hs⟩

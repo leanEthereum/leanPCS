@@ -31,7 +31,7 @@ theorem map_fst_addTermE (terms : Array (Nat × E)) (column : Nat) (c : E) :
   unfold addTermE addColE
   rw [findIdx?_map_fst]
   split
-  · rename_i i hi
+  next i hi =>
     have hlt : i < terms.size := (Array.findIdx?_eq_some_iff_getElem.mp hi).1
     have hcol : terms[i].1 = column := by
       have := (Array.findIdx?_eq_some_iff_getElem.mp hi).2.1
