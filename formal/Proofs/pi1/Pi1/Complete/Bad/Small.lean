@@ -1,6 +1,7 @@
 -- New here: the count of the pulled tuples, and the bound of `digitCount`, at the deployed shapes.
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Bad.Hits.Reduce
 public import Pi1.Complete.TraceShape
 public import Pi1.Sound.Inst.Parts
@@ -62,7 +63,7 @@ theorem pulled_length_le (trace : Trace) (program : Spec.KeccakVm.Program)
   have h1 := length_tableTuples trace hh
   have h2 : 2 ^ trace.shape.logMemory ≤ 2 ^ 20 := Nat.pow_le_pow_right (by norm_num) hm
   have h3 : 2 ^ trace.shape.logBytecode ≤ 2 ^ 18 := Nat.pow_le_pow_right (by norm_num) hb
-  have h6 : nTables = 6 := rfl
+  have h6 := nTables_eq
   rw [h6] at h1
   omega
 

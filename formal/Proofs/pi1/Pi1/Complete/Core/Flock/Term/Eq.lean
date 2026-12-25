@@ -1,6 +1,7 @@
 -- New here: the structured terminal on the honest prover's tables (`TermEqL`).
 module
 
+public import Pi1.Api.Constants
 public import Pi1.Complete.Core.Flock.Term.Rows
 public import KeccakVmProofs.KeccakFlock.TerminalMain
 public import KeccakVmProofs.KeccakFlock.TerminalFront
@@ -110,7 +111,7 @@ theorem sum_marginal (alpha : E) (e : Array E) (W : ℕ → E) :
     ∑ c ∈ range (2 ^ 17), W c * (marginalN (2 ^ 17) alpha e).getD c 0 =
       ∑ s ∈ range (2 ^ 17), e[s]! * (((rowA s).map W).sum + alpha * ((rowB s).map W).sum) +
         alpha * alpha * ∑ c ∈ range (2 ^ 17), W c * e[c]! + alpha * alpha * alpha * W 64 := by
-  have hk : Keccak.constantColumn = 64 := rfl
+  have hk := constantColumn_eq
   rw [Finset.sum_congr rfl fun c hc ↦ by rw [marginalN_getD _ _ _ c (Finset.mem_range.mp hc), hk]]
   have hsplit : ∀ c, W c * ((∑ s ∈ range (2 ^ 17), (e[s]! * colCount (rowA s) c + alpha * e[s]! * colCount (rowB s) c) +
       alpha * alpha * e[c]! + if 64 = c then alpha * alpha * alpha else 0)) =
