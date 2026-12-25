@@ -42,12 +42,12 @@ theorem polyEval3 (c0 c1 c2 x : E) :
 
 /-- **One zerocheck round's run** of the verifier on the prover's `G(0) + G(1) + G_∞` and `G_∞`. -/
 theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h : Written c0) {S : Bytes}
-    (hS : Pre (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (pg g))).2 S) (Z : Array E) :
+    (hS : Pre (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).2 S) (Z : Array E) :
     vrun g (stepV 3 false (pt, claim) (some r0)) (c0.on S Z) =
-      (.ok (pt.push (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (pg g))).1,
-          claim + r0 * (s1 + s2) + s1 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (pg g))).1 +
-            s2 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (pg g))).1 ^ 2),
-        (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (pg g))).2.on S Z) := by
+      (.ok (pt.push (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1,
+          claim + r0 * (s1 + s2) + s1 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1 +
+            s2 * (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).1 ^ 2),
+        (Id.run ((c0.write ([s1, s2].flatMap scalarBytes)).sampleWith (permOf g))).2.on S Z) := by
   have hR : vrun g (nextScalars 2 : ChannelM Id (List E)) (c0.on S Z) = _ :=
     vrun_nextScalars g h [s1, s2] (Pre.of_sample g hS) Z
   unfold stepV
@@ -61,23 +61,23 @@ theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h 
 
 /-- The prover's zerocheck round, run. -/
 theorem wrun_zcRounds_cons (r0 : E) (rest chis : List E) (a b c : Array E) (c0 : KeccakChannel) :
-    wrun (zcRounds (pg g) (r0 :: rest) chis a b c) c0 =
-      wrun (zcRounds (pg g) rest
+    wrun (zcRounds (permOf g) (r0 :: rest) chis a b c) c0 =
+      wrun (zcRounds (permOf g) rest
           ((Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 + (roundMessage a b c (eqTable rest)).2.1 +
             (roundMessage a b c (eqTable rest)).2.2, (roundMessage a b c (eqTable rest)).2.2].flatMap
-              scalarBytes)).sampleWith (pg g))).1 :: chis)
+              scalarBytes)).sampleWith (permOf g))).1 :: chis)
           (foldLow a (Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 +
             (roundMessage a b c (eqTable rest)).2.1 + (roundMessage a b c (eqTable rest)).2.2,
-              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (pg g))).1)
+              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (permOf g))).1)
           (foldLow b (Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 +
             (roundMessage a b c (eqTable rest)).2.1 + (roundMessage a b c (eqTable rest)).2.2,
-              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (pg g))).1)
+              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (permOf g))).1)
           (foldLow c (Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 +
             (roundMessage a b c (eqTable rest)).2.1 + (roundMessage a b c (eqTable rest)).2.2,
-              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (pg g))).1))
+              (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes)).sampleWith (permOf g))).1))
         (Id.run ((c0.write ([(roundMessage a b c (eqTable rest)).1 + (roundMessage a b c (eqTable rest)).2.1 +
             (roundMessage a b c (eqTable rest)).2.2, (roundMessage a b c (eqTable rest)).2.2].flatMap
-              scalarBytes)).sampleWith (pg g))).2 := by
+              scalarBytes)).sampleWith (permOf g))).2 := by
   simp only [zcRounds]
   generalize roundMessage a b c (eqTable rest) = msg
   obtain ⟨g0, g1, gInf⟩ := msg
@@ -87,8 +87,8 @@ theorem wrun_zcRounds_cons (r0 : E) (rest chis : List E) (a b c : Array E) (c0 :
 
 /-- The prover's rounds keep the stream's prefix: the final stream extends every intermediate one. -/
 theorem zcRounds_written : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel), Written c0 →
-    Written (wrun (zcRounds (pg g) r chis a b c) c0).2 ∧
-      Pre c0 (wrun (zcRounds (pg g) r chis a b c) c0).2.stream.toList
+    Written (wrun (zcRounds (permOf g) r chis a b c) c0).2 ∧
+      Pre c0 (wrun (zcRounds (permOf g) r chis a b c) c0).2.stream.toList
   | [], _, _, _, _, _, h => ⟨h, List.prefix_refl _⟩
   | r0 :: rest, chis, a, b, c, c0, h => by
     rw [wrun_zcRounds_cons]
@@ -102,13 +102,13 @@ theorem zcRounds_written : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakC
 /-- **The zerocheck's rounds, synchronised**: from the claim `zcSum r a b c`, the verifier's steps on the prover's
 stream read its messages, draw its challenges, and end on `â b̂ + ĉ` at the point. -/
 theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel) (S : Bytes) (Z : Array E)
-    (pt : Array E) (claim : E), Written c0 → Pre (wrun (zcRounds (pg g) r chis a b c) c0).2 S →
+    (pt : Array E) (claim : E), Written c0 → Pre (wrun (zcRounds (permOf g) r chis a b c) c0).2 S →
     a.size = 2 ^ r.length → b.size = 2 ^ r.length → c.size = 2 ^ r.length → claim = zcSum r a b c →
-    ∃ new : List E, (wrun (zcRounds (pg g) r chis a b c) c0).1.1 = chis.reverse ++ new ∧
+    ∃ new : List E, (wrun (zcRounds (permOf g) r chis a b c) c0).1.1 = chis.reverse ++ new ∧
       vrun g ((r.map some).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
-        (.ok (pt ++ new.toArray, (wrun (zcRounds (pg g) r chis a b c) c0).1.2.1 *
-            (wrun (zcRounds (pg g) r chis a b c) c0).1.2.2.1 + (wrun (zcRounds (pg g) r chis a b c) c0).1.2.2.2),
-          (wrun (zcRounds (pg g) r chis a b c) c0).2.on S Z)
+        (.ok (pt ++ new.toArray, (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.1 *
+            (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 + (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
+          (wrun (zcRounds (permOf g) r chis a b c) c0).2.on S Z)
   | [], chis, a, b, c, c0, S, Z, pt, claim, _, _, ha, _, _, hc => by
     refine ⟨[], by simp [zcRounds, wrun], ?_⟩
     subst hc
@@ -126,7 +126,7 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
       (roundMessage a b c (eqTable rest)).2.1 + (roundMessage a b c (eqTable rest)).2.2,
       (roundMessage a b c (eqTable rest)).2.2].flatMap scalarBytes))
     generalize hM : roundMessage a b c (eqTable rest) = M at hS hstep hW ⊢
-    generalize hp : Id.run ((c0.write ([M.1 + M.2.1 + M.2.2, M.2.2].flatMap scalarBytes)).sampleWith (pg g)) = p
+    generalize hp : Id.run ((c0.write ([M.1 + M.2.1 + M.2.2, M.2.2].flatMap scalarBytes)).sampleWith (permOf g)) = p
       at hS hstep hW ⊢
     have hsz : ∀ t : Array E, t.size = 2 ^ (r0 :: rest).length → (foldLow t p.1).size = 2 ^ rest.length := by
       intro t ht
@@ -153,12 +153,12 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
 
 /-- **One lincheck round's run** of the verifier on the prover's `q(0)` and `q_∞`. -/
 theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h : Written c0) {S : Bytes}
-    (hS : Pre (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (pg g))).2 S) (Z : Array E) :
+    (hS : Pre (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).2 S) (Z : Array E) :
     vrun g (stepV 3 false (pt, claim) none) (c0.on S Z) =
-      (.ok (pt.push (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (pg g))).1,
-          e0 + (claim + eInf) * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (pg g))).1 +
-            eInf * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (pg g))).1 ^ 2),
-        (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (pg g))).2.on S Z) := by
+      (.ok (pt.push (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1,
+          e0 + (claim + eInf) * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1 +
+            eInf * (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).1 ^ 2),
+        (Id.run ((c0.write ([e0, eInf].flatMap scalarBytes)).sampleWith (permOf g))).2.on S Z) := by
   have hS' : Pre ((c0.write (scalarBytes e0)).write ([eInf].flatMap scalarBytes)) S := by
     have := Pre.of_sample g hS
     simpa [List.flatMap_cons, write_write] using this
@@ -179,16 +179,16 @@ theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h 
 
 /-- The prover's lincheck round, run. -/
 theorem wrun_linRounds_succ (count : ℕ) (rs : List E) (u v : Array E) (c0 : KeccakChannel) :
-    wrun (linRounds (pg g) (count + 1) rs u v) c0 =
-      wrun (linRounds (pg g) count
+    wrun (linRounds (permOf g) (count + 1) rs u v) c0 =
+      wrun (linRounds (permOf g) count
           ((Id.run ((c0.write ([(topMessage u v).1, (topMessage u v).2.2].flatMap scalarBytes)).sampleWith
-            (pg g))).1 :: rs)
+            (permOf g))).1 :: rs)
           (foldTop u (Id.run ((c0.write ([(topMessage u v).1, (topMessage u v).2.2].flatMap
-            scalarBytes)).sampleWith (pg g))).1)
+            scalarBytes)).sampleWith (permOf g))).1)
           (foldTop v (Id.run ((c0.write ([(topMessage u v).1, (topMessage u v).2.2].flatMap
-            scalarBytes)).sampleWith (pg g))).1))
+            scalarBytes)).sampleWith (permOf g))).1))
         (Id.run ((c0.write ([(topMessage u v).1, (topMessage u v).2.2].flatMap scalarBytes)).sampleWith
-          (pg g))).2 := by
+          (permOf g))).2 := by
   simp only [linRounds]
   generalize topMessage u v = msg
   obtain ⟨e0, e1, eInf⟩ := msg
@@ -198,8 +198,8 @@ theorem wrun_linRounds_succ (count : ℕ) (rs : List E) (u v : Array E) (c0 : Ke
 
 /-- The linear rounds keep the channel `Written` and extend its stream. -/
 theorem linRounds_written : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 : KeccakChannel), Written c0 →
-    Written (wrun (linRounds (pg g) count rs u v) c0).2 ∧
-      Pre c0 (wrun (linRounds (pg g) count rs u v) c0).2.stream.toList
+    Written (wrun (linRounds (permOf g) count rs u v) c0).2 ∧
+      Pre c0 (wrun (linRounds (permOf g) count rs u v) c0).2.stream.toList
   | 0, _, _, _, _, h => ⟨h, List.prefix_refl _⟩
   | count + 1, rs, u, v, c0, h => by
     rw [wrun_linRounds_succ]
@@ -213,13 +213,13 @@ theorem linRounds_written : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 
 the verifier's steps (no eq factor) on the prover's stream read its messages, draw its challenges, and end on
 `linSum` of both tables folded at them; the prover's `v` is the folded `v`. -/
 theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 : KeccakChannel) (S : Bytes)
-    (Z : Array E) (pt : Array E) (claim : E), Written c0 → Pre (wrun (linRounds (pg g) count rs u v) c0).2 S →
+    (Z : Array E) (pt : Array E) (claim : E), Written c0 → Pre (wrun (linRounds (permOf g) count rs u v) c0).2 S →
     u.size = 2 ^ (count + k) → v.size = u.size → claim = linSum u v →
-    ∃ new : List E, (wrun (linRounds (pg g) count rs u v) c0).1.1 = rs.reverse ++ new ∧
-      (wrun (linRounds (pg g) count rs u v) c0).1.2 = new.foldl foldTop v ∧
+    ∃ new : List E, (wrun (linRounds (permOf g) count rs u v) c0).1.1 = rs.reverse ++ new ∧
+      (wrun (linRounds (permOf g) count rs u v) c0).1.2 = new.foldl foldTop v ∧
       vrun g ((List.replicate count none).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
         (.ok (pt ++ new.toArray, linSum (new.foldl foldTop u) (new.foldl foldTop v)),
-          (wrun (linRounds (pg g) count rs u v) c0).2.on S Z)
+          (wrun (linRounds (permOf g) count rs u v) c0).2.on S Z)
   | 0, rs, u, v, c0, S, Z, pt, claim, _, _, _, _, hc => by
     refine ⟨[], by simp [linRounds, wrun], by simp [linRounds, wrun], ?_⟩
     subst hc
@@ -235,7 +235,7 @@ theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (
     rw [linSum_split u v hev] at hcl'
     have hfold := linSum_fold u v
     generalize hM : topMessage u v = M at hS hstep hW hcl' hfold ⊢
-    generalize hp : Id.run ((c0.write ([M.1, M.2.2].flatMap scalarBytes)).sampleWith (pg g)) = p
+    generalize hp : Id.run ((c0.write ([M.1, M.2.2].flatMap scalarBytes)).sampleWith (permOf g)) = p
       at hS hstep hW ⊢
     have hu' : (foldTop u p.1).size = 2 ^ (count + k) := by
       rw [foldTop_size, hu, show count + 1 + k = count + k + 1 by omega, pow_succ]; omega

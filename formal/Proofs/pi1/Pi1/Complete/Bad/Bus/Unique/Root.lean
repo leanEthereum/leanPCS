@@ -34,13 +34,13 @@ theorem idMapM_range {β : Type} (f : ℕ → Id β) (n : ℕ) {j : ℕ} (hj : j
 /-- A parent at `g` is the hash of its children's bytes. -/
 theorem parentsOf_getD (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) {j : ℕ}
     (hj : j < 2 ^ k) :
-    (parentsOf g k level).getD j default = Id.run (shake256_320With (pureP g) (pairMsg level j)) :=
+    (parentsOf g k level).getD j default = Id.run (shake256_320With (permOf g) (pairMsg level j)) :=
   idMapM_range _ _ hj _
 
 /-- A leaf at `g` is the hash of its words' bytes. -/
 theorem leavesOf_getD (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) {x : ℕ}
     (hx : x < 2 ^ height) :
-    (leavesOf g height word).getD x default = Id.run (shake256_320With (pureP g) (leafMsg word x)) :=
+    (leavesOf g height word).getD x default = Id.run (shake256_320With (permOf g) (leafMsg word x)) :=
   idMapM_range _ _ hx _
 
 /-! ## The logs' calls -/
@@ -73,8 +73,8 @@ theorem digestBytes_inj {a b : Digest320} (h : digestBytes a = digestBytes b) : 
 some edge is a binding collision. -/
 theorem pair_unique {E : PermutationEdges KeccakState} (L L' : Array Digest320) (j : ℕ)
     (hrec : ∀ c ∈ shakeCalls (gOf E) (pairMsg L j) ++ shakeCalls (gOf E) (pairMsg L' j), Recorded E c)
-    (h : Id.run (shake256_320With (pureP (gOf E)) (pairMsg L j)) =
-      Id.run (shake256_320With (pureP (gOf E)) (pairMsg L' j))) :
+    (h : Id.run (shake256_320With (permOf (gOf E)) (pairMsg L j)) =
+      Id.run (shake256_320With (permOf (gOf E)) (pairMsg L' j))) :
     SomeBad BindColl E ∨ (L.getD (2 * j) default = L'.getD (2 * j) default ∧
       L.getD (2 * j + 1) default = L'.getD (2 * j + 1) default) := by
   rcases noColl_or_someBad (shakeBlocks (pairMsg L j)) (shakeBlocks (pairMsg L' j)) hrec with hnc | hb
@@ -150,8 +150,8 @@ whose roots agree are equal on every leaf, unless some edge is a binding collisi
 theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : LeanVM.Protocol.Compile.Word)
     (hlen : ∀ x < 2 ^ height, (w x).length = (w' x).length)
     (hrec : ∀ c ∈ treeLog (gOf E) height w ++ treeLog (gOf E) height w', Recorded E c)
-    (h : (Id.run (LeanPcs.Prover.buildTreeM (pureP (gOf E)) height w)).root =
-      (Id.run (LeanPcs.Prover.buildTreeM (pureP (gOf E)) height w')).root) :
+    (h : (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w)).root =
+      (Id.run (LeanPcs.Prover.buildTreeM (permOf (gOf E)) height w')).root) :
     SomeBad BindColl E ∨ ∀ x < 2 ^ height, w x = w' x := by
   rw [root_buildTreeM, root_buildTreeM] at h
   rcases topOf_unique height _ _ (fun c hc ↦ hrec c (by

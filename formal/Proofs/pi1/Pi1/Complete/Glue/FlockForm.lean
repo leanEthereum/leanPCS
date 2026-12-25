@@ -23,13 +23,13 @@ variable (g : KeccakState → KeccakState)
 /-- **The lincheck's rounds, in form**: their challenges are appended to the ones given, and both tables are folded at
 them, one a round. -/
 theorem linRounds_form : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 : KeccakChannel),
-    ∃ new : List E, (wrun (linRounds (pg g) count rs u v) c0).1.1 = rs.reverse ++ new ∧
-      (wrun (linRounds (pg g) count rs u v) c0).1.2 = new.foldl foldTop v ∧ new.length = count
+    ∃ new : List E, (wrun (linRounds (permOf g) count rs u v) c0).1.1 = rs.reverse ++ new ∧
+      (wrun (linRounds (permOf g) count rs u v) c0).1.2 = new.foldl foldTop v ∧ new.length = count
   | 0, rs, u, v, c0 => ⟨[], by simp [linRounds, wrun], by simp [linRounds, wrun], rfl⟩
   | count + 1, rs, u, v, c0 => by
     rw [wrun_linRounds_succ]
     generalize Id.run ((c0.write ([(topMessage u v).1, (topMessage u v).2.2].flatMap scalarBytes)).sampleWith
-      (pg g)) = p
+      (permOf g)) = p
     obtain ⟨new, h1, h2, h3⟩ := linRounds_form count (p.1 :: rs) (foldTop u p.1) (foldTop v p.1) p.2
     exact ⟨p.1 :: new, by rw [h1]; simp, by rw [h2]; rfl, by simp [h3]⟩
 
@@ -37,7 +37,7 @@ theorem linRounds_form : ∀ (count : ℕ) (rs : List E) (u v : Array E) (c0 : K
 and the slices the lincheck's fold of `q_flock`'s table weighted by `c`'s eq table. -/
 theorem flockProve_form (κ : ℕ) (c' : E) (z : Array K) (c : KeccakChannel) {point slices : List E}
     {c'' : KeccakChannel}
-    (h : wrun (flockProve (pg g) (keccakR1csLogSize + κ) c' z) c = (some (point, slices), c'')) :
+    (h : wrun (flockProve (permOf g) (keccakR1csLogSize + κ) c' z) c = (some (point, slices), c'')) :
     ∃ new chi : List E, new.length = 11 ∧ chi.length = κ ∧ point = new.reverse ++ chi ∧
       slices = (new.foldl foldTop (zFold (z.map (·.lane)) (FlockProver.eqTable chi))).toList := by
   have hcond : ¬ (z.size ≠ 2 ^ (keccakR1csLogSize + κ - packing) ∨

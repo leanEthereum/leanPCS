@@ -25,9 +25,6 @@ attribute [local irreducible] LeanPcs.pcsKit
 open Common LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
 
-/-- The permutation at `g` in `Id`. -/
-abbrev pureP (g : KeccakState → KeccakState) : KeccakState → Id KeccakState := fun z ↦ pure (g z)
-
 /-- **A logged computation**: from every log, its value `v` and its calls `ℓ` prepended. -/
 def LogForm {α : Type} (c : StateM (List KeccakState) α) (v : α) (ℓ : List KeccakState) : Prop :=
   ∀ L, c.run L = (v, ℓ ++ L)
@@ -68,7 +65,7 @@ theorem logForm_arrayMapM {α β : Type} (f : α → StateM (List KeccakState) �
 
 /-- The calls of SHAKE256-320 of a message, the last first. -/
 theorem shake_logForm (g : KeccakState → KeccakState) (x : Spec.Bytes) :
-    LogForm (shake256_320With (logPerm g) x) (Id.run (shake256_320With (pureP g) x)) (shakeCalls g x).reverse :=
+    LogForm (shake256_320With (logPerm g) x) (Id.run (shake256_320With (permOf g) x)) (shakeCalls g x).reverse :=
   fun L ↦ shake_log g x L
 
 /-! ## The Merkle tree -/
@@ -80,7 +77,7 @@ def pairMsg (level : Array Digest320) (j : ℕ) : Spec.Bytes :=
 /-- The parents of a level of `2^(k+1)` nodes at `g`. -/
 def parentsOf (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) : Array Digest320 :=
   Id.run ((Array.range (2 ^ k)).mapM fun j ↦
-    LeanPcs.hashPairWith (pureP g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
+    LeanPcs.hashPairWith (permOf g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
 
 /-- The calls of the levels above a level of `2^k` nodes, the last first. -/
 def levelLog (g : KeccakState → KeccakState) : ℕ → Array Digest320 → List KeccakState
@@ -89,20 +86,20 @@ def levelLog (g : KeccakState → KeccakState) : ℕ → Array Digest320 → Lis
       (Array.range (2 ^ k)).toList.reverse.flatMap fun j ↦ (shakeCalls g (pairMsg level j)).reverse
 
 theorem levelsM_succ_id (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) :
-    Id.run (LeanPcs.Prover.levelsM (pureP g) (k + 1) level) =
-      level :: Id.run (LeanPcs.Prover.levelsM (pureP g) k (parentsOf g k level)) := by
+    Id.run (LeanPcs.Prover.levelsM (permOf g) (k + 1) level) =
+      level :: Id.run (LeanPcs.Prover.levelsM (permOf g) k (parentsOf g k level)) := by
   rw [LeanPcs.Prover.levelsM]
   rfl
 
 theorem levelsM_logForm (g : KeccakState → KeccakState) :
     ∀ (k : ℕ) (level : Array Digest320),
-      LogForm (LeanPcs.Prover.levelsM (logPerm g) k level) (Id.run (LeanPcs.Prover.levelsM (pureP g) k level))
+      LogForm (LeanPcs.Prover.levelsM (logPerm g) k level) (Id.run (LeanPcs.Prover.levelsM (permOf g) k level))
         (levelLog g k level)
   | 0, _ => fun _ ↦ rfl
   | k + 1, level => by
     have hp := logForm_arrayMapM (fun j ↦
         LeanPcs.hashPairWith (logPerm g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
-      (fun j ↦ LeanPcs.hashPairWith (pureP g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
+      (fun j ↦ LeanPcs.hashPairWith (permOf g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
       (fun j ↦ (shakeCalls g (pairMsg level j)).reverse) (fun j ↦ shake_logForm g (pairMsg level j))
       (Array.range (2 ^ k))
     have h := hp.bind (f := fun parents ↦ do
@@ -124,7 +121,7 @@ theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (k : ℕ) (d : α) 
 
 theorem levelsM_top (g : KeccakState → KeccakState) :
     ∀ (k : ℕ) (level : Array Digest320),
-      ((Id.run (LeanPcs.Prover.levelsM (pureP g) k level)).toArray.getD k #[]).getD 0 default = topOf g k level
+      ((Id.run (LeanPcs.Prover.levelsM (permOf g) k level)).toArray.getD k #[]).getD 0 default = topOf g k level
   | 0, level => by
     rw [LeanPcs.Prover.levelsM]
     rfl
@@ -133,7 +130,7 @@ theorem levelsM_top (g : KeccakState → KeccakState) :
 
 /-- The leaves of a word's tree at `g`. -/
 def leavesOf (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) : Array Digest320 :=
-  Id.run ((Array.range (2 ^ height)).mapM fun x ↦ LeanPcs.hashLeafWith (pureP g) (word x))
+  Id.run ((Array.range (2 ^ height)).mapM fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x))
 
 /-- The bytes of leaf `x`. -/
 def leafMsg (word : LeanVM.Protocol.Compile.Word) (x : ℕ) : Spec.Bytes := (word x).flatMap K.toBytes
@@ -146,24 +143,24 @@ def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Prot
 /-- Logged `buildTreeM` returns the pure tree and logs the calls `treeLog`. -/
 theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
     LogForm (LeanPcs.Prover.buildTreeM (logPerm g) height word)
-      (Id.run (LeanPcs.Prover.buildTreeM (pureP g) height word)) (treeLog g height word) := by
+      (Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word)) (treeLog g height word) := by
   have hl := logForm_arrayMapM (fun x ↦ LeanPcs.hashLeafWith (logPerm g) (word x))
-    (fun x ↦ LeanPcs.hashLeafWith (pureP g) (word x)) (fun x ↦ (shakeCalls g (leafMsg word x)).reverse)
+    (fun x ↦ LeanPcs.hashLeafWith (permOf g) (word x)) (fun x ↦ (shakeCalls g (leafMsg word x)).reverse)
     (fun x ↦ shake_logForm g (leafMsg word x)) (Array.range (2 ^ height))
   have h := hl.bind (f := fun leaves ↦ do
       let levels ← LeanPcs.Prover.levelsM (logPerm g) height leaves
       Pure.pure (⟨height, word, levels.toArray⟩ : LeanPcs.Prover.Tree))
     ((levelsM_logForm g height (leavesOf g height word)).bind
       (f := fun levels ↦ Pure.pure (⟨height, word, levels.toArray⟩ : LeanPcs.Prover.Tree)) (LogForm.pure _))
-  have e : Id.run (LeanPcs.Prover.buildTreeM (pureP g) height word) =
-      ⟨height, word, (Id.run (LeanPcs.Prover.levelsM (pureP g) height (leavesOf g height word))).toArray⟩ := rfl
+  have e : Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word) =
+      ⟨height, word, (Id.run (LeanPcs.Prover.levelsM (permOf g) height (leavesOf g height word))).toArray⟩ := rfl
   rw [e, treeLog]
   unfold LeanPcs.Prover.buildTreeM
   simpa only [List.nil_append] using h
 
 /-- **The root of a word's tree** at `g` is the top of its leaves. -/
 theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : LeanVM.Protocol.Compile.Word) :
-    (Id.run (LeanPcs.Prover.buildTreeM (pureP g) height word)).root = topOf g height (leavesOf g height word) := by
+    (Id.run (LeanPcs.Prover.buildTreeM (permOf g) height word)).root = topOf g height (leavesOf g height word) := by
   rw [← levelsM_top g height (leavesOf g height word)]
   rfl
 

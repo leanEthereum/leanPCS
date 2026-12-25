@@ -79,7 +79,7 @@ theorem rxor_zero (B : Common.KBlock320) : Common.rxor pcsKit.iv.1 B = B := by
 digest part. -/
 theorem pairCall (g : KeccakState → KeccakState) {m : Spec.Bytes} (hm : m.length = 80) :
     ∃ c, shakeCalls g m = [c] ∧ Spec.rateBytes c = pairPad m ∧
-      Id.run (shake256_320With (pureP g) m) = pcsKit.digest.symm (digestPart (g c)) := by
+      Id.run (shake256_320With (permOf g) m) = pcsKit.digest.symm (digestPart (g c)) := by
   refine ⟨pcsKit.state.symm (Common.absorb pcsKit.iv (Common.regroup (KBlock.ofBytes (pairPad m)))), ?_, ?_, ?_⟩
   · rw [shakeCalls, shakeBlocks_pair hm, spongeInputs_cons]
     rfl

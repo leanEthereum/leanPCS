@@ -22,7 +22,8 @@ whenever the written bytes are a prefix of `S`:
 * the writer's operations, run (`writeBytes_run`, `send_run`, `sendRoot_run`, `sendInteger_run`, `sampleW_run`,
   `sampleWideW_run`), keep `Written` (`Written.write`, `Written.sample`, `Written.sampleWide`).
 
-At the end the reader of the written stream at the writer's last state has read every byte (`on_cursor`).
+At the end the reader of the written stream at the writer's last state has read every byte (`on_cursor`). A function `g`
+on the states is the permutation `permOf g` in `Id`.
 -/
 
 @[expose] public section
@@ -211,6 +212,9 @@ theorem sampleWideW_run (count : Nat) (c : KeccakChannel) :
   conv_rhs => rw [← bind_pure (c.sampleWideWith π count)]
 
 end Run
+
+/-- The permutation `g` in `Id`. -/
+abbrev permOf (g : KeccakState → KeccakState) : KeccakState → Id KeccakState := fun x ↦ pure (g x)
 
 end Pi1.Complete
 
