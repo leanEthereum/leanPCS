@@ -274,6 +274,7 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
 
 /-! ## `FreshS` -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
 /-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^123` calls, at most
 `2^-116 + Q / 2^198`. -/

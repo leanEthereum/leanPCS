@@ -64,9 +64,6 @@ compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); t
 
 @[expose] public section
 
-set_option linter.unusedTactic false
-set_option linter.unreachableTactic false
-
 namespace PcsUse.Honest
 
 /-! ## Through a monad morphism -/

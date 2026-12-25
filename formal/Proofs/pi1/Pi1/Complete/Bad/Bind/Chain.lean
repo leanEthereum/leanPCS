@@ -15,8 +15,6 @@ Two list lemmas: `mem_drop_of_lt`, `split_at`.
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash

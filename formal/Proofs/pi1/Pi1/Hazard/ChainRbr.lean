@@ -25,8 +25,6 @@ namespace Pi1.Hazard
 open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Polynomial
 
-set_option exponentiation.threshold 2048
-
 /-! ## `Z_bad` at the reference shapes -/
 
 /-- **`Z_bad ≠ 0`** at the reference shapes, at every `p_0` (`Pi1.Ids.zb_ne_zero`'s argument). -/
@@ -136,6 +134,8 @@ theorem card_roots_le (Z : Polynomial E) (hZ : Z ≠ 0)
 /-- **The rate answers turning the state**: none outside `C2`'s round, at most `2^17 · 2^896` in it. -/
 def counts (shape : Shape) (j : ℕ) : ℕ := if j = c2Round shape then 2 ^ 17 * 2 ^ 896 else 0
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- At each round at most `counts shape j` rate answers turn the merge hazard's state true. -/
 theorem counts_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
     ∀ j < (hazardSpec shape).rounds.length, ∀ s p mm, p.length = j →
@@ -168,6 +168,8 @@ theorem counts_le {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
   · refine hempty _ (Set.eq_empty_iff_forall_notMem.mpr fun a ⟨h1, h2⟩ ↦ h1 ?_)
     exact (hitOp_append (by omega) _).mp h2
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The chain's sum over rounds**: `2^17 · 2^896`. -/
 theorem chainSum_le (shape : Shape) :
     chainSum (fun _ ↦ 1) (counts shape) (hazardSpec shape).rounds.length ≤ 2 ^ 17 * 2 ^ 896 := by

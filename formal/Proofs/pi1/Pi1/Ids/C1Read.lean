@@ -46,10 +46,8 @@ theorem c1Single_of_b {S : Shape} (h : c1SingleB S = true) : C1Single S := by
   simp only [c1SingleB, Bool.and_eq_true, List.all_eq_true, List.mem_range, beq_iff_eq] at h
   exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
-set_option maxRecDepth 100000 in
 theorem c1Single_reference : C1Single Data.reference := c1Single_of_b (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 theorem c1Single_bench8 : C1Single Data.bench8 := c1Single_of_b (by decide +kernel)
 
 theorem c1Single_of {S : Shape} (hs : S ∈ Security.Pi1.shapes) : C1Single S := by

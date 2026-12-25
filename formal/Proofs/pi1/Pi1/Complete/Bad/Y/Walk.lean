@@ -18,8 +18,6 @@ output's (**`CapOutColl`**, sparse with `(L + 1) · 2^1088` on either end): **`c
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Semantics Common

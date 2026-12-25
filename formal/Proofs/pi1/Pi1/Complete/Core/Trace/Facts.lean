@@ -60,7 +60,6 @@ theorem count_lt_width {t c : ℕ} (h : c ∈ (tables.getD t default).countColum
   unfold Table.countColumns at h
   exact List.mem_range.mp (List.mem_filter.mp h).1
 
-set_option maxRecDepth 100000 in
 theorem jump_shape : (tables.getD opJump default).opcode = opJump ∧
     colIndex jumpColumns "b" = 13 ∧ colIndex jumpColumns "v_cond" = 5 ∧ colIndex jumpColumns "w" = 12 ∧
     (tables.getD opJump default).width = 14 := by

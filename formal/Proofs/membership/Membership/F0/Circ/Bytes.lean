@@ -14,8 +14,6 @@ strings are `KeccakBits.hash` of the concatenated bits (`keccak256_bits`); `fold
 big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
 
-set_option maxRecDepth 10000
-
 namespace Membership.F0.PcsCircuit
 
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash

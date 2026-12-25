@@ -247,7 +247,6 @@ theorem foldl_mul_eq_prod (l : List E) : l.foldl (· * ·) 1 = l.prod := by
 theorem all_val (I : Vals) (B : StageB) (hB : BOK data I B) : V data B.all = (den I).prod := by
   rw [hB.all, hB.pre _ le_rfl, List.take_length, hB.dens]
 
-set_option maxRecDepth 100000 in
 /-- The value the batch inversion inverts is a word node. -/
 theorem all_isWord : ((stageA leaves₀).bind fun A ↦ (stageB leaves₀ A).bind fun B ↦ some (isWord nodesL B.all)) =
     some true := by

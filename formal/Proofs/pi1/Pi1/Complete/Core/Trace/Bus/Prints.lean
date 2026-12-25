@@ -45,7 +45,6 @@ theorem fingerprint_pad16 {u : List E} (h : u.length ≤ 16) (w : Array E) (beta
     foldl_zeros w _ _ _ fun x hx ↦ (List.mem_replicate.mp hx).2]
   rfl
 
-set_option maxRecDepth 100000 in
 /-- Every table's tuples have at most sixteen forms. -/
 theorem tables_tuples_le : ∀ t : Fin 6, ∀ tup ∈ (tables.getD t default).flushes.push ++
     (tables.getD t default).flushes.pull, tup.length ≤ 16 := by

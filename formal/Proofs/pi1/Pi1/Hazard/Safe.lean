@@ -155,6 +155,7 @@ def NfOut (shape : Shape) (pw : List E) (out : RelsOut E) : Prop :=
     (ood2 : E) (pointDraw vals late : List E), fl.1.length = qflockRowBits + kappa shape ∧
       out = outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
 
+-- The normal form's bind chain is deeper than the default recursion depth (512).
 set_option maxRecDepth 100000 in
 /-- **The normal form ends well.** -/
 theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOut shape pw) := by

@@ -7,13 +7,6 @@ public import Pi1.Complete.Core.Batch.Weights.Layout
 public import Pi1.Complete.Core.Batch.Inner.Layout
 public import Pi1.Ids.EvalShapes
 -- `JUMP`'s column `w` by name: the kernel evaluates the string tests with the core string functions' bodies.
-import all Init.Data.String.Basic
-import all Init.Data.String.TakeDrop
-import all Init.Data.String.Slice
-import all Init.Data.String.Pattern.Basic
-import all Init.Data.String.Pattern.String
-import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 public import Pi1.Ids.Cvec
 
 /-!
@@ -56,7 +49,6 @@ theorem filter_single {cols : List (Column × ℕ × Bool)} (hn : (cols.map Prod
 theorem c1Columns_fst (X : Shape) : (c1Columns X).map Prod.fst = (c1Columns default).map Prod.fst := by
   simp [c1Columns, List.map_flatMap, Function.comp_def]
 
-set_option maxRecDepth 100000 in
 theorem nodup_c1_default : ((c1Columns default).map Prod.fst).Nodup := by decide +kernel
 
 /-- **Each commitment's column list names each column once.** -/
@@ -167,7 +159,6 @@ theorem colIn_tuple {X : Shape} : ColIn X .bytecodeTuple :=
 theorem colIn_address {X : Shape} : ColIn X .address :=
   ⟨false, by show (Column.address, X.logMemory, false) ∈ setupColumns X; simp [setupColumns]⟩
 
-set_option maxRecDepth 100000 in
 /-- `JUMP`'s column `w` is one of its columns. -/
 theorem jump_w_lt : colIndex (tables.getD opJump default).columns "w" < (tables.getD opJump default).width := by
   decide +kernel

@@ -69,7 +69,6 @@ theorem listsOf_bench8 :
 
 /-! ## The chain's sum over rounds -/
 
-set_option maxRecDepth 100000 in
 /-- **The sum over rounds at the reference shape**, for constraint vectors of at most `1000` entries. -/
 theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.reference) (countsOf' Data.reference (numsOf ncv Data.reference))
@@ -80,7 +79,6 @@ theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
   simp only [busBound_reference, relCountOf_reference, npOf_reference, kappa_reference]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- **The sum over rounds at the benchmark's shape.** -/
 theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.bench8) (countsOf' Data.bench8 (numsOf ncv Data.bench8))

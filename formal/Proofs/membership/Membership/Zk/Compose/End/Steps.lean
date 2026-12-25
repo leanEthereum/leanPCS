@@ -72,6 +72,7 @@ section Layout
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
@@ -262,7 +263,6 @@ end One
 
 /-! ## The bound -/
 
-set_option exponentiation.threshold 1100 in
 /-- **The errors sum to at most `zkBound`**, for environments of at most `2^84` calls besides the distinguisher's. -/
 theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
     realError Q + layoutError (Q + C) + layoutError (Q + C) + endError Q ≤ Security.Membership.zkBound Q := by

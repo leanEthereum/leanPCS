@@ -150,6 +150,7 @@ def TLayoutReq [ZkLayout] : Prop :=
   IsTLayout ∧ ZkLayoutFacts ∧
     ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **A layout's bound under the membership bounds**: `zkBound Q` is at most
 `3 · 2^-120 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/

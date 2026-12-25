@@ -1,2 +1,16 @@
-# Files tools/lint.sh lets keep a maxHeartbeats override, one a line, with why. Each is debt: split the proof or keep
-# the large definition from unfolding, then delete the line.
+# What tools/lint.sh lets through, one a line: FILE<TAB>WHAT<TAB>REASON, FILE a path from formal/ or * for every file.
+# WHAT is `maxHeartbeats` or `maxRecDepth` (an override, scoped or not), an option set for the whole file, or
+# `import all`. Each line is debt: split the proof, keep the large term from unfolding or read the data through a
+# lemma, then delete the line. The option itself still has its reason beside it in the file.
+#
+# Options for the whole file.
+*	linter.unusedSectionVars	where `omit … in` would be needed more than three times; the file's comment names the unused variables
+*	linter.concreteInstances	the zero-knowledge layouts are instances with no parameter (`[ZkLayout]`), which the linter flags at every use
+#
+# maxRecDepth, each scoped to one declaration.
+Proofs/membership/Membership/F0/Kc3/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'
+Proofs/pi1/Pi1/Complete/Phase/Facts.lean	maxRecDepth	`omega` on the shape's unfolded table sizes (`frontCost_holds`)
+Proofs/pi1/Pi1/Complete/Phase/Order.lean	maxRecDepth	`alwc_step` walking the prefix's program (`reduceCombined_out`)
+Proofs/pi1/Pi1/Hazard/Safe.lean	maxRecDepth	the normal form's bind chain (`nfRels_ends`)
+Proofs/pi2/Pi2/Contract/S32.lean	maxRecDepth	the kernel's evaluation of S32's contract facts (`s32_check`, `decide +kernel`)
+Proofs/pi2/Pi2/Piop/Basic.lean	maxRecDepth	`decide` on the 36 basis vectors in `K` (`cantorOK`)

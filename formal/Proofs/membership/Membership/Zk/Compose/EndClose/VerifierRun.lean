@@ -458,6 +458,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   exact pr_sRest_le hok' hsz' zg.1.1 hwf zi.1.1 _ _ za.1.1 hac hst32
     (fun σ'' c'' hle' ↦ hre σ'' c'' (by rw [ht1] at hle; exact hle.trans hle')) C hr
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **The verifier's bound in closed form**: for a first phase of fewer than `2^123` calls, within `halfError Q`. -/
 theorem tBound_le {Q : Nat} (hQ : Q < 2 ^ 123) :

@@ -29,8 +29,6 @@ outputs' are at most `L · 2^1088` (`cardLe_capIn`).
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeVector
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -124,6 +122,8 @@ theorem cardLe_block {n : ℕ} (hn : n ≤ 136) :
   refine (CardLe.of_imp (cardLe_blockOf n) fun x hx ↦ ⟨blockData n x, length_blockData hn x, hx⟩).mono ?_
   rw [show (256 : ℕ) = 2 ^ 8 from rfl, ← pow_mul]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- The bad `β` edges have at most `2^1438` bad points at each end. -/
 theorem sparse_betaEdge (bind : Common.PermutationEdges KeccakState → Spec.Bytes → Option Trace)
     (program : Spec.KeccakVm.Program) : Sparse (BetaEdge bind program) (2 ^ 1438) := by

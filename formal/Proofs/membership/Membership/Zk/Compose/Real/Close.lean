@@ -216,6 +216,7 @@ end Pre
 
 /-! ## The step -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- The deployed prover's step and the transfer fit in `realError`. -/
 theorem gap_transfer_le (N : Nat) :

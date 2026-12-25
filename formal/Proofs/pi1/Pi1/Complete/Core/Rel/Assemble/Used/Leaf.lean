@@ -67,7 +67,6 @@ noncomputable def blockR (b : Block) : Polynomial E :=
 noncomputable def leafQ (b : Block) : Polynomial E :=
   nov 0 36 fun a ↦ (c2Leaf trace program alphas beta heap b).novel.getD a 0
 
-set_option linter.constructorNameAsVariable false in
 /-- **A used block's relation holds** on `c2Data` from the leaf identity at `t`, `pull · R_b(t) + scale · Q_b(t) =
 push`, the leaf quotient holding and fitting, its count's chunks of at most `36` and fewer than `n` variables. -/
 theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh : trace.shape.heap.h ≤ 32)

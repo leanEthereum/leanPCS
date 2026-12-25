@@ -130,6 +130,7 @@ macro "rows_close" : tactic => `(tactic| first
        Keccak.constantColumn, Keccak.portWord, Keccak.roleY, KeccakFlock.portWord, List.cons.injEq, and_true]
      try omega))
 
+-- The macro's tactics name the variables of the theorems it is used in (`s`): unhygienic on purpose.
 set_option hygiene false in
 /-- The rows at position `s`, unfolded at word `w = s / 64` and bit `z = s % 64`, the block's constants named. -/
 local macro "rows_unfold" : tactic => `(tactic| (

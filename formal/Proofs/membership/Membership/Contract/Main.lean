@@ -189,7 +189,6 @@ theorem idx_bytes (d : Bytes) (vs : Array Value) : wordBytes (wordValue d vs (.c
   rw [wordValue_const, wordValue_const]
   exact idx_bytes_words
 
-set_option maxRecDepth 100000 in
 /-- The claims' points and values are word nodes. -/
 theorem words_isWord (o : Out) (ho : reduceIds = some o) :
     (∀ i ∈ o.wVal :: o.wPt, isWord nodesL i = true) ∧ (∀ i ∈ o.fVal :: o.fPt, isWord nodesL i = true) ∧

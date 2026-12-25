@@ -268,6 +268,7 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
     cases h
     exact hs ⟨st, rfl, hne⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The setup's bound, as the events' sum.** -/
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :

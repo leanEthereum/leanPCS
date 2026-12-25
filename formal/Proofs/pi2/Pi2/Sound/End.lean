@@ -47,6 +47,7 @@ structure Needs (fold : Fold) (bad : BadSets) : Prop where
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
       chainBound Q
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The three bounds add up below `pi2Bound`.** -/
 theorem bounds_le (fold : Fold) (Q : Nat) :

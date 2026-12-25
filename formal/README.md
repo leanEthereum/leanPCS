@@ -13,7 +13,8 @@ every proof a proof frame of the EIP draft.
 statement below, at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and
 π2's witness's cells. `Hypotheses` holds the evaluated checks and the named assumption listed after this section; what
 else the statements rest on is under "Trusted". Its axioms are Lean's own, pinned by `#guard_msgs in #print axioms`:
-`[propext, Classical.choice, Quot.sound]`.
+`[propext, Classical.choice, Quot.sound]`, as are those of the theorems the tables below name (each package's
+`Axioms.lean`); every other declaration is audited against the same three ("Maintaining the proofs").
 
 - **All or nothing.** `Hypotheses` is one structure, so every field of `theorems_hold` is stated under all of it: if
   one field failed (`WitnessUniform` at some commitment, say), the theorem would say nothing, about leanPCS,
@@ -162,7 +163,8 @@ has `warningAsError = true` and `autoImplicit = false`, and the module style of 
 `public import`, `@[expose] public section`). Every git dependency is pinned at leanVM `3f48028f`'s revision (Lean and
 Mathlib `v4.36.0`, CompPoly `afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and
 cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`,
-`Quot.sound`.
+`Quot.sound`: each proof package's library has a second root, `<Package>/Axioms.lean`, which checks every declaration
+of the package (`#audit_axioms`), so the build below runs the audits.
 
 ## Build
 
@@ -207,7 +209,8 @@ failing modules none of whose imports fail. The common breakages are local by co
 - a `simp only [...]` whose list lost a lemma (renamed, or its form changed): the error shows the goal left;
 - a kernel evaluation (`decide +kernel` on deployed data) or a `rfl` that a changed library definition slows or breaks:
   these sit in their own theorems, next to the data they check;
-- an axiom acquired: `#guard_msgs in #print axioms` after every exported theorem fails.
+- an axiom acquired: the package's audit (`<Package>/Axioms.lean`) fails, naming each declaration and its axioms
+  beyond the three; the end theorems' axioms, pinned in the same files, show whether it reaches them.
 
 **Conventions**, so that a change breaks one place, visibly:
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
@@ -217,9 +220,19 @@ failing modules none of whose imports fail. The common breakages are local by co
   (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
   diagnostics true` names what it unfolds. An override would have to be listed, with why, in `tools/lint-allow.txt`
   (none is).
+- An option is set only where the build needs it, scoped by `in` to the declaration that needs it, with a `--` comment
+  saying why: `exponentiation.threshold` where a bound's constants are powers of two past `2^256`, a linter where a
+  loop of tactics runs alternatives that change nothing on some goals. `maxRecDepth` (six declarations) and
+  `import all` (core's `String` internals, for the kernel to evaluate column names) only where `tools/lint-allow.txt`
+  lists them, with why; options for the whole file only for the two linters below.
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
-  (`/-! # … -/`) saying what it proves and where its pieces are; every exported theorem has `#guard_msgs in
-  #print axioms` (`[propext, Classical.choice, Quot.sound]` or fewer).
+  (`/-! # … -/`) saying what it proves and where its pieces are.
+- One axiom audit a package: `<Package>/Axioms.lean` imports every module of the package, runs `#audit_axioms
+  <Package>` (`Base.AxiomAudit`: each declaration of the package's modules depends on `propext`, `Classical.choice`
+  and `Quot.sound` alone, read from the axioms Lean records for it, no proof walked) and pins, by `#guard_msgs in
+  #print axioms`, the axioms of the end theorems "What is proved" lists. `EipFormal.Axioms` audits `EipFormal`, `Spec`,
+  `Security` and the vendored packages as far as `EipFormal` imports them. No other `#print axioms`, except the
+  runners' (`Test/Fast/`).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.FunctionalsData`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
   `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
@@ -238,8 +251,11 @@ failing modules none of whose imports fail. The common breakages are local by co
   `EipFormal` and the other roots import them) nor, on the long paths, a directory's (`Pi2.Sound`, …): a root waits for
   all it gathers, and the build's critical path with it. `lake shake --explain MODULE` (from `Proofs/all`) lists what
   each module of MODULE's package reads.
-- `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
-  leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
+- `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom` or leftover of
+  interactive work (`exact?`, `simp?`, `#exit`, …); no `maxHeartbeats` or `maxRecDepth` override, option for the whole
+  file or `import all` that `tools/lint-allow.txt` does not list; a reason beside every `set_option`; no `#print
+  axioms` outside the audits; and each proof package's audit present, a root of its library, importing every module
+  of the package.
 
 ## Differential runners
 

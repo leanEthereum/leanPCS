@@ -36,6 +36,7 @@ theorem blocks_le (a b : Nat) (h : a ≤ b) : blocks a ≤ b / 136 + 1 := by
   unfold blocks LeanPcs.VCalls.blocks at *
   omega
 
+-- `omega` on the shape's unfolded table sizes recurses past the default depth (512).
 set_option maxRecDepth 10000 in
 /-- **The writer's calls before `C2`'s commitment**: at most `2^11`. -/
 theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.KeccakVm.Program)
@@ -63,7 +64,6 @@ theorem frontCost_holds (shape : Shape) (hs : shape ∈ shapes) (program : Spec.
     unfold keccakR1csLogSize at this
     omega
 
-set_option maxRecDepth 10000 in
 /-- **The writer's calls after `C2`'s commitment**: at most `2^12`. -/
 theorem backCost_holds (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : Bytes) (trace : Trace)
     (c1w fw : Array K) (c2 : C2Data) (alphas : List E) (beta : E) (c2com : LeanPcs.Commitment) (ch : KeccakChannel)

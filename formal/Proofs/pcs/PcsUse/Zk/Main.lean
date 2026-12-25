@@ -51,6 +51,7 @@ def zkBound (Q : Nat) : Rat :=
   2 * ZkLayout.goodError + ZkLayout.leafError +
     (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The errors of the steps sum to at most the bound.** -/

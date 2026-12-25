@@ -80,6 +80,7 @@ theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
   unfold fixedSet
   omega
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The bound's arithmetic. -/
 theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
@@ -98,6 +99,7 @@ theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
   have h3 : (0 : ℚ) ≤ 1 / 2 ^ 126 := by positivity
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 open Classical in
 /-- **The deployed prover's reported runs are rare**, given `wiringCheck`. -/

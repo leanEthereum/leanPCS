@@ -22,13 +22,13 @@ namespace Pi1.Sound.Inst
 
 open Spec Spec.Pi1 LeanVM.Parameters Pi1.Sound.Link Security.Pi1
 
-set_option exponentiation.threshold 2048
-
 /-- The chain's bound at a sum over rounds of `3 · 2^950` and 64 rounds. -/
 def errChain (Q : ℕ) : ℚ :=
   (Q : ℚ) * (3 * 2 ^ 950 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- With a chain sum of at most `3 · 2^950` over at most `64` rounds, `chainBound` is at most `errChain Q`. -/
 theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n ≤ 3 * 2 ^ 950) (hn : n ≤ 64) (Q : ℕ) :
     Chain.chainBound L B n Q ≤ errChain Q := by
@@ -49,6 +49,8 @@ theorem setupN_le {S : Shape} (hd : S ∈ shapes) : ((setupShape S).n : ℚ) ≤
     · exact setupVars_bench8
   rw [this]; norm_num
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The three terms are within the bound**, at every number of calls. -/
 theorem arith_le {deployment : Deployment} (hd : deployment.shape ∈ shapes) (Q : ℕ) :
     pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q +

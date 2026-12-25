@@ -135,8 +135,8 @@ macro "alwc_step" : tactic => `(tactic| first
   | (simp only [pure_bind, bind_assoc]; done)
   | simp only [pure_bind, bind_assoc])
 
+-- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
 set_option maxRecDepth 100000 in
 /-- **What the prefix returns**: its combined claims on `C1`, `C2` and the setup, in order, and the shape's
 layouts. -/

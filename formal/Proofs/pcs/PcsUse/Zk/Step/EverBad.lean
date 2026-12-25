@@ -71,6 +71,7 @@ theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) 
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `wordsError Q`. -/

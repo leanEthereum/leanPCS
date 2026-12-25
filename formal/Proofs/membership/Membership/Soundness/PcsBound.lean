@@ -175,6 +175,7 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The PCS layer's arithmetic. -/
 theorem pcs_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :

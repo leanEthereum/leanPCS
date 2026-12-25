@@ -255,7 +255,6 @@ theorem abortZ_le (j : Nat) (D : MultiDistinguisher) :
 
 /-! ## The bound -/
 
-set_option exponentiation.threshold 1100 in
 /-- **The refusals are rare at every cut**, from the last step and the provers' calls: at most the one-proof chain's
 error after the cut and the hash transfer's, `chainError (Q + k · C) + (Q + (k + 1) · Cz)² / 2^508`. -/
 theorem abortBound_of_end {C Cz : Nat} (hend : EndClose) (hC : ProofCost maskedE C)

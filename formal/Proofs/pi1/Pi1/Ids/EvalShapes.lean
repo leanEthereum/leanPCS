@@ -4,13 +4,6 @@ module
 public import Pi1.Ids.Slots
 public import Pi1.Ids.Shapes
 -- The tables' column names are strings, whose tests the kernel evaluates with the core string functions' bodies.
-import all Init.Data.String.Basic
-import all Init.Data.String.TakeDrop
-import all Init.Data.String.Slice
-import all Init.Data.String.Pattern.Basic
-import all Init.Data.String.Pattern.String
-import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 
 @[expose] public section
 
@@ -29,22 +22,18 @@ namespace Pi1.Ids
 
 open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Pi1.Sound.Link
 
-set_option maxRecDepth 100000 in
 theorem mainShape_reference : MainShape Data.reference := by
   refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold digitCount) <;> rw [heap_reference] <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mainShape_bench8 : MainShape Data.bench8 := by
   refine ⟨by decide +kernel, ?_, ?_, ?_, ?_⟩ <;> (try unfold digitCount) <;> rw [heap_bench8] <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem heapOK_reference : HeapOK Data.reference := by
   refine ⟨?_, ?_, ?_⟩
   · rw [heap_reference]; decide +kernel
   · unfold digitCount; rw [heap_reference]; decide +kernel
   · unfold digitCount; rw [heap_reference, constraintCount_reference]; decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem heapOK_bench8 : HeapOK Data.bench8 := by
   refine ⟨?_, ?_, ?_⟩
   · rw [heap_bench8]; decide +kernel

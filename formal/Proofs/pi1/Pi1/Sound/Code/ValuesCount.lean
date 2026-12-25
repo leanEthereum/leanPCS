@@ -3,13 +3,11 @@ module
 
 public import Pi1.Sound.Code.Rounds
 -- The tables' column names are strings (`SHA3`'s built with `s!`); the kernel evaluates their tests with core's bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
 import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 
 /-!
 # The values at `t`, counted

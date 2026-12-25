@@ -26,7 +26,6 @@ open Spec Spec.Pi1 LeanVM.Parameters Finset
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-set_option maxRecDepth 20000 in
 /-- **The structured terminal on `E`** is `KeccakFlock.Terminal.structuredTerminal`, for every input. -/
 theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : List E) (alpha : E) :
     (structuredTerminal zSkip rowLow chiIn chiInPrime s alpha : ChannelM m E) =

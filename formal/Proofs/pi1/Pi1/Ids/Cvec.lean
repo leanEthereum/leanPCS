@@ -6,7 +6,6 @@ public import Pi1.Ids.Functionals
 public import Pi1.Ids.MainTree
 public import Pi1.Ids.BusRel
 -- The tables' column names are strings; the kernel evaluates their tests with the core string functions' bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
@@ -242,7 +241,6 @@ theorem lanes_out (l : Fin 25) : keccakSlot (sha3Columns.getD (34 + l.val) "") =
 theorem jump_idx : colIndex jumpColumns "b" = 13 ∧ colIndex jumpColumns "v_cond" = 5 ∧
     colIndex jumpColumns "w" = 12 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- **The instance's count columns are the verifier's counters**, table by table. -/
 theorem counts_eq : ∀ j : Fin 6,
     (_root_.KeccakVm.KeccakIsa.counts ⟨j.val + 3, by omega⟩).map (·.val) = (tables.getD j.val default).countColumns := by

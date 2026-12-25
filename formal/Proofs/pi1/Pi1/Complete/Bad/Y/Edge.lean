@@ -22,8 +22,6 @@ broken capacity chains (`CapChain`, `CapOutColl`).
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Common Spec.Pi1 Security.Pi1

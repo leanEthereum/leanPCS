@@ -129,7 +129,6 @@ theorem leafChunks_eq (L : List (Block × ℕ))
       · simp only [leafChunkOf, leafCountOf, hb]
       · exact absurd hb hu
 
-set_option maxRecDepth 100000 in
 /-- At the reference shapes the memory's and the bytecode's heap blocks have at least one variable. -/
 theorem blocks_r_shapes (S : Shape) (hS : S ∈ Security.Pi1.shapes) :
     ∀ bi ∈ S.heap.blocks.zipIdx, (bi.1.leaves = .memory ∨ bi.1.leaves = .bytecode) → 1 ≤ bi.1.r := by

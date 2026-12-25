@@ -34,7 +34,7 @@ def allowed : Array Name := #[``propext, ``Classical.choice, ``Quot.sound]
 /-- What an axiom beyond `allowed` usually means. -/
 def explain (ax : Name) : String :=
   if ax == ``sorryAx then s!"{ax} (a sorry)"
-  else if ax == `Lean.ofReduceBool || ax == `Lean.trustCompiler || ax.components.contains `_native then
+  else if ax == .str `Lean "ofReduceBool" || ax == `Lean.trustCompiler || ax.components.contains `_native then
     s!"{ax} (native_decide or another evaluation by the compiler)"
   else s!"{ax}"
 

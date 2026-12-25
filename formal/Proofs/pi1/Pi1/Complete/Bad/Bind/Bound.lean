@@ -15,8 +15,6 @@ is monotone (**`BadBound.mono`**).
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
@@ -28,6 +26,8 @@ theorem BadBound.mono {Bad : (KeccakState → KeccakState) → Deployment → Co
   intro deployment hd adversary Q hQ hQs
   exact (hB deployment hd adversary Q hQ hQs).trans (ENNReal.ofReal_le_ofReal (by exact_mod_cast h Q))
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The binding's charge** with at most `2^1283` collisions a pair of calls is within `badBound2`. -/
 theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : badBoundCol k Q ≤ badBound2 Q := by
   unfold badBoundCol badBound2

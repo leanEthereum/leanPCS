@@ -4,7 +4,6 @@ module
 public import Pi1.Sound.Code.Rounds
 public import Pi1.Sound.End
 -- The tables' column names are strings; the kernel evaluates their tests with the core string functions' bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
@@ -87,22 +86,18 @@ theorem heap_bench8 : Data.bench8.heap = heapOfSorted
       (.table 5, 11)] := by
   rw [heap_eq, usedSorted_bench8]
 
-set_option maxRecDepth 100000 in
 /-- The reference shape has 1048574 constraints. -/
 theorem constraintCount_reference : constraintCount Data.reference = 1048574 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- The `bench8` shape has 65534 constraints. -/
 theorem constraintCount_bench8 : constraintCount Data.bench8 = 65534 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- `C2`'s stack has 26 variables at the reference shape. -/
 theorem c2Vars_reference : c2Vars Data.reference = 26 := by
   unfold c2Vars c2ColumnsOf leafChunksOf
   rw [heap_reference, Pi1.Sound.vars_new, constraintCount_reference]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- `C2`'s stack has 23 variables at `bench8`. -/
 theorem c2Vars_bench8 : c2Vars Data.bench8 = 23 := by
   unfold c2Vars c2ColumnsOf leafChunksOf

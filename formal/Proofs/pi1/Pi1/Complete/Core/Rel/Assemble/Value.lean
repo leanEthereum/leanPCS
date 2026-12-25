@@ -40,6 +40,7 @@ section Value
 
 variable (trace : Trace) (program : Spec.KeccakVm.Program) (c beta gamma t : E) (heap : Array E)
 
+-- The linter runs out of heartbeats on this statement's elaborated term.
 set_option linter.constructorNameAsVariable false in
 /-- **The prover's `Q_W` value at `t` is `Q_W(t)`.** -/
 theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program publicInput)

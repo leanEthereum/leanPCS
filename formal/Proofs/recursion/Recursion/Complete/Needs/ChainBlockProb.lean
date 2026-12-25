@@ -93,6 +93,7 @@ theorem always_chain_block (hd : Deployed .block) (hnz : WitnessNonzero .block) 
   rw [PcsUse.recorded_map]
   exact PcsUse.always_map (alwaysR_chain_block d program hd hnz hdd adversary)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic at the block fold. -/
 theorem chainArithB (q : ℚ) (hq : 0 ≤ q) :
@@ -110,6 +111,7 @@ theorem chainArithB (q : ℚ) (hq : 0 ≤ q) :
     exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **`ChainNeedsF .block`**, from `Pi1Honest`, `Deployed` and `WitnessNonzero` at the block fold: capacity
 collisions (`PcsUse.capBad_le`) and fresh answers in `rBadB` (`PcsUse.fresh_le`). -/

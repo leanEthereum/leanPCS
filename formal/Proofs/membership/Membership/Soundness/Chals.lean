@@ -68,9 +68,7 @@ theorem chalsWith_cases (index : LeanPcs.Commitment) (input : Bytes) :
         simp only [h3, ↓reduceIte]
       · right
         refine ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, rfl, by simpa using h2, ?_⟩
-        simp only [h3, Bool.false_eq_true, ↓reduceIte, Chain.initWith, Chain.sampleWith, Chain.absorbAll,
-          Chain.absorb, List.foldl_cons, List.foldl_nil, List.nil_append, List.cons_append, chalsBody, bind_assoc,
-          pure_bind, List.flatMap_nil, List.append_nil, pend, chalOfDigest]
+        simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, chalsBody, pend, chalOfDigest]
 
 end Body
 

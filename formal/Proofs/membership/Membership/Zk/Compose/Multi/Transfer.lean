@@ -114,6 +114,7 @@ def AbortBound (eA : Nat → Nat → Rat) : Prop :=
   ∀ (D : MultiDistinguisher) (k Q j : Nat), D.QueryCostAtMost MultiQuery.callCost Q →
     D.QueryCostAtMost MultiQuery.proofCost k → j < k → abortR (cutR j D 0) ≤ eA k Q
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **The transfer for several proofs with `hybW1`'s prover**, from the deployed prover's step, the provers' calls
 and the refusals' bound: within `k · (gapError (Q + k · C) + eA k Q) + (Q + k · Cz)² / 2^508`. -/

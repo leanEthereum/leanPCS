@@ -24,8 +24,6 @@ whose pin `k` is row `k`:
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 open Finset Polynomial
 
 namespace Membership.Claims

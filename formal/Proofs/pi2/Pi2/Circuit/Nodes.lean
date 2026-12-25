@@ -436,7 +436,6 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     (hp : packEq c F (L.getD 0 0) (fieldBits tr offset len shift width) = true) :
     ElemOk (F.val c w) L (eBits (inputOf (Spec.bytesAt (streamOf c F tr w) offset len) len) shift width) := by
   have hS : offset + len ≤ (streamOf c F tr w).length := by rw [streamOf_length]; exact hlen
-  set_option linter.unusedVariables false in
   have hβ : ∀ e < 8 * len, F.val c w (tr.bitSelf.getD (8 * (offset + len - 1 - e / 8) + e % 8) 0) =
       ofBool (byteBit ((streamOf c F tr w).drop offset |>.take len) (len - 1 - e / 8) (e % 8)) := by
     intro e he

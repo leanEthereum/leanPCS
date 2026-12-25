@@ -19,8 +19,6 @@ On the deployed index (`2^22` rows, `T' = {B(j) : j < 2^23}`), for the prover's 
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 open Finset Polynomial
 
 namespace Membership.Completeness

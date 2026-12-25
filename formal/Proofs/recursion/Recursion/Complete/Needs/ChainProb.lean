@@ -146,6 +146,7 @@ def CostN : Prop :=
   ∀ d ∈ deployments .values, ∀ (program : Spec.KeccakVm.Program) (adversary : Setup → Rpm.Comp CompletenessChoice)
     (Q : ℕ), Budget adversary Q → (gameN d program adversary).QueryCostAtMost Rpm.permutationCallCost (Q + 2 ^ 35)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic. -/
 theorem chainArith (q : ℚ) (hq : 0 ≤ q) :
@@ -163,6 +164,7 @@ theorem chainArith (q : ℚ) (hq : 0 ≤ q) :
     exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **`ChainNeeds`**, from `Deployed` and the staged experiment's calls: capacity collisions (`PcsUse.capBad_le`) and
 fresh answers in `rBad` (`PcsUse.fresh_le`). -/

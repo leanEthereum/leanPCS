@@ -290,6 +290,7 @@ end Main
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic. -/
 theorem chain_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :

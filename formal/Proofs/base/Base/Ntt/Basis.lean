@@ -22,8 +22,6 @@ and the statement's `Y` (`ey_cube`: `Y³ = Y + 1`, `1 + Y` and `1 + Y²` nonzero
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 namespace Base.Ntt
 
 /-! ## A polynomial over `K` read over `E` -/

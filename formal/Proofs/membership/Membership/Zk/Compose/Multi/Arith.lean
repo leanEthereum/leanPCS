@@ -15,6 +15,7 @@ With no request, they are the transfer of the distinguisher's own calls, `Q² / 
 
 namespace Membership.Zk.Compose
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **The errors fit `zkMultiBound`**, with each proof of at most `2^33` calls. -/
 theorem multi_arith (k Q : Nat) :

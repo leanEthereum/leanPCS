@@ -3,13 +3,11 @@ module
 
 public import Pi1.Complete.Core.Rel.Count
 -- The tables' column names are strings (`SHA3`'s built with `s!`); the kernel evaluates their tests with core's bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
 import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 
 /-!
 # The values at `t`, counted
@@ -24,11 +22,9 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover
 
-set_option maxRecDepth 100000 in
 /-- **The prover's values for the six tables**: `111`. -/
 theorem proverReads_sum : (Spec.KeccakVm.tables.map Pi1.Complete.Core.proverReads).sum = 111 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- **The prover sends what the verifier reads**, table by table (`Core.readsAgree`, evaluated by the kernel). -/
 theorem readsAgree_eq : Core.readsAgree = true := by decide +kernel
 

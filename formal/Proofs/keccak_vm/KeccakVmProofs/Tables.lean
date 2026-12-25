@@ -393,14 +393,12 @@ theorem sha3Columns_toList : Spec.KeccakVm.sha3Columns.map String.toList = sha3C
 theorem specTable_five : specTable 5 = ⟨Spec.KeccakVm.opSha3, Spec.KeccakVm.sha3Columns, Spec.KeccakVm.flushesSha3⟩ :=
   rfl
 
-set_option maxRecDepth 100000 in
 /-- The `SHA3` table's normal forms are equal, its names looked up by their characters. -/
 theorem sides_eq_sha3 (side : Side) : specSide 5 side = instSide 5 side := by
   simp only [specSide, sideForms, specTable_five, Spec.KeccakVm.flushesSha3, colIndex_eq_fun, sha3Columns_toList,
     String.toList_append, toString_string, toString_nat, Nat.toList_repr, toDigits_ten]
   cases side <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- **The normal forms are equal**, table by table, side by side, in order (one kernel evaluation a table and side). -/
 theorem sides_eq : ∀ (j : Fin 6) (side : Side), specSide j side = instSide j side
   | ⟨0, _⟩, .push => (by decide +kernel : specSide 0 .push = instSide 0 .push)
@@ -416,7 +414,6 @@ theorem sides_eq : ∀ (j : Fin 6) (side : Side), specSide j side = instSide j s
   | ⟨5, _⟩, side => sides_eq_sha3 side
   | ⟨_ + 6, h⟩, _ => absurd h (by omega)
 
-set_option maxRecDepth 100000 in
 /-- Every coefficient of every form of the six tables is in `K`. -/
 theorem coeffs_inK : ∀ j : Fin 6, ∀ tup ∈ (specTable j).flushes.push ++ (specTable j).flushes.pull,
     ∀ f ∈ tup, CoeffsInK f := by
@@ -513,12 +510,10 @@ def counts : Fin 6 → List ℕ
   | 4 => [8, 9, 10, 11]
   | 5 => List.range' 59 27
 
-set_option maxRecDepth 100000 in
 /-- The instance's count columns of each instruction table are `counts`. -/
 theorem inst_counts : ∀ j : Fin 6, (KeccakVm.KeccakIsa.counts (opIdx j)).map Fin.val = counts j := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- **The count columns are the instance's**, in order. -/
 theorem countColumns_eq (j : Fin 6) :
     (specTable j).countColumns = (KeccakVm.KeccakIsa.counts (opIdx j)).map Fin.val := by

@@ -20,8 +20,6 @@ makes it when the input's lanes `0`–`3` are rows (`LowRows`), ι at most `64`;
 (`low = false`).
 -/
 
-set_option maxRecDepth 10000
-
 namespace Membership.F0.Kc3Circuit
 
 open Base.Keccak
@@ -252,6 +250,8 @@ def chiRows (low : Bool) : Nat := if low then 1 else 2
 /-- The rows of a round: θ, χ, ι. -/
 def roundRows (low : Bool) : Nat := 3200 + 1600 * chiRows low + 64
 
+-- Elaborating the round's builder (`Builder.round`, 1600 cells) recurses past the default depth (512).
+set_option maxRecDepth 10000 in
 /-- **A round** computes `KeccakBits.round`; when `low`, the input's lanes `0`–`3` being rows, in at
 most `4864` rows, and its result is rows. -/
 theorem spec_round {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (rc : UInt64) (low : Bool)
@@ -306,6 +306,8 @@ theorem spec_keccakF {st : State} {S : (Nat → Bool) → Bits} {b : Builder} (l
 
 /-! ## Keccak-256 of a block -/
 
+-- Elaborating the 24 rounds' builder (`keccak256Block`) recurses past the default depth (512).
+set_option maxRecDepth 10000 in
 /-- **Keccak-256 of a 64-byte block** (`Builder::keccak256_64`): bit `k` of its result computes bit
 `k` of `PcsCircuit.KeccakBits.hash` of the message's bits; when `low`, the message's first `256` bits being
 rows, in at most `24 · 4864` rows, and its result is rows. -/

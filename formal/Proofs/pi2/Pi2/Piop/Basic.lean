@@ -33,6 +33,7 @@ def CantorOK : Prop := beta 0 = 1 ∧ ∀ k < extBasis - 1, sMap (beta (k + 1)) 
 
 instance : Decidable CantorOK := inferInstanceAs (Decidable (_ ∧ ∀ k < extBasis - 1, _))
 
+-- `decide` evaluates the 36 basis vectors' checks in `K` past the default recursion depth (512).
 set_option maxRecDepth 100000 in
 /-- **The deployed basis is a Cantor basis**, evaluated by the kernel (`decide`: `beta_ext`'s 36 vectors in `K`). -/
 theorem cantorOK : CantorOK := by decide

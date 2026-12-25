@@ -19,8 +19,6 @@ and rounds, `chainSum_le`), π1's chain's other bad answers (`ncard_allBad_le`) 
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeVector
 
-set_option exponentiation.threshold 2048
-
 namespace Pi2.Sound
 
 open Spec LeanVM.Parameters LeanVM.Semantics Spec.Pi2 Pi2.Piop
@@ -33,6 +31,8 @@ variable {fold : Fold} {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.
 /-! ## Counting a message's bad answers -/
 
 open Classical in
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **A round's bad rate answers**: at most its bad challenges times `2^896`. -/
 theorem card_rate_roundBad_le (inst : Instance) (statement : List E) (s : Bytes) (sts : List Bytes)
     (W : Option (WWords inst)) (Q : Option (QWords inst)) {j : ℕ} (hj : j < roundCount fold) :
@@ -109,6 +109,8 @@ leaves' starts. -/
 def chainB (fold : Fold) (n : ℕ) : ℕ :=
   (2 ^ 43 * 2 ^ 896 + ((2 * n + 1) * 2 ^ 832 + n * roundCount fold * 2 ^ 768)) + 2 ^ 64 * 2 ^ 832
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **A message's bad rate answers.** -/
 theorem ncard_allBad2_le (H : RateEvals) (m : Bytes) :
     {a | allBad2 fold d program H m a}.ncard ≤ chainB fold H.length := by
@@ -152,6 +154,8 @@ theorem experimentV_cost (fold : Fold) (d : Spec.Recursion.Deployment) (program 
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The chain's arithmetic**: the three events' bounds on `N = 2^41 + Q + 2^6` calls, below `chainBound`. -/
 theorem chain_arith (fold : Fold) {Q N : ℕ} (hQ : Q < 2 ^ 128) (hN : N = 2 ^ 41 + Q + 2 ^ 6) :
     ((N : ℚ) * ((2 * N : ℕ) : ℚ) / 2 ^ 512 + (N : ℚ) ^ 2 / 2 ^ 508) +

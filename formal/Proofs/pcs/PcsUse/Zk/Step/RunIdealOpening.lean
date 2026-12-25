@@ -346,6 +346,7 @@ theorem driveIdeal_send_first {A : Type} (fallback : History → Nat × List Nat
       (pure ((), LazyDriver.hear ⟨k' x, sp, trees, front, back, heard, false, false, false⟩
           (.send x) ()) : ProbComp (Move.Answer (Move.send x : Move Word) × LazyDriver A)) := rfl
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- The error of the comparison of the two drivers, at the budget of the opening, is within the
 error of the opening and the term of the proofs of work. -/

@@ -145,7 +145,6 @@ def TablesShort : Prop :=
     ∀ tup ∈ (KeccakVmProofs.Tables.specTable j).flushes.push ++ (KeccakVmProofs.Tables.specTable j).flushes.pull,
       tup.length ≤ 16 ∧ ∀ f ∈ tup, ∀ mc ∈ f.terms, mc.1.length ≤ 2
 
-set_option maxRecDepth 100000 in
 theorem tablesShort : TablesShort := by
   unfold TablesShort; decide +kernel
 

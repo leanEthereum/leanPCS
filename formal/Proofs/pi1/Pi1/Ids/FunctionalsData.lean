@@ -101,10 +101,8 @@ theorem cf_eq_of {r : Nat} {A : Array (Array K)} (h : cfWith mulNat (invWith mul
   rw [e, inv_eq_with, mul_fun_eq]
   exact h
 
-set_option maxRecDepth 100000 in
 theorem cf11_eq : coordinateFunctionals 11 = cfOf cfRows11 := cf_eq_of (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 theorem cf15_eq : coordinateFunctionals 15 = cfOf cfRows15 := cf_eq_of (by decide +kernel)
 
 /-- **The functionals invert the Moore matrix**: `Σ_m a_{l,m} β_k^(2^m) = δ_{l,k}`. -/
@@ -126,10 +124,8 @@ theorem cfCheck_of {r : Nat} {A : Array (Array K)} (h : cfCheckWith mulNat r A =
   rw [e, mul_fun_eq]
   exact h
 
-set_option maxRecDepth 100000 in
 theorem cfCheck11 : cfCheck 11 (cfOf cfRows11) = true := cfCheck_of (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 theorem cfCheck15 : cfCheck 15 (cfOf cfRows15) = true := cfCheck_of (by decide +kernel)
 
 end Pi1.Ids
