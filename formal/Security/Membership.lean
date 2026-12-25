@@ -19,9 +19,9 @@ Keccak-256 (the transcript, `h40`) and SHAKE256-320 (leanPCS's trees) call a cal
 world a
   stateful simulator answers every call of `π`, `π⁻¹` and makes the proofs from the statements alone. One proof
   (`ZeroKnowledge`), and with a phase of calls before the statement is chosen (`ZeroKnowledgePre`); bound
-  `zkBound Q = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 152.0 bits, the honest proof's own degenerate
-  challenges (`517 / 2^128` a proof, charged once each) the limit. For well-formed statements (`WellFormed`: a key
-  of a PIOP contract with no `piop_key`, as the deployed contract requires).
+  `zkBound Q = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's
+  own degenerate challenges (`517 / 2^128` a proof) the limit. For well-formed statements (`WellFormed`: a key of a
+  PIOP contract with no `piop_key`, as the deployed contract requires).
 * **Simulation-extractability** (`SimExtractable`): knowledge soundness while the simulator answers every call and
   gives simulated proofs of statements of the adversary's choice (`Simulable`), for a frame whose check reads no
   answer from what a simulated proof programmed (`Simulator.fromProof`), the extractor reading the queries made before
@@ -229,8 +229,8 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 /-- **The zero-knowledge bound** at `Q` calls of the distinguisher: the honest proof's own degenerate challenges,
 `517 / 2^128` a proof (an out-of-domain or level-`0` fold coordinate in `K`, `s` near `sNear`, `α`, `t`, each drawn
 fresh; `docs/membership.md` §6.7), `2^-166` a call (`α` a label or `t = 1` from a union over the calls, an input
-guessed before it is asked), and squares: `517 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 152.0 bits as
-`−log₂ sup ε/T`, `T = Q + 2^33`. -/
+guessed before it is asked), and squares: `517 / 2^128 + (Q + 2^35) / 2^166 + (Q + 2^90)² / 2^397`; 152.0 bits
+(`2^-119` a proof) as `−log₂ sup ε/T`, `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
   517 / 2 ^ 128 + ((Q : Rat) + 2 ^ 35) / 2 ^ 166 + ((Q : Rat) + 2 ^ 90) ^ 2 / 2 ^ 397
 

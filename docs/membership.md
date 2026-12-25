@@ -260,11 +260,11 @@ with `δ = 0` sets it to anything, and the coupling keeps it); `α`; `T`'s likew
 claim's point lies on the conic; Theorem 1's bad coins are genericity conditions it meets as an independent point
 does (only (N2), on in-lane coordinates, concerns the point). The bound: per proof, the honest prover's own challenges
 in a degenerate set (an out-of-domain or level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
-about `2^-120`; per call, an input of the prover guessed ahead of it (`2^-189` and below). The Lean proves zero
-knowledge in the random-permutation model, for uniform coins, given `wiringCheck`, at
-`517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`, **152.0 bits** over the game's calls (`T = Q + 2^33`): each
-degenerate challenge of the honest proof charged once, at its own draw, `α ∈ alphaBad` and `t = 1` by a union over
-the calls (`2^-168` a call) (one proof, a proof after calls; [`formal/README.md`](../formal/README.md)).
+about `2^-119`; per call `2^-166`, mostly `α ∈ alphaBad` and `t = 1`, which the first step charges on every call by a
+union (`2^-168` a call), and an input of the prover guessed ahead of it. The Lean proves zero knowledge in the
+random-permutation model, for uniform coins, given `wiringCheck`, at `517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`,
+**152.0 bits** over the game's calls (`T = Q + 2^33`), `2^-119` a proof: every other degenerate challenge of the
+honest proof charged once, at its own draw (one proof, a proof after calls; [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
   another, shows `2|Q|` rows and two folds: outside Theorems 1 and 5, and may leak the witness. The API enforces it:

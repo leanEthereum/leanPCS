@@ -2,7 +2,9 @@
 module
 
 public import Membership.Zk.Compose.Real.Causes
-public import Membership.Zk.Compose.Real.Bad
+public import Membership.Zk.Compose.Real.BadHit
+public import Membership.Zk.Compose.Real.BadCost
+public import Membership.Zk.Compose.Real.Hides
 public import LeanPcs.Sound.Rpm.Experiment
 
 /-!
@@ -10,8 +12,7 @@ public import LeanPcs.Sound.Rpm.Experiment
 
 The second report of `proveCellsHFG2` (`Causes.lean`) is `T`'s data missing or a coordinate `1` in the witness claim's
 data point: `α ∈ alphaBad` or `t = 1`, Keccak-256 challenges of the transcript in `atSet` (at most `2^24 + 7`
-values, `(2^24 + 7) · 2^128` digests of `2^320`). As `Bad.lean` for the first report, with this smaller set and no
-duplex term:
+values, `(2^24 + 7) · 2^128` digests of `2^320`), so a union over the game's calls bounds it:
 
 * `EvAt`, `hit_of_evAt`: a challenge of the transcript in `atSet` is a capacity collision or a fresh answer in
   `fixedBad atSet`;

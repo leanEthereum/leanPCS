@@ -178,9 +178,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   words ([`docs/pi1.md`](docs/pi1.md)).
 - **Soundness** (the Lean, bits as above). Membership: 125.85 bits (`ksBound`: the PIOP's `2^-126` a call, the conic
   `≤ 2/|E|`, [`docs/membership.md`](docs/membership.md), and the transcript's collisions `(Q + 2^33)²/2^255`);
-  completeness 125.0. Zero knowledge: 152.0 bits (`zkBound = 517/2^128 + (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`:
-  the honest proof's own degenerate challenges, out-of-domain or fold coordinates in `K`, `s` near `sNear`, `α`, `t`,
-  each charged once, `2^-119` a proof over its `2^33` calls), for uniform coins. The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
+  completeness 125.0. Zero knowledge: 152.0 bits, `2^-119` a proof over its `2^33` calls (`zkBound = 517/2^128 +
+  (Q + 2^35)/2^166 + (Q + 2^90)²/2^397`: the honest proof's own degenerate challenges, out-of-domain or fold
+  coordinates in `K` and `s` near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on every call in the
+  first step, `2^-168` a call, and once in the last), for uniform coins. The recursion, at 8 and 128 signatures: π2
+  127.5 bits in both folds (`pi2Bound`: its weakest round,
   `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
   `(Q + 2^42)²/2^255`); π1-rec4 125.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
   `(Q + 2^41)²/2^250`), 124.5 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most

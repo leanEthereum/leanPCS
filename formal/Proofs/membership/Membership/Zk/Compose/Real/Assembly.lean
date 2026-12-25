@@ -10,7 +10,7 @@ public import Membership.Zk.Compose.Real.BadAssembly
 `unifFlags_at` (`Couple2.lean`) is `UnifFlags` (`BadAssembly.lean`), so the deployed prover's reported runs are rare
 (`deployedBad_holds`: the second report by a union over the game's calls, every other report a flag of the masked
 prover's run, each bounded once, `gapError`), and the first step of membership's zero knowledge holds
-(**`realClosePre_holds'`**), given the evaluated `wiringCheck`.
+(**`realClosePre_holds`**), given the evaluated `wiringCheck`.
 -/
 
 @[expose] public section
@@ -25,8 +25,8 @@ theorem deployedBad_holds (hW : Membership.Completeness.wiringCheck = true) : De
   deployedBad_of_unif unifFlags_holds hW
 
 /-- **The first step of membership's zero knowledge**, given `wiringCheck`. -/
-theorem realClosePre_holds' (hW : Membership.Completeness.wiringCheck = true) : RealClosePre :=
-  realClosePre_holds (deployedBad_holds hW)
+theorem realClosePre_holds (hW : Membership.Completeness.wiringCheck = true) : RealClosePre :=
+  realClosePre_of_bad (deployedBad_holds hW)
 
 end Membership.Zk.Compose
 
