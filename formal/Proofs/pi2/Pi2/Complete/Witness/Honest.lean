@@ -33,8 +33,8 @@ structure PlanFacts (p : Plan) (F : Flow) (tr : Trace) (graph : Spec.Pi1.Graph) 
 theorem planFacts_of {p : Plan} {F : Flow} {tr : Trace} {graph : Spec.Pi1.Graph} (h : planCheck p F tr graph = true) :
     PlanFacts p F tr graph := by
   unfold planCheck givensOk at h
-  simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨⟨h5, h6⟩, h7⟩⟩, h8⟩, h9⟩ := h
+  simp only [Bool.and_eq_true, and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
 
 section Honest

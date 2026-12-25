@@ -41,8 +41,10 @@ theorem deployed_of {F : Fold} (h : ∀ d ∈ deployments F, ∀ s, Pi2.Sound.se
     have h1 := h d hd s
     unfold Pi2.Sound.setupCheck at h1
     obtain ⟨⟨-, hlay⟩, hbc⟩ := (Bool.and_eq_true _ _).mp h1 |>.imp_left (Bool.and_eq_true _ _).mp
-    simp only [Pi2.Sound.layoutCheck, Bool.and_eq_true, beq_iff_eq] at hlay
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hw⟩, hf⟩, hr⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hlay
+    have hl := Pi2.Sound.layoutCheck_spec hlay
+    have hw := hl.logWidth
+    have hf := hl.fold
+    have hr := hl.reads
     rw [hfold] at hw hf hbc
     simp only [Security.Recursion.circuitAt, Spec.Recursion.circuitAt, Spec.Recursion.layoutAt]
     rw [hfold] at hr ⊢

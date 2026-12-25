@@ -53,13 +53,16 @@ theorem setupCheck_spec (h : setupCheck d st.pi1 = true) :
 theorem sigma_of (h : setupCheck d st.pi1 = true) :
     ∀ i < 2 ^ (instanceAt d st).circuit.logN, (sigmaPolyOf (instanceAt d st)).eval (omega i) =
       omega ((instanceAt d st).circuit.sigma.getD i 0) := by
-  obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2.1).2.2.2.2.2.2.2.2.2.2.1
+  obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2.1).shape
   rw [← instanceAt_circuit_layout] at h16 h24
   exact fun i hi ↦ sigmaPolyOf_eval_omega _ h16 (by unfold extBasis; omega) hi
 
 /-- **The facts the bad sets take**, from the check. -/
 theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := by
-  obtain ⟨-, -, -, -, -, -, -, hK, -, -, hS, hsig, -, -⟩ := layoutCheck_spec (setupCheck_spec h).2.1
+  have hl := layoutCheck_spec (setupCheck_spec h).2.1
+  have hK := hl.kappa
+  have hS := hl.shape
+  have hsig := hl.sigma
   have hσ' := sigma_of h
   obtain ⟨h16, h24, h5, -, -, -, -, hJ, -, hmg, hgr⟩ := shapeOk_spec hS
   have hinst := instanceAt_circuit_layout d st
@@ -108,22 +111,22 @@ end Of
 theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupCheck d s = true) :
     Checks fold streamCells where
   facts d hd st := facts_of (h d hd st.pi1)
-  fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.1.trans (by
+  fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).fold.trans (by
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl)
   logRow d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.1]
+    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logWidth]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
   logN d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).1]
+    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logN]
     rcases List.mem_cons.mp hd with rfl | hd
     · rfl
     · rcases List.mem_singleton.mp hd with rfl; rfl
-  reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.2.1
-  calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).2.2.2.2.1
+  reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).reads
+  calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).calls
   circuit d hd st := circuitSound_of (h d hd st.pi1)
   blockDiag hfold d hd st := by
     have hb := (setupCheck_spec (h d hd st.pi1)).2.2
