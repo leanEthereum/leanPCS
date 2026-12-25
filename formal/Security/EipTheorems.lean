@@ -24,7 +24,7 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
   /-- The honest frame is rejected with probability at most `Membership.completenessBound Q`. -/
   completeness : Membership.Completeness
   /-- One proof is simulated from the statement, the simulator answering every call of `π`, `π⁻¹`, within
-  `Membership.zkBound Q = 17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504` (123.9 bits), for
+  `Membership.zkBound Q = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 + (Q + 2^90)²/2^504` (123.9 bits), for
   uniform coins. -/
   zeroKnowledge : Membership.ZeroKnowledge simulator
   /-- Likewise when the statement is chosen after calls of the permutation. -/
@@ -44,10 +44,10 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (144.0 bits). -/
+  `Pi1.ksBound Q` (151.95 bits). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
-  merge hazard's `Pi1.hazardBound Q` (144.0 bits). -/
+  merge hazard's `Pi1.hazardBound Q` (151.95 bits). -/
   recordedKnowledgeSoundness : Pi1.RecordedKnowledgeSoundness extractor
   /-- The honest proof is rejected with probability at most `Pi1.completenessBound Q`. -/
   completeness : Pi1.Completeness

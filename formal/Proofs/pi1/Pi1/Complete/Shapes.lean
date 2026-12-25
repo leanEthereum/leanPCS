@@ -43,13 +43,7 @@ theorem valid_23 : (⟨23, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
 /-- The shape `⟨27, 1⟩` is valid. -/
 theorem valid_27 : (⟨27, 1⟩ : Spec.LeanPcs.Shape).Valid := by decide
 
-/-- Committing at `⟨23, 1⟩` costs at most `2^21`. -/
-theorem commitCost_23 : commitCost ⟨23, 1⟩ ≤ 2 ^ 21 := by decide +kernel
-
 theorem commitCost_27 : commitCost ⟨27, 1⟩ ≤ 2 ^ 25 := by decide +kernel
-
-/-- Opening at `⟨23, 1⟩` costs at most `2^31`. -/
-theorem openCost_23 : openCost Spec.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
 theorem openCost_27 : openCost Spec.Prover.grindTries ⟨27, 1⟩ ≤ 2 ^ 31 := by decide +kernel
 
@@ -61,9 +55,10 @@ theorem shapes_facts (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl
   · rw [c1Shape_reference, setupShape_reference]
-    exact ⟨valid_27, valid_23, commitCost_23.trans (by norm_num), commitCost_27, openCost_27⟩
+    exact ⟨valid_27, valid_23, Pi1.Sound.commitCost_23.trans (by norm_num), commitCost_27, openCost_27⟩
   · rw [c1Shape_bench8, setupShape_bench8]
-    exact ⟨valid_23, valid_23, commitCost_23.trans (by norm_num), commitCost_23.trans (by norm_num), openCost_23⟩
+    exact ⟨valid_23, valid_23, Pi1.Sound.commitCost_23.trans (by norm_num), Pi1.Sound.commitCost_23.trans (by norm_num),
+      Pi1.Sound.openCost_23⟩
 
 end Pi1.Complete
 

@@ -30,7 +30,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`).
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership,
-  `Q + 2^61` for π1). The transcripts' collisions are quadratic: membership's Keccak-256 chain (a 32-byte state) caps
+  `Q + 2^41` for π1). The transcripts' collisions are quadratic: membership's Keccak-256 chain (a 32-byte state) caps
   its bounds near `2^125` calls; π1's and π2's SHAKE256 chain (a 40-byte state) collides only near `2^157`, below
   their linear terms.
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
@@ -47,7 +47,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = (Q+2^33)/2^126 + (Q+2^33)²/2^255 + 3·extractionBound(Q+2^33)`: 125.85 bits | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^160 + (Q+2^33)²/2^250 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 125.0 bits | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + (Q+2^85)/2^187 + 2^-112 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + 349/2^128 + Q/2^187 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -66,8 +66,8 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^144 + (Q+2^61)/2^157 + (Q+2^41)²/2^313`: 144.0 bits | none (the deployed program in scope: `pi1Setups`, below) |
-| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 144.0 bits | none |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^152 + (Q+2^41)/2^157 + (Q+2^41)²/2^313`: 151.95 bits | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 124.5 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 157.8 bits | none |
 | the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 2^-156) + (Q + 2^42)²/2^314`: 148.19 bits in D8t, 148.61 in S32 (its weakest round `2^-148.20` a call in D8t, `2^-148.62` in S32; the setups' honest commitments extracted inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
 | the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (125.0 bits), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
@@ -86,15 +86,16 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `pi2Bound` (proved) plus the probabilities that two adversaries built explicitly from the given one (with π2's
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
   collision at Keccak-f[1600]. Both are at a fixed function: no theorem bounds them. The random-permutation analogue
-  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 144.0 bits), but using it is not a theorem.
+  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 151.95 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
   only, while `pi1Adversary` gets both setups and the setups' calls (π2's commitment would have to be recomputed, at
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
-  these, the recursion is at about 144.0 bits in the Lean's terms, π1's rounds summed the limit (the
+  these, the recursion is at about 148.2 bits in the Lean's terms (D8t; 148.6 in S32), π2's weakest round the limit (the
   rounds alone, not a security level: `params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after
-  `C2`, with the identities' exact degrees; `Security.Pi1.ksBound` charges the rounds summed, `2^-144` a call, at the
-  identities' degree bound `2^31`).
+  `C2`, with the identities' exact degrees and the coarser lists `listHi`; `Security.Pi1.ksBound` charges the rounds
+  summed, `2^-152` a call, at the identities' degrees bounded column by column, `2^24.5` at 128 signatures and `2^21.9`
+  at 8, and leanPCS's sharp level-0 lists).
 - **The recursion's completeness** leaves `Pr[pi1Fails]` free: π1's honest run at Keccak-f[1600] failing, which also
   counts π1's prover making no proof (π1's own `Completeness` bounds that in the random-permutation model only).
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment
@@ -207,7 +208,7 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,203 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
+executable of `Test/` is 12,205 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
 through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A module is rebuilt when the public part of one it imports changes:
 an edit to a comment rebuilds its module alone; a new statement in a low module (`Base.Facts`) rebuilds the 649
 modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
@@ -439,7 +440,7 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
 | `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
-| `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`Compose/End/Cost.lean`) |
+| `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `98` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts) |
 
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
@@ -495,7 +496,7 @@ most `ksBound Q`. Its parts:
 | `Pi1.Ids.Bus.*`, `Pi1.Ids.Polys.Main` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
 | `Pi1.Ids.Eval.*` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
 | `Pi1.Ids.Functionals.*` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |
-| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees (`degTotal ≤ 2^31`), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 2^944` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`): `2^-144` a call at both shapes, `C2`'s round (`t`) dominant, `ksBound`'s `2^-144`; the assembly (`knowledgeSoundness_of_ids`) |
+| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees, each column at its own variables, a quotient's chunks at their sizes, a sum at its larger term (`degTotal ≤ 23,445,507` at 128 signatures, `3,915,779` at 8), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 2^936` with leanPCS's level-0 lists `86` (`C1`, `C2` at 128 signatures) and `171` (8 signatures) (`hcs_of`): `2^-152.6` and `2^-153.2` a call, `C2`'s round (`t`) dominant, `ksBound`'s `2^-152`; the assembly (`knowledgeSoundness_of_ids`) |
 
 The identities' degrees bound is evaluated by the kernel at the reference shape in about 6 minutes
 (`degTotal_reference`).

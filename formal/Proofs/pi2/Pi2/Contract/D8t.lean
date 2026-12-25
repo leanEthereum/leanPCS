@@ -24,9 +24,9 @@ theorem d8t_nodes : (Fold.values).graph.nodes.toList = d8tNodes := by
 
 /-- The words of D8t's setup commitment in its contract. -/
 def d8tSetup : Nat × Nat × Nat :=
-  (0x30a7a7be335aebd3de2941384d18fab1ccf02fb59db356e959d0fa3b7735e9bf,
-    0xd667e2249661385a000000000000000000000000000000000000000000000000,
-    0xf0e236ce4ca51396c156c69c5d5a7ce298e08e283d4d0a7b)
+  (0xc4a10decd317ca51bae7d0bbe3262c40ba1912e28f61312976205e4c2ae0877,
+    0x74bdbf397dfe5e71000000000000000000000000000000000000000000000000,
+    0x47a2e5d9d2bd4b14619e3e3b858e646f159dd93da42b0be6)
 
 theorem d8t_check : factsCheck .values d8tNodes Data.d8tSpec d8tSetup = true := by decide +kernel
 

@@ -4,6 +4,7 @@ module
 
 public import Pi1.Sound.Pcs
 public import Pi1.Sound.Statement
+public import PcsUse.Cost
 import PcsUse.Honest
 import PcsUse.Basic
 
@@ -54,9 +55,9 @@ def RoundsBound (decode : Decode) (err : ℕ → ℚ) : Prop :=
 /-- The openings' term. -/
 def pcsTerm (Qv Q : ℕ) : ℚ := 3 * Security.LeanPcs.extractionBound (2 ^ 40 + Q + (Qv + 3 * LeanPcs.verifierCallBound))
 
-/-- The setup's term. -/
+/-- The setup's term: its commitment's `2^21` calls and its honest opening's `2^31` (`setupCosts`). -/
 def setupTerm (Q : ℕ) : ℚ :=
-  Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
+  Security.LeanPcs.completenessBound (0 + Q) + Security.LeanPcs.extractionBound (0 + (2 ^ 21 + (Q + 2 ^ 31))) +
     ((Spec.Pi1.setupShape deployment.shape).n : ℚ) / 2 ^ 192
 
 /-- **A break is one of the three events.** -/
@@ -73,7 +74,10 @@ theorem breaks_imp (decode : Decode) {z : GOutcome}
 /-- **π1's knowledge soundness from the rounds' bound**, at a deployment, its bound the three terms'. -/
 theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
-    (hs : (Spec.Pi1.setupShape deployment.shape).Valid) (adversary : Adversary) {Q : ℕ}
+    (hs : (Spec.Pi1.setupShape deployment.shape).Valid)
+    (hc : LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 21)
+    (ho : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape deployment.shape) ≤ 2 ^ 31)
+    (adversary : Adversary) {Q : ℕ}
     (h : ∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) (hQ : Q < 2 ^ 250) :
     Rpm.Pr (Rpm.run (knowledgeSoundnessExperiment deployment adversary))
         (BreaksKnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) deployment) ≤
@@ -85,7 +89,7 @@ theorem knowledgeSoundness_le {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode
   rw [add_assoc]
   refine add_le_add (Pr_openingsBroken_le deployment hv hd adversary h) ?_
   refine (PcsUse.Pr_run_or_le _ _ _).trans (add_le_add ?_ (hr deployment hd hval adversary Q h))
-  exact Pr_setupNotExtracted_le deployment adversary h hQ hs
+  exact Pr_setupNotExtracted_le deployment adversary h hQ hs hc ho
 
 /-- The stack's offset after its blocks: the sum of their sizes. -/
 theorem foldl_offset : ∀ (l : List (Spec.Pi1.Column × Nat × Nat)) (bs : List (Spec.Pi1.Column × Nat × Nat × Nat))
@@ -117,26 +121,50 @@ theorem setupShape_valid : ∀ shape ∈ shapes, (Spec.Pi1.setupShape shape).Val
     rw [vars_new]
     decide
 
-/-- From `2^144` calls on, `ksBound` is at least one. -/
-theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 144 ≤ Q) : 1 ≤ ksBound Q := by
-  have hQ' : (2 : ℚ) ^ 144 ≤ Q := by exact_mod_cast hQ
+/-- The setup's shape at the reference shapes: `⟨23, 1⟩`. -/
+theorem setupShape_23 : ∀ shape ∈ shapes, Spec.Pi1.setupShape shape = ⟨23, 1⟩ := by
+  intro shape hs
+  unfold Spec.Pi1.setupShape
+  simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl <;>
+  · rw [vars_new]
+    decide
+
+/-- Committing at `⟨23, 1⟩` costs at most `2^21`. -/
+theorem commitCost_23 : LeanPcs.Zk.Masked.Calls.commitCost ⟨23, 1⟩ ≤ 2 ^ 21 := by decide +kernel
+
+/-- Opening at `⟨23, 1⟩` costs at most `2^31`. -/
+theorem openCost_23 : LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries ⟨23, 1⟩ ≤ 2 ^ 31 := by decide +kernel
+
+/-- **The setup's commitment and honest opening** at the reference shapes: at most `2^21` and `2^31` calls. -/
+theorem setupCosts : ∀ shape ∈ shapes,
+    LeanPcs.Zk.Masked.Calls.commitCost (Spec.Pi1.setupShape shape) ≤ 2 ^ 21 ∧
+      LeanPcs.Zk.Masked.Calls.openCost Spec.Prover.grindTries (Spec.Pi1.setupShape shape) ≤ 2 ^ 31 := by
+  intro shape hs
+  rw [setupShape_23 shape hs]
+  exact ⟨commitCost_23, openCost_23⟩
+
+/-- From `2^152` calls on, `ksBound` is at least one. -/
+theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 152 ≤ Q) : 1 ≤ ksBound Q := by
+  have hQ' : (2 : ℚ) ^ 152 ≤ Q := by exact_mod_cast hQ
   unfold ksBound
-  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 144 := by
+  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 152 := by
     rw [le_div_iff₀ (by positivity)]
     linarith
   exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) (by positivity)
 
 /-- **π1's knowledge soundness from the rounds' bound**: `KnowledgeSoundness` of the extractor that decodes `C1`'s
 words with `decode`, given a verifier of at most `Qv` calls, the rounds' bound `err`, and the three terms within
-`ksBound` below `2^144` calls (above, `ksBound` is at least one). -/
+`ksBound` below `2^152` calls (above, `ksBound` is at least one). -/
 theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err)
-    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 144,
+    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 152,
       pcsTerm Qv Q + setupTerm deployment Q + err Q ≤ ksBound Q) :
     KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) := by
   intro deployment hd hval adversary Q h
-  by_cases hQ : Q < 2 ^ 144
-  · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) adversary h
+  by_cases hQ : Q < 2 ^ 152
+  · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) (setupCosts _ hd).1
+      (setupCosts _ hd).2 adversary h
       (lt_trans hQ (by norm_num))).trans (harith deployment hd Q hQ)
   · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_ksBound (Nat.le_of_not_lt hQ))
 

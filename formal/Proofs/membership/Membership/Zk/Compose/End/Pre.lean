@@ -37,20 +37,20 @@ noncomputable def goodOf (c : ZkChoice) : GoodStart :=
     ⟨(c.statement, c.witness, fun proof ↦ liftE (c.distinguish proof)), Or.inl h⟩
   else ⟨(default, default, fun _ ↦ pure false), Or.inr ⟨false, fun _ ↦ rfl⟩⟩
 
-/-- A choice's statement as a first phase's is of bounded size. -/
-theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+/-- A choice's statement as a first phase's has a resolved claim of at most `98` bytes. -/
+theorem goodOf_bounded (c : ZkChoice) : (goodOf c).1.1.resolvedClaim.bytes.length ≤ 98 := by
   classical
   unfold goodOf
   split
   · rename_i h
-    exact claimBounded _ _ h.1 h.2
+    exact claimSmall _ _ h.1 h.2
   · decide
 
 /-- **A pre-proof phase as a first phase**: the distinguisher's calls and choice. -/
 noncomputable def startPre (pre : PreDistinguisher) : OracleComp ESpec GoodStart := goodOf <$> liftE pre
 
 theorem support_startPre_bounded (pre : PreDistinguisher) :
-    ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := by
+    ∀ s ∈ support (Subtype.val <$> startPre pre), s.1.resolvedClaim.bytes.length ≤ 98 := by
   intro s hs
   simp only [startPre, Functor.map_map, support_map, Set.mem_image] at hs
   obtain ⟨c, -, rfl⟩ := hs
@@ -156,7 +156,7 @@ within `zkPreBound`. -/
 theorem zeroKnowledgePre_of_steps (hreal : RealClosePre) (hend : EndClose) :
     Security.Membership.ZeroKnowledgePre simulator := by
   intro pre N hN
-  have hC : envCalls ≤ 2 ^ 84 := le_rfl
+  have hC : envCalls ≤ 2 ^ 33 := le_rfl
   obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded pre)
   have h0 := hreal pre N hN
   have hW := layout_close
