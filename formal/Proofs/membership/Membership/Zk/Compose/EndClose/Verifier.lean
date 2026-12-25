@@ -141,47 +141,47 @@ theorem lazyCommit_fwd {k : Nat} (pick : Pick k) (logInvRate : Nat) :
 
 /-- One call of `FSpec` keeps every forward call the simulator holds. -/
 theorem fImpl_step_edgesLe (t : FSpec.Domain) (σ : RomSim) (c : RomCache) :
-    ∀ w ∈ support (runR (fImpl t) σ c), EdgesLe σ w.1.2 := by
+    ∀ w ∈ support (runS (fImpl t) σ c), EdgesLe σ w.1.2 := by
   intro w hw
   rcases t with n | data | x | ⟨data, digest⟩ | leaves
-  · have h : runR (fImpl (.inl n)) σ c = (fun i ↦ ((i, σ), c)) <$> $[0..n] := runS_coin n σ c
+  · have h : runS (fImpl (.inl n)) σ c = (fun i ↦ ((i, σ), c)) <$> $[0..n] := runS_coin n σ c
     rw [h, support_map] at hw
     obtain ⟨i, -, rfl⟩ := hw
     exact EdgesLe.refl _
-  · rw [(mem_support_runR_hash (data := data) hw).1]
+  · rw [(mem_support_runS_hash (data := data) hw).1]
     exact EdgesLe.refl _
-  · exact (mem_support_runR_perm (x := x) hw).1
-  · have h : runR (fImpl (.inr (.inr (.inr (.inl (data, digest)))))) σ c =
+  · exact (mem_support_runS_perm (x := x) hw).1
+  · have h : runS (fImpl (.inr (.inr (.inr (.inl (data, digest)))))) σ c =
         pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := runS_program data digest σ c
     rw [h, support_pure, Set.mem_singleton_iff] at hw
     subst hw
     exact EdgesLe.refl _
-  · have h : runR (fImpl (.inr (.inr (.inr (.inr leaves))))) σ c = pure (((), σ), c) := runS_note leaves σ c
+  · have h : runS (fImpl (.inr (.inr (.inr (.inr leaves))))) σ c = pure (((), σ), c) := runS_note leaves σ c
     rw [h, support_pure, Set.mem_singleton_iff] at hw
     subst hw
     exact EdgesLe.refl _
 
 /-- **A run with no inverse call keeps every forward call the simulator holds.** -/
 theorem fwd_edgesLe {α : Type} (X : OracleComp FSpec α) :
-    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runR (simulateQ fImpl X) σ c), EdgesLe σ z.1.2 := by
+    ∀ (σ : RomSim) (c : RomCache), ∀ z ∈ support (runS (simulateQ fImpl X) σ c), EdgesLe σ z.1.2 := by
   induction X using OracleComp.inductionOn with
   | pure a =>
     intro σ c z hz
-    simp only [simulateQ_pure, runR_pure, support_pure, Set.mem_singleton_iff] at hz
+    simp only [simulateQ_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact EdgesLe.refl _
   | query_bind t k ih =>
     intro σ c z hz
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map] at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨w, hw, hz⟩ := hz
     exact (fImpl_step_edgesLe t σ c w hw).trans (ih w.1.1 w.1.2 w.2 z hz)
 
 /-- Coins keep the oracles' state. -/
-theorem mem_support_runR_liftCoins {α : Type} {coins : Rpm.Coins α} {σ : RomSim} {c : RomCache}
-    {w : (α × RomSim) × RomCache} (hw : w ∈ support (runR (lazyOps.lift (Rpm.liftCoins coins)) σ c)) :
+theorem mem_support_runS_liftCoins {α : Type} {coins : Rpm.Coins α} {σ : RomSim} {c : RomCache}
+    {w : (α × RomSim) × RomCache} (hw : w ∈ support (runS (lazyOps.lift (Rpm.liftCoins coins)) σ c)) :
     w.1.2 = σ ∧ w.2 = c := by
-  have h : runR (lazyOps.lift (Rpm.liftCoins coins)) σ c = (fun a ↦ ((a, σ), c)) <$> coins.toProbComp :=
+  have h : runS (lazyOps.lift (Rpm.liftCoins coins)) σ c = (fun a ↦ ((a, σ), c)) <$> coins.toProbComp :=
     runS_liftCoins coins σ c
   rw [h, support_map] at hw
   obtain ⟨a, -, rfl⟩ := hw
@@ -241,17 +241,17 @@ theorem hpId_verifyWith (H : Spec.Bytes → Id Digest320) (π : KeccakState → 
 /-- **Where the verifier returns claims on the honest run, they are `claimsAt` at the prover's `α` and `s`** and the
 revealed values (some `t`, `r`). -/
 theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : RomCache}
-    {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runR (preAWith wCommitLazy start) σ c))
+    {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runS (preAWith wCommitLazy start) σ c))
     {cm : Commitments} {cl : Claims} (hr : z.1.1.r = some (cm, cl)) :
     ∃ t r : E, claimsAt logRows z.1.1.g.1.1.words z.1.1.m.alpha z.1.1.m.s t r (z.1.1.revealed.getD 0 0)
       (z.1.1.revealed.getD 1 0) (z.1.1.revealed.getD 2 0) (z.1.1.revealed.getD 3 0) (z.1.1.revealed.getD 4 0) =
         some cl := by
-  simp only [preAWith, midWith, embedE_alphaE_verifier, embedE_sampleWith, verifyL_hp, runR_bind,
-    runR_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
+  simp only [preAWith, midWith, embedE_alphaE_verifier, embedE_sampleWith, verifyL_hp, runS_bind,
+    runS_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨zg, -, zi, -, zp, -, zm, ⟨zwm, -, zw, -, za, ha, ztm, htm, zc, hc, zs, hs, rfl⟩, zr, hrr, rfl⟩ := hz
   -- the oracles' states keep the forward calls
   obtain ⟨hEa, -, hXa⟩ := frozen _ _ _ za ha
-  obtain ⟨htm1, htm2⟩ := mem_support_runR_liftCoins htm
+  obtain ⟨htm1, htm2⟩ := mem_support_runS_liftCoins htm
   rw [← lazyCommit_fwd] at hc
   have hEc := fwd_edgesLe _ _ _ zc hc
   obtain ⟨hEs, -, hXs⟩ := frozen _ _ _ zs hs

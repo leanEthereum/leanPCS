@@ -83,14 +83,14 @@ noncomputable def tailL (y : GoodStart × Option (Prover.Committed indexShapeD) 
   return ⟨y.1, y.2.1, cols, y.2.2, revealed, r⟩
 
 theorem mem_support_tailL {y : GoodStart × Option (Prover.Committed indexShapeD) × Mid} {σ : RomSim}
-    {c : RomCache} {b : (Run × RomSim) × RomCache} (hb : b ∈ support (runR (tailL y) σ c)) :
+    {c : RomCache} {b : (Run × RomSim) × RomCache} (hb : b ∈ support (runS (tailL y) σ c)) :
     b.1.1.g = y.1 ∧ b.1.1.m = y.2.2 := by
   unfold tailL at hb
-  rw [runR_bind] at hb
+  rw [runS_bind] at hb
   simp only [mem_support_bind_iff] at hb
   obtain ⟨z, -, hz⟩ := hb
-  rw [runR_bind] at hz
-  simp only [mem_support_bind_iff, runR_pure, support_pure, Set.mem_singleton_iff] at hz
+  rw [runS_bind] at hz
+  simp only [mem_support_bind_iff, runS_pure, support_pure, Set.mem_singleton_iff] at hz
   obtain ⟨w, -, rfl⟩ := hz
   exact ⟨rfl, rfl⟩
 
@@ -104,7 +104,7 @@ theorem pr_preL_sInK (start : OracleComp ESpec GoodStart) :
     simp only [bind_assoc, pure_bind]
     refine REq.bind (REq.refl _) fun g ↦ REq.bind (REq.refl _) fun index ↦ ?_
     exact REq.swap_coins (draws paddingCount uniformWord) _ _
-  rw [pr_runRom, pr_runRom, prEvent_eq_of_relTriple_eqRel (hreq _ _), runR_bind]
+  rw [pr_runRom, pr_runRom, prEvent_eq_of_relTriple_eqRel (hreq _ _), runS_bind]
   refine (pr_bind_eq_of_support _ _ _ _ fun z b hb ↦ ?_).symm
   obtain ⟨hg, hm⟩ := mem_support_tailL hb
   rw [hg, hm]

@@ -209,12 +209,12 @@ theorem runRom_bind_mono {α : Type} (X : OracleComp LSpec α) (f g : α → Ora
     (h : ∀ a, f a = pure false ∨ f a = g a) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (X >>= f))}[b = true] ≤
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (X >>= g))}[b = true] := by
-  rw [runRom_eq_runR, runRom_eq_runR, prEvent_map, prEvent_map, runR_bind, runR_bind, prEvent_bind_eq_tsum,
+  rw [runRom_eq_runS, runRom_eq_runS, prEvent_map, prEvent_map, runS_bind, runS_bind, prEvent_bind_eq_tsum,
     prEvent_bind_eq_tsum]
   refine tsum_le_tsum fun z ↦ ?_
   gcongr
   rcases h z.1.1 with e | e
-  · rw [e, runR_pure]
+  · rw [e, runS_pure]
     simp
   · rw [e]
 
@@ -237,10 +237,10 @@ theorem abortZ_le (j : Nat) (D : MultiDistinguisher) :
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase)
         (proverRun (goodOfCut <$> cutWith askEnv maskedE j D 0) >>= fun a ↦
           pure (decide (¬ a.2.isSome = true))))}[b = true] := by
-    rw [runRom_eq_runR, runRom_eq_runR, prEvent_map, prEvent_map, runR_bind, prEvent_bind_eq_tsum,
-      prEvent_eq_tsum_ite (runR _ _ _)]
+    rw [runRom_eq_runS, runRom_eq_runS, prEvent_map, prEvent_map, runS_bind, prEvent_bind_eq_tsum,
+      prEvent_eq_tsum_ite (runS _ _ _)]
     refine tsum_congr fun z ↦ ?_
-    rw [runR_pure]
+    rw [runS_pure]
     by_cases hz : ¬ z.1.1.2.isSome = true <;> simp [hz]
   rw [hev, e2, abortZ, embedZ_bind, embedZ_bind, e1, bind_assoc]
   refine runRom_bind_mono _ _ _ fun c ↦ ?_

@@ -184,8 +184,8 @@ theorem sample_step_proved {choice : EnvChoice} {N : Nat} (st : GState choice.n)
   rw [sample_run choice st.1 hd, runS_map] at hr
   simp only [support_map, Set.mem_image] at hr
   obtain ⟨u, hu, rfl⟩ := hr
-  have hu' : u ∈ support (runR (lazyOps.perm (duplexInput ⟨seed, [], none⟩)) st.2.1 st.2.2) := hu
-  obtain ⟨hle, -, y, hy, huy⟩ := mem_support_runR_perm hu'
+  have hu' : u ∈ support (runS (lazyOps.perm (duplexInput ⟨seed, [], none⟩)) st.2.1 st.2.2) := hu
+  obtain ⟨hle, -, y, hy, huy⟩ := mem_support_runS_perm hu'
   obtain ⟨xs, hxs, hes⟩ := hseed
   obtain ⟨h0, hfresh⟩ := Sample.samplePost_of_simInv hinv' ⟨xs, hxs, hle _ _ hes⟩ hy
   refine ⟨u.1.1, rfl, ?_, rfl, hsize, hinv', ?_⟩

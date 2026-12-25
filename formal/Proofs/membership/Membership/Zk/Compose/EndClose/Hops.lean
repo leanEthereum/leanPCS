@@ -34,13 +34,13 @@ attribute [local instance] wZkLayout
 /-- **Two games with one prefix** output `true` within the probability that the prefix's value is bad, if their ends
 output `true` alike from every state on a value that is not bad. -/
 theorem pr_le_add_bad {α : Type} (P : OracleComp LSpec α) (f g : α → OracleComp LSpec Bool) (B : α → Prop)
-    (h : ∀ a, ¬ B a → ∀ σ c, Pr{let z ← runR (f a) σ c}[z.1.1 = true] = Pr{let z ← runR (g a) σ c}[z.1.1 = true])
+    (h : ∀ a, ¬ B a → ∀ σ c, Pr{let z ← runS (f a) σ c}[z.1.1 = true] = Pr{let z ← runS (g a) σ c}[z.1.1 = true])
     (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runR (P >>= f) σ c}[z.1.1 = true] ≤
-      Pr{let z ← runR (P >>= g) σ c}[z.1.1 = true] + Pr{let z ← runR P σ c}[B z.1.1] := by
-  rw [runR_bind, runR_bind]
-  have key := prEvent_bind_le_add_of_forall_le (runR P σ c) (fun z ↦ runR (f z.1.1) z.1.2 z.2)
-    (fun z ↦ runR (g z.1.1) z.1.2 z.2) (fun z ↦ (pure (B z.1.1) : ProbComp Prop)) (fun z ↦ z.1.1 = true)
+    Pr{let z ← runS (P >>= f) σ c}[z.1.1 = true] ≤
+      Pr{let z ← runS (P >>= g) σ c}[z.1.1 = true] + Pr{let z ← runS P σ c}[B z.1.1] := by
+  rw [runS_bind, runS_bind]
+  have key := prEvent_bind_le_add_of_forall_le (runS P σ c) (fun z ↦ runS (f z.1.1) z.1.2 z.2)
+    (fun z ↦ runS (g z.1.1) z.1.2 z.2) (fun z ↦ (pure (B z.1.1) : ProbComp Prop)) (fun z ↦ z.1.1 = true)
     (fun z ↦ z.1.1 = true) (fun p ↦ p) (fun z ↦ by
       by_cases hB : B z.1.1
       · refine (prEvent_le_one _).trans (le_trans (le_of_eq ?_) le_add_self)
@@ -52,10 +52,10 @@ theorem pr_le_add_bad {α : Type} (P : OracleComp LSpec α) (f g : α → Oracle
 
 /-- A game whose last step returns `b` outputs `true` with probability `1` or `0` as `b` is. -/
 theorem pr_then_const {α : Type} (X : OracleComp LSpec α) (b : Bool) (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runR (X >>= fun _ ↦ (pure b : OracleComp LSpec Bool)) σ c}[z.1.1 = true] =
+    Pr{let z ← runS (X >>= fun _ ↦ (pure b : OracleComp LSpec Bool)) σ c}[z.1.1 = true] =
       if b = true then 1 else 0 := by
-  rw [runR_bind]
-  simp only [runR_pure]
+  rw [runS_bind]
+  simp only [runS_pure]
   rw [bind_pure_comp, prEvent_map]
   split_ifs with hb
   · exact prEvent_eq_one_of_forall_mem_support _ _ fun _ _ ↦ hb
@@ -92,8 +92,8 @@ theorem endWith_const (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) 
 
 /-- **On a good run, `gameA`'s and `gameB`'s ends output `true` alike.** -/
 theorem contA_contB (x : Run) (hx : RunGood x) (σ : RomSim) (c : RomCache) :
-    Pr{let z ← runR (contA wProveLazy x) σ c}[z.1.1 = true] =
-      Pr{let z ← runR (contB wProveLazy x) σ c}[z.1.1 = true] := by
+    Pr{let z ← runS (contA wProveLazy x) σ c}[z.1.1 = true] =
+      Pr{let z ← runS (contB wProveLazy x) σ c}[z.1.1 = true] := by
   rcases hx with ⟨b, hb⟩ | ⟨hw, ht, hd⟩
   · rw [contA, contB, endWith_const _ _ _ _ _ hb, endWith_const _ _ _ _ _ hb, pr_then_const, pr_then_const]
   · obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp hd
@@ -104,8 +104,8 @@ theorem contA_contB (x : Run) (hx : RunGood x) (σ : RomSim) (c : RomCache) :
 /-- `gameA` outputs `true` as its run from the first state does. -/
 theorem pr_runRom {α : Type} (X : OracleComp LSpec α) (p : α → Prop) :
     Pr{let a ← runRom (simulateQ (lazyImpl plainBase) X)}[p a] =
-      Pr{let z ← runR X (Common.SimState.init Common.KState320.zero) ∅}[p z.1.1] := by
-  rw [runRom_eq_runR, prEvent_map]
+      Pr{let z ← runS X (Common.SimState.init Common.KState320.zero) ∅}[p z.1.1] := by
+  rw [runRom_eq_runS, prEvent_map]
 
 /-- **`gameA` is `gameB` until the run is not good.** -/
 theorem gameA_le (start : OracleComp ESpec GoodStart) :
@@ -130,10 +130,10 @@ theorem REq.swap_coins {α β γ : Type} (coins : Rpm.Coins α) (X : OracleComp 
     (k : α → β → OracleComp LSpec γ) :
     REq (lazyOps.lift (Rpm.liftCoins coins) >>= fun a ↦ X >>= fun b ↦ k a b)
       (X >>= fun b ↦ lazyOps.lift (Rpm.liftCoins coins) >>= fun a ↦ k a b) := fun σ c ↦ by
-  have hl : ∀ σ' c', runR (lazyOps.lift (Rpm.liftCoins coins)) σ' c' =
+  have hl : ∀ σ' c', runS (lazyOps.lift (Rpm.liftCoins coins)) σ' c' =
       (fun a ↦ ((a, σ'), c')) <$> coins.toProbComp := fun σ' c' ↦ runS_liftCoins coins σ' c'
-  rw [runR_bind, hl, bind_map_left, runR_bind]
-  simp only [runR_bind, hl, bind_map_left]
+  rw [runS_bind, hl, bind_map_left, runS_bind]
+  simp only [runS_bind, hl, bind_map_left]
   exact relTriple_bind_bind_swap_eqRel
 
 /-- **`gameB` outputs `true` as `gameLate witnessCells` does.** -/
