@@ -6,17 +6,10 @@ public import Pi1.Heap.Bus
 @[expose] public section
 
 /-!
-# The heap is not vacuous: the honest heap
+# The honest heap's tree
 
-Soundness bounds the challenges at which **some** heap holds (`HeapData.Sat`); this file checks
-that the honest prover has one, so that the bound is not about an empty event. For any leaf values,
-`heapOf` fills the internal nodes with the products of their children (`treeHolds_heapOf`); with
-the leaves `leafOf`, each a row's push fingerprints over its pull fingerprints, every block's leaf
-identity holds when no pull fingerprint vanishes (`leavesHold_leafOf`); and then the root identity
-holds exactly when the products are equal, which a balanced bus gives (**`HeapData.sat_of_perm`**).
-
-The honest prover's only failure is a challenge `β` at which a pull fingerprint vanishes: at most
-one `β` per pull tuple for each `α`. That is completeness's concern, not this library's.
+For any leaf values, `heapOf` fills the internal nodes with the products of their children (`heapOf_leaf`,
+`heapOf_node`): the tree identity holds (`treeHolds_heapOf`).
 -/
 
 namespace Heap

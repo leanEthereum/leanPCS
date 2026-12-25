@@ -6,15 +6,16 @@ public import Pi1.Complete.Core.Rel.AtT.Digits
 /-!
 # A quotient's chunks at `t`
 
-`C2` holds a quotient `Q = nov 0 N q` in chunks of `2^(e_c)` coefficients, sizes `e_0 > e_1 > …` (`chunks`,
+`C2` holds a quotient `Q = nov 0 N q` in chunks of `2^(e_c)` coefficients, sizes `e_0 ≥ e_1 ≥ …` (`chunks`,
 `chunkNovel`): chunk `c` is `q` from `S_c = Σ_(c' < c) 2^(e_c')`. Since the sizes descend, `X_(S_c + a) =
 (Π_(c' < c) w_(e_c')) X_a` for `a < 2^(e_c)`, so
 
-  `Q = Σ_c (Π_(c' < c) w_(e_c')) · nov 0 e_c (q (S_c + ·))`  (**`nov_chunks`**),
+  `Q = Σ_c (Π_(c' < c) w_(e_c')) · nov 0 e_c (q (S_c + ·))`  (**`chunksPoly`**, `S_c` is `pre`),
 
 which is what the verifier's chunk terms state at `t` (`quotientTermsE`: chunk `c` at `w.take e_c`, coefficient
 `scale · Π_(c' < c) w[e_c']`): **`quotientTerms_sum`** (the terms' values, from the chunks' values) and
-**`quotientTerms_eval`** (at the digits of `t`, `scale · Q(t)`).
+**`chunkValues_eval`** (at the digits of `t`, `scale` times the chunks' polynomial at `t`). The decomposition of `Q`
+is `Assemble/Chunks.lean`'s `nov_chunks'`.
 -/
 
 @[expose] public section

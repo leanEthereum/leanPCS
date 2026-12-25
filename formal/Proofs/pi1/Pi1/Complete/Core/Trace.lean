@@ -19,6 +19,6 @@ public import Pi1.Complete.Core.Trace.Honest
 * its run is the machine's run, one row an executed instruction in its opcode's table (`Trace.Run`:
   `traceRun_of_run`);
 * it exists, its shape the deployment's sizes with the execution's row counts (`Trace.Some`: `traceOf_some`);
-* its bus balances (`Trace.Bus`: `Bus.busBalanced_of`), so it has `TraceFacts` once `SHA3`'s copies are given
-  (`Bus.traceFacts_of_copies`).
+* its bus balances (`Trace.Bus`: `Bus.busBalanced_of`), and `SHA3`'s copies hold (`Trace.Copies`: `copies_of`), so
+  it has `TraceFacts` (`Trace.Honest`: `traceFacts_honest`).
 -/

@@ -6,14 +6,10 @@ public import Pi1.Rounds.Piop
 @[expose] public section
 
 /-!
-# The univariate PIOP is round-by-round sound
+# Facts the rounds' soundness proofs share
 
-**`uniPiop Fl I`**: the states `uniPre`, `uniPost` and the errors `uniErr` of `Piop.lean` form a
-`RbrPiop` on the main line's rounds (`uniRounds`), for the Flock phase `Fl` and any identity model
-`I`: each round's soundness from its lemma (`mainSound`; Flock's `step`; Schwartz–Zippel,
-`prEvent_root_le`, for the identities and the merge polynomial `zb`; the two combinations, `prEvent_twoLevel_le`; the sumcheck's rounds,
-`SumOracle.step_sound`), and `pre_post` from `main_of_polys` and Flock's `finish` at the boundary
-of `C2`'s round.
+An event that never holds has probability at most any bound (`prEvent_le_of_forall_not`); a fitting transcript's
+length (`DoneFits.length_eq`) and its last round (`doneFits_append_single`, `doneFits_take_succ`).
 -/
 
 namespace UniSound

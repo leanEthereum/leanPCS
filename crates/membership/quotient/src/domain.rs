@@ -302,7 +302,7 @@ mod tests {
             assert_eq!(data, coeffs);
         }
 
-        // The basis is a Cantor basis, as `formal/quotient`'s `CantorBasis` asks.
+        // The basis is a Cantor basis, as `Base.QuotientSecurity.Cantor`'s `CantorBasis` asks.
         assert_eq!(beta()[0], F64::ONE);
         assert!((0..BASIS - 1).all(|k| s(beta()[k + 1]) == beta()[k]));
         assert!((0..EXT_BASIS - 1).all(|k| s(beta_ext()[k + 1]) == beta_ext()[k]));
@@ -332,7 +332,7 @@ mod tests {
     }
 
     /// Digit `k` of a cell is its bit `k` plus a function of its higher bits, at the protocol's size: what
-    /// `formal/quotient`'s `sum_digitsEval` assumes of the cells.
+    /// `Base.QuotientSecurity.Encoding`'s `sum_digitsEval` assumes of the cells.
     #[test]
     fn digits_are_triangular() {
         let mut rng = StdRng::seed_from_u64(0xD1);

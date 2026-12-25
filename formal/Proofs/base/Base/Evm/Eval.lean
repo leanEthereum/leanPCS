@@ -6,11 +6,11 @@ public import Base.Evm.Words
 # Running a graph, node by node
 
 `Spec.Evm.evalWith` at Keccak-f[1600] computes each node's value from the calldata and the values before it, in
-creation order (`go`). When every node of a graph reads only nodes before it (`Before`), a node's value is its
-operation on the final values of its operands (`vals_getD`), and so: an `add` node's word is the `XOR` of its
+creation order (`go`). When every node of a graph reads only nodes before it (`Replayable.before`), a node's value is
+its operation on the final values of its operands (`vals_getD`), and so: an `add` node's word is the `XOR` of its
 operands' (`W_add`), a `mul` node's their `FIELD_MUL` (`W_mul`), and so on; a transcript node is a Keccak state
-(`vals_seed`, `vals_hash`, `vals_absorb`). When moreover every value node reads value nodes (`Closed`), a value node's
-word is below `2^192` (`W_lt`), the word of its element `V` (`ofE_V`).
+(`vals_seed`, `vals_hash`, `vals_absorb`). When moreover every value node reads value nodes (`Replayable.closed`), a
+value node's word is below `2^192` (`W_lt`), the word of its element `V` (`ofE_V`).
 
 The graph's facts are a `Replayable g L`, with `L` its nodes as a list: decided by evaluation (`Replayable.of_check`).
 -/

@@ -14,14 +14,14 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 * big-endian numbers and bytes (`beNat_append`, `beNat_beBytes`, `beBytes_beNat`, `beBytes_add`);
 * an element's word `ofE x` is its 24 bytes as a number (`elementBytes_eq`), its 32 bytes eight zeros then them
   (`wordBytes_ofE`); 24 bytes read as a number are the word of the element they encode (`ofE_elementOfBytes`);
-* the contract's operations on words are `E`'s: `XOR` is the sum (`toE_xor`, `ofE_add`), the Frobenius code is
+* the contract's operations on words are `E`'s: `XOR` is the sum (`toE_xor`), the Frobenius code is
   `E.frobenius` (`frobWord_ofE`), the limb shifts are `Limbs::shifted` (`toE_ofE_shift64`, `toE_ofE_shift128`), the
   low 192 bits of a digest's word are the element of its last 24 bytes (`toE_low`);
 * Keccak-256's digest is its sponge's first 32 rate bytes (`digestBytes_keccak256`), a claim's packed root tail
   (`wordBytes_tail`), calldata reads (`bytesAt_eq`, `toE_calldata8`);
 * membership's root halves (`Spec.Membership.rootHalves`) are a root's first 16 bytes and its last 24 as numbers, and
   give the root back (`ofE_rootHalves_fst`, `toE_calldata16`, `halvesRoot_rootHalves`);
-* π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`, `rootHeadOfBytes_eq`).
+* π1's and π2's transcript decoders read the number their bytes make (`scalarOfBytes_eq`).
 -/
 
 @[expose] public section

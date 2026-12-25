@@ -17,6 +17,5 @@ public import Pi1.Complete.Core.Batch.Weights.OnCube
   cube point, for the terms read as written (`TermGood`): **`weightTable_cube`**;
 * `Weights/Layout.lean`: π1's layouts are good at every shape (`layoutGood_layoutsOf`);
 * `Weights/OnCube.lean`: **`weightsOnCube_of`**, **`weightsOnCube_layoutsOf`** (at the reference shapes, from the
-  claims' `TermGood`), and the batch's side conditions (`vars_layoutsOf`, `limbsSmall_layoutsOf`, `slotsShortIn_of`,
-  `batchVars_shapes`).
+  claims' `TermGood`), and the batch's variables at the deployed shapes (`batchVars_shapes`).
 -/

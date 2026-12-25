@@ -9,8 +9,8 @@ public import PcsUse.Zk.Step.RunIdealDriver
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealOpeningStep.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`opening_step_proved`, step S5 of the run against the ideal opening (`RunIdealSteps.lean`'s
-`opening_step`), from its three steps: the run in the environment is the driver's run in the
+`opening_step_proved`, step S5 of the run against the ideal opening (`RunIdealSteps.lean`), from
+its three steps: the run in the environment is the driver's run in the
 oracles (`opening_run_le`), the driver's run is the ideal driver's but for `openErr` and
 `grindError` (`opening_le_idealDriver`), and the ideal driver's challenges of level `0` are the
 ideal ones (`idealDriver_coins_le_proved`).

@@ -36,8 +36,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi2 Spec.Pi2.Compile Lay
 def byteOf (f : Nat → Bool) : UInt8 :=
   UInt8.ofNat ((List.range 8).foldl (fun acc j ↦ acc + if f j then 2 ^ j else 0) 0)
 
-/-! ## What the checks read -/
-
 /-! ## The stream and the values -/
 
 section Stream
@@ -60,8 +58,6 @@ def streamByte (owner : Array Nat) (i : Nat) : UInt8 :=
 def streamOf : Spec.Bytes := (List.range tr.hashed.size).map (streamByte c F tr w (freeOwner tr))
 
 end Stream
-
-/-! ## The checks -/
 
 end Pi2.Circuit
 

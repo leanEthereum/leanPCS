@@ -18,8 +18,8 @@ trace's facts, the relations at `t`, `C2`'s layout and the claims' order, Flock'
 switch read by the batch, the verifier's prefix on the honest stream, the terms read and well placed, the stacks'
 sizes.
 
-**`coreFacts_of_pieces`**: `CorePieces → CoreFacts Bad`. Off `Bad` the honest staged prover at `g` reaches its
-openings (the trace, the commitments, Flock, `C2`, the verifier's combined claims, the batch: `stages_of_pieces`,
+**`coreFacts_of_pieces`** (`End.lean`): `CorePieces → CoreFacts Bad`. Off `Bad` the honest staged prover at `g` reaches
+its openings (the trace, the commitments, Flock, `C2`, the verifier's combined claims, the batch: `stages_of`,
 `proveAt_eq`), and on the proof it makes the verifier at `g` reads the stream (`PrefixRun`, then the batch's
 `finish_of_reads`), requires only zeros, and returns the openings' claims (`claims_eq`), each well-formed.
 -/

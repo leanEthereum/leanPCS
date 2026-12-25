@@ -8,7 +8,7 @@ public import Membership.F0.Kc3.Rows
 /-!
 # The pole condition of the deployed circuit, by its structure
 
-`Circuit::errors_have_their_own_poles` (`circuit.rs`, `docs/membership.md` §1, "The pole lemma"): every cycle of
+`v5z::circuit::pole_condition_holds` (`docs/membership.md` §5): every cycle of
 the wiring but a lone cell's holds a cell that is neither a row's first cell, nor a pinned one, nor a cell of a random
 row. Here it is **proved** of `membershipT 22` from the structure of its rows and of `finishT`'s wiring
 (nothing evaluates the circuit):

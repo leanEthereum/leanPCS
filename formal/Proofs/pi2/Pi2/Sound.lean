@@ -56,5 +56,5 @@ public import Pi2.Sound.Checks
 * The checks: `Circuit.Check` (the layout's evaluable checks), `Circuit.Pairs` (the PIOP's pushes are the layout's),
   `Circuit.PortLimbs`, `Circuit.Public` (the ports' limbs are the public input and the claim hashes),
   `Circuit.Stream` (π2's witness holds π1's stream at its cells), `CircuitSound` (the circuit part, `circuit_sound`),
-  `Checks` (`Checks` from the evaluated check at the setup commitment: `checks_of`, `checks`).
+  `Checks` (`Checks` from the evaluated check at every setup commitment: `checks_of`).
 -/

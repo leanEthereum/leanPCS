@@ -16,7 +16,7 @@ layout's at π1's layouts (`layoutsOf`). The prover's stacks (`proverStacks`: `C
 * π1's layouts depend on a shape's memory and bytecode sizes and heights only (`layoutsOf_congr`), which the placed
   trace keeps (`Pi1.Complete.traceOf_shape`);
 * `c2Of`'s `C2` has the verifier's constraint chunks and leaf chunks (`c2Of_spec`, the leaf counts at the reference
-  shapes' heaps: `leafChunks_shapes`), its words `2^vars` of its layout.
+  shapes' heaps: `blocks_r_shapes`, `leafChunks_eq`), its words `2^vars` of its layout.
 -/
 
 @[expose] public section

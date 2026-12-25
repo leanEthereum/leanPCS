@@ -11,8 +11,8 @@ public import Spec.Membership.Circuit
 `finishT` is `Spec.Membership.finish` but for the anchors of the constants `1` and `3`, which read their constant as
 `Y` too (`(0, c, c)`); `membershipT` the membership circuit closed by it. The deployed circuit
 (`Spec.Membership.membership`) is `circuitV5c (membershipT n)`: the same rows with every anchor `(0, 0, s_k)`, the
-wiring rebuilt (`membership_eq_v5c`). The proofs of F0 read `membershipT`'s rows and move to the deployed circuit
-through `circuitV5c`.
+wiring rebuilt (`rows_eq_v5c`, `sigma_eq_wiring`). The proofs of F0 read `membershipT`'s rows and move to the
+deployed circuit through `circuitV5c`.
 -/
 
 namespace Membership.F0

@@ -6,22 +6,20 @@ public import Pi1.Flock.Uni.Decode
 @[expose] public section
 
 /-!
-# Reads of a known length, and the sumcheck's claims by index
-
-A read fitted to its length (`fitL`, `fitN`: padded or cut, the identity at the right length).
-
-The sumcheck's decoding (`decodeSC`) is a fold over its rounds; `scClaim c es d t` is its running
-claim before round `t`, by index (`scClaim_succ`), a function of the rounds before `t` only
-(`scClaim_congr`), and `decodeSC_eq` reads the fold as the rounds' challenges and the last claim.
+# Transcripts by index, and the sumcheck's claims by index
 
 `rd d a` is round `a` of a transcript (`noRound` past its end).
+
+The sumcheck's decoding (`decodeSC`) is a fold over its rounds; `scClaim c es d t` is its running claim before round
+`t`, by index (`scClaim_succ`), a function of the rounds before `t` only (`scClaim_congr`), and `decodeSC_eq` reads
+the fold as the rounds' challenges and the last claim.
 -/
 
 namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics
 
-/-! ## Fitting a read to its length -/
+/-! ## A round of a transcript -/
 
 /-- A round past the end of a transcript. -/
 def noRound : UMsg × List E := ((none, []), [])

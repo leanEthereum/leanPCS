@@ -8,20 +8,20 @@ public import Membership.F0.Kc3.Order
 /-!
 # v5c's padding rows and wiring (`half::padded_sigma`)
 
-v5z/v5c (`docs/membership.md` §2, §3) keep today's circuit `membershipT 22` and
+v5z/v5c (`docs/membership.md` §2, §3) take the circuit `membershipT 22` and
 make every row from its `usedRows` on (the idle rows and the `16` random rows' places) a **padding row**: its four
 cells are fixed points of the wiring, the other cells keep their cyclic order
 (`crates/membership/quotient/src/half.rs`, `padded_sigma`).
 
-**v5c's anchors** read `(zero, zero, s_k)` for every public word and constant (today's anchors `9` and `10`, the
-constants one and three, also read them as `Y`): `pRow r` below `11` is `⟨zero, zero, (closedRow r).c⟩`. So the
-only cells whose slot differs from today's circuit's are the `Y` cells `37` and `41` of anchors `9` and `10`
-(today's slots `1` and `2`, now slot `0`).
+**v5c's anchors** read `(zero, zero, s_k)` for every public word and constant (`membershipT`'s anchors `9` and `10`,
+the constants one and three, also read them as `Y`): `pRow r` below `11` is `⟨zero, zero, (closedRow r).c⟩`. So the
+only cells whose slot differs from `membershipT`'s are the `Y` cells `37` and `41` of anchors `9` and `10`
+(slots `1` and `2` in `membershipT`, slot `0` here).
 
 Here the padded wiring is **the Statement's `wiring` of the padded rows** (`PR`): a free cell joins no slot (a fixed
 point), a padding row's `V` cell is alone in its slot (no used row reads a padding row), and each other slot keeps
-its used cells in cell order, its output cell first: the Rust's splice of the padding cells out of today's cycles.
-`kc5-dump-circuit` checks the two equal on `membership()`.
+its used cells in cell order, its output cell first: the Rust's splice of the padding cells out of `membershipT`'s
+cycles. `SigmaEq.lean` proves the two equal (`paddedSigma_eq`; on the deployed circuit, `paddedSigma_agree`).
 
 For the deployed circuit (`usedR = S + 504` rows used, `S` the builder's rows):
 
@@ -30,7 +30,7 @@ For the deployed circuit (`usedR = S + 504` rows used, `S` the builder's rows):
   (`sigP_fixed`), keeps a used cell used and in its padded slot (`sigP_used`), and fixes an anchor's `V` cell
   (`sigP_anchor_out`: nothing reads an anchor);
 * values `σ` keeps (`CopiesP`) are constant on the used cells of each padded slot (`copiesP_slot`), and on those of
-  today's slots but for the cells `37`, `41` (`copiesP_used`).
+  `membershipT`'s slots but for the cells `37`, `41` (`copiesP_used`).
 -/
 
 namespace Membership.F0.Kc5Circuit
@@ -69,7 +69,7 @@ theorem usedRows_eq : (membershipT 22).usedRows = usedR := by
   rw [membership_eq, finish_usedRows, run_pw, usedR_eq]
   simp only [Array.size_append, List.size_toArray, length_packAll_pw]
 
-/-- **v5c's anchors**: `(zero, zero, s_k)` (today's `C` source kept), every other used row today's. -/
+/-- **v5c's anchors**: `(zero, zero, s_k)` (`membershipT`'s `C` source kept), every other used row `membershipT`'s. -/
 def v5cRow (r : ℕ) : Row := if r < 11 then ⟨.zero, .zero, (closedRow r).c⟩ else closedRow r
 
 /-- Row `r` of the padded rows: v5c's below `usedR`, free above. -/
@@ -89,7 +89,7 @@ theorem prows_getD (r : ℕ) (hr : r < 2 ^ 22) : PR.getD r idle = pRow r := by
   unfold PR
   simp only [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left hr, Option.getD_some]
 
-/-- A padding row of today's circuit is idle or a random row. -/
+/-- A padding row of `membershipT` is idle or a random row. -/
 theorem closedRow_pad {r : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) :
     closedRow r = idle ∨ ∃ k, closedRow r = (RandomShape.of k).row := by
   have hu := usedR_ge
@@ -120,7 +120,7 @@ theorem sources_ge {k : ℕ} (h8 : 8 ≤ k) :
   rw [List.getD_append_right _ _ _ _ (by simp; omega)]
   simp
 
-/-- Anchors `0 … 8` read zero as `Y` in today's circuit too (the constants one and three, anchors `9`, `10`, read
+/-- Anchors `0 … 8` read zero as `Y` in `membershipT` too (the constants one and three, anchors `9`, `10`, read
 themselves). -/
 theorem closedRow_anchor_y {k : ℕ} (hk : k < 9) : (closedRow k).y = .zero := by
   rw [closedRow_anchor (by omega)]
@@ -146,7 +146,7 @@ theorem pRow_ge {r : ℕ} (h1 : 11 ≤ r) (h2 : r < usedR) : pRow r = closedRow 
   unfold pRow v5cRow
   rw [ite_eq_left h2, ite_eq_right (by omega)]
 
-/-- v5c's row equals today's but at anchors `9`, `10`'s `Y` source. -/
+/-- v5c's row equals `membershipT`'s but at anchors `9`, `10`'s `Y` source. -/
 theorem pRow_eq {r : ℕ} (hr : r < usedR) (h9 : r ≠ 9) (h10 : r ≠ 10) : pRow r = closedRow r := by
   by_cases h : r < 11
   · rw [pRow_anchor h]
@@ -214,7 +214,7 @@ theorem pslot_out (r : ℕ) : slotOfCell PR (4 * r + 3) = some (3 + r) := by
   unfold slotOfCell
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
 
-/-- **A used cell's slot is today's**, but for the `Y` cells `37`, `41` of anchors `9`, `10`. -/
+/-- **A used cell's slot is `membershipT`'s**, but for the `Y` cells `37`, `41` of anchors `9`, `10`. -/
 theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) (h37 : c ≠ 37) (h41 : c ≠ 41) :
     slotOfCell PR c = slotOfCell (membershipT 22).rows c := by
   have hu := usedR_le
@@ -401,7 +401,7 @@ theorem copiesP_slot {w : ℕ → E} (hc : CopiesP w) {c d a : ℕ} (hcl : c < 4
   rw [← sigP_eq] at hk
   rw [← hk, copiesP_iter hc c hcl k]
 
-/-- **Two used cells of one of today's slots hold one value**, but for the `Y` cells `37`, `41`. -/
+/-- **Two used cells of one of `membershipT`'s slots hold one value**, but for the `Y` cells `37`, `41`. -/
 theorem copiesP_used {w : ℕ → E} (hc : CopiesP w) {c d a : ℕ} (hcl : c < 4 * usedR) (hdl : d < 4 * usedR)
     (hc37 : c ≠ 37) (hc41 : c ≠ 41) (hd37 : d ≠ 37) (hd41 : d ≠ 41)
     (h1 : slotOfCell (membershipT 22).rows c = some a) (h2 : slotOfCell (membershipT 22).rows d = some a) :

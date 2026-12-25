@@ -21,7 +21,7 @@ namespace Membership.F1
 variable {E : Type*} [Field E] [CharP E 2]
 
 omit [CharP E 2] in
-/-- `wRead` expanded (as `Kc5.wRead_eq` of `Rounds`, which this file does not import). -/
+/-- `wRead` expanded. -/
 private theorem wRead_eq' (c0 c23 s : E) (x : Fin 4 → E) :
     wRead c0 c23 s x =
       ((x 0 + s * (x 0 + x 1)) + c0 * ((x 0 + s * (x 0 + x 1)) + (x 0 + x 1))) +

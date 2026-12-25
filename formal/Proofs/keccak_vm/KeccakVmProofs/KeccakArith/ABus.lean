@@ -1,5 +1,5 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa/Bus.lean`
--- (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble and instance.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's `lean_vm/LeanVM/Protocol/LeanIsa/Bus.lean`
+-- (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM's ensemble and instance.
 module
 
 public import KeccakVmProofs.KeccakArith.WitnessOf
@@ -7,10 +7,10 @@ public import KeccakVmProofs.KeccakArith.WitnessOf
 /-!
 # The Keccak VM bus as one bus
 
-Lv42's `Protocol/LeanIsa/Bus.lean` at `kEnsemble` and `keccakIsaInstance`: every interaction of a witness is on one of
-the six channels (`interaction_channel`); the two sides of the M3 bus are one multiset exactly when the three channel
-pairs balance (`balanced_iff`); and on a stack and a witness that agree (`Agrees`), the instance's tuples are a
-permutation of the tuples the witness flushes (`tuples_perm`).
+The M3 bus at `kEnsemble` and `keccakIsaInstance`: every interaction of a witness is on one of the six channels
+(`interaction_channel`); the two sides of the M3 bus are one multiset exactly when the three channel pairs balance
+(`balanced_iff`); and on a stack and a witness that agree (`Agrees`), the instance's tuples are a permutation of the
+tuples the witness flushes (`tuples_perm`).
 -/
 
 @[expose] public section

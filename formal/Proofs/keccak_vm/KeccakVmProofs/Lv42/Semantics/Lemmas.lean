@@ -5,8 +5,7 @@
   f0393df4, file lean_vm/LeanVM/Semantics/Lemmas.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM`
   renamed `Lv42`.
 
-  The lemmas about the definitions of `Lv42.Spec.Isa`: addressing, fetching, the step, and the
-  execution loop.
+  The lemmas about the addressing of `Lv42.Spec.Isa`.
 -/
 
 module
@@ -17,9 +16,9 @@ public import KeccakVmProofs.Lv42.Parameters.Isa
 /-!
 # Lemmas about leanISA
 
-The load-bearing lemmas of `Lv42.Semantics`, by section: the memory reader, the program's
-fetch, the step, and the execution loop (`run`), with the register
-sequence of a trace (`Trace.regs`).
+The load-bearing lemmas of `Lv42.Semantics` on the memory reader: `gLog?` finds the index of an
+address (`gLog?_spec`, `gLog?_eq_none_iff`), and reading at the address of index `i` gives word
+`i` (`MemImage.read_gpow`).
 -/
 
 namespace Lv42.Semantics
@@ -59,11 +58,7 @@ theorem gLog?_eq_none_iff {κ : ℕ} {a : K} :
   · exact ⟨fun hn ↦ (nomatch hn), fun hn ↦ absurd h (not_exists.mpr hn)⟩
   · exact ⟨fun _ ↦ not_exists.mp h, fun _ ↦ rfl⟩
 
-/-! ## Readers and decision procedures -/
-
 /-! ## Memory -/
-
-/-! ### Load-bearing lemmas -/
 
 /-- Reading at the address of index `i` gives word `i`. -/
 theorem MemImage.read_gpow {κ : ℕ} (hκ : κ < 64) (L : MemImage κ) (i : Fin (2 ^ κ)) :

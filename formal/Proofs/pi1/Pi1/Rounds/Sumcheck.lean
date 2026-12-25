@@ -8,13 +8,11 @@ public import Pi1.Rounds.Prob
 /-!
 # The batching sumcheck, generic in its weights
 
-`batch` (SPEC.md §8) proves `Σ_{u ∈ {0,1}^V} g(u) = target` for
+`batch` (`docs/pi1.md` §7) proves `Σ_{u ∈ {0,1}^V} g(u) = target` for
 `g = Σ_k λ^k W_k · C_k`, each `W_k` (the weight of commitment `k`'s combined claim, which the
 verifier computes, `weightAt`) and `C_k` (the stack, zero-extended to `V` variables) a table of
 `2^V` values read multilinearly. Here it is **generic in the weights**: any list of products of two
-tables (`ProdSum`), so the gas iteration's changes to the weights (levers 1b, 1c) and the
-matrices' reduction joining the batch as a `λ³` term (lever 4a: one more product, its tables
-zero-extended) change only the instance.
+tables (`ProdSum`), so a change of the weights changes only the instance.
 
 * **A round** (`roundCoeffs`): the stream holds `c0, c2`; the round polynomial is
   `q = c0 + (claim + c2) X + c2 X²` (`roundPoly 3 claim none`), so `q(0) + q(1) = claim` by
@@ -22,8 +20,6 @@ zero-extended) change only the instance.
 * **The state** before a round, after the prefix `r` of challenges: the claim is the true partial
   sum `T(r) = Σ_x g(r, x)` (`SumOracle`: the partial sums `T` and the honest round polynomials
   `H r`, of degree at most `2`, with `H r (x) = T(r ++ [x])` and `T r = H r (0) + H r (1)`).
-* **`SumOracle.round_sound`**: a round turns a false claim into a true one with probability at most
-  `2 / |E|` (Schwartz–Zippel on `q − H r ≠ 0`, of degree at most `2`).
 * **`ProdSum.oracle`**: the sum oracle of `Σ_k c_k A_k B_k` for tables `A_k`, `B_k` folded low
   coordinate first (`foldT`, the multilinear extension's partial evaluation, as `multilinear_eval`
   and the stacks' points read their coordinates); at a full point `T r = Σ_k c_k Â_k(r) B̂_k(r)`

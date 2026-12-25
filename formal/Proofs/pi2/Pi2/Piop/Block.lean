@@ -674,8 +674,6 @@ theorem block_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head
   rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
   exact hclaim
 
-/-! ## `W`'s claim -/
-
 /-- info: 'Pi2.Piop.blockCells_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pi2.Piop.blockCells_spec

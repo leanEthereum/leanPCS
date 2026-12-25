@@ -10,7 +10,7 @@ public import Pi1.Rounds.Mle
 # The batch's weights are multilinear
 
 **`Mle V F`**: the fold of `F`'s values on the cube at a point of `V` coordinates is `F` there. A product of affine
-factors, one a coordinate, is multilinear (`mle_lin`); so is each term's contribution to `weightAtE`
+factors, one a coordinate, is multilinear (`mle_prod`); so is each term's contribution to `weightAtE`
 (`Pi1.Ids.contrib`): a row's eq product (or the ring's weight, a combination of twisted products) on the coordinates
 below the column's variables times the column's selectors above them (`mle_row`, `mle_ring`); a `q_flock` slot's
 bits, its point's product and `q_flock`'s selectors where its point has at most `q_flock`'s variables

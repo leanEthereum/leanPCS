@@ -1,4 +1,4 @@
--- New here: the count of the pulled tuples, and of the degenerate `t`, at the deployed shapes.
+-- New here: the count of the pulled tuples, and the bound of `tDigits`, at the deployed shapes.
 module
 
 public import Pi1.Complete.Bad.Hits.Reduce
@@ -12,7 +12,7 @@ public import Pi1.Sound.Link.Shapes
 At the deployed shapes the bus pulls fewer than `2^30` tuples (`pulled_length_le_of_shape`): the tables' pull
 tuples on their active rows (at most `2^16` rows of at most `28` pulls each, six tables), the memory's `2^20` cells
 at most, the bytecode's `2^18` instructions, the final state; so `β` is degenerate for at most `2^30` values
-(`Core.badBeta_card`). The degenerate `t` are the points of `V_R`, `R = tDigits` at most `26` there (`tDigits_le`).
+(`Core.badBeta_card`). The count of `t`'s digits, `tDigits`, is at most `26` there (`tDigits_le`).
 Together: `PulledSmall` (`pulledSmall`).
 -/
 

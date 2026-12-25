@@ -6,7 +6,7 @@ public import Pi1.Complete.Core.Rel.Assemble.Used.Leaf
 /-!
 # A used block's leaf quotient, exact on its own coefficients
 
-R5's `leafQuotOf_honest` gives `leafNumOf = nov q · w_r` for some `q` zero from the count on; its pieces say more: the
+`leafQuotOf_honest` gives `leafNumOf = nov q · w_r` for some `q` zero from the count on; its pieces say more: the
 quotient's coefficients are `q`'s, on `T = Σ 2^e ≥ count` of them (`getD_ofFn_prefix`). **`leafNum_exact`**:
 `leafNumOf = nov (Q_b's coefficients) · w_r`, with `Q_b` holding and fitting.
 -/

@@ -9,7 +9,7 @@ public import Pi1.Complete.Core.Rel.Assemble.Read
 `Spec.Pi1.Prover.c2Of` computes, from the heap, the tree quotient (`c2Tree`), each used block's leaf quotient
 (`c2Leaves`), the constraint quotient (`c2Constraint`), and places their chunks and the heap's limbs in `C2`'s stack
 (`c2Placements`). **`c2Of_eq`**: given the heap, its root checked and every quotient fitting (`c2Fits`), `c2Of` is
-`c2Data`, whose words are the placements (**`c2Data_words`**).
+`c2Data`, whose words are the placements (`Reads.lean`'s `c2Data_words`).
 -/
 
 @[expose] public section

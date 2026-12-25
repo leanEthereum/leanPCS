@@ -9,17 +9,17 @@ public import Membership.F0.Kc5.Padded
 # v5c's cells satisfying the circuit spell a secret (`relation_of_sat5`)
 
 For values `w` of the cells whose gates hold on the used rows, which the **padded** wiring keeps (`CopiesP`) and which
-hold the pins (`PinsV`: the anchors' `V` cells, v5c), today's `Kc3Closed.relation_of_sat` applies to `wT w`:
+hold the pins (`PinsV`: the anchors' `V` cells, v5c), `membershipT`'s `Kc3Closed.relation_of_sat` applies to `wT w`:
 
-* the used cells kept but for the cells of anchors `9`, `10` that differ (v5c's `Y` cells read zero, today's read the
-  constants one and three: `wT` puts `1`, `3` at them, and `0` at the `V` cells, `V = Y + C + X C = 0` on
+* the used cells kept but for the cells of anchors `9`, `10` that differ (v5c's `Y` cells read zero, `membershipT`'s
+  read the constants one and three: `wT` puts `1`, `3` at them, and `0` at the `V` cells, `V = Y + C + X C = 0` on
   `X = 0`, `Y = C = 1` (`3`));
-* every padding cell given the constant today's circuit reads there (`1` at a random row's `X` cell reading one, `0`
+* every padding cell given the constant `membershipT` reads there (`1` at a random row's `X` cell reading one, `0`
   elsewhere).
 
-`wT w` holds today's gates (a padding row of today's circuit, idle or random, holds its gate at those constants),
-today's copies (each of today's slots holds one value: its used cells by `copiesP_used`, its padding cells the slot's
-constant; a padding row's output cell is alone in its slot) and today's pins on the `C` cells: by the anchors' gates
+`wT w` holds `membershipT`'s gates (a padding row of `membershipT`, idle or random, holds its gate at those
+constants), its copies (each of its slots holds one value: its used cells by `copiesP_used`, its padding cells the
+slot's constant; a padding row's output cell is alone in its slot) and its pins on the `C` cells: by the anchors' gates
 (`anchor_facts`: all of an anchor's `X`, `Y` cells hold the pinned zero, so its gate carries the pin from `V` to
 `C`; the zero cycle: `V = z²` on anchor `8`). The secret is the one the input rows' `V` cells spell, and those cells are
 used (rows from `11` on), so it is read off `w` itself.
@@ -34,20 +34,20 @@ attribute [local irreducible] Spec.Membership.membershipBuilder Kc3Circuit.membe
 /-- v5c's pins: the anchors' `V` cells hold the statement's words and the constants. -/
 def PinsV (s : Statement) (w : ℕ → E) : Prop := ∀ k < 11, w (4 * k + 3) = ofK (anchorValues s.words k)
 
-/-- A padding cell's value in the transfer: `1` where today's circuit reads one, `0` elsewhere. -/
+/-- A padding cell's value in the transfer: `1` where `membershipT` reads one, `0` elsewhere. -/
 noncomputable def padVal (c : ℕ) : E := if slotOfCell (membershipT 22).rows c = some 1 then 1 else 0
 
-/-- **v5c's cells moved to today's circuit**: the used cells kept but for anchors `9`, `10`'s `Y` and `V` cells
-(`1`, `0` and `3`, `0`), the padding cells today's constants. -/
+/-- **v5c's cells moved to `membershipT`**: the used cells kept but for anchors `9`, `10`'s `Y` and `V` cells
+(`1`, `0` and `3`, `0`), the padding cells `membershipT`'s constants. -/
 noncomputable def wT (w : ℕ → E) (c : ℕ) : E :=
   if c = 37 then 1 else if c = 41 then ofK three else if c = 39 ∨ c = 43 then 0
   else if c < 4 * usedR then w c else padVal c
 
-/-- The value a slot of today's circuit holds under `wT w`: `0`, `1`, `3`, or row `r`'s `V` cell. -/
+/-- The value a slot of `membershipT` holds under `wT w`: `0`, `1`, `3`, or row `r`'s `V` cell. -/
 noncomputable def slotVal (w : ℕ → E) (a : ℕ) : E :=
   if a = 0 then 0 else if a = 1 then 1 else if a = 2 then ofK three else wT w (4 * (a - 3) + 3)
 
-/-- The slot of cell `4 * r + j` (`j < 3`) of today's circuit is row `r`'s `X`, `Y` or `C` source (`closedRow`). -/
+/-- The slot of cell `4 * r + j` (`j < 3`) of `membershipT` is row `r`'s `X`, `Y` or `C` source (`closedRow`). -/
 theorem slot_src (r j : ℕ) (hr : r < 2 ^ 22) (hj : j < 3) :
     slotOfCell (membershipT 22).rows (4 * r + j) =
       kSlot (if j = 0 then (closedRow r).x else if j = 1 then (closedRow r).y else (closedRow r).c) := by
@@ -56,7 +56,7 @@ theorem slot_src (r j : ℕ) (hr : r < 2 ^ 22) (hj : j < 3) :
   · exact slot_y r hr
   · exact slot_c r hr
 
-/-- **A padding row's `X`, `Y`, `C` cells read zero, one or nothing** in today's circuit. -/
+/-- **A padding row's `X`, `Y`, `C` cells read zero, one or nothing** in `membershipT`. -/
 theorem pad_slot {r j : ℕ} (h1 : usedR ≤ r) (h2 : r < 2 ^ 22) (hj : j < 3) :
     slotOfCell (membershipT 22).rows (4 * r + j) = none ∨ slotOfCell (membershipT 22).rows (4 * r + j) = some 0 ∨
       slotOfCell (membershipT 22).rows (4 * r + j) = some 1 := by
@@ -132,7 +132,7 @@ theorem pinsC_of_v5 {s : Statement} {w : ℕ → E}
   · rw [(anchor_facts hg hc hp 9 (by norm_num)).2.2, hv.2.1]; exact ofK_one
   · rw [(anchor_facts hg hc hp 10 (by norm_num)).2.2, hv.2.2]
 
-/-- **Under `wT w`, every cell of a slot of today's circuit holds the slot's value.** -/
+/-- **Under `wT w`, every cell of a slot of `membershipT` holds the slot's value.** -/
 theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd : d < 4 * 2 ^ 22)
     (h : slotOfCell (membershipT 22).rows d = some a) : wT w d = slotVal w a := by
   have hu := usedR_ge
@@ -185,7 +185,7 @@ theorem wT_slot {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) {d a : ℕ} (hd 
     · rw [h'] at h; obtain rfl := Option.some.inj h
       rw [h', ite_eq_left rfl]; unfold slotVal; rw [ite_eq_right (by norm_num), ite_eq_left rfl]
 
-/-- **`wT w` holds today's copies.** -/
+/-- **`wT w` holds `membershipT`'s copies.** -/
 theorem copiesIdx_wT {w : ℕ → E} (hc : CopiesP w) (hp : PinsC w) : CopiesIdx (wT w) := by
   intro c hcl
   have hsz := rows_size
@@ -204,7 +204,7 @@ theorem padVal_cell {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 3) :
 theorem padVal_out (r : ℕ) : padVal (4 * r + 3) = 0 := by
   unfold padVal; rw [slotOfCell_out, ite_eq_right (fun h => by injection h with h; omega)]
 
-/-- **`wT w` holds today's gates**, given `w`'s on the used rows and the anchors' facts. -/
+/-- **`wT w` holds `membershipT`'s gates**, given `w`'s on the used rows and the anchors' facts. -/
 theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
     (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) :
@@ -245,7 +245,7 @@ theorem gatesIdx_wT {s : Statement} {w : ℕ → E}
       generalize RandomShape.of k = sh
       cases sh <;> simp [RandomShape.row, kSlot, Kc3.gate]
 
-/-- **`wT w` holds the pins** (today's, on the `C` cells), by the anchors' gates. -/
+/-- **`wT w` holds the pins** (`membershipT`'s, on the `C` cells), by the anchors' gates. -/
 theorem pinsIdx_wT {s : Statement} {w : ℕ → E}
     (hg : ∀ r < usedR, Kc3.gate (w (4 * r)) (w (4 * r + 1)) (w (4 * r + 2)) (w (4 * r + 3)) = 0)
     (hc : CopiesP w) (hp : PinsV s w) : PinsIdx s (wT w) := by

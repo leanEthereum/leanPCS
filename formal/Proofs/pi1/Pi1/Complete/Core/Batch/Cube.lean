@@ -7,9 +7,8 @@ public import Pi1.Ids.RingIn
 /-!
 # Eq tables on the cube
 
-* **`eqTable_getD`**: entry `i` of `Spec.Pi1.Prover.eqTable p` is `Π_k (bit k of i ? p_k : 1 + p_k)`, coordinate `0`
-  the low bit;
-* **`rowProd_bits`**: a row's eq product at a cube point is the same product of its bits;
+* **`eqTable_getD`**: entry `i` of `Spec.Pi1.Prover.eqTable p` (of size `2^|p|`, `size_eqTable`) is
+  `eqProd p i = Π_k (bit k of i ? p_k : 1 + p_k)`, coordinate `0` the low bit;
 * **`addScaledAt_getD`**: `addScaledAt t off s v` adds `s · v[i]` at `off + i`.
 -/
 

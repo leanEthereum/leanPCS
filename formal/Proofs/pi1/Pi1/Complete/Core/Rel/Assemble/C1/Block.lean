@@ -15,7 +15,7 @@ as they are).
 * **`kLimb`**: a `K` column listed once has its one block, limb `0`, of the column's variables.
 * **`stackK_c1`**: a `K` column's block of the honest `C1` is the column's words.
 * **`c1_read`**: a `K` column whose words are the basis-`B` coefficients of `2^v` values reads, at the first `v` digits
-  of `t`, as the polynomial of its values' novel coefficients at `t` (R2's bridge `Values.mleB_subsetSums`).
+  of `t`, as the polynomial of its values' novel coefficients at `t` (the bridge `Values.mleB_subsetSums`).
 -/
 
 @[expose] public section

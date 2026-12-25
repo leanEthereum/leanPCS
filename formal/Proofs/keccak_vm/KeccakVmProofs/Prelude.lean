@@ -16,6 +16,5 @@ public import Mathlib.Data.Fintype.BigOperators
 /-!
 # The Mathlib the Keccak VM's proofs use
 
-The tactics and big-operator lemmas the ported proofs use (leanerVM `mumbai`'s fields brought them in through
-CompPoly; `Spec.Field`'s do not).
+The tactics and big-operator lemmas the Keccak VM's proofs use, which `Spec.Field` does not import.
 -/

@@ -46,7 +46,7 @@ explicitly. π1's term is bounded, with the random permutation as π1's Fiat–S
 for π1-rec4 on its own.
 
 **leanPCS** (vendored from leanVM `3f48028f`): `LeanPcs.theorems_hold : Security.LeanPcsTheorems` (extraction,
-completeness, zero knowledge in its own masked layout), with no hypothesis.
+completeness, and completeness and zero knowledge in its own masked layout), with no hypothesis.
 
 ## Hypotheses
 
@@ -87,7 +87,7 @@ statements and proofs are vendored from leanVM `3f48028f` ([`VENDORED.md`](VENDO
 | `Spec/` | `spec` | `Spec` | computable definitions, Lean core and `Std` only: leanVM's (vendored: fields, Keccak, leanPCS's verifier and prover) and this repository's: `Spec.Bytes`, `Spec.Frame.*` (`h40`, `pcsStatement`, the proof frame), `Spec.Chacha`, `Spec.Evm.*` (recorded graphs, `run`), `Spec.Membership.*`, `Spec.KeccakVm.*`, `Spec.Pi1.*`, `Spec.Pi2.*`, `Spec.Recursion` |
 | `Security/` | `security` | `Security` | the random-permutation model and leanPCS's statements (vendored), and `Security.{Frame,Membership,Pi1,Recursion,Contracts,EipTheorems}` |
 | `Proofs/common`, `fast`, `lean_vm` | `common`, `fast`, `lean-vm` | `Common`, `Fast`, `LeanVM` | vendored: leanPCS's proofs, `LeanPcs.theorems_hold` |
-| `Proofs/base` | `eip-base` | `Base` | generic lemmas: fields, the Cantor and novel bases and the additive transform (`Base.Ntt`), tables, the heap's tree |
+| `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the fields (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
 | `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), zero knowledge on masked layouts |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5d |
@@ -113,12 +113,13 @@ On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most abo
 cd formal/Proofs/all
 lake update && lake exe cache get          # once: clones every dependency into formal/.packages, Mathlib's cache
 export LEAN_NUM_THREADS=32
-systemd-run --scope -p MemoryMax=160G lake build \
-  Spec Security Fast Common LeanVM Base PcsUse KeccakVmProofs Membership Pi1 Pi2 Recursion EipFormal Test
+systemd-run --scope -p MemoryMax=56G lake build \
+  Spec Security Fast Common LeanVM Base PcsUse KeccakVmProofs KeccakVmProofsTest Membership Pi1 Pi2 Recursion \
+  EipFormal Test
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,303 jobs, about 3 min on 32 threads of an AMD EPYC 9355P (its critical path, through
+executable of `Test/` is 12,304 jobs, about 3 min on 32 threads of an AMD EPYC 9355P (its critical path, through
 `Pi1.Ids` and `Pi1.Complete`, about 160 s). Build from `Proofs/all` only:
 Lake reads `packagesDir` of the root package alone.
 
@@ -131,12 +132,12 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 ## Maintaining the proofs
 
 **One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
-imports (`Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
+imports (any of `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
 Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one file
 against its built imports, and takes options (`-DwarningAsError=false`).
 
 **After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions are
-leanVM's. Build package by package in dependency order (`Spec`, `Security`, `Common`, `Fast`, `LeanVM`, then `Base`,
+leanVM's. Build package by package in dependency order (`Spec`, `Security`, `Fast`, `Common`, `LeanVM`, then `Base`,
 `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`, `Test`) and repair the first failing
 package before the next: a failure downstream of a broken module says nothing. Within a package repair first the
 failing modules none of whose imports fail. The common breakages are local by construction:
@@ -148,7 +149,8 @@ failing modules none of whose imports fail. The common breakages are local by co
 
 **Conventions**, so that a change breaks one place, visibly:
 - `simp` without `only` only where it closes the goal; elsewhere `simp only [...]` (`simp?` gives the list) or
-  `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package, rejects the others.
+  `suffices` with the simplified goal: Mathlib's flexible linter, on in every proof package of this repository, rejects
+  the others.
 - No `maxHeartbeats` override. A slow proof is split into lemmas, or a large definition is kept from unfolding
   (`attribute [local irreducible]`, an equation lemma), so that elaboration never unfolds it; `set_option
   diagnostics true` names what it unfolds. An override would have to be listed, with why, in `tools/lint-allow.txt`
@@ -160,19 +162,20 @@ failing modules none of whose imports fail. The common breakages are local by co
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
   `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
   restated), not copied.
-- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (the computation written over a
-  product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`); the rewriting of deployed
-  data before `decide +kernel` goes through a lemma stated for any argument (`Pi1.Ids.degTotal_le_of`), since the kernel
-  re-evaluates closed terms it compares; a list read many times is read through a tree (`Base.Evm.checkNodesAt`).
+- Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (`Base.Field.KernelMul`: the
+  computation written over a product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`);
+  the rewriting of deployed data before `decide +kernel` goes through a lemma stated for any argument
+  (`Pi1.Ids.degTotal_le_of`), since the kernel re-evaluates closed terms it compares; a list read many times is read
+  through a tree (`Base.Evm.checkNodesAt`).
 - The linters stay on: `linter.unusedSimpArgs` everywhere; `linter.unusedSectionVars` off only in the files where
   `omit … in` would be needed more than three times (`set_option` at the top of the file); `linter.concreteInstances`
   off only in the files it flags.
 - No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
   imports, not 2 s and 4.2 GB.
 - A module imports the modules it reads, not a package's root (`Base`, `PcsUse`, `KeccakVmProofs`, `Pi1`, `Pi2`: only
-  `EipFormal` and the other roots import them) nor, on the long paths, a directory's (`Pi2.Sound`,
-  `Pi1.Complete.Core`, …): a root waits for all it gathers, and the build's critical path with it. `lake shake
-  --explain MODULE` (from `Proofs/all`) lists what each module of MODULE's package reads.
+  `EipFormal` and the other roots import them) nor, on the long paths, a directory's (`Pi2.Sound`, …): a root waits for
+  all it gathers, and the build's critical path with it. `lake shake --explain MODULE` (from `Proofs/all`) lists what
+  each module of MODULE's package reads.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
   leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
 
@@ -199,20 +202,20 @@ result is below the table.
 loops, the prover's maps one entry at a time. Every runner imports a module of `Test/Fast/` that compiles the
 statement's definitions again (`fast_copy_modules`, `Proofs/fast/Fast/Copy.lean`): each copy has the definition's value,
 the kernel checks the equation, and a `@[csimp]` lemma compiles the definition as the copy. Under them, proved forms:
-`K`'s product by integer products of words with holes, three by Karatsuba on halves (`Fast/KMul.lean`, against the
+`K`'s product by integer products of words with holes, three by Karatsuba on halves (`Test/Fast/KMul.lean`, against the
 statement's loop on naturals with `xor` for the sum: a product of words with holes holds, at its class's bits, the
-parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three (`Fast/Field.lean`,
-from `K`'s product distributing over `xor` and commuting), Keccak's (`Proofs/fast/Fast/Keccak.lean`), and the prover's
-long loops by tasks, each proved equal to its loop (`Fast/Par.lean`, `Fast/Sum.lean`, `Fast/Mle.lean`; the copies by
-hand in `Fast/Base.lean` and `Fast/Pi2.lean`: the transforms' layers, the codewords' lanes, the Merkle trees, the
-sumchecks' rounds and folds, WHIR's tables, the multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the
-compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and checks that
-no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks `pi2-witness-check`
-evaluates are defined apart from their proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`
-and, for `pi2-witness-check`, `Pi2.Eval`: 42 to 135 modules, none of the proof libraries and no Mathlib. From built
-libraries and an empty Lake cache, the 13 executables compile 157 C files, about 20 s on 32 threads. The statement's
-own constants (the deployed index, the circuits' `σ`) are evaluated, by the statement's code, when a program that
-imports them starts.
+parities of nibble digits that never carry), `E`'s by Karatsuba and with a factor in `K` by three
+(`Test/Fast/Field.lean`, from `K`'s product distributing over `xor` and commuting), Keccak's
+(`Proofs/fast/Fast/Keccak.lean`), and the prover's long loops by tasks, each proved equal to its loop
+(`Test/Fast/Par.lean`, `Sum.lean`, `Mle.lean`; the copies by hand in `Test/Fast/Base.lean` and `Test/Fast/Pi2.lean`: the
+transforms' layers, the codewords' lanes, the Merkle trees, the sumchecks' rounds and folds, WHIR's tables, the
+multilinear extensions, π2's `h` and `q`). Nothing is trusted beyond the compiler; no `@[extern]`, `implemented_by` or
+`native_decide`. `tools/fast_check.py` reads the build's C and checks that no runner reaches the statement's slow
+definitions. These proofs use no Mathlib, and the checks `pi2-witness-check` evaluates are defined apart from their
+proofs (`Pi2.Eval`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/` and, for `pi2-witness-check`, `Pi2.Eval`:
+42 to 135 modules, none of the proof libraries and no Mathlib. From built libraries and an empty Lake cache, the 13
+executables compile 157 C files, about 20 s on 32 threads. The statement's own constants (the deployed index, the
+circuits' `σ`) are evaluated, by the statement's code, when a program that imports them starts.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; one runner at a time on an AMD EPYC
 9355P, 32 cores, shared with other builds; wall time and peak memory):
@@ -250,7 +253,7 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 
 | Module | What it proves |
 |---|---|
-| `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopyResidues`), the merge by `Y³ ∉ K` (`mergeY3`), the errors forced to zero by peeling under (P5z) (`errorsZero`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_state₂_le`, `card_state₄_le`, `card_state₆_le`: `E1`, `D2`, `2 \|E\|`), the half domain on a Cantor basis (`Params.ofCantor5`) |
+| `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopy_residues`), the merge by `Y³ ∉ K` (`merge_Y3`), the errors forced to zero by peeling under (P5z) (`errors_zero_of_peeled`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_round1_le5`, `card_round2_le5`, `card_conic_le`: `E1`, `D2`, `2 \|E\|`; the states, `card_state₂_le`, `card_state₄_le`), the half domain on a Cantor basis (`Params.ofCantor5`) |
 | `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`, Keccak-256 bit by bit) |
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
 | `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s three terms; off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
@@ -301,19 +304,19 @@ the whole bound (`zero`: a choice in scope rejected otherwise never happens); `n
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
 (`Security.Membership`, for well-formed statements, `WellFormed`: a 32-byte key with no `piop_key`, as the deployed
 contract requires; the one-proof first step is the pre-proof one with no call before the choice, `realClose_of_pre`):
-the simulator (`simulator`, `End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle random-oracle
-model and makes a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's simulator's tables,
-the revealed values of columns with no cell and fresh padding words, `blankColumns`, the openings at the verifier's
-points and values). The chain, its errors summing to at most `zkBound` (`zkPreBound`):
+the simulator (`simulator`, `Compose/End/Ideal.lean`) answers every call of `π`, `π⁻¹` in leanPCS's two-oracle
+random-oracle model and makes a proof from the statement alone (`fakeProof`: `W` and `T` Merkle-lazy on leanPCS's
+simulator's tables, the revealed values of columns with no cell and fresh padding words, `blankColumns`, the openings at
+the verifier's points and values). The chain, its errors summing to at most `zkBound` (`zkPreBound`):
 
 | Step | From | To | Status |
 |---|---|---|---|
 | `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
-| `boundary_eq_with` | `hybW2` | `hybT1` | proved (`End/Boundary.lean`) |
+| `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
 | `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `191,677` padding rows, `badX ≤ 2^-126`) |
-| `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`End/Cost.lean`) |
+| `envCost_holds` | | | proved: the environments make at most `2^84` calls besides the distinguisher's, for statements of at most `2^80` bytes (`Compose/End/Cost.lean`) |
 
 The well-formed statements in the relation have resolved claims of `98` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
@@ -376,7 +379,7 @@ stream names and decoded (`Pi1.Sound.decode`: the memory read off `C1`'s columns
 | `Pi1.Sound.{Game,Pcs,End}` | the experiment as a game with openings, its PCS layer (`knowledgeSoundness_of`) |
 | `Pi1.Stack`, `Pi1.Sound.Decode` | `C1`'s words read as the Keccak VM's stack and decoded; the arithmetization's soundness (`KeccakArith.kvSoundness`, `Proofs/keccak_vm`) gives `KvHolds` (`kvHolds_decode`) |
 | `Pi1.Sound.Code`, `Pi1.Sound.Link`, `Pi1.Sound.Chain` | the reduction as a chain program (`reduce_obsEq`), the Fiat–Shamir chain theorem over `n` rounds (`Pr_lostWon_le`) and π1's instance of it |
-| `Pi1.Piop`, `Pi1.Rounds`, `Pi1.Flock` | π1-rec4's round-by-round PIOP from its identity model: round `0`'s bus (`mainSoundSq`), Flock on the Keccak-f block, the identities at `t`, the ring switch, the batch; its errors (`piop_count`) and last link (`lostWon`) |
+| `Pi1.Piop.*`, `Pi1.Rounds`, `Pi1.Flock` | π1-rec4's round-by-round PIOP from its identity model: round `0`'s bus (`mainSoundSq`), Flock on the Keccak-f block, the identities at `t`, the ring switch, the batch; its errors (`piop_count`) and last link (`lostWon`) |
 | `Pi1.Ids.{HeapRead,Realize*,MainOk,Cvec,BusModel}` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
 | `Pi1.Ids.Eval*`, `Pi1.Ids.Slots` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
 | `Pi1.Ids.{FunctionalsData,Functionals,ZbNe}` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |

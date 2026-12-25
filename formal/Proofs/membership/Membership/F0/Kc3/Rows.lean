@@ -9,7 +9,8 @@ public import Membership.F0.Kc3.Closed
 # The closed circuit's rows
 
 `closedRow r`: row `r` of `membershipT 22`, an anchor, a random row, a built row or a packing row (or
-idle); the circuit's fields (`membership_fields`); the built rows and the wires, read back from `builder_facts`.
+idle; `rows_getD`); the circuit's fields (`membership_eq`, `sigma_eq`, `inputs_eq`); the built rows and the wires,
+read back from `builder_facts`.
 -/
 
 namespace Membership.F0.Kc3Closed

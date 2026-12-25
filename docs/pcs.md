@@ -77,8 +77,9 @@ proof must still be opened once, [`membership.md`](membership.md) §6.)
   ([`membership.md`](membership.md) §6); the recursion needs no zero knowledge.
 - `n ≥ 16`: the membership index needs `2^14` rows at least; the recursion's stacks are `2^23` words at least.
 - leanPCS's tables rest on [Jo26] and the sharp Johnson list. leanPCS's own theorems (extraction, completeness,
-  zero knowledge of its layout) are proved in `formal/LeanPcs`, vendored from leanVM
-  ([`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex)); the Lean in `formal/` is being ported to these protocols.
+  zero knowledge of its layout) are proved in `formal/Proofs/lean_vm` (`LeanPcs.theorems_hold`), vendored from leanVM
+  ([`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex), [`formal/VENDORED.md`](../formal/VENDORED.md)); `formal/`
+  proves this repository's protocols on them ([`formal/README.md`](../formal/README.md)).
 
 ## 5. Security split
 

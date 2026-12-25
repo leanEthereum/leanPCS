@@ -15,7 +15,8 @@ import Base.Ntt.Novel
 * `polyOf_coefficients_eval`, **`polyOf_eq_interpOn`**: the polynomial of a column's coefficients takes the column's
   value at each point of `T'`, so it is the column's interpolant on `T'` with the Lagrange basis `lagrangeW T'`, at
   every `z ∈ E`;
-* `distinct_padPoint`, **`colFun_columnsOf`**: the padding rows' cells `t_i = B(2 (usedRows + i))` and `t_i + 1` are
+* `distinct_padPoint`, **`colFun_columnsOf_fst`**, **`colFun_columnsOf_snd`**: the padding rows' cells
+  `t_i = B(2 (usedRows + i))` and `t_i + 1` are
   `2N` distinct points of `T'`, and on `T'` the columns are `fill`'s tables: the cells of the columns drawn with no
   padding, overwritten at the padding cells by `x_i`, `y_i + c_i + x_i c_i` (`ũ`) and `y_i`, `c_i` (`ṽ`), the padding
   words `3i`, `3i + 1`, `3i + 2` (`padWord`).

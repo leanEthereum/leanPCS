@@ -9,9 +9,9 @@ public import KeccakVmProofs.Tables
 
 Each table's push and pull tuples (`Spec.KeccakVm.tables`' flushes), padded to sixteen entries, are polynomials in the
 row's columns: `rawSide j push` writes them down in the bus's terms (`stS` the state, `btS` the instruction, `mtS` a
-memory word), and the kernel checks they are the forms' normal forms (`side_eq`, by `decide +kernel` on
-`KeccakVmProofs.Tables.specSide`). A row's padded tuples are then these polynomials' values on the row
-(`rowTuples_eq`).
+memory word), and the kernel checks they are the forms' normal forms (`side_eq_0` … `side_eq_5`, by
+`decide +kernel` on `KeccakVmProofs.Tables.specSide`). A row's padded tuples are then these polynomials' values on the
+row (`rowTuples_eq`).
 -/
 
 @[expose] public section

@@ -8,10 +8,11 @@ public import Pi1.Rounds.Prob
 @[expose] public section
 
 /-!
-# π1-rec3's rounds on the Keccak verifier are round-by-round sound
+# π1-rec3's Flock and batch rounds are round-by-round sound
 
-**`uniPiopK3 F3 I BR`**: `uniPreK3`, `uniPostK3`, `uniErrK3` form a `RbrPiop` on `rec3Rounds`; `pre_post` from
-`main_of_polys` and Flock's `finish` (its zeros and its ring claim). π1-rec4's PIOP uses its rounds' lemmas.
+On the states `uniPreK3`, `uniPostK3` (`uniPreK3_ne`: off the boundaries, the state `uniSK3`): Flock's rounds by
+Flock's `step` (`uniSoundK3_flock`), the batch's rounds by `PairBatch`'s `step`, a pair's `errPair`, the last plain
+round's `errLast` (`uniSoundK3_batch`). π1-rec4's PIOP (`uniPiopK4`) uses them.
 -/
 
 namespace Pi1.Piop

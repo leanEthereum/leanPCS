@@ -18,7 +18,7 @@ public import KeccakVmProofs.Lv42.Spec.Isa
 # Opcodes and instance caps
 
 The opcodes, their codes and the
-memory and bytecode caps are defined in `Lv42.Spec.Isa`; the two table-height caps are here.
+memory and bytecode caps are defined in `Lv42.Spec.Isa`; the table-height cap (`maxLogRows`) is here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`:
 

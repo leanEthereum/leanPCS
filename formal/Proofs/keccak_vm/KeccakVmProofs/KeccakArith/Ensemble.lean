@@ -1,6 +1,7 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s `Arithmetization/Statement.lean`
--- and the verifier and bytecode block of `Arithmetization/Boundary.lean` (leanerVM `mumbai` f0393df4, MIT OR
--- Apache-2.0), for the Keccak VM: the `SHA3` table at opcode `5`, the Keccak VM's programs.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Statement.lean` and the verifier and bytecode block of
+-- `Arithmetization/Boundary.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM: the `SHA3` table at opcode
+-- `5`, the Keccak VM's programs.
 module
 
 public import KeccakVmProofs.KeccakArith.Rows
@@ -10,13 +11,14 @@ public import Clean.Air.FlatEnsemble
 /-!
 # The Keccak VM's constraint statement
 
-Lv42's constraint statement (`Lv42.Arithmetization.SatisfiedBy`), for the Keccak VM. The ensemble `kEnsemble prog` has
-Lv42's five opcode tables, the `SHA3` table (`sha3Table`) at opcode `5`, Lv42's memory and bytecode blocks, the
-six channels, and the verifier `kVerifier prog` (Lv42's `leanIsaVerifier`, at the Keccak VM's `finalPc`). A witness
-`w : EnsembleWitness (kEnsemble prog)` satisfies `SatisfiedBy prog input w` when every conjunct of Lv42's holds, with
-`Sha3RowsValid w` (every `SHA3` row satisfies `Sha3Relation`, the table's `Assumptions`, which the Keccak-f region
-gives), and the bytecode block's rows the Keccak VM program's (`kBytecodeRowOf`).
-`AssignmentRepresents w t` is Lv42's, at the Keccak VM's traces.
+The constraint statement of the Keccak VM (`SatisfiedBy`). The ensemble `kEnsemble prog` has Lv42's five opcode
+tables, the `SHA3` table (`sha3Table`) at opcode `5`, Lv42's memory and bytecode blocks, the six channels, and the
+verifier `kVerifier prog` (at the Keccak VM's `finalPc`). A witness `w : EnsembleWitness (kEnsemble prog)` satisfies
+`SatisfiedBy prog input w` when its conjuncts hold: the constraints, the three channel pairs balanced, the counts
+nonzero, the caps, the index columns, the seed rows the image, the bytecode block's rows the Keccak VM program's
+(`kBytecodeRowOf`), the public input and its two words, and `Sha3RowsValid w` (every `SHA3` row satisfies
+`Sha3Relation`, the table's `Assumptions`, which the Keccak-f region gives). `AssignmentRepresents w t`: the witness
+represents the Keccak VM trace `t`.
 -/
 
 @[expose] public section
@@ -32,8 +34,7 @@ open Lv42.Flat (Ensemble EnsembleWitness component)
 
 /-! ## The verifier and the bytecode block's rows -/
 
-/-- The verifier's state boundary for the Keccak VM program `prog`: push `(1, 1)`, pull `(finalPc, 1)` (Lv42's
-`leanIsaVerifier`). -/
+/-- The verifier's state boundary for the Keccak VM program `prog`: push `(1, 1)`, pull `(finalPc, 1)`. -/
 def kVerifier (prog : KeccakVm.Program) : GeneralFormalCircuit K PublicIO unit where
   main _ := do
     StatePush.push ⟨1, 1⟩
@@ -48,8 +49,7 @@ def kVerifier (prog : KeccakVm.Program) : GeneralFormalCircuit K PublicIO unit w
   completeness := by
     circuit_proof_start [StatePull, StatePush]
 
-/-- The seed row of slot `i` of the Keccak VM program `prog`, with finalize count `cntFin` (Lv42's
-`bytecodeRowOf`). -/
+/-- The seed row of slot `i` of the Keccak VM program `prog`, with finalize count `cntFin`. -/
 def kBytecodeRowOf (prog : KeccakVm.Program) (i : Fin (2 ^ prog.logSize)) (cntFin : K) : BytecodeRow K :=
   let e := KeccakVm.entry (prog.code i)
   ⟨addressOfIndex i, cntFin, e[0], #v[e[1], e[2], e[3], e[4], e[5], e[6], e[7]]⟩
@@ -131,7 +131,7 @@ def BytecodeRowsAreTheProgram (prog : KeccakVm.Program) (w : EnsembleWitness (kE
 def Sha3RowsValid (w : EnsembleWitness (kEnsemble prog)) : Prop :=
   ∀ row ∈ sha3Rows w, Sha3Relation (sha3RowAt w row)
 
-/-- **The Keccak VM's constraint statement**: Lv42's conjuncts, with `Sha3RowsValid`. -/
+/-- **The Keccak VM's constraint statement**. -/
 structure SatisfiedBy (prog : KeccakVm.Program) (input : PublicInput) (w : EnsembleWitness (kEnsemble prog)) :
     Prop where
   public_input_eq : w.publicInput = PublicIO.ofInput input

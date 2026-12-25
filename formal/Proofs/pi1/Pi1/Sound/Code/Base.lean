@@ -15,9 +15,7 @@ errors before the checks, the channel. This file gives, for every lawful monad `
 * **observational equality** (`ObsEq`): from every permutation and channel, the same result and, on success, the same
   stream, cursor, bytes absorbed, state and verdict on the values required zero (`obsOf`: what the verdict and the
   transcript read of a run); a value required zero is moved past a read (`obsEq_requireZero_read`), since a read never
-  looks at the values required zero and a rejected run's channel is not observed;
-* **reads of fixed counts** (`nextScalars_add`, `nextScalars_fix`): a read of `a + b` scalars is a read of `a`, then
-  of `b`.
+  looks at the values required zero and a rejected run's channel is not observed.
 -/
 
 @[expose] public section

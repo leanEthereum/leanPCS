@@ -8,10 +8,10 @@ public import LeanVM.ToMathlib.List
 /-!
 # The honest constraint relation
 
-R8's `AtT.constraint_holds_reads` takes `C1`'s reads at `t` and the exact quotients. Here the reads are proved on the
+`AtT.constraint_holds_reads` takes `C1`'s reads at `t` and the exact quotients. Here the reads are proved on the
 honest `C1` (`Block.c1_read`): every table column (`hcol_honest`), every counters' inverse column (`hinv_honest`), the
 memory's limbs (`hmem_honest`), `q_flock`'s block (`hq_honest`), and the parts' sent values (`Sent.honest_sent`);
-the quotients' exactness at the deployed shapes is R3's `QuotHonest.constraint_exact_deployed`.
+the quotients' exactness at the deployed shapes is `QuotHonest.constraint_exact_deployed`.
 
 **`constraint_holds_honest`**: on a trace with its facts at a deployed shape (`DeployedSizes`), the honest constraint
 relation holds, given the value `C2`'s constraint chunks read: `Q_W(t)` (`qwAt`, `Q_W`'s coefficients the parts'

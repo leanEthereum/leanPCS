@@ -11,7 +11,8 @@ public import PcsUse.Sponge
 Keccak-256 runs of the transcript (`always_recorded_pcsStatementWith`: its result is `pcsStatementOf kec`
 of the claims, `kec` the runs' outputs, `KecRun`). Two statements computed in one game, of different
 claims, are equal only if the transcript has a capacity collision (`PcsUse.Sponge.CapBad`) or a
-Keccak-256 collision among its evaluations (`FreshBad keccakBad`) (`pcsStatementOf_inj`): with
+Keccak-256 collision among its evaluations (`FreshBad keccakBad`) (`collidingStatements_imp`, from
+`statementRun_inj`): with
 `capBad_le` and `keccakCollision_le`, probability at most
 `Q · 2Q / 2^512 + Q · Q · 2^64 / 2^320 + 2 Q² / 2^508` (`statementCollision_le`).
 -/

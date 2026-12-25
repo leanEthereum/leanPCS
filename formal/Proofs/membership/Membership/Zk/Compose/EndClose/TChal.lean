@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.EndClose.Label
 # A challenge of two blocks after a fresh state
 
 The verifier's `t` is Keccak-256 of the chain's state (the digest of `s`'s answer) and five scalars, `192` bytes: two
-calls of `π`. Its first input holds the state's 32 bytes (`firstInput_st`), which a uniform answer makes uniform
+calls of `π`. Its first input holds the state's 32 bytes (`firstInput_inj`), which a uniform answer makes uniform
 (`prEvent_stDigest_eq`, `2^-256`); when that input is new and `H` holds no answer at the two blocks' message, the
 second input is new but rarely (its capacity is the first answer's), and `t` is a uniform coordinate (`twoCalls_le`).
 -/

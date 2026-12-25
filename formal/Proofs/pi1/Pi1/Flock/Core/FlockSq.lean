@@ -10,15 +10,13 @@ public import Pi1.Flock.Core.Kronecker
 # Flock's front with the zerocheck's coordinates as squares (π1-rec3)
 
 π1-rec3 draws the zerocheck point's `ns` sampled coordinates as `c, c², c⁴, …` of **one** challenge `c`
-(`sqPt ns c`). Flock's front (`Flock.lean`'s `flock_front`) holds with the point's bad event replaced by the
-Kronecker one (`kronBad`, at most `2^ns − 1` values of `c`, `Kronecker.lean`):
+(`sqPt ns c`). The point's bad event is then the Kronecker one (`kronBad`, at most `2^ns − 1` values of `c`,
+`Kronecker.lean`):
 
-* `Front.BadSq C R Z c`: `c ∈ kronBad ns …` (the residual's sampled tables vanish at `sqPt ns c`), or one of
-  `Front.Bad`'s other events (the skip's `z`, a zerocheck round's, `α`, a lincheck round's, a ring stage's);
+* `Front.BadSq C R Z c`: `c ∈ kronBad ns …` (the residual's sampled tables vanish at `sqPt ns c`), or a bad
+  challenge of the skip's `z`, a zerocheck round's, `α`, a lincheck round's or a ring stage's;
 * **`flock_front_sq`**: if the R1CS fails, the zerocheck and lincheck rounds are consistent, the ring claim holds and
-  `R.τs = sqPt ns c`, then a challenge is bad (`BadSq`) or the matrices' product-sum claim `matClaim` is false;
-* **`flock_sound_walked`**: with the product-sum claim **true** (π1-rec3's walk checks it exactly, so no matrices'
-  rounds follow), the R1CS holds or a challenge is bad.
+  `R.τs = sqPt ns c`, then a challenge is bad (`BadSq`) or the matrices' product-sum claim `matClaim` is false.
 -/
 
 namespace FlockSound
@@ -32,8 +30,8 @@ namespace Front
 variable (C : Setup F k l m κ f₀ ns) (R : Front F k l m κ ns C.sh.length)
   (Z : Cube (k + l) → Cube m → Cube κ → F)
 
-/-- **The bad challenges with the zerocheck's squares**: `c` in the Kronecker bad set, or one of `Front.Bad`'s other
-events. -/
+/-- **The bad challenges with the zerocheck's squares**: `c` in the Kronecker bad set, or a bad challenge of the
+skip's `z`, a zerocheck round's, `α`, a lincheck round's or a ring stage's. -/
 def BadSq (c : F) : Prop :=
   c ∈ kronBad ns (sampledTables C.hsize C.fixed (zRes C Z)) ∨
     R.z ∈ skipBad C.node (zA C Z) (zB C Z) (zZ Z) (τ C R) R.cv ∨

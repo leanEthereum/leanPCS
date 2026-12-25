@@ -5,11 +5,10 @@
   f0393df4, file lean_vm/LeanVM/Protocol/LeanIsa.lean. MIT OR Apache-2.0; see AGENTS.md.
   `LeanVM` renamed `Lv42`.
 
-  The instruction-set-independent part of `Lv42.Protocol.LeanIsa` (shared by the Keccak VM's
-  instance): the counted channels, the bus sides, the announced sizes, the stacked size's bounds,
-  the rate check, and the five opcode tables both instruction sets have (`baseComponent`) with
-  their degree bounds. `Lv42.Protocol.LeanIsa` imports this module; every declaration keeps its
-  name.
+  The instruction-set-independent part of that module, used by the Keccak VM's instance: the
+  counted channels (`counted`), the bus sides (`sideOf`), the announced sizes (`Sizes`), the
+  stacked size's bounds (`minMu`, `maxMu`), and the five opcode tables both instruction sets have
+  (`baseComponent`, `baseTable`) with their degree bounds.
 -/
 
 module

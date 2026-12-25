@@ -1,4 +1,4 @@
--- New here: `C1`'s words determine the trace's tables, memory and bytecode counts.
+-- New here: `C1`'s words determine its columns' values.
 module
 
 public import Pi1.Complete.Bad.Bus.Unique.Commit
@@ -10,13 +10,12 @@ import Pi1.Ids.RingIn
 public import Spec.Pi1.Prover.Columns
 
 /-!
-# `C1`'s words determine the trace
+# `C1`'s words determine its columns
 
-Each column of `C1` is its basis-`B` coefficients at its block (`Core.Assemble.C1.c1Words_block`,
-as `Good.c1Words_qflock` for `q_flock`),
-and the basis-`B` coefficients of `2^r` values determine them (`Pi1.Stack.basisValue_bCoefficients`). So two traces of
-one shape and well-shaped sizes (`Sized`) with the same words of `C1` have the same tables, memory and bytecode final
-counts (**`c1Words_determine`**), hence the same degenerate `β`s (**`betaPairs_of_c1Words`**).
+Each column of `C1` is its basis-`B` coefficients at its block (`block_of_mem`; `Core.Assemble.C1.c1Words_block`,
+as `Good.c1Words_qflock` for `q_flock`), and the basis-`B` coefficients of `2^r` values determine them
+(`Pi1.Stack.basisValue_bCoefficients`). So two traces of one shape with the same words of `C1` have the same values in
+each column of `C1` (**`column_eq_of_words`**); `Bound.lean`'s `c1Words_determine` takes it to the trace.
 -/
 
 @[expose] public section

@@ -29,26 +29,17 @@ public import KeccakVmProofs.Lv42.Arithmetization.Flat
 /-!
 # Shared vocabulary of the completeness witness
 
-The row-generic facts the completeness witness of an arbitrary trace uses.
+The row-generic facts of the tables' rows.
 
-* `rawRow` writes a typed row as the raw row Clean's tables hold (`toElements`).
-* `table_interactions_eq` reads a table's interactions through its row circuit
-  (`Component.rowOperations`): the form the kernel evaluates and the form this layer rewrites.
-  `Component.operations` reaches them through `instantiate` and `toSubcircuit`, which the kernel
-  does not unfold. `rowMessagesOn_eq` is the same for one row.
-* `filter_eq_nil_of_rowOps`, `memTable_rowOps` and `bytecodeTable_rowOps`: a table whose row
-  circuit has no interaction on a channel sends nothing on it, and the two blocks' interactions
-  are their seed push and finalize pull on the row's variables.
-* `xor_constraints` and its six siblings: the components with no constraint satisfy their
-  constraints on every row, in every environment, since only the `JUMP` table asserts anything
-  (`tables.rs:729-736`).
+* `rawRow` writes a typed row as the raw row Clean's tables hold (`toElements`), of the row
+  type's width (`rawRow_size`).
+* `jump_constraints_iff`: the constraints of a `JUMP` row are exactly the two residuals of its
+  local witnesses `w` and `b`; only the `JUMP` table asserts anything (`tables.rs:729-736`).
 
 ## Wrong readings excluded
 
 * A raw row is the typed row's elements and nothing more: the `JUMP` table's two local
-  witnesses are not part of it and are appended by the witness (`Completeness.Messages`).
-* The constraints here hold in every environment: a wrong count never breaks them, it breaks
-  the bus.
+  witnesses are not part of it; they are the slots after the row's columns.
 -/
 
 namespace Lv42.Arithmetization
@@ -68,9 +59,7 @@ theorem rawRow_size {Row : TypeMap} [ProvableType Row] (r : Row K) :
     (rawRow r).size = size Row :=
   Vector.size_toArray _
 
-/-! ## The components with no constraint -/
-
-/-! ### The shared `JUMP` table -/
+/-! ## The `JUMP` table's constraints -/
 
 /-- The `JUMP` row circuit's constraints, generically: they are exactly the two residuals of the
 local witnesses `w` and `b`, at slots `n` and `n + 1`. -/

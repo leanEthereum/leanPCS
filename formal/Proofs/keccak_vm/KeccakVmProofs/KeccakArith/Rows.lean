@@ -1,5 +1,5 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The shape of `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Soundness/Rows.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The shape of leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Soundness/Rows.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
 module
 
 public import KeccakVmProofs.KeccakArith.RowSound
@@ -8,7 +8,7 @@ public import KeccakVmProofs.Lv42.Arithmetization.Soundness.RowsBase
 /-!
 # The rows of the Keccak VM's six opcode tables
 
-What Lv42's soundness needs of each opcode table's rows (`Lv42.Arithmetization.OpRow`), for the Keccak VM:
+What soundness needs of each opcode table's rows, for the Keccak VM:
 `KOpRow c env` says the row sends the messages of a record (`RowRec`, Lv42's: the state pull and push, the bytecode
 pull and push of the entry `e`, and per memory read a pull and a push), with at most 26 reads, and under the table's
 assumptions, constraints and pull guarantees it is a step of the Keccak VM: an instruction `ins` with
@@ -18,7 +18,7 @@ unless it is a `JUMP`.
 * `sha3_sends_gen`: the `SHA3` row circuit's sends in closed form, `sendsOf` with the 26 reads `sha3Reads`.
 * `sha3_opRow`: a `SHA3` row is a `KOpRow`, its step `sha3_row_sound`.
 * `xor_kOpRow`, `mul_kOpRow`, `set_kOpRow`, `deref_kOpRow`, `jump_kOpRow`: the five shared tables, from Lv42's
-  closed forms and `*_refines_iff`; their instructions execute identically in the Keccak VM (`executeWith_base`).
+  closed forms and `*_refines_iff`.
 * `sha3_channelOk`: every interaction of the `SHA3` table is on one of the six channels.
 -/
 

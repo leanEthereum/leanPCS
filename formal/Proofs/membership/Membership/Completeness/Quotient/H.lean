@@ -12,7 +12,7 @@ import Membership.Completeness.Tables
 `(D_u ṽ⁺ S_v + D_v ũ S_u) / (D_u D_v)` at `y = B(j)`, `j < 2^23` (`hVal`). Off the labels:
 
 * **`h_identity`**: on `T'`, `h D_u D_v = ũ S_u D_v + ṽ⁺ S_v D_u` (`ũ, ṽ` the first message, `σ_u, σ_v` the index);
-* **`hTop_eq_zero`**: `h`'s top coefficient is `Σ_{T'} h` (`top_eq_sum`), which is the copy part `A(α)`
+* **`hC_top`**: `h`'s top coefficient is `Σ_{T'} h` (`top_eq_sum`), which is the copy part `A(α)`
   (`Membership.F1.sum_eq_A_add_Y3B` with no error terms), zero for cells satisfying the deployed instance.
 -/
 

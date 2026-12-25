@@ -12,20 +12,23 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIde
 
 The steps from which `run_le_ideal` is proved (`RunIdeal.lean`), one for each move of the run and
 one for the masks. Each is a statement about one step of the environment (`gameEnv plainBase`)
-from any state with the properties it names, so they do not depend on one another.
+from any state with the properties it names, so they do not depend on one another. This file
+states what the steps S1 to S3 leave (`PlantPost`, `AnnouncePost`, `SamplePost`); each theorem is
+proved in its own file (`RunIdealChoice.lean`, `RunIdealPlant.lean`, `RunIdealAnnounce.lean`,
+`RunIdealSample.lean`, `RunIdealHit.lean`, `RunIdealOpeningStep.lean`, `RunIdealQueries.lean`).
 
-| step | statement | what it says |
+| step | theorem | what it says |
 | --- | --- | --- |
 | S0 | `choice_step_proved` | the environment's choice leaves states of bounded size with `SimInv` |
-| S1 | `plant_step` | the planted point is at most as likely as a uniform point |
-| S2 | `announce_step` | the point is computed again alike, and the opening starts |
-| S3 | `sample_step` | the batching challenge is not zero, and what a fresh start needs |
-| S4 | `hit_le` | no edge holds the first round message, the masks drawn |
-| S5 | `opening_step` | from a fresh start the challenges of level `0` are the ideal ones |
+| S1 | `plant_step_proved` | the planted point is at most as likely as a uniform point |
+| S2 | `announce_step_proved` | the point is computed again alike, and the opening starts |
+| S3 | `sample_step_proved` | the batching challenge is not zero, and what a fresh start needs |
+| S4 | `hit_le_proved` | no edge holds the first round message, the masks drawn |
+| S5 | `opening_step_proved` | from a fresh start the challenges of level `0` are the ideal ones |
 | S5q | `zkQueries_length_proved` | the ideal law of the positions gives at most `2^9 - 3` |
 
-`SimInv` is kept by every computation (S3's part in S0, S1, S2 and `sample_step`); its general
-form is `simInv_kept_proved`.
+`SimInv` is kept by every computation (S3's part in S0, S1, S2 and `sample_step_proved`); its
+general form is `simInv_kept_proved` (`RunIdealInv.lean`).
 -/
 
 @[expose] public section
@@ -42,10 +45,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
 open LeanVM.Prover (prodRound)
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-! ## The invariant of the simulator -/
-
-/-! ## S0: the environment's choice -/
 
 /-! ## S1: a planted tree -/
 
@@ -90,8 +89,6 @@ def SamplePost (choice : EnvChoice) (N : Nat) (st : GState choice.n)
     w.2.1 = { st.1 with driver := sampledDriver st.1.driver w.1 state } ∧
     Sized3 (N + 1) w.2.2.1 w.2.2.2 ∧ SimInv w.2.2.1 w.2.2.2 ∧
     ∀ g, (∀ e ∈ w.2.2.1.edges, headOf e.1 ≠ g) → FreshStartAt w.2.2.1 w.2.2.2 state g
-
-/-! ## S5: the opening -/
 
 end LeanPcs.Zk.Masked
 
