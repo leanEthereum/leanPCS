@@ -17,12 +17,12 @@ public import LeanPcs.Protocol.ExperimentVcv
 # A hash of their own
 
 The statement hashes with `keccak256With F`, the sponge over the permutation `F`. Here the nonce
-search (`findNonceBelow`) takes the number of nonces it tries, the form the proofs reason in; Keccak-256 and Keccak-f[1600]
-are two oracle calls (`KeccakCalls`; `HashCalls` at any digest width) that the model answers
-(`keccakCallsOverRandomPermutation`: Keccak-256 the sponge over the lazily sampled permutation,
-Keccak-f[1600] the permutation), with the adversary's transcript of permutation queries
-(`PermutationTranscript`). The random-oracle steps of the proofs replace the answers to the two
-calls.
+search (`findNonceBelow`) takes the number of nonces it tries, the form the proofs reason in;
+Keccak-256 and Keccak-f[1600] are two oracle calls (`KeccakCalls`; `HashCalls` at any digest width,
+with `callPermutation`) that the model answers (`keccakCallsOverRandomPermutation`: Keccak-256 the
+sponge over the lazily sampled permutation, Keccak-f[1600] the permutation), with the adversary's
+transcript of permutation queries (`PermutationTranscript`). The random-oracle steps of the proofs
+replace the answers to the two calls.
 -/
 
 @[expose] public section

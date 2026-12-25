@@ -211,7 +211,7 @@ theorem tBytes_facts (y : Common.KState320) {vals : List E} (hv : vals.length = 
     Protocol.KeccakHash.rate ≤ (tBytes y vals).length ∧ (tBytes y vals).length / Protocol.KeccakHash.rate = 1 ∧
       (tBytes y vals).take 32 = Protocol.KeccakHash.digestBytes (stateDigest (state320Equiv.symm y)) := by
   have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
-    simp [Spec.elementBytes, PcsUse.length_elementBytes]
+    simp [Spec.elementBytes, LeanPcs.length_elementBytes]
   have h1 : (vals.flatMap fun x ↦ List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 160 := by
     rw [List.length_flatMap]
     simp only [hl, List.map_const', List.sum_replicate, hv, smul_eq_mul]

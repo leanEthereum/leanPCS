@@ -37,7 +37,7 @@ theorem calls_mono {α : Type} {c : Rpm.Comp α} {a b : ℕ} (h : Calls c a) (ha
 /-- The call bounds of a `bind` add. -/
 theorem calls_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b : ℕ} (hc : Calls c a)
     (hf : ∀ x, Calls (f x) b) : Calls (c >>= f) (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
+  LeanPcs.Complete.free_bind _ hc hf
 
 /-- A bind whose continuation's calls are bounded on the values the first part can take. -/
 theorem calls_bind_always {α β : Type} :

@@ -1,6 +1,7 @@
 -- New here: one tree of leaves a root, unless two recorded calls collide.
 module
 
+public import LeanPcs.Protocol.Compile.Rom.Encoding
 public import Pi1.Complete.Bad.Bus.Unique.Tree
 public import LeanPcs.OpenPruned
 import Base.Facts
@@ -125,16 +126,6 @@ theorem topOf_unique {E : PermutationEdges KeccakState} :
 
 /-! ## The leaves -/
 
-/-- The bytes of equal-length lists of `K` words determine the lists. -/
-theorem flatMap_toBytes_inj : ∀ {a b : List K}, a.length = b.length → a.flatMap K.toBytes = b.flatMap K.toBytes →
-    a = b
-  | [], [], _, _ => rfl
-  | x :: a, y :: b, hl, h => by
-    simp only [List.flatMap_cons] at h
-    obtain ⟨h1, h2⟩ := List.append_inj h (by simp [K.toBytes, wordBytes_length])
-    have hxy : x = y := K.lane_injective (wordBytes_injective h1)
-    rw [hxy, flatMap_toBytes_inj (by simpa using hl) h2]
-
 /-- The calls of each leaf's hash are in `treeLog`. -/
 theorem leaf_sub_treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : LeanPcs.Protocol.Compile.Word)
     {x : ℕ}
@@ -172,7 +163,7 @@ theorem tree_unique {E : PermutationEdges KeccakState} (height : ℕ) (w w' : Le
           · exact List.mem_append_left _ (leaf_sub_treeLog _ height w hx hc)
           · exact List.mem_append_right _ (leaf_sub_treeLog _ height w' hx hc))) with hnc | hb'
       · have hm := shake_unique (gOf E) (by simp [leafBytes, K.toBytes, wordBytes_length, hlen x hx]) hnc hx'
-        exact flatMap_toBytes_inj (hlen x hx) hm
+        exact LeanPcs.Protocol.Compile.Rom.flatMap_kBytes_inj (hlen x hx) hm
       · exact absurd hb' hb
 
 end Pi1.Complete.Bad

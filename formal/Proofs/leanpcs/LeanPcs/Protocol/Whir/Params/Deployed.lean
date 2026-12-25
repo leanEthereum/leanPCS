@@ -107,7 +107,7 @@ theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
     simp [hN]
 
 theorem div_card (N : ℕ) : (N : ENNReal) / Fintype.card E = N * 2⁻¹ ^ 192 := by
-  rw [card_E, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
+  rw [Spec.Field.E.card, Nat.cast_pow, Nat.cast_ofNat, div_eq_mul_inv, ENNReal.inv_pow]
 
 /-- A count `N` with `N · 2^b ≤ |E|`: `N/|E|` is within `2^-b`. -/
 theorem div_card_le_pow {N b : ℕ} (h : N * 2 ^ b ≤ 2 ^ 192) :

@@ -27,7 +27,8 @@ words: `W`'s and the setup's at the true fold values and `σ(t)` (`Alg.witness_c
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Field
+open Finset Polynomial Spec.Field LeanPcs.Semantics LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Piop Pi2.Sound
+open LeanPcs.Field
 
 namespace Alg
 

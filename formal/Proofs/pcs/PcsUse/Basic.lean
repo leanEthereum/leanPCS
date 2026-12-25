@@ -118,12 +118,6 @@ section Pr
 
 variable {α β : Type}
 
-/-- `Rpm.Pr` of a game's event, in `ℝ≥0∞`, is VCVio's. -/
-theorem ofReal_Pr_run (game : Rpm.Comp α) (p : α → Prop) :
-    ENNReal.ofReal (Rpm.Pr (Rpm.run game) p) =
-      Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp game)}[p a] :=
-  Rpm.Pr_run game p
-
 /-- A probability is nonnegative. -/
 theorem Pr_run_nonneg (game : Rpm.Comp α) (p : α → Prop) : 0 ≤ Rpm.Pr (Rpm.run game) p :=
   Rpm.Pr_nonneg _ _
@@ -134,7 +128,7 @@ theorem Pr_run_le_Pr_run_iff (game : Rpm.Comp α) (game' : Rpm.Comp β) (p : α 
     Rpm.Pr (Rpm.run game) p ≤ Rpm.Pr (Rpm.run game') q ↔
       Pr{let a ← Common.runWithRandomPermutation (Rpm.toOracleComp game)}[p a] ≤
         Pr{let b ← Common.runWithRandomPermutation (Rpm.toOracleComp game')}[q b] := by
-  rw [← ofReal_Pr_run, ← ofReal_Pr_run, ENNReal.ofReal_le_ofReal_iff
+  rw [← Rpm.Pr_run, ← Rpm.Pr_run, ENNReal.ofReal_le_ofReal_iff
     (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), Rat.cast_le]
 
 /-- **Monotone in the event.** -/
@@ -156,7 +150,7 @@ theorem Pr_run_or_le (game : Rpm.Comp α) (p q : α → Prop) :
       Rpm.Pr (Rpm.run game) p + Rpm.Pr (Rpm.run game) q := by
   rw [Rpm.Pr_run_le_iff _ _ (add_nonneg (Pr_run_nonneg _ _) (Pr_run_nonneg _ _)),
     Rat.cast_add, ENNReal.ofReal_add (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _))
-      (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), ofReal_Pr_run, ofReal_Pr_run]
+      (Rat.cast_nonneg.mpr (Pr_run_nonneg _ _)), Rpm.Pr_run, Rpm.Pr_run]
   exact prEvent_or_le _ _ _
 
 /-- The impossible event. -/

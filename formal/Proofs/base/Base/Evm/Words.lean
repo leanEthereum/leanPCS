@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Protocol.KeccakHash
 public import Spec.Evm.Run
 public import Spec.Pi1.Transcript
 public import Spec.Membership.Transcript
@@ -328,10 +329,6 @@ theorem halvesRoot_rootHalves {r : Bytes} (h : r.length = 40) : halvesRoot (root
   congr 1
   conv_rhs => rw [← List.take_append_drop 8 r, ← List.take_append_drop 8 (r.drop 8)]
   rw [List.drop_drop, List.take_of_length_le (l := r.drop (8 + 8)) (by simp [h]), List.append_assoc]
-
-/-- A 256-bit digest has 32 bytes. -/
-theorem length_digestBytes (v : Digest256) : (KeccakHash.digestBytes v).length = 32 := by
-  simp [KeccakHash.digestBytes, KeccakHash.wordBytes]
 
 /-- A 40-byte root's digest gives it back. -/
 theorem digestBytes_digestOfBytes {r : Bytes} (h : r.length = 40) :

@@ -158,7 +158,7 @@ theorem sq_iterate_one (k : ℕ) : QuotientSecurity.sq^[k] (1 : K) = if k = 0 th
 /-- **`Z_{R'}(x + 1) = Z_{R'+1}(x)`**, as the prover computes it. -/
 theorem rows_eval (x : K) : evalLinearized (rowsVanishing 23) (x + 1) = (Membership.F1.vRows1 P0).eval x := by
   apply ofK_injective
-  rw [← map_eval_ofK, Membership.Claims.vRows1_eval Membership.F0.wiring, evalLinearized_eq, tau_length, LeanPcs.Field.ofK_sum,
+  rw [← map_eval_ofK, Membership.Claims.vRows1_eval Membership.F0.wiring, evalLinearized_eq, tau_length, ofK_sum,
     rowsNextAt_eq, Base.foldl_add_eq, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range]
   have e1 : ∀ k ∈ range 23, ofK ((rowsVanishing 23).getD k 0 * QuotientSecurity.sq^[k] (x + 1)) =
       ofK ((rowsVanishing 23).getD k 0) * (chain (ofK x) 24).getD k 0 +

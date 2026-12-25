@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.Sound.Seedings
 public import Membership.Soundness.Games
 public import PcsUse.Chain
 
@@ -117,14 +118,6 @@ theorem chalsWith_cost (index : LeanPcs.Commitment) (input : Bytes) :
 
 /-! ## The PIOP contract's and the frame check's calls -/
 
-/-- A claim's bytes: `90 + 24 n`. -/
-theorem length_claimBytes (shape : LeanPcs.Shape) (c : LeanPcs.Commitment) (cl : LeanPcs.PcsClaim shape.n) :
-    (LeanPcs.claimBytes shape c cl).length = 90 + 24 * shape.n := by
-  simp only [LeanPcs.claimBytes, LeanPcs.Commitment.bytes, List.length_append,
-    LeanPcs.VCalls.flatMap_elementBytes_length, Vector.length_toList, LeanPcs.digestBytes_length,
-    LeanPcs.length_elementBytes, List.length_cons, List.length_nil]
-  omega
-
 /-- `W`'s claim, the index's and `T`'s have `26`, `24` and `28` coordinates, so at most `858` bytes. -/
 theorem claimBytesOf_facts {index : LeanPcs.Commitment} {input : Bytes} {chals : Chals} {claims : List Bytes}
     (h : claimBytesOf index input chals = some claims) : claims.length = 3 ∧ ∀ c ∈ claims, c.length ≤ 858 := by
@@ -137,7 +130,7 @@ theorem claimBytesOf_facts {index : LeanPcs.Commitment} {input : Bytes} {chals :
   obtain ⟨h1, h2, h3⟩ := _root_.Membership.Claims.claimsAt_lengths hca
   refine ⟨rfl, fun c hc' ↦ ?_⟩
   simp only [Claims.pcsClaims, List.mem_cons, List.not_mem_nil, or_false] at hc'
-  rcases hc' with rfl | rfl | rfl <;> simp only [Claim.bytes, length_claimBytes] <;> omega
+  rcases hc' with rfl | rfl | rfl <;> simp only [Claim.bytes, LeanPcs.length_claimBytes] <;> omega
 
 /-- **The PIOP contract makes at most `2^9` calls.** -/
 theorem piop_cost (index : LeanPcs.Commitment) (input : Bytes) :

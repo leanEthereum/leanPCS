@@ -313,7 +313,7 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
     have hp' : p < 2 ^ LeanPcs.Protocol.Verifier.levelHeight c.witnessShape.n first.whir := by
       rw [hheight]; exact lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num) (by omega))
     have hb := rootOf_inj hA hr₁ hr₂ hp'
-    exact Pi1.Complete.Bad.flatMap_toBytes_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
+    exact LeanPcs.Protocol.Compile.Rom.flatMap_kBytes_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
   have hn6 : 6 ≤ c.witnessShape.n := by rw [hn]; unfold minLogStack at h16; omega
   have hwords := stackWordFast_inj hn6 _ _ _ hrows
   -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.

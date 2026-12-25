@@ -84,7 +84,7 @@ theorem card_betaPairs (trace : Trace) (program : Spec.KeccakVm.Program) :
     refine Finset.card_biUnion_le.trans ?_
     refine (Finset.sum_le_card_nsmul _ _ (2 ^ 30) fun c _ ↦ ?_).trans ?_
     · exact Finset.card_image_le.trans ((Core.badBeta_card trace program _).trans h)
-    · rw [Finset.card_univ, LeanPcs.Protocol.card_E, smul_eq_mul]
+    · rw [Finset.card_univ, Spec.Field.E.card, smul_eq_mul]
   · simp
 
 /-- A degenerate `β` makes a degenerate pair. -/

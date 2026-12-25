@@ -1,5 +1,6 @@
 module
 
+public import LeanPcs.WhirProver.Ntt
 public import Membership.Zk.T.Cancel
 public import Membership.Zk.T.Cells
 import Base.Ntt.Basis
@@ -92,14 +93,11 @@ theorem wTail_length : ∀ i, i ≤ 23 → (wTail i).length = 23 - i
     simp at ih
     omega
 
-theorem vanishingAt_zero_index (a : K) : vanishingAt 0 a = a := by
-  simp [vanishingAt]
-
 /-- **The recursion computes the subspace polynomials at the basis.** -/
 theorem wTail_getD : ∀ i, i ≤ 22 → ∀ c, i ≤ c → c < 23 →
     (wTail i).getD (c - i) 0 = vanishingAt i (basisVec c)
   | 0, _, c, _, hc => by
-    simp [wTail, List.getD_eq_getElem?_getD, hc, vanishingAt_zero_index]
+    simp [wTail, List.getD_eq_getElem?_getD, hc, LeanPcs.WhirProver.Enc.vanishingAt_zero_left]
   | i + 1, h, c, hic, hc => by
     have hl := wTail_length i (by omega)
     have h0 := wTail_getD i (by omega) i le_rfl (by omega)

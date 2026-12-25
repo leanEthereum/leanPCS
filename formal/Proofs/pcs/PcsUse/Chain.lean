@@ -79,7 +79,7 @@ theorem cost_bind {α β : Type} {c : Rpm.Comp α} {f : α → Rpm.Comp β} {a b
     (hc : c.QueryCostAtMost Rpm.permutationCallCost a)
     (hf : ∀ x, (f x).QueryCostAtMost Rpm.permutationCallCost b) :
     (c >>= f).QueryCostAtMost Rpm.permutationCallCost (a + b) :=
-  PcsUse.queryCostAtMost_bind _ hc hf
+  LeanPcs.Complete.free_bind _ hc hf
 
 /-- `pure` makes no call. -/
 theorem cost_pure {α : Type} (x : α) (a : ℕ) :
@@ -233,7 +233,7 @@ open Classical
 theorem take_stateOf (d : Digest320) : (stateOf d).take 8 = KeccakHash.wordBytes d[0] := by
   unfold stateOf KeccakHash.digestBytes LeanPcs.truncate256
   simp only [Vector.toList_mk, List.flatMap_cons]
-  exact List.take_left' (PcsUse.length_wordBytes _)
+  exact List.take_left' (LeanPcs.Protocol.KeccakHash.wordBytes_length _)
 
 /-- A chain state has 32 bytes. -/
 theorem length_stateOf (d : Digest320) : (stateOf d).length = 32 := KeccakHash.digestBytes_length _

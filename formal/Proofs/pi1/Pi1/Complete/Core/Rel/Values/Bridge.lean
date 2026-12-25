@@ -24,6 +24,7 @@ import Pi1.Complete.Core.Rel.Quot.On
 namespace Pi1.Complete.Core.Rel.Values
 
 open Spec.Field Finset Spec.Pi1 Spec.Pi1.Prover Pi1.Stack LeanPcs.Field
+open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The fold as a sum -/
 
@@ -65,7 +66,7 @@ theorem mleE_eq : ∀ (pts : List E) (c : Array E), c.size = 2 ^ pts.length →
       simp [foldE, Array.getD_eq_getD_getElem?, hc, pow_succ, hi']
     have h0 : (2 * i).testBit 0 = false := by simp [Nat.testBit_zero]
     have h1 : (2 * i + 1).testBit 0 = true := by simp [Nat.testBit_zero]
-    simp only [testBit_two_mul, testBit_two_mul_add_one, h0, h1, List.getD_cons_succ,
+    simp only [testBit_two_mul_succ, testBit_two_mul_add_one_succ, h0, h1, List.getD_cons_succ,
       List.getD_cons_zero, hg]
     simp only [Bool.false_eq_true, ↓reduceIte]
     ring

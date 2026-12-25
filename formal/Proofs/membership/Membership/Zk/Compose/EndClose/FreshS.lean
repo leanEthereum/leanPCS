@@ -147,7 +147,7 @@ def chalState (st : Bytes) (root : Digest320) (v : E) : Common.KState320 :=
 /-- The challenge's hashed data is `128` bytes long. -/
 theorem chalData_length {st : Bytes} (hst : st.length = 32) (root : Digest320) (v : E) :
     (chalData st root v).length = 128 := by
-  simp [chalData, hst, Spec.elementBytes, PcsUse.length_elementBytes]
+  simp [chalData, hst, Spec.elementBytes, LeanPcs.length_elementBytes]
 
 /-- `chalState` is the zero state absorbing the padded block of the challenge's data. -/
 theorem chalState_eq {st : Bytes} (root : Digest320) (v : E) :
@@ -178,7 +178,7 @@ theorem chalState_root {st : Bytes} (hst : st.length = 32) {r r' : Digest320} {v
   have h1 := List.append_cancel_left hd
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil] at h1
   have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
-    simp [Spec.elementBytes, PcsUse.length_elementBytes]
+    simp [Spec.elementBytes, LeanPcs.length_elementBytes]
   obtain ⟨h2, h3⟩ := List.append_inj h1 (by rw [hl, hl])
   obtain ⟨h4, -⟩ := List.append_inj h3 (by rw [hl, hl])
   have e2 := congrArg Spec.elementOfBytes (List.append_cancel_left h2)

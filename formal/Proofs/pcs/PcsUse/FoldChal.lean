@@ -440,7 +440,7 @@ theorem inK_challengeOf_iff (t : SpSt) :
 
 /-- At most `2^64` elements of `E` lie in `K`. -/
 theorem card_inK_le : Fintype.card {c : E // inK c = true} ≤ 2 ^ 64 := by
-  rw [← Rom.card_K]
+  rw [← Spec.Field.K.card]
   refine Fintype.card_le_of_injective (fun c ↦ c.1.c0) fun c c' h ↦ Subtype.ext ?_
   have h1 : c.1.c1 = 0 ∧ c.1.c2 = 0 := of_decide_eq_true c.2
   have h2 : c'.1.c1 = 0 ∧ c'.1.c2 = 0 := of_decide_eq_true c'.2

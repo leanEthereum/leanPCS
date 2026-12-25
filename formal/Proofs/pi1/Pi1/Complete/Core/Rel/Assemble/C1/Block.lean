@@ -22,7 +22,8 @@ as they are).
 
 namespace Pi1.Complete.Core.Rel.Assemble.C1
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT LeanPcs.Field
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open LeanPcs.Field
 open Base.Novel (nov novK)
 
 /-! ## `C1`'s words at a block -/

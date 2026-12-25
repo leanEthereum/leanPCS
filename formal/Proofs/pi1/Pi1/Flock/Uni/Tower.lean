@@ -33,7 +33,8 @@ never evaluates `E` nor a loop; the folds are then read through invariants.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds KeccakVmProofs.UniStatement.Flock Pi1.Rounds.Flock Spec.Field Finset LeanPcs.Field
+open KeccakVmProofs.UniStatement Pi1.Rounds KeccakVmProofs.UniStatement.Flock Pi1.Rounds.Flock Spec.Field Finset
+open LeanPcs.Field
 
 /-- leanVM's generator `x` of `K^×` (`Spec.Field.g`). -/
 local notation "gK" => Spec.Field.g

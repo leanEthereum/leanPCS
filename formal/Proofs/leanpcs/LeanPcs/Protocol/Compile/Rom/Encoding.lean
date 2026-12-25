@@ -8,6 +8,7 @@
 
 module
 
+public import LeanPcs.Common.FieldLaws
 public import LeanPcs.Protocol.Compile.Prog
 public import LeanPcs.Protocol.HashKit
 import LeanPcs.Protocol.KeccakHash
@@ -332,9 +333,6 @@ def uint64FinEquiv : UInt64 ≃ Fin (2 ^ 64) where
 
 theorem card_uint64 : Fintype.card UInt64 = 2 ^ 64 := by
   rw [Fintype.card_congr uint64FinEquiv, Fintype.card_fin]
-
-theorem card_K : Fintype.card K = 2 ^ 64 := by
-  rw [← Fintype.card_congr LeanPcs.Protocol.finEquivK, Fintype.card_fin]
 
 /-- A vector of words as a function. -/
 def vecEquiv (n : ℕ) : Vector UInt64 n ≃ (Fin n → UInt64) where

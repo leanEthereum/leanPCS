@@ -114,7 +114,7 @@ open LeanPcs Spec.Field LeanPcs.Semantics Spec Spec.Membership LeanPcs.Field
 theorem pcsStatement_length (g : KeccakState → KeccakState) (claims : List Bytes) :
     (Id.run (Frame.pcsStatementWith (m := Id) g claims)).length = 40 := by
   simp [Frame.pcsStatementWith, Frame.statementOfHashesWith, Frame.h40With, Frame.k320With, Spec.keccak256With,
-    Base.Evm.length_digestBytes]
+    LeanPcs.Protocol.KeccakHash.digestBytes_length]
 
 /-- An honest commitment holds the words it was given. -/
 theorem commit_words_id (g : KeccakState → KeccakState) {shape : LeanPcs.Shape} {w : Vector K (2 ^ shape.n)}

@@ -100,7 +100,7 @@ theorem absorbAll_pending (c : Chain) (xs : List E) : (c.absorbAll xs).pending =
     simp [Chain.absorb]
 
 theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.state.length = 32 :=
-  length_digestBytes _
+  LeanPcs.Protocol.KeccakHash.digestBytes_length _
 
 theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
@@ -197,7 +197,7 @@ theorem W_14 : W d 14 = beNat (draw1 d).2.state := by
   have hc := absorbAll_state (chain0 d) [(rootAt d 0).1, (rootAt d 0).2, scalarAt d 0]
   refine W_absorb (st := 0) (xs := [11, 12, 13]) rfl
     ((chain0 d).absorbAll [(rootAt d 0).1, (rootAt d 0).2, scalarAt d 0]) (by rw [hc]; exact W_seed hlen h2)
-    (by rw [hc]; exact length_digestBytes _) (by decide +kernel) ?_
+    (by rw [hc]; exact LeanPcs.Protocol.KeccakHash.digestBytes_length _) (by decide +kernel) ?_
   rw [absorbAll_pending, chain0_pending]
   simp only [List.map_cons, List.map_nil, List.nil_append]
   rw [V_rootFst hlen (j := 0) rfl (by omega), V_rootSnd hlen (j := 0) rfl (by omega),

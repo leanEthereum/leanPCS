@@ -148,7 +148,7 @@ theorem blockWords_zero (input : Array UInt64) {w : ℕ} (hw : w < 2048)
       have := List.mem_range.mp hq
       subst hW
       exact h1 ⟨by pi1_omega, Or.inl (by unfold ConstRow; pi1_omega)⟩)]
-  simp [hw, words_eq']
+  simp [hw, Pi1.words_eq]
 
 /-- The rounds `0 … j + k` split at round `j`. -/
 theorem range_split (j k : ℕ) :

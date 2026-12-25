@@ -68,7 +68,7 @@ theorem honestCommitment_costM {shape : LeanPcs.Shape} (hv : shape.Valid) (hr : 
     (Security.Frame.honestCommitment shape words).QueryCostAtMost Rpm.permutationCallCost commitMax :=
   PcsUse.queryCostAtMost_recorded (by
     rw [map_eq_bind_pure_comp]
-    exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (b := 0) (commit_costM hv hr words)
+    exact PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (b := 0) (commit_costM hv hr words)
       (fun _ ↦ (trivial : Rpm.Free.QueryCostAtMost _ (Rpm.Free.pure _) 0))) (by omega))
 
 /-- **π2's shapes at a deployment's instance**: `W`'s, `Q`'s (at most `28` variables) and the setup's. -/

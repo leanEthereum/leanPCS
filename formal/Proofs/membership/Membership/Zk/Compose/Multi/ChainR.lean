@@ -77,7 +77,7 @@ theorem realInterp_cost (hC : ProofCostR C) : ∀ (D : MultiDistinguisher) (Q r 
       simpa [MultiQuery.callCost, MultiQuery.proofCost] using realInterp_cost hC (k p) _ _ (hc.2 p) (hp.2 p)
     by_cases h : InScope statement witness
     · rw [ite_eq_left h]
-      exact PcsUse.queryCostAtMost_mono _ (PcsUse.queryCostAtMost_bind _ (hC.deployed _ _ h) hk)
+      exact PcsUse.queryCostAtMost_mono _ (LeanPcs.Complete.free_bind _ (hC.deployed _ _ h) hk)
         (le_of_eq (by rw [← split_mul h1]; omega))
     · rw [ite_eq_right h]
       exact PcsUse.queryCostAtMost_mono _ (hk none)

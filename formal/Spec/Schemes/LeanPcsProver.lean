@@ -8,14 +8,16 @@ public import Spec.Prover.Whir
 # The honest prover of leanPCS
 
 This file defines the honest commitment `commit` and the honest opening `prove` of leanPCS over
-a permutation `π` in any monad, SHAKE256-320 the sponge over `π`. Both are deterministic.
+a permutation `π` in any monad, SHAKE256-320 the sponge over `π`, transcribed from
+`crates/upstream/lean_pcs/prover/src/lib.rs` (`commit`, `open`) and its zero-knowledge layout from
+`zk.rs` (`commit`, `open`). Both are deterministic.
 
 * **The commitment** is the tree of SHAKE256-320 over the level-`0` word of the words
   (`stackWordFast`), every lane committed, with the value of the words' multilinear extension at
   the out-of-domain point of the root.
 * **The opening.** `prove` runs the prover's program beside the verifier's program, with the same
-  steps: the honest prover of the WHIR levels (`LeanPcs.WhirProver.levelsA`) with a grind before
-  each fold challenge, from the weight table of the two batched claims. Its only search is the
+  steps: the honest prover of the WHIR levels (`levelsA`), with a grind before each fold
+  challenge, from the weight table of the two batched claims. Its only search is the
   proof-of-work nonce search of each grind, bounded by `LeanPcs.WhirProver.grindTries`.
 * **The zero-knowledge layout** (`Zk.commit`, `Zk.prove`): the commitment to data inside a table
   whose other words are the prover's coins, and the opening of a claim on the data, with the
@@ -44,8 +46,10 @@ def groundFoldRounds (bits : Nat) : Nat → Array E → Array E → Script (Arra
     groundFoldRounds bits k w p
 
 /-- **The WHIR levels** from a level whose weight and folded polynomial are the tables `w` and
-`p`, `mu` the variables before its folds: the stock `levelsA`, with a grind before each fold
-challenge of a level (`groundFoldRounds`). -/
+`p`, `mu` the variables before its folds: its fold rounds, with a grind before each fold challenge
+(`groundFoldRounds`); then on the final level the folded polynomial, a grind, the queries and the
+tail sumcheck; on another the next level's commitment to the folded polynomial, the out-of-domain
+point and value, a grind, the queries and `λ`, the openings, and the claims glued into the weight. -/
 def levelsA : Nat → List Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, ⟨level, foldGrindingBits⟩ :: rest, w, p => do
@@ -132,10 +136,15 @@ def buildTreeM (height : Nat) (word : Word) : M Tree := do
   let levels ← levelsM π height leaves
   pure ⟨height, word, levels.toArray⟩
 
-/-- **The prover's program `S` against the verifier's program `P`**, as the stock
-`LeanPcs.WhirProver.runFrom`, in the tree of SHAKE256-320: the same moves. A `commit` builds the tree
-and sends its root as its two scalars (`rootScalars`). It is none if a grind finds no nonce below
-`LeanPcs.WhirProver.grindTries`. -/
+/-- **The prover's program `S` against the verifier's program `P`**, from the sponge `sp` and the
+trees `cs` committed so far, each with its row width: the bytes the proof holds from there on, what
+the verifier reads from the front, then the openings, the later ones first. A scalar is absorbed and
+sent at each `read`, a challenge squeezed at each `sample`; a `grind` takes the smallest nonce below
+`LeanPcs.WhirProver.grindTries` that passes (none if none does); a `commit` builds the matrix's tree
+of SHAKE256-320 and sends its root as its two scalars (`rootScalars`); a `query` gives the script the
+rows at the positions and puts their pruned opening (`Tree.openingBytes`) after the rest of the
+proof. Where the script's move is not the program's, the run sends `0`, commits the empty matrix and
+gives the script nothing more; a script that follows the program never meets it. -/
 def runFrom {A B : Type} :
     VerifierProgram A → Option (Script B) → Sponge → List (Tree × Nat) → M (Option Bytes)
   | .ret _, _, _, _ => pure (some [])

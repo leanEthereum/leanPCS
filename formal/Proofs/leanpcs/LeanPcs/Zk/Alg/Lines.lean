@@ -121,7 +121,7 @@ theorem exists_ne_zero_one : ∃ t : E, t ≠ 0 ∧ t ≠ 1 := by
     · simp [h0]
     · simp [h t h0]
   have := Finset.card_le_card hsub
-  rw [Finset.card_univ, card_E] at this
+  rw [Finset.card_univ, Spec.Field.E.card] at this
   have h2 : ({0, 1} : Finset E).card ≤ 2 := Finset.card_le_two
   omega
 

@@ -23,7 +23,7 @@ variable (g : KeccakState → KeccakState)
 theorem length_digestBytes' (d : Vector UInt64 4) : (LeanPcs.Protocol.KeccakHash.digestBytes d).length = 32 := by
   unfold LeanPcs.Protocol.KeccakHash.digestBytes
   rw [List.length_flatMap]
-  simp [PcsUse.length_wordBytes]
+  simp [LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
 /-- A Keccak-256 digest at a function is `32` bytes. -/
 theorem length_keccak256With_id (data : Bytes) : (Id.run (keccak256With (permOf g) data)).length = 32 :=
