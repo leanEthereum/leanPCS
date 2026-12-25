@@ -40,10 +40,6 @@ open LeanPcs.Protocol.Verifier Spec.Whir
 
 @[expose] public section
 
-/-! ## The code and the candidates -/
-
-/-! ## The committed word -/
-
 /-! ## The tree at any width, inverted
 
 The extractor's inversion of the Merkle tree (`committedLeaves`, `Extraction/Extractor.lean`) in
@@ -58,8 +54,6 @@ variable {dw : ℕ}
 def bytesDigest (b : Bytes) : Digest dw := Vector.ofFn fun i : Fin dw ↦ (bytesLanes dw b).getD i.val 0
 
 end Tree
-
-/-! ## The halting run -/
 
 end
 end LeanPcs.Extraction

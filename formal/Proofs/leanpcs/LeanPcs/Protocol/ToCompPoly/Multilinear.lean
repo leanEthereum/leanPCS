@@ -295,8 +295,6 @@ theorem evalMle_append_boolVec {k m : ℕ} (t : CMlPolynomialEval R (k + m)) (z 
   simp only [Fin.getElem_fin, lagrangeBasis_boolVec, ite_mul, one_mul, zero_mul,
     Finset.sum_ite_eq', Finset.mem_univ, ite_true]
 
-/-! ## Splitting the low coordinates, and one coordinate at a time -/
-
 /-! ## Tables of the low coordinates -/
 
 omit [CommRing R] in

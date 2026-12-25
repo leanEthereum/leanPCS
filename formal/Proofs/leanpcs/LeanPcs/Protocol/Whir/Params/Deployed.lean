@@ -231,14 +231,6 @@ theorem code_facts {c : Cert} {ℓ : ℕ} (h : c.κ + c.R ≤ 64 ∧ 1 ≤ c.R) 
   rw [mkCode_eq h]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-! ### The levels -/
-
-/-! ### The shapes -/
-
-/-! ### Level 0's list -/
-
-/-! ### The stacked opening -/
-
 end
 
 end

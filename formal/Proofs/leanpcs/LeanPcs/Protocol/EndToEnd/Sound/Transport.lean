@@ -27,8 +27,6 @@ open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Veri
 
 @[expose] public section
 
-/-! ## Histories of reads -/
-
 /-! ## Transport past a prefix without commitments -/
 
 section Transport

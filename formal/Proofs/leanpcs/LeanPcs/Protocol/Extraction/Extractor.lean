@@ -50,8 +50,6 @@ namespace LeanPcs.Extraction
 
 open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.Verifier Spec.Whir LeanPcs.Protocol.KeccakHash
-/-! ### 1. The announced sizes and the stack's root -/
-
 /-! ### 2. The committed word -/
 
 /-- The little-endian 64-bit word of the first eight bytes (the inverse of `wordBytes`). -/
@@ -62,15 +60,6 @@ def bytesWord (b : Bytes) : UInt64 :=
 def bytesLanes : ℕ → Bytes → List UInt64
   | 0, _ => []
   | L + 1, b => bytesWord b :: bytesLanes L (b.drop 8)
-
-/-! ### 3. The subspace polynomials -/
-
-/-! ### 4. Novel-basis coefficients from evaluations
-
-The inverse additive NTT in the novel basis `X_j(a) = ∏_{i < 64, bit i of j} Ŵ_i(a)`, `Ŵ_i` the
-normalized subspace polynomial `W_i(a) / W_i(x_{2^i})`, on the points `x_v`. Stage `i` pairs the
-positions `p` and `p + 2^i` (bit `i` of `p` clear) with the twiddle
-`t = Ŵ_i(x_{⌊p/2^(i+1)⌋·2^(i+1)})` and maps `(lo, hi)` to `(lo + t·(lo + hi), lo + hi)`. -/
 
 end LeanPcs.Extraction
 

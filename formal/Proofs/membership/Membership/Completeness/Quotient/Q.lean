@@ -629,6 +629,4 @@ end Run
 
 end Membership.Completeness.Honest
 
-/-! ## Axioms -/
-
 end

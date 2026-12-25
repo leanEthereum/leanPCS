@@ -239,8 +239,6 @@ theorem openWithHashC_induction (root : Digest w) (height width row : ℕ)
 
 end Counting
 
-/-! ## The stock opening -/
-
 end LeanPcs.Protocol.Compile
 
 end

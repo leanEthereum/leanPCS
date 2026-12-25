@@ -47,10 +47,6 @@ open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Pro
 
 variable {dw : ℕ} {kit : HashKit dw}
 
-/-! ## The seeded verifier -/
-
-/-! ## The run with its history -/
-
 /-! ## The run with completed leaves -/
 
 /-- **A completion of opened leaves**: at a history and a position, the leaf the compiled verifier
@@ -286,8 +282,6 @@ theorem rootsInv_append_commit (hR : RootsInv H roots h) (root : Digest dw) (ht 
     · exact hrow
 
 end RootsInv
-
-/-! ## The extracted history of the seeded verifier -/
 
 end
 end LeanPcs.Protocol.Compile.Rom

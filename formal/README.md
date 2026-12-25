@@ -36,7 +36,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `noncomputable` (`Classical.choice`, `Nat.find`); for membership, where most `y ‖ root` have witnesses, the
   statement says "knowledge" only at that instance.
 
-**Benchmark 1, membership v5d** (`Proofs/membership`):
+**Membership v5d** (`Proofs/membership`):
 
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
@@ -60,8 +60,9 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 - **Zero knowledge is statistical in the model, for uniform coins** (`uniformDraw`); the deployed prover draws them
   from ChaCha12 ("Trusted").
 
-**Benchmarks 2.a and 2.b, leanVM by recursion** (`Proofs/pi1`, `Proofs/pi2`, `Proofs/recursion`; each statement for
-both folds: 2.a is D8t's `.values`, 2.b S32's `.block`):
+**leanVM by recursion, Slow-Prover/Low-Gas and Fast-Prover/High-Gas** (`Proofs/pi1`, `Proofs/pi2`,
+`Proofs/recursion`; each statement for both folds: Slow-Prover/Low-Gas is D8t's `.values`, Fast-Prover/High-Gas S32's
+`.block`):
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|

@@ -30,8 +30,6 @@ open _root_.Spec.Field VerifierProgram
 
 variable {α : Type}
 
-/-! ## The per-message target -/
-
 /-! ## A follower that starts with a challenge -/
 
 namespace VerifierProgram

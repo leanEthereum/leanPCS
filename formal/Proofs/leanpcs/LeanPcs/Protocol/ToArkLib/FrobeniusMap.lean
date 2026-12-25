@@ -81,7 +81,5 @@ theorem frobPhi_eq_sum (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R)
       ∑ p : Fin n, ∑ b : Fin m, f p * g b ^ 2 ^ (s * p) * a ^ 2 ^ (s * p + (b : ℕ)) := by
   simp only [frobPhi, frobPsi_pow, Finset.mul_sum, mul_assoc]
 
-/-! ## Counting the bad challenges -/
-
 end
 end LeanPcs.Protocol.Ring

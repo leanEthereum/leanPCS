@@ -247,6 +247,4 @@ theorem hC_top (st : Statement) (u v : Array K) (hu : u.size = 2 ^ 23) (hv : v.s
 
 end Membership.Completeness.Honest
 
-/-! ## Axioms -/
-
 end

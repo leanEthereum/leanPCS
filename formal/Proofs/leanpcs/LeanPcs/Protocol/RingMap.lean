@@ -202,11 +202,5 @@ theorem frobPhi_eq_idxSum (f g : Fin 8 → E) (a : E) :
       idxSum (ringCoefficients (List.ofFn f) (List.ofFn g)) fun k ↦ a ^ 2 ^ k := by
   rw [ringCoefficients_idxSum, frobPhi_eq_sum]
 
-/-! ## The target -/
-
-/-! ## The weight -/
-
-/-! ## Completeness and soundness -/
-
 end
 end LeanPcs.Protocol.Ring

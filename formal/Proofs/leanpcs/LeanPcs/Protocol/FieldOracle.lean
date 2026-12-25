@@ -74,7 +74,5 @@ def limbsEquiv : Vector K 3 ≃ E where
 /-- Uniform sampling of `E`: three independent uniform limbs. -/
 instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsEquiv
 
-/-! ## The inner-product oracle -/
-
 end
 end LeanPcs.Protocol

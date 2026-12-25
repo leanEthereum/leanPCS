@@ -121,8 +121,6 @@ theorem logged_run {α : Type} (A : OracleComp RandomPermutationOracles α) :
     · simp [loggedOracles, loggedRandomPermutationOracles, lazyRandomPermutationOracles,
         permutationQueriesVcv_append_query, ih]
 
-/-! ## Knowledge soundness -/
-
 end LeanPcs
 
 end

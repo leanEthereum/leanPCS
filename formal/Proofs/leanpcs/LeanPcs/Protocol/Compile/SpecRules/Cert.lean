@@ -119,8 +119,6 @@ theorem toCertG_bound (S : Spec P (fun _ ↦ False) (fun b h ↦ b = false ∨ G
 
 end G
 
-/-! ## Without an acceptance predicate -/
-
 end Spec
 
 end

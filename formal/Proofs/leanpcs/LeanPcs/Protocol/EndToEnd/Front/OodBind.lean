@@ -64,11 +64,5 @@ variable {μ : ℕ}
 def stackAt (q : Column μ) (z : List E) : E :=
   ∑ x : Fin (2 ^ μ), eqEval z (boolPoint μ x) * ofK (q.values.getD x 0)
 
-/-! ## Separation -/
-
-/-! ## The group of the point -/
-
-/-! ## The specification of `readOod` -/
-
 end
 end LeanPcs.Protocol.EndToEnd.Front

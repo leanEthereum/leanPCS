@@ -488,6 +488,4 @@ theorem card_foldBad_le : (Finset.univ.filter foldBad).card ≤ 2 ^ 192 :=
 
 end PcsUse
 
-/-! ## Axioms -/
-
 end

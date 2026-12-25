@@ -30,8 +30,6 @@ open Spec.Field LeanPcs.Protocol.Verifier List
 
 @[expose] public section
 
-/-! ## The order of `stack_offsets` -/
-
 /-! ## Placed points -/
 
 /-- Dropping the low `v` coordinates of the cube point of `n` leaves the cube point of

@@ -50,13 +50,5 @@ def bitE (b : Bool) : E := if b then 1 else 0
 @[simp] theorem bitE_true : bitE true = 1 := rfl
 @[simp] theorem bitE_false : bitE false = 0 := rfl
 
-/-! ## The linear map on vectors -/
-
-/-! ## Reindexing sums -/
-
-/-! ## The transpose of θ -/
-
-/-! ## The verifier's transpose in closed form -/
-
 end
 end LeanPcs.Protocol.KeccakGkr

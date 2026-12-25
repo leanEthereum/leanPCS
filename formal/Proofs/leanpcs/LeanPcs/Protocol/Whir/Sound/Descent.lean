@@ -134,7 +134,5 @@ theorem exists_good_candidate (codes : ℕ → LevelCode) {μ R : ℕ} (hμ : la
   obtain ⟨hd, hag⟩ := hrest (by rw [hℓ₀]; decide)
   exact good_candidate_of_tuple (codes 0) hμ hκ₀ hR₀ hℓ₀ hthr Bad cs T hT hd hag
 
-/-! ## The descent as an algorithm -/
-
 end
 end LeanPcs.Protocol.Whir.Sound

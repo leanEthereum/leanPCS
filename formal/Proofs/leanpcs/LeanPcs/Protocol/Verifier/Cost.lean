@@ -114,15 +114,7 @@ theorem costs_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
       simpa using hr
     all_goals simp only [List.length_cons, Nat.succ_mul, roundCost]; omega
 
-/-! ## The bus -/
-
 end Phases
-
-/-! ## The bus depth -/
-
-/-! ## The announced sizes -/
-
-/-! ## The table sumcheck and the public input -/
 
 /-! ## WHIR -/
 
@@ -182,12 +174,6 @@ theorem openCost_mono {height : ℕ} {k k' : ℕ} (h : k ≤ k') :
   unfold VerifierProgram.openCost; exact Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h)
 
 end Whir
-
-/-! ## Every admissible ladder -/
-
-/-! ## The whole program -/
-
-/-! ## The seed and the query bound -/
 
 end
 end LeanPcs.Protocol.Verifier

@@ -44,8 +44,6 @@ open Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Protocol.EndT
 
 @[expose] public section
 
-/-! ## The ladder -/
-
 /-! ## The stack claims -/
 
 /-- The batched basis of the stack claims, `p ↦ Σ_k s_k·w_k(p)` (`verify_stacked_opening`'s
@@ -117,8 +115,6 @@ theorem multilinearEval_basisTable {μ : ℕ} (hμ : laneBits ≤ μ) (scales : 
   have hB := isMultilinearFn_batchedBasis scales claims hml
   rw [Nat.add_comm] at hB
   exact multilinearEval_tableOf (isMultilinearFn_rotate hB) p hp
-
-/-! ## The opening -/
 
 end
 end LeanPcs.Protocol.Whir.Complete

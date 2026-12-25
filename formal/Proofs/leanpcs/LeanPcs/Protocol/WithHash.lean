@@ -84,8 +84,6 @@ open OracleComp OracleSpec
 open Common (permutationOracleSpec PermutationEdges)
 open scoped ENNReal
 
-/-! ### The verifier with a hash, and the oracle calls -/
-
 /-! ### The oracle calls -/
 
 /-- The verifier's and the honest prover's calls: Keccak-256, a function from byte strings to
@@ -159,8 +157,6 @@ noncomputable def RpmVcv.runAdversaryThen {α β : Type}
   let (z, perms, transcript) ← (simulateQ loggedRandomPermutationOracles A).run ([], [])
   let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
   return ((z, v), transcript)
-
-/-! ### Completeness -/
 
 end LeanPcs
 

@@ -703,14 +703,6 @@ theorem siblingsOf_eq (levels : List (List (ℕ × Digest256 × Digest256))) (q 
   rw [siblingsOf_eq]
   exact Merkle.length_siblingsOf levels q
 
-/-! ## The opening, a missing answer stopping it -/
-
-/-! ## Any monad -/
-
-/-! ## In `Id` -/
-
-/-! ## Counting the hashes -/
-
 end LeanPcs.Protocol.Compile
 
 end

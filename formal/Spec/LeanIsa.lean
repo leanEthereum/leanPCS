@@ -364,8 +364,6 @@ noncomputable def run {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImag
   | n + 1, r =>
     if r = Registers.final program then none else step program memory r >>= run program memory n
 
-/-! ## Instruction counts -/
-
 end LeanPcs.Semantics
 
 namespace LeanPcs.Arithmetization

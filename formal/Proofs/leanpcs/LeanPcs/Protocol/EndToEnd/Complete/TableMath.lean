@@ -43,8 +43,6 @@ open LeanPcs.Protocol.EndToEnd Finset
 
 @[expose] public section
 
-/-! ## Polynomials in each coordinate -/
-
 /-! ## The equality kernel as a product -/
 
 /-- `eq_eval` of two points of `h` coordinates is the product over the coordinates. -/
@@ -84,10 +82,6 @@ theorem multilinearEval_boolPoint_getD : ∀ (m : ℕ) (t : List E) (y : ℕ), t
       simp only [h1, ↓reduceIte, h2]
       rw [CharTwo.add_self_eq_zero (1 : E)]
       ring
-
-/-! ## The verifier's table weights -/
-
-/-! ## The number of rounds -/
 
 end
 end LeanPcs.Protocol.EndToEnd.Complete

@@ -189,6 +189,4 @@ theorem sum_T'_eq_cube (w : Membership.F1.Wiring Membership.F0.R') (q : E[X]) :
 
 end Membership.Completeness.Honest
 
-/-! ## Axioms -/
-
 end

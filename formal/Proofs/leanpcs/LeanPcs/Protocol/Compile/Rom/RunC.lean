@@ -200,7 +200,5 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
         exact ⟨hist, by simp only [xrunC, hroot, ho, hh]⟩
     · simp [pure] at hr
 
-/-! ## Simulation commutes with the run -/
-
 end
 end LeanPcs.Protocol.Compile.Rom

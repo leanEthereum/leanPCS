@@ -99,15 +99,5 @@ theorem multilinearEval_boolPoint {m : ℕ} {t : List E} (ht : t.length = 2 ^ m)
     rw [eqEval_boolPoint_boolPoint m i l (mem_range.mp hi) hl]]
   simp [mem_range.mpr hl]
 
-/-! ## Polynomial dependence on one coordinate -/
-
-/-! ## The trees -/
-
-/-! ## One step -/
-
-/-! ## The walk -/
-
-/-! ## The GKR -/
-
 end
 end LeanPcs.Protocol.EndToEnd.Complete

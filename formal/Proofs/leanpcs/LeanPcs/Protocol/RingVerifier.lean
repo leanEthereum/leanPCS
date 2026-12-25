@@ -92,9 +92,5 @@ theorem ringWeight_fold (y : List E) :
     simp only [List.map_map, e, List.map_id, e']
     ring
 
-/-! ## The program -/
-
-/-! ## The bad challenges -/
-
 end
 end LeanPcs.Protocol.Ring

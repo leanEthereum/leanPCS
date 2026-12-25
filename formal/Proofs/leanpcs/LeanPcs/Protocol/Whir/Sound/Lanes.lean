@@ -54,8 +54,6 @@ def foldN {ι : Type*} (s : E) (O : ℕ → ι → E) : ℕ → ι → E :=
 def foldsN {ι : Type*} (s : List E) (O : ℕ → ι → E) : ℕ → ι → E :=
   s.foldl (fun O c ↦ foldN c O) O
 
-/-! ## Equality weights of integer indices -/
-
 /-! ## `multilinear_eval` -/
 
 /-- One `foldPairs` step is one `foldN` on an even-length table. -/

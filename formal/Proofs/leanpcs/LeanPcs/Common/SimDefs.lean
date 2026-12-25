@@ -78,6 +78,3 @@ noncomputable def advS2 {α : Type} (A : OracleComp (dSpec Msg Dg (SpState Dg E 
 end Setting
 
 end Common
-
-/-! ## The challenges as a random oracle -/
-

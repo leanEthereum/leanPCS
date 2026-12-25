@@ -919,6 +919,4 @@ theorem tower_tx_target (s : Cube (3 + 3) → E) (f : Fin 6 → E) :
 
 end Pi1.Flock.Uni
 
-/-! ## Axiom guards -/
-
 end

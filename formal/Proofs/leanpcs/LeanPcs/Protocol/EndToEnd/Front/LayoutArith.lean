@@ -70,11 +70,5 @@ theorem getElem_boolPoint (len n i : ℕ) (h : i < (boolPoint len n).length) :
     (boolPoint len n)[i] = if n.testBit i then 1 else 0 := by
   simp [boolPoint]
 
-/-! ## Multilinear evaluation -/
-
-/-! ## The equality kernel -/
-
-/-! ## Equality claims on the stack -/
-
 end
 end LeanPcs.Protocol.EndToEnd.Front

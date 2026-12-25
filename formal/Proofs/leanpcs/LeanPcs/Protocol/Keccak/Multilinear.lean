@@ -110,9 +110,5 @@ def bitsE : ℕ → ℕ → List E
   | _, 0 => rfl
   | z, m + 1 => by simp [bitsE, bitsE_length (z / 2) m]
 
-/-! ## The verifier's evaluations -/
-
-/-! ## Degrees in one coordinate -/
-
 end
 end LeanPcs.Protocol.KeccakGkr

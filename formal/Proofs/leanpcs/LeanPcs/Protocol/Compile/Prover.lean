@@ -75,8 +75,6 @@ open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Pro
 
 @[expose] public section
 
-/-! ## The interactive honest prover -/
-
 /-! ## The compiled honest prover -/
 
 section Prover
@@ -101,10 +99,6 @@ def findNonce (bits : ℕ) (sp : Sponge) (fuel : ℕ) : Option E :=
 
 end Prover
 
-/-! ## From the interactive run to `AcceptsFrom` -/
-
-/-! ## The Merkle openings -/
-
 /-! ## The simulation -/
 
 section Simulation
@@ -120,10 +114,6 @@ theorem powOk_of_findNonce {bits : ℕ} {sp : Sponge} {fuel : ℕ} {n : E}
   exact h
 
 end Simulation
-
-/-! ## Completeness -/
-
-/-! ## When the prover produces a proof -/
 
 end
 end LeanPcs.Protocol.Compile

@@ -52,8 +52,6 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-/-! ## The prover with the hash in any monad -/
-
 /-! ## The `Id` instance is the pure prover -/
 
 section Pure
@@ -77,10 +75,6 @@ theorem findNonceBelow_id (bits : ℕ) (sp : Sponge) (fuel : ℕ) :
   rw [searchM_id, List.range_eq_range']
 
 end Pure
-
-/-! ## Simulation commutes with the prover -/
-
-/-! ## From a log's answers to a hash function and a permutation -/
 
 /-! ## The prover's queries -/
 

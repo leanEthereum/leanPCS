@@ -81,8 +81,6 @@ theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β �
   | commit w k ih => simp only [bind, ih]
   | query k ih => simp only [bind, ih]
 
-/-! ### Replay along a history -/
-
 end
 
 end LeanPcs.WhirProver.Script
@@ -250,8 +248,6 @@ theorem follow_follows {β : Type} [Inhabited β] {Q : β → Prop} (cs : Commit
   | .fail, h | .read _, h | .commit _ _ _ _, h | .query _ _ _, h => h.elim
 
 end Follows
-
-/-! ## The run against a replayed script -/
 
 end
 end LeanPcs.Protocol.Whir.Complete

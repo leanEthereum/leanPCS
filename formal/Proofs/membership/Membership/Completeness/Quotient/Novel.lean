@@ -190,6 +190,4 @@ end Poly
 
 end Membership.Completeness.Novel
 
-/-! ## Axioms -/
-
 end

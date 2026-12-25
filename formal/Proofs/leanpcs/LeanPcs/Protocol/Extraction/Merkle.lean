@@ -123,21 +123,5 @@ theorem bytesDigest_digestBytes_append (d : Digest dw) (rest : Bytes) :
   rw [Vector.length_toList] at key
   rw [toList_bytesDigest, Merkle.digestBytes, key]
 
-/-! ## The answer table -/
-
-/-! ## Climbing -/
-
-/-! ## Top-down descent -/
-
-/-! ## Top-down = bottom-up -/
-
-/-! ## The committed word -/
-
-/-! ## The extractor's tree
-
-The extractor inverts the tree of four-word digests with its own definitions
-(`Extraction/Extractor.lean`), which the cost machine's program is compiled from. They are the
-tree's at any width (`Tree`), at four words. -/
-
 end
 end LeanPcs.Extraction.MerkleProofs

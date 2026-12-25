@@ -289,8 +289,6 @@ theorem exists_after_concat_iff {c : Free Q A α} {τ : Transcript Q A} {x : (q 
     obtain ⟨r, rfl, _⟩ := after_query_cons_iff.mp h₂
     exact ⟨k, h₁⟩
 
-/-! ## Deterministic answerers -/
-
 /-! ## Traces of a run in an environment -/
 
 /-- **A trace**: the moves, each with its answer and the environment's state after it, oldest

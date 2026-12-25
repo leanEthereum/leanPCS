@@ -308,6 +308,4 @@ theorem den_ne_zero (hW : wiringCheck = true) (st : Statement) (u v : Array K) {
 
 end Membership.Completeness.Honest
 
-/-! ## Axioms -/
-
 end

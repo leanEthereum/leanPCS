@@ -27,20 +27,6 @@ open Spec.Field
 
 @[expose] public section
 
-/-! ## Addressing -/
-
-/-! ## Readers and decision procedures -/
-
-/-! ## Memory -/
-
-/-! ### Load-bearing lemmas -/
-
-/-! ## Instruction -/
-
-/-! ### Proof helpers -/
-
-/-! ### Load-bearing lemmas -/
-
 /-! ## Lanes -/
 
 /-- A `K` word is the word of its lane. -/
@@ -49,13 +35,7 @@ open Spec.Field
 /-- A lane is the lane of its word. -/
 @[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
-/-! ## Step -/
-
-/-! ### Load-bearing lemmas -/
-
 /-! ## Execution -/
-
-/-! ### The register sequence of a trace -/
 
 /-! ### Load-bearing lemmas -/
 

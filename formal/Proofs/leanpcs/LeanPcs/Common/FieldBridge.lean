@@ -55,13 +55,6 @@ def E.ringEquivExt : E ≃+* Ext3 :=
 @[simp] theorem E.toExt_div (x y : E) : (x / y).toExt = x.toExt / y.toExt :=
   map_div₀ E.ringEquivExt x y
 
-/-! ## The statement's field primitives are CompPoly's
-
-Each primitive of the statement's fields is, through the ring isomorphisms `K.toBF` and `E.toExt`,
-the CompPoly definition it stands for (`K` as `BF64`, `E` as `Ext3`): the arithmetic above, and the
-conversions below (`K.ofLane`, `K.lane` and `E.ofLimbs` by `K.toBF`'s and `E.toExt`'s
-definitions). -/
-
 end Spec.Field
 
 end

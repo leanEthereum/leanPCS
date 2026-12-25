@@ -21,8 +21,6 @@ namespace LeanPcs.WhirProver
 open Spec.Field LeanPcs.Semantics LeanPcs.Arithmetization
 open LeanPcs.Protocol.Verifier
 
-/-! ## The run -/
-
 /-! ## The rows -/
 
 /-- The rows built so far: the six tables' rows, the memory cells' and the bytecode slots'

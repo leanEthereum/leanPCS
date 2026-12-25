@@ -132,6 +132,4 @@ end Ntt
 
 end Membership.Claims
 
-/-! ## Axioms -/
-
 end

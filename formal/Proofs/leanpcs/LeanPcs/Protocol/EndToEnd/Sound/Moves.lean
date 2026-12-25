@@ -173,8 +173,6 @@ theorem ite {q : Prop} [Decidable q] {p p' : VerifierProgram α} (hp : q → Mov
   · exact hp ‹_›
   · exact hp' ‹_›
 
-/-! ## Challenges first -/
-
 /-! ## Along histories -/
 
 /-- The program after a history of an allowed program is allowed. -/
@@ -277,10 +275,6 @@ theorem moves_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
           obtain ⟨point, final⟩ := r
           exact Moves.pure trivial
 
-/-! ### The sizes, the table sumcheck and the public input -/
-
-/-! ### The Keccak reduction and ring switching -/
-
 /-! ### The WHIR opening -/
 
 theorem moves_sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
@@ -297,10 +291,6 @@ theorem startsSample_sampleQueries {R : β → Prop} {depth count : ℕ} (hc : c
   unfold sampleQueries sampleQueriesAux
   simp only [Nat.add_one_ne_zero, ↓reduceIte]
   trivial
-
-/-! ### The whole program -/
-
-/-! ## At `64` bits -/
 
 end Phases
 
