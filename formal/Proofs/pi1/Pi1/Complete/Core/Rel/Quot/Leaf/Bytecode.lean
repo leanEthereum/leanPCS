@@ -21,7 +21,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (nov natDegree_nov_lt natDegree_novK novK)
 open Base.Novel (getD_ofFn)
 
 /-! ## The instruction tuple's fingerprint -/
@@ -51,21 +51,21 @@ theorem bcPrintP_natDegree {w : Array E} {β : E} {S : ℕ → E[X]} {n : ℕ} (
 
 /-- The slots' polynomials, slot `2` given. -/
 noncomputable def slotPolys (lb : ℕ) (slots : ℕ → Array K) (two : E[X]) (s : ℕ) : E[X] :=
-  if s = 2 then two else memPoly lb (slots s)
+  if s = 2 then two else novK lb (slots s)
 
 /-- **The bytecode's leaf numerator** `R · D_fin + D_init`. -/
 noncomputable def bcNum (lb : ℕ) (slots : ℕ → Array K) (final : Array K) (R : E[X]) (w : Array E) (β : E) : E[X] :=
-  R * bcPrintP w β (slotPolys lb slots (memPoly lb final)) + bcPrintP w β (slotPolys lb slots 1)
+  R * bcPrintP w β (slotPolys lb slots (novK lb final)) + bcPrintP w β (slotPolys lb slots 1)
 
 theorem bcNum_natDegree {lb : ℕ} (slots : ℕ → Array K) (final : Array K) {R : E[X]} (hR : R.natDegree < 2 ^ lb)
     (w : Array E) (β : E) : (bcNum lb slots final R w β).natDegree < 2 ^ lb - 1 + 2 ^ lb := by
   have hp : 0 < 2 ^ lb := by positivity
-  have hfin := bcPrintP_natDegree (w := w) (β := β) (S := slotPolys lb slots (memPoly lb final)) hp fun s ↦ by
-    unfold slotPolys; split_ifs <;> exact natDegree_memPoly_lt _ _
+  have hfin := bcPrintP_natDegree (w := w) (β := β) (S := slotPolys lb slots (novK lb final)) hp fun s ↦ by
+    unfold slotPolys; split_ifs <;> exact natDegree_novK _ _
   have hinit := bcPrintP_natDegree (w := w) (β := β) (S := slotPolys lb slots 1) hp fun s ↦ by
     unfold slotPolys; split_ifs
     · rw [natDegree_one]; exact hp
-    · exact natDegree_memPoly_lt _ _
+    · exact natDegree_novK _ _
   unfold bcNum
   refine natDegree_lt_add ((natDegree_mul_le).trans_lt ?_) (by omega)
   omega
@@ -179,12 +179,12 @@ theorem bcNum_vanishes {trace : Trace} {program : Spec.KeccakVm.Program} {weight
     split_ifs with h2
     · exact htwo
     · dsimp only
-      rw [honestSlots_getD lb program hs, memPoly_novelK hlb _ hj, getD_ofFn _ hj]
+      rw [honestSlots_getD lb program hs, novK_novelK hlb _ hj, getD_ofFn _ hj]
   have hleaf := hH.leaf b hb j (by rw [hbr]; exact hj)
   rw [hleaves] at hleaf
   unfold bcNum
   rw [Polynomial.eval_add, Polynomial.eval_mul, bcPrintP_eval, bcPrintP_eval, blockPoly_eval hlb hpos hj,
-    bytecodePrint_congr weights beta (hslot _ (trace.bytecodeFinal.getD j 0) (memPoly_novelK hlb _ hj)),
+    bytecodePrint_congr weights beta (hslot _ (trace.bytecodeFinal.getD j 0) (novK_novelK hlb _ hj)),
     bytecodePrint_congr weights beta (hslot 1 1 (by rw [Polynomial.eval_one, ofK_one]))]
   exact add_eq_zero_of_eq hleaf
 

@@ -19,11 +19,11 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values
-open Pi1.Complete.Core.Quot (memPoly)
+open Base.Novel (novK)
 
 /-- **Basis-`B` coefficients at the digits of `t`** are the values' novel polynomial at `t`. -/
 theorem mleB_bCoefficients (v : ℕ) (vals : Array K) (hvals : vals.size = 2 ^ v) {n : ℕ} (hn : v ≤ n) (t : E) :
-    mleB (bCoefficients v vals) (digitsE t n) = (memPoly v (novelK v vals)).eval t := by
+    mleB (bCoefficients v vals) (digitsE t n) = (novK v (novelK v vals)).eval t := by
   have hnov : bCoefficients v vals = subsetSums v (novelK v vals) := by
     unfold novelK
     rw [Pi1.Stack.ofFn_getD vals hvals]
@@ -92,7 +92,7 @@ theorem stackK_tuple (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 
 /-- **The address at `t`.** -/
 theorem address_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) (t : E) :
     mleB (stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .address)
-      (digitsAt trace.shape t) = (memPoly trace.shape.logMemory (Pi1.Complete.Core.Quot.honestAddress
+      (digitsAt trace.shape t) = (novK trace.shape.logMemory (Pi1.Complete.Core.Quot.honestAddress
         trace.shape.logMemory)).eval t := by
   rw [stackK_address trace program hlm, C1.digitsAt_eq_digitsE]
   exact mleB_bCoefficients _ _ Array.size_ofFn (C1.logMemory_le_digits trace.shape) t
@@ -103,7 +103,7 @@ theorem slot_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) 
     mleB (Array.ofFn (n := 2 ^ trace.shape.logBytecode) fun k ↦
         (stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple).getD
           (s + 16 * k.val) 0) (digitsAt trace.shape t) =
-      (memPoly trace.shape.logBytecode
+      (novK trace.shape.logBytecode
         ((Pi1.Complete.Core.Quot.honestSlots trace.shape.logBytecode program).getD s #[])).eval t := by
   have hB : (slotB trace.shape program s).size = 2 ^ trace.shape.logBytecode := by
     unfold slotB; rw [Pi1.Stack.bCoefficients_size, Array.size_ofFn]
@@ -135,7 +135,7 @@ variable {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput : Bytes}
 /-- **The memory's limb `k` at `t`.** -/
 theorem memAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (t : E) {k : ℕ} (hk : k < 4) :
     memoryAt trace.shape (c1Of trace) (digitsAt trace.shape t) k =
-      (memPoly trace.shape.logMemory (novelK trace.shape.logMemory (trace.memory.getD k #[]))).eval t := by
+      (novK trace.shape.logMemory (novelK trace.shape.logMemory (trace.memory.getD k #[]))).eval t := by
   rw [← memory_value trace program c2 k, C1.hst_c1]
   exact C1.hmem_honest hF t hk
 
@@ -147,7 +147,7 @@ theorem c1_bytecodeFinal_mem (s : Shape) : (Column.bytecodeFinal, s.logBytecode,
 theorem finalAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (t : E)
     (hlb : trace.shape.logBytecode ≤ digitCount trace.shape) :
     bytecodeFinalAt trace.shape (c1Of trace) (digitsAt trace.shape t) =
-      (memPoly trace.shape.logBytecode (novelK trace.shape.logBytecode trace.bytecodeFinal)).eval t := by
+      (novK trace.shape.logBytecode (novelK trace.shape.logBytecode trace.bytecodeFinal)).eval t := by
   rw [← bytecodeFinal_value trace program c2, C1.hst_c1, C1.digitsAt_eq_digitsE]
   exact C1.c1_read trace (fun _ _ hm ↦ c1_bytecodeFinal hm) (c1_bytecodeFinal_mem _) trace.bytecodeFinal rfl
     hF.bytecodeFinal_size hlb t

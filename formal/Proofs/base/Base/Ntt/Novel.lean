@@ -20,7 +20,7 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 `natDegree_nov_lt`, `coeff_nov_top`, `mul_nov` (the product by `w_s`, `mulCoeff`; `mulX_getD`: the statement's `mulX`),
 `tablePoly_cube`. Then the transform as a novel-basis polynomial: `nov_eval_K`, `values_getD_nov_K` (and `_E`):
 `values m o c` holds `nov 0 m c` at the points `o + B(p)`, and `coefficients m o v` interpolates `v` there
-(`nov_coefficients_K`, `_E`).
+(`nov_coefficients_K`, `_E`). An array's novel-basis polynomial over `E`, its entries in `E` or `K`: `novE`, `novK`.
 -/
 
 @[expose] public section
@@ -327,6 +327,24 @@ theorem map_nov (k : ℕ) (f : ℕ → K) :
   split_ifs
   · exact Base.Ntt.map_digitPoly _
   · exact Polynomial.map_one _
+
+/-- **The novel-basis polynomial** of `2^m` coefficients in `E`. -/
+noncomputable def novE (m : ℕ) (a : Array E) : E[X] := nov 0 m fun j ↦ a.getD j 0
+
+/-- **The novel-basis polynomial** of `2^m` coefficients in `K`, over `E`. -/
+noncomputable def novK (m : ℕ) (a : Array K) : E[X] := nov 0 m fun j ↦ ofK (a.getD j 0)
+
+/-- `novE m a` has degree below `2^m`. -/
+theorem natDegree_novE (m : ℕ) (a : Array E) : (novE m a).natDegree < 2 ^ m := natDegree_nov_lt m _
+
+/-- `novK m a` has degree below `2^m`. -/
+theorem natDegree_novK (m : ℕ) (a : Array K) : (novK m a).natDegree < 2 ^ m := natDegree_nov_lt m _
+
+/-- `novK m a` at a point of `K` is the novel-basis polynomial over `K` there. -/
+theorem novK_eval_ofK (m : ℕ) (a : Array K) (x : K) :
+    (novK m a).eval (ofK x) = ofK ((nov 0 m fun j ↦ a.getD j 0).eval x) := by
+  unfold novK
+  rw [show (fun j ↦ ofK (a.getD j 0)) = fun j ↦ algebraMap K E (a.getD j 0) from rfl, ← map_nov, map_eval_ofK]
 
 /-- `nov 0 m f` at a point of `K`. -/
 theorem nov_eval_K (m : ℕ) (f : ℕ → K) (x : K) :

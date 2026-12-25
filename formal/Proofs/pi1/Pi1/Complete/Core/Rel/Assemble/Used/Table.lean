@@ -22,7 +22,7 @@ namespace Pi1.Complete.Core.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
-open Base.Novel (nov)
+open Base.Novel (nov novE)
 
 /-! ## The algebra -/
 
@@ -201,7 +201,7 @@ theorem table_rel (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
   simp only [Polynomial.eval_add, Polynomial.eval_mul, QuotientSecurity.digitPoly_eval] at hev
   have hZ := zact_zpad (rows := rows) (r := b.r) (by have := U.hr25; omega) t
   have hRb : blockR heap b = blockPoly (trace.shape.heights.getD o 0) heap b.position := by
-    unfold blockR blockPoly heapPoly; rw [hr']
+    unfold blockR blockPoly novE; rw [hr']
   have hQ : leafQ trace program (busSquares c 4) beta heap b =
       nov 0 Spec.Membership.basisSize
         (fun a ↦ (leafQuotOf trace program heap (eqTableE (busSquares c 4)) beta b).novel.getD a 0) := rfl

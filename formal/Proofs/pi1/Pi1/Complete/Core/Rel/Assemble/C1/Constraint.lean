@@ -26,7 +26,7 @@ namespace Pi1.Complete.Core.Assemble.C1
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
 open Pi1.Complete.Core.Quot (honestColumns)
 open Pi1.Complete.Core.QuotHonest (invOfT invValsOf quoOfT constraint_exact_deployed)
-open Base.Novel (nov)
+open Base.Novel (nov novK)
 
 /-! ## `C1`'s column list -/
 
@@ -93,8 +93,8 @@ theorem logMemory_le_digits (shape : Shape) : shape.logMemory ≤ digitCount sha
     exact (List.foldl_max_ge _ _).1
   exact this.trans (constraintVars_lt_digitCount shape).le
 
-theorem memPoly_empty (r : ℕ) (t : E) : (Pi1.Complete.Core.Quot.memPoly r #[]).eval t = 0 := by
-  simp [Pi1.Complete.Core.Quot.memPoly, nov]
+theorem novK_empty (r : ℕ) (t : E) : (Base.Novel.novK r #[]).eval t = 0 := by
+  simp [Base.Novel.novK, nov]
 
 theorem getD_map_lt {α β : Type} (a : Array α) (f : α → β) (dα : α) (dβ : β) {c : ℕ} (h : c < a.size) :
     (a.map f).getD c dβ = f (a.getD c dα) := by
@@ -131,13 +131,13 @@ theorem hcol_honest {trace : Trace} {program : Program} {publicInput : Bytes}
     rw [hz] at h0
     refine h0.trans ?_
     unfold Pi1.Complete.Core.Quot.colP honestColumns
-    rw [getD_map_ge _ _ #[] (by rw [hwidth]; omega), memPoly_empty]
+    rw [getD_map_ge _ _ #[] (by rw [hwidth]; omega), novK_empty]
 
 /-- **Every counters' inverse column of the honest `C1`** at the digits of `t` is its polynomial at `t`. -/
 theorem hinv_honest (trace : Trace) (t : E) {table : Table} (ht : table ∈ tables) :
     columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) (.inverse table.opcode)
         ((digitsAt trace.shape t).take (trace.shape.heights.getD table.opcode 0)) =
-      (Pi1.Complete.Core.Quot.memPoly (trace.shape.heights.getD table.opcode 0) (invOfT trace table.opcode)).eval t := by
+      (Base.Novel.novK (trace.shape.heights.getD table.opcode 0) (invOfT trace table.opcode)).eval t := by
   rw [digitsAt_eq_digitsE, c1_read trace (fun _ _ hm ↦ c1_inverse hm) (c1_inverse_mem _ ht)
     (inverseColumn trace table.opcode) rfl
     Array.size_ofFn (height_le_digits trace.shape table.opcode) t]
@@ -148,7 +148,7 @@ theorem hmem_honest {trace : Trace} {program : Program} {publicInput : Bytes}
     (hF : TraceFacts trace program publicInput) (t : E) {k : ℕ} (hk : k < 4) :
     columnAt (StackLayout.new (c1Columns trace.shape), c1Of trace) (.memory k)
         ((digitsAt trace.shape t).take trace.shape.logMemory) =
-      (Pi1.Complete.Core.Quot.memPoly trace.shape.logMemory (novelK trace.shape.logMemory (trace.memory.getD k #[]))).eval t := by
+      (Base.Novel.novK trace.shape.logMemory (novelK trace.shape.logMemory (trace.memory.getD k #[]))).eval t := by
   rw [digitsAt_eq_digitsE]
   exact c1_read trace (fun _ _ hm ↦ Values.c1_memory hm) (c1_memory_mem _ hk) (trace.memory.getD k #[]) rfl
     (hF.memory_size.2 k hk) (logMemory_le_digits trace.shape) t
@@ -198,7 +198,7 @@ theorem constraint_holds_honest (hFA : Values.flushesAgree = true) {trace : Trac
     fun table ht c ↦ hcol_honest hF t ht c
   have hmem : ∀ k < 3, columnAt (Values.hst trace program c2 .c1) (.memory k)
       ((digitsAt trace.shape t).take trace.shape.logMemory) =
-        (Pi1.Complete.Core.Quot.memPoly trace.shape.logMemory
+        (Base.Novel.novK trace.shape.logMemory
           ((((List.range 4).map fun k ↦ novelK trace.shape.logMemory (trace.memory.getD k #[])).take 3).getD k
             #[])).eval t := fun k hk ↦ by
     have e : (((List.range 4).map fun k ↦ novelK trace.shape.logMemory (trace.memory.getD k #[])).take 3).getD k

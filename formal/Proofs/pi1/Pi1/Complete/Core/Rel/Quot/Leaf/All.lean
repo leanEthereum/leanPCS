@@ -20,7 +20,7 @@ open Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
-open Base.Novel (nov)
+open Base.Novel (nov novE)
 
 /-- **The leaf quotient `c2Of` makes of a block.** -/
 def leafQuotOf (trace : Trace) (program : Spec.KeccakVm.Program) (heap : Array E) (weights : Array E) (beta : E)
@@ -114,7 +114,7 @@ theorem treeQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {w
     (hh30 : trace.shape.heap.h ≤ 30) :
     let h := trace.shape.heap.h
     ∃ q : ℕ → E, (∀ a, 2 ^ h + 1 ≤ a → q a = 0) ∧
-      treeNum (heapPoly h (coefficientsE h 0 heap)) = nov 0 basisSize q * digitPoly h ∧
+      treeNum (novE h (coefficientsE h 0 heap)) = nov 0 basisSize q * digitPoly h ∧
       (treeQuotient h (coefficientsE h 0 heap)).novel =
         Array.ofFn (n := 2 ^ h + 2 ^ min 13 (h - 1)) (fun a ↦ q a.val) ∧
       (treeQuotient h (coefficientsE h 0 heap)).holds = true ∧

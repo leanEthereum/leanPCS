@@ -22,7 +22,7 @@ open Finset Polynomial QuotientSecurity
 namespace Pi1.Complete.Core.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
-open Base.Novel (nov natDegree_nov_lt)
+open Base.Novel (nov natDegree_nov_lt novK novK_eval_ofK)
 open Base.Novel (getD_ofFn)
 
 /-- The rows' table of the lane copies' constants (`constraintPartQuotient`'s `rowsTable`). -/
@@ -153,10 +153,10 @@ theorem partPieceSha3_spec {part : ConstraintPart} {columns : Array (Array K)} {
     intro c hc
     rw [valuesOnK_getD hr36 _ hc hdiv hlt hi]
     unfold colP
-    rw [memPoly_eval]
+    rw [novK_eval_ofK]
   have hiv : ofK ((valuesOnK part.r inverse first p).getD i 0) =
-      (memPoly part.r inverse).eval (ofK (point (first + i))) := by
-    rw [valuesOnK_getD hr36 _ hinv hdiv hlt hi, memPoly_eval]
+      (novK part.r inverse).eval (ofK (point (first + i))) := by
+    rw [valuesOnK_getD hr36 _ hinv hdiv hlt hi, novK_eval_ofK]
   have hie : part.copies.isEmpty = false := by
     cases h : part.copies with
     | nil => exact absurd h hne
@@ -216,7 +216,7 @@ theorem foldl_lanes_natDegree (r : ℕ) (columns : Array (Array K)) (n : ℕ) (h
     rw [List.foldl_cons]
     refine foldl_lanes_natDegree r columns n hn l _ (natDegree_lt_add h ((natDegree_C_mul_le _ _).trans_lt ?_))
     have := natDegree_nov_lt r (fun j ↦ ofK ((columns.getD x.2.1 #[]).getD j 0))
-    unfold colP memPoly
+    unfold colP novK
     omega
 
 /-- **`Q_W`'s part of the `SHA3` table is exact**: besides a table's facts, every lane is its `q_flock` word plus its
@@ -263,7 +263,7 @@ theorem constraintPartSha3_exact (part : ConstraintPart) (cols : Array (Array K)
     rw [eval_add, hvan0 j hj, zero_add, eval_add, cube_domain hok hr hj]
     have hl := foldl_copies_eval' part.r (cols.map (novelK part.r)) (point j) part.copies
       (vals := fun x ↦ ofK ((cols.getD x.2.1 #[]).getD j 0))
-      (fun x hx ↦ by unfold colP; rw [hgetDc x hx, memPoly_eval, novelK_eval hr36 _ hj]) 0
+      (fun x hx ↦ by unfold colP; rw [hgetDc x hx, novK_eval_ofK, novelK_eval hr36 _ hj]) 0
     rw [eval_zero] at hl
     rw [← hl, rowsTableOf, getD_ofFn _ hj]
     have hrow : (part.copies.foldl (fun acc x ↦ acc + x.1 * ofK ((cols.getD x.2.1 #[]).getD j 0)) 0) =
