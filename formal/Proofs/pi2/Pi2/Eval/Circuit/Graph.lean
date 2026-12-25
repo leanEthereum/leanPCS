@@ -109,7 +109,7 @@ def callOk (id : Nat) (msg : Array Bit) : Bool :=
   let r := tr.rates.getD id #[]
   let lanes := max 4 (r.size / 64)
   let last := insts.getD (k0 + T - 1) default
-  chainOk c F insts ks msg lanes && d.size == 256 && decide (r.size ≤ 1088) && r.size % 64 == 0 &&
+  chainOk c F keccakDomain insts ks msg lanes && d.size == 256 && decide (r.size ≤ 1088) && r.size % 64 == 0 &&
     (List.range 256).all (fun i ↦ F.producerOf (d.getD i 0) != noneV &&
       F.producerOf (d.getD i 0) == last.outPos (i / 64) (i % 64)) &&
     (List.range r.size).all (fun i ↦ F.producerOf (r.getD i 0) != noneV &&

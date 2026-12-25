@@ -12,8 +12,8 @@ and the compiler's trace:
 * each of π1's zero checks is a constant zero, or a zero port's limbs are its image's limbs (`zeroPortsOk`);
 * each hashed claim (`claimOk`): its message spells `tag32("leanPCS-claim") ‖ claim` (the claim's words as chunks:
   constant bytes, stream bytes, an element's 24 bytes, `claimChunks`; an element neither constant nor a hashed read
-  spelled by free bits whose packings equal its limbs, by a zero port of their sums); `K320`'s two Keccak-256 chains
-  on it; its hash's five limbs packed into its port.
+  spelled by free bits whose packings equal its limbs, by a zero port of their sums); SHAKE256-320's chain on it;
+  its hash's five limbs packed into its port.
 
 The definitions alone, without the proofs about them, so that `pi2-witness-check` compiles no proof module;
 `Pi2.Circuit.Claims` joins them to the proofs.
@@ -140,28 +140,19 @@ def freeOk (fe : FreeElem) (x : Nat) : Bool :=
         (LinForm.atom (fe.bits.getD q 0)).scale (mono (freeExp q)))).add (.atom (L.getD li 0)))) &&
     (List.range c.ports.length).any fun J ↦ (c.ports.getD J default).source == .zero && portLimbsOk c F J fe.sum.toList
 
-/-- `K320`'s chains (`Sponge::k320`): the first permutation, the blocks, the shared ones; the two chains' instances. -/
-def k320Chains (p n : Nat) : List Nat × List Nat :=
-  let blocks := (n + 8) / 1088 + 1
-  let shared := min (n / 1088) (blocks - 1)
-  let ks0 := (List.range blocks).map (p + ·)
-  let ks1 := if shared = 0 then (List.range blocks).map (p + blocks + ·)
-    else (List.range shared).map (p + ·) ++ (List.range (blocks - shared)).map (p + blocks + ·)
-  (ks0, ks1)
+/-- SHAKE256-320's chain (`Sponge::shake256_320`): the instances from the first permutation, one a block. -/
+def shakeChain (p n : Nat) : List Nat := (List.range (n / 1088 + 1)).map (p + ·)
 
-/-- **A hashed claim's hash**: `K320`'s chains on its message checked; its 320 bits the two chains' last outputs; its
-five limbs packing its bytes into its port. -/
+/-- **A hashed claim's hash**: SHAKE256-320's chain on its message checked; its 320 bits the last instance's first
+five lanes; its five limbs packing its bytes into its port. -/
 def hashOk (i : Nat) (cr : ClaimRec) : Bool :=
-  let (ks0, ks1) := k320Chains cr.perm cr.message.size
-  let last0 := insts.getD (ks0.getLast?.getD 0) default
-  let last1 := insts.getD (ks1.getLast?.getD 0) default
+  let ks := shakeChain cr.perm cr.message.size
+  let last := insts.getD (ks.getLast?.getD 0) default
   let J := portOf c (.claimHash i)
-  chainOk c F insts ks0 (cr.message ++ constantBits [0]) 4 &&
-      chainOk c F insts ks1 (cr.message ++ constantBits [1]) 4 &&
+  chainOk c F shakeDomain insts ks cr.message 5 &&
     cr.hash.size == 320 &&
     (List.range 320).all (fun j ↦ F.producerOf (cr.hash.getD j 0) != noneV &&
-      F.producerOf (cr.hash.getD j 0) == if j < 256 then last0.outPos (j / 64) (j % 64)
-        else last1.outPos ((j - 256) / 64) ((j - 256) % 64)) &&
+      F.producerOf (cr.hash.getD j 0) == last.outPos (j / 64) (j % 64)) &&
     cr.limbs.size == 5 && (List.range 5).all (fun l ↦ packBytes c F (cr.limbs.getD l 0) cr.hash (8 * l) 8) &&
     (c.ports.getD J default).source == .claimHash i && portLimbsOk c F J cr.limbs.toList
 

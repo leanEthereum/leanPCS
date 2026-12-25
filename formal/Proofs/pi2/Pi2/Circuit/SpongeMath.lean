@@ -5,15 +5,17 @@ public import LeanPcs.Protocol.Rpm.Lanes
 public import Spec.Bytes
 public import Base.Keccak.Bits
 public import Pi2.Eval.Circuit.SpongeMath
+public import Spec.Pi2.Compile.Keccak
 
 /-!
-# Keccak-256's sponge, bit by bit
+# Keccak-256's and SHAKE256's sponge, bit by bit
 
-Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `Spec.Keccak.absorbWith`) block by block
-(`spongeAfter`: the state after each block, `keccakStateWith_eq`), and each block's input bit by bit: the state before
-XOR the padded message's bit (`padBit`, pad10*1 with `0x01 … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s
-`bit_of` writes it) in the rate (`sbit_absorbInput`, `msgBit_blockOf`). A byte string's bit `i` is bit `i mod 8` of
-byte `i / 8` (`msgBit`), as the circuit's messages hold them.
+Spec's Keccak-256 (`Spec.keccakStateWith` at Keccak-f[1600], `Spec.Keccak.absorbWith`) and SHAKE256
+(`Spec.LeanPcs.shakeStateWith`) block by block (`spongeAfter`: the state after each block, `keccakStateWith_eq`,
+`shakeStateWith_eq`), and each block's input bit by bit: the state before XOR the padded message's bit (`padBit`: the
+byte `dom` after the message, `0x01` for Keccak-256 and `0x1F` for SHAKE256, and `0x80` at the end of the last block,
+as `crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes it) in the rate (`sbit_absorbInput`, `msgBit_blockOf`).
+A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`msgBit`), as the circuit's messages hold them.
 -/
 
 @[expose] public section
@@ -22,15 +24,26 @@ namespace Pi2.Circuit
 
 open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
 
-/-- Keccak-256's padded message, bit `i`: the message's, then `0x01`'s bit after it and `0x80`'s at the end of the
-last block (`Sponge::absorb`'s `bit_of`). -/
-def padBit (data : Spec.Bytes) (i : Nat) : Bool :=
+/-- The padded message, bit `i`: the message's, then the bits of the byte `dom` after it and `0x80`'s at the end of
+the last block (`Sponge::absorb`'s `bit_of`). -/
+def padBit (dom : UInt8) (data : Spec.Bytes) (i : Nat) : Bool :=
   if i < 8 * data.length then msgBit data i
-  else decide (i = 8 * data.length) || decide (i = 1088 * (data.length / 136 + 1) - 1)
+  else (decide (i < 8 * data.length + 8) && dom.toNat.testBit (i - 8 * data.length)) ||
+    decide (i = 1088 * (data.length / 136 + 1) - 1)
+
+/-- The padded last block of `0` to `135` bytes: the byte `dom` after them, zeros, and `0x80` XORed into its last
+byte (`padBlock` at `0x01`, `shakePadBlock` at `0x1F`). -/
+def padBlockD (dom : UInt8) (rest : Spec.Bytes) : Spec.Bytes :=
+  ((rest ++ List.replicate (136 - rest.length) 0).modify rest.length (· ^^^ dom)).modify 135 (· ^^^ 0x80)
+
+theorem padBlock_eq (rest : Spec.Bytes) : padBlock rest = padBlockD Spec.Pi2.Compile.keccakDomain rest := rfl
+
+theorem shakePadBlock_eq (rest : Spec.Bytes) :
+    Spec.LeanPcs.shakePadBlock rest = padBlockD Spec.Pi2.Compile.shakeDomain rest := rfl
 
 /-- Block `b` of the padded message: a whole block, or the padded last one. -/
-def blockOf (data : Spec.Bytes) (b : Nat) : Spec.Bytes :=
-  if 136 * (b + 1) ≤ data.length then (data.drop (136 * b)).take 136 else padBlock (data.drop (136 * b))
+def blockOf (dom : UInt8) (data : Spec.Bytes) (b : Nat) : Spec.Bytes :=
+  if 136 * (b + 1) ≤ data.length then (data.drop (136 * b)).take 136 else padBlockD dom (data.drop (136 * b))
 
 /-- A block XORed into a state's rate (`absorbBlockWith`'s input). -/
 def absorbInput (s : KeccakState) (block : Spec.Bytes) : KeccakState :=
@@ -40,59 +53,64 @@ def absorbInput (s : KeccakState) (block : Spec.Bytes) : KeccakState :=
 def zeroState : KeccakState := Vector.replicate 25 0
 
 /-- **The sponge's state after block `b`**. -/
-def spongeAfter (data : Spec.Bytes) : Nat → KeccakState
-  | 0 => keccakF1600 (absorbInput zeroState (blockOf data 0))
-  | b + 1 => keccakF1600 (absorbInput (spongeAfter data b) (blockOf data (b + 1)))
+def spongeAfter (dom : UInt8) (data : Spec.Bytes) : Nat → KeccakState
+  | 0 => keccakF1600 (absorbInput zeroState (blockOf dom data 0))
+  | b + 1 => keccakF1600 (absorbInput (spongeAfter dom data b) (blockOf dom data (b + 1)))
 
 /-- The sponge's state before block `b`. -/
-def spongeBefore (data : Spec.Bytes) : Nat → KeccakState
+def spongeBefore (dom : UInt8) (data : Spec.Bytes) : Nat → KeccakState
   | 0 => zeroState
-  | b + 1 => spongeAfter data b
+  | b + 1 => spongeAfter dom data b
 
 /-- The state after block `b` is Keccak-f of the state before with block `b` absorbed. -/
-theorem spongeAfter_eq (data : Spec.Bytes) (b : Nat) :
-    spongeAfter data b = keccakF1600 (absorbInput (spongeBefore data b) (blockOf data b)) := by
+theorem spongeAfter_eq (dom : UInt8) (data : Spec.Bytes) (b : Nat) :
+    spongeAfter dom data b = keccakF1600 (absorbInput (spongeBefore dom data b) (blockOf dom data b)) := by
   cases b <;> rfl
 
-/-! ## Spec's sponge is `spongeAfter` -/
+/-! ## Spec's sponges are `spongeAfter` -/
 
-theorem absorbWith_from (data : Spec.Bytes) :
+/-- **An absorbing of whole blocks, then the last padded with `dom`, ends in `spongeAfter`.** -/
+theorem absorb_from (dom : UInt8) (data : Spec.Bytes) (f : Nat → KeccakState → Spec.Bytes → KeccakState)
+    (h0 : ∀ s d, f 0 s d = keccakF1600 (absorbInput s (padBlockD dom d)))
+    (h1 : ∀ k s d, f (k + 1) s d = f k (keccakF1600 (absorbInput s (d.take 136))) (d.drop 136)) :
     ∀ k b, k + b = data.length / 136 →
-      Id.run (absorbWith Spec.keccakPerm k (spongeBefore data b) (data.drop (136 * b))) =
-        spongeAfter data (data.length / 136) := by
+      f k (spongeBefore dom data b) (data.drop (136 * b)) = spongeAfter dom data (data.length / 136) := by
   intro k
   induction k with
   | zero =>
     intro b hkb
     have hb : b = data.length / 136 := by omega
     subst hb
-    rw [spongeAfter_eq]
-    have hblk : blockOf data (data.length / 136) = padBlock (data.drop (136 * (data.length / 136))) := by
+    rw [spongeAfter_eq, h0]
+    have hblk : blockOf dom data (data.length / 136) = padBlockD dom (data.drop (136 * (data.length / 136))) := by
       unfold blockOf
       rw [ite_eq_right (by omega)]
     rw [hblk]
-    rfl
   | succ k ih =>
     intro b hkb
     have e : (data.drop (136 * b)).drop 136 = data.drop (136 * (b + 1)) := by
       rw [List.drop_drop]; exact congrArg (List.drop · data) (by omega)
-    have hblk : blockOf data b = (data.drop (136 * b)).take 136 := by
+    have hblk : blockOf dom data b = (data.drop (136 * b)).take 136 := by
       unfold blockOf
       rw [ite_eq_left (by omega)]
-    have step : Id.run (absorbWith Spec.keccakPerm (k + 1) (spongeBefore data b) (data.drop (136 * b))) =
-        Id.run (absorbWith Spec.keccakPerm k (spongeBefore data (b + 1)) (data.drop (136 * (b + 1)))) := by
-      rw [← e]
-      show Id.run (absorbWith Spec.keccakPerm k (keccakF1600 (absorbInput (spongeBefore data b)
-        ((data.drop (136 * b)).take 136))) ((data.drop (136 * b)).drop rate)) = _
-      rw [← hblk, ← spongeAfter_eq]
-      rfl
-    rw [step]
+    rw [h1, e, ← hblk, ← spongeAfter_eq]
     exact ih (b + 1) (by omega)
 
-/-- **Spec's Keccak-256 sponge is `spongeAfter` at the last block.** -/
+/-- **Spec's Keccak-256 sponge is `spongeAfter` at `0x01`, at the last block.** -/
 theorem keccakStateWith_eq (data : Spec.Bytes) :
-    Id.run (Spec.keccakStateWith Spec.keccakPerm data) = spongeAfter data (data.length / 136) := by
-  have := absorbWith_from data (data.length / 136) 0 (by omega)
+    Id.run (Spec.keccakStateWith Spec.keccakPerm data) =
+      spongeAfter Spec.Pi2.Compile.keccakDomain data (data.length / 136) := by
+  have := absorb_from Spec.Pi2.Compile.keccakDomain data (fun k s d ↦ Id.run (absorbWith Spec.keccakPerm k s d)) (fun _ _ ↦ rfl)
+    (fun _ _ _ ↦ rfl) (data.length / 136) 0 (by omega)
+  rw [Nat.mul_zero, List.drop_zero] at this
+  exact this
+
+/-- **Spec's SHAKE256 sponge is `spongeAfter` at `0x1F`, at the last block.** -/
+theorem shakeStateWith_eq (data : Spec.Bytes) :
+    Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data) =
+      spongeAfter Spec.Pi2.Compile.shakeDomain data (data.length / 136) := by
+  have := absorb_from Spec.Pi2.Compile.shakeDomain data (fun k s d ↦ Id.run (Spec.LeanPcs.shakeAbsorbWith Spec.keccakPerm k s d))
+    (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (data.length / 136) 0 (by omega)
   rw [Nat.mul_zero, List.drop_zero] at this
   exact this
 
@@ -130,11 +148,11 @@ theorem getD_drop (d : Spec.Bytes) (a q : Nat) : (d.drop a).getD q 0 = d.getD (a
   simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
 
 /-- Byte `q` of the padded last block of `0` to `135` bytes. -/
-theorem padBlock_getD (rest : Spec.Bytes) (hr : rest.length < 136) (q : Nat) (hq : q < 136) :
-    (padBlock rest).getD q 0 = if q < rest.length then rest.getD q 0
-      else (if q = rest.length then (1 : UInt8) else 0) ^^^ (if q = 135 then (0x80 : UInt8) else 0) := by
-  simp only [padBlock, rate, padFirst, padLast, List.getD_eq_getElem?_getD, List.getElem?_modify,
-    List.getElem?_append, List.getElem?_replicate]
+theorem padBlockD_getD (dom : UInt8) (rest : Spec.Bytes) (hr : rest.length < 136) (q : Nat) (hq : q < 136) :
+    (padBlockD dom rest).getD q 0 = if q < rest.length then rest.getD q 0
+      else (if q = rest.length then dom else 0) ^^^ (if q = 135 then (0x80 : UInt8) else 0) := by
+  simp only [padBlockD, List.getD_eq_getElem?_getD, List.getElem?_modify, List.getElem?_append,
+    List.getElem?_replicate]
   generalize rest.length = r at hr ⊢
   by_cases hqr : q < r
   · have h1 : ¬ r = q := by omega
@@ -151,28 +169,37 @@ theorem padBlock_getD (rest : Spec.Bytes) (hr : rest.length < 136) (q : Nat) (hq
       simp [h1, Ne.symm h1]
     · simp [h1, h2, Ne.symm h1, Ne.symm h2]
 
-/-- Bit `t` of byte `q` of the padded last block. -/
-theorem padBlock_bit (rest : Spec.Bytes) (hr : rest.length < 136) (q t : Nat) (hq : q < 136) (ht : t < 8) :
-    ((padBlock rest).getD q 0).toNat.testBit t = if q < rest.length then (rest.getD q 0).toNat.testBit t
-      else ((decide (q = rest.length) && decide (t = 0)) || (decide (q = 135) && decide (t = 7))) := by
-  rw [padBlock_getD rest hr q hq]
+/-- Bit `t` of `0x80`. -/
+theorem testBit_x80 {t : Nat} (ht : t < 8) : (0x80 : UInt8).toNat.testBit t = decide (t = 7) := by
+  interval_cases t <;> decide
+
+/-- Bit `t` of byte `q` of the padded last block, `dom` below `0x80`. -/
+theorem padBlockD_bit (dom : UInt8) (hdom : dom.toNat < 128) (rest : Spec.Bytes) (hr : rest.length < 136)
+    (q t : Nat) (hq : q < 136) (ht : t < 8) :
+    ((padBlockD dom rest).getD q 0).toNat.testBit t = if q < rest.length then (rest.getD q 0).toNat.testBit t
+      else ((decide (q = rest.length) && dom.toNat.testBit t) || (decide (q = 135) && decide (t = 7))) := by
+  rw [padBlockD_getD dom rest hr q hq]
   generalize rest.length = r at hr ⊢
   by_cases hqr : q < r
   · rw [ite_eq_left hqr, ite_eq_left hqr]
-  · rw [ite_eq_right hqr, ite_eq_right hqr]
+  · rw [ite_eq_right hqr, ite_eq_right hqr, UInt8.toNat_xor, Nat.testBit_xor]
+    have h7 : dom.toNat.testBit 7 = false := Nat.testBit_eq_false_of_lt (by omega)
     by_cases h1 : q = r <;> by_cases h2 : q = 135
-    · rw [ite_eq_left h1, ite_eq_left h2, decide_eq_true h1, decide_eq_true h2]
-      interval_cases t <;> decide
+    · rw [ite_eq_left h1, ite_eq_left h2, decide_eq_true h1, decide_eq_true h2, testBit_x80 ht]
+      by_cases h : t = 7
+      · subst h; rw [h7]; rfl
+      · simp [h]
     · rw [ite_eq_left h1, ite_eq_right h2, decide_eq_true h1, decide_eq_false h2]
-      interval_cases t <;> decide
-    · rw [ite_eq_right h1, ite_eq_left h2, decide_eq_false h1, decide_eq_true h2]
-      interval_cases t <;> decide
+      simp
+    · rw [ite_eq_right h1, ite_eq_left h2, decide_eq_false h1, decide_eq_true h2, testBit_x80 ht]
+      simp
     · rw [ite_eq_right h1, ite_eq_right h2, decide_eq_false h1, decide_eq_false h2]
-      interval_cases t <;> decide
+      simp
 
-/-- **Block `b`'s bits are the padded message's.** -/
-theorem msgBit_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length / 136) (hi : i < 1088) :
-    msgBit (blockOf data b) i = padBit data (1088 * b + i) := by
+/-- **Block `b`'s bits are the padded message's**, `dom` below `0x80`. -/
+theorem msgBit_blockOf (dom : UInt8) (hdom : dom.toNat < 128) (data : Spec.Bytes) {b i : Nat}
+    (hb : b ≤ data.length / 136) (hi : i < 1088) :
+    msgBit (blockOf dom data b) i = padBit dom data (1088 * b + i) := by
   unfold blockOf msgBit padBit
   split
   next hwhole =>
@@ -185,16 +212,26 @@ theorem msgBit_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length /
     have hlen : (data.drop (136 * (data.length / 136))).length = data.length - 136 * (data.length / 136) :=
       List.length_drop
     have hr : (data.drop (136 * (data.length / 136))).length < 136 := by omega
-    rw [padBlock_bit _ hr _ _ (by omega) (Nat.mod_lt _ (by decide)), hlen]
+    rw [padBlockD_bit dom hdom _ hr _ _ (by omega) (Nat.mod_lt _ (by decide)), hlen]
     by_cases hqr : i / 8 < data.length - 136 * (data.length / 136)
     · rw [ite_eq_left hqr, ite_eq_left (by omega), getD_drop]
       unfold msgBit
       rw [show (1088 * (data.length / 136) + i) / 8 = 136 * (data.length / 136) + i / 8 by omega,
         show (1088 * (data.length / 136) + i) % 8 = i % 8 by omega]
     · rw [ite_eq_right hqr, ite_eq_right (by omega)]
-      rw [Bool.eq_iff_iff]
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
-      omega
+      by_cases hq : i / 8 = data.length - 136 * (data.length / 136)
+      · rw [show 1088 * (data.length / 136) + i - 8 * data.length = i % 8 by omega,
+          decide_eq_true hq, decide_eq_true (show 1088 * (data.length / 136) + i < 8 * data.length + 8 by omega)]
+        have e : (decide (i / 8 = 135) && decide (i % 8 = 7)) =
+            decide (1088 * (data.length / 136) + i = 1088 * (data.length / 136 + 1) - 1) := by
+          rw [Bool.eq_iff_iff]
+          simp only [Bool.and_eq_true, decide_eq_true_eq]
+          omega
+        rw [e]
+      · rw [decide_eq_false hq, decide_eq_false (show ¬ 1088 * (data.length / 136) + i < 8 * data.length + 8 by omega)]
+        rw [Bool.eq_iff_iff]
+        simp only [Bool.false_and, Bool.false_or, Bool.and_eq_true, decide_eq_true_eq]
+        omega
 
 /-- The zero state's bits. -/
 theorem sbit_zeroState (j : Nat) : sbit zeroState j = false := by

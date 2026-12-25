@@ -485,13 +485,13 @@ theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, bne_iff_ne,
     ne_eq, and_assoc] at h
   obtain ⟨hchain, hd, hr, hr64, hdp, hrp⟩ := h
-  have hcs := chain_sound hok hw hchain hI hlen hmsg
+  have hcs := chain_sound hok hw (by decide) hchain hI hlen hmsg
   have hT : msg.size / 1088 = data.length / 136 := by omega
   rw [keccakStateWith_eq]
   -- The last instance's outputs.
   have hout : ∀ i, i / 64 < max 4 ((tr.rates.getD id #[]).size / 64) → i < 1088 →
       push c w ((insts.getD (tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1) default).outPos (i / 64) (i % 64)) =
-        ofBool (msgBit (Spec.rateBytes (spongeAfter data (data.length / 136))) i) := by
+        ofBool (msgBit (Spec.rateBytes (spongeAfter keccakDomain data (data.length / 136))) i) := by
     intro i hi hi'
     have := hcs (msg.size / 1088) (by omega) (i / 64) (by omega) (fun _ ↦ hi) (i % 64) (Nat.mod_lt _ (by decide))
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,

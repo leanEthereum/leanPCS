@@ -88,7 +88,7 @@ theorem claimPort_ok {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace
   have hm := claim_msg hok hw hbits hcl hzp (iv := iv) (P := P) (by rw [hS]; exact hXc) hNode hXV
   rw [hS] at hm
   have hb := hash_bits hok hw hI hhash hm.1 hm.2
-  rw [claimPort_limbs hok hw hhash (by simp [k320_eq, PcsUse.length_keccak256]) hb l hl, hci,
+  rw [claimPort_limbs hok hw hhash (LeanPcs.digestBytes_length _) hb l hl, hci,
     List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hcin, Option.map_some, Option.getD_some]
   have hcw : graph.calls[cr.call] = graph.calls.getD cr.call [] := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hcin, Option.getD_some]
