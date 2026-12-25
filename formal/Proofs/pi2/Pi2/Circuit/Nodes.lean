@@ -560,7 +560,7 @@ theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (h
     (d.map Bit.v).size = 8 * (B.take Spec.Pi1.stateBytes).length ∧
       ∀ j < (d.map Bit.v).size, bitVal c F w ((d.map Bit.v).getD j .zero) =
         ofBool (msgBit (B.take Spec.Pi1.stateBytes) j) := by
-  refine ⟨by simp [hd, hl], fun j hj ↦ ?_⟩
+  refine ⟨by simp [hd, hl, Spec.Pi1.stateBytes], fun j hj ↦ ?_⟩
   rw [Array.size_map, hd] at hj
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
     Option.getD_some]
@@ -569,7 +569,8 @@ theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (h
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some] at this
   rw [this]
   unfold msgBit
-  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega)]
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
+    ite_eq_left (by simp only [Spec.Pi1.stateBytes]; omega)]
 
 /-- **The stream's message bits hold its bytes `f .. t`**: `8 (t - f)` bits, each that of the stream's bytes there,
 every byte of them hashed. -/

@@ -88,8 +88,9 @@ theorem padAt_val {pad : UInt8} {msg : Array Bit} {data : Spec.Bytes} (hlen : ms
       rw [hlen, hT] at h2
       have : ((decide (j < 8 * data.length + 8) && pad.toNat.testBit (j - 8 * data.length)) ||
           decide (j = 1088 * (data.length / 136 + 1) - 1)) = false := by
-        simpa only [Bool.or_eq_false_iff, Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.not_eq_true,
-          not_or, not_and] using h2
+        rw [Bool.eq_false_iff]
+        intro hc
+        exact h2 (by simpa only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] using hc)
       rw [this]; rfl
 
 theorem eval_blockBit (hok : F.ok c = true) (hw : Satisfied c w) {pad : UInt8} (hpad : pad.toNat < 128)
