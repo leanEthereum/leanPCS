@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Sound.Trace
+public import Pi2.HashLimbs
 public import Pi2.Piop
 public import Pi2.Eval.Sound.Algebra
 
@@ -42,9 +43,6 @@ abbrev QWords (inst : Instance) : Type := Vector K (2 ^ (quotientShape inst.circ
 `PcsClaim.Holds`). -/
 def Holds {n : Nat} (words : Vector K (2 ^ n)) (c : Spec.Pi2.Claim) : Prop :=
   multilinearEval (words.toList.map ofK) c.1 = c.2
-
-/-- A claim hash's five scalars, as π2's verifier reads them (`readPublic`'s `.hash`). -/
-def hashLimbs (b : Bytes) : List E := (List.range 5).map fun k ↦ ofK (beK (slice b (8 * k) (8 * k + 8)))
 
 /-! ## The bad sets -/
 
