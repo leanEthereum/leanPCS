@@ -35,6 +35,26 @@ section With
 variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : KeccakState → m KeccakState)
   (draw : UInt64 → Nat → m (List K))
 
+/-- **The second reporting prover after `T`'s commitment**: `s`, the revealed values, the verifier's claims (none:
+no report), the openings (`openingsHFG`) and the second report `tOneOf` of the claims. -/
+def tailHFG2 (index : Index) (statement : Statement) {nI nW nT : Nat}
+    (indexCommitted : Prover.Committed ⟨nI, Spec.Frame.logInvRate⟩)
+    (wCommitted : Prover.Committed ⟨nW, Spec.Frame.logInvRate⟩)
+    (tCommitted : Prover.Committed ⟨nT, Spec.Frame.logInvRate⟩) (uC vC : Array K) (chain : Chain) :
+    m ((Option Proof × Bool) × Bool) := do
+  let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
+  let wOod := wCommitted.commitment.oodValue
+  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
+  let tOod := tCommitted.commitment.oodValue
+  let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
+  let revealed := revealedAt index uC vC s
+  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
+    tOod] ++ revealed
+  let some (commitments, claims) ← verifyWith π indexCommitted.commitment statement stream index.circuit.logRows
+    | return ((none, false), false)
+  (fun r ↦ (r, tOneOf claims)) <$> openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
+    (wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes)
+
 /-- **The reporting prover with the second report** (`proveCellsHFG`'s steps; the second report `true` where `T`'s
 data is missing, and `tOneOf` of the verifier's claims). -/
 def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K)) (mv : Nat) (index : Index)
@@ -64,16 +84,8 @@ def proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m (Array K
   let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
     | return ((none, true), false)
   let tBad ← oodBad π tCommitted
-  (fun r ↦ ((r.1.1, tBad || r.1.2), r.2)) <$> do
-  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
-  let tOod := tCommitted.commitment.oodValue
-  let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
-  let revealed := revealedAt index uC vC s
-  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
-    tOod] ++ revealed
-  let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return ((none, false), false)
-  (fun r ↦ (r, tOneOf claims)) <$> openingsHFG H π indexCommitted wCommitted tCommitted commitments claims
-    (wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes)
+  (fun r ↦ ((r.1.1, tBad || r.1.2), r.2)) <$>
+    tailHFG2 H π index statement indexCommitted wCommitted tCommitted uC vC chain
 
 variable [LawfulMonad m]
 
@@ -82,7 +94,7 @@ theorem fst_proveCellsHFG2 (wTbl : Array K → m (Array K)) (tTbl : TData → m 
     (statement : Statement) (cells : Array K) :
     Prod.fst <$> proveCellsHFG2 H π draw wTbl tTbl mv index statement cells =
       proveCellsHFG H π draw wTbl tTbl mv index statement cells := by
-  unfold proveCellsHFG2 proveCellsHFG
+  unfold proveCellsHFG2 proveCellsHFG tailHFG2
   simp only [map_bind]
   repeat' (first
     | (refine bind_congr fun _ ↦ ?_)
@@ -98,7 +110,7 @@ theorem relTriple_proveCellsHFG2 (H : List UInt8 → ProbComp Digest320) (π : K
     (cells : Array K) :
     RelTriple (proveCellsHFG2 H π draw w₁ t₁ mv index statement cells)
       (proveCellsHFG2 H π draw w₂ t₂ mv index statement cells) (EqRel _) := by
-  unfold proveCellsHFG2 openingsHFG
+  unfold proveCellsHFG2 tailHFG2 openingsHFG
   simp only [map_eq_bind_pure_comp, bind_assoc]
   repeat' (first
     | exact relTriple_refl _

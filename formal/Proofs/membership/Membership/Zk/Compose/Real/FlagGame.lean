@@ -90,7 +90,7 @@ theorem maskedFl_natural (statement : Statement) (cells : Array K) :
       φ (zkProveStopH tZkLayout H π c p grindTries) =
         zkProveStopH tZkLayout (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) c p grindTries :=
     fun c p ↦ zkProveStopH_natural (L := tZkLayout) φ hpure hbind H π c p _
-  unfold maskedFl
+  unfold maskedFl tailFl
   simp only [hbind, prefixG_natural φ hpure hbind, hW]
   refine bind_congr fun x ↦ bind_congr fun wm ↦ bind_congr fun c ↦ ?_
   obtain ⟨wres, w1⟩ := c
@@ -232,7 +232,7 @@ theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars, Spec.Frame.logInvRa
     Common.QueryCostAtMost (maskedFl callH callPi liftZ index st cells) zCost (2 ^ 90) := by
   have hl : ∀ index, blocks (label index st).length ≤ labelCalls := blocks_label_le hst
   have hown := flOwn_le
-  unfold maskedFl
+  unfold maskedFl tailFl
   refine (prefixGZ_bind_cost index hv _ _ _ fun x ↦ ?_).mono hown
   obtain ⟨idx, cols⟩ := x
   dsimp only
