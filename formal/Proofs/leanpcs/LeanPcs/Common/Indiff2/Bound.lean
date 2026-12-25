@@ -1155,13 +1155,11 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           have hmS : (P.unpad (β ++ [blockTo r x])).isSome = true := by simp [hm]
           simp only [bookUpd, hy, hrf, true_or, and_self, ite_true]
           exact hs.cons_dF (hs.st.rootedFinal P hNF hy hch hmS (fun x' ↦ hother _ (by simp)) _)
-        · next _ =>
-          simp only [fStep, support_map, Set.mem_image] at hw
+        · simp only [fStep, support_map, Set.mem_image] at hw
           obtain ⟨w', hw', rfl⟩ := hw
           simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
           exact hs.fStep_fresh hw'
-      · next _ =>
-        simp only [fStep, support_map, Set.mem_image] at hw
+      · simp only [fStep, support_map, Set.mem_image] at hw
         obtain ⟨w', hw', rfl⟩ := hw
         simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
         exact hs.fStep_fresh hw'

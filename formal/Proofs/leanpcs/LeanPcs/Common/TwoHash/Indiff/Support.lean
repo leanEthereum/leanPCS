@@ -269,8 +269,8 @@ theorem combFwd_support (x : SpState Dg E C) (cs : CState Dg E C Msg) (c : ACach
       (visFwd P x u cs.sim)).run c) ∧ z.1 = fwdOut P iv cs x u r := by
   simp only [combFwd, StateT.run_mk, simulateQ_bind, StateT.run_bind, drawSt_run,
     simulateQ_pure, StateT.run_pure, bind_map_left, mem_support_bind_iff, support_pure,
-    Set.mem_singleton_iff, support_uniformSample, Set.mem_univ, true_and] at hz
-  obtain ⟨u, ⟨r, c'⟩, hr, rfl⟩ := hz
+    Set.mem_singleton_iff] at hz
+  obtain ⟨u, -, ⟨r, c'⟩, hr, rfl⟩ := hz
   exact ⟨u, r, hr, rfl⟩
 
 /-- The combined inverse step's reachable outcomes. -/
