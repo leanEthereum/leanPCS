@@ -152,8 +152,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 6,887 B | 10,185 B | 18,934 B |
 | Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
-| Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
-| Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
+| Prover | **0.974 s** on the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs); 1.786 s on the Core Ultra (reduction 1.253, openings 0.525), 2.181 s on the Ryzen (both before membership-v5e); the index's 0.29 s excluded | **1.105 s** on the EPYC (2026-12-25); 1.971 s on the Core Ultra, 2.551 s on the Ryzen (both before π2v11) | **0.721 s** on the EPYC (2026-12-25); 1.158 s on the Core Ultra, 1.454 s on the Ryzen (2026-12-24, before π2v11) |
+| Prover memory (peak RSS) | **2.39 GiB** (EPYC) | **3.44 GB** (EPYC), 3.60 GB (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (EPYC), 1.87 GB (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
 | Soundness (the Lean) | **152.7 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
@@ -161,8 +161,10 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
   Pro, 6.6 s on a Pixel 10, 12.6 s on a Pixel 8a (2026-12-25), 13.2–17.1 s on an iPhone 13, a Galaxy A56 and a Galaxy
   S21, 46–47 s on 4 GB Androids; Slow-Prover/Low-Gas 6.3 s to 105 s; membership 5.6 s to 62 s.
-- **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README; the Ryzen, 8 threads,
-  2026-12-24): Fast-Prover/High-Gas's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium`
+- **The aggregation of the openings** into one leanVM proof (`mobile/aggregate`, its README): on the EPYC, 8 threads,
+  its default mode (`bench.sh`, 2026-12-25, h40 as SHAKE256-320): membership's 3 in 0.251 s (2.20 GB),
+  Slow-Prover/Low-Gas's 6 in 0.454 s and Fast-Prover/High-Gas's 6 in 0.452 s (4.14 GB). On the Ryzen, 8 threads,
+  2026-12-24: Fast-Prover/High-Gas's 6 openings in 0.85 / 0.96 / 1.16 s (4.15 / 2.80 / 1.54 GB) in the `full`, `medium`
   and `low` modes; Slow-Prover/Low-Gas's 6 in 0.89 / 0.97 / 1.17 s; membership's 3 in 0.47 / 0.53 / 0.62 s; the same
   proof in every mode. **In one process from a cold start** (`mobile/e2e`, the setups overlapped,
   [`docs/prover.md`](docs/prover.md)): the trace to the aggregate proof in 4.90 s for Slow-Prover/Low-Gas on the Ryzen,

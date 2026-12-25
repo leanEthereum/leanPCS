@@ -159,8 +159,9 @@ m_memory=$(cat "$logs"/membership.* | awk -F: '/^peak after index/ { split($2, p
 echo
 echo "== The EIP draft's table ($repeat run(s), medians; leanVM at $xmss signatures)"
 echo "   prover = proof + aggregation (every opening of the statement proven in one leanVM proof); peak resident memory"
-echo "   total gas = what the proof frame adds to its transaction (calldata floor + PCS_GAS); without the 21,000 base,"
-echo "   EIP-8141's per-transaction and per-frame costs, and the transaction's other frames"
+echo "   total gas = what the proof frame adds to its transaction (the larger of its calldata floor and its calldata and"
+echo "   execution gas, plus PCS_GAS); without the 21,000 base, EIP-8141's per-transaction and per-frame costs, and the"
+echo "   transaction's other frames"
 printf "%-31s %8s %9s %9s %10s %10s %8s %8s %6s %9s\n" "" prover proof aggreg. "proof peak" "aggr. peak" calldata \
     "PIOP gas" claims "total gas"
 row membership "$m_prover" "$m_memory GiB" "$(aggregation_time membership)" "$(aggregation_memory membership)" \
