@@ -324,6 +324,7 @@ theorem prEvent_m1_le {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBa
 queries within `hashedRoom Q`. -/
 def hashedRoom (Q : Nat) : Nat := Q + 2 ^ 82
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1200 in
 /-- The guesses' term, for a number of queries of `H` within `hashedRoom`, is within the part of
 `m1Error` that `leafBadError` leaves. -/
@@ -338,7 +339,6 @@ theorem guesses_le (Q N : Nat) (hN : N ≤ hashedRoom Q) :
     _ ≤ ((Q : Real) + 2 ^ 82) * (1 / 2 ^ 1000) := mul_le_mul_of_nonneg_left e hQ
     _ = ((Q : Real) + 2 ^ 82) / 2 ^ 1000 := by ring
 
-set_option exponentiation.threshold 1200 in
 /-- `m1Bound`, at `leafBadError` and a number of queries of `H` within `hashedRoom`, is within
 `m1Error`. -/
 theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :

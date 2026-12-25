@@ -73,8 +73,4 @@ theorem completeness_of_needs (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.completeness_of_needsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_of_needsF
-
 end

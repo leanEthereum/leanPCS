@@ -171,8 +171,4 @@ theorem valuesAll_ne {c : Circuit} (S : Shape c) (h16 : minLogStack ≤ c.logN) 
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.valuesAll_ne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Complete.Alg.valuesAll_ne
-
 end

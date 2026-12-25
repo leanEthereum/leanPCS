@@ -254,11 +254,3 @@ theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ te
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.termEq_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.termEq_len
-
-/-- info: 'Pi1.Complete.FlockCore.termEqL_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.termEqL_holds

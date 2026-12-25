@@ -31,6 +31,7 @@ def s32Setup : Nat × Nat × Nat :=
     0x5b2dfda3fb90cbf7000000000000000000000000000000000000000000000000,
     0x2da101eb2136d6fc8aaefde7da48c6badbca9f3aaa1d80fb)
 
+-- The kernel evaluates S32's contract facts (`decide +kernel`) past its default recursion depth.
 set_option maxRecDepth 100000 in
 theorem s32_check : factsCheck .block s32Nodes Data.s32Spec s32Setup = true := by decide +kernel
 

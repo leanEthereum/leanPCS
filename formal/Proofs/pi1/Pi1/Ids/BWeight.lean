@@ -316,7 +316,3 @@ theorem ringWeightE_eq (p r map : List E) (hpr : p.length = r.length) :
 end Pi1.Ids.TowerNet
 
 end
-
-/-- info: 'Pi1.Ids.TowerNet.ringWeightE_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.TowerNet.ringWeightE_eq

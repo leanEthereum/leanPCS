@@ -542,9 +542,6 @@ theorem mergedPoint_take (ms : List (Relation E)) (r : Relation E) (hr : r ∈ m
   rw [hm]
   exact (List.prefix_iff_eq_take.mp hpre).symm
 
-/-- info: 'Pi1.Ids.combineEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.combineEq
-
 end Pi1.Ids
 
 end

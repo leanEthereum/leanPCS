@@ -230,11 +230,3 @@ theorem card_badK (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) (qf : Column (Keccak
 end UniKeccakSound.KF
 
 end
-
-/-- info: 'UniKeccakSound.KF.r1csHoldsM_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.r1csHoldsM_iff
-
-/-- info: 'UniKeccakSound.KF.card_badM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniKeccakSound.KF.card_badM

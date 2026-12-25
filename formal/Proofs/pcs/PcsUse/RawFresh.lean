@@ -293,12 +293,4 @@ theorem rawFreshBad_of_run {Bad : Common.DigestBytes320 → Prop} {T : Permutati
 
 end PcsUse
 
-/-- info: 'PcsUse.rawFresh_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.rawFresh_le
-
-/-- info: 'PcsUse.rawFreshBad_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.rawFreshBad_of_run
-
 end

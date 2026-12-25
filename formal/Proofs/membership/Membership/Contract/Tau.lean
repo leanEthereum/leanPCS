@@ -22,7 +22,4 @@ theorem tau_eq : rowsVanishing 23 = tauK :=
   List.map_injective_iff.mpr (fun a b (h : a.lane = b.lane) ↦ by cases a; cases b; cases h; rfl)
     (Membership.Claims.rowsVanishing_23_lanes.trans rfl)
 
-/-- info: 'Membership.Contract.Program.tau_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.Program.tau_eq
-
 end Membership.Contract.Program

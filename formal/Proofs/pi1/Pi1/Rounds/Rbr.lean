@@ -131,7 +131,3 @@ def DoneFits : List Compose.RoundSpec → Done → Prop
 end UniSound
 
 end
-
-/-- info: 'UniSound.RbrPiop.exists_bad_of_lostWon' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.RbrPiop.exists_bad_of_lostWon

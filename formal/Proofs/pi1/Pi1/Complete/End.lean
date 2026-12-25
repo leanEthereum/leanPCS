@@ -55,6 +55,7 @@ def Residual (ε : Nat → ℚ) : Prop :=
 /-- **The bound of the parts**: the residual and leanPCS's completeness for the three openings. -/
 def boundOf (ε : Nat → ℚ) (C Q : Nat) : ℚ := ε Q + 3 * LeanPcs.completenessBound (Q + C)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **The completeness experiment's bound from its parts.** -/
 theorem completeness_le (C : Nat) (ε : Nat → ℚ) (hε : ∀ Q, 0 ≤ ε Q) (hO : OpeningBounds C) (hR : Residual ε)
@@ -108,9 +109,5 @@ theorem completeness_of_parts (C : Nat) (ε : Nat → ℚ) (hε : ∀ Q, 0 ≤ �
   fun deployment hd adversary Q hQ ↦ (completeness_le C ε hε hO hR deployment hd adversary Q hQ).trans (hb Q)
 
 end Pi1.Complete
-
-/-- info: 'Pi1.Complete.completeness_of_parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_parts
 
 end

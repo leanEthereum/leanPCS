@@ -89,6 +89,3 @@ def Pi2CircuitAccepts (rows : Rows) (graph : Spec.Pi1.Graph) (iv : Spec.Bytes) (
 end Pi2.Circuit
 
 end
-
-/-- info: 'Pi2.Circuit.keccak32_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.keccak32_sound

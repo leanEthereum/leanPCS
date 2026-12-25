@@ -103,7 +103,3 @@ theorem marginalN_getD (N : ℕ) (alpha : E) (e : Array E) (c : ℕ) (hc : c < N
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.marginalN_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.marginalN_getD

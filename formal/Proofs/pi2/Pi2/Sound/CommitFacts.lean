@@ -619,24 +619,4 @@ theorem length_leafHeads_le (shape : LeanPcs.Shape) (words : Vector K (2 ^ shape
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.honestCommitOf_mono' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.honestCommitOf_mono
-
-/-- info: 'Pi2.Sound.always_recorded_commit_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.always_recorded_commit_facts
-
-/-- info: 'Pi2.Sound.keccak_eval_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.keccak_eval_of_steps
-
-/-- info: 'Pi2.Sound.always_honestCommitment_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.always_honestCommitment_facts
-
-/-- info: 'Pi2.Sound.length_leafHeads_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.length_leafHeads_le
-
 end

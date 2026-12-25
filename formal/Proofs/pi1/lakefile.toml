@@ -84,3 +84,5 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
 [[lean_lib]]
 name = "Pi1"
+# The package and its axiom audit (`Pi1/Axioms.lean`, `Base.AxiomAudit`).
+roots = ["Pi1", "Pi1.Axioms"]

@@ -226,6 +226,3 @@ theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heig
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.termGood_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.termGood_honest

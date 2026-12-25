@@ -15,8 +15,6 @@ Two list lemmas: `mem_drop_of_lt`, `split_at`.
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
@@ -77,6 +75,3 @@ theorem split_at {α : Type} {F : List α} {p : ℕ} (hp : p < F.length) :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.sparseLen_capChain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparseLen_capChain

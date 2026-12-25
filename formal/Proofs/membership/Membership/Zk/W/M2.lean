@@ -229,6 +229,7 @@ theorem plantedCollide_le_W (he : e + 7 ≤ 64) (he0 : 0 < e) {R : ℕ} (hR : e 
       _ = 1 := ENNReal.mul_inv_cancel (Nat.cast_ne_zero.2 Fintype.card_ne_zero)
           (ENNReal.natCast_ne_top _)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2100 in
 /-- **Shifts by masks of no data, free, in `W`'s layout**: a family of `2^2048` masks no two of
 which have tables of no data with one row at a given leaf. -/

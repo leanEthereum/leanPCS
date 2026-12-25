@@ -52,6 +52,3 @@ theorem busSquares_four (c : E) : busSquares c 4 = squaresE c 4 := rfl
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.backPre_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.backPre_run

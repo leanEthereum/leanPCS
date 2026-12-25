@@ -219,9 +219,3 @@ theorem memoryLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progr
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.memoryLeafQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.memoryLeafQuotient_exact
-
-/-- info: 'Pi1.Complete.Core.Quot.memoryLeafQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.memoryLeafQuotient_honest

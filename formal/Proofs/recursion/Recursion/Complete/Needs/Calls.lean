@@ -27,7 +27,6 @@ abbrev commitMax : ℕ := 2 ^ 30
 /-- An opening's calls: at most `2^31`. -/
 abbrev openMax : ℕ := 2 ^ 31
 
-set_option maxRecDepth 100000 in
 /-- **The tables of the two counts**, evaluated: `commitCost` up to `32` variables, `openCost` up to `28`. -/
 theorem costs_le :
     (List.range 17).all (fun k ↦ decide (commitCost ⟨16 + k, Frame.logInvRate⟩ ≤ commitMax)) = true ∧
@@ -121,12 +120,3 @@ end Tables
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.costs_le' depends on axioms: [propext] -/
-#guard_msgs in #print axioms Recursion.Complete.costs_le
-
-/-- info: 'Recursion.Complete.commit_costM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.commit_costM
-
-/-- info: 'Recursion.Complete.prove_costM' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.prove_costM

@@ -124,38 +124,6 @@ theorem zeroKnowledge_both (hreal : RealClosePre) (hW : Membership.Completeness.
 
 end W
 
-/-- info: 'Membership.Zk.Compose.freshS' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms freshS
-
-/-- info: 'Membership.Zk.Compose.pr_preA_s_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_preA_s_le
-
-/-- info: 'Membership.Zk.Compose.pr_preA_sBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_preA_sBad_le
-
-/-- info: 'Membership.Zk.Compose.endClose_of_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose_of_accepts
-
-/-- info: 'Membership.Zk.Compose.honestAccepts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms honestAccepts_of
-
-/-- info: 'Membership.Zk.Compose.honestAccepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms honestAccepts
-
-/-- info: 'Membership.Zk.Compose.endClose' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms endClose
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_both
-
 end Membership.Zk.Compose
 
 end

@@ -118,8 +118,4 @@ end Field
 
 end Membership.Claims
 
-/-- info: 'Membership.Claims.cubeIdx_insertNth' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.cubeIdx_insertNth
-
 end

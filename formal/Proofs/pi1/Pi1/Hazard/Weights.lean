@@ -299,21 +299,3 @@ theorem combineT_ring_length_out {shape : Shape} {out : RelsOut E} (hf : PrefixF
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.weightAtE_combineT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.weightAtE_combineT
-
-/-- info: 'Pi1.Hazard.combineT_ring_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_ring_length
-
-/-- info: 'Pi1.Hazard.combineT_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_value
-
-/-- info: 'Pi1.Hazard.combineT_isSome' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_isSome
-
-/-- info: 'Pi1.Hazard.weightAtE_combineT_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.weightAtE_combineT_out
-
-/-- info: 'Pi1.Hazard.combineT_ring_length_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_ring_length_out

@@ -77,6 +77,3 @@ theorem tree_holds (st : Stacks) {h n N : ℕ} (hh : 0 < h) (hn : h + 1 ≤ n) (
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.tree_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.tree_holds

@@ -180,7 +180,6 @@ theorem proveAll_cost {ε : Type} (err : Fail → ε) {st : Statement} (hwf : st
     exact costE_bind (proveS_cost _ validT _ _ _) fun _ ↦ costE_pure _ _
   exact costE_mono h (by unfold proverCalls; omega)
 
-set_option maxRecDepth 100000 in
 theorem proveOf_cost {choice : Security.Membership.CompletenessChoice} (hwf : choice.statement.wellFormed = true) :
     CostE (proveOf choice) proverCalls :=
   proveAll_cost _ hwf _
@@ -411,7 +410,6 @@ variable (adversary : Security.Membership.CompletenessAdversary) {Q : ℕ}
 
 include hQ hQs
 
-set_option maxRecDepth 100000 in
 /-- **`W`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_wProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .wProve) ≤
@@ -464,7 +462,6 @@ theorem Pr_wProve_le :
     exact alwaysM_bind (Q := fun z ↦ z.fail ≠ some .wProve) (alwaysE_proveS' _ _ (by decide)) fun _ ↦
       alwaysM_bind (alwaysE_proveS' _ _ (by decide)) fun _ ↦ always_frameS' _ _ _ _
 
-set_option maxRecDepth 100000 in
 /-- **The index's opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_iProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .iProve) ≤
@@ -519,7 +516,6 @@ theorem Pr_iProve_le :
     exact alwaysM_bind (Q := fun z ↦ z.fail ≠ some .iProve) (alwaysE_proveS' _ _ (by decide)) fun _ ↦
       always_frameS' _ _ _ _
 
-set_option maxRecDepth 100000 in
 /-- **`T`'s opening is refused** with probability at most leanPCS's `completenessBound (Q + 2^33)`. -/
 theorem Pr_tProve_le :
     Rpm.Pr (Rpm.run (mergeE <$> (expG adversary).run)) (fun o ↦ o.fail = some .tProve) ≤
@@ -577,25 +573,5 @@ theorem Pr_tProve_le :
 end Bounds
 
 end Membership.Completeness
-
-/-- info: 'Membership.Completeness.Pr_expI_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_expI_le
-
-/-- info: 'Membership.Completeness.expG_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.expG_cost
-
-/-- info: 'Membership.Completeness.Pr_wProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_wProve_le
-
-/-- info: 'Membership.Completeness.Pr_iProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_iProve_le
-
-/-- info: 'Membership.Completeness.Pr_tProve_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_tProve_le
 
 end

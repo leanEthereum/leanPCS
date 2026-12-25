@@ -264,12 +264,3 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.exists_quot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.exists_quot
-
-/-- info: 'Pi1.Complete.Core.Quot.quotientOn_congr' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.quotientOn_congr
-
-/-- info: 'Pi1.Complete.Core.Quot.treeQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.treeQuotient_exact

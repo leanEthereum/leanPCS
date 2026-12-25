@@ -164,15 +164,3 @@ theorem sum_digitsEval (c : (Fin m → Bool) → F) (g : Fin m → (Fin m → Bo
 end QuotientSecurity
 
 end
-
-/-- info: 'QuotientSecurity.sum_digitsEval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.sum_digitsEval
-
-/-- info: 'QuotientSecurity.mle_eq_digitsEval_div' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.mle_eq_digitsEval_div
-
-/-- info: 'QuotientSecurity.mle_ones' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.mle_ones

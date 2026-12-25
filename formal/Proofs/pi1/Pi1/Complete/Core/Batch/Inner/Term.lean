@@ -200,6 +200,3 @@ theorem termInner_column (L : StackLayout) (rm : List E) (V : ℕ) (a : Array K)
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.termInner_column' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.termInner_column

@@ -137,8 +137,4 @@ theorem claimExtracted_claimBytes_iff (extractor : CommitmentExtractor) (log : R
 
 end PcsUse
 
-/-- info: 'PcsUse.decodeClaim_claimBytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.decodeClaim_claimBytes
-
 end

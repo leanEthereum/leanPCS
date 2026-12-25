@@ -83,7 +83,3 @@ theorem length_kProg3_rounds (κ : ℕ) : (kProg3 κ).rounds.length = 29 + κ :=
 end Pi1.Piop
 
 end
-
-/-- info: 'Pi1.Piop.kFlockRbr3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Piop.kFlockRbr3

@@ -112,7 +112,3 @@ theorem piop_count (j : ℕ) (hj : j < (rounds D.shape).length) (s : Spec.Bytes)
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.piop_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.piop_count

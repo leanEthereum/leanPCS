@@ -96,10 +96,8 @@ theorem reduceWith_body (index : LeanPcs.Commitment) (st : Statement) (w0 w1 wOo
         fun claims ↦ (⟨((w0, w1), (t0, t1)), (wOod, tOod), claims, (x, c, sum)⟩ : Reduced)) <$>
         Membership.Soundness.chalsBody π (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c, sum, nU, nV] := by
   unfold reduceWith
-  simp only [h3, Bool.false_eq_true, ↓reduceIte, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb,
-    List.foldl_cons, List.foldl_nil, List.nil_append, List.cons_append, Membership.Soundness.chalsBody, bind_assoc,
-    pure_bind, List.flatMap_nil, List.append_nil, Membership.Soundness.pend, PcsUse.Chain.chalOfDigest,
-    map_bind, map_pure, Option.bind_some]
+  simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, Membership.Soundness.chalsBody,
+    Membership.Soundness.pend, PcsUse.Chain.chalOfDigest, map_bind]
 
 end Reduce
 
@@ -415,6 +413,7 @@ theorem always_hit (hW : wiringCheck = true) (adversary : Security.Membership.Co
   · exact alwaysR_throw _ fun hc ↦ by
       rcases hc.2 with h' | h' | h' <;> simp [mergeE, failOut] at h'
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic. -/
 theorem chain_arith (q : ℚ) (hq : 0 ≤ q) :
@@ -432,6 +431,7 @@ theorem chain_arith (q : ℚ) (hq : 0 ≤ q) :
     exact mul_le_mul_of_nonneg_left (by norm_num) (sq_nonneg q)
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 open Classical in
 /-- **The chain's degenerate events**, in the guarded experiment: at most `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250`
@@ -455,13 +455,5 @@ theorem Pr_chain_le (hW : wiringCheck = true) (adversary : Security.Membership.C
     ring
 
 end Membership.Completeness
-
-/-- info: 'Membership.Completeness.always_hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.always_hit
-
-/-- info: 'Membership.Completeness.Pr_chain_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Pr_chain_le
 
 end

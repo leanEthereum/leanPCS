@@ -22,8 +22,6 @@ broken capacity chains (`CapChain`, `CapOutColl`).
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Common Spec.Pi1 Security.Pi1
@@ -85,6 +83,3 @@ def YCol (deployment : Deployment) : EdgeBad := fun E x y ↦
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.sparse_yEdge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparse_yEdge

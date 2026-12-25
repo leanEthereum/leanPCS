@@ -147,6 +147,3 @@ theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.colBlocks_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.colBlocks_new

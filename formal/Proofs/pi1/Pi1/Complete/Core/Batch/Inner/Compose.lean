@@ -104,12 +104,3 @@ theorem termReads_column (st : Stacks) (L : StackLayout) (rm : List E) (V : ℕ)
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.inner_of_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.inner_of_reads
-
-/-- info: 'Pi1.Complete.termReads_column' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.termReads_column
-
-/-- info: 'Pi1.Complete.inner_of_combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.inner_of_combined

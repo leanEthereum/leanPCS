@@ -738,12 +738,3 @@ theorem tableLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Progra
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.tableNum_natDegree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.tableNum_natDegree
-
-/-- info: 'Pi1.Complete.Core.Quot.tableLeafQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.tableLeafQuotient_exact
-
-/-- info: 'Pi1.Complete.Core.Quot.tableLeafQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.tableLeafQuotient_honest

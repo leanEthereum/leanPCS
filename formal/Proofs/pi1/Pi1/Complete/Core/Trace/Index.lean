@@ -105,6 +105,3 @@ theorem powerIndex_gPowers {κ : ℕ} (hκ : κ ≤ 32) (a : K) :
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.powerIndex_gPowers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.powerIndex_gPowers

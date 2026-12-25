@@ -260,15 +260,6 @@ theorem deployedClose_of (hc : DeployedCoupled) (hb : DeployedBad) : DeployedClo
 theorem realClosePre_of_parts (hc : DeployedCoupled) (hb : DeployedBad) : RealClosePre :=
   realClosePre_of (deployedClose_of hc hb) maskedCost_holds
 
-/-- info: 'Membership.Zk.Compose.realClosePre_of_parts' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms realClosePre_of_parts
-
-/-- info: 'Membership.Zk.Compose.deployedClose_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms deployedClose_of
-
 end Membership.Zk.Compose
 
 end

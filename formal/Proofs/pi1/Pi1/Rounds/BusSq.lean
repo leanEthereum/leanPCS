@@ -311,23 +311,3 @@ end BusModel
 end UniSound
 
 end
-
-/-- info: 'UniSound.fingerprint_eq_mle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.fingerprint_eq_mle
-
-/-- info: 'UniSound.fpPoly_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.fpPoly_injective
-
-/-- info: 'UniSound.card_sideProduct_sq_collision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.card_sideProduct_sq_collision_le
-
-/-- info: 'UniSound.card_sat_not_balanced_le_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.card_sat_not_balanced_le_sq
-
-/-- info: 'UniSound.squares_eq_ofFn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.squares_eq_ofFn

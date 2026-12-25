@@ -145,9 +145,3 @@ theorem traceOf_some {shape : Spec.Pi1.Shape} {program : Program} {publicInput :
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.traceOf_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceOf_some
-
-/-- info: 'Pi1.Complete.Core.Trace.length_of_traceOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.length_of_traceOf

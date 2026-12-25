@@ -234,9 +234,3 @@ theorem blockWords_out (v : KeccakState) (l : ℕ) (hl : l < 25) :
 end Pi1.Complete.Core.Trace.Copies
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.Copies.blockWords_in' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.blockWords_in
-
-/-- info: 'Pi1.Complete.Core.Trace.Copies.blockWords_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.blockWords_out

@@ -94,12 +94,3 @@ theorem completeness_block (hu : Pi2.Complete.WitnessUniform .block)
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.deployed_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.deployed_of
-
-/-- info: 'Recursion.Complete.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.completeness
-
-/-- info: 'Recursion.Complete.completeness_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.completeness_block

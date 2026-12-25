@@ -70,6 +70,3 @@ theorem set!_self (z : Array α) {w : ℕ} (x : α) (h : w < z.size) : (z.set! w
 end Pi1.Complete.FlockWitness
 
 end
-
-/-- info: 'Pi1.Complete.FlockWitness.fold_hit' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.fold_hit

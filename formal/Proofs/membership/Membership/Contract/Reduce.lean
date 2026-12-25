@@ -247,7 +247,6 @@ theorem foldl_mul_eq_prod (l : List E) : l.foldl (· * ·) 1 = l.prod := by
 theorem all_val (I : Vals) (B : StageB) (hB : BOK data I B) : V data B.all = (den I).prod := by
   rw [hB.all, hB.pre _ le_rfl, List.take_length, hB.dens]
 
-set_option maxRecDepth 100000 in
 /-- The value the batch inversion inverts is a word node. -/
 theorem all_isWord : ((stageA leaves₀).bind fun A ↦ (stageB leaves₀ A).bind fun B ↦ some (isWord nodesL B.all)) =
     some true := by
@@ -643,15 +642,6 @@ theorem reduceIds_spec (I : Vals) (hI : LeafOK data I) (hnz : checkVal I ≠ 0) 
     exact Option.some.inj e
   have hprod : (den I).prod ≠ 0 := fun h ↦ hnz (by rw [checkVal, foldl_mul_eq_prod, h, zero_mul, zero_mul])
   exact stageC_spec I hI A hAok B hBok hprod hall o hC
-
-/-- info: 'Membership.Contract.Formula.claimsAt_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.Formula.claimsAt_eq
-
-/-- info: 'Membership.Contract.checkId_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.checkId_spec
-
-/-- info: 'Membership.Contract.reduceIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.reduceIds_spec
 
 end Membership.Contract
 

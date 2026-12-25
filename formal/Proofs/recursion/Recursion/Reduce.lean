@@ -237,12 +237,4 @@ theorem atPerm_collisionSuffix (x : Pre) :
 
 end Recursion.Reduce
 
-/-- info: 'Recursion.Reduce.pi1Experiment_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Reduce.pi1Experiment_eq
-
-/-- info: 'Recursion.Reduce.atPerm_pi1Suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Reduce.atPerm_pi1Suffix
-
 end

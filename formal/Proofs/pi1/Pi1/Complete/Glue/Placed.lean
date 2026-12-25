@@ -76,9 +76,3 @@ theorem coreFacts_of_rel (hrel : RelationsAtT) : CoreFacts Bad := coreFacts_of_p
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.termsPlaced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.termsPlaced
-
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_rel

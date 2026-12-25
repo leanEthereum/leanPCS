@@ -204,24 +204,4 @@ theorem length_pointAfterN (nw : E → E) (rs : List (List E × List E)) :
 
 end UniSound
 
-/-- info: 'UniSound.card_narrowE_fiber_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.card_narrowE_fiber_le
-
-/-- info: 'UniSound.prEvent_narrow_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.prEvent_narrow_le
-
-/-- info: 'UniSound.prEvent_narrow_pred_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.prEvent_narrow_pred_le
-
-/-- info: 'UniSound.prEvent_narrow_root_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.prEvent_narrow_root_le
-
-/-- info: 'UniSound.SumOracle.round_sound_narrow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.SumOracle.round_sound_narrow
-
 end

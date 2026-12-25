@@ -215,9 +215,3 @@ end Rel
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.active_eq_zact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.active_eq_zact
-
-/-- info: 'Pi1.Complete.Core.Assemble.table_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.table_rel

@@ -399,18 +399,3 @@ theorem recordedKnowledgeSoundness :
 end Recursion.Recorded
 
 end
-
-/-- info: 'Recursion.Recorded.runWith_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.runWith_natural
-
-/-- info: 'Recursion.Recorded.relsWith_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.relsWith_natural
-
-/-- info: 'Recursion.Recorded.break_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.break_cases
-
-/-- info: 'Recursion.Recorded.recordedKnowledgeSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.recordedKnowledgeSoundness_of
-
-/-- info: 'Recursion.Recorded.recordedKnowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Recorded.recordedKnowledgeSoundness

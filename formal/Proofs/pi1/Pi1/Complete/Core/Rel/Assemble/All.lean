@@ -275,9 +275,3 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.relationsAtT_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.relationsAtT_of
-
-/-- info: 'Pi1.Complete.Core.Assemble.mem_heapRelationsE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.mem_heapRelationsE

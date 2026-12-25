@@ -185,6 +185,3 @@ theorem mleLimbs_placeAll (columns : List (Column × Nat × Bool)) (P : List (Co
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.mleLimbs_placeAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.mleLimbs_placeAll

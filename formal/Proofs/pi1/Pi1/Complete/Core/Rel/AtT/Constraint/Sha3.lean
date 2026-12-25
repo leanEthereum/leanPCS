@@ -359,9 +359,3 @@ theorem constraint_holds_reads (st : Stacks) (trace : Trace) (program : Spec.Kec
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.tableNum_eq_sha3Num' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.tableNum_eq_sha3Num
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_reads

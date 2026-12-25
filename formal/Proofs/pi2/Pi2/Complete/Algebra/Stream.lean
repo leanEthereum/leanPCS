@@ -163,7 +163,4 @@ theorem streamWith_eq (inst : Instance) (hf : inst.spec.fold = .values) (claim r
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.streamWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.streamWith_eq
-
 end

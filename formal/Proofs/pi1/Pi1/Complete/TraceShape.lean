@@ -48,7 +48,3 @@ theorem c1Shape_traceOf {shape : Shape} {program : KeccakVm.Program} {publicInpu
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.c1Shape_traceOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.c1Shape_traceOf

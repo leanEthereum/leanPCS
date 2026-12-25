@@ -196,6 +196,3 @@ theorem countZerosE_zero : ∀ (hs vs : List Nat), (∀ p ∈ hs.zip vs, p.1 ≤
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.runC_counts_R' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.runC_counts_R

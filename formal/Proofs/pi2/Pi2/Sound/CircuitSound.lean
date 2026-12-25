@@ -279,13 +279,4 @@ theorem circuit_sound {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} {fold 
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.sigmaOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.sigmaOf_eq
-
-/-- info: 'Pi2.Sound.circuit_sound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.circuit_sound_of
-
-/-- info: 'Pi2.Sound.circuit_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.circuit_sound
-
 end

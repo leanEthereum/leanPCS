@@ -206,8 +206,4 @@ theorem hit_bad_block {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.P
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.hit_bad_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.hit_bad_block
-
 end

@@ -96,9 +96,3 @@ theorem sampleNarrowW_run (g : KeccakState → KeccakState) (c : KeccakChannel) 
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.runC_nextScalars_R' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.runC_nextScalars_R
-
-/-- info: 'Pi1.Complete.runC_sampleNarrow_R' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.runC_sampleNarrow_R

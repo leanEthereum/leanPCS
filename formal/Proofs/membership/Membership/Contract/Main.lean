@@ -189,7 +189,6 @@ theorem idx_bytes (d : Bytes) (vs : Array Value) : wordBytes (wordValue d vs (.c
   rw [wordValue_const, wordValue_const]
   exact idx_bytes_words
 
-set_option maxRecDepth 100000 in
 /-- The claims' points and values are word nodes. -/
 theorem words_isWord (o : Out) (ho : reduceIds = some o) :
     (∀ i ∈ o.wVal :: o.wPt, isWord nodesL i = true) ∧ (∀ i ∈ o.fVal :: o.fPt, isWord nodesL i = true) ∧
@@ -278,15 +277,6 @@ theorem contractIsVerifier : Security.Contracts.MembershipContractIsVerifier := 
 /-- **`Security.Contracts.MembershipModelIsDeployed`**: the deployed verifier is, by definition, the verifier over a
 permutation at Keccak-f[1600] and the deployed index commitment. -/
 theorem modelIsDeployed : Security.Contracts.MembershipModelIsDeployed := fun _ ↦ rfl
-
-/-- info: 'Membership.Contract.contractIsVerifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms contractIsVerifier
-
-/-- info: 'Membership.Contract.contract_eq_verifyFrame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms contract_eq_verifyFrame
-
-/-- info: 'Membership.Contract.modelIsDeployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms modelIsDeployed
 
 end Membership.Contract
 

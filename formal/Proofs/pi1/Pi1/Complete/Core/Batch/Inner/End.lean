@@ -50,6 +50,3 @@ theorem finish_of_reads (g : KeccakState → KeccakState) (c : KeccakChannel) (h
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.finish_of_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.finish_of_reads

@@ -97,7 +97,3 @@ theorem boundaryTuples_eq (s : Side) :
 end Heap
 
 end
-
-/-- info: 'Heap.boundaryTuples_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.boundaryTuples_eq

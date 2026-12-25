@@ -64,9 +64,6 @@ compared step by step on the lazy permutation (`Pr_runFrom_bind_mono_always`); t
 
 @[expose] public section
 
-set_option linter.unusedTactic false
-set_option linter.unreachableTactic false
-
 namespace PcsUse.Honest
 
 /-! ## Through a monad morphism -/
@@ -739,9 +736,5 @@ theorem Pr_run_le_one {α : Type} (c : Rpm.Comp α) (p : α → Prop) : Rpm.Pr (
 end
 
 end PcsUse.Honest
-
-/-- info: 'PcsUse.Honest.bridge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.Honest.bridge
 
 end

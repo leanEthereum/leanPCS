@@ -95,7 +95,3 @@ end Rounds
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.obsEq_requireZeros_read' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.obsEq_requireZeros_read

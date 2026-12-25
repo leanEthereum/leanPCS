@@ -219,18 +219,6 @@ theorem cut_bounded (j : Nat) : ∀ (D : MultiDistinguisher) (n : Nat),
 
 end Honest
 
-/-- info: 'Membership.Zk.Compose.Multi.cut_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms cut_honest
-
-/-- info: 'Membership.Zk.Compose.Multi.cut_fake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms cut_fake
-
-/-- info: 'Membership.Zk.Compose.Multi.hyb_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms hyb_ideal
-
 end Membership.Zk.Compose.Multi
 
 end

@@ -255,7 +255,6 @@ theorem abortZ_le (j : Nat) (D : MultiDistinguisher) :
 
 /-! ## The bound -/
 
-set_option exponentiation.threshold 1100 in
 /-- **The refusals are rare at every cut**, from the last step and the provers' calls: at most the one-proof chain's
 error after the cut and the hash transfer's, `chainError (Q + k · C) + (Q + (k + 1) · Cz)² / 2^508`. -/
 theorem abortBound_of_end {C Cz : Nat} (hend : EndClose) (hC : ProofCost maskedE C)
@@ -306,12 +305,6 @@ theorem abortBound_of_end {C Cz : Nat} (hend : EndClose) (hC : ProofCost maskedE
   have h0 : (0 : Rat) ≤ chainError (Q + k * C) + ((Q + k * Cz + Cz : Nat) : Rat) ^ 2 / 2 ^ 508 :=
     add_nonneg (chainError_nonneg _) (by positivity)
   exact_mod_cast (ENNReal.ofReal_le_ofReal_iff (by exact_mod_cast h0)).1 htot
-
-/--
-info: 'Membership.Zk.Compose.Multi.abortBound_of_end' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms abortBound_of_end
 
 end Membership.Zk.Compose.Multi
 

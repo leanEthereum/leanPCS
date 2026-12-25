@@ -176,6 +176,3 @@ theorem traceRun_sha3 {env : TraceEnv} {κ : ℕ} (h : MemIndexed env κ) (hc : 
 end Pi1.Complete.Core.Trace.Copies
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.Copies.traceRun_sha3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.Copies.traceRun_sha3

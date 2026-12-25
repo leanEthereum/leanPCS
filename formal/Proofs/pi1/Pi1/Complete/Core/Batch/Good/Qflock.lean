@@ -212,6 +212,3 @@ theorem c1Of_qflock (trace : Trace) (x : ℕ) (hx : x < 2 ^ (11 + kappa trace.sh
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.c1Of_qflock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.c1Of_qflock

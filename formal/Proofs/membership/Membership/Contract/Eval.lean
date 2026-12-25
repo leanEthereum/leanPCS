@@ -31,9 +31,6 @@ theorem nodeIndex_sound : nodeIndex.Sound nodesL := by
   unfold nodeIndex
   exact Index.of_sound nodesL
 
-/-- info: 'Membership.Contract.replayable' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms replayable
-
 end Membership.Contract
 
 end

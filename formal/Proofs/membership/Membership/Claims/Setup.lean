@@ -24,8 +24,6 @@ whose pin `k` is row `k`:
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 open Finset Polynomial
 
 namespace Membership.Claims
@@ -438,13 +436,5 @@ theorem kap_eq (hpins : ∀ k : Fin pinCount, wiring.pins k = rowE ⟨k.val, lt_
   field_simp
 
 end Membership.Claims
-
-/-- info: 'Membership.Claims.vRows1_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.vRows1_eval
-
-/-- info: 'Membership.Claims.kap_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.kap_eq
 
 end

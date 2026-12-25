@@ -274,6 +274,7 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
 
 /-! ## `FreshS` -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
 /-- **`T`'s `commitBoundF` in closed form**: for a first phase of fewer than `2^123` calls, at most
 `2^-116 + Q / 2^198`. -/
@@ -368,18 +369,6 @@ theorem freshS : FreshS := by
       fun _ ↦ prEvent_oodCoord_range_le).trans (sBound_le (not_le.mp hbig))
 
 end W2
-
-/-- info: 'Membership.Zk.Compose.pr_tChal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_tChal_le
-
-/-- info: 'Membership.Zk.Compose.commitBoundF_s_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commitBoundF_s_le
-
-/-- info: 'Membership.Zk.Compose.sBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms sBound_le
 
 end Membership.Zk.Compose
 

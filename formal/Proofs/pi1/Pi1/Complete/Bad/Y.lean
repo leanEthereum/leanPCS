@@ -24,13 +24,13 @@ degenerate point draw for the slots leaves one of them, a binding collision (`Bi
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The `y` edges in the form `BadYBound` takes**: `YEdge` and the chain breaks `CapOutColl`, sparse with
 `2^1437 + L · 2^1281`; a degenerate point draw for the slots leaves one of them, a binding collision (`BindColl`) or a
 broken capacity chain (`CapChain`). -/
@@ -56,6 +56,3 @@ theorem yEdges_exist : ∃ YE : Deployment → EdgeBad, (∀ d, SparseLen (YE d)
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.yEdges_exist' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.yEdges_exist

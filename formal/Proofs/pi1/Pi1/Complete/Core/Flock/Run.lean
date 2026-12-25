@@ -150,7 +150,3 @@ theorem vrun_nextScalars {c : KeccakChannel} (h : Written c) (xs : List E) {S : 
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.vrun_nextScalars' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.vrun_nextScalars

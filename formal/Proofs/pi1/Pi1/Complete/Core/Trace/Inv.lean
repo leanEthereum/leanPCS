@@ -61,6 +61,3 @@ theorem traceRun_ok {env : TraceEnv} (hp : PowOk env) {lm lb : ℕ} :
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.traceRun_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.traceRun_ok

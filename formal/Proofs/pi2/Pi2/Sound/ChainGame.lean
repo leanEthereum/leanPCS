@@ -263,12 +263,4 @@ theorem always_experimentV (fold : Fold) (d : Spec.Recursion.Deployment) (progra
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.Pr_chainHit_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.Pr_chainHit_le
-
-/-- info: 'Pi2.Sound.always_experimentV' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.always_experimentV
-
 end

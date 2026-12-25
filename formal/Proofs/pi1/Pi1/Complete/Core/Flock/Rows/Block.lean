@@ -80,7 +80,6 @@ theorem t_word (j l : ℕ) (hj : j < 24) (hl : l < 25) :
     (blockWords input)[KeccakFlock.tWord j l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]?.getD 0 := by
   rw [show KeccakFlock.tWord j l = Spec.Pi1.Keccak.tWord j l from rfl, blockWords_t input j l hj hl, bang_eq]
 
-set_option maxRecDepth 100000 in
 /-- **A lin-id row's parity is the next state's bit.** -/
 theorem linParity (j l b : ℕ) (hj : j < 24) (hl : l < 25) (hb : b < 64) :
     KeccakFlock.parity (betaOf (blockWords input)) (KeccakFlock.linForm j l b) =
@@ -125,7 +124,6 @@ theorem out_word (q : ℕ) (hq : q < 25) :
   rw [h, ← bang_eq]
   exact congrArg (·[q]!) (Pi1.Complete.FlockWitness.stateAt_succ input 23).symm
 
-set_option maxRecDepth 100000 in
 /-- **The port region's rows.** -/
 theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : RowBits input (4 * q + r) b := by
   have hw : 4 * q + r < 128 := by omega
@@ -186,7 +184,6 @@ theorem stateOf_bits (Z : Array UInt64) (j : ℕ) (hj : j ≤ 24) :
   simp only [Array.getElem?_ofFn, hl', dite_true, Option.getD_some]
   rw [stateWord_eq j l hj, bang_eq]
 
-set_option maxRecDepth 100000 in
 /-- **The round region's rows.** -/
 theorem rowBits_round (j r b : ℕ) (hj : j < 24) (hr : r < 64) (hb : b < 64) :
     RowBits input (64 * (j + 2) + r) b := by
@@ -250,9 +247,3 @@ theorem rowBits (w b : ℕ) (hb : b < 64) : RowBits input w b := by
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.linParity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.linParity
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.rowBits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.rowBits

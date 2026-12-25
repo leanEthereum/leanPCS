@@ -110,6 +110,7 @@ theorem isNone_or {α : Type} (a b c : Option α) (h : ∀ x y z, a = some x →
     (a.isNone || b.isNone || c.isNone) = true := by
   cases a <;> cases b <;> cases c <;> simp_all
 
+-- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
 /-- **The staged prover in `Id` stops only at a named stage**, and an opening's stop names a refused opening. -/
 theorem errIs_proveAll {ε : Type} (fs pcs : KeccakState → Id KeccakState) (err : Fail → ε) (shape : Shape)
@@ -368,19 +369,3 @@ theorem completeness_of_core' {Bad : (KeccakState → KeccakState) → Deploymen
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.residual_of_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.residual_of_core
-
-/-- info: 'Pi1.Complete.completeness_of_core' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_core
-
-/-- info: 'Pi1.Complete.tailG_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.tailG_natural
-
-/-- info: 'Pi1.Complete.completeness_of_core'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_core'

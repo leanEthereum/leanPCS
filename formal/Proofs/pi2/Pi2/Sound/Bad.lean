@@ -160,12 +160,4 @@ end Generic
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.card_lcOK_all_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.card_lcOK_all_le
-
-/-- info: 'Pi2.Sound.card_lcOK_gamma_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.card_lcOK_gamma_le
-
 end

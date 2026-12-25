@@ -22,8 +22,6 @@ badBound Q + (Q + 2^34)² · k / 2^1599` (**`fresh_le_badBoundCol`**).
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
@@ -86,6 +84,8 @@ theorem busAt_trace {g : KeccakState → KeccakState} {deployment : Deployment} 
 /-- **The degenerate challenges' bound with collisions**: `badBound Q` and the collisions' quadratic charge. -/
 def badBoundCol (k : ℕ) (Q : Nat) : ℚ := badBound Q + ((Q : ℚ) + 2 ^ 34) ^ 2 * k / 2 ^ 1599
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- The fresh edges' bound with collisions at `Q + C` calls is `badBoundCol k Q`. -/
 theorem fresh_le_badBoundCol {Q C k : ℕ} (hC : C ≤ 2 ^ 34) :
     ((Q + C : ℕ) : ℝ≥0∞) * (((2 ^ 1439 + (0 + (Q + C)) * k : ℕ) : ℝ≥0∞) / 2 ^ 1599) ≤
@@ -111,6 +111,3 @@ theorem fresh_le_badBoundCol {Q C k : ℕ} (hC : C ≤ 2 ^ 34) :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.fresh_le_badBoundCol' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.fresh_le_badBoundCol

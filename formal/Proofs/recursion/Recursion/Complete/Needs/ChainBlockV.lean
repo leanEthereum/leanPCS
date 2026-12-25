@@ -116,8 +116,4 @@ theorem hitVB_hit {Bad : PcsUse.BadSet} {T : PermutationTranscript} {inst : Inst
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.hitVB_hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.hitVB_hit
-
 end

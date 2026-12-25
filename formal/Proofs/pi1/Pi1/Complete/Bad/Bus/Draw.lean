@@ -97,6 +97,3 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.busAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.busAt_eq

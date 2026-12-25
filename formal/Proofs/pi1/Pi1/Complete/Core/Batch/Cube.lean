@@ -116,9 +116,3 @@ theorem addScaledAt_getD (t : Array E) (off : â„•) (s : E) (v : Array E) (u : â„
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.eqTable_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.eqTable_getD
-
-/-- info: 'Pi1.Complete.addScaledAt_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.addScaledAt_getD

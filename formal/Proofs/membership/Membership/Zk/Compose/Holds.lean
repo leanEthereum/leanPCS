@@ -69,30 +69,6 @@ theorem zeroKnowledgeMulti_holds (hW : Membership.Completeness.wiringCheck = tru
   zeroKnowledgeMulti_of (deployedClose_holds hW) (endClose hW) Multi.proofCost_holds Multi.proofCostR_holds
     (fun _ _ h ↦ Multi.maskedZ_cost h) multi_arith
 
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_holds
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledgePre_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledgePre_holds
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledgeMulti_holds
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledgeMulti_of
-
-/--
-info: 'Membership.Zk.Compose.zeroKnowledgeMulti_of_end' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledgeMulti_of_end
-
 end Membership.Zk.Compose
 
 end

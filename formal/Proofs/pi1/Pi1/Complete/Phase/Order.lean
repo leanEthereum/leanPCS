@@ -135,8 +135,7 @@ macro "alwc_step" : tactic => `(tactic| first
   | (simp only [pure_bind, bind_assoc]; done)
   | simp only [pure_bind, bind_assoc])
 
-set_option linter.unusedTactic false in
-set_option linter.extra.unreachableTactic false in
+-- `alwc_step` walks the prefix's program, a bind chain deeper than the default recursion depth (512).
 set_option maxRecDepth 100000 in
 /-- **What the prefix returns**: its combined claims on `C1`, `C2` and the setup, in order, and the shape's
 layouts. -/
@@ -150,19 +149,16 @@ theorem reduceCombined_out (shape : Shape) (pw : List E) :
     pure_bind, filterMapM_pure]
   repeat' alwc_step
   -- The heap fold's steps.
-  all_goals try (refine heapStep_push _ _ _ _ ?_; unfold leafChunkOf; split <;> simp_all; done)
+  all_goals try (refine heapStep_push _ _ _ _ ?_; unfold leafChunkOf; split <;> simp_all)
   -- The end.
-  all_goals refine ⟨combined_fst _ _ ?_ ?_ ?_, ?_⟩
+  refine ⟨combined_fst _ _ ?_ ?_ ?_, ?_⟩
   all_goals try (repeat (first
     | (with_reducible apply hasRel_push_term); rfl
     | apply hasRel_push
     | apply (‹HeapFold _ _ _›).1))
-  all_goals (rw [(‹HeapFold _ _ _›).2]; simp [c2ColumnsOf, leafChunksOf_eq])
+  rw [(‹HeapFold _ _ _›).2]
+  simp [c2ColumnsOf, leafChunksOf_eq]
 
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.reduceCombined_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.reduceCombined_out

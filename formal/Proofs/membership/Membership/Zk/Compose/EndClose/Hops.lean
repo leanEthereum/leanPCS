@@ -148,18 +148,6 @@ theorem gameB_pr (start : OracleComp ESpec GoodStart) :
 
 end W
 
-/-- info: 'Membership.Zk.Compose.gameA_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms gameA_le
-
-/-- info: 'Membership.Zk.Compose.gameB_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms gameB_le
-
-/-- info: 'Membership.Zk.Compose.gameB_pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms gameB_pr
-
 end Membership.Zk.Compose
 
 end

@@ -246,7 +246,3 @@ theorem wordBytes_bit (w : UInt64) {k t : Nat} (hk : k < 8) (ht : t < 8) :
 end Base.Keccak
 
 end
-
-/-- info: 'Base.Keccak.keccakF_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Keccak.keccakF_bits

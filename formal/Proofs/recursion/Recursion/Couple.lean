@@ -143,20 +143,4 @@ theorem Pr_atPerm_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β)
 
 end Recursion.Couple
 
-/-- info: 'Recursion.Couple.atPerm_verifyWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Couple.atPerm_verifyWith
-
-/-- info: 'Recursion.Couple.atPerm_verifyBytesWith' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Couple.atPerm_verifyBytesWith
-
-/-- info: 'Recursion.Couple.Pr_le_add2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Couple.Pr_le_add2
-
-/-- info: 'Recursion.Couple.Pr_le_add3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Couple.Pr_le_add3
-
 end

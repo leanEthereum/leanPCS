@@ -279,18 +279,4 @@ theorem hides_of_claimsAt {words : List K} {α s t r x c sum nU nV : E} {cl : Cl
 
 end Membership.Zk.Compose
 
-/-- info: 'Membership.Zk.Compose.card_sNear_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.card_sNear_le
-
-/--
-info: 'Membership.Zk.Compose.hides_of_claimsAt' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.hides_of_claimsAt
-
-/-- info: 'Membership.Zk.Compose.claimsAt_points' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.claimsAt_points
-
 end

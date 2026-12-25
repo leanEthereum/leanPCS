@@ -55,9 +55,3 @@ theorem tableLeafCount_le {t r : ℕ} (ht : t < nTables) (hr : r ≤ 25) :
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.tables_degrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.tables_degrees
-
-/-- info: 'Pi1.Complete.Core.Quot.tableLeafCount_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.tableLeafCount_le

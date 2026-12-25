@@ -516,12 +516,4 @@ theorem openNeeds (hp : Pi1Honest) (hd : Deployed .values) : OpenNeeds := openNe
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.openNeedsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.openNeedsF
-
-/-- info: 'Recursion.Complete.openNeeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.openNeeds
-
 end

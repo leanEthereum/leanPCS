@@ -129,10 +129,4 @@ theorem statementBytes_eq (c : Layout.Circuit) (w : Nat → K) {P : Bytes} (hP :
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.statementBytes_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.statementBytes_eq
-
-/-- info: 'Pi2.Sound.bytes_eq_of_limbs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.bytes_eq_of_limbs
-
 end

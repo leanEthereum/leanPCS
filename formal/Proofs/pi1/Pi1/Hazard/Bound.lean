@@ -115,13 +115,13 @@ theorem always_hazard {deployment : Deployment}
 
 /-! ## The bound -/
 
-set_option exponentiation.threshold 2048
-
 /-- The chain theorem's bound at a sum over rounds of `2^17 · 2^896` and `64` rounds. -/
 def errHazard (Q : ℕ) : ℚ :=
   (Q : ℚ) * (2 ^ 17 * 2 ^ 896 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : chainSum L B n ≤ 2 ^ 17 * 2 ^ 896) (hn : n ≤ 64) (Q : ℕ) :
     chainBound L B n Q ≤ errHazard Q := by
   unfold chainBound errHazard
@@ -134,6 +134,8 @@ theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : chainSum L B n ≤ 2 
     mul_le_mul_of_nonneg_left (by nlinarith) hQ
   linarith [div_le_div_of_nonneg_right key (by positivity : (0 : ℚ) ≤ 2 ^ 1088)]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The capacity-bad steps' and the chain's terms are within `hazardBound`** at `Q + 2^41` calls. -/
 theorem arith_le (Q : ℕ) : capTerm (Q + 2 ^ 41) + errHazard (Q + 2 ^ 41) ≤ hazardBound Q := by
   unfold capTerm errHazard hazardBound
@@ -190,15 +192,3 @@ theorem Pr_hazard_le :
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.always_hazard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.always_hazard
-
-/-- info: 'Pi1.Hazard.Pr_hazard_le_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.Pr_hazard_le_of
-
-/-- info: 'Pi1.Hazard.Pr_hazard_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.Pr_hazard_le

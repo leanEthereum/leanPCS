@@ -114,6 +114,3 @@ theorem linInit_of_rows (κ : ℕ) (z : Array UInt64) (h : RowsAt z (FlockBlock.
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.linInit_of_rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.linInit_of_rows

@@ -73,18 +73,19 @@ theorem absorbAll_cons {m : Type → Type} [Monad m] (π : PcsUse.SpSt → m Pcs
 /-- `spongeEnd` on `B :: bs` steps once on `B`, then runs on `bs`. -/
 theorem spongeEnd_cons (g : KeccakState → KeccakState) (s : PcsUse.SpSt)
     (B : Common.DigestBytes320 × Common.KRest320) (bs : List (Common.DigestBytes320 × Common.KRest320)) :
-    spongeEnd g s (B :: bs) = spongeEnd g (kitAt g (Common.absorb s B)) bs := spongeEnd.eq_2 g s B bs
+    spongeEnd g s (B :: bs) = spongeEnd g (kitAt g (Common.absorb s B)) bs := by
+  rw [spongeEnd]
 
 /-- `spongeEnd` over no blocks is the start state. -/
-theorem spongeEnd_nil (g : KeccakState → KeccakState) (s : PcsUse.SpSt) : spongeEnd g s [] = s :=
-  spongeEnd.eq_1 g s
+theorem spongeEnd_nil (g : KeccakState → KeccakState) (s : PcsUse.SpSt) : spongeEnd g s [] = s := by
+  rw [spongeEnd]
 
 /-- The inputs on `B :: bs` are the state absorbing `B`, then the inputs on `bs`. -/
 theorem spongeInputs_cons (g : KeccakState → KeccakState) (s : PcsUse.SpSt)
     (B : Common.DigestBytes320 × Common.KRest320) (bs : List (Common.DigestBytes320 × Common.KRest320)) :
     spongeInputs g s (B :: bs) =
-      pcsKit.state.symm (Common.absorb s B) :: spongeInputs g (kitAt g (Common.absorb s B)) bs :=
-  spongeInputs.eq_2 g s B bs
+      pcsKit.state.symm (Common.absorb s B) :: spongeInputs g (kitAt g (Common.absorb s B)) bs  := by
+  rw [spongeInputs]
 
 /-- `kitAt g y` is the kit state of `g`'s output at `y`. -/
 theorem kitAt_eq (g : KeccakState → KeccakState) (y : PcsUse.SpSt) :

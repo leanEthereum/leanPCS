@@ -765,14 +765,6 @@ theorem atT_group (c : Circuit) (hm : c.logN ≤ extBasis) (hrel : 5 ≤ c.logRo
 
 end Cantor
 
-/-- info: 'Pi2.Piop.atT_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.atT_group
-
-/-- info: 'Pi2.Piop.blockRuns_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockRuns_sum
-
 end Pi2.Piop
 
 end

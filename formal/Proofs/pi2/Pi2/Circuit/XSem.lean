@@ -102,6 +102,3 @@ theorem runWith_values (g : Graph) (iv pub stream : Spec.Bytes) :
 end Pi2.Circuit
 
 end
-
-/-- info: 'Pi2.Circuit.valuesOf_get' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.valuesOf_get

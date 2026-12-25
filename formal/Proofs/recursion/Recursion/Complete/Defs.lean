@@ -141,16 +141,4 @@ theorem completeness_iff (fold : Fold) :
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.algebraClaims_values' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.algebraClaims_values
-
-/-- info: 'Recursion.Complete.algebraClaims_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.algebraClaims_block
-
-/-- info: 'Recursion.Complete.completeness_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_iff
-
 end

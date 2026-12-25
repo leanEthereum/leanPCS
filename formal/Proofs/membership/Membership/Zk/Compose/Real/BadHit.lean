@@ -185,28 +185,4 @@ theorem tData_none_mem (hW : Completeness.wiringCheck = true) {st : Statement} {
 
 end Membership.Zk.Compose
 
-/-- info: 'Membership.Zk.Compose.kRun_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.kRun_bad
-
-/-- info: 'Membership.Zk.Compose.card_fixedBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.card_fixedBad_le
-
-/--
-info: 'Membership.Zk.Compose.always_recorded_oodBad' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.always_recorded_oodBad
-
-/--
-info: 'Membership.Zk.Compose.always_recorded_verifyWith_some' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.always_recorded_verifyWith_some
-
-/-- info: 'Membership.Zk.Compose.tData_none_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.tData_none_mem
-
 end

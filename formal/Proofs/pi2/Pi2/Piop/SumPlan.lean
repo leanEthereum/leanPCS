@@ -838,10 +838,6 @@ theorem planDiag_of (c : Circuit) (gamma : E)
   rw [foldl_add_atoms, hsum, hr]
   simp only [Nat.xor_zero]
 
-/-- info: 'Pi2.Piop.planDiag_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.planDiag_of
-
 end Pi2.Piop
 
 end

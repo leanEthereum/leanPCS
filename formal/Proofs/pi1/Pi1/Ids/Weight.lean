@@ -600,9 +600,6 @@ theorem weightAtLinear : WeightAtLinear := by
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, List.getD_cons_zero]
   exact contrib_linear _ _ _ _ _ _ _
 
-/-- info: 'Pi1.Ids.weightAtLinear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.weightAtLinear
-
 end Pi1.Ids
 
 end

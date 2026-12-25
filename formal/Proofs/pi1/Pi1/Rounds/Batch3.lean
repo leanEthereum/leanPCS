@@ -30,8 +30,4 @@ noncomputable def pairBatchRec3 (np : ℕ) : PairBatch np where
 
 end UniSound
 
-/-- info: 'UniSound.pairBatchRec3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.pairBatchRec3
-
 end

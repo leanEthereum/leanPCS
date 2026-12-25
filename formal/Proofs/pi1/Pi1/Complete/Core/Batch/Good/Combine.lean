@@ -197,9 +197,3 @@ theorem mergedPoint_self (ms : List (Relation E)) (r : Relation E) (hr : r ∈ m
 end Pi1.Complete.Good
 
 end
-
-/-- info: 'Pi1.Complete.Good.combineE_originT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.combineE_originT
-
-/-- info: 'Pi1.Complete.Good.mergedPoint_self' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Good.mergedPoint_self

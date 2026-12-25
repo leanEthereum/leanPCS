@@ -145,7 +145,3 @@ theorem slotsShort_of (D : Dep) (hE : EvalShape D) : SlotsShort D := by
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.slotsShort_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.slotsShort_of

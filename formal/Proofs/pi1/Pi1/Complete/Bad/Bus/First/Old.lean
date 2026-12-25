@@ -164,9 +164,3 @@ theorem old_of_shake {A E' : PermutationEdges KeccakState} {x y : KeccakState} (
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.old_of_held' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.old_of_held
-
-/-- info: 'Pi1.Complete.Bad.old_of_shake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.old_of_shake

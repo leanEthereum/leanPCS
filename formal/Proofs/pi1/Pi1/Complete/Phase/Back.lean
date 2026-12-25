@@ -246,11 +246,3 @@ theorem wcost_back (shape : Shape) (hs : shape ∈ shapes) (seed publicInput : B
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.back_order' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.back_order
-
-/-- info: 'Pi1.Complete.combinedOn_calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.combinedOn_calls

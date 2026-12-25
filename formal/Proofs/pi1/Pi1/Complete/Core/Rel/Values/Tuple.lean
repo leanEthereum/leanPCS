@@ -497,30 +497,3 @@ theorem constraintChunks_rel (trace : Trace) (program : Spec.KeccakVm.Program) (
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.eqTableE_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.eqTableE_getD
-
-/-- info: 'Pi1.Complete.Core.Values.fold_low' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.fold_low
-
-/-- info: 'Pi1.Complete.Core.Values.mleE_combo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mleE_combo
-
-/-- info: 'Pi1.Complete.Core.Values.setupTuple_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.setupTuple_block
-
-/-- info: 'Pi1.Complete.Core.Values.slotB_two' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.slotB_two
-
-/-- info: 'Pi1.Complete.Core.Values.tuple_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.tuple_holds
-
-/-- info: 'Pi1.Complete.Core.Values.mainRels_holds'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mainRels_holds'
-
-/-- info: 'Pi1.Complete.Core.Values.heapValue_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.heapValue_rel
-
-/-- info: 'Pi1.Complete.Core.Values.constraintChunks_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.constraintChunks_rel

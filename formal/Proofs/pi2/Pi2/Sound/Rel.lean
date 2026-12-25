@@ -235,20 +235,4 @@ theorem card_badGamma_le (S : Shape c)
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.cOf_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.cOf_all
-
-/-- info: 'Pi2.Sound.lcAll_of_iPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.lcAll_of_iPoly
-
-/-- info: 'Pi2.Sound.card_badAlpha_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.card_badAlpha_le
-
-/-- info: 'Pi2.Sound.card_badGamma_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.card_badGamma_le
-
 end

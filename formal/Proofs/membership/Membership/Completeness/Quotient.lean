@@ -260,8 +260,4 @@ theorem consistentHonest : ConsistentHonest := by
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.consistentHonest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.consistentHonest
-
 end

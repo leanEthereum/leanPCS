@@ -16,8 +16,6 @@ pair, its sibling and direction being `257` new inputs. `spec_levels`: `n` level
 `root`, for every valuation whose input bits are a secret's, and fit in `4,002,123` rows.
 -/
 
-set_option maxRecDepth 10000
-
 namespace Membership.F0.Kc3Circuit
 
 open Base.Keccak (Bits)

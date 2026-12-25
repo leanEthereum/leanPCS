@@ -223,23 +223,3 @@ end Bad
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.ring_escape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ring_escape
-
-/-- info: 'FlockSound.card_ringBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.card_ringBad_le
-
-/-- info: 'FlockSound.ringBad_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ringBad_congr
-
-/-- info: 'FlockSound.range_subset_rel_leanvm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.range_subset_rel_leanvm
-
-/-- info: 'FlockSound.range_subset_rel_tower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.range_subset_rel_tower

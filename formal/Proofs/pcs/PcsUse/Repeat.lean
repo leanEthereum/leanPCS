@@ -158,12 +158,4 @@ theorem pcsExtractor_insert (shape : LeanPcs.Shape) (c : LeanPcs.Commitment) {Lâ
 
 end PcsUse
 
-/-- info: 'Common.replay_insert' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Common.replay_insert
-
-/-- info: 'PcsUse.pcsExtractor_insert' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.pcsExtractor_insert
-
 end

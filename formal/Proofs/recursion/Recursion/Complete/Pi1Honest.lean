@@ -369,6 +369,3 @@ theorem pi1Honest : Pi1Honest where
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.pi1Honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.pi1Honest

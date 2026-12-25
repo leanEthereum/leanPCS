@@ -349,8 +349,4 @@ theorem values_satAll (hf : Facts inst) (hrow : inst.circuit.logRow < 5) (head :
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.values_satAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.values_satAll
-
 end

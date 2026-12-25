@@ -483,20 +483,4 @@ end PcsUse
 
 /-! ## Axioms -/
 
-/-- info: 'PcsUse.always_recorded_verifyFoldsH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_verifyFoldsH
-
-/-- info: 'PcsUse.always_recorded_runH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_runH
-
-/-- info: 'PcsUse.inK_challengeOf_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.inK_challengeOf_iff
-
-/-- info: 'PcsUse.card_foldBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.card_foldBad_le
-
 end

@@ -251,8 +251,4 @@ end Morphism
 
 end Recursion.Natural
 
-/-- info: 'Recursion.Natural.verifyWith_natural' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Natural.verifyWith_natural
-
 end

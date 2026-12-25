@@ -120,11 +120,3 @@ theorem tableSide_perm (D : Dep) (hp : D.program.Valid) (hs : D.shape ∈ Securi
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.tableSide_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.tableSide_perm
-
-/-- info: 'Pi1.Ids.heapSide_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.heapSide_perm

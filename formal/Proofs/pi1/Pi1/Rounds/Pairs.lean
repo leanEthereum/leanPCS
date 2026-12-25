@@ -615,48 +615,4 @@ theorem batchState3_step_rec3 (P : ProdSum) (np : ℕ) (target : E) (rs : List (
 
 end UniSound
 
-/-- info: 'UniSound.pairSum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.pairSum
-
-/-- info: 'UniSound.pairCoeffs_eq_rust' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.pairCoeffs_eq_rust
-
-/-- info: 'UniSound.PairOracle.round_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.PairOracle.round_sound
-
-/-- info: 'UniSound.ProdSum.pairOracle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.ProdSum.pairOracle
-
-/-- info: 'UniSound.PairOracle.step_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.PairOracle.step_sound
-
-/-- info: 'UniSound.batchState3_nil' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.batchState3_nil
-
-/-- info: 'UniSound.batchState3_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.batchState3_step
-
-/-- info: 'UniSound.batchState3_full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.batchState3_full
-
-/-- info: 'UniSound.batchState3_full_np' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.batchState3_full_np
-
-/-- info: 'UniSound.cantorBeta1_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.cantorBeta1_spec
-
-/-- info: 'UniSound.batchState3_step_rec3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms UniSound.batchState3_step_rec3
-
 end

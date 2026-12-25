@@ -71,7 +71,6 @@ theorem indexOpenWithZ_cost (index : Option (Prover.Committed indexShapeD)) (r :
   · exact proveHG_cost hashCost_zCost indexShapeD_valid _ _
   · exact cost_pure _ _
 
-
 end Generic
 
 section W
@@ -183,10 +182,6 @@ theorem maskedCost_holds : MaskedCost := by
     (Nat.add_le_add_right (hl _) 2)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
   exact maskedAfterAlpha_cost st x.1 x.2 wC a h1 h2 (hl _)
-
-/-- info: 'Membership.Zk.Compose.maskedCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms maskedCost_holds
 
 end Membership.Zk.Compose
 

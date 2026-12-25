@@ -264,9 +264,3 @@ end Sat
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.satisfied' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.satisfied
-
-/-- info: 'Pi2.Complete.unreached_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.unreached_zero

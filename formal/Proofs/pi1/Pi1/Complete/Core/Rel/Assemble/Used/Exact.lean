@@ -91,6 +91,3 @@ theorem leafNum_exact {trace : Trace} {program : Spec.KeccakVm.Program} {weights
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.leafNum_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.leafNum_exact

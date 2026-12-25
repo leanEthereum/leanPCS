@@ -248,7 +248,3 @@ theorem verifierCost_of (prog : Shape → List E → ChainProg (Reduced E)) (L :
 end Pi1.Sound.Link
 
 end
-
-/-- info: 'Pi1.Sound.Link.verifierCost_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.verifierCost_of

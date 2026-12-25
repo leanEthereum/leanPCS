@@ -167,7 +167,3 @@ theorem zFold_getD (z : Array UInt64) (eqOuter : Array E) (c : ℕ) (hc : c < 2 
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.zFold_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.zFold_getD

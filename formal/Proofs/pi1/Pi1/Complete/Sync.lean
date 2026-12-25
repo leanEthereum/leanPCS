@@ -216,11 +216,3 @@ abbrev permOf (g : KeccakState → KeccakState) : KeccakState → Id KeccakState
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.readRoot_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.readRoot_on
-
-/-- info: 'Pi1.Complete.read_on' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.read_on

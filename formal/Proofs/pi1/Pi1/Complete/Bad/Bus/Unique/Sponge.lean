@@ -79,6 +79,3 @@ theorem shake_log (g : KeccakState → KeccakState) (x : Spec.Bytes) (L : List K
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.shake_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.shake_log

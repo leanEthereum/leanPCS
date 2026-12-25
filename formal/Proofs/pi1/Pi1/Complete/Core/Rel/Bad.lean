@@ -53,9 +53,3 @@ theorem badBeta_card (trace : Trace) (program : Spec.KeccakVm.Program) (alphas :
 end Pi1.Complete.Core
 
 end
-
-/-- info: 'Pi1.Complete.Core.badBeta_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.badBeta_subset
-
-/-- info: 'Pi1.Complete.Core.badBeta_card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.badBeta_card

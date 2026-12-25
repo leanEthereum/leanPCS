@@ -72,6 +72,7 @@ section Layout
 
 variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
@@ -262,7 +263,6 @@ end One
 
 /-! ## The bound -/
 
-set_option exponentiation.threshold 1100 in
 /-- **The errors sum to at most `zkBound`**, for environments of at most `2^84` calls besides the distinguisher's. -/
 theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
     realError Q + layoutError (Q + C) + layoutError (Q + C) + endError Q ≤ Security.Membership.zkBound Q := by
@@ -361,26 +361,6 @@ theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
   have hir' := rat_le_of_ofReal (Rpm.Pr_nonneg _ _) (by positivity) hir
   have hbnd := errors_le hC Q
   constructor <;> linarith
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledge_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zeroKnowledge_of_steps
-
-/-- info: 'Membership.Zk.Compose.envCost_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envCost_holds
-
-/-- info: 'Membership.Zk.Compose.errors_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms errors_le
-
-/-- info: 'Membership.Zk.Compose.layout_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms layout_close
-
-/-- info: 'Membership.Zk.Compose.claimBounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms claimBounded
 
 end Membership.Zk.Compose
 

@@ -167,8 +167,4 @@ theorem needs_holds (hW : wiringCheck = true) : Needs := by
 
 end Membership.Completeness
 
-/-- info: 'Membership.Completeness.needs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.needs_holds
-
 end

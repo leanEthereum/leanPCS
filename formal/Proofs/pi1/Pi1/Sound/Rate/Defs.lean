@@ -103,8 +103,4 @@ def chalAtRate (a : RateAns) (k : Nat) : E := Spec.Pi1.challengeAt (rateOf a) k
 
 end Pi1.Sound.Rate
 
-/-- info: 'Pi1.Sound.Rate.answersOf_eq_map' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.answersOf_eq_map
-
 end

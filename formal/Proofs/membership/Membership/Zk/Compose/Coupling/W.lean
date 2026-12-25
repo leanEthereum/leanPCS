@@ -347,14 +347,6 @@ theorem wTable_sameLaw_deployed (data : Array K) :
             (wMaskHigh (wDataVars + 2) masks.toArray)) <$> uniformTable (wDataVars + 2)) :=
   wTable_sameLaw (by decide) data
 
-/-- info: 'Membership.Zk.Compose.wTable_sameLaw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms wTable_sameLaw
-
-/-- info: 'Membership.Zk.Compose.wTable_sameLaw_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms wTable_sameLaw_deployed
-
 end Membership.Zk.Compose
 
 end

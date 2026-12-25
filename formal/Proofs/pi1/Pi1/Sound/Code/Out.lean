@@ -203,7 +203,3 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.outFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.outFacts

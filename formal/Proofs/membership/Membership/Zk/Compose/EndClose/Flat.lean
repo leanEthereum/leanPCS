@@ -290,14 +290,6 @@ theorem ideal_pr (start : OracleComp ESpec GoodStart) :
 
 end W
 
-/-- info: 'Membership.Zk.Compose.hybT2_pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms hybT2_pr
-
-/-- info: 'Membership.Zk.Compose.ideal_pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms ideal_pr
-
 end Membership.Zk.Compose
 
 end

@@ -35,7 +35,6 @@ theorem channelSep_state_pull : Lv42.Arithmetization.channelSep Lv42.Arithmetiza
   · exact pow_zero _
   all_goals exact absurd (Or.inl rfl) h
 
-set_option maxRecDepth 100000 in
 theorem addressOfIndex_two : addressOfIndex 2 = Spec.Pi1.sepBytecode := by decide +kernel
 
 theorem channelSep_bc_push :
@@ -212,7 +211,3 @@ end Rows
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.entry_instrOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.entry_instrOf

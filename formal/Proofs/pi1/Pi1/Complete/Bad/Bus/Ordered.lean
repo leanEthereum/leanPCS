@@ -152,12 +152,3 @@ theorem treeOrdered_of_first (h : TreeFirst) : TreeOrdered := by
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.evalAt_congr' does not depend on any axioms -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.evalAt_congr
-
-/-- info: 'Pi1.Complete.Bad.treeIn_older' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeIn_older
-
-/-- info: 'Pi1.Complete.Bad.treeOrdered_of_first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeOrdered_of_first

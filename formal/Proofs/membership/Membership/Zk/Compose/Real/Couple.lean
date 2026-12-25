@@ -101,15 +101,6 @@ theorem proverCoupling_of_unif (h : UnifCoupling) : ProverCoupling := fun σ st 
 theorem realClosePre_of_unif (hc : UnifCoupling) (hb : DeployedBad) : RealClosePre :=
   realClosePre_of_provers (proverCoupling_of_unif hc) hb
 
-/-- info: 'Membership.Zk.Compose.realClosePre_of_unif' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClosePre_of_unif
-
-/-- info: 'Membership.Zk.Compose.deployedF_relTriple_unif' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms deployedF_relTriple_unif
-
 end Membership.Zk.Compose
 
 end

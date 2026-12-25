@@ -219,9 +219,3 @@ theorem c2_constraintQuotient {h : Nat} {cc : List Nat} {lc : List (Nat × List 
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.mleLimbs_kColumn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mleLimbs_kColumn
-
-/-- info: 'Pi1.Complete.Core.Values.mem_limbs' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mem_limbs

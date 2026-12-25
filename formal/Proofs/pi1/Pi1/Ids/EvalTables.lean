@@ -3,13 +3,11 @@ module
 
 public import Pi1.Ids.EvalHeap
 -- The tables' column names are strings, whose tests the kernel evaluates with the core string functions' bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
 import all Init.Data.String.Pattern.String
 import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 
 @[expose] public section
 
@@ -450,7 +448,6 @@ def LinTable (t : Table) : Bool :=
       LinForms (sentColumns t) fl.1 && LinForms (sentColumns t) fl.2 &&
       LinForms (sentColumns t) (flushDifference fl.2 fl.1)
 
-set_option maxRecDepth 100000 in
 /-- **The Keccak VM's tables have their facts.** -/
 theorem linTable_tables : tables.all LinTable = true := by decide +kernel
 
@@ -550,10 +547,8 @@ theorem tables_opcodeE : ∀ o < 6, (tables.getD o default).opcode = o := by dec
 
 theorem tables_lengthE : tables.length = 6 := rfl
 
-set_option maxRecDepth 100000 in
 theorem sentColumns_ne : ∀ o < 6, sentColumns (tables.getD o default) ≠ [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- `JUMP`'s flag `b` and condition `v_cond` are sent. -/
 theorem jump_sent : tables.all (fun tab ↦ tab.opcode != opJump ||
     ((sentColumns tab).contains (colIndex tab.columns "b") &&
@@ -562,11 +557,3 @@ theorem jump_sent : tables.all (fun tab ↦ tab.opcode != opJump ||
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.tablePartE_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.tablePartE_spec
-
-/-- info: 'Pi1.Ids.linTable_tables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.linTable_tables

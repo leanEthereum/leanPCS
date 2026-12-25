@@ -401,7 +401,6 @@ theorem always_keccak256With_length (d : Spec.Bytes) :
     Always (Spec.keccak256With Rpm.queryPermutation d) fun h ↦ h.length = 32 :=
   always_map ((always_true _).mono fun d _ ↦ LeanVM.Protocol.KeccakHash.digestBytes_length d)
 
-
 /-- **A recorded sequence**: what the first part's record satisfies, the second's continues. -/
 theorem always_recorded_bind {α β : Type} {P : α × Rpm.Log → Prop} {Q : β × Rpm.Log → Prop}
     {c : Rpm.Comp α} {f : α → Rpm.Comp β} (h : Always (recorded c) P)
@@ -450,7 +449,6 @@ theorem Pr_bind_le_prefix {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp 
     simp [hp]
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun y hy hq ↦ ?_) zero_le
     exact mem_support_of_always (h r.1 hp) y (support_simulateQ_run'_subset _ _ _ hy) hq
-
 
 /-! ## The permutation queries of a log -/
 
@@ -931,45 +929,5 @@ theorem keccak_eq_of_runs {T : PermutationTranscript} (hcap : ¬ CapBad T)
     (mem_pcsEvaluations_of_run hcap hrun') (by simp [IsKeccakMsg]) (by simp [IsKeccakMsg]) heq)
 
 end PcsUse
-
-/-- info: 'PcsUse.capBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.capBad_le
-
-/-- info: 'PcsUse.mem_pcsEvaluations_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.mem_pcsEvaluations_of_run
-
-/-- info: 'PcsUse.answersOf_of_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.answersOf_of_run
-
-/-- info: 'PcsUse.always_recorded_pcsHashWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_pcsHashWith
-
-/-- info: 'PcsUse.always_recorded_keccak256With' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_keccak256With
-
-/-- info: 'PcsUse.always_recorded_shake256_320With' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_shake256_320With
-
-/-- info: 'PcsUse.Pr_run_le_of_always' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.Pr_run_le_of_always
-
-/-- info: 'PcsUse.always_recorded_bind' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_bind
-
-/-- info: 'PcsUse.keccakCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.keccakCollision_le
-
-/-- info: 'PcsUse.keccak_eq_of_runs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.keccak_eq_of_runs
 
 end

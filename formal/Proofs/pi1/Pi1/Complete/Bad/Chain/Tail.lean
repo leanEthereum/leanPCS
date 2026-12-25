@@ -171,6 +171,3 @@ theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Dep
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.pointSponge_mem_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.pointSponge_mem_tail

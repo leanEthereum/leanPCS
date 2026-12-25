@@ -674,34 +674,6 @@ theorem block_identity {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (head
   rw [QuotientSecurity.digitPoly_eval, eval_add, eval_mul, QuotientSecurity.digitPoly_eval, ← hσ]
   exact hclaim
 
-/-- info: 'Pi2.Piop.blockCells_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockCells_spec
-
-/-- info: 'Pi2.Piop.foldCell_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.foldCell_half
-
-/-- info: 'Pi2.Piop.reduceBlockWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.reduceBlockWith_eq
-
-/-- info: 'Pi2.Piop.blockPoly_theta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockPoly_theta
-
-/-- info: 'Pi2.Piop.blockTail_check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.blockTail_check
-
-/-- info: 'Pi2.Piop.block_theta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.block_theta
-
-/-- info: 'Pi2.Piop.block_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.block_identity
-
 end Pi2.Piop
 
 end

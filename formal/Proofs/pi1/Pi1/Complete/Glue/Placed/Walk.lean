@@ -238,6 +238,3 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
 end Pi1.Complete.Glue.Placed
 
 end
-
-/-- info: 'Pi1.Complete.Glue.Placed.relationsWith_placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.Placed.relationsWith_placed

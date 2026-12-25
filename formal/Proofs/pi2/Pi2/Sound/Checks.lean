@@ -30,9 +30,6 @@ open Security.Recursion (deployments instanceAt programIv)
 `programIv` is. -/
 theorem programIv_spec : Spec.Pi1.Data.programIv = programIv := rfl
 
-/-- info: 'Pi2.Sound.programIv_spec' does not depend on any axioms -/
-#guard_msgs in #print axioms Pi2.Sound.programIv_spec
-
 section Of
 
 variable {d : Spec.Recursion.Deployment} {st : Security.Recursion.Setup}
@@ -138,8 +135,5 @@ theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupChe
     exact hb
 
 end Pi2.Sound
-
-/-- info: 'Pi2.Sound.checks_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.checks_of
 
 end

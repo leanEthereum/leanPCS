@@ -235,7 +235,3 @@ theorem active_perm (h : ℕ) : ∀ n, n ≤ 2 ^ h →
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.active_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.active_perm

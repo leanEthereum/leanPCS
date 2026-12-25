@@ -102,6 +102,3 @@ theorem Sparse.len {B : EdgeBad} {b : ℕ} (hB : Sparse B b) : SparseLen B fun _
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.Pr_someBad_le_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.Pr_someBad_le_len

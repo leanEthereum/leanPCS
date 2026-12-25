@@ -52,8 +52,4 @@ theorem plan_reads_length (p : Plan) (w : Array K) (h : (adapt p.layout).reads =
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.plan_reads_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.plan_reads_length
-
 end

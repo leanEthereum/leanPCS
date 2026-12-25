@@ -246,11 +246,3 @@ theorem colPoly_eval_pointE (L : StackLayout) (C : Stk) (col : Column) (v off x 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.colPoly_eval_pointE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.colPoly_eval_pointE
-
-/-- info: 'Pi1.Ids.eval_digitP_pointE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.eval_digitP_pointE

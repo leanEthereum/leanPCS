@@ -54,8 +54,4 @@ theorem valueAt_eq_positionValue (m : ℕ) (words : List K) (i : ℕ) :
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.valueAt_eq_positionValue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.valueAt_eq_positionValue
-
 end

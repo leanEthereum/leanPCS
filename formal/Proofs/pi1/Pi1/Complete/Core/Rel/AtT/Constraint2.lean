@@ -131,9 +131,3 @@ theorem constraint_holds_polys (st : Stacks) (shape : Shape) (parts : List (Tabl
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_exact
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_polys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_polys

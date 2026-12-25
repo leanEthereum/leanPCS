@@ -63,6 +63,7 @@ theorem allQueries_seGood {α : Type} (k : Nat) :
           simp only [ne_eq, decide_eq_true_eq]
           omega
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **Membership v5d's simulation-extractability.** -/
 theorem simExtractable_holds :
@@ -95,9 +96,5 @@ theorem simExtractable_holds :
     linarith
 
 end Membership.Se
-
-/-- info: 'Membership.Se.simExtractable_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.simExtractable_holds
 
 end

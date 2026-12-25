@@ -140,7 +140,3 @@ theorem verifyCore_block_refused (inst : Instance) (hF : Pi2.Sound.Facts inst)
 end Recursion.Complete
 
 end
-
-/-- info: 'Recursion.Complete.verifyCore_block_refused' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.verifyCore_block_refused

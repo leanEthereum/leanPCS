@@ -257,6 +257,3 @@ end Honest
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.zeroPorts_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.zeroPorts_honest

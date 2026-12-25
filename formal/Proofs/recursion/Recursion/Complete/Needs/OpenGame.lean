@@ -143,8 +143,4 @@ end Game
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.openingGameD_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.openingGameD_le
-
 end

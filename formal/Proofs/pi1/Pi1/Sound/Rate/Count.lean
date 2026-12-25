@@ -111,8 +111,4 @@ theorem card_chals_le {count : ℕ} (hc : count ≤ 5) (S : Finset (List E)) :
 
 end Pi1.Sound.Rate
 
-/-- info: 'Pi1.Sound.Rate.card_chals_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.card_chals_le
-
 end

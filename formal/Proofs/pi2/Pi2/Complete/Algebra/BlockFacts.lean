@@ -352,13 +352,4 @@ theorem algebraFactsBlock : AlgebraFactsBlock := by
 
 end Pi2.Complete
 
-/-- info: 'Pi2.Complete.algebraFactsBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.algebraFactsBlock
-
-/-- info: 'Pi2.Complete.block_exists' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.block_exists
-
-/-- info: 'Pi2.Complete.block_claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.block_claims
-
 end

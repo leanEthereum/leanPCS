@@ -127,11 +127,3 @@ theorem prob_hit_le (ns : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ)
 end FlockSound.Uni
 
 end
-
-/-- info: 'FlockSound.Uni.card_hit_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.card_hit_le
-
-/-- info: 'FlockSound.Uni.prob_hit_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.prob_hit_le

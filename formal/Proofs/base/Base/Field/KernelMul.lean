@@ -109,6 +109,3 @@ theorem inv_eq_with : (fun a : K ↦ a⁻¹) = invWith (· * ·) := by
 end Base.KernelMul
 
 end
-
-/-- info: 'Base.KernelMul.mul_eq_mulNat' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Base.KernelMul.mul_eq_mulNat

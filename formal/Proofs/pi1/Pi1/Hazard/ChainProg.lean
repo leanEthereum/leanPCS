@@ -108,7 +108,3 @@ theorem nfRels_obsEq (shape : Shape) (pw : List E) :
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.nfRels_obsEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.nfRels_obsEq

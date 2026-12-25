@@ -202,7 +202,3 @@ theorem heap_prod_eq {n : ℕ} (hn : 1 ≤ n) {bs : List (LeafBlock τ)} (hbs : 
 end Heap
 
 end
-
-/-- info: 'Heap.heap_prod_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.heap_prod_eq

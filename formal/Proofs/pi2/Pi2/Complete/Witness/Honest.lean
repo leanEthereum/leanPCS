@@ -188,15 +188,3 @@ end Honest
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.placed_val' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.placed_val
-
-/-- info: 'Pi2.Complete.produced_val' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.produced_val
-
-/-- info: 'Pi2.Complete.statementBytes_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.statementBytes_honest
-
-/-- info: 'Pi2.Complete.streamOf_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.streamOf_honest

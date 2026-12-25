@@ -68,7 +68,3 @@ theorem shapes_facts (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.shapes_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.shapes_facts

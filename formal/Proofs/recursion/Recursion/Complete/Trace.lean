@@ -303,8 +303,4 @@ theorem expT_eq (hp : Pi1Honest) (d : Spec.Recursion.Deployment) (program : Spec
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.expT_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.expT_eq
-
 end

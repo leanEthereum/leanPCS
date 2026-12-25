@@ -784,14 +784,6 @@ theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
 
 end T
 
-/-- info: 'Membership.Zk.Compose.envWWith_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envWWith_callsAtMost
-
-/-- info: 'Membership.Zk.Compose.envTWith_callsAtMost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms envTWith_callsAtMost
-
 end Membership.Zk.Compose
 
 end

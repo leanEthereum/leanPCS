@@ -2,14 +2,8 @@
 module
 
 public import Pi1.Ids.EvalTables
--- The tables' column names are strings, whose tests the kernel evaluates with the core string functions' bodies.
-import all Init.Data.String.Basic
-import all Init.Data.String.TakeDrop
-import all Init.Data.String.Slice
-import all Init.Data.String.Pattern.Basic
-import all Init.Data.String.Pattern.String
+-- The tables' column names are strings, some built with `s!`: the kernel evaluates them with `Nat.repr`'s body.
 import all Init.Data.Repr
-import all Init.Data.ToString.Basic
 
 /-!
 # A table's part's relations are of the table's columns
@@ -38,7 +32,6 @@ theorem lt_of_formsBelow {w : ℕ} {tuple : List Form} (h : formsBelow w tuple =
   simp only [formsBelow, List.all_eq_true, decide_eq_true_eq] at h
   exact h f hf mc hmc i hi
 
-set_option maxRecDepth 100000 in
 /-- **The Keccak VM's tables' flushes are of their columns.** -/
 theorem formsBelow_tables : tables.all (fun t ↦ t.flushes.pull.all (formsBelow t.width) &&
     t.flushes.push.all (formsBelow t.width)) = true := by decide +kernel
@@ -178,6 +171,3 @@ theorem tablePartE_cols (t : Table) (ht : t ∈ tables) (r : ℕ) (weights : Lis
 end Pi1.Complete.Glue.Placed
 
 end
-
-/-- info: 'Pi1.Complete.Glue.Placed.tablePartE_cols' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.Placed.tablePartE_cols

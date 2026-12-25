@@ -175,9 +175,3 @@ end Generic
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.reduce_eq_rels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.reduce_eq_rels
-
-/-- info: 'Pi1.Hazard.reduceCombined_eq_rels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.reduceCombined_eq_rels

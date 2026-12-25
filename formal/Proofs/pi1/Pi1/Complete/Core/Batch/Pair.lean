@@ -23,7 +23,6 @@ open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement
 def pairForm (g : Array E) (u0 u1 : E) : E :=
   ∑ i ∈ Finset.range 3, ∑ j ∈ Finset.range 3, g.getD (3 * i + j) 0 * u0 ^ i * u1 ^ j
 
-set_option maxRecDepth 20000 in
 /-- **The pair polynomial at `x`** is the form at `pair_point(x)`. -/
 theorem pairPolynomial_eval (g : Array E) (x : E) :
     Spec.Pi1.Prover.polyEvalE (Spec.Pi1.Prover.pairPolynomial g) x =

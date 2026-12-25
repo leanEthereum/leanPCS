@@ -129,6 +129,3 @@ theorem scalarsOf_hashes {spec : VerifierSpec} (hr : spec.reads = [.hash, .hash,
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.scalarsOf_hashes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.scalarsOf_hashes

@@ -537,9 +537,6 @@ theorem weightMle_of (D : Dep) (hV : batchV D.shape ≤ 64) (hS : SlotsShort D) 
       weightAtE (combAt D s ch fd t vals ρ c) (layoutOf D.shape c) r 0 (ringMapAt D.κ fd) :=
   mle_weightAt _ hV _ _ (limbsSmall_of D.shape hV c) _ (hS s ch fd t vals ρ c hc hf hz) r hr
 
-/-- info: 'Pi1.Ids.weightMle_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.weightMle_of
-
 end Pi1.Ids
 
 end

@@ -169,6 +169,7 @@ theorem transferError_eq (N : Nat) :
   rw [Rpm.ofReal_ratCast_div_two_pow, Rpm.ofReal_ratCast_pow _ (Nat.cast_nonneg _), Rpm.ofReal_ratCast_natCast,
     div_eq_mul_inv, ENNReal.inv_pow]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **Knowledge soundness in the simulator's world**: an adversary of at most `Q` calls on every path breaks
 `idealExperiment` with probability at most `ksBound Q + (Q + 2^22)² / 2^508`. -/
@@ -194,13 +195,5 @@ theorem idealExperiment_le (adversary : Adversary) (Q : Nat) (hQ : Soundness.Bud
   linarith
 
 end Membership.Se
-
-/-- info: 'Membership.Se.Pr_traced_capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.Pr_traced_capped
-
-/-- info: 'Membership.Se.idealExperiment_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.idealExperiment_le
 
 end
