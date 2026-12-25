@@ -26,6 +26,7 @@ import RecCircuit.Calls
 import RecCircuit.ClaimHash
 import RecCircuit.End
 import RecCircuit.Complete
+import RecCircuit.IvSimCompile
 
 /-!
 # π2's circuit, formally (`crates/leanvm/rec/src/circuit`)
@@ -173,3 +174,7 @@ ones.
 /-- info: 'RecCircuit.Ctx.sponge_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RecCircuit.Ctx.sponge_out
+
+/-- info: 'RecCircuit.IvSim.compile_iv_patch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCircuit.compile_iv_patch

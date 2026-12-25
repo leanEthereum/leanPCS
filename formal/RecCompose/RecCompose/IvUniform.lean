@@ -1,5 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md and AGENTS.md.
 import RecCompose.RealDeployment
+import RecCircuit.IvSimCompile
 
 /-!
 # `IvChecked` from the compiler's IV factorization
@@ -26,9 +27,9 @@ not read `κ`, and `kappaExprB` holds of a sublist (`viewCheck_patch`). `streamA
 circuit's `κ` is, at every position, the all-ones IV's or the zero IV's (`kappaAt_patch`, `zeroPos_sub`), and
 `valAgree` reads `κ` at one position only (`valAgree_mix_kd`, `streamAgree_mix`).
 
-**Not proved**: `PatchChecked` itself (the simulation of `compileM` that the factorization needs; see
-`RealDeployment.lean`). It is a statement about the compiler alone (no checker, no view check), universally
-quantified over the setup commitments and IVs like `IvChecked`.
+**Proved** (`patchChecked_of_ones`, `ivChecked_of_ones_zero`): `PatchChecked` itself follows from `ivCheck roots ones`
+at every setup commitment `roots`, via `RecCircuit.compile_iv_patch` (`RecCircuit/IvSimCompile.lean`), so `ivCheck` at
+the all-ones IV and the zero IV alone give `IvChecked`.
 -/
 
 namespace RecCompose
@@ -111,8 +112,8 @@ def patchCheck (roots : UniKeccak.SetupRootsK) (iv : List UInt8) : Bool :=
   patchOk (onesCompiled roots) (zeroPos (seedPositions (onesCompiled roots)) iv)
     (RecCircuit.compile (RecCircuit.ofRG (emittedAt roots) RecGraphKeccak.Emitted.rootsAt iv Data.hashed))
 
-/-- **The compiler's IV factorization at every setup commitment and 32-byte IV** (not proved; see the module
-docstring). -/
+/-- **The compiler's IV factorization at every setup commitment and 32-byte IV** (proved from `ivCheck` at the
+all-ones IV by `patchChecked_of_ones`; see the module docstring). -/
 def PatchChecked : Prop :=
   ∀ (roots : UniKeccak.SetupRootsK) (iv : List UInt8), iv.length = 32 → patchCheck roots iv = true
 
@@ -313,8 +314,48 @@ theorem ivChecked_of_patchChecked (hp : PatchChecked) (h1 : ∀ roots, ivCheck r
   exact ⟨viewCheck_patch hP.1 hv1,
     streamAgree_patch (zeroPos_sub _ iv) hP hP0 hs1 hs0⟩
 
+theorem circuitEqB_refl (C : RecCircuit.Circuit) : circuitEqB C C = true := by
+  simp [circuitEqB]
+
+theorem viewEqB_refl (V : RecCircuit.View) : viewEqB V V = true := by
+  simp [viewEqB]
+
+private theorem patchOk_of_compile_ones (g : RecGraph.Graph) (rootsAt hashed : List ℕ)
+    (iv : List UInt8) (B : RecCircuit.Compiled) (hiv : iv.length = 32)
+    (h1 : RecCircuit.compile (RecCircuit.ofRG g rootsAt onesIv hashed) = .ok B) :
+    patchOk B (zeroPos (seedPositions B) iv) (RecCircuit.compile (RecCircuit.ofRG g rootsAt iv hashed)) = true := by
+  have h1' : RecCircuit.compile { RecCircuit.ofRG g rootsAt iv hashed with iv := List.replicate 32 0xff } = .ok B := h1
+  obtain ⟨c2, hComp2, hC, hV, hB, hF⟩ :=
+    RecCircuit.compile_iv_patch (RecCircuit.ofRG g rootsAt iv hashed) B hiv h1'
+  unfold patchOk
+  rw [hComp2]; dsimp only
+  have hC' : c2.circuit = patchCircuit B.circuit (zeroPos (seedPositions B) iv) := hC
+  rw [hC', hV, hB, hF, circuitEqB_refl, viewEqB_refl]
+  simp only [decide_true, Bool.and_self]
+
+/-- **`PatchChecked` from `ivCheck` at the all-ones IV**, via the compiler's IV simulation
+(`RecCircuit.compile_iv_patch`). -/
+theorem patchChecked_of_ones (h1 : ∀ roots, ivCheck roots onesIv = true) : PatchChecked :=
+  fun roots iv hiv =>
+    patchOk_of_compile_ones (emittedAt roots) RecGraphKeccak.Emitted.rootsAt Data.hashed iv
+      (onesCompiled roots) hiv (ivCheck_spec (h1 roots)).1
+
+/-- **`IvChecked` from `ivCheck` at the all-ones IV and the zero IV** (discharging `PatchChecked` via
+`patchChecked_of_ones`). -/
+theorem ivChecked_of_ones_zero (h1 : ∀ roots, ivCheck roots onesIv = true)
+    (h0 : ∀ roots, ivCheck roots zeroIv = true) : IvChecked :=
+  ivChecked_of_patchChecked (patchChecked_of_ones h1) h1 h0
+
 end RecCompose
 
 /-- info: 'RecCompose.ivChecked_of_patchChecked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms RecCompose.ivChecked_of_patchChecked
+
+/-- info: 'RecCompose.patchChecked_of_ones' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.patchChecked_of_ones
+
+/-- info: 'RecCompose.ivChecked_of_ones_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RecCompose.ivChecked_of_ones_zero

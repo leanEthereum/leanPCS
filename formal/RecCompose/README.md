@@ -64,9 +64,10 @@ columns. Sorry-free, no `native_decide`; the `#guard_msgs` of each file checks i
 **What the recursion's hypotheses and model amount to.** (a) `IvChecked` is in effect an **assumption** where the
 theorems use it: they apply it at π1's setup commitment as the honest setup computes it over `π`, which is almost never
 the reference commitment `realRoots`, and `ivCheck` is evaluated only at `realRoots` × three IVs (reference, zero,
-all-ones); its uniformity in the IV and in the setup commitment is assumed (plausible: the commitment enters the
-compiled circuit only through π1's contract IV and the hashed `F` claim's root and answer words; `PatchChecked`, not
-proved, would give the IV half). (b) **The frame of PCS claims is modelled as the declared claims themselves**: the
+all-ones); its uniformity in the setup commitment is assumed (plausible: the commitment enters the
+compiled circuit only through π1's contract IV and the hashed `F` claim's root and answer words; the IV half,
+`PatchChecked`, is proved in `IvUniform.lean` via `RecCircuit.compile_iv_patch`, reducing `IvChecked` to `ivCheck` at
+the all-ones and zero IVs). (b) **The frame of PCS claims is modelled as the declared claims themselves**: the
 contract model reads the claims, not Keccak-256 payloads it would match against them, so Keccak-256's collision
 resistance on the frame's payloads (π2's four claims included) is built into the model; the reduction's
 `collisionAdversary` covers only the in-circuit hash of π1's three claims. (c) `DigestChecked` and `SetupRootChecked`
