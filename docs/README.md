@@ -6,7 +6,7 @@ The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP dr
 - [`frame.md`](frame.md): the leanPCS proof frame: `pcs_statement`, `h40`, `LEANPCS_VERIFIER`, the gas model, what a
   consumer must know.
 - [`pcs.md`](pcs.md): the PCS claim, leanPCS as used, why one out-of-domain answer binds a root.
-- [`membership.md`](membership.md): the zero-knowledge Merkle membership proof (v5e): circuit, PIOP, soundness, the
+- [`membership.md`](membership.md): the zero-knowledge Merkle membership proof (v5f): circuit, PIOP, soundness, the
   pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
 - [`pi1.md`](pi1.md): π1-rec4, the univariate PIOP for the Keccak VM: statement, heap bus, Flock on the Keccak-f
   block, Fiat–Shamir shape, soundness, prover.

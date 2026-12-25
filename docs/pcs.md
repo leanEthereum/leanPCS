@@ -89,4 +89,4 @@ extraction bound `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319`: 159.0 bits), the state
 about `T²/2^320`: 160.0 bits). The PIOPs above it are at about 155 to 157 bits (membership 157.3, π1-rec4 155.98, π2
 157.11, the recursion about 155.4): their openings' extraction the limit; every transcript is a SHAKE256 chain with a
 40-byte state, whose collisions cost about one bit ([`formal/README.md`](../formal/README.md)); the membership
-statement's Keccak-256 Merkle tree collides at `2^128`.
+statement's Merkle tree is SHAKE256-320's (`h40`), collisions about `T²/2^320`.
