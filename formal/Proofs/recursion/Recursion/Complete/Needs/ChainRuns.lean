@@ -8,7 +8,7 @@ public import Recursion.Complete.Needs.ChainCore
 The Keccak-256 calls of the honest run as runs of its record (`PcsUse.Chain.KRun`): Keccak-256 itself
 (`always_recorded_skeccak`); the prover's draws of `α, γ` (`midWQ`, `always_recorded_midWQ`) and of `t` with the
 stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KChain`, `always_recorded_chainK`), which
-π2's verifier is (`Pi2.Sound.verifyWith_eq`).
+π2's verifier is at either fold (`Pi2.Sound.verifyWith_eq`, `always_recorded_verifyWith`).
 -/
 
 @[expose] public section
@@ -163,17 +163,16 @@ theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) 
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 
-/-- **π2's verifier, recorded**: its label's run, its chain's runs over the stream's segments, the reduction off the
-chain's states. -/
-theorem always_recorded_verifyWith (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
-    (hf : inst.spec.fold = .values) (hl : inst.spec.logRow = 3) (claim stream publicInput : Bytes)
+/-- **π2's verifier, recorded**, either fold: its label's run, its chain's runs over the stream's segments, the
+reduction off the chain's states. -/
+theorem always_recorded_verifyWith {F : Fold} (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
+    (hf : inst.spec.fold = F) (hl : inst.spec.logRow = Pi2.Sound.foldLogRow F) (claim stream publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) :
     Always (recorded (inst.verifyWith Rpm.queryPermutation claim stream)) fun p ↦
-      ∃ d0 sts, KRun (LeanPcs.commitQueries p.2) (Fold.values.name ++ inst.iv ++ claim) d0 ∧
-        KChain (LeanPcs.commitQueries p.2) (stateOf d0)
-          (Pi2.Sound.segs stream 0 0 (Pi2.Sound.blocksOf .values)) sts ∧
-        p.1 = Pi2.Sound.verifyCore .values inst.spec (statementWords publicInput) stream sts := by
-  rw [Pi2.Sound.verifyWith_eq Rpm.queryPermutation inst .values hr hf hl, hp]
+      ∃ d0 sts, KRun (LeanPcs.commitQueries p.2) (F.name ++ inst.iv ++ claim) d0 ∧
+        KChain (LeanPcs.commitQueries p.2) (stateOf d0) (Pi2.Sound.segs stream 0 0 (Pi2.Sound.blocksOf F)) sts ∧
+        p.1 = Pi2.Sound.verifyCore F inst.spec (statementWords publicInput) stream sts := by
+  rw [Pi2.Sound.verifyWith_eq Rpm.queryPermutation inst F hr hf hl, hp]
   refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d0, h0, e0⟩ ↦ ?_
   rw [PcsUse.recorded_map]
   refine PcsUse.always_map ((always_recorded_chainK _ p.1).mono fun q hq ↦ ⟨d0, q.1, ?_, ?_, rfl⟩)

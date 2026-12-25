@@ -168,8 +168,9 @@ theorem rowsOk_spec {p : Plan} {rows invRow : Array Nat} (h : rowsOk p rows invR
       ∀ y < 2 ^ (p.layout.logN - p.state.logWidth), invRow.getD y noneV = noneV ∨
         (invRow.getD y noneV < p.state.rowRegion.size ∧ rows.getD (invRow.getD y noneV) 0 = y) := by
   unfold rowsOk at h
-  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, h5⟩, -⟩, h3⟩, h4⟩ := h
+  simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true,
+    and_assoc] at h
+  obtain ⟨h1, h2, h5, -, h3, h4⟩ := h
   exact ⟨h1, h2, h5, fun r hr ↦ h3 r hr, fun y hy ↦ h4 y hy⟩
 
 /-- `2^(a−b) · 2^b = 2^a` when `b ≤ a`. -/

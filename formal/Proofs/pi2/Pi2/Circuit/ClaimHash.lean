@@ -126,8 +126,8 @@ theorem hash_bits (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array Inst
   unfold hashOk at hh
   generalize k320Chains cr.perm cr.message.size = kk at hh
   obtain ⟨ks0, ks1⟩ := kk
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, bne_iff_ne, ne_eq] at hh
-  obtain ⟨⟨⟨⟨⟨⟨⟨hc0, hc1⟩, _⟩, hprod⟩, _⟩, _⟩, _⟩, _⟩ := hh
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, bne_iff_ne, ne_eq, and_assoc] at hh
+  obtain ⟨hc0, hc1, _, hprod, _, _, _, _⟩ := hh
   have hmsg : ∀ (b : UInt8), (cr.message ++ constantBits [b]).size = 8 * (D ++ [b]).length ∧
       ∀ j < (cr.message ++ constantBits [b]).size, bitVal c F w ((cr.message ++ constantBits [b]).getD j .zero) =
         ofBool (msgBit (D ++ [b]) j) := fun b ↦
@@ -151,8 +151,8 @@ theorem claimPort_limbs (hok : F.ok c = true) (hw : Satisfied c w) {insts : Arra
   unfold hashOk at hh
   generalize k320Chains cr.perm cr.message.size = kk at hh
   obtain ⟨ks0, ks1⟩ := kk
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hh
-  obtain ⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, hl5⟩, hpack⟩, _⟩, hport⟩ := hh
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range, and_assoc] at hh
+  obtain ⟨_, _, _, _, hl5, hpack, _, hport⟩ := hh
   intro l hl
   rw [portLimbsOk_val hok hw hport l (by simp only [Array.length_toList, hl5]; exact hl), ← arr_getD_toList,
     packBytes_val hok hw (hpack l hl) (by omega) (fun p _ hp ↦ hbits p (by omega)),

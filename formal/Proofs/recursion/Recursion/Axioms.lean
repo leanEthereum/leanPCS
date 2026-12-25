@@ -23,6 +23,3 @@ have their axioms pinned below as well, so that their exact set stays visible.
 
 /-- info: 'Recursion.Complete.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Recursion.Complete.completeness
-
-/-- info: 'Recursion.Complete.completeness_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Recursion.Complete.completeness_block

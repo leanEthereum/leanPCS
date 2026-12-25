@@ -255,9 +255,9 @@ theorem reads_length_le (p : Plan) (w : Array K) : (p.reads w).length ≤ 40 * (
 /-- **The deployments' reads are at most `120` bytes**, given `Deployed`. -/
 theorem readsOf_length {F : Fold} (hd : Deployed F) {d : Spec.Recursion.Deployment} (hdd : d ∈ deployments F) (b : B0) :
     (readsOf d b).length ≤ 120 := by
-  have h := reads_length_le (planAt d.fold d.pi1Shape programIv b.1.pi1) (wOf d b)
-  have hr : (adapt (planAt d.fold d.pi1Shape programIv b.1.pi1).layout).reads = List.replicate 3 .hash :=
-    hd.reads d hdd b.1.pi1
+  have h := reads_length_le (planAt d.fold d.pi1Shape programIv b.setup.pi1) (wOf d b)
+  have hr : (adapt (planAt d.fold d.pi1Shape programIv b.setup.pi1).layout).reads = List.replicate 3 .hash :=
+    hd.reads d hdd b.setup.pi1
   rw [hr] at h
   simpa using h
 
@@ -316,7 +316,7 @@ theorem pre0_cost (hp : Pi1Honest) (d : Spec.Recursion.Deployment) {F : Fold} (h
       · exact costE_pure _ _
 
 /-- What the run holds before π2's prover: a claim of π2's form, its message the public input. -/
-def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.2.1).bytes = some b.2.2.2
+def PreOk (b : B0) : Prop := Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput
 
 /-- Every result of the stages before π2's prover satisfies `PreOk`. -/
 theorem alwaysOk_pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)

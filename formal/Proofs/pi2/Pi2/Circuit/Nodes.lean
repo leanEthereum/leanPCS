@@ -523,8 +523,8 @@ theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       (Spec.rateBytes (Id.run (Spec.keccakStateWith Spec.keccakPerm data))) := by
   unfold callOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, bne_iff_ne,
-    ne_eq] at h
-  obtain ⟨⟨⟨⟨⟨hchain, hd⟩, hr⟩, hr64⟩, hdp⟩, hrp⟩ := h
+    ne_eq, and_assoc] at h
+  obtain ⟨hchain, hd, hr, hr64, hdp, hrp⟩ := h
   have hcs := chain_sound hok hw hchain hI hlen hmsg
   have hT : msg.size / 1088 = data.length / 136 := by omega
   rw [keccakStateWith_eq]
@@ -730,8 +730,8 @@ theorem hashNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ i
     simp only [Bool.and_eq_true, beq_iff_eq] at hc
     exact seed_ok hok hw hI hb hP hc.1 hc.2
   | hash st f t =>
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hc
-    obtain ⟨⟨⟨⟨⟨hst, -⟩, htn⟩, -⟩, hhash⟩, hcall⟩ := hc
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, and_assoc] at hc
+    obtain ⟨hst, -, htn, -, hhash, hcall⟩ := hc
     exact hash_ok hok hw hI hb ((hops st (by simp [operandsOf])).hash hst) htn hhash hcall
   | _ => cases hn
 
@@ -748,8 +748,8 @@ theorem bitsNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
   obtain ⟨-, ⟨⟨hL, h1⟩, h2⟩, hc⟩ := hc
   split at hc
   · rename_i offset len hvn
-    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true] at hc
-    obtain ⟨⟨⟨⟨⟨hlen, hall⟩, hs⟩, hwd⟩, -⟩, hp⟩ := hc
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true, and_assoc] at hc
+    obtain ⟨hlen, hall, hs, hwd, -, hp⟩ := hc
     rw [valuesOf_getD hv (by rw [hvn]; simp [operandsOf]), hvn]
     exact bits_ok hok hw hb hL h1 h2 hlen hall hs (by simpa using hwd) hp
   · cases hc
@@ -776,8 +776,8 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     obtain ⟨⟨⟨hL, h0⟩, h1⟩, h2⟩ := hc
     exact ⟨hL, by rw [linEq_const hok hw h0, linEq_const hok hw h1, linEq_const hok hw h2]; rfl⟩
   | statement k =>
-    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-    obtain ⟨⟨⟨⟨hL, hk⟩, h0⟩, h1⟩, h2⟩ := hc
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, and_assoc] at hc
+    obtain ⟨hL, hk, h0, h1, h2⟩ := hc
     exact statement_ok hok hw hk hL h0 h1 h2 (hP.words k hk)
   | input offset len =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
@@ -791,13 +791,13 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
       obtain ⟨rfl, hq⟩ := hc
       exact input_free hlen (fun q hq' ↦ hq q hq') hN hL
   | add a b =>
-    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.all_eq_true, List.mem_range] at hc
-    obtain ⟨⟨⟨⟨⟨ha, hb'⟩, hL⟩, -⟩, -⟩, hl⟩ := hc
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', List.all_eq_true, List.mem_range, and_assoc] at hc
+    obtain ⟨ha, hb', hL, -, -, hl⟩ := hc
     exact add_limbs hok hw hl ((hops a (by simp [operandsOf])).2.elem ha)
       ((hops b (by simp [operandsOf])).2.elem hb') hL
   | mul a b =>
-    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true] at hc
-    obtain ⟨⟨⟨⟨⟨ha, hb'⟩, hL⟩, -⟩, -⟩, hm⟩ := hc
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', Bool.or_eq_true, and_assoc] at hc
+    obtain ⟨ha, hb', hL, -, -, hm⟩ := hc
     have IHa := (hops a (by simp [operandsOf])).2.elem ha
     have IHb := (hops b (by simp [operandsOf])).2.elem hb'
     show ElemOk _ _ ((X[a]!).toE * (X[b]!).toE)
@@ -819,8 +819,8 @@ theorem elemNode_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hp0
     exact challenge_ok hok hw hL (by omega) (fun p hp' ↦ hrate p (by omega)) hp
   | narrow h =>
-    simp only [Bool.and_eq_true, beq_iff_eq] at hc
-    obtain ⟨⟨⟨⟨hL, hh⟩, h0⟩, h1⟩, h2⟩ := hc
+    simp only [Bool.and_eq_true, beq_iff_eq, and_assoc] at hc
+    obtain ⟨hL, hh, h0, h1, h2⟩ := hc
     obtain ⟨hl136, -, hdig, -⟩ := (hops h (by simp [operandsOf])).2.hash hh
     exact narrow_ok hok hw hL (by omega) hdig h0 h1 h2
   | bits v shift width =>

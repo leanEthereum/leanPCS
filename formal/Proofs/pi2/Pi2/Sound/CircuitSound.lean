@@ -62,16 +62,30 @@ theorem acceptsCheck_circuit {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes}
   simp only [Bool.and_eq_true] at h
   exact h.1.1.1.1.1.1.1.1.1.1.1.1.1.1
 
-/-- The layout's checks, field by field. -/
+/-- **The layout's checks, field by field** (`layoutCheck_spec`). -/
+structure LayoutChecked (fold : Fold) (graph : Spec.Pi1.Graph) (L : Layout.Circuit) (F : Flow) (tr : Trace) :
+    Prop where
+  logN : L.logN = foldLogN fold
+  logWidth : L.logWidth = foldLogRow fold
+  fold : (VerifierSpec.of (adapt L)).fold = fold
+  reads : (adapt L).reads = [.hash, .hash, .hash]
+  calls : L.calls = []
+  hashed : L.hashed = [0, 1, 2]
+  graphCalls : graph.calls.length = 3
+  kappa : L.kappa.all (·.2 == 0) = true
+  blocks : blocksOk L = true
+  pairs : pairsOk L (adapt L) = true
+  shape : shapeOk (adapt L) = true
+  sigma : sigmaOk L = true
+  ports : portsOk L = true
+  stream : streamOk L F tr = true
+
+/-- A passing `layoutCheck` gives its checks, named. -/
 theorem layoutCheck_spec {fold : Fold} {graph : Spec.Pi1.Graph} {L : Layout.Circuit} {F : Flow} {tr : Trace}
-    (h : layoutCheck fold graph L F tr = true) :
-    L.logN = foldLogN fold ∧ L.logWidth = foldLogRow fold ∧ (VerifierSpec.of (adapt L)).fold = fold ∧
-      (adapt L).reads = [.hash, .hash, .hash] ∧ L.calls = [] ∧ L.hashed = [0, 1, 2] ∧ graph.calls.length = 3 ∧
-      L.kappa.all (·.2 == 0) = true ∧ blocksOk L = true ∧ pairsOk L (adapt L) = true ∧ shapeOk (adapt L) = true ∧
-      sigmaOk L = true ∧ portsOk L = true ∧ streamOk L F tr = true := by
+    (h : layoutCheck fold graph L F tr = true) : LayoutChecked fold graph L F tr := by
   unfold layoutCheck at h
-  simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
+  simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, and_assoc] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-- **Positions and public tags are below `2 ^ extBasis`**: the layout has at most `2 ^ 24` of each. -/
@@ -236,7 +250,16 @@ theorem circuit_sound_of {L : Layout.Circuit} {F : Flow} {tr : Trace} {fold : Fo
     (hsat : SatAll inst.circuit (sigmaOf inst) (statementWords P ++ hashes.flatMap hashLimbs) (wPolyOf inst W)) :
     ∃ claims, graph.run iv P (pi1StreamOf (cellsOf F tr) (positionValues inst.circuit.logN W.toList)) = some claims ∧
       claims.length = 3 ∧ hashes = claims.map Spec.Frame.claimHash := by
-  obtain ⟨-, -, -, -, -, hhashed, hcalls, hK, hB, hP', hS, hsig, hPo, hst⟩ := layoutCheck_spec hlay
+  have hl := layoutCheck_spec hlay
+  have hhashed := hl.hashed
+  have hcalls := hl.graphCalls
+  have hK := hl.kappa
+  have hB := hl.blocks
+  have hP' := hl.pairs
+  have hS := hl.shape
+  have hsig := hl.sigma
+  have hPo := hl.ports
+  have hst := hl.stream
   have hmg : 1 ≤ (VerifierSpec.of (adapt L)).maxGamma := by
     rw [specOf_maxGamma]
     exact (shapeOk_spec hS).2.2.2.2.2.2.2.2.1
