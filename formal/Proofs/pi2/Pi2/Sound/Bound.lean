@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linarith
 # π2 failing, off two events
 
 π2 failing is a leanPCS break or a challenge in its bad set (`fails_imp`); probabilities add
-(`PcsUse.Pr_or_le`) and are at most one (`PcsUse.Honest.Pr_le_one`); from `2^149` calls on, `pi2Bound` is at
+(`PcsUse.Pr_or_le`) and are at most one (`PcsUse.Honest.Pr_le_one`); from `2^158` calls on, `pi2Bound` is at
 least one (`one_le_pi2Bound`).
 -/
 

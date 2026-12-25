@@ -307,6 +307,19 @@ def main (args : List String) : IO UInt32 := do
   for f in checkGraph "bench8" (record Spec.Pi1.Data.bench8 Spec.Pi1.Data.setupBench8) Spec.Pi1.Data.graph8 do
     fail f
     failed := failed + 1
+  -- Each input is required: an absent or empty file fails.
+  if vectors = 0 then
+    fail "no vector"
+    failed := failed + 1
+  if terminals = 0 then
+    fail "no terminal vector"
+    failed := failed + 1
+  if tableLines.isEmpty then
+    fail "no table line"
+    failed := failed + 1
+  if rows.isEmpty then
+    fail "no row seed"
+    failed := failed + 1
   IO.println (s!"pi1-differential: {vectors} vectors, {terminals} terminal vectors, {tableLines.size} table lines, " ++
     s!"{rows.length} row seeds, 2 graphs; {failed} failures")
   return if failed = 0 then 0 else 1

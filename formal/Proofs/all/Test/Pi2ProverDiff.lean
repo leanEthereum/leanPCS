@@ -212,12 +212,14 @@ def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) :
 public def main (args : List String) : IO UInt32 := do
   let ok ← IO.mkRef true
   let opening := args.contains "--open"
+  let runs ← IO.mkRef 0
   for path in args.filter (· ≠ "--open") do
     let text ← IO.FS.readFile path
     let fs := fieldsOf text
     if fs.any (·.1 = "PI1STREAM") then
       IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
       runReal ok opening fs
+      runs.modify (· + 1)
     else
       -- The example's file holds several vectors, each from its `VECTOR` line to its `END`.
       let blocks := (text.splitOn "END\n").filter fun b ↦ (fieldsOf b).any (·.1 = "VECTOR")
@@ -225,6 +227,10 @@ public def main (args : List String) : IO UInt32 := do
         let fs := fieldsOf block
         IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
         runExample ok fs
+        runs.modify (· + 1)
+  if (← runs.get) = 0 then
+    IO.println "FAIL no vector"
+    ok.set false
   if ← ok.get then
     IO.println "pi2-prover-diff: all checks pass"
     return 0

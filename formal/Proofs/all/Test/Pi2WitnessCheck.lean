@@ -80,6 +80,9 @@ def main (args : List String) : IO UInt32 := do
   let checks := if points then selected.flatMap fun (label, d, s) ↦
       (otherSetups s).map fun (pl, s') ↦ (s!"{label}, π1's setup commitment: {pl}", d, s')
     else selected
+  if selected.isEmpty then
+    IO.println "FAIL no deployment matches"
+    return 1
   let tasks ← checks.mapM fun (label, d, s) ↦ IO.asTask (prio := .dedicated) (runOne skipSound label d s)
   let mut failed := false
   for t in tasks do

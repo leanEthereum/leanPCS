@@ -9,7 +9,7 @@ public import Base.Evm.Words
 creation order (`go`). When every node of a graph reads only nodes before it (`Replayable.before`), a node's value is
 its operation on the final values of its operands (`vals_getD`), and so: an `add` node's word is the `XOR` of its
 operands' (`W_add`), a `mul` node's their `FIELD_MUL` (`W_mul`), and so on; a transcript node is a Keccak state
-(`vals_seed`, `vals_hash`, `vals_absorb`, `vals_shakeSeed`, `vals_shakeAbsorb`). When moreover every value node
+(`vals_hash`, `vals_shakeSeed`, `vals_shakeAbsorb`). When moreover every value node
 reads value nodes (`Replayable.closed`), a value node's word is below `2^192` (`W_lt`), the word of its element `V`
 (`ofE_V`).
 
@@ -97,11 +97,6 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
   | wide a _ | hash a _ _ =>
     simp only [Node.operands, List.mem_singleton, forall_eq] at h
     simp only [step, stepWith, h]
-  | absorb s scalars =>
-    have e : ((s :: scalars).flatMap fun i ↦ wordBytes (wordAt v₁ i)) =
-        (s :: scalars).flatMap fun i ↦ wordBytes (wordAt v₂ i) :=
-      List.flatMap_congr fun i hi ↦ by rw [hw i hi]
-    simp only [step, stepWith, e]
   | shakeAbsorb s scalars =>
     have e : (scalars.flatMap fun i ↦ wordBytes (wordAt v₁ i)) = scalars.flatMap fun i ↦ wordBytes (wordAt v₂ i) :=
       List.flatMap_congr fun i hi ↦ by rw [hw i (List.mem_cons_of_mem _ hi)]
@@ -111,7 +106,7 @@ theorem step_congr {v₁ v₂ : Array Value} (n : Node)
         (g.kernels.getD k []).map fun i ↦ toE (wordAt v₂ i) :=
       List.map_congr_left fun i hi ↦ by rw [hw i hi]
     simp only [step, stepWith, e]
-  | const _ | calldata _ _ | seed | shakeSeed => rfl
+  | const _ | calldata _ _ | shakeSeed => rfl
 
 end Generic
 
@@ -208,22 +203,10 @@ theorem W_low {k a : Nat} (h : L[k]? = some (.low a)) : W g data k = W g data a 
 theorem W_bits {k a s w : Nat} (h : L[k]? = some (.bits a s w)) : W g data k = bitsWord (W g data a) s w :=
   W_eq hg data h
 
-/-- The `seed` node is the Keccak state of the seed prefix and the first `seedLen` calldata bytes. -/
-theorem vals_seed {k : Nat} (h : L[k]? = some .seed) :
-    (vals g data).getD k (.word 0) =
-      .sponge (Id.run (keccakStateWith keccakPerm (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
-  vals_getD hg data h
-
 /-- A `hash` node is the SHAKE256 state of node `s`'s 40 bytes and the calldata from `fr` to `upto`. -/
 theorem vals_hash {k s fr upto : Nat} (h : L[k]? = some (.hash s fr upto)) :
     (vals g data).getD k (.word 0) =
       .shake (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (St g data s ++ bytesAt data fr (upto - fr)))) :=
-  vals_getD hg data h
-
-/-- An `absorb` node is the Keccak state of the words of `s` and of the nodes `xs`. -/
-theorem vals_absorb {k s : Nat} {xs : List Nat} (h : L[k]? = some (.absorb s xs)) :
-    (vals g data).getD k (.word 0) =
-      .sponge (Id.run (keccakStateWith keccakPerm ((s :: xs).flatMap fun i ↦ wordBytes (W g data i)))) :=
   vals_getD hg data h
 
 /-- The `shakeSeed` node is the SHAKE256 state of the seed prefix and the first `seedLen` calldata bytes. -/

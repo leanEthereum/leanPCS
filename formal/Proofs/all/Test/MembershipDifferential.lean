@@ -270,4 +270,11 @@ public def main (args : List String) : IO UInt32 := do
   | _ => pure ()
   for kind in ["R", "F", "P", "I", "K", "C", "Q", "E"] do
     IO.println s!"{kind}: {passed.getD kind 0} agree, {failed.getD kind 0} disagree"
+  -- Every kind the arguments ask for has at least one case: an empty or cut file fails.
+  let required := ["R", "F", "P", "I", "C", "Q"] ++ (if index then ["K"] else []) ++
+    (if args.contains "--evm" then ["E"] else [])
+  let missing := required.filter fun kind ↦ passed.getD kind 0 + failed.getD kind 0 = 0
+  if !missing.isEmpty then
+    IO.println s!"FAIL no case of {missing}"
+    return 1
   return if failed.isEmpty then 0 else 1

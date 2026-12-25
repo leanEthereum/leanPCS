@@ -90,24 +90,22 @@ def weightAt (point onePlusR map : List E) : E :=
       (fun g i ↦ g.modify (2 * step * i) (· + squareN fj.1 (2 * step * i) * g.getD (2 * step * i + step) 0)) g
   (map.zipIdx.foldl stage twisted.toArray).getD 0 0
 
-/-- **A node's value**: a word, a Keccak-256 hash's state, or a SHAKE256-320 hash's state. -/
+/-- **A node's value**: a word, or a SHAKE256-320 hash's state. -/
 inductive Value where
   | word (w : Nat)
-  | sponge (s : KeccakState)
   | shake (s : KeccakState)
   deriving Inhabited
 
-/-- A value's word: a Keccak-256 hash's is its digest, big-endian (`KECCAK256`); a SHAKE256 hash's the bytes `8 .. 40`
-of its rate, big-endian (`MLOAD` of the sponge buffer at 8: its low 192 bits the 40-byte digest's last 24 bytes). -/
+/-- A value's word: a SHAKE256 hash's is the bytes `8 .. 40` of its rate, big-endian (`MLOAD` of the sponge buffer at
+8: its low 192 bits the 40-byte digest's last 24 bytes). -/
 def Value.toWord : Value → Nat
   | .word w => w
-  | .sponge s => beNat ((rateBytes s).take 32)
   | .shake s => beNat (((rateBytes s).drop 8).take 32)
 
 /-- A hash's rate (`transcript::keccak256_rate`); nothing for a word. -/
 def Value.rate : Value → Bytes
   | .word _ => []
-  | .sponge s | .shake s => rateBytes s
+  | .shake s => rateBytes s
 
 /-- A value's 40 bytes as a SHAKE256-320 chain's state: a SHAKE256 hash's digest; a word's 32 bytes otherwise (never,
 in a recorded graph). -/
@@ -129,11 +127,8 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
   | .add a b => pure (.word (wordAt vals a ^^^ wordAt vals b))
   | .mul a b => pure (.word (fieldMul (wordAt vals a) (wordAt vals b)))
   | .frob a => pure (.word (frobWord (wordAt vals a)))
-  | .seed => Value.sponge <$> keccakStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
   | .hash s fr upto =>
     Value.shake <$> LeanPcs.shakeStateWith π ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
-  | .absorb s scalars =>
-    Value.sponge <$> keccakStateWith π ((s :: scalars).flatMap fun i ↦ wordBytes (wordAt vals i))
   | .shakeSeed => Value.shake <$> LeanPcs.shakeStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
   | .shakeAbsorb s scalars =>
     Value.shake <$> LeanPcs.shakeStateWith π
