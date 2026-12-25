@@ -16,8 +16,9 @@
 //! generator for any graph of nodes whose
 //! code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement` (`src/evm/codegen.rs`) and
 //! `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and outputs. [`creation_code`] deploys
-//! a contract. With the feature `machine`, [`machine`] is the EVM the contracts run on in tests: revm with
-//! `FIELD_MUL` and EIP-8141's pure context.
+//! a contract; [`sponge`] is the code of a Keccak sponge (SHAKE256, Keccak-256) on EIP-8563's `KECCAKF1600`. With the
+//! feature `machine`, [`machine`] is the EVM the contracts run on in tests: revm with `FIELD_MUL`, `KECCAKF1600` and
+//! EIP-8141's pure context.
 
 mod assemble;
 pub mod frame;
@@ -25,6 +26,7 @@ pub mod front;
 #[cfg(feature = "machine")]
 pub mod machine;
 pub mod op;
+pub mod sponge;
 pub mod wire;
 
 pub use assemble::assemble;
