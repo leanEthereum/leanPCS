@@ -367,7 +367,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `pi1-prover-diff DUMP` (128 signatures) | PI1128 | 0.4 s | PI1128T | PI1128M |
 | `pi2-differential` | all checks pass (5 real proofs) | 0.6 s | 18 s | 1.4 GB |
 | `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 0.7 s | 110 s, 137 s | 5.9 GB |
-| `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 0.7 s | 8.1 s, 20 s | 252 MB |
+| `pi2-circuit-diff sponge`, `pad` | the ten sponges (SHAKE256 at 32, 135, 136, 137 and 288 bytes, both widths) equal; 202 of 202 cases | 0.7 s | 4.7 s, 20 s | 252 MB |
 | `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 0.7 s | 100 s | 6.2 GB |
 | `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 0.7 s | 5.2 s | 1.2 GB |
 | `pi2-setup-check` | `σ` and the four setup commitments agree (`Pi2SetupHolds`) | 8.6 s | 53 s | 7.0 GB |
