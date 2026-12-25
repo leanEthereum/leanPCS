@@ -95,7 +95,8 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     are gone, and the shapes (`pcs_claim_shape`, `pcs_statement_shape`) give one padding byte. An `h40` costs one
     Keccak-f row fewer. A statement of six claims is two whole blocks, its last block the padding alone (`j = 0`);
   - `aggregation`: `placeholders.rs` checks where the guest puts the padding byte of a claim (its last cell, at byte
-    `10 - 8 (n % 2)`), in place of the counter's room in the last block.
+    `10 - 8 (n % 2)`), in place of the counter's room in the last block; `PROTOCOL_VERSION` 15 (from 14), the
+    guest's Fiat–Shamir IV pinned anew (`protocol_version_pins_the_guest`).
 
   The aggregate proofs are no longer leanVM 6a633f64's: they attest the new statements.
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
