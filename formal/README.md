@@ -201,7 +201,7 @@ systemd-run --scope -p MemoryMax=56G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 12,245 jobs, about 3 min (186 s) on 32 threads of an AMD EPYC 9355P (its critical path,
+executable of `Test/` is 12,203 jobs, about 3 min (182 s) on 32 threads of an AMD EPYC 9355P (its critical path,
 through `Pi1.Ids` and `Pi1.Complete`, about 160 s). A module is rebuilt when the public part of one it imports changes:
 an edit to a comment rebuilds its module alone; a new statement in a low module (`Base.Facts`) rebuilds the 649
 modules above it, about 2 min (110 s). Build from `Proofs/all` only: Lake reads `packagesDir` of the root package alone.
