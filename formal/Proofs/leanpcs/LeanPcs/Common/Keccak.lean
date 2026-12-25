@@ -373,19 +373,20 @@ end
 /-!
 ## Keccak-256 in the random-permutation model
 
-The abstract results instantiated at Keccak-256 (`LeanPcs.Common.Sponge`): states of 200 bytes, a
-capacity of 64 bytes (`|C| = 2^512`), the Keccak padding and the all-zero initial state. A
-distinguisher making at most `q` calls to Keccak-f[1600] in all (its own forward and inverse
-calls, and the sponge's, one per 136-byte block of every padded message it hashes) tells
-Keccak-256 over a random permutation from a random oracle with the simulator with advantage at
-most `q² / 2^509` (`keccak_indiffBound_le`).
+The abstract results at Keccak-f[1600]'s sizes (`LeanPcs.Common.Sponge`): states of 200 bytes
+(`card_kState`) and a capacity of 64 bytes (`card_kCap`, `|C| = 2^512`). A distinguisher making at
+most `q` calls to the permutation in all (its own forward and inverse calls, and the sponge's, one
+per block of every padded message it hashes) tells the sponge over a random permutation from a
+random oracle with the simulator with advantage at most `q² / 2^509` (`indiffBound_le_pow509`),
+and the two-oracle bound is at most `q² / 2^508` (`indiffBound2_le_pow508`).
 
 With direct permutation calls in a duplex (the verifier's Fiat-Shamir transcript), the non-final
-blocks are those whose last byte (byte 135, the top byte of lane 16) has its top bit clear
-(`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
+blocks of Keccak-256 are those whose last byte (byte 135, the top byte of lane 16) has its top bit
+clear (`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
 duplexing that changes only lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16
 is zero (`keccakNF_blockTo`). The two-oracle transfer then costs `q² / 2^508`
-(`keccak256_transfer2`).
+(`transfer2_pow508`).
+
 -/
 
 open OracleComp OracleSpec

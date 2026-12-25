@@ -18,7 +18,7 @@ public import LeanPcs.Protocol.Rpm.Discipline
 # The duplex discipline
 
 The transfer from the two-oracle random-oracle model to the random-permutation model
-(`Common.keccak256_transfer2`) asks of the honest parties' direct calls of the permutation a
+(`Common.transfer2_pow508`) asks of the honest parties' direct calls of the permutation a
 *duplex discipline* (`Common.Duplex`): every call absorbs a non-final block into the initial
 state or into the answer of an earlier call, keeping the capacity. On lane states this is
 `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier answer

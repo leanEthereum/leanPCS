@@ -3,8 +3,9 @@
 
   The prover moves a verifier program allows: a structural predicate on programs of the verifier
   language (the bits of its proofs of work, whether it reads commitments, what it returns, and
-  that a challenge follows each proof of work), its rules, and its instances on every phase of
-  the verifier program.
+  that a challenge follows each proof of work), its rules, and its instances on the sumcheck
+  rounds and WHIR's query positions.
+
 -/
 
 module
@@ -25,28 +26,20 @@ once by a challenge, inside `p` or, where `p` returns right after it a value sat
 the follower; that `p` reads a commitment only if `c` holds; and that every value `p` returns
 satisfies `Q`. It is structural, with no arithmetic, and composes through `bind` (`Moves.seq`):
 the follower of a return right after a proof of work must start with a challenge
-(`VerifierProgram.StartsSample`). It survives along histories (`Moves.after`). Its uses:
+(`VerifierProgram.StartsSample`). It survives along histories (`Moves.after`), and on a program
+whose proofs of work have at most `B` bits, every reachable history ends with a proof of work of
+at most `B` bits (`Moves.grindBits_le`).
 
-* `Moves.grindThenSample`: a whole program whose returns need no follower (`G := False`) has
-  `GrindThenSample`, the property the random-oracle theorem's grind step reads
-  (`LeanPcs.Protocol.Compile.Prog`): the challenge after a proof of work is drawn by the grind's own
-  permutation;
-* `Moves.reach_commits`: a sub-program that reads no commitment (`c := False`) adds none to a run,
-  so the words its openings answer from are the ones committed before it;
-* `Moves.grindBits_le`: on a program whose proofs of work have at most `B` bits, every reachable
-  history ends with a proof of work of at most `B` bits.
-
-The instances follow `leanVmVerifierProgram` (`Spec/Verifier/Lib.lean`) phase by phase. The
-only proofs of work are WHIR's query grinds, of `grindCap` bits (`Whir.queryGrindingBits`), each
-followed by its level's first query sample (every deployed level queries, `ladder_queries_pos`).
-Every other phase grinds nothing, so its moves hold at every bound; the opening's hold at every
-bound `B ≥ grindCap` (`moves_*_le`), and the `G64` forms are those at `B = 64`, the cap at which the
-random-oracle theorem discounts a group (`grindBits_le_of_reachable`).
+The phase instances: the sumcheck rounds (`moves_sumcheckRoundPoly`, `moves_sumcheck`) and WHIR's
+query positions (`moves_sampleQueriesAux`, `startsSample_sampleQueries`: a level that queries
+starts its positions with a challenge). The only proofs of work are WHIR's query grinds, of
+`grindCap` bits (`Spec.Whir.queryGrindingBits`); `G64` is the bound `64`, the cap at which the
+random-oracle theorem discounts a group.
 
 `Rows Q p` is the like predicate for the rows a proof carries of a commitment's leaves: every
-commitment of `p` carries at most a leaf's width (the stack's its committed lanes, a deeper
-level's the whole leaf), so the whole program has `RowsFit` (`rows_leanVmProgram`), which the
-random-oracle theorem's opening step reads.
+commitment of `p` carries at most a leaf's width, so every run has `RowsFit` (`Rows.rowsFit`),
+which the random-oracle theorem's opening step reads; a program that reads no commitment has it
+(`Moves.rows`).
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Sound
@@ -250,13 +243,13 @@ attribute [local irreducible] Moves
 ## The phases
 
 Every phase but WHIR's opening grinds nothing, so its moves hold at every bound `g`; the opening's
-query grinds have `grindCap` bits, at every bound `B ≥ grindCap` (`moves_*_le`). The forms at `G64`
-below are the instances at `64`.
+query grinds have `grindCap` bits.
 -/
 
 variable {g : ℕ → Prop} {B : ℕ}
 
-/-! ### Sumcheck and the bus -/
+/-! ### Sumcheck -/
+
 
 theorem moves_sumcheckRoundPoly (count : ℕ) (claim : E) (eq : Option E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (sumcheckRoundPoly count claim eq) := by

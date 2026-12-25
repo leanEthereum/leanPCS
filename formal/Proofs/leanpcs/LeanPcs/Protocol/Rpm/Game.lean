@@ -247,7 +247,7 @@ end
 /-!
 ## The transfer's byte oracles
 
-`LeanPcs.Common`'s two-oracle transfer (`Common.keccak256_transfer2`) is stated for games
+`LeanPcs.Common`'s two-oracle transfer (`Common.transfer2_pow508`) is stated for games
 `rpmGame2 pre A post` on byte states (`Common.KState`), with the hash returning 32 bytes
 (`Common.DigestBytes`). `cmap` reads a cache of its byte oracles on lanes.
 -/
