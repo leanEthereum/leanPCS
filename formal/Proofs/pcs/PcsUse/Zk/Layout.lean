@@ -2,6 +2,8 @@ module
 
 public import Security.LeanPcs
 public import Spec.Schemes.LeanPcsProver
+public import LeanVM.Pcs.Zk.AlgInterface
+public import LeanVM.Pcs.Zk.Hybrids
 
 /-!
 # Masked layouts
@@ -24,24 +26,13 @@ At `LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 
 @[expose] public section
 
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
 namespace LeanPcs.Zk.Masked
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
-/-- **The challenges the view of level `0` depends on**: the batching challenge, the fold
-challenges of level `0`, in order, and the opened positions of level `0`. -/
-structure Level0Coins where
-  epsilon : E
-  alphas : List E
-  queries : List Nat
-
-/-- The value of the multilinear extension of a table of words at a point. -/
-def evalWords {m : Nat} (words : Vector K (2 ^ m)) (point : List E) : E :=
-  multilinearEval (words.toList.map ofK) point
-
-/-- The sum of two tables of words, word by word. -/
-def addWords {m : Nat} (a b : Vector K m) : Vector K m := Vector.zipWith (· + ·) a b
 
 /-- **A masked layout.** For data of `dataLen n` words, at a rate exponent the layout admits (`Valid`,
 which implies leanPCS's `ZkValid`), the committed table of `2^(n+2)` words is `table data masks`,

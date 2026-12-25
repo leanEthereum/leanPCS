@@ -25,6 +25,7 @@ A call no simulated proof programmed (`memFromProof` false for every proof) has 
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
+open LeanPcs.Zk (RomCache)
 
 /-! ## A list without some private entries -/
 

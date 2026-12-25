@@ -47,6 +47,7 @@ theorem hidingEnv_callsAtMost {env : Environment} {Q : Nat}
   intro commitment proof
   simpa only [hidingEnv, hidingChoice, bind_assoc, pure_bind] using hD commitment proof
 
+omit [ZkLayoutFacts] in
 /-- **The choice of the environment whose point hides the data**, in the run: the
 environment's choice read through `hidingChoice`, with the state it leaves. -/
 theorem choiceRun_hiding (env : Environment) (s : RomSim × RomCache) :
@@ -129,6 +130,7 @@ theorem gameMove_announce_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkL
   simp only [hides_hidePoint hn pd.1, ↓reduceIte]
   rfl
 
+omit [ZkLayoutFacts] in
 /-- A move of the environment, then a continuation, as the move in the game run in the
 random-oracle model. -/
 theorem gameEnv_run_bind (c : EnvChoice) (q : GMove c.n)
@@ -139,27 +141,7 @@ theorem gameEnv_run_bind (c : EnvChoice) (q : GMove c.n)
         F (r.1.1, (r.1.2, r.2)) := by
   rw [gameEnv, inRomS_run, bind_map_left]
 
-/-- A sequence of the game run in the random-oracle model, then a continuation. -/
-theorem inRom_bind_run {α β γ : Type} (x : OracleComp LSpec α) (f : α → OracleComp LSpec β)
-    (s : RomSim × RomCache) (G : β × (RomSim × RomCache) → ProbComp γ) :
-    (inRom plainBase (x >>= f)).run s >>= G =
-      (inRom plainBase x).run s >>= fun a ↦ (inRom plainBase (f a.1)).run a.2 >>= G := by
-  rw [inRom_bind, StateT.run_bind, bind_assoc]
-
 /-! ## The comparison -/
-
-/-- A returned proposition is at most as likely as an event that it implies on every value. -/
-theorem prEvent_pure_le_of_imp (P : Prop) (mx : ProbComp Prop) (h : P → ∀ b ∈ support mx, b) :
-    Pr{let b ← (pure P : ProbComp Prop)}[b] ≤ Pr{let b ← mx}[b] := by
-  classical
-  by_cases hP : P
-  · have h1 := prEvent_eq_one_of_forall_mem_support mx (fun b ↦ b) (h hP)
-    simp only [id_map'] at h1
-    rw [h1]
-    exact prEvent_le_one _
-  · rw [prEvent_pure_prop]
-    simp only [hP, ↓reduceIte]
-    simp
 
 /-- **An attempt whose commitment is accepted**, in the two environments: an event of the
 history that, if it holds when an `announce` answered by nothing ends the history, holds when the
@@ -227,13 +209,7 @@ theorem strategy_le_hiding (c : EnvChoice) (hn : ∃ q : Vector E c.n, ZkLayout.
 
 /-! ## The bad histories -/
 
-/-- The script's moves of a history that an `announce` ends are those of the history before. -/
-theorem iopPart_concat_announce {n : Nat} (pre : GHistory n) (o : E)
-    (r : Option (Vector E n × E × List E)) :
-    iopPart (pre ++ [⟨.announce o, r⟩]) = iopPart pre := by
-  rw [iopPart, List.filterMap_append]
-  exact List.append_nil _
-
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A history that an `announce` answered by nothing ends is bad only if the history before
 is.** -/
 theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
@@ -265,6 +241,7 @@ theorem leafBad_of_concat_none {n logInvRate : Nat} {data : Vector K (ZkLayout.d
   · rw [iopPart_concat_announce] at hop hno
     exact .inr (.inr ⟨o', p, v, z', hsome o' _ hmem, leaf, hleaf, hop, hno⟩)
 
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A history that turns bad when an `announce` answered by nothing ends it** turns bad when
 the `announce` is answered by a point, however it goes on. -/
 theorem everBad_leafBad_none {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}

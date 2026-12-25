@@ -50,6 +50,7 @@ theorem turnsBad_eq_runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
   rfl
 
 omit [ZkLayoutM2] [ZkLayoutRare] in
+omit [ZkLayoutFacts] in
 /-- An event of the run that implies another on the histories the strategy follows is at most
 as likely, after any draw of the environment's choice. -/
 theorem prEvent_runHas_mono (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)

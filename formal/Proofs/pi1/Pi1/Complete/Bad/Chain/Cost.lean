@@ -24,7 +24,6 @@ open OracleComp OracleSpec LeanVM.Semantics LeanVM.Parameters Spec Spec.Pi1 Spec
 open PcsUse.Honest (CostE costE_bind costE_lift costE_pure costE_throw costE_mono costE_someOr AlwaysOk
   alwaysOk_bind alwaysOk_lift alwaysOk_true alwaysOk_pure alwaysOk_throw costE_bind_always mergeE)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-
 /-- The setup's opening makes at most `2^31` calls. -/
 theorem openCost_setup (s : Shape) (hs : s ∈ Security.Pi1.shapes) :
     openCost LeanVM.Prover.grindTries (setupShape s) ≤ 2 ^ 31 := by

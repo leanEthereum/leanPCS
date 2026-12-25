@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Zk.Step.M1Quiet
+public import LeanVM.Pcs.Zk.Step.M1World
 
 /-!
 # The bad event `M1` in the run of the strategy
@@ -31,9 +32,6 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.K
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
-
-/-- The state of the logged random oracles: the cache and the log. -/
-abbrev QState : Type := RomCache × List LazyEvent
 
 /-- **The leaves of all the masks**: for each masks of a draw, the leaves its commitment would
 plant. -/
@@ -110,6 +108,7 @@ theorem lazyWorldLogged_eq_leafGame (env : Environment) :
 
 /-! ## The run on `quietBase` -/
 
+omit [ZkLayoutFacts] in
 /-- A coin of the game in the run over `quietBase`. -/
 theorem inRom_quietBase_coin (n : Nat) (s : RomSim × QState) :
     (inRom quietBase (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _) := by
@@ -133,10 +132,6 @@ noncomputable def leafTail (c : EnvChoice × (RomSim × QState)) :
     let out ← gamePost quietBase c.1 z
     pure ((out.1, allLeaves c.1.n c.1.logInvRate c.1.data masks), out.2)
   else pure ((false, []), c.2)
-
-/-- The first state of the run: the simulator's, no answer and no event. -/
-noncomputable def quietStart : RomSim × QState :=
-  (Common.SimState.init Common.KState320.zero, (∅, []))
 
 /-- **The Merkle-lazy world over `quietBase` with the leaves of all the masks**: the
 environment's choice, then `leafTail`. -/

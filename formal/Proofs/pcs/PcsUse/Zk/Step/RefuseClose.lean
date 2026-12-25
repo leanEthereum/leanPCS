@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Zk.Step.RefuseBound
+public import LeanVM.Pcs.Zk.Step.RefuseClose
 
 /-!
 # The refusals' step
@@ -25,14 +26,6 @@ set_option linter.concreteInstances false
 namespace LeanPcs.Zk.Masked
 
 variable [ZkLayout]
-
-omit [ZkLayout] in
-/-- The refusals' error as a real number is the bound of `headRefused_le`. -/
-theorem refuseError_eq (Q : Nat) :
-    ((refuseError Q : Rat) : ℝ) = ((Q : ℝ) + 2 ^ 41) / 2 ^ 200 := by
-  unfold refuseError
-  push_cast
-  rfl
 
 /-- The Merkle-lazy world on the simulator's table, false or going on when no commitment is made
 (`RefuseClose`). -/

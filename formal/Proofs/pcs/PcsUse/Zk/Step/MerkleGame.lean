@@ -1,7 +1,14 @@
 module
 
-public import PcsUse.Zk.Step.MerkleFollows
-public import PcsUse.Zk.Stop.Program
+public import PcsUse.Zk.Step.MerkleWalk
+public import LeanVM.Pcs.Complete.Levels
+public import LeanVM.Prover.Mle
+public import LeanVM.Pcs.Zk.Step.MerkleFollows
+public import PcsUse.Zk.WithHash
+public import LeanVM.Pcs.Zk.Stop.Defs
+public import LeanVM.Protocol.Compile.SpecRules.Grind
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Pcs.Zk.Stop.Program
 public import PcsUse.Zk.AlgInterface
 
 /-!

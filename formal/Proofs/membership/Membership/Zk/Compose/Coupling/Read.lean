@@ -1,7 +1,8 @@
 module
 
 public import PcsUse.Zk.Layouts
-public import PcsUse.Zk.Masks
+public import LeanVM.Pcs.Zk.Masks
+public import PcsUse.Zk.Hybrids
 import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -26,8 +27,7 @@ table reads:
 namespace Membership.Zk.Compose
 
 open LeanVM.Parameters LeanPcs
-open LeanPcs.Zk.Masked (addWords addWords_getD addWords_cancel_right)
-
+open LeanPcs.Zk (addWords addWords_getD addWords_cancel_right)
 /-! ## The prover's loop -/
 
 /-- **The prover's array of mask runs** after its loop over the draws `l` with the runs `ws`: entry `key a` holds the

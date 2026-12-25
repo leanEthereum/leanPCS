@@ -26,6 +26,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (EdgesLe LSpec PermExt Pick RomCache RomSim chain exists_ext hKey hpPerm lazyImpl plainBase runRom runS runS_bind runS_coin runS_pure)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
@@ -147,19 +148,19 @@ theorem fImpl_step_edgesLe (t : FSpec.Domain) (σ : RomSim) (c : RomCache) :
   · have h : runS (fImpl (.inl n)) σ c = (fun i ↦ ((i, σ), c)) <$> $[0..n] := runS_coin n σ c
     rw [h, support_map] at hw
     obtain ⟨i, -, rfl⟩ := hw
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
   · rw [(mem_support_runS_hash (data := data) hw).1]
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
   · exact (mem_support_runS_perm (x := x) hw).1
   · have h : runS (fImpl (.inr (.inr (.inr (.inl (data, digest)))))) σ c =
         pure (((), σ), c.cacheQuery (.inl (hKey data)) (digest320Equiv digest)) := runS_program data digest σ c
     rw [h, support_pure, Set.mem_singleton_iff] at hw
     subst hw
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
   · have h : runS (fImpl (.inr (.inr (.inr (.inr leaves))))) σ c = pure (((), σ), c) := runS_note leaves σ c
     rw [h, support_pure, Set.mem_singleton_iff] at hw
     subst hw
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
 
 /-- **A run with no inverse call keeps every forward call the simulator holds.** -/
 theorem fwd_edgesLe {α : Type} (X : OracleComp FSpec α) :
@@ -169,7 +170,7 @@ theorem fwd_edgesLe {α : Type} (X : OracleComp FSpec α) :
     intro σ c z hz
     simp only [simulateQ_pure, runS_pure, support_pure, Set.mem_singleton_iff] at hz
     subst hz
-    exact EdgesLe.refl _
+    exact LeanPcs.Zk.EdgesLe.refl _
   | query_bind t k ih =>
     intro σ c z hz
     simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map] at hz
@@ -279,13 +280,13 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
   obtain ⟨-, -, -, hcl, -⟩ := Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
   dsimp only at hcl
   have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorbAll
-      [(rootHalves (digestBytes (zw.1.1.getD (LazyCommitted.none wDataVars)).commitment.root)).1,
-        (rootHalves (digestBytes (zw.1.1.getD (LazyCommitted.none wDataVars)).commitment.root)).2,
-        (zw.1.1.getD (LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = za.1.1 := ea
+      [(rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).1,
+        (rootHalves (digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root)).2,
+        (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = za.1.1 := ea
   have es' : Id.run ((za.1.1.2.absorbAll
-      [(rootHalves (digestBytes (zc.1.1.getD (LazyCommitted.none tDataVars)).commitment.root)).1,
-        (rootHalves (digestBytes (zc.1.1.getD (LazyCommitted.none tDataVars)).commitment.root)).2,
-        (zc.1.1.getD (LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = zs.1.1 := es
+      [(rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
+        (rootHalves (digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
+        (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id) π) = zs.1.1 := es
   rw [ea', es'] at hcl
   exact ⟨_, _, hcl⟩
 

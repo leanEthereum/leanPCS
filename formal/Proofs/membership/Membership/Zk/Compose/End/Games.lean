@@ -44,6 +44,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (chain)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -207,7 +208,7 @@ noncomputable def envTWith (start : OracleComp ESpec Start) : Environment := do
   let (index, cols) ← prefixE witness
   let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let made ← lazyCommit envOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks
-  let wCommitted := made.getD (LazyCommitted.none wDataVars)
+  let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← alphaE statement (indexComOf index) wCommitted.commitment
   let data := tDataAt statement cols alpha
   return {

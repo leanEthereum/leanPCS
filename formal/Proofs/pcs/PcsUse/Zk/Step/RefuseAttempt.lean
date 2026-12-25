@@ -1,7 +1,8 @@
 module
 
 public import PcsUse.Zk.Step.RefuseHead
-public import PcsUse.Zk.Shapes
+public import PcsUse.Zk.Hybrids
+public import LeanVM.Pcs.Zk.Shapes
 
 /-!
 # The first attempt of the commitment is refused rarely

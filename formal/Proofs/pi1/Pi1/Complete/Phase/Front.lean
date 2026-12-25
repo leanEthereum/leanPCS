@@ -23,7 +23,6 @@ namespace Pi1.Complete
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always always_bind always_pure)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
-
 /-! ## `C2`'s shape -/
 
 /-- The coefficients the prover passes for a heap block's leaf quotient. -/

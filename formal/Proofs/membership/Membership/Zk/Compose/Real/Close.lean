@@ -32,6 +32,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure lazyImpl liftZ liftZ_bind_cost liftZ_cost plainBase runRom toModel zCost)
 open Membership.Zk.W (wZkLayout)
 open Security.Membership (PreDistinguisher ZkChoice)
 open scoped ENNReal
@@ -129,7 +130,7 @@ theorem maskedGameZ_cost (hc : MaskedCost) {γ : Type} (pre : Rpm.Comp γ) (sel 
   refine liftZ_bind_cost pre N (2 ^ 90) _ hN _ fun c rest hrest ↦ ?_
   rcases h : sel c with _ | ⟨st, w⟩
   · exact Common.isWeightBound_pure _ _ _
-  · refine Calls.cost_bind (a := 2 ^ 90) (b := rest) (hc st w (hb c st w h)) (fun r ↦ ?_) (by omega)
+  · refine LeanPcs.Zk.Calls.cost_bind (a := 2 ^ 90) (b := rest) (hc st w (hb c st w h)) (fun r ↦ ?_) (by omega)
     rcases r with _ | p
     · exact Common.isWeightBound_pure _ _ _
     · exact liftZ_cost _ _ (hrest p)

@@ -27,6 +27,7 @@ statement alone (`fake`), it answers a call as leanPCS's does and makes a proof 
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked
+open LeanPcs.Zk (LSpec RomCache RomSim lazyImpl plainBase runRom)
 open Spec.Membership (Statement Proof)
 
 /-- **The simulator's state**: the indifferentiability simulator's state and the cache of the two random oracles. -/

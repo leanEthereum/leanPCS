@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Step.M1Defs
 import LeanVM.Protocol.Compile.Rom.Encoding
+public import LeanVM.Pcs.Zk.Step.M1Leaf
 
 /-!
 # A leaf that is not opened is hidden
@@ -35,68 +36,12 @@ open scoped ENNReal
 
 /-! ## A shifted event is rare, given an event that the shifts keep -/
 
-/-- **A shifted event is rare, given an event that the shifts keep.** If each map of a family
-indexed by `T` keeps a law and an event `C`, and at most one of them sends a given value into an
-event `bad`, then `bad` has probability at most `1 / |T|` given `C`. -/
-theorem prEvent_shift_cond_le {α T : Type} [Fintype T] (law : ProbComp α) (f : T → α → α)
-    (hf : ∀ t, f t <$> law =ᵈ law) (C bad : α → Prop) (hC : ∀ t a, C (f t a) ↔ C a)
-    (huniq : ∀ a t t', bad (f t a) → bad (f t' a) → t = t') :
-    Fintype.card T * Pr{let a ← law}[C a ∧ bad a] ≤ Pr{let a ← law}[C a] := by
-  classical
-  have hterm : ∀ t, Pr{let a ← law}[C a ∧ bad a] =
-      ∑' a, if C a ∧ bad (f t a) then Pr{let y ← law}[y = a] else 0 := fun t ↦ by
-    rw [← (hf t).prEvent_eq fun a ↦ C a ∧ bad a, prEvent_map, prEvent_eq_tsum_ite]
-    exact tsum_congr fun a ↦ by simp only [hC]
-  have hsum : ∀ a, (∑ t : T, if C a ∧ bad (f t a) then Pr{let y ← law}[y = a] else 0) ≤
-      if C a then Pr{let y ← law}[y = a] else 0 := fun a ↦ by
-    by_cases hCa : C a
-    · simp only [hCa, true_and, ↓reduceIte]
-      by_cases h : ∃ t₀, bad (f t₀ a)
-      · obtain ⟨t₀, ht₀⟩ := h
-        rw [Finset.sum_eq_single t₀ (fun t _ hne ↦ by
-          have : ¬ bad (f t a) := fun hb ↦ hne (huniq a t t₀ hb ht₀)
-          simp [this]) (fun h ↦ absurd (Finset.mem_univ _) h)]
-        simp [ht₀]
-      · rw [Finset.sum_eq_zero fun t _ ↦ by
-          have : ¬ bad (f t a) := fun hb ↦ h ⟨t, hb⟩
-          simp [this]]
-        exact zero_le
-    · simp [hCa]
-  calc (Fintype.card T : ℝ≥0∞) * Pr{let a ← law}[C a ∧ bad a]
-      = ∑ _t : T, Pr{let a ← law}[C a ∧ bad a] := by
-        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    _ = ∑ t : T, ∑' a, if C a ∧ bad (f t a) then Pr{let y ← law}[y = a] else 0 :=
-        Finset.sum_congr rfl fun t _ ↦ hterm t
-    _ = ∑' a, ∑ t : T, if C a ∧ bad (f t a) then Pr{let y ← law}[y = a] else 0 :=
-        (Summable.tsum_finsetSum fun _ _ ↦ CompleteLattice.summable).symm
-    _ ≤ ∑' a, if C a then Pr{let y ← law}[y = a] else 0 := tsum_le_tsum hsum
-    _ = Pr{let a ← law}[C a] := (prEvent_eq_tsum_ite law C).symm
-
 /-! ## The rows of a table and the leaves of the masks -/
-
-/-- The row of level `0` of a table of `2^(n + 2)` words at a position. -/
-def rowAt (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) : List K :=
-  stackWordFast (n + 2) logInvRate t.toArray x
 
 /-- The leaf of the table of the data and masks at a position: the bytes of its row. -/
 def leafOf (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (m : Vector K (2 ^ (n + 2)))
     (x : Nat) : Bytes :=
   rowBytes (rowAt n logInvRate (ZkLayout.table data m) x)
-
-theorem rowAt_length (n logInvRate : Nat) (t : Vector K (2 ^ (n + 2))) (x : Nat) :
-    (rowAt n logInvRate t x).length = 64 := by
-  simp [rowAt, stackWordFast, stackWordFast.stackWordOf]
-
-/-- Rows of two sums with one first table are equal only if the rows of the second tables are. -/
-theorem rowAt_add_cancel {n logInvRate : Nat} (a b b' : Vector K (2 ^ (n + 2))) (x : Nat)
-    (h : rowAt n logInvRate (addWords a b) x = rowAt n logInvRate (addWords a b') x) :
-    rowAt n logInvRate b x = rowAt n logInvRate b' x := by
-  simp only [rowAt, stackWordFast, stackWordFast.stackWordOf] at h ⊢
-  refine congrArg List.reverse (List.map_congr_left fun u hu ↦ ?_)
-  have hu' : u < 64 := by simpa using hu
-  have h' := List.map_inj_left.1 (List.reverse_injective h) u hu
-  rw [stackCodes_getD_add _ _ a b hu', stackCodes_getD_add _ _ a b' hu'] at h'
-  exact add_left_cancel h'
 
 /-- The table of the data and a sum of masks is the table of the data and the first masks plus
 the table of no data and the second. -/
@@ -181,14 +126,6 @@ theorem block_family {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
   rw [← hblock b, ← hblock b']
   exact congrArg ZkLayout.rowBlock h
 
-/-- There are at least `2^1088` values of 17 words. -/
-theorem card_block : 2 ^ 1088 ≤ Fintype.card (Fin 17 → K) := by
-  have h : Fintype.card (Fin 17 → K) = (2 ^ 64) ^ 17 := by
-    rw [Fintype.card_fun, K.card, Fintype.card_fin]
-  calc 2 ^ 1088 ≤ 2 ^ (64 * 17) := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    _ = (2 ^ 64) ^ 17 := pow_mul 2 64 17
-    _ = Fintype.card (Fin 17 → K) := h.symm
-
 /-! ## The bound from the families -/
 
 /-- **A leaf hidden by a family of shifts is hit rarely**, given an event that the shifts keep. -/
@@ -268,122 +205,9 @@ theorem leaf_cond_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate)
 
 /-! ## The rows a script sends -/
 
-theorem SentRow.cons {n : Nat} {τ : GHistory n} {g : Bytes} (y : (q : GMove n) × q.Answer)
-    (h : SentRow τ g) : SentRow (y :: τ) g := by
-  obtain ⟨before, after, ps, opened, row, rfl, hrow, hg⟩ := h
-  exact ⟨y :: before, after, ps, opened, row, rfl, hrow, hg⟩
-
-theorem SentRowAt.cons {n : Nat} {τ : GHistory n} {q : GMove n} {g : Bytes}
-    (y : (q : GMove n) × q.Answer) (h : SentRowAt τ q g) : SentRowAt (y :: τ) q g := by
-  rcases h with h | ⟨τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
-  · exact .inl (h.cons y)
-  · exact .inr ⟨y :: τ₀, ps, opened, row, rfl, hq, hrow, hg⟩
-
-/-- **A row that a history of the script's moves sends for the matrix `0`**: a row of a `rows`
-move that directly follows a `query` answered by the matrix `0`, among those paired with the
-positions of the answer. -/
-def SentH (h : History) (row : List K) : Prop :=
-  ∃ (h₁ h₂ : History) (ps : List Nat) (opened : List (List K)),
-    h = h₁ ++ (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ::
-      (⟨.rows opened, ()⟩ : (q : Move Word) × q.Answer) :: h₂ ∧
-    row ∈ (ps.zip opened).map Prod.snd
-
-theorem SentH.cons {h : History} {row : List K} (y : (q : Move Word) × q.Answer)
-    (hs : SentH h row) : SentH (y :: h) row := by
-  obtain ⟨h₁, h₂, ps, opened, rfl, hrow⟩ := hs
-  exact ⟨y :: h₁, h₂, ps, opened, rfl, hrow⟩
-
-/-- A row a history of the script's moves sends is sent by the history of the game. -/
-theorem SentH.lift {n : Nat} {h : History} {row : List K} (hs : SentH h row) :
-    SentRow (liftHistory (n := n) h) (rowBytes row) := by
-  obtain ⟨h₁, h₂, ps, opened, rfl, hrow⟩ := hs
-  exact ⟨liftHistory h₁, liftHistory h₂, ps, opened, row, by simp [liftHistory], hrow, rfl⟩
-
-/-- The row of a matrix at a position is among its rows at positions that hold it. -/
-theorem mem_zip_rows (W : Word) {ps : List Nat} {x : Nat} (hx : x ∈ ps) :
-    W x ∈ ((ps.zip (ps.map W)).map Prod.snd) := by
-  rw [List.map_snd_zip (by simp)]
-  exact List.mem_map_of_mem hx
-
-/-- **Each position a history opens in the matrix `0` has its row sent**, by the history, or by
-the next move if the history ends with the query of that position. -/
-def SentOr {α : Type} (W : Word) (c' : Rpm.Free (Move Word) Move.Answer α) (h : History) :
-    Prop :=
-  ∀ (ps : List Nat) (x : Nat), (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ h → x ∈ ps →
-    SentH h (W x) ∨ ∃ (h₀ : History) (k : Unit → Rpm.Free (Move Word) Move.Answer α),
-      h = h₀ ++ [(⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer)] ∧
-        c' = .query (.rows (ps.map W)) k
-
-theorem sentOr_cons {α : Type} {W : Word} {c' : Rpm.Free (Move Word) Move.Answer α}
-    {t : History} (y : (q : Move Word) × q.Answer)
-    (hy : ∀ ps : List Nat, y ≠ (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer))
-    (h : SentOr W c' t) : SentOr W c' (y :: t) := fun ps x hmem hx ↦ by
-  rcases List.mem_cons.mp hmem with heq | hmem'
-  · exact absurd heq.symm (hy ps)
-  · rcases h ps x hmem' hx with hs | ⟨h₀, k, rfl, hc⟩
-    · exact .inl (hs.cons y)
-    · exact .inr ⟨y :: h₀, k, rfl, hc⟩
-
-theorem sentOr_of_query {α : Type} {W : Word} {c' : Rpm.Free (Move Word) Move.Answer α}
-    {q : Move Word} (hq : q ≠ .query) {k : q.Answer → Rpm.Free (Move Word) Move.Answer α}
-    (ih : ∀ r t, (k r).After t c' → SentOr W c' t) :
-    ∀ h, (Rpm.Free.query q k).After h c' → SentOr W c' h
-  | [], _ => fun ps x hmem ↦ absurd hmem List.not_mem_nil
-  | y :: t, hA => by
-    obtain ⟨r, rfl, hr⟩ := Rpm.Free.after_query_cons_iff.mp hA
-    exact sentOr_cons _ (fun ps h ↦ hq (Sigma.mk.inj h).1) (ih r t hr)
-
-/-- **A script sends the rows of the first committed matrix at the positions it is asked**: along
-a history that a script on committed matrices follows, each position opened in the matrix `0` has
-its row sent. -/
-theorem moves_sent (W : Word) {α : Type} (S : Script α) :
-    ∀ (rest : List Word) (h : History) (c' : Rpm.Free (Move Word) Move.Answer α),
-      (S.moves id (W :: rest)).After h c' → SentOr W c' h := by
-  induction S with
-  | ret a =>
-    intro rest h c' hA ps x hmem
-    rw [(Rpm.Free.after_pure_iff.mp hA).1] at hmem
-    exact absurd hmem List.not_mem_nil
-  | send v k ih =>
-    exact fun rest h c' hA ↦ sentOr_of_query (q := .send v) (fun hq ↦ nomatch hq)
-      (fun r t ↦ ih rest t c') h hA
-  | sample k ih =>
-    exact fun rest h c' hA ↦ sentOr_of_query (q := .sample) (fun hq ↦ nomatch hq)
-      (fun r t ↦ ih r rest t c') h hA
-  | grind k ih =>
-    exact fun rest h c' hA ↦ sentOr_of_query (q := .grind) (fun hq ↦ nomatch hq)
-      (fun r t ↦ ih rest t c') h hA
-  | commit word k ih =>
-    exact fun rest h c' hA ↦ sentOr_of_query (q := .commit word) (fun hq ↦ nomatch hq)
-      (fun r t ↦ ih (rest ++ [word]) t c') h hA
-  | query k ih =>
-    intro rest h c' hA ps x hmem hx
-    rcases h with _ | ⟨y, h'⟩
-    · exact absurd hmem List.not_mem_nil
-    obtain ⟨opening, rfl, hA'⟩ := Rpm.Free.after_query_cons_iff.mp hA
-    have hhead : (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) = ⟨.query, opening⟩ →
-        opening.2.map ((W :: rest).getD opening.1 fun _ ↦ []) = ps.map W := fun heq ↦ by
-      obtain rfl : (0, ps) = opening := eq_of_heq (Sigma.mk.inj heq).2
-      rfl
-    rcases h' with _ | ⟨y₂, h''⟩
-    · rcases List.mem_cons.mp hmem with heq | hmem'
-      · have hc := Rpm.Free.after_nil_iff.mp hA'
-        rw [hhead heq] at hc
-        exact .inr ⟨[], _, by rw [heq]; rfl, hc⟩
-      · exact absurd hmem' List.not_mem_nil
-    · obtain ⟨r₂, rfl, hA''⟩ := Rpm.Free.after_query_cons_iff.mp hA'
-      rcases List.mem_cons.mp hmem with heq | hmem'
-      · refine .inl ⟨[], h'', ps, ps.map W, ?_, mem_zip_rows W hx⟩
-        rw [← heq, ← hhead heq]
-        rfl
-      · rcases List.mem_cons.mp hmem' with heq | hmem''
-        · exact nomatch (Sigma.mk.inj heq).1
-        · rcases ih _ rest h'' c' hA'' ps x hmem'' hx with hs | ⟨h₀, k', rfl, hc⟩
-          · exact .inl ((hs.cons _).cons _)
-          · exact .inr ⟨_ :: _ :: h₀, k', rfl, hc⟩
-
 /-! ## Each leaf is hidden or sent -/
 
+omit [ZkLayoutFacts] in
 /-- A bad history stays bad with an answer to `plant` before it. -/
 theorem leafBad_cons_plant {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)} {τ : GHistory n}
     (z : List E × List E) (h : LeafBad logInvRate data τ) :
@@ -393,6 +217,7 @@ theorem leafBad_cons_plant {n logInvRate : Nat} {data : Vector K (ZkLayout.dataL
   · exact .inr (.inl ⟨z₀, List.mem_cons_of_mem _ hz₀, hacc, hrest⟩)
   · exact .inr (.inr ⟨o, p, v, z', List.mem_cons_of_mem _ hmem, hrest⟩)
 
+omit [ZkLayoutFacts] in
 /-- The strategies on masks and on the masks with one table replaced are followed alike along the
 empty history. -/
 theorem same_strategy_nil {n : Nat} (pick : Pick n) (logInvRate : Nat)
@@ -410,6 +235,7 @@ theorem same_strategy_nil {n : Nat} (pick : Pick n) (logInvRate : Nat)
       simp only [List.modify_succ_cons, gameStrategy]
       exact same_query_nil
 
+omit [ZkLayoutFacts] in
 /-- The strategies on masks and on the masks with one table replaced are followed alike along a
 history that does not start with `plant`: neither follows it. -/
 theorem same_strategy_of_ne {n : Nat} (pick : Pick n) (logInvRate : Nat)
@@ -471,6 +297,7 @@ theorem evalWords_committed_addWords {n : Nat} (data : Vector K (ZkLayout.dataLe
   show evalWords (ZkLayout.table data (addWords m κ)) z = evalWords (ZkLayout.table data m) z
   rw [table_add_masks, evalWords_add, h, add_zero]
 
+omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- **A leaf the opening opens is sent**: along an answer to `announce` and a rest that opens the
 leaf `x`, the attempt sends it. -/
 theorem attemptSent_of_opened {n logInvRate : Nat} (data : Vector K (ZkLayout.dataLen n)) (o : E)
@@ -597,6 +424,7 @@ theorem attempt_cases {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate
         exact .inl (attemptHidden_of_not_opened hvalid data o p v z' σ' x hx coins hgood
           hwithin hrange)
 
+omit [ZkLayoutFacts] in
 /-- After an accepted answer to `plant`, the strategies on masks and on the masks with a later
 table replaced are followed alike: both attempt the first masks. -/
 theorem same_strategy_accepted_succ {n : Nat} (pick : Pick n) (logInvRate : Nat)
@@ -613,6 +441,7 @@ theorem same_strategy_accepted_succ {n : Nat} (pick : Pick n) (logInvRate : Nat)
     simp only [hacc, ↓reduceIte]
     exact same_refl _ _
 
+omit [ZkLayoutFacts] in
 /-- After a refused answer to `plant`, the strategies on masks and on the masks with the first
 table replaced are followed alike: both go on with the rest. -/
 theorem same_strategy_refused_zero {n : Nat} (pick : Pick n) (logInvRate : Nat)
@@ -629,6 +458,7 @@ theorem same_strategy_refused_zero {n : Nat} (pick : Pick n) (logInvRate : Nat)
     simp only [hacc]
     exact same_refl _ _
 
+omit [ZkLayoutFacts] in
 /-- After an accepted answer to `plant`, a leaf of the first masks hidden in the attempt is
 hidden. -/
 theorem leafFamily_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
@@ -647,6 +477,7 @@ theorem leafFamily_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout
     simp only [hacc, ↓reduceIte]
     exact hsame t m
 
+omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- After an accepted answer to `plant`, a leaf of the first masks sent in the attempt is sent. -/
 theorem leafSent_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
     {r : List E × List E} (hacc : (r.2.all fun y ↦ !inK y) = true) {τ : GHistory n} {x : Nat}
@@ -665,6 +496,7 @@ theorem leafSent_accepted_zero {n logInvRate : Nat} {data : Vector K (ZkLayout.d
       simp only [hacc, ↓reduceIte] at hfol
       exact ((h m₀).2 a hfol).cons _
 
+omit [ZkLayoutFacts] in
 /-- After a refused answer to `plant`, a leaf of the masks `j` of the rest hidden along the rest of
 the history is a leaf of the masks `j + 1` hidden. -/
 theorem leafFamily_refused_succ {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}
@@ -683,6 +515,7 @@ theorem leafFamily_refused_succ {n logInvRate : Nat} {data : Vector K (ZkLayout.
     simp only [hacc]
     exact hsame t rest
 
+omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- After a refused answer to `plant`, a leaf of the masks `j` of the rest sent along the rest of
 the history is a leaf of the masks `j + 1` sent. -/
 theorem leafSent_refused_succ {n logInvRate : Nat} {data : Vector K (ZkLayout.dataLen n)}

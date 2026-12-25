@@ -1,6 +1,7 @@
 module
 
 public import PcsUse.Zk.Step.FixedAnswer
+public import LeanVM.Pcs.Zk.Step.LazyCloseFake
 
 /-!
 # The tables' step
@@ -85,19 +86,6 @@ theorem strategyTail_fake_le (c : EnvChoice × (RomSim × RomCache)) :
     simpa only [strategyTail, turnsBad, hvalid, ↓reduceIte, map_bind, Functor.map_map] using h1
   · simp only [strategyTail, hvalid, ↓reduceIte]
     exact le_self_add
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- Two computations after a common draw are within `ε`, if after each value of the draw they
-are within an event of a third whose probability after the draw is at most `ε`. -/
-theorem prEvent_bind_le_add_of_tail {γ σ : Type} {mx : ProbComp γ} {f g : γ → ProbComp (Bool × σ)}
-    {k : γ → ProbComp Prop} {ε : ℝ≥0∞}
-    (h : ∀ c, Pr{let x ← f c}[x.1 = true] ≤ Pr{let x ← g c}[x.1 = true] + Pr{let b ← k c}[b])
-    (hb : Pr{let b ← mx >>= k}[b] ≤ ε) :
-    Pr{let x ← mx >>= f}[x.1 = true] ≤ Pr{let x ← mx >>= g}[x.1 = true] + ε := by
-  have h' := prEvent_bind_le_add_of_forall_le mx f g k (fun x ↦ x.1 = true) (fun x ↦ x.1 = true)
-    (fun b ↦ b) (by simpa only [id_map'] using h)
-  simp only [id_map'] at h'
-  exact h'.trans (add_le_add le_rfl hb)
 
 /-- **The tables' step, from the bound on the bad histories.** If the history of the strategy's
 run turns bad with probability at most `wordsError Q`, the Merkle-lazy worlds on the honest table

@@ -19,6 +19,8 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked LeanPcs.Zk.Masked.Calls Spec.Membership
+open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
+open LeanPcs.Zk (ZSpec callH callPi chain hashCost_zCost length_of_mem_support_draws liftZ liftZ_liftCoins_bind_cost zCost)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -48,7 +50,7 @@ theorem alphaWithG_cost (statement : Statement) (indexCom wCom : Commitment) :
     Common.QueryCostAtMost (alphaWith F statement indexCom wCom) cost
       (blocks (label indexCom statement).length + 2) := by
   unfold alphaWith
-  refine Calls.cost_bind_of_support (initWithG_cost hc _) fun chain hc' ↦ ?_
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (initWithG_cost hc _) fun chain hc' ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_initWithG hc'
   exact sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp))
 
@@ -109,8 +111,8 @@ end T
 
 theorem maskedOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 2) + (tCommitCalls + ((labelCalls + 10) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls))))))) ≤ 2 ^ 90 := by
-  simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, Calls.levelCost, Calls.proverCosts,
-    Calls.verifierCosts, blocks, grindTries]
+  simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost, LeanPcs.Zk.Calls.proverCosts,
+    LeanPcs.Zk.Calls.verifierCosts, blocks, grindTries]
   norm_num
 
 theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
@@ -120,7 +122,7 @@ theorem prefixWithZ_bind_cost {β : Type} (witness : Witness)
   have _ : ZkLayout := wZkLayout
   unfold prefixWith
   simp only [bind_assoc, pure_bind]
-  refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) (Calls.commitH_cost hashCost_zCost indexShapeD_valid _)
+  refine cost_bind (a := 2 ^ 54 * 5 + 32) (b := E) (LeanPcs.Zk.Calls.commitH_cost hashCost_zCost indexShapeD_valid _)
     (fun index ↦ ?_) (Nat.le_refl _)
   rw [show Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount =
     Rpm.liftCoins (LeanPcs.draws paddingCount LeanPcs.uniformWord) from rfl]
@@ -178,7 +180,7 @@ theorem maskedCost_holds : MaskedCost := by
     (fun c ↦ ?_) le_rfl
   rcases c with _ | wC
   · exact cost_pure _ _
-  refine Calls.cost_bind_of_support (a := labelCalls + 2) ((alphaWithG_cost hashCost_zCost _ _ _).mono
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 2) ((alphaWithG_cost hashCost_zCost _ _ _).mono
     (Nat.add_le_add_right (hl _) 2)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
   exact maskedAfterAlpha_cost st x.1 x.2 wC a h1 h2 (hl _)

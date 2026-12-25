@@ -7,6 +7,7 @@ public import PcsUse.Zk.Step.RomCloseLazy
 public import PcsUse.Zk.Step.EverBad
 public import PcsUse.Zk.Step.RefuseClose
 public import PcsUse.Zk.Step.EnvNatural
+public import LeanVM.Pcs.Zk.Main
 
 /-!
 # The zero-knowledge steps in a masked layout, and their errors
@@ -72,16 +73,6 @@ theorem errors_le (Q : Nat) :
   linarith
 
 /-! ## The chain -/
-
-omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
-/-- Four bounds in a row. -/
-theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 : p1 ≤ p2 + e2)
-    (h3 : p2 ≤ p3 + e3) (h4 : p3 ≤ b + e4) : a ≤ b + (e1 + (e2 + e3 + e4)) :=
-  calc a ≤ p1 + e1 := h1
-    _ ≤ p2 + e2 + e1 := by gcongr
-    _ ≤ p3 + e3 + e2 + e1 := by gcongr
-    _ ≤ b + e4 + e3 + e2 + e1 := by gcongr
-    _ = b + (e1 + (e2 + e3 + e4)) := by ring
 
 end LeanPcs.Zk.Masked
 

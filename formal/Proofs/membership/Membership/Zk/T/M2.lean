@@ -240,7 +240,7 @@ theorem card_shifts : Fintype.card (Fin 5 → K) = 2 ^ (64 * 5) := by
 /-- **Some pair of leaves of `T`'s tables is equal rarely**: the union bound over the pairs. -/
 theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ (20 + 1 + 1 + 1)) :
     Pr{let masks ← LeanPcs.Zk.masksLaw (20 + 6 + 2)}[∃ g ∈ M2.pairs zkAttempts N,
-        g.1 ≠ g.2 ∧ CollideT data g.1.1 g.1.2 g.2.1 g.2.2 masks] ≤ ENNReal.ofReal Masked.m2Error := by
+        g.1 ≠ g.2 ∧ CollideT data g.1.1 g.1.2 g.2.1 g.2.2 masks] ≤ ENNReal.ofReal LeanPcs.Zk.m2Error := by
   refine (Common.Interactive.prEvent_exists_mem_list_le _ _ _
     (ε := ((Fintype.card (Fin 5 → K) : ℝ≥0∞))⁻¹) fun g hg ↦ ?_).trans ?_
   · by_cases hne : g.1 = g.2
@@ -257,8 +257,8 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
           ≤ 2 * 2 ^ 30 * (2 * 2 ^ 30) * 2 ^ 200 := by gcongr
         _ = 2 ^ (30 + 1 + (30 + 1) + 200) := by rw [← pow_succ', ← pow_add, ← pow_add]
         _ ≤ 2 ^ (64 * 5) := pow_le_pow_right₀ (by norm_num) (by norm_num)
-    have hm : ENNReal.ofReal Masked.m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
-      unfold Masked.m2Error
+    have hm : ENNReal.ofReal LeanPcs.Zk.m2Error = ((2 : ℝ≥0∞) ^ 200)⁻¹ := by
+      unfold LeanPcs.Zk.m2Error
       rw [Rat.cast_div, Rat.cast_one, Rat.cast_pow, Rat.cast_ofNat, one_div,
         ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat]
@@ -278,7 +278,7 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
 theorem t_m2 : Masked.ZkLayoutM2 where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
-    exact (prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by
+    exact (_root_.prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by
       have := exists_collideT data masks hc
       rwa [length_of_mem_support_masksLaw hm] at this).trans
       (pairs_collide_le_T data _ (by norm_num))

@@ -1,9 +1,11 @@
 module
 
-public import PcsUse.Zk.Step.MerkleLog
+public import PcsUse.Zk.Step.MerkleDefs
+public import LeanVM.Pcs.Zk.Step.MerkleLog
 public import PcsUse.Zk.Step.LazyRun
 public import VCVio.ProgramLogic.Relational.Basic
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
+public import LeanVM.Pcs.Zk.Step.MerkleRel
 
 /-!
 # The real and the logged random-oracle run, a step of the oracles at a time
@@ -48,46 +50,6 @@ section Rel
 
 variable {α β γ δ : Type}
 
-/-- A coupling lives on the possible outputs of its two sides. -/
-theorem relTriple_support {oa : ProbComp α} {ob : ProbComp β} {R : RelPost α β}
-    (h : RelTriple oa ob R) :
-    RelTriple oa ob fun a b ↦ R a b ∧ a ∈ support oa ∧ b ∈ support ob := by
-  let : MeasurableSpace α := ⊤
-  let : MeasurableSpace β := ⊤
-  obtain ⟨c, hc⟩ := relTriple_iff_relWP.1 h
-  exact relTriple_iff_relWP.2 ⟨c, (hc.and (ae_mem_support_prod c)).mono fun _ hz ↦ hz⟩
-
-/-- Any left side beside a right side whose every output is bad. -/
-theorem relTriple_of_bad {oa : ProbComp α} {ob : ProbComp β} {bad : β → Prop} {R : RelPost α β}
-    (h : ∀ b ∈ support ob, bad b) : RelTriple oa ob fun a b ↦ bad b ∨ R a b :=
-  relTriple_post_mono (relTriple_prod (P := fun _ ↦ True) (Q := bad) (fun _ _ ↦ trivial) h)
-    fun _ _ h ↦ Or.inl h.2
-
-/-- **Identical until bad, as a coupling.** Two implementations whose steps from related states
-are coupled with equal answers and related states, or a bad state on the right, the bad states of
-the right kept bad, simulate every computation with equal outputs and related states, or a bad
-state on the right. -/
-theorem relTriple_simulateQ_run_untilBad {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ₁ σ₂ : Type}
-    (impl₁ : QueryImpl spec (StateT σ₁ ProbComp)) (impl₂ : QueryImpl spec (StateT σ₂ ProbComp))
-    (rel : σ₁ → σ₂ → Prop) (bad : σ₂ → Prop)
-    (hmono : ∀ t s, bad s → ∀ z ∈ support ((impl₂ t).run s), bad z.2)
-    (himpl : ∀ t s₁ s₂, rel s₁ s₂ → RelTriple ((impl₁ t).run s₁) ((impl₂ t).run s₂)
-      fun p₁ p₂ ↦ bad p₂.2 ∨ (p₁.1 = p₂.1 ∧ rel p₁.2 p₂.2))
-    (oa : OracleComp spec α) (s₁ : σ₁) (s₂ : σ₂) (hs : rel s₁ s₂) :
-    RelTriple ((simulateQ impl₁ oa).run s₁) ((simulateQ impl₂ oa).run s₂)
-      fun p₁ p₂ ↦ bad p₂.2 ∨ (p₁.1 = p₂.1 ∧ rel p₁.2 p₂.2) := by
-  induction oa using OracleComp.inductionOn generalizing s₁ s₂ with
-  | pure x => simpa using Or.inr hs
-  | query_bind t oa ih =>
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map, StateT.run_bind]
-    refine relTriple_bind (himpl t s₁ s₂ hs) fun p₁ p₂ h ↦ ?_
-    rcases h with hb | ⟨he, hr⟩
-    · exact relTriple_of_bad
-        (forall_mem_support_simulateQ_run_of_bad impl₂ bad hmono (oa p₂.1) hb)
-    · rw [he]
-      exact ih _ _ _ hr
-
 end Rel
 
 /-! ## The logged run -/
@@ -96,83 +58,9 @@ section Runs
 
 variable {α β : Type}
 
-/-- **The logged run** of a computation of the game: the two random oracles lazily sampled and
-logged, from a state of the indifferentiability simulator, a cache and a log. -/
-noncomputable def runL (X : OracleComp LSpec α) (σ : RomSim) (s : RomCache × List LazyEvent) :
-    ProbComp ((α × RomSim) × (RomCache × List LazyEvent)) :=
-  ((simulateQ (lazyImpl loggedBase) X).run σ).run s
-
-/-- The logged run of a returned value. -/
-theorem runL_pure (a : α) (σ : RomSim) (s : RomCache × List LazyEvent) :
-    runL (pure a : OracleComp LSpec α) σ s = pure ((a, σ), s) := by
-  simp [runL]
-
-/-- The logged run of a sequence. -/
-theorem runL_bind (X : OracleComp LSpec α) (f : α → OracleComp LSpec β) (σ : RomSim)
-    (s : RomCache × List LazyEvent) :
-    runL (X >>= f) σ s = runL X σ s >>= fun z ↦ runL (f z.1.1) z.1.2 z.2 := by
-  simp [runL, StateT.run_bind]
-
-/-- A computation of `ZSpec`, read among those of `LSpec`, runs over any base as the
-indifferentiability simulator over the base's oracles. -/
-theorem simulateQ_embedZ_run' {B : Type → Type} [Monad B] [LawfulMonad B] (base : RomBase B)
-    (x : OracleComp ZSpec α) (σ : RomSim) :
-    (simulateQ (lazyImpl base) (embedZ x)).run σ =
-      simulateQ base.oracle
-        ((simulateQ (Common.advImpl2 Common.padding320) (simulateQ toRSpec x)).run σ) := by
-  induction x using OracleComp.inductionOn generalizing σ with
-  | pure a => simp [embedZ]
-  | query_bind t k ih =>
-    simp only [embedZ, simulateQ_bind, simulateQ_query, StateT.run_bind, OracleQuery.cont_query,
-      OracleQuery.input_query, id_map, lazyImpl, StateT.run_mk] at ih ⊢
-    exact bind_congr fun p ↦ ih p.1 p.2
-
 end Runs
 
 /-! ## The bad events, the leaves of level `0` counted before they are recorded -/
-
-/-- The bytes `data` are a leaf of a planted tree: of the leaves `e`, or of a tree the log
-records. -/
-def Planted (e : List Bytes) (log : List LazyEvent) (data : Bytes) : Prop :=
-  data ∈ e ∨ ∃ event ∈ log, data ∈ event.leaves
-
-/-- The bytes `data` are a planted leaf that is not opened. -/
-def Pending (e : List Bytes) (log : List LazyEvent) (data : Bytes) : Prop :=
-  Planted e log data ∧ LazyEvent.opened data ∉ log
-
-/-- `M1` with the leaves `e` planted beside those the log records. -/
-def M1X (e : List Bytes) (log : List LazyEvent) : Prop :=
-  ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
-    LazyEvent.opened data ∉ before ∧ Planted e log data
-
-/-- `M2` with the leaves `e` planted beside those the log records. -/
-def M2X (e : List Bytes) (log : List LazyEvent) : Prop :=
-  ¬ (log.flatMap LazyEvent.leaves ++ e).Nodup
-
-/-- **The bad event** with the leaves `e` planted beside those the log records. -/
-def BadX (e : List Bytes) (log : List LazyEvent) : Prop := M1X e log ∨ M2X e log
-
-/-- With no leaves planted beside the log's, the bad event is `M1` or `M2`. -/
-theorem badX_nil (log : List LazyEvent) : BadX [] log ↔ M1 log ∨ M2 log := by
-  simp [BadX, M1X, M2X, M1, M2, Planted]
-
-/-- A planted leaf stays planted as the log and the planted leaves grow. -/
-theorem Planted.mono {e e' : List Bytes} {log log' : List LazyEvent} {data : Bytes}
-    (h : Planted e log data) (he : e ⊆ e') (hl : log ⊆ log') : Planted e' log' data := by
-  rcases h with h | ⟨event, hev, h⟩
-  · exact Or.inl (he h)
-  · exact Or.inr ⟨event, hl hev, h⟩
-
-/-- The bad event stays as the log grows and more leaves are planted. -/
-theorem BadX.mono {e e' : List Bytes} {log log' : List LazyEvent} (h : BadX e log)
-    (he : e.Sublist e') (hl : log <+: log') : BadX e' log' := by
-  obtain ⟨ext, rfl⟩ := hl
-  rcases h with ⟨data, before, after, rfl, hop, hpl⟩ | h
-  · refine Or.inl ⟨data, before, after ++ ext, by simp, hop, hpl.mono he.subset ?_⟩
-    exact List.subset_append_left _ _
-  · refine Or.inr fun hnd ↦ h (hnd.sublist ?_)
-    rw [List.flatMap_append, List.append_assoc]
-    exact List.Sublist.append (List.Sublist.refl _) (he.trans (List.sublist_append_right _ _))
 
 /-! ## The relation between the caches -/
 
@@ -197,24 +85,7 @@ structure CacheRel (e : List Bytes) (c : RomCache) (s : RomCache × List LazyEve
     LazyEvent.hashed (hKey data) ∈ s.2 ∨ LazyEvent.opened data ∈ s.2
   opened : OpenedOK s.2
 
-/-- A list with one more element, cut at an element: the cut is at the last, or before it. -/
-theorem append_singleton_eq_split {α : Type} {l before after : List α} {a b : α}
-    (h : l ++ [a] = before ++ b :: after) :
-    (after = [] ∧ a = b ∧ l = before) ∨
-      ∃ after', after = after' ++ [a] ∧ l = before ++ b :: after' := by
-  rcases List.eq_nil_or_concat after with rfl | ⟨after', z, rfl⟩
-  · obtain ⟨h1, h2⟩ := List.append_inj' h rfl
-    exact Or.inl ⟨rfl, by simpa using h2, h1⟩
-  · rw [List.concat_eq_append, ← List.cons_append, ← List.append_assoc] at h
-    obtain ⟨h1, h2⟩ := List.append_inj' h rfl
-    obtain rfl : a = z := by simpa using h2
-    exact Or.inr ⟨after', by simp, h1⟩
-
-/-- A query of `H` changes no pending leaf. -/
-theorem pending_append_hashed (e : List Bytes) (log : List LazyEvent) (d data : Bytes) :
-    Pending e (log ++ [LazyEvent.hashed d]) data ↔ Pending e log data := by
-  simp [Pending, Planted, LazyEvent.leaves]
-
+omit [ZkLayout] in
 /-- `OpenedOK` is kept when a query of `H` is logged. -/
 theorem opened_append_hashed {log : List LazyEvent} {d : Bytes} (h : OpenedOK log) :
     OpenedOK (log ++ [LazyEvent.hashed d]) := by
@@ -223,6 +94,7 @@ theorem opened_append_hashed {log : List LazyEvent} {d : Bytes} (h : OpenedOK lo
   · cases h2
   · exact h before after' data h1
 
+omit [ZkLayout] in
 /-- A query of `H` off the pending leaves that the caches answer keeps them related. -/
 theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel e c s) (input : Bytes) :
@@ -236,6 +108,7 @@ theorem CacheRel.hashed_hit {e : List Bytes} {c : RomCache} {s : RomCache × Lis
     · exact Or.inr (List.mem_append_left _ h)
   opened := opened_append_hashed hg.opened
 
+omit [ZkLayout] in
 /-- A fresh query of `H` off the pending leaves, answered alike, keeps the caches related. -/
 theorem CacheRel.hashed_miss {e : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel e c s) {input : Bytes} (hn : ∀ data, Pending e s.2 data → input ≠ hKey data)
@@ -297,41 +170,6 @@ theorem CacheRel.fresh_other {e : List Bytes} {c : RomCache} {s : RomCache × Li
 section Step
 
 variable {α β : Type}
-
-/-- A coupling with the right side mapped. -/
-theorem relTriple_map_right {oa : ProbComp α} {ob : ProbComp β} {γ : Type} {g : β → γ}
-    {R : RelPost α γ} (h : RelTriple oa ob fun a b ↦ R a (g b)) : RelTriple oa (g <$> ob) R := by
-  simpa using relTriple_map (f := id) (g := g) (R := R) h
-
-/-- Two steps of a lazy random oracle at a point where the caches agree, coupled on the answer. -/
-theorem relTriple_roStep {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-    [∀ t : hs.Domain, SampleableType (hs.Range t)] (t : ι) (c c' : hs.QueryCache)
-    (h : c t = c' t) :
-    RelTriple (Common.roStep t c) (Common.roStep t c') fun p q ↦ p.1 = q.1 ∧
-      ((c t = some p.1 ∧ p.2 = c ∧ q.2 = c') ∨
-        (c t = none ∧ p.2 = c.cacheQuery t p.1 ∧ q.2 = c'.cacheQuery t p.1)) := by
-  cases hc : c t with
-  | none =>
-    rw [Common.roStep_of_none hc, Common.roStep_of_none (h ▸ hc)]
-    refine relTriple_bind (relTriple_refl _) fun u u' huu ↦ ?_
-    cases huu
-    exact relTriple_pure_pure ⟨rfl, Or.inr ⟨rfl, rfl, rfl⟩⟩
-  | some v =>
-    rw [Common.roStep_of_some hc, Common.roStep_of_some (h ▸ hc)]
-    exact relTriple_pure_pure ⟨rfl, Or.inl ⟨rfl, rfl, rfl⟩⟩
-
-/-- A step of the logged oracles: a step of the oracles, then the log. -/
-theorem loggedBase_oracle_run (t : HFSpec.Domain) (s : RomCache × List LazyEvent) :
-    (loggedBase.oracle t).run s =
-      (fun r ↦ (r.1, (r.2, s.2 ++ hashedEvent t))) <$> (HFS.romImpl t).run s.1 :=
-  rfl
-
-/-- A coin of the two random oracles leaves the cache. -/
-theorem romImpl_coin_run (n : ℕ) (c : RomCache) :
-    (HFS.romImpl (.inl n)).run c = (fun a ↦ (a, c)) <$> ($[0..n] : ProbComp _) := by
-  show (unifFwdImpl HFS n).run c = _
-  rw [unifFwdImpl, QueryImpl.liftTarget_apply_run]
-  rfl
 
 /-- **A step of the two random oracles keeps the caches related**, with the same answer, or the
 log turns bad. -/

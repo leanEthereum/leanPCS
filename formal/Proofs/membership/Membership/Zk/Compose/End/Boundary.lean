@@ -23,6 +23,7 @@ namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanVM LeanVM.Parameters LeanVM.Semantics
 open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (History LSpec LazyCommitted RomCache RomSim lazyImpl plainBase runRom runS runS_bind runS_pure)
 open LeanVM.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
@@ -40,7 +41,7 @@ noncomputable def gameWith : OracleComp LSpec Bool := do
   let (index, cols) ← embedE (prefixE witness)
   let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
   let made ← wCommit wMasks
-  let wCommitted := made.getD (LazyCommitted.none wDataVars)
+  let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let data := tDataAt statement cols alpha
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))

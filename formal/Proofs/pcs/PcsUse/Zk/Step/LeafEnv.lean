@@ -77,57 +77,9 @@ of the choice read through `hidePoint`. Reducible, so that its layout is the cho
 
 /-! ## What a computation of the game returns -/
 
-/-- **A computation of the game returns values with `P`**, from every state of its run over
-`quietBase`. -/
-def Keeps {α : Type} (x : OracleComp LSpec α) (P : α → Prop) : Prop := Logs x fun a _ ↦ P a
-
 variable {α β : Type}
 
-/-- A returned value with `P`. -/
-theorem keeps_pure {P : α → Prop} {a : α} (h : P a) : Keeps (pure a : OracleComp LSpec α) P :=
-  (logs_pure a).mono fun _ _ hb ↦ hb.1 ▸ h
-
-/-- A sequence returns values with `P` if its second computation does, after any value of the
-first. -/
-theorem Keeps.bind {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
-    {R : α → List LazyEvent → Prop} {P : β → Prop} (hx : Logs x R)
-    (hf : ∀ a, Keeps (f a) P) : Keeps (x >>= f) P :=
-  Logs.bind hx hf fun _ _ _ _ _ h ↦ h
-
-/-- The value of a computation that returns it without a call has `P`. -/
-theorem Keeps.of_pure {P : α → Prop} {a : α} (h : Keeps (pure a : OracleComp LSpec α) P) :
-    P a := by
-  obtain ⟨w, -, hP⟩ := h quietStart (a, quietStart) (by
-    rw [inRom_pure, StateT.run_pure, support_pure]
-    exact Set.mem_singleton _)
-  exact hP
-
 /-! ## The planted tree stays first -/
-
-/-- **The trees of a run that has not stopped start with a tree of a given height.** -/
-def TreeInv {A : Type} (height : Nat) (d : LazyDriver A) : Prop :=
-  d.stopped = false → ∃ tree row, d.trees[0]? = some (tree, row) ∧ tree.height = height
-
-/-- A run that has stopped keeps `TreeInv`. -/
-theorem TreeInv.of_stopped {A : Type} {height : Nat} {d : LazyDriver A} (h : d.stopped = true) :
-    TreeInv height d := fun h' ↦ absurd (h.symm.trans h') (by decide)
-
-/-- A state with the trees and the flag of a state with `TreeInv` has it. -/
-theorem TreeInv.congr {A : Type} {height : Nat} {d d' : LazyDriver A} (h : TreeInv height d)
-    (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees) : TreeInv height d' := by
-  intro h'
-  rw [ht]
-  exact h (hs ▸ h')
-
-/-- A state with one more tree after those of a state with `TreeInv`, and its flag, has it. -/
-theorem TreeInv.append {A : Type} {height : Nat} {d d' : LazyDriver A} {x : Tree × Nat}
-    (h : TreeInv height d) (hs : d'.stopped = d.stopped) (ht : d'.trees = d.trees ++ [x]) :
-    TreeInv height d' := by
-  intro h'
-  obtain ⟨tree, row, htree, hh⟩ := h (hs ▸ h')
-  refine ⟨tree, row, ?_, hh⟩
-  rw [ht, List.getElem?_append_left (List.getElem?_eq_some_iff.mp htree).1]
-  exact htree
 
 /-- Steps of a proof that a move of the script keeps `TreeInv`: the returned states, the
 sequences and the cases. -/
@@ -143,6 +95,7 @@ local macro "tree_steps" hd:term : tactic => `(tactic| repeat' first
   | with_reducible refine Keeps.bind (hashOnly_buildTreeH _ _) fun _ ↦ ?_
   | split)
 
+omit [ZkLayoutRare] in
 /-- **A move of the script keeps the planted tree first.** -/
 theorem keeps_driveLazy (fuel : Nat) {A : Type} (height : Nat) (q : Move Word)
     (d : LazyDriver A) (hd : TreeInv height d) :
@@ -180,14 +133,6 @@ theorem treeInv_openDriver {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate
   fun _ ↦ ⟨_, _, rfl, zkHeight_eq h⟩
 
 /-! ## The answers of the environment -/
-
-/-- **What an answer of the environment of a hiding choice satisfies**: an `announce` is answered
-by a point, and a `query` answered by the matrix `0` opens leaves of a tree of a height. -/
-def AnswerOk {n : Nat} (height : Nat) : (q : GMove n) → q.Answer → Prop
-  | .announce _, r => r ≠ none
-  | .iop .query, r => ∀ ps : List Nat,
-      r = ((0, ps) : Move.Answer (Move.query : Move Word)) → ∀ x ∈ ps, x < 2 ^ height
-  | _, _ => True
 
 /-- **An `announce` of a hiding choice is answered by a point**, and starts a run with the
 planted tree first. -/

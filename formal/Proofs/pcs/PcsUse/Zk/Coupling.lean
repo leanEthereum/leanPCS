@@ -3,6 +3,7 @@ module
 public import PcsUse.Zk.AlgInterface
 import LeanVM.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
+public import LeanVM.Pcs.Zk.Coupling
 
 /-!
 # The coupling of the honest prover's masks and the simulator's
@@ -36,55 +37,6 @@ variable [ZkLayout] [ZkLayoutFacts]
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-! ## Sums of words -/
-
-omit [ZkLayout] [ZkLayoutFacts] in
-theorem addWords_getElem {m : Nat} (a b : Vector K m) (i : Nat) (hi : i < m) :
-    (addWords a b)[i] = a[i] + b[i] := by
-  simp only [addWords, Vector.getElem_zipWith]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-theorem addWords_comm {m : Nat} (a b : Vector K m) : addWords a b = addWords b a :=
-  Vector.ext fun i hi ↦ by rw [addWords_getElem, addWords_getElem, add_comm]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-theorem addWords_assoc {m : Nat} (a b c : Vector K m) :
-    addWords (addWords a b) c = addWords a (addWords b c) :=
-  Vector.ext fun i hi ↦ by simp only [addWords_getElem, add_assoc]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- Adding the zero vector on the right changes nothing. -/
-theorem addWords_zero {m : Nat} (a : Vector K m) : addWords a (Vector.replicate m 0) = a :=
-  Vector.ext fun i hi ↦ by rw [addWords_getElem, Vector.getElem_replicate, add_zero]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- Adding the zero vector on the left changes nothing. -/
-theorem zero_addWords {m : Nat} (a : Vector K m) : addWords (Vector.replicate m 0) a = a := by
-  rw [addWords_comm, addWords_zero]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- In characteristic two a table is its own opposite. -/
-theorem addWords_self {m : Nat} (a : Vector K m) : addWords a a = Vector.replicate m 0 :=
-  Vector.ext fun i hi ↦ by
-    rw [addWords_getElem, Vector.getElem_replicate, CharTwo.add_self_eq_zero]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- A table added twice is gone. -/
-theorem addWords_cancel_right {m : Nat} (a b : Vector K m) : addWords (addWords a b) b = a := by
-  rw [addWords_assoc, addWords_self, addWords_zero]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- **The multilinear extension of a sum of tables** is the sum of theirs. -/
-theorem evalWords_add {m : Nat} (a b : Vector K (2 ^ m)) (point : List E) :
-    evalWords (addWords a b) point = evalWords a point + evalWords b point := by
-  have h : (addWords a b).toList.map ofK =
-      Whir.Complete.axpy 1 (a.toList.map ofK) (b.toList.map ofK) := by
-    refine List.ext_getElem (by simp [Whir.Complete.axpy]) fun i h1 h2 ↦ ?_
-    have hi : i < 2 ^ m := by simpa using h1
-    simp only [Whir.Complete.axpy, List.getElem_map, List.getElem_zipWith, Vector.getElem_toList,
-      addWords_getElem a b i hi, one_mul]
-    exact map_add ofKHom _ _
-  rw [evalWords, h, Whir.Complete.multilinearEval_axpy 1 point _ _ (by simp), one_mul]
-  rfl
 
 /-! ## Sums of tables in the layout -/
 

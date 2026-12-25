@@ -2,7 +2,8 @@ module
 
 public import PcsUse.Zk.Step.M2Defs
 public import PcsUse.Zk.Step.MerkleDefs
-public import PcsUse.Zk.Shapes
+public import PcsUse.Zk.Hybrids
+public import LeanVM.Pcs.Zk.Shapes
 
 /-!
 # The planted leaves of the logged world are those of the masks

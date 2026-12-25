@@ -1,10 +1,11 @@
 module
 
 public import PcsUse.Zk.WithHash
-public import PcsUse.Zk.Stop.Defs
+public import LeanVM.Pcs.Zk.Stop.Defs
 public import LeanVM.Pcs.Zk.Lanes320
 public import Common.Probability
 public import Common.QueryCost
+public import LeanVM.Pcs.Zk.Transfer
 
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
@@ -63,21 +64,6 @@ open LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
-/-- **`Prover.proveH` with the opening stopped**: the prover's program and the verifier's program
-end at the first fold challenge of level `0` in `K`. -/
-def proveStopH {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (fuel : Nat) : M (Option Proof) := do
-  let some levels := ladder shape.n shape.logInvRate | pure none
-  let claim := committed.claimAt point
-  let oodPoint ← oodPointWith π shape committed.commitment.root
-  let seed ← claimSeedWith π shape committed.commitment claim
-  let verifier :=
-    verifyWhir levels shape.n point.toList claim.value oodPoint committed.commitment.oodValue
-  let prover := proveWhir levels shape.n committed.words.toArray point.toList oodPoint
-  runFromH H π fuel (stopInK 1 Whir.initialFold verifier)
-    (some (stopScript 1 Whir.initialFold prover)) ⟨seed, [], none⟩
-    [(committed.tree, shape.lanes)]
-
 /-- **`maskedProveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
 def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
@@ -102,18 +88,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-/-- A monad morphism commutes with the stopped opening. -/
-theorem proveStopH_natural {shape : Shape} (committed : Committed shape) (point : Vector E shape.n)
-    (fuel : Nat) :
-    φ (proveStopH H π committed point fuel) =
-      proveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed point fuel := by
-  unfold proveStopH
-  split
-  · simp only [hbind, LeanPcs.Natural.oodPointWith_natural φ hpure hbind,
-      LeanPcs.Natural.claimSeedWith_natural φ hpure hbind,
-      LeanPcs.Prover.runFromH_natural φ hpure hbind]
-  · exact hpure _
-
 /-- A monad morphism commutes with the stopped opening in the layout. -/
 theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
     (p : Vector E n') (fuel : Nat) :
@@ -132,261 +106,13 @@ theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' 
 
 end NaturalStop
 
-/-- **The game's oracles on lanes**: coins, SHAKE256-320 on bytes, `π` and `π⁻¹`. -/
-abbrev ZSpec := unifSpec + ((Bytes →ₒ Digest320) + Common.permutationOracleSpec KeccakState)
-
-/-- A call of SHAKE256-320. -/
-def callH (data : Bytes) : OracleComp ZSpec Digest320 := liftM (ZSpec.query (.inr (.inl data)))
-
-/-- A call `π x`. -/
-def callPi (x : KeccakState) : OracleComp ZSpec KeccakState :=
-  liftM (ZSpec.query (.inr (.inr (.forward x))))
-
-/-- A query of the statement's model as one of `ZSpec`. -/
-def askZ : (q : Rpm.Query) → OracleComp ZSpec q.Answer
-  | .coin n => liftM (ZSpec.query (.inl n))
-  | .permutation (.forward x) => liftM (ZSpec.query (.inr (.inr (.forward x))))
-  | .permutation (.inverse y) => liftM (ZSpec.query (.inr (.inr (.inverse y))))
-
-/-- A computation of the statement's model as one of `ZSpec`. -/
-def liftZ {α : Type} (c : Rpm.Comp α) : OracleComp ZSpec α := c.interp askZ
-
 /-! ## On bytes: the transfer's adversary -/
-
-/-- **The input of the transfer's hash for a call of SHAKE256-320 on `data`**: the data, then
-SHAKE's suffix byte. -/
-def hKey (data : Bytes) : Bytes := data ++ [shakeTag]
-
-/-- The message of an input of the transfer's hash: the input without its suffix byte. -/
-def hMsg (key : Bytes) : Bytes := key.dropLast
-
-/-- `hMsg` recovers the data from `hKey data`. -/
-@[simp] theorem hMsg_hKey (data : Bytes) : hMsg (hKey data) = data := List.dropLast_concat
-
-/-- Two calls of SHAKE256-320 have the same input of the hash only on the same data. -/
-theorem hKey_injective : Function.Injective hKey := fun _ _ h ↦ List.append_cancel_right h
-
-/-- `hKey` is injective. -/
-@[simp] theorem hKey_inj {a b : Bytes} : hKey a = hKey b ↔ a = b := hKey_injective.eq_iff
-
-/-- The adversary's oracles in `common` (coins, the hash, `π` and `π⁻¹`), on bytes. -/
-abbrev RSpec := Common.dSpec Bytes Common.DigestBytes320 Common.KState320
-
-/-- The two random oracles of `common`, on bytes, with coins. -/
-abbrev HFSpec := unifSpec + Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
-
-/-- The two random oracles of `common`, on bytes: the hash and the permutation calls. -/
-abbrev HFS := Common.hfSpec Bytes Common.DigestBytes320 Common.KState320
-
-/-- `ZSpec`'s queries on `common`'s byte oracles: a call of SHAKE256-320 is the hash on the data
-with SHAKE's suffix byte (`hKey`), and a digest and a state are read on lanes. -/
-def toRSpec : QueryImpl ZSpec (OracleComp RSpec)
-  | .inl n => liftM (RSpec.query (.inl n))
-  | .inr (.inl data) => digest320Equiv.symm <$>
-      (liftM (RSpec.query (.inr (.inl (hKey data)))) : OracleComp RSpec Common.DigestBytes320)
-  | .inr (.inr q) => state320Equiv.symm <$>
-      (liftM (RSpec.query (.inr (.inr (RpmVcv.mapQ state320Equiv q)))) :
-        OracleComp RSpec Common.KState320)
-
-/-- The game's oracles in `common`'s two-oracle model, on bytes. -/
-abbrev D2Spec := Common.dSpec2 Bytes Common.DigestBytes320 Common.KState320
 
 /-! ## The calls -/
 
-/-- **The cost of a call of `ZSpec`** in permutation calls: a coin nothing, a call of
-SHAKE256-320 the blocks of its padded message, a call of `π` or `π⁻¹` one. -/
-def zCost : ZSpec.Domain → Nat
-  | .inl _ => 0
-  | .inr (.inl data) => (Common.padding320.pad (hKey data)).length
-  | .inr (.inr _) => 1
-
 /-! ## Costs through the pieces -/
 
-/-- A bind's cost, the continuation's from the first's possible outputs. -/
-theorem cost_bind_of_support {ι : Type} {spec : OracleSpec ι} {w : spec.Domain → Nat}
-    {α β : Type} {oa : OracleComp spec α} {ob : α → OracleComp spec β} {a b : Nat}
-    (ha : Common.QueryCostAtMost oa w a)
-    (hb : ∀ x ∈ support oa, Common.QueryCostAtMost (ob x) w b) :
-    Common.QueryCostAtMost (oa >>= ob) w (a + b) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at ha
-    rw [bind_assoc, Common.isWeightBound_query_bind_iff]
-    refine ⟨ha.1.trans (Nat.le_add_right a b), fun u ↦ ?_⟩
-    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
-    simp only [mem_support_bind_iff]
-    exact ⟨u, by simp, hx⟩
-
-/-- **A phase of the distinguisher, then a continuation**: the phase's budget `B` and what it
-leaves for the continuation, with `E` more. -/
-theorem liftZ_bind_cost {α β : Type} (c : Rpm.Comp α) (B E : Nat) (next : α → Nat → Prop)
-    (hc : c.QueryCostWithin Rpm.permutationCallCost B next) (f : α → OracleComp ZSpec β)
-    (hf : ∀ a r, next a r → Common.QueryCostAtMost (f a) zCost (r + E)) :
-    Common.QueryCostAtMost (liftZ c >>= f) zCost (B + E) := by
-  induction c generalizing B with
-  | pure a => simpa [liftZ] using hf a B hc
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : liftZ (Rpm.Free.query q k) >>= f = askZ q >>= fun r ↦ liftZ (k r) >>= f := by
-      simp only [liftZ, Rpm.Free.interp_query, bind_assoc]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askZ]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [zCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- The last phase of the distinguisher. -/
-theorem liftZ_cost {α : Type} (c : Rpm.Comp α) (B : Nat)
-    (hc : c.QueryCostAtMost Rpm.permutationCallCost B) :
-    Common.QueryCostAtMost (liftZ c) zCost B := by
-  induction c generalizing B with
-  | pure a => trivial
-  | query q k ih =>
-    obtain ⟨hq, hk⟩ := hc
-    have e : liftZ (Rpm.Free.query q k) = askZ q >>= fun r ↦ liftZ (k r) := by
-      simp only [liftZ, Rpm.Free.interp_query]
-    rw [e]
-    rcases q with n | x | y <;>
-    · simp only [askZ]
-      rw [Common.isWeightBound_query_bind_iff]
-      refine ⟨?_, fun u ↦ (ih u _ (hk u)).mono ?_⟩ <;>
-        simp only [zCost, Rpm.permutationCallCost] at hq ⊢ <;> omega
-
-/-- **Coins, then a continuation**: the coins cost nothing, and the continuation runs on a
-possible draw. -/
-theorem liftZ_liftCoins_bind_cost {α β : Type} (c : Rpm.Coins α) (f : α → OracleComp ZSpec β)
-    (E : Nat) (hf : ∀ a ∈ support c.toProbComp, Common.QueryCostAtMost (f a) zCost E) :
-    Common.QueryCostAtMost (liftZ (Rpm.liftCoins c) >>= f) zCost E := by
-  induction c with
-  | pure a => simpa [liftZ, Rpm.liftCoins] using hf a (by simp)
-  | query n k ih =>
-    have e : liftZ (Rpm.liftCoins (Rpm.Free.query n k)) >>= f =
-        liftM (ZSpec.query (.inl n)) >>= fun i ↦ liftZ (Rpm.liftCoins (k i)) >>= f := by
-      simp only [liftZ, Rpm.liftCoins, Rpm.Free.interp_query, Rpm.Free.bind_def,
-        Rpm.Free.interp_bind, Rpm.Free.interp_ask, askZ, bind_assoc]
-      rfl
-    rw [e, Common.isWeightBound_query_bind_iff]
-    refine ⟨Nat.zero_le _, fun i ↦ ?_⟩
-    refine ih i fun a ha ↦ hf a ?_
-    simp only [Rpm.Coins.toProbComp_query, mem_support_bind_iff]
-    exact ⟨i, by simp, ha⟩
-
-/-- `count` draws give `count` values. -/
-theorem length_of_mem_support_draws {A : Type} (draw : Rpm.Coins A) (count : Nat) :
-    ∀ l ∈ support (draws count draw).toProbComp, l.length = count := by
-  induction count with
-  | zero =>
-    intro l hl
-    simp [draws] at hl
-    simp [hl]
-  | succ c ih =>
-    intro l hl
-    have hb : ∀ {α β : Type} (c : Rpm.Coins α) (f : α → Rpm.Coins β),
-        (c >>= f).toProbComp = c.toProbComp >>= fun a ↦ (f a).toProbComp :=
-      fun c f ↦ Rpm.Free.interp_bind _ c f
-    simp only [draws, List.replicate_succ, List.mapM_cons, id_eq, hb,
-      mem_support_bind_iff] at hl
-    obtain ⟨a, -, l', hl', hl2⟩ := hl
-    have e : (pure (a :: l') : Rpm.Coins (List A)).toProbComp = pure (a :: l') := rfl
-    rw [e, support_pure, Set.mem_singleton_iff] at hl2
-    subst hl2
-    simpa using ih l' hl'
-
-/-- Costs through a simulation that answers each query within its cost. -/
-theorem cost_simulateQ {ι ι' : Type} {spec : OracleSpec ι} {spec' : OracleSpec ι'} {α : Type}
-    (impl : QueryImpl spec (OracleComp spec')) (w : ι → Nat) (w' : ι' → Nat)
-    (h : ∀ t, Common.QueryCostAtMost (impl t) w' (w t)) {X : OracleComp spec α} {n : Nat}
-    (hX : Common.QueryCostAtMost X w n) : Common.QueryCostAtMost (simulateQ impl X) w' n := by
-  induction X using OracleComp.inductionOn generalizing n with
-  | pure a => trivial
-  | query_bind t k ih =>
-    rw [Common.isWeightBound_query_bind_iff] at hX
-    simp only [simulateQ_query_bind, OracleQuery.input_query, monadLift_self]
-    exact ((h t).bind fun u ↦ ih u (hX.2 u)).mono (by omega)
-
-/-- A query of `ZSpec` read on bytes costs as much. -/
-theorem cost_toRSpec (t : ZSpec.Domain) :
-    Common.QueryCostAtMost (toRSpec t)
-      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320) Common.padding320)
-      (zCost t) := by
-  rcases t with n | data | q
-  · exact Common.isWeightBound_query (spec := RSpec) _ (.inl n)
-  · exact Common.isWeightBound_map _
-      (Common.isWeightBound_query (spec := RSpec) _ (.inr (.inl (hKey data))))
-  · exact Common.isWeightBound_map _ (Common.isWeightBound_query
-      (spec := RSpec) _ (.inr (.inr (RpmVcv.mapQ state320Equiv q))))
-
-/-- A query of the adversary costs as much in the transfer game. -/
-theorem cost_advEmbed (t : RSpec.Domain) :
-    Common.QueryCostAtMost (Common.advEmbed (E := Common.KRest320) (C := Common.KCap) t)
-      (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320)
-      (Common.queryCost (Dg := Common.DigestBytes320) (St := Common.KState320)
-        Common.padding320 t) := by
-  rcases t with k | m | q
-  · exact Common.isWeightBound_query (spec := D2Spec) _ (.inl k)
-  · exact Common.isWeightBound_query (spec := D2Spec) _ (.inr (.inl m))
-  · exact Common.isWeightBound_query (spec := D2Spec) _ (.inr (.inr (.inl q)))
-
 /-! ## The transfer -/
-
-/-- `ZSpec`'s queries in the model: SHAKE256-320 the sponge over `π`. -/
-def toModel : QueryImpl ZSpec (OracleComp Common.RandomPermutationOracles)
-  | .inl n => liftM (Common.RandomPermutationOracles.query (.inl n))
-  | .inr (.inl data) => shake256_320With Common.queryPermutation data
-  | .inr (.inr q) => liftM (Common.RandomPermutationOracles.query (.inr q))
-
-/-- The real world of `common`'s two-oracle model: `H` the sponge over the lazily sampled
-permutation, `π`, `π⁻¹` and `F = π` the permutation. -/
-noncomputable abbrev RR :
-    QueryImpl D2Spec (StateT (Common.PermutationEdges Common.KState320) ProbComp) :=
-  Common.realImpl Common.padding320 Common.KState320.zero ∘ₛ Common.toOne
-
-/-- `common`'s real game is the run of `D` with `RR` from the empty state. -/
-theorem realGame2_eq {δ : Type} (D : OracleComp D2Spec δ) :
-    Common.realGame2 Common.padding320 Common.KState320.zero D = (simulateQ RR D).run' [] :=
-  pcsKit.realGame2_eq D
-
-open LeanVM.RpmVcv in
-/-- **The game on bytes is the game on lanes**, in distribution, the permutation's edges read on
-lanes. -/
-theorem relabel {α : Type} (X : OracleComp ZSpec α)
-    (s : Common.PermutationEdges Common.KState320) :
-    Prod.map id (logMap state320Equiv.symm) <$>
-        (simulateQ (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) X).run s =ᵈ
-      (simulateQ (Common.lazyRandomPermutationOracles ∘ₛ toModel) X).run
-        (logMap state320Equiv.symm s) := by
-  refine Common.map_run_simulateQ_evalDistEq_of_inv _ _ (fun _ ↦ True)
-    (logMap state320Equiv.symm) (fun _ _ _ _ _ ↦ trivial) (fun t s' _ ↦ ?_) X s trivial
-  rcases t with n | data | q
-  · simp [toRSpec, toModel, Common.advEmbed, Common.toOne, Common.realImpl,
-      Common.lazyRandomPermutationOracles]
-  · have hl : (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) (.inr (.inl data)) =
-        digest320Equiv.symm <$> Common.spongeWith Common.padding320 Common.KState320.zero
-          (fun x ↦ Common.lazyRandomPermutation (.forward x)) (hKey data) := by
-      simp [toRSpec, Common.advEmbed, Common.toOne, Common.realImpl]
-    have hP : (fun x ↦ simulateQ Common.lazyRandomPermutationOracles (Common.queryPermutation x)) =
-        fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x) := by
-      funext x
-      simp [Common.queryPermutation, Common.lazyRandomPermutationOracles]
-    have hr : (Common.lazyRandomPermutationOracles ∘ₛ toModel) (.inr (.inl data)) =
-        shake256_320With (fun x ↦ Common.lazyRandomPermutation (S := KeccakState) (.forward x))
-          data := by
-      rw [QueryImpl.apply_compose, toModel, ← hP]
-      exact shake256_320With_natural (fun x ↦ simulateQ Common.lazyRandomPermutationOracles x)
-        (fun _ ↦ simulateQ_pure _ _) (fun _ _ ↦ simulateQ_bind _ _ _) _ data
-    rw [hl, hr, ← pcsHashWith_shake, pcsHashWith_eq_kit]
-    exact (StRel.map (StRel.map (absorbAll_rel _ _ (fun y ↦ fwd_rel_equiv state320Equiv y) _ _)
-      _) _) s'
-  · have hl : (RR ∘ₛ Common.advEmbed ∘ₛ toRSpec) (.inr (.inr q)) =
-        state320Equiv.symm <$> Common.lazyRandomPermutation (mapQ state320Equiv q) := by
-      simp [toRSpec, Common.advEmbed, Common.toOne, Common.realImpl]
-    have hr : (Common.lazyRandomPermutationOracles ∘ₛ toModel) (.inr (.inr q)) =
-        Common.lazyRandomPermutation q := by
-      simp [toModel, Common.lazyRandomPermutationOracles]
-    rw [hl, hr, StateT.run_map, Functor.map_map]
-    exact lazyPerm_relabel state320Equiv q s'
 
 end LeanPcs.Zk.Masked
 

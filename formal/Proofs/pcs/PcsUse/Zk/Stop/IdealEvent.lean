@@ -1,6 +1,12 @@
 module
 
-public import PcsUse.Zk.Step.IdealOpening
+public import PcsUse.Zk.Step.BadSplit
+public import LeanVM.Pcs.Zk.Alg.BadCount
+public import LeanVM.Protocol.FieldOracle
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import Common.FieldLaws
+public import LeanVM.Pcs.Zk.Step.IdealOpening
+public import LeanVM.Pcs.Zk.Stop.IdealEvent
 
 /-!
 # The events of the ideal opening
@@ -40,25 +46,12 @@ open scoped ENNReal
 
 /-! ## The set -/
 
-/-- **The challenges `c` of a history that stops, whose fresh challenges are `coins`**: `coins`
-itself if none of its fold challenges is in `K`; otherwise the batching challenge and the fold
-challenges of `coins` up to the first in `K`, any after it, and no position. -/
-def StopView (coins c : Level0Coins) : Prop :=
-  match coins.alphas.findIdx? (fun x ↦ inK x) with
-  | none => c = coins
-  | some j => c.epsilon = coins.epsilon ∧ c.alphas.take (j + 1) = coins.alphas.take (j + 1) ∧
-      c.queries = []
-
 /-- Every challenges have a view. -/
 theorem StopView.exists (coins : Level0Coins) : ∃ c, StopView coins c := by
   unfold StopView
   split
   · exact ⟨coins, rfl⟩
   · exact ⟨{ coins with queries := [] }, rfl, rfl, rfl⟩
-
-/-- The positions of `Q` that are leaves of a tree of a height, other than `leaf`. -/
-def otherRows (height leaf : Nat) (Q : List Nat) : List Nat :=
-  Q.filter fun q ↦ decide (q < 2 ^ height ∧ q ≠ leaf)
 
 /-! ## The bounds of the layout -/
 

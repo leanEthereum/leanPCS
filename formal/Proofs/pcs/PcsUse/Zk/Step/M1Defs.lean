@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Step.M1World
 public import PcsUse.Zk.Step.FixedAnswer
+public import LeanVM.Pcs.Zk.Step.M1Defs
 
 /-!
 # The bad event `M1`: its guesses, its bad histories and its error terms
@@ -37,58 +38,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The rows a history sends -/
-
-/-- The bytes of a row, as a leaf is hashed. -/
-def rowBytes (row : List K) : Bytes := row.flatMap K.toBytes
-
-/-- **The bytes of a row that a history sends for the tree of level `0`**: a row of a `rows` move
-that directly follows a `query` answered by the matrix `0`, among those paired with the positions
-of the answer. -/
-def SentRow {n : Nat} (τ : GHistory n) (g : Bytes) : Prop :=
-  ∃ (before after : GHistory n) (ps : List Nat) (opened : List (List K)) (row : List K),
-    τ = before ++ (⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer) ::
-      (⟨.iop (.rows opened), ()⟩ : (q : GMove n) × q.Answer) :: after ∧
-    row ∈ (ps.zip opened).map Prod.snd ∧ g = rowBytes row
-
-/-- **The bytes of a row that a history and the move after it send for the tree of level `0`**:
-a row the history sends, or a row of the move, if the move is a `rows` move and the history ends
-with a `query` answered by the matrix `0`. -/
-def SentRowAt {n : Nat} (τ : GHistory n) (q : GMove n) (g : Bytes) : Prop :=
-  SentRow τ g ∨
-    ∃ (τ₀ : GHistory n) (ps : List Nat) (opened : List (List K)) (row : List K),
-      τ = τ₀ ++ [(⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer)] ∧
-        q = .iop (.rows opened) ∧ row ∈ (ps.zip opened).map Prod.snd ∧ g = rowBytes row
-
-omit [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] in
-/-- The rows a history with one more move sends are those the history and the move send. -/
-theorem sentRow_concat_iff {n : Nat} (τ : GHistory n) (q : GMove n) (r : q.Answer) (g : Bytes) :
-    SentRow (τ ++ [⟨q, r⟩]) g ↔ SentRowAt τ q g := by
-  constructor
-  · rintro ⟨before, after, ps, opened, row, hτ, hrow, rfl⟩
-    rcases List.eq_nil_or_concat' after with rfl | ⟨after', y, rfl⟩
-    · have h : τ ++ [⟨q, r⟩] =
-          (before ++ [(⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer)]) ++
-            [(⟨.iop (.rows opened), ()⟩ : (q : GMove n) × q.Answer)] := by
-        rw [hτ, List.append_assoc]
-        rfl
-      obtain ⟨h₁, h₂⟩ := List.append_inj' h rfl
-      obtain ⟨rfl, -⟩ := Sigma.mk.inj (List.singleton_inj.mp h₂)
-      exact .inr ⟨before, ps, opened, row, h₁, rfl, hrow, rfl⟩
-    · have h : τ ++ [⟨q, r⟩] =
-          (before ++ (⟨.iop .query, (0, ps)⟩ : (q : GMove n) × q.Answer) ::
-            (⟨.iop (.rows opened), ()⟩ : (q : GMove n) × q.Answer) :: after') ++ [y] := by
-        rw [hτ]
-        simp
-      obtain ⟨h₁, -⟩ := List.append_inj' h rfl
-      exact .inl ⟨before, after', ps, opened, row, h₁, hrow, rfl⟩
-  · rintro (⟨before, after, ps, opened, row, rfl, hrow, rfl⟩ |
-      ⟨τ₀, ps, opened, row, rfl, rfl, hrow, rfl⟩)
-    · exact ⟨before, after ++ [⟨q, r⟩], ps, opened, row, by simp, hrow, rfl⟩
-    · exact ⟨τ₀, [], ps, opened, row, by rw [List.append_assoc]; rfl, hrow, rfl⟩
-
-/-- **A position that a history of the script's moves opens in the matrix `0`.** -/
-def OpenedAt (history : History) (x : Nat) : Prop :=
-  ∃ ps : List Nat, (⟨.query, (0, ps)⟩ : (q : Move Word) × q.Answer) ∈ history ∧ x ∈ ps
 
 /-! ## The bad histories -/
 
@@ -135,18 +84,6 @@ def HashedLe (N : Nat → Nat) : Prop :=
     ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N Q
 
 /-! ## The terms of the bound -/
-
-/-- **The probability that a guess is the bytes of a hidden leaf**: at most `zkAttempts` tables
-of at most `2^30` leaves, each hit with probability at most `2^-1088`, the words
-`ZkLayout.rowBlock` of a hidden leaf being uniform. -/
-noncomputable def leafProb : ℝ≥0∞ := 2 ^ 31 / 2 ^ 1088
-
-/-- **The bound on `M1`** for a run of at most `N` queries of `H` whose history turns bad with
-probability at most `ε`. The first term pays for the histories along which a leaf is not hidden.
-The second pays for the guesses: each query of `H` is counted once among those of the
-environment's choice, once among those of the strategy's run and once among those of the end,
-and hits a hidden leaf with probability at most `leafProb`. -/
-noncomputable def m1Bound (ε : ℝ≥0∞) (N : Nat) : ℝ≥0∞ := ε + 3 * N * leafProb
 
 end LeanPcs.Zk.Masked
 

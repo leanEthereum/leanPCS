@@ -1,6 +1,7 @@
 module
 
-public import PcsUse.Zk.Masks
+public import LeanVM.Pcs.Zk.Masks
+public import PcsUse.Zk.Hybrids
 
 /-!
 # The leaves the commitments plant

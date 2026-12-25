@@ -2,6 +2,7 @@ module
 
 public import PcsUse.Zk.Step.RunIdealSteps
 public import PcsUse.Zk.Step.RefuseBound
+public import LeanVM.Pcs.Zk.Step.RunIdealHit
 
 /-!
 # No edge holds the first round message
@@ -38,12 +39,13 @@ open LeanVM.Prover (grindTries)
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.RpmVcv
-open LeanPcs.Zk.Masked.Calls (HashCost blocks cost_bind cost_pure)
+open LeanPcs.Zk.Calls (HashCost blocks cost_bind cost_pure)
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The moves of the environment -/
 
+omit [ZkLayoutFacts] in
 /-- **A move of the environment is the run of the game's move in the two random oracles.** -/
 theorem gameEnv_run (choice : EnvChoice) (q : GMove choice.n) (st : GState choice.n) :
     (gameEnv plainBase choice q).run st =
@@ -51,6 +53,7 @@ theorem gameEnv_run (choice : EnvChoice) (q : GMove choice.n) (st : GState choic
         runS ((gameMove choice q).run st.1) st.2.1 st.2.2 := by
   rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
 
+omit [ZkLayoutFacts] in
 /-- **A move of cost at most `M` takes states of size `N` to states of size `N + M`.** -/
 theorem sized_gameEnv {choice : EnvChoice} (q : GMove choice.n) (st : GState choice.n)
     {N M : Nat} (hc : Common.QueryCostAtMost ((gameMove choice q).run st.1) callCost M)
@@ -131,43 +134,6 @@ theorem sampleMove_cost (choice : EnvChoice) (g : GameState choice.n) :
 
 /-! ## The histories before the opening -/
 
-/-- Whether an entry of a history is an answer to `plant`. -/
-def isPlant {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
-  match x.1 with
-  | .plant => true
-  | _ => false
-
-/-- Whether an entry of a history is an answer to `announce`. -/
-def isAnnounce {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
-  match x.1 with
-  | .announce _ => true
-  | _ => false
-
-/-- Whether an entry of a history is a move of the script. -/
-def isIop {n : Nat} (x : (q : GMove n) × q.Answer) : Bool :=
-  match x.1 with
-  | .iop _ => true
-  | _ => false
-
-/-- **A history before the opening**: no move of the script, at most `zkAttempts` answers to
-`plant`, at most one to `announce`. -/
-def PreOpen {n : Nat} (τ : GHistory n) : Prop :=
-  τ.countP isIop = 0 ∧ τ.countP isPlant ≤ zkAttempts ∧ τ.countP isAnnounce ≤ 1
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- The entries of a kind in a history with one more. -/
-theorem countP_snoc {α : Type} (p : α → Bool) (l : List α) (x : α) :
-    (l ++ [x]).countP p = l.countP p + if p x then 1 else 0 := by
-  rw [List.countP_append, List.countP_cons, List.countP_nil, Nat.zero_add]
-
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- A history is before the opening if one that extends it is. -/
-theorem PreOpen.of_snoc {n : Nat} {τ : GHistory n} {x : (q : GMove n) × q.Answer}
-    (h : PreOpen (τ ++ [x])) : PreOpen τ := by
-  obtain ⟨h1, h2, h3⟩ := h
-  rw [countP_snoc] at h1 h2 h3
-  exact ⟨by omega, by omega, by omega⟩
-
 /-- **The masks give a first coefficient only on a history of answers to `plant`, as many as
 the masks at most, and one to `announce`.** -/
 theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (ε g : E) :
@@ -208,10 +174,6 @@ theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (�
         exact h3
 
 /-! ## The bound -/
-
-/-- The size of the states after a history before the opening, from states of size `N`. -/
-def sizeAfter {n : Nat} (N Q₂ : Nat) (τ : GHistory n) : Nat :=
-  N + τ.countP isPlant * plantCost + τ.countP isAnnounce * (Q₂ + openCost)
 
 omit [ZkLayout] [ZkLayoutFacts] in
 /-- An answer to `plant` adds `plantCost` to the size after a history. -/

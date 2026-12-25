@@ -17,6 +17,7 @@ front of the simulator's lists, and queries `F` at inputs with an edge only (`Ex
 namespace Membership.Se
 
 open OracleComp OracleSpec LeanPcs.Zk.Masked Membership.Zk.Compose
+open LeanPcs.Zk (HFS LSpec RomCache hKey lazyImpl plainBase toRSpec)
 
 /-- **`w'` extends `w`**: its edges and its rooted states are `w`'s with some in front, and it queries `F` at inputs
 with an edge only if `w` does. -/
