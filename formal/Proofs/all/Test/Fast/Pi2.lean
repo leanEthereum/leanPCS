@@ -58,20 +58,6 @@ theorem eval_preFormula (f : Formula) (gammas cell : Nat → E) :
     (preFormula f gammas).eval cell = f.eval cell gammas := by
   simp only [preFormula, FormulaE.eval, Formula.eval, List.foldl_map, eval_preLin, Coeff.eval]
 
-/-- A product by an element of `K` on the right: three products of `K`. -/
-@[inline] def mulEK (x : E) (k : K) : E := ⟨x.c0 * k, x.c1 * k, x.c2 * k⟩
-
-/-- A product by an element of `K` on the left: three products of `K`. -/
-@[inline] def mulKE (k : K) (x : E) : E := ⟨k * x.c0, k * x.c1, k * x.c2⟩
-
-theorem mul_ofK (x : E) (k : K) : x * ofK k = mulEK x k := by
-  show E.mul x (ofK k) = _
-  simp only [E.mul, ofK, mulEK, K.mul_zero', K.add_zero', K.zero_add']
-
-theorem ofK_mul (k : K) (x : E) : ofK k * x = mulKE k x := by
-  show E.mul (ofK k) x = _
-  simp only [E.mul, ofK, mulKE, K.zero_mul', K.add_zero']
-
 /-- `LinE.eval` on a row's cells `i ⊕ c ⊕ role`, read from packed words. -/
 def LinE.evalAt (l : LinE) (wP : ByteArray) (i role : Nat) : E :=
   l.terms.foldl (fun acc (c, j) ↦ acc + mulEK c (kAt wP (i ^^^ (j ^^^ role)))) l.constant

@@ -430,6 +430,157 @@ theorem groundFoldRounds_add (bits k : Nat) :
     rw [show L + 1 + k = (L + k) + 1 by omega]
     simp only [LeanPcs.Prover.groundFoldRounds, groundFoldRounds_add bits k L, script_bind_eq, script_bind_assoc]
 
+/-! ## The query table by entries -/
+
+/-- The product of `ws`' entries at the set bits `start, start + 1, …` of `i`, onto `acc`, in order. -/
+def bitsProd : List K → Nat → Nat → K → K
+  | [], _, _, acc => acc
+  | w :: ws, i, c, acc => bitsProd ws i (c + 1) (if i.testBit c then acc * w else acc)
+
+theorem bitsProd_append (ws : List K) (w : K) :
+    ∀ (i c : Nat) (acc : K), bitsProd (ws ++ [w]) i c acc =
+      let a := bitsProd ws i c acc
+      if i.testBit (c + ws.length) then a * w else a := by
+  induction ws with
+  | nil => intro i c acc; simp [bitsProd]
+  | cons v ws ih =>
+    intro i c acc
+    simp only [List.cons_append, bitsProd, ih, List.length_cons]
+    rw [show c + 1 + ws.length = c + (ws.length + 1) by omega]
+
+theorem bitsProd_congr (ws : List K) :
+    ∀ (i j c : Nat) (acc : K), (∀ d, c ≤ d → d < c + ws.length → i.testBit d = j.testBit d) →
+      bitsProd ws i c acc = bitsProd ws j c acc := by
+  induction ws with
+  | nil => intro i j c acc _; rfl
+  | cons w ws ih =>
+    intro i j c acc h
+    simp only [bitsProd, List.length_cons] at h ⊢
+    rw [h c (by omega) (by omega)]
+    exact ih i j (c + 1) _ (fun d h1 h2 ↦ h d (by omega) (by omega))
+
+theorem bitsProd_split (ws : List K) (k : Nat) (i c : Nat) (acc : K) :
+    bitsProd ws i c acc = bitsProd (ws.drop k) i (c + k) (bitsProd (ws.take k) i c acc) := by
+  induction ws generalizing k c acc with
+  | nil => simp [bitsProd]
+  | cons w ws ih =>
+    cases k with
+    | zero => simp [bitsProd]
+    | succ k =>
+      simp only [bitsProd, List.drop_succ_cons, List.take_succ_cons]
+      rw [ih k (c + 1)]
+      rw [show c + 1 + k = c + (k + 1) by omega]
+
+theorem tensor_step (v : Array K) (w : K) (a i : Nat) (hv : v.size = 2 ^ a) :
+    (v ++ v.map (· * w)).getD (i % 2 ^ (a + 1)) 0 =
+      if i.testBit a then v.getD (i % 2 ^ a) 0 * w else v.getD (i % 2 ^ a) 0 := by
+  have hr : i % 2 ^ (a + 1) < 2 ^ (a + 1) := Nat.mod_lt _ (Nat.two_pow_pos _)
+  have hb : i.testBit a = (i % 2 ^ (a + 1)).testBit a := by simp [Nat.testBit_mod_two_pow]
+  have hm : i % 2 ^ (a + 1) % 2 ^ a = i % 2 ^ a :=
+    Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (Nat.le_succ a))
+  generalize i % 2 ^ (a + 1) = r at hr hb hm
+  rw [hb, ← hm]
+  rw [Nat.pow_succ] at hr
+  by_cases h : r < 2 ^ a
+  · rw [Nat.testBit_lt_two_pow h, Array.getD_eq_getD_getElem?, Array.getElem?_append_left (by omega),
+      Nat.mod_eq_of_lt h]
+    simp [Array.getD_eq_getD_getElem?]
+  · have hr' : r = 2 ^ a + (r - 2 ^ a) := by omega
+    have hbit : r.testBit a = true := by
+      rw [hr', Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow (by omega)]; rfl
+    have hmod : r % 2 ^ a = r - 2 ^ a := by
+      conv => lhs; rw [hr']
+      rw [Nat.add_mod_left, Nat.mod_eq_of_lt (by omega)]
+    rw [hbit, hmod, Array.getD_eq_getD_getElem?, Array.getElem?_append_right (by omega), hv]
+    simp only [ite_true, Array.getElem?_map, Array.getD_eq_getD_getElem?]
+    rw [Array.getElem?_eq_getElem (show r - 2 ^ a < v.size by omega)]
+    rfl
+
+theorem tensor_fold : ∀ (ws : List K) (v : Array K) (a : Nat), v.size = 2 ^ a →
+    (ws.foldl (fun v w ↦ v ++ v.map (· * w)) v).size = 2 ^ (a + ws.length) ∧
+      ∀ i, (ws.foldl (fun v w ↦ v ++ v.map (· * w)) v).getD (i % 2 ^ (a + ws.length)) 0 =
+        bitsProd ws i a (v.getD (i % 2 ^ a) 0)
+  | [], v, a, hv => ⟨by simpa using hv, fun i ↦ by simp [bitsProd]⟩
+  | w :: ws, v, a, hv => by
+    have hs : (v ++ v.map (· * w)).size = 2 ^ (a + 1) := by simp [hv, Nat.pow_succ]; omega
+    obtain ⟨h1, h2⟩ := tensor_fold ws _ (a + 1) hs
+    simp only [List.foldl_cons, List.length_cons, bitsProd]
+    refine ⟨by rw [h1]; congr 1; omega, fun i ↦ ?_⟩
+    rw [show a + (ws.length + 1) = a + 1 + ws.length by omega, h2, tensor_step v w a i hv]
+
+/-- **`tensorA`'s entries**: entry `i` is the product of the factors at `i`'s set bits, the lowest first. -/
+theorem tensorA_getD (ws : List K) (i : Nat) (hi : i < 2 ^ ws.length) :
+    (tensorA ws).getD i 0 = bitsProd ws i 0 1 := by
+  have h := (tensor_fold ws #[1] 0 rfl).2 i
+  simp only [Nat.zero_add, Nat.mod_eq_of_lt hi, Nat.pow_zero, Nat.mod_one] at h
+  exact h
+
+theorem queryTableA_fold (m : Nat) (i : Nat) (hi : i < 2 ^ m) :
+    ∀ (l : List (E × Nat)) (acc : Array E), acc.size = 2 ^ m →
+      (l.foldl (fun acc wq ↦ Array.zipWith (fun a b ↦ a + wq.1 * ofK b) acc
+        (tensorA ((List.range m).map fun c ↦ hatAt c wq.2))) acc).size = 2 ^ m ∧
+      (l.foldl (fun acc wq ↦ Array.zipWith (fun a b ↦ a + wq.1 * ofK b) acc
+        (tensorA ((List.range m).map fun c ↦ hatAt c wq.2))) acc).getD i 0 =
+        l.foldl (fun a wq ↦ a + wq.1 * ofK ((tensorA ((List.range m).map fun c ↦ hatAt c wq.2)).getD i 0))
+          (acc.getD i 0)
+  | [], acc, h => ⟨h, rfl⟩
+  | wq :: l, acc, h => by
+    have ht : (tensorA ((List.range m).map fun c ↦ hatAt c wq.2)).size = 2 ^ m := by
+      have := (tensor_fold ((List.range m).map fun c ↦ hatAt c wq.2) #[1] 0 rfl).1
+      simpa [tensorA] using this
+    have hz : (Array.zipWith (fun a b ↦ a + wq.1 * ofK b) acc
+        (tensorA ((List.range m).map fun c ↦ hatAt c wq.2))).size = 2 ^ m := by simp [h, ht]
+    obtain ⟨h1, h2⟩ := queryTableA_fold m i hi l _ hz
+    simp only [List.foldl_cons]
+    refine ⟨h1, ?_⟩
+    rw [h2]
+    congr 1
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_zipWith,
+      Array.getElem?_eq_getElem (show i < acc.size by omega),
+      Array.getElem?_eq_getElem (show i < (tensorA ((List.range m).map fun c ↦ hatAt c wq.2)).size by omega)]
+    rfl
+
+/-- `queryTableA`'s entries computed one by one, by tasks: entry `i`'s tensor product of a query from the table of
+its first `k ≤ 10` coordinates (each task's own) and its other set bits (`bitsProd`). -/
+def queryTableE (m : Nat) (queries : List Nat) (queryWeights : List E) : Array E :=
+  let k := min m 10
+  parOfFnLocal (n := 2 ^ m)
+    (fun _ ↦ (List.zip queryWeights queries).map fun wq ↦
+      let hats := (List.range m).map fun c ↦ hatAt c wq.2
+      (wq.1, tensorA (hats.take k), hats.drop k))
+    fun env i ↦ env.foldl (fun a (w, T, his) ↦ a + mulEK w (bitsProd his i.val k (T.getD (i.val % 2 ^ k) 0))) 0
+
+theorem tensor_entry (hats : List K) (k i : Nat) (hk : k ≤ hats.length) (hi : i < 2 ^ hats.length) :
+    bitsProd (hats.drop k) i k ((tensorA (hats.take k)).getD (i % 2 ^ k) 0) = (tensorA hats).getD i 0 := by
+  rw [tensorA_getD hats i hi, bitsProd_split hats k i 0 1, Nat.zero_add,
+    tensorA_getD _ _ (by simp [List.length_take, Nat.min_eq_left hk]; exact Nat.mod_lt _ (Nat.two_pow_pos _))]
+  congr 1
+  apply bitsProd_congr
+  intro d _ hd
+  simp only [List.length_take, Nat.min_eq_left hk, Nat.zero_add] at hd
+  simp [Nat.testBit_mod_two_pow, hd]
+
+@[csimp] theorem queryTableA_eqE : @queryTableA = @queryTableE := by
+  funext m queries queryWeights
+  simp only [queryTableE]
+  symm
+  rw [parOfFnLocal_eq _ _ (fun i ↦ (queryTableA m queries queryWeights).getD i.val 0)]
+  · apply Array.ext
+    · simp only [Array.size_ofFn, queryTableA]
+      exact ((queryTableA_fold m 0 (Nat.two_pow_pos m) _ _ (by simp)).1).symm
+    · intro i h1 h2
+      simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2]
+  · intro _ i
+    rw [queryTableA, (queryTableA_fold m i.val i.isLt _ _ (by simp)).2, List.foldl_map]
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_replicate, i.isLt, ite_true, Option.getD_some]
+    congr 1
+    funext a wq
+    simp only [mul_ofK]
+    have e := tensor_entry ((List.range m).map fun c ↦ hatAt c wq.2) (min m 10) i.val (by simp; omega)
+      (by simp)
+    simp only [Array.getD_eq_getD_getElem?] at e
+    rw [e]
+
 /-- `LeanPcs.Prover.levelsA` after the fold rounds of its first level. -/
 def levelsAfter (mu : Nat) (level : Whir.Level) (rest : List LeanPcs.Level) (wp : Array E × Array E) :
     Script Unit :=
@@ -532,3 +683,7 @@ end Test.Fast
 /-- info: 'Test.Fast.prove_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Test.Fast.prove_eq
+
+/-- info: 'Test.Fast.queryTableA_eqE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Test.Fast.queryTableA_eqE
