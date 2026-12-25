@@ -71,6 +71,7 @@ def specOf {St : Type} (rounds : List RoundSpec) (L : Layout) (shapes : Nat → 
   values k b := chunkValues L k (rounds.getD k ⟨false, 0, 0⟩) b
   chals k a := drawChals (L.draw k) a
   label := label
+  shapes := (List.range rounds.length).filterMap shapes
 
 /-- **The opened transcript of a run**: each round's message with its root halves replaced by the words chosen for
 it, and its challenges. -/

@@ -71,10 +71,10 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^152 + (Q+2^41)/2^157 + (Q+2^41)²/2^313`: 151.95 bits | none (the deployed program in scope: `pi1Setups`, below) |
-| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 124.5 bits | none |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^162 + (Q+2^41)/2^157 + (Q+2^41)²/2^313`: 155.98 bits (its rounds `2^-163` a call, each commitment read as the one element of leanPCS's list its out-of-domain answer fits, and the out-of-domain events; the extraction of its claims `2^-157`) | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 155.63 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 157.8 bits | none |
-| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315`: 148.20 bits in D8t, 148.62 in S32 (its weakest round `2^-148.20` a call in D8t, `2^-148.62` in S32; leanPCS's extraction of π2's own three openings, the frame's last three, and the setups' honest commitments inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
+| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315`: 157.11 bits in both folds (its rounds `(2^29 + 2^18)/2^192` a call, `W` and `Q` each read as the one element of leanPCS's list its out-of-domain answer fits, with the out-of-domain events; leanPCS's extraction of π2's own three openings, the frame's last three, and the setups' honest commitments inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
 | the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^317 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (158.25 bits), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
 | π2's contracts are its verifiers, at the reference (128 signatures) | `Pi2.Contract.pi2ContractIsVerifier` | exact: `Spec.Pi2.contract fold` is `Spec.Evm.run` of the recorded graph | `Pi2Deployed` |
 | the games' π2 verifier is the deployed one, at the reference, and π2's deployed setup commitment the games' honest one at π1's (`Pi2ModelIsDeployed`) | `Pi2.Contract.pi2ModelIsDeployed`, `EipFormal.instanceAt_reference` | exact, at `setupReference` (π1's) and the fold's reference setup (π2's), the latter leanPCS's commitment with Keccak-f[1600] of `σ` of the circuit compiled at the former | `graph`, `instances`, `pi2Setups` |
@@ -92,16 +92,21 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   extractor) break π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and output an `h40`
   collision at Keccak-f[1600] (a SHAKE256-320 collision). Both are at a fixed function: no theorem bounds them (the
   second's analogue over `π` is `PcsUse.statementCollision_le`'s, about `T²/2^320`). The random-permutation analogue
-  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 151.95 bits), but using it is not a theorem.
+  of the first is `recordedKnowledgeSoundness` (`ksBound + hazardBound`, 155.63 bits), but using it is not a theorem.
   It holds for programs in π1's scope, such as the deployed one (`pi1Setups`), while the reduction holds for every
   program (for a program ending in a `JUMP` the π1 term may be close to 1). Its adversary gets π1's setup commitment
   only, while `pi1Adversary` gets both setups and the setups' calls (π2's commitment would have to be recomputed, at
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
-  these, the recursion is at about 148.2 bits in the Lean's terms (D8t; 148.6 in S32), π2's weakest round the limit (the
-  rounds alone, not a security level: `params/` gives 150.95 bits at 8 signatures from π1's weakest round, `t` after
-  `C2`, with the identities' exact degrees and the coarser lists `listHi`; `Security.Pi1.ksBound` charges the rounds
-  summed, `2^-152` a call, at the identities' degrees bounded column by column, `2^24.5` at 128 signatures and `2^21.9`
-  at 8, and leanPCS's sharp level-0 lists).
+  these, the recursion is at about 155.4 bits in the Lean's terms (`pi2Bound` and `ksBound + hazardBound` summed), the
+  extraction of the openings (`3 · 2^-160` for π2's, `2^-157` for π1's claims and setup) and the collisions the limit.
+- **The out-of-domain answer, not the lists.** The Fiat–Shamir chains of π1 and π2 (`Pi1.Sound.Chain`) charge each
+  round over the words its commitments can be read as at the round's query: the one candidate of leanPCS's level-0 list
+  that fits the commitment's out-of-domain answer on the point as far as the log knows it, in each of two readings of
+  the word (`survOf`, at most two words a commitment), not the whole list. The extracted words are that survivor
+  (`mem_survOf`) except on three events: a coordinate making two candidates agree (`collBad`, `C(L, 2)` coordinates), a
+  root found after its point was asked (`oodRootBad`), and a coordinate making a candidate fit the answer of a
+  commitment already named (`lateBad`, `L` coordinates a named commitment, paid once a commitment and coordinate by a
+  potential, `Pi1.Sound.Rate.freshRate_budget_le`).
 - **The recursion's completeness** leaves `Pr[pi1Fails]` free: π1's honest run at Keccak-f[1600] failing, which also
   counts π1's prover making no proof (π1's own `Completeness` bounds that in the random-permutation model only).
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment

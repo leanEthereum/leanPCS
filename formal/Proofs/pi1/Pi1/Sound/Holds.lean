@@ -17,12 +17,11 @@ public import Pi1.Ids.Functionals.ZbNe
 /-!
 # π1-rec4's knowledge soundness, closed
 
-**The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with leanPCS's level-0 lists
-(`86` at `C1`'s `27` variables and at `C2`'s `26`; `171` at the benchmark's `23`), the identity model's numbers
-(`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `degTotal`, at most `23,445,507` and
-`3,915,779` (`Pi1.Ids.degTotal_reference`, `degTotal_bench8`), the relations' number, `Z_bad`'s degree `2 · 2^κ`, the
-batch's pair rounds), the sum is at most `2^936` (`2^-152` a call; `2^-152.6` and `2^-153.2` by the numbers, `C2`'s
-round dominant: the identities' degrees times both lists).
+**The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with two words under each of
+`C1`'s and `C2`'s commitments (the sole candidate fitting the out-of-domain answer, in each of two readings), the
+identity model's numbers (`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `degTotal`,
+at most `23,445,507` and `3,915,779` (`Pi1.Ids.degTotal_reference`, `degTotal_bench8`), the relations' number,
+`Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `2^925` (`2^-163` a call).
 -/
 
 namespace Pi1.Sound
@@ -49,34 +48,24 @@ theorem countsOf_mono (S : Shape) {ncv d : ℕ} (h : ncv ≤ 1000) (hd : degTota
       countsOf' S ⟨busBound S, 1000, d, relCountOf S, 2 * 2 ^ S.heights.getD opSha3 0, npOf S⟩ j :=
   Nat.mul_le_mul_right _ (errNum_mono h hd j)
 
-/-! ## leanPCS's level-0 lists -/
+/-! ## The chain's choices -/
 
-theorem listMax0_27 : LeanPcs.listMax0 ⟨27, Spec.Frame.logInvRate⟩ = 86 := by decide +kernel
-
-theorem listMax0_26 : LeanPcs.listMax0 ⟨26, Spec.Frame.logInvRate⟩ = 86 := by decide +kernel
-
-theorem listMax0_23 : LeanPcs.listMax0 ⟨23, Spec.Frame.logInvRate⟩ = 171 := by decide +kernel
-
-theorem listsOf_reference :
-    listsOf Data.reference = fun k ↦ if k = 0 then 172 else if k = 43 then 172 else 1 := by
+theorem listsOf_reference : listsOf Data.reference = fun k ↦ if k = 0 then 2 else if k = 43 then 2 else 1 := by
   funext k
-  unfold listsOf c1Shape c2Shape
-  rw [c1Vars_reference, c2Vars_reference, listMax0_27, listMax0_26, Pi1.Sound.Code.c2Round_eq, kappa_reference]
-  norm_num
+  unfold listsOf
+  rw [Pi1.Sound.Code.c2Round_eq, kappa_reference]
 
-theorem listsOf_bench8 :
-    listsOf Data.bench8 = fun k ↦ if k = 0 then 342 else if k = 39 then 342 else 1 := by
+theorem listsOf_bench8 : listsOf Data.bench8 = fun k ↦ if k = 0 then 2 else if k = 39 then 2 else 1 := by
   funext k
-  unfold listsOf c1Shape c2Shape
-  rw [c1Vars_bench8, c2Vars_bench8, listMax0_23, Pi1.Sound.Code.c2Round_eq, kappa_bench8]
-  norm_num
+  unfold listsOf
+  rw [Pi1.Sound.Code.c2Round_eq, kappa_bench8]
 
 /-! ## The chain's sum over rounds -/
 
 /-- **The sum over rounds at the reference shape**, for constraint vectors of at most `1000` entries. -/
 theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.reference) (countsOf' Data.reference (numsOf ncv Data.reference))
-      (rounds Data.reference).length ≤ 2 ^ 936 := by
+      (rounds Data.reference).length ≤ 2 ^ 925 := by
   refine (chainSum_mono _ _ _ _ (countsOf_mono _ h degTotal_reference)).trans ?_
   rw [listsOf_reference, rounds_rec4_of (by simp [shapes]), Pi1.Piop.length_rec4Rounds]
   unfold countsOf'
@@ -86,7 +75,7 @@ theorem hcs_reference {ncv : ℕ} (h : ncv ≤ 1000) :
 /-- **The sum over rounds at the benchmark's shape.** -/
 theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
     Chain.chainSum (listsOf Data.bench8) (countsOf' Data.bench8 (numsOf ncv Data.bench8))
-      (rounds Data.bench8).length ≤ 2 ^ 936 := by
+      (rounds Data.bench8).length ≤ 2 ^ 925 := by
   refine (chainSum_mono _ _ _ _ (countsOf_mono _ h degTotal_bench8)).trans ?_
   rw [listsOf_bench8, rounds_rec4_of (by simp [shapes]), Pi1.Piop.length_rec4Rounds]
   unfold countsOf'
@@ -94,7 +83,7 @@ theorem hcs_bench8 {ncv : ℕ} (h : ncv ≤ 1000) :
   decide +kernel
 
 theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
-    ∀ S ∈ shapes, Chain.chainSum (listsOf S) (countsOf' S (numsOf (ncv S) S)) (rounds S).length ≤ 2 ^ 936 := by
+    ∀ S ∈ shapes, Chain.chainSum (listsOf S) (countsOf' S (numsOf (ncv S) S)) (rounds S).length ≤ 2 ^ 925 := by
   intro S hS
   rcases shape_cases hS with rfl | rfl
   · exact hcs_reference (h _ hS)

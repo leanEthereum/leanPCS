@@ -1,6 +1,6 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round after the union bounds over
-leanPCS's level-0 lists of W and Q, in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24) and in S32's rows
+"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round, W and Q each bound to one
+element of leanPCS's level-0 list by its out-of-domain answer (and, for comparison, over the lists), in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24) and in S32's rows
 of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
 (params/leanvm_univariate_params.py), and their composition.
 
@@ -17,7 +17,7 @@ openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 
 Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
 transcripts' collisions (one SHAKE256 chain with a 40-byte state: `(Q + 2^42)^2 / 2^315` in the Lean's
-`Security.Recursion.pi2Bound`, 148.20 bits in D8t and 148.62 in S32; π1 accepted by its recorded graph at 151.95), the
+`Security.Recursion.pi2Bound`, 157.1 bits in both folds; π1's `ksBound` 155.98), the
 worst case over every adversary and every number of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
@@ -49,9 +49,9 @@ def stack(words):
 
 def pi2_rounds(log_n, row, table):
     """pi2's rounds in D8t's rows (W's fold at rho): (label, error numerator over 2^192, union). Q holds H, q's two
-    digits and the zero slot G (16 slots of N)."""
+    digits and the zero slot G (16 slots of N). With the out-of-domain answer (`uni.OOD`) each list is one element."""
     n = 1 << log_n
-    lw, lq = table[stack(n)], table[stack(16 * n)]
+    lw, lq = (1, 1) if table == uni.OOD else (table[stack(n)], table[stack(16 * n)])
     return lw, lq, [
         # Σ_V h − c(α) = Σ_p r_p / (α + p) over the N + J poles V ∪ T: nonzero unless every residue is (each pull the
         # push sent to it, each hole zero, each port's fingerprint F_J); its numerator below N + J; D vanishing on V_m
@@ -76,9 +76,10 @@ def pi2_block_rounds(log_n, row, table):
     return lw, lq, rounds
 
 
-def bound(rs):
-    """The weakest round after its lists, and the rounds alone with the openings charged once (`uni.rounds_bits`)."""
-    worst = max(err(num, LOGQ) * union for _, num, union in rs)
+def bound(rs, ood=0):
+    """The weakest round after its lists (and the out-of-domain events, `ood`), and the rounds alone with the openings
+    charged once (`uni.rounds_bits`)."""
+    worst = max(err(num, LOGQ) * union for _, num, union in rs) + ood
     return worst, uni.rounds_bits(worst)
 
 
@@ -92,7 +93,8 @@ def main():
     print("== π2's circuit in D8t's rows of 8 (MEASURED)")
     for xmss, used in POSITIONS_D8T.items():
         print(f"  {xmss} signatures: {used:,} positions of 2^24 ({100 * used / 2 ** 24:.1f}%), π1's three claims hashed")
-    for name, table in (("listHi", uni.LIST_HI), ("jl", uni.JL)):
+    for name, table in (("bound to one element by the out-of-domain answer", uni.OOD), ("listHi", uni.LIST_HI),
+                        ("jl", uni.JL)):
         pi1 = {x: uni.pi1(x, table) for x in (8, 128, 400)}
         print(f"\n== lists {name}, the rounds alone (params/), not a security level: pi1-rec4 {pi1[128]['total']:.2f}"
               f" bits (128 signatures; weakest:"
@@ -102,7 +104,8 @@ def main():
             ("Fast-Prover/High-Gas, S32's rows of 32 with the block fold", S32, pi2_block_rounds),
         ):
             lw, lq, rs = rounds(log_n, row, table)
-            worst, pi2_bits = bound(rs)
+            ood = uni.ood_term([stack(1 << log_n), stack(16 << log_n)]) if table == uni.OOD else 0
+            worst, pi2_bits = bound(rs, ood)
             rec = {x: recursion_bits(worst, pi1[x]["weakest"][1]) for x in (8, 128, 400)}
             print(f"  π2, {label} (N = 2^{log_n}, W at 2^{stack(1 << log_n)}, Q at 2^{stack(16 << log_n)}, lists"
                   f" {lw} · {lq}): {pi2_bits:.2f} bits (weakest {bits(worst):.2f}); the recursion {rec[8]:.2f} at 8"

@@ -32,19 +32,24 @@ theorem rounds_length_le : ∀ shape ∈ shapes, (rounds shape).length ≤ 64 :=
   · rw [rounds_eq _ _ batchVars_bench8]; decide +kernel
 
 /-- The rounds' error: the capacity-bad steps' term and the chain's, at the game's calls. -/
-def errRounds (Q : ℕ) : ℚ := capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + errChain (2 ^ 40 + Q + (2 ^ 8 + 2))
+def errRounds (Q : ℕ) : ℚ :=
+  capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + (errChain (2 ^ 40 + Q + (2 ^ 8 + 2)) + errOod (2 ^ 40 + Q + (2 ^ 8 + 2)))
 
 theorem herr_of (nums : Shape → Nums)
     (hcs : ∀ shape ∈ shapes,
-      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 936) :
-    ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + Chain.chainBound (listsOf shape)
-      (countsOf' shape (nums shape)) (rounds shape).length (2 ^ 40 + Q + (2 ^ 8 + 2)) ≤ errRounds Q := by
+      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 925) :
+    ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + (Chain.chainBound (listsOf shape)
+      (countsOf' shape (nums shape)) (rounds shape).length (2 ^ 40 + Q + (2 ^ 8 + 2)) +
+        Chain.oodChainBound (rounds shape).length (rounds shape).length 171 32 (2 ^ 40 + Q + (2 ^ 8 + 2))) ≤
+        errRounds Q := by
   intro shape hs Q
-  unfold errRounds
+  unfold errRounds errOod
   have := chainBound_le (hcs shape hs) (rounds_length_le shape hs) (2 ^ 40 + Q + (2 ^ 8 + 2))
+  have := Chain.oodChainBound_mono (L := 171) (L' := 171) (nmax := 32) (nmax' := 32) (rounds_length_le shape hs)
+    (rounds_length_le shape hs) le_rfl le_rfl (2 ^ 40 + Q + (2 ^ 8 + 2))
   linarith
 
-theorem harith_of : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 152,
+theorem harith_of : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 157,
     pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q + errRounds Q ≤ ksBound Q := by
   intro deployment hd Q _
   unfold errRounds
@@ -55,7 +60,7 @@ theorem knowledgeSoundness_of_pieces (nums : Shape → Nums)
     (pieces : ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
       Pieces deployment (nums deployment.shape))
     (hcs : ∀ shape ∈ shapes,
-      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 936) :
+      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 925) :
     KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) :=
   knowledgeSoundness_of verifierCost decode
     (roundsBound_of_pieces verifierCost nums pieces (fun s _ ↦ outFacts s) (herr_of nums hcs)) harith_of

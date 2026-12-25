@@ -6,11 +6,13 @@ commitments, at the workloads of crates/leanvm/statement/src/shapes.rs (the refe
 
     python3 -I params/leanvm_univariate_params.py
 
-Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid, times the number of committed
-tables it is drawn against: L1 (C1's list) for those drawn after C1 and before C2, L1 L2 after C2. The setup
-commitment F is computed by anyone from the program: an honest codeword's list within the Johnson radius is itself
-(L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`: leanerVM's `listHi` bound at the level's
-slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings at 2^-160 a query (docs/pcs.md).
+Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid. Each commitment's out-of-domain
+answer singles out one element of its level-0 list before the challenges drawn after it, so a challenge is charged
+over that element alone, plus a query's out-of-domain events (`ood_term`); for comparison, the same rounds charged
+over the lists: L1 (C1's list) for those drawn after C1 and before C2, L1 L2 after C2. The setup commitment F is
+computed by anyone from the program (L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`:
+leanerVM's `listHi` bound at the level's slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings
+at 2^-160 a query (docs/pcs.md).
 
 As the code states them (crates/leanvm/univariate/src/verifier.rs; tables, flushes and counters from
 crates/leanvm/statement/src/layout.rs):
@@ -37,7 +39,7 @@ crates/leanvm/statement/src/layout.rs):
 The figure printed is the rounds alone, not a security level: -log2 of a query's error, the weakest round after its
 lists plus the openings' 2^-160 (`rounds_bits`), the rounds summed printed too (the interactive protocol's error). It
 has no term for the transcript's collisions (a SHAKE256 chain with a 40-byte state: `(Q + 2^41)^2 / 2^313` in the
-Lean's `Security.Pi1.ksBound`, 151.95 bits with its rounds summed), the worst case over every adversary and every number
+Lean's `Security.Pi1.ksBound`, 155.98 bits with its rounds summed), the worst case over every adversary and every number
 of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
@@ -89,6 +91,11 @@ LIST_HI = {16: 933, 17: 2073, 18: 716, 19: 748, 20: 792, 21: 816, 22: 821, 23: 8
 JL = {16: 194, 17: 429, 18: 148, 19: 155, 20: 164, 21: 169, 22: 170, 23: 171, 24: 171, 25: 86, 26: 86, 27: 86,
       28: 58, 29: 58, 30: 43, 31: 35, 32: 29}
 EPS_OPEN = Fraction(1, 2 ** 160)
+# The out-of-domain answer: each commitment carries its polynomial's value at a point drawn from its root, which singles
+# out one element of its list; the rounds are then charged over that element alone (`OOD`), plus, a query, the chance
+# that a fresh coordinate makes two list elements agree (`C(L, 2)` values) or one fit an answer already named (`L`
+# values), with leanPCS's Johnson lists `JL` (the Lean's `Pi1.Sound.Chain.collBad`, `lateBad`).
+OOD = "ood"
 
 
 def log2_ceil(x):
@@ -222,8 +229,15 @@ def values_at_t():
 
 
 def lists(a, table=None):
+    if table == OOD:
+        return 1, 1
     table = LIST_HI if table is None else table
     return table.get(a["s1"]), table.get(a["s2"])
+
+
+def ood_term(stacks):
+    """A query's out-of-domain events over commitments of the given stack variables: `(C(L, 2) + L) n / |E|`."""
+    return sum(err((math.comb(JL[s], 2) + JL[s]) * s, LOGQ) for s in stacks)
 
 
 def rounds(a, l1, l2):
@@ -280,6 +294,8 @@ def pi1(xmss, table=None):
     l1, l2 = lists(a, table)
     rs = rounds(a, l1, l2)
     label, w = weakest(rs)
+    if table == OOD:
+        w += ood_term([a["s1"], a["s2"]])
     return dict(a=a, rounds=rs, weakest=(label, w), total=rounds_bits(w), interactive=interactive(rs))
 
 
@@ -302,19 +318,20 @@ def main():
           f" {a['values']}; batch over {a['batch_vars']} variables")
 
     for xmss in [8, 128, 400]:
-        p = pi1(xmss)
+        p = pi1(xmss, OOD)
         a = p["a"]
-        l1, l2 = lists(a)
-        print(f"\n== {xmss} signatures, pi1-rec4, lists listHi:"
-              f" L1 = {l1} (C1, 2^{a['s1']}), L2 = {l2} (C2, 2^{a['s2']}); bits a round, alone and after its lists")
+        l1, l2 = lists(a, OOD)
+        print(f"\n== {xmss} signatures, pi1-rec4, the out-of-domain answer binding C1 (2^{a['s1']}) and C2"
+              f" (2^{a['s2']}) to one list element; bits a round")
         for label, num, b, count, union in p["rounds"]:
             e = err(num, b)
             print(f"   {label:72s} {bits(e):6.1f} {bits(e * union):6.1f}" + (f"   (x{count})" if count > 1 else ""))
         label, w = p["weakest"]
-        print(f"   weakest round: {label} ({bits(w):.2f} bits after its lists);"
+        print(f"   weakest round: {label} ({bits(w):.2f} bits with the out-of-domain events);"
               f" all rounds summed (interactive) {bits(p['interactive']):.2f}")
         print(f"   with the openings once (2^{-bits(EPS_OPEN):.0f}): {p['total']:.2f} bits, the rounds alone (params/),"
-              f" not a security level; with the lists jl: {pi1(xmss, JL)['total']:.2f}")
+              f" not a security level; charged over the lists instead (listHi, jl): {pi1(xmss)['total']:.2f},"
+              f" {pi1(xmss, JL)['total']:.2f}")
 
 
 if __name__ == "__main__":

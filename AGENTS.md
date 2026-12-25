@@ -126,7 +126,7 @@ its commitments and claims are leanPCS's.
 - `mobile/`: the phone benchmarks (`android`, `ios`, with `crates/membership/ios_bench`) and the aggregation of the
   openings (`aggregate`), and the recursion with its aggregation in one process, their setups overlapped (`e2e`);
   [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md).
-- `params/`: π1-rec4's and π2's rounds on leanPCS's lists (Python, `python3 -I params/<file>.py`): the rounds alone,
+- `params/`: π1-rec4's and π2's rounds, each commitment bound by its out-of-domain answer (Python, `python3 -I params/<file>.py`): the rounds alone,
   not a security level.
 - `formal/`: the Lean 4 proofs ([`formal/README.md`](formal/README.md)).
 
@@ -156,7 +156,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
-| Soundness (the Lean) | **125.85 bits** | **148.20 bits**: π2 148.20, π1-rec4 by its recorded graph 151.95; besides two terms no theorem bounds (below) | **148.62 bits**: π2 148.62, π1-rec4 as in Slow-Prover/Low-Gas |
+| Soundness (the Lean) | **125.85 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
@@ -190,19 +190,19 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   the SHAKE256-320 transcript's state reuses `T²/2^319`; the frame's `h40` collision `T²/2^256` the limit, 152.7 bits
   without it); completeness 159.0. Zero knowledge: 123.9 bits (`zkBound = 17 (Q + 2^33)/2^128 + 349/2^128 + Q/2^187 +
   (Q + 2^90)²/2^504`, its first term the limit: the deployed prover's degenerate challenges charged on every call),
-  for uniform coins. The recursion, at 8 and 128 signatures: π2 148.20 bits in D8t and 148.62 in S32 (`pi2Bound`: its
-  weakest round, `2^-148.2` a call in D8t and `2^-148.6` in S32, `3 · 2^-160` for its openings' and the setups'
-  extraction; and the transcript's
-  collisions `(Q + 2^42)²/2^315`); π1-rec4 151.95 bits (`ksBound`: its rounds summed, `2^-152` a call, and
-  `(Q + 2^41)²/2^313`), 151.95 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
-  148.20 bits in D8t and 148.62 in S32 plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
+  for uniform coins. The recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its
+  rounds summed, `(2^29 + 2^18)/2^192` a call, each commitment read as the element of leanPCS's list its out-of-domain
+  answer fits, with the out-of-domain events; `3 · 2^-160` for its openings' and the setups' extraction; and the
+  collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the
+  out-of-domain events, `2^-157` for its openings' extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph
+  (`+ hazardBound`); the recursion only as a reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
   theorem bounds; 400
   signatures outside it. The transcripts' SHAKE256 chain with a 40-byte state collides after about `2^157` calls, so
   it no longer caps them (with Keccak-256's 32-byte chaining: π2 127.5, π1-rec4 125.0 and 124.5). The statement:
   `h40` collisions, 160.5 bits. The rounds alone (`params/`,
-  openings at `2^-160` a query, lists `listHi`, the weakest round after its lists), not a security level: π1-rec4
-  150.54 bits at 128 signatures, 150.95 at 8, 149.85 at 400 (`t`'s round after `C2`); π2 148.20 in D8t, 148.62 in S32;
-  the recursion 147.94 and 148.28 at 128 signatures, 148.00 and 148.36 at 8 ([`docs/recursion.md`](docs/recursion.md)).
+  openings at `2^-160` a query, each commitment bound to one list element by its out-of-domain answer), not a security
+  level: π1-rec4 159.98 bits at 128 signatures, 160.00 at 8, 159.95 at 400; π2 159.98 in D8t, 159.99 in S32; the
+  recursion 158.98 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 

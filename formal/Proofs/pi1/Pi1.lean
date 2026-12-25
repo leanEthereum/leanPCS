@@ -14,6 +14,7 @@ public import Pi1.Hazard.Main
 public import Pi1.Sound.Code
 public import Pi1.Sound.Link
 public import Pi1.Sound.Rate
+public import Pi1.Sound.Rate.Budget
 public import Pi1.Complete.Core.Trace
 public import Pi1.Complete.Core.Flock.Term
 public import Pi1.Complete.Core.Flock.Lin

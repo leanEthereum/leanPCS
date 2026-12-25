@@ -14,8 +14,8 @@ whose state it starts with (`born_ordered`). The bad round `j` (`badHit_roundBad
 `K`; π1's setup commitment is read off the answers there (`c1Of`) or not:
 
 * read: it is the setups' (π1's honest commitment's answers are stable, `CommitFacts`), the walk from round `j`'s
-  message finds the label and the messages before it (`walk_eq`), the words extracted under the named roots are
-  candidates there (`mem_candsOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
+  message finds the label and the messages before it (`walk_eq`), the words extracted under the named commitments
+  are the choices there (`mem_survOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
 * not read: `K` is inside π1's honest commitment, whose SHAKE256 evaluations are tree nodes (`81` bytes) or start a
   leaf (`CommitFacts`); round `j`'s message is no tree node, so the state it starts with, its predecessor's answer's,
   starts a leaf: `fixedBad` at the predecessor's birth (`not_born_in_setup`).
@@ -339,9 +339,11 @@ theorem commit_segs {spec : VerifierSpec} {statement : List E} {s : Bytes} {sts 
   exact ⟨rfl, rfl⟩
 
 /-- **Words extracted under the commitment a chain message names are among its choices** from its birth on: the
-candidates under the root it names (`mem_candsOf`), at the shape the commitment names. -/
+sole survivor under the commitment it names (`mem_survOf`), at the shape the commitment names. -/
 theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
-    (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T) {x : Bytes}
+    (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
+    (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
+    {x : Bytes}
     {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) a k) {i : ℕ} (hi : i < roundCount fold)
     {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
     (hc : (chainSpec fold).commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm))
@@ -352,7 +354,7 @@ theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
     some ⟨sh'.n, W⟩ ∈ (chainSpec fold).choices (rateEvals (T.take n)) i (x.drop Spec.Pi1.stateBytes) := by
   unfold ChainSpec.choices
   rw [hc]
-  exact mem_image_cast hsh W (mem_candsOf (chainSpec fold) (rTriv fold) hf hs hb
+  exact mem_image_cast hsh W (mem_survOf (chainSpec fold) (rTriv fold) hf hod hlate hs (shapesBound fold) hb
     (by simp only [chainSpec, List.length_replicate]; exact hi) hc hkn hnT hlog htc (extract_cast hsh hW))
 
 /-- **The words round `j`'s bad set reads** among the first `n` rounds: `W` at round `0`, `Q` at round `2`, none
@@ -383,6 +385,7 @@ theorem roundBad_wordsList {bad : BadSets} {inst : Instance} {statement : List E
 step `n`: `W` under round `0`'s, `Q` under round `2`'s. -/
 theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
+    (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
     {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)} (hm : ChainMsgs T c a₀ msgs) {s : Bytes}
     (hslen : s.length = streamLen fold) (hsegs : c.segs = segs s 0 0 (blocksOf fold)) {spec : VerifierSpec}
     {statement : List E} {sts : List Bytes} {R : Reduced} (hcore : verifyCore fold spec statement s sts = some R)
@@ -407,12 +410,14 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
   by_cases h0 : i = 0
   · subst h0
     simp only [↓reduceIte]
-    exact mem_choices_of_extract hf hs (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW (hkn 0 _ (by omega)) hnT
+    exact mem_choices_of_extract hf hs hod hlate (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW
+      (hkn 0 _ (by omega)) hnT
       hlog htc hW
   by_cases h2 : i = 2
   · subst h2
     simp only [OfNat.ofNat_ne_zero, ↓reduceIte]
-    exact mem_choices_of_extract hf hs (hkb 2 _) (by omega) (by rw [hseg]; exact hc2) hshQ (hkn 2 _ (by omega)) hnT
+    exact mem_choices_of_extract hf hs hod hlate (hkb 2 _) (by omega) (by rw [hseg]; exact hc2) hshQ
+      (hkn 2 _ (by omega)) hnT
       hlog htc hQ
   · simp only [h0, h2, ↓reduceIte]
     unfold ChainSpec.choices
@@ -443,10 +448,12 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     (hver : VerRuns (LeanPcs.commitQueries Lv) v.2) (h : ChainHitV fold d v) :
     PcsUse.CapBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
       FreshRateBad (allBad2 fold d program) (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
-      FreshBad PcsUse.stableBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) := by
+      FreshBad PcsUse.stableBad (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
+      FreshRateBad (oodBad (chainSpec fold)) (LeanPcs.commitQueries (v.1.2 ++ Lv)) ∨
+      FreshRateBad (lateBad (chainSpec fold)) (LeanPcs.commitQueries (v.1.2 ++ Lv)) := by
   by_contra hno
   simp only [not_or] at hno
-  obtain ⟨hc, hf, hs⟩ := hno
+  obtain ⟨hc, hf, hs, hod, hlate⟩ := hno
   obtain ⟨st, input, P, c, R, hst, hin, hP, hx, hseed, hsegs, hcore, W, Q, hW, hQ, hbad⟩ := h
   set T := LeanPcs.commitQueries (v.1.2 ++ Lv) with hT
   have hf' : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T :=
@@ -499,7 +506,8 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     rw [hseed, drop_label _ _ _ (length_iv _)]
     exact hP
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
-    exact forall₂_wordsList hf' hs hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ hW hQ
+    exact forall₂_wordsList hf' hs hod hlate hm hslen hsegs hcore kb hkb hjl hkn (hkb j hjl).lt.le hlogT htc hshW hshQ
+      hW hQ
   · rw [List.dropLast_concat, map_fst_take_succ hjl]
     exact roundBad_wordsList ((hm.roundBad_iff hslen hsegs hjl).mpr hrb)
 

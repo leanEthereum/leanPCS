@@ -13,12 +13,13 @@ public import PcsUse.Stable
 (`stateBad`), a root named before its tree or by its own message (`rootBad`), and two SHAKE256 messages of one state
 (`shakeBad`).
 
-**`not_lostWon`**: on a transcript with none of them and no unstable root (`PcsUse.stableBad`), a chain of the
+**`not_lostWon`** (`Pi1.Sound.Chain.Main`): on a transcript with none of them, none of the out-of-domain events
+(`Pi1.Sound.Chain.Ood`) and no unstable root (`PcsUse.stableBad`), a chain of the
 transcript (`ChainIn`: a label, then messages each starting with the state its predecessor's answer leaves) read with
 the words leanPCS's extractor reads under its commitments from a prefix of the transcript is not lost at the start and
 won at the end. For the round `j` the round-by-round argument finds (`RbrPiop.exists_bad_of_lostWon`), at the step
 round `j`'s message is first answered: the messages before it and the label are born before it (`born_before`) and
-its walk back finds them (`walk_eq`); the extracted words are among the candidates there (`mem_candsOf`); so its
+its walk back finds them (`walk_eq`); the extracted words are the choices there (`mem_survOf`); so its
 answer is in `BadAt j`.
 -/
 

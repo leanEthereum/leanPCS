@@ -144,7 +144,8 @@ theorem born_ordered {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (
 
 /-- **A chain of a transcript off its bad answers is not lost at the start and won at the end.** -/
 theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T)
-    (hstab : ¬ FreshBad PcsUse.stableBad T) {lab : Spec.Bytes} {msgs : List (Spec.Bytes × RateAns)}
+    (hstab : ¬ FreshBad PcsUse.stableBad T) (hod : ¬ FreshRateBad (oodBad S) T) (hlate : ¬ FreshRateBad (lateBad S) T)
+    {Lc nmax : ℕ} (hsb : ShapesBound S Lc nmax) {lab : Spec.Bytes} {msgs : List (Spec.Bytes × RateAns)}
     (hc : ChainIn T lab msgs) (hlen : msgs.length ≤ S.rounds.length) {s : St} (hlab : S.label lab = some s)
     {log : Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
     {ws : List (Option Words)} (hws : ∀ k (hk : k < msgs.length), WordsAt S log k msgs[k].1 (ws.getD k none)) :
@@ -197,7 +198,7 @@ theorem not_lostWon {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (a
     next sh cm hcs =>
       obtain ⟨W, hW, hwe⟩ := hw
       rw [hcs, hwe]
-      refine ⟨W, mem_candsOf S R hf hstab (hkb i (by omega)) (by omega) hcs ?_ hKT hlog htc hW, rfl⟩
+      refine ⟨W, mem_survOf S R hf hod hlate hstab hsb (hkb i (by omega)) (by omega) hcs ?_ hKT hlog htc hW, rfl⟩
       rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | rfl
       · exact ((hord j hjl).2 i h).le
       · exact le_rfl

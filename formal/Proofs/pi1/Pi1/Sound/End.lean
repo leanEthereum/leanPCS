@@ -144,25 +144,29 @@ theorem setupCosts : ∀ shape ∈ shapes,
   rw [setupShape_23 shape hs]
   exact ⟨commitCost_23, openCost_23⟩
 
-/-- From `2^152` calls on, `ksBound` is at least one. -/
-theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 152 ≤ Q) : 1 ≤ ksBound Q := by
-  have hQ' : (2 : ℚ) ^ 152 ≤ Q := by exact_mod_cast hQ
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
+/-- From `2^157` calls on, `ksBound` is at least one. -/
+theorem one_le_ksBound {Q : ℕ} (hQ : 2 ^ 157 ≤ Q) : 1 ≤ ksBound Q := by
+  have hQ' : (2 : ℚ) ^ 157 ≤ Q := by exact_mod_cast hQ
   unfold ksBound
-  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 152 := by
+  have h1 : 1 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 157 := by
     rw [le_div_iff₀ (by positivity)]
     linarith
-  exact le_add_of_le_of_nonneg (le_add_of_le_of_nonneg h1 (by positivity)) (by positivity)
+  have h0 : 0 ≤ ((Q : ℚ) + 2 ^ 41) / 2 ^ 162 := by positivity
+  have h2 : 0 ≤ ((Q : ℚ) + 2 ^ 41) ^ 2 / 2 ^ 313 := by positivity
+  linarith
 
 /-- **π1's knowledge soundness from the rounds' bound**: `KnowledgeSoundness` of the extractor that decodes `C1`'s
 words with `decode`, given a verifier of at most `Qv` calls, the rounds' bound `err`, and the three terms within
-`ksBound` below `2^152` calls (above, `ksBound` is at least one). -/
+`ksBound` below `2^157` calls (above, `ksBound` is at least one). -/
 theorem knowledgeSoundness_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode) {err : ℕ → ℚ}
     (hr : RoundsBound decode err)
-    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 152,
+    (harith : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 157,
       pcsTerm Qv Q + setupTerm deployment Q + err Q ≤ ksBound Q) :
     KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) := by
   intro deployment hd hval adversary Q h
-  by_cases hQ : Q < 2 ^ 152
+  by_cases hQ : Q < 2 ^ 157
   · exact (knowledgeSoundness_le deployment hv decode hr hd hval (setupShape_valid _ hd) (setupCosts _ hd).1
       (setupCosts _ hd).2 adversary h
       (lt_trans hQ (by norm_num))).trans (harith deployment hd Q hQ)

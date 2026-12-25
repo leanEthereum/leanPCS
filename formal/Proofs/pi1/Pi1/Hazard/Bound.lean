@@ -140,8 +140,20 @@ theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : chainSum L B n ≤ 2 
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
+/-- **No commitment, no out-of-domain event** but a root found after its point was asked: `X² / 2^319`. -/
+theorem oodChainBound_le {n : ℕ} (X : ℕ) : oodChainBound 0 n 0 0 X ≤ (X : ℚ) ^ 2 / 2 ^ 319 := by
+  unfold oodChainBound
+  simp only [zero_mul, mul_zero, zero_add, Nat.cast_zero]
+  push_cast
+  have hX : (0 : ℚ) ≤ (X : ℚ) ^ 2 := sq_nonneg _
+  ring_nf
+  linarith
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The capacity-bad steps' and the chain's terms are within `hazardBound`** at `Q + 2^41` calls. -/
-theorem arith_le (Q : ℕ) : capTerm (Q + 2 ^ 41) + errHazard (Q + 2 ^ 41) ≤ hazardBound Q := by
+theorem arith_le (Q : ℕ) :
+    capTerm (Q + 2 ^ 41) + (errHazard (Q + 2 ^ 41) + ((Q + 2 ^ 41 : ℕ) : ℚ) ^ 2 / 2 ^ 319) ≤ hazardBound Q := by
   unfold capTerm errHazard hazardBound
   push_cast
   have hX : (0 : ℚ) ≤ (Q : ℚ) + 2 ^ 41 := by positivity
@@ -155,6 +167,8 @@ theorem c2Round_le {shape : Shape} (hs : shape ∈ shapes) : c2Round shape + 2 �
 theorem validate_of {shape : Shape} (hs : shape ∈ shapes) : shape.validate = true := by
   rcases Pi1.shape_cases hs with rfl | rfl <;> decide +kernel
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The merge hazard's bound**, given `reduceRels = nfRels` at valid shapes: at the reference shapes, an adversary
 of at most `Q` calls of `π`, `π⁻¹` hits the merge hazard in `hazardExperiment` with probability at most
 `hazardBound Q`. -/
@@ -178,12 +192,18 @@ theorem Pr_hazard_le_of
         (fun r ↦ LostWonIn (hazardSpec deployment.shape) (hazardR deployment.shape) (LeanPcs.commitQueries r.2)) :=
     (PcsUse.Pr_run_le_of_always (always_hazard hnf' adversary) fun _ hP hE ↦ hP hE).trans (PcsUse.Pr_run_or_le _ _ _)
   have h2 := PcsUse.capBad_le _ hc
-  have h3 := Pr_lostWon_le (hazardSpec deployment.shape) (hazardR deployment.shape) _ hc (listBound _) (counts_le hd)
+  have hsb : ShapesBound (hazardSpec deployment.shape) 0 0 :=
+    ⟨fun k _ chunk sh cm h ↦ by simp [hazardSpec, specOf] at h, fun sh hsh ↦ by simp [hazardSpec, specOf] at hsh⟩
+  have h3 := Pr_lostWon_le (hazardSpec deployment.shape) (hazardR deployment.shape) _ hc (listBound _) hsb
+    (counts_le hd)
   have h4 := chainBound_le (chainSum_le deployment.shape) hn (Q + 2 ^ 41)
+  have h4' := oodChainBound_le (n := (hazardSpec deployment.shape).rounds.length) (Q + 2 ^ 41)
+  have hs0 : (hazardSpec deployment.shape).shapes.length = 0 := by simp [hazardSpec, specOf]
+  rw [hs0] at h3
   have h5 := arith_le Q
   rw [PcsUse.Pr_run_recorded]
   unfold capTerm at h5
-  exact h1.trans ((add_le_add h2 (h3.trans h4)).trans h5)
+  exact h1.trans ((add_le_add h2 (h3.trans (add_le_add h4 h4'))).trans h5)
 
 /-- **The merge hazard's bound** (`Pi1.Hazard.Pr_hazard_le`): at the reference shapes, an adversary of at most `Q`
 calls of `π`, `π⁻¹` hits the merge hazard with probability at most `hazardBound Q`. -/

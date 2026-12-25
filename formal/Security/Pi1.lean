@@ -128,17 +128,18 @@ def BreaksKnowledgeSoundness (extractor : Extractor) (deployment : Deployment) (
     ¬ Spec.KeccakVm.KvHolds deployment.program outcome.attempt.publicInput
       (extractor deployment outcome.attempt.publicInput outcome.attempt.stream outcome.log)
 
-/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-152` a call, charged on the adversary's calls
-and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds after the Fiat–Shamir
-chain's lists (the sum over its rounds of each round's error times the lists of the commitments before it, twice
-leanPCS's level-0 Johnson lists: at most `2^-152` at both shapes, `Pi1.Sound.hcs_of`; `C2`'s round dominant, the
-identities' degrees at `t` summed, `2^24.5` and `2^21.9`, after both lists); `2^-157` a call for leanPCS's
+/-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`: `2^-162` a call, charged on the adversary's calls
+and `2^41` more (the setup's commitment, the verifier's `2^8 + 2`), for π1-rec4's rounds on the Fiat–Shamir chain
+(the sum over its rounds of each round's error times the words its commitments can be read as before it: two a
+commitment, the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer in each of two
+readings; at most `2^-163` at both shapes, `Pi1.Sound.hcs_of`), and the out-of-domain events (two candidates made to
+agree, a candidate made to fit late, below `2^-170`); `2^-157` a call for leanPCS's
 extraction of the three claims and of the setup (its commitment's `2^21` calls and its honest opening's `2^31`); the
 collisions (the transcript's 40-byte states, leanPCS's digests), quadratic:
-`(Q + 2^41) / 2^152 + (Q + 2^41) / 2^157 + (Q + 2^41)² / 2^313`; 151.95 bits as `−log₂ sup ε/T`, `T = Q + 2^41`,
-the linear terms the limit. -/
+`(Q + 2^41) / 2^162 + (Q + 2^41) / 2^157 + (Q + 2^41)² / 2^313`; 155.98 bits as `−log₂ sup ε/T`, `T = Q + 2^41`
+(the linear terms alone, 156.96 bits). -/
 def ksBound (Q : Nat) : Rat :=
-  ((Q : Rat) + 2 ^ 41) / 2 ^ 152 + ((Q : Rat) + 2 ^ 41) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 313
+  ((Q : Rat) + 2 ^ 41) / 2 ^ 162 + ((Q : Rat) + 2 ^ 41) / 2 ^ 157 + ((Q : Rat) + 2 ^ 41) ^ 2 / 2 ^ 313
 
 /-- **Knowledge soundness of π1-rec4** for the extractor `extractor`, at each reference shape and every program in
 scope (`Deployment.Valid`): an adversary of at most `Q` calls of `π`, `π⁻¹`, whatever the setup commitment, makes π1

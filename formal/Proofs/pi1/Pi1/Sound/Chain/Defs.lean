@@ -4,6 +4,7 @@ module
 
 public import Pi1.Sound.Rate.Fresh
 public import Pi1.Rounds.Rbr
+public import LeanPcs.Sound.Extractor
 
 /-!
 # A Fiat–Shamir chain of `n` rounds
@@ -16,12 +17,13 @@ out-of-domain answer the chunk names), the values the round-by-round argument re
 off a rate answer; and the statement a label names.
 
 A round-by-round PIOP on its rounds (`Pi1.Rounds.RbrPiop S.rounds St Words`) reads the opened transcript: each round's
-words under its commitment (a candidate), its values, its challenges. **`chainBad`**: a message's first rate answer
-`a` is bad when, for some round `j`, the message is a chain message whose `j` previous chain messages and label the
-evaluations before it give (`walk`, by states), and for some choice of words among the candidates under the roots
-the messages name (`choices`, leanPCS's level-0 lists), `a`'s challenges turn round `j`'s state from lost to won.
-**`card_chainBad_le`**: at most `Σ_(j < n) (Π_(k ≤ j) L k) · B j` answers, `L k` round `k`'s list bound (one without
-a commitment) and `B j` the rate answers turning round `j`.
+words under its commitment, its values, its challenges. **`chainBad`**: a message's first rate answer `a` is bad when,
+for some round `j`, the message is a chain message whose `j` previous chain messages and label the evaluations before
+it give (`walk`, by states), and for some choice of words under the commitments the messages name (`choices`: the sole
+candidate of leanPCS's level-0 list that fits the commitment's out-of-domain answer on the point as far as the
+evaluations know it, `survOf`, in each of two readings of the word), `a`'s challenges turn round `j`'s state from lost
+to won. **`card_chainBad_le`**: at most `Σ_(j < n) (Π_(k ≤ j) L k) · B j` answers, `L k` round `k`'s choices (two
+with a commitment, one without) and `B j` the rate answers turning round `j`.
 -/
 
 @[expose] public section
@@ -45,6 +47,8 @@ structure ChainSpec (St : Type) where
   chals : ℕ → RateAns → List E
   /-- The statement a label names. -/
   label : Bytes → Option St
+  /-- The shapes the commitments are at. -/
+  shapes : List Spec.LeanPcs.Shape
 
 variable {St : Type} (S : ChainSpec St)
 
@@ -83,42 +87,50 @@ theorem length_walk {H : RateEvals} : ∀ {k : ℕ} {x lab : Bytes} {prev : List
 /-- The digests of rate evaluations. -/
 def digests (H : RateEvals) : PcsUse.Evals := H.map fun p ↦ (p.1, p.2.digest)
 
-/-- **The words the extractor may read under a root**, as far as `H` answers (membership's `candsOf`): a candidate's
-of the word under the root, or of the word under no answer. -/
-def candsOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (r : Digest320) : Set (Vector K (2 ^ shape.n)) :=
-  {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
-      (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval (digests H)) shape r), q.values = w} ∪
-    {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape)
-      (LeanPcs.wordUnder (fun _ ↦ none) shape r), q.values = w}
+/-- The answers of rate evaluations' digests. -/
+abbrev ansOf (H : RateEvals) : Bytes → Option Digest320 := LeanPcs.Protocol.Rpm.lookupEval (digests H)
 
-/-- A valid shape's candidates under a root are at most `2 · listMax0 shape`. -/
-theorem candsOf_facts {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (H : RateEvals) (r : Digest320) :
-    (candsOf shape H r).Finite ∧ (candsOf shape H r).ncard ≤ 2 * LeanPcs.listMax0 shape := by
-  have himg : ∀ W, {w | ∃ q ∈ LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate (LeanPcs.thr0 shape) W,
-      q.values = w} = (fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
-        (LeanPcs.thr0 shape) W := fun W ↦ by
-    ext w
-    simp
-  have hpart : ∀ W, ((fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n shape.logInvRate
-      (LeanPcs.thr0 shape) W).Finite ∧ ((fun q ↦ q.values) '' LeanPcs.Protocol.EndToEnd.Candidates shape.n
-        shape.logInvRate (LeanPcs.thr0 shape) W).ncard ≤ LeanPcs.listMax0 shape := fun W ↦ by
-    obtain ⟨hf, hn⟩ := LeanPcs.candidates_facts hv W
-    exact ⟨hf.image _, (Set.ncard_image_le hf).trans hn⟩
-  unfold candsOf
-  rw [himg, himg]
-  obtain ⟨hf1, hn1⟩ := hpart (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval (digests H)) shape r)
-  obtain ⟨hf2, hn2⟩ := hpart (LeanPcs.wordUnder (fun _ ↦ none) shape r)
+/-- **The out-of-domain point of a root** at `n` variables, as far as `H` answers it. -/
+abbrev ptOf (H : RateEvals) (n : ℕ) (r : Digest320) : List (Option E) := LeanPcs.pointOf (ansOf H) n r
+
+/-- **The sole survivor's words**: the words of the one candidate of `W` that fits `v` on `p`, if there is one. -/
+def soleOf (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E)) (v : E) :
+    Set (Vector K (2 ^ shape.n)) :=
+  {w | ∃ q, LeanPcs.survivors shape.n shape.logInvRate (LeanPcs.thr0 shape) W p v = {q} ∧ q.values = w}
+
+/-- **The words the extractor may read under a commitment**, as far as `H` answers: the sole survivor's of the word
+under the root, and of the word under no answer, on the out-of-domain point as far as `H` knows it. -/
+noncomputable def survOf (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
+    Set (Vector K (2 ^ shape.n)) :=
+  soleOf shape (LeanPcs.wordUnder (ansOf H) shape cm.root) (ptOf H shape.n cm.root) cm.oodValue ∪
+    soleOf shape (LeanPcs.wordUnder (fun _ ↦ none) shape cm.root) (ptOf H shape.n cm.root) cm.oodValue
+
+/-- A sole survivor's words are at most one. -/
+theorem soleOf_subsingleton (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E))
+    (v : E) : (soleOf shape W p v).Subsingleton := by
+  rintro w ⟨q, hq, rfl⟩ w' ⟨q', hq', rfl⟩
+  rw [hq] at hq'
+  rw [Set.singleton_eq_singleton_iff.mp hq']
+
+/-- **At most two words under a commitment.** -/
+theorem survOf_facts (shape : Spec.LeanPcs.Shape) (H : RateEvals) (cm : Spec.LeanPcs.Commitment) :
+    (survOf shape H cm).Finite ∧ (survOf shape H cm).ncard ≤ 2 := by
+  have h : ∀ W, (soleOf shape W (ptOf H shape.n cm.root) cm.oodValue).Finite ∧
+      (soleOf shape W (ptOf H shape.n cm.root) cm.oodValue).ncard ≤ 1 := fun W ↦
+    ⟨(soleOf_subsingleton _ _ _ _).finite, Set.ncard_le_one_iff_subsingleton.mpr (soleOf_subsingleton _ _ _ _)⟩
+  obtain ⟨hf1, hn1⟩ := h (LeanPcs.wordUnder (ansOf H) shape cm.root)
+  obtain ⟨hf2, hn2⟩ := h (LeanPcs.wordUnder (fun _ ↦ none) shape cm.root)
   exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
 
-/-- **Round `k`'s choices of words**, its chunk `chunk`: the candidates under the root it names, none without a
-commitment. -/
-def ChainSpec.choices (H : RateEvals) (k : ℕ) (chunk : Bytes) : Set (Option Words) :=
+/-- **Round `k`'s choices of words**, its chunk `chunk`: the words under the commitment it names (`survOf`), none
+without a commitment. -/
+noncomputable def ChainSpec.choices (H : RateEvals) (k : ℕ) (chunk : Bytes) : Set (Option Words) :=
   match S.commit k chunk with
   | none => {none}
-  | some (sh, cm) => (fun w ↦ some ⟨sh.n, w⟩) '' candsOf sh H cm.root
+  | some (sh, cm) => (fun w ↦ some ⟨sh.n, w⟩) '' survOf sh H cm
 
 /-- The choices of the chain messages `xs` (without their suffix byte), in order. -/
-def ChainSpec.choiceList (H : RateEvals) (xs : List Bytes) : List (Set (Option Words)) :=
+noncomputable def ChainSpec.choiceList (H : RateEvals) (xs : List Bytes) : List (Set (Option Words)) :=
   xs.zipIdx.map fun (x, k) ↦ S.choices H k (x.drop Spec.Pi1.stateBytes)
 
 /-- **The opened rounds** of chain messages with their answers, at a choice of words `ws`. -/
@@ -134,7 +146,7 @@ def ChainSpec.openedAt (ws : List (Option Words)) (j : ℕ) (x : Bytes) : Option
 variable (R : RbrPiop S.rounds St Words)
 
 /-- **Round `j`'s bad answers**: `m` a chain message whose `j` previous messages and label `H` gives, and a choice of
-words among the candidates under the roots they name with which `a`'s challenges turn round `j` from lost to won. -/
+words under the commitments they name (`choices`) with which `a`'s challenges turn round `j` from lost to won. -/
 def BadAt (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
   m.getLast? = some shakeTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧ ∃ s, S.label lab = some s ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws (S.choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧

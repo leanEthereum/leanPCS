@@ -189,9 +189,10 @@ before it, so its verdict means something only with the openings.
 
 ## 8. Soundness
 
-Each challenge's error is a Schwartz–Zippel bound times the lists of the commitments it is drawn against (`L_1` before
-`C2`, `L_1 L_2` after; the setup honest, `L = 1`); a wide query is charged the sum of its challenges' errors. At 128
-signatures, before the lists (`params/leanvm_univariate_params.py`, `rounds(.., "rec4")`):
+Each challenge's error is a Schwartz–Zippel bound, charged over the one element of each commitment's level-0 list that
+its out-of-domain answer singles out ([`recursion.md`](recursion.md) §7; the setup honest), plus a query's
+out-of-domain events; a wide query is charged the sum of its challenges' errors. At 128 signatures
+(`params/leanvm_univariate_params.py`, `rounds(.., "rec4")`):
 
 | query | error |
 |---|---|
@@ -202,14 +203,15 @@ signatures, before the lists (`params/leanvm_univariate_params.py`, `rounds(.., 
 | the batch's pairs | `8/|E|` each (degree 8); the plain round `2/|E|` |
 
 The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
-stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `t`'s call,
-`(Σ deg + 6)/|E| · L_C1 L_C2`. With leanPCS's openings (`2^-160` a query, charged once) and lists (`listHi`), a query's
-error is `2^-150.54` at 128 signatures, `2^-150.95` at 8, `2^-149.85` at 400 (`params/leanvm_univariate_params.py`:
-the rounds alone, not a security level). The Lean (`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md))
-charges the rounds summed, not the weakest, and bounds them by `2^-152` a call at 8 and 128 signatures (the
-identities' degrees bounded column by column, leanPCS's sharp level-0 lists; `C2`'s round dominant), with the
+stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `α`'s call
+(`2^-166.3` at 128 signatures). With leanPCS's openings (`2^-160` a query, charged once), a query's error is
+`2^-159.98` at 128 signatures, `2^-160.00` at 8, `2^-159.95` at 400 (`params/leanvm_univariate_params.py`: the rounds
+alone, not a security level; charged over the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean
+(`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two
+words a commitment (the survivor in each of two readings of the word): `2^-163` a call at 8 and 128 signatures, with
+the out-of-domain events below `2^-170`, `2^-157` for the extraction of the claims and the setup, and the
 transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's `2^1088` rate values leave a given
-state): **151.95 bits**, the worst case over every adversary and every number of calls `T` as `−log₂ sup ε/T` (151.95
+state): **155.98 bits**, the worst case over every adversary and every number of calls `T` as `−log₂ sup ε/T` (155.63
 accepted by its recorded graph; with a 32-byte state the collisions, `2^250`, capped them at 125.0 and 124.5), in the
 random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
 commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
