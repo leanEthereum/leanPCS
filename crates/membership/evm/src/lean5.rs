@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The deployed v5d contract's recorded graph as Lean data, `formal/Spec/Membership/Data/Graph.lean` (`Spec.Evm.Graph`,
+//! The deployed v5e contract's recorded graph as Lean data, `formal/Spec/Membership/Data/Graph.lean` (`Spec.Evm.Graph`,
 //! which `Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the membership circuit's
 //! index commitment at `2^22` rows, its nodes and words in [`crate::lean_evm`]'s mapping (the one `lake exe
 //! evm-graph-diff` checks against the bytecode on revm), its claims, the seed's prefix (the transcript's name and the
@@ -26,8 +26,8 @@ fn lean_node(text: &str) -> String {
         "+" => format!(".add {} {}", t[1], t[2]),
         "*" => format!(".mul {} {}", t[1], t[2]),
         "f" => format!(".frob {}", t[1]),
-        "s" => ".seed".into(),
-        "a" => format!(".absorb {} [{}]", t[1], t[2..].join(", ")),
+        "S" => ".shakeSeed".into(),
+        "A" => format!(".shakeAbsorb {} [{}]", t[1], t[2..].join(", ")),
         "l" => format!(".low {}", t[1]),
         other => panic!("a membership graph's node {other}"),
     }

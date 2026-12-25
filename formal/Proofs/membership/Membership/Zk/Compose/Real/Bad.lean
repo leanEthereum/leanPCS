@@ -11,9 +11,9 @@ public import Membership.Zk.Compose.Real.Unif
 
 On every recorded run of the reporting game (`deployedGameF`) a report is a degenerate event of the transcript
 (`always_recorded_deployedGameF`, from `good_proveCellsHFG` at the deployed index), so a capacity collision
-(`PcsUse.capBad_le`), a fresh Keccak-256 answer whose challenge lies in `fixedSet` (at most `2^68` values, `2^196`
-digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (`2^192` digests:
-`PcsUse.rawFresh_le`): `17 / 2^128` a call. The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
+(`PcsUse.capBad_le`), a fresh answer in `fixedBad fixedSet` (a Keccak-256 challenge in `K` or a SHAKE256-320 one in
+`fixedSet`, at most `2^196` digests: `PcsUse.fresh_le`) or a fresh duplex answer whose challenge is in `K` (`2^192`
+digests: `PcsUse.rawFresh_le`): `17 / 2^128` a call. The game makes at most `N + 2^33` calls (`deployedGameF_cost`), so:
 
 * **`deployedBad_holds`**: `DeployedBad`, given `wiringCheck`;
 * **`realClosePre_holds`**: the first step of membership's zero knowledge.
@@ -68,13 +68,10 @@ theorem always_recorded_deployedGameF (hW : Completeness.wiringCheck = true) {γ
 
 /-! ## The bound -/
 
-theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
+theorem card_fixedSet_le : 2 ^ 64 + fixedSet.card ≤ 2 ^ 68 := by
   have hA : Completeness.alphaBad.card ≤ 2 ^ 24 + 6 :=
     (Finset.card_le_card Finset.subset_union_left).trans Completeness.card_alphaBadC_le
-  have _ : LeanPcs.Zk.Masked.ZkLayout := Membership.Zk.W.wZkLayout
-  have hK : (Finset.univ.filter fun e : E ↦ inK e = true).card ≤ 2 ^ 64 := LeanPcs.Zk.card_filter_inK_le
   have hS := card_sNear_le
-  have h1 := Finset.card_union_le (Completeness.alphaBad ∪ sNear ∪ {1}) (Finset.univ.filter fun e : E ↦ inK e = true)
   have h2 := Finset.card_union_le (Completeness.alphaBad ∪ sNear) {1}
   have h3 := Finset.card_union_le Completeness.alphaBad sNear
   have h4 : ({1} : Finset E).card = 1 := Finset.card_singleton _
@@ -115,7 +112,7 @@ theorem deployedBad_holds (hW : Completeness.wiringCheck = true) : DeployedBad :
       (PcsUse.fresh_le _ hc (fixedBad fixedSet) (b := 2 ^ 196) fun L m _ ↦
         (card_fixedBad_le fixedSet L m).trans (by
           have := card_fixedSet_le
-          calc fixedSet.card * 2 ^ 128 ≤ 2 ^ 68 * 2 ^ 128 := Nat.mul_le_mul_right _ this
+          calc (2 ^ 64 + fixedSet.card) * 2 ^ 128 ≤ 2 ^ 68 * 2 ^ 128 := Nat.mul_le_mul_right _ this
             _ = 2 ^ 196 := by norm_num))
       (PcsUse.rawFresh_le _ hc PcsUse.foldBad PcsUse.card_foldBad_le)))).trans ?_)
   refine le_of_eq_of_le ?_

@@ -1,4 +1,4 @@
--- New here: membership v5d's completeness, from the honest algebra, the run at a function and the probabilistic
+-- New here: membership v5e's completeness, from the honest algebra, the run at a function and the probabilistic
 -- bounds of the PCS layer.
 module
 
@@ -180,7 +180,7 @@ theorem zero (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
 
 /-! ## Completeness -/
 
-/-- **Membership v5d's completeness**, given the PCS layer's bound (`Needs`), the algebra's `ConsistentHonest` and the
+/-- **Membership v5e's completeness**, given the PCS layer's bound (`Needs`), the algebra's `ConsistentHonest` and the
 evaluated `wiringCheck`. -/
 theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) (h : Needs) :
     Security.Membership.Completeness := by
@@ -202,19 +202,19 @@ theorem completeness_of_needs (hC : ConsistentHonest) (hW : wiringCheck = true) 
   · refine (Pr_run_le_one _ _).trans ?_
     have hq : (2 : ℚ) ^ 200 ≤ Q := by exact_mod_cast Nat.le_of_not_lt hQs
     have h3 := LeanPcs.Complete.completenessBound_nonneg (Q + proofCalls)
-    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 160 := by
+    have h4 : (1 : ℚ) ≤ ((Q : ℚ) + proofCalls) / 2 ^ 165 := by
       rw [le_div_iff₀ (by positivity)]
-      have : (2 : ℚ) ^ 160 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
+      have : (2 : ℚ) ^ 165 ≤ 2 ^ 200 := pow_le_pow_right₀ (by norm_num) (by norm_num)
       linarith [(Nat.cast_nonneg proofCalls : (0 : ℚ) ≤ proofCalls)]
-    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 := by positivity
+    have h5 : (0 : ℚ) ≤ ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 318 := by positivity
     exact h4.trans (le_add_of_le_of_nonneg (le_add_of_nonneg_right h5) (by positivity))
 
-/-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS
+/-- **Membership v5e's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`) and the PCS
 layer's bound (`Needs`). -/
 theorem completeness (hW : wiringCheck = true) (h : Needs) : Security.Membership.Completeness :=
   completeness_of_needs consistentHonest hW h
 
-/-- **Membership v5d's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`): an adversary of
+/-- **Membership v5e's completeness**, given the evaluated `wiringCheck` (`lake exe eip-check-wiring`): an adversary of
 at most `Q` calls of `π`, `π⁻¹` chooses a statement and a witness in scope, and the honest frame is rejected, or none
 is made, with probability at most `Security.Membership.completenessBound Q`. -/
 theorem completeness_holds (hW : wiringCheck = true) : Security.Membership.Completeness :=

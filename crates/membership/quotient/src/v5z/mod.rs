@@ -15,8 +15,9 @@
 //! **v5c** (`docs/membership.md`, 2026-12-19): v5z with the copy argument's slot at `y` the cells `ũ(y)`, `ṽ(y + 1)`
 //! and the row's cells placed so that the slot at a row's point holds the gate's product `X, C`: the proof reveals
 //! `X, C` and `S = V + Y` (three row values instead of four, 24 bytes of calldata fewer), the witness claim at a point
-//! of the conic of rank-one points that read `W` through them alone. **v5d** is v5c as the PIOP of a leanPCS proof frame
-//! (`docs/frame.md`): its transcript [`NAME`] seeded by the frame's resolved claim ([`verifier::label`]).
+//! of the conic of rank-one points that read `W` through them alone. **v5e** is v5c as the PIOP of a leanPCS proof frame
+//! (`docs/frame.md`): its transcript [`NAME`] seeded by the frame's resolved claim ([`verifier::label`]), a
+//! SHAKE256-320 chain with a 40-byte state ([`crate::transcript`]).
 //!
 //! **Notation.** `m = log_rows + 2`, `n = 2^m` cells, `n' = n/2`, `T' = span(β_0 .. β_{m-2})` (`n'` points),
 //! `R' = span(β_1 .. β_{m-2})` (the rows), `γ = β_{m-1}`, `Z' = w_{m-1}` vanishing on `T'`. Row `r` (point
@@ -39,7 +40,7 @@ mod tests;
 pub mod verifier;
 
 /// The transcript's name, the label's first bytes ([`verifier::label`]).
-pub const NAME: &[u8] = b"membership-v5d";
+pub const NAME: &[u8] = b"membership-v5e";
 
 /// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
 pub const MIN_LOG_ROWS: usize = 14;

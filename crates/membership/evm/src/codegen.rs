@@ -3,22 +3,29 @@
 // the assembly now `crates/evm_link`'s (`front`, `assemble`), this file the code of each node, the entry and the
 // outputs; with leanPCS, 40-byte roots; since 2026-12-19 (`docs/frame.md`) the PIOP contract of a leanPCS
 // proof frame: its input the frame's resolved claim and transcript, the circuit's commitment in its code, and the
-// statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`). MIT OR Apache-2.0; see AGENTS.md.
+// statement `pcs_statement` of its claims returned (`evm_link::Item::Statement`); the transcript's chain
+// SHAKE256-320 on EIP-8563's `KECCAKF1600` (`evm_link::sponge`), its state in a sponge buffer of memory.
+// MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode: straight-line code, a value used once left on the stack and a shared one
 //! kept in a memory slot, which is reused after its last read.
 
 use evm_link::front::{self, Check, Dag, Piece, Source};
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, DUP1, DUP2, FIELD_MUL, KECCAK256, MSTORE, OR, PUSH0, SHL,
-    SHR, SWAP1, XOR, push, push_usize, word,
+    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, DUP1, DUP2, FIELD_MUL, MLOAD, MSTORE, OR, POP, PUSH0,
+    SHL, SHR, SWAP1, XOR, push, push_usize, word,
 };
+use evm_link::sponge::{self, SHAKE_PAD};
 use evm_link::{LeanClaimWords, Options, StatementSpec};
 
 use crate::record::{Graph, Node};
 
-/// Memory below the slots is scratch for hashing: the seed's label (the name, the circuit's commitment, the resolved
-/// claim: from `32 − L` to 194), or a state and the scalars it absorbs.
-const SEED_SCRATCH: usize = 0xe0;
+/// The transcript's memory, below the slots (`quotient::transcript`: a SHAKE256-320 chain): the seed's label (the name,
+/// the circuit's commitment, the resolved claim: from `32 − L` to 194) and its padding, to 335 at most; the sponge's
+/// state, 200 bytes at [`STATE`], whose first 40 are the chain's state from one hash to the next; a chain message (the
+/// state, then the scalars' words) and its padding at [`MESSAGE`], to 879 at most.
+const STATE: usize = 0x160;
+const MESSAGE: usize = 0x240;
+const TRANSCRIPT_MEMORY: usize = 0x380;
 
 /// The longest transcript name the seed lays out: the low bytes of the word at 0.
 const MAX_NAME: usize = 32;
@@ -149,9 +156,10 @@ impl Dag for Nodes<'_> {
             // The label: the name, the circuit's commitment (its 40-byte root and out-of-domain answer, two constants of
             // the code), then the resolved claim copied from the input, `L + 64 + 98` bytes from `32 − L` for a name
             // of `L` bytes. The name is the low `L` bytes of the word at 0; the commitment's words at 32 and 64, the
-            // claim at 96.
+            // claim at 96. Its SHAKE256 left at `STATE`; the node's word the state's bytes `8 .. 40`.
             Node::Seed => {
                 let name = self.name;
+                let label = name.len() + 64 + CLAIM_BYTES;
                 vec![
                     bytes(&[
                         &push(name),
@@ -171,20 +179,35 @@ impl Dag for Nodes<'_> {
                     bytes(&[
                         &push_usize(96),
                         &[CALLDATACOPY],
-                        &push_usize(name.len() + 64 + CLAIM_BYTES),
-                        &push_usize(MAX_NAME - name.len()),
-                        &[KECCAK256],
+                        &sponge::absorb(MAX_NAME - name.len(), label, STATE, SHAKE_PAD),
+                        &push_usize(STATE + 8),
+                        &[MLOAD],
                     ]),
                 ]
             }
-            // Every operand reaches the stack before any is written to the scratch words.
+            // The chain's step: the message, the state's 40 bytes (the sponge's first, as the step before left them:
+            // the chain is linear, so no other hash runs in between) and the scalars' words, hashed into `STATE`.
+            // Every operand reaches the stack before any is written; the state's word is dropped.
             Node::Hash(_, _, n) => {
                 let n = n as usize;
-                let mut code: Vec<u8> = (1..=n)
+                let mut code: Vec<u8> = (0..n)
                     .rev()
-                    .flat_map(|k| [&push_usize(32 * k)[..], &[MSTORE]].concat())
+                    .flat_map(|k| [&push_usize(MESSAGE + 40 + 32 * k)[..], &[MSTORE]].concat())
                     .collect();
-                code.extend([&[PUSH0, MSTORE][..], &push_usize(32 * (n + 1)), &[PUSH0, KECCAK256]].concat());
+                code.push(POP);
+                for at in [8, 0] {
+                    code.extend(
+                        [
+                            &push_usize(STATE + at)[..],
+                            &[MLOAD],
+                            &push_usize(MESSAGE + at),
+                            &[MSTORE],
+                        ]
+                        .concat(),
+                    );
+                }
+                code.extend(sponge::absorb(MESSAGE, 40 + 32 * n, STATE, SHAKE_PAD));
+                code.extend([&push_usize(STATE + 8)[..], &[MLOAD]].concat());
                 front::code(code)
             }
             Node::Low(_) => front::code([&push(&[0xff; 24])[..], &[AND]].concat()),
@@ -205,7 +228,9 @@ impl Dag for Nodes<'_> {
 pub struct Contract {
     pub code: Vec<u8>,
     pub field_muls: usize,
+    /// The transcript's SHAKE256-320 hashes (the seed and the chain's steps), and their `KECCAKF1600`s.
     pub hashes: usize,
+    pub permutations: usize,
     /// Memory it touches, in words.
     pub memory_words: usize,
 }
@@ -245,6 +270,10 @@ pub fn compile(
         Node::Hash(_, _, n) => *n as usize,
         _ => 0,
     });
+    assert!(
+        MESSAGE + sponge::message_extent(40 + 32 * absorbed.max().unwrap_or(0)) <= TRANSCRIPT_MEMORY,
+        "a chain message within the transcript's memory"
+    );
     // Not a call of the verifier: input of another length, value, a claim of other lengths than `32, 64`, or a
     // nonempty `piop_key` (the key's 12 bytes after the address, `22..34`, not all zero).
     let entry = [
@@ -275,7 +304,7 @@ pub fn compile(
             }),
         },
         outputs_tag: UNTAGGED,
-        scratch: SEED_SCRATCH.max(32 * (1 + absorbed.max().unwrap_or(0))),
+        scratch: TRANSCRIPT_MEMORY,
     };
     let compiled = front::compile(&source);
     let assembled = evm_link::assemble(&compiled.program, &Options::default());
@@ -288,6 +317,14 @@ pub fn compile(
         code: assembled.code,
         field_muls: used(&|node| matches!(node, Node::Mul(..))),
         hashes: used(&|node| matches!(node, Node::Hash(..) | Node::Seed)),
+        permutations: (graph.nodes.iter().zip(&compiled.uses))
+            .filter(|&(_, &uses)| uses > 0)
+            .map(|(node, _)| match *node {
+                Node::Seed => sponge::padded_len(name.len() + 64 + CLAIM_BYTES) / sponge::RATE,
+                Node::Hash(_, _, n) => sponge::padded_len(40 + 32 * n as usize) / sponge::RATE,
+                _ => 0,
+            })
+            .sum(),
         memory_words: assembled.memory_words,
     }
 }

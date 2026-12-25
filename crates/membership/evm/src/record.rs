@@ -27,11 +27,13 @@ pub enum Node {
     Add(u32, u32),
     Mul(u32, u32),
     Frobenius(u32),
-    /// The transcript's seed: the hash of the label.
+    /// The transcript's seed: SHAKE256-320 of the label (`quotient::transcript::chain_hash`), its value the word of
+    /// the state's bytes `8 .. 40`.
     Seed,
-    /// The transcript's step: the hash of a state and of the first `n` of these scalars.
+    /// The transcript's step: SHAKE256-320 of a state's 40 bytes and of the first `n` of these scalars' words, its
+    /// value as the seed's.
     Hash(u32, [u32; MAX_ABSORBED], u8),
-    /// The low 192 bits of a state: a challenge.
+    /// The low 192 bits of a state (its bytes `16 .. 40`): a challenge.
     Low(u32),
 }
 

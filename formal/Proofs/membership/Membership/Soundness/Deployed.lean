@@ -6,7 +6,7 @@ public import Membership.Claims.Accepts
 public import LeanPcs.Sound.PcsExtractor
 
 /-!
-# Membership v5d's knowledge soundness at the deployed instance
+# Membership v5e's knowledge soundness at the deployed instance
 
 The ingredients of `Core.lean` at the deployed circuit: F0's instance (`Membership.F0.deployedParams`, its (P5z),
 cells satisfying it spelling a witness) and the claims bridge (`Membership.Claims`: `W` and `T` read as F1's
@@ -42,7 +42,7 @@ noncomputable def deployed : Ingredients where
 noncomputable def membershipExtractor : Security.Membership.Extractor :=
   extractor LeanPcs.pcsExtractor deployed.decode
 
-/-- **Membership v5d's knowledge soundness**, given the PCS layer's three bounds at leanPCS's extractor. -/
+/-- **Membership v5e's knowledge soundness**, given the PCS layer's three bounds at leanPCS's extractor. -/
 theorem knowledgeSoundness (h : Needs LeanPcs.pcsExtractor) :
     Security.Membership.KnowledgeSoundness membershipExtractor :=
   knowledgeSoundness_of_needs deployed LeanPcs.pcsExtractor h

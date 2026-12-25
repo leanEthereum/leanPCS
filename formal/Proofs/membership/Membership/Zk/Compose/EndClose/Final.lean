@@ -36,22 +36,20 @@ theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h
 
 /-! ## `s` degenerate at `α` -/
 
-/-- A uniform coordinate is degenerate at `α` (`Completeness.SBad`) with probability at most
+/-- A uniform challenge is degenerate at `α` (`Completeness.SBad`) with probability at most
 `(5 · 2^23 + 12) / 2^192`. -/
-theorem prEvent_oodCoord_sBad_le (a : E) :
-    Pr{let y ← $ᵗ Common.KState320}[Membership.Completeness.SBad a (oodCoord (state320Equiv.symm y))] ≤
+theorem prEvent_shakeCoord_sBad_le (a : E) :
+    Pr{let y ← $ᵗ Common.KState320}[Membership.Completeness.SBad a (shakeCoord (state320Equiv.symm y))] ≤
       ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) := by
   classical
-  refine (prEvent_mono _ _ _ fun y hy ↦ (⟨oodCoord (state320Equiv.symm y),
-    Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hy⟩), rfl⟩ :
-      ∃ g ∈ (Finset.univ.filter (Membership.Completeness.SBad a)).toList,
-        oodCoord (state320Equiv.symm y) = g)).trans ?_
-  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ (fun g y ↦ oodCoord (state320Equiv.symm y) = g)
-    fun g _ ↦ prEvent_oodCoord_eq g).trans ?_
+  obtain ⟨S, hS, hc⟩ : ∃ S : Finset E, (∀ e, Membership.Completeness.SBad a e → e ∈ S) ∧
+      S.card ≤ 5 * 2 ^ 23 + 12 :=
+    ⟨_, fun e he ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ e, he⟩, Membership.Completeness.card_sBad_le a⟩
+  refine (prEvent_mono _ _ _ fun y hy ↦ hS _ hy).trans ((prEvent_shakeCoord_mem_le S).trans ?_)
   gcongr
-  rw [Finset.length_toList]
-  exact Membership.Completeness.card_sBad_le a
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 600 in
 /-- **`s` is degenerate at `α` but rarely, proved**: after a first phase in scope of at most `Q` calls, the decision
 is not constant and `s` is degenerate at `α` with probability at most `sError Q`. -/
 theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) :
@@ -61,13 +59,13 @@ theorem pr_preA_sBad_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : Sta
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   by_cases hbig : 2 ^ 197 ≤ Q
   · exact (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr (one_le_sError hbig))
-  refine (pr_preA_s_le start Q hQ Membership.Completeness.SBad prEvent_oodCoord_sBad_le).trans ?_
+  refine (pr_preA_s_le start Q hQ Membership.Completeness.SBad prEvent_shakeCoord_sBad_le).trans ?_
   have hc : ((5 * 2 ^ 23 + 12 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) =
       ENNReal.ofReal (((5 * 2 ^ 23 + 12 : ℕ) : ℝ) / 2 ^ 192) := by
     rw [mul_one_div, natCast_div_two_pow]
   rw [hc]
-  refine (add_le_add (commitBoundF_s_le (not_le.mp hbig)) le_rfl).trans ?_
-  rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
+  refine (add_le_add (commitBoundF_s_le (not_le.mp hbig)) (add_le_add (sCallsTerm_le Q) le_rfl)).trans ?_
+  rw [← ENNReal.ofReal_add (by positivity) (by positivity), ← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
   unfold sError
   push_cast

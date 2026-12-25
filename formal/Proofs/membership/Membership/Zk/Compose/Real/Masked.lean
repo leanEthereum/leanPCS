@@ -110,14 +110,12 @@ theorem prefixWith_natural (witness : Witness) :
       prefixWith (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) (fun c ↦ φ (lift c)) witness := by
   simp only [prefixWith, hbind, hpure, LeanPcs.Prover.commitH_natural φ hpure hbind]
 
-omit [LawfulMonad m] [LawfulMonad n] in
 /-- `alphaWith` commutes with a monad morphism applied to the permutation. -/
 theorem alphaWith_natural (statement : Statement) (indexCom wCom : Commitment) :
     φ (alphaWith π statement indexCom wCom) = alphaWith (fun x ↦ φ (π x)) statement indexCom wCom := by
   simp only [alphaWith, hbind, Membership.Completeness.initWith_natural φ hpure hbind,
     Membership.Completeness.sampleWith_natural φ hpure hbind]
 
-omit [LawfulMonad m] [LawfulMonad n] in
 theorem claimsWith_natural (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain)
     (cols : Columns) :
     φ (claimsWith π statement indexCom wCom tCom chain cols) =

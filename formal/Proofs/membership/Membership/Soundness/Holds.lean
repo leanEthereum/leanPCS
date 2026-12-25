@@ -6,12 +6,13 @@ public import Membership.Soundness.PcsBound
 public import Membership.Soundness.ChainBound
 
 /-!
-# Membership v5d's knowledge soundness
+# Membership v5e's knowledge soundness
 
 The PCS layer's three bounds hold at leanPCS's extractor (`needs_holds`: `frame_le`, `pcs_le`, `chain_le`), so
 **`knowledgeSoundness_holds`**: `Security.Membership.KnowledgeSoundness membershipExtractor`, with no hypothesis: an
 adversary of at most `Q` calls of `π`, `π⁻¹` makes an accepted frame from which the extractor finds no witness with
-probability at most `ksBound Q = (Q + 2^33)/2^126 + (Q + 2^33)²/2^255 + 3 · extractionBound (Q + 2^33)`.
+probability at most `ksBound Q`, the sum of its terms (`Security.Membership`: the chain's, the states', the frame's
+`h40`, the openings', the index's and the model's).
 -/
 
 @[expose] public section
@@ -24,7 +25,7 @@ theorem needs_holds : Needs LeanPcs.pcsExtractor where
   pcs := pcs_le
   chain := chain_le
 
-/-- **Membership v5d's knowledge soundness.** -/
+/-- **Membership v5e's knowledge soundness.** -/
 theorem knowledgeSoundness_holds : Security.Membership.KnowledgeSoundness membershipExtractor :=
   knowledgeSoundness needs_holds
 
