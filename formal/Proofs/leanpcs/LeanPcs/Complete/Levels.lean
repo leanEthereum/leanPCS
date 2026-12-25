@@ -348,7 +348,8 @@ theorem exists_ladder {shape : Shape} (h : shape.Valid) :
   split at hc
   · next first rest hl =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hc
-    exact ⟨first, rest, hl, hc.1.1.1, hc.1.1.2, hc.1.2, hc.2⟩
+    obtain ⟨⟨⟨hfold, hrate⟩, hok⟩, hall⟩ := hc
+    exact ⟨first, rest, hl, hfold, hrate, hok, hall⟩
   · exact absurd hc (by simp)
 
 /-! ## The opening -/

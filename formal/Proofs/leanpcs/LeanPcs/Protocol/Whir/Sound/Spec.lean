@@ -1136,9 +1136,10 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
       (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
-        obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hI.1.1 hB
-          hI.1.2.1 hI.1.2.2 hmu.1 W hW
-        exact ⟨h1, h2, h3, h4, hI.2⟩) (by simpa using M.eO)).bind' fun _ ↦
+        obtain ⟨⟨hR, hshape, hlen⟩, hr⟩ := hI
+        obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hR hB
+          hshape hlen hmu.1 W hW
+        exact ⟨h1, h2, h3, h4, hr⟩) (by simpa using M.eO)).bind' fun _ ↦
   (Spec.ofNoMove (Pre := fun h ↦ MidI1 μ ℓ₀ w i P P' pre B s rounds (commits h))
     (Post := fun z h ↦ MidI2 μ ℓ₀ w i P P' pre B s rounds z (commits h)) (T := 0)
     (noMoves_sampleN _).noMove M.eO1 fun h₀ hp ↦ by
@@ -1163,11 +1164,13 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
           (qs.map (wordOf (commits h) i)))) (commits h)) ∧
       ShapeOK i P (commits h) ∧ ∀ q ∈ qs, q < P.n) (T := 0) (eLam P' level.queries)
     fun h₀ hp ↦ by
+      obtain ⟨hI3, hqlen⟩ := hp
+      obtain ⟨⟨⟨-, hshape, -⟩, -⟩, hqs, -⟩ := id hI3
       rw [eLam, ENNReal.div_eq_inv_mul]
       refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun lam hlam ↦ ?_).trans
-        ((card_mid_lambda_le M.hκ M.gap s rounds z y qs _ hp.1).trans (by rw [hp.2]))))
+        ((card_mid_lambda_le M.hκ M.gap s rounds z y qs _ hI3).trans (by rw [hqlen]))))
       simp only [mem_filter, mem_univ, true_and, commits_append_sample, hmu.1, not_and] at hlam ⊢
-      exact fun h ↦ hlam h hp.1.1.1.2.1 hp.1.2.1).bind' fun lam ↦
+      exact fun h ↦ hlam h hshape hqs).bind' fun lam ↦
   (Spec.queryP (Pre := fun h ↦ (LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ)
       (nextPred i P P' M.hκ B rounds) (glueLevel s lam (logN - s.alphas.length) z y qs
         (powers lam qs.length) (batchedOf i rounds (powers lam qs.length)
@@ -1559,16 +1562,15 @@ theorem finalQueries_escRet_le {εmax : ENNReal} (level : Spec.Whir.Level) (hw :
           novelEval folded (subspaceAt (μ - s.alphas.length) (K.ofBits qq)))) = true) qs (commits h))
       h₀ [] (sampleQueries (μ - s.alphas.length + level.logInvRate) level.queries) ≤
       eQuery P level.queries := by
-  obtain ⟨hfl, ⟨hR, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
-  have hκ := hmu.1
+  obtain ⟨hfl, ⟨⟨-, -, -, -, h5⟩, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
+  obtain ⟨hκ, -, hglued, hle⟩ := hmu
   have hres : folded.length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
     simp only [hfl, List.length_nil, zero_add]
   have hma : IsMultiaffine (([] : List E).length + (μ - s.alphas.length)) (runW w ℓ₀ s) := by
-    simpa using isMultiaffine_runW hw hℓ₀ s hmu.2.2.2 hmu.2.2.1
+    simpa using isMultiaffine_runW hw hℓ₀ s hle hglued
   set C : Fin P.n → E := fun v ↦ foldsA rounds (laneO i (commits h₀) P.n) 0 v
   have hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) (runW w ℓ₀ s) s.claim
       P.A P.deg (roundPred i P B rounds (commits h₀) 0) := by
-    have h5 := hR.2.2.2.2
     rw [tviol_rowsOf_congr (B := roundPred i P B rounds (commits h₀))
       (show P.ℓ - rounds.length = 0 by omega)] at h5
     have hrow : rowsOf 0 (foldsA rounds (laneO i (commits h₀) P.n)) =
@@ -1661,11 +1663,9 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Spec.Whir.Level) (hw 
       f.length = 2 ^ P.κ) folded).mono (fun _ hp ↦ ⟨hp, by rw [hfl, hmu.1]⟩)
     (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
   else Spec.dead.mono (fun _ hp ↦ hfl hp.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
-  else Spec.dead.mono (fun h hp ↦ hmu ⟨by
-      obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
-      omega, hp.2, hp.1.1.2.2.2.1, by
-      obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
-      omega⟩) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+  else Spec.dead.mono (fun _ hp ↦ by
+      obtain ⟨⟨⟨hlen, -, hκ, hglued, -⟩, -⟩, hr⟩ := hp
+      exact hmu ⟨by omega, hr, hglued, by omega⟩) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
 
 end Spec
 
