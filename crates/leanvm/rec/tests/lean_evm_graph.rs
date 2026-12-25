@@ -56,7 +56,7 @@ fn node(n: &Node) -> String {
         Node::Input { offset, len } => format!("d {} {len}", STREAM_AT + offset as usize),
         Node::Add(a, b) => format!("+ {a} {b}"),
         Node::Mul(a, b) => format!("* {a} {b}"),
-        Node::Seed => "s".into(),
+        Node::Seed => "S".into(),
         Node::Hash(state, from, to) => {
             format!("h {state} {} {}", STREAM_AT + from as usize, STREAM_AT + to as usize)
         }
@@ -190,7 +190,7 @@ fn lean_node(text: &str) -> String {
         "d" => format!(".calldata {args}"),
         "+" => format!(".add {args}"),
         "*" => format!(".mul {args}"),
-        "s" => ".shakeSeed".into(),
+        "S" => ".shakeSeed".into(),
         "h" => format!(".hash {args}"),
         "l" => format!(".low {args}"),
         "w" => format!(".wide {args}"),
