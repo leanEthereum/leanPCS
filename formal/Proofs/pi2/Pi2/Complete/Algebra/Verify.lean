@@ -83,6 +83,34 @@ theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (
   simp [chunks, slice, List.drop_append, hR, hW, hQ, Pi1.Bytes.length_scalarBytes, List.take_of_length_le,
     List.drop_of_length_le]
 
+/-- **The verifier off any four states on the honest stream** (D8t): refused exactly when `valuesAll` is zero at
+the states' challenges. -/
+theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
+    (wc qc : LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s2 s3 s4 : Bytes) :
+    verifyCore .values spec (statementWords publicInput) (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)
+        [s1, s2, s3, s4] =
+      let head := honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3)
+      if valuesAll spec head (foldValues x).toArray (sigmaAt x) = 0 then none
+      else some (valuesReduced spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf s4)) := by
+  have hT : (tailBytes x).length = 216 := by
+    simp [tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hx]
+  obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
+  match hfs : foldValues x, hx with
+  | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
+    have hTx : tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ := by
+      rw [tailBytes, hfs, hσ]
+    have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 464 := by
+      simp [hreads, comBytes_length, hT]
+    simp only [verifyCore, streamLen, hlen, blocksOf, tailOf, valuesBlocks, headBlocks, List.cons_append,
+      List.nil_append, results, List.sum_cons, List.sum_nil, List.sum_replicate, coreOf, List.headD_cons,
+      List.tail_cons, List.map_cons, List.map_nil]
+    norm_num
+    rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
+      chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
+    simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes,
+      Option.bind_some, honestHead, chunks]
+    rfl
+
 /-- **The verifier on the honest stream**: the chain of the prover's states, the reads back, one check. -/
 theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = .values) (hl : inst.spec.logRow = 3) (claim reads : Bytes) (hreads : reads.length = 120)
@@ -108,22 +136,8 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
   | some publicInput =>
     simp only [blocksOf]
     rw [segs_honest _ _ _ _ hreads (comBytes_length _) (comBytes_length _) hT]
-    obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
-    match hfs : foldValues x, hx with
-    | [f0, f1, f2, f3, f4, f5, f6, f7], _ =>
-      have hTx : tailBytes x = [f0, f1, f2, f3, f4, f5, f6, f7].flatMap Pi1.scalarBytes ++ Pi1.scalarBytes σ := by
-        rw [tailBytes, hfs, hσ]
-      have hlen : (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x).length = 464 := by
-        simp [hreads, comBytes_length, hT]
-      simp only [Base.id_bind, id_map, Id.run, chainWith_four, verifyCore, streamLen, hlen, blocksOf, tailOf,
-        valuesBlocks, headBlocks, List.cons_append, List.nil_append, results, List.sum_cons, List.sum_nil,
-        List.sum_replicate, coreOf, List.headD_cons, List.tail_cons, List.map_cons, List.map_nil]
-      norm_num
-      rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
-        chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
-      simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes, Option.bind_some,
-        honestHead, chunks]
-      rfl
+    simp only [Base.id_bind, id_map, Id.run, chainWith_four]
+    exact verifyCore_values_honest inst.spec publicInput reads hreads wc qc x hx _ _ _ _
 
 theorem take_drop_40 (D : Bytes) (hD : D.length = 40) : D.take 16 ++ (D.drop 16).take 24 = D := by
   rw [List.take_of_length_le (l := D.drop 16) (by simp [hD]), List.take_append_drop]
