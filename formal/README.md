@@ -67,7 +67,7 @@ both folds: 2.a is D8t's `.values`, 2.b S32's `.block`):
 | π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^250`: 136.0 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·LeanPcs.completenessBound(Q+2^33)`: `2^-126` at `Q = 0`, `2^-96` at `2^64` | none |
 | the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q`: 148.19 bits in D8t, 148.61 in S32 (the weakest round alone: 148.20, 148.62), at least `2^-96` at every `Q`; **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
-| the recursion's completeness, every program | `Recursion.Complete.completeness` (D8t), `completeness_block` (S32) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·LeanPcs.completenessBound(Q+2^35)` (`2^-125` at `Q = 0`, `2^-96` at `2^64`), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
+| the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^250 + ownClaims·LeanPcs.completenessBound(Q+2^35)` (`2^-125` at `Q = 0`, `2^-96` at `2^64`), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
 | π2's contracts are its verifiers, at the reference (128 signatures) | `Pi2.Contract.pi2ContractIsVerifier` | exact: `Spec.Pi2.contract fold` is `Spec.Evm.run` of the recorded graph | `Pi2Deployed` |
 | the games' π2 verifier is the deployed one, at the reference, and π2's deployed setup commitment the games' honest one at π1's (`Pi2ModelIsDeployed`) | `Pi2.Contract.pi2ModelIsDeployed`, `EipFormal.instanceAt_reference` | exact, at `setupReference` (π1's) and the fold's reference setup (π2's), the latter leanPCS's commitment with Keccak-f[1600] of `σ` of the circuit compiled at the former | `graph`, `instances`, `pi2Setups` |
 | π1's deployed setup commitments are the games' honest ones of a program in scope (`Pi1SetupsAreDeployed`) | evaluated, not proved: the hypothesis restated (`RecursionTheorems.pi1Setups`) | exact: one program, `Deployment.Valid` at both shapes, whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `pi1Setups` |
@@ -534,13 +534,14 @@ circuits, `Pi2.Sound.algebra_holds`, from `Checks`), then the reduction to π1's
 | `Pi2.Contract` | the deployed contracts (`Spec.Evm.run` of their graphs) are the verifiers: the verifier replayed against the graph in the kernel (`d8t_check`, `s32_check`) and simulated on every calldata |
 | `Recursion.Reduce`, `End`, `Main` | the reduction (`knowledgeSoundnessReduction_of`), its instance at the checks |
 
-**Completeness** (`Recursion.Complete.Main`): `completeness` (D8t) and `completeness_block` (S32) from
-`WitnessUniform` and `witnessCheck` at the deployed setup commitments, π1's honest run at Keccak-f[1600] failing left
-as a free term (`pi1Fails`): π1's honest prover's facts (`pi1Honest`, from
-π1's completeness), π2's honest prover in Lean (`Spec.Pi2.proveWith`, byte-equal to the Rust's: `pi2-prover-diff`), its
-witness from the plan (`Pi2.Complete.witnessFacts`), the fold's algebra (`algebraFacts_values`, `algebraFactsBlock`),
-the openings' refusals, the chain's degenerate challenges and the stops that never happen, each charged on the honest
-run's `2^35` calls (`Recursion.Complete.Needs.*`).
+**Completeness** (`Recursion.Complete.Main`): `completeness fold`, one proof for both folds, from `WitnessUniform`
+and `witnessCheck` at the deployed setup commitments, π1's honest run at Keccak-f[1600] failing left as a free term
+(`pi1Fails`): π1's honest prover's facts (`pi1Honest`, from π1's completeness), π2's honest prover in Lean
+(`Spec.Pi2.proveWith`, byte-equal to the Rust's: `pi2-prover-diff`), its witness from the plan
+(`Pi2.Complete.witnessFacts`), the fold's algebra (`algebraClaims`: `algebraFacts_values`, `algebraFactsBlock`), the
+openings' refusals, the chain's degenerate challenges and the stops that never happen, each charged on the honest
+run's `2^35` calls (`Recursion.Complete.Needs.*`). What differs between the folds is a `ChainFold` record (the chain's
+bad answers, their number, the hits after π1's proof: `chainValues`, `chainBlock`), and one `chainNeeds` bounds both.
 
 ## The recursion: π1 by its recorded graph (`Proofs/pi1`, `Pi1.Hazard`; `Proofs/recursion`, `Recursion.Recorded`)
 

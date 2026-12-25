@@ -177,9 +177,7 @@ theorem recursion_holds (h : RecursionHypotheses) :
       Pi2.Sound.streamCells where
   knowledgeSoundness fold := Recursion.knowledgeSoundness_of_checks
     (Pi2.Sound.checks_of (Pi2.Complete.setupCheck_all (h.witnessUniform fold) (h.witness fold))) _
-  completeness
-    | .values => Recursion.Complete.completeness (h.witnessUniform .values) (h.witness .values)
-    | .block => Recursion.Complete.completeness_block (h.witnessUniform .block) (h.witness .block)
+  completeness fold := Recursion.Complete.completeness fold (h.witnessUniform fold) (h.witness fold)
   pi2Contracts := Pi2.Contract.pi2ContractIsVerifier h.contracts
   pi1Setups := h.pi1Setups
   pi2Model fold := Pi2.Contract.pi2ModelIsDeployed fold (instanceAt_reference fold h.graph (h.instances fold))

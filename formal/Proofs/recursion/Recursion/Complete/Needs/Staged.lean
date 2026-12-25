@@ -49,28 +49,36 @@ def stopOut (d : Spec.Recursion.Deployment) (st : Setup) (choice : CompletenessC
     (s : Stop) : NOut :=
   ⟨⟨choice, false, pi1FailsOf d st choice pi1, false, none, (instanceAt d st).circuit⟩, some s⟩
 
-/-- What the staged run holds before π2's prover: the setups, the choice, π1's proof, π1's public input. -/
-abbrev B0 : Type := Setup × CompletenessChoice × Spec.Pi1.Proof × Bytes
+/-- **What the staged run holds before π2's prover.** -/
+structure B0 where
+  /-- The setups' commitments. -/
+  setup : Setup
+  /-- The adversary's choice. -/
+  choice : CompletenessChoice
+  /-- π1's proof. -/
+  pi1 : Spec.Pi1.Proof
+  /-- π1's public input, read off the choice's claim. -/
+  publicInput : Bytes
 
 /-- π2's instance of a staged run. -/
-abbrev instOf (d : Spec.Recursion.Deployment) (b : B0) : Instance := instanceAt d b.1
+abbrev instOf (d : Spec.Recursion.Deployment) (b : B0) : Instance := instanceAt d b.setup
 
 /-- π2's witness of a staged run (`Spec.Pi2.proveWith`'s). -/
 abbrev wOf (d : Spec.Recursion.Deployment) (b : B0) : Array K :=
-  (planAt d.fold d.pi1Shape programIv b.1.pi1).witness
-    ((planAt d.fold d.pi1Shape programIv b.1.pi1).words b.2.2.2 b.2.2.1.stream)
+  (planAt d.fold d.pi1Shape programIv b.setup.pi1).witness
+    ((planAt d.fold d.pi1Shape programIv b.setup.pi1).words b.publicInput b.pi1.stream)
 
 /-- The public reads of a staged run. -/
 abbrev readsOf (d : Spec.Recursion.Deployment) (b : B0) : Bytes :=
-  (planAt d.fold d.pi1Shape programIv b.1.pi1).reads (wOf d b)
+  (planAt d.fold d.pi1Shape programIv b.setup.pi1).reads (wOf d b)
 
 /-- A stop of a staged run. -/
-abbrev stopB (d : Spec.Recursion.Deployment) (b : B0) (s : Stop) : NOut := stopOut d b.1 b.2.1 b.2.2.1 s
+abbrev stopB (d : Spec.Recursion.Deployment) (b : B0) (s : Stop) : NOut := stopOut d b.setup b.choice b.pi1 s
 
 /-- **π2's prover staged, then the frame check**, from what the run holds before it. -/
 def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut := do
   let inst := instOf d b
-  let claim := (claimOf b.2.1).bytes
+  let claim := (claimOf b.choice).bytes
   let w := wOf d b
   let seed ← (keccak256With Rpm.queryPermutation (inst.spec.fold.name ++ inst.iv ++ claim) : Rpm.Comp _)
   let wCom ← someOr (LeanPcs.Prover.commit Rpm.queryPermutation inst.circuit.witnessShape
@@ -91,15 +99,15 @@ def after0 (d : Spec.Recursion.Deployment) (b : B0) : ExceptT NOut Rpm.Comp NOut
   let pq ← someOr (LeanPcs.Prover.prove Rpm.queryPermutation qCom (Membership.toPoint _ reduced.quotient.1))
     (stopB d b .qProve)
   let pi2 : Spec.Pi2.Proof := ⟨r2.2.data, ((inst.claims reduced).drop inst.pi1Calls.length).zip [pw, ps, pq]⟩
-  let r ← (checkTWith Rpm.queryPermutation d b.1 (frameOf b.2.1 b.2.2.1 pi2) : Rpm.Comp _)
-  pure ⟨⟨b.2.1, r.2, pi1FailsOf d b.1 b.2.1 b.2.2.1, true, r.1, inst.circuit⟩, none⟩
+  let r ← (checkTWith Rpm.queryPermutation d b.setup (frameOf b.choice b.pi1 pi2) : Rpm.Comp _)
+  pure ⟨⟨b.choice, r.2, pi1FailsOf d b.setup b.choice b.pi1, true, r.1, inst.circuit⟩, none⟩
 
 /-- **π2's prover staged, then the frame check**, after π1's proof. -/
 def honestN (d : Spec.Recursion.Deployment) (st : Setup) (choice : CompletenessChoice) (pi1 : Spec.Pi1.Proof) :
     ExceptT NOut Rpm.Comp NOut :=
   match Spec.Pi2.publicInputOf (claimOf choice).bytes with
   | none => throw (stopOut d st choice pi1 .scope)
-  | some publicInput => after0 d (st, choice, pi1, publicInput)
+  | some publicInput => after0 d ⟨st, choice, pi1, publicInput⟩
 
 /-- **The honest part staged**: π1's proof, then `honestN`. -/
 def honestS (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (st : Setup)
@@ -290,7 +298,7 @@ def pre0 (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
     | some pi1 =>
       match Spec.Pi2.publicInputOf (claimOf choice).bytes with
       | none => throw (stopOut d st choice pi1 .scope)
-      | some publicInput => pure (st, choice, pi1, publicInput)
+      | some publicInput => pure ⟨st, choice, pi1, publicInput⟩
 
 /-- **The staged experiment**: before π2's prover, then π2's prover staged and the frame check. -/
 def expN (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)

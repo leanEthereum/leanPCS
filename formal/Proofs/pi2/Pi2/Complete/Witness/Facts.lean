@@ -61,8 +61,8 @@ theorem acceptsCheck_parts {rows : Rows} {graph : Spec.Pi1.Graph} {iv : Bytes} (
       (runTrace rows graph iv).hashed.size = graph.streamLen := by
   unfold acceptsCheck at h
   simp only [Bool.and_eq_true, beq_iff_eq, List.isEmpty_iff, List.all_eq_true, List.mem_range, Bool.or_eq_true,
-    Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, hlen⟩, -⟩, -⟩, hbits⟩, -⟩, hstmt⟩, -⟩, -⟩, -⟩ := h
+    Bool.not_eq_true', and_assoc] at h
+  obtain ⟨-, -, -, -, -, -, hlen, -, -, hbits, -, hstmt, -, -, -⟩ := h
   exact ⟨hbits, hstmt, hlen⟩
 
 /-- A port's kind, as `portsKindOk` checks it. -/
@@ -141,8 +141,8 @@ structure LayoutFacts (L : Layout.Circuit) (graph : Spec.Pi1.Graph) : Prop where
 
 theorem layoutFacts_of {fold : Fold} {F : Flow} {tr : Trace} {L : Layout.Circuit}
     (h : layoutCheck fold graph L F tr = true) : LayoutFacts L graph := by
-  obtain ⟨-, -, -, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, -⟩ := layoutCheck_spec h
-  exact ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9⟩
+  have hl := layoutCheck_spec h
+  exact ⟨hl.reads, hl.calls, hl.hashed, hl.graphCalls, hl.kappa, hl.blocks, hl.pairs, hl.shape, hl.sigma, hl.ports⟩
 
 /-- **The honest reads are the claims' hashes.** -/
 theorem reads_honest (hacc : acceptsCheck rows graph iv = true)

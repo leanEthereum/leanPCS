@@ -169,8 +169,8 @@ theorem bitsCheck_spec {tr : Trace} (h : bitsCheck c F tr = true) :
         linEq (linAll c F (tr.publicCopy.getD j 0)) (.atom (tr.publicSelf.getD j 0)) = true) := by
   unfold bitsCheck at h
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true, List.mem_range, Bool.or_eq_true,
-    Bool.not_eq_true'] at h
-  obtain ⟨⟨⟨⟨⟨hW, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := h
+    Bool.not_eq_true', and_assoc] at h
+  obtain ⟨hW, h1, h2, h3, h4, h5⟩ := h
   refine ⟨hW, h1, h2, h3, fun i hi hh j hj ↦ ?_, fun j hj ↦ h5 j hj⟩
   rcases h4 i hi with h | h
   · rw [hh] at h; cases h

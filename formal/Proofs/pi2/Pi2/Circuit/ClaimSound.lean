@@ -183,8 +183,8 @@ theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Boo
     ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (msgBit (scalarBytes v) q) := by
   unfold freeOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true, List.mem_range,
-    List.any_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hL3⟩, _⟩, _⟩, _⟩, hb192⟩, hs3⟩, hbits⟩, hsum⟩, J, hJ, hsrc, hpl⟩ := h
+    List.any_eq_true, and_assoc] at h
+  obtain ⟨_, hL3, _, _, _, hb192, hs3, hbits, hsum, J, hJ, hsrc, hpl⟩ := h
   have hbit : ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (toBool (F.val c w (fe.bits.getD q 0))) :=
     fun q hq ↦ val_ofBool_toBool hok hw (hbits q hq) hW
   -- Each limb is the packing of its free bits.
@@ -413,8 +413,8 @@ theorem claimFree_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
   have hfe := hfr (cr.free[e']'(by omega), frees[e']) (List.mem_iff_getElem.mpr ⟨e', by simp; omega, by simp⟩)
   have hfo := hfe
   unfold freeOk at hfo
-  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq] at hfo
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, hnh⟩, hlv⟩, hxs⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := hfo
+  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq, and_assoc] at hfo
+  obtain ⟨_, _, hnh, hlv, hxs, _, _, _, _, _⟩ := hfo
   have := free_bits hok hw hfe hz hW ((hnodes _ hxs hlv).elem hnh) q hq
   simp only [mval, Nat.zero_add]
   rw [List.getD_eq_getElem _ _ he', List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
@@ -470,8 +470,8 @@ theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F
   · rename_i chunks hch
     generalize hbf : chunksBits tr chunks 0 = bf at h
     obtain ⟨bits, frees⟩ := bf
-    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
-    obtain ⟨⟨⟨⟨⟨hsz, hfl⟩, hmb⟩, hfr⟩, hel⟩, _⟩ := h
+    simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, and_assoc] at h
+    obtain ⟨hsz, hfl, hmb, hfr, hel, _⟩ := h
     have hmb' : ∀ j < bits.length, mbitOk c F tr cr (cr.message.getD j .zero) (bits.getD j default) = true := by
       intro j hj
       have := hmb (bits[j], j) (List.mem_zipIdx_iff_getElem?.mpr (by simp [List.getElem?_eq_getElem hj]))

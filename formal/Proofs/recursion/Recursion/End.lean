@@ -169,8 +169,8 @@ theorem break_cases (x : Pre)
   have hacc' : verdict deployment st a (acceptsAt deployment σ st a) = true := hacc
   obtain ⟨input, statement, reduced, h1, h2, h3, hs, hbl⟩ := accepted_facts deployment σ hacc'
   unfold blockOk at hbl
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true] at hbl
-  obtain ⟨⟨⟨⟨-, -⟩, hwf⟩, hver⟩, hst⟩ := hbl
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true, and_assoc] at hbl
+  obtain ⟨-, -, hwf, hver, hst⟩ := hbl
   set D := a.openings.map Prod.fst with hD
   set own := (instanceAt deployment st).claims reduced
   rw [collisionAt_some cells pcsExtractor deployment σ h1 h3]

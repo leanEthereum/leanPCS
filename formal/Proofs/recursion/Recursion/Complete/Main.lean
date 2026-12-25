@@ -1,8 +1,7 @@
 module
 
-public import Recursion.Complete.Needs.End
+public import Recursion.Complete.Needs.ChainNeeds
 public import Recursion.Complete.Pi1Honest
-public import Recursion.Complete.Needs.ChainBlockProb
 import Recursion.Complete.Needs.Open
 import Recursion.Complete.Needs.Never
 public import Recursion.Complete.Defs
@@ -13,14 +12,13 @@ import Pi2.Complete.Algebra
 # The recursion's completeness, from the evaluated checks
 
 `deployed_of`: a fold's deployments' circuit facts (`Deployed`) from soundness's `Pi2.Sound.setupCheck` at every π1
-setup commitment (`Pi2.Complete.setupCheck_all`; its layout's check gives the fold, the three hash reads and the rows; its block check the
-block fold's condition). **`completeness`**: the recursion's completeness at D8t (`Security.Recursion.Completeness
-.values`, at its bound: `proposedBound_eq`) given the witness check's uniformity in π1's setup commitment
-(`Pi2.Complete.WitnessUniform`, assumed), the check evaluated at the deployed setup commitments
-(`lake exe pi2-witness-check`); π1's honest prover's facts are proved (`pi1Honest`). **`completeness_block`**: the
-same at S32's block fold, from the same hypotheses: the block fold's algebra (`Pi2.Complete.algebraFactsBlock`), the
-honest witness's polynomial nonzero (`witnessNonzero_block`) and the chain's bound there (`chainNeeds_block`) are
-proved.
+setup commitment (`Pi2.Complete.setupCheck_all`; its layout's check gives the fold, the three hash reads and the rows;
+its block check the block fold's condition). **`completeness`**: the recursion's completeness of either fold
+(`Security.Recursion.Completeness`, at its bound: `proposedBound_eq`) given the witness check's uniformity in π1's
+setup commitment (`Pi2.Complete.WitnessUniform`, assumed), the check evaluated at the deployed setup commitments
+(`lake exe pi2-witness-check`); π1's honest prover's facts (`pi1Honest`), the fold's algebra (`algebraClaims`), the
+honest witness's polynomial nonzero (`witnessNonzero`) and the honest run's three bounds (`openNeeds`, `chainNeeds`,
+`neverNeeds`) are proved.
 -/
 
 @[expose] public section
@@ -36,15 +34,14 @@ theorem deployed_of {F : Fold} (h : ∀ d ∈ deployments F, ∀ s, Pi2.Sound.se
         (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F ∧
         Pi2.Sound.blockCheck F (circuitAt d s) = true := by
     intro d hd s
-    have hfold : d.fold = F := by
-      rcases List.mem_cons.mp hd with rfl | hd
-      · rfl
-      · rcases List.mem_singleton.mp hd with rfl; rfl
+    have hfold : d.fold = F := Pi2.Sound.fold_of_mem_deployments hd
     have h1 := h d hd s
     unfold Pi2.Sound.setupCheck at h1
     obtain ⟨⟨-, hlay⟩, hbc⟩ := (Bool.and_eq_true _ _).mp h1 |>.imp_left (Bool.and_eq_true _ _).mp
-    simp only [Pi2.Sound.layoutCheck, Bool.and_eq_true, beq_iff_eq] at hlay
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, hw⟩, hf⟩, hr⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hlay
+    have hl := Pi2.Sound.layoutCheck_spec hlay
+    have hw := hl.logWidth
+    have hf := hl.fold
+    have hr := hl.reads
     rw [hfold] at hw hf hbc
     simp only [Security.Recursion.circuitAt, Spec.Recursion.circuitAt, Spec.Recursion.layoutAt]
     rw [hfold] at hr ⊢
@@ -57,39 +54,29 @@ theorem deployed_of_witness {F : Fold} (hu : Pi2.Complete.WitnessUniform F)
     (he : ∀ p ∈ Pi2.Sound.deployedSetups F, Pi2.Complete.witnessCheck p.1 p.2 = true) : Deployed F :=
   deployed_of (Pi2.Complete.setupCheck_all hu he)
 
-/-- **The recursion's completeness at D8t**: given the witness check's uniformity in π1's setup commitment, its values
-at the deployed setup commitments (evaluated), an adversary of at most `Q` calls makes
-the honest frame of a choice in scope rejected with probability at most `completenessBound .values Q` plus that of π1's
-honest run at Keccak-f[1600] failing on its own. -/
-theorem completeness (hu : Pi2.Complete.WitnessUniform .values)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups .values, Pi2.Complete.witnessCheck p.1 p.2 = true) :
-    Security.Recursion.Completeness .values := by
-  rw [completeness_iff, ← proposedBound_eq]
-  exact completeness_holds (Pi2.Complete.witnessFacts hu he) Pi2.Complete.algebraFacts_values pi1Honest
-    (deployed_of_witness hu he)
+/-- **The fold's algebra, claims half**, proved (`Pi2.Complete.algebraFacts_values`, `algebraFactsBlock`). -/
+theorem algebraClaims : (F : Fold) → AlgebraClaims F
+  | .values => algebraClaims_values Pi2.Complete.algebraFacts_values
+  | .block => algebraClaims_block Pi2.Complete.algebraFactsBlock
 
-/-- **The plan's honest witness is not zero** at the block fold's deployments (its constant ones), from the witness
-check (`Pi2.Complete.witnessFacts_wPoly`). -/
-theorem witnessNonzero_block (hu : Pi2.Complete.WitnessUniform .block)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true) :
-    WitnessNonzero .block :=
-  fun _ d hd s P S _ _ _ ↦ Pi2.Complete.witnessFacts_wPoly hu he d hd s P S
+/-- **The plan's honest witness is not zero** at a fold's deployments, from the witness check
+(`Pi2.Complete.witnessFacts_wPoly`). -/
+theorem witnessNonzero {F : Fold} (hu : Pi2.Complete.WitnessUniform F)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups F, Pi2.Complete.witnessCheck p.1 p.2 = true) : WitnessNonzero F :=
+  fun d hd s P S _ _ _ ↦ Pi2.Complete.witnessFacts_wPoly hu he d hd s P S
 
-/-- **The recursion's completeness at S32 (the block fold)**: given the witness check's uniformity in π1's setup
-commitment and its values at the deployed setup commitments (evaluated), an adversary of at most `Q` calls makes the honest frame of a choice in scope rejected with probability at most
-`completenessBound .block Q` plus that of π1's honest run at Keccak-f[1600] failing on its own. The block fold's algebra
-(`Pi2.Complete.algebraFactsBlock`), the honest witness's polynomial nonzero (`witnessNonzero_block`), the chain's
-degenerate challenges (`chainNeeds_block`), the openings' refusals (`openNeedsF`), the stops that never happen
-(`neverNeedsF`) and the deterministic acceptance (`honest_accepts`) are proved. -/
-theorem completeness_block (hu : Pi2.Complete.WitnessUniform .block)
-    (he : ∀ p ∈ Pi2.Sound.deployedSetups .block, Pi2.Complete.witnessCheck p.1 p.2 = true) :
-    Security.Recursion.Completeness .block := by
+/-- **The recursion's completeness**, of either fold: given the witness check's uniformity in π1's setup commitment
+and its values at the deployed setup commitments (evaluated), an adversary of at most `Q` calls makes the honest frame
+of a choice in scope rejected with probability at most `completenessBound fold Q` plus that of π1's honest run at
+Keccak-f[1600] failing on its own. -/
+theorem completeness (fold : Fold) (hu : Pi2.Complete.WitnessUniform fold)
+    (he : ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Complete.witnessCheck p.1 p.2 = true) :
+    Security.Recursion.Completeness fold := by
   rw [completeness_iff, ← proposedBound_eq]
-  exact completeness_withF (Pi2.Complete.witnessFacts hu he) (algebraClaims_block Pi2.Complete.algebraFactsBlock)
-    (witnessNonzero_block hu he) pi1Honest (deployed_of_witness hu he)
-    (openNeedsF pi1Honest (deployed_of_witness hu he))
-    (chainNeeds_block pi1Honest (deployed_of_witness hu he) (witnessNonzero_block hu he))
-    (neverNeedsF (deployed_of_witness hu he))
+  have hd := deployed_of_witness hu he
+  have hnz := witnessNonzero hu he
+  exact completeness_with (Pi2.Complete.witnessFacts hu he) (algebraClaims fold) hnz pi1Honest hd
+    (openNeeds pi1Honest hd) (chainNeeds pi1Honest hd hnz) (neverNeeds hd)
 
 end Recursion.Complete
 

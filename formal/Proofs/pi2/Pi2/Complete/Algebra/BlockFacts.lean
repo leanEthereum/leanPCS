@@ -17,8 +17,8 @@ import LeanVM.Pcs.OpenPruned
 /-!
 # π2's algebra on the block fold: `AlgebraFactsBlock`
 
-The honest stream is the prover's chain of states (`streamWith_eq_block`), which the verifier replays up to the
-deployed tail on the honest coefficients and half row (`block_run_honest`); the coefficients are the true cubic's
+The honest stream is the prover's chain of states (`streamWith_eq`, `foldTail_block`), which the verifier replays up
+to the deployed tail on the honest coefficients and half row (`block_run_honest`); the coefficients are the true cubic's
 (`blockCoefficients_honest`). `block_claims`, the second half of `AlgebraFactsBlock`: any reduction names the
 commitments and the reads, and its claims hold on the committed words (`blockTail_claims_honest`, with `h`'s top
 coefficient `hCOf_top_honest`). `block_exists`, the first half: off `tBadBlock` (`tBad` and the roots of `W`) and
@@ -35,35 +35,6 @@ open Finset Polynomial LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifi
 namespace Alg
 
 variable (g : KeccakState → KeccakState)
-
-/-- **The honest block stream's parts**: the committed words, and the stream the reads, the two commitments, the
-coefficients, the half row. -/
-theorem streamBlockOf_some {inst : Instance} {claim reads : Bytes} {w : Array K} {stream : Bytes}
-    {wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape}
-    {qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩}
-    (h : streamBlockOf g inst claim reads w = some (stream, wCom, qCom)) :
-    let st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-    let st2 := kg g (st1 ++ [])
-    let st3 := kg g (st2 ++ comBytes qCom.commitment)
-    let x := foldInputsOf inst.circuit w (Pi1.challengeOf st3)
-    let y := blockInputsOf inst claim reads (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3)
-    let st4 := kg g (st3 ++ coefBytes x y)
-    wCom.words = stackOf _ (wWordsOf inst.circuit w) ∧
-      qCom.words = stackOf _ (qWordsOf inst.circuit w (Pi1.challengeOf st1) (Pi1.challengeOf st2)) ∧
-      stream = reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ coefBytes x y ++
-        halfBytes x y (Pi1.challengeOf st4) := by
-  unfold streamBlockOf at h
-  dsimp only at h
-  split at h
-  · cases h
-  · rename_i wc hwc
-    split at h
-    · cases h
-    · rename_i qc hqc
-      obtain ⟨rfl, rfl, rfl⟩ : _ ∧ wc = wCom ∧ qc = qCom := by
-        simp only [Option.some.injEq, Prod.mk.injEq] at h
-        exact ⟨h.1, h.2.1, h.2.2⟩
-      exact ⟨commit_words g hwc, commit_words g hqc, rfl⟩
 
 /-- **The tail names the head's commitments and hashes.** -/
 theorem blockTail_head {spec : VerifierSpec} {head : Head} {c : List E} {x : E} {b : Array E} {rho : E}
@@ -188,11 +159,11 @@ theorem blockCoefficients_honest (inst : Instance) (claim reads publicInput : By
   exact blockCoefficients_cubic x y (blockPoly_natDegree _ _ _) fun ν ↦ by
     rw [blockCubicAt_eq x y rfl ν, hspec, hhead, (blockPoly_spec _ _ _ hd hrole hr1).2]
 
-/-- **The honest block stream, replayed**: the stream is the prover's (`streamBlockOf`: the committed words, then the
-reads, the commitments, `P`'s coefficients and the half row), its head is the honest one at the transcript's `α, γ,
-t` (`headOf_honest`), the block fold draws some `μ` (`blockXOf_honest`), and the verifier is the deployed tail on the
-honest coefficients and the half row on the line of the true fold values at `w_(r−1) + μ` (`verifyWith_honest_block`,
-`blockHalf_eq`). -/
+/-- **The honest block stream, replayed**: the stream is the prover's (`streamOf`, `foldTail_block`: the committed
+words, then the reads, the commitments, `P`'s coefficients and the half row), its head is the honest one at the
+transcript's `α, γ, t` (`headOf_honest`), the block fold draws some `μ` (`blockXOf_honest`), and the verifier is the
+deployed tail on the honest coefficients and the half row on the line of the true fold values at `w_(r−1) + μ`
+(`verifyWith_honest_block`, `blockHalf_eq`). -/
 theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (publicInput stream : Bytes)
     (wCom : LeanPcs.Prover.Committed inst.circuit.witnessShape)
     (qCom : LeanPcs.Prover.Committed ⟨(stackVars inst.circuit.logN).2.1, Frame.logInvRate⟩) (head : Head)
@@ -212,9 +183,10 @@ theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (
             (at! (digits t inst.circuit.logN) (inst.circuit.logRow - 1) + μ)) ρ := by
   have hrow5 : inst.circuit.logRow = 5 := hl
   have hfn : inst.spec.fold.name = Fold.block.name := by rw [hf]
-  have hs' : streamBlockOf g inst claim reads w = some (stream, wCom, qCom) := by
-    rw [← streamWith_eq_block g inst hf claim reads w]; exact hs
-  obtain ⟨hwW, hqW, rfl⟩ := streamBlockOf_some g hs'
+  have hs' : streamOf g inst claim reads w = some (stream, wCom, qCom) := by
+    rw [← streamWith_eq g inst claim reads w]; exact hs
+  obtain ⟨hwW, hqW, rfl⟩ := streamOf_some g hs'
+  rw [foldTail_block g hf] at hh ⊢
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
   set st2 := kg g (st1 ++ [])
   set st3 := kg g (st2 ++ comBytes qCom.commitment)
