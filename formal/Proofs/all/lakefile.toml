@@ -180,8 +180,8 @@ root = "Test.Pi2ProverDiff"
 name = "pi2-witness-check"
 root = "Test.Pi2WitnessCheck"
 
-# Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis of its
-# completeness.
+# Membership's evaluated check `wiringCheck` (the `b` correction's denominator not zero), the hypothesis `wiring` of
+# `EipFormal.MembershipHypotheses` (its completeness and zero knowledge).
 [[lean_exe]]
 name = "eip-check-wiring"
 root = "Test.WiringCheck"

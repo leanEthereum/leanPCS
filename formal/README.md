@@ -107,14 +107,14 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 
 | Hypothesis (field of `EipFormal.MembershipHypotheses`, `RecursionHypotheses`) | What it says | Evaluated by | Result |
 |---|---|---|---|
-| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` (it evaluates `wiringCheck`'s body, `check_eq : check deployedIndex.bDenominator = wiringCheck` by `rfl`; `wiringCheck` alone in `Membership.Completeness.Wiring`) | true (`d0, d1, d2 ≠ 0`); WIRING |
-| `index`: `Security.Contracts.MembershipIndexIsDeployed` | the deployed index commitment `Data.indexCommitment` is leanPCS's commitment with Keccak-f[1600] of the index's words (`keccakCommitment indexShape indexWords`), as the game's setup commits them | `lake exe membership-data-check` (`membershipIndexCheck ()`, which is it decided: `membershipIndexCheck_iff`) | INDEX |
-| `pi1Setups`: `Security.Contracts.Pi1SetupsAreDeployed`, `∃ program, Pi1SetupsHold program` | one program in scope at both shapes (`Security.Pi1.Deployment.Valid`: `2^18` instructions, the last not a `JUMP`) whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `lake exe pi1-setup-check TRACE`: `decide (Pi1SetupsHold program)` at the program of leanVM's trace (`bytecode.bin`, the same at 8 and 128 signatures), its witness | PI1SETUPS |
-| `pi2Setups`: `Security.Contracts.Pi2SetupHolds (reference fold)` | π2's deployed setup commitment is leanPCS's commitment with Keccak-f[1600] of its circuit's setup words (`σ`) | `lake exe pi2-setup-check` (`decide` of it, and at 8 signatures) | PI2SETUPS |
+| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` (it evaluates `wiringCheck`'s body, `check_eq : check deployedIndex.bDenominator = wiringCheck` by `rfl`; `wiringCheck` alone in `Membership.Completeness.Wiring`) | true (`d0, d1, d2 ≠ 0`); 73 s, 6.1 GB |
+| `index`: `Security.Contracts.MembershipIndexIsDeployed` | the deployed index commitment `Data.indexCommitment` is leanPCS's commitment with Keccak-f[1600] of the index's words (`keccakCommitment indexShape indexWords`), as the game's setup commits them | `lake exe membership-data-check` (`membershipIndexCheck ()`, which is it decided: `membershipIndexCheck_iff`) | holds (with the circuit's checks); 48 s, 3.7 GB |
+| `pi1Setups`: `Security.Contracts.Pi1SetupsAreDeployed`, `∃ program, Pi1SetupsHold program` | one program in scope at both shapes (`Security.Pi1.Deployment.Valid`: `2^18` instructions, the last not a `JUMP`) whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `lake exe pi1-setup-check TRACE`: `decide (Pi1SetupsHold program)` at the program of leanVM's trace (`bytecode.bin`, the same at 8 and 128 signatures), its witness | holds: `2^18` instructions, the last a `SET`, both commitments agree (on the traces at 8 and at 128 signatures alike); 59 s, 3.1 GB |
+| `pi2Setups`: `Security.Contracts.Pi2SetupHolds (reference fold)` | π2's deployed setup commitment is leanPCS's commitment with Keccak-f[1600] of its circuit's setup words (`σ`) | `lake exe pi2-setup-check` (`decide` of it, and at 8 signatures) | holds, both folds at 128 and 8 signatures; 76 s, 9.3 GB |
 | `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node, at 128 signatures | `lake exe pi1-differential` (its last check) | equal, and at 8 signatures (`graph8`, not a field), with every other check of the runner; 21 s, 112 MB |
 | `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances at 128 signatures are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds, and at 8 signatures (not a field); 97 s, 7.1 GB |
 | `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds; 9 s, 1.3 GB |
-| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` (it evaluates `witnessCheck`'s parts, `witnessParts`, whose conjunction it is by `witnessCheck_eq_parts`; with `--skip-sound` or labels it says `partial`) | WITNESS |
+| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` (it evaluates `witnessCheck`'s parts, `witnessParts`, whose conjunction it is by `witnessCheck_eq_parts`; with `--skip-sound` or labels it says `partial`) | true at the four deployments; 5.1 min, 11.3 GB |
 
 **Named assumption.** It is about π1's setup commitment, which the model draws at random but the deployment fixes:
 
@@ -309,8 +309,8 @@ program that imports them starts.
 | `eip-vectors` | 96 of 96 checks pass | 0.03 s | 9 MB |
 | `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 74 s | 6.2 GB |
-| `membership-data-check` | the circuit and the index commitment agree | 53 s | 4.5 GB |
-| `eip-check-wiring` | `wiringCheck: true` | 84 s | 6.0 GB |
+| `membership-data-check` | the circuit and the index commitment agree | 48 s | 3.7 GB |
+| `eip-check-wiring` | `wiringCheck: true` | 73 s | 6.1 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 22 s | 116 MB |
 | `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 7.1 min | 5.9 GB |
 | `pi2-differential` | all checks pass (5 real proofs) | 38 s | 2.8 GB |
@@ -318,8 +318,10 @@ program that imports them starts.
 | `pi2-circuit-diff sponge`, `pad` | the six sponges equal; 202 of 202 cases | 43 s, 47 s | 2.8 GB |
 | `pi2-circuit-diff deployed` | the four deployed instances equal the compiler's | 100 s | 7.3 GB |
 | `pi2-contract-check` | D8t and S32: the verifier view is the written-out one, the seed prefix is the name and the IV | 8.7 s | 1.3 GB |
-| `pi2-setup-check` | `σ` and the four setup commitments agree | 78 s | 8.9 GB |
-| `pi2-witness-check` | `witnessCheck` true at the four deployments | 4.8 min | 13.8 GB |
+| `pi2-setup-check` | `σ` and the four setup commitments agree (`Pi2SetupHolds`) | 76 s | 9.3 GB |
+| `pi1-setup-check TRACE` (8 or 128 signatures) | `Pi1SetupsHold: true` (the same program in both traces) | 59 s | 3.1 GB |
+| `pi2-witness-check --points` | `witnessCheck` true at the 24 other commitments (all at once) | 5.8 min | 43 GB |
+| `pi2-witness-check` | `witnessCheck` true at the four deployments | 5.1 min | 11.3 GB |
 | `pi2-prover-diff Test/Pi2ProverVectors/example.txt` | all checks pass | 55 s | 2.7 GB |
 | `pi2-prover-diff --open` on `keccak8_rec4` (D8t) | all checks pass: the plan, the witness, the public reads, `W`'s words, the stream, the three claims and openings | 8.6 min | 23 GB |
 | `pi2-prover-diff --open` on `keccak8_rec4_s32` (S32) | all checks pass, as for D8t | 5.7 min | 14 GB |
