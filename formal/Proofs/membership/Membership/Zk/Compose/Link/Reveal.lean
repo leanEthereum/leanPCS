@@ -41,8 +41,8 @@ theorem revealedAt_columns (index : Index) (hh : index.circuit.logRows + 1 ≤ b
         (colFun (index.circuit.logRows + 1) (columnsOf index cells #[]).2)
         (padWord padding 0) (padWord padding 2) (padWord padding 1)) := by
   rw [show index.vars - 1 = index.circuit.logRows + 1 from rfl, revealedAt_take index rfl]
-  have hu := size_columnsOf_fst hh hused cells padding
-  have hv := size_columnsOf_snd hh hused cells padding
+  have hu := size_columnsOf_fst (index := index) cells padding
+  have hv := size_columnsOf_snd (index := index) cells padding
   simp only [revealedList, revealedTable, polyOf_eq_interpOn hh _ hu, polyOf_eq_interpOn hh _ hv]
   rw [interpOn_congr _ _ (colFun_columnsOf_fst hh hused cells padding),
     interpOn_congr _ _ (colFun_columnsOf_fst hh hused cells padding),
@@ -86,7 +86,7 @@ theorem revealed_uniform (index : Index) (hh : index.circuit.logRows + 1 ≤ bas
               (coefficients (index.vars - 1) 0 (columnsOf index cells (paddingOf x ce.1 ce.2)).2) s).take 3)
           (uniformPmf _) = PMF.map revealedList (uniformPmf (E × E × E)) := by
   obtain ⟨hbad, hunif⟩ := revealedUniform_lagrange (addClosed_halfDomain hh) (one_mem_halfDomain (by omega))
-    (distinct_padPoint hh hused) (padPoint_mem hh hused) (by simpa using hN)
+    (distinct_padPoint hh hused) (padPoint_mem hused) (by simpa using hN)
   refine ⟨by simpa using hbad, fun s hs x hx ↦ ?_⟩
   rw [← hunif s hs x hx (colFun (index.circuit.logRows + 1) (columnsOf index cells #[]).1)
     (colFun (index.circuit.logRows + 1) (columnsOf index cells #[]).2), PMF.map_comp]

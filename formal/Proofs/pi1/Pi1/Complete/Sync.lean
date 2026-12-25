@@ -27,8 +27,6 @@ At the end the reader of the written stream at the writer's last state has read 
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
@@ -155,7 +153,7 @@ theorem readInteger_on {c : KeccakChannel} (h : Written c) (b rest : Bytes) (Z :
 
 section Run
 
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- `writeBytes b` writes `b`. -/
 theorem writeBytes_run (b : Bytes) (c : KeccakChannel) :
@@ -177,6 +175,8 @@ theorem sendInteger_run (value bytes : Nat) (c : KeccakChannel) :
 /-- `integerBytes value bytes` has length `bytes`. -/
 theorem length_integerBytes (value bytes : Nat) : (integerBytes value bytes).length = bytes := by
   simp [integerBytes]
+
+variable [LawfulMonad m]
 
 /-- `sample()` changes only the absorbed count and the state. -/
 theorem sampleWith_eq (c : KeccakChannel) :
