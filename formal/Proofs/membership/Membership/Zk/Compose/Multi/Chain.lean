@@ -28,8 +28,6 @@ With an honest prover `honestE` as an environment's computation (any: the hybrid
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -38,8 +36,6 @@ open LeanPcs.Zk (LSpec chain lazyImpl plainBase runRom)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
-
-attribute [local instance] wZkLayout
 
 /-! ## The ideal world -/
 

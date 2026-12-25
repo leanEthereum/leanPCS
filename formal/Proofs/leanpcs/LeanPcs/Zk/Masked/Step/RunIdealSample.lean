@@ -22,14 +22,9 @@ zero and the opening starts fresh.
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Prover (grindTries)
 
@@ -47,10 +42,10 @@ open Announce
 /-! ## The step as one call of `π` -/
 
 /-- **The script's first `sample` at the start of an opening is one call of `π`.** -/
-theorem sample_run (choice : EnvChoice) (g : GameState choice.n)
+theorem sample_run (choice : EnvChoice L) (g : GameState choice.n)
     {levels : Array (Array Digest320)} {commitment : Commitment} {p : Vector E choice.n} {v : E}
     {z : List E} {seed : KeccakState}
-    (hd : g.driver = openDriver choice.n choice.logInvRate levels commitment p v z seed) :
+    (hd : g.driver = openDriver L choice.n choice.logInvRate levels commitment p v z seed) :
     (gameMove choice (.iop .sample)).run g =
       (fun state : KeccakState ↦ ((challengeOf state,
         { g with driver := sampledDriver g.driver (challengeOf state) state }) :
@@ -58,7 +53,7 @@ theorem sample_run (choice : EnvChoice) (g : GameState choice.n)
         lazyOps.perm (duplexInput ⟨seed, [], none⟩) := by
   obtain ⟨k', hk⟩ : ∃ k', stopInK 1 Spec.Verifier.Whir.initialFold
       (Spec.LeanPcs.verifyWhir (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-        (ZkLayout.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
+        (L.point p).toList v z commitment.oodValue) = VerifierProgram.sample k' := ⟨_, rfl⟩
   show (fun y ↦ (y.1, { g with driver := y.2 })) <$>
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver = _
   rw [hd, openDriver, hk, driveLazy_sample]
@@ -167,10 +162,10 @@ open Announce Sample
 /-! ## The batching challenge -/
 
 /-- **The batching challenge of an opening.** -/
-theorem sample_step_proved {choice : EnvChoice} {N : Nat} (st : GState choice.n)
+theorem sample_step_proved {choice : EnvChoice L} {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed : KeccakState)
-    (hd : st.1.driver = openDriver choice.n choice.logInvRate levels commitment p v z seed)
+    (hd : st.1.driver = openDriver L choice.n choice.logInvRate levels commitment p v z seed)
     (hseed : SeedAt st.2.1 seed) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2) :
     Pr{let w ← (gameEnv plainBase choice (.iop .sample)).run st}[
         ¬SamplePost choice N st w] ≤ ENNReal.ofReal (invErr N 1) := by

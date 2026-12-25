@@ -28,14 +28,9 @@ leaf is a fresh draw.
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier LeanPcs.Protocol.Rpm
@@ -97,7 +92,6 @@ theorem runS_plantLevels (height : Nat) (s : RomSim) (c : RomCache) :
 
 /-! ## The root -/
 
-omit [ZkLayout] in
 /-- **The next level's last pair is new**: after the hashes of a level's pairs but its last, the
 next level, the last pair's answer drawn, has its own last pair asked before with probability at
 most `(M + 1) / 2^320`, the cache holding at most `M + 1` answers. -/

@@ -24,14 +24,9 @@ out-of-domain calls of the commitment except when one of them is answered at the
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
@@ -336,7 +331,7 @@ theorem prEvent_not_readyAll_le {Fam : Digest320 → Common.KState320 → Prop} 
 the first attempt of the commitment makes a commitment whose root's family is not all new, or meets the list of the
 state after it, with probability at most `attemptBoundG`; the list depends only on the edges' answers at it. -/
 theorem attempt_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m : Vector K (2 ^ (n + 2)))
     {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam) (Lf : RomSim → List Common.KState320)
     (hLf : ∀ s s' : RomSim, (∀ p ∈ Lf s, Common.forwardLookup s'.edges p = Common.forwardLookup s.edges p) →
       Lf s' = Lf s)
@@ -432,7 +427,7 @@ noncomputable def commitBoundG (n h N Kl : Nat) : ℝ≥0∞ :=
 
 /-- **Two attempts give a commitment whose root's family is new and avoids the list**, but for `commitBoundG`. -/
 theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) (m₁ m₂ : Vector K (2 ^ (n + 2)))
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m₁ m₂ : Vector K (2 ^ (n + 2)))
     {Fam : Digest320 → Common.KState320 → Prop} (hF : RootFamily Fam) (Lf : RomSim → List Common.KState320)
     (hLf : ∀ s s' : RomSim, (∀ p ∈ Lf s, Common.forwardLookup s'.edges p = Common.forwardLookup s.edges p) →
       Lf s' = Lf s)
@@ -471,7 +466,7 @@ theorem commit_readyG_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
 /-- **Two attempts give a commitment whose challenge's inputs are new**, from states of bounded size, except with
 probability `attemptBoundF` of the first, or the first refused and then the second's `attemptBoundF` or refusal. -/
 theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 32) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂]) s c}[
         w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)] ≤
@@ -527,7 +522,7 @@ noncomputable def commitBoundF (n h N : Nat) : ℝ≥0∞ :=
 /-- **A challenge drawn after a commitment of two attempts**, from states of bounded size, falls in a set `Bad` with
 probability at most `commitBoundF` plus a uniform coordinate's. -/
 theorem commit_chal_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Bytes} (hst : st.length = 32) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦

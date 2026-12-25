@@ -159,13 +159,11 @@ def indexComOf (index : Option (Prover.Committed indexShapeD)) : Commitment :=
 
 section W
 
-attribute [local instance] wZkLayout
-
 /-- **`W`'s environment** after a first phase `start` that gives the statement, the witness and how to decide from
 the proof: `W`'s data the columns; from `W`'s commitment, `α`, `T`'s honest commitment, `s` and the claims, `W`'s
 point; from `W`'s opening, the index's opening, `T`'s honest opening, the decision. `false` if `T` is refused at every
 attempt. -/
-noncomputable def envWWith (start : OracleComp ESpec Start) : Environment := do
+noncomputable def envWWith (start : OracleComp ESpec Start) : Environment wZkLayout := do
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
   return {
@@ -176,7 +174,7 @@ noncomputable def envWWith (start : OracleComp ESpec Start) : Environment := do
       let (alpha, ch) ← alphaE statement (indexComOf index) wCom
       let data := tDataAt statement cols alpha
       let masks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-      match ← @maskedCommitH tZkLayout _ _ envOps.hash envOps.perm tDataVars Spec.Frame.logInvRate
+      match ← maskedCommitH tZkLayout envOps.hash envOps.perm (n := tDataVars) Spec.Frame.logInvRate
           (tWordsOf data) masks with
       | none => return (default, fun _ ↦ pure false)
       | some tCommitted =>
@@ -186,30 +184,29 @@ noncomputable def envWWith (start : OracleComp ESpec Start) : Environment := do
           | none => default
         return (wPoint, fun wO ↦ do
           let iO ← indexOpenE index r
-          let tO ← @zkProveStopH tZkLayout _ _ envOps.hash envOps.perm _ _ tCommitted
+          let tO ← zkProveStopH tZkLayout envOps.hash envOps.perm tCommitted
             (match r with
               | some (_, claims) => tPointOf claims.copy.point
               | none => default) grindTries
           decide (proofOfAll index data wCom tCommitted.commitment revealed r wO iO tO)) }
 
 /-- **`W`'s environment** for a statement, a witness and a distinguisher. -/
-noncomputable def envW : Environment := envWWith (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
+noncomputable def envW : Environment wZkLayout :=
+  envWWith (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
 
 end W
 
 section T
 
-attribute [local instance] tZkLayout
-
 /-- **`T`'s environment** after a first phase `start` (as `envWWith`): `W`'s masks and its Merkle-lazy commitment on
 the simulator's table, `α`, `T`'s data; from `T`'s commitment, `s` and the claims, `W`'s Merkle-lazy opening at its
 point with the data's value there, the index's opening, `T`'s point; from `T`'s opening, the decision. `false` if `T`
 is refused at every attempt (by the game). -/
-noncomputable def envTWith (start : OracleComp ESpec Start) : Environment := do
+noncomputable def envTWith (start : OracleComp ESpec Start) : Environment tZkLayout := do
   let (statement, witness, decide) ← start
   let (index, cols) ← prefixE witness
   let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  let made ← lazyCommit envOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks
+  let made ← lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks
   let wCommitted := made.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (alpha, ch) ← alphaE statement (indexComOf index) wCommitted.commitment
   let data := tDataAt statement cols alpha
@@ -222,9 +219,9 @@ noncomputable def envTWith (start : OracleComp ESpec Start) : Environment := do
       let wPoint := match r with
         | some (_, claims) => wPointOf claims.witness.point
         | none => default
-      let (wO, _) ← @lazyProve wZkLayout _ _ envOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+      let (wO, _) ← lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
         wCommitted wPoint
-        (@ZkLayout.value wZkLayout _ (wDataOf cols) wPoint)
+        (wZkLayout.value (wDataOf cols) wPoint)
       let iO ← indexOpenE index r
       return (match r with
           | some (_, claims) => tPointOf claims.copy.point
@@ -232,7 +229,8 @@ noncomputable def envTWith (start : OracleComp ESpec Start) : Environment := do
         fun tO ↦ decide (proofOfAll index data wCommitted.commitment tCom revealed r wO iO tO)) }
 
 /-- **`T`'s environment** for a statement, a witness and a distinguisher. -/
-noncomputable def envT : Environment := envTWith (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
+noncomputable def envT : Environment tZkLayout :=
+  envTWith (pure (statement, witness, fun proof ↦ liftE (distinguisher proof)))
 
 end T
 
@@ -245,34 +243,34 @@ section Hybrids
 variable (start : OracleComp ESpec Start)
 
 /-- `hybW1` after a first phase. -/
-noncomputable def hybW1With : ProbComp Bool := @romWorldE wZkLayout (envWWith start)
+noncomputable def hybW1With : ProbComp Bool := romWorldE (envWWith start)
 
 /-- `hybW2` after a first phase. -/
 noncomputable def hybW2With : ProbComp Bool :=
-  @lazyWorld wZkLayout true (fun n _ ↦ @fakePick wZkLayout n) (envWWith start)
+  lazyWorld true (fun n _ ↦ fakePick wZkLayout n) (envWWith start)
 
 /-- `hybT1` after a first phase. -/
-noncomputable def hybT1With : ProbComp Bool := @romWorldE tZkLayout (envTWith start)
+noncomputable def hybT1With : ProbComp Bool := romWorldE (envTWith start)
 
 /-- `hybT2` after a first phase. -/
 noncomputable def hybT2With : ProbComp Bool :=
-  @lazyWorld tZkLayout true (fun n _ ↦ @fakePick tZkLayout n) (envTWith start)
+  lazyWorld true (fun n _ ↦ fakePick tZkLayout n) (envTWith start)
 
 variable (statement : Statement) (witness : Witness) (distinguisher : Security.Membership.Distinguisher)
 
 /-- **`W` and `T` honest**, the tree hash a call of `H`, in the two-oracle random-oracle model. -/
-noncomputable def hybW1 : ProbComp Bool := @romWorldE wZkLayout (envW statement witness distinguisher)
+noncomputable def hybW1 : ProbComp Bool := romWorldE (envW statement witness distinguisher)
 
 /-- **`W` simulated** (Merkle-lazy, on the simulator's table), `T` honest. -/
 noncomputable def hybW2 : ProbComp Bool :=
-  @lazyWorld wZkLayout true (fun n _ ↦ @fakePick wZkLayout n) (envW statement witness distinguisher)
+  lazyWorld true (fun n _ ↦ fakePick wZkLayout n) (envW statement witness distinguisher)
 
 /-- **`W` simulated, `T` honest**, cut around `T`. -/
-noncomputable def hybT1 : ProbComp Bool := @romWorldE tZkLayout (envT statement witness distinguisher)
+noncomputable def hybT1 : ProbComp Bool := romWorldE (envT statement witness distinguisher)
 
 /-- **`W` and `T` simulated.** -/
 noncomputable def hybT2 : ProbComp Bool :=
-  @lazyWorld tZkLayout true (fun n _ ↦ @fakePick tZkLayout n) (envT statement witness distinguisher)
+  lazyWorld true (fun n _ ↦ fakePick tZkLayout n) (envT statement witness distinguisher)
 
 end Hybrids
 

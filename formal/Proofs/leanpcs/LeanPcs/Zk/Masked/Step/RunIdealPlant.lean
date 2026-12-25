@@ -33,14 +33,9 @@ computed after a uniform point, plus `plantErr N`.
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
@@ -202,7 +197,7 @@ theorem prEvent_point_eq_le {ι : Type} (u : ι → KeccakState) (cap : Common.K
 
 /-- **The height of the planted tree** on an admitted layout: at least one and at most `30`, for
 a point of at most `32` coordinates. -/
-theorem zkHeight_succ {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
+theorem zkHeight_succ {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
     ∃ k, zkHeight n logInvRate = k + 1 ∧ k + 1 ≤ 30 ∧ n + 2 ≤ 32 := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
   have hh := levelHeight_first hv.zk hl
@@ -216,7 +211,7 @@ theorem zkHeight_succ {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
 
 /-- **The cost of a planted tree and its point twice** on an admitted layout is at most
 `plantCost`. -/
-theorem plantStep_cost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
+theorem plantStep_cost {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
     Common.QueryCostAtMost (plantStep n logInvRate) callCost plantCost := by
   obtain ⟨k, hk, hk30, hn⟩ := zkHeight_succ hv
   have hp : 2 ^ zkHeight n logInvRate ≤ 2 ^ 30 := by
@@ -265,7 +260,7 @@ def plantOut {n : Nat} (st : GState n)
   ((z.2.1.1, z.2.1.1), ({ st.1 with levels := z.1.1.toArray }, (z.2.1.2, z.2.2)))
 
 /-- **The step `plant` of the environment** is `plantRun`, read by `plantOut`. -/
-theorem gameEnv_plant_run (choice : EnvChoice) (st : GState choice.n) :
+theorem gameEnv_plant_run (choice : EnvChoice L) (st : GState choice.n) :
     (gameEnv plainBase choice .plant).run st =
       plantOut st <$> plantRun ⟨choice.n + 2, choice.logInvRate⟩
         (zkHeight choice.n choice.logInvRate) st.2.1 st.2.2 := by
@@ -275,8 +270,8 @@ theorem gameEnv_plant_run (choice : EnvChoice) (st : GState choice.n) :
 
 /-- **What `plant` leaves on the whole support**, where the invariant of the simulator is kept:
 `PlantPost` at the point of the answer. -/
-theorem plantOut_post {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
+theorem plantOut_post {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) :
     ∀ z ∈ support (plantRun ⟨choice.n + 2, choice.logInvRate⟩
         (zkHeight choice.n choice.logInvRate) st.2.1 st.2.2),
@@ -353,8 +348,8 @@ the invariant of the simulator, an event computed after `plant` is at most as li
 computed after a uniform point, plus `plantErr N`, if it is so for each answer of `plant` with
 what `plant` leaves (`PlantPost`), up to `η`, and up to `η'` more at the points outside `P`,
 which is paid only as often as a uniform point is outside `P`. -/
-theorem plant_step_proved {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+theorem plant_step_proved {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate)
     {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (K : (List E × List E) × GState choice.n → ProbComp Prop)
     (G : (Fin (choice.n + 2) → E) → ProbComp Prop) (P : (Fin (choice.n + 2) → E) → Prop)

@@ -170,23 +170,21 @@ theorem w_point (p : Vector E wDataVars) : (Spec.LeanPcs.Zk.point p).toList = em
 
 section Req
 
-attribute [local instance] wZkLayout
-
 /-- **`wZkLayout` is `W`'s deployed layout.** -/
-theorem w_isWLayout : IsWLayout where
+theorem w_isWLayout : IsWLayout wZkLayout where
   valid _ _ := Iff.rfl
   dataLen := rfl
   table data masks := w_table data masks
   point p := w_point p
 
 /-- **`W`'s bad challenges' bounds**: leanPCS's, below `2^-120` and `2^-150`. -/
-theorem w_errors : MembershipErrors := by
+theorem w_errors : MembershipErrors wZkLayout := by
   show (69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ) ≤ 1 / 2 ^ 120 ∧ (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 150
   constructor <;> norm_num
 
 /-- **What `W`'s layout must satisfy holds** (Lemma 3′): `wZkLayout` is `W`'s deployed layout,
 with the facts of leanPCS's zero-knowledge proof and the bounds. -/
-theorem w_layoutReq : WLayoutReq :=
+theorem w_layoutReq : WLayoutReq wZkLayout :=
   ⟨w_isWLayout, w_facts, w_m2, @w_rare, w_errors⟩
 
 end Req

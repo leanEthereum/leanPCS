@@ -28,9 +28,6 @@ At `Spec.LeanPcs.Zk.table` the layout is the statement's (`Instance.lean`).
 
 open Spec.LeanPcs.Zk
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
 open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
@@ -46,7 +43,7 @@ the layout's algebra completes the data's difference into an invisible table (`F
 `goodError`, `leafError` bound the probability that fresh challenges are not good
 (`ZkLayoutRare`). `oodOk` are the out-of-domain points at which masks alone set the first round
 message; good challenges have one, so the probability of the others is part of `goodError`. -/
-class ZkLayout where
+structure ZkLayout where
   /-- The admitted data sizes and rate exponents. -/
   Valid : Nat → Nat → Prop
   /-- Whether a shape is admitted is decidable. -/
@@ -82,20 +79,14 @@ class ZkLayout where
   goodError_nonneg : 0 ≤ goodError
   leafError_nonneg : 0 ≤ leafError
 
-instance ZkLayout.instDecidableValid [ZkLayout] (n logInvRate : Nat) :
-    Decidable (ZkLayout.Valid n logInvRate) :=
-  ZkLayout.decValid n logInvRate
+instance ZkLayout.instDecidableValid (L : ZkLayout) (n logInvRate : Nat) :
+    Decidable (L.Valid n logInvRate) :=
+  L.decValid n logInvRate
 
 /-- An admitted shape admits leanPCS's zero-knowledge layout's table size. -/
-theorem ZkLayout.Valid.zk [ZkLayout] {n logInvRate : Nat} (h : ZkLayout.Valid n logInvRate) :
+theorem ZkLayout.Valid.zk {L : ZkLayout} {n logInvRate : Nat} (h : L.Valid n logInvRate) :
     ZkValid n logInvRate :=
-  ZkLayout.valid_zk h
-
-section Game
-
-variable [ZkLayout]
-
-end Game
+  L.valid_zk h
 
 end LeanPcs.Zk.Masked
 

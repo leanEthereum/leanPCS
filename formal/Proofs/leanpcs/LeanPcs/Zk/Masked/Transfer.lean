@@ -39,14 +39,9 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 
 open Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Prover (grindTries)
 
@@ -66,12 +61,13 @@ open Spec.LeanPcs.Prover LeanPcs.Prover
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
+variable (L) in
 /-- **`maskedProveH` with the opening stopped** (`proveStopH`), and the same end: the
 verifier's run on the bytes, none if it rejects or if a fold challenge of level `0` is in `K`. -/
 def zkProveStopH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n)
     (fuel : Nat) : M (Option Proof) := do
-  if !ZkLayout.hides p then return none
-  let point := ZkLayout.point p
+  if !L.hides p then return none
+  let point := L.point p
   let some proof ← proveStopH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
@@ -93,8 +89,8 @@ include hpure hbind
 /-- A monad morphism commutes with the stopped opening in the layout. -/
 theorem zkProveStopH_natural {n' logInvRate : Nat} (committed : Committed ⟨n' + 2, logInvRate⟩)
     (p : Vector E n') (fuel : Nat) :
-    φ (zkProveStopH H π committed p fuel) =
-      zkProveStopH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
+    φ (zkProveStopH L H π committed p fuel) =
+      zkProveStopH L (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) committed p fuel := by
   unfold zkProveStopH
   split
   · exact hpure _

@@ -26,8 +26,6 @@ a continuation:
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
@@ -41,8 +39,6 @@ open Membership.Zk.T (tZkLayout)
 /-! ## Runs alike -/
 
 section Runs
-
-attribute [local instance] wZkLayout
 
 /-- A sequence whose parts run alike runs alike. -/
 theorem REq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
@@ -77,19 +73,19 @@ abbrev WProve : Type :=
 
 /-- `W`'s commitment run by the game. -/
 noncomputable def wCommitLazy : WCommit := fun masks ↦
-  lazyCommit lazyOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks
+  lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks
 
 /-- `W`'s commitment run as an environment's (`envTWith`). -/
 noncomputable def wCommitEnv : WCommit := fun masks ↦
-  embedE (lazyCommit envOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
+  embedE (lazyCommit envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
 
 /-- `W`'s opening run by the game. -/
 noncomputable def wProveLazy : WProve := fun committed p value ↦
-  @lazyProve wZkLayout _ _ lazyOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value
+  lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value
 
 /-- `W`'s opening run as an environment's (`envTWith`). -/
 noncomputable def wProveEnv : WProve := fun committed p value ↦
-  embedE (@lazyProve wZkLayout _ _ envOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value)
+  embedE (lazyProve wZkLayout envOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value)
 
 /-- The index committed with the tree hash `H`. -/
 noncomputable def indexL : OracleComp LSpec (Option (Prover.Committed indexShapeD)) :=
@@ -113,7 +109,7 @@ noncomputable def midWith (wc : WCommit) (statement : Statement) (index : Option
   let wC := (← wc wMasks).getD (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let ac ← embedE (alphaE statement (indexComOf index) wC.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-  let tC := (← lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
+  let tC := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let sc ← embedE ((ac.2.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
     (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith envOps.perm)
@@ -163,7 +159,7 @@ point with the value `tv`, and the decision on the proof made with `T`'s data `d
 noncomputable def endWith (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) : OracleComp LSpec Bool := do
   let wO ← wp x.m.wC (wPointR x.r) wv
   let iO ← embedE (indexOpenE x.index x.r)
-  let tO ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+  let tO ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
     (tPointR x.r) tv
   embedE (x.g.1.2.2 (proofOfAll x.index data x.m.wC.commitment x.m.tC.commitment x.revealed x.r wO.1 iO tO.1))
 
@@ -171,10 +167,10 @@ noncomputable def endWith (wp : WProve) (x : Run) (wv tv : E) (data : Option TDa
 def dataR (x : Run) : Option TData := tDataAt x.g.1.1 x.cols x.m.alpha
 
 /-- The data's value at `W`'s point. -/
-noncomputable def wDataValue (x : Run) : E := @ZkLayout.value wZkLayout _ (wDataOf x.cols) (wPointR x.r)
+noncomputable def wDataValue (x : Run) : E := wZkLayout.value (wDataOf x.cols) (wPointR x.r)
 
 /-- The data's value at `T`'s point. -/
-noncomputable def tDataValue (x : Run) : E := @ZkLayout.value tZkLayout _ (tWordsOf (dataR x)) (tPointR x.r)
+noncomputable def tDataValue (x : Run) : E := tZkLayout.value (tWordsOf (dataR x)) (tPointR x.r)
 
 /-! ## The games -/
 
@@ -236,13 +232,11 @@ def witnessCells (g : GoodStart) : Array K := cells (deployedIndex ()).circuit g
 
 section T
 
-attribute [local instance] tZkLayout
-
 /-- **`hybT2`'s game is `gameA` with `W`'s calls run as an environment's.** -/
 theorem lazyGame_envT (start : OracleComp ESpec GoodStart) :
-    lazyGame true (fun n _ ↦ fakePick n) (envTWith (Subtype.val <$> start)) =
+    lazyGame true (fun n _ ↦ fakePick tZkLayout n) (envTWith (Subtype.val <$> start)) =
       gameAWith wCommitEnv wProveEnv start := by
-  have hv : ZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
+  have hv : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envTWith, embedE_bind', embedE_pure', bind_assoc, pure_bind,
     embedE_liftE', hv, ↓reduceIte, bind_map_left, prefixE, claimsE, gameAWith, preAWith, contA, endWith, midWith,
     indexL, padL, verifyL, wCommitEnv, wProveEnv, dataR, wDataValue, tDataValue]
@@ -252,8 +246,6 @@ end T
 
 section W
 
-attribute [local instance] wZkLayout
-
 /-- `gameA`'s prefix runs alike with `W`'s calls run by the game or as an environment's. -/
 theorem preA_req (start : OracleComp ESpec GoodStart) :
     REq (preAWith wCommitEnv start) (preAWith wCommitLazy start) := by
@@ -262,15 +254,15 @@ theorem preA_req (start : OracleComp ESpec GoodStart) :
   simp only [bind_assoc]
   refine REq.bind (REq.refl _) fun masks ↦ REq.bind ?_ fun made ↦ REq.refl _
   show REq (embedE (lazyCommit envOps _ _ masks)) (lazyCommit lazyOps _ _ masks)
-  rw [← @toE_lazyCommit wZkLayout Membership.Zk.W.w_facts]
+  rw [← toE_lazyCommit]
   exact REq.toE _
 
 /-- `gameA`'s end runs alike with `W`'s opening run by the game or as an environment's. -/
 theorem contA_req (x : Run) : REq (contA wProveEnv x) (contA wProveLazy x) := by
   unfold contA endWith
   refine REq.bind ?_ fun _ ↦ REq.refl _
-  show REq (embedE (lazyProve envOps _ _ _ _ _)) (lazyProve lazyOps _ _ _ _ _)
-  rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]
+  show REq (embedE (lazyProve wZkLayout envOps _ _ _ _ _)) (lazyProve wZkLayout lazyOps _ _ _ _ _)
+  rw [← toE_lazyProve (L := wZkLayout)]
   exact REq.toE _
 
 /-- **`hybT2` outputs `true` as `gameA` does.** -/
@@ -278,7 +270,7 @@ theorem hybT2_pr (start : OracleComp ESpec GoodStart) :
     Pr{let b ← hybT2With (Subtype.val <$> start)}[b = true] =
       Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (gameA start))}[b = true] := by
   show Pr{let b ← runRom (simulateQ (lazyImpl plainBase)
-    (@lazyGame tZkLayout true (fun n _ ↦ @fakePick tZkLayout n) (envTWith (Subtype.val <$> start))))}[b = true] = _
+    (lazyGame true (fun n _ ↦ fakePick tZkLayout n) (envTWith (Subtype.val <$> start))))}[b = true] = _
   rw [lazyGame_envT]
   exact pr_eq_of_oeq (OEq.of_req (REq.bind (preA_req start) contA_req))
 

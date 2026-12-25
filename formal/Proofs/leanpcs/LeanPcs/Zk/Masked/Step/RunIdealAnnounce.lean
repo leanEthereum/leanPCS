@@ -24,14 +24,9 @@ that the simulator holds, but for a coincidence of a fresh answer.
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
@@ -234,7 +229,7 @@ point is computed again alike, and the simulator holds the seed. -/
 theorem mem_support_runS_openStep {n r : Nat} {commitment : Commitment} {p : Vector E n}
     {value : E} {s : RomSim} {c : RomCache} {z : List E}
     (hz : PointAt n r s commitment.root z) :
-    ∀ w ∈ support (runS (openStep n r commitment p value) s c),
+    ∀ w ∈ support (runS (openStep L n r commitment p value) s c),
       w.1.1.1 = z ∧ SeedAt w.1.2 w.1.1.2 := by
   intro w hw
   rw [openStep, runS_bind, runS_oodPoint_of_pointAt hz, pure_bind, runS_bind,
@@ -253,8 +248,8 @@ open Announce
 /-- **The announcement.** From states of size `N` with the invariant of the simulator that hold
 the point `z` of the planted root, for an environment that chooses its point in at most `Q₂`
 calls, `announce` leaves what `AnnouncePost` says but with probability `announceErr N Q₂`. -/
-theorem announce_step_proved {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
+theorem announce_step_proved {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
     (z : List E) (o : E) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hz : PointAt choice.n choice.logInvRate st.2.1
       (plantedRoot choice.n choice.logInvRate st.1.levels) z)
@@ -286,7 +281,7 @@ theorem announce_step_proved {choice : EnvChoice}
     have hsize : Sized3 (N + Q₂ + openCost) r.1.2 r.2 := by
       rw [Nat.add_assoc]
       exact hsz r ((mem_support_bind_iff _ _ _).mpr ⟨v, hv, hr⟩)
-    cases hh : ZkLayout.hides v.1.1.1
+    cases hh : L.hides v.1.1.1
     · simp only [hh, Bool.false_eq_true, ↓reduceIte, runS_pure, support_pure,
         Set.mem_singleton_iff] at hr
       subst hr

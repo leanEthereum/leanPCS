@@ -34,32 +34,29 @@ chained.
 
 open Security
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open OracleComp OracleSpec
 open scoped ENNReal
 
 /-! ## The errors -/
 
+variable (L) in
 /-- **The zero-knowledge bound in a masked layout** for `Q` calls of `π` and `π⁻¹`: the layout's
 bad challenges, `2 · goodError + leafError`, then leanPCS's `zeroKnowledgeBound Q`,
 `(Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
 def zkBound (Q : Nat) : Rat :=
-  2 * ZkLayout.goodError + ZkLayout.leafError +
+  2 * L.goodError + L.leafError +
     (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The errors of the steps sum to at most the bound.** -/
 theorem errors_le (Q : Nat) :
-    ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError Q + wordsError Q + refuseError Q) ≤
-      zkBound Q := by
+    ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError L Q + wordsError L Q + refuseError Q) ≤
+      zkBound L Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   unfold lazyError m1Error leafBadError m2Error wordsError refuseError zkBound
   have hc : (2 : Rat) ^ 34 / 2 ^ 190 + 2 ^ 36 / 2 ^ 308 + 2 / 2 ^ 200 + 2 ^ 82 / 2 ^ 1000 +

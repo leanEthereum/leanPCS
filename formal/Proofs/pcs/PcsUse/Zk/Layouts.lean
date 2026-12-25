@@ -53,9 +53,6 @@ needed.
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
 open Spec.Field
@@ -108,54 +105,54 @@ def tEmbedPoint (q : List E) : List E :=
 /-- **A `ZkLayout` is `W`'s deployed layout** (`masked_witness`): it admits `W`'s shape only, at
 leanPCS's rate; its data are `2^24` words; its table is `wTable` of the data and of the masks read
 at their own positions; its point is the witness claim's (`embedPoint`). -/
-structure IsWLayout [ZkLayout] : Prop where
+structure IsWLayout (L : ZkLayout) : Prop where
   valid : ∀ n logInvRate,
-    ZkLayout.Valid n logInvRate ↔ n = wDataVars ∧ logInvRate = Spec.Frame.logInvRate
-  dataLen : ZkLayout.dataLen wDataVars = 2 ^ wDataVars
-  table : ∀ (data : Vector K (ZkLayout.dataLen wDataVars))
+    L.Valid n logInvRate ↔ n = wDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  dataLen : L.dataLen wDataVars = 2 ^ wDataVars
+  table : ∀ (data : Vector K (L.dataLen wDataVars))
     (masks : Vector K (2 ^ (wDataVars + 2))),
-    (ZkLayout.table data masks).toArray = wTable (wDataVars + 2) data.toArray
+    (L.table data masks).toArray = wTable (wDataVars + 2) data.toArray
       (wMaskLow (wDataVars + 2) masks.toArray) (wMaskHigh (wDataVars + 2) masks.toArray)
-  point : ∀ p : Vector E wDataVars, (ZkLayout.point p).toList = embedPoint p.toList
+  point : ∀ p : Vector E wDataVars, (L.point p).toList = embedPoint p.toList
 
 /-- **A `ZkLayout` is `T`'s deployed layout** (`data_columns`, `put_b1`, `kernel_masks`): it admits
 `T`'s shape only, at leanPCS's rate; its data are `TData`'s `tDataLen` words; its table is `tTable`
 of the data and of the masks read at distinct positions; its point is the copy claim's
 (`tEmbedPoint`, which reads `25` coordinates of the data point). -/
-structure IsTLayout [ZkLayout] : Prop where
+structure IsTLayout (L : ZkLayout) : Prop where
   valid : ∀ n logInvRate,
-    ZkLayout.Valid n logInvRate ↔ n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
-  dataLen : ZkLayout.dataLen tDataVars = tDataLen
-  table : ∀ (data : Vector K (ZkLayout.dataLen tDataVars))
+    L.Valid n logInvRate ↔ n = tDataVars ∧ logInvRate = Spec.Frame.logInvRate
+  dataLen : L.dataLen tDataVars = tDataLen
+  table : ∀ (data : Vector K (L.dataLen tDataVars))
     (masks : Vector K (2 ^ (tDataVars + 2))),
-    (ZkLayout.table data masks).toArray =
+    (L.table data masks).toArray =
       tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)
-  point : ∀ p : Vector E tDataVars, (ZkLayout.point p).toList = tEmbedPoint p.toList
+  point : ∀ p : Vector E tDataVars, (L.point p).toList = tEmbedPoint p.toList
 
 /-- **The bad challenges' bounds of a membership layout**: `goodError ≤ 2^-120` and
 `leafError ≤ 2^-150` (`docs/membership.md` §6.4: about `2^-122`, and the leaves' lanes
 `2^-156`-type). -/
-def MembershipErrors [ZkLayout] : Prop :=
-  ZkLayout.goodError ≤ 1 / 2 ^ 120 ∧ ZkLayout.leafError ≤ 1 / 2 ^ 150
+def MembershipErrors (L : ZkLayout) : Prop :=
+  L.goodError ≤ 1 / 2 ^ 120 ∧ L.leafError ≤ 1 / 2 ^ 150
 
 /-- **What `W`'s layout must satisfy** (Lemma 3′): a `ZkLayout` of `W`'s deployed layout, with the
 facts of the proof and the bad challenges' bounds. -/
-def WLayoutReq [ZkLayout] : Prop :=
-  IsWLayout ∧ ZkLayoutFacts ∧
-    ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
+def WLayoutReq (L : ZkLayout) : Prop :=
+  IsWLayout L ∧ ZkLayoutFacts L ∧
+    ZkLayoutM2 L ∧ ZkLayoutRare L ∧ MembershipErrors L
 
 /-- **What `T`'s layout must satisfy** (Lemma 6′, masks at `r = 9`): a `ZkLayout` of `T`'s
 deployed layout, with the facts of the proof and the bad challenges' bounds. -/
-def TLayoutReq [ZkLayout] : Prop :=
-  IsTLayout ∧ ZkLayoutFacts ∧
-    ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
+def TLayoutReq (L : ZkLayout) : Prop :=
+  IsTLayout L ∧ ZkLayoutFacts L ∧
+    ZkLayoutM2 L ∧ ZkLayoutRare L ∧ MembershipErrors L
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **A layout's bound under the membership bounds**: `zkBound Q` is at most
 `3 · 2^-120 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
-theorem zkBound_le_of_errors [ZkLayout] (h : MembershipErrors) (Q : Nat) :
-    zkBound Q ≤
+theorem zkBound_le_of_errors {L : ZkLayout} (h : MembershipErrors L) (Q : Nat) :
+    zkBound L Q ≤
       3 / 2 ^ 120 + (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508) := by
   unfold zkBound
   have h1 := h.1

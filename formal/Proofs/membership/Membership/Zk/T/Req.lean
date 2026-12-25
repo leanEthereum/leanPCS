@@ -31,14 +31,13 @@ open scoped ENNReal
 
 section Req
 
-attribute [local instance] tZkLayout
-
 /-! ## The algebra -/
 
 /-- **The algebra of `T`'s pruned layout** (Lemma 6′). -/
-theorem t_facts : ZkLayoutFacts where
+instance t_facts : ZkLayoutFacts tZkLayout where
   layoutEval {n logInvRate} hv data masks p := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
+    dsimp only [tZkLayout]
     exact t_layoutEval data masks p
   hides_of_good h := h.2.1
   oodOk_of_good h := h.2.2
@@ -46,6 +45,7 @@ theorem t_facts : ZkLayoutFacts where
     wHides_hidingPoint (by rw [(valid_eq hv).1]; omega)⟩
   existsData {n logInvRate} hv p hp value := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
+    dsimp only [tZkLayout] at hp ⊢
     exact t_existsData p hp value
   existsOodMask {n logInvRate} hv z hlen hall data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
@@ -62,8 +62,6 @@ theorem t_facts : ZkLayoutFacts where
   firstMessage {n logInvRate} hv p z hlen hood hok ε hε c := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact t_firstMessage p z hlen hood hok ε hε c
-
-attribute [local instance] t_facts
 
 /-! ## The ideal opening at the shuffled point -/
 
@@ -162,7 +160,7 @@ theorem idealDraws_pointT {n : Nat} {choose : List E → Vector E n × E}
 point.** -/
 theorem goodStop_iffT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) (hk : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0) :
-    goodStop n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate (tShuffleN p) z c := by
+    goodStop tZkLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate (tShuffleN p) z c := by
   constructor
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg.1⟩
@@ -173,7 +171,7 @@ theorem goodStop_iffT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Le
 shuffled point. -/
 theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) (hk : eKap (z.getD 20 0) (z.getD 21 0) ≠ 0)
-    (h : LeafOpen n logInvRate p z c) :
+    (h : LeafOpen tZkLayout n logInvRate p z c) :
     LeanPcs.Zk.LeafOpen n logInvRate (tShuffleN p) z c := by
   rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
   · exact .inl (fun h' ↦ h ((goodStop_iffT hp hk).mpr h'))
@@ -198,13 +196,13 @@ theorem leafOpen_zkT {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Lev
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at the shuffled points (which hide
 the data in leanPCS's sense, `hides_tShuffleN`), and the out-of-domain point reads the `κ`-masks
 but with probability `2 / 2^192` (`idealDraws_eKap_le`). -/
-theorem t_rare : ZkLayoutRare where
+instance t_rare : ZkLayoutRare tZkLayout where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
         ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
       fun z ↦ hides_tShuffleN (hchoose z)
-    have h1 := LeanPcs.Zk.idealOpening_not_goodStop_le (ZkLayout.valid_zk hv) _ hchoose' queries
+    have h1 := LeanPcs.Zk.idealOpening_not_goodStop_le (tZkLayout.valid_zk hv) _ hchoose' queries
       hqueries
     rw [LeanPcs.Zk.idealOpening, idealDraws_shuffle, Functor.map_map] at h1
     refine (prEvent_mono_of_support (idealDraws choose queries) _
@@ -229,7 +227,7 @@ theorem t_rare : ZkLayoutRare where
     have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides
         ((fun z ↦ (tShuffleN (choose z).1, (choose z).2)) z).1 = true :=
       fun z ↦ hides_tShuffleN (hchoose z)
-    have h1 := LeanPcs.Zk.idealOpening_leafOpen_le (ZkLayout.valid_zk hv) _ hchoose' queries
+    have h1 := LeanPcs.Zk.idealOpening_leafOpen_le (tZkLayout.valid_zk hv) _ hchoose' queries
       hqueries
     rw [LeanPcs.Zk.idealOpening, idealDraws_shuffle, Functor.map_map] at h1
     refine (prEvent_mono_of_support (idealDraws choose queries) _
@@ -276,7 +274,7 @@ theorem t_point (p : Vector E tDataVars) : (tPt p).toList = tEmbedPoint p.toList
   rw [List.getD_eq_getElem _ _ h2]
 
 /-- **`tZkLayout` is `T`'s deployed layout.** -/
-theorem t_isTLayout : IsTLayout where
+theorem t_isTLayout : IsTLayout tZkLayout where
   valid _ _ := Iff.rfl
   dataLen := rfl
   table data masks := t_table data masks
@@ -284,14 +282,14 @@ theorem t_isTLayout : IsTLayout where
 
 /-- **`T`'s bad challenges' bounds**: leanPCS's and the `κ`-masks' `2 / 2^192`, below `2^-120`, and
 `2^-156`, below `2^-150`. -/
-theorem t_errors : MembershipErrors := by
+theorem t_errors : MembershipErrors tZkLayout := by
   show (69 / 2 ^ 192 + 1024 / 2 ^ 256 + 2 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 120 ∧
     (2 ^ 36 / 2 ^ 192 : ℚ) ≤ 1 / 2 ^ 150
   constructor <;> norm_num
 
 /-- **What `T`'s layout must satisfy holds** (Lemma 6′): `tZkLayout` is `T`'s deployed layout,
 with the facts of leanPCS's zero-knowledge proof and the bounds. -/
-theorem t_layoutReq : TLayoutReq :=
+theorem t_layoutReq : TLayoutReq tZkLayout :=
   ⟨t_isTLayout, t_facts, t_m2, t_rare, t_errors⟩
 
 end Req

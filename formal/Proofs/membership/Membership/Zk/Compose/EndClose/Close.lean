@@ -19,8 +19,6 @@ the padding words drawn before or after it (`pr_preL_sInK`).
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
@@ -73,8 +71,6 @@ theorem pr_bind_eq_of_support {α β : Type} (mx : ProbComp α) (f : α → Prob
   · rw [ite_eq_right hp, prEvent_eq_zero_of_forall_mem_support _ _ fun b hb hq ↦ hp ((h a b hb).1 hq), mul_zero]
 
 section W
-
-attribute [local instance] wZkLayout
 
 /-- `preAWith`'s end after `preL`: the padding words, the revealed values, the verifier's claims. -/
 noncomputable def tailL (y : GoodStart × Option (Prover.Committed indexShapeD) × Mid) : OracleComp LSpec Run := do

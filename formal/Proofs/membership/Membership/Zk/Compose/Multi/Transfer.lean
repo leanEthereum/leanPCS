@@ -22,8 +22,6 @@ public import Membership.Zk.Compose.Multi.Step
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.Membership LeanPcs.Field
@@ -31,8 +29,6 @@ open LeanPcs.Zk (ZSpec askZ embedZ embedZ_bind embedZ_pure liftZ toModel zCost)
 open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
-
-attribute [local instance] wZkLayout
 
 open Classical in
 /-- `hybW1`'s prover's answers in the transfer's oracles. -/

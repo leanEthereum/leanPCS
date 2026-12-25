@@ -43,27 +43,25 @@ theorem collideT_modify (δ : Vector K tDataLen) (i π i' π' j : ℕ)
 
 section M2
 
-attribute [local instance] tZkLayout
-
 theorem plantedLeaves_eqT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) :
-    Masked.plantedLeaves (20 + 6) 1 δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
+    Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
   rfl
 
 theorem exists_collideT (δ : Vector K tDataLen)
-    (masks : List (Vector K (2 ^ (20 + 6 + 2)))) (h : Masked.PlantedCollide (20 + 6) 1 δ masks) :
+    (masks : List (Vector K (2 ^ (20 + 6 + 2)))) (h : Masked.PlantedCollide tZkLayout (20 + 6) 1 δ masks) :
     ∃ g ∈ M2.pairs masks.length (2 ^ (20 + 6 - 4 + 1)),
       g.1 ≠ g.2 ∧ CollideT δ g.1.1 g.1.2 g.2.1 g.2.2 masks := by
   classical
   unfold Masked.PlantedCollide at h
   rw [List.nodup_flatMap] at h
-  rcases Classical.em (∀ ρ ∈ masks, (Masked.plantedLeaves (20 + 6) 1 δ ρ).Nodup) with hA | hA
+  rcases Classical.em (∀ ρ ∈ masks, (Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ).Nodup) with hA | hA
   · rw [not_and] at h
     have hB := h hA
     rw [List.pairwise_iff_getElem] at hB
     push Not at hB
     obtain ⟨i, j, hi, hj, hij, hd⟩ := hB
-    obtain ⟨a, ha, ha'⟩ : ∃ a, a ∈ Masked.plantedLeaves (20 + 6) 1 δ masks[i] ∧
-        a ∈ Masked.plantedLeaves (20 + 6) 1 δ masks[j] := by
+    obtain ⟨a, ha, ha'⟩ : ∃ a, a ∈ Masked.plantedLeaves tZkLayout (20 + 6) 1 δ masks[i] ∧
+        a ∈ Masked.plantedLeaves tZkLayout (20 + 6) 1 δ masks[j] := by
       by_contra hc
       push Not at hc
       exact hd fun a ha ha' ↦ hc a ha ha'
@@ -275,7 +273,7 @@ theorem pairs_collide_le_T (data : Vector K tDataLen) (N : ℕ) (hN : N ≤ 2 ^ 
           (ENNReal.natCast_ne_top _)
 
 /-- **Two planted leaves of `T`'s tables are equal rarely** (`ZkLayoutM2` for `tZkLayout`). -/
-theorem t_m2 : Masked.ZkLayoutM2 where
+instance t_m2 : Masked.ZkLayoutM2 tZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact (_root_.prEvent_mono_of_support _ _ _ fun masks hm hc ↦ by

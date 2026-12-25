@@ -23,8 +23,6 @@ opened by `zkProveStopH`, the tree hash a call of `H`; `none` where `hybW1` deci
 
 @[expose] public section
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -34,8 +32,6 @@ open Spec.Prover (grindTries)
 open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
-
-attribute [local instance] wZkLayout
 
 /-! ## The prover of `hybW1` -/
 
@@ -51,7 +47,7 @@ noncomputable def maskedE (statement : Statement) (witness : Witness) : OracleCo
 /-- **`hybW1` after a first phase** is the phase, `hybW1`'s prover, then the decision (`false` on a refusal), as the
 game's output from every state. -/
 theorem realGameE_envW_oeq (start : OracleComp ESpec Start) :
-    OEq (@realGameE wZkLayout (envWWith start))
+    OEq (realGameE (envWWith start))
       (embedE start >>= fun s ↦ embedE (maskedA s.1 s.2.1) >>= orFalse fun p ↦ embedE (s.2.2 p)) := by
   rw [realGameE_envWWith]
   simp only [maskedA, embedE_maskedProverWith]
@@ -108,9 +104,9 @@ theorem hybW1_close (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : 
     obtain ⟨g, hg, rfl⟩ := hs
     exact hb g hg
   obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_val hN) hbv
-  have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+  have hW := layout_close
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
-  have hT := @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+  have hT := layout_close
     Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB := boundaryEq (Subtype.val <$> start)
   have hE := hend start N hN
@@ -167,7 +163,6 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
     (hb : ∀ s ∈ support start, s.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80) :
     Pr{let a ← runRom (simulateQ (lazyImpl plainBase) (proverRun start))}[¬ a.2.isSome = true] ≤
       ENNReal.ofReal (chainError N) := by
-  have _ : ZkLayout := wZkLayout
   set st := trueStart <$> start
   have hN' : StartBudget st (fun s ↦ s.1.2.2) N := fun proof ↦ by
     have h0 := queryCostAtMost_of_bind (hN proof)
@@ -210,7 +205,6 @@ theorem abort_le (hend : EndClose) (start : OracleComp ESpec GoodStart) (N : Nat
 `2 · chainError N`. -/
 theorem stepClose_of_end (hend : EndClose) : StepClose maskedE (fun N ↦ 2 * chainError N) := by
   intro start N hN hb
-  have _ : ZkLayout := wZkLayout
   obtain ⟨c1, c2⟩ := hybW1_close hend start N hN hb
   have hab := abort_le hend start N hN hb
   have hc := chainError_nonneg N

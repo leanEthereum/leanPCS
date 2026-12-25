@@ -47,14 +47,9 @@ opening, the challenges of level `0` are six uniform fold challenges and positio
 
 open Security Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
@@ -106,7 +101,6 @@ def IdealRunLe (β : Type) (P : VerifierProgram A) : Prop :=
     walkBound τ (fun _ _ cs qs ↦ τ cs qs) P (cs0.map (·.1)) (challengesOf heard)
       (zeroQueries heard)
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- At a program that has ended: the event's probability is at most `τ`, if `τ` is at least one
 wherever more challenges make the event hold. -/
 theorem idealRunLe_ended (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs qs)
@@ -115,7 +109,6 @@ theorem idealRunLe_ended (hτ : ∀ cs cs' qs, Ev (cs ++ cs') qs → 1 ≤ τ cs
   exact fun _ _ _ _ _ _ _ _ _ _ _ _ _ ↦ prEvent_bind_le_of_forall_le _ _ _ fun _ ↦
     prEvent_ended_le Ev τ hτ _ _ (by simp)
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A read**: the scalar the script sends, then the bound of the program after it. -/
 theorem idealRunLe_read {k : E → VerifierProgram A} (ih : ∀ x, IdealRunLe Ev τ β (k x)) :
     IdealRunLe Ev τ β (.read k) := by
@@ -129,7 +122,6 @@ theorem idealRunLe_read {k : E → VerifierProgram A} (ih : ∀ x, IdealRunLe Ev
   rw [challengesOf_snoc_send, zeroQueries_snoc_send] at h
   exact h.trans (le_iSup (fun x ↦ walkBound τ (fun _ _ cs qs ↦ τ cs qs) (k x) _ _ _) x)
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A challenge**: drawn uniformly (the one a proof of work left, or a fresh one), then the
 average of the bounds after it. -/
 theorem idealRunLe_sample {k : E → VerifierProgram A} (ih : ∀ c, IdealRunLe Ev τ β (k c)) :
@@ -157,7 +149,6 @@ theorem idealRunLe_sample {k : E → VerifierProgram A} (ih : ∀ c, IdealRunLe 
     (.inl rfl) hts
   rwa [pure_bind, challengesOf_snoc_sample, zeroQueries_snoc_sample] at h
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A proof of work**: it leaves a uniform challenge for the next sample; the same bound. -/
 theorem idealRunLe_grind {bits : ℕ} {k : VerifierProgram A} (ih : IdealRunLe Ev τ β k) :
     IdealRunLe Ev τ β (.grind bits k) := by
@@ -172,7 +163,6 @@ theorem idealRunLe_grind {bits : ℕ} {k : VerifierProgram A} (ih : IdealRunLe E
     (.inr rfl) hts
   rwa [bind_map_left, challengesOf_snoc_grind, zeroQueries_snoc_grind] at h
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **A commitment**: the script's matrix appended to the committed ones and to the trees, with
 its height; the same bound. -/
 theorem idealRunLe_commit {height width row : ℕ} {k : VerifierProgram A}
@@ -255,16 +245,15 @@ end IdealRun
 theorem sampledDriver_openDriver (n logInvRate : Nat) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E n) (v : E) (z : List E) (seed state : KeccakState)
     (ε : E) :
-    sampledDriver (openDriver n logInvRate levels commitment p v z seed) ε state =
+    sampledDriver (openDriver L n logInvRate levels commitment p v z seed) ε state =
       ⟨stopInK 0 Spec.Verifier.Whir.initialFold
           (Spec.LeanPcs.whirLevels (n + 2) (((zkLevels n logInvRate).head?.map (·.whir.fold)).getD 0)
-            (fun x ↦ eqEval (ZkLayout.point p).toList x + ε * eqEval z x) 0 (zkLevels n logInvRate)
+            (fun x ↦ eqEval (L.point p).toList x + ε * eqEval z x) 0 (zkLevels n logInvRate)
             ⟨v + ε * commitment.oodValue, [], []⟩),
         ⟨state, [], none⟩,
         [(⟨zkHeight n logInvRate, fun _ ↦ [], levels⟩, (⟨n + 2, logInvRate⟩ : Shape).lanes)],
         [], [], [⟨.sample, ε⟩], false, false, false⟩ := rfl
 
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The challenges read are a view**: if the fold challenges `a` first meet `K` at `j`, the
 event read at `ε`, the first `j + 1` of `a` and any later challenges, with no position; otherwise
 read at `ε`, `a` and any later challenges with the positions `qs`: either way the event holds at a
@@ -295,16 +284,16 @@ theorem exists_stopView_of_read (B : Level0Coins → Prop) (ε : E) (a : Fin Spe
 
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
-theorem idealDriver_coins_le_proved {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
+theorem idealDriver_coins_le_proved {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))
     (rest : E → Rpm.Free (Move Word) Move.Answer Unit)
     (hrest : tableMoves (zkLevels choice.n choice.logInvRate) (choice.n + 2)
-      choice.logInvRate (ZkLayout.point p).toList z table = .query .sample rest)
+      choice.logInvRate (L.point p).toList z table = .query .sample rest)
     (hz : z.length = choice.n + 2) (B : Vector E choice.n → List E → Level0Coins → Prop) :
     Pr{let w ← ((rest ε).interp (driveIdeal fun _ ↦ (0, []))).run
-        (sampledDriver (openDriver choice.n choice.logInvRate levels commitment p v z seed) ε
+        (sampledDriver (openDriver L choice.n choice.logInvRate levels commitment p v z seed) ε
           state)}[B p z (coinsOf w.2.heard)] ≤
       Pr{let b ← idealCoins choice.logInvRate
           (fun p z coins ↦ ∃ c, StopView coins c ∧ B p z c) p z ε}[b] := by
@@ -321,10 +310,10 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice}
   have hwf : WeakFollows
       (stopScript 1 Spec.Verifier.Whir.initialFold
         (proveWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          table.toArray (ZkLayout.point p).toList z))
+          table.toArray (L.point p).toList z))
       (stopInK 1 Spec.Verifier.Whir.initialFold
         (Spec.LeanPcs.verifyWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2)
-          (ZkLayout.point p).toList v z commitment.oodValue))
+          (L.point p).toList v z commitment.oodValue))
       [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,
         stackWordFast (choice.n + 2) choice.logInvRate table.toArray)] :=
     weakFollows_stopScript _ _ _ _ _
@@ -332,7 +321,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice}
         (by simp) hz v commitment.oodValue)
   obtain ⟨k0, hk0⟩ : ∃ k0 : E → Script Unit,
       proveWhir (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail) (choice.n + 2) table.toArray
-        (ZkLayout.point p).toList z = Script.sample k0 := ⟨_, rfl⟩
+        (L.point p).toList z = Script.sample k0 := ⟨_, rfl⟩
   have hstopS : stopScript 1 Spec.Verifier.Whir.initialFold (Script.sample k0) =
       Script.sample fun c ↦ stopScript 0 Spec.Verifier.Whir.initialFold (k0 c) := rfl
   rw [hk0, hstopS, verifyWhir_eq_sample] at hwf
@@ -340,7 +329,7 @@ theorem idealDriver_coins_le_proved {choice : EnvChoice}
       (stopInK 0 Spec.Verifier.Whir.initialFold (Spec.LeanPcs.whirLevels (choice.n + 2)
         (((⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail : List Level).head?.map
           (·.whir.fold)).getD 0)
-        (fun x ↦ eqEval (ZkLayout.point p).toList x + c * eqEval z x) 0
+        (fun x ↦ eqEval (L.point p).toList x + c * eqEval z x) 0
         (⟨⟨Spec.Verifier.Whir.initialFold, rate, queries⟩, bits⟩ :: tail)
         ⟨v + c * commitment.oodValue, [], []⟩))
       [(levelHeight (choice.n + 2) ⟨Spec.Verifier.Whir.initialFold, rate, queries⟩,

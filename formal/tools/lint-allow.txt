@@ -5,7 +5,6 @@
 #
 # Options for the whole file.
 *	linter.unusedSectionVars	where `omit … in` would be needed more than three times; the file's comment names the unused variables
-*	linter.concreteInstances	the zero-knowledge layouts are instances with no parameter (`[ZkLayout]`), which the linter flags at every use
 #
 # maxRecDepth, each scoped to one declaration.
 Proofs/membership/Membership/F0/Chi/KeccakGadget.lean	maxRecDepth	elaborating the Keccak-f round's builder (1600 cells) and the 24 rounds'

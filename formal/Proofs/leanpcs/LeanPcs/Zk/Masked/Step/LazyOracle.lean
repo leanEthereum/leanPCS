@@ -26,14 +26,9 @@ a forward call at.
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
@@ -54,7 +49,6 @@ theorem mem_support_runS_hash {data : Bytes} {σ : RomSim} {c : RomCache}
   refine ⟨rfl, hle, ?_⟩
   rw [hat, digest320Equiv.apply_symm_apply]
 
-omit [ZkLayoutFacts] in
 /-- **A forward call of the permutation in the run**: the simulator keeps every forward call it
 answered and holds the answer, and the cache keeps what it held. -/
 theorem mem_support_runS_perm {x : KeccakState} {σ : RomSim} {c : RomCache}

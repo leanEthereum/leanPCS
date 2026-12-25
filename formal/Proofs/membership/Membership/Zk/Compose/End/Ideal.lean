@@ -47,11 +47,11 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let index ← embedE (Prover.commitH envOps.hash envOps.perm indexShapeD
     (toWords (deployedIndex ()).vars (deployedIndex ()).table))
   let wMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
-  let wCommitted := (← lazyCommit lazyOps (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
+  let wCommitted := (← lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wMasks).getD
     (LeanPcs.Zk.LazyCommitted.none wDataVars)
   let (_, ch) ← embedE (alphaE statement (indexComOf index) wCommitted.commitment)
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
-  let tCommitted := (← lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
+  let tCommitted := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let tCom := tCommitted.commitment
   let (s, _) ← embedE ((ch.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
@@ -61,7 +61,7 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← embedE (verifyWith envOps.perm (indexComOf index) statement (streamOf wCommitted.commitment tCom revealed)
     (deployedIndex ()).circuit.logRows)
-  let (wO, _) ← @lazyProve wZkLayout _ _ lazyOps _ (@fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted
+  let (wO, _) ← lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate wCommitted
     (match r with
       | some (_, claims) => wPointOf claims.witness.point
       | none => default)
@@ -69,7 +69,7 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
       | some (_, claims) => claims.witness.value
       | none => 0)
   let iO ← embedE (indexOpenE index r)
-  let (tO, _) ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tCommitted
+  let (tO, _) ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tCommitted
     (match r with
       | some (_, claims) => tPointOf claims.copy.point
       | none => default)

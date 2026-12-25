@@ -41,9 +41,6 @@ hybrids of `Games.lean`:
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
@@ -74,57 +71,57 @@ theorem ofReal_le_rat {a b : Rat} (h : a ≤ b) : ENNReal.ofReal (a : ℝ) ≤ E
 
 section Layout
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
-theorem steps_le (h : MembershipErrors) (Q : Nat) :
-    lazyError Q + wordsError Q + refuseError Q ≤ layoutError Q := by
-  have h1 := LeanPcs.Zk.Masked.errors_le Q
+theorem steps_le (h : MembershipErrors L) (Q : Nat) :
+    lazyError L Q + wordsError L Q + refuseError Q ≤ layoutError Q := by
+  have h1 := LeanPcs.Zk.Masked.errors_le (L := L) Q
   have h2 := zkBound_le_of_errors h Q
   unfold layoutError
   linarith
 
 /-- **leanPCS's three steps in a membership layout**: hybrid `H1` with an environment of at most `Q` calls and the
 Merkle-lazy world on the simulator's table that goes on when no commitment is made are within `layoutError Q`. -/
-theorem layout_close (h : MembershipErrors) (env : Environment) (Q : Nat) (hE : env.CallsAtMost Q) :
+theorem layout_close [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (h : MembershipErrors L) (env : Environment L)
+    (Q : Nat) (hE : env.CallsAtMost Q) :
     Pr{let b ← romWorldE env}[b = true] ≤
-        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true] + ENNReal.ofReal (layoutError Q) ∧
-      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true] ≤
+        Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (layoutError Q) ∧
+      Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] ≤
         Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (layoutError Q) := by
   have h1 := rom_close_lazy env Q hE
   have h2 := lazy_close_fake env Q hE
   have h3 := refuse_close env Q hE
-  have hl := lazyError_nonneg Q
-  have hw := wordsError_nonneg Q
+  have hl := lazyError_nonneg (L := L) Q
+  have hw := wordsError_nonneg (L := L) Q
   have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
-  have hsum : ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError Q : ℝ) +
-      ENNReal.ofReal (lazyError Q : ℝ) ≤ ENNReal.ofReal (layoutError Q : ℝ) := by
+  have hsum : ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) +
+      ENNReal.ofReal (lazyError L Q : ℝ) ≤ ENNReal.ofReal (layoutError Q : ℝ) := by
     rw [ofReal_add_rat hr hw, ofReal_add_rat (add_nonneg hr hw) hl]
     exact ofReal_le_rat (by linarith [steps_le h Q])
   constructor
   · calc Pr{let b ← romWorldE env}[b = true]
-        ≤ Pr{let b ← lazyWorld false realPick env}[b = true] + ENNReal.ofReal (lazyError Q) := h1.1
-      _ ≤ Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true] + ENNReal.ofReal (refuseError Q) +
-            ENNReal.ofReal (wordsError Q) + ENNReal.ofReal (lazyError Q) := by
+        ≤ Pr{let b ← lazyWorld false (realPick L) env}[b = true] + ENNReal.ofReal (lazyError L Q) := h1.1
+      _ ≤ Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (refuseError Q) +
+            ENNReal.ofReal (wordsError L Q) + ENNReal.ofReal (lazyError L Q) := by
           gcongr
           exact h2.1.trans (by gcongr; exact h3.1)
       _ ≤ _ := by rw [add_assoc, add_assoc, ← add_assoc (ENNReal.ofReal _)]; gcongr
-  · calc Pr{let b ← lazyWorld true (fun n _ ↦ fakePick n) env}[b = true]
-        ≤ Pr{let b ← lazyWorld false (fun n _ ↦ fakePick n) env}[b = true] + ENNReal.ofReal (refuseError Q) := h3.2
-      _ ≤ Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError Q) + ENNReal.ofReal (wordsError Q) +
+  · calc Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true]
+        ≤ Pr{let b ← lazyWorld false (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (refuseError Q) := h3.2
+      _ ≤ Pr{let b ← romWorldE env}[b = true] + ENNReal.ofReal (lazyError L Q) + ENNReal.ofReal (wordsError L Q) +
             ENNReal.ofReal (refuseError Q) := by
           gcongr
           exact h2.2.trans (by gcongr; exact h1.2)
       _ ≤ _ := by
           rw [add_assoc, add_assoc]
           gcongr
-          calc ENNReal.ofReal (lazyError Q : ℝ) + (ENNReal.ofReal (wordsError Q : ℝ) +
+          calc ENNReal.ofReal (lazyError L Q : ℝ) + (ENNReal.ofReal (wordsError L Q : ℝ) +
                 ENNReal.ofReal (refuseError Q : ℝ))
-              = ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError Q : ℝ) +
-                ENNReal.ofReal (lazyError Q : ℝ) := by ring
+              = ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) +
+                ENNReal.ofReal (lazyError L Q : ℝ) := by ring
             _ ≤ _ := hsum
 
 end Layout
@@ -172,8 +169,8 @@ def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Optio
 def EnvCost (C : Nat) : Prop :=
   ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
     (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 2 ^ 80) →
-    @Environment.CallsAtMost wZkLayout (envWWith start) (Q + C) ∧
-      @Environment.CallsAtMost tZkLayout (envTWith start) (Q + C)
+    Environment.CallsAtMost (envWWith start) (Q + C) ∧
+      Environment.CallsAtMost (envTWith start) (Q + C)
 
 /-- **The environments' calls are proved** (`Cost.lean`): at most `envCalls = 2^84`. -/
 theorem envCost_holds : EnvCost envCalls := fun _ _ hQ hst ↦
@@ -250,17 +247,14 @@ theorem val_startOne : Subtype.val <$> startOne statement witness distinguisher 
 
 theorem startBudget_one {Q : Nat} (hD : Budget distinguisher Q) :
     StartBudget (startOne statement witness distinguisher h) (fun s ↦ s.1.2.2) Q := fun proof ↦ by
-  have _ : ZkLayout := wZkLayout
   simpa [startOne] using liftE_cost _ Q (hD proof)
 
 theorem startBudget_one_val {Q : Nat} (hD : Budget distinguisher Q) :
     StartBudget (Subtype.val <$> startOne statement witness distinguisher h) (fun s ↦ s.2.2) Q := fun proof ↦ by
-  have _ : ZkLayout := wZkLayout
   simpa [startOne] using liftE_cost _ Q (hD proof)
 
 theorem idealWith_one :
     idealWith (startOne statement witness distinguisher h) = idealGame statement distinguisher := by
-  have _ : ZkLayout := wZkLayout
   simp only [idealWith, startOne, idealGame, embedE_pure, pure_bind, embedE_liftE]
 
 end One
@@ -334,13 +328,13 @@ theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
         Pr{let b ← hybW2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybW2 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybW1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
-    exact @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+    exact layout_close
       Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
   have hT : Pr{let b ← hybT1 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybT2 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) ∧
       Pr{let b ← hybT2 statement witness distinguisher}[b = true] ≤
         Pr{let b ← hybT1 statement witness distinguisher}[b = true] + ENNReal.ofReal (layoutError (Q + envCalls)) := by
-    exact @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+    exact layout_close
       Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB : Pr{let b ← hybW2 statement witness distinguisher}[b = true] =
       Pr{let b ← hybT1 statement witness distinguisher}[b = true] := by

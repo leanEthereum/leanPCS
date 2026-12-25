@@ -27,14 +27,9 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
@@ -119,9 +114,7 @@ variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → Nat} (ops : LazyO
   (hH : HashCost w ops.hash ops.perm)
   (hlift : ∀ c : Rpm.Coins Digest320, Common.QueryCostAtMost (ops.lift (Rpm.liftCoins c)) w 0)
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 include hH hlift in
-omit [ZkLayout] in
 /-- **A planted tree of `2^height` leaves costs at most `2^height` calls**, in oracles whose lift
 of coins is free and whose hash and permutation cost as `HashCost` says. -/
 theorem plantLevels_cost_of (height : Nat) :
@@ -135,14 +128,13 @@ theorem plantLevels_cost_of (height : Nat) :
   rw [Array.size_range] at h
   exact h
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 include hH hlift in
 /-- **The Merkle-lazy commitment on `k` masks costs at most `k (2^54 + 64)` calls**, in oracles
 whose note of the leaves and lift of coins are free and whose hash and permutation cost as
 `HashCost` says: a masks' attempt plants its tree (`2^54`) and reads the out-of-domain point twice
 (`32` each). -/
 theorem lazyCommit_cost_of (hnote : ∀ l, Common.QueryCostAtMost (ops.note l) w 0) {n : Nat}
-    (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+    (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit ops pick logInvRate masks) w
         (masks.length * (2 ^ 54 + 64))
@@ -186,7 +178,7 @@ theorem plantLevels_cost (height : Nat) :
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
-theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
         (masks.length * (2 ^ 54 + 64)) :=
@@ -272,7 +264,6 @@ theorem step_commit (word : Word) (d : LazyDriver A) (b : Nat) (hd : DriverOk b 
       exact StepOk.pure _ (Or.inr (h2.mono (fun _ h ↦ h) (by omega)))
   · exact ⟨0, StepOk.stop _ _ _ _⟩
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- A query asks for an opening and costs nothing. -/
 theorem step_query (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
     ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback .query).run d) := by
@@ -287,7 +278,6 @@ theorem step_query (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
       · exact Or.inr hd
   · exact ⟨0, StepOk.stop _ _ _ _⟩
 
-omit [ZkLayoutFacts] [ZkLayoutM2] in
 /-- The rows of an opening program their leaves and cost nothing. -/
 theorem step_rows (opened : List (List K)) (d : LazyDriver A) (b : Nat) (hd : DriverOk b d) :
     ∃ s, StepOk b s ((driveLazy lazyOps grindTries fallback (.rows opened)).run d) := by
@@ -337,9 +327,9 @@ end Driver
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and
 the seed, the prover's moves run by the driver, and the verifier's run. -/
-theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate)
+theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Common.QueryCostAtMost (lazyProve lazyOps pick logInvRate committed p value) askCost
+    Common.QueryCostAtMost (lazyProve L lazyOps pick logInvRate committed p value) askCost
       (2 ^ 81) := by
   refine Common.QueryCostAtMost.mono (Q := 32 + 8 + (1 + 7 * Calls.levelCost lazyCosts) +
       (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192)))) ?_ lazyProve_budget
@@ -394,8 +384,8 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
 
 /-- **The Merkle-lazy game's queries of `H`**: the environment's `Q` and the honest side's,
 at most `2^82`. -/
-theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (env : Environment) (Q : Nat) (hD : env.CallsAtMost Q) :
+theorem lazyGame_cost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+    (env : Environment L) (Q : Nat) (hD : env.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyGame false pick env) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith
   refine embedE_bind_cost askCost askE_askCost env
@@ -430,12 +420,12 @@ theorem lazyGame_cost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pi
 /-- **The logged world makes at most `Q + 2^82` queries of `H`**, for an environment of at most
 `Q` calls: the indifferentiability simulator asks `H` at most once for each call
 of the game, and the honest side makes at most `2^82`. -/
-theorem hashed_le_proved : HashedLe fun Q ↦ Q + 2 ^ 82 := by
+theorem hashed_le_proved : HashedLe L fun Q ↦ Q + 2 ^ 82 := by
   intro env Q hD z hz
   simp only [lazyWorldLogged, StateT.run', StateT.run_map, support_map, Set.mem_image,
     Functor.map_map] at hz
   obtain ⟨w, hw, rfl⟩ := hz
-  have h := hashedCount_le_of_cost _ _ (lazyGame_cost realPick env Q hD) _ (∅, []) w hw
+  have h := hashedCount_le_of_cost _ _ (lazyGame_cost (realPick L) env Q hD) _ (∅, []) w hw
   show (hashedOf w.2.2).length ≤ Q + 2 ^ 82
   rw [hashedOf_length]
   simpa [hashedCount] using h

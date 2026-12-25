@@ -39,7 +39,6 @@ def transferGame (X : OracleComp ZSpec α) : OracleComp D2Spec α :=
 theorem realSide_eq (X : OracleComp ZSpec α) :
     Common.runWithRandomPermutation (simulateQ toModel X) =ᵈ
       Common.realGame2 Common.padding320 Common.KState320.zero (transferGame X) := by
-  have _ : ZkLayout := Membership.Zk.W.wZkLayout
   rw [Common.runWithRandomPermutation, realGame2_eq, transferGame, Common.rpmGame2,
     ← QueryImpl.simulateQ_compose]
   simp only [simulateQ_pure, pure_bind, bind_pure, ← QueryImpl.simulateQ_compose]
@@ -54,7 +53,6 @@ theorem romSide_eq (X : OracleComp ZSpec α) :
       Common.advS2 Common.padding320 Common.KState320.zero ((fun _ ↦ simulateQ toRSpec X) x) >>= fun a ↦
         (fun _ a ↦ (pure a : OracleComp HFSpec α)) x a) =
       runRom (simulateQ (lazyImpl plainBase) (embedZ X)) := by
-  have _ : ZkLayout := Membership.Zk.W.wZkLayout
   simp only [simulateQ_pure, pure_bind, bind_pure, Common.romRun2, Common.advS2, runRom, StateT.run'_eq,
     simulateQ_map, simulateQ_embedZ_run]
 
@@ -62,7 +60,6 @@ theorem romSide_eq (X : OracleComp ZSpec α) :
 theorem transferGame_cost {X : OracleComp ZSpec α} {q : Nat} (hX : Common.QueryCostAtMost X zCost q) :
     Common.QueryCostAtMost (transferGame X) (Common.queryCost2 (Dg := Common.DigestBytes320) Common.padding320)
       q := by
-  have _ : ZkLayout := Membership.Zk.W.wZkLayout
   have hA := cost_simulateQ toRSpec zCost _ cost_toRSpec hX
   have hE := cost_simulateQ Common.advEmbed _ _ cost_advEmbed hA
   simpa [transferGame, Common.rpmGame2] using hE

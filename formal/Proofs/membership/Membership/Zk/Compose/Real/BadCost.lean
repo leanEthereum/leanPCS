@@ -23,8 +23,6 @@ out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open Security.Membership (proofCalls)
@@ -43,8 +41,6 @@ attribute [local irreducible] deployedIndex deployedWTbl deployedTTbl
 /-! ## The pieces in the model -/
 
 section Pieces
-
-attribute [local instance] leanPcsLayout
 
 /-- The model's SHAKE256-320. -/
 abbrev shakeR : List UInt8 → Rpm.Comp Digest320 := Spec.LeanPcs.shake256_320With Rpm.queryPermutation

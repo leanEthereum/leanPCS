@@ -18,12 +18,9 @@ the same list, still outside the family.
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
@@ -41,7 +38,7 @@ theorem alphaFamily_rootFamily : RootFamily alphaFamily where
 /-- **`α` after a commitment of two attempts and the label's hash**: from states of size at most `N`, `α` falls in a
 set as a uniform coordinate does, but for `commitBoundG` and `(blocks) (N + 2^33 + 1) / 2^512`. -/
 theorem commit_alpha_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) (hok : SimOk s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) (m₁ m₂ : Vector K (2 ^ (n + 2)))
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) (m₁ m₂ : Vector K (2 ^ (n + 2)))
     (lbl : Bytes) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦

@@ -28,12 +28,9 @@ with probability at most `hitErr N Q₂`.
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Prover (grindTries)
 
@@ -45,17 +42,15 @@ open scoped ENNReal
 
 /-! ## The moves of the environment -/
 
-omit [ZkLayoutFacts] in
 /-- **A move of the environment is the run of the game's move in the two random oracles.** -/
-theorem gameEnv_run (choice : EnvChoice) (q : GMove choice.n) (st : GState choice.n) :
+theorem gameEnv_run (choice : EnvChoice L) (q : GMove choice.n) (st : GState choice.n) :
     (gameEnv plainBase choice q).run st =
       (fun r ↦ (r.1.1.1, (r.1.1.2, (r.1.2, r.2)))) <$>
         runS ((gameMove choice q).run st.1) st.2.1 st.2.2 := by
   rw [gameEnv, inRomS_run, inRom_run, Functor.map_map]
 
-omit [ZkLayoutFacts] in
 /-- **A move of cost at most `M` takes states of size `N` to states of size `N + M`.** -/
-theorem sized_gameEnv {choice : EnvChoice} (q : GMove choice.n) (st : GState choice.n)
+theorem sized_gameEnv {choice : EnvChoice L} (q : GMove choice.n) (st : GState choice.n)
     {N M : Nat} (hc : Common.QueryCostAtMost ((gameMove choice q).run st.1) callCost M)
     (hs : Sized N st.2.1 st.2.2) :
     ∀ z ∈ support ((gameEnv plainBase choice q).run st), Sized (N + M) z.2.2.1 z.2.2.2 := by
@@ -65,8 +60,8 @@ theorem sized_gameEnv {choice : EnvChoice} (q : GMove choice.n) (st : GState cho
   exact sized_of_mem_support_runS _ hc hs r hr
 
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
-theorem plantMove_cost {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
+theorem plantMove_cost {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice .plant).run g) callCost plantCost := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid.zk
   have hh : zkHeight choice.n choice.logInvRate = choice.n - 4 + choice.logInvRate := by
@@ -92,8 +87,8 @@ theorem plantMove_cost {choice : EnvChoice}
 
 /-- **`announce` costs at most the environment's calls and `openCost`** on an admitted
 layout. -/
-theorem announceMove_cost {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {Q₂ : Nat}
+theorem announceMove_cost {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (o : E) (g : GameState choice.n) :
@@ -118,9 +113,8 @@ theorem announceMove_cost {choice : EnvChoice}
     omega
   · exact cost_pure _ _
 
-omit [ZkLayoutFacts] in
 /-- **The script's `sample` costs at most one entry.** -/
-theorem sampleMove_cost (choice : EnvChoice) (g : GameState choice.n) :
+theorem sampleMove_cost (choice : EnvChoice L) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice (.iop .sample)).run g) callCost 1 := by
   show Common.QueryCostAtMost ((fun y ↦ _) <$>
     (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) .sample).run g.driver) callCost 1
@@ -136,8 +130,8 @@ theorem sampleMove_cost (choice : EnvChoice) (g : GameState choice.n) :
 
 /-- **The masks give a first coefficient only on a history of answers to `plant`, as many as
 the masks at most, and one to `announce`.** -/
-theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (ε g : E) :
-    ∀ (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n), firstCoeff data l τ ε = some g →
+theorem counts_of_firstCoeff {n : Nat} (data : Vector K (L.dataLen n)) (ε g : E) :
+    ∀ (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n), firstCoeff L data l τ ε = some g →
       τ.countP isIop = 0 ∧ τ.countP isPlant ≤ l.length ∧ τ.countP isAnnounce ≤ 1
   | [], τ, h => by
     rw [firstCoeff] at h
@@ -175,7 +169,6 @@ theorem counts_of_firstCoeff {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (�
 
 /-! ## The bound -/
 
-omit [ZkLayout] [ZkLayoutFacts] in
 /-- An answer to `plant` adds `plantCost` to the size after a history. -/
 theorem sizeAfter_snoc_plant {n N Q₂ : Nat} (τ : GHistory n) (z : (GMove.plant (n := n)).Answer) :
     sizeAfter N Q₂ (τ ++ [⟨GMove.plant, z⟩]) = sizeAfter N Q₂ τ + plantCost := by
@@ -185,7 +178,6 @@ theorem sizeAfter_snoc_plant {n N Q₂ : Nat} (τ : GHistory n) (z : (GMove.plan
   simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
   omega
 
-omit [ZkLayout] [ZkLayoutFacts] in
 /-- An answer to `announce` adds `Q₂ + openCost` to the size after a history. -/
 theorem sizeAfter_snoc_announce {n N Q₂ : Nat} (τ : GHistory n) (o : E)
     (z : (GMove.announce (n := n) o).Answer) :
@@ -196,7 +188,6 @@ theorem sizeAfter_snoc_announce {n N Q₂ : Nat} (τ : GHistory n) (o : E)
   simp only [e1, e2, ↓reduceIte, Bool.false_eq_true, Nat.add_mul, one_mul, add_zero]
   omega
 
-omit [ZkLayout] [ZkLayoutFacts] in
 /-- After a history before the opening, the size is at most `N + Q₂ + 2 ^ 34 - 1`. -/
 theorem sizeAfter_le {n N Q₂ : Nat} {τ : GHistory n} (hpre : PreOpen τ) :
     sizeAfter N Q₂ τ + 1 ≤ N + Q₂ + 2 ^ 34 := by
@@ -227,22 +218,22 @@ noncomputable def hitPotential {n : Nat} (N Q₂ : Nat) (τ : GHistory n) (st : 
 first challenge `ε` is guessed by one of the edges, each with probability `1 / |E|`
 (`firstCoeffHit_le`); after a history not before the opening, the masks give no first
 coefficient. -/
-theorem prEvent_hit_le_cost {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate)
+theorem prEvent_hit_le_cost [ZkLayoutFacts L] {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate)
     (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n) (r : q.Answer)
     (st' : GState choice.n) :
     Pr{let l ← masksLaw (choice.n + 2)}[
-      (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
-        Hit choice.data l τ q st r st'] ≤
+      (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+        Hit L choice.data l τ q st r st'] ≤
       hitCost τ q st r st' * Pr{let l ← masksLaw (choice.n + 2)}[
-        (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q] := by
+        (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q] := by
   classical
   by_cases hcond : PreOpen τ ∧ (sampleOf q r).isSome = true
   · rw [hitCost, ite_eq_left hcond]
     obtain ⟨ε, hε⟩ := Option.isSome_iff_exists.mp hcond.2
     refine (prEvent_mono _ _ (fun l ↦ ∃ guess ∈ st'.2.1.edges.map (fun e ↦ (ε, headOf e.1)),
-      (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
-        FirstCoeffHit choice.data l τ q guess) fun l hl ↦ ?_).trans ?_
+      (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).Reaches τ q ∧
+        FirstCoeffHit L choice.data l τ q guess) fun l hl ↦ ?_).trans ?_
     · obtain ⟨hr, ε', hε', e, he, hfc⟩ := hl
       obtain rfl : ε' = ε := Option.some.inj (hε'.symm.trans hε)
       exact ⟨_, List.mem_map.mpr ⟨e, he, rfl⟩, hr, hfc⟩
@@ -259,8 +250,8 @@ theorem prEvent_hit_le_cost {choice : EnvChoice}
 /-- **The potential pays the steps**: a step's cost and the potential after it are at most the
 potential before it. Before the opening, `plant` and `announce` keep the size (`sized_gameEnv`),
 the opening's first challenge costs the edges, at most the size, over `|E|`, which is `hitErr`. -/
-theorem hitPotential_step {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat}
+theorem hitPotential_step {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
     (τ : GHistory choice.n) (q : GMove choice.n) (st : GState choice.n)
@@ -324,19 +315,19 @@ from states of size `N`, for an environment that chooses its point in at most `Q
 run of the strategy of the honest table has a step with `Hit` with probability at most
 `hitErr N Q₂`: a potential argument (`prEvent_any_le_potential`) with `hitCost` and
 `hitPotential`. -/
-theorem hit_le_proved {choice : EnvChoice}
-    (hvalid : ZkLayout.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
+theorem hit_le_proved [ZkLayoutFacts L] {choice : EnvChoice L}
+    (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (s : RomSim) (c : RomCache)
     (hs : Sized3 N s c)
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂) :
     Pr{let b ← masksLaw (choice.n + 2) >>= fun l ↦
-        (fun y ↦ Security.Rpm.Free.Trace.Any (Hit choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
-          (gameStrategy (realPick choice.n choice.data) choice.logInvRate l).runTrace
+        (fun y ↦ Security.Rpm.Free.Trace.Any (Hit L choice.data l) (GameState.start choice.n, (s, c)) y.1) <$>
+          (gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l).runTrace
             (gameEnv plainBase choice) (GameState.start choice.n, (s, c))}[b] ≤
       ENNReal.ofReal (hitErr N Q₂) := by
   have h := Common.Interactive.prEvent_any_le_potential (masksLaw (choice.n + 2))
-    (fun l ↦ gameStrategy (realPick choice.n choice.data) choice.logInvRate l)
-    (gameEnv plainBase choice) (fun l ↦ Hit choice.data l) hitCost (hitPotential N Q₂)
+    (fun l ↦ gameStrategy L (realPick L choice.n choice.data) choice.logInvRate l)
+    (gameEnv plainBase choice) (fun l ↦ Hit L choice.data l) hitCost (hitPotential N Q₂)
     (prEvent_hit_le_cost hvalid) (hitPotential_step hvalid hcalls)
     (GameState.start choice.n, (s, c))
   refine h.trans (le_of_eq ?_)

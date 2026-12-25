@@ -54,7 +54,6 @@ def envCalls : Nat := 2 ^ 84
 section Generic
 
 -- `LeanPcs.Zk.Masked.Calls`' counts are stated under a layout; any serves.
-attribute [local instance] wZkLayout
 
 /-! ## The environment's oracles -/
 
@@ -330,28 +329,26 @@ end Generic
 
 section T
 
-attribute [local instance] tZkLayout
-
 /-- `T`'s shape is valid for the zero-knowledge layout. -/
 theorem tValid : ZkValid tDataVars Spec.Frame.logInvRate :=
-  ZkLayout.Valid.zk (show ZkLayout.Valid tDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
+  ZkLayout.Valid.zk (show tZkLayout.Valid tDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
 
 /-- **`T`'s honest commitment** on its masks drawn costs at most `tCommitCalls`, then the continuation. -/
 theorem tCommit_bind_cost {β : Type} (data : Vector K tDataLen)
     (f : Option (Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) → OracleComp ESpec β) (E : Nat)
     (hf : ∀ x, Common.QueryCostAtMost (f x) envCost E) :
     Common.QueryCostAtMost (liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>= fun masks ↦
-      maskedCommitH envOps.hash envOps.perm (n := tDataVars) Spec.Frame.logInvRate data masks >>= f) envCost
+      maskedCommitH tZkLayout envOps.hash envOps.perm (n := tDataVars) Spec.Frame.logInvRate data masks >>= f) envCost
       (tCommitCalls + E) := by
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := length_of_mem_support_draws _ _ masks hmasks
-  refine cost_bind ((Calls.zkCommitH_cost hashCost_envOps _ tValid data masks).mono ?_) hf le_rfl
+  refine cost_bind ((Calls.zkCommitH_cost (L := tZkLayout) hashCost_envOps _ tValid data masks).mono ?_) hf le_rfl
   rw [hlen]
   exact Nat.le_refl _
 
 /-- **`T`'s honest opening** costs at most `openCalls + foldsCalls`. -/
 theorem tProve_cost (committed : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E tDataVars) :
-    Common.QueryCostAtMost (zkProveStopH envOps.hash envOps.perm committed p grindTries) envCost
+    Common.QueryCostAtMost (zkProveStopH tZkLayout envOps.hash envOps.perm committed p grindTries) envCost
       (openCalls + foldsCalls) :=
   Calls.zkProveStopH_cost' hashCost_envOps tValid committed p grindTries
 
@@ -364,8 +361,6 @@ end T
 query in the driver's budget (`lazyCostsE`). -/
 
 section LazyW
-
-attribute [local instance] wZkLayout
 
 open Spec.LeanPcs.Prover LeanPcs.Prover
 theorem liftE_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
@@ -403,7 +398,7 @@ theorem plantLevelsE_cost (height : Nat) :
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
-theorem lazyCommitE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate) :
+theorem lazyCommitE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : wZkLayout.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit envOps pick logInvRate masks) envCost
         (masks.length * (2 ^ 54 + 64)) :=
@@ -623,9 +618,9 @@ theorem lazyProveE_budget :
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and
 the seed, the prover's moves run by the driver, and the verifier's run. -/
-theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayout.Valid n logInvRate)
+theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : wZkLayout.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Common.QueryCostAtMost (lazyProve envOps pick logInvRate committed p value) envCost
+    Common.QueryCostAtMost (lazyProve wZkLayout envOps pick logInvRate committed p value) envCost
       (2 ^ 81) := by
   refine Common.QueryCostAtMost.mono (Q := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost lazyCostsE) +
       (32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192)))) ?_ lazyProveE_budget
@@ -726,8 +721,6 @@ theorem ownW_le : commitCalls + (labelCalls + 2) + tCommitCalls + (labelCalls + 
 
 section W
 
-attribute [local instance] wZkLayout
-
 /-- **`W`'s environment after a first phase makes at most `Q + 2^84` calls**, if the first phase followed by any of
 its decisions makes at most `Q`, and its statements' resolved claims have at most `2^80` bytes. -/
 theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
@@ -761,8 +754,6 @@ theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
 end W
 
 section T
-
-attribute [local instance] tZkLayout
 
 /-- **`T`'s environment after a first phase makes at most `Q + 2^84` calls**, as `W`'s (`envWWith_callsAtMost`). -/
 theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}

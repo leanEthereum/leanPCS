@@ -25,12 +25,9 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -39,46 +36,49 @@ open scoped ENNReal
 
 /-! ## The bad histories -/
 
+variable (L) in
 /-- **A history of the game along which some leaf that is not opened is not hidden**: a bad
 history (`GBad`), an accepted out-of-domain point with no good challenges for some leaf, or an
 `announce` with no good challenges completing the history for some leaf that is not opened. -/
-def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) (τ : GHistory n) : Prop :=
-  GBad logInvRate data τ ∨
+def LeafBad {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) (τ : GHistory n) : Prop :=
+  GBad L logInvRate data τ ∨
   (∃ z : List E × List E, (⟨.plant, z⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
     (z.2.all fun x ↦ !inK x) = true ∧ ∃ leaf < 2 ^ (n - 4 + logInvRate),
       ¬∃ (p : Vector E n) (coins : Level0Coins),
-        ZkLayout.good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) ∨
+        L.good n logInvRate p z.1 coins ∧ coins.queries = [leaf]) ∨
   ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
     (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ ∧
       ∃ leaf < 2 ^ (n - 4 + logInvRate), ¬OpenedAt (iopPart τ) leaf ∧
         ¬∃ coins : Level0Coins,
-          ZkLayout.good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
+          L.good n logInvRate p z' { coins with queries := leaf :: coins.queries } ∧
             Within coins (iopPart τ) ∧
               ∀ q ∈ coins.queries, q < 2 ^ (n - 4 + logInvRate) ∧ q ≠ leaf
 
 /-- **Whether the history of the strategy's run over `quietBase` turns bad** (`LeafBad`), after
 the environment's choice and the state it leaves: on an admitted layout the masks are drawn and
 the honest table's strategy runs in the environment, with its trace; never on another layout. -/
-noncomputable def turnsLeafBad (c : EnvChoice × (RomSim × QState)) : ProbComp Prop :=
-  if ZkLayout.Valid c.1.n c.1.logInvRate then
+noncomputable def turnsLeafBad (c : EnvChoice L × (RomSim × QState)) : ProbComp Prop :=
+  if L.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
-      (fun y ↦ Security.Rpm.Free.EverBad (LeafBad c.1.logInvRate c.1.data) y.1.transcript) <$>
-        (gameStrategy (realPick c.1.n c.1.data) c.1.logInvRate masks).runTrace
+      (fun y ↦ Security.Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
+        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).runTrace
           (gameEnv quietBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
+variable (L) in
 /-- **The history turns bad with probability at most `ε Q`**: for an environment of at most `Q`
 calls, in the run of the honest table's strategy in the environment over
 `quietBase` after the environment's choice, the history turns bad (`LeafBad`) with probability
 at most `ε Q`. -/
 def LeafBadLe (ε : Nat → ℝ≥0∞) : Prop :=
-  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+  ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
     Pr{let b ← choiceRun quietBase env quietStart >>= turnsLeafBad}[b] ≤ ε Q
 
+variable (L) in
 /-- **The logged world makes at most `N Q` queries of `H`**, for an environment of at most `Q`
 calls. -/
 def HashedLe (N : Nat → Nat) : Prop :=
-  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
+  ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
     ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N Q
 
 end LeanPcs.Zk.Masked

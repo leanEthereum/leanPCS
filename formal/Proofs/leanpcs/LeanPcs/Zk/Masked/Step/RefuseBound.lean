@@ -28,14 +28,9 @@ calls. `refuse_close` follows.
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Rpm
@@ -71,7 +66,7 @@ theorem askE_callCost (t : ESpec.Domain) :
 
 /-- **The choice and the masks cost at most the environment's calls**: the masks call neither
 `H` nor its programming. -/
-theorem lazyPre_cost {env : Environment} {Q : Nat}
+theorem lazyPre_cost {env : Environment L} {Q : Nat}
     (hD : env.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyPre lazyOps env) callCost Q := by
   unfold lazyPre
@@ -105,7 +100,7 @@ theorem plantLevels_callCost (height : Nat) :
 
 /-- **The commitment of one masks costs at most `2^32` entries** on an admitted layout: the hashes
 of a planted tree of at most `2^30` leaves and the calls of the out-of-domain point, twice. -/
-theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+theorem lazyCommit_callCost {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate [m]) callCost (2 ^ 32) := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hv.zk
@@ -137,7 +132,7 @@ theorem lazyCommit_callCost {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRa
 `n - 4 + logInvRate = k + 1`, the run of the first attempt plants levels of height `k + 1`, then
 reads the out-of-domain point twice from their root and commits the masks if the second reading
 has no coordinate in `K`. -/
-theorem runS_lazyCommit_one {n logInvRate k : Nat} (hv : ZkLayout.Valid n logInvRate)
+theorem runS_lazyCommit_one {n logInvRate k : Nat} (hv : L.Valid n logInvRate)
     (hk : n - 4 + logInvRate = k + 1) (pick : Pick n) (m : Vector K (2 ^ (n + 2))) (s : RomSim)
     (c : RomCache) :
     runS (lazyCommit lazyOps pick logInvRate [m]) s c =
@@ -163,7 +158,7 @@ theorem runS_lazyCommit_one {n logInvRate k : Nat} (hv : ZkLayout.Valid n logInv
 size at most `N`, on an admitted layout, the first attempt of the commitment (`lazyCommit` on
 one masks) is refused with probability at most `attemptBound`. -/
 theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       attemptBound n (n - 4 + logInvRate) N := by
@@ -222,7 +217,7 @@ theorem attempt_refused_le_exact {N : Nat} {s : RomSim} {c : RomCache} (h : Size
 size at most `N`, on an admitted layout, the first attempt of the commitment is refused with
 probability at most `(n + 2) / 2^128 + (94 N + 2^37) / 2^320`. -/
 theorem attempt_refused_le_sharp {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
-    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
       ENNReal.ofReal (attemptErrorSharp n N) := by
@@ -242,8 +237,8 @@ private theorem lazyOps_pure {α : Type} (a : α) :
     lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
 
 /-- The commitment stage from the first states of the two random oracles. -/
-noncomputable def headRunS (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (env : Environment) : ProbComp ((HeadResult × RomSim) × RomCache) :=
+noncomputable def headRunS (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+    (env : Environment L) : ProbComp ((HeadResult L × RomSim) × RomCache) :=
   runS (lazyHead lazyOps pick env) (Common.SimState.init Common.KState320.zero) ∅
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
@@ -251,8 +246,8 @@ noncomputable def headRunS (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) �
 /-- **The commitment stage is refused rarely**: the first attempt is refused with probability at
 most `c + L` and the second, from any state the first leaves, with probability at most `c + L'`,
 so both are, with probability at most the product. -/
-theorem headRefused_le {env : Environment} {Q : Nat}
-    (hD : env.CallsAtMost Q) (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
+theorem headRefused_le {env : Environment L} {Q : Nat}
+    (hD : env.CallsAtMost Q) (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) :
     Pr{let w ← headRunS pick env}[Refused w.1.1] ≤
       ENNReal.ofReal (((Q : ℝ) + 2 ^ 41) / 2 ^ 200) := by
   by_cases hQ : (2 : ℝ) ^ 200 ≤ (Q : ℝ) + 2 ^ 41
@@ -267,7 +262,7 @@ theorem headRefused_le {env : Environment} {Q : Nat}
   have hreach : Reachable Q s c := ⟨_, lazyPre lazyOps env, r, lazyPre_cost hD, hw⟩
   rcases r with _ | ⟨choice, a, b⟩
   · simp [lazyPost, runS, Refused]
-  · by_cases hv : ZkLayout.Valid choice.n choice.logInvRate
+  · by_cases hv : L.Valid choice.n choice.logInvRate
     · simp only [lazyPost, hv, ite_true]
       rw [lazyCommit_cons lazyOps _ hv, bind_assoc, runS_bind]
       have hn : choice.n ≤ 30 := by

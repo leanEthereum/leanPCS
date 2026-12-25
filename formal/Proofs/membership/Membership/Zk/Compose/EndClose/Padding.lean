@@ -24,8 +24,6 @@ padding words are drawn just before (`padD`), uniform on the lists of `paddingCo
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
@@ -271,8 +269,6 @@ theorem badX_le : badX ≤ ENNReal.ofReal ((1 / 2 ^ 126 : Rat) : ℝ) := by
 
 section W
 
-attribute [local instance] wZkLayout
-
 /-- **The first phase, the index, `W`, `α`, `T` and `s`.** -/
 noncomputable def preL (start : OracleComp ESpec GoodStart) :
     OracleComp LSpec (GoodStart × Option (Prover.Committed indexShapeD) × Mid) := do
@@ -320,7 +316,7 @@ theorem contLate_le (cells₁ cells₂ : GoodStart → Array K) (g : GoodStart)
           let x : Run := ⟨g, index, colsOf #[] #[], m, revOf (cellsOf g) pad m.s, r⟩
           let _ ← wProveLazy x.m.wC (wPointR x.r) (wValueR x.r)
           let _ ← embedE (indexOpenE x.index x.r)
-          let _ ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+          let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
             (tPointR x.r) (tValueR x.r)
           pure ()) >>= fun _ ↦ pure b := by
         rw [contLate_eq]
