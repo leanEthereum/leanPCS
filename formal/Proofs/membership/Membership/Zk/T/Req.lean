@@ -38,6 +38,7 @@ section Req
 theorem t_facts : ZkLayoutFacts tZkLayout where
   layoutEval {n logInvRate} hv data masks p := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
+    dsimp only [tZkLayout]
     exact t_layoutEval data masks p
   hides_of_good h := h.2.1
   oodOk_of_good h := h.2.2
@@ -45,6 +46,7 @@ theorem t_facts : ZkLayoutFacts tZkLayout where
     wHides_hidingPoint (by rw [(valid_eq hv).1]; omega)⟩
   existsData {n logInvRate} hv p hp value := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
+    dsimp only [tZkLayout] at hp ⊢
     exact t_existsData p hp value
   existsOodMask {n logInvRate} hv z hlen hall data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv

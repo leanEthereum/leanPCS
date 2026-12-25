@@ -429,7 +429,7 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
     exact relTriple_pure_pure (Or.inr rfl)
   dsimp only
   cases hwb : (openBad (m := Id) h p wC (toPoint (wDataVars + 2) cl.witness.point) (wPointOf cl.witness.point) wO).run
-  · rw [map_false_or, @zkProveStopH_some wZkLayout Membership.Zk.W.w_facts h p wDataVars _ ⟨rfl, rfl⟩
+  · rw [map_false_or, @zkProveStopH_some wZkLayout h p Membership.Zk.W.w_facts wDataVars _ ⟨rfl, rfl⟩
       wC _ grindTries wO rfl (by rw [hwp]; exact hwo) (by rw [hwp]; exact hwb)]
     rcases hio : (proveH (M := Id) h p ic (toPoint index.vars cl.wiring.point) grindTries).run with _ | iO
     · exact relTriple_pure_pure (Or.inr rfl)
@@ -439,7 +439,7 @@ theorem openings_coupled (h : List UInt8 → Digest320) (p : KeccakState → Kec
       exact relTriple_pure_pure (Or.inr rfl)
     dsimp only
     cases htob : (openBad (m := Id) h p tC (toPoint (tDataVars + 2) cl.copy.point) (tPointOf cl.copy.point) tO).run
-    · rw [@zkProveStopH_some tZkLayout Membership.Zk.T.t_facts h p tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
+    · rw [@zkProveStopH_some tZkLayout h p Membership.Zk.T.t_facts tDataVars _ ⟨rfl, rfl⟩ tC _ grindTries
         tO rfl (by rw [htp]; exact hto) (by rw [htp]; exact htob)]
       exact relTriple_pure_pure (Or.inr rfl)
     · exact relTriple_pure_pure (Or.inl rfl)

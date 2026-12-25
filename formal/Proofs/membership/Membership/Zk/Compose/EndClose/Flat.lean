@@ -259,7 +259,7 @@ theorem preA_req (start : OracleComp ESpec GoodStart) :
   simp only [bind_assoc]
   refine REq.bind (REq.refl _) fun masks ↦ REq.bind ?_ fun made ↦ REq.refl _
   show REq (embedE (lazyCommit envOps _ _ masks)) (lazyCommit lazyOps _ _ masks)
-  rw [← @toE_lazyCommit wZkLayout Membership.Zk.W.w_facts]
+  rw [← toE_lazyCommit]
   exact REq.toE _
 
 /-- `gameA`'s end runs alike with `W`'s opening run by the game or as an environment's. -/

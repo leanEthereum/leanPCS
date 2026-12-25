@@ -88,7 +88,7 @@ theorem embedE_pure' {α : Type} (a : α) : embedE (pure a : OracleComp ESpec α
 
 /-- `embedE` of a lifted computation is its lazy lift. -/
 theorem embedE_liftE' {α : Type} (c : Rpm.Comp α) : embedE (liftE c) = lazyOps.lift c :=
-  @embedE_liftE wZkLayout α c
+  @embedE_liftE α c
 
 /-- `T`'s honest commitment as an environment's, in the game. -/
 theorem embedE_maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (@ZkLayout.dataLen tZkLayout n))
@@ -188,7 +188,7 @@ theorem OEq.refl {α : Type} (X : OracleComp LSpec α) : OEq X X := fun σ c ↦
 
 /-- An environment's form of a computation of the game runs as the computation. -/
 theorem REq.toE {α : Type} (y : OracleComp LSpec α) : REq (embedE (toE y)) y := fun σ c ↦
-  @relTriple_toE wZkLayout Membership.Zk.W.w_facts α y σ c
+  @relTriple_toE α y σ c
 
 /-- A sequence whose first parts run alike and whose rests output alike outputs alike. -/
 theorem OEq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
@@ -267,7 +267,7 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
           Spec.Frame.logInvRate committed default (@ZkLayout.value wZkLayout _ (wDataOf cols) default) >>=
             fun _ ↦ pure false)
     (fun masks ↦ by
-      rw [← @toE_lazyCommit wZkLayout Membership.Zk.W.w_facts]
+      rw [← toE_lazyCommit]
       exact REq.toE _)
     (fun committed p value ↦ by
       rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]

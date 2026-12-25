@@ -79,7 +79,7 @@ set_option exponentiation.threshold 1100 in
 /-- **The three steps' errors** are at most `layoutError` under the membership bounds. -/
 theorem steps_le (h : MembershipErrors L) (Q : Nat) :
     lazyError L Q + wordsError L Q + refuseError Q ≤ layoutError Q := by
-  have h1 := LeanPcs.Zk.Masked.errors_le Q
+  have h1 := LeanPcs.Zk.Masked.errors_le (L := L) Q
   have h2 := zkBound_le_of_errors h Q
   unfold layoutError
   linarith
@@ -94,8 +94,8 @@ theorem layout_close [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (h : Memb
   have h1 := rom_close_lazy env Q hE
   have h2 := lazy_close_fake env Q hE
   have h3 := refuse_close env Q hE
-  have hl := lazyError_nonneg Q
-  have hw := wordsError_nonneg Q
+  have hl := lazyError_nonneg (L := L) Q
+  have hw := wordsError_nonneg (L := L) Q
   have hr : (0 : Rat) ≤ refuseError Q := by unfold refuseError; positivity
   have hsum : ENNReal.ofReal (refuseError Q : ℝ) + ENNReal.ofReal (wordsError L Q : ℝ) +
       ENNReal.ofReal (lazyError L Q : ℝ) ≤ ENNReal.ofReal (layoutError Q : ℝ) := by

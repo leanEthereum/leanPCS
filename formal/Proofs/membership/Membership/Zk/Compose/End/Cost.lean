@@ -343,7 +343,7 @@ theorem tCommit_bind_cost {β : Type} (data : Vector K tDataLen)
       (tCommitCalls + E) := by
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := length_of_mem_support_draws _ _ masks hmasks
-  refine cost_bind ((Calls.zkCommitH_cost hashCost_envOps _ tValid data masks).mono ?_) hf le_rfl
+  refine cost_bind ((Calls.zkCommitH_cost (L := tZkLayout) hashCost_envOps _ tValid data masks).mono ?_) hf le_rfl
   rw [hlen]
   exact Nat.le_refl _
 

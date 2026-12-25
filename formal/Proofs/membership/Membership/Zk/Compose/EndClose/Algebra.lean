@@ -231,8 +231,9 @@ theorem tValue_eq (d : TData) {p : List E} (hp : p.length = 23) (e0 e1 z k : E) 
       evalWords (Membership.Completeness.tWords d
         (tMaskWords tKernel (Vector.replicate (2 ^ (tDataVars + 2)) (0 : K)).toArray))
         (p.take 20 ++ [e0, e1, 0] ++ p.drop 20 ++ [z, k]) := by
-  show evalWords (@ZkLayout.table tZkLayout tDataVars (tWordsOf (some d)) (Vector.replicate _ 0)) _ = _
-  rw [tTable_zero, Membership.Zk.T.t_point, tEmbed_tPointOf hp e0 e1 z k he]
+  have h0 := tTable_zero d
+  dsimp only [tZkLayout] at h0 ⊢
+  rw [h0, Membership.Zk.T.t_point, tEmbed_tPointOf hp e0 e1 z k he]
   rfl
 
 /-! ## The claims -/
