@@ -4,6 +4,7 @@ module
 public import Spec.Pi1.Prover
 public import Pi1.Heap.Honest
 public import Pi1.Complete.Core.Rel.Statement
+import Base.Facts
 
 /-!
 # The prover's tree of products
@@ -24,16 +25,6 @@ open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-! ## Arrays -/
-
-theorem getD_set! (a : Array E) (i j : Nat) (v : E) :
-    (a.set! i v).getD j 0 = if i = j ∧ i < a.size then v else a.getD j 0 := by
-  simp only [Array.set!, Array.getD_eq_getD_getElem?, Array.getElem?_setIfInBounds]
-  by_cases hij : i = j
-  · subst hij
-    by_cases hi : i < a.size
-    · simp [hi]
-    · simp [hi]
-  · simp [hij]
 
 theorem size_set! (a : Array E) (i : Nat) (v : E) : (a.set! i v).size = a.size := by
   simp [Array.set!]
@@ -68,7 +59,7 @@ theorem getD_placeAt (values heap : Array E) (pos n x : Nat) :
     have hs : placeAt values heap pos (n + 1) = (placeAt values heap pos n).set! (pos + n) (values.getD n 0) := by
       unfold placeAt
       rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    rw [hs, getD_set!, size_placeAt, ih]
+    rw [hs, Base.getD_set!, size_placeAt, ih]
     by_cases hx : pos + n = x
     · subst hx
       by_cases hl : pos + n < heap.size
@@ -111,7 +102,7 @@ theorem foldr_treeStep (h : Nat) (hh : 1 ≤ h) (leaf : Nat → E) :
     · subst hn0
       rw [ite_eq_left rfl]
       exact hA x (by omega) hx0 hx
-    · rw [ite_eq_right hn0, getD_set!]
+    · rw [ite_eq_right hn0, Base.getD_set!]
       by_cases hxn : n = x
       · subst hxn
         rw [ite_eq_left ⟨rfl, by omega⟩, hA (2 * n) (by omega) (by omega) (by omega),
@@ -129,8 +120,8 @@ theorem treeLevels_getD (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
     (Heap.heapOf_leaf (fun i ↦ A.getD i 0) hx hx2 (by have := Nat.one_le_two_pow (n := h - 1); omega)).symm
   rw [treeLevels_eq]
   refine ⟨by rw [size_set!, hs'], ?_, fun x hx0 hx ↦ ?_⟩
-  · rw [getD_set!, ite_eq_left ⟨rfl, by rw [hs']; exact Nat.two_pow_pos h⟩]
-  · rw [getD_set!, ite_eq_right (by omega)]
+  · rw [Base.getD_set!, ite_eq_left ⟨rfl, by rw [hs']; exact Nat.two_pow_pos h⟩]
+  · rw [Base.getD_set!, ite_eq_right (by omega)]
     exact hB x hx0 hx
 
 /-- **The leaves are kept.** -/

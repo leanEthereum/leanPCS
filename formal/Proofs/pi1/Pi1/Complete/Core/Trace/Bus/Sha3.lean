@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Trace.Bus.Control
+import Base.Facts
 
 /-!
 # The rows of `SHA3`
@@ -225,7 +226,7 @@ theorem sha3_bus (program : Program) {i : ℕ} {om0 om1 om2 om3 otail ocap oout 
     (om3 := om3) (otail := otail) (ocap := ocap) (oout := oout) (bc := bc) hlen
   set row := sha3Row pc fp om0 om1 om2 om3 otail ocap oout bc rs with hrowdef
   set R : ℕ → K := fun c ↦ row.toArray.getD c 0 with hR
-  have hRg : ∀ k, R k = row.getD k 0 := fun k ↦ toArray_getD row k
+  have hRg : ∀ k, R k = row.getD k 0 := fun k ↦ Base.toArray_getD row 0 k
   have r0 : R 0 = pc := by rw [hRg, hP 0 (by omega)]; rfl
   have r1 : R 1 = fp := by rw [hRg, hP 1 (by omega)]; rfl
   have rom : ∀ k < 4, R (2 + k) = [om0, om1, om2, om3].getD k 0 := by

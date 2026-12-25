@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.End
-public import Pi1.Complete.Opening
+public import PcsUse.Opening
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
@@ -30,6 +30,7 @@ namespace Pi1.Complete
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
 open PcsUse (Always)
+open PcsUse.Opening (openingGameD openingGameD_le)
 open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE someOr
   bind_congr_always CostE costE_bind costE_lift costE_pure costE_throw costE_someOr costE_mono costE_bind_always
   alwaysOk_lift AlwaysOk alwaysOk_bind alwaysOk_true alwaysOk_pure alwaysOk_throw always_and)
@@ -389,8 +390,8 @@ theorem Pr_refused0_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
   unfold expI
   rw [expS_eq1 hF]
   exact openingGameD_le shape1 (pre1 deployment adversary) words1 (mid1 deployment) (fun x ↦ failOut x.2.1 .commit)
-    (rest1 deployment) (c1Shape deployment.shape) (Refused 0)
-    (fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.2.1.publicInput x.2.2) hv1
+    (rest1 deployment) (Refused 0)
+    (fun x ↦ c1Shape x.2.2.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.2.1.publicInput x.2.2)
     (fun x hx ↦ by simpa only [shape1, hx.1] using hv1) (alwaysE_pre1 0 deployment adversary)
     (alwaysOk_pre1 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid1 0 deployment x c) (fun x c p a ↦ always_rest1 deployment x c p a)
@@ -612,9 +613,9 @@ theorem Pr_refused2_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
   exact openingGameD_le (fun _ ↦ setupShape deployment.shape) (pre3 deployment adversary)
     (fun _ ↦ setupWords deployment.program deployment.shape)
     (fun x c ↦ mid3 deployment x c (setupWords deployment.program deployment.shape).toArray)
-    (fun x ↦ failOut x.choice .commit) (rest3 deployment) (setupShape deployment.shape) (Refused 2)
+    (fun x ↦ failOut x.choice .commit) (rest3 deployment) (Refused 2)
     (fun x ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧ TraceIn deployment.shape x.choice.publicInput x.trace)
-    hvf (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
+    (fun _ _ ↦ hvf) (alwaysE_pre3 2 deployment adversary)
     (alwaysOk_pre3 hF deployment adversary) (fun x ↦ not_refused_failOut _ _ (by simp))
     (fun x c ↦ alwaysE_mid3 2 deployment x c _) (fun x c p a ↦ always_rest3 deployment x c p a)
     (pre3_cost hF deployment hQ) (fun x hx c ↦ mid3_cost hF deployment hd hv1 x hx c _) hQs
@@ -835,10 +836,10 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
   exact openingGameD_le (fun x : B2 deployment.shape ↦ c2Shape deployment.shape x.c2) (pre2 deployment adversary)
     (fun x : B2 deployment.shape ↦ c2Vector deployment.shape x.c2) (mid2 deployment)
     (fun x : B2 deployment.shape ↦ failOut x.choice .commit) (rest2 deployment)
-    (c1Shape deployment.shape) (Refused 1)
+    (Refused 1)
     (fun x : B2 deployment.shape ↦ c1Shape x.trace.shape = c1Shape deployment.shape ∧
       (c2Shape deployment.shape x.c2).Valid ∧ x.seed.length = 32 ∧ x.ch.state.length = 32 ∧
-        x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) hv1
+        x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12)
     (fun _ hx ↦ hx.2.1)
     (alwaysE_pre2 1 deployment adversary) (alwaysOk_pre2 hF deployment hd adversary)
     (fun x ↦ not_refused_failOut _ _ (by simp)) (fun x c ↦ alwaysE_mid2 1 deployment x c)
