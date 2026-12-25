@@ -9,8 +9,8 @@
 #   * a leftover of interactive work: `exact?`, `apply?`, `rw?`, `simp?`, `simp_all?`, `aesop?`,
 #     `show_term`, `#exit`, `dbg_trace`, `trace_state`, `set_option trace.…`, `set_option profiler`;
 #   * `#print axioms` without `#guard_msgs in` before it.
-# Comments and string literals are ignored. Non-terminal `simp` is the build's to reject: every proof package sets
-# Mathlib's `linter.flexible`, and warnings are errors.
+# Comments and string literals are ignored. Non-terminal `simp` is the build's to reject: every proof package of this
+# repository sets Mathlib's `linter.flexible`, and warnings are errors.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 

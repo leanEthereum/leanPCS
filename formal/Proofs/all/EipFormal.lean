@@ -83,7 +83,7 @@ public import Spec.Recursion
 /-!
 # EipFormal
 
-The build root of `formal/` (it imports every module) and its end theorem **`EipFormal.theorems_hold`**: every
+The build root of `formal/` (it imports every package's root) and its end theorem **`EipFormal.theorems_hold`**: every
 statement of `Security.EipTheorems` (leanPCS's, membership's, π1-rec4's, the recursion's and π2's contracts', both
 folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's witness's
 cells, given the evaluated checks and the named assumption of `Hypotheses`.
