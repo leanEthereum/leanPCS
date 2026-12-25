@@ -26,7 +26,7 @@ open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 def kRoundsMid (κ : ℕ) : List Pi1.Rounds.RoundSpec :=
   [⟨false, 8, 0⟩] ++ List.replicate (14 + κ) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++ List.replicate 11 ⟨false, 2, 0⟩
 
-theorem kRoundsPre_eq (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : KF.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
+theorem kRoundsPre_eq (κ : ℕ) (r0 : Pi1.Rounds.RoundSpec) : Keccak.kRoundsPre κ r0 = r0 :: kRoundsMid κ := rfl
 
 /-- `kRoundsMid` has `27 + κ` rounds. -/
 theorem length_kRoundsMid (κ : ℕ) : (kRoundsMid κ).length = 27 + κ := by

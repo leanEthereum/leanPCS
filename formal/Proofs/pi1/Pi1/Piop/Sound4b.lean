@@ -25,7 +25,7 @@ open Pi1.Rounds (prEvent_draws_take prEvent_draws_drop prEvent_draws_fubini)
 
 section States
 
-variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : KF.TerminalSpecK F) {np : ℕ}
+variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : Keccak.TerminalSpecK F) {np : ℕ}
   (I : UniIdsK3 F rel (kFlockRbr3 F hT κ) np) (BR : PairBatch np)
 
 section Sound
@@ -53,7 +53,7 @@ theorem c2_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl : List 
   rw [show (4 + 1 : ℕ) = 1 + 4 from rfl, prEvent_draws_drop 1 4 (fun y => ∃ i < y.length, y.getD i 0 ∈
     kBad3 F κ (I.qf c1) vf (none, sl) (y.take i))]
   have h := Pi1.Flock.Uni.prob_hit_le 3 (kBad3 F κ (I.qf c1) vf (none, sl)) (fun _ => 15) fun pre =>
-    (KF.card_kBad3 F κ _ _ _ pre).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
+    (Keccak.card_kBad3 F κ _ _ _ pre).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
   have h60 : (∑ _i ∈ range (3 + 1), (15 : ℕ)) = 60 := by simp
   rw [h60] at h
   exact h
@@ -66,8 +66,8 @@ theorem uniSoundK4_c2 (s : St) (p : Op Stk) (hp : p.length = 28 + κ) (m : Optio
       ((I.degSum + I.degBad : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) + ((60 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   have hpre : uniPreK4 hT I BR s p m ↔ ∃ c1 c2, (rd p 0).1.1 = some c1 ∧ m.1 = some c2 ∧
       (∀ P ∈ I.polys s c1 ((rd p 0).2.take 3) (vFrontO κ p ++ [((none, m.2.take 64), [])]) c2, P = 0) ∧
-      stateOfK F (kBad3 F κ) (I.qf c1) (vFrontO κ p) ∧ DoneFits (KF.kRoundsPre κ KF.r0Rec3) (vFrontO κ p) ∧
-      (m.2.take 64).length = 64 ∧ KF.kTerm κ (KF.sampRec3 κ) (vFrontO κ p) (m.2.take 64) = 0 := by
+      stateOfK F (kBad3 F κ) (I.qf c1) (vFrontO κ p) ∧ DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) (vFrontO κ p) ∧
+      (m.2.take 64).length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) (vFrontO κ p) (m.2.take 64) = 0 := by
     unfold uniPreK4
     rw [ite_eq_right (by omega), ite_eq_left hp]
   have e0 : ∀ c : List E, rd (p ++ [(m, c)]) 0 = rd p 0 := fun c => rd_append_lt _ _ 0 (by omega)
@@ -160,15 +160,15 @@ zeros vanishing, `vf` fits the rounds before `C2`'s, the slices are `64` and Flo
 theorem front_of_flockDone {vf : Done} (hvf : vf.length = 28 + κ) {sl g : List E}
     (hFD : FlockDoneK3 (kFlockRbr3 F hT κ) (vf ++ [((none, sl), g)]))
     (hZV : (kFlockRbr3 F hT κ).prog.ZerosVanish (vf ++ [((none, sl), g)]) []) :
-    DoneFits (KF.kRoundsPre κ KF.r0Rec3) vf ∧ sl.length = 64 ∧ KF.kTerm κ (KF.sampRec3 κ) vf sl = 0 := by
-  have hFD' : DoneFits (KF.kRounds κ KF.r0Rec3) (vf ++ [((none, sl), g)]) := hFD
+    DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) vf ∧ sl.length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) vf sl = 0 := by
+  have hFD' : DoneFits (Keccak.kRounds κ Keccak.r0Rec3) (vf ++ [((none, sl), g)]) := hFD
   refine ⟨?_, (doneFits_last _ _ _ _ hFD').1.2, ?_⟩
   · have h := doneFits_append_take _ _ _ hFD'
-    rwa [KF.length_kRoundsPre, ← hvf, List.take_left' rfl] at h
+    rwa [Keccak.length_kRoundsPre, ← hvf, List.take_left' rfl] at h
   · have hz := hZV.1 (28 + κ) (by simp; omega)
     have htk : (vf ++ [((none, sl), g)]).take (28 + κ) = vf := List.take_left' hvf
-    rw [htk, show (kFlockRbr3 F hT κ).prog = KF.kProgWith κ KF.r0Rec3 (KF.sampRec3 κ) from rfl,
-      KF.kProgWith_zeros _ _ _ _ hvf] at hz
+    rw [htk, show (kFlockRbr3 F hT κ).prog = Keccak.kProgWith κ Keccak.r0Rec3 (Keccak.sampRec3 κ) from rfl,
+      Keccak.kProgWith_zeros _ _ _ _ hvf] at hz
     have hz' := hz _ (List.mem_singleton_self _)
     rw [List.getElem_append_right (by omega)] at hz'
     simpa [hvf] using hz'
@@ -183,7 +183,7 @@ theorem vals_hit_le (c1 : Stk) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : 
     kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ y.take i))]
   have h := Pi1.Flock.Uni.prob_hit_le 1 (fun pre => kBad3 F κ (I.qf c1) vf (none, sl) (fs ++ pre))
     (fun _ => 15) fun pre =>
-      (KF.card_kBad3 F κ _ _ _ _).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
+      (Keccak.card_kBad3 F κ _ _ _ _).trans (by rw [hvf]; exact dBound3K_le_15 _ _ (by omega))
   have h30 : (∑ _i ∈ range (1 + 1), (15 : ℕ)) = 30 := by simp
   rw [h30] at h
   exact h
@@ -213,7 +213,7 @@ merge polynomial at `t` or Flock's state with the differences zero) but the post
 draws hit a bad set, or `ρ, λ` combine nonzero differences to zero. -/
 theorem vals_incl (s : St) (c1 c2 : Stk) (ch : List E) {vf : Done} (hvf : vf.length = 28 + κ) (sl fs : List E)
     (t : E) (vals c : List E)
-    (hn : ¬ (DoneFits (KF.kRoundsPre κ KF.r0Rec3) vf ∧ sl.length = 64 ∧ KF.kTerm κ (KF.sampRec3 κ) vf sl = 0 ∧
+    (hn : ¬ (DoneFits (Keccak.kRoundsPre κ Keccak.r0Rec3) vf ∧ sl.length = 64 ∧ Keccak.kTerm κ (Keccak.sampRec3 κ) vf sl = 0 ∧
       ((I.zb (vf ++ [((none, sl), fs)])).eval t = 0 ∨
         (stateOfK F (kBad3 F κ) (I.qf c1) (vf ++ [((none, sl), fs)]) ∧
           ∃ vals g, ∀ d ∈ I.diffs s c1 ch (vf ++ [((none, sl), fs ++ g)]) c2 t vals, ∀ x ∈ d, x = 0))))
@@ -308,8 +308,8 @@ theorem uniPreK4_pre_post (s : St) (p : Op Stk) (m : Option Stk × List E) (c : 
     refine ⟨c1, by rw [rd_opT_zero]; exact h1, by rw [rd_opT_zero]; exact I.main_of_polys _ _ _ _ _ hP, ?_, ?_⟩
     · rw [length_opT_le _ (by simp) (by omega), fdOf_opT_le _ (by simp) (by omega), hq,
         show 28 + κ + 1 - 1 = 28 + κ by omega]
-      have ht : (kFlockRbr3 F hT κ).prog.rounds.take (28 + κ) = KF.kRoundsPre κ KF.r0Rec3 :=
-        List.take_left' (KF.length_kRoundsPre κ _)
+      have ht : (kFlockRbr3 F hT κ).prog.rounds.take (28 + κ) = Keccak.kRoundsPre κ Keccak.r0Rec3 :=
+        List.take_left' (Keccak.length_kRoundsPre κ _)
       rw [ht]
       exact hFD
     · rw [fdOf_opT_le _ (by simp) (by omega)]
@@ -325,11 +325,11 @@ theorem rec4_eq (n0 nV : ℕ) : rec4Rounds n0 κ nV np = ⟨true, n0, 3⟩ :: (k
   simp [rec4Rounds]
 
 theorem rec4_getD_mid (n0 nV j : ℕ) (h1 : 1 ≤ j) (h2 : j ≤ 27 + κ) :
-    (rec4Rounds n0 κ nV np).getD j ⟨false, 0, 0⟩ = (KF.kRounds κ KF.r0Rec3)[j]'(by rw [KF.length_kRounds]; omega) := by
+    (rec4Rounds n0 κ nV np).getD j ⟨false, 0, 0⟩ = (Keccak.kRounds κ Keccak.r0Rec3)[j]'(by rw [Keccak.length_kRounds]; omega) := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
   have hi : i < (kRoundsMid κ).length := by rw [length_kRoundsMid]; omega
   rw [rec4_eq, List.getD_eq_getElem?_getD, List.getElem?_cons_succ, List.getElem?_append_left hi]
-  simp only [KF.kRounds, kRoundsPre_eq, List.cons_append, List.getElem_cons_succ,
+  simp only [Keccak.kRounds, kRoundsPre_eq, List.cons_append, List.getElem_cons_succ,
     List.getElem_append_left hi, List.getElem?_eq_getElem hi, Option.getD_some]
 
 theorem rec4_getD_c2 (n0 nV : ℕ) : (rec4Rounds n0 κ nV np).getD (28 + κ) ⟨false, 0, 0⟩ = ⟨true, 65, 4⟩ := by
