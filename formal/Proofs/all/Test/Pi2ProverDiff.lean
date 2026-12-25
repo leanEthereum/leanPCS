@@ -154,7 +154,7 @@ def runExample (ok : IO.Ref Bool) (fs : List (String × String)) : IO Unit := do
   | none => check ok "the setup commitment" false
   | some setup =>
     check ok "the setup's root" (Spec.LeanPcs.digestBytes setup.root == unhex (get "SETUPROOT"))
-    let inst : Instance := ⟨c, setup, List.replicate 32 0x11, layout.calls⟩
+    let inst : Instance := ⟨c, setup, List.replicate 40 0x11, layout.calls⟩
     check ok "the IV" (inst.iv == unhex (get "IV"))
     let w := ((words (get "WITNESS")).map fun x ↦ K.ofBits (hexNat x)).toArray
     let reads := unhex (get "READBYTES")
