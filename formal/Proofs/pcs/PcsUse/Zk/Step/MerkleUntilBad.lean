@@ -36,14 +36,6 @@ section Erase
 
 variable {α : Type}
 
-omit [ZkLayout] [ZkLayoutFacts] in
-/-- A call of `ZSpec` in the real run: the indifferentiability simulator over the oracles. -/
-theorem runS_query_inl (t : ZSpec.Domain) (σ : RomSim) (c : RomCache) :
-    runS (liftM (LSpec.query (.inl t))) σ c =
-      (simulateQ HFS.romImpl
-        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run σ)).run c := by
-  simp [runS, lazyImpl, plainBase]
-
 omit [ZkLayoutFacts] in
 /-- **The logged run is the real run with a log**: the two runs of a computation of the game,
 from one cache, are coupled with the same value, state of the simulator and cache. -/

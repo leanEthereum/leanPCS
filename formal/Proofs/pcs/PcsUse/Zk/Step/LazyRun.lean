@@ -12,7 +12,8 @@ The Merkle-lazy game runs against the indifferentiability simulator over two laz
 random oracles, `H` and `F` (`lazyImpl plainBase`).
 
 * `runS`: the run of a computation from a state of the simulator and a cache; `runS_bind`,
-  `runS_pure`, `runS_map`, `runS_query`: the run of a bind, a value, a map and a query.
+  `runS_pure`, `runS_map`, `runS_query`, `runS_query_inl`: the run of a bind, a value, a map and a
+  query.
 * `simStep`: the simulator's answer to a call of `π` or `π⁻¹`.
 * `runS_hash`, `runS_perm`, `runS_note`, `runS_program`, `runS_coin`, `runS_liftCoins`: the run of
   each call of the game.
@@ -54,6 +55,13 @@ theorem runS_map {α β : Type} (f : α → β) (x : OracleComp LSpec α) (s : R
 theorem runS_query (t : LSpec.Domain) (s : RomSim) (c : RomCache) :
     runS (liftM (LSpec.query t)) s c = ((lazyImpl plainBase t).run s).run c := by
   simp only [runS, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]
+
+/-- A call of `ZSpec`: the indifferentiability simulator over the two random oracles. -/
+theorem runS_query_inl (t : ZSpec.Domain) (s : RomSim) (c : RomCache) :
+    runS (liftM (LSpec.query (.inl t))) s c =
+      (simulateQ HFS.romImpl
+        ((simulateQ (Common.advImpl2 Common.padding320) (toRSpec t)).run s)).run c := by
+  simp [runS, lazyImpl, plainBase]
 
 /-! ## The simulator's step -/
 
