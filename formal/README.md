@@ -112,7 +112,8 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment
   (`pi2Contracts`, `pi2Model`, `RecursionHypotheses.graph`, `.instances`, `.pi2Setups`) are at the reference (128
   signatures) only (`pi1Setups` is at both): the 8-signature contracts, whose gas and code size AGENTS.md gives, are
-  outside the theorem (the runners check the 8-signature graph, instances and setups). The 400-signature shape is outside `formal/`.
+  outside the theorem (the runners check the 8-signature graph, instances and setups). The 400-signature shape is
+  outside `formal/`.
 
 **leanPCS** (`Proofs/leanpcs`): `LeanPcs.theorems_hold : Security.LeanPcsTheorems` (extraction, completeness, and
 completeness and zero knowledge in its own masked layout, `docs/leanpcs/zk_for_free.tex`), with no hypothesis:
@@ -139,18 +140,19 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
 **Named assumption.** It is about π1's setup commitment, which the model draws at random but the deployment fixes:
 
 * `WitnessUniform fold` (`Pi2.Complete`): `witnessCheck` takes, at every π1 setup commitment `s`, its value at the
-  deployed one. `s` ranges over every `Spec.LeanPcs.Commitment`, degenerate roots and out-of-domain answers included. The
-  compiled circuit does depend on `s`: the setup claim's root and out-of-domain answer (and π1's contract IV) enter it
-  as constants, which the compiler lays out as fresh zeros and packed words, so its rows and `σ` move with their
+  deployed one. `s` ranges over every `Spec.LeanPcs.Commitment`, degenerate roots and out-of-domain answers included.
+  The compiled circuit does depend on `s`: the setup claim's root and out-of-domain answer (and π1's contract IV) enter
+  it as constants, which the compiler lays out as fresh zeros and packed words, so its rows and `σ` move with their
   bits; only the Boolean is assumed not to. It is not proved. Besides the deployed `s` (the `witness` check),
   `pi2-witness-check --points` evaluates it at six other commitments a deployment (`otherSetups`: an all-zero root
   with the answers `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, two pseudo-random
   ones): true at all 24 (5.9 min, 41 GB, all at once on an AMD EPYC 9355P). The S32 plan's value count moves with `s`
-  (6,377,167 to 6,377,641 at 128 signatures, 6,377,433 at the deployed one), D8t's does not. With the `witness` check it gives `witnessCheck`, so
-  soundness's `setupCheck`, at every setup commitment (`Pi2.Complete.witnessCheck_all`, `setupCheck_all`). Why it is
-  not proved: the check runs π2's compiler, its layout and the witness plan on π1's graph with the commitment's bits as
-  constants; invariance needs a proof about the whole compiler, and charging the commitments where it fails instead
-  needs the soundness and completeness proofs (which take the check at every commitment) restated per outcome.
+  (6,377,167 to 6,377,641 at 128 signatures, 6,377,433 at the deployed one), D8t's does not. With the `witness` check it
+  gives `witnessCheck`, so soundness's `setupCheck`, at every setup commitment (`Pi2.Complete.witnessCheck_all`,
+  `setupCheck_all`). Why it is not proved: the check runs π2's compiler, its layout and the witness plan on π1's graph
+  with the commitment's bits as constants; invariance needs a proof about the whole compiler, and charging the
+  commitments where it fails instead needs the soundness and completeness proofs (which take the check at every
+  commitment) restated per outcome.
 
 **Trusted.** What the statements rest on beyond `Hypotheses`:
 - Keccak-f[1600] modelled as a random permutation (every bound above is in that model); for the recursion's two
@@ -234,9 +236,9 @@ files in place); then bring the sources in by `rsync` (leaving out `.lake` and `
 ## Maintaining the proofs
 
 **One package, one module, one file.** From `Proofs/all`: `lake build Membership` builds one package and what it
-imports (any of `LeanPcs`, `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`), `lake build
-Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one file
-against its built imports, and takes options (`-DwarningAsError=false`).
+imports (any of `LeanPcs`, `Base`, `PcsUse`, `KeccakVmProofs`, `Membership`, `Pi1`, `Pi2`, `Recursion`, `EipFormal`),
+`lake build Membership.Claims.Tau` one module; `lake env lean ../membership/Membership/Claims/Tau.lean` elaborates one
+file against its built imports, and takes options (`-DwarningAsError=false`).
 
 **After a Lean or Mathlib bump.** The pins move together: `lean-toolchain` and every `lakefile.toml`'s revisions. Build
 package by package in dependency order (`Spec`, `Security`, `Fast`, `LeanPcs`, then `Base`,
@@ -364,7 +366,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 93 s | 5.0 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
 | `pi1-prover-diff DUMP` (8 signatures) | every check holds, through the whole proof (stream, claims, openings) | 0.4 s | 7.7 min | 5.7 GB |
-| `pi1-prover-diff DUMP` (128 signatures) | PI1128 | 0.4 s | PI1128T | PI1128M |
+| `pi1-prover-diff DUMP` (128 signatures) | every check holds, through the whole proof, the `SHA3` rows in leanVM's interleaved order (`TraceState.ordered`) | 0.4 s | 71 min (`full` 35 min) | 65 GB |
 | `pi2-differential` | all checks pass (5 real proofs) | 0.6 s | 18 s | 1.4 GB |
 | `pi2-circuit-diff graph G C…` (8, 128 signatures) | D8t and S32 equal the Rust's | 0.7 s | 110 s, 137 s | 5.9 GB |
 | `pi2-circuit-diff sponge`, `pad` | the ten sponges (SHAKE256 at 32, 135, 136, 137 and 288 bytes, both widths) equal; 202 of 202 cases | 0.7 s | 4.7 s, 20 s | 252 MB |
@@ -398,14 +400,15 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 
 **`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^160` calls (above it `ksBound Q ≥ 1`):
 `frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` (SHAKE256-320) collision over
-`π`; `FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor reads at
-`W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `badAlpha = 3·2^24 + 4`
-values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's `r`, chosen from the
-words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment (`survOf`: the sole
-candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as far as known, in
-each of two readings), off the out-of-domain events (`oodBad`: two candidates made to agree, a root found after its
-point was asked; `lateBad`: a candidate made to fit late, paid by a potential, `PcsUse.fresh_budget_le`): an accepted
-frame whose challenges fall in them; `ChainBad`, `ChainWords`, `OodCount`, `ChainBound`).
+`π`; `FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor
+reads at `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most
+`badAlpha = 3·2^24 + 4` values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's
+`r`, chosen from the words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment
+(`survOf`: the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as
+far as known, in each of two readings), off the out-of-domain events (`oodBad`: two candidates made to agree, a root
+found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
+`PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `OodCount`,
+`ChainBound`).
 
 ## Membership v5e: completeness (`Proofs/membership`, `Membership.Completeness`)
 
@@ -419,8 +422,8 @@ openings' (`PcsUse.prove_cost'`, about `2^31` each, grinding included), the chai
 the chain's degenerate challenges, each a fresh SHAKE256-320 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at
 most `2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166.2` a call, with
 the transcript's 40-byte state reuses and repeated answers (`2^-319` a pair), capacity collisions and changed answers
-(`PcsUse.fresh_le`, `PcsUse.ShakeChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls before its commitment and between
-it and its point (`PcsUse.honestOpening_accepted`). Its parts:
+(`PcsUse.fresh_le`, `PcsUse.ShakeChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three
+openings, the calls before its commitment and between it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 
 | Module | What it proves |
 |---|---|
@@ -521,7 +524,7 @@ The identities' degrees bound is evaluated by the kernel at the reference shape 
 
 `completeness` (157.8 bits; the degenerate challenges charged on every call of the adversary, the prover and the
 verifier, the commitment's binding on every pair), for the honest prover `Spec.Pi1.proveWith` (`Spec/Pi1/Prover/*`, the
-Rust's byte for byte: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
+Rust's byte for byte at 8 and 128 signatures: `pi1-prover-diff`), on 32-byte public inputs. Its parts:
 
 | Module | What it proves |
 |---|---|
