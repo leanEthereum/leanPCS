@@ -1,21 +1,30 @@
 module
 
-public import LeanPcs.Zk.Refusal
-public import LeanPcs.Zk.RefusalDecide
-public import LeanPcs.Zk.RefusalSrc
-public import LeanPcs.Zk.Step.M2Rows
+public import LeanPcs.Zk.Masked.RefusalDecide
+public import LeanPcs.Zk.Masked.Step.RunIdeal
+public import LeanPcs.Zk.Step.IdealOpening
 
 /-!
 # The causes of a refusal, one at a time
 
 `causeRun E`: whether an event `E` of the masks and of the last state of the strategy's run
-holds, after the distinguisher's choice. `prEvent_refusal_le` reads a refusal as the union of its
-causes (`RefusalCause`); this file splits that union into the causes the proof bounds one by one.
+holds, after the environment's choice. `prEvent_refusal_le` reads a refusal as the union of its
+causes (`RefusalCause`); this file splits that union into the causes the proof bounds one by one,
+and `lazyFalse_le` adds them up: for an environment of at most `Q` calls whose choices count the
+refusals, the Merkle-lazy world on the honest table says `false` with probability at most
+`refusalErrorZk Q`.
 -/
 
 @[expose] public section
 
-namespace LeanPcs.Zk
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2]
 
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
@@ -24,15 +33,15 @@ open scoped ENNReal
 
 /-- The type of an event of the strategy's run, after a choice. -/
 abbrev CauseEvent : Type :=
-  (c : ZeroKnowledgeChoice × (RomSim × RomCache)) → List (Vector K (2 ^ (c.1.n + 2))) →
+  (c : EnvChoice × (RomSim × RomCache)) → List (Vector K (2 ^ (c.1.n + 2))) →
     (Unit × GameState c.1.n × (RomSim × RomCache)) → Prop
 
-/-- **Whether an event of the strategy's run holds**, after the distinguisher's choice and the state
+/-- **Whether an event of the strategy's run holds**, after the environment's choice and the state
 it leaves: on an admitted layout the masks are drawn and the strategy runs in the environment.
 Never on another layout. -/
-noncomputable def causeRun (E : CauseEvent) (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+noncomputable def causeRun (E : CauseEvent) (c : EnvChoice × (RomSim × RomCache)) :
     ProbComp Prop :=
-  if ZkValid c.1.n c.1.logInvRate then
+  if ZkLayout.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦ E c masks <$> strategyEndRun c masks
   else pure False
 
@@ -65,7 +74,7 @@ theorem pr_bind_le_prEvent {α : Type} (mx : ProbComp α) (f : α → ProbComp P
 
 /-- A stronger event is less likely. -/
 theorem causeRun_mono {E F : CauseEvent} (h : ∀ c m z, E c m z → F c m z)
-    (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+    (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← causeRun E c}[x] ≤ Pr{let x ← causeRun F c}[x] := by
   unfold causeRun
   split_ifs
@@ -75,7 +84,7 @@ theorem causeRun_mono {E F : CauseEvent} (h : ∀ c m z, E c m z → F c m z)
   · exact le_rfl
 
 /-- **A union of two events** is at most the sum of their probabilities. -/
-theorem causeRun_or_le (E F : CauseEvent) (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem causeRun_or_le (E F : CauseEvent) (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← causeRun (fun c m z ↦ E c m z ∨ F c m z) c}[x] ≤
       Pr{let x ← causeRun E c}[x] + Pr{let x ← causeRun F c}[x] := by
   unfold causeRun
@@ -85,15 +94,15 @@ theorem causeRun_or_le (E F : CauseEvent) (c : ZeroKnowledgeChoice × (RomSim ×
     exact prEvent_or_le _ _ _
   · simp
 
-/-- The same, after the distinguisher's choice. -/
-theorem choice_or_le (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache)))
+/-- The same, after the environment's choice. -/
+theorem choice_or_le (mx : ProbComp (EnvChoice × (RomSim × RomCache)))
     (E F : CauseEvent) :
     Pr{let x ← mx >>= causeRun (fun c m z ↦ E c m z ∨ F c m z)}[x] ≤
       Pr{let x ← mx >>= causeRun E}[x] + Pr{let x ← mx >>= causeRun F}[x] :=
   pr_bind_le_add _ _ _ _ fun c _ ↦ causeRun_or_le E F c
 
 /-- The same, from a stronger event. -/
-theorem choice_mono (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache)))
+theorem choice_mono (mx : ProbComp (EnvChoice × (RomSim × RomCache)))
     {E F : CauseEvent} (h : ∀ c m z, E c m z → F c m z) :
     Pr{let x ← mx >>= causeRun E}[x] ≤ Pr{let x ← mx >>= causeRun F}[x] :=
   prEvent_bind_mono _ _ _ fun c ↦ causeRun_mono h c
@@ -102,7 +111,7 @@ theorem choice_mono (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache))
 
 /-- **Two leaves of the committed tables have the same bytes** with probability at most
 `m2Error`. -/
-theorem collide_le (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache))) :
+theorem collide_le (mx : ProbComp (EnvChoice × (RomSim × RomCache))) :
     Pr{let x ← mx >>= causeRun fun c m _ ↦ PlantedCollide c.1.n c.1.logInvRate c.1.data m}[x] ≤
       ENNReal.ofReal m2Error := by
   refine pr_bind_le _ _ fun c _ ↦ ?_
@@ -110,12 +119,139 @@ theorem collide_le (mx : ProbComp (ZeroKnowledgeChoice × (RomSim × RomCache)))
   split_ifs with hv
   · refine (pr_bind_le_prEvent _ _
       (fun m ↦ PlantedCollide c.1.n c.1.logInvRate c.1.data m) fun m _ hm ↦ ?_).trans
-      (plantedCollide_le hv c.1.data)
+      (ZkLayoutM2.plantedCollide hv c.1.data)
     rw [prEvent_map_prop]
     exact prEvent_eq_zero_of_forall_not _ _ fun _ h ↦ hm h
   · simp
 
 /-! ## A failed grind or a fold challenge in `K` -/
+
+/-- **A fold challenge of level `0` of a history of the script's moves is in `K`**: one of the
+six challenges after the first. -/
+def FoldInK (history : History) : Prop :=
+  ∃ (j : Nat) (c : E), j < Spec.Whir.initialFold ∧ (challengesOf history)[j + 1]? = some c ∧
+    inK c = true
+
+/-- **An opening with a fold challenge of level `0` in `K`** has its own challenges with a fold
+challenge in `K`. -/
+theorem opened_of_foldInK {n : Nat} {τ : GHistory n} {o : E} {p : Vector E n} {v : E}
+    {z' : List E} (hmem : (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ)
+    (h : FoldInK (iopPart τ)) :
+    OpenedIn (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) τ := by
+  obtain ⟨j, c, hj, hc, hK⟩ := h
+  have hα : (coinsOf (iopPart τ)).alphas[j]? = some c := by
+    show (((challengesOf (iopPart τ)).drop 1).take Spec.Whir.initialFold)[j]? = some c
+    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
+    exact hc
+  exact ⟨o, p, v, z', hmem, c, List.mem_of_getElem? hα, hK⟩
+
+/-- A history of the script's moves with a fold challenge of level `0` in `K` is not empty. -/
+theorem FoldInK.ne_nil {history : History} (h : FoldInK history) : history ≠ [] := by
+  rintro rfl
+  obtain ⟨j, c, -, hc, -⟩ := h
+  exact absurd hc (by simp [challengesOf])
+
+/-- **A history of the strategy with a move of the script has an opening**: the script's moves
+come after an answer to `announce` that gives a point. -/
+theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat) :
+    ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
+      (gameStrategy pick logInvRate masks).Follows τ a → iopPart τ ≠ [] →
+        ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+          (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ τ
+  | [], τ, a, hf, hne => by
+    rw [gameStrategy] at hf
+    obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hf
+    exact absurd rfl hne
+  | m :: rest, τ, a, hf, hne => by
+    rw [gameStrategy] at hf
+    cases τ with
+    | nil => exact absurd hf Rpm.Free.not_follows_query_nil
+    | cons y τ' =>
+      obtain ⟨z, rfl, hz⟩ := Rpm.Free.after_query_cons_iff.mp hf
+      rw [iopPart_cons_plant] at hne
+      by_cases hacc : (z.2.all fun x ↦ !inK x) = true
+      · have hz' : (attemptMoves pick logInvRate m z.1).Follows τ' a := by
+          simp only [hacc, ↓reduceIte] at hz
+          exact hz
+        rw [attemptMoves] at hz'
+        cases τ' with
+        | nil => exact absurd hz' Rpm.Free.not_follows_query_nil
+        | cons y' τ'' =>
+          obtain ⟨r, rfl, hr⟩ := Rpm.Free.after_query_cons_iff.mp hz'
+          rw [iopPart_cons_announce] at hne
+          rcases r with _ | ⟨p, v, z'⟩
+          · rw [openingMoves] at hr
+            obtain ⟨rfl, -⟩ := Rpm.Free.follows_pure_iff.mp hr
+            exact absurd rfl hne
+          · exact ⟨_, p, v, z', List.mem_cons_of_mem _ List.mem_cons_self⟩
+      · have hz' : (gameStrategy pick logInvRate rest).Follows τ' a := by
+          simp only [hacc, Bool.false_eq_true, ↓reduceIte] at hz
+          exact hz
+        obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows pick logInvRate rest τ' a hz' hne
+        exact ⟨o, p, v, z', List.mem_cons_of_mem _ hmem⟩
+
+/-- **A fold challenge of level `0` in `K`**: six uniform challenges, each in `K` with
+probability `2^-128`. -/
+noncomputable def foldError : ℝ := 6 / 2 ^ 128
+
+/-- **A fold challenge of level `0` of the ideal opening is in `K`** with probability at most
+`foldError`: six uniform challenges, each in `K` with probability `2^-128`. -/
+theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
+    (queries : ProbComp (List Nat)) :
+    Pr{let b ← idealOpening (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) choose
+        queries}[b] ≤ ENNReal.ofReal foldError := by
+  rw [idealOpening_eq]
+  refine prEvent_bind_le _ _ fun w _ ↦ ?_
+  refine (prEvent_bind_mono _ _ (fun a ↦ pure (∃ i, inK (a i) = true)) fun a ↦ ?_).trans ?_
+  · refine prEvent_bind_le _ _ fun positions _ ↦ le_of_eq ?_
+    exact congrArg (fun P : Prop ↦ prEvent (pure P : ProbComp Prop))
+      (propext (by simp [List.mem_ofFn]))
+  · rw [bind_pure_comp]
+    refine (prEvent_uniform_exists_inK_le Spec.Whir.initialFold).trans
+      (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
+    simp [foldError, Spec.Whir.initialFold]
+
+/-- **A view of challenges has a fold challenge in `K` exactly when they have one.** -/
+theorem StopView.exists_inK_iff {coins c : Level0Coins} (hv : StopView coins c) :
+    (∃ x ∈ c.alphas, inK x = true) ↔ ∃ x ∈ coins.alphas, inK x = true := by
+  unfold StopView at hv
+  split at hv
+  · rw [hv]
+  · next j hsome =>
+    obtain ⟨hj, hjK, -⟩ := List.findIdx?_eq_some_iff_getElem.mp hsome
+    have hcj : c.alphas[j]? = some coins.alphas[j] := by
+      rw [getElem?_eq_of_take_eq hv.2.1 (Nat.lt_add_one j), List.getElem?_eq_getElem hj]
+    exact ⟨fun _ ↦ ⟨_, List.getElem_mem hj, hjK⟩, fun _ ↦ ⟨_, List.mem_of_getElem? hcj, hjK⟩⟩
+
+/-- **A view of the challenges of the ideal opening has a fold challenge in `K`** with
+probability at most `foldError`: it has one exactly when the challenges have one. -/
+theorem idealOpening_view_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
+    (queries : ProbComp (List Nat)) :
+    Pr{let b ← idealOpening
+        (fun _ _ coins ↦ ∃ c, StopView coins c ∧ ∃ x ∈ c.alphas, inK x = true) choose
+        queries}[b] ≤ ENNReal.ofReal foldError := by
+  refine (prEvent_mono (idealDraws choose queries) _ _ fun y h ↦ ?_).trans
+    (idealOpening_foldInK_le choose queries)
+  obtain ⟨c, hv, hc⟩ := h
+  exact (StopView.exists_inK_iff hv).mp hc
+
+/-- **A fold challenge of level `0` in `K`, or a grind that finds no nonce**, in the run of the
+strategy after the choice of an environment of at most `Q` calls, at a layout that admits every
+out-of-domain point: with probability at most `foldError` plus the freshness term and the term of
+the proofs of work. -/
+theorem foldInK_or_grindFails_le [ZkLayoutRare] (hok : ∀ z, ZkLayout.oodOk z)
+    {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q) :
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
+        runHas realPick fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true}[b] ≤
+      ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
+  refine (prEvent_runHas_mono realPick (fun choice masks τ g hf h ↦ ?_) _).trans
+    (run_le_ideal hD (fun _ _ _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) _
+      (fun n logInvRate _ choose _ queries _ ↦ idealOpening_view_foldInK_le choose queries)
+      fun _ _ _ z _ h ↦ absurd (hok z) h)
+  rcases h with hfold | h
+  · obtain ⟨o, p, v, z', hmem⟩ := announce_mem_of_follows _ _ masks τ () hf hfold.ne_nil
+    exact .inr (.inl (opened_of_foldInK hmem hfold))
+  · exact .inr (.inr h)
 
 /-- **A grind found no nonce, or one of the six fold challenges of level `0` is in `K`**, read
 from the driver's last state. -/
@@ -142,7 +278,7 @@ theorem pr_bind_mono {α : Type} (mx : ProbComp α) (f g : α → ProbComp Prop)
   simpa only [id_map'] using this
 
 /-- **The driver's reading of a failed grind or a fold challenge in `K`** is the history's. -/
-theorem foldOrGrind_le_runHas (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem foldOrGrind_le_runHas (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← causeRun foldOrGrind c}[x] ≤
       Pr{let x ← runHas realPick (fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true) c}[x] := by
   unfold causeRun runHas
@@ -162,12 +298,12 @@ theorem foldOrGrind_le_runHas (c : ZeroKnowledgeChoice × (RomSim × RomCache)) 
 
 /-- **A grind found no nonce, or a fold challenge of level `0` is in `K`**, with probability at
 most `foldError`, the freshness term and the term of the proofs of work. -/
-theorem foldOrGrind_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+theorem foldOrGrind_le [ZkLayoutRare] (hok : ∀ z, ZkLayout.oodOk z) {env : Environment} {Q : Nat}
+    (hD : env.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun foldOrGrind}[x] ≤
       ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
-  (prEvent_bind_mono _ _ _ foldOrGrind_le_runHas).trans (foldInK_or_grindFails_le hD)
+  (prEvent_bind_mono _ _ _ foldOrGrind_le_runHas).trans (foldInK_or_grindFails_le hok hD)
 
 /-! ## The sources of the simulator's edges -/
 
@@ -175,16 +311,16 @@ theorem foldOrGrind_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
 def srcDup : CauseEvent := fun _ _ z ↦ ¬SrcNodup z.2.2.1
 
 /-- The end of the game only adds edges to the simulator's. -/
-theorem not_srcNodup_gamePost {choice : ZeroKnowledgeChoice}
+theorem not_srcNodup_gamePost {choice : EnvChoice}
     (z : Unit × GameState choice.n × (RomSim × RomCache)) (h : ¬SrcNodup z.2.2.1) :
     ∀ b ∈ support (gamePost plainBase choice z), ¬SrcNodup b.2.1 := by
   intro b hb hn
-  have hb' : ((b.1, b.2.1), b.2.2) ∈ support (runR (gameEnd choice z.2.1) z.2.2.1 z.2.2.2) :=
+  have hb' : ((b.1, b.2.1), b.2.2) ∈ support (runS (gameEnd choice z.2.1) z.2.2.1 z.2.2.2) :=
     mem_support_inRom_run hb
-  exact h (hn.of_suffix (runR_edges_suffix _ _ _ _ hb'))
+  exact h (hn.of_suffix (runS_edges_suffix _ _ _ _ hb'))
 
 /-- **The edges of the simulator keep distinct sources through the tail of the game.** -/
-theorem srcDup_le_tail (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
+theorem srcDup_le_tail (c : EnvChoice × (RomSim × RomCache)) :
     Pr{let x ← causeRun srcDup c}[x] ≤
       Pr{let b ← strategyTail plainBase realPick c}[¬SrcNodup b.2.1] := by
   unfold causeRun strategyTail
@@ -202,27 +338,26 @@ theorem srcDup_le_tail (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
   · simp
 
 /-- **Two edges of the simulator have one source** with probability at most
-`n² / 2^1600`, for a distinguisher of at most `n - 2^82` calls. -/
-theorem srcDup_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+`n² / 2^1600`, for an environment of at most `n - 2^82` calls. -/
+theorem srcDup_le {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun srcDup}[x] ≤
       (((Q + 2 ^ 82) * (Q + 2 ^ 82) : ℕ) : ℝ≥0∞) / 2 ^ 1600 := by
   set s0 : RomSim × RomCache := (Common.SimState.init Common.KState320.zero, ∅) with hs0
   have h1 := prEvent_bind_mono_of_forall_le_of_support (m := ProbComp)
-    (choiceRun plainBase distinguisher s0)
+    (choiceRun plainBase env s0)
     (causeRun srcDup) (strategyTail plainBase realPick) (fun b ↦ b) (fun b ↦ ¬SrcNodup b.2.1)
     (fun c _ ↦ by simpa only [id_map'] using srcDup_le_tail c)
   simp only [id_map'] at h1
   refine h1.trans ?_
-  change Pr{let b ← strategyRun plainBase realPick distinguisher s0}[¬SrcNodup b.2.1] ≤ _
-  have h2 : Pr{let b ← strategyRun plainBase realPick distinguisher s0}[¬SrcNodup b.2.1] =
-      Pr{let w ← runS (lazyGame false realPick distinguisher) s0.1 s0.2}[¬SrcNodup w.1.2] := by
-    have e := inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin realPick distinguisher s0
+  change Pr{let b ← strategyRun plainBase realPick env s0}[¬SrcNodup b.2.1] ≤ _
+  have h2 : Pr{let b ← strategyRun plainBase realPick env s0}[¬SrcNodup b.2.1] =
+      Pr{let w ← runS (lazyGame false realPick env) s0.1 s0.2}[¬SrcNodup w.1.2] := by
+    have e := inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin realPick env s0
     rw [e.symm, inRom_run, prEvent_map]
   refine (le_of_eq h2).trans ?_
-  have := srcNodup_run_le (lazyGame false realPick distinguisher) (Q + 2 ^ 82) 0
-    (Common.SimState.init Common.KState320.zero) ∅ (lazyGame_cost realPick distinguisher Q hD)
+  have := srcNodup_run_le (lazyGame false realPick env) (Q + 2 ^ 82) 0
+    (Common.SimState.init Common.KState320.zero) ∅ (lazyGame_cost realPick env Q hD)
     (by simp [Common.SimState.init]) (by simp [SrcNodup, Common.SimState.init])
   simpa using this
 
@@ -236,25 +371,37 @@ noncomputable def refuseHeadError (Q : Nat) : ℝ := 32 / 2 ^ 128 + ((Q : ℝ) +
 /-- No way to decide at the end. -/
 def decideNone : CauseEvent := fun _ _ z ↦ z.2.1.decide = none
 
-/-- **The states after the distinguisher's choice have size at most `Q`.** -/
-theorem choiceRun_sized {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q)
-    {c : ZeroKnowledgeChoice × (RomSim × RomCache)}
-    (hc : c ∈ support (choiceRun plainBase distinguisher
+/-- **The states after the environment's choice have size at most `Q`.** -/
+theorem choiceRun_sized {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q)
+    {c : EnvChoice × (RomSim × RomCache)}
+    (hc : c ∈ support (choiceRun plainBase env
       (Common.SimState.init Common.KState320.zero, ∅))) : Sized Q c.2.1 c.2.2 := by
-  have hX : Common.QueryCostAtMost (lazyOps.lift distinguisher >>= fun a ↦ pure a) callCost
-      (Q + 0) :=
-    lift_bind_cost distinguisher Q 0 _ hD (fun a ↦ pure a) fun a r _ ↦
-      Common.isWeightBound_pure _ _ _
+  have hX : Common.QueryCostAtMost (lazyOps.env env >>= fun a ↦ pure a) callCost (Q + 0) :=
+    embedE_bind_cost callCost askE_callCost env
+      (fun (i : Commitment × Option Proof) c ↦ c.choosePoint i.1 >>= fun pd ↦ pd.2 i.2) pure Q 0
+      (⟨default, 0⟩, none) (fun i ↦ hD i.1 i.2) fun _ _ _ ↦ Common.isWeightBound_pure _ _ _
   rw [bind_pure] at hX
-  have hmem := mem_support_inRom_run (X := lazyOps.lift distinguisher) hc
+  have hmem := mem_support_inRom_run (X := lazyOps.env env) hc
   simpa using sized_of_mem_support_runS _ hX sized_init _ hmem
+
+/-- **One attempt is refused rarely**: from states of the oracles of size at most `N`, on an
+admitted layout, the first attempt of the commitment is refused with probability at most
+`attemptErrorTight n N`. -/
+theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
+    {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
+    (m : Vector K (2 ^ (n + 2))) :
+    Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] ≤
+      ENNReal.ofReal (attemptErrorTight n N) := by
+  have hb := attempt_refused_le_exact h hv pick m
+  obtain ⟨⟨-, h2, -, h4⟩, -⟩ := hv.zk
+  dsimp only at h2 h4
+  unfold LeanPcs.maxVariables at h2
+  exact hb.trans (attemptBound_le (by omega) (by omega))
 
 /-- **No commitment is made** with probability at most `refuseHeadError Q`: the first attempt is
 refused. -/
-theorem decideNone_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let x ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
+theorem decideNone_le {env : Environment} {Q : Nat} (hD : env.CallsAtMost Q) :
+    Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun decideNone}[x] ≤ ENNReal.ofReal (refuseHeadError Q) := by
   refine pr_bind_le _ _ fun c hc ↦ ?_
   have hsz := choiceRun_sized hD hc
@@ -314,7 +461,7 @@ def fourCauses : CauseEvent := fun c m z ↦ decideNone c m z ∨ (foldOrGrind c
   (srcDup c m z ∨ PlantedCollide c.1.n c.1.logInvRate c.1.data m))
 
 /-- A refusal is a cause among the four. -/
-theorem refusalCause_imp (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (m z) :
+theorem refusalCause_imp (c : EnvChoice × (RomSim × RomCache)) (m z) :
     RefusalCause c m z → fourCauses c m z := by
   unfold fourCauses RefusalCause OpenCause decideNone foldOrGrind srcDup
   rintro (h | h | h | h | h)
@@ -326,21 +473,22 @@ theorem refusalCause_imp (c : ZeroKnowledgeChoice × (RomSim × RomCache)) (m z)
 
 -- The bound's constants are powers of two past `2^256`.
 set_option exponentiation.threshold 1700 in
-/-- **The Merkle-lazy world says `false` to the distinguisher that counts the refusals** with
-probability at most `refusalErrorZk Q`. -/
-theorem lazyFalse_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
-    (hA : adversary.CallsAtMost Q) :
-    Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[b = false] ≤
+/-- **The Merkle-lazy world says `false` to an environment that counts the refusals** with
+probability at most `refusalErrorZk Q`: an environment of at most `Q` calls whose choices count the
+refusals (`CountsRefusals`), at a layout that admits every out-of-domain point. -/
+theorem lazyFalse_le [ZkLayoutRare] (hok : ∀ z, ZkLayout.oodOk z) {env : Environment} {Q : ℕ}
+    (hD : env.CallsAtMost Q)
+    (hcount : ∀ c ∈ support (choiceRun plainBase env
+      (Common.SimState.init Common.KState320.zero, ∅)), CountsRefusals c.1) :
+    Pr{let b ← lazyWorld false realPick env}[b = false] ≤
       ENNReal.ofReal (refusalErrorZk Q : ℝ) := by
-  have hD := Complete.refusalDistinguisher_calls hA
-  refine (prEvent_refusal_le adversary).trans ?_
-  set mx := choiceRun plainBase (Complete.refusalDistinguisher adversary)
-    (Common.SimState.init Common.KState320.zero, ∅) with hmx
+  refine (prEvent_refusal_le env hcount).trans ?_
+  set mx := choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) with hmx
   have h1 : Pr{let x ← mx >>= refusalCauses}[x] ≤ Pr{let x ← mx >>= causeRun fourCauses}[x] :=
     choice_mono _ fun c m z h ↦ refusalCause_imp c m z h
   refine h1.trans ((choice_or_le _ _ _).trans ?_)
   refine (add_le_add (decideNone_le hD) ((choice_or_le _ _ _).trans
-    (add_le_add (foldOrGrind_le hD) ((choice_or_le _ _ _).trans
+    (add_le_add (foldOrGrind_le hok hD) ((choice_or_le _ _ _).trans
       (add_le_add (srcDup_le hD) (collide_le _)))))).trans (le_of_eq ?_)
   have p1 : 0 ≤ refuseHeadError Q := by unfold refuseHeadError; positivity
   have p2 : 0 ≤ foldError := by unfold foldError; positivity
@@ -357,19 +505,6 @@ theorem lazyFalse_le {adversary : ZkCompletenessAdversary} {Q : ℕ}
   push_cast
   ring
 
-/-- **The Merkle-lazy world makes a commitment and opens it on a point that hides the data**,
-except with probability `refusalErrorZk Q`. -/
-theorem lazyRefusalRare : Complete.LazyRefusalRare lazyTrue refusalErrorZk := by
-  intro adversary Q hA
-  have h := lazyFalse_le hA
-  have h1 : Pr{let b ← lazyWorld false realPick (Complete.refusalDistinguisher adversary)}[
-      b = false] = 1 - lazyTrue (Complete.refusalDistinguisher adversary) := by
-    unfold lazyTrue
-    rw [← prEvent_not_eq_one_sub]
-    exact prEvent_congr _ _ _ fun b ↦ by cases b <;> simp
-  rw [h1] at h
-  exact tsub_le_iff_left.mp h
-
-end LeanPcs.Zk
+end LeanPcs.Zk.Masked
 
 end
