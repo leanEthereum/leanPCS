@@ -16,8 +16,9 @@
 #   * `#print axioms` without `#guard_msgs in` before it, or outside a package's `Axioms.lean`, `EipFormal.lean` and
 #     the runners (`Test/`);
 #   * a proof package without its axiom audit: `<Root>/Axioms.lean` running `#audit_axioms <Root>`, a root of the
-#     library `<Root>` in the package's `lakefile.toml` (so that `lake build <Root>` runs it), and importing, directly
-#     or not, every module of the package (`<Root>.lean` and `<Root>/…`).
+#     library `<Root>` in the package's `lakefile.toml` (so that `lake build <Root>` runs it), and loading every
+#     module of the package (`<Root>.lean` and `<Root>/…`): imported by it, or publicly by a module it loads (a
+#     module reached only through a private import further down is not loaded, and the audit would not see it).
 # Comments and string literals are ignored. Non-terminal `simp` is the build's to reject: every proof package of this
 # repository sets Mathlib's `linter.flexible`, and warnings are errors.
 set -u
@@ -143,17 +144,21 @@ for lake in Proofs/*/lakefile.toml; do
   fi
   unaudited=$(awk -v dir="$dir/" -v start="$root.Axioms" '
     FNR == 1 { m = substr(FILENAME, length(dir) + 1); sub(/[.]lean$/, "", m); gsub("/", ".", m); mods[m] = 1 }
-    /^[ \t]*(public[ \t]+)?(meta[ \t]+)?import[ \t]/ { n = split($0, w, /[ \t]+/); edge[m] = edge[m] " " w[n] }
+    /^[ \t]*(public[ \t]+)?(meta[ \t]+)?import[ \t]/ {
+      n = split($0, w, /[ \t]+/); edge[m] = edge[m] " " w[n]
+      if ($0 ~ /^[ \t]*public[ \t]/) pub[m] = pub[m] " " w[n]
+    }
     END {
-      todo[start] = 1; k = 1
+      seen[start] = 1; n = split(edge[start], d, " "); for (i = 1; i <= n; i++) todo[d[i]] = 1
+      k = 1
       while (k > 0) {
         k = 0
         for (x in todo) { delete todo[x]; if (x in seen) continue; seen[x] = 1; k = 1
-          n = split(edge[x], d, " "); for (i = 1; i <= n; i++) if (!(d[i] in seen)) todo[d[i]] = 1 }
+          n = split(pub[x], d, " "); for (i = 1; i <= n; i++) if (!(d[i] in seen)) todo[d[i]] = 1 }
       }
       for (m in mods) if (!(m in seen)) print m
     }' $(find "$dir/$root" "$dir/$root.lean" -name '*.lean') | sort)
-  if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not import (directly or not)" "$unaudited"; fail=1; fi
+  if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not load (import them, or publicly through a module it loads)" "$unaudited"; fail=1; fi
 done
 
 if [ -s "$denied" ]; then fail=1; fi

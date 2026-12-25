@@ -2,6 +2,10 @@
 module
 
 import Pi1
+-- Loaded only through private imports of `Pi1`'s modules: imported here so that the audit sees them.
+import Pi1.Complete.Core.Batch.Good.Sizes
+import Pi1.Complete.Core.Batch.Inner.End
+import Pi1.Complete.Core.Batch.Inner.Slot
 import LeanPcs.AxiomAudit
 
 /-!
