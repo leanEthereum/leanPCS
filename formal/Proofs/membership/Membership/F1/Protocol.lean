@@ -42,7 +42,7 @@ open Finset Polynomial
 
 namespace Membership.F1
 
-open Membership.F1 (Wiring Cell Term Params label gate pinCount)
+open Membership.F1 (Wiring Cell Term Params label pinCount)
 
 variable {K E : Type*} [Field K] [DecidableEq K] [Field E] [Algebra K E]
 

@@ -83,8 +83,8 @@ theorem wIdx_idx (w : Cell R5 → K) (i : Cell R5) : wIdx w (idx i) = ofK (w i) 
   rw [Equiv.apply_symm_apply]
   rfl
 
-theorem kc3_gate_ofK (x y c v : K) : Kc3.gate (ofK x) (ofK y) (ofK c) (ofK v) = ofK (gate x y c v) := by
-  simp only [Kc3.gate, gate, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_mul]
+theorem kc3_gate_ofK (x y c v : K) : Kc3.gate (ofK x) (ofK y) (ofK c) (ofK v) = ofK (Kc3.gate x y c v) := by
+  simp only [Kc3.gate, LeanVM.Parameters.ofK_add, LeanVM.Parameters.ofK_mul]
 
 /-- **Cells satisfying the deployed instance spell a secret of the statement**: the secret the input rows' `V`
 cells spell, read `= 1`, hashes to `y` and the root. -/

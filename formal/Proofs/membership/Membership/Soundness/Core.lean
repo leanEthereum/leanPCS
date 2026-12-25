@@ -24,6 +24,7 @@ namespace Membership.Soundness
 
 open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics
 open Membership.F1 (Params Cell Msg₁ Msg₂ Index State₁ State₂ State₃ State₄)
+open Membership.Claims (Holds)
 
 /-! ## The frame's bytes -/
 
@@ -120,9 +121,6 @@ theorem witnessCommitment_eq {data input : Bytes} (hin : Spec.Frame.piopInput da
 
 /-! ## The ingredients -/
 
-/-- The statement's pinned values: its eight words, then `0`, `1`, `3`. -/
-def pins (st : Statement) : Params.Stmt K := fun k ↦ anchorValues st.words k.val
-
 /-- **What the circuit and the claims give** (F0, `Membership.Claims`). -/
 structure Ingredients where
   /-- F1's instance on the deployed half domain. -/
@@ -141,9 +139,10 @@ structure Ingredients where
   /-- The claims hold of tables only if F1's verifier accepts their polynomials. -/
   accepts : ∀ (st : Statement) (α s t r x c sum nU nV : E) (cl : Claims) (W : WWords) (T : TWords),
     claimsAt logRows st.words α s t r x c sum nU nV = some cl → Holds W cl.witness → Holds indexWords cl.wiring →
-      Holds T cl.copy → Membership.F1.Accepts5 y3 I (pins st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
+      Holds T cl.copy →
+        Membership.F1.Accepts5 y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
   /-- Cells satisfying `P` at a statement's pins spell a witness of the statement. -/
-  relation : ∀ st : Statement, st.y.length = 32 → st.root.length = 32 → ∀ w, P.Sat (pins st) w →
+  relation : ∀ st : Statement, st.y.length = 32 → st.root.length = 32 → ∀ w, P.Sat (F0.stmtOf st) w →
     Relation st (witnessOf w)
 
 variable (ing : Ingredients)
@@ -156,11 +155,12 @@ noncomputable def Ingredients.decode (W : WWords) : Witness :=
 
 /-- `α` turning `State₁` true. -/
 def bad₁ (st : Statement) (W : WWords) (α : E) : Prop :=
-  ¬ State₁ (pins st) (ing.readW W) ∧ State₂ y3 ing.I (pins st) (ing.readW W) α
+  ¬ State₁ (F0.stmtOf st) (ing.readW W) ∧ State₂ y3 ing.I (F0.stmtOf st) (ing.readW W) α
 
 /-- `s` turning `State₃` true. -/
 def bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) (s : E) : Prop :=
-  ¬ State₃ y3 ing.I (pins st) (ing.readW W) α (ing.readT T) ∧ State₄ y3 ing.I (pins st) (ing.readW W) α (ing.readT T) s
+  ¬ State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) ∧
+    State₄ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) s
 
 /-- The revealed values a stream carries: `(X, C, S)`, `next_u`, `next_v`, its scalars `6 … 10`. -/
 def revealed (stream : List E) : (Fin 3 → E) × E × E :=
@@ -185,11 +185,11 @@ theorem card_cells_eq : Fintype.card (Cell ing.P.R') = 2 ^ 24 := by
 open Classical in
 /-- At most `2^27` values of `α` are bad. -/
 theorem card_bad₁ (st : Statement) (W : WWords) : (Finset.univ.filter (bad₁ ing st W)).card ≤ 2 ^ 27 := by
-  by_cases h : State₁ (pins st) (ing.readW W)
+  by_cases h : State₁ (F0.stmtOf st) (ing.readW W)
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun α _ hb ↦ hb.1 h
   · refine (Finset.card_le_card fun α hα ↦ ?_).trans
-      ((Membership.F1.card_state₂_le y3 ing.p5z ing.hY ing.I (pins st) (ing.readW W) h).trans ?_)
+      ((Membership.F1.card_state₂_le y3 ing.p5z ing.hY ing.I (F0.stmtOf st) (ing.readW W) h).trans ?_)
     · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hα ⊢
       exact hα.2
     · have := Membership.F1.E1_le (P := ing.P)
@@ -200,11 +200,11 @@ open Classical in
 /-- At most `2^27` values of `s` are bad. -/
 theorem card_bad₂ (st : Statement) (W : WWords) (α : E) (T : TWords) :
     (Finset.univ.filter (bad₂ ing st W α T)).card ≤ 2 ^ 27 := by
-  by_cases h : State₃ y3 ing.I (pins st) (ing.readW W) α (ing.readT T)
+  by_cases h : State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T)
   · rw [Finset.card_eq_zero.mpr]; · norm_num
     exact Finset.filter_eq_empty_iff.mpr fun s _ hb ↦ hb.1 h
   · refine (Finset.card_le_card fun s hs ↦ ?_).trans
-      ((Membership.F1.card_state₄_le y3 ing.I (pins st) (ing.readW W) α (ing.readT T) h).trans ?_)
+      ((Membership.F1.card_state₄_le y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) h).trans ?_)
     · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hs ⊢
       exact hs.2
     · unfold Membership.F1.D2
@@ -288,22 +288,23 @@ theorem extracts_of {o : TraceOutcome} (hacc : o.accepted = true) (hf : ¬ Frame
       bad₃r ing st W α T s v.parsed.2 r) := fun hb ↦ hc ⟨hacc, v, W, T, hv, hW, hT, hb⟩
   have hrev : revealed v.parsed.2 = (![x, c, sum], nU, nV) := by
     simp [View.parsed, hs, revealed]
-  have hS4 : State₄ y3 ing.I (pins st) (ing.readW W) α (ing.readT T) s := by
+  have hS4 : State₄ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) s := by
     by_contra h4
-    have hc5 : ¬ Membership.F1.ConsistentAt5 y3 ing.I (pins st) (ing.readW W).1 (ing.readT T).1 α s :=
+    have hc5 : ¬ Membership.F1.ConsistentAt5 y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s :=
       fun h' ↦ h4 (Or.inr h')
     obtain ⟨⟨hts, hw⟩, hwir, hcopy⟩ := hacc5
     by_cases hv3 : Membership.F1.trueTriple (ing.readW W).1 s = ![x, c, sum]
     · by_cases hn : nU = (Membership.F1.mapE ing.I.sigmaU).eval s ∧ nV = (Membership.F1.mapE ing.I.sigmaV).eval s
-      · refine hc5 ((Membership.F1.copyCheck_true y3 ing.I (pins st) (ing.readW W).1 (ing.readT T).1 α s).mp ?_)
+      · refine hc5
+          ((Membership.F1.copyCheck_true y3 ing.I (F0.stmtOf st) (ing.readW W).1 (ing.readT T).1 α s).mp ?_)
         rw [hv3, ← hn.1, ← hn.2]
         exact hcopy
       · exact hbad (Or.inr (Or.inr (Or.inr ⟨by rw [hrev]; exact hn, by rw [hrev]; exact hwir⟩)))
     · exact hbad (Or.inr (Or.inr (Or.inl ⟨by rw [hrev]; exact hv3, hts, by rw [hrev]; exact hw⟩)))
-  have hS3 : State₃ y3 ing.I (pins st) (ing.readW W) α (ing.readT T) := by
+  have hS3 : State₃ y3 ing.I (F0.stmtOf st) (ing.readW W) α (ing.readT T) := by
     by_contra h3
     exact hbad (Or.inr (Or.inl ⟨h3, hS4⟩))
-  have hS1 : State₁ (pins st) (ing.readW W) := by
+  have hS1 : State₁ (F0.stmtOf st) (ing.readW W) := by
     rcases hS3 with h1 | hcons
     · exact h1
     · by_contra h1

@@ -4,6 +4,7 @@ module
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.LinearAlgebra.Dimension.Finrank
+public import Base.Kc3.Protocol
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ public import Mathlib.LinearAlgebra.Dimension.Finrank
 
 Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5).
 
-* **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Kc3`); the gate `v + y + c + x c`.
+* **Cells** `Row × Fin 4`, roles `0 = X`, `1 = Y`, `2 = C`, `3 = V` (as `Kc3`); the gate `v + y + c + x c` (`Kc3.gate`).
   **v5c** (`docs/membership.md` §3): `X = ũ(y)`, `Y = ṽ(y)`, `C = ṽ(y + 1)`, `V = ũ(y + 1)` (the copy slot at `y` pairs
   `ũ(y)` with `ṽ(y + 1)`: a row's `X` and `C`).
 * **The wiring** (`Wiring Row`): the permutation `σ` of the cells and the eleven anchor rows, pin `k` the `V` cell of
@@ -34,8 +35,7 @@ open Polynomial
 
 namespace Membership.F1
 
-/-- **The gate** `V + Y + C + X·C` of a row's cells (`Kc3.gate`). -/
-def gate {R : Type*} [CommRing R] (x y c v : R) : R := v + y + c + x * c
+open Kc3 (gate)
 
 /-- The pins: the anchor rows `0 … 10`. -/
 abbrev pinCount : ℕ := 11

@@ -21,7 +21,8 @@ product times `s Z'(s)`) vanishes, and otherwise `some (claims I)` (`claimsAt_eq
 namespace Membership.Contract
 
 open Spec Spec.Membership LeanVM.Parameters Base.Evm Program
-open Membership.Claims (pinPoints_length)
+open Membership.Claims (pinPoints_length gammaE)
+open QuotientSecurity (sq)
 
 /-! ## The verifier's formulas, named -/
 
@@ -50,11 +51,9 @@ def z : E := wk I 23
 
 def zeta : E := z I * I.s
 
-def gamma : E := ofK (gamma1 (2 ^ 23))
-
 def du : E := (I.α + I.s) * (I.α + I.nU)
 
-def dv : E := (I.α + I.s + gamma) * (I.α + I.nV)
+def dv : E := (I.α + I.s + gammaE) * (I.α + I.nV)
 
 def dd : E := du I * dv I
 
@@ -88,7 +87,7 @@ def pinned : E :=
     (I.x * (List.range publicRows).foldl (fun acc k ↦ acc * (I.s + ofK (pinPoints.getD k 0))⁻¹) 1)
 
 def rest : E :=
-  I.x * (I.s + I.nU) * dv I + I.c * (I.s + gamma + I.nV) * du I +
+  I.x * (I.s + I.nU) * dv I + I.c * (I.s + gammaE + I.nV) * du I +
     y3 * (z I * pinned I * dv I + zRowsNext I * (I.sum + I.c + I.x * I.c))
 
 /-- **The claims**, `claimsAt`'s `some` branch. -/
@@ -152,7 +151,7 @@ variable (data) in
 structure AOK (I : Vals) (A : StageA) : Prop where
   w : ∀ k < 24, V data (A.w.getD k 0) = wk I k
   zeta : V data A.zeta = zeta I
-  gamma : V data A.gamma = gamma
+  gamma : V data A.gamma = gammaE
   du : V data A.du = du I
   dv : V data A.dv = dv I
   dd : V data A.dd = dd I
@@ -189,7 +188,7 @@ theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (
   stp (MUL _ _) => dv hdv
   stp (MUL _ _) => dd hdd
   apply Holds.pure
-  have hG : V data gamma = Formula.gamma := by rw [hgamma.1, Formula.gamma, gamma_eq]
+  have hG : V data gamma = gammaE := by rw [hgamma.1, gammaE, gamma_eq]
   have hDu : V data du = Formula.du I := by
     rw [hdu, has, hanu]; simp only [leaves₀]; rw [hI.α, hI.sp, hI.nU]; rfl
   have hDv : V data dv = Formula.dv I := by

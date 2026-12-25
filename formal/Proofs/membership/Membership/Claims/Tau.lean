@@ -11,7 +11,7 @@ public import Base.Field.KernelMul
 vanishing on `R' = span(β₁ … β₂₂)`) evaluated by the kernel with `K`'s product on the lanes' values
 (`Base.KernelMul`): `eliminate` and `rowsVanishing` are written again over a product and an inverse taken as
 arguments (`eliminateWith`, `rowsVanishingWith`), equal to the statement's at `(· * ·)` and `(·⁻¹)`.
-Also the pinned points' count (`pinPoints_length`).
+Also the pinned points' count (`pinPoints_length`) and the copy slot's offset in `E` (`gammaE`).
 -/
 
 @[expose] public section
@@ -92,6 +92,9 @@ theorem tau_system : ∀ j < 23, 1 ≤ j →
 
 /-- There are `11` pinned points, one a public row (`publicRows`). -/
 theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRows, publicWords]
+
+/-- The copy slot.s shifted offset `γ + 1 = gamma1 (2^23)`, in `E` (the claims, completeness and the contract read it). -/
+def gammaE : E := ofK (gamma1 (2 ^ 23))
 
 end Membership.Claims
 

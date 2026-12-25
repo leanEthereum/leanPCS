@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.T.Conds
+public import Base.Ntt.Basis
 import Membership.Zk.Compose.Coupling.T
 import Base.Facts
 
@@ -18,6 +19,7 @@ import Base.Facts
 namespace Membership.Zk.T
 
 open LeanVM.Parameters LeanVM.Protocol.Whir LeanPcs LeanPcs.Zk LeanPcs.ZkAlg Membership.Zk.W
+open Base.Ntt (bitsOf)
 open Spec.Membership LeanPcs.Zk.Masked
 
 /-- `T`'s kernel has `20` bits. -/
@@ -88,11 +90,8 @@ def tTab {n : ℕ} (data : Vector K tDataLen) (masks : Vector K (2 ^ (n + 2))) :
   Vector.ofFn fun i ↦
     (tTable tKernel (tDataOf data.toArray) (tMaskWords tKernel masks.toArray)).getD i.val 0
 
-/-- The bits of a number as a cube point. -/
-def natBits (m k : ℕ) : Fin m → Bool := fun b ↦ k.testBit b
-
-/-- `natBits` inverts `bitsToNat`. -/
-theorem natBits_bitsToNat {m : ℕ} (v : Fin m → Bool) : natBits m (bitsToNat v) = v :=
+/-- `bitsOf` inverts `bitsToNat`. -/
+theorem bitsOf_bitsToNat {m : ℕ} (v : Fin m → Bool) : bitsOf m (bitsToNat v) = v :=
   funext fun b ↦ testBit_bitsToNat v b
 
 /-- **The index of `T`'s cell** `(x, h, u)`: in-lane position `⟨pos x⟩`, slot `f₀ + 2h`, lane
@@ -188,16 +187,16 @@ def tDecode (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool → Bool → K
   let k := i % 65536
   let cnt := maskedInChunk tKernel (L / 2) c
   if L % 2 = 1 then
-    (if cnt = 0 then 0 else W1 (natBits 5 (L / 2)) (natBits 20 (c * 16384 + k % cnt))
+    (if cnt = 0 then 0 else W1 (bitsOf 5 (L / 2)) (bitsOf 20 (c * 16384 + k % cnt))
       (k / cnt % 2 == 1) (k / cnt / 2 == 1))
-  else μ (natBits 5 (L / 2)) (natBits 20 (c * 16384 + k))
+  else μ (bitsOf 5 (L / 2)) (bitsOf 20 (c * 16384 + k))
 
 /-- Decoding a free word's position. -/
 theorem tDecode_free (W1 μ) (g X F : ℕ) (_hg : g < 32) (hX : X < 1048576) (hF : F < 4)
     (hon : X % 16384 < maskedInChunk tKernel g (X / 16384)) :
     tDecode W1 μ ((2 * g + 1) * 4194304 + X / 16384 * 65536 +
         (F * maskedInChunk tKernel ((2 * g + 1) / 2) (X / 16384) + X % 16384)) =
-      W1 (natBits 5 g) (natBits 20 X) (F % 2 == 1) (F / 2 == 1) := by
+      W1 (bitsOf 5 g) (bitsOf 20 X) (F % 2 == 1) (F / 2 == 1) := by
   have hg' : (2 * g + 1) / 2 = g := by omega
   have hc : X / 16384 < 64 := by omega
   rw [hg']
@@ -239,7 +238,7 @@ theorem tDecode_free (W1 μ) (g X F : ℕ) (_hg : g < 32) (hX : X < 1048576) (hF
 /-- Decoding a `κ`-mask's position. -/
 theorem tDecode_mu (W1 μ) (g X : ℕ) (_hg : g < 32) (hX : X < 1048576) :
     tDecode W1 μ (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) =
-      μ (natBits 5 g) (natBits 20 X) := by
+      μ (bitsOf 5 g) (bitsOf 20 X) := by
   have e1 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) / 4194304 = 2 * g := by omega
   have e2 : (2 * g * 4194304 + X / 16384 * 65536 + X % 16384) % 4194304 / 65536 = X / 16384 := by
     omega
@@ -281,7 +280,7 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
         Option.getD_some, Vector.getElem_ofFn]
       rw [tDecode_free W1 μ _ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega) hF
         (by have := hon'.2; rwa [show (2 * bitsToNat v + 1) / 2 = bitsToNat v by omega] at this),
-        natBits_bitsToNat, natBits_bitsToNat]
+        bitsOf_bitsToNat, bitsOf_bitsToNat]
       cases f₀ <;> cases f₁ <;> rfl
     · simp only [hon, Bool.false_eq_true, ↓reduceIte]
       by_contra hne
@@ -301,7 +300,7 @@ theorem exists_masks_T (W1 : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool →
       rw [Array.getD_eq_getD_getElem?, Vector.getElem?_toArray, Vector.getElem?_eq_getElem hlt,
         Option.getD_some, Vector.getElem_ofFn]
       rw [tDecode_mu W1 μ _ _ (by norm_num at hg; omega) (by norm_num at hX; omega),
-        natBits_bitsToNat, natBits_bitsToNat]
+        bitsOf_bitsToNat, bitsOf_bitsToNat]
     · simp only [hon, Bool.false_eq_true, ↓reduceIte]
       by_contra hne
       exact hon (hμ v x'' (Ne.symm hne))

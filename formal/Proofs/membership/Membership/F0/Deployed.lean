@@ -3,6 +3,7 @@ module
 
 public import Membership.F0.Kc5.Pole
 public import Membership.F0.SigmaEq
+public import Membership.Statement
 import Base.Facts
 
 @[expose] public section
@@ -53,9 +54,6 @@ noncomputable def deployedParams : Membership.F1.Params K :=
 theorem p5z_deployed : deployedParams.P5z := Kc5Deployed.p5z_deployed
 
 /-! ## The relation -/
-
-/-- The statement's pinned values: its eight words, then `0`, `1`, `3`. -/
-def stmtOf (s : Statement) : Membership.F1.Params.Stmt K := fun k ↦ anchorValues s.words k.val
 
 /-- **The witness the cells spell**: the input rows' `V` cells, read `= 1`, in `membershipInputs`'s order
 (`x`'s `256` bits, then each level's sibling's `256` bits and its direction). -/

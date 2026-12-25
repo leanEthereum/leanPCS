@@ -62,6 +62,7 @@ theorem getD_of_size_le {A : Type} [Zero A] {t : Array A} {i : Nat} (h : t.size 
     t.getD i 0 = 0 := by
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none h]
 
+omit [ZkLayout] [ZkLayoutFacts] in
 /-- The entries of the sum of two vectors of words. -/
 theorem addWords_getD {n : Nat} (a b : Vector K n) (i : Nat) :
     (addWords a b).toArray.getD i 0 = a.toArray.getD i 0 + b.toArray.getD i 0 := by
