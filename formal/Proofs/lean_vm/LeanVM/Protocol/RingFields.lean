@@ -49,9 +49,6 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- `|E| = 2^192`, counted with `Nat.card`. -/
-theorem natCard_E : Nat.card E = 2 ^ 192 := E.nat_card
-
 /-! ## Packing bits into `K` -/
 
 /-- A `BF64` word is its bits packed by the powers of `x`. -/
@@ -218,45 +215,6 @@ theorem ringSwitch_injective (δ : Fin 64 → E)
   rw [limb_zero]
   fin_cases j
   exacts [ha i, hb i, hc i]
-
-/-- A nonzero error family leaves a nonzero pairing `π_{8p + b}`, `p, b < 8`. -/
-theorem exists_frobPair_ne {δ : Fin 64 → E} (hδ : δ ≠ 0) :
-    ∃ p : Fin 8, ∃ b : Fin 8, frobPair univ ringW δ (8 * p + b) ≠ 0 := by
-  by_contra hall
-  simp only [not_exists, not_not] at hall
-  refine hδ (funext (ringSwitch_injective δ fun k hk ↦ ?_))
-  have h := hall ⟨k / 8, by omega⟩ ⟨k % 8, by omega⟩
-  rwa [frobPair, show 8 * (k / 8) + k % 8 = k from Nat.div_add_mod k 8] at h
-
-/-- **Ring switching's soundness, counting form** (Annex A, §A.4): for a nonzero error family
-`δ`, the drawn map `Φ = frobPhi 8 f g` cancels `Σ_i x^i Φ(δ_i)` at no more than `2·|E|^15` of
-the challenges `(f, g)`. -/
-theorem card_ringSwitch_zero_le {δ : Fin 64 → E} (hδ : δ ≠ 0) :
-    Nat.card {fg : (Fin 8 → E) × (Fin 8 → E) //
-      ∑ i, ringW i * frobPhi 8 fg.1 fg.2 (δ i) = 0} ≤ 2 * Nat.card E ^ 15 := by
-  classical
-  let := Fintype.ofFinite E
-  rw [Nat.card_eq_fintype_card, Fintype.card_subtype, Nat.card_eq_fintype_card]
-  exact card_frobPhi_zero_le univ ringW δ 8 (exists_frobPair_ne hδ)
-
-/-- **Ring switching's soundness**: for a nonzero error family, the fraction of the challenges
-`(f, g) ∈ E^8 × E^8` at which `Σ_i x^i Φ(δ_i) = 0` is at most `2/|E|`. -/
-theorem ringSwitch_zero_ratio_le {δ : Fin 64 → E} (hδ : δ ≠ 0) :
-    (Nat.card {fg : (Fin 8 → E) × (Fin 8 → E) //
-        ∑ i, ringW i * frobPhi 8 fg.1 fg.2 (δ i) = 0} : ℝ≥0∞) /
-      (Nat.card ((Fin 8 → E) × (Fin 8 → E)) : ℝ≥0∞) ≤ 2 / (Nat.card E : ℝ≥0∞) := by
-  have hc : Nat.card ((Fin 8 → E) × (Fin 8 → E)) = Nat.card E * Nat.card E ^ 15 := by
-    simp only [Nat.card_prod, Nat.card_fun, Nat.card_fin]
-    rw [← pow_add, ← pow_succ']
-  have hE : (Nat.card E : ℝ≥0∞) ≠ 0 := by rw [natCard_E]; positivity
-  have hE' : (Nat.card E : ℝ≥0∞) ^ 15 ≠ 0 := pow_ne_zero _ hE
-  have hT : (Nat.card E : ℝ≥0∞) ^ 15 ≠ ⊤ := ENNReal.pow_ne_top (ENNReal.natCast_ne_top _)
-  rw [hc, Nat.cast_mul, Nat.cast_pow]
-  calc _ ≤ ((2 * Nat.card E ^ 15 : ℕ) : ℝ≥0∞) / ((Nat.card E : ℝ≥0∞) * (Nat.card E : ℝ≥0∞) ^ 15) := by
-        gcongr
-        exact_mod_cast card_ringSwitch_zero_le hδ
-    _ = 2 / (Nat.card E : ℝ≥0∞) := by
-        rw [Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, ENNReal.mul_div_mul_right _ _ hE' hT]
 
 end
 end LeanVM.Protocol.Ring

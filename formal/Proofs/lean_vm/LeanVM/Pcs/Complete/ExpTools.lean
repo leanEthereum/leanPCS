@@ -102,7 +102,6 @@ where
 
 end Free
 
-
 section Free2
 
 variable {Q : Type} {A : Q → Type} {α β : Type}
@@ -222,11 +221,6 @@ namespace AllOut
 
 variable {α β : Type}
 
-/-- A monotone predicate carries over to all coin outcomes. -/
-theorem mono {P Q : α → Prop} (h : ∀ a, P a → Q a) : ∀ {c : Rpm.Coins α}, AllOut P c → AllOut Q c
-  | .pure a, hc => h a hc
-  | .query _ _, hc => fun i ↦ mono h (hc i)
-
 /-- A pure coin computation satisfies a predicate its value does. -/
 theorem pure' {P : α → Prop} {a : α} (h : P a) : AllOut P (pure a : Rpm.Coins α) := h
 
@@ -235,12 +229,6 @@ theorem bind {P : α → Prop} {Q : β → Prop} {f : α → Rpm.Coins β} :
     ∀ {c : Rpm.Coins α}, AllOut P c → (∀ a, P a → AllOut Q (f a)) → AllOut Q (c >>= f)
   | .pure a, hc, hf => hf a hc
   | .query _ _, hc, hf => fun i ↦ bind (hc i) hf
-
-/-- A map of coin computations satisfies a predicate when the mapped values do. -/
-theorem map {P : β → Prop} (f : α → β) {c : Rpm.Coins α} (hc : AllOut (fun a ↦ P (f a)) c) :
-    AllOut P (f <$> c) := by
-  rw [map_eq_bind_pure_comp]
-  exact hc.bind fun a ha ↦ pure' ha
 
 end AllOut
 
@@ -311,26 +299,6 @@ theorem fwdOnly_simulate {α : Type} (Y : OracleComp KeccakCalls α) :
     rcases t with x | s
     · exact fwdOnly_keccak256With x
     · exact fwdOnly_queryPermutation s
-
-/-- **A run's value is a value of the computation**: the possible outcomes of a stateful simulation
-are outcomes of the computation. -/
-theorem support_run_simulateQ {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ α : Type}
-    (impl : QueryImpl spec (StateT σ ProbComp)) (X : OracleComp spec α) :
-    ∀ (s : σ) (r : α × σ), r ∈ support ((simulateQ impl X).run s) → r.1 ∈ support X := by
-  induction X using OracleComp.inductionOn with
-  | pure a =>
-    intro s r hr
-    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
-    subst hr
-    simp
-  | query_bind t k ih =>
-    intro s r hr
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map, StateT.run_bind, support_bind, Set.mem_iUnion] at hr
-    obtain ⟨u, hu, hr⟩ := hr
-    have := ih u.1 u.2 r hr
-    simp only [support_bind, Set.mem_iUnion]
-    exact ⟨u.1, by simp, this⟩
 
 /-- The first component of an adversary then a verifier is the adversary and simulated verifier. -/
 theorem runAdversaryThen_fst {α β : Type} (A : OracleComp Common.RandomPermutationOracles α)

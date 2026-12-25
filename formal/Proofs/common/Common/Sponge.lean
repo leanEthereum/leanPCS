@@ -171,7 +171,6 @@ The padding is injective with a computable decoder (`keccakPadding`): the decode
 padding and accepts exactly the padded messages.
 -/
 
-
 namespace Common
 
 /-! ## Exclusive-or with cancellation -/
@@ -340,9 +339,6 @@ theorem blocksToBytes_toBlocks (bs : List UInt8) (h : bs.length % 136 = 0) :
     rw [KBlock.toBytes_ofBytes (by simp only [List.length_take]; omega),
       ih (by simp only [List.length_drop]; omega), List.take_append_drop]
 
-/-- Keccak-256's padded bytes are the padding with the suffix byte `0x01`. -/
-theorem keccakPadBytes_eq (msg : List UInt8) : keccakPadBytes msg = padBytesWith 0x01 msg := rfl
-
 /-- The bytes padded with a suffix byte have a length that is a positive multiple of 136. -/
 theorem padBytesWith_length (suffix : UInt8) (msg : List UInt8) :
     (padBytesWith suffix msg).length = 136 * (msg.length / 136 + 1) := by
@@ -389,20 +385,6 @@ theorem stripPad_keccakPadBytes (msg : List UInt8) : stripPad (keccakPadBytes ms
     simp only [stripPad, List.append_assoc, List.cons_append, List.nil_append,
       List.reverse_append, List.reverse_cons, List.reverse_nil, List.reverse_replicate]
     simp [hz]
-
-/-- Padded block lists are never empty. -/
-theorem keccakPad_ne_nil (msg : List UInt8) : keccakPad msg ≠ [] := by
-  unfold keccakPad
-  have hlen := keccakPadBytes_length msg
-  cases h : keccakPadBytes msg with
-  | nil => rw [h] at hlen; simp at hlen
-  | cons b bs => rw [toBlocks]; exact List.cons_ne_nil _ _
-
-/-- The decoder inverts the padding. -/
-theorem keccakUnpad_keccakPad (msg : List UInt8) : keccakUnpad (keccakPad msg) = some msg := by
-  have hb : blocksToBytes (keccakPad msg) = keccakPadBytes msg :=
-    blocksToBytes_toBlocks _ (by rw [keccakPadBytes_length]; omega)
-  simp [keccakUnpad, hb, stripPad_keccakPadBytes]
 
 /-- **The laws of a padding into bytes**: lawful when the padded bytes are a positive number of
 whole blocks and `strip` inverts the padding. -/

@@ -153,34 +153,6 @@ theorem lintegral_run_le_of_programmedStepAt {impl : QueryImpl spec (StateT σ P
     exact le_self_add
   · simpa using hg z hz
 
-/-- **Markov at one against a programmed sampler, size-indexed form.** For a state size that a
-recording raises by one, if at a state of size `k` a fresh uniform answer raises `Φ` by at most
-`δ k` in expectation and a programmed answer raises it by at most `δ k`, an event that forces
-`1 ≤ Φ` has probability at most `Φ s₀ + δ (size s₀) + ⋯ + δ (size s₀ + Q - 1)`. -/
-theorem prEvent_run_le_of_programmedStepAt {impl : QueryImpl spec (StateT σ ProbComp)}
-    (himpl : IsProgrammedSampler lookup record prog impl) {α : Type}
-    {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
-    (hfresh : ∀ (s : σ) (t : spec.Domain), lookup s t = none → prog t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s))
-    (hprog : ∀ (s : σ) (t : spec.Domain) (v : spec.Range t), lookup s t = none →
-      prog t = some v → Φ (record s t v) ≤ Φ s + δ (size s))
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (s₀ : σ) (ev : α → σ → Prop)
-    (hev : ∀ z ∈ support ((simulateQ impl oa).run s₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤
-      Φ s₀ + ∑ i ∈ Finset.range Q, δ (size s₀ + i) := by
-  classical
-  let _ : MeasurableSpace (α × σ) := ⊤
-  rw [prEvent_eq_evalDist_of_discrete _ (fun z : α × σ ↦ ev z.1 z.2),
-    ← lintegral_indicator_one MeasurableSet.of_discrete]
-  refine lintegral_run_le_of_programmedStepAt himpl size hsize hfresh hprog oa Q hQ s₀ _
-    fun z hz ↦ ?_
-  by_cases hz' : ev z.1 z.2
-  · simpa [Set.indicator_of_mem (show z ∈ {z : α × σ | ev z.1 z.2} from hz')]
-      using hev z hz hz'
-  · simp [Set.indicator_of_notMem (show z ∉ {z : α × σ | ev z.1 z.2} from hz')]
-
 end Rom
 
 end

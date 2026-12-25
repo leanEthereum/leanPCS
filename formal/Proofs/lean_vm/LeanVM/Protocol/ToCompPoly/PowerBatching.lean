@@ -51,28 +51,6 @@ variable {R : Type*} [CommRing R] {J μ : ℕ}
 /-- A finite power combination, with coefficient zero weighted by one. -/
 def powerBatch (a : Fin J → R) (ρ : R) : R := ∑ j : Fin J, a j * ρ ^ j.val
 
-/-- Batch weight tables pointwise with the same powers as their targets. -/
-def batchWeight (w : Fin J → CMlPolynomialEval R μ) (ρ : R) : CMlPolynomialEval R μ :=
-  Vector.ofFn fun x ↦ powerBatch (fun j ↦ (w j)[x]) ρ
-
-/-- Pairing is linear in a family of weights on the same arbitrary committed column. -/
-theorem pairing_batchWeight (w : Fin J → CMlPolynomialEval R μ)
-    (q : CMlPolynomialEval R μ) (ρ : R) :
-    sumCube (hadamard (batchWeight w ρ) q) =
-      powerBatch (fun j ↦ sumCube (hadamard (w j) q)) ρ := by
-  simp only [sumCube, hadamard, batchWeight, Fin.getElem_fin, Vector.getElem_ofFn, powerBatch]
-  simp_rw [Finset.sum_mul]
-  rw [Finset.sum_comm]
-  simp_rw [mul_right_comm _ (ρ ^ _) _]
-
-/-- Multilinear extension commutes with power batching, at every point, including off the cube. -/
-theorem evalMle_batchWeight (w : Fin J → CMlPolynomialEval R μ) (ρ : R) (r : Vector R μ) :
-    evalMle (batchWeight w ρ) r = powerBatch (fun j ↦ evalMle (w j) r) ρ := by
-  simp only [evalMle_eq_sum, batchWeight, Fin.getElem_fin, Vector.getElem_ofFn, powerBatch]
-  simp_rw [Finset.sum_mul]
-  rw [Finset.sum_comm]
-  simp_rw [mul_right_comm _ (ρ ^ _) _]
-
 /-- The polynomial whose coefficients are the differences of the individual claims. -/
 noncomputable def batchDifference (a v : Fin J → R) : Polynomial R :=
   ∑ j : Fin J, Polynomial.monomial j.val (a j - v j)
@@ -104,11 +82,6 @@ theorem natDegree_batchDifference_le (a v : Fin J → R) :
   unfold batchDifference
   refine Polynomial.natDegree_sum_le_of_forall_le _ _ fun j _ ↦ ?_
   exact (Polynomial.natDegree_monomial_le (a j - v j)).trans (by have := j.isLt; omega)
-
-/-- A false singleton has no successful challenge; a zero challenge cannot erase its error. -/
-theorem singleton_batch_ne (a v : Fin 1 → R) (h : a 0 ≠ v 0) (ρ : R) :
-    powerBatch a ρ ≠ powerBatch v ρ := by
-  simpa [powerBatch] using h
 
 section FiniteField
 

@@ -106,20 +106,6 @@ theorem eval_toCMvPolynomial {n : ℕ} (row : Fin n → F) (data : ProverData F)
   | add x y hx hy => simp only [toCMvPolynomial, eval, CMvPolynomial.eval_add, hx, hy]
   | mul x y hx hy => simp only [toCMvPolynomial, eval, CMvPolynomial.eval_mul, hx, hy]
 
-/-- For an expression within width `n`, the translation is Clean's polynomial of the
-expression over `n` variables, read as a Mathlib polynomial. -/
-theorem fromCMvPolynomial_toCMvPolynomial {n : ℕ} (e : Expression F) (h : e.WithinWidth n) :
-    fromCMvPolynomial (e.toCMvPolynomial n) = e.toBoundedPolynomial n h := by
-  induction e with
-  | var v =>
-    simp only [toCMvPolynomial, toBoundedPolynomial, show v.index < n from h, dite_true]
-    exact CMvPolynomial.fromCMvPolynomial_X _
-  | const c => exact CMvPolynomial.fromCMvPolynomial_C c
-  | add x y hx hy =>
-    simp only [toCMvPolynomial, toBoundedPolynomial, CPoly.map_add, hx h.1, hy h.2]
-  | mul x y hx hy =>
-    simp only [toCMvPolynomial, toBoundedPolynomial, CPoly.map_mul, hx h.1, hy h.2]
-
 /-- Clean's syntactic degree bounds the polynomial's total degree. -/
 theorem totalDegree_toCMvPolynomial_le (n : ℕ) (e : Expression F) :
     (e.toCMvPolynomial n).totalDegree ≤ e.degreeBound := by
@@ -155,18 +141,6 @@ theorem eval_fromArray_truncate {n : ℕ} (row : Array F) (data : ProverData F)
   | const c => rfl
   | add x y hx hy => simp only [eval, hx h.1, hy h.2]
   | mul x y hx hy => simp only [eval, hx h.1, hy h.2]
-
-omit [DecidableEq F] in
-/-- The value of an expression that mentions no variable; `none` if it mentions one. -/
-def constValue : Expression F → Option F
-  | var _ => none
-  | const c => some c
-  | add x y => match x.constValue, y.constValue with
-    | some a, some b => some (a + b)
-    | _, _ => none
-  | mul x y => match x.constValue, y.constValue with
-    | some a, some b => some (a * b)
-    | _, _ => none
 
 end Expression
 
@@ -293,19 +267,6 @@ theorem toM3_flushes_eq (row : Fin c.width → F) (data : ProverData F) :
   intro i _
   simp only [Function.comp_apply, flushPolys_eval sep row data, AbstractInteraction.eval]
 
-/-- A flush's first coordinate is its channel's separator, a constant: it takes one value on every
-row. -/
-theorem toM3_separator {f : σ × Vector (CMvPolynomial c.width F) 16}
-    (hf : f ∈ (c.toM3 sep dir counted).flushes) (r r' : Fin c.width → F) :
-    (f.2[0]).eval r = (f.2[0]).eval r' := by
-  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hf
-  have h0 : (flushPolys sep c.width i)[0] = CMvPolynomial.C (sep i.channel) := by
-    simp [flushPolys]
-  show (flushPolys sep c.width i)[0].eval r = (flushPolys sep c.width i)[0].eval r'
-  rw [h0]
-  show CMvPolynomial.eval₂ (RingHom.id F) r _ = CMvPolynomial.eval₂ (RingHom.id F) r' _
-  rw [CMvPolynomial.eval₂_C, CMvPolynomial.eval₂_C]
-
 /-- A count column is the coordinate-`1` variable of a counted interaction. -/
 theorem mem_toM3_count_iff (k : Fin c.width) :
     k ∈ (c.toM3 sep dir counted).count ↔
@@ -339,14 +300,6 @@ def CountsAreVariables : Prop :=
   ∀ i ∈ c.rowOperations.interactions, counted i.channel → (countVar c.width i).isSome
 
 instance : Decidable (CountsAreVariables c counted) :=
-  inferInstanceAs (Decidable (∀ i ∈ c.rowOperations.interactions, _))
-
-/-- Every interaction's multiplicity mentions no variable and has the value `1` or `-1`: a
-flush stands for one message, its side given by `dir`, so a table drops no multiplicity. -/
-def UnitMultiplicities : Prop :=
-  ∀ i ∈ c.rowOperations.interactions, ∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1)
-
-instance : Decidable (UnitMultiplicities c) :=
   inferInstanceAs (Decidable (∀ i ∈ c.rowOperations.interactions, _))
 
 end LeanVM.Protocol

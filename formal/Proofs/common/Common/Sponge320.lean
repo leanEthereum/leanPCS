@@ -77,16 +77,6 @@ theorem tagSplit_suffix (m : List UInt8) :
     · simp only [ht]
       exact Or.inr (Or.inr rfl)
 
-/-- The message of an input is no longer than the input. -/
-theorem length_tagSplit_le (m : List UInt8) : (tagSplit m).1.length ≤ m.length := by
-  unfold tagSplit
-  rcases m.getLast? with _ | t
-  · exact le_rfl
-  · dsimp only
-    split_ifs
-    · simp
-    · exact le_rfl
-
 /-- **The padded bytes of an input**: its message padded with its suffix byte. -/
 def tagPadBytes (m : List UInt8) : List UInt8 := padBytesWith (tagSplit m).2 (tagSplit m).1
 
@@ -98,15 +88,6 @@ theorem tagStrip_tagPadBytes (m : List UInt8) : tagStrip (tagPadBytes m) = m := 
     rcases tagSplit_suffix m with h | h | h <;> rw [h] <;> decide
   rw [tagStrip, tagPadBytes, stripPadWith_padBytesWith hs]
   exact tagJoin_tagSplit m
-
-/-- An input `x ++ [0x1F]` pads as SHAKE256 pads `x`. -/
-theorem tagPadBytes_shake (x : List UInt8) : tagPadBytes (x ++ [0x1F]) = padBytesWith 0x1F x := by
-  rw [tagPadBytes, tagSplit_concat (by decide)]
-
-/-- An input `x ++ [0x01]` pads as Keccak-256 pads `x`. -/
-theorem tagPadBytes_keccak (x : List UInt8) : tagPadBytes (x ++ [0x01]) = keccakPadBytes x := by
-  rw [tagPadBytes, tagSplit_concat (by decide)]
-  exact (keccakPadBytes_eq x).symm
 
 theorem tagPadBytes_length (m : List UInt8) :
     (tagPadBytes m).length = 136 * ((tagSplit m).1.length / 136 + 1) :=

@@ -90,31 +90,6 @@ theorem foldInK_or_grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q
     exact .inr (.inl (opened_of_foldInK hmem hfold))
   · exact .inr (.inr h)
 
-/-- **A fold challenge of level `0` of the opening is in `K`** with probability at most
-`foldError`, the freshness term and the term of the proofs of work, in the Merkle-lazy run on the
-honest table, after the choice of a distinguisher of at most `Q` calls. -/
-theorem foldInK_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHas realPick fun _ τ _ ↦ FoldInK (iopPart τ)}[b] ≤
-      ENNReal.ofReal foldError + ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError :=
-  (prEvent_runHas_mono realPick (fun _ _ _ _ _ h ↦ .inl h) _).trans (foldInK_or_grindFails_le hD)
-
-/-- **A proof of work of the opening finds no nonce** with probability at most the freshness
-term and the term of the proofs of work, in the Merkle-lazy run on the honest table, after the
-choice of a distinguisher of at most `Q` calls. -/
-theorem grindFails_le {distinguisher : ZeroKnowledgeDistinguisher} {Q : Nat}
-    (hD : distinguisher.CallsAtMost Q) :
-    Pr{let b ← choiceRun plainBase distinguisher (Common.SimState.init Common.KState320.zero, ∅) >>=
-        runHas realPick fun _ _ g ↦ g.driver.failed = true}[b] ≤
-      ENNReal.ofReal (freshError Q) + ENNReal.ofReal grindError := by
-  refine (prEvent_runHas_mono realPick (fun choice masks τ g _ h ↦ ?_) _).trans
-    ((run_le_ideal hD (fun _ _ _ _ _ ↦ False) 0 fun n logInvRate _ choose _ queries _ ↦ ?_).trans
-      (by rw [zero_add]))
-  · exact .inr (.inr h)
-  · rw [idealOpening]
-    exact (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, _, h⟩ ↦ h).le
-
 /-! ## The bound -/
 
 set_option exponentiation.threshold 400 in

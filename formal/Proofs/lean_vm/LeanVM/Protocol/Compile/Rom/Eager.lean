@@ -120,12 +120,6 @@ theorem keepsAnswers_loggedRO :
     · simp only [h, support_pure, Set.mem_singleton_iff] at hz
       rw [hz]
 
-/-- The programmed oracle reads `O` only on `S`. -/
-theorem loggedROProg_congr {O O' : D₁ → R₁} (h : ∀ x, S x → O x = O' x) :
-    loggedROProg (D₂ := D₂) (R₂ := R₂) S O = loggedROProg S O' := by
-  rw [loggedROProg_eq_programmedOn, loggedROProg_eq_programmedOn]
-  exact congrArg _ (funext fun x ↦ h x x.2)
-
 omit [DecidableEq D₁] [SampleableType R₁] in
 /-- A table on the inputs of `S` as a function of every input: `d` outside `S`. -/
 def tableFn (d : R₁) (O : {x // S x} → R₁) : D₁ → R₁ :=
@@ -182,55 +176,6 @@ theorem logExperiment_evalDistEq (d : R₁) (A : OracleComp (Spec₂ D₁ R₁ D
       (($ᵗ ({x // S x} → R₁)) >>= fun O ↦ logExperimentProg S (tableFn S d O) A V) :=
   run_loggedRO_evalDistEq S d _ []
 
-/-- The probability of an event of the logged experiment is the average, over the tables on `S`,
-of its probability in the programmed experiment. -/
-theorem prEvent_logExperiment_eq_sum_div [Fintype ({x // S x} → R₁)] (d : R₁)
-    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool)
-    (ev : (α × Bool) → List (LogEntry D₁ R₁ D₂ R₂) → Prop) :
-    Pr{let z ← logExperiment A V}[ev z.1 z.2] =
-      (∑ O : {x // S x} → R₁,
-        Pr{let z ← logExperimentProg S (tableFn S d O) A V}[ev z.1 z.2]) /
-          Fintype.card ({x // S x} → R₁) := by
-  let _ : MeasurableSpace ({x // S x} → R₁) := ⊤
-  rw [(logExperiment_evalDistEq S d A V).prEvent_eq fun z ↦ ev z.1 z.2,
-    prEvent_bind_eq_lintegral_of_discrete, SampleableType.evalDist_uniformSample,
-    ProbabilityTheory.lintegral_uniformOn_univ]
-
-/-- The probability of an event of VCVio's `romExperiment` is the average, over the tables on `S`,
-of its probability in the programmed experiment, read through `cacheOf`. -/
-theorem prEvent_romExperiment_eq_sum_div [Fintype ({x // S x} → R₁)] (d : R₁)
-    (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool)
-    (ev : (α × Bool) → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop) :
-    Pr{let z ← romExperiment A V}[ev z.1 z.2] =
-      (∑ O : {x // S x} → R₁,
-        Pr{let z ← logExperimentProg S (tableFn S d O) A V}[ev z.1 (cacheOf z.2)]) /
-          Fintype.card ({x // S x} → R₁) := by
-  rw [prEvent_romExperiment_eq_logExperiment A V ev]
-  exact prEvent_logExperiment_eq_sum_div S d A V fun r ℓ ↦ ev r (cacheOf ℓ)
-
-/-- **A bound for every programmed experiment is a bound for the logged experiment.** A bound on
-an event of the adversary's output, the verdict and the final log that holds in
-`logExperimentProg S O` for every `O` holds in `logExperiment`. -/
-theorem prEvent_logExperiment_le_of_forall (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool)
-    (ev : (α × Bool) → List (LogEntry D₁ R₁ D₂ R₂) → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : D₁ → R₁, Pr{let z ← logExperimentProg S O A V}[ev z.1 z.2] ≤ ε) :
-    Pr{let z ← logExperiment A V}[ev z.1 z.2] ≤ ε := by
-  obtain ⟨d⟩ := (inferInstance : Nonempty R₁)
-  exact ((logExperiment_evalDistEq S d A V).prEvent_eq fun z ↦ ev z.1 z.2).trans_le
-    (prEvent_bind_le_of_forall_le _ _ _ fun O ↦ h (tableFn S d O))
-
-/-- A bound on an event of the adversary's output, the verdict and the final cache that holds in
-`logExperimentProg S O` for every `O`, read through `cacheOf`, holds in VCVio's
-`romExperiment`. -/
-theorem prEvent_romExperiment_le_of_forall (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool)
-    (ev : (α × Bool) → (Spec₂ D₁ R₁ D₂ R₂).QueryCache → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : D₁ → R₁, Pr{let z ← logExperimentProg S O A V}[ev z.1 (cacheOf z.2)] ≤ ε) :
-    Pr{let z ← romExperiment A V}[ev z.1 z.2] ≤ ε := by
-  rw [prEvent_romExperiment_eq_logExperiment A V ev]
-  exact prEvent_logExperiment_le_of_forall S A V (fun r ℓ ↦ ev r (cacheOf ℓ)) h
-
 end Eager
 
 /-! ## Potentials on programmed logs -/
@@ -266,29 +211,6 @@ def LogProgStepAt (Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞) (δ 
 
 variable {S O}
 
-/-- **Markov at one for `loggedROProg`, length-indexed form.** -/
-theorem prEvent_run_loggedROProg_le_of_stepAt
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogProgStepAt S O Φ δ)
-    (oa : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (ℓ₀ : List (LogEntry D₁ R₁ D₂ R₂)) (ev : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
-    (hev : ∀ z ∈ support ((simulateQ (loggedROProg S O) oa).run ℓ₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ (loggedROProg S O) oa).run ℓ₀}[ev z.1 z.2] ≤
-      Φ ℓ₀ + ∑ i ∈ Finset.range Q, δ (ℓ₀.length + i) := by
-  refine prEvent_run_le_of_programmedStepAt (loggedROProg_isProgrammedSampler S O) List.length
-    (fun ℓ t u _ ↦ length_logRecord ℓ t u) (fun ℓ t ht hp ↦ ?_) (fun ℓ t v ht hp ↦ ?_)
-    oa Q hQ ℓ₀ ev hev
-  · rcases t with x | s
-    · refine hΦ.1 ℓ x (fun hx ↦ ?_) ((lookL_eq_none_iff ℓ x).mp ht)
-      simp [hx] at hp
-    · exact hΦ.2.2 ℓ s ((lookR_eq_none_iff ℓ s).mp ht)
-  · rcases t with x | s
-    · by_cases hx : S x
-      · simp only [progAnswer_inl, hx, ↓reduceIte, Option.some.injEq] at hp
-        subst hp
-        exact hΦ.2.1 ℓ x hx ((lookL_eq_none_iff ℓ x).mp ht)
-      · simp [hx] at hp
-    · simp at hp
-
 /-- **The expected payoff of the programmed experiment, length-indexed form.** If `Φ` on logs
 rises by at most `δ k` at a log of length `k`, in expectation per fresh uniform answer and outright
 per programmed answer, a payoff of the adversary's output, the verdict and the final log that `Φ`
@@ -322,28 +244,6 @@ theorem lintegral_logExperimentProg_le_of_stepAt
       · simp [hx] at hp
     · simp at hp
 
-/-- **The programmed experiment bound, length-indexed form.** If `Φ` on logs vanishes on the
-empty log and rises by at most `δ k` at a log of length `k`, in expectation per fresh uniform
-answer and outright per programmed answer, an adversary with at most `Q_A` queries and a verifier
-with at most `Q_V` queries make the verifier accept while `bad` holds of the adversary's output
-and the final log with probability at most `δ 0 + ⋯ + δ (Q_A + Q_V - 1)`, provided acceptance and
-`bad` force `1 ≤ Φ` of the final log on every reachable outcome. -/
-theorem prEvent_logExperimentProg_le_of_stepAt
-    {Φ : List (LogEntry D₁ R₁ D₂ R₂) → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (hΦ : LogProgStepAt S O Φ δ)
-    (hΦ₀ : Φ [] = 0) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) (Q_A Q_V : ℕ)
-    (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (bad : α → List (LogEntry D₁ R₁ D₂ R₂) → Prop)
-    (hbad : ∀ z ∈ support (logExperimentProg S O A V), z.1.2 = true → bad z.1.1 z.2 →
-      1 ≤ Φ z.2) :
-    Pr{let z ← logExperimentProg S O A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      ∑ i ∈ Finset.range (Q_A + Q_V), δ i := by
-  have h := prEvent_run_loggedROProg_le_of_stepAt hΦ _ (Q_A + Q_V)
-    (isTotalQueryBound_bind hA fun a ↦ (isQueryBound_map_iff (V a) _ Q_V _ _).mpr (hV a)) []
-    (fun r ℓ ↦ r.2 = true ∧ bad r.1 ℓ) (fun z hz h ↦ hbad z hz h.1 h.2)
-  simp only [hΦ₀, zero_add, List.length_nil] at h
-  exact h
-
 end LogPotential
 
 end Rom
@@ -363,47 +263,6 @@ noncomputable instance instFintypeOfLength (n : ℕ) : Fintype {x // ofLength n 
   inferInstanceAs (Fintype (List.Vector UInt8 n))
 
 variable {dw : ℕ} {α : Type} (n : ℕ)
-
-/-- **The logged experiment with the hash fixed on the inputs of `n` bytes**: it has the
-distribution of adversary's output, verdict and final log of drawing a uniform table on the hash
-inputs of `n` bytes and running the experiment programmed by it. -/
-theorem logExperiment_evalDistEq_ofLength (d : Digest dw) (A : OracleComp (HashCalls dw) α)
-    (V : α → OracleComp (HashCalls dw) Bool) :
-    logExperiment A V =ᵈ
-      (($ᵗ ({x // ofLength n x} → Digest dw)) >>= fun O ↦
-        logExperimentProg (ofLength n) (tableFn (ofLength n) d O) A V) :=
-  logExperiment_evalDistEq (ofLength n) d A V
-
-/-- The probability of an event of the logged experiment is the average, over the tables on the
-hash inputs of `n` bytes, of its probability in the programmed experiment. -/
-theorem prEvent_logExperiment_ofLength_eq_sum_div (d : Digest dw) (A : OracleComp (HashCalls dw) α)
-    (V : α → OracleComp (HashCalls dw) Bool) (ev : (α × Bool) → Log dw → Prop) :
-    Pr{let z ← logExperiment A V}[ev z.1 z.2] =
-      (∑ O : {x // ofLength n x} → Digest dw,
-        Pr{let z ← logExperimentProg (ofLength n) (tableFn (ofLength n) d O) A V}[ev z.1 z.2]) /
-          Fintype.card ({x // ofLength n x} → Digest dw) :=
-  prEvent_logExperiment_eq_sum_div (ofLength n) d A V ev
-
-/-- A bound on an event of the adversary's output, the verdict and the final log that holds in
-the experiment with the hash programmed on the inputs of `n` bytes by `O`, for every `O`, holds
-in the logged experiment. -/
-theorem prEvent_logExperiment_le_of_forall_ofLength (A : OracleComp (HashCalls dw) α)
-    (V : α → OracleComp (HashCalls dw) Bool) (ev : (α × Bool) → Log dw → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : Bytes → Digest dw,
-      Pr{let z ← logExperimentProg (ofLength n) O A V}[ev z.1 z.2] ≤ ε) :
-    Pr{let z ← logExperiment A V}[ev z.1 z.2] ≤ ε :=
-  prEvent_logExperiment_le_of_forall (ofLength n) A V ev h
-
-/-- A bound on an event of the adversary's output, the verdict and the final cache that holds in
-the experiment with the hash programmed on the inputs of `n` bytes by `O`, for every `O`, holds
-in VCVio's `romExperiment`. -/
-theorem prEvent_romExperiment_le_of_forall_ofLength (A : OracleComp (HashCalls dw) α)
-    (V : α → OracleComp (HashCalls dw) Bool)
-    (ev : (α × Bool) → (HashCalls dw).QueryCache → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O : Bytes → Digest dw,
-      Pr{let z ← logExperimentProg (ofLength n) O A V}[ev z.1 (cacheOf z.2)] ≤ ε) :
-    Pr{let z ← romExperiment A V}[ev z.1 z.2] ≤ ε :=
-  prEvent_romExperiment_le_of_forall (ofLength n) A V ev h
 
 end Compile.Rom
 

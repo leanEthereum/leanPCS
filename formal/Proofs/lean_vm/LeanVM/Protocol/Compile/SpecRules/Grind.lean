@@ -32,10 +32,6 @@ variable {α : Type}
 
 /-! ## The per-message target -/
 
-/-- The round-by-round error every verifier message is held to after its grind,
-`2^-securityBits`. -/
-noncomputable def εmsg : ENNReal := 2⁻¹ ^ securityBits
-
 /-! ## A follower that starts with a challenge -/
 
 namespace VerifierProgram

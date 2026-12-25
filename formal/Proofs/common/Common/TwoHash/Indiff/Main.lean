@@ -22,7 +22,6 @@ open OracleComp OracleSpec
 
 namespace Common.TwoHash
 
-
 section Setting
 
 variable {Dg E C Msg : Type}
@@ -122,7 +121,6 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
-
 
 section Setting
 
@@ -338,7 +336,6 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
-
 
 section Setting
 
@@ -591,7 +588,6 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
-
 
 section Setting
 
@@ -1114,7 +1110,6 @@ open OracleComp OracleSpec
 
 namespace Common.TwoHash
 
-
 section Setting
 
 variable {Dg E C Msg : Type}
@@ -1462,7 +1457,6 @@ open OracleComp OracleSpec
 
 namespace Common.TwoHash
 
-
 section Setting
 
 variable {Dg E C Msg : Type}
@@ -1599,7 +1593,6 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
-
 
 section Setting
 
@@ -1817,7 +1810,6 @@ set_option linter.unusedSectionVars false
 open OracleComp OracleSpec
 
 namespace Common.TwoHash
-
 
 section Setting
 
@@ -2262,7 +2254,6 @@ open OracleComp OracleSpec
 
 namespace Common.TwoHash
 
-
 section Setting
 
 variable {Dg E C Msg : Type}
@@ -2439,13 +2430,6 @@ theorem usedPath_of_mem_prefixesOf {VC : List (SpState Dg E C × List (Dg × E))
     usedPath P VC L β = true := by
   simp only [usedPath, Bool.or_eq_true, List.any_eq_true, decide_eq_true_eq]
   exact Or.inr ⟨m, hm, h⟩
-
-/-- A padding is its own longest prefix. -/
-theorem pad_mem_prefixesOf (m : Msg) : P.pad m ∈ prefixesOf (P.pad m) := by
-  rw [mem_prefixesOf]
-  refine ⟨(P.pad m).length - 1, by
-    have := List.length_pos_iff.mpr (P.pad_ne_nil m); omega, ?_⟩
-  rw [Nat.sub_add_cancel (List.length_pos_iff.mpr (P.pad_ne_nil m)), List.take_length]
 
 /-- **Every step of the combined game keeps the paths it queries used.** -/
 theorem uInv_combStep (t : (dSpec Msg Dg (SpState Dg E C)).Domain) {cs : CState Dg E C Msg}
@@ -2714,7 +2698,6 @@ open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 namespace Common.TwoHash
-
 
 section Generic
 
@@ -3198,7 +3181,6 @@ open scoped ENNReal
 
 namespace Common.TwoHash
 
-
 section Setting
 
 variable {Dg E C Msg : Type}
@@ -3676,7 +3658,6 @@ open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 namespace Common.TwoHash
-
 
 /-- **The indifferentiability bound** for `q` permutation calls, `nS` states and `nC` capacities:
 `q · q / nS + (q (2q + 1) + q (q + 1)) / nC`. -/

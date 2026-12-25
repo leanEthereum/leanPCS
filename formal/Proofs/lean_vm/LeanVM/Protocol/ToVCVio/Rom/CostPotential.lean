@@ -135,27 +135,6 @@ theorem lintegral_run_add_le_of_costStep {impl : QueryImpl spec (StateT σ ProbC
     · simp only [hs, pure_bind] at hg ⊢
       exact ih u s₀ hg
 
-/-- **Markov at one, paid by a cost.** If `Φ` rises by at most what the finite cost `c` rises by
-at every fresh query, an event on reachable outcomes that forces `1 ≤ Φ` of the final state has
-probability at most `Φ s₀` and the expected cost of the final state, less the cost of `s₀`. -/
-theorem prEvent_run_add_le_of_costStep {impl : QueryImpl spec (StateT σ ProbComp)}
-    (himpl : IsLazySampler lookup record impl) {α : Type}
-    [MeasurableSpace (α × σ)] [DiscreteMeasurableSpace (α × σ)]
-    {Φ c : σ → ℝ≥0∞} (hc : ∀ s, c s ≠ ⊤) (hΦ : LazyCostStep lookup record Φ c)
-    (oa : OracleComp spec α) (s₀ : σ) (ev : α → σ → Prop)
-    (hev : ∀ z ∈ support ((simulateQ impl oa).run s₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] + c s₀ ≤
-      Φ s₀ + ∫⁻ z, c z.2 ∂𝒟[(simulateQ impl oa).run s₀] := by
-  classical
-  rw [prEvent_eq_evalDist_of_discrete _ (fun z : α × σ ↦ ev z.1 z.2),
-    ← lintegral_indicator_one MeasurableSet.of_discrete]
-  refine lintegral_run_add_le_of_costStep himpl hc hΦ oa s₀ _ (fun z ↦ c z.2) fun z hz ↦ ?_
-  gcongr
-  by_cases hz' : ev z.1 z.2
-  · simpa [Set.indicator_of_mem (show z ∈ {z : α × σ | ev z.1 z.2} from hz')]
-      using hev z hz hz'
-  · simp [Set.indicator_of_notMem (show z ∉ {z : α × σ | ev z.1 z.2} from hz')]
-
 end Lazy
 
 /-! ## The logged oracle -/

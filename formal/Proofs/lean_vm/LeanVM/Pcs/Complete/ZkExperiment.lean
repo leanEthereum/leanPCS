@@ -160,15 +160,6 @@ theorem toOracleComp_zkProve {n logInvRate : ℕ} (c : Committed ⟨n + 2, logIn
     zkProve_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
       (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
 
-/-- The proof in the random-permutation model is the simulated proof. -/
-theorem toOracleComp_prove {shape : Shape} (c : Committed shape) (point : Vector E shape.n) :
-    Rpm.toOracleComp (Prover.prove Rpm.queryPermutation c point) =
-      simulateQ keccakCallsOverQueryPermutation (Prover.prove callKeccakF1600 c point) := by
-  rw [prove_natural (fun x ↦ Rpm.toOracleComp x) (fun a ↦ Rpm.toOracleComp_pure a)
-    (fun x f ↦ Rpm.toOracleComp_bind x f),
-    prove_natural (fun x ↦ simulateQ keccakCallsOverQueryPermutation x)
-      (fun a ↦ simulateQ_pure _ a) (fun x f ↦ simulateQ_bind _ x f), toOracleComp_F]
-
 /-- The folds verifier in the random-permutation model is the simulated verifier. -/
 theorem toOracleComp_verifyFoldsWith (shape : Shape) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :

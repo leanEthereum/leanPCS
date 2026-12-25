@@ -3,7 +3,8 @@ module
 public import LeanVM.Protocol.Compile.Rom.Encoding
 public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
 public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Protocol.RunWithHash
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
 public import LeanVM.Protocol.OpenWithHashC
 
 /-!
@@ -457,12 +458,6 @@ def Seeds.refsOf {X : Type} (σ : Seeds X) : HashRefs HashKit.keccak where
   nodeOff _ _ := id
   leafOff _ := id
 
-/-- A stock family of seedings programs no input. -/
-instance {X : Type} (σ : Seeds X) : DecidablePred σ.refsOf.prog := fun _ ↦ instDecidableFalse
-
-/-- A stock family of seedings is read by the failure condition as `Seeds.refsOf`. -/
-instance {X : Type} : CoeOut (Seeds X) (HashRefs HashKit.keccak) := ⟨Seeds.refsOf⟩
-
 /-- **A family of seedings with statement-given roots**, one per statement `x : X`, at a hash kit.
 Beside the seeding `seed x`, the statement gives the roots `pre x` of commitments the proof does
 not carry, each with its height, leaf width and row width, and the history at which the seed puts
@@ -501,10 +496,6 @@ structure SeedsGen {dw : ℕ} (kit : HashKit dw) (X : Type) extends HashRefs kit
     Answered H (seed x) ds → Answered H (seed x') ds' → (seed x).fin ds = (seed x').fin ds' →
       x = x'
 
-/-- A family of seedings is read by the failure condition as its `HashRefs`. -/
-instance {kit : HashKit dw} {X : Type} : CoeOut (SeedsGen kit X) (HashRefs kit) :=
-  ⟨SeedsGen.toHashRefs⟩
-
 /-- **A stock family of seedings as a family with statement-given roots**: no such root, and the
 root history of the family. -/
 def Seeds.gen {X : Type} (σ : Seeds X) : SeedsGen HashKit.keccak X where
@@ -521,9 +512,6 @@ def Seeds.gen {X : Type} (σ : Seeds X) : SeedsGen HashKit.keccak X where
   inj H hH := σ.inj H fun x y v hx hy ↦ hH x y v id id hx hy
 
 @[simp] theorem Seeds.gen_toHashRefs {X : Type} (σ : Seeds X) : σ.gen.toHashRefs = σ.refsOf := rfl
-
-/-- A stock family of seedings programs no input. -/
-instance {X : Type} (σ : Seeds X) : DecidablePred σ.gen.prog := fun _ ↦ instDecidableFalse
 
 /-! ### Failure -/
 
@@ -1121,17 +1109,6 @@ theorem answersInjOff_hashAt {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R �
   rw [hei] at hej
   exact List.append_cancel_right (Prod.mk.inj (Sum.inl.inj hej)).1
 
-/-- The hash answers of a log without failure, for a stock family of seedings, are injective. -/
-theorem answersInj_lookH {X : Type} {σ : Seeds X} {ℓ : Log 4} (hf : ¬ Fail σ.refsOf ℓ) :
-    AnswersInj (lookH ℓ) := by
-  have h := answersInjOff_hashAt hf
-  rw [hashAt_keccak] at h
-  exact fun x y v hx hy ↦ h x y v id id hx hy
-
-/-- Every hash entry with output `r` comes before the `j`-th. -/
-def HEntriesBefore (ℓ : Log dw) (r : Digest dw) (j : ℕ) : Prop :=
-  ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → i < j
-
 /-- Every hash entry with output `r` whose input does not satisfy `S` comes before the `j`-th. -/
 def HEntriesBeforeOff (S : Bytes → Prop) (ℓ : Log dw) (r : Digest dw) (j : ℕ) : Prop :=
   ∀ (i : ℕ) (hi : i < ℓ.length) (x : Bytes), ℓ[i] = .inl (x, r) → ¬ S x → i < j
@@ -1191,12 +1168,6 @@ theorem extract_take_eq_off {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R �
   funext p
   show pickLeaf _ w = pickLeaf _ w
   rw [heq p]
-
-/-- **Extraction is stable**, every entry answering the root coming before the `j`-th. -/
-theorem extract_take_eq {R : HashRefs kit} {ℓ : Log dw} (hf : ¬ Fail R ℓ) {j : ℕ} {r : Digest dw}
-    (hr : HEntriesBefore ℓ r j) (ht w : ℕ) :
-    extract (kit.hashAt (ℓ.take j)) r ht w = extract (kit.hashAt ℓ) r ht w :=
-  extract_take_eq_off hf (fun i hi x h _ ↦ hr i hi x h) ht w
 
 /-! ### The statement's roots -/
 

@@ -89,14 +89,6 @@ theorem keccakAlong_def (j k : ℕ) :
 theorem keccakAlong_lt {j : ℕ} (k : ℕ) (hj : j < 1600) : keccakAlong j k < 1600 := by
   rw [keccakAlong_def]; omega
 
-theorem keccakAlong_zero {j : ℕ} (hj : j < 1600) : keccakAlong j 0 = j := by
-  rw [keccakAlong_def]; omega
-
-/-- Going `k` columns along, then `5 - k`, comes back. -/
-theorem keccakAlong_along {j k k' : ℕ} (hk : k + k' = 5) :
-    keccakAlong (keccakAlong j k) k' = j := by
-  rw [keccakAlong_def, keccakAlong_def]; omega
-
 /-! ## The linear map, χ and ι on bits -/
 
 /-- The θ column sum on bits: the parity of column `x` at slice `z`. -/
@@ -119,8 +111,6 @@ theorem keccakPi_piInv : ∀ k < 25, keccakPi (piInv k) = k := by decide
 
 theorem piInv_keccakPi : ∀ i < 25, piInv (keccakPi i) = i := by decide
 
-theorem keccakPi_lt : ∀ i < 25, keccakPi i < 25 := by decide
-
 theorem keccakRho_lt (i : ℕ) : keccakRho.getD i 0 < 64 := by
   by_cases hi : i < 25
   · revert i; decide
@@ -134,37 +124,9 @@ theorem keccakRho_lt (i : ℕ) : keccakRho.getD i 0 < 64 := by
 def rhoPiSrc (j : ℕ) : ℕ :=
   64 * piInv (j / 64) + (j % 64 + 64 - keccakRho.getD (piInv (j / 64)) 0) % 64
 
-/-- Where ρ and π send position `p`: the inverse of `rhoPiSrc`. -/
-def rhoPiDst (p : ℕ) : ℕ := 64 * keccakPi (p / 64) + (p % 64 + keccakRho.getD (p / 64) 0) % 64
-
 theorem rhoPiSrc_lt {j : ℕ} : rhoPiSrc j < 1600 := by
   have := @piInv_lt (j / 64)
   unfold rhoPiSrc; omega
-
-theorem rhoPiDst_lt {p : ℕ} (hp : p < 1600) : rhoPiDst p < 1600 := by
-  have := keccakPi_lt (p / 64) (by omega)
-  unfold rhoPiDst; omega
-
-theorem rhoPiSrc_dst {p : ℕ} (hp : p < 1600) : rhoPiSrc (rhoPiDst p) = p := by
-  have hl : p / 64 < 25 := by omega
-  have hr := keccakRho_lt (p / 64)
-  have hpi := keccakPi_lt _ hl
-  have h1 : rhoPiDst p / 64 = keccakPi (p / 64) := by unfold rhoPiDst; omega
-  have h2 : rhoPiDst p % 64 = (p % 64 + keccakRho.getD (p / 64) 0) % 64 := by
-    unfold rhoPiDst; omega
-  unfold rhoPiSrc
-  rw [h1, h2, piInv_keccakPi _ hl]
-  omega
-
-theorem rhoPiDst_src {j : ℕ} (hj : j < 1600) : rhoPiDst (rhoPiSrc j) = j := by
-  have hl : j / 64 < 25 := by omega
-  have hr := keccakRho_lt (piInv (j / 64))
-  have h1 : rhoPiSrc j / 64 = piInv (j / 64) := by unfold rhoPiSrc; omega
-  have h2 : rhoPiSrc j % 64 = (j % 64 + 64 - keccakRho.getD (piInv (j / 64)) 0) % 64 := by
-    unfold rhoPiSrc; omega
-  unfold rhoPiDst
-  rw [h1, h2, keccakPi_piInv _ hl]
-  omega
 
 /-- `L = π ∘ ρ ∘ θ` on bits. -/
 def Lb (f : ℕ → Bool) (j : ℕ) : Bool := thetaB f (rhoPiSrc j)
@@ -322,8 +284,6 @@ theorem sbit_round (a : KeccakState) (rc : UInt64) {j : ℕ} (hj : j < 1600) :
 /-- `e` rounds from round `start`: rounds `start, …, start + e - 1` of `keccakF1600`. -/
 def roundsFrom (start e : ℕ) (a : KeccakState) : KeccakState :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
-
-theorem roundsFrom_zero (start : ℕ) (a : KeccakState) : roundsFrom start 0 a = a := rfl
 
 /-- One more round. -/
 theorem roundsFrom_succ {start e : ℕ} (h : start + e < 24) (a : KeccakState) :

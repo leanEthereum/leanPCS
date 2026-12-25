@@ -22,18 +22,6 @@ open LeanVM.Prover (stackWordFast grindTries)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- A planted tree leaves the way to decide as it is. -/
-theorem gameEnv_plant_decide {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
-    (s : RomSim × RomCache) {z : (GMove.plant (n := choice.n)).Answer × GameState choice.n ×
-      (RomSim × RomCache)}
-    (hz : z ∈ support ((gameEnv plainBase choice .plant).run (g, s))) :
-    z.2.1.decide = g.decide := by
-  have h := gameEnv_support _ g s hz
-  rw [gameMove_plant_run, runR_bind, mem_support_bind_iff] at h
-  obtain ⟨y, -, h⟩ := h
-  rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
-  exact congrArg (fun t ↦ t.1.1.2.decide) h
-
 /-- An announced commitment sets the way to decide. -/
 theorem gameEnv_announce_decide {choice : ZeroKnowledgeChoice} (o : E) (g : GameState choice.n)
     (s : RomSim × RomCache)

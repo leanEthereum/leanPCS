@@ -108,12 +108,6 @@ def kit : HashKit 5 where
 theorem kit_takeRoot (bytes : Bytes) :
     kit.takeRoot bytes = (takeRoot bytes).map fun r ↦ (r.1, r.2.2.2) := rfl
 
-/-- The kit's call to the hash is the call to SHAKE256-320. -/
-theorem kit_callHash : kit.callHash = callShake := rfl
-
-/-- The calls of the kit's width are leanPCS's. -/
-theorem hashCalls_eq : HashCalls 5 = PcsCalls := rfl
-
 /-- The state of a run of leanPCS's verifier as the state of a run at the kit. -/
 def PcsState.toRun (s : PcsState) : RunState 5 := ⟨s.sponge, s.proof, s.roots⟩
 

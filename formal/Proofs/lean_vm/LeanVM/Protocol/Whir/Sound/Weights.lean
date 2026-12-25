@@ -9,7 +9,7 @@ import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Claims
 public import Spec.Verifier.Whir
-import LeanVM.Protocol.Verifier
+import Spec.Verifier.Transcript
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 import Mathlib.Tactic
@@ -205,9 +205,6 @@ theorem eqEval_bitsL {n : ℕ} (z : List E) (hz : z.length = n) (p : Fin n → B
 /-- The table of a message on the cube, in CompPoly's indexing. -/
 def tableOf {n : ℕ} (G : (Fin n → Bool) → E) : CMlPolynomialEval E n :=
   Vector.ofFn fun j ↦ G ((bitsEquiv n).symm j)
-
-/-- A point as a vector. -/
-def vecOf (z : List E) : Vector E z.length := ⟨z.toArray, by simp⟩
 
 /-! ### The rotated opening weight -/
 

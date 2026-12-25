@@ -414,24 +414,6 @@ theorem realGame2_eq {δ : Type} (X : OracleComp (D2SpecOf Dg E) δ) :
     Common.realGame2 K.pad K.iv X = (simulateQ K.RR X).run' [] := by
   rw [Common.realGame2, Common.realGame, QueryImpl.simulateQ_compose]
 
-/-- The game of an honest computation: nothing before, no adversary, then the computation with
-the hash and the direct permutation calls. -/
-def honestGame {β : Type} (X : OracleComp (CallsOf D) β) : OracleComp (D2SpecOf Dg E) β :=
-  Common.rpmGame2 (pure ()) (fun _ ↦ (pure () : OracleComp (RSpecOf Dg E) Unit))
-    (fun _ _ ↦ simulateQ K.toRHF X)
-
-omit [SampleableType D] in
-/-- **An honest computation in the random-permutation model is the real world of its game.** -/
-theorem rpmHonest_evalDistEq {β : Type} (X : OracleComp (CallsOf D) β) :
-    (simulateQ K.real X).run' [] =ᵈ Common.realGame2 K.pad K.iv (K.honestGame X) := by
-  rw [realGame2_eq, honestGame, Common.rpmGame2]
-  simp only [simulateQ_pure, pure_bind]
-  have h := (K.post_relabel' X []).symm
-  simp only [logMap, List.map_nil] at h
-  refine h.trans ?_
-  simp only [RR, QueryImpl.simulateQ_compose]
-  exact EvalDistEq.rfl
-
 end SpongeKit
 
 end LeanVM.RpmVcv

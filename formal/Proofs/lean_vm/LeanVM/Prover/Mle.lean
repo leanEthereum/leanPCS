@@ -52,11 +52,6 @@ theorem toList_eqTable (p : List E) : (eqTable p).toList = eqKernel p := by
 theorem size_eqTable (p : List E) : (eqTable p).size = 2 ^ p.length := by
   rw [← Array.length_toList, toList_eqTable, eqKernel_length]
 
-/-- Entry `j` of the equality table is `eq(j, p)`. -/
-theorem getD_eqTable (p : List E) (j : ℕ) (hj : j < 2 ^ p.length) :
-    (eqTable p).getD j 0 = eqEval (boolPoint p.length j) p := by
-  rw [getD_toList, toList_eqTable, getD_eqKernel p j hj]
-
 /-- A fold on the array is the verifier's fold on its list. -/
 theorem toList_foldPairsA (r : E) (t : Array E) :
     (foldPairsA r t).toList = foldPairs r t.toList := by
@@ -74,24 +69,6 @@ theorem getD_foldPairsA (r : E) (t : Array E) {u : ℕ} (hu : u < t.size / 2) :
     (foldPairsA r t).getD u 0 = t.getD (2 * u) 0 * (1 + r) + t.getD (2 * u + 1) 0 * r := by
   simp [foldPairsA, Array.getD_eq_getD_getElem?, hu, show 2 * u < t.size by omega,
     show 2 * u + 1 < t.size by omega]
-
-/-- The evaluation on the array is the verifier's `multilinearEval` on its list. -/
-theorem mleA_eq (t : Array E) (p : List E) : mleA t p = multilinearEval t.toList p := by
-  have h : ∀ (p : List E) (t : Array E),
-      (p.foldl (fun cur r ↦ foldPairsA r cur) t).toList =
-        p.foldl (fun cur r ↦ foldPairs r cur) t.toList := by
-    intro p
-    induction p with
-    | nil => intro t; rfl
-    | cons r p ih =>
-      intro t
-      simp only [List.foldl_cons]
-      rw [ih, toList_foldPairsA]
-  rw [mleA, multilinearEval, getD_toList, h, List.headD_eq_getD]
-
-/-- The evaluation of a table over `K` is the verifier's `multilinearEval` of its lift. -/
-theorem mleK_eq (t : Array K) (p : List E) : mleK t p = multilinearEval (t.toList.map ofK) p := by
-  rw [mleK, mleA_eq, Array.toList_map]
 
 /-- The loop is the sum. -/
 theorem sumRange_eq (n : ℕ) (f : ℕ → E) : sumRange n f = ∑ i ∈ Finset.range n, f i := by
@@ -131,18 +108,6 @@ theorem polyEval_addCoeffs : ∀ (a b : List E) (x : E),
     simp only [addCoeffs, polyEval_cons', polyEval_addCoeffs a b x]
     ring
 
-theorem polyEval_scaleCoeffs (s : E) (a : List E) (x : E) :
-    polyEval (scaleCoeffs s a) x = s * polyEval a x := by
-  induction a with
-  | nil => simp [scaleCoeffs, polyEval_nil']
-  | cons c a ih =>
-    simp only [scaleCoeffs, List.map_cons] at ih ⊢
-    rw [polyEval_cons', ih, polyEval_cons']
-    ring
-
-theorem length_scaleCoeffs (s : E) (a : List E) : (scaleCoeffs s a).length = a.length := by
-  simp [scaleCoeffs]
-
 theorem polyEval_replicate_zero : ∀ (k : ℕ) (x : E), polyEval (List.replicate k 0) x = 0
   | 0, _ => rfl
   | k + 1, x => by
@@ -179,14 +144,6 @@ theorem polyEval_sumCoeffs (k n : ℕ) (v : ℕ → List E) (hv : ∀ i < n, (v 
     (sumCoeffs k n v).length = k ∧
       polyEval (sumCoeffs k n v) x = ∑ i ∈ Finset.range n, polyEval (v i) x :=
   ⟨length_sumCoeffs k n v fun i hi ↦ (hv i hi).le, polyEval_sumCoeffs_eq k n v x⟩
-
-theorem length_mulLine (a₀ a₁ : E) (P : List E) : (mulLine a₀ a₁ P).length = P.length + 1 := by
-  simp [mulLine, length_addCoeffs, length_scaleCoeffs]
-
-theorem polyEval_mulLine (a₀ a₁ : E) (P : List E) (x : E) :
-    polyEval (mulLine a₀ a₁ P) x = (a₀ + a₁ * x) * polyEval P x := by
-  rw [mulLine, polyEval_addCoeffs, polyEval_cons', polyEval_scaleCoeffs, polyEval_scaleCoeffs]
-  ring
 
 /-! ## A sumcheck on a product of two tables -/
 

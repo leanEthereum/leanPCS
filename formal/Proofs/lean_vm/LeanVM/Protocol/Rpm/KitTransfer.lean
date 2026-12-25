@@ -382,30 +382,6 @@ theorem detRun_le_rom (hK : K.Laws) (A : OracleComp (Common.permutationOracleSpe
     (fun _ z ↦ K.duplex_postG hK V hV z) (Q + QV) (K.isWeightBound_gameG hA hVw) Ev
   exact h1.trans (add_le_add ((K.romGameG_le A V Ev).trans hle) le_rfl)
 
-/-- **An honest computation in the two models**: for a computation `X` over the calls that follows
-the duplex discipline with at most `N` permutation calls, every event has probabilities in the
-random-permutation model and against the two random oracles within `rpmError N`. -/
-theorem rpm_rom_close (hK : K.Laws) (X : OracleComp (CallsOf D) β) {N : ℕ}
-    (hd : DuplexVm X []) (hN : Common.QueryCostAtMost X K.blocks N) (p : β → Prop) :
-    Pr{let v ← (simulateQ K.real X).run' []}[p v] ≤
-        Pr{let v ← (simulateQ (CallsOf D).randomOracle X).run' ∅}[p v] + rpmError N ∧
-      Pr{let v ← (simulateQ (CallsOf D).randomOracle X).run' ∅}[p v] ≤
-        Pr{let v ← (simulateQ K.real X).run' []}[p v] + rpmError N := by
-  have hG : Common.QueryCostAtMost (K.honestGame X) K.gameCost N := by
-    rw [honestGame, Common.rpmGame2, simulateQ_pure, pure_bind, simulateQ_pure, pure_bind]
-    exact K.isWeightBound_hfEmbed_toRHF hN
-  rw [(K.rpmHonest_evalDistEq _).prEvent_eq, honestGame]
-  have h := Common.transfer2_pow508 K.pad K.iv K.NF hK.final K.card_state Common.card_kCap
-    (pure ()) (fun _ ↦ (pure () : OracleComp (RSpecOf Dg E) Unit))
-    (fun _ _ ↦ simulateQ K.toRHF X) (fun _ _ ↦ K.duplex_toRHF hK _ [] hd) N hG p
-  have e1 : Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
-      Common.advS2 K.pad K.iv ((fun _ ↦ (pure () : OracleComp (RSpecOf Dg E) Unit)) x) >>=
-        fun a ↦ (fun _ _ ↦ simulateQ K.toRHF X) x a) =
-      (simulateQ (HFSOf Dg E).romImpl (simulateQ K.toRHF X)).run' ∅ := by
-    simp [Common.romRun2, Common.advS2]
-  rw [e1, (K.run'_toRHF _ _).prEvent_eq, cmap_empty] at h
-  exact h
-
 /-! ## The hash evaluations of a transcript -/
 
 theorem mapQ_symm_apply (q : Common.PermutationQuery (Common.SpState Dg E Common.KCap)) :

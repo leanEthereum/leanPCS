@@ -55,39 +55,6 @@ def _root_.LeanVM.Prover.Script.moves {W α : Type} (shown : Word → W) :
     .query (.rows (opening.2.map (words.getD opening.1 fun _ ↦ []))) fun _ ↦
       (k (opening.2.map (words.getD opening.1 fun _ ↦ []))).moves shown words
 
-/-- **The IOP view of a script**: its moves, a commitment showing nothing. The messages are the
-scalars it sends and the rows it opens. -/
-def _root_.LeanVM.Prover.Script.toIop {α : Type} (S : Script α) (words : List Word) :
-    Rpm.Free (Move Unit) Move.Answer α :=
-  S.moves (fun _ ↦ ()) words
-
-/-- An environment of the moves that show a `W'`, as an environment of the moves that show a
-`W`, each shown `W` read through `f`. -/
-def Move.comap {W W' : Type} {m : Type → Type} (f : W → W')
-    (answer : (q : Move W') → m q.Answer) : (q : Move W) → m q.Answer
-  | .send x => answer (.send x)
-  | .sample => answer .sample
-  | .grind => answer .grind
-  | .commit shown => answer (.commit (f shown))
-  | .query => answer .query
-  | .rows opened => answer (.rows opened)
-
-/-- **An environment that reads the committed matrices through `shown`** interprets a script that
-shows them whole as it interprets the script that shows `shown` of them. -/
-theorem interp_moves_comap {W α : Type} {m : Type → Type} [Monad m] (shown : Word → W)
-    (answer : (q : Move W) → m q.Answer) (S : Script α) (words : List Word) :
-    (S.moves id words).interp (Move.comap shown answer) = (S.moves shown words).interp answer := by
-  induction S generalizing words with
-  | ret a => rfl
-  | send x k ih => exact congrArg (answer (.send x) >>= ·) (funext fun _ ↦ ih words)
-  | sample k ih => exact congrArg (answer .sample >>= ·) (funext fun c ↦ ih c words)
-  | grind k ih => exact congrArg (answer .grind >>= ·) (funext fun _ ↦ ih words)
-  | commit word k ih =>
-    exact congrArg (answer (.commit (shown word)) >>= ·) (funext fun _ ↦ ih _)
-  | query k ih =>
-    exact congrArg (answer .query >>= ·) (funext fun opening ↦
-      congrArg (answer (.rows _) >>= ·) (funext fun _ ↦ ih _ words))
-
 end LeanPcs
 
 end

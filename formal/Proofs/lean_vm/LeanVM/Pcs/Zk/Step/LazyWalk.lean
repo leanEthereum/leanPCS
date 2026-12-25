@@ -371,28 +371,6 @@ end Tracks
 
 /-! ## The trees of the walk -/
 
-/-- **The stopped program reports its challenges as the program does**, where it returns. -/
-theorem tracks_stopInK {A : Type} {p : ℕ → Prop} {Q : List E → A → Prop} (P : VerifierProgram A) :
-    ∀ (s n : Nat) (cs : List E), Tracks p Q cs P → Tracks p Q cs (stopInK s n P) := by
-  induction P with
-  | ret a => intro s n cs h; exact h
-  | fail => intro s n cs _; trivial
-  | read k ih => intro s n cs h x; exact ih x s n cs (h x)
-  | sample k ih =>
-    intro s n cs h
-    rcases s with _ | s
-    · rcases n with _ | n
-      · exact h
-      · intro x
-        show Tracks p Q (cs ++ [x]) (if inK x then .fail else stopInK 0 n (k x))
-        split
-        · trivial
-        · exact ih x 0 n _ (h x)
-    · exact fun x ↦ ih x s n _ (h x)
-  | grind bits k ih => intro s n cs h; exact ih s n cs h
-  | commit ht w r k ih => intro s n cs h; exact ⟨h.1, ih s n cs h.2⟩
-  | query i ps k _ => intro s n cs h; exact h
-
 /-- The bytes of `l` words are `8` a word. -/
 theorem length_flatMap_toBytes (l : List K) : (l.flatMap K.toBytes).length = 8 * l.length := by
   induction l with

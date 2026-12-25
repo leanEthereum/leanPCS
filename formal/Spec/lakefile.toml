@@ -18,7 +18,6 @@ pp.unicode.fun = true
 name = "Spec"
 srcDir = ".."
 globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
-  "Spec.LeanVm",
   "Spec.Verifier.+", "Spec.Prover.+", "Spec.Schemes.+",
   # The deployed protocols of this repository (not leanVM's): the bytes, the EIP proof frame, ChaCha12,
   # the EVM graphs, the membership proof, the Keccak VM, π1, π2 and the recursion's deployment.

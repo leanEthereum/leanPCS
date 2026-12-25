@@ -75,16 +75,6 @@ abbrev MemoryImage (κ : Nat) : Type := Fin (2 ^ κ) → E
 noncomputable def MemoryImage.read {κ : Nat} (memory : MemoryImage κ) (address : K) : Option E :=
   (addressIndex? κ address).map memory
 
-structure PublicInput where
-  lanes : Fin 4 → K
-  deriving DecidableEq
-
-/-- Memory word `0` holds `lane₀ + lane₁·y`. -/
-def PublicInput.word0 (p : PublicInput) : E := E.ofLimbs (p.lanes 0) (p.lanes 1) 0
-
-/-- Memory word `1` holds `lane₂ + lane₃·y`. -/
-def PublicInput.word1 (p : PublicInput) : E := E.ofLimbs (p.lanes 2) (p.lanes 3) 0
-
 /-! ## Instructions and programs
 
 An operand `o` names the word at `fp · o`, written `[o]`. -/
@@ -146,13 +136,6 @@ structure KeccakFlags extends KeccakFlagBits where
   valid : toKeccakFlagBits.valid = true := by decide
   deriving DecidableEq
 
-/-- The four values `a, b, c, d` on `Fin 4`: a `KECCAK` instruction's offsets. -/
-def quad {α : Type} (a b c d : α) : Fin 4 → α := fun i ↦
-  if i.val = 0 then a else if i.val = 1 then b else if i.val = 2 then c else d
-
-/-- The two values `a, b` on `Fin 2`: a `KECCAK` instruction's value-slot offsets. -/
-def pair {α : Type} (a b : α) : Fin 2 → α := fun i ↦ if i.val = 0 then a else b
-
 inductive LeanIsaInstruction
   /-- `[o_C] = [o_A] + [o_B]`. -/
   | xor (oA oB oC : K)
@@ -170,14 +153,6 @@ inductive LeanIsaInstruction
   name (`executeWith`). -/
   | keccak (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) (flags : KeccakFlags)
   deriving DecidableEq
-
-def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
-  | .xor .. => .xor
-  | .mulNative .. => .mulNative
-  | .setConstant .. => .setConstant
-  | .deref .. => .deref
-  | .jump .. => .jump
-  | .keccak .. => .keccak
 
 /-- A program: `2^logSize ≤ 2^30` instructions, instruction `i` at address `g^i`. -/
 structure LeanIsaProgram where
@@ -369,19 +344,11 @@ noncomputable def step {κ : Nat} (program : LeanIsaProgram) (memory : MemoryIma
 
 /-! ## Valid executions -/
 
-/-- The initial `pc`: the first bytecode slot, `g^0 = 1`. -/
-abbrev pcInitial : K := 1
-
-/-- The initial `fp`: `main`'s frame, `g^0 = 1`. -/
-abbrev fpInitial : K := 1
-
 def LeanIsaProgram.pcFinal (program : LeanIsaProgram) : K :=
   addressOfIndex (2 ^ program.logSize - 1)
 
 /-- The final `fp`: `main`'s frame again. -/
 abbrev fpFinal : K := 1
-
-def Registers.initial : Registers K := ⟨pcInitial, fpInitial⟩
 
 def Registers.final (program : LeanIsaProgram) : Registers K := ⟨program.pcFinal, fpFinal⟩
 
@@ -397,36 +364,7 @@ noncomputable def run {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImag
   | n + 1, r =>
     if r = Registers.final program then none else step program memory r >>= run program memory n
 
-/-- An execution: a memory of `2^logMemorySize` words (`2^κ` in the specification) and a number of
-steps. -/
-structure Execution (program : LeanIsaProgram) where
-  logMemorySize : Nat
-  /-- The memory, fixed before the run and only read. -/
-  memory : MemoryImage logMemorySize
-  stepCount : Nat
-
-def HoldsPublicInput {program : LeanIsaProgram} (input : PublicInput)
-    (execution : Execution program) : Prop :=
-  minLogMem ≤ execution.logMemorySize ∧ execution.logMemorySize ≤ maxLogMem ∧
-    execution.memory.read (addressOfIndex 0) = some input.word0 ∧
-    execution.memory.read (addressOfIndex 1) = some input.word1
-
 /-! ## Instruction counts -/
-
-/-- The number of instructions of opcode `opcode` executed in `n` steps from `r`, stepping as `run`
-does; the count stops at a step that fails. -/
-noncomputable def opcodeCountInRun {κ : Nat} (program : LeanIsaProgram) (memory : MemoryImage κ)
-    (opcode : Opcode) : Nat → Registers K → Nat
-  | 0, _ => 0
-  | n + 1, r =>
-    match program.fetch r.pc, step program memory r with
-    | some ins, some r' =>
-      (if ins.opcode = opcode then 1 else 0) + opcodeCountInRun program memory opcode n r'
-    | _, _ => 0
-
-noncomputable def Execution.opcodeCount {program : LeanIsaProgram} (execution : Execution program)
-    (opcode : Opcode) : Nat :=
-  opcodeCountInRun program execution.memory opcode execution.stepCount Registers.initial
 
 end LeanVM.Semantics
 
@@ -483,15 +421,6 @@ def bytecodeWords (program : LeanIsaProgram) : List K :=
   (List.finRange 16).flatMap fun s ↦
     (List.finRange (2 ^ program.logSize)).map fun i ↦ (instructionSlots (program.instructions i))[s]
 
-/-- The public input as the verifier reads it: its four lanes, the digest's four words. -/
-def publicInputDigest (input : PublicInput) : Digest256 :=
-  #v[(input.lanes 0).lane, (input.lanes 1).lane, (input.lanes 2).lane, (input.lanes 3).lane]
-
-/-- The public input whose digest is `d` (`publicInputDigest`'s inverse): its four lanes as `K`
-words. -/
-def Semantics.PublicInput.ofDigest (d : Digest256) : PublicInput :=
-  ⟨fun i ↦ K.ofLane d[i]⟩
-
 end LeanVM
 
 namespace LeanVM.Guest.Data
@@ -505,8 +434,6 @@ abbreviations: `a i`, the operand `g^i` naming the word `fp[i]` at `fp · g^i`, 
 the constant `k0 + k1·y + k2·y^2` by its three 64-bit limbs. -/
 
 def a (i : Nat) : K := addressOfIndex i
-
-def k (k0 k1 k2 : Nat) : E := E.ofLimbs (K.ofBits k0) (K.ofBits k1) (K.ofBits k2)
 
 end LeanVM.Guest.Data
 

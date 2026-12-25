@@ -34,25 +34,6 @@ the commit log (`commitEvals`). -/
 noncomputable def pcsExtractor : CommitmentExtractor := fun shape commitment log ↦
   extractOn wordUnder shape commitment (RpmVcv.lookupEval (commitEvals log))
 
-/-- **Correctness of leanPCS's extractor given the static condition**: `extract_of_static` on a
-commit log whose hash evaluations are the hash answers of the log's first `k` entries. -/
-theorem pcsExtractor_of_static {R : Rom.HashRefs kit}
-    (hR : ∀ (n : ℕ) (root : Digest320) (b : ℕ),
-      13 ∈ R.offsOf (oodInput n root b ++ [keccakTag]))
-    {shape : Shape} (hv : shape.Valid) {commitment : Commitment} {claim : PcsClaim shape.n}
-    {log : Rpm.Log} {ℓ : PcsLog} {k : ℕ} (hk : k ≤ ℓ.length)
-    (hpre : RpmVcv.lookupEval (commitEvals log) = Rom.lookL (ℓ.take k))
-    (hfail : ¬ Rom.Fail R ℓ) (hroot : ¬ RootHit commitment.root k ℓ)
-    (hcoll : ¬ OodColl wordUnder shape.logInvRate ℓ)
-    (hfit : ¬ NonConstFit wordUnder shape commitment k ℓ) {o : List E}
-    (hp : pointAt ℓ shape.n commitment.root = o.map some)
-    (hst : Static shape
-      (Rom.extract (kit.hashAt ℓ) commitment.root (rootHeight shape) (2 ^ laneBits))
-      claim.point.toList o claim.value commitment.oodValue) :
-    ∃ words, pcsExtractor shape commitment log = some words ∧ claim.Holds words := by
-  rw [pcsExtractor, hpre]
-  exact extract_of_static hR hv hk hfail hroot hcoll hfit hp hst
-
 /-! ## The events in the experiment split at the commitment -/
 
 /-- **The experiment split at the commitment is `commitRun`** at the opening phase followed by the

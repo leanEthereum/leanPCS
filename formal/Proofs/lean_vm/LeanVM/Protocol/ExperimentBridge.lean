@@ -1,9 +1,11 @@
 module
 
-import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.ExperimentVcv
 public import LeanVM.Protocol.Compile.Rom.Bridge
-import LeanVM.Prover.Refine
+import Spec.Prover.Run
+import LeanVM.Protocol.Whir.Complete.Script
+import LeanVM.Protocol.Compile.Rom.Prover
 import Common.RandomPermutation
 
 @[expose] public section
@@ -86,44 +88,6 @@ theorem simulateQ_lazy_keccakCallsOverQueryPermutation {α : Type} (oa : OracleC
       simulateQ keccakCallsOverRandomPermutation oa := by
   rw [← QueryImpl.simulateQ_compose, lazy_comp_keccakCallsOverQueryPermutation]
 
-section Commute
-
-variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
-
-/-- The two-call verifier commutes with simulation. -/
-theorem simulateQ_verifierWithHash (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    simulateQ impl (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) =
-      verifierWithHash (implH impl) (implF impl) prog input proof := by
-  simp only [verifierWithHash, verifyWithHash, simulateQ_bind, Prover.simulateQ_seedWith,
-    simulateQ_runProof]
-
-/-- The two-call prover commutes with simulation. -/
-theorem simulateQ_proveWithHash (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
-    (ρ fuel : ℕ) :
-    simulateQ impl (Prover.proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel) =
-      Prover.proveWithHash (implH impl) (implF impl) prog input t ρ fuel := by
-  simp only [Prover.proveWithHash]
-  split
-  · simp
-  · split
-    · exact Prover.simulateQ_seedRunScript impl _ _ _ _ _
-    · simp
-
-end Commute
-
-theorem verifier_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) :
-    leanVmVerifier queryPermutation prog input proof =
-      simulateQ keccakCallsOverQueryPermutation
-        (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) := by
-  rw [verifier_eq_withHash, simulateQ_verifierWithHash]; rfl
-
-theorem prover_queryPermutation (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog)
-    (ρ : ℕ) :
-    LeanVM.Prover.prove queryPermutation prog input t ρ =
-      simulateQ keccakCallsOverQueryPermutation
-        (proverWithHash prog input t ρ Prover.grindTries) := by
-  rw [Prover.prove_eq_withHash, proverWithHash, simulateQ_proveWithHash]; rfl
-
 /-! ## The adversary's transcript -/
 
 theorem permutationQueriesVcv_nil : permutationQueriesVcv [] = [] := rfl
@@ -158,29 +122,6 @@ theorem logged_run {α : Type} (A : OracleComp RandomPermutationOracles α) :
         permutationQueriesVcv_append_query, ih]
 
 /-! ## Knowledge soundness -/
-
-/-- **VCVio's soundness experiment, its transcript's coins left out, is the two-call
-experiment.** -/
-theorem map_soundnessExperiment (A : RandomPermutationAdversaryVcv) :
-    (fun z : ExperimentOutcomeVcv ↦
-        ((((z.program, z.input), z.proof), z.accepted), permutationQueriesVcv z.transcript)) <$>
-      knowledgeSoundnessExperimentVcv A =
-      soundnessExperimentWithHash A := by
-  have hA : (simulateQ loggedRandomPermutationOracles A).run ([], []) =
-      (fun p : ((ProgramAndInput × Proof) × OracleQueryLog) × PermutationEdges KeccakState ↦
-          (p.1.1, p.2, permutationQueriesVcv p.1.2)) <$>
-        (simulateQ lazyRandomPermutationOracles ((simulateQ loggedOracles A).run [])).run [] := by
-    rw [logged_run A [] []]
-    simp [permutationQueriesVcv_nil]
-  have hV : ∀ (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof),
-      simulateQ lazyRandomPermutationOracles (leanVmVerifier queryPermutation prog input proof) =
-        simulateQ keccakCallsOverRandomPermutation
-          (verifierWithHash callKeccak256 callKeccakF1600 prog input proof) := by
-    intro prog input proof
-    rw [verifier_queryPermutation, simulateQ_lazy_keccakCallsOverQueryPermutation]
-  simp only [knowledgeSoundnessExperimentVcv, soundnessExperimentWithHash, RpmVcv.runAdversaryThen,
-    runWithRandomPermutation, simulateQ_bind, simulateQ_pure, StateT.run'_eq, StateT.run_bind,
-    StateT.run_pure, map_bind, map_pure, hA, bind_map_left, hV]
 
 end LeanVM
 

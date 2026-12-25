@@ -8,7 +8,9 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Sound
+public import LeanVM.Protocol.Compile.Rom.Bridge
+public import LeanVM.Protocol.WithHash
+public import LeanVM.Protocol.Compile.Rom.Potential
 
 /-!
 # Transport past a prefix without commitments
@@ -27,25 +29,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifie
 @[expose] public section
 
 /-! ## Histories of reads -/
-
-/-- A history of reads: the program's node at it, if any, is reached through read nodes. -/
-theorem reachable_of_after_reads {P : VerifierProgram Bool} :
-    ∀ (l : List E) {p : VerifierProgram Bool}, P.after (l.map Ev.read) = some p →
-      P.Reachable (l.map Ev.read) := by
-  intro l
-  induction l using List.reverseRecOn with
-  | nil => intros; exact VerifierProgram.Reachable.nil
-  | append_singleton l e ih =>
-    intro p hp
-    rw [List.map_append, List.map_singleton, VerifierProgram.after_append] at hp
-    rcases hq : P.after (l.map Ev.read) with _ | q
-    · rw [hq] at hp; cases hp
-    · rw [hq, Option.bind_some] at hp
-      cases q with
-      | read k =>
-        rw [List.map_append, List.map_singleton]
-        exact VerifierProgram.Reachable.read e (ih hq) hq
-      | _ => simp [VerifierProgram.after] at hp
 
 /-! ## Transport past a prefix without commitments -/
 
@@ -112,10 +95,6 @@ theorem reachable_drop (ha : P.after h₀ = some p) (hc : commits h₀ = []) :
     rw [List.concat_eq_append]
     exact VerifierProgram.Reachable.query (i := i) (ps := ps) (k := k) (ih h'' rfl) (hk' hk)
       (by rwa [answer_append hc] at hans)
-
-theorem after_drop (ha : P.after h₀ = some p) (h' : List Ev) :
-    P.after (h₀ ++ h') = p.after h' := by
-  rw [VerifierProgram.after_append, ha, Option.bind_some]
 
 /-- Escape probabilities past a prefix without commitments, for doom predicates that agree
 past it. -/

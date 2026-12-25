@@ -362,11 +362,6 @@ variable {A : Type}
 def DriverOk (b : Nat) (d : LazyDriver A) : Prop :=
   d.stopped = true ∨ PCost lazyCosts (fun _ ↦ True) d.program b
 
-/-- More budget, still within. -/
-theorem DriverOk.mono {b b' : Nat} {d : LazyDriver A} (h : DriverOk b d) (hb : b ≤ b') :
-    DriverOk b' d :=
-  h.imp_right fun h ↦ h.mono (fun _ h ↦ h) hb
-
 /-- **A move costs at most `s` of `b` and leaves a driver within `b - s`.** -/
 def StepOk {α : Type} (b s : Nat) (x : OracleComp LSpec (α × LazyDriver A)) : Prop :=
   s ≤ b ∧ Common.QueryCostAtMost x askCost s ∧ ∀ z ∈ support x, DriverOk (b - s) z.2

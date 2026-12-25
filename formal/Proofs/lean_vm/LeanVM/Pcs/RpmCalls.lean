@@ -208,8 +208,6 @@ theorem pcsCallsOverRandomPermutation_eq : pcsCallsOverRandomPermutation = pcsKi
 permutation one. -/
 def pcsBlocks : PcsCalls.Domain → Nat := pcsKit.blocks
 
-theorem pcsBlocks_inr (s : KeccakState) : pcsBlocks (.inr s) = 1 := rfl
-
 theorem pcsBlocks_inl (x : Bytes) :
     pcsBlocks (.inl x) = (Common.tagSplit x).1.length / 136 + 1 :=
   Common.padding320_pad_length x
@@ -222,11 +220,6 @@ theorem pcsBlocks_shake (x : Bytes) : pcsBlocks (.inl (x ++ [shakeTag])) = x.len
 theorem pcsBlocks_keccak (x : Bytes) :
     pcsBlocks (.inl (x ++ [keccakTag])) = x.length / 136 + 1 := by
   rw [pcsBlocks_inl, Common.tagSplit_concat (t := keccakTag) (by decide)]
-
-/-- A hash of an input of `n` bytes costs at most `⌊n / 136⌋ + 1` permutation calls. -/
-theorem pcsBlocks_inl_le (x : Bytes) : pcsBlocks (.inl x) ≤ x.length / 136 + 1 := by
-  rw [pcsBlocks_inl]
-  exact Nat.add_le_add_right (Nat.div_le_div_right (Common.length_tagSplit_le x)) 1
 
 /-! ## The transfer -/
 
@@ -247,34 +240,6 @@ theorem pcsDetRun_eq (A : OracleComp (Common.permutationOracleSpec KeccakState) 
     (V : α → OracleComp PcsCalls β) : pcsDetRun A V = pcsKit.detRun A V := by
   rw [pcsDetRun, pcsCallsOverRandomPermutation_eq]
   rfl
-
-/-- **The transfer for any verifier over leanPCS's calls.** For a deterministic adversary `A` of
-at most `Q` queries to `π` and `π⁻¹`, and a computation `V` over the calls that follows the duplex
-discipline (`DuplexVm`) with at most `QV` permutation calls (`pcsBlocks`), every event of
-`pcsDetRun A V` has probability at most that of the same event for some adversary `A'` of at most
-`Q` queries to the two random oracles followed by `V`, plus `rpmError (Q + QV)`. -/
-theorem pcsDetRun_le_rom (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (V : α → OracleComp PcsCalls β) (hV : ∀ a, DuplexVm (V a) []) {Q QV : Nat}
-    (hA : A.IsTotalQueryBound Q) (hVw : ∀ a, Common.QueryCostAtMost (V a) pcsBlocks QV)
-    (Ev : α × β → Prop) :
-    ∃ A' : OracleComp PcsCalls α, A'.IsTotalQueryBound Q ∧
-      Pr{let z ← pcsDetRun A V}[Ev z] ≤
-        Pr{let z ← (simulateQ PcsCalls.randomOracle A').run ∅ >>= romStepOf V}[Ev z] +
-          rpmError (Q + QV) := by
-  rw [pcsDetRun_eq]
-  exact pcsKit.detRun_le_rom pcsKit_laws A V hV hA hVw Ev
-
-/-- **An honest computation over leanPCS's calls in the two models**: if it follows the duplex
-discipline with at most `N` permutation calls, every event has probabilities in the
-random-permutation model and against the two random oracles within `rpmError N`. -/
-theorem pcs_rpm_rom_close (X : OracleComp PcsCalls β) {N : Nat} (hd : DuplexVm X [])
-    (hN : Common.QueryCostAtMost X pcsBlocks N) (p : β → Prop) :
-    Pr{let v ← (simulateQ pcsCallsOverRandomPermutation X).run' []}[p v] ≤
-        Pr{let v ← (simulateQ PcsCalls.randomOracle X).run' ∅}[p v] + rpmError N ∧
-      Pr{let v ← (simulateQ PcsCalls.randomOracle X).run' ∅}[p v] ≤
-        Pr{let v ← (simulateQ pcsCallsOverRandomPermutation X).run' []}[p v] + rpmError N := by
-  rw [pcsCallsOverRandomPermutation_eq]
-  exact pcsKit.rpm_rom_close pcsKit_laws X hd hN p
 
 end Transfer
 

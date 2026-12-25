@@ -8,7 +8,8 @@
 
 module
 
-public import LeanVM.Protocol.RunWithHash
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
 public import LeanVM.Protocol.HashKit
 public import LeanVM.Protocol.KeccakHash
 import LeanVM.Facts.Lanes
@@ -132,17 +133,6 @@ theorem takeDigest_eq_some {bytes rest : Bytes} {d : Digest256}
     obtain ⟨-, rfl⟩ := h
     exact ⟨pre, takeBytes_eq_some hb⟩
 
-
-theorem takeDigestBack_eq_some {bytes rest : Bytes} {d : Digest256}
-    (h : takeDigestBack bytes = some (d, rest)) :
-    ∃ pre : Bytes, pre.length = 32 ∧ bytes = rest ++ pre := by
-  unfold takeDigestBack at h
-  rcases hb : takeBytesBack 32 bytes with _ | ⟨pre, rest'⟩
-  · simp [hb] at h
-  · simp only [hb, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨-, rfl⟩ := h
-    exact ⟨pre, takeBytesBack_eq_some hb⟩
-
 /-- A digest read from the back leaves a prefix, `8 w` bytes shorter. -/
 theorem Merkle.takeDigestBack_eq_some {w : ℕ} {bytes rest : Bytes} {d : Digest w}
     (h : Merkle.takeDigestBack bytes = some (d, rest)) :
@@ -234,30 +224,6 @@ def readLeaves (width row : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (b
   qs.foldlM (m := Option) (init := (acc, bytes)) fun (acc, bytes) q ↦
     (takeRowBack row bytes).map fun (words, bytes) ↦
       (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
-
-/-- The leaves read are one per position, in order, each the zeros then a row of `row` words. -/
-theorem readLeaves_eq_some {width row : ℕ} : ∀ (qs : List ℕ) {acc leaves : List (ℕ × List K)}
-    {bytes rest : Bytes}, readLeaves width row qs acc bytes = some (leaves, rest) →
-      ∃ new : List (ℕ × List K), leaves = acc ++ new ∧ new.map (·.1) = qs ∧
-        (∀ p ∈ new, ∃ words : List K, words.length = row ∧
-          p.2 = List.replicate (width - row) 0 ++ words) ∧
-        ∃ pre : Bytes, pre.length = 8 * row * qs.length ∧ bytes = rest ++ pre
-  | [], acc, leaves, bytes, rest, h => by
-    simp only [readLeaves, List.foldlM_nil, pure, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨[], by simp, rfl, by simp, [], rfl, (List.append_nil _).symm⟩
-  | q :: qs, acc, leaves, bytes, rest, h => by
-    simp only [readLeaves, List.foldlM_cons, bind, Option.bind_eq_some_iff, Option.map_eq_some_iff]
-      at h
-    obtain ⟨_, ⟨⟨words, b0⟩, hw, rfl⟩, h⟩ := h
-    obtain ⟨hlen, p0, hl0, rfl, -⟩ := takeRowBack_eq_some hw
-    obtain ⟨new, rfl, hmap, hshape, p1, hl1, rfl⟩ := readLeaves_eq_some qs h
-    refine ⟨(q, List.replicate (width - row) 0 ++ words) :: new, by simp, by simp [hmap], ?_,
-      p1 ++ p0, by simp [hl0, hl1]; ring, by simp⟩
-    intro p hp
-    rcases List.mem_cons.mp hp with rfl | hp
-    · exact ⟨words, hlen, rfl⟩
-    · exact hshape p hp
 
 private theorem nodup_eraseDups : ∀ (n : ℕ) (l : List ℕ), l.length ≤ n → l.eraseDups.Nodup
   | _, [], _ => by simp
@@ -627,25 +593,6 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a climb. -/
-theorem climb_natural : ∀ (path : List (Digest w)) (node : Digest w) (q : ℕ),
-    φ (climb H node q path) = climb (fun x ↦ φ (H x)) node q path
-  | [], node, q => by simp only [climb, hpure]
-  | s :: ss, node, q => by
-    simp only [climb]
-    split <;> simp only [hbind, climb_natural ss]
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the check of one opening. -/
-theorem openOne_natural (root : Digest w) (height width q : ℕ) (o : Opening w) :
-    φ (openOne H root height width q o) =
-      openOne (fun x ↦ φ (H x)) root height width q o := by
-  unfold openOne
-  split
-  · simp only [hbind, hpure, climb_natural φ hpure hbind]
-  · exact hpure _
-
 theorem climbLevels_natural : ∀ (height : ℕ) (nodes : List (ℕ × Digest w))
     (bytes : Bytes), φ (climbLevels H height nodes bytes) =
       climbLevels (fun x ↦ φ (H x)) height nodes bytes
@@ -728,49 +675,9 @@ theorem pairUp_eq : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes),
     simp only [pairUp_eq tl, pairUp_eq ((j, next) :: tl), takeDigestBack_eq, beside_eq]
 termination_by nodes => nodes.length
 
-/-- The stock climb of a path is the climb of the tree at any width. -/
-theorem climbWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256) :
-    ∀ (path : List Digest256) (node : Digest256) (q : ℕ),
-      climbWithHash H node q path = Merkle.climb H node q path
-  | [], _, _ => rfl
-  | s :: ss, node, q => by
-    simp only [climbWithHash, Merkle.climb, climbWithHash_eq H ss]
-    rfl
-
-/-- The stock climb of the levels is the climb of the tree at any width. -/
-theorem climbLevelsWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256) :
-    ∀ (height : ℕ) (nodes : List (ℕ × Digest256)) (bytes : Bytes),
-      climbLevelsWithHash H height nodes bytes = Merkle.climbLevels H height nodes bytes
-  | 0, _, _ => rfl
-  | height + 1, nodes, bytes => by
-    simp only [climbLevelsWithHash, Merkle.climbLevels, pairUp_eq, climbLevelsWithHash_eq H height]
-    rcases Merkle.pairUp nodes bytes with _ | ⟨pairs, b⟩
-    · rfl
-    · dsimp only
-      refine bind_congr fun up ↦ bind_congr fun r ↦ ?_
-      rcases r with _ | ⟨levels, top, rest⟩ <;> rfl
-
-/-- The stock check of one opening is the check of the tree at any width. -/
-theorem openOneWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (root : Digest256) (height width q : ℕ) (o : Opening) :
-    openOneWithHash H root height width q o = Merkle.openOne H root height width q o.wide := by
-  simp only [openOneWithHash, Merkle.openOne, climbWithHash_eq]
-  rfl
-
-/-- What is left after a level's siblings is a prefix, and the level has at most a pair per node. -/
-theorem pairUp_prefix (nodes : List (ℕ × Digest256)) (bytes : Bytes)
-    {pairs : List (ℕ × Digest256 × Digest256)} {rest : Bytes}
-    (h : pairUp nodes bytes = some (pairs, rest)) :
-    pairs.length ≤ nodes.length ∧ ∃ post : Bytes, bytes = rest ++ post :=
-  Merkle.pairUp_prefix nodes bytes (pairUp_eq nodes bytes ▸ h)
-
 /-- A level's pairs over its nodes (`Merkle.Paired`), in the stock tree. -/
 abbrev Paired (nodes : List (ℕ × Digest256)) (pairs : List (ℕ × Digest256 × Digest256)) : Prop :=
   Merkle.Paired nodes pairs
-
-/-- The parent index of `i` is `i / 2`. -/
-theorem beside_fst (i : ℕ) (node s : Digest256) : (beside i node s).1 = i / 2 :=
-  Merkle.beside_fst i node s
 
 /-- **A level of nodes in ascending positions is paired up.** -/
 theorem pairUp_paired (nodes : List (ℕ × Digest256)) (bytes : Bytes)
@@ -778,13 +685,6 @@ theorem pairUp_paired (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     (hasc : (nodes.map (·.1)).Pairwise (· < ·)) (h : pairUp nodes bytes = some (pairs, rest)) :
     Paired nodes pairs :=
   Merkle.pairUp_paired nodes bytes hasc (pairUp_eq nodes bytes ▸ h)
-
-/-- A node's sibling among its level's pairs. -/
-theorem Paired.siblingIn_eq {nodes : List (ℕ × Digest256)}
-    {pairs : List (ℕ × Digest256 × Digest256)} (hp : Paired nodes pairs) {i : ℕ} {l r : Digest256}
-    (hm : (i / 2, l, r) ∈ pairs) : siblingIn pairs i = if i % 2 = 0 then r else l := by
-  rw [Compile.siblingIn_eq]
-  exact Merkle.Paired.siblingIn_eq hp hm
 
 /-- The siblings of position `q` from the leaves up, among the levels' pairs: an opening's path. -/
 def siblingsOf (levels : List (List (ℕ × Digest256 × Digest256))) (q : ℕ) : List Digest256 :=
@@ -796,11 +696,6 @@ theorem siblingsOf_eq (levels : List (List (ℕ × Digest256 × Digest256))) (q 
 
 @[simp] theorem siblingsOf_nil (q : ℕ) : siblingsOf [] q = [] := rfl
 
-theorem siblingsOf_cons (pairs : List (ℕ × Digest256 × Digest256))
-    (levels : List (List (ℕ × Digest256 × Digest256))) (q : ℕ) :
-    siblingsOf (pairs :: levels) q = siblingIn pairs q :: siblingsOf levels (q / 2) := by
-  simpa only [siblingsOf_eq, siblingIn_eq] using Merkle.siblingsOf_cons pairs levels q
-
 @[simp] theorem length_siblingsOf (levels : List (List (ℕ × Digest256 × Digest256))) (q : ℕ) :
     (siblingsOf levels q).length = levels.length := by
   rw [siblingsOf_eq]
@@ -808,292 +703,11 @@ theorem siblingsOf_cons (pairs : List (ℕ × Digest256 × Digest256))
 
 /-! ## The opening, a missing answer stopping it -/
 
-section Partial
-
-variable (H : Bytes → Option Digest256)
-
-/-- **Every node of a level in ascending positions climbs to a top node**, its path its siblings
-among the levels' pairs; the levels are `height`, and what is left is a prefix. -/
-theorem climbLevelsWithHash_some (height : ℕ) {nodes : List (ℕ × Digest256)} {bytes : Bytes}
-    {levels : List (List (ℕ × Digest256 × Digest256))} {top : List (ℕ × Digest256)} {rest : Bytes}
-    (hasc : (nodes.map (·.1)).Pairwise (· < ·))
-    (h : climbLevelsWithHash H height nodes bytes = some (some (levels, top, rest))) :
-    levels.length = height ∧ (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ i d, (i, d) ∈ nodes → ∃ t, (i / 2 ^ height, t) ∈ top ∧
-        climbWithHash H d i (siblingsOf levels i) = some t := by
-  rw [climbLevelsWithHash_eq] at h
-  simpa only [climbWithHash_eq, siblingsOf_eq] using Merkle.climbLevels_some H height hasc h
-
-/-- **`openWithHash`, its pieces named**: the leaves, their digests, the climb, the root's check and
-each position's opening. -/
-theorem openWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (root : Digest256)
-    (height width row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    openWithHash H root height width row ps bytes =
-      (match readLeaves width row (distinctPositions ps) [] bytes with
-      | none => pure none
-      | some (leaves, bytes) => do
-        let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
-        match ← climbLevelsWithHash H height nodes bytes with
-        | none => pure none
-        | some (levels, top, bytes) =>
-          if top.all (·.2 = root) then
-            pure (some (ps.map (fun q ↦
-              ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩), bytes))
-          else pure none) :=
-  rfl
-
-/-- **A successful `openWithHash`, its pieces named**: the leaves read, their digests, the climb
-to the top nodes, each of them the root, and one opening per position. -/
-theorem openWithHash_eq_some {root : Digest256} {height width row : ℕ} {ps : List ℕ}
-    {bytes : Bytes} {ops : List Opening} {rest : Bytes}
-    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
-    ∃ leaves b0 nodes levels top,
-      readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
-      (leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))) = some nodes ∧
-      climbLevelsWithHash H height nodes b0 = some (some (levels, top, rest)) ∧
-      top.all (·.2 = root) = true ∧
-      ops = ps.map fun q ↦
-        ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
-  rw [openWithHash_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
-  · simp [hl, pure] at h
-  · simp only [hl, bind, Option.bind_eq_some_iff] at h
-    obtain ⟨nodes, hnodes, r, hr, h⟩ := h
-    rcases r with _ | ⟨levels, top, rest'⟩
-    · simp [pure] at h
-    · dsimp only at h
-      split_ifs at h with htop
-      · simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨rfl, rfl⟩ := h
-        exact ⟨leaves, b0, nodes, levels, top, rfl, hnodes, hr, htop, rfl⟩
-      · simp [pure] at h
-
-/-- **An opening read off the bytes, every hash answered.** One opening per position, in order, a
-function of the position; each leaf `width - row` zeros then `row` words; each opening passes
-`openOneWithHash` at its position against the root, at the leaves' width; and what is left is a
-prefix of the bytes. -/
-theorem openWithHash_some {root : Digest256} {height width row : ℕ} {ps : List ℕ} {bytes : Bytes}
-    {ops : List Opening} {rest : Bytes}
-    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
-    (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest256),
-        ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
-      (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
-          o.leaf = List.replicate (width - row) 0 ++ words) ∧
-        openOneWithHash H root height (width - row + row) o.leafIndex o = some true := by
-  obtain ⟨leaves, b0, nodes, levels, top, hl, hnodes, hr, htop, rfl⟩ := openWithHash_eq_some H h
-  obtain ⟨new, hnew, hpos, hshape, p0, -, rfl⟩ := readLeaves_eq_some _ hl
-  rw [List.nil_append] at hnew
-  subst hnew
-  obtain ⟨hidx, hleaf⟩ := leafNodes_eq_some H hnodes
-  have hasc : (leaves.map (·.1)).Pairwise (· < ·) := hpos ▸ distinctPositions_pairwise ps
-  obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := climbLevelsWithHash_some H height (hidx ▸ hasc) hr
-  refine ⟨⟨_, _, rfl⟩, ⟨p1 ++ p0, by simp⟩, fun o ho ↦ ?_⟩
-  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
-  obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
-    List.mem_map.mp (hpos ▸ mem_distinctPositions.mpr hq)
-  obtain ⟨words, hwords, (hleafEq : leaf = _)⟩ := hshape _ hmem
-  obtain ⟨d, hd, hdn⟩ := hleaf _ _ hmem
-  obtain ⟨t, ht, hc⟩ := hclimb _ d hdn
-  have htr : t = root := by simpa using List.all_eq_true.mp htop _ ht
-  simp only [show leaves.find? (·.1 = q') = some (q', leaf) from find?_of_pairwise hasc hmem,
-    Option.map_some, Option.getD_some]
-  refine ⟨⟨words, hwords, hleafEq⟩, ?_⟩
-  have hw : leaf.length = width - row + row := by simp [hleafEq, hwords]
-  simp only [openOneWithHash, hw, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
-    Option.bind_some, hc, htr, pure, decide_true]
-
-end Partial
-
 /-! ## Any monad -/
-
-section Natural
-
-variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
-  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
-  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
-  (H : Bytes → m Digest256)
-
-include hpure hbind
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with a climb. -/
-theorem climbWithHash_natural (path : List Digest256) (node : Digest256) (q : ℕ) :
-    φ (climbWithHash H node q path) = climbWithHash (fun x ↦ φ (H x)) node q path := by
-  simpa only [climbWithHash_eq] using Merkle.climb_natural φ hpure hbind H path node q
-
-omit [LawfulMonad m] [LawfulMonad n] in
-/-- A monad morphism commutes with the check of one opening. -/
-theorem openOneWithHash_natural (root : Digest256) (height width q : ℕ) (o : Opening) :
-    φ (openOneWithHash H root height width q o) =
-      openOneWithHash (fun x ↦ φ (H x)) root height width q o := by
-  simpa only [openOneWithHash_eq] using
-    Merkle.openOne_natural φ hpure hbind H root height width q o.wide
-
-theorem climbLevelsWithHash_natural (height : ℕ) (nodes : List (ℕ × Digest256))
-    (bytes : Bytes) : φ (climbLevelsWithHash H height nodes bytes) =
-      climbLevelsWithHash (fun x ↦ φ (H x)) height nodes bytes := by
-  simpa only [climbLevelsWithHash_eq] using
-    Merkle.climbLevels_natural φ hpure hbind H height nodes bytes
-
-/-- **A monad morphism commutes with an opening.** -/
-theorem openWithHash_natural (root : Digest256) (height width row : ℕ) (ps : List ℕ)
-    (bytes : Bytes) : φ (openWithHash H root height width row ps bytes) =
-      openWithHash (fun x ↦ φ (H x)) root height width row ps bytes := by
-  simp only [openWithHash_eq]
-  split
-  · exact hpure _
-  · simp only [hbind, HashSig.OverPermutation.mapM_natural φ hpure hbind, hpure,
-      climbLevelsWithHash_natural φ hpure hbind]
-    refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
-    split
-    · exact hpure _
-    · split <;> exact hpure _
-
-end Natural
-
-/-- **An opening read off the bytes in `Id`**: `openWithHash_some`, with every hash answered. -/
-theorem openWithHash_id (H : Bytes → Id Digest256) {root : Digest256} {height width row : ℕ}
-    {ps : List ℕ} {bytes : Bytes} {ops : List Opening} {rest : Bytes}
-    (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
-    (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest256),
-        ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
-      (∃ post : Bytes, bytes = rest ++ post) ∧
-      ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
-          o.leaf = List.replicate (width - row) 0 ++ words) ∧
-        openOneWithHash (m := Id) H root height (width - row + row) o.leafIndex o = true := by
-  have hn := openWithHash_natural (m := Id) (n := Option) (fun x ↦ some x) (fun _ ↦ rfl)
-    (fun _ _ ↦ rfl) H root height width row ps bytes
-  rw [h] at hn
-  obtain ⟨hf, hs, ho⟩ := openWithHash_some _ hn.symm
-  refine ⟨hf, hs, fun o hm ↦ ⟨(ho o hm).1, ?_⟩⟩
-  have h1 := openOneWithHash_natural (m := Id) (n := Option) (fun x ↦ some x) (fun _ ↦ rfl)
-    (fun _ _ ↦ rfl) H root height (width - row + row) o.leafIndex o
-  exact Option.some.inj (h1.trans (ho o hm).2)
 
 /-! ## In `Id` -/
 
-section InId
-
-variable (H : Bytes → Id Digest256)
-
-private theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, l.mapM f = l.map f
-  | [] => rfl
-  | a :: l => by rw [List.mapM_cons, mapM_id f l]; rfl
-
-/-- **The check of one opening in `Id`**: its leaf's width, its path's length, and its path's climb
-from its leaf's digest to the root. -/
-theorem openOneWithHash_id_iff {root : Digest256} {height width q : ℕ} {o : Opening} :
-    openOneWithHash (m := Id) H root height width q o = true ↔
-      o.leaf.length = width ∧ o.path.length = height ∧
-        climbWithHash (m := Id) H (H (o.leaf.flatMap K.toBytes)) q o.path = root := by
-  unfold openOneWithHash
-  split
-  · next hs =>
-    simp only [hs, true_and]
-    show decide ((climbWithHash (m := Id) H (H (o.leaf.flatMap K.toBytes)) q o.path).toList =
-      root.toList) = true ↔ _
-    rw [decide_eq_true_eq, Vector.toList_inj]
-  · next hs =>
-    show false = true ↔ _
-    exact ⟨fun h ↦ absurd h (by decide), fun h ↦ absurd ⟨h.1, h.2.1⟩ hs⟩
-
-/-- One level of the climb in `Id`: the level's pairs, their hashes, then the levels above. -/
-theorem climbLevelsWithHash_succ_id (height : ℕ) (nodes : List (ℕ × Digest256)) (bytes : Bytes) :
-    climbLevelsWithHash (m := Id) H (height + 1) nodes bytes =
-      match pairUp nodes bytes with
-      | none => none
-      | some (pairs, bytes) =>
-        match climbLevelsWithHash (m := Id) H height
-          (pairs.map fun p ↦ (p.1, H (digestBytes p.2.1 ++ digestBytes p.2.2))) bytes with
-        | none => none
-        | some (levels, top, bytes) => some (pairs :: levels, top, bytes) := by
-  rw [climbLevelsWithHash]
-  rcases pairUp nodes bytes with _ | ⟨pairs, b⟩
-  · rfl
-  · dsimp only
-    rw [mapM_id]
-    rfl
-
-/-- **`openWithHash` in `Id`**: the leaves, their digests, the climb, the root's check and each
-position's opening. -/
-theorem openWithHash_id_eq (root : Digest256) (height width row : ℕ) (ps : List ℕ)
-    (bytes : Bytes) :
-    openWithHash (m := Id) H root height width row ps bytes =
-      match readLeaves width row (distinctPositions ps) [] bytes with
-      | none => none
-      | some (leaves, bytes) =>
-        match climbLevelsWithHash (m := Id) H height
-          (leaves.map fun p ↦ (p.1, H (p.2.flatMap K.toBytes))) bytes with
-        | none => none
-        | some (levels, top, bytes) =>
-          if top.all (·.2 = root) then
-            some (ps.map (fun q ↦
-              ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩), bytes)
-          else none := by
-  rw [openWithHash_eq]
-  rcases readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b⟩
-  · rfl
-  · dsimp only
-    rw [mapM_id]
-    rfl
-
-end InId
-
 /-! ## Counting the hashes -/
-
-section Induction
-
-variable {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-  (P : ∀ {α : Type}, m α → ℕ → Prop) (hpure : ∀ {α : Type} (a : α), P (pure a) 0)
-  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β) (a b : ℕ),
-    P x a → (∀ v, P (f v) b) → P (x >>= f) (a + b))
-  (hmono : ∀ {α : Type} (x : m α) (a b : ℕ), a ≤ b → P x a → P x b)
-
-include hpure hbind hmono
-
-private theorem climbLevelsWithHash_induction
-    (hnode : ∀ l r : Digest256, P (H (digestBytes l ++ digestBytes r)) 1) (N : ℕ) (height : ℕ)
-    (nodes : List (ℕ × Digest256)) (bytes : Bytes) (hN : nodes.length ≤ N) :
-    P (climbLevelsWithHash H height nodes bytes) (height * N) := by
-  rw [climbLevelsWithHash_eq]
-  exact Merkle.climbLevels_induction H P hpure hbind hmono hnode N height nodes bytes hN
-
-/-- **A property of computations that `pure` and `bind` keep holds of an opening**, its count the
-hashes': at most one per position for the leaves, each of the leaves' width, and one per position
-and level for the nodes, each of two digests. -/
-theorem openWithHash_induction (root : Digest256) (height width row : ℕ) (ps : List ℕ)
-    (bytes : Bytes)
-    (hleaf : ∀ leaf : List K, leaf.length = width - row + row → P (H (leaf.flatMap K.toBytes)) 1)
-    (hnode : ∀ l r : Digest256, P (H (digestBytes l ++ digestBytes r)) 1) :
-    P (openWithHash H root height width row ps bytes) (ps.length * (1 + height)) := by
-  rw [openWithHash_eq]
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
-  · exact hmono _ _ _ (Nat.zero_le _) (hpure _)
-  · obtain ⟨new, hnew, hpos, hshape, -⟩ := readLeaves_eq_some _ hl
-    rw [List.nil_append] at hnew
-    subst hnew
-    have hlen : leaves.length ≤ ps.length := by
-      rw [← List.length_map (f := (·.1)), hpos]
-      exact length_distinctPositions_le ps
-    simp only
-    rw [show (leaves.mapM fun (x : ℕ × List K) ↦ match x with
-          | (q, leaf) => do pure (q, ← H (leaf.flatMap K.toBytes))) =
-        (fun ds ↦ (leaves.map (·.1)).zip ds) <$>
-          leaves.mapM fun p ↦ H (p.2.flatMap K.toBytes) from
-      mapM_tagged (·.1) _ leaves, bind_map_left]
-    refine hmono _ _ _ (by rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm ps.length height]; omega)
-      (hbind _ _ leaves.length (height * ps.length + 0)
-        (mapM_induction P hpure hbind hmono _ leaves fun p hp ↦ hleaf _ (by
-          obtain ⟨words, hw, he⟩ := hshape p hp
-          simp [he, hw])) fun ds ↦
-        hbind _ _ _ _ (climbLevelsWithHash_induction H P hpure hbind hmono hnode ps.length height
-          _ b0 (by simp only [List.length_zip, List.length_map]; omega)) fun r ↦ ?_)
-    split
-    · exact hpure _
-    · split <;> exact hpure _
-
-end Induction
 
 end LeanVM.Protocol.Compile
 

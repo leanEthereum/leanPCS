@@ -40,7 +40,6 @@ sixteen lanes into lanes `0..16` of the previous answer, so the absorbed block i
 the lane of the padding's last byte `0x80`.
 -/
 
-
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -438,11 +437,6 @@ theorem indiffBound_le_pow509 {nS nC : ℕ} (hS : nS = 2 ^ 1600) (hC : nC = 2 ^ 
         rw [hN, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, mul_comm (2 ^ 509 : ℝ≥0∞),
           ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)]
 
-/-- **The Keccak-256 bound**: `indiffBound ≤ q² / 2^509`. -/
-theorem keccak_indiffBound_le (q : ℕ) :
-    indiffBound (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 509 :=
-  indiffBound_le_pow509 card_kState card_kCap q
-
 /-! ## The two-oracle model -/
 
 /-- A **non-final** Keccak block: its last byte (byte 135 of the state) has its top bit clear. -/
@@ -501,11 +495,6 @@ theorem indiffBound2_le_pow508 {nS nC : ℕ} (hS : nS = 2 ^ 1600) (hC : nC = 2 ^
           rw [← pow_succ']]
         exact ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)
 
-/-- **The two-oracle Keccak-256 bound**: `indiffBound2 ≤ q² / 2^508`. -/
-theorem keccak_indiffBound2_le (q : ℕ) :
-    indiffBound2 (Fintype.card KState) (Fintype.card KCap) q ≤ (q ^ 2 : ℝ≥0∞) / 2 ^ 508 :=
-  indiffBound2_le_pow508 card_kState card_kCap q
-
 section Transfer
 
 variable {Dg E C Msg : Type}
@@ -540,29 +529,6 @@ theorem transfer2_pow508 (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState Dg
     h2.trans (by gcongr; exact indiffBound2_le_pow508 hS hC q)⟩
 
 end Transfer
-
-/-- **The two-oracle ROM-to-RPM transfer for Keccak-256**: for a game with an honest part
-hashing through `H`, an adversary with `H`, `π` and `π⁻¹`, and an honest part hashing through
-`H` and calling `F = π` in a duplex (`Duplex keccakNF`, e.g. by `keccakNF_blockTo`), of cost `q`
-in all, every event has probabilities in the RPM and in the two-oracle ROM against
-`advS2 keccakPadding KState.zero A` within `q² / 2^508`. -/
-theorem keccak256_transfer2 {β γ δ : Type}
-    (pre : OracleComp (unifSpec + roSpec (List UInt8) DigestBytes) β)
-    (A : β → OracleComp (dSpec (List UInt8) DigestBytes KState) γ)
-    (post : β → γ → OracleComp (unifSpec + hfSpec (List UInt8) DigestBytes KState) δ)
-    (hpost : ∀ x a, Duplex KState.zero keccakNF (post x a) []) (q : ℕ)
-    (hq : QueryCostAtMost (rpmGame2 pre A post) (queryCost2 (Dg := DigestBytes) keccakPadding) q)
-    (p : δ → Prop) :
-    Pr{let a ← realGame2 keccakPadding KState.zero (rpmGame2 pre A post)}[p a] ≤
-        Pr{let a ← romRun2 (simulateQ hInF pre >>= fun x ↦
-          advS2 keccakPadding KState.zero (A x) >>= fun a ↦ post x a)}[p a] +
-          (q ^ 2 : ℝ≥0∞) / 2 ^ 508 ∧
-      Pr{let a ← romRun2 (simulateQ hInF pre >>= fun x ↦
-          advS2 keccakPadding KState.zero (A x) >>= fun a ↦ post x a)}[p a] ≤
-        Pr{let a ← realGame2 keccakPadding KState.zero (rpmGame2 pre A post)}[p a] +
-          (q ^ 2 : ℝ≥0∞) / 2 ^ 508 :=
-  transfer2_pow508 keccakPadding KState.zero keccakNF not_keccakNF_of_pad card_kState card_kCap
-    pre A post hpost q hq p
 
 end Common
 end

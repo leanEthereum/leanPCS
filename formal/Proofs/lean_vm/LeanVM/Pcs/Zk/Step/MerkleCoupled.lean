@@ -152,9 +152,6 @@ theorem IsZ.mapM {ι : Type} {f : ι → OracleComp LSpec α} (l : List ι) (hf 
 /-- The Merkle hash is a computation of `ZSpec`. -/
 theorem isZ_hash (data : Bytes) : IsZ (lazyOps.hash data) := ⟨callH data, by rw [lazyOps_hash]⟩
 
-/-- The permutation is a computation of `ZSpec`. -/
-theorem isZ_perm (x : KeccakState) : IsZ (lazyOps.perm x) := ⟨callPi x, by rw [lazyOps_perm]⟩
-
 /-- A computation of the statement's model is one of `ZSpec`. -/
 theorem isZ_lift (c : Rpm.Comp α) : IsZ (lazyOps.lift c) := ⟨liftZ c, lazyOps_lift c⟩
 
@@ -186,15 +183,6 @@ def BadKeeps (e e' : List Bytes) (Y : OracleComp LSpec β) : Prop :=
 theorem badKeeps {e e' : List Bytes} (he : e.Sublist e') (Y : OracleComp LSpec β) :
     BadKeeps e e' Y :=
   fun σ s hb w hw ↦ hb.mono he (runL_log_prefix Y σ s w hw)
-
-/-- Computations that keep a bad log bad, in sequence. -/
-theorem BadKeeps.bind {e e₁ e₂ : List Bytes} {Y : OracleComp LSpec β}
-    {g : β → OracleComp LSpec δ} (h₁ : BadKeeps e e₁ Y) (h₂ : ∀ b, BadKeeps e₁ e₂ (g b)) :
-    BadKeeps e e₂ (Y >>= g) := by
-  intro σ s hb w hw
-  rw [runL_bind, mem_support_bind_iff] at hw
-  obtain ⟨z, hz, hw⟩ := hw
-  exact h₂ _ _ _ (h₁ σ s hb z hz) w hw
 
 /-- A value of the logged run of a computation is one the computation can return. -/
 theorem runL_output_mem (Y : OracleComp LSpec β) (σ : RomSim) (s : RomCache × List LazyEvent) :
@@ -811,14 +799,6 @@ theorem Coupled.plantTree (e : List Bytes) (height : ℕ) (word : Word) :
     refine Coupled.pure_pure fun c s h ↦ ?_
     obtain ⟨rfl, hg', hl⟩ := h
     exact ⟨rfl, hg', fun x hx ↦ by simpa using hl x hx⟩
-
-/-- Recording the leaves `L`, then anything, keeps a log that is bad with `L` planted bad. -/
-theorem badKeeps_note_bind (L : List Bytes) (g : Unit → OracleComp LSpec δ) :
-    BadKeeps L [] (lazyOps.note L >>= g) := by
-  refine BadKeeps.bind (e₁ := []) (fun σ s hb w hw ↦ ?_) fun b ↦ badKeeps (List.Sublist.refl _) _
-  rw [runL_note, support_pure, Set.mem_singleton_iff] at hw
-  subst hw
-  exact hb.note
 
 end LeanPcs.Zk
 

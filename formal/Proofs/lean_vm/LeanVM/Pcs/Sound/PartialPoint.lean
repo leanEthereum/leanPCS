@@ -396,20 +396,6 @@ theorem eq_of_oodCoordinate {d d' : Digest256} (h0 : d[0] = d'[0])
   rw [toList_digest d, toList_digest d', hw, hw, h0]
   exact congrArg _ (congrArg _ hdrop)
 
-open Classical in
-/-- **A coordinate is uniform**: at most `|T|·2^64` digests give a coordinate in `T`, as the
-coordinate is the last 24 bytes of the digest. -/
-theorem card_oodCoordinate_preimage_le (T : Finset E) :
-    (Finset.univ.filter fun d : Digest256 ↦ oodCoordinate d ∈ T).card ≤ T.card * 2 ^ 64 := by
-  calc (Finset.univ.filter fun d : Digest256 ↦ oodCoordinate d ∈ T).card
-      ≤ (T ×ˢ (Finset.univ : Finset UInt64)).card := by
-        refine Finset.card_le_card_of_injOn (fun d ↦ (oodCoordinate d, d[0]))
-          (fun d hd ↦ Finset.mem_product.mpr ⟨(Finset.mem_filter.mp hd).2, Finset.mem_univ _⟩) ?_
-        · intro d _ d' _ h
-          exact eq_of_oodCoordinate (Prod.mk.inj h).2 (Prod.mk.inj h).1
-    _ = T.card * 2 ^ 64 := by
-        rw [Finset.card_product, Finset.card_univ, Compile.Rom.card_uint64]
-
 /-- **The coordinate an answer of the hash oracle gives**, at a Keccak-256 input: the coordinate
 of its first 256 bits. -/
 def coordinateOf (answer : Digest320) : E := oodCoordinate (truncate256 answer)

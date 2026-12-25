@@ -29,10 +29,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 namespace KeccakHash
 
-/-- The digest of a Merkle node (`hash_pair`, `crates/verifier/src/merkle.rs`): Keccak-256 of
-the 64 bytes of its two children, left first. -/
-def hashPair (left right : Digest256) : Digest256 := keccak256 (digestBytes left ++ digestBytes right)
-
 /-- The digest two field elements encode in their low limbs, the inverse of `digestHalves`. -/
 def digestFromHalves (halves : E × E) : Digest256 :=
   #v[(halves.1.limb 0).lane, (halves.1.limb 1).lane, (halves.2.limb 0).lane,
@@ -91,15 +87,6 @@ theorem digestOfScalars_digestScalars (d : Digest256) : digestFromHalves (digest
   obtain ⟨⟨l⟩, hl⟩ := d
   match l, hl with
   | [_, _, _, _], _ => simp [digestFromHalves, digestHalves, limb_ofLimbs]
-
-/-- Encoding a decoded pair with zero top limbs gives the pair back: the encoding is a bijection
-between digests and pairs of field elements with zero top limbs. -/
-theorem digestScalars_digestOfScalars (s : E × E) (h1 : s.1.limb 2 = 0) (h2 : s.2.limb 2 = 0) :
-    digestHalves (digestFromHalves s) = s := by
-  obtain ⟨⟨a0, a1, a2⟩, ⟨b0, b1, b2⟩⟩ := s
-  obtain rfl : a2 = 0 := h1
-  obtain rfl : b2 = 0 := h2
-  rfl
 
 end KeccakHash
 

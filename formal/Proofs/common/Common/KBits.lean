@@ -26,8 +26,6 @@ def K.ofBitVec (v : BitVec 64) : K := ⟨⟨v⟩⟩
   rfl
 @[simp] theorem K.toBitVec_ofLane (w : UInt64) : (K.ofLane w).toBitVec = w.toBitVec := rfl
 @[simp] theorem K.toBitVec_ofBits (n : Nat) : (K.ofBits n).toBitVec = BitVec.ofNat 64 n := rfl
-theorem K.testBit_lane_toNat (a : K) (i : Nat) : a.lane.toNat.testBit i = a.toBitVec.getLsbD i :=
-  BitVec.testBit_toNat _
 
 theorem K.toBitVec_injective : Function.Injective K.toBitVec := fun a b h ↦ by
   rw [← K.ofBitVec_toBitVec a, h, K.ofBitVec_toBitVec]
@@ -40,7 +38,6 @@ theorem K.lane_injective : Function.Injective K.lane := fun a b h ↦ by
   cases h
   rfl
 
-theorem K.add_def (a b : K) : a + b = K.ofBitVec (a.toBitVec ^^^ b.toBitVec) := rfl
 @[simp] theorem K.toBitVec_add (a b : K) : (a + b).toBitVec = a.toBitVec ^^^ b.toBitVec := rfl
 @[simp] theorem K.lane_add (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
 @[simp] theorem K.toBitVec_zero : (0 : K).toBitVec = 0#64 := rfl

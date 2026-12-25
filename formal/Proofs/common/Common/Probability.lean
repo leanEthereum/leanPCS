@@ -359,13 +359,6 @@ def ofOracleComp {α : Type} : OracleComp RandomPermutationOracles α → Comp �
       simp only [ih]
       rfl
 
-/-- **Every computation of VCVio's model is one of the statement's, read in VCVio**: a property
-holds of every computation of VCVio's model when it holds of every one of the statement's, read in
-VCVio. -/
-theorem forall_toOracleComp {α : Type} {P : OracleComp RandomPermutationOracles α → Prop} :
-    (∀ c : Comp α, P (toOracleComp c)) ↔ ∀ oa, P oa :=
-  ⟨fun h oa ↦ toOracleComp_ofOracleComp oa ▸ h _, fun h _ ↦ h _⟩
-
 /-- A state transformer over coins as one over VCVio's coins. -/
 def liftState {σ α : Type} (x : StateT σ Coins α) : StateT σ ProbComp α :=
   fun s ↦ (x s).toProbComp
@@ -521,10 +514,6 @@ theorem ofReal_ratCast_natCast (n : ℕ) : ENNReal.ofReal ((n : Rat) : ℝ) = n 
 theorem ofReal_ratCast_ofNat (n : ℕ) [n.AtLeastTwo] :
     ENNReal.ofReal ((no_index (OfNat.ofNat n : Rat)) : ℝ) = OfNat.ofNat n := by
   rw [Rat.cast_ofNat, ENNReal.ofReal_ofNat]
-
-/-- One stays one. -/
-theorem ofReal_ratCast_one : ENNReal.ofReal ((1 : Rat) : ℝ) = 1 := by
-  rw [Rat.cast_one, ENNReal.ofReal_one]
 
 /-- **The statement's bound `(Q + 2^a) / 2^k + (Q + 2^b)² / 2^l` of `Rat`, read in `ℝ≥0∞`.** -/
 theorem ofReal_bound (Q a b k l : ℕ) :

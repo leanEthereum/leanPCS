@@ -69,15 +69,6 @@ section Rules
 
 variable {D α β : Type}
 
-theorem duplexP_pure {a : α} {h : List KeccakState} {Q : α → List KeccakState → Prop} (hq : Q a h) :
-    DuplexP (pure a : OracleComp (CallsOf D) α) h Q := hq
-
-theorem admissibleVm_mono {h h' : List KeccakState} (hs : h ⊆ h') {x : KeccakState}
-    (hx : AdmissibleVm h x) : AdmissibleVm h' x := by
-  rcases hx with hx | ⟨y, hy, hx⟩
-  · exact Or.inl hx
-  · exact Or.inr ⟨y, hs hy, hx⟩
-
 theorem duplexVm_query_bind (t : (CallsOf D).Domain) (k : (CallsOf D).Range t → OracleComp (CallsOf D) α)
     (h : List KeccakState) :
     DuplexVm (liftM ((CallsOf D).query t) >>= k) h ↔
@@ -112,18 +103,6 @@ theorem duplexVm_iff_duplexP (X : OracleComp (CallsOf D) α) (h : List KeccakSta
     · exact forall_congr' fun u ↦ ih u h
     · exact and_congr Iff.rfl (forall_congr' fun y ↦ ih y _)
 
-/-- A weaker postcondition. -/
-theorem DuplexP.mono {X : OracleComp (CallsOf D) α} {h : List KeccakState}
-    {Q R : α → List KeccakState → Prop} (hX : DuplexP X h Q) (hQR : ∀ a h', Q a h' → R a h') :
-    DuplexP X h R := by
-  induction X using OracleComp.inductionOn generalizing h with
-  | pure a => exact hQR a h hX
-  | query_bind t k ih =>
-    rw [duplexP_query_bind] at hX ⊢
-    rcases t with x | x
-    · exact fun u ↦ ih u (hX u)
-    · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
-
 /-- **The answers only grow**: an outcome's answers contain the answers at the start. -/
 theorem DuplexP.grow {X : OracleComp (CallsOf D) α} {h : List KeccakState}
     {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) :
@@ -152,33 +131,6 @@ theorem DuplexP.bind {X : OracleComp (CallsOf D) α} {f : α → OracleComp (Cal
     rcases t with x | x
     · exact fun u ↦ ih u (hX u)
     · exact ⟨hX.1, fun y ↦ ih y (hX.2 y)⟩
-
-/-- **Monotonicity in the earlier answers.** -/
-theorem DuplexP.of_subset {X : OracleComp (CallsOf D) α} {h h' : List KeccakState}
-    {Q : α → List KeccakState → Prop} (hX : DuplexP X h Q) (hs : h ⊆ h')
-    (hQ : ∀ a h₁ h₂, h₁ ⊆ h₂ → Q a h₁ → Q a h₂) : DuplexP X h' Q := by
-  induction X using OracleComp.inductionOn generalizing h h' with
-  | pure a => exact hQ a h h' hs hX
-  | query_bind t k ih =>
-    rw [duplexP_query_bind] at hX ⊢
-    rcases t with x | x
-    · exact fun u ↦ ih u (hX u) hs
-    · exact ⟨admissibleVm_mono hs hX.1,
-        fun y ↦ ih y (hX.2 y) (List.cons_subset_cons y hs)⟩
-
-/-- **Monotonicity in the earlier answers**, without postcondition. -/
-theorem DuplexVm.of_subset {X : OracleComp (CallsOf D) α} {h h' : List KeccakState} (hX : DuplexVm X h)
-    (hs : h ⊆ h') : DuplexVm X h' := by
-  rw [duplexVm_iff_duplexP] at hX ⊢
-  exact hX.of_subset hs fun _ _ _ _ _ ↦ trivial
-
-/-- **Sequencing** without postcondition: a disciplined computation, then disciplined
-continuations from no answer. -/
-theorem DuplexVm.bind {X : OracleComp (CallsOf D) α} {f : α → OracleComp (CallsOf D) β}
-    {h : List KeccakState} (hX : DuplexVm X h) (hf : ∀ a, DuplexVm (f a) []) :
-    DuplexVm (X >>= f) h := by
-  rw [duplexVm_iff_duplexP] at hX ⊢
-  exact hX.bind fun a h' _ ↦ (duplexVm_iff_duplexP _ _).mp ((hf a).of_subset (List.nil_subset _))
 
 /-- A computation that only hashes keeps the discipline, and its answers. -/
 theorem HOnly.duplexP {X : OracleComp (CallsOf D) α} (hX : HOnly X) (h : List KeccakState) :

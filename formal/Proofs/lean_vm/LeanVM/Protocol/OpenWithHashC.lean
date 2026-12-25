@@ -241,32 +241,6 @@ end Counting
 
 /-! ## The stock opening -/
 
-/-- **The stock opening is the opening with the identity completion**, in the tree of four-word
-digests. -/
-theorem openWithHash_eq_openWithHashC {m : Type → Type} [Monad m] [LawfulMonad m]
-    (H : Bytes → m Digest256) (root : Digest256) (height width row : ℕ) (ps : List ℕ)
-    (bytes : Bytes) :
-    openWithHash H root height width row ps bytes =
-      (Option.map fun r ↦ (r.1.map Merkle.Opening.stock, r.2)) <$>
-        openWithHashC H root height width row (fun _ leaf ↦ leaf) ps bytes := by
-  rw [openWithHash_eq, openWithHashC_eq]
-  change (match readLeaves width row (distinctPositions ps) [] bytes with
-    | none => pure none
-    | some (leaves, bytes) => _) = _ <$> (match readLeaves width row (distinctPositions ps) [] bytes with
-    | none => pure none
-    | some (leaves, bytes) => _)
-  rcases readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
-  · simp
-  · simp only [climbLevelsWithHash_eq, map_bind]
-    refine bind_congr fun nodes ↦ bind_congr fun r ↦ ?_
-    rcases r with _ | ⟨levels, top, rest⟩
-    · simp
-    · dsimp only
-      split
-      · simp only [siblingsOf_eq, map_pure, Option.map_some, List.map_map]
-        rfl
-      · simp
-
 end LeanVM.Protocol.Compile
 
 end

@@ -5,7 +5,7 @@ public import LeanVM.Pcs.Complete.Levels
 public import LeanVM.Pcs.Complete.CostProgram
 public import LeanVM.Pcs.Complete.CostCalls
 public import LeanVM.Pcs.Complete.CostRun
-public import LeanVM.Pcs.Complete.CostVerify
+public import LeanVM.Protocol.OpenWithHash
 public import LeanVM.Protocol.Rpm.CostBase
 public import LeanVM.Protocol.Rpm.Duplex
 public import LeanVM.Protocol.Compile.Cost
@@ -236,55 +236,6 @@ theorem qc_proveLog {shape : Shape} (committed : Prover.Committed shape)
             (costLE_verifyWhir hv hl point.toList _ oodPoint _)
             (wordsLE_proveWhir 36 _ _ _ _ _ hc.1.1)).bind fun _ ↦ Calls.pure' _ 0) ?_
     omega
-  · have : ladder shape.n shape.logInvRate = none := by
-      unfold ladder
-      exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)
-    rw [this]
-    exact Calls.pure' _ _
-
-/-- **The verifier makes at most `2^60` permutation calls.** -/
-theorem qc_verifyFoldsWith (shape : Shape) (commitment : Commitment) (claim : PcsClaim shape.n)
-    (proof : Proof) :
-    Common.QueryCostAtMost
-      (verifyFoldsWith (M := OracleComp KeccakCalls) callKeccakF1600 shape commitment claim proof)
-      hashBlocks (2 ^ 60) := by
-  unfold verifyFoldsWith
-  by_cases hv : shape.Valid
-  · obtain ⟨first, rest, hl, hf, hr, -⟩ := exists_ladder hv
-    rw [hl]
-    have hc := pcsCheck_of_valid hv
-    unfold pcsCheck at hc
-    rw [hl] at hc
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
-    have hn : shape.n ≤ 32 := hv.2.1
-    have hh : levelHeight shape.n first.whir ≤ 30 := by
-      have h4 := hv.2.2.2
-      have hlb : EndToEnd.laneBits = 6 := rfl
-      unfold levelHeight
-      rw [hf, hr, hlb]
-      omega
-    have hlanes : shape.lanes ≤ 64 := by
-      show 2 ^ Whir.initialFold ≤ 64
-      decide +kernel
-    have hroots : ∀ r ∈ [(commitment.root, levelHeight shape.n first.whir, shape.lanes,
-        shape.lanes)], r.2.1 ≤ 36 ∧ r.2.2.1 ≤ 96 ∧ r.2.2.2 ≤ 96 := by
-      intro r hr
-      rw [List.mem_singleton] at hr
-      subst hr
-      exact ⟨show levelHeight shape.n first.whir ≤ 36 by omega, hlanes.trans (by norm_num),
-        hlanes.trans (by norm_num)⟩
-    have hseed : Calls (claimSeedWith callKeccakF1600 shape commitment claim) (7 + 1) := by
-      unfold claimSeedWith
-      exact ((calls_shake256_320 _).mono (M := 7) (by
-        rw [claimBytes_length]; omega)).bind fun _ ↦ Calls.queryF _
-    refine Calls.mono (N := shape.n + ((7 + 1) + (2 ^ 20 + 0)))
-      ((calls_oodPoint _ _).bind fun oodPoint ↦ hseed.bind fun seed ↦
-        (calls_run 36 (by norm_num) _ _ (2 ^ 20) _
-          (costLE_verifyWhir hv hl claim.point.toList claim.value oodPoint commitment.oodValue)
-          (widthsLE_verifyWhir _ _ _ _ _ _ (foldsLE_of_pcsHeightsLE _ _ _ hc.1.1))
-          hroots).bind fun r ↦ ?_) ?_
-    · split <;> exact Calls.pure' _ _
-    · omega
   · have : ladder shape.n shape.logInvRate = none := by
       unfold ladder
       exact ite_eq_right_iff.mpr (fun h ↦ absurd h hv)

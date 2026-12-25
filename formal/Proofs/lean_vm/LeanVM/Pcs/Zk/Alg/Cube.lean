@@ -45,22 +45,12 @@ def cubeEq {m : ℕ} (p : Fin m → R) (x : Fin m → Bool) : R := ∏ b, if x b
 theorem cubeEq_eq_prodW {m : ℕ} (p : Fin m → R) (x : Fin m → Bool) : cubeEq p x = prodW p (1 - p) x
     := rfl
 
-/-- In characteristic `2`, `eq(p, x) = Π_b (1 + p_b + x_b)`. -/
-theorem cubeEq_charTwo [CharP R 2] {m : ℕ} (p : Fin m → R) (x : Fin m → Bool) :
-    cubeEq p x = ∏ b, (1 + p b + if x b then 1 else 0) := by
-  refine Finset.prod_congr rfl fun b _ ↦ ?_
-  have h2 : (2 : R) = 0 := CharTwo.two_eq_zero
-  split_ifs
-  · linear_combination (-1 : R) * h2
-  · linear_combination (-(p b)) * h2
-
 /-- **The sum of a product over the cube is the product of the sums.** -/
 theorem sum_prod_cube {m : ℕ} (h : Fin m → Bool → R) :
     ∑ x : Fin m → Bool, ∏ b, h b (x b) = ∏ b, (h b true + h b false) := by
   classical
   rw [← Fintype.prod_sum (fun b v ↦ h b v)]
   exact Finset.prod_congr rfl fun b _ ↦ (Fintype.sum_bool _)
-
 
 /-! ## The split along `Fin (r + s)` -/
 
@@ -186,7 +176,6 @@ theorem mle_prod_sub {m : ℕ} (B : Finset (Fin m)) (κ : Fin m → R) (p : Fin 
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   exact congrArg (· * cubeEq p x) (e (fun b ↦ if x b then 1 else 0)).symm
 
-
 /-! ## Separation, over any field -/
 
 section B
@@ -225,7 +214,6 @@ end B
 
 /-! ## Conjugate points over `K ⊂ E` -/
 
-
 variable {m : ℕ}
 
 /-- **`φ^t (eq(p, x)) = eq(φ^t p, x)`.** -/
@@ -240,14 +228,6 @@ theorem frob_iter_cubeEq (t : ℕ) (p : Fin m → E) (x : Fin m → Bool) :
 
 /-- The multilinear extension of a `K`-valued function at an `E`-point. -/
 def mleK (V : (Fin m → Bool) → K) (p : Fin m → E) : E := mle (fun x ↦ algebraMap K E (V x)) p
-
-/-- `φ^t (V(p)) = V(φ^t p)` for `K`-valued `V`. -/
-theorem frob_iter_mleK (t : ℕ) (V : (Fin m → Bool) → K) (p : Fin m → E) :
-    frob^[t] (mleK V p) = mleK V (fun b ↦ frob^[t] (p b)) := by
-  unfold mleK mle
-  rw [frob_iter_sum]
-  refine Finset.sum_congr rfl fun x _ ↦ ?_
-  rw [frob_iter_mul, frob_iter_algebraMap, frob_iter_cubeEq]
 
 /-- **Tables over `K` reach `E^κ` at points over `E`**: if the `eq` vectors of the conjugates
 `φ^t(z_k)` are linearly independent, then `V ↦ (V(z_k))_k` maps the tables over `K` onto `E^κ`. -/
@@ -327,7 +307,6 @@ theorem mleK_surjective_of_two (p : Fin m → E) {b₁ b₂ : Fin m} (hb : b₁ 
   obtain ⟨V, hV⟩ := this (fun _ ↦ e)
   exact ⟨V, congrFun hV ()⟩
 
-
 /-! ## The novel basis at a point -/
 
 section Ring
@@ -381,8 +360,6 @@ theorem novel_tensor {r s : ℕ} (Wd : Fin r → R) (Wd' : Fin s → R) (U : (Fi
 end Ring
 
 /-! ## `G_Q` over `K` -/
-
-
 
 /-- **A lane of coefficients over `K` at a point `y` of `K`**, the normalized subspace polynomials
 given as functions `Wh b : K → K`. -/
@@ -457,16 +434,6 @@ theorem exists_GQ_values {r s : ℕ} {κ : Type*} {Wlo : Fin r → K → K} (Whi
     ∃ G ∈ GQ (Fin.append Wlo Whi) Q, ∀ k, mleK G (Fin.append (zlo k) (zhi k)) = e k := by
   obtain ⟨V, hV⟩ := exists_tensor_values U zlo zhi hU hV e
   exact ⟨tensor U V, tensor_mem_GQ hUQ V, hV⟩
-
-/-- The lanes that vanish on `Q` reach `E^κ`, the high coordinates' conjugates being separated. -/
-theorem exists_GQ_values_of_separated {r s : ℕ} {κ : Type*} [Fintype κ] [DecidableEq κ]
-    {Wlo : Fin r → K → K} (Whi : Fin s → K → K) {Q : Set K} {U : (Fin r → Bool) → K} (hUQ : U ∈ GQ
-        Wlo Q)
-    (zlo : κ → Fin r → E) (zhi : κ → Fin s → E) (hU : ∀ k, mleK U (zlo k) ≠ 0)
-    (hsep : Separated (fun q : κ × Fin 3 ↦ fun b ↦ frob^[q.2] (zhi q.1 b))) (e : κ → E) :
-    ∃ G ∈ GQ (Fin.append Wlo Whi) Q, ∀ k, mleK G (Fin.append (zlo k) (zhi k)) = e k :=
-  exists_GQ_values Whi hUQ zlo zhi hU (mleK_pi_surjective_of_separated zhi hsep) e
-
 
 end LeanPcs.ZkAlg
 

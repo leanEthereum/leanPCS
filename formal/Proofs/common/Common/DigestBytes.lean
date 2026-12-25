@@ -19,15 +19,4 @@ abbrev DigestBytes := Vector UInt8 32
 
 end Common
 
-namespace LeanVM.Protocol
-
-/-- The 32 bytes of a digest as a vector (`Common.DigestBytes`). -/
-def Digest256.toBytes (digest : Digest256) : Vector UInt8 32 :=
-  ⟨(KeccakHash.digestBytes digest).toArray, by
-    obtain ⟨⟨l⟩, hl⟩ := digest
-    match l, hl with
-    | [_, _, _, _], _ => rfl⟩
-
-end LeanVM.Protocol
-
 end

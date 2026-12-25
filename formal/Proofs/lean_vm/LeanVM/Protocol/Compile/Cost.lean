@@ -82,15 +82,9 @@ def Costs (height : ℕ) : VerifierProgram α → ℕ → (α → Prop) → Prop
   | query _ ps k, n, Q => openCost height ps.length ≤ n ∧
       ∀ rows, Costs height (k rows) (n - openCost height ps.length) Q
 
-/-- **The cost of a program, without a postcondition**: every run of `p` costs at most `n`, every
-commitment having height at most `height`. -/
-def CostLE (height : ℕ) (p : VerifierProgram α) (n : ℕ) : Prop := Costs height p n fun _ ↦ True
-
 namespace Costs
 
 variable {height : ℕ}
-
-theorem ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
 
 /-- Monotonicity in the budget and the postcondition. -/
 theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
@@ -104,18 +98,6 @@ theorem mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs
   | grind b k ih => exact ⟨by have := h.1; omega, ih h.2 (by omega)⟩
   | commit ht w r k ih => exact ⟨h.1, h.2.1, by have := h.2.2.1; omega, ih h.2.2.2 (by omega)⟩
   | query i ps k ih => exact ⟨by have := h.1; omega, fun r ↦ ih r (h.2 r) (by omega)⟩
-
-/-- Two postconditions at one budget. -/
-theorem and {p : VerifierProgram α} {n : ℕ} {Q R : α → Prop} (hQ : Costs height p n Q)
-    (hR : Costs height p n R) : Costs height p n fun a ↦ Q a ∧ R a := by
-  induction p generalizing n with
-  | ret a => exact ⟨hQ, hR⟩
-  | fail => trivial
-  | read k ih => exact ⟨hQ.1, fun x ↦ ih x (hQ.2 x) (hR.2 x)⟩
-  | sample k ih => exact ⟨hQ.1, fun x ↦ ih x (hQ.2 x) (hR.2 x)⟩
-  | grind b k ih => exact ⟨hQ.1, ih hQ.2 hR.2⟩
-  | commit ht w r k ih => exact ⟨hQ.1, hQ.2.1, hQ.2.2.1, ih hQ.2.2.2 hR.2.2.2⟩
-  | query i ps k ih => exact ⟨hQ.1, fun r ↦ ih r (hQ.2 r) (hR.2 r)⟩
 
 /-- **Sequencing**: the costs add, the continuation charged only at the values the first part
 returns. -/
@@ -147,12 +129,6 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ
     have := ih r (hp.2 r)
     rwa [show n - openCost height ps.length + m = n + m - openCost height ps.length by
       have := hp.1; omega] at this
-
-/-- Sequencing in `do` notation. -/
-theorem bind' {p : VerifierProgram α} {f : α → VerifierProgram β} {n m : ℕ} {Q : α → Prop} {R : β
-    → Prop}
-    (hp : Costs height p n Q) (hf : ∀ a, Q a → Costs height (f a) m R) :
-    Costs height (p >>= f) (n + m) R := bind hp hf
 
 /-- Sequencing against a fixed budget: the first part spends `a` of `n`, the continuation the
 rest. -/
@@ -206,10 +182,6 @@ theorem grindP (bits : ℕ) : Costs height (VerifierProgram.grindProofOfWork bit
   · trivial
   · exact ⟨le_rfl, trivial⟩
 
-theorem commitP {ht r : ℕ} (w : ℕ) (hht : ht ≤ height) (hr : r ≤ 64) :
-    Costs height (VerifierProgram.readCommitment ht w r) 2 fun _ ↦ True :=
-  ⟨hht, hr, le_rfl, trivial⟩
-
 theorem queryP (i : ℕ) (ps : List ℕ) :
     Costs height (VerifierProgram.queryOpenings i ps) (openCost height ps.length) fun _ ↦ True :=
   ⟨le_rfl, fun _ ↦ trivial⟩
@@ -223,43 +195,11 @@ theorem require (c : Prop) [Decidable c] {n : ℕ} :
 
 end Costs
 
-namespace CostLE
-
-variable {height : ℕ}
-
-theorem ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
-
-theorem read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
-    CostLE height (VerifierProgram.read k) (n + 1) :=
-  ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
-
-theorem sample {k : E → VerifierProgram α} {n : ℕ} (h : ∀ c, CostLE height (k c) n) :
-    CostLE height (VerifierProgram.sample k) (n + 4) :=
-  ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
-
-theorem commit {ht r : ℕ} (w : ℕ) {k : VerifierProgram α} {n : ℕ} (hht : ht ≤ height)
-    (hr : r ≤ 64) (h : CostLE height k n) :
-    CostLE height (VerifierProgram.commit ht w r k) (n + 2) :=
-  ⟨hht, hr, by omega, by rw [Nat.add_sub_cancel]; exact h⟩
-
-theorem query (i : ℕ) (ps : List ℕ) {k : List (List K) → VerifierProgram α} {n : ℕ}
-    (h : ∀ rows, CostLE height (k rows) n) :
-    CostLE height (VerifierProgram.query i ps k) (n + openCost height ps.length) :=
-  ⟨by omega, fun r ↦ by rw [Nat.add_sub_cancel]; exact h r⟩
-
-end CostLE
-
 end VerifierProgram
 
 /-! ## The compiled run's queries -/
 
 section Run
-
-/-- A query to the hash, then a continuation of `n` queries, makes `n + 1`. -/
-theorem isTotalQueryBound_queryH_bind {β : Type} (x : Bytes)
-    {f : Digest256 → OracleComp KeccakCalls β} {n : ℕ} (h : ∀ d, IsTotalQueryBound (f d) n) :
-    IsTotalQueryBound (callKeccak256 x >>= f) (n + 1) :=
-  isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun d ↦ by simpa using h d⟩
 
 /-- A query to the permutation, then a continuation of `n` queries, makes `n + 1`. -/
 theorem isTotalQueryBound_queryF_bind {β : Type} (s : KeccakState)
@@ -269,20 +209,6 @@ theorem isTotalQueryBound_queryF_bind {β : Type} (s : KeccakState)
 
 theorem isTotalQueryBound_pure' {β : Type} (b : β) (n : ℕ) :
     IsTotalQueryBound (pure b : OracleComp KeccakCalls β) n := trivial
-
-/-- A query to the hash makes one query. -/
-theorem isTotalQueryBound_queryH (x : Bytes) : IsTotalQueryBound (callKeccak256 x) 1 := by
-  simpa using isTotalQueryBound_queryH_bind x (f := pure) (n := 0) fun d ↦
-    isTotalQueryBound_pure' d 0
-
-/-- Opening `ps` against a root of height `ht` makes at most `|ps| · (1 + ht)` queries. -/
-theorem isTotalQueryBound_open (root : Digest256) (ht w row : ℕ) (ps : List ℕ) (bytes : Bytes) :
-    IsTotalQueryBound (openWithHash callKeccak256 root ht w row ps bytes)
-      (ps.length * (1 + ht)) :=
-  openWithHash_induction callKeccak256 (fun {_} c n ↦ IsTotalQueryBound c n)
-    (fun a ↦ isTotalQueryBound_pure' a 0) (fun _ _ _ _ hx hf ↦ isTotalQueryBound_bind hx hf)
-    (fun _ _ _ hab h ↦ h.mono hab) root ht w row ps bytes
-    (fun _ _ ↦ isTotalQueryBound_queryH _) (fun _ _ ↦ isTotalQueryBound_queryH _)
 
 /-- An absorption followed by a continuation: the continuation runs at the sponge with the
 scalar appended, after one permutation when four scalars wait. -/
@@ -325,136 +251,6 @@ theorem absorbNonce_bind {β : Type} (sp : Sponge) (n : E)
           f (Keccak.lane st 3, ⟨st, [], some (challengeOf st)⟩) := by
   unfold absorbNonce duplex
   simp
-
-/-- **An absorption's queries.** An absorption costs a quarter: a continuation of cost `n - 1`
-from every sponge, run from the sponge after the absorption, gives cost `n` from the sponge
-before it. -/
-theorem isTotalQueryBound_absorb {β : Type} (sp : Sponge) (hk : sp.pending.length ≤ 4) (x : E)
-    (tag : ℕ) (g : Sponge → OracleComp KeccakCalls β) (n : ℕ) (hn : 1 ≤ n)
-    (hg : ∀ sp' : Sponge, sp'.pending.length ≤ 4 →
-      IsTotalQueryBound (g sp') ((n - 1 + sp'.pending.length) / 4)) :
-    IsTotalQueryBound (Compile.absorb callKeccakF1600 sp x tag >>= g) ((n + sp.pending.length) / 4) := by
-  rw [absorb_bind]
-  split
-  · rename_i h4
-    refine (isTotalQueryBound_queryF_bind (n := (n - 1 + 1) / 4) _ fun st ↦ ?_).mono ?_
-    · simpa using hg ⟨st, [(x, tag)], sp.ground⟩ (by simp)
-    · omega
-  · rename_i h4
-    refine (hg _ (by simp; omega)).mono ?_
-    simp only [List.length_append, List.length_singleton]
-    omega
-
-/-- **The compiled run's queries.** A program of cost `n` at `height`, run from a state whose
-roots have height at most `height` and whose sponge has at most four scalars waiting, makes at
-most `(n + k) / 4` queries, `k` the number of waiting scalars. -/
-theorem isTotalQueryBound_run {α : Type} (height : ℕ) :
-    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) (Q : α → Prop), p.Costs
-        height n Q →
-      (∀ r ∈ s.roots, r.2.1 ≤ height) → s.sponge.pending.length ≤ 4 →
-      IsTotalQueryBound (runWithHash callKeccak256 callKeccakF1600 p s) ((n + s.sponge.pending.length) / 4)
-  | .ret a, s, n, Q, _, _, _ => trivial
-  | .fail, s, n, Q, _, _, _ => trivial
-  | .read k, s, n, Q, hp, hs, hk => by
-    simp only [runWithHash]
-    split
-    · rename_i x xs _ _
-      exact isTotalQueryBound_absorb _ hk _ _ _ n hp.1 fun sp' hsp' ↦
-        isTotalQueryBound_run height (k x) _ (n - 1) Q (hp.2 x) hs hsp'
-    · trivial
-  | .sample k, s, n, Q, hp, hs, hk => by
-    simp only [runWithHash]
-    rcases hg : s.sponge.ground with _ | c
-    · rw [squeeze_bind hg]
-      refine (isTotalQueryBound_queryF_bind (n := (n - 4) / 4) _ fun st ↦ ?_).mono ?_
-      · simpa using isTotalQueryBound_run height (k (challengeOf st))
-          { s with sponge := ⟨st, [], none⟩ } (n - 4) Q (hp.2 _) hs (by simp)
-      · have := hp.1
-        omega
-    · rw [squeeze_bind_ground hg]
-      exact (isTotalQueryBound_run height (k c) { s with sponge := { s.sponge with ground := none } }
-        (n - 4) Q (hp.2 _) hs hk).mono (by dsimp only; omega)
-  | .grind bits k, s, n, Q, hp, hs, hk => by
-    simp only [runWithHash]
-    split
-    · rename_i nn xs _ _
-      have h5 := hp.1
-      rw [absorbNonce_bind]
-      refine isTotalQueryBound_absorb _ hk _ _ _ n (by omega) fun sp' hsp' ↦ ?_
-      refine (isTotalQueryBound_queryF_bind (n := (n - 5) / 4) _ fun st ↦ ?_).mono ?_
-      · dsimp only
-        split
-        · simpa using isTotalQueryBound_run height k
-            { s with sponge := ⟨st, [], some (challengeOf st)⟩, proof := xs,
-                     read := { s.read with scalars := s.read.scalars ++ [nn] } }
-            (n - 5) Q hp.2 hs (by simp)
-        · trivial
-      · omega
-    · trivial
-  | .commit ht w row k, s, n, Q, hp, hs, hk => by
-    simp only [runWithHash]
-    split
-    · have h2 := hp.2.2.1
-      refine isTotalQueryBound_absorb _ hk _ _ _ n (by omega) fun sp0 hsp0 ↦ ?_
-      refine isTotalQueryBound_absorb _ hsp0 _ _ _ (n - 1) (by omega) fun sp1 hsp1 ↦ ?_
-      refine (isTotalQueryBound_run height k _ (n - 2) Q hp.2.2.2 ?_ hsp1).mono
-        (by dsimp only; omega)
-      intro r hr
-      rcases List.mem_append.mp hr with hr | hr
-      · exact hs r hr
-      · rw [List.mem_singleton.mp hr]; exact hp.1
-    · trivial
-  | .query i ps k, s, n, Q, hp, hs, hk => by
-    simp only [runWithHash]
-    split
-    · next root ht w row hroot =>
-      have hht : ht ≤ height := hs _ (List.mem_of_getElem? hroot)
-      have hle : VerifierProgram.openCost height ps.length ≤ n := hp.1
-      rw [show (n + s.sponge.pending.length) / 4 = ps.length * (1 + height) +
-          (n - VerifierProgram.openCost height ps.length + s.sponge.pending.length) / 4 by
-        unfold VerifierProgram.openCost at hle ⊢; omega]
-      refine isTotalQueryBound_bind ((isTotalQueryBound_open root ht w row ps s.proof).mono
-        (Nat.mul_le_mul_left _ (by omega))) fun o ↦ ?_
-      split
-      · exact isTotalQueryBound_run height _ _ _ Q (hp.2 _) hs hk
-      · trivial
-    · trivial
-
-/-- A program of cost `n`, run on a proof from any seed, makes at most `n / 4` queries. -/
-theorem isTotalQueryBound_runProof {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE
-    height n)
-    (seed : KeccakState) (π : Proof) : IsTotalQueryBound (runProofWithHash callKeccak256 callKeccakF1600 P seed π) (n / 4) := by
-  unfold runProofWithHash
-  rw [← Nat.add_zero (n / 4)]
-  refine isTotalQueryBound_bind ((isTotalQueryBound_run height P _ n _ hP
-    (by intro r hr; simp at hr) (by simp)).mono (by simp)) fun o ↦ ?_
-  split <;> trivial
-
-/-- The seeding's hash steps make one query each. -/
-theorem isTotalQueryBound_hsRun :
-    ∀ (fs : List (List Digest256 → Bytes)) (ds : List Digest256),
-      IsTotalQueryBound (Seed.hsRun callKeccak256 fs ds) fs.length
-  | [], ds => trivial
-  | f :: fs, ds => by
-    simp only [Seed.hsRun, List.length_cons]
-    exact isTotalQueryBound_queryH_bind _ fun d ↦ isTotalQueryBound_hsRun fs _
-
-/-- The seed makes `|σ.hs| + 1` queries. -/
-theorem isTotalQueryBound_seedRun (σ : Seed 4) :
-    IsTotalQueryBound (σ.run callKeccak256 callKeccakF1600) (σ.hs.length + 1) := by
-  unfold Seed.run
-  exact isTotalQueryBound_bind (isTotalQueryBound_hsRun _ _) fun ds ↦
-    isTotalQueryBound_queryF_bind (n := 0) _ fun _ ↦ isTotalQueryBound_pure' _ 0
-
-/-- **The query bound of the compiled verifier.** A verifier program of cost `n` at `height`
-makes, seeded by `σ`, at most `|σ.hs| + 1 + n / 4` queries to the random oracles on every proof:
-the hypothesis `hV` of `romSound`. -/
-theorem isTotalQueryBound_verifierComp {P : VerifierProgram Bool} {height n : ℕ} (hP : P.CostLE
-    height n)
-    (σ : Seed 4) (π : Proof) :
-    IsTotalQueryBound (verifierComp σ P π) (σ.hs.length + 1 + n / 4) :=
-  isTotalQueryBound_bind (isTotalQueryBound_seedRun σ) fun seed ↦
-    isTotalQueryBound_runProof hP seed π
 
 end Run
 

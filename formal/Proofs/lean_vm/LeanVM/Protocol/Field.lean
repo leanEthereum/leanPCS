@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Parameters.Field
-public import LeanVM.Protocol.ToArkLib.InnerProduct
+public import CompPoly.Multilinear.Basic
 
 /-!
 # Fields for the proof system

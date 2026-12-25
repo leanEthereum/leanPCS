@@ -36,21 +36,6 @@ theorem testBit_add_two_pow {x e : ℕ} (h : x.testBit e = false) (t : ℕ) :
     simp [Nat.testBit_two_pow_add_eq, hb]
   · simp [show ¬t < e + 1 by omega, (Nat.ne_of_lt hte).symm]
 
-/-- Subtracting `2^e` from a number with bit `e` set clears bit `e` and keeps the others. -/
-theorem testBit_sub_two_pow {x e : ℕ} (h : x.testBit e = true) (t : ℕ) :
-    (x - 2 ^ e).testBit t = (x.testBit t && decide (t ≠ e)) := by
-  have hx : 2 ^ e ≤ x := Nat.ge_two_pow_of_testBit h
-  have hb : (x - 2 ^ e).testBit e = false := by
-    have := Nat.testBit_two_pow_add_eq (x - 2 ^ e) e
-    rw [Nat.add_sub_cancel' hx, h] at this
-    simpa using this.symm
-  have := testBit_add_two_pow hb t
-  rw [Nat.sub_add_cancel hx] at this
-  rw [this]
-  by_cases hte : t = e
-  · subst hte; simp [hb]
-  · simp [hte]
-
 end
 
 end Nat

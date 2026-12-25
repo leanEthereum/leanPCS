@@ -119,80 +119,6 @@ def dead : Spec p (fun _ ↦ False) Post εmax L T where
   post := by intros; contradiction
   bound := by intros; contradiction
 
-open Classical in
-/-- **A held precondition**: a proposition `Inv` that no history changes and that gives the
-postcondition at every return. Doom is `Inv`, the potential the follower's lead throughout: no
-challenge escapes. -/
-noncomputable def hold {Inv : Prop} (hpost : Inv → ∀ a h, Post a h) (hT : T ≤ εmax) :
-    Spec p (fun _ ↦ Inv) Post εmax T T where
-  D _ _ := Inv
-  V _ _ := if Inv then min 1 T else 1
-  le_one _ _ := by split_ifs <;> simp
-  start_D _ h := h
-  start_V _ h := by simp only [h, ↓reduceIte]; exact min_le_right _ _
-  read _ _ _ hD := hD
-  grind _ _ hD := hD
-  commit _ _ _ _ hD := hD
-  sample _ _ := by
-    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← mul_assoc,
-      ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
-  query _ _ _ := le_rfl
-  moveEnd _ _ _ hD := by simp [hD]
-  retEnd _ _ hD := by simp [hD]
-  retDoom _ _ hD := by simp [hD]
-  post _ _ hD := hpost hD _ _
-  bound _ _ _ hD := by
-    simp only [hD, ↓reduceIte]
-    calc (2 : ENNReal)⁻¹ ^ _ * min 1 T ≤ 1 * min 1 T := by
-          gcongr; exact pow_le_one₀ bot_le (ENNReal.inv_le_one.2 one_le_two)
-      _ ≤ εmax := by rw [one_mul]; exact (min_le_right _ _).trans hT
-
-open Classical in
-/-- **An existential precondition**: a family of specifications, one per witness `i` of the
-precondition, is a specification from `∃ i, Pre i`, the witness chosen from the start history
-(doom and potential depend on the start history only through it). -/
-noncomputable def exPre {ι : Type} {Pre : ι → List Ev → Prop}
-    (S : ∀ i, Spec p (Pre i) Post εmax L T) : Spec p (fun h ↦ ∃ i, Pre i h) Post εmax L T where
-  D h₀ l := if h : ∃ i, Pre i h₀ then (S h.choose).D h₀ l else False
-  V h₀ l := if h : ∃ i, Pre i h₀ then (S h.choose).V h₀ l else 1
-  le_one h₀ l := by split_ifs <;> first | exact (S _).le_one _ _ | exact le_rfl
-  start_D h₀ h := by rw [dite_eq_left h]; exact (S _).start_D h₀ h.choose_spec
-  start_V h₀ h := by rw [dite_eq_left h]; exact (S _).start_V h₀ h.choose_spec
-  read x hl ha hD := by
-    split_ifs at hD ⊢ with h
-    exact (S _).read x hl ha hD
-  grind hl ha hD := by
-    split_ifs at hD ⊢ with h
-    exact (S _).grind hl ha hD
-  commit word hl ha hw hD := by
-    split_ifs at hD ⊢ with h
-    exact (S _).commit word hl ha hw hD
-  sample hl ha := by
-    split_ifs with h
-    · exact (S _).sample hl ha
-    · exact avg_le_one _ fun _ ↦ le_rfl
-  query hl ha hq := by
-    split_ifs with h
-    · exact (S _).query hl ha hq
-    · exact le_rfl
-  moveEnd hl ha hm hD := by
-    split_ifs at hD ⊢ with h
-    · exact (S _).moveEnd hl ha hm hD
-    · exact le_rfl
-  retEnd hl ha hD := by
-    split_ifs at hD ⊢ with h
-    · exact (S _).retEnd hl ha hD
-    · exact le_rfl
-  retDoom hl ha hD := by
-    split_ifs at hD ⊢ with h
-    exact (S _).retDoom hl ha hD
-  post hl ha hD := by
-    split_ifs at hD with h
-    exact (S _).post hl ha hD
-  bound hl hne hm hD := by
-    split_ifs at hD ⊢ with h
-    exact (S _).bound hl hne hm hD
-
 /-- Transport along an equality of programs (for a `match` or a definitional unfolding). -/
 def congr {p' : VerifierProgram α} (h : p = p') (S : Spec p Pre Post εmax L T) :
     Spec p' Pre Post εmax L T := h ▸ S
@@ -481,9 +407,6 @@ noncomputable def bind : Spec (p.bind f) Pre Q εmax Lp T where
       · subst he
         rw [grindBits_append h₂]
         exact (F a).bound h2 h₂ ((endsMove_append h₂).1 hm) hF
-
-/-- The doom of a sequence. -/
-theorem bind_D : (S.bind F).D = bindD S F := rfl
 
 /-- **Sequencing** in `do`-notation. -/
 noncomputable def bind' : Spec (p >>= f) Pre Q εmax Lp T := S.bind F

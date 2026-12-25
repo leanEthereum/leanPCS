@@ -264,14 +264,6 @@ at a node of the program. -/
 def Rooted (P : VerifierProgram Bool) (h : List Ev) : Prop :=
   P.Reachable h ∧ Boundary h ∧ grindBits h = 0 ∧ (P.after h).isSome
 
-/-- A history at which a stock seed can put the program: reachable, a boundary without proof of
-work and without commitment, at a node of the program. -/
-def RootOk (P : VerifierProgram Bool) (h : List Ev) : Prop :=
-  P.Reachable h ∧ Boundary h ∧ grindBits h = 0 ∧ commits h = [] ∧ (P.after h).isSome
-
-theorem RootOk.rooted {P : VerifierProgram Bool} {h : List Ev} (hr : RootOk P h) : Rooted P h :=
-  ⟨hr.1, hr.2.1, hr.2.2.1, hr.2.2.2.2⟩
-
 /-- The node of the program at a history (`fail` off the program). -/
 def nodeAt (P : VerifierProgram Bool) (h : List Ev) : VerifierProgram Bool := (P.after h).getD .fail
 

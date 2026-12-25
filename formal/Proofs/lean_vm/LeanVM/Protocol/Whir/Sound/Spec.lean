@@ -16,7 +16,7 @@ import LeanVM.Protocol.Whir.NovelCode
 public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
-public import LeanVM.Protocol.Verifier.Phases
+public import Spec.Verifier.Lib
 import LeanVM.Protocol.Whir.SubspaceAt
 import Mathlib.Tactic.Polynomial.Basic
 import Mathlib.Tactic.Basify
@@ -373,17 +373,6 @@ theorem glueLevel_eq (s : WhirState) (lam : E) (mu : ℕ) (z : List E) (y : E)
           ⟨lam * lam, s.alphas.length, Verifier.inducedWeight mu queries queryWeights⟩] } :=
   rfl
 
-/-- Glued claims at the current fold add their weights. -/
-theorem runW_glue (w : List E → E) (ℓ₀ : ℕ) (s : WhirState) (new : List GluedClaim) (c : E)
-    (hnew : ∀ g ∈ new, g.foldStart = s.alphas.length) (x : List E) :
-    runW w ℓ₀ { s with claim := c, glued := s.glued ++ new } x =
-      runW w ℓ₀ s x + (new.map fun g ↦ g.scalar * g.weightAt x).sum := by
-  rw [runW_eq, runW_eq]
-  dsimp only
-  rw [List.map_append, List.sum_append, add_assoc]
-  refine congrArg (_ + ·) (congrArg (_ + ·) (congrArg List.sum (List.map_congr_left fun g hg ↦ ?_)))
-  rw [hnew g hg, List.drop_length, List.nil_append]
-
 /-! ### Lane oracles of committed words -/
 
 /-- The word of commitment `i` (the empty word if there is none). -/
@@ -654,26 +643,6 @@ def RoundInv (s : WhirState) (alphas : List E) (cs : List (ℕ × ℕ × Word)) 
 
 end
 
-/-- A fold round's escape: `(2 L + 2^(ℓ−1) mca)/|E|`, `L` the level's list bound, `2^(ℓ−1)` the
-lanes a round folds to at most. -/
-noncomputable def eFold (P : LevelCode) (mca : ℕ) : ENNReal :=
-  ((2 * P.listMax + 2 ^ (P.ℓ - 1) * mca : ℕ) : ENNReal) / Fintype.card E
-
-/-- **The fold-round lemma's hypotheses at a level**: ArkLib's exact line agreement of its code
-at its threshold, with `mca` exceptional challenges per pair of words, the Johnson gap of its list,
-and the rounds' escape within `εmax`; void at a level that does not fold. -/
-structure RoundBounds (P : LevelCode) (εmax : ENNReal) where
-  /-- The exceptional challenges per pair of words. -/
-  mca : ℕ
-  /-- The exact line agreement. -/
-  hline : 1 ≤ P.ℓ → ReedSolomon.LineExactAgreementBound P.dom (2 ^ P.κ) P.A mca
-  /-- The list's Johnson gap. -/
-  gap : 1 ≤ P.ℓ → P.n * P.deg < P.A * P.A
-  /-- A round's escape. -/
-  eF : 1 ≤ P.ℓ → eFold P mca ≤ εmax
-  /-- A round's escape is below one. -/
-  eF1 : 1 ≤ P.ℓ → eFold P mca < 1
-
 variable {μ ℓ₀ : ℕ} {w : List E → E} {i : ℕ} {P : LevelCode} {pre : ℕ}
   {B : List (ℕ × ℕ × Word) → TPred}
 
@@ -685,36 +654,6 @@ theorem tviol_rowsOf_congr {n m m' κ : ℕ} {dom : Fin n ↪ E} {O : ℕ → Fi
 /-- The state after a round: the claim `c`, the round's `α` appended. -/
 def stepSt (s : WhirState) (α c : E) : WhirState :=
   { s with claim := c, alphas := s.alphas ++ [α] }
-
-open Classical in
-/-- **A round's escapes**: from the invariant, every round polynomial with `q(0) + q(1)` the claim
-leaves at most `2 L + 2^(ℓ−1) mca` challenges after which the invariant fails with one more
-round. -/
-theorem card_foldEsc_round_le {εmax : ENNReal} (RB : RoundBounds P εmax) (hw : IsMultiaffine μ w)
-    (hℓ₀ : ℓ₀ ≤ μ) (s : WhirState) (alphas : List E) (hj : alphas.length < P.ℓ)
-    (cs : List (ℕ × ℕ × Word)) (hI : RoundInv μ ℓ₀ w i P pre B s alphas cs) {quad : List E}
-    (hq : QuadOK quad s.claim) :
-    (foldEsc P.κ P.dom (rowsOf (P.ℓ - (alphas.length + 1) + 1)
-      (foldsA alphas (laneO i cs P.n))) (runW w ℓ₀ s) P.A P.deg
-      (roundPred i P B alphas cs (P.ℓ - (alphas.length + 1) + 1)) quad).card ≤
-      2 * P.listMax + 2 ^ (P.ℓ - 1) * RB.mca := by
-  obtain ⟨hlen, -, hκ, hg, hv⟩ := hI
-  set m := P.ℓ - (alphas.length + 1) with hm
-  have h1 : 1 ≤ P.ℓ := by omega
-  have hma : IsMultiaffine (m + 1 + P.κ) (runW w ℓ₀ s) := by
-    have := isMultiaffine_runW hw hℓ₀ s (by omega) hg
-    rwa [show μ - s.alphas.length = m + 1 + P.κ by omega] at this
-  have hv' : TViol P.κ P.dom (rowsOf (m + 1) (foldsA alphas (laneO i cs P.n)))
-      (runW w ℓ₀ s) s.claim P.A P.deg (roundPred i P B alphas cs (m + 1)) := by
-    rw [← tviol_rowsOf_congr (B := roundPred i P B alphas cs)
-      (show P.ℓ - alphas.length = m + 1 by omega)]
-    exact hv
-  have hline : ReedSolomon.LineExactAgreementBound P.dom (P.deg + 1) P.A RB.mca := by
-    rw [show P.deg + 1 = 2 ^ P.κ from Nat.sub_add_cancel Nat.one_le_two_pow]
-    exact RB.hline h1
-  refine (card_foldEsc_le P.κ P.dom _ _ s.claim _ _ hline hma hv' hq).trans
-    (Nat.add_le_add (Nat.mul_le_mul_left _ (card_tlist_le_jl _ _ _ _ (RB.gap h1)))
-      (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) (by omega))))
 
 /-- After a challenge off the escapes, the invariant with one more round. -/
 theorem roundInv_step (s : WhirState) (alphas : List E) (quad : List E) (α : E)
@@ -750,41 +689,6 @@ def roundsSt (s : WhirState) (r : List E × E) : WhirState :=
 theorem roundsSt_step (s : WhirState) (α c : E) (r : List E × E) :
     roundsSt (stepSt s α c) r = roundsSt s (α :: r.1, r.2) := by
   simp [roundsSt, stepSt]
-
-variable (μ ℓ₀ w i P pre B) in
-open Classical in
-/-- **The fold rounds' specification**: from the invariant after `alphas`, `n` more rounds keep it
-and return it with their `α`s appended, each round's `α` escaping at most `eFold P mca`. -/
-noncomputable def foldRoundsSpec {εmax : ENNReal} (X : CInv) (hw : IsMultiaffine μ w)
-    (hℓ₀ : ℓ₀ ≤ μ) (RB : RoundBounds P εmax) :
-    (n : ℕ) → (s : WhirState) → (alphas : List E) → alphas.length + n = P.ℓ →
-      Spec (sumcheck s.claim 3 (List.replicate n none))
-        (fun h ↦ RoundInv μ ℓ₀ w i P pre B s alphas (commits h) ∧ X (commits h))
-        (fun r h ↦ (RoundInv μ ℓ₀ w i P pre B (roundsSt s r) (alphas ++ r.1) (commits h) ∧
-          X (commits h)) ∧ r.1.length = n) εmax 0 0
-  | 0, s, alphas, _ => (Spec.ret ([], s.claim)).mono
-      (fun _ h ↦ ⟨by simpa [roundsSt] using h, rfl⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  | n + 1, s, alphas, hn =>
-    let I : CInv := fun cs ↦ RoundInv μ ℓ₀ w i P pre B s alphas cs ∧ X cs
-    have h1 : 1 ≤ P.ℓ := by omega
-    Spec.congr (sumcheck_succ s.claim n).symm <|
-    (roundPolyInv I s.claim (T := eFold P RB.mca + 0) (by simpa using RB.eF h1)).bind' fun quad ↦
-    (Spec.sampleE (Pre := fun h ↦ QuadOK quad s.claim ∧ I (commits h))
-        (Post := fun α h ↦ RoundInv μ ℓ₀ w i P pre B (stepSt s α (polyEval quad α))
-          (alphas ++ [α]) (commits h) ∧ X (commits h)) (εmax := εmax) (T := 0) (eFold P RB.mca)
-        fun h₀ hp ↦ by
-          rw [eFold, ENNReal.div_eq_inv_mul]
-          refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun α hα ↦ ?_).trans
-            (card_foldEsc_round_le RB hw hℓ₀ s alphas (by omega) _ hp.2.1 hp.1)))
-          obtain ⟨hq, ⟨hlen, -, hκ, hg, -⟩, hX⟩ := hp
-          simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hα
-          by_contra hT
-          exact hα ⟨roundInv_step s alphas quad α _ hlen (by omega) hκ hg hT, hX⟩).bind' fun α ↦
-    ((foldRoundsSpec X hw hℓ₀ RB n (stepSt s α (polyEval quad α)) (alphas ++ [α])
-        (by simp; omega)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun r ↦
-      (Spec.ret (α :: r.1, r.2)).mono
-        (fun _ h ↦ ⟨by simpa [roundsSt_step] using h.1, by simp [h.2]⟩) (fun _ _ h ↦ h) le_rfl
-        le_rfl le_rfl
 
 end
 
@@ -1016,20 +920,6 @@ def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Whir.Level)
   queryOpenings index qs >>= fun words ↦
   k (glueLevel s lam (logN - s.alphas.length) z y qs (powers lam qs.length)
     (batchedOf index alphas (powers lam qs.length) words))
-
-/-- The rest of a level with a next one, after its fold rounds. -/
-def midTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level next : Whir.Level)
-    (rest : List Whir.Level) (s : WhirState) (alphas : List E) : VerifierProgram Unit :=
-  midTailC logN index level next (fun s' ↦ whirLevels logN laneFolds eb (index + 1) (next :: rest) s')
-    s alphas
-
-theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
-    (level next : Whir.Level) (rest : List Whir.Level) (s : WhirState) :
-    whirLevels logN laneFolds eb index (level :: next :: rest) s =
-      sumcheck s.claim 3 (List.replicate level.fold none) >>= fun r ↦
-        midTail logN laneFolds eb index level next rest (roundsSt s r) r.1 := by
-  simp only [midTail, midTailC, bind_eq]
-  rfl
 
 /-! ### The doom and the hypotheses -/
 
@@ -1487,22 +1377,6 @@ noncomputable def finalQueriesSpec {εmax e : ENNReal} {Pre : List Ev → Prop}
 
 /-! ### The program -/
 
-/-- The final level after its fold rounds `alphas` (in the state `s`). -/
-def finalTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
-    (s : WhirState) (alphas : List E) : VerifierProgram Unit :=
-  readScalars (2 ^ (logN - s.alphas.length)) >>= fun folded ↦
-  grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
-  (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
-    queryOpenings index qs >>= fun words ↦
-    VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
-      foldRow (lanesOf index row) alphas =
-        novelEval folded (subspaceAt (logN - s.alphas.length) (K.ofBits qq)))) >>= fun _ ↦
-  sumcheck s.claim 3 (List.replicate (logN - s.alphas.length) none) >>= fun r ↦
-  VerifierProgram.require (s.glued.foldl
-      (fun weight glued ↦ weight + glued.scalar * glued.weightAt ((s.alphas ++ r.1).drop glued.foldStart))
-      (eb ((s.alphas ++ r.1).drop laneFolds ++ (s.alphas ++ r.1).take laneFolds)) *
-    multilinearEval folded r.1 = r.2)
-
 /-- `finalTail`, returning the final polynomial's coefficients. -/
 def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
     (s : WhirState) (alphas : List E) : VerifierProgram (List E) :=
@@ -1519,23 +1393,6 @@ def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level :
       (eb ((s.alphas ++ r.1).drop laneFolds ++ (s.alphas ++ r.1).take laneFolds)) *
     multilinearEval folded r.1 = r.2) >>= fun _ ↦
   VerifierProgram.ret folded
-
-theorem finalTailG_unit (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
-    (s : WhirState) (alphas : List E) :
-    finalTailG logN laneFolds eb index level s alphas >>= (fun _ ↦ VerifierProgram.ret ()) =
-      finalTail logN laneFolds eb index level s alphas := by
-  have hu : ∀ p : VerifierProgram Unit, p.bind (fun _ ↦ VerifierProgram.ret ()) = p := fun p ↦ by
-    conv_rhs => rw [← VerifierProgram.bind_ret p]
-  simp only [finalTailG, finalTail, bind_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind,
-    hu]
-
-theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
-    (level : Whir.Level) (s : WhirState) :
-    whirLevels logN laneFolds eb index [level] s =
-      sumcheck s.claim 3 (List.replicate level.fold none) >>= fun r ↦
-        finalTail logN laneFolds eb index level (roundsSt s r) r.1 := by
-  simp only [whirLevels, finalTail, bind_eq, VerifierProgram.bind_assoc]
-  rfl
 
 /-! ### The terminal weight -/
 
@@ -2118,46 +1975,6 @@ inductive WhirTrace where
   | final (alphas : List E) (folded : List E)
   | mid (alphas : List E) (rest : WhirTrace)
 
-/-- **The levels, returning their trace**: `whirLevels` with the same events. -/
-def whirLevelsG (logN laneFolds : ℕ) (eb : List E → E) :
-    ℕ → List Whir.Level → WhirState → VerifierProgram WhirTrace
-  | _, [], _ => VerifierProgram.fail
-  | index, [level], s => sumcheck s.claim 3 (List.replicate level.fold none) >>= fun r ↦
-      finalTailG logN laneFolds eb index level (roundsSt s r) r.1 >>= fun folded ↦
-        VerifierProgram.ret (.final r.1 folded)
-  | index, level :: next :: rest, s => sumcheck s.claim 3 (List.replicate level.fold none) >>=
-      fun r ↦ midTailC logN index level next (fun s' ↦
-        whirLevelsG logN laneFolds eb (index + 1) (next :: rest) s' >>= fun tr ↦
-          VerifierProgram.ret (.mid r.1 tr)) (roundsSt s r) r.1
-
-theorem midTailC_bind {α β : Type} (logN index : ℕ) (level next : Whir.Level)
-    (k : WhirState → VerifierProgram α) (g : α → VerifierProgram β) (s : WhirState)
-    (alphas : List E) :
-    (midTailC logN index level next k s alphas).bind g =
-      midTailC logN index level next (fun s' ↦ (k s').bind g) s alphas := by
-  simp only [midTailC, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
-
-/-- The ghost levels, their trace dropped, are the levels. -/
-theorem whirLevelsG_unit (logN laneFolds : ℕ) (eb : List E → E) :
-    ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
-      (whirLevelsG logN laneFolds eb index levels s).bind (fun _ ↦ VerifierProgram.ret ()) =
-        whirLevels logN laneFolds eb index levels s
-  | index, [], s => by simp [whirLevelsG, whirLevels, VerifierProgram.bind]
-  | index, [level], s => by
-    rw [whirLevels_final]
-    simp only [whirLevelsG, VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
-      VerifierProgram.ret_bind]
-    refine congrArg (VerifierProgram.bind _) (funext fun r ↦ ?_)
-    rw [← finalTailG_unit, VerifierProgram.bind_eq]
-  | index, level :: next :: rest, s => by
-    rw [whirLevels_mid]
-    simp only [whirLevelsG, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
-    refine congrArg (VerifierProgram.bind _) (funext fun r ↦ ?_)
-    rw [midTailC_bind, midTail]
-    refine congrArg (fun k ↦ midTailC logN index level next k _ r.1) (funext fun s' ↦ ?_)
-    simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
-    exact whirLevelsG_unit logN laneFolds eb (index + 1) (next :: rest) s'
-
 /-- **A trace is good** from level `i` with predicate `B`: through each level's rounds, the final
 polynomial's descent is good (`FinGood`); the final polynomial has its level's length. -/
 def traceGood (codes : ℕ → LevelCode) :
@@ -2168,72 +1985,7 @@ def traceGood (codes : ℕ → LevelCode) :
       rounds.length = (codes i).ℓ ∧
         traceGood codes (i + 1) (nextPred i (codes i) (codes (i + 1)) h B rounds) rest cs
 
-/-- **The levels' specification**: from level `i`'s doom with a stable predicate `B`, every
-group escapes within `εmax` after its grind, and an accepting return has a good trace. -/
-noncomputable def levelsSpec (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ)
-    (RB : ∀ j, RoundBounds (codes j) εmax) :
-    (levels : List Whir.Level) → (i pre : ℕ) → LadderOK codes εmax i levels →
-      (B : List (ℕ × ℕ × Word) → TPred) → PredStable i B → (s : WhirState) →
-      Spec (whirLevelsG μ ℓ₀ w i levels s)
-        (fun h ↦ LevelPre μ ℓ₀ w i (codes i) pre B s (commits h))
-        (fun tr h ↦ traceGood codes i B tr (commits h)) εmax 0 0
-  | [], i, pre, _, B, _, s =>
-    (Spec.fail (Pre := fun h ↦ LevelPre μ ℓ₀ w i (codes i) pre B s (commits h))
-      (Post := fun tr h ↦ traceGood codes i B tr (commits h))).mono (fun _ h ↦ h) (fun _ _ h ↦ h)
-      le_rfl le_rfl le_rfl
-  | [level], i, pre, hA, B, hB, s =>
-    ((foldRoundsSpec μ ℓ₀ w i (codes i) pre B
-        (fun cs ↦ ShapeOK i (codes i) cs ∧ cs.length = i + 1) hw hℓ₀ (RB i) level.fold s []
-        (by simp [hA.1])).bind' fun r ↦
-      ((finalTailSpec μ ℓ₀ w i (codes i) pre B level hw hℓ₀ ⟨hA.1, hA.2.1⟩ hA.2.2 hB
-          (roundsSt s r) r.1).mono
-        (fun _ hp ↦ ⟨⟨by simpa using hp.1.1, hp.1.2⟩, by rw [hp.2, hA.1]⟩)
-        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun folded ↦
-      Spec.ret (Post := fun tr h ↦ traceGood codes i B tr (commits h)) (.final r.1 folded)).mono
-      (fun _ hp ↦ ⟨hp.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  | level :: next :: rest, i, pre, hA, B, hB, s =>
-    ((foldRoundsSpec μ ℓ₀ w i (codes i) pre B
-        (fun cs ↦ ShapeOK i (codes i) cs ∧ cs.length = i + 1) hw hℓ₀ (RB i) level.fold s []
-        (by simp [hA.1])).bind' fun r ↦
-      if hr : r.1.length = (codes i).ℓ then
-      (midTailSpec μ ℓ₀ w i (codes i) (codes (i + 1)) pre B μ level next rfl
-        ⟨hA.1, hA.2.1⟩ hA.2.2.2.head hA.2.2.1 hB (roundsSt s r) r.1 _
-        (fun s' ↦
-          ((levelsSpec hw hℓ₀ RB (next :: rest) (i + 1) (pre + (codes i).ℓ) hA.2.2.2
-            (nextPred i (codes i) (codes (i + 1)) hA.2.2.1.hκ B r.1)
-            (predStable_nextPred hB r.1) s').bind' fun tr ↦
-          (Spec.ret (Post := fun tr h ↦ traceGood codes i B tr (commits h))
-            (.mid r.1 tr)).mono (fun _ h ↦ ⟨hA.2.2.1.hκ, hr, h⟩) (fun _ _ h ↦ h) le_rfl
-            le_rfl le_rfl))).mono
-        (fun _ hp ↦ ⟨⟨by simpa using hp.1.1, hp.1.2⟩, hr⟩)
-        (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun _ hp ↦ hr (by rw [hp.2, hA.1])) (fun _ _ h ↦ h) le_rfl zero_le
-        le_rfl).mono
-      (fun _ hp ↦ ⟨hp.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
 /-! ### The opening -/
-
-/-- `verifyWhir`, returning its trace. -/
-def verifyWhirG (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → E) :
-    VerifierProgram WhirTrace :=
-  liftOption (Whir.ladder logN logInvRate) >>= fun config ↦
-    whirLevelsG logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
-
-theorem verifyWhirG_eq {R : ℕ} {t : E} {level : Whir.Level} {rest : List Whir.Level}
-    (hc : Whir.ladder μ R = some (level :: rest)) :
-    verifyWhirG μ R t w = whirLevelsG μ level.fold w 0 (level :: rest) ⟨t, [], []⟩ := by
-  rw [verifyWhirG, hc]
-  rfl
-
-/-- The ghost opening, its trace dropped, is the opening. -/
-theorem verifyWhirG_unit (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → E) :
-    (verifyWhirG logN logInvRate target evaluateBasis).bind (fun _ ↦ VerifierProgram.ret ()) =
-      verifyWhir logN logInvRate target evaluateBasis := by
-  unfold verifyWhirG verifyWhir
-  rcases Whir.ladder logN logInvRate with _ | config
-  · rfl
-  · simp only [Verifier.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind]
-    exact whirLevelsG_unit _ _ _ _ _ _
 
 /-- WHIR's starting relation, relativised to the bad stacks `Bad`: the level-0 commitment is the
 history's only one, of level 0's shape, and every bad candidate of its word violates `(w, t)`. -/
@@ -2241,24 +1993,6 @@ def WhirPre (μ R : ℕ) (P₀ : LevelCode) (w : List E → E) (t : E) (Bad : Co
     (cs : List (ℕ × ℕ × Word)) : Prop :=
   ShapeOK 0 P₀ cs ∧ cs.length = 1 ∧
     ∀ q ∈ Candidates μ R P₀.A (wordOf cs 0), Bad q → ¬ StackClaim.Holds μ (w, t) q
-
-/-- **The specification of the WHIR opening.** From `WhirPre`, every group of challenges escapes
-within `εmax` after its grind, and an accepting return has a good trace from level 0's
-predicate. -/
-noncomputable def whirSpec {R : ℕ} {t : E} {level : Whir.Level} {rest : List Whir.Level}
-    (hc : Whir.ladder μ R = some (level :: rest)) (hℓ : level.fold = laneBits)
-    (hμ : laneBits ≤ μ) (hκ₀ : (codes 0).κ = μ - laneBits) (hR₀ : (codes 0).R = R)
-    (hthr : (codes 0).deg < (codes 0).A) (hw : IsMultiaffine μ w)
-    (RB : ∀ j, RoundBounds (codes j) εmax) (hA : LadderOK codes εmax 0 (level :: rest))
-    (Bad : Column μ → Prop) :
-    Spec (verifyWhirG μ R t w) (fun h ↦ WhirPre μ R (codes 0) w t Bad (commits h))
-      (fun tr h ↦ traceGood codes 0 (lvl0Pred μ Bad) tr (commits h)) εmax 0 0 :=
-  Spec.congr (by rw [verifyWhirG_eq hc, hℓ])
-    ((levelsSpec (ℓ₀ := laneBits) hw hμ RB (level :: rest) 0 0 hA (lvl0Pred μ Bad)
-      (predStable_lvl0Pred μ Bad) ⟨t, [], []⟩).mono
-      (fun h hp ↦ levelPre_zero (codes 0) hκ₀ hR₀ (by rw [← hA.head.1, hℓ]) hμ hthr w t Bad
-        (commits h) hp.1 hp.2.1 hp.2.2)
-      (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 /-! ### The stacked opening -/
 
@@ -2316,24 +2050,6 @@ def StackedPre (μ R A₀ : ℕ) (claims : List StackClaim) (Bad : Column μ →
   ShapeOK₀ μ R cs ∧
     ∀ q ∈ Candidates μ R A₀ (wordOf cs 0), Bad q → ∃ c ∈ claims, ¬ StackClaim.Holds μ c q
 
-/-- `verifyStackedOpening`, returning the opening's trace, in the normal form
-`verifyStackedOpening_nf`. -/
-def verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List StackClaim) :
-    VerifierProgram WhirTrace :=
-  (VerifierProgram.require (StackedOk claims)).bind fun _ ↦ VerifierProgram.sampleChallenge.bind fun c ↦
-    verifyWhirG stackLog logInvRate (dot (powers c claims.length) (claims.map (·.2)))
-      fun point ↦ dot (powers c claims.length) (claims.map fun cl ↦ cl.1 point)
-
-/-- The ghost stacked opening, its trace dropped, is the stacked opening. -/
-theorem verifyStackedOpeningG_unit (stackLog logInvRate : ℕ) (claims : List StackClaim) :
-    (verifyStackedOpeningG stackLog logInvRate claims).bind (fun _ ↦ VerifierProgram.ret ()) =
-      verifyStackedOpening stackLog logInvRate claims := by
-  rw [verifyStackedOpening_nf, verifyStackedOpeningG]
-  simp only [VerifierProgram.bind_assoc]
-  refine congrArg (VerifierProgram.bind _) (funext fun _ ↦
-    congrArg (VerifierProgram.bind _) (funext fun c ↦ ?_))
-  exact verifyWhirG_unit _ _ _ _
-
 /-- `ShapeOK₀` is level 0's shape. -/
 theorem shapeOK_of_shapeOK₀ {μ R : ℕ} {P₀ : LevelCode} (hκ₀ : P₀.κ = μ - laneBits)
     (hR₀ : P₀.R = R) (hℓ : P₀.ℓ = laneBits) {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀ μ R cs) :
@@ -2376,56 +2092,6 @@ theorem card_batch_bad_le {μ : ℕ} (claims : List StackClaim) (C : Set (Column
   · obtain ⟨c, hc, hnot⟩ := hviol q ((Set.Finite.mem_toFinset hC).mp hq)
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hc
     exact card_powerBatch_eq_zero_le (d q) ⟨⟨k, hk⟩, by simp only [d, sub_ne_zero]; exact hnot⟩
-
-open Classical in
-/-- **The specification of the stacked opening.** From `StackedPre` (every candidate at level 0's
-threshold violates one of the `J ≤ 512` claims), the batching challenge escapes with probability
-at most `eBatch J L₀ = (J − 1)·L₀/|E|`, `L₀` a bound on the candidates, and the opening
-(`whirSpec`) follows. -/
-noncomputable def stackedSpec {R : ℕ} {level : Whir.Level} {rest : List Whir.Level}
-    (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1)
-    (hc : Whir.ladder μ R = some (level :: rest)) (hℓ : level.fold = laneBits)
-    (hμ : laneBits ≤ μ) (hκ₀ : (codes 0).κ = μ - laneBits) (hR₀ : (codes 0).R = R)
-    (hthr : (codes 0).deg < (codes 0).A) (RB : ∀ j, RoundBounds (codes j) εmax)
-    (hA : LadderOK codes εmax 0 (level :: rest)) (L₀ : ℕ)
-    (hfin : ∀ W, (Candidates μ R ((codes 0).A) W).Finite)
-    (hL₀ : ∀ W, (Candidates μ R ((codes 0).A) W).ncard ≤ L₀) (Bad : Column μ → Prop) :
-    Spec (verifyStackedOpeningG μ R claims)
-      (fun h ↦ StackedPre μ R ((codes 0).A) claims Bad (commits h))
-      (fun tr h ↦ traceGood codes 0 (lvl0Pred μ Bad) tr (commits h)) εmax
-      (eBatch claims.length L₀) 0 :=
-  by
-  have hℓ₀ : (codes 0).ℓ = laneBits := by rw [← hA.head.1, hℓ]
-  let Pre := fun h ↦ StackedPre μ R ((codes 0).A) claims Bad (commits h)
-  let wρ := fun ρ : E ↦ fun point ↦ dot (powers ρ claims.length) (claims.map fun c ↦ c.1 point)
-  let tρ := fun ρ : E ↦ dot (powers ρ claims.length) (claims.map (·.2))
-  have S0 : Spec VerifierProgram.sampleChallenge Pre
-      (fun ρ h ↦ WhirPre μ R (codes 0) (wρ ρ) (tρ ρ) Bad (commits h))
-      εmax (eBatch claims.length L₀ + 0) 0 :=
-    Spec.sampleE (eBatch claims.length L₀) fun h₀ hp ↦ by
-      have hfinB : {q ∈ Candidates μ R ((codes 0).A) (wordOf (commits h₀) 0) | Bad q}.Finite :=
-        (hfin _).subset fun q hq ↦ hq.1
-      rw [eBatch, ENNReal.div_eq_inv_mul]
-      refine mul_le_mul' le_rfl (Nat.cast_le.mpr ((card_le_card fun ρ hρ ↦ ?_).trans
-        ((card_batch_bad_le claims _ hfinB (by intro q hq; exact hp.2 q hq.1 hq.2)).trans ?_)))
-      · simp only [mem_filter, mem_univ, true_and, commits_append_sample] at hρ ⊢
-        by_contra hno
-        exact hρ ⟨shapeOK_of_shapeOK₀ hκ₀ hR₀ hℓ₀ hp.1, hp.1.1,
-          fun q hq hb hh ↦ hno ⟨q, ⟨hq, hb⟩, hh⟩⟩
-      · rw [mul_comm]
-        exact Nat.mul_le_mul_left _
-          ((Set.ncard_le_ncard (by intro q hq; exact hq.1) (hfin _)).trans (hL₀ _))
-  have F0 : ∀ ρ, Spec (verifyWhirG μ R (tρ ρ) (wρ ρ))
-      (fun h ↦ WhirPre μ R (codes 0) (wρ ρ) (tρ ρ) Bad (commits h))
-      (fun tr h ↦ traceGood codes 0 (lvl0Pred μ Bad) tr (commits h)) εmax 0 0 :=
-    fun ρ ↦ whirSpec (codes := codes) hc hℓ hμ hκ₀ hR₀ hthr (isMultiaffine_batched claims hcl ρ)
-      RB hA Bad
-  have S1 := Spec.bind S0 F0
-  have S2 : Spec (VerifierProgram.require (StackedOk claims)) Pre (fun _ ↦ Pre)
-      εmax (eBatch claims.length L₀ + 0) (eBatch claims.length L₀ + 0) :=
-    Spec.require fun _ hp _ ↦ hp
-  have S3 := Spec.bind S2 fun _ ↦ S1
-  exact S3.mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
 
 end
 

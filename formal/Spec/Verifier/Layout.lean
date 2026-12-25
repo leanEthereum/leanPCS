@@ -258,14 +258,6 @@ def inputWordWindows (v : Nat) : List Window :=
   else if v < iwPartLo + 3 then [⟨partBSlot, 0, 16 * (v - iwPartLo + 1), 0⟩]
   else [⟨partASlot, 0, 16 * (v - iwPartLo - 2), 0⟩]
 
-/-- A row's input words, from its input lanes, its flag word and its partial fills `part_b` and
-`part_a`. -/
-def inputWords (lanes : KeccakState) (flags partB partA : UInt64) : List UInt64 :=
-  let slot := fun s ↦
-    if s = flagSlot then flags else if s = partBSlot then partB
-    else if s = partASlot then partA else Keccak.lane lanes s
-  (List.range keccakInputWords).map fun v ↦ wordOf (inputWordWindows v) slot
-
 /-- `KECCAK`'s flags, bit `k` of its flag word `F` (`keccakFlagWord`, `LeanIsa.lean`): the message
 cells' layout, the written state's, the value slots read, then the write mode, exactly one: the
 state, its first two cells (`two`), or one of the eight placed writes, `place = 2c` at
@@ -275,7 +267,6 @@ def keccakFlagOutOdd : Nat := 1
 /-- The input's bytes `42…61` and `62…81` are the values in the slots `o_x0` and `o_x1`. -/
 def keccakFlagVal : Nat := 2
 def keccakFlagState : Nat := 3
-def keccakFlagTwo : Nat := 4
 def keccakFlagPlace : Nat := 5
 
 /-- The message cells a `KECCAK` reads, a block's nine; the capacity cells it reads, lanes

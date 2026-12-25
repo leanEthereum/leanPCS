@@ -15,7 +15,6 @@ public import KeccakVmProofs.Lv42.Parameters.Flock
 public import LeanVM.Parameters.Field
 public import LeanVM.Protocol.Field
 public import KeccakVmProofs.Lv42.Protocol.ToArkLib.Flock.BlockR1CS
-public import LeanVM.Protocol.ToArkLib.Oracles
 public import LeanVM.Protocol.ToCompPoly.Multilinear
 public import CompPoly.Multivariate.Basic
 

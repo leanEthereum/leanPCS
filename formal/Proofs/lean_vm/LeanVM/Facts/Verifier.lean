@@ -11,7 +11,8 @@ module
 
 public import Spec.Field
 import Fast.Keccak
-public import LeanVM.Protocol.RunWithHash
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
 
 namespace LeanVM.Protocol.Verifier
 
@@ -34,27 +35,6 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
   rw [selectorPoint_drop, Placement.stackPoint]
 
 open LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
-
-/-- `E(0, 1, 0)`, the generator `y` of `E` over `K`, `y^3 = y + 1`. -/
-def yE : E := E.ofLimbs 0 1 0
-
-/-- `PACK_BITS` (`crates/verifier/src/keccak.rs`): a pack is `2 ^ PACK_BITS` consecutive
-steps. -/
-def packBits : ℕ := 4
-
-/-- The steps of a pack, `2 ^ PACK_BITS = 16`. -/
-def pack : ℕ := 16
-
-/-- The deployed seed, with Keccak. -/
-def seed (bytecode : List K) (publicInput : Digest256) : KeccakState :=
-  Id.run (seedWithHash (m := Id) keccak256 keccakF1600 bytecode publicInput)
-
-/-- **The deployed leanVM verifier**: the program's compiled reading with Keccak-256 and
-Keccak-f[1600], from the deployed seed. -/
-def verify (bytecode : List K) (publicInput : Digest256) (π : Proof) : Bool :=
-  Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 (leanVmVerifierProgram bytecode
-      publicInput)
-    (seed bytecode publicInput) π)
 
 end
 end LeanVM.Protocol.Verifier

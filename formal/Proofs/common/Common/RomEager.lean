@@ -184,43 +184,6 @@ theorem run_programmedOn_congr (hk : KeepsAnswers P lookup record base)
     · exact EvalDistEq.bind_congr_of_support _ fun z hz ↦
         ih z.1 z.2 (hbase (fun y hy ↦ nomatch hy) z hz)
 
-/-- From a state whose answers on `P` are the table's, a programmed run ends in a state whose
-answers on `P` are the table's. -/
-theorem lookup_eq_of_mem_support_run_programmedOn (hk : KeepsAnswers P lookup record base)
-    (O : {x // P x} → R₁) (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) {s : σ}
-    (hs : ∀ x (hx : P x) u, lookup s x = some u → u = O ⟨x, hx⟩) :
-    ∀ z ∈ support ((simulateQ (programmedOn P lookup record base O) oa).run s),
-      ∀ x (hx : P x) u, lookup z.2 x = some u → u = O ⟨x, hx⟩ := by
-  induction oa using OracleComp.inductionOn generalizing s with
-  | pure a =>
-    intro z hz
-    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hz
-    subst hz; exact hs
-  | query_bind q k ih =>
-    intro z hz
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map, StateT.run_bind, mem_support_bind_iff] at hz
-    obtain ⟨w, hw, hz⟩ := hz
-    refine ih w.1 ?_ z hz
-    have hbase : (∀ x, q = .inl x → ¬ P x) → w ∈ support ((base q).run s) →
-        ∀ x (hx : P x) u, lookup w.2 x = some u → u = O ⟨x, hx⟩ := fun hq hw x hx u hu ↦
-      hs x hx u (by rw [← hk.ofBase q hq s w hw x hx]; exact hu)
-    rcases q with x | t
-    · by_cases hx : P x
-      · rcases hl : lookup s x with _ | u
-        · rw [programmedOn_run_of_none O hx hl, support_pure, Set.mem_singleton_iff] at hw
-          subst hw
-          intro x' hx' u hu
-          rw [hk.ofRecord s x _ x' hx hx' hl] at hu
-          by_cases e : x' = x
-          · subst e; simpa using hu.symm
-          · exact hs x' hx' u (by simpa [e] using hu)
-        · rw [programmedOn_run_of_some O hx hl, support_pure, Set.mem_singleton_iff] at hw
-          subst hw; exact hs
-      · rw [programmedOn_inl_of_not O hx] at hw
-        exact hbase (fun y hy ↦ Sum.inl.inj hy ▸ hx) hw
-    · exact hbase (fun y hy ↦ nomatch hy) hw
-
 variable [Finite {x // P x}] [SampleableType R₁]
   [SampleableType ({x // P x} → R₁)]
 
@@ -281,34 +244,5 @@ theorem run_lazyOn_evalDistEq (hk : KeepsAnswers P lookup record base)
       · rw [lazyOn_inl_of_not hx]
         exact hbase fun O ↦ programmedOn_inl_of_not O hx
     · exact hbase fun O ↦ rfl
-
-/-- An event of the output and final state has the same probability in the lazy run and in the
-run that draws the table first. -/
-theorem prEvent_run_lazyOn_eq (hk : KeepsAnswers P lookup record base)
-    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) (ev : α × σ → Prop) :
-    Pr{let z ← (simulateQ (lazyOn P lookup record base) oa).run s}[ev z] =
-      Pr{let z ← (($ᵗ ({x // P x} → R₁)) >>= fun O ↦
-        (simulateQ (programmedOn P lookup record base O) oa).run s)}[ev z] :=
-  (run_lazyOn_evalDistEq hk oa s).prEvent_eq ev
-
-/-- A bound on an event that holds in the programmed run of every table holds in the lazy run. -/
-theorem prEvent_run_lazyOn_le_of_forall (hk : KeepsAnswers P lookup record base)
-    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) (ev : α × σ → Prop) {ε : ℝ≥0∞}
-    (h : ∀ O, Pr{let z ← (simulateQ (programmedOn P lookup record base O) oa).run s}[ev z] ≤ ε) :
-    Pr{let z ← (simulateQ (lazyOn P lookup record base) oa).run s}[ev z] ≤ ε :=
-  (prEvent_run_lazyOn_eq hk oa s ev).trans_le (prEvent_bind_le_of_forall_le _ _ _ h)
-
-/-- **The average over the tables.** The probability of an event of the output and final state in
-the lazy run is the average, over the tables on `P`, of its probability in the programmed run. -/
-theorem prEvent_run_lazyOn_eq_sum_div [Fintype ({x // P x} → R₁)]
-    (hk : KeepsAnswers P lookup record base)
-    (oa : OracleComp ((D₁ →ₒ R₁) + spec') α) (s : σ) (ev : α × σ → Prop) :
-    Pr{let z ← (simulateQ (lazyOn P lookup record base) oa).run s}[ev z] =
-      (∑ O : {x // P x} → R₁,
-        Pr{let z ← (simulateQ (programmedOn P lookup record base O) oa).run s}[ev z]) /
-          Fintype.card ({x // P x} → R₁) := by
-  let _ : MeasurableSpace ({x // P x} → R₁) := ⊤
-  rw [prEvent_run_lazyOn_eq hk oa s ev, prEvent_bind_eq_lintegral_of_discrete,
-    SampleableType.evalDist_uniformSample, ProbabilityTheory.lintegral_uniformOn_univ]
 
 end Common

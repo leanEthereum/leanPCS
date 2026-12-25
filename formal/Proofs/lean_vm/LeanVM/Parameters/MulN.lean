@@ -108,12 +108,6 @@ theorem ofBits_mulN (a b : ℕ) : K.ofBits (mulN a b) = K.ofBits a * K.ofBits b 
   rw [BitVec.toNat_ofNat, UInt64.toNat_toBitVec, reduce_toNat, hhi, hlo]
   exact Nat.mod_eq_of_lt (by rw [← hhi, ← hlo, ← reduce_toNat]; exact UInt64.toNat_lt _)
 
-/-- **A product of `K` on its words**: the form a kernel decision multiplies by native operations on
-`ℕ`, rather than bit by bit through `BitVec`. -/
-theorem K.mul_eq_ofBits_mulN (a b : K) :
-    a * b = K.ofBits (mulN a.toBitVec.toNat b.toBitVec.toNat) := by
-  rw [ofBits_mulN, K.ofBits_toNat, K.ofBits_toNat]
-
 end
 
 end LeanVM.Parameters

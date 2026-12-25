@@ -150,28 +150,6 @@ theorem IsLazyBudgetedPotential.ofFreshStep {Φ : σ → ℝ≥0∞} {δ : ℝ�
         rw [add_assoc, Nat.cast_succ, add_one_mul, add_comm δ]
   mono n s := by gcongr; exact_mod_cast Nat.le_succ n
 
-/-- **The size-indexed potential.** For a state size that a fresh query raises by one, a step
-bound `δ k` at states of size `k` gives a budgeted potential: `Φ s` plus the increments of the
-next `n` sizes, `δ (size s) + ⋯ + δ (size s + n - 1)`. -/
-theorem IsLazyBudgetedPotential.ofFreshStepAt {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
-    (h : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s)) :
-    IsLazyBudgetedPotential lookup record
-      (fun n s ↦ Φ s + ∑ i ∈ Finset.range n, δ (size s + i)) where
-  fresh n s t hs := by
-    have e : ∀ u, ∑ i ∈ Finset.range n, δ (size (record s t u) + i) =
-        ∑ i ∈ Finset.range n, δ (size s + (i + 1)) := fun u ↦
-      Finset.sum_congr rfl fun i _ ↦ by rw [hsize s t u hs, Nat.add_right_comm, Nat.add_assoc]
-    simp only [e]
-    rw [sum_add_const_div_card, Finset.sum_range_succ', Nat.add_zero, add_comm _ (δ (size s)),
-      ← add_assoc]
-    gcongr
-    exact h s t hs
-  mono n s := by
-    rw [Finset.sum_range_succ, ← add_assoc]
-    exact le_self_add
-
 omit [∀ t, SampleableType (spec.Range t)] in
 /-- A budgeted potential is monotone in the budget. -/
 theorem IsLazyBudgetedPotential.le_of_le {Φ : ℕ → σ → ℝ≥0∞}
@@ -223,20 +201,6 @@ theorem lintegral_run_le_of_budgeted {impl : QueryImpl spec (StateT σ ProbComp)
     · simp only [hs, pure_bind] at hg ⊢
       exact (ih u n (hrest u) s₀ hg).trans (hΦ.mono n s₀)
 
-/-- **The potential bound.** If `Φ` rises by at most `δ` per fresh query, a computation with at
-most `Q` queries, run against a lazy sampler from `s₀`, has expected payoff at most
-`Φ s₀ + Q · δ` for every payoff bounded on reachable outcomes by `Φ` of the final state. -/
-theorem lintegral_run_le_of_freshStepBound {impl : QueryImpl spec (StateT σ ProbComp)}
-    (himpl : IsLazySampler lookup record impl) {α : Type}
-    [MeasurableSpace (α × σ)] [DiscreteMeasurableSpace (α × σ)]
-    {Φ : σ → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : LazyFreshStepBound lookup record Φ δ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (s₀ : σ) (g : α × σ → ℝ≥0∞)
-    (hg : ∀ z ∈ support ((simulateQ impl oa).run s₀), g z ≤ Φ z.2) :
-    ∫⁻ z, g z ∂𝒟[(simulateQ impl oa).run s₀] ≤ Φ s₀ + Q * δ :=
-  lintegral_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStep hΦ) oa Q hQ s₀ g
-    fun z hz ↦ by simpa using hg z hz
-
 /-! ## Probability bounds -/
 
 /-- **Markov at one, budgeted form.** An event on reachable outcomes that forces `1 ≤ Φ 0` of
@@ -270,23 +234,6 @@ theorem prEvent_run_le_of_freshStepBound {impl : QueryImpl spec (StateT σ ProbC
     Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤ Φ s₀ + Q * δ :=
   prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStep hΦ) oa Q hQ s₀ ev
     fun z hz h ↦ by simpa using hev z hz h
-
-/-- **Markov at one, size-indexed form.** For a state size that a fresh query raises by one, if
-a fresh query at a state of size `k` raises `Φ` by at most `δ k` in expectation, an event that
-forces `1 ≤ Φ` has probability at most `Φ s₀ + δ (size s₀) + ⋯ + δ (size s₀ + Q - 1)`. -/
-theorem prEvent_run_le_of_freshStepAt {impl : QueryImpl spec (StateT σ ProbComp)}
-    (himpl : IsLazySampler lookup record impl) {α : Type}
-    {Φ : σ → ℝ≥0∞} {δ : ℕ → ℝ≥0∞} (size : σ → ℕ)
-    (hsize : ∀ s t u, lookup s t = none → size (record s t u) = size s + 1)
-    (hΦ : ∀ (s : σ) (t : spec.Domain), lookup s t = none →
-      (∑ u, Φ (record s t u)) / Fintype.card (spec.Range t) ≤ Φ s + δ (size s))
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (s₀ : σ) (ev : α → σ → Prop)
-    (hev : ∀ z ∈ support ((simulateQ impl oa).run s₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ impl oa).run s₀}[ev z.1 z.2] ≤
-      Φ s₀ + ∑ i ∈ Finset.range Q, δ (size s₀ + i) :=
-  prEvent_run_le_of_budgeted himpl (IsLazyBudgetedPotential.ofFreshStepAt size hsize hΦ) oa Q hQ
-    s₀ ev fun z hz h ↦ by simpa using hev z hz h
 
 /-! ## Sequencing and transport -/
 
@@ -356,61 +303,6 @@ theorem randomOracle_isLazySampler :
       spec.randomOracle :=
   fun t c ↦ randomOracle.run_eq t c
 
-/-- `Φ` rises by at most `δ` in expectation at every fresh random-oracle query: from every
-cache `c` and point `t` with `c t = none`, the average of `Φ` over the caches that record a
-uniform answer at `t` is at most `Φ c + δ`. -/
-abbrev FreshStepBound (Φ : spec.QueryCache → ℝ≥0∞) (δ : ℝ≥0∞) : Prop :=
-  LazyFreshStepBound (fun (c : spec.QueryCache) t ↦ c t) (fun c t u ↦ c.cacheQuery t u) Φ δ
-
-/-- **The potential bound for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, a
-computation with at most `Q` queries, run against the lazy random oracle from `c₀`, has
-expected payoff at most `Φ c₀ + Q · δ` for every payoff bounded on reachable outcomes by `Φ` of
-the final cache; in particular the expected potential of the final cache is at most
-`Φ c₀ + Q · δ`. -/
-theorem lintegral_run_randomOracle_le_of_freshStepBound {α : Type}
-    [MeasurableSpace (α × spec.QueryCache)] [DiscreteMeasurableSpace (α × spec.QueryCache)]
-    {Φ : spec.QueryCache → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : FreshStepBound Φ δ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (c₀ : spec.QueryCache) (g : α × spec.QueryCache → ℝ≥0∞)
-    (hg : ∀ z ∈ support ((simulateQ spec.randomOracle oa).run c₀), g z ≤ Φ z.2) :
-    ∫⁻ z, g z ∂𝒟[(simulateQ spec.randomOracle oa).run c₀] ≤ Φ c₀ + Q * δ :=
-  lintegral_run_le_of_freshStepBound randomOracle_isLazySampler hΦ oa Q hQ c₀ g hg
-
-/-- The expected potential of the final cache is at most `Φ c₀ + Q · δ`. -/
-theorem lintegral_potential_run_randomOracle_le {α : Type}
-    [MeasurableSpace (α × spec.QueryCache)] [DiscreteMeasurableSpace (α × spec.QueryCache)]
-    {Φ : spec.QueryCache → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : FreshStepBound Φ δ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q) (c₀ : spec.QueryCache) :
-    ∫⁻ z, Φ z.2 ∂𝒟[(simulateQ spec.randomOracle oa).run c₀] ≤ Φ c₀ + Q * δ :=
-  lintegral_run_randomOracle_le_of_freshStepBound hΦ oa Q hQ c₀ (fun z ↦ Φ z.2)
-    fun _ _ ↦ le_rfl
-
-/-- **Markov at one for `randomOracle`.** If `Φ` rises by at most `δ` per fresh query, an event
-on reachable outcomes that forces `1 ≤ Φ` of the final cache has probability at most
-`Φ c₀ + Q · δ` after a run with at most `Q` queries from `c₀`. -/
-theorem prEvent_run_randomOracle_le_of_freshStepBound {α : Type}
-    {Φ : spec.QueryCache → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : FreshStepBound Φ δ)
-    (oa : OracleComp spec α) (Q : ℕ) (hQ : IsTotalQueryBound oa Q)
-    (c₀ : spec.QueryCache) (ev : α → spec.QueryCache → Prop)
-    (hev : ∀ z ∈ support ((simulateQ spec.randomOracle oa).run c₀), ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ spec.randomOracle oa).run c₀}[ev z.1 z.2] ≤ Φ c₀ + Q * δ :=
-  prEvent_run_le_of_freshStepBound randomOracle_isLazySampler hΦ oa Q hQ c₀ ev hev
-
-/-- **Sequencing for `randomOracle`.** A first stage with at most `Q₁` queries followed by a
-second stage, reading the first stage's output, with at most `Q₂` queries: an event that forces
-`1 ≤ Φ` of the final cache has probability at most `Φ c₀ + (Q₁ + Q₂) · δ`. -/
-theorem prEvent_run_randomOracle_bind_le_of_freshStepBound {α β : Type}
-    {Φ : spec.QueryCache → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : FreshStepBound Φ δ)
-    (oa : OracleComp spec α) (ob : α → OracleComp spec β) (Q₁ Q₂ : ℕ)
-    (hQ₁ : IsTotalQueryBound oa Q₁) (hQ₂ : ∀ a, IsTotalQueryBound (ob a) Q₂)
-    (c₀ : spec.QueryCache) (ev : β → spec.QueryCache → Prop)
-    (hev : ∀ z ∈ support ((simulateQ spec.randomOracle (oa >>= ob)).run c₀),
-      ev z.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← (simulateQ spec.randomOracle (oa >>= ob)).run c₀}[ev z.1 z.2] ≤
-      Φ c₀ + (Q₁ + Q₂ : ℕ) * δ :=
-  prEvent_run_randomOracle_le_of_freshStepBound hΦ (oa >>= ob) (Q₁ + Q₂)
-    (isTotalQueryBound_bind hQ₁ hQ₂) c₀ ev hev
-
 /-! ## The adversary-then-verifier experiment -/
 
 /-- The experiment: the adversary `A` runs against the lazy random oracle from the empty cache,
@@ -431,36 +323,6 @@ theorem romExperiment_eq {α : Type} (A : OracleComp spec α) (V : α → Oracle
   rw [romExperiment, run_simulateQ_bind]
   refine bind_congr fun p ↦ ?_
   rw [simulateQ_map, StateT.run_map]
-
-omit [∀ t, Fintype (spec.Range t)] in
-/-- An adversary whose output is mapped by `f` is the experiment of the adversary against the
-verifier composed with `f`, mapped. -/
-theorem romExperiment_map {α β : Type} (f : α → β) (A : OracleComp spec α)
-    (V : β → OracleComp spec Bool) :
-    romExperiment (f <$> A) V =
-      (fun z ↦ ((f z.1.1, z.1.2), z.2)) <$> romExperiment A (fun a ↦ V (f a)) := by
-  have h : (f <$> A >>= fun b ↦ (b, ·) <$> V b) =
-      (fun z : α × Bool ↦ (f z.1, z.2)) <$> (A >>= fun a ↦ (a, ·) <$> V (f a)) := by
-    simp [map_bind, bind_map_left, Functor.map_map]
-  rw [romExperiment, romExperiment, h, simulateQ_map, StateT.run_map]
-
-/-- **The experiment bound.** If `Φ` vanishes on the empty cache and rises by at most `δ` per
-fresh query, an adversary with at most `Q_A` queries and a verifier with at most `Q_V` queries
-make the verifier accept while `bad` holds of the adversary's output and the final cache with
-probability at most `(Q_A + Q_V) · δ`, provided acceptance and `bad` force `1 ≤ Φ` of the final
-cache on every reachable outcome. -/
-theorem prEvent_romExperiment_le {α : Type}
-    {Φ : spec.QueryCache → ℝ≥0∞} {δ : ℝ≥0∞} (hΦ : FreshStepBound Φ δ) (hΦ₀ : Φ ∅ = 0)
-    (A : OracleComp spec α) (V : α → OracleComp spec Bool) (Q_A Q_V : ℕ)
-    (hA : IsTotalQueryBound A Q_A) (hV : ∀ a, IsTotalQueryBound (V a) Q_V)
-    (bad : α → spec.QueryCache → Prop)
-    (hbad : ∀ z ∈ support (romExperiment A V), z.1.2 = true → bad z.1.1 z.2 → 1 ≤ Φ z.2) :
-    Pr{let z ← romExperiment A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤ (Q_A + Q_V : ℕ) * δ := by
-  have h := prEvent_run_randomOracle_bind_le_of_freshStepBound hΦ A
-    (fun a ↦ (a, ·) <$> V a) Q_A Q_V hA
-    (fun a ↦ (isQueryBound_map_iff (V a) _ Q_V _ _).mpr (hV a)) ∅
-    (fun r c ↦ r.2 = true ∧ bad r.1 c) (fun z hz h ↦ hbad z hz h.1 h.2)
-  rwa [hΦ₀, zero_add] at h
 
 end Cache
 

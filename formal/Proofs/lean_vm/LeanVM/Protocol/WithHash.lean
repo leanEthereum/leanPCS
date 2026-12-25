@@ -9,9 +9,10 @@
 
 module
 
-public import LeanVM.Protocol.RunWithHash
+public import Common.FieldLaws
+public import Spec.Verifier.Lib
 public import LeanVM.Protocol.HashKit
-public import Security.LeanVmSoundness
+public import Security.Probability
 public import LeanVM.Protocol.ExperimentVcv
 
 /-!
@@ -75,68 +76,7 @@ variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakSt
 def findNonceBelow (bits : ℕ) (sp : Sponge) (fuel : ℕ) : m (Option E) :=
   searchM F bits sp 0 fuel
 
-/-- The specification's bound on the nonces of a proof-of-work search is `2^25`. -/
-theorem grindTries_eq : grindTries = 2 ^ 25 := rfl
-
-/-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
-so far, each with its row width: the bytes the proof holds from there on, or `none` if a
-proof-of-work search finds no nonce below `fuel`. A rejection, and an opening of a missing
-commitment, end the proof. -/
-def runFromWithHash (fuel : ℕ) {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List (Tree × ℕ) → m (Option Bytes)
-  | .ret _, _, _, _ => pure (some [])
-  | .fail, _, _, _ => pure (some [])
-  | .read k, S, sp, cs => do
-    let sp' ← absorb F sp (Script.msgOf S) dsObserve
-    let r ← runFromWithHash fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
-    pure (r.map ((Script.msgOf S).toBytes ++ ·))
-  | .sample k, S, sp, cs => do
-    let r ← squeeze F sp
-    runFromWithHash fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
-  | .grind bits k, S, sp, cs => do
-    match ← findNonceBelow F bits sp fuel with
-    | none => pure none
-    | some n => do
-      let r ← absorbNonce F sp n
-      let t ← runFromWithHash fuel k (Script.afterGrind S) r.2 cs
-      pure (t.map (n.toBytes ++ ·))
-  | .commit ht _ row k, S, sp, cs => do
-    let tree ← buildTreeWithHash H ht (Script.wordOf S)
-    let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
-    let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFromWithHash fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
-    pure (r.map (digestBytes tree.root ++ ·))
-  | .query i ps k, S, sp, cs => match cs[i]? with
-    | none => pure (some [])
-    | some (tree, row) => do
-      let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
-      let r ← runFromWithHash fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map (· ++ tree.openingBytes row ps))
-
-/-- **A proof from a script**: the script run against the program from the seed, or `none` if a
-proof-of-work search finds no nonce below `fuel`. -/
-def runScriptWithHash (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : KeccakState)
-    (fuel : ℕ) :
-    m (Option Proof) :=
-  runFromWithHash H F fuel P (some S) ⟨seed, [], none⟩ []
-
 end Run
-
-/-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
-`2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
-within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
-def proveWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState)
-    (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option
-        Proof) :=
-  match witness? prog input t with
-  | none => pure none
-  | some W =>
-    if 1 ≤ ρ ∧ ρ ≤ 4 then do
-      let seed ← seedWithHash H F (bytecodeWords prog) (publicInputDigest input)
-      runScriptWithHash H F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
-        (honestScript W ρ (publicInputDigest input)) seed fuel
-    else pure none
 
 end LeanVM.Prover
 
@@ -149,13 +89,6 @@ open Common (permutationOracleSpec PermutationEdges)
 open scoped ENNReal
 
 /-! ### The verifier with a hash, and the oracle calls -/
-
-/-- **The leanVM verifier**, for a hash function `H` and a permutation `F` in any monad `m`: does
-`proof` show that `prog` runs on `input`? -/
-def verifierWithHash {m : Type → Type} [Monad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState)
-    (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : m Bool :=
-  verifyWithHash H F (bytecodeWords prog) (publicInputDigest input) proof
 
 /-! ### The oracle calls -/
 
@@ -189,22 +122,6 @@ def _root_.LeanVM.Protocol.Compile.HashKit.callHash {dw : ℕ} (kit : HashKit dw
     OracleComp (HashCalls dw) (Digest dw) :=
   liftM ((HashCalls dw).query (.inl (x ++ kit.tag)))
 
-
-/-- An honest prover: from a statement, an execution, the commitment's rate exponent `ρ` and a
-fuel of nonces per proof of work, a proof, or `none` when it makes none, computed with calls to
-Keccak-256 and Keccak-f[1600] (`KeccakCalls`), which the model answers. -/
-abbrev HonestProverWithHash : Type :=
-  (prog : LeanIsaProgram) → (input : PublicInput) → Execution prog → (ρ fuel : ℕ) →
-    OracleComp KeccakCalls (Option Proof)
-
-/-- **The honest prover**: `LeanVM.Prover.prove` (`Spec/Prover/Prove.lean`) with Keccak-256 and
-Keccak-f[1600] the oracle calls. From the execution `t` it computes the witness (`witness?`, no
-proof unless `t` is a valid execution within `2^30` committed cells), and, at a valid rate,
-runs the honest script against the verifier's own program `leanVmVerifierProgram`, trying `fuel`
-nonces per proof of work. -/
-def proverWithHash : HonestProverWithHash :=
-  fun prog input t ρ fuel ↦ Prover.proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel
-
 /-! ### The random permutation -/
 
 /-- `π x`: a forward query to the lazily sampled uniform permutation
@@ -236,19 +153,6 @@ noncomputable def loggedRandomPermutationOracles :
   | .inr q => StateT.mk fun s ↦
     (fun r ↦ (r.1, (r.2, s.2 ++ [(q, r.1)]))) <$> (Common.lazyRandomPermutation q).run s.1
 
-/-- An outcome of the experiment: the statement (`program`, `input`) and the `proof`, the
-verdict (`accepted`), and the adversary's `transcript`. -/
-abbrev ExperimentOutcomeWithHash : Type :=
-  ((ProgramAndInput × Proof) × Bool) × PermutationTranscript
-
-abbrev ExperimentOutcomeWithHash.program (z : ExperimentOutcomeWithHash) : LeanIsaProgram :=
-    z.1.1.1.1
-abbrev ExperimentOutcomeWithHash.input (z : ExperimentOutcomeWithHash) : PublicInput := z.1.1.1.2
-abbrev ExperimentOutcomeWithHash.proof (z : ExperimentOutcomeWithHash) : Proof := z.1.1.2
-abbrev ExperimentOutcomeWithHash.accepted (z : ExperimentOutcomeWithHash) : Prop := z.1.2 = true
-abbrev ExperimentOutcomeWithHash.transcript (z : ExperimentOutcomeWithHash) :
-    PermutationTranscript := z.2
-
 /-- **The random-permutation experiment of an adversary and a computation**: the adversary
 against the lazily sampled permutation from no edge, its queries recorded; then a computation `V`
 over the verifier's calls on its output, with Keccak-256 the sponge over the same permutation and
@@ -260,24 +164,7 @@ noncomputable def RpmVcv.runAdversaryThen {α β : Type}
   let v ← (simulateQ keccakCallsOverRandomPermutation (V z)).run' perms
   return ((z, v), transcript)
 
-/-- **The random-permutation experiment**: the verifier on the adversary's statement and proof. -/
-noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversaryVcv) :
-    ProbComp ExperimentOutcomeWithHash :=
-  RpmVcv.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
-
-
 /-! ### Completeness -/
-
-/-- **The completeness experiment in the random-permutation model**: the honest prover's proof,
-then the verifier's verdict on it, both with Keccak-256 the sponge over the lazily sampled
-permutation and Keccak-f[1600] the permutation. -/
-noncomputable def verifierCompletenessExperimentWithHash (proverWithHash : HonestProverWithHash)
-    (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : ProbComp Bool :=
-  (simulateQ keccakCallsOverRandomPermutation (do
-    match ← proverWithHash prog input t ρ fuel with
-    | none => pure false
-    | some proof => verifierWithHash callKeccak256 callKeccakF1600 prog input proof)).run' []
 
 end LeanVM
 

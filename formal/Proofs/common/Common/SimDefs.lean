@@ -80,21 +80,3 @@ end Common
 
 /-! ## The challenges as a random oracle -/
 
-namespace Common.Duplex
-
-open OracleComp OracleSpec
-
-variable {Msg Dg Root Z : Type} {n : ℕ}
-
-/-- The oracles of the simulated world: coins, `H`, and the challenges `G` on `(r, j)`. -/
-abbrev GSpec (Msg Dg Root Z : Type) (n : ℕ) := roSpec Msg Dg + (Root × Fin n →ₒ Z)
-
-/-- `H` in the simulated world. -/
-abbrev hP (m : Msg) : OracleComp (unifSpec + GSpec Msg Dg Root Z n) Dg :=
-  liftM ((unifSpec + GSpec Msg Dg Root Z n).query (.inr (.inl m)))
-
-/-- A challenge in the simulated world. -/
-abbrev gaP (r : Root) (j : Fin n) : OracleComp (unifSpec + GSpec Msg Dg Root Z n) Z :=
-  liftM ((unifSpec + GSpec Msg Dg Root Z n).query (.inr (.inr (r, j))))
-
-end Common.Duplex

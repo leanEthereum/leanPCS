@@ -163,18 +163,6 @@ theorem edgeExtensions_cons_nonempty {E : PermutationEdges S} (hE : (edgeExtensi
     (card_edgeExtensions_filter_apply_le x (apply_notMem_of_mem_edgeExtensions hσ hx) hy)
   exact Finset.card_pos.mpr ⟨σ, Finset.mem_filter.mpr ⟨hσ, rfl⟩⟩
 
-/-- A list of edges with no point twice among the first components and none twice among the second
-has an extension. -/
-theorem edgeExtensions_nonempty_of_nodup {E : PermutationEdges S}
-    (hfst : (E.map Prod.fst).Nodup) (hsnd : (E.map Prod.snd).Nodup) :
-    (edgeExtensions E).Nonempty := by
-  induction E with
-  | nil => exact edgeExtensions_nil (S := S) ▸ Finset.univ_nonempty
-  | cons e E ih =>
-    obtain ⟨x, y⟩ := e
-    rw [List.map_cons, List.nodup_cons] at hfst hsnd
-    exact edgeExtensions_cons_nonempty (ih hfst.2 hsnd.2) hfst.1 hsnd.1
-
 variable [SampleableType S]
 
 /-! ## The lazy permutation's steps -/
@@ -372,16 +360,6 @@ theorem prEvent_runWithRandomPermutation_congr {α : Type}
     Pr{let a ← runWithRandomPermutation g₁}[p a] =
       Pr{let a ← runWithRandomPermutation g₂}[p a] := by
   simp only [prEvent_runWithRandomPermutation_eq_avg, h]
-
-/-- Two games with the same distribution of output for every fixed permutation have the same
-distribution of output in the random-permutation model. -/
-theorem runWithRandomPermutation_evalDistEq {α : Type}
-    (g₁ g₂ : OracleComp RandomPermutationOracles α)
-    (h : ∀ σ : Equiv.Perm KeccakState,
-      simulateQ (fixedPermutationOracles σ) g₁ =ᵈ simulateQ (fixedPermutationOracles σ) g₂) :
-    runWithRandomPermutation g₁ =ᵈ runWithRandomPermutation g₂ :=
-  EvalDistEq.of_forall_prEvent_eq fun p ↦
-    prEvent_runWithRandomPermutation_congr g₁ g₂ p fun σ ↦ (h σ).prEvent_eq p
 
 end Keccak
 

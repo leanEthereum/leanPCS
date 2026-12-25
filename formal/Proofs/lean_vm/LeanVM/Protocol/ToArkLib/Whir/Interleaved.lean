@@ -60,29 +60,6 @@ def agreeSet [Fintype ι] [Fintype ρ] [DecidableEq F] (O U : ρ → ι → F) :
     x ∈ agreeSet O U ↔ ∀ r, O r x = U r x := by
   simp [agreeSet]
 
-/-- Agreement on `S` is containment of `S` in the agreement set. -/
-theorem agreeOn_iff_subset_agreeSet [Fintype ι] [Fintype ρ] [DecidableEq F] (O U : ρ → ι → F)
-    (S : Finset ι) : AgreeOn O U S ↔ S ⊆ agreeSet O U := by
-  constructor
-  · intro h x hx
-    exact (mem_agreeSet O U x).mpr fun r ↦ h r x hx
-  · intro h r x hx
-    exact (mem_agreeSet O U x).mp (h hx) r
-
-/-- Agreement is symmetric. -/
-theorem AgreeOn.symm {O U : ρ → ι → F} {S : Finset ι} (h : AgreeOn O U S) : AgreeOn U O S :=
-  fun r x hx ↦ (h r x hx).symm
-
-/-- Agreement on `S` is agreement on every subset. -/
-theorem AgreeOn.mono {O U : ρ → ι → F} {S T : Finset ι} (h : AgreeOn O U S) (hTS : T ⊆ S) :
-    AgreeOn O U T :=
-  fun r x hx ↦ h r x (hTS hx)
-
-/-- Agreement is transitive on a common set. -/
-theorem AgreeOn.trans {O U V : ρ → ι → F} {S : Finset ι} (h₁ : AgreeOn O U S)
-    (h₂ : AgreeOn U V S) : AgreeOn O V S :=
-  fun r x hx ↦ (h₁ r x hx).trans (h₂ r x hx)
-
 /-! ## Interleaved codewords and lists -/
 
 section Code
@@ -99,21 +76,6 @@ end Code
 def IsClose (A : ℕ) (O U : ρ → ι → F) : Prop :=
   ∃ S : Finset ι, A ≤ S.card ∧ AgreeOn O U S
 
-/-- Closeness is witnessed by the full agreement set. -/
-theorem isClose_iff_le_card_agreeSet [Fintype ι] [Fintype ρ] [DecidableEq F] (A : ℕ)
-    (O U : ρ → ι → F) : IsClose A O U ↔ A ≤ (agreeSet O U).card := by
-  constructor
-  · rintro ⟨S, hS, hagree⟩
-    exact hS.trans (card_le_card ((agreeOn_iff_subset_agreeSet O U S).mp hagree))
-  · intro h
-    exact ⟨agreeSet O U, h, (agreeOn_iff_subset_agreeSet O U _).mpr subset_rfl⟩
-
-/-- A larger threshold is a stronger closeness. -/
-theorem IsClose.mono {A A' : ℕ} {O U : ρ → ι → F} (h : IsClose A O U) (hA : A' ≤ A) :
-    IsClose A' O U :=
-  let ⟨S, hS, hagree⟩ := h
-  ⟨S, hA.trans hS, hagree⟩
-
 section List
 
 variable [Field F] [Fintype F] [Fintype ι] [Fintype ρ]
@@ -129,10 +91,6 @@ noncomputable def iList (C : Submodule F (ι → F)) (A : ℕ) (O : ρ → ι �
     U ∈ iList C A O ↔ IsInterleavedCodeword C U ∧ IsClose A O U := by
   classical
   simp [iList]
-
-/-- The agreement threshold of the relative radius `γ` on `n` coordinates: `⌈(1 - γ) n⌉₊`. -/
-noncomputable def radiusThreshold (n : ℕ) (γ : ℝ) : ℕ :=
-  ⌈(1 - γ) * n⌉₊
 
 end List
 
@@ -155,24 +113,6 @@ theorem eq_of_mem_code_of_agreeOn (domain : ι ↪ F) {k : ℕ} {u v : ι → F}
       (hP.trans_le hk) (hQ.trans_le hk) fun x hx ↦ by rw [hPu, hQv, h x hx]
   funext x
   rw [← hPu, ← hQv, hPQ]
-
-/-- **Interleaved uniqueness.** Two interleaved codewords of the Reed-Solomon code of degree
-below `k` that agree on a common set of `k` coordinates are equal. -/
-theorem eq_of_isInterleavedCodeword_of_agreeOn (domain : ι ↪ F) {k : ℕ} {U V : ρ → ι → F}
-    (hU : IsInterleavedCodeword (ReedSolomon.code domain k) U)
-    (hV : IsInterleavedCodeword (ReedSolomon.code domain k) V) (S : Finset ι)
-    (hS : k ≤ S.card) (h : AgreeOn U V S) : U = V :=
-  funext fun r ↦ eq_of_mem_code_of_agreeOn domain (hU r) (hV r) S hS (h r)
-
-/-- **Distinct interleaved codewords agree on fewer than `k` coordinates** of the Reed-Solomon
-code of degree below `k`: the agreement bound the Johnson bound consumes. -/
-theorem card_agreeSet_lt [Fintype ι] [Fintype ρ] [DecidableEq F] (domain : ι ↪ F) {k : ℕ}
-    {U V : ρ → ι → F} (hU : IsInterleavedCodeword (ReedSolomon.code domain k) U)
-    (hV : IsInterleavedCodeword (ReedSolomon.code domain k) V) (hne : U ≠ V) :
-    (agreeSet U V).card < k := by
-  by_contra hk
-  exact hne (eq_of_isInterleavedCodeword_of_agreeOn domain hU hV _ (not_lt.mp hk)
-    ((agreeOn_iff_subset_agreeSet U V _).mpr subset_rfl))
 
 end Uniqueness
 

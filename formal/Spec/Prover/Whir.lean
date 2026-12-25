@@ -73,10 +73,6 @@ def ClaimDesc.denote : ClaimDesc → StackClaim
     (fun x ↦ eqEval ((layout.placement c.column).stackPoint c.point layout.stackLog) x, c.value)
   | .ood z value => (fun x ↦ eqEval z x, value)
 
-/-- The ring-switching claim of ring switching's result. -/
-def RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc :=
-  .ring layout r.target r.point r.f r.g
-
 /-! ## Tables -/
 
 /-- Gluing the claims' tables into the weight table, `W + Σ_k λ^(k+1)·T_k`. -/

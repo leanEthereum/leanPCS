@@ -103,8 +103,6 @@ theorem E.zero_def : (0 : E) = E.ofLimbs 0 0 0 := by show E.zero = _; unfold E.z
 theorem E.one_def : (1 : E) = E.ofLimbs 1 0 0 := by show E.one = _; unfold E.one; rfl
 theorem E.add_def (x y : E) : x + y = E.ofLimbs (x.c0 + y.c0) (x.c1 + y.c1) (x.c2 + y.c2) := by
   show E.add x y = _; unfold E.add; rfl
-theorem E.pow_eq_powBySquaring (x : E) (n : ℕ) : x ^ n = powBySquaring n x n 1 := by
-  show E.pow x n = _; unfold E.pow; rfl
 theorem E.frobenius_def (x : E) : E.frobenius x = E.ofLimbs x.c0 x.c2 (x.c1 + x.c2) := by
   unfold E.frobenius; rfl
 

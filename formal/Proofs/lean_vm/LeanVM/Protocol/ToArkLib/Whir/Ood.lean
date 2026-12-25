@@ -46,11 +46,6 @@ section Count
 
 variable [IsDomain F] [Fintype F] [DecidableEq F]
 
-omit [CommRing F] [IsDomain F] [DecidableEq F] in
-/-- There are `|F|^κ` points. -/
-theorem card_vector_eq_pow (κ : ℕ) : Fintype.card (Vector F κ) = Fintype.card F ^ κ := by
-  rw [Fintype.card_congr (arrayVectorEquivFin F κ), Fintype.card_fun, Fintype.card_fin]
-
 omit [Fintype F] [DecidableEq F] in
 /-- The multilinear extension of a table as a polynomial, `Σ_i g_i ∏_j (X_j or 1 - X_j)`. -/
 private theorem exists_mvPolynomial_evalMle {κ : ℕ} (g : CMlPolynomialEval F κ) :

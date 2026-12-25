@@ -48,7 +48,6 @@ theorem eqEval_ofFn_boolPoint {n : ℕ} (p : Fin n → E) (i : ℕ) :
       simp [boolPoint]
   rw [h, List.prod_ofFn]
 
-
 /-- The word of cell `(x, h, u)`: `⟨x⟩ + 2^e (h + 2 ⟨u⟩)`. -/
 def idx (x : Fin e → Bool) (h : Bool) (u : Fin 6 → Bool) : ℕ := bitsToNat x + 2 ^ e * (h.toNat + 2
     * bitsToNat u)
@@ -560,19 +559,6 @@ theorem multilinearEval_table_point (δ : Vector K (2 ^ (e + 5))) (ρ : Vector K
   rw [toList_point]
   exact (multilinearEval_toList (n := e + 7) (table δ ρ) (pointFn p)).trans
     (tableEval_table_pointFn δ ρ p)
-
-/-- **The weight of the layout's point vanishes off the data**: `eq(Zk.point p, ·)` is zero at
-every cell outside the halves `h = 1` of the lanes with `u_0 = 0`. -/
-theorem eqEval_point_eq_zero (p : Vector E (e + 5)) (x : Fin e → Bool) (h : Bool)
-    (u : Fin 6 → Bool) (hc : ¬ (h = true ∧ u 0 = false)) :
-    eqEval (point p).toList (boolPoint (e + 7) (idx x h u)) = 0 := by
-  rw [toList_point, eqEval_idx, pointFn_hC]
-  cases h with
-  | false => simp
-  | true =>
-    have hu : u 0 = true := by simpa using hc
-    rw [← Fin.cons_self_tail u, cubeEq_cons, pointFn_laneC_zero, hu]
-    simp
 
 end LeanPcs.Zk
 

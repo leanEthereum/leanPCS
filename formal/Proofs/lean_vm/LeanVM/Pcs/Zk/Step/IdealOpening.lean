@@ -87,11 +87,6 @@ theorem prEvent_bind_le_add {α : Type} (mx : ProbComp α) (f g : α → ProbCom
   simp only [id_map'] at h'
   exact h'.trans (add_le_add le_rfl (prEvent_bind_le mx (fun _ ↦ my) fun _ _ ↦ le_rfl))
 
-/-- An event that does not read a draw is at most as likely after it. -/
-theorem prEvent_bind_const_le {α : Type} (mx : ProbComp α) (my : ProbComp Prop) :
-    Pr{let b ← mx >>= fun _ ↦ my}[b] ≤ Pr{let b ← my}[b] :=
-  prEvent_bind_le mx (fun _ ↦ my) fun _ _ ↦ le_rfl
-
 /-- **The out-of-domain point of the ideal commitment against a uniform point**: an event
 computed after it is at most as likely as after a uniform point, times the attempts. -/
 theorem prEvent_idealPoint_le (m : Nat) (g : (Fin m → E) → ProbComp Prop) :

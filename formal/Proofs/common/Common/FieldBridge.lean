@@ -30,9 +30,6 @@ def K.ringEquivBF : K ≃+* BF64 :=
     map_mul' := K.toBF_mul
     map_add' := K.toBF_add }
 
-theorem K.nat_card : Nat.card K = 2 ^ 64 := by
-  rw [Nat.card_congr K.equivBF, BF64.nat_card_bf64]
-
 /-! ## `E` is `Ext3` -/
 
 /-- `E` and `Ext3`, as sets. -/
@@ -64,25 +61,6 @@ Each primitive of the statement's fields is, through the ring isomorphisms `K.to
 the CompPoly definition it stands for (`K` as `BF64`, `E` as `Ext3`): the arithmetic above, and the
 conversions below (`K.ofLane`, `K.lane` and `E.ofLimbs` by `K.toBF`'s and `E.toExt`'s
 definitions). -/
-
-theorem E.toBF_limb (x : E) (i : Fin 3) : (x.limb i).toBF = Ext.coeff x.toExt i := by
-  match i with
-  | ⟨0, _⟩ => rfl
-  | ⟨1, _⟩ => rfl
-  | ⟨2, _⟩ => rfl
-
-theorem E.toExt_ofK (a : K) : (ofK a).toExt = Ext.ofBase a.toBF := by
-  rw [ofK_def]
-  apply Ext.ext
-  intro i
-  rw [Ext.coeff_ofBase]
-  match i with
-  | ⟨0, _⟩ => rfl
-  | ⟨1, _⟩ => rfl
-  | ⟨2, _⟩ => rfl
-
-theorem E.nat_card : Nat.card E = 2 ^ 192 := by
-  rw [Nat.card_congr E.equivExt, nat_card_ext3]
 
 end LeanVM.Parameters
 

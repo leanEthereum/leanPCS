@@ -123,11 +123,6 @@ theorem HashOnly.bind {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     (hf : ∀ a, HashOnly (f a)) : HashOnly (x >>= f) :=
   Logs.bind hx hf fun _ _ _ _ h₁ h₂ ↦ h₁.append h₂
 
-theorem HashOnly.map {x : OracleComp LSpec α} (hx : HashOnly x) (f : α → β) :
-    HashOnly (f <$> x) := by
-  rw [map_eq_bind_pure_comp]
-  exact hx.bind fun a ↦ hashOnly_pure _
-
 /-- A query of `ZSpec` appends queries of `H` only. -/
 theorem hashOnly_inl (t : ZSpec.Domain) :
     HashOnly (liftM (LSpec.query (.inl t)) : OracleComp LSpec (LSpec.Range (.inl t))) := by

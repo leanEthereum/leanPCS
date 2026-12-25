@@ -147,10 +147,6 @@ structure BytecodeClaim where
   /-- The value the proof claims there. -/
   bytecodeValue : E
 
-def BytecodeClaim.Holds (bytecode : List K) (claim : BytecodeClaim) : Prop :=
-  2 ^ claim.bytecodePoint.length = bytecode.length ∧
-    multilinearEval (bytecode.map ofK) claim.bytecodePoint = claim.bytecodeValue
-
 /-- The claim `claim` in place of the evaluation: the point the proof's bytecode sumcheck leaves
 and the value it claims there must be the claim's, so the run fails unless the proof defers exactly
 `claim`. -/

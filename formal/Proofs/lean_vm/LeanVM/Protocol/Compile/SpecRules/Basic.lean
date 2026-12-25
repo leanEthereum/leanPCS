@@ -219,25 +219,6 @@ theorem after_bind_of_retSplit_eq_none (f : α → VerifierProgram β) :
          · rename_i hc
            simp [hc])
 
-/-- The converse decomposition: a node of `p.bind f` is `p`'s followed by `f`, or `f a`'s after
-a return of `p` and at least one more event. -/
-theorem after_bind_cases (f : α → VerifierProgram β) {p : VerifierProgram α} {l : List Ev} {r :
-    VerifierProgram β}
-    (h : (p.bind f).after l = some r) :
-    (∃ q, p.after l = some q ∧ r = q.bind f) ∨
-      ∃ a l₁ l₂, l = l₁ ++ l₂ ∧ p.after l₁ = some (ret a) ∧ l₂ ≠ [] ∧ (f a).after l₂ = some r := by
-  rcases hs : p.retSplit l with _ | ⟨a, l₁, l₂⟩
-  · rw [after_bind_of_retSplit_eq_none f p l hs] at h
-    obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
-    exact .inl ⟨q, hq, rfl⟩
-  · obtain ⟨rfl, h1⟩ := retSplit_eq_some_iff.1 hs
-    rw [after_bind_append f h1] at h
-    by_cases h2 : l₂ = []
-    · subst h2
-      simp only [after, Option.some.injEq] at h
-      exact .inl ⟨ret a, by simpa using h1, h.symm⟩
-    · exact .inr ⟨a, l₁, l₂, rfl, h1, h2, h⟩
-
 /-- A node of `p.bind f` inside `p` is `p`'s node followed by `f`: of the same kind, unless `p`
 returns. -/
 theorem bind_isMove {q : VerifierProgram α} {f : α → VerifierProgram β} (hq : ∀ a, q ≠ ret a) :

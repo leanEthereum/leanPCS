@@ -127,10 +127,6 @@ theorem SimWorld.run_bind {α β : Type} (world : SimWorld) (x : OracleComp LSpe
     world.run (x >>= f) = world.run x >>= fun r ↦ r.2.run (f r.1) := by
   simp only [SimWorld.run, simulateQ_bind, StateT.run_bind, map_bind, bind_map_left]
 
-theorem SimWorld.run_map {α β : Type} (world : SimWorld) (f : α → β) (x : OracleComp LSpec α) :
-    world.run (f <$> x) = (fun r ↦ (f r.1, r.2)) <$> world.run x := by
-  simp only [SimWorld.run, simulateQ_map, StateT.run_map, Functor.map_map]
-
 /-- A computation of the game reads and writes the commitment of no state. -/
 theorem SimWorld.run_withCommitted {α : Type} (world : SimWorld)
     (made : Option ((n : Nat) × LazyCommitted n)) (x : OracleComp LSpec α) :

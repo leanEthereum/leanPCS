@@ -36,9 +36,6 @@ noncomputable def causeRun (E : CauseEvent) (c : ZeroKnowledgeChoice × (RomSim 
     masksLaw (c.1.n + 2) >>= fun masks ↦ E c masks <$> strategyEndRun c masks
   else pure False
 
-theorem refusalCauses_eq (c : ZeroKnowledgeChoice × (RomSim × RomCache)) :
-    refusalCauses c = causeRun (fun c masks z ↦ RefusalCause c masks z) c := rfl
-
 theorem prEvent_map_prop {α : Type} (mx : ProbComp α) (P : α → Prop) :
     Pr{let x ← P <$> mx}[x] = Pr{let a ← mx}[P a] := by
   simp

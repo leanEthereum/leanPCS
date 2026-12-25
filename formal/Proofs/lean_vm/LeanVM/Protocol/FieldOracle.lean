@@ -77,19 +77,5 @@ instance instSampleableTypeE : SampleableType E := SampleableType.ofEquiv limbsE
 
 /-! ## The inner-product oracle -/
 
-/-- The stack as an oracle: a query is a weight `W` on the cube, the answer is the inner
-product `⟨W, q⟩ = Σ_x W(x)·q(x)` in `E` (Definition 3.13). -/
-instance innerProductOracle (n : ℕ) : OracleInterface (Column n) where
-  Query := Weight E n
-  toOC :=
-    { spec := Weight E n →ₒ E
-      impl := fun W ↦ do return W.pair (algebraMap K E) (← read).values }
-
-/-- The answer to the equality kernel at `p` is the column's extension at `p`. -/
-theorem answer_eqWeight {n : ℕ} (q : Column n) (p : Vector E n) :
-    OracleInterface.answer q (eqWeight p) =
-      CMlPolynomialEval.eval₂Mle q.values (algebraMap K E) p :=
-  Weight.pair_eqWeight (algebraMap K E) p q.values
-
 end
 end LeanVM.Protocol

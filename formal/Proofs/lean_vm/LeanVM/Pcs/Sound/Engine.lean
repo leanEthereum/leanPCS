@@ -50,10 +50,6 @@ def PcsStatement.input (R : ℕ) (z : PcsStatement × Proof) : ExtractionInput :
 def ExtractionInput.statement (a : ExtractionInput) : PcsStatement × Proof :=
   (⟨a.shape.n, a.commitment, a.claim⟩, a.proof)
 
-/-- An opening read at the rate exponent `R`. -/
-def ExtractionInput.atRate (R : ℕ) (a : ExtractionInput) : ExtractionInput :=
-  ⟨⟨a.shape.n, R⟩, a.commitment, a.commitTranscript, a.claim, a.proof⟩
-
 /-! ## The root histories -/
 
 section Roots

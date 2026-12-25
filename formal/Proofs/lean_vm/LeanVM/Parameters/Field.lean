@@ -64,14 +64,6 @@ namespace LeanVM.Parameters
 /-- The adjoined root `y` of `y^3 + y + 1`. -/
 def y : E := E.ofLimbs 0 1 0
 
-/-- Hexadecimal rendering `E(0x<c2><c1><c0>)`. -/
-instance : ToString E :=
-  ⟨fun x ↦
-    let hi := (x.limb 2).toBitVec.toHex
-    let mid := (x.limb 1).toBitVec.toHex
-    let lo := (x.limb 0).toBitVec.toHex
-    s!"E(0x{hi}{mid}{lo})"⟩
-
 /-! ## Load-bearing lemmas -/
 
 /-- The limbs of `E.ofLimbs c0 c1 c2` are `c0, c1, c2`. -/
@@ -94,12 +86,6 @@ theorem E.eq_sum_limbs (x : E) :
     x = ofK (x.limb 0) + ofK (x.limb 1) * y + ofK (x.limb 2) * y ^ 2 := by
   rw [pow_two, y, E.mul_def, E.mul_def, E.mul_def, E.add_def, E.add_def, ofK_def, ofK_def, ofK_def]
   apply E.ext_c <;> simp [E.limb]
-
-/-- `y ∉ K`. -/
-theorem y_ne_ofK (a : K) : y ≠ ofK a := fun h ↦ by
-  have h1 := congrArg E.c1 h
-  rw [ofK_def] at h1
-  exact one_ne_zero (α := K) h1
 
 /-- `E.ofLimbs c0 c1 c2 = c0 + c1·y + c2·y²`. -/
 theorem ofLimbs_eq (c0 c1 c2 : K) :
@@ -127,13 +113,6 @@ theorem limb_add (x z : E) (i : Fin 3) : (x + z).limb i = x.limb i + z.limb i :=
 theorem limb_zero (i : Fin 3) : (0 : E).limb i = 0 := by
   fin_cases i <;> simp [E.zero_def, E.limb]
 
-/-- An entry of a list of words with zero top limbs, the default included, has a zero top limb. -/
-theorem limb2_getD {L : List E} (h : ∀ c ∈ L, c.limb 2 = 0) (a : ℕ) : (L.getD a 0).limb 2 = 0 := by
-  rw [List.getD_eq_getElem?_getD]
-  cases hx : L[a]? with
-  | none => exact limb_zero 2
-  | some c => exact h c (List.mem_of_getElem? hx)
-
 /-- `ofK` preserves sums: it is `algebraMap K E`. -/
 theorem ofK_add (a b : K) : ofK (a + b) = ofK a + ofK b := map_add (algebraMap K E) a b
 
@@ -158,11 +137,6 @@ theorem ofK_eq_ofLimbs (a : K) : ofK a = E.ofLimbs a 0 0 :=
 
 /-- A word with zero upper limbs lies in `K`. -/
 theorem isInK_ofLimbs (c : K) : IsInK (E.ofLimbs c 0 0) := ⟨by simp, by simp⟩
-
-/-- A word in `K` is its low limb with zeros above. -/
-theorem ofLimbs_of_isInK {x : E} (h : IsInK x) : E.ofLimbs (x.limb 0) 0 0 = x :=
-  calc E.ofLimbs (x.limb 0) 0 0 = E.ofLimbs (x.limb 0) (x.limb 1) (x.limb 2) := by rw [h.1, h.2]
-    _ = x := ofLimbs_limb x
 
 /-- A single-limb word is zero exactly when its limb is. -/
 theorem ofLimbs_eq_zero_iff (c : K) : E.ofLimbs c 0 0 = 0 ↔ c = 0 := by
@@ -205,9 +179,6 @@ theorem K.pow_two_pow_sixtyFour (a : K) : a ^ 2 ^ 64 = a := by
 /-- `K.ofBits 0 = 0`. -/
 theorem K.ofBits_zero : K.ofBits 0 = 0 := rfl
 
-/-- `K.ofBits 1 = 1`. -/
-theorem K.ofBits_one : K.ofBits 1 = 1 := rfl
-
 /-- `K.ofBits` reads only the low `64` bits. -/
 theorem K.ofBits_mod (n : ℕ) : K.ofBits (n % 2 ^ 64) = K.ofBits n :=
   K.ext (BitVec.eq_of_toNat_eq (by simp))
@@ -215,11 +186,6 @@ theorem K.ofBits_mod (n : ℕ) : K.ofBits (n % 2 ^ 64) = K.ofBits n :=
 /-- A word below `2^64` is read back exactly. -/
 theorem K.toNat_ofBits {n : ℕ} (hn : n < 2 ^ 64) : (K.ofBits n).toBitVec.toNat = n := by
   simpa using hn
-
-/-- Every element is the word of its bits. -/
-theorem K.ofBits_toNat (a : K) : K.ofBits a.toBitVec.toNat = a := by
-  apply K.ext
-  simp
 
 /-- Words below `2^64` are distinct field elements. -/
 theorem K.ofBits_injOn : Set.InjOn K.ofBits {n | n < 2 ^ 64} := by

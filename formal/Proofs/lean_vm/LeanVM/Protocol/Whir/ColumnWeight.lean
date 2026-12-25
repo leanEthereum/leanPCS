@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Protocol.Whir.NovelBasis
-public import LeanVM.Protocol.ToArkLib.InnerProduct
+public import CompPoly.Multilinear.Basic
 import LeanVM.Protocol.ToCompPoly.Multilinear
 import LeanVM.Parameters.Field
 import Mathlib.Algebra.CharP.Two
@@ -51,48 +51,6 @@ theorem enc_eq_sum_colWeight {κ : ℕ} (R : ℕ) (hκ : κ ≤ 64) (g : (Fin κ
   rw [enc_apply]
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   rw [novelAt_bitsToNat hκ, colWeight, mul_comm]
-
-/-- `W_x` as a value table on `κ` variables: entry `j` is `W_x` at the cube point with bits
-`j`, bit `0` first. -/
-def colWeightTable (κ : ℕ) (x : K) : CMlPolynomialEval K κ :=
-  Vector.ofFn fun j ↦ colWeight x ((bitsEquiv κ).symm j)
-
-/-- A message as a value table on `κ` variables. -/
-def msgTable {κ : ℕ} (g : (Fin κ → Bool) → E) : CMlPolynomialEval E κ :=
-  Vector.ofFn fun j ↦ g ((bitsEquiv κ).symm j)
-
-/-- Lemma `lem:colweight`, second identity: `mle(W_x)(r) = ∏_{i<κ} ((1 + r_i) + r_i·Ŵ_i(x))`. -/
-theorem eval₂Mle_colWeightTable (κ : ℕ) (x : K) (r : Vector E κ) :
-    eval₂Mle (colWeightTable κ x) (algebraMap K E) r =
-      ∏ i : Fin κ, ((1 + r[i]) + r[i] * ofK (normVanishingAt i x)) := by
-  set f : Fin κ → Bool → E := fun i b ↦ if b then r[i] * ofK (normVanishingAt i x) else 1 + r[i]
-  have hterm : ∀ j : Fin (2 ^ κ),
-      (map (algebraMap K E) (colWeightTable κ x))[j] * (lagrangeBasis r)[j] =
-        ∏ i : Fin κ, f i ((bitsEquiv κ).symm j i) := by
-    intro j
-    simp only [Fin.getElem_fin]
-    rw [lagrangeBasis_getElem_nat r j.isLt]
-    simp only [map, colWeightTable, colWeight, Vector.getElem_map, Vector.getElem_ofFn, map_prod,
-      ← Finset.prod_mul_distrib]
-    refine Finset.prod_congr rfl fun i _ ↦ ?_
-    rw [bitsEquiv_symm_apply]
-    simp only [f, CharTwo.sub_eq_add]
-    split
-    · rw [mul_comm]
-      rfl
-    · rw [map_one, one_mul]
-  rw [eval₂Mle, evalMle_eq_sum, Finset.sum_congr rfl fun j _ ↦ hterm j,
-    Equiv.sum_comp (bitsEquiv κ).symm (fun u ↦ ∏ i, f i (u i)), ← Fintype.prod_sum]
-  refine Finset.prod_congr rfl fun i _ ↦ ?_
-  simp only [f, Fintype.sum_bool, ite_true, Bool.false_eq_true, ite_false]
-  ring
-
-/-- `W_x` as a weight of the inner-product interface: its cube values, and the product as the
-evaluator of its extension. -/
-def colWeightE (κ : ℕ) (x : K) : Weight E κ where
-  onCube := map (algebraMap K E) (colWeightTable κ x)
-  mle r := ∏ i : Fin κ, ((1 + r[i]) + r[i] * ofK (normVanishingAt i x))
-  mle_eq r := (eval₂Mle_colWeightTable κ x r).symm
 
 end
 end LeanVM.Protocol.Whir

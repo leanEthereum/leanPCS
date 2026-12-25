@@ -76,12 +76,6 @@ theorem ladder_facts {shape : Shape} (h : shape.Valid) :
     exact ⟨levels, hl, of_decide_eq_true hc⟩
   · exact absurd hc (by simp)
 
-/-- The ladder of a valid shape is not `none`. -/
-theorem ladder_ne_none {shape : Shape} (h : shape.Valid) :
-    ladder shape.n shape.logInvRate ≠ none := by
-  obtain ⟨levels, hl, -⟩ := ladder_facts h
-  simp [hl]
-
 /-- A shape with levels is valid. -/
 theorem valid_of_ladder {n logInvRate : Nat} {levels : List Level}
     (h : ladder n logInvRate = some levels) : Shape.Valid ⟨n, logInvRate⟩ := by
@@ -89,21 +83,5 @@ theorem valid_of_ladder {n logInvRate : Nat} {levels : List Level}
   split at h
   · assumption
   · exact absurd h (by simp)
-
-/-- Every level of a valid shape folds at least one variable. -/
-theorem fold_pos {shape : Shape} (h : shape.Valid) {levels : List Level}
-    (hl : ladder shape.n shape.logInvRate = some levels) (level : Level) (hm : level ∈ levels) :
-    1 ≤ level.whir.fold := by
-  obtain ⟨levels', hl', hf⟩ := ladder_facts h
-  obtain rfl := Option.some.inj (hl.symm.trans hl')
-  have := (hf.level_bounds level hm).1
-  omega
-
-/-- `K.ofBits` is injective below `2^64`: distinct leaf indices of a domain of at most `2^64`
-points are distinct domain points. -/
-theorem K_ofBits_inj {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64) (h : K.ofBits x = K.ofBits y) :
-    x = y := by
-  have := congrArg (fun k : K ↦ k.lane.toNat) h
-  simpa [K.ofBits, Nat.mod_eq_of_lt hx, Nat.mod_eq_of_lt hy] using this
 
 end LeanPcs

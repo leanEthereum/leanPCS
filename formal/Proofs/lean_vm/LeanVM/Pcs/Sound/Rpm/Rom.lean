@@ -75,11 +75,6 @@ noncomputable def romOpenPhase (x : CommitmentAndOpeningDet × PermutationTransc
   simulateQ pcsKit.ofRHF (Prod.fst <$> (simulateQ (Common.advImpl2 pcsKit.pad)
     ((simulateQ pcsKit.logRel x.1.opening).run x.2)).run' σ)
 
-/-- The verifier's input from the commit phase's output and the opening. -/
-def buildInput (logInvRate : Nat) (x : CommitmentAndOpeningDet × PermutationTranscript)
-    (r : PcsClaim x.1.n × Proof) : ExtractionInput :=
-  ⟨⟨x.1.n, logInvRate⟩, x.1.commitment, x.2, r.1, r.2⟩
-
 /-- What follows the opening in the random-oracle game: the verifier from the cache `c'`, and the
 cache `c` at the commitment kept. -/
 noncomputable def romVerify (logInvRate n : Nat) (commitment : Commitment)

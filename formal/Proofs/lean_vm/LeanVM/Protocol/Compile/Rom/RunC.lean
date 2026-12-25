@@ -67,17 +67,6 @@ def skel (h : List Ev) : List Ev := h.map skelEv
 
 @[simp] theorem skel_query (rows : List (List K)) : skel [Ev.query rows] = [Ev.query rows] := rfl
 
-/-- A program follows a history as it follows its skeleton: it reads no committed word. -/
-theorem after_skel {α : Type} : ∀ (P : VerifierProgram α) (h : List Ev),
-    P.after (skel h) = P.after h
-  | _, [] => rfl
-  | P, e :: es => by
-    cases P <;> cases e <;>
-      simp only [skel, List.map_cons, skelEv, VerifierProgram.after] <;>
-      first
-      | exact after_skel _ es
-      | (split <;> first | exact after_skel _ es | rfl)
-
 /-- A completion that reads the skeleton of the history only. -/
 def Completion.Skeletal (cmp : Completion) : Prop :=
   ∀ h q leaf, cmp (skel h) q leaf = cmp h q leaf
@@ -133,63 +122,6 @@ def runWithHashC {α : Type} : VerifierProgram α → RunState dw → List Ev �
     | none => pure none
 
 end Run
-
-/-- **The run at leanVM's kit with the stock completion is `runWithHash`**, what it recorded
-forgotten, whatever history it carries. -/
-theorem runWithHashC_stock {m : Type → Type} [Monad m] [LawfulMonad m] (H : Bytes → m Digest256)
-    (F : KeccakState → m KeccakState) {α : Type} (p : VerifierProgram α) :
-    ∀ (s : VerifierProgramState) (h : List Ev),
-      (Option.map fun r ↦ (r.1, r.2.core)) <$> runWithHash H F p s =
-        runWithHashC HashKit.keccak Completion.stock H F p s.core h := by
-  induction p with
-  | ret a => intro s h; simp [runWithHashC, runWithHash]
-  | fail => intro s h; simp [runWithHashC, runWithHash]
-  | read k ih =>
-    intro s h
-    simp only [runWithHashC, runWithHash, VerifierProgramState.core]
-    rcases takeScalar s.proof with _ | ⟨x, rest⟩ <;> rcases s.sponge.ground with _ | g
-    · simp
-    · simp
-    · simp only [map_bind]
-      exact bind_congr fun sp ↦ ih _ _ _
-    · simp
-  | sample k ih =>
-    intro s h
-    simp only [runWithHashC, runWithHash, VerifierProgramState.core, map_bind]
-    exact bind_congr fun r ↦ ih _ _ _
-  | grind bits k ih =>
-    intro s h
-    simp only [runWithHashC, runWithHash, VerifierProgramState.core]
-    rcases takeScalar s.proof with _ | ⟨n, rest⟩ <;> rcases s.sponge.ground with _ | g
-    · simp
-    · simp
-    · simp only [map_bind]
-      refine bind_congr fun r ↦ ?_
-      split
-      · exact ih _ _
-      · simp
-    · simp
-  | commit height width row k ih =>
-    intro s h
-    simp only [runWithHashC, runWithHash, VerifierProgramState.core, HashKit.keccak_takeRoot,
-      HashKit.keccak_scalars]
-    rcases takeDigest s.proof with _ | ⟨root, rest⟩ <;> rcases s.sponge.ground with _ | g
-    · simp
-    · simp
-    · simp only [map_bind]
-      exact bind_congr fun sp0 ↦ bind_congr fun sp1 ↦ ih _ _
-    · simp
-  | query i ps k ih =>
-    intro s h
-    simp only [runWithHashC, runWithHash, VerifierProgramState.core]
-    rcases s.roots[i]? with _ | ⟨root, height, width, row⟩
-    · simp
-    · simp only [openWithHash_eq_openWithHashC, map_bind, bind_map_left,
-        show Completion.stock h = (fun _ leaf ↦ leaf) from rfl]
-      refine bind_congr fun o ↦ ?_
-      rcases o with _ | ⟨openings, rest⟩
-      · simp
-      · simpa [Merkle.Opening.stock, Function.comp_def, VerifierProgramState.core] using ih _ _ _
 
 /-! ## The extracted history of a run -/
 
@@ -269,67 +201,6 @@ theorem xrunC_of_runWithHashC (kit : HashKit dw) {cmp : Completion} (hcmp : cmp.
     · simp [pure] at hr
 
 /-! ## Simulation commutes with the run -/
-
-section Commute
-
-variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl (HashCalls dw) r)
-
-/-- Simulation commutes with an opening with completed leaves. -/
-theorem simulateQ_openC (kit : HashKit dw) (root : Digest dw) (ht w row : ℕ)
-    (complete : ℕ → List K → List K) (ps : List ℕ) (bytes : Bytes) :
-    simulateQ impl (openWithHashC kit.callHash root ht w row complete ps bytes) =
-      openWithHashC (kit.implHash impl) root ht w row complete ps bytes := by
-  rw [openWithHashC_natural (fun {_} ↦ simulateQ impl) (fun _ ↦ simulateQ_pure _ _)
-    (fun _ _ ↦ simulateQ_bind _ _ _)]
-  congr 1
-  funext x
-  exact simulateQ_callHash impl kit x
-
-/-- **The run with completed leaves commutes with simulation**: interpreting the calls of the run
-at a kit, the hash's on messages and the permutation's, by an implementation is the run with that
-implementation as the hash and the permutation. -/
-theorem simulateQ_runWithHashC (kit : HashKit dw) (cmp : Completion) {α : Type} :
-    ∀ (p : VerifierProgram α) (s : RunState dw) (h : List Ev),
-      simulateQ impl (runWithHashC kit cmp kit.callHash callPermutation p s h) =
-        runWithHashC kit cmp (kit.implHash impl) (implF impl) p s h
-  | .ret a, s, h => by simp [runWithHashC]
-  | .fail, s, h => by simp [runWithHashC]
-  | .read k, s, h => by
-    simp only [runWithHashC]
-    split
-    · simp only [simulateQ_bind, Calls.simulateQ_absorb]
-      congr 1; funext sp; exact simulateQ_runWithHashC kit cmp _ _ _
-    · simp
-  | .sample k, s, h => by
-    simp only [runWithHashC, simulateQ_bind, Calls.simulateQ_squeeze]
-    congr 1; funext r; exact simulateQ_runWithHashC kit cmp _ _ _
-  | .grind bits k, s, h => by
-    simp only [runWithHashC]
-    split
-    · simp only [simulateQ_bind, Calls.simulateQ_absorbNonce]
-      congr 1; funext r
-      split
-      · exact simulateQ_runWithHashC kit cmp _ _ _
-      · simp
-    · simp
-  | .commit ht w row k, s, h => by
-    simp only [runWithHashC]
-    split
-    · simp only [simulateQ_bind, Calls.simulateQ_absorb]
-      congr 1; funext sp0; congr 1; funext sp1
-      exact simulateQ_runWithHashC kit cmp _ _ _
-    · simp
-  | .query i ps k, s, h => by
-    simp only [runWithHashC]
-    split
-    · simp only [simulateQ_bind, simulateQ_openC]
-      congr 1; funext o
-      split
-      · exact simulateQ_runWithHashC kit cmp _ _ _
-      · simp
-    · simp
-
-end Commute
 
 end
 end LeanVM.Protocol.Compile.Rom

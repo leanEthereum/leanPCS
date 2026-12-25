@@ -135,9 +135,6 @@ theorem Merkle.digestBytes_injective : Function.Injective (Merkle.digestBytes (w
   fun a b h ↦ Vector.toList_inj.mp
     (flatMap_inj_of_length wordBytes_length wordBytes_injective (by simp) h)
 
-/-- The stock bytes of a digest are the bytes of a digest of four words. -/
-theorem Merkle.digestBytes_eq (d : Digest256) : Merkle.digestBytes d = digestBytes d := rfl
-
 /-- The bytes of a Merkle node's two children, left then right: what its hash reads. -/
 abbrev nodeBytes (a b : Digest w) : Bytes := Merkle.digestBytes a ++ Merkle.digestBytes b
 
@@ -209,10 +206,6 @@ theorem duplexInput_eq (sp : Sponge) : duplexInput sp = duplexOf (capOf sp.state
   · simp only [capOf]
     congr 1
     omega
-
-/-- A permutation's input keeps the state's capacity. -/
-theorem capOf_duplexInput (sp : Sponge) : capOf (duplexInput sp) = capOf sp.state := by
-  rw [duplexInput_eq, capOf_duplexOf]
 
 /-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1, 4i+2`. -/
 def slotE (t : KeccakState) (i : ℕ) : E :=
@@ -320,11 +313,6 @@ theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv 
 
 /-- The first `w` lanes of a state, as a digest (the IV of the seed's input). -/
 def laneDigest {w : ℕ} (t : KeccakState) : Digest w := Vector.ofFn fun i ↦ Keccak.lane t i
-
-theorem laneDigest_seedInput (iv pd : Digest256) : laneDigest (seedInput iv pd) = iv := by
-  ext i hi
-  simp only [laneDigest, Vector.getElem_ofFn]
-  interval_cases i <;> simp [seedInput, lane_ofFn]
 
 theorem capOf_seedInput (iv pd : Digest256) : capOf (seedInput iv pd) = 0 := by
   funext i
@@ -468,12 +456,6 @@ theorem sum_capOf_div_le_pow (c : Fin 9 → UInt64) {n : ℕ} (hn : n ≤ 576) :
       rw [one_div, ← ENNReal.inv_pow]
       exact ENNReal.inv_le_inv.mpr (pow_le_pow_right₀ (by norm_num) hn)
 
-/-- **The capacity of a uniform state takes a given value with probability at most `2^-256`**
-(exactly `2^-576`). -/
-theorem sum_capOf_div_le (c : Fin 9 → UInt64) :
-    (∑ u : KeccakState, ind (capOf u = c)) / Fintype.card KeccakState ≤ 2⁻¹ ^ 256 :=
-  sum_capOf_div_le_pow c (by norm_num)
-
 /-! ## The proof of work -/
 
 /-- At most `2^(64 - min b 64)` 64-bit numbers are divisible by `2^b`. -/
@@ -582,26 +564,6 @@ theorem sum_powOk_mul_challengeOf_div_le (b : ℕ) (f : E → ℝ≥0∞) :
   rw [sum_powOk_mul_challengeOf_div]
   gcongr
   exact sum_powOk_lane_div_le b
-
-/-- **The proof of work on a uniform state succeeds with probability at most
-`2^-min(b, 64)`.** -/
-theorem sum_powOk_div_le (b : ℕ) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState ≤
-      2⁻¹ ^ min b 64 := by
-  have h := sum_powOk_mul_challengeOf_div_le b fun _ ↦ 1
-  simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h
-  rwa [ENNReal.div_self (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _),
-    mul_one] at h
-
-/-- **The proof of work on a uniform state succeeds with probability exactly `2^-b`**, for
-`b ≤ 64`. -/
-theorem sum_powOk_div_eq {b : ℕ} (hb : b ≤ 64) :
-    (∑ u : KeccakState, ind (powOk b (Keccak.lane u 3) = true)) / Fintype.card KeccakState =
-      2⁻¹ ^ b := by
-  have h := sum_powOk_mul_challengeOf_div b fun _ ↦ 1
-  simp only [mul_one, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at h
-  rwa [ENNReal.div_self (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _),
-    mul_one, sum_powOk_lane_div_eq hb] at h
 
 end
 

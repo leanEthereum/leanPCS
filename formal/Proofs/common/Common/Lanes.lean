@@ -44,11 +44,6 @@ def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
 
-/-- A query on the bytes of the states. -/
-def permQueryToRpm : Common.PermutationQuery KeccakState → Common.PermutationQuery Common.KState
-  | .forward x => .forward (KState.toRpm x)
-  | .inverse y => .inverse (KState.toRpm y)
-
 end LeanVM
 
 namespace LeanVM.RpmVcv
@@ -278,15 +273,6 @@ def stateEquiv : KeccakState ≃ Common.KState where
 @[simp] theorem stateEquiv_symm_apply (x : Common.KState) :
     stateEquiv.symm x = KState.ofRpm x := rfl
 
-/-- Byte `j` of a state is byte `j % 8` of lane `j / 8`. -/
-theorem toBytes_toRpm_getElem (s : KeccakState) (j : ℕ) (hj : j < 200) :
-    (KState.toRpm s).toBytes[j]'(by simp; omega) =
-      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
-  have h := getD_lanesBytes s.toList j (by simp; omega)
-  rw [← toBytes_toRpm, List.getD_eq_getElem _ _ (by simp; omega)] at h
-  rw [h]
-  simp
-
 /-- The zero state. -/
 theorem lanesBytes_replicate_zero (n : ℕ) :
     lanesBytes (List.replicate n 0) = List.replicate (8 * n) 0 := by
@@ -466,9 +452,6 @@ def padBlockWith (suffix : UInt8) (remainingBytes : List UInt8) : List UInt8 :=
   ((remainingBytes ++ List.replicate (rate - remainingBytes.length) 0).modify
       remainingBytes.length (· ^^^ suffix)).modify (rate - 1) (· ^^^ padLast)
 
-theorem padBlock_eq_padBlockWith (data : List UInt8) : padBlock data = padBlockWith padFirst data :=
-  rfl
-
 theorem length_padBlockWith (suffix : UInt8) (data : List UInt8) (h : data.length < 136) :
     (padBlockWith suffix data).length = 136 := by
   simp only [padBlockWith, List.length_modify, List.length_append, List.length_replicate, rate]
@@ -530,12 +513,6 @@ theorem padBytesWith_of_le (suffix : UInt8) (data : List UInt8) (h : 136 ≤ dat
   rw [hm]
   split_ifs <;> simp only [List.append_assoc, ← List.append_assoc (data.take 136),
     List.take_append_drop]
-
-/-- Long data: the padding of at least `136` bytes is the first block, then the padding of the
-rest. -/
-theorem keccakPadBytes_of_le (data : List UInt8) (h : 136 ≤ data.length) :
-    Common.keccakPadBytes data = data.take 136 ++ Common.keccakPadBytes (data.drop 136) :=
-  padBytesWith_of_le padFirst data h
 
 theorem toBlocks_of_le (l : List UInt8) (h : 136 ≤ l.length) :
     Common.toBlocks l = Common.KBlock.ofBytes (l.take 136) :: Common.toBlocks (l.drop 136) := by
@@ -641,24 +618,6 @@ theorem keccak256With_rpm (data : List UInt8) :
   rfl
 
 end Sponge
-
-/-- Keccak-256 over `keccakF1600` is the deployed Keccak-256. -/
-theorem keccak256With_keccakF (data : List UInt8) :
-    keccak256With (m := Id) keccakF1600 data = keccak256 data := rfl
-
-/-- **The deployed Keccak-256 is `common`'s Keccak-256 sponge** (`Common.keccak256With`) over
-the deployed Keccak-f[1600] read on bytes. -/
-theorem keccak256_eq_rpm (data : List UInt8) :
-    keccak256 data = Digest256.ofRpm
-      (Common.keccak256With (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data) := by
-  have h : lanePerm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) =
-      (keccakF1600 : KeccakState → Id KeccakState) := by
-    funext s
-    show KState.ofRpm (KState.toRpm (keccakF1600 (KState.ofRpm (KState.toRpm s)))) = keccakF1600 s
-    rw [ofRpm_toRpm, ofRpm_toRpm]
-  have e := keccak256With_rpm (m := Id) (fun x ↦ KState.toRpm (keccakF1600 (KState.ofRpm x))) data
-  rw [h, keccak256With_keccakF] at e
-  exact e.trans (Id.run_map _ _)
 
 /-! ## Keeping the capacity -/
 
@@ -870,13 +829,7 @@ theorem absorbAll_rel {Dg E C : Type} [XorOp Dg] [XorOp E] {proj : σ₁ → σ�
 
 end StRel
 
-theorem ofRpm_zero : KState.ofRpm Common.KState.zero = Vector.replicate 25 0 := by
-  rw [← toRpm_zero, ofRpm_toRpm]
-
 /-! ## The model on lanes and on bytes -/
-
-/-- The edges of a byte log, read on lanes. -/
-abbrev projLog : Common.PermutationEdges Common.KState → Common.PermutationEdges KeccakState := logMap stateEquiv.symm
 
 /-- **A forward query through a bijection of the states**: the query on `S₂` is the query on `S₁`
 read through `e`, the edges read back. -/
@@ -896,20 +849,5 @@ theorem fwd_rel_equiv {S₁ S₂ : Type} [Fintype S₁] [DecidableEq S₁] [Samp
   rw [he] at h
   rw [StateT.run_map]
   exact h
-
-/-- A forward query on bytes is the forward query on lanes, read on bytes. -/
-theorem fwd_rel (x : Common.KState) :
-    StRel projLog (Common.lazyRandomPermutation (.forward x))
-      (KState.toRpm <$> Common.lazyRandomPermutation (S := KeccakState) (.forward (KState.ofRpm x))) :=
-  fwd_rel_equiv stateEquiv x
-
-/-- The 32 bytes of a digest are `Digest256.toRpm`'s. -/
-theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
-  apply Vector.toList_inj.mp
-  rw [toList_digestToRpm]
-  simp [Digest256.toBytes, digestBytes, lanesBytes]
-
-theorem toBytes_ofRpm (d : Common.DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
-  rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
 
 end LeanVM.RpmVcv

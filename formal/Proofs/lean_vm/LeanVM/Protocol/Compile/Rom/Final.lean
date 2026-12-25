@@ -1360,26 +1360,6 @@ theorem final_ineqGen (hf : ¬ Fail σ.toHashRefs ℓ) (hcmp : cmp.Fits P) (hfit
   simp only [pot, hf, ↓reduceIte]
   exact le_min le_rfl hS
 
-/-- **The final inequality, for a stock family of seedings.** If the seeded verifier of the
-statement `x`, whose root is a root of the program, accepts `π` with every query answered by a log
-without failure, and some boundary prefix of the extracted history past the root is doomed, while
-the extracted history fails `G`, the potential of the log is at least one. The certificate's escape
-bounds are below one at histories without proof of work. -/
-theorem final_ineq {σ : Seeds X} {P : VerifierProgram Bool} {G : List Ev → Prop} (C : CertG P G)
-    {ℓ : Log 4} (hf : ¬ Fail σ.refsOf ℓ) (hfit : RowsFit P)
-    (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X}
-    {π : Proof} (hroot : RootOk P (σ.root x))
-    (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
-    (hG : ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) (σ.root x) π))
-    (hbad : ∃ h₀, h₀ <+: extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x))
-      (σ.root x) π ∧ (σ.root x).length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) :
-    1 ≤ pot C.D σ.gen P ℓ := by
-  obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root x) hv
-  obtain ⟨c, hc⟩ := (xrun_iff_xrunC _ _ _ _ _ _ _).mp ⟨s, hx⟩
-  rw [← hashAt_keccak ℓ] at hseed hc hG hbad
-  exact final_ineqGen (σ := σ.gen) C hf (Completion.fits_stock P) hfit hε1 hroot.rooted
-    ⟨hroot.2.2.2.1, fun _ hr ↦ absurd hr List.not_mem_nil⟩ hseed hc hG hbad
-
 end Final
 
 end

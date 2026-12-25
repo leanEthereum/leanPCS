@@ -230,8 +230,6 @@ def digestHalves (digest : Digest256) : E × E :=
   (E.ofLimbs (K.ofLane digest[0]) (K.ofLane digest[1]) 0,
     E.ofLimbs (K.ofLane digest[2]) (K.ofLane digest[3]) 0)
 
-def digestCells (digest : Digest256) : List E := [(digestHalves digest).1, (digestHalves digest).2]
-
 end LeanVM.Protocol.KeccakHash
 
 namespace LeanVM.Protocol.Verifier

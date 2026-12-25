@@ -71,11 +71,6 @@ theorem ProgLog.append {S : D₁ → Prop} {O : D₁ → R₁} {ℓ : List (LogE
   · exact h x u hm hS
   · exact he x u (List.mem_singleton.mp hm).symm hS
 
-/-- A prefix of a log whose programmed entries hold `O`'s answers has the same property. -/
-theorem ProgLog.of_prefix {S : D₁ → Prop} {O : D₁ → R₁} {ℓ ℓ' : List (LogEntry D₁ R₁ D₂ R₂)}
-    (h : ProgLog S O ℓ') (hp : ℓ <+: ℓ') : ProgLog S O ℓ :=
-  fun x u hm hS ↦ h x u (hp.subset hm) hS
-
 variable [DecidableEq D₁] [DecidableEq D₂] [SampleableType R₁] [SampleableType R₂]
 
 /-- **The logged random oracle, programmed on `S` by `O`**: a query the log answers gets that
@@ -100,12 +95,6 @@ theorem loggedROProg_run (S : D₁ → Prop) [DecidablePred S] (O : D₁ → R�
         | some u => pure (u, logRecord ℓ t u)
         | none => ($ᵗ (Spec₂ D₁ R₁ D₂ R₂).Range t) >>= fun u ↦ pure (u, logRecord ℓ t u) := rfl
 
-/-- Programming nothing is `loggedRO`. -/
-theorem loggedROProg_false (O : D₁ → R₁) :
-    loggedROProg (D₂ := D₂) (R₂ := R₂) (fun _ ↦ False) O = loggedRO := by
-  funext t
-  rcases t with x | s <;> rfl
-
 /-- **The experiment against the programmed oracle**: the adversary `A` runs against
 `loggedROProg S O` from the empty log, then the verifier `V` on the adversary's output continues
 with the same log. The outcome is the adversary's output, the verdict, and the final log. -/
@@ -113,12 +102,6 @@ noncomputable def logExperimentProg {α : Type} (S : D₁ → Prop) [DecidablePr
     (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α) (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) :
     ProbComp ((α × Bool) × List (LogEntry D₁ R₁ D₂ R₂)) :=
   (simulateQ (loggedROProg S O) (A >>= fun a ↦ (a, ·) <$> V a)).run []
-
-/-- The experiment that programs nothing is `logExperiment`. -/
-theorem logExperimentProg_false {α : Type} (O : D₁ → R₁) (A : OracleComp (Spec₂ D₁ R₁ D₂ R₂) α)
-    (V : α → OracleComp (Spec₂ D₁ R₁ D₂ R₂) Bool) :
-    logExperimentProg (fun _ ↦ False) O A V = logExperiment A V := by
-  rw [logExperimentProg, loggedROProg_false, logExperiment]
 
 /-- One query of `loggedROProg` from a log whose programmed entries hold `O`'s answers ends at
 such a log, which extends the first. -/

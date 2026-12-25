@@ -83,42 +83,6 @@ theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β �
 
 /-! ### Replay along a history -/
 
-/-- One event of a history, read by a script node of the matching kind. -/
-def step : Script α → Ev → Option (Script α)
-  | send _ k, Ev.read _ => some k
-  | sample k, Ev.sample c => some (k c)
-  | grind k, Ev.grind _ => some k
-  | commit _ k, Ev.commit _ _ _ => some k
-  | query k, Ev.query rows => some (k rows)
-  | _, _ => none
-
-/-- The script after a local history. -/
-def walk (H : Script α) : List Ev → Option (Script α)
-  | [] => some H
-  | e :: es => (H.step e).bind fun H' ↦ H'.walk es
-
-/-- Walking one more event is one more `step`. -/
-theorem walk_append (H : Script α) (l : List Ev) (e : Ev) :
-    H.walk (l ++ [e]) = (H.walk l).bind fun H' ↦ H'.step e := by
-  induction l generalizing H with
-  | nil => simp [walk]
-  | cons e' l ih =>
-    simp only [List.cons_append, walk]
-    cases H.step e' <;> simp [ih]
-
-/-- The scalar the script sends after a local history (`0` if it is not at a `send`). -/
-def msgAt (H : Script α) (l : List Ev) : E :=
-  match H.walk l with
-  | some (send x _) => x
-  | _ => 0
-
-/-- The word the script commits after a local history (empty rows if it is not at a
-`commit`). -/
-def wordAt (H : Script α) (l : List Ev) : Word :=
-  match H.walk l with
-  | some (commit w _) => w
-  | _ => fun _ ↦ []
-
 end
 
 end LeanVM.Prover.Script
@@ -129,11 +93,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Prover
 
 @[expose] public section
 
-/-- The strategy that replays the script `H` along the events after the first `n`. -/
-def Strategy.ofScript {α : Type} (H : Script α) (n : ℕ) : Strategy where
-  msg h := H.msgAt (h.drop n)
-  word h := H.wordAt (h.drop n)
-
 /-! ## Simulation -/
 
 /-- The commitments of a history in the form `commits` lists them. -/
@@ -143,10 +102,6 @@ abbrev Commits : Type := List (ℕ × ℕ × Word)
 commitments. -/
 def answerOf (cs : Commits) (i : ℕ) (positions : List ℕ) : Option (List (List K)) :=
   cs[i]?.map fun c ↦ positions.map fun p ↦ c.2.2 (p % 2 ^ c.1)
-
-/-- `answer` reads the commitments of the history. -/
-theorem answer_eq_answerOf (h : List Ev) (i : ℕ) (ps : List ℕ) :
-    answer h i ps = answerOf (commits h) i ps := rfl
 
 /-- **The script `H` follows the program `P`** from the commitments `cs`: it meets every move of
 `P` with a move of the same kind (a committed word that fits the commitment, an opening answered
@@ -167,23 +122,6 @@ def Follows {α β : Type} (R : Commits → α → β → Prop) :
 namespace Follows
 
 variable {α β γ δ : Type}
-
-/-- A weaker result relation. -/
-theorem mono {R R' : Commits → α → β → Prop} (hR : ∀ cs a b, R cs a b → R' cs a b) :
-    ∀ (H : Script α) (P : VerifierProgram β) (cs : Commits), Follows R H P cs → Follows R' H P
-        cs := by
-  intro H
-  induction H with
-  | ret a => intro P cs h; cases P <;> simp_all [Follows]
-  | send x k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | sample k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | grind k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | commit W k ih => intro P cs h; cases P <;> simp_all [Follows]
-  | query k ih =>
-    intro P cs h
-    cases P <;> simp only [Follows] at h ⊢
-    obtain ⟨rows, h1, hr, h2⟩ := h
-    exact ⟨rows, h1, hr, ih _ _ _ h2⟩
 
 /-- **Simulations compose along `bind`.** -/
 theorem bind {R' : Commits → α → β → Prop} {R : Commits → γ → δ → Prop}
@@ -228,9 +166,6 @@ theorem bind_of {R' : Commits → α → β → Prop} {R : Commits → γ → δ
   bind hk H P cs h
 
 /-! ### The moves -/
-
-theorem ret_ret {R : Commits → α → β → Prop} {a : α} {b : β} {cs : Commits} (h : R cs a b) :
-    Follows R (Script.ret a) (VerifierProgram.ret b) cs := h
 
 /-- Sending a scalar meets reading it. -/
 theorem sendE_readE (x : E) (cs : Commits) :
@@ -290,11 +225,6 @@ theorem queryS_queryP {i : ℕ} {ps : List ℕ} {cs : Commits} {rows : List (Lis
   simp only [Follows, Script.queryS, VerifierProgram.queryOpenings]
   exact ⟨rows, h, hr, by simp⟩
 
-/-- A `require` that holds is met by stopping. -/
-theorem ret_require {R : Commits → α → Unit → Prop} {a : α} {c : Prop} [Decidable c] {cs : Commits}
-    (hc : c) (h : R cs a ()) : Follows R (Script.ret a) (VerifierProgram.require c) cs := by
-  simp [VerifierProgram.require, hc, Follows, h]
-
 /-- A program that only samples and grinds, every result satisfying `Q`. -/
 def SamplesOnly {β : Type} (Q : β → Prop) : VerifierProgram β → Prop
   | .ret b => Q b
@@ -322,112 +252,6 @@ theorem follow_follows {β : Type} [Inhabited β] {Q : β → Prop} (cs : Commit
 end Follows
 
 /-! ## The run against a replayed script -/
-
-/-- **The run against a script.** If `H₀` followed along the local history `e` is at `H`, and `H`
-follows `P` from the commitments of `h₀ ++ e`, then every strategy that sends what `H₀` sends
-after `h₀` runs `P` from `h₀ ++ e` to a result related by `R` to one of the script's, against every
-challenge function, and the run is shaped. -/
-theorem runFrom_of_follows {α β : Type} {R : Commits → α → β → Prop} (S : Strategy)
-    (chal : List Ev → E) (H₀ : Script α) (h₀ : List Ev)
-    (hS : ∀ e, S.msg (h₀ ++ e) = H₀.msgAt e ∧ S.word (h₀ ++ e) = H₀.wordAt e) :
-    ∀ (H : Script α) (P : VerifierProgram β) (e : List Ev), H₀.walk e = some H →
-      Follows R H P (commits (h₀ ++ e)) →
-      (∃ b, S.runFrom chal P (h₀ ++ e) = some b ∧ ∃ cs a, R cs a b) ∧
-        S.ShapedFrom chal P (h₀ ++ e) := by
-  intro H
-  induction H with
-  | ret a =>
-    intro P e _ hf
-    cases P <;> simp only [Follows] at hf
-    exact ⟨⟨_, rfl, _, a, hf⟩, trivial⟩
-  | send x k ih =>
-    intro P e hw hf
-    cases P with
-    | read k' =>
-      simp only [Follows] at hf
-      have hx : S.msg (h₀ ++ e) = x := by rw [(hS e).1, Script.msgAt, hw]
-      have hw' : H₀.walk (e ++ [Ev.read x]) = some k := by
-        rw [Script.walk_append, hw]; rfl
-      have hc : commits (h₀ ++ (e ++ [Ev.read x])) = commits (h₀ ++ e) := by
-        simp [← List.append_assoc, commits_append, commits]
-      have := ih (k' x) (e ++ [Ev.read x]) hw' (hc ▸ hf)
-      simp only [← List.append_assoc] at this
-      simpa only [Strategy.runFrom, Strategy.ShapedFrom, hx] using this
-    | _ => simp [Follows] at hf
-  | sample k ih =>
-    intro P e hw hf
-    cases P with
-    | sample k' =>
-      simp only [Follows] at hf
-      set c := chal (h₀ ++ e)
-      have hw' : H₀.walk (e ++ [Ev.sample c]) = some (k c) := by
-        rw [Script.walk_append, hw]; rfl
-      have hc : commits (h₀ ++ (e ++ [Ev.sample c])) = commits (h₀ ++ e) := by
-        simp [← List.append_assoc, commits_append, commits]
-      have := ih c (k' c) (e ++ [Ev.sample c]) hw' (hc ▸ hf c)
-      simp only [← List.append_assoc] at this
-      simpa only [Strategy.runFrom, Strategy.ShapedFrom] using this
-    | _ => simp [Follows] at hf
-  | grind k ih =>
-    intro P e hw hf
-    cases P with
-    | grind b k' =>
-      simp only [Follows] at hf
-      have hw' : H₀.walk (e ++ [Ev.grind b]) = some k := by
-        rw [Script.walk_append, hw]; rfl
-      have hc : commits (h₀ ++ (e ++ [Ev.grind b])) = commits (h₀ ++ e) := by
-        simp [← List.append_assoc, commits_append, commits]
-      have := ih k' (e ++ [Ev.grind b]) hw' (hc ▸ hf)
-      simp only [← List.append_assoc] at this
-      simpa only [Strategy.runFrom, Strategy.ShapedFrom] using this
-    | _ => simp [Follows] at hf
-  | commit W k ih =>
-    intro P e hw hf
-    cases P with
-    | commit ht w r k' =>
-      simp only [Follows] at hf
-      have hW : S.word (h₀ ++ e) = W := by rw [(hS e).2, Script.wordAt, hw]
-      have hw' : H₀.walk (e ++ [Ev.commit ht w W]) = some k := by
-        rw [Script.walk_append, hw]; rfl
-      have hc : commits (h₀ ++ (e ++ [Ev.commit ht w W])) = commits (h₀ ++ e) ++ [(ht, w, W)] := by
-        simp [← List.append_assoc, commits_append, commits]
-      have := ih k' (e ++ [Ev.commit ht w W]) hw' (hc ▸ hf.2)
-      simp only [← List.append_assoc] at this
-      simp only [Strategy.runFrom, Strategy.ShapedFrom, hW]
-      exact ⟨this.1, hf.1, this.2⟩
-    | _ => simp [Follows] at hf
-  | query k ih =>
-    intro P e hw hf
-    cases P with
-    | query i ps k' =>
-      simp only [Follows] at hf
-      obtain ⟨rows, hrows, hrange, hf⟩ := hf
-      have hw' : H₀.walk (e ++ [Ev.query rows]) = some (k rows) := by
-        rw [Script.walk_append, hw]; rfl
-      have hc : commits (h₀ ++ (e ++ [Ev.query rows])) = commits (h₀ ++ e) := by
-        simp [← List.append_assoc, commits_append, commits]
-      have := ih rows (k' rows) (e ++ [Ev.query rows]) hw' (hc ▸ hf)
-      simp only [← List.append_assoc] at this
-      simp only [Strategy.runFrom, Strategy.ShapedFrom, answer_eq_answerOf, hrows]
-      exact ⟨this.1, hrange, this.2⟩
-    | _ => simp [Follows] at hf
-
-/-- The replay of a script after `n` events sends what the script sends. -/
-theorem ofScript_agrees {α : Type} (H : Script α) (h₀ : List Ev) (e : List Ev) :
-    (Strategy.ofScript H h₀.length).msg (h₀ ++ e) = H.msgAt e ∧
-      (Strategy.ofScript H h₀.length).word (h₀ ++ e) = H.wordAt e := by
-  simp [Strategy.ofScript]
-
-/-- **A followed program runs to completion** from a history whose commitments the script was
-followed from, for every challenge function, against every strategy that agrees with the
-script's replay after that history. -/
-theorem runFrom_of_follows' {α β : Type} {R : Commits → α → β → Prop} (S : Strategy)
-    (chal : List Ev → E) {H : Script α} {P : VerifierProgram β} {h₀ : List Ev}
-    (hS : ∀ e, S.msg (h₀ ++ e) = H.msgAt e ∧ S.word (h₀ ++ e) = H.wordAt e)
-    (hf : Follows R H P (commits h₀)) :
-    (∃ b, S.runFrom chal P h₀ = some b ∧ ∃ cs a, R cs a b) ∧ S.ShapedFrom chal P h₀ := by
-  have := runFrom_of_follows S chal H h₀ hS H P [] rfl (by simpa using hf)
-  simpa using this
 
 end
 end LeanVM.Protocol.Whir.Complete

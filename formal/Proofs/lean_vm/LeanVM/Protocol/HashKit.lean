@@ -163,9 +163,6 @@ structure RunState (w : ℕ) where
   proof : Bytes
   roots : List (Digest w × ℕ × ℕ × ℕ)
 
-/-- The state of a stock run without what it recorded. -/
-def VerifierProgramState.core (s : VerifierProgramState) : RunState 4 := ⟨s.sponge, s.proof, s.roots⟩
-
 /-- A stock opening as an opening of the tree at any width. -/
 def Opening.wide (o : Opening) : Merkle.Opening 4 := ⟨o.leafIndex, o.leaf, o.path⟩
 

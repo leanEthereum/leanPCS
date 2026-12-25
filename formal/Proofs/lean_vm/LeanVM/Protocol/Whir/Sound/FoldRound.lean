@@ -197,19 +197,6 @@ theorem card_foldEsc_le_of_pair {X : ℕ}
   rw [← tclaim_fold, ← hc]
   exact congrArg _ (funext fun u ↦ hUeq u)
 
-/-- **A fold round by the lanes' exact line agreement**: from the invariant at `(A, d)`, every
-round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + 2^m mca` escaping challenges, `L` the
-list of `Q`. -/
-theorem card_foldEsc_le {mca : ℕ}
-    (hline : ReedSolomon.LineExactAgreementBound dom (d + 1) A mca)
-    (hΦ : IsMultiaffine (m + 1 + κ) Φ) {B : ((Fin (m + 1) → Bool) → E[X]) → Prop}
-    (hv : TViol κ dom Q Φ σ A d B) {quad : List E} (hq : QuadOK quad σ) :
-    (foldEsc κ dom Q Φ A d B quad).card ≤ 2 * (tlist dom Q A d).card + 2 ^ m * mca := by
-  obtain ⟨ex, hex, hgood⟩ := exists_pair_of_lineExact dom hline
-    (fun u ↦ Q (Fin.cons false u)) (fun u ↦ Q (Fin.cons true u))
-  rw [Fintype.card_fun, Fintype.card_bool, Fintype.card_fin, Nat.floor_natCast] at hex
-  exact card_foldEsc_le_of_pair κ dom Q Φ σ A d ⟨ex, hex, hgood⟩ hΦ hv hq
-
 /-- **A fold round by exact line agreement over every field**: from the invariant at `(A, d)`
 with `A > d`, every round polynomial with `q(0) + q(1) = σ` leaves at most `2 L + mca` escaping
 challenges, `L` the list of `Q`, whatever the number of lanes. -/

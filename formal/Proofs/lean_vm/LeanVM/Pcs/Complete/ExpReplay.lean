@@ -94,37 +94,6 @@ theorem fwdOnly_ext {α : Type} {X : OracleComp RandomPermutationOracles α} (hX
         exact (forward_step x E s hs).1.trans (ih s.1 (hX s.1) s.2 r hr)
       · exact hX.elim
 
-/-- **Replay.** If a forward-only computation, run from the edges `E1`, returns `v` at the edges
-`E2`, then from any edges `E3` that keep `E2`'s answers it returns `v` again and changes nothing. -/
-theorem replay {α : Type} {X : OracleComp RandomPermutationOracles α} (hX : FwdOnly X) :
-    ∀ (E1 E2 E3 : PermutationEdges KeccakState) (v : α),
-      (v, E2) ∈ support ((simulateQ lazyRandomPermutationOracles X).run E1) → Ext E2 E3 →
-      (simulateQ lazyRandomPermutationOracles X).run E3 = pure (v, E3) := by
-  induction X using OracleComp.inductionOn with
-  | pure a =>
-    intro E1 E2 E3 v hv _
-    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff,
-      Prod.mk.injEq] at hv ⊢
-    rw [hv.1]
-  | query_bind t k ih =>
-    intro E1 E2 E3 v hv h23
-    rw [fwdOnly_query_bind] at hX
-    rcases t with n | q
-    · exact hX.elim
-    · rcases q with x | y
-      · simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query,
-          OracleQuery.cont_query, id_map, StateT.run_bind, support_bind, Set.mem_iUnion] at hv ⊢
-        obtain ⟨s, hs, hv⟩ := hv
-        obtain ⟨hext, hlook⟩ := forward_step x E1 s hs
-        have h2 := fwdOnly_ext (hX s.1) s.2 (v, E2) hv
-        have hl3 : forwardLookup E3 x = some s.1 := (h2.trans h23) x s.1 hlook
-        have : (lazyRandomPermutationOracles (.inr (.forward x))).run E3 = pure (s.1, E3) := by
-          simp only [lazyRandomPermutationOracles, lazyRandomPermutation, StateT.run_mk, hl3]
-        rw [this, pure_bind]
-        exact ih s.1 (hX s.1) s.2 E2 E3 v hv h23
-      · exact hX.elim
-
-
 /-! ## Fewer than `2^255` edges: every answer is kept -/
 
 /-- An input with a forward image is in the domain of the edges. -/
@@ -195,7 +164,6 @@ theorem step_ext (t : RandomPermutationOracles.Domain) (E : PermutationEdges Kec
         · subst hxz; exact absurd hzm hnot
         · exact hz
 
-
 /-- **A computation of at most `N` calls keeps the answers** and adds at most `N` edges, from fewer
 than `2^255` edges. -/
 theorem ext_of_support {α : Type} {X : OracleComp RandomPermutationOracles α} {N : ℕ}
@@ -219,7 +187,6 @@ theorem ext_of_support {α : Type} {X : OracleComp RandomPermutationOracles α} 
     obtain ⟨h1, h2⟩ := step_ext t E (by omega) s hs
     obtain ⟨h3, h4⟩ := ih s.1 (hX.2 s.1) s.2 (by omega) r hr
     exact ⟨h1.trans h3, by omega⟩
-
 
 /-! ## A run is the run at a function that agrees with its final edges -/
 

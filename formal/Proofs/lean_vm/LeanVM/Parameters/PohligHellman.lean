@@ -48,11 +48,6 @@ def phBase65537 : K := K.ofBits 0x1c1e79669b95a7ce
 /-- `g^((2^64-1)/6700417)`, of order `6700417`. -/
 def phBase6700417 : K := K.ofBits 0x00f542601703f991
 
-/-- `phBase65537 ^ (65537 - 4096)`, the inverse of `phBase65537 ^ 4096`. -/
-def phStride65537 : K := K.ofBits 0x1e23a5d44e1a15ca
-/-- `phBase6700417 ^ (6700417 - 65536)`, the inverse of `phBase6700417 ^ 65536`. -/
-def phStride6700417 : K := K.ofBits 0x066164c97ee598f3
-
 /-- `g^e` for `e < 2^64` is `K.ofBits` of a word the kernel computes by native operations. -/
 private theorem g_pow_eq (e : ℕ) (he : e < 2 ^ 64) :
     g ^ e = K.ofBits (powLoopN 64 1 2 e) := K.pow_eq_ofBits_powLoopN 2 e he
@@ -71,13 +66,6 @@ theorem phBase65537_eq : phBase65537 = g ^ ((2 ^ 64 - 1) / 65537) := by
   rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 theorem phBase6700417_eq : phBase6700417 = g ^ ((2 ^ 64 - 1) / 6700417) := by
   rw [g_pow_eq _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
-
-theorem phStride65537_eq : phStride65537 = phBase65537 ^ (65537 - 4096) := by
-  unfold phBase65537
-  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
-theorem phStride6700417_eq : phStride6700417 = phBase6700417 ^ (6700417 - 65536) := by
-  unfold phBase6700417
-  rw [K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]; exact congrArg K.ofBits (by decide +kernel)
 
 end
 

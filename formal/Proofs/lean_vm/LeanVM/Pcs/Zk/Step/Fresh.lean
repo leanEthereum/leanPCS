@@ -237,9 +237,6 @@ theorem simStep_support (q : Common.PermutationQuery Common.KState320) (s : RomS
 /-- **The points at which a cache holds an answer are in a list.** -/
 def KeysWithin (c : RomCache) (L : List HFS.Domain) : Prop := ∀ t, c t ≠ none → t ∈ L
 
-theorem KeysWithin.mono {c : RomCache} {L L' : List HFS.Domain} (h : KeysWithin c L)
-    (hL : L ⊆ L') : KeysWithin c L' := fun t ht ↦ hL (h t ht)
-
 /-- A cache that differs from another at one point has its points in the list with that one. -/
 theorem KeysWithin.cons {c c' : RomCache} {L : List HFS.Domain} (h : KeysWithin c L)
     {t : HFS.Domain} (ht : ∀ t', t' ≠ t → c' t' = c t') : KeysWithin c' (t :: L) := by

@@ -65,17 +65,5 @@ def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
   ∀ point : List E, point.length = μ →
     w point = ∑ x : Fin (2 ^ μ), w (boolPoint μ x) * eqEval (boolPoint μ x) point
 
-/-- Every column claim of a list holds of the stack, each placed on the stack by the layout. -/
-def ColumnClaimsHold (layout : Layout) (cs : List ColumnClaim) (q : Column layout.stackLog) :
-    Prop :=
-  ∀ c ∈ cs, StackClaim.Holds layout.stackLog (c.stackClaim layout) q
-
-/-- Every claim of the list holds of the stack `q`, by a reading `H` of a claim (for leanISA,
-`Front.WireHolds`: the `KECCAK` output lanes read as the derived columns they claim, every other
-column on the stack). -/
-def ClaimsHoldBy {layout : Layout} (H : ColumnClaim → Column layout.stackLog → Prop)
-    (cs : List ColumnClaim) (q : Column layout.stackLog) : Prop :=
-  ∀ c ∈ cs, H c q
-
 end
 end LeanVM.Protocol.EndToEnd

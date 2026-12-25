@@ -82,12 +82,6 @@ theorem frob_iter_apply (t : ℕ) (x : E) : frob^[t] x = x ^ Fintype.card K ^ t 
 theorem frob_algebraMap (a : K) : frob (algebraMap K E a) = algebraMap K E a :=
   (frob).commutes a
 
-/-- `φ^t` is a `K`-algebra map too. -/
-theorem frob_iter_algebraMap (t : ℕ) (a : K) : frob^[t] (algebraMap K E a) = algebraMap K E a := by
-  induction t with
-  | zero => rfl
-  | succ t ih => rw [Function.iterate_succ_apply', ih, frob_algebraMap]
-
 /-- The iterates of the Frobenius are additive. -/
 theorem frob_iter_add (t : ℕ) (x y : E) : frob^[t] (x + y) = frob^[t] x + frob^[t] y := by
   induction t with
@@ -99,10 +93,6 @@ theorem frob_iter_add (t : ℕ) (x y : E) : frob^[t] (x + y) = frob^[t] x + frob
 theorem frob_iter_mul (t : ℕ) (x y : E) : frob^[t] (x * y) = frob^[t] x * frob^[t] y := by
   simp only [frob_iter_apply, mul_pow]
 
-/-- The iterates of the Frobenius fix `0`. -/
-theorem frob_iter_zero (t : ℕ) : frob^[t] (0 : E) = 0 := by
-  rw [frob_iter_apply, zero_pow (pow_ne_zero _ Fintype.card_ne_zero)]
-
 /-- The iterates of the Frobenius fix `1`. -/
 theorem frob_iter_one (t : ℕ) : frob^[t] (1 : E) = 1 := by
   rw [frob_iter_apply, one_pow]
@@ -113,22 +103,10 @@ theorem frob_iter_sub (t : ℕ) (x y : E) : frob^[t] (x - y) = frob^[t] x - frob
   rw [sub_add_cancel] at h
   rw [h, add_sub_cancel_right]
 
-/-- The iterates of the Frobenius commute with finite sums. -/
-theorem frob_iter_sum {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
-    frob^[t] (∑ i ∈ s, f i) = ∑ i ∈ s, frob^[t] (f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, frob_iter_add, ih]
-
 /-- The iterates of the Frobenius commute with finite products. -/
 theorem frob_iter_prod {ι : Type*} (s : Finset ι) (t : ℕ) (f : ι → E) :
     frob^[t] (∏ i ∈ s, f i) = ∏ i ∈ s, frob^[t] (f i) := by
   simp only [frob_iter_apply, Finset.prod_pow]
-
-/-- `φ^t (a • y) = a • φ^t y` for `a ∈ K`. -/
-theorem frob_iter_smul (t : ℕ) (a : K) (y : E) : frob^[t] (a • y) = a • frob^[t] y := by
-  rw [Algebra.smul_def, frob_iter_mul, frob_iter_algebraMap, ← Algebra.smul_def]
 
 /-- The Frobenius is injective. -/
 theorem frob_injective : Function.Injective (frob) := (frob).toRingHom.injective
@@ -213,9 +191,6 @@ theorem frob_frob_ne_self_of_notMem {x : E} (hx : x ∉ Set.range (algebraMap K 
 
 /-- **The trace** `Tr x = x + φ x + φ² x`, as a map `E → E`. -/
 noncomputable def tr (x : E) : E := x + frob x + frob (frob x)
-
-/-- The trace as a sum of the three conjugates. -/
-theorem tr_def (x : E) : tr x = x + frob x + frob (frob x) := rfl
 
 /-- The Frobenius fixes a trace. -/
 theorem frob_tr (x : E) : frob (tr x) = tr x := by
@@ -334,7 +309,6 @@ theorem exists_trace_dual_basis :
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [← Algebra.smul_def, ← hθ j x, Module.Basis.coord_apply]
 
-
 /-! ## Words of `K` reach `E^κ` -/
 
 section A
@@ -432,9 +406,6 @@ def rel (w : U → E) : Submodule K (U → K) := LinearMap.ker (relMap w)
 theorem mem_rel {w : U → E} {ν : U → K} : ν ∈ rel w ↔ ∑ u, algebraMap K E (ν u) * w u = 0 := by
   simp [rel, relMap, Algebra.smul_def]
 
-/-- A vector of `K^U` in `E^U`. -/
-def liftE (ν : U → K) : U → E := fun u ↦ algebraMap K E (ν u)
-
 /-- The conjugate pairings `ℓ ↦ (Σ_u ℓ_u φ^t(w_u))_{t < 3}`, `E`-linear. -/
 noncomputable def conjMap (w : U → E) : (U → E) →ₗ[E] (Fin 3 → E) where
   toFun ℓ t := ∑ u, ℓ u * frob^[t] (w u)
@@ -483,34 +454,7 @@ theorem trK_mem_rel {w : U → E} {ℓ : U → E} (hℓ : ℓ ∈ annih w) (θ :
         exact Finset.sum_congr rfl fun u _ ↦ by ring
     _ = 0 := by rw [e0, e1, e2, h0, h2, h1]; simp
 
-/-- **The relations over `K` span the orthogonal of the conjugates**: the `E`-span of the
-`K`-relations of `w` is the orthogonal of the three conjugates of `w`. -/
-theorem span_rel_eq_annih (w : U → E) :
-    Submodule.span E (liftE '' (rel w : Set (U → K))) = annih w := by
-  apply le_antisymm
-  · rw [Submodule.span_le]
-    rintro _ ⟨ν, hν, rfl⟩
-    rw [SetLike.mem_coe, mem_annih]
-    intro t
-    rw [SetLike.mem_coe, mem_rel] at hν
-    have := congrArg (frob^[t]) hν
-    rw [frob_iter_sum, frob_iter_zero] at this
-    rw [← this]
-    refine Finset.sum_congr rfl fun u _ ↦ ?_
-    rw [frob_iter_mul, frob_iter_algebraMap]; rfl
-  · intro ℓ hℓ
-    obtain ⟨b, θ, hb⟩ := exists_trace_dual_basis
-    have hsum : ℓ = ∑ j, b j • liftE (fun u ↦ trK (θ j * ℓ u)) := by
-      funext u
-      rw [hb (ℓ u)]
-      simp only [Finset.sum_apply, Pi.smul_apply, liftE, smul_eq_mul]
-      exact Finset.sum_congr rfl fun j _ ↦ by ring
-    rw [hsum]
-    refine Submodule.sum_mem _ fun j _ ↦ Submodule.smul_mem _ _ (Submodule.subset_span ?_)
-    exact ⟨_, trK_mem_rel hℓ (θ j), rfl⟩
-
 end C
-
 
 end LeanPcs.ZkAlg
 

@@ -119,8 +119,5 @@ theorem gpow_injOn : Set.InjOn addressOfIndex (Set.Iio (2 ^ 64 - 1)) := by
 /-- The fall-through successor: `g ^ (i + 1) = g · g ^ i`. -/
 theorem gpow_succ (i : ℕ) : addressOfIndex (i + 1) = g * addressOfIndex i := pow_succ' g i
 
-/-- `0` is not an address: no power of `g` vanishes. -/
-theorem gpow_ne_zero (i : ℕ) : addressOfIndex i ≠ 0 := pow_ne_zero i g_ne_zero
-
 end
 end LeanVM.Parameters

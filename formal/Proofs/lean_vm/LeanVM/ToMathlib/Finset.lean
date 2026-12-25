@@ -38,13 +38,6 @@ theorem sum_range_mul' (a b : ℕ) (f : ℕ → M) :
   rw [Nat.mul_comm, sum_range_mul]
   exact sum_congr rfl fun j _ ↦ sum_congr rfl fun i _ ↦ by rw [Nat.add_comm]
 
-theorem sum_range_eq_sum_map_range (f : ℕ → M) (n : ℕ) :
-    ∑ i ∈ range n, f i = ((List.range n).map f).sum := by
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [sum_range_succ, ih, List.range_succ, List.map_append, List.sum_append,
-      List.map_singleton, List.sum_singleton]
-
 end
 
 end Finset

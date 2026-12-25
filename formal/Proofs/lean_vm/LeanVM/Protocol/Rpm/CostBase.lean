@@ -74,13 +74,6 @@ theorem isWeightBound_of_isTotalQueryBound {ι : Type} {spec : OracleSpec ι} {�
 theorem allQ_queryF (s : KeccakState) : AllQueriesSatisfy (callKeccakF1600 s) Short :=
   (allQueriesSatisfy_query_iff (spec := KeccakCalls) (.inr s) Short).mpr trivial
 
-theorem allQ_queryH {x : Bytes} (hx : x.length ≤ 2 ^ 37 + 9) :
-    AllQueriesSatisfy (callKeccak256 x) Short :=
-  (allQueriesSatisfy_query_iff (spec := KeccakCalls) (.inl x) Short).mpr hx
-
-theorem allQ_queryH₀ {x : Bytes} (hx : x.length ≤ 2 ^ 37) : AllQueriesSatisfy (callKeccak256 x) Short :=
-  allQ_queryH (hx.trans (Nat.le_add_right _ _))
-
 theorem allQ_pure {α : Type} (a : α) : AllQueriesSatisfy (pure a : OracleComp KeccakCalls α) Short :=
   allQueriesSatisfy_pure _ _
 
@@ -88,9 +81,6 @@ theorem flatMap_kBytes_length (l : List K) : (l.flatMap K.toBytes).length = 8 * 
   induction l with
   | nil => rfl
   | cons a l ih => simp [List.flatMap_cons, kBytes_length, ih]; ring
-
-theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length ≤ 2 ^ 37 := by
-  simp [digestBytes_length]
 
 /-- leanVM's count of a call's permutation calls is the kit's: a Keccak-256 hash of `n` bytes
 pads to `⌊n / 136⌋ + 1` blocks. -/

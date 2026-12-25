@@ -65,16 +65,6 @@ variable {α β γ : Type}
 
 @[simp] theorem ret_bind (a : α) (f : α → VerifierProgram β) : (ret a).bind f = f a := rfl
 
-theorem bind_ret (p : VerifierProgram α) : p.bind ret = p := by
-  induction p with
-  | ret a => rfl
-  | fail => rfl
-  | read k ih => simp only [bind, ih]
-  | sample k ih => simp only [bind, ih]
-  | grind b k ih => simp only [bind, ih]
-  | commit h w r k ih => simp only [bind, ih]
-  | query i ps k ih => simp only [bind, ih]
-
 theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g : β → VerifierProgram γ) :
     (p.bind f).bind g = p.bind fun a ↦ (f a).bind g := by
   induction p with
@@ -85,11 +75,6 @@ theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g :
   | grind b k ih => simp only [bind, ih]
   | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
-
-instance : LawfulMonad VerifierProgram := LawfulMonad.mk'
-  (id_map := fun p ↦ bind_ret p)
-  (pure_bind := fun _ _ ↦ rfl)
-  (bind_assoc := fun p f g ↦ bind_assoc p f g)
 
 end VerifierProgram
 
@@ -160,10 +145,6 @@ def commits : List Ev → List (ℕ × ℕ × Word)
 def answer (h : List Ev) (i : ℕ) (positions : List ℕ) : Option (List (List K)) :=
   (commits h)[i]?.map fun c ↦ positions.map fun p ↦ c.2.2 (p % 2 ^ c.1)
 
-/-- The positions are leaves of the `i`-th commitment of `h`: below its `2^height`. -/
-def PositionsInRange (h : List Ev) (i : ℕ) (positions : List ℕ) : Prop :=
-  ∀ c, (commits h)[i]? = some c → ∀ q ∈ positions, q < 2 ^ c.1
-
 namespace VerifierProgram
 
 variable {α : Type}
@@ -220,13 +201,6 @@ theorem VerifierProgram.after_append_single {α : Type} {P p : VerifierProgram �
     (e : Ev)
     (ha : P.after h = some p) : P.after (h ++ [e]) = p.after [e] := by
   rw [VerifierProgram.after_append, ha, Option.bind_some]
-
-/-- Every proof of work of the program is followed at once by a challenge. The compiled
-verifier's proof of work permutes and keeps the permutation's first two lanes as the next
-challenge (`absorbNonce`, `ground`), and rejects an absorption while it waits; on such a program
-that challenge is the next event, drawn by the grind's own permutation. -/
-def GrindThenSample {α : Type} (P : VerifierProgram α) : Prop :=
-  ∀ h b k, P.after h = some (.grind b k) → ∃ k', k = .sample k'
 
 /-- Every commitment's rows fit its leaves: the proof carries at most `width` words of a leaf, so
 the leaf the compiled verifier rebuilds, `width - row` zeros then the row, has `width` words. -/
@@ -294,9 +268,6 @@ structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
     (∃ k, p = .sample k) ∨ (∃ i ps k, p = .query i ps k) → D h → esc D h p ≤ ε h
   /-- Where the verifier accepts from doom, the history satisfies `G`. -/
   final : ∀ {h}, P.Reachable h → P.after h = some (.ret true) → D h → G h
-
-/-- A **doom certificate** with nothing accepted from doom: the verifier rejects from `D`. -/
-abbrev Cert (P : VerifierProgram Bool) := CertG P fun _ ↦ False
 
 end
 end LeanVM.Protocol.Compile

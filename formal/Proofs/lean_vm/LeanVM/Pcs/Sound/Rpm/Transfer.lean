@@ -41,17 +41,6 @@ abbrev PcsHFS := HFSOf Common.DigestBytes320 Common.KRest320
 
 variable {QV : Nat} (W : PcsVerifier QV)
 
-/-- **The transfer, for leanPCS's two-phase adversary**: every event of
-`pcsDetRun (twoPhase logInvRate A) W.V` has at most the probability of the random-oracle
-experiment of some deterministic adversary of `Q` queries, plus `rpmError (Q + QV)`. -/
-theorem detRun_le_rom_pcs (logInvRate : Nat) {A : ExtractionAdversaryDet} {Q : Nat}
-    (hA : A.CallsAtMost Q) (E : ExtractionInput × Bool → Prop) :
-    ∃ A' : OracleComp PcsCalls ExtractionInput, A'.IsTotalQueryBound Q ∧
-      Pr{let z ← pcsDetRun (twoPhase logInvRate A) W.V}[E z] ≤
-        Pr{let z ← (simulateQ PcsCalls.randomOracle A').run ∅ >>= romStepOf W.V}[E z] +
-          rpmError (Q + QV) :=
-  pcsDetRun_le_rom _ _ W.duplex (callsAtMost_isTotalQueryBound logInvRate hA) W.cost E
-
 /-! ## The commit phase in the random-oracle game -/
 
 /-- The opening phase of `twoPhase` from the commit phase's output and transcript. -/

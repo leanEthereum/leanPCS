@@ -117,38 +117,6 @@ def RootOkGen {X : Type} (P : VerifierProgram Bool) (σ : SeedsGen kit X) : Prop
   ∀ x (H : Bytes → Option (Digest dw)),
     Rooted P (σ.rootH x H) ∧ RootsInv H (σ.pre x) (σ.rootH x H)
 
-/-- The root histories of a stock family whose roots are roots of the program are roots of the
-program. -/
-theorem rootOkGen_gen {X : Type} {P : VerifierProgram Bool} {σ : Seeds X}
-    (hroot : ∀ x, RootOk P (σ.root x)) : RootOkGen P σ.gen :=
-  fun x _ ↦ ⟨(hroot x).rooted, (hroot x).2.2.2.1, fun _ hr ↦ absurd hr List.not_mem_nil⟩
-
-/-- The extracted history of a stock family with the stock completion is `extractedFrom`'s. -/
-theorem extractedGen_stock {X : Type} (σ : Seeds X) (P : VerifierProgram Bool)
-    (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState) (z : X × Proof) :
-    extractedGen Completion.stock σ.gen P H F z =
-      extractedFrom H F (σ.seed z.1) (nodeAt P (σ.root z.1)) (σ.root z.1) z.2 := by
-  have hx : ∀ seed, xrunC HashKit.keccak Completion.stock H F (nodeAt P (σ.gen.rootH z.1 H))
-      ⟨⟨seed, [], none⟩, z.2, σ.gen.pre z.1⟩ (σ.gen.rootH z.1 H) =
-        (xrun H F (nodeAt P (σ.root z.1)) ⟨⟨seed, [], none⟩, z.2, [], {}⟩ (σ.root z.1)).map
-          fun r ↦ (r.1, r.2.1.core, r.2.2) :=
-    fun seed ↦ (xrun_eq_xrunC H F (nodeAt P (σ.root z.1)) ⟨⟨seed, [], none⟩, z.2, [], {}⟩
-      (σ.root z.1)).symm
-  have hs : (σ.gen.seed z.1).run H F = (σ.seed z.1).run H F := rfl
-  simp only [extractedGen, extractedFrom, hs, hx]
-  rcases (σ.seed z.1).run H F with _ | seed
-  · rfl
-  · dsimp only
-    rcases xrun H F (nodeAt P (σ.root z.1)) ⟨⟨seed, [], none⟩, z.2, [], {}⟩ (σ.root z.1) with
-      _ | ⟨a, s, hist⟩ <;> rfl
-
-/-- A computation that makes no query is a value. -/
-theorem eq_pure_of_isTotalQueryBound_zero {β : Type} {oa : OracleComp (HashCalls dw) β}
-    (h : IsTotalQueryBound oa 0) : ∃ b, oa = pure b := by
-  induction oa using OracleComp.inductionOn with
-  | pure x => exact ⟨x, rfl⟩
-  | query_bind t mx _ => exact absurd (isTotalQueryBound_query_bind_iff.mp h).1 (lt_irrefl 0)
-
 /-- **The verdict of the programmed experiment** is the verifier's value on the adversary's
 output with every query answered by the final log. -/
 theorem look_of_mem_support_logExperimentProg {α : Type} (S : Bytes → Prop) [DecidablePred S]
@@ -164,17 +132,6 @@ theorem look_of_mem_support_logExperimentProg {α : Type} (S : Bytes → Prop) [
   obtain ⟨b, hb, hab⟩ := Option.map_eq_some_iff.mp h
   rw [← hab]
   exact hb
-
-/-- **The step inequality, packaged for the programmed engine**: at a log of `k` entries, a fresh
-drawn answer to either oracle raises the potential by at most `εmax + failStep σ.toHashRefs k` in
-expectation, and a programmed answer does not raise it. -/
-private theorem pot_logProgStepAt {X : Type} {P : VerifierProgram Bool} {G : List Ev → Prop}
-    (C : CertG P G) (σ : SeedsGen kit X) (O : Bytes → Digest dw) {εmax : ℝ≥0∞}
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax) :
-    LogProgStepAt σ.prog O (pot C.D σ P) fun k ↦ εmax + failStep σ.toHashRefs k :=
-  ⟨fun ℓ x _ _ ↦ (step_ineqH C.D ℓ x).trans (add_le_add le_rfl le_add_self),
-    fun ℓ x hx _ ↦ (pot_append_inl_prog C.D ℓ hx (O x)).le.trans le_self_add,
-    fun ℓ s hs ↦ step_ineqF C hε ℓ s ((lookR_eq_none_iff ℓ s).mpr hs)⟩
 
 /-- The programmed entries of a log: the number of its hash entries at the inputs of `S`. -/
 def progCount (S : Bytes → Prop) [DecidablePred S] (ℓ : Log dw) : ℕ :=
@@ -263,65 +220,6 @@ theorem romSound_logGen_lintegral {X : Type} (P : VerifierProgram Bool) {G : Lis
         exact final_ineqGen C hf hcmp hfit hε1 (hroot _ _).1 (hroot _ _).2 hseed hx hG hD
     · rw [ind_of_not hev]
       exact bot_le
-
-/-- **The random-oracle theorem, general form.** For a certificate `C : CertG P G`, a family of
-seedings `σ` with statement-given roots whose root histories are roots of `P`, a completion `cmp`
-of the opened leaves that fits `P`, and the hash programmed on `σ.prog` by any fixed `O`: if the
-verifier `V` accepts only where the seeded run of `P` does (`hacc`), the probability that `V`
-accepts while `bad` holds is at most `(QA + QV) · εmax + failBound σ.toHashRefs (QA + QV)`, if `bad`, on
-accepted proofs without failure, gives a doomed boundary prefix of the extracted history and the
-extracted history failing `G`. -/
-theorem romSound_logGen {X : Type} (P : VerifierProgram Bool) {G : List Ev → Prop}
-    (C : CertG P G) (σ : SeedsGen kit X) [DecidablePred σ.prog] (cmp : Completion)
-    (hcmp : cmp.Fits P) (hroot : RootOkGen P σ) (hfit : RowsFit P) (εmax : ℝ≥0∞)
-    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
-    (O : Bytes → Digest dw)
-    (A : OracleComp (HashCalls dw) (X × Proof)) (QA : ℕ) (hA : IsTotalQueryBound A QA)
-    (V : X × Proof → OracleComp (HashCalls dw) Bool) (QV : ℕ)
-    (hV : ∀ z, IsTotalQueryBound (V z) QV)
-    (hacc : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → ProgLog σ.prog O ℓ →
-      simulateQ (lookImpl ℓ) (V z) = some true → AcceptsGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z)
-    (bad : X × Proof → Log dw → Prop)
-    (hbad : ∀ z ℓ, ¬ Fail σ.toHashRefs ℓ → ProgLog σ.prog O ℓ →
-      simulateQ (lookImpl ℓ) (V z) = some true → bad z ℓ →
-        DoomedGen C cmp σ (kit.hashAt ℓ) (lookF ℓ) z ∧
-          ¬ G (extractedGen cmp σ P (kit.hashAt ℓ) (lookF ℓ) z)) :
-    Pr{let z ← logExperimentProg σ.prog O A V}[z.1.2 = true ∧ bad z.1.1 z.2] ≤
-      (QA + QV : ℕ) * εmax + failBound σ.toHashRefs (QA + QV) := by
-  by_cases hlt : εmax < 1
-  · have hε1 : ∀ h, grindBits h = 0 → C.ε h < 1 := fun h hg ↦ by
-      have := hε h
-      rw [hg, Nat.zero_min, pow_zero, one_mul] at this
-      exact this.trans_lt hlt
-    rw [← sum_step]
-    refine prEvent_logExperimentProg_le_of_stepAt (pot_logProgStepAt C σ O hε)
-      (pot_nil C.D σ P) A V QA QV hA hV bad ?_
-    intro z hz hv hb
-    by_cases hf : Fail σ.toHashRefs z.2
-    · simp only [pot, hf, ↓reduceIte, le_refl]
-    · have hp := progLog_of_mem_support_logExperimentProg σ.prog O A V hz
-      have hs := look_of_mem_support_logExperimentProg σ.prog O A V hz
-      rw [hv] at hs
-      obtain ⟨hD, hG⟩ := hbad z.1.1 z.2 hf hp hs hb
-      obtain ⟨seed, s, hseed, hx⟩ := (hacc z.1.1 z.2 hf hp hs).xrunC_eq
-      exact final_ineqGen C hf hcmp hfit hε1 (hroot _ _).1 (hroot _ _).2 hseed hx hG hD
-  · rw [not_lt] at hlt
-    by_cases hQ : QA + QV = 0
-    · have hQV : QV = 0 := by omega
-      refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z hz hev ↦ ?_) bot_le
-      -- the verifier makes no query, and accepts nothing: the seeded run permutes
-      obtain ⟨b, hb⟩ := eq_pure_of_isTotalQueryBound_zero (hQV ▸ hV z.1.1)
-      have hs := look_of_mem_support_logExperimentProg σ.prog O A V hz
-      rw [hev.1, hb, simulateQ_pure] at hs
-      have hb' : b = true := Option.some.inj hs
-      obtain ⟨seed, -, -, hseed, -⟩ := hacc z.1.1 [] (not_fail_nil _) (progLog_nil _ _)
-        (by rw [hb, hb', simulateQ_pure]; rfl)
-      obtain ⟨ds, -, hF⟩ := seedRun_option hseed
-      simp at hF
-    · refine (prEvent_le_one _).trans (le_add_right ?_)
-      calc (1 : ℝ≥0∞) = 1 * 1 := (one_mul 1).symm
-        _ ≤ (QA + QV : ℕ) * εmax :=
-          mul_le_mul' (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hQ) hlt
 
 end
 end LeanVM.Protocol.Compile.Rom

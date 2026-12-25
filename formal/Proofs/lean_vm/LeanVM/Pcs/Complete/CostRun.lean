@@ -53,9 +53,6 @@ theorem bind {p : Script α} {f : α → Script β} (hp : ScriptWordsLE B p)
   | commit W k ih => exact ⟨hp.1, ih hp.2⟩
   | query k ih => exact fun r ↦ ih r (hp r)
 
-/-- A returned value sends no word beyond the bound. -/
-theorem ret' (a : α) : ScriptWordsLE B (Script.ret a) := trivial
-
 /-- Sending a list of extension elements stays within the word bound. -/
 theorem sendList : ∀ l : List E, ScriptWordsLE B (Script.sendList l)
   | [] => trivial

@@ -117,11 +117,6 @@ theorem Quiet.bind {x : OracleComp LSpec α} {f : α → OracleComp LSpec β}
     Plants (x >>= f) T :=
   Plants.bind hx hf fun _ _ _ _ h₁ h₂ ↦ by subst h₁; exact h₂
 
-/-- A mapped computation that plants nothing plants nothing. -/
-theorem Quiet.map {x : OracleComp LSpec α} (hx : Quiet x) (f : α → β) : Quiet (f <$> x) := by
-  rw [map_eq_bind_pure_comp]
-  exact hx.bind fun a ↦ quiet_pure _
-
 /-! ## The calls -/
 
 /-- A query of `ZSpec` plants nothing. -/
@@ -457,7 +452,6 @@ theorem plants_afterMasks (choice : ZeroKnowledgeChoice)
   · exact quiet_pure _
   · exact (quiet_lift _).bind fun ⟨p, decide⟩ ↦
       (quiet_lazyProve _ _ _ _ _).bind fun ⟨proof, _⟩ ↦ quiet_lift _
-
 
 end LeanPcs.Zk.M2
 

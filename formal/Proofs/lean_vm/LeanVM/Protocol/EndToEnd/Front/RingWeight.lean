@@ -36,18 +36,6 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Ring LeanVM.Prot
 theorem ring_frob_add (a b : E) (k : ℕ) : (a + b) ^ 2 ^ k = a ^ 2 ^ k + b ^ 2 ^ k :=
   add_pow_char_pow a b 2 k
 
-/-- The Frobenius commutes with finite sums. -/
-theorem ring_frob_sum {ι : Type} (s : Finset ι) (f : ι → E) (k : ℕ) :
-    (∑ i ∈ s, f i) ^ 2 ^ k = ∑ i ∈ s, f i ^ 2 ^ k := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, ring_frob_add, ih]
-
-/-- The Frobenius fixes a bit. -/
-theorem bitE_frob (b : Bool) (k : ℕ) : bitE b ^ 2 ^ k = bitE b := by
-  cases b <;> simp [bitE]
-
 /-- The Frobenius of an equality weight raises the point. -/
 theorem eqAt_frob (k : ℕ) : ∀ (pt : List E) (w : ℕ),
     eqAt pt w ^ 2 ^ k = eqAt (pt.map (· ^ 2 ^ k)) w
