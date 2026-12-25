@@ -175,6 +175,245 @@ theorem constChoice_counts {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n l
   obtain rfl := Set.mem_singleton_iff.mp hy
   exact ⟨Or.inr rfl, le_rfl⟩
 
+/-! ## The environments -/
+
+section Envs
+
+variable {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness))
+
+/-- **`W`'s environment that counts its refusals**: the first phase and the statement; the index committed and the
+padding drawn, `W`'s data; from `W`'s commitment, `W`'s point (`cpW`). No statement: `constChoice`. -/
+noncomputable def envWs : Environment wZkLayout := do
+  let c ← liftE pre
+  match sel c with
+  | none => pure (constChoice wZkLayout wDataVars Spec.Frame.logInvRate)
+  | some (statement, witness) => do
+    let (index, cols) ← prefixE witness
+    pure ⟨wDataVars, Spec.Frame.logInvRate, wDataOf cols, fun wCom ↦
+      countPoint wZkLayout <$> cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom⟩
+
+/-- **`T`'s environment that counts its refusals**: as `envWs`, then `W`'s masks, its honest commitment (refused at
+every attempt: `constChoice`), `α`, `T`'s data; from `T`'s commitment, `T`'s point (`cpT`). -/
+noncomputable def envTs : Environment tZkLayout := do
+  let c ← liftE pre
+  match sel c with
+  | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
+  | some (statement, witness) => do
+    let (index, cols) ← prefixE witness
+    let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
+    match ← maskedCommitH wZkLayout envOps.hash envOps.perm (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
+        wMasks with
+    | none => pure (constChoice tZkLayout tDataVars Spec.Frame.logInvRate)
+    | some wC => do
+      let (alpha, ch) ← alphaE statement (indexComOf index) wC.commitment
+      pure ⟨tDataVars, Spec.Frame.logInvRate, tWordsOf (tDataAt statement cols alpha), fun tCom ↦
+        countPoint tZkLayout <$> cpT envOps.hash envOps.perm statement index cols wC ch tCom⟩
+
+end Envs
+
+/-! ## They count the refusals -/
+
+/-- **An environment whose every choice counts the refusals counts them in the game.** -/
+theorem hcount_of {L : ZkLayout} {env : Environment L} (h : ∀ ch ∈ support env, CountsRefusals ch) :
+    ∀ c ∈ support (choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅)), CountsRefusals c.1 := by
+  intro c hc
+  have h1 := mem_support_runS_fst (LeanPcs.Zk.Masked.mem_support_inRom_run hc)
+  exact h _ (support_simulateQ_subset askE env h1)
+
+/-- **`envWs`'s choices count the refusals.** -/
+theorem envWs_counts {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    ∀ ch ∈ support (envWs pre sel), CountsRefusals ch := by
+  intro ch hch
+  simp only [envWs, mem_support_bind_iff] at hch
+  obtain ⟨c, -, hc⟩ := hch
+  split at hc
+  · obtain rfl := Set.mem_singleton_iff.mp (by simpa using hc)
+    exact constChoice_counts wValidL
+  · simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hc
+    obtain ⟨x, -, rfl⟩ := hc
+    exact counts_of_isZ wValidL _ _ fun com ↦ ⟨_, embedE_cpW _ _ _ com⟩
+
+/-- **`envTs`'s choices count the refusals.** -/
+theorem envTs_counts {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
+    ∀ ch ∈ support (envTs pre sel), CountsRefusals ch := by
+  intro ch hch
+  simp only [envTs, mem_support_bind_iff] at hch
+  obtain ⟨c, -, hc⟩ := hch
+  split at hc
+  · obtain rfl := Set.mem_singleton_iff.mp (by simpa using hc)
+    exact constChoice_counts tValidL
+  · simp only [mem_support_bind_iff] at hc
+    obtain ⟨x, -, wm, -, wc, -, hc⟩ := hc
+    split at hc
+    · obtain rfl := Set.mem_singleton_iff.mp (by simpa using hc)
+      exact constChoice_counts tValidL
+    · simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hc
+      obtain ⟨a, -, rfl⟩ := hc
+      exact counts_of_isZ tValidL _ _ fun com ↦ ⟨_, embedE_cpT _ _ _ _ _ com⟩
+
+/-! ## Their calls -/
+
+/-- `cpW`'s calls: `α`, `T`'s honest commitment, `s` and the claims. -/
+def cpWCalls : Nat := (labelBlocks + 2) + (tCommitCallsD + (labelBlocks + 10))
+
+/-- `W`'s stopped opening and the verifier's run at its shape (`openCost_26`, `foldsCost_26`). -/
+def wOpenCallsD : Nat := 25 * 2 ^ 26 + 2 ^ 23 + 2 ^ 15
+
+/-- `W`'s honest commitment on `zkAttempts` masks at its shape (`commitCost_26`). -/
+def wCommitCallsD : Nat := 2 * (5 * 2 ^ 21 + 26 + 26)
+
+/-- `cpT`'s calls: `s` and the claims, `W`'s stopped opening, the index's opening. -/
+def cpTCalls : Nat := (labelBlocks + 10) + (wOpenCallsD + indexOpenCalls)
+
+/-- The counting decision makes no call. -/
+theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n)) (proof : Option Spec.Verifier.Compile.Proof) :
+    Common.QueryCostAtMost ((countPoint L o).2 proof) envCost 0 := by
+  rcases o with _ | p <;> exact cost_pure _ _
+
+theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 98)
+    (index : Option (Prover.Committed indexShapeD)) (cols : Columns) (wCom : Commitment) :
+    Common.QueryCostAtMost (cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom) envCost
+      cpWCalls := by
+  unfold cpW cpWCalls
+  refine LeanPcs.Zk.Calls.cost_bind_of_support ((alphaE_cost statement _ _).mono
+    (Nat.add_le_add_right (blocks_label_le_two hst _) 2)) fun ach hach ↦ ?_
+  obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
+  obtain ⟨a, ch⟩ := ach
+  dsimp only at hc1 hc2 ⊢
+  refine tCommit_bind_cost _ _ _ fun t ↦ ?_
+  rcases t with _ | tC
+  · exact cost_pure _ _
+  · dsimp only
+    refine cost_bind ((claimsE_cost statement _ _ _ hc1 hc2 cols).mono
+      (Nat.add_le_add_right (blocks_label_le_two hst _) 10)) (b := 0) (fun y ↦ ?_) (by omega)
+    rcases y with ⟨_, _⟩
+    exact cost_pure _ _
+
+/-- **`W`'s honest stopped opening** costs at most `wOpenCallsD`. -/
+theorem wProve_cost (committed : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (p : Vector E wDataVars) :
+    Common.QueryCostAtMost (zkProveStopH wZkLayout envOps.hash envOps.perm committed p grindTries) envCost
+      wOpenCallsD := by
+  refine (LeanPcs.Zk.Masked.Calls.zkProveStopH_cost'' (L := wZkLayout) hashCost_envOps wValid committed p
+    grindTries).mono ?_
+  have h1 := LeanPcs.Zk.Masked.Calls.openCost_26
+  have h2 := LeanPcs.Zk.Masked.Calls.foldsCost_26
+  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨26, 1⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨26, 1⟩ ≤ wOpenCallsD
+  unfold wOpenCallsD
+  omega
+
+/-- **The index's opening over an environment's oracles** costs at most `indexOpenCalls`. -/
+theorem indexOpenWith_cost (index : Option (Prover.Committed indexShapeD)) (r : Option (Commitments × Claims)) :
+    Common.QueryCostAtMost (indexOpenWith envOps.hash envOps.perm index r) envCost indexOpenCalls := by
+  have e : indexOpenWith envOps.hash envOps.perm index r = indexOpenE index r := by
+    rcases index with _ | _ <;> rcases r with _ | ⟨_, _⟩ <;> rfl
+  rw [e]
+  exact indexOpenE_cost index r
+
+theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 98)
+    (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
+    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) {ch : Chain} (hc1 : ch.state.length = 32)
+    (hc2 : ch.pending = []) (tCom : Commitment) :
+    Common.QueryCostAtMost (cpT envOps.hash envOps.perm statement index cols wC ch tCom) envCost cpTCalls := by
+  unfold cpT cpTCalls
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelBlocks + 10) (b := wOpenCallsD + indexOpenCalls)
+    ((claimsE_cost statement _ _ _ hc1 hc2 cols).mono
+    (Nat.add_le_add_right (blocks_label_le_two hst _) 10)) fun y _ ↦ ?_
+  rcases y with ⟨_, _ | ⟨cm, claims⟩⟩
+  · exact cost_pure _ _
+  · show Common.QueryCostAtMost (zkProveStopH wZkLayout envOps.hash envOps.perm wC (wPointOf claims.witness.point)
+        grindTries >>= fun _ ↦ indexOpenWith envOps.hash envOps.perm index (some (cm, claims)) >>= fun _ ↦
+          pure (some (tPointOf claims.copy.point))) envCost (wOpenCallsD + indexOpenCalls)
+    generalize wPointOf claims.witness.point = p
+    generalize tPointOf claims.copy.point = q
+    exact cost_bind (wProve_cost wC p) (fun _ ↦ cost_bind (indexOpenWith_cost index _) (fun _ ↦ cost_pure _ 0)
+      (Nat.add_zero _).le) (Nat.le_refl _)
+
+section Calls
+
+variable {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+  (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+  (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98)
+include hN hb
+
+/-- **`envWs` makes at most `N + 2^33` calls**, for a first phase of at most `N` and statements of at most `98`
+bytes. -/
+theorem envWs_callsAtMost : (envWs pre sel).CallsAtMost (N + envCalls) := by
+  intro com proof
+  unfold envWs
+  simp only [bind_assoc]
+  refine cost_bind (liftE_cost pre N hN) (fun c ↦ ?_) le_rfl
+  rcases hs : sel c with _ | ⟨st, w⟩
+  · simp only [constChoice, pure_bind]
+    exact cost_pure _ _
+  · dsimp only
+    simp only [bind_assoc]
+    refine (prefixE_bind_cost w _ cpWCalls fun x ↦ ?_).mono ?_
+    · rcases x with ⟨index, cols⟩
+      simp only [pure_bind, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply]
+      exact cost_bind (cpW_cost (hb c st w hs) _ _ _) (fun o ↦ countPoint_cost _ _ _) (by omega)
+    · simp only [cpWCalls, envCalls, indexCommitCalls, labelBlocks, tCommitCallsD]
+      norm_num
+
+/-- **`envTs` makes at most `N + 2^33` calls**, as `envWs`. -/
+theorem envTs_callsAtMost : (envTs pre sel).CallsAtMost (N + envCalls) := by
+  intro com proof
+  unfold envTs
+  simp only [bind_assoc]
+  refine cost_bind (liftE_cost pre N hN) (fun c ↦ ?_) le_rfl
+  rcases hs : sel c with _ | ⟨st, w⟩
+  · simp only [constChoice, pure_bind]
+    exact cost_pure _ _
+  · dsimp only
+    simp only [bind_assoc]
+    refine (prefixE_bind_cost w _ (wCommitCallsD + ((labelBlocks + 2) + cpTCalls)) fun x ↦ ?_).mono ?_
+    · rcases x with ⟨index, cols⟩
+      dsimp only
+      refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
+      have hlen : wm.length = zkAttempts := length_of_mem_support_draws _ _ wm hwm
+      refine cost_bind (a := wCommitCallsD) (b := (labelBlocks + 2) + cpTCalls)
+        ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ wm).mono ?_)
+        (fun r ↦ ?_) le_rfl
+      · rw [hlen]
+        have h := LeanPcs.Zk.Masked.Calls.commitCost_26
+        show zkAttempts * (LeanPcs.Zk.Masked.Calls.commitCost ⟨26, 1⟩ + 26) ≤ wCommitCallsD
+        unfold zkAttempts wCommitCallsD
+        omega
+      rcases r with _ | wC
+      · simp only [constChoice, pure_bind]
+        exact cost_pure _ _
+      · dsimp only
+        simp only [bind_assoc]
+        refine LeanPcs.Zk.Calls.cost_bind_of_support ((alphaE_cost st _ _).mono
+          (Nat.add_le_add_right (blocks_label_le_two (hb c st w hs) _) 2)) fun ach hach ↦ ?_
+        obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
+        obtain ⟨a, ch⟩ := ach
+        dsimp only at hc1 hc2 ⊢
+        simp only [pure_bind, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply]
+        exact cost_bind (cpT_cost (hb c st w hs) _ _ _ hc1 hc2 _) (fun o ↦ countPoint_cost _ _ _) (by omega)
+    · simp only [cpTCalls, wCommitCallsD, wOpenCallsD, envCalls, indexCommitCalls, indexOpenCalls, labelBlocks]
+      norm_num
+
+end Calls
+
+/-! ## Their refusals -/
+
+/-- **`envWs` says `false` rarely**: `romFalse_le` at `W`'s layout, which admits every out-of-domain point. -/
+theorem envWs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← romWorldE (envWs pre sel)}[b = false] ≤
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) :=
+  romFalse_le (fun _ ↦ trivial) (envWs_callsAtMost hN hb) (hcount_of (envWs_counts pre sel))
+
+/-- **`envTs` says `false` rarely**: `romFalse_le_t`. -/
+theorem envTs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
+    (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
+    Pr{let b ← romWorldE (envTs pre sel)}[b = false] ≤
+      ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
+        (lazyError tZkLayout (N + envCalls) : ℝ)) :=
+  romFalse_le_t (envTs_callsAtMost hN hb) (hcount_of (envTs_counts pre sel))
+
 end Membership.Zk.Compose
 
 end
