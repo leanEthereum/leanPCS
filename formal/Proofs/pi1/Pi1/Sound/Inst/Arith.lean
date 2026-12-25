@@ -3,6 +3,9 @@ module
 
 public import Pi1.Sound.Inst.Rounds
 public import Pi1.Sound.Inst.Cost
+public import Pi1.Sound.Link.Bound
+import Pi1.Sound.Link.Shapes
+import Pi1.Basic
 
 /-!
 # π1's bound's arithmetic

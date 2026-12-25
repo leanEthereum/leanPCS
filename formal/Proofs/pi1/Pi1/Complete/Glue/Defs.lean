@@ -1,11 +1,10 @@
 -- New here: the honest run's stages and the facts about them the deterministic core is assembled from.
 module
 
-public import Pi1.Complete.Core
-public import Pi1.Complete.Core.Rel
-public import Pi1.Complete.Core.Batch
-public import Pi1.Complete.Core.Trace
-public import Pi1.Complete.TraceShape
+public import Pi1.Complete.Core.Batch.Weights.Entry
+public import Pi1.Complete.Core.Batch.Inner.Compose
+public import Pi1.Complete.Core.Rel.Statement
+public import Pi1.Complete.Staged
 
 /-!
 # The honest run, staged for the verifier

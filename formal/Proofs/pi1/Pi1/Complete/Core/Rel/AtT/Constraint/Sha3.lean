@@ -5,6 +5,10 @@ public import Pi1.Basic
 public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Core.Rel.Quot.PartSha3
 import Base.Facts
+import Pi1.Complete.Core.Rel.AtT.Digits
+import Pi1.Complete.Core.Rel.Values.Bridge
+import KeccakVmProofs.KeccakFlock.TerminalWalk
+import LeanVM.Parameters.Field
 
 /-!
 # `SHA3`'s part at `t`

@@ -3,6 +3,9 @@ module
 
 public import Pi1.Ids.RealizeC
 public import Pi1.Ids.Cvec
+import Pi1.Ids.MainOk
+public import Pi1.Ids.BusCount
+import Pi1.Basic
 
 @[expose] public section
 

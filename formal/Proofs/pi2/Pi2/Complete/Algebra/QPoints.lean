@@ -1,6 +1,11 @@
 module
 
 public import Pi2.Complete.Algebra.HPoly
+import Pi2.Sound.CircuitSetup
+public import Pi2.Piop.Setting
+import Pi2.Piop.Constants
+public import Spec.Pi2.Prover
+import Base.Ntt.Novel
 
 /-!
 # `q` on the coset `D`

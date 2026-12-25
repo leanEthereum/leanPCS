@@ -105,7 +105,7 @@ cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom be
 
 ## Build
 
-On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 47 GB at once, its largest module,
+On a Linux machine with 64 GB of RAM for 32 threads (the build holds at most about 30 GB at once, its largest module,
 `Pi2.Contract.S32`, 10 GB; with less memory, use fewer threads). Copying the repository there, leave out `.lake` and
 `.packages`.
 
@@ -118,7 +118,8 @@ systemd-run --scope -p MemoryMax=160G lake build \
 ```
 
 From a tree with only `formal/.packages` (Mathlib from its cache) and an empty Lake cache, the list above and every
-executable of `Test/` is 17,738 jobs, about 5 min on 32 threads of an AMD EPYC 9355P. Build from `Proofs/all` only:
+executable of `Test/` is 12,303 jobs, about 3 min on 32 threads of an AMD EPYC 9355P (its critical path, through
+`Pi1.Ids` and `Pi1.Complete`, about 160 s). Build from `Proofs/all` only:
 Lake reads `packagesDir` of the root package alone.
 
 **Working from a prepared tree.** A tree where the commands above ran once serves as a seed for others on the same
@@ -168,6 +169,10 @@ failing modules none of whose imports fail. The common breakages are local by co
   off only in the files it flags.
 - No module imports all of Mathlib, only what it uses: each process of the build then loads about 1 s and 2.6 GB of
   imports, not 2 s and 4.2 GB.
+- A module imports the modules it reads, not a package's root (`Base`, `PcsUse`, `KeccakVmProofs`, `Pi1`, `Pi2`: only
+  `EipFormal` and the other roots import them) nor, on the long paths, a directory's (`Pi2.Sound`,
+  `Pi1.Complete.Core`, …): a root waits for all it gathers, and the build's critical path with it. `lake shake
+  --explain MODULE` (from `Proofs/all`) lists what each module of MODULE's package reads.
 - `tools/lint.sh` checks the sources (no build): no `sorry`, `admit`, `native_decide`, `axiom`, heartbeat override or
   leftover of interactive work (`exact?`, `simp?`, `#exit`, …), and no `#print axioms` without `#guard_msgs`.
 

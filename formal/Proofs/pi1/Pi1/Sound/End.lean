@@ -3,6 +3,9 @@
 module
 
 public import Pi1.Sound.Pcs
+public import Pi1.Sound.Statement
+import PcsUse.Honest
+import PcsUse.Basic
 
 /-!
 # π1's knowledge soundness from the rounds' bound

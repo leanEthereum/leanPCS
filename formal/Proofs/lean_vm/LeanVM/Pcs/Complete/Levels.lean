@@ -7,7 +7,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.Prover.WhirTables
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
-import LeanVM.Prover.Assemble
+import LeanVM.Prover.WeightTable
 
 /-!
 # The honest opening follows the verifier's program

@@ -2,6 +2,16 @@
 module
 
 public import Pi1.Complete.Glue.Verify
+import Pi1.Complete.Glue.Prover
+import Pi1.Complete.Glue.Back
+import Pi1.Complete.Glue.Stages
+public import Pi1.Complete.Glue.Main
+import Pi1.Complete.Core.Batch.Good.Sizes
+public import Pi1.Complete.Core.Batch.Inner.Finish
+import Pi1.Complete.TraceShape
+public import Pi1.Complete.Core
+import Pi1.Bytes
+import LeanVM.Pcs.OpenPruned
 
 /-!
 # The deterministic core

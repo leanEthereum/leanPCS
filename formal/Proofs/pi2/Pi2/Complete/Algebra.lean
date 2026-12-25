@@ -3,6 +3,13 @@ module
 public import Pi2.Complete.Algebra.Claims
 import Pi1.Complete.Sync
 import Base.Facts
+import Pi2.Complete.Algebra.BadT
+import Pi2.Complete.Algebra.Honest
+import Pi2.Complete.Algebra.Identity
+public import Pi2.Complete.Algebra.Verify
+import Pi2.Complete.Algebra.H
+import Pi2.Sound.CircuitSetup
+import Pi2.Sound.Claims
 
 /-!
 # π2's algebra: `AlgebraFacts .values`

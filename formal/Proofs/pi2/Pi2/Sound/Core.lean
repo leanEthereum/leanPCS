@@ -1,6 +1,8 @@
 module
 
 public import Pi2.Sound.Frame
+public import Pi2.Sound.View
+public import PcsUse.Sponge
 
 /-!
 # π2's soundness off two events

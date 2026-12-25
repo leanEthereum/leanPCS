@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Pcs.Sound.Moves
-public import LeanVM.Protocol.EndToEnd.Sound.Statements
+public import LeanVM.Protocol.EndToEnd.Sound.Transport
 
 /-!
 # The program of every shape

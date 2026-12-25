@@ -1,8 +1,10 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Errors
 public import Pi1.Sound.Link.Spec
+public import Pi1.Piop.Op4
+public import Pi1.Piop.Adapt
+public import Pi1.Sound.Code.Program
 
 @[expose] public section
 

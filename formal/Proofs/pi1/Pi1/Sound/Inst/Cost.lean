@@ -2,6 +2,12 @@
 module
 
 public import Pi1.Sound.Inst.Parts
+import Pi1.Sound.Code.ValuesCount
+public import Pi1.Sound.Link.Cost
+import Pi1.Sound.Code.Link
+import Pi1.Sound.Link.Shapes
+public import Pi1.Sound.Code.Program
+import Pi1.Basic
 
 /-!
 # π1's verifier's calls at the reference shapes

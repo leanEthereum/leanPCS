@@ -3,7 +3,11 @@
 module
 
 public import Pi1.Sound.Statement
-public import PcsUse
+public import PcsUse.Sponge
+public import PcsUse.Multi
+public import PcsUse.Basic
+public import Security.Pi1
+public import PcsUse.Chain
 
 /-!
 # π1's experiment as a game with openings

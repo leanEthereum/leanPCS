@@ -16,6 +16,25 @@ public import Pi1.Complete.Core.Rel.AtT.Constraint.Honest
 public import Pi1.Complete.Phase.Order
 public import Pi1.Complete.Phase.Count
 public import Pi1.Ids.ZbNe
+import Pi1.Complete.Core.Flock.Lin.Holds
+import Pi1.Complete.Core.Flock.Term.Ring
+import Pi1.Complete.Glue.Prefix.Main
+public import Pi1.Complete.Glue.Main
+import Pi1.Complete.Glue.Prefix.Run
+import Pi1.Complete.Core.Batch.Good.Sizes
+public import Pi1.Complete.Core.Batch.Good.Twist
+import Pi1.Complete.Core.Batch.Weights.OnCube
+import Pi1.Complete.Core.Batch.Good.Qflock
+import Pi1.Complete.TraceShape
+public import Pi1.Complete.Core
+import Pi1.Ids.EvalShapes
+import Pi1.Ids.EvalY
+public import Pi1.Ids.EvalKinds
+import Pi1.Ids.Cvec
+import Pi1.Ids.Degrees
+import Pi1.Basic
+import Base.Field.Facts
+import LeanVM.Parameters.Field
 
 /-!
 # The deterministic core's pieces, filled

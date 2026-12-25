@@ -1,6 +1,12 @@
 module
 
 public import Pi2.Complete.Algebra.Q
+public import Pi2.Complete.Algebra.HPoly
+import Pi2.Complete.Algebra.H
+import Pi2.Complete.Algebra.Limbs
+import Pi2.Sound.CircuitSetup
+import Base.Facts
+import LeanVM.Parameters.Field
 
 /-!
 # `q`'s polynomial

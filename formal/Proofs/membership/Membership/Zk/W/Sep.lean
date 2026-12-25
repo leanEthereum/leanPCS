@@ -1,6 +1,7 @@
 module
 
 public import Membership.Zk.W.Basic
+public import LeanVM.Pcs.Zk.Alg.Sep
 
 /-!
 # Separation on a set of lanes: (N3′) and (N5′)

@@ -3,6 +3,11 @@ module
 
 public import Pi1.Ids.BatchRun
 import Pi1.Sound.Code.Link
+import Pi1.Ids.FinalFlock
+public import Pi1.Ids.Read
+import Pi1.Ids.Assemble
+import Pi1.Rounds.PiopSound
+public import Pi1.Ids.Model
 
 @[expose] public section
 

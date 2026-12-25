@@ -3,6 +3,9 @@ module
 
 public import Pi1.Complete.Sync
 public import Pi1.Sound.Link.Cost
+import Pi1.Bytes
+import PcsUse.Honest
+import Base.Evm.Words
 
 /-!
 # The writer's calls

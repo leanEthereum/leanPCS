@@ -2,7 +2,11 @@
 module
 
 public import Pi1.Flock.Keccak.Instance
-public import KeccakVmProofs
+public import KeccakVmProofs.KeccakFlock.TerminalMain
+public import KeccakVmProofs.UniStatement.FlockFacts
+public import KeccakVmProofs.UniStatement.BasicFacts
+public import KeccakVmProofs.KeccakFlock.TerminalWalk
+public import KeccakVmProofs.KeccakFlock.Complete
 
 @[expose] public section
 

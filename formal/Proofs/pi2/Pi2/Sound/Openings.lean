@@ -1,6 +1,12 @@
 module
 
 public import Pi2.Sound.PcsSplit
+import PcsUse.Honest
+import PcsUse.Chain
+import PcsUse.Games
+public import PcsUse.Frame
+import PcsUse.Basic
+public import LeanVM.Pcs.Sound.Calls
 
 /-!
 # The openings' bound
