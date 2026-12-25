@@ -27,9 +27,7 @@ open Base.Novel (nov)
 theorem constraintCount_deployed {s shape : Shape} (hs : shape ∈ Security.Pi1.shapes)
     (hh : s.heights = shape.heights) (hlm : s.logMemory = shape.logMemory) :
     Nat.log2 (constraintCount s) ≤ s.logMemory ∧ Nat.log2 (constraintCount s) + 1 ≤ 36 := by
-  have hc : constraintCount s = constraintCount shape := by
-    unfold constraintCount
-    rw [hh, hlm]
+  have hc : constraintCount s = constraintCount shape := Pi1.constraintCount_congr hlm hh
   rw [hc, hlm]
   simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl

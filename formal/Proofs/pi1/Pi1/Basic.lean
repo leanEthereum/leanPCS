@@ -12,7 +12,7 @@ Small facts on `Spec.Pi1`'s definitions that π1's soundness and completeness pr
 that both reach them without importing each other:
 
 * the ceiling logarithm `Spec.Pi1.log2Ceil` (`le_pow_log2Ceil`, `log2Ceil_le`, `log2Ceil_pow`);
-* a valid shape (`validate_iff`: six tables, a memory of at least two cells, every height at most `31`, `SHA3`'s at
+* a table's height (`heights_getD`); a valid shape (`validate_iff`: six tables, a memory of at least two cells, every height at most `31`, `SHA3`'s at
   least `7`);
 * what a shape's heap, constraint variables and constraint count depend on (`heap_congr`, `constraintVars_congr`,
   `constraintCount_congr`), its heights and memory below its constraint variables (`height_le_constraintVars`,
@@ -55,6 +55,11 @@ theorem log2Ceil_pow (r : ℕ) : log2Ceil (2 ^ r) = r :=
   le_antisymm (log2Ceil_le le_rfl) ((Nat.pow_le_pow_iff_right (by decide)).mp (le_pow_log2Ceil (2 ^ r)))
 
 /-! ## Shapes -/
+
+/-- **A table's height**: `⌈log₂⌉` of its rows (`0` past the tables). -/
+theorem heights_getD (s : Shape) (t : ℕ) : s.heights.getD t 0 = log2Ceil (s.tableRows.getD t 0) := by
+  rw [Shape.heights, List.getD_eq_getElem?_getD, List.getElem?_map, List.getD_eq_getElem?_getD]
+  cases s.tableRows[t]? <;> rfl
 
 /-- A shape's heap depends only on its memory and bytecode sizes and its heights. -/
 theorem heap_congr {s s' : Shape} (h1 : s.logMemory = s'.logMemory) (h2 : s.logBytecode = s'.logBytecode)
