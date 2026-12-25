@@ -3,7 +3,7 @@
 // and crates/leanvm/statement/src/evm/machine.rs (adapted from it): a `Chain` that deploys or installs contracts and
 // keeps their storage across transactions, every instruction's gas, and the EIP draft's `LEANPCS_VERIFIER` in
 // EIP-8141's pure context. MIT OR Apache-2.0; see AGENTS.md.
-//! The EVM the contracts run on in tests: revm with `FIELD_MUL`, the EIP draft's `LEANPCS_VERIFIER`
+//! The EVM the contracts run on in tests: revm with `FIELD_MUL` and EIP-8563's `KECCAKF1600`, the EIP draft's `LEANPCS_VERIFIER`
 //! ([`Chain::leanpcs_verifier`]: a leanPCS proof frame's PIOP contract run in EIP-8141's pure context), and
 //! per-instruction gas.
 
@@ -14,14 +14,14 @@ use revm::context::{Context, TxEnv};
 use revm::database::{CacheDB, EmptyDB};
 use revm::handler::{MainBuilder, MainContext};
 use revm::inspector::{InspectCommitEvm, Inspector};
-use revm::interpreter::interpreter_types::{InputsTr, InterpreterTypes, Jumps, StackTr};
+use revm::interpreter::interpreter_types::{InputsTr, InterpreterTypes, Jumps, MemoryTr, StackTr};
 use revm::interpreter::{CallInputs, CallOutcome, InstructionContext, InstructionResult, Interpreter, gas};
 use revm::primitives::hardfork::SpecId;
 use revm::primitives::{Address, Bytes, TxKind, U256};
 use revm::state::AccountInfo;
 
 use crate::frame::{COLD_ACCOUNT_ACCESS, STATEMENT_BYTES, proof_start};
-use crate::op::FIELD_MUL;
+use crate::op::{FIELD_MUL, KECCAKF1600};
 
 pub use crate::frame::{FrameTxGas, PCS_GAS};
 
@@ -49,6 +49,45 @@ fn field_mul<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, 
     };
     let product = element(a) * element(*b);
     *b = U256::from_limbs([product.c0, product.c1, product.c2, 0]);
+}
+
+/// The gas of `KECCAKF1600` (EIP-8563), besides its memory's expansion.
+pub const KECCAKF1600_GAS: u64 = 60;
+
+/// The bytes `KECCAKF1600` permutes: the 25 lanes of Keccak-f\[1600\].
+const KECCAK_STATE_BYTES: usize = 200;
+
+/// `KECCAKF1600` (EIP-8563, draft): pops `offset` and applies Keccak-f\[1600\] in place to `memory[offset ..
+/// offset + 200]`, its 25 lanes little-endian (FIPS 202), for 60 gas and the memory's expansion; it halts out of gas,
+/// memory unchanged, if the gas is short or `offset + 200` is past any memory gas could pay for.
+fn keccakf1600<W: InterpreterTypes, H: ?Sized>(context: InstructionContext<'_, H, W>) {
+    gas!(context.interpreter, KECCAKF1600_GAS);
+    let Some([offset]) = context.interpreter.stack.popn() else {
+        context.interpreter.halt(InstructionResult::StackUnderflow);
+        return;
+    };
+    // An offset past 2^32 bytes asks memory no gas pays for (its expansion alone is above 2^50 gas): out of gas.
+    let offset = match offset.as_limbs() {
+        &[low, 0, 0, 0] if low < 1 << 32 => low as usize,
+        _ => {
+            context.interpreter.halt(InstructionResult::MemoryOOG);
+            return;
+        }
+    };
+    if !context.interpreter.resize_memory(offset, KECCAK_STATE_BYTES) {
+        context.interpreter.halt(InstructionResult::MemoryOOG);
+        return;
+    }
+    let mut lanes = [0u64; 25];
+    {
+        let bytes = context.interpreter.memory.slice_len(offset, KECCAK_STATE_BYTES);
+        for (lane, chunk) in lanes.iter_mut().zip(bytes.chunks_exact(8)) {
+            *lane = u64::from_le_bytes(chunk.try_into().expect("8 bytes"));
+        }
+    }
+    primitives::hash::keccak_f(&mut lanes);
+    let bytes: Vec<u8> = lanes.iter().flat_map(|lane| lane.to_le_bytes()).collect();
+    context.interpreter.memory.set(offset, &bytes);
 }
 
 /// Bytes at the standard rate: 16 gas a nonzero byte, 4 a zero byte.
@@ -367,6 +406,7 @@ impl Chain {
             .modify_block_chained(|block| block.gas_limit = u64::MAX)
             .build_mainnet_with_inspector(inspector);
         evm.instruction.insert_instruction(FIELD_MUL, field_mul);
+        evm.instruction.insert_instruction(KECCAKF1600, keccakf1600);
         if pure.is_some() {
             for &op in PURE_HALTS {
                 evm.instruction.insert_instruction(op, halt);
@@ -404,5 +444,97 @@ impl Chain {
             gas_by_pc: gas_by_pc.unwrap_or_default(),
         };
         (outcome, created)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::op::{KECCAKF1600, MSTORE8, PUSH0, RETURN, push, push_usize};
+
+    fn hex(text: &str) -> Vec<u8> {
+        let text: String = text.split_whitespace().collect();
+        (0..text.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// `KECCAKF1600` at `offset` after `setup`, then the first `out` bytes of memory returned; the instruction's gas.
+    fn permute(setup: &[u8], offset: &[u8], out: usize) -> (Option<Vec<u8>>, u64) {
+        let at = setup.len() + push(offset).len();
+        let code = [setup, &push(offset), &[KECCAKF1600], &push_usize(out), &[PUSH0, RETURN]].concat();
+        let outcome = call(&code, &[], &[]);
+        let gas = outcome.gas_by_pc.get(at).copied().unwrap_or(0);
+        (outcome.output, gas)
+    }
+
+    /// EIP-8563's vectors 1 and 2: the permutation, little-endian lanes, and its gas (60 and the memory's expansion).
+    #[test]
+    fn eip_8563_vectors() {
+        let one = hex("e7dde140798f25f18a47c033f9ccd584eea95aa61e2698d54d49806f304715bd
+             57d05362054e288bd46f8e7f2da497ffc44746a4a0e5fe90762e19d60cda5b8c
+             9c05191bf7a630ad64fc8fd0b75a933035d617233fa95aeb0321710d26e6a6a9
+             5f55cfdb167ca58126c84703cd31b8439f56a5111a2ff20161aed9215a63e505
+             f270c98cf2febe641166c47b95703661cb0ed04f555a7cb8c832cf1c8ae83e8c
+             14263aae22790c94e409c5a224f94118c26504e72635f5163ba1307fe944f675
+             49a2ec5c7bfff1ea");
+        assert_eq!(permute(&[], &[0], 200), (Some(one), 81));
+        let two = hex("a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a
+             5266beb7346bf3e26695ccca215987ff89bab376577bd9803b316afc55bdde28
+             cc8ee4f1193dac03e934e4c1ec3a1978791ee8af23a987c2331f6001e34a6821
+             5fe7099e467e2e28b8b682c2d21e7dd14e43afadd2e050f0b089a96afbf67553
+             1ef1fa3260b9c6c2b2a155f0d34d6863b2c28e988b3908d926d30b3e90103f91
+             1798474d6634fc3358de8f071a5c712b79973651927c0b145eebbdaaa7437385
+             e5707bfb0e6e1392");
+        // `B[0] = 0x06`, `B[135] = 0x80`: memory of 160 bytes before.
+        let setup = [
+            &push_usize(6)[..],
+            &[PUSH0, MSTORE8],
+            &push_usize(0x80),
+            &push_usize(135),
+            &[MSTORE8],
+        ]
+        .concat();
+        assert_eq!(permute(&setup, &[0], 200), (Some(two), 66));
+    }
+
+    /// EIP-8563's edge cases: the memory's expansion at word boundaries and past memory already there, the bytes
+    /// around the state unchanged, stack underflow, out of gas (memory unchanged), offsets past any memory.
+    #[test]
+    fn eip_8563_edge_cases() {
+        assert_eq!(permute(&[], &[24], 0).1, 81);
+        assert_eq!(permute(&[], &[25], 0).1, 84);
+        // Memory of 704 bytes, then the state at 505: 736 bytes.
+        let grown = [&push_usize(0)[..], &push_usize(703), &[MSTORE8]].concat();
+        assert_eq!(permute(&grown, &505u16.to_be_bytes(), 0).1, 64);
+        // `0xFF` at 0 .. 256, the state at 25: the bytes outside 25 .. 225 unchanged, those inside Keccak-f's.
+        let ones: Vec<u8> = (0..256)
+            .flat_map(|at| [&push_usize(0xff)[..], &push_usize(at), &[MSTORE8]].concat())
+            .collect();
+        let (out, _) = permute(&ones, &[25], 256);
+        let out = out.expect("a run");
+        assert!(out[..25].iter().chain(&out[225..]).all(|&byte| byte == 0xff));
+        let mut lanes = [u64::MAX; 25];
+        primitives::hash::keccak_f(&mut lanes);
+        let expected: Vec<u8> = lanes.iter().flat_map(|lane| lane.to_le_bytes()).collect();
+        assert_eq!(out[25..225], expected[..]);
+        // Stack underflow.
+        assert_eq!(call(&[KECCAKF1600], &[], &[]).output, None);
+        // Offsets no memory reaches.
+        for offset in [(1u128 << 64) - 200, 1 << 64] {
+            assert_eq!(permute(&[], &offset.to_be_bytes(), 0).0, None);
+        }
+        for low in [231u8, 200, 1] {
+            let mut offset = [0xffu8; 32];
+            offset[31] = offset[31].wrapping_sub(low - 1);
+            assert_eq!(permute(&[], &offset, 0).0, None);
+        }
+        // Out of gas: `PUSH0` (2) and the instruction's 81 at `offset = 0`; memory unchanged is unobservable after a
+        // halt. In the pure context (allowed there, as in `STATICCALL`).
+        let mut chain = Chain::default();
+        chain.install(VERIFIER, &[PUSH0, KECCAKF1600]);
+        assert!(chain.execute_pure(VERIFIER, &[], 83).output.is_some());
+        assert!(chain.execute_pure(VERIFIER, &[], 82).output.is_none());
     }
 }
