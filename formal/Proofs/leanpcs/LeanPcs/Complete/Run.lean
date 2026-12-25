@@ -25,8 +25,8 @@ In `Id`, `grindRun` on the roots of `runFromLog` says whether `runFromLog` made 
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open Spec.Prover (Script grindTries)
 open LeanPcs.Protocol (findNonceBelow)
 

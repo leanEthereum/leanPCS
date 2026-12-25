@@ -17,7 +17,7 @@ the fold as the rounds' challenges and the last claim.
 
 namespace Pi1.Flock.Uni
 
-open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Spec.LeanIsa
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field
 
 /-! ## A round of a transcript -/
 

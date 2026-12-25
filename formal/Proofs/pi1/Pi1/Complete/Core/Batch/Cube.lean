@@ -16,7 +16,7 @@ public import Pi1.Ids.RingSwitch.Inner
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Ids
 
 /-- The eq product of a point at the bits of `i`. -/
 def eqProd (p : List E) (i : ℕ) : E :=

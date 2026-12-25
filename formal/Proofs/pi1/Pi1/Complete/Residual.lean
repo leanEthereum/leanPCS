@@ -32,7 +32,7 @@ open Security
 namespace Pi1.Complete
 
 open OracleComp OracleSpec
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs.Field
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
 open PcsUse.Honest (FComp embed fwdF evalAt bridge mergeE embed_pure embed_bind embed_fwdF evalAt_bind
   evalAt_fwdF liftId liftId_pure liftId_bind)
 

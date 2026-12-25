@@ -44,12 +44,6 @@ def Digest256.ofRpm (d : Common.DigestBytes) : Digest256 :=
   #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
       littleEndianLane d.toList 3]
 
-end LeanPcs.Protocol.Rpm
-
-namespace LeanPcs.Protocol.Rpm
-
-open Spec.Keccak
-
 /-! ## A lane and its bytes -/
 
 theorem or_mul_two_pow {a n : ℕ} (b : ℕ) (ha : a < 2 ^ n) : a ||| b * 2 ^ n = a + b * 2 ^ n := by

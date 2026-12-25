@@ -16,7 +16,7 @@ level that queries.
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field LeanPcs.Protocol.Compile Spec.Verifier Spec.Verifier.Compile.VerifierProgram
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol.Compile Spec.Verifier
 open LeanPcs.Protocol.EndToEnd.Sound
 
 variable {B : ℕ}

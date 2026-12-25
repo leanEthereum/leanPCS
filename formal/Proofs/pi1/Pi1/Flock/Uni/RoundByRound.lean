@@ -16,7 +16,7 @@ before it, hits one with probability at most `Σ_{i ≤ ns} d i / |E|` (`card_he
 
 namespace Pi1.Flock.Uni
 
-open Pi1.Rounds Spec.Field Spec.LeanIsa Finset
+open Pi1.Rounds Spec.Field Finset
 open scoped ENNReal
 
 variable {κ : ℕ}

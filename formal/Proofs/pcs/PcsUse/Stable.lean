@@ -34,9 +34,9 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.LeanPcs LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
   LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-! ## The bad set -/
 

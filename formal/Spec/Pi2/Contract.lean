@@ -22,7 +22,7 @@ function is `Instance.verifyFrame` (`verifyFrame`); the deployed bytecode is `Ev
 
 namespace Spec.Pi2
 
-open Spec.LeanIsa Spec.Keccak
+open Spec.Keccak
 
 /-- **The deployed instance** of a fold: the reference shape. -/
 def referenceInstance : Fold → Instance

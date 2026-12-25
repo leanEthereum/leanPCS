@@ -27,7 +27,7 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec Spec.Membership Spec.Field Spec.Keccak
 open Security.Membership (Outcome)
 
 /-! ## The PIOP: the challenges, then a function of them -/

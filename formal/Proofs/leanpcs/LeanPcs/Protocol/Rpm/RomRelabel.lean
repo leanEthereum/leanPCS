@@ -24,8 +24,7 @@ public import LeanPcs.Protocol.WithHash
 
 namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open Spec.Verifier
+open Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec
 
 /-! ## Keccak-256 as a kit -/

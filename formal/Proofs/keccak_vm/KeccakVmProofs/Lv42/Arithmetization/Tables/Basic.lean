@@ -30,7 +30,6 @@ Nothing here is transcribed. The limb arithmetic the tables share (`add_limbs`, 
 
 namespace Lv42.Arithmetization
 
-open Spec.Field
 open Lv42.Parameters Lv42.Semantics
 
 /-- A guarded `Option` computation succeeds exactly when the guard holds and the rest does. -/

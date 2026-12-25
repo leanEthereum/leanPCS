@@ -17,7 +17,7 @@ polynomial not zero by `WitnessNonzero`), a hit a capacity collision or a fresh 
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 Spec.LeanIsa
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion

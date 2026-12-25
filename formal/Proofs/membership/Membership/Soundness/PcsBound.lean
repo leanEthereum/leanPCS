@@ -26,7 +26,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open Spec Spec.Membership LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Membership.Claims (Holds)

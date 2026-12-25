@@ -21,7 +21,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.Pi2 Pi2.Piop
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open LeanPcs (PermutationTranscript)
 open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)

@@ -22,7 +22,7 @@ lean_pi1_prover -- --ignored`). The phases (all by default):
 It fails if any check fails.
 -/
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi1.Prover
+open Spec.Pi1 Spec.Keccak
 
 namespace Pi1Prover
 

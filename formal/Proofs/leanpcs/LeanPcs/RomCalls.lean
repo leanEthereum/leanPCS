@@ -19,8 +19,8 @@ five words. Keccak-256 is the first 256 bits of its answer.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec
 
 /-- The suffix byte of SHAKE256's padding, the last byte of a SHAKE256-320 input of the hash

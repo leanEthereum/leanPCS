@@ -208,7 +208,7 @@ permutation answered by `default` gives the layout the proof announces. -/
 
 namespace Spec.Verifier.Compile
 
-open _root_.Spec.Field Spec.Keccak
+open Spec.Field
 
 /-- A run with every permutation answered by `default`, for the steps that only read scalars: what
 they read does not depend on the sponge. -/
@@ -220,7 +220,7 @@ end Spec.Verifier.Compile
 
 namespace Spec.Verifier
 
-open Spec.Field Spec.Keccak Spec.Verifier.Compile
+open Spec.Field Spec.Verifier.Compile
 
 def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × Nat) :=
   (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)

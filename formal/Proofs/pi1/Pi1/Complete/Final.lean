@@ -34,7 +34,7 @@ first answered before the bus draw (`TreeFirst`); both are proved (`Core.Rel.Ass
 
 namespace Pi1.Complete
 
-open OracleComp OracleSpec LeanPcs.Common Spec.LeanIsa Spec.Keccak LeanPcs.Complete
+open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak LeanPcs.Complete
 open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Bad LeanPcs.Field
 
 /-- **The honest bus draw at `g` is the run's**: the stages to the bus draw give `busAt`'s trace and challenges. -/

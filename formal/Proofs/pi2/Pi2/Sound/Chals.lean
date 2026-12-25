@@ -15,7 +15,7 @@ read whole, then the reduction read off what was read (`reduceValues_script` wit
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.Keccak Spec.LeanIsa Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Spec Spec.Field Spec.Keccak Spec.Pi2 Pi2.Piop LeanPcs.Field
 
 /-! ## What the reads give -/
 

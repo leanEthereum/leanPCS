@@ -26,7 +26,7 @@ then a bad edge (`YEdge`), `Z_bad` nonzero of degree at most `2^25` at the deplo
 
 namespace Pi1.Complete.Bad
 
-open OracleComp OracleSpec Spec.LeanIsa Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open OracleComp OracleSpec Spec.LeanIsa Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover
 open PcsUse.Honest (fwdF)
 
 /-- `Z_bad` depends on the shape's heights only. -/

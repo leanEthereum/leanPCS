@@ -37,8 +37,8 @@ open Spec.Verifier
 
 namespace LeanPcs.Protocol.Verifier
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.KeccakHash
+open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
 @[expose] public section

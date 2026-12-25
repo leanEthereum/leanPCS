@@ -15,7 +15,7 @@ sees no hash or permutation answer but the challenges and its own matrices' rows
 
 namespace Spec.Prover
 
-open _root_.Spec.Field
+open Spec.Field
 
 /-- A committed matrix: the row at each position; one of `2^height` rows is read at its first
 `2^height` positions. -/

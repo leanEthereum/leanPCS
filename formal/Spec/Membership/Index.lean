@@ -22,7 +22,7 @@ correction's denominator is not the zero polynomial in `α` (`Index.checks`); ne
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec.Field Spec.Keccak
 
 /-- **The index** (`Index`, with `HalfCircuit`): the circuit (its size, rows and inputs, for the prover's cells),
 its padded wiring, and `σ_u`'s and `σ_v`'s coefficients (`n'` each). -/

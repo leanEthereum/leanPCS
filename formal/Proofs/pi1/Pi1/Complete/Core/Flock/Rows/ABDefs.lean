@@ -15,7 +15,7 @@ import Base.Facts
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak LeanPcs.Field
+open Spec.Pi1.FlockBlock Spec.Pi1.Keccak LeanPcs.Field
 
 /-- One port word's writes. -/
 def portStep (z : Array UInt64) (s : Array UInt64 × Array UInt64) (w : Nat) : Array UInt64 × Array UInt64 :=

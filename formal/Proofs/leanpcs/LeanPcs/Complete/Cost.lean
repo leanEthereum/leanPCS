@@ -30,9 +30,9 @@ Worst-case counts of the permutation calls, over the two calls of the random-ora
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open Spec.Prover (Script)
 open OracleComp OracleSpec
 

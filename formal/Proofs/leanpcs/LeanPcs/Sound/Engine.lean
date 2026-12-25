@@ -26,8 +26,8 @@ open OracleComp OracleSpec
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec.Verifier LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol
+open LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom LeanPcs.Sound
   LeanPcs.Protocol.Rom
 

@@ -39,8 +39,8 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 

@@ -16,7 +16,7 @@ Merkle tree and the out-of-domain point: `Calls X N` says `X` makes at most `N` 
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open LeanPcs.Protocol (findNonceBelow)

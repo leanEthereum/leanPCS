@@ -17,7 +17,7 @@ public import Membership.F0.Deployed
 
 namespace Membership.Completeness.Honest
 
-open Spec.Membership Membership.F0 Base.Ntt
+open Spec.Membership Membership.F0
 
 /-- Entry `t < n` of `(List.range n).map f` is `f t`. -/
 theorem mapRange_getD {α : Type} (f : ℕ → α) (n t : ℕ) (d : α) (ht : t < n) :

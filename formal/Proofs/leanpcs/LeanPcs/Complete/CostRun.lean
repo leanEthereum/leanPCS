@@ -17,8 +17,8 @@ honest script on every valid ladder).
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
 open Spec.Prover (Script)
 open OracleComp OracleSpec
 

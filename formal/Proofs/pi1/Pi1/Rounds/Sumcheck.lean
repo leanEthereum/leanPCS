@@ -28,7 +28,7 @@ tables (`ProdSum`), so a change of the weights changes only the instance.
 
 namespace Pi1.Rounds
 
-open Spec.Field Finset KeccakVmProofs.UniStatement Pi1.Rounds Polynomial
+open Spec.Field Finset KeccakVmProofs.UniStatement Polynomial
 open scoped ENNReal
 
 /-! ## A round -/

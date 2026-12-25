@@ -21,7 +21,7 @@ height `2^(κ+R)` only.
 
 namespace Spec.Prover
 
-open Spec.Field Spec.Verifier.Compile
+open Spec.Field
 
 /-! ## The subspace polynomials on the basis -/
 

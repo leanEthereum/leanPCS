@@ -23,8 +23,8 @@ open Security
 
 namespace PcsUse
 
-open LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile LeanPcs
+open LeanPcs LeanPcs.Protocol LeanPcs.Field
+open LeanPcs.Protocol.Compile
 open Security.Frame (recorded)
 
 /-! ## Keccak-256 runs and `pcs_statement` of their outputs -/

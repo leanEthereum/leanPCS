@@ -23,7 +23,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open Spec.Field Spec Spec.Membership LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)

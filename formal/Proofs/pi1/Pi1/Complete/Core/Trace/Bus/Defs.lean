@@ -22,7 +22,7 @@ pulls what the boundary holds and pushes what replaces it.
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
 
 /-- The state tuple at `(pc, fp)`, padded. -/
 def stT (pc fp : K) : List E := pad16 [sepState, ofK pc, ofK fp]

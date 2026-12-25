@@ -43,7 +43,7 @@ namespace Lv42.Protocol
 open LeanPcs.Protocol
 
 open Spec.Field LeanPcs.Field
-open Lv42.Parameters CompPoly CMlPolynomialEval LeanPcs.Field
+open Lv42.Parameters CompPoly CMlPolynomialEval
 
 @[expose] public section
 

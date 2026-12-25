@@ -98,9 +98,6 @@ end Lv42.Parameters
 
 namespace Lv42.Parameters.Flock
 
-open Spec.Field
-open Lv42.Parameters
-
 @[expose] public section
 
 /-- `φ_8` is additive in its byte: it sums the basis images of the set bits. -/

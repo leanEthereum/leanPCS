@@ -18,7 +18,7 @@ Statements about a program `p : Option α` are `Holds p Q`: whatever `p` gives m
 
 namespace Membership.Contract
 
-open Spec Spec.Evm Spec.Field Base.Evm Program
+open Spec Spec.Field Base.Evm Program
 open QuotientSecurity (sq)
 
 variable {data : Bytes}

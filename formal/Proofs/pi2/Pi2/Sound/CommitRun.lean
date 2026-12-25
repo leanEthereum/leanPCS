@@ -16,7 +16,7 @@ bytes, fixed by the words.
 
 namespace Pi2.Sound
 
-open Spec Spec.Verifier Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Verifier
+open Spec Spec.Verifier Spec.Field LeanPcs.Protocol
 open Spec.Prover (Word)
 open PcsUse (leafBytes)
 

@@ -27,7 +27,7 @@ open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
 open Spec.LeanPcs hiding elementBytes
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership
+open Spec.Field Spec.LeanIsa Spec Spec.Membership
 
 /-- **Where the honest run stops.** -/
 inductive Fail where

@@ -20,7 +20,7 @@ public import LeanPcs.Protocol.EndToEnd.Claims
 
 namespace LeanPcs.Protocol.EndToEnd.Front
 
-open Spec.Field Spec.Verifier List
+open List
 
 @[expose] public section
 

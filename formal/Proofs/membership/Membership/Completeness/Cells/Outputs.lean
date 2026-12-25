@@ -21,7 +21,7 @@ For any free inputs `ins`, on the deployed circuit `membership 22` (its rows `v5
 
 namespace Membership.Completeness.Honest
 
-open Spec.Membership Spec.Field Membership.F0 Base.Ntt Membership.F0.ChiClosed Membership.F0.ChiFold
+open Spec.Membership Spec.Field Membership.F0 Membership.F0.ChiClosed Membership.F0.ChiFold
   Membership.F0.PaddedCircuit Membership.F0.ChiBridge
 
 attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT

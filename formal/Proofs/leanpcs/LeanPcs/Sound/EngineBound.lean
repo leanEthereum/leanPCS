@@ -33,8 +33,8 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec.Verifier LeanPcs.Protocol.Rpm LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs LeanPcs.Protocol
+open LeanPcs.Protocol.Rpm
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
 
 /-- The cost of a query in the round-by-round analysis is below one. -/

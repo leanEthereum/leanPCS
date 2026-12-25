@@ -15,8 +15,7 @@ public import Spec.Prover.Witness
 
 namespace LeanPcs.Protocol.Extraction
 
-open Spec.Field Spec.LeanIsa Spec.Verifier.Compile
-open Spec.Verifier Spec.Verifier.Whir Spec.Keccak
+open Spec.Verifier.Compile
 
 /-- The little-endian 64-bit word of the first eight bytes (the inverse of `wordBytes`). -/
 def bytesWord (b : Bytes) : UInt64 :=

@@ -34,9 +34,9 @@ open scoped ENNReal
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Common LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog PermutationEdges lazyRandomPermutationOracles)
 
 /-- `π` and `π⁻¹` alone. -/

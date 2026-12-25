@@ -18,8 +18,8 @@ bytes `56 … 96` are `C1`'s root (`busRoot_busMsg`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs Pi1.Complete.Glue
+open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
+open Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Glue
 
 /-- **The bus draw's message**: the seed, the row counts, `C1`'s root and out-of-domain answer. -/
 def busMsg (seed : Bytes) (trace : Trace) (c1 : Spec.LeanPcs.Commitment) : Bytes :=

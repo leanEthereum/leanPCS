@@ -16,7 +16,7 @@ placed table's active rows are the tuples of the run's rows, in another order (`
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
+open Spec.Pi1.Prover
 
 /-- The gap's interval: `p` lies in `[2^r − 2^(b+1), 2^r − 2^b)` iff its gap to `2^r` has `⌊log₂ (gap − 1)⌋ = b`. -/
 theorem mem_block {r b p : ℕ} (hb : b < r) :

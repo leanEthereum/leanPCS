@@ -22,9 +22,9 @@ one of them (`SpongeIn`, `Bus.Coll`).
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Common LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open LeanPcs.Complete
 
 /-- **An input with an edge.** -/
 def Recorded (E : PermutationEdges KeccakState) (x : KeccakState) : Prop := ∃ y, forwardLookup E x = some y

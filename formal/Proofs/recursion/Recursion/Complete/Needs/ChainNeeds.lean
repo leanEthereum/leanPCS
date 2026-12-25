@@ -21,7 +21,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion

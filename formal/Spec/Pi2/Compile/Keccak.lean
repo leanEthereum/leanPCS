@@ -16,7 +16,7 @@ permutation are Keccak's (`keccakRC`, `keccakRho`, `keccakPi`).
 
 namespace Spec.Pi2.Compile
 
-open Spec.Field Spec.Keccak Spec.Pi2.Layout Builder
+open Spec.Keccak Builder
 
 /-- One input bit of a Keccak-256 call (`keccak::Bit`). -/
 inductive Bit where

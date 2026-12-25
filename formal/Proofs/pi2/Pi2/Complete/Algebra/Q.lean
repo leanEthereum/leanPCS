@@ -21,7 +21,7 @@ import Base.Facts
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Field LeanPcs.Common
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound LeanPcs.Common
 open Base.Ntt (chain_getD iterate_betaAt cantorUpTo)
 
 /-- **The numerator** `num = D h + w (α + σ) + P (α + X)` of `q`. -/

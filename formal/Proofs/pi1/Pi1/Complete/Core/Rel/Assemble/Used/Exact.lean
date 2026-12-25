@@ -17,7 +17,7 @@ open Polynomial QuotientSecurity
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec.Membership Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.Quot
+open Spec.Field Spec.Membership Spec.Pi1.Prover Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov)
 
 /-- **The coefficients of a prefix quotient** of count below `2^32` read back as `q`, `q` zero from the count on. -/

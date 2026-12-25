@@ -17,7 +17,7 @@ vanishes (`leafDen_ne`): every one is a pulled tuple's fingerprint, or a product
 
 namespace Pi1.Complete.Core.Rel.Heap
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (getD_ofFn)
 
 /-! ## `leafRatios` -/

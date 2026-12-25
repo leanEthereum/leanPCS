@@ -18,7 +18,7 @@ the same over `φ ∘ H` and `φ ∘ F`.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 
 section Natural

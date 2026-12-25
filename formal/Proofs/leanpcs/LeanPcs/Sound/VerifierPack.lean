@@ -13,8 +13,8 @@ public import LeanPcs.Sound.VerifierCost
 
 namespace LeanPcs
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open LeanPcs.Common (lazyRandomPermutationOracles)
 

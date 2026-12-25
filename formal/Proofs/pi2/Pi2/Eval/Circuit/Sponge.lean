@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.Sponge` that `pi2-witness-check` evaluates, with
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A Keccak-f instance's interface**: where lane `l`'s bit `z` is read and pushed, the last round's planes made. -/
 structure InstIO where

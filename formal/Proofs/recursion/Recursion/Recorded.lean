@@ -30,7 +30,7 @@ open Security
 
 namespace Recursion.Recorded
 
-open OracleComp Spec Spec.Field Spec.Keccak Spec.LeanIsa Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
+open OracleComp Spec Spec.Field Spec.Keccak Recursion.Couple Pi1.Complete Pi1.Sound.Code Pi1.Flock
 
 /-! ## The graph and the prefix through a monad morphism -/
 

@@ -15,7 +15,7 @@ kernel computed in `Membership.Claims.Tau` (`rowsVanishing_23_lanes`), which are
 
 namespace Membership.Contract.Program
 
-open Spec.Membership Spec.Field
+open Spec.Membership
 
 /-- **`τ = rows_vanishing(23)`.** -/
 theorem tau_eq : rowsVanishing 23 = tauK :=

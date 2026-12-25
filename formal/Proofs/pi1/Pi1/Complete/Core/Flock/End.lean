@@ -21,7 +21,7 @@ slices, one value required zero, which is zero) from `flock_complete` and `termE
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Prover Spec.KeccakVm
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
 /-- The height of a trace's `SHA3` table. -/
 abbrev sha3H (trace : Trace) : Nat := trace.shape.heights.getD opSha3 0

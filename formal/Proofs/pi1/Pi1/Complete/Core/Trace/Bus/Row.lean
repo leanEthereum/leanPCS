@@ -16,7 +16,7 @@ next state, and puts on the bus what `RowBus` says (`instrRow_bus`), by the six 
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace LeanPcs.Field
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover LeanPcs.Field
 
 /-- **Reads of two lists** are the reads of the first, then of the second. -/
 theorem readWords_append (env : TraceEnv) :

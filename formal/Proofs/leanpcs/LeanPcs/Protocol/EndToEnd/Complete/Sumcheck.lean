@@ -37,7 +37,7 @@ namespace LeanPcs.Protocol.EndToEnd.Complete
 open Spec.Prover (Script)
 
 open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
-open LeanPcs.Protocol.Whir.Complete Polynomial
+open Polynomial
 
 @[expose] public section
 

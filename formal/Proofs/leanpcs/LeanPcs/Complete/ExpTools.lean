@@ -32,8 +32,8 @@ open Security
 
 namespace LeanPcs.Complete
 
-open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier
+open Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open LeanPcs.Protocol.Compile
 open OracleComp OracleSpec
 
 /-! ## Hashing over `π` -/

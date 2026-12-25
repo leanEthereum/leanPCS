@@ -16,7 +16,7 @@ boundary at the start and at the end are the memory's, the instructions' and the
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core Pi1.Complete.Core.Trace
+open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover
 
 /-- A flat map of a list, by index. -/
 theorem flatMap_by_index {β : Type} (l : List ℕ) (F : ℕ → List β) :

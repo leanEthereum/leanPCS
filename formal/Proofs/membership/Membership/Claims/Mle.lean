@@ -26,7 +26,7 @@ namespace Membership.Claims
 
 open Base.Ntt
 
-open Spec.Field Spec.Verifier LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Whir.Complete
+open Spec.Field Spec.Verifier LeanPcs.Protocol.Whir.Complete
 open QuotientSecurity
 
 /-- The table of words on the cube, in `E`. -/

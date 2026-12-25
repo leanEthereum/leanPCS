@@ -20,9 +20,9 @@ byte `120` is the padding's `0x01` (**`pairCall_ne_blockOf`**). A digest's bytes
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open LeanPcs.Complete Pi1.Sound.Rate
 
 /-- **A digest's bytes** are its digest part's. -/
 theorem digestBytes_symm (v : Common.DigestBytes320) : digestBytes (pcsKit.digest.symm v) = v.toList := by

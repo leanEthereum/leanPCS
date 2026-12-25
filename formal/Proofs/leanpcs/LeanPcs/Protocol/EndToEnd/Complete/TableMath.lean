@@ -26,7 +26,7 @@ import Mathlib.Algebra.BigOperators.Intervals
 namespace LeanPcs.Protocol.EndToEnd.Complete
 
 open Spec.Field Spec.Verifier LeanPcs.Protocol.Whir.Complete LeanPcs.Field
-open LeanPcs.Protocol.EndToEnd Finset
+open Finset
 
 @[expose] public section
 

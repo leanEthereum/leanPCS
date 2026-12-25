@@ -41,9 +41,9 @@ open OracleComp OracleSpec
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open Security.Frame (recorded)
 
 /-! ## Duplex runs of a transcript -/

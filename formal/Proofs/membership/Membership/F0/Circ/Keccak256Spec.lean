@@ -18,7 +18,7 @@ message, `0x01`, zeros, `0x80` (`padBlock`), the digest the first four lanes, li
 
 namespace Membership.F0.PcsCircuit
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open Spec.Field Spec.Keccak
 open Base.Keccak
 
 /-- The state Keccak-256 of a short message (one block) applies Keccak-f[1600] to. -/

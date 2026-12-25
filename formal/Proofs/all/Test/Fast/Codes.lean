@@ -15,8 +15,8 @@ tables written by `fillW`), and the codewords stay packed (`stackWordP`): each r
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.Prover Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile Spec.LeanPcs
+open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier
+open Spec.LeanPcs
 
 @[expose] public section
 

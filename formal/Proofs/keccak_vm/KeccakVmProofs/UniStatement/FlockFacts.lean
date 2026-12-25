@@ -20,7 +20,7 @@ the Flock soundness of both blocks and the Keccak-f block's terminal (`KeccakVmP
 
 namespace KeccakVmProofs.UniStatement
 
-open KeccakVmProofs.UniStatement Spec.Field Finset LeanPcs.Field
+open Spec.Field Finset LeanPcs.Field
 
 /-- Subtraction is addition in `E`. -/
 theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b

@@ -14,7 +14,7 @@ length (`DoneFits.length_eq`) and its last round (`doneFits_append_single`, `don
 
 namespace Pi1.Rounds
 
-open Spec.Field Pi1.Rounds Finset LeanPcs.Field
+open Spec.Field Finset LeanPcs.Field
 open scoped ENNReal
 
 /-- An event that never holds has probability at most any `ε`. -/

@@ -48,7 +48,7 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 namespace Enc
 
 open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier LeanPcs.Field
-open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.KeccakGkr Finset
+open LeanPcs.Protocol.EndToEnd Finset
 
 /-! ### Scatter -/
 

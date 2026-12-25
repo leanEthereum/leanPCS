@@ -25,7 +25,7 @@ starts with does (`leafB` at that state's birth).
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
+open Spec Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)

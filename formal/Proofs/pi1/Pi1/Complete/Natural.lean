@@ -24,7 +24,7 @@ set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Field
+open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover LeanPcs.Field
 
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)

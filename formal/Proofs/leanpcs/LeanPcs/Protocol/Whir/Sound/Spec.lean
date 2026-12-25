@@ -1700,7 +1700,7 @@ the lanes, which are the stack's six high bits, and its weight at a point `p` is
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Field
+open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier LeanPcs.Field
   LeanPcs.Protocol.EndToEnd Finset Polynomial
 
 theorem bitsToNat_append {m n : ℕ} (x : Fin m → Bool) (u : Fin n → Bool) :
@@ -1969,7 +1969,7 @@ code per level (`codes i`: message variables `κ_i` after its folds, rate, folds
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Field
+open Spec.Field LeanPcs.Protocol.Compile Spec.Prover Spec.Verifier
   LeanPcs.Protocol.EndToEnd Finset
 
 /-! ### The ladder -/

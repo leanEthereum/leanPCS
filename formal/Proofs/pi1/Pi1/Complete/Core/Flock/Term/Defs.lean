@@ -17,7 +17,7 @@ Mathlib-free, so that its terms carry the prover's own instances.
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.LeanIsa Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak
+open Spec.Field Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak
 
 /-- **`columnMarginal` on `N` positions.** -/
 def marginalN (N : Nat) (alpha : E) (e : Array E) : Array E := Id.run do

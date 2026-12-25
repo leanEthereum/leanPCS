@@ -19,7 +19,7 @@ prefix, read through `tf` (its `t` and Flock's point), is observationally equal 
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Flock
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code
 
 /-- **The prefix's rounds**: π1-rec4's up to the values at `t`. -/
 def preRounds (shape : Shape) : List RoundSpec :=

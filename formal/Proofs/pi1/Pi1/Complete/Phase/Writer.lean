@@ -25,7 +25,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1
+open Spec.Field Spec Spec.Pi1
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Pi1.Sound.Link (Calls calls_mono calls_bind calls_bind_always keccak256With_calls keccak256RateWith_calls)
 

@@ -36,7 +36,7 @@ reverts on value, which a pure call never carries.)
 
 namespace Spec.Membership
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec.Field Spec.Keccak
 
 /-- The transcript's name (`v5z::NAME`). -/
 def name : Bytes := ascii "membership-v5d"

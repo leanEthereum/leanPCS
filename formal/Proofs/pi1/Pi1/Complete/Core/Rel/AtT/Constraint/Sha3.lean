@@ -31,7 +31,7 @@ open Base.Novel (novK)
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values LeanPcs.Field
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code LeanPcs.Field
 open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
 open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 

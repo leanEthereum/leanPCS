@@ -24,7 +24,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1
 open PcsUse.Honest (AlwaysE alwaysE_bind alwaysE_lift alwaysE_pure alwaysE_throw mergeE bind_congr_always)
 open PcsUse.Honest.AlwaysE (mono)
 

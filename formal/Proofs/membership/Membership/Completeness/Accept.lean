@@ -25,7 +25,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open Spec.Field Spec Spec.Membership LeanPcs.Field
 
 attribute [local irreducible] Spec.Membership.membershipBuilder Spec.Membership.membership
 

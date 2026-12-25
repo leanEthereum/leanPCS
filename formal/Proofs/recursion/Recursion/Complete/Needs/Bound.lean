@@ -24,7 +24,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Field
+open Spec Spec.Pi2 Spec.LeanIsa LeanPcs.Field
 open Security.Recursion
 open PcsUse.Honest (mergeE)
 

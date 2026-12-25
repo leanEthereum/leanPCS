@@ -21,9 +21,8 @@ the statement holds for the tree of any leaf and node hash.
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.Compile Spec.Verifier.Compile
   Spec.Prover
-open Spec.Verifier
 open LeanPcs.Protocol.Whir.Complete (Follows Commits answerOf)
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
 open Spec.Prover (Script grindTries)

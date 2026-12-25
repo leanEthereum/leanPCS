@@ -18,7 +18,7 @@ prover's chain of states, the reads back, then the deployed tail (`Pi2.Piop.bloc
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open Spec.Field Spec.Keccak Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
 variable (g : KeccakState → KeccakState)
 

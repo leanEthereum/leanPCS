@@ -29,7 +29,7 @@ open Security
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec Security.Pi1
 
 /-- **Opening `k` refused** (`0`: `C1`'s, `1`: `C2`'s, `2`: the setup's). -/
 def Refused (k : Fin 3) (o : IOut) : Prop :=

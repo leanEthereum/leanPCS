@@ -38,8 +38,8 @@ fast_copy_modules Spec holding Spec.Membership.layer Spec.Prover.stackCodes Spec
 
 namespace Test.Fast
 
-open Spec.Field Spec.Keccak Spec.Prover Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile Spec.LeanPcs
+open Spec.Field Spec.Keccak Spec.Prover Spec.Verifier
+open Spec.LeanPcs
 
 /-- `Spec.Membership.layer`, its entries computed by tasks. -/
 def layerPar {M : Type} [Spec.Membership.Scalable M] (forward : Bool) (offsetDigits : List K) (k : Nat)

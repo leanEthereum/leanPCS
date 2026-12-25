@@ -29,7 +29,7 @@ variables (`batchVars`). Each count is a function of the shape (`tableReadsE`, `
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 Spec.KeccakVm Spec.Field Spec.LeanIsa Pi1.Rounds
+open Spec Spec.Pi1 Spec.KeccakVm Pi1.Rounds
 
 /-! ## The values' count -/
 

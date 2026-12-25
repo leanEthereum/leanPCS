@@ -20,7 +20,7 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
+open Spec Spec.Pi1 Spec.Field Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate Pi1.Sound.Chain
 open PcsUse (SpSt)
 
 /-- **The rounds' chunks** of `b`, from round `j` on. -/

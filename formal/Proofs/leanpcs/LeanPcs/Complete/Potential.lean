@@ -24,8 +24,8 @@ opening is at most.
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Compile.Rom
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Compile.Rom
 open LeanPcs.Protocol.Rom
 open LeanPcs.Protocol.EndToEnd.Sound (Moves)
 open Spec.Prover (Script nonceOf grindTries)

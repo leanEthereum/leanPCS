@@ -18,8 +18,6 @@ public import Spec.Pi1.Shape
 
 namespace Spec.Pi1
 
-open Spec.Field
-
 /-- π1's commitments (`claims::Commitment`). -/
 inductive Commitment where
   | c1

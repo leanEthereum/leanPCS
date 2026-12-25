@@ -22,7 +22,7 @@ So `prove` fails only at a proof-of-work search that finds no nonce below `grind
 
 namespace LeanPcs.Complete
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.Compile
   Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol.EndToEnd
   LeanPcs.WhirProver LeanPcs.WhirProver.Enc
 

@@ -20,7 +20,7 @@ two).
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
+open Spec.Field Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 theorem powComb_zero (a : List E) (ρ : E) (h : ∀ x ∈ a, x = 0) : powComb a ρ = 0 := by
   unfold powComb

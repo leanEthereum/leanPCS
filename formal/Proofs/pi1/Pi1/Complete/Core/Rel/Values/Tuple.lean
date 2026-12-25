@@ -22,7 +22,7 @@ as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constr
 
 namespace Pi1.Complete.Core.Rel.Values
 
-open Spec.Field Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack LeanPcs.Field
+open Spec.Field Finset Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Stack LeanPcs.Field
 open LeanPcs.WhirProver.Enc (testBit_two_mul_add_one_succ testBit_two_mul_succ)
 
 /-! ## The equality table -/

@@ -15,7 +15,7 @@ state's `t` and the circuit shaped, that is `α ∈ alphaBad` or `t ∈ tBad` (`
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field
 open Pi2.Sound (verifyCore)
 open Pi2.Complete.Alg (honestHead tailBytes)
 

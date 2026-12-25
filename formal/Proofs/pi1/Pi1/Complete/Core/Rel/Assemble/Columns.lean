@@ -15,7 +15,7 @@ column's: `entry_unique`). `Reads.lean` reads each placed column back (`c2_read`
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core.Rel.AtT LeanPcs.Field
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm LeanPcs.Field
 
 /-! ## The column list -/
 

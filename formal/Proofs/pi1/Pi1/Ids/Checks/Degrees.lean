@@ -15,7 +15,7 @@ at most `2 · 2^r` (`zb_natDegree_le`, the bridge `zbDeg` at `degBad = 2 · 2^r`
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Polynomial
 
 theorem natDegree_list_sum_le (B : ℕ) : ∀ (l : List (Polynomial E)), (∀ p ∈ l, p.natDegree ≤ B) →
     l.sum.natDegree ≤ B

@@ -22,7 +22,7 @@ only `zero`, `one` and rows. A row `(X, Y, C)` computes `Y ⊕ (C ∧ ¬X)` on b
 
 namespace Membership.F0.ChiCircuit
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa Spec.Verifier
+open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
 
 /-! ## Rows -/
 

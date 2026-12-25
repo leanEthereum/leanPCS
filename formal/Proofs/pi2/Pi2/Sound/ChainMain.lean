@@ -30,7 +30,7 @@ attribute [local irreducible] Spec.Pi1.record Spec.Recursion.layoutAt
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop LeanPcs.Field
+open Spec Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf RunIn FwdIn)

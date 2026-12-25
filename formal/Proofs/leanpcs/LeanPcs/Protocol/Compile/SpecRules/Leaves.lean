@@ -42,7 +42,7 @@ namespace Spec.Verifier.Compile.VerifierProgram
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
+open _root_.Spec.Field LeanPcs.Field
 variable {α : Type}
 
 /-! ## Expectations over the remaining challenges -/

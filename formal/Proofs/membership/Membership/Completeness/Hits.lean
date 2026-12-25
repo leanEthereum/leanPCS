@@ -30,7 +30,7 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
 
 open LeanPcs Spec.Keccak
 open Spec.LeanPcs hiding verifyWith
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)

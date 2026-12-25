@@ -23,7 +23,7 @@ follows from the check evaluated at every setup commitment (`Pi2.Sound.Checks`: 
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Protocol.Verifier
+open Finset Polynomial Spec.Pi2
 open Security.Recursion (StreamCells deployments instanceAt programIv)
 
 /-- **The circuit part** at a deployment and setups: π2's relation with every public term, on `W`'s polynomial at the

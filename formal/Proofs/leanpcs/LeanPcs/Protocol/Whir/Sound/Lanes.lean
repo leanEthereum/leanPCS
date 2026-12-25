@@ -35,7 +35,7 @@ low bit) is what the round-by-round analysis reads:
 
 namespace LeanPcs.Protocol.Whir.Sound
 
-open Spec.Field Spec.Verifier LeanPcs.Protocol.Verifier Finset
+open Spec.Field Spec.Verifier Finset
 
 @[expose] public section
 

@@ -16,7 +16,7 @@ in row `s`'s left form (its columns, and the constant column if it adds it: `row
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak Finset
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Keccak Finset
 
 /-- How often `c` occurs in `L`, in `E`. -/
 def colCount (L : List ℕ) (c : ℕ) : E := (L.map fun col ↦ if col = c then (1 : E) else 0).sum

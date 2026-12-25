@@ -19,9 +19,9 @@ last call back (each call's output's capacity is the next call's input's, held b
 
 namespace Pi1.Complete.Bad
 
-open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Pi1 Spec.Pi1.Prover Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Sound.Rate
+open Spec.Pi1 LeanPcs.Complete
 
 /-- **A call first answered before the bus edge**: neither the bus edge `(x, y)` nor a newer one (`A`) answers it. -/
 def Old (A : PermutationEdges KeccakState) (x y c : KeccakState) : Prop := forwardLookup (A ++ [(x, y)]) c = none
