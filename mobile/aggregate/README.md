@@ -43,24 +43,17 @@ guest's rows by table: the aggregation's cost is a step function of them, since 
 two. `medium` is for phones of 8 GB (3.7 GB available), `low` for those of 4 GB; `auto` picks by `MemAvailable`:
 `full` from 6 GiB, `medium` from 3.5 GiB, else `low`.
 
-x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-24; medians of 5 interleaved runs, each the median
-of 3 warm proofs; the process's peak resident memory). In parentheses: before the prover's speedups (each opening's
-hints a task of the pool, the low-memory leaves rebuilt a chunk a task), measured in the same runs. Every mode gives
-the same proof bytes, and they were leanVM `6a633f64`'s (before `h40`'s SHAKE256, below):
+x86 (AMD Ryzen 7 PRO 8700GE, 8 threads, `taskset -c 0-7`; 2026-12-24, before `h40`'s SHAKE256, below; medians of 5
+interleaved runs, each the median of 3 warm proofs; Fast-Prover/High-Gas one run; the process's peak resident memory).
+Every mode gives the same proof bytes. The current figures: AGENTS.md, "Numbers".
 
-| | Membership (3 openings) | Recursion, Slow-Prover/Low-Gas (6) | Recursion, Fast-Prover/High-Gas (7; the sumcheck fold) |
+| | Membership (3 openings) | Recursion, Slow-Prover/Low-Gas (6) | Recursion, Fast-Prover/High-Gas (6) |
 |---|---|---|---|
-| `full` (default) | 0.47 s (0.51), 2.20 GB | 0.89 s (0.90), 4.14 GB | 0.89 s (0.95), 4.45 GB |
-| `medium` | 0.53 s, 1.52 GB | 0.97 s, 2.81 GB | 1.02 s, 3.11 GB |
-| `low` | 0.62 s (0.75), **0.88 GB** | 1.17 s (1.40), **1.54 GB** | 1.29 s (1.51), **1.64 GB** |
-| leanVM `6a633f64`'s `--low-memory` (jemalloc; 2026-12-23) | 0.47 s, 2.27 GB | 0.95 s, 2.92 GB | |
+| `full` (default) | 0.47 s, 2.20 GB | 0.89 s, 4.14 GB | 0.85 s, 4.15 GB |
+| `medium` | 0.53 s, 1.52 GB | 0.97 s, 2.81 GB | 0.96 s, 2.80 GB |
+| `low` | 0.62 s, **0.88 GB** | 1.17 s, **1.54 GB** | 1.16 s, **1.54 GB** |
 
 The host was shared with other jobs during these runs: the runs of one configuration spread by up to 15%.
-
-Fast-Prover/High-Gas in the block fold (six openings; 2026-12-24, before the prover's speedups, medians of 5 interleaved
-rounds): 0.94 s, 4.13 GB by default; 1.36 s, **1.53 GB** with `--low-memory`. With the speedups (one run, the median of
-3 warm proofs): 0.85 s, 4.15 GB (`full`); 0.96 s, 2.80 GB (`medium`); 1.16 s, **1.54 GB** (`low`); the same proof in
-every mode (325,360 B, Keccak-256 `0f28de1c…`).
 
 **`h40` by SHAKE256-320** (2026-12-25; [`crates/upstream`](../../crates/upstream/README.md)): one SHAKE256 sponge
 a claim's hash and the statement's, in place of two Keccak-256 last blocks. The guest runs 55 to 115 cycles and 4 to 7

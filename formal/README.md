@@ -34,10 +34,12 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `capBad_le`, or a SHAKE256-320 collision, `shakeCollision_le`): 160.0 bits as `−log₂ sup min(1, ε)/T`, the
   collisions about `T²/2^320`. Membership's frame charges it at its game's calls `g`: `frameTerm = g²/2^320`.
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
-  game's calls in all (the adversary's `Q` and the largest offset the bound charges: `Q + 2^33` for membership's
-  completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^41` for π1).
-  The transcripts' collisions are quadratic: membership's, π1's and π2's SHAKE256 chains (a 40-byte state) collide
-  only near `2^157`–`2^160` calls, below their linear terms; so does the frame's `h40` (SHAKE256-320).
+  game's calls in all (the adversary's `Q` and the honest calls the bound charges: `Q + 2^33` for membership's
+  completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^41` for π1,
+  `Q + 2^42` for π2). The collisions (the transcripts' 40-byte SHAKE256 states, leanPCS's digests, the frame's `h40`)
+  are the quadratic terms, and cost about one bit: π1 156.96 → 155.98 bits, π2 158.36 → 157.11, membership 157.98 →
+  157.30 (the linear terms alone, then all). They are the Lean's charges (`(Q + 2^41)²/2^313`, `(Q + 2^42)²/2^315`),
+  which reach 1 near `2^157` calls, not a 320-bit birthday bound.
 - **Extractors.** Knowledge soundness states no running time: an extractor is any function of the statement, the frame
   and the log of the setup's and the adversary's queries (their coins and calls). The theorems hold at explicit
   straight-line extractors (leanPCS's takes the one table consistent with the log, membership's and π1's decode it),
@@ -49,7 +51,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | Statement (`Security.Membership`) | Theorem | Bound | Hypotheses |
 |---|---|---|---|
 | the contract is the verifier; the games' verifier the deployed one, the deployed index commitment the games' honest one | `Membership.Contract.contractIsVerifier`, `modelIsDeployed` | exact: `Spec.Membership.contract` is `Spec.Evm.run` of the recorded graph `Data.graph`; the model at `Data.indexCommitment`, leanPCS's commitment with Keccak-f[1600] of the index's words (`MembershipIndexIsDeployed`) | `index` for the model (the bytecode: "Trusted") |
-| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·(chainCount + oodCount)/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT`, `listW = listT = 2` words a commitment, the sole candidate fitting its out-of-domain answer in each of two readings; `oodCount = 4·C(86,2) + 2·2·86·28` for the out-of-domain events; `2^27.81`, `2^-164.19` a call), `g(7g+2)/2^320`, `g²/2^320` (the frame's `h40`, SHAKE256-320), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 5g²/2^508`: 157.3 bits, the four extractions' `4·2^-160` (three openings and the index) the limit | none |
+| knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·(chainCount + oodCount)/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT`, `listW = listT = 2` words a commitment, the sole candidate fitting its out-of-domain answer in each of the word's two readings (below); `oodCount = 4·C(86,2) + 2·2·86·28` for the out-of-domain events; `2^27.81`, `2^-164.19` a call), `g(7g+2)/2^320`, `g²/2^320` (the frame's `h40`, SHAKE256-320), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 5g²/2^508`: 157.3 bits, the four extractions' `4·2^-160` (three openings and the index) the limit | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
 | zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 517/2^128 + (Q+2^35)/2^166 + (Q+2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's own degenerate challenges (`517/2^128` a proof, each charged once) the limit; `zkPreBound N = zkBound N` | `wiringCheck` |
@@ -99,14 +101,16 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
   these, the recursion is at about 155.4 bits in the Lean's terms (`pi2Bound` and `ksBound + hazardBound` summed), the
   extraction of the openings (`3 · 2^-160` for π2's, `2^-157` for π1's claims and setup) and the collisions the limit.
-- **The out-of-domain answer, not the lists.** The Fiat–Shamir chains of π1 and π2 (`Pi1.Sound.Chain`) charge each
-  round over the words its commitments can be read as at the round's query: the one candidate of leanPCS's level-0 list
-  that fits the commitment's out-of-domain answer on the point as far as the log knows it, in each of two readings of
-  the word (`survOf`, at most two words a commitment), not the whole list. The extracted words are that survivor
-  (`mem_survOf`) except on three events: a coordinate making two candidates agree (`collBad`, `C(L, 2)` coordinates), a
-  root found after its point was asked (`oodRootBad`), and a coordinate making a candidate fit the answer of a
-  commitment already named (`lateBad`, `L` coordinates a named commitment, paid once a commitment and coordinate by a
-  potential, `Pi1.Sound.Rate.freshRate_budget_le`).
+- **The out-of-domain answer, not the lists.** The Fiat–Shamir chains of π1 and π2 (`Pi1.Sound.Chain`; membership's
+  likewise) charge each round over the words its commitments can be read as at the round's query: the one candidate of
+  leanPCS's level-0 list that fits the commitment's out-of-domain answer on the point as far as the log knows it, not
+  the whole list. **The word's two readings**: the word a root commits to is read from the calls the log has answered
+  (each leaf an accepted opening's, the zero row where there is none) and from no call (the zero word),
+  `LeanPcs.wordUnder`; each reading has at most one such candidate, so a commitment counts as at most two words
+  (`survOf`). The extracted words are that survivor (`mem_survOf`) except on three events: a coordinate making two
+  candidates agree (`collBad`, `C(L, 2)` coordinates), a root found after its point was asked (`oodRootBad`), and a
+  coordinate making a candidate fit the answer of a commitment already named (`lateBad`, `L` coordinates a named
+  commitment, paid once a commitment and coordinate by a potential, `Pi1.Sound.Rate.freshRate_budget_le`).
 - **The recursion's completeness** leaves `Pr[pi1Fails]` free: π1's honest run at Keccak-f[1600] failing, which also
   counts π1's prover making no proof (π1's own `Completeness` bounds that in the random-permutation model only).
 - **Shapes.** The statements in the model hold at both shapes (128 and 8 signatures); the links to the deployment
@@ -124,18 +128,18 @@ extraction 159.0 bits (`extractionBound Q = (Q+2^15)/2^160 + (Q+2^15)²/2^319`),
 
 **Evaluated checks.** Facts about the deployed data that the kernel could check in principle but that take too long
 or too much memory there; each is a `Bool` (or an equation) computed by a compiled executable of `Proofs/all/Test/`
-(`lake build Test`, then `lake exe NAME` from `Proofs/all`). Times and peak memory on an AMD EPYC 9355P.
+(`lake build Test`, then `lake exe NAME` from `Proofs/all`); their times and memory are under "Results".
 
 | Hypothesis (field of `EipFormal.MembershipHypotheses`, `RecursionHypotheses`) | What it says | Evaluated by | Result |
 |---|---|---|---|
-| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` (it evaluates `wiringCheck`'s body, `check_eq : check deployedIndex.bDenominator = wiringCheck` by `rfl`; `wiringCheck` alone in `Membership.Completeness.Wiring`) | true (`d0, d1, d2 ≠ 0`); 73 s, 6.1 GB |
-| `index`: `Security.Contracts.MembershipIndexIsDeployed` | the deployed index commitment `Data.indexCommitment` is leanPCS's commitment with Keccak-f[1600] of the index's words (`keccakCommitment indexShape indexWords`), as the game's setup commits them | `lake exe membership-data-check` (`membershipIndexCheck ()`, which is it decided: `membershipIndexCheck_iff`) | holds (with the circuit's checks); 48 s, 3.7 GB |
-| `pi1Setups`: `Security.Contracts.Pi1SetupsAreDeployed`, `∃ program, Pi1SetupsHold program` | one program in scope at both shapes (`Security.Pi1.Deployment.Valid`: `2^18` instructions, the last not a `JUMP`) whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `lake exe pi1-setup-check TRACE`: `decide (Pi1SetupsHold program)` at the program of leanVM's trace (`bytecode.bin`, the same at 8 and 128 signatures), its witness | holds: `2^18` instructions, the last a `SET`, both commitments agree (on the traces at 8 and at 128 signatures alike); 59 s, 3.1 GB |
-| `pi2Setups`: `Security.Contracts.Pi2SetupHolds (reference fold)` | π2's deployed setup commitment is leanPCS's commitment with Keccak-f[1600] of its circuit's setup words (`σ`) | `lake exe pi2-setup-check` (`decide` of it, and at 8 signatures) | holds, both folds at 128 and 8 signatures; 76 s, 9.3 GB |
-| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node, at 128 signatures | `lake exe pi1-differential` (its last check) | equal, and at 8 signatures (`graph8`, not a field), with every other check of the runner; 21 s, 112 MB |
-| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances at 128 signatures are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds, and at 8 signatures (not a field); 97 s, 7.1 GB |
-| `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds; 9 s, 1.3 GB |
-| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` (it evaluates `witnessCheck`'s parts, `witnessParts`, whose conjunction it is by `witnessCheck_eq_parts`; with `--skip-sound`, labels or `--points` it says `partial` and exits `2` when all it ran holds) | true at the four deployments; 5.1 min, 11.3 GB |
+| `wiring`: `Membership.Completeness.wiringCheck = true` | the `b` correction's denominator `Index.bDenominator` is not the zero polynomial | `lake exe eip-check-wiring` (it evaluates `wiringCheck`'s body, `check_eq : check deployedIndex.bDenominator = wiringCheck` by `rfl`; `wiringCheck` alone in `Membership.Completeness.Wiring`) | true (`d0, d1, d2 ≠ 0`) |
+| `index`: `Security.Contracts.MembershipIndexIsDeployed` | the deployed index commitment `Data.indexCommitment` is leanPCS's commitment with Keccak-f[1600] of the index's words (`keccakCommitment indexShape indexWords`), as the game's setup commits them | `lake exe membership-data-check` (`membershipIndexCheck ()`, which is it decided: `membershipIndexCheck_iff`) | holds (with the circuit's checks) |
+| `pi1Setups`: `Security.Contracts.Pi1SetupsAreDeployed`, `∃ program, Pi1SetupsHold program` | one program in scope at both shapes (`Security.Pi1.Deployment.Valid`: `2^18` instructions, the last not a `JUMP`) whose setup words leanPCS commits with Keccak-f[1600] to `setupReference` and `setupBench8` | `lake exe pi1-setup-check TRACE`: `decide (Pi1SetupsHold program)` at the program of leanVM's trace (`bytecode.bin`, the same at 8 and 128 signatures), its witness | holds: `2^18` instructions, the last a `SET`, both commitments agree (on the traces at 8 and at 128 signatures alike) |
+| `pi2Setups`: `Security.Contracts.Pi2SetupHolds (reference fold)` | π2's deployed setup commitment is leanPCS's commitment with Keccak-f[1600] of its circuit's setup words (`σ`) | `lake exe pi2-setup-check` (`decide` of it, and at 8 signatures) | holds, both folds at 128 and 8 signatures |
+| `graph`: `Spec.Pi1.record reference setupReference = Spec.Pi1.Data.graph` | π1's verifier recorded in Lean is the Rust's recording, node for node, at 128 signatures | `lake exe pi1-differential` (its last check) | equal, and at 8 signatures (`graph8`, not a field), with every other check of the runner |
+| `instances`: `Spec.Recursion.instanceAgrees (reference fold) … = true` | the deployed π2 instances at 128 signatures are the compiler's, with π1's contract IVs | `lake exe pi2-circuit-diff deployed` | true, both folds, and at 8 signatures (not a field) |
+| `contracts`: `Pi2.Contract.Pi2Deployed` | π2's verifier views (`VerifierSpec.of`) and seeds are the written-out ones the contracts' proofs replay | `lake exe pi2-contract-check` | true, both folds |
+| `witness`: `Pi2.Complete.witnessCheck d s = true` at the deployed π1 setup commitments | soundness's `Pi2.Sound.setupCheck` (the compiled circuit computes π1's recorded graph, `acceptsCheck`; its layout's checks, `layoutCheck`; the block fold's view block-diagonal) and the witness plan's checks (`planCheck`: the honest witness satisfies the circuit) | `lake exe pi2-witness-check` (it evaluates `witnessCheck`'s parts, `witnessParts`, whose conjunction it is by `witnessCheck_eq_parts`; with `--skip-sound`, labels or `--points` it says `partial` and exits `2` when all it ran holds) | true at the four deployments |
 
 **Named assumption.** It is about π1's setup commitment, which the model draws at random but the deployment fixes:
 
@@ -144,15 +148,14 @@ or too much memory there; each is a `Bool` (or an equation) computed by a compil
   The compiled circuit does depend on `s`: the setup claim's root and out-of-domain answer (and π1's contract IV) enter
   it as constants, which the compiler lays out as fresh zeros and packed words, so its rows and `σ` move with their
   bits; only the Boolean is assumed not to. It is not proved. Besides the deployed `s` (the `witness` check),
-  `pi2-witness-check --points` evaluates it at six other commitments a deployment (`otherSetups`: an all-zero root
-  with the answers `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, two pseudo-random
-  ones): true at all 24 (5.9 min, 41 GB, all at once on an AMD EPYC 9355P). The S32 plan's value count moves with `s`
-  (6,377,167 to 6,377,641 at 128 signatures, 6,377,433 at the deployed one), D8t's does not. With the `witness` check it
-  gives `witnessCheck`, so soundness's `setupCheck`, at every setup commitment (`Pi2.Complete.witnessCheck_all`,
-  `setupCheck_all`). Why it is not proved: the check runs π2's compiler, its layout and the witness plan on π1's graph
-  with the commitment's bits as constants; invariance needs a proof about the whole compiler, and charging the
-  commitments where it fails instead needs the soundness and completeness proofs (which take the check at every
-  commitment) restated per outcome.
+  `pi2-witness-check --points` evaluates it at six other commitments a deployment (`otherSetups`: an all-zero root with
+  the answers `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, two pseudo-random ones):
+  true at all 24. The S32 plan's value count moves with `s` (6,377,167 to 6,377,641 at 128 signatures, 6,377,433 at the
+  deployed one), D8t's does not. With the `witness` check it gives `witnessCheck`, so soundness's `setupCheck`, at every
+  setup commitment (`Pi2.Complete.witnessCheck_all`, `setupCheck_all`). Why it is not proved: the check runs π2's
+  compiler, its layout and the witness plan on π1's graph with the commitment's bits as constants; invariance needs a
+  proof about the whole compiler, and charging the commitments where it fails instead needs the soundness and
+  completeness proofs (which take the check at every commitment) restated per outcome.
 
 **Trusted.** What the statements rest on beyond `Hypotheses`:
 - Keccak-f[1600] modelled as a random permutation (every bound above is in that model); for the recursion's two
@@ -359,9 +362,9 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | Runner | Result | Start | Time | Memory |
 |---|---|---|---|---|
 | `eip-vectors` | 96 of 96 checks pass | 0.2 s | 0.03 s | 9 MB |
-| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (graphs of 525, 1,181, 2,434 nodes) | 0.1 s | 0.1 s | 15 MB |
+| `evm-graph-diff` (membership, D8t, S32) | 43, 53, 54 cases agree (membership's graph of 525 nodes; π2's at 8 signatures, `PI2_VECTOR`'s default, 1,181 and 2,434 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,236 and 2,452) | 0.1 s | 0.1 s | 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 572 cases in 8 groups agree, 0 disagree | 0.2 s | 47 s | 4.3 GB |
-| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 551 cases in 7 groups agree, 0 disagree; `Q`'s 4 honest proofs byte for byte, the deployed circuit's included | 0.2 s | 16 min | 26 GB |
+| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 551 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 16 min | 26 GB |
 | `membership-data-check` | the circuit and the index commitment agree | 0.4 s | 30 s | 2.9 GB |
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 93 s | 5.0 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
@@ -396,17 +399,17 @@ The Rust side: every `*_lean_is_current` check passes (`lean_data`, `lean_chacha
 | `Membership.F1.*` | the reduction's algebra on the half domain, generic in `K ⊂ E`: the linear copy argument (`linearCopy_residues`), the merge by `Y³ ∉ K` (`merge_Y3`), the errors forced to zero by peeling under (P5z) (`errors_zero_of_peeled`), the identity on `T'`, the conic witness claim (`wRead_conic`), the rounds' bad sets (`card_round1_le5`, `card_round2_le5`, `card_conic_le`: `E1`, `D2`, `2 \|E\|`; the states, `card_state₂_le`, `card_state₄_le`), the half domain on a Cantor basis (`Params.ofCantor`) |
 | `Membership.F0.*` | the deployed circuit (`Spec.Membership.membership 22`): `beta` a Cantor basis (`isCantorBasis`, kernel evaluation), the labels (`label_eq_cellLabel`), the padded wiring (`idx_sigma`; `paddedSigma_agree`, the Rust's splice equal to the wiring of the padded rows, by reasoning on the loop), the instance `deployedParams`, its pole condition by the circuit's structure (`p5z_deployed`), cells satisfying it spelling a witness of the statement (`relation_of_sat`, Keccak-256 bit by bit) |
 | `Membership.Claims.*` | the three claims of `Spec.Membership.claimsAt` holding of `W`, the index's committed words and `T` only if F1's verifier accepts their polynomials (`accepts_of_claims`), `W` and `T` read as F1's messages (`readW`, `readT`), the committed index as F1's (`index`, the additive transform `coefficients` inverted), `Y³ ∉ K` |
-| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's nine SHAKE256-320 calls, `PcsUse.ShakeChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s level-0 lists `86`, `58` by `decide +kernel`, for the out-of-domain events); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
+| `Membership.Soundness.*` | the experiment traced (`experiment_eq`: the verifier's challenges and reads returned, its verdict a function of them; the chain's five SHAKE256-320 calls, nine permutation calls, `PcsUse.ShakeChain`), the extractor (leanPCS's at `W`'s commitment, decoded), the three events (`FrameMismatch`, `PcsBreak`, `ChainHit` at F1's bad sets) and `Needs`, their bounds `ksBound`'s terms (the game's calls `gameCalls`, the index's at leanPCS's own counts, `Honest.honest_extracted_at`; `W`'s and `T`'s level-0 lists `86`, `58` by `decide +kernel`, for the out-of-domain events); off them the extractor finds a witness (`extracts_of`); `knowledgeSoundness_of_needs`; a claim's bytes decode to the claim (`decodeClaim_claimBytes`) |
 
 **`Needs`**, each field on `experimentT` for an adversary of at most `Q < 2^160` calls (above it `ksBound Q ≥ 1`):
 `frame` (an accepted frame whose openings are of other claims than the PIOP's: an `h40` (SHAKE256-320) collision over
 `π`; `FrameBound`), `pcs` (an accepted frame of the PIOP's claims that do not hold of the words leanPCS's extractor
-reads at `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most
-`badAlpha = 3·2^24 + 4` values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's
-`r`, chosen from the words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment
-(`survOf`: the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as
-far as known, in each of two readings), off the out-of-domain events (`oodBad`: two candidates made to agree, a root
-found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
+reads at `W` and `T`, or of the index's committed words; `PcsBound`), `chain` (for bad sets of at most `badAlpha =
+3·2^24 + 4` values of `α`, `badS = 2^25` of `s`, `badT = 2` of the conic's `t`, `badR = 1` of the wiring's `r`, chosen
+from the words extracted under the commitments absorbed before them, `listW = listT = 2` words a commitment (`survOf`:
+the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as far as known,
+in each of the word's two readings, "What is proved"), off the out-of-domain events (`oodBad`: two candidates made to
+agree, a root found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
 `PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `OodCount`,
 `ChainBound`).
 
@@ -488,14 +491,12 @@ run at a fixed permutation (`Couple2.unifFlags_at`), the flags' game is carried 
 refused, `s ∈ sNear`; `flag_ws_le`, `flag_ts_le`: a stopped opening at a hiding point); their sum is within `gapError`
 (`gapSum_le`). `realClosePre_holds`.
 
-`SimExtractable` is stated for a frame whose check reads no
-answer a simulated proof programmed (`Simulator.fromProof`, the simulator's own predicate; membership's
-`memFromProof`: a call that hits an edge a simulated proof added, or extends a path a simulated proof tainted; so a
-frame reusing a simulated proof's commitments or openings is out of scope, "What is proved") and is **proved with no
-hypothesis**,
-`Membership.Se.simExtractable_holds` within `seBound k Q` (`Membership/Se/`): a reduction to knowledge soundness that
-reruns the setup and emulates the simulator's programming privately, coupled step by step with the experiment
-(`PcsUse.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
+`SimExtractable` is stated for a frame whose check reads no answer a simulated proof programmed (`Simulator.fromProof`,
+the simulator's own predicate; membership's `memFromProof`: a call that hits an edge a simulated proof added, or extends
+a path a simulated proof tainted; so a frame reusing a simulated proof's commitments or openings is out of scope, "What
+is proved") and is **proved with no hypothesis**, `Membership.Se.simExtractable_holds` within `seBound k Q`
+(`Membership/Se/`): a reduction to knowledge soundness that reruns the setup and emulates the simulator's programming
+privately, coupled step by step with the experiment (`PcsUse.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
 
 ## π1-rec4: knowledge soundness (`Proofs/pi1`)
 
@@ -515,7 +516,7 @@ most `ksBound Q`. Its parts:
 | `Pi1.Ids.Bus.*`, `Pi1.Ids.Polys.Main` | the bus model read off `C1` (`busModel`): the heap (`hdOf`) realizing the Keccak VM's bus, the constraint vectors' vanishing giving its constraints, counts, public lines and the lanes' copies (`cvec_ok`), the identities as polynomials giving round `0`'s state (`mainOfPolys`) |
 | `Pi1.Ids.Eval.*` | the relations at `t` vanishing give the identities at `t` (`diffsEval`), the slots' points (`slotsShort`) |
 | `Pi1.Ids.Functionals.*` | `coordinateFunctionals` at `SHA3`'s heights `15` and `11` checked by the kernel (about 4 min): `y_l(ω_x) = x_l` (`eval_yP_pointE`), `Z_bad ≠ 0` |
-| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees, each column at its own variables, a quotient's chunks at their sizes, a sum at its larger term (`degTotal ≤ 23,445,507` at 128 signatures, `3,915,779` at 8), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 2^925` with two words under each of `C1`'s and `C2`'s commitments (the sole candidate of leanPCS's level-0 list fitting the out-of-domain answer, in each of two readings) (`hcs_of`): `2^-163` a call at both shapes, `ksBound`'s `2^-162` with the out-of-domain events; the assembly (`knowledgeSoundness_of_ids`) |
+| `Pi1.Ids.Checks.*`, `Pi1.Sound.Holds` | the identities' degrees, each column at its own variables, a quotient's chunks at their sizes, a sum at its larger term (`degTotal ≤ 23,445,507` at 128 signatures, `3,915,779` at 8), the relations' number (`187`, `189`), the rounds (`rounds_rec4_of`), the chain's sum over rounds `≤ 2^925` with two words under each of `C1`'s and `C2`'s commitments (the sole candidate of leanPCS's level-0 list fitting the out-of-domain answer, in each of the word's two readings) (`hcs_of`): `2^-163` a call at both shapes, `ksBound`'s `2^-162` with the out-of-domain events; the assembly (`knowledgeSoundness_of_ids`) |
 
 The identities' degrees bound is evaluated by the kernel at the reference shape in about 6 minutes
 (`degTotal_reference`).

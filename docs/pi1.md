@@ -82,10 +82,12 @@ their low 192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 by
 `SHAKE256-320("leanVM-univar-iv" ‖ program IV ‖ F's root ‖ F's answer ‖ shape bytes ‖ variant bytes)`
 (`contract::contract_iv`; the variant bytes `"keccak-vm"`, the skip and the shape's code 4): a proof of one shape or
 variant is not a proof of another. A 40-byte state makes the chain's collisions a `2^-320` event a pair of calls
-(SHAKE256's capacity is 512 bits), so they no longer cap the bound (§8); the chain is SHAKE256 as leanPCS's trees
-and `h40`, Keccak-f\[1600\] all the same. No tag or padding byte keeps a chain step apart from a Merkle node or a
-claim's hash: the separation rests on the random-permutation model, in which every SHAKE256 answer is charged against
-every other (the Lean's one permutation), and on the seed's name and IV.
+(SHAKE256's capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.96 bits without them,
+155.98 with them, §8). The chain is SHAKE256 as leanPCS's trees and `h40`, Keccak-f\[1600\] all the same. No tag or
+padding byte keeps a chain step apart from a Merkle node or a claim's hash: the separation rests on the lengths (no
+step absorbs exactly 40 bytes of data, so no step's input is a Merkle parent's 80 bytes: `transcript::STEP_LENGTHS`,
+[`frame.md`](frame.md) §4), on the random-permutation model, in which every SHAKE256 answer is charged against every
+other (the Lean's one permutation), and on the seed's name and IV.
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):
 
@@ -114,8 +116,7 @@ every other (the Lean's one permutation), and on the seed's name and IV.
 | the batch | 13 pairs × 192 B, 48 B | 26 + 1 | one each |
 | | | **107** (109 at 400 signatures) | 60 calls; stream 9,296 B |
 
-Every message fits the blocks it did with Keccak-256's 32-byte state (the 8 more bytes cross no block boundary): the
-same 107 Keccak-f. π1-rec4 has no contract of its own (it runs in π2's circuit).
+π1-rec4 has no contract of its own (it runs in π2's circuit).
 
 ## 5. The bus as a product heap
 
@@ -183,7 +184,7 @@ identity, the ring switch; on `C2` the tree, the root, each leaf identity, the u
 `V_2 = {0, 1, β_1, 1 + β_1} = GF(4)`: a pair's polynomial has degree 8, the stream holds `c_0, c_1, c_2, c_4 … c_8`
 (`c_3 = claim + c_6`), one challenge `z_j` (a whole element, as every other round's) gives
 `(r_{2j}, r_{2j+1}) = (z_j + β_1(z_j² + z_j), z_j² + z_j)`, injective in `z_j`. 27 variables are 13 pairs and one plain
-round. A pair costs no more Keccak-f than two plain rounds (224 bytes, two blocks of one hash). The verifier evaluates
+round. A pair costs no more Keccak-f than two plain rounds (232 bytes, two blocks of one hash). The verifier evaluates
 every `W_k(r)` (`verifier::weight_at`, the ring weight by its map). **Claims**: one point claim per commitment at `r`'s
 prefix (`C1`, `C2`, `F`), the EIP draft's PCS claims ([`pcs.md`](pcs.md)). The verifier is linearised: besides the
 claims it checks only the row counts' range, Flock's terminal and the batch's terminal, each affine in the last scalar
@@ -193,7 +194,9 @@ before it, so its verdict means something only with the openings.
 
 Each challenge's error is a Schwartz–Zippel bound, charged over the one element of each commitment's level-0 list that
 its out-of-domain answer singles out ([`recursion.md`](recursion.md) §7; the setup honest), plus a query's
-out-of-domain events; a wide query is charged the sum of its challenges' errors. At 128 signatures
+out-of-domain events; a wide query is charged the sum of its challenges' errors. The table is over that one element;
+`params/` (its second column) and the Lean charge two words a commitment (the survivor in each of the word's two
+readings, [`formal/README.md`](../formal/README.md)), a bit or two more. At 128 signatures
 (`params/leanvm_univariate_params.py`, `rounds(.., "rec4")`):
 
 | query | error |
@@ -204,20 +207,19 @@ out-of-domain events; a wide query is charged the sum of its challenges' errors.
 | `ρ`'s call | `(115 + 13 + 1)/|E|` (`C1`'s, `C2`'s and `F`'s relations) + `λ`'s 2 + the map's 6 |
 | the batch's pairs | `8/|E|` each (degree 8); the plain round `2/|E|` |
 
-The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and
-stage by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `α`'s call
-(`2^-166.3` at 128 signatures). With leanPCS's openings (`2^-160` a query, charged once), a query's error is
-`2^-159.96` at 128 signatures, `2^-159.99` at 8, `2^-159.90` at 400 (`params/leanvm_univariate_params.py`: the rounds
-alone over two words a commitment, as the Lean charges them, not a security level; charged over the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean
-(`Security.Pi1.ksBound`, [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two
-words a commitment (the survivor in each of two readings of the word): `2^-163` a call at 8 and 128 signatures, with
-the out-of-domain events below `2^-170`, `2^-157` for the extraction of the claims and the setup, and the
-transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's `2^1088` rate values leave a given
-state): **155.98 bits**, the worst case over every adversary and every number of calls `T` as `−log₂ sup ε/T` (155.63
-accepted by its recorded graph; with a 32-byte state the collisions, `2^250`, capped them at 125.0 and 124.5), in the
-random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
-commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
-theorem).
+The ring map drawn late and in two parts is sound: the relation is a function of values fixed before the map, and stage
+by stage at most one value of `f_j` is bad given the earlier ones. The weakest query is `α`'s call (`2^-166.3` at 128
+signatures over one element, `2^-165.3` over two words). With leanPCS's openings (`2^-160` a query, charged once), a
+query's error is `2^-159.96` at 128 signatures, `2^-159.99` at 8, `2^-159.90` at 400
+(`params/leanvm_univariate_params.py`: the rounds alone over two words a commitment, not a security level; charged over
+the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean (`Security.Pi1.ksBound`,
+[`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two words a commitment:
+`2^-163` a call at 8 and 128 signatures, with the out-of-domain events below `2^-170`, `2^-157` for the extraction of
+the claims and the setup, and the transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's
+`2^1088` rate values leave a given state): **155.98 bits**, the worst case over every adversary and every number of
+calls `T` as `−log₂ sup min(1, ε)/T` (155.63 accepted by its recorded graph), in the random-permutation model, for a
+program whose last instruction is not a `JUMP` (the deployed one's, whose setup words commit to the deployed setup
+roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the theorem).
 
 ## 9. The prover
 

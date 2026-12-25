@@ -17,13 +17,14 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   aggregation: a node verifies at most 16 raw openings).
 - Rust: `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement, block_proves}`; `evm_link::wire::well_formed` is the
   draft's `1 ≤ n ≤ 32` (leanPCS's own `decode` also asks `n` in its tables, `16..=32`).
-- **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words after its
-  header word (`"leanPCS-claim" ‖ 0x01 ‖ n`, then root, answer, point, value; a 40-byte root as two words, its first
-  32 bytes and a word whose top 8 bytes are its last 8), hashed by the SHAKE256 sponge on EIP-8563's `KECCAKF1600`
-  (`evm_link::sponge::Sponge`: the tag a constant, the packed claim read from memory into one 200-byte state placed at
-  the claim's slot of the hash list, so its first 40 bytes are the hash; the padding a constant, no capacity byte
-  written), after `given` hashes copied from calldata (π1's claims, hashed in π2's circuit); the list hashed after
-  `"leanPCS-statement"`, the state's first 40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
+- **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words, its
+  header `VERSION ‖ n` the low 2 bytes of a word and then root, answer, point, value (a 40-byte root as two words, its
+  first 32 bytes and a word whose top 8 bytes are its last 8); hashed by the SHAKE256 sponge on EIP-8563's
+  `KECCAKF1600` (`evm_link::sponge::Sponge`: `tag32("leanPCS-claim")` absorbed as a constant, then the packed claim
+  read from memory, into one 200-byte state placed at the claim's slot of the hash list, so its first 40 bytes are the
+  hash; the padding a constant, no capacity byte written), after `given` hashes copied from calldata (π1's claims,
+  hashed in π2's circuit); the list hashed after `tag32("leanPCS-statement")`, likewise a constant, the state's first
+  40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
   six claims, `n` from 1 to 32, given hashes first or alone); `pcs_claim/tests/eip_vectors.rs` reproduces every
   vector of the draft's Test Cases.
 
@@ -44,8 +45,8 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - The block: `frame::block_proves(statement, claims, verify)`: `1 ≤ k ≤ 16`, each claim well-formed with a successful
   `pcs_verify`, `pcs_statement(claims) = statement`. With `lean_pcs_verifier`: `pcs_claim::lean_pcs::block_proves`.
 - Each PIOP contract reads only its input and its code (no storage, no call: its commitments are code constants, one
-  contract a circuit), is straight-line (no `GAS`), needs the draft's `MULFIELD` and EIP-8563's `KECCAKF1600` (the
-  membership contract's SHAKE256-320 transcript), and reverts on input of another length, on value, on claim
+  contract a circuit), is straight-line (no `GAS`), needs the draft's `MULFIELD` and EIP-8563's `KECCAKF1600` (its
+  SHAKE256 transcript and the statement's `h40`), and reverts on input of another length, on value, on claim
   lengths other than its own, and on a nonempty `piop_key`. Its label absorbs the whole resolved claim (both lengths
   included) before the first challenge.
 
@@ -56,10 +57,10 @@ the rest at 4 tokens a byte whatever its value: a proof is elided from the signa
 execution, plus `PCS_GAS = 5,000` (EIP-8288's `dependency_proof_gas`, flat a frame); the floor
 `64 · len(data) + 5,000` (EIP-7976); **the larger is paid**. The 21,000 base and the per-transaction and per-frame
 costs are left out. Every figure assumes EIP-8563 as in its PR 12961 (`KECCAKF1600` at `0x21`, 60 gas: provisional).
-Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price);
-Fast-Prover/High-Gas's pays its standard gas, its transcript's and statement's SHAKE256 on `KECCAKF1600` past the
-floor, so its price depends on the zero bytes of its claim (the PIOP's address and the public input: 12 gas each):
-the figures take an address of 20 nonzero bytes. The figures: `AGENTS.md`,
+Membership's and Slow-Prover/Low-Gas's frames are floor-bound (their bytes set the price).
+Fast-Prover/High-Gas's standard gas is above its floor (its transcript's and statement's SHAKE256 on `KECCAKF1600`
+cost more execution), so it pays the standard gas, which depends on the zero bytes of its claim (the PIOP's address
+and the public input: 12 gas each); the figures take an address of 20 nonzero bytes. The figures: `AGENTS.md`,
 "Numbers"; measured by `gas_report` (membership), `real_gas` and `real_end_to_end` (the recursion).
 
 ## 4. Soundness of the frame

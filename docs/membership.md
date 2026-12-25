@@ -66,16 +66,14 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 (the index keeps the denominator's three scalars; completeness error `≤ 2/|E|`).
 
 **Transcript** (`quotient::transcript`): a chain of SHAKE256-320 (leanPCS's hash: SHAKE256 read to 40 bytes,
-`chain_hash`, the one chaining function), its state 40 bytes. The seed is `chain_hash` of the label
-`"membership-v5e" ‖ index root (40) ‖ index answer (24) ‖ resolved claim (98)`; a challenge is the state's last 24
-bytes after `state ← chain_hash(state ‖ words)`, `words` the scalars sent since the last challenge, each a 32-byte
-big-endian word. A state reused costs a 320-bit collision (the Keccak-256 chain's 32-byte state cost 256 bits, which
-capped soundness near `2^128` calls). The messages are 176 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
-contract computes it with EIP-8563's `KECCAKF1600` (§7). Order: `W` (root, answer) → `α` →
-`T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16
-bytes as a 128-bit number, then 24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`:
-`X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`,
-`next_v = σ_v(s)`.
+`chain_hash`, the one chaining function), its state 40 bytes. The seed is `chain_hash` of the label `"membership-v5e" ‖
+index root (40) ‖ index answer (24) ‖ resolved claim (98)`; a challenge is the state's last 24 bytes after `state ←
+chain_hash(state ‖ words)`, `words` the scalars sent since the last challenge, each a 32-byte big-endian word. A state
+reused costs a 320-bit collision. The messages are 176 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
+contract computes it with EIP-8563's `KECCAKF1600` (§7). Order: `W` (root, answer) → `α` → `T` (root, answer) → `s` →
+`X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16 bytes as a 128-bit number, then
+24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`,
+`S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`, `next_v = σ_v(s)`.
 
 **Claims** (one PCS claim each, one opening each):
 
@@ -114,20 +112,21 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
    (every copy) and `B ≡ 0`; otherwise it vanishes for fewer than `n + d` values of `α` (`d` double-pole labels),
    `≤ (2n + d)/|E| ≈ 2^-167` with `α` a label. `B ≡ 0` forces every gate and pin under the pole condition (§5).
 
-The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier
-message. **The PIOP's rounds**, as the Lean charges them (each challenge a fresh SHAKE256-320 answer, `2^128` answers
-a value of `E`; a round's bad set times the words the commitments absorbed before it can be read as: two a commitment,
-the sole candidate of leanPCS's level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the
-commitment's out-of-domain answer on the point as far as known, in each of two readings of the word): `α` at most
-`3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic)
-and `r` one with both, and the out-of-domain events (two candidates made to agree by a coordinate, `C(86, 2)` pairs;
-a candidate made to fit an answer named before its point was known, paid once a commitment named and a coordinate):
-`2^-164.19` a call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy nothing. A
-state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over every
-adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's
-honest opening included): the Lean proves `ksBound` at **157.3 bits**, the four extractions' `4 · 2^-160` a call
-(three openings and the index) the limit; the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged there too
-([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
+The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier message.
+**The PIOP's rounds**, as the Lean charges them (each challenge a fresh SHAKE256-320 answer, `2^128` answers a value of
+`E`; a round's bad set times the words the commitments absorbed before it can be read as: two a commitment, the sole
+candidate of leanPCS's level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the commitment's
+out-of-domain answer on the point as far as known, in each of the word's two readings,
+[`formal/README.md`](../formal/README.md)): `α` at most `3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most
+`2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both, and the out-of-domain events (two
+candidates made to agree by a coordinate, `C(86, 2)` pairs; a candidate made to fit an answer named before its point was
+known, paid once a commitment named and a coordinate): `2^-164.19` a call, `s` the dominant round. The conic is not the
+limit (`2/|E|` a try): a second conic check would buy nothing. A state of the transcript reused costs a 320-bit
+collision (`2^-319` a pair). Bits here are the worst case over every adversary and every number of calls `T`, as `−log₂
+sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's honest opening included): the Lean proves `ksBound`
+at **157.3 bits**, the four extractions' `4 · 2^-160` a call (three openings and the index) the limit; the frame's `h40`
+collision (one SHAKE256-320 call, `T²/2^320`) is charged there too ([`formal/README.md`](../formal/README.md)). The
+statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
