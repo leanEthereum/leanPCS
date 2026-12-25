@@ -3,8 +3,14 @@ module
 public import Membership.Zk.Compose.Real.Unif
 public import Membership.Zk.Compose.Real.BadHit
 public import Membership.Zk.Compose.Real.Hides
-public import Membership.Zk.Compose.Real.Bad
 public import Membership.Zk.Compose.Real.BadCost
+public import Membership.Zk.Compose.Real.Assembly
+public import Membership.Zk.Compose.Real.FirstAttempt
+public import Membership.Zk.Compose.Real.Stops
+public import Membership.Zk.Compose.Real.ChalAfter
+public import Membership.Zk.Compose.Real.FlagsW1T1Sn
+public import Membership.Zk.Compose.Real.FlagsStops
+public import Membership.Zk.Compose.Real.GapArith
 
 /-!
 # Membership v5e's zero knowledge: the first step
@@ -35,13 +41,28 @@ public import Membership.Zk.Compose.Real.BadCost
   (`realClosePre_of_bad`).
 * `BadCost.lean`: the reporting prover's calls, at most `2^33` for a well-formed statement (`deployedF_cost`), and
   its game's (`deployedGameF_cost`).
-* `FixedBad.lean`: the fixed degenerate answers, a Keccak-256 challenge in `K` or a SHAKE256-320 one in a fixed set
-  (`fixedBad`, `card_fixedBad_le`).
-* `BadHit.lean`: the chain's challenges as SHAKE256-320 answers, the out-of-domain coordinates as Keccak-256 answers
-  of the transcript (`kRun_bad`, `sRun_bad`, `always_recorded_oodBad`, `always_recorded_verifyWith_some`); `T`'s data
-  missing only at `alphaBad` (`tData_none_mem`).
-* `BadRun.lean`: the reporting prover's reports are degenerate events of its transcript (`Ev`, `good_proveCellsHFG`,
-  `hit_of_ev`).
-* `Bad.lean`: `DeployedBad` holds given `wiringCheck` (`deployedBad_holds`), so does `RealClosePre`
-  (`realClosePre_holds`).
+* `BadHit.lean`: the chain's challenges and the out-of-domain coordinates as Keccak-256 answers of the transcript
+  (`kRun_bad`, `always_recorded_oodBad`, `always_recorded_verifyWith_some`); `T`'s data missing only at `alphaBad`
+  (`tData_none_mem`, `TDataOnlyBad`).
+
+The reported runs, each charged once (`DeployedBad`):
+
+* `Causes.lean`: the reporting prover with its second report set apart, `α ∈ alphaBad` or `t = 1`
+  (`proveCellsHFG2`, `deployedGameF2`).
+* `BadAt.lean`: the second report by a union over the game's calls (`atBad_le`, `atError`: `2^-168` a call).
+* `Flags.lean`: the masked prover's run with its flags (`maskedFl`, `KFlags`): a first attempt refused (`W`, `T`),
+  `s ∈ sNear`, a stopped opening at a hiding point (`W`, `T`).
+* `Couple2.lean`: at a fixed permutation every other report raises a flag (`tail_flags`, `unifFlags_at`).
+* `FlagGame.lean`: the flags' game in the model and in the transfer's oracles, its calls, its transfer
+  (`flGame_transfer`).
+* `FirstAttempt.lean`: an honest masked commitment's first attempt is refused rarely, in the random-oracle model
+  (`realFirst_le`).
+* `ChalAfter.lean`: a chain challenge right after an honest commitment (`chalEnv`, `romChal_le`).
+* `Stops.lean`: the refusals of an environment that counts them, with the honest tree (`romFalse_le`,
+  `romFalse_le_t`).
+* `FlagsW1T1Sn.lean`, `FlagsStops.lean`: the five flags bounded (`flag_w1_le`, `flag_t1_le`, `flag_sn_le`,
+  `flag_ws_le`, `flag_ts_le`).
+* `GapArith.lean`: their sum within `gapError` (`gapSum_le`).
+* `BadAssembly.lean`: `DeployedBad` from the flags' coupling (`deployedBad_of_unif`).
+* `Assembly.lean`: `deployedBad_holds` and the first step, `realClosePre_holds`, given `wiringCheck`.
 -/

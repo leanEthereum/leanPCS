@@ -52,7 +52,7 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
 | knowledge soundness | `Membership.Soundness.knowledgeSoundness_holds` | `ksBound Q = chainTerm + stateTerm + frameTerm + openingsTerm + indexTerm + modelTerm`, at `g = gameCalls Q = Q + 3,146,241`: `g·(chainCount + oodCount)/2^192` (`chainCount = badAlpha·listW + (badS + badT + badR)·listW·listT`, `listW = listT = 2` words a commitment, the sole candidate fitting its out-of-domain answer in each of two readings; `oodCount = 4·C(86,2) + 2·2·86·28` for the out-of-domain events; `2^27.81`, `2^-164.19` a call), `g(7g+2)/2^320`, `g²/2^320` (the frame's `h40`, SHAKE256-320), `3·extractionBound(Q + setupCalls + 2^9 + 3(2^15−2))`, `completenessBound Q + extractionBound(Q + setupCalls + indexOpenCalls) + 24/2^192`, `4g²/2^512 + 5g²/2^508`: 157.3 bits, the openings' extraction the limit | none |
 | simulation-extractability, for frames whose check reads nothing a simulated proof programmed | `Membership.Se.simExtractable_holds` | `seBound k Q = ksBound (Q + k·2^33) + (Q + (k+1)·2^33)²/2^508`, `k` simulated proofs | none |
 | completeness | `Membership.Completeness.completeness_holds` | `(Q+2^33)/2^165 + (Q+2^33)²/2^318 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 159.0 bits | `wiringCheck` |
-| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 17(Q+2^33)/2^128 + 349/2^128 + Q/2^187 + (Q+2^90)²/2^504`: 123.9 bits, its first term the limit (`RealClose`'s degenerate challenges, a union over every call); `zkPreBound N = zkBound N` | `wiringCheck` |
+| zero knowledge: one proof, a proof after calls | `Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds` | `zkBound Q = 517/2^128 + (Q+2^35)/2^166 + (Q+2^90)²/2^397`: 152.0 bits, `2^-119` a proof, the honest proof's own degenerate challenges (`517/2^128` a proof, each charged once) the limit; `zkPreBound N = zkBound N` | `wiringCheck` |
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).
@@ -453,7 +453,7 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 
 | Step | From | To | Status |
 |---|---|---|---|
-| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/`; the coupling `unifCoupling_holds`, the reported runs `deployedBad_holds`: a fresh answer in a degenerate set, `17 / 2^128` a call): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
+| `RealClose` (`RealClosePre`) | the real world | `hybW1`: `W`, `T` honest in their layouts, `H` a call | proved given `wiringCheck` (`realClosePre_holds`, `Compose/Real/Assembly.lean`; the coupling `unifCoupling_holds`, the reported runs, `DeployedBad`: `α ∈ alphaBad` or `t = 1` by a union over the calls (`BadAt.lean`), every other report a flag of the masked prover's own run (`Flags.lean`, `Couple2.lean`) bounded once in the random-oracle model (`FlagsW1T1Sn.lean`, `FlagsStops.lean`), `gapError = 168/2^128 + (N + 2^35)/2^167 + (N + 2^90)²/2^398`, `GapArith.lean`): the hash transfer for any game (`transferZ`), `hybW1`'s prover in any monad (`maskedProverWith`, `realGameE_envWWith`), the deployed prover against it at a fixed permutation (`DeployedClose` from the reporting prover `proveCellsHF`, `deployedClose_of`), the masked prover's calls (`maskedCost_holds`, `2^90`), the mask tables' laws (`deployedF_relTriple_unif`) |
 | `layout_close` (`W`) | `hybW1` | `hybW2`: `W` simulated | proved: leanPCS's three steps for an environment (`envWWith`) in `W`'s layout |
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
@@ -477,15 +477,13 @@ decision), so the pre-proof statement uses them unchanged. The ideal worlds are 
 
 **`RealClose`** (`Compose/Real/`): **`unifCoupling_holds`**, at a fixed permutation the reporting deployed prover
 (`proveCellsHF`) on uniform tables and `hybW1`'s prover couple (the deployed proof is the masked one unless reported),
-proved branch by branch for a generic index; **`deployedBad_holds`** (`Bad.lean`, given `wiringCheck`), the reported
-runs within `gapError N` for well-formed statements: on every recorded run a report is a degenerate event of the
-transcript (`always_recorded_deployedGameF`, `good_proveCellsHFG`): a commitment not made or an honest opening
-rejected, which no function agreeing with the transcript allows (`PcsUse.Agree`); a SHAKE256-320 answer of the chain
-or a Keccak-256 one of an out-of-domain point whose challenge is in `fixedSet` (`T`'s data missing at `α ∈ alphaBad`, `tData_none_mem`; a
-data point not hiding at `s ∈ sNear` or `t = 1`, `hides_of_claimsAt`; a coordinate in `K`), a fresh answer
-(`kRun_bad`, `PcsUse.fresh_le`); or a level-`0` fold challenge in `K`, the challenge of a duplex run
-(`PcsUse.FoldChal`), a fresh duplex answer (`PcsUse.rawFresh_le`). The game makes at most `N + 2^33` calls
-(`deployedGameF_cost`). `realClosePre_holds`.
+proved branch by branch for a generic index; **`deployedBad_holds`** (`Assembly.lean`, given `wiringCheck`), the
+reported runs within `gapError N` for well-formed statements, each charged once: `α ∈ alphaBad` or `t = 1` by a union
+over the game's calls (`BadAt.atBad_le`, `2^-168` a call); every other report raises a flag of the masked prover's own
+run at a fixed permutation (`Couple2.unifFlags_at`), the flags' game is carried to the random-oracle model
+(`flGame_transfer`) and each flag bounded there once (`flag_w1_le`, `flag_t1_le`, `flag_sn_le`: a first attempt
+refused, `s ∈ sNear`; `flag_ws_le`, `flag_ts_le`: a stopped opening at a hiding point); their sum is within `gapError`
+(`gapSum_le`). `realClosePre_holds`.
 
 `SimExtractable` is stated for a frame whose check reads no
 answer a simulated proof programmed (`Simulator.fromProof`, the simulator's own predicate; membership's
