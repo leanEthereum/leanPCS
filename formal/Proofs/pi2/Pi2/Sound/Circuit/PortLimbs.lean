@@ -123,8 +123,10 @@ theorem port_eq (hB : blocksOk L = true) (hP : pairsOk L (adapt L) = true) (hS :
         (gammasOf (VerifierSpec.of (adapt L)) γ) := by
   obtain ⟨hpos, hform, hsig⟩ := portsOk_port hPo hJ
   have hrN : L.logWidth ≤ L.logN := by
-    have := shapeOk_spec hS
-    rw [adapt_logRow, adapt_logN] at this
+    have h16 := (shapeOk_spec hS).logN_ge
+    have h5 := (shapeOk_spec hS).logRow_le
+    rw [adapt_logRow] at h5
+    rw [adapt_logN] at h16
     omega
   set pos := (L.ports.getD J default).position
   obtain ⟨q, hq, hin⟩ := block_pair hP (by rw [hform]; intro h; cases h)

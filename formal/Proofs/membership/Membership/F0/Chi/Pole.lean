@@ -123,7 +123,9 @@ theorem closedRow_reads (r : ℕ) :
       exact ⟨fun r' h => by injection h with h; omega, fun r' h => by injection h with h; omega,
         fun r' h => by injection h with h; omega⟩
     · exact ⟨(rowBelow_of_cases (hs _ (List.mem_cons_self ..))).mono (by omega),
-        (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))).mono (by omega), (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))).mono (by omega)⟩
+        (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))).mono (by omega),
+            (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _
+            (List.mem_cons_of_mem _ (List.mem_cons_self ..))))).mono (by omega)⟩
   · rw [closedRow_pack h1 h2 h3]
     by_cases hp : r - qr.2.rows.size < 504
     · have hJ : (r - qr.2.rows.size) / 63 < pw.length := by rw [pw_len]; omega

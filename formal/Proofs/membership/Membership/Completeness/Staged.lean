@@ -200,7 +200,8 @@ theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (pa
 
 /-- **The staged prover is the prover**, its stops forgotten. -/
 theorem proveCellsWith_eq (index : Index) (statement : Statement) (cells : Array K) :
-    proveCellsWith π draw index statement cells = Except.toOption <$> (proveAll π draw err index statement cells).run := by
+    proveCellsWith π draw index statement cells =
+        Except.toOption <$> (proveAll π draw err index statement cells).run := by
   unfold proveAll drawsW
   simp only [res_commitS, res_proveS, Base.res_lift, res_stageA, res_stageS, bind_assoc, pure_bind, ExceptT.run_pure,
     map_pure, Except.toOption]

@@ -9,11 +9,11 @@ public import Pi2.Eval.Circuit.Sem
 
 `crates/leanvm/rec/src/circuit/spec.rs` (`Spec.Pi2.Layout.Circuit`): `N = 2^logN` positions `i = W·row + role`
 (`W = 2^logWidth`). Position `i` pulls its word `w_i` and pushes `P_i`: its own pull if its role forwards (or its row is
-in no block), else its role's formula on its row's cells, plus `κ_i`; a port role is a hole, whose push goes to an outside
-tag. `σ` sends each push to the pull it must equal. **Satisfied** (`Satisfied`): every push that `σ` sends inside equals
-the pull there. This is the copy argument's relation on the positions (π2's PIOP, `Pi2.Piop.balanced_iff`: every pull
-inside equals the push meant for it), read on `K`, where every word of the witness and every non-port formula lives;
-what the ports' pushes equal (the public side) is the PIOP's.
+in no block), else its role's formula on its row's cells, plus `κ_i`; a port role is a hole, whose push goes to an
+outside tag. `σ` sends each push to the pull it must equal. **Satisfied** (`Satisfied`): every push that `σ` sends
+inside equals the pull there. This is the copy argument's relation on the positions (π2's PIOP, `Pi2.Piop.balanced_iff`:
+every pull inside equals the push meant for it), read on `K`, where every word of the witness and every non-port formula
+lives; what the ports' pushes equal (the public side) is the PIOP's.
 -/
 
 @[expose] public section

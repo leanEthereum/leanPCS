@@ -141,7 +141,8 @@ theorem arr_getD_ge {α : Type} (a : Array α) (d : α) {c : ℕ} (hc : a.size �
   simp [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none hc]
 
 /-- A `throw` skips what follows. -/
-theorem throw_bind' {m : Type → Type} [Monad m] [LawfulMonad m] {α β ε : Type} (e : ε) (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
+theorem throw_bind' {m : Type → Type} [Monad m] [LawfulMonad m] {α β ε : Type} (e : ε)
+    (f : α → ExceptT ε m β) : (throw e >>= f : ExceptT ε m β) = throw e := by
   apply ExceptT.ext
   simp only [ExceptT.run_bind, ExceptT.run_throw, pure_bind]
 

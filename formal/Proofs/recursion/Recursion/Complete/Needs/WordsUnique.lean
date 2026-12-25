@@ -130,7 +130,7 @@ theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp
         tw.getD (p / (2 * pi)) 0 * a.getD (p / (2 * pi) * (2 * pi) + pi + p % (2 * pi) % pi) 0 +
         (if p % (2 * pi) < pi then 0 else a.getD (p / (2 * pi) * (2 * pi) + p % (2 * pi) % pi + pi) 0) := by
   unfold LeanVM.Prover.nttStage.nttStageAt
-  rw [Pi2.Sound.getD_ofFn _ hp]
+  rw [Base.Novel.getD_ofFn _ hp]
   simp only
   have hq : p / (2 * pi) * pi + p % (2 * pi) % pi < 2 ^ (N - 1) := by
     obtain ⟨c, hc⟩ := hdvd
@@ -146,7 +146,7 @@ theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp
     calc p / (2 * pi) * pi + p % (2 * pi) % pi < p / (2 * pi) * pi + pi := by omega
       _ = (p / (2 * pi) + 1) * pi := by ring
       _ ≤ c * pi := Nat.mul_le_mul_right _ hb
-  rw [Pi2.Sound.getD_ofFn _ hq]
+  rw [Base.Novel.getD_ofFn _ hq]
   simp only
   have hd : (p / (2 * pi) * pi + p % (2 * pi) % pi) / pi = p / (2 * pi) := by
     rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpi, Nat.div_eq_of_lt (Nat.mod_lt _ hpi), zero_add]
@@ -243,7 +243,7 @@ theorem ntt_inj (tws : Array (Array K)) (κ R : ℕ) (m₁ m₂ : Array K)
   intro v hv
   have := nttGo_inj tws κ R κ le_rfl _ _ h v hv
   have hv' : v < 2 ^ (κ + R) := lt_of_lt_of_le hv (Nat.pow_le_pow_right (by norm_num) (by omega))
-  rwa [Pi2.Sound.getD_ofFn _ hv', Pi2.Sound.getD_ofFn _ hv', Nat.mod_eq_of_lt hv] at this
+  rwa [Base.Novel.getD_ofFn _ hv', Base.Novel.getD_ofFn _ hv', Nat.mod_eq_of_lt hv] at this
 
 /-- **The level-`0` word is one-to-one on the words**, read at its first `2^(μ−6)` rows. -/
 theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Array K)
@@ -267,7 +267,7 @@ theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Arr
   have hm := ntt_inj (LeanVM.Prover.nttTwiddles (μ - 6 + R) (μ - 6)) (μ - 6) R _ _ (fun p hp ↦ by
     have := hcodes u hu p hp
     simpa [LeanVM.Prover.stackCodes, Array.getD_eq_getD_getElem?, hu] using this) v hv
-  simp only [Pi2.Sound.getD_ofFn _ hv] at hm
+  simp only [Base.Novel.getD_ofFn _ hv] at hm
   have hi' : v + 2 ^ (μ - 6) * u = i := Nat.mod_add_div i _
   rw [hi'] at hm
   simpa [Array.getD_eq_getD_getElem?] using hm
@@ -331,7 +331,7 @@ theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.l
       have := hwords k (by rw [hn]; exact hk)
       simpa [stackOf, Vector.getD, hn, hk] using this
     have := e₁.symm.trans ((congrArg (fun l ↦ Pi2.Sound.valueAt c.logN l i) hW).trans e₂)
-    simpa [Spec.Membership.padTo, Pi2.Sound.getD_ofFn _ hi] using this
+    simpa [Spec.Membership.padTo, Base.Novel.getD_ofFn _ hi] using this
   exact array_ext_getD hs₁ hs₂ 0 hval
 
 end Recursion.Complete

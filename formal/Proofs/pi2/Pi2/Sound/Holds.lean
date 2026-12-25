@@ -8,9 +8,10 @@ public import Pi2.Sound.S32
 `Checks fold cells`: what π2's algebra takes of the instances of a fold, at every π1 setup commitment (the model's is
 random; the deployed one is `Spec.Pi1.Data.setupReference`): their `Facts` (the circuit's shape and sizes, `σ`'s points
 on `V_m` from the setup's words), their structure (fold, rows, positions, three claim hashes, π1's claims all
-hashed, the block fold's view block-diagonal), and **the circuit part** (`CircuitSound`): π2's relation with every public term on `W`'s polynomial, at the
-public scalars of a 32-byte public input and three 40-byte claim hashes, makes π1's recorded graph accept the public
-input and the stream `W`'s positions hold (at `cells`), with three claims of those hashes.
+hashed, the block fold's view block-diagonal), and **the circuit part** (`CircuitSound`): π2's relation with every
+public term on `W`'s polynomial, at the public scalars of a 32-byte public input and three 40-byte claim hashes, makes
+π1's recorded graph accept the public input and the stream `W`'s positions hold (at `cells`), with three claims of those
+hashes.
 
 **`algebra_holds`**: `Checks fold cells` gives `Algebra fold cells badSets`: the bad sets' sizes (`Pi2.Sound.Good`),
 D8t's chain (`values_satAll`) and S32's (`block_satAll`) to the relation, then the circuit part. `Checks` itself

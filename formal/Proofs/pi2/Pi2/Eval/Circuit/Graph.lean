@@ -140,7 +140,8 @@ def nodeCheck (id : Nat) : Bool :=
     L.size == 3 && decide (offset + len ≤ tr.hashed.size) &&
       (if (List.range len).all (fun i ↦ tr.hashed.getD (offset + i) false) then
         if len = 24 then
-          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 16) 8 && packBytes c F (L.getD 1 0) tr.bitSelf (offset + 8) 8 &&
+          packBytes c F (L.getD 0 0) tr.bitSelf (offset + 16) 8 &&
+              packBytes c F (L.getD 1 0) tr.bitSelf (offset + 8) 8 &&
             packBytes c F (L.getD 2 0) tr.bitSelf offset 8
         else if len = 16 then
           packBytes c F (L.getD 0 0) tr.bitSelf (offset + 8) 8 && packBytes c F (L.getD 1 0) tr.bitSelf offset 8 &&
@@ -168,7 +169,8 @@ def nodeCheck (id : Nat) : Bool :=
       (List.range 3).all fun i ↦ packBytes c F (L.getD i 0) (tr.rates.getD h #[]) (24 * k + 24 - 8 * i) 8
   | .narrow h =>
     L.size == 3 && isHashNode (tr.nodes.getD h default) &&
-      packBytes c F (L.getD 0 0) (tr.digests.getD h #[]) 24 8 && packBytes c F (L.getD 1 0) (tr.digests.getD h #[]) 16 8 &&
+      packBytes c F (L.getD 0 0) (tr.digests.getD h #[]) 24 8 &&
+          packBytes c F (L.getD 1 0) (tr.digests.getD h #[]) 16 8 &&
       packBytes c F (L.getD 2 0) (tr.digests.getD h #[]) 12 4
   | .bits v shift width =>
     L.size == 3 && zeroVal c F (L.getD 1 0) && zeroVal c F (L.getD 2 0) &&
@@ -192,7 +194,8 @@ def nodeCheck (id : Nat) : Bool :=
 
 /-- **The checks of the stream's and the public input's free bits**: each a free bit, each copy of one its copy. -/
 def bitsCheck : Bool :=
-  decide (width c ≤ 64) && tr.bitSelf.size == 8 * tr.hashed.size && tr.publicSelf.size == 256 && tr.publicCopy.size == 256 &&
+  decide (width c ≤ 64) && tr.bitSelf.size == 8 * tr.hashed.size && tr.publicSelf.size == 256 &&
+      tr.publicCopy.size == 256 &&
     (List.range tr.hashed.size).all (fun i ↦ !(tr.hashed.getD i false) ||
       (List.range 8).all fun j ↦ Flow.isBit c F (tr.bitSelf.getD (8 * i + j) 0) &&
         (tr.bitCopy.getD (8 * i + j) noneV == noneV ||

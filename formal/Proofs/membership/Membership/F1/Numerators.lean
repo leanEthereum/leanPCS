@@ -9,8 +9,8 @@ public import Membership.F1.Cleared
 # The copy part `A`, the errors' part `B`, and the merge by `Y³`
 
 * `copySum a σ v α = Σ_c v c (1/(α + a c) + 1/(α + a (σ c)))` (the linear copy argument, `docs/membership.md` §5) and
-  `errSum a σ own e α = Σ_t e t / Π_{c ∈ own t} (α + a c)(α + a (σ c))` (`docs/membership.md` §5: a row owns the edges of
-  its `X` and `Y` cells, a pin the edge of its cell).
+  `errSum a σ own e α = Σ_t e t / Π_{c ∈ own t} (α + a c)(α + a (σ c))` (`docs/membership.md` §5: a row owns the edges
+  of its `X` and `Y` cells, a pin the edge of its cell).
 * Their **cleared numerators** over `denom a k` (`numA`, `numB`), polynomials with coefficients where `v`, `e` and
   the labels are: `eval_numA`, `eval_numB`.
 * **`linearCopy_residues`**: `numA = 0` (at `k = 2`) iff `v` is constant on `σ`'s cycles.
@@ -184,8 +184,8 @@ section Copy
 variable {F : Type*} [Field F] [CharP F 2]
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
-/-- **The linear copy argument's residues** (`docs/membership.md` §5): over the denominator `Π (X + a)²`, the copy part's
-numerator is zero iff `v` is constant on `σ`'s cycles. The derivative at `−a x₀` reads the residue
+/-- **The linear copy argument's residues** (`docs/membership.md` §5): over the denominator `Π (X + a)²`, the copy
+part's numerator is zero iff `v` is constant on `σ`'s cycles. The derivative at `−a x₀` reads the residue
 `v x₀ + v (σ⁻¹ x₀)`. -/
 theorem linearCopy_residues {a : ι → F} (ha : Function.Injective a) (σ : Equiv.Perm ι) (v : ι → F) :
     numA a (fun _ => 2) σ v = 0 ↔ ∀ c, v (σ c) = v c := by

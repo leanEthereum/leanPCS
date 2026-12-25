@@ -138,7 +138,8 @@ theorem always_recorded_verifyWith (index : LeanPcs.Commitment) {st : Statement}
         [(rootHalves wR).1, (rootHalves wR).2, wOod] [(rootHalves tR).1, (rootHalves tR).2, tOod] [x, c, sum, nU, nV]
         ch ∧ claimsAt logRows st.words ch.1 ch.2.1 ch.2.2.1 ch.2.2.2 x c sum nU nV = none := by
   have h3 : (!supported logRows || (rootHalves wR).1.c2 != 0 || (rootHalves tR).1.c2 != 0) = false := by
-    simp [rootHalves_c2 hw, rootHalves_c2 ht, supported, Spec.Membership.minLogRows, Spec.Membership.maxLogRows, logRows]
+    simp [rootHalves_c2 hw, rootHalves_c2 ht, supported, Spec.Membership.minLogRows,
+        Spec.Membership.maxLogRows, logRows]
   unfold verifyWith
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rw [reduceWith_body _ _ _ _ _ _ _ _ _ _ _ _ _ _ h3, bind_map_left]

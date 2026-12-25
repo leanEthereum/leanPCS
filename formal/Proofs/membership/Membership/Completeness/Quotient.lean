@@ -8,11 +8,11 @@ import Base.Facts
 # The honest second message is consistent
 
 `tableData` on `q`'s and `D_u D_v`'s coset coefficients (`2^24` each; `D_u D_v`'s top coefficient `c_u c_v` folded into
-coefficient `0`), `h`'s and `c_u c_v`: off a vanishing denominator `D_{n'} + c_u c_v`, `b = q_{n'} / (D_{n'} + c_u c_v)`,
-`q' = q + b D`, `q'_{2n'} = b c_u c_v`; the low half and the high half each with `q'_{2n'}` added at `0`, the high
-half's coefficient `0` zero; `A₀` the low half, `A₁ = div_x(high) + q'_{2n'}` (added to every coefficient),
-`B₀ = mul_x(h)`, `B₁ = b` (`tableData_eq`). As polynomials, with `q = Q = N / Z'` and `D = L + c_u c_v`
-(`Quotient.Q`), `A₀ + Z' X A₁ = Q + b D_u D_v` (`alg_A`: `X · div_x(g) = g − g₀`, `X Σ_j X_j = w₂₃`,
+coefficient `0`), `h`'s and `c_u c_v`: off a vanishing denominator `D_{n'} + c_u c_v`,
+`b = q_{n'} / (D_{n'} + c_u c_v)`, `q' = q + b D`, `q'_{2n'} = b c_u c_v`; the low half and the high half each with
+`q'_{2n'}` added at `0`, the high half's coefficient `0` zero; `A₀` the low half, `A₁ = div_x(high) + q'_{2n'}` (added
+to every coefficient), `B₀ = mul_x(h)`, `B₁ = b` (`tableData_eq`). As polynomials, with `q = Q = N / Z'` and
+`D = L + c_u c_v` (`Quotient.Q`), `A₀ + Z' X A₁ = Q + b D_u D_v` (`alg_A`: `X · div_x(g) = g − g₀`, `X Σ_j X_j = w₂₃`,
 `w₂₃² = w₂₄ + w₂₃`) and `B₀ = X h` (`h`'s top coefficient zero, `Quotient.H`), so the identity is
 `X (Z' Q − N)` up to doubled terms (`consistent_gen`).
 

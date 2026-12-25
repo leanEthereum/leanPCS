@@ -198,7 +198,8 @@ theorem label_length (index : Commitment) (statement : Statement) :
     (label index statement).length = 78 + statement.resolvedClaim.bytes.length := by
   unfold label
   simp only [List.length_append]
-  rw [LeanPcs.Zk.Calls.digestBytes_length, show Spec.elementBytes index.oodValue = LeanPcs.elementBytes index.oodValue from rfl,
+  rw [LeanPcs.Zk.Calls.digestBytes_length, show Spec.elementBytes index.oodValue =
+      LeanPcs.elementBytes index.oodValue from rfl,
     LeanPcs.Zk.Calls.elementBytes_length]
   have : name.length = 14 := by decide
   omega
@@ -241,7 +242,8 @@ theorem claimsE_cost (statement : Statement) (indexCom wCom tCom : Commitment) {
 /-! ## The honest commitments and openings -/
 
 /-- The bound of an honest opening (`LeanPcs.Zk.Calls.proveStopH_cost`'s): at most `2^81`. -/
-def openCalls : Nat := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192))
+def openCalls : Nat := 32 + 8 +
+    (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192))
 
 /-- The bound of the verifier's run of an opening (`LeanPcs.Zk.Calls.verifyFoldsH_cost`'s). -/
 def foldsCalls : Nat := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192))
@@ -263,16 +265,19 @@ theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Na
   have hn := hv.2.1
   unfold LeanPcs.maxVariables at hn
   have hcb := hcr.2
-  refine cost_bind (a := 32) (b := 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192)))
+  refine cost_bind (a := 32) (b := 8 +
+      (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192)))
     ((LeanPcs.Zk.Calls.oodPointWith_cost hc _ _).mono hn) (fun _ ↦ ?_) (by unfold openCalls; omega)
-  refine cost_bind (a := 8) (b := 1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192))
+  refine cost_bind (a := 8) (b := 1 + 7 *
+      LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192))
     ((LeanPcs.Zk.Calls.claimSeedWith_cost hc _ _ _).mono ?_) (fun _ ↦ ?_) le_rfl
   · have : blocks (90 + 24 * shape.n) ≤ blocks (90 + 24 * 32) := LeanPcs.Zk.Calls.blocks_mono (by omega)
     have h7 : blocks (90 + 24 * 32) = 7 := by decide
     omega
   refine LeanPcs.Zk.Calls.runFromH_cost hc grindTries 192 54 192 (post := fun _ ↦ True) _ _ _ _ _ ?_
     (LeanPcs.Zk.Calls.wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_)
-  · refine (LeanPcs.Zk.Calls.verifyWhir_cost (c := LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192) ?_ (fun _ _ _ ↦ le_rfl)
+  · refine (LeanPcs.Zk.Calls.verifyWhir_cost (c := LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192) ?_
+      (fun _ _ _ ↦ le_rfl)
       (le_refl _) (first :: rest) _ _ _ _ _ hn (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩)
       (fun l hm ↦ ?_)).mono (fun _ h ↦ h) ?_
     · intro a b hab
@@ -281,7 +286,8 @@ theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Na
       show _ ≤ 54
       omega
     · have := hcr.1
-      have := Nat.mul_le_mul_right (LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192)) this
+      have :=
+          Nat.mul_le_mul_right (LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.proverCosts grindTries 192 54 192)) this
       show 1 + _ ≤ _
       omega
   · have := (hcb l (List.mem_of_mem_tail hm)).1
@@ -646,7 +652,8 @@ theorem lazyProveE_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLay
     refine cost_bind (a := 1 + 7 * LeanPcs.Zk.Calls.levelCost lazyCostsE)
       (b := 32 + 8 + (1 + 7 * LeanPcs.Zk.Calls.levelCost (LeanPcs.Zk.Calls.verifierCosts 54 192)))
       (interpE_cost _ _ _ _ (Or.inr ?_)) (fun r ↦ ?_) le_rfl
-    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Whir.initialFold _ (LeanPcs.Zk.Calls.verifyWhir_cost (c := lazyCostsE) ?_
+    · refine (LeanPcs.Zk.Calls.pCost_stopInK _ 1 Whir.initialFold _
+        (LeanPcs.Zk.Calls.verifyWhir_cost (c := lazyCostsE) ?_
         (fun _ _ h ↦ Nat.mul_le_mul_left 2 h) le_rfl (first :: rest) _ _ _ _ _ hn
         (fun l hm ↦ ⟨(hcb l hm).1, (hcb l hm).2.1⟩) (fun l hm ↦ ?_))).mono (fun _ h ↦ h) ?_
       · intro a b hab

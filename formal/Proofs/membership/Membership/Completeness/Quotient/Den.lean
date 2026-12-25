@@ -189,10 +189,12 @@ def coeffB (m : ℕ) (su sv : Array K) (e : ℕ) : K :=
     (2 ^ (m - 1)) 0
 
 /-- `σ_u`'s values on the coset, as `b_denominator` computes them. -/
-def bsu (index : Index) : Array K := values index.vars (cosetOffset index.vars) (toWords index.vars index.sigmaU).toArray
+def bsu (index : Index) : Array K :=
+    values index.vars (cosetOffset index.vars) (toWords index.vars index.sigmaU).toArray
 
 /-- `σ_v`'s values on the coset, as `b_denominator` computes them. -/
-def bsv (index : Index) : Array K := values index.vars (cosetOffset index.vars) (toWords index.vars index.sigmaV).toArray
+def bsv (index : Index) : Array K :=
+    values index.vars (cosetOffset index.vars) (toWords index.vars index.sigmaV).toArray
 
 theorem bDenominator_eq (index : Index) : index.bDenominator =
     (coeffB index.vars (bsu index) (bsv index) 0 +

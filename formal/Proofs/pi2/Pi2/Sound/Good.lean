@@ -62,7 +62,7 @@ theorem sigmaOf_spec {i : ℕ} (h : ∃ j, j < 2 ^ extBasis ∧ (sigmaPolyOf ins
   classical
   unfold sigmaOf
   split
-  · rename_i h'
+  next h' =>
     exact Nat.find_spec h'
   · contradiction
 
@@ -329,11 +329,13 @@ theorem values_satAll (hf : Facts inst) (hrow : inst.circuit.logRow < 5) (head :
   have hext : inst.circuit.logN ≤ extBasis := hf.shape.logN_le_ext
   -- `ρ`: the fold values are the true ones
   have hfold := witness_claim_fold_of (witnessVars inst hf) hr hm16 W a rho head.t
-  have hW' : foldAt inst.circuit.logRow (foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) head.t) rho =
+  have hW' : foldAt inst.circuit.logRow (foldValues inst.circuit.logN inst.circuit.logRow
+      (tableOf W.toList) head.t) rho =
       foldAt inst.circuit.logRow (at! a) rho := by
     rw [← hfold, ← witnessByValues_value a rho (digits head.t inst.circuit.logN) inst.circuit.logRow inst.circuit.logN]
     exact hW
-  have ha : ∀ k < 2 ^ inst.circuit.logRow, at! a k = foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) head.t k := by
+  have ha : ∀ k < 2 ^ inst.circuit.logRow, at! a k =
+      foldValues inst.circuit.logN inst.circuit.logRow (tableOf W.toList) head.t k := by
     by_contra hne
     push Not at hne
     exact h4 ⟨hf, hne, hW'.symm⟩

@@ -254,7 +254,8 @@ theorem outK_gate (ins : List Bool) (r : ℕ) (hr : r < usedR) :
   · have h3 : r < qr.2.rows.size := by omega
     rw [(K_facts ins).2 r hL, (bits_facts ins).1 r (by omega)]
     unfold gBits gK
-    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h3,
+    rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega),
+        closedRow_built (by omega) (by omega) h3,
       gateBits_K]
     rcases builder_row r (by omega) h3 with ⟨-, hrow⟩ | ⟨-, hs⟩
     · rw [hrow]

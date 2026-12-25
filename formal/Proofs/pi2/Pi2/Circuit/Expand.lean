@@ -63,7 +63,8 @@ theorem Val_ext {r r' : Rec} (h : Ext r r') {k : Nat} (hk : k < r.nodes.size) : 
 
 /-- A node's value: its evaluation on the values. -/
 theorem Val_eval {r : Rec} (hg : Good r) {k : Nat} (hk : k < r.nodes.size) :
-    Val iv P S r k = Id.run (r.nodes[k]!.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) := by
+    Val iv P S r k =
+        Id.run (r.nodes[k]!.evalWith Spec.keccakPerm default iv P S (valuesOf default r.nodes iv P S)) := by
   unfold Val
   rw [valuesOf_get _ _ _ _ _ hk (fun a ha ↦ by
     rw [nodeReads_default] at ha
@@ -97,13 +98,13 @@ theorem symNew_spec {r : Rec} (hg : Good r) (n : Spec.Pi1.Node) (hn : ∀ a ∈ 
       ((symNew n).run r).2.nodes[((symNew n).run r).1]! = n := by
   rw [symNew_run]
   split
-  · rename_i i hi
+  next i hi =>
     exact ⟨hg, Ext.refl r, (hg.idx n i hi).1, (hg.idx n i hi).2⟩
-  · rename_i hnone
+  next hnone =>
     refine ⟨⟨fun n' i h ↦ ?_, fun k hk a ha ↦ ?_⟩, ⟨#[n], by simp⟩, by simp, by simp⟩
     · simp only [Std.HashMap.get?_eq_getElem?, Std.HashMap.getElem?_insert, beq_iff_eq] at h
       split at h
-      · rename_i he
+      next he =>
         subst he
         simp only [Option.some.injEq] at h
         subst h
@@ -191,19 +192,19 @@ theorem symAdd_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
   · split
     · exact hz (by assumption)
     · exact hnew
-  · rename_i cy
+  next cy =>
     split
-    · rename_i h0; rw [← hcb cy hB, h0, add_zero]; exact Res.pure iv P S hg ha
+    next h0 => rw [← hcb cy hB, h0, add_zero]; exact Res.pure iv P S hg ha
     · split
       · exact hz (by assumption)
       · exact hnew
-  · rename_i cx
+  next cx =>
     split
-    · rename_i h0; rw [← hca cx hA, h0, zero_add]; exact Res.pure iv P S hg hb
+    next h0 => rw [← hca cx hA, h0, zero_add]; exact Res.pure iv P S hg hb
     · split
       · exact hz (by assumption)
       · exact hnew
-  · rename_i cx cy
+  next cx cy =>
     rw [← hca cx hA, ← hcb cy hB]
     exact symConst_res iv P S hg _
 
@@ -246,16 +247,16 @@ theorem symMul_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
         else if oy = some 1 then pure a else symNew (.mul (min a b) (max a b))) r (x * y) := by
     intro ox oy hox hoy
     split
-    · rename_i h0
+    next h0 =>
       have : x * y = 0 := by
         rcases h0 with h0 | h0
         · rw [← hox 0 h0, zero_mul]
         · rw [← hoy 0 h0, mul_zero]
       rw [this]; exact symConst_res iv P S hg 0
     · split
-      · rename_i h1; rw [← hox 1 h1, one_mul]; exact Res.pure iv P S hg hb
+      next h1 => rw [← hox 1 h1, one_mul]; exact Res.pure iv P S hg hb
       · split
-        · rename_i h1; rw [← hoy 1 h1, mul_one]; exact Res.pure iv P S hg ha
+        next h1 => rw [← hoy 1 h1, mul_one]; exact Res.pure iv P S hg ha
         · exact hnew
   generalize hA : constOf (r.nodes.getD a default) = ox at hrun hca
   generalize hB : constOf (r.nodes.getD b default) = oy at hrun hcb
@@ -263,7 +264,7 @@ theorem symMul_res {r : Rec} (hg : Good r) {a b : Nat} {x y : E} (ha : ValE iv P
   · exact hrest _ _ hca hcb
   · exact hrest _ _ hca hcb
   · exact hrest _ _ hca hcb
-  · rename_i cx cy
+  next cx cy =>
     simp only
     rw [← hca cx rfl, ← hcb cy rfl]
     exact symConst_res iv P S hg _
@@ -334,7 +335,8 @@ theorem Spec'.forList {α β : Type} (l : List α) (f : α → β → RM (ForInS
       refine Spec'.mono hs fun s r' ⟨b', hs', hI⟩ ↦ ?_
       subst hs'
       exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
-        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this]; congr 1; omega) b' r' hI
+        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this];
+            congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
 
 /-! ## Lists of nodes holding lists of elements -/
@@ -362,8 +364,10 @@ theorem ListE.cons {r : Rec} {i : Nat} {x : E} {ix : List Nat} {xs : List E} (h1
 
 theorem ListE.zip {r : Rec} {ia ib : List Nat} {xa xb : List E} (ha : ListE iv P S r ia xa)
     (hb : ListE iv P S r ib xb) {k : Nat} (hk : k < (ia.zip ib).length) :
-    ValE iv P S r (ia.zip ib)[k].1 ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).1 ∧
-      ValE iv P S r (ia.zip ib)[k].2 ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).2 := by
+    ValE iv P S r (ia.zip ib)[k].1
+        ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).1 ∧
+      ValE iv P S r (ia.zip ib)[k].2
+          ((xa.zip xb)[k]'(by simp only [List.length_zip, lt_min_iff] at hk ⊢; rw [← ha.1, ← hb.1]; omega)).2 := by
   simp only [List.getElem_zip]
   simp only [List.length_zip] at hk
   exact ⟨ha.get iv P S (by omega), hb.get iv P S (by omega)⟩
@@ -430,7 +434,8 @@ theorem ListE.set {r : Rec} {ix : List Nat} {xs : List E} {k i : Nat} {x : E} (h
     (hi : ValE iv P S r i x) : ListE iv P S r (ix.set k i) (xs.set k x) := by
   refine ⟨by simp [h.1], fun j hj ↦ ?_⟩
   simp only [List.length_set] at hj
-  rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getD_eq_getElem _ _ (by simp only [List.length_set]; rw [← h.1]; exact hj),
+  rw [List.getD_eq_getElem _ _ (by simpa using hj),
+      List.getD_eq_getElem _ _ (by simp only [List.length_set]; rw [← h.1]; exact hj),
     List.getElem_set, List.getElem_set]
   split
   · exact hi
@@ -666,7 +671,8 @@ theorem Spec'.foldList {α β : Type} (l : List α) (f : β → α → RM β) (I
       rw [← ha] at hs
       refine Spec'.mono hs fun b' r' hI ↦ ?_
       exact ih (off + 1) (by simp at hoff; omega) (fun i hi ↦ by
-        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this]; congr 1; omega) b' r' hI
+        have := hget (i + 1) (by simp; omega); simp only [List.getElem_cons_succ] at this; rw [this];
+            congr 1; omega) b' r' hI
   exact key l 0 (by simp) (fun i hi ↦ by simp) b r h0
 
 theorem eval_elem (g : Graph) (n : Spec.Pi1.Node) (hn : isHashNode n = false) (V : Array Value) :

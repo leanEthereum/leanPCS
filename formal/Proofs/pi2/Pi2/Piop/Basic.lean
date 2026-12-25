@@ -10,10 +10,10 @@ public import Base.Heap.Cantor
 The PIOP's polynomials live over `E = Spec.Field.E`, a field of characteristic two (`Common.FieldLaws`). Position `i`
 is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`, `crates/membership/quotient/src/domain.rs`).
 
-**The one fact** about the basis is `CantorOK`, decided by the kernel (`cantorOK`): `β_0 = 1` and `S(β_(k+1)) = β_k` (`S(x) = x² + x`) for the
-36 vectors `beta_ext` computes. With it the basis is a `QuotientSecurity.CantorBasis` (`cantorBasis`) and `ω` is
-`Heap.omega` of it (`omega_eq`): additive in the positions' bits, injective on `[0, 2^36)`, and the digits
-`w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)` (`digits_getD`).
+**The one fact** about the basis is `CantorOK`, decided by the kernel (`cantorOK`): `β_0 = 1` and `S(β_(k+1)) = β_k`
+(`S(x) = x² + x`) for the 36 vectors `beta_ext` computes. With it the basis is a `QuotientSecurity.CantorBasis`
+(`cantorBasis`) and `ω` is `Heap.omega` of it (`omega_eq`): additive in the positions' bits, injective on `[0, 2^36)`,
+and the digits `w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)` (`digits_getD`).
 -/
 
 @[expose] public section

@@ -113,7 +113,8 @@ theorem lane_ofFn (f : Fin 25 → UInt64) {i : Nat} (hi : i < 25) : Keccak.lane 
 
 /-- **A block's input, bit by bit**: the state's bit, XOR the block's in the rate. -/
 theorem sbit_absorbInput (s : KeccakState) (block : Spec.Bytes) {l z : Nat} (hl : l < 25) (hz : z < 64) :
-    sbit (absorbInput s block) (64 * l + z) = (sbit s (64 * l + z) ^^ (decide (l < 17) && msgBit block (64 * l + z))) := by
+    sbit (absorbInput s block) (64 * l + z) =
+        (sbit s (64 * l + z) ^^ (decide (l < 17) && msgBit block (64 * l + z))) := by
   rw [sbit_lane _ _ hz, sbit_lane _ _ hz]
   unfold absorbInput
   rw [lane_ofFn _ hl]
@@ -175,11 +176,11 @@ theorem msgBit_blockOf (data : Spec.Bytes) {b i : Nat} (hb : b ≤ data.length /
     msgBit (blockOf data b) i = padBit data (1088 * b + i) := by
   unfold blockOf msgBit padBit
   split
-  · rename_i hwhole
+  next hwhole =>
     rw [getD_take_drop _ _ _ (by omega), ite_eq_left (by omega)]
     unfold msgBit
     rw [show (1088 * b + i) / 8 = 136 * b + i / 8 by omega, show (1088 * b + i) % 8 = i % 8 by omega]
-  · rename_i hlast
+  next hlast =>
     have hb' : b = data.length / 136 := by omega
     subst hb'
     have hlen : (data.drop (136 * (data.length / 136))).length = data.length - 136 * (data.length / 136) :=

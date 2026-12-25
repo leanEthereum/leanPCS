@@ -218,7 +218,7 @@ theorem satisfied (hr : rowsOk p (rowsP p) (invRowP p) = true) (hw : wordsOk p (
     simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
     rcases h with h | ⟨ht', hd⟩
     · have hv : pullP p (p.layout.sigma.getD i 0) ≠ noneV := by
-        unfold producesOk at h; simp only [Bool.and_eq_true, bne_iff_ne] at h; exact h.1.1.1.1.1.1
+        unfold producesOk at h; simp only [Bool.and_eq_true, bne_iff_ne, and_assoc] at h; exact h.1
       rw [hwOf_some hr ht' rfl hv]
       exact produces_push hr hw hi hf h
     · rw [ht']

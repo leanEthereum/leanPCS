@@ -58,7 +58,8 @@ theorem streamOf_eq (hok : F.ok c = true) (hw : Lay.Satisfied c w) (hs : streamO
     generalize tr.nodes.getD ((freeOwner tr).getD i noneV) default = n
     cases n <;> intro hsi <;> dsimp only at hsi ⊢
     case input o len =>
-      show _ = ((words.getD (placeOf F ((limbsOf tr ((freeOwner tr).getD i noneV)).getD (2 - (i - o) / 8) 0)) 0).lane >>>
+      show _ =
+          ((words.getD (placeOf F ((limbsOf tr ((freeOwner tr).getD i noneV)).getD (2 - (i - o) / 8) 0)) 0).lane >>>
         (8 * (7 - (i - o) % 8)).toUInt64).toUInt8
       rw [placedOk_val hok hw hsi hwords]
     all_goals rfl

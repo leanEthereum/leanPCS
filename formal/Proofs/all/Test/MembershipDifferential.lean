@@ -106,7 +106,8 @@ def checkR (t : Array String) : Bool :=
   | none, "REJECT" => true
   | some (cs, claims), "ACCEPT" =>
     let commitmentOk (k : Nat) (c : LeanPcs.Commitment) : Bool :=
-      LeanPcs.digestBytes c.root == hexBytes (t.getD (at_ + 1 + 2 * k) "") && c.oodValue == hexE (t.getD (at_ + 2 + 2 * k) "")
+      LeanPcs.digestBytes c.root == hexBytes (t.getD (at_ + 1 + 2 * k) "") &&
+          c.oodValue == hexE (t.getD (at_ + 2 + 2 * k) "")
     let (w, next) := readClaim t (at_ + 5)
     let (wi, next) := readClaim t next
     let (cp, _) := readClaim t next

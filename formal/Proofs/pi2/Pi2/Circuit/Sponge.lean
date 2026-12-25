@@ -119,11 +119,11 @@ theorem input_words (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array In
   rw [sbit_absorbInput _ _ hl hz]
   have hbb := eval_blockBit hok hw hlen hmsg (l := l) hb hz
   split at h
-  · rename_i hb0
+  next hb0 =>
     subst hb0
     rw [show Flow.linOf c F (fun _ ↦ false) spongeFuel = linAll c F from rfl, linEq_eval h, hbb]
     simp [spongeBefore, sbit_zeroState]
-  · rename_i hb0
+  next hb0 =>
     generalize hN : ((linAll c F (F.cellAt ((insts.getD (ks.getD b 0) default).inPos l z))).add
       (blockBit c F msg (msg.size / 1088 + 1) b l z)).norm = N at h
     obtain ⟨k, terms⟩ := N
@@ -173,7 +173,7 @@ theorem chain_sound (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array In
     intro b hb l hl hlast
     have hp := (hblk b hb).1
     split at hp
-    · rename_i he
+    next he =>
       have := hlast he
       simp only [decide_eq_true_eq] at hp
       omega

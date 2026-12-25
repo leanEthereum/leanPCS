@@ -86,8 +86,8 @@ end Wiring
 def label {K : Type*} [Field K] {R' : Finset K} (γ : K) (c : Cell R') : K :=
   c.1.1 + (if c.2 = 2 ∨ c.2 = 3 then 1 else 0) + (if c.2 = 1 ∨ c.2 = 2 then γ else 0)
 
-/-- **The half domain's parameters** (`docs/membership.md` §2): the rows' points `R'` (`y_r = point(2r)`), `γ = β_23`, the
-wiring on the cells `R' × Fin 4`, the labels distinct, and `T' = R' ∪ (R' + 1)` summing low-degree polynomials to
+/-- **The half domain's parameters** (`docs/membership.md` §2): the rows' points `R'` (`y_r = point(2r)`), `γ = β_23`,
+the wiring on the cells `R' × Fin 4`, the labels distinct, and `T' = R' ∪ (R' + 1)` summing low-degree polynomials to
 zero (`Cantor.sum_cells_eq_zero` on `T'`). -/
 structure Params (K : Type*) [Field K] [DecidableEq K] where
   R' : Finset K

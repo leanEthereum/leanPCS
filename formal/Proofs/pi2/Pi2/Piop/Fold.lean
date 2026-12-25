@@ -7,8 +7,8 @@ public import Mathlib.Algebra.BigOperators.Ring.Finset
 /-!
 # D8t's `ρ` round: `W`'s claim binds the fold values
 
-`crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`): `W`'s claim is at `(ρ, ρ², ρ⁴, …, ρ^(2^(r−1)), w_r, …, w_(m−1))`, its
-value `Σ_k eq(ρ⃗, k)·a_k` (`foldAt`), the fold values `a_k` sent before `ρ`. The weights
+`crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`): `W`'s claim is at `(ρ, ρ², ρ⁴, …, ρ^(2^(r−1)), w_r, …, w_(m−1))`,
+its value `Σ_k eq(ρ⃗, k)·a_k` (`foldAt`), the fold values `a_k` sent before `ρ`. The weights
 `eq(ρ⃗, k) = Π_(l<r) (ρ^(2^l) if bit `l` of `k`, else `1 + ρ^(2^l)`)` are polynomials in `ρ` (`eqPowPoly`) that are
 unitriangular: splitting on the top bit, the fold of `r + 1` bits is `A + X^(2^r)(A + B)`, `A` and `B` the folds of the
 two halves, both of degree below `2^r` (`foldPoly_succ`). So the fold polynomial of a nonzero vector is nonzero, of

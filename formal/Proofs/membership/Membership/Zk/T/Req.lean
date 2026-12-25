@@ -24,7 +24,8 @@ namespace Membership.Zk.T
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Whir
 open LeanPcs LeanPcs.Zk.Masked Membership.Zk.W Spec.Membership
-open LeanPcs.Zk (Level0Coins idealDraws idealPoint otherRows prEvent_bind_mono prEvent_idealPoint_le prEvent_uniform_coord_le)
+open LeanPcs.Zk (Level0Coins idealDraws idealPoint otherRows prEvent_bind_mono prEvent_idealPoint_le
+    prEvent_uniform_coord_le)
 open OracleComp OracleSpec
 open scoped ENNReal
 

@@ -78,7 +78,8 @@ theorem verifyBytes_honest (g : KeccakState → KeccakState) {n : ℕ} (hv : Lea
     (point : List E) (hlen : point.length = n) (value : E)
     (hval : LeanVM.Protocol.Verifier.multilinearEval (words.toList.map ofK) point = value)
     {op : Bytes} (hp : LeanPcs.Prover.prove (M := Id) g c (toPoint n point) = some op) :
-    Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment) op) = true := by
+    Id.run (LeanPcs.verifyBytesWith (M := Id) g Frame.logInvRate (Claim.bytes ⟨point, value⟩ c.commitment)
+        op) = true := by
   subst hlen
   have hw := commit_words_id g hc
   obtain ⟨folds, hf⟩ := LeanPcs.Complete.verifyFoldsWith_prove g hv words hc (toPoint point.length point) hp

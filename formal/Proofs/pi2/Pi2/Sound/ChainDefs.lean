@@ -90,7 +90,8 @@ def foldValuesOf (s : Bytes) : Array E :=
 def sigmaTOf (s : Bytes) : E := Pi1.scalarOfBytes (slice s 440 464)
 
 /-- S32's `P` coefficients (`viewBlock`). -/
-def coeffsOf (s : Bytes) : List E := (List.range 4).map fun k ↦ Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))
+def coeffsOf (s : Bytes) : List E := (List.range 4).map fun k ↦
+    Pi1.scalarOfBytes (slice s (248 + 24 * k) (272 + 24 * k))
 
 /-- S32's half row. -/
 def halfRowOf (s : Bytes) : Array E :=

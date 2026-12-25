@@ -16,8 +16,8 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RomClo
 table output `true` with probabilities within `lazyError Q`, from the three parts of
 `MerkleDefs.lean` (`rom_close_lazy_of`):
 
-* `merkleLazy_untilBad` (`MerkleUntilBad.lean`): the two runs are one until `H` is asked at the bytes of a planted leaf that
-  is not opened (`M1`) or two planted leaves are equal (`M2`);
+* `merkleLazy_untilBad` (`MerkleUntilBad.lean`): the two runs are one until `H` is asked at the bytes of a planted leaf
+  that is not opened (`M1`) or two planted leaves are equal (`M2`);
 * `m1_le` (`M1Le.lean`'s `m1_le_proved`, from `leafBad_le_proved` and `hashed_le_proved`): a leaf that is not
   opened keeps uniform words `ZkLayout.rowBlock` given all the prover's
   moves, for good challenges (`ZkLayoutFacts.moveBlock`), so each call of `H` meets one with

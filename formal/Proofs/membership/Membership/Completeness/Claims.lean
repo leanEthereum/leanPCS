@@ -188,8 +188,10 @@ theorem witness_holds (W : Vector K (2 ^ 26)) (ND : Membership.Claims.NonDeg α 
 /-- **The wiring claim holds** of the committed index words where `nU, nV` are `σ_u(s), σ_v(s)` of the deployed
 index, off a degenerate `s`. -/
 theorem wiring_holds (ND : Membership.Claims.NonDeg α s t nU nV)
-    (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
-    (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s) :
+    (hu : nU =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+    (hv : nV =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s) :
     Holds iw (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring := by
   have hcE := Membership.Claims.mle_coordFn ND
   have hpt : (Membership.Claims.claimsBody st.words α s t r x c sum nU nV).wiring.point =
@@ -219,8 +221,10 @@ theorem copy_holds (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28)) (ND : Members
     (hc : c = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval (s + 1))
     (hsum : sum = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval (s + 1) +
       (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval s)
-    (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
-    (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s)
+    (hu : nU =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+    (hv : nV =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s)
     (hcons : Membership.F1.ConsistentAt y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
       (Membership.Claims.readT Membership.F0.wiring T).1 α s) :
@@ -292,8 +296,10 @@ theorem holds_of_consistentAt (W : Vector K (2 ^ 26)) (T : Vector K (2 ^ 28))
     (hc : c = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval (s + 1))
     (hsum : sum = (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.u).eval (s + 1) +
       (Membership.F1.mapE (Membership.Claims.readW Membership.F0.wiring W).1.v).eval s)
-    (hu : nU = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
-    (hv : nV = (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s)
+    (hu : nU =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaU).eval s)
+    (hv : nV =
+        (Membership.F1.mapE (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma).sigmaV).eval s)
     (hcons : Membership.F1.ConsistentAt y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
       (Membership.F0.stmtOf st) (Membership.Claims.readW Membership.F0.wiring W).1
       (Membership.Claims.readT Membership.F0.wiring T).1 α s) :

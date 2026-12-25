@@ -156,7 +156,7 @@ theorem alwaysOk_proveAll_three (pcs : KeccakState → Rpm.Comp KeccakState) (sh
   · refine alwaysOk_bind (alwaysOk_true _) fun c2c _ ↦ ?_
     refine alwaysOk_bind (alwaysOk_lift _ (back_order_k _ _ _ _ _ _ _ _ _ _ _)) fun r' hr' ↦ ?_
     split
-    · rename_i order point hrp
+    next order point hrp =>
       have ho := hr' order point hrp
       subst ho
       refine alwaysOk_bind (alwaysOk_true _) fun o1 _ ↦ alwaysOk_bind (alwaysOk_true _) fun o2 _ ↦
@@ -191,7 +191,7 @@ theorem commitS_at (g : KeccakState → KeccakState) (shape : LeanPcs.Shape) (w 
   unfold commitS someOrS
   refine alwaysOk_bind (alwaysOk_lift _ hcm) fun o ho ↦ ?_
   split
-  · rename_i a
+  next a =>
     exact alwaysOk_pure ho.symm
   · exact alwaysOk_throw _ _
 
@@ -244,12 +244,12 @@ theorem alwaysOk_proveAll_good (g : KeccakState → KeccakState) (shape : Shape)
     alwaysOk_bind (alwaysOk_true _) fun seed _ ↦
     alwaysOk_bind (alwaysOk_lift _ (front_c2Valid_k shape hs program publicInput trace _ _ _ hti)) fun r hr ↦ ?_
   split
-  · rename_i c2 alphas beta hrr
+  next c2 alphas beta hrr =>
     obtain ⟨hv2, -, -⟩ := hr c2 alphas beta hrr
     refine alwaysOk_bind (commitS_at err g _ _) fun c2c hc2 ↦ ?_
     refine alwaysOk_bind (alwaysOk_lift _ (back_order_k _ _ _ _ _ _ _ _ _ _ _)) fun r' hr' ↦ ?_
     split
-    · rename_i order point hrp
+    next order point hrp =>
       have ho := hr' order point hrp
       subst ho
       have hv1' : (c1Shape trace.shape).Valid := by rw [hts]; exact hv1
@@ -257,7 +257,7 @@ theorem alwaysOk_proveAll_good (g : KeccakState → KeccakState) (shape : Shape)
         alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hv2 (c2Shape_rate _ _) hc2 point)) fun o2 h2 ↦
         alwaysOk_bind (alwaysOk_lift _ (openingWith_at g hvf (setupShape_rate _) hf point)) fun o3 h3 ↦ ?_
       split
-      · rename_i a1 a2 a3
+      next a1 a2 a3 =>
         refine alwaysOk_pure fun o ho ↦ ?_
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ho
         rcases ho with rfl | rfl | rfl

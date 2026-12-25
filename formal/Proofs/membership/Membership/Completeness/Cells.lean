@@ -128,7 +128,8 @@ theorem gates_honest (ins : List Bool) (padding : Array K) (r : ℕ) :
 /-! ## The copies -/
 
 /-- The value of a slot of the padded rows: `0`, `1`, `3`, or row `r`'s `V` cell. -/
-def slotV (f : ℕ → K) (a : ℕ) : K := if a = 0 then 0 else if a = 1 then 1 else if a = 2 then three else f (4 * (a - 3) + 3)
+def slotV (f : ℕ → K) (a : ℕ) : K := if a =
+    0 then 0 else if a = 1 then 1 else if a = 2 then three else f (4 * (a - 3) + 3)
 
 theorem slotV_zero (f : ℕ → K) : slotV f 0 = 0 := by unfold slotV; rw [ite_eq_left rfl]
 
@@ -279,7 +280,8 @@ theorem sat_bits (ins : List Bool) :
   have hS := size_lt_random
   rw [(bits_facts ins).1 r (by omega), bTr_rows_getD]
   unfold gBits
-  rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega), closedRow_built (by omega) (by omega) h2]
+  rw [SigmaEq.rows5_getD (by omega), v5cRow, ite_eq_right (show ¬ r < 11 by omega),
+      closedRow_built (by omega) (by omega) h2]
   simp only [ChiCircuit.Row.eval, rowTr, read_srcTr, ChiCircuit.gateBits, gateBits]
 
 /-- The wires of `y` and the root hold the bits of the secret the input rows spell, for bits satisfying the built
@@ -406,7 +408,8 @@ theorem sat_honest : SatHonest := by
       padCells (cells (membership logRows) w) padding (idx c)
     rw [e]
     exact Honest.copies_honest (membershipInputs w) padding (idx_lt c)
-  · show padCells (cells (membership logRows) w) padding (idx (Membership.F0.wiring.pinCell k)) = anchorValues st.words k.val
+  · show padCells (cells (membership logRows) w) padding (idx (Membership.F0.wiring.pinCell k)) =
+      anchorValues st.words k.val
     rw [idx_pinCell]
     exact Honest.pins_honest h padding k.isLt
 

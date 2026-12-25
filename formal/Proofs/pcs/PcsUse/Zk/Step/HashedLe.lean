@@ -361,7 +361,8 @@ theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : ZkLayo
         (32 + 8 + (1 + 7 * Calls.levelCost (Calls.verifierCosts 54 192))))
       ((Calls.claimSeedWith_cost hashCost_lazyOps _ _ _).mono ?_) (fun _ ↦ ?_) (by omega)
     · show blocks (90 + 24 * (n + 2)) + 1 ≤ 8
-      have : blocks (90 + 24 * (n + 2)) ≤ blocks (90 + 24 * 32) := Calls.blocks_mono (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hn) 90)
+      have : blocks (90 + 24 * (n + 2)) ≤ blocks (90 + 24 * 32) :=
+          Calls.blocks_mono (Nat.add_le_add_left (Nat.mul_le_mul_left 24 hn) 90)
       have h7 : blocks (90 + 24 * 32) = 7 := by decide
       omega
     refine cost_bind (a := 1 + 7 * Calls.levelCost lazyCosts)

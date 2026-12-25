@@ -66,7 +66,7 @@ theorem sum_insert (v : Nat → K) (t : Nat × K) (l : List (Nat × K)) :
   | cons s rest ih =>
     unfold insert
     split
-    · rename_i h
+    next h =>
       simp only [List.map_cons, List.sum_cons, h, add_mul]
       ring
     · split
@@ -129,11 +129,11 @@ theorem linStep_eval (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {k0 : 
   dsimp only at h
   split at h
   · cases h
-  · rename_i hp
+  next hp =>
     split at h
-    · rename_i P hP
+    next P hP =>
       split at h
-      · rename_i hc
+      next hc =>
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         simp only [Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq, List.all_eq_true, bne_iff_ne,
@@ -162,7 +162,7 @@ theorem linOf_eval (hok : F.ok c = true) (hw : Satisfied c w) (stop : Nat → Bo
     unfold linOf
     split
     · simp
-    · rename_i k0 terms h
+    next k0 terms h =>
       rw [LinForm.eval_foldl_add, LinForm.eval_ofConst, linStep_eval hok hw h, List.map_map]
       congr 1
       apply congrArg
@@ -188,7 +188,7 @@ theorem isBit_sq (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} (h : isBit
   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, decide_eq_true_eq, beq_iff_eq, and_assoc] at h
   obtain ⟨hu, hp, hps, hk, hf⟩ := h
   split at hf
-  · rename_i P hP
+  next P hP =>
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hf
     obtain ⟨⟨rfl, hr⟩, hcell⟩ := hf
     have hmod : F.producerOf u % width c < 255 := lt_of_lt_of_le (Nat.mod_lt _ (width_pos c)) hW

@@ -66,7 +66,7 @@ theorem quotientOpt_ne_zero {w : Array E} {alpha t sigmaT den cDen : E} {num1 : 
   unfold quotientOpt at h
   split at h
   · cases h
-  · rename_i hall
+  next hall =>
     unfold quotientAll at hall
     refine ⟨fun h0 ↦ hall ?_, fun h0 ↦ hall ?_, fun h0 ↦ hall ?_⟩ <;> simp [h0]
 

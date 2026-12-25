@@ -236,7 +236,8 @@ theorem pslot_used {c : ℕ} (hc : c < 4 * usedR) (h37 : c ≠ 37) (h41 : c ≠ 
 theorem pslot_y_anchor {k : ℕ} (hk : k < 11) : slotOfCell PR (4 * k + 1) = some 0 := by
   have hr : k < 2 ^ 22 := by omega
   unfold slotOfCell
-  rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 = k by omega, prows_getD _ hr, pRow_anchor hk]
+  rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 =
+      k by omega, prows_getD _ hr, pRow_anchor hk]
   rfl
 
 /-- Anchors' `X` cells are on the zero slot. -/

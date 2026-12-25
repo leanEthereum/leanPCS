@@ -36,8 +36,8 @@ theorem formulaAt_row {c : Layout.Circuit} {q r : Nat} {roles : List Layout.Form
   unfold rowRoles at h
   rw [hdiv, hmod]
   split
-  · rename_i hn; rw [hn] at h; exact absurd h.symm hne
-  · rename_i r' hr'; rw [hr'] at h; dsimp only at h; rw [h]
+  next hn => rw [hn] at h; exact absurd h.symm hne
+  next r' hr' => rw [hr'] at h; dsimp only at h; rw [h]
 
 /-- The cells of a position of a row. -/
 theorem rowCells_row {c : Layout.Circuit} {w : Nat → K} {q r : Nat} (hq : q % width c = 0) (hr : r < width c) :

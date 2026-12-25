@@ -520,7 +520,8 @@ def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let (_, quotientRoot) ← nextRootR g
   let quotientOod ← inputR g 24
   let t ← sampleR g
-  let head : HeadR := ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
+  let head : HeadR :=
+      ⟨scalars, hashes, publicRoots, witnessRoot, quotientRoot, witnessOod, quotientOod, alpha, gamma, t⟩
   match spec.fold with
   | .values => reduceValuesR g spec head
   | .block => reduceBlockR g spec head

@@ -86,7 +86,8 @@ def portsOk (L : Layout.Circuit) : Bool :=
   (L.ports.zipIdx.all fun (pt, J) ↦ decide (pt.position < 2 ^ L.logN) &&
     Lay.formulaAt L pt.position == .port (List.range pt.source.limbs) &&
     L.sigma.getD pt.position 0 == 2 ^ L.logN + J) &&
-  namedSources.all fun src ↦ decide (portOf L src < L.ports.length) && (L.ports.getD (portOf L src) default).source == src
+  namedSources.all fun src ↦ decide (portOf L src < L.ports.length) &&
+      (L.ports.getD (portOf L src) default).source == src
 
 /-- A value sits at its place, a position. -/
 def placedOk (L : Layout.Circuit) (F : Flow) (u : Nat) : Bool :=

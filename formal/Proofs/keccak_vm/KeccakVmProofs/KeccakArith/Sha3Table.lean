@@ -376,13 +376,26 @@ def sha3Table : GeneralFormalCircuit K Sha3Row Regs where
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, bytecodeRead]
-    obtain ⟨-, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11, o12⟩ := h_holds
+    obtain ⟨-, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10,
+        o11, o12⟩ := h_holds
     obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h_input
     refine (sha3_refines_iff _ _ _).mpr ⟨⟨fun c ↦ ?_, fun c ↦ ?_⟩, h_assumptions, ?_⟩
     · fin_cases c
-      exacts [(in_eq_of (c := 0) (by decide) h0 :), (in_eq_of (c := 1) (by decide) h1 :), (in_eq_of (c := 2) (by decide) h2 :), (in_eq_of (c := 3) (by decide) h3 :), (in_eq_of (c := 4) (by decide) h4 :), (in_eq_of (c := 5) (by decide) h5 :), (in_eq_of (c := 6) (by decide) h6 :), (in_eq_of (c := 7) (by decide) h7 :), (in_eq_of (c := 8) (by decide) h8 :), (in_eq_of (c := 9) (by decide) h9 :), (in_eq_of (c := 10) (by decide) h10 :), (in_eq_of (c := 11) (by decide) h11 :), (in_eq_of (c := 12) (by decide) h12 :)]
+      exacts [(in_eq_of (c := 0) (by decide) h0 :), (in_eq_of (c := 1) (by decide) h1 :),
+          (in_eq_of (c := 2) (by decide) h2 :), (in_eq_of (c := 3) (by decide) h3 :),
+          (in_eq_of (c := 4) (by decide) h4 :), (in_eq_of (c := 5) (by decide) h5 :),
+          (in_eq_of (c := 6) (by decide) h6 :), (in_eq_of (c := 7) (by decide) h7 :),
+          (in_eq_of (c := 8) (by decide) h8 :), (in_eq_of (c := 9) (by decide) h9 :),
+          (in_eq_of (c := 10) (by decide) h10 :), (in_eq_of (c := 11) (by decide) h11 :),
+          (in_eq_of (c := 12) (by decide) h12 :)]
     · fin_cases c
-      exacts [(out_eq_of (c := 0) (by decide) o0 :), (out_eq_of (c := 1) (by decide) o1 :), (out_eq_of (c := 2) (by decide) o2 :), (out_eq_of (c := 3) (by decide) o3 :), (out_eq_of (c := 4) (by decide) o4 :), (out_eq_of (c := 5) (by decide) o5 :), (out_eq_of (c := 6) (by decide) o6 :), (out_eq_of (c := 7) (by decide) o7 :), (out_eq_of (c := 8) (by decide) o8 :), (out_eq_of (c := 9) (by decide) o9 :), (out_eq_of (c := 10) (by decide) o10 :), (out_eq_of (c := 11) (by decide) o11 :), (out_eq_of (c := 12) (by decide) o12 :)]
+      exacts [(out_eq_of (c := 0) (by decide) o0 :), (out_eq_of (c := 1) (by decide) o1 :),
+          (out_eq_of (c := 2) (by decide) o2 :), (out_eq_of (c := 3) (by decide) o3 :),
+          (out_eq_of (c := 4) (by decide) o4 :), (out_eq_of (c := 5) (by decide) o5 :),
+          (out_eq_of (c := 6) (by decide) o6 :), (out_eq_of (c := 7) (by decide) o7 :),
+          (out_eq_of (c := 8) (by decide) o8 :), (out_eq_of (c := 9) (by decide) o9 :),
+          (out_eq_of (c := 10) (by decide) o10 :), (out_eq_of (c := 11) (by decide) o11 :),
+          (out_eq_of (c := 12) (by decide) o12 :)]
     · rfl
   completeness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
@@ -391,9 +404,34 @@ def sha3Table : GeneralFormalCircuit K Sha3Row Regs where
     have hb := h_assumptions
     let R : Var Sha3Row K := ⟨input_var_pc, input_var_fp, input_var_om, input_var_otail, input_var_ocap,
       input_var_oout, input_var_inLane, input_var_outLane, input_var_cnt, input_var_cntBc⟩
-    refine ⟨sha3_entry _ _ _ _ _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    exacts [(in_eq_to (env := env.toEnvironment) (r := R) (c := 0) (by decide) (hb.in_eq ⟨0, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 1) (by decide) (hb.in_eq ⟨1, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 2) (by decide) (hb.in_eq ⟨2, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 3) (by decide) (hb.in_eq ⟨3, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 4) (by decide) (hb.in_eq ⟨4, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 5) (by decide) (hb.in_eq ⟨5, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 6) (by decide) (hb.in_eq ⟨6, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 7) (by decide) (hb.in_eq ⟨7, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 8) (by decide) (hb.in_eq ⟨8, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 9) (by decide) (hb.in_eq ⟨9, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 10) (by decide) (hb.in_eq ⟨10, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 11) (by decide) (hb.in_eq ⟨11, by decide⟩) :), (in_eq_to (env := env.toEnvironment) (r := R) (c := 12) (by decide) (hb.in_eq ⟨12, by decide⟩) :),
-      (out_eq_to (env := env.toEnvironment) (r := R) (c := 0) (by decide) (hb.out_eq ⟨0, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 1) (by decide) (hb.out_eq ⟨1, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 2) (by decide) (hb.out_eq ⟨2, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 3) (by decide) (hb.out_eq ⟨3, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 4) (by decide) (hb.out_eq ⟨4, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 5) (by decide) (hb.out_eq ⟨5, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 6) (by decide) (hb.out_eq ⟨6, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 7) (by decide) (hb.out_eq ⟨7, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 8) (by decide) (hb.out_eq ⟨8, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 9) (by decide) (hb.out_eq ⟨9, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 10) (by decide) (hb.out_eq ⟨10, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 11) (by decide) (hb.out_eq ⟨11, by decide⟩) :), (out_eq_to (env := env.toEnvironment) (r := R) (c := 12) (by decide) (hb.out_eq ⟨12, by decide⟩) :)]
+    refine ⟨sha3_entry _ _ _ _ _ _ _, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+        ?_, ?_, ?_, ?_, ?_, ?_⟩
+    exacts [(in_eq_to (env := env.toEnvironment) (r := R) (c := 0) (by decide) (hb.in_eq ⟨0, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 1) (by decide) (hb.in_eq ⟨1, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 2) (by decide) (hb.in_eq ⟨2, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 3) (by decide) (hb.in_eq ⟨3, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 4) (by decide) (hb.in_eq ⟨4, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 5) (by decide) (hb.in_eq ⟨5, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 6) (by decide) (hb.in_eq ⟨6, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 7) (by decide) (hb.in_eq ⟨7, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 8) (by decide) (hb.in_eq ⟨8, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 9) (by decide) (hb.in_eq ⟨9, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 10) (by decide) (hb.in_eq ⟨10, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 11) (by decide) (hb.in_eq ⟨11, by decide⟩) :),
+        (in_eq_to (env := env.toEnvironment) (r := R) (c := 12) (by decide) (hb.in_eq ⟨12, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 0) (by decide) (hb.out_eq ⟨0, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 1) (by decide) (hb.out_eq ⟨1, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 2) (by decide) (hb.out_eq ⟨2, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 3) (by decide) (hb.out_eq ⟨3, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 4) (by decide) (hb.out_eq ⟨4, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 5) (by decide) (hb.out_eq ⟨5, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 6) (by decide) (hb.out_eq ⟨6, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 7) (by decide) (hb.out_eq ⟨7, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 8) (by decide) (hb.out_eq ⟨8, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 9) (by decide) (hb.out_eq ⟨9, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 10) (by decide) (hb.out_eq ⟨10, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 11) (by decide) (hb.out_eq ⟨11, by decide⟩) :),
+        (out_eq_to (env := env.toEnvironment) (r := R) (c := 12) (by decide) (hb.out_eq ⟨12, by decide⟩) :)]
 
 /-- The flushes of a component, as `KeccakVm.Sha3Table.flushExprs` writes them: the side of the channel, then the
 separator and the message. -/

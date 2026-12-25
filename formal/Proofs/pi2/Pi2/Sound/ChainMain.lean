@@ -13,9 +13,9 @@ cut experiment's calls, a capacity-bad step (`PcsUse.CapBad`), a fresh rate answ
 whose state it starts with (`born_ordered`). The bad round `j` (`badHit_roundBad`) has its message born at a step
 `K`; π1's setup commitment is read off the answers there (`c1Of`) or not:
 
-* read: it is the setups' (π1's honest commitment's answers are stable, `CommitFacts`), the walk from round `j`'s message
-  finds the label and the messages before it (`walk_eq`), the words extracted under the named roots are candidates
-  there (`mem_candsOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
+* read: it is the setups' (π1's honest commitment's answers are stable, `CommitFacts`), the walk from round `j`'s
+  message finds the label and the messages before it (`walk_eq`), the words extracted under the named roots are
+  candidates there (`mem_candsOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
 * not read: `K` is inside π1's honest commitment, whose Keccak-256 evaluations are out-of-domain inputs (`55` bytes)
   or start a leaf (`CommitFacts`); round `j`'s message is no out-of-domain input, so the state it starts with, its
   predecessor's answer's, starts a leaf: `fixedBad` at the predecessor's birth (`not_born_in_setup`).

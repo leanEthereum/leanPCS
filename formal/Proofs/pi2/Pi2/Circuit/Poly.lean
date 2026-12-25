@@ -27,7 +27,8 @@ def termValue (cells : Nat → K) (t : (Nat × Nat) × UInt64) : K :=
   K.ofLane t.2 * (if t.1.2 = linearKey then cells t.1.1 else cells t.1.1 * cells t.1.2)
 
 /-- **A builder's value**: the sum of its terms. -/
-def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K := (p.terms.map (termValue cells)).sum
+def _root_.Spec.Pi2.Compile.PolyBuilder.sem (p : PolyBuilder) (cells : Nat → K) : K :=
+    (p.terms.map (termValue cells)).sum
 
 /-- The word of lane `1` is `1`. -/
 theorem ofLane_one : K.ofLane 1 = 1 := rfl
@@ -128,7 +129,8 @@ theorem build_eval (p : PolyBuilder) (cells : Nat → K) : p.build.eval cells = 
       · subst hk
         by_cases hb : b = linearKey
         · simp [hb]
-        · simp only [BEq.rfl, Bool.true_or, ↓reduceIte, Option.elim_none, hb, termValue, zero_eq_mul, mul_eq_zero]; exact Or.inl rfl
+        · simp only [BEq.rfl, Bool.true_or, ↓reduceIte, Option.elim_none, hb, termValue, zero_eq_mul, mul_eq_zero]
+          exact Or.inl rfl
       · by_cases hb : b = linearKey <;> simp [hk, hb, termValue]) p.terms
   rw [hlin, hquad, ← List.sum_map_add]
   congr 1

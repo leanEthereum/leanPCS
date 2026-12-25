@@ -76,8 +76,8 @@ theorem chainArith (q : ℚ) (hq : 0 ≤ q) {a b c : ℕ} (ha : a ≤ 159) (hb :
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
-/-- **`ChainNeeds`**, from the fold's chain (`chainFold`), `Pi1Honest`, `Deployed` and `WitnessNonzero`: capacity collisions
-(`PcsUse.capBad_le`) and fresh bad answers (`PcsUse.fresh_le`) at the staged experiment's `Q + 2^35` calls
+/-- **`ChainNeeds`**, from the fold's chain (`chainFold`), `Pi1Honest`, `Deployed` and `WitnessNonzero`: capacity
+collisions (`PcsUse.capBad_le`) and fresh bad answers (`PcsUse.fresh_le`) at the staged experiment's `Q + 2^35` calls
 (`costN`). -/
 theorem chainNeeds (hp : Pi1Honest) (hd : Deployed F) (hnz : WitnessNonzero F) : ChainNeeds F := by
   have C := chainFold F

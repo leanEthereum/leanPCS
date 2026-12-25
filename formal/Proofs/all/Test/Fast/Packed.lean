@@ -300,7 +300,8 @@ theorem wordAt_ofFnE (n : Nat) (f : Nat → E) (i : Nat) :
     have hn : min (3 * n) ((n / 2 ^ chunkWordsLog n + 1) * (3 * 2 ^ chunkWordsLog n)) = 3 * n := by
       have := Nat.lt_div_mul_add (a := n) (b := 2 ^ chunkWordsLog n) (Nat.two_pow_pos _)
       rw [Nat.add_mul, Nat.one_mul]
-      have : n / 2 ^ chunkWordsLog n * (3 * 2 ^ chunkWordsLog n) = 3 * (n / 2 ^ chunkWordsLog n * 2 ^ chunkWordsLog n) := by
+      have : n / 2 ^ chunkWordsLog n * (3 * 2 ^ chunkWordsLog n) = 3 *
+          (n / 2 ^ chunkWordsLog n * 2 ^ chunkWordsLog n) := by
         rw [Nat.mul_left_comm]
       omega
     rw [hn] at h

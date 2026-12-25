@@ -184,10 +184,12 @@ theorem Pr_chainHit_le (fold : Fold) (d : Spec.Recursion.Deployment) (program : 
     unfold acceptsF chainF
     rcases hin : Spec.Frame.piopInput attempt.data with _ | input
     · rw [map_pure]
-      exact Pr_runFrom_pure_le _ _ (fun h ↦ by simp [ChainHit, OutcomeF.coarse, TraceOutcome.accepted, verdict] at h) _ _ E
+      exact Pr_runFrom_pure_le _ _
+          (fun h ↦ by simp [ChainHit, OutcomeF.coarse, TraceOutcome.accepted, verdict] at h) _ _ E
     rcases hst : Spec.Frame.statement attempt.data with _ | statement
     · rw [map_pure]
-      exact Pr_runFrom_pure_le _ _ (fun h ↦ by simp [ChainHit, OutcomeF.coarse, TraceOutcome.accepted, verdict] at h) _ _ E
+      exact Pr_runFrom_pure_le _ _
+          (fun h ↦ by simp [ChainHit, OutcomeF.coarse, TraceOutcome.accepted, verdict] at h) _ _ E
     generalize reduceF fold (instanceAt d st) input = R
     rw [map_bind, Functor.map_map]
     apply Pr_runFrom_prefix_le
@@ -255,7 +257,7 @@ theorem always_experimentV (fold : Fold) (d : Spec.Recursion.Deployment) (progra
     rw [PcsUse.recorded_map]
     unfold chainF
     split
-    · rename_i input _ _ _
+    next input _ _ _ =>
       rw [PcsUse.recorded_map, Functor.map_map, Functor.map_map]
       exact PcsUse.always_map ((always_recorded_reduceF fold _ input).mono fun q hq ↦ ⟨q.2, rfl, hz, hq⟩)
     · rw [PcsUse.recorded_pure, map_pure]

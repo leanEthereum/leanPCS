@@ -32,7 +32,7 @@ theorem allFrom_iff (f : Nat → Bool) (i n : Nat) :
     allFrom f i n = true ↔ ∀ k, i ≤ k → k < n → f k = true := by
   unfold allFrom
   split
-  · rename_i h
+  next h =>
     rw [Bool.and_eq_true, allFrom_iff f (i + 1) n]
     constructor
     · rintro ⟨h1, h2⟩ k hk hkn
@@ -41,7 +41,7 @@ theorem allFrom_iff (f : Nat → Bool) (i n : Nat) :
       · exact h2 k hk' hkn
     · intro H
       exact ⟨H i le_rfl h, fun k hk hkn ↦ H k (by omega) hkn⟩
-  · rename_i h
+  next h =>
     simp only [true_iff]
     intro k hk hkn
     omega
@@ -63,7 +63,8 @@ theorem poly_eval_congr (p : Layout.Poly) {f g : Nat → K} (h : ∀ r ∈ p.rea
       p.quadratic.map (fun (x : Nat × Nat × K) ↦ x.2.2 * (g x.1 * g x.2.1)) := by
     apply List.map_congr_left
     intro x hx
-    have hm : x.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) ∧ x.2.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) :=
+    have hm : x.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) ∧
+        x.2.1 ∈ p.quadratic.flatMap (fun (a, b, _) ↦ [a, b]) :=
       ⟨List.mem_flatMap.mpr ⟨x, hx, by simp⟩, List.mem_flatMap.mpr ⟨x, hx, by simp⟩⟩
     rw [h x.1 (List.mem_append_right _ hm.1), h x.2.1 (List.mem_append_right _ hm.2)]
   rw [hl, hq]

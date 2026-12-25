@@ -172,8 +172,8 @@ theorem omega_shift (h : CantorOK) (g r : ℕ) :
     omega (g >>> r) = omega (2 * (g >>> (r + 1))) + (if (g >>> r) % 2 = 0 then 0 else 1) := by
   have hg : g >>> r = 2 * (g >>> (r + 1)) + (g >>> r) % 2 := by rw [Nat.shiftRight_succ]; omega
   split
-  · rename_i h0; rw [add_zero]; congr 1; omega
-  · rename_i h1
+  next h0 => rw [add_zero]; congr 1; omega
+  next h1 =>
     rw [← omega_two_mul_add_one h]; congr 1; omega
 
 /-- **The row's cells from the fold values** (`foldCells`, layer by layer): with the layers below `L`, entry `g`

@@ -15,9 +15,10 @@ out-of-domain calls of the commitment except when one of them is answered at the
 * `ReadyF`: every input of a family is new; `readyF_next`: a new call outside the family keeps it so;
 * `prEvent_not_settledG_le`: `FreshOod.prEvent_not_settled_le` keeping a family new and the edges' answers at a list
   the calls avoid;
-* `RootFamily`: a family of inputs of the zero capacity that determines the root (`chalFamily`, `chalFamily_rootFamily`);
-  `attempt_readyG_le`, `commit_readyG_le`: a commitment plants a root whose family is new and avoids a list of inputs
-  fixed by the attempt's first state (`prEvent_not_readyG_le`, `prEvent_avoid_le`); `commit_readyF_le` for `s`;
+* `RootFamily`: a family of inputs of the zero capacity that determines the root (`chalFamily`,
+  `chalFamily_rootFamily`); `attempt_readyG_le`, `commit_readyG_le`: a commitment plants a root whose family is new and
+  avoids a list of inputs fixed by the attempt's first state (`prEvent_not_readyG_le`, `prEvent_avoid_le`);
+  `commit_readyF_le` for `s`;
 * `commit_chal_le`: the challenge after a commitment is a uniform coordinate but rarely.
 -/
 

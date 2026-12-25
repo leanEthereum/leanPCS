@@ -134,7 +134,8 @@ theorem always_recorded_acceptsT (index : LeanPcs.Commitment) (attempt : Securit
       · rw [PcsUse.recorded_pure]
         rintro reads hr
         cases hr
-        refine ⟨input, hin, hc.mono fun _ ↦ mem_commitQueries_append_left, fun claims' h' ↦ ?_, fun vs computed h' ↦ by cases h'⟩
+        refine ⟨input, hin, hc.mono fun _ ↦ mem_commitQueries_append_left, fun claims' h' ↦ ?_,
+            fun vs computed h' ↦ by cases h'⟩
         rw [hcl] at h'
         cases h'
         exact hp2.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)

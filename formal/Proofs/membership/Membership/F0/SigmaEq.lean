@@ -709,7 +709,8 @@ theorem paddedRows_membership5 : paddedRows (Spec.Membership.membership 22) = Pa
   have hi : i < 2 ^ 22 := by rwa [paddedRows_size, size5] at h1
   have e1 := paddedRows_getD (Spec.Membership.membership 22) i (by rw [size5]; exact hi)
   have e2 := PaddedCircuit.prows_getD i hi
-  have g1 : (paddedRows (Spec.Membership.membership 22))[i] = (paddedRows (Spec.Membership.membership 22)).getD i idle := by
+  have g1 : (paddedRows (Spec.Membership.membership 22))[i] =
+      (paddedRows (Spec.Membership.membership 22)).getD i idle := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h1, Option.getD_some]
   have g2 : PaddedCircuit.PR[i] = PaddedCircuit.PR.getD i idle := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2, Option.getD_some]
@@ -722,7 +723,9 @@ theorem paddedSigma_agree :
     Spec.Membership.paddedSigma (Spec.Membership.membership 22) = PaddedCircuit.paddedSigma := by
   have hU := PaddedCircuit.usedR_le
   have hN : qr.2.rows.size + 504 ≤ 2 ^ 22 := size_lt_random.trans (Nat.sub_le _ _)
-  have h := paddedSigma_eq (Spec.Membership.membership 22) (by rw [logRows5]; exact sigma_eq_wiring 22) (by rw [size5, logRows5])
+  have h :=
+      paddedSigma_eq (Spec.Membership.membership 22) (by rw [logRows5]; exact sigma_eq_wiring 22)
+      (by rw [size5, logRows5])
     (by rw [usedRows5, size5]; exact hU.trans (Nat.sub_le _ _))
     (fun r hr a ha => by
       rw [size5] at hr ⊢
@@ -734,7 +737,8 @@ theorem paddedSigma_agree :
       · exact key_below (N := 2 ^ 22) hN hb.2.2 h)
     (fun x hx a ha => by
       rw [usedRows5] at hx ⊢
-      exact slot_lt_of_below (N := PaddedCircuit.usedR) (le_of_eq PaddedCircuit.usedR_eq.symm) (hU.trans (Nat.sub_le _ _)) hx ha)
+      exact slot_lt_of_below (N := PaddedCircuit.usedR) (le_of_eq PaddedCircuit.usedR_eq.symm)
+          (hU.trans (Nat.sub_le _ _)) hx ha)
   rw [h]
   unfold paddedWiring PaddedCircuit.paddedSigma
   rw [paddedRows_membership5, logRows5]

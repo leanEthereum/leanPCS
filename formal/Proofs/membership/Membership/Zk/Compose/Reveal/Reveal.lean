@@ -235,7 +235,8 @@ theorem lin_surjective {s : E} (hs : s ∉ Set.range (algebraMap K E)) {L : K �
     ring
   have hc2 : ∀ c, (revealLin L s t x (c, 0)).2.1 = κ * ((s + 1) * F c 0 + F c 1) := by
     intro c
-    simp only [revealLin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, g0, g1, Finset.mul_sum, ← Finset.sum_add_distrib, Pi.zero_apply]
+    simp only [revealLin, AddMonoidHom.coe_mk, ZeroHom.coe_mk, F, combo_apply, recipW, g0, g1, Finset.mul_sum,
+        ← Finset.sum_add_distrib, Pi.zero_apply]
     refine Finset.sum_congr rfl fun i _ ↦ ?_
     rw [(hw i).2.2.2]
     simp only [div_eq_mul_inv, map_one, map_zero, τ]

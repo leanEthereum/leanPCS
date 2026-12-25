@@ -56,7 +56,8 @@ def check (d : Dump) : IO Bool := do
     E.ofLimbs (rustHeap.getD (3 * i) 0) (rustHeap.getD (3 * i + 1) 0) (rustHeap.getD (3 * i + 2) 0)
   let okHeap ← report "c2: heap" ((heap.getD #[]).toList.map showE) (rustHeapE.map showE)
   let okRoot := (heap.getD #[]).getD 1 0 == expectedRoot weights beta trace.shape.logBytecode
-  IO.println s!"{if okRoot then "ok  " else "FAIL"} c2: the heap's root is the boundary's ratio ({(← IO.monoMsNow) - t0} ms)"
+  IO.println s!"{if okRoot then "ok
+      " else "FAIL"} c2: the heap's root is the boundary's ratio ({(← IO.monoMsNow) - t0} ms)"
   -- `C2`.
   let t1 ← IO.monoMsNow
   match c2Of trace program z alphas beta gamma with

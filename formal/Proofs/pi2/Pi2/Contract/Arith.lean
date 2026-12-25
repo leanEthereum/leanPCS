@@ -127,7 +127,8 @@ theorem back?_is {is : Array Nat} {es : Array E} (h : C.IsA is es) :
     · exact h0
   have e1 : is.back? = atR is (is.size - 1) := by simp [Array.back?, atR]
   have e2 : es.back! = at! es (es.size - 1) := by
-    simp [Array.back!, at!, Array.getD_eq_getD_getElem?, getElem!_def, Array.getElem?_eq_getElem (by omega : es.size - 1 < es.size)]
+    simp [Array.back!, at!, Array.getD_eq_getD_getElem?, getElem!_def,
+        Array.getElem?_eq_getElem (by omega : es.size - 1 < es.size)]
   rw [e1] at hk
   rw [e2, ← hl]
   exact C.atR_is h _ k hk
@@ -331,11 +332,13 @@ theorem frobR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (frobR C.ix x) fun k 
   apply Holds.bind
   intro u hu
   have hun := look_spec C.hix hu
-  have hU : C.Is u ⟨e.c1, e.c2, 0⟩ := ⟨by rw [Ctx.V, V_bits64 C.hg C.d hun hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hun]⟩
+  have hU : C.Is u ⟨e.c1, e.c2, 0⟩ :=
+      ⟨by rw [Ctx.V, V_bits64 C.hg C.d hun hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hun]⟩
   apply Holds.bind
   intro v hv
   have hvn := look_spec C.hix hv
-  have hV : C.Is v ⟨e.c2, 0, 0⟩ := ⟨by rw [Ctx.V, V_bits128 C.hg C.d hvn hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hvn]⟩
+  have hV : C.Is v ⟨e.c2, 0, 0⟩ :=
+      ⟨by rw [Ctx.V, V_bits128 C.hg C.d hvn hx.2, show Base.Evm.V C.g C.d x = e from hx.1], by simp [isWord, hvn]⟩
   apply Holds.bind
   refine (C.cnst_is _).weaken fun c1 hc1 ↦ ?_
   apply Holds.bind
@@ -352,7 +355,8 @@ theorem frobR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (frobR C.ix x) fun k 
 /-- `inverseR` gives the inverse. -/
 theorem inverseR_is {x : Nat} {e : E} (hx : C.Is x e) : Holds (inverseR C.ix x) fun k ↦ C.Is k e⁻¹ := by
   unfold inverseR
-  refine (inverseWith_spec C.hg C.hix C.d (fun a ha k hk ↦ ?_) hx.2).weaken fun k hk ↦ ⟨by rw [Ctx.V, hk.1, show Base.Evm.V C.g C.d x = e from hx.1], hk.2⟩
+  refine (inverseWith_spec C.hg C.hix C.d (fun a ha k hk ↦ ?_) hx.2).weaken fun k hk ↦
+      ⟨by rw [Ctx.V, hk.1, show Base.Evm.V C.g C.d x = e from hx.1], hk.2⟩
   have := C.frobR_is (x := a) ⟨rfl, ha⟩ k hk
   exact ⟨this.1, this.2⟩
 
@@ -471,7 +475,8 @@ omit C in
 theorem size_sqFold (rho : E) (n : Nat) : (sqFold rho n).size = n + 1 := by
   induction n with
   | zero => rfl
-  | succ n ih => simp only [sqFold, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_push,
+  | succ n
+      ih => simp only [sqFold, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_push,
                      Nat.add_right_cancel_iff] at ih ⊢; exact ih
 
 omit C in

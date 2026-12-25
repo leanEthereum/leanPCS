@@ -31,7 +31,7 @@ public import Pi2.Piop.Block
 /-!
 # π2's PIOP
 
-The soundness of π2v10's PIOP at the polynomial level, both folds (D8t's fold values, S32's block fold), in counting form
-(each round: at most so many bad challenges), for the soundness proof to compose with leanPCS's extraction and the
+The soundness of π2v10's PIOP at the polynomial level, both folds (D8t's fold values, S32's block fold), in counting
+form (each round: at most so many bad challenges), for the soundness proof to compose with leanPCS's extraction and the
 Fiat–Shamir layer. `Pi2.Piop.Relation` lists the rounds.
 -/

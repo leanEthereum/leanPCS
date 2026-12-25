@@ -87,7 +87,7 @@ theorem groupStep_spec (c : Circuit) (f : Nat → E) (P : Pair → Nat → Prop)
       unfold groupStep
       simp only
       split
-      · rename_i i hfind
+      next i hfind =>
         intro g hgm j hj
         rw [Array.toList_modify] at hgm
         rcases mem_modify_of hgm with hg' | ⟨hi, rfl⟩
@@ -112,7 +112,7 @@ theorem groupStep_spec (c : Circuit) (f : Nat → E) (P : Pair → Nat → Prop)
       unfold groupStep
       simp only
       split
-      · rename_i i hfind
+      next i hfind =>
         obtain ⟨hi, -, -⟩ := Array.findIdx?_eq_some_iff_getElem.mp hfind
         rw [Array.toList_modify, gsum_modify f _ gs.toList i (by simpa using hi)]
         simp only [List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]

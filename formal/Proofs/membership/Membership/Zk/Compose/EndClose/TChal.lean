@@ -354,7 +354,8 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
     Common.Interactive.prEvent_exists_mem_list_le _ _ (fun k y ↦ simKey σ (firstInput (data y)) = k) fun _ _ ↦
       hpt _ fun _ _ h h' ↦ simKey_injective hok (h.trans h'.symm)
   have he := prEvent_firstInput_msg_le σ data hdata (simKey σ x :: L)
-  refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_cap_eq Common.KState320.zero.2)
+  refine (prEvent_mono _ _ _ fun y hy ↦
+      ?_).trans ((prEvent_or_le _ _ _).trans (add_le_add (prEvent_cap_eq Common.KState320.zero.2)
     ((prEvent_or_le _ _ _).trans (add_le_add hb ((prEvent_or_le _ _ _).trans (add_le_add hc
       ((prEvent_or_le _ _ _).trans (add_le_add hd he)))))))) |>.trans ?_
   · by_contra hn

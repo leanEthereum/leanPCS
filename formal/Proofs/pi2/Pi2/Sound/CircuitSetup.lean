@@ -3,6 +3,7 @@ module
 public import Pi2.Sound.Good
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
+public import Base.Ntt.Novel
 
 /-!
 # The setup's words are `σ`'s
@@ -47,13 +48,14 @@ theorem ssF_shift {m o : ℕ} (ho : 2 ^ m ∣ o) (a : ℕ → K) :
     have hlo : 2 ^ (l + 1) ∣ o := (Nat.pow_dvd_pow 2 hl).trans ho
     have hbit : (p + o).testBit l = p.testBit l := by
       obtain ⟨q, rfl⟩ := hlo
-      rw [Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_eq_decide_div_mod_eq, show p + 2 ^ (l + 1) * q = p + 2 ^ l * (2 * q) by ring,
+      rw [Nat.testBit_eq_decide_div_mod_eq, Nat.testBit_eq_decide_div_mod_eq, show p + 2 ^ (l + 1) * q = p + 2 ^ l *
+          (2 * q) by ring,
         Nat.add_mul_div_left _ _ (Nat.two_pow_pos l), Nat.add_mul_mod_self_left]
     show ssLayer l _ p = ssLayer l _ (p + o)
     unfold ssLayer
     rw [hbit]
     split
-    · rename_i h
+    next h =>
       have hp : 2 ^ l ≤ p := Nat.ge_two_pow_of_testBit h
       rw [ih (by omega) p, ih (by omega) (p - 2 ^ l), show p - 2 ^ l + o = p + o - 2 ^ l by omega]
     · exact ih (by omega) p
@@ -130,10 +132,6 @@ theorem bSum_subsetSumsF (d : ℕ → K) : ∀ (m : ℕ) (a : ℕ → K),
 
 /-! ## Subset sums, on arrays -/
 
-/-- In bounds, `getD` of `Array.ofFn f` is `f`. -/
-theorem getD_ofFn {n : ℕ} (f : Fin n → K) {p : ℕ} (hp : p < n) : (Array.ofFn f).getD p 0 = f ⟨p, hp⟩ := by
-  simp [Array.getD_eq_getD_getElem?, hp]
-
 /-- **`subsetSums` is `ssF`** on the array's entries. -/
 theorem subsetSums_getD (a : Array K) : ∀ (m p : ℕ), p < a.size →
     (subsetSums m a).getD p 0 = ssF m (fun q ↦ a.getD q 0) p := by
@@ -153,7 +151,7 @@ theorem subsetSums_getD (a : Array K) : ∀ (m p : ℕ), p < a.size →
     generalize hA : (List.range m).foldl _ a = A at ih hsize
     have hAs : A.size = a.size := by rw [← hA]; exact hsize m
     have hpA : p < A.size := by rw [hAs]; exact hp
-    rw [getD_ofFn _ hpA]
+    rw [Base.Novel.getD_ofFn _ hpA]
     show _ = ssLayer m _ p
     unfold ssLayer
     by_cases hb : p.testBit m = true
@@ -231,7 +229,7 @@ theorem valueAt_setupWords (c : Circuit) (h16 : minLogStack ≤ c.logN) (h36 : c
         (Array.ofFn (n := 2 ^ c.logN) fun j ↦ point (c.sigma.getD j.val 0)))).toList i := by
     unfold valueAt
     exact sum_congr rfl fun k hk ↦ by rw [hw k (mem_range.mp hk)]
-  rw [hval, valueAt_subsetSums h36 _ Array.size_ofFn hi, getD_ofFn _ hi]
+  rw [hval, valueAt_subsetSums h36 _ Array.size_ofFn hi, Base.Novel.getD_ofFn _ hi]
 
 /-- **The setup's polynomial sends `ω_i` to `ω_(σ(i))`** on `V_m`. -/
 theorem sigmaPolyOf_eval_omega (inst : Instance) (h16 : minLogStack ≤ inst.circuit.logN)

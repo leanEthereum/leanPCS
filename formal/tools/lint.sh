@@ -5,9 +5,10 @@
 # It checks this repository's Lean files, not the vendored ones (`formal/VENDORED.md`), and fails on
 #   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
 #   * an option the allow-list `tools/lint-allow.txt` does not grant (lines `FILE<TAB>WHAT<TAB>REASON`, `FILE` a path
-#     from `formal/` or `*` for every file): `maxHeartbeats` (`set_option maxHeartbeats`,
-#     `synthInstance.maxHeartbeats`) or `maxRecDepth`, scoped or not (`WHAT` the option); a `set_option` for the
-#     whole file, not scoped by `in` (`WHAT` the option's name); `import all` (`WHAT` `import all`);
+#     from `formal/`, `DIR/` for the files under a directory, or `*` for every file): `maxHeartbeats`
+#     (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`) or `maxRecDepth`, scoped or not (`WHAT` the option);
+#     a `set_option` for the whole file, not scoped by `in` (`WHAT` the option's name); `import all` (`WHAT`
+#     `import all`); a line over 120 columns, in characters (`WHAT` `long lines`: generated data);
 #   * a `set_option` without its reason: a `--` comment on its line or the line above (or above the `set_option` it
 #     follows);
 #   * a leftover of interactive work: `exact?`, `apply?`, `rw?`, `simp?`, `simp_all?`, `aesop?`,
@@ -68,15 +69,24 @@ check "sorry, admit, native_decide or the kernel bypassed" '(|.*[^A-Za-z0-9_.?])
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
 # The allow-list: `FILE<TAB>WHAT` pairs (`*` for every file).
 allow=$(grep -v '^#' tools/lint-allow.txt | grep -v '^ *$' | awk -F'\t' 'NF < 3 || $3 == "" { print "lint-allow.txt: no reason: " $0 > "/dev/stderr" } { print $1 "\t" $2 }')
-granted() {  # granted FILE WHAT
-  printf '%s\n' "$allow" | grep -qxF -e "$1	$2" -e "*	$2"
+granted() {  # granted FILE WHAT: an entry for FILE, for a directory holding it (`DIR/`) or for every file (`*`)
+  local d=$1
+  printf '%s\n' "$allow" | grep -qxF -e "$1	$2" -e "*	$2" && return 0
+  while [ "${d%/*}" != "$d" ]; do
+    d=${d%/*}
+    printf '%s\n' "$allow" | grep -qxF "$d/	$2" && return 0
+  done
+  return 1
 }
+# `deny` ends a pipeline, so runs in a subshell: it records a failure in a file, read at the end.
+denied=$(mktemp) || exit 2
+trap 'rm -f "$denied"' EXIT
 deny() {  # deny TITLE < lines `FILE:LINE:WHAT:TEXT`: those the allow-list does not grant
   local out="" f l w t
   while IFS=: read -r f l w t; do
     granted "$f" "$w" || out="$out$f:$l: $t"$'\n'
   done
-  if [ -n "$out" ]; then printf '%s\n' "== $1" "${out%$'\n'}"; fail=1; fi
+  if [ -n "$out" ]; then printf '%s\n' "== $1" "${out%$'\n'}"; echo "$1" >> "$denied"; fi
 }
 printf '%s\n' "$code" | awk -F: '{ t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
   t ~ /maxHeartbeats/ { print $1 ":" $2 ":maxHeartbeats:" t }' | deny "a heartbeat override"
@@ -98,6 +108,13 @@ noreason=$(awk '
   /^[ \t]*set_option / && $0 !~ /--/ && prev !~ /^[ \t]*(--|set_option )/ { print FILENAME ":" FNR ": " $0 }
   $0 !~ /^[ \t]*$/ { prev = $0 }' $files)
 if [ -n "$noreason" ]; then printf '%s\n' "== a set_option without a reason (a -- comment on its line or above)" "$noreason"; fail=1; fi
+# Lines over 120 columns, counted in characters (UTF-8 continuation bytes left out), comments and strings included:
+# one report a file, with its first such line.
+LC_ALL=C awk '
+  { t = $0; gsub(/[\200-\277]/, "", t) }
+  length(t) > 120 { n[FILENAME]++; if (!(FILENAME in first)) first[FILENAME] = FNR }
+  END { for (f in n) print f ":" first[f] ":long lines:" n[f] " lines over 120 columns" }' $files | sort |
+  deny "a line over 120 columns"
 check "a leftover of interactive work" '(|.*[^A-Za-z0-9_])(exact\?|apply\?|rw\?|simp\?|simp_all\?|aesop\?|show_term|#exit|dbg_trace|trace_state)|.*set_option (trace\.|profiler)'
 bare=$(printf '%s\n' "$code" | awk -F: '
   { t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
@@ -134,5 +151,6 @@ for lake in Proofs/*/lakefile.toml; do
   if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not import (directly or not)" "$unaudited"; fail=1; fi
 done
 
+if [ -s "$denied" ]; then fail=1; fi
 if [ $fail -eq 0 ]; then echo "lint: $(echo "$files" | wc -l | tr -d ' ') files clean"; fi
 exit $fail

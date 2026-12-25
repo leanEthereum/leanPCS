@@ -10,8 +10,8 @@ public import Pi2.Eval.Sound.Checks
 `Checks fold cells` (`Pi2.Sound.Holds`) asks, at every deployment of the fold and every π1 setup commitment (the
 model's is random), the instance's `Facts`, its shape, and the circuit part (`CircuitSound`). Each is a consequence
 of one evaluable check at that setup commitment (`setupCheck`: the compiled circuit's, `Pi2.Circuit.acceptsCheck`,
-its layout's, `layoutCheck`, and with the block fold the view's `blockDiagonal`, `blockCheck`), `σ`'s setup words taking the layout's tags (`sigmaPolyOf_eval_omega`):
-`checks_of`.
+its layout's, `layoutCheck`, and with the block fold the view's `blockDiagonal`, `blockCheck`), `σ`'s setup words taking
+the layout's tags (`sigmaPolyOf_eval_omega`): `checks_of`.
 
 The check is a part of the completeness side's `Pi2.Complete.witnessCheck`, which is evaluated at the deployed setup
 commitments (`deployedSetups`) and assumed uniform in the setup commitment (`Pi2.Complete.WitnessUniform`); from
@@ -42,7 +42,8 @@ theorem setupCheck_spec (h : setupCheck d st.pi1 = true) :
     acceptsCheck d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1)
         = true ∧
       layoutCheck d.fold (Spec.Pi1.record d.pi1Shape st.pi1)
-        (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
+        (compileLayout d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1)
+            (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
         (runFlow d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
         (runTrace d.fold.rows (Spec.Pi1.record d.pi1Shape st.pi1) (Spec.Pi1.contractIv d.pi1Shape programIv st.pi1))
         = true ∧
@@ -53,7 +54,9 @@ theorem setupCheck_spec (h : setupCheck d st.pi1 = true) :
 theorem sigma_of (h : setupCheck d st.pi1 = true) :
     ∀ i < 2 ^ (instanceAt d st).circuit.logN, (sigmaPolyOf (instanceAt d st)).eval (omega i) =
       omega ((instanceAt d st).circuit.sigma.getD i 0) := by
-  obtain ⟨h16, h24, -⟩ := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2.1).shape
+  have hS := shapeOk_spec (layoutCheck_spec (setupCheck_spec h).2.1).shape
+  have h16 := hS.logN_ge
+  have h24 := hS.logN_le
   rw [← instanceAt_circuit_layout] at h16 h24
   exact fun i hi ↦ sigmaPolyOf_eval_omega _ h16 (by unfold extBasis; omega) hi
 
@@ -102,7 +105,8 @@ theorem facts_of (h : setupCheck d st.pi1 = true) : Facts (instanceAt d st) := b
 theorem circuitSound_of (h : setupCheck d st.pi1 = true) :
     CircuitSound d st (streamCells d st.pi1) := by
   intro W P hashes hP hlen h40 hsat
-  exact circuit_sound (instanceAt_circuit_layout d st) (setupCheck_spec h).1 (setupCheck_spec h).2.1 (sigma_of h) W P hashes
+  exact circuit_sound (instanceAt_circuit_layout d st) (setupCheck_spec h).1 (setupCheck_spec h).2.1
+      (sigma_of h) W P hashes
     hP hlen h40 hsat
 
 end Of

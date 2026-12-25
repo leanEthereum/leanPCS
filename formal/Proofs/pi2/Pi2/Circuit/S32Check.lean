@@ -154,7 +154,8 @@ theorem s32Inst_rel (hok : F.ok c = true) (hw : Satisfied c w) (hI : s32InstOk c
     rfl
 
 /-- **A checked S32 instance computes Keccak-f[1600]**: on a satisfying witness whose θ rows hold the bits of a state
-`s` (lane `l` of slice `z` at table cell `l`, placed at `at32 l`), the χ rows push `keccakF1600 s`, on the planes made. -/
+`s` (lane `l` of slice `z` at table cell `l`, placed at `at32 l`), the χ rows push `keccakF1600 s`, on the planes
+made. -/
 theorem s32_inst_keccakF (hok : F.ok c = true) (hw : Satisfied c w) (hI : s32InstOk c F I = true)
     (s : KeccakState) (hs : ∀ l < 25, ∀ z < 64, w (I.rw 0 z + at32 l) = wordsOf s l z) :
     ∀ l < 25, l / 5 < I.planes → ∀ z < 64, s32Out c I w l z = wordsOf (keccakF1600 s) l z :=

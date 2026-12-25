@@ -539,8 +539,8 @@ end Strategy
 
 /-! ## The masks drawn -/
 
-/-- **The run after the environment's choice against the ideal commitment**: the event of the opening is on the challenges of the history (`OpenedIn`), and `G`
-bounds the views of the ideal challenges that are in `B`. -/
+/-- **The run after the environment's choice against the ideal commitment**: the event of the opening is on the
+challenges of the history (`OpenedIn`), and `G` bounds the views of the ideal challenges that are in `B`. -/
 theorem runHas_le (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
     (c : EnvChoice × (RomSim × RomCache)) (hvalid : ZkLayout.Valid c.1.n c.1.logInvRate)
     (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}

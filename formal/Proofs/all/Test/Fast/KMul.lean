@@ -121,7 +121,8 @@ theorem clN_xor_left (n a a' b : Nat) : clN n (a ^^^ a') b = clN n a b ^^^ clN n
   | succ n ih =>
     simp only [clN, Nat.testBit_xor, xor_div_two, ih]
     cases a.testBit 0 <;> cases a'.testBit 0 <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, Bool.xor_false, Bool.false_xor, Bool.xor_self, Nat.zero_xor, Nat.xor_assoc, xor_left_comm', xor_cancel_left']
+      simp only [Bool.false_eq_true, ↓reduceIte, Bool.xor_false, Bool.false_xor, Bool.xor_self, Nat.zero_xor,
+          Nat.xor_assoc, xor_left_comm', xor_cancel_left']
 
 theorem clN_mul_pow_right (n a b s : Nat) : clN n a (b * 2 ^ s) = clN n a b * 2 ^ s := by
   induction n generalizing a b with
@@ -144,7 +145,8 @@ theorem clN_mul_pow_zero (s a b : Nat) : clN s (a * 2 ^ s) b = 0 := by
   induction s generalizing a b with
   | zero => rfl
   | succ s ih =>
-    rw [clN, show a * 2 ^ (s + 1) / 2 = a * 2 ^ s by rw [Nat.pow_succ, ← Nat.mul_assoc, Nat.mul_div_cancel _ (by omega)],
+    rw [clN, show a * 2 ^ (s + 1) / 2 = a *
+        2 ^ s by rw [Nat.pow_succ, ← Nat.mul_assoc, Nat.mul_div_cancel _ (by omega)],
       ih, testBit_mul_pow]
     simp
 
