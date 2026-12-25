@@ -85,6 +85,19 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     stores a folded layer under `STREAM_MIN_BYTES` (32 MiB) as usual, not with streaming stores (a low-memory window's
     is read again from the cache).
 
+- **`h40` is SHAKE256-320** (2026-12-25): `h40(tag, x)` is the first 40 bytes of SHAKE256 of `tag32 || x`, not
+  `keccak256(tag32 || x || 0x00) || keccak256(tag32 || x || 0x01)[..8]`; the statement is still
+  `h40("leanPCS-statement", h40("leanPCS-claim", c_1) || ... || h40("leanPCS-claim", c_k))`.
+  - `lean_pcs_verifier`: `src/statement.rs`'s `h40` (its known answers by Python's `hashlib.shake_256`);
+  - the guest: a claim's hash (`pcs_claim`) and a statement's (`pcs_statement`) are one SHAKE256 sponge each
+    (`pcs_shake`, as the claim's seed already was), padding 0x1F after the input and 0x80 at its last block's last
+    byte; `pcs_keccak` and `pcs_keccak_tail` (two Keccak-256 last blocks after one shared chain, a counter byte each)
+    are gone, and the shapes (`pcs_claim_shape`, `pcs_statement_shape`) give one padding byte. An `h40` costs one
+    Keccak-f row fewer. A statement of six claims is two whole blocks, its last block the padding alone (`j = 0`);
+  - `aggregation`: `placeholders.rs` checks where the guest puts the padding byte of a claim (its last cell, at byte
+    `10 - 8 (n % 2)`), in place of the counter's room in the last block.
+
+  The aggregate proofs are no longer leanVM 6a633f64's: they attest the new statements.
 - **Removed: what this repository does not reach** (2026-12-21; what the aggregation needs is back since 2026-12-23,
   above):
   - `bench_harness` prints its trace tree's percentages with its own `pretty_f64` (`src/trace.rs`), not `isa`'s;
