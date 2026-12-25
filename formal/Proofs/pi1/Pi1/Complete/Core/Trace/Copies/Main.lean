@@ -142,17 +142,17 @@ theorem env_facts (hv : KvHolds program publicInput witness) (hfit : Fits shape 
 padding. -/
 theorem outOk_of (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
     {trace : Trace} (htr : traceOf shape program publicInput witness = some trace) : OutOk trace := by
-  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit (Pi1.Complete.Core.Trace.length_of_traceOf htr)
+  obtain ⟨sf, ⟨_, hsf, hsf0⟩, hof, hc, hshape⟩ := traceOf_some hv hfit (Pi1.Complete.Core.Trace.length_of_traceOf htr)
   rw [hof, Option.some.injEq] at htr
   subst htr
   obtain ⟨hmi, hci, hrun⟩ := env_facts hv hfit
-  have hinv : Sha3Inv sf := traceRun_sha3 hmi hci _ _ _ _ _ hrun rfl rfl hsf (fun r hr ↦ by
-    simp [startOf, Array.getD_eq_getD_getElem?, opSha3, nTables] at hr)
+  have hinv : Sha3Inv sf := hsf0 ▸ Sha3Inv.ordered (traceRun_sha3 hmi hci _ _ _ _ _ hrun rfl rfl hsf (fun r hr ↦ by
+    simp [startOf, Array.getD_eq_getD_getElem?, opSha3, nTables] at hr))
   have hp : PowOk (envOf shape program witness) := powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl
   have hok : StateOk shape.logMemory shape.logBytecode sf :=
-    traceRun_ok hp _ _ _ ⟨by simp [startOf], by simp [startOf], by simp [startOf],
+    hsf0 ▸ StateOk.ordered (traceRun_ok hp _ _ _ ⟨by simp [startOf], by simp [startOf], by simp [startOf],
       fun t r hr ↦ by simp [startOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at hr; split at hr <;>
-        simp at hr⟩ hsf
+        simp at hr⟩ hsf)
   obtain ⟨hn, -, -, -⟩ := hok
   have hheights : (traceOfState shape program publicInput witness sf).shape.heights = shape.heights := by
     rw [hshape, ← heights_of_fits hfit]; rfl

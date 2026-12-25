@@ -256,12 +256,24 @@ theorem bcList_final (sf : TraceState) (hlb : program.logSize = shape.logBytecod
 
 end Placed
 
+/-- The ordered state's tuples of a side are the run's, permuted. -/
+theorem sideOf_ordered (s : TraceState) (side : Flushes → List (List Form)) :
+    (sideOf s.ordered side).Perm (sideOf s side) := by
+  unfold sideOf
+  exact flatMap_perm _ _ _ fun t _ ↦ (ordered_rows_perm s t).flatMap_right _
+
+/-- The ordered state keeps the bus's balance. -/
+theorem Inv.ordered {env : TraceEnv} {s₀ s : TraceState} (h : Inv env s₀ s) : Inv env s₀ s.ordered := by
+  unfold Inv at h ⊢
+  exact (((sideOf_ordered s (·.push)).append_right _).trans h).trans
+    ((sideOf_ordered s (·.pull)).symm.append_right (boundary env s))
+
 /-- **The bus of the honest trace balances**: for a valid execution fitting the shape, the tuples `traceOf`'s trace
 pushes are a permutation of those it pulls. -/
 theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput : Spec.Bytes} {witness : Witness}
     {trace : Trace} (hv : KvHolds program publicInput witness) (hfit : Fits shape program witness = true)
     (htr : traceOf shape program publicInput witness = some trace) : BusBalanced trace program := by
-  obtain ⟨sf, hsf, htr', hc, -⟩ := traceOf_some hv hfit (length_of_traceOf htr)
+  obtain ⟨sf, ⟨s0, hsf, hsf0⟩, htr', hc, -⟩ := traceOf_some hv hfit (length_of_traceOf htr)
   rw [htr] at htr'
   cases htr'
   have hfit' := hfit
@@ -274,14 +286,21 @@ theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput
   have hrun' : run (envOf shape program witness).program shape.logMemory (envOf shape program witness).memory
       witness.steps State.initial = some (State.final program) := by rw [← hlm]; exact hrun
   -- The run keeps the balance from the start.
-  obtain ⟨hinv, hpcf, hfpf, hm, hb, hn⟩ := run_inv (memIndexed_envOf hm32)
+  obtain ⟨hinv0, hpcf0, hfpf0, hm0, hb0, hn0⟩ := run_inv (memIndexed_envOf hm32)
     (codeIndexed_envOf hlb (by rw [← hlb]; exact hlb32)) hpow hm32 hlb32 (startOf shape) witness.steps (startOf shape)
-    sf State.initial (State.final program) hrun' hsf rfl rfl (start_inv hlb).1 (start_inv hlb).2
+    s0 State.initial (State.final program) hrun' hsf rfl rfl (start_inv hlb).1 (start_inv hlb).2
+  -- The trace's rows are the run's, `SHA3`'s permuted: the same facts.
+  have hinv : Inv (envOf shape program witness) (startOf shape) sf := by rw [hsf0]; exact hinv0.ordered
+  have hpcf : sf.pc = (State.final program).pc := by rw [hsf0]; exact hpcf0
+  have hfpf : sf.fp = (State.final program).fp := by rw [hsf0]; exact hfpf0
+  have hm : sf.memoryReads.size = 2 ^ shape.logMemory := by rw [hsf0]; exact hm0
+  have hb : sf.bytecodeReads.size = 2 ^ (envOf shape program witness).program.logSize := by rw [hsf0]; exact hb0
+  have hn : sf.rows.size = nTables := by rw [hsf0, ordered_rows_size]; exact hn0
   -- The placed tables' active rows are the run's rows.
   have hok : StateOk shape.logMemory shape.logBytecode sf :=
-    traceRun_ok (powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl) witness.steps (startOf shape) sf
-      ⟨by simp [startOf], by simp [startOf], by simp [startOf], fun t row hr ↦ by
-        rw [rows_startOf] at hr; simp at hr⟩ hsf
+    hsf0 ▸ StateOk.ordered (traceRun_ok (powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl)
+      witness.steps (startOf shape) s0 ⟨by simp [startOf], by simp [startOf], by simp [startOf], fun t row hr ↦ by
+        rw [rows_startOf] at hr; simp at hr⟩ hsf)
   have hrow : ∀ t, ∀ row ∈ (sf.rows.getD t #[]).toList, row.size = (tables.getD t default).width :=
     fun t row hr ↦ by have := (hok.2.2.2 t row hr).1; simpa using this
   have hh : (sf.rows.toList.map (·.size)).map log2Ceil = shape.heights := by

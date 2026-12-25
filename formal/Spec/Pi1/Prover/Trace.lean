@@ -21,6 +21,8 @@ bytecode's final counts.
 * **Placement** (`Trace::place`): a height-`r` table's `rows` active rows at `active_positions(rows, r)`, in order, its
   padding rows elsewhere; a padding row is zero but for its counters, `1`, and `SHA3`'s output lanes, those of the step
   of the zero state (`Keccak-f(END_BIT · e₁₆)`, `Trace::load`).
+* **Order**: a table's active rows in execution order, but `SHA3`'s in leanVM's interleaved order
+  (`TraceState.ordered`), as the dump writes them.
 -/
 
 @[expose] public section
@@ -147,6 +149,25 @@ def traceRun (env : TraceEnv) : Nat → TraceState → Option TraceState
   | 0, s => some s
   | n + 1, s => if s.pc = env.program.finalPc then none else traceStep env s >>= traceRun env n
 
+/-! ## leanVM's order of the `SHA3` rows -/
+
+/-- Three of `steps`, then one of `dummies`, in turn; the steps left over after the last dummy at the end. -/
+def weave {α : Type} : List α → List α → List α
+  | steps, [] => steps
+  | steps, d :: ds => steps.take 3 ++ d :: weave (steps.drop 3) ds
+
+/-- **leanVM `9d50c92a3`'s `hash_flock::interleave_dummies`**: rows whose number is a multiple of four have their
+last quarter moved onto every fourth row, each after three of the others in order; other rows are left alone. -/
+def interleaveDummies {α : Type} (rows : Array α) : Array α :=
+  if rows.size % 4 = 0 then
+    (weave (rows.toList.take (3 * (rows.size / 4))) (rows.toList.drop (3 * (rows.size / 4)))).toArray
+  else rows
+
+/-- **The run's rows in the trace's order**: leanVM's interpreter interleaves the `SHA3` rows
+(`interleaveDummies`) and the dump keeps that order (`dump_keccak/trace_dump.rs`), a permutation of the executed rows;
+the other tables in execution order. -/
+def TraceState.ordered (s : TraceState) : TraceState := { s with rows := s.rows.modify opSha3 interleaveDummies }
+
 /-! ## The placed tables -/
 
 /-- **The padding row's value** of table `t`'s column `c` (`Trace::load`, `Trace::place`): `1` for a counter, the
@@ -181,7 +202,7 @@ def traceOf (shape : Shape) (program : Program) (publicInput : Bytes) (witness :
     powerIndex (powers.extract 0 (2 ^ lb)), powers⟩
   let start : TraceState :=
     ⟨1, 1, Array.replicate (2 ^ lm) 0, Array.replicate (2 ^ lb) 0, Array.replicate nTables #[]⟩
-  let s ← traceRun env witness.steps start
+  let s := (← traceRun env witness.steps start).ordered
   let counts := s.rows.toList.map (·.size)
   guard (counts.map log2Ceil = shape.heights)
   pure ⟨⟨lm, lb, counts⟩,

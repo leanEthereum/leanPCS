@@ -50,6 +50,9 @@ public def main (args : List String) : IO UInt32 := do
     | .error e =>
       IO.println s!"error: {e}"
       failed := true
+  if selected.isEmpty then
+    IO.println "FAIL no deployment matches"
+    return 1
   if selected.length < deployments.length then
     IO.println s!"partial: {selected.length} of {deployments.length} deployments checked"
   return if failed then 1 else 0

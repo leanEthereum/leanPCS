@@ -31,7 +31,8 @@ def claimTag : Bytes := ascii "leanPCS-claim"
 /-- The tag of a statement (`STATEMENT_TAG`). -/
 def statementTag : Bytes := ascii "leanPCS-statement"
 
-/-- A tag of at most 32 bytes, then zeros to 32 bytes (`tag32`). -/
+/-- A tag of at most 32 bytes, then zeros to 32 bytes (`tag32`; the Rust asserts the length, this truncates a longer
+tag: both tags used are shorter). -/
 def tag32 (tag : Bytes) : Bytes := tag.take tagBytes ++ List.replicate (tagBytes - tag.length) 0
 
 section With

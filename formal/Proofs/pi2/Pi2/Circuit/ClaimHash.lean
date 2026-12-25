@@ -118,7 +118,6 @@ theorem chain_shake (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array In
     chain_sound hok hw (by decide) hc hI hsz hm _ (by omega) (p / 64) (by omega) (fun _ ↦ by omega) (p % 64)
       (Nat.mod_lt _ (by decide)), shake320_bit _ hp, show m.size / 1088 = D.length / 136 by omega, wordsOf,
     show 64 * (p / 64) + p % 64 = p by omega]
-  rfl
 
 /-- **A hashed claim's hash bits are SHAKE256-320's**, its message spelling `D`. -/
 theorem hash_bits (hok : F.ok c = true) (hw : Satisfied c w) {insts : Array InstIO} (hI : ∀ I ∈ insts, I.Sound c w)

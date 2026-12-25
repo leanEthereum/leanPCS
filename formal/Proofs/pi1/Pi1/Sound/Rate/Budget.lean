@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Sound.Rate.Fresh
+public import PcsUse.Budget
 
 /-!
 # Fresh rate answers, on a budget
@@ -14,8 +15,8 @@ message added raises the potential by at most `κ`.
 **`freshRate_budget_le`**: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, from `D [] = 0`, a message gets its
 first rate answer in its bad set with probability at most `Q · κ / 2^1088 + Q² / 2^508`. Its parts:
 
-* `prEvent_simRun_budget_le`: `PcsUse.prEvent_simRun_step_le` with a potential `Φ` on the simulator's states: a step's
-  event bound and the potential after it at most the potential before plus `κ` give `Φ s + Q · κ`;
+* `PcsUse.prEvent_simRun_budget_le` (`PcsUse.Budget`, shared with the digests' version): a step's event bound and the
+  potential after it at most the potential before plus `κ` give `Φ s + Q · κ`;
 * `stepRateBad_budget`: the step of `StepRateBad` with the potential `ratePotential D`;
 * `prEvent_detRun_le_of_simRun`, `Pr_recorded_le_of_simRun`: the layers of `freshRate_le`, for any event of the
   simulator's log.
@@ -35,52 +36,6 @@ open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open PcsUse (SimSt SpSt SpQuery SimLog Hfs simRun SimInv simInv_step exists_step_after log_prefix_simRun
   simRun_query_bind add_mul_pred_eq)
-
-/-! ## The run, on a budget -/
-
-open Classical in
-/-- **The run brings a step event with probability at most `Φ s + Q · κ`**, for an adversary of at most `Q` queries,
-from a state `s` with the invariant, when one simulated step from a state with the invariant has the event with
-probability at most some finite `ε` whose sum with the potential after the step is at most `Φ` before plus `κ`. -/
-theorem prEvent_simRun_budget_le (Step : SimSt → SpQuery × SpSt → Prop) (Φ : SimSt → ℝ≥0∞) {κ : ℝ≥0∞}
-    (hone : ∀ (q : SpQuery) (s : (SimSt × SimLog) × Hfs.QueryCache), SimInv s →
-      ∃ ε, ε ≠ ∞ ∧ ε ≤ Φ s.1.1 + κ ∧
-        Pr{let v ← (simulateQ Hfs.romImpl
-          ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run s.1.1)).run s.2}[Step s.1.1 (q, v.1.1)] ≤ ε ∧
-        ∀ v ∈ support ((simulateQ Hfs.romImpl ((Common.simulator2 (Msg := Bytes) pcsKit.pad q).run s.1.1)).run
-          s.2), ε + Φ v.1.2 ≤ Φ s.1.1 + κ)
-    {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α) :
-    ∀ (Q : ℕ), A.IsTotalQueryBound Q → ∀ s, SimInv s →
-      Pr{let w ← simRun A s}[∃ t, s.1.2.length ≤ t ∧ ∃ h : t < w.2.1.2.length,
-        Step (Common.replay pcsKit.iv (w.2.1.2.take t)) w.2.1.2[t]] ≤ Φ s.1.1 + Q * κ := by
-  induction A using OracleComp.inductionOn with
-  | pure a =>
-    intro Q _ s _
-    refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun w hw ⟨t, ht, h, _⟩ ↦ ?_)
-      zero_le
-    simp only [simRun, simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact absurd h (by simp; omega)
-  | query_bind q k ih =>
-    intro Q hA s hs
-    rw [isTotalQueryBound_query_bind_iff] at hA
-    obtain ⟨hQ, hk⟩ := hA
-    obtain ⟨ε, hfin, hεle, hstep, hnext⟩ := hone (mapQ pcsKit.state q) s hs
-    rw [simRun_query_bind]
-    refine (prEvent_bind_le_prEvent_add_of_support _ _
-      (fun v ↦ Step s.1.1 (mapQ pcsKit.state q, v.1.1)) _
-      (ε := (Φ s.1.1 + κ - ε) + ((Q - 1 : ℕ) : ℝ≥0∞) * κ) fun v hv hnot ↦ ?_).trans ?_
-    · have hs' := simInv_step hs _ hv
-      refine (prEvent_mono_of_support _ _ _ fun w hw hbad ↦ ?_).trans
-        ((ih _ (Q - 1) (hk _) _ hs').trans
-          (add_le_add (ENNReal.le_sub_of_add_le_left hfin (hnext v hv)) le_rfl))
-      obtain ⟨t, ht, h, hbad⟩ := exists_step_after _ hs.1 hnot
-        (by obtain ⟨L, hL⟩ := log_prefix_simRun _ _ w hw; exact ⟨L, by rw [← hL]; simp⟩) hbad
-      exact ⟨t, by simpa using ht, h, hbad⟩
-    · calc _ ≤ ε + ((Φ s.1.1 + κ - ε) + ((Q - 1 : ℕ) : ℝ≥0∞) * κ) := add_le_add hstep le_rfl
-        _ = Φ s.1.1 + (κ + ((Q - 1 : ℕ) : ℝ≥0∞) * κ) := by
-          rw [← add_assoc, add_tsub_cancel_of_le hεle, add_assoc]
-        _ = _ := by rw [add_mul_pred_eq hQ]
 
 /-! ## A step's rate evaluations -/
 
@@ -243,7 +198,7 @@ theorem prEvent_simRun_freshRateBad_budget_le (Bad : RateBadSet) (w : RateEvals 
     (hA : A.IsTotalQueryBound Q) :
     Pr{let w ← simRun A ((Common.SimState.init pcsKit.iv, []), ∅)}[
         FreshRateBad Bad (w.2.1.2.map pcsKit.entryOf)] ≤ Q * ((κ : ℝ≥0∞) / 2 ^ 1088) := by
-  have h := prEvent_simRun_budget_le (StepRateBad Bad) (ratePotential D)
+  have h := PcsUse.prEvent_simRun_budget_le (StepRateBad Bad) (ratePotential D)
     (fun q s hs ↦ stepRateBad_budget Bad w D κ hb hfresh hany q s.1.1 s.2 hs.2.1) A Q hA
     ((Common.SimState.init pcsKit.iv, []), ∅)
     ⟨rfl, fun m d hd ↦ by simp at hd, PcsUse.simPaths_init, PcsUse.length_simPaths_init.le⟩

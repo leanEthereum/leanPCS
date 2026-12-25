@@ -169,7 +169,7 @@ def spongeCircuit (logWidth n lanes : Nat) : Layout.Circuit :=
         | 0 => do pure (Compile.Bit.v (← fresh (i % 2 == 0)))
         | 1 => pure .one
         | _ => pure .zero)
-    let _ ← keccak256Lanes msg lanes
+    let _ ← chainLanes msg lanes
     closeFused
     finish
   (run.run (emptySt logWidth)).1.circuit

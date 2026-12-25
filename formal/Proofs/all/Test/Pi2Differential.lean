@@ -81,6 +81,9 @@ def runVector (ok : IO.Ref Bool) (path : String) : IO Unit := do
 
 def main (args : List String) : IO UInt32 := do
   let ok ← IO.mkRef true
+  if args.isEmpty then
+    IO.println "FAIL no vector file"
+    ok.set false
   for path in args do runVector ok path
   if ← ok.get then
     IO.println "pi2-differential: all checks pass"

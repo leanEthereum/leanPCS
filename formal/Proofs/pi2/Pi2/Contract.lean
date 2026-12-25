@@ -14,9 +14,9 @@ kernel: `d8t_check`, `s32_check`), and shows the replay simulates the verifier o
 
 Its one hypothesis, `Pi2Deployed`, is about data only, evaluated by `lake exe pi2-contract-check`: the instance's
 verifier view (`VerifierSpec.of` of the deployed circuit) is the written-out one, and the graph's seed prefix is the
-transcript's name and the instance's IV (Keccak-256 of the circuit's encoding). The kernel could check both, in
-principle; in practice `VerifierSpec.of` runs out of memory and the IV takes minutes to hours of `GF(2^64)` and
-Keccak-f[1600] evaluation.
+transcript's name and the instance's IV (SHAKE256-320 of its tag, π1's IV, the setup and the circuit's digest). The
+kernel could check both, in principle; in practice `VerifierSpec.of` runs out of memory and the IV takes minutes to
+hours of `GF(2^64)` and Keccak-f[1600] evaluation.
 
 `pi2ModelIsDeployed`: the games' verifier (`Spec.Recursion.instanceAt` at the deployment, over Keccak-f[1600]) is the
 deployed one, and the deployed setup commitment the games' honest one, given that the instance the games build is

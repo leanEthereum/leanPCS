@@ -44,9 +44,7 @@ def node (ws : List String) : Except String Evm.Node := do
   | "+", [a, b] => pure (.add a b)
   | "*", [a, b] => pure (.mul a b)
   | "f", [a] => pure (.frob a)
-  | "s", [] => pure .seed
   | "h", [st, fr, upto] => pure (.hash st fr upto)
-  | "a", st :: scalars => pure (.absorb st scalars)
   | "S", [] => pure .shakeSeed
   | "A", st :: scalars => pure (.shakeAbsorb st scalars)
   | "l", [h] => pure (.low h)
@@ -132,6 +130,9 @@ def main (args : List String) : IO UInt32 := do
         IO.println s!"FAIL case {i}"
         failed := failed + 1
     IO.println s!"evm-graph-diff: {graph.nodes.size} nodes, {cases.length - failed} of {cases.length} cases agree"
+    if cases.isEmpty then
+      IO.println "FAIL no case"
+      return 1
     return if failed = 0 then 0 else 1
 
 end

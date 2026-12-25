@@ -12,9 +12,10 @@ SHAKE256-320 call (the transcript, leanPCS's trees, `h40`) a call of the permuta
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
-  accepted; bound `ksBound Q`, a sum of named terms: 157.4 bits, the worst case over every number of calls `T` as
+  accepted; bound `ksBound Q`, a sum of named terms: 157.3 bits, the worst case over every number of calls `T` as
   `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
-  honest opening's calls), the openings' extraction the limit. No running time is asked of the extractor.
+  honest opening's calls), the four extractions' `4 · 2^-160` (three openings and the index) the limit. No running time
+  is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
 world a
@@ -193,8 +194,8 @@ def modelTerm (Q : Nat) : Rat :=
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
 game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain, its
-out-of-domain events included) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 8 T² / 2^320` (the states
-and the frame's `h40`), so `157.4` bits as `−log₂ sup min(1, ε)/T`. -/
+out-of-domain events included) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index) `+ 16 T² / 2^320` (the
+states, the frame's `h40` and the extractions' digests), so `157.3` bits as `−log₂ sup min(1, ε)/T`. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 
@@ -245,7 +246,7 @@ and the capacity collisions; and leanPCS's completeness for the three openings; 
 adversary's and `2^33` more (the setup's commitment, the honest prover's three commitments and three openings, about
 `2^31` each, its grinds nearly all of it, and the frame check's):
 `(Q + 2^33) / 2^165 + (Q + 2^33)² / 2^318 + 3 · Security.LeanPcs.completenessBound (Q + 2^33)`: 159.0 bits as
-`−log₂ sup ε/T`, `T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^159`. -/
+`−log₂ sup min(1, ε)/T`, `T = Q + 2^33`, the quadratic term reaching 1 at `T ≈ 2^159`. -/
 def completenessBound (Q : Nat) : Rat :=
   ((Q : Rat) + proofCalls) / 2 ^ 165 + ((Q : Rat) + proofCalls) ^ 2 / 2 ^ 318 +
     3 * Security.LeanPcs.completenessBound (Q + proofCalls)

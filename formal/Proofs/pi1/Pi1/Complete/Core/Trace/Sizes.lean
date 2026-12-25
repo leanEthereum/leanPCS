@@ -28,14 +28,14 @@ theorem traceSizes_of {shape : Shape} {program : Program} {publicInput : Spec.By
       (∀ t < nTables, trace.shape.tableRows.getD t 0 ≤ 2 ^ trace.shape.heights.getD t 0) ∧
       trace.shape.heights = shape.heights ∧ trace.shape.logMemory = shape.logMemory ∧
       trace.shape.logBytecode = shape.logBytecode ∧ trace.publicInput = publicInput := by
-  obtain ⟨sf, hsf, hof, hc, hshape⟩ := traceOf_some hv hfit (length_of_traceOf htr)
+  obtain ⟨sf, ⟨_, hsf, hsf0⟩, hof, hc, hshape⟩ := traceOf_some hv hfit (length_of_traceOf htr)
   rw [hof, Option.some.injEq] at htr
   subst htr
   have hp : PowOk (envOf shape program witness) := powOk_of (N := 2 ^ max shape.logMemory shape.logBytecode) rfl
   have hok : StateOk shape.logMemory shape.logBytecode sf :=
-    traceRun_ok hp _ _ _ ⟨by simp [startOf], by simp [startOf], by simp [startOf],
+    hsf0 ▸ StateOk.ordered (traceRun_ok hp _ _ _ ⟨by simp [startOf], by simp [startOf], by simp [startOf],
       fun t r hr ↦ by simp [startOf, Array.getD_eq_getD_getElem?, Array.getElem?_replicate] at hr; split at hr <;>
-        simp at hr⟩ hsf
+        simp at hr⟩ hsf)
   obtain ⟨hn, -, -, -⟩ := hok
   have hheights : (traceOfState shape program publicInput witness sf).shape.heights = shape.heights := by
     rw [hshape, ← heights_of_fits hfit]; rfl

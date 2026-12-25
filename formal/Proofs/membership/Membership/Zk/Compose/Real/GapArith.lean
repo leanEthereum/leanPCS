@@ -94,28 +94,31 @@ theorem commitBoundF_t_le (N : Nat) :
   have hn : tDataVars = 26 := rfl
   rw [hh, hn]
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
-  have e : ∀ M, attemptBoundF 26 23 M =
-      attemptBound 26 23 M + ((2 * M + 2 ^ 23 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by
+  -- the freshness terms beyond `attemptBound`, in `ℝ`
+  set D : ℕ → ℝ := fun M ↦ ((3 * M + 2 * 2 ^ 23 + 2 : ℕ) : ℝ) / 2 ^ 320 + 1 / 2 ^ 192 with hD
+  have e : ∀ M, attemptBoundF 26 23 M = attemptBound 26 23 M + ENNReal.ofReal (D M) := by
     intro M
+    have c1 : (1 : ℝ≥0∞) / 2 ^ 192 = ENNReal.ofReal (1 / 2 ^ 192) := by simp
+    rw [hD]
+    dsimp only
+    rw [ENNReal.ofReal_add (by positivity) (by positivity), ← natCast_div_two_pow, ← c1]
     unfold attemptBoundF attemptBound
     ring
   have a : ∀ M, attemptBound 26 23 M ≤ ENNReal.ofReal (attemptErrorSharp 26 M) := fun _ ↦
     attemptBound_le_sharp (by norm_num) (by norm_num)
   have s0 : ∀ M, 0 ≤ attemptErrorSharp 26 M := fun M ↦ by unfold attemptErrorSharp; positivity
-  have d0 : ∀ M : ℕ, (0 : ℝ) ≤ (M : ℝ) / 2 ^ 320 := fun M ↦ by positivity
+  have d0 : ∀ M : ℕ, (0 : ℝ) ≤ D M := fun M ↦ by rw [hD]; positivity
   unfold commitBoundF
-  rw [e, e, natCast_div_two_pow, natCast_div_two_pow]
+  rw [e, e]
   set N' := N + 2 ^ 32
-  calc attemptBound 26 23 N + ENNReal.ofReal (((2 * N + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320) +
-        attemptBound 26 23 N * (attemptBound 26 23 N' + ENNReal.ofReal (((2 * N' + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320) +
-          attemptBound 26 23 N')
-      ≤ ENNReal.ofReal (attemptErrorSharp 26 N) + ENNReal.ofReal (((2 * N + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320) +
+  calc attemptBound 26 23 N + ENNReal.ofReal (D N) +
+        attemptBound 26 23 N * (attemptBound 26 23 N' + ENNReal.ofReal (D N') + attemptBound 26 23 N')
+      ≤ ENNReal.ofReal (attemptErrorSharp 26 N) + ENNReal.ofReal (D N) +
           ENNReal.ofReal (attemptErrorSharp 26 N) * (ENNReal.ofReal (attemptErrorSharp 26 N') +
-            ENNReal.ofReal (((2 * N' + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320) + ENNReal.ofReal (attemptErrorSharp 26 N')) := by
+            ENNReal.ofReal (D N') + ENNReal.ofReal (attemptErrorSharp 26 N')) := by
         gcongr <;> exact a _
-    _ = ENNReal.ofReal (attemptErrorSharp 26 N + ((2 * N + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320 +
-          attemptErrorSharp 26 N * (attemptErrorSharp 26 N' + ((2 * N' + 2 ^ 23 + 1 : ℕ) : ℝ) / 2 ^ 320 +
-            attemptErrorSharp 26 N')) := by
+    _ = ENNReal.ofReal (attemptErrorSharp 26 N + D N +
+          attemptErrorSharp 26 N * (attemptErrorSharp 26 N' + D N' + attemptErrorSharp 26 N')) := by
         rw [← ENNReal.ofReal_add (s0 _) (d0 _), ← ENNReal.ofReal_add (s0 _) (d0 _),
           ← ENNReal.ofReal_add (add_nonneg (s0 _) (d0 _)) (s0 _),
           ← ENNReal.ofReal_mul (s0 _), ← ENNReal.ofReal_add (add_nonneg (s0 _) (d0 _))
@@ -123,7 +126,7 @@ theorem commitBoundF_t_le (N : Nat) :
     _ ≤ ENNReal.ofReal (29 / 2 ^ 128 + (N : ℝ) / 2 ^ 300 + (N : ℝ) ^ 2 / 2 ^ 600) := by
         refine ENNReal.ofReal_le_ofReal ?_
         unfold attemptErrorSharp
-        simp only [N']
+        simp only [N', hD]
         push_cast
         set u : ℝ := (N : ℝ)
         have hA : ((26 : ℝ) + 2) / 2 ^ 128 + (94 * u + 2 ^ 37) / 2 ^ 320 ≤ 29 / 2 ^ 128 + 94 * u / 2 ^ 320 := by
@@ -133,36 +136,42 @@ theorem commitBoundF_t_le (N : Nat) :
           rw [e2]
           linarith
         have hB : ((26 : ℝ) + 2) / 2 ^ 128 + (94 * (u + 2 ^ 32) + 2 ^ 37) / 2 ^ 320 +
-            (2 * (u + 2 ^ 32) + 2 ^ 23 + 1) / 2 ^ 320 +
-            (((26 : ℝ) + 2) / 2 ^ 128 + (94 * (u + 2 ^ 32) + 2 ^ 37) / 2 ^ 320) ≤ 57 / 2 ^ 128 + 190 * u / 2 ^ 320 := by
+            ((3 * (u + 2 ^ 32) + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192) +
+            (((26 : ℝ) + 2) / 2 ^ 128 + (94 * (u + 2 ^ 32) + 2 ^ 37) / 2 ^ 320) ≤
+              57 / 2 ^ 128 + 191 * u / 2 ^ 320 := by
           have e2 : ((26 : ℝ) + 2) / 2 ^ 128 + (94 * (u + 2 ^ 32) + 2 ^ 37) / 2 ^ 320 +
-              (2 * (u + 2 ^ 32) + 2 ^ 23 + 1) / 2 ^ 320 +
+              ((3 * (u + 2 ^ 32) + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192) +
               (((26 : ℝ) + 2) / 2 ^ 128 + (94 * (u + 2 ^ 32) + 2 ^ 37) / 2 ^ 320) =
-              56 / 2 ^ 128 + 190 * u / 2 ^ 320 + (190 * 2 ^ 32 + 2 ^ 38 + 2 ^ 23 + 1) / 2 ^ 320 := by ring
+              56 / 2 ^ 128 + 191 * u / 2 ^ 320 +
+                ((191 * 2 ^ 32 + 2 ^ 38 + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192) := by
+            ring
           rw [e2]
-          have : ((190 : ℝ) * 2 ^ 32 + 2 ^ 38 + 2 ^ 23 + 1) / 2 ^ 320 ≤ 1 / 2 ^ 128 := by norm_num
+          have : ((191 : ℝ) * 2 ^ 32 + 2 ^ 38 + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192 ≤ 1 / 2 ^ 128 := by norm_num
           linarith
-        have hA0 : (0 : ℝ) ≤ ((26 : ℝ) + 2) / 2 ^ 128 + (94 * u + 2 ^ 37) / 2 ^ 320 := by positivity
         have hP := mul_le_mul hA hB (by positivity) (by positivity)
-        have eP : (29 / 2 ^ 128 + 94 * u / 2 ^ 320) * (57 / 2 ^ 128 + 190 * u / 2 ^ 320) =
-            29 * 57 / 2 ^ 256 + (29 * 190 + 94 * 57) * u / 2 ^ 448 + 94 * 190 * u ^ 2 / 2 ^ 640 := by ring
+        have eP : (29 / 2 ^ 128 + 94 * u / 2 ^ 320) * (57 / 2 ^ 128 + 191 * u / 2 ^ 320) =
+            29 * 57 / 2 ^ 256 + (29 * 191 + 94 * 57) * u / 2 ^ 448 + 94 * 191 * u ^ 2 / 2 ^ 640 := by ring
         rw [eP] at hP
-        have hC : (2 * u + 2 ^ 23 + 1) / 2 ^ 320 ≤ 1 / 2 ^ 250 + u / 2 ^ 319 := by
-          have e3 : (2 * u + 2 ^ 23 + 1) / 2 ^ 320 = u / 2 ^ 319 + (2 ^ 23 + 1) / 2 ^ 320 := by ring
+        have hC : (3 * u + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192 ≤ 1 / 2 ^ 191 + u / 2 ^ 318 := by
+          have e3 : (3 * u + 2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192 =
+              3 * u / 2 ^ 320 + ((2 * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192) := by ring
           rw [e3]
-          have : ((2 : ℝ) ^ 23 + 1) / 2 ^ 320 ≤ 1 / 2 ^ 250 := by norm_num
+          have h1 : ((2 : ℝ) * 2 ^ 23 + 2) / 2 ^ 320 + 1 / 2 ^ 192 ≤ 1 / 2 ^ 191 := by norm_num
+          have h2 : 3 * u / 2 ^ 320 ≤ u / 2 ^ 318 := by
+            rw [div_le_div_iff₀ (by positivity) (by positivity)]
+            nlinarith
           linarith
-        have hu1 : (29 * 190 + 94 * 57) * u / 2 ^ 448 ≤ u / 2 ^ 301 := by
+        have hu1 : (29 * 191 + 94 * 57) * u / 2 ^ 448 ≤ u / 2 ^ 301 := by
           rw [div_le_div_iff₀ (by positivity) (by positivity)]
           nlinarith
-        have hu2 : 94 * 190 * u ^ 2 / 2 ^ 640 ≤ u ^ 2 / 2 ^ 600 := by
+        have hu2 : 94 * 191 * u ^ 2 / 2 ^ 640 ≤ u ^ 2 / 2 ^ 600 := by
           rw [div_le_div_iff₀ (by positivity) (by positivity)]
           nlinarith [sq_nonneg u]
-        have hu3 : 94 * u / 2 ^ 320 + u / 2 ^ 319 + u / 2 ^ 301 ≤ u / 2 ^ 300 := by
+        have hu3 : 94 * u / 2 ^ 320 + u / 2 ^ 318 + u / 2 ^ 301 ≤ u / 2 ^ 300 := by
           rw [div_add_div _ _ (by positivity) (by positivity), div_add_div _ _ (by positivity) (by positivity),
             div_le_div_iff₀ (by positivity) (by positivity)]
           nlinarith
-        have hfin : (28 : ℝ) / 2 ^ 128 + 2 ^ 37 / 2 ^ 320 + 1 / 2 ^ 250 + 29 * 57 / 2 ^ 256 ≤ 29 / 2 ^ 128 := by
+        have hfin : (28 : ℝ) / 2 ^ 128 + 2 ^ 37 / 2 ^ 320 + 1 / 2 ^ 191 + 29 * 57 / 2 ^ 256 ≤ 29 / 2 ^ 128 := by
           norm_num
         have e4 : ((26 : ℝ) + 2) / 2 ^ 128 + (94 * u + 2 ^ 37) / 2 ^ 320 =
             28 / 2 ^ 128 + 94 * u / 2 ^ 320 + 2 ^ 37 / 2 ^ 320 := by ring
@@ -178,7 +187,8 @@ noncomputable def gapSum (N : Nat) : ℝ≥0∞ :=
       ENNReal.ofReal (lazyError wZkLayout (N + indexCommitCalls))) +
     (ENNReal.ofReal (attemptErrorSharp tDataVars (tCutCalls N)) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N))) +
     (commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
-      ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2))) +
+      (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
+        ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2))) +
     ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) +
     ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 + (lazyError tZkLayout (N + envCalls) : ℝ)) +
     5 * (((N + 2 ^ 90 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508)
@@ -219,13 +229,15 @@ theorem gapSum_le (N : Nat) : gapSum N ≤ ENNReal.ofReal (gapError N) := by
   have c7 : ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) = ENNReal.ofReal (2 ^ 67 / 2 ^ 192) := by
     rw [mul_one_div, natCast_div_two_pow]
     norm_num
+  have c8 : ((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 =
+      ENNReal.ofReal (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) := natCast_div_two_pow _ _
   have c11 : 5 * (((N + 2 ^ 90 : ℕ) ^ 2 : ℝ≥0∞) / 2 ^ 508) = ENNReal.ofReal (5 * ((u + 2 ^ 90) ^ 2 / 2 ^ 508)) := by
     rw [ENNReal.ofReal_mul (by norm_num), ENNReal.ofReal_ofNat, ← Nat.cast_pow, natCast_div_two_pow]
     push_cast
     rw [hu_def]
     norm_num
   unfold gapSum
-  rw [c7, c11]
+  rw [c7, c8, c11]
   -- the terms' nonnegativity, which `positivity` reads below
   have l3' := lw (N + indexCommitCalls)
   have l5' := lt (tCutCalls N)
@@ -237,7 +249,8 @@ theorem gapSum_le (N : Nat) : gapSum N ≤ ENNReal.ofReal (gapError N) := by
   have s4 := sz tDataVars (tCutCalls N)
   refine (add_le_ofReal (add_le_ofReal (add_le_ofReal (add_le_ofReal (add_le_ofReal (add_le_ofReal le_rfl
     (add_le_ofReal le_rfl le_rfl ?_ ?_) ?_ ?_) (add_le_ofReal le_rfl le_rfl ?_ ?_) ?_ ?_)
-    (add_le_ofReal (add_le_ofReal c6 le_rfl ?_ ?_) le_rfl ?_ ?_) ?_ ?_) le_rfl ?_ ?_) le_rfl ?_ ?_) le_rfl ?_ ?_).trans
+    (add_le_ofReal (add_le_ofReal c6 (add_le_ofReal le_rfl le_rfl ?_ ?_) ?_ ?_) le_rfl ?_ ?_) ?_ ?_) le_rfl ?_ ?_)
+    le_rfl ?_ ?_) le_rfl ?_ ?_).trans
     ?main
   case main =>
     refine ENNReal.ofReal_le_ofReal ?_
@@ -281,7 +294,11 @@ theorem gapSum_le (N : Nat) : gapSum N ≤ ENNReal.ofReal (gapError N) := by
       have : (tCutCalls N : ℝ) ^ 2 ≤ (u + 2 ^ 25) ^ 2 := pow_le_pow_left₀ hT0 hT 2
       linarith
     have hsq : 0 ≤ (u + 2 ^ 90) ^ 2 := sq_nonneg _
-    linarith [q1, q2, q3, hsq, l3, l5, l8, l9, l10, r9, hT, hu]
+    -- the capacity collision of `s`'s call
+    have hcap : ((tCutCalls N : ℝ) + 2 ^ 33 + 1) / 2 ^ 512 ≤ (u + 2 ^ 35) / 2 ^ 480 := by
+      rw [div_le_div_iff₀ (by positivity) (by positivity)]
+      nlinarith [hT, hu]
+    linarith [q1, q2, q3, hsq, l3, l5, l8, l9, l10, r9, hT, hu, hcap]
   all_goals positivity
 
 end Membership.Zk.Compose

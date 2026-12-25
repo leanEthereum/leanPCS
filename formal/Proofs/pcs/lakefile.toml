@@ -1,7 +1,7 @@
 # leanPCS as the protocols use it, from `LeanPcs.theorems_hold`: extraction stable under a log's prefix, several
 # openings in one experiment, the frame's binding (`h40`), challenge freshness after a root, several honest
-# openings, the Keccak-256 chain (`PcsUse.Chain`), honest runs and staged games (`PcsUse.Honest`), and membership's
-# masked layouts' requirements.
+# openings, Keccak-256 runs (`PcsUse.Chain`), the SHAKE256-320 chain (`PcsUse.ShakeChain`), honest runs and staged
+# games (`PcsUse.Honest`), and membership's masked layouts' requirements.
 name = "eip-pcs"
 version = "0.1.0"
 defaultTargets = ["PcsUse"]

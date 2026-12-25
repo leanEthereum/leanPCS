@@ -5,7 +5,7 @@ public import Pi1.Graph.Node
 /-!
 # The recorder's channel operations simulate the verifier's
 
-Each operation of `Channel` the verifier's code calls, on the recorder against `E` with the Keccak-256 chain
+Each operation of `Channel` the verifier's code calls, on the recorder against `E` with the SHAKE256 chain
 (`ChannelM Id`): the bits of an integer, the ring switch's weight (a point and `1 + r` of one length), an identity
 required. The stream's reads and the challenges are in `Reads.lean`; the roots are read by `reduce` alone
 (`Reduce.lean`).

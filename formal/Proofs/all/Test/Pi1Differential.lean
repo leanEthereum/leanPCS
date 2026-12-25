@@ -9,7 +9,7 @@ import Spec.Pi1.Data.Shapes
 `lake exe pi1-differential VECTORS TABLES BLOCK` (`TABLES`, `BLOCK`: the outputs of
 `crates/leanvm/statement/tests/lean_keccak_{tables,block}.rs`). `VECTORS` is the file of
 `crates/leanvm/univariate/tests/lean_keccak_vectors.rs` (random, accepting, mutated and the committed real proofs at 8,
-128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the Keccak-256 chain) must
+128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the SHAKE256 chain) must
 give the Rust's contract IV, error, every challenge drawn, every value required zero, verdict, relations' count,
 out-of-domain answers, stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
 must be the vector's leanPCS claims byte for byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on
@@ -306,6 +306,19 @@ def main (args : List String) : IO UInt32 := do
     failed := failed + 1
   for f in checkGraph "bench8" (record Spec.Pi1.Data.bench8 Spec.Pi1.Data.setupBench8) Spec.Pi1.Data.graph8 do
     fail f
+    failed := failed + 1
+  -- Each input is required: an absent or empty file fails.
+  if vectors = 0 then
+    fail "no vector"
+    failed := failed + 1
+  if terminals = 0 then
+    fail "no terminal vector"
+    failed := failed + 1
+  if tableLines.isEmpty then
+    fail "no table line"
+    failed := failed + 1
+  if rows.isEmpty then
+    fail "no row seed"
     failed := failed + 1
   IO.println (s!"pi1-differential: {vectors} vectors, {terminals} terminal vectors, {tableLines.size} table lines, " ++
     s!"{rows.length} row seeds, 2 graphs; {failed} failures")

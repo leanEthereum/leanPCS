@@ -317,7 +317,7 @@ theorem indexOpenWith_cost (index : Option (Prover.Committed indexShapeD)) (r : 
 
 theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 98)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
-    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) {ch : Chain} (hc1 : ch.state.length = 32)
+    (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) {ch : Chain} (hc1 : ch.state.length = 40)
     (hc2 : ch.pending = []) (tCom : Commitment) :
     Common.QueryCostAtMost (cpT envOps.hash envOps.perm statement index cols wC ch tCom) envCost cpTCalls := by
   unfold cpT cpTCalls

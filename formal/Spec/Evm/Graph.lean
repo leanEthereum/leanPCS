@@ -6,8 +6,8 @@ public import Spec.Frame.Frame
 # Recorded verifier graphs
 
 The language the PIOP contracts are compiled from, and the language of π1's recorded verifier, which π2's circuit
-compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (membership's SHAKE256-320,
-leanVM's Keccak-256) and calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
+compiles: a straight-line graph of operations on 256-bit EVM words, transcript steps (both chains SHAKE256-320) and
+calldata reads, with the values it requires zero and nonzero, and the PCS claims whose
 `pcs_statement` the contract returns.
 
 The nodes are the union of the two recorders' (`crates/membership/evm/src/record.rs`'s `Node`, for membership;
@@ -39,7 +39,7 @@ open Spec.Field
 
 /-- **A node** of a recorded graph; operands are indices of earlier nodes. Its value is a 256-bit EVM word (an
 element `c0 + c1 y + c2 y²` of `E` is the word `c0 + 2^64 c1 + 2^128 c2`, `ofE`), or for a hash the Keccak state
-whose digest gives the word: Keccak-256's first 32 bytes, SHAKE256-320's bytes `8 .. 40`. -/
+whose digest's bytes `8 .. 40` give the word (SHAKE256-320). -/
 inductive Node where
   /-- A constant of `E` (`PUSH`). -/
   | const (x : E)
@@ -52,15 +52,9 @@ inductive Node where
   | mul (a b : Nat)
   /-- `a^(2^64)`: `(c0, c1, c2) ↦ (c0, c2, c1 + c2)` by shifts and masks (membership's `Frobenius`). -/
   | frob (a : Nat)
-  /-- The Keccak-256 transcript's seed: Keccak-256 of `Graph.seedPrefix` and the calldata's first `Graph.seedLen`
-  bytes (no recorder writes it: both chains are SHAKE256-320). -/
-  | seed
   /-- The SHAKE256-320 transcript's step (leanVM's `Hash`): SHAKE256 of the state `state`'s 40 bytes and of the
   calldata's bytes `from .. to`. -/
   | hash (state «from» to : Nat)
-  /-- The Keccak-256 transcript's step on scalars: Keccak-256 of the state `state`'s word and of the scalars' words,
-  in order (no recorder writes it since membership's chain is SHAKE256-320). -/
-  | absorb (state : Nat) (scalars : List Nat)
   /-- The SHAKE256-320 transcript's seed (both chains'): SHAKE256 of `Graph.seedPrefix` and the calldata's first
   `Graph.seedLen` bytes, in the sponge buffer the contract keeps (`evm_link::sponge`). -/
   | shakeSeed
@@ -83,7 +77,7 @@ inductive Node where
 def Node.operands (kernels : Array (List Nat)) : Node → List Nat
   | .add a b | .mul a b => [a, b]
   | .frob a | .low a | .wide a _ | .bits a _ _ | .hash a _ _ => [a]
-  | .absorb s scalars | .shakeAbsorb s scalars => s :: scalars
+  | .shakeAbsorb s scalars => s :: scalars
   | .ringWeight k _ => kernels.getD k []
   | _ => []
 

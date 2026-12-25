@@ -15,7 +15,7 @@ compares with the circuit's hashes.
 
 * **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program, in π1's scope
   or not: an adversary that makes a frame accepted while π1's extractor finds no valid execution does so with
-  probability at most π2's bound (`pi2Bound`, 157.1 bits in both folds as `−log₂ sup ε/T`), plus the
+  probability at most π2's bound (`pi2Bound`, 157.1 bits in both folds as `−log₂ sup min(1, ε)/T`), plus the
   probabilities that two adversaries built from it explicitly (with π2's extractor) break π1-rec4 accepted by its
   recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
   inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
@@ -179,12 +179,12 @@ def pi2RoundError : Spec.Pi2.Fold → Rat
   | .values => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
   | .block => (2 ^ 29 + 2 ^ 18) / 2 ^ 192
 
-/-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its weakest round and `3 · 2^-160` for the openings (leanPCS's
+/-- **π2's bound** at `Q` calls of `π`, `π⁻¹`: its rounds summed and `3 · 2^-160` for the openings (leanPCS's
 extraction of π2's own three claims, the frame's last three, with `W`'s and `Q`'s out-of-domain binding; and the
 setups' honest commitments, whose words the openings must extract) a call, charged on the adversary's calls and `2^42`
 more (the setups' two commitments and π2's setup's honest opening, the verifier's, the block's), and the collisions
 (the transcript's 40-byte states, leanPCS's digests): `(Q + 2^42) (pi2RoundError fold + 3 / 2^160) + (Q + 2^42)² /
-2^315`: 157.1 bits as `−log₂ sup ε/T`, `T = Q + 2^42`, in both folds (with the quadratic term;
+2^315`: 157.1 bits as `−log₂ sup min(1, ε)/T`, `T = Q + 2^42`, in both folds (with the quadratic term;
 the linear terms alone, 158.36 bits). -/
 def pi2Bound (fold : Spec.Pi2.Fold) (Q : Nat) : Rat :=
   ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) + ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 315

@@ -7,7 +7,7 @@ public import Spec.Bytes
 
 `crates/leanvm/statement/src/scalar.rs` (`Scalar`), `transcript.rs` (`Channel`) and `multilinear.rs`.
 
-The Rust verifier is generic over the scalar it computes on: on `E` with the Keccak-256 chain it is π1's verifier,
+The Rust verifier is generic over the scalar it computes on: on `E` with the SHAKE256 chain it is π1's verifier,
 on the recorder's symbol (`evm::record::Sym`) it records the graph π2's circuit is compiled from. The recorder's
 symbol creates a node at each operation, in the order the operations run, folding constants. So that both readings
 are one definition here too, the verifier is written once against `Channel S M`: every operation on a scalar and

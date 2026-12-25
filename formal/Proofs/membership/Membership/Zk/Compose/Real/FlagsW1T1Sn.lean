@@ -418,13 +418,13 @@ noncomputable def preSn {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (St
     OracleComp ESpec (Vector K (tZkLayout.dataLen tDataVars) × Spec.Bytes) := do
   let c ← liftE pre
   match sel c with
-  | none => pure (tWordsOf none, List.replicate 32 0)
+  | none => pure (tWordsOf none, List.replicate 40 0)
   | some (st, w) => do
     let (idx, cols) ← prefixE w
     let wMasks ← liftE (Rpm.liftCoins (draws zkAttempts (uniformTable (wDataVars + 2))))
     match ← maskedCommitH wZkLayout envOps.hash envOps.perm (n := wDataVars) Spec.Frame.logInvRate (wDataOf cols)
         wMasks with
-    | none => pure (tWordsOf none, List.replicate 32 0)
+    | none => pure (tWordsOf none, List.replicate 40 0)
     | some wC => do
       let (alpha, ch) ← alphaE st (indexComOf idx) wC.commitment
       pure (tWordsOf (tDataAt st cols alpha), ch.state)
@@ -533,7 +533,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
 
 /-- The `T`-cut first phase's chain state is `32` bytes. -/
 theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statement × Witness)) :
-    ∀ o ∈ support (preSn pre sel), o.2.length = 32 := by
+    ∀ o ∈ support (preSn pre sel), o.2.length = 40 := by
   intro o ho
   unfold preSn at ho
   simp only [mem_support_bind_iff] at ho
@@ -562,36 +562,31 @@ theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (St
   simp only [bind_assoc, pure_bind]
   refine LeanPcs.Zk.Calls.cost_bind_of_support (preSn_cost hN hsel) fun o ho ↦ ?_
   obtain ⟨data, st⟩ := o
-  have h32 : st.length = 32 := preSn_state pre sel _ ho
+  have h40 : st.length = 40 := preSn_state pre sel _ ho
   dsimp only
   refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 0)
-    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h32 rfl (by simp))) fun _ _ ↦ ?_).mono (by omega)
+    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h40 rfl (by simp))) fun _ _ ↦ ?_).mono (by omega)
   exact Common.isWeightBound_pure _ _ _
 
-/-- A uniform coordinate is in `sNear` with probability at most `2^67 / 2^192`. -/
-theorem prEvent_oodCoord_sNear_le :
-    Pr{let y ← $ᵗ Common.KState320}[decide (LeanPcs.Zk.oodCoord (state320Equiv.symm y) ∈ sNear) = true] ≤
+/-- A uniform answer's challenge is in `sNear` with probability at most `2^67 / 2^192`. -/
+theorem prEvent_shakeCoord_sNear_le :
+    Pr{let y ← $ᵗ Common.KState320}[decide (shakeCoord (state320Equiv.symm y) ∈ sNear) = true] ≤
       ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) := by
-  classical
-  refine (prEvent_mono _ _ _ fun y hy ↦ (⟨LeanPcs.Zk.oodCoord (state320Equiv.symm y),
-    Finset.mem_toList.mpr (of_decide_eq_true hy), rfl⟩ :
-      ∃ g ∈ sNear.toList, LeanPcs.Zk.oodCoord (state320Equiv.symm y) = g)).trans ?_
-  refine (Common.Interactive.prEvent_exists_mem_list_le _ _ (fun g y ↦ LeanPcs.Zk.oodCoord (state320Equiv.symm y) = g)
-    fun g _ ↦ LeanPcs.Zk.prEvent_oodCoord_eq g).trans ?_
+  refine (prEvent_mono _ _ _ fun y hy ↦ of_decide_eq_true hy).trans ((prEvent_shakeCoord_mem_le sNear).trans ?_)
   gcongr
-  rw [Finset.length_toList]
-  exact card_sNear_le
+  exact_mod_cast card_sNear_le
 
 /-- **The flag `sn` is rare**: `s ∈ sNear` after `T`'s commitment, within `commitBoundF` at the `T`-cut first
-phase's calls, `2^67 / 2^192`, and the Merkle-lazy step's error. -/
+phase's calls, a capacity collision, `2^67 / 2^192`, and the Merkle-lazy step's error. -/
 theorem flL_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (flL pre sel KFlags.sn))}[b = true] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
-        ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) :=
+        (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
+          ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) :=
   (flL_sn_le_chal pre sel).trans (romChal_le (L := tZkLayout) ⟨rfl, rfl⟩ (preSn_cost hN hsel) (preSn_state pre sel)
-    _ prEvent_oodCoord_sNear_le (chalEnvSn_calls hN hsel _))
+    _ prEvent_shakeCoord_sNear_le (chalEnvSn_calls hN hsel _))
 
 /-! ## The transfer's flagged game -/
 
@@ -636,7 +631,8 @@ theorem flag_sn_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 98) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (LeanPcs.Zk.embedZ (flGameZ pre sel KFlags.sn)))}[b = true] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (tCutCalls N) +
-        ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) + ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) := by
+        (((tCutCalls N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + ((2 ^ 67 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192)) +
+          ENNReal.ofReal (lazyError tZkLayout (tCutCalls N + 2)) := by
   rw [embedZ_flGameZ]
   exact flL_sn_le hN hsel
 

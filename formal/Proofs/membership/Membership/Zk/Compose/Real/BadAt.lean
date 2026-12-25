@@ -11,7 +11,7 @@ public import LeanPcs.Sound.Rpm.Experiment
 # The second report by a union over the game's calls
 
 The second report of `proveCellsHFG2` (`Causes.lean`) is `T`'s data missing or a coordinate `1` in the witness claim's
-data point: `α ∈ alphaBad` or `t = 1`, Keccak-256 challenges of the transcript in `atSet` (at most `2^24 + 7`
+data point: `α ∈ alphaBad` or `t = 1`, SHAKE256-320 challenges of the transcript in `atSet` (at most `2^24 + 7`
 values, `(2^24 + 7) · 2^128` digests of `2^320`), so a union over the game's calls bounds it:
 
 * `EvAt`, `hit_of_evAt`: a challenge of the transcript in `atSet` is a capacity collision or a fresh answer in
@@ -33,7 +33,7 @@ open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320 inK)
 open Spec.LeanPcs.Prover (Committed)
-open PcsUse.Chain (KRun chalOf)
+open PcsUse.ShakeChain (SRun chalOf)
 open Membership.Zk.W (wHides)
 
 -- The deployed index is a large computation: never unfold it.
@@ -52,15 +52,15 @@ theorem card_atSet_le : atSet.card ≤ 2 ^ 24 + 7 := by
   unfold atSet
   omega
 
-/-- **A second report's event of a transcript**: at every function its forward queries agree with, a Keccak-256 run
-of it whose challenge lies in `atSet`. -/
+/-- **A second report's event of a transcript**: at every function its forward queries agree with, a SHAKE256-320
+run of it whose challenge lies in `atSet`. -/
 def EvAt (T : LeanPcs.PermutationTranscript) : Prop :=
-  ∀ f, FwdAgree f T → ∃ x d, KRun T x d ∧ chalOf d ∈ atSet
+  ∀ f, FwdAgree f T → ∃ x d, SRun T x d ∧ chalOf d ∈ atSet
 
 theorem EvAt.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hT : EvAt T) : EvAt T' :=
   fun f hf ↦ (hT f (hf.mono h)).imp fun _ ⟨d, hr, hd⟩ ↦ ⟨d, hr.mono h, hd⟩
 
-theorem evAt_of_kRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : KRun T x d)
+theorem evAt_of_sRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {d : Digest320} (hr : SRun T x d)
     (hd : chalOf d ∈ atSet) : EvAt T := fun _ _ ↦ ⟨x, d, hr, hd⟩
 
 /-- **Such an event is a capacity collision or a fresh answer in `fixedBad atSet`.** -/
@@ -70,7 +70,7 @@ theorem hit_of_evAt {T : LeanPcs.PermutationTranscript} (h : EvAt T) :
   · exact Or.inl hc
   obtain ⟨f, hf⟩ := PcsUse.exists_fwdAgree hc
   obtain ⟨x, d, hr, hd⟩ := h f hf
-  exact kRun_bad hr hd
+  exact sRun_bad hr hd
 
 /-! ## Runs whose second report is such an event -/
 
@@ -165,7 +165,7 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
   rotate_left
   · -- `T`'s data missing: `α ∈ alphaBad`
     next _ hnone =>
-    exact goodAt_pure _ _ fun _ ↦ evAt_of_kRun (hα.mono (fun _ ↦ mem_commitQueries_append_right))
+    exact goodAt_pure _ _ fun _ ↦ evAt_of_sRun (hα.mono (fun _ ↦ mem_commitQueries_append_right))
       (Finset.mem_union_left _ (htd _ _ _ (Option.eq_none_iff_forall_ne_some.mpr fun d h ↦ hnone d h)))
   next data htdd =>
   refine goodAt_bind' fun p8 ↦ ?_
@@ -193,7 +193,7 @@ theorem good_proveCellsHFG2 (hlog : index.circuit.logRows = logRows) (htd : TDat
   -- the openings, under `tOneOf` of the claims: `t = 1`
   refine goodAt_const (fun hb ↦ ?_) _
   by_cases ht1 : t' = 1
-  · exact evAt_of_kRun (ht.mono fun _ ↦ mem_commitQueries_append_right)
+  · exact evAt_of_sRun (ht.mono fun _ ↦ mem_commitQueries_append_right)
       (Finset.mem_union_right _ (by rw [← htt, ht1]; exact Finset.mem_singleton_self _))
   · rw [tOneOf_eq_false hcl ht1] at hb
     cases hb
