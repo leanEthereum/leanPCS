@@ -23,7 +23,7 @@ bits as Lv42's (`r1csHoldsM_iff`).
 
 namespace Pi1.Flock
 
-open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol CompPoly
+open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Parameters Lv42.Protocol CompPoly FlockSound
   CMlPolynomialEval
 
 /-! ## Cube points as numbers -/

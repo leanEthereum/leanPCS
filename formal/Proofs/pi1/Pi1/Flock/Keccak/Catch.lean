@@ -27,7 +27,7 @@ The facts the catch (`catches3K`, `Rec3.lean`) reads off a completed transcript:
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
+open UniStatement LeanVM.Parameters LeanVM.Semantics Finset Polynomial Pi1.Flock Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
@@ -396,7 +396,7 @@ end Hit
 /-- **The ring claim on the column is `flock_front_sq`'s `hring`.** -/
 theorem hringK (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6)
     (h : FlockEndHoldsK qf (List.ofFn (Front.p (kSetup F κ) R),
-      Pi1.Rounds.End.ring (List.ofFn R.f) (Flock.towerTarget (sliceList R.s) (List.ofFn R.f)))) :
+      Pi1.Rounds.Flock.End.ring (List.ofFn R.f) (Flock.towerTarget (sliceList R.s) (List.ofFn R.f)))) :
     ∑ u, stagedMap (kSetup F κ).sh R.f (eqP (Front.p (kSetup F κ) R) u) * colWordM (m := 11) qf u =
       Front.target (kSetup F κ) R := by
   simp only [FlockEndHoldsK] at h

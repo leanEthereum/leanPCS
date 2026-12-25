@@ -19,7 +19,7 @@ sizes `dBound3K κ`, given the structured terminal (`TerminalSpecK F`); round `j
 namespace Pi1.Piop
 
 open Pi1.Rounds hiding rd
-open Pi1.Rounds LeanVM.Parameters LeanVM.Protocol Finset Pi1.Flock Pi1.Flock.Keccak
+open LeanVM.Parameters LeanVM.Protocol Finset Pi1.Flock Pi1.Flock.Keccak
 open scoped ENNReal
 
 /-- **Flock's front on the Keccak-f block, round by round.** -/
@@ -46,7 +46,7 @@ structure KFlockRbr (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) where
 variable {κ : ℕ}
 
 /-- **The interface from a bad family that catches.** -/
-noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.End))
+noncomputable def ofFamily (F : KeccakVm.KeccakFlockSpec) (P : ChainProg (List E × Pi1.Rounds.Flock.End))
     (B : KBadFamily κ) (d : ℕ → ℕ → ℕ) (hB : ∀ qf done msg pre, (B qf done msg pre).card ≤ d done.length pre.length)
     (hcatch : CatchesK F P B) : KFlockRbr F κ where
   prog := P

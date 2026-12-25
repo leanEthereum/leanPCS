@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Rounds.Rbr
-public import Pi1.Rounds.FlockStatement
+public import Pi1.Rounds.Flock
 public import LeanVM.Protocol.Field
 
 @[expose] public section

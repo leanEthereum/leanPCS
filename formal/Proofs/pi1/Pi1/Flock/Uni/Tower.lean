@@ -33,7 +33,7 @@ never evaluates `E` nor a loop; the folds are then read through invariants.
 
 namespace Pi1.Flock.Uni
 
-open UniStatement Pi1.Rounds UniStatement.Flock LeanVM.Parameters Finset
+open UniStatement Pi1.Rounds UniStatement.Flock Pi1.Rounds.Flock LeanVM.Parameters Finset
 
 /-- leanVM's generator `x` of `K^×` (`LeanVM.Parameters.g`). -/
 local notation "gK" => LeanVM.Parameters.g

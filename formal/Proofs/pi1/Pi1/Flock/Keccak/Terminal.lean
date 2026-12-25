@@ -29,7 +29,7 @@ That the verifier's terminal (`Spec.Pi1.structuredTerminal`, monadic) is `Keccak
 namespace Pi1.Flock.Keccak
 
 open Pi1.Rounds hiding rd
-open UniStatement Pi1.Rounds LeanVM.Parameters Finset Pi1.Flock FlockSound.Uni Pi1.Flock.Uni
+open UniStatement LeanVM.Parameters Finset Pi1.Flock FlockSound.Uni Pi1.Flock.Uni
 open LeanVM.Protocol (Column)
 open scoped ENNReal
 

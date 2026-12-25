@@ -24,7 +24,7 @@ Nothing here evaluates `E` in the kernel: every fact is algebra or a rewrite.
 
 namespace Pi1.Flock.Uni
 
-open UniStatement Pi1.Rounds LeanVM.Parameters Finset
+open UniStatement Pi1.Rounds LeanVM.Parameters Finset FlockSound.Uni
 
 /-! ## Powers -/
 
