@@ -128,12 +128,12 @@ theorem treeNum_vanishes {h : ℕ} (hh : 1 ≤ h) (hh36 : h ≤ basisSize) (heap
     have hn := hnode (j / 2) (by omega) hi
     have hxor : j ^^^ 1 < 2 ^ h := by
       rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
-      · rw [Heap.two_mul_xor_one]; omega
-      · rw [Heap.xor_one_odd]; omega
+      · rw [Base.Heap.two_mul_xor_one]; omega
+      · rw [Base.Heap.xor_one_odd]; omega
     rw [hval _ (by omega), hval _ hj, hval _ hxor, hsh, hn]
     rcases Nat.even_or_odd' j with ⟨c, rfl | rfl⟩
-    · rw [Heap.two_mul_xor_one, show 2 * c / 2 = c by omega, CharTwo.add_self_eq_zero, zero_mul]
-    · rw [Heap.xor_one_odd, show (2 * c + 1) / 2 = c by omega, mul_comm (heap.getD (2 * c + 1) 0),
+    · rw [Base.Heap.two_mul_xor_one, show 2 * c / 2 = c by omega, CharTwo.add_self_eq_zero, zero_mul]
+    · rw [Base.Heap.xor_one_odd, show (2 * c + 1) / 2 = c by omega, mul_comm (heap.getD (2 * c + 1) 0),
         CharTwo.add_self_eq_zero, zero_mul]
 
 /-! ## The tree quotient -/
@@ -168,8 +168,8 @@ theorem treePiece_getD {h : ℕ} (hh36 : h ≤ basisSize) {heapNovel : Array E} 
   have e1 := valuesOnE_getD hh36 heapNovel hs (first := 2 ^ p * c) (Dvd.intro c rfl) hlt hi
   have hxi : i ^^^ 1 < 2 ^ p := by
     rcases Nat.even_or_odd' i with ⟨d, rfl | rfl⟩
-    · rw [Heap.two_mul_xor_one]; omega
-    · rw [Heap.xor_one_odd]; omega
+    · rw [Base.Heap.two_mul_xor_one]; omega
+    · rw [Base.Heap.xor_one_odd]; omega
   have e2 := valuesOnE_getD hh36 heapNovel hs (first := 2 ^ p * c) (Dvd.intro c rfl) hlt hxi
   have hxj : 2 ^ p * c + (i ^^^ 1) = (2 ^ p * c + i) ^^^ 1 := by
     rw [add_eq_xor_of_dvd (Dvd.intro c rfl) hxi, add_eq_xor_of_dvd (Dvd.intro c rfl) hi, Nat.xor_assoc]

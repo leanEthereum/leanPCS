@@ -165,8 +165,8 @@ theorem flatMap_two_length {α : Type} (G : α × ℕ → List α) (hG : ∀ x, 
 
 /-- `ω_(2K + 1) = ω_(2K) + 1`: the odd child's coordinate. -/
 theorem omega_two_mul_add_one (h : CantorOK) (K : ℕ) : omega (2 * K + 1) = omega (2 * K) + 1 := by
-  rw [Heap.add_eq_xor_of_dvd (r := 1) (by simp) (by norm_num), omega_xor h, omega_eq h 1,
-    Heap.omega_one _ (by decide)]
+  rw [Base.Heap.add_eq_xor_of_dvd (r := 1) (by simp) (by norm_num), omega_xor h, omega_eq h 1,
+    Base.Heap.omega_one _ (by decide)]
 
 theorem omega_shift (h : CantorOK) (g r : ℕ) :
     omega (g >>> r) = omega (2 * (g >>> (r + 1))) + (if (g >>> r) % 2 = 0 then 0 else 1) := by

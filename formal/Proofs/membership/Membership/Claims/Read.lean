@@ -221,7 +221,7 @@ theorem idx_vCell (r : (params wiring).R') (j : Fin 2) :
     4 * rowIdx r + ((Membership.F1.vCell (params wiring) r j).2 : ℕ) from Membership.F0.idx_eq _]
   fin_cases j
   · simp [Membership.F1.vCell, cellAt_odd_one]
-  · simp [Membership.F1.vCell, Heap.xor_one_odd, cellAt_even_one]
+  · simp [Membership.F1.vCell, Base.Heap.xor_one_odd, cellAt_even_one]
 
 /-- The position `2 · rowIdx r + j` is below `2^23`. -/
 theorem pos_lt (r : (params wiring).R') (j : Fin 2) : 2 * rowIdx r + j < 2 ^ 23 := by

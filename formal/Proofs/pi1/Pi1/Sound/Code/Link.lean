@@ -22,7 +22,7 @@ bytes absorbed, state and verdict on the values required zero) to `runW (prog sh
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters Pi1.Flock UniSound Pi1.Rounds
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Flock Pi1.Rounds
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -105,8 +105,8 @@ theorem countBits_obsEq {β : Type} : ∀ (hs : List Nat) (K : List (List E) →
         List.cons_append, List.nil_append, requireZeros_cons, requireZeros_nil, bind_assoc, pure_bind]
 
 /-- The kernel of the four squares of `c` has 16 weights. -/
-theorem length_weights (c : E) : (UniStatement.eqKernel (squaresE c 4)).toList.length = 16 := by
-  rw [Array.length_toList, Ids.Facts.size_eqKernel, length_squaresE]; rfl
+theorem length_weights (c : E) : (KeccakVmProofs.UniStatement.eqKernel (squaresE c 4)).toList.length = 16 := by
+  rw [Array.length_toList, KeccakVmProofs.UniStatement.size_eqKernel, length_squaresE]; rfl
 
 /-! ## The link -/
 
@@ -723,7 +723,8 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
   -- The values at `t`, the wide draw of four.
   rw [runRoundsW_vals shape pw _ _ (by simp [hl1])]
   simp only [bind_assoc, valuesCount, nextScalars_add, nextScalars_seven_bind]
-  rw [foldlM_reads_var _ tableReadsE (mainTableStepE shape.heights (UniStatement.eqKernel (squaresE bus[0]! 4)).toList
+  rw [foldlM_reads_var _ tableReadsE
+    (mainTableStepE shape.heights (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList
     bus[1]! (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) (fun s table ↦ by
       simp [mainTableStepE, map_eq_bind_pure_comp])]
   simp only [bind_map_left]
@@ -737,11 +738,13 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
     (((countBitsE shape.heights ints).zip shape.heights).map fun a ↦
       activeVanishingFromBitsE (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2)) a.1 a.2)
     (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))
-    ⟨(foldReads (mainTableStepE shape.heights (UniStatement.eqKernel (squaresE bus[0]! 4)).toList bus[1]!
+    ⟨(foldReads (mainTableStepE shape.heights (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList bus[1]!
         (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) tableReadsE KeccakVm.tables
         (#[], #[]) tv).1.toList, #[], memoryPull,
-      memoryPull + (UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + memoryFinalCount), bytecodePull,
-      bytecodePull + (UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + bytecodeFinalCount), 0, 0⟩)
+      memoryPull + (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + memoryFinalCount),
+      bytecodePull,
+      bytecodePull + (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + bytecodeFinalCount),
+      0, 0⟩)
     (fun acc bi ↦ ?_)]
   swap
   · obtain ⟨rels, lcs⟩ := acc

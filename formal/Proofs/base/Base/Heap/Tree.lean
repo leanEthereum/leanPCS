@@ -23,7 +23,7 @@ which are no child, are excluded from the identity: `TreeHolds` constrains neith
 anything at `i < 2`. `Base.Heap.Cantor` reads the same identity on the points of a Cantor subspace.
 -/
 
-namespace Heap
+namespace Base.Heap
 
 open Finset
 
@@ -95,6 +95,6 @@ theorem root_eq_prod_leaves {n : ℕ} (hn : 1 ≤ n) {T : ℕ → M} (h : TreeHo
   have := root_eq_prod_level h (n - 1) (by omega)
   rwa [Nat.sub_add_cancel hn] at this
 
-end Heap
+end Base.Heap
 
 end

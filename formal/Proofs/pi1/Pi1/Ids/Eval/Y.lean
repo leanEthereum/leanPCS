@@ -60,7 +60,7 @@ theorem coordinatesAtE_getD (t : E) (a : Array (Array K)) (l : ℕ) (hl : l < a.
   have hrow : a.toList[l]'(by simpa using hl) = a.getD l #[] := by
     rw [Array.getElem_toList, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hl]
     rfl
-  rw [hrow, UniStatement.esum, KeccakFlock.Terminal.foldl_add_eq, zero_add,
+  rw [hrow, KeccakVmProofs.UniStatement.esum, KeccakFlock.Terminal.foldl_add_eq, zero_add,
       sum_filter_map _ _ _ (fun x hx ↦ by simp_all), successorsTakeE_eq,
     zip_sum_range (fun p ↦ ofK p.1 * p.2) (fun x ↦ by simp) _ a.size]
   refine congrArg List.sum (List.map_congr_left fun m _ ↦ ?_)

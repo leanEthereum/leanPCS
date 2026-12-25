@@ -109,7 +109,7 @@ def ℓ : Cell P.R' → K := label P.γ
 /-- The statement: the eleven pinned values. -/
 abbrev Stmt (K : Type*) := Fin pinCount → K
 
-/-- **The relation proved** (`Chi.Params.Sat`): every gate, every copy, every pin. -/
+/-- **The relation proved** (`Params.Sat`): every gate, every copy, every pin. -/
 def Sat (stmt : Stmt K) (w : Cell P.R' → K) : Prop :=
   (∀ r : P.R', gate (w (r, 0)) (w (r, 1)) (w (r, 2)) (w (r, 3)) = 0) ∧
     (∀ c, w (P.wiring.σ c) = w c) ∧ ∀ k, w (P.wiring.pinCell k) = stmt k

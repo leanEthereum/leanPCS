@@ -22,13 +22,13 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound Pi1.Rounds
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-! ## `eqTable` is `eq_kernel` -/
 
-/-- `eqTable` is `UniStatement.eqKernel`. -/
-theorem eqTable_eq (point : List E) : eqTable point = UniStatement.eqKernel point := by
-  unfold eqTable UniStatement.eqKernel
+/-- `eqTable` is `KeccakVmProofs.UniStatement.eqKernel`. -/
+theorem eqTable_eq (point : List E) : eqTable point = KeccakVmProofs.UniStatement.eqKernel point := by
+  unfold eqTable KeccakVmProofs.UniStatement.eqKernel
   congr 1
   funext out r
   congr 1
@@ -41,7 +41,7 @@ theorem eqTable_getD (point : List E) {i : ℕ} (hi : i < 2 ^ point.length) :
 
 /-- `eqTable point` has size `2^point.length`. -/
 theorem eqTable_size (point : List E) : (eqTable point).size = 2 ^ point.length := by
-  rw [eqTable_eq]; exact Ids.Facts.size_eqKernel point
+  rw [eqTable_eq]; exact KeccakVmProofs.UniStatement.size_eqKernel point
 
 /-! ## The zerocheck -/
 
@@ -77,9 +77,9 @@ theorem roundMessage_eq (a b c w : Array E) :
   simp only [zero_add, sum_range_list]
   rfl
 
-/-- `foldLow` is `UniStatement.foldOnce`. -/
-theorem foldLow_eq (t : Array E) (chi : E) : foldLow t chi = UniStatement.foldOnce t chi := by
-  unfold foldLow UniStatement.foldOnce
+/-- `foldLow` is `KeccakVmProofs.UniStatement.foldOnce`. -/
+theorem foldLow_eq (t : Array E) (chi : E) : foldLow t chi = KeccakVmProofs.UniStatement.foldOnce t chi := by
+  unfold foldLow KeccakVmProofs.UniStatement.foldOnce
   simp only [Array.getElem!_eq_getD, Pi1.Flock.default_E]
 
 /-- `foldLow` halves the size. -/

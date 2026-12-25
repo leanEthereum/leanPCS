@@ -18,7 +18,7 @@ import Base.Facts
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial
 
 /-! ## The tables' fold -/
 
@@ -361,7 +361,7 @@ theorem blockP_eval (hS : MainShape D.shape) (hH : HeapOK D.shape) (hfit : Count
   have hbm : bi.1 ∈ D.shape.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
   have hr : bi.1.r < digitCount D.shape := lt_of_le_of_lt (hH.blocks_r _ hbm) (h_lt_digitCount _)
   have hwr : (digitsAt D.shape t)[bi.1.r]! = (digitP bi.1.r).eval t := digitsAt_bang _ _ hr
-  have hW : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
+  have hW : (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList = weightsOf (ch.getD 0 0) := rfl
   obtain ⟨⟨lv, r, pos⟩, i⟩ := bi
   cases lv with
   | unused =>

@@ -23,7 +23,7 @@ whose `q_flock` block is `z` (`ringInnerHolds_honest`, `RingInnerHolds` of `Pi1.
 
 namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds UniStatement
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds KeccakVmProofs.UniStatement
 open Pi1.Sound.Code Pi1.Ids
 
 /-! ## Bits -/

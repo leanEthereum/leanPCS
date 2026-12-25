@@ -93,7 +93,7 @@ theorem eval_skP (r : List E) (a b c : Array UInt64) (z : E) :
 /-- The nodes `φ(0) … φ(7)` are distinct. -/
 theorem node8_injective : Function.Injective node8 := by
   intro p q h
-  exact Fin.ext (FlockSound.Uni.phi_injOn (by omega) (by omega) h)
+  exact Fin.ext (KeccakVmProofs.UniStatement.phi_injOn (by omega) (by omega) h)
 
 theorem natDegree_L8 (s : Fin 8) : (L8 s).natDegree ≤ 7 := by
   have hv : Set.InjOn node8 ((univ : Finset (Fin 8)) : Set (Fin 8)) := fun a _ b _ h ↦ node8_injective h

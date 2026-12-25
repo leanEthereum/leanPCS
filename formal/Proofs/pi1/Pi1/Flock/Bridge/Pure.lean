@@ -9,8 +9,8 @@ public import KeccakVmProofs.UniStatement.FlockBase
 
 On `E` (`Spec.Pi1.ChannelM m`, any lawful monad `m`), every scalar operation of `Spec.Pi1.Channel` is `pure`
 (`const_eq`, `add_eq`, `mul_eq`), so the generic helpers of `Spec/Pi1/Scalar.lean` and `Terminal.lean` that only
-compute are `pure` of the pure transcriptions `KeccakVmProofs` reasons about (`UniStatement`'s): `sumList_eq`,
-`sumMap_eq`, `eqKernel_eq`, `eqEval_eq`, `dot_eq`, `lagrangeWeights_eq`.
+compute are `pure` of the pure transcriptions `KeccakVmProofs` reasons about (`KeccakVmProofs.UniStatement`'s):
+`sumList_eq`, `sumMap_eq`, `eqKernel_eq`, `eqEval_eq`, `dot_eq`, `lagrangeWeights_eq`.
 -/
 
 @[expose] public section
@@ -98,12 +98,12 @@ theorem forIn_option_pure' {β σ α : Type} (l : List β) (init : σ) (get : β
 
 /-! ## The sums -/
 
-/-- `UniStatement.esum`, by `foldl`. -/
-theorem esum_def (l : List E) : UniStatement.esum l = l.foldl (· + ·) 0 := rfl
+/-- `KeccakVmProofs.UniStatement.esum`, by `foldl`. -/
+theorem esum_def (l : List E) : KeccakVmProofs.UniStatement.esum l = l.foldl (· + ·) 0 := rfl
 
 /-- `sumMap` of pure values is the pure sum. -/
 @[simp] theorem sumMap_pure {α : Type} (items : List α) (g : α → E) :
-    (sumMap items (fun a ↦ pure (g a)) : ChannelM m E) = pure (UniStatement.esum (items.map g)) := by
+    (sumMap items (fun a ↦ pure (g a)) : ChannelM m E) = pure (KeccakVmProofs.UniStatement.esum (items.map g)) := by
   simp only [sumMap, zero_eq, pure_bind, esum_def, List.foldl_map]
   exact foldlM_congr_pure _ _ (fun b a ↦ by simp) items 0
 
@@ -115,26 +115,27 @@ theorem flatMapM_pure' {α β : Type} (l : List α) (f : α → List β) :
   | cons a l ih => simp [List.flatMapM_cons, ih]
 
 /-- `sumList` is the pure `esum`. -/
-theorem sumList_eq (l : List E) : (sumList l : ChannelM m E) = pure (UniStatement.esum l) := by
+theorem sumList_eq (l : List E) : (sumList l : ChannelM m E) = pure (KeccakVmProofs.UniStatement.esum l) := by
   simp only [sumList, zero_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ rfl) l 0
 
 /-- `sumMap` of a pure `g` is the pure sum of `g`. -/
 theorem sumMap_eq {α : Type} (items : List α) (f : α → ChannelM m E) (g : α → E) (h : ∀ a, f a = pure (g a)) :
-    (sumMap items f : ChannelM m E) = pure (UniStatement.esum (items.map g)) := by
+    (sumMap items f : ChannelM m E) = pure (KeccakVmProofs.UniStatement.esum (items.map g)) := by
   simp only [sumMap, zero_eq, pure_bind, esum_def, List.foldl_map]
   exact foldlM_congr_pure _ _ (fun b a ↦ by simp [h]) items 0
 
 /-! ## `eq_eval`, `dot`, `eq_kernel` -/
 
-/-- `eqEval` is the pure `UniStatement.eqEval`. -/
+/-- `eqEval` is the pure `KeccakVmProofs.UniStatement.eqEval`. -/
 theorem eqEval_eq (left right : List E) :
-    (eqEval left right : ChannelM m E) = pure (UniStatement.eqEval left right) := by
+    (eqEval left right : ChannelM m E) = pure (KeccakVmProofs.UniStatement.eqEval left right) := by
   simp only [eqEval, one_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ by simp) _ 1
 
-/-- `dot` is the pure `UniStatement.dot`. -/
-theorem dot_eq (left right : List E) : (dot left right : ChannelM m E) = pure (UniStatement.dot left right) := by
+/-- `dot` is the pure `KeccakVmProofs.UniStatement.dot`. -/
+theorem dot_eq (left right : List E) :
+    (dot left right : ChannelM m E) = pure (KeccakVmProofs.UniStatement.dot left right) := by
   simp only [dot, zero_eq, pure_bind]
   exact foldlM_congr_pure _ _ (fun _ _ ↦ by simp) _ 0
 
@@ -158,10 +159,10 @@ theorem eqKernelStage_eq (out : Array E) (r : E) :
   refine Array.toList_inj.mp ?_
   simp
 
-/-- `eqKernel` is the pure `UniStatement.eqKernel`. -/
+/-- `eqKernel` is the pure `KeccakVmProofs.UniStatement.eqKernel`. -/
 theorem eqKernel_eq (point : List E) :
-    (eqKernel point : ChannelM m (Array E)) = pure (UniStatement.eqKernel point) := by
-  simp only [eqKernel, zero_eq, one_eq, pure_bind, UniStatement.eqKernel]
+    (eqKernel point : ChannelM m (Array E)) = pure (KeccakVmProofs.UniStatement.eqKernel point) := by
+  simp only [eqKernel, zero_eq, one_eq, pure_bind, KeccakVmProofs.UniStatement.eqKernel]
   exact foldlM_congr_pure _ _ (fun b a ↦ eqKernelStage_eq b a) point #[1]
 
 /-! ## The skip's Lagrange weights -/
@@ -169,9 +170,10 @@ theorem eqKernel_eq (point : List E) :
 /-- The default of `E` is `0`. -/
 theorem default_E : (default : E) = 0 := rfl
 
-theorem phi_eq (v : Nat) : Spec.Pi1.phi v = UniStatement.Flock.phi v := rfl
+theorem phi_eq (v : Nat) : Spec.Pi1.phi v = KeccakVmProofs.UniStatement.Flock.phi v := rfl
 
-theorem windowDenominator_eq (n : Nat) : Spec.Pi1.windowDenominator n = UniStatement.Flock.windowDenominator n := rfl
+theorem windowDenominator_eq (n : Nat) :
+    Spec.Pi1.windowDenominator n = KeccakVmProofs.UniStatement.Flock.windowDenominator n := rfl
 
 /-- The prefix and suffix products after `n` steps of `lagrange_weights`' loop. -/
 def preF (d : Nat → E) (n t : Nat) : E := if t ≤ n then ∏ j ∈ range t, d j else 1
@@ -234,20 +236,21 @@ theorem lagrange_loop (d : Nat → E) (count : Nat) (arr : Array E) (hd : ∀ j 
           split_ifs <;> first | rfl | omega
         · simp [hc]
 
-/-- `lagrangeWeights` is the pure `UniStatement.Flock.lagrangeWeights`. -/
+/-- `lagrangeWeights` is the pure `KeccakVmProofs.UniStatement.Flock.lagrangeWeights`. -/
 theorem lagrangeWeights_eq (count : Nat) (point : E) :
     (lagrangeWeights count point : ChannelM m (List E)) =
-      pure (UniStatement.Flock.lagrangeWeights count point) := by
+      pure (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point) := by
   unfold lagrangeWeights
   simp only [const_eq, add_eq, mul_eq, one_eq, pure_bind, Array.mapM_pure, List.forIn_pure_yield_eq_foldl,
     List.mapM_pure]
   rw [lagrange_loop (fun j ↦ point + phi j) count _ (fun j hj ↦ ?_) count le_rfl]
-  · refine congrArg pure (List.ext_getElem (by simp [FlockSound.Uni.lagrangeWeights_length]) fun i h₁ h₂ ↦ ?_)
+  · refine congrArg pure
+      (List.ext_getElem (by simp [KeccakVmProofs.UniStatement.lagrangeWeights_length]) fun i h₁ h₂ ↦ ?_)
     have hi : i < count := by simpa using h₁
-    have hg : (UniStatement.Flock.lagrangeWeights count point)[i] =
-        (UniStatement.Flock.lagrangeWeights count point).getD i 0 := by
+    have hg : (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point)[i] =
+        (KeccakVmProofs.UniStatement.Flock.lagrangeWeights count point).getD i 0 := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂, Option.getD_some]
-    rw [hg, FlockSound.Uni.tx_lagrangeWeights_getD hi]
+    rw [hg, KeccakVmProofs.UniStatement.tx_lagrangeWeights_getD hi]
     simp only [List.getElem_map, List.getElem_range, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
       Array.getElem?_ofFn, show i < count + 1 by omega, show i + 1 < count + 1 by omega, dite_true,
       Option.getD_some, preF, sufF, show i ≤ count by omega, show count - count ≤ i + 1 by omega, ite_true,

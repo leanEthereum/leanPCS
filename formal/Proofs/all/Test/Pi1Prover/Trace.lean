@@ -6,10 +6,10 @@ public import Test.Pi1Prover.Dump
 # π1's prover against the Rust: the trace and `C1`
 
 From the dump's witness: the program decoded from the stacked bytecode (`Dump.program`), the placed trace
-(`Spec.Pi1.traceOf`) against `tables.bin`, `memory_final.bin` and `bytecode_final.bin`; `C1`'s words (`c1Words`, with
-the dump's `q_flock`) against `c1.bin`; the setup's words (`setupWords`) against `setup.bin`; then leanPCS's
-commitments over Keccak-f[1600]: `C1`'s root and out-of-domain answer against the stream's (bytes `24 … 88`), the
-setup's against the dump's.
+(`Spec.Pi1.Prover.traceOf`) against `tables.bin`, `memory_final.bin` and `bytecode_final.bin`; `C1`'s words
+(`c1Words`, with the dump's `q_flock`) against `c1.bin`; the setup's words (`setupWords`) against `setup.bin`;
+then leanPCS's commitments over Keccak-f[1600]: `C1`'s root and out-of-domain answer against the stream's (bytes
+`24 … 88`), the setup's against the dump's.
 -/
 
 @[expose] public section

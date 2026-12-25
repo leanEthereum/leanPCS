@@ -72,8 +72,8 @@ variable {n : ℕ} (B : CantorBasis F n)
 
 /-- **The product of the other points' differences is the same for every point** of `V_L`. -/
 theorem prod_erase_add_eq {L : ℕ} {i : ℕ} (hi : i < 2 ^ L) :
-    ∏ j ∈ (range (2 ^ L)).erase i, (Heap.omega B i - Heap.omega B j) =
-      ∏ k ∈ (range (2 ^ L)).erase 0, Heap.omega B k := by
+    ∏ j ∈ (range (2 ^ L)).erase i, (Base.Heap.omega B i - Base.Heap.omega B j) =
+      ∏ k ∈ (range (2 ^ L)).erase 0, Base.Heap.omega B k := by
   refine Finset.prod_nbij' (fun j ↦ i ^^^ j) (fun k ↦ i ^^^ k) (fun j hj ↦ ?_) (fun k hk ↦ ?_)
     (fun j _ ↦ by simp) (fun k _ ↦ by simp) (fun j _ ↦ ?_)
   · rw [Finset.mem_erase, Finset.mem_range] at hj ⊢
@@ -84,13 +84,13 @@ theorem prod_erase_add_eq {L : ℕ} {i : ℕ} (hi : i < 2 ^ L) :
     refine ⟨fun h ↦ hk.1 ?_, Nat.xor_lt_two_pow hi hk.2⟩
     have := congrArg (i ^^^ ·) h
     simpa [← Nat.xor_assoc] using this
-  · rw [Heap.omega_xor, sub_eq_add_neg, CharTwo.neg_eq]
+  · rw [Base.Heap.omega_xor, sub_eq_add_neg, CharTwo.neg_eq]
 
-theorem prod_erase_ne_zero {L : ℕ} (hL : L ≤ n) : ∏ k ∈ (range (2 ^ L)).erase 0, Heap.omega B k ≠ 0 := by
+theorem prod_erase_ne_zero {L : ℕ} (hL : L ≤ n) : ∏ k ∈ (range (2 ^ L)).erase 0, Base.Heap.omega B k ≠ 0 := by
   rw [Finset.prod_ne_zero_iff]
   intro k hk
   rw [Finset.mem_erase, Finset.mem_range] at hk
-  exact Heap.omega_ne_zero B (Nat.pos_of_ne_zero hk.1)
+  exact Base.Heap.omega_ne_zero B (Nat.pos_of_ne_zero hk.1)
     (lt_of_lt_of_le hk.2 (Nat.pow_le_pow_right (by norm_num) hL))
 
 omit [CharP F 2] in
@@ -114,13 +114,13 @@ theorem coeff_basis_top [DecidableEq F] {ι : Type} [DecidableEq ι] (s : Finset
 
 /-- **A polynomial of degree below `2^L − 1` sums to zero over `V_L`** (`L ≤ n`). -/
 theorem sum_eval_eq_zero_of_natDegree_lt {L : ℕ} (hL : L ≤ n) (p : F[X]) (hp : p.natDegree + 2 ≤ 2 ^ L) :
-    ∑ i ∈ range (2 ^ L), p.eval (Heap.omega B i) = 0 := by
+    ∑ i ∈ range (2 ^ L), p.eval (Base.Heap.omega B i) = 0 := by
   classical
   set s := range (2 ^ L)
-  have hinj : Set.InjOn (Heap.omega B) s := fun a ha b hb h ↦ by
+  have hinj : Set.InjOn (Base.Heap.omega B) s := fun a ha b hb h ↦ by
     rw [Finset.mem_coe, Finset.mem_range] at ha hb
     have hn : 2 ^ L ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) hL
-    exact Heap.omega_injOn B (by omega) (by omega) h
+    exact Base.Heap.omega_injOn B (by omega) (by omega) h
   have hdeg : p.degree < s.card := by
     rw [Finset.card_range]
     refine lt_of_le_of_lt Polynomial.degree_le_natDegree ?_
@@ -129,9 +129,9 @@ theorem sum_eval_eq_zero_of_natDegree_lt {L : ℕ} (hL : L ≤ n) (p : F[X]) (hp
   have hcoef : p.coeff (s.card - 1) = 0 :=
     Polynomial.coeff_eq_zero_of_natDegree_lt (by rw [Finset.card_range]; omega)
   rw [hint, Lagrange.interpolate_apply, Polynomial.finsetSum_coeff] at hcoef
-  set c := ∏ k ∈ (range (2 ^ L)).erase 0, Heap.omega B k with hc
-  have hterm : ∀ i ∈ s, (C (p.eval (Heap.omega B i)) * Lagrange.basis s (Heap.omega B) i).coeff (s.card - 1) =
-      p.eval (Heap.omega B i) * c⁻¹ := by
+  set c := ∏ k ∈ (range (2 ^ L)).erase 0, Base.Heap.omega B k with hc
+  have hterm : ∀ i ∈ s, (C (p.eval (Base.Heap.omega B i)) * Lagrange.basis s (Base.Heap.omega B) i).coeff (s.card - 1) =
+      p.eval (Base.Heap.omega B i) * c⁻¹ := by
     intro i hi
     rw [Polynomial.coeff_C_mul, coeff_basis_top s _ hi, Finset.prod_inv_distrib,
       prod_erase_add_eq B (Finset.mem_range.mp hi)]
@@ -142,30 +142,30 @@ theorem sum_eval_eq_zero_of_natDegree_lt {L : ℕ} (hL : L ≤ n) (p : F[X]) (hp
 
 /-- **`S^m` on a Cantor basis** (`m ≤ n`, `1 ≤ m`): the four facts of `Vanishing`. -/
 theorem vanishing_digitPoly {m : ℕ} (hm : m ≤ n) (h1 : 1 ≤ m) :
-    Vanishing (2 ^ m) (Heap.omega B) (digitPoly m) := by
+    Vanishing (2 ^ m) (Base.Heap.omega B) (digitPoly m) := by
   have hnm : 2 ^ m ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) hm
-  have hev : ∀ i < 2 ^ m, (digitPoly m : F[X]).eval (Heap.omega B i) = 0 := by
+  have hev : ∀ i < 2 ^ m, (digitPoly m : F[X]).eval (Base.Heap.omega B i) = 0 := by
     intro i hi
-    rw [digitPoly_eval, Heap.sq_iterate_omega B m (by omega), Nat.shiftRight_eq_div_pow,
-      Nat.div_eq_of_lt hi, Heap.omega_zero]
+    rw [digitPoly_eval, Base.Heap.sq_iterate_omega B m (by omega), Nat.shiftRight_eq_div_pow,
+      Nat.div_eq_of_lt hi, Base.Heap.omega_zero]
   have hroot : (digitPoly m : F[X]).IsRoot 0 := by
     have := hev 0 (Nat.two_pow_pos m)
-    rwa [Heap.omega_zero] at this
+    rwa [Base.Heap.omega_zero] at this
   have hmul : X * (digitPoly m /ₘ X) = (digitPoly m : F[X]) := by
     simpa using (Polynomial.mul_divByMonic_eq_iff_isRoot (p := (digitPoly m : F[X])) (a := (0 : F))).mpr hroot
-  refine ⟨?_, Heap.omega_zero B, hev, (digitPoly_monic m).2, ?_, fun p hp ↦
+  refine ⟨?_, Base.Heap.omega_zero B, hev, (digitPoly_monic m).2, ?_, fun p hp ↦
     sum_eval_eq_zero_of_natDegree_lt B hm p hp⟩
   · calc 2 = 2 ^ 1 := rfl
       _ ≤ 2 ^ m := Nat.pow_le_pow_right (by norm_num) h1
   · rw [Finset.sum_eq_single 0]
-    · rw [Heap.omega_zero, ← coeff_zero_eq_eval_zero]
+    · rw [Base.Heap.omega_zero, ← coeff_zero_eq_eval_zero]
       have := congrArg (fun p ↦ p.coeff 1) hmul
       simp only [coeff_X_mul] at this
       rw [this, coeff_one_digitPoly]
     · intro i hi h0
       have hi' := Finset.mem_range.mp hi
-      have hne : Heap.omega B i ≠ 0 := Heap.omega_ne_zero B (Nat.pos_of_ne_zero h0) (by omega)
-      have h := congrArg (fun p ↦ p.eval (Heap.omega B i)) hmul
+      have hne : Base.Heap.omega B i ≠ 0 := Base.Heap.omega_ne_zero B (Nat.pos_of_ne_zero h0) (by omega)
+      have h := congrArg (fun p ↦ p.eval (Base.Heap.omega B i)) hmul
       simp only [eval_mul, eval_X, hev i hi'] at h
       exact (mul_eq_zero.mp h).resolve_left hne
     · intro h; exact absurd (Finset.mem_range.mpr (Nat.two_pow_pos _)) h

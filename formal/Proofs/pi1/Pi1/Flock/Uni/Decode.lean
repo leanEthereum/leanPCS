@@ -23,7 +23,7 @@ derives the third from the running claim. Here:
 
 namespace Pi1.Flock.Uni
 
-open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Polynomial
+open KeccakVmProofs.UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Polynomial
 
 /-- The message `roundPoly 3 c e` builds from its two scalars. -/
 def decodeMsg (c : E) : Option E → List E → List E

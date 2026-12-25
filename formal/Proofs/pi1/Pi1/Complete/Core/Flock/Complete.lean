@@ -106,7 +106,8 @@ theorem verifyWalked_steps {m : Type → Type} [Monad m] [LawfulMonad m] (κ : N
       let coset ← nextScalars (S := E) (M := ChannelM m) 8
       let z ← Channel.sample (S := E) (M := ChannelM m)
       let pr ← ((zcR (14 + κ) c').map some).foldlM (stepVm 3 false)
-        (#[], UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z) (List.replicate 8 0 ++ coset))
+        (#[], KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 z)
+          (List.replicate 8 0 ++ coset))
       let vA ← Channel.nextScalar (S := E) (M := ChannelM m)
       let vB ← Channel.nextScalar (S := E) (M := ChannelM m)
       let alpha ← Channel.sample (S := E) (M := ChannelM m)
@@ -300,7 +301,7 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
   obtain ⟨new, hnew, hv3⟩ := zc_rounds g (zcR (14 + κ) c') []
     (hatOf s.p2.1 (14 + κ) s.A) (hatOf s.p2.1 (14 + κ) s.B)
     (hatOf s.p2.1 (14 + κ) s.words) s.p2.2 S Zs #[]
-    (UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 s.p2.1)
+    (KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 s.p2.1)
       (List.replicate 8 0 ++ cosetValues (14 + κ) (zcR (14 + κ) c') s.A s.B s.words)) w2
     (by rw [← s.hW]; exact pre3)
     (by rw [hatOf_size, hrlen]) (by rw [hatOf_size, hrlen]) (by rw [hatOf_size, hrlen])

@@ -67,7 +67,7 @@ theorem selT_block (u V v off : ℕ) (hu : u < 2 ^ V) (hV : V ≤ v + 64) (hal :
     rw [ite_eq_left h, ite_eq_left ⟨by linarith [h2.1], by linarith [h2.2]⟩]
   · rw [ite_eq_right h, ite_eq_right (fun h2 ↦ h (hiff.mpr ⟨by linarith [h2.1], by linarith [h2.2]⟩))]
 
-theorem bitE_eq (u k : ℕ) : UniStatement.bitE u k = if u.testBit k then 1 else 0 := rfl
+theorem bitE_eq (u k : ℕ) : KeccakVmProofs.UniStatement.bitE u k = if u.testBit k then 1 else 0 := rfl
 
 /-- `1 + b + q` at a bit `b`: `q` on a set bit, `1 + q` else. -/
 theorem one_add_bit (b : Bool) (q : E) :

@@ -65,7 +65,7 @@ def outRelsE (shape : Shape) (pw : List E) (countBits : List (List E)) (root1 : 
   let heights := shape.heights
   let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
   let alphas := squaresE c 4
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   let t := pointDraw[0]!
   let w := digitsE t (max shape.heap.h (shape.constraintVars + 4) + 2)
   let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
@@ -96,7 +96,8 @@ theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List
     nextScalars_add, nextScalars_seven_bind]
   refine bind_congr fun countBits ↦ bind_congr fun root1 ↦ bind_congr fun ood1 ↦ bind_congr fun bus ↦
     bind_congr fun fl ↦ bind_congr fun root2 ↦ bind_congr fun ood2 ↦ bind_congr fun pointDraw ↦ ?_
-  rw [foldlM_reads_var _ tableReadsE (mainTableStepE shape.heights (UniStatement.eqKernel (squaresE bus[0]! 4)).toList
+  rw [foldlM_reads_var _ tableReadsE
+    (mainTableStepE shape.heights (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList
     bus[1]! (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) (fun s table ↦ by
       simp [mainTableStepE, map_eq_bind_pure_comp])]
   simp only [bind_map_left]
@@ -108,11 +109,13 @@ theorem reduceRels_eq_nf (shape : Shape) (hv : shape.validate = true) (pw : List
     (((countBits).zip shape.heights).map fun a ↦
       activeVanishingFromBitsE (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2)) a.1 a.2)
     (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))
-    ⟨(foldReads (mainTableStepE shape.heights (UniStatement.eqKernel (squaresE bus[0]! 4)).toList bus[1]!
+    ⟨(foldReads (mainTableStepE shape.heights (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList bus[1]!
         (digitsE pointDraw[0]! (max shape.heap.h (shape.constraintVars + 4) + 2))) tableReadsE KeccakVm.tables
         (#[], #[]) tv).1.toList, #[], memoryPull,
-      memoryPull + (UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + memoryFinalCount), bytecodePull,
-      bytecodePull + (UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + bytecodeFinalCount), 0, 0⟩)
+      memoryPull + (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + memoryFinalCount),
+      bytecodePull,
+      bytecodePull + (KeccakVmProofs.UniStatement.eqKernel (squaresE bus[0]! 4)).toList[2]! * (1 + bytecodeFinalCount),
+      0, 0⟩)
     (fun acc bi ↦ ?_)]
   swap
   · obtain ⟨rels, lcs⟩ := acc

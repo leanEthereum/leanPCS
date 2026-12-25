@@ -153,8 +153,8 @@ theorem fp_expand (ch : List E) (t : Vector K 16) :
   refine Finset.sum_congr rfl fun s _ ↦ ?_
   congr 1
   have hl : (squaresE (ch.getD 0 0) 4).length = 4 := Pi1.Sound.Code.length_squaresE _ 4
-  have e : (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList.getD s 0 =
-      (UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).getD s 0 := by
+  have e : (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).toList.getD s 0 =
+      (KeccakVmProofs.UniStatement.eqKernel (squaresE (ch.getD 0 0) 4)).getD s 0 := by
     rw [Array.getD_eq_getD_getElem?, List.getD_eq_getElem?_getD, Array.getElem?_toList]
   rw [LeanVM.Protocol.lagrangeBasis_getElem_nat _ (lt_of_lt_of_eq s.isLt (by norm_num)), weightsOf,
     e, Pi1.Flock.Uni.eqKernel_getD _ (by rw [hl]; exact s.isLt), hl, cubeEq,

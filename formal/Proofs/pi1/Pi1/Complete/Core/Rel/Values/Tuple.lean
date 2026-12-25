@@ -447,7 +447,7 @@ theorem mainRels_holds' (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : 
     (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4)
     (hw : trace.shape.logBytecode ≤ (digitsAt trace.shape t).length) :
     let w := digitsAt trace.shape t
-    let weights := (UniStatement.eqKernel alphas).toList
+    let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
     let vals := valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t
     let m := mainRelsE trace.shape (publicWords trace.publicInput) alphas weights beta gamma t w vals
     ∀ r ∈ m.relations, RelationHolds (hst trace program c2) r ∨

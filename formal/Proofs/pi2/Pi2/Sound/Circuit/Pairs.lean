@@ -214,11 +214,11 @@ theorem xor_row (r j x : Nat) (hx : x < 2 ^ r) : j ^^^ (x ^^^ j % 2 ^ r) = j / 2
   have hd : 2 ^ r ∣ j / 2 ^ r * 2 ^ r := Nat.dvd_mul_left _ _
   have hm : j % 2 ^ r < 2 ^ r := Nat.mod_lt _ (Nat.two_pow_pos r)
   have e1 : j / 2 ^ r * 2 ^ r ^^^ j % 2 ^ r = j := by
-    rw [← Heap.add_eq_xor_of_dvd hd hm]; exact Nat.div_add_mod' j _
+    rw [← Base.Heap.add_eq_xor_of_dvd hd hm]; exact Nat.div_add_mod' j _
   calc j ^^^ (x ^^^ j % 2 ^ r) = (j / 2 ^ r * 2 ^ r ^^^ j % 2 ^ r) ^^^ (x ^^^ j % 2 ^ r) := by rw [e1]
     _ = j / 2 ^ r * 2 ^ r ^^^ x := by
       rw [Nat.xor_comm x, Nat.xor_assoc, ← Nat.xor_assoc (j % 2 ^ r), Nat.xor_self, Nat.zero_xor]
-    _ = j / 2 ^ r * 2 ^ r + x := (Heap.add_eq_xor_of_dvd hd hx).symm
+    _ = j / 2 ^ r * 2 ^ r + x := (Base.Heap.add_eq_xor_of_dvd hd hx).symm
 
 theorem kappaAt_zero (hK : L.kappa.all (·.2 == 0) = true) (j : Nat) : Lay.kappaAt L j = 0 := by
   unfold Lay.kappaAt

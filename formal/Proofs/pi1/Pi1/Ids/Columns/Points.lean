@@ -21,7 +21,7 @@ import LeanVM.Parameters.Field
 The verifier's basis `β_0 … β_31` (`Spec.Pi1.beta`) is a Cantor basis (`β_0 = 1`, `s(β_{k+1}) = β_k`), so:
 
 * `cantorN n`: its first `n ≤ 32` vectors in `E` (`QuotientSecurity.CantorBasis`); `pointE_eq_omega`: the verifier's
-  `pointE i` is `Heap.omega` of it for `i < 2^n`;
+  `pointE i` is `Base.Heap.omega` of it for `i < 2^n`;
 * `eval_digitP_pointE`: `w_l(ω_i) = ω_{i >> l}`; `pointE_zero`, `pointE_one`, `pointE_xor`;
 * **`colPoly_eval_pointE`**: a one-limb column's polynomial at the digits of `ω_x` is `ofK` of its basis-`B` value
   (`Pi1.Stack.basisValue`, what `kvColumn` reads) at `x`.
@@ -72,8 +72,8 @@ theorem point_eq_sum (i : ℕ) :
 
 /-- **The verifier's points are the Cantor basis's**: `pointE i = ω_i` for `i < 2^n`. -/
 theorem pointE_eq_omega {n : ℕ} (hn : n ≤ 32) {i : ℕ} (hi : i < 2 ^ n) :
-    pointE i = Heap.omega (cantorN n hn) i := by
-  unfold pointE Heap.omega
+    pointE i = Base.Heap.omega (cantorN n hn) i := by
+  unfold pointE Base.Heap.omega
   rw [point_eq_sum, Base.ofK_sum, show range 32 = range (n + (32 - n)) by congr 1; omega, Finset.sum_range_add]
   have hz : ∑ k ∈ range (32 - n), ofK (if i.testBit (n + k) then Spec.Pi1.beta.getD (n + k) 0 else 0) = 0 :=
     Finset.sum_eq_zero fun k _ ↦ by
@@ -87,18 +87,18 @@ theorem shiftRight_lt_of {a l m : ℕ} (ha : a < 2 ^ m) : a >>> l < 2 ^ m :=
   lt_of_le_of_lt (by rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_le_self _ _) ha
 
 theorem pointE_zero : pointE 0 = 0 := by
-  rw [pointE_eq_omega (n := 32) le_rfl (by norm_num), Heap.omega_zero]
+  rw [pointE_eq_omega (n := 32) le_rfl (by norm_num), Base.Heap.omega_zero]
 
 theorem pointE_one : pointE 1 = 1 := by
-  rw [pointE_eq_omega (n := 32) le_rfl (by norm_num), Heap.omega_one _ (by norm_num)]
+  rw [pointE_eq_omega (n := 32) le_rfl (by norm_num), Base.Heap.omega_one _ (by norm_num)]
 
 theorem pointE_xor {a b : ℕ} (ha : a < 2 ^ 32) (hb : b < 2 ^ 32) : pointE (a ^^^ b) = pointE a + pointE b := by
   rw [pointE_eq_omega le_rfl (Nat.xor_lt_two_pow ha hb), pointE_eq_omega le_rfl ha, pointE_eq_omega le_rfl hb,
-    Heap.omega_xor]
+    Base.Heap.omega_xor]
 
 /-- **The digits at the points**: `w_l(ω_i) = ω_{i >> l}`, `i < 2^32`. -/
 theorem eval_digitP_pointE (l : ℕ) {i : ℕ} (hi : i < 2 ^ 32) : (digitP l).eval (pointE i) = pointE (i >>> l) := by
-  rw [eval_digitP, pointE_eq_omega le_rfl hi, Heap.sq_iterate_omega _ l hi,
+  rw [eval_digitP, pointE_eq_omega le_rfl hi, Base.Heap.sq_iterate_omega _ l hi,
     ← pointE_eq_omega le_rfl (shiftRight_lt_of hi)]
 
 /-- `w_l` at `ω_i`, `i < 2^l`, vanishes. -/
@@ -124,7 +124,7 @@ theorem colPoly_eval_congr (L : StackLayout) (C : Stk) (col : Column) (P P' : �
 theorem sq_iterate_one (l : ℕ) : QuotientSecurity.sq^[l] (1 : E) = if l = 0 then 1 else 0 := by
   rcases l with _ | l
   · rfl
-  · rw [Function.iterate_succ_apply, Heap.sq_one', QuotientSecurity.sq_iterate_zero]
+  · rw [Function.iterate_succ_apply, Base.Heap.sq_one', QuotientSecurity.sq_iterate_zero]
     simp
 
 theorem digitP_eval_sq (l : ℕ) (x : E) : (digitP l).eval (QuotientSecurity.sq x) = (digitP (l + 1)).eval x := by

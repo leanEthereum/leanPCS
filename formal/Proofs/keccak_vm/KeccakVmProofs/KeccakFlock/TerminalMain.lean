@@ -26,7 +26,7 @@ tables of `chi_in`, `chi_in'` factor into lane, kind and round (`eqKernel_factor
 
 namespace KeccakFlock.Core
 
-open LeanVM.Parameters Finset KeccakFlock.Terminal UniStatement UniStatement.Flock
+open LeanVM.Parameters Finset KeccakFlock.Terminal KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock
 
 /-! ## Lagrange weights sum to 1 -/
 
@@ -36,10 +36,10 @@ theorem lagrangeWeights_sum {k : ℕ} (hk : k ≤ 6) (z : E) :
     calc 2 ^ k ≤ 2 ^ 6 := Nat.pow_le_pow_right (by decide) hk
       _ = 64 := rfl
   have hinj : Set.InjOn (fun j ↦ phi j) (range (2 ^ k) : Set ℕ) := fun a ha b hb h ↦
-    FlockSound.Uni.phi_injOn (by simp at ha; omega) (by simp at hb; omega) h
+    KeccakVmProofs.UniStatement.phi_injOn (by simp at ha; omega) (by simp at hb; omega) h
   have hb : ∀ i ∈ range (2 ^ k), (lagrangeWeights (2 ^ k) z).getD i 0 =
       (Lagrange.basis (range (2 ^ k)) (fun j ↦ phi j) i).eval z := fun i hi ↦ by
-    rw [FlockSound.Uni.lagrangeWeights_getD (mem_range.mp hi), Lagrange.basis, Polynomial.eval_prod]
+    rw [KeccakVmProofs.UniStatement.lagrangeWeights_getD (mem_range.mp hi), Lagrange.basis, Polynomial.eval_prod]
     refine Finset.prod_congr rfl fun j _ ↦ ?_
     simp [Lagrange.basisDivisor]
   rw [Finset.sum_congr rfl hb, ← Polynomial.eval_finsetSum, Lagrange.sum_basis hinj ⟨0, by simp⟩,
@@ -70,7 +70,7 @@ theorem length_flatMap_mul (S L : List E) : (L.flatMap fun m ↦ S.map (· * m))
   | cons m L ih => simp [List.flatMap_cons, ih, Nat.add_mul, Nat.add_comm]
 
 theorem eqKernel_getD_ge (l : List E) {i : ℕ} (hi : 2 ^ l.length ≤ i) : (eqKernel l).getD i 0 = 0 := by
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [UniSound.Ids.Facts.size_eqKernel]; exact hi)]
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_none (by rw [KeccakVmProofs.UniStatement.size_eqKernel]; exact hi)]
   rfl
 
 /-- **The eq table of a concatenated point** is the tensor product of the tables. -/
@@ -80,8 +80,9 @@ theorem eqKernel_append (a b : List E) (i : ℕ) :
   · have ha : i % 2 ^ a.length < 2 ^ a.length := Nat.mod_lt _ (Nat.two_pow_pos _)
     have hb : i / 2 ^ a.length < 2 ^ b.length := by
       rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, Nat.add_comm]; exact hi
-    rw [UniSound.Ids.Facts.eqKernel_getD _ _ (by rw [List.length_append]; exact hi),
-      UniSound.Ids.Facts.eqKernel_getD _ _ ha, UniSound.Ids.Facts.eqKernel_getD _ _ hb, List.length_append,
+    rw [KeccakVmProofs.UniStatement.eqKernel_getD _ _ (by rw [List.length_append]; exact hi),
+      KeccakVmProofs.UniStatement.eqKernel_getD _ _ ha, KeccakVmProofs.UniStatement.eqKernel_getD _ _ hb,
+      List.length_append,
       Finset.prod_range_add]
     congr 1
     · refine Finset.prod_congr rfl fun j hj ↦ ?_
@@ -106,7 +107,8 @@ theorem packing_split (lag rowLow : List E) {k p : ℕ} (hk : k + rowLow.length 
   have hmid : (rowLow.take (p - k)).length = p - k := by rw [List.length_take]; omega
   have hpow : 2 ^ p = 2 ^ k * 2 ^ (p - k) := by rw [← pow_add, Nat.add_sub_cancel' hp]
   rw [Base.toArray_getD, getD_flatMap_mul lag hpos, getD_flatMap_mul lag hpos, hlag,
-    ← FlockSound.Uni.tx_array_getD (eqKernel (rowLow.take (p - k))), ← FlockSound.Uni.tx_array_getD (eqKernel rowLow),
+    ← KeccakVmProofs.UniStatement.tx_array_getD (eqKernel (rowLow.take (p - k))),
+    ← KeccakVmProofs.UniStatement.tx_array_getD (eqKernel rowLow),
     show eqKernel rowLow = eqKernel (rowLow.take (p - k) ++ rowLow.drop (p - k)) by rw [List.take_append_drop],
     eqKernel_append, hmid, Nat.mod_mod_of_dvd z (pow_dvd_pow 2 hp), hpow, Nat.mod_mul_right_div_self,
     Nat.div_div_eq_div_mul]
@@ -120,7 +122,7 @@ def lagOf (zSkip : Option E) (rowLow : List E) : List E := match zSkip with
 theorem lagOf_length {zSkip : Option E} {rowLow : List E} (hz : zSkip = none → rowLow.length = 6) :
     (lagOf zSkip rowLow).length = 2 ^ (6 - rowLow.length) := by
   cases zSkip with
-  | some z => exact FlockSound.Uni.lagrangeWeights_length _ _
+  | some z => exact KeccakVmProofs.UniStatement.lagrangeWeights_length _ _
   | none => simp [lagOf, hz rfl]
 
 theorem lagOf_sum {zSkip : Option E} {rowLow : List E} (hz : zSkip = none → rowLow.length = 6) :
@@ -146,7 +148,7 @@ theorem packingAt_eq {zSkip : Option E} {rowLow : List E} (hrl : rowLow.length �
 theorem rowLowWeights_length {zSkip : Option E} {rowLow : List E} (hrl : rowLow.length ≤ 6)
     (hz : zSkip = none → rowLow.length = 6) : (rowLowWeights zSkip rowLow).2.length = 64 := by
   rw [rowLowWeights_eq, length_flatMap_mul, lagOf_length hz, Array.length_toList,
-    UniSound.Ids.Facts.size_eqKernel, ← pow_add, Nat.add_sub_cancel' hrl]
+    KeccakVmProofs.UniStatement.size_eqKernel, ← pow_add, Nat.add_sub_cancel' hrl]
   rfl
 
 /-- **The packing weights sum to 1.** -/
@@ -166,7 +168,7 @@ theorem packing_sum {zSkip : Option E} {rowLow : List E} (hrl : rowLow.length �
         show (2 ^ (6 - rowLow.length) * h + l) / 2 ^ (6 - rowLow.length) = h by
           have := mem_range.mp hl
           rw [Nat.add_comm, Nat.add_mul_div_left _ _ (Nat.two_pow_pos _), Nat.div_eq_of_lt this, zero_add]],
-      ← Finset.sum_mul, lagOf_sum hz, one_mul, FlockSound.Uni.tx_array_getD]
+      ← Finset.sum_mul, lagOf_sum hz, one_mul, KeccakVmProofs.UniStatement.tx_array_getD]
   rw [Finset.sum_congr rfl e, eqKernel_sum]
 
 /-! ## The correlations -/
@@ -228,7 +230,8 @@ theorem structuredTerminal_eq_walked (zSkip : Option E) (rowLow chiIn chiInPrime
   rw [hpack, hcorr, hsA, structuredCore_eq _ _ _ _ _ _ _ _ _ _ (packing_sum hrl hz), walkedTerminal_eq_bilinear,
     bilinear_eq_WF, WF_congr _ α (fun z _ ↦ rfl) (fun w hw ↦ eqKernel_factor chiIn hci hw)
       (fun w hw ↦ eqKernel_factor chiInPrime hcp hw), eqEval_constantBits _ hcp,
-    eqKernel_factor chiInPrime hcp (by decide : 1 < 2048), FlockSound.Uni.tx_dot_eq, rowLowWeights_length hrl hz, hc0]
+    eqKernel_factor chiInPrime hcp (by decide : 1 < 2048), KeccakVmProofs.UniStatement.tx_dot_eq,
+    rowLowWeights_length hrl hz, hc0]
   ring
 
 /-- **The structured terminal is the matrices' bilinear form**, plus the `C = I` claim and the pin. -/

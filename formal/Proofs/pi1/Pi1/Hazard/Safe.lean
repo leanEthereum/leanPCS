@@ -353,7 +353,7 @@ theorem outRelsE_eq (shape : Shape) (pw : List E) (countBits : List (List E)) (r
     (bus : List E) (fl : List E × List E) (root2 : E × E) (ood2 : E) (pointDraw vals late : List E) :
     outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late =
       let alphas := squaresE bus[0]! 4
-      let weights := (UniStatement.eqKernel alphas).toList
+      let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
       let t := pointDraw[0]!
       let w := digitsAt shape t
       let active := (countBits.zip shape.heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r

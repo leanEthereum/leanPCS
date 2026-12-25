@@ -86,7 +86,7 @@ def rootFin (S : Shape) (weights : List E) (beta : E) : E :=
   beta + weights.getD 0 0 * sepState + weights.getD 1 0 * gpow (2 ^ S.logBytecode - 1) + weights.getD 2 0
 
 /-- The bus's weights at `c`: `eq((c, c², c⁴, c⁸), ·)`. -/
-def weightsOf (c : E) : List E := (UniStatement.eqKernel (squaresE c 4)).toList
+def weightsOf (c : E) : List E := (KeccakVmProofs.UniStatement.eqKernel (squaresE c 4)).toList
 
 section Polys
 
@@ -172,7 +172,7 @@ noncomputable def bcPullP (alphas weights : List E) (beta : E) : Polynomial E :=
 counts' bits (`countBitsE`). -/
 noncomputable def blockP (bits : List (List E)) (alphas : List E) (beta : E) (b : Block) (index : ℕ) :
     Polynomial E :=
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   let R := c2P S c2 .heap (mixP b)
   let wr := digitP b.r
   let n := 2 ^ b.r

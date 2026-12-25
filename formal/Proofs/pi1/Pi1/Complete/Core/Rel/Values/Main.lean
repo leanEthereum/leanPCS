@@ -58,7 +58,7 @@ theorem tableValuesOf_eq (w : List E) :
 
 /-- The bytecode tuple's relation (`mainRelsE`'s fifth after the tables'). -/
 def tupleRel (w : List E) (vals : List E) : Relation E :=
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   ⟨[term .bytecodeTuple (alphas ++ w.take trace.shape.logBytecode) 1],
     vals.getD 4 0 + beta + weights[2]! * vals.getD 3 0⟩
 
@@ -66,7 +66,7 @@ def tupleRel (w : List E) (vals : List E) : Relation E :=
 relation. -/
 theorem mainRels_holds (hFA : flushesAgree = true) (hα : alphas.length = 4) :
     let w := digitsAt trace.shape t
-    let weights := (UniStatement.eqKernel alphas).toList
+    let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
     let vals := valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t
     let m := mainRelsE trace.shape (publicWords trace.publicInput) alphas weights beta gamma t w vals
     ∀ r ∈ m.relations, RelationHolds (hst trace program c2) r ∨
@@ -75,7 +75,7 @@ theorem mainRels_holds (hFA : flushesAgree = true) (hα : alphas.length = 4) :
         ((seven trace program c2 alphas beta t).getD 6 0) := by
   intro w weights vals m
   have hw : weights = (eqTableE alphas).toList := by
-    show (UniStatement.eqKernel alphas).toList = _
+    show (KeccakVmProofs.UniStatement.eqKernel alphas).toList = _
     rw [uniEqKernel_eq]
   have hsize := eqTableE_size alphas hα
   have hvals : vals = Spec.KeccakVm.tables.flatMap (honestChunk trace alphas beta w) ++

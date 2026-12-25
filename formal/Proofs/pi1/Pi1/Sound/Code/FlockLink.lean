@@ -26,7 +26,8 @@ lincheck's rounds, the slices. -/
 def flockTermE (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : List (List E × E)) (vab : List E) (alpha : E)
     (lc : List (List E × E)) (slices : List E) : E :=
   let r := (Spec.Pi1.fixedChallenges ++ squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges)).map some
-  let claim := UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z) (List.replicate 8 0 ++ coset)
+  let claim := KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 z)
+    (List.replicate 8 0 ++ coset)
   let zr := sumcheckFold r zc claim
   let vA := vab.getD 0 0
   let vB := vab.getD 1 0
@@ -39,7 +40,8 @@ def flockTermE (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : List (List E �
 def flockOutE (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : List (List E × E)) (vab : List E) (alpha : E)
     (lc : List (List E × E)) : List E :=
   let r := (Spec.Pi1.fixedChallenges ++ squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges)).map some
-  let claim := UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z) (List.replicate 8 0 ++ coset)
+  let claim := KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 z)
+    (List.replicate 8 0 ++ coset)
   let zr := sumcheckFold r zc claim
   let vA := vab.getD 0 0
   let vB := vab.getD 1 0
@@ -107,8 +109,8 @@ theorem verifyWalked_eq (κ : Nat) (c' : E) :
 
 /-! ## Flock's reads as the chain program reads them -/
 
-theorem polyEval_eq_polyEvalE (l : List E) (x : E) : UniStatement.polyEval l x = polyEvalE l x := by
-  simp [polyEvalE, UniStatement.polyEval, List.foldl_reverse]
+theorem polyEval_eq_polyEvalE (l : List E) (x : E) : KeccakVmProofs.UniStatement.polyEval l x = polyEvalE l x := by
+  simp [polyEvalE, KeccakVmProofs.UniStatement.polyEval, List.foldl_reverse]
 
 theorem roundPolyE_eq_decodeMsg (c : E) (e : Option E) (vals : List E) :
     roundPolyE c e vals = Pi1.Flock.Uni.decodeMsg c e vals := by
@@ -152,15 +154,16 @@ theorem squaresE_eq (first : E) : ∀ n, squaresE first n = Pi1.Rounds.squares f
   | 0 => rfl
   | n + 1 => squaresE_succ first n
 
-theorem fixedChallenges_eq : Spec.Pi1.fixedChallenges = UniStatement.Flock.fixedChallenges := by
-  simp only [fixedChallenges, phi_eq, pow_zero, pow_one, Nat.reducePow, UniStatement.Flock.fixedChallenges,
+theorem fixedChallenges_eq : Spec.Pi1.fixedChallenges = KeccakVmProofs.UniStatement.Flock.fixedChallenges := by
+  simp only [fixedChallenges, phi_eq, pow_zero, pow_one, Nat.reducePow,
+      KeccakVmProofs.UniStatement.Flock.fixedChallenges,
       Pi1.Rounds.epow_eq_pow, List.cons.injEq, and_true, true_and]
   exact ⟨rfl, rfl, rfl, rfl⟩
 
-theorem powE_two (a : E) : powE a 2 = UniStatement.epow a 2 := by
+theorem powE_two (a : E) : powE a 2 = KeccakVmProofs.UniStatement.epow a 2 := by
   rw [Pi1.Rounds.epow_eq_pow]; simp [powE, powLoopE]; ring
 
-theorem powE_three (a : E) : powE a 3 = UniStatement.epow a 3 := by
+theorem powE_three (a : E) : powE a 3 = KeccakVmProofs.UniStatement.epow a 3 := by
   rw [Pi1.Rounds.epow_eq_pow]; simp [powE, powLoopE]; ring
 
 theorem vFront4_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc rest : Pi1.Rounds.Done)
@@ -174,10 +177,11 @@ theorem vFront4_eq (κ : Nat) (r0 r1 r4 : Pi1.Rounds.UMsg × List E) (zc lc rest
 
 theorem flockArgs_eq (κ : Nat) (c' : E) (coset : List E) (z : E) (zc : Pi1.Rounds.Done) (hzc : zc.length = 14 + κ) :
     sumcheckFold ((Spec.Pi1.fixedChallenges ++ squaresE c' (keccakR1csLogSize + κ - skip - nFixedChallenges)).map
-        some) (zc.map valsChal) (UniStatement.dot (UniStatement.Flock.lagrangeWeights 16 z)
+        some) (zc.map valsChal)
+          (KeccakVmProofs.UniStatement.dot (KeccakVmProofs.UniStatement.Flock.lagrangeWeights 16 z)
             (List.replicate 8 0 ++ coset)) =
-      Pi1.Flock.Uni.decodeSC (UniStatement.Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ coset) z)
-        ((UniStatement.Flock.fixedChallenges ++ Pi1.Rounds.squares c' (7 + κ)).map some) zc := by
+      Pi1.Flock.Uni.decodeSC (KeccakVmProofs.UniStatement.Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ coset) z)
+        ((KeccakVmProofs.UniStatement.Flock.fixedChallenges ++ Pi1.Rounds.squares c' (7 + κ)).map some) zc := by
   rw [sumcheckFold_eq_decodeSC _ _ _ (by
     simp [length_squaresE, hzc, Spec.Pi1.fixedChallenges, keccakR1csLogSize, skip, nFixedChallenges]; omega),
     fixedChallenges_eq, squaresE_eq,

@@ -77,7 +77,7 @@ theorem pointE_eq_zero_iff {i : ℕ} (hi : i < 2 ^ 32) : pointE i = 0 ↔ i = 0 
   · intro h
     by_contra h0
     rw [pointE_eq_omega le_rfl hi] at h
-    exact Heap.omega_ne_zero _ (Nat.pos_of_ne_zero h0) hi h
+    exact Base.Heap.omega_ne_zero _ (Nat.pos_of_ne_zero h0) hi h
   · rintro rfl; exact pointE_zero
 
 theorem pointE_add_eq_zero_iff {a m : ℕ} (ha : a < 2 ^ 32) (hm : m < 2 ^ 32) :

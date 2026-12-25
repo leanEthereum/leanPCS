@@ -41,7 +41,7 @@ def relationsWith (shape : Shape) (publicInput : Bytes) (alphas : List E) (beta 
     List (Relation E) :=
   let heights := shape.heights
   let w := digitsAt shape t
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   let countBits := countBitsE heights (countsE shape)
   let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
   let m := mainRelsE shape (publicWords publicInput) alphas weights beta gamma t w vals

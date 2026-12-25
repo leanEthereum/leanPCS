@@ -1,8 +1,8 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. Transcribed from
 -- `crates/leanvm/statement/src/keccak_flock.rs` (`structured_terminal`, `shift_offsets`, `grouped`, `SOURCE`, `RC`,
 -- `RHO`) and `flock_min.rs` (`walked_terminal_with`, `known_weights_with`) with the Keccak block's walk; the shared
--- helpers (`eqKernel`, `eqEval`, `dot`, `lagrangeWeights`, `rowLowWeights`) are `formal/UniStatement`'s transcriptions
--- of `multilinear.rs` and `flock.rs`.
+-- helpers (`eqKernel`, `eqEval`, `dot`, `lagrangeWeights`, `rowLowWeights`) are `KeccakVmProofs.UniStatement`'s
+-- transcriptions of `multilinear.rs` and `flock.rs`.
 module
 
 public import KeccakVmProofs.KeccakFlock.Complete
@@ -32,7 +32,7 @@ public import KeccakVmProofs.UniStatement.FlockBase
 
 namespace KeccakFlock.Terminal
 
-open LeanVM.Parameters UniStatement UniStatement.Flock CompPoly
+open LeanVM.Parameters KeccakVmProofs.UniStatement KeccakVmProofs.UniStatement.Flock CompPoly
 
 /-! ## Constants (`keccak_flock.rs`) -/
 

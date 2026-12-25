@@ -9,7 +9,7 @@ import Mathlib.Tactic.Ring
 # Rows of 32: the verifier's pushes at the cells are `P_v(t)`
 
 `crates/leanvm/rec/src/pi2/verifier.rs`, rows of 32 or more: the groups by formula relative to their role
-(`Formula.shifted`), each group's indicators by runs (`atT`, `Pi2.Piop.Runs.atT_group`). **The pushes' fraction at the
+(`Formula.shifted`), each group's indicators by runs (`atT`, `Pi2.Piop.atT_group`). **The pushes' fraction at the
 cells is `P_v(t)`** (`pushPoly_eval_rows`), which the block fold's identity at `t` takes (`Pi2.Piop.block_identity`).
 -/
 

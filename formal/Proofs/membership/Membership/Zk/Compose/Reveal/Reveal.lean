@@ -41,8 +41,7 @@ open LeanPcs.ZkAlg (combo combo_apply)
 
 section Fibers
 
-/-- The fibers of an affine map over a surjective homomorphism all have the size of its kernel
-(`QuotientSecurity.ZeroKnowledge`'s lemma, restated). -/
+/-- The fibers of an affine map over a surjective homomorphism all have the size of its kernel. -/
 theorem card_fiber_affine {G H : Type*} [AddCommGroup G] [AddCommGroup H] [Fintype G]
     [DecidableEq G] [DecidableEq H] (φ : G →+ H) (hs : Function.Surjective φ) (e b : H) :
     (Finset.univ.filter fun x ↦ e + φ x = b).card = (Finset.univ.filter fun x ↦ φ x = 0).card := by

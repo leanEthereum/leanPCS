@@ -109,7 +109,8 @@ abbrev c2At : C2Data := c2Data trace program (qflockOf trace) (busSquares c 4) b
 
 /-- `mainRelsE` on the honest values. -/
 def mOf : MainRels :=
-  mainRelsE trace.shape (publicWords trace.publicInput) (busSquares c 4) (UniStatement.eqKernel (busSquares c 4)).toList
+  mainRelsE trace.shape (publicWords trace.publicInput) (busSquares c 4)
+    (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList
     beta gamma t (digitsAt trace.shape t)
     (valuesAt trace (c1Of trace) (setupOf trace program) (c2At trace program c beta gamma heap) (busSquares c 4) beta t)
 
@@ -120,7 +121,7 @@ def activeOf : List E :=
 
 theorem honestRelations_eq :
     honestRelations trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta gamma t =
-      (heapRelationsE trace.shape (activeOf trace t) (UniStatement.eqKernel (busSquares c 4)).toList beta
+      (heapRelationsE trace.shape (activeOf trace t) (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList beta
         (digitsAt trace.shape t) (mOf trace program c beta gamma t heap)
         (mOf trace program c beta gamma t heap).relations).1.toList := rfl
 
@@ -176,14 +177,15 @@ theorem logBytecode_le_digitCount {s : Shape} (h : s.logBytecode ≤ s.logMemory
 /-- **The root's two state prints**: the bus's weights at the state's separator are `statePrint` at `1` and at
 `g^(2^lb - 1)`. -/
 theorem root_prints (c beta : E) (lb : ℕ) :
-    beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
-        (UniStatement.eqKernel (busSquares c 4)).toList[1]! + (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+    beta + (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[1]! +
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[2]! =
       statePrint (eqTableE (busSquares c 4)) beta 1 ∧
-    beta + (UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
-        (UniStatement.eqKernel (busSquares c 4)).toList[1]! * gpow (2 ^ lb - 1) +
-        (UniStatement.eqKernel (busSquares c 4)).toList[2]! =
+    beta + (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[0]! * sepState +
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[1]! * gpow (2 ^ lb - 1) +
+        (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList[2]! =
       statePrint (eqTableE (busSquares c 4)) beta (gpow (2 ^ lb - 1)) := by
-  have hW : (UniStatement.eqKernel (busSquares c 4)).toList = (eqTableE (busSquares c 4)).toList := by
+  have hW : (KeccakVmProofs.UniStatement.eqKernel (busSquares c 4)).toList = (eqTableE (busSquares c 4)).toList := by
     rw [uniEqKernel_eq]
   refine ⟨?_, ?_⟩
   · rw [hW, getElem!_toList, getElem!_toList, getElem!_toList, statePrint, mul_one]

@@ -10,13 +10,13 @@ public import KeccakVmProofs.UniStatement.Basic
 # Flock's block-independent constants and weights
 
 The packing (`packing`, `kBits`), the PHI basis and points (`phi`, `fixedChallenges`), the skip's Lagrange weights
-(`lagrangeWeights`) and the packing weights (`rowLowWeights`): the parts of `UniStatement.Flock` that do not depend on
-the block's size, which the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) reads too.
+(`lagrangeWeights`) and the packing weights (`rowLowWeights`): the parts of `KeccakVmProofs.UniStatement.Flock` that do
+not depend on the block's size, which the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) reads too.
 -/
 
 @[expose] public section
 
-namespace UniStatement.Flock
+namespace KeccakVmProofs.UniStatement.Flock
 
 open LeanVM.Parameters LeanVM.Semantics
 
@@ -72,6 +72,6 @@ def rowLowWeights (zSkip : Option E) (low : List E) : List E × List E :=
   let mle := (eqKernel low).toList
   (skip, mle.flatMap fun m ↦ skip.map fun l ↦ l * m)
 
-end UniStatement.Flock
+end KeccakVmProofs.UniStatement.Flock
 
 end

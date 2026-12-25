@@ -603,7 +603,7 @@ theorem specDen_split (c : Circuit) (hm : c.logN ≤ extBasis) (t : E) {p : Nat}
   rw [pairs_getD c hp] at hshape hmax hsr ⊢
   have e := pairDen_eq h c hm hshape.width t hp hsr hmax
   unfold specDen at!
-  rw [e, pairBase, Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hshape.role, omega_xor h, ← add_assoc, zHat_add]
+  rw [e, pairBase, Base.Heap.add_eq_xor_of_dvd (Nat.dvd_mul_left _ _) hshape.role, omega_xor h, ← add_assoc, zHat_add]
 
 omit h in
 /-- A group's keys are distinct. -/

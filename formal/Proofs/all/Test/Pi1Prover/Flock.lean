@@ -5,11 +5,11 @@ public import Test.Pi1Prover.Dump
 /-!
 # π1's prover against the Rust: Flock
 
-* `q_flock`'s words: `Spec.Pi1.qflockOf` of the dump's placed tables (`tables.bin`) against `qflock.bin`;
+* `q_flock`'s words: `Spec.Pi1.Prover.qflockOf` of the dump's placed tables (`tables.bin`) against `qflock.bin`;
 * Flock's prover: the writer at the seed with the stream's first bytes (the row counts, `C1`'s root and out-of-domain
-  answer) written, the bus's wide draw (against `challenges bus`), then `Spec.Pi1.flockProve` on `qflock.bin` from the
-  draw's fourth challenge: its bytes against the stream's from `offset c1` to `offset flock`, its point and slices
-  against `challenges flock_point` and `flock_slices`.
+  answer) written, the bus's wide draw (against `challenges bus`), then `Spec.Pi1.Prover.flockProve` on `qflock.bin`
+  from the draw's fourth challenge: its bytes against the stream's from `offset c1` to `offset flock`, its point and
+  slices against `challenges flock_point` and `flock_slices`.
 -/
 
 @[expose] public section

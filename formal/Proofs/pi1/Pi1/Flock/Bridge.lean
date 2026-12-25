@@ -43,17 +43,18 @@ theorem structuredTerminal_eq (zSkip : Option E) (rowLow chiIn chiInPrime s : Li
     unfold KeccakFlock.Terminal.structuredTerminal KeccakFlock.Terminal.structuredCore
       KeccakFlock.Terminal.packingAt KeccakFlock.Terminal.correlation
     simp only [Array.getElem!_eq_getD, List.getElem!_eq_getElem?_getD, List.getD_eq_getElem?_getD, default_E]
-    generalize UniStatement.eqKernel (List.take 5 chiIn) = lr
-    generalize UniStatement.eqKernel (List.drop 6 chiIn) = rd
-    generalize UniStatement.eqKernel (List.take 5 chiInPrime) = lh
-    generalize UniStatement.eqKernel (List.drop 6 chiInPrime) = rh
+    generalize KeccakVmProofs.UniStatement.eqKernel (List.take 5 chiIn) = lr
+    generalize KeccakVmProofs.UniStatement.eqKernel (List.drop 6 chiIn) = rd
+    generalize KeccakVmProofs.UniStatement.eqKernel (List.take 5 chiInPrime) = lh
+    generalize KeccakVmProofs.UniStatement.eqKernel (List.drop 6 chiInPrime) = rh
     generalize chiIn[5]?.getD 0 = kr5
     generalize chiInPrime[5]?.getD 0 = kh5
     simp only [Spec.Pi1.packing]
     generalize 6 - rowLow.length = k
     generalize max k 3 = p
-    generalize hlow : (List.flatMap _ (UniStatement.eqKernel (List.take (p - k) rowLow)).toList).toArray = eLow
-    generalize UniStatement.eqKernel (List.drop (p - k) rowLow) = eHigh
+    generalize hlow :
+      (List.flatMap _ (KeccakVmProofs.UniStatement.eqKernel (List.take (p - k) rowLow)).toList).toArray = eLow
+    generalize KeccakVmProofs.UniStatement.eqKernel (List.drop (p - k) rowLow) = eHigh
     generalize s.toArray = sA
     simp only [corr_getD, g_getD, rc_foldl, esum_take_drop]
     simp only [KeccakFlock.Terminal.oneCoefficient, KeccakFlock.Terminal.tOne, KeccakFlock.Terminal.rcOne,

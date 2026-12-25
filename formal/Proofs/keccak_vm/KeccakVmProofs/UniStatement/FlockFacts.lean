@@ -10,19 +10,17 @@ public import Base.Facts
 /-!
 # Facts about Flock's PHI points and the skip's Lagrange weights
 
-The code's `phi` is `φ_8` (`Lv42.Parameters.Flock.phi8`, injective below `128`: `FlockSound.phi8_injOn`) (`phi_eq`);
-the window denominator is every node's (`windowDenominator_eq`); the code's `lagrangeWeights` are the Lagrange basis
-values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx_dot_eq`). Instruction-set-independent: the Flock
-soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
+The code's `phi` is `φ_8` (`Lv42.Parameters.Flock.phi8`, injective below `128`: `Lv42.Parameters.Flock.phi8_injOn`)
+(`phi_eq`); the window denominator is every node's (`windowDenominator_eq`); the code's `lagrangeWeights` are the
+Lagrange basis values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx_dot_eq`). Instruction-set-independent:
+the Flock soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
 -/
-
--- The proofs are moved unchanged from `FlockSoundUni` (built without `warningAsError`).
 
 @[expose] public section
 
-namespace FlockSound.Uni
+namespace KeccakVmProofs.UniStatement
 
-open UniStatement LeanVM.Parameters Finset
+open KeccakVmProofs.UniStatement LeanVM.Parameters Finset
 
 /-- Subtraction is addition in `E`. -/
 theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
@@ -55,12 +53,12 @@ theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := b
 
 /-- **`phi` is `F_2`-linear.** -/
 theorem phi_xor (a b : ℕ) : Flock.phi (a ^^^ b) = Flock.phi a + Flock.phi b := by
-  rw [phi_eq, phi_eq, phi_eq, phi8_xor, ofK_add]
+  rw [phi_eq, phi_eq, phi_eq, Lv42.Parameters.Flock.phi8_xor, ofK_add]
 
 /-- The nodes below `128` are distinct (`phi8_injOn`). -/
 theorem phi_injOn {a b : ℕ} (ha : a < 128) (hb : b < 128) (h : Flock.phi a = Flock.phi b) : a = b := by
   rw [phi_eq, phi_eq] at h
-  exact phi8_injOn ha hb (ofK_injective h)
+  exact Lv42.Parameters.Flock.phi8_injOn ha hb (ofK_injective h)
 
 theorem tx_xor_eq_zero {a b : ℕ} (h : a ^^^ b = 0) : a = b := by
   have h' : a ^^^ (a ^^^ b) = a ^^^ 0 := by rw [h]
@@ -187,6 +185,6 @@ theorem tx_dot_foldl : ∀ (w v : List E) (a : E),
 theorem tx_dot_eq (w v : List E) : dot w v = ∑ i ∈ range w.length, w.getD i 0 * v.getD i 0 := by
   rw [dot, tx_dot_foldl, zero_add]
 
-end FlockSound.Uni
+end KeccakVmProofs.UniStatement
 
 end

@@ -10,7 +10,7 @@ public import PcsUse.Sponge
 `Security.Frame.idealPcsStatement` and membership's PIOP contract compute it) is a function of the
 Keccak-256 runs of the transcript (`always_recorded_pcsStatementWith`: its result is `pcsStatementOf kec`
 of the claims, `kec` the runs' outputs, `KecRun`). Two statements computed in one game, of different
-claims, are equal only if the transcript has a capacity collision (`PcsUse.Sponge.CapBad`) or a
+claims, are equal only if the transcript has a capacity collision (`PcsUse.CapBad`) or a
 Keccak-256 collision among its evaluations (`FreshBad keccakBad`) (`collidingStatements_imp`, from
 `statementRun_inj`): with
 `capBad_le` and `keccakCollision_le`, probability at most

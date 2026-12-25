@@ -207,7 +207,7 @@ def r1cs : BlockR1CS E m where
   cols_fst e j := by simp
   cols_snd e j := by simp
 
-/-- The input port word of lane `l`: `C` of quad `l`, word `4l + 2` (`UniStatement.keccakSlot`). -/
+/-- The input port word of lane `l`: `C` of quad `l`, word `4l + 2` (`Spec.KeccakVm.keccakSlot`). -/
 def inSlot (l : Fin 25) : Fin (2 ^ KeccakVm.kWords) := ⟨portWord l 2, by rw [two_pow_kWords]; unfold portWord; omega⟩
 
 /-- The output port word of lane `l`: `X` of quad `l`, word `4l`. -/

@@ -134,7 +134,7 @@ def relsAt (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E)
   let countBits := countBitsE heights s.2
   let (c, beta, gamma) := (ch.getD 0 0, ch.getD 1 0, ch.getD 2 0)
   let alphas := squaresE c 4
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   let w := digitsAt S t
   let active := (countBits.zip heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
   let m := mainRelsE S (publicWords s.1) alphas weights beta gamma t w vals

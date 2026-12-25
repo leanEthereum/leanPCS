@@ -267,7 +267,7 @@ theorem limbFold (c : Array E) (l base : ℕ) (hl : l < 3) (hbase : base = 64 * 
       rw [UInt64.toNat_xor, UInt64.toNat_ofNat', toNat_shift n (by omega), UInt64.toNat_ofNat',
         Nat.mod_eq_of_lt (show w.toNat % 2 ^ n < 2 ^ 64 by omega),
         Nat.mod_eq_of_lt (show w.toNat % 2 ^ n + 2 ^ n < 2 ^ 64 by omega), Nat.xor_comm,
-        ← Heap.add_eq_xor_of_dvd (dvd_refl _) hlt, Nat.add_comm]
+        ← Base.Heap.add_eq_xor_of_dvd (dvd_refl _) hlt, Nat.add_comm]
     · have hb' : w.toNat.testBit n = false := by simpa using hb
       rw [ite_eq_right (fun h ↦ hb ((Base.testBit_lane w n (by omega)).mp h))]
       simp [hb']
@@ -299,8 +299,8 @@ theorem frob_one_add (x : E) (k : ℕ) : (1 + x) ^ 2 ^ k = 1 + x ^ 2 ^ k := by
 theorem phi_eqProd (map p : List E) (i : ℕ) :
     phi (Spec.Pi1.Prover.ringCoefficients map) (eqProd p i) =
       ∑ k ∈ range 64, (Pi1.Rounds.Flock.towerCoefficients map).getD k 0 *
-        ∏ m ∈ range p.length, (if i.testBit m then UniStatement.sqn (p.getD m 0) k
-          else 1 + UniStatement.sqn (p.getD m 0) k) := by
+        ∏ m ∈ range p.length, (if i.testBit m then KeccakVmProofs.UniStatement.sqn (p.getD m 0) k
+          else 1 + KeccakVmProofs.UniStatement.sqn (p.getD m 0) k) := by
   unfold phi
   rw [size_ringCoefficients]
   refine Finset.sum_congr rfl fun k hk ↦ ?_

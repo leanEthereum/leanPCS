@@ -144,7 +144,7 @@ theorem treeLevels_root (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
     (treeLevels h A).getD 1 0 = ∏ x ∈ Ico (2 ^ (h - 1)) (2 ^ h), A.getD x 0 := by
   have h2 : 1 < 2 ^ h := Nat.one_lt_two_pow (by omega)
   rw [(treeLevels_getD h hh A hs).2.2 1 (by norm_num) h2,
-    Heap.root_eq_prod_leaves hh (Pi1.Heap.treeHolds_heapOf hh _)]
+    Base.Heap.root_eq_prod_leaves hh (Pi1.Heap.treeHolds_heapOf hh _)]
   refine prod_congr rfl fun x hx ↦ ?_
   rw [mem_Ico] at hx
   exact Pi1.Heap.heapOf_leaf _ hx.1 hx.2 (by have := Nat.one_le_two_pow (n := h - 1); omega)

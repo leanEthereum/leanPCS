@@ -196,7 +196,7 @@ def finalE (shape : Shape) (publicWords : List E) (done : Done) (tl : List E) : 
   let bus := r0.2
   let (c, beta, gamma) := (bus[0]!, bus[1]!, bus[2]!)
   let alphas := squaresE c 4
-  let weights := (UniStatement.eqKernel alphas).toList
+  let weights := (KeccakVmProofs.UniStatement.eqKernel alphas).toList
   -- Flock.
   let flockPoint := flockPointE κ done
   -- `C2`'s round.

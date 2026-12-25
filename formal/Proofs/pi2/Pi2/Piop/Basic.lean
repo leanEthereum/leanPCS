@@ -7,13 +7,15 @@ public import Base.Heap.Cantor
 /-!
 # π2's PIOP: the points and the digits
 
-The PIOP's polynomials live over `E = Spec.Field.E`, a field of characteristic two (`Common.FieldLaws`). Position `i`
-is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`, `crates/membership/quotient/src/domain.rs`).
+The PIOP's polynomials live over `E` (`LeanVM.Parameters.E`, `Spec.Field`), a field of characteristic two
+(`Common.FieldLaws`). Position `i` is the point `ω_i = point i` of the Cantor basis `beta` (`Spec.Pi2.Cantor`,
+`crates/membership/quotient/src/domain.rs`).
 
 **The one fact** about the basis is `CantorOK`, decided by the kernel (`cantorOK`): `β_0 = 1` and `S(β_(k+1)) = β_k`
 (`S(x) = x² + x`) for the 36 vectors `beta_ext` computes. With it the basis is a `QuotientSecurity.CantorBasis`
-(`cantorBasis`) and `ω` is `Heap.omega` of it (`omega_eq`): additive in the positions' bits, injective on `[0, 2^36)`,
-and the digits `w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)` (`digits_getD`).
+(`cantorBasis`) and `ω` is `Base.Heap.omega` of it (`omega_eq`): additive in the positions' bits, injective on
+`[0, 2^36)`, and the digits `w_l = S^l` send `ω_i` to `ω_(i >> l)`. The verifier's digits `w_l(t)` are `S^l(t)`
+(`digits_getD`).
 -/
 
 @[expose] public section
@@ -79,9 +81,9 @@ theorem kE_point (i : Nat) :
     · rw [ite_eq_left hb, ite_eq_left ((testBit_iff i k).mpr hb), kE_add, add_assoc]
     · rw [ite_eq_right hb, ite_eq_right (fun h' ↦ hb ((testBit_iff i k).mp h')), zero_add]
 
-/-- `ω` is `Heap.omega` of the Cantor basis: the sum of the basis vectors of `i`'s bits below `36`. -/
-theorem omega_eq (h : CantorOK) (i : Nat) : omega i = Heap.omega (cantorBasis h) i := by
-  unfold omega Heap.omega
+/-- `ω` is `Base.Heap.omega` of the Cantor basis: the sum of the basis vectors of `i`'s bits below `36`. -/
+theorem omega_eq (h : CantorOK) (i : Nat) : omega i = Base.Heap.omega (cantorBasis h) i := by
+  unfold omega Base.Heap.omega
   rw [kE_point]
   show _ = (Multiset.map _ (Multiset.range extBasis)).sum
   rw [Multiset.range, Multiset.map_coe, Multiset.sum_coe]
@@ -101,19 +103,19 @@ theorem omega_zero : omega 0 = 0 := by
 /-- **`ω` is additive** in the bits: `ω_(a ⊕ b) = ω_a + ω_b`. -/
 theorem omega_xor (h : CantorOK) (a b : Nat) : omega (a ^^^ b) = omega a + omega b := by
   rw [omega_eq h, omega_eq h, omega_eq h]
-  exact Heap.omega_xor _ a b
+  exact Base.Heap.omega_xor _ a b
 
 /-- **`ω` is injective on `[0, 2^36)`.** -/
 theorem omega_injOn (h : CantorOK) {a b : Nat} (ha : a < 2 ^ extBasis) (hb : b < 2 ^ extBasis)
     (hab : omega a = omega b) : a = b := by
   rw [omega_eq h, omega_eq h] at hab
-  exact Heap.omega_injOn _ ha hb hab
+  exact Base.Heap.omega_injOn _ ha hb hab
 
 /-- **The digits on the points**: `w_l(ω_i) = S^l(ω_i) = ω_(i >> l)`. -/
 theorem sq_iterate_omega (h : CantorOK) (l : Nat) {i : Nat} (hi : i < 2 ^ extBasis) :
     sq^[l] (omega i) = omega (i >>> l) := by
   rw [omega_eq h, omega_eq h]
-  exact Heap.sq_iterate_omega _ l hi
+  exact Base.Heap.sq_iterate_omega _ l hi
 
 theorem digits_succ (t : E) (m : Nat) : digits t (m + 1) = (digits t m).push (sq (digits t m).back!) := by
   simp only [digits, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
