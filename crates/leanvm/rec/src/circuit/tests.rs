@@ -354,6 +354,7 @@ fn shake320_random(log_width: u8) {
 /// in a new block (136, 272 bytes), and a tagged claim's length at 27 variables (770 bytes).
 #[test]
 fn shake320_known_answers() {
+    #[rustfmt::skip]
     let known: [(usize, &str); 11] = [
         (0, "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762fd75dc4ddd8c0f200"),
         (1, "b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821"),
@@ -384,7 +385,11 @@ fn shake320_known_answers() {
             let want: Vec<u8> = (0..40)
                 .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("hex"))
                 .collect();
-            assert_eq!(output_bytes(&f, out)[..], want[..], "SHAKE256-320 of {len} bytes, rows of 2^{log_width}");
+            assert_eq!(
+                output_bytes(&f, out)[..],
+                want[..],
+                "SHAKE256-320 of {len} bytes, rows of 2^{log_width}"
+            );
         }
     }
 }

@@ -291,7 +291,11 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
             "{name}: claim hash {k} untagged"
         );
         // Nor is the previous `h40` of the tagged claim (`keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[..8]`).
-        let tagged = [&leanvm_rec::statement::tag32(leanvm_rec::statement::CLAIM_TAG)[..], &v.claims[hashed[k]]].concat();
+        let tagged = [
+            &leanvm_rec::statement::tag32(leanvm_rec::statement::CLAIM_TAG)[..],
+            &v.claims[hashed[k]],
+        ]
+        .concat();
         let keccak = |suffix: u8| primitives::hash::hash(&[&tagged[..], &[suffix]].concat());
         let mut other = c.public.clone();
         other.claim_hashes[k][..32].copy_from_slice(&keccak(0));
