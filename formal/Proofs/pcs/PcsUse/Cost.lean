@@ -15,8 +15,9 @@ level's tree at its height, its out-of-domain point, its query grind and queries
 scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 · fuel + 2` calls.
 
 * `whirLevels_cost'`, `verifyWhir_cost'`: the verifier's program within `levelsCost`, `programCost` at a shape;
-* `commitH_cost'`, `proveH_cost'`, `verifyFoldsH_cost'`: the commitment (the first level's tree, `5` calls a leaf of
-  `64` words), the opening and the verifier's run, within `commitCost`, `openCost` and `foldsCost`;
+* `commitH_cost'`, `proveH_cost'`, `proveStopH_cost'`, `verifyFoldsH_cost'`, `zkCommitH_cost'`,
+  `zkProveStopH_cost''`: the commitment (the first level's tree, `5` calls a leaf of `64` words), the opening, the
+  stopped opening, the verifier's run and their forms in a layout, within `commitCost`, `openCost` and `foldsCost`;
 * `PcsUse.commit_cost'`, `PcsUse.prove_cost'`: the commitment and the opening in the model, at SHAKE256-320 over `π`;
 * the numbers at leanPCS's shapes of `2^24`, `2^26` and `2^28` words at rate `1/2` (`openCost_24`, …), by kernel
   evaluation of the ladders.
@@ -271,6 +272,27 @@ theorem proveH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.Comm
   have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
   omega
 
+/-- **The stopped opening** within `openCost`. -/
+theorem proveStopH_cost' {shape : Shape} (hv : shape.Valid) (committed : Prover.Committed shape)
+    (point : Vector E shape.n) (fuel : Nat) :
+    Common.QueryCostAtMost (proveStopH H F committed point fuel) w (openCost fuel shape) := by
+  obtain ⟨first, rest, hl, hf⟩ := ladder_fits hv
+  simp only [proveStopH, hl, openCost, programCost]
+  have hn := hv.2.1
+  unfold Spec.LeanPcs.maxVariables at hn
+  refine cost_bind (a := shape.n)
+    (b := 8 + ((proverCosts fuel 192 54 192).sample +
+      levelsCost (proverCosts fuel 192 54 192) shape.n 0 (first :: rest)))
+    (oodPointWith_cost hc _ _) (fun _ ↦ ?_) (by omega)
+  refine cost_bind (a := 8) ((claimSeedWith_cost hc _ _ _).mono (claimSeed_le hv)) (fun _ ↦ ?_) le_rfl
+  refine (runFromH_cost hc fuel 192 54 192 (post := fun _ ↦ True) _ _ _ _ _
+    (pCost_stopInK _ _ _ _
+      (verifyWhir_cost' (fun _ _ _ ↦ le_rfl) (first :: rest) _ _ _ _ _ (fits_costs hf hn le_rfl le_rfl)))
+    (wordsLe_stopScript _ _ _ (wordsLe_proveWhir _ _ _ _ _ fun l hm ↦ ?_))).mono (by omega)
+  have := (hf l (List.mem_of_mem_tail hm)).1
+  have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) this
+  omega
+
 /-- **The verifier's run of an opening** within `foldsCost`. -/
 theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Commitment)
     (claim : PcsClaim shape.n) (proof : Proof) :
@@ -299,6 +321,46 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
   · split
     · exact cost_pure _ _
     · exact cost_pure _ _
+
+variable {L : ZkLayout} in
+/-- **The commitment in a layout** on `k` masks within `k (commitCost + n + 2)`. -/
+theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
+    ∀ masks : List (Vector K (2 ^ (n + 2))),
+      Common.QueryCostAtMost (maskedCommitH L H F logInvRate data masks) w
+        (masks.length * (commitCost ⟨n + 2, logInvRate⟩ + (n + 2)))
+  | [] => cost_pure _ _
+  | masks :: rest => by
+    unfold maskedCommitH
+    rw [List.length_cons, Nat.succ_mul]
+    split
+    · exact cost_pure _ _
+    · refine cost_bind (a := commitCost ⟨n + 2, logInvRate⟩)
+        (b := (n + 2) + rest.length * (commitCost ⟨n + 2, logInvRate⟩ + (n + 2)))
+        (commitH_cost' hc _ _) (fun r ↦ ?_) (by omega)
+      rcases r with _ | committed
+      · exact cost_pure _ _
+      · refine cost_bind (a := n + 2) (b := rest.length * (commitCost ⟨n + 2, logInvRate⟩ + (n + 2)))
+          (oodPointWith_cost hc _ _) (fun _ ↦ ?_) (by omega)
+        split
+        · exact cost_pure _ _
+        · exact (zkCommitH_cost' logInvRate data rest).mono (by omega)
+
+variable {L : ZkLayout} in
+/-- **The stopped opening in a layout** within the opening's and the verifier's run's budgets. -/
+theorem zkProveStopH_cost'' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
+    (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
+    Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
+      (openCost fuel ⟨n + 2, logInvRate⟩ + foldsCost ⟨n + 2, logInvRate⟩) := by
+  unfold zkProveStopH
+  split
+  · exact cost_pure _ _
+  · refine cost_bind (proveStopH_cost' hc hv.1 _ _ _) (fun r ↦ ?_) le_rfl
+    rcases r with _ | proof
+    · exact cost_pure _ _
+    · refine cost_bind (verifyFoldsH_cost' hc hv.1 _ _ _) (fun r ↦ ?_) (b := 0) (by omega)
+      rcases r with _ | folds
+      · exact cost_pure _ _
+      · exact cost_pure _ _
 
 end Counts
 
