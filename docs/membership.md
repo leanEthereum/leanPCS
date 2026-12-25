@@ -4,10 +4,10 @@
 
 A prover knows a leaf `x` and a depth-32 Keccak-256 Merkle path to a public `root`, and proves it in zero knowledge.
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (v5c's PIOP,
-deployed as v5e: transcript `membership-v5e`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims. The openings are
-leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from random padding rows.
-Figures: `AGENTS.md`, "Numbers" (386 B, 29,704 gas). Code: `crates/membership/quotient` (module `v5z`, the domain
-`half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
+deployed as v5e: transcript `membership-v5e`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims.
+The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from
+random padding rows. Figures: `AGENTS.md`, "Numbers" (386 B, 29,704 gas). Code: `crates/membership/quotient` (module
+`v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
 
@@ -283,7 +283,7 @@ model, for uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (CODESIZE B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
+graph to straight-line code (5,914 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
 the message padded in place in memory, each block XORed into a 200-byte sponge buffer and permuted; the chain's
 state, the buffer's first 40 bytes, stays there from one step to the next: 9 permutations a proof). **Input** (346 B,
 no selector): the resolved claim (`32, 64`,
