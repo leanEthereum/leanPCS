@@ -85,8 +85,10 @@ public import Spec.Recursion
 
 The build root of `formal/` (it imports every package's root) and its end theorem **`EipFormal.theorems_hold`**: every
 statement of `Security.EipTheorems` (leanPCS's, membership's, π1-rec4's, the recursion's and π2's contracts', both
-folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's witness's
-cells, given the evaluated checks and the named assumption of `Hypotheses`.
+folds) at leanPCS's extractor and simulator, membership's extractor and simulator, π1-rec4's extractor and π2's
+witness's cells, given the evaluated checks and the named assumption of `Hypotheses`. Each part is proved from its own
+hypotheses alone: leanPCS's (`leanPcs_holds`) and π1-rec4's (`pi1_holds`) from none, membership's from
+`MembershipHypotheses` (`membership_holds`), the recursion's from `RecursionHypotheses` (`recursion_holds`).
 -/
 
 @[expose] public section
@@ -95,14 +97,19 @@ namespace EipFormal
 
 open Spec
 
-/-- **What the end theorems take**: five checks evaluated by the executables of `Test/` (each names its runner), and
-one assumption. One structure: `theorems_hold` states every field of `Security.EipTheorems` under all of them, though
-each field's proof uses a part (`wiring`: membership's completeness and zero knowledge; `graph`, `instances`:
-`pi2Model`; `contracts`: `pi2Contracts`; `witness`, `witnessUniform`: the recursion's two statements). The deployed
-setup constants being honest commitments, and π1's deployed program in scope, are not among them. -/
-structure Hypotheses : Prop where
-  /-- Membership's `b` correction's denominator is not the zero polynomial (`lake exe eip-check-wiring`). -/
+/-- **What membership's end theorems take**: two checks evaluated by the executables of `Test/` (each names its
+runner). -/
+structure MembershipHypotheses : Prop where
+  /-- The `b` correction's denominator is not the zero polynomial (`lake exe eip-check-wiring`): completeness and zero
+  knowledge. -/
   wiring : Membership.Completeness.wiringCheck = true
+  /-- The deployed index commitment is leanPCS's commitment of the index's words with Keccak-f[1600]
+  (`lake exe membership-data-check`): the model. -/
+  index : Security.Contracts.MembershipIndexIsDeployed
+
+/-- **What the recursion's end theorems take**: six checks evaluated by the executables of `Test/` (each names its
+runner), and one assumption. -/
+structure RecursionHypotheses : Prop where
   /-- π1's verifier recorded at the reference shape and setup is the Rust's recording (`lake exe pi1-differential`). -/
   graph : Spec.Pi1.record Spec.Pi1.Data.reference Spec.Pi1.Data.setupReference = Spec.Pi1.Data.graph
   /-- The deployed π2 instances are the compiler's (`lake exe pi2-circuit-diff deployed`). -/
@@ -110,6 +117,11 @@ structure Hypotheses : Prop where
     Spec.Pi1.Data.setupReference = true
   /-- π2's deployed verifier views and seeds are the written-out ones (`lake exe pi2-contract-check`). -/
   contracts : Pi2.Contract.Pi2Deployed
+  /-- π1's deployed setup commitments are the honest ones of a program in scope (`lake exe pi1-setup-check`, on the
+  program of leanVM's trace). -/
+  pi1Setups : Security.Contracts.Pi1SetupsAreDeployed
+  /-- π2's deployed setup commitments are the honest ones of their circuits (`lake exe pi2-setup-check`). -/
+  pi2Setups : ∀ fold, Security.Contracts.Pi2SetupHolds (Spec.Recursion.reference fold)
   /-- π2's checks at the deployed π1 setup commitments: the compiled circuit's and its layout's
   (`Pi2.Sound.setupCheck`) and the honest witness plan's (`lake exe pi2-witness-check`). -/
   witness : ∀ fold, ∀ p ∈ Pi2.Sound.deployedSetups fold, Pi2.Complete.witnessCheck p.1 p.2 = true
@@ -117,6 +129,11 @@ structure Hypotheses : Prop where
   (`Pi2.Complete.WitnessUniform`); the compiled circuit itself depends on the commitment, and the check is evaluated
   at the deployed commitments only. -/
   witnessUniform : ∀ fold, Pi2.Complete.WitnessUniform fold
+
+/-- **What the end theorems take**: membership's and the recursion's. -/
+structure Hypotheses : Prop where
+  membership : MembershipHypotheses
+  recursion : RecursionHypotheses
 
 /-- The games' π2 instance at the reference deployment is the deployed one, from the recorded graph's and the
 instances' checks. -/
@@ -132,37 +149,68 @@ theorem instanceAt_reference (fold : Spec.Pi2.Fold)
   simp only [Spec.Recursion.reference] at hiv hc hcalls ⊢
   simp only [Spec.Recursion.instanceAt, Spec.Recursion.layoutAt, hGraph, hiv, hc, hcalls]
 
-/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the assumption
-(all of `Hypotheses`). The recursion's knowledge soundness is a reduction, its π1 and `h40` terms at Keccak-f[1600]
-bounded by no theorem, and its completeness leaves π1's honest run at Keccak-f[1600] free (`Security.Recursion`). -/
+/-- **leanPCS's end theorems**, from no hypothesis. -/
+theorem leanPcs_holds : Security.LeanPcsTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator :=
+  LeanPcs.theorems_hold
+
+/-- **Membership's end theorems**, from its two evaluated checks. -/
+theorem membership_holds (h : MembershipHypotheses) :
+    Security.MembershipTheorems Membership.Soundness.membershipExtractor Membership.Zk.Compose.simulator where
+  knowledgeSoundness := Membership.Soundness.knowledgeSoundness_holds
+  completeness := Membership.Completeness.completeness_holds h.wiring
+  zeroKnowledge := Membership.Zk.Compose.zeroKnowledge_holds h.wiring
+  zeroKnowledgePre := Membership.Zk.Compose.zeroKnowledgePre_holds h.wiring
+  zeroKnowledgeMulti := Membership.Zk.Compose.zeroKnowledgeMulti_holds h.wiring
+  simExtractable := Membership.Se.simExtractable_holds
+  contract := Membership.Contract.contractIsVerifier
+  model := Membership.Contract.modelIsDeployed h.index
+
+/-- **π1-rec4's end theorems**, from no hypothesis. -/
+theorem pi1_holds : Security.Pi1Theorems (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode) where
+  knowledgeSoundness := Pi1.Sound.knowledgeSoundness_holds
+  recordedKnowledgeSoundness := Recursion.Recorded.recordedKnowledgeSoundness
+  completeness := Pi1.Complete.completeness
+
+/-- **The recursion's end theorems**, both folds, from its evaluated checks and the assumption. -/
+theorem recursion_holds (h : RecursionHypotheses) :
+    Security.RecursionTheorems (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode) LeanPcs.pcsExtractor
+      Pi2.Sound.streamCells where
+  knowledgeSoundness fold := Recursion.knowledgeSoundness_of_checks
+    (Pi2.Sound.checks_of (Pi2.Complete.setupCheck_all (h.witnessUniform fold) (h.witness fold))) _
+  completeness
+    | .values => Recursion.Complete.completeness (h.witnessUniform .values) (h.witness .values)
+    | .block => Recursion.Complete.completeness_block (h.witnessUniform .block) (h.witness .block)
+  pi2Contracts := Pi2.Contract.pi2ContractIsVerifier h.contracts
+  pi1Setups := h.pi1Setups
+  pi2Model fold := Pi2.Contract.pi2ModelIsDeployed fold (instanceAt_reference fold h.graph (h.instances fold))
+    (h.pi2Setups fold)
+
+/-- **Every end theorem of `formal/`** (`Security.EipTheorems`), given the evaluated checks and the assumption. -/
 theorem theorems_hold (h : Hypotheses) :
     Security.EipTheorems LeanPcs.pcsExtractor LeanPcs.Zk.zkSimulator Membership.Soundness.membershipExtractor
       Membership.Zk.Compose.simulator (Pi1.Sound.extractor LeanPcs.pcsExtractor Pi1.Sound.decode)
       Pi2.Sound.streamCells where
-  leanPcs := LeanPcs.theorems_hold
-  membershipKnowledgeSoundness := Membership.Soundness.knowledgeSoundness_holds
-  membershipCompleteness := Membership.Completeness.completeness_holds h.wiring
-  membershipZeroKnowledge := Membership.Zk.Compose.zeroKnowledge_holds h.wiring
-  membershipZeroKnowledgePre := Membership.Zk.Compose.zeroKnowledgePre_holds h.wiring
-  membershipZeroKnowledgeMulti := Membership.Zk.Compose.zeroKnowledgeMulti_holds h.wiring
-  membershipSimExtractable := Membership.Se.simExtractable_holds
-  membershipContract := Membership.Contract.contractIsVerifier
-  membershipModel := Membership.Contract.modelIsDeployed
-  pi1KnowledgeSoundness := Pi1.Sound.knowledgeSoundness_holds
-  pi1RecordedKnowledgeSoundness := Recursion.Recorded.recordedKnowledgeSoundness
-  pi1Completeness := Pi1.Complete.completeness
-  recursionKnowledgeSoundness fold := Recursion.knowledgeSoundness_of_checks
-    (Pi2.Sound.checks_of (Pi2.Complete.setupCheck_all (h.witnessUniform fold) (h.witness fold))) _
-  recursionCompleteness
-    | .values => Recursion.Complete.completeness (h.witnessUniform .values) (h.witness .values)
-    | .block => Recursion.Complete.completeness_block (h.witnessUniform .block) (h.witness .block)
-  pi2Contracts := Pi2.Contract.pi2ContractIsVerifier h.contracts
-  pi2Model fold := Pi2.Contract.pi2ModelIsDeployed fold (instanceAt_reference fold h.graph (h.instances fold))
+  leanPcs := leanPcs_holds
+  membership := membership_holds h.membership
+  pi1 := pi1_holds
+  recursion := recursion_holds h.recursion
 
 end EipFormal
 
 /-- info: 'EipFormal.instanceAt_reference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EipFormal.instanceAt_reference
+
+/-- info: 'EipFormal.leanPcs_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms EipFormal.leanPcs_holds
+
+/-- info: 'EipFormal.membership_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms EipFormal.membership_holds
+
+/-- info: 'EipFormal.pi1_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms EipFormal.pi1_holds
+
+/-- info: 'EipFormal.recursion_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms EipFormal.recursion_holds
 
 /-- info: 'EipFormal.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms EipFormal.theorems_hold

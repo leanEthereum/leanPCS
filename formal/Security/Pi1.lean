@@ -14,10 +14,9 @@ accepted by leanPCS's verifier (`acceptsWith`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
-  every program in scope (`Deployment.Valid`: `2^logBytecode`
-  instructions, the last not a `JUMP`, which nothing checks of the deployed program); bound `ksBound Q`: `2^-94.4` at
-  `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε` at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is
-  asked of the extractor.
+  every program in scope (`Deployment.Valid`: `2^logBytecode` instructions, the last not a `JUMP`; `pi1-setup-check`
+  checks the deployed program); bound `ksBound Q`: `2^-94.4` at `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε`
+  at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
   `ksBound Q + hazardBound Q`, the graph differing from the verifier only by the merge hazard.
@@ -53,6 +52,21 @@ executions). The memory's and the tables' sizes are the shape's, admissible at t
 def Deployment.Valid (deployment : Deployment) : Prop :=
   deployment.program.Valid ∧ Spec.KeccakVm.SentinelSafe deployment.program ∧
     deployment.program.logSize = deployment.shape.logBytecode
+
+instance (program : Spec.KeccakVm.Program) : Decidable (Spec.KeccakVm.SentinelSafe program) :=
+  match h : program.code[2 ^ program.logSize - 1]? with
+  | none => isTrue fun _ hi ↦ by rw [h] at hi; cases hi
+  | some ins =>
+    if hj : ins.opcode = .jump then isFalse fun hs ↦ hs ins h hj
+    else isTrue fun _ hi ↦ by rw [h] at hi; cases hi; exact hj
+
+instance (deployment : Deployment) : Decidable deployment.Valid := by
+  unfold Deployment.Valid; infer_instance
+
+/-- **The deployed setup commitments**: at the reference shape the one its contracts bind (`SetupRoots::REFERENCE`),
+at the benchmark's its proof's (`F`). -/
+def deployedSetups : List (Spec.Pi1.Shape × LeanPcs.Commitment) :=
+  [(Spec.Pi1.Data.reference, Spec.Pi1.Data.setupReference), (Spec.Pi1.Data.bench8, Spec.Pi1.Data.setupBench8)]
 
 /-- **The setup**: π1's setup words committed by leanPCS over the random permutation, and the calls it made. -/
 def setup (deployment : Deployment) : Rpm.Comp (Option LeanPcs.Commitment × Rpm.Log) :=
