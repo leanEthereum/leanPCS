@@ -4,7 +4,7 @@ module
 public import Membership.Zk.Compose.End.Sim
 public import Membership.Zk.W.Deployed
 public import Membership.Zk.T.Req
-public import PcsUse.Zk.Step.EnvNatural
+public import LeanPcs.Zk.Masked.Step.EnvNatural
 
 /-!
 # Membership's zero-knowledge hybrids

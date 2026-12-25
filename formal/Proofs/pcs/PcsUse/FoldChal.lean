@@ -3,16 +3,16 @@ module
 
 public import PcsUse.Sponge
 public import PcsUse.FrameRpm
-public import PcsUse.Zk.WithHash
+public import LeanPcs.Zk.Masked.WithHash
 public import LeanPcs.Zk.Stop.Defs
-public import PcsUse.Zk.Step.LazyOracle
+public import LeanPcs.Zk.Masked.Step.LazyOracle
 public import LeanPcs.OpenPruned
 public import LeanPcs.Complete.Coupling
 public import LeanPcs.Complete.Moves
 public import LeanPcs.ToMathlib.List
 public import LeanPcs.Protocol.KeccakHash
 public import LeanPcs.Zk.Step.LazyWalk
-public import PcsUse.Zk.Instance
+public import LeanPcs.Zk.Masked.Instance
 
 /-!
 # The fold challenges of an opening are duplex challenges of the transcript

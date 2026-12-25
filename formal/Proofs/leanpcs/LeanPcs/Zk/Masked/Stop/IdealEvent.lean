@@ -1,0 +1,127 @@
+module
+
+public import LeanPcs.Zk.Masked.Step.BadSplit
+public import LeanPcs.Zk.Alg.BadCount
+public import LeanPcs.Protocol.FieldOracle
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
+public import LeanPcs.Common.FieldLaws
+public import LeanPcs.Zk.Step.IdealOpening
+public import LeanPcs.Zk.Stop.IdealEvent
+
+/-!
+# The events of the ideal opening
+
+Generalizes `LeanPcs.Zk.Stop.IdealEvent` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
+declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+
+What the bound of the run against the ideal opening is made of, for the opening that stops at the
+first fold challenge of level `0` in `K`. A history that stops has the challenges of the opening up
+to that challenge, and no position (`StopView`): the challenges the ideal opening draws, read
+through the stop.
+
+* **The set that leaves a leaf not hidden** (`LeafOpen`): challenges that no good challenges
+  complete, or good challenges that are no more good with a leaf of level `0` added to their
+  opened positions, or opened alone.
+* **The bound** (`ZkLayoutRare`, a fact on the layout): the ideal opening meets the first set with
+  probability at most `goodError` (`idealOpening_not_goodStop_le`), and `LeafOpen` with
+  probability at most `goodError + leafError` (`idealOpening_leafOpen_le`). In leanPCS's layout,
+  `LeanPcs.Zk.Stop.IdealEvent` proves them from the bad set of `LeanPcs.Zk.Alg.Bad`.
+-/
+
+@[expose] public section
+
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts]
+
+open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
+open OracleComp OracleSpec LeanPcs.ZkAlg
+open scoped ENNReal
+
+/-! ## The set -/
+
+/-- Every challenges have a view. -/
+theorem StopView.exists (coins : Level0Coins) : ∃ c, StopView coins c := by
+  unfold StopView
+  split
+  · exact ⟨coins, rfl⟩
+  · exact ⟨{ coins with queries := [] }, rfl, rfl, rfl⟩
+
+/-! ## The bounds of the layout -/
+
+/-- `ZkLayout.goodError`, as a real number. -/
+noncomputable def goodError : ℝ := (ZkLayout.goodError : ℝ)
+
+/-- `ZkLayout.leafError`, as a real number. -/
+noncomputable def leafError : ℝ := (ZkLayout.leafError : ℝ)
+
+/-- `goodError` is nonnegative. -/
+theorem goodError_nonneg : 0 ≤ goodError := by
+  unfold goodError; exact_mod_cast ZkLayout.goodError_nonneg
+
+/-- `leafError` is nonnegative. -/
+theorem leafError_nonneg : 0 ≤ leafError := by
+  unfold leafError; exact_mod_cast ZkLayout.leafError_nonneg
+
+/-- **The challenges of a history that stops, that leave a leaf not hidden**: no good challenges
+complete them, or some do and, for a leaf of the tree of level `0`, are no more good with that leaf
+as their only opened position, or with the leaf added to their other opened leaves. -/
+def LeafOpen (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
+  ¬goodStop n logInvRate p z c ∨
+    ∃ coins, Completes c coins ∧ ZkLayout.good n logInvRate p z coins ∧
+      ∃ leaf < 2 ^ (n - 4 + logInvRate),
+        ¬ZkLayout.good n logInvRate p z { coins with queries := [leaf] } ∨
+          ¬ZkLayout.good n logInvRate p z
+            { coins with queries := leaf :: otherRows (n - 4 + logInvRate) leaf coins.queries }
+
+/-- **The challenges of a masked layout are good but rarely**, at every admitted shape, for an
+opening at points that hide the data and at most `2^9 - 3` opened positions: no good challenges
+complete a view of the challenges of the ideal opening with probability at most `goodError`, and
+a view is in `LeafOpen` with probability at most `goodError + leafError`. -/
+class ZkLayoutRare : Prop where
+  notGoodStop_le : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
+    ∀ choose : List E → Vector E n × E, (∀ z, ZkLayout.hides (choose z).1 = true) →
+    ∀ queries : ProbComp (List Nat), (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n logInvRate p z c) choose
+        queries}[b] ≤ ENNReal.ofReal goodError
+  leafOpen_le : ∀ {n logInvRate : Nat}, ZkLayout.Valid n logInvRate →
+    ∀ choose : List E → Vector E n × E, (∀ z, ZkLayout.hides (choose z).1 = true) →
+    ∀ queries : ProbComp (List Nat), (∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) →
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ LeafOpen n logInvRate p z c) choose
+        queries}[b] ≤ ENNReal.ofReal (goodError + leafError)
+
+/-- **No good challenges complete a view of the challenges of the ideal opening** with
+probability at most `goodError`. -/
+theorem idealOpening_not_goodStop_le [ZkLayoutRare] {n logInvRate : Nat}
+    (hvalid : ZkLayout.Valid n logInvRate)
+    (choose : List E → Vector E n × E) (hchoose : ∀ z, ZkLayout.hides (choose z).1 = true)
+    (queries : ProbComp (List Nat))
+    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ ¬goodStop n logInvRate p z c) choose
+        queries}[b] ≤ ENNReal.ofReal goodError :=
+  ZkLayoutRare.notGoodStop_le hvalid choose hchoose queries hqueries
+
+/-- **A view of the challenges of the ideal opening leaves a leaf not hidden** with probability
+at most `goodError + leafError`. -/
+theorem idealOpening_leafOpen_le [ZkLayoutRare] {n logInvRate : Nat}
+    (hvalid : ZkLayout.Valid n logInvRate)
+    (choose : List E → Vector E n × E) (hchoose : ∀ z, ZkLayout.hides (choose z).1 = true)
+    (queries : ProbComp (List Nat))
+    (hqueries : ∀ positions ∈ support queries, positions.length + 3 ≤ 2 ^ 9) :
+    Pr{let b ← idealOpening
+        (fun p z coins ↦ ∃ c, StopView coins c ∧ LeafOpen n logInvRate p z c) choose
+        queries}[b] ≤ ENNReal.ofReal (goodError + leafError) :=
+  ZkLayoutRare.leafOpen_le hvalid choose hchoose queries hqueries
+
+end LeanPcs.Zk.Masked
+
+end

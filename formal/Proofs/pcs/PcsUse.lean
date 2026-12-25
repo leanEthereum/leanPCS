@@ -17,7 +17,7 @@ public import PcsUse.Complete
 public import PcsUse.Claim
 public import PcsUse.Games
 public import PcsUse.Zk.Layouts
-public import PcsUse.Zk.Instance
+public import LeanPcs.Zk.Masked.Instance
 public import PcsUse.Cost
 public import PcsUse.RawFresh
 public import PcsUse.Agree

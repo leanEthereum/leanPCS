@@ -1,0 +1,78 @@
+module
+
+public import LeanPcs.Zk.Masked.Simulator
+public import LeanPcs.Zk.Masked.Calls
+public import LeanPcs.Zk.Masked.Stop.Real
+public import LeanPcs.Zk.Masked.Step.RomCloseLazy
+public import LeanPcs.Zk.Masked.Step.EverBad
+public import LeanPcs.Zk.Masked.Step.RefuseClose
+public import LeanPcs.Zk.Masked.Step.EnvNatural
+public import LeanPcs.Zk.Main
+
+/-!
+# The zero-knowledge steps in a masked layout, and their errors
+
+Generalizes `LeanPcs.Zk.Main` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout` with its facts
+(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps of leanPCS's proof between `romWorldE` and the ideal world
+hold for every environment (`Environment`, `Hybrids.lean`); every world runs the opening that stops at the first fold
+challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator
+(`Simulator.lean`):
+
+| step | from | to | error |
+| --- | --- | --- | --- |
+| `RomCloseLazy` | `romWorldE` | `lazyWorld false realPick` | `lazyError Q` |
+| `LazyCloseFake` | `lazyWorld false realPick` | `lazyWorld false fakePick` | `wordsError Q` |
+| `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
+
+Membership's zero knowledge composes them around `W` and `T` (`Membership.Zk.Compose`). With the transfer's
+`(Q + 2^82)² / 2^508`, the errors sum to at most `zkBound Q` (`errors_le`): the layout's bad challenges, twice
+`ZkLayout.goodError` and once `ZkLayout.leafError`; the freshness of the oracles' answers, linear in the calls,
+`(Q + 2^35) / 2^189`; and the transfer's.
+-/
+
+@[expose] public section
+
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+
+open OracleComp OracleSpec
+open scoped ENNReal
+
+/-! ## The errors -/
+
+/-- **The zero-knowledge bound in a masked layout** for `Q` calls of `π` and `π⁻¹`: the layout's
+bad challenges, `2 · goodError + leafError`, then leanPCS's `zeroKnowledgeBound Q`,
+`(Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
+def zkBound (Q : Nat) : Rat :=
+  2 * ZkLayout.goodError + ZkLayout.leafError +
+    (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1100 in
+omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
+/-- **The errors of the steps sum to at most the bound.** -/
+theorem errors_le (Q : Nat) :
+    ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 + (lazyError Q + wordsError Q + refuseError Q) ≤
+      zkBound Q := by
+  have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
+  unfold lazyError m1Error leafBadError m2Error wordsError refuseError zkBound
+  have hc : (2 : Rat) ^ 34 / 2 ^ 190 + 2 ^ 36 / 2 ^ 308 + 2 / 2 ^ 200 + 2 ^ 82 / 2 ^ 1000 +
+      1 / 2 ^ 200 + 2 ^ 41 / 2 ^ 200 ≤ 2 ^ 35 / 2 ^ 189 := by norm_num
+  have hq : (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200) ≤
+      (Q : Rat) / 2 ^ 189 := by
+    have : (2 : Rat) / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200 ≤ 1 / 2 ^ 189 := by
+      norm_num
+    calc (Q : Rat) * (2 / 2 ^ 191 + 2 / 2 ^ 309 + 1 / 2 ^ 1000 + 1 / 2 ^ 200)
+        ≤ (Q : Rat) * (1 / 2 ^ 189) := mul_le_mul_of_nonneg_left this hQ
+      _ = (Q : Rat) / 2 ^ 189 := by ring
+  linarith
+
+/-! ## The chain -/
+
+end LeanPcs.Zk.Masked
+
+end
