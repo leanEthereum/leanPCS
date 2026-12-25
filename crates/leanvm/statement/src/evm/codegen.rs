@@ -11,8 +11,7 @@ use crate::transcript::Iv;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATACOPY, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, MSTORE, OR, POP, PUSH0, SHR, XOR, push,
-    push_usize,
+    AND, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, OR, POP, PUSH0, SHR, XOR, push, push_usize,
 };
 use evm_link::{Options, Program, Tags, sponge};
 
@@ -104,50 +103,32 @@ pub enum Ending {
 struct Nodes<'a> {
     graph: &'a Graph,
     entry: &'a Entry,
-    /// Where the chain's buffer is: its sponge state, then its message ([`chain_bytes`]).
+    /// Where the chain's sponge state is ([`chain_bytes`]).
     chain_at: usize,
 }
 
-/// **The chain's hash** (`transcript::chain_rate`, SHAKE256) in code: the message is `prefix` bytes already laid out at
-/// `at + CHAIN_STATE` (the state, or the seed's constants), then calldata's `len` bytes from `from`, copied after them;
-/// `evm_link::sponge::absorb` hashes it into the sponge state at `at`, which keeps the chain's state (its first 40
-/// bytes) for the next hash. The value is the word of the state's bytes `8 .. 40`, whose low 192 bits are the challenge
-/// (`Node::Low`). The one place the contract fixes the chain's construction (with `transcript::CHAIN_PAD`).
-fn chain_code(at: usize, prefix: usize, from: usize, len: usize) -> Vec<Piece> {
-    let message = at + CHAIN_STATE;
-    let mut code = vec![];
-    if len > 0 {
-        code.extend([
-            Piece::Code(push_usize(len)),
-            Piece::Calldata { offset: from, len },
-            Piece::Code([&push_usize(message + prefix)[..], &[CALLDATACOPY]].concat()),
-        ]);
-    }
-    code.push(Piece::Code(
-        [
-            &sponge::absorb(message, prefix + len, at, CHAIN_PAD)[..],
-            &push_usize(at + STATE_BYTES - 32),
-            &[MLOAD],
-        ]
-        .concat(),
-    ));
-    code
+/// **The chain's hash** (`transcript::chain_rate`, SHAKE256) in code: the message is `prefix` (the seed's constants;
+/// none: the chain's state, the 40 bytes already at `at`, [`evm_link::sponge::Sponge::fresh_keeping`]), then
+/// calldata's `len` bytes from `from`, absorbed straight from calldata by the sponge whose state is at `at`; it keeps
+/// the chain's state (its first 40 bytes) for the next hash. The value is the word of the state's bytes `8 .. 40`,
+/// whose low 192 bits are the challenge (`Node::Low`). The one place the contract fixes the chain's construction (with
+/// `transcript::CHAIN_PAD`).
+fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<Piece> {
+    let mut sponge = match prefix {
+        Some(prefix) => {
+            let mut sponge = sponge::Sponge::fresh(at, CHAIN_PAD);
+            sponge.absorb_const(prefix);
+            sponge
+        }
+        None => sponge::Sponge::fresh_keeping(at, STATE_BYTES, CHAIN_PAD),
+    };
+    sponge.absorb_calldata(from, len);
+    front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
 }
 
-/// The chain's buffer's bytes: the sponge state, then the longest message (the state or the seed's prefix, then the
-/// bytes absorbed) with what `sponge::absorb` may write past it.
-fn chain_bytes(graph: &Graph, entry: &Entry) -> usize {
-    let longest = graph
-        .nodes
-        .iter()
-        .map(|node| match node {
-            Node::Hash(_, from, to) => STATE_BYTES + (to - from) as usize,
-            _ => 0,
-        })
-        .max()
-        .unwrap_or(0)
-        .max(entry.seed_len());
-    CHAIN_STATE + sponge::message_extent(longest)
+/// The chain's buffer's bytes: the sponge state (the message is absorbed from calldata and constants).
+fn chain_bytes() -> usize {
+    CHAIN_STATE
 }
 
 impl Dag for Nodes<'_> {
@@ -187,43 +168,21 @@ impl Dag for Nodes<'_> {
             ],
             Node::Add(..) => front::code(vec![XOR]),
             Node::Mul(..) => front::code(vec![FIELD_MUL]),
-            // The chain's seed: the name and the IV, as three overlapping words at the buffer (the name's `L` bytes and
-            // the IV's first, the IV's 32 first at `L`, its 32 last at `L + 8`), then calldata's bytes before the
-            // stream (the public input, or the resolved claim).
+            // The chain's seed: the name and the IV, constants, then calldata's bytes before the stream (the public
+            // input, or the resolved claim).
             Node::Seed => {
-                let (l, message, iv) = (self.entry.name.len(), self.chain_at + CHAIN_STATE, &self.entry.iv);
-                assert!(l <= 32, "a name of at most 32 bytes");
-                let head = [self.entry.name, &iv[..32 - l]].concat();
-                let word = |bytes: &[u8], to: usize| [&push(bytes)[..], &push_usize(to), &[MSTORE]].concat();
-                let mut code = vec![Piece::Code(
-                    [
-                        word(&head, message),
-                        word(&iv[..32], message + l),
-                        word(&iv[8..], message + l + 8),
-                    ]
-                    .concat(),
-                )];
-                code.extend(chain_code(self.chain_at, l + STATE_BYTES, 0, self.entry.stream_at()));
-                code
+                let (name, iv) = (self.entry.name, &self.entry.iv);
+                assert!(name.len() <= 32, "a name of at most 32 bytes");
+                let prefix = [name, &iv[..]].concat();
+                chain_code(self.chain_at, Some(&prefix), 0, self.entry.stream_at())
             }
             // The state is the sponge's (the previous hash's, the chain's order being the graph's): its word is
-            // dropped, the state's 40 bytes copied to the message's start (two overlapping words), then the stream's
-            // bytes absorbed after it.
+            // dropped, the state's 40 bytes kept in place as the message's start, then the stream's bytes absorbed.
             Node::Hash(_, from, to) => {
-                let (at, message) = (self.chain_at, self.chain_at + CHAIN_STATE);
-                let copy = |offset: usize| {
-                    [
-                        &push_usize(at + offset)[..],
-                        &[MLOAD],
-                        &push_usize(message + offset),
-                        &[MSTORE],
-                    ]
-                    .concat()
-                };
-                let mut code = vec![bytes(&[&[POP], &copy(0), &copy(STATE_BYTES - 32)])];
+                let mut code = front::code(vec![POP]);
                 code.extend(chain_code(
                     self.chain_at,
-                    STATE_BYTES,
+                    None,
                     self.entry.stream_at() + from as usize,
                     (to - from) as usize,
                 ));
@@ -337,7 +296,7 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         _ => 0,
     });
     let chain_at = kernels.max().unwrap_or(0).next_multiple_of(32);
-    let scratch = (chain_at + chain_bytes(graph, entry)).next_multiple_of(32);
+    let scratch = (chain_at + chain_bytes()).next_multiple_of(32);
     assert_chain(graph);
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {

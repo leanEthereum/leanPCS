@@ -455,6 +455,12 @@ fn walk(code: &[u8]) -> Walk {
                 walk.permuted.push(offset.expect("a constant offset"));
                 ("KECCAKF1600", 60 + expand(&mut walk, offset, Some(200)))
             }
+            0x5e => {
+                let (dest, src, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
+                let far = dest.max(src);
+                let cost = 3 + 3 * size.unwrap().div_ceil(32) + expand(&mut walk, far, size);
+                ("MCOPY", cost)
+            }
             0x37 | 0x39 => {
                 let (dest, _, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
                 let cost = 3 + 3 * size.unwrap().div_ceil(32) + expand(&mut walk, dest, size);
@@ -545,18 +551,29 @@ fn gas_by_opcode() {
             }
             assert!(code.len() <= 24_576, "{name}: {} bytes", code.len());
         }
-        // The statement last: `h40` of each claim, then of their hashes, by the sponge on one state, a permutation
-        // a block of the padded input.
+        // The statement last: `h40` of each claim, each by the sponge on one state (from its hash's place, 40 bytes
+        // after the one before), then of their hashes on another, a permutation a block of the padded input.
         let permuted = walk(&stating.code).permuted;
         let vars = quotient::v5z::table_vars(log_rows);
         let blocks =
             |len: usize| evm_link::sponge::padded_len(evm_link::wire::TAG_BYTES + len) / evm_link::sponge::RATE;
-        let statement: usize = (0..3)
+        let mut hashes: Vec<usize> = (0..3)
             .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
-            .sum::<usize>()
-            + blocks(3 * 40);
-        let last = &permuted[permuted.len() - statement..];
-        assert!(last.iter().all(|&at| at == last[0]), "one state");
+            .collect();
+        hashes.push(blocks(3 * 40));
+        let mut last = &permuted[permuted.len() - hashes.iter().sum::<usize>()..];
+        let mut states = vec![];
+        for count in hashes {
+            let (hash, rest) = last.split_at(count);
+            assert!(hash.iter().all(|&at| at == hash[0]), "one state a hash");
+            states.push(hash[0]);
+            last = rest;
+        }
+        assert!(
+            states[1] == states[0] + 40 && states[2] == states[1] + 40,
+            "each claim's state at its hash's place"
+        );
+        assert!(states[3] < states[0], "the statement's state apart");
         if log_rows == 22 {
             println!("difference: {}", totals[1] - totals[0]);
         }
