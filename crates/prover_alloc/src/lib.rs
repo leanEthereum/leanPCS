@@ -177,7 +177,8 @@ mod arena {
         if size < SMALLEST || align > SLACK {
             return false;
         }
-        let mut from = FROM.load(Ordering::Relaxed);
+        // Acquire, paired with the Release stores of `set`, `configure` and `reserve`: a threshold seen implies `BASE`.
+        let mut from = FROM.load(Ordering::Acquire);
         if from == UNSET {
             from = configure();
         }
@@ -186,7 +187,7 @@ mod arena {
 
     #[inline]
     pub fn owns(p: *mut u8) -> bool {
-        let base = BASE.load(Ordering::Relaxed);
+        let base = BASE.load(Ordering::Acquire);
         base != 0 && (p as usize) >= base && (p as usize) < base + RESERVE
     }
 
@@ -219,7 +220,7 @@ mod arena {
         let dirty = st.clean.min(at + len).saturating_sub(at);
         st.clean = st.clean.max(at + len);
         drop(st);
-        let p = (BASE.load(Ordering::Relaxed) + at) as *mut u8;
+        let p = (BASE.load(Ordering::Acquire) + at) as *mut u8;
         if zeroed && dirty > 0 {
             // SAFETY: the range is ours; past `dirty` its pages were never written.
             unsafe { std::ptr::write_bytes(p, 0, dirty.min(size)) };

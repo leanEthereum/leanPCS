@@ -57,8 +57,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   With the point above, no Fiat–Shamir state needs to be in the header.
 - **The forward-compatibility upgrade by one Schwartz–Zippel point** needs the new commitment to bind one table: the
   out-of-domain answer gives it.
-- **Zero knowledge over plain WHIR** (the EIP assumes ZK-WHIR; the membership proof neither needs it nor uses leanPCS's
-  own zero-knowledge layout). The openings are leanPCS's as is; what is committed hides the witness
+- **Zero knowledge over plain WHIR** (the EIP's version 1 is not zero knowledge: applications get zero knowledge from
+  their committed data; the membership proof does, without leanPCS's own zero-knowledge layout). The openings are
+  leanPCS's as is; what is committed hides the witness
   ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a` masked layout (`2^26` words, Theorem 1) and `T` in
   the kernel layout with partner lanes (`2^28`, Theorem 5), both pruned to the lanes the constructions use (`W` 42 of
   64, `T` 35; Lemmas 3' and 6'), and 315,689 random padding rows that make the revealed `X, C, V + Y` uniform. Each
@@ -143,11 +144,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Gas, standard / **floor (paid)** | 25,512 / **29,704** = 64 · 386 + 5,000 | 35,554 / **41,480** = 64 · 570 + 5,000 | 57,560 / **58,376** = 64 · 834 + 5,000 |
 | PCS claims | 3 | 6 (π1's 3, π2's 3) | 6 (π1's 3, π2's 3) |
 | Contract code (EIP-170: 24,576 B) | 5,082 B | 8,584 B | 17,240 B |
-| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,440 positions of `2^24` | π2: 6,381,600 of `2^23` (the block layout) |
+| Circuit (used of all) | 3,878,615 rows of `2^22` | π2: 14,771,872 positions of `2^24` | π2: 6,382,048 of `2^23` (the block layout) |
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.6 s (1.76 + 0.82) | 1.9 s (1.08 + 0.82) |
-| Soundness, as `Q/ε` at `Q = 2^64` | 126.0 bits (the Lean) | π2 148.19 bits (the Lean; `params/` 148.20); the recursion 137.63 by `params/` (π1-rec4's at 8 signatures), a reduction in the Lean (below) | π2 148.61 bits (the Lean; `params/` 148.62); the recursion 137.63 by `params/` |
+| Soundness, as `Q/ε` at `Q = 2^64` | 126.0 bits (the Lean) | π2 148.19 bits (the Lean; `params/` 148.20); the recursion 148.00 by `params/` (π2 the limit; π1-rec4 150.95), a reduction in the Lean (below) | π2 148.61 bits (the Lean; `params/` 148.62); the recursion 148.36 by `params/` |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
@@ -162,12 +163,12 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 - **At 128 and 400 signatures** the frames and paid gas are the same (570 B and 41,480; 834 B and 58,376).
   Slow-Prover/Low-Gas at 128: PIOP 21,748, standard 38,096, 9,787 B of code (400: 22,415, 38,763, 10,102 B); the
   recursion's prover 3.915 s on the Core Ultra (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords,
-  `PIPELINE_FAST=1`), 2.007 s on the EPYC; soundness 139.61 bits (π1-rec4's). Fast-Prover/High-Gas at 128: PIOP 37,213,
+  `PIPELINE_FAST=1`), 2.007 s on the EPYC; soundness 147.94 bits (π1-rec4 150.54). Fast-Prover/High-Gas at 128: PIOP 37,213,
   standard 57,785, 17,345 B of code (400: 36,988, 17,240 B).
 - **The openings' sizes** (membership): 470.8 / 434.2 / 531.7 KiB (`W`, the index, `T`).
-- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,416 positions) and 97.1% at 400 (16,289,000),
+- **π2's circuit** fills 95.5% of `2^24` at 128 signatures (16,025,920 positions) and 97.1% at 400 (16,289,504),
   each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
-  encodes those claims itself: `F`'s claim dropped at 128 signatures gives 794 B and 55,816 gas
+  encodes those claims itself: `F`'s claim dropped at 128 signatures gives 842 B and 58,888 gas
   (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
@@ -175,12 +176,12 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   [`docs/membership.md`](docs/membership.md)); the Lean proves 126.0 bits (`ksBound`). Zero knowledge: the Lean proves
   `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, `2^-86.0` at `Q = 0`, `2^-55` at `2^64`, `2^-15` at `2^90`, for
   uniform coins (the design's argument: about `2^-86.6 + Q · 2^-119`). Recursion, by `params/` (openings at `2^-160` a
-  query, lists `listHi`, the weakest round after its lists): π1-rec4 139.61 bits at 128 signatures, 137.63 at 8,
-  140.77 at 400, its narrow batch challenges the limit; π2 148.20 in D8t, 148.62 in S32
-  ([`docs/recursion.md`](docs/recursion.md)). The Lean, at 8 and 128 signatures: π2's bound 148.19 and 148.61 bits;
-  π1-rec4 136.0 bits (its rounds summed, `3 · 2^-138` a call), by its recorded graph the same; the recursion only as a
-  reduction, π1's term at Keccak-f[1600] and `h40` collisions unbounded (with the Fiat–Shamir heuristic, about 136
-  bits); 400 signatures outside it. The statement: `h40` collisions at `2^160`.
+  query, lists `listHi`, the weakest round after its lists): π1-rec4 150.54 bits at 128 signatures, 150.95 at 8,
+  149.85 at 400 (`t`'s round after `C2` the limit); π2 148.20 in D8t, 148.62 in S32; the recursion 147.94 and 148.28
+  at 128 signatures, π2 the limit ([`docs/recursion.md`](docs/recursion.md)). The Lean, at 8 and 128 signatures: π2's
+  bound 148.19 and 148.61 bits; π1-rec4 144.0 bits (its rounds summed, `2^-144` a call), by its recorded graph the
+  same; the recursion only as a reduction, π1's term at Keccak-f[1600] and `h40` collisions unbounded (with the
+  Fiat–Shamir heuristic, about 144 bits); 400 signatures outside it. The statement: `h40` collisions at `2^160`.
 
 ## What is tested
 
@@ -224,8 +225,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
 - **One opening per masked commitment.** The membership proof's `W` and `T` are opened exactly once each, one claim
   each; a second opening, or a batching of their claim with another, is outside Theorems 1 and 5 and may leak the
   witness. The API enforces it: `Tables` is opaque and not `Clone`, `verifier::open` takes it by value and opens `W`
-  and `T` once each, `quotient::opening::open` is crate-private, and `prove_with_seed` (deterministic) is for tests
-  and vectors only.
+  and `T` once each, `quotient::opening::open_once` is crate-private, and the deterministic
+  `prove_with_seed_insecure` (and `Randomness::derive_insecure`) are for tests and benchmarks only: a chosen or
+  repeated seed breaks zero knowledge.
 - **Hiding.** leanPCS's openings are not zero knowledge; the membership proof is, by its masked layouts and padding
   rows ([`docs/membership.md`](docs/membership.md): Theorems 1 and 5, the pruned layouts' Lemmas 3' and 6', `T`'s
   Merkle hybrid from a leaf's second sponge block), argued and tested, and proved in the Lean for uniform coins given

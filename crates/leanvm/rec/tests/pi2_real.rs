@@ -500,15 +500,15 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// one by one with the EIP draft's tag, the seed over the resolved claim, the statement returned;
 /// `docs/frame.md`), its openings 2026-12-21 for leanPCS's WHIR shape (`crates/upstream/README.md`), all
 /// 2026-12-22 for `h40`'s 32-byte tag (`evm_link::wire::tag32`); the 8-signature vector's pinned 2026-12-22; S32's
-/// 2026-12-23, with the block fold (`docs/recursion.md`).
+/// 2026-12-23, with the block fold (`docs/recursion.md`); all 2026-12-25 for π1-rec4's wide batch challenges (`docs/pi1.md`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
-        "c93b9b4a17093a5bbcc0ccd70b0bea13796dd81d7ca75140dfa83944adf420fd",
-        "cbee70b2c1150ca506873dc8d243fdb634f42151edb4fe1a3babf521b616a2f9134e29a81ec89307",
-        "6c2efbd382e85c2b1e88da49ca7edd01acc6de5f9abcee595512eaaf35a62d31726a2432804d6fdb",
-        "ab9f9b3e6a35f80e354e5feaf275bf018d1862409bb72cdc5e87b07606f4406d",
-        "fdd8efcb3575e20e11d8a261326baac26f13f1fbb8568623a242c194bb9d665c",
+        "f3f95d2d7127ef815ed5afd7f08415b6d7c68d48021cbe95d441aa599cb26ff0",
+        "94fa2d218059d2aaa27c3989cc2644ec97a745aa35b4b1648afb98c0f70554d5ef26ac7948b44e50",
+        "5b6938fe60bd36638ac3777c4921650c327746c6c9e94ba8e3cc8693de2d0f1568d0fd0182721027",
+        "6b6571e13c9f5e9e79c3198f46145d20715d01d9cd2da5fb5412e6682b3073e2",
+        "7db88edd2a0e5df5127f00c2f623a7fa07e0146fd85f98423bbc42d13f1b10b0",
     ], (24_348, 38_096, 41_480)),
     ("keccak8_rec4", "D8t", [
         "e59fa76b61936170e93ba8f6d79089de44597386ff09b8718e8a91137cf147cf",
@@ -518,11 +518,11 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "c88aecb43c7869bc099626ca3902b7506e9eb6e3299ac8f54f90f237a82d9be6",
     ], (21_806, 35_554, 41_480)),
     ("keccak128_rec4", "S32", [
-        "bc0416c0111f7e6804794bddda021dc023dca281e75b1533fbf45d652198762b",
-        "1a9b400aa81167e884c8a6b3bfbe582319df5b3062d2c31aa31e7c1d116dd806a8f3df8d7c365a7d",
-        "a65324976ce3f750e4a9afc919135b9537b04b375a4dcd9e77142f82f75b6ce7f2ed3ec588f8312b",
-        "535ae7e72c32f7aa08efbb09cc614edc7352eb4ae089ec138d17122ada5950bf",
-        "b7bb7ad8254c94ba44c319d8cc90ae424b45762665777b72fc92ecbcd70bd6b8",
+        "85416816686e4ee9fcd8944830ef289f02bef1925ce87ab731b7c24aadf53c99",
+        "4f404020d183352279c03e67eb723463a015633214b6e83c4dd5775d83911dab40a6dac267a032cc",
+        "862c70963c9f61f309be5e925d77a9c5d7aaafd9729a6f3bc34dc1da75f3ce6c80050a1377c117db",
+        "494ea4026183316e28d3f251afa5dff6e2379ba8fa3fde3c25fb02043fd3ae29",
+        "dd7106fef6dad2735540ae1703171ca7bacc164b63ac0610bee064821e0b1b7f",
     ], (39_813, 57_785, 58_376)),
     ("keccak8_rec4", "S32", [
         "22caaebae047b40105b34bf1b72472d381ebb1835659d54af0012b40bead5fd1",

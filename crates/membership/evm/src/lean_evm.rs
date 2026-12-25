@@ -14,7 +14,7 @@ use quotient::statement::{DEPTH, Secret, key_of};
 use quotient::v5z::NAME;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
-use quotient::v5z::prover::prove_with_seed;
+use quotient::v5z::prover::prove_with_seed_insecure;
 use quotient::v5z::verifier::stream;
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
@@ -115,7 +115,7 @@ fn write_lean_evm_graph() {
     };
     let statement = secret.statement_for(key_of(piop.0.0));
     let cells = membership().cells(&membership_inputs(&secret));
-    let proved = prove_with_seed(&circuit, &index, &commitment, &statement, &cells, &[7; 32]);
+    let proved = prove_with_seed_insecure(&circuit, &index, &commitment, &statement, &cells, &[7; 32]);
     let honest = input(&statement, &proved.proof).unwrap();
     let mut cases = vec![honest.clone()];
     for byte in (2..INPUT_LEN).step_by(13) {

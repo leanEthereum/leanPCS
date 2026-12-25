@@ -12,7 +12,7 @@ use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
 use quotient::statement::{DEPTH, Secret, key_of};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
-use quotient::v5z::prover::prove_with_seed;
+use quotient::v5z::prover::prove_with_seed_insecure;
 use quotient::v5z::verifier::{Openings, label, open, verify, verify_openings};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::{TxKind, U256};
@@ -53,7 +53,7 @@ fn proof(rng: &mut StdRng, open_too: bool) -> (Commitment, Statement, Proof, Opt
     let (circuit, index, commitment) = &*CIRCUIT;
     let cells = membership().cells(&membership_inputs(&secret));
     let seed = std::array::from_fn(|_| rng.next_u64() as u8);
-    let proved = prove_with_seed(circuit, index, commitment, &statement, &cells, &seed);
+    let proved = prove_with_seed_insecure(circuit, index, commitment, &statement, &cells, &seed);
     let openings = open_too.then(|| {
         let openings = open(proved.tables, &proved.claims, index);
         assert_eq!(

@@ -85,8 +85,8 @@ copy: 2 positions a bit); never-hashed reads (the batch's three end values) as f
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
-0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,025,416 positions of `2^24` (95.5%), at 400
-16,289,000 (97.1%), at 8 14,771,440.
+0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,025,920 positions of `2^24` (95.5%), at 400
+16,289,504 (97.1%: 487,712 to spare), at 8 14,771,872.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
 
@@ -108,7 +108,7 @@ row, `0 .. 16` or `16 .. 32`). The table's cells are placed in the row by `kecca
 `0 .. 15`) stay, cell 30 (ι, or a spare) goes to 15, plane-rows 3, 4 to `16 .. 26`, cells `25 .. 30` (the sums, or the
 last round's ι bits) to `26 .. 31`, 31 stays. χ's products are inside a plane-row, so inside a half. The glue is D8t's
 units; an `E` unit is an aligned block of 8 cells, four to a row (a unit of 6 at cells `12 .. 18` would straddle the
-halves): +22,432 positions, 6,381,600 of `2^23` at 8 signatures (+0.35%).
+halves): +22,432 positions, 6,382,048 of `2^23` at 8 signatures (+0.35%), 6,918,880 at 128, 7,039,104 at 400 (83.9%).
 
 ## 5. Public inputs and the claims hashed
 
@@ -120,8 +120,8 @@ the elements. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the 
 `compile::hashed_claims(Rec4) = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
 fit depends on the recorded graph alone, and the contract, prover and stream read the circuit's own list
 (`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go
-in π2's stream and the contract encodes and hashes it before π2's three (`F`'s dropped at 128 signatures: 794 B,
-55,816 gas, `dropped_claim_end_to_end`). The real shapes hash all three.
+in π2's stream and the contract encodes and hashes it before π2's three (`F`'s dropped at 128 signatures: 842 B,
+58,888 gas, `dropped_claim_end_to_end`). The real shapes hash all three.
 
 ## 6. π2's PIOP
 
@@ -214,12 +214,13 @@ off an `h40` collision the statement's claims are π1's three as its verifier le
 Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness applies. The errors add: π2's, and
 π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier only if `t` is a root
 of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds it by `2^17`),
-about `2^-174` a query. **The recursion is π1-rec4's 139.61 bits** at 128 signatures (137.63 at 8, 140.77 at 400;
-`params/`), π1's narrow batch the limit. What the Lean proves is a reduction (`Security.Recursion`): a break is
+about `2^-174` a query. **The recursion: 147.94 bits** at 128 signatures in D8t, 148.28 in S32 (148.00 and 148.36
+at 8, 147.80 and 148.11 at 400; `params/`), π2's `t` the limit; π1-rec4's weakest round, `t`'s after `C2`, is at
+150.54 bits (150.95 at 8, 149.85 at 400). What the Lean proves is a reduction (`Security.Recursion`): a break is
 π2's (`pi2Bound`, 148.19 bits in D8t, 148.61 in S32), π1 broken by its recorded graph with Keccak-f[1600] as its
 Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds them.
 The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
-hazardBound`: 136.0 bits, the rounds summed), for programs whose last instruction is not a `JUMP`; taking it for the
+hazardBound`: 144.0 bits, the rounds summed), for programs whose last instruction is not a `JUMP`; taking it for the
 π1 term is the Fiat–Shamir heuristic, as for π1 on its own ([`formal/README.md`](../formal/README.md)). Both layers
 are random-oracle Fiat–Shamir over Keccak-256 at 128 bits; the statement at 160.
 

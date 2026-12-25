@@ -41,7 +41,7 @@ use leanvm_rec::pipeline::{Options, Pipeline, Proofs};
 
 /// At the reference trace (the 128-signature trace whose π1-rec4 proof is `keccak128_rec4.txt`), the leading bytes of
 /// the Keccak-256s of π1's stream, π1's openings, π2's stream and π2's openings (the openings as their `Debug` text).
-const REFERENCE_PRINTS: [&str; 4] = ["6d1721f5", "dd9036d2", "14de9120", "4d2e6758"];
+const REFERENCE_PRINTS: [&str; 4] = ["0f0a96fb", "74cce736", "f3f95d2d", "5c24f383"];
 
 /// The memory the system can give without swapping (`MemAvailable`) from which, on Android, the pipeline runs the fast
 /// provers: their resident peak is 6.3 to 6.8 GB at 8 signatures (π2 at `2^24` positions), the low-memory ones' 3.4 GB.
