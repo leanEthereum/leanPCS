@@ -61,7 +61,7 @@ theorem sized_gameEnv {choice : EnvChoice L} (q : GMove choice.n) (st : GState c
   exact sized_of_mem_support_runS _ hc hs r hr
 
 /-- **`plant` costs at most `plantCost`** on an admitted layout. -/
-theorem plantMove_cost [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem plantMove_cost {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) (g : GameState choice.n) :
     Common.QueryCostAtMost ((gameMove choice .plant).run g) callCost plantCost := by
   obtain ⟨first, rs, hl, -⟩ := ladder_zkValid hvalid.zk
@@ -88,7 +88,7 @@ theorem plantMove_cost [ZkLayoutFacts L] {choice : EnvChoice L}
 
 /-- **`announce` costs at most the environment's calls and `openCost`** on an admitted
 layout. -/
-theorem announceMove_cost [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem announceMove_cost {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)
@@ -131,7 +131,7 @@ theorem sampleMove_cost (choice : EnvChoice L) (g : GameState choice.n) :
 
 /-- **The masks give a first coefficient only on a history of answers to `plant`, as many as
 the masks at most, and one to `announce`.** -/
-theorem counts_of_firstCoeff [ZkLayoutFacts L] {n : Nat} (data : Vector K (L.dataLen n)) (ε g : E) :
+theorem counts_of_firstCoeff {n : Nat} (data : Vector K (L.dataLen n)) (ε g : E) :
     ∀ (l : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n), firstCoeff L data l τ ε = some g →
       τ.countP isIop = 0 ∧ τ.countP isPlant ≤ l.length ∧ τ.countP isAnnounce ≤ 1
   | [], τ, h => by
@@ -251,7 +251,7 @@ theorem prEvent_hit_le_cost [ZkLayoutFacts L] {choice : EnvChoice L}
 /-- **The potential pays the steps**: a step's cost and the potential after it are at most the
 potential before it. Before the opening, `plant` and `announce` keep the size (`sized_gameEnv`),
 the opening's first challenge costs the edges, at most the size, over `|E|`, which is `hitErr`. -/
-theorem hitPotential_step [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem hitPotential_step {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat}
     (hcalls : ∀ commitment,
       Common.QueryCostAtMost (lazyOps.env (choice.choosePoint commitment)) callCost Q₂)

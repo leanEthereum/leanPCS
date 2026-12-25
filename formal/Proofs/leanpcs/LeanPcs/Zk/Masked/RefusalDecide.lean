@@ -27,7 +27,7 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-- An announced commitment sets the way to decide. -/
-theorem gameEnv_announce_decide [ZkLayoutFacts L] {choice : EnvChoice L} (o : E) (g : GameState choice.n)
+theorem gameEnv_announce_decide {choice : EnvChoice L} (o : E) (g : GameState choice.n)
     (s : RomSim × RomCache)
     {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
@@ -46,7 +46,7 @@ theorem gameEnv_announce_decide [ZkLayoutFacts L] {choice : EnvChoice L} (o : E)
     simp
 
 /-- A move of the script leaves the way to decide as it is. -/
-theorem gameEnv_iop_decide [ZkLayoutFacts L] {choice : EnvChoice L} (m : Move Word)
+theorem gameEnv_iop_decide {choice : EnvChoice L} (m : Move Word)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : (GMove.iop (n := choice.n) m).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.iop m)).run (g, s))) :
@@ -60,7 +60,7 @@ theorem gameEnv_iop_decide [ZkLayoutFacts L] {choice : EnvChoice L} (m : Move Wo
   exact congrArg (fun t ↦ t.1.1.2.decide) hyz
 
 /-- **A script's moves in the environment** leave the way to decide as it is. -/
-theorem decide_iopMoves [ZkLayoutFacts L] {choice : EnvChoice L} {α : Type}
+theorem decide_iopMoves {choice : EnvChoice L} {α : Type}
     (c : Rpm.Free (Move Word) Move.Answer α) :
     ∀ (s : GameState choice.n × (RomSim × RomCache))
       (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -83,7 +83,7 @@ theorem decide_iopMoves [ZkLayoutFacts L] {choice : EnvChoice L} {α : Type}
     rw [Rpm.Free.Trace.finalState_cons, ih z.1 z.2 y1 hy1, gameEnv_iop_decide q s.1 s.2 hz]
 
 /-- **The moves of an accepted attempt** set the way to decide. -/
-theorem decide_attemptMoves [ZkLayoutFacts L] {choice : EnvChoice L} (pick : Pick choice.n)
+theorem decide_attemptMoves {choice : EnvChoice L} (pick : Pick choice.n)
     (logInvRate : Nat) (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E)
     (s : GameState choice.n × (RomSim × RomCache))
     (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -108,7 +108,7 @@ theorem decide_attemptMoves [ZkLayoutFacts L] {choice : EnvChoice L} (pick : Pic
 
 /-- **No way to decide at the end only if the first attempt is refused**: the first planted tree's
 second out-of-domain point has a coordinate in `K`. -/
-theorem decide_none_le [ZkLayoutFacts L] {choice : EnvChoice L} (pick : Pick choice.n) (logInvRate : Nat)
+theorem decide_none_le {choice : EnvChoice L} (pick : Pick choice.n) (logInvRate : Nat)
     (m : Vector K (2 ^ (choice.n + 2))) (rest : List (Vector K (2 ^ (choice.n + 2))))
     (s : RomSim × RomCache) :
     Pr{let z ← ((gameStrategy L pick logInvRate (m :: rest)).interp (gameEnv plainBase choice)).run
@@ -127,7 +127,7 @@ theorem decide_none_le [ZkLayoutFacts L] {choice : EnvChoice L} (pick : Pick cho
   exact decide_attemptMoves _ _ _ _ _ t ht hnone
 
 /-- A planted tree in the environment is the planting in the run. -/
-theorem gameEnv_plant_lazyCommit [ZkLayoutFacts L] {choice : EnvChoice L} (g : GameState choice.n)
+theorem gameEnv_plant_lazyCommit {choice : EnvChoice L} (g : GameState choice.n)
     (s : RomSim × RomCache) :
     (gameEnv plainBase choice .plant).run (g, s) =
       (fun w ↦ ((w.1.1.2.1, w.1.1.2.2), ({ g with levels := w.1.1.1 }, (w.1.2, w.2)))) <$>

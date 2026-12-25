@@ -127,7 +127,7 @@ theorem opened_of_leafClause {n logInvRate : Nat} {τ' τ : GHistory n} (hp : τ
 /-- **A history of the game that turns bad for a leaf** (`LeafBad`) has a mismatch
 or an opening whose challenges are in `LeafOpen`, if the strategy follows it, each
 `announce` in it is answered by a point, and it opens the matrix `0` at leaves only. -/
-theorem everBad_leafBad [ZkLayoutFacts L] {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {pick : Pick n}
+theorem everBad_leafBad {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {pick : Pick n}
     {masks : List (Vector K (2 ^ (n + 2)))} {τ : GHistory n}
     (hf : (gameStrategy L pick logInvRate masks).Follows τ ()) (hann : Announced τ)
     (hrows : RowsBelow (n - 4 + logInvRate) τ)

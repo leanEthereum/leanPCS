@@ -48,7 +48,7 @@ theorem leafTerms_le (Q : Nat) :
 
 /-- **The history of the run of a hiding choice that turns bad for a leaf** has a
 mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
-theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L × (RomSim × RomCache)) :
+theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
       Pr{let b ← runHas (realPick L) (fun choice τ g ↦
         Mismatch L choice.data τ ∨ OpenedIn (LeafOpen L choice.n choice.logInvRate) τ ∨
@@ -69,7 +69,7 @@ theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRa
 
 /-- **A leaf of a planted tree stops being hidden rarely, in the game**
 (`LeafBadPlainLe` at `leafBadError`). -/
-theorem leafBad_le_proved [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] :
+theorem leafBad_le_proved [ZkLayoutFacts L] [ZkLayoutRare L] :
     LeafBadPlainLe L fun Q ↦ ENNReal.ofReal (leafBadError L Q) := by
   intro env Q hD
   have hideal := run_le_ideal (hidingEnv_callsAtMost hD)

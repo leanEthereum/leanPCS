@@ -65,7 +65,7 @@ theorem gameEnv_hiding_iop (c : EnvChoice L) (mv : Move Word) :
     gameEnv plainBase (hidingChoice c) (.iop mv) = gameEnv plainBase c (.iop mv) := rfl
 
 /-- The script's moves run alike in the two environments. -/
-theorem runTrace_iopMoves_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) {α : Type}
+theorem runTrace_iopMoves_hiding (c : EnvChoice L) {α : Type}
     (x : Rpm.Free (Move Word) Move.Answer α) (st : GameState c.n × (RomSim × RomCache)) :
     (iopMoves x).runTrace (gameEnv plainBase (hidingChoice c)) st =
       (iopMoves x).runTrace (gameEnv plainBase c) st := by
@@ -76,7 +76,7 @@ theorem runTrace_iopMoves_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare 
     exact bind_congr fun z ↦ by rw [ih]
 
 /-- The moves of an opening run alike in the two environments. -/
-theorem runTrace_openingMoves_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (pick : Pick c.n)
+theorem runTrace_openingMoves_hiding (c : EnvChoice L) (pick : Pick c.n)
     (m : Vector K (2 ^ (c.n + 2))) (r : Option (Vector E c.n × E × List E))
     (st : GameState c.n × (RomSim × RomCache)) :
     (openingMoves L pick c.logInvRate m r).runTrace (gameEnv plainBase (hidingChoice c)) st =
@@ -101,7 +101,7 @@ def announceOpen (c : EnvChoice L) (o : E) (g : GameState c.n) (p : Vector E c.n
 
 /-- An `announce` in the game: the environment's point, and the start of an opening there if
 the point hides the data. -/
-theorem gameMove_announce_eq [ZkLayoutFacts L] (c : EnvChoice L) (o : E) (g : GameState c.n) :
+theorem gameMove_announce_eq (c : EnvChoice L) (o : E) (g : GameState c.n) :
     (gameMove c (.announce o)).run g =
       lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
         if L.hides pd.1 = true then announceOpen c o g pd.1 pd.2
@@ -113,7 +113,7 @@ theorem gameMove_announce_eq [ZkLayoutFacts L] (c : EnvChoice L) (o : E) (g : Ga
 
 /-- An `announce` in the game of a hiding choice: the environment's point, and the start of an
 opening at the point read through `hidePoint`. -/
-theorem gameMove_announce_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (o : E)
+theorem gameMove_announce_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (o : E)
     (g : GameState c.n) :
     (gameMove (hidingChoice c) (.announce o)).run g =
       lazyOps.env (c.choosePoint ⟨plantedRoot c.n c.logInvRate g.levels, o⟩) >>= fun pd ↦
@@ -142,7 +142,7 @@ theorem gameEnv_run_bind (c : EnvChoice L) (q : GMove c.n)
 history that, if it holds when an `announce` answered by nothing ends the history, holds when the
 `announce` is answered by a point, however the history goes on, is at least as likely in the
 environment of the hiding choice. -/
-theorem attempt_le_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n)
+theorem attempt_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n)
     (m : Vector K (2 ^ (c.n + 2))) (z₁ : List E) (ev : GHistory c.n → Prop)
     (hev : ∀ (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
       ev [⟨.announce o, none⟩] → ev (⟨.announce o, some x⟩ :: rest))
@@ -178,7 +178,7 @@ theorem attempt_le_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c :
 when an `announce` answered by nothing ends the history, holds when the `announce` is answered by
 a point, however the history goes on, is at least as likely in the environment of the hiding
 choice. -/
-theorem strategy_le_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n) :
+theorem strategy_le_hiding (c : EnvChoice L) (hn : ∃ q : Vector E c.n, L.hides q = true) (pick : Pick c.n) :
     ∀ (masks : List (Vector K (2 ^ (c.n + 2)))) (ev : GHistory c.n → Prop),
       (∀ (pre : GHistory c.n) (o : E) (x : Vector E c.n × E × List E) (rest : GHistory c.n),
         ev (pre ++ [⟨.announce o, none⟩]) → ev (pre ++ ⟨.announce o, some x⟩ :: rest)) →
@@ -258,7 +258,7 @@ theorem turnsLeafBadPlain_hiding (c : EnvChoice L × (RomSim × RomCache)) :
 
 /-- **The history of the run of the hiding choice turns bad at least as often** as that of the
 choice, from each state. -/
-theorem turnsLeafBadPlain_le_hiding [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (c : EnvChoice L × (RomSim × RomCache)) :
+theorem turnsLeafBadPlain_le_hiding [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain c}[b] ≤
       Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding, turnsLeafBadPlain]

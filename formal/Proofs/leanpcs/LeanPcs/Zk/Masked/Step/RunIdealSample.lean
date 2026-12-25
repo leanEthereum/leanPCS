@@ -162,7 +162,7 @@ open Announce Sample
 /-! ## The batching challenge -/
 
 /-- **The batching challenge of an opening.** -/
-theorem sample_step_proved [ZkLayoutFacts L] {choice : EnvChoice L} {N : Nat} (st : GState choice.n)
+theorem sample_step_proved {choice : EnvChoice L} {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed : KeccakState)
     (hd : st.1.driver = openDriver L choice.n choice.logInvRate levels commitment p v z seed)

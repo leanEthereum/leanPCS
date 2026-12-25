@@ -71,7 +71,7 @@ theorem pr_bind_le_prEvent {α : Type} (mx : ProbComp α) (f : α → ProbComp P
   simpa only [id_map'] using this
 
 /-- A stronger event is less likely. -/
-theorem causeRun_mono [ZkLayoutFacts L] [ZkLayoutM2 L] {E F : CauseEvent L} (h : ∀ c m z, E c m z → F c m z)
+theorem causeRun_mono {E F : CauseEvent L} (h : ∀ c m z, E c m z → F c m z)
     (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let x ← causeRun E c}[x] ≤ Pr{let x ← causeRun F c}[x] := by
   unfold causeRun
@@ -82,7 +82,7 @@ theorem causeRun_mono [ZkLayoutFacts L] [ZkLayoutM2 L] {E F : CauseEvent L} (h :
   · exact le_rfl
 
 /-- **A union of two events** is at most the sum of their probabilities. -/
-theorem causeRun_or_le [ZkLayoutFacts L] [ZkLayoutM2 L] (E F : CauseEvent L) (c : EnvChoice L × (RomSim × RomCache)) :
+theorem causeRun_or_le (E F : CauseEvent L) (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let x ← causeRun (fun c m z ↦ E c m z ∨ F c m z) c}[x] ≤
       Pr{let x ← causeRun E c}[x] + Pr{let x ← causeRun F c}[x] := by
   unfold causeRun
@@ -93,14 +93,14 @@ theorem causeRun_or_le [ZkLayoutFacts L] [ZkLayoutM2 L] (E F : CauseEvent L) (c 
   · simp
 
 /-- The same, after the environment's choice. -/
-theorem choice_or_le [ZkLayoutFacts L] [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomCache)))
+theorem choice_or_le (mx : ProbComp (EnvChoice L × (RomSim × RomCache)))
     (E F : CauseEvent L) :
     Pr{let x ← mx >>= causeRun (fun c m z ↦ E c m z ∨ F c m z)}[x] ≤
       Pr{let x ← mx >>= causeRun E}[x] + Pr{let x ← mx >>= causeRun F}[x] :=
   pr_bind_le_add _ _ _ _ fun c _ ↦ causeRun_or_le E F c
 
 /-- The same, from a stronger event. -/
-theorem choice_mono [ZkLayoutFacts L] [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomCache)))
+theorem choice_mono (mx : ProbComp (EnvChoice L × (RomSim × RomCache)))
     {E F : CauseEvent L} (h : ∀ c m z, E c m z → F c m z) :
     Pr{let x ← mx >>= causeRun E}[x] ≤ Pr{let x ← mx >>= causeRun F}[x] :=
   prEvent_bind_mono _ _ _ fun c ↦ causeRun_mono h c
@@ -109,7 +109,7 @@ theorem choice_mono [ZkLayoutFacts L] [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L
 
 /-- **Two leaves of the committed tables have the same bytes** with probability at most
 `m2Error`. -/
-theorem collide_le [ZkLayoutFacts L] [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomCache))) :
+theorem collide_le [ZkLayoutM2 L] (mx : ProbComp (EnvChoice L × (RomSim × RomCache))) :
     Pr{let x ← mx >>= causeRun fun c m _ ↦ PlantedCollide L c.1.n c.1.logInvRate c.1.data m}[x] ≤
       ENNReal.ofReal m2Error := by
   refine pr_bind_le _ _ fun c _ ↦ ?_
@@ -151,7 +151,7 @@ theorem FoldInK.ne_nil {history : History} (h : FoldInK history) : history ≠ [
 
 /-- **A history of the strategy with a move of the script has an opening**: the script's moves
 come after an answer to `announce` that gives a point. -/
-theorem announce_mem_of_follows [ZkLayoutFacts L] [ZkLayoutM2 L] {n : Nat} (pick : Pick n) (logInvRate : Nat) :
+theorem announce_mem_of_follows {n : Nat} (pick : Pick n) (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
       (gameStrategy L pick logInvRate masks).Follows τ a → iopPart τ ≠ [] →
         ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
@@ -237,7 +237,7 @@ theorem idealOpening_view_foldInK_le {n : Nat} (choose : List E → Vector E n �
 strategy after the choice of an environment of at most `Q` calls, at a layout that admits every
 out-of-domain point: with probability at most `foldError` plus the freshness term and the term of
 the proofs of work. -/
-theorem foldInK_or_grindFails_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (hok : ∀ z, L.oodOk z)
+theorem foldInK_or_grindFails_le [ZkLayoutFacts L] (hok : ∀ z, L.oodOk z)
     {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q) :
     Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         runHas (realPick L) fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true}[b] ≤
@@ -277,7 +277,7 @@ theorem pr_bind_mono {α : Type} (mx : ProbComp α) (f g : α → ProbComp Prop)
   simpa only [id_map'] using this
 
 /-- **The driver's reading of a failed grind or a fold challenge in `K`** is the history's. -/
-theorem foldOrGrind_le_runHas [ZkLayoutFacts L] [ZkLayoutM2 L] (c : EnvChoice L × (RomSim × RomCache)) :
+theorem foldOrGrind_le_runHas (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let x ← causeRun (foldOrGrind L) c}[x] ≤
       Pr{let x ← runHas (realPick L) (fun _ τ g ↦ FoldInK (iopPart τ) ∨ g.driver.failed = true) c}[x] := by
   unfold causeRun runHas
@@ -297,7 +297,7 @@ theorem foldOrGrind_le_runHas [ZkLayoutFacts L] [ZkLayoutM2 L] (c : EnvChoice L 
 
 /-- **A grind found no nonce, or a fold challenge of level `0` is in `K`**, with probability at
 most `foldError`, the freshness term and the term of the proofs of work. -/
-theorem foldOrGrind_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (hok : ∀ z, L.oodOk z) {env : Environment L} {Q : Nat}
+theorem foldOrGrind_le [ZkLayoutFacts L] (hok : ∀ z, L.oodOk z) {env : Environment L} {Q : Nat}
     (hD : env.CallsAtMost Q) :
     Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun (foldOrGrind L)}[x] ≤
@@ -311,7 +311,7 @@ variable (L) in
 def srcDup : CauseEvent L := fun _ _ z ↦ ¬SrcNodup z.2.2.1
 
 /-- The end of the game only adds edges to the simulator's. -/
-theorem not_srcNodup_gamePost [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem not_srcNodup_gamePost {choice : EnvChoice L}
     (z : Unit × GameState choice.n × (RomSim × RomCache)) (h : ¬SrcNodup z.2.2.1) :
     ∀ b ∈ support (gamePost plainBase choice z), ¬SrcNodup b.2.1 := by
   intro b hb hn
@@ -320,7 +320,7 @@ theorem not_srcNodup_gamePost [ZkLayoutFacts L] {choice : EnvChoice L}
   exact h (hn.of_suffix (runS_edges_suffix _ _ _ _ hb'))
 
 /-- **The edges of the simulator keep distinct sources through the tail of the game.** -/
-theorem srcDup_le_tail [ZkLayoutFacts L] [ZkLayoutM2 L] (c : EnvChoice L × (RomSim × RomCache)) :
+theorem srcDup_le_tail (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let x ← causeRun (srcDup L) c}[x] ≤
       Pr{let b ← strategyTail plainBase (realPick L) c}[¬SrcNodup b.2.1] := by
   unfold causeRun strategyTail
@@ -339,7 +339,7 @@ theorem srcDup_le_tail [ZkLayoutFacts L] [ZkLayoutM2 L] (c : EnvChoice L × (Rom
 
 /-- **Two edges of the simulator have one source** with probability at most
 `n² / 2^1600`, for an environment of at most `n - 2^82` calls. -/
-theorem srcDup_le [ZkLayoutFacts L] [ZkLayoutM2 L] {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q) :
+theorem srcDup_le {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q) :
     Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun (srcDup L)}[x] ≤
       (((Q + 2 ^ 82) * (Q + 2 ^ 82) : ℕ) : ℝ≥0∞) / 2 ^ 1600 := by
@@ -373,7 +373,7 @@ variable (L) in
 def decideNone : CauseEvent L := fun _ _ z ↦ z.2.1.decide = none
 
 /-- **The states after the environment's choice have size at most `Q`.** -/
-theorem choiceRun_sized [ZkLayoutFacts L] {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q)
+theorem choiceRun_sized {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q)
     {c : EnvChoice L × (RomSim × RomCache)}
     (hc : c ∈ support (choiceRun plainBase env
       (Common.SimState.init Common.KState320.zero, ∅))) : Sized Q c.2.1 c.2.2 := by
@@ -401,7 +401,7 @@ theorem attempt_refused_le_tight {N : Nat} {s : RomSim} {c : RomCache} (h : Size
 
 /-- **No commitment is made** with probability at most `refuseHeadError Q`: the first attempt is
 refused. -/
-theorem decideNone_le [ZkLayoutFacts L] [ZkLayoutM2 L] {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q) :
+theorem decideNone_le {env : Environment L} {Q : Nat} (hD : env.CallsAtMost Q) :
     Pr{let x ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
         causeRun (decideNone L)}[x] ≤ ENNReal.ofReal (refuseHeadError Q) := by
   refine pr_bind_le _ _ fun c hc ↦ ?_
@@ -478,7 +478,7 @@ set_option exponentiation.threshold 1700 in
 /-- **The Merkle-lazy world says `false` to an environment that counts the refusals** with
 probability at most `refusalErrorZk Q`: an environment of at most `Q` calls whose choices count the
 refusals (`CountsRefusals`), at a layout that admits every out-of-domain point. -/
-theorem lazyFalse_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (hok : ∀ z, L.oodOk z) {env : Environment L} {Q : ℕ}
+theorem lazyFalse_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hok : ∀ z, L.oodOk z) {env : Environment L} {Q : ℕ}
     (hD : env.CallsAtMost Q)
     (hcount : ∀ c ∈ support (choiceRun plainBase env
       (Common.SimState.init Common.KState320.zero, ∅)), CountsRefusals c.1) :

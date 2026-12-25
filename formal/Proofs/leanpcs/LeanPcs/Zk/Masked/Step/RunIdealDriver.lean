@@ -827,7 +827,7 @@ theorem sampledDriver_openDriver_read {choice : EnvChoice L} {first : Level} {re
 
 /-- **The opening's run against the ideal driver's**: the program, ended at the first fold
 challenge of level `0` in `K`, keeps its moves and its budget. -/
-theorem opening_le_idealDriver [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {choice : EnvChoice L}
+theorem opening_le_idealDriver {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (s : RomSim) (cch : RomCache)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))

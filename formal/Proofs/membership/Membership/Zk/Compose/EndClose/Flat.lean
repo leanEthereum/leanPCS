@@ -265,7 +265,7 @@ theorem contA_req (x : Run) : REq (contA wProveEnv x) (contA wProveLazy x) := by
   unfold contA endWith
   refine REq.bind ?_ fun _ ↦ REq.refl _
   show REq (embedE (lazyProve wZkLayout envOps _ _ _ _ _)) (lazyProve wZkLayout lazyOps _ _ _ _ _)
-  rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]
+  rw [← @toE_lazyProve wZkLayout]
   exact REq.toE _
 
 /-- **`hybT2` outputs `true` as `gameA` does.** -/

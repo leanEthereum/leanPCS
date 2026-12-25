@@ -39,7 +39,7 @@ theorem maskedCommitH_first {n logInvRate : Nat} (hv : L.Valid n logInvRate)
   simp only [bind, pure, hall, ↓reduceIte]
 
 /-- **The stopped opening is the honest one where the run is not degenerate.** -/
-theorem zkProveStopH_eq_proveH [ZkLayoutFacts L] {n logInvRate : Nat} (hv : L.Valid n logInvRate)
+theorem zkProveStopH_eq_proveH {n logInvRate : Nat} (hv : L.Valid n logInvRate)
     (c : Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) {proof : Spec.Bytes}
     (hp : L.hides p = true)
     (hproof : proveH (M := Id) H π c (L.point p) fuel = some proof) {folds : List E}

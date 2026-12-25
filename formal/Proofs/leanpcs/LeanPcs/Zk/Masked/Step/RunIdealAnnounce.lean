@@ -226,7 +226,7 @@ theorem seedAt_claimSeed (shape : Shape) (commitment : Commitment) (claim : PcsC
 
 /-- **The start of an opening from states that hold the out-of-domain point of the root**: the
 point is computed again alike, and the simulator holds the seed. -/
-theorem mem_support_runS_openStep [ZkLayoutFacts L] {n r : Nat} {commitment : Commitment} {p : Vector E n}
+theorem mem_support_runS_openStep {n r : Nat} {commitment : Commitment} {p : Vector E n}
     {value : E} {s : RomSim} {c : RomCache} {z : List E}
     (hz : PointAt n r s commitment.root z) :
     ∀ w ∈ support (runS (openStep L n r commitment p value) s c),
@@ -248,7 +248,7 @@ open Announce
 /-- **The announcement.** From states of size `N` with the invariant of the simulator that hold
 the point `z` of the planted root, for an environment that chooses its point in at most `Q₂`
 calls, `announce` leaves what `AnnouncePost` says but with probability `announceErr N Q₂`. -/
-theorem announce_step_proved [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem announce_step_proved {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N Q₂ : Nat} (st : GState choice.n)
     (z : List E) (o : E) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hz : PointAt choice.n choice.logInvRate st.2.1

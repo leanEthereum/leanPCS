@@ -184,7 +184,7 @@ theorem toE_lazyCommit {k : Nat} (pick : Pick k) (logInvRate : Nat)
 
 /-- **A Merkle-lazy opening run with the game's calls in an environment** is the game's, read as
 an environment's. -/
-theorem toE_lazyProve [ZkLayoutFacts L] {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : LazyCommitted k)
+theorem toE_lazyProve {k : Nat} (pick : Pick k) (logInvRate : Nat) (committed : LazyCommitted k)
     (p : Vector E k) (value : E) :
     toE (lazyProve L lazyOps pick logInvRate committed p value) =
       lazyProve L envOps pick logInvRate committed p value :=

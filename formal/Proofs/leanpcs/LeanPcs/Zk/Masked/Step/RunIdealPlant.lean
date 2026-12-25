@@ -211,7 +211,7 @@ theorem zkHeight_succ {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
 
 /-- **The cost of a planted tree and its point twice** on an admitted layout is at most
 `plantCost`. -/
-theorem plantStep_cost [ZkLayoutFacts L] {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
+theorem plantStep_cost {n logInvRate : Nat} (hv : L.Valid n logInvRate) :
     Common.QueryCostAtMost (plantStep n logInvRate) callCost plantCost := by
   obtain ⟨k, hk, hk30, hn⟩ := zkHeight_succ hv
   have hp : 2 ^ zkHeight n logInvRate ≤ 2 ^ 30 := by
@@ -260,7 +260,7 @@ def plantOut {n : Nat} (st : GState n)
   ((z.2.1.1, z.2.1.1), ({ st.1 with levels := z.1.1.toArray }, (z.2.1.2, z.2.2)))
 
 /-- **The step `plant` of the environment** is `plantRun`, read by `plantOut`. -/
-theorem gameEnv_plant_run [ZkLayoutFacts L] (choice : EnvChoice L) (st : GState choice.n) :
+theorem gameEnv_plant_run (choice : EnvChoice L) (st : GState choice.n) :
     (gameEnv plainBase choice .plant).run st =
       plantOut st <$> plantRun ⟨choice.n + 2, choice.logInvRate⟩
         (zkHeight choice.n choice.logInvRate) st.2.1 st.2.2 := by
@@ -270,7 +270,7 @@ theorem gameEnv_plant_run [ZkLayoutFacts L] (choice : EnvChoice L) (st : GState 
 
 /-- **What `plant` leaves on the whole support**, where the invariant of the simulator is kept:
 `PlantPost` at the point of the answer. -/
-theorem plantOut_post [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem plantOut_post {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (hs : Sized3 N st.2.1 st.2.2) :
     ∀ z ∈ support (plantRun ⟨choice.n + 2, choice.logInvRate⟩
@@ -348,7 +348,7 @@ the invariant of the simulator, an event computed after `plant` is at most as li
 computed after a uniform point, plus `plantErr N`, if it is so for each answer of `plant` with
 what `plant` leaves (`PlantPost`), up to `η`, and up to `η'` more at the points outside `P`,
 which is paid only as often as a uniform point is outside `P`. -/
-theorem plant_step_proved [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem plant_step_proved {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate)
     {N : Nat} (st : GState choice.n) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (K : (List E × List E) × GState choice.n → ProbComp Prop)

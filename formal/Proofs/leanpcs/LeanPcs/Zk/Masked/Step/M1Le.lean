@@ -56,7 +56,7 @@ theorem not_leafBad_nil {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen
     simp at *
 
 /-- **Fixed bytes are a leaf of one of the masks with probability at most `leafProb`.** -/
-theorem leaf_le [ZkLayoutFacts L] [ZkLayoutM2 L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) (data : Vector K (L.dataLen n))
+theorem leaf_le [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) (data : Vector K (L.dataLen n))
     (g : Bytes) :
     Pr{let ρ ← masksLaw (n + 2)}[g ∈ allLeaves L n logInvRate data ρ] ≤ leafProb := by
   have hsent : ¬SentRowAt ([] : GHistory n) .plant g := by
@@ -153,7 +153,7 @@ theorem leafJoint_eq_bind : leafJoint c = (masksLaw (c.1.n + 2) >>= fun ρ ↦ (
   simp only [leafJoint, bind_assoc, bind_map_left, bind_pure_comp]
 
 /-- **A guess before the masks** has probability at most `N leafProb`. -/
-theorem prEvent_guessBefore_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessBefore_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
     Pr{let t ← leafJoint c}[GuessBefore c N t.1] ≤ N * leafProb := by
   have h1 : Pr{let t ← leafJoint c}[GuessBefore c N t.1] ≤
       Pr{let ρ ← masksLaw (c.1.n + 2)}[GuessBefore c N ρ] := by
@@ -168,7 +168,7 @@ theorem prEvent_guessBefore_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Vali
 
 /-- **A guess of a step** has probability at most `N leafProb`: the masks stay unpredictable along
 the run (`secret_unpredictable`), at most `N` guesses in all. -/
-theorem prEvent_guessStep_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessStep_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
     Pr{let t ← leafJoint c}[GuessStep c N t.1 t.2.1] ≤ N * leafProb := by
   classical
   have h1 : Pr{let t ← leafJoint c}[GuessStep c N t.1 t.2.1] ≤
@@ -201,7 +201,7 @@ theorem prEvent_guessStep_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid 
 
 /-- **A guess of the end** has probability at most `N leafProb`: the masks stay unpredictable
 given the run (`secret_unpredictable_end`), at most `N` guesses. -/
-theorem prEvent_guessEnd_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_guessEnd_le [ZkLayoutFacts L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
     Pr{let t ← leafJoint c}[GuessEnd c N t.1 t.2.1 t.2.2] ≤ N * leafProb := by
   classical
   have h1 : Pr{let t ← leafJoint c}[GuessEnd c N t.1 t.2.1 t.2.2] =
@@ -236,7 +236,7 @@ theorem prEvent_guessEnd_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid c
     exact_mod_cast List.length_take_le _ _
 
 /-- **A bad history** has the probability that the history turns bad. -/
-theorem prEvent_leafTraceBad_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Valid c.1.n c.1.logInvRate) :
+theorem prEvent_leafTraceBad_le (hvalid : L.Valid c.1.n c.1.logInvRate) :
     Pr{let t ← leafJoint c}[LeafTraceBad c t.2.1] ≤ Pr{let b ← turnsLeafBad c}[b] := by
   rw [leafJoint_eq_bind]
   refine (prEvent_bind_le_of_imp _ _ (fun p ↦ LeafTraceBad c p.2) _
@@ -250,7 +250,7 @@ theorem prEvent_leafTraceBad_le [ZkLayoutFacts L] [ZkLayoutM2 L] (hvalid : L.Val
 /-- **`M1On` after a choice of the environment**: at most the probability that the history turns
 bad, plus `3 N leafProb` for the guesses, if the last log has at most `N` queries of `H`. `M1On`
 needs a guess before the masks, of a step or of the end, or a bad history (`m1On_hits`). -/
-theorem leafTail_le [ZkLayoutFacts L] [ZkLayoutM2 L] :
+theorem leafTail_le [ZkLayoutFacts L] :
     Pr{let z ← leafTail c}[M1On z.1.2 z.2.2.2 ∧ (hashedOf z.2.2.2).length ≤ N] ≤
       Pr{let b ← turnsLeafBad c}[b] + 3 * N * leafProb := by
   by_cases hvalid : L.Valid c.1.n c.1.logInvRate
@@ -286,7 +286,7 @@ end LeafTail
 /-- **`M1` is rare.** If the history of the strategy's run over `quietBase` turns bad with
 probability at most `ε Q` and the logged world makes at most `N Q` queries of `H`, then `M1` has
 probability at most `m1Bound (ε Q) (N Q)`, for an environment of at most `Q` calls. -/
-theorem prEvent_m1_le [ZkLayoutFacts L] [ZkLayoutM2 L] {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadLe L ε) (hN : HashedLe L N)
+theorem prEvent_m1_le [ZkLayoutFacts L] {ε : Nat → ℝ≥0∞} {N : Nat → Nat} (hbad : LeafBadLe L ε) (hN : HashedLe L N)
     (env : Environment L) (Q : Nat)
     (hD : env.CallsAtMost Q) :
     Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ m1Bound (ε Q) (N Q) := by
@@ -324,7 +324,7 @@ theorem m1Bound_le_m1Error (Q N : Nat) (hN : N ≤ hashedRoom Q) :
 /-- **`M1` is rare** (`M1Le`), if the history of the strategy's run over `plainBase` turns bad
 (`LeafBad`) with probability at most `leafBadError Q` and the logged world makes at most `N Q`
 queries of `H`, within `hashedRoom Q`. -/
-theorem m1_le_proved [ZkLayoutFacts L] [ZkLayoutM2 L] {N : Nat → Nat}
+theorem m1_le_proved [ZkLayoutFacts L] {N : Nat → Nat}
     (hbad : LeafBadPlainLe L fun Q ↦ ENNReal.ofReal (leafBadError L Q)) (hN : HashedLe L N)
     (hroom : ∀ Q, N Q ≤ hashedRoom Q) : M1Le L :=
   fun env Q hD ↦

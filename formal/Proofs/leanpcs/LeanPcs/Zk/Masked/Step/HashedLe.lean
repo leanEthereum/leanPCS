@@ -178,7 +178,7 @@ theorem plantLevels_cost (height : Nat) :
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/
-theorem lazyCommit_cost [ZkLayoutFacts L] [ZkLayoutM2 L] {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
+theorem lazyCommit_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Common.QueryCostAtMost (lazyCommit lazyOps pick logInvRate masks) askCost
         (masks.length * (2 ^ 54 + 64)) :=
@@ -327,7 +327,7 @@ end Driver
 
 /-- **The Merkle-lazy opening** costs at most `2^81` queries of `H`: the out-of-domain point and
 the seed, the prover's moves run by the driver, and the verifier's run. -/
-theorem lazyProve_cost [ZkLayoutFacts L] [ZkLayoutM2 L] {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
+theorem lazyProve_cost {n : Nat} (pick : Pick n) (logInvRate : Nat) (hv : L.Valid n logInvRate)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
     Common.QueryCostAtMost (lazyProve L lazyOps pick logInvRate committed p value) askCost
       (2 ^ 81) := by
@@ -384,7 +384,7 @@ theorem lazyProve_cost [ZkLayoutFacts L] [ZkLayoutM2 L] {n : Nat} (pick : Pick n
 
 /-- **The Merkle-lazy game's queries of `H`**: the environment's `Q` and the honest side's,
 at most `2^82`. -/
-theorem lazyGame_cost [ZkLayoutFacts L] [ZkLayoutM2 L] (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+theorem lazyGame_cost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) (Q : Nat) (hD : env.CallsAtMost Q) :
     Common.QueryCostAtMost (lazyGame false pick env) askCost (Q + 2 ^ 82) := by
   unfold lazyGame lazyWorldWith
@@ -420,7 +420,7 @@ theorem lazyGame_cost [ZkLayoutFacts L] [ZkLayoutM2 L] (pick : (n : Nat) → Vec
 /-- **The logged world makes at most `Q + 2^82` queries of `H`**, for an environment of at most
 `Q` calls: the indifferentiability simulator asks `H` at most once for each call
 of the game, and the honest side makes at most `2^82`. -/
-theorem hashed_le_proved [ZkLayoutFacts L] [ZkLayoutM2 L] : HashedLe L fun Q ↦ Q + 2 ^ 82 := by
+theorem hashed_le_proved : HashedLe L fun Q ↦ Q + 2 ^ 82 := by
   intro env Q hD z hz
   simp only [lazyWorldLogged, StateT.run', StateT.run_map, support_map, Set.mem_image,
     Functor.map_map] at hz

@@ -284,7 +284,7 @@ theorem exists_stopView_of_read (B : Level0Coins → Prop) (ε : E) (a : Fin Spe
 
 /-- **The ideal driver's challenges of level `0`**: the challenges of the history are a view (`StopView`) of
 six uniform fold challenges and positions of the law `zkQueries`. -/
-theorem idealDriver_coins_le_proved [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {choice : EnvChoice L}
+theorem idealDriver_coins_le_proved {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) (levels : Array (Array Digest320))
     (commitment : Commitment) (p : Vector E choice.n) (v : E) (z : List E)
     (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))

@@ -65,7 +65,7 @@ def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins
 
 /-- **A history of the game that turns bad** has a mismatch, or an opening whose
 challenges no good ones complete. -/
-theorem everBad_gBad [ZkLayoutFacts L] {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
+theorem everBad_gBad {n logInvRate : Nat} {data : Vector K (L.dataLen n)} {τ : GHistory n}
     (h : Security.Rpm.Free.EverBad (GBad L logInvRate data) τ) :
     Mismatch L data τ ∨ OpenedIn (fun p z' c ↦ ¬goodStop L n logInvRate p z' c) τ := by
   obtain ⟨τ', hp, hbad⟩ := h

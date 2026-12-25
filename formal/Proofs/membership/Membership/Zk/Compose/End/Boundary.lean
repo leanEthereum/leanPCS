@@ -270,7 +270,7 @@ theorem boundary_eq_with (start : OracleComp ESpec Start) :
       rw [← toE_lazyCommit]
       exact REq.toE _)
     (fun committed p value ↦ by
-      rw [← @toE_lazyProve wZkLayout Membership.Zk.W.w_facts]
+      rw [← @toE_lazyProve wZkLayout]
       exact REq.toE _)
     (fun _ _ ↦ (OEq.then_false _).symm)
   have hW : hybW2With start = (fun z ↦ z.1.1) <$> runS (gameWith start

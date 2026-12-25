@@ -167,7 +167,7 @@ theorem gameEnv_iop_run (choice : EnvChoice L) (q : Move Word) (st : GState choi
 /-- **The run of a script in the environment is the driver's run in the oracles**: an event of
 the history of the driver, which is its history at the start and then the script's moves, and
 of whether a proof of work failed. -/
-theorem opening_run_le [ZkLayoutM2 L] {choice : EnvChoice L}
+theorem opening_run_le {choice : EnvChoice L}
     (c : Rpm.Free (Move Word) Move.Answer Unit) (st : GState choice.n)
     (Ev : History → Bool → Prop) :
     Pr{let b ← (fun y ↦ Ev (st.1.driver.heard ++ iopPart y.1.transcript)

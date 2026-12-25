@@ -380,7 +380,7 @@ theorem quiet_interp {Q σ : Type} {Ans : Q → Type}
     exact (henv q s).bind fun r ↦ quiet_interp env henv (k r.1) r.2
 
 /-- The Merkle-lazy opening plants nothing. -/
-theorem quiet_lazyProve [ZkLayoutM2 L] {n : Nat} (pick : Pick n) (logInvRate : Nat)
+theorem quiet_lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
     Quiet (lazyProve L lazyOps pick logInvRate committed p value) := by
   unfold lazyProve
@@ -406,7 +406,7 @@ theorem Quiet.prefix {x : OracleComp LSpec α} (hx : Quiet x) (l : List Bytes) :
   hx.mono fun _ _ hw ↦ hw ▸ List.nil_prefix
 
 /-- **The commitment plants the leaves of the first masks it tries.** -/
-theorem plants_lazyCommit [ZkLayoutM2 L] {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) :
+theorem plants_lazyCommit {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Plants (lazyCommit lazyOps pick logInvRate masks) fun _ w ↦
         w <+: masks.flatMap fun m ↦ leafContents (n - 4 + logInvRate)
@@ -462,7 +462,7 @@ theorem lazyGame_eq (env : Environment L) :
   rfl
 
 /-- **The game after the masks plants the leaves of the first masks the commitment tries.** -/
-theorem plants_afterMasks [ZkLayoutM2 L] (choice : EnvChoice L)
+theorem plants_afterMasks (choice : EnvChoice L)
     (hv : L.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     Plants (afterMasks choice masks) fun _ w ↦
       w <+: masks.flatMap (plantedLeaves L choice.n choice.logInvRate choice.data) := by
@@ -486,7 +486,7 @@ open scoped ENNReal
 
 /-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
 masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
-theorem prEvent_m2_le [ZkLayoutM2 L] {ε : ℝ≥0∞}
+theorem prEvent_m2_le {ε : ℝ≥0∞}
     (h : ∀ (n logInvRate : Nat) (data : Vector K (L.dataLen n)), L.Valid n logInvRate →
       Pr{let masks ← masksLaw (n + 2)}[PlantedCollide L n logInvRate data masks] ≤ ε)
     (env : Environment L) :

@@ -453,8 +453,8 @@ theorem fakeProof_cost {st : Statement} {w : Witness} (h : InScope st w) :
   refine Common.QueryCostAtMost.mono ?_ fakeBudget_le
   unfold fakeProof fakeBudget
   simp only [toE_bind, toE_lazyCommit,
-    @toE_lazyProve wZkLayout Membership.Zk.W.w_facts,
-    @toE_lazyProve tZkLayout Membership.Zk.T.t_facts, toE_lazyOps_lift]
+    @toE_lazyProve wZkLayout,
+    @toE_lazyProve tZkLayout, toE_lazyOps_lift]
   refine cost_bind (toE_embedE_cost (Calls.commitH_cost' hashCost_embed indexShapeD _)) (fun index ↦ ?_) le_rfl
   refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
   refine cost_bind (@lazyCommitE_cost' wZkLayout _ _ _ ⟨rfl, rfl⟩ wm |>.mono (by

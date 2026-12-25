@@ -150,7 +150,7 @@ theorem treesPending_mono (t : Tree) (c c' : RomCache) (l w : List LazyEvent) (h
 
 /-- **The commitments side by side**, from related caches: the same masks tried on both sides, the
 real tree built beside the planted tree. -/
-theorem Coupled.zkCommit [ZkLayoutFacts L] {n r : Nat} (data : Vector K (L.dataLen n)) :
+theorem Coupled.zkCommit {n r : Nat} (data : Vector K (L.dataLen n)) :
     ∀ ms : List (Vector K (2 ^ (n + 2))),
     Coupled [] (maskedCommitH L lazyOps.hash lazyOps.perm r data ms)
       (lazyCommit lazyOps (realPick L n data) r ms) (CacheRel [])

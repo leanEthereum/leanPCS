@@ -118,7 +118,7 @@ theorem evAtt_of_follows (pick : Pick n) (logInvRate : Nat) (m : Vector K (2 ^ (
 
 /-- **A mismatch or an opening whose challenges are in `B`**, on a history that the
 strategy follows, is a bad history of the strategy (`EvTail`). -/
-theorem evTail_of_follows [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (pick : Pick n) (logInvRate : Nat) :
+theorem evTail_of_follows (pick : Pick n) (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (n + 2)))) (τ : GHistory n) (a : Unit),
       (gameStrategy L pick logInvRate masks).Follows τ a → Mismatch L data τ ∨ OpenedIn B τ →
         EvTail L data B τ
@@ -225,7 +225,7 @@ finds no nonce, and no edge holds the first round message of the masks, with pro
 `G z'` plus the opening's and the proofs of work's terms. Either an edge holds the first round
 message at `ε` (then the layout refuses `z'`, and `B` holds everywhere, or the event fails), or the
 opening starts fresh (`opening_step_proved`). -/
-theorem attempt_sampled_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (m : Vector K (2 ^ (choice.n + 2)))
+theorem attempt_sampled_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) (st st' st2 : GState choice.n)
     (p : Vector E choice.n) (z' : List E) (hacc : (z'.all fun x ↦ !inK x) = true)
     (hhide : L.hides p = true)
@@ -305,7 +305,7 @@ include hvalid hcalls hmax hood in
 /-- **One attempt against the ideal challenges**, where `G z` bounds
 the views of the ideal challenges at `z` that are in `B`, and `B` holds at the out-of-domain points
 the layout does not admit. -/
-theorem attempt_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (m : Vector K (2 ^ (choice.n + 2)))
+theorem attempt_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) (z : List E)
     (hacc : (z.all fun x ↦ !inK x) = true) (st : GState choice.n)
     (hs : Sized3 Nmax st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
@@ -386,7 +386,7 @@ def RunBad {choice : EnvChoice L} (B : Vector E choice.n → List E → Level0Co
 
 /-- An edge that holds the first round message of the next masks, after a refused answer to
 `plant` with one point of `n + 2` coordinates, holds that of the masks. -/
-theorem hit_cons_refused [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {n : Nat} {data : Vector K (L.dataLen n)} (m : Vector K (2 ^ (n + 2)))
+theorem hit_cons_refused {n : Nat} {data : Vector K (L.dataLen n)} (m : Vector K (2 ^ (n + 2)))
     (rest : List (Vector K (2 ^ (n + 2)))) (z : List E) (hz : z.length = n + 2)
     (hacc : ¬(z.all fun x ↦ !inK x) = true) (τ : GHistory n) (q : GMove n) (s : GState n)
     (r : q.Answer) (s' : GState n) (h : Hit L data rest τ q s r s') :
@@ -427,7 +427,7 @@ theorem strategy_nil (st : GState choice.n) (hfail : st.1.driver.failed = false)
 
 include hvalid hcalls hmax hood in
 /-- **One attempt more.** -/
-theorem strategy_cons_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (m : Vector K (2 ^ (choice.n + 2)))
+theorem strategy_cons_le (m : Vector K (2 ^ (choice.n + 2)))
     (rest : List (Vector K (2 ^ (choice.n + 2)))) {N : Nat} (st : GState choice.n)
     (hN : N + plantCost ≤ Nmax) (hs : Sized3 N st.2.1 st.2.2) (hinv : SimInv st.2.1 st.2.2)
     (hfail : st.1.driver.failed = false) (Tl : (Fin (choice.n + 2) → E) → ProbComp Prop)
@@ -490,7 +490,7 @@ theorem strategy_cons_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (m : 
 
 include hvalid hcalls hmax hood in
 /-- **The strategy against the ideal commitment.** -/
-theorem strategy_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] :
+theorem strategy_le :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (N : Nat) (st : GState choice.n),
       N + masks.length * plantCost ≤ Nmax → Sized3 N st.2.1 st.2.2 → SimInv st.2.1 st.2.2 →
       st.1.driver.failed = false →
@@ -532,7 +532,7 @@ end Strategy
 
 /-- **The run after the environment's choice against the ideal commitment**: the event of the opening is on the
 challenges of the history (`OpenedIn`), and `G` bounds the views of the ideal challenges that are in `B`. -/
-theorem runHas_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
+theorem runHas_le [ZkLayoutFacts L] (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop)
     (c : EnvChoice L × (RomSim × RomCache)) (hvalid : L.Valid c.1.n c.1.logInvRate)
     (G : List E → ProbComp Prop) {Q₁ Q₂ : Nat}
     (hcalls : ∀ commitment,
@@ -675,7 +675,7 @@ theorem exists_best_coins {n logInvRate : Nat} (hvalid : L.Valid n logInvRate)
 /-- **The terms of the run, added up**: `δ`, one attempt's error, the plants' and the hits' are
 within `δ`, the term of the proofs of work, the freshness term less its tail and the choice's
 term, when the steps' real terms are (`fresh_tail`). -/
-theorem runTerms_le [ZkLayoutM2 L] [ZkLayoutRare L] {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) {Q₁ Q₂ : Nat}
+theorem runTerms_le {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) {Q₁ Q₂ : Nat}
     (δ : ℝ≥0∞) {Q : Nat} {tail : ℝ} (hβ0 : 0 ≤ freshError Q - tail)
     (hterms : hitErr Q₁ Q₂ + (announceErr (Q₁ + zkAttempts * plantCost) Q₂ +
         invErr (Q₁ + zkAttempts * plantCost + Q₂ + openCost) 1 +
@@ -740,7 +740,7 @@ the challenges of its opening are in `B`, or a proof of work of the opening find
 probability at most `δ` plus the freshness term and the term of the proofs of work. The choice of
 the environment (`choice_step_proved`), then the run for the best ideal challenges
 (`exists_best_coins`, `runHas_le`), the terms added up (`runTerms_le`). -/
-theorem run_le_ideal [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {env : Environment L} {Q : Nat}
+theorem run_le_ideal [ZkLayoutFacts L] {env : Environment L} {Q : Nat}
     (hD : env.CallsAtMost Q)
     (B : (n : Nat) → Nat → Vector E n → List E → Level0Coins → Prop) (δ : ℝ≥0∞)
     (hB : ∀ (n logInvRate : Nat), L.Valid n logInvRate →

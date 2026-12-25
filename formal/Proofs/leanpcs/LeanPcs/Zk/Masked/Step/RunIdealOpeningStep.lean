@@ -31,7 +31,7 @@ open scoped ENNReal
 
 /-- **The opening from a fresh start**: the challenges of level `0` of the history are a view (`StopView`) of the ideal
 ones. -/
-theorem opening_step_proved [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] {choice : EnvChoice L}
+theorem opening_step_proved {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) {N : Nat} (st : GState choice.n)
     (levels : Array (Array Digest320)) (commitment : Commitment) (p : Vector E choice.n) (v : E)
     (z : List E) (seed state : KeccakState) (ε : E) (table : Vector K (2 ^ (choice.n + 2)))

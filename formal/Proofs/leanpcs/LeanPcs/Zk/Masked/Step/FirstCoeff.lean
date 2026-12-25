@@ -209,7 +209,7 @@ theorem firstCoeffShift_attempt [ZkLayoutFacts L] {n logInvRate : Nat} (hvalid :
 
 /-- After a refused answer to `plant`, a shift of the masks `i` of the rest is one of the masks
 `i + 1`. -/
-theorem firstCoeffShift_refused [ZkLayoutFacts L] {n logInvRate : Nat} {data : Vector K (L.dataLen n)}
+theorem firstCoeffShift_refused {n logInvRate : Nat} {data : Vector K (L.dataLen n)}
     {ε c : E} {z : List E × List E} (hacc : ¬(z.2.all fun x ↦ !inK x) = true) {τ : GHistory n}
     {i : Nat} {ρ : Vector K (2 ^ (n + 2))} (h : FirstCoeffShift L logInvRate data ε c τ i ρ) :
     FirstCoeffShift L logInvRate data ε c (⟨.plant, z⟩ :: τ) (i + 1) ρ := by

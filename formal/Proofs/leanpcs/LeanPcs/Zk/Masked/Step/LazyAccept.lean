@@ -209,7 +209,7 @@ theorem mem_support_runS_plantStep {n r : ℕ} {σ : RomSim} {c : RomCache}
 
 /-- **The start of an opening, in the run**: the oracles keep what they held, and the simulator
 answers the out-of-domain point and the seed. -/
-theorem mem_support_runS_openStep [ZkLayoutFacts L] {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
+theorem mem_support_runS_openStep {n r : ℕ} {commitment : Commitment} {p : Vector E n} {value : E}
     {σ : RomSim} {c : RomCache} {y : ((List E × KeccakState) × RomSim) × RomCache}
     (hy : y ∈ support (runS (openStep L n r commitment p value) σ c)) :
     c ≤ y.2 ∧ EdgesLe σ y.1.2 ∧
@@ -420,7 +420,7 @@ theorem mem_support_inRom_run {α : Type} {X : OracleComp LSpec α} {s : RomSim 
   exact hr
 
 /-- The run of the game's moves in the environment is the real run of the moves in the game. -/
-theorem mem_support_gameEnv_run [ZkLayoutFacts L] {choice : EnvChoice L} {α : Type}
+theorem mem_support_gameEnv_run {choice : EnvChoice L} {α : Type}
     (x : Rpm.Free (GMove choice.n) GMove.Answer α) (g : GameState choice.n)
     (s : RomSim × RomCache) {z : α × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((x.interp (gameEnv plainBase choice)).run (g, s))) :

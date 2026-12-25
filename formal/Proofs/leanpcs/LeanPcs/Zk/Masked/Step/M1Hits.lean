@@ -90,7 +90,7 @@ def M1Inv {n : Nat} (N : Nat) (leaves : List Bytes) (τ : GHistory n)
   EnvInv τ s ∧ ((hashedOf (logOf s)).length ≤ N → ¬M1On leaves (logOf s))
 
 /-- **A step keeps `M1Inv`, unless the history is bad or a guess of the step hits.** -/
-theorem m1Inv_step [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_step (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (q : GMove choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) :
     ∀ z ∈ support ((gameEnv quietBase choice q).run s),
@@ -118,7 +118,7 @@ theorem m1Inv_step [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : 
 
 /-- **`M1On` after the end of the game is a guess of the end that hits, or a bad history**, from
 a state with `M1Inv`. -/
-theorem m1Inv_end [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
+theorem m1Inv_end (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (τ : GHistory choice.n) (s : GameState choice.n × (RomSim × QState))
     (h : M1Inv N leaves τ s) (out : Bool × (RomSim × QState))
     (hout : out ∈ support (gamePost quietBase choice ((), s))) (hM : M1On leaves out.2.2.2)
@@ -140,7 +140,7 @@ theorem m1Inv_end [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : N
 `quietBase` and of the end of the game, if the last log has `M1On` for some leaves and at most `N`
 queries of `H`: a query of `H` of the first log is one of the leaves, or a guess of a step hits,
 or a guess of the end hits, or the history turns bad. -/
-theorem m1On_hits [ZkLayoutFacts L] [ZkLayoutM2 L] (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
+theorem m1On_hits (choice : EnvChoice L) (N : Nat) (leaves : List Bytes)
     (s₀ : GameState choice.n × (RomSim × QState))
     (c : Rpm.Free (GMove choice.n) GMove.Answer Unit)
     (y : Trace (GMove choice.n) GMove.Answer (GameState choice.n × (RomSim × QState)) × Unit)

@@ -77,7 +77,7 @@ theorem goodError_add_le (Q : Nat) :
   linarith
 
 /-- **The history turns bad rarely** (`EverBadLe`). -/
-theorem everBad_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : EverBadLe L := by
+theorem everBad_le [ZkLayoutFacts L] [ZkLayoutRare L] : EverBadLe L := by
   intro env Q hD
   rw [turnsBad_eq_runHas]
   refine (prEvent_runHas_mono (realPick L) (fun choice masks τ g _ h ↦ ?_) _).trans
@@ -96,7 +96,7 @@ theorem everBad_le [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : EverBadLe
 
 /-- The Merkle-lazy worlds on the honest table and on the simulator's are close
 (`LazyCloseFake`). -/
-theorem lazy_close_fake [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : LazyCloseFake L := lazy_close_fake_of everBad_le
+theorem lazy_close_fake [ZkLayoutFacts L] [ZkLayoutRare L] : LazyCloseFake L := lazy_close_fake_of everBad_le
 
 end LeanPcs.Zk.Masked
 

@@ -312,7 +312,7 @@ theorem gameMove_announce_run (choice : EnvChoice L) (oodValue : E)
 
 /-- **The game after an accepted commitment is the attempt's moves in the environment, then the
 end**, from a state of the game that holds the planted levels. -/
-theorem commitTail_some [ZkLayoutFacts L] {choice : EnvChoice L}
+theorem commitTail_some {choice : EnvChoice L}
     (hvalid : L.Valid choice.n choice.logInvRate) (pick : Pick choice.n)
     (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E) (g : GameState choice.n) :
     commitTail choice pick (some ⟨masks, g.levels,
@@ -398,7 +398,7 @@ theorem inRom_liftCoins
 /-- **One attempt of the Merkle-lazy commitment in the run**, on an admitted layout: a tree is
 planted, and the commitment is made at the first out-of-domain point if the second has no
 coordinate in `K`; otherwise the next masks are taken. -/
-theorem inRom_lazyCommit_cons [ZkLayoutFacts L] (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
+theorem inRom_lazyCommit_cons (hnote : ∀ leaves, base.note leaves = pure ()) {n logInvRate : Nat}
     (hvalid : L.Valid n logInvRate) (pick : Pick n) (masks : Vector K (2 ^ (n + 2)))
     (rest : List (Vector K (2 ^ (n + 2)))) :
     inRom base (lazyCommit lazyOps pick logInvRate (masks :: rest)) =
@@ -425,7 +425,7 @@ theorem inRom_lazyCommit_cons [ZkLayoutFacts L] (hnote : ∀ leaves, base.note l
 
 /-- **The Merkle-lazy commitment and the game after it are the strategy in the environment, then
 the end**, in the run, from a state of the game where no commitment was made. -/
-theorem inRom_commitTail [ZkLayoutFacts L] (hnote : ∀ leaves, base.note leaves = pure ())
+theorem inRom_commitTail (hnote : ∀ leaves, base.note leaves = pure ())
     (choice : EnvChoice L) (hvalid : L.Valid choice.n choice.logInvRate)
     (pick : Pick choice.n) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2)))) (g : GameState choice.n), g.decide = none →
@@ -451,7 +451,7 @@ theorem inRom_commitTail [ZkLayoutFacts L] (hnote : ∀ leaves, base.note leaves
 tree does nothing and whose coins are uniform and keep the state, the run of the game that is
 false when no commitment is made is the environment's choice, then on admitted layouts the
 masks, the strategy in the environment and the end. -/
-theorem inRom_lazyGame [ZkLayoutFacts L] (hnote : ∀ leaves, base.note leaves = pure ())
+theorem inRom_lazyGame (hnote : ∀ leaves, base.note leaves = pure ())
     (hcoin : ∀ (n : Nat) (s : RomSim × κ),
       (inRom base (askL (.coin n))).run s = (·, s) <$> ($[0..n] : ProbComp _))
     (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) (env : Environment L)
@@ -486,7 +486,7 @@ theorem inRom_plainBase_coin (n : Nat) (s : RomSim × RomCache) :
 /-- **Lemma A.** The Merkle-lazy world that is false when no commitment is made is the
 environment's choice followed, on admitted layouts, by the masks, the strategy in the
 environment and the end. -/
-theorem lazyWorld_eq_strategyWorld [ZkLayoutFacts L] (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+theorem lazyWorld_eq_strategyWorld (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
     (env : Environment L) :
     lazyWorld false pick env = strategyWorld pick env := by
   rw [strategyWorld, ← inRom_lazyGame plainBase (fun _ ↦ rfl) inRom_plainBase_coin, lazyWorld,

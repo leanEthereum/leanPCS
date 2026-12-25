@@ -49,7 +49,7 @@ def leafGame (env : Environment L) : OracleComp LSpec (Bool × List Bytes) :=
     else pure (false, [])
 
 /-- The bit of `leafGame` is the Merkle-lazy game's. -/
-theorem fst_leafGame [ZkLayoutFacts L] (env : Environment L) :
+theorem fst_leafGame (env : Environment L) :
     Prod.fst <$> leafGame env = lazyGame false (realPick L) env := by
   rw [lazyGame_eq_commitTail, leafGame, map_bind]
   refine bind_congr fun choice ↦ ?_
@@ -79,7 +79,7 @@ theorem M2.Plants.map {α β : Type} {x : OracleComp LSpec α} {R : α → List 
   exact ⟨w, hw, y.1.1, rfl, hR⟩
 
 /-- **`leafGame` plants only leaves that it returns.** -/
-theorem plants_leafGame [ZkLayoutM2 L] (env : Environment L) :
+theorem plants_leafGame (env : Environment L) :
     M2.Plants (leafGame env) fun a w ↦ ∀ data ∈ w, data ∈ a.2 := by
   unfold leafGame
   refine M2.Quiet.bind (M2.quiet_env _) fun choice ↦ ?_
@@ -94,7 +94,7 @@ theorem plants_leafGame [ZkLayoutM2 L] (env : Environment L) :
     exact (M2.quiet_pure _).mono fun _ w hw data hdata ↦ by simp [hw] at hdata
 
 /-- **The logged world is the logged run of `leafGame`**, its leaves forgotten. -/
-theorem lazyWorldLogged_eq_leafGame [ZkLayoutFacts L] (env : Environment L) :
+theorem lazyWorldLogged_eq_leafGame (env : Environment L) :
     lazyWorldLogged env = (fun z ↦ (z.1.1.1, z.2.2)) <$>
       M2.run (leafGame env) (Common.SimState.init Common.KState320.zero) (∅, []) := by
   simp only [lazyWorldLogged, ← fst_leafGame, M2.run, simulateQ_map, StateT.run'_eq,
@@ -133,7 +133,7 @@ noncomputable def leafWorld (env : Environment L) :
   choiceRun quietBase env quietStart >>= leafTail
 
 /-- **The run of `leafGame` on `quietBase` is the strategy in the environment.** -/
-theorem inRom_leafGame [ZkLayoutFacts L] [ZkLayoutM2 L] (env : Environment L) (s : RomSim × QState) :
+theorem inRom_leafGame (env : Environment L) (s : RomSim × QState) :
     (inRom quietBase (leafGame env)).run s =
       choiceRun quietBase env s >>= leafTail := by
   rw [leafGame, choiceRun, inRom_bind, StateT.run_bind]
@@ -151,7 +151,7 @@ theorem inRom_leafGame [ZkLayoutFacts L] [ZkLayoutM2 L] (env : Environment L) (s
 
 /-- **`M1` in the logged world is `M1On` in the world over `quietBase`**, for the leaves of all
 the masks. A bound on the number of queries of `H` of the logged world is carried along. -/
-theorem prEvent_m1_le_quiet [ZkLayoutFacts L] [ZkLayoutM2 L] (env : Environment L) (N : Nat)
+theorem prEvent_m1_le_quiet (env : Environment L) (N : Nat)
     (hN : ∀ z ∈ support (lazyWorldLogged env), (hashedOf z.2).length ≤ N) :
     Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤
       Pr{let z ← leafWorld env}[
