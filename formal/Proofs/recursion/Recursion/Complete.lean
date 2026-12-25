@@ -26,7 +26,7 @@ completeness at a bound, given the honest run's bound `Needs`). `Needs.Stream`: 
 commitments (`streamWith_eq`). `Needs.Staged`: the experiment with its stops named (`expN`, `expT_eq_expN`).
 `Needs.Bound`: `Needs` at `proposedBound` (membership's form) from the bounds of π2's refused openings (`OpenNeeds`),
 the chain's degenerate challenges (`ChainNeeds`) and the stops that never happen (`NeverNeeds`): `needs_of`,
-`completeness_with`. `Needs.Never`, `Needs.Open` (with `Needs.OpenGame`, an opening whose shape the run chooses, and
+`completeness_with`. `Needs.Never`, `Needs.Open` (with `PcsUse.Opening`, an opening whose shape the run chooses, and
 `Needs.Cost`), `Needs.End`: two bounds and the calls proved (`neverNeeds`, `openNeeds`, `costN`). `Needs.ChainNeeds`:
 the chain's bound (`chainNeeds`) from a fold's `ChainFold` (`Needs.ChainProb`): D8t's (`chainValues`; its hits
 `Needs.ChainBad`, `ChainHit`, `ChainCore`, `ChainV`, `ChainRuns`) and the block fold's (`Needs.ChainBlockProb`,
