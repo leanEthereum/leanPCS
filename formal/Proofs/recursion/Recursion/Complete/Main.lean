@@ -34,10 +34,7 @@ theorem deployed_of {F : Fold} (h : ∀ d ∈ deployments F, ∀ s, Pi2.Sound.se
         (VerifierSpec.of (circuitAt d s)).logRow = Pi2.Sound.foldLogRow F ∧
         Pi2.Sound.blockCheck F (circuitAt d s) = true := by
     intro d hd s
-    have hfold : d.fold = F := by
-      rcases List.mem_cons.mp hd with rfl | hd
-      · rfl
-      · rcases List.mem_singleton.mp hd with rfl; rfl
+    have hfold : d.fold = F := Pi2.Sound.fold_of_mem_deployments hd
     have h1 := h d hd s
     unfold Pi2.Sound.setupCheck at h1
     obtain ⟨⟨-, hlay⟩, hbc⟩ := (Bool.and_eq_true _ _).mp h1 |>.imp_left (Bool.and_eq_true _ _).mp

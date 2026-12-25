@@ -107,34 +107,31 @@ theorem circuitSound_of (h : setupCheck d st.pi1 = true) :
 
 end Of
 
+/-- **A deployment of a fold is of that fold.** -/
+theorem fold_of_mem_deployments {fold : Fold} {d : Spec.Recursion.Deployment} (hd : d ∈ deployments fold) :
+    d.fold = fold := by
+  rcases List.mem_cons.mp hd with rfl | hd
+  · rfl
+  · rcases List.mem_singleton.mp hd with rfl; rfl
+
 /-- **`Checks` from the evaluated check at every setup commitment.** -/
 theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupCheck d s = true) :
     Checks fold streamCells where
   facts d hd st := facts_of (h d hd st.pi1)
-  fold_eq d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).fold.trans (by
-    rcases List.mem_cons.mp hd with rfl | hd
-    · rfl
-    · rcases List.mem_singleton.mp hd with rfl; rfl)
+  fold_eq d hd st :=
+    (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).fold.trans (fold_of_mem_deployments hd)
   logRow d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logWidth]
-    rcases List.mem_cons.mp hd with rfl | hd
-    · rfl
-    · rcases List.mem_singleton.mp hd with rfl; rfl
+    rw [instanceAt_circuit_layout, adapt_logRow, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logWidth,
+      fold_of_mem_deployments hd]
   logN d hd st := by
-    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logN]
-    rcases List.mem_cons.mp hd with rfl | hd
-    · rfl
-    · rcases List.mem_singleton.mp hd with rfl; rfl
+    rw [instanceAt_circuit_layout, adapt_logN, (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).logN,
+      fold_of_mem_deployments hd]
   reads d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).reads
   calls d hd st := (layoutCheck_spec (setupCheck_spec (h d hd st.pi1)).2.1).calls
   circuit d hd st := circuitSound_of (h d hd st.pi1)
   blockDiag hfold d hd st := by
     have hb := (setupCheck_spec (h d hd st.pi1)).2.2
-    have hdf : d.fold = fold := by
-      rcases List.mem_cons.mp hd with rfl | hd
-      · rfl
-      · rcases List.mem_singleton.mp hd with rfl; rfl
-    rw [hdf, hfold] at hb
+    rw [fold_of_mem_deployments hd, hfold] at hb
     exact hb
 
 end Pi2.Sound
