@@ -27,7 +27,7 @@ inductive End where
   | combination (weights : List E) (value : E)
   deriving Inhabited
 
-/-! ### The ring switch in tower order (`ring_tower.rs`, iteration 2's lever 1a) -/
+/-! ### The ring switch in tower order (`ring_tower.rs`) -/
 
 /-- `STAGES`: the map's six stages, stage `j` of shift `2^j`. -/
 def towerStages : ℕ := 6

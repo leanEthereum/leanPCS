@@ -12,8 +12,8 @@ public import Pi1.Ids.HeapRead
 
 **`limbs_single`**: a column listed once, `K`-valued, of `v` variables, is one limb of a `StackLayout.new` stack,
 its block `[off, off + 2^v)` inside the stack's `2^vars` words (`StackLayout.new` lays the pieces end to end and takes
-at least their total). **`limbs_absent`**: a column not listed has no limbs. At both reference shapes, every column
-`C1`'s identities read is one limb (`c1_single`), and a table's columns past its width are absent (`c1_absent`).
+at least their total). **`limbs_absent`**: a column not listed has no limbs. `Pi1.Ids.C1Read` applies them to `C1` at
+both reference shapes (`C1Single`, `c1_absent`).
 -/
 
 namespace Pi1.Ids

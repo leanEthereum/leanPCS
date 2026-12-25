@@ -20,7 +20,7 @@ degree at most `d` whose two halves, weighted by the round's variable (`roundL`:
   `h` agrees with it; empty when `q = h`. At most `d` of them when `h` is a polynomial of degree at
   most `d` (`card_roundBad_le`).
 * `sumBad d w Φ q χ j`: round `j`'s bad challenges, a function of the challenges before `j` only
-  (`sumBad_congr`), at most `d` (`card_sumBad_le`).
+  (`sumBad_congr'`, `Uni/Parse.lean`), at most `d` (`card_sumBad_le`).
 * **`sumcheck_escape`**: if a claim of the run is false and the last one is true, some later round
   `j'` had a false claim and a bad challenge.
 

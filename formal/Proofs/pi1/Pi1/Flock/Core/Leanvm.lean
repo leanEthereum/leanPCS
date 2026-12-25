@@ -7,20 +7,18 @@ public import Pi1.Flock.Core.Fields
 @[expose] public section
 
 /-!
-# Flock at leanVM's constants, and its relation as Lv42's `FlockRegion.Holds`
+# Flock's constants at leanVM's
 
-The generic theorems (`Flock.lean`) at leanVM 42422001's Flock (`Lv42.Parameters.Flock`): `E`, the
-skip over `k ≤ 6` of the 6 packing bits (`l = 6 - k` left to rounds), `m = 8` slot bits, `κ` batch
-bits, the seven fixed coordinates `fixedPoint`, the skip nodes `φ_8(0), …, φ_8(2^(k+1) - 1)`, the
-packing weights `x^cy`, the 64 twists, the ring map's shifts in leanVM's order or the tower order.
+leanVM 42422001's Flock (`Lv42.Parameters.Flock`): `E`, the skip over `k ≤ 6` of the 6 packing bits (`l = 6 - k`
+left to rounds), the seven fixed coordinates `fixedPoint` (`fixedPt`), the skip nodes `φ_8(0), …, φ_8(2^(k+1) - 1)`
+(`skipNodes`), the packing weights `x^cy` (`packW`), the 64 twists.
 
-* `cubeFin`: a cube point as a number, low bit first (`testBit_cubeFin`);
-* **`leanvmSetup_valid`**: the constants satisfy `Setup.Valid` (the nodes are distinct, the fixed
-  weights `F_2`-independent, ring switching injective, the twists covered), from `Fields.lean`'s
-  kernel checks;
-* **`r1csHolds_iff`**: the generic relation on the column's bits (`colBits`) is Lv42's
-  `BlockR1CS.BatchHolds r1cs constPos (bitTable c)`, i.e. `FlockRegion.Holds`;
-* `colPack`: the column's words are its bits packed by `x^cy` (`hpack` of the generic theorems).
+* `cubeFin`, `cube64`: a cube point as a number, low bit first (`testBit_cubeFin`);
+* `skipNodes_injective`, `hfixed_leanvm`, `ringInjective_leanvm`: the nodes are distinct, the fixed weights
+  `F_2`-independent, ring switching injective, from `Fields.lean`'s kernel checks.
+
+`Pi1.Flock.Keccak.Setup` assembles them into a `Setup` (`leanvmSetupM_valid`) and reads the relation on the column's
+bits as Lv42's (`r1csHoldsM_iff`).
 -/
 
 namespace FlockSound

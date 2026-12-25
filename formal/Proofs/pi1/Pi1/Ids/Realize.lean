@@ -8,16 +8,18 @@ public import Pi1.Heap.LeanIsa
 @[expose] public section
 
 /-!
-# The heap read off `C1` realizes the Keccak VM's bus
+# The heap read off `C1` realizes the Keccak VM's bus: the tables
 
-**`hdOf_realizes`**: where the copies hold (so the counts fit), the heap read off `C1` (`hdOf`) has, on each side, a
-permutation of the Keccak VM's instance's tuples (`Heap.Realizes`) at the stack `C1` carries (`stackK`):
+Towards **`hdOf_realizes`** (`Pi1.Ids.RealizeC`): where the copies hold (so the counts fit), the heap read off `C1`
+(`hdOf`) has, on each side, a permutation of the Keccak VM's instance's tuples (`Heap.Realizes`) at the stack `C1`
+carries (`stackK`):
 
 * the heap's blocks are, by kind and size, the memory's, the bytecode's and the six tables' (`HeapGood`), unused
   blocks having none (`heapSide_perm`);
-* a table's active rows of `C1` are its executed rows at their positions (`active_perm`), whose tuples are the
-  instance's (`rowTuples_eq`, by `Pi1.Stack.column_kvStack`);
-* the memory's, the bytecode's and the state boundary's tuples are the instance's boundary rows (`memRow_eq`, …).
+* a table's active rows of `C1` are its executed rows at their positions (`active_perm`, `RowPos.lean`), whose tuples
+  are the instance's (`rowTuples_eq`, by `Pi1.Stack.column_kvStack`), side by side (`tableSide_eq`, `tableSide_perm`);
+* the memory's, the bytecode's and the state boundary's tuples are the instance's boundary rows (`Pi1.Ids.RealizeB`,
+  `Pi1.Ids.RealizeC`).
 -/
 
 namespace Pi1.Ids

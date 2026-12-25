@@ -10,7 +10,7 @@ public import KeccakVmProofs.KeccakVm.Instance
 /-!
 # `C1`'s words as the Keccak VM's stack
 
-The verifier's `C1` holds the tables' columns as **coefficients** in the basis `B` (SPEC.md §2) on its own stack
+The verifier's `C1` holds the tables' columns as **coefficients** in the basis `B` (`docs/pi1.md` §2) on its own stack
 (`c1Layout`: `StackLayout.new (c1Columns shape)`); the Keccak VM's relation (`KeccakVm.KvHolds`) is about one stack of
 values in `KeccakVm.keccakIsaInstance`'s layout. The map:
 

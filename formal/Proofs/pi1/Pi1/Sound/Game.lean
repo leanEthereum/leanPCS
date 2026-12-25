@@ -17,8 +17,8 @@ public import PcsUse.Chain
 read by `toOutcome`). Its events on public inputs of 32 bytes are no likelier in the **capped** game, whose verifier
 returns nothing on other lengths (`preC`, `Pr_capped`), so that its calls are bounded by the verifier's on 32 bytes.
 
-* `always_true`, `cost_*`: the call lemmas the bounds use (the probability ones are `PcsUse`'s:
-  `Pr_bind_le_prefix`, `Pr_run_le_of_always`).
+* `always_true`, `cost_bind`, `cost_pure`, `cost_map`, `cost_mono` (exported from `PcsUse`, `PcsUse.Chain`): the
+  call lemmas the bounds use (the probability ones are `PcsUse`'s: `Pr_bind_le_prefix`, `Pr_run_le_of_always`).
 -/
 
 @[expose] public section

@@ -11,7 +11,7 @@ what it computes between its reads and draws is a pure function. This file trans
 in `Spec.Pi1`'s order (`Spec/Pi1/{Scalar,Domain,Tables,Tower,Flock,Verifier}.lean`, themselves
 `crates/leanvm/univariate/src/verifier.rs` and `crates/leanvm/statement/src/*.rs`), with the names of `Spec.Pi1`'s
 functions suffixed `E`. A function that reads (`tablePart`) takes the values it reads as a list and returns those it
-did not use. `Pure/Eq.lean` proves each equal to `Spec.Pi1`'s on `ChannelM`.
+did not use. `PureEq.lean` proves each equal to `Spec.Pi1`'s on `ChannelM`.
 -/
 
 @[expose] public section

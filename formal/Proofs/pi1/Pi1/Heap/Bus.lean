@@ -7,25 +7,17 @@ public import Pi1.Heap.Fingerprint
 @[expose] public section
 
 /-!
-# The bus fingerprint and its soundness
+# The bus fingerprint, and the heap at the challenges
 
-SPEC §1, §5: a bus tuple `τ` (sixteen coordinates of `K`) has the fingerprint
-`β + Σ_s eq(α, s)·τ_s`, `α ∈ E⁴`, `β ∈ E` (`fp`). It is leanerVM `6175f1a0`'s
-`LeanVM.Protocol.fingerprint` shifted by `β`, and in characteristic two `β + π_α(τ) = β − π_α(τ)`,
-so a product of fingerprints is leanerVM's `sideProduct` (`fpProd_fp_eq_sideProduct`), and
-**Theorem 5.1** there (`card_sideProduct_collision_le`, `sideProduct_collision`) applies as it is:
+`docs/pi1.md` §5: a bus tuple `τ` (sixteen coordinates of `K`) has the fingerprint
+`β + Σ_s eq(α, s)·τ_s`, `α ∈ E⁴`, `β ∈ E` (`fp`). It is `LeanVM.Protocol.Eq4.fingerprint` (`Fingerprint.lean`)
+shifted by `β`, and in characteristic two `β + π_α(τ) = β − π_α(τ)` (`fp_eq_sub`), so a product of fingerprints is
+`sideProduct` (`fpProd_fp_eq_sideProduct`).
 
-* **`card_fpProd_eq_le`, `prob_fpProd_eq_le`**: two lists of at most `N` tuples that are not
-  permutations of each other have equal fingerprint products at no more than `4·N·|E|⁴` of the
-  `|E|⁵` challenges `(α, β)`: probability at most `busError N = 4·N / |E| = 4·N / 2^192`. The `4`
-  is the total degree of a factor in `(α, β)` (the weights `eq(α, s)` are multilinear in the four
-  coordinates of `α`); one Schwartz–Zippel bound over `E⁵` covers both the compression of a tuple
-  by `eq(α, ·)` and the product in `β`. The lists are fixed before the challenge.
-* **`card_heapSat_le`, `prob_heapSat_le`**: hence a heap whose push and pull tuples are not
-  permutations of each other can be made to hold (some `T` meeting the tree, leaf and root
-  identities) at the same few challenges: `heap_prod_eq` turns any such `T` into equal products.
-  Zero fingerprints need no exclusion: the chain multiplies only, and the bound counts every
-  challenge, those at which a fingerprint vanishes included.
+`HeapData` is a heap's layout (`WellFormed`, its tuples `pushes` and `pulls`), `HeapData.Sat` that some heap values
+meet its tree, leaf and root identities at `(α, β)`; where it holds, the push and pull products are equal
+(`fpProd_eq_of_sat`, from `heap_prod_eq`). The challenges at which it can hold for lists that are not permutations of
+each other are counted in `Pi1.Rounds.BusSq`. Zero fingerprints need no exclusion: the heap multiplies only.
 -/
 
 namespace Heap
@@ -33,7 +25,7 @@ namespace Heap
 open LeanVM.Parameters LeanVM.Protocol.Eq4 Finset OracleComp
 open scoped ENNReal
 
-/-- **The bus fingerprint** (SPEC §1): `β + Σ_s eq(α, s)·τ_s`. -/
+/-- **The bus fingerprint** (`docs/pi1.md` §5): `β + Σ_s eq(α, s)·τ_s`. -/
 def fp (α : Fin 4 → E) (β : E) (t : Vector K 16) : E := β + fingerprint α t
 
 /-- In characteristic two the fingerprint is leanerVM's factor `β − π_α(τ)`. -/

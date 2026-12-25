@@ -17,7 +17,7 @@ The rounds' errors are counts of bad challenges over `|E| = 2^192`:
 * **Schwartz–Zippel in one variable** (`card_roots_le`, `prEvent_root_le`): a nonzero polynomial
   of degree `d` vanishes at at most `d` points, so at a uniform point with probability at most
   `d / |E|`; for a list of polynomials, the sum of the degrees.
-* **Powers** (`card_powers_le`): a nonzero vector `a` of length `n` has `Σ_i a_i ρ^i = 0` at at
+* **Powers** (`card_powComb_le`): a nonzero vector `a` of length `n` has `Σ_i a_i ρ^i = 0` at at
   most `n − 1` points `ρ` (the batching by `γ`, by `ρ`, by `λ`).
 -/
 

@@ -16,9 +16,9 @@ vanishing and its claims and the setup's words extracted from the calls, with a 
 execution, has words under its commitments as the extractor reads them (`WordsOn`) with which its opened transcript
 is lost at the start and won at the end.
 
-**`Pr_roundsBreak_le`**: then the rounds' break of `End.lean` has probability at most the capacity-bad steps' bound
-(`PcsUse.capBad_le`) and the chain theorem's (`Chain.Pr_lostWon_le`), on the game made of the setup, the adversary and
-the verifier: `capTerm Q' + chainBound L B n Q'`, `Q' = 2^40 + Q + Qv` (`roundsBound_of`).
+`Link/Bound.lean` bounds the rounds' break of `End.lean` from it (`Pr_roundsBreak_le`, `roundsBound_of`): the
+capacity-bad steps' bound (`PcsUse.capBad_le`) and the chain theorem's (`Chain.Pr_lostWon_le`), on the game made of
+the setup, the adversary and the verifier, `capTerm Q' + chainBound L B n Q'`, `Q' = 2^40 + Q + Qv`.
 -/
 
 @[expose] public section

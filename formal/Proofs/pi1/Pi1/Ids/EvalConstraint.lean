@@ -14,7 +14,7 @@ import KeccakVmProofs.Tables
 
 `constraintRelationE` folds the constraints `(M_i, W_i)` in `constraintsP`'s order, each scaled by the next power of
 `γ` and its lift `M_i(t)`: what the sent values give in `known`, the columns' claims as terms. Where its terms read the
-columns' polynomials at `t` (`EvOK`) and the sent values are the columns' (`SentVals`), its terms' reading plus `known`
+columns' polynomials at `t` (`EvOK`) and the sent values (`sentVal`) are the columns', its terms' reading plus `known`
 is `Σ_i γ^i M_i(t) W_i(t)` (**`constraintRelationE_read`**).
 -/
 

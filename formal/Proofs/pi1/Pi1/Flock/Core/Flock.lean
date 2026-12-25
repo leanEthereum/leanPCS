@@ -6,9 +6,9 @@ public import Pi1.Flock.Core.RingSwitch
 @[expose] public section
 
 /-!
-# Flock's soundness, generic: its checks and claims give the R1CS, but for bad challenges
+# Flock's setup and run, generic
 
-Flock's verifier (`flock_min::verify` with the slices sent) at any sizes: `k` skipped packing bits,
+Flock's verifier (`flock_min.rs`, the slices sent) at any sizes: `k` skipped packing bits,
 `l` other packing bits, `m` slot bits (the lincheck's rounds), `κ` batch bits, `f₀` fixed
 coordinates of the zerocheck point and `ns` sampled ones, the ring map's shifts `sh` in any order.
 
@@ -23,18 +23,9 @@ challenges, `v_a`, `v_b`, `α`, the lincheck's rounds and challenges, the slices
 challenges. What the verifier derives from it (`Front.c₀`, `vc`, `rlc`, `χ'`, `p`, `target`,
 `known`, `matClaim`) is as `flock_min` computes it, in characteristic two.
 
-**The bad challenges** (`Front.Bad`), each a function of the run before it: a sampled coordinate
-of `τ` (`1` value each), `z` (`2^(k+1) - 1`), a zerocheck round's (`2`), `α` (`3`), a lincheck
-round's (`2`), a ring-map stage's (`1`).
-
-* **`flock_front`**: if the R1CS fails (`R1CSHolds`), the zerocheck and lincheck rounds are
-  consistent and the ring claim holds of the committed column, then a challenge is bad or the
-  matrices' product-sum claim `matClaim` is false. Where the product sum is then proved is
-  separate:
-* **`flock_sound_v1`** (milestone 1, `reduce_terminal` with the slices): its own `k + (k + l)`
-  rounds, the terminal check, true `a`, `b`: the R1CS holds or a challenge is bad;
-* iteration 2 (lever 4a) proves it as one component of the batching sumcheck
-  (`Matrices.batched_sound`), its claim `matClaim`, its terminal `(a + αb) L̂(ρ) ŝ(σ) eq(r_rest, 0)`.
+The witness's tables on the skip's cube (`zA`, `zB`, `zZ`, `zRes`) and the lincheck's column weights summed
+(`sum_colW`) follow. The bad challenges and the soundness statement are `FlockSq.lean`'s (`Front.BadSq`,
+`flock_front_sq`).
 -/
 
 namespace FlockSound

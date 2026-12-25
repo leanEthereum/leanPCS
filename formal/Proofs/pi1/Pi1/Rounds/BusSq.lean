@@ -14,12 +14,11 @@ public import LeanVM.Protocol.ToCompPoly.Multilinear
 /-!
 # Round `0` of π1-rec3: the bus with `α = (c, c², c⁴, c⁸)`
 
-π1-rec3 (`docs/leanvm/rec/SPEC-REC.md` §1.4; `crates/leanvm/statement/src/transcript.rs`,
-`FsShape::draw`, `squares`; transcribed as `UniStatement.drawRun`, `UniStatement.squares`) draws
-round `0`'s challenges as three, `[c, β, γ]`, and reads the bus's tuple weights as the squares
-`α = (c, c², c⁴, c⁸)` of the one `c` (`β`, `γ` stay independent). The main line's round-`0` state
-`BusModel.MainOK` reads six challenges, `α = ch[0..3]`, `β = ch[4]`, `γ = ch[5]`; `expandCh`
-makes the six of the three.
+π1-rec3 (`docs/pi1.md` §4; `crates/leanvm/statement/src/transcript.rs`, `squares`; transcribed as
+`UniStatement.squares`) draws round `0`'s challenges as three, `[c, β, γ]`, and reads the bus's tuple weights as the
+squares `α = (c, c², c⁴, c⁸)` of the one `c` (`β`, `γ` stay independent). The round-`0` state `MainOK`
+(`Pi1.Piop.Bus`) reads six challenges, `α = ch[0..3]`, `β = ch[4]`, `γ = ch[5]`; `expandCh` makes the six of the
+three.
 
 * **The fingerprint at the squares is a polynomial in `c`** of degree at most `15`:
   `fingerprint (sqPt 4 c) t = (fpPoly t).eval c`, `fpPoly t = kron 4 (tupleTable t)`, the tuple read
@@ -30,22 +29,19 @@ makes the six of the three.
   in `E[X][X]` (outer variable `β`); its roots are `P.map fpPoly`, so it determines `P`
   (`sidePoly_injective`); its degree in `β` is `|P|`, each coefficient's degree in `c` at most
   `15 |P|`.
-* **`card_sideProduct_sq_collision_le`** (leanerVM's Theorem 5.1, `card_sideProduct_collision_le`,
-  with `α` on the curve of squares): `P ≠ Q` of at most `N` tuples each have equal products at no
+* **`card_sideProduct_sq_collision_le`** (leanerVM's Theorem 5.1 with `α` on the curve of squares):
+  `P ≠ Q` of at most `N` tuples each have equal products at no
   more than `16·N·|E|` of the `|E|²` pairs `(c, β)`. A two-variable Schwartz–Zippel by hand: for
   each `c`, the difference is a nonzero polynomial in `β` of degree at most `N` (at most `N` roots),
   or `c` is a root of one fixed nonzero coefficient of degree at most `15 N`.
-* **The heap** (`card_sat_le_sq`, `card_sat_not_balanced_le_sq`): `Heap.HeapData.card_sat_le` and
-  `Heap.card_sat_not_balanced_le` with `α = sqPt 4 c`, `16·N·|E|` pairs `(c, β)`.
-* **`BusModel.mainSoundSq`**: `BusModel.mainSound` with the three challenges, error
-  `errMainSq = 16 N / |E| + (ncv − 1) / |E|`; `errMainSq_le`: at most `2^35 / |E|` when
-  `16 N + ncv ≤ 2^35`.
-* `squares_eq_ofFn`, `expandCh_take`: the transcription's `squares c 4` is `sqPt 4 c`, and is
-  `expandCh`'s first four challenges.
+* **The heap** (`card_fpProd_eq_le_sq`, `card_sat_le_sq`, `card_sat_not_balanced_le_sq`): lists of tuples that are
+  not permutations of each other, a heap that holds (`HeapData.Sat`, its products then equal) while its pushes and
+  pulls are not, or while the bus is not balanced, at no more than `16·N·|E|` pairs `(c, β)`.
+* `squares_eq_ofFn`: the transcription's `squares c 4` is `sqPt 4 c`; `expandCh_alpha`, `expandCh_beta`,
+  `expandCh_gamma`: `expandCh`'s challenges.
 
-Decisions: `expandCh` is the brief's literal list `[c, c², c⁴, c⁸, β, γ]` (with the defaults `0`
-of `List.getD` for a short list); the bus model `B` and its fields are the main line's unchanged,
-only the challenges' shape changes. Nothing here transcribes a source.
+`expandCh` is the list `[c, c², c⁴, c⁸, β, γ]` (with the defaults `0` of `List.getD` for a short list).
+`Pi1.Piop.Bus` bounds round `0` with them (`mainSoundSq`). Nothing here transcribes a source.
 -/
 
 namespace UniSound
@@ -235,8 +231,8 @@ theorem card_fpProd_eq_le_sq {l₁ l₂ : List (Vector K 16)} (h : ¬ l₁.Perm 
   rw [Heap.fpProd_fp_eq_sideProduct, Heap.fpProd_fp_eq_sideProduct]
 
 open Classical in
-/-- **The heap's soundness with squares, counting form**: `Heap.HeapData.card_sat_le` at
-`α = sqPt 4 c`. -/
+/-- **The heap's soundness with squares, counting form**: a well-formed heap whose pushes and pulls are not
+permutations of each other holds at no more than `16·N·|E|` pairs `(c, β)`, `α = sqPt 4 c`. -/
 theorem card_sat_le_sq {D : Heap.HeapData} (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls)
     {N : ℕ} (h₁ : D.pushes.length ≤ N) (h₂ : D.pulls.length ≤ N) :
     (univ.filter fun cb : E × E ↦ D.Sat (FlockSound.sqPt 4 cb.1) cb.2).card ≤
@@ -247,7 +243,7 @@ theorem card_sat_le_sq {D : Heap.HeapData} (hD : D.WellFormed) (hne : ¬ D.pushe
     (card_fpProd_eq_le_sq hne h₁ h₂)
 
 open Classical in
-/-- **The bus's soundness with squares, counting form**: `Heap.card_sat_not_balanced_le` at
+/-- **The bus's soundness with squares, counting form**, at
 `α = sqPt 4 c`: for a well-formed layout realizing the bus of `q`, at most `16·N·|E|` pairs
 `(c, β)` make the heap hold while `q` is not balanced. -/
 theorem card_sat_not_balanced_le_sq {I : Lv42.Protocol.M3Instance}

@@ -23,13 +23,14 @@ challenges evaluate; the lincheck reads it. A zerocheck round's challenge is bad
 (`zcBad`) as the sumcheck's when its claim is false, as the point lemma's for `pin` when it is
 true: at most `2` values either way.
 
-* `point_phase`: with `F_2`-independent fixed weights (`HFixed`) and Boolean residuals, a nonzero
-  residual stays nonzero at `τ` unless a sampled coordinate is bad (one value each).
+* `mle_fullPoint`, `sampledTables_ne`: a table at `τ` is its sampled table (the fixed coordinates bound,
+  `sampledTables`) at the sampled coordinates; with `F_2`-independent fixed weights (`HFixed`) and Boolean
+  residuals, a nonzero residual leaves a nonzero sampled table.
 * `zc_rounds`: from a false starting claim or a nonzero `pin`, the last claim is wrong or `pin`
-  is nonzero at the challenges, unless a round's challenge is bad.
-* **`zerocheck_sound`**: a nonzero residual or a nonzero `pin` leaves the zerocheck's terminal
-  values wrong or `pin` nonzero at its challenges, unless one of `ns + 1 + n'` challenges is bad:
-  `ns` coordinates of one value each, the skip's `2|ι| - 1`, and `2` for each round.
+  is nonzero at the challenges, unless a round's challenge is bad (`card_zcBad_le`).
+
+`Kronecker.lean` assembles the zerocheck's soundness with the sampled coordinates the squares of one challenge
+(`point_phase_sq`, `zerocheck_sound_sq`).
 
 Nothing here transcribes a source.
 -/

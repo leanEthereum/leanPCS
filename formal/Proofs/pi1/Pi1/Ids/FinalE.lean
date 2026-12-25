@@ -16,7 +16,7 @@ public import Pi1.Ids.Model
 
 `finalE` (the code link's reduction after its reads) on a completed transcript of π1-rec4's rounds computes the
 identity model's relations (`relsAt`) at the transcript read as π1-rec3's (`fdD`), combines them, runs the batch's
-sumcheck and its end (`finalE_snd`, `finalE_openings`). `C2`'s leaf chunks read the shape only
+sumcheck and its end (`finalE_eq_end`). `C2`'s leaf chunks read the shape only
 (`heapRelationsE_snd`), so the stacks' layouts are `layoutsOf`.
 -/
 

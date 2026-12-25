@@ -10,15 +10,14 @@ public import Pi1.Flock.Keccak.Holds
 /-!
 # Flock at leanVM's constants with `m` slot bits, and the Keccak-f block's setup
 
-`FlockSound.Leanvm` instantiates the generic theorems (`FlockSound.Flock`) at leanVM's constants with
-`m = 8` slot bits. The constants' facts (`Setup.Valid`: the skip nodes, the fixed coordinates, ring switching) do not
-read `m`, so the same holds for any `m`; here at `m` slot bits:
+`Pi1.Flock.Core.Leanvm` states leanVM's constants and their facts. Those facts (`Setup.Valid`: the skip nodes, the
+fixed coordinates, ring switching) do not read the number of slot bits `m`; here at `m` slot bits:
 
 * `posFinM`, `wordFinM`, `colBitsM`, `cubeMatM`, `colWordM`: a block position, a column word, the column's bits, the
   matrices and the words on the cube (Lv42's indices `jsk + 64 jin`, `jin + 2^m t`);
 * `leanvmSetupM`, **`leanvmSetupM_valid`**: the constants and their facts;
 * **`r1csHoldsM_iff`**: the generic relation on the column's bits is Lv42's `BatchHolds`; `colPackM`: packing;
-* **`card_badM`**: every bad set's size, as `FlockSound.card_bad`.
+* `setupOfM`, **`card_badM`**: the setup of a block, and every bad set's size.
 
 At `m = 11` (`KeccakVm.kWords`), skip `3`, `7 + κ` sampled coordinates and the ring map in tower order, with the
 Keccak-f block's R1CS and constant position, this is **`kSetup F κ`**, the setup of the Keccak verifier's Flock.
@@ -150,7 +149,7 @@ abbrev setupOfM (k l m κ ns : ℕ) (hkl : k + l = 6) (hk : k ≤ 6) (hsize : l 
     (cpos : Fin (2 ^ (Lv42.Parameters.Flock.kSkip + m))) : Setup E k l m κ 7 ns :=
   leanvmSetupM k l m κ ns hkl hk hsize sh (cubeMatM hkl C.A) (cubeMatM hkl C.B) ((posFinM m hkl).symm cpos)
 
-/-- **Every bad set's size** at `m` slot bits (`FlockSound.card_bad`'s): `1` for a sampled coordinate,
+/-- **Every bad set's size** at `m` slot bits: `1` for a sampled coordinate,
 `2^(k+1) − 1` for the skip challenge, `2` for a zerocheck round, `3` for `α`, `2` for a lincheck round, `1` for a
 ring stage. -/
 theorem card_badM (k l m κ ns : ℕ) (hkl : k + l = 6) (hk : k ≤ 6) (hsize : l + m + κ = 7 + ns)

@@ -6,15 +6,13 @@ public import Pi1.Ids.MainLeaf
 @[expose] public section
 
 /-!
-# The identities as polynomials give the heap
+# The identities as polynomials: the heap's leaves
 
-**`hdOf_sat`**: where every identity of `polys D s c1 ch fd c2` is the zero polynomial, the heap read off `C1`
-(`hdOf`) holds at `(α, β) = ((c, c², c⁴, c⁸), β)`, with `T` the committed heap at the points (`heapT`): the tree from
-`treeP` (`tree_of_treeP`), the root from `rootP`, and every block's leaves from its `blockP` at `ω_k`, `k < 2^r`, laid
-end to end from the first leaf (`HeapGood`): a table's rows by the padded leaf (`active_of_leaf`, `padding_of_leaf`,
-the active rows' vanishing polynomial `zActP_eval_eq_zero_iff`), the memory's and the bytecode's cells by their pair
-identity, an unused block's leaves `1`. The bytecode's pull reads the setup's tuple at `(α, ω_x)`
-(`suP_tuple_eval`: `Σ_s eq(α, s) · slot_s(x)`).
+Towards `mainOK_of_polys` (`Pi1.Ids.MainOk`): where every identity of `polys D s c1 ch fd c2` is the zero polynomial,
+the heap read off `C1` (`hdOf`) holds at `(α, β) = ((c, c², c⁴, c⁸), β)`, with `T` the committed heap at the points
+(`heapT`). Here: every block's leaves laid end to end from the first leaf (`laidFrom_mem`, `leavesHold_of`), a
+block's kind fixing its size (`block_kind`, where the shape's heap is good, `HeapGood`), and the bytecode's pull
+reading the setup's tuple at `(α, ω_x)` (`suP_tuple_eval`: `Σ_s eq(α, s) · slot_s(x)`).
 -/
 
 namespace Pi1.Ids

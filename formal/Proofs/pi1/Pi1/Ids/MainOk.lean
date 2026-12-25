@@ -10,9 +10,10 @@ import Pi1.Ids.EvalTables
 # `mainOfPolys`: the identities as polynomials give round `0`'s state
 
 **`mainOK_of_polys`**: where every identity of `polys D s c1 ch fd c2` is the zero polynomial (so the row counts fit),
-the heap read off `C1` holds at `(α, β)` (`hdOf_sat`: `T` the committed heap at the points, the tree from `treeP`, the
-root from `rootP`, each block's leaves from its `blockP`) and the constraint vectors vanish on `V_{r_W}` at `γ`
-(`cvec_of_wP`).
+the heap read off `C1` holds at `(α, β)` (`T` the committed heap at the points, the tree from `treeP`, the root from
+`rootP`, each block's leaves from its `blockP`: `block_holds`; the memory's and the bytecode's fingerprints at `ω_x`,
+`memPullP_eval`, `memPushP_eval`, `bcPullP_eval`, `bcPushP_eval`) and the constraint vectors vanish on `V_{r_W}` at
+`γ` (`cvec_of_wP`).
 -/
 
 namespace Pi1.Ids

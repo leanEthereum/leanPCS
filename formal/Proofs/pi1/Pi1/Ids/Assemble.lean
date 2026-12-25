@@ -7,7 +7,7 @@ public import Pi1.Piop.Narrow4
 @[expose] public section
 
 /-!
-# π1-rec4's PIOP on the chain's words, its errors and its counts
+# π1-rec4's PIOP on the chain's words
 
 **`piop D hT B P br hr hP : RbrPiop (Code.rounds D.shape) Spec.Bytes Words`**: π1-rec4's round-by-round PIOP
 (`Pi1.Piop.uniPiopK4`) for its identity model `ids4 D hT B P br`, the batch `pairBatchRec3 np`, on the code link's
@@ -15,11 +15,7 @@ rounds (`hr : Code.rounds D.shape = rec4Rounds 7 κ valuesCount np`), read on th
 (`RbrPiop.onWords`: the statement the public input and round `0`'s six row counts as read). Its first state is round
 `0`'s relation (`piop_pre_nil`).
 
-**Its errors** (`piop_err`): round `j`'s is at most `errNum j / |E|`, `errNum` explicit (`errNum_*`): round `0` the
-bus's `16 N + ncv − 1` and Flock's first challenge's `2^(7 + κ) − 1`; Flock's rounds the sizes of their bad sets;
-`C2`'s `degSum + degBad + 60`; the values' `nRel + 1 + 30`; a pair round `8 · 2^32`, the last `2 · 2^32`.
-**Its counts** (`piop_count`): the rate answers turning round `j` number at most `errNum j · 2^896`, its challenges
-read off the rate as the layout draws them (`chalsOfDraw`: wide `n`, plain `1`, narrow the first cut).
+Its errors and counts are `Pi1.Ids.Errors`' (`errNum`, `piop_err`, `piop_count`).
 
 `hP`: the identities as polynomials read Flock's transcript but its last round (the map), as `zb` does
 (`zb_front`).

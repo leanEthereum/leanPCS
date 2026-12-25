@@ -6,11 +6,12 @@ public import Pi1.Ids.Realize
 @[expose] public section
 
 /-!
-# The heap read off `C1` realizes the Keccak VM's bus: the boundary and the assembly
+# The heap read off `C1` realizes the Keccak VM's bus: the boundary
 
-The memory's, the bytecode's and the state boundary's tuples of `hdOf` are the instance's boundary rows
-(`memPush_eq`, `memPull_eq`, `bcPush_eq`, `bcPull_eq`, `init_eq`, `fin_eq`; the program's entries by
-`entry_instrOf`), and **`hdOf_realizes`** assembles them with the tables' (`tableSide_perm`).
+The separators (`channelSep_mem_pull`, `channelSep_bc_push`, …), the program's entries (`entry_instrOf`,
+`tupleSlot_entry`), the instance's boundary columns (`column_memCol`, `column_bfcnt`) and blocks (`bndAt`), and the
+boundary rows of the memory's push and the state boundary (`memPush_row`, `init_row`, `fin_row`). `Pi1.Ids.RealizeC`
+proves the other boundary rows and assembles them with the tables' (`hdOf_realizes`).
 -/
 
 namespace Pi1.Ids

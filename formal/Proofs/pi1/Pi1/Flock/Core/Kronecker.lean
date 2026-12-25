@@ -9,8 +9,8 @@ public import Mathlib.Algebra.Polynomial.Expand
 /-!
 # A run of squares of one challenge: the Kronecker substitution
 
-π1-rec3 (`docs/leanvm/rec/SPEC-REC.md` §1.4; `crates/leanvm/statement/src/transcript.rs`,
-`FsShape::draw`, `squares`) derives a run of `m` challenges from one: `c, c², c⁴, …, c^(2^(m-1))`
+π1-rec3 (`docs/pi1.md` §4; `crates/leanvm/statement/src/transcript.rs`,
+`squares`) derives a run of `m` challenges from one: `c, c², c⁴, …, c^(2^(m-1))`
 (`sqPt m c`). A multilinear extension at such a point is a polynomial in `c`: the base-2 Kronecker
 substitution `r_i ↦ c^(2^i)` sends the monomial `Π_{i ∈ S} r_i` to `c^(Σ_{i ∈ S} 2^i)`, distinct
 monomials to distinct powers, so a table that is not zero on the cube stays a nonzero polynomial,
@@ -26,12 +26,11 @@ of degree at most `2^m − 1`, and vanishes at at most `2^m − 1` values of `c`
 * `kronBad m t`, the family version of `Point.lean`'s `pointBad`: the challenges `c` at which every
   table of a family not all zero has a zero extension at `sqPt m c`; at most `2^m − 1` of them
   (`card_kronBad_le`), and outside them some extension is nonzero (`kron_escape`).
-* `point_phase_sq`, `zerocheck_sound_sq`: `Zerocheck.lean`'s `point_phase` and `zerocheck_sound`
-  with the sampled coordinates `τs := sqPt ns c` of one challenge `c` (Flock's zerocheck eq point
-  in π1-rec3, after its fixed coordinates). The `ns` bad sets of one value each become one bad set
-  of at most `2^ns − 1` values of `c`.
+* `point_phase_sq`, `zerocheck_sound_sq`: the zerocheck's point and soundness (on `Zerocheck.lean`'s
+  `sampledTables_ne` and `zc_rounds`) with the sampled coordinates `τs := sqPt ns c` of one challenge `c` (Flock's
+  zerocheck eq point in π1-rec3, after its fixed coordinates): one bad set of at most `2^ns − 1` values of `c`.
 
-Decisions: `kron 0 t` is the constant `t` at the empty cube point; the bad set is a `Finset F`
+`kron 0 t` is the constant `t` at the empty cube point; the bad set is a `Finset F`
 defined classically (as `pointBad`), the family index type `ι` arbitrary. Nothing here transcribes
 a source.
 -/
@@ -228,7 +227,7 @@ theorem point_phase_sq {n' f₀ ns : ℕ} (h : n' = f₀ + ns) {fixed : Fin f₀
   obtain ⟨i, hi⟩ := kron_escape (sampledTables_ne h hf hbool hne) hgood
   exact ⟨i, by rwa [mle_fullPoint]⟩
 
-/-- **The zerocheck's soundness, with squares.** `zerocheck_sound` with the sampled coordinates
+/-- **The zerocheck's soundness, with squares.** With the sampled coordinates
 `τs := sqPt ns c`: a nonzero residual (Boolean, with `F_2`-independent fixed weights) or a nonzero
 constant-position table leaves the terminal values wrong or the table nonzero at the challenges,
 unless `c` (at most `2^ns − 1` values), the skip challenge or a round's challenge is bad. -/

@@ -7,11 +7,11 @@ public import Pi1.Rounds.Piop3
 @[expose] public section
 
 /-!
-# π1-rec3's rounds on the Keccak verifier: identity model, states, errors
+# π1-rec3's rounds on the Keccak verifier: identity model, states
 
-The rounds are π1-rec3's (`UniSound.rec3Rounds`: `C1` and `c, β, γ`; Flock's; `C2` and `t`; the values and `ρ, λ`;
-`np` pair rounds; the last plain round), the batch's rounds abstract (`UniSound.PairBatch`). π1-rec4's PIOP
-(`Pi1.Piop.Rec4`) reads its transcript as π1-rec3's and uses these states.
+The rounds are π1-rec3's (`C1` and `c, β, γ`; Flock's; `C2` and `t`; the values and `ρ, λ`; `np` pair rounds; the
+last plain round), the batch's rounds abstract (`UniSound.PairBatch`). π1-rec4's PIOP (`uniPiopK4`,
+`Pi1.Piop.Sound4b`) reads its transcript as π1-rec3's and uses these states (`uniSK3`, `uniPreK3`, `uniPostK3`).
 
 **The identity model** (`UniIdsK3 F rel F3 np`): the relation before round `0` (`rel s c`, the Keccak VM's
 arithmetization on `C1`'s candidate), Flock's predicate `KFlockHolds F κ` on `2^(11 + κ)` cells, three commitments,
