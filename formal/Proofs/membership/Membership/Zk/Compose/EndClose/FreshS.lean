@@ -182,7 +182,8 @@ theorem chalData_length {st : Bytes} (hst : st.length = 40) (root : Digest320) (
 /-- `chalState` is the zero state absorbing the challenge's data. -/
 theorem chalState_eq {st : Bytes} (hst : st.length = 40) (root : Digest320) (v : E) :
     chalState st root v = Common.absorb Common.KState320.zero (block320 (chalData st root v)) := by
-  rw [chalState, firstInput_eq, List.take_of_length_le (le_of_eq (chalData_length hst root v))]
+  rw [chalState, firstInput_eq,
+    List.take_of_length_le (l := chalData st root v) (i := rate) (le_of_eq (chalData_length hst root v))]
 
 /-- **The challenge's input has the zero capacity.** -/
 theorem chalState_cap (st : Bytes) (root : Digest320) (v : E) :
@@ -227,30 +228,39 @@ theorem chalData_window {st : Bytes} (hst : st.length = 40) (root : Digest320) (
   have hr : (Spec.LeanPcs.digestBytes root).length = 40 := LeanPcs.digestBytes_length _
   have hl : ∀ x : E, (Spec.elementBytes x).length = 24 := fun x ↦ by
     simp [Spec.elementBytes, LeanPcs.length_elementBytes]
+  have h3 : (((Spec.LeanPcs.digestBytes root).drop 16).take 24).length = 24 := by simp [hr]
   have h2 : Spec.elementBytes (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2 =
       (Spec.LeanPcs.digestBytes root).drop 16 := by
-    have h3 : (((Spec.LeanPcs.digestBytes root).drop 16).take 24).length = 24 := by simp [hr]
-    rw [Spec.Membership.rootHalves, Spec.elementBytes, Spec.elementOfBytes,
-      Base.Keccak.elementBytes_elementOfBytes h3, List.take_of_length_le (by simp [hr])]
-  unfold chalData
-  simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, ← List.append_assoc]
-  rw [List.drop_append_of_le_length (by simp [hst, hl]), List.drop_append_of_le_length (by simp [hst, hl]),
-    List.take_append_of_le_length (by simp [hst, hl, List.drop_append_eq_append_drop]),
-    List.take_append_of_le_length (by simp [hst, hl, List.drop_append_eq_append_drop])]
-  simp [List.drop_append_eq_append_drop, hst, hl, ← h2]
+    show Spec.elementBytes (Spec.elementOfBytes (((Spec.LeanPcs.digestBytes root).drop 16).take 24)) = _
+    rw [Base.Keccak.elementBytes_elementOfBytes h3, List.take_of_length_le (by simp [hr])]
+  set z : Bytes := List.replicate 8 0
+  have e : chalData st root v =
+      (st ++ (z ++ Spec.elementBytes (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1)) ++
+        (z ++ (Spec.elementBytes (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2 ++
+          (z ++ Spec.elementBytes v))) := by
+    simp [chalData, z, List.append_assoc]
+  have hA : (st ++ (z ++ Spec.elementBytes (Spec.Membership.rootHalves
+      (Spec.LeanPcs.digestBytes root)).1)).length + 8 = 80 := by
+    simp [hst, hl, z]
+  rw [e, ← hA, List.drop_append, List.drop_eq_nil_of_le (by omega), List.nil_append, Nat.add_sub_cancel_left,
+    List.drop_left' (by simp [z]), List.take_left' (hl _), h2]
 
 /-- The bytes `80 … 103` of a padded block of `54` bytes are zero. -/
 theorem padBlock_window {d : Bytes} (hd : d.length = 54) :
     ((padBlock d).drop 80).take 24 = List.replicate 24 0 := by
   refine List.ext_getElem? fun i ↦ ?_
   rcases Nat.lt_or_ge i 24 with hi | hi
-  · simp only [List.getElem?_take, hi, ↓reduceIte, List.getElem?_drop, List.getElem?_replicate, padBlock,
-      List.getElem?_modify]
-    rw [if_neg (by simp [rate]; omega), if_neg (by omega),
-      List.getElem?_append_right (by omega), List.getElem?_replicate]
-    simp [hd, rate]
-    omega
-  · simp [List.getElem?_take, hi, List.getElem?_replicate, show ¬ i < 24 by omega]
+  · have h1 : (d ++ List.replicate (rate - d.length) 0)[80 + i]? = some 0 := by
+      rw [List.getElem?_append_right (by omega), List.getElem?_replicate]
+      simp only [hd, rate]
+      split_ifs with h
+      · rfl
+      · omega
+    have h2 : ¬ rate - 1 = 80 + i := by unfold rate; omega
+    have h3 : ¬ d.length = 80 + i := by omega
+    simp only [List.getElem?_take, hi, ↓reduceIte, List.getElem?_drop, padBlock, List.getElem?_modify, h1, h2,
+      h3, Option.map_eq_map, Option.map_some, List.getElem?_replicate]
+  · simp [show ¬ i < 24 by omega]
 
 /-- **A challenge's input is an input of its root's out-of-domain point only at a `BadRoot`**: the two blocks agree
 on bytes `80 … 103`, the root's last `24` and the padding's zeros. -/
@@ -365,7 +375,7 @@ theorem prEvent_not_readyG_le {Fam : Digest320 → Common.KState320 → Prop} (h
       exact h2 ⟨_, (hL.cacheQuery (.inl key) d) _ hk, x, hx, rfl⟩
     · by_contra hk
       exact h3 ⟨_, (hL.cacheQuery (.inl key) d) _ hk, x, hx, r, β, m, hch, hm, rfl⟩
-  · rw [← mul_add, ← add_mul, one_div, div_eq_mul_inv, List.length_map, List.length_cons]
+  · rw [one_div, ← add_mul, ← add_mul, div_eq_mul_inv, List.length_map, List.length_cons]
     gcongr
     push_cast
     have : (s.edges.length : ℝ≥0∞) ≤ N := by exact_mod_cast hs
@@ -602,7 +612,7 @@ theorem commit_readyF_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
       (le_of_eq ?_))
   · rcases hw with hn | ⟨C, hC, hr⟩
     · exact Or.inl hn
-    · exact Or.inr ⟨C, hC, fun hh ↦ hr ⟨hh.1, hh.2, fun _ h ↦ absurd h List.not_mem_nil⟩⟩
+    · exact Or.inr ⟨C, hC, fun hh ↦ hr ⟨hh.1, hh.2.1⟩⟩
   · simp [commitBoundG, commitBoundF, attemptBoundG]
 
 /-! ## The challenge -/
@@ -626,8 +636,7 @@ theorem sampleWith_chal {M : Type → Type} [Monad M] [LawfulMonad M] (π : Kecc
       (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v].flatMap
         (fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = chalData st root v from rfl,
     chainHashWith_eq]
-  simp only [bind_map_left, map_eq_bind_pure_comp, Function.comp_def, shakeCoord]
-  rfl
+  simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, shakeCoord]
 
 /-- **A challenge after a root whose inputs are new with their messages free** falls in a set as a uniform state's
 does, but for `(|edges| + 1) / 2^512`. -/
@@ -642,7 +651,7 @@ theorem prEvent_chal_le {st : Bytes} (hst : st.length = 40) {s : RomSim} {c : Ro
   rw [sampleWith_chal, runS_map, prEvent_map]
   have hm : HFreeAt s c (firstInput (chalData st root v))
       (block320 (shakePadBlock ((chalData st root v).drop rate))) := by
-    rw [List.drop_eq_nil_of_le (le_of_eq (chalData_length hst root v).symm)]
+    rw [List.drop_eq_nil_of_le (as := chalData st root v) (i := rate) (le_of_eq (chalData_length hst root v))]
     exact hh _ ⟨v, rfl⟩
   exact shakeTwoCalls_le hok _ (by rw [chalData_length hst]; rfl) (hr _ ⟨v, rfl⟩) hm B
 

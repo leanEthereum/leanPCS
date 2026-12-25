@@ -104,9 +104,9 @@ theorem prEvent_tailBytes_eq (t : Vector UInt8 24) :
 /-- A uniform answer's challenge is the element of its digest's last `24` bytes. -/
 theorem shakeCoord_eq (y : Common.KState320) :
     shakeCoord (state320Equiv.symm y) = Spec.elementOfBytes (tailBytes y.1.1).toList := by
-  rw [shakeCoord, digestBytes_stateDigest320]
-  congr 1
-  refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
+  unfold shakeCoord
+  rw [digestBytes_stateDigest320]
+  refine congrArg Spec.elementOfBytes (List.ext_getElem (by simp) fun j h1 h2 ↦ ?_)
   simp [tailBytes]
 
 /-- **A uniform answer's challenge takes a value with probability at most `2^-192`.** -/
@@ -153,11 +153,11 @@ theorem prEvent_shakeCoord_mem_le (S : Finset E) :
 /-- **A uniform answer's challenge lies in `K`** with probability at most `2^-128`. -/
 theorem prEvent_shakeCoord_inK :
     Pr{let y ← $ᵗ Common.KState320}[inK (shakeCoord (state320Equiv.symm y)) = true] ≤ 1 / 2 ^ 128 := by
-  refine (prEvent_mono _ _ _ fun y hy ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, hy⟩).trans
-    ((prEvent_shakeCoord_mem_le (Finset.univ.filter fun e : E ↦ inK e = true)).trans ?_)
-  have hc : ((Finset.univ.filter fun e : E ↦ inK e = true).card : ℝ≥0∞) ≤ 2 ^ 64 := by
-    exact_mod_cast card_filter_inK_le
-  refine (mul_le_mul_right' hc _).trans (le_of_eq ?_)
+  obtain ⟨S, hS, hc⟩ : ∃ S : Finset E, (∀ e, inK e = true → e ∈ S) ∧ S.card ≤ 2 ^ 64 :=
+    ⟨_, fun e he ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ e, he⟩, card_filter_inK_le⟩
+  refine (prEvent_mono _ _ _ fun y hy ↦ hS _ hy).trans ((prEvent_shakeCoord_mem_le S).trans ?_)
+  have hc' : (S.card : ℝ≥0∞) ≤ 2 ^ 64 := by exact_mod_cast hc
+  refine (show (S.card : ℝ≥0∞) * (1 / 2 ^ 192) ≤ 2 ^ 64 * (1 / 2 ^ 192) by gcongr).trans (le_of_eq ?_)
   rw [show (2 : ℝ≥0∞) ^ 192 = 2 ^ 64 * 2 ^ 128 by rw [← pow_add], one_div, one_div,
     ENNReal.mul_inv (Or.inl (by simp)) (Or.inl (by simp)), ← mul_assoc,
     ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
@@ -228,7 +228,8 @@ theorem chainHashWith_eq {M : Type → Type} [Monad M] [LawfulMonad M] (π : Kec
     (data : Spec.Bytes) :
     Spec.Membership.chainHashWith π data =
       (fun y ↦ Spec.LeanPcs.digestBytes (stateDigest320 y)) <$> shakeStateWith π data := by
-  simp only [Spec.Membership.chainHashWith, shake256_320With, map_bind, map_pure]
+  simp only [Spec.Membership.chainHashWith, shake256_320With, map_eq_bind_pure_comp, bind_assoc, pure_bind,
+    Function.comp_def]
   rfl
 
 /-! ## A message free in `H` -/
@@ -414,7 +415,6 @@ theorem shakeTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data :
           simp at this
   obtain ⟨next2, hdist2, -⟩ := simStep_fresh hfresh
   rw [hdist2.prEvent_eq, prEvent_map]
-  exact le_rfl
 
 end LeanPcs.Zk.Masked
 
