@@ -1,6 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The lemmas are `KeccakVmProofs.Lv42`'s
--- `Arithmetization/Completeness/{Bus,Satisfied}.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), which hold for
--- any instruction set.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The lemmas are leanerVM's
+-- `lean_vm/LeanVM/Arithmetization/Completeness/{Bus,Satisfied}.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), which hold
+-- for any instruction set.
 module
 
 public import KeccakVmProofs.KeccakArith.Rows
@@ -9,8 +9,7 @@ public import KeccakVmProofs.KeccakArith.Rows
 # The channels of a list of sends
 
 What a list of `(channel name, message)` pairs carries on one channel (`chanOf`), and what a row of the opcode-table
-shape (`sendsOf`) sends on each of the six channels. Lv42 has these next to its instruction set's witness builder;
-they are about messages only.
+shape (`sendsOf`) sends on each of the six channels. They are about messages only.
 -/
 
 @[expose] public section

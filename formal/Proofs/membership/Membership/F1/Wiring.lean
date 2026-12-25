@@ -9,7 +9,7 @@ public import Base.Kc3.Protocol
 @[expose] public section
 
 /-!
-# `Kc5`: the half domain's wiring, the terms, ownership and the pole condition (P5z)
+# The half domain's wiring, the terms, ownership and the pole condition (P5z)
 
 Abstract over a field `K` (the labels and the extracted witness are `K`-valued, `docs/membership.md` §5).
 

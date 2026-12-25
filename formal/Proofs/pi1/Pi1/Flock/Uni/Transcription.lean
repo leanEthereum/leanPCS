@@ -11,35 +11,26 @@ public import KeccakVmProofs.UniStatement.BasicFacts
 # The transcription lemmas: the code's evaluators are the soundness proof's objects
 
 Flock's verifier (`UniStatement.Flock`) computes with `List`s, `Array`s and folds; the soundness proof
-(`FlockSound`) speaks of `interp`, `lag`, `eqP`, `mle`, `matMle`. Here, symbolically (nothing evaluates
-`E` in the kernel, nor builds a large array):
+(`FlockSound`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
+a large array):
 
-* **the skip** (item 1): `phi` is `F_2`-linear (`phi_xor`), the nodes `φ(0), …, φ(2^n − 1)` (`n ≤ 7`) are
-  an `F_2`-subspace (`phi_add_mem`), so every node's denominator is the window's
-  (`windowDenominator_eq`); `lagrangeWeights` are the Lagrange basis at the point (`lagrangeWeights_skip`),
-  `lagrangeInterpolate` of zeros and the coset values is `interp` (`lagrangeInterpolate_skip`);
-* **the constants** (item 2): `phi` is `φ_8` (`phi_eq`), `fixedChallenges` is `fixedPt`
-  (`fixedChallenges_eq`, `ptOf_fixed_append`);
-* **the cube forms** (item 3): `eqKernel`, `multilinearEval`, `eqEval`, `knownWeights`; hence the pending
-  reduction's claim is `rlc + known` (`pending_claim`) and its terminal the product of extensions
-  (`pending_terminal`);
-* **the matrices** (item 4): the stacks' extension is `matMle` (`mleArr_flockMatrixStack`), so
-  `PendingHolds`' sum is the product sum (`pending_sum`, `pendingHolds_iff`);
-* **the main line** (`k = l = 3`, points as `List.ofFn`): `tx_fixedChallenges_getD`, `tx_interp`,
-  `tx_claim`, `tx_sum`, the forms `Catch.lean` consumes;
-* **the ring switch** (items 5 and 6, `Tower.lean`): `towerCoefficients` gives the ring claim's value
-  (`ringClaim_code`) and `towerTarget` the target `Σ_i x^i Φ_tower(s_i)` (`towerTarget_eq_target`);
-* **`FlockTx`**, all of them at the main line, in the form `lean-flock-link`'s `Tx` takes; **`flockTx`**.
+* **the skip**: `phi` is `F_2`-linear (`phi_xor`) and every node's denominator is the window's
+  (`windowDenominator_eq`, both `KeccakVmProofs.UniStatement.FlockFacts`'s); `lagrangeWeights` are the Lagrange
+  basis at the point (`lagrangeWeights_skip`), `lagrangeInterpolate` of zeros and the coset values is `interp`
+  (`lagrangeInterpolate_skip`);
+* **the constants**: `phi` is `φ_8` (`phi_eq`, `FlockFacts`'), `mediumGenerator_eq`, `fixedChallenges` is `fixedPt`
+  (`fixedChallenges_eq`);
+* **the cube forms**: `eqKernel` (`eqKernel_cube`), `eqEval` (`eqEval_eq`);
+* **at `k = l = 3`** (points as `List.ofFn`): `tx_fixedChallenges_getD`, `tx_interp`.
 
-The skip's lemmas hold for any `k ≤ 6`, the pending reduction's for any `k + l = 6` (`k = 0` included:
-its one Lagrange weight is `1`, `tx_lag_zero`).
+The skip's lemmas hold for any `k ≤ 6`.
 -/
 
 namespace FlockSound.Uni
 
 open UniStatement UniSound LeanVM.Parameters Finset Polynomial
 
-/-! ## The constants (item 2) -/
+/-! ## The constants -/
 
 theorem mediumGenerator_eq : Flock.mediumGenerator = Lv42.Parameters.Flock.g0 := rfl
 
@@ -51,7 +42,7 @@ theorem fixedChallenges_eq : Flock.fixedChallenges = List.ofFn fixedPt := by
     Flock.fixedChallenges, phi_eq, UniSound.epow_eq_pow, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
     div_eq_mul_inv]
 
-/-! ## The skip's nodes and weights (item 1) -/
+/-! ## The skip's nodes and weights -/
 
 /-- **A Lagrange basis polynomial at `z`**, its nodes indexed through `e : ι ≃ Fin N` by numbers. -/
 theorem tx_basis_eval {ι : Type*} [Fintype ι] [DecidableEq ι] {N : ℕ} (e : ι ≃ Fin N) (w : ℕ → E)
@@ -141,7 +132,7 @@ theorem lagrangeInterpolate_skip (k : ℕ) (hk : k ≤ 6) (coset : List E) (z : 
     rw [List.getD_append_right _ _ _ _ (by simp)]
     simp
 
-/-! ## The cube forms (item 3) -/
+/-! ## The cube forms -/
 
 /-- Appending a coordinate `r` multiplies `cubeEq` by the factor of `x`'s top bit. -/
 theorem tx_cubeEq_snoc (ps : List E) (r : E) (x : ℕ) :
@@ -241,7 +232,7 @@ theorem tx_cubeFin_split {k l : ℕ} (cy : Cube (k + l)) :
   conv_lhs => rw [← append_lowPart_highPart cy]
   exact cubeFin_append_val _ _
 
-/-! ## The main line's forms (`k = l = 3`, the points as `List.ofFn`) -/
+/-! ## The forms at `k = l = 3`, the points as `List.ofFn` -/
 
 /-- `getD` of `List.ofFn f` in range is `f i`. -/
 theorem tx_getD_ofFn {n : ℕ} (f : Fin n → E) {i : ℕ} (hi : i < n) :

@@ -15,7 +15,6 @@ import Base.Facts
 * **`pullP_eval`**, **`pushP_eval`**: a table's pull and push products at a point where its columns are a row of `K`
   are the fingerprints' products of the instance's flushes of that side at the row (`rowTuplesK`), by
   `KeccakVmProofs.Tables.flushes_eq`.
-* **`memPullP_eval`**: the memory's pull fingerprint at `ω_x` is the fingerprint of its tuple.
 -/
 
 namespace Pi1.Ids

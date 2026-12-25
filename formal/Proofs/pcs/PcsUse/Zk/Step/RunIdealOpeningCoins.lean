@@ -13,7 +13,7 @@ Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIde
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
 `idealDriver_coins_le_proved`, step S5c of the opening from a fresh start
-(`RunIdealOpening.lean`'s `idealDriver_coins_le`): in the ideal driver's run of the script of an
+(`RunIdealOpening.lean`): in the ideal driver's run of the script of an
 opening, the challenges of level `0` are six uniform fold challenges and positions of the law
 `zkQueries`.
 

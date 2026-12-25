@@ -9,15 +9,12 @@ import PcsUse.Basic
 
 The three games of `Security.Recursion.KnowledgeSoundnessReduction` (the knowledge-soundness experiment, traced; π1's
 experiment with `pi1Adversary`; the collision experiment) share their first part: the setups, then the adversary, its
-calls recorded (`pre`). Each then checks the frame: the traced check (`acceptsT`), π1's check by its recorded graph
-(`pi1Accepts`), the collision adversary's `h40` inputs. With the permutation fixed (`Recursion.Couple`), each check is
-a value of the first part's outcome (`acceptsAt`, `pi1At`, `collisionAt`), and **a break is one of three events of
-these values** (`break_cases`): π2 fails (`Pi2.Sound.Pi2Fails`); the claims of the frame's statement and of the
-contract's differ, an `h40` collision of the collision adversary's; or π1, given π2's extractor's stream and the
-frame's first three openings, is accepted by its recorded graph with Keccak-f[1600] as its Fiat–Shamir and π1's
-extractor finds no valid execution.
-
-**`knowledgeSoundnessReduction_of`**: π2's soundness (`Pi2.Sound.Pi2Sound`) gives the reduction.
+calls recorded (`pre`; `experimentT_eq`, `pi1Experiment_eq`, `collisionExperiment_eq`). Each then checks the frame:
+the traced check (`acceptsT`), π1's check by its recorded graph (`pi1Accepts`), the collision adversary's `h40` inputs.
+With the permutation fixed (`Recursion.Couple`), each check is a value of the first part's outcome (`acceptsAt`,
+`pi1At`, `collisionAt`; `atPerm_mainSuffix`, `atPerm_pi1Suffix`, `atPerm_collisionSuffix`). `Recursion.End` splits a
+break into three events of these values (`break_cases`) and proves the reduction from π2's soundness
+(`knowledgeSoundnessReduction_of`).
 -/
 
 @[expose] public section

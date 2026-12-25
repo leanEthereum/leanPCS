@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Membership.Claims.Cube
+public import Membership.F0.Basis
 public import LeanVM.Pcs.Zk.Alg.Layout
 public import Spec.Membership.Verifier
 public import Membership.Statement

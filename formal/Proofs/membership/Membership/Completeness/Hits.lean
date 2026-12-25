@@ -34,14 +34,6 @@ open LeanPcs (Digest320)
 open Membership.Soundness (pend)
 open PcsUse.Chain (KRun stateOf chalOf)
 
-/-! ## Records of staged computations -/
-
-section AlwaysR
-
-variable {ε α β : Type}
-
-end AlwaysR
-
 /-- A transcript's part is in the transcript. -/
 theorem sub_right (T T' : PermutationTranscript) : ∀ e ∈ T', e ∈ T ++ T' := fun _ h ↦ List.mem_append_right _ h
 

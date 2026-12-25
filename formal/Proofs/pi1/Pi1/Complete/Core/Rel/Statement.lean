@@ -1,4 +1,4 @@
--- New here: the relations at `t` on the honest values, their degenerate challenges, and what is claimed of them.
+-- New here: the relations at `t` on the honest values, their degenerate `β`, and what is claimed of them.
 module
 
 public import Pi1.Complete.Core.Rel.TraceFacts
@@ -14,16 +14,14 @@ code link's pure verifier, which `Pi1.Sound.Code.reduce_obsEq` shows `Spec.Pi1.r
 honest prover sends (`Spec.Pi1.Prover.valuesAt`) and the row counts it sends; Flock's ring-switch claim excepted
 (Flock's facts). **`honestStacks`** are the words it commits.
 
-The degenerate challenges:
+The degenerate challenge, **`BadBeta`**: a pulled tuple's fingerprint (`fingerprint`), or the initial state's,
+vanishes (then a table's pull product, a memory cell's or an instruction's final fingerprint, or `expected_root`'s
+denominator is zero). For given weights at most `|pulled| + 1` values of `β` (`Rel/Bad.lean`'s `badBeta_card`).
+The count of `t`'s digits the verifier takes at a shape is `Pi1.Sound.Code.digitCount` (the digits, `digitsAt`).
 
-* **`BadBeta`**: a pulled tuple's fingerprint, or the initial state's, vanishes (then a table's pull product, a
-  memory cell's or an instruction's final fingerprint, or `expected_root`'s denominator is zero). For given weights
-  at most `|pulled| + 1` values of `β` (`badBeta_card`);
-* **`BadT`**: `t` is a point `ω_j` of `V_R`, `R = digitCount shape` the count of `t`'s digits the verifier takes: a root
-  of `w_R`, hence of every `w_r`, `r ≤ R`. At most `2^R` values (`badT_card`).
-
-**`RelationsAtT`** is what this part proves: on a trace with its facts (`TraceFacts`) and non-degenerate `β`, `t`,
-`C2` is made (`c2Of` is some) and every relation at `t` holds on the honest stacks.
+**`RelationsAtT`** is what this part proves: on a trace with its facts (`TraceFacts`) at a deployed shape's sizes
+(`DeployedSizes`) and a non-degenerate `β`, `C2` is made (`c2Of` is some) and every relation at `t` holds on the
+honest stacks, at every `t`.
 -/
 
 @[expose] public section

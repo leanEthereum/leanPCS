@@ -13,8 +13,7 @@ From the trace of a chain program's rounds (`RoundsTrace`), run from a channel w
 * `trace_links`, `trace_drawn`: each message starts with the state the previous draw left (the channel's for the
   first), and each draw's sponge run is in the calls;
 * `trace_zeros`: the values required zero are the channel's, then each round's (`P.zeros` of the transcript before
-  it and its message);
-* `trace_fits`: the transcript fits the rounds (`DoneFits`) when the layout does.
+  it and its message).
 -/
 
 @[expose] public section

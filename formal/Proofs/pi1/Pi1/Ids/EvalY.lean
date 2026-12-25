@@ -11,14 +11,15 @@ import LeanVM.Parameters.Field
 @[expose] public section
 
 /-!
-# `y(t)` is its own merged point off `Z_bad`'s roots; the constraint quotient's identity at `t`
+# `y(t)` is its own merged point off `Z_bad`'s roots
 
 * `y(t)`, the `SHA3` coordinate functionals at `t`, is the coordinate functionals' polynomials at `t`
   (`coordinatesAtE_getD`); `Z_bad(t) = (y_0(t) + t)(y_0(t) + p_0)` (`zb_eval`).
 * **`merged_y`**: off `Z_bad`'s roots, no `C1` point extends `y(t)` (the digits start with `t ≠ y_0(t)`, Flock's
   point with `p_0 ≠ y_0(t)`, `relsAt_kinds`), so `y(t)` is its own merged point, and a slot reads `q_flock`'s claim
-  at `(bits(j), y(t))` (`evOK`).
-* **`wP_eval`**: the constraint quotient's identity at `t` (trivially at `Z_bad`'s roots).
+  at `(bits(j), y(t))`.
+
+`EvalAll.lean` proves the constraint quotient's identity at `t` from it (`wP_eval`).
 -/
 
 namespace Pi1.Ids

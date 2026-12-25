@@ -10,8 +10,8 @@ public import LeanVM.ToMathlib.List
 # The honest constraint relation
 
 Among the honest relations at `t` (`honestRelations`) is the constraint relation on the tables' parts the verifier
-makes from the values at `t` (`mainRelsE`) and the constraint quotient's value it reads (`honestConstraint`,
-`honestConstraint_mem`). **`constraint_holds`**: it holds on the honest stacks when each table's read is, at its power,
+makes from the values at `t` (`mainRelsE`) and the constraint quotient's value it reads
+(`honestConstraint`). **`constraint_holds`**: it holds on the honest stacks when each table's read is, at its power,
 its prover's part's numerator at `t`, the parts' numerators and the public part's are exact, and the value read is
 `Q_W(t)` (the shape valid: the digits, the heights below `r_W`, `1 ≤ r_W`, six parts are this module's).
 -/

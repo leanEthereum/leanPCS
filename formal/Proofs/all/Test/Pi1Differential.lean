@@ -6,15 +6,16 @@ import Spec.Pi1.Data.Shapes
 /-!
 # π1-rec4: the Lean verifier against the Rust's
 
-`lake exe pi1-differential <vectors>`: the vectors file of `crates/leanvm/univariate/tests/lean_keccak_vectors.rs`
-(random, accepting, mutated and the committed real proofs at 8, 128 and 400 signatures). For each vector the Lean
-verifier (`Spec.Pi1.reduce` on `E` with the Keccak-256 chain) must give the Rust's contract IV, error, every
-challenge drawn, every value required zero, verdict, relations' count, out-of-domain answers, stacks' variables and
-claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims must be the vector's leanPCS claims byte for
-byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on the vector (`Graph.run`: the wide and
-narrow draws and the ring-switch weight included), must give what `verify` gives. The terminal vectors check the
-Keccak-f block's structured and walked terminals. Then `record` at the reference and benchmark shapes must be the
-Rust's recorded graphs (`Data/Graph.lean`, `Data/Graph8.lean`), node for node.
+`lake exe pi1-differential VECTORS TABLES BLOCK` (`TABLES`, `BLOCK`: the outputs of
+`crates/leanvm/statement/tests/lean_keccak_{tables,block}.rs`). `VECTORS` is the file of
+`crates/leanvm/univariate/tests/lean_keccak_vectors.rs` (random, accepting, mutated and the committed real proofs at 8,
+128 and 400 signatures). For each vector the Lean verifier (`Spec.Pi1.reduce` on `E` with the Keccak-256 chain) must
+give the Rust's contract IV, error, every challenge drawn, every value required zero, verdict, relations' count,
+out-of-domain answers, stacks' variables and claims (point and value); on the real proofs `Spec.Pi1.verify`'s claims
+must be the vector's leanPCS claims byte for byte; and the graph `Spec.Pi1.record` records at the vector's shape, run on
+the vector (`Graph.run`: the wide and narrow draws and the ring-switch weight included), must give what `verify` gives.
+The terminal vectors check the Keccak-f block's structured and walked terminals. Then `record` at the reference and
+benchmark shapes must be the Rust's recorded graphs (`Data/Graph.lean`, `Data/Graph8.lean`), node for node.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1

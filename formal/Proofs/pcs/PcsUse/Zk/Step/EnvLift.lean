@@ -12,7 +12,8 @@ at a point before it programs it. `toE` turns the one into the other: a record d
 programming asked of `H` first (`lspecToE`). In the two-oracle random-oracle model the two run
 alike (`relTriple_toE`): the record does nothing there, and the answer of `H` at the point is
 overwritten. `envOps` is the game's calls in an environment, so that a Merkle-lazy commitment or
-opening run with them is an environment's computation (`toE_lazyOps`: it is `toE` of the game's).
+opening run with them is an environment's computation (`toE_lazyOps_hash`, `toE_lazyOps_perm`,
+`toE_lazyOps_program`, `toE_lazyOps_note`, `toE_lazyOps_lift`: each is `toE` of the game's).
 -/
 
 @[expose] public section

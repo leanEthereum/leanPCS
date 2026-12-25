@@ -22,7 +22,7 @@ The proof moves the game to the two random oracles of leanPCS's transfer (`LeanP
 simulator answers the adversary's calls: a query that completes a sponge path of a message `m` is
 answered with `m`'s random-oracle answer, fresh, since the cache holds only the answers of the
 paths before (`SpongeKit.CacheInv`). Each of the `Q` steps costs `b / 2^320` (`prEvent_stepBad_le`,
-`prEvent_run_stepBad_le`).
+`prEvent_simRun_le`).
 -/
 
 @[expose] public section

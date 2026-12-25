@@ -1,4 +1,4 @@
--- New here: the binding's quadratic charge within `Security.Pi1.completenessBound`; the point draw from its chain.
+-- New here: the binding's quadratic charge within `Security.Pi1.completenessBound`.
 module
 
 public import Pi1.Complete.Bad.Bind.Chain
@@ -8,13 +8,9 @@ public import Pi1.Complete.Bad.Small
 /-!
 # The binding's charge within the completeness bound
 
-`badBoundCol k` charges `2^-160` a call and `k` collisions a pair of calls. With at most `2^1283` collisions a pair it is
-at most `badBound2`, the charge `Security.Pi1.completenessBound` makes (**`badBoundCol_le_badBound2`**); `BadBound` is
-monotone (**`BadBound.mono`**).
-
-**The point draw from its chain** (**`PointChain`**): the honest point draw is the last call of a sponge chain whose
-calls are all edges of the final edges. Then `PointQueried` holds up to a broken capacity chain (`CapChain`,
-`pointQueried_of_chain`).
+`badBoundCol k` charges `2^-160` a call and `k` collisions a pair of calls. With at most `2^1283` collisions a pair it
+is at most `badBound2`, the charge `Security.Pi1.completenessBound` makes (**`badBoundCol_le_badBound2`**); `BadBound`
+is monotone (**`BadBound.mono`**).
 -/
 
 @[expose] public section
@@ -39,8 +35,6 @@ theorem badBoundCol_le_badBound2 {k : ℕ} (hk : k ≤ 2 ^ 1283) (Q : Nat) : bad
   have hk' : (k : ℚ) ≤ 2 ^ 1283 := by exact_mod_cast hk
   calc ((Q : ℚ) + 2 ^ 34) ^ 2 * (k : ℚ) / 2 ^ 1599 ≤ ((Q : ℚ) + 2 ^ 34) ^ 2 * 2 ^ 1283 / 2 ^ 1599 := by gcongr
     _ = ((Q : ℚ) + 2 ^ 34) ^ 2 / 2 ^ 316 := by ring
-
-/-! ## The point draw from its sponge chain -/
 
 end Pi1.Complete.Bad
 

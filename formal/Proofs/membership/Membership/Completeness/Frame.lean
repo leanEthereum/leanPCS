@@ -15,8 +15,7 @@ public import PcsUse.Honest
   address is not zero) and a 40-byte statement parses back: the PIOP contract's input `claim ‖ transcript`, the
   statement;
 * **`verifyBytes_honest`**: leanPCS's verifier, over a function `g`, accepts the honest opening of an honest commitment
-  over `g` at any point, on the bytes of the claim whose value is the words' extension there;
-* **`wellFormed_claimBytes`**: a claim's bytes at a valid shape are well-formed (`Spec.Frame.wellFormed`).
+  over `g` at any point, on the bytes of the claim whose value is the words' extension there.
 -/
 
 @[expose] public section

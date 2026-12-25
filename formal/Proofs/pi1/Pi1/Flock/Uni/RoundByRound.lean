@@ -8,28 +8,10 @@ import Pi1.Rounds.PiopSound
 @[expose] public section
 
 /-!
-# Round by round, from bad challenges
+# A round's bad challenges, counted
 
-`FlockSound`'s theorems are deterministic: a run whose checks pass and whose claims are true has
-a satisfied relation or a challenge in its bad set, each bad set a function of the run before its
-challenge, of a bounded size. The interface (`UniSound.FlockSound`) asks for Flock's soundness
-**round by round** on the transcript `Done`. This module turns the first into the second, for any
-chain program:
-
-* a **bad family** `B qf done msg pre`: the bad set of the challenge that follows the completed
-  rounds `done`, the round's message `msg` and its challenges `pre` so far, for the column `qf`;
-* **the state** `stateOf B qf done`: `FlockHolds κ qf`, or some challenge of `done` is in its bad
-  set (`HitIn`);
-* `stateOf_nil`: at the start, only the relation (the interface's `S_nil`);
-* **`step_le`**: a round of `ns + 1` challenges turns the state from false to true with
-  probability at most `Σ_{i ≤ ns} d j i / |E|`, `d j i` the size bound of round `j`'s challenge
-  `i` (the interface's `step`), by counting: `card_hit_le`;
-* `finish_of_catches`: the interface's `finish` is the deterministic theorem on the transcript
-  (`Catches`).
-
-`ofFamily` assembles a `FlockSound κ` from a chain program, its link, and a bad family that
-catches: what is left of the instance is the code-level link and the reading of Flock's
-deterministic theorem (`FlockSound.flockHolds_v1`, `flockHolds_merged`) on `Done`.
+A round of `ns + 1` challenges, the `i`-th with a bad set of at most `d i` elements, a function of the challenges
+before it, hits one with probability at most `Σ_{i ≤ ns} d i / |E|` (`card_head_mem`, `card_hit_le`, `prob_hit_le`).
 -/
 
 namespace FlockSound.Uni

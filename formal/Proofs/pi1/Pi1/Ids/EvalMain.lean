@@ -9,9 +9,9 @@ import Base.Facts
 /-!
 # `C1`'s and the setup's relations at `t`: the tables, the memory, the bytecode; the heap blocks' identities
 
-* **`mainRelsE`'s relations** (`mfold_spec`, `mem_mOf_*`): each table's part on its values, then the memory's and the
-  bytecode's relations, then the constraint quotient's.
-* Where the relations hold: the memory's and the bytecode's pull and push values (`memPull_eval`, `bcPull_eval`), each
+* **`mainRelsE`'s relations** (`mfold_spec`, `mOf_parts`, `mOf_relations`): each table's part on its values, then
+  the memory's and the bytecode's relations, then the constraint quotient's.
+* Where the relations hold: the memory's and the bytecode's pull and push values (`mem_eval`, `bc_eval`), each
   table's part (`part_eval`), `Z_act` (`active_eval`); so **each heap block's leaf identity at `t`**
   (`blockP_eval`).
 -/

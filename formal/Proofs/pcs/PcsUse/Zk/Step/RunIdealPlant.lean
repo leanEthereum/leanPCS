@@ -828,7 +828,7 @@ theorem plantErr_terms_le {k m N : Nat} (hk : k + 1 ≤ 30) (hm : m ≤ 32) :
 
 /-! ## S1 -/
 
-/-- **The planted point against a uniform point** (`plant_step`). From states of size `N` with
+/-- **The planted point against a uniform point** (`plant_step_proved`). From states of size `N` with
 the invariant of the simulator, an event computed after `plant` is at most as likely as an event
 computed after a uniform point, plus `plantErr N`, if it is so for each answer of `plant` with
 what `plant` leaves (`PlantPost`), up to `η`, and up to `η'` more at the points outside `P`,

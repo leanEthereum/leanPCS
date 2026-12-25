@@ -10,7 +10,7 @@ public import Batteries.Data.Nat.Bitwise.Lemmas
 /-!
 # The heap on a Cantor subspace
 
-SPEC §2: for a Cantor basis `β₀ = 1`, `s(β_{k+1}) = β_k` (`s(x) = x² + x`; this repository's
+`docs/pi1.md` §2: for a Cantor basis `β₀ = 1`, `s(β_{k+1}) = β_k` (`s(x) = x² + x`; this repository's
 `QuotientSecurity.CantorBasis`, with `QuotientSecurity.sq` for `s`), position `i` is the point
 `ω_i = Σ_{bit k of i} β_k` (`omega`) and `V_r = {ω_i : i < 2^r}` (`V`). The heap's tree identity
 is stated on points, `T(s(x)) = T(x)·T(x + 1)` for `x ∈ V_n \ V_1`; it is the tree identity on
@@ -26,8 +26,8 @@ positions (`Heap.TreeHolds`) because of four facts of the basis, proved here for
 form the verifier checks, `w_1(x)·(T(s(x)) + T(x)·T(x + 1)) + w_n(x)·Q(x) = 0` on `V_n`
 (`crates/leanvm/univariate/src/verifier.rs`, step 6): `w_n = s^n` vanishes on `V_n`, and
 `w_1 = s` vanishes on `V_n` only on `V_1`. And for the leaf blocks: an aligned offset adds
-(`omega_add_of_dvd`, so `o_b + ω_k = ω_{pos_b + k}` for the coset `o_b + V_{r_b}` of a block at
-an aligned position), and `ω_{2^k} = β_k` (`omega_two_pow`).
+(`add_eq_xor_of_dvd` and `omega_xor`, so `o_b + ω_k = ω_{pos_b + k}` for the coset `o_b + V_{r_b}` of
+a block at an aligned position), and `ω_{2^k} = β_k` (`omega_two_pow`).
 
 Everything is generic in the field (of characteristic two) and in `n`; nothing is evaluated.
 -/

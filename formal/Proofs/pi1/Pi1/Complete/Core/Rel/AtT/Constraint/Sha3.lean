@@ -19,7 +19,8 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 
 * **`coordinatesAtE_getD`**: the verifier's coordinate `l` is `Y_l(t)` (`Yl`);
 * **`cubePoly_evalE`**: `V(y(t))` is the rows' multilinear at those coordinates;
-* **`mle_rows`**: the rows' multilinear is `Σ_j g_j (q_j(y) + offset_j)`, the multilinear's weights summing to one;
+* **`mleE_combination`**: the rows' multilinear is `Σ_j g_j (q_j(y) + offset_j)`, the multilinear's weights summing to
+  one (`sum_weights`);
 * **`tableNum_eq_sha3Num`**: `SHA3`'s read is its part's numerator (`sha3Num`) at `t`.
 -/
 

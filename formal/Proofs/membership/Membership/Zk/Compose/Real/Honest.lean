@@ -118,8 +118,6 @@ theorem proveCellsH_natural (H : List UInt8 → m Digest320) (π : KeccakState �
 
 end Natural
 
-/-! ## In the games' monads -/
-
 end Membership.Zk.Compose
 
 end

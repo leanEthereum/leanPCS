@@ -8,23 +8,20 @@ public import Pi1.Flock.Uni.Transcription
 @[expose] public section
 
 /-!
-# The Keccak verifier's Flock bad family catches
+# The Keccak verifier's Flock transcript: what its zeros and ring claim give
 
-`CatchesK F (kProg κ) (kBad F κ)` is `FlockSound`'s deterministic theorem (`flock_front`, at `kSetup F κ`) on the
-transcript: a completed transcript whose zeros vanish (the structured terminal's) and whose ring claim holds of the
-column has a satisfied relation, or one of its challenges is in its bad set.
+The facts the catch (`catches3K`, `Rec3.lean`) reads off a completed transcript:
 
 * the transcript's shape (`FitsK`, from `DoneFits`), the decoded rounds' consistency (`zcK_consistent`,
   `linK_consistent`), the code's result as the run's (`kOutT_parse`: the point, the map, the slices) and the
   structured terminal's zero as the run's (`kTerm_parse`);
-* the ring claim on `q_flock` at `11 + κ` variables is `hring`'s left side (`ringK`, `Tower.lean`'s at `m = 11`);
-* each bad event of `Front.Bad` a hit of `kBad` (`hitK_of_bad`, by the prefix property);
+* the ring claim on `q_flock` at `11 + κ` variables is `flock_front_sq`'s `hring` (`ringClaim_codeK`, `ringK`,
+  `hringK`);
+* each bad set of the parse as the run's (`badAtK_z`, `badAtK_zc`, `badAtK_α`, `badAtK_lin`, `badAtK_ring`);
 * **the terminal** (`TerminalSpecK F`): the structured terminal at the run's skip point, row point, lincheck points,
   `α` and slices is the matrices' product sum `Σ_cy matPart … s(cy)` plus the two known terms (`Front.known`): its
   zero is then the product sum's claim `matClaim` (`matClaim_of_zero`). `Terminal.lean` proves it for
   `KeccakFlock.keccakFlockSpec`.
-
-**`catchesK`** proves `CatchesK` from `TerminalSpecK F`.
 -/
 
 namespace UniKeccakSound.KF
@@ -95,7 +92,7 @@ theorem wordFinM_eq (m κ : ℕ) (u : Cube (m + κ)) : wordFinM m κ (lowPart u,
   rw [← cubeFin_append_val, append_lowPart_highPart]
 
 /-- **The ring claim the verifier pushes on `q_flock`** (`FlockEndHoldsK`: the 64 twisted terms) **is `hring`'s left
-side**, `Σ_u Φ_tower(eq(p, u)) q(u)`, at `11 + κ` variables (`Tower.lean`'s `ringClaim_code`). -/
+side**, `Σ_u Φ_tower(eq(p, u)) q(u)`, at `11 + κ` variables (`flock_front_sq`'s). -/
 theorem ringClaim_codeK (κ : ℕ) (qf : Column (11 + κ)) (p map : List E) :
     ∑ k ∈ range 64, (Flock.towerCoefficients map).getD k 0 * mleE qf (twist p k) =
       ∑ u, stagedMap [1, 2, 4, 8, 16, 32] (fun i ↦ map.getD i.val 0) (eqP (ptOf p (11 + κ)) u) *
@@ -332,7 +329,7 @@ theorem matClaim_of_zero (F : KeccakVm.KeccakFlockSpec) (hT : TerminalSpecK F) (
   rw [e]
   exact CharTwo.add_eq_zero.mp (by linear_combination h0)
 
-/-! ## Each bad event is a hit -/
+/-! ## Each bad set as the run's -/
 
 section Hit
 
@@ -394,9 +391,9 @@ theorem badAtK_ring (a : Fin (kSetup F κ).sh.length) :
 
 end Hit
 
-/-! ## The catch -/
+/-! ## The ring claim as the run's -/
 
-/-- **The ring claim on the column is `flock_front`'s.** -/
+/-- **The ring claim on the column is `flock_front_sq`'s `hring`.** -/
 theorem hringK (F : KeccakVm.KeccakFlockSpec) (qf : Column (KeccakVm.kWords + κ)) (R : Front E 3 3 11 κ (7 + κ) 6)
     (h : FlockEndHoldsK qf (List.ofFn (Front.p (kSetup F κ) R),
       UniStatement.Flock.End.ring (List.ofFn R.f) (Flock.towerTarget (sliceList R.s) (List.ofFn R.f)))) :

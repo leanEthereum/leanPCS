@@ -8,7 +8,7 @@ public import PcsUse.Complete
 
 A protocol's experiment records its setup (`Security.Frame.honestCommitment`, itself recorded) and its adversary
 separately and hands their logs' concatenation to the extractor. `recorded_seq`: recording both at once records
-that concatenation, so the experiment is a recorded game (`bind_recorded_seq`), the shape of `frameExperiment`,
+that concatenation, so the experiment is a recorded game (`recorded_seq`), the shape of `frameExperiment`,
 `openingExperiment` and `fresh_le`; recording a computation keeps its distribution (`Pr_run_recorded`). The calls:
 a sequence costs the sum (`queryCostAtMost_bind`), a record its computation's (`queryCostAtMost_recorded`), an
 honest commitment at most `2^40` (`honestCommitment_cost`).

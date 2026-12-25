@@ -6,10 +6,9 @@ public import Pi1.Complete.Core.Rel.Assemble.C2
 /-!
 # `C2`'s columns read back
 
-`C2`'s column list (`c2Columns`) names each column once, every column `E`-valued (`c2Columns_nodup`, `c2Cols_ev`),
-and `c2Of` places exactly those columns (`placements_fst`). So each placed column reads back as the novel basis of
-its coefficients (**`c2_read`**): the heap (`c2_read_heap`), the tree quotient's two chunks, the constraint quotient's
-and the leaf quotients' chunks.
+`C2`'s column list (`c2Columns`) names each column once (`c2Columns_nodup`), the used blocks' indices distinct
+(`leafChunks_nodup`), so `c2Of`'s columns are named once (**`c2Cols_nodup`**; an entry of such a list is its
+column's: `entry_unique`). `Reads.lean` reads each placed column back (`c2_read`).
 -/
 
 @[expose] public section

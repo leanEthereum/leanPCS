@@ -13,9 +13,9 @@ Completeness splits in three:
 * **The witness** (`WitnessFacts`): whenever π1's recorded graph accepts π1's public input and stream with some claims,
   the plan's witness holds π2's relation (`Holds`: the copy argument balanced at every `γ`, `Pi2.Piop.Satisfies`, with
   the reads' scalars), and the reads are the claims' hashes (every claim hashed, none encoded by the contract).
-* **The algebra** (`AlgebraFacts`): at any permutation, a witness holding π2's relation, the honest stream: off a few
-  degenerate `α` (`alphaBad`) and, given `α`, a few `t`, the verifier reduces it; off the degenerate `α`, the claims of
-  any reduction of it hold on the committed words and name the commitments.
+* **The algebra** (`AlgebraFacts`; at the block fold `AlgebraFactsBlock`): at any permutation, a witness holding π2's
+  relation, the honest stream: off a few degenerate `α` (`alphaBad`) and, given `α`, a few `t`, the verifier reduces
+  it; off the degenerate `α`, the claims of any reduction of it hold on the committed words and name the commitments.
 * **The games**: the recursion's experiment traced at a permutation, the frame accepted off those events and the
   openings' refusals, the events' probabilities (`Recursion.Complete`).
 -/

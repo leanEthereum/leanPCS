@@ -284,7 +284,7 @@ fn print_whir_query_counts() {
 }
 
 /// Writes the levels' Johnson certificates `(kappa, R, e, s)` of every shape, the slack `e` and the bracket `s` of
-/// [`levels`], as `formal/LeanPcs`'s `LeanVM/Pcs/Params/Table.lean` (`pcsCertTable`), which the Lean check
+/// [`levels`], as `formal/Proofs/lean_vm/LeanVM/Pcs/Params/Table.lean` (`pcsCertTable`), which the Lean check
 /// `pcsShapeOK` (`LeanVM/Pcs/Params/Check.lean`) verifies in exact integer arithmetic:
 /// `cargo test --release -p lean_pcs_verifier --test whir_table write_lean_cert_table -- --ignored`
 #[test]
@@ -335,7 +335,7 @@ fn write_lean_cert_table() {
     }
     out += "\nend\nend LeanPcs\n";
     let path = format!(
-        "{}/../../../../formal/LeanPcs/Proofs/lean_vm/LeanVM/Pcs/Params/Table.lean",
+        "{}/../../../../formal/Proofs/lean_vm/LeanVM/Pcs/Params/Table.lean",
         env!("CARGO_MANIFEST_DIR")
     );
     std::fs::write(&path, out).unwrap_or_else(|e| panic!("write {path}: {e}"));

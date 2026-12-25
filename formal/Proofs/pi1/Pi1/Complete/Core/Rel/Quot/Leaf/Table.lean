@@ -10,10 +10,10 @@ import Base.Facts
 `tableLeafQuotient trace t columns rNovel` divides **`tableNum`** `= R (P Z_pad + Z_act) + P' Z_pad + Z_act` by `w_r`:
 `R` the heap block's polynomial, `P`, `P'` the products of the pull and push tuples' fingerprints on the columns'
 polynomials (`prodP`, `fingerprintP`, `formP`), `Z_act`, `Z_pad` the active and padding rows' vanishing polynomials
-(`vanP` of `activeFactors`, `paddingFactors`). At `ω_i`, `i < 2^r`: an active row's `Z_act` vanishes (`vanP_active`),
-and `R P + P'` is zero when the heap's leaf is `P' / P`; a padding row's `Z_pad` vanishes (`vanP_padding`), and
-`R + 1` is zero when the heap's leaf is `1` (`HeapFacts.leaf`). Its degree is at most `max(pull, push)(n − 1) +
-(n − leastRows r)` (`tableNum_natDegree`), below the verifier's count plus `2^r`.
+(`vanP` of `activeFactors`, `paddingFactors`). At `ω_i`, `i < 2^r`: an active row's `Z_act` vanishes
+(`vanishing_active`), and `R P + P'` is zero when the heap's leaf is `P' / P`; a padding row's `Z_pad` vanishes
+(`vanishing_padding`), and `R + 1` is zero when the heap's leaf is `1` (`HeapFacts.leaf`). Its degree is at most
+`max(pull, push)(n − 1) + (n − leastRows r)` (`tableNum_natDegree`), below the verifier's count plus `2^r`.
 **`tableLeafQuotient_exact`**, **`tableLeafQuotient_honest`** (`c2Of`'s arguments).
 -/
 

@@ -5,7 +5,7 @@ public import Spec.Pi1.Scalar
 /-!
 # π1: the domain
 
-`crates/leanvm/univariate/src/domain.rs`: the Cantor basis of `K` and the encodings of `SPEC.md` §2.
+`crates/leanvm/univariate/src/domain.rs`: the Cantor basis of `K` and the encodings of `docs/pi1.md` §2.
 
 * `β_0 = 1`, `s(β_(k+1)) = β_k` with `s(x) = x² + x`, each the solution with its low bit clear (`beta`: `s` is
   `GF(2)`-linear, its matrix reduced once); `ω_i = Σ_k i_k β_k` (`point`), `V_r = {ω_i : i < 2^r}`.

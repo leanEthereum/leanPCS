@@ -10,18 +10,16 @@ public import Mathlib.Algebra.CharP.Two
 /-!
 # Leaves, blocks and the root
 
-SPEC §5.2: a leaf is a ratio, the product of a row's push fingerprints over the product of its
+`docs/pi1.md` §5: a leaf is a ratio, the product of a row's push fingerprints over the product of its
 pull fingerprints, checked in cross-multiplied form, `leaf · P = P'` (`P` the pulls' product,
 `P'` the pushes'). Hence:
 
 * **`prod_leaves_mul`**: the leaves' product times the pulls' product is the pushes' product,
-  with no hypothesis; **`prod_leaves_eq_div`**: when no pull fingerprint is zero, the leaves'
-  product is the pushes' over the pulls'.
+  with no hypothesis (`prod_leaves_mul_blocks` over blocks).
 * The leaves come in **blocks** (`LeafBlock`), `2^r` consecutive leaves each with its push and pull
-  tuples, laid end to end (`LeavesHold`, `total`): a table's block has its executed rows'
-  tuples and nothing on its padding rows (`LeafBlock.ofRows`, whose leaf identity is `leaf = 1`
-  there, `leafHolds_ofRows`), a pair of boundary blocks has one tuple on each side per row, and an
-  unused block has none (`leaf = 1`).
+  tuples, laid end to end (`LeavesHold`, `total`): a table's block has its executed rows' tuples and nothing on its
+  padding rows (where the leaf identity is `leaf = 1`), a pair of boundary blocks has one tuple on each side per row
+  (`LeafBlock.pair`), and an unused block has none (`LeafBlock.unused`, `leaf = 1`).
 * **`heap_prod_eq`**: the tree identity, every block's leaf identity and the root identity
   `T(1) · fp(init) = fp(fin)` give `Π_{push} fp · fp(init) = Π_{pull} fp · fp(fin)`, the state
   boundary included, by multiplications only: **no fingerprint need be nonzero**. A zero pull
@@ -173,7 +171,7 @@ theorem prod_leaves_mul_blocks (fp : τ → M) (T : ℕ → M) :
 
 /-- **The heap holds**: the tree identity on positions, every block's leaf identity, the blocks
 laid end to end from the first leaf `2^(n-1)`, and the root identity `T(1)·fp(init) = fp(fin)`
-(SPEC §5.2: `init` the state boundary's push, `fin` its pull). -/
+(`docs/pi1.md` §5: `init` the state boundary's push, `fin` its pull). -/
 structure HeapHolds (n : ℕ) (bs : List (LeafBlock τ)) (init fin : τ) (fp : τ → M) (T : ℕ → M) :
     Prop where
   tree : TreeHolds n T

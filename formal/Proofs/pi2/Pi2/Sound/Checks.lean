@@ -137,8 +137,6 @@ theorem checks_of {fold : Fold} (h : ∀ d ∈ deployments fold, ∀ s, setupChe
     rw [hdf, hfold] at hb
     exact hb
 
-/-! ## At the deployed setup commitments -/
-
 end Pi2.Sound
 
 /-- info: 'Pi2.Sound.checks_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/

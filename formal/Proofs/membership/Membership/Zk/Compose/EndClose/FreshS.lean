@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.EndClose.Verifier
 # A challenge after a planted root
 
 The membership chain draws `α` (after `W`'s commitment) and `s` (after `T`'s) by one call of `π` at the Keccak-256
-block of the chain's state and the commitment's root halves and answer (`chalInput`). For a fixed chain state, the input
+block of the chain's state and the commitment's root halves and answer (`chalState`). For a fixed chain state, the input
 determines the root (`chalState_root`), it has the zero capacity, and it is never an input of an out-of-domain point
 (`chalState_ne_ood`). So once a root is planted fresh, every such input is new (`ReadyF`), and it stays new through the
 out-of-domain calls of the commitment except when one of them is answered at the zero capacity.

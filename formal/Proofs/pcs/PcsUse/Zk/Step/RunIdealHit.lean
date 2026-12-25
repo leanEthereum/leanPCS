@@ -9,7 +9,7 @@ public import PcsUse.Zk.Step.RefuseBound
 Adapted from leanVM `3f48028f`, `formal/Proofs/lean_vm/LeanVM/Pcs/Zk/Step/RunIdealHit.lean` (vendored in
 `formal/Proofs/lean_vm`): leanPCS's zero-knowledge layout replaced by any `ZkLayout`.
 
-`hit_le_proved`, step S4 of the run against the ideal opening (`RunIdealSteps.lean`'s `hit_le`):
+`hit_le_proved`, step S4 of the run against the ideal opening (`RunIdealSteps.lean`):
 the masks drawn, the run of the strategy of the honest table has an edge of the simulator that
 holds the first round message's constant coefficient at the opening's first challenge (`Hit`)
 with probability at most `hitErr N Q₂`.
@@ -19,7 +19,7 @@ with probability at most `hitErr N Q₂`.
   they leave (`sized_gameEnv`).
 * **The histories before the opening** (`PreOpen`): no move of the script, at most `zkAttempts`
   answers to `plant` and one to `announce`. The masks give a first coefficient on such
-  histories only (`preOpen_of_firstCoeff`).
+  histories only (`counts_of_firstCoeff`).
 * The bound, by `Common.Interactive.prEvent_any_le_potential`: the guesses are the edges after
   the first challenge, each a hit with probability `1 / |E|` (`firstCoeffHit_le`), and they are
   at most the size of the states then.

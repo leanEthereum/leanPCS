@@ -10,14 +10,11 @@ public import Pi1.Sound.Rate.Run
 
 A channel program (`Spec.Pi1.ChannelM`) run over the model's permutation from a channel `c`, its calls recorded
 (`Security.Frame.recorded`): **`Ok p c Post`** says that on every path, a successful run's value, channel after and
-calls satisfy `Post`. It composes (`Ok.bind`), and the channel's primitives satisfy:
-
-* a read of `n` bytes (`ok_take`, `ok_nextScalar`, `ok_nextInteger`, `ok_nextRoot`, `ok_nextScalars`): the cursor
-  moves by `n` over the stream's bytes `bytesAt c n`, nothing else changes, no call is made;
-* a value required zero (`ok_requireZeros`): pushed on the channel's zeros;
-* a draw (`ok_draw`): a sponge run of the absorbed bytes' Keccak-256 padding is in the calls (`Drawn`), the
-  challenges are read off its end rate (`drawChals`), the state is its first 32 bytes and everything read is
-  absorbed (`Code.afterDraw`).
+calls satisfy `Post`. It composes (`Ok.bind`), and the channel's reads satisfy it: a read of `n` bytes (`ok_read`,
+`ok_nextScalar`, `ok_nextInteger`, `ok_nextRoot`, `ok_nextScalars`, `ok_nextIntegers`, a round's message
+`ok_readRound`): the cursor moves by `n` over the stream's bytes `bytesAt c n`, nothing else changes, no call is made.
+`Drawn` is a sponge run of some bytes' Keccak-256 padding in the calls; `Trace.lean` gives the values required zero
+and the draws (`ok_requireZeros`, `ok_draw`).
 -/
 
 @[expose] public section

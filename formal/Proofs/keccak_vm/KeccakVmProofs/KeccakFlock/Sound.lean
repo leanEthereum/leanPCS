@@ -14,10 +14,10 @@ the `step_of_holds` field of `KeccakVm.KeccakFlockSpec`.
 
 The block the predicate reads is Boolean (`batchBlock_bitTable`: position `z + 64 w` is bit `z` of the block's word
 `w`), so each row's two sums are parities of bits (`sum_ofBool`) and each position holds the AND of its row's two
-parities (`holds_rows`). Round by round (`state_of_rows`, as `RecCircuit.d16_state` does for π2's D16v relations):
+parities (`holds_rows`). Round by round (`state_of_rows`):
 * the bits `b[i][z]` a round's forms sum are `πρθ` of the state before it (`parity_bForm`);
 * the product rows give `t_j[x + 5y] = ¬b[x+1] ∧ b[x+2]`;
-* the lin-id rows give the next state `b ⊕ t ⊕ ι`, which is `KeccakBits.round` (`RecCircuit.round_apply`);
+* the lin-id rows give the next state `b ⊕ t ⊕ ι`, which is `KeccakBits.round` (`Base.Keccak.round_apply`);
 so the output port holds the state after 24 rounds, `KeccakBits.keccakF` of the input port, which is `Spec.Keccak`'s
 `keccakF1600` bit by bit (`Base.Keccak.keccakF_bits`).
 -/

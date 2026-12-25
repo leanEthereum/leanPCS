@@ -6,11 +6,11 @@ public import Pi1.Sound.Code.Prog
 /-!
 # Chain programs on the channel: the tools of the link
 
-* `ZeroBlind` is closed under `bind`, `map`, `mapM` (`zeroBlind_bind`, …): every program of reads, draws and pure
-  steps is blind to the values required zero; `readRound` is (`zeroBlind_readRound`);
+* `ZeroBlind` holds of `pure` and is closed under `bind` and `mapM` (`zeroBlind_pure`, `zeroBlind_bind`,
+  `zeroBlind_mapM`): every program of reads, draws and pure steps is blind to the values required zero;
 * **values required zero move past such a program**, observationally (`obsEq_requireZeros_read`);
-* `runRoundsW` on a concatenation of rounds (`runRoundsW_append`) and on rounds whose zeros vanish and that draw one
-  plain challenge (`runRoundsW_plain`).
+* `runRoundsW` on no round, on a round then the rest, and on a concatenation of rounds (`runRoundsW_nil`,
+  `runRoundsW_cons`, `runRoundsW_append`).
 -/
 
 @[expose] public section

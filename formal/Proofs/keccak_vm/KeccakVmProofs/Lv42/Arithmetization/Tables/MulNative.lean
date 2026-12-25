@@ -51,8 +51,7 @@ the execution of the instruction the row names, `MUL_NATIVE o_A o_B o_C` (`exec_
 and the successor `(g·pc, fp)`. The public description of the operation is the product in `E`;
 the circuit's expanded polynomial is `main`'s coordinates alone, tied to it by `mul_limbs`.
 `MulSpec r next data` adapts the relation to Clean's prover data and is the table's `Spec`;
-`ProverAssumptions r data _ := ∃ next, MulSpec r next data` is the honest prover's row, proved
-of the row of any valid execution by `mulRowOf_refines` (`mul_exec_complete`); completeness
+`ProverAssumptions r data _ := ∃ next, MulSpec r next data` is the honest prover's row; completeness
 discharges the pulls from it through `mul_refines_iff` and `mul_limbs`, the twelve products
 `main` emits being the product's limbs. The table is program-free, as leanVM's is
 (`Arithmetization.Channels`).
@@ -62,14 +61,10 @@ successor `(g·pc, fp)`, reads the bytecode entry `(MUL, o_A, o_B, o_C, 0, 0, 0,
 and reads the three cells `fp·o_A`, `fp·o_B`, `fp·o_C` with the third carrying the product.
 `Spec` is `MulSpec`; soundness and completeness are as for `XOR`.
 
-**Rows from executions.** `mulRowOf`, `mulRowOf_refines` and `mul_exec_complete` are the `XOR`
-statements for this table.
-
 ## Wrong readings excluded
 
 * A five-lane or unfolded product is not the tower product: `y · y · y = y + 1`, so the
-  `y^3` and `y^4` partial sums fold back into lanes `0, 1` and `1, 2` (`mul_limbs`,
-  whose proof is exactly the fold by `y_pow_three`).
+  `y^3` and `y^4` partial sums fold back into lanes `0, 1` and `1, 2` (`mul_limbs`).
 * `MulRefines` names the operands and the operand words: a wrong input limb fails the bindings
   even where the result cell happens to hold the product of the image's words.
 * The successor is `(g·pc, fp)`; the spare bytecode slots are literal zeros (`decode` rejects
@@ -187,8 +182,7 @@ def mulTable : GeneralFormalCircuit K MulRow Regs where
   -- The row refines the relation over the data's image, to the pushed successor.
   Spec := MulSpec
   -- The honest prover's row: written from a valid step, it is bound and executes its
-  -- instruction. Proved of the row built from any valid execution by `mulRowOf_refines`; see
-  -- `mul_exec_complete`.
+  -- instruction.
   ProverAssumptions r data _ := ∃ next, MulSpec r next data
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,

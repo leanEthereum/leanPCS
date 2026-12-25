@@ -12,7 +12,7 @@ far (`BatchTables`). **`TabsAt P r t`**: they are the folds at `r` (`UniSound.fo
 variables once they are bound.
 
 * **`TabsAt.fold`**: binding one more variable keeps it (`BatchTables.fold`).
-* **`roundG_form`**: a pair round's coefficients (the prover's sum over the claims of `pairCoefficients`) are the
+* **`pairForm_roundG`**: a pair round's coefficients (the prover's sum over the claims of `pairCoefficients`) are the
   form of `P.T` two variables later: `pairPolynomial`'s value at `x` is `P.T (r ++ pair_point(x))`
   (`pairPolynomial_roundG`).
 -/

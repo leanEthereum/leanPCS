@@ -9,8 +9,9 @@ public import Pi1.Ids.BPolys
 /-!
 # A term's reading against its stack is its column's claim
 
-* **The layouts** (`new_blocks`): every block of `StackLayout.new` is aligned to its size, inside the stack, of a
-  limb below `3`; where a column has one size in its columns (`Consistent`), all its limbs have it (`new_limbs_vars`).
+* **The layouts** (`new_blocks`, `aligned_layoutOf`): every block of `StackLayout.new` is aligned to its size, inside
+  the stack, of a limb below `3`; where all a column's limbs have one size, it is the column's `lv` (`lv_of_vars`,
+  `limbs_lv`).
 * **A term's weight against a zero-extended stack** (`inner_row`): an untwisted term on a column `col` at a point `q`
   of at least `col`'s variables reads `Σ_limbs scale · Σ_x eq(q, x) C(offset + x)`, its column's claim at any point
   of polynomials agreeing with `q` at `t` (`colPoly`); a `q_flock` slot `j` at `y` (`inner_slot`) reads `q_flock`'s

@@ -2,7 +2,9 @@
 -- calls.
 module
 
-public import Membership.Completeness.Bridge
+public import Membership.Completeness.Accept
+public import LeanVM.Pcs.Complete.ExpTools
+public import PcsUse.Run
 public import PcsUse.Honest
 
 /-!

@@ -11,7 +11,7 @@ public import Mathlib.Tactic.IrreducibleDef
 /-!
 # The closed circuit `membershipT 22`
 
-The Statement's circuit is `finishT` of its builder's run (`formal/Statement/Spec.Membership/Circuit.lean`). Here, for
+The Statement's circuit is `finishT` of its builder's run (`formal/Spec/Membership/Circuit.lean`). Here, for
 general arguments (nothing evaluates the `2^22`-row run):
 
 * `builder_facts`: the builder's run (`qr`: the wires of `y` and of the root, the builder) is `Kc3Circuit`'s, read
@@ -19,9 +19,9 @@ general arguments (nothing evaluates the `2^22`-row run):
   the Statement's: well-formed, at most `4,002,123` rows, `8480` inputs, the wires valid, and the wires hold the
   bits of `y` and of the root under every valuation satisfying the rows whose input bits are a secret's;
 * the packing rows (`run_packWords`): word `J`'s `63` rows `(3, bit_{62 − i}, acc)` from `start + 63 J`, the word
-  the last of them;
-* `rows_getD`: row `r` of the closed circuit, an anchor (`r < 11`), a random row (the last `16`), a built row, a
-  packing row, or idle.
+  the last of them.
+
+`Rows.lean` reads the closed circuit row by row (`rows_getD`).
 -/
 
 namespace Membership.F0.Kc3Closed

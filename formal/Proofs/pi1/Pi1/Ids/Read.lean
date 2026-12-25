@@ -14,7 +14,7 @@ public import Pi1.Sound.Code.Program
 The chain opens a run's transcript `done` (`Pi1.Sound.Code.prog`'s, on `Code.rounds`) with the candidate words of
 its commitments (`Pi1.Sound.Link.openedOf ws done`: `C1`'s words at round `0`, `C2`'s at `C2`'s round, `wsOf`). The PIOP's last
 state reads it as π1-rec3's (`opT`): this file computes what that reading sees, in terms of `done`
-(`rd_opT_open_*`, `fdOf_opT_open`: Flock's transcript `fdD κ done`, `brOf_opT_open`: the batch's records).
+(`rd_open`, `fdOf_opT_open`: Flock's transcript `fdD κ done`, `brOf_opT_open`: the batch's records).
 -/
 
 namespace Pi1.Ids

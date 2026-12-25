@@ -8,8 +8,8 @@ public import Pi1.Complete.Core.Rel.AtT
 
 `chunks count` is not strictly descending: `chunks (2^r − 1) = [r − 1, r − 2, r − 2]` (its last chunk rounds the rest
 up). Its sizes are **`Desc`**: each later size is at most the size before it, and the later chunks fit in that size's
-`2^e` coefficients (`chunks_desc`); they cover `count` (`le_sum_chunks`). On `Desc` sizes the chunks' decomposition
-holds (`nov_chunks'`, generalizing `AtT.nov_chunks`), so the verifier's chunk terms at `t` are the quotient at `t`
+`2^e` coefficients; they cover `count` (both **`chunks_spec`**, by `chunks_cases`). On `Desc` sizes the chunks'
+decomposition holds (`nov_chunks'`), so the verifier's chunk terms at `t` are the quotient at `t`
 (**`quotientTerms_eval'`**).
 -/
 

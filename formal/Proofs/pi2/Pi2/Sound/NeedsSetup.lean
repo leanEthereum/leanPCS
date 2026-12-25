@@ -18,7 +18,7 @@ its commitment from the calls of the setups and the adversary, but with probabil
 
 * **`SetupLogNotExtracted`**: the words are not extracted from the setups' own log. The setups are a game with an
   honest commitment (π1's commitment, then π2's at π1's circuit: `PcsUse.honestCommitGame`, `setupGame`), so
-  `PcsUse.honest_extracted` bounds it (`Pr_setupLogNotExtracted_le`); the adversary, who is given the setups' log,
+  `PcsUse.honest_extracted` bounds it (`Pr_setupLogNotExtracted_le_setup`); the adversary, who is given the setups' log,
   plays no part in it.
 * **`LogBad`**: the log of the setups and the adversary has a bad step (`PcsUse.CapBad`) or a fresh answer in
   `PcsUse.stableBad` (`PcsUse.FreshBad`); off it, the extractor reads from the whole log what it reads from the

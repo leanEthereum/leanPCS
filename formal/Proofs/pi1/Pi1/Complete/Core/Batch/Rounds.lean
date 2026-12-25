@@ -9,13 +9,14 @@ public import Pi1.Complete.Core.Batch.Reads
 
 On tables that are the folds of a sum of products `P` at the point so far (`TabsAt`), with the claim `P.T` there:
 
-* **a pair round** (`pair_step`): the prover's check passes (`c_3 + c_6` is the claim: `pairPolynomial`'s sum over
-  `V_2`), it writes eight coefficients and draws a narrow challenge `z`; the tables are the folds at the pair point and
-  the new claim `P.T` there; the verifier's `pairRound` reads the eight and draws `z`, and its step (`pairStepE`)
-  rebuilds the same polynomial and claim;
-* **the last round** (`last_step`, `vars` odd): two coefficients, a narrow challenge, the same on both sides.
+* **a pair round** (`pair_run`, `pairStepE_honest`): the prover's check passes (`c_3 + c_6` is the claim:
+  `pairPolynomial`'s sum over `V_2`), it writes eight coefficients and draws a narrow challenge `z`; the tables are the
+  folds at the pair point and the new claim `P.T` there; the verifier's `pairRound` reads the eight and draws `z`, and
+  its step (`pairStepE`) rebuilds the same polynomial and claim;
+* **the last round** (`last_run`, `runC_lastRound`, `vars` odd): two coefficients, a narrow challenge, the same on both
+  sides.
 
-`pairs_sync` and `last_sync` chain them over the rounds.
+`pairs_sync` chains the pair rounds, **`rounds_sync`** all the rounds.
 -/
 
 @[expose] public section

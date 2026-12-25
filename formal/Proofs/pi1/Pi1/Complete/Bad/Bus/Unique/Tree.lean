@@ -1,19 +1,16 @@
--- New here: leanPCS's commitment over the logging permutation, and one tree of leaves a root.
+-- New here: leanPCS's commitment over the logging permutation, and its tree's root as the top of its leaves.
 module
 
 public import Pi1.Complete.Bad.Bus.Unique.Hash
 
 /-!
-# The commitment's calls, and one tree of leaves a root
+# The commitment's calls
 
 **The logged commitment** (`LogForm`: from every log, a computation over the logging permutation returns its value at
-`g` and prepends its own calls): SHAKE256-320 and Keccak-256 (`shake_logForm`, `keccak_logForm`), `mapM`
-(`logForm_mapM`, `logForm_arrayMapM`), leanPCS's Merkle levels and tree (`levelsM_logForm`, `buildTreeM_logForm`), so
-that every call of the tree's hashes is a call of the commitment (`treeCalls_sub`).
-
-**One tree of leaves a root** (`topOf_unique`): two trees of `2^k` leaves whose calls are recorded and whose tops agree
-have the same leaves, unless some edge is a binding collision; for the commitment's tree (`root_unique`), the same
-level-`0` words at every leaf.
+`g` and prepends its own calls): SHAKE256-320 (`shake_logForm`), `mapM` (`logForm_mapM`, `logForm_arrayMapM`),
+leanPCS's Merkle levels and tree (`levelsM_logForm`, `buildTreeM_logForm`: its calls `treeLog`). The root of a word's
+tree at `g` is the top of its leaves (`topOf`, `leavesOf`, **`root_buildTreeM`**); one tree of leaves a root is
+`Root.lean`'s `topOf_unique`.
 -/
 
 @[expose] public section

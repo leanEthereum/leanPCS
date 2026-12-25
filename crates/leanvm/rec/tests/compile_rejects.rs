@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The compiler's rejections (`circuit::compile`, as the Lean compiler's in `formal/RecCircuit/RecCircuit/Compile.lean`):
+//! The compiler's rejections (`circuit::compile`):
 //! kinds of recorded graph it would otherwise compile into a circuit that does not constrain what the graph means,
 //! each refused with its message, and a small well-formed graph at each check's boundary still compiled, its circuit
 //! holding on its witness and every node's limbs the evaluator's values.

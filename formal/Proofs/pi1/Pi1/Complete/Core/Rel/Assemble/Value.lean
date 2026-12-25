@@ -8,10 +8,11 @@ import Base.Facts
 /-!
 # The constraint quotient's value at `t`
 
-The value the prover sends for `Q_W` (`valuesAt`'s seventh after the tables', R2's `chunkSum` of `C2`'s constraint
+The value the prover sends for `Q_W` (`valuesAt`'s seventh after the tables', the `chunkSum` of `C2`'s constraint
 chunks) is the constraint quotient `Q_W = nov 0 36 q` at `t`, `q` `c2Of`'s coefficients (**`constraintValue_eq`**):
 the chunks read back (`read_constraint`) on `chunks`' `Desc` sizes (`quotientTerms_eval'`), `Q_W` zero from its count
-on (it holds and fits). With R3's coefficient identity this is R8's `hvalue`.
+on (it holds and fits). With `QuotHonest.constraint_exact_deployed` this is the value `AtT.constraint_holds_reads`
+takes (`Final.lean`'s `hvalue_of`).
 -/
 
 @[expose] public section
@@ -96,7 +97,7 @@ theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program 
         getD_digitsE t (by rw [hgi] at hl; omega)]
     rw [novelE_eval _ _ hdig]
     rfl
-  -- R2: the value is the chunk terms' sum
+  -- the value is the chunk terms' sum
   have h2 := constraintChunks_holds trace program (c2At trace program c beta gamma heap) (digitsAt trace.shape t)
   unfold RelationHolds at h2
   dsimp only at h2

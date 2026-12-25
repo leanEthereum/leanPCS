@@ -4,19 +4,17 @@ module
 public import Pi1.Complete.Bad.Hits.Sets
 
 /-!
-# What the run's edges say of the honest draws
+# What the run's edges say of the honest bus draw
 
 On an outcome of the experiment against the lazily sampled permutation, the statements a degenerate choice's bad edge
 comes from (their use: `Pi1.Complete.Final`):
 
-* **`PointQueried Col`**: the honest point draw's `t` is the first challenge of an edge's output whose input keeps
-  the capacity of an older edge's output (the last block of the point message's sponge chain), unless the edges
-  hold a collision;
 * **`BusBound bind Col`**: the honest bus draw's `[c, β]` are the first two challenges of an edge's output whose input
   is the block of a `120`-byte message, and the older edges bind it at the deployment to a trace with the honest
   trace's degenerate `β`s (`bind`), unless the edges hold a collision (`SomeBad (Col deployment)`);
 * **`PulledSmall`**: the honest trace has fewer than `2^30` pulled tuples, and `digitCount ≤ 26`, at the deployed
-  shapes.
+  shapes;
+* **`HitsD Bad B`**: on every outcome, a choice with degenerate challenges (`Bad`) leaves a bad edge of `B`.
 
 A bad edge's count may grow with the edges (`SparseLen (Col d) (· * k)`), so its charge is quadratic: `badBoundCol k Q =
 badBound Q + (Q + 2^34)² · k / 2^1599` (**`fresh_le_badBoundCol`**).

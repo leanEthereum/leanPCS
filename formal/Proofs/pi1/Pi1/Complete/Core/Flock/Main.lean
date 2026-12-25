@@ -14,13 +14,14 @@ import Base.Facts
 lincheck's rounds are synchronised (`Rounds.lean`); the zerocheck's rounds return the tables' values at their
 challenges (`zcRounds_out`); the sizes the rounds need (`zFold_size`, `hatOf_size`, `cosetValues_length`,
 `foldTops_size`, `zcR_length`); the verifier's eq point is the prover's (`powSquares_eq`). The verifier's one required
-zero vanishes given three algebraic facts about the honest prover's tables, stated here:
+zero vanishes given three algebraic facts about the honest prover's tables, the first two stated here:
 
 * `ZcInit`: the skip's coset values interpolate, at every skip challenge, to the zerocheck's sum of the tables
   `â`, `b̂`, `ĉ` (`A₀ z`, `B₀ z`, `z` extended in the skip's variables) at the eq point;
 * `LinInit`: the lincheck's sum (`columnMarginal`, `zFold`) is `v_a + α v_b + α² v_c + α³` for the zerocheck's
   last values at its point;
-* `TermEq`: the structured terminal is the column marginal folded at the lincheck's challenges against the slices.
+* `TermEqL` (`Term/Eq.lean`): the structured terminal is the column marginal folded at the lincheck's challenges
+  against the slices.
 -/
 
 @[expose] public section

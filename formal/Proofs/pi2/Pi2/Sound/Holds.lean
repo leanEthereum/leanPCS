@@ -14,8 +14,8 @@ input and the stream `W`'s positions hold (at `cells`), with three claims of tho
 
 **`algebra_holds`**: `Checks fold cells` gives `Algebra fold cells badSets`: the bad sets' sizes (`Pi2.Sound.Good`),
 D8t's chain (`values_satAll`) and S32's (`block_satAll`) to the relation, then the circuit part. `Checks` itself
-follows from the check evaluated at the deployed setup commitments (`Pi2.Sound.Checks`: `checks_of`, `checks`; the
-circuit part by `Pi2.Sound.CircuitSound`).
+follows from the check evaluated at every setup commitment (`Pi2.Sound.Checks`: `checks_of`; the circuit part by
+`Pi2.Sound.CircuitSound`).
 -/
 
 @[expose] public section

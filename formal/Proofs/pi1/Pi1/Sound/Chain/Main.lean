@@ -15,8 +15,8 @@ the transcript; none elsewhere.
 
 **`not_lostWon`**: on a transcript with no bad rate answer (`allBad`) and no unstable root, a chain of at most `n`
 messages whose label names the statement `s`, read with those words, is not lost at the start and won at the end for
-the round-by-round PIOP `R`. So, off the events `Pr_chainBad_le` and `PcsUse.stable_le` bound (and the other bad
-answers'), a verifier whose transcript holds a chain won at the end extracts a statement whose round `0` holds.
+the round-by-round PIOP `R`. So, off the bad answers (`Bound.lean`'s `Pr_lostWon_le` bounds them), a verifier whose
+transcript holds a chain won at the end extracts a statement whose round `0` holds.
 -/
 
 @[expose] public section

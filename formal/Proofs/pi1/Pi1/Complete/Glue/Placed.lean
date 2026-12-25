@@ -10,12 +10,12 @@ import Pi1.Basic
 /-!
 # The honest relations' column terms are placed
 
-**`termsPlaced`**: G2's `TermsPlaced`. At a reference shape's sizes, the trace's shape has the reference shape's main
-and heap facts (`MainShape`, `HeapOK`, transported by the sizes: `mainShape_congr`, `heapOK_congr`), so every honest
-relation's column term is listed in its commitment's column list with its variables (`relationsWith_placed`), hence
-has aligned blocks in the commitment's layout, which is the reference shape's (`colBlocks_of_colIn`,
-`layoutsOf_congr`), and a point of at least the layout's variables for it (`lv_le_colV`). So **`coreFacts_of_rel`**:
-the deterministic core from the relations at `t` alone.
+**`termsPlaced`**: `TermsPlaced` (`Terms.lean`). At a reference shape's sizes, the trace's shape has the reference
+shape's main and heap facts (`MainShape`, `HeapOK`, transported by the sizes: `mainShape_congr`, `heapOK_congr`), so
+every honest relation's column term is listed in its commitment's column list with its variables
+(`relationsWith_placed`), hence has aligned blocks in the commitment's layout, which is the reference shape's
+(`colBlocks_of_colIn`, `layoutsOf_congr`), and a point of at least the layout's variables for it (`lv_le_colV`). So
+**`coreFacts_of_rel`**: the deterministic core from the relations at `t` alone.
 -/
 
 @[expose] public section
@@ -51,7 +51,7 @@ theorem heapOK_congr {X S : Shape} (h1 : X.logMemory = S.logMemory) (h2 : X.logB
     fun b hb e he ↦ by rw [hn]; rw [hp] at hb; exact h.sizes b hb e he,
     fun e he ↦ by rw [hn]; rw [hc] at he; exact h.cq e he⟩
 
-/-- **G2's `TermsPlaced`.** -/
+/-- **`TermsPlaced`.** -/
 theorem termsPlaced : TermsPlaced := by
   intro S hS trace h1 h2 h3 program c2 c beta gamma t r hr tm htm hcol
   set X := trace.shape

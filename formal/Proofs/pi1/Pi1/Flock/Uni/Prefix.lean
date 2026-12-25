@@ -6,14 +6,10 @@ public import Pi1.Flock.Uni.Parse
 @[expose] public section
 
 /-!
-# The bad family's prefix property
+# Transcripts that agree up to a challenge
 
-The bad set at challenge `i` of round `j` (`badAt` of a parse) reads only the rounds before `j`,
-round `j`'s message and its challenges before `i`: two transcripts that agree there (`AgreeAt`)
-have the same bad set there (**`badAt_congr`**). A completed transcript agrees at `(j, i)` with
-its prefix (`agree_pfx`: the rounds before `j`, round `j`'s message, its first `i` challenges), which
-is what `flockBad` parses; so a challenge of the transcript in the bad set of the transcript's own
-parse at its position is a hit of `flockBad` (**`hitIn_of_mem`**).
+`AgreeAt`: two transcripts agree at challenge `i` of round `j` (the rounds before `j`, round `j`'s message and its
+challenges before `i`). A completed transcript agrees there with its prefix (`agree_pfx`).
 -/
 
 namespace FlockSound.Uni
@@ -29,13 +25,9 @@ def AgreeAt (d d' : Done) (j i : ℕ) : Prop :=
   (∀ a < j, rd d a = rd d' a) ∧ (rd d j).1 = (rd d' j).1 ∧
     ∀ b < i, (rd d j).2.getD b 0 = (rd d' j).2.getD b 0
 
-/-! ## The parse's fields read their rounds -/
-
 section Fields
 
 variable {d d' : Done}
-
-/-! The derived values. -/
 
 end Fields
 

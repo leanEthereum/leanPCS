@@ -14,7 +14,7 @@ At every `t`:
 * **`zact_zpad`**: `Z_act(t) Z_pad(t) = w_r(t)`: the cosets `ω_(2^(r−b) − 2) + V_b`, `b < r`, and the point
   `ω_(2^r − 1)` cover `V_r` (`cover_eval`: `Π_b (w_b + ω_(2^(r−b)−2)) · (t + ω_(2^r−1)) = w_r`, by `ω_(2a+1) =
   ω_(2a) + 1` and `S(ω_(2a)) = ω_a`);
-* **`active_eq_zact`**: the verifier's `active_vanishing_from_bits` on the count's bits is `Z_act(t)`.
+* the verifier's `active_vanishing_from_bits` on the count's bits is `Z_act(t)` (`Table.lean`'s `active_eq_zact`).
 -/
 
 @[expose] public section

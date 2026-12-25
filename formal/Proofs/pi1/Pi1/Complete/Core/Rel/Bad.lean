@@ -1,16 +1,15 @@
--- New here: how many challenges are degenerate for the relations at `t`.
+-- New here: how many `β` are degenerate for the relations at `t`.
 module
 
 public import Pi1.Complete.Core.Rel.Statement
 public import Pi1.Ids.EvalCore
 
 /-!
-# The degenerate challenges, counted
+# The degenerate `β`, counted
 
-* **`badBeta_subset`**: for given weights, every degenerate `β` (`BadBeta`) is the fingerprint without `β` of one of
-  the `|pulled| + 1` tuples (`β + v = 0` iff `β = v` in characteristic two): at most `|pulled| + 1` of them.
-* **`badT_subset`**, **`badT_card`**: every degenerate `t` is one of the `2^R` points `ω_j`, `j < 2^R`,
-  `R = digitCount shape`.
+**`badBeta_subset`**: for given weights, every degenerate `β` (`BadBeta`) is the fingerprint without `β` of one of
+the `|pulled| + 1` tuples (`fingerprint_eq`; `β + v = 0` iff `β = v` in characteristic two): at most `|pulled| + 1`
+of them (**`badBeta_card`**).
 -/
 
 @[expose] public section

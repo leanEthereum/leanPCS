@@ -10,8 +10,8 @@ public import Pi1.Complete.Phase.Count
 /-!
 # `RelationsAtT`
 
-R2's evaluated checks are proved (`flushesAgree_eq`, `readsAgree_eq`); the constraint relation is R10's
-`constraint_piece`, its value `Q_W(t)` (`hvalue_of`: `constraintValue_eq` with R3's coefficient identity); each used
+The evaluated checks are proved (`flushesAgree_eq`, `readsAgree_eq`); the constraint relation is `C1.constraint_piece`,
+its value `Q_W(t)` (`hvalue_of`: `constraintValue_eq` with `QuotHonest.constraint_exact_deployed`); each used
 block's relation is `memory_rel`, `bytecode_rel` or `table_rel` (`used_rel`). **`relationsAtT : RelationsAtT`**.
 -/
 
@@ -23,7 +23,7 @@ open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Cod
   Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.QuotHonest Pi1.Complete.Core.Assemble.C1
 open Base.Novel (nov nov_congr)
 
-/-- **The prover's `Q_W` value is R10's `qwAt`.** -/
+/-- **The prover's `Q_W` value is `C1.qwAt`.** -/
 theorem hvalue_of (trace : Trace) (program : Spec.KeccakVm.Program) (c beta gamma t : E) (heap : Array E)
     {publicInput : Bytes} (hF : TraceFacts trace program publicInput) (hD : DeployedSizes trace) :
     (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 6 0 =

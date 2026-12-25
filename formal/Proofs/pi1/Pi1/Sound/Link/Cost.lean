@@ -9,9 +9,9 @@ public import Pi1.Bytes
 # The verifier's calls
 
 Over the model's permutation, a chain program laid out in the stream makes one Keccak-256 a round, of the state and
-the round's bytes (`cost_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.VCalls.blocks`); reads
-and checks make none. π1's verifier adds the contract's IV and the seed (`cost_verifyWith`); its reduction, being
-observationally the chain program, makes the program's calls (`cost_of_obsEq`).
+the round's bytes (`calls_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.VCalls.blocks`); reads
+and checks make none. π1's verifier adds the contract's IV and the seed (`calls_verifyWith`); its reduction, being
+observationally the chain program, makes the program's calls (`calls_of_obsEq`).
 -/
 
 @[expose] public section

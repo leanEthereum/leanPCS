@@ -20,10 +20,11 @@ term of the proofs of work. It is assembled here from the steps of `RunIdealStep
   challenges are in `B` is an event of the answers in order (`EvTail`).
 * `attempt_le`: after an accepted answer to `plant`, with no edge that holds the first round
   message (`Hit`), the opening is bad with probability at most that of the ideal challenges at
-  the best point and batching challenge, from `announce_step`, `sample_step`, `opening_step`.
-* `strategy_le`: the attempts in turn, each `plant` against a uniform point (`plant_step`), give
-  the out-of-domain point of the ideal commitment (`idealPoint`).
-* `runHas_le`: the masks drawn; an edge holds the first round message rarely (`hit_le`).
+  the best point and batching challenge, from `announce_step_proved`, `sample_step_proved`,
+  `opening_step_proved`.
+* `strategy_le`: the attempts in turn, each `plant` against a uniform point (`plant_step_proved`),
+  give the out-of-domain point of the ideal commitment (`idealPoint`).
+* `runHas_le`: the masks drawn; an edge holds the first round message rarely (`hit_le_proved`).
 * `run_le_ideal`: the environment's choice (`choice_step_proved`), and the terms (`fresh_terms_le`).
 -/
 
@@ -259,7 +260,8 @@ end Shape
 /-! ## One attempt -/
 
 /-- **The error of an attempt** from states of size `N`, for an environment that chooses its
-point in at most `Q₂` calls: the terms of `announce_step`, `sample_step` and `opening_step`. -/
+point in at most `Q₂` calls: the terms of `announce_step_proved`, `sample_step_proved` and
+`opening_step_proved`. -/
 noncomputable def attErr (N Q₂ : Nat) : ℝ≥0∞ :=
   ENNReal.ofReal (announceErr N Q₂) + (ENNReal.ofReal (invErr (N + Q₂ + openCost) 1) +
     (ENNReal.ofReal (openErr (N + Q₂ + openCost + 1)) + ENNReal.ofReal grindError))

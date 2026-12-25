@@ -8,7 +8,7 @@ public import Pi1.Complete.Bad.Y.Edge
 /-!
 # A sponge chain's first input
 
-Keccak-256 over at least `136` bytes is a chain of calls (`keccakStateWith_chain`); its first call's input is the first
+Keccak-256 over at least `136` bytes is a chain of calls (`sponge_chain_hd`); its first call's input is the first
 block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of the forward inputs
 (`fwdLog_keccak_head`), so the chain's `x_0` (**`keccakStateWith_chain_hd`**). Its rate holds the block
 (`rateBytes_firstIn`), so its first challenge is the message's bytes `8 … 32` read as a scalar (**`p0Of_firstIn`**).
@@ -74,8 +74,7 @@ theorem p0Of_firstIn {data : Spec.Bytes} (hd : 136 ≤ data.length) :
 
 attribute [local irreducible] pcsKit Common.absorb kitAt
 
-/-- **A sponge over at least one block is a chain of calls**, its first call the sponge's first input
-(`sponge_chain` with the head). -/
+/-- **A sponge over at least one block is a chain of calls**, its first call the sponge's first input. -/
 theorem sponge_chain_hd (g : KeccakState → KeccakState) :
     ∀ (s : PcsUse.SpSt) (bs : List (Common.DigestBytes320 × Common.KRest320)), bs ≠ [] →
       ∃ (n : ℕ) (x : ℕ → KeccakState), n + 1 = bs.length ∧ (∀ i ≤ n, x i ∈ spongeInputs g s bs) ∧
@@ -112,8 +111,7 @@ theorem sponge_chain_hd (g : KeccakState → KeccakState) :
       exact hend
     · rw [spongeInputs_cons]; rfl
 
-/-- **Keccak-256's state over a function is the end of its chain of calls** (`keccakStateWith_chain`), the chain's
-first call `firstIn`. -/
+/-- **Keccak-256's state over a function is the end of its chain of calls**, the chain's first call `firstIn`. -/
 theorem keccakStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
     (t : List ℕ) :
     ∃ (n : ℕ) (x : ℕ → KeccakState), 0 < n ∧ (∀ i ≤ n, x i ∈ fwdLog g (Spec.keccakStateWith fwdF data) t) ∧

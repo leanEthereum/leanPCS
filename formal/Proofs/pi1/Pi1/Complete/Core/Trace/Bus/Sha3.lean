@@ -9,7 +9,7 @@ public import Pi1.Complete.Core.Trace.Bus.Control
 A `SHA3` row reads its thirteen input cells and its thirteen output cells, each a word of the memory; its forms read
 each cell back from the row's lanes (`stateLanes`: lane `lo` the cell's limb `0`, lane `hi` its limb `1`). A cell the
 machine checks canonical (its `y²` limb zero, the lone lane-16 cell's `y` limb too) is the word the forms read back
-(`cell_of_lanes`), so the row pushes and pulls the words it read (`sha3_bus`).
+(`sha3_cell`), so the row pushes and pulls the words it read (`sha3_bus`).
 -/
 
 @[expose] public section

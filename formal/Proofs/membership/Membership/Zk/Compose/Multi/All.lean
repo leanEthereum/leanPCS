@@ -23,4 +23,8 @@ public import Membership.Zk.Compose.Multi.Cost
 * `Arith.lean`: the errors fit `zkMultiBound` (`multi_arith`).
 * `Step.lean`: one step from the one-proof chain, with `hybW1`'s prover (`stepClose_of_end`: `StepClose maskedE` from
   `EndClose`; a refusal of `W` or `T` at every attempt is as rare as the chain's error, `abort_le`).
+* `HybR.lean`, `StepR.lean`, `ChainR.lean`: in the random-permutation model, every deployed proof to `hybW1`'s
+  prover's, one request at a time (`hybR`, `cutR`, `stepR`, `chainR`).
+* `Transfer.lean`: the transfer for several proofs (`multiTransfer_of`: `MultiTransfer maskedE`).
+* `Abort.lean`: the refusals at the cuts are rare (`abortBound_of_end`: `AbortBound`).
 -/

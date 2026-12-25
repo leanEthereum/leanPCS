@@ -11,7 +11,7 @@ public import Spec.Keccak
 /-!
 # The Keccak VM's leanISA
 
-The Keccak VM (`docs/leanvm/univariate/KECCAK.md`) is leanVM 42422001 with its hash instruction replaced by
+The Keccak VM (`docs/pi1.md` §1) is leanVM 42422001 with its hash instruction replaced by
 leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
 
 * **`SHA3 m₀ m₁ m₂ m₃ tail cap out`** reads thirteen cells: `[o_m₀], …, [o_m₃]` (four independently addressed),
@@ -22,15 +22,11 @@ leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
   `NotCanonical`). The written cells are `cellsOfState (sha3Step s)` of the state `s` the read cells hold, where
   `sha3Step s = Keccak-f[1600](s ⊕ END_BIT · e₁₆)`, `END_BIT = 0x80 << 56` (`primitives::hash::step`: SHA3's last
   padding bit in rate lane 16).
-* **The other five instructions** are Lv42's, executed by `Lv42.Semantics.executeWith` (`executeWith_base`), and the
-  machine (registers, memory, programs, `run`, `ValidExecution`) is Lv42's with this instruction set: the same
-  halting rule (at `finalPc`, `fp = 1` required), the same memory bounds and public boundary.
+* **The other five instructions** are Lv42's, executed by `Lv42.Semantics.executeWith`. The registers and the memory
+  image are Lv42's; programs, `run` and `ValidExecution` are defined here: a valid execution starts at `(1, 1)` and
+  halts at `(finalPc, 1)`, within the memory bounds and with the public input in memory (`HasPublicBoundary`).
 * **The bytecode entry** of `SHA3` is `(g^5, o_m₀, o_m₁, o_m₂, o_m₃, o_tail, o_cap, o_out)`, the order of the
   `SHA3` table's bytecode flush (`layout.rs::flushes_sha3`); the other entries are Lv42's.
-
-`KeccakVmTest/Isa.lean` checks `sha3Step` against SHA3-256: a message of at most 128 bytes is hashed by one step (leanVM
-`9d50c92a3`'s cell encoding is plain SHA3-256 there), so the step of `"abc" ‖ 0x06` in the rate's first lanes
-gives SHA3-256(`"abc"`) in lanes `0..3`.
 -/
 
 @[expose] public section
@@ -227,7 +223,7 @@ halt at `(finalPc, 1)`. -/
 def ValidExecution (prog : Program) (input : Lv42.Semantics.PublicInput) (t : Trace prog) : Prop :=
   HasPublicBoundary input t ∧ run prog t.image t.steps Lv42.Semantics.Regs.initial = some (finalRegs prog)
 
-/-- The last instruction is not a `JUMP` (Lv42's `SentinelSafe`). -/
+/-- The last instruction is not a `JUMP`. -/
 def SentinelSafe (prog : Program) : Prop :=
   (prog.code ⟨2 ^ prog.logSize - 1, Nat.sub_lt (Nat.two_pow_pos _) (by decide)⟩).opcode ≠ .jump
 

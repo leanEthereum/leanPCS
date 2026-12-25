@@ -108,7 +108,7 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the
   search's output at that shape, as are `Spec/Schemes/LeanPcsVerifier.lean`'s `queryTable` and `foldGrindingTable`,
   and its `ladder` reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by
-  `whir_table`; the file is `formal/LeanPcs`'s, whose proofs state this shape);
+  `whir_table`; the file is `formal/Proofs/lean_vm`'s, whose proofs state this shape);
   `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
   membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
   to verify the openings in leanVM.

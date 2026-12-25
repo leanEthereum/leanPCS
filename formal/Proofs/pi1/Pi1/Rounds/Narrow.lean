@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The narrow challenges are π1-rec3's
--- (`crates/leanvm/statement/src/transcript.rs`: `NARROW_BITS`, `narrow`, `Channel::sample_narrow`, `sumcheck_drawn`),
--- transcribed as `UniStatement.narrowE` (`formal/UniStatement/UniStatement/Rec.lean`).
+-- (`crates/leanvm/statement/src/transcript.rs`: `narrow`, `Channel::sample_narrow`, `sumcheck_drawn`),
+-- transcribed as `UniStatement.narrowE` (`Pi1.Rounds.RecStatement`).
 module
 
 public import Pi1.Rounds.Sumcheck
@@ -13,7 +13,7 @@ public import KeccakVmProofs.KeccakArith.Sha3Table
 /-!
 # Narrow challenges: a uniform hash output cut to 160 bits
 
-From π1-rec2 on, every challenge of the batching sumcheck is `narrow(x) = E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)` of
+Every challenge of the batching sumcheck is `narrow(x) = E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)` of
 the hash's uniform `x ∈ E` (`UniStatement.narrowE`): a uniform draw from a set of `2^160` elements. The rounds'
 errors are then counts over `E` with each value of `narrowE` hit by at most `2^32` hash outputs:
 
@@ -24,14 +24,11 @@ errors are then counts over `E` with each value of `narrowE` hit by at most `2^3
   * **`prEvent_narrow_le`**: `Pr_x[nw x ∈ B] ≤ 2^32 |B| / |E|` (and `prEvent_narrow_pred_le`, for a predicate);
   * **`prEvent_narrow_root_le`**: Schwartz–Zippel at a narrow point, `2^32 · Σ deg / |E|`, i.e. `Σ deg / 2^160`
     (`prEvent_root_le` with the cut);
-  * **`SumOracle.round_sound_narrow`**, **`SumOracle.step_sound_narrow`**: `SumOracle.round_sound` and
-    `SumOracle.step_sound` (`Sumcheck.lean`) with the round's challenge `nw (c.headD 0)`, at `2 · 2^32 / |E|`;
-    the narrow rounds' claims and point (`claimAfterN`, `pointAfterN`, `SumStateN`) are `claimAfter`,
-    `pointAfter`, `SumState` with each challenge cut (`claimAfterN_id`, `pointAfterN_id`: at `nw = id` they are
-    those).
+  * **`SumOracle.round_sound_narrow`**: a round of the sum oracle (`Sumcheck.lean`) with the round's challenge
+    `nw (c.headD 0)` turns a false claim into a true one with probability at most `2 · 2^32 / |E|`;
+  * the narrow rounds' claims and point (`claimAfterN`, `pointAfterN`), each challenge cut.
 
-Decisions (recorded): the file imports `UniSound.Sumcheck` (not only `UniSound.Prob`), since the narrow rounds are
-`SumOracle`'s; the challenge stays the uniform draw `c` (the chain's `Compose.draws E 1`) and the cut is applied in
+The challenge stays the uniform draw `c` (the chain's `Compose.draws E 1`) and the cut is applied in
 the event, as the verifier applies it (`sampleNarrow`); the bounds are stated with the natural-number numerator
 `2 · 2^32`, `2^32 · Σ deg` over `|E|`, as `Prob.lean`'s.
 -/

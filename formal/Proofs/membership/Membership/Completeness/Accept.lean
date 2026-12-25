@@ -11,8 +11,8 @@ public import Membership.Completeness.Run
 gives a frame that the frame check at `g` accepts (`accId`), unless the frame's first challenge is degenerate
 (`GoodAlpha`), given the algebra (`SatHonest`, `ConsistentHonest`) and the evaluated `wiringCheck`:
 
-* the frame parses back to the statement and the prover's stream (`honest_frame_parse`), so the PIOP contract runs the
-  prover's reduction and returns its claims (`verifyWith_spec`, `chalsWith_eq`);
+* the frame parses back to the statement and the prover's stream (`honest_frame_parse`, by `parse_honest`), so the
+  PIOP contract runs the prover's reduction and returns its claims (`verifyWith_spec`, `chalsWith_eq`);
 * the claims hold of the committed words (`Membership.Completeness.Claims`: `W`, the index, `T` read as F1's messages,
   `T`'s message consistent off `alphaBad`), so each opening is accepted (`honest_openings_accepted`);
 * the statement the contract returns is the frame's.

@@ -1,5 +1,6 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. `KeccakVmProofs.Lv42`'s `Protocol/LeanIsa/Sound.lean` and
--- `Arithmetization/Soundness/Theorem.lean` (leanerVM `mumbai` f0393df4, MIT OR Apache-2.0), for the Keccak VM.
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
+-- `lean_vm/LeanVM/Protocol/LeanIsa/Sound.lean` and `Arithmetization/Soundness/Theorem.lean` (`mumbai` f0393df4, MIT OR
+-- Apache-2.0), for the Keccak VM.
 module
 
 public import KeccakVmProofs.KeccakArith.ARelation
@@ -9,12 +10,12 @@ public import KeccakVmProofs.KeccakArith.ARelation
 
 `satisfiedBy_witnessOf`: if the announced sizes are admissible and the stack `q` satisfies `KvHolds F prog s input q`,
 the witness read off `q` (`witnessOf`) satisfies the Keccak VM's constraint statement. Every conjunct comes from a
-clause of `M3Holds` (through `Agrees`, `ARelation`), from admissibility, or from how the witness is read, as in Lv42;
-the Keccak relation on the `SHA3` rows (`Sha3RowsValid`) comes from `KeccakAux` (`sha3Relation_stackRow`: the lanes'
-copies and the Keccak-f block's soundness `KeccakFlockSpec.step_of_holds`).
+clause of `M3Holds` (through `Agrees`, `KeccakArith.ARelation`), from admissibility, or from how the witness is read,
+as in Lv42; the Keccak relation on the `SHA3` rows (`Sha3RowsValid`) comes from `KeccakAux` (`sha3Relation_stackRow`:
+the lanes' copies and the Keccak-f block's soundness `KeccakFlockSpec.step_of_holds`).
 
 `kvSoundness`: with the program's last instruction not a `JUMP` (`SentinelSafe`), a stack satisfying `KvHolds`
-represents a valid execution (`constraintSoundness`); `kvSoundness_exists` states the execution alone.
+represents a valid execution (`constraintSoundness`).
 -/
 
 @[expose] public section

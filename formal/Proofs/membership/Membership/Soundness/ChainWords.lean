@@ -13,7 +13,7 @@ On a transcript with no bad answer (`allBad`) and no capacity collision (`PcsUse
 * a chain message is born after the message whose state it starts with (`born_before`: else a state was used before
   it was drawn, `stateBad`), and that message is the one its state finds (`prevOf_eq`: Keccak-256 does not collide);
 * the words under a root a chain message names, from the step that message is born on, are the words under it at
-  the end (`wordUnder_eq_of_named`: else the root was named before its tree, `rootBad`), so a word the extractor
+  the end (`known_of_named`: else the root was named before its tree, `rootBad`), so a word the extractor
   reads under it from any prefix of the transcript is among `candsOf` at that step (`mem_candsOf`).
 -/
 

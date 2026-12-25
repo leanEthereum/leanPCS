@@ -1,8 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The paired batch is π1-rec3's
 -- (`crates/leanvm/statement/src/transcript.rs`: `cantor_beta1`, `pair_point`, `pair_round_poly`,
--- `sumcheck_pairs_drawn`; `docs/leanvm/rec/SPEC-POINTS.md` §2.4, §3, §5), transcribed as `UniStatement.cantorBeta1`,
--- `UniStatement.pairPoint`, `UniStatement.pairRoundPoly`, `UniStatement.sumcheckPairsDrawn`
--- (`formal/UniStatement/UniStatement/Rec.lean`).
+-- `sumcheck_pairs_drawn`; `docs/pi1.md` §7), transcribed as `UniStatement.cantorBeta1` (`Pi1.Rounds.RecStatement`),
+-- `pairPoint` and `pairCoeffs`.
 module
 
 public import Pi1.Rounds.Narrow
@@ -14,14 +13,14 @@ public import Pi1.Flock.Core.Fields
 /-!
 # The batching sumcheck two variables a round (π1-rec3)
 
-π1-rec3's batch (`sumcheckPairsDrawn`) runs the `V = 2 np + 1` variables of `Σ_k c_k A_k B_k` (`ProdSum`, each
-summand of degree `2` in each variable) two at a time, low first, then the last one as an ordinary round:
+π1-rec3's batch (the Rust's `sumcheck_pairs_drawn`) runs the `V = 2 np + 1` variables of `Σ_k c_k A_k B_k`
+(`ProdSum`, each summand of degree `2` in each variable) two at a time, low first, then the last one as an ordinary
+round:
 
-* **`GF(4)`** (`b * b + b = 1`, so `V_2 = [0, 1, b, b + 1]` is `GF(4)`, `V2`): `b^3 = 1` (`cube_of_hb`); the pair's
-  coordinates `pairPoint b z = [z + b (z² + z), z² + z]` (`UniStatement.pairPoint z = pairPoint cantorBeta1 z`,
-  `pairPoint_cantorBeta1`) map the four points to the corners `(0,0), (1,0), (0,1), (1,1)` (`pairPoint_zero`,
-  `pairPoint_one`, `pairPoint_b`, `pairPoint_b1`); the power sums `Σ_(x ∈ V_2) x^e`, `e ≤ 8`, are `1` at `e = 3, 6`
-  and `0` otherwise (`psum_V2`).
+* **`GF(4)`** (`b * b + b = 1`, so `V_2 = [0, 1, b, b + 1]` is `GF(4)`, `V2`): the pair's coordinates
+  `pairPoint b z = [z + b (z² + z), z² + z]` (the Rust's `pair_point` at `b = cantorBeta1`) map the four points to the
+  corners `(0,0), (1,0), (0,1), (1,1)` (`pairPoint_zero`, `pairPoint_one`, `pairPoint_b`, `pairPoint_b1`); the power
+  sums `Σ_(x ∈ V_2) x^e`, `e ≤ 8`, are `1` at `e = 3, 6` and `0` otherwise (`psum0` … `psum8`).
 * **A pair's round polynomial** (`pairCoeffs claim m`, the Rust's `pair_round_poly` at `degree = 2`:
   `c_0, c_1, c_2` read, `c_3 = claim + c_6`, `c_4 … c_8` read; `pairCoeffs_eq_rust`): its sum over `V_2` is the
   claim by construction (`pairSum`); its polynomial `pairPolyP` (`polyEval_pairCoeffs`) has degree at most `8`.
@@ -41,12 +40,11 @@ summand of degree `2` in each variable) two at a time, low first, then the last 
   `batchState3_full`, `batchState3_full_np` (the end: the claim is `Σ_k c_k Â_k(r) B̂_k(r)` at the point,
   `ProdSum.T_full`).
 * **The verifier's constants**: `cantorBeta1_spec` (`β_1² + β_1 = 1` for `UniStatement.cantorBeta1`, algebraically:
-  `g = x^((2^64 − 1)/3)` has `g³ = 1`, `g ≠ 1` by leanerVM's `g_pow_card_sub_one`, `g_pow_div_three_ne_one`, and
-  either root of `X² + X + 1` works, `order3_spec`), `betaWord_spec` (the word `0x19c9369f278adc02`,
-  `UniStatement.beta`'s second, one product in `K` by the kernel) and `cantorBeta1_eq_word` (`cantorBeta1` is that
-  word: of the two roots it is the one with its low bit clear); at them `batchState3_step_rec3`.
+  `x^((2^64 − 1)/3)` (`cantorG`) has `g³ = 1`, `g ≠ 1` (`cantorG_pow_three`, `cantorG_ne_one`, by leanerVM's
+  `g_pow_card_sub_one`, `g_pow_div_three_ne_one`), and either root of `X² + X + 1` works, `order3_spec`); at them
+  `batchState3_step_rec3`.
 
-Decisions (recorded):
+Choices:
 * `b` is a parameter with the hypothesis `hb : b * b + b = 1` where it is used (the power sums, the corners), so
   the pairs' soundness is proved for any root and instantiated at `cantorBeta1` (`cantorBeta1_spec`).
 * The claims (`claimAfterPairs nw claim rs`) do not take `b`: a pair's round polynomial does not depend on it, only

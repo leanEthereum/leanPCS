@@ -10,9 +10,9 @@ public import Pi1.Complete.Core.Rel.QuotHonest
 # Every quotient fits
 
 **`fits_of`**: on a trace with its facts at a deployed shape's sizes (`DeployedSizes`) and the honest heap, `c2Of`'s
-last check passes (`c2Fits`): the tree quotient (R5's `treeQuotient_honest`), each used block's leaf quotient
-(R5's `leafQuotOf_honest`, the table rows between `2^(r−1)` and `2^r`), the constraint quotient (R3's
-`constraint_exact_deployed`).
+last check passes (`c2Fits`): the tree quotient (`treeQuotient_honest`), each used block's leaf quotient
+(`leafQuotOf_honest`, the table rows between `2^(r−1)` and `2^r`), the constraint quotient
+(`QuotHonest.constraint_exact_deployed`).
 -/
 
 @[expose] public section
@@ -42,11 +42,11 @@ theorem deployed_heap {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
   · rw [Pi1.Sound.Link.heap_reference]; decide +kernel
   · rw [Pi1.Sound.Link.heap_bench8]; decide +kernel
 
-/-- `c2Of`'s leaf quotient is R5's `leafQuotOf`. -/
+/-- `c2Of`'s leaf quotient is `leafQuotOf`. -/
 theorem c2Leaf_eq (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) (heap : Array E)
     (b : Block) : c2Leaf trace program alphas beta heap b = leafQuotOf trace program heap (eqTableE alphas) beta b := rfl
 
-/-- `c2Of`'s constraint quotient is R3's `sumParts` of the honest parts. -/
+/-- `c2Of`'s constraint quotient is `sumParts` of the honest parts. -/
 theorem c2Constraint_eq (trace : Trace) (gamma : E) :
     c2Constraint trace (qflockOf trace) gamma =
       let lm := trace.shape.logMemory

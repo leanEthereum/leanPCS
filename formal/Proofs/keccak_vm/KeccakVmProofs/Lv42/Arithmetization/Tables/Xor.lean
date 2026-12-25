@@ -42,11 +42,11 @@ registers to `next`: the relation an `XOR` row refines, stated over the image it
 execution and witness proofs state their obligations over theirs. The program is not in it:
 the table is program-free, as leanVM's `XOR` AIR is (its bytecode flush is the constant opcode
 and its own operand columns, `tables.rs:147-156`), and which instruction the program holds at
-the row's counter is the bus's to bind (`Arithmetization.Channels`, `Soundness.BytecodeChannel`).
+the row's counter is the bus's to bind (`Arithmetization.Channels`, `KeccakArith.SBcChannel`).
 `xor_refines_iff` expands it into the opcode's equation, the word at `fp·o_C` is the sum of the
 two words in `E` (addition in `E`, whose limbs are bitwise `XOR` in `K`, never integer
 addition), and the successor `next = (g·pc, fp)`. Access counts are outside the relation: their
-allocation is the bus's (`SatisfiedBy`, `Arithmetization.Soundness`), and a wrong count does
+allocation is the bus's (`SatisfiedBy`, `KeccakArith.SBus`), and a wrong count does
 not falsify the opcode's specification.
 
 **The adapter.** `XorSpec r next data := XorRefines (imageOf data).2 r next` reads the image
@@ -69,43 +69,24 @@ three pushes are vacuous, since the push channels guarantee nothing (what a push
 satisfy is this `Spec`).
 
 **Completeness** takes `ProverAssumptions r data _ := ∃ next, XorSpec r next data`: the row is
-an honest row, one an honest prover wrote from a valid step of the execution it proves, so it
-is bound to the image and the machine executes its instruction from its registers. That is the
-honest-prover precondition Clean's completeness is relative to, and nothing above this file
-assumes it: `xorRowOf_refines` proves it of the row built from any valid `XOR` execution, so
-`xor_exec_complete` states completeness from the execution alone. What completeness then
-proves is the encoding: the tuple `main` emits decodes (`decode_entry`), and the
+bound to the image and the machine executes its instruction from its registers. What completeness
+then proves is the encoding: the tuple `main` emits decodes (`decode_entry`), and the
 coordinates it emits for the result read are the limbs of the word a valid execution reads
-(`add_limbs`, through `xor_refines_iff`); a mistranscribed lane would fail here. For a table
-without constraints the constraints are the pull guarantees and nothing else, which is why the
-proof is a substitution once `xor_refines_iff` and `add_limbs` have done theirs.
+(`add_limbs`, through `xor_refines_iff`); a mistranscribed lane would fail here.
 
-**Rows from executions.** `xorRowOf mem pc fp oA oB oC rA rB rC rbc` is the row of an
-execution over the image `mem`: the registers and the operands, the two operand words read back
-from the image (`MemImage.limbsAt`), and the counts as parameters. `xorRowOf_refines`
-says it refines `XorRefines mem` whenever `XOR oA oB oC` executes from `(pc, fp)`, and
-`xor_exec_complete` pushes it through `completeness` over the prover data: every valid `XOR`
-execution has a satisfying row, its constraints holding in the row environment `rowEnv data`.
-A step of a program that fetches `XOR oA oB oC` is such an execution
-(`execute_of_step`). The builder is noncomputable, since `MemImage.read` is; an executable,
-data-aware generator would be proved against these theorems.
-
-This is all a table file states. Facts about its bytecode tuple are
-`Arithmetization.Bytecode`'s (`decode_entry`), the successor `main` returns is fixed by
-`xor_refines_iff` under `soundness`, and one-line corollaries of `soundness` and
-`completeness` are left to their consumers.
+Facts about the table's bytecode tuple are `Arithmetization.Bytecode`'s (`decode_entry`), and
+the successor `main` returns is fixed by `xor_refines_iff` under `soundness`.
 
 ## Wrong readings excluded
 
 * The result is `v_A + v_B` limb by limb, in `E` (`add_limbs`): a row whose result read
   carries any other word fails `XorRefines`, since `step` compares the word read at `fp·o_C`
-  with the sum (the mutated row in the tests).
+  with the sum.
 * `XorRefines` names the row's operands and words, not only its registers: an `XOR` row with an
-  operand word that is not the image's fails its bindings even where `execute` succeeds (a
-  counterexample in the tests). Which instruction the program holds at the row's
-  counter is not the table's to check, as it is not leanVM's `XOR` AIR's: a row naming an
-  instruction the program does not hold there is rejected by the bytecode pair's balance
-  (`Soundness.BytecodeChannel`), never locally (the tests state that rejection at the block).
+  operand word that is not the image's fails its bindings even where `execute` succeeds. Which
+  instruction the program holds at the row's counter is not the table's to check, as it is not
+  leanVM's `XOR` AIR's: a row naming an instruction the program does not hold there is rejected
+  by the bytecode pair's balance (`KeccakArith.SBcChannel`), never locally.
 * The successor is `(g·pc, fp)`, never `(pc + 1, fp)`.
 * Every bytecode coordinate is explicit, the four spare slots as literal zeros
   (`decode` rejects a nonzero spare slot).
@@ -219,14 +200,13 @@ def xorTable : GeneralFormalCircuit K XorRow Regs where
   -- The row refines the relation over the data's image, to the pushed successor.
   Spec := XorSpec
   -- The honest prover's row: written from a valid step, it is bound and executes its
-  -- instruction. Proved of the row built from any valid execution by `xorRowOf_refines`; see
-  -- `xor_exec_complete`.
+  -- instruction.
   ProverAssumptions r data _ := ∃ next, XorSpec r next data
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, bytecodeRead]
     -- The bytecode guarantee, that the tuple decodes, is unused: the tuple `main` emits is
-    -- `XOR`'s entry by construction, and the program is the bus's (`Soundness.BytecodeChannel`).
+    -- `XOR`'s entry by construction, and the program is the bus's (`KeccakArith.SBcChannel`).
     obtain ⟨-, hA, hB, hC⟩ := h_holds
     obtain ⟨_, _, _, _, _, hvA, hvB, _, _, _, _⟩ := h_input
     subst hvA hvB

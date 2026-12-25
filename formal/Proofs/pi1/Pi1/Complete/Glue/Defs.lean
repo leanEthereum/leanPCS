@@ -18,7 +18,7 @@ combined claims on the stream so far and the batch (`front_eq`, `back_eq`).
 Flock's ring-switch relation at its slices' point (`ringRelation`). **The honest combined output** (`honestOut`): what
 the verifier's prefix (`Spec.Pi1.Prover.reduceCombined`) leaves on the honest stream.
 
-The facts the deterministic core is assembled from (`Glue.lean`'s `CorePieces`) are stated here:
+The facts the deterministic core is assembled from (`Glue/Main.lean`'s `CorePieces`) are stated here:
 * **`FlockComplete`**: Flock's prover writes what `verifyWalked` reads, every value it requires zero zero, and it
   returns the prover's point and slices;
 * **`PrefixRun`**: the verifier's prefix on the honest stream reads what the writer wrote and returns `honestOut`,

@@ -11,10 +11,10 @@ public import Pi1.Flock.Keccak.Holds
 @[expose] public section
 
 /-!
-# The Keccak verifier's Flock phase as a chain program, and its code-level link
+# The Keccak verifier's Flock phase as a chain program
 
-`UniKeccak.verifyWalkedK F (17 + κ) v` (skip `3`, the slices sent, the structured terminal, the ring map in tower
-order) is the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29 + κ` rounds are:
+The Flock phase on the Keccak-f block (skip `3`, the slices sent, the structured terminal, the ring map in tower
+order) as the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29 + κ` rounds (`kRounds`) are:
 
 * `r0`: the zerocheck point's sampled coordinates: at the main line `⟨false, 0, 6 + κ⟩` (`7 + κ` challenges), at
   π1-rec3 `⟨false, 0, 0⟩` (one challenge `c`, the coordinates `squares c (7 + κ)`); `samp` reads them off the round;
@@ -25,8 +25,8 @@ order) is the chain program `kProgWith κ r0 samp` (no root, no tail), whose `29
 * `⟨false, 64, 5⟩`: the `64` slices, **the structured terminal's zero** (`kTerm`: `structuredTerminal … + r_lc`,
   required before the ring map's challenges), then the ring map's six challenges.
 
-The result (`kOutT`) is the code's: the slices' point and the ring switch's end. **`kflock_link`** (main line) and
-**`kflock_link3`** (π1-rec3) are the equations of channel programs, for every lawful monad and permutation.
+The result (`kOutT`) is the slices' point and the ring switch's end. At π1-rec3 the program is `kProg3 κ`
+(`r0Rec3`, `sampRec3`); `kTerm_shape`, `kOutT_shape` read the zero and the result off a full transcript's rounds.
 -/
 
 namespace UniKeccakSound.KF
@@ -114,7 +114,7 @@ def sampRec3 (κ : ℕ) (d : Done) : List E := squares ((rd d 0).2.headD 0) (7 +
 /-- **π1-rec3's Flock program** (`KECCAK_REC3`). -/
 def kProg3 (κ : ℕ) : ChainProg (List E × Flock.End) := kProgWith κ r0Rec3 (sampRec3 κ)
 
-/-! ## The link -/
+/-! ## The zero and the result on a full transcript -/
 
 section Link
 

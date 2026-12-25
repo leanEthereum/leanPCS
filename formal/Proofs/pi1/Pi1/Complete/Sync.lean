@@ -16,14 +16,11 @@ stream and the verifier's collected zeros `Z`) is where the verifier stands when
 whenever the written bytes are a prefix of `S`:
 
 * the bytes the verifier hashes for a challenge are the writer's (`absorbing_on`), so a challenge drawn by the
-  verifier is the writer's, over any permutation in any monad (`sampleWith_on`, `sampleWideWith_on`);
+  verifier is the writer's, over any permutation in any monad (`sampleWith_on`);
 * a read of the next bytes returns what the writer wrote and moves to the reader at the writer's next state
   (`take_on`): a scalar (`read_on`), a root (`readRoot_on`), an integer (`readInteger_on`);
 * the writer's operations, run (`writeBytes_run`, `send_run`, `sendRoot_run`, `sendInteger_run`, `sampleW_run`,
-  `sampleWideW_run`), keep `Written` (`Written.write`, `Written.sample`, `Written.sampleWide`).
-
-At the end the reader of the written stream at the writer's last state has read every byte (`on_cursor`). A function `g`
-on the states is the permutation `permOf g` in `Id`.
+  `sampleWideW_run`), keep `Written` (`Written.write`, `Written.update`).
 -/
 
 @[expose] public section

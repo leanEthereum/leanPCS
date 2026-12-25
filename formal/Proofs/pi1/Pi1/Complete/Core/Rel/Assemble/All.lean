@@ -9,12 +9,12 @@ import Base.Facts
 
 `honestRelations` is `heapRelationsE` after `mainRelsE` (`mem_heapRelationsE`: a relation is one of `mainRelsE`'s,
 the heap's value, the tree, the root, a block's, or the constraint chunks'). **`relationsAtT_of`**: `RelationsAtT`
-from `Pieces`. On a trace with its facts and a non-degenerate `β`, the heap is made with its facts (R1's
-`heapOf_check`), so `c2Of` is `c2Data` (`c2Of_eq`, every quotient fitting); every relation then holds:
+from `Pieces`. On a trace with its facts and a non-degenerate `β`, the heap is made with its facts
+(`HeapProof.heapOf_check`), so `c2Of` is `c2Data` (`c2Of_eq`, every quotient fitting); every relation then holds:
 
-* `mainRelsE`'s but the constraint relation: R2's `mainRels_holds'`; the constraint relation: a piece;
-* the heap's value and the constraint chunks' value: R2's `heapValue_rel`, `constraintChunks_rel`;
-* the tree (`tree_rel'`, R5's exact tree quotient), the root (`root_rel`), each unused block (`unused_rel`);
+* `mainRelsE`'s but the constraint relation: `Values.mainRels_holds'`; the constraint relation: a piece;
+* the heap's value and the constraint chunks' value: `Values.heapValue_rel`, `Values.constraintChunks_rel`;
+* the tree (`tree_rel'`, the exact tree quotient), the root (`root_rel`), each unused block (`unused_rel`);
 * each used block: a piece.
 -/
 
@@ -133,9 +133,9 @@ end Final
 
 /-! ## The pieces -/
 
-/-- **What `RelationsAtT` still takes**: R2's evaluated checks (`flushesAgree`, `readsAgree`), the constraint relation
-at `t` (R8's `constraint_holds_reads`: `C1`'s reads at `t`, the chunks' value), and each used block's relation at `t`
-(R5's exact leaf quotients with the leaf identity at `t`). -/
+/-- **What `RelationsAtT` still takes**: the evaluated checks (`flushesAgree`, `readsAgree`), the constraint relation
+at `t` (`AtT.constraint_holds_reads`: `C1`'s reads at `t`, the chunks' value), and each used block's relation at `t`
+(the exact leaf quotients with the leaf identity at `t`). -/
 structure Pieces : Prop where
   flushes : flushesAgree = true
   reads : readsAgree = true

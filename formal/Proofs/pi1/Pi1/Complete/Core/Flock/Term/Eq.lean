@@ -1,4 +1,4 @@
--- New here: the structured terminal on the honest prover's tables (`TermEq`).
+-- New here: the structured terminal on the honest prover's tables (`TermEqL`).
 module
 
 public import Pi1.Complete.Core.Flock.Term.Rows
@@ -205,9 +205,9 @@ theorem sum_wCol_rowWeights (zSkip : E) (chi cp sl : List E) (hchi : 14 ≤ chi.
   rw [Finset.sum_congr rfl hterm, ← Finset.sum_mul, sum_eqKernel_mul ci cp 11 hci hcp, UniStatement.dot,
     dot_eq_sum _ _ _ (by rw [hrlw, hsl]), hrlw, zero_add]
 
-/-! ## `TermEq` -/
+/-! ## `TermEqL` -/
 
-/-- **The structured terminal on the honest prover's tables** (`TermEq` at a zerocheck point of at least `14`
+/-- **The structured terminal on the honest prover's tables** (at a zerocheck point of at least `14`
 coordinates): the verifier's structured terminal against the slices is the prover's column marginal folded at the
 lincheck's challenges against the table folded at them. -/
 theorem termEq_len (zSkip alpha : E) (chi new : List E) (v : Array E) (hchi : 14 ≤ chi.length)
@@ -239,8 +239,8 @@ theorem termEq_len (zSkip alpha : E) (chi new : List E) (v : Array E) (hchi : 14
   rw [Finset.sum_congr rfl hrows, hW64]
   ring
 
-/-- **`TermEq` at zerocheck points of at least `14` coordinates** (the honest run's are `14 + κ`), proved
-(`termEqL_holds`). -/
+/-- **The structured terminal at zerocheck points of at least `14` coordinates** (the honest run's are `14 + κ`),
+proved (`termEqL_holds`). -/
 def TermEqL : Prop :=
   ∀ (zSkip alpha : E) (chi new : List E) (v : Array E), 14 ≤ chi.length → new.length = Keccak.logSize - packing →
     v.size = 2 ^ Keccak.logSize →
@@ -248,7 +248,7 @@ def TermEqL : Prop :=
         ((chi.drop (packing - 3)).take (Keccak.logSize - packing)) new.reverse (new.foldl foldTop v).toList alpha =
       linSum (new.foldl foldTop (columnMarginal alpha (rowWeights zSkip chi))) (new.foldl foldTop v)
 
-/-- `TermEqL` holds: `TermEq` at zerocheck points of at least `14` coordinates. -/
+/-- `TermEqL` holds: the structured terminal at zerocheck points of at least `14` coordinates. -/
 theorem termEqL_holds : TermEqL := fun zSkip alpha chi new v hchi hnew hv ↦ termEq_len zSkip alpha chi new v hchi hnew hv
 
 end Pi1.Complete.FlockCore

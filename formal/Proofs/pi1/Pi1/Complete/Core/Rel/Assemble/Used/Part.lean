@@ -9,8 +9,8 @@ public import Pi1.Ids.Cvec
 # A table's part at `t`
 
 The verifier's part of table `o` (`tablePartE` on the prover's values at `t`) has its pull and push the products of the
-flushes' fingerprints at the columns at `t` (`Pi1.Ids.tablePartE_spec`, its relations holding by R2's
-`tablePart_holds`); the columns at `t` are their polynomials' (`hcol_honest`), and every monomial of the tables'
+flushes' fingerprints at the columns at `t` (`Pi1.Ids.tablePartE_spec`, its relations holding by
+`Values.tablePart_holds`); the columns at `t` are their polynomials' (`hcol_honest`), and every monomial of the tables'
 flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at `t` (**`part_eval`**).
 -/
 

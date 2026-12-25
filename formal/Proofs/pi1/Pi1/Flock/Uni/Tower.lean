@@ -12,16 +12,14 @@ import Base.Facts
 # The ring switch in tower order: the code's evaluators are `Φ_tower`
 
 The ring switch's map in tower order is `Φ = Φ_5 ∘ … ∘ Φ_0`, `Φ_j(a) = a + f_j a^(2^(2^j))`
-(`stagedMap [1, 2, 4, 8, 16, 32]`, here `phiT f 6`, built stage by stage: `phiT_eq`). The verifier
+(`stagedMap [1, 2, 4, 8, 16, 32]`, here `phiT f 6`, built stage by stage: `stagedMap_tower`). The verifier
 evaluates it two ways (`ring_tower.rs`):
 
 * **its coefficients** (`towerCoefficients`): `Φ(a) = Σ_{k<64} d_k a^(2^k)`; `phiT_expand` gives `Φ`'s
   coefficients in closed form (`coefD`), and the code's recursion `d_k = d_(k − 2^j) f_j^(2^(k − k mod
-  2^(j+1)))` (`j` the lowest set bit of `k`) computes them (`towerCoefficients_getD`). Hence the claim
-  the verifier pushes on `q_flock` is the ring claim's value (`ringClaim_code`):
-  `Σ_k d_k q̂(φ^k(p)) = Σ_u Φ(eq(p, u)) q(u)`.
+  2^(j+1)))` (`j` the lowest set bit of `k`) computes them (`towerCoefficients_getD`).
 * **the target** (`towerTarget`): `Σ_i x^i Φ(s_i)` through `K`'s subfields
-  `F_j = GF(2^(2^j))` (`InF j`): `θ_j ∈ F_(j+1) \ F_j` (`theta_inF`, `theta_notInF`, from
+  `F_j = GF(2^(2^j))` (`InF j`): `θ_j ∈ F_(j+1) \ F_j` (`theta_inF`, `theta_conj_ne`, from
   `orderOf_g = 2^64 − 1`); `towerLeaves` decomposes `x^i` over the tower, each part
   `c = c' + θ_j c''` with `c', c'' ∈ F_j` (`split_spec`), down to `GF(2)`: `x^i = Σ_w ε_(i,w) Θ_w`,
   `Θ_w = Π_{j : bit j of w} θ_j` (`leafParts_spec`); level `j` of the target computes
@@ -875,7 +873,7 @@ theorem towerTarget_eq_target {k l : ℕ} (hkl : k + l = 6) (s map : List E) :
   refine Finset.sum_congr rfl fun cy _ ↦ ?_
   rw [stagedMap_tower_list, packW, cube64_val, sliceOf]
 
-/-! ## The ring claim the verifier pushes on `q_flock` -/
+/-! ## `cubeEq` at a twisted point -/
 
 /-- `cubeEq` at the twisted point `twist p k` is `cubeEq` at `p` to the power `2^k`. -/
 theorem cubeEq_twist (p : List E) (n x k : ℕ) : cubeEq (twist p k) n x = cubeEq p n x ^ 2 ^ k := by
@@ -888,7 +886,7 @@ theorem cubeEq_twist (p : List E) (n x k : ℕ) : cubeEq (twist p k) n x = cubeE
   · rw [one_pow]
   · rw [zero_pow (by positivity)]
 
-/-! ## At the main line's sizes, the lists the code reads being `List.ofFn` of the cube forms -/
+/-! ## At `k = l = 3`, the lists the code reads being `List.ofFn` of the cube forms -/
 
 theorem towerGetD_ofFn {α : Type} {n : ℕ} (F : Fin n → α) (i : ℕ) (h : i < n) (d : α) :
     (List.ofFn F).getD i d = F ⟨i, h⟩ := by
