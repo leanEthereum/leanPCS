@@ -2,7 +2,7 @@
   Lv42.Parameters.Flock
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Spec/Verifier.lean (its section "The Flock constants", lines
+  f0393df4, file lean_vm/LeanVM/Spec/Verifier.lean (its section "The Flock constants", lines
   225-307). MIT OR Apache-2.0; see AGENTS.md.
 
   The constants of leanVM's Flock argument: the block sizes, the constant wire, the

@@ -10,7 +10,7 @@ public import KeccakVmProofs.Prelude
 /-!
 # Field helpers
 
-The verifier computes on `E = GF(2^192)` (leanerVM's `Spec.Field.E`, CompPoly's `BF64.Ext3`,
+The verifier computes on `E = GF(2^192)` (`Spec.Field.E`, CompPoly's `BF64.Ext3`,
 compiled on machine words). This file holds the few helpers of
 `leanvm_statement` the verifier calls, each on `E` (the Rust is generic over a `Scalar`, which on the
 native verifier is `E`; constants are elements of `E`):

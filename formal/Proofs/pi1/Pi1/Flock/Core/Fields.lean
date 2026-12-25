@@ -1,6 +1,6 @@
 -- Ported from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit f0393df4:
--- `lean_vm/LeanPcs/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed coordinates' independence) and the
--- packing and node lemmas of `lean_vm/LeanPcs/Protocol/Flock.lean` (`K.eq_sum_bits` to `phi8_injOn`), MIT OR
+-- `lean_vm/LeanVM/Protocol/FlockFields.lean` (ring-switching injectivity, the fixed coordinates' independence) and the
+-- packing and node lemmas of `lean_vm/LeanVM/Protocol/Flock.lean` (`K.eq_sum_bits` to `phi8_injOn`), MIT OR
 -- Apache-2.0, unchanged but for the namespaces: the Flock constants are `Lv42.Parameters.Flock`'s (the same values).
 module
 

@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. From leanerVM's
--- `lean_vm/LeanPcs/Arithmetization/Soundness/BytecodeChannel.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the
+-- `lean_vm/LeanVM/Arithmetization/Soundness/BytecodeChannel.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), for the
 -- Keccak VM.
 module
 

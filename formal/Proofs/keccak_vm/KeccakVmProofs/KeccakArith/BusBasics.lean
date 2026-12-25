@@ -1,5 +1,5 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The lemmas are leanerVM's
--- `lean_vm/LeanPcs/Arithmetization/Completeness/{Bus,Satisfied}.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), which
+-- `lean_vm/LeanVM/Arithmetization/Completeness/{Bus,Satisfied}.lean` (`mumbai` f0393df4, MIT OR Apache-2.0), which
 -- hold
 -- for any instruction set.
 module

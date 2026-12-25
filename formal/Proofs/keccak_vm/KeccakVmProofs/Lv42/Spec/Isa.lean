@@ -2,7 +2,7 @@
   Lv42.Spec.Isa
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanPcs` renamed
+  f0393df4, file lean_vm/LeanVM/Spec/Isa.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM` renamed
   `Lv42`. Changed: the hash instruction is not ported (the Keccak VM, `KeccakVmProofs.KeccakVm`, has its `SHA3` at
   opcode `g^5`); the programs, runs and valid executions are not kept (the Keccak VM's are `KeccakVm.Isa`'s).
 

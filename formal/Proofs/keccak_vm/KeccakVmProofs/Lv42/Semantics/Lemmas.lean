@@ -2,7 +2,7 @@
   Lv42.Semantics.Lemmas
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Semantics/Lemmas.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanPcs`
+  f0393df4, file lean_vm/LeanVM/Semantics/Lemmas.lean. MIT OR Apache-2.0; see AGENTS.md. `LeanVM`
   renamed `Lv42`.
 
   The lemmas about the addressing of `Lv42.Spec.Isa`.

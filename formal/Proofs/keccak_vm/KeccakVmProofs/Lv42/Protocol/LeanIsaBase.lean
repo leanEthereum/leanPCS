@@ -2,8 +2,8 @@
   Lv42.Protocol.LeanIsaBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Protocol/LeanIsa.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanPcs` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanVM/Protocol/LeanIsa.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
 
   The instruction-set-independent part of that module, used by the Keccak VM's instance: the
   counted channels (`counted`), the bus sides (`sideOf`), the announced sizes (`Sizes`), the

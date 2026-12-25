@@ -2,8 +2,8 @@
   Lv42.Arithmetization.Completeness.MessagesBase
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Arithmetization/Completeness/Messages.lean. MIT OR Apache-2.0; see
-  AGENTS.md. `LeanPcs` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanVM/Arithmetization/Completeness/Messages.lean. MIT OR Apache-2.0; see
+  AGENTS.md. `LeanVM` renamed `Lv42`.
 
   What the row of each of the six tables sends on the bus: the state step, the bytecode read, and
   the memory reads, as the explicit messages the row circuit emits.

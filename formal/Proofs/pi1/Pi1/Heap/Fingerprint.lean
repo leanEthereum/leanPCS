@@ -1,5 +1,5 @@
 -- Copied from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch `mumbai`, commit
--- 6175f1a07f0dc33bd3d640de0063d1006143ee91, files `lean_vm/LeanPcs/Protocol/ToCompPoly/Fingerprint.lean`,
+-- 6175f1a07f0dc33bd3d640de0063d1006143ee91, files `lean_vm/LeanVM/Protocol/ToCompPoly/Fingerprint.lean`,
 -- `ToArkLib/GrandProductPoly.lean` and `Fingerprint.lean`, concatenated, in the namespace `LeanPcs.Protocol.Eq4`:
 -- leanVM `3f48028f`'s files of those names state a linear fingerprint on sixteen weights, while π1's bus fingerprints
 -- a tuple by the equality kernel at `α ∈ E⁴`. MIT OR Apache-2.0. Copyright (c) 2026 leanerVM Contributors;
@@ -39,7 +39,7 @@ variable {R : Type*} [CommRing R] {n : ℕ}
 end
 end LeanPcs.Protocol.Eq4
 
--- From leanerVM `mumbai` 6175f1a0, `lean_vm/LeanPcs/Protocol/Fingerprint.lean`.
+-- From leanerVM `mumbai` 6175f1a0, `lean_vm/LeanVM/Protocol/Fingerprint.lean`.
 
 /-!
 # Fingerprints and the products of the bus

@@ -2,8 +2,8 @@
   Lv42.Protocol.ToCompPoly.Stacking
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Protocol/ToCompPoly/Stacking.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanPcs` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanVM/Protocol/ToCompPoly/Stacking.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
 
   Aligned stacking of hypercube tables of different heights into one table, and the selection
   identity: the stack at a point whose high coordinates are a block's selector bits is that

@@ -2,8 +2,8 @@
   Lv42.Protocol.FixedColumns
 
   Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
-  f0393df4, file lean_vm/LeanPcs/Protocol/FixedColumns.lean. MIT OR Apache-2.0; see AGENTS.md.
-  `LeanPcs` renamed `Lv42`.
+  f0393df4, file lean_vm/LeanVM/Protocol/FixedColumns.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
 
   The public index column.
 -/
