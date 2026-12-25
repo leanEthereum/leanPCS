@@ -14,7 +14,7 @@ Keccak-256 (`h40`) and SHAKE256-320 (the transcript, leanPCS's trees) call a cal
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
   accepted; bound `ksBound Q`, a sum of named terms: 128.0 bits, the worst case over every number of calls `T` as
   `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
-  honest opening's calls), the frame's `h40` collision the limit (152.7 without it). No running time is asked of the
+  honest opening's calls), the frame's `h40` collision the limit (157.4 without it). No running time is asked of the
   extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.
 * **Zero knowledge** in leanPCS's model of a simulator (`Simulator`, as `Security.LeanPcs.Simulator`): in the ideal
@@ -193,9 +193,9 @@ def modelTerm (Q : Nat) : Rat :=
   2 * ((gameCalls Q : Rat) * (2 * gameCalls Q) / 2 ^ 512) + 5 * ((gameCalls Q : Rat) ^ 2 / 2 ^ 508)
 
 /-- **The knowledge-soundness bound** at `Q` calls of `π`, `π⁻¹`, the sum of its terms; with `T = Q + 2^30.65` (the
-game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^152.7` (the chain)
-`+ T² / 2^256` (the frame's `h40`) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the index), so `128.0` bits as
-`−log₂ sup min(1, ε)/T`, and `152.7` without the frame's term. -/
+game's calls, `gameCalls`, and the index's honest opening, `indexOpenCalls`): about `T / 2^164.2` (the chain, its
+out-of-domain events included) `+ T² / 2^256` (the frame's `h40`) `+ T / 2^158.4` (the openings) `+ T / 2^160` (the
+index), so `128.0` bits as `−log₂ sup min(1, ε)/T`, and `157.4` without the frame's term. -/
 def ksBound (Q : Nat) : Rat :=
   chainTerm Q + stateTerm Q + frameTerm Q + openingsTerm Q + indexTerm Q + modelTerm Q
 
