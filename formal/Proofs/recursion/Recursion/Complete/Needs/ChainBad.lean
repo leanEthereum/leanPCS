@@ -6,6 +6,7 @@ public import Pi2.Sound.CommitFacts
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
+public import PcsUse.ShakeChain
 
 /-!
 # π2's honest chain: its bad answers

@@ -15,7 +15,7 @@ Before π2's prover (`pre0`), the record starts with π1's setup commitment's fa
 (`alwaysR_pre0`). **`ChainFold`**: what the chain's bound takes of a fold: its bad answers, at most
 `2^exp + mul · |H| + add` given `|H|` evaluations before, and after π1's proof the chain's degenerate events
 leaving a capacity collision or a fresh bad answer in the record. **`chainValues`**: D8t's, with `rBad`
-(`2^157 + (2N + 1) · 2^64`, `card_rBad_le`, `card_alphaBad_le`): its degenerate events are hits (`alwaysR_after0`), a
+(`2^157 + 2N + 1`, `card_rBad_le`, `card_alphaBad_le`): its degenerate events are hits (`alwaysR_after0`), a
 hit a capacity collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`). The block fold's is `chainBlock`
 (`Needs.ChainBlockProb`), the bound from either `Needs.ChainNeeds`.
 -/
@@ -157,7 +157,7 @@ theorem alwaysR_after0_values (hd : Deployed .values) (hdd : d ∈ deployments .
   · exact hno.1 h'
   · exact hno.2 h'
 
-/-- **D8t's chain**: `rBad`, at most `2^157 + (2 |H| + 1) · 2^64`. -/
+/-- **D8t's chain**: `rBad`, at most `2^157 + 2 |H| + 1`. -/
 def chainValues : ChainFold .values where
   rBad := rBad
   exp := 157

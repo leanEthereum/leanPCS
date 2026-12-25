@@ -59,7 +59,7 @@ include hpure hbind in
 theorem streamWith_natural (inst : Instance) (claim reads : Bytes) (w : Array K) :
     φ (streamWith π inst claim reads w) = streamWith (fun y ↦ φ (π y)) inst claim reads w := by
   unfold streamWith
-  simp only [hbind, hpure, PcsUse.chainStateWith_natural φ hpure hbind]
+  simp only [hbind, hpure, Spec.Pi1.seedWith, PcsUse.chainStateWith_natural φ hpure hbind]
   refine bind_congr fun seed ↦ ?_
   rw [run_chanMap φ]
   refine congrArg (fun (x : ChanM n (Spec.LeanPcs.Prover.Committed inst.circuit.witnessShape ×
