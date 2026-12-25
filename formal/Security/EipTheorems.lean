@@ -40,7 +40,8 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
   simExtractable : Membership.SimExtractable extractor simulator
   /-- The contract (`Spec.Evm.run` of its recorded graph) is its verifier. -/
   contract : Contracts.MembershipContractIsVerifier
-  /-- The verifier in the games is the deployed one, and the deployed index commitment the games' honest one. -/
+  /-- The verifier in the games is the deployed one (proved), and the deployed index commitment the games' honest one
+  (evaluated: the hypothesis `index` restated). -/
   model : Contracts.MembershipModelIsDeployed
 
 /-- **π1-rec4's end statements**, at its extractor, at both reference shapes and every program in scope
@@ -59,7 +60,7 @@ structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
 holds π1's stream (π2's extractor in the reduction is leanPCS's, read there). -/
 structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanPcs.CommitmentExtractor)
     (pi2StreamCells : Recursion.StreamCells) : Prop where
-  /-- Each fold, every program in scope: a break is π2's (`Recursion.pi2Bound`: 148.19 bits in D8t, 148.61 in S32)
+  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 148.19 bits in D8t, 148.61 in S32)
   or one of two explicit adversaries' (π1's, by its recorded graph, and an `h40` collision), both at Keccak-f[1600]
   itself: a reduction, those two terms bounded by no theorem. -/
   knowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells
@@ -68,10 +69,12 @@ structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : LeanP
   completeness : ∀ fold, Recursion.Completeness fold
   /-- π2's contract of each fold (`Spec.Evm.run` of its recorded graph, at 128 signatures) is its verifier. -/
   pi2Contracts : ∀ fold, Contracts.Pi2ContractIsVerifier fold
-  /-- π1's deployed setup commitments are the games' honest ones at a program in scope. -/
+  /-- π1's deployed setup commitments are the games' honest ones at a program in scope: evaluated (the hypothesis
+  `pi1Setups` restated), not proved. -/
   pi1Setups : Contracts.Pi1SetupsAreDeployed
-  /-- π2's verifier of each fold in the games is the deployed one at 128 signatures, and its deployed setup
-  commitment the games' honest one at π1's deployed setup commitment. -/
+  /-- π2's verifier of each fold in the games is the deployed one at 128 signatures (proved from the evaluated
+  `graph`, `instances`), and its deployed setup commitment the games' honest one at π1's deployed setup commitment
+  (evaluated: the hypothesis `pi2Setups` carried to the games' circuit). -/
   pi2Model : ∀ fold, Contracts.Pi2ModelIsDeployed fold
 
 /-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,

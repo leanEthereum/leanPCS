@@ -32,7 +32,8 @@ def MembershipContractIsVerifier : Prop :=
 def Pi2ContractIsVerifier (fold : Spec.Pi2.Fold) : Prop :=
   ContractIsVerifier (Spec.Pi2.contract fold) (Spec.Pi2.verifyFrame fold)
 
-/-- Commitments are equal when their roots and out-of-domain answers are. -/
+/-- Commitments are equal when their roots and out-of-domain answers are. (`Spec` derives none for
+`LeanPcs.Commitment`, a vendored type; should it ever, this instance goes.) -/
 instance : DecidableEq LeanPcs.Commitment := fun a b ↦
   decidable_of_iff (a.root = b.root ∧ a.oodValue = b.oodValue) (by cases a; cases b; simp)
 
@@ -56,7 +57,8 @@ theorem membershipIndexCheck_iff : membershipIndexCheck () = true ↔ Membership
 
 /-- **Membership's model is its verifier**: the deployed index commitment is the game's setup's with Keccak-f[1600]
 (`MembershipIndexIsDeployed`), and with Keccak-f[1600] and that commitment the verifier over a permutation returns the
-claims whose `pcs_statement` the deployed verifier returns, on every input. -/
+claims whose `pcs_statement` the deployed verifier returns, on every input. The first conjunct is a fact about data,
+evaluated (`EipFormal.MembershipHypotheses.index`), the second proved. -/
 def MembershipModelIsDeployed : Prop :=
   MembershipIndexIsDeployed ∧ ∀ input, Spec.Membership.verifyFrame input =
     (Id.run (Spec.Membership.verifyFrameWith Spec.Frame.keccakPermutation Spec.Membership.Data.indexCommitment
@@ -97,7 +99,8 @@ the game's setup (`Security.Recursion.setup`) commits with Keccak-f[1600] at π1
 the circuit compiled there, `referenceCircuit`); and with Keccak-f[1600] π2's instance the games build there
 (`Spec.Recursion.instanceAt` at the reference deployment's π1 shape, the deployed program IV, π1's deployed setup
 commitment and the fold's deployed setup commitment) returns, on every input, the statement the deployed verifier
-returns. -/
+returns. The first conjunct is a fact about data, evaluated (`EipFormal.RecursionHypotheses.pi2Setups`, carried to
+`referenceCircuit`), the second proved. -/
 def Pi2ModelIsDeployed (fold : Spec.Pi2.Fold) : Prop :=
   keccakCommitment (referenceCircuit fold).setupShape (Spec.Pi2.setupWords (referenceCircuit fold)) =
       some (Spec.Recursion.reference fold).inst.setup ∧

@@ -13,16 +13,18 @@ committed by leanPCS over the permutation, π2's transcript and every opening ov
 computes (π1's Fiat–Shamir, the claims' `h40`) is Keccak-f[1600] itself, and so `pcs_statement`, which the block
 compares with the circuit's hashes.
 
-* **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program in π1's scope
-  (`Pi1.Deployment.Valid`: the last instruction not a `JUMP`): an adversary that makes a frame accepted while π1's
-  extractor finds no valid execution does so with probability at most π2's bound (`pi2Bound`, 148.19 bits as `Q/ε` at
-  `Q = 2^64` in D8t, 148.61 in S32), plus the probabilities that two adversaries built from it explicitly (with π2's
-  extractor) break π1-rec4 accepted by its recorded graph (what π2's circuit runs) with Keccak-f[1600] as its
-  Fiat–Shamir, or find an `h40` collision (two inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's circuit, so nothing in them is chosen by
-  the proof. Keccak-f[1600] is a fixed function: those two terms are the Fiat–Shamir heuristic and Keccak-256's
-  collision resistance for these adversaries, not bounds in the model. The first's analogue with the random permutation
-  as π1's Fiat–Shamir is bounded by `Pi1.RecordedKnowledgeSoundness` (`ksBound Q + hazardBound Q`), for an adversary
-  given π1's setup commitment alone (`pi1Adversary` is given both setups).
+* **Knowledge soundness as an explicit reduction** (`KnowledgeSoundnessReduction`), for every program, in π1's scope
+  or not: an adversary that makes a frame accepted while π1's extractor finds no valid execution does so with
+  probability at most π2's bound (`pi2Bound`, 148.19 bits as `Q/ε` at `Q = 2^64` in D8t, 148.61 in S32), plus the
+  probabilities that two adversaries built from it explicitly (with π2's extractor) break π1-rec4 accepted by its
+  recorded graph (what π2's circuit runs) with Keccak-f[1600] as its Fiat–Shamir, or find an `h40` collision (two
+  inputs of the frame's statement or of a claim's hash); π2's extractor is leanPCS's on `W`, read at the cells of π2's
+  circuit, so nothing in them is chosen by the proof. Keccak-f[1600] is a fixed function: those two terms are the
+  Fiat–Shamir heuristic and Keccak-256's collision resistance for these adversaries, not bounds in the model. The
+  first's analogue with the random permutation as π1's Fiat–Shamir is bounded by `Pi1.RecordedKnowledgeSoundness`
+  (`ksBound Q + hazardBound Q`) for programs in π1's scope (`Pi1.Deployment.Valid`: the last instruction not a
+  `JUMP`), such as the deployed one (checked by the evaluated `pi1Setups`), and an adversary given π1's setup
+  commitment alone (`pi1Adversary` is given both setups).
 * **Completeness** (`Completeness`): the honest frame (π1's prover, then π2's) is accepted, but with probability at
   most `completenessBound` and that of π1's honest run at Keccak-f[1600] failing on its own, a term no theorem
   bounds.
@@ -282,19 +284,19 @@ def collisionExperiment (deployment : Spec.Recursion.Deployment) (program : Spec
   | some setup => adversary setup
 
 /-- **Knowledge soundness of the recursion as an explicit reduction**, of a fold, for π1's extractor and leanPCS's,
-π2's witness read at the cells `cells`: at each deployment and every program in scope (`Pi1.Deployment.Valid`: the
-shape's `2^logBytecode` instructions, the last not a `JUMP`), an adversary of at most `Q` calls of `π`, `π⁻¹`,
-whatever the setups, breaks knowledge soundness (with π1's extractor) with probability at most `pi2Bound fold Q`, plus
+π2's witness read at the cells `cells`: at each deployment and every program, in π1's scope or not, an adversary of at
+most `Q` calls of `π`, `π⁻¹`, whatever the setups, breaks knowledge soundness (with π1's extractor) with probability at most `pi2Bound fold Q`, plus
 the probabilities that `pi1Adversary` breaks π1-rec4 accepted by its recorded graph with Keccak-f[1600] as its
 Fiat–Shamir, and that `collisionAdversary` outputs an `h40` collision. Both are built from the adversary and π2's
 extractor (`pi2Extractor`, leanPCS's extractor on `W`, read at `cells`); the first makes the adversary's calls only,
 the second those and π2's verifier's. The first term's analogue over the random permutation,
-`Pi1.RecordedKnowledgeSoundness` (bound `ksBound Q + hazardBound Q`), is stated for an adversary given π1's setup
-commitment alone; `pi1Adversary` is also given π2's setup commitment and the setups' calls (`Setup`). -/
+`Pi1.RecordedKnowledgeSoundness` (bound `ksBound Q + hazardBound Q`), holds for programs in π1's scope
+(`Pi1.Deployment.Valid`), such as the deployed one (`Security.Contracts.Pi1SetupsAreDeployed`), and for an adversary
+given π1's setup commitment alone; `pi1Adversary` is also given π2's setup commitment and the setups' calls (`Setup`).
+For a program ending in a `JUMP` the π1 term may be close to 1. -/
 def KnowledgeSoundnessReduction (fold : Spec.Pi2.Fold) (pi1Extractor : Pi1.Extractor)
     (pcsExtractor : LeanPcs.CommitmentExtractor) (cells : StreamCells) : Prop :=
-  ∀ deployment ∈ deployments fold, ∀ program : Spec.KeccakVm.Program, (pi1Deployment deployment program).Valid →
-  ∀ (adversary : Adversary) (Q : Nat),
+  ∀ deployment ∈ deployments fold, ∀ (program : Spec.KeccakVm.Program) (adversary : Adversary) (Q : Nat),
     (∀ setup, (adversary setup).QueryCostAtMost Rpm.permutationCallCost Q) →
     Rpm.Pr (Rpm.run (experiment deployment program adversary))
         (BreaksKnowledgeSoundness (extractorOf pi1Extractor pcsExtractor cells) deployment program) ≤

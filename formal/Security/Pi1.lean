@@ -14,10 +14,9 @@ accepted by leanPCS's verifier (`acceptsWith`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`) against the Keccak VM's relation (`Spec.KeccakVm.KvHolds`), on
   public inputs of 32 bytes, for a straight-line extractor that reads the proof's stream, at the reference shapes and
-  every program in scope (`Deployment.Valid`: `2^logBytecode`
-  instructions, the last not a `JUMP`, which nothing checks of the deployed program); bound `ksBound Q`: `2^-94.4` at
-  `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε` at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is
-  asked of the extractor.
+  every program in scope (`Deployment.Valid`: `2^logBytecode` instructions, the last not a `JUMP`; `pi1-setup-check`
+  checks the deployed program); bound `ksBound Q`: `2^-94.4` at `Q = 0`, about `Q · 2^-136` above, 136 bits as `Q/ε`
+  at `Q = 2^64`, `≥ 1` from `Q ≈ 2^125`. No running time is asked of the extractor.
 * **Knowledge soundness by the recorded graph** (`RecordedKnowledgeSoundness`): the same with π1 accepted by its
   recorded graph (`recordedAcceptsWith`: `Spec.Pi1.record`, what π2's circuit runs); bound
   `ksBound Q + hazardBound Q`, the graph differing from the verifier only by the merge hazard.

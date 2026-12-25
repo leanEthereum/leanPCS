@@ -11,8 +11,9 @@ it is: `witnessCheck_eq_parts`), each a task, with their times. Arguments: label
 `--skip-sound` leaves soundness's `setupCheck` out (the verdict is then partial); `--points` evaluates instead
 `witnessCheck` at π1 setup commitments other than the deployed one (`otherSetups`: an all-zero root with the answers
 `0` and `1`, an all-ones root and answer, the other shape's deployed commitment, and two pseudo-random ones), what the
-assumption `Pi2.Complete.WitnessUniform` says of every commitment. The checks run as tasks, together. It exits `0`
-exactly when every check run holds, and prints `partial` when not all were run.
+assumption `Pi2.Complete.WitnessUniform` says of every commitment. The checks run as tasks, together. It exits `1` when
+a check run fails; when all hold, `0` if the run is the whole hypothesis (every deployment, `setupCheck` included, at
+the deployed commitments) and `2` otherwise (a label, `--skip-sound` or `--points`), printing `partial` there.
 -/
 
 open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Complete
@@ -90,7 +91,8 @@ def main (args : List String) : IO UInt32 := do
     | .error e =>
       IO.println s!"error: {e}"
       failed := true
-  if skipSound || selected.length < runs.length then
+  let partial := skipSound || points || selected.length < runs.length
+  if partial then
     IO.println s!"partial: {selected.length} of {runs.length} deployments\
-      {if skipSound then ", setupCheck skipped" else ""}"
-  return if failed then 1 else 0
+      {if skipSound then ", setupCheck skipped" else ""}{if points then ", at other commitments" else ""}"
+  return if failed then 1 else if partial then 2 else 0

@@ -207,8 +207,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   (`leanvm/univariate/tests/evm_vectors.rs`), each written by `prove_real.rs` with its openings verified.
 - **Trusted**: the Rust provers, for completeness; Keccak-f[1600] as a random permutation; that the bytecode computes
   the recorded graph (by tests); for the membership prover's zero knowledge, ChaCha12's pseudorandomness under its
-  Keccak-256 KDF's key. The deployed setup constants being the honest commitments of their words, and π1's deployed
-  program not ending in a `JUMP`, are evaluated hypotheses of the Lean's theorem.
+  Keccak-256 KDF's key. The deployed setup constants at 128 signatures being the honest commitments of their words
+  (π1's at both shapes), and π1's deployed program not ending in a `JUMP`, are evaluated hypotheses of the Lean's
+  theorem; π2's 8-signature setups are evaluated by `pi2-setup-check` but in no theorem.
 
 ## Security notes
 
@@ -242,7 +243,8 @@ The deployed code rests on these tests (and on the Lean, "Status"):
     fails in the bound (both reach into π2's compiler and soundness proof).
   - The recursion's π1 and `h40` terms at Keccak-f[1600] are unbounded (the Fiat–Shamir heuristic and Keccak-256's
     collision resistance, inherent to a circuit computing the real Keccak-f), and its completeness leaves π1's honest
-    run there free. Using π1's random-permutation bound also needs π1's adversary to recompute π2's setup.
+    run there free. π1's random-permutation bound holds for programs in scope (the deployed one is, by `pi1Setups`)
+    while the reduction holds for every program; using it also needs π1's adversary to recompute π2's setup.
   - The 8-signature contracts and π2's 8-signature setups are outside the theorem (evaluated by the runners).
   - Simulation-extractability's exclusion is the simulator's own predicate: fix it in `Security`, or ask freshness of
     the statement and proof instead.
