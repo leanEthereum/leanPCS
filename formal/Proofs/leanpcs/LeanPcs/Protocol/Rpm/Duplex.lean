@@ -32,7 +32,6 @@ The sponge's steps keep the discipline (`duplexP_duplex`, `duplexP_absorb`, `dup
 `duplexP_absorbNonce`), and so does the honest prover's proof-of-work search (`duplexP_searchM`,
 `duplexP_findNonceBelow`).
 
-
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/

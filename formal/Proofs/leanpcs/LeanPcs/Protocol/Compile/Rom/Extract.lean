@@ -923,7 +923,6 @@ so far); the climb runs in `Option`, a missing answer failing it.
   chooses at `q mod 2^height`: two climbs to one root through injective answers pass through
   the same nodes (`climb_inj`), and leaves of one length with one hash are equal.
 * **Extraction is stable** (`extract_take_eq_off`), the hash on messages a
-
   log gives at the kit (`HashKit.hashAt`). Without failure, if every
   hash entry answering the root, the programmed ones apart, comes before the `j`-th entry
   (`HEntriesBeforeOff`), the word extracted from the first

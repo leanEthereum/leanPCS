@@ -72,7 +72,6 @@ variable (kit : HashKit dw) (cmp : Completion) (H : Bytes → Option (Digest dw)
 its extracted history: every commitment holds the word extracted for its root, read from the proof
 and absorbed as the kit says, every opening the rows it returned, its leaves completed by `cmp` at
 the history of the opening (`openWithHashC`). `none` on rejection or on a missing answer. -/
-
 noncomputable def xrunC {α : Type} : VerifierProgram α → RunState dw → List Ev →
     Option (α × RunState dw × List Ev)
   | .ret a, s, h => some (a, s, h)

@@ -575,9 +575,8 @@ because the answers are injective (`answer_of_openWithHashC`). So the record's t
 (`group`).
 
 The run's final history fails `G`, so it is not doomed (`CertG.final`), and prover moves keep doom
-
-(`CertG.read`, `CertG.grind`, `CertG.commit`), so
- from the first doomed boundary some group leaves doom; its record
+(`CertG.read`, `CertG.grind`, `CertG.commit`), so from the first doomed boundary some group
+leaves doom; its record
 has term `1` (`from_boundary`). A prover move absorbs its scalars, a permutation being forced
 when four wait (`absorb_step`): the decoder reads the forced permutation at its entry, and its
 output is decoded at the move's position. Commitments read the word extracted from the entries

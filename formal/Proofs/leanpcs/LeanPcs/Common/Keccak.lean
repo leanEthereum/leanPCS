@@ -386,7 +386,6 @@ clear (`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_o
 duplexing that changes only lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16
 is zero (`keccakNF_blockTo`). The two-oracle transfer then costs `q² / 2^508`
 (`transfer2_pow508`).
-
 -/
 
 open OracleComp OracleSpec

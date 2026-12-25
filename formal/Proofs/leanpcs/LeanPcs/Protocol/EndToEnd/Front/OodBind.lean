@@ -29,8 +29,6 @@ open scoped ENNReal
 
 @[expose] public section
 
-
-
 variable {μ : ℕ}
 
 /-- The stack's multilinear extension at `z`, with the verifier's `eq_eval`. -/

@@ -26,7 +26,6 @@ once the run is over, so it records each commitment with the empty word: its his
 * `Completion.skeletal_stock`: the stock completion reads no history.
 -/
 
-
 namespace LeanPcs.Protocol.Compile.Rom
 
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom

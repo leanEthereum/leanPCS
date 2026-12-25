@@ -38,7 +38,6 @@ the log, whoever queried them.
   `Q · (1 - 2^-bits (1 - 2^-64))^fuel`.
 * `searchM_eq_some_none`, `findNonceBelow_eq_some_none`: where the honest prover's search fails;
   `ProverSp`: the honest prover's sponge between its moves.
-
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom

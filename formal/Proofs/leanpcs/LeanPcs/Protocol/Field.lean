@@ -33,7 +33,6 @@ open Spec.Field CompPoly
 /-- A column of height `2^n`: the values of a `K`-multilinear on the cube, low bit first. A
 structure rather than an abbreviation so that it does not take ArkLib's position-query interface
 on `Vector`. -/
-
 structure Column (n : ℕ) where
   /-- The value table, CompPoly's hypercube representation. -/
   values : CMlPolynomialEval K n

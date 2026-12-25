@@ -23,10 +23,6 @@ pull-backs gives the descent the agreement-set extractor computes:
   (`nextPred`), down to level `i`'s lanes.
 * `exists_good_candidate`: at level 0, a list member at level 0's threshold, so its stack is a
   candidate of the committed word, and not bad.
-
-The descent as an algorithm (`descendRounds`, `descendTrace`) decodes each round's tuple from the
-agreement set with an `ExactDecoder`: the tuple of degree at most `d` agreeing with the word on a
-set of more than `d` columns is unique (`exact_unique`), and erasure decoding finds it.
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound

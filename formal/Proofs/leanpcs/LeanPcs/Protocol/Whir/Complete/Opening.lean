@@ -19,7 +19,6 @@ The verifier is `LeanPcs.Protocol.Verifier.verifyStackedOpening` (`crates/verifi
 It batches the stack claims into one weight, `batchedBasis` (`evaluate_basis`),
 `p ↦ Σ_k s_k·w_k(p)` for the scales `s_k` and the claims' weights `w_k`.
 
-
 * `isMultilinearFn_batchedBasis`: the batched basis of multilinear weights is multilinear.
 * `dot_values_eq_sum`: the batched value of claims that hold is the batched basis paired with the
   stack.

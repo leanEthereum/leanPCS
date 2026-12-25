@@ -17,8 +17,7 @@ import LeanPcs.Common.MonadMorphism
 a completion applied to each leaf before it is hashed, its pieces named by `openWithHashC_eq`
 (the leaves, `readLeavesC`):
 
-* `openWithHashC_some`
-: in `Option`, a missing answer stopping it, one opening per position, in
+* `openWithHashC_some`: in `Option`, a missing answer stopping it, one opening per position, in
   order, a function of the position, its leaf the completion of the zeros then the row, each
   passing `Merkle.openOne` at its position and at its leaf's width; and what is left is a prefix
   of the bytes;

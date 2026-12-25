@@ -38,7 +38,6 @@ time. Both rest on facts about the encodings of `LeanPcs.Protocol.Compile.run`, 
   `2^-min(b, 64)` (`sum_powOk_lane_div_le`), and exactly `2^-b` for `b ≤ 64`
   (`sum_powOk_lane_div_eq`), independently of the challenge (`sum_powOk_mul_challengeOf_div`,
   `sum_powOk_mul_challengeOf_div_le`).
-
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom

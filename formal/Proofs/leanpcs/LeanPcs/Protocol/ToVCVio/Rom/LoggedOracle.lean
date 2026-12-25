@@ -32,7 +32,6 @@ reading the final log as a cache has the same distribution of output and cache a
 order-aware potential on logs is a bound about `randomOracle`
 (`prEvent_run_randomOracle_eq_loggedRO`): the adversary-then-verifier experiment `romExperiment`
 is the experiment against `loggedRO` (`logExperiment`, `prEvent_romExperiment_eq_logExperiment`).
-
 -/
 
 namespace LeanPcs.Protocol

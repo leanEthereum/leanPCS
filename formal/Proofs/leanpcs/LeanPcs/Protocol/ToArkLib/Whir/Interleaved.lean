@@ -31,7 +31,6 @@ bounds and in which the round-by-round analysis counts.
 `eq_of_mem_code_of_agreeOn`: two codewords of `ReedSolomon.code domain k` (polynomials of degree
 below `k`) that agree on `k` coordinates are equal, since a nonzero polynomial of degree below
 `k` has fewer than `k` roots and `domain` is injective.
-
 -/
 
 namespace LeanPcs.Protocol.Whir

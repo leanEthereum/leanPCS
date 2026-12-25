@@ -251,7 +251,6 @@ theorem parentsOf_pairwise {is : List ℕ} (hasc : is.Pairwise (· < ·)) :
 
 variable (H : Bytes → Id Digest256)
 
-
 /-- The rows of the leaves of a labelled tree are read back. -/
 theorem readLeaves_pruned {width row : ℕ} (leafAt : ℕ → List K) : ∀ (qs : List ℕ)
     (acc : List (ℕ × List K)) (rest : Bytes),

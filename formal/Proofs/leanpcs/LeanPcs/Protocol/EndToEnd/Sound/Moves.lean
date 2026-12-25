@@ -5,7 +5,6 @@
   language (the bits of its proofs of work, whether it reads commitments, what it returns, and
   that a challenge follows each proof of work), its rules, and its instances on the sumcheck
   rounds and WHIR's query positions.
-
 -/
 
 module
@@ -249,7 +248,6 @@ query grinds have `grindCap` bits.
 variable {g : ℕ → Prop} {B : ℕ}
 
 /-! ### Sumcheck -/
-
 
 theorem moves_sumcheckRoundPoly (count : ℕ) (claim : E) (eq : Option E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (sumcheckRoundPoly count claim eq) := by

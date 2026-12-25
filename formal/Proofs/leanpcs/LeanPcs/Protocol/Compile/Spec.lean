@@ -41,7 +41,6 @@ Composition (`Spec.bind`): from `Spec p Pre Post εmax Lp Lf` and `Spec (f a) (P
 for every `a`, `Spec (p.bind f) Pre Q εmax Lp T`: inside `p` the potential is `p`'s, at a return
 of `p` in doom it is `f`'s start (at most `Lf`, hence at most `p`'s by `retDoom`), and after it
 `f`'s. The leaves (`LeanPcs.Protocol.Compile.SpecRules.Leaves`): `ret`, `fail`, a read, a sample
-
 (with its bad-challenge count), a proof of work (whose boundary discounts the follower's lead), a
 commitment, an opening, and a joint bound for a sub-program with no prover move
 (`Spec.ofNoMove`), which is how the query positions of a WHIR level get their product bound.

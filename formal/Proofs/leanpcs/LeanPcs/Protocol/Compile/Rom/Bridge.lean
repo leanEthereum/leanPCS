@@ -40,7 +40,6 @@ variable {dw : ℕ} {kit : HashKit dw}
 
 /-! ## Implementations of the oracles -/
 
-
 section Commute
 
 variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl (HashCalls dw) r)

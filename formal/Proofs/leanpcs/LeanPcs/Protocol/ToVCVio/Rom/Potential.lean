@@ -67,7 +67,6 @@ adversary-then-verifier experiment `romExperiment`: an adversary and then a veri
 adversary's output run against one shared oracle from the empty cache, the staged run
 (`romExperiment_eq`).
 
-
 Expectations are Lebesgue integrals against VCVio's output measure `𝒟[·]`; the expectation
 statements take a measurable-space instance on the outcome type together with
 `DiscreteMeasurableSpace`, as VCVio's own random-oracle bounds do, and the probability

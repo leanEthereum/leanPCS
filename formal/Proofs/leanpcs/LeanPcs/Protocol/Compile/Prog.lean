@@ -244,9 +244,8 @@ lost") with
   the group of challenges escapes `D` with probability at most `ε h`;
 * `final`: where the program accepts from a history in `D`, that history satisfies `G`.
 
-With `G` false, the program
- does not accept from doom. The random-oracle theorem bounds
-the probability that the compiled verifier accepts a proof whose extracted history passes through
+With `G` false, the program does not accept from doom. The random-oracle theorem bounds the
+probability that the compiled verifier accepts a proof whose extracted history passes through
 `D` and fails `G` by the number of queries times the largest `ε`, each discounted by the proof of
 work that precedes its group, plus the hash's collision terms. -/
 structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where

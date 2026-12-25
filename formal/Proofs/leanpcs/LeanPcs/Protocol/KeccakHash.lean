@@ -16,10 +16,8 @@ import Mathlib.Tactic.NormNum
 
 The hash and the digest encoding are defined in `Spec.Keccak` and `Spec.Field`. This module
 proves the round trip of a digest through its two field elements
-(`digestOfScalars_digestScalars`; `digestFromHalves`, the inverse of `digestHalves`) and
- the lengths and injectivity of the
-byte encodings (`wordBytes_injective`, `digestBytes_injective`).
-
+(`digestOfScalars_digestScalars`; `digestFromHalves`, the inverse of `digestHalves`) and the
+lengths and injectivity of the byte encodings (`wordBytes_injective`, `digestBytes_injective`).
 -/
 
 namespace LeanPcs.Protocol
