@@ -43,7 +43,8 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
     ring
 
 /-- **The bus draw's message has `128` bytes**, given a seed of `40` and six row counts. -/
-theorem length_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
+theorem length_busMsg {seed : Bytes} (hs : seed.length = stateBytes) {trace : Trace}
+    (hr : trace.shape.tableRows.length = 6)
     (c1 : Spec.LeanPcs.Commitment) : (busMsg seed trace c1).length = 128 := by
   simp only [busMsg, List.length_append, hs, stateBytes, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
       Pi1.Bytes.length_scalarBytes]

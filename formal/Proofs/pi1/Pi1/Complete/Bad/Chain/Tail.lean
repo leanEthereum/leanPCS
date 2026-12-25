@@ -155,7 +155,8 @@ theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Dep
       =
       some c2c)
     (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF (((cF.write (Spec.LeanPcs.digestBytes c2c.commitment.root)).write
+    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF
+      (((cF.write (Spec.LeanPcs.digestBytes c2c.commitment.root)).write
       (scalarBytes c2c.commitment.oodValue)).absorbing)) t) :
     y ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
   unfold tailG

@@ -82,7 +82,8 @@ theorem chanCost_sampleWith (pin : ℕ) :
     ChanCost (sampleWith (m := Rpm.Comp) Rpm.queryPermutation) pin 0 (LeanPcs.Sound.Calls.blocks (40 + pin)) :=
   fun s hs ↦ by
     have e : sampleWith (m := Rpm.Comp) Rpm.queryPermutation =
-        get >>= fun c ↦ liftChan (Spec.Pi1.chainStateWith Rpm.queryPermutation (c.state ++ slice c.data c.absorbed c.cursor))
+        get >>= fun c ↦
+          liftChan (Spec.Pi1.chainStateWith Rpm.queryPermutation (c.state ++ slice c.data c.absorbed c.cursor))
           >>= fun state ↦ set { c with absorbed := c.cursor, state } >>= fun _ ↦ pure (Pi1.challengeOf state) := rfl
     rw [e, run_bind']
     simp only [StateT.run_get, OptionT.run_pure, pure_bind]

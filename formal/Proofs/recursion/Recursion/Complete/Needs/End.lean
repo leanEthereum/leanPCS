@@ -103,7 +103,8 @@ theorem after0_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (b 
   have hrow : (instOf d b).circuit.logRow = Pi2.Sound.foldLogRow F := hd.logRow d hdd b.setup.pi1
   have hcl := (Pi2.Sound.publicInputOf_spec hb.1).1
   rw [after0_eq]
-  refine costE_bind_always (costE_lift (seed_cost hb.1)) (alwaysOk_lift _ (Pi1.Sound.Link.always_chainStateWith_length _))
+  refine costE_bind_always (costE_lift (seed_cost hb.1))
+    (alwaysOk_lift _ (Pi1.Sound.Link.always_chainStateWith_length _))
     fun seed hs ↦ ?_
   have hok : ChanOk 120 (chan0 seed (readsOf d b)) :=
     ⟨hs, by simp only [chan0, Chan.init]; have := readsOf_length hd hdd b; omega⟩

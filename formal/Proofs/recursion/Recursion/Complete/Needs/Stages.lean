@@ -28,7 +28,8 @@ variable (d : Spec.Recursion.Deployment) (b : B0)
 
 /-- The label's hash. -/
 abbrev seedOf : Rpm.Comp Bytes :=
-  Spec.Pi1.chainStateWith Rpm.queryPermutation ((instOf d b).spec.fold.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes)
+  Spec.Pi1.chainStateWith Rpm.queryPermutation
+    ((instOf d b).spec.fold.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes)
 
 /-- `W`'s committed table. -/
 abbrev WCom : Type := Spec.LeanPcs.Prover.Committed (instOf d b).circuit.witnessShape

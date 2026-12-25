@@ -137,7 +137,8 @@ theorem modify_of_length_le {α : Type} {l : List α} {n : ℕ} (f : α → α) 
     · rfl
 
 /-- The first `data.length` bytes of a short message's padded block are the message. -/
-theorem take_padBlock {data : Bytes} (h : data.length < rate) : (Spec.LeanPcs.shakePadBlock data).take data.length = data := by
+theorem take_padBlock {data : Bytes} (h : data.length < rate) :
+    (Spec.LeanPcs.shakePadBlock data).take data.length = data := by
   unfold Spec.LeanPcs.shakePadBlock
   rw [List.take_modify, List.take_modify, List.take_left' rfl, modify_of_length_le _ le_rfl,
     modify_of_length_le _ (by have : rate = 136 := rfl; omega)]

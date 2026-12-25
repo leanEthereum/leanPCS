@@ -7,7 +7,8 @@ public import Pi1.Complete.Bad.Bind.Chain
 /-!
 # SHAKE256's sponge as a chain of calls
 
-SHAKE256's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states (`PcsUse.ShakeChain.shakeStateWith_eq_kit`):
+SHAKE256's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states
+(`PcsUse.ShakeChain.shakeStateWith_eq_kit`):
 each block is XORed into the rate (`LeanPcs.Common.absorb`, the capacity kept) and the permutation called. As forward
 calls
 (`fwdF`, `kitF`) at a function `g`, absorbing blocks has the sponge's end as its value and the sponge's inputs as its

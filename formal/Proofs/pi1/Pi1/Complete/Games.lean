@@ -811,7 +811,8 @@ theorem pre2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment 
 
 theorem mid2_cost {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deployment : Deployment)
     (hd : deployment.shape ∈ shapes) (hv1 : (c1Shape deployment.shape).Valid) (x : B2 deployment.shape)
-    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ x.seed.length = stateBytes ∧ x.ch.state.length = stateBytes ∧
+    (hx : c1Shape x.trace.shape = c1Shape deployment.shape ∧ x.seed.length = stateBytes ∧
+      x.ch.state.length = stateBytes ∧
       x.ch.cursor - x.ch.absorbed ≤ 2 ^ 12) (c2com : Spec.LeanPcs.Commitment) :
     CostE (mid2 deployment x c2com)
       (Cb + (openCost Spec.Prover.grindTries (c1Shape deployment.shape) + 0)) := by
