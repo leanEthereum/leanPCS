@@ -46,7 +46,7 @@ parts:
 * π1-rec4's round-by-round PIOP from its identity model, its errors and last link (`Pi1.Piop`, `Pi1.Rounds`,
   `Pi1.Flock`, `Pi1.Heap`), and the identity model's bridges (`Pi1.Ids`): the bus model read off `C1`, the constraint
   vectors, the identities as polynomials and at `t`, the coordinate functionals at `SHA3`'s heights (kernel-checked),
-  the degrees (`2^31`), the relations' number (`187`, `189`), the rounds;
+  the degrees (`2^24.5` and `2^21.9`, column by column), the relations' number (`187`, `189`), the rounds;
 * the chain's sum over rounds at both reference shapes (`Pi1.Sound.hcs_of`, by the kernel, with leanPCS's level-0
   lists `86` and `171`); the assembly (`Pi1.Sound.knowledgeSoundness_of_ids`).
 

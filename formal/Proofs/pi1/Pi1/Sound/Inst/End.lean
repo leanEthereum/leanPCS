@@ -14,7 +14,7 @@ import Pi1.Basic
 **`knowledgeSoundness_of_pieces`**: `Security.Pi1.KnowledgeSoundness` of π1's extractor (`C1`'s words extracted under
 the commitment the stream names, decoded by `decode`), given π1-rec4's PIOP's pieces at every deployment in scope
 (`Pieces`: the identity model's bridges, its numbers fixed by the shape) and the chain theorem's sum over rounds at
-most `2^944` at both reference shapes (a call's error, after the lists, at most `2^-144`). The code link
+most `2^936` at both reference shapes (a call's error, after the lists, at most `2^-152`). The code link
 (`reduce_obsEq`, `outFacts`), the verifier's calls (`verifierCost`), the chain theorem, the first link
 (`kvHolds_decode`), the PIOP and its last link, and the arithmetic (`arith_le`) are proved.
 -/
@@ -36,7 +36,7 @@ def errRounds (Q : ℕ) : ℚ := capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + errChain (
 
 theorem herr_of (nums : Shape → Nums)
     (hcs : ∀ shape ∈ shapes,
-      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 944) :
+      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 936) :
     ∀ shape ∈ shapes, ∀ Q, capTerm (2 ^ 40 + Q + (2 ^ 8 + 2)) + Chain.chainBound (listsOf shape)
       (countsOf' shape (nums shape)) (rounds shape).length (2 ^ 40 + Q + (2 ^ 8 + 2)) ≤ errRounds Q := by
   intro shape hs Q
@@ -44,7 +44,7 @@ theorem herr_of (nums : Shape → Nums)
   have := chainBound_le (hcs shape hs) (rounds_length_le shape hs) (2 ^ 40 + Q + (2 ^ 8 + 2))
   linarith
 
-theorem harith_of : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 144,
+theorem harith_of : ∀ deployment : Deployment, deployment.shape ∈ shapes → ∀ Q < 2 ^ 152,
     pcsTerm (2 ^ 8 + 2) Q + setupTerm deployment Q + errRounds Q ≤ ksBound Q := by
   intro deployment hd Q _
   unfold errRounds
@@ -55,7 +55,7 @@ theorem knowledgeSoundness_of_pieces (nums : Shape → Nums)
     (pieces : ∀ deployment : Deployment, deployment.shape ∈ shapes → deployment.Valid →
       Pieces deployment (nums deployment.shape))
     (hcs : ∀ shape ∈ shapes,
-      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 944) :
+      Chain.chainSum (listsOf shape) (countsOf' shape (nums shape)) (rounds shape).length ≤ 2 ^ 936) :
     KnowledgeSoundness (extractor LeanPcs.pcsExtractor decode) :=
   knowledgeSoundness_of verifierCost decode
     (roundsBound_of_pieces verifierCost nums pieces (fun s _ ↦ outFacts s) (herr_of nums hcs)) harith_of

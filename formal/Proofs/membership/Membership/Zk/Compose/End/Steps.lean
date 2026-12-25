@@ -24,8 +24,8 @@ hybrids of `Games.lean`:
 * **`layout_close`** is proved: leanPCS's three one-opening steps for every environment (`rom_close_lazy`,
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
   `t_layoutReq`), within `layoutError`, for an environment of at most `Q + envCalls` calls (`envCost_holds`: the
-  environments make at most `2^84` calls besides the first phase's, for statements of bounded size, which the
-  well-formed statements in the relation are, `claimBounded`).
+  environments make at most `2^33` calls besides the first phase's, for statements whose resolved claims have at most
+  `98` bytes, as the well-formed statements in the relation do, `claimSmall`).
 * **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
   the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
@@ -138,7 +138,7 @@ def realError (Q : Nat) : Rat :=
 claimed values off the data's (a degenerate `α`, `s` or `t`), each a challenge drawn fresh after a Merkle-lazy
 commitment (`Compose/EndClose/`): `runError`, `sError` and the padding's `2^-126`. -/
 def endError (Q : Nat) : Rat :=
-  4 / 2 ^ 116 + 4 * (Q : Rat) / 2 ^ 197 + 1 / 2 ^ 126
+  344 / 2 ^ 128 + 4 * (Q : Rat) / 2 ^ 197 + 1 / 2 ^ 126
 
 /-- `realError` is nonnegative. -/
 theorem realError_nonneg (Q : Nat) : 0 ≤ realError Q := by unfold realError; positivity
@@ -164,14 +164,14 @@ def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Optio
   ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ decide s proof) envCost Q
 
 /-- **The environments' calls**: besides the first phase's and the decision's, `envWWith` and `envTWith` make at most
-`C` calls, for statements whose resolved claims have at most `2^80` bytes. -/
+`C` calls, for statements whose resolved claims have at most `98` bytes. -/
 def EnvCost (C : Nat) : Prop :=
   ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
-    (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 2 ^ 80) →
+    (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 98) →
     Environment.CallsAtMost (envWWith start) (Q + C) ∧
       Environment.CallsAtMost (envTWith start) (Q + C)
 
-/-- **The environments' calls are proved** (`Cost.lean`): at most `envCalls = 2^84`. -/
+/-- **The environments' calls are proved** (`Cost.lean`): at most `envCalls = 2^33`. -/
 theorem envCost_holds : EnvCost envCalls := fun _ _ hQ hst ↦
   ⟨envWWith_callsAtMost hQ hst, envTWith_callsAtMost hQ hst⟩
 
@@ -195,6 +195,11 @@ theorem resolvedClaim_length {statement : Statement} {witness : Witness} (hrel :
 theorem claimBounded : ClaimBounded := fun _ _ hrel hwf ↦ by
   rw [resolvedClaim_length hrel hwf]
   norm_num
+
+/-- **The statements in scope have resolved claims of at most `98` bytes**: a label of two blocks. -/
+theorem claimSmall (statement : Statement) (witness : Witness) (hrel : Relation statement witness)
+    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length ≤ 98 :=
+  (resolvedClaim_length hrel hwf).le
 
 /-- **The real world is close to `hybW1`**, within `realError Q`, for a well-formed statement and a witness in the
 relation. -/
@@ -262,21 +267,25 @@ end One
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
-/-- **The errors sum to at most `zkBound`**, for environments of at most `2^84` calls besides the distinguisher's. -/
-theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 84) (Q : Nat) :
+/-- **The errors sum to at most `zkBound`**, for environments of at most `2^33` calls besides the distinguisher's. -/
+theorem errors_le {C : Nat} (hC : C ≤ 2 ^ 33) (Q : Nat) :
     realError Q + layoutError (Q + C) + layoutError (Q + C) + endError Q ≤ Security.Membership.zkBound Q := by
-  have hCr : (C : Rat) ≤ 2 ^ 84 := by exact_mod_cast hC
+  have hCr : (C : Rat) ≤ 2 ^ 33 := by exact_mod_cast hC
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
+  have hC0 : (0 : Rat) ≤ C := Nat.cast_nonneg C
   unfold realError endError layoutError Security.Membership.zkBound
   push_cast
-  have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤ ((Q : Rat) + 2 ^ 85) / 2 ^ 187 := by
-    have e : ((Q : Rat) + 2 ^ 85) / 2 ^ 187 - (2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
-        (508 * (Q : Rat) + (2 ^ 95 - 512 * C - 2 ^ 44)) / 2 ^ 197 := by ring
-    have : 0 ≤ (508 * (Q : Rat) + (2 ^ 95 - 512 * C - 2 ^ 44)) / 2 ^ 197 := by
+  have hlin : 2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197 ≤
+      (Q : Rat) / 2 ^ 187 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 := by
+    have e : (Q : Rat) / 2 ^ 187 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 -
+        (2 * (((Q : Rat) + C + 2 ^ 35) / 2 ^ 189) + 4 * (Q : Rat) / 2 ^ 197) =
+        (508 * (Q : Rat) + 2 ^ 8 * (2 ^ 34 - 2 * C)) / 2 ^ 197 := by ring
+    have : 0 ≤ (508 * (Q : Rat) + 2 ^ 8 * (2 ^ 34 - 2 * C)) / 2 ^ 197 := by
       apply div_nonneg _ (by positivity)
       nlinarith
     linarith
-  have hconst : (2 : Rat) / 2 ^ 154 + 4 / 2 ^ 116 + 1 / 2 ^ 126 ≤ 1 / 2 ^ 112 := by norm_num
+  have hconst : (2 : Rat) / 2 ^ 154 + (2 ^ 34 + 2 ^ 36) / 2 ^ 189 + 344 / 2 ^ 128 + 1 / 2 ^ 126 ≤
+      349 / 2 ^ 128 := by norm_num
   linarith
 
 /-! ## Zero knowledge -/
@@ -304,13 +313,13 @@ calls (`envCost_holds`, for the statements in scope, `claimBounded`) are proved.
 theorem zeroKnowledge_of_steps (hreal : RealClose) (hend : EndClose) :
     Security.Membership.ZeroKnowledge simulator := by
   intro statement witness hrel hwf distinguisher Q hD
-  have hC : envCalls ≤ 2 ^ 84 := le_rfl
+  have hC : envCalls ≤ 2 ^ 33 := le_rfl
   have hval := val_startOne statement witness distinguisher ⟨hrel, hwf⟩
   obtain ⟨hWc, hTc⟩ := envCost_holds _ Q (startBudget_one_val statement witness distinguisher ⟨hrel, hwf⟩ hD)
     (fun s hs ↦ by
       rw [hval, support_pure, Set.mem_singleton_iff] at hs
       subst hs
-      exact claimBounded statement witness hrel hwf)
+      exact claimSmall statement witness hrel hwf)
   rw [hval] at hWc hTc
   have h0 := hreal statement witness hrel hwf distinguisher Q hD
   have hW : Pr{let b ← hybW1 statement witness distinguisher}[b = true] ≤

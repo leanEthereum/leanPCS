@@ -30,14 +30,14 @@ open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
 /-- **The error of a challenge drawn after `T`'s commitment** at `Q` calls of the first phase and its decision:
-`T`'s Merkle-lazy commitment of two attempts (its out-of-domain coordinates, `2^-121.6`, and the calls before it,
-`3 · 2^81 / 2^200`) and the challenge's own set. -/
-def sError (Q : Nat) : Rat := 1 / 2 ^ 116 + (Q : Rat) / 2 ^ 197
+`T`'s Merkle-lazy commitment of two attempts (its out-of-domain coordinates, `3 · 28 / 2^128`) and the challenge's
+own set. -/
+def sError (Q : Nat) : Rat := 86 / 2 ^ 128 + (Q : Rat) / 2 ^ 197
 
 theorem sError_nonneg (Q : Nat) : 0 ≤ sError Q := by unfold sError; positivity
 
 /-- **The error of the honest run's bad event**: `α`'s, `s`'s and the verifier's, each within `sError`. -/
-def runError (Q : Nat) : Rat := 3 / 2 ^ 116 + 3 * (Q : Rat) / 2 ^ 197
+def runError (Q : Nat) : Rat := 258 / 2 ^ 128 + 3 * (Q : Rat) / 2 ^ 197
 
 theorem runError_nonneg (Q : Nat) : 0 ≤ runError Q := by unfold runError; positivity
 

@@ -10,8 +10,8 @@ import Pi1.Basic
 /-!
 # π1's bound's arithmetic
 
-With the verifier's `2^8 + 2` calls (`verifierCost`), the chain theorem's sum over rounds at most `2^944` (a call's
-error `2^-144`, after the lists) and at most 64 rounds: the chain's bound is at most `errChain` of the
+With the verifier's `2^8 + 2` calls (`verifierCost`), the chain theorem's sum over rounds at most `2^936` (a call's
+error `2^-152`, after the lists) and at most 64 rounds: the chain's bound is at most `errChain` of the
 game's calls (`chainBound_le`), and the three terms (the openings', the setup's, the rounds') are within
 `Security.Pi1.ksBound` (`arith_le`).
 -/
@@ -22,23 +22,23 @@ namespace Pi1.Sound.Inst
 
 open Spec Spec.Pi1 Pi1.Sound.Link Security.Pi1
 
-/-- The chain's bound at a sum over rounds of `2^944` and 64 rounds. -/
+/-- The chain's bound at a sum over rounds of `2^936` and 64 rounds. -/
 def errChain (Q : ℕ) : ℚ :=
-  (Q : ℚ) * (2 ^ 944 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
+  (Q : ℚ) * (2 ^ 936 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
-/-- With a chain sum of at most `2^944` over at most `64` rounds, `chainBound` is at most `errChain Q`. -/
-theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n ≤ 2 ^ 944) (hn : n ≤ 64) (Q : ℕ) :
+/-- With a chain sum of at most `2^936` over at most `64` rounds, `chainBound` is at most `errChain Q`. -/
+theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : Chain.chainSum L B n ≤ 2 ^ 936) (hn : n ≤ 64) (Q : ℕ) :
     Chain.chainBound L B n Q ≤ errChain Q := by
   unfold Chain.chainBound errChain
-  have hc : (Chain.chainSum L B n : ℚ) ≤ 2 ^ 944 := by exact_mod_cast hcs
+  have hc : (Chain.chainSum L B n : ℚ) ≤ 2 ^ 936 := by exact_mod_cast hcs
   have hn' : (n : ℚ) ≤ 64 := by exact_mod_cast hn
   have hQ : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   push_cast
   have key : (Q : ℚ) * (Chain.chainSum L B n + (2 * Q + 1) * 2 ^ 832 + Q * n * 2 ^ 768) ≤
-      (Q : ℚ) * (2 ^ 944 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) :=
+      (Q : ℚ) * (2 ^ 936 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) :=
     mul_le_mul_of_nonneg_left (by nlinarith) hQ
   linarith [div_le_div_of_nonneg_right key (by positivity : (0 : ℚ) ≤ 2 ^ 1088)]
 
