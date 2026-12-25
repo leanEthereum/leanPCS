@@ -37,6 +37,7 @@ namespace Heap
 open Finset
 open QuotientSecurity (CantorBasis sq_iterate_sum sq_iterate_zero)
 
+-- Would need more than three `omit … in` (unused: `[CharP F 2]`).
 set_option linter.unusedSectionVars false
 
 variable {F : Type*} [Field F] [CharP F 2] {n : ℕ} (B : CantorBasis F n)

@@ -23,6 +23,7 @@ out-of-domain calls of the commitment except when one of them is answered at the
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
 set_option linter.unusedSectionVars false
 -- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
 set_option linter.concreteInstances false

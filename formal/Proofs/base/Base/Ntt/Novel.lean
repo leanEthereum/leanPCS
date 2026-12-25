@@ -25,8 +25,6 @@ The novel basis at level `s` over `k` digits: `X_j = Π_{bit i of j} w_{s+i}` (`
 
 @[expose] public section
 
-set_option linter.unusedSectionVars false
-
 namespace Base.Novel
 
 /-! ## The novel basis -/
@@ -79,7 +77,7 @@ theorem lowBit_pos {j : ℕ} (h : 0 < j) : 0 < lowBit j := by
   omega
 
 section Poly
-variable {F : Type} [Field F] [CharP F 2]
+variable {F : Type} [Field F]
 /-- The basis element `X_j` at level `s` over `k` digits: `Π_{bit i of j, i < k} w_{s+i}`. -/
 noncomputable def basisAt (s k j : ℕ) : F[X] := ∏ i ∈ range k, if j.testBit i then digitPoly (s + i) else 1
 
@@ -145,7 +143,7 @@ theorem nov_succ (s k : ℕ) (f : ℕ → F) :
   · exact Finset.sum_congr rfl fun j _ => by rw [basisAt_odd]; ring
 
 /-- `w_s² = w_{s+1} + w_s` in characteristic two. -/
-theorem digit_sq (s : ℕ) : digitPoly (F := F) s * digitPoly s = digitPoly (s + 1) + digitPoly s := by
+theorem digit_sq [CharP F 2] (s : ℕ) : digitPoly (F := F) s * digitPoly s = digitPoly (s + 1) + digitPoly s := by
   have e : (digitPoly (s + 1) : F[X]) = digitPoly s ^ 2 + digitPoly s := by simp [digitPoly]
   rw [e, pow_two, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
@@ -169,7 +167,7 @@ theorem mulCoeff_even {R : Type*} [Add R] [Zero R] (f : ℕ → R) (y : ℕ) :
       show 2 * y + 2 * lowBit y - 1 = 2 * (y + lowBit y - 1) + 1 by omega]
 
 /-- **The product by `w_s` in the novel basis.** -/
-theorem mul_nov : ∀ (k s : ℕ) (f : ℕ → F),
+theorem mul_nov [CharP F 2] : ∀ (k s : ℕ) (f : ℕ → F),
     digitPoly s * nov s k f = nov s k (mulCoeff f) + C (f (2 ^ k - 1)) * digitPoly (s + k)
   | 0, s, f => by simp [nov_zero, mulCoeff, mul_comm]
   | k + 1, s, f => by

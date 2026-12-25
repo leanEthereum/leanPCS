@@ -25,6 +25,7 @@ public import Membership.F1.Conic
   (`E1_le`).
 -/
 
+-- Would need more than three `omit … in` (unused: `[DecidableEq K]`, `[CharP K 2]`, `[CharP E 2]`, `[DecidableEq E]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial

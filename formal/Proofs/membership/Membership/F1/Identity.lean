@@ -23,6 +23,7 @@ public import Base.Ntt.Basis
   (`sat_of_errOf`).
 -/
 
+-- Would need more than three `omit … in` (unused: `[CharP K 2]`).
 set_option linter.unusedSectionVars false
 
 open Finset Polynomial

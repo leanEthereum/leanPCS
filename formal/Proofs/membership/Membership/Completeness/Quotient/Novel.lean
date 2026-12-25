@@ -35,7 +35,7 @@ open Base.Ntt (cubeIdx)
 
 section Poly
 
-variable {F : Type} [Field F] [CharP F 2]
+variable {F : Type} [Field F]
 
 /-- A constant added at coefficient `0`. -/
 theorem nov_add_const (k : ℕ) (f : ℕ → F) (c : F) :
@@ -60,18 +60,15 @@ theorem tablePoly_getD {m : ℕ} (a : Array F) :
 def divStep (g : Array F) (i : ℕ) (f : Array F) : Array F :=
   if i + 1 < g.size then f.set! i (g.getD (i + 1) 0 + f.getD (i + lowBit (i + 1)) 0) else f
 
-omit [CharP F 2] in
 theorem divX_eq (g : Array F) :
     divX g = (List.range' 0 g.size).foldr (divStep g) (Array.replicate g.size 0) := by
   rw [← List.range_eq_range']
   rfl
 
-omit [CharP F 2] in
 theorem getD_replicate (n i : ℕ) : (Array.replicate n (0 : F)).getD i 0 = 0 := by
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
   split <;> rfl
 
-omit [CharP F 2] in
 theorem getD_set! (f : Array F) (k i : ℕ) (x : F) (hk : k < f.size) :
     (f.set! k x).getD i 0 = if i = k then x else f.getD i 0 := by
   simp only [Array.getD_eq_getD_getElem?, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds]
@@ -86,7 +83,6 @@ structure DivInv (g : Array F) (k : ℕ) (f : Array F) : Prop where
   recur : ∀ i, k ≤ i → i + 1 < g.size → f.getD i 0 = g.getD (i + 1) 0 + f.getD (i + lowBit (i + 1)) 0
   top : ∀ i, k ≤ i → g.size ≤ i + 1 → f.getD i 0 = 0
 
-omit [CharP F 2] in
 theorem divInv_step (g : Array F) (k : ℕ) (hk : k < g.size) (f : Array F)
     (hI : DivInv g (k + 1) f) : DivInv g k (divStep g k f) := by
   have hlow : 0 < lowBit (k + 1) := lowBit_pos (by omega)
@@ -117,7 +113,6 @@ theorem divInv_step (g : Array F) (k : ℕ) (hk : k < g.size) (f : Array F)
       · subst hik; exact hI.below i (by omega)
       · exact hI.top i (by omega) hi'
 
-omit [CharP F 2] in
 theorem divInv_fold (g : Array F) : ∀ n ≤ g.size,
     DivInv g (g.size - n) ((List.range' (g.size - n) n).foldr (divStep g) (Array.replicate g.size 0)) := by
   intro n
@@ -137,13 +132,14 @@ theorem divInv_fold (g : Array F) : ∀ n ≤ g.size,
     rw [hkn] at hI ⊢
     exact divInv_step g _ (by omega) _ hI
 
-omit [CharP F 2] in
 /-- **`divX` solves its recurrence**, its top entry zero. -/
 theorem divX_inv (g : Array F) : DivInv g 0 (divX g) := by
   have h := divInv_fold g g.size le_rfl
   rw [Nat.sub_self] at h
   rw [divX_eq]
   exact h
+
+variable [CharP F 2]
 
 /-- **`mulCoeff` of `divX g` is `g` but its first entry.** -/
 theorem mulCoeff_divX (g : Array F) {j : ℕ} (hj : j < g.size) :
@@ -156,7 +152,6 @@ theorem mulCoeff_divX (g : Array F) {j : ℕ} (hj : j < g.size) :
     rw [show j - 1 + 1 = j by omega] at this
     rw [show j + lowBit j - 1 = j - 1 + lowBit j by omega, this, add_assoc, CharTwo.add_self_eq_zero, add_zero]
     simp [Array.getD, hj]
-
 /-- **The quotient by `x`**: `X · nov 0 k (divX g) = nov 0 k g − g 0`, for `g` of `2^k` entries. -/
 theorem X_mul_nov_divX (k : ℕ) (g : Array F) (hg : g.size = 2 ^ k) :
     X * nov 0 k (fun i => (divX g).getD i 0) = nov 0 k (fun i => g.getD i 0) - C (g.getD 0 0) := by

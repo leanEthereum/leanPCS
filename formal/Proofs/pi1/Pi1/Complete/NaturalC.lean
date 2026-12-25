@@ -19,6 +19,7 @@ pieces, normalised to their reads and draws by the soundness side's restatements
 
 @[expose] public section
 
+-- Would need more than three `omit … in` (unused: `[LawfulMonad m]`, `[LawfulMonad n]`, `hbind`).
 set_option linter.unusedSectionVars false
 
 namespace Pi1.Complete

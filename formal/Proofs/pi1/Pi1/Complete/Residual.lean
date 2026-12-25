@@ -58,7 +58,7 @@ theorem tailG_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] 
   show NatE @φ _ _
   refine natE_bind @φ hpure hbind (proveAll_natural φ hpure hbind fs fs (failOut choice) _ _ _ _ _) fun proof ↦ ?_
   exact natE_bind @φ hpure hbind (natE_lift @φ hpure hbind (acceptsG_natural φ hpure hbind fs _ _ _))
-    fun v ↦ natE_pure @φ hpure hbind (⟨choice, none, v⟩ : IOut)
+    fun v ↦ natE_pure @φ hpure (⟨choice, none, v⟩ : IOut)
 
 /-- The staged experiment's tail over the random permutation is the honest tail. -/
 theorem expS_tail (deployment : Deployment) (commitment : LeanPcs.Commitment) (choice : CompletenessChoice) :
