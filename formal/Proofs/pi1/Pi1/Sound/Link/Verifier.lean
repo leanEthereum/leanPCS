@@ -96,7 +96,7 @@ seed, the tail, every value required zero zero, and the claims those of the chai
 def Verified (Lg : Rpm.Log) (setup : Spec.LeanPcs.Commitment) (publicInput stream : Bytes) (claims' : List Bytes) :
     Prop :=
   ∃ iv t₀ xs done c₁, Drawn Lg (name ++ iv ++ publicInput) t₀ ∧
-    RoundsTrace P L Lg P.rounds [] (KeccakChannel.start ((rateOf t₀.1).take 32) stream) xs done c₁ ∧
+    RoundsTrace P L Lg P.rounds [] (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream) xs done c₁ ∧
     24 * P.tail ≤ c₁.stream.size - c₁.cursor ∧ (∀ z ∈ c₁.zeros.toList, z = 0) ∧
     (∀ z ∈ P.tailZeros done (scalarsAt (rest c₁) P.tail), z = 0) ∧
     claims' = claims setup (P.out done (scalarsAt (rest c₁) P.tail))
@@ -128,7 +128,7 @@ theorem always_verify (shape : Shape) (setup : Spec.LeanPcs.Commitment) (program
   rw [PcsUse.recorded_map]
   refine always_map ?_
   simp only [KeccakChannel.initWith, seedWith, Pi1.Bytes.keccak256With_eq_take, bind_assoc, bind_map_left, pure_bind]
-  refine always_recorded_bind (always_recorded_keccak256RateWith _) fun q hq ↦ ?_
+  refine always_recorded_bind (always_recorded_chainRateWith _) fun q hq ↦ ?_
   obtain ⟨t₀, ht₀, he⟩ := hq
   rw [PcsUse.recorded_map]
   refine always_map (PcsUse.Always.mono (fun r hr ↦ ?_) (ok_runW P L _ rfl hfit))

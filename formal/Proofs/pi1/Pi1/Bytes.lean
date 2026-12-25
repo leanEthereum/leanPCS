@@ -12,8 +12,8 @@ import Base.Evm.Eval
 Big-endian numbers and words read back (`beBytes_beNat`, `wordBe_beWord`), a scalar's and a root's bytes
 (`scalarBytes_scalarOfBytes`, `rootBytes_of_bytes`, `length_scalarBytes`), leanPCS's element bytes the transcript's
 (`elementBytes_eq_scalarBytes`), the stream's reads at consecutive offsets joined (`bytesAt_add`), a digest's bytes
-read back (`Base.Evm.digestBytes_digestOfBytes`), and Keccak-256's digest as the rate's first 32 bytes
-(`rateBytes_take`, `challengeOf_take`).
+read back (`Base.Evm.digestBytes_digestOfBytes`), and the chain's state as its rate's first 40 bytes
+(`chainStateWith_eq_take`, `challengeOf_take`).
 -/
 
 @[expose] public section
@@ -188,32 +188,20 @@ theorem length_digestBytes (d : Spec.LeanPcs.Digest320) : (Spec.LeanPcs.digestBy
 theorem length_scalarBytes (x : E) : (scalarBytes x).length = 24 := by
   simp [scalarBytes, wordBe]
 
-/-! ## Keccak-256: the digest is the rate's first 32 bytes -/
+/-! ## The chain: the state is the rate's first 40 bytes -/
 
-/-- The first `32` rate bytes are the digest of the state's first four lanes. -/
-theorem rateBytes_take (s : KeccakState) :
-    (rateBytes s).take 32 =
-      digestBytes #v[F1600.lane s 0, F1600.lane s 1, F1600.lane s 2, F1600.lane s 3] := by
-  have h17 : List.range 17 = [0, 1, 2, 3] ++ List.range' 4 13 := by decide
-  unfold rateBytes digestBytes
-  rw [h17, List.flatMap_append]
-  apply List.take_left'
-  simp [LeanPcs.Protocol.KeccakHash.wordBytes_length]
+/-- A state's rate has 136 bytes. -/
+theorem length_rateBytes (s : KeccakState) : (rateBytes s).length = 136 := rfl
 
-/-- The challenge of the first `32` bytes of `out` is the challenge of `out` at `0`. -/
-theorem challengeOf_take (out : Bytes) : challengeOf (out.take 32) = challengeAt out 0 := by
+/-- The challenge of the first `40` bytes of `out` is the challenge of `out` at `0`. -/
+theorem challengeOf_take (out : Bytes) : challengeOf (out.take stateBytes) = challengeAt out 0 := by
   unfold challengeOf challengeAt
   rw [List.drop_take, List.take_take]
   rfl
 
-/-- Keccak-256 over any permutation is its rate's first 32 bytes. -/
-theorem keccak256With_eq_take {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
-    (d : Bytes) : Spec.keccak256With π d = (fun out ↦ out.take 32) <$> Spec.Pi1.keccak256RateWith π d := by
-  simp only [Spec.keccak256With, Spec.Keccak.keccak256With, keccak256RateWith,
-    Spec.keccakStateWith, map_bind, Functor.map_map, map_pure]
-  rw [map_eq_bind_pure_comp]
-  refine bind_congr fun s ↦ ?_
-  simp only [Function.comp_apply, rateBytes_take]
+/-- The chain's state over any permutation is its rate's first 40 bytes. -/
+theorem chainStateWith_eq_take {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (d : Bytes) :
+    chainStateWith π d = (fun out ↦ out.take stateBytes) <$> chainRateWith π d := rfl
 
 end Pi1.Bytes
 

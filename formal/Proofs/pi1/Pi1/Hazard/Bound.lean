@@ -120,7 +120,7 @@ theorem always_hazard {deployment : Deployment}
 
 /-- The chain theorem's bound at a sum over rounds of `2^17 · 2^896` and `64` rounds. -/
 def errHazard (Q : ℕ) : ℚ :=
-  (Q : ℚ) * (2 ^ 17 * 2 ^ 896 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
+  (Q : ℚ) * (2 ^ 17 * 2 ^ 896 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 64 * 2 ^ 768) / 2 ^ 1088 + (Q : ℚ) * (3 * Q) / 2 ^ 320 +
     2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
@@ -132,8 +132,8 @@ theorem chainBound_le {L B : ℕ → ℕ} {n : ℕ} (hcs : chainSum L B n ≤ 2 
   have hn' : (n : ℚ) ≤ 64 := by exact_mod_cast hn
   have hQ : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   push_cast
-  have key : (Q : ℚ) * (chainSum L B n + (2 * Q + 1) * 2 ^ 832 + Q * n * 2 ^ 768) ≤
-      (Q : ℚ) * (2 ^ 17 * 2 ^ 896 + (2 * Q + 1) * 2 ^ 832 + Q * 64 * 2 ^ 768) :=
+  have key : (Q : ℚ) * (chainSum L B n + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * n * 2 ^ 768) ≤
+      (Q : ℚ) * (2 ^ 17 * 2 ^ 896 + (2 * Q + 1) * 2 ^ 768 + (Q + 1) * 64 * 2 ^ 768) :=
     mul_le_mul_of_nonneg_left (by nlinarith) hQ
   linarith [div_le_div_of_nonneg_right key (by positivity : (0 : ℚ) ≤ 2 ^ 1088)]
 

@@ -32,7 +32,7 @@ open Security.Frame (recorded)
 /-- **The Keccak-256 of `x` was computed with these calls**: a sponge run of `x ++ [0x01]`'s padding in the log's
 transcript, ending at `t`. -/
 def Drawn (log : Rpm.Log) (x : Bytes) (t : SpSt) : Prop :=
-  RunIn (FwdIn (LeanPcs.commitQueries log)) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.keccakTag])) t
+  RunIn (FwdIn (LeanPcs.commitQueries log)) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.shakeTag])) t
 
 theorem Drawn.mono {L L' : Rpm.Log} (hL : ∀ e ∈ LeanPcs.commitQueries L, e ∈ LeanPcs.commitQueries L') {x : Bytes}
     {t : SpSt} (h : Drawn L x t) : Drawn L' x t :=

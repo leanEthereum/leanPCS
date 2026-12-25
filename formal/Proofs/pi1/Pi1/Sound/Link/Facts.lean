@@ -31,7 +31,7 @@ theorem zeros_foldl_pushZero (zs : List E) (c : KeccakChannel) :
   | cons z zs ih => rw [List.foldl_cons, ih]; simp [pushZero]
 
 /-- The first 32 bytes of a rate answer have length 32. -/
-theorem length_rateOf_take (a : RateAns) : ((rateOf a).take 32).length = 32 := by
+theorem length_rateOf_take (a : RateAns) : ((rateOf a).take stateBytes).length = 32 := by
   simp [length_rateOf]
 
 variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Security.Rpm.Log)
@@ -39,7 +39,7 @@ variable {α : Type} (P : ChainProg α) (L : Layout) (Lg : Security.Rpm.Log)
 /-- The messages of a trace with their positions: round `done.length + k`'s message bytes after the state. -/
 def doneOf (done : Done) (rs : List RoundSpec) (xs : List (Bytes × SpSt)) : Done :=
   done ++ ((xs.zip rs).zipIdx.map fun (((x, t), s), k) ↦
-    (parseRound L (done.length + k) s (x.drop 32), drawChals (L.draw (done.length + k)) t.1))
+    (parseRound L (done.length + k) s (x.drop stateBytes), drawChals (L.draw (done.length + k)) t.1))
 
 /-- A traced run has one draw a round, and its transcript is read off the draws. -/
 theorem trace_done : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
@@ -52,7 +52,7 @@ theorem trace_done : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel}
     rw [he]
     simp only [doneOf, List.zip_cons_cons, List.zipIdx_cons, List.map_cons, List.length_append, List.length_singleton,
       List.append_assoc, List.singleton_append, Nat.add_zero]
-    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop 32 = bytesAt c (L.roundBytes done.length s) := by
+    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes = bytesAt c (L.roundBytes done.length s) := by
       rw [List.drop_append_of_le_length (by omega), List.drop_eq_nil_of_le (by omega), List.nil_append]
     rw [hd, List.zipIdx_succ, List.map_map]
     congr 3
@@ -70,12 +70,12 @@ theorem trace_drawn : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel
     · exact trace_drawn hr p hp
 
 /-- The state each message starts with: the channel's, then each draw's. -/
-def statesOf (st : Bytes) (xs : List (Bytes × SpSt)) : List Bytes := st :: xs.map fun p ↦ (rateOf p.2.1).take 32
+def statesOf (st : Bytes) (xs : List (Bytes × SpSt)) : List Bytes := st :: xs.map fun p ↦ (rateOf p.2.1).take stateBytes
 
 /-- Each message of a traced run starts with the state the previous draw left. -/
 theorem trace_links : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel} {xs : List (Bytes × SpSt)}
     {done' : Done} {c' : KeccakChannel}, RoundsTrace P L Lg rs done c xs done' c' → c.state.length = 32 →
-      ∀ k (hk : k < xs.length), xs[k].1.take 32 = (statesOf c.state xs)[k]'(by simp [statesOf]; omega)
+      ∀ k (hk : k < xs.length), xs[k].1.take stateBytes = (statesOf c.state xs)[k]'(by simp [statesOf]; omega)
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => by simp
   | _ :: _, _, c, _, _, _, ⟨t, xs', rfl, _, _, hr⟩, hs => by
     intro k hk
