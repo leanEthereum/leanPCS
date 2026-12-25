@@ -20,8 +20,8 @@ crates/leanvm/statement/src/layout.rs):
 - a table's leaf identity is checked times Z_act(t), whose degree is the prover's row count (at most 2^r);
 - the heap's blocks are `heap.rs`'s, the unused blocks included, each an identity of degree < 2^r;
 - the bus's polynomial has degree 16 a tuple in (c, beta) (alpha = (c, c^2, c^4, c^8)), with every table full (the
-  counts are the prover's); a leaf whose pull and push fingerprints both vanish at (beta, c) leaves its ratio free, so
-  a pulled tuple's fingerprint vanishing (degree 16 each) is charged too;
+  counts are the prover's); the leaves and the root multiply out to the two sides' products being equal, so a row
+  whose pull and push fingerprints both vanish is a root of their difference, inside that bound;
 - rho combines each commitment's relations (C1, C2, F) separately, one power of rho a relation;
 - Flock on the Keccak-f block (crates/leanvm/flock/src/keccak.rs, docs/pi1.md): log_n = 17 + h_SHA3, a univariate
   skip of 3, seven fixed zerocheck coordinates then the drawn ones (the squares of one), the lincheck's 11 rounds, the
@@ -232,8 +232,8 @@ def rounds(a, l1, l2):
     drawn = a["log_n"] - FLOCK_SKIP - FLOCK_FIXED
     k = FLOCK_SKIP
     out = [
-        ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, a vanishing fingerprint, γ, the drawn coordinates)",
-         2 * 16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
+        ("α's c, β, γ, the zerocheck's c: one Keccak-f (bus, γ, the drawn coordinates)",
+         16 * a["side"] + a["constraints"] - 1 + (1 << drawn) - 1, LOGQ, 1, l1),
         (f"Flock: the skip's z (k = {k})", (1 << (k + 1)) - 1, LOGQ, 1, l1),
         (f"Flock: the zerocheck's {a['log_n'] - k} rounds, degree 3", 3, LOGQ, a["log_n"] - k, l1),
         ("Flock: the lincheck's α (4 claims)", 3, LOGQ, 1, l1),
