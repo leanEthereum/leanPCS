@@ -29,7 +29,8 @@ crates/leanvm/statement/src/layout.rs):
   c from one query; t and the ring map's f_0 .. f_3 (after C2's commitment) from one; rho, lambda and f_4, f_5 from
   one. A query's error is then the sum of its challenges' errors, each over the lists of the latest commitment before
   it (the ring map's whole 6/|E| charged to both of its queries);
-- the batching sumcheck runs two variables a round (degree 8) with 160-bit challenges.
+- the batching sumcheck runs two variables a round (degree 8), its challenges whole elements of E, as every other
+  round's.
 
 The Fiat-Shamir composition: an adversary of Q permutation queries breaks pi1 with probability about
 Q (eps_open + max over rounds of the round's error times its lists), the openings charged once (`uni_bound128`). So
@@ -40,7 +41,6 @@ from fractions import Fraction
 import math
 
 LOGQ = 192  # |E| = 2^192
-NARROW = 160  # the batch's challenges: the hash's low 160 bits
 
 # leanVM 42422001's five tables and the Keccak VM's SHA3 (layout.rs): per flush, the degree in the columns of its pull
 # and push tuples (2 for an address fp*o or a product, 1 otherwise; `verifier::tuple_degree`); the counters; the
@@ -242,9 +242,9 @@ def rounds(a, l1, l2):
          a["rel"]["C1"] - 1 + 2 + RING_MAP, LOGQ, 1, l1 * l2),
     ]
     v = a["batch_vars"]
-    out.append((f"batch: {v // 2} pairs, degree 8, narrow", 8, NARROW, v // 2, l1 * l2))
+    out.append((f"batch: {v // 2} pairs, degree 8", 8, LOGQ, v // 2, l1 * l2))
     if v % 2:
-        out.append(("batch: the plain round, degree 2, narrow", 2, NARROW, 1, l1 * l2))
+        out.append(("batch: the plain round, degree 2", 2, LOGQ, 1, l1 * l2))
     return out
 
 
