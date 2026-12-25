@@ -14,8 +14,8 @@ public import LeanPcs.Zk.Masked.AlgInterface
 /-!
 # The real game beside the Merkle-lazy game
 
-Generalizes `LeanPcs.Zk.Step.MerkleGame` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.MerkleGame`'s, which this module imports.
 
 `Coupled.game`: the real world (`realWorldStopWith`) and the Merkle-lazy world on the honest table
 (`lazyWorldWith`) give the same bit, from related caches, until the log turns bad.

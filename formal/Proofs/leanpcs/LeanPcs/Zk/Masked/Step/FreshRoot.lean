@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Step.FreshRoot
 /-!
 # The root of a planted tree is a fresh answer of `H`
 
-Generalizes `LeanPcs.Zk.Step.FreshRoot` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.FreshRoot`'s, which this module imports.
 
 A planted tree (`plantLevels`) draws uniform leaf digests and hashes the nodes above them through
 the random oracle `H`. Its root is a fresh uniform answer of `H`, written last in the cache,

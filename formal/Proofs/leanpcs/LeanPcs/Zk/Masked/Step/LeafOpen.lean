@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.LeafOpen
 /-!
 # The openings that leave a leaf not hidden
 
-Generalizes `LeanPcs.Zk.Step.LeafOpen` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.LeafOpen`'s, which this module imports.
 
 `LeafOpen` (`Stop/IdealEvent.lean`): the challenges of an opening that no good challenges
 complete, or good challenges that some leaf of the tree of level `0`, added to the opened positions

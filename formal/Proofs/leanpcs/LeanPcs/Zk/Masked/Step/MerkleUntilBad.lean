@@ -6,8 +6,6 @@ public import VCVio.ProgramLogic.Relational.SimulateQ.Coupling
 /-!
 # `H1` and the Merkle-lazy world agree until a bad event
 
-Generalizes `LeanPcs.Zk.Step.MerkleUntilBad` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `merkleLazy_untilBad`: `romWorld` and the Merkle-lazy world on the honest table output `true`
 with probabilities within that of the bad events `M1` or `M2` of the Merkle-lazy world's log.
 

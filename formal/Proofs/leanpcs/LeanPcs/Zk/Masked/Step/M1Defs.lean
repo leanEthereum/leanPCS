@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.M1Defs
 /-!
 # The bad event `M1`: its guesses, its bad histories and its error terms
 
-Generalizes `LeanPcs.Zk.Step.M1Defs` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Defs`'s, which this module imports.
 
 In the run of the game's strategy over `quietBase` the masks are a secret, and a query of `H` is
 a guess of the bytes of a leaf. This module states what the bound on `M1` is made of.

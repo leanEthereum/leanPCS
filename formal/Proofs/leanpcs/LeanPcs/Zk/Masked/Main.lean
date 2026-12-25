@@ -11,11 +11,10 @@ public import LeanPcs.Zk.Masked.Step.EnvNatural
 /-!
 # The zero-knowledge steps in a masked layout, and their errors
 
-Generalizes `LeanPcs.Zk.Main` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout` with its facts
-(`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps of leanPCS's proof between `romWorldE` and the ideal world
-hold for every environment (`Environment`, `Hybrids.lean`); every world runs the opening that stops at the first fold
-challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`, `stopScript`), and so does the simulator
-(`Simulator.lean`):
+In any masked layout (`ZkLayout`) with its facts (`ZkLayoutFacts`, `ZkLayoutM2`, `ZkLayoutRare`). The steps between
+`romWorldE` and the ideal world hold for every environment (`Environment`, `Hybrids.lean`); every world runs the
+opening that stops at the first fold challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`,
+`stopScript`), and so does the simulator:
 
 | step | from | to | error |
 | --- | --- | --- | --- |
@@ -23,10 +22,12 @@ challenge of level `0` in `K`, on both sides of the Fiat-Shamir run (`stopInK`, 
 | `LazyCloseFake` | `lazyWorld false realPick` | `lazyWorld false fakePick` | `wordsError Q` |
 | `RefuseClose` | `lazyWorld false fakePick` | `lazyWorld true fakePick` | `refuseError Q` |
 
-Membership's zero knowledge composes them around `W` and `T` (`Membership.Zk.Compose`). With the transfer's
+leanPCS's own zero knowledge chains them at its layout (`LeanPcs.Zk.Main`), membership's around `W` and `T`
+(`Membership.Zk.Compose`). With the transfer's
 `(Q + 2^82)² / 2^508`, the errors sum to at most `zkBound Q` (`errors_le`): the layout's bad challenges, twice
 `ZkLayout.goodError` and once `ZkLayout.leafError`; the freshness of the oracles' answers, linear in the calls,
-`(Q + 2^35) / 2^189`; and the transfer's.
+`(Q + 2^35) / 2^189`; and the transfer's. `chain`, `rat_le_of_ofReal_le`, `bounds_of_chain`: the steps' bounds
+chained.
 -/
 
 @[expose] public section

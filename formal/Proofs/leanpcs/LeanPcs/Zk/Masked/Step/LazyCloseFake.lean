@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Step.LazyCloseFake
 /-!
 # The tables' step
 
-Generalizes `LeanPcs.Zk.Step.LazyCloseFake` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk`'s, which this module imports.
 
 `lazy_close_fake_of`: the Merkle-lazy worlds on the honest table and on the simulator's output
 `true` with probabilities within `wordsError Q` (`LazyCloseFake`), from the bound on the bad

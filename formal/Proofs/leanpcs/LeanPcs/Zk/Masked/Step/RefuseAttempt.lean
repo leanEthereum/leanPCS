@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Shapes
 /-!
 # The first attempt of the commitment is refused rarely
 
-Generalizes `LeanPcs.Zk.Step.RefuseAttempt` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk`'s, which this module imports.
 
 The commitment stage reads as the environment's choice and the two masks (`lazyPre`, at most
 `Q` calls of the permutation) followed by the attempts (`lazyPost`). Every attempt refused needs

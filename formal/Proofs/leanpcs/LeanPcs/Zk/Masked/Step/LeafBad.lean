@@ -7,8 +7,6 @@ public import LeanPcs.Zk.Masked.Step.M1Le
 /-!
 # A leaf of a planted tree stops being hidden rarely
 
-Generalizes `LeanPcs.Zk.Step.LeafBad` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `leafBad_le_proved : LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q)`: in the run of the
 honest table's strategy in the environment, after the choice of an environment of at most `Q`
 calls, the history turns bad for a leaf (`LeafBad`) with probability at most `leafBadError Q`.

@@ -6,8 +6,6 @@ public import LeanPcs.Zk.Masked.Hybrids
 /-!
 # A coin of the Merkle-lazy game
 
-Generalizes `LeanPcs.Zk.Simulator` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `simulateQ_coin_run`: a coin of the game, run in the two-oracle random-oracle model by the indifferentiability
 simulator (`lazyImpl plainBase`), is a uniform draw that leaves the state as it was.
 -/

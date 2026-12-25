@@ -10,8 +10,8 @@ public import LeanPcs.Zk.Transfer
 /-!
 # The zero-knowledge real world in the two-oracle random-oracle model
 
-Generalizes `LeanPcs.Zk.Transfer` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Transfer`'s, which this module imports.
 
 leanPCS's zero-knowledge real world is a game of the two-oracle transfer of
 leanPCS's hash (`Common.transfer2_320`) whose adversary part is the whole game: the

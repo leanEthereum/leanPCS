@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.HashedLe
 /-!
 # The queries of `H` of the logged Merkle-lazy world
 
-Generalizes `LeanPcs.Zk.Step.HashedLe` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.HashedLe`'s, which this module imports.
 
 `hashed_le_proved`: the logged world makes at most `Q + 2^82` queries of `H`.
 

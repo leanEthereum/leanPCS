@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Step.RunIdealChoice
 /-!
 # The run against the ideal opening: the environment's choice
 
-Generalizes `LeanPcs.Zk.Step.RunIdealChoice` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk`'s, which this module imports.
 
 `choice_step_proved`: after the choice of an environment of at most `Q` calls, an event that is
 bounded whenever the choice leaves states of bounded size with the invariant of the simulator

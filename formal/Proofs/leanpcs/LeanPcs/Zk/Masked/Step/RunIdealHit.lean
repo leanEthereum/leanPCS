@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.RunIdealHit
 /-!
 # No edge holds the first round message
 
-Generalizes `LeanPcs.Zk.Step.RunIdealHit` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.RunIdealHit`'s, which this module imports.
 
 `hit_le_proved`, step S4 of the run against the ideal opening (`RunIdealSteps.lean`):
 the masks drawn, the run of the strategy of the honest table has an edge of the simulator that

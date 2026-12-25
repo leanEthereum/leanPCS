@@ -11,8 +11,8 @@ public import LeanPcs.Zk.Stop.IdealEvent
 /-!
 # The events of the ideal opening
 
-Generalizes `LeanPcs.Zk.Stop.IdealEvent` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Stop.IdealEvent`'s, which this module imports.
 
 What the bound of the run against the ideal opening is made of, for the opening that stops at the
 first fold challenge of level `0` in `K`. A history that stops has the challenges of the opening up

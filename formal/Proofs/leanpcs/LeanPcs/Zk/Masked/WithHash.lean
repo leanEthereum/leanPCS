@@ -6,9 +6,9 @@ public import LeanPcs.Zk.WithHash
 /-!
 # The honest prover in the layout with a tree hash of its own
 
-Generalizes `LeanPcs.Zk.WithHash` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The plain
-prover and verifier with a tree hash `H` of their own (`LeanPcs.Prover.commitH`, `proveH`, `LeanPcs.verifyFoldsH`, …) do
-not read the layout and are `LeanPcs.Zk.WithHash`'s.
+In any masked layout (`ZkLayout`). The plain prover and verifier with a tree hash `H` of their own
+(`LeanPcs.Prover.commitH`, `proveH`, `LeanPcs.verifyFoldsH`, …) do not read the layout and are
+`LeanPcs.Zk.WithHash`'s.
 
 * `maskedCommitH`, `maskedProveH`: the commitment and the opening in the layout
   with the tree's digests `H`: the prover commits again while the out-of-domain point has a coordinate in `K`,

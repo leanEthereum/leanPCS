@@ -7,8 +7,8 @@ public import LeanPcs.Zk.Step.RefuseBound
 /-!
 # The commitment stage is refused rarely
 
-Generalizes `LeanPcs.Zk.Step.RefuseBound` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.RefuseBound`'s, which this module imports.
 
 `attempt_refused_le_exact`: from states of the oracles of size at most `N` (`Sized`), the first
 attempt of the commitment is refused with probability at most `attemptBound`: its planted tree's

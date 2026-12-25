@@ -6,7 +6,7 @@ public import LeanPcs.Zk.Step.Fresh
 /-!
 # The run of the Merkle-lazy game's oracles, a call at a time
 
-Adapted from `LeanPcs.Zk.Step.Fresh` (`Proofs/leanpcs`).
+Beside `LeanPcs.Zk.Step.Fresh`.
 
 The Merkle-lazy game runs against the indifferentiability simulator over two lazily sampled
 random oracles, `H` and `F` (`lazyImpl plainBase`).

@@ -17,8 +17,8 @@ public import LeanPcs.Zk.Step.Strategy
 /-!
 # The Merkle-lazy game as a strategy with a secret
 
-Generalizes `LeanPcs.Zk.Step.Strategy` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.Strategy`'s, which this module imports.
 
 After the environment's choice, the Merkle-lazy game reads the masks only through the table the
 prover holds (`Pick`). This module writes it as `Common.Interactive` wants it: a strategy whose

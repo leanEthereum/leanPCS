@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Step.RunIdealQueries
 /-!
 # The number of opened positions of level `0`
 
-Generalizes `LeanPcs.Zk.Step.RunIdealQueries` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-The declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk`'s, which this module imports.
 
 The verifier's sampling of the query positions asks for a count of them and returns that many at
 most, on any challenges. With `first.whir.queries + 3 ≤ 2^9` at an admitted layout, the ideal law

@@ -6,8 +6,8 @@ public import LeanPcs.Zk.Step.M1Env
 /-!
 # What the environment over `quietBase` writes in the log
 
-Generalizes `LeanPcs.Zk.Step.M1Env` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Env`'s, which this module imports.
 
 The facts on the environment of the game's moves that the bound on `M1` reads, each on the
 support of one move.

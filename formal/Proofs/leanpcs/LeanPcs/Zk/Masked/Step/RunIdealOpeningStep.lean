@@ -6,9 +6,6 @@ public import LeanPcs.Zk.Masked.Step.RunIdealDriver
 /-!
 # The opening from a fresh start: the step
 
-Generalizes `LeanPcs.Zk.Step.RunIdealOpeningStep` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any
-`ZkLayout`.
-
 `opening_step_proved`, step S5 of the run against the ideal opening (`RunIdealSteps.lean`), from
 its three steps: the run in the environment is the driver's run in the
 oracles (`opening_run_le`), the driver's run is the ideal driver's but for `openErr` and

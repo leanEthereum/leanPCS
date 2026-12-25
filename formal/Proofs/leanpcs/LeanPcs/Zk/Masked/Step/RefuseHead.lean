@@ -6,8 +6,6 @@ public import VCVio.EvalDist.Monad.Disagreement.Measure
 /-!
 # The Merkle-lazy world as a commitment stage and the rest
 
-Generalizes `LeanPcs.Zk.Step.RefuseHead` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `lazyWorldWith` reads as `lazyHead` (the environment's choice, the masks and the commitment,
 which may be refused) followed by `lazyTail` (everything after). The two worlds of the refusals'
 step (`total` false or true) share the head and differ in the tail only when the commitment is

@@ -11,8 +11,8 @@ public import LeanPcs.Zk.Step.FreshOod
 /-!
 # The out-of-domain point of a root, in the random-oracle model
 
-Generalizes `LeanPcs.Zk.Step.FreshOod` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.FreshOod`'s, which this module imports.
 
 Each coordinate of the out-of-domain point of a root is one call of `π`, at a state that holds
 the root and the coordinate's index in one Keccak-padded block absorbed from the zero state

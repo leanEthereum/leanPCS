@@ -9,8 +9,6 @@ public import LeanPcs.Zk.Masked.Step.LeafBad
 /-!
 # The Merkle-lazy step
 
-Generalizes `LeanPcs.Zk.Step.RomCloseLazy` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`.
-
 `rom_close_lazy : RomCloseLazy`: hybrid `H1` (`romWorld`) and the Merkle-lazy world on the honest
 table output `true` with probabilities within `lazyError Q`, from the three parts of
 `MerkleDefs.lean` (`rom_close_lazy_of`):

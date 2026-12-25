@@ -8,8 +8,8 @@ public import LeanPcs.Zk.Masked.Step.M1Plain
 /-!
 # The histories of an environment whose point hides the data
 
-Generalizes `LeanPcs.Zk.Step.LeafEnv` (`Proofs/leanpcs`) from leanPCS's zero-knowledge layout to any `ZkLayout`. The
-declarations that the layout does not change are leanPCS's (`LeanPcs.Zk`), which this module imports.
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.LeafEnv`'s, which this module imports.
 
 An environment's choice is turned into one whose point always hides the data (`hidingChoice`):
 the point it chooses, or a fixed point that hides the data. In the environment of such a choice,
