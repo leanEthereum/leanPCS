@@ -24,9 +24,6 @@ returns or fails (`WeakFollows`).
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

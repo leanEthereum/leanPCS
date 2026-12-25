@@ -44,9 +44,6 @@ which is absorbed with no call, and the program is within a budget of `2^81` cal
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

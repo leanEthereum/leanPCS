@@ -39,9 +39,6 @@ call of SHAKE256-320 on `data` is a call of `H` on `hKey data`, the data then SH
 
 open Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

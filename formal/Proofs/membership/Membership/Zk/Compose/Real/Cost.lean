@@ -15,8 +15,6 @@ by the blocks of its padded input, `hashCost_zCost`): **`maskedCost_holds`**, `M
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field

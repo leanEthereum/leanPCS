@@ -23,9 +23,6 @@ at a result that the challenges of the history determine as the program says (`T
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

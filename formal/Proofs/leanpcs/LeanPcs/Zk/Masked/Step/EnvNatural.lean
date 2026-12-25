@@ -18,7 +18,7 @@ the game's calls in an environment is the game's, read as an environment's.
 
 open Security
 
--- Would need more than three `omit … in` (unused: the layout instances, `[LawfulMonad _]`, the `h…` hypotheses).
+-- Would need more than three `omit … in` (unused: `[LawfulMonad _]`, the `h…` hypotheses).
 set_option linter.unusedSectionVars false
 
 namespace LeanPcs.Zk.Masked

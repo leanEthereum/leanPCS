@@ -26,8 +26,6 @@ a continuation:
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field

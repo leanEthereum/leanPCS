@@ -21,9 +21,6 @@ The challenge after it is a uniform coordinate (`alpha_chal_le`).
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

@@ -22,9 +22,6 @@ forward calls stay if the sources of the edges at the end are distinct (`SrcNodu
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

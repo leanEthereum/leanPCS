@@ -14,9 +14,6 @@ second input is new but rarely (its capacity is the first answer's), and `t` is 
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

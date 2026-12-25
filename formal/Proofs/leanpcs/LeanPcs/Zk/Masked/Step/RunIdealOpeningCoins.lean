@@ -47,9 +47,6 @@ opening, the challenges of level `0` are six uniform fold challenges and positio
 
 open Security Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`, `[ZkLayoutM2]`, `[ZkLayoutRare]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

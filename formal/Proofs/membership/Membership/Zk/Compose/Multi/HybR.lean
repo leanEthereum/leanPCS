@@ -24,8 +24,6 @@ deployed one (`honestProof`):
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open LeanPcs Spec.Field Spec.LeanIsa Spec.Membership

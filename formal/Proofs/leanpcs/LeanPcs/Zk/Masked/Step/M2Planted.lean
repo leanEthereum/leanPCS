@@ -29,9 +29,6 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutM2]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked.M2
 
 variable {L : ZkLayout}

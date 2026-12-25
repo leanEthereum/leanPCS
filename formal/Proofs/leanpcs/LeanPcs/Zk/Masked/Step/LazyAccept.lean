@@ -38,9 +38,6 @@ tree gives them two digests, and `H`, programmed at both, holds one.
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

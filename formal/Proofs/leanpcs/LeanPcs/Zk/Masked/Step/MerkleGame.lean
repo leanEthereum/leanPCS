@@ -29,9 +29,6 @@ script (`Coupled.walk`) and runs the verifier's run on the same proof.
 
 open Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

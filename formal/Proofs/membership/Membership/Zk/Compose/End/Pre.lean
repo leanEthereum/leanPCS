@@ -19,8 +19,6 @@ well-formed, decides `false`, as the real and ideal worlds do). The steps after 
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa

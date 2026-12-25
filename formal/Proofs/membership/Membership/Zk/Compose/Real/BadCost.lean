@@ -23,8 +23,6 @@ out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open Security.Membership (proofCalls)

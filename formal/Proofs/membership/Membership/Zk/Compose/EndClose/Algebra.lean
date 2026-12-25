@@ -24,8 +24,6 @@ the data's at `W`'s and `T`'s data points (`claims_good`, given the evaluated `w
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open LeanPcs Spec.Field Spec.LeanIsa

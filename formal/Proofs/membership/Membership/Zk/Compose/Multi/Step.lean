@@ -23,8 +23,6 @@ opened by `zkProveStopH`, the tree hash a call of `H`; `none` where `hybW1` deci
 
 @[expose] public section
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field

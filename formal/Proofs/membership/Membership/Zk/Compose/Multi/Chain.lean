@@ -28,8 +28,6 @@ With an honest prover `honestE` as an environment's computation (any: the hybrid
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose.Multi
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field

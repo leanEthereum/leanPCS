@@ -18,8 +18,6 @@ revealed values (the verifier recomputes the prover's challenges and finds no de
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa

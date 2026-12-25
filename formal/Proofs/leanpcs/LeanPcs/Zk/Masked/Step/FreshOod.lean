@@ -31,9 +31,6 @@ the root and the coordinate's index in one Keccak-padded block absorbed from the
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

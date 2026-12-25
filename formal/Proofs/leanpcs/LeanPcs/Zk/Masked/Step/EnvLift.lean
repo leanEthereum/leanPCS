@@ -20,9 +20,6 @@ opening run with them is an environment's computation (`toE_lazyOps_hash`, `toE_
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

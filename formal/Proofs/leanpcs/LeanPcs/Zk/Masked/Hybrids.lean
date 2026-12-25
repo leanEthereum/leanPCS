@@ -44,9 +44,6 @@ and the ideal world, and the errors of the steps between them, which `Main.lean`
 
 open Security Spec.LeanPcs.Zk
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
