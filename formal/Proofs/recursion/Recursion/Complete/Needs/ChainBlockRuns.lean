@@ -8,7 +8,7 @@ public import Recursion.Complete.Needs.ChainBlockV
 
 The block fold's tail after `Q`'s commitment (`runC_tailQ_block`: `t` drawn, `P`'s coefficients sent, `x` drawn, the
 half row sent, the last state drawn) and π2's verifier at the block fold, as runs of their record
-(`always_recorded_tailQ_block`, `always_recorded_verifyWith_block`). **`alwaysR_after0_block`**: on every recorded
+(`always_recorded_tailQ_block`, `always_recorded_verifyWith`). **`alwaysR_after0_block`**: on every recorded
 path of π2's prover staged and the frame check, the chain's degenerate events leave in the record the prover's
 verifier refusing its own block-fold stream (`HitVB`, the honest witness's polynomial not zero) or the frame check's
 degenerate `α` (`HitA`).
@@ -113,24 +113,6 @@ theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .bl
   rw [hr, Option.map_some] at e3
   exact Option.some.inj e3
 
-/-- **π2's verifier at the block fold, recorded**: its label's run, its chain's runs over the stream's segments, the
-reduction off the chain's states. -/
-theorem always_recorded_verifyWith_block (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .hash])
-    (hf : inst.spec.fold = .block) (hl : inst.spec.logRow = 5) (claim stream publicInput : Bytes)
-    (hp : Spec.Pi2.publicInputOf claim = some publicInput) :
-    Always (recorded (inst.verifyWith Rpm.queryPermutation claim stream)) fun p ↦
-      ∃ d0 sts, KRun (LeanPcs.commitQueries p.2) (Fold.block.name ++ inst.iv ++ claim) d0 ∧
-        KChain (LeanPcs.commitQueries p.2) (stateOf d0)
-          (Pi2.Sound.segs stream 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
-        p.1 = Pi2.Sound.verifyCore .block inst.spec (statementWords publicInput) stream sts := by
-  rw [Pi2.Sound.verifyWith_eq Rpm.queryPermutation inst .block hr hf hl, hp]
-  refine PcsUse.always_recorded_bind (always_recorded_skeccak _) fun p ⟨d0, h0, e0⟩ ↦ ?_
-  rw [PcsUse.recorded_map]
-  refine PcsUse.always_map ((always_recorded_chainK _ p.1).mono fun q hq ↦ ⟨d0, q.1, ?_, ?_, rfl⟩)
-  · exact h0.mono fun e he ↦ mem_commitQueries_append_left he
-  · rw [← e0]
-    exact hq.mono fun e he ↦ mem_commitQueries_append_right he
-
 attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
   Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads
 
@@ -197,7 +179,7 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
       KRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.2.1).bytes) d0' ∧
       KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
       o = Pi2.Sound.verifyCore .block (instOf d b).spec (statementWords b.2.2.2) r2.2.data sts) _ _
-    (always_recorded_verifyWith_block _ hr hf hl _ _ _ hP) (fun T hR hc ↦ ?_) fun reduced T5 _ ↦ ?_
+    (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR hc ↦ ?_) fun reduced T5 _ ↦ ?_
   · obtain ⟨d0', sts, h0', hk, hv⟩ := hR
     obtain ⟨hvalid, hpf, -⟩ := hc
     left
