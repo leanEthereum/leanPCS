@@ -14,8 +14,7 @@ and bytecode slots' counters (`g^n` after `n` reads).
 
 namespace Spec.Prover
 
-open Spec.Field Spec.LeanIsa
-open Spec.Verifier
+open Spec.Field
 
 /-! ## The rows -/
 

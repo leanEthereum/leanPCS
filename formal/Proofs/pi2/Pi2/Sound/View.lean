@@ -18,7 +18,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2
+open Spec Spec.Pi2
 open Security.Recursion (Setup Adversary deployments instanceAt reduceOf statementOf)
 
 /-- **An instance of a fold's shape**: three claim hashes read, the fold's, rows of its width. -/

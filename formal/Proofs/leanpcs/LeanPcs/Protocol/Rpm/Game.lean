@@ -254,8 +254,7 @@ end
 
 section
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
-open Spec.Verifier
+open Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
 open OracleComp OracleSpec
 
 /-- The two random oracles of `LeanPcs.Common`, on bytes: the hash and the permutation calls. -/

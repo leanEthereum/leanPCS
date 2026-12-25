@@ -30,7 +30,6 @@ replace the answers to the two calls.
 namespace LeanPcs.Protocol
 
 open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Common LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
-open Spec.Verifier
 
 section Run
 
@@ -46,8 +45,8 @@ end LeanPcs.Protocol
 
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier LeanPcs.Common
+open Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
 open OracleComp OracleSpec
 open LeanPcs.Common (permutationOracleSpec PermutationEdges)
 open scoped ENNReal

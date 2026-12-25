@@ -18,7 +18,7 @@ open Spec.Verifier
 
 namespace LeanPcs.Facts
 
-open Spec.Field Spec.LeanIsa
+open Spec.Field
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ namespace Spec.Verifier
 @[expose] public section
 
 open LeanPcs.Facts
-open Spec.Field Spec.LeanIsa
+open Spec.Field
 
 /-- `stack_point` as the point, then the selector point's coordinates above the window. -/
 theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog : ℕ) :

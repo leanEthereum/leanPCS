@@ -16,7 +16,7 @@ a check run fails; when all hold, `0` if the run is the whole hypothesis (every 
 the deployed commitments) and `2` otherwise (a label, `--skip-sound` or `--points`), printing `partial` there.
 -/
 
-open Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Complete
+open Spec Spec.Pi2 Pi2.Complete
 
 def runs : List (String × Spec.Recursion.Deployment × Spec.LeanPcs.Commitment) :=
   ((Pi2.Sound.deployedSetups .values).zip ["D8t at 128 signatures", "D8t at 8 signatures"] ++

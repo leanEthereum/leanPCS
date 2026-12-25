@@ -25,11 +25,10 @@ namespace LeanPcs.Complete
 
 open Spec.Prover (grindTries)
 
-open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Rpm
 open Spec.LeanPcs.Prover (Committed)
-open LeanPcs.Natural
 open OracleComp OracleSpec
 open scoped ENNReal
 

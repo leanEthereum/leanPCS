@@ -39,7 +39,7 @@ open Spec.LeanPcs
 
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open Spec.Field Spec.Keccak LeanPcs.Protocol
 open Spec.Prover (sibling)
 open Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)
@@ -131,7 +131,7 @@ namespace Spec.LeanPcs
 @[expose] public section
 
 open _root_.LeanPcs
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open Spec.Field Spec.Keccak LeanPcs.Protocol
 open Spec.Prover (sibling)
 open Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)
@@ -159,7 +159,7 @@ end Spec.LeanPcs
 @[expose] public section
 namespace LeanPcs
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol
+open Spec.Field Spec.Keccak LeanPcs.Protocol
 open Spec.Prover (sibling)
 open Spec.Keccak (littleEndianLane wordBytes)
 open LeanPcs.Protocol.KeccakHash (wordBytes_length)

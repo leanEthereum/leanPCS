@@ -22,7 +22,7 @@ point's, and Flock's own facts state it.
 
 namespace Pi1.Complete.Core
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover
 
 /-- A stack: its layout and its words. -/
 abbrev StackWords := StackLayout × Array K

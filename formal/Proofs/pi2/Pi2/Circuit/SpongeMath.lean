@@ -20,7 +20,7 @@ byte `i / 8` (`msgBit`), as the circuit's messages hold them.
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
+open LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
 
 /-- Keccak-256's padded message, bit `i`: the message's, then `0x01`'s bit after it and `0x80`'s at the end of the
 last block (`Sponge::absorb`'s `bit_of`). -/

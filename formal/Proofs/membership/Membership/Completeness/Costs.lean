@@ -27,7 +27,7 @@ namespace Membership.Completeness
 open PcsUse.Honest
 
 open LeanPcs LeanPcs.Protocol Spec.Keccak
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership
+open Spec.Field Spec Spec.Membership
 open PcsUse (Always)
 open Membership.Soundness (keccak_cost_le)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono cost_bind0)

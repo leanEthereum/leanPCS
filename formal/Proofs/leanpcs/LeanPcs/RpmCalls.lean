@@ -31,8 +31,8 @@ over them:
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.LeanIsa LeanPcs.Protocol LeanPcs.Common
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 

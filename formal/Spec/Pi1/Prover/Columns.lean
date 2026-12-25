@@ -18,7 +18,7 @@ public import Spec.Pi1.Prover.Trace
 
 namespace Spec.Pi1.Prover
 
-open Spec.Field Spec.LeanIsa Spec.KeccakVm
+open Spec.Field Spec.KeccakVm
 
 /-- **`C1`'s commitment's shape** at a shape: its stack's variables, at leanPCS's rate. -/
 def c1Shape (shape : Shape) : Spec.LeanPcs.Shape := ⟨(StackLayout.new (c1Columns shape)).vars, Frame.logInvRate⟩

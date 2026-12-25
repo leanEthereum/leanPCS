@@ -19,7 +19,7 @@ PIOP's last state reads it as π1-rec3's (`opT`): this file computes what that r
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop LeanPcs.Field
+open Spec.Field Pi1.Rounds Spec Pi1.Sound.Code Pi1.Piop LeanPcs.Field
 
 /-- **π1-rec4's candidates**: `C1`'s words at round `0`, `C2`'s at round `28 + κ`. -/
 def wsOf (κ : ℕ) (w1 w2 : Pi1.Sound.Chain.Words) : List (Option Pi1.Sound.Chain.Words) :=

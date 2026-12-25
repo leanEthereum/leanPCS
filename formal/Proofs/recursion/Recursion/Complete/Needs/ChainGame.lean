@@ -22,7 +22,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier
+open Spec Spec.Pi2 Spec.Field Spec.Keccak
 open PcsUse (Always)
 open Security.Frame (recorded)
 open Security.Recursion

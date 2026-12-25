@@ -16,7 +16,6 @@ of the inner stage `Ψ(v) = Σ_b g_b v^(2^b)`, sixteen challenges, `f` then `g` 
 namespace Spec.Verifier
 
 open Spec.Field
-open Spec.LeanIsa
 open Spec.Verifier.Compile
 
 /-- `Φ`'s challenges come in two rows of this many, `f_p` then `g_b`. -/

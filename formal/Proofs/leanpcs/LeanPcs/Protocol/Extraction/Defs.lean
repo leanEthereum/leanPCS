@@ -20,8 +20,7 @@ inverse of `Merkle.digestBytes` (`MerkleProofs.bytesDigest_digestBytes_append`).
 
 namespace LeanPcs.Protocol.Extraction
 
-open Spec.Field Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile
-open Spec.Verifier Spec.Verifier.Whir
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 @[expose] public section
 

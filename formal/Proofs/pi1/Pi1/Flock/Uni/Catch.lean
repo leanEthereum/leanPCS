@@ -15,7 +15,7 @@ sumcheck decoded from its rounds (`sc_consistent`, from `decode_consistent`), an
 
 namespace Pi1.Flock.Uni
 
-open Pi1.Rounds Spec.Field Spec.LeanIsa Finset Polynomial
+open Pi1.Rounds Spec.Field Finset Polynomial
 open LeanPcs.Protocol (Column)
 
 variable {κ : ℕ}

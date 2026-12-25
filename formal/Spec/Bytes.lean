@@ -38,7 +38,7 @@ def elementOfBytes (bytes : Bytes) : Spec.Field.E := Spec.LeanPcs.elementOfBytes
 
 section With
 
-open Spec.LeanIsa Spec.Keccak Spec.Verifier
+open Spec.Keccak
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 

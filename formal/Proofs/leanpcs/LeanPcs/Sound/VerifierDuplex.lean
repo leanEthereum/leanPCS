@@ -14,9 +14,9 @@ lanes of the zero state or of an earlier answer (`LeanPcs.Protocol.Rpm.DuplexVm`
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier
+open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field LeanPcs.Protocol Spec.Verifier
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 open LeanPcs.Common (lazyRandomPermutationOracles)
 

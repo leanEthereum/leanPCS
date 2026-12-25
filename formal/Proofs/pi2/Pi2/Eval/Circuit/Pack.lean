@@ -15,7 +15,7 @@ The definitions of `Pi2.Circuit.Pack` that `pi2-witness-check` evaluates, withou
 
 namespace Pi2.Circuit
 
-open Spec.LeanPcs Spec.Field Spec.Pi2.Compile
+open Spec.Field
 
 /-- `x^e`, a monomial of `K` (`1 << e`). -/
 def mono (e : Nat) : K := K.ofLane ((1 : UInt64) <<< e.toUInt64)

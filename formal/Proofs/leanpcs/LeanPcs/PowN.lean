@@ -48,7 +48,7 @@ end LeanPcs.PowN
 
 namespace Spec.Field
 
-open LeanPcs.MulNBits LeanPcs.PowN
+open LeanPcs.PowN
 
 /-- **A power of `K` on its words**: `b^e`, `e < 2^64`, by native operations on `ℕ` rather than
 through `K`'s product. -/

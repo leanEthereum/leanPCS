@@ -15,7 +15,7 @@ whose shape has the deployment's sizes and the execution's row counts, of the de
 
 namespace Pi1.Complete.Core.Trace
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover
+open Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover
 
 /-- The execution's row counts, in table order. -/
 def counts (program : Program) (witness : Witness) : List ℕ := opcodes.map (witness.count program)

@@ -32,8 +32,8 @@ open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash Spec.Verifier
-open LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rom
+open _root_.Spec.Field Spec.Keccak Spec.Verifier
+open LeanPcs.Protocol.Compile.Rom
 open Spec.Prover (nonceOf searchM)
 open LeanPcs.Protocol (findNonceBelow)
 open OracleComp OracleSpec

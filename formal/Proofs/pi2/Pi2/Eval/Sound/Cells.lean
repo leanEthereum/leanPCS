@@ -16,7 +16,7 @@ The definitions of `Pi2.Sound.Cells` that `pi2-witness-check` evaluates, without
 
 namespace Pi2.Sound
 
-open Spec.Field Spec.Pi2 Pi2.Circuit
+open Pi2.Circuit
 
 open Spec.Pi2.Compile (Trace)
 

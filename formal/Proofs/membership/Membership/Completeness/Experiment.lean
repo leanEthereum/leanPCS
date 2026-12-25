@@ -25,7 +25,7 @@ namespace Membership.Completeness
 
 open PcsUse.Honest
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec Spec.Membership LeanPcs.Field
 
 /-! ## The frame check, traced -/
 

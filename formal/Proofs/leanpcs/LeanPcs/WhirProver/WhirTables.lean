@@ -30,7 +30,7 @@ open Spec.Prover
 namespace LeanPcs.WhirProver.Enc
 
 open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Protocol.Whir.Complete LeanPcs.Protocol Spec.Verifier
-open LeanPcs.Protocol.EndToEnd LeanPcs.Protocol.Verifier Finset
+open LeanPcs.Protocol.Verifier Finset
 
 @[expose] public section
 

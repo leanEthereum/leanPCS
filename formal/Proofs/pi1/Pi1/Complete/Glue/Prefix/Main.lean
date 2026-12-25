@@ -27,7 +27,7 @@ the trace's shape are the deployment's, `Prefix.Congr`).
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code
 
 /-- The setup's words depend on a shape only through its logarithms. -/

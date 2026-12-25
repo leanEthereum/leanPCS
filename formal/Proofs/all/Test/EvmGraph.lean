@@ -23,7 +23,7 @@ point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`; `seedL
 
 namespace Test.EvmGraph
 
-open Spec Test Spec.Field
+open Spec Spec.Field
 
 /-- A line's words. -/
 def wordsOf (line : String) : List String := (line.splitOn " ").filter (· ≠ "")

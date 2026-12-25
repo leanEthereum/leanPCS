@@ -30,7 +30,7 @@ open scoped ENNReal
 
 namespace PcsUse
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open Security.Frame (recorded)
 
 /-! ## Recorded computations -/

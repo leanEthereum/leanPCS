@@ -16,7 +16,7 @@ part of `Q_W`'s numerator at `t`; when that part is exact, `N_i(t) = Q_i(t) w_(r
 
 namespace Pi1.Complete.Core.Rel.AtT
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Spec.Field Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code
 open Polynomial QuotientSecurity
 open Base.Novel (nov)
 

@@ -28,7 +28,7 @@ D8t's claim on `W` (`witnessByValues`, its point `witnessPoint_eq`) is the fold 
 
 namespace Pi2.Sound
 
-open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Field LeanPcs.Common
+open Finset Polynomial Spec.Field Spec.Pi2 Pi2.Piop LeanPcs.Common
 
 local notation "sq" => QuotientSecurity.sq
 

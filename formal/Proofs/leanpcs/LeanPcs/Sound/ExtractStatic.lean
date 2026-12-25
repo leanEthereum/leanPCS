@@ -26,8 +26,8 @@ the SHAKE256-320 answers alone.
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
-open Spec.Verifier LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Field LeanPcs.Protocol
+open LeanPcs.Protocol.Compile LeanPcs.Protocol.EndToEnd
 
 section Reading
 

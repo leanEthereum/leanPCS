@@ -15,7 +15,7 @@ words (`claimPort_limbs`): Spec's `h40("leanPCS-claim", claim)`, limb `l` its by
 
 namespace Pi2.Circuit
 
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.KeccakGkr
+open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Protocol.KeccakGkr
   Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **Keccak-256's digest bits** are the sponge's last state's. -/

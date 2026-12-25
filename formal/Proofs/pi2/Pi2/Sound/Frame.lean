@@ -15,7 +15,7 @@ answer after them (`witnessCommitment_eq`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2
+open Spec Spec.Pi2
 
 /-- A claim giving a public input has the expected lengths, and `P` is its message. -/
 theorem publicInputOf_spec {claim P : Bytes} (h : publicInputOf claim = some P) :

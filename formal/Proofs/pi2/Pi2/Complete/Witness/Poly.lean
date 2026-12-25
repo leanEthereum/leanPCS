@@ -14,7 +14,7 @@ coefficients of the novel ones, `Pi2.Sound.valueAt_subsetSums`).
 
 namespace Pi2.Complete
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Spec.Pi2.Compile Pi2.Circuit Pi2.Sound
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Circuit Pi2.Sound
 open Pi2.Piop (omega)
 
 /-! ## The witness's polynomial -/

@@ -19,7 +19,7 @@ The channel holds the stream, the bytes read (`cursor`), those absorbed and the 
 
 namespace Spec.Pi2
 
-open Spec.Field Spec.Keccak Spec.LeanIsa
+open Spec.Field Spec.Keccak
 
 
 /-- **The channel**'s state (`KeccakChannel`): the stream, the bytes read and absorbed, the Keccak state. -/

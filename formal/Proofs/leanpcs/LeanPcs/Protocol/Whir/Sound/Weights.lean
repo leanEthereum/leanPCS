@@ -47,7 +47,7 @@ keeps a tuple's agreement set exactly outside few challenges
 
 section
 
-open Spec.Field LeanPcs.Protocol.Whir Finset LeanPcs.Field
+open Spec.Field Finset LeanPcs.Field
 
 /-- **The code of a level**: message variables `κ` after its folds, log inverse rate `R`, folds
 `ℓ`, threshold `A` of its rounds. -/
@@ -127,7 +127,7 @@ oracle's lanes are the first variables of the current level's message.
 
 section
 
-open Spec.Field Spec.Verifier LeanPcs.Field LeanPcs.Protocol.EndToEnd Finset CompPoly CMlPolynomialEval
+open Spec.Field Spec.Verifier LeanPcs.Field Finset CompPoly CMlPolynomialEval
 
 /-! ### Products of affine factors -/
 

@@ -54,7 +54,7 @@ namespace Spec.Verifier.Compile.VerifierProgram
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram
+open _root_.Spec.Field
 variable {α β : Type}
 
 /-- A local run of `p.bind f` is strictly inside `p`, at `p`'s node followed by `f`, or at or

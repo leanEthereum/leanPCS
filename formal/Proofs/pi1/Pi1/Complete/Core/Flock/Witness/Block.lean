@@ -17,7 +17,7 @@ and `0` at every word neither a port word of a constant or lin-id row nor a roun
 
 namespace Pi1.Complete.Core.Flock.Witness
 
-open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
+open Spec.Field Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
 /-- **The state before round `j`**: the input after `j` rounds. -/
 def stateAt (input : Array UInt64) (j : ℕ) : Array UInt64 := (List.range j).foldl (fun s k ↦ (round s k).2.2) input

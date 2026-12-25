@@ -243,7 +243,7 @@ end Rom
 
 namespace Compile.Rom
 
-open _root_.Spec.Field Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
+open _root_.Spec.Field
 open LeanPcs (HashCalls)
 
 /-- The hash inputs of `n` bytes. -/

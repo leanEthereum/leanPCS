@@ -21,7 +21,7 @@ variables once they are bound.
 
 namespace Pi1.Complete
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Pi1.Rounds Finset
+open Spec.Field Spec Spec.Pi1 Pi1.Rounds Finset
 
 /-- **The tables at the point `r`**: the folds of `P`'s tables, each stack's value taken at its own variables. -/
 structure TabsAt (P : ProdSum) (r : List E) (t : Spec.Pi1.Prover.BatchTables) : Prop where

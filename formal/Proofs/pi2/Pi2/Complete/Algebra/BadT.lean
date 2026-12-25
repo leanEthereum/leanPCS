@@ -16,7 +16,7 @@ is (`valuesFraction_den_ne`), the public side's off `alphaBad`; the others are t
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Base.Novel
 
 local notation "sq" => QuotientSecurity.sq
 

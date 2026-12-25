@@ -28,7 +28,7 @@ zero vanishes given three algebraic facts about the honest prover's tables, the 
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-! ## The honest prover's values -/
 

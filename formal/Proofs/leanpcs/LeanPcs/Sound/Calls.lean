@@ -22,7 +22,7 @@ oracles whose hash costs the blocks of its padded message and whose permutation 
 
 namespace LeanPcs.Sound.Calls
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
   LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec

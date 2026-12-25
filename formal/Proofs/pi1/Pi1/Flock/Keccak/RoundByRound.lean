@@ -23,7 +23,7 @@ the completed rounds, the round's message and its challenges so far, for the col
 
 namespace Pi1.Flock.Keccak
 
-open Pi1.Rounds Spec.Field Spec.LeanIsa LeanPcs.Protocol Finset Pi1.Flock.Uni
+open Pi1.Rounds Spec.Field LeanPcs.Protocol Finset Pi1.Flock.Uni
 open scoped ENNReal
 
 variable {κ : ℕ}

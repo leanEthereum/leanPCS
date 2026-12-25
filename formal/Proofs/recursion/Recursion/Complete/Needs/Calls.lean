@@ -19,7 +19,7 @@ open Security
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2 Spec.Field
 open Pi2.Sound (quotientShape)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
 /-- A commitment's calls: at most `2^30`. -/

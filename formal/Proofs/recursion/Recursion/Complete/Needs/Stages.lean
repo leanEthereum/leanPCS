@@ -21,7 +21,6 @@ namespace Recursion.Complete
 open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
 open Pi2.Complete.Alg (wWordsOf)
 open Pi2.Sound (quotientShape)
-open Security.Recursion
 open PcsUse (Always always_bind)
 open PcsUse.Honest (someOr mergeE AlwaysE)
 

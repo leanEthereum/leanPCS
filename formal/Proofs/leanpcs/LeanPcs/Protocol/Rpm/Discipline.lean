@@ -28,7 +28,7 @@ answers `hist`, and each of its outcomes satisfies `Q` with the answers at its e
 
 namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Common
+open Spec.Keccak LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open OracleComp OracleSpec
 
 /-! ## The discipline -/

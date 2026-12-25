@@ -40,7 +40,7 @@ attribute [local irreducible] instFintypeVector
 
 namespace Pi1.Sound.Chain
 
-open Spec Spec.Field LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
+open Spec LeanPcs.Protocol LeanPcs Spec.LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open LeanPcs (PermutationTranscript)
 open PcsUse (FreshBad answersOf)
 

@@ -22,7 +22,7 @@ namespace LeanPcs.Protocol.Whir.Sound
 
 @[expose] public section
 
-open Spec.Field LeanPcs.Protocol.Whir LeanPcs.Field
+open Spec.Field LeanPcs.Field
 
 /-! ### `K`-valuedness -/
 

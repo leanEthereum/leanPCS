@@ -53,8 +53,8 @@ Outside these events and the engine's failure the extractor is correct given the
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
 
 /-! ## The extractor on a word and a partial point -/
@@ -275,8 +275,8 @@ namespace Spec.LeanPcs
 @[expose] public section
 
 open _root_.LeanPcs
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
+open LeanPcs.Protocol
+open LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.EndToEnd.Front (stackAt)
 variable (rd : WordReading)
 

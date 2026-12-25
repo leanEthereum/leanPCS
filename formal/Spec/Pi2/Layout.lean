@@ -134,8 +134,6 @@ end Spec.Pi2.Layout
 
 namespace Spec.Pi2
 
-open Spec.Field
-
 /-! ## The PIOP's circuit of the compiler's (`pi2::adapt`) -/
 
 /-- The fingerprint of a port's limbs on the cells `limbs` (`adapt::port_formula`): three limbs as

@@ -30,7 +30,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.Verifier LeanPcs.Field
+open Spec LeanPcs Spec.Field LeanPcs.Protocol LeanPcs.Field
 open Spec.Prover (Word)
 open PcsUse (leafBytes Always RunIn FwdIn SpSt CapBad FreshBad answersOf)
 open Security.Frame (recorded)

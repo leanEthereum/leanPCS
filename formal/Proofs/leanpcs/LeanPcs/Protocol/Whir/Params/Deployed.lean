@@ -44,7 +44,7 @@ end
 
 section
 
-open Spec.Field LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
+open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Whir.Sound
 
 /-! ## The error arithmetic -/
 

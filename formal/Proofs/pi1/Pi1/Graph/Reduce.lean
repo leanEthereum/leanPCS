@@ -17,7 +17,7 @@ the root's bytes at. `RootTag` records it of a root, stably; `SimG.bind_nextRoot
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi1 Spec.Field
 
 variable {env : Env}
 

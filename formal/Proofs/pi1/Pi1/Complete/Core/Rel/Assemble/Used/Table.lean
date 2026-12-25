@@ -20,7 +20,7 @@ open Polynomial
 
 namespace Pi1.Complete.Core.Rel.Assemble
 
-open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
   Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov novE)
 

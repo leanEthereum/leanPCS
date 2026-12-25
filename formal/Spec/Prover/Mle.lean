@@ -14,7 +14,7 @@ constant first, and the round of a sumcheck on a product of two tables.
 
 namespace Spec.Prover
 
-open Spec.Field Spec.Verifier
+open Spec.Field
 
 /-- `eqKernel point` on an array: the `2^|point|` equality weights, the first coordinate the
 lowest bit. -/

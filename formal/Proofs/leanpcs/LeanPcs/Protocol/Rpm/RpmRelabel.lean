@@ -26,8 +26,7 @@ world of the Keccak-256 kit (`keccakCalls_eq_real`).
 
 namespace LeanPcs.Protocol.Rpm
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile
-open Spec.Verifier
+open Spec.Keccak LeanPcs.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 

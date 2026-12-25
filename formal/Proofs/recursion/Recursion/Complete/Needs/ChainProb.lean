@@ -24,7 +24,7 @@ hit a capacity collision or a fresh answer in `rBad` (`hitV_hit`, `hit_bad`). Th
 
 namespace Recursion.Complete
 
-open Spec Spec.Pi2 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi2
 open PcsUse (Always FreshBad)
 open Security.Frame (recorded)
 open Security.Recursion

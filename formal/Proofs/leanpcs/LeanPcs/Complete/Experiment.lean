@@ -34,7 +34,7 @@ open Spec.Prover (grindTries)
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.Verifier
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover
 open Spec.LeanPcs.Prover (Committed)
 open LeanPcs.Natural
 open OracleComp OracleSpec

@@ -100,13 +100,6 @@ theorem roStep_roStep_comm (s t : ι) (c : hs.QueryCache) {β : Type}
     · simp only [roStep_of_some hs', roStep_of_some ht', pure_bind]
       exact EvalDistEq.rfl
 
-end LeanPcs.Common
-
-namespace LeanPcs.Common
-
-variable {ι : Type} [DecidableEq ι] {hs : OracleSpec.{0, 0} ι}
-  [∀ t : hs.Domain, SampleableType (hs.Range t)]
-
 /-- One step of the random oracle model: a uniform draw (cache unchanged) or a random-oracle
 step. -/
 abbrev romStep (q : (unifSpec + hs).Domain) (c : hs.QueryCache) :

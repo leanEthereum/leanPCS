@@ -16,7 +16,7 @@ frame is in `K`.
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core LeanPcs.Field
+open Spec.Field Spec.KeccakVm LeanPcs.Field
 open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- A word in `K` is its limb `0`. -/

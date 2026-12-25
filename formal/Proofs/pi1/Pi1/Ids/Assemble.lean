@@ -23,7 +23,7 @@ Its errors and counts are `Pi1.Ids.Checks.Errors`' (`errNum`, `piop_err`, `piop_
 
 namespace Pi1.Ids
 
-open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset LeanPcs.Field
+open Spec.Field Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset LeanPcs.Field
 open scoped ENNReal
 
 /-! ## Flock's point does not read its last round -/

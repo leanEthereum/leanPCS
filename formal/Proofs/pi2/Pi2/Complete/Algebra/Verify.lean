@@ -21,7 +21,7 @@ its parts, so the chain is the prover's and the reduction reads back what the pr
 
 namespace Pi2.Complete.Alg
 
-open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Verifier Spec Spec.Pi2 Pi2.Sound Pi2.Piop
+open Spec.Field Spec.Keccak Spec Spec.Pi2 Pi2.Sound Pi2.Piop
 
 /-- A commitment takes `64` bytes. -/
 theorem comBytes_length (c : Spec.LeanPcs.Commitment) : (comBytes c).length = 64 := by

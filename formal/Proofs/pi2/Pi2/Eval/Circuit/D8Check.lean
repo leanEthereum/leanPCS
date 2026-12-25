@@ -16,7 +16,7 @@ The definitions of `Pi2.Circuit.D8Check` that `pi2-witness-check` evaluates, wit
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.LeanIsa Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A D8t Keccak-f instance**: its Θ and Χ rows (final row numbers) and the last round's planes made. -/
 structure D8Inst where

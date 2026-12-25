@@ -18,7 +18,7 @@ row (`rowTuples_eq`).
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1
 open KeccakVmProofs.Tables (SP spEval spNorm tupSP formSP rowE CoeffsInK specTable specSide)
 
 /-! ## Polynomials in the row's columns -/

@@ -38,7 +38,6 @@ at Keccak-256 (`keccakKit`).
 namespace LeanPcs.Protocol.Rpm
 
 open Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.Compile
-open Spec.Verifier LeanPcs.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 

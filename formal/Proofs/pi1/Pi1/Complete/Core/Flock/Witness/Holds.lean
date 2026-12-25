@@ -17,7 +17,7 @@ public import Pi1.Complete.Core.Flock.Skip
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Pi1.Prover Spec.Pi1.FlockBlock Pi1.Complete.Core.Flock.Witness
+open Spec.Pi1.FlockBlock Pi1.Complete.Core.Flock.Witness
 
 /-- **`q_flock` is a block witness.** -/
 theorem blockWitness : BlockWitness := by

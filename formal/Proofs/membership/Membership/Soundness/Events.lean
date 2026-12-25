@@ -29,7 +29,7 @@ open Security
 
 namespace Membership.Soundness
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol.Verifier
+open Spec Spec.Membership Spec.Field
 open Security.Membership (Outcome proofCalls)
 open Membership.Claims (Holds)
 

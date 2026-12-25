@@ -19,7 +19,7 @@ names, each of whose steps is a row (`exists_walk`); so it represents a valid ex
 namespace KeccakArith
 
 open Spec.Field LeanPcs.Field LeanPcs.Generator
-open Lv42.Arithmetization KeccakVm LeanPcs.Field
+open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
 open Air.Flat (Component)

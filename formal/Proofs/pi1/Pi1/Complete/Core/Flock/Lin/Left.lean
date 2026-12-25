@@ -18,7 +18,7 @@ is `blockSum A + α blockSum B + α² blockSum z + α³`, the right side of `Lin
 
 namespace Pi1.Complete.Core.Flock
 
-open Spec.Field Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-- Bit `c` of a block (`2^11` words) of `z`: bit `c mod 64` of word `2^11 o + c / 64`. -/
 def zBit (z : Array UInt64) (o c : ℕ) : E := bitE z[2048 * o + c / 64]! (c % 64)

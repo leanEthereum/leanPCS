@@ -23,7 +23,7 @@ draw it reaches the late draw (`stages_of`: Flock's prover, `C2`'s data and comm
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}

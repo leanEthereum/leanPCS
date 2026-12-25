@@ -156,7 +156,7 @@ end
 /-! ## Runs at a function -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 section Pure
 variable {m : Type → Type} [Monad m] [LawfulMonad m] (g : KeccakState → KeccakState)
 /-- `Id` into `m`. -/
@@ -313,7 +313,7 @@ end
 /-! ## Embedded computations -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 section Natural
 variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
   (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
@@ -349,7 +349,7 @@ end
 /-! ## Staged runs -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 section Stages
 variable {m : Type → Type} [Monad m]
 
@@ -429,7 +429,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 open PcsUse (Always)
 /-- **A computation whose every path ends in `P`** is a computation of `{a // P a}`. -/
 theorem exists_subtype_of_always {α : Type} {P : α → Prop} :
@@ -493,7 +493,7 @@ end
 /-! ## Costs and refusals -/
 
 section
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec LeanPcs.Field
 open PcsUse (Always)
 open PcsUse.Chain (cost_bind cost_pure cost_map cost_mono)
 open LeanPcs.Zk.Masked.Calls (commitCost openCost)
@@ -600,7 +600,7 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec LeanPcs.Field
 open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
@@ -674,7 +674,7 @@ end
 section
 attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.membership
   Spec.Membership.membershipBuilder
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 /-- A commitment at a valid shape is always `some`. -/
 theorem always_commit_some {shape : Spec.LeanPcs.Shape} (hv : shape.Valid) (w : Vector K (2 ^ shape.n)) :
     PcsUse.Always (Spec.LeanPcs.Prover.commit Rpm.queryPermutation shape w) fun o ↦ o.isSome := by
@@ -698,7 +698,7 @@ end
 
 section
 open OracleComp OracleSpec
-open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec LeanPcs.Field
 /-- `evalAt g` of `pure` is `pure`. -/
 theorem evalAt_morphism_pure (g : KeccakState → KeccakState) {α : Type} (a : α) :
     evalAt g (pure a : FComp α) = pure a := rfl

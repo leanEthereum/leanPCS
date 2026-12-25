@@ -23,7 +23,7 @@ What the transfer to the random-oracle model asks of it (`PcsVerifier`,
 
 namespace LeanPcs
 
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Verifier LeanPcs.Protocol.KeccakHash
+open Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol Spec.Verifier
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Compile.Rom LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 open LeanPcs.Common (lazyRandomPermutationOracles)

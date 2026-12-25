@@ -17,7 +17,7 @@ machine checks canonical (its `y²` limb zero, the lone lane-16 cell's `y` limb 
 
 namespace Pi1.Complete.Core.Trace.Bus
 
-open Spec.Field Spec.KeccakVm Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
+open Spec.Field Spec.KeccakVm Spec.Pi1.Prover
 open KeccakVmProofs.Tables (SP spEval spEval_nil)
 
 /-- **A `SHA3` row** of its operands, its reads (input cells then output cells, each with its count) and its count. -/

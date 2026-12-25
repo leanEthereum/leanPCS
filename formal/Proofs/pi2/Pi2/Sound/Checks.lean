@@ -22,7 +22,7 @@ them `Pi2.Complete.setupCheck_all` gives `checks_of`'s hypothesis.
 
 namespace Pi2.Sound
 
-open Polynomial Spec.Field Spec Spec.Pi2 Pi2.Circuit
+open Polynomial Spec Spec.Pi2 Pi2.Circuit
 open Pi2.Piop (omega)
 open Security.Recursion (deployments instanceAt programIv)
 

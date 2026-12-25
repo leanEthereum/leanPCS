@@ -358,7 +358,7 @@ novel-basis coefficients at a domain point from the values `Ŵ_i(x)` (`subspaceA
 
 section
 
-open Spec.Field Spec.Verifier Finset Polynomial LeanPcs.Field
+open Spec.Field Spec.Verifier Finset Polynomial
 
 /-! ### Doubling the basis -/
 

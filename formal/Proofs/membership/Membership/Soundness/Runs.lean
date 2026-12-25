@@ -20,7 +20,7 @@ namespace Membership.Soundness
 
 open PcsUse.Chain
 
-open Spec Spec.Membership Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right)
 open LeanPcs (PermutationTranscript)

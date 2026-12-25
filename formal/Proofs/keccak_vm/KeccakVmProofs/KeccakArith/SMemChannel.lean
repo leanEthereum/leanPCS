@@ -17,7 +17,7 @@ read of the image the prover data names (`lookup_sound`, with at most `26 Â· 6 Â
 namespace KeccakArith
 
 open Spec.Field LeanPcs.Field
-open Lv42.Arithmetization KeccakVm LeanPcs.Field
+open Lv42.Arithmetization KeccakVm
 open Lv42.Semantics (Regs MemImage PublicInput)
 open Lv42.Parameters (minLogMem maxLogMem maxLogRows)
 open Air.Flat (Component)

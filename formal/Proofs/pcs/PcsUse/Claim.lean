@@ -21,9 +21,9 @@ bytes are extracted (`ClaimExtracted`) exactly when the claim holds of the extra
 
 namespace PcsUse
 
-open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
   LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs
+open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 
 /-- **An element is read back off its 24 bytes.** -/
 theorem elementOfBytes_elementBytes (x : E) : elementOfBytes (elementBytes x) = x := by

@@ -25,7 +25,7 @@ open Security LeanPcs
 
 namespace Recursion.Couple
 
-open OracleComp OracleSpec Spec Spec.Field Spec.Keccak Spec.LeanIsa
+open OracleComp OracleSpec Spec Spec.Field Spec.Keccak
 open scoped ENNReal
 
 /-- **A computation with `π` fixed to `σ`**: coins only. -/

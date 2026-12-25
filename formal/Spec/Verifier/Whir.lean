@@ -40,7 +40,6 @@ element for every coefficient: on the final level `2^μ` coefficients against `2
 namespace Spec.Verifier
 
 open Spec.Field
-open Spec.LeanIsa
 open Spec.Verifier.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `192 / depth` positions of `depth`

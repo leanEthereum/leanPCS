@@ -23,7 +23,7 @@ Annex D of leanVM's specification, Lemma `lem:colweight`: for `x ∈ D_{κ,R}` t
 
 namespace LeanPcs.Protocol.Whir
 
-open Spec.Field LeanPcs.Protocol CompPoly CMlPolynomialEval
+open Spec.Field CompPoly CMlPolynomialEval
 
 @[expose] public section
 

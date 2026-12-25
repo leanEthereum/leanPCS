@@ -25,7 +25,7 @@ state `t`. `keccakFlockSpec` assembles `r1cs`, `cpos`, `inSlot`, `outSlot`, `Sou
 namespace KeccakFlock
 
 open Spec.Field Spec.Keccak LeanPcs.Field
-open Spec.LeanIsa LeanPcs.Protocol Lv42.Protocol CompPoly LeanPcs.Field
+open LeanPcs.Protocol Lv42.Protocol CompPoly
 open Base.Keccak
 open ProductCircuit (ofBool ofBool_and ofBool_injective)
 
@@ -291,11 +291,7 @@ theorem in_gen {κ : ℕ} (states : Vector KeccakState (2 ^ κ)) (t : Fin (2 ^ �
   rw [honestCell_bit _ _ hz, honestBit_stWord _ (by decide) hl, stOf_ofFn _ (by decide), stateAfter_zero, laneBits,
     lane_eq_getElem _ hl]
 
-end KeccakFlock
-
 /-! ## The inhabitant -/
-
-namespace KeccakFlock
 
 /-- **The Keccak-f block of `crates/vendor/flock-42422001/src/keccak.rs`** as `KeccakVm.KeccakFlockSpec`: its R1CS, the
 constant wire at position 64, the port words `4l + 2` (input) and `4l` (output), soundness and completeness. -/

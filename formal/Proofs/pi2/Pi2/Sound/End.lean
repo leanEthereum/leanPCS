@@ -23,7 +23,7 @@ open Security
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2
+open Spec Spec.Pi2
 open Security.Recursion (Setup Adversary StreamCells deployments instanceAt pi2Bound pi2RoundError)
 
 /-- **The setup's bound**: π2's setup's honest words extracted from the setups' own log (`PcsUse.honest_extracted`:

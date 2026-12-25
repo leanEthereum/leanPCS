@@ -23,7 +23,7 @@ The definitions alone, without the proofs about them, so that `pi2-witness-check
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open Spec.Pi2 Spec.Pi2.Compile Lay
 
 /-- **A chunk of a hashed claim's message**: constant bytes, stream bytes `at .. at + len`, an (expanded) node's
 element's 24 bytes. -/

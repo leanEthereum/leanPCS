@@ -19,7 +19,7 @@ the next state's bits (`linParity`), the product rows' the `ρπθ` of the state
 
 namespace Pi1.Complete.Core.Flock.Rows
 
-open Spec.Field Spec.LeanIsa Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies LeanPcs.Field
+open Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies LeanPcs.Field
 open Pi1.Complete.Core.Flock.Witness (ConstRow)
 
 /-- **The bits of a block**, by position: bit `p mod 64` of word `p / 64`. -/

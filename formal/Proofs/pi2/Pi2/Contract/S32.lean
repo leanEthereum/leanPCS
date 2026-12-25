@@ -15,7 +15,7 @@ facts (`s32_contract`).
 
 namespace Pi2.Contract
 
-open Spec Spec.Evm Spec.Pi2 Base.Evm Spec.Field
+open Spec Spec.Evm Spec.Pi2
 
 /-- S32's graph's nodes, as a list. -/
 def s32Nodes : List Node :=

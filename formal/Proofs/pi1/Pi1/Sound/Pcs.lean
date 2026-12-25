@@ -23,7 +23,7 @@ open Security
 
 namespace Pi1.Sound
 
-open Spec Security.Pi1 Spec.Field
+open Spec Security.Pi1
 open Security.Frame (recorded)
 open PcsUse (Always)
 

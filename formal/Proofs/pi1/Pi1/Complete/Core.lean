@@ -28,7 +28,7 @@ honest part commutes with monad morphisms (the phases' naturality and the verifi
 namespace Pi1.Complete
 
 open OracleComp
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Security.Pi1
+open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Security.Pi1
 
 /-- **The staged prover at a function `g`**: its Fiat–Shamir and its commitments and openings over `g`. -/
 def proveAt (g : KeccakState → KeccakState) (deployment : Deployment) (choice : CompletenessChoice) :

@@ -10,7 +10,7 @@ public import Pi1.Graph.GScalar
 
 namespace Pi1.Graph
 
-open Spec Spec.Pi1 Spec.Field Spec.LeanIsa
+open Spec Spec.Pi1 Spec.Field
 
 variable {env : Env}
 

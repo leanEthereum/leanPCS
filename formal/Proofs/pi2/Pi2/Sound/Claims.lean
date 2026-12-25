@@ -20,7 +20,7 @@ holds of words of its stack (`extracted_of`).
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.Pi2 Pi2.Piop
 open Security.Recursion (Setup deployments instanceAt)
 
 /-- **π2's claim bytes are leanPCS's**, on the commitment of the root's `40` bytes. -/

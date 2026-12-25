@@ -21,7 +21,7 @@ namespace LeanPcs.Protocol.Whir.Complete
 
 section
 
-open Spec.Field Spec.Verifier LeanPcs.WhirProver Spec.Prover Finset
+open Spec.Field LeanPcs.WhirProver Spec.Prover Finset
 
 /-! ### The novel basis on bits -/
 

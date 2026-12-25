@@ -22,7 +22,7 @@ namespace Pi1.Bytes
 
 open Spec.Keccak LeanPcs.Protocol.Rpm
 open LeanPcs hiding rootBytes
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rpm
+open Spec Spec.Pi1 Spec.Field LeanPcs.Protocol
 
 /-! ## Big-endian numbers -/
 

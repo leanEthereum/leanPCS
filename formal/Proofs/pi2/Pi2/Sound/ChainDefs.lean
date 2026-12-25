@@ -27,7 +27,7 @@ program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`,
 
 namespace Pi2.Sound
 
-open Spec Spec.Field Spec.LeanIsa Spec.Pi2 Pi2.Piop
+open Spec Spec.Field Spec.Pi2
 open Pi1.Sound.Chain Pi1.Sound.Rate
 open Security.Recursion (Setup instanceAt)
 

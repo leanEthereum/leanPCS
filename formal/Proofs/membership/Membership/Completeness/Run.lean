@@ -24,7 +24,7 @@ open PcsUse.Honest
 
 open LeanPcs Spec.Keccak
 open Spec.LeanPcs hiding elementBytes
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Membership LeanPcs.Field
+open Spec.Field Spec Spec.Membership LeanPcs.Field
 
 /-! ## Results satisfying a predicate -/
 

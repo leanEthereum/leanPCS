@@ -28,7 +28,7 @@ its openings (the trace, the commitments, Flock, `C2`, the verifier's combined c
 
 namespace Pi1.Complete.Glue
 
-open Spec.Field Spec.Keccak Spec.LeanIsa Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
+open Spec.Field Spec.Keccak Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 Pi1.Complete.Core
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The degenerate challenges -/

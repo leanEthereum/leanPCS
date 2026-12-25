@@ -14,7 +14,7 @@ public import Pi1.Complete.Core.Trace.Copies.Block
 
 namespace Pi1.Complete.Core.Trace.Copies
 
-open Spec.Field Spec.LeanIsa Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
+open Spec.Field Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock
 
 /-- The first `n` blocks. -/
 def blocksOf (trace : Trace) (n : ℕ) : Array K :=

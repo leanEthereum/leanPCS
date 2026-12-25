@@ -50,7 +50,7 @@ namespace Spec.Verifier.Compile.VerifierProgram
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak
 open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
@@ -199,7 +199,7 @@ end Spec.Verifier.Compile.VerifierProgram
 namespace LeanPcs.Protocol.Compile
 @[expose] public section
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
+open _root_.Spec.Field Spec.Keccak
 open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 

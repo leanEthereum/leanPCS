@@ -20,7 +20,7 @@ open Security
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 Spec.Field Spec.Keccak Spec.LeanIsa Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 Spec.Field Spec.Keccak Pi1.Rounds Pi1.Sound.Code
 open PcsUse (Always always_bind always_pure always_map always_keccak256With_length)
 open Security.Frame (recorded)
 

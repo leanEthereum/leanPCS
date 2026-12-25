@@ -31,8 +31,6 @@ open Base.Ntt
 
 namespace Ntt
 
-open Base.Ntt
-
 /-! ## One layer, on sequences -/
 
 section Core

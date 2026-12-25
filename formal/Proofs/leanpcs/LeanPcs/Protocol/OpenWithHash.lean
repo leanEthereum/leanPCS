@@ -44,7 +44,7 @@ open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash LeanPcs.Facts LeanPcs.Common
+open _root_.Spec.Field Spec.Keccak LeanPcs.Protocol.KeccakHash LeanPcs.Facts
 
 /-! ## Reading bytes -/
 

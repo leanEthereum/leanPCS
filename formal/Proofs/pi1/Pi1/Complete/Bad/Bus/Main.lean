@@ -30,7 +30,7 @@ namespace Pi1.Complete.Bad
 
 open OracleComp OracleSpec LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
   LeanPcs.Field LeanPcs.Protocol.KeccakHash
-open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs LeanPcs.Complete Pi1.Complete.Glue
+open Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1 LeanPcs.Complete Pi1.Complete.Glue
 
 /-! ## The calls of `C1`'s commitment -/
 

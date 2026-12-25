@@ -32,7 +32,7 @@ open Spec.Verifier.Compile
 
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.Spec.Field Spec.Keccak
 
 /-- A digest of `w` 64-bit words: `Digest256` at `w = 4`. -/
 abbrev Digest (w : ℕ) : Type := Vector UInt64 w
@@ -173,7 +173,7 @@ namespace Spec.Verifier.Compile
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.Spec.Field
 
 /-- A stock opening as an opening of the tree at any width. -/
 def Opening.wide (o : Opening) : Merkle.Opening 4 := ⟨o.leafIndex, o.leaf, o.path⟩
@@ -184,7 +184,7 @@ end Spec.Verifier.Compile
 @[expose] public section
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.Spec.Field
 
 /-- An opening of the tree of four-word digests as a stock opening. -/
 def Merkle.Opening.stock (o : Merkle.Opening 4) : Spec.Verifier.Compile.Opening :=
@@ -198,7 +198,7 @@ namespace Spec.Verifier.Compile
 @[expose] public section
 
 open LeanPcs.Protocol.Compile
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.Spec.Field
 
 @[simp] theorem Opening.stock_wide (o : Opening) : o.wide.stock = o := rfl
 
@@ -208,7 +208,7 @@ end Spec.Verifier.Compile
 @[expose] public section
 namespace LeanPcs.Protocol.Compile
 
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa
+open _root_.Spec.Field
 
 @[simp] theorem Merkle.Opening.wide_stock (o : Merkle.Opening 4) : o.stock.wide = o := rfl
 

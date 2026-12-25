@@ -19,7 +19,7 @@ The definitions alone, without the proofs about them, so that `pi2-witness-check
 
 namespace Pi2.Circuit
 
-open Spec.Field Spec.Pi2 Spec.Pi2.Compile Spec.Pi2.Layout
+open Spec.Pi2 Spec.Pi2.Compile
 
 /-- A creation position's final position. -/
 def fposOf (s : St) (rowMap : Array Nat) (p : Nat) : Nat :=

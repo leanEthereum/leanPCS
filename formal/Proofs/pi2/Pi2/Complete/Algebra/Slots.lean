@@ -14,7 +14,7 @@ public import Pi2.Complete.Algebra.QPoly
 
 namespace Pi2.Complete.Alg
 
-open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel LeanPcs.Field LeanPcs.Common
+open Finset Polynomial Spec.Field Spec Spec.Pi2 Pi2.Piop Pi2.Sound Base.Novel LeanPcs.Common
 
 theorem bitsToNat_eq_cubeIdx {m : Nat} (b : Fin m → Bool) :
     LeanPcs.Protocol.Whir.bitsToNat b = Base.Ntt.cubeIdx b := by

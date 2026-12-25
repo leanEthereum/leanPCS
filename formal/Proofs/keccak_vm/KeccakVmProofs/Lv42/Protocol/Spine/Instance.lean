@@ -286,13 +286,7 @@ def tuples (q : Column I.μ) (s : Side) : List (Vector K 16) :=
 def flockColumn (r : FlockRegion I.toShape) (q : Column I.μ) : Column (8 + r.kBatch) :=
   ⟨Vector.cast (congrArg (2 ^ ·) r.height) (I.column q r.col).values⟩
 
-end M3Instance
-
 /-! ## The relation, clause by clause -/
-
-namespace M3Instance
-
-variable (I : M3Instance)
 
 /-- Every constraint vanishes on every row of its table (the zerocheck, §5.5). -/
 def ConstraintsVanish (q : Column I.μ) : Prop :=

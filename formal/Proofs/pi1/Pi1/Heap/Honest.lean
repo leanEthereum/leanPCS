@@ -14,7 +14,7 @@ For any leaf values, `heapOf` fills the internal nodes with the products of thei
 
 namespace Pi1.Heap
 
-open Finset Spec.Field Base.Heap
+open Finset Base.Heap
 
 variable {M : Type*} [CommMonoid M]
 
