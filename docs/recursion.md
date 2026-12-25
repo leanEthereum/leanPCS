@@ -86,8 +86,8 @@ copy: 2 positions a bit); never-hashed reads (the batch's three end values) as f
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
 digits that save nothing). **Witness**: replayed per proof from a plan made once per circuit (`circuit::plan`, about
-0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,025,920 positions of `2^24` (95.5%), at 400
-16,289,504 (97.1%: 487,712 to spare), at 8 14,771,872.
+0.01 s), checked against the compiler's. **Fill**: at 128 signatures 16,026,048 positions of `2^24` (95.5%), at 400
+16,289,640 (97.1%: 487,576 to spare), at 8 14,771,984.
 
 ## 4. S32: Keccak-f in rows of 32 (Fast-Prover/High-Gas)
 
@@ -109,7 +109,7 @@ row, `0 .. 16` or `16 .. 32`). The table's cells are placed in the row by `kecca
 `0 .. 15`) stay, cell 30 (ι, or a spare) goes to 15, plane-rows 3, 4 to `16 .. 26`, cells `25 .. 30` (the sums, or the
 last round's ι bits) to `26 .. 31`, 31 stays. χ's products are inside a plane-row, so inside a half. The glue is D8t's
 units; an `E` unit is an aligned block of 8 cells, four to a row (a unit of 6 at cells `12 .. 18` would straddle the
-halves). S32 uses 6,382,048 positions of `2^23` at 8 signatures, 6,918,880 at 128, 7,039,104 at 400 (83.9%).
+halves). S32 uses 6,382,176 positions of `2^23` at 8 signatures, 6,919,008 at 128, 7,039,232 at 400 (83.9%).
 
 ## 5. Public inputs and the claims hashed
 
@@ -241,9 +241,10 @@ The contract is the recorded Rust verifier compiled by `evm_link` (`pi2::contrac
 0x20 ‖ piop ‖ bytes(12) ‖ public input`, 66 B) and the transcript (D8t 464 B: π1's claim hashes 120, `W`'s and `Q`'s
 commitments 128, the 8 fold values and `σ(t)` 216; S32 728 B, its 20 values 480); it reverts on another length, on
 value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs_statement` of the six claims. Code:
-8,584 B at 8 signatures, 9,787 at 128, 10,102 at 400 (D8t); 17,240 / 17,345 / 17,240 (S32), under EIP-170. Every frame
-is floor-bound: 570 B and 41,480 gas (D8t), 834 B and 58,376 (S32; standard 57,560 at 8 signatures), at 8, 128 and 400
-signatures alike.
+9,117 B at 8 signatures, 10,320 at 128, 10,635 at 400 (D8t); 18,064 / 18,169 / 18,064 (S32), under EIP-170. D8t's
+frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,379 gas at 8
+and 400 signatures, 59,604 at 128 (the floor 58,376; the transcript's SHAKE256 on `KECCAKF1600` takes 2,567 gas of
+execution, against 1,676 in D8t).
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (97.1% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).
