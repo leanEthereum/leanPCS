@@ -1,7 +1,7 @@
 module
 
 public import LeanPcs.Zk.Stop.Program
-public import LeanPcs.Zk.Step.LazyWalk
+public import LeanPcs.Zk.Masked.Step.LazyWalk
 
 /-!
 # The Merkle-lazy run of a stopped script that follows the verifier's program
@@ -16,7 +16,14 @@ is the walk of `lazyWalk`.
 
 @[expose] public section
 
-namespace LeanPcs.Zk
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural claimSeedWith_natural oodPointWith_natural)
@@ -66,7 +73,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       Tracks (fun w ↦ 8 * w ≠ len) Qc (challengesOf heard) P →
       (sp.ground = none ∨ P.StartsSample fun _ ↦ False) →
       NodesIn c T.height T.levels → (∀ b ∈ rest, BuiltOK len c b) →
-      ∀ z ∈ support (runR ((((stopScript s n S).moves id (scriptWords T rest)).interp
+      ∀ z ∈ support (runS ((((stopScript s n S).moves id (scriptWords T rest)).interp
           (driveLazy lazyOps fuel fallback)).run
           ⟨stopInK s n P, sp, drvTrees T row₀ rest, front, back, heard, false, false, false⟩) σ c),
         z.1.1.2.failed = true ∨
@@ -83,7 +90,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
   | ret b =>
     intro S s n sp rest front back heard σ c hs hn hl hF hM hT hg hN hB z hz
     cases S <;> simp only [Follows] at hF
-    simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_pure, StateT.run_pure, runR_pure,
+    simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_pure, StateT.run_pure, runS_pure,
       support_pure, Set.mem_singleton_iff] at hz
     subst hz
     exact Or.inr (Or.inr ⟨EdgesLe.refl _, CFrame.refl _ _ _ _ _, [], [], b,
@@ -99,7 +106,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
       driveLazy_send, bind_assoc, pure_bind] at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_absorb sp x dsObserve).frozen_perm σ c y hy
     have hgr := ground_of_absorb hy
@@ -127,7 +134,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     | succ s' =>
       simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
         driveLazy_sample, bind_assoc, pure_bind] at hz
-      rw [runR_bind, mem_support_bind_iff] at hz
+      rw [runS_bind, mem_support_bind_iff] at hz
       obtain ⟨y, hy, hz⟩ := hz
       obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
       have hgr := ground_of_squeeze hy
@@ -155,7 +162,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       | zero =>
         simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
           driveLazy_sample, bind_assoc, pure_bind] at hz
-        rw [runR_bind, mem_support_bind_iff] at hz
+        rw [runS_bind, mem_support_bind_iff] at hz
         obtain ⟨y, hy, hz⟩ := hz
         obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
         have hgr := ground_of_squeeze hy
@@ -175,13 +182,13 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
       | succ n' =>
         simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
           driveLazy_sample, bind_assoc, pure_bind] at hz
-        rw [runR_bind, mem_support_bind_iff] at hz
+        rw [runS_bind, mem_support_bind_iff] at hz
         obtain ⟨y, hy, hz⟩ := hz
         obtain ⟨he₁, hc₁, hfz⟩ := (isHP_squeeze sp).frozen_perm σ c y hy
         have hgr := ground_of_squeeze hy
         by_cases hK : inK y.1.1.1 = true
         · simp only [hK, ↓reduceIte, Script.moves, Rpm.Free.interp_pure, StateT.run_pure,
-            runR_pure, support_pure, Set.mem_singleton_iff] at hz
+            runS_pure, support_pure, Set.mem_singleton_iff] at hz
           subst hz
           refine Or.inr (Or.inl ⟨y.1.1.1, ?_, hK⟩)
           show y.1.1.1 ∈ ((challengesOf (heard ++ [(⟨.sample, y.1.1.1⟩ :
@@ -215,7 +222,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
       driveLazy_grind, bind_assoc] at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
     obtain ⟨he₁, hc₁, hfz⟩ := (isHP_findNonceBelow bits sp fuel).frozen_perm σ c y hy
     rcases hn' : y.1.1 with _ | n₁
@@ -225,12 +232,12 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
         ((stopScript s n S).moves id (scriptWords T rest))
         (LazyDriver.hear (⟨.grind bits (stopInK s n k), sp, drvTrees T row₀ rest, front, back,
           heard, false, true, true⟩ : LazyDriver A) .grind ()) rfl
-      rw [hrun', runR_pure, support_pure, Set.mem_singleton_iff] at hz
+      rw [hrun', runS_pure, support_pure, Set.mem_singleton_iff] at hz
       subst hz
       exact Or.inl rfl
     · rw [hn'] at hz
       simp only [bind_assoc, pure_bind] at hz
-      rw [runR_bind, mem_support_bind_iff] at hz
+      rw [runS_bind, mem_support_bind_iff] at hz
       obtain ⟨y', hy', hz⟩ := hz
       obtain ⟨he₂, hc₂, hfz'⟩ := (isHP_absorbNonce sp n₁).frozen_perm y.1.2 y.2 y' hy'
       have hc₁₂ : c ≤ y'.2 := hc₁.trans hc₂
@@ -265,14 +272,14 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     have hg0 : sp.ground = none := hg.resolve_right fun h ↦ h
     simp only [stopInK, stopScript, Script.moves, Rpm.Free.interp_query, StateT.run_bind,
       driveLazy_commit, bind_assoc, pure_bind, id_eq] at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y₁, hy₁, hz⟩ := hz
-    obtain ⟨hs₁, hc₁, hht, hwd, hLv, hNd⟩ := mem_support_runR_buildTreeH ht W hy₁
-    rw [runR_bind, mem_support_bind_iff] at hz
+    obtain ⟨hs₁, hc₁, hht, hwd, hLv, hNd⟩ := mem_support_runS_buildTreeH ht W hy₁
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y₂, hy₂, hz⟩ := hz
     obtain ⟨he₂, hc₂, hfz₂⟩ := (isHP_absorb sp (rootScalars y₁.1.1.root).1 dsObserve).frozen_perm
       y₁.1.2 y₁.2 y₂ hy₂
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y₃, hy₃, hz⟩ := hz
     obtain ⟨he₃, hc₃, hfz₃⟩ := (isHP_absorb y₂.1.1 (rootScalars y₁.1.1.root).2
       dsObserve).frozen_perm y₂.1.2 y₂.2 y₃ hy₃
@@ -367,7 +374,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
     rw [Rpm.Free.interp_query, StateT.run_bind,
       driveLazy_rows fuel fallback _ i ps k sp _ front back _ tl rw' hdrv, bind_assoc] at hz
     simp only [hword, pure_bind] at hz
-    rw [runR_bind, mem_support_bind_iff] at hz
+    rw [runS_bind, mem_support_bind_iff] at hz
     obtain ⟨y, hy, hz⟩ := hz
     have key : y.1.2 = σ ∧ CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) c y.2 ∧
         ∀ c', CFrame len (leafBytesOf T) (leafDigestOf T) (2 ^ T.height) y.2 c' →
@@ -386,7 +393,7 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
           (hN.frame h2 h80).frame hc' h80⟩⟩
         exact List.mem_map.mpr ⟨q, hq, Nat.mod_eq_of_lt (by rw [hth]; exact hlt' q hq)⟩
       · simp only [hi, ite_false] at hy
-        rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
+        rw [runS_pure, support_pure, Set.mem_singleton_iff] at hy
         subst hy
         have hb' := hB b hb
         refine ⟨rfl, CFrame.refl _ _ _ _ _, fun c' hc' ↦ ⟨fun q hq ↦ hc'.off _ _ ?_
@@ -419,8 +426,8 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
           (List.append_assoc _ _ _).symm, hst, hQ, fun H π hH hπ ↦ ?_⟩)
       obtain ⟨hleaf, hnode⟩ := hkeep z.2 hcf
       have hopen := openH_openingBytes H tr hsh ps hlt'
-        (fun q hq ↦ hH.eq_of_holds (hleaf q hq))
-        (fun l hl j hj ↦ hH.eq_of_holds (hnode l hl j hj)) (F ++ Bk)
+        (fun q hq ↦ hashExt_eq_of_holds hH (hleaf q hq))
+        (fun l hl j hj ↦ hashExt_eq_of_holds hH (hnode l hl j hj)) (F ++ Bk)
       have h := hrun H π hH hπ
       rw [hrows] at h
       simp only [runH, hroot]
@@ -434,6 +441,6 @@ theorem lazyWalkStop {g : ℕ → Prop} {cP : Prop} {Qm : A → Prop} {R : Commi
 
 end Walk
 
-end LeanPcs.Zk
+end LeanPcs.Zk.Masked
 
 end

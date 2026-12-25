@@ -1,7 +1,8 @@
 module
 
-public import LeanPcs.Zk.Step.LazyAccept
-public import LeanPcs.Zk.Step.EverBad
+public import LeanPcs.Zk.Masked.Step.LazyAccept
+public import LeanPcs.Zk.Masked.Step.EverBad
+public import LeanPcs.Zk.Masked.Step.RunIdealOpening
 
 /-!
 # The driver's history is the history of the script's moves
@@ -19,7 +20,14 @@ So the six fold challenges of level `0` that `OpenCause` reads from the driver a
 
 @[expose] public section
 
-namespace LeanPcs.Zk
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs.WhirProver (grindTries)
 
@@ -29,155 +37,84 @@ open OracleComp OracleSpec
 
 /-! ## A move of the driver -/
 
+/-- **A value of a computation's run is a value of the computation.** -/
+theorem mem_support_of_mem_support_runS {α : Type} (X : OracleComp LSpec α) :
+    ∀ (σ : RomSim) (c : RomCache) (y : (α × RomSim) × RomCache), y ∈ support (runS X σ c) →
+      y.1.1 ∈ support X := by
+  induction X using OracleComp.inductionOn with
+  | pure a =>
+    intro σ c y hy
+    rw [runS_pure, support_pure, Set.mem_singleton_iff] at hy
+    subst hy
+    simp
+  | query_bind t k ih =>
+    intro σ c y hy
+    rw [runS_bind, mem_support_bind_iff] at hy
+    obtain ⟨z, -, hy⟩ := hy
+    exact (mem_support_bind_iff _ _ _).2 ⟨z.1.1, mem_support_query t _, ih z.1.1 _ _ y hy⟩
+
 /-- **A move of the Merkle-lazy driver appends itself to the history**, with its answer. -/
 theorem driveLazy_heard_append (fuel : Nat) (fallback : History → Nat × List Nat) (q : Move Word)
     (d : LazyDriver (List E)) (σ : RomSim) (c : RomCache)
     {y : ((q.Answer × LazyDriver (List E)) × RomSim) × RomCache}
-    (hy : y ∈ support (runR ((driveLazy lazyOps fuel fallback q).run d) σ c)) :
-    y.1.1.2.heard = d.heard ++ [⟨q, y.1.1.1⟩] := by
-  cases q with
-  | send x =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w, -, hy⟩ := hy
-      rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-  | sample =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w, -, hy⟩ := hy
-      rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-  | grind =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w, -, hy⟩ := hy
-      rcases hw : w.1.1 with _ | n
-      · simp only [hw, runR_pure, support_pure, Set.mem_singleton_iff] at hy
-        subst hy
-        rfl
-      · simp only [hw] at hy
-        rw [runR_bind, mem_support_bind_iff] at hy
-        obtain ⟨w', -, hy⟩ := hy
-        rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-        subst hy
-        rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-  | commit word =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w₁, -, hy⟩ := hy
-      rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w₂, -, hy⟩ := hy
-      rw [runR_bind, mem_support_bind_iff] at hy
-      obtain ⟨w₃, -, hy⟩ := hy
-      rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-  | query =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · split at hy
-      · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-        subst hy
-        rfl
-      · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-        subst hy
-        rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
-  | rows opened =>
-    simp only [driveLazy, StateT.run] at hy
-    split at hy
-    · split at hy
-      · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-        subst hy
-        rfl
-      · split at hy
-        · rw [runR_bind, mem_support_bind_iff] at hy
-          obtain ⟨w₁, -, hy⟩ := hy
-          rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-          subst hy
-          rfl
-        · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-          subst hy
-          rfl
-    · rw [runR_pure, support_pure, Set.mem_singleton_iff] at hy
-      subst hy
-      rfl
+    (hy : y ∈ support (runS ((driveLazy lazyOps fuel fallback q).run d) σ c)) :
+    y.1.1.2.heard = d.heard ++ [⟨q, y.1.1.1⟩] :=
+  driveLazy_heard fuel fallback q d _ (mem_support_of_mem_support_runS _ σ c y hy)
 
 /-! ## A move of the game in the environment -/
 
 /-- A move of the game in the environment is a move of the game in the run. -/
-theorem gameEnv_support {choice : ZeroKnowledgeChoice} (q : GMove choice.n)
+theorem gameEnv_support {choice : EnvChoice} (q : GMove choice.n)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : q.Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice q).run (g, s))) :
-    (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR ((gameMove choice q).run g) s.1 s.2) := by
+    (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runS ((gameMove choice q).run g) s.1 s.2) := by
   unfold gameEnv at hz
   rw [inRomS_run, support_map] at hz
   obtain ⟨r, hr, rfl⟩ := hz
   exact mem_support_inRom_run hr
 
 /-- A planted tree leaves the driver as it is. -/
-theorem gameEnv_plant_driver {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
+theorem gameEnv_plant_driver {choice : EnvChoice} (g : GameState choice.n)
     (s : RomSim × RomCache) {z : (GMove.plant (n := choice.n)).Answer × GameState choice.n ×
       (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice .plant).run (g, s))) :
     z.2.1.driver = g.driver := by
   have h := gameEnv_support _ g s hz
-  rw [gameMove_plant_run, runR_bind, mem_support_bind_iff] at h
+  rw [gameMove_plant_run, runS_bind, mem_support_bind_iff] at h
   obtain ⟨y, -, h⟩ := h
-  rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+  rw [runS_pure, support_pure, Set.mem_singleton_iff] at h
   exact congrArg (fun t ↦ t.1.1.2.driver) h
 
 /-- An announced commitment leaves the driver with an empty history if it had one. -/
-theorem gameEnv_announce_heard {choice : ZeroKnowledgeChoice} (o : E) (g : GameState choice.n)
+theorem gameEnv_announce_heard {choice : EnvChoice} (o : E) (g : GameState choice.n)
     (s : RomSim × RomCache) (hg : g.driver.heard = [])
     {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
     z.2.1.driver.heard = [] := by
   have h := gameEnv_support _ g s hz
-  rw [gameMove_announce_run, runR_bind, mem_support_bind_iff] at h
+  rw [gameMove_announce_run, runS_bind, mem_support_bind_iff] at h
   obtain ⟨pd, -, h⟩ := h
   split_ifs at h
-  · rw [runR_bind, mem_support_bind_iff] at h
+  · rw [runS_bind, mem_support_bind_iff] at h
     obtain ⟨w, -, h⟩ := h
-    rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+    rw [runS_pure, support_pure, Set.mem_singleton_iff] at h
     exact congrArg (fun t ↦ t.1.1.2.driver.heard) h
-  · rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+  · rw [runS_pure, support_pure, Set.mem_singleton_iff] at h
     exact (congrArg (fun t ↦ t.1.1.2.driver.heard) h).trans hg
 
 /-- A move of the script appends itself to the driver's history. -/
-theorem gameEnv_iop_heard {choice : ZeroKnowledgeChoice} (m : Move Word)
+theorem gameEnv_iop_heard {choice : EnvChoice} (m : Move Word)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : (GMove.iop (n := choice.n) m).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.iop m)).run (g, s))) :
     z.2.1.driver.heard = g.driver.heard ++ [⟨m, z.1⟩] := by
   have h := gameEnv_support _ g s hz
-  have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR
+  have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runS
       ((fun y : m.Answer × LazyDriver (List E) ↦ (y.1, ({ g with driver := y.2 } :
         GameState choice.n))) <$> (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) m).run g.driver)
         s.1 s.2) := h
-  obtain ⟨y, hy, hyz⟩ := mem_support_runR_map h'
+  obtain ⟨y, hy, hyz⟩ := mem_support_runS_map h'
   have := driveLazy_heard_append grindTries (fun _ ↦ (0, [])) m g.driver s.1 s.2 hy
   have e2 := congrArg (fun t ↦ t.1.1.2.driver.heard) hyz
   have e1 := congrArg (fun t ↦ t.1.1.1) hyz
@@ -186,7 +123,7 @@ theorem gameEnv_iop_heard {choice : ZeroKnowledgeChoice} (m : Move Word)
 /-! ## The history of the run -/
 
 /-- **A script's moves in the environment** append their history to the driver's. -/
-theorem heard_iopMoves {choice : ZeroKnowledgeChoice} {α : Type}
+theorem heard_iopMoves {choice : EnvChoice} {α : Type}
     (c : Rpm.Free (Move Word) Move.Answer α) :
     ∀ (s : GameState choice.n × (RomSim × RomCache))
       (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -214,7 +151,7 @@ theorem heard_iopMoves {choice : ZeroKnowledgeChoice} {α : Type}
 
 /-- **The history of the driver is the script's moves of the game's history**, at the end of a run
 of the strategy from a state whose driver has none. -/
-theorem heard_gameStrategy {choice : ZeroKnowledgeChoice} (pick : Pick choice.n)
+theorem heard_gameStrategy {choice : EnvChoice} (pick : Pick choice.n)
     (logInvRate : Nat) :
     ∀ (masks : List (Vector K (2 ^ (choice.n + 2))))
       (s : GameState choice.n × (RomSim × RomCache)), s.1.driver.heard = [] →
@@ -259,6 +196,6 @@ theorem heard_gameStrategy {choice : ZeroKnowledgeChoice} (pick : Pick choice.n)
     · simp only [hacc, Bool.false_eq_true, ↓reduceIte] at hy1
       exact ih z.2 h1 y1 hy1
 
-end LeanPcs.Zk
+end LeanPcs.Zk.Masked
 
 end

@@ -1,8 +1,8 @@
 module
 
-public import LeanPcs.Zk.Step.LazyOracle
+public import LeanPcs.Zk.Masked.Step.LazyOracle
+public import LeanPcs.Zk.Masked.Step.LazyRun
 public import LeanPcs.Zk.Step.HashedLe
-public import LeanPcs.Zk.Step.Fresh
 
 /-!
 # The sources of the simulator's edges are distinct
@@ -15,16 +15,117 @@ have distinct sources, the edges at the end have distinct sources but with proba
 A forward call adds an edge at an input that had none, and a call it answered before adds none.
 An inverse call that is not answered before draws a uniform state as the source of its new edge,
 which is the source of one of the at most `N` edges with probability at most `N / 2^1600`.
+
+`runS_edges_suffix`, `edgesLe_of_suffix`: any computation of the game only adds edges, so the
+forward calls stay if the sources of the edges at the end are distinct (`SrcNodup`).
 -/
 
 @[expose] public section
 
-namespace LeanPcs.Zk
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout]
 
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
-open OracleComp OracleSpec
+open OracleComp OracleSpec OracleComp.ProgramLogic.Relational
 open scoped ENNReal
+
+/-! ## The edges of a computation -/
+
+/-- **The sources of the simulator's edges are distinct**: no inverse call drew a state that a
+forward call was answered at. -/
+def SrcNodup (σ : RomSim) : Prop := (σ.edges.map Prod.fst).Nodup
+
+/-- A forward call answered by a suffix of edges whose sources are distinct is answered alike by
+all of them. -/
+theorem forwardLookup_of_suffix : ∀ (ext edges : Common.PermutationEdges Common.KState320)
+    (x y : Common.KState320), ((ext ++ edges).map Prod.fst).Nodup →
+    Common.forwardLookup edges x = some y → Common.forwardLookup (ext ++ edges) x = some y
+  | [], _, _, _, _, h => h
+  | (a, b) :: ext, edges, x, y, hnd, h => by
+    rw [List.cons_append, List.map_cons, List.nodup_cons] at hnd
+    have ih := forwardLookup_of_suffix ext edges x y hnd.2 h
+    have hne : a ≠ x := by
+      rintro rfl
+      exact hnd.1 (List.mem_map.mpr ⟨(a, y), mem_of_forwardLookup _ _ _ ih, rfl⟩)
+    rw [List.cons_append, forwardLookup_cons]
+    simp only [hne, ↓reduceIte]
+    exact ih
+
+/-- **The forward calls stay under edges added with distinct sources.** -/
+theorem edgesLe_of_suffix {σ σ' : RomSim} (hs : σ.edges <:+ σ'.edges) (hnd : SrcNodup σ') :
+    EdgesLe σ σ' := by
+  obtain ⟨ext, he⟩ := hs
+  intro x y h
+  rw [← he]
+  exact forwardLookup_of_suffix ext σ.edges x y (by rw [he]; exact hnd) h
+
+/-- Edges with distinct sources have distinct sources at every suffix. -/
+theorem SrcNodup.of_suffix {σ σ' : RomSim} (hnd : SrcNodup σ') (hs : σ.edges <:+ σ'.edges) :
+    SrcNodup σ :=
+  List.Nodup.sublist (List.Sublist.map _ hs.sublist) hnd
+
+/-- A replayed step of the simulator only adds an edge. -/
+theorem replayStep_suffix (σ : RomSim)
+    (e : Common.PermutationQuery Common.KState320 × Common.KState320) :
+    σ.edges <:+ (Common.replayStep σ e).edges := by
+  obtain ⟨q, a⟩ := e
+  cases q with
+  | forward x =>
+    simp only [Common.replayStep]
+    split
+    · exact List.suffix_refl _
+    · split <;> exact List.suffix_cons _ _
+  | inverse y =>
+    simp only [Common.replayStep]
+    split
+    · exact List.suffix_refl _
+    · exact List.suffix_cons _ _
+
+/-- A call of the adversary's oracles only adds an edge. -/
+theorem advImpl2_suffix (t : RSpec.Domain) (σ : RomSim) {z}
+    (hz : z ∈ support ((Common.advImpl2 Common.padding320 t).run σ)) :
+    σ.edges <:+ z.2.edges := by
+  rcases t with n | m | q
+  · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
+  · rw [Common.snd_eq_of_mem_support_liftM _ σ hz]
+  · rw [Common.simulator2_step_replay Common.padding320 q σ hz]
+    exact replayStep_suffix _ _
+
+/-- **Any computation of the game only adds edges to the simulator's.** -/
+theorem runS_edges_suffix {α : Type} (X : OracleComp LSpec α) (σ : RomSim) (c : RomCache) :
+    ∀ z ∈ support (runS X σ c), σ.edges <:+ z.1.2.edges := by
+  induction X using OracleComp.inductionOn generalizing σ c with
+  | pure a =>
+    intro z hz
+    simp only [runS_pure, support_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    exact List.suffix_refl _
+  | query_bind t k ih =>
+    intro w hw
+    rw [runS_bind, mem_support_bind_iff] at hw
+    obtain ⟨z, hz, hw⟩ := hw
+    refine List.IsSuffix.trans ?_ (ih _ _ _ w hw)
+    rcases t with t | ⟨data, digest⟩ | leaves
+    · have hz' : z ∈ support (runS (liftM (LSpec.query (.inl t))) σ c) := hz
+      rw [runS_query_inl] at hz'
+      exact forall_mem_support_simulateQ_run_of_bad (Common.advImpl2 Common.padding320)
+        (fun σ' ↦ σ.edges <:+ σ'.edges) (fun q s hs y hy ↦ hs.trans (advImpl2_suffix q s hy)) _
+        (List.suffix_refl _) z.1 (Common.fst_mem_support_of_mem_support_rom hz')
+    · have hz' : z ∈ support (runS (lazyOps.program data digest) σ c) := hz
+      rw [runS_program, support_pure, Set.mem_singleton_iff] at hz'
+      subst hz'
+      exact List.suffix_refl _
+    · have hz' : z ∈ support (runS (lazyOps.note leaves) σ c) := hz
+      rw [runS_note, support_pure, Set.mem_singleton_iff] at hz'
+      subst hz'
+      exact List.suffix_refl _
 
 /-! ## The edges of a step -/
 
@@ -222,6 +323,6 @@ theorem srcNodup_run_le {α : Type} (X : OracleComp LSpec α) :
         simp only [Nat.add_sub_cancel]
         nlinarith
 
-end LeanPcs.Zk
+end LeanPcs.Zk.Masked
 
 end

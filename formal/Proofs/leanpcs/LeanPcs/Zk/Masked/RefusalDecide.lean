@@ -1,12 +1,12 @@
 module
 
-public import LeanPcs.Zk.RefusalHeard
-public import LeanPcs.Zk.Step.RefuseBound
+public import LeanPcs.Zk.Masked.RefusalHeard
+public import LeanPcs.Zk.Masked.Step.RefuseBound
 
 /-!
 # No commitment is made only if the first attempt is refused
 
-In the run of the game's strategy in its environment, the distinguisher's way to decide
+In the run of the game's strategy in its environment, the environment's way to decide
 (`GameState.decide`) is none at the end only if the first attempt is refused: an attempt whose
 out-of-domain point has no coordinate in `K` announces its commitment, which sets it, and a move
 of the script leaves it.
@@ -14,7 +14,14 @@ of the script leaves it.
 
 @[expose] public section
 
-namespace LeanPcs.Zk
+-- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutFacts]`).
+set_option linter.unusedSectionVars false
+-- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
+set_option linter.concreteInstances false
+
+namespace LeanPcs.Zk.Masked
+
+variable [ZkLayout] [ZkLayoutFacts]
 
 open LeanPcs Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier
@@ -23,40 +30,40 @@ open OracleComp OracleSpec
 open scoped ENNReal
 
 /-- An announced commitment sets the way to decide. -/
-theorem gameEnv_announce_decide {choice : ZeroKnowledgeChoice} (o : E) (g : GameState choice.n)
+theorem gameEnv_announce_decide {choice : EnvChoice} (o : E) (g : GameState choice.n)
     (s : RomSim × RomCache)
     {z : (GMove.announce (n := choice.n) o).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.announce o)).run (g, s))) :
     z.2.1.decide ≠ none := by
   have h := gameEnv_support _ g s hz
-  rw [gameMove_announce_run, runR_bind, mem_support_bind_iff] at h
+  rw [gameMove_announce_run, runS_bind, mem_support_bind_iff] at h
   obtain ⟨pd, -, h⟩ := h
   split_ifs at h
-  · rw [runR_bind, mem_support_bind_iff] at h
+  · rw [runS_bind, mem_support_bind_iff] at h
     obtain ⟨w, -, h⟩ := h
-    rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+    rw [runS_pure, support_pure, Set.mem_singleton_iff] at h
     rw [congrArg (fun t ↦ t.1.1.2.decide) h]
     simp
-  · rw [runR_pure, support_pure, Set.mem_singleton_iff] at h
+  · rw [runS_pure, support_pure, Set.mem_singleton_iff] at h
     rw [congrArg (fun t ↦ t.1.1.2.decide) h]
     simp
 
 /-- A move of the script leaves the way to decide as it is. -/
-theorem gameEnv_iop_decide {choice : ZeroKnowledgeChoice} (m : Move Word)
+theorem gameEnv_iop_decide {choice : EnvChoice} (m : Move Word)
     (g : GameState choice.n) (s : RomSim × RomCache)
     {z : (GMove.iop (n := choice.n) m).Answer × GameState choice.n × (RomSim × RomCache)}
     (hz : z ∈ support ((gameEnv plainBase choice (.iop m)).run (g, s))) :
     z.2.1.decide = g.decide := by
   have h := gameEnv_support _ g s hz
-  have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runR
+  have h' : (((z.1, z.2.1), z.2.2.1), z.2.2.2) ∈ support (runS
       ((fun y : m.Answer × LazyDriver (List E) ↦ (y.1, ({ g with driver := y.2 } :
         GameState choice.n))) <$> (driveLazy lazyOps grindTries (fun _ ↦ (0, [])) m).run g.driver)
         s.1 s.2) := h
-  obtain ⟨y, -, hyz⟩ := mem_support_runR_map h'
+  obtain ⟨y, -, hyz⟩ := mem_support_runS_map h'
   exact congrArg (fun t ↦ t.1.1.2.decide) hyz
 
 /-- **A script's moves in the environment** leave the way to decide as it is. -/
-theorem decide_iopMoves {choice : ZeroKnowledgeChoice} {α : Type}
+theorem decide_iopMoves {choice : EnvChoice} {α : Type}
     (c : Rpm.Free (Move Word) Move.Answer α) :
     ∀ (s : GameState choice.n × (RomSim × RomCache))
       (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -79,7 +86,7 @@ theorem decide_iopMoves {choice : ZeroKnowledgeChoice} {α : Type}
     rw [Rpm.Free.Trace.finalState_cons, ih z.1 z.2 y1 hy1, gameEnv_iop_decide q s.1 s.2 hz]
 
 /-- **The moves of an accepted attempt** set the way to decide. -/
-theorem decide_attemptMoves {choice : ZeroKnowledgeChoice} (pick : Pick choice.n)
+theorem decide_attemptMoves {choice : EnvChoice} (pick : Pick choice.n)
     (logInvRate : Nat) (masks : Vector K (2 ^ (choice.n + 2))) (oodPoint : List E)
     (s : GameState choice.n × (RomSim × RomCache))
     (y : Rpm.Free.Trace (GMove choice.n) GMove.Answer
@@ -104,7 +111,7 @@ theorem decide_attemptMoves {choice : ZeroKnowledgeChoice} (pick : Pick choice.n
 
 /-- **No way to decide at the end only if the first attempt is refused**: the first planted tree's
 second out-of-domain point has a coordinate in `K`. -/
-theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (logInvRate : Nat)
+theorem decide_none_le {choice : EnvChoice} (pick : Pick choice.n) (logInvRate : Nat)
     (m : Vector K (2 ^ (choice.n + 2))) (rest : List (Vector K (2 ^ (choice.n + 2))))
     (s : RomSim × RomCache) :
     Pr{let z ← ((gameStrategy pick logInvRate (m :: rest)).interp (gameEnv plainBase choice)).run
@@ -123,7 +130,7 @@ theorem decide_none_le {choice : ZeroKnowledgeChoice} (pick : Pick choice.n) (lo
   exact decide_attemptMoves _ _ _ _ _ t ht hnone
 
 /-- A planted tree in the environment is the planting in the run. -/
-theorem gameEnv_plant_lazyCommit {choice : ZeroKnowledgeChoice} (g : GameState choice.n)
+theorem gameEnv_plant_lazyCommit {choice : EnvChoice} (g : GameState choice.n)
     (s : RomSim × RomCache) :
     (gameEnv plainBase choice .plant).run (g, s) =
       (fun w ↦ ((w.1.1.2.1, w.1.1.2.2), ({ g with levels := w.1.1.1 }, (w.1.2, w.2)))) <$>
@@ -136,12 +143,12 @@ theorem gameEnv_plant_lazyCommit {choice : ZeroKnowledgeChoice} (g : GameState c
 
 /-- **The first attempt's refusal**: the planted tree's second out-of-domain point has a
 coordinate in `K` at most as often as the commitment on one masks is refused. -/
-theorem plant_refused_le {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick : Pick n)
+theorem plant_refused_le {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n)
     (m : Vector K (2 ^ (n + 2))) (s : RomSim) (c : RomCache) :
     Pr{let w ← runS (plantStep n logInvRate) s c}[¬ ((w.1.1.2.2.all fun x ↦ !inK x) = true)] ≤
       Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m]) s c}[w.1.1 = none] := by
-  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hv
-  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hv.2
+  obtain ⟨first, rest', hladder, -⟩ := ladder_zkValid hv.zk
+  have hmin : ¬(n + 2 < Zk.minVariables) := Nat.not_lt.mpr hv.zk.2
   have hh : zkHeight n logInvRate = levelHeight (n + 2) first.whir := by
     simp only [zkHeight, zkLevels, hladder, Option.getD_some, List.head?_cons, Option.map_some]
   have e : lazyCommit lazyOps pick logInvRate [m] =
@@ -174,6 +181,6 @@ theorem plant_refused_le {n logInvRate : Nat} (hv : ZkValid n logInvRate) (pick 
   refine prEvent_mono _ _ _ fun w hw ↦ ?_
   simp [hw]
 
-end LeanPcs.Zk
+end LeanPcs.Zk.Masked
 
 end
