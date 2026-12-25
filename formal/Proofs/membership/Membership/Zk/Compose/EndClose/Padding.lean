@@ -269,7 +269,6 @@ theorem badX_le : badX ≤ ENNReal.ofReal ((1 / 2 ^ 126 : Rat) : ℝ) := by
 
 section W
 
-
 /-- **The first phase, the index, `W`, `α`, `T` and `s`.** -/
 noncomputable def preL (start : OracleComp ESpec GoodStart) :
     OracleComp LSpec (GoodStart × Option (Prover.Committed indexShapeD) × Mid) := do

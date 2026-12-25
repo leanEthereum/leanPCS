@@ -28,7 +28,6 @@ with probability at most `hitErr N Q₂`.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

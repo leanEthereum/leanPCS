@@ -30,7 +30,6 @@ open scoped ENNReal
 
 section W
 
-
 /-- `α`'s chain as the game's calls: the label hashed, `W`'s root and answer absorbed, a challenge. -/
 theorem embedE_alphaE_lazy (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = Chain.initWith lazyOps.perm (label indexCom statement) >>= fun ch ↦

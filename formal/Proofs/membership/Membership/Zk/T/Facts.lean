@@ -21,7 +21,6 @@ open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Mem
 
 section Facts
 
-
 /-- `T`'s data point as a function. -/
 def qOf (p : Vector E (20 + 6)) : Fin (20 + 6) → E := fun k ↦ p.toList.getD k 0
 

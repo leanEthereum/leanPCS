@@ -28,7 +28,6 @@ points are paid for in `goodError`.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

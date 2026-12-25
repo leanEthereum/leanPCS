@@ -22,7 +22,6 @@ The log is written and never read: a run over `quietBase`, its log forgotten, is
 
 open Security
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

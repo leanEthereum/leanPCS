@@ -20,7 +20,6 @@ namespace LeanPcs.Zk.Masked
 open OracleComp OracleSpec
 open scoped ENNReal
 
-
 /-- **The error of the leaves' bad histories**, the true terms: a bad challenge, a leaf not hidden
 by an opening, the freshness of the opening's challenges and a grind that finds no nonce. -/
 noncomputable def leafBadTrue (Q : Nat) : ℚ :=

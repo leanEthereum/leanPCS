@@ -31,7 +31,6 @@ open scoped ENNReal
 
 section Req
 
-
 /-! ## The algebra -/
 
 /-- **The algebra of `T`'s pruned layout** (Lemma 6′). -/
@@ -63,7 +62,6 @@ instance t_facts : ZkLayoutFacts tZkLayout where
   firstMessage {n logInvRate} hv p z hlen hood hok ε hε c := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     exact t_firstMessage p z hlen hood hok ε hε c
-
 
 /-! ## The ideal opening at the shuffled point -/
 

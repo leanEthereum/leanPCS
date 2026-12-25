@@ -29,7 +29,6 @@ open scoped ENNReal
 
 section W
 
-
 /-! ## Identical until a bad event -/
 
 /-- **Two games with one prefix** output `true` within the probability that the prefix's value is bad, if their ends

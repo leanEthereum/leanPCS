@@ -43,7 +43,6 @@ theorem collideT_modify (δ : Vector K tDataLen) (i π i' π' j : ℕ)
 
 section M2
 
-
 theorem plantedLeaves_eqT (δ : Vector K tDataLen) (ρ : Vector K (2 ^ (20 + 6 + 2))) :
     Masked.plantedLeaves tZkLayout (20 + 6) 1 δ ρ = (List.range (2 ^ (20 + 6 - 4 + 1))).map (leafAtT δ ρ) :=
   rfl

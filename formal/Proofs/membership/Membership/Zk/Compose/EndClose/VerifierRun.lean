@@ -125,7 +125,6 @@ theorem pGame_perm : (fun x ↦ pGame (pPerm x)) = lazyOps.perm := by
 
 section W
 
-
 /-- A forward call the edges answer is answered by them, with no change. -/
 theorem runS_perm_hit {σ : RomSim} {c : RomCache} {x : KeccakState} {y : Common.KState320}
     (h : Common.forwardLookup σ.edges (state320Equiv x) = some y) :
@@ -343,7 +342,6 @@ end W
 
 section T
 
-
 /-- **`T`'s commitment, `s` and what follows**: from states of size at most `N`, an event that the continuation after
 `s` meets with probability at most `ε` (from states at which `s`'s input is new) has probability at most
 `commitBoundF + ε`. -/
@@ -386,7 +384,6 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
 end T
 
 section W2
-
 
 /-- A statement in the relation with an empty key is well-formed (`Completeness.wellFormed_of_valid`). -/
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)

@@ -41,7 +41,6 @@ hybrids of `Games.lean`:
 
 open Security
 
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
@@ -86,7 +85,8 @@ theorem steps_le (h : MembershipErrors L) (Q : Nat) :
 
 /-- **leanPCS's three steps in a membership layout**: hybrid `H1` with an environment of at most `Q` calls and the
 Merkle-lazy world on the simulator's table that goes on when no commitment is made are within `layoutError Q`. -/
-theorem layout_close [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (h : MembershipErrors L) (env : Environment L) (Q : Nat) (hE : env.CallsAtMost Q) :
+theorem layout_close [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] (h : MembershipErrors L) (env : Environment L)
+    (Q : Nat) (hE : env.CallsAtMost Q) :
     Pr{let b ← romWorldE env}[b = true] ≤
         Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] + ENNReal.ofReal (layoutError Q) ∧
       Pr{let b ← lazyWorld true (fun n _ ↦ fakePick L n) env}[b = true] ≤

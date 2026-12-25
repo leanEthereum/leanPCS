@@ -28,7 +28,6 @@ open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
 
-
 /-! ## The cut in any monad -/
 
 section With

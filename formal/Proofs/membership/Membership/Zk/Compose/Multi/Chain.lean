@@ -37,7 +37,6 @@ open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
 
-
 /-! ## The ideal world -/
 
 /-- **The ideal world of several proofs, read in VCVio**, is `D` with the simulator's answers in the game. -/

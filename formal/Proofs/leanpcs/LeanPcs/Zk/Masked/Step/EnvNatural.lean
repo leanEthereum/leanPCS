@@ -164,7 +164,6 @@ end Natural
 
 /-! ## The game's calls in an environment -/
 
-
 theorem toE_pure {α : Type} (a : α) : toE (pure a : OracleComp LSpec α) = pure a := by
   simp [toE]
 

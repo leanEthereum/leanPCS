@@ -40,7 +40,6 @@ open Membership.Zk.T (tZkLayout)
 
 section Runs
 
-
 /-- A sequence whose parts run alike runs alike. -/
 theorem REq.bind {α β : Type} {A A' : OracleComp LSpec α} {B B' : α → OracleComp LSpec β} (hA : REq A A')
     (hB : ∀ a, REq (B a) (B' a)) : REq (A >>= B) (A' >>= B') := fun σ c ↦ by
@@ -233,7 +232,6 @@ def witnessCells (g : GoodStart) : Array K := cells (deployedIndex ()).circuit g
 
 section T
 
-
 /-- **`hybT2`'s game is `gameA` with `W`'s calls run as an environment's.** -/
 theorem lazyGame_envT (start : OracleComp ESpec GoodStart) :
     lazyGame true (fun n _ ↦ fakePick tZkLayout n) (envTWith (Subtype.val <$> start)) =
@@ -247,7 +245,6 @@ theorem lazyGame_envT (start : OracleComp ESpec GoodStart) :
 end T
 
 section W
-
 
 /-- `gameA`'s prefix runs alike with `W`'s calls run by the game or as an environment's. -/
 theorem preA_req (start : OracleComp ESpec GoodStart) :

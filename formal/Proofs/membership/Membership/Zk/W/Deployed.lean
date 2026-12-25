@@ -170,7 +170,6 @@ theorem w_point (p : Vector E wDataVars) : (Spec.LeanPcs.Zk.point p).toList = em
 
 section Req
 
-
 /-- **`wZkLayout` is `W`'s deployed layout.** -/
 theorem w_isWLayout : IsWLayout wZkLayout where
   valid _ _ := Iff.rfl

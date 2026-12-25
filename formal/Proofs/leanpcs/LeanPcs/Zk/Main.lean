@@ -36,7 +36,6 @@ open OracleComp OracleSpec
 open scoped ENNReal
 open Masked (ZkLayout leanPcsLayout leanPcs_facts leanPcs_m2 leanPcs_rare envOf envOf_callsAtMost)
 
-
 /-! ## The errors -/
 
 -- The bound's constants are powers of two past `2^256`.
@@ -45,7 +44,8 @@ set_option exponentiation.threshold 1100 in
 challenges' bounds. -/
 theorem errors_le (Q : Nat) :
     ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508 +
-        (Masked.lazyError leanPcsLayout Q + Masked.wordsError leanPcsLayout Q + refuseError Q) ≤ zeroKnowledgeBound Q := by
+        (Masked.lazyError leanPcsLayout Q + Masked.wordsError leanPcsLayout Q + refuseError Q) ≤
+          zeroKnowledgeBound Q := by
   have hQ : (0 : Rat) ≤ Q := Nat.cast_nonneg Q
   have hg : (leanPcsLayout.goodError : Rat) = 69 / 2 ^ 192 + 1024 / 2 ^ 256 := rfl
   have hl : (leanPcsLayout.leafError : Rat) = 2 ^ 36 / 2 ^ 192 := rfl

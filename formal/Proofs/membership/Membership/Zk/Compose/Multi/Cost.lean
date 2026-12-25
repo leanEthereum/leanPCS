@@ -29,7 +29,6 @@ about `2^32.4`, below `2^33`:
 
 open Security
 
-
 namespace Membership.Zk.Compose.Multi
 
 open Security.Membership (proofCalls)
@@ -79,7 +78,6 @@ include hc
 
 section Chain
 
-
 theorem indexOpenWithG_cost (index : Option (Prover.Committed indexShapeD)) (r : Option (Commitments × Claims)) :
     Common.QueryCostAtMost (indexOpenWith H F index r) cost (openCost grindTries indexShapeD) := by
   unfold indexOpenWith
@@ -90,7 +88,6 @@ theorem indexOpenWithG_cost (index : Option (Prover.Committed indexShapeD)) (r :
 end Chain
 
 section W
-
 
 theorem wCommitG_cost (data : Vector K (wZkLayout.dataLen wDataVars)) (masks : List (Vector K (2 ^ (wDataVars + 2))))
     (hm : masks.length = zkAttempts) :
@@ -107,7 +104,6 @@ theorem wOpenG_cost (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRat
 end W
 
 section T
-
 
 theorem tCommitG_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
     (hm : masks.length = zkAttempts) :

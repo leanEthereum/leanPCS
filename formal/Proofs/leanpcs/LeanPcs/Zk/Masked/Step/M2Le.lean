@@ -16,7 +16,6 @@ trees have the same bytes with probability at most `m2Error`.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

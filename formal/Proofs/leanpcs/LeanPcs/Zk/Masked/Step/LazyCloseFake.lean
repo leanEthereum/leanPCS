@@ -24,7 +24,6 @@ that probability (`EverBadLe`, `lazy_close_fake_of`).
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

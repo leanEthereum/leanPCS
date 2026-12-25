@@ -56,7 +56,6 @@ noncomputable def wZkLayout : ZkLayout where
 
 section Facts
 
-
 /-- An admitted shape is `W`'s: `2^(19 + 5)` data words. -/
 theorem valid_eq {n logInvRate : Nat} (hv : wZkLayout.Valid n logInvRate) :
     n = 19 + 5 ∧ logInvRate = 1 := hv
@@ -123,7 +122,6 @@ instance w_m2 : ZkLayoutM2 wZkLayout where
       rw [List.flatMap_map]
       exact hc
     exact (prEvent_mono_of_support _ _ _ fun masks _ hc ↦ heq masks hc).trans h
-
 
 /-! ## The ideal opening, as leanPCS's -/
 

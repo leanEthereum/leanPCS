@@ -329,7 +329,6 @@ end Generic
 
 section T
 
-
 /-- `T`'s shape is valid for the zero-knowledge layout. -/
 theorem tValid : ZkValid tDataVars Spec.Frame.logInvRate :=
   ZkLayout.Valid.zk (show tZkLayout.Valid tDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
@@ -362,7 +361,6 @@ end T
 query in the driver's budget (`lazyCostsE`). -/
 
 section LazyW
-
 
 open Spec.LeanPcs.Prover LeanPcs.Prover
 theorem liftE_liftCoins_cost {α : Type} (c : Rpm.Coins α) :
@@ -723,7 +721,6 @@ theorem ownW_le : commitCalls + (labelCalls + 2) + tCommitCalls + (labelCalls + 
 
 section W
 
-
 /-- **`W`'s environment after a first phase makes at most `Q + 2^84` calls**, if the first phase followed by any of
 its decisions makes at most `Q`, and its statements' resolved claims have at most `2^80` bytes. -/
 theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
@@ -757,7 +754,6 @@ theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
 end W
 
 section T
-
 
 /-- **`T`'s environment after a first phase makes at most `Q + 2^84` calls**, as `W`'s (`envWWith_callsAtMost`). -/
 theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}

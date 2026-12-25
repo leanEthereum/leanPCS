@@ -17,7 +17,6 @@ ideal ones (`idealDriver_coins_le_proved`).
 
 open Spec.LeanPcs.Zk Security
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

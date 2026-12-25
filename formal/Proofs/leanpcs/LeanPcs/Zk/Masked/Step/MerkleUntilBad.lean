@@ -15,7 +15,6 @@ the Merkle-lazy world computes (`relTriple_runS_runL`).
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

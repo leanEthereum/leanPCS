@@ -28,7 +28,6 @@ open Membership.Zk.T (tZkLayout)
 
 section Generic
 
-
 section AnyOracles
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
@@ -77,7 +76,6 @@ end Generic
 
 section W
 
-
 /-- `W`'s shape is valid for the zero-knowledge layout. -/
 theorem wValid : ZkValid wDataVars Spec.Frame.logInvRate :=
   ZkLayout.Valid.zk (show wZkLayout.Valid wDataVars Spec.Frame.logInvRate from ⟨rfl, rfl⟩)
@@ -94,7 +92,6 @@ theorem wOpenZ_cost (c : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRat
 end W
 
 section T
-
 
 theorem tCommitZ_cost (data : Vector K (tZkLayout.dataLen tDataVars)) (masks : List (Vector K (2 ^ (tDataVars + 2))))
     (hm : masks.length = zkAttempts) :

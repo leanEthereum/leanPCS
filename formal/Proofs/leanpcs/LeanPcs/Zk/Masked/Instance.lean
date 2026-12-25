@@ -53,7 +53,6 @@ noncomputable def leanPcsLayout : ZkLayout where
 
 section Facts
 
-
 /-- **The algebra of leanPCS's layout**, from `LeanPcs.Zk`'s `algFacts'`, `free_family`,
 `exists_masks_firstMessage` and `hides_hidingPoint`. -/
 instance leanPcs_facts : ZkLayoutFacts leanPcsLayout where
@@ -94,7 +93,8 @@ theorem leafOpen_leanPcs {n logInvRate : Nat} {p : Vector E n} {z : List E} {c :
     · refine .inr ⟨leaf, hleaf, ?_⟩
       rcases h with h | h
       · exact .inl (Classical.byContradiction fun hz ↦ h
-          (LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood [leaf] (by simp [LeanPcs.Zk.lowBits]) hz))
+          (LeanPcs.Zk.good_queries (logInvRate := logInvRate) (coins := coins) hgood [leaf]
+              (by simp [LeanPcs.Zk.lowBits]) hz))
       · refine .inr (Classical.byContradiction fun hz ↦ h ?_)
         have hl : (LeanPcs.Zk.otherRows (n - 4 + logInvRate) leaf coins.queries).length ≤
             coins.queries.length := List.length_filter_le _ _
@@ -134,7 +134,6 @@ instance leanPcs_rare : ZkLayoutRare leanPcsLayout where
 end Facts
 
 section Distinguisher
-
 
 open Spec.LeanIsa Spec.Keccak LeanPcs.Protocol.KeccakHash Spec.Field LeanPcs.Protocol.Compile Spec.Verifier.Compile
   Spec.Verifier

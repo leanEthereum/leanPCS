@@ -38,7 +38,6 @@ open LeanPcs.Zk (embedZ lazyImpl liftZ liftZ_cost plainBase runRom toModel)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-
 /-! ## Coins -/
 
 /-- Probabilities of a sequence agree when those of its continuations do. -/

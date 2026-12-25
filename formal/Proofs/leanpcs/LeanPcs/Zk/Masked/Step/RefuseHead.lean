@@ -15,7 +15,6 @@ refused (`lazyTail_eq`), so their outputs are within the probability of that ref
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

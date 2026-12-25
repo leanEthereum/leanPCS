@@ -18,7 +18,6 @@ the same list, still outside the family.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

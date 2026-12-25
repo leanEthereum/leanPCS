@@ -25,7 +25,6 @@ bounded whenever the choice leaves states of bounded size with the invariant of 
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

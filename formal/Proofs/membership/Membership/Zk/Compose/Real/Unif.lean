@@ -23,7 +23,6 @@ reported opening, `zkProveStopH_some`, and none where it is none, `zkProveStopH_
 
 open Security
 
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak
@@ -477,7 +476,8 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
     next wC hW =>
       cases hb : (oodBad (m := Id) p wC).run
       · rw [map_false_or]
-        have hm := maskedCommitH_first (L := wZkLayout) h p (n := wDataVars) (logInvRate := Spec.Frame.logInvRate) ⟨rfl, rfl⟩ _ a [b] (c := wC) hW
+        have hm := maskedCommitH_first (L := wZkLayout) h p (n := wDataVars) (logInvRate := Spec.Frame.logInvRate)
+            ⟨rfl, rfl⟩ _ a [b] (c := wC) hW
           (oodAll_of_oodBad p wC hb)
         simp only [hm, run_some]
         -- `α` and `T`'s data, reported where none
@@ -496,7 +496,8 @@ theorem unifCoupling_at (σ : Equiv.Perm KeccakState) (h : List UInt8 → Digest
         next tC hTc =>
           cases htb : (oodBad (m := Id) p tC).run
           · rw [map_false_or]
-            have hmT := maskedCommitH_first (L := tZkLayout) h p (n := tDataVars) (logInvRate := Spec.Frame.logInvRate) ⟨rfl, rfl⟩ _ a' [b'] (c := tC)
+            have hmT := maskedCommitH_first (L := tZkLayout) h p (n := tDataVars) (logInvRate := Spec.Frame.logInvRate)
+                ⟨rfl, rfl⟩ _ a' [b'] (c := tC)
               hTc (oodAll_of_oodBad p tC htb)
             rw [hmT, show Id.run (some tC : Id (Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩))) =
               some tC from rfl]

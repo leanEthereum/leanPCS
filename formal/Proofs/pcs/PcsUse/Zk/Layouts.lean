@@ -53,7 +53,6 @@ needed.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 open Spec.Field

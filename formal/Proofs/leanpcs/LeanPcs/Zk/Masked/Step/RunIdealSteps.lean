@@ -30,7 +30,6 @@ general form is `simInv_kept_proved` (`RunIdealInv.lean`).
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

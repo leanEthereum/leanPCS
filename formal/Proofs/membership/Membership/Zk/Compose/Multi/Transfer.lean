@@ -30,7 +30,6 @@ open Security.Membership (MultiQuery MultiDistinguisher)
 open Membership.Zk.W (wZkLayout)
 open scoped ENNReal
 
-
 open Classical in
 /-- `hybW1`'s prover's answers in the transfer's oracles. -/
 noncomputable def maskedAnswerZ : (q : MultiQuery) → OracleComp ZSpec q.Answer

@@ -23,7 +23,6 @@ or opened alone, makes not good.
 
 open Security
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

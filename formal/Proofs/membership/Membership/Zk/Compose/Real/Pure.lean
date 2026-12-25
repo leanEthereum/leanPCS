@@ -16,7 +16,6 @@ by naturality from `Id`. Pieces of `ProverCoupling`.
 
 open Security
 
-
 namespace Membership.Zk.Compose
 
 open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover

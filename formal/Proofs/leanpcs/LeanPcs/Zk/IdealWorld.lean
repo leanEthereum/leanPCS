@@ -41,7 +41,6 @@ open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile
 open Masked (ZkLayout leanPcsLayout envOf)
 
-
 /-- **The simulator's state**: the indifferentiability simulator's state, the cache of the two
 random oracles, and the commitment made, with the number of variables of its data. -/
 structure SimWorld where
@@ -75,7 +74,8 @@ noncomputable def simProve (made : Option ((n : Nat) × LazyCommitted n)) (n log
   match made with
   | some ⟨n', committed⟩ =>
     if h : n' = n then
-      Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate (h ▸ committed) p value
+      Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout n) logInvRate
+          (h ▸ committed) p value
     else pure none
   | none => pure none
 
@@ -216,7 +216,8 @@ theorem idealWorld_toProbComp (distinguisher : ZeroKnowledgeDistinguisher) :
 noncomputable def gameTail (choice : ZeroKnowledgeChoice) (committed : LazyCommitted choice.n) :
     OracleComp LSpec Bool := do
   let pd ← Masked.lazyOps.lift (choice.choosePoint committed.commitment)
-  let proof ← Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n) choice.logInvRate committed pd.1
+  let proof ← Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n)
+      choice.logInvRate committed pd.1
     (multilinearEval (choice.data.toList.map ofK) pd.1.toList)
   Masked.lazyOps.lift (pd.2 proof)
 
@@ -253,7 +254,8 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
       (proveStep choice.n choice.logInvRate p value).run
           (w.withCommitted (some ⟨choice.n, committed⟩)) =
         (fun r ↦ (r.1, r.2.withCommitted (some ⟨choice.n, committed⟩))) <$>
-          w.run (Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n) choice.logInvRate committed p
+          w.run (Prod.fst <$> Masked.lazyProve leanPcsLayout Masked.lazyOps (Masked.fakePick leanPcsLayout choice.n)
+              choice.logInvRate committed p
             value) := fun p value w ↦ by
     show (w.withCommitted _).run (simProve (some ⟨choice.n, committed⟩) choice.n choice.logInvRate
       p value) = _
@@ -270,7 +272,8 @@ theorem idealTail_run (choice : ZeroKnowledgeChoice) (committed : LazyCommitted 
 /-- **The ideal world on the simulator's states gives the game's bit**, from every state. -/
 theorem idealSteps_run (distinguisher : ZeroKnowledgeDistinguisher) (world : SimWorld) :
     Prod.fst <$> (idealSteps distinguisher).run world =
-      Prod.fst <$> world.run (Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
+      Prod.fst <$> world.run
+          (Masked.lazyGame true (fun n _ ↦ Masked.fakePick leanPcsLayout n) (envOf distinguisher)) := by
   rw [lazyGame_fake, idealSteps, StateT.run_bind, SimWorld.run_bind, map_bind, map_bind]
   refine bind_congr fun r ↦ ?_
   by_cases hvalid : ZkValid r.1.n r.1.logInvRate

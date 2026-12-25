@@ -30,7 +30,6 @@ open scoped ENNReal
 
 section W
 
-
 /-- **The last step from `HonestAccepts`**, given the evaluated `wiringCheck`. -/
 theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h : HonestAccepts) : EndClose :=
   endClose_of (honestRunGood_of_challenges hW (honestChallenges_of h)) freshS

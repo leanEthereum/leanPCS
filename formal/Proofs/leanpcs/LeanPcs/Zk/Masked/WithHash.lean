@@ -20,7 +20,6 @@ In any masked layout (`ZkLayout`). The plain prover and verifier with a tree has
 
 open Spec.LeanPcs.Zk
 
-
 namespace LeanPcs.Zk.Masked
 
 open Spec.LeanPcs.Prover LeanPcs.Prover

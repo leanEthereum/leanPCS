@@ -25,7 +25,6 @@ commitment stage from it.
 
 open Security
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

@@ -16,7 +16,6 @@ rows, and `PlantedCollide` says that two leaves among those of all the masks are
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

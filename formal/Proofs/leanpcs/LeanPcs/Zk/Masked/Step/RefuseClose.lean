@@ -20,7 +20,6 @@ Both attempts are refused with probability at most the product of the two attemp
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

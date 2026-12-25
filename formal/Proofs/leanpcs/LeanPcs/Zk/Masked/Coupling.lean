@@ -29,7 +29,6 @@ The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps the
 
 open Spec.LeanPcs.Zk
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

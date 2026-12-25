@@ -33,7 +33,6 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-
 /-! ## The prover of `hybW1` -/
 
 /-- **`hybW1`'s prover** of a statement from a witness, as an environment's computation (`maskedProverWith`): `none`

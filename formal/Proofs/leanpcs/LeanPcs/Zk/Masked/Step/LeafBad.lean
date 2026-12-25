@@ -21,7 +21,6 @@ probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

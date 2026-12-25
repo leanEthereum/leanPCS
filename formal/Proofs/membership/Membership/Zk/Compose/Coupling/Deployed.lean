@@ -19,7 +19,6 @@ words, as
 
 open Security
 
-
 namespace Membership.Zk.Compose
 
 open Spec.Field LeanPcs Security.LeanPcs LeanPcs.Zk.Masked Spec.Membership

@@ -27,7 +27,6 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
 
 open Security Spec.LeanPcs.Zk
 
-
 namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls

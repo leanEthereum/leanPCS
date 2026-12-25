@@ -25,7 +25,6 @@ a guess of the bytes of a leaf. This module states what the bound on `M1` is mad
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

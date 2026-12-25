@@ -57,7 +57,6 @@ def RunShape (x : Run) : Prop :=
 
 section W
 
-
 /-- **Every run of `preAWith` has the shape.** -/
 theorem mem_support_preA (wc : WCommit) (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : RomCache}
     {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runS (preAWith wc start) σ c)) : RunShape z.1.1 := by

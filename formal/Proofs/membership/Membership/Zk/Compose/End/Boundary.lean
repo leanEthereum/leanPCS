@@ -108,7 +108,6 @@ theorem embedE_zkProveStopH {n logInvRate : Nat} (committed : Prover.Committed �
 
 section T
 
-
 variable (start : OracleComp ESpec Start)
 
 /-- **`T`'s cut is the game** with `W`'s Merkle-lazy commitment and opening run as an environment's. -/
@@ -138,7 +137,6 @@ end T
 
 section W
 
-
 variable (start : OracleComp ESpec Start)
 
 /-- **`W`'s cut, `W` simulated, is the game** with `W`'s Merkle-lazy commitment and opening run by the game, and,
@@ -147,8 +145,10 @@ theorem lazyGame_envW :
     lazyGame true (fun n _ ↦ fakePick wZkLayout n) (envWWith start) =
       gameWith start
         (fun masks ↦ lazyCommit lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate masks)
-        (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed p value)
-        (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate committed default
+        (fun committed p value ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+            committed p value)
+        (fun committed cols ↦ lazyProve wZkLayout lazyOps (fakePick wZkLayout wDataVars) Spec.Frame.logInvRate
+            committed default
           (wZkLayout.value (wDataOf cols) default) >>= fun _ ↦ pure false) := by
   have hv : wZkLayout.Valid wDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
   simp only [lazyGame, lazyWorldWith, lazyOps_env, envWWith, gameWith, embedE_bind', embedE_pure', bind_assoc,
@@ -171,7 +171,6 @@ end W
 /-! ## Runs alike -/
 
 section Runs
-
 
 /-- **Two computations of the game run alike**: from every state, the same value, state and cache. -/
 def REq {α : Type} (X Y : OracleComp LSpec α) : Prop :=

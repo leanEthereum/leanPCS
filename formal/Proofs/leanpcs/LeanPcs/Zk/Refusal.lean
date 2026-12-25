@@ -32,7 +32,6 @@ open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier
 open OracleComp OracleSpec
 open scoped ENNReal
 
-
 /-- The probability that the Merkle-lazy world on the honest table, in leanPCS's layout, says
 `true` to a distinguisher. -/
 noncomputable def lazyTrue (distinguisher : ZeroKnowledgeDistinguisher) : ℝ≥0∞ :=

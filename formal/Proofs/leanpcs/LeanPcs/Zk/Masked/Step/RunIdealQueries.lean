@@ -18,7 +18,6 @@ of the opened positions gives at most `2^9 - 3` of them.
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

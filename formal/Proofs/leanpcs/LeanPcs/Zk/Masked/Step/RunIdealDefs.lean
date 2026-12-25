@@ -37,7 +37,6 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}

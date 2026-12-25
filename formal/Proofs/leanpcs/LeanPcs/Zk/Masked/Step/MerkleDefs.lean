@@ -21,7 +21,6 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 
 @[expose] public section
 
-
 namespace LeanPcs.Zk.Masked
 
 variable {L : ZkLayout}
