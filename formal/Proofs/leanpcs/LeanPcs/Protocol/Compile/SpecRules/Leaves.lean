@@ -35,21 +35,7 @@ program returns a value breaking `Post`; it is the expectation `VerifierProgram.
 indicator of a bad return.
 -/
 
-
 open Spec.Verifier.Compile
-
-namespace LeanPcs.Protocol.Compile
-
-open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
-
-@[expose] public section
-
-variable {α : Type}
-
-/-! ## Expectations over the remaining challenges -/
-
-end
-end LeanPcs.Protocol.Compile
 
 namespace Spec.Verifier.Compile.VerifierProgram
 
@@ -58,6 +44,8 @@ namespace Spec.Verifier.Compile.VerifierProgram
 open LeanPcs.Protocol.Compile
 open _root_.Spec.Field Spec.Verifier.Compile.VerifierProgram LeanPcs.Field
 variable {α : Type}
+
+/-! ## Expectations over the remaining challenges -/
 
 /-- The expectation of `g` at the return, over the challenges up to the first prover move:
 `g a h` at a return of `a` after the whole history `h`, `0` at a rejection, a prover move, or an

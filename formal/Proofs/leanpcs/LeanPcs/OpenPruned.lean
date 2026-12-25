@@ -153,8 +153,6 @@ theorem Prover.Tree.openingBytes_eq (t : Prover.Tree) (row : ℕ) (positions : L
     List.nil_append]
   rfl
 
-/-! ## One level -/
-
 end
 end Spec.LeanPcs
 
@@ -168,6 +166,8 @@ open LeanPcs.Protocol.KeccakHash (wordBytes_length)
 open LeanPcs.Facts (littleEndianLane_eq_drop littleEndianLane_wordBytes_append)
 open LeanPcs.Protocol.Compile (RowShaped distinctPositions parentsOf leafRows readLeaves readLeaves_pruned
     find?_of_pairwise sibling_even sibling_odd mem_parentsOf distinctPositions_pairwise mem_distinctPositions
+/-! ## One level -/
+
 takeBytesBack_append)
 open Spec.Prover (Word)
 open Spec.Verifier.Compile (Bytes)

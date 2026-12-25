@@ -46,21 +46,7 @@ commitment, an opening, and a joint bound for a sub-program with no prover move
 (`Spec.ofNoMove`), which is how the query positions of a WHIR level get their product bound.
 -/
 
-
 open Spec.Prover
-
-namespace LeanPcs.Protocol.Compile
-
-open _root_.Spec.Field
-
-@[expose] public section
-
-variable {α β : Type}
-
-/-! ## Local runs -/
-
-end
-end LeanPcs.Protocol.Compile
 
 namespace Spec.Verifier.Compile.VerifierProgram
 
@@ -69,6 +55,8 @@ namespace Spec.Verifier.Compile.VerifierProgram
 open LeanPcs.Protocol.Compile
 open _root_.Spec.Field
 variable {α β : Type}
+
+/-! ## Local runs -/
 
 /-- The node is a prover move: a read, a proof of work or a commitment. -/
 def IsMove : VerifierProgram α → Prop

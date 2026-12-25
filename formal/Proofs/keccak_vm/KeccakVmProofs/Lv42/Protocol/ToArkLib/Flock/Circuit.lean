@@ -29,12 +29,6 @@ open CompPoly
 
 @[expose] public section
 
-namespace ProductCircuit
-
-variable {m : ℕ}
-
-end ProductCircuit
-
 open ProductCircuit
 
 namespace ProductCircuit

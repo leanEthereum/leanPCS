@@ -47,17 +47,7 @@ verifier.
   verifier's program the challenge after it is drawn by its own permutation.
 -/
 
-
 open Spec.Prover Spec.Verifier.Compile
-
-namespace LeanPcs.Protocol.Compile
-
-open _root_.Spec.Field
-
-@[expose] public section
-
-end
-end LeanPcs.Protocol.Compile
 
 namespace Spec.Verifier.Compile.VerifierProgram
 

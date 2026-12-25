@@ -17,28 +17,6 @@ public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
-namespace LeanPcs.Protocol.Eq4
-
-open CompPoly CMlPolynomialEval
-
-@[expose] public section
-
-variable {R S : Type*} [CommRing R] [CommRing S] {n : ℕ}
-
-end
-end LeanPcs.Protocol.Eq4
-
-namespace LeanPcs.Protocol.Eq4
-
-open CompPoly CMlPolynomialEval
-
-@[expose] public section
-
-variable {R : Type*} [CommRing R] {n : ℕ}
-
-end
-end LeanPcs.Protocol.Eq4
-
 -- From leanerVM `mumbai` 6175f1a0, `lean_vm/LeanVM/Protocol/Fingerprint.lean`.
 
 /-!

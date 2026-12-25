@@ -14,7 +14,6 @@ import Fast.Keccak
 public import LeanPcs.Common.FieldLaws
 public import Spec.Verifier.Lib
 
-
 open Spec.Verifier
 
 namespace LeanPcs.Facts
@@ -49,13 +48,3 @@ theorem Placement.stackPoint_eq_drop (p : Placement) (point : List E) (stackLog 
 
 end
 end Spec.Verifier
-
-namespace LeanPcs.Facts
-@[expose] public section
-
-open Spec.Field Spec.LeanIsa
-
-open Spec.Verifier.Compile Spec.Keccak Spec.Field
-
-end
-end LeanPcs.Facts

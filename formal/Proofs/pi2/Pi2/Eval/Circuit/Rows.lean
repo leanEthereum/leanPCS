@@ -21,12 +21,6 @@ def rowRoles (c : Layout.Circuit) (q : Nat) : List Layout.Formula :=
   | none => []
   | some r => (c.regions.getD r default).roles
 
-namespace Flow
-
-variable (c : Layout.Circuit) (F : Flow)
-
-end Flow
-
 end Pi2.Circuit
 
 end

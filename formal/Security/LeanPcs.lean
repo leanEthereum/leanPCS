@@ -18,8 +18,13 @@ statements are the fields of `Security.LeanPcsTheorems`, at the end of the file.
 
 @[expose] public section
 
-namespace Security.LeanPcs
+end
 
+namespace Spec.LeanPcs
+
+@[expose] public section
+
+open Security.LeanPcs
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
 open Spec.Verifier.Compile
 
@@ -32,17 +37,6 @@ words. Except with the bound's probability, every opening the verifier accepts i
 of these words. The words are fixed before the point is chosen, so the statement says the
 commitment binds a polynomial; a claim alone, with no such order, holds of some words whatever its
 point and value. -/
-
-end Security.LeanPcs
-end
-
-namespace Spec.LeanPcs
-
-@[expose] public section
-
-open Security.LeanPcs
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa Spec.Verifier
-open Spec.Verifier.Compile
 
 /-- **A claim holds of the words** if the multilinear extension of the words at the point is the
 value, the word of index `t` at the bits of `t`, bit `0` first. -/

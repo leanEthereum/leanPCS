@@ -43,21 +43,7 @@ The sponge's steps, each followed by a continuation, against a total query bound
 `isTotalQueryBound_queryF_bind`.
 -/
 
-
 open Spec.Verifier.Compile Spec.Verifier
-
-namespace LeanPcs.Protocol.Compile
-
-open _root_.Spec.Field Spec.Keccak Spec.LeanIsa LeanPcs.Protocol.KeccakHash
-open LeanPcs.Protocol.Compile.Rom
-open OracleComp OracleSpec
-
-@[expose] public section
-
-/-! ## The cost calculus -/
-
-end
-end LeanPcs.Protocol.Compile
 
 namespace Spec.Verifier.Compile.VerifierProgram
 
@@ -69,6 +55,8 @@ open LeanPcs.Protocol.Compile.Rom
 open OracleComp OracleSpec
 
 variable {α β : Type}
+
+/-! ## The cost calculus -/
 
 /-- The cost of opening `k` positions of a commitment of height at most `height`, in quarters:
 `k · (1 + height)` hash queries. -/

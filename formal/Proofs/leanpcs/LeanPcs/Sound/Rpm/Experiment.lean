@@ -93,8 +93,6 @@ def ExtractionVcv (extractor : CommitmentExtractorVcv) : Prop :=
     Pr{let outcome ← extractionExperimentVcv logInvRate adversary}[
         BreaksExtractionVcv extractor outcome] ≤ extractionBoundVcv Q
 
-/-! ## The adversaries -/
-
 end LeanPcs
 end
 
@@ -108,6 +106,8 @@ open scoped ENNReal
 open Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open LeanPcs.Common (RandomPermutationOracles OracleQueryLog)
+
+/-! ## The adversaries -/
 
 /-- A commitment and opening of the statement, its opening read in VCVio. -/
 def CommitmentAndOpening.toVcv (output : CommitmentAndOpening) : CommitmentAndOpeningVcv :=

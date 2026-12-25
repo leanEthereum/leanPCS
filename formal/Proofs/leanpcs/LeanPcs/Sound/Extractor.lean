@@ -290,13 +290,5 @@ end
 end Spec.LeanPcs
 
 @[expose] public section
-namespace LeanPcs
-
-open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
-open Spec.Verifier LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover LeanPcs.Protocol.EndToEnd
-open LeanPcs.Protocol.EndToEnd.Front (stackAt)
-variable (rd : WordReading)
-
-end LeanPcs
 
 end
