@@ -1,6 +1,6 @@
 module
 
-public import PcsUse.Zk.Main
+public import LeanPcs.Zk.Masked.Main
 public import Spec.Membership.Layout
 public import Spec.Membership.Verifier
 

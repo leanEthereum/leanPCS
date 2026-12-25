@@ -16,7 +16,7 @@ commitment extractor and its zero-knowledge simulator, with no hypothesis. The c
 
 /-- **Every end theorem of leanPCS**, `Security/LeanPcs.lean`, at the commitment extractor
 `LeanPcs.pcsExtractor` (`Sound/PcsExtractor.lean`) and the simulator `LeanPcs.Zk.zkSimulator`
-(`Zk/Simulator.lean`), two Lean functions: extraction (`Sound/Main.lean`), completeness
+(`Zk/IdealWorld.lean`), two Lean functions: extraction (`Sound/Main.lean`), completeness
 (`Complete/Theorem.lean`), completeness in the zero-knowledge layout (`Complete/ZkTheorem.lean`) and zero
 knowledge (`Zk/Main.lean`). Its axioms are pinned in `LeanPcs/Axioms.lean`. -/
 theorem LeanPcs.theorems_hold :

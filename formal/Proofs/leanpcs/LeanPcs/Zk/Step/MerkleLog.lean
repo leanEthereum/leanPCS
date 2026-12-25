@@ -3,11 +3,12 @@ module
 public import LeanPcs.Zk.Step.MerkleDefs
 
 /-!
-# The logged random oracles of the Merkle-lazy world
+# The real world among the computations of the game
 
-`loggedBase` is `plainBase` with a log of what the bad events of the Merkle-lazy step read:
-each query of `H`, each planted tree, each programmed point. `lazyWorldLogged` is the
-Merkle-lazy world on the honest table with that log, and `M1` and `M2` are the bad events.
+`embedZ`: a computation of `ZSpec` among those of `LSpec`, which runs as in `romWorld`
+(`simulateQ_embedZ_run`). `romWorld_eq`: hybrid `H1` is the game `zkGame`, read among the computations of
+`LSpec`, run as they are. The logged Merkle-lazy world (`lazyWorldLogged`) is
+`LeanPcs.Zk.Masked.Step.MerkleDefs`'s.
 -/
 
 @[expose] public section

@@ -2,7 +2,7 @@ module
 
 public import PcsUse.Zk.Layouts
 public import LeanPcs.Zk.Masks
-public import PcsUse.Zk.Hybrids
+public import LeanPcs.Zk.Masked.Hybrids
 import Mathlib.Algebra.CharP.Two
 import Base.Facts
 

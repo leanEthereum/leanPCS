@@ -1,14 +1,14 @@
 -- New here: leanPCS's prover's calls level by level, at the deployed shapes.
 module
 
-public import PcsUse.Zk.Calls
-public import PcsUse.Zk.Instance
+public import LeanPcs.Zk.Masked.Calls
+public import LeanPcs.Zk.Masked.Instance
 public import PcsUse.Basic
 
 /-!
 # leanPCS's prover's calls, level by level
 
-`PcsUse.Zk.Calls` bounds every level of an opening alike (`levelCost`: six fold rounds, a tree of `2^54` leaves,
+`LeanPcs.Zk.Masked.Calls` bounds every level of an opening alike (`levelCost`: six fold rounds, a tree of `2^54` leaves,
 `2^32` scalars on the last level, seven levels). Here the budget follows the ladder (`LeanPcs.ladder`) level by
 level (`levelsCost`): a level's fold rounds, each with a grind unless its bits are `0` (`grindCost`), the next
 level's tree at its height, its out-of-domain point, its query grind and queries, and on the last level its `2^μ`
@@ -399,7 +399,7 @@ open LeanPcs.Zk.Calls (HashCost blocks)
 
 section Rpm
 
--- `PcsUse.Zk.Calls`' counts are stated under a layout; any serves.
+-- `LeanPcs.Zk.Masked.Calls`' counts are stated under a layout; any serves.
 attribute [local instance] leanPcsLayout
 
 /-- **SHAKE256-320 and `π` of the model, read in VCVio**, cost the blocks of the message and one call. -/

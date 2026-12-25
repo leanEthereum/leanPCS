@@ -5,20 +5,15 @@ import LeanPcs.Protocol.Whir.Complete.Tables
 import Mathlib.Algebra.CharP.Two
 
 /-!
-# The coupling of the honest prover's masks and the simulator's
+# Sums of words and of tables in the layout
 
-For data `data` and a point `p` that hides it, the simulator opens the table of
-`fakeData p value` with the masks `R + fakeMask oodPoint p value` (`fakePick`), `value` the value
-of the data at `p`. Let `masks` complete the difference of the two data into a table that is
-zero at the out-of-domain point, as `AlgFacts.cancel` gives. Then the honest prover with the
-masks `R` and the simulator with the masks `shiftMasks … R`, the sum of `R`, `masks` and
-`fakeMask oodPoint p value`:
+What the coupling of the honest prover's masks and the simulator's (`LeanPcs.Zk.Masked.Coupling`) reads of
+leanPCS's own words and layout.
 
-* commit the same value at the out-of-domain point (`fake_committed_eval`);
-* open tables that differ by the table of the difference of the data with `masks`
-  (`fake_opened_eq`), which is invisible for good challenges.
-
-The shift is a bijection of the masks (`shiftMasks_involutive`), so it keeps their uniform law.
+* `addWords` is a commutative group law on the tables of words (`addWords_comm`, `addWords_assoc`,
+  `addWords_zero`, `addWords_self`, `addWords_cancel_right`), and the value at a point is additive
+  (`evalWords_add`, `getD_addWords`).
+* `table_add`, `table_eq_add`: the layout's table of a sum of data and masks is the sum of the tables.
 -/
 
 @[expose] public section
@@ -100,76 +95,6 @@ theorem table_eq_add {n : Nat} (data : Vector K (2 ^ n)) (masks : Vector K (2 ^ 
     Zk.table data masks =
       addWords (Zk.table data (Vector.replicate _ 0)) (Zk.table (Vector.replicate _ 0) masks) := by
   rw [← table_add, addWords_zero, zero_addWords]
-
-/-! ## The shift of the masks -/
-
-/-- **The simulator's masks for the honest prover's**: the honest masks, plus masks that complete
-the difference of the data, plus the simulator's own shift. -/
-noncomputable def shiftMasks {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E)
-    (completing masks : Vector K (2 ^ (n + 2))) : Vector K (2 ^ (n + 2)) :=
-  addWords (addWords masks completing) (fakeMask oodPoint p value)
-
-/-- The shift of the masks is its own inverse. -/
-theorem shiftMasks_involutive {n : Nat} (oodPoint : List E) (p : Vector E n) (value : E)
-    (completing : Vector K (2 ^ (n + 2))) :
-    Function.Involutive (shiftMasks oodPoint p value completing) := fun masks ↦ by
-  unfold shiftMasks
-  rw [addWords_assoc (addWords masks completing), addWords_comm (fakeMask oodPoint p value),
-    ← addWords_assoc (addWords masks completing), addWords_cancel_right, addWords_cancel_right]
-
-/-- **The simulator opens the honest table plus the completed difference of the data**: at the
-shifted masks, the simulator's opened table is the honest prover's plus the table of the
-difference of the two data with the completing masks. -/
-theorem fake_opened_eq {n : Nat} (data : Vector K (2 ^ n)) (oodPoint : List E) (p : Vector E n)
-    (value : E) (completing masks : Vector K (2 ^ (n + 2))) :
-    (fakePick n).opened (shiftMasks oodPoint p value completing masks) oodPoint p value =
-      addWords ((realPick n data).opened masks oodPoint p value)
-        (Zk.table (addWords data (fakeData p value)) completing) := by
-  simp only [fakePick, realPick, shiftMasks]
-  rw [addWords_cancel_right, ← table_add, ← addWords_assoc, addWords_self, zero_addWords]
-
-/-- **The simulator commits the honest value**: if the simulator's shift cancels its data at the
-out-of-domain point, and the completing masks cancel the difference of the two data there, then
-at the shifted masks the simulator's committed table takes at that point the value of the honest
-prover's. -/
-theorem fake_committed_eval {n : Nat} (data : Vector K (2 ^ n)) (oodPoint : List E)
-    (p : Vector E n) (value : E) (completing masks : Vector K (2 ^ (n + 2)))
-    (hshift : evalWords (Zk.table (fakeData p value) (fakeMask oodPoint p value)) oodPoint = 0)
-    (hcompleting :
-      evalWords (Zk.table (addWords data (fakeData p value)) completing) oodPoint = 0) :
-    evalWords ((fakePick n).committed (shiftMasks oodPoint p value completing masks)) oodPoint =
-      evalWords ((realPick n data).committed masks) oodPoint := by
-  have e1 : (fakePick n).committed (shiftMasks oodPoint p value completing masks) =
-      addWords (addWords (Zk.table data masks)
-        (Zk.table (addWords data (fakeData p value)) completing))
-        (Zk.table (fakeData p value) (fakeMask oodPoint p value)) := by
-    simp only [fakePick, shiftMasks]
-    rw [← table_add, ← table_add, addWords_assoc data, addWords_cancel_right, addWords_self]
-  rw [e1, evalWords_add, evalWords_add, hshift, hcompleting, add_zero, add_zero]
-  rfl
-
-/-- **The simulator's shift cancels its data** at an out-of-domain point with no coordinate in
-`K`. -/
-theorem evalWords_fakeMask {good : (n logInvRate : Nat) → Vector E n → List E → Level0Coins → Prop}
-    (alg : AlgFacts good) {n logInvRate : Nat} (hvalid : ZkValid n logInvRate)
-    (oodPoint : List E) (hlen : oodPoint.length = n + 2)
-    (hood : (oodPoint.all fun x ↦ !inK x) = true) (p : Vector E n) (value : E) :
-    evalWords (Zk.table (fakeData p value) (fakeMask oodPoint p value)) oodPoint = 0 := by
-  have h := alg.existsOodMask n logInvRate hvalid oodPoint hlen hood (fakeData p value)
-  unfold fakeMask
-  split
-  · next h' => exact h'.choose_spec
-  · next h' => exact absurd h h'
-
-/-- **The simulator's data takes the claimed value** at a point that hides the data. -/
-theorem evalWords_fakeData {good : (n logInvRate : Nat) → Vector E n → List E → Level0Coins → Prop}
-    (alg : AlgFacts good) {n : Nat} (p : Vector E n) (hides : Zk.hides p = true) (value : E) :
-    evalWords (fakeData p value) p.toList = value := by
-  have h := alg.existsData n p hides value
-  unfold fakeData
-  split
-  · next h' => exact h'.choose_spec
-  · next h' => exact absurd h h'
 
 end LeanPcs.Zk
 

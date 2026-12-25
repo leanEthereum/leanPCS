@@ -11,10 +11,13 @@ import LeanPcs.Common.FieldLaws
 
 The challenges of an opening whose every draw is fresh, as an experiment with no oracle
 (`idealOpening`): the out-of-domain point is the first of `zkAttempts` uniform points with no
-coordinate in `K`; the point and the batching challenge are chosen from it, by any rule; the six
-fold challenges of level `0` are uniform; the opened positions follow any law.
+coordinate in `K` (`idealPoint`); the point and the batching challenge are chosen from it, by any rule; the six
+fold challenges of level `0` are uniform (`idealDraws`); the opened positions follow any law.
 
-* `idealOpening_foldInK_le`: a fold challenge is in `K` with probability at most `foldError`.
+* Events after draws (`prEvent_bind_le`, `prEvent_idealPoint_le`), and uniform draws by counting: a coordinate
+  in `K` (`prEvent_idealPoint_exists_inK_le`), a conjugate (`prEvent_uniform_conjugate_left_le`,
+  `prEvent_uniform_conjugate_right_le`), a zero of a lane (`prEvent_uniform_mleK_eq_zero_le`).
+* `idealOpening_eq`: the ideal opening as its draws in order.
 -/
 
 @[expose] public section
@@ -52,12 +55,6 @@ noncomputable def idealDraws {n : Nat} (choose : List E → Vector E n × E)
 noncomputable def idealOpening {n : Nat} (B : Vector E n → List E → Level0Coins → Prop)
     (choose : List E → Vector E n × E) (queries : ProbComp (List Nat)) : ProbComp Prop :=
   (fun y ↦ B y.1 y.2.1 y.2.2) <$> idealDraws choose queries
-
-/-! ## The error terms -/
-
-/-- **A fold challenge of level `0` in `K`**: six uniform challenges, each in `K` with
-probability `2^-128`. -/
-noncomputable def foldError : ℝ := 6 / 2 ^ 128
 
 /-! ## Events after draws -/
 
@@ -359,22 +356,6 @@ theorem idealOpening_eq {n : Nat} (B : Vector E n → List E → Level0Coins →
             pure (B (choose (List.ofFn w)).1 (List.ofFn w)
               ⟨(choose (List.ofFn w)).2, List.ofFn a, positions⟩) := by
   simp only [idealOpening, idealDraws, map_bind, map_pure]
-
-/-- **A fold challenge of the ideal opening is in `K`** with probability at most `foldError`. -/
-theorem idealOpening_foldInK_le {n : Nat} (choose : List E → Vector E n × E)
-    (queries : ProbComp (List Nat)) :
-    Pr{let b ← idealOpening (fun _ _ coins ↦ ∃ x ∈ coins.alphas, inK x = true) choose
-        queries}[b] ≤ ENNReal.ofReal foldError := by
-  rw [idealOpening_eq]
-  refine prEvent_bind_le _ _ fun w _ ↦ ?_
-  refine (prEvent_bind_mono _ _ (fun a ↦ pure (∃ i, inK (a i) = true)) fun a ↦ ?_).trans ?_
-  · refine prEvent_bind_le _ _ fun positions _ ↦ le_of_eq ?_
-    exact congrArg (fun P : Prop ↦ prEvent (pure P : ProbComp Prop))
-      (propext (by simp [List.mem_ofFn]))
-  · rw [bind_pure_comp]
-    refine (prEvent_uniform_exists_inK_le Spec.Whir.initialFold).trans
-      (ENNReal.ofReal_le_ofReal (le_of_eq ?_))
-    simp [foldError, Spec.Whir.initialFold]
 
 end LeanPcs.Zk
 

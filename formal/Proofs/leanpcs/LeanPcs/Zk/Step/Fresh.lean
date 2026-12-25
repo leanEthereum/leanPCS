@@ -9,10 +9,11 @@ public import LeanPcs.Common.TwoHash.Indiff.Support
 
 The Merkle-lazy game runs against the indifferentiability simulator over two lazily sampled
 random oracles, `H` and `F` (`lazyImpl plainBase`). This file reads that run a call at a time,
-for any computation and from any state of the simulator and of the cache.
+for any computation and from any state of the simulator and of the cache. The run of the remaining calls,
+the forward calls of `π` and the coins, is `LeanPcs.Zk.Masked.Step.LazyRun`'s.
 
-* `runS`: the run from a state of the simulator and a cache; `runS_hash`, `runS_perm`,
-  `runS_liftCoins`, `runS_note`, `runS_program`: the run of each call.
+* `runS`: the run from a state of the simulator and a cache; `runS_hash`, `runS_permQuery`, `runS_note`,
+  `runS_program`, `runS_coin`: the run of each call.
 * `simStep`: the simulator's answer to a call of `π` or `π⁻¹`; `simStep_hit`: an input it
   answered before gets the same answer, and nothing changes.
 * `Sized`: the simulator holds at most `N` edges and the cache at most `N` answers. A computation
@@ -90,13 +91,6 @@ theorem runS_permQuery (q : Common.PermutationQuery KeccakState) (s : RomSim) (c
   simp only [lazyImpl, plainBase, toRSpec, StateT.run_mk, simulateQ_map, simulateQ_query,
     OracleQuery.input_query, OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_map]
 
-/-- **A call of `π`** is the simulator's step on the bytes of the state. -/
-theorem runS_perm (x : KeccakState) (s : RomSim) (c : RomCache) :
-    runS (lazyOps.perm x) s c =
-      (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
-        simStep (.forward (state320Equiv x)) s c :=
-  runS_permQuery (.forward x) s c
-
 /-- **Recording the leaves of a planted tree** changes nothing. -/
 theorem runS_note (leaves : List Bytes) (s : RomSim) (c : RomCache) :
     runS (lazyOps.note leaves) s c = pure (((), s), c) := by
@@ -120,20 +114,6 @@ theorem runS_coin (n : Nat) (s : RomSim) (c : RomCache) :
     OracleQuery.cont_query, id_map, Common.advImpl2, StateT.run_monadLift, monadLift_self,
     plainBase, bind_pure_comp]
   rfl
-
-/-- **Coins** are drawn as they are, the states untouched. -/
-theorem runS_liftCoins {α : Type} (coins : Rpm.Coins α) (s : RomSim) (c : RomCache) :
-    runS (lazyOps.lift (Rpm.liftCoins coins)) s c = (fun a ↦ ((a, s), c)) <$> coins.toProbComp := by
-  induction coins with
-  | pure a => exact (runS_pure a s c).trans (by simp)
-  | query n k ih =>
-    have e : lazyOps.lift (Rpm.liftCoins (Rpm.Free.query n k)) =
-        liftM (LSpec.query (.inl (.inl n))) >>= fun i ↦ lazyOps.lift (Rpm.liftCoins (k i)) := by
-      simp only [lazyOps, Rpm.liftCoins, Rpm.Free.interp_query, Rpm.Free.bind_def,
-        Rpm.Free.interp_bind, Rpm.Free.interp_ask, askL]
-      rfl
-    rw [e, runS_bind, runS_coin, Rpm.Coins.toProbComp_query, bind_map_left, map_bind]
-    exact bind_congr fun i ↦ ih i
 
 /-! ## The simulator's step, case by case -/
 

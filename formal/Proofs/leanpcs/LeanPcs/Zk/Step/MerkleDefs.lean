@@ -3,14 +3,18 @@ module
 public import LeanPcs.Zk.Hybrids
 
 /-!
-# The Merkle-lazy step: its bad events and its parts
+# The bad events of the Merkle-lazy step
 
-`rom_close_lazy_of`: the Merkle-lazy step `RomCloseLazy` from three parts, each a statement here.
+The log that the bad events of the Merkle-lazy step read, and the events. The step and its parts
+(`RomCloseLazy`, `MerkleUntilBad`, `M1Le`, `M2Le`) are `LeanPcs.Zk.Masked.Step.MerkleDefs`'s.
 
-* `MerkleUntilBad`: hybrid `H1` (`romWorld`) and the Merkle-lazy world on the honest table are one
-  run until `H` is asked at the bytes of a planted leaf that is not opened (`M1`) or two planted
-  leaves have the same bytes (`M2`), events of the log of `lazyWorldLogged`.
-* `M1Le`, `M2Le`: the two events are rare.
+* `LazyEvent`: what the logged random oracles record: a query of `H` with its input, the leaves of a planted
+  tree, and the bytes of an opened leaf where `H` is programmed; `hashedEvent`: the query of `H` in a query of
+  the two random oracles.
+* `loggedBase`: `plainBase` with each query of `H`, each planted tree and each programmed point appended to a
+  log.
+* `M1`: `H` is queried at the bytes of a leaf of a planted tree that is not opened. `M2`: two leaves among
+  those of all the planted trees have the same bytes.
 -/
 
 @[expose] public section
@@ -48,14 +52,6 @@ noncomputable def loggedBase : RomBase (StateT (RomCache × List LazyEvent) Prob
     (s.1.cacheQuery (.inl (hKey data)) digest, s.2 ++ [.opened data])
   note leaves := modify fun s ↦ (s.1, s.2 ++ [.planted leaves])
 
-/-- **The Merkle-lazy world on the honest table with its log**: the bit, and the events in
-order. -/
-noncomputable def lazyWorldLogged (distinguisher : ZeroKnowledgeDistinguisher) :
-    ProbComp (Bool × List LazyEvent) :=
-  (fun r ↦ (r.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick distinguisher)).run'
-      (Common.SimState.init Common.KState320.zero)).run (∅, [])
-
 /-- **Bad event `M1`**: `H` is queried at the input of the hash for the bytes of a leaf of a
 planted tree (`hKey`), planted before or after the query, and not after that leaf was opened. -/
 def M1 (log : List LazyEvent) : Prop :=
@@ -64,41 +60,6 @@ def M1 (log : List LazyEvent) : Prop :=
 
 /-- **Bad event `M2`**: two leaves among those of all the planted trees have the same bytes. -/
 def M2 (log : List LazyEvent) : Prop := ¬ (log.flatMap LazyEvent.leaves).Nodup
-
-/-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
-def MerkleUntilBad : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let b ← romWorld distinguisher}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld false realPick distinguisher}[b = true] ≤
-        Pr{let b ← romWorld distinguisher}[b = true] +
-          Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2]
-
-/-- **`M1` is rare.** -/
-def M1Le : Prop :=
-  ∀ (distinguisher : ZeroKnowledgeDistinguisher) (Q : Nat), distinguisher.CallsAtMost Q →
-    Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2] ≤ ENNReal.ofReal (m1Error Q)
-
-/-- **`M2` is rare.** -/
-def M2Le : Prop :=
-  ∀ distinguisher : ZeroKnowledgeDistinguisher,
-    Pr{let z ← lazyWorldLogged distinguisher}[M2 z.2] ≤ ENNReal.ofReal m2Error
-
-/-- **The Merkle-lazy step from its parts.** -/
-theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
-    RomCloseLazy := by
-  intro distinguisher Q hD
-  have hbad : Pr{let z ← lazyWorldLogged distinguisher}[M1 z.2 ∨ M2 z.2] ≤
-      ENNReal.ofReal (lazyError Q) := by
-    refine (prEvent_or_le _ _ _).trans ?_
-    refine (add_le_add (hm1 distinguisher Q hD) (hm2 distinguisher)).trans ?_
-    rw [← ENNReal.ofReal_add
-      (by unfold m1Error leafBadError; push_cast; positivity)
-      (by unfold m2Error; positivity)]
-    exact ENNReal.ofReal_le_ofReal (by unfold lazyError; push_cast; exact le_rfl)
-  obtain ⟨h1, h2⟩ := huntil distinguisher
-  exact ⟨h1.trans (by gcongr), h2.trans (by gcongr)⟩
 
 end LeanPcs.Zk
 

@@ -9,11 +9,9 @@ public import Security.LeanPcs
 program. Here the script is a computation that asks its moves (`Script.moves`, in the free monad
 `Rpm.Free`), which an environment answers.
 
-* `Move`, `Script.moves`: the moves of a script and the script as a computation asking them. A
-  commitment shows the matrix (`Script.moves id`), or nothing: `Script.toIop`, the IOP view, whose
-  moves are the scalars and the opened rows.
-* `interp_moves_comap`: an environment that reads the committed matrices through a function
-  interprets the script as it interprets the script that shows that function of them.
+* `Move`, `Move.Answer`: the moves of a script and their answers.
+* `Script.moves shown`: the script as a computation asking them, a commitment showing `shown` of its
+  matrix: the matrix itself (`Word`), or nothing (`Unit`).
 -/
 
 @[expose] public section

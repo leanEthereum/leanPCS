@@ -1,6 +1,8 @@
 module
 
-public import LeanPcs.Zk.Step.M2Planted
+public import LeanPcs.Zk.Step.M2Defs
+public import LeanPcs.Zk.Step.MerkleDefs
+public import LeanPcs.Zk.Shapes
 public import LeanPcs.Zk.Step.Strategy
 
 /-!
@@ -12,7 +14,8 @@ the game as a strategy in an environment (`inRom_lazyGame`) applies to it.
 
 * `quietLog`: a log without its `planted` events, and `quiet_run`: the logged run of a computation
   of the game, its log read through `quietLog`, is its run on `quietBase`.
-* `M1On`: the bad event `M1` on a log with the planted leaves given apart, and `m1On_of_m1`.
+* `M1On`: the bad event `M1` on a log with the planted leaves given apart (`m1On_of_m1`,
+  `LeanPcs.Zk.Masked.Step.M1Quiet`).
 -/
 
 @[expose] public section
@@ -109,17 +112,6 @@ the bytes of one of the leaves, and not after that leaf was opened. -/
 def M1On (leaves : List Bytes) (log : List LazyEvent) : Prop :=
   ∃ data before after, log = before ++ LazyEvent.hashed (hKey data) :: after ∧
     LazyEvent.opened data ∉ before ∧ data ∈ leaves
-
-/-- **`M1` on a log is `M1On` on the log without the planted trees**, for any leaves that hold
-the planted ones. -/
-theorem m1On_of_m1 {log : List LazyEvent} {leaves : List Bytes}
-    (hleaves : ∀ data ∈ M2.planted log, data ∈ leaves) (h : M1 log) :
-    M1On leaves (quietLog log) := by
-  obtain ⟨data, before, after, rfl, hopen, event, hevent, hdata⟩ := h
-  refine ⟨data, quietLog before, quietLog after, ?_, ?_, ?_⟩
-  · simp [quietLog, LazyEvent.isPlanted]
-  · exact fun hmem ↦ hopen (List.mem_of_mem_filter hmem)
-  · exact hleaves data (List.mem_flatMap.2 ⟨event, hevent, hdata⟩)
 
 end LeanPcs.Zk
 
