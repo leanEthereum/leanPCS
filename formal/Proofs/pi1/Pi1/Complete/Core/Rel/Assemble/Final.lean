@@ -45,9 +45,9 @@ theorem usedFacts_of {trace : Trace} (hD : DeployedSizes trace) {b : Block} (hb 
   obtain ⟨hal, hr, hr'⟩ := hblk b hb
   obtain ⟨hr2, hr25⟩ := hr' hu
   have hsz := deployed_sizes hs
-  have hd : tDigits trace.shape = max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2 := rfl
+  have hd : digitCount trace.shape = max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2 := rfl
   exact ⟨by omega, hal, hr, hr2, hr25, by omega, by rw [hslm, hslb]; exact hsz.1,
-    logBytecode_le_tDigits (by rw [hslm, hslb]; exact hsz.2)⟩
+    logBytecode_le_digitCount (by rw [hslm, hslb]; exact hsz.2)⟩
 
 /-- **Every used block's relation holds** on the honest stacks. -/
 theorem used_rel (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes) (c beta gamma t : E)

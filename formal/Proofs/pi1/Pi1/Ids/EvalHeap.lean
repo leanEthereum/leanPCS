@@ -138,44 +138,41 @@ theorem successorsTakeE_eq (first : E) (next : E → E) (count : ℕ) :
   · subst h; rfl
   · rw [key]
 
-/-- The digits' count. -/
-def nD (S : Shape) : ℕ := max S.heap.h (S.constraintVars + 4) + 2
+theorem digitsAt_length (S : Shape) (t : E) : (digitsAt S t).length = digitCount S := by
+  simp [digitsAt, digitsE, successorsTakeE_eq, digitCount]
 
-theorem wOf_length (S : Shape) (t : E) : (wOf S t).length = nD S := by
-  simp [wOf, digitsE, successorsTakeE_eq, nD]
-
-theorem wOf_getD (S : Shape) (t : E) {l : ℕ} (hl : l < nD S) : (wOf S t).getD l 0 = (digitP l).eval t :=
+theorem digitsAt_getD (S : Shape) (t : E) {l : ℕ} (hl : l < digitCount S) : (digitsAt S t).getD l 0 = (digitP l).eval t :=
   digitsE_getD t _ l hl
 
-theorem wOf_bang (S : Shape) (t : E) {l : ℕ} (hl : l < nD S) : (wOf S t)[l]! = (digitP l).eval t := by
-  rw [list_getElem!_eq_getD, wOf_getD S t hl]
+theorem digitsAt_bang (S : Shape) (t : E) {l : ℕ} (hl : l < digitCount S) : (digitsAt S t)[l]! = (digitP l).eval t := by
+  rw [list_getElem!_eq_getD, digitsAt_getD S t hl]
 
 /-- Below `k`, `w.take k` reads as `w`. -/
 theorem take_getD (w : List E) {k l : ℕ} (hl : l < k) : (w.take k).getD l 0 = w.getD l 0 := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hl]
 
-theorem wtake_getD (S : Shape) (t : E) {k l : ℕ} (hk : k ≤ nD S) (hl : l < k) :
-    ((wOf S t).take k).getD l 0 = (digitP l).eval t := by
-  rw [take_getD _ hl, wOf_getD S t (by omega)]
+theorem wtake_getD (S : Shape) (t : E) {k l : ℕ} (hk : k ≤ digitCount S) (hl : l < k) :
+    ((digitsAt S t).take k).getD l 0 = (digitP l).eval t := by
+  rw [take_getD _ hl, digitsAt_getD S t (by omega)]
 
-theorem wtake_length (S : Shape) (t : E) {k : ℕ} (hk : k ≤ nD S) : ((wOf S t).take k).length = k := by
-  rw [List.length_take, wOf_length]; omega
+theorem wtake_length (S : Shape) (t : E) {k : ℕ} (hk : k ≤ digitCount S) : ((digitsAt S t).take k).length = k := by
+  rw [List.length_take, digitsAt_length]; omega
 
 /-! ## The relations at `t` -/
 
 /-- **`mainRelsE`** at round `0`'s challenges, `t` and the values. -/
 def mOf (D : Dep) (s : St4) (ch : List E) (t : E) (vals : List E) : MainRels :=
   mainRelsE D.shape (publicWords s.1) (squaresE (ch.getD 0 0) 4) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)
-    (ch.getD 2 0) t (wOf D.shape t) vals
+    (ch.getD 2 0) t (digitsAt D.shape t) vals
 
 /-- The active-row vanishing values `Z_act` of the tables at `t`. -/
 def activeOf (D : Dep) (s : St4) (t : E) : List E :=
   ((countBitsE D.shape.heights s.2).zip D.shape.heights).map fun (bs, r) ↦
-    activeVanishingFromBitsE (wOf D.shape t) bs r
+    activeVanishingFromBitsE (digitsAt D.shape t) bs r
 
 theorem relsAt_eq (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) :
     relsAt D s ch fd t vals = ((heapRelationsE D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0)
-      (wOf D.shape t) (mOf D s ch t vals) (mOf D s ch t vals).relations).1.push (ringRel D fd)).toList := rfl
+      (digitsAt D.shape t) (mOf D s ch t vals) (mOf D s ch t vals).relations).1.push (ringRel D fd)).toList := rfl
 
 /-- A heap block's mixed point `o_b + w`. -/
 def mixedOf (h : ℕ) (w : List E) (block : Block) : List E :=
@@ -261,7 +258,7 @@ variable (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E)
 
 /-- **A relation of `heapRelationsE`'s is one at `t`.** -/
 theorem mem_relsAt_of_heap {r : Relation E}
-    (h : r ∈ (heapRelationsE D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+    (h : r ∈ (heapRelationsE D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
       (mOf D s ch t vals) (mOf D s ch t vals).relations).1) : r ∈ relsAt D s ch fd t vals := by
   rw [relsAt_eq, Array.toList_push]
   exact List.mem_append_left _ (Array.mem_toList_iff.mpr h)
@@ -419,10 +416,10 @@ theorem blockSizes_eq (active w : List E) (m : MainRels) (blk : Block) :
 /-- **The heap's shape facts** the identities read: the blocks' heights and every chunk inside the digits. -/
 structure HeapOK (S : Shape) : Prop where
   blocks_r : ∀ b ∈ S.heap.blocks, b.r ≤ S.heap.h
-  sizes : ∀ b ∈ S.heap.blocks, ∀ e ∈ blockSizes b, e < nD S
-  cq : ∀ e ∈ chunks (constraintCount S), e < nD S
+  sizes : ∀ b ∈ S.heap.blocks, ∀ e ∈ blockSizes b, e < digitCount S
+  cq : ∀ e ∈ chunks (constraintCount S), e < digitCount S
 
-theorem h_lt_nD (S : Shape) : S.heap.h < nD S := by unfold nD; omega
+theorem h_lt_digitCount (S : Shape) : S.heap.h < digitCount S := by unfold digitCount; omega
 
 section Ids
 
@@ -446,51 +443,51 @@ theorem ev_heapAt (p : List E) (hp : IsPt D s ch fd t vals .c2 p) (P : ℕ → P
 
 omit H in
 theorem heap_mems :
-    let R := (heapRelationsE D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+    let R := (heapRelationsE D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
       (mOf D s ch t vals) (mOf D s ch t vals).relations).1
-    heapValRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∈ R ∧ treeRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∈ R ∧
-      rootRel D.shape (weightsOf (ch.getD 0 0)) (ch.getD 1 0) ∈ R ∧ cqRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∈ R :=
-  let h := heapRelationsE_mems D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+    heapValRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∈ R ∧ treeRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∈ R ∧
+      rootRel D.shape (weightsOf (ch.getD 0 0)) (ch.getD 1 0) ∈ R ∧ cqRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∈ R :=
+  let h := heapRelationsE_mems D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
     (mOf D s ch t vals) (mOf D s ch t vals).relations
   ⟨h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 /-- **The heap's value** is the heap's claim at the digits. -/
 theorem heapValue_eval : (mOf D s ch t vals).heapValue = (c2P D.shape c2 .heap digitP).eval t := by
   have hr := mem_relsAt_of_heap D s ch fd t vals (heap_mems (D := D) (s := s) (ch := ch) (t := t) (vals := vals)).1
-  have hc : ∀ tm ∈ (heapValRel D.shape (wOf D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
+  have hc : ∀ tm ∈ (heapValRel D.shape (digitsAt D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
     simp [heapValRel, term, Column.commitment]
   have hh := H.of hr .c2 (by simp [heapValRel, term, Column.commitment])
   simp only [RelHolds, heapValRel, term, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
     one_mul] at hh
   rw [← hh]
-  exact ev_heapAt H ((wOf D.shape t).take D.shape.heap.h) (isPt_of hr hc (List.mem_singleton_self _))
-    digitP (by rw [wtake_length _ _ (h_lt_nD _).le]) fun l hl ↦ by rw [wtake_getD _ _ (h_lt_nD _).le hl]
+  exact ev_heapAt H ((digitsAt D.shape t).take D.shape.heap.h) (isPt_of hr hc (List.mem_singleton_self _))
+    digitP (by rw [wtake_length _ _ (h_lt_digitCount _).le]) fun l hl ↦ by rw [wtake_getD _ _ (h_lt_digitCount _).le hl]
 
 /-- **The tree's identity at `t`.** -/
 theorem treeP_eval : (treeP D.shape c2).eval t = 0 := by
   have hr := mem_relsAt_of_heap D s ch fd t vals (heap_mems (D := D) (s := s) (ch := ch) (t := t) (vals := vals)).2.1
-  have hc : ∀ tm ∈ (treeRel D.shape (wOf D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
+  have hc : ∀ tm ∈ (treeRel D.shape (digitsAt D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
     simp [treeRel, term, Column.commitment]
   have hh := H.of hr .c2 fun tm htm ↦ ⟨by
     simp only [treeRel, term, List.mem_cons, List.not_mem_nil, or_false] at htm
     rcases htm with rfl | rfl | rfl | rfl <;> rfl, hc tm htm⟩
   have hv := heapValue_eval H
-  have hh0 := h_lt_nD D.shape
-  have hw1 : (wOf D.shape t)[1]! = (digitP 1).eval t := wOf_bang _ t (by unfold nD; omega)
-  have hwh := wOf_bang D.shape t hh0
-  have eS := ev_heapAt H (((wOf D.shape t).drop 1).take D.shape.heap.h)
-    (isPt_of hr hc (tm := term .heap (((wOf D.shape t).drop 1).take D.shape.heap.h) (wOf D.shape t)[1]!)
+  have hh0 := h_lt_digitCount D.shape
+  have hw1 : (digitsAt D.shape t)[1]! = (digitP 1).eval t := digitsAt_bang _ t (by unfold digitCount; omega)
+  have hwh := digitsAt_bang D.shape t hh0
+  have eS := ev_heapAt H (((digitsAt D.shape t).drop 1).take D.shape.heap.h)
+    (isPt_of hr hc (tm := term .heap (((digitsAt D.shape t).drop 1).take D.shape.heap.h) (digitsAt D.shape t)[1]!)
       (by simp [treeRel])) (fun l ↦ digitP (l + 1)) (by
-        simp only [List.drop_one, List.length_take, List.length_tail, wOf_length, le_inf_iff, Std.le_refl, true_and]
-        unfold nD; omega) fun l hl ↦ by
+        simp only [List.drop_one, List.length_take, List.length_tail, digitsAt_length, le_inf_iff, Std.le_refl, true_and]
+        unfold digitCount; omega) fun l hl ↦ by
     rw [take_getD _ hl, List.getD_eq_getElem?_getD, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
-      wOf_getD D.shape t (by omega), add_comm]
-  have eN := ev_heapAt H (((wOf D.shape t).take D.shape.heap.h).set 0 (((wOf D.shape t).take D.shape.heap.h)[0]! + 1))
-    (isPt_of hr hc (tm := term .heap (((wOf D.shape t).take D.shape.heap.h).set 0
-      (((wOf D.shape t).take D.shape.heap.h)[0]! + 1)) ((wOf D.shape t)[1]! * (mOf D s ch t vals).heapValue))
+      digitsAt_getD D.shape t (by omega), add_comm]
+  have eN := ev_heapAt H (((digitsAt D.shape t).take D.shape.heap.h).set 0 (((digitsAt D.shape t).take D.shape.heap.h)[0]! + 1))
+    (isPt_of hr hc (tm := term .heap (((digitsAt D.shape t).take D.shape.heap.h).set 0
+      (((digitsAt D.shape t).take D.shape.heap.h)[0]! + 1)) ((digitsAt D.shape t)[1]! * (mOf D s ch t vals).heapValue))
       (by simp [treeRel])) (fun l ↦ if l = 0 then digitP 0 + 1 else digitP l)
     (by simp only [List.length_set]; rw [wtake_length _ _ hh0.le]) fun l hl ↦ by
-      have hl' : l < ((wOf D.shape t).take D.shape.heap.h).length := by rw [wtake_length _ _ hh0.le]; exact hl
+      have hl' : l < ((digitsAt D.shape t).take D.shape.heap.h).length := by rw [wtake_length _ _ hh0.le]; exact hl
       rw [List.getD_eq_getElem?_getD, List.getElem?_set]
       by_cases h0 : l = 0
       · subst h0
@@ -498,13 +495,13 @@ theorem treeP_eval : (treeP D.shape c2).eval t = 0 := by
         rw [list_getElem!_eq_getD, wtake_getD _ _ hh0.le hl]
       · rw [ite_eq_right (Ne.symm h0), ← List.getD_eq_getElem?_getD, wtake_getD _ _ hh0.le hl]
         simp [h0]
-  have eQ0 := ev_c2 H (.treeQuotient 0) rfl (fun _ h ↦ by cases h) ((wOf D.shape t).take D.shape.heap.h)
-    (isPt_of hr hc (tm := term (.treeQuotient 0) ((wOf D.shape t).take D.shape.heap.h) (wOf D.shape t)[D.shape.heap.h]!)
+  have eQ0 := ev_c2 H (.treeQuotient 0) rfl (fun _ h ↦ by cases h) ((digitsAt D.shape t).take D.shape.heap.h)
+    (isPt_of hr hc (tm := term (.treeQuotient 0) ((digitsAt D.shape t).take D.shape.heap.h) (digitsAt D.shape t)[D.shape.heap.h]!)
       (by simp [treeRel])) digitP
     (by simp only [colV, ↓reduceIte]; rw [wtake_length _ _ hh0.le]) fun l hl ↦ by
       rw [wtake_getD _ _ hh0.le (by simpa [colV] using hl)]
   have eQ1 := ev_c2 H (.treeQuotient 1) rfl (fun _ h ↦ by cases h) []
-    (isPt_of hr hc (tm := term (.treeQuotient 1) [] ((wOf D.shape t)[D.shape.heap.h]! * (wOf D.shape t)[D.shape.heap.h]!))
+    (isPt_of hr hc (tm := term (.treeQuotient 1) [] ((digitsAt D.shape t)[D.shape.heap.h]! * (digitsAt D.shape t)[D.shape.heap.h]!))
       (by simp [treeRel])) digitP (by simp [colV]) fun l hl ↦ by simp [colV] at hl
   simp only [RelHolds, treeRel, term, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero] at hh
   rw [eS, eN, eQ0, eQ1, hv, hw1, hwh] at hh
@@ -536,7 +533,7 @@ theorem cq_eval (hS : HeapOK D.shape) :
     (mOf D s ch t vals).constraintValue =
       (quotP D.shape c2 Column.constraintQuotient (chunks (constraintCount D.shape))).eval t := by
   have hr := mem_relsAt_of_heap D s ch fd t vals (heap_mems (D := D) (s := s) (ch := ch) (t := t) (vals := vals)).2.2.2
-  have hc : ∀ tm ∈ (cqRel D.shape (wOf D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
+  have hc : ∀ tm ∈ (cqRel D.shape (digitsAt D.shape t) (mOf D s ch t vals)).terms, tm.column.commitment = .c2 := by
     intro tm htm
     simp only [cqRel, quotientTermsE_eq] at htm
     obtain ⟨i, -, h1, -, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
@@ -546,34 +543,34 @@ theorem cq_eval (hS : HeapOK D.shape) :
     obtain ⟨i, -, -, -, h3⟩ := mem_qTermsR _ _ _ _ _ tm htm
     exact h3, hc tm htm⟩
   simp only [RelHolds, cqRel, quotientTermsE_eq] at hh
-  rw [← hh, qTerms_eval D.shape c2 _ (wOf D.shape t) t _ _ 0 1 (fun i hi ↦ ?_) (fun i hi ↦ ?_), one_mul]
+  rw [← hh, qTerms_eval D.shape c2 _ (digitsAt D.shape t) t _ _ 0 1 (fun i hi ↦ ?_) (fun i hi ↦ ?_), one_mul]
   · simp only [zero_add]
   · have he := hS.cq _ (Base.getD_mem' hi)
-    obtain ⟨tm, htm, -, h2⟩ := qTermsR_get Column.constraintQuotient (wOf D.shape t) _ 0 1 i hi
-    have hp : IsPt D s ch fd t vals .c2 ((wOf D.shape t).take ((chunks (constraintCount D.shape)).getD i 0)) :=
+    obtain ⟨tm, htm, -, h2⟩ := qTermsR_get Column.constraintQuotient (digitsAt D.shape t) _ 0 1 i hi
+    have hp : IsPt D s ch fd t vals .c2 ((digitsAt D.shape t).take ((chunks (constraintCount D.shape)).getD i 0)) :=
       h2 ▸ isPt_of hr hc (by simp only [cqRel, quotientTermsE_eq]; exact htm)
     refine ev_c2 H _ rfl (fun _ h ↦ by cases h) _ hp digitP (by simp only [colV, zero_add]; rw [wtake_length _ _ he.le])
       fun l hl ↦ ?_
     rw [wtake_getD _ _ he.le (by simpa [colV] using hl)]
-  · exact wOf_bang _ _ (hS.cq _ (Base.getD_mem' hi))
+  · exact digitsAt_bang _ _ (hS.cq _ (Base.getD_mem' hi))
 
 /-- **A heap block's leaf relation at `t`**: `R(o_b + t) · pull + scale · Q_b(t) = push`. -/
 theorem block_eval (hS : HeapOK D.shape) (bi : Block × ℕ) (hbi : bi ∈ D.shape.heap.blocks.zipIdx) :
-    (blockPPCS (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals) bi.1).1 *
+    (blockPPCS (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals) bi.1).1 *
         (c2P D.shape c2 .heap (mixP bi.1)).eval t +
-      (blockPPCS (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals) bi.1).2.2.2 *
+      (blockPPCS (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals) bi.1).2.2.2 *
         (quotP D.shape c2 (Column.leafQuotient bi.2)
-          (chunks (blockPPCS (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals) bi.1).2.2.1)).eval t =
-      (blockPPCS (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals) bi.1).2.1 := by
-  generalize hX : blockPPCS (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals) bi.1 = X
-  have hmem := (heapRelationsE_mems D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+          (chunks (blockPPCS (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals) bi.1).2.2.1)).eval t =
+      (blockPPCS (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals) bi.1).2.1 := by
+  generalize hX : blockPPCS (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals) bi.1 = X
+  have hmem := (heapRelationsE_mems D.shape (activeOf D s t) (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
     (mOf D s ch t vals) (mOf D s ch t vals).relations).2.2.2.2.2 bi hbi
   have hr := mem_relsAt_of_heap D s ch fd t vals hmem
   rw [blockRelE_eq, hX] at hr
   have hblk : D.shape.heap.blocks.getD bi.2 default = bi.1 := getD_of_mem_zipIdx default hbi
   have hbm : bi.1 ∈ D.shape.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
-  have hc : ∀ tm ∈ (⟨term .heap (mixedOf D.shape.heap.h (wOf D.shape t) bi.1) X.1 ::
-      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (wOf D.shape t) (chunks X.2.2.1) 0 X.2.2.2, X.2.1⟩ :
+  have hc : ∀ tm ∈ (⟨term .heap (mixedOf D.shape.heap.h (digitsAt D.shape t) bi.1) X.1 ::
+      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (digitsAt D.shape t) (chunks X.2.2.1) 0 X.2.2.2, X.2.1⟩ :
         Relation E).terms, tm.twist = 0 ∧ tm.column.commitment = .c2 := by
     intro tm htm
     rcases List.mem_cons.mp htm with rfl | htm
@@ -582,26 +579,26 @@ theorem block_eval (hS : HeapOK D.shape) (bi : Block × ℕ) (hbi : bi ∈ D.sha
       exact ⟨h3, by rw [h1]; rfl⟩
   have hh := H.of hr .c2 hc
   simp only [RelHolds, List.map_cons, List.sum_cons, term] at hh
-  have hsz : ∀ e ∈ chunks X.2.2.1, e < nD D.shape := fun e he ↦
-    hS.sizes _ hbm e (by rw [blockSizes_eq (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals), hX]; exact he)
+  have hsz : ∀ e ∈ chunks X.2.2.1, e < digitCount D.shape := fun e he ↦
+    hS.sizes _ hbm e (by rw [blockSizes_eq (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals), hX]; exact he)
   have hsz' : blockSizes bi.1 = chunks X.2.2.1 := by
-    rw [blockSizes_eq (activeOf D s t) (wOf D.shape t) (mOf D s ch t vals), hX]
-  rw [qTerms_eval D.shape c2 _ (wOf D.shape t) t _ _ 0 X.2.2.2 (fun i hi ↦ ?_)
-    (fun i hi ↦ wOf_bang _ _ (hsz _ (Base.getD_mem' hi)))] at hh
-  · have eR := ev_heapAt H (mixedOf D.shape.heap.h (wOf D.shape t) bi.1)
+    rw [blockSizes_eq (activeOf D s t) (digitsAt D.shape t) (mOf D s ch t vals), hX]
+  rw [qTerms_eval D.shape c2 _ (digitsAt D.shape t) t _ _ 0 X.2.2.2 (fun i hi ↦ ?_)
+    (fun i hi ↦ digitsAt_bang _ _ (hsz _ (Base.getD_mem' hi)))] at hh
+  · have eR := ev_heapAt H (mixedOf D.shape.heap.h (digitsAt D.shape t) bi.1)
       (isPt_of hr (fun tm htm ↦ (hc tm htm).2) List.mem_cons_self) (mixP bi.1) (by simp [mixedOf]) fun l hl ↦ by
         simp only [mixedOf, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hl, Option.map_some,
           Option.getD_some, mixP]
         split_ifs
-        · rw [Polynomial.eval_add, eval_C, wOf_bang D.shape t (by have := h_lt_nD D.shape; omega)]
+        · rw [Polynomial.eval_add, eval_C, digitsAt_bang D.shape t (by have := h_lt_digitCount D.shape; omega)]
         · rw [eval_C]
     rw [eR] at hh
     have e0 : (fun c ↦ Column.leafQuotient bi.2 (0 + c)) = Column.leafQuotient bi.2 := funext fun c ↦ by rw [zero_add]
     rw [e0] at hh
     linear_combination hh
   · have he := hsz _ (Base.getD_mem' hi)
-    obtain ⟨tm, htm, -, h2⟩ := qTermsR_get (fun chunk ↦ Column.leafQuotient bi.2 chunk) (wOf D.shape t) _ 0 X.2.2.2 i hi
-    have hp : IsPt D s ch fd t vals .c2 ((wOf D.shape t).take ((chunks X.2.2.1).getD i 0)) :=
+    obtain ⟨tm, htm, -, h2⟩ := qTermsR_get (fun chunk ↦ Column.leafQuotient bi.2 chunk) (digitsAt D.shape t) _ 0 X.2.2.2 i hi
+    have hp : IsPt D s ch fd t vals .c2 ((digitsAt D.shape t).take ((chunks X.2.2.1).getD i 0)) :=
       h2 ▸ isPt_of hr (fun tm htm ↦ (hc tm htm).2) (List.mem_cons_of_mem _ htm)
     refine ev_c2 H _ rfl (fun _ h ↦ by cases h) _ hp digitP ?_ fun l hl ↦ ?_
     · simp only [colV, hblk, hsz', zero_add]

@@ -133,9 +133,6 @@ def sevenOf (shape : Shape) (c1 setup : Array K) (c2 : C2Data) (alphas : List E)
     (sum + factor * mleLimbs c2Layout c2.words (.constraintQuotient c) w, factor * w.getD e 0)) ((0 : E), (1 : E))
   [memAt.getD 3 0, addressAt, memoryPull, finalAt, bytecodePull, heapAt, constraintAt]
 
-/-- The digits' count the verifier and the prover take. -/
-def digitCount (shape : Shape) : Nat := max shape.heap.h (shape.constraintVars + 4) + 2
-
 /-- **The honest values split**: the tables', then seven, at the prover's digits. -/
 theorem valuesAt_split (trace : Trace) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta t : E) :
     valuesAt trace c1 setup c2 alphas beta t =

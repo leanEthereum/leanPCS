@@ -775,7 +775,7 @@ theorem reduce_obsEq_of (shape : Shape) (hv : shape.validate = true) (pw : List 
     roundAt_front_vals shape hzc hlc, drop_front shape hzc hlc, flockPointE_front shape hzc hlc, hi, ho, hs1, hs2, hfr,
     hd7, Option.getD_some, heapFold_snd, ← leafChunksOf_eq, Array.empty_append, List.toList_toArray, hbv, List.map_map,
     List.getD_cons_succ, List.getD_cons_zero]
-  simp only [heapBlockStepE_fields, finalE.valsChalOf, Function.comp_def, List.headD_cons, Prod.mk.eta,
+  simp only [heapBlockStepE_fields, valsChal, Function.comp_def, List.headD_cons, Prod.mk.eta,
     List.map_id']
 
 /-- **π1-rec4's verifier runs as its chain program**, at the reference shapes (128 and 8 signatures): `reduce` is

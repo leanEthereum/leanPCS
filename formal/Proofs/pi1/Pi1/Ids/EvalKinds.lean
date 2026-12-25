@@ -173,11 +173,11 @@ theorem kind_of_pts {w y fp : List E} {r : Relation E}
 
 theorem mem_relsAt_cases (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) (r : Relation E)
     (hr : r ∈ relsAt D s ch fd t vals) :
-    r = ringRel D fd ∨ r ∈ (mOf D s ch t vals).relations ∨ r = heapValRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
-      r = treeRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
+    r = ringRel D fd ∨ r ∈ (mOf D s ch t vals).relations ∨ r = heapValRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
+      r = treeRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
       r = rootRel D.shape (weightsOf (ch.getD 0 0)) (ch.getD 1 0) ∨
-      r = cqRel D.shape (wOf D.shape t) (mOf D s ch t vals) ∨
-      ∃ bi ∈ D.shape.heap.blocks.zipIdx, r = blockRelE D.shape.heap.h (activeOf D s t) (wOf D.shape t)
+      r = cqRel D.shape (digitsAt D.shape t) (mOf D s ch t vals) ∨
+      ∃ bi ∈ D.shape.heap.blocks.zipIdx, r = blockRelE D.shape.heap.h (activeOf D s t) (digitsAt D.shape t)
         (mOf D s ch t vals) bi := by
   rw [relsAt_eq, Array.toList_push] at hr
   rcases List.mem_append.mp hr with hr | hr
@@ -186,7 +186,7 @@ theorem mem_relsAt_cases (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (
 
 /-- **The relations at `t`, every one, by kind.** -/
 theorem relsAt_kinds (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals : List E) :
-    ∀ r ∈ relsAt D s ch fd t vals, Kind (wOf D.shape t) (yOf D.shape t) (flockPointAt D.κ fd) r := by
+    ∀ r ∈ relsAt D s ch fd t vals, Kind (digitsAt D.shape t) (yOf D.shape t) (flockPointAt D.κ fd) r := by
   intro r hr
   rcases mem_relsAt_cases D s ch fd t vals r hr with rfl | hm | rfl | rfl | rfl | rfl | ⟨bi, -, rfl⟩
   · refine ⟨fun _ tm htm ↦ ?_, fun tm htm j hj ↦ ?_⟩

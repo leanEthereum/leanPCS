@@ -10,7 +10,7 @@ public import Pi1.Ids.EvalCore
 * **`badBeta_subset`**: for given weights, every degenerate `β` (`BadBeta`) is the fingerprint without `β` of one of
   the `|pulled| + 1` tuples (`β + v = 0` iff `β = v` in characteristic two): at most `|pulled| + 1` of them.
 * **`badT_subset`**, **`badT_card`**: every degenerate `t` is one of the `2^R` points `ω_j`, `j < 2^R`,
-  `R = tDigits shape`.
+  `R = digitCount shape`.
 -/
 
 @[expose] public section

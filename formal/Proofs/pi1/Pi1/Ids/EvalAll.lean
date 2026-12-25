@@ -34,8 +34,8 @@ include H
 omit H in
 /-- A table's digits are a point of `C1`'s relations, where the values suffice. -/
 theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : ℕ) (ho : o < 6) :
-    IsPt D s ch fd t vals .c1 ((wOf D.shape t).take (D.shape.heights.getD o 0)) := by
-  obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+    IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take (D.shape.heights.getD o 0)) := by
+  obtain ⟨-, -, -, h4⟩ := mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
     tables (#[], #[]) vals hlen
   obtain ⟨v, hv1, -, hv3⟩ := h4 o (by rw [tables_lengthE]; exact ho)
   have htab : tables[o]'(by rw [tables_lengthE]; exact ho) = tables.getD o default :=
@@ -46,7 +46,7 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
   have hlin : LinTable (tables.getD o default) = true := List.all_eq_true.mp linTable_tables _ hmem
   obtain ⟨c0, hc0⟩ := List.exists_mem_of_ne_nil _ (sentColumns_ne o ho)
   obtain ⟨v0, hv0⟩ := tablePartE_sentRel _ hlin (D.shape.heights.getD (tables.getD o default).opcode 0)
-    (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t) v hv1 c0 hc0
+    (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t) v hv1 c0 hc0
   have hr : _ ∈ relsAt D s ch fd t vals := mem_relsAt_of_main (by
     rw [mOf_relations]
     have h' : _ ∈ (tfOf D ch t vals).2 := hv3 _ hv0
@@ -58,8 +58,8 @@ theorem isPt_table (hlen : (tables.map tableReadsE).sum ≤ vals.length) (o : �
 
 omit H in
 /-- The memory's digits are a point of `C1`'s relations. -/
-theorem isPt_memory : IsPt D s ch fd t vals .c1 ((wOf D.shape t).take D.shape.logMemory) := by
-  have hr : (⟨[term (.memory 3) ((wOf D.shape t).take D.shape.logMemory) 1], (restOf vals).getD 0 0⟩ : Relation E) ∈
+theorem isPt_memory : IsPt D s ch fd t vals .c1 ((digitsAt D.shape t).take D.shape.logMemory) := by
+  have hr : (⟨[term (.memory 3) ((digitsAt D.shape t).take D.shape.logMemory) 1], (restOf vals).getD 0 0⟩ : Relation E) ∈
       relsAt D s ch fd t vals := mem_relsAt_of_main (by rw [mOf_relations]; simp)
   exact isPt_of hr (by simp [term, Column.commitment]) (List.mem_singleton_self _)
 
@@ -99,16 +99,16 @@ theorem wP_eval (hE : EvalShape D)
   · rw [mul_eq_zero]
     right
     set CR := constraintRelationE D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t
-      (wOf D.shape t) ((restOf vals).getD 6 0) with hCR
+      (digitsAt D.shape t) ((restOf vals).getD 6 0) with hCR
     have hcr : CR ∈ relsAt D s ch fd t vals := mem_relsAt_of_main (by rw [mOf_relations]; simp [hCR])
     have hct := constraintRelationE_cterms D.shape (tfOf D ch t vals).1.toList (publicWords s.1) (ch.getD 2 0) t
-      (wOf D.shape t) ((restOf vals).getD 6 0)
+      (digitsAt D.shape t) ((restOf vals).getD 6 0)
     have hold := H.of hcr .c1 fun tm htm ↦ ⟨(hct tm htm).1, (hct tm htm).2.1⟩
-    have hsize := (mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (wOf D.shape t)
+    have hsize := (mfold_spec D.shape.heights (weightsOf (ch.getD 0 0)) (ch.getD 1 0) (digitsAt D.shape t)
       tables (#[], #[]) vals hlen).1
     have hparts : (tfOf D ch t vals).1.toList.length = 6 := by
       rw [Array.length_toList]; exact hsize.trans (by simp [tables_lengthE])
-    have hev : EvOK D.shape c1 t (wOf D.shape t) (evAt D s c1 ch fd c2 t vals) (yOf D.shape t)
+    have hev : EvOK D.shape c1 t (digitsAt D.shape t) (evAt D s c1 ch fd c2 t vals) (yOf D.shape t)
         (fun tm ↦ tm ∈ CR.terms) := by
       refine ⟨fun o ho c ↦ ?_, fun o ho ↦ ?_, fun k ↦ ?_, fun j g hg ↦ ?_⟩
       · exact ev_c1w H (.table o c) rfl (fun _ h ↦ by cases h) _ (hE.main.heights o ho).le le_rfl
@@ -126,7 +126,7 @@ theorem wP_eval (hE : EvalShape D)
       unfold sentVal
       rw [← this, List.getD_eq_getElem?_getD, Array.getElem?_toList, getElem!_def]
       rcases (tfOf D ch t vals).1[o]? with _ | x <;> rfl
-    have hread := constraintRelationE_read D.shape c1 (ch.getD 2 0) t (wOf D.shape t) (evAt D s c1 ch fd c2 t vals)
+    have hread := constraintRelationE_read D.shape c1 (ch.getD 2 0) t (digitsAt D.shape t) (evAt D s c1 ch fd c2 t vals)
       (publicWords s.1) ((restOf vals).getD 6 0) (tfOf D ch t vals).1.toList hparts hsent rfl (yOf D.shape t)
       (fun tm ↦ tm ∈ CR.terms) hev (fun tm h ↦ h) rfl
     rw [← hCR] at hread
@@ -134,7 +134,7 @@ theorem wP_eval (hE : EvalShape D)
     rw [hold] at hread
     have hcv := cq_eval H hE.heap
     rw [mOf_constraintValue] at hcv
-    rw [hcv, wOf_bang _ _ (show D.shape.constraintVars < nD D.shape by unfold nD; omega)] at hread
+    rw [hcv, digitsAt_bang _ _ (show D.shape.constraintVars < digitCount D.shape by unfold digitCount; omega)] at hread
     have hsum : (((constraintsP D.shape c1 (publicWords s.1)).zipIdx.map fun mw ↦
         C (ch.getD 2 0 ^ mw.2) * mw.1.1 * mw.1.2).sum).eval t =
         cSum (ch.getD 2 0) t 0 (constraintsP D.shape c1 (publicWords s.1)) := by

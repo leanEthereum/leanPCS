@@ -38,10 +38,6 @@ theorem filterMap_combine_get (rels : List (Relation E)) (rho : E) (h1 : (combin
 
 /-! ## The batch's openings -/
 
-/-- A stack's layout by its commitment (`batch`'s lookup). -/
-def layoutOf (layouts : List (Commitment × StackLayout)) (c : Commitment) : StackLayout :=
-  ((layouts.find? (·.1 == c)).map (·.2)).getD default
-
 theorem batchEndE_fst (combined : List (Commitment × Combined E)) (layouts : List (Commitment × StackLayout))
     (ringMap : List E) (lambda : E) (r : List E) (last : E) (values : List E) :
     (batchEndE combined layouts ringMap lambda r last values).1 =
@@ -167,7 +163,7 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
     rw [hD, ← hP, roundAt, List.getD_append_right _ _ _ _ (le_refl _), Nat.sub_self]; rfl
   have hdr : ([x0] ++ dF ++ [xc, xv] ++ dB).drop (c2Round shape + 2) = dB := by
     rw [hD, ← hP, drop_length_add]; rfl
-  have hrs : ((dB.map finalE.valsChalOf).length = (batchVars shape) / 2 + (batchVars shape) % 2) := by
+  have hrs : ((dB.map valsChal).length = (batchVars shape) / 2 + (batchVars shape) % 2) := by
     rw [List.length_map, hBl]; unfold batchRounds; split_ifs with h <;> simp <;> omega
   simp only [prog, finalE, hr0, hr2, hdr, heapRelationsE_snd, List.toList_toArray]
   have hbv : batchVarsOf (stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape))
@@ -178,7 +174,7 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   case h3 => exact combineE_isSome _ _ _ (exists_push _ _ (heapRelationsE_mono _ _ _ _ _ _ _ (mainRelsE_setup _ _ _ _ _ _
     _ _ _)))
   simp only [List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil]
-  have hlen : ∀ c, (sumcheckPairsE c 2 (batchVars shape) (dB.map finalE.valsChalOf)).1.length = batchVars shape :=
+  have hlen : ∀ c, (sumcheckPairsE c 2 (batchVars shape) (dB.map valsChal)).1.length = batchVars shape :=
     fun c ↦ length_sumcheckPairsE c _ _ hrs
   have h1 := stack_le_batchVars shape (.c1, StackLayout.new (c1Columns shape)) (by simp [stackLayouts])
   have h2 := stack_le_batchVars shape (.c2, StackLayout.new (c2ColumnsOf shape)) (by simp [stackLayouts])

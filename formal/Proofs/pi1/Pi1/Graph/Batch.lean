@@ -193,17 +193,14 @@ theorem post_row (c : EqCache Nat) (id : Nat) (point : List Nat) (len twist : Na
   unfold EqCache.row
   pfinb (post_twistedPoint id point twist c), (by first | exact ⟨rfl, rfl⟩ | assumption)
 
-/-- A column's variables in a layout (`weightPart`'s). -/
-def colVarsIn (layout : StackLayout) (col : Column) : Nat := ((layout.limbs col).head?.map (·.2.1)).getD 0
-
 /-- The columns summed so far, each with its variables. -/
 abbrev PartsOk (layout : StackLayout) (parts : List (Column × Nat × Nat)) : Prop :=
-  ∀ e ∈ parts, e.2.1 = colVarsIn layout e.1
+  ∀ e ∈ parts, e.2.1 = Ids.lv layout e.1
 
 theorem post_weightPart (layout : StackLayout) (basis : List Nat) (parts : List (Column × Nat × Nat))
     (cache : EqCache Nat) (column : Column) (hp : PartsOk layout parts) :
     Post (weightPart (M := RecordM) layout basis parts cache column) fun res ↦
-      res.1.1 = colVarsIn layout column ∧ PartsOk layout res.2.1 ∧ CacheFix cache res.2.2 := by
+      res.1.1 = Ids.lv layout column ∧ PartsOk layout res.2.1 ∧ CacheFix cache res.2.2 := by
   unfold weightPart
   split
   next fst vars sum hf =>
@@ -239,7 +236,7 @@ theorem post_weightPart (layout : StackLayout) (basis : List Nat) (parts : List 
 long. -/
 abbrev RingOk (claim : Combined Nat) (layout : StackLayout) (n : Nat) (t : Column × Nat × Nat × Nat) : Prop :=
   t.2.2.1 = ringTwist → (∀ j, t.1 ≠ .qflockSlot j) →
-    colVarsIn layout t.1 ≤ (claim.points.getD t.2.1 []).length ∧ colVarsIn layout t.1 ≤ n
+    Ids.lv layout t.1 ≤ (claim.points.getD t.2.1 []).length ∧ Ids.lv layout t.1 ≤ n
 
 /-- A row of `weightAt` of the ring twist is at most its point's and the batch point's length. -/
 abbrev RowOk (claim : Combined Nat) (n : Nat) (e : (Nat × Nat × Nat) × Nat) : Prop :=
@@ -300,7 +297,7 @@ theorem sim_weightAt {w : Val} {claim : Combined Nat} {claim' : Combined E} (hc 
       refine Post.bind (post_weightPart layout basis parts c column hparts') fun res hres ↦ ?_
       obtain ⟨⟨vars, sum⟩, parts'', c'⟩ := res
       obtain ⟨hv, hparts'', hfix⟩ := hres
-      have hv' : vars = colVarsIn layout column := hv
+      have hv' : vars = Ids.lv layout column := hv
       have hnew : ∀ s, RowOk claim r.length ((p, vars, twist), s) := fun s htw ↦ by
         rw [hv']
         exact hx htw fun j h ↦ hcol j h
@@ -398,7 +395,7 @@ theorem sim_batch {w : Val} {combined : List (Commitment × Combined Nat)}
     (layouts : List (Commitment × StackLayout)) {ringMap : List Nat} {ringMap' : List E}
     (hm : Rel.R w ringMap ringMap') {lambda : Nat} {lambda' : E} (hl : Rel.R w lambda lambda')
     (hring : ∀ cc ∈ combined, ∀ t ∈ cc.2.terms,
-      RingOk cc.2 (Pi1.Hazard.layoutAt layouts cc.1) (Pi1.Sound.Code.batchVarsOf layouts) t) :
+      RingOk cc.2 (Pi1.Sound.Code.layoutOf layouts cc.1) (Pi1.Sound.Code.batchVarsOf layouts) t) :
     SimAt env w (batch (M := RecordM) combined layouts ringMap lambda)
       (batch (M := ChannelM Id) combined' layouts ringMap' lambda') := by
   have hlen : combined'.length = combined.length := (rel_length' hc).symm

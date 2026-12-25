@@ -104,7 +104,7 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
     (hy : ¬ s.BadY) :
     ∀ c, ∀ r ∈ mine s.rels c,
       RelReads (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2)
-        (Pi1.Complete.layoutOf s.out.layouts c) s.out.ringMap (batchVarsOf s.out.layouts) (s.stacks c)
+        (Sound.Code.layoutOf s.out.layouts c) s.out.ringMap (batchVarsOf s.out.layouts) (s.stacks c)
         (mergedPoint (mine s.rels c)) r := by
   intro c r hr
   have hr' := hr
@@ -131,14 +131,14 @@ theorem relReads_of (P : CorePieces) (hD : deployment.shape ∈ shapes) (hV : ch
 
 /-- The layout of `C2` is `StackLayout.new` of `c2ColumnsOf`. -/
 theorem layoutOf_c2 (S : Shape) :
-    Pi1.Complete.layoutOf (layoutsOf S) .c2 = StackLayout.new (c2ColumnsOf S) := by
+    Sound.Code.layoutOf (layoutsOf S) .c2 = StackLayout.new (c2ColumnsOf S) := by
   show StackLayout.new (c2Columns S.heap.h (chunks (constraintCount S)) (Pi1.Ids.leafChunksOf S)) = _
   rw [Pi1.Ids.leafChunksOf_code]
   rfl
 
 /-- **Every stack has variables**, at the reference shapes. -/
 theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
-    0 < (Pi1.Complete.layoutOf (layoutsOf deployment.shape) c).vars := by
+    0 < (Sound.Code.layoutOf (layoutsOf deployment.shape) c).vars := by
   have h1 : (StackLayout.new (c1Columns deployment.shape)).vars = (c1Shape deployment.shape).n := rfl
   have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = (setupShape deployment.shape).n := rfl
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD

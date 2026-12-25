@@ -180,7 +180,7 @@ theorem ringReads_holds : RingReads := by
   have hring := FlockCore.ringInnerHolds_dep D hV64 (ringMapOf s.pointDraw s.late)
     (mergedPoint (mine s.rels .c1) s.point) s.c1.words.toArray ((qflockOf s.trace).map (·.lane)) new c hnew
     (ringMap_length s) hκ hMPt hq
-  have e1 : Pi1.Ids.layoutOf D.shape .c1 = Pi1.Complete.layoutOf (layoutsOf deployment.shape) .c1 := by
+  have e1 : Pi1.Ids.layoutOf D.shape .c1 = Sound.Code.layoutOf (layoutsOf deployment.shape) .c1 := by
     show Pi1.Ids.layoutOf s.trace.shape .c1 = _
     unfold Pi1.Ids.layoutOf
     rw [hL]

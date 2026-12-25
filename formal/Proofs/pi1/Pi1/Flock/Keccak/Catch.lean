@@ -129,13 +129,13 @@ include hF
 /-- The parsed run's zerocheck point is the code's `eq` factors. -/
 theorem kEs_getD (t : Fin (3 + 11 + κ)) :
     (kEs done).getD t none = some (Front.τ (kSetup F κ) (parseK κ done) t) := by
-  have hlen : (Flock.fixedChallenges ++ kSampled done).length = 3 + 11 + κ := by
-    simp only [List.length_append, length_fixedChallenges, kSampled, hF.r0]
+  have hlen : (Flock.fixedChallenges ++ sampMain done).length = 3 + 11 + κ := by
+    simp only [List.length_append, length_fixedChallenges, sampMain, hF.r0]
     omega
   have ht := t.isLt
-  have e1 : (kEs done).getD t none = some ((Flock.fixedChallenges ++ kSampled done).getD t 0) := by
+  have e1 : (kEs done).getD t none = some ((Flock.fixedChallenges ++ sampMain done).getD t 0) := by
     simp only [kEs, List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_eq_getElem (show t.val < (Flock.fixedChallenges ++ kSampled done).length by omega),
+      List.getElem?_eq_getElem (show t.val < (Flock.fixedChallenges ++ sampMain done).length by omega),
       Option.map_some, Option.getD_some]
   rw [e1]
   congr 1
@@ -145,7 +145,7 @@ theorem kEs_getD (t : Fin (3 + 11 + κ)) :
   · rw [← tx_fixedChallenges_getD]
     simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left
       (show t.val < Flock.fixedChallenges.length by rw [length_fixedChallenges]; exact h7)]
-  · show _ = (kSampled done).getD (t - 7) 0
+  · show _ = (sampMain done).getD (t - 7) 0
     simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right
       (show Flock.fixedChallenges.length ≤ t.val by rw [length_fixedChallenges]; omega),
       length_fixedChallenges]
@@ -196,13 +196,13 @@ theorem linK_consistent :
 omit F in
 theorem decodeK_zc :
     decodeSC (Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ kCoset done) (kZ done))
-        ((Flock.fixedChallenges ++ kSampled done).map some) ((done.drop 2).take (14 + κ)) =
+        ((Flock.fixedChallenges ++ sampMain done).map some) ((done.drop 2).take (14 + κ)) =
       (List.ofFn (parseK κ done).zχ, kRunning κ done) := by
   have hl : ((done.drop 2).take (14 + κ)).length = 14 + κ := by
     simp only [List.length_take, List.length_drop, hF.len]
     omega
-  have hes : ((Flock.fixedChallenges ++ kSampled done).map some).length = 14 + κ := by
-    simp only [List.length_map, List.length_append, length_fixedChallenges, kSampled, hF.r0]
+  have hes : ((Flock.fixedChallenges ++ sampMain done).map some).length = 14 + κ := by
+    simp only [List.length_map, List.length_append, length_fixedChallenges, sampMain, hF.r0]
     omega
   rw [decodeSC_eq _ _ _ (hl.trans hes.symm), hes, map_eq_ofFn hl noRound]
   congr 1
@@ -232,14 +232,14 @@ theorem decodeK_lin :
 
 omit hF in
 theorem kOutT_eq (d : Done) :
-    kOutT κ sampMain d = kOutOf (kSampled d) (kCoset d) (kZ d) ((d.drop 2).take (14 + κ)) (kVa κ d)
+    kOutT κ sampMain d = kOutOf (sampMain d) (kCoset d) (kZ d) ((d.drop 2).take (14 + κ)) (kVa κ d)
       (kVb κ d) (kAlpha κ d) ((d.drop (17 + κ)).take 11) (rd d (28 + κ)).1.2 (rd d (28 + κ)).2 := by
   simp only [kOutT, rd_drop, Nat.add_zero]
   rfl
 
 omit hF in
 theorem kTerm_eq (d : Done) (s : List E) :
-    kTerm κ sampMain d s = kTermOf (kSampled d) (kCoset d) (kZ d) ((d.drop 2).take (14 + κ)) (kVa κ d)
+    kTerm κ sampMain d s = kTermOf (sampMain d) (kCoset d) (kZ d) ((d.drop 2).take (14 + κ)) (kVa κ d)
       (kVb κ d) (kAlpha κ d) ((d.drop (17 + κ)).take 11) s := by
   simp only [kTerm, rd_drop, Nat.add_zero]
   rfl

@@ -21,7 +21,7 @@ output. Each output's rate holds the challenges (`chalsOfState`). The bad edges:
   make a pulled tuple's fingerprint of `T`, or the initial state's, vanish at `α = c, c², c⁴, c⁸` (`betaPairs`,
   `Core.badBeta_subset`); empty for a trace of more than `2^30` pulled tuples;
 * **`TEdge shape`**: the input's capacity is an older edge's output's (`capOf`: the last block of a sponge chain),
-  and the output's first challenge `t` is a point of `V_R`, `R = tDigits shape` (`Core.BadT`); empty
+  and the output's first challenge `t` is a point of `V_R`, `R = digitCount shape` (`Core.BadT`); empty
   when `R > 26`.
 
 **`sparse_betaEdge`**: the `β` edges are sparse with `2^1438` (`2^1438` outputs an input; at most `2^960` inputs an

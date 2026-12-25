@@ -189,7 +189,7 @@ theorem reduceRels_ends (shape : Shape) (hv : shape.validate = true) (pw : List 
 /-- **A relation safe to merge**: its kind at `t` and Flock's point `fp`, and placed (`RPlaced`: its terms on one
 commitment, each term but a slot listed with its variables `colV`, at a point at least that long). -/
 def RSafe (S : Shape) (t : E) (fp : List E) (r : Relation E) : Prop :=
-  Kind (wOf S t) (yOf S t) fp r ∧ RPlaced S r
+  Kind (digitsAt S t) (yOf S t) fp r ∧ RPlaced S r
 
 theorem wpts {w : List E} (k : ℕ) (col : Column) (hcol : ∀ j, col ≠ .qflockSlot j) (c : E) :
     ∀ tm ∈ [term col (w.take k) c], (∃ k, tm.point = w.take k) ∧ ∀ j, tm.column ≠ .qflockSlot j := by
@@ -202,7 +202,7 @@ theorem wpts {w : List E} (k : ℕ) (col : Column) (hcol : ∀ j, col ≠ .qfloc
 constraint relation. -/
 theorem mainRels_safe {S : Shape} (hM : MainShape S) (pw alphas : List E) (hα : alphas.length = 4)
     (weights : List E) (beta gamma t : E) (vals fp : List E) :
-    ∀ r ∈ (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals).relations, RSafe S t fp r := by
+    ∀ r ∈ (mainRelsE S pw alphas weights beta gamma t (digitsAt S t) vals).relations, RSafe S t fp r := by
   intro r hm
   unfold mainRelsE at hm
   dsimp only at hm
@@ -240,9 +240,9 @@ theorem mainRels_safe {S : Shape} (hM : MainShape S) (pw alphas : List E) (hα :
 
 /-- **The heap tree's relation is safe**: its four `C2` terms at `t`'s digits, each of its column's variables. -/
 theorem treeRel_safe {S : Shape} (hM : MainShape S) (t : E) (fp : List E) (m : MainRels) :
-    RSafe S t fp (treeRel S (wOf S t) m) := by
-  have hh := h_lt_nD S
-  have hwl : (wOf S t).length = nD S := wOf_length S t
+    RSafe S t fp (treeRel S (digitsAt S t) m) := by
+  have hh := h_lt_digitCount S
+  have hwl : (digitsAt S t).length = digitCount S := digitsAt_length S t
   refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩
   · simp only [treeRel, List.mem_cons, List.not_mem_nil, or_false] at htm
     rcases htm with rfl | rfl | rfl | rfl <;> rfl
@@ -253,7 +253,7 @@ theorem treeRel_safe {S : Shape} (hM : MainShape S) (t : E) (fp : List E) (m : M
     · refine tplaced_of colIn_heap ?_
       show S.heap.h ≤ (((digitsAt S t).drop 1).take S.heap.h).length
       simp only [List.length_take, List.length_drop]
-      rw [show (digitsAt S t).length = nD S from hwl]
+      rw [show (digitsAt S t).length = digitCount S from hwl]
       omega
     · refine tplaced_of colIn_heap ?_
       show S.heap.h ≤ (((digitsAt S t).take S.heap.h).set 0 _).length
@@ -264,14 +264,14 @@ theorem treeRel_safe {S : Shape} (hM : MainShape S) (t : E) (fp : List E) (m : M
 /-- **The constraint quotient's relation is safe**: its chunks' `C2` terms, each at a prefix of `t`'s digits as long
 as its chunk's variables. -/
 theorem cqRel_safe {S : Shape} (hH : HeapOK S) (t : E) (fp : List E) (m : MainRels) :
-    RSafe S t fp (cqRel S (wOf S t) m) := by
+    RSafe S t fp (cqRel S (digitsAt S t) m) := by
   refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, ⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩ <;>
     simp only [cqRel, quotientTermsE_eq] at htm <;>
     obtain ⟨i, hi, h1, h2, -⟩ := mem_qTermsR _ _ _ _ _ tm htm
   · rw [h1]; rfl
   · rw [h1]; rfl
   · rw [zero_add] at h1
-    have he : (chunks (constraintCount S)).getD i 0 < nD S := hH.cq _ (Base.getD_mem' hi)
+    have he : (chunks (constraintCount S)).getD i 0 < digitCount S := hH.cq _ (Base.getD_mem' hi)
     refine tplaced_of (by rw [h1]; exact colIn_cq hi) ?_
     rw [h1, h2, wtake_length S t he.le]
     exact le_refl _
@@ -280,12 +280,12 @@ theorem cqRel_safe {S : Shape} (hH : HeapOK S) (t : E) (fp : List E) (m : MainRe
 quotient's chunks, each at a point as long as its column's variables. -/
 theorem blockRel_safe {S : Shape} (hH : HeapOK S) (active : List E) (t : E) (fp : List E) (m : MainRels)
     {bi : Block × Nat} (hbi : bi ∈ S.heap.blocks.zipIdx) :
-    RSafe S t fp (blockRelE S.heap.h active (wOf S t) m bi) := by
+    RSafe S t fp (blockRelE S.heap.h active (digitsAt S t) m bi) := by
   rw [blockRelE_eq]
   have hb : bi.1 ∈ S.heap.blocks := List.fst_mem_of_mem_zipIdx hbi
-  have hc2 : ∀ tm ∈ term .heap (mixedOf S.heap.h (wOf S t) bi.1) (blockPPCS active (wOf S t) m bi.1).1 ::
-      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (wOf S t) (chunks (blockPPCS active (wOf S t) m bi.1).2.2.1) 0
-        (blockPPCS active (wOf S t) m bi.1).2.2.2,
+  have hc2 : ∀ tm ∈ term .heap (mixedOf S.heap.h (digitsAt S t) bi.1) (blockPPCS active (digitsAt S t) m bi.1).1 ::
+      qTermsR (fun chunk ↦ .leafQuotient bi.2 chunk) (digitsAt S t) (chunks (blockPPCS active (digitsAt S t) m bi.1).2.2.1) 0
+        (blockPPCS active (digitsAt S t) m bi.1).2.2.2,
       tm.column.commitment = .c2 := by
     intro tm htm
     rcases List.mem_cons.mp htm with rfl | htm
@@ -304,7 +304,7 @@ theorem blockRel_safe {S : Shape} (hH : HeapOK S) (active : List E) (t : E) (fp 
       simp only at hu
       subst hu
       simp [blockSizes, leafChunkOf] at hi
-    have he : (blockSizes bi.1).getD i 0 < nD S := hH.sizes _ hb _ (Base.getD_mem' hi)
+    have he : (blockSizes bi.1).getD i 0 < digitCount S := hH.sizes _ hb _ (Base.getD_mem' hi)
     refine tplaced_of (by rw [h1]; exact colIn_leaf (leafChunk_mem hbi hu) hi) ?_
     rw [h1, h2, wtake_length S t he.le]
     show (blockSizes (S.heap.blocks.getD bi.2 default)).getD i 0 ≤ _
@@ -314,14 +314,14 @@ theorem blockRel_safe {S : Shape} (hH : HeapOK S) (active : List E) (t : E) (fp 
 the main and heap facts. -/
 theorem heapRels_safe {S : Shape} (hM : MainShape S) (hH : HeapOK S) (pw alphas : List E) (hα : alphas.length = 4)
     (weights : List E) (beta gamma t : E) (active vals fp : List E) :
-    ∀ r ∈ (heapRelationsE S active weights beta (wOf S t)
-      (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals)
-      (mainRelsE S pw alphas weights beta gamma t (wOf S t) vals).relations).1, RSafe S t fp r := by
+    ∀ r ∈ (heapRelationsE S active weights beta (digitsAt S t)
+      (mainRelsE S pw alphas weights beta gamma t (digitsAt S t) vals)
+      (mainRelsE S pw alphas weights beta gamma t (digitsAt S t) vals).relations).1, RSafe S t fp r := by
   intro r hr
   rcases heapRelationsE_back _ _ _ _ _ _ _ r hr with hm | rfl | rfl | rfl | rfl | ⟨bi, hbi, rfl⟩
   · exact mainRels_safe hM pw alphas hα weights beta gamma t vals fp r hm
   · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_heap
-      (le_take_len hM t (h_lt_nD S).le)⟩
+      (le_take_len hM t (h_lt_digitCount S).le)⟩
     simp only [heapValRel, List.mem_singleton] at htm; subst htm; rfl
   · exact treeRel_safe hM t fp _
   · refine ⟨kind_of_other (c := .c2) (by decide) fun tm htm ↦ ?_, rplaced_single _ _ _ _ colIn_heap ?_⟩
@@ -353,7 +353,7 @@ theorem outRelsE_eq (shape : Shape) (pw : List E) (countBits : List (List E)) (r
       let alphas := squaresE bus[0]! 4
       let weights := (UniStatement.eqKernel alphas).toList
       let t := pointDraw[0]!
-      let w := wOf shape t
+      let w := digitsAt shape t
       let active := (countBits.zip shape.heights).map fun (bs, r) ↦ activeVanishingFromBitsE w bs r
       let m := mainRelsE shape pw alphas weights bus[1]! bus[2]! t w vals
       let hr := heapRelationsE shape active weights bus[1]! w m m.relations
@@ -371,10 +371,10 @@ structure PrefixFacts (shape : Shape) (out : RelsOut E) : Prop where
   colV : ∀ col, colVars out.layouts col ≤ colV shape col
   vars : ∀ col, colVars out.layouts col ≤ batchV shape
   batch : batchV shape ≤ 64
-  limbs : ∀ c, LimbsSmall (layoutAt out.layouts c)
+  limbs : ∀ c, LimbsSmall (Sound.Code.layoutOf out.layouts c)
   flockPoint : out.flockPoint.length = qflockRowBits + kappa shape
   kappa : 1 ≤ kappa shape
-  digit0 : (wOf shape out.t).getD 0 0 = out.t
+  digit0 : (digitsAt shape out.t).getD 0 0 = out.t
 
 theorem colVars_layoutsOf (S : Shape) (col : Column) : colVars (layoutsOf S) col ≤ colV S col :=
   lv_le_colV S col.commitment col
@@ -403,8 +403,8 @@ theorem shape_facts {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
   obtain ⟨h1, h2, h3, h4⟩ := evalShape_of ⟨shape, default⟩ hs
   exact ⟨h1, h2, h3, h4⟩
 
-theorem wOf_getD_zero (S : Shape) (t : E) : (wOf S t).getD 0 0 = t := by
-  rw [wOf_getD S t (by unfold nD; omega)]
+theorem digitsAt_getD_zero (S : Shape) (t : E) : (digitsAt S t).getD 0 0 = t := by
+  rw [digitsAt_getD S t (by unfold digitCount; omega)]
   simp [digitP]
 
 /-- **The prefix's output at a reference shape**, Flock's point `11 + κ` long, has the prefix's facts. -/
@@ -420,7 +420,7 @@ theorem outRelsE_facts {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) (pw 
     rw [heapRelationsE_snd]
     rfl
   refine ⟨?_, hlay, fun col ↦ hlay ▸ colVars_layoutsOf shape col, fun col ↦ hlay ▸ colVars_batch shape col, hB,
-    fun c ↦ hlay ▸ limbsSmall_of shape hB c, hfl, hκ, wOf_getD_zero _ _⟩
+    fun c ↦ hlay ▸ limbsSmall_of shape hB c, hfl, hκ, digitsAt_getD_zero _ _⟩
   rw [hlay, outRelsE_eq]
   dsimp only
   refine mergeSafe_of_rsafe fun r hr ↦ ?_

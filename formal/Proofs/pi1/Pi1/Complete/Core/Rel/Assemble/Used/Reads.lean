@@ -99,7 +99,7 @@ theorem address_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 
 
 /-- **Slot `s` of the tuples at `t`.** -/
 theorem slot_eval (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode + 4) {s : ℕ} (hs : s < 16)
-    (hlb : trace.shape.logBytecode ≤ tDigits trace.shape) (t : E) :
+    (hlb : trace.shape.logBytecode ≤ digitCount trace.shape) (t : E) :
     mleB (Array.ofFn (n := 2 ^ trace.shape.logBytecode) fun k ↦
         (stackK (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple).getD
           (s + 16 * k.val) 0) (digitsAt trace.shape t) =
@@ -145,7 +145,7 @@ theorem c1_bytecodeFinal_mem (s : Shape) : (Column.bytecodeFinal, s.logBytecode,
 
 /-- **The bytecode's final counts at `t`.** -/
 theorem finalAt_eval (hF : TraceFacts trace program publicInput) (c2 : C2Data) (t : E)
-    (hlb : trace.shape.logBytecode ≤ tDigits trace.shape) :
+    (hlb : trace.shape.logBytecode ≤ digitCount trace.shape) :
     bytecodeFinalAt trace.shape (c1Of trace) (digitsAt trace.shape t) =
       (memPoly trace.shape.logBytecode (novelK trace.shape.logBytecode trace.bytecodeFinal)).eval t := by
   rw [← bytecodeFinal_value trace program c2, C1.hst_c1, C1.digitsAt_eq_digitsE]

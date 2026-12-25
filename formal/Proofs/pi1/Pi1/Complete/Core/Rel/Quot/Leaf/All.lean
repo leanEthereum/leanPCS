@@ -69,13 +69,8 @@ def leafCountOf (block : Spec.Pi1.Block) : ℕ :=
 theorem tableNovel_getD (trace : Trace) {t : ℕ} (ht : t < nTables) :
     ((Array.range nTables).map fun t ↦
       (trace.tables.getD t #[]).map (novelK (trace.shape.heights.getD t 0))).getD t #[] = honestColumns trace t := by
-  rw [arr_getD_map _ _ #[] 0 (by rw [Array.size_range]; exact ht)]
-  unfold honestColumns
-  have hg : (Array.range nTables).getD t 0 = t := by
-    rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by rw [Array.size_range]; exact ht),
-      Array.getElem_range]
-    rfl
-  rw [hg]
+  rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range, ite_eq_left ht]
+  rfl
 
 /-- **Every leaf quotient on the honest trace is exact**, its check holds and it fits. -/
 theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
