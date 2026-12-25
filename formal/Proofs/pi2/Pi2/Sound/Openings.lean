@@ -13,8 +13,8 @@ public import LeanPcs.Sound.Calls
 
 The recursion's experiment is a frame game (`PcsUse.frameExperiment`) of the setups and the adversary
 (`setupAdv`) and π2's contract at the setups (`piopAt`), read off by `gOut` (`experiment_frame`): the setups' log is
-the record of their calls (`always_recorded_setup`). So `PcsUse.frame_extracted` bounds an accepted frame with an
-opening not extracted (`Pr_openingsBroken_le`).
+the record of their calls (`always_recorded_setup`). So `PcsUse.frame_extracted_last` bounds an accepted frame with
+one of its last three openings (π2's own claims) not extracted (`Pr_openingsBroken_le`).
 -/
 
 @[expose] public section
@@ -230,17 +230,18 @@ theorem piopAt_cost {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, S
     rw [reduceOf_eq (h st)]
     exact cost_map _ (cost_map _ (reduceF_cost fold _ input))
 
-/-- An accepted frame with an opening whose claim leanPCS's extractor does not extract, on the experiment's
-outcome. -/
+/-- An accepted frame with one of its last three openings whose claim leanPCS's extractor does not extract, on the
+experiment's outcome. -/
 def OpeningsBrokenOut (out : Security.Recursion.Outcome) : Prop :=
-  out.accepted = true ∧ ∃ op ∈ out.attempt.openings, ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor out.log op.1
+  out.accepted = true ∧ ∃ op ∈ out.attempt.openings.drop (out.attempt.openings.length - 3),
+    ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor out.log op.1
 
-/-- **The openings' bound**: an accepted frame with an opening not extracted, at most
-`16 · extractionBound (2^41 + Q + 2^6 + 16 · verifierCallBound)`. -/
+/-- **The openings' bound**: an accepted frame with one of its last three openings not extracted, at most
+`3 · extractionBound (2^41 + Q + 2^6 + 16 · verifierCallBound)`. -/
 theorem Pr_openingsBroken_le {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Shaped fold (instanceAt d st))
     (program : Spec.KeccakVm.Program) (adversary : Adversary) {Q : ℕ} (hb : Budget adversary Q) :
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (OpeningsBroken d) ≤
-      16 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
+      3 * Security.LeanPcs.extractionBound (2 ^ 41 + Q + (2 ^ 6 + 16 * LeanPcs.verifierCallBound)) := by
   have e1 := Pr_traced h program adversary fun t ↦ OpeningsBrokenOut (t.outcome d)
   have e2 := Pr_experiment d program adversary OpeningsBrokenOut
   rw [experiment_frame, PcsUse.Pr_run_map] at e2
@@ -249,16 +250,17 @@ theorem Pr_openingsBroken_le {fold : Fold} {d : Spec.Recursion.Deployment} (h : 
     _ = _ := e1.symm
     _ = _ := e2.symm
     _ ≤ Rpm.Pr (Rpm.run (PcsUse.frameExperiment (setupAdv d program adversary) (piopAt d)
-          Security.Frame.concretePcsStatement Prod.snd)) (fun z ↦ z.2.2 = true ∧ ∃ o ∈ z.1.2.openings,
-            ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) := by
+          Security.Frame.concretePcsStatement Prod.snd)) (fun z ↦ z.2.2 = true ∧
+            ∃ o ∈ z.1.2.openings.drop (z.1.2.openings.length - 3),
+              ¬ PcsUse.ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) := by
         refine PcsUse.Pr_run_mono _ fun z hz ↦ ?_
         unfold gOut OpeningsBrokenOut at hz
         split at hz
         · exact absurd hz.1 (by simp)
         · exact hz
     _ ≤ _ := by
-        exact_mod_cast PcsUse.frame_extracted (setupAdv d program adversary) (piopAt d)
-          Security.Frame.concretePcsStatement Prod.snd (setupAdv_cost hb) (piopAt_cost h)
+        exact_mod_cast PcsUse.frame_extracted_last (setupAdv d program adversary) (piopAt d)
+          Security.Frame.concretePcsStatement Prod.snd 3 (setupAdv_cost hb) (piopAt_cost h)
 
 end Pi2.Sound
 
