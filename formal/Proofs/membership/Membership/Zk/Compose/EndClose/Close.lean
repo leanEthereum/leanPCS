@@ -8,8 +8,8 @@ public import Membership.Zk.Compose.EndClose.Padding
 
 `EndClose` (`hybT2` to the ideal world, within `endError`) from **two statements on the honest run of `hybT2`** in
 the two-oracle random-oracle model: the run up to the verifier's claims is good (`HonestRunGood`: the decision is
-constant, or the verifier's claimed values are the data's and `T`'s data exists), and `s ∉ K` (`FreshS`), each except
-with probability `runError Q` (`2 · runError Q + 2^-126 = endError Q`).
+constant, or the verifier's claimed values are the data's and `T`'s data exists), except with probability `runError Q`,
+and `s ∉ K` (`FreshS`), except with probability `sError Q` (`runError Q + sError Q + 2^-126 = endError Q`).
 
 The chain (`endClose_of`): `hybT2_pr` (`hybT2` is `gameA`), `gameA_le` (`gameA` to `gameB`, the claimed values the
 verifier's, off `HonestRunGood`'s event), `gameB_pr` (the padding words drawn after `s`), `gameLate_le` (the revealed
@@ -29,16 +29,21 @@ open Membership.Zk.W (wZkLayout)
 open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
-/-- **The error of each bad event of the honest run** at `Q` calls of the first phase and its decision. -/
-def runError (Q : Nat) : Rat :=
-  ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 122 +
-    ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 + 1 / 2 ^ 127
+/-- **The error of a challenge drawn after `T`'s commitment** at `Q` calls of the first phase and its decision:
+`T`'s Merkle-lazy commitment of two attempts (its out-of-domain coordinates, `2^-121.6`, and the calls before it,
+`3 · 2^81 / 2^200`) and the challenge's own set. -/
+def sError (Q : Nat) : Rat := 1 / 2 ^ 116 + (Q : Rat) / 2 ^ 197
+
+theorem sError_nonneg (Q : Nat) : 0 ≤ sError Q := by unfold sError; positivity
+
+/-- **The error of the honest run's bad event**: `α`'s, `s`'s and the verifier's, each within `sError`. -/
+def runError (Q : Nat) : Rat := 3 / 2 ^ 116 + 3 * (Q : Rat) / 2 ^ 197
 
 theorem runError_nonneg (Q : Nat) : 0 ≤ runError Q := by unfold runError; positivity
 
-/-- `endError` is two `runError`s and `2^-126`. -/
-theorem endError_eq (Q : Nat) : endError Q = runError Q + runError Q + 1 / 2 ^ 126 := by
-  unfold endError runError
+/-- `endError` is `runError`, `sError` and `2^-126`. -/
+theorem endError_eq (Q : Nat) : endError Q = runError Q + sError Q + 1 / 2 ^ 126 := by
+  unfold endError runError sError
   ring
 
 /-- **The honest run of `hybT2` is good, but rarely.** After a first phase in scope of at most `Q` calls, with `W` and
@@ -53,11 +58,11 @@ def HonestRunGood : Prop :=
 
 /-- **`s` is in `K` but rarely.** After a first phase in scope of at most `Q` calls, with `W` and `T` committed
 Merkle-lazily (`preL`), the decision is not constant and the challenge `s` drawn after `T`'s commitment is in `K`
-(`SInK`) with probability at most `runError Q`: `s` is a fresh answer of the indifferentiability simulator after
+(`SInK`) with probability at most `sError Q`: `s` is a fresh answer of the indifferentiability simulator after
 `T`'s fresh planted root (proved, `freshS`). -/
 def FreshS : Prop :=
   ∀ (start : OracleComp ESpec GoodStart) (Q : Nat), StartBudget start (fun s ↦ s.1.2.2) Q →
-    Pr{let y ← runRom (simulateQ (lazyImpl plainBase) (preL start))}[SInK y] ≤ ENNReal.ofReal (runError Q)
+    Pr{let y ← runRom (simulateQ (lazyImpl plainBase) (preL start))}[SInK y] ≤ ENNReal.ofReal (sError Q)
 
 /-- **An event after a draw that each continuation decides surely** as a predicate of the draw has its probability. -/
 theorem pr_bind_eq_of_support {α β : Type} (mx : ProbComp α) (f : α → ProbComp β) (p : α → Prop) (q : β → Prop)
@@ -134,9 +139,10 @@ theorem endClose_of (hgood : HonestRunGood) (hs : FreshS) : EndClose := by
   have h1 := hgood start Q hQ
   have h2 := hs start Q hQ
   have hr := runError_nonneg Q
-  have hsum : ENNReal.ofReal (runError Q : ℝ) + ENNReal.ofReal (runError Q : ℝ) +
+  have hs := sError_nonneg Q
+  have hsum : ENNReal.ofReal (runError Q : ℝ) + ENNReal.ofReal (sError Q : ℝ) +
       ENNReal.ofReal ((1 / 2 ^ 126 : Rat) : ℝ) = ENNReal.ofReal (endError Q : ℝ) := by
-    rw [ofReal_add_rat hr hr, ofReal_add_rat (add_nonneg hr hr) (by norm_num), endError_eq]
+    rw [ofReal_add_rat hr hs, ofReal_add_rat (add_nonneg hr hs) (by norm_num), endError_eq]
   rw [hybT2_pr, ideal_pr, ← hsum]
   exact ⟨chain3 (gameA_le start) (gameB_pr start) (gameLate_le witnessCells (fun _ ↦ #[]) start) h1 h2 badX_le,
     chain3' (gameLate_le (fun _ ↦ #[]) witnessCells start) (gameB_pr start).symm (gameB_le start) h1 h2 badX_le⟩

@@ -13,10 +13,10 @@ and calldata with what the contract returns on each in the pure context (revm), 
 40 bytes, or revert where the contract reverts. It prints each difference and exits with `1` if there is one.
 
 The file, a line each: `nodes N` and `N` nodes (`c c0 c1 c2`, `d offset len`, `+ a b`, `* a b`, `f a`, `s`,
-`h state from to`, `a state scalars…`, `l h`, `n h`, `w h k`, `b v shift width`, `r kernel n`); `kernels K` and `K`
-lines of node ids; `zero ids…`; `nonzero ids…`; `given offset count`; `claims C` and `C` lines `head tail ood value
-point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`; `seedLen N`; `key k`; `msg m`; `inputLen N`;
-`cases M` and `M` lines `calldata output` (`-` for a revert).
+`h state from to`, `a state scalars…`, `S`, `A state scalars…`, `l h`, `n h`, `w h k`, `b v shift width`,
+`r kernel n`); `kernels K` and `K` lines of node ids; `zero ids…`; `nonzero ids…`; `given offset count`; `claims C`
+and `C` lines `head tail ood value point…` of words (`n<node>`, `c<32 bytes>`, `d<offset>`); `seed <hex>`;
+`seedLen N`; `key k`; `msg m`; `inputLen N`; `cases M` and `M` lines `calldata output` (`-` for a revert).
 -/
 
 @[expose] public section

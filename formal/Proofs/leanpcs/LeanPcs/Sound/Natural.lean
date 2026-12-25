@@ -42,7 +42,7 @@ omit [LawfulMonad m] [LawfulMonad n] in
 /-- **SHAKE256-320 over `F` through a monad morphism `φ`** is SHAKE256-320 over `φ ∘ F`. -/
 theorem shake256_320With_natural (d : Bytes) :
     φ (shake256_320With F d) = shake256_320With (fun x ↦ φ (F x)) d := by
-  simp only [shake256_320With, hbind, hpure, shakeAbsorbWith_natural φ hbind]
+  simp only [shake256_320With, shakeStateWith, hbind, hpure, shakeAbsorbWith_natural φ hbind]
 
 include hpure hbind
 

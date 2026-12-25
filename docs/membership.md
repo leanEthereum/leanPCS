@@ -263,12 +263,12 @@ with `δ = 0` sets it to anything, and the coupling keeps it); `α`; `T`'s likew
 `t, r`; the claims; then each opening run honestly on a table with that value and that answer. The theorems are used
 **conditioned on the out-of-domain answers** (the claim point depends on them through the transcript). The witness
 claim's point lies on the conic; Theorem 1's bad coins are genericity conditions it meets as an independent point
-does (only (N2), on in-lane coordinates, concerns the point). The bound: about **`2^-86.6 + Q · 2^-119`** for `Q`
-permutation calls on leanPCS (the floor: the grinding of the opening's first challenge, `2^-124` a call, charged on
-the prover's own calls, at most `2^32.4` with leanPCS's fold grinds); `ε_W`, `ε_T` (`≈ 9 · 2^-128` an opening each),
-the Merkle hybrid and `ε_rev` far below: about 119 bits. The Lean proves zero knowledge in the random-permutation
-model, for uniform coins, given `wiringCheck`, at a weaker bound: `(Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`,
-**97.5 bits**, its quadratic term reaching 1 at `2^97.5` calls (one proof, a proof after calls;
+does (only (N2), on in-lane coordinates, concerns the point). The bound: per proof, the honest prover's own challenges
+in a degenerate set (an out-of-domain or level-0 fold coordinate in `K`, `α` a label, `s` near `sNear`, `t = 1`):
+about `2^-120`; per call, an input of the prover guessed ahead of it (`2^-189` and below). The Lean proves zero
+knowledge in the random-permutation model, for uniform coins, given `wiringCheck`, at
+`17 (Q + 2^33)/2^128 + (Q + 2^85)/2^187 + 2^-112 + (Q + 2^90)²/2^504`, **123.9 bits**: its first step charges the
+deployed prover's degenerate challenges on every call of the game, `17 / 2^128` a call (one proof, a proof after calls;
 [`formal/README.md`](../formal/README.md)).
 
 - **Each masked commitment is opened exactly once.** A second opening of `W` or `T`, or a batching of its claim with
