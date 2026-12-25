@@ -249,6 +249,10 @@ failing modules none of whose imports fail. The common breakages are local by co
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
   `Base.Facts`, one on the fields `K` and `E` in `Base.Field.Facts`; leanVM's own, such as `ofK_add`, are not
   restated), not copied.
+- Spec's definitions are read through lemmas stated once, not unfolded at each use: for π1, `Pi1.Api.Columns` (the
+  stacks' column lists, entry by entry), `Pi1.Api.Constants` (the protocol's constants by value; `pi1_omega` is `omega`
+  with them replaced) and `Pi1.Basic` (a valid shape, what the shape's numbers depend on, a stack's blocks, the
+  channel's reads). A proof that needs a new fact of a Spec definition adds it there.
 - Kernel evaluations stay cheap: arithmetic in `K` goes through `Base.KernelMul.mulNat` (`Base.Field.KernelMul`: the
   computation written over a product taken as an argument, equal to the statement's at `(· * ·)`; `Pi1.Ids.cf_eq_of`);
   the rewriting of deployed data before `decide +kernel` goes through a lemma stated for any argument
@@ -482,6 +486,7 @@ most `ksBound Q`. Its parts:
 
 | Module | What it proves |
 |---|---|
+| `Pi1.Basic`, `Pi1.Api.*` | what the proofs use of `Spec.Pi1`'s definitions: the shape's facts, the column lists' entries (`mem_c1Columns`, `mem_c2Columns`), the constants' values (`pi1_omega`) |
 | `Pi1.Sound.{Game,Pcs,End}` | the experiment as a game with openings, its PCS layer (`knowledgeSoundness_of`) |
 | `Pi1.Stack`, `Pi1.Sound.Decode` | `C1`'s words read as the Keccak VM's stack and decoded; the arithmetization's soundness (`KeccakArith.kvSoundness`, `Proofs/keccak_vm`) gives `KvHolds` (`kvHolds_decode`) |
 | `Pi1.Sound.Code`, `Pi1.Sound.Link`, `Pi1.Sound.Chain` | the reduction as a chain program (`reduce_obsEq`), the Fiat–Shamir chain theorem over `n` rounds (`Pr_lostWon_le`) and π1's instance of it |
