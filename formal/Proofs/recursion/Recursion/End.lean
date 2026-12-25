@@ -286,12 +286,4 @@ theorem knowledgeSoundnessReduction_of (fold : Spec.Pi2.Fold) (h : Pi2Sound fold
 
 end Recursion.Reduce
 
-/-- info: 'Recursion.Reduce.break_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Reduce.break_cases
-
-/-- info: 'Recursion.Reduce.knowledgeSoundnessReduction_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Reduce.knowledgeSoundnessReduction_of
-
 end

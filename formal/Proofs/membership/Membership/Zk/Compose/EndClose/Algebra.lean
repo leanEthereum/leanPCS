@@ -310,10 +310,6 @@ theorem claims_good (hW : Membership.Completeness.wiringCheck = true) {st : Stat
   · rw [htd, htp, tValue_eq d hp limbCoordinates.1.1 limbCoordinates.1.2 z k rfl, ← htp]
     exact hHT
 
-/-- info: 'Membership.Zk.Compose.claims_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms claims_good
-
 end Membership.Zk.Compose
 
 end

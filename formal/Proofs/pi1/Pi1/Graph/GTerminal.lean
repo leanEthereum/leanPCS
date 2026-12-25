@@ -14,7 +14,6 @@ open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics
 
 variable {env : Env}
 
-set_option maxRecDepth 8000 in
 theorem sim_structuredTerminal {w : Val} {zSkip : Option Nat} {zSkip' : Option E}
     (hz : Rel.R w zSkip zSkip') {rowLow chiIn chiInPrime s : List Nat}
     {rowLow' chiIn' chiInPrime' s' : List E} (h1 : Rel.R w rowLow rowLow') (h2 : Rel.R w chiIn chiIn')

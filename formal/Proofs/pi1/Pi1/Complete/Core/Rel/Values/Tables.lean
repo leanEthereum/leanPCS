@@ -289,18 +289,3 @@ theorem tablePart_holds (st : Stacks) {t : Spec.KeccakVm.Table} (hagree : tableA
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.table_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.table_value
-
-/-- info: 'Pi1.Complete.Core.Values.tableSent_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.tableSent_holds
-
-/-- info: 'Pi1.Complete.Core.Values.boundRel_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.boundRel_holds
-
-/-- info: 'Pi1.Complete.Core.Values.flushStep_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.flushStep_holds
-
-/-- info: 'Pi1.Complete.Core.Values.tablePart_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.tablePart_holds

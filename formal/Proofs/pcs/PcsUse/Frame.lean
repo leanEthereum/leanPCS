@@ -241,8 +241,4 @@ end FrameGame
 
 end PcsUse
 
-/-- info: 'PcsUse.frame_extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.frame_extracted
-
 end

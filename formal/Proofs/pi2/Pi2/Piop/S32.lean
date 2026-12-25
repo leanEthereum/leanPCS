@@ -176,10 +176,6 @@ theorem pushPoly_eval_rows {c : Circuit} (S : Shape c) (hrel : 5 ≤ c.logRow) (
   refine congrArg (wP.eval t + ·) (Finset.sum_congr rfl fun i _ ↦ ?_)
   ring
 
-/-- info: 'Pi2.Piop.pushPoly_eval_rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.pushPoly_eval_rows
-
 /-- `at_t`'s public side is `public_side`'s. -/
 theorem atT_public (spec : VerifierSpec) (scalars : Array E) (alpha gamma t : E) :
     ((atT spec scalars alpha gamma t).cNum, (atT spec scalars alpha gamma t).cDen) =

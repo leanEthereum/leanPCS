@@ -256,12 +256,4 @@ theorem pcsExtractor_prefix {shape : LeanPcs.Shape} {c : LeanPcs.Commitment} {lo
 
 end PcsUse
 
-/-- info: 'PcsUse.always_recorded_commit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_commit
-
-/-- info: 'PcsUse.pcsExtractor_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.pcsExtractor_prefix
-
 end

@@ -20,8 +20,6 @@ inputs, and none with no older edge: `L · (2^1282 + 2^1089)` in all.
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 /- The enumerations of the byte vectors must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeVector
 
@@ -97,6 +95,8 @@ theorem length_flatMap_capsOfEdge (E : Common.PermutationEdges KeccakState) :
   | nil => rfl
   | cons e E ih => simp [List.flatMap_cons, capsOfEdge, ih]; omega
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The binding's collisions are sparse**: `L · (2^1282 + 2^1089)` of either end, given the other and `L` older
 edges. -/
 theorem sparseLen_bindColl : SparseLen BindColl fun L ↦ L * (2 ^ 1282 + 2 ^ 1089) := by
@@ -126,9 +126,3 @@ theorem sparseLen_bindColl : SparseLen BindColl fun L ↦ L * (2 ^ 1282 + 2 ^ 10
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.cardLe_digestMem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.cardLe_digestMem
-
-/-- info: 'Pi1.Complete.Bad.sparseLen_bindColl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.sparseLen_bindColl

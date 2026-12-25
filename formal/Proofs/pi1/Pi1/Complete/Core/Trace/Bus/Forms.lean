@@ -102,37 +102,31 @@ def rawSide (j : ℕ) (push : Bool) : List (List SP) :=
 
 /-! ## The kernel's check -/
 
-set_option maxRecDepth 100000 in
 /-- Table `0`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_0 : specSide 0 .push = (rawSide 0 true).map (·.map spNorm) ∧
     specSide 0 .pull = (rawSide 0 false).map (·.map spNorm) := by
   constructor <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- Table `1`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_1 : specSide 1 .push = (rawSide 1 true).map (·.map spNorm) ∧
     specSide 1 .pull = (rawSide 1 false).map (·.map spNorm) := by
   constructor <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- Table `2`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_2 : specSide 2 .push = (rawSide 2 true).map (·.map spNorm) ∧
     specSide 2 .pull = (rawSide 2 false).map (·.map spNorm) := by
   constructor <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- Table `3`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_3 : specSide 3 .push = (rawSide 3 true).map (·.map spNorm) ∧
     specSide 3 .pull = (rawSide 3 false).map (·.map spNorm) := by
   constructor <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- Table `4`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_4 : specSide 4 .push = (rawSide 4 true).map (·.map spNorm) ∧
     specSide 4 .pull = (rawSide 4 false).map (·.map spNorm) := by
   constructor <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- Table `5`'s push and pull sides are the normalized `rawSide`. -/
 theorem side_eq_5 : specSide 5 .push = (rawSide 5 true).map (·.map spNorm) ∧
     specSide 5 .pull = (rawSide 5 false).map (·.map spNorm) := by

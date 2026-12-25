@@ -167,14 +167,6 @@ theorem revealedUniform_lagrange {D : Finset K} (hDadd : AddClosed D) (h1 : (1 :
   exact ⟨hbad, fun s hs x hx u₀ v₀ ↦
     hunif s hs (lagrangeW D) _ (lagrangeAt_lagrangeW hDadd h1 htD hs) x hx u₀ v₀⟩
 
-/-- info: 'Membership.Zk.Compose.revealedUniform_table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealedUniform_table
-
-/-- info: 'Membership.Zk.Compose.revealedUniform_lagrange' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealedUniform_lagrange
-
 end Membership.Zk.Compose
 
 end

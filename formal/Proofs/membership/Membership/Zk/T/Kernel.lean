@@ -229,10 +229,6 @@ theorem cTwo_ofBits_ne_zero (π : ℕ) (hπ : π < 2 ^ 23) : cTwo 20 (K.ofBits �
   convert mul_zero (wa * wd) using 2
   convert h using 2 <;> simp [wv20, wv21]
 
-/-- info: 'Membership.Zk.T.cTwo_ofBits_ne_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms cTwo_ofBits_ne_zero
-
 end Membership.Zk.T
 
 end

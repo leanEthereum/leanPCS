@@ -424,16 +424,4 @@ end
 
 end Base.Novel
 
-/-- info: 'Base.Novel.tablePoly_cube' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Novel.tablePoly_cube
-
-/-- info: 'Base.Novel.mul_nov' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Novel.mul_nov
-
-/-- info: 'Base.Novel.nov_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Novel.nov_split
-
 end

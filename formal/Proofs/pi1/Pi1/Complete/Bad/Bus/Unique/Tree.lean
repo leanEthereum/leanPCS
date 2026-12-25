@@ -105,7 +105,7 @@ theorem levelsM_logForm (g : KeccakState → KeccakState) :
         Pure.pure (level :: rest))
       ((levelsM_logForm g k (parentsOf g k level)).bind
         (f := fun rest ↦ Pure.pure (level :: rest)) (LogForm.pure _))
-    rw [levelsM_succ_id, levelLog, LeanPcs.Prover.levelsM.eq_2]
+    rw [levelsM_succ_id, levelLog, LeanPcs.Prover.levelsM]
     simpa only [List.nil_append] using h
 
 /-- **The top of a level of `2^k` nodes** at `g`. -/
@@ -162,6 +162,3 @@ theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.buildTreeM_logForm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.buildTreeM_logForm

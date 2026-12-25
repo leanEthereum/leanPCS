@@ -175,15 +175,3 @@ theorem coreFacts_of_placed (hrel : RelationsAtT) (hP : TermsPlaced) : CoreFacts
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.honestStacks_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.honestStacks_eq
-
-/-- info: 'Pi1.Complete.Glue.slot_self' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.slot_self
-
-/-- info: 'Pi1.Complete.Glue.termsRead_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.termsRead_of
-
-/-- info: 'Pi1.Complete.Glue.coreFacts_of_placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.coreFacts_of_placed

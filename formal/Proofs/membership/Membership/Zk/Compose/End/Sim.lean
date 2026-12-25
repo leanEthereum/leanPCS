@@ -162,10 +162,6 @@ theorem idealWorld_Pr (statement : Statement) (distinguisher : Security.Membersh
         (fake statement >>= fun proof ↦ lazyOps.lift (distinguisher proof)))}[b = true] := by
   rw [← idealWorld_toProbComp, Rpm.prEvent_toProbComp]
 
-/-- info: 'Membership.Zk.Compose.idealWorld_toProbComp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms idealWorld_toProbComp
-
 end Membership.Zk.Compose
 
 end

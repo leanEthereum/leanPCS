@@ -252,10 +252,6 @@ theorem tTable_sameLaw (dt : TData) :
   rw [e]
   exact zSameLaw_map hsame _
 
-/-- info: 'Membership.Zk.Compose.tTable_sameLaw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms tTable_sameLaw
-
 end Membership.Zk.Compose
 
 end

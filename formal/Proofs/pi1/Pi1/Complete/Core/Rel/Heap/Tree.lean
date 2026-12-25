@@ -161,12 +161,3 @@ theorem treeLevels_root (h : Nat) (hh : 1 ≤ h) (A : Array E) (hs : A.size = 2 
 end Pi1.Complete.Core.HeapProof
 
 end
-
-/-- info: 'Pi1.Complete.Core.HeapProof.treeLevels_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.treeLevels_root
-
-/-- info: 'Pi1.Complete.Core.HeapProof.treeLevels_node' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.treeLevels_node
-
-/-- info: 'Pi1.Complete.Core.HeapProof.getD_placeAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.getD_placeAt

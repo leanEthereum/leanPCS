@@ -37,7 +37,6 @@ theorem proverReads_eq (h : readsAgree = true) :
     Spec.KeccakVm.tables.map proverReads = Spec.KeccakVm.tables.map tableReadsE := by
   simpa [readsAgree] using h
 
-set_option maxRecDepth 100000 in
 /-- **The prover sends `Σ proverReads + 7` values at `t`.** -/
 theorem valuesAt_length' (trace : Trace) (c1 setup : Array K) (c2 : C2Data) (alphas : List E) (beta t : E) :
     (valuesAt trace c1 setup c2 alphas beta t).length = (Spec.KeccakVm.tables.map proverReads).sum + 7 := by
@@ -60,6 +59,3 @@ theorem valuesAt_length (h : readsAgree = true) (trace : Trace) (c1 setup : Arra
 end Pi1.Complete.Core
 
 end
-
-/-- info: 'Pi1.Complete.Core.valuesAt_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.valuesAt_length

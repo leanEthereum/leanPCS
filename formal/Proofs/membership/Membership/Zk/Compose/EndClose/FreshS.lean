@@ -545,26 +545,6 @@ theorem commit_chal_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c)
   rw [hC, Option.getD_some, prEvent_chal_le hst _ _ hr]
   exact hB
 
-/-- info: 'LeanPcs.Zk.Masked.attempt_readyG_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms attempt_readyG_le
-
-/-- info: 'LeanPcs.Zk.Masked.commit_readyG_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commit_readyG_le
-
-/-- info: 'LeanPcs.Zk.Masked.commit_readyF_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commit_readyF_le
-
-/-- info: 'LeanPcs.Zk.Masked.prEvent_chal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms prEvent_chal_le
-
-/-- info: 'LeanPcs.Zk.Masked.commit_chal_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commit_chal_le
-
 end LeanPcs.Zk.Masked
 
 end

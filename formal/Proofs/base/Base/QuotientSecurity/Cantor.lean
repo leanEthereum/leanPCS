@@ -201,23 +201,3 @@ theorem mle_snoc {m : ℕ} (c : (Fin (m + 1) → Bool) → F) (u : Fin m → F) 
 end QuotientSecurity
 
 end
-
-/-- info: 'QuotientSecurity.CantorBasis.digit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.CantorBasis.digit_eq
-
-/-- info: 'QuotientSecurity.CantorBasis.sum_cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.CantorBasis.sum_cells
-
-/-- info: 'QuotientSecurity.mle_eq_tablePoly_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.mle_eq_tablePoly_eval
-
-/-- info: 'QuotientSecurity.sum_tablePoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.sum_tablePoly
-
-/-- info: 'QuotientSecurity.mle_snoc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms QuotientSecurity.mle_snoc

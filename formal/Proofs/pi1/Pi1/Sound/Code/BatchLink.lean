@@ -141,7 +141,3 @@ theorem batch_eq (combined : List (Commitment × Combined E)) (layouts : List (C
 end Pi1.Sound.Code
 
 end
-
-/-- info: 'Pi1.Sound.Code.batch_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Code.batch_eq

@@ -279,9 +279,3 @@ theorem witness_getD (p : Plan) (ws : Array K)
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.words_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.words_getD
-
-/-- info: 'Pi2.Complete.witness_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.witness_getD

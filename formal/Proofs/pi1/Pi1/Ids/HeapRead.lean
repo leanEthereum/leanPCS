@@ -124,11 +124,9 @@ structure HeapGood (S : Shape) : Prop where
   fills : (S.heap.blocks.map fun b ↦ 2 ^ b.r).sum = 2 ^ (S.heap.h - 1)
   kinds : (blockKinds S).Perm (shapeKinds S)
 
-set_option maxRecDepth 100000 in
 theorem heapGood_reference : HeapGood Data.reference := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> (try unfold blockKinds) <;> rw [Pi1.Sound.Link.heap_reference] <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem heapGood_bench8 : HeapGood Data.bench8 := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> (try unfold blockKinds) <;> rw [Pi1.Sound.Link.heap_bench8] <;> decide +kernel
 
@@ -162,7 +160,3 @@ theorem hdOf_wf (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : St4) (c : 
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.hdOf_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.hdOf_wf

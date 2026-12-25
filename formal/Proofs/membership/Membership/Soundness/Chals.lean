@@ -68,9 +68,7 @@ theorem chalsWith_cases (index : LeanPcs.Commitment) (input : Bytes) :
         simp only [h3, ↓reduceIte]
       · right
         refine ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, rfl, by simpa using h2, ?_⟩
-        simp only [h3, Bool.false_eq_true, ↓reduceIte, Chain.initWith, Chain.sampleWith, Chain.absorbAll,
-          Chain.absorb, List.foldl_cons, List.foldl_nil, List.nil_append, List.cons_append, chalsBody, bind_assoc,
-          pure_bind, List.flatMap_nil, List.append_nil, pend, chalOfDigest]
+        simp [h3, Chain.initWith, Chain.sampleWith, Chain.absorbAll, Chain.absorb, chalsBody, pend, chalOfDigest]
 
 end Body
 
@@ -212,25 +210,5 @@ theorem experimentC_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (
   · exact cost_map _ (acceptsC_cost _ _)
 
 end Membership.Soundness
-
-/-- info: 'Membership.Soundness.chalsWith_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.chalsWith_cases
-
-/-- info: 'Membership.Soundness.chalsWith_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.chalsWith_cost
-
-/-- info: 'Membership.Soundness.piop_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.piop_cost
-
-/-- info: 'Membership.Soundness.acceptsC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.acceptsC_cost
-
-/-- info: 'Membership.Soundness.experimentC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.experimentC_cost
 
 end

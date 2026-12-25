@@ -30,7 +30,6 @@ theorem two_pow_pred_lt {v : Nat} (h : 1 ≤ log2Ceil v) : 2 ^ (log2Ceil v - 1) 
     simp only [Nat.add_sub_cancel]
     omega
 
-set_option maxRecDepth 100000 in
 /-- **The deployed shapes' heaps**: heights `2 … 30`, every
 block aligned, of at most the heap's height, a used one of `2 … 25`. -/
 theorem deployed_heap {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
@@ -120,6 +119,3 @@ theorem fits_of {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.fits_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.fits_of

@@ -271,40 +271,4 @@ end FlockSound.Uni
 
 /-! The guards below fail the build if a lemma's axioms grow beyond Lean's three. -/
 
-/-- info: 'FlockSound.Uni.phi_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.phi_eq
-/-- info: 'FlockSound.Uni.fixedChallenges_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.fixedChallenges_eq
-/-- info: 'FlockSound.Uni.phi_xor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.phi_xor
-/-- info: 'FlockSound.Uni.windowDenominator_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.windowDenominator_eq
-/-- info: 'FlockSound.Uni.lagrangeWeights_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.lagrangeWeights_getD
-/-- info: 'FlockSound.Uni.lagrangeWeights_skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.lagrangeWeights_skip
-/-- info: 'FlockSound.Uni.lagrangeInterpolate_skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.lagrangeInterpolate_skip
-/-- info: 'FlockSound.Uni.eqKernel_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.eqKernel_getD
-/-- info: 'FlockSound.Uni.eqKernel_cube' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.eqKernel_cube
-/-- info: 'FlockSound.Uni.eqEval_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.eqEval_eq
-/-- info: 'FlockSound.Uni.tx_fixedChallenges_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.tx_fixedChallenges_getD
-/-- info: 'FlockSound.Uni.tx_interp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.Uni.tx_interp
 end

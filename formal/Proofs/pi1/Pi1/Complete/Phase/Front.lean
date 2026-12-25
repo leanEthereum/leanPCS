@@ -6,11 +6,6 @@ public import Pi1.Complete.Phase.Flock
 public import Pi1.Complete.Shapes
 public import Pi1.Sound.Link.Shapes
 -- The tables' column names are strings; the kernel evaluates their tests with core's bodies.
-import all Init.Data.String.Basic
-import all Init.Data.String.TakeDrop
-import all Init.Data.String.Slice
-import all Init.Data.String.Pattern.Basic
-import all Init.Data.String.Pattern.String
 
 /-!
 # The writer before `C2`'s commitment
@@ -86,13 +81,11 @@ theorem c2Shape_of_c2Of {shape : Shape} {publicInput : Bytes} {trace : Trace} (h
   rw [h1, h2, constraintCount_congr e1 e3, proverLeafChunks_congr e1 e2 e3]
   rfl
 
-set_option maxRecDepth 100000 in
 theorem proverC2Vars_reference : proverC2Vars Data.reference = 26 := by
   unfold proverC2Vars proverLeafChunks leafCount
   rw [Pi1.Sound.Link.heap_reference, Pi1.Sound.vars_new, Pi1.Sound.Link.constraintCount_reference]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem proverC2Vars_bench8 : proverC2Vars Data.bench8 = 23 := by
   unfold proverC2Vars proverLeafChunks leafCount
   rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.vars_new, Pi1.Sound.Link.constraintCount_bench8]

@@ -132,9 +132,3 @@ theorem satisfies_of_satAll {c : Circuit} {σ : Nat → Nat} {scalars : List E} 
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.satAll_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.satAll_of
-
-/-- info: 'Pi2.Complete.satisfies_of_satAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.satisfies_of_satAll

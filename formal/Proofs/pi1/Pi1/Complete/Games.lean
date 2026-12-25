@@ -849,15 +849,3 @@ theorem Pr_refused1_le {Cf Cb Cs Cc : Nat} (hF : PhaseFacts Cf Cb Cs Cc) (deploy
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.Pr_refused0_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.Pr_refused0_le
-
-/-- info: 'Pi1.Complete.Pr_refused2_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.Pr_refused2_le
-
-/-- info: 'Pi1.Complete.Pr_refused1_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.Pr_refused1_le

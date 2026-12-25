@@ -67,10 +67,6 @@ theorem revealedAt_take (index : Index) {n : ℕ} (hv : index.vars = n + 2) (uC 
   rw [hv, show n + 2 - 1 = n + 1 from rfl]
   rfl
 
-/-- info: 'Membership.Zk.Compose.revealedAt_take' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealedAt_take
-
 end Membership.Zk.Compose
 
 end

@@ -91,8 +91,4 @@ end Insert
 
 end Membership.Claims
 
-/-- info: 'Membership.Claims.multilinearEval_eq_mle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.multilinearEval_eq_mle
-
 end

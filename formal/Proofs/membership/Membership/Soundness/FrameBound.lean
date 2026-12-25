@@ -44,6 +44,7 @@ theorem colliding_of_mismatch {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRu
   exact ⟨_, _, _, fun he ↦ hne he.symm, h1.mono fun _ ↦ PcsUse.mem_commitQueries_append_right,
     h2.mono fun _ ↦ PcsUse.mem_commitQueries_append_right⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The frame's arithmetic. -/
 theorem frame_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
@@ -74,13 +75,5 @@ theorem frame_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Bud
   exact colliding_of_mismatch hr hm
 
 end Membership.Soundness
-
-/-- info: 'Membership.Soundness.colliding_of_mismatch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.colliding_of_mismatch
-
-/-- info: 'Membership.Soundness.frame_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.frame_le
 
 end

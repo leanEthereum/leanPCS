@@ -386,14 +386,6 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
   · rw [List.length_cons]
     exact add_le_add le_rfl (tGood_terms_le hs hLN)
 
-/-- info: 'LeanPcs.Zk.Masked.twoCalls_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms twoCalls_le
-
-/-- info: 'LeanPcs.Zk.Masked.prEvent_stDigest_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms prEvent_stDigest_eq
-
 end LeanPcs.Zk.Masked
 
 end

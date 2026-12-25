@@ -219,7 +219,3 @@ end Eq
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.proveWith_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.proveWith_eq

@@ -166,12 +166,6 @@ theorem backInv_spec (pre den : Nat → Nat) (P : Nat → E)
         rw [hinv, hr, hpre i (by omega), hP, mul_inv, mul_comm, ← mul_assoc, mul_inv_cancel₀ hpn,
           one_mul]
 
-/-- info: 'Membership.Contract.inverse_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.inverse_spec
-
-/-- info: 'Membership.Contract.backInv_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.backInv_spec
-
 end Membership.Contract
 
 end

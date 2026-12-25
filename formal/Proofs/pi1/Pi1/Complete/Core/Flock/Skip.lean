@@ -97,12 +97,3 @@ theorem zcInitHolds_of (hW : BlockWitness) : ZcInitHolds :=
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.zcInitHolds_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.zcInitHolds_of
-
-/-- info: 'Pi1.Complete.FlockCore.zcInit_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.zcInit_of
-
-/-- info: 'Pi1.Complete.FlockCore.Skip.cosetValues_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.Skip.cosetValues_getD

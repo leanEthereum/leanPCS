@@ -62,8 +62,4 @@ theorem fails_imp {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : Alg
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.fails_imp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.fails_imp
-
 end

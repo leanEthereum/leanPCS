@@ -739,6 +739,7 @@ theorem prEvent_refused_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logIn
     have h32 : ((n + 2 : ℕ) : ℝ) ≤ 32 := by exact_mod_cast hmax
     exact div_le_div_of_nonneg_right h32 (by positivity)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- The terms of the steps are within the freshness term, as an inequality of real numbers. -/
 theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q₂) (hq : q₁ + q₂ ≤ q)
@@ -763,6 +764,7 @@ theorem fresh_terms_real (q q₁ q₂ : ℝ) (h₁ : 0 ≤ q₁) (h₂ : 0 ≤ q
     div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left (by linarith) hq0) (by positivity)
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **The terms of the steps are within the freshness term**, for an environment of at most `Q`
 calls, `Q₁` of them in its choice and `Q₂` for its point, where the first part of the freshness
@@ -782,6 +784,7 @@ theorem fresh_terms_le {Q Q₁ Q₂ : Nat} (hQ : Q₁ + Q₂ ≤ Q) (hsmall : Q 
   push_cast
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **The part of the freshness term that the environment's choice pays**, `tail`, and the rest,
 which is not negative and holds the terms of the steps, where the first part of the freshness
@@ -813,6 +816,7 @@ theorem fresh_tail {Q : Nat} (hsmall : Q + 2 ^ 34 ≤ 2 ^ 191) :
 
 /-! ## The run and the ideal opening -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- The freshness term is at least one past its range. -/
 theorem one_le_freshError {Q : Nat} (hbig : ¬Q + 2 ^ 34 ≤ 2 ^ 191) : (1 : ℝ) ≤ freshError Q := by
@@ -861,7 +865,6 @@ theorem exists_best_coins {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInv
   have h := hB ch hch1 (zkQueries n logInvRate) (zkQueries_length_proved hvalid)
   rwa [idealOpening_eq] at h
 
-set_option exponentiation.threshold 600 in
 /-- **The terms of the run, added up**: `δ`, one attempt's error, the plants' and the hits' are
 within `δ`, the term of the proofs of work, the freshness term less its tail and the choice's
 term, when the steps' real terms are (`fresh_tail`). -/
@@ -921,7 +924,6 @@ theorem runTerms_le {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) 
         rw [ENNReal.ofReal_add hβ0 (by positivity)]
         ring
 
-set_option exponentiation.threshold 600 in
 /-- **The run against the ideal opening.** Let `B` be a set of
 challenges that a view (`StopView`) of the challenges of the ideal opening meets with
 probability at most `δ`, and that holds at the out-of-domain points the layout does not admit

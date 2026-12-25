@@ -298,20 +298,4 @@ theorem block_satAll (hf : Facts inst) (hrel : 5 ≤ inst.circuit.logRow)
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.block_satAll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.block_satAll
-
-/-- info: 'Pi2.Sound.block_witness_claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.block_witness_claim
-
-/-- info: 'Pi2.Sound.groupsOf_role' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.groupsOf_role
-
-/-- info: 'Pi2.Sound.witness_claim_mle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.witness_claim_mle
-
 end

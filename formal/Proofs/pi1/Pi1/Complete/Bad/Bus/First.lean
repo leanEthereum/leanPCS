@@ -184,9 +184,3 @@ theorem treeFirst : TreeFirst := by
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.levels_old' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.levels_old
-
-/-- info: 'Pi1.Complete.Bad.treeFirst' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeFirst

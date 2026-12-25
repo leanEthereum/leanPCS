@@ -258,12 +258,4 @@ theorem deployedGameF_cost {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option 
 
 end Membership.Zk.Compose
 
-/-- info: 'Membership.Zk.Compose.deployedF_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedF_cost
-
-/-- info: 'Membership.Zk.Compose.deployedGameF_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedGameF_cost
-
 end

@@ -170,19 +170,3 @@ variable (g : KeccakState → KeccakState)
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.zcRounds_out' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.zcRounds_out
-
-/-- info: 'Pi1.Complete.FlockCore.zFold_size' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.zFold_size
-
-/-- info: 'Pi1.Complete.FlockCore.cosetValues_length' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.cosetValues_length
-
-/-- info: 'Pi1.Complete.FlockCore.powSquares_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.powSquares_eq

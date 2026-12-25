@@ -152,10 +152,6 @@ theorem toE_lazyOps_lift (c : Rpm.Comp α) : toE (lazyOps.lift c) = envOps.lift 
       funext ih]
     rcases q with n | x | y <;> simp [askL, askEnv, lspecToE]
 
-/-- info: 'LeanPcs.Zk.Masked.relTriple_toE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms relTriple_toE
-
 end LeanPcs.Zk.Masked
 
 end

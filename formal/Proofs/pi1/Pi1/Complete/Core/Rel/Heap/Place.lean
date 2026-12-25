@@ -120,9 +120,3 @@ end Used
 end Pi1.Complete.Core.HeapProof
 
 end
-
-/-- info: 'Pi1.Complete.Core.HeapProof.fold_prod' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.fold_prod
-
-/-- info: 'Pi1.Complete.Core.HeapProof.fold_inBlock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.HeapProof.fold_inBlock

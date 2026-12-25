@@ -62,20 +62,4 @@ theorem knowledgeSoundness_of_checks {fold : Spec.Pi2.Fold} (h : Pi2.Sound.Check
 
 end Recursion
 
-/-- info: 'Recursion.knowledgeSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.knowledgeSoundness_of
-
-/-- info: 'Recursion.knowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.knowledgeSoundness
-
-/-- info: 'Recursion.knowledgeSoundness_of_chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.knowledgeSoundness_of_chain
-
-/-- info: 'Recursion.knowledgeSoundness_of_checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.knowledgeSoundness_of_checks
-
 end

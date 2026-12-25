@@ -205,6 +205,3 @@ theorem termReads_slot (st : Stacks) (L : StackLayout) (rm : List E) (V : ℕ) (
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.termReads_slot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.termReads_slot

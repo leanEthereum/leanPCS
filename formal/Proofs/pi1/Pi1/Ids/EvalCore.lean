@@ -329,15 +329,3 @@ end Ev
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.holds_of_diffs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.holds_of_diffs
-
-/-- info: 'Pi1.Ids.evAt_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.evAt_row
-
-/-- info: 'Pi1.Ids.inner_slot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.inner_slot

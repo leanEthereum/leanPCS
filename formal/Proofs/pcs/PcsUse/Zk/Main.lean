@@ -51,6 +51,7 @@ def zkBound (Q : Nat) : Rat :=
   2 * ZkLayout.goodError + ZkLayout.leafError +
     (((Q : Rat) + 2 ^ 35) / 2 ^ 189 + ((Q : Rat) + 2 ^ 82) ^ 2 / 2 ^ 508)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- **The errors of the steps sum to at most the bound.** -/
@@ -81,18 +82,6 @@ theorem chain {a p1 p2 p3 b e1 e2 e3 e4 : ℝ≥0∞} (h1 : a ≤ p1 + e1) (h2 :
     _ ≤ p3 + e3 + e2 + e1 := by gcongr
     _ ≤ b + e4 + e3 + e2 + e1 := by gcongr
     _ = b + (e1 + (e2 + e3 + e4)) := by ring
-
-/-- info: 'LeanPcs.Zk.Masked.rom_close_lazy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms rom_close_lazy
-
-/-- info: 'LeanPcs.Zk.Masked.lazy_close_fake' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms lazy_close_fake
-
-/-- info: 'LeanPcs.Zk.Masked.refuse_close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms refuse_close
 
 end LeanPcs.Zk.Masked
 

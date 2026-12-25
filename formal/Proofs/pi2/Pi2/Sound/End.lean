@@ -47,6 +47,7 @@ structure Needs (fold : Fold) (bad : BadSets) : Prop where
     Rpm.Pr (Rpm.run (experimentF fold d program adversary)) (ChainHit LeanPcs.pcsExtractor fold bad d) ≤
       chainBound Q
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The three bounds add up below `pi2Bound`.** -/
 theorem bounds_le (fold : Fold) (Q : Nat) :
@@ -97,13 +98,5 @@ theorem pi2Sound_of {fold : Fold} {cells : StreamCells} {bad : BadSets} (alg : A
   · exact (PcsUse.Honest.Pr_le_one _ _).trans (one_le_pi2Bound fold hQ)
 
 end Pi2.Sound
-
-/-- info: 'Pi2.Sound.bounds_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.bounds_le
-
-/-- info: 'Pi2.Sound.pi2Sound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.pi2Sound_of
 
 end

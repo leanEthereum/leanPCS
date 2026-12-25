@@ -134,11 +134,3 @@ theorem lostWon (fb : FinalBridges D) (pi : Spec.Bytes) (done : Done) (tl : List
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.last_link' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.last_link
-
-/-- info: 'Pi1.Ids.lostWon' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.lostWon

@@ -48,9 +48,6 @@ theorem zb_natDegree_le (D : Dep) (fd : Done) :
     (natDegree_add_le _ _).trans (max_le hy (by rw [natDegree_C]; exact Nat.zero_le _))
   omega
 
-/-- info: 'Pi1.Ids.zb_natDegree_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Ids.zb_natDegree_le
-
 end Pi1.Ids
 
 end

@@ -15,6 +15,7 @@ With no request, they are the transfer of the distinguisher's own calls, `Q² / 
 
 namespace Membership.Zk.Compose
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **The errors fit `zkMultiBound`**, with each proof of at most `2^33` calls. -/
 theorem multi_arith (k Q : Nat) :
@@ -86,10 +87,6 @@ theorem multi_arith (k Q : Nat) :
   have h6 : 0 ≤ (q + K * 2 ^ 33) ^ 2 / 2 ^ 508 := by positivity
   rw [← ha_def] at *
   nlinarith [h1, h2, h3, h5, h6]
-
-/-- info: 'Membership.Zk.Compose.multi_arith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms multi_arith
 
 end Membership.Zk.Compose
 

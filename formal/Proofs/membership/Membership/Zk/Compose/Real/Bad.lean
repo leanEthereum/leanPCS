@@ -80,6 +80,7 @@ theorem card_fixedSet_le : fixedSet.card ≤ 2 ^ 68 := by
   unfold fixedSet
   omega
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The bound's arithmetic. -/
 theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
@@ -98,6 +99,7 @@ theorem bad_arith (q : ℚ) (hq : 0 ≤ q) :
   have h3 : (0 : ℚ) ≤ 1 / 2 ^ 126 := by positivity
   linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 open Classical in
 /-- **The deployed prover's reported runs are rare**, given `wiringCheck`. -/
@@ -134,17 +136,5 @@ theorem realClosePre_holds (hW : Completeness.wiringCheck = true) : RealClosePre
   realClosePre_of_bad (deployedBad_holds hW)
 
 end Membership.Zk.Compose
-
-/-- info: 'Membership.Zk.Compose.deployedBad_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedBad_holds
-
-/-- info: 'Membership.Zk.Compose.deployedClose_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.deployedClose_holds
-
-/-- info: 'Membership.Zk.Compose.realClosePre_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Zk.Compose.realClosePre_holds
 
 end

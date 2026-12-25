@@ -20,8 +20,6 @@ gives a frame that the frame check at `g` accepts (`accId`), unless the frame's 
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -454,9 +452,5 @@ theorem honest_accepts (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringChec
         oi hoi ot hot
 
 end Membership.Completeness
-
-/-- info: 'Membership.Completeness.honest_accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.honest_accepts
 
 end

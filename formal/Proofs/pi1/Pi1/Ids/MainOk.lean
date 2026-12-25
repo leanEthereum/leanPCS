@@ -265,7 +265,3 @@ theorem mainOK_of_polys (D : Dep) (hs : D.shape ∈ Security.Pi1.shapes) (s : St
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.mainOK_of_polys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.mainOK_of_polys

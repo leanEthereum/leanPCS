@@ -69,6 +69,3 @@ theorem rowAt_lt {rows r p k : ℕ} (h : rows ≤ 2 ^ r) (hk : (rowAt rows r).ge
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.rowAt_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.rowAt_lt

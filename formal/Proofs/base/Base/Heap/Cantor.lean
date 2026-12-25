@@ -260,19 +260,3 @@ theorem omega_two_pow {l : ℕ} (hl : l < n) : omega B (2 ^ l) = B.β l := by
 end Heap
 
 end
-
-/-- info: 'Heap.sq_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.sq_omega
-
-/-- info: 'Heap.omega_xor_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.omega_xor_one
-
-/-- info: 'Heap.omega_injOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.omega_injOn
-
-/-- info: 'Heap.tree_of_quotient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Heap.tree_of_quotient

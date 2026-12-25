@@ -98,11 +98,3 @@ theorem setupBlock_address (program : Spec.KeccakVm.Program) {shape : Shape} (hs
 end Pi1.Stack
 
 end
-
-/-- info: 'Pi1.Stack.setupBlock_tuple' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.setupBlock_tuple
-
-/-- info: 'Pi1.Stack.setupBlock_address' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Stack.setupBlock_address

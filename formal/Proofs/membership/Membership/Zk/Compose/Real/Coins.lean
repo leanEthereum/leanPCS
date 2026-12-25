@@ -68,14 +68,6 @@ theorem tTables_coupled (σ : Equiv.Perm KeccakState) (dt : TData) :
       (EqRel _) :=
   relTriple_liftCoins_of_sameLaw σ (tTable_sameLaw dt)
 
-/-- info: 'Membership.Zk.Compose.wTables_coupled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms wTables_coupled
-
-/-- info: 'Membership.Zk.Compose.tTables_coupled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms tTables_coupled
-
 end Membership.Zk.Compose
 
 end

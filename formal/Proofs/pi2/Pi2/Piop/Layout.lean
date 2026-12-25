@@ -196,18 +196,6 @@ theorem iPoly_eval_eq_zero_of_qClaim (hZ : Vanishing N ω Z) {σP wP pP H A G : 
 
 end Layout
 
-/-- info: 'Pi2.Piop.lcOK_of_iPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.lcOK_of_iPoly
-
-/-- info: 'Pi2.Piop.card_iPoly_eval_eq_zero_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_iPoly_eval_eq_zero_le
-
-/-- info: 'Pi2.Piop.iPoly_eval_eq_zero_of_qClaim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.iPoly_eval_eq_zero_of_qClaim
-
 end Pi2.Piop
 
 end

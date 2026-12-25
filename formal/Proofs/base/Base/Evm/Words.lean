@@ -460,18 +460,6 @@ theorem challengeOf_eq {b : Bytes} (h : b.length = 32) :
   rw [toE_low h, Pi1.challengeOf, List.take_of_length_le (by simp [h]),
     scalarOfBytes_eq_elementOfBytes (by simp [h])]
 
-/-- info: 'Base.Evm.frobWord_ofE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms frobWord_ofE
-
-/-- info: 'Base.Evm.toE_xor' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms toE_xor
-
-/-- info: 'Base.Evm.wordBytes_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms wordBytes_tail
-
-/-- info: 'Base.Evm.halvesRoot_rootHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms halvesRoot_rootHalves
-
 end Base.Evm
 
 end

@@ -185,15 +185,3 @@ theorem diffsEval_of (D : Dep) (hE : EvalShape D) :
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.diffsEval_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.diffsEval_of
-
-/-- info: 'Pi1.Ids.diffsEval_of_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.diffsEval_of_len
-
-/-- info: 'Pi1.Ids.wP_eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.wP_eval

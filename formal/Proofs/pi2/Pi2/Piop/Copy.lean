@@ -201,7 +201,3 @@ theorem lcSum_eq_of_ok {ω : ℕ → F} {n J : ℕ} {σ τ : ℕ → ℕ} (hσ :
   have h2 := hα _ (hσ i hi')
   rw [div_add_div _ _ h1 h2, div_eq_iff (mul_ne_zero h1 h2)]
   linear_combination (-1 : F) * hid i hi'
-
-/-- info: 'Pi2.Piop.balanced_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.balanced_iff

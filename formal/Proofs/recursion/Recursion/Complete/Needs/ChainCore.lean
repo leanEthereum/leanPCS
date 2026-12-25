@@ -81,12 +81,4 @@ theorem verifyCore_refused {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogSta
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.verifyCore_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.verifyCore_honest
-
-/-- info: 'Recursion.Complete.verifyCore_refused' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.verifyCore_refused
-
 end

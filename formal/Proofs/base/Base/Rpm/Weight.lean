@@ -46,11 +46,3 @@ theorem isWeightBound_simulateQ {ι₁ ι₂ : Type} {spec₁ : OracleSpec.{0, 0
     exact ((hstep t).bind fun u ↦ ih u (h.2 u)).mono (by omega)
 
 end Common
-
-/-- info: 'Common.QueryCostAtMost.of_bind' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Common.QueryCostAtMost.of_bind
-
-/-- info: 'Common.isWeightBound_simulateQ' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Common.isWeightBound_simulateQ

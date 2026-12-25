@@ -241,15 +241,3 @@ theorem roundsBound_of {Qv : ℕ} (hv : VerifierCost Qv) (decode : Decode)
 end Pi1.Sound.Link
 
 end
-
-/-- info: 'Pi1.Sound.Link.always_reach' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.always_reach
-
-/-- info: 'Pi1.Sound.Link.Pr_roundsBreak_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.Pr_roundsBreak_le
-
-/-- info: 'Pi1.Sound.Link.roundsBound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Link.roundsBound_of

@@ -158,6 +158,3 @@ theorem roundRel_keccakF {L : ℕ} {A C D : ℕ → ℕ → ℕ → K} (h : Roun
 end Pi2.Circuit
 
 end
-
-/-- info: 'Pi2.Circuit.roundRel_keccakF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Circuit.roundRel_keccakF

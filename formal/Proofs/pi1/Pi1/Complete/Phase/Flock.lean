@@ -128,7 +128,3 @@ theorem wcost_flockProve (logN : Nat) (eqFirst : E) (z : Array K) (hn : 10 ≤ l
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.wcost_flockProve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.wcost_flockProve

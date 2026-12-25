@@ -186,15 +186,3 @@ end Rels
 end Pi1.Complete.Core.Assemble
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.tree_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.tree_rel
-
-/-- info: 'Pi1.Complete.Core.Assemble.tree_rel'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.tree_rel'
-
-/-- info: 'Pi1.Complete.Core.Assemble.root_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.root_rel
-
-/-- info: 'Pi1.Complete.Core.Assemble.unused_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.unused_rel

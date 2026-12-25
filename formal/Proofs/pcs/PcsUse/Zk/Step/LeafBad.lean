@@ -39,6 +39,7 @@ open scoped ENNReal
 
 /-! ## The error terms -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
 omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `leafBadError Q`. -/

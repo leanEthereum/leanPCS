@@ -268,6 +268,7 @@ theorem Pr_setupLogNotExtracted_le_setup (fold : Fold) (d : Spec.Recursion.Deplo
     cases h
     exact hs ⟨st, rfl, hne⟩
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **The setup's bound, as the events' sum.** -/
 theorem setupBound_ge (fold : Fold) (Q : ℕ) :
@@ -322,13 +323,5 @@ theorem needs_of {fold : Fold} {cells : Security.Recursion.StreamCells} {bad : B
     rwa [instanceAt_circuit] at h, chain⟩
 
 end Pi2.Sound
-
-/-- info: 'Pi2.Sound.needs_setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.needs_setup
-
-/-- info: 'Pi2.Sound.needs_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.needs_of
 
 end

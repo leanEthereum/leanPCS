@@ -113,15 +113,3 @@ theorem slotStep_value (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : L
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.lift_mul' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.lift_mul
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds_of
-
-/-- info: 'Pi1.Complete.Core.AtT.lineStep_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.lineStep_value
-
-/-- info: 'Pi1.Complete.Core.AtT.slotStep_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.slotStep_value

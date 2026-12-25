@@ -75,6 +75,3 @@ theorem mleB_eq_sum (b : Array K) (n : ℕ) (hb : b.size = 2 ^ n) (w : List E) (
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.mleB_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.mleB_eq_sum

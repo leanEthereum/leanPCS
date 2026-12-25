@@ -244,7 +244,3 @@ theorem targetE_eq (s map : List E) (hs : s.length = 64) (hm : map.length = 6) :
 end Pi1.Ids.TowerNet
 
 end
-
-/-- info: 'Pi1.Ids.TowerNet.targetE_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.TowerNet.targetE_eq

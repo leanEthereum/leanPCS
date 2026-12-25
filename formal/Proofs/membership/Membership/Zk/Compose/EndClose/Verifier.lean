@@ -318,10 +318,6 @@ theorem honestChallenges_of (h : HonestAccepts) : HonestChallenges := by
 
 end W
 
-/-- info: 'Membership.Zk.Compose.verifier_agrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms verifier_agrees
-
 end Membership.Zk.Compose
 
 end

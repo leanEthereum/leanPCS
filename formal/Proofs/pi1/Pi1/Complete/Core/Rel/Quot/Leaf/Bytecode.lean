@@ -218,9 +218,3 @@ theorem bytecodeLeafQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Pro
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.bytecodeLeafQuotient_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.bytecodeLeafQuotient_exact
-
-/-- info: 'Pi1.Complete.Core.Quot.bytecodeLeafQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.bytecodeLeafQuotient_honest

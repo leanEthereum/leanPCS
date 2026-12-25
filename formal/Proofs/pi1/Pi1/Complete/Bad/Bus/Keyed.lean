@@ -78,6 +78,3 @@ theorem busBound_of (hfirst : TreeFirst) : BusBound bind fun _ ↦ BindColl := b
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.busBound_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.busBound_of

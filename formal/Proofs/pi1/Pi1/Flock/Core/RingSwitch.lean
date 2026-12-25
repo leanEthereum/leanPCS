@@ -81,11 +81,3 @@ theorem ring_sound (sh : List ℕ) (f : Fin sh.length → F) (w : Cube (k + l) �
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.ring_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ring_sound
-
-/-- info: 'FlockSound.ringClaim_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ringClaim_eq

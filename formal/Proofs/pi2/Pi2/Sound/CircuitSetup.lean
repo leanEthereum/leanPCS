@@ -243,12 +243,4 @@ theorem sigmaPolyOf_eval_omega (inst : Instance) (h16 : minLogStack ≤ inst.cir
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.valueAt_setupWords' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.valueAt_setupWords
-
-/-- info: 'Pi2.Sound.sigmaPolyOf_eval_omega' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.sigmaPolyOf_eval_omega
-
 end

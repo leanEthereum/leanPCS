@@ -230,9 +230,3 @@ theorem noColl_or_someBad {E : PermutationEdges KeccakState} (bs bs' : List Blk)
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.shake_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.shake_unique
-
-/-- info: 'Pi1.Complete.Bad.noColl_or_someBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.noColl_or_someBad

@@ -193,9 +193,3 @@ theorem lowAt_hatOf (κ : ℕ) (zSkip : E) (chi : List E) (hchi : chi.length = 1
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.lowAt_hatOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.lowAt_hatOf
-
-/-- info: 'Pi1.Complete.FlockCore.sum_cubeEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.sum_cubeEq

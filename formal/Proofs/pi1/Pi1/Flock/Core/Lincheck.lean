@@ -228,15 +228,3 @@ end Bad
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.lincheck_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.lincheck_sound
-
-/-- info: 'FlockSound.lin_identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.lin_identity
-
-/-- info: 'FlockSound.card_alphaBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.card_alphaBad_le

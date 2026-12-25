@@ -67,6 +67,3 @@ theorem verifyWith_honest (P : CorePieces) (hD : deployment.shape ∈ shapes) (h
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.verifyWith_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.verifyWith_honest

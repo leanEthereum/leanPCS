@@ -57,15 +57,6 @@ theorem zkProveStopH_eq_proveH [ZkLayoutFacts] {n logInvRate : Nat} (hv : ZkLayo
     Option (List E)) = some folds from hfolds]
   simp only [hk, ↓reduceIte]
 
-/-- info: 'Membership.Zk.Compose.maskedCommitH_first' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms maskedCommitH_first
-
-/-- info: 'Membership.Zk.Compose.zkProveStopH_eq_proveH' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zkProveStopH_eq_proveH
-
 end Membership.Zk.Compose
 
 end

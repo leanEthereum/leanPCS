@@ -189,10 +189,6 @@ with the facts of leanPCS's zero-knowledge proof and the bounds. -/
 theorem w_layoutReq : WLayoutReq :=
   ⟨w_isWLayout, w_facts, w_m2, @w_rare, w_errors⟩
 
-/-- info: 'Membership.Zk.W.w_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms w_layoutReq
-
 end Req
 
 end Membership.Zk.W

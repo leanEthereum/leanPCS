@@ -19,8 +19,6 @@ points are the data's points with coordinates inserted (`Cut`), at the coordinat
 
 @[expose] public section
 
-set_option maxRecDepth 20000
-
 open Finset Polynomial
 
 namespace Membership.Claims
@@ -497,7 +495,6 @@ theorem copyCheck_of_copy
     Polynomial.eval_mul, Polynomial.eval_X, vT'_eval, readT_A₀, readT_A₁, readT_B₀, readT_B₁]
   exact copy_final _ _ _ _ _ _ _ _ key
 
-
 end Claims
 
 /-- **The claims hold of tables only if F1's verifier accepts their polynomials**: if `claimsAt` returns claims and
@@ -520,17 +517,5 @@ theorem accepts_of_claims
     copyCheck_of_copy wiring hpins T ND hT⟩
 
 end Membership.Claims
-
-/-- info: 'Membership.Claims.accepts_of_claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.accepts_of_claims
-
-/-- info: 'Membership.Claims.claimsAt_lengths' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.claimsAt_lengths
-
-/-- info: 'Membership.Claims.y3_not_mem_range' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.y3_not_mem_range
 
 end

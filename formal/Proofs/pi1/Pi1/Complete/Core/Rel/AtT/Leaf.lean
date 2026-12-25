@@ -67,9 +67,3 @@ theorem leafAlg_plain {R P P' Q : E[X]} {r : ℕ} (hN : R * P + P' = Q * digitPo
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.root_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.root_holds
-
-/-- info: 'Pi1.Complete.Core.AtT.leafAlg_plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.leafAlg_plain

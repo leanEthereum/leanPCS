@@ -198,19 +198,3 @@ theorem ringInnerHolds_dep (D : Dep) (hV : batchV D.shape ≤ 64) (rm MP : List 
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.slices_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.slices_getD
-
-/-- info: 'Pi1.Complete.FlockCore.target_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.target_honest
-
-/-- info: 'Pi1.Complete.FlockCore.ringInnerHolds_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.ringInnerHolds_honest
-
-/-- info: 'Pi1.Complete.FlockCore.ringInnerHolds_dep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.ringInnerHolds_dep

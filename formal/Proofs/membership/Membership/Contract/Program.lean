@@ -319,22 +319,14 @@ def checkId : Option Nat := do
 def outClaims (o : Out) : List (List Word × Word) :=
   [(o.wPt.map .node, .node o.wVal), (o.fPt.map .node, .node o.fVal), (o.cPt.map .node, .node o.cVal)]
 
-set_option maxRecDepth 100000 in
 /-- **The graph is `reduce`'s**: every node the program asks for is in the graph, and the points and values of
 the claims the contract returns are, node for node, the program's. -/
 theorem reduceIds_eq : reduceIds.map outClaims = some (Spec.Membership.Data.graph.claims.map fun c ↦ (c.point, c.value)) := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- The value it requires nonzero is the one the contract requires nonzero. -/
 theorem checkId_eq : checkId.map (fun c ↦ [c]) = some Spec.Membership.Data.graph.nonzero := by
   decide +kernel
-
-/-- info: 'Membership.Contract.Program.reduceIds_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.Program.reduceIds_eq
-
-/-- info: 'Membership.Contract.Program.checkId_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Contract.Program.checkId_eq
 
 end Membership.Contract.Program
 

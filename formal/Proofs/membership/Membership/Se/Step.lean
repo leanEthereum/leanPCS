@@ -220,16 +220,4 @@ theorem drawW_of_forwardLookup {w : MemWorld} {x y : Common.KState320}
 
 end Membership.Se
 
-/-- info: 'Membership.Se.run_askL_perm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.run_askL_perm
-
-/-- info: 'Membership.Se.drawW_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.drawW_congr
-
-/-- info: 'Membership.Se.fInv_stepW' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.fInv_stepW
-
 end

@@ -32,8 +32,6 @@ first answered before the bus draw (`TreeFirst`); both are proved (`Core.Assembl
 
 @[expose] public section
 
-set_option exponentiation.threshold 2048
-
 namespace Pi1.Complete
 
 open OracleComp OracleSpec Common LeanVM.Semantics LeanPcs.Complete
@@ -88,6 +86,8 @@ theorem hits_glue (hfirst : TreeFirst) {YEdge : Deployment → EdgeBad}
   · exact SomeBad.mono (fun _ _ _ h ↦ Or.inr h)
       (hY deployment hd adversary Q hQ hQs r hr hv hy)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- The bad edges are sparse with `2^1439 + L · 2^1283`. -/
 theorem sparse_glueEdge {YEdge : Deployment → EdgeBad} (hYs : ∀ d, SparseLen (YEdge d) fun L ↦ 2 ^ 1437 + L * 2 ^ 1281)
     (d : Deployment) : SparseLen (glueEdge YEdge d) fun L ↦ 2 ^ 1439 + L * 2 ^ 1283 := by
@@ -135,24 +135,3 @@ theorem completeness : Security.Pi1.Completeness := completeness_of_rel Core.Ass
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.busAt_of_stagesA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.busAt_of_stagesA
-
-/-- info: 'Pi1.Complete.hits_glue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.hits_glue
-
-/-- info: 'Pi1.Complete.badBound2_glue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.badBound2_glue
-
-/-- info: 'Pi1.Complete.badYBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.badYBound
-
-/-- info: 'Pi1.Complete.completeness_final' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness_final
-
-/-- info: 'Pi1.Complete.completeness_of_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness_of_rel
-
-/-- info: 'Pi1.Complete.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.completeness

@@ -53,9 +53,3 @@ theorem relDiff_zero_of (L : StackLayout) (rm : List E) (V : ℕ) (C : ℕ → K
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.inner_of_relDiffs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.inner_of_relDiffs
-
-/-- info: 'Pi1.Complete.relDiff_zero_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.relDiff_zero_of

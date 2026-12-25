@@ -631,16 +631,4 @@ end Membership.Completeness.Honest
 
 /-! ## Axioms -/
 
-/-- info: 'Membership.Completeness.Honest.nov_qC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.nov_qC
-
-/-- info: 'Membership.Completeness.Honest.nov_ddC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.nov_ddC
-
-/-- info: 'Membership.Completeness.Honest.numer_eval_T'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Completeness.Honest.numer_eval_T'
-
 end

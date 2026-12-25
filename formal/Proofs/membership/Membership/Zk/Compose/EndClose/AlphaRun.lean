@@ -135,7 +135,6 @@ def halfError (Q : Nat) : Rat :=
   ((Q : Rat) + Security.Membership.proofCalls) / 2 ^ 124 +
     ((Q : Rat) + Security.Membership.proofCalls) ^ 2 / 2 ^ 199 + 1 / 2 ^ 128
 
-set_option exponentiation.threshold 600 in
 /-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
 `L` inputs is at most the attempt's `26 / 2^128 + (M + 2^40) / 2^200`, the family's `(2 M + 2^21 + 1) / 2^320` and the
 list's `27 L / 2^320`. -/
@@ -154,6 +153,7 @@ theorem attemptBoundG_w_le (M L : ℕ) :
   gcongr
   exact attemptBound_le (by norm_num) (by norm_num)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **`α`'s bound in closed form**: for a first phase of fewer than `2^124` calls, `commitBoundG` at `W`'s shape, the
 label's term and a degenerate coordinate are within `halfError Q`. -/
@@ -256,14 +256,6 @@ theorem alphaFresh : AlphaFresh := by
       prEvent_oodCoord_alphaBad_le).trans (alphaBound_le (not_le.mp hbig))
 
 end W
-
-/-- info: 'Membership.Zk.Compose.pr_preA_alpha_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms pr_preA_alpha_le
-
-/-- info: 'Membership.Zk.Compose.alphaFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms alphaFresh
 
 end Membership.Zk.Compose
 

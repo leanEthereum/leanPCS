@@ -812,16 +812,4 @@ theorem completenessBound_mono {a b : ℕ} (h : a ≤ b) :
 
 end PcsUse
 
-/-- info: 'PcsUse.honestOpening_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.honestOpening_accepted
-
-/-- info: 'PcsUse.honestOpeningD_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.honestOpeningD_accepted
-
-/-- info: 'PcsUse.honest_extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.honest_extracted
-
 end

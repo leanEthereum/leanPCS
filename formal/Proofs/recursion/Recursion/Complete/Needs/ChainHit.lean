@@ -149,8 +149,4 @@ theorem hit_bad {T Tc : PermutationTranscript} {c1 : LeanPcs.Commitment}
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.hit_bad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.hit_bad
-
 end

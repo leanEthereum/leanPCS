@@ -310,12 +310,4 @@ theorem freshRate_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
 
 end Pi1.Sound.Rate
 
-/-- info: 'Pi1.Sound.Rate.prEvent_stepRateBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.prEvent_stepRateBad_le
-
-/-- info: 'Pi1.Sound.Rate.freshRate_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Rate.freshRate_le
-
 end

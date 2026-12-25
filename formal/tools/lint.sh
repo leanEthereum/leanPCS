@@ -4,11 +4,19 @@
 # The proofs' conventions, checked on the sources alone (no build; bash, grep, awk): run `formal/tools/lint.sh`.
 # It checks this repository's Lean files, not the vendored ones (`formal/VENDORED.md`), and fails on
 #   * `sorry`, `admit`, `native_decide`, `Lean.ofReduceBool`, `debug.skipKernelTC`, an `axiom` declaration;
-#   * a `maxHeartbeats` override (`set_option maxHeartbeats`, `synthInstance.maxHeartbeats`) outside the files
-#     `tools/lint-allow.txt` lists;
+#   * an option the allow-list `tools/lint-allow.txt` does not grant (lines `FILE<TAB>WHAT<TAB>REASON`, `FILE` a path
+#     from `formal/` or `*` for every file): `maxHeartbeats` (`set_option maxHeartbeats`,
+#     `synthInstance.maxHeartbeats`) or `maxRecDepth`, scoped or not (`WHAT` the option); a `set_option` for the
+#     whole file, not scoped by `in` (`WHAT` the option's name); `import all` (`WHAT` `import all`);
+#   * a `set_option` without its reason: a `--` comment on its line or the line above (or above the `set_option` it
+#     follows);
 #   * a leftover of interactive work: `exact?`, `apply?`, `rw?`, `simp?`, `simp_all?`, `aesop?`,
 #     `show_term`, `#exit`, `dbg_trace`, `trace_state`, `set_option trace.…`, `set_option profiler`;
-#   * `#print axioms` without `#guard_msgs in` before it.
+#   * `#print axioms` without `#guard_msgs in` before it, or outside a package's `Axioms.lean`, `EipFormal.lean` and
+#     the runners (`Test/`);
+#   * a proof package without its axiom audit: `<Root>/Axioms.lean` running `#audit_axioms <Root>`, a root of the
+#     library `<Root>` in the package's `lakefile.toml` (so that `lake build <Root>` runs it), and importing, directly
+#     or not, every module of the package (`<Root>.lean` and `<Root>/…`).
 # Comments and string literals are ignored. Non-terminal `simp` is the build's to reject: every proof package of this
 # repository sets Mathlib's `linter.flexible`, and warnings are errors.
 set -u
@@ -47,9 +55,9 @@ strip() {
 
 code=$(strip $files)
 fail=0
-check() {  # check NAME REGEX
+check() {  # check NAME REGEX [EXCEPT: a regex of the `FILE:LINE:` prefixes left out]
   local hits
-  hits=$(printf '%s\n' "$code" | grep -E "^[^:]+:[0-9]+:($2)")
+  hits=$(printf '%s\n' "$code" | grep -E "^[^:]+:[0-9]+:($2)" | grep -Ev "^(${3:-$^})")
   if [ -n "$hits" ]; then
     printf '%s\n' "== $1" "$hits"
     fail=1
@@ -58,15 +66,73 @@ check() {  # check NAME REGEX
 
 check "sorry, admit, native_decide or the kernel bypassed" '(|.*[^A-Za-z0-9_.?])(sorry|admit|native_decide)([^A-Za-z0-9_?]|$)|.*(ofReduceBool|skipKernelTC)'
 check "an axiom declared" ' *(@\[[^]]*\] *)?(private |protected |noncomputable |unsafe )*axiom '
-allowed=$(grep -v '^#' tools/lint-allow.txt | cut -f1 | sed 's/[.]/[.]/g; s/^/^/; s/$/:/' | paste -sd'|' -)
-hits=$(printf '%s\n' "$code" | grep -E '^[^:]+:[0-9]+:.*maxHeartbeats' | grep -Ev "${allowed:-^$}")
-if [ -n "$hits" ]; then printf '%s\n' "== a heartbeat override" "$hits"; fail=1; fi
+# The allow-list: `FILE<TAB>WHAT` pairs (`*` for every file).
+allow=$(grep -v '^#' tools/lint-allow.txt | grep -v '^ *$' | awk -F'\t' 'NF < 3 || $3 == "" { print "lint-allow.txt: no reason: " $0 > "/dev/stderr" } { print $1 "\t" $2 }')
+granted() {  # granted FILE WHAT
+  printf '%s\n' "$allow" | grep -qxF -e "$1	$2" -e "*	$2"
+}
+deny() {  # deny TITLE < lines `FILE:LINE:WHAT:TEXT`: those the allow-list does not grant
+  local out="" f l w t
+  while IFS=: read -r f l w t; do
+    granted "$f" "$w" || out="$out$f:$l: $t"$'\n'
+  done
+  if [ -n "$out" ]; then printf '%s\n' "== $1" "${out%$'\n'}"; fail=1; fi
+}
+printf '%s\n' "$code" | awk -F: '{ t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
+  t ~ /maxHeartbeats/ { print $1 ":" $2 ":maxHeartbeats:" t }' | deny "a heartbeat override"
+printf '%s\n' "$code" | awk -F: '{ t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
+  t ~ /maxRecDepth/ { print $1 ":" $2 ":maxRecDepth:" t }' | deny "a maxRecDepth override"
+# A `set_option` for the whole file: at the start of a line, not followed by `in` (on its line or the next).
+printf '%s\n' "$code" | awk -F: '
+  function flush() { if (pend != "" && t !~ /^[ \t]*in([ \t]|$)/) print pend; pend = "" }
+  { t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
+  t ~ /^[ \t]*$/ { next }
+  { flush() }
+  t ~ /^set_option / && t !~ /[ \t]in[ \t]*$/ { split(t, w, /[ \t]+/); pend = $1 ":" $2 ":" w[2] ":" t }
+  END { t = ""; flush() }' | grep -v 'maxHeartbeats\|maxRecDepth' | deny "a set_option for the whole file"
+printf '%s\n' "$code" | awk -F: '{ t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
+  t ~ /^[ \t]*(public[ \t]+)?(meta[ \t]+)?import[ \t]+all[ \t]/ { print $1 ":" $2 ":import all:" t }' | deny "import all"
+# Every `set_option` has its reason: a comment on its line or above it.
+noreason=$(awk '
+  FNR == 1 { prev = "" }
+  /^[ \t]*set_option / && $0 !~ /--/ && prev !~ /^[ \t]*(--|set_option )/ { print FILENAME ":" FNR ": " $0 }
+  $0 !~ /^[ \t]*$/ { prev = $0 }' $files)
+if [ -n "$noreason" ]; then printf '%s\n' "== a set_option without a reason (a -- comment on its line or above)" "$noreason"; fail=1; fi
 check "a leftover of interactive work" '(|.*[^A-Za-z0-9_])(exact\?|apply\?|rw\?|simp\?|simp_all\?|aesop\?|show_term|#exit|dbg_trace|trace_state)|.*set_option (trace\.|profiler)'
 bare=$(printf '%s\n' "$code" | awk -F: '
   { t = $0; sub(/^[^:]+:[0-9]+:/, "", t) }
   t ~ /#print axioms/ && t !~ /#guard_msgs/ && prev !~ /#guard_msgs( |\(.*\))* *in *$/ { print $1 ":" $2 ": " t }
   { prev = t }')
 if [ -n "$bare" ]; then printf '%s\n' "== #print axioms without #guard_msgs" "$bare"; fail=1; fi
+check "#print axioms outside an Axioms.lean (one audit a package: #audit_axioms)" \
+  '.*#print axioms' 'Proofs/[a-z0-9_]+/[A-Za-z0-9]+/Axioms[.]lean:|Proofs/all/EipFormal[.]lean:|Proofs/all/Test/'
+
+# Each proof package's axiom audit: present, a root of its library, importing every module of the package.
+for lake in Proofs/*/lakefile.toml; do
+  dir=${lake%/lakefile.toml}
+  case "$dir" in Proofs/common|Proofs/fast|Proofs/lean_vm) continue ;; esac
+  root=$(awk -F'"' '/^\[\[lean_lib\]\]/ { getline; print $2; exit }' "$lake")
+  audit="$dir/$root/Axioms.lean"
+  if ! grep -qE "^#audit_axioms $root( |$)" "$audit" 2>/dev/null; then
+    echo "== $dir: no axiom audit ($audit running #audit_axioms $root)"; fail=1; continue
+  fi
+  if ! grep -qxF "roots = [\"$root\", \"$root.Axioms\"]" "$lake"; then
+    echo "== $lake: the library $root does not build its audit (roots = [\"$root\", \"$root.Axioms\"])"; fail=1
+  fi
+  unaudited=$(awk -v dir="$dir/" -v start="$root.Axioms" '
+    FNR == 1 { m = substr(FILENAME, length(dir) + 1); sub(/[.]lean$/, "", m); gsub("/", ".", m); mods[m] = 1 }
+    /^[ \t]*(public[ \t]+)?(meta[ \t]+)?import[ \t]/ { n = split($0, w, /[ \t]+/); edge[m] = edge[m] " " w[n] }
+    END {
+      todo[start] = 1; k = 1
+      while (k > 0) {
+        k = 0
+        for (x in todo) { delete todo[x]; if (x in seen) continue; seen[x] = 1; k = 1
+          n = split(edge[x], d, " "); for (i = 1; i <= n; i++) if (!(d[i] in seen)) todo[d[i]] = 1 }
+      }
+      for (m in mods) if (!(m in seen)) print m
+    }' $(find "$dir/$root" "$dir/$root.lean" -name '*.lean') | sort)
+  if [ -n "$unaudited" ]; then printf '%s\n' "== $audit does not import (directly or not)" "$unaudited"; fail=1; fi
+done
 
 if [ $fail -eq 0 ]; then echo "lint: $(echo "$files" | wc -l | tr -d ' ') files clean"; fi
 exit $fail

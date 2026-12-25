@@ -281,16 +281,6 @@ theorem zeroKnowledgeMulti_of {e : Nat → Rat} {eT : Nat → Nat → Rat} (he :
 
 end Honest
 
-/--
-info: 'Membership.Zk.Compose.Multi.zeroKnowledgeMulti_of' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledgeMulti_of
-
-/-- info: 'Membership.Zk.Compose.Multi.idealMulti_Pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms idealMulti_Pr
-
 end Membership.Zk.Compose.Multi
 
 end

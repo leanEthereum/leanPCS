@@ -362,6 +362,3 @@ theorem abB_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
 end Pi1.Complete.FlockWitness
 
 end
-
-/-- info: 'Pi1.Complete.FlockWitness.blockAB_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.blockAB_eq

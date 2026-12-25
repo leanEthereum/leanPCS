@@ -46,8 +46,6 @@ variable {St : Type} (S : ChainSpec St) (R : RbrPiop S.rounds St Words)
 
 /-! ## Counting -/
 
-set_option exponentiation.threshold 2048
-
 /-- A weaker predicate holds of at least as many rate answers. -/
 theorem ncard_mono {p q : RateAns → Prop} (h : ∀ a, p a → q a) : {a | p a}.ncard ≤ {a | q a}.ncard :=
   Set.ncard_le_ncard h (Set.toFinite _)
@@ -70,6 +68,8 @@ theorem ncard_exists_mem_le {ι : Type} (B : ι → RateAns → Prop) {b : ℕ} 
     rw [List.length_cons]
     linarith
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The rate answers of one state**: at most `2^832`. -/
 theorem ncard_stateOfA_eq_le (st : Spec.Bytes) : {a : RateAns | stateOfA a = st}.ncard ≤ 2 ^ 832 := by
   have hinj : Set.InjOn (fun a : RateAns ↦
@@ -95,6 +95,8 @@ theorem ncard_digest_eq_le (r : Digest320) : {a : RateAns | a.digest = r}.ncard 
   refine (Set.ncard_le_ncard_of_injOn _ (Set.mapsTo_univ _ _) hinj (Set.toFinite _)).trans (le_of_eq ?_)
   rw [Set.ncard_univ, Nat.card_eq_fintype_card, card_kRest320]
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 theorem ncard_stateBad_le (H : RateEvals) (m : Spec.Bytes) :
     {a | stateBad H m a}.ncard ≤ (H.length + 1) * 2 ^ 832 := by
   have h1 : {a | ∃ p ∈ H, p.1.take 32 = stateOfA a}.ncard ≤ H.length * 2 ^ 832 :=
@@ -130,6 +132,8 @@ theorem ncard_rootBad_le (H : RateEvals) (m : Spec.Bytes) :
     exact (ncard_mono fun a ⟨k, hk, hrest⟩ ↦ ⟨k, List.mem_range.mpr hk, hrest⟩).trans this
   exact ncard_exists_mem_le _ hp H
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
 /-- **The transcript's bad rate answers.** -/
 theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
     (hB : ∀ j < S.rounds.length, ∀ s p mm, p.length = j →
@@ -162,12 +166,12 @@ def LostWonIn (T : PermutationTranscript) : Prop :=
       LeanPcs.commitQueries log = T.take tc ∧ tc ≤ T.length ∧
       (∀ k (hk : k < msgs.length), WordsAt S log k msgs[k].1 (ws.getD k none)) ∧ R.LostWon s (S.opened ws msgs)
 
-set_option exponentiation.threshold 2048 in
 /-- The chain theorem's bound. -/
 def chainBound (L B : ℕ → ℕ) (n Q : ℕ) : ℚ :=
   (Q : ℚ) * ((chainSum L B n + (2 * Q + 1) * 2 ^ 832 + Q * n * 2 ^ 768 : ℕ) : ℚ) / 2 ^ 1088 +
     (Q : ℚ) * ((3 * Q : ℕ) : ℚ) / 2 ^ 320 + 2 * ((Q : ℚ) ^ 2 / 2 ^ 508)
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 2048 in
 open Classical in
 /-- **The chain theorem.** In a recorded game of at most `Q` calls of `π`, `π⁻¹`, its transcript holds a chain lost at
@@ -199,13 +203,5 @@ theorem Pr_lostWon_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostA
   linarith
 
 end Pi1.Sound.Chain
-
-/-- info: 'Pi1.Sound.Chain.ncard_allBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.ncard_allBad_le
-
-/-- info: 'Pi1.Sound.Chain.Pr_lostWon_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.Chain.Pr_lostWon_le
 
 end

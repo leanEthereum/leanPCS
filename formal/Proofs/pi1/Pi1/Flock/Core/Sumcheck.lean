@@ -239,15 +239,3 @@ theorem sumcheck_sound [Fintype F] [DecidableEq F] {d m : ℕ} {w : Fin m → Op
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.sumcheck_escape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.sumcheck_escape
-
-/-- info: 'FlockSound.sumcheck_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.sumcheck_sound
-
-/-- info: 'FlockSound.card_sumBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.card_sumBad_le

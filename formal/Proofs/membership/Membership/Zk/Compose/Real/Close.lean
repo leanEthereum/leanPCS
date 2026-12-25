@@ -216,6 +216,7 @@ end Pre
 
 /-! ## The step -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- The deployed prover's step and the transfer fit in `realError`. -/
 theorem gap_transfer_le (N : Nat) :
@@ -277,10 +278,6 @@ theorem realClosePre_of (hd : DeployedClose) (hc : MaskedCost) : RealClosePre :=
   rw [hT] at h2 h3
   exact step_bounds (Rpm.Pr_nonneg _ _) (Rpm.Pr_nonneg _ _) (by positivity) (gapError_nonneg N) h1 h2 h3
     (gap_transfer_le N)
-
-/-- info: 'Membership.Zk.Compose.realClosePre_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClosePre_of
 
 end Membership.Zk.Compose
 

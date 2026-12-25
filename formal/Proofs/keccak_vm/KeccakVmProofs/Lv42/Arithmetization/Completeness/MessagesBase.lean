@@ -74,14 +74,17 @@ theorem regs_toArray {F : Type} (s : Regs F) : (toElements s).toArray = #[s.pc, 
   obtain ⟨pc, fp⟩ := s
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
 
+/-- A structure's elements as the concatenation of its components' (`toElements` through
+`ProvableStruct.componentsToElements`), its size computed. -/
+local macro "provable_flatten" : tactic => `(tactic| simp only [size, ProvableStruct.combinedSize,
+  ProvableStruct.combinedSize', Nat.add_zero, Nat.reduceAdd, toElements, ProvableStruct.structToElements_eq, components,
+  toComponents, ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl])
+
 /-- A memory message flattens to the array `[addr, count, v₀, v₁, v₂]`. -/
 theorem memMsg_toArray {F : Type} (m : MemMsg F) :
     (toElements m).toArray = #[m.addr, m.count, m.v[0], m.v[1], m.v[2]] := by
   obtain ⟨addr, count, v⟩ := m
-  simp only [size, ProvableStruct.combinedSize, ProvableStruct.combinedSize', instProvableTypeFields.eq_1,
-      ProvableStruct.combinedSize'.eq_2, ProvableStruct.combinedSize'.eq_1, Nat.add_zero, Nat.reduceAdd, toElements,
-      ProvableStruct.structToElements_eq, components, toComponents, ProvableStruct.componentsToElements.eq_2,
-      ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl]
+  provable_flatten
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray, Vector.toList_append, Vector.toList_append, vec3_toList]
   rfl
@@ -91,10 +94,7 @@ theorem bytecodeMsg_toArray {F : Type} (b : BytecodeMsg F) :
     (toElements b).toArray =
       #[b.pc, b.count, b.opcode, b.op[0], b.op[1], b.op[2], b.op[3], b.op[4], b.op[5], b.op[6]] := by
   obtain ⟨pc, count, opcode, op⟩ := b
-  simp only [size, ProvableStruct.combinedSize, ProvableStruct.combinedSize', instProvableTypeFields.eq_1,
-      ProvableStruct.combinedSize'.eq_2, ProvableStruct.combinedSize'.eq_1, Nat.add_zero, Nat.reduceAdd, toElements,
-      ProvableStruct.structToElements_eq, components, toComponents, ProvableStruct.componentsToElements.eq_2,
-      ProvableStruct.componentsToElements, Vector.append_empty, Vector.cast_rfl]
+  provable_flatten
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray, Vector.toList_append, Vector.toList_append, Vector.toList_append,
     vec7_toList]

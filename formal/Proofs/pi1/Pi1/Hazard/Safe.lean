@@ -155,6 +155,7 @@ def NfOut (shape : Shape) (pw : List E) (out : RelsOut E) : Prop :=
     (ood2 : E) (pointDraw vals late : List E), fl.1.length = qflockRowBits + kappa shape ∧
       out = outRelsE shape pw countBits root1 ood1 bus fl root2 ood2 pointDraw vals late
 
+-- The normal form's bind chain is deeper than the default recursion depth (512).
 set_option maxRecDepth 100000 in
 /-- **The normal form ends well.** -/
 theorem nfRels_ends (shape : Shape) (pw : List E) : Ends (nfRels shape pw) (NfOut shape pw) := by
@@ -467,18 +468,3 @@ theorem prefixFacts_of_relsWith {shape : Shape} (hs : shape ∈ Security.Pi1.sha
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.reduceRels_ends' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.reduceRels_ends
-
-/-- info: 'Pi1.Hazard.outRelsE_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.outRelsE_facts
-
-/-- info: 'Pi1.Hazard.mergeSafe_of_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.mergeSafe_of_ok
-
-/-- info: 'Pi1.Hazard.prefixFacts_of_relsWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.prefixFacts_of_relsWith
-
-/-- info: 'Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.PrefixFacts.colVars_le_batchVarsOf

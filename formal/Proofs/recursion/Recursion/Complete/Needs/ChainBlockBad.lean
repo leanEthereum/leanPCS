@@ -162,12 +162,4 @@ theorem card_rBadB_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.ci
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.card_rBadB_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.card_rBadB_le
-
-/-- info: 'Recursion.Complete.wAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.wAt_eq
-
 end

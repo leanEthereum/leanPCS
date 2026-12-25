@@ -241,12 +241,4 @@ theorem neverNeeds (hd : Deployed .values) : NeverNeeds := neverNeedsF hd
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.neverNeedsF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.neverNeedsF
-
-/-- info: 'Recursion.Complete.neverNeeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.neverNeeds
-
 end

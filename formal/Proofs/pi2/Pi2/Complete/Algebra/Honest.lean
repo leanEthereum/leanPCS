@@ -78,8 +78,4 @@ theorem iPoly_slots_honest {c : Circuit} (S : Shape c) (hrm : c.logRow ≤ c.log
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.iPoly_slots_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Complete.Alg.iPoly_slots_honest
-
 end

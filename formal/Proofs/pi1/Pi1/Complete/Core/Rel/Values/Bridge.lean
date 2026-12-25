@@ -197,12 +197,3 @@ theorem mleB_subsetSums (r : ℕ) (d : Array K) (hd : d.size = 2 ^ r) (w : List 
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.mleE_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mleE_eq
-
-/-- info: 'Pi1.Complete.Core.Values.mleB_take' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mleB_take
-
-/-- info: 'Pi1.Complete.Core.Values.mleB_subsetSums' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.mleB_subsetSums

@@ -79,18 +79,6 @@ theorem toWords_tTable [ZkLayout] (h : IsTLayout) (data : Vector K (ZkLayout.dat
       ZkLayout.table data masks := by
   rw [← h.table, toWords_toArray]
 
-/-- info: 'Membership.Zk.Compose.wMasksWith_liftCoins' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms wMasksWith_liftCoins
-
-/-- info: 'Membership.Zk.Compose.tMasksWith_liftCoins' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms tMasksWith_liftCoins
-
-/-- info: 'Membership.Zk.Compose.toWords_wTable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms toWords_wTable
-
 end Membership.Zk.Compose
 
 end

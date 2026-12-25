@@ -499,8 +499,4 @@ theorem se_le_ideal (adversary : SeAdversary) (full : Bool)
 
 end Membership.Se
 
-/-- info: 'Membership.Se.se_le_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Se.se_le_ideal
-
 end

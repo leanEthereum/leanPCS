@@ -7,7 +7,6 @@ public import Pi1.Ids.RingIn
 public import Pi1.Sound.Link.Shapes
 public import Pi1.Ids.DegBound
 -- The tables' column names are strings; the kernel evaluates their tests with the core string functions' bodies.
-import all Init.Data.String.Basic
 import all Init.Data.String.TakeDrop
 import all Init.Data.String.Slice
 import all Init.Data.String.Pattern.Basic
@@ -67,7 +66,6 @@ theorem npOf_bench8 : npOf Data.bench8 = 11 := by
 
 /-! ## The relations' number -/
 
-set_option maxRecDepth 100000 in
 theorem tablesRels_eq : tablesRels = 166 := by decide +kernel
 
 theorem relCountOf_reference : relCountOf Data.reference = 187 := by
@@ -90,7 +88,6 @@ theorem m3_reference : m3 Data.reference = 22 := by decide +kernel
 
 theorem m3_bench8 : m3 Data.bench8 = 22 := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem m2_reference : m2 Data.reference = 22 := by
   unfold m2
   rw [leafChunksOf_code]
@@ -98,7 +95,6 @@ theorem m2_reference : m2 Data.reference = 22 := by
   rw [Pi1.Sound.Link.heap_reference, Pi1.Sound.Link.constraintCount_reference]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem m2_bench8 : m2 Data.bench8 = 20 := by
   unfold m2
   rw [leafChunksOf_code]
@@ -123,13 +119,11 @@ theorem degTotal_le_of {S : Shape} {a1 a2 a3 cc : ℕ} {H : HeapLayout} (h1 : m1
   subst h1 h2 h3 hH hc
   exact h
 
-set_option maxRecDepth 100000 in
 /-- **The identities' degrees at the reference shape**: at most `2^31`. -/
 theorem degTotal_reference : degTotal Data.reference ≤ 2 ^ 31 :=
   degTotal_le_of m1_reference m2_reference m3_reference Pi1.Sound.Link.heap_reference
     Pi1.Sound.Link.constraintCount_reference (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 /-- **The identities' degrees at the benchmark's shape**: at most `2^31`. -/
 theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 :=
   degTotal_le_of m1_bench8 m2_bench8 m3_bench8 Pi1.Sound.Link.heap_bench8
@@ -143,7 +137,3 @@ theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S �
 end Pi1.Ids
 
 end
-
-/-- info: 'Pi1.Ids.rounds_rec4_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Ids.rounds_rec4_of

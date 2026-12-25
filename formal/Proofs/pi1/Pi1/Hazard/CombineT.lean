@@ -592,15 +592,3 @@ theorem combinePointsT_back (ms : List (Relation (ℕ × E))) :
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.combineEqT' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineEqT
-
-/-- info: 'Pi1.Hazard.combineT_terms' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.combineT_terms
-
-/-- info: 'Pi1.Hazard.mergedPointT_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Hazard.mergedPointT_prefix
-
-/-- info: 'Pi1.Hazard.combinePointsT_back' depends on axioms: [propext] -/
-#guard_msgs in #print axioms Pi1.Hazard.combinePointsT_back

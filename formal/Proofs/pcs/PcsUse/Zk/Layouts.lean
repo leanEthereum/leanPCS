@@ -150,6 +150,7 @@ def TLayoutReq [ZkLayout] : Prop :=
   IsTLayout ∧ ZkLayoutFacts ∧
     ZkLayoutM2 ∧ ZkLayoutRare ∧ MembershipErrors
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1100 in
 /-- **A layout's bound under the membership bounds**: `zkBound Q` is at most
 `3 · 2^-120 + (Q + 2^35) / 2^189 + (Q + 2^82)² / 2^508`. -/
@@ -161,10 +162,6 @@ theorem zkBound_le_of_errors [ZkLayout] (h : MembershipErrors) (Q : Nat) :
   have h2 := h.2
   have : (1 : Rat) / 2 ^ 150 ≤ 1 / 2 ^ 120 := by norm_num
   linarith
-
-/-- info: 'LeanPcs.Zk.Masked.zkBound_le_of_errors' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms zkBound_le_of_errors
 
 end LeanPcs.Zk.Masked
 

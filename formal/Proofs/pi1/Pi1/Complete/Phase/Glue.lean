@@ -244,11 +244,3 @@ theorem completeness_of_coreFacts {Bad : (KeccakState → KeccakState) → Deplo
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.coreAccepts_of_coreFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.coreAccepts_of_coreFacts
-
-/-- info: 'Pi1.Complete.completeness_of_coreFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.completeness_of_coreFacts

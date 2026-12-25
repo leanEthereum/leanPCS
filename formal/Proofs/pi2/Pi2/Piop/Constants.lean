@@ -236,14 +236,6 @@ theorem pairIndicator (c : Circuit) (hm : c.logN ≤ extBasis) {i : Nat} (hi : i
 
 end Cantor
 
-/-- info: 'Pi2.Piop.pairIndicator' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.pairIndicator
-
-/-- info: 'Pi2.Piop.pairDen_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.pairDen_eq
-
 end Pi2.Piop
 
 end

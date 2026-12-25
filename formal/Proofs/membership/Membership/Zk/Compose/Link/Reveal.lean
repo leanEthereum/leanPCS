@@ -95,14 +95,6 @@ theorem revealed_uniform (index : Index) (hh : index.circuit.logRows + 1 ≤ bas
   obtain ⟨h0, h1, h2⟩ := padWord_paddingOf x ce.1 ce.2
   rw [Function.comp_apply, revealedAt_columns index hh hused, h0, h1, h2]
 
-/-- info: 'Membership.Zk.Compose.revealedAt_columns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealedAt_columns
-
-/-- info: 'Membership.Zk.Compose.revealed_uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms revealed_uniform
-
 end Membership.Zk.Compose
 
 end

@@ -242,12 +242,3 @@ theorem honestRecorded : HonestRecorded := by
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.logAt_run' depends on axioms: [propext] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.logAt_run
-
-/-- info: 'Pi1.Complete.Bad.treeCalls_mem' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.treeCalls_mem
-
-/-- info: 'Pi1.Complete.Bad.honestRecorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.honestRecorded

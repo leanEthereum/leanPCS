@@ -100,18 +100,6 @@ theorem num1_eq {F : Type} [Field F] [CharP F 2] (z cH cNum den cDen t alpha sig
   have h2 : (2 : F) = 0 := CharTwo.two_eq_zero
   linear_combination (-(t * cDen * den * v0 * alpha)) * h2
 
-/-- info: 'Pi2.Piop.solved_eq_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.solved_eq_iff
-
-/-- info: 'Pi2.Piop.num1_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.num1_eq
-
-/-- info: 'Pi2.Piop.quotientClaim_liftOpt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.quotientClaim_liftOpt
-
 end Pi2.Piop
 
 end

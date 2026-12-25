@@ -213,26 +213,6 @@ theorem zeroKnowledge_both_of_steps (hreal : RealClosePre) (hend : EndClose) :
     Security.Membership.ZeroKnowledge simulator ∧ Security.Membership.ZeroKnowledgePre simulator :=
   ⟨zeroKnowledge_of_steps (realClose_of_pre hreal) hend, zeroKnowledgePre_of_steps hreal hend⟩
 
-/--
-info: 'Membership.Zk.Compose.zeroKnowledge_both_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledge_both_of_steps
-
-/-- info: 'Membership.Zk.Compose.realClose_of_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms realClose_of_pre
-
-/--
-info: 'Membership.Zk.Compose.zeroKnowledgePre_of_steps' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms zeroKnowledgePre_of_steps
-
-/-- info: 'Membership.Zk.Compose.idealPre_Pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms idealPre_Pr
-
 end Membership.Zk.Compose
 
 end

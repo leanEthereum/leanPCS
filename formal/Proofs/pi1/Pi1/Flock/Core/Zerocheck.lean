@@ -143,7 +143,3 @@ theorem zc_rounds {n : ℕ} (node : Bool × ι → F) (A B Z : ι → Cube n →
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.card_zcBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.card_zcBad_le

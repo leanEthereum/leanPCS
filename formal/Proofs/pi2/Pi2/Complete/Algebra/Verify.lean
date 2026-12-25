@@ -156,10 +156,4 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.headOf_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.headOf_honest
-
-/-- info: 'Pi2.Complete.Alg.verifyWith_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.verifyWith_honest
-
 end

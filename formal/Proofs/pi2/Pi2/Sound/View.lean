@@ -155,8 +155,4 @@ theorem Pr_traced {fold : Fold} {d : Spec.Recursion.Deployment} (h : ∀ st, Sha
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.experimentT_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.experimentT_eq
-
 end

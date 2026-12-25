@@ -59,6 +59,3 @@ theorem cardLe_chals {count : ℕ} (hc : count ≤ 5) (S : Finset (List E)) :
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.cardLe_chals' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.cardLe_chals

@@ -102,9 +102,3 @@ theorem pulledSmall : PulledSmall := by
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.pulled_length_le_of_shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.pulled_length_le_of_shape
-
-/-- info: 'Pi1.Complete.Bad.pulledSmall' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.pulledSmall

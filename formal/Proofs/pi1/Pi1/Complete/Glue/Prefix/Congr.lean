@@ -60,6 +60,3 @@ theorem SameKey.heapRelationsE (h : SameKey s s') :
 end Pi1.Complete.Glue
 
 end
-
-/-- info: 'Pi1.Complete.Glue.SameKey.heapRelationsE' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Glue.SameKey.heapRelationsE

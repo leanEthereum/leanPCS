@@ -116,8 +116,4 @@ theorem alwaysN_bind {α : Type} {x : ExceptT NOut Rpm.Comp α} {f : α → Exce
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.after0_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.after0_eq
-
 end

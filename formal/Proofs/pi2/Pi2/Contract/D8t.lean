@@ -28,7 +28,6 @@ def d8tSetup : Nat × Nat × Nat :=
     0xf44193544e218cfd000000000000000000000000000000000000000000000000,
     0x34a5dd1b5409ce8e04d8809b28e16925fb96d215cd00dc61)
 
-set_option maxRecDepth 100000 in
 theorem d8t_check : factsCheck .values d8tNodes Data.d8tSpec d8tSetup = true := by decide +kernel
 
 /-- **D8t's contract is its verifier**, given the deployment's evaluated facts. -/

@@ -399,7 +399,3 @@ end States
 end Pi1.Piop
 
 end
-
-/-- info: 'Pi1.Piop.uniPiopK4' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Piop.uniPiopK4

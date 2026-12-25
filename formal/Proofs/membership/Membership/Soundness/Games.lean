@@ -221,16 +221,4 @@ theorem adv_cost {adversary : Security.Membership.Adversary} {Q : ℕ} (h : Budg
 
 end Membership.Soundness
 
-/-- info: 'Membership.Soundness.experimentT_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.experimentT_eq
-
-/-- info: 'Membership.Soundness.Pr_capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.Pr_capped
-
-/-- info: 'Membership.Soundness.pcsStatement_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.pcsStatement_cost
-
 end

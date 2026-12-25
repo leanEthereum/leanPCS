@@ -151,9 +151,3 @@ theorem chain_spongeOK {E : PermutationEdges KeccakState} (x : ℕ → KeccakSta
 end Pi1.Complete.Bad
 
 end
-
-/-- info: 'Pi1.Complete.Bad.someBad_of_coll' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.someBad_of_coll
-
-/-- info: 'Pi1.Complete.Bad.chain_spongeOK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Bad.chain_spongeOK

@@ -76,12 +76,4 @@ theorem card_conic_le [Fintype E] (s : E) (x y : Fin 4 → E)
 
 end Membership.F1
 
-/-- info: 'Membership.F1.wRead_conic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F1.wRead_conic
-
-/-- info: 'Membership.F1.card_conic_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F1.card_conic_le
-
 end

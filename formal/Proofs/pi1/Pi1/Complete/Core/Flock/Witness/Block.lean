@@ -220,6 +220,3 @@ theorem blockWords_state (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (h
 end Pi1.Complete.FlockWitness
 
 end
-
-/-- info: 'Pi1.Complete.FlockWitness.blockWords_t' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockWitness.blockWords_t

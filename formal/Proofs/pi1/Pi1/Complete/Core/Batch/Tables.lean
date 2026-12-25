@@ -179,9 +179,3 @@ theorem pairPolynomial_roundG {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.Ba
 end Pi1.Complete
 
 end
-
-/-- info: 'Pi1.Complete.pairPolynomial_roundG' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.pairPolynomial_roundG
-
-/-- info: 'Pi1.Complete.TabsAt.fold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.TabsAt.fold

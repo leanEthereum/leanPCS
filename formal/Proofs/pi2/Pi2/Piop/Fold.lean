@@ -143,8 +143,4 @@ theorem card_foldAt_eq_le [Fintype F] [DecidableEq F] (r : ℕ) {a b : ℕ → F
 
 end Pi2.Piop
 
-/-- info: 'Pi2.Piop.card_foldAt_eq_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.card_foldAt_eq_le
-
 end

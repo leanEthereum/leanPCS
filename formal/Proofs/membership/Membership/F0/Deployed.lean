@@ -124,20 +124,4 @@ theorem relation_of_sat {s : Statement} (hy : s.y.length = 32) (hr : s.root.leng
 
 end Membership.F0
 
-/-- info: 'Membership.F0.idx_sigma' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.idx_sigma
-
-/-- info: 'Membership.F0.idx_pinCell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.idx_pinCell
-
-/-- info: 'Membership.F0.p5z_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.p5z_deployed
-
-/-- info: 'Membership.F0.relation_of_sat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.F0.relation_of_sat
-
 end

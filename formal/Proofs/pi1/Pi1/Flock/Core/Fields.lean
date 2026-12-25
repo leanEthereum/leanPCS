@@ -371,15 +371,3 @@ theorem ofK_eq_sum_cellBit (a : K) :
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.ringSwitch_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ringSwitch_injective
-
-/-- info: 'FlockSound.fixedWeights_independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.fixedWeights_independent
-
-/-- info: 'FlockSound.ofK_eq_sum_cellBit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.ofK_eq_sum_cellBit

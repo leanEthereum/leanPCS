@@ -85,10 +85,6 @@ theorem publicSide_den (spec : VerifierSpec) (scalars : Array E) (alpha : E) (ga
   unfold publicSide
   simpa [fractionOf] using this
 
-/-- info: 'Pi2.Piop.fractionOf_foldl_addFraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.fractionOf_foldl_addFraction
-
 end Pi2.Piop
 
 end

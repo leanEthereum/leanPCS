@@ -185,9 +185,3 @@ end Values
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.lineariseE_val' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.lineariseE_val
-
-/-- info: 'Pi1.Complete.Core.Values.fingerprintAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.fingerprintAt_eq

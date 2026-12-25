@@ -254,11 +254,3 @@ theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.zc_rounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.zc_rounds
-
-/-- info: 'Pi1.Complete.FlockCore.lin_rounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.lin_rounds

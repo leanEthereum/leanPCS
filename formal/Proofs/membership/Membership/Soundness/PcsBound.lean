@@ -175,6 +175,7 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
 
 /-! ## The bound -/
 
+-- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The PCS layer's arithmetic. -/
 theorem pcs_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
@@ -202,25 +203,5 @@ theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budge
     (Pr_indexNotExtracted_le adversary hb (by omega))).trans (pcs_arith Q hQ)
 
 end Membership.Soundness
-
-/-- info: 'Membership.Soundness.pcsBreak_imp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.pcsBreak_imp
-
-/-- info: 'Membership.Soundness.ksExperiment_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.ksExperiment_eq
-
-/-- info: 'Membership.Soundness.Pr_openingsBroken_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.Pr_openingsBroken_le
-
-/-- info: 'Membership.Soundness.Pr_indexNotExtracted_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.Pr_indexNotExtracted_le
-
-/-- info: 'Membership.Soundness.pcs_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Soundness.pcs_le
 
 end

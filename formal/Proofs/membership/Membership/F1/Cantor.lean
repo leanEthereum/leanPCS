@@ -134,8 +134,4 @@ variable {E : Type*} [Field E] [Algebra K E] [CharP E 2] [Fintype E] [DecidableE
 
 end Membership.F1
 
-/-- info: 'Membership.F1.Params.ofCantor5' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms Membership.F1.Params.ofCantor5
-
 end

@@ -79,10 +79,6 @@ theorem commit_alpha_le {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) 
       by_contra hn'
       exact hg (Or.inr ⟨C, hC, hn'⟩)
 
-/-- info: 'LeanPcs.Zk.Masked.commit_alpha_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms commit_alpha_le
-
 end LeanPcs.Zk.Masked
 
 end

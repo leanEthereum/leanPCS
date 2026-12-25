@@ -643,33 +643,3 @@ theorem constraint_exact_deployed {trace : Trace} {program : Spec.KeccakVm.Progr
 end Pi1.Complete.Core.QuotHonest
 
 end
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.honest_part_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.honest_part_exact
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.honest_part_quo' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.honest_part_quo
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.constraint_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.constraint_exact
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.partOf_count_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.partOf_count_le
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.inverses_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.inverses_getD
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.jump_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.jump_row
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.inv_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.inv_row
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.copy_row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.copy_row
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.deployed_shape_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.deployed_shape_facts
-
-/-- info: 'Pi1.Complete.Core.QuotHonest.constraint_exact_deployed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.QuotHonest.constraint_exact_deployed

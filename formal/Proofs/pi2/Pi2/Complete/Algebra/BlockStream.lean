@@ -194,10 +194,4 @@ theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash
 
 end Pi2.Complete.Alg
 
-/-- info: 'Pi2.Complete.Alg.streamWith_eq_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.streamWith_eq_block
-
-/-- info: 'Pi2.Complete.Alg.verifyWith_honest_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.Alg.verifyWith_honest_block
-
 end

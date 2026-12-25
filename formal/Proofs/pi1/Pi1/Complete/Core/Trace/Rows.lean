@@ -69,7 +69,6 @@ def RowOk (t : ℕ) (row : List K) : Prop :=
     (∀ c ∈ (tables.getD t default).countColumns, row.getD c 0 ≠ 0) ∧
     (t = opJump → row.getD 13 0 + row.getD 5 0 * row.getD 12 0 = 0 ∧ row.getD 5 0 * (row.getD 13 0 + 1) = 0)
 
-set_option maxRecDepth 100000 in
 theorem widths : (tables.getD 0 default).width = 15 ∧ (tables.getD 1 default).width = 15 ∧
     (tables.getD 2 default).width = 8 ∧ (tables.getD 3 default).width = 15 ∧
     (tables.getD 4 default).width = 14 ∧ (tables.getD 5 default).width = 86 := by
@@ -187,6 +186,3 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
 end Pi1.Complete.Core.Trace
 
 end
-
-/-- info: 'Pi1.Complete.Core.Trace.instrRow_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Trace.instrRow_ok

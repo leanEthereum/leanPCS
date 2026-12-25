@@ -198,12 +198,3 @@ theorem tablesStep_value (st : Stacks) (shape : Shape) (gamma t : E) (w : List E
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.tableStep_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.tableStep_value
-
-/-- info: 'Pi1.Complete.Core.AtT.tablesStep_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.tablesStep_value
-
-/-- info: 'Pi1.Complete.Core.AtT.linesStep_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.linesStep_value

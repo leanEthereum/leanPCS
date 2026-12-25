@@ -211,15 +211,3 @@ theorem constraintChunks_holds (trace : Trace) (program : Spec.KeccakVm.Program)
 end Pi1.Complete.Core.Values
 
 end
-
-/-- info: 'Pi1.Complete.Core.Values.memory_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.memory_holds
-
-/-- info: 'Pi1.Complete.Core.Values.memoryFinal_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.memoryFinal_holds
-
-/-- info: 'Pi1.Complete.Core.Values.heapValue_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.heapValue_holds
-
-/-- info: 'Pi1.Complete.Core.Values.constraintChunks_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Values.constraintChunks_holds

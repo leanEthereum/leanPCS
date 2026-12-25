@@ -20,17 +20,15 @@ def rowOfCells (f : Fin 86 → K) : Sha3Row K :=
 theorem valueFromOffset_ofFn (f : Fin 86 → K) (data : ProverData K) :
     valueFromOffset Sha3Row 0 (Environment.fromArray (Array.ofFn f) data) = rowOfCells f := by
   simp only [valueFromOffset, fromElements, size, ProvableStruct.combinedSize, ProvableStruct.combinedSize',
-      instProvableTypeFields.eq_1, ProvableStruct.combinedSize'.eq_2, ProvableStruct.combinedSize'.eq_1, Nat.add_zero,
-      Nat.reduceAdd, zero_add, Array.getElem?_ofFn, Vector.mapRange_succ, Vector.mapRange_zero, Nat.ofNat_pos,
-      ↓reduceDIte, Fin.zero_eta, Fin.isValue, Option.getD_some, Vector.push_mk, List.push_toArray, List.nil_append,
-      Nat.one_lt_ofNat, Fin.mk_one, List.cons_append, Nat.reduceLT, Fin.reduceFinMk, Nat.lt_add_one,
-      ProvableStruct.structFromElements_eq, components, Vector.cast_rfl, ProvableStruct.componentsFromElements.eq_2,
-      Vector.take_eq_extract, Vector.extract_mk, List.extract_toArray, List.extract_eq_take_drop, tsub_zero,
-      List.drop_zero, List.take_succ_cons, List.take_zero, Nat.sub_zero, ProvableStruct.componentsFromElements,
-      Nat.add_one_sub_one, Vector.drop_eq_cast_extract, List.drop_succ_cons, List.take_nil, Nat.reduceSub,
-      Vector.extract_eq_pop, Vector.pop_mk, List.pop_toArray, List.dropLast_cons_cons, List.dropLast_singleton,
-      Vector.extract_size, Sha3Row.fromComponents_cons, rowOfCells, Sha3Row.mk.injEq, Vector.mk_eq, Vector.toArray_ofFn,
-      and_true, true_and]
+      Nat.add_zero, Nat.reduceAdd, zero_add, Array.getElem?_ofFn, Vector.mapRange_succ, Vector.mapRange_zero,
+      Nat.ofNat_pos, ↓reduceDIte, Fin.zero_eta, Fin.isValue, Option.getD_some, Vector.push_mk, List.push_toArray,
+      List.nil_append, Nat.one_lt_ofNat, Fin.mk_one, List.cons_append, Nat.reduceLT, Fin.reduceFinMk, Nat.lt_add_one,
+      ProvableStruct.structFromElements_eq, components, Vector.cast_rfl, Vector.take_eq_extract, Vector.extract_mk,
+      List.extract_toArray, List.extract_eq_take_drop, tsub_zero, List.drop_zero, List.take_succ_cons, List.take_zero,
+      Nat.sub_zero, ProvableStruct.componentsFromElements, Nat.add_one_sub_one, Vector.drop_eq_cast_extract,
+      List.drop_succ_cons, List.take_nil, Nat.reduceSub, Vector.extract_eq_pop, Vector.pop_mk, List.pop_toArray,
+      List.dropLast_cons_cons, List.dropLast_singleton, Vector.extract_size, Sha3Row.fromComponents_cons, rowOfCells,
+      Sha3Row.mk.injEq, Vector.mk_eq, Vector.toArray_ofFn, and_true, true_and]
   refine ⟨?_, ?_, ?_, ?_⟩ <;>
     exact Array.ext (by simp) fun i h1 _ ↦ by
       simp only [List.size_toArray, List.length_cons, List.length_nil] at h1

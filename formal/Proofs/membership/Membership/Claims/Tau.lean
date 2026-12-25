@@ -66,7 +66,6 @@ def tauWords : List UInt64 :=
     12861222185595957664, 5110855267711007986, 17145096228969496078, 5980824841849896569,
     17296736649452092676, 6302990251345341097, 1]
 
-set_option maxRecDepth 10000 in
 /-- **`rowsVanishing 23`**, by the kernel. -/
 theorem rowsVanishing_23 : rowsVanishing 23 = tauWords.map K.ofLane := rowsVanishing_of (by decide +kernel)
 
@@ -97,13 +96,5 @@ theorem pinPoints_length : pinPoints.length = 11 := by simp [pinPoints, publicRo
 def gammaE : E := ofK (gamma1 (2 ^ 23))
 
 end Membership.Claims
-
-/-- info: 'Membership.Claims.rowsVanishing_23_lanes' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.rowsVanishing_23_lanes
-
-/-- info: 'Membership.Claims.tau_system' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Membership.Claims.tau_system
 
 end

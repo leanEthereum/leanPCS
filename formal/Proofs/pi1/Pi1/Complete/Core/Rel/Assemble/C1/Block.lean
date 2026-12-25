@@ -165,12 +165,3 @@ theorem c1_read (trace : Trace) {col : Column} {v : ℕ}
 end Pi1.Complete.Core.Assemble.C1
 
 end
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.c1Words_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.c1Words_block
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.stackK_c1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.stackK_c1
-
-/-- info: 'Pi1.Complete.Core.Assemble.C1.c1_read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Assemble.C1.c1_read

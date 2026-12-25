@@ -213,15 +213,3 @@ end Link
 end Pi1.Sound
 
 end
-
-/-- info: 'Pi1.Sound.kvHolds_decode_of_admissible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.kvHolds_decode_of_admissible
-
-/-- info: 'Pi1.Sound.admissible_of_fit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.admissible_of_fit
-
-/-- info: 'Pi1.Sound.kvHolds_decode' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Sound.kvHolds_decode

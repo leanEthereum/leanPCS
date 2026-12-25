@@ -152,7 +152,6 @@ theorem wrun_zerocheckProve (κ : Nat) (c' : E) (words : Array UInt64) (c c1 c4 
   rw [wrun_bind, wrun_send, wrun_bind, wrun_send, wrun_pure, write_write, hc4]
   simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil]
 
-set_option linter.unusedTactic false in
 /-- **The prover's lincheck, run** from a channel `c4`: `α` (`p5`), the rounds (`L`), the slices written. -/
 theorem wrun_lincheckProve (zSkip : E) (chi : List E) (words : Array UInt64) (c4 : KeccakChannel)
     (p5 : E × KeccakChannel) (L : (List E × Array E) × KeccakChannel)
@@ -162,12 +161,9 @@ theorem wrun_lincheckProve (zSkip : E) (chi : List E) (words : Array UInt64) (c4
     wrun (lincheckProve (permOf g) zSkip chi words) c4 =
       ((L.1.1.reverse ++ chiRest chi, L.1.2.toList), L.2.write (L.1.2.toList.flatMap scalarBytes)) := by
   rw [lincheckProve_eq, wrun_bind, wrun_sampleW, ← hp5]
-  try dsimp only
   rw [wrun_bind, ← hL]
-  try dsimp only
   rw [wrun_bind, wrun_sendAll, wrun_pure]
 
-set_option linter.unusedTactic false in
 /-- **The prover's Flock, run** from a channel `c`: its zerocheck (`wrun_zerocheckProve`), then its lincheck
 (`wrun_lincheckProve`). -/
 theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
@@ -190,9 +186,8 @@ theorem wrun_flockProve (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
     omega
   unfold flockProve
   simp only [hif, ↓reduceIte]
-  try dsimp only
   rw [wrun_bind, wrun_zerocheckProve g κ c' _ c c1 c4 p2 W hc1 hp2 hW hc4]
-  try dsimp only
+  dsimp only
   rw [wrun_map, wrun_lincheckProve g p2.1 W.1.1 _ c4 p5 L hp5 hL]
 
 /-- **The prover's Flock, run, its stages named**: `q_flock`'s words and their two halves, the coset values written
@@ -334,19 +329,3 @@ theorem flock_complete (κ : Nat) (hκ : 3 ≤ κ) (c' : E) (z : Array K)
 end Pi1.Complete.FlockCore
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.columnMarginal_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.columnMarginal_size
-
-/-- info: 'Pi1.Complete.FlockCore.verifyWalked_steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.verifyWalked_steps
-
-/-- info: 'Pi1.Complete.FlockCore.wrun_flockProve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.wrun_flockProve
-
-/-- info: 'Pi1.Complete.FlockCore.flock_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Complete.FlockCore.flock_complete

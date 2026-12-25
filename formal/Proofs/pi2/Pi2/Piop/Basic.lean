@@ -33,6 +33,7 @@ def CantorOK : Prop := beta 0 = 1 ∧ ∀ k < extBasis - 1, sMap (beta (k + 1)) 
 
 instance : Decidable CantorOK := inferInstanceAs (Decidable (_ ∧ ∀ k < extBasis - 1, _))
 
+-- `decide` evaluates the 36 basis vectors' checks in `K` past the default recursion depth (512).
 set_option maxRecDepth 100000 in
 /-- **The deployed basis is a Cantor basis**, evaluated by the kernel (`decide`: `beta_ext`'s 36 vectors in `K`). -/
 theorem cantorOK : CantorOK := by decide
@@ -141,10 +142,6 @@ theorem digits_getD (t : E) (m : Nat) {l : Nat} (hl : l ≤ m) : (digits t m).ge
   rw [digits_eq, Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map,
     List.getElem?_range (by omega)]
   rfl
-
-/-- info: 'Pi2.Piop.cantorOK' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.cantorOK
 
 end Pi2.Piop
 

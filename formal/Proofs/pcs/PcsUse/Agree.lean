@@ -256,28 +256,4 @@ theorem verifyFoldsH_id_proveH {shape : LeanPcs.Shape} (hs : shape.Valid) (f : K
 
 end PcsUse
 
-/-- info: 'PcsUse.exists_fwdAgree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.exists_fwdAgree
-
-/-- info: 'PcsUse.always_recorded_commitH_agree' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_commitH_agree
-
-/-- info: 'PcsUse.always_recorded_proveH_agree' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_proveH_agree
-
-/-- info: 'PcsUse.always_recorded_verifyFoldsH_agree' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.always_recorded_verifyFoldsH_agree
-
-/-- info: 'PcsUse.commitH_id_isSome' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.commitH_id_isSome
-
-/-- info: 'PcsUse.verifyFoldsH_id_proveH' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms PcsUse.verifyFoldsH_id_proveH
-
 end

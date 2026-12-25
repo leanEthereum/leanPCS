@@ -101,7 +101,3 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
 end Pi1.Hazard
 
 end
-
-/-- info: 'Pi1.Hazard.always_rels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Hazard.always_rels

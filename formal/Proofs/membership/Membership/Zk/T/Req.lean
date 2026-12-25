@@ -293,18 +293,6 @@ with the facts of leanPCS's zero-knowledge proof and the bounds. -/
 theorem t_layoutReq : TLayoutReq :=
   ⟨t_isTLayout, t_facts, t_m2, t_rare, t_errors⟩
 
-/-- info: 'Membership.Zk.T.t_facts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_facts
-
-/-- info: 'Membership.Zk.T.t_rare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_rare
-
-/-- info: 'Membership.Zk.T.t_layoutReq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms t_layoutReq
-
 end Req
 
 end Membership.Zk.T

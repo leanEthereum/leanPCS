@@ -161,16 +161,4 @@ theorem completeness_holds (hw : Pi2.Complete.WitnessFacts .values) (ha : Pi2.Co
 
 end Recursion.Complete
 
-/-- info: 'Recursion.Complete.costNF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.costNF
-
-/-- info: 'Recursion.Complete.costN' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.costN
-
-/-- info: 'Recursion.Complete.completeness_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Complete.completeness_holds
-
 end

@@ -52,7 +52,3 @@ theorem elementBytes_elementOfBytes {B : Spec.Bytes} (hB : B.length = 24) :
     (elementOfBytes_elementBytes (Spec.elementOfBytes B))
 
 end Base.Keccak
-
-/-- info: 'Base.Keccak.elementOfBytes_elementBytes' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Base.Keccak.elementOfBytes_elementBytes

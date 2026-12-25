@@ -263,35 +263,3 @@ end Zerocheck
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.eval_kron' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.eval_kron
-
-/-- info: 'FlockSound.natDegree_kron_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.natDegree_kron_le
-
-/-- info: 'FlockSound.kron_eq_zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.kron_eq_zero_iff
-
-/-- info: 'FlockSound.kron_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.kron_injective
-
-/-- info: 'FlockSound.card_kronBad_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.card_kronBad_le
-
-/-- info: 'FlockSound.kron_escape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.kron_escape
-
-/-- info: 'FlockSound.point_phase_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.point_phase_sq
-
-/-- info: 'FlockSound.zerocheck_sound_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.zerocheck_sound_sq

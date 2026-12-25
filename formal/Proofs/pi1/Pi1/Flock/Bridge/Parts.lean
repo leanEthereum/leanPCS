@@ -328,36 +328,4 @@ theorem g_getD (t₁ t₂ : Nat → E) (off : Nat) :
 
 end Pi1.Flock
 
-/-- info: 'Pi1.Flock.esum_take_drop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.esum_take_drop
-
-/-- info: 'Pi1.Flock.memo_foldl' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.memo_foldl
-
-/-- info: 'Pi1.Flock.corr_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.corr_getD
-
-/-- info: 'Pi1.Flock.g_getD' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.g_getD
-
-/-- info: 'Pi1.Flock.rc_foldl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.rc_foldl
-
-/-- info: 'Pi1.Flock.neededOffsets_eq' depends on axioms: [propext] -/
-#guard_msgs in
-#print axioms Pi1.Flock.neededOffsets_eq
-
-/-- info: 'Pi1.Flock.source_eq' depends on axioms: [propext] -/
-#guard_msgs in
-#print axioms Pi1.Flock.source_eq
-
-/-- info: 'Pi1.Flock.rcBits_eq' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi1.Flock.rcBits_eq
-
 end

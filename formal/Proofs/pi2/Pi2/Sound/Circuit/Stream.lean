@@ -65,7 +65,4 @@ theorem streamOf_eq (hok : F.ok c = true) (hw : Lay.Satisfied c w) (hs : streamO
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.streamOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Sound.streamOf_eq
-
 end

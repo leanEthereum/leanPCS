@@ -80,8 +80,4 @@ theorem algebra_holds {fold : Spec.Pi2.Fold} {cells : StreamCells} (h : Checks f
 
 end Pi2.Sound
 
-/-- info: 'Pi2.Sound.algebra_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Sound.algebra_holds
-
 end

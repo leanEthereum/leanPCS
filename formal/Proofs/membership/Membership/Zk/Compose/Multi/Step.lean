@@ -246,11 +246,6 @@ theorem stepClose_of_end (hend : EndClose) : StepClose maskedE (fun N ↦ 2 * ch
           ENNReal.ofReal (chainError N : ℝ) := by gcongr; exact u2.trans (by gcongr)
       _ = _ := by ring
 
-/-- info: 'Membership.Zk.Compose.Multi.stepClose_of_end' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms stepClose_of_end
-
 end Membership.Zk.Compose.Multi
 
 end

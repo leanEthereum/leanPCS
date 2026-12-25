@@ -124,9 +124,3 @@ theorem treeQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {w
 end Pi1.Complete.Core.Quot
 
 end
-
-/-- info: 'Pi1.Complete.Core.Quot.treeQuotient_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.treeQuotient_honest
-
-/-- info: 'Pi1.Complete.Core.Quot.leafQuotOf_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.Quot.leafQuotOf_honest

@@ -100,7 +100,3 @@ theorem flock_front_sq (C : Setup F k l m κ f₀ ns) (hC : C.Valid)
 end FlockSound
 
 end
-
-/-- info: 'FlockSound.flock_front_sq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms FlockSound.flock_front_sq

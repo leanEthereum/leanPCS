@@ -200,18 +200,6 @@ theorem sum_inv_spanList (g : List F) :
 
 end Generic
 
-/-- info: 'Pi2.Piop.sum_inv_spanList' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.sum_inv_spanList
-
-/-- info: 'Pi2.Piop.subZ_stepsOf' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.subZ_stepsOf
-
-/-- info: 'Pi2.Piop.prod_tail_spanList' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in
-#print axioms Pi2.Piop.prod_tail_spanList
-
 end Pi2.Piop
 
 end

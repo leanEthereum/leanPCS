@@ -66,13 +66,10 @@ theorem kc_eq (e : ℕ) : kc e = g ^ e := by
   rw [gen_eq_ofK, h]
   rfl
 
-set_option maxRecDepth 100000 in
 /-- `kc 0 = 1`. -/
 theorem kc_zero : kc 0 = 1 := by decide +kernel
-set_option maxRecDepth 100000 in
 /-- `kc 1 = g`. -/
 theorem kc_one : kc 1 = g := by decide +kernel
-set_option maxRecDepth 100000 in
 /-- `kc 2 = g^2`. -/
 theorem kc_two : kc 2 = g ^ 2 := by decide +kernel
 

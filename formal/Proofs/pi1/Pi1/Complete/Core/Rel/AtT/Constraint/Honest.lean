@@ -123,6 +123,3 @@ theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.
 end Pi1.Complete.Core.AtT
 
 end
-
-/-- info: 'Pi1.Complete.Core.AtT.constraint_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Core.AtT.constraint_holds

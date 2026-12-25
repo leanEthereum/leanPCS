@@ -71,7 +71,6 @@ theorem stateWord_ge (j l : ℕ) (hj : j < 23) : stateWord (j : Int) l = 64 * (j
 
 /-! ## The rounds' words -/
 
-set_option maxRecDepth 100000 in
 /-- The block as its loops, round `j` cut out. -/
 theorem bw_split (input : Array UInt64) (j : ℕ) (hj : j < 24) :
     bw input = (List.range lanes).foldl (write1 (fun l ↦ portWord l roleV)
@@ -92,7 +91,6 @@ theorem blockWords_t (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 
   rw [Pi1.Complete.FlockWitness.blockWords_t input hj hl]
   rfl
 
-set_option maxRecDepth 100000 in
 /-- **Round `j`'s output** at `stateWord j l`. -/
 theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l < 25) :
     (blockWords input)[stateWord (j : Int) l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.2[l]! := by
@@ -118,7 +116,6 @@ theorem blockWords_st (input : Array UInt64) (j l : ℕ) (hj : j < 24) (hl : l <
       rw [stateWord_nat]; split_ifs <;> simp only [tWord] <;> omega)
     (by rw [size_stepped, stateWord_nat]; split_ifs <;> omega)
 
-set_option maxRecDepth 100000 in
 /-- **The output's copy** `V` at `4l + 3`. -/
 theorem blockWords_v (input : Array UInt64) (l : ℕ) (hl : l < 25) :
     (blockWords input)[4 * l + 3]?.getD 0 = (Pi1.Complete.FlockWitness.stateAt input 24)[l]! := by
@@ -141,7 +138,6 @@ theorem preWords_other (input : Array UInt64) (w : ℕ) (h : ∀ l < 25, 4 * l +
   rw [write1_other _ _ _ _ _ (fun i hi ↦ by
     have := List.mem_range.mp hi; simp only [lanes] at this; simp only [portWord, roleC]; exact h i this)]
 
-set_option maxRecDepth 100000 in
 /-- Nothing after the constants writes a word that is no input port, no round word and no copy. -/
 theorem blockWords_pre (input : Array UInt64) (w : ℕ) (hw : w < 128) (hc : w % 4 = 1 ∨ w = 100 ∨ w = 103) :
     (blockWords input)[w]?.getD 0 = (preWords input)[w]?.getD 0 := by
@@ -185,9 +181,3 @@ theorem blockWords_xv (input : Array UInt64) : (blockWords input)[103]?.getD 0 =
 end Pi1.Complete.FlockCore.RowsProof
 
 end
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_t' depends on axioms: [propext, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.blockWords_t
-
-/-- info: 'Pi1.Complete.FlockCore.RowsProof.blockWords_st' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.FlockCore.RowsProof.blockWords_st

@@ -18,9 +18,6 @@ is a function), and the model's interpretation at a function (`PcsUse.Honest.bri
 
 @[expose] public section
 
-set_option linter.unusedTactic false
-set_option linter.unreachableTactic false
-
 namespace Membership.Completeness
 
 open PcsUse.Honest
@@ -46,6 +43,8 @@ theorem sampleWith_natural (chain : Chain) :
     φ (chain.sampleWith π) = chain.sampleWith (fun x ↦ φ (π x)) := by
   simp only [Chain.sampleWith, hbind, hpure, LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind]
 
+-- The loop's alternatives run on every goal; on some goals one of them changes nothing.
+set_option linter.unusedTactic false in
 omit [LawfulMonad m] [LawfulMonad n] in
 /-- **The reduction.** -/
 theorem reduceWith_natural (index : LeanPcs.Commitment) (statement : Statement) (stream : List E)

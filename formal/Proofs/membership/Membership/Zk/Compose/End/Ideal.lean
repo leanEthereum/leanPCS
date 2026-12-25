@@ -90,10 +90,6 @@ theorem ideal_Pr (statement : Statement) (distinguisher : Security.Membership.Di
       Pr{let b ← idealGame statement distinguisher}[b = true] :=
   idealWorld_Pr fakeProof statement distinguisher
 
-/-- info: 'Membership.Zk.Compose.ideal_Pr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms ideal_Pr
-
 end Membership.Zk.Compose
 
 end

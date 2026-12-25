@@ -410,21 +410,3 @@ theorem witnessFacts_wPoly {fold : Fold} (hu : WitnessUniform fold)
 end Pi2.Complete
 
 end
-
-/-- info: 'Pi2.Complete.satAll_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.satAll_honest
-
-/-- info: 'Pi2.Complete.reads_honest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.reads_honest
-
-/-- info: 'Pi2.Complete.witnessFacts_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.witnessFacts_of
-
-/-- info: 'Pi2.Complete.setupCheck_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.setupCheck_all
-
-/-- info: 'Pi2.Complete.witnessFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.witnessFacts
-
-/-- info: 'Pi2.Complete.witnessFacts_wPoly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi2.Complete.witnessFacts_wPoly

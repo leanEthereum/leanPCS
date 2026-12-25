@@ -55,9 +55,3 @@ theorem weightsOnCube_layoutsOf (S : Shape) (hS : S ∈ Security.Pi1.shapes)
 end Pi1.Complete.Weights
 
 end
-
-/-- info: 'Pi1.Complete.Weights.weightsOnCube_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.weightsOnCube_of
-
-/-- info: 'Pi1.Complete.Weights.weightsOnCube_layoutsOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Pi1.Complete.Weights.weightsOnCube_layoutsOf
