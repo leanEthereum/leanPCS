@@ -73,7 +73,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
   exact pr_bind_le_of_support _ _ _ _ fun v z hz hev ↦ hK _ _ _ _ z hz hev
 
 /-- The calls before `W`'s commitment: the first phase's and the index's commitment. -/
-def aCalls (Q : Nat) : Nat := Q + commitCalls
+def aCalls (Q : Nat) : Nat := Q + indexCommitCalls
 
 /-- `commitBoundG` grows with the list's length. -/
 theorem commitBoundG_mono {n h N Kl Kl' : Nat} (hK : Kl ≤ Kl') : commitBoundG n h N Kl ≤ commitBoundG n h N Kl' := by
@@ -88,13 +88,13 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (oodCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (preAWith wCommitLazy start) (Common.SimState.init Common.KState320.zero) ∅}[
       ¬ IsConst z.1.1.g ∧ Bad z.1.1.m.alpha] ≤
-        commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
-          (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
+        commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelBlocks +
+          (labelBlocks : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) + δ := by
   refine pr_preA_le_of_start start Q hQ _ (fun z he ↦ he.1) fun zg hzg hg hc hrel ↦ ?_
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 2 ^ 80 := claimBounded _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 98 := claimSmall _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi
@@ -103,14 +103,14 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hp := sized_of_mem_support_runS _ (lift_liftCoins_cost (Security.LeanPcs.draws n Security.LeanPcs.uniformWord))
     hi zp hzp
   have hokp : SimOk zp.1.2 zp.2 := simOk_of_mem_support_runS _ hoki zp hzp
-  refine (pr_wChal_le (N := aCalls Q) (hp.mono (by unfold aCalls commitCalls; omega)) hokp _ _ _ _ Bad
+  refine (pr_wChal_le (N := aCalls Q) (hp.mono (by unfold aCalls; omega)) hokp _ _ _ _ Bad
     (fun made ac σ' c' z hz he ↦ ?_) hB).trans ?_
   · have hz' := mem_support_runS_fst hz
     simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hz'
     obtain ⟨_, -, _, -, _, -, _, -, he'⟩ := hz'
     rw [he'] at he
     exact he.2
-  · have hb := blocks_label_le hst (indexComOf zi.1.1)
+  · have hb := blocks_label_le_two hst (indexComOf zi.1.1)
     gcongr
     exact commitBoundG_mono hb
 
@@ -130,8 +130,8 @@ theorem prEvent_oodCoord_alphaBad_le :
   rw [Finset.length_toList]
   exact Membership.Completeness.card_alphaBadC_le
 
-/-- The error of each of `α`'s and the verifier's statements: `2^-116 + Q / 2^197`. -/
-def halfError (Q : Nat) : Rat := 1 / 2 ^ 116 + (Q : Rat) / 2 ^ 197
+/-- The error of each of `α`'s and the verifier's statements: `86 / 2^128 + Q / 2^197`. -/
+def halfError (Q : Nat) : Rat := 86 / 2 ^ 128 + (Q : Rat) / 2 ^ 197
 
 /-- **`halfError` is at least `1` from `2^197` calls on.** -/
 theorem one_le_halfError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (halfError Q : ℝ) := by
@@ -139,7 +139,7 @@ theorem one_le_halfError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (halfE
   have h : (1 : ℝ) ≤ Q / 2 ^ 197 := by rw [le_div_iff₀ (by positivity)]; linarith
   unfold halfError
   push_cast
-  have : (0 : ℝ) ≤ 1 / 2 ^ 116 := by positivity
+  have : (0 : ℝ) ≤ 86 / 2 ^ 128 := by positivity
   linarith
 
 /-- **One attempt's bound at `W`'s shape, in closed form**: `attemptBoundG` from states of size `M` with a list of
@@ -165,23 +165,19 @@ set_option exponentiation.threshold 600 in
 /-- **`α`'s bound in closed form**: for a first phase of fewer than `2^197` calls, `commitBoundG` at `W`'s shape, the
 label's term and a degenerate coordinate are within `halfError Q`. -/
 theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
-    commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelCalls +
-        (labelCalls : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
+    commitBoundG wDataVars (wDataVars - 4 + Spec.Frame.logInvRate) (aCalls Q) labelBlocks +
+        (labelBlocks : ℝ≥0∞) * (((aCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
         ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) ≤ ENNReal.ofReal (halfError Q) := by
   have hh : wDataVars - 4 + Spec.Frame.logInvRate = 21 := rfl
   have hn : wDataVars = 24 := rfl
   rw [hh, hn]
-  have hl : (labelCalls : ℝ) ≤ 2 ^ 80 := by
-    have : labelCalls ≤ 2 ^ 80 := by
-      unfold labelCalls LeanPcs.Zk.Calls.blocks
-      norm_num
-    exact_mod_cast this
-  have hN : ((aCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 57 := by
-    unfold aCalls commitCalls
+  have hl : (labelBlocks : ℝ) ≤ 2 := by norm_num [labelBlocks]
+  have hN : ((aCalls Q : ℕ) : ℝ) ≤ Q + 2 ^ 22 := by
+    unfold aCalls indexCommitCalls
     push_cast
     linarith
   generalize aCalls Q = N at hN
-  generalize labelCalls = L at hl
+  generalize labelBlocks = L at hl
   have hQr : (Q : ℝ) < 2 ^ 197 := by exact_mod_cast hQ
   have hN0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
@@ -197,7 +193,7 @@ theorem alphaBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
   have hdeg : ((2 ^ 24 + 6 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 192) =
       ENNReal.ofReal (((2 ^ 24 + 6 : ℕ) : ℝ) / 2 ^ 192) := by
     rw [mul_one_div, natCast_div_two_pow]
-  have hLN : (L : ℝ) * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) ≤ 2 ^ 80 * ((Q + 2 ^ 58) / 2 ^ 512) := by
+  have hLN : (L : ℝ) * (((N + 2 ^ 33 + 1 : ℕ) : ℝ) / 2 ^ 512) ≤ 2 * ((Q + 2 ^ 34) / 2 ^ 512) := by
     refine mul_le_mul hl ?_ (by positivity) (by positivity)
     rw [div_le_div_iff_of_pos_right (by positivity)]
     push_cast
