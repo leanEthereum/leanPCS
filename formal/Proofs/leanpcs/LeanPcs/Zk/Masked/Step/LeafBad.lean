@@ -21,12 +21,9 @@ probability at most `goodError + leafError` (`idealOpening_leafOpen_le`).
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -38,11 +35,10 @@ open scoped ENNReal
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 400 in
-omit [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare] in
 /-- The terms of the bound are `leafBadError Q`. -/
 theorem leafTerms_le (Q : Nat) :
-    goodError + leafError + freshError Q + grindError ≤
-      ((leafBadError Q : ℚ) : ℝ) := by
+    goodError L + leafError L + freshError Q + grindError ≤
+      ((leafBadError L Q : ℚ) : ℝ) := by
   unfold goodError leafError freshError grindError leafBadError
   push_cast
   linarith
@@ -51,14 +47,14 @@ theorem leafTerms_le (Q : Nat) :
 
 /-- **The history of the run of a hiding choice that turns bad for a leaf** has a
 mismatch or an opening whose challenges are in `LeafOpen`, from each state. -/
-theorem turnsLeafBadPlain_hiding_le (c : EnvChoice × (RomSim × RomCache)) :
+theorem turnsLeafBadPlain_hiding_le [ZkLayoutFacts L] (c : EnvChoice L × (RomSim × RomCache)) :
     Pr{let b ← turnsLeafBadPlain (hidingChoice c.1, c.2)}[b] ≤
-      Pr{let b ← runHas realPick (fun choice τ g ↦
-        Mismatch choice.data τ ∨ OpenedIn (LeafOpen choice.n choice.logInvRate) τ ∨
+      Pr{let b ← runHas (realPick L) (fun choice τ g ↦
+        Mismatch L choice.data τ ∨ OpenedIn (LeafOpen L choice.n choice.logInvRate) τ ∨
           g.driver.failed = true) (hidingChoice c.1, c.2)}[b] := by
   rw [turnsLeafBadPlain_hiding]
   unfold runHas
-  by_cases hvalid : ZkLayout.Valid c.1.n c.1.logInvRate
+  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
   · simp only [hvalid, ↓reduceIte]
     refine prEvent_bind_mono _ _ _ fun masks ↦ ?_
     refine prEvent_mono_of_support _ _ _ fun y hy h ↦ ?_
@@ -72,12 +68,12 @@ theorem turnsLeafBadPlain_hiding_le (c : EnvChoice × (RomSim × RomCache)) :
 
 /-- **A leaf of a planted tree stops being hidden rarely, in the game**
 (`LeafBadPlainLe` at `leafBadError`). -/
-theorem leafBad_le_proved :
-    LeafBadPlainLe fun Q ↦ ENNReal.ofReal (leafBadError Q) := by
+theorem leafBad_le_proved [ZkLayoutFacts L] [ZkLayoutRare L] :
+    LeafBadPlainLe L fun Q ↦ ENNReal.ofReal (leafBadError L Q) := by
   intro env Q hD
   have hideal := run_le_ideal (hidingEnv_callsAtMost hD)
-    (fun n logInvRate ↦ LeafOpen n logInvRate)
-    (ENNReal.ofReal (goodError + leafError))
+    (fun n logInvRate ↦ LeafOpen L n logInvRate)
+    (ENNReal.ofReal (goodError L + leafError L))
     (fun n logInvRate hvalid choose hchoose queries hqueries ↦
       idealOpening_leafOpen_le hvalid choose hchoose queries hqueries)
     fun _ _ _ _ _ hz ↦ .inl fun ⟨_, _, hg⟩ ↦ hz (ZkLayoutFacts.oodOk_of_good hg)
@@ -86,7 +82,7 @@ theorem leafBad_le_proved :
   refine ((prEvent_bind_mono _ _ _ fun c ↦
     (turnsLeafBadPlain_le_hiding c).trans (turnsLeafBadPlain_hiding_le c)).trans
       hideal).trans ?_
-  have h0 : (0 : ℝ) ≤ goodError + leafError := add_nonneg goodError_nonneg leafError_nonneg
+  have h0 : (0 : ℝ) ≤ goodError L + leafError L := add_nonneg goodError_nonneg leafError_nonneg
   have h1 : (0 : ℝ) ≤ freshError Q := by unfold freshError; positivity
   have h2 : (0 : ℝ) ≤ grindError := by unfold grindError; positivity
   rw [← ENNReal.ofReal_add h0 h1, ← ENNReal.ofReal_add (add_nonneg h0 h1) h2]

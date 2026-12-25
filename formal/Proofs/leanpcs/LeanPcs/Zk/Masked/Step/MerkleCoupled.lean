@@ -32,14 +32,9 @@ the caches, or the log is bad with the leaves `e` planted. The rules:
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak LeanPcs.Common
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
@@ -75,7 +70,6 @@ theorem lazyOps_perm : lazyOps.perm = fun x ↦ embedZ (callPi x) := by
   funext x
   simp [lazyOps, embedZ, callPi]
 
-omit [ZkLayout] in
 /-- A computation of the statement's model, in the game, is one of `ZSpec`. -/
 theorem lazyOps_lift (c : Rpm.Comp α) : lazyOps.lift c = embedZ (liftZ c) := by
   rw [liftZ, Rpm.Free.map_interp askZ (m := OracleComp ZSpec) (n := OracleComp LSpec)
@@ -88,7 +82,6 @@ theorem lazyOps_lift (c : Rpm.Comp α) : lazyOps.lift c = embedZ (liftZ c) := by
 /-- The Merkle hash is a computation of `ZSpec`. -/
 theorem isZ_hash (data : Bytes) : IsZ (lazyOps.hash data) := ⟨callH data, by rw [lazyOps_hash]⟩
 
-omit [ZkLayout] in
 /-- A computation of the statement's model is one of `ZSpec`. -/
 theorem isZ_lift (c : Rpm.Comp α) : IsZ (lazyOps.lift c) := ⟨liftZ c, lazyOps_lift c⟩
 
@@ -105,7 +98,6 @@ def HashedL (Y : OracleComp LSpec α) : Prop :=
   ∀ σ s, ∀ w ∈ support (runL Y σ s), ∃ w', w.2.2 = s.2 ++ w' ∧
     ∀ ev ∈ w', ∃ i, ev = LazyEvent.hashed i
 
-omit [ZkLayout] in
 /-- A computation of `ZSpec` appends queries of `H` only. -/
 theorem hashedL_of_isZ {Y : OracleComp LSpec α} (hY : IsZ Y) : HashedL Y := by
   obtain ⟨Z, rfl⟩ := hY
@@ -124,7 +116,6 @@ theorem hashedL_of_isZ {Y : OracleComp LSpec α} (hY : IsZ Y) : HashedL Y := by
   · rcases t with _ | i | _ <;> simp only [hashedEvent, List.mem_cons, List.not_mem_nil, or_false] at h
     exact ⟨i, h⟩
 
-omit [ZkLayout] in
 /-- Pending leaves stay pending when queries of `H` are logged. -/
 theorem pending_append_allHashed (e : List Bytes) (log w : List LazyEvent)
     (hw : ∀ ev ∈ w, ∃ i, ev = LazyEvent.hashed i) (d : Bytes) :
@@ -154,7 +145,6 @@ variable {e e₁ e₂ : List Bytes} {X : OracleComp LSpec α} {Y : OracleComp LS
   {pre pre' : RomCache → RomCache × List LazyEvent → Prop}
   {post post' : α → β → RomCache → RomCache × List LazyEvent → Prop}
 
-omit [ZkLayout] in
 /-- **Sequencing.** The first computations coupled until the log is bad with `e₁` planted, the
 next ones from every pair of values, and the logged run's next computation keeping such a log bad
 with `e₂` planted. -/
@@ -171,7 +161,6 @@ theorem bind {f : α → OracleComp LSpec γ} {g : β → OracleComp LSpec δ}
   · rw [hσ]
     exact h₂ _ _ _ _ _ hmid
 
-omit [ZkLayout] in
 /-- `bind` with the same planted leaves. -/
 theorem bind' {f : α → OracleComp LSpec γ} {g : β → OracleComp LSpec δ}
     {mid : α → β → RomCache → RomCache × List LazyEvent → Prop}
@@ -191,7 +180,6 @@ theorem withInit (h : ∀ c₀ s₀, pre c₀ s₀ → Coupled e X Y (fun c s �
     Coupled e X Y pre post :=
   fun σ c s hp ↦ h c s hp σ c s ⟨rfl, rfl⟩
 
-omit [ZkLayout] in
 /-- Two returned values. -/
 theorem pure_pure {a : α} {b : β} (h : ∀ c s, pre c s → post a b c s) :
     Coupled e (pure a) (pure b) pre post := by
@@ -241,7 +229,6 @@ theorem frame (hX : IsZ X) {I : RomCache → List LazyEvent → Prop}
   exact hR.imp id fun h ↦ ⟨h.1, h.2, hI _ _ _ _ (runS_cache_le hX σ c z hz)
     (runL_log_prefix Y σ s w hw) hp.2⟩
 
-omit [ZkLayout] in
 /-- The value of the logged side is one its computation can return. -/
 theorem of_support (h : Coupled e X Y pre post) :
     Coupled e X Y pre fun a b c s ↦ post a b c s ∧ b ∈ support Y := by
@@ -254,7 +241,6 @@ end Coupled
 
 /-! ## Coins -/
 
-omit [ZkLayout] in
 /-- A coin in the logged run leaves the states. -/
 theorem runL_coin (n : ℕ) (σ : RomSim) (s : RomCache × List LazyEvent) :
     runL (askL (.coin n)) σ s = (fun a ↦ ((a, σ), s)) <$> ($[0..n] : ProbComp _) := by
@@ -299,7 +285,6 @@ theorem Coupled.coins (c : Rpm.Coins α) (e : List Bytes)
 
 /-! ## Recording a planted tree -/
 
-omit [ZkLayout] in
 /-- `OpenedOK` is kept when an event that opens nothing is logged. -/
 theorem opened_append_of_ne {log : List LazyEvent} {event : LazyEvent}
     (hne : ∀ d, LazyEvent.opened d ≠ event) (h : OpenedOK log) :
@@ -309,7 +294,6 @@ theorem opened_append_of_ne {log : List LazyEvent} {event : LazyEvent}
   · exact absurd h2.symm (hne data)
   · exact h before after' data h1
 
-omit [ZkLayout] in
 /-- The caches stay related when the planted leaves `L` are recorded. -/
 theorem CacheRel.note {L : List Bytes} {c : RomCache} {s : RomCache × List LazyEvent}
     (hg : CacheRel L c s) : CacheRel [] c (s.1, s.2 ++ [LazyEvent.planted L]) where
@@ -324,7 +308,6 @@ theorem CacheRel.note {L : List Bytes} {c : RomCache} {s : RomCache × List Lazy
 
 /-! ## Opening a leaf -/
 
-omit [ZkLayout] in
 /-- **Programming `H` at an opened leaf keeps the caches related**: the leaf was planted and the
 real cache holds its digest. -/
 theorem CacheRel.program {c : RomCache} {s : RomCache × List LazyEvent} (hg : CacheRel [] c s)
@@ -592,7 +575,6 @@ theorem Coupled.plantTree (e : List Bytes) (height : ℕ) (word : Word) :
 
 /-! ## The environment's queries -/
 
-omit [ZkLayout] in
 /-- The Merkle hash in the logged run: a step of the random oracle `H` at the input of the hash
 for the data, read on lanes, and the query logged. -/
 theorem runL_hash (data : Bytes) (σ : RomSim) (s : RomCache × List LazyEvent) :
@@ -610,7 +592,6 @@ theorem runL_hash (data : Bytes) (σ : RomSim) (s : RomCache × List LazyEvent) 
     Functor.map_map, Common.romImpl_inr_run]
   rfl
 
-omit [ZkLayout] in
 /-- The pending leaves after a point is asked of `H`, then opened: the others. -/
 theorem pending_append_reprogram (e : List Bytes) (log : List LazyEvent) (d data : Bytes) :
     Pending e (log ++ [LazyEvent.hashed (hKey d), LazyEvent.opened d]) data ↔
@@ -619,7 +600,6 @@ theorem pending_append_reprogram (e : List Bytes) (log : List LazyEvent) (d data
       (log ++ [LazyEvent.hashed (hKey d)]) ++ [LazyEvent.opened d] by simp,
     pending_append_opened, pending_append_hashed]
 
-omit [ZkLayout] in
 /-- **A point that is not a pending leaf, asked of `H` and then programmed alike in the two runs,
 keeps the caches related**: the caches after the query (`c₁`, `s₁`) differ from the first ones at
 the point at most, and the point is set to the same answer on both sides. -/
@@ -675,7 +655,6 @@ theorem CacheRel.reprogram {e : List Bytes} {c c₁ : RomCache} {s : RomCache ×
       exact Or.inr (h3 ▸ by simp)
     · exact opened_append_hashed hg.opened before after' x h1
 
-omit [ZkLayout] in
 /-- A reprogrammed point asked by the environment: `H` asked at it, then programmed, in the real
 run and in the logged run. -/
 theorem run_askE_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : RomCache)
@@ -687,7 +666,6 @@ theorem run_askE_program (data : Bytes) (digest : Digest320) (σ : RomSim) (c : 
   ⟨runS_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ c,
     runL_bind (lazyOps.hash data) (fun _ ↦ lazyOps.program data digest) σ s⟩
 
-omit [ZkLayout] in
 /-- **A pending leaf programmed is `M1`**: after `H` is asked at a leaf pending in the log and the
 leaf is programmed, the log is bad. -/
 theorem badX_of_pending {β : Type} {e : List Bytes} {data : Bytes} {s : RomCache × List LazyEvent}

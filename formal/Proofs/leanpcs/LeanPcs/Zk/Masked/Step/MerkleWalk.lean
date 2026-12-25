@@ -24,14 +24,9 @@ returns or fails (`WeakFollows`).
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural findNonceBelow_natural)
 
@@ -52,7 +47,6 @@ variable {e e₁ e₂ : List Bytes} {X : OracleComp LSpec α} {Y : OracleComp LS
   {pre : RomCache → RomCache × List LazyEvent → Prop}
   {post : α → β → RomCache → RomCache × List LazyEvent → Prop}
 
-omit [ZkLayout] in
 /-- The value of the real side mapped. -/
 theorem map_left (h : Coupled e X Y pre post) (f : α → γ)
     {post' : γ → β → RomCache → RomCache × List LazyEvent → Prop}
@@ -62,7 +56,6 @@ theorem map_left (h : Coupled e X Y pre post) (f : α → γ)
     Coupled.pure_pure (e := e) (a := f a) (b := b) (post := post') (hpost a b)
   rwa [bind_pure] at this
 
-omit [ZkLayout] in
 /-- A step of the logged run alone, then both sides. -/
 theorem bind_right {X : OracleComp LSpec α} {Y : OracleComp LSpec β}
     {g : β → OracleComp LSpec δ} {mid : β → RomCache → RomCache × List LazyEvent → Prop}
@@ -351,7 +344,6 @@ theorem walkAt_never {S : Script B} {T : Tree × ℕ} {P : VerifierProgram A}
     (h : ∀ cs, ¬WeakFollows S P cs) : WalkAt fuel fallback S T P :=
   fun _ _ _ _ _ hF ↦ absurd hF (h _)
 
-omit [ZkLayout] in
 /-- The real side ends in the same proof as the walk after it, with `bytes` sent first. -/
 theorem walk_sent {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec (α × LazyDriver A)}
     {pre : RomCache → RomCache × List LazyEvent → Prop} (front back bytes : Bytes)
@@ -363,7 +355,6 @@ theorem walk_sent {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec (�
     rw [h.2]
     simp [Option.map_map, Function.comp_def, List.append_assoc]⟩
 
-omit [ZkLayout] in
 /-- The real side ends in the same proof as the walk after it, with `bytes` sent last, the walk's
 own record of them `bytes'`. -/
 theorem walk_opened {X : OracleComp LSpec (Option Bytes)} {Y : OracleComp LSpec (α × LazyDriver A)}
@@ -455,7 +446,6 @@ theorem eraseTrees_getElem? {T : Tree × ℕ} {rest : List (Tree × ℕ)} {i : �
     exact ⟨⟨tree.height, fun _ ↦ [], tree.levels⟩, by simp [eraseTrees], rfl, rfl⟩
   | succ i => exact ⟨tree, by simpa [eraseTrees] using hc, rfl, rfl⟩
 
-omit [ZkLayout] in
 /-- The opening of a tree is that of the tree holding only its opened rows. -/
 theorem openingBytes_opened (tree : Tree) (row : ℕ) (ps : List ℕ) :
     Tree.openingBytes tree row ps = Tree.openingBytes

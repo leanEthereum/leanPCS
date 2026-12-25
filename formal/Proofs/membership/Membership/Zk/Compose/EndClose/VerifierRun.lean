@@ -21,8 +21,6 @@ two calls of `π` at the digest of `s`'s answer and the revealed values (`verify
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -126,8 +124,6 @@ theorem pGame_perm : (fun x ↦ pGame (pPerm x)) = lazyOps.perm := by
   simp [pGame, pPerm, pImpl]
 
 section W
-
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- A forward call the edges answer is answered by them, with no change. -/
 theorem runS_perm_hit {σ : RomSim} {c : RomCache} {x : KeccakState} {y : Common.KState320}
@@ -346,8 +342,6 @@ end W
 
 section T
 
-attribute [local instance] tZkLayout
-
 /-- **`T`'s commitment, `s` and what follows**: from states of size at most `N`, an event that the continuation after
 `s` meets with probability at most `ε` (from states at which `s`'s input is new) has probability at most
 `commitBoundF + ε`. -/
@@ -360,7 +354,7 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
           (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm
             >>=
             fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
-    Pr{let z ← runS (lazyCommit lazyOps (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
+    Pr{let z ← runS (lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
         fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
           [(rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
             tDataVars)).commitment.root)).1,
@@ -377,7 +371,7 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     rw [hC, Option.getD_some, embedE_sampleWith_lazy]
     exact hK C _ _ hok' hsz hle hr
   · refine (prEvent_le_of_support _ _ _ fun w hws hn ↦ ?_).trans
-      (commit_readyF_le hσ tValidL (@fakePick tZkLayout tDataVars) m₁ m₂ hst)
+      (commit_readyF_le hσ tValidL (fakePick tZkLayout tDataVars) m₁ m₂ hst)
     by_contra hg
     have hfwd := hws
     rw [← lazyCommit_fwd] at hfwd
@@ -390,8 +384,6 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
 end T
 
 section W2
-
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- A statement in the relation with an empty key is well-formed (`Completeness.wellFormed_of_valid`). -/
 theorem wellFormed_of_rel {st : Statement} {w : Witness} (hrel : Relation st w)

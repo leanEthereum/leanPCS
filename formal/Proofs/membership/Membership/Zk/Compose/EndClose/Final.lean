@@ -19,8 +19,6 @@ of the honest run, each proved rare: `α` degenerate (`alphaFresh`), `s` degener
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -31,8 +29,6 @@ open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
 section W
-
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- **The last step from `HonestAccepts`**, given the evaluated `wiringCheck`. -/
 theorem endClose_of_accepts (hW : Membership.Completeness.wiringCheck = true) (h : HonestAccepts) : EndClose :=

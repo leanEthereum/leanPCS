@@ -21,8 +21,6 @@ open LeanPcs LeanPcs.Zk LeanPcs.ZkAlg LeanPcs.Zk.Masked Membership.Zk.W Spec.Mem
 
 section Facts
 
-attribute [local instance] tZkLayout
-
 /-- `T`'s data point as a function. -/
 def qOf (p : Vector E (20 + 6)) : Fin (20 + 6) → E := fun k ↦ p.toList.getD k 0
 
@@ -169,7 +167,7 @@ theorem exists_masks_cells (S : (Fin 5 → Bool) → (Fin 20 → Bool) → Bool 
     simp only [Bool.true_eq_false, ↓reduceIte, hA0, mul_zero, add_zero, hW, hu']
 
 /-- An admitted shape is `T`'s: `2^(20 + 6)` data words. -/
-theorem valid_eq {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
+theorem valid_eq {n logInvRate : Nat} (hv : tZkLayout.Valid n logInvRate) :
     n = 20 + 6 ∧ logInvRate = 1 := hv
 
 /-- **The claim reads the data alone** (C1). -/
@@ -187,10 +185,10 @@ theorem c2_inRange (Q : List ℕ) : ∀ y ∈ rowPoints (inRange (2 ^ (20 + 1 + 
 
 /-- **Lemma 6′'s cancelling masks in `T`'s layout.** -/
 theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins)
-    (hgood : ZkLayout.good (20 + 6) 1 p z coins) (data : Vector K tDataLen)
-    (hdata : ZkLayout.value data p = 0) :
+    (hgood : tZkLayout.good (20 + 6) 1 p z coins) (data : Vector K tDataLen)
+    (hdata : tZkLayout.value data p = 0) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins (ZkLayout.table data masks) := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList z coins (tZkLayout.table data masks) := by
   obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z coins.queries := by
     have := hbad 21 rfl
@@ -202,24 +200,24 @@ theorem t_cancel (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0
   obtain ⟨masks, hcells⟩ := exists_masks_cells S A hS hA
   have hP : tableEval (tTab (n := 20 + 1 + 5) data masks) (tPointFn c₁T c₂T (qOf p)) = 0 := by
     rw [← multilinearEval_toList, ← tPt_toList]
-    exact (t_layoutEval data masks p).trans hdata
+    exact (t_layoutEval data masks p).trans (by simpa only [tZkLayout] using hdata)
   have hv := hview (tTab data masks) (hcells data) hP
   rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_⟩
-  rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
+  rw [show (tZkLayout.point p).toList = _ from tPt_toList p]
   exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
 
 /-- **Lemma 6′'s row-moving masks in `T`'s layout.** -/
 theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Level0Coins) (leaf : Nat)
-    (hgood : ZkLayout.good (20 + 6) 1 p z { coins with queries := leaf :: coins.queries })
+    (hgood : tZkLayout.good (20 + 6) 1 p z { coins with queries := leaf :: coins.queries })
     (hleaf : leaf < 2 ^ (20 + 6 - 4 + 1))
     (hq : ∀ q ∈ coins.queries, q < 2 ^ (20 + 6 - 4 + 1) ∧ q ≠ leaf)
     (block : List K) (hblock : block.length = 17) :
     ∃ masks : Vector K (2 ^ (20 + 6 + 2)),
-      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (ZkLayout.point p).toList z coins
-        (ZkLayout.table (Vector.replicate _ 0) masks) ∧
-      ZkLayout.rowBlock (Spec.Prover.stackWordFast (20 + 6 + 2) 1
-        (ZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
+      LeanPcs.Zk.Invisible (20 + 6 + 2) 1 (tZkLayout.point p).toList z coins
+        (tZkLayout.table (Vector.replicate _ 0) masks) ∧
+      tZkLayout.rowBlock (Spec.Prover.stackWordFast (20 + 6 + 2) 1
+        (tZkLayout.table (Vector.replicate _ 0) masks).toArray leaf) = block := by
   obtain ⟨⟨-, hα, hz, hαK, hzK, hQ, hbad⟩, hw, hkz⟩ := hgood
   have hbad' : ¬ Bad (tShuffle (d := 20) p) coins.alphas z (leaf :: coins.queries) := by
     have := hbad 21 rfl
@@ -241,7 +239,7 @@ theorem t_moveBlock (p : Vector E (20 + 6)) (z : List E) (coins : LeanPcs.Zk.Lev
   obtain ⟨hv, hτ⟩ := hview _ hc
   rw [LeanPcs.Zk.ofFn_getD z hz, LeanPcs.Zk.ofFn_getD coins.alphas hα] at hv
   refine ⟨masks, ?_, ?_⟩
-  · rw [show (ZkLayout.point p).toList = _ from tPt_toList p]
+  · rw [show (tZkLayout.point p).toList = _ from tPt_toList p]
     exact LeanPcs.Zk.invisible_of_viewVanishes hα hv
   have hb : List.ofFn (fun i : Fin 17 ↦ block.getD i 0) = block :=
     List.ext_getElem (by simp [hblock]) fun i _ h2 ↦ by

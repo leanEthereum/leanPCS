@@ -22,8 +22,6 @@ prover's inputs, finds the prover's `α` and `s` (`LazyOracle.frozen`, `Complete
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -101,8 +99,6 @@ theorem fImpl_liftCoins {α : Type} (c : Rpm.Coins α) :
     exact bind_congr fun i ↦ ih i
 
 section W
-
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 theorem fImpl_hash (data : Spec.Bytes) : simulateQ fImpl (fOps.hash data) = lazyOps.hash data := by
   simp only [fOps, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map]

@@ -20,21 +20,18 @@ Both attempts are refused with probability at most the product of the two attemp
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 /-- The Merkle-lazy world on the simulator's table, false or going on when no commitment is made
 (`RefuseClose`). -/
-theorem refuse_close : RefuseClose := by
+theorem refuse_close : RefuseClose L := by
   intro env Q hD
-  have h : Pr{let z ← headRun (fun n _ ↦ fakePick n) env}[Refused z.1] ≤
+  have h : Pr{let z ← headRun (fun n _ ↦ fakePick L n) env}[Refused z.1] ≤
       ENNReal.ofReal (refuseError Q) := by
     rw [refuseError_eq]
-    refine le_trans ?_ (headRefused_le hD (fun n _ ↦ fakePick n))
+    refine le_trans ?_ (headRefused_le hD (fun n _ ↦ fakePick L n))
     simp only [headRun, headRunS, runS, prEvent_map]
     exact le_rfl
   exact refuseClose_of_head _ env h

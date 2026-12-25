@@ -27,9 +27,6 @@ scalars and `μ` sumcheck rounds. A grind of the prover is its whole search, `2 
 
 open Security Spec.LeanPcs.Zk
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
@@ -325,11 +322,11 @@ theorem verifyFoldsH_cost' {shape : Shape} (hv : shape.Valid) (commitment : Comm
     · exact cost_pure _ _
     · exact cost_pure _ _
 
-variable [ZkLayout] in
+variable {L : ZkLayout} in
 /-- **The commitment in a layout** on `k` masks within `k (commitCost + n + 2)`. -/
-theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
+theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (maskedCommitH H F logInvRate data masks) w
+      Common.QueryCostAtMost (maskedCommitH L H F logInvRate data masks) w
         (masks.length * (commitCost ⟨n + 2, logInvRate⟩ + (n + 2)))
   | [] => cost_pure _ _
   | masks :: rest => by
@@ -348,11 +345,11 @@ theorem zkCommitH_cost' {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.
         · exact cost_pure _ _
         · exact (zkCommitH_cost' logInvRate data rest).mono (by omega)
 
-variable [ZkLayout] in
+variable {L : ZkLayout} in
 /-- **The stopped opening in a layout** within the opening's and the verifier's run's budgets. -/
 theorem zkProveStopH_cost'' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
-    Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
+    Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
       (openCost fuel ⟨n + 2, logInvRate⟩ + foldsCost ⟨n + 2, logInvRate⟩) := by
   unfold zkProveStopH
   split
@@ -405,7 +402,6 @@ open LeanPcs.Zk.Calls (HashCost blocks)
 section Rpm
 
 -- `LeanPcs.Zk.Masked.Calls`' counts are stated under a layout; any serves.
-attribute [local instance] leanPcsLayout
 
 /-- **SHAKE256-320 and `π` of the model, read in VCVio**, cost the blocks of the message and one call. -/
 theorem hashCost_toOracleComp :

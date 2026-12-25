@@ -20,9 +20,6 @@ In any masked layout (`ZkLayout`). The plain prover and verifier with a tree has
 
 open Spec.LeanPcs.Zk
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
 open Spec.LeanPcs.Prover LeanPcs.Prover
@@ -31,7 +28,7 @@ open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Verifier
 open Spec.Prover (grindTries)
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 /-! ## The definitions -/
 
@@ -39,24 +36,26 @@ section Defs
 
 variable {M : Type → Type} [Monad M] (H : Bytes → M Digest320) (π : KeccakState → M KeccakState)
 
+variable (L) in
 /-- The honest commitment in the layout, with the tree's digests `H`. -/
-def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
+def maskedCommitH {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
     List (Vector K (2 ^ (n + 2))) → M (Option (Committed ⟨n + 2, logInvRate⟩))
   | [] => pure none
   | masks :: rest => do
     if n + 2 < Spec.LeanPcs.Zk.minVariables then return none
     let some committed ← LeanPcs.Prover.commitH H π ⟨n + 2, logInvRate⟩
-      (ZkLayout.table data masks) | pure none
+      (L.table data masks) | pure none
     let oodPoint ← oodPointWith π ⟨n + 2, logInvRate⟩ committed.commitment.root
     if oodPoint.all fun x ↦ !inK x then return some committed
     maskedCommitH logInvRate data rest
 
+variable (L) in
 /-- The honest opening in the layout with the Merkle digests `H`, of the prover's trees and of the verifier's
 run. -/
 def maskedProveH {n logInvRate : Nat} (committed : Committed ⟨n + 2, logInvRate⟩)
     (p : Vector E n) (fuel : Nat) : M (Option Proof) := do
-  if !ZkLayout.hides p then return none
-  let point := ZkLayout.point p
+  if !L.hides p then return none
+  let point := L.point p
   let some proof ← LeanPcs.Prover.proveH H π committed point fuel | pure none
   let some folds ← verifyFoldsH H π ⟨n + 2, logInvRate⟩ committed.commitment
     (committed.claimAt point) proof | pure none
@@ -76,10 +75,10 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 include hpure hbind
 
 /-- **A monad morphism commutes with the commitment in the layout.** -/
-theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)) :
+theorem maskedCommitH_natural {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-    φ (maskedCommitH H π logInvRate data masks) =
-      maskedCommitH (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) logInvRate data masks
+    φ (maskedCommitH L H π logInvRate data masks) =
+      maskedCommitH L (fun x ↦ φ (H x)) (fun x ↦ φ (π x)) logInvRate data masks
   | [] => hpure _
   | masks :: rest => by
     simp only [maskedCommitH]

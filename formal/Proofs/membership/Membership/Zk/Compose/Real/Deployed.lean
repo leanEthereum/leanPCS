@@ -32,8 +32,6 @@ With `deployedGameF` the deployed game reporting them:
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa

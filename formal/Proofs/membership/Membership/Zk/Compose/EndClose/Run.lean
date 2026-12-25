@@ -18,8 +18,6 @@ revealed values (the verifier recomputes the prover's challenges and finds no de
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.Field Spec.LeanIsa
@@ -59,8 +57,6 @@ def RunShape (x : Run) : Prop :=
 
 section W
 
-attribute [local instance] wZkLayout
-
 /-- **Every run of `preAWith` has the shape.** -/
 theorem mem_support_preA (wc : WCommit) (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : RomCache}
     {z : (Run × RomSim) × RomCache} (hz : z ∈ support (runS (preAWith wc start) σ c)) : RunShape z.1.1 := by
@@ -89,10 +85,10 @@ theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (
     exact (revealedAt_five _ _ _ _).trans (by rw [← hrev])
   obtain ⟨hd, hw, ht⟩ := claims_good hW hrel pad.toArray hα hrv hcl
   refine Or.inr ⟨?_, ?_, ?_⟩
-  · show @ZkLayout.value wZkLayout _ (wDataOf x.cols) (wPointR x.r) = wValueR x.r
+  · show wZkLayout.value (wDataOf x.cols) (wPointR x.r) = wValueR x.r
     rw [hr, hcols]
     exact hw
-  · show @ZkLayout.value tZkLayout _ (tWordsOf (tDataAt x.g.1.1 x.cols x.m.alpha)) (tPointR x.r) = tValueR x.r
+  · show tZkLayout.value (tWordsOf (tDataAt x.g.1.1 x.cols x.m.alpha)) (tPointR x.r) = tValueR x.r
     rw [hr, hcols]
     exact ht
   · show (tDataAt x.g.1.1 x.cols x.m.alpha).isSome
@@ -103,7 +99,6 @@ theorem runGood_of (hW : Membership.Completeness.wiringCheck = true) {x : Run} (
 theorem honestRunGood_of_challenges (hW : Membership.Completeness.wiringCheck = true) (h : HonestChallenges) :
     HonestRunGood := by
   intro start Q hQ
-  have _ : ZkLayout := wZkLayout
   refine le_trans ?_ (h start Q hQ)
   rw [pr_runRom, pr_runRom]
   refine prEvent_mono_of_support _ _ _ fun z hz hn hg ↦ hn (runGood_of hW (mem_support_preA _ _ hz) hg)

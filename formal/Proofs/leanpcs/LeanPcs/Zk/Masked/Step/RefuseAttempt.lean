@@ -25,12 +25,9 @@ commitment stage from it.
 
 open Security
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -44,11 +41,11 @@ section Split
 variable {M : Type → Type} [Monad M] (ops : LazyOps M)
 
 /-- **The choice and the two masks**: none if the layout is not admitted. -/
-def lazyPre (env : Environment) :
-    M (Option ((choice : EnvChoice) ×
+def lazyPre (env : Environment L) :
+    M (Option ((choice : EnvChoice L) ×
       (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) := do
   let choice ← ops.env env
-  if ZkLayout.Valid choice.n choice.logInvRate then
+  if L.Valid choice.n choice.logInvRate then
     let a ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
     let b ← ops.lift (Rpm.liftCoins (uniformTable (choice.n + 2)))
     pure (some ⟨choice, (a, b)⟩)
@@ -56,17 +53,16 @@ def lazyPre (env : Environment) :
     pure none
 
 /-- **The attempts** on the two masks. -/
-def lazyPost (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n) :
-    (Option ((choice : EnvChoice) ×
-      (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) → M HeadResult
+def lazyPost (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n) :
+    (Option ((choice : EnvChoice L) ×
+      (Vector K (2 ^ (choice.n + 2)) × Vector K (2 ^ (choice.n + 2))))) → M (HeadResult L)
   | none => pure none
   | some ⟨choice, (a, b)⟩ =>
-    if ZkLayout.Valid choice.n choice.logInvRate then do
+    if L.Valid choice.n choice.logInvRate then do
       let made ← lazyCommit ops (pick choice.n choice.data) choice.logInvRate [a, b]
       pure (some ⟨choice, made⟩)
     else pure none
 
-omit [ZkLayout] in
 /-- Two draws of the layout's masks. -/
 theorem lift_draws_two [LawfulMonad M]
     (hbind : ∀ {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β),
@@ -90,12 +86,12 @@ theorem lazyHead_eq [LawfulMonad M]
     (hbind : ∀ {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β),
       ops.lift (c >>= f) = ops.lift c >>= fun a ↦ ops.lift (f a))
     (hpure : ∀ {α : Type} (a : α), ops.lift (pure a : Rpm.Comp α) = pure a)
-    (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (env : Environment) :
+    (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+    (env : Environment L) :
     lazyHead ops pick env = lazyPre ops env >>= lazyPost ops pick := by
   simp only [lazyHead, lazyPre, bind_assoc]
   refine bind_congr fun choice ↦ ?_
-  by_cases h : ZkLayout.Valid choice.n choice.logInvRate
+  by_cases h : L.Valid choice.n choice.logInvRate
   · simp only [h, ite_true, bind_assoc, pure_bind, lift_draws_two ops hbind hpure]
     refine bind_congr fun a ↦ ?_
     refine bind_congr fun b ↦ ?_
@@ -105,7 +101,7 @@ theorem lazyHead_eq [LawfulMonad M]
 /-- **The first attempt decides**: a commitment refused after two masks is refused after the
 first. -/
 theorem lazyCommit_cons [LawfulMonad M] {n logInvRate : Nat} (pick : Pick n)
-    (hv : ZkLayout.Valid n logInvRate) (m : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
+    (hv : L.Valid n logInvRate) (m : Vector K (2 ^ (n + 2))) (rest : List (Vector K (2 ^ (n + 2)))) :
     lazyCommit ops pick logInvRate (m :: rest) =
       lazyCommit ops pick logInvRate [m] >>= fun res ↦
         match res with

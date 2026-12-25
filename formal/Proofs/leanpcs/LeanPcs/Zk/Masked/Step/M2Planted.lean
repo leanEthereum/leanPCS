@@ -29,14 +29,9 @@ of the log are, in order, those of the first masks the commitment tries, so two 
 
 open Security
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`, `[ZkLayoutM2]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked.M2
 
-variable [ZkLayout] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open LeanPcs.Natural (absorb_natural squeeze_natural absorbNonce_natural
   findNonceBelow_natural arrayMapM_natural claimSeedWith_natural oodPointWith_natural)
@@ -387,7 +382,7 @@ theorem quiet_interp {Q σ : Type} {Ans : Q → Type}
 /-- The Merkle-lazy opening plants nothing. -/
 theorem quiet_lazyProve {n : Nat} (pick : Pick n) (logInvRate : Nat)
     (committed : LazyCommitted n) (p : Vector E n) (value : E) :
-    Quiet (lazyProve lazyOps pick logInvRate committed p value) := by
+    Quiet (lazyProve L lazyOps pick logInvRate committed p value) := by
   unfold lazyProve
   split
   · exact quiet_pure _
@@ -411,7 +406,7 @@ theorem Quiet.prefix {x : OracleComp LSpec α} (hx : Quiet x) (l : List Bytes) :
   hx.mono fun _ _ hw ↦ hw ▸ List.nil_prefix
 
 /-- **The commitment plants the leaves of the first masks it tries.** -/
-theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) (pick : Pick n) :
+theorem plants_lazyCommit {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
       Plants (lazyCommit lazyOps pick logInvRate masks) fun _ w ↦
         w <+: masks.flatMap fun m ↦ leafContents (n - 4 + logInvRate)
@@ -444,33 +439,33 @@ theorem plants_lazyCommit {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate
 
 /-- **The game after the masks**: the commitment, the environment's point, the opening and the
 environment's bit. -/
-def afterMasks (choice : EnvChoice) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
+def afterMasks (choice : EnvChoice L) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     OracleComp LSpec Bool := do
-  let made ← lazyCommit lazyOps (realPick choice.n choice.data) choice.logInvRate masks
+  let made ← lazyCommit lazyOps (realPick L choice.n choice.data) choice.logInvRate masks
   match made with
   | none => pure false
   | some committed =>
     let (p, decide) ← lazyOps.env (choice.choosePoint committed.commitment)
-    let value := ZkLayout.value choice.data p
+    let value := L.value choice.data p
     let (proof, _) ←
-      lazyProve lazyOps (realPick choice.n choice.data) choice.logInvRate committed p value
+      lazyProve L lazyOps (realPick L choice.n choice.data) choice.logInvRate committed p value
     lazyOps.env (decide proof)
 
 /-- The Merkle-lazy game on the honest table: the choice, the masks, and the game after them. -/
-theorem lazyGame_eq (env : Environment) :
-    lazyGame false realPick env = (do
+theorem lazyGame_eq (env : Environment L) :
+    lazyGame false (realPick L) env = (do
       let choice ← lazyOps.env env
-      if ZkLayout.Valid choice.n choice.logInvRate then
+      if L.Valid choice.n choice.logInvRate then
         lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (choice.n + 2)))) >>=
           afterMasks choice
       else pure false) :=
   rfl
 
 /-- **The game after the masks plants the leaves of the first masks the commitment tries.** -/
-theorem plants_afterMasks (choice : EnvChoice)
-    (hv : ZkLayout.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
+theorem plants_afterMasks (choice : EnvChoice L)
+    (hv : L.Valid choice.n choice.logInvRate) (masks : List (Vector K (2 ^ (choice.n + 2)))) :
     Plants (afterMasks choice masks) fun _ w ↦
-      w <+: masks.flatMap (plantedLeaves choice.n choice.logInvRate choice.data) := by
+      w <+: masks.flatMap (plantedLeaves L choice.n choice.logInvRate choice.data) := by
   unfold afterMasks
   refine Plants.bind (plants_lazyCommit hv _ masks) (S := fun _ _ w ↦ w = []) (fun made ↦ ?_)
     (fun _ w₁ _ w₂ h₁ h₂ ↦ by subst h₂; rw [List.append_nil]; exact h₁)
@@ -483,7 +478,7 @@ end LeanPcs.Zk.Masked.M2
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutM2]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Common
 open OracleComp
@@ -492,22 +487,22 @@ open scoped ENNReal
 /-- **`M2` from the masks**: a bound on the probability that two leaves among those of all the
 masks are equal, at every shape of the layout, bounds the probability of `M2`. -/
 theorem prEvent_m2_le {ε : ℝ≥0∞}
-    (h : ∀ (n logInvRate : Nat) (data : Vector K (ZkLayout.dataLen n)), ZkLayout.Valid n logInvRate →
-      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide n logInvRate data masks] ≤ ε)
-    (env : Environment) :
+    (h : ∀ (n logInvRate : Nat) (data : Vector K (L.dataLen n)), L.Valid n logInvRate →
+      Pr{let masks ← masksLaw (n + 2)}[PlantedCollide L n logInvRate data masks] ≤ ε)
+    (env : Environment L) :
     Pr{let z ← lazyWorldLogged env}[M2 z.2] ≤ ε := by
   have hrun : lazyWorldLogged env = (fun z ↦ (z.1.1, z.2.2)) <$>
-      M2.run (lazyGame false realPick env) (Common.SimState.init Common.KState320.zero)
+      M2.run (lazyGame false (realPick L) env) (Common.SimState.init Common.KState320.zero)
         (∅, []) := by
     simp only [lazyWorldLogged, M2.run, StateT.run'_eq, StateT.run_map, Functor.map_map]
   rw [hrun, prEvent_map, M2.lazyGame_eq, M2.run_bind]
   refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun z₁ hz₁ ↦ ?_
   obtain ⟨w₁, hw₁, rfl⟩ := M2.quiet_env env _ _ z₁ hz₁
   have h₁ : M2.planted z₁.2.2 = [] := hw₁
-  by_cases hv : ZkLayout.Valid z₁.1.1.n z₁.1.1.logInvRate
+  by_cases hv : L.Valid z₁.1.1.n z₁.1.1.logInvRate
   · simp only [hv, ↓reduceIte, M2.run_bind]
     refine (prEvent_bind_le_prEvent_of_support _ _
-      (fun z₂ ↦ PlantedCollide z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
+      (fun z₂ ↦ PlantedCollide L z₁.1.1.n z₁.1.1.logInvRate z₁.1.1.data z₂.1.1) _
       fun z₂ hz₂ hnd ↦ ?_).trans ?_
     · refine prEvent_eq_zero_of_forall_mem_support _ _ fun z₃ hz₃ hM ↦ hM ?_
       obtain ⟨w₂, hw₂, rfl⟩ := M2.quiet_lift _ _ _ z₂ hz₂

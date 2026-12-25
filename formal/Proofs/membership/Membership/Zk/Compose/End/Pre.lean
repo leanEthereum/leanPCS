@@ -19,8 +19,6 @@ well-formed, decides `false`, as the real and ideal worlds do). The steps after 
 
 open Security
 
--- The layout is an instance of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.Field Spec.LeanIsa
@@ -71,7 +69,6 @@ def RealClosePre : Prop :=
 theorem goodOf_cost {c : ZkChoice} {r : Nat}
     (h : ∀ proof, (c.distinguish proof).QueryCostAtMost Rpm.permutationCallCost r) (proof : Option Proof) :
     Common.QueryCostAtMost ((goodOf c).1.2.2 proof) envCost r := by
-  have _ : ZkLayout := wZkLayout
   unfold goodOf
   split
   · exact liftE_cost _ r (h proof)
@@ -80,7 +77,6 @@ theorem goodOf_cost {c : ZkChoice} {r : Nat}
 /-- **A pre-proof phase's budget** is its first phase's. -/
 theorem startBudget_pre {pre : PreDistinguisher} {N : Nat} (h : pre.CallsAtMost N) :
     StartBudget (startPre pre) (fun s ↦ s.1.2.2) N := fun proof ↦ by
-  have _ : ZkLayout := wZkLayout
   unfold startPre
   rw [map_eq_bind_pure_comp, bind_assoc]
   simp only [Function.comp_apply, pure_bind]
@@ -135,7 +131,6 @@ theorem idealPre_Pr (pre : PreDistinguisher) :
     ENNReal.ofReal (Rpm.Pr (Security.Membership.idealWorldPre simulator pre) (· = true)) =
       Pr{let b ← idealWith (startPre pre)}[b = true] := by
   classical
-  have _ : ZkLayout := wZkLayout
   rw [← Rpm.prEvent_toProbComp, idealWorldPre_toProbComp]
   have hO : OEq (idealPreGame pre)
       (embedE (startPre pre) >>= fun s ↦ fakeProof s.1.1 >>= fun proof ↦ embedE (s.1.2.2 proof)) := by
@@ -167,9 +162,9 @@ theorem zeroKnowledgePre_of_steps (hreal : RealClosePre) (hend : EndClose) :
   have hC : envCalls ≤ 2 ^ 84 := le_rfl
   obtain ⟨hWc, hTc⟩ := envCost_holds _ N (startBudget_pre_val hN) (support_startPre_bounded pre)
   have h0 := hreal pre N hN
-  have hW := @layout_close wZkLayout Membership.Zk.W.w_facts Membership.Zk.W.w_m2 Membership.Zk.W.w_rare
+  have hW := layout_close
     Membership.Zk.W.w_layoutReq.2.2.2.2 _ _ hWc
-  have hT := @layout_close tZkLayout Membership.Zk.T.t_facts Membership.Zk.T.t_m2 Membership.Zk.T.t_rare
+  have hT := layout_close
     Membership.Zk.T.t_layoutReq.2.2.2.2 _ _ hTc
   have hB := boundaryEq (Subtype.val <$> startPre pre)
   have hE := hend _ N (startBudget_pre hN)
@@ -205,7 +200,6 @@ theorem realClose_of_pre (h : RealClosePre) : RealClose := by
     rfl
   have hstart : Subtype.val <$> startPre (pure ⟨statement, witness, distinguisher⟩) =
       pure (statement, witness, fun proof ↦ liftE (distinguisher proof)) := by
-    have _ : ZkLayout := wZkLayout
     simp [startPre, goodOf, hrel, hwf, liftE]
   rw [hreal, hstart] at hpre
   exact hpre

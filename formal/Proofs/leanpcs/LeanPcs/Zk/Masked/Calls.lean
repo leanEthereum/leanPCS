@@ -30,16 +30,11 @@ level.
 
 @[expose] public section
 
--- Would need more than three `omit … in` (unused: `[ZkLayout]`).
-set_option linter.unusedSectionVars false
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked.Calls
 
 open LeanPcs.Zk.Calls
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile Spec.Prover Spec.Verifier
@@ -139,9 +134,9 @@ include hc
 
 /-- **The commitment in the layout** on `k` masks costs at most `k (5 · 2^54 + 64)` calls. -/
 theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
-    (data : Vector K (ZkLayout.dataLen n)) :
+    (data : Vector K (L.dataLen n)) :
     ∀ masks : List (Vector K (2 ^ (n + 2))),
-      Common.QueryCostAtMost (maskedCommitH H F logInvRate data masks) w
+      Common.QueryCostAtMost (maskedCommitH L H F logInvRate data masks) w
         (masks.length * (2 ^ 54 * 5 + 64))
   | [] => cost_pure _ _
   | masks :: rest => by
@@ -166,7 +161,7 @@ theorem zkCommitH_cost {n : Nat} (logInvRate : Nat) (hv : ZkValid n logInvRate)
 /-- **The stopped opening in the layout** costs at most the opening's and the verifier's run's. -/
 theorem zkProveStopH_cost' {n logInvRate : Nat} (hv : ZkValid n logInvRate)
     (committed : Prover.Committed ⟨n + 2, logInvRate⟩) (p : Vector E n) (fuel : Nat) :
-    Common.QueryCostAtMost (zkProveStopH H F committed p fuel) w
+    Common.QueryCostAtMost (zkProveStopH L H F committed p fuel) w
       ((32 + 8 + (1 + 7 * levelCost (proverCosts fuel 192 54 192))) +
         (32 + 8 + (1 + 7 * levelCost (verifierCosts 54 192)))) := by
   unfold zkProveStopH
@@ -188,7 +183,7 @@ end LeanPcs.Zk.Masked.Calls
 
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open LeanPcs.Zk.Masked.Calls
 open Spec.Prover (grindTries)

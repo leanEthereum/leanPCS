@@ -17,8 +17,6 @@ public import Membership.Zk.Compose.EndClose.Flat
 
 open Security
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec OracleComp.ProgramLogic.Relational LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field
@@ -30,8 +28,6 @@ open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
 section W
-
-attribute [local instance] wZkLayout
 
 /-! ## Identical until a bad event -/
 
@@ -89,7 +85,7 @@ theorem endWith_const (wp : WProve) (x : Run) (wv tv : E) (data : Option TData) 
     endWith wp x wv tv data = (do
       let _ ← wp x.m.wC (wPointR x.r) wv
       let _ ← embedE (indexOpenE x.index x.r)
-      let _ ← @lazyProve tZkLayout _ _ lazyOps _ (@fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
+      let _ ← lazyProve tZkLayout lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate x.m.tC
         (tPointR x.r) tv
       pure ()) >>= fun _ ↦ pure b := by
   simp only [endWith, hb, embedE_pure', bind_assoc, pure_bind]

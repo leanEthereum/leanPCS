@@ -56,16 +56,14 @@ noncomputable def wZkLayout : ZkLayout where
 
 section Facts
 
-attribute [local instance] wZkLayout
-
 /-- An admitted shape is `W`'s: `2^(19 + 5)` data words. -/
-theorem valid_eq {n logInvRate : Nat} (hv : ZkLayout.Valid n logInvRate) :
+theorem valid_eq {n logInvRate : Nat} (hv : wZkLayout.Valid n logInvRate) :
     n = 19 + 5 ∧ logInvRate = 1 := hv
 
 /-- **The algebra of `W`'s pruned layout** (Lemma 3′). -/
-theorem w_facts : ZkLayoutFacts where
+instance w_facts : ZkLayoutFacts wZkLayout where
   layoutEval hv data masks p :=
-    LeanPcs.Zk.algFacts'.layoutEval _ _ (ZkLayout.valid_zk hv) data (pruneW masks) p
+    LeanPcs.Zk.algFacts'.layoutEval _ _ (wZkLayout.valid_zk hv) data (pruneW masks) p
   hides_of_good h := h.2
   existsHiding {n _} hv := ⟨LeanPcs.Zk.hidingPoint n,
     wHides_hidingPoint (by rw [(valid_eq hv).1]; omega)⟩
@@ -113,11 +111,11 @@ theorem w_facts : ZkLayoutFacts where
     exact exists_masks_firstCoeff_W (e := 19) (by decide) p z hlen hood ε hε c
 
 /-- **Two planted leaves of `W`'s layout are equal rarely.** -/
-theorem w_m2 : ZkLayoutM2 where
+instance w_m2 : ZkLayoutM2 wZkLayout where
   plantedCollide {n logInvRate} hv data := by
     obtain ⟨rfl, rfl⟩ := valid_eq hv
     have h := plantedCollide_le_W (e := 19) (R := 1) (by decide) (by decide) (by decide) data
-    have heq : ∀ masks : List (Vector K (2 ^ (19 + 5 + 2))), PlantedCollide (19 + 5) 1 data masks →
+    have heq : ∀ masks : List (Vector K (2 ^ (19 + 5 + 2))), PlantedCollide wZkLayout (19 + 5) 1 data masks →
         LeanPcs.Zk.PlantedCollide (19 + 5) 1 data (masks.map pruneW) := fun masks hc ↦ by
       unfold PlantedCollide at hc
       unfold LeanPcs.Zk.PlantedCollide
@@ -125,13 +123,11 @@ theorem w_m2 : ZkLayoutM2 where
       exact hc
     exact (prEvent_mono_of_support _ _ _ fun masks _ hc ↦ heq masks hc).trans h
 
-attribute [local instance] w_facts
-
 /-! ## The ideal opening, as leanPCS's -/
 
 theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
     (hp : wHides p = true) :
-    goodStop n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := by
+    goodStop wZkLayout n logInvRate p z c ↔ LeanPcs.Zk.goodStop n logInvRate p z c := by
   constructor
   · rintro ⟨coins, hc, hg⟩
     exact ⟨coins, hc, hg.1⟩
@@ -141,7 +137,7 @@ theorem goodStop_iff' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Le
 /-- **A view in `W`'s `LeafOpen`, at a point that hides the data in `W`'s sense, is in leanPCS's
 `LeafOpen`.** -/
 theorem leafOpen_zk' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
-    (hp : wHides p = true) (h : LeafOpen n logInvRate p z c) :
+    (hp : wHides p = true) (h : LeafOpen wZkLayout n logInvRate p z c) :
     LeanPcs.Zk.LeafOpen n logInvRate p z c := by
   rcases h with h | ⟨coins, hcomp, hgood, leaf, hleaf, h⟩
   · exact .inl (fun h' ↦ h ((goodStop_iff' hp).mpr h'))
@@ -162,13 +158,13 @@ theorem leafOpen_zk' {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Lev
           (by rw [hq]; exact hz), hp⟩
     · exact .inl hlen
 
-theorem w_goodError_eq : goodError = LeanPcs.Zk.goodError := by
+theorem w_goodError_eq : goodError wZkLayout = LeanPcs.Zk.goodError := by
   show (((69 / 2 ^ 192 + 1024 / 2 ^ 256 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.goodError
   push_cast
   rfl
 
-theorem w_leafError_eq : leafError = LeanPcs.Zk.leafError := by
+theorem w_leafError_eq : leafError wZkLayout = LeanPcs.Zk.leafError := by
   show (((2 ^ 36 / 2 ^ 192 : ℚ)) : ℝ) = _
   unfold LeanPcs.Zk.leafError
   push_cast
@@ -186,7 +182,7 @@ theorem idealDraws_point {n : Nat} {choose : List E → Vector E n × E}
 /-- **The challenges of `W`'s layout are good but rarely**, leanPCS's
 `idealOpening_not_goodStop_le` and `idealOpening_leafOpen_le` at points that hide the data in
 `W`'s sense (and so in leanPCS's). -/
-theorem w_rare : ZkLayoutRare where
+instance w_rare : ZkLayoutRare wZkLayout where
   notGoodStop_le {n logInvRate} hv choose hchoose queries hqueries := by
     have hn := (valid_eq hv).1
     have hchoose' : ∀ z, Spec.LeanPcs.Zk.hides (choose z).1 = true := fun z ↦
@@ -194,7 +190,7 @@ theorem w_rare : ZkLayoutRare where
     rw [w_goodError_eq]
     refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
       fun y hy h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_not_goodStop_le (ZkLayout.valid_zk hv) choose hchoose' queries
+      (LeanPcs.Zk.idealOpening_not_goodStop_le (wZkLayout.valid_zk hv) choose hchoose' queries
         hqueries)
     obtain ⟨w, hw⟩ := idealDraws_point hy
     have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
@@ -207,7 +203,7 @@ theorem w_rare : ZkLayoutRare where
     rw [w_goodError_eq, w_leafError_eq]
     refine (prEvent_mono_of_support (LeanPcs.Zk.idealDraws choose queries) _ _
       fun y hy h ↦ ?_).trans
-      (LeanPcs.Zk.idealOpening_leafOpen_le (ZkLayout.valid_zk hv) choose hchoose' queries hqueries)
+      (LeanPcs.Zk.idealOpening_leafOpen_le (wZkLayout.valid_zk hv) choose hchoose' queries hqueries)
     obtain ⟨w, hw⟩ := idealDraws_point hy
     have hp : wHides y.1 = true := by rw [hw]; exact hchoose w
     obtain ⟨c, hs, hl⟩ := h

@@ -37,12 +37,9 @@ What the comparison of the Merkle-lazy run on the honest table with the ideal op
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
@@ -56,14 +53,14 @@ open scoped ENNReal
 it leaves: on an admitted layout the masks are drawn and the strategy on the table that `pick`
 gives runs in the environment; the event is of the choice, the history of the run and the game's
 own last state. Never on another layout. -/
-noncomputable def runHas (pick : (n : Nat) → Vector K (ZkLayout.dataLen n) → Pick n)
-    (event : (choice : EnvChoice) → GHistory choice.n → GameState choice.n → Prop)
-    (c : EnvChoice × (RomSim × RomCache)) : ProbComp Prop :=
-  if ZkLayout.Valid c.1.n c.1.logInvRate then
+noncomputable def runHas (pick : (n : Nat) → Vector K (L.dataLen n) → Pick n)
+    (event : (choice : EnvChoice L) → GHistory choice.n → GameState choice.n → Prop)
+    (c : EnvChoice L × (RomSim × RomCache)) : ProbComp Prop :=
+  if L.Valid c.1.n c.1.logInvRate then
     masksLaw (c.1.n + 2) >>= fun masks ↦
       (fun y ↦ event c.1 y.1.transcript
           (Security.Rpm.Free.Trace.finalState (GameState.start c.1.n, c.2) y.1).1) <$>
-        (gameStrategy (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
+        (gameStrategy L (pick c.1.n c.1.data) c.1.logInvRate masks).runTrace
           (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
   else pure False
 
@@ -75,31 +72,34 @@ abbrev GState (n : Nat) : Type := GameState n × (RomSim × RomCache)
 
 /-! ## The events of the strategy's histories -/
 
+variable (L) in
 /-- **A bad opening after an accepted answer to `plant`** with the out-of-domain point `z`: the
 history starts with an answer to `announce` that claims a value that is not the data's, or gives
 another out-of-domain point, or the challenges of level `0` of the script's moves are in `B`. -/
-def EvAtt {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop)
+def EvAtt {n : Nat} (data : Vector K (L.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop)
     (z : List E) : GHistory n → Prop
   | ⟨.announce _, some (p, v, z')⟩ :: τ =>
-    v ≠ ZkLayout.value data p ∨ z ≠ z' ∨ B p z' (coinsOf (iopPart τ))
+    v ≠ L.value data p ∨ z ≠ z' ∨ B p z' (coinsOf (iopPart τ))
   | _ => False
 
+variable (L) in
 /-- **A bad history of the strategy**: an answer to `plant` gives two points, or one that has not
 `n + 2` coordinates; or the opening after the accepted one is bad (`EvAtt`). -/
-def EvTail {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop) :
+def EvTail {n : Nat} (data : Vector K (L.dataLen n)) (B : Vector E n → List E → Level0Coins → Prop) :
     GHistory n → Prop
   | ⟨.plant, z⟩ :: τ =>
     (z.1 ≠ z.2 ∨ z.1.length ≠ n + 2) ∨
-      if (z.2.all fun x ↦ !inK x) = true then EvAtt data B z.1 τ else EvTail data B τ
+      if (z.2.all fun x ↦ !inK x) = true then EvAtt L data B z.1 τ else EvTail data B τ
   | _ => False
 
+variable (L) in
 /-- **An edge holds the first round message at the opening's first challenge**: the step is the
 answer `ε` to the script's `sample`, and an edge of the simulator after it has, in the first
 three lanes of its input, the first round message's constant coefficient that the masks give on
 the history at `ε` (`FirstCoeffHit`). -/
-def Hit {n : Nat} (data : Vector K (ZkLayout.dataLen n)) (l : List (Vector K (2 ^ (n + 2))))
+def Hit {n : Nat} (data : Vector K (L.dataLen n)) (l : List (Vector K (2 ^ (n + 2))))
     (τ : GHistory n) (q : GMove n) (_ : GState n) (r : q.Answer) (st' : GState n) : Prop :=
-  ∃ ε, sampleOf q r = some ε ∧ ∃ e ∈ st'.2.1.edges, FirstCoeffHit data l τ q (ε, headOf e.1)
+  ∃ ε, sampleOf q r = some ε ∧ ∃ e ∈ st'.2.1.edges, FirstCoeffHit L data l τ q (ε, headOf e.1)
 
 end LeanPcs.Zk.Masked
 

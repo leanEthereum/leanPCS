@@ -21,12 +21,9 @@ The step in any masked layout (`ZkLayout`) and environment; its declarations tha
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol Spec.Keccak
 open LeanPcs.Protocol.Compile Spec.Verifier
@@ -35,38 +32,41 @@ open scoped ENNReal
 
 /-- **The Merkle-lazy world on the honest table with its log**: the bit, and the events in
 order. -/
-noncomputable def lazyWorldLogged (env : Environment) :
+noncomputable def lazyWorldLogged (env : Environment L) :
     ProbComp (Bool × List LazyEvent) :=
   (fun r ↦ (r.1, r.2.2)) <$>
-    ((simulateQ (lazyImpl loggedBase) (lazyGame false realPick env)).run'
+    ((simulateQ (lazyImpl loggedBase) (lazyGame false (realPick L) env)).run'
       (Common.SimState.init Common.KState320.zero)).run (∅, [])
 
+variable (L) in
 /-- **`H1` and the Merkle-lazy world on the honest table are one run until `M1` or `M2`.** -/
 def MerkleUntilBad : Prop :=
-  ∀ env : Environment,
+  ∀ env : Environment L,
     Pr{let b ← romWorldE env}[b = true] ≤
-        Pr{let b ← lazyWorld false realPick env}[b = true] +
+        Pr{let b ← lazyWorld false (realPick L) env}[b = true] +
           Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2] ∧
-      Pr{let b ← lazyWorld false realPick env}[b = true] ≤
+      Pr{let b ← lazyWorld false (realPick L) env}[b = true] ≤
         Pr{let b ← romWorldE env}[b = true] +
           Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2]
 
+variable (L) in
 /-- **`M1` is rare.** -/
 def M1Le : Prop :=
-  ∀ (env : Environment) (Q : Nat), env.CallsAtMost Q →
-    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ ENNReal.ofReal (m1Error Q)
+  ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
+    Pr{let z ← lazyWorldLogged env}[M1 z.2] ≤ ENNReal.ofReal (m1Error L Q)
 
+variable (L) in
 /-- **`M2` is rare.** -/
 def M2Le : Prop :=
-  ∀ env : Environment,
+  ∀ env : Environment L,
     Pr{let z ← lazyWorldLogged env}[M2 z.2] ≤ ENNReal.ofReal m2Error
 
 /-- **The Merkle-lazy step from its parts.** -/
-theorem rom_close_lazy_of (huntil : MerkleUntilBad) (hm1 : M1Le) (hm2 : M2Le) :
-    RomCloseLazy := by
+theorem rom_close_lazy_of (huntil : MerkleUntilBad L) (hm1 : M1Le L) (hm2 : M2Le L) :
+    RomCloseLazy L := by
   intro env Q hD
   have hbad : Pr{let z ← lazyWorldLogged env}[M1 z.2 ∨ M2 z.2] ≤
-      ENNReal.ofReal (lazyError Q) := by
+      ENNReal.ofReal (lazyError L Q) := by
     refine (prEvent_or_le _ _ _).trans ?_
     refine (add_le_add (hm1 env Q hD) (hm2 env)).trans ?_
     rw [← ENNReal.ofReal_add

@@ -25,19 +25,17 @@ table output `true` with probabilities within `lazyError Q`, from the three part
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts] [ZkLayoutM2] [ZkLayoutRare]
+variable {L : ZkLayout}
 
 /-- `M1` is rare. -/
-theorem m1_le : M1Le :=
+theorem m1_le [ZkLayoutFacts L] [ZkLayoutRare L] : M1Le L :=
   m1_le_proved leafBad_le_proved hashed_le_proved fun _ ↦ le_rfl
 
 /-- `H1` and the Merkle-lazy world on the honest table are close (`RomCloseLazy`). -/
-theorem rom_close_lazy : RomCloseLazy := rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved
+theorem rom_close_lazy [ZkLayoutFacts L] [ZkLayoutM2 L] [ZkLayoutRare L] : RomCloseLazy L :=
+  rom_close_lazy_of merkleLazy_untilBad m1_le m2_le_proved
 
 end LeanPcs.Zk.Masked
 

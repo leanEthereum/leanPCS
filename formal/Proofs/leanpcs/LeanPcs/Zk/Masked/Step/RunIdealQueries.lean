@@ -18,21 +18,17 @@ of the opened positions gives at most `2^9 - 3` of them.
 
 @[expose] public section
 
--- The layout is an instance of the whole development, `[ZkLayout]`, with no parameter.
-set_option linter.concreteInstances false
-
 namespace LeanPcs.Zk.Masked
 
-variable [ZkLayout] [ZkLayoutFacts]
+variable {L : ZkLayout}
 
 open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash
 open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
 
-omit [ZkLayoutFacts] in
 /-- **The ideal law of the opened positions gives at most `2^9 - 3` positions**, on an admitted
 layout. -/
-theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : ZkLayout.Valid n logInvRate) :
+theorem zkQueries_length_proved {n logInvRate : Nat} (hvalid : L.Valid n logInvRate) :
     ∀ positions ∈ support (zkQueries n logInvRate), positions.length + 3 ≤ 2 ^ 9 := by
   obtain ⟨first, rest, hl, -, -, hq, -⟩ := ladder_zkValid hvalid.zk
   intro positions hp

@@ -17,8 +17,6 @@ states of the size the run's calls before it give (the first phase's `Q`, the in
 
 @[expose] public section
 
--- The layouts are instances of leanPCS's development, `[ZkLayout]`, with no parameter.
-
 namespace Membership.Zk.Compose
 
 open OracleComp OracleSpec LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Field
@@ -31,8 +29,6 @@ open Membership.Zk.T (tZkLayout)
 open scoped ENNReal
 
 section W
-
-attribute [local instance] wZkLayout Membership.Zk.W.w_facts
 
 /-- `α`'s chain as the game's calls: the label hashed, `W`'s root and answer absorbed, a challenge. -/
 theorem embedE_alphaE_lazy (statement : Statement) (indexCom wCom : Commitment) :
@@ -69,7 +65,7 @@ theorem pr_wChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     match zt.1.1, hlen with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   rw [hm]
-  refine le_trans ?_ (commit_alpha_le hsz hok' wValidL (@fakePick wZkLayout wDataVars) m₁ m₂
+  refine le_trans ?_ (commit_alpha_le hsz hok' wValidL (fakePick wZkLayout wDataVars) m₁ m₂
     (label indexCom statement) P hB)
   rw [runS_bind, runS_bind]
   refine pr_bind_mono_le _ _ _ _ _ fun w _ ↦ ?_
