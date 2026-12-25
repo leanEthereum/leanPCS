@@ -14,11 +14,12 @@ import Mathlib.Tactic.NormNum
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Spec.Keccak` and
-`Spec.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
-proofs use: a digest and its two field elements
-(`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
-injectivity of the byte encodings.
+The hash and the digest encoding are defined in `Spec.Keccak` and `Spec.Field`. This module
+proves the round trip of a digest through its two field elements
+(`digestOfScalars_digestScalars`; `digestFromHalves`, the inverse of `digestHalves`) and
+ the lengths and injectivity of the
+byte encodings (`wordBytes_injective`, `digestBytes_injective`).
+
 -/
 
 namespace LeanPcs.Protocol
