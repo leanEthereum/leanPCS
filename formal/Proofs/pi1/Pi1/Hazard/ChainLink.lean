@@ -79,7 +79,8 @@ theorem always_rels (hnf : (reduceRels shape pw : ChannelM Rpm.Comp (RelsOut E))
   · exact Or.inl hcap
   right
   rw [he] at htr
-  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream).state.length = stateBytes := length_rateOf_take _
+  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) stream).state.length = stateBytes :=
+    length_rateOf_take _
   obtain ⟨hxl, hdone⟩ := trace_done (preProg shape (publicWords publicInput)) (layout shape) r.2 htr hs
   have hT : ∀ e ∈ LeanPcs.commitQueries (q.2 ++ r.2), e ∈ LeanPcs.commitQueries (Lg ++ (q.2 ++ r.2)) :=
     fun e he ↦ by rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he

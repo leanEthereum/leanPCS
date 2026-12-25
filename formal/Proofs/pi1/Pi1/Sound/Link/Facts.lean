@@ -52,7 +52,8 @@ theorem trace_done : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChannel}
     rw [he]
     simp only [doneOf, List.zip_cons_cons, List.zipIdx_cons, List.map_cons, List.length_append, List.length_singleton,
       List.append_assoc, List.singleton_append, Nat.add_zero]
-    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes = bytesAt c (L.roundBytes done.length s) := by
+    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes =
+        bytesAt c (L.roundBytes done.length s) := by
       rw [List.drop_append_of_le_length (by omega), List.drop_eq_nil_of_le (by omega), List.nil_append]
     rw [hd, List.zipIdx_succ, List.map_map]
     congr 3

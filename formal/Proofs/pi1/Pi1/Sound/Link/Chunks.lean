@@ -45,7 +45,8 @@ theorem trace_chunks : ∀ {rs : List RoundSpec} {done : Done} {c : KeccakChanne
   | [], _, _, _, _, _, ⟨rfl, _, _⟩, _ => ⟨rfl, fun k hk ↦ absurd hk (by simp)⟩
   | s :: rs, done, c, _, done', c', ⟨t, xs', rfl, hle, _, hr⟩, hs => by
     obtain ⟨h1, h2⟩ := trace_chunks hr (length_rateOf_take _)
-    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes = bytesAt c (L.roundBytes done.length s) := by
+    have hd : (c.state ++ bytesAt c (L.roundBytes done.length s)).drop stateBytes =
+        bytesAt c (L.roundBytes done.length s) := by
       rw [List.drop_append_of_le_length (by omega), List.drop_eq_nil_of_le (by omega), List.nil_append]
     refine ⟨?_, fun k hk ↦ ?_⟩
     · rw [List.map_cons, hd, h1, rest_after, List.length_append, List.length_singleton]

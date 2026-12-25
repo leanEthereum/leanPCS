@@ -10,8 +10,8 @@ public import Pi1.Sound.Chain.Core
 
 On a transcript with no bad rate answer (`allBad`) and no unstable root (`PcsUse.stableBad`): the words under a root a
 chain message names, from the step that message is born on, are the words under it at the end (`known_of_named`:
-else the root was named before its tree or by that message itself, `rootBad`), so the words leanPCS's extractor reads under it from any prefix
-of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
+else the root was named before its tree or by that message itself, `rootBad`), so the words leanPCS's extractor reads
+under it from any prefix of the transcript are among `candsOf` at that step (**`mem_candsOf`**).
 -/
 
 @[expose] public section
