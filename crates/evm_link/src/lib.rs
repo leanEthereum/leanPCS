@@ -50,7 +50,8 @@ pub enum Item {
     /// Compute the EIP draft's `pcs_statement` ([`wire::pcs_statement`]) of a list of PCS claims and keep it to be
     /// returned ([`Ending::Statement`]): the claims' hashes `h40("leanPCS-claim", c)`, the first [`StatementSpec::given`]
     /// copied from calldata, the others of [`StatementSpec::claims`] packed from output words and hashed, then
-    /// `h40("leanPCS-statement", hashes)`. Each claim's fields are output words: the root's first 32 bytes (one word,
+    /// `h40("leanPCS-statement", hashes)`, each `h40` SHAKE256-320 by the sponge on EIP-8563's `KECCAKF1600`
+    /// ([`sponge`]). Each claim's fields are output words: the root's first 32 bytes (one word,
     /// as the claim has them), its last 8 bytes (the top 8 bytes of another word, whatever its others), the
     /// out-of-domain answer (its top 64 bits zero or the root's last 8 bytes, as a storage slot `root[32..40] || ood`
     /// holds them), the point's `n` coordinates and the value (elements of `E`, words with their top 64 bits zero);

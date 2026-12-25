@@ -375,7 +375,7 @@ fn deployment_and_size() {
 
 /// The v5z contracts' bytecode at the tests' circuit, pinned: the Keccak-256 of the contract's code and of the claims
 /// contract's (re-pinned 2026-12-19: the PIOP contract of a leanPCS proof frame, `docs/frame.md`; again
-/// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked).
+/// for the key of 32 bytes, `k = 32`, and its empty `piop_key` checked; again for `h40` as SHAKE256-320).
 #[test]
 fn v5z_bytecode_is_pinned() {
     let hex = |code: &[u8]| -> String {
@@ -392,7 +392,7 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "60b4e56eff57ead4dbd94198c28eb02f3983238e3f25d5412f050ab43eb21bb3",
+            "bdff11a2bb50a130eeac7b216dddc57ea5d74dbb905ad90e8ffee86072cb2ae6",
             "8729c2e873c8e14c158c8d977adf58c9343aea4b0bed586deb61574c2a3cd24f",
         ]
     );

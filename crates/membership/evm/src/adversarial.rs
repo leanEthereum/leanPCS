@@ -337,8 +337,8 @@ struct Walk {
     gas: BTreeMap<&'static str, u64>,
     max_stack: usize,
     memory_words: u64,
-    /// `(offset, size)` of each `KECCAK256`.
-    hashed: Vec<(u64, u64)>,
+    /// The offset of each `KECCAKF1600`.
+    permuted: Vec<u64>,
     /// Where each `JUMPI` would go.
     jumps: Vec<u64>,
     end: usize,
@@ -443,9 +443,13 @@ fn walk(code: &[u8]) -> Walk {
             0x20 => {
                 let (offset, size) = (pop(&mut stack), pop(&mut stack));
                 let cost = 30 + 6 * size.unwrap().div_ceil(32) + expand(&mut walk, offset, size);
-                walk.hashed.push((offset.unwrap(), size.unwrap()));
                 stack.push(None);
                 ("KECCAK256", cost)
+            }
+            0x21 => {
+                let offset = pop(&mut stack);
+                walk.permuted.push(offset.expect("a constant offset"));
+                ("KECCAKF1600", 60 + expand(&mut walk, offset, Some(200)))
             }
             0x37 | 0x39 => {
                 let (dest, _, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
@@ -537,24 +541,18 @@ fn gas_by_opcode() {
             }
             assert!(code.len() <= 24_576, "{name}: {} bytes", code.len());
         }
-        let hashed = walk(&stating.code).hashed;
-        let sizes: Vec<u64> = hashed[hashed.len() - 8..].iter().map(|&(_, size)| size).collect();
+        // The statement last: `h40` of each claim, then of their hashes, by the sponge on one state, a permutation
+        // a block of the padded input.
+        let permuted = walk(&stating.code).permuted;
         let vars = quotient::v5z::table_vars(log_rows);
-        let claim = |k: usize| (evm_link::wire::TAG_BYTES + evm_link::wire::lean_claim_len(vars[k]) + 1) as u64;
-        let statement_size = (evm_link::wire::TAG_BYTES + 3 * 40 + 1) as u64;
-        assert_eq!(
-            sizes,
-            [
-                claim(0),
-                claim(0),
-                claim(1),
-                claim(1),
-                claim(2),
-                claim(2),
-                statement_size,
-                statement_size
-            ]
-        );
+        let blocks =
+            |len: usize| evm_link::sponge::padded_len(evm_link::wire::TAG_BYTES + len) / evm_link::sponge::RATE;
+        let statement: usize = (0..3)
+            .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
+            .sum::<usize>()
+            + blocks(3 * 40);
+        let last = &permuted[permuted.len() - statement..];
+        assert!(last.iter().all(|&at| at == last[0]), "one state");
         if log_rows == 22 {
             println!("difference: {}", totals[1] - totals[0]);
         }
