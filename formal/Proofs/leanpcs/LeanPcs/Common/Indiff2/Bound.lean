@@ -1046,7 +1046,7 @@ theorem SInv.cache_none {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
 /-- A fresh direct forward call keeps the bookkeeping invariant, its answer booked. -/
 theorem SInv.fStep_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
     {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
-    {x : SpState Dg E C} (hy : forwardLookup σ.edges x = none)
+    {x : SpState Dg E C}
     {w} (hw : w ∈ support (roStep (hs := hfSpec Msg Dg (SpState Dg E C)) (.inr x) c)) :
     SInv iv NF ((replayStep σ (.forward x, w.1), w.2), { b with dF := w.1 :: b.dF }) := by
   obtain ⟨-, hst⟩ := hs.st.fStep x hw (fun _ ↦ List.mem_cons_self)
@@ -1084,6 +1084,37 @@ theorem SInv.inv_fresh {NF : (Dg × E) → Prop} {σ : SimState Dg E C}
   · rcases hs.flag hf with h1 | h1
     · exact Or.inl (b0_mono (b := b) (List.Sublist.refl _) (List.sublist_cons_self _ _) h1)
     · exact Or.inr h1
+
+/-- A call to `F` keeps the bookkeeping invariant: a disagreement at an admissible call needs a
+capacity collision. -/
+theorem SInv.fCall {NF : (Dg × E) → Prop} [DecidablePred NF]
+    (hNF : ∀ m β B, P.pad m = β ++ [B] → ¬ NF B) {σ : SimState Dg E C}
+    {c : HCache Msg Dg (SpState Dg E C)} {b : Book (SpState Dg E C)} (hs : SInv iv NF ((σ, c), b))
+    (x : SpState Dg E C)
+    {w} (hw : w ∈ support (roStep (hs := hfSpec Msg Dg (SpState Dg E C)) (.inr x) c)) :
+    SInv iv NF ((replayStep σ (.forward x, w.1), w.2),
+      bookUpd P iv NF (.inr (.inr (.inr x))) (σ, c) w.1 b) := by
+  simp only [bookUpd]
+  set dF' := if c (.inr x) = none then w.1 :: b.dF else b.dF with hdF'
+  have hsub : b.dF.Sublist dF' := by
+    rw [hdF']; split_ifs
+    · exact List.sublist_cons_self _ _
+    · exact List.Sublist.refl _
+  obtain ⟨hw1, hst⟩ := hs.st.fStep x hw (fun hc ↦ by simp [hdF', hc]) hsub.subset
+    (fun _ h ↦ h)
+  refine ⟨hst, fun y hy' ↦ ?_, fun hf ↦ ?_⟩
+  · rcases List.mem_cons.mp hy' with rfl | hy'
+    · exact hw1
+    · exact hsub.subset (hs.hist y hy')
+  · simp only [Bool.or_eq_true] at hf ⊢
+    rcases hf with hf | hd
+    · rcases hs.flag hf with h1 | h1
+      · exact Or.inl (b0_mono hsub (List.Sublist.refl _) h1)
+      · exact Or.inr (Or.inl h1)
+    · by_cases hadm : Admissible iv NF b.hist x
+      · exact Or.inl (b0_mono hsub (List.Sublist.refl _)
+          (b0_of_disagree P hNF hs.st hs.hist hadm hd))
+      · exact Or.inr (Or.inr (by simpa using hadm))
 
 /-- **Every step of the shadow world keeps the bookkeeping invariant.** -/
 theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
@@ -1128,12 +1159,12 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
           simp only [fStep, support_map, Set.mem_image] at hw
           obtain ⟨w', hw', rfl⟩ := hw
           simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
-          exact hs.fStep_fresh hy hw'
+          exact hs.fStep_fresh hw'
       · next _ =>
         simp only [fStep, support_map, Set.mem_image] at hw
         obtain ⟨w', hw', rfl⟩ := hw
         simp only [bookUpd, hy, hs.cache_none hy, or_true, and_self, ite_true]
-        exact hs.fStep_fresh hy hw'
+        exact hs.fStep_fresh hw'
   · rw [shadow_perm_run] at hw
     simp only [invStep2] at hw
     split at hw
@@ -1149,27 +1180,7 @@ theorem sInv_step {NF : (Dg × E) → Prop} [DecidablePred NF]
   · rw [shadow_F_run] at hw
     simp only [fStep, support_map, Set.mem_image] at hw
     obtain ⟨w', hw', rfl⟩ := hw
-    simp only [bookUpd]
-    set dF' := if c (.inr x) = none then w'.1 :: b.dF else b.dF with hdF'
-    have hsub : b.dF.Sublist dF' := by
-      rw [hdF']; split_ifs
-      · exact List.sublist_cons_self _ _
-      · exact List.Sublist.refl _
-    obtain ⟨hw1, hst⟩ := hs.st.fStep x hw' (fun hc ↦ by simp [hdF', hc]) hsub.subset
-      (fun _ h ↦ h)
-    refine ⟨hst, fun y hy' ↦ ?_, fun hf ↦ ?_⟩
-    · rcases List.mem_cons.mp hy' with rfl | hy'
-      · exact hw1
-      · exact hsub.subset (hs.hist y hy')
-    · simp only [Bool.or_eq_true] at hf ⊢
-      rcases hf with hf | hd
-      · rcases hs.flag hf with h1 | h1
-        · exact Or.inl (b0_mono hsub (List.Sublist.refl _) h1)
-        · exact Or.inr (Or.inl h1)
-      · by_cases hadm : Admissible iv NF b.hist x
-        · exact Or.inl (b0_mono hsub (List.Sublist.refl _)
-            (b0_of_disagree P hNF hs.st hs.hist hadm hd))
-        · exact Or.inr (Or.inr (by simpa using hadm))
+    exact hs.fCall P hNF x hw'
 
 end Setting
 
