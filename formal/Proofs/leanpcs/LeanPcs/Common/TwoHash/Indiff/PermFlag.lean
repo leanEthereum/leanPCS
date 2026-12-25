@@ -172,7 +172,8 @@ theorem permFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) 
       split_ifs <;> simp
     · simp
 
-omit [Fintype S] in
+-- `funFlag_proj` reads no `Fintype S`, which stays in its statement (the section's variable).
+set_option linter.unusedSectionVars false in
 /-- The flagged lazy function is the lazy function once the flag is forgotten. -/
 theorem funFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) :
     Prod.map id Prod.fst <$> (funFlag q).run s = (lazyFun q).run s.1 := by
