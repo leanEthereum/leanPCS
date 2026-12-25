@@ -15,7 +15,7 @@ rounds (`hr : Code.rounds D.shape = rec4Rounds 7 κ valuesCount np`), read on th
 (`RbrPiop.onWords`: the statement the public input and round `0`'s six row counts as read). Its first state is round
 `0`'s relation (`piop_pre_nil`).
 
-Its errors and counts are `Pi1.Ids.Errors`' (`errNum`, `piop_err`, `piop_count`).
+Its errors and counts are `Pi1.Ids.Checks.Errors`' (`errNum`, `piop_err`, `piop_count`).
 
 `hP`: the identities as polynomials read Flock's transcript but its last round (the map), as `zb` does
 (`zb_front`).
@@ -23,44 +23,44 @@ Its errors and counts are `Pi1.Ids.Errors`' (`errNum`, `piop_err`, `piop_count`)
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Pi1.Sound.Rate Finset
 open scoped ENNReal
 
 /-! ## Flock's point does not read its last round -/
 
-theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = 28 + κ) (x y : UMsg × List E) :
-    (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) (d ++ [x])).1 =
-      (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) (d ++ [y])).1 := by
+theorem kOutT_fst_append (κ : ℕ) (d : Done) (hd : d.length = flockEnd κ) (x y : UMsg × List E) :
+    (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [x])).1 =
+      (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) (d ++ [y])).1 := by
   have e0 : ∀ x : UMsg × List E,
-      UniKeccakSound.KF.sampRec3 κ (d ++ [x]) = squares ((FlockSound.Uni.rd d 0).2.headD 0) (7 + κ) := fun x => by
-    rw [UniKeccakSound.KF.sampRec3, FlockSound.Uni.rd_append_left (by omega)]
-  have e1 : ∀ x : UMsg × List E, FlockSound.Uni.rd (d ++ [x]) 1 = FlockSound.Uni.rd d 1 := fun x =>
-    FlockSound.Uni.rd_append_left (by omega)
+      Pi1.Flock.Keccak.sampRec3 κ (d ++ [x]) = squares ((Pi1.Flock.Uni.rd d 0).2.headD 0) (7 + κ) := fun x => by
+    rw [Pi1.Flock.Keccak.sampRec3, Pi1.Flock.Uni.rd_append_left (by omega)]
+  have e1 : ∀ x : UMsg × List E, Pi1.Flock.Uni.rd (d ++ [x]) 1 = Pi1.Flock.Uni.rd d 1 := fun x =>
+    Pi1.Flock.Uni.rd_append_left (by omega)
   have e2 : ∀ x : UMsg × List E, ((d ++ [x]).drop 2).take (14 + κ) = (d.drop 2).take (14 + κ) := fun x => by
     rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
-  have e3 : ∀ x : UMsg × List E, FlockSound.Uni.rd ((d ++ [x]).drop (16 + κ)) 0 =
-      FlockSound.Uni.rd (d.drop (16 + κ)) 0 := fun x => by
-    rw [FlockSound.Uni.rd_drop, FlockSound.Uni.rd_drop, FlockSound.Uni.rd_append_left (by omega)]
+  have e3 : ∀ x : UMsg × List E, Pi1.Flock.Uni.rd ((d ++ [x]).drop (16 + κ)) 0 =
+      Pi1.Flock.Uni.rd (d.drop (16 + κ)) 0 := fun x => by
+    rw [Pi1.Flock.Uni.rd_drop, Pi1.Flock.Uni.rd_drop, Pi1.Flock.Uni.rd_append_left (by omega)]
   have e4 : ∀ x : UMsg × List E, ((d ++ [x]).drop (17 + κ)).take 11 = (d.drop (17 + κ)).take 11 := fun x => by
     rw [List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
-  simp only [UniKeccakSound.KF.kOutT, UniKeccakSound.KF.kOutOf, e0, e1, e2, e3, e4]
+  simp only [Pi1.Flock.Keccak.kOutT, Pi1.Flock.Keccak.kOutOf, e0, e1, e2, e3, e4]
 
 /-- **The merge polynomial reads Flock's front only.** -/
-theorem zb_front (D : Dep) (fd : Done) (x y : UMsg × List E) (hd : fd.length = 28 + D.κ) :
+theorem zb_front (D : Dep) (fd : Done) (x y : UMsg × List E) (hd : fd.length = flockEnd D.κ) :
     zb D (fd ++ [x]) = zb D (fd ++ [y]) := by
   unfold zb flockPointAt
   rw [kOutT_fst_append D.κ fd hd x y]
 
 /-! ## The PIOP -/
 
-variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
   {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protocol.M3Instance}
   {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
   {d n degBad np : ℕ} (br : Bridges4 D hT rel B P d n degBad np)
   (hr : rounds D.shape = rec4Rounds 7 D.κ valuesCount np)
   (hP : ∀ (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (x y : UMsg × List E) (c2 : Stk),
-    fd.length = 28 + D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
+    fd.length = flockEnd D.κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **π1-rec4's PIOP on the chain's words**: the statement the public input, round `0`'s row counts read off its
 values. -/

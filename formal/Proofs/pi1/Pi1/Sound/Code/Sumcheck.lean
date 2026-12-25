@@ -20,7 +20,7 @@ them (`sumcheckDrawn_eq`): its point and last claim are `sumcheckOut` of the rou
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds
 
 /-! ## The pure parts -/
 

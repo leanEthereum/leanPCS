@@ -15,9 +15,9 @@ challenges `narrowE` of the hash's, then one plain narrow round) as `Piop3.lean`
 from `2^160` values), the last plain round's `2 · 2^32 / |E|`.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement
+open LeanVM.Parameters Pi1.Rounds
 open scoped ENNReal
 
 /-- **π1-rec3's batch** as the PIOP's `PairBatch`. -/
@@ -28,6 +28,6 @@ noncomputable def pairBatchRec3 (np : ℕ) : PairBatch np where
   errLast := ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
   step := fun P tg rs m hv hr => batchState3_step_rec3 P np tg rs m hv hr
 
-end UniSound
+end Pi1.Rounds
 
 end

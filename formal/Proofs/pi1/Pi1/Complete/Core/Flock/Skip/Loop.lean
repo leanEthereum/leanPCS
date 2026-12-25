@@ -16,7 +16,7 @@ folds in `Id` (`Base.ite_pure_yield`, `List.forIn_pure_yield_eq_foldl`); a fold 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset
 
@@ -101,8 +101,10 @@ theorem cvLoop_eq (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (pr
         (List.range 8).foldl (fun u i ↦ u.set! i (u[i]! + low[j]! *
           (products[65536 * i + 256 * byteOf a[w]! j + byteOf b[w]! j]! + (table[byteOf c[w]! j]!)[i]!))) u
       else u) (Array.replicate 8 0))[i]!) (Array.replicate 8 0) (by simp) N
-  have hinner := fun (w : Nat) ↦ guardFold_get (α := K) (fun (j : Nat) ↦ byteOf a[w]! j + byteOf b[w]! j + byteOf c[w]! j ≠ 0)
-    (fun (j i : Nat) ↦ low[j]! * (products[65536 * i + 256 * byteOf a[w]! j + byteOf b[w]! j]! + (table[byteOf c[w]! j]!)[i]!))
+  have hinner := fun (w : Nat) ↦
+      guardFold_get (α := K) (fun (j : Nat) ↦ byteOf a[w]! j + byteOf b[w]! j + byteOf c[w]! j ≠ 0)
+    (fun (j i : Nat) ↦ low[j]! *
+        (products[65536 * i + 256 * byteOf a[w]! j + byteOf b[w]! j]! + (table[byteOf c[w]! j]!)[i]!))
     (Array.replicate 8 0) (by simp) 8
   apply List.ext_getElem
   · simp only [Array.length_toList, List.length_map, List.length_range]
@@ -120,6 +122,6 @@ theorem cvLoop_eq (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (pr
       rfl
     · rfl
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

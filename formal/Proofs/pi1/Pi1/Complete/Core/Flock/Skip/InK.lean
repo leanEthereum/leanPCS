@@ -15,9 +15,9 @@ at a node (`inK_lagrange`), and the eq weights of points in `K` (`inK_cubeEq`); 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-- **An element of `E` in `K`**: in `ofK`'s image. -/
 def InK (x : E) : Prop := x ∈ ofKHom.fieldRange
@@ -83,20 +83,20 @@ theorem productsOf_get {i ab bb : Nat} (hi : i < 8) (ha : ab < 256) (hb : bb < 2
 /-- **The low eq weights**, read in `K`, are the eq weights of the first three coordinates. -/
 theorem ofK_lowOf (r : List E) (h3 : (r.take 3).length = 3) (hK : ∀ k, InK ((r.take 3).getD k 0)) {j : Nat}
     (hj : j < 8) : ofK ((lowOf r)[j]!) = cubeEq (r.take 3) 3 j := by
-  have hj' : j < (eqTable (r.take 3)).size := by rw [FlockCore.eqTable_size, h3]; exact hj
-  rw [lowOf, map_getElem! _ _ hj', getElem!_eq_getD', FlockCore.eqTable_getD _ (by rw [h3]; exact hj), h3]
+  have hj' : j < (eqTable (r.take 3)).size := by rw [Flock.eqTable_size, h3]; exact hj
+  rw [lowOf, map_getElem! _ _ hj', getElem!_eq_getD', Flock.eqTable_getD _ (by rw [h3]; exact hj), h3]
   exact ofK_c0 (inK_cubeEq _ hK _ _)
 
 /-- **The other eq weights.** -/
 theorem restOf_get (r : List E) {w : Nat} (hw : w < 2 ^ (r.drop 3).length) :
     (restOf r)[w]! = cubeEq (r.drop 3) (r.drop 3).length w := by
-  rw [restOf, getElem!_eq_getD', FlockCore.eqTable_getD _ hw]
+  rw [restOf, getElem!_eq_getD', Flock.eqTable_getD _ hw]
 
 /-- `scaleK` is the product by the element of `K`. -/
 theorem scaleK_eq (e : E) (k : K) : scaleK e k = ofK k * e := by
   rw [ofK_def, E.mul_def]
   apply E.ext_c <;> simp [scaleK, mul_comm]
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

@@ -7,9 +7,9 @@ public import LeanVM.Pcs.Complete.Deterministic
 /-!
 # One committed table a root
 
-The calls of a commitment's tree are its tree's calls (`treeLog_sub_treeCalls`). So two commitments on a valid shape at the edges' function, every
-call recorded, with the same root, are of the same words, unless some edge is a binding collision
-(**`commit_unique`**: the trees' leaves agree, `tree_unique`, and the level-`0` word determines the words,
+The calls of a commitment's tree are its tree's calls (`treeLog_sub_treeCalls`). So two commitments on a valid shape at
+the edges' function, every call recorded, with the same root, are of the same words, unless some edge is a binding
+collision (**`commit_unique`**: the trees' leaves agree, `tree_unique`, and the level-`0` word determines the words,
 `stackWordFast_inj`).
 -/
 

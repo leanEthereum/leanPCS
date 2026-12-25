@@ -26,7 +26,7 @@ outcome a degenerate choice leaves a bad edge (**`hits_glue`**) among
 
 whose union is sparse with `2^1439 + L · 2^1283`, so that the fresh edges' bound charges at most `badBound2`.
 **`completeness_final`**: `Security.Pi1.Completeness` from the relations at `t` (`RelationsAtT`) and the tree's calls
-first answered before the bus draw (`TreeFirst`); both are proved (`Core.Assemble.relationsAtT`, `treeFirst`):
+first answered before the bus draw (`TreeFirst`); both are proved (`Core.Rel.Assemble.relationsAtT`, `treeFirst`):
 **`completeness : Security.Pi1.Completeness`**.
 -/
 
@@ -129,8 +129,8 @@ theorem completeness_of_rel (hrel : Core.RelationsAtT) : Security.Pi1.Completene
   completeness_final hrel treeFirst
 
 /-- **π1-rec4's completeness** (`Security.Pi1.Completeness`), no hypothesis left: the relations at `t` hold
-(`Core.Assemble.relationsAtT`). -/
-theorem completeness : Security.Pi1.Completeness := completeness_of_rel Core.Assemble.relationsAtT
+(`Core.Rel.Assemble.relationsAtT`). -/
+theorem completeness : Security.Pi1.Completeness := completeness_of_rel Core.Rel.Assemble.relationsAtT
 
 end Pi1.Complete
 

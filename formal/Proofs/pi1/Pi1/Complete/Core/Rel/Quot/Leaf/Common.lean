@@ -22,7 +22,7 @@ the heap's `2^r` values at the block's positions) and in columns' polynomials (`
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree natDegree_novK novE novK novK_eval_ofK)
@@ -78,6 +78,6 @@ theorem blockPoly_valuesOnE {r : ℕ} (hr : r ≤ basisSize) {heap : Array E} {p
 /-- `a + b = 0` when `a = b` (characteristic 2). -/
 theorem add_eq_zero_of_eq {a b : E} (h : a = b) : a + b = 0 := by rw [h, CharTwo.add_self_eq_zero]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

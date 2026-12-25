@@ -19,7 +19,7 @@ public import Pi1.Flock.Core.Kronecker
   `R.τs = sqPt ns c`, then a challenge is bad (`BadSq`) or the matrices' product-sum claim `matClaim` is false.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -97,6 +97,6 @@ theorem flock_front_sq (C : Setup F k l m κ f₀ ns) (hC : C.Valid)
   rw [← hs] at hlc
   exact add_ne_of_ne hlc hmat
 
-end FlockSound
+end Pi1.Flock
 
 end

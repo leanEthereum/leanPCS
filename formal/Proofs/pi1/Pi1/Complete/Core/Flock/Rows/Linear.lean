@@ -14,7 +14,7 @@ Bit `z` of lane `i` of `Spec.Pi1.FlockBlock.piRhoTheta a` (`pi_rho_theta`) is `�
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.RowsProof
+namespace Pi1.Complete.Core.Flock.Rows
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
 
@@ -46,7 +46,8 @@ theorem piRhoTheta_bit (a : Array UInt64) (i : ℕ) (hi : i < 25) (z : ℕ) (hz 
 /-- **The round's products**, lane by lane: `¬b[x+1] ∧ b[x+2]`. -/
 theorem round_t (a : Array UInt64) (j l : ℕ) (hl : l < 25) :
     (round a j).2.1[l]?.getD 0 =
-      ~~~ (piRhoTheta a)[(l % 5 + 1) % 5 + 5 * (l / 5)]?.getD 0 &&& (piRhoTheta a)[(l % 5 + 2) % 5 + 5 * (l / 5)]?.getD 0 := by
+      ~~~ (piRhoTheta a)[(l % 5 + 1) % 5 + 5 * (l / 5)]?.getD 0 &&&
+          (piRhoTheta a)[(l % 5 + 2) % 5 + 5 * (l / 5)]?.getD 0 := by
   unfold round
   have hl' : l < Spec.Pi1.Keccak.lanes := hl
   simp [bang_eq, hl']
@@ -58,6 +59,6 @@ theorem round_out (a : Array UInt64) (j l : ℕ) (hl : l < 25) :
   rw [flock_lane a j l hl, round_t a j l hl]
   rfl
 
-end Pi1.Complete.FlockCore.RowsProof
+end Pi1.Complete.Core.Flock.Rows
 
 end

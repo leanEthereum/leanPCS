@@ -15,7 +15,7 @@ every trace's `q_flock` (`linInit_of_rows`): on each block, row `s`'s `A₀` and
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
 
@@ -29,6 +29,6 @@ theorem linInitHolds_of_rows
         (FlockBlock.abWords ((qflockOf trace).map (·.lane))).2 (sha3H trace)) :
     LinInitHolds := fun trace hv ↦ linInit_of_rows _ _ (h trace hv)
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

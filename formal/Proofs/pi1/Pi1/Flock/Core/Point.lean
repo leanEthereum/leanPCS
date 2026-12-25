@@ -20,7 +20,7 @@ position's (the batch coordinates of the zerocheck's challenges). Nothing here t
 source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 
@@ -132,6 +132,6 @@ theorem point_escape : ∀ (m : ℕ) (t : ι → Cube m → F) (χ : Fin m → F
 
 end Bad
 
-end FlockSound
+end Pi1.Flock
 
 end

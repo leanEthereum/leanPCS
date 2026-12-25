@@ -15,10 +15,10 @@ The tuples of the leaves `docs/pi1.md` §5 assigns, read off an `M3Instance` and
   there, row by row here (`perm_flatMap_map_comm`);
 * a boundary block's rows (`boundaryRow`, `boundaryRows`), the instance's boundary tuples (`boundaryTuples_eq`).
 
-These are generic in the instance; `Pi1.Ids.RealizeC` assembles the Keccak VM's heap from them (`hdOf_realizes`).
+These are generic in the instance; `Pi1.Ids.Bus.Realize` assembles the Keccak VM's heap from them (`hdOf_realizes`).
 -/
 
-namespace Heap
+namespace Pi1.Heap
 
 open LeanVM.Parameters Lv42.Protocol
 
@@ -94,6 +94,6 @@ theorem boundaryTuples_eq (s : Side) :
     I.boundaryTuples q s =
       (I.boundary.filter fun b ↦ decide (b.side = s)).flatMap (boundaryRows I q) := rfl
 
-end Heap
+end Pi1.Heap
 
 end

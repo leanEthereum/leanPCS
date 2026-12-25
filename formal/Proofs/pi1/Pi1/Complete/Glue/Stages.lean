@@ -7,7 +7,7 @@ public import Pi1.Complete.Residual
 import Pi1.Complete.Glue.Writer
 import Pi1.Complete.Core.Trace.Some
 import Pi1.Complete.TraceShape
-import Pi1.Ids.RingIn
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Sound.Link.Shapes
 
 /-!
@@ -58,9 +58,11 @@ theorem validate_of (hD : deployment.shape ∈ shapes) : deployment.shape.valida
   rcases hD with h | h <;> rw [h] <;> decide +kernel
 
 /-- **`C2`'s layout is the verifier's**, at the deployment's shape. -/
-theorem c2_layout_vars (P : CorePieces) (hD : deployment.shape ∈ shapes) {trace : Trace} {program : Spec.KeccakVm.Program} {z : Array K}
+theorem c2_layout_vars (P : CorePieces) (hD : deployment.shape ∈ shapes) {trace : Trace}
+    {program : Spec.KeccakVm.Program} {z : Array K}
     {alphas : List E} {beta gamma : E} {c2 : C2Data} (hc2 : c2Of trace program z alphas beta gamma = some c2)
-    (hlm : trace.shape.logMemory = deployment.shape.logMemory) (hlb : trace.shape.logBytecode = deployment.shape.logBytecode)
+    (hlm : trace.shape.logMemory = deployment.shape.logMemory)
+    (hlb : trace.shape.logBytecode = deployment.shape.logBytecode)
     (hh : trace.shape.heights = deployment.shape.heights) :
     (c2Shape deployment.shape c2) = ⟨c2Vars deployment.shape, Spec.Frame.logInvRate⟩ := by
   obtain ⟨h1, h2⟩ := P.c2Layout _ hD trace hlm hlb hh program z alphas beta gamma c2 hc2

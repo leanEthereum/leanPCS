@@ -14,10 +14,10 @@ public import Pi1.Complete.Core.Rel.Assemble.Value
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap
 open Base.Novel (nov)
 
 /-- **A used block's `pull, push, count, scale`** (`heapBlockStepE`'s). -/
@@ -95,7 +95,8 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
   have hread : ∀ c < (chunks q.count).length,
       termValue (stOf trace program z alphas beta gamma heap)
         (term (Column.leafQuotient i c) ((digitsE t n).take ((chunks q.count).getD c 0)) 1) =
-      (nov 0 ((chunks q.count).getD c 0) (fun a ↦ (fun a ↦ q.novel.getD a 0) (Quot.S (chunks q.count) c + a))).eval t := by
+      (nov 0 ((chunks q.count).getD c 0) (fun a ↦
+          (fun a ↦ q.novel.getD a 0) (Quot.S (chunks q.count) c + a))).eval t := by
     intro c hc
     rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul]
     show columnAt (stOf trace program z alphas beta gamma heap .c2) _ _ = _
@@ -128,6 +129,6 @@ theorem leaf_rel (hF : HeapFacts trace program (eqTableE alphas) beta heap) (hh 
 
 end Rel
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

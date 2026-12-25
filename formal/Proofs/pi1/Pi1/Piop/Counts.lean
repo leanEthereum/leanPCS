@@ -22,7 +22,7 @@ the round from lost to won. For a round of a round-by-round PIOP whose error is 
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniSound Pi1.Sound.Rate
+open LeanVM.Parameters Pi1.Rounds Pi1.Sound.Rate
 open scoped ENNReal
 
 /-- `X / |E|` over `n ≥ 1` challenges. -/
@@ -41,7 +41,7 @@ theorem pow_896 {n : ℕ} (h1 : 1 ≤ n) (h5 : n ≤ 5) (X : ℕ) :
   congr 2
   omega
 
-variable {rounds : List Compose.RoundSpec} {St M : Type}
+variable {rounds : List RoundSpec} {St M : Type}
 
 /-- **A round's count**, its challenges a wide draw of `n ≤ 5` read off the rate. -/
 theorem ncard_turn_le (R : RbrPiop rounds St M) {j n X : ℕ} (hj : j < rounds.length)
@@ -60,10 +60,10 @@ theorem chalsOf_one (a : RateAns) : chalsOf 1 a = [(chalsOf 1 a).headD 0] := rfl
 theorem ncard_narrow_turn_le (R : RbrPiop rounds St M) {j X : ℕ} (hj : j < rounds.length)
     (hn : (rounds.getD j ⟨false, 0, 0⟩).ns = 0)
     (herr : R.err j ≤ (X : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)) (s : St) (p : Op M) (mm : Option M × List E)
-    (hp : p.length = j) (hnar : ∀ x, R.post s p mm [UniStatement.narrowE x] ↔ R.post s p mm [x]) :
-    {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [UniStatement.narrowE ((chalsOf 1 a).headD 0)]}.ncard ≤
+    (hp : p.length = j) (hnar : ∀ x, R.post s p mm [Pi1.Rounds.narrowE x] ↔ R.post s p mm [x]) :
+    {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [Pi1.Rounds.narrowE ((chalsOf 1 a).headD 0)]}.ncard ≤
       X * 2 ^ 896 := by
-  have he : {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [UniStatement.narrowE ((chalsOf 1 a).headD 0)]} =
+  have he : {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm [Pi1.Rounds.narrowE ((chalsOf 1 a).headD 0)]} =
       {a : RateAns | ¬ R.pre s p mm ∧ R.post s p mm (chalsOf 1 a)} := by
     ext a
     simp only [Set.mem_ofPred_eq]
@@ -72,10 +72,10 @@ theorem ncard_narrow_turn_le (R : RbrPiop rounds St M) {j X : ℕ} (hj : j < rou
   exact ncard_turn_le R hj (by rw [hn]) (by norm_num) herr s p mm hp
 
 /-- **A narrow cut twice is one.** -/
-theorem narrowE_narrowE (x : E) : UniStatement.narrowE (UniStatement.narrowE x) = UniStatement.narrowE x := by
-  show UniStatement.eNew ((UniStatement.narrowE x).limb 0).lane ((UniStatement.narrowE x).limb 1).lane
-    (((UniStatement.narrowE x).limb 2).lane &&& 0xFFFFFFFF) = UniStatement.narrowE x
-  rw [UniSound.narrowE_limb0, UniSound.narrowE_limb1, UniSound.narrowE_limb2, UniSound.K_lane_ofLane,
+theorem narrowE_narrowE (x : E) : Pi1.Rounds.narrowE (Pi1.Rounds.narrowE x) = Pi1.Rounds.narrowE x := by
+  show UniStatement.eNew ((Pi1.Rounds.narrowE x).limb 0).lane ((Pi1.Rounds.narrowE x).limb 1).lane
+    (((Pi1.Rounds.narrowE x).limb 2).lane &&& 0xFFFFFFFF) = Pi1.Rounds.narrowE x
+  rw [Pi1.Rounds.narrowE_limb0, Pi1.Rounds.narrowE_limb1, Pi1.Rounds.narrowE_limb2, Pi1.Rounds.K_lane_ofLane,
     UInt64.and_assoc, UInt64.and_self]
   rfl
 

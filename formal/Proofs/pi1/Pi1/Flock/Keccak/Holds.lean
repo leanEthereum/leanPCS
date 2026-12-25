@@ -16,9 +16,9 @@ Keccak-f block's R1CS and holds `1` at its constant position (`KeccakAux`'s firs
 `FlockEndHoldsK qf r`: Flock's ring-switch claim on `q_flock` holds.
 -/
 
-namespace UniKeccakSound
+namespace Pi1.Flock
 
-open LeanVM.Parameters LeanVM.Protocol UniStatement UniSound
+open LeanVM.Parameters LeanVM.Protocol Pi1.Rounds
 
 /-- **What the Flock phase establishes** of a column of `2^(11 + κ)` cells: every block of `2^17` bits, packed `64`
 to a cell, satisfies the Keccak-f block's R1CS and holds `1` at its constant position (`KeccakAux`'s first conjunct
@@ -34,6 +34,6 @@ noncomputable def FlockEndHoldsK {κ : ℕ} (qf : Column (KeccakVm.kWords + κ))
     ∑ k ∈ Finset.range 64, (Flock.towerCoefficients map).getD k 0 * mleE qf (twist r.1 k) = target
   | _ => False
 
-end UniKeccakSound
+end Pi1.Flock
 
 end

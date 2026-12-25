@@ -22,7 +22,7 @@ the count on), **`quotientOn_congr`** (`quotientOn` reads its pieces only at the
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov natDegree_nov_lt digit_monic digit_natDegree novE)
@@ -262,6 +262,6 @@ theorem treeQuotient_exact {h : ℕ} (hh : 2 ≤ h) (hh30 : h ≤ 30) (heap : Ar
   rw [hT] at this
   exact this
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

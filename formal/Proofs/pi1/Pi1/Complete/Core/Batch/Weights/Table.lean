@@ -15,7 +15,7 @@ eq product at the slot's word of each row.
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset
 
@@ -65,7 +65,8 @@ theorem weightTable_eq (claim : Combined E) (layout : StackLayout) (rm : List E)
       (Array.replicate (2 ^ layout.vars) (0 : E), [])).1 := by
   unfold weightTable
   dsimp only
-  rw [Pi1.Ids.TowerNet.foldl_congr' _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1 (qfOf layout).2)
+  rw [Pi1.Ids.TowerNet.foldl_congr' _ (wStep claim layout (linearImages (ringCoefficients rm)) (qfOf layout).1
+      (qfOf layout).2)
     fun acc tm ↦ ?_]
   obtain ⟨table, cache⟩ := acc
   obtain ⟨column, p, twist, coefficient⟩ := tm
@@ -102,7 +103,7 @@ theorem foldModify_getD (f : ℕ → ℕ) (g : ℕ → E) (u : ℕ) :
         t.getD u 0 + ∑ i ∈ range n, (if f i = u then g i else 0)
   | 0, t, _ => by simp
   | n + 1, t, hu => by
-    rw [Nat.fold_succ, FlockSound.Uni.getD_modify _ _ _ _ _ (by rw [size_foldModify]; exact hu),
+    rw [Nat.fold_succ, Pi1.Flock.Uni.getD_modify _ _ _ _ _ (by rw [size_foldModify]; exact hu),
       foldModify_getD f g u n t hu, Finset.sum_range_succ]
     split_ifs <;> simp [add_assoc]
 
@@ -208,6 +209,6 @@ theorem weightTable_getD (claim : Combined E) (layout : StackLayout) (rm : List 
   rw [weightTable_eq, foldl_wStep claim layout _ u claim.terms _ (fun _ h ↦ by simp at h) (by simpa using hu)]
   simp [Array.getD_eq_getD_getElem?, hu]
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

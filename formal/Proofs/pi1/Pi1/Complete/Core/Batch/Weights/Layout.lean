@@ -4,7 +4,7 @@ module
 
 public import Pi1.Api.Columns
 public import Pi1.Complete.Core.Batch.Weights.Entry
-public import Pi1.Ids.EvalHeap
+public import Pi1.Ids.Eval.Heap
 
 /-!
 # The layouts' blocks
@@ -18,7 +18,7 @@ blocks' indices): **`layoutGood_layoutsOf`**, at every shape, so every layout `l
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids
 
@@ -192,6 +192,6 @@ theorem layoutGood_layoutOf (layouts : List (Commitment Ã— StackLayout)) (h : âˆ
   | none => exact layoutGood_default
   | some x => exact h x (List.mem_of_find?_eq_some hf)
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

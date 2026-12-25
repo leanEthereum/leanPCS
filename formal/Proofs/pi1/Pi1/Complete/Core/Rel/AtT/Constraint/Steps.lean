@@ -17,9 +17,9 @@ the power of `γ` (`tableNext`, `lineNext`):
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 
 /-! ## A fold by its increments -/
 
@@ -88,8 +88,9 @@ theorem slotsStep_value (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : 
 
 /-! ## A table -/
 
-/-- **What a table's step reads**, over its lift, from the power `p`: `JUMP`'s `p (b + v_cond w(t)) + p γ v_cond (b + 1)`,
-the counters' `p' (Π c · z(t) + 1)` (`z` the inverse column), then `SHA3`'s lanes. -/
+/-- **What a table's step reads**, over its lift, from the power `p`: `JUMP`'s
+`p (b + v_cond w(t)) + p γ v_cond (b + 1)`, the counters' `p' (Π c · z(t) + 1)` (`z` the inverse column), then `SHA3`'s
+lanes. -/
 def tableNum (st : Stacks) (shape : Shape) (gamma t : E) (w : List E) (x : KeccakVm.Table × TablePart E) (p : E) :
     E :=
   let table := x.1
@@ -116,11 +117,11 @@ def tableNext (gamma : E) (table : KeccakVm.Table) (p : E) : E :=
 
 theorem termValue_table (st : Stacks) (op c : ℕ) (pt : List E) (k : E) :
     termValue st (term (.table op c) pt k) = k * columnAt (st .c1) (.table op c) pt :=
-  Pi1.Complete.Core.Values.termValue_term st (.table op c) (fun _ h ↦ by cases h) pt k
+  Pi1.Complete.Core.Rel.Values.termValue_term st (.table op c) (fun _ h ↦ by cases h) pt k
 
 theorem termValue_inverse (st : Stacks) (op : ℕ) (pt : List E) (k : E) :
     termValue st (term (.inverse op) pt k) = k * columnAt (st .c1) (.inverse op) pt :=
-  Pi1.Complete.Core.Values.termValue_term st (.inverse op) (fun _ h ↦ by cases h) pt k
+  Pi1.Complete.Core.Rel.Values.termValue_term st (.inverse op) (fun _ h ↦ by cases h) pt k
 
 theorem accValue_push (st : Stacks) (known : E) (terms : Array (Term E)) (x : Term E) (p : E) :
     accValue st (known, terms.push x, p) = accValue st (known, terms, p) + termValue st x := by
@@ -195,6 +196,6 @@ theorem tablesStep_value (st : Stacks) (shape : Shape) (gamma t : E) (w : List E
   foldl_accValue st _ _ _ (fun acc x ↦ (tableStep_value st shape gamma t w acc x).1)
     (fun acc x ↦ (tableStep_value st shape gamma t w acc x).2) l acc
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

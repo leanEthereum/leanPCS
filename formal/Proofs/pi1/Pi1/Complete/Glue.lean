@@ -10,7 +10,6 @@ public import Pi1.Complete.Glue.Prover
 public import Pi1.Complete.Glue.Verify
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Glue.Prefix
-public import Pi1.Complete.Glue.FlockForm
 public import Pi1.Complete.Glue.Pieces
 public import Pi1.Complete.Glue.Terms
 public import Pi1.Complete.Glue.Placed
@@ -35,7 +34,6 @@ trace) or a degenerate point draw for the slots (`BadYAt`).
 * `End`: the claims are the openings' (`claims_eq`), and the core (`coreFacts_of_pieces`);
 * `Prefix`: the verifier's prefix on the honest stream (`prefixRun_of`: `PrefixRun` from `FlockComplete` and the
   evaluated `readsAgree`);
-* `FlockForm`: the form of Flock's prover's output (`flockProve_form`);
 * `Pieces`: the pieces filled, the relations at `t` and the batch's reading taken as hypotheses (`corePieces_of`);
 * `Terms`: the batch reads the honest relations' terms once they are placed (`termsRead_of`);
 * `Placed`: the terms are placed (`termsPlaced`), so the core from the relations at `t` alone (`coreFacts_of_rel`).

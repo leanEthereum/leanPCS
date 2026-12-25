@@ -17,7 +17,7 @@ the heights' and, for a table, that its row count is the one its height rounds (
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover Spec.KeccakVm
 open Base.Novel (nov novE)
@@ -74,7 +74,7 @@ theorem tableNovel_getD (trace : Trace) {t : ℕ} (ht : t < nTables) :
 
 /-- **Every leaf quotient on the honest trace is exact**, its check holds and it fits. -/
 theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hv : trace.shape.validate = true) (hH : HeapProof.HeapFacts trace program weights beta heap)
+    {heap : Array E} (hv : trace.shape.validate = true) (hH : Heap.HeapFacts trace program weights beta heap)
     {b : Spec.Pi1.Block} (hb : b ∈ trace.shape.heap.blocks) (hl : b.leaves ≠ .unused) (hr2 : 2 ≤ b.r)
     (hr25 : b.r ≤ 25)
     (hrows : ∀ t, b.leaves = .table t →
@@ -83,7 +83,7 @@ theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {wei
       leafNumOf trace program heap weights beta b = nov 0 basisSize q * digitPoly b.r) ∧
       (leafQuotOf trace program heap weights beta b).holds = true ∧
       (leafQuotOf trace program heap weights beta b).fits = true := by
-  obtain ⟨hr, ht⟩ := HeapProof.used_block hv hb hl
+  obtain ⟨hr, ht⟩ := Heap.used_block hv hb hl
   unfold leafQuotOf leafNumOf leafCountOf
   cases hk : b.leaves with
   | memory =>
@@ -110,7 +110,7 @@ theorem leafQuotOf_honest {trace : Trace} {program : Spec.KeccakVm.Program} {wei
 /-- **The tree quotient on the honest heap** (`c2Of`'s `treeQuotient h (coefficientsE h 0 heap)`): exact, its check
 holds, it fits. -/
 theorem treeQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {weights : Array E} {beta : E}
-    {heap : Array E} (hH : HeapProof.HeapFacts trace program weights beta heap) (hh : 2 ≤ trace.shape.heap.h)
+    {heap : Array E} (hH : Heap.HeapFacts trace program weights beta heap) (hh : 2 ≤ trace.shape.heap.h)
     (hh30 : trace.shape.heap.h ≤ 30) :
     let h := trace.shape.heap.h
     ∃ q : ℕ → E, (∀ a, 2 ^ h + 1 ≤ a → q a = 0) ∧
@@ -121,6 +121,6 @@ theorem treeQuotient_honest {trace : Trace} {program : Spec.KeccakVm.Program} {w
       (treeQuotient h (coefficientsE h 0 heap)).fits = true :=
   treeQuotient_exact hh hh30 heap hH.size hH.node
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

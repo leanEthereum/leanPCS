@@ -16,7 +16,7 @@ verifier reads one (`readsUnsent` against `lineariseColsE`).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
@@ -41,6 +41,6 @@ def tableAgrees (t : Spec.KeccakVm.Table) : Bool :=
 /-- **The six tables' flushes as the readings need**: an evaluated check. -/
 def flushesAgree : Bool := Spec.KeccakVm.tables.all tableAgrees
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

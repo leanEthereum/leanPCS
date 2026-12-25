@@ -15,7 +15,7 @@ public import LeanVM.Protocol.ToCompPoly.Multilinear
 # Round `0` of π1-rec3: the bus with `α = (c, c², c⁴, c⁸)`
 
 π1-rec3 (`docs/pi1.md` §4; `crates/leanvm/statement/src/transcript.rs`, `squares`; transcribed as
-`UniStatement.squares`) draws round `0`'s challenges as three, `[c, β, γ]`, and reads the bus's tuple weights as the
+`Pi1.Rounds.squares`) draws round `0`'s challenges as three, `[c, β, γ]`, and reads the bus's tuple weights as the
 squares `α = (c, c², c⁴, c⁸)` of the one `c` (`β`, `γ` stay independent). The round-`0` state `MainOK`
 (`Pi1.Piop.Bus`) reads six challenges, `α = ch[0..3]`, `β = ch[4]`, `γ = ch[5]`; `expandCh` makes the six of the
 three.
@@ -24,7 +24,7 @@ three.
   `fingerprint (sqPt 4 c) t = (fpPoly t).eval c`, `fpPoly t = kron 4 (tupleTable t)`, the tuple read
   as a table on `Cube 4` (slot `i` at the cube point of its bits, low first: `slotEquiv`, CompPoly's
   `lagrangeBasis` order, `fingerprint_eq_mle`). Distinct tuples give distinct polynomials
-  (`fpPoly_injective`, by `FlockSound.kron_injective`).
+  (`fpPoly_injective`, by `Pi1.Flock.kron_injective`).
 * **The side's product as a polynomial in `(β, c)`**: `sidePoly P = Π_{t ∈ P} (X − C (fpPoly t))`
   in `E[X][X]` (outer variable `β`); its roots are `P.map fpPoly`, so it determines `P`
   (`sidePoly_injective`); its degree in `β` is `|P|`, each coefficient's degree in `c` at most
@@ -44,15 +44,15 @@ three.
 `Pi1.Piop.Bus` bounds round `0` with them (`mainSoundSq`). Nothing here transcribes a source.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters LeanVM.Protocol.Eq4 UniStatement Finset Polynomial CompPoly
+open LeanVM.Parameters LeanVM.Protocol.Eq4 Pi1.Rounds Finset Polynomial CompPoly
 open scoped ENNReal
 
 /-! ## A tuple's slots are the points of `Cube 4` -/
 
 /-- The bits of a slot, low first: bit `i` is coordinate `i` (CompPoly's `lagrangeBasis` order). -/
-def slotBits (a : Fin 16) : FlockSound.Cube 4 := fun i ↦ (a : ℕ).testBit i
+def slotBits (a : Fin 16) : Pi1.Flock.Cube 4 := fun i ↦ (a : ℕ).testBit i
 
 theorem slotBits_injective : Function.Injective slotBits := by
   intro a b h
@@ -71,19 +71,19 @@ theorem slotBits_bijective : Function.Bijective slotBits :=
   (Fintype.bijective_iff_injective_and_card _).mpr ⟨slotBits_injective, by simp⟩
 
 /-- The slots and the cube points. -/
-noncomputable def slotEquiv : Fin 16 ≃ FlockSound.Cube 4 :=
+noncomputable def slotEquiv : Fin 16 ≃ Pi1.Flock.Cube 4 :=
   Equiv.ofBijective slotBits slotBits_bijective
 
 /-- **A tuple as a table on `Cube 4`**: at a cube point, the slot whose bits it is. -/
-noncomputable def tupleTable (t : Vector K 16) : FlockSound.Cube 4 → E :=
+noncomputable def tupleTable (t : Vector K 16) : Pi1.Flock.Cube 4 → E :=
   fun b ↦ ofK t[slotEquiv.symm b]
 
-/-- **The fingerprint is the table's multilinear extension** (FlockSound's `mle`) at `α`. -/
+/-- **The fingerprint is the table's multilinear extension** (`Pi1.Flock`'s `mle`) at `α`. -/
 theorem fingerprint_eq_mle (α : Fin 4 → E) (t : Vector K 16) :
-    fingerprint α t = FlockSound.mle (tupleTable t) α := by
-  rw [FlockSound.mle, ← Fintype.sum_equiv slotEquiv
-    (fun a ↦ tupleTable t (slotEquiv a) * FlockSound.eqP α (slotEquiv a))
-    (fun b ↦ tupleTable t b * FlockSound.eqP α b) (fun _ ↦ rfl)]
+    fingerprint α t = Pi1.Flock.mle (tupleTable t) α := by
+  rw [Pi1.Flock.mle, ← Fintype.sum_equiv slotEquiv
+    (fun a ↦ tupleTable t (slotEquiv a) * Pi1.Flock.eqP α (slotEquiv a))
+    (fun b ↦ tupleTable t b * Pi1.Flock.eqP α b) (fun _ ↦ rfl)]
   simp only [fingerprint, fingerprintWeights, tupleTable, Equiv.symm_apply_apply]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
   rw [LeanVM.Protocol.lagrangeBasis_getElem_nat (Vector.ofFn α) (lt_of_lt_of_eq a.isLt (by norm_num)), mul_comm]
@@ -99,18 +99,18 @@ theorem tupleTable_injective : Function.Injective tupleTable := by
 /-! ## The fingerprint at the squares: a polynomial in `c` -/
 
 /-- **The fingerprint polynomial** of a tuple: `c ↦ fingerprint (sqPt 4 c) t`. -/
-noncomputable def fpPoly (t : Vector K 16) : E[X] := FlockSound.kron 4 (tupleTable t)
+noncomputable def fpPoly (t : Vector K 16) : E[X] := Pi1.Flock.kron 4 (tupleTable t)
 
 theorem eval_fpPoly (t : Vector K 16) (c : E) :
-    (fpPoly t).eval c = fingerprint (FlockSound.sqPt 4 c) t := by
-  rw [fpPoly, FlockSound.eval_kron, fingerprint_eq_mle]
+    (fpPoly t).eval c = fingerprint (Pi1.Flock.sqPt 4 c) t := by
+  rw [fpPoly, Pi1.Flock.eval_kron, fingerprint_eq_mle]
 
 theorem natDegree_fpPoly_le (t : Vector K 16) : (fpPoly t).natDegree ≤ 15 :=
-  (FlockSound.natDegree_kron_le 4 _).trans (by norm_num)
+  (Pi1.Flock.natDegree_kron_le 4 _).trans (by norm_num)
 
 /-- **Distinct tuples have distinct fingerprint polynomials.** -/
 theorem fpPoly_injective : Function.Injective fpPoly :=
-  (FlockSound.kron_injective 4).comp tupleTable_injective
+  (Pi1.Flock.kron_injective 4).comp tupleTable_injective
 
 /-! ## A side's product as a polynomial in `(β, c)` -/
 
@@ -127,7 +127,7 @@ theorem sidePoly_injective {P Q : Multiset (Vector K 16)} (h : sidePoly P = side
 
 /-- **The product polynomial at `(β, c)` is the side's product at `(sqPt 4 c, β)`.** -/
 theorem eval_sidePoly (P : Multiset (Vector K 16)) (c β : E) :
-    ((sidePoly P).map (evalRingHom c)).eval β = sideProduct (FlockSound.sqPt 4 c) β P := by
+    ((sidePoly P).map (evalRingHom c)).eval β = sideProduct (Pi1.Flock.sqPt 4 c) β P := by
   rw [sidePoly, Polynomial.map_multiset_prod, eval_multiset_prod, sideProduct, Multiset.map_map,
     Multiset.map_map, Multiset.map_map]
   congr 1
@@ -175,8 +175,8 @@ each have equal products at `α = (c, c², c⁴, c⁸)` for no more than `16·N�
 `(c, β)`. -/
 theorem card_sideProduct_sq_collision_le {P Q : Multiset (Vector K 16)} (hne : P ≠ Q) {N : ℕ}
     (hP : P.card ≤ N) (hQ : Q.card ≤ N) :
-    (univ.filter fun cb : E × E ↦ sideProduct (FlockSound.sqPt 4 cb.1) cb.2 P =
-      sideProduct (FlockSound.sqPt 4 cb.1) cb.2 Q).card ≤ 16 * N * Fintype.card E := by
+    (univ.filter fun cb : E × E ↦ sideProduct (Pi1.Flock.sqPt 4 cb.1) cb.2 P =
+      sideProduct (Pi1.Flock.sqPt 4 cb.1) cb.2 Q).card ≤ 16 * N * Fintype.card E := by
   set Δ := sidePoly P - sidePoly Q with hΔ
   have hΔne : Δ ≠ 0 := sub_ne_zero.mpr fun h ↦ hne (sidePoly_injective h)
   obtain ⟨j, hj⟩ : ∃ j, Δ.coeff j ≠ 0 := by
@@ -190,8 +190,8 @@ theorem card_sideProduct_sq_collision_le {P Q : Multiset (Vector K 16)} (hne : P
     have h1 := natDegree_coeff_sidePoly_le P j
     have h2 := natDegree_coeff_sidePoly_le Q j
     exact (natDegree_sub_le _ _).trans (max_le (by omega) (by omega))
-  have hfilt : (univ.filter fun cb : E × E ↦ sideProduct (FlockSound.sqPt 4 cb.1) cb.2 P =
-      sideProduct (FlockSound.sqPt 4 cb.1) cb.2 Q) =
+  have hfilt : (univ.filter fun cb : E × E ↦ sideProduct (Pi1.Flock.sqPt 4 cb.1) cb.2 P =
+      sideProduct (Pi1.Flock.sqPt 4 cb.1) cb.2 Q) =
       univ.filter fun cb : E × E ↦ (Δ.map (evalRingHom cb.1)).eval cb.2 = 0 :=
     Finset.filter_congr fun cb _ ↦ by
       rw [hΔ, Polynomial.map_sub, Polynomial.eval_sub, eval_sidePoly, eval_sidePoly, sub_eq_zero]
@@ -222,8 +222,8 @@ pairs `(c, β)`. -/
 theorem card_fpProd_eq_le_sq {l₁ l₂ : List (Vector K 16)} (h : ¬ l₁.Perm l₂) {N : ℕ}
     (h₁ : l₁.length ≤ N) (h₂ : l₂.length ≤ N) :
     (univ.filter fun cb : E × E ↦
-        Heap.fpProd (Heap.fp (FlockSound.sqPt 4 cb.1) cb.2) l₁ =
-          Heap.fpProd (Heap.fp (FlockSound.sqPt 4 cb.1) cb.2) l₂).card ≤
+        Heap.fpProd (Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₁ =
+          Heap.fpProd (Heap.fp (Pi1.Flock.sqPt 4 cb.1) cb.2) l₂).card ≤
       16 * N * Fintype.card E := by
   have hne : (l₁ : Multiset (Vector K 16)) ≠ l₂ := fun he ↦ h (Multiset.coe_eq_coe.mp he)
   refine le_of_eq_of_le (congrArg Finset.card (Finset.filter_congr fun cb _ ↦ ?_))
@@ -235,7 +235,7 @@ open Classical in
 permutations of each other holds at no more than `16·N·|E|` pairs `(c, β)`, `α = sqPt 4 c`. -/
 theorem card_sat_le_sq {D : Heap.HeapData} (hD : D.WellFormed) (hne : ¬ D.pushes.Perm D.pulls)
     {N : ℕ} (h₁ : D.pushes.length ≤ N) (h₂ : D.pulls.length ≤ N) :
-    (univ.filter fun cb : E × E ↦ D.Sat (FlockSound.sqPt 4 cb.1) cb.2).card ≤
+    (univ.filter fun cb : E × E ↦ D.Sat (Pi1.Flock.sqPt 4 cb.1) cb.2).card ≤
       16 * N * Fintype.card E :=
   (card_le_card fun cb hcb ↦ by
       rw [mem_filter] at hcb ⊢
@@ -250,7 +250,7 @@ theorem card_sat_not_balanced_le_sq {I : Lv42.Protocol.M3Instance}
     {q : LeanVM.Protocol.Column I.μ} {D : Heap.HeapData} (hD : D.WellFormed)
     (hR : Heap.Realizes q D) {N : ℕ} (hpush : Heap.busCount I .push ≤ N)
     (hpull : Heap.busCount I .pull ≤ N) :
-    (univ.filter fun cb : E × E ↦ D.Sat (FlockSound.sqPt 4 cb.1) cb.2 ∧ ¬ I.Balanced q).card ≤
+    (univ.filter fun cb : E × E ↦ D.Sat (Pi1.Flock.sqPt 4 cb.1) cb.2 ∧ ¬ I.Balanced q).card ≤
       16 * N * Fintype.card E := by
   by_cases hb : I.Balanced q
   · simp [hb]
@@ -264,10 +264,10 @@ theorem card_sat_not_balanced_le_sq {I : Lv42.Protocol.M3Instance}
 /-! ## Round `0`'s three challenges -/
 
 /-- **`squares` is the point of squares.** -/
-theorem squares_eq_ofFn : ∀ (c : E) (n : ℕ), squares c n = List.ofFn (FlockSound.sqPt n c)
+theorem squares_eq_ofFn : ∀ (c : E) (n : ℕ), squares c n = List.ofFn (Pi1.Flock.sqPt n c)
   | _, 0 => by simp [squares]
   | c, n + 1 => by
-    rw [squares, FlockSound.sqPt_succ, List.ofFn_succ, squares_eq_ofFn (c * c) n]
+    rw [squares, Pi1.Flock.sqPt_succ, List.ofFn_succ, squares_eq_ofFn (c * c) n]
     simp [sq]
 
 /-- **π1-rec3's round-`0` challenges as the main line's six**: `[c, β, γ]` read as
@@ -277,9 +277,9 @@ def expandCh (ch : List E) : List E :=
 
 /-- The first four are the squares of the first challenge. -/
 theorem expandCh_alpha (ch : List E) :
-    (fun i : Fin 4 ↦ (expandCh ch).getD i 0) = FlockSound.sqPt 4 (ch.getD 0 0) := by
+    (fun i : Fin 4 ↦ (expandCh ch).getD i 0) = Pi1.Flock.sqPt 4 (ch.getD 0 0) := by
   funext i
-  fin_cases i <;> simp [expandCh, FlockSound.sqPt]
+  fin_cases i <;> simp [expandCh, Pi1.Flock.sqPt]
 
 /-- The fifth of the six expanded challenges is `β`, the second of the three. -/
 theorem expandCh_beta (ch : List E) : (expandCh ch).getD 4 0 = ch.getD 1 0 := by
@@ -308,6 +308,6 @@ theorem card_fin_two_pair (P : E → E → Prop) [∀ a b, Decidable (P a b)] :
 
 end BusModel
 
-end UniSound
+end Pi1.Rounds
 
 end

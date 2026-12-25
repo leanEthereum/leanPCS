@@ -17,7 +17,7 @@ public import Pi1.Complete.Core.Rel.Quot.On
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (nov nov_split nov_congr nov_zero natDegree_nov_lt digit_monic digit_natDegree)
@@ -168,6 +168,6 @@ theorem piece_of_div {N Q : E[X]} {r j : ℕ} (hr : r ≤ basisSize) (hj : j < 2
   show Q.eval (ofK (point j)) * (ofK (point (j >>> r)) * ofK (point (j >>> r))⁻¹) = _
   rw [this, mul_one]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

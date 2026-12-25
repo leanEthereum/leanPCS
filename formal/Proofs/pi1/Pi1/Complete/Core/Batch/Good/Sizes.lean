@@ -4,7 +4,7 @@ module
 public import Pi1.Api.Columns
 public import Pi1.Basic
 public import Pi1.Complete.Core.Batch.Prove
-public import Pi1.Ids.RingIn
+public import Pi1.Ids.RingSwitch.Inner
 public import Pi1.Complete.TraceShape
 public import Pi1.Sound.Link.Shapes
 
@@ -23,7 +23,7 @@ layout's at π1's layouts (`layoutsOf`). The prover's stacks (`proverStacks`: `C
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code
 
@@ -167,6 +167,6 @@ theorem proverStacks_size {shape : Shape} (hS : shape ∈ Security.Pi1.shapes) {
   · simp only [proverStacks, Vector.size_toArray, layoutOf_layoutsOf_setup]
     rfl
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

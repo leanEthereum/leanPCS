@@ -3,7 +3,7 @@ module
 
 public import Spec.Pi1.Prover.Batch
 public import Pi1.Rounds.Pairs
-public import Pi1.Ids.BatchRun
+public import Pi1.Ids.Batch.Run
 
 /-!
 # A pair round of the batch, its algebra
@@ -17,7 +17,7 @@ bilinear form (`pairForm_pairCoefficients`), the two variables bound low first (
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds
 
 /-- **A pair's bilinear-in-each form** of nine coefficients `g_(3i+j)`: `Σ_(i,j ≤ 2) g_ij u_0^i u_1^j`. -/
 def pairForm (g : Array E) (u0 u1 : E) : E :=

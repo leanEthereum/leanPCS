@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Sound.Inst.Parts
-public import Pi1.Ids.Errors
+public import Pi1.Ids.Checks.Errors
 public import Pi1.Sound.Link.Bound
 
 /-!
@@ -21,7 +21,7 @@ with the capacity-bad steps' term and the chain theorem's, at the lists `listsOf
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 Pi1.Ids Pi1.Piop
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1 Pi1.Ids Pi1.Piop
 
 /-- The identity model's numbers: the bus bound `N`, the constraint vectors' length, the identities' degree `d`,
 the relations' number `n`, `Z_bad`'s degree, the batch's pair rounds. -/
@@ -36,7 +36,7 @@ structure Nums where
 /-- **What π1-rec4's PIOP is built from** at a deployment, at the numbers `nums`. -/
 structure Pieces (deployment : Deployment) (nums : Nums) where
   F : _root_.KeccakVm.KeccakFlockSpec
-  hT : UniKeccakSound.KF.TerminalSpecK F
+  hT : Pi1.Flock.Keccak.TerminalSpecK F
   inst : St4 → Lv42.Protocol.M3Instance
   stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ
   input : (s : St4) → (inst s).Stmt

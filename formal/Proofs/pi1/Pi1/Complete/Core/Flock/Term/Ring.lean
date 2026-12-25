@@ -5,8 +5,8 @@ public import Pi1.Complete.Core.Flock.Term.Fold
 public import Pi1.Complete.Core.Flock.Term.ZFold
 public import Pi1.Complete.Core.Flock.Main
 public import Pi1.Flock.Core.Fields
-public import Pi1.Ids.RingIn
-public import Pi1.Ids.BTarget
+public import Pi1.Ids.RingSwitch.Inner
+public import Pi1.Ids.TowerNet.Target
 public import Pi1.Complete.Core.Batch.Inner.Compose
 
 /-!
@@ -21,9 +21,9 @@ whose `q_flock` block is `z` (`ringInnerHolds_honest`, `RingInnerHolds` of `Pi1.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound UniStatement
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds UniStatement
 open Pi1.Sound.Code Pi1.Ids
 
 /-! ## Bits -/
@@ -55,7 +55,7 @@ theorem bitE_eq_cellBit (w : UInt64) (i : ℕ) (hi : i < 64) :
 /-- **A word in `E`** is its bits weighted by the powers of `x`. -/
 theorem ofK_ofLane_bits (w : UInt64) :
     ofK (K.ofLane w) = ∑ i ∈ range 64, ofK (g ^ i) * bitE w i := by
-  rw [FlockSound.ofK_eq_sum_cellBit]
+  rw [Pi1.Flock.ofK_eq_sum_cellBit]
   rw [show (2 : ℕ) ^ Lv42.Parameters.Flock.kSkip = 64 from rfl, Fin.sum_univ_eq_sum_range
     (fun i ↦ ofK (g ^ i) * Lv42.Protocol.cellBit (K.ofLane w) i) 64]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
@@ -117,11 +117,11 @@ theorem slices_getD (z : Array UInt64) (new c : List E) (hnew : new.length = 11)
 /-! ## The target -/
 
 theorem phiT_mul_bitE (f : ℕ → E) (n : ℕ) (a : E) (w : UInt64) (i : ℕ) :
-    FlockSound.Uni.phiT f n (a * bitE w i) = FlockSound.Uni.phiT f n a * bitE w i := by
+    Pi1.Flock.Uni.phiT f n (a * bitE w i) = Pi1.Flock.Uni.phiT f n a * bitE w i := by
   unfold bitE
   split
   · rw [mul_one, mul_one]
-  · rw [mul_zero, mul_zero, FlockSound.Uni.phiT_zero]
+  · rw [mul_zero, mul_zero, Pi1.Flock.Uni.phiT_zero]
 
 /-- **The ring switch's target of the honest slices** at a map of six: `Σ_k d_k ẑ(φ^k(p))`, `p` the slices' point
 `new.reverse ++ c`, `d` the map's tower coefficients, `ẑ` the multilinear extension of `z`'s words in `K`. -/
@@ -129,31 +129,31 @@ theorem target_honest (z : Array UInt64) (new c rm : List E) (hnew : new.length 
     targetE (new.foldl foldTop (zFold z (eqTable c))).toList rm =
       ∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
         ∑ x ∈ range (2 ^ (11 + c.length)),
-          cubeEq (UniSound.twist (new.reverse ++ c) k) (11 + c.length) x * ofK (K.ofLane z[x]!) := by
+          cubeEq (Pi1.Rounds.twist (new.reverse ++ c) k) (11 + c.length) x * ofK (K.ofLane z[x]!) := by
   set S := new.foldl foldTop (zFold z (eqTable c)) with hSdef
   set n := 11 + c.length with hn
   set p := new.reverse ++ c with hp
   set f : ℕ → E := fun j ↦ rm.getD j 0 with hf
   have hS : S.size = 64 := by
     rw [hSdef, foldTops_size, zFold_size, hnew]; rfl
-  rw [TowerNet.targetE_eq _ _ (by simp [hS]) hrm, FlockSound.Uni.towerTarget_eq]
-  have hs : ∀ i ∈ range 64, ofK (g ^ i) * FlockSound.Uni.phiT f 6 (S.toList.getD i 0) =
-      ∑ x ∈ range (2 ^ n), FlockSound.Uni.phiT f 6 (cubeEq p n x) * (ofK (g ^ i) * bitE z[x]! i) := by
+  rw [TowerNet.targetE_eq _ _ (by simp [hS]) hrm, Pi1.Flock.Uni.towerTarget_eq]
+  have hs : ∀ i ∈ range 64, ofK (g ^ i) * Pi1.Flock.Uni.phiT f 6 (S.toList.getD i 0) =
+      ∑ x ∈ range (2 ^ n), Pi1.Flock.Uni.phiT f 6 (cubeEq p n x) * (ofK (g ^ i) * bitE z[x]! i) := by
     intro i hi
-    rw [FlockSound.Uni.toList_getD, hSdef, slices_getD z new c hnew i (Finset.mem_range.mp hi),
-      FlockSound.Uni.phiT_sum, Finset.mul_sum]
+    rw [Pi1.Flock.Uni.toList_getD, hSdef, slices_getD z new c hnew i (Finset.mem_range.mp hi),
+      Pi1.Flock.Uni.phiT_sum, Finset.mul_sum]
     refine Finset.sum_congr rfl fun x _ ↦ ?_
     rw [phiT_mul_bitE]
     ring
   rw [Finset.sum_congr rfl hs, Finset.sum_comm]
-  have hx : ∀ x ∈ range (2 ^ n), ∑ i ∈ range 64, FlockSound.Uni.phiT f 6 (cubeEq p n x) * (ofK (g ^ i) * bitE z[x]! i) =
+  have hx : ∀ x ∈ range (2 ^ n), ∑ i ∈ range 64, Pi1.Flock.Uni.phiT f 6 (cubeEq p n x) * (ofK (g ^ i) * bitE z[x]! i) =
       ∑ k ∈ range 64, (Flock.towerCoefficients rm).getD k 0 *
-        (cubeEq (UniSound.twist p k) n x * ofK (K.ofLane z[x]!)) := by
+        (cubeEq (Pi1.Rounds.twist p k) n x * ofK (K.ofLane z[x]!)) := by
     intro x _
-    rw [← Finset.mul_sum, ← ofK_ofLane_bits, FlockSound.Uni.phiT_expand, show (2 : ℕ) ^ 6 = 64 by norm_num,
+    rw [← Finset.mul_sum, ← ofK_ofLane_bits, Pi1.Flock.Uni.phiT_expand, show (2 : ℕ) ^ 6 = 64 by norm_num,
       Finset.sum_mul]
     refine Finset.sum_congr rfl fun k hk ↦ ?_
-    rw [FlockSound.Uni.towerCoefficients_getD rm k (Finset.mem_range.mp hk), FlockSound.Uni.cubeEq_twist]
+    rw [Pi1.Flock.Uni.towerCoefficients_getD rm k (Finset.mem_range.mp hk), Pi1.Flock.Uni.cubeEq_twist]
     ring
   rw [Finset.sum_congr rfl hx, Finset.sum_comm]
   refine Finset.sum_congr rfl fun k _ ↦ ?_
@@ -195,6 +195,6 @@ theorem ringInnerHolds_dep (D : Dep) (hV : batchV D.shape ≤ 64) (rm MP : List 
   exact ringInnerHolds_honest _ rm _ (qfOff D.shape) MP a z new c hnew hrm hV (limbsSmall_of D.shape hV .c1)
     hl ha hi (layoutVars D.shape .c1) hMPt hq
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

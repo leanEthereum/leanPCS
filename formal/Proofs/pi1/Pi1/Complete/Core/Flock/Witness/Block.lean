@@ -15,7 +15,7 @@ and `0` at every word neither a port word of a constant or lin-id row nor a roun
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockWitness
+namespace Pi1.Complete.Core.Flock.Witness
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Spec.Pi1.Keccak Pi1.Complete.Core.Trace.Copies
 
@@ -66,7 +66,7 @@ theorem roundSteps_keep (w : ℕ) (L : List ℕ) :
 /-- Round `j` writes its products at `tWord j l`. -/
 theorem roundStep_t (j l : ℕ) (hj : j < rounds) (hl : l < lanes) (zs : Array UInt64 × Array UInt64)
     (hz : zs.1.size = 2048) : (roundStep zs j).1[tWord j l]? = some (round zs.2 j).2.1[l]! := by
-  have hlt := Pi1.Complete.FlockWitness.tWord_lt hj hl
+  have hlt := Pi1.Complete.Core.Flock.Witness.tWord_lt hj hl
   rw [roundStep_eq]
   dsimp only
   refine fold_hit _ (fun i w ↦ tWord j i = w ∨ stateWord (j : Int) i = w) _ 2048 ?_ ?_ l _ ?_ _ _ hz
@@ -172,7 +172,7 @@ theorem roundSteps_state (input : Array UInt64) (j : ℕ) :
 /-- **Round `j`'s products** at `tWord j l`. -/
 theorem blockWords_t (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (hl : l < lanes) :
     (blockWords input)[tWord j l]? = some (round (stateAt input j) j).2.1[l]! := by
-  have hlt := Pi1.Complete.FlockWitness.tWord_lt hj hl
+  have hlt := Pi1.Complete.Core.Flock.Witness.tWord_lt hj hl
   rw [blockWords_eq_bw]
   unfold bw
   rw [fold_other _ (fun l w ↦ portWord l roleV = w) _ (fun z i hi ↦ write1_ne _ _ z i _ hi) _ _ (fun i hi hW ↦ by
@@ -218,6 +218,6 @@ theorem blockWords_state (input : Array UInt64) {j l : ℕ} (hj : j < rounds) (h
   rw [hw, blockWords_copy input hj hl, stateAt_succ]
   rfl
 
-end Pi1.Complete.FlockWitness
+end Pi1.Complete.Core.Flock.Witness
 
 end

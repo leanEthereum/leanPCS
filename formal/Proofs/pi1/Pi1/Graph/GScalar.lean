@@ -191,7 +191,8 @@ theorem sim_samples {w : Val} (count : Nat) :
 theorem sim_successorsTake {w : Val} {first : Nat} {first' : E} (h : Rel.R w first first')
     {next : Nat → RecordM Nat} {next' : E → ChannelM Id E}
     (hn : ∀ w' a a', w.Le w' → Rel.R w' a a' → SimAt env w' (next a) (next' a')) (count : Nat) :
-    SimAt env w (successorsTake (M := RecordM) first next count) (successorsTake (M := ChannelM Id) first' next' count) := by
+    SimAt env w (successorsTake (M := RecordM) first next count)
+        (successorsTake (M := ChannelM Id) first' next' count) := by
   unfold successorsTake
   refine SimAt.ite _ (fun _ ↦ SimAt.pure List.Forall₂.nil) fun _ ↦ ?_
   refine SimAt.bind (SimAt.foldlM (σ := Array Nat × Nat) (σ' := Array E × E)
@@ -239,7 +240,8 @@ theorem sim_coordinatesAt {w : Val} {t : Nat} {t' : E} (h : Rel.R w t t') (funct
 /-- `activeVanishingFromBits` on the recorder simulates it on `E`. -/
 theorem sim_activeVanishingFromBits {w : Val} {ws bs : List Nat} {ws' bs' : List E} (hw : Rel.R w ws ws')
     (hb : Rel.R w bs bs') (r : Nat) :
-    SimAt env w (activeVanishingFromBits (M := RecordM) ws bs r) (activeVanishingFromBits (M := ChannelM Id) ws' bs' r) := by
+    SimAt env w (activeVanishingFromBits (M := RecordM) ws bs r)
+        (activeVanishingFromBits (M := ChannelM Id) ws' bs' r) := by
   unfold activeVanishingFromBits
   sstep sim_one
   sstep (sim_add (rel_getElem! Rel.default (by assumption) r) (by assumption))
@@ -266,8 +268,12 @@ theorem sim_vanishingRatio {w : Val} {ws : List Nat} {ws' : List E} (hw : Rel.R 
   sstep (sim_add (rel_getElem! Rel.default (by assumption) _) (by assumption))
   exact sim_mul (by assumption) (by assumption)
 
-macro_rules | `(tactic| ssum) => `(tactic| ((refine SimAt.bind (sim_sumMap (by srel) (fun _ _ _ hw hg ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
-macro_rules | `(tactic| ssum) => `(tactic| ((refine SimAt.bind (sim_sumMap (rel_data_list _) (fun _ _ _ hw hg ↦ ?_)) (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| ssum) => `(tactic|
+    ((refine SimAt.bind (sim_sumMap (by srel) (fun _ _ _ hw hg ↦ ?_))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (rel_up hw; rel_split; sauto) | (rel_up hw'; rel_split)))
+macro_rules | `(tactic| ssum) => `(tactic|
+    ((refine SimAt.bind (sim_sumMap (rel_data_list _) (fun _ _ _ hw hg ↦ ?_))
+        (fun _ _ _ hw' _ ↦ ?_)) <;> first | (cases Rel.Data.eq hg; rel_up hw; sauto) | (rel_up hw'; rel_split)))
 
 end Pi1.Graph
 

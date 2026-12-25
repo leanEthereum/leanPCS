@@ -18,7 +18,7 @@ the chain's count of a narrow round is the PIOP's error over uniform challenges 
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock
 
 /-! ## The batch's state reads its challenges through `nw` -/
 
@@ -79,7 +79,7 @@ theorem pairBatchRec3_narrow (np : ℕ) (P : ProdSum) (t : E) (rs : List (List E
 
 section States
 
-variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : KF.TerminalSpecK F)
+variable {F : KeccakVm.KeccakFlockSpec} {St : Type} {rel : St → Stk → Prop} {κ : ℕ} (hT : Keccak.TerminalSpecK F)
   {np : ℕ} (I : UniIdsK3 F rel (kFlockRbr3 F hT κ) np) (BR : PairBatch np)
   (hBR : ∀ P t rs m x, BR.St P t (rs ++ [(m, [narrowE x])]) ↔ BR.St P t (rs ++ [(m, [x])]))
 include hBR

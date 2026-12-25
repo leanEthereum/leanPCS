@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Bad.Bus.Draw
-public import Pi1.Complete.Glue.Prefix.Sizes
+public import Pi1.Complete.Core.Trace.Sizes
 public import Pi1.Complete.Glue.Stages
 public import Pi1.Complete.Core.Trace.Honest
 

@@ -10,7 +10,7 @@ public import Pi1.Complete.Core.Flock.Main
 
 Flock's prover (`Spec/Pi1/Prover/Flock.lean`) draws the skip's challenge, one a zerocheck round, the lincheck's `α`
 and one a lincheck round, and writes the coset's `8` values, two a round, `v_a`, `v_b` and the `64` slices
-(`Pi1.Complete.FlockCore.cosetValues_length`, `FlockCore.zFold_size`, `FlockCore.linRounds_length`):
+(`Core.Flock.cosetValues_length`, `Core.Flock.zFold_size`, `Core.Flock.linRounds_length`):
 **`wcost_flockProve`**.
 -/
 
@@ -61,7 +61,7 @@ theorem walw_linRounds : ∀ (count : Nat) (rs : List E) (u v : Array E),
     unfold linRounds
     refine walw_bind_true fun _ ↦ walw_bind_true fun _ ↦ walw_bind_true fun r ↦ fun c ↦
       PcsUse.Always.mono (fun x hx ↦ ?_) (walw_linRounds count _ _ _ c)
-    rw [hx, FlockCore.foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
+    rw [hx, Core.Flock.foldTop_size, Nat.div_div_eq_div_mul, Nat.pow_succ, Nat.mul_comm]
 
 /-! ## Flock's prover -/
 
@@ -79,7 +79,8 @@ theorem wcost_zerocheckProve (logN : Nat) (eqFirst : E) (z : Array UInt64) (hn :
     rw [List.length_append, fixedChallenges_length, powSquares_length]
     simp only [nFixedChallenges]
     omega
-  refine WCost.mono (wcost_bind ((wcost_sendAll _).mono le_rfl (le_of_eq (by rw [Pi1.Complete.FlockCore.cosetValues_length])) le_rfl)
+  refine WCost.mono
+    (wcost_bind ((wcost_sendAll _).mono le_rfl (le_of_eq (by rw [Core.Flock.cosetValues_length])) le_rfl)
     fun _ ↦ wcost_bind wcost_sampleW fun zSkip ↦ wcost_bind (wcost_zcRounds _ [] _ _ _) (fun res ↦ ?tail)
       (S2 := 0) (W2 := 48) (C2 := 0))
     ?_ ?_ ?_
@@ -102,7 +103,7 @@ theorem wcost_lincheckProve (zSkip : E) (chi : List E) (z : Array UInt64) :
     (Q := fun o ↦ o.2.size = 64)
     (fun c ↦ PcsUse.Always.mono (fun r hr ↦ by
       simp only at hr
-      rw [hr, FlockCore.zFold_size]
+      rw [hr, Core.Flock.zFold_size]
       rfl) (walw_linRounds _ _ _ _ c))
     (fun res hres ↦ ?tail) (S2 := 0) (W2 := 24 * 64) (C2 := 0) le_rfl le_rfl le_rfl)
     ?_ ?_ ?_

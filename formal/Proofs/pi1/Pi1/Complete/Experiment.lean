@@ -38,7 +38,8 @@ def acceptsG {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) 
     return attempt.openings.map Prod.fst == claims && claims.all Spec.Frame.wellFormed && verdicts.all id
 
 theorem acceptsWith_eq (deployment : Deployment) (setup : LeanPcs.Commitment) (attempt : Attempt) :
-    acceptsWith Rpm.queryPermutation deployment setup attempt = acceptsG Rpm.queryPermutation deployment setup attempt :=
+    acceptsWith Rpm.queryPermutation deployment setup attempt =
+        acceptsG Rpm.queryPermutation deployment setup attempt :=
   rfl
 
 /-! ## The staged prover's stops -/

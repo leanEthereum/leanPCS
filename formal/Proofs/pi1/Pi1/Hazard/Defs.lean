@@ -3,7 +3,7 @@ module
 
 public import Pi1.Hazard.Split
 public import Pi1.Ids.Model
-public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Eval.Kinds
 public import Spec.Pi1.Record
 public import Security.Pi1
 
@@ -35,8 +35,8 @@ def colVars (layouts : List (Commitment × StackLayout)) (col : Column) : Nat :=
   (((Sound.Code.layoutOf layouts col.commitment).limbs col).head?.map (·.2.1)).getD 0
 
 /-- **The relations at `t` are safe to merge by node**: each relation's kind (`Pi1.Ids.Kind`, at the digits
-`digitsAt shape t`, `y(t)` and Flock's point `fp`); each term on its relation's commitment; each term but a slot at a point
-at least as long as its column's variables. -/
+`digitsAt shape t`, `y(t)` and Flock's point `fp`); each term on its relation's commitment; each term but a slot at a
+point at least as long as its column's variables. -/
 def MergeSafe (shape : Shape) (layouts : List (Commitment × StackLayout)) (t : E) (fp : List E)
     (rels : List (Relation E)) : Prop :=
   (∀ r ∈ rels, Pi1.Ids.Kind (Pi1.Sound.Code.digitsAt shape t) (Pi1.Ids.yOf shape t) fp r) ∧

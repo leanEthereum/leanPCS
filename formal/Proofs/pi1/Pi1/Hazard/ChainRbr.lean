@@ -3,8 +3,8 @@ module
 
 public import Pi1.Hazard.ChainProg
 public import Pi1.Sound.Chain.Sound
-public import Pi1.Ids.ZbNe
-public import Pi1.Ids.Shapes
+public import Pi1.Ids.Functionals.ZbNe
+public import Pi1.Ids.Checks.Shapes
 
 /-!
 # The merge hazard as a chain lost at the start and won at the end
@@ -22,7 +22,7 @@ reference shapes, `zBad_ne_zero`, `natDegree_zBad_le`).
 
 namespace Pi1.Hazard
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Pi1.Sound.Rate
   Pi1.Sound.Chain Polynomial
 
 /-! ## `Z_bad` at the reference shapes -/
@@ -82,7 +82,8 @@ def chalsAt (q : Op Words) (j : ℕ) : List E := ((q[j]?).map (·.2)).getD []
 `Z_bad` at Flock's point of the rounds before it. -/
 def HitOp (shape : Shape) (q : Op Words) : Prop :=
   c2Round shape < q.length ∧ (Pi1.Ids.zBad shape
-    ((flockPointE (kappa shape) (doneOfOp (q.take (c2Round shape)))).getD 0 0)).eval ((chalsAt q (c2Round shape))[0]!) = 0
+    ((flockPointE (kappa shape) (doneOfOp (q.take (c2Round shape)))).getD 0 0)).eval
+        ((chalsAt q (c2Round shape))[0]!) = 0
 
 /-- **The merge hazard's round-by-round state**: `HitOp` before and after a round's challenges. -/
 def hazardR (shape : Shape) : RbrPiop (hazardSpec shape).rounds Unit Words where

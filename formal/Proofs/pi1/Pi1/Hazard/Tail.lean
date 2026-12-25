@@ -210,7 +210,8 @@ theorem sim_combineAll {w : Val} {shape : Shape} {outN : RelsOut Nat} {outE : Re
   rw [htag, hv _ hrho.1] at hv1
   rw [hrun]
   dsimp only
-  refine ⟨out, combineAllT (tagRels w.v outN.relations.toList) (w.v outN.rho), rfl, hg1, hle1, Nat.le_of_eq hfix1.cursor.symm, by simp [hfix1.roots], ?_,
+  refine ⟨out, combineAllT (tagRels w.v outN.relations.toList) (w.v outN.rho), rfl, hg1, hle1,
+      Nat.le_of_eq hfix1.cursor.symm, by simp [hfix1.roots], ?_,
     ringAll_of hf (projRels_of_rel hrels).symm hv1, Or.inr ?_⟩
   · rw [← hv1]
     exact rel_mapAll hg1 hb1

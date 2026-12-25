@@ -14,7 +14,7 @@ terms elaborate as the prover's and `cosetValues_eq` is `rfl`.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver
 
@@ -59,6 +59,6 @@ def cvLoop (N : Nat) (a b c : Array UInt64) (table : Array (Array K)) (products 
 theorem cosetValues_eq (n : Nat) (r : List E) (a b c : Array UInt64) :
     cosetValues n r a b c = cvLoop (2 ^ (n - 3)) a b c tableOf productsOf (lowOf r) (restOf r) := rfl
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

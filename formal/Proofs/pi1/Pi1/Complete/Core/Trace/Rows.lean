@@ -176,7 +176,7 @@ theorem instrRow_ok {env : TraceEnv} (hp : PowOk env) {pc fp bc : K} (hbc : bc �
     obtain ⟨rfl, -, rfl⟩ := he
     obtain ⟨hl, hM, hsz⟩ := readWords_mults hp hrs
     simp only [List.length_append, List.length_map, List.length_range, stateCells] at hl
-    refine ⟨⟨by simp [Pi1.Complete.Core.Trace.Copies.length_stateLanes, hl, w5, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
+    refine ⟨⟨by simp [Copies.length_stateLanes, hl, w5, Instr.opcode, Opcode.index], fun c hc ↦ ?_,
       fun h ↦ absurd h (by simp [Instr.opcode, Opcode.index, opJump])⟩, hsz⟩
     rw [show (Instr.sha3 om0 om1 om2 om3 otail ocap oout).opcode.index = ((5 : Fin 6) : ℕ) from rfl,
       countCols] at hc

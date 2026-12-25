@@ -12,7 +12,7 @@ import all Init.Data.Repr
 /-!
 # The tables' flushes, by the kernel
 
-`Core.Values.flushesAgree` (evaluated check of the six tables' flushes) holds, by the kernel
+`Pi1.Complete.Core.Rel.Values.flushesAgree` (evaluated check of the six tables' flushes) holds, by the kernel
 (`flushesAgree_eq`), as `Phase/Count.lean`'s `readsAgree_eq`.
 -/
 
@@ -20,8 +20,8 @@ import all Init.Data.Repr
 
 namespace Pi1.Complete.Glue
 
-/-- **The tables' flushes as the readings need** (`Core.Values.flushesAgree`, evaluated by the kernel). -/
-theorem flushesAgree_eq : Core.Values.flushesAgree = true := by decide +kernel
+/-- **The tables' flushes as the readings need** (`Core.Rel.Values.flushesAgree`, evaluated by the kernel). -/
+theorem flushesAgree_eq : Core.Rel.Values.flushesAgree = true := by decide +kernel
 
 end Pi1.Complete.Glue
 

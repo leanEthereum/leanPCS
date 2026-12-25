@@ -63,7 +63,7 @@ def chainSpec (fold : Fold) : ChainSpec Unit where
   label _ := some ()
 
 /-- **Nothing won**: the round-by-round argument at which π1's chain's bad answers are only its other bad answers. -/
-def rTriv (fold : Fold) : UniSound.RbrPiop (chainSpec fold).rounds Unit Words where
+def rTriv (fold : Fold) : Pi1.Rounds.RbrPiop (chainSpec fold).rounds Unit Words where
   pre _ _ _ := False
   post _ _ _ _ := False
   pre_post _ _ _ _ _ h := h

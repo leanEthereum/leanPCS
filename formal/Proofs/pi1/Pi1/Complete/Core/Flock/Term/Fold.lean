@@ -12,21 +12,21 @@ public import Pi1.Complete.Core.Flock.Algebra
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-- On the low half, adding a coordinate `r` multiplies `cubeEq` by `1 + r`. -/
 theorem cubeEq_snoc_low (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length) :
     cubeEq (ps ++ [r]) (ps.length + 1) x = cubeEq ps ps.length x * (1 + r) := by
-  rw [FlockSound.Uni.tx_cubeEq_snoc, Nat.testBit_lt_two_pow hx]
+  rw [Pi1.Flock.Uni.tx_cubeEq_snoc, Nat.testBit_lt_two_pow hx]
   simp
 
 /-- On the high half, adding a coordinate `r` multiplies `cubeEq` by `r`. -/
 theorem cubeEq_snoc_high (ps : List E) (r : E) {x : ℕ} (hx : x < 2 ^ ps.length) :
     cubeEq (ps ++ [r]) (ps.length + 1) (2 ^ ps.length + x) = cubeEq ps ps.length x * r := by
-  rw [FlockSound.Uni.tx_cubeEq_snoc, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hx,
-    FlockSound.Uni.tx_cubeEq_two_pow_add]
+  rw [Pi1.Flock.Uni.tx_cubeEq_snoc, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hx,
+    Pi1.Flock.Uni.tx_cubeEq_two_pow_add]
   simp only [Bool.not_false, ↓reduceIte]
   linear_combination (cubeEq ps ps.length x) * Base.two_eq_zero_E
 
@@ -54,6 +54,6 @@ theorem foldTops_getD : ∀ (new : List E) (a : ℕ) (t : Array E), t.size = 2 ^
       show i + 2 ^ a * (2 ^ rest.length + w) = 2 ^ (a + rest.length) + (i + 2 ^ a * w) by ring]
     ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

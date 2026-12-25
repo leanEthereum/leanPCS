@@ -28,7 +28,7 @@ remaining `n` variables are a sumcheck of `zcFun z` (individual degree `2`) from
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -175,6 +175,6 @@ theorem indDeg_zcFun (node : Bool × ι → F) (A B Z : ι → Cube n → F) (z 
     IndDeg.sum univ fun i _ ↦ (indDeg_mle (t i)).const_mul _
   exact ((hv A).mul (hv B)).add ((hv Z).mono (by norm_num))
 
-end FlockSound
+end Pi1.Flock
 
 end

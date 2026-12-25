@@ -3,7 +3,7 @@ module
 
 public import Pi1.Complete.Glue.Placed.Cols
 public import Pi1.Complete.Core.Rel.Statement
-public import Pi1.Ids.EvalKinds
+public import Pi1.Ids.Eval.Kinds
 import Base.Facts
 
 /-!
@@ -159,7 +159,8 @@ theorem rplaced_c1 {X : Shape} {r : Relation E} (h : ∀ tm ∈ r.terms, CPlaced
   ⟨⟨.c1, fun tm htm ↦ (h tm htm).1⟩, fun tm htm ↦ (h tm htm).2⟩
 
 /-- **Every relation at `t` is placed**, at a shape with the main and heap facts. -/
-theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi : Bytes) (alphas : List E) (hα : alphas.length = 4) (beta gamma t : E)
+theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi : Bytes) (alphas : List E)
+    (hα : alphas.length = 4) (beta gamma t : E)
     (vals : List E) : ∀ r ∈ relationsWith X pi alphas beta gamma t vals, RPlaced X r := by
   have hh := h_lt_digitCount X
   have hwl : (digitsAt X t).length = digitCount X := digitsAt_length X t
@@ -184,7 +185,8 @@ theorem relationsWith_placed {X : Shape} (hM : MainShape X) (hH : HeapOK X) (pi 
       exact ⟨rfl, tplaced_of (colIn_memory (by simp at hk; omega)) (le_take_len hM t hM.lm)⟩
     · exact rplaced_single _ _ _ _ colIn_bytecodeFinal (le_take_len hM t hM.lb)
     · exact rplaced_single _ _ _ _ colIn_tuple (by
-        show X.logBytecode + 4 ≤ (alphas ++ (digitsAt X t).take X.logBytecode).length; rw [List.length_append, take_len hM t hM.lb, hα]; omega)
+        show X.logBytecode + 4 ≤ (alphas ++ (digitsAt X t).take X.logBytecode).length;
+            rw [List.length_append, take_len hM t hM.lb, hα]; omega)
     · exact rplaced_c1 (constraintRelationE_placed hM _ _ _ _ _)
   · exact rplaced_single _ _ _ _ colIn_heap (le_take_len hM t hh.le)
   · refine ⟨⟨.c2, fun tm htm ↦ ?_⟩, fun tm htm ↦ ?_⟩

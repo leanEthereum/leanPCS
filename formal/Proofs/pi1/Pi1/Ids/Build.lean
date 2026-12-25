@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 public import Pi1.Piop.Bus
 public import Pi1.Piop.Sound4b
 
@@ -27,10 +27,10 @@ verifier's (`Pi1.Sound.Code`), the Keccak VM's or the deployment's definitions:
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound UniStatement Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop Finset
 open scoped ENNReal
 
-variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable {F : _root_.KeccakVm.KeccakFlockSpec} (D : Dep) (hT : Pi1.Flock.Keccak.TerminalSpecK F)
 
 /-- **The bridges** of π1-rec4's identity model at a deployment. -/
 structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3Instance}
@@ -38,13 +38,13 @@ structure Bridges4 (rel : St4 → Stk → Prop) {inst : St4 → Lv42.Protocol.M3
     (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
     (d n degBad np : ℕ) : Prop where
   batchSmall : batchV D.shape ≤ 64
-  relOf : ∀ s c, B.MainHolds s c → UniKeccakSound.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
+  relOf : ∀ s c, B.MainHolds s c → Pi1.Flock.KFlockHolds F D.κ (qf D.shape D.κ c) → rel s c
   mainOfPolys : ∀ s c1 ch fd c2, (∀ Q ∈ P s c1 ch fd c2, Q = 0) → B.MainOK s c1 (expandCh ch)
   degBound : ∀ s c1 ch fd c2, ((P s c1 ch fd c2).map Polynomial.natDegree).sum ≤ d
   diffsEval : ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
     ∀ Q ∈ P s c1 ch fd c2, Q.eval t = 0
   diffsFlock : ∀ s c1 ch fd c2 t vals, (∀ x ∈ diffs D s c1 ch fd c2 t vals, ∀ y ∈ x, y = 0) →
-    UniKeccakSound.FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out fd [])
+    Pi1.Flock.FlockEndHoldsK (qf D.shape D.κ c1) ((kFlockRbr3 F hT D.κ).prog.out fd [])
   relCount : ∀ s ch fd t vals, (relsAt D s ch fd t vals).length ≤ n
   zbNe : ∀ fd, zb D fd ≠ 0
   zbDeg : ∀ fd, (zb D fd).natDegree ≤ degBad
@@ -81,7 +81,8 @@ theorem prod_vars (s : St4) (c1 : Stk) (ch : List E) (fd : Done) (c2 : Stk) (t :
 
 /-- **The batch's start**: `Σ_u g(u) + target` is the `λ`-combination of the commitments' `ρ`-combinations of their
 relations' differences. -/
-theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layoutOf D.shape c)) (s : St4) (c1 : Stk) (ch : List E) (fd : Done)
+theorem batch_start (hV : batchV D.shape ≤ 64) (hL : ∀ c, LimbsSmall (layoutOf D.shape c)) (s : St4) (c1 : Stk)
+    (ch : List E) (fd : Done)
     (c2 : Stk) (t : E) (vals : List E) (ρ l : E) :
     (prod D s c1 ch fd c2 t vals ρ l).T [] + target D s c1 ch fd c2 t vals ρ l =
       powComb ((diffs D s c1 ch fd c2 t vals).map fun d ↦ powComb d ρ) l := by
@@ -133,7 +134,8 @@ noncomputable def ids4 {rel : St4 → Stk → Prop} {inst : St4 → Lv42.Protoco
   prod := prod D
   prod_vars s c1 ch fd c2 t vals ρ l := by rw [prod_vars]; exact br.vars
   target := target D
-  batch_start s c1 ch fd c2 t vals ρ l _ := batch_start D br.batchSmall (limbsSmall_of D.shape br.batchSmall) s c1 ch fd c2 t vals ρ l
+  batch_start s c1 ch fd c2 t vals ρ l _ :=
+      batch_start D br.batchSmall (limbsSmall_of D.shape br.batchSmall) s c1 ch fd c2 t vals ρ l
 
 end Pi1.Ids
 

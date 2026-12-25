@@ -17,10 +17,10 @@ its push the same with count `1`, and the identity is the exact numerator's at `
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov)
 
 /-! ## The verifier's pulls and pushes -/
@@ -145,6 +145,6 @@ theorem used_of_alg (hH : HeapFacts trace program (eqTableE (busSquares c 4)) be
 
 end Rels
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

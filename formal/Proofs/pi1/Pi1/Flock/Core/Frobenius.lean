@@ -18,8 +18,8 @@ public import Mathlib.Algebra.BigOperators.Fin
 The ring switch's map `Φ` applies stages `a ↦ a + f · a^(2^s)` (`stagedMap`), a shift `s` and a
 challenge `f` each, in the order of the list of shifts: leanVM's `32, 16, 8, 4, 2, 1`
 (`flock.rs`'s `RING_MAP_SHIFTS`) or the tower order `1, 2, 4, 8, 16, 32` (`ring_tower.rs`). For weights `w`
-and a family `b`, `π_k(b) = Σ_i w_i b_i^(2^k)` (`frobPair`); one stage of shift `s` sends `π_k` to `π_k + f^(2^k) π_(k + s)`. The final value `Σ_i w_i Φ(b_i)` is `π_0`
-after every stage.
+and a family `b`, `π_k(b) = Σ_i w_i b_i^(2^k)` (`frobPair`); one stage of shift `s` sends `π_k` to
+`π_k + f^(2^k) π_(k + s)`. The final value `Σ_i w_i Φ(b_i)` is `π_0` after every stage.
 
 **The relevant twists** (`rel`): after the last stage only `π_0` matters; before a stage of shift
 `s`, the twists `k` and `k + s` for every `k` relevant after it. If some relevant `π_k` is nonzero
@@ -33,7 +33,7 @@ orders the relevant twists before the first stage are all of `0, …, 63` (`rang
 Characteristic two throughout.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Finset
 
@@ -220,6 +220,6 @@ theorem ring_escape (s : Finset ι) (w : ι → F) : ∀ (sh : List ℕ) (b : ι
 
 end Bad
 
-end FlockSound
+end Pi1.Flock
 
 end

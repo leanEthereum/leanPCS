@@ -199,7 +199,8 @@ theorem sim_reduceRels {w : Val} (shape : Shape) (hvalid : shape.validate = true
   rel_split
   gauto
   exact SimG.pure (fun l ↦ List.prefix_refl l)
-    ⟨by srel, by srel, by srel, rfl, by srel, by srel, by srel, by srel, by srel⟩ fun w' hw' ↦ ⟨o1, o2, Rel.mono hw' htag1, Rel.mono hw' htag2⟩
+    ⟨by srel, by srel, by srel, rfl, by srel, by srel, by srel, by srel, by srel⟩ fun w' hw' ↦
+        ⟨o1, o2, Rel.mono hw' htag1, Rel.mono hw' htag2⟩
 
 end Pi1.Graph
 

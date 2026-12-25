@@ -18,9 +18,9 @@ coefficients (**`tree_holds`**).
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov nov_split nov_extend nov_single)
 
 /-- The tree's numerator `w_1 (T ∘ S + T · T ∘ (X + 1))` of the heap's polynomial `T`. -/
@@ -30,7 +30,8 @@ noncomputable def treeNumerator (T : E[X]) : E[X] := digitPoly 1 * (T.comp (digi
 tree quotient's first chunk `nov 0 h q`, its second `q (2^h)`, the heap's value `T(t)`, and the quotient exact. -/
 theorem tree_holds (st : Stacks) {h n N : ℕ} (hh : 0 < h) (hn : h + 1 ≤ n) (hN : h < N) (t heapValue : E)
     (hv q : ℕ → E)
-    (hH : ∀ (p : List E) (x : E), (∀ l < h, p.getD l 0 = QuotientSecurity.sq^[l] x) → columnAt (st .c2) .heap p = (nov 0 h hv).eval x)
+    (hH : ∀ (p : List E) (x : E), (∀ l < h, p.getD l 0 = QuotientSecurity.sq^[l] x) → columnAt (st .c2) .heap p =
+        (nov 0 h hv).eval x)
     (hQ0 : ∀ (p : List E) (x : E), (∀ l < h, p.getD l 0 = QuotientSecurity.sq^[l] x) →
       columnAt (st .c2) (.treeQuotient 0) p = (nov 0 h q).eval x)
     (hQ1 : columnAt (st .c2) (.treeQuotient 1) [] = q (2 ^ h))
@@ -62,7 +63,8 @@ theorem tree_holds (st : Stacks) {h n N : ℕ} (hh : 0 < h) (hn : h + 1 ≤ n) (
     simp
   have hev := congrArg (Polynomial.eval t) hexact
   rw [treeNumerator, hQ] at hev
-  simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_comp, digitPoly_eval, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_one] at hev
+  simp only [Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_comp, digitPoly_eval, Polynomial.eval_C,
+      Polynomial.eval_X, Polynomial.eval_one] at hev
   unfold RelationHolds
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
   rw [termValue_term st _ hc, termValue_term st _ hc, termValue_term st _ hc0, termValue_term st _ hc1,
@@ -72,8 +74,10 @@ theorem tree_holds (st : Stacks) {h n N : ℕ} (hh : 0 < h) (hn : h + 1 ≤ n) (
   have hS1 : QuotientSecurity.sq^[1] t = QuotientSecurity.sq t := rfl
   rw [hS1] at hev
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
-  linear_combination hev + (QuotientSecurity.sq^[h] t * (nov 0 h q).eval t + QuotientSecurity.sq^[h] t * QuotientSecurity.sq^[h] t * q (2 ^ h)) * h2
+  linear_combination hev +
+      (QuotientSecurity.sq^[h] t * (nov 0 h q).eval t + QuotientSecurity.sq^[h] t *
+      QuotientSecurity.sq^[h] t * q (2 ^ h)) * h2
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

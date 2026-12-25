@@ -300,7 +300,8 @@ theorem busBalanced_of {shape : Spec.Pi1.Shape} {program : Program} {publicInput
   simp only [List.map_append, List.map_map, List.map_cons, List.map_nil, Function.comp_def]
   have e1 : (traceOfState shape program publicInput witness sf).shape.logMemory = shape.logMemory := rfl
   have e2 : (traceOfState shape program publicInput witness sf).shape.logBytecode = shape.logBytecode := rfl
-  rw [e1, e2, memList_start sf hmsz, memList_final sf hmsz hm hpow, bcList_start (witness := witness), bcList_final sf hlb hb hpow, hstI,
+  rw [e1, e2, memList_start sf hmsz, memList_final sf hmsz hm hpow, bcList_start (witness := witness),
+      bcList_final sf hlb hb hpow, hstI,
     hstF]
   rw [List.perm_iff_count] at hinv hTP hTQ ⊢
   intro x

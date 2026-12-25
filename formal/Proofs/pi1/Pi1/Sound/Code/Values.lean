@@ -153,7 +153,8 @@ theorem foldlM_reads_var {σ α : Type} (f : σ → α → ChannelM m σ) (k : �
 
 /-- A read of a list's length of values, item by item. -/
 theorem mapM_nextScalar {α : Type} (l : List α) :
-    l.mapM (fun _ ↦ Channel.nextScalar (S := E) (M := ChannelM m)) = nextScalars (S := E) (M := ChannelM m) l.length := by
+    l.mapM (fun _ ↦ Channel.nextScalar (S := E) (M := ChannelM m)) =
+        nextScalars (S := E) (M := ChannelM m) l.length := by
   induction l with
   | nil => rfl
   | cons a l ih => rw [List.mapM_cons, ih, List.length_cons, nextScalars_succ]

@@ -2,6 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Heap.Fp
+import Base.Ntt.Novel
 
 /-!
 # The leaves
@@ -14,15 +15,12 @@ vanishes (`leafDen_ne`): every one is a pulled tuple's fingerprint, or a product
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
+open Base.Novel (getD_ofFn)
 
 /-! ## `leafRatios` -/
-
-theorem getD_ofFn {α : Type} {n : Nat} (f : Fin n → α) (d : α) {i : Nat} (hi : i < n) :
-    (Array.ofFn f).getD i d = f ⟨i, hi⟩ := by
-  simp [Array.getD_eq_getD_getElem?, hi]
 
 theorem getD_ofFn_out {α : Type} {n : Nat} (f : Fin n → α) (d : α) {i : Nat} (hi : ¬ i < n) :
     (Array.ofFn f).getD i d = d := by
@@ -37,7 +35,7 @@ theorem zeroChunk_false (rows : Nat) (den : Array E) (hden : ∀ i < den.size, d
     (Array.ofFn (n := den.size / rows) fun c ↦
       (List.range rows).any fun j ↦ den.getD (c.val * rows + j) 0 == 0).getD c false = false := by
   by_cases hc : c < den.size / rows
-  · rw [getD_ofFn _ _ hc]
+  · rw [getD_ofFn _ hc _]
     simp only [List.any_eq_false, List.mem_range, beq_iff_eq]
     intro j hj
     have hrows : 0 < rows := by omega
@@ -50,7 +48,7 @@ theorem getD_leafRatios (rows : Nat) (den num : Array E) (active : Nat → Bool)
     (hden : ∀ i < den.size, den.getD i 0 ≠ 0) {i : Nat} (hi : i < den.size) :
     (leafRatios rows den num active).getD i 0 = if active i then num.getD i 0 * (den.getD i 0)⁻¹ else 1 := by
   simp only [leafRatios]
-  rw [getD_ofFn _ _ hi]
+  rw [getD_ofFn _ hi _]
   simp only [zeroChunk_false rows den hden]
   cases active i <;> rfl
 
@@ -112,12 +110,12 @@ theorem leavesOf_spec (trace : Trace) (program : Spec.KeccakVm.Program) (weights
   | memory =>
     refine ⟨_, rfl, by simp [memoryLeaves, size_leafRatios, rOf], ?_⟩
     simp only [memoryLeaves]
-    exact key _ _ _ (by simp [rOf]) (by simp [rOf]) (fun i hi ↦ getD_ofFn _ _ hi) (fun i hi ↦ getD_ofFn _ _ hi)
+    exact key _ _ _ (by simp [rOf]) (by simp [rOf]) (fun i hi ↦ getD_ofFn _ hi _) (fun i hi ↦ getD_ofFn _ hi _)
       (fun _ _ h ↦ by simp at h)
   | bytecode =>
     refine ⟨_, rfl, by simp [bytecodeLeaves, size_leafRatios, rOf], ?_⟩
     simp only [bytecodeLeaves]
-    exact key _ _ _ (by simp [rOf]) (by simp [rOf]) (fun i hi ↦ getD_ofFn _ _ hi) (fun i hi ↦ getD_ofFn _ _ hi)
+    exact key _ _ _ (by simp [rOf]) (by simp [rOf]) (fun i hi ↦ getD_ofFn _ hi _) (fun i hi ↦ getD_ofFn _ hi _)
       (fun _ _ h ↦ by simp at h)
   | table t =>
     let den : Array E := Array.ofFn (n := 2 ^ rOf trace.shape (.table t)) fun i ↦
@@ -132,13 +130,13 @@ theorem leavesOf_spec (trace : Trace) (program : Spec.KeccakVm.Program) (weights
       · rfl
       · simp only [List.any_eq_true, List.mem_range, Bool.and_eq_true, beq_iff_eq, not_exists, not_and]
         intro i hi ha
-        rw [getD_ofFn _ _ hi]
+        rw [getD_ofFn _ hi _]
         have := hden i hi
         simp only [leafDen] at this
         simp only [ha, ite_true] at this ⊢
         exact this
-    · exact key _ _ _ (Array.size_ofFn) (Array.size_ofFn) (fun i hi ↦ getD_ofFn _ _ hi)
-        (fun i hi ↦ getD_ofFn _ _ hi) (fun i _ ha ↦ by
+    · exact key _ _ _ (Array.size_ofFn) (Array.size_ofFn) (fun i hi ↦ getD_ofFn _ hi _)
+        (fun i hi ↦ getD_ofFn _ hi _) (fun i _ ha ↦ by
           simp only [active] at ha
           simp only [leafDen, leafNum, ha, Bool.false_eq_true, ite_false, and_self])
 
@@ -192,6 +190,6 @@ theorem leafDen_ne (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : L
       exact Or.inl (Or.inl (Or.inl (mem_tableTuples trace (·.pull) (hl t rfl) hi (by assumption) hf)))
     · exact one_ne_zero
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

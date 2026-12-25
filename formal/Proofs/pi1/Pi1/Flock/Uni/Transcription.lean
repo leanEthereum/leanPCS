@@ -11,7 +11,7 @@ public import KeccakVmProofs.UniStatement.BasicFacts
 # The transcription lemmas: the code's evaluators are the soundness proof's objects
 
 Flock's verifier (`UniStatement.Flock`) computes with `List`s, `Array`s and folds; the soundness proof
-(`FlockSound`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
+(`Pi1.Flock`) speaks of `interp`, `lag`, `eqP`. Here, symbolically (nothing evaluates `E` in the kernel, nor builds
 a large array):
 
 * **the skip**: `phi` is `F_2`-linear (`phi_xor`) and every node's denominator is the window's
@@ -26,9 +26,9 @@ a large array):
 The skip's lemmas hold for any `k ≤ 6`.
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters Finset Polynomial
+open UniStatement Pi1.Rounds LeanVM.Parameters Finset Polynomial FlockSound.Uni
 
 /-! ## The constants -/
 
@@ -39,7 +39,7 @@ theorem mediumGenerator_eq : Flock.mediumGenerator = Lv42.Parameters.Flock.g0 :=
 theorem fixedChallenges_eq : Flock.fixedChallenges = List.ofFn fixedPt := by
   simp only [List.ofFn_succ, List.ofFn_zero]
   simp [fixedPt, Lv42.Parameters.Flock.fixedPoint, Lv42.Parameters.Flock.fixedBytes,
-    Flock.fixedChallenges, phi_eq, UniSound.epow_eq_pow, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
+    Flock.fixedChallenges, phi_eq, Pi1.Rounds.epow_eq_pow, mediumGenerator_eq, Lv42.Parameters.Flock.mediumCoord,
     div_eq_mul_inv]
 
 /-! ## The skip's nodes and weights -/
@@ -195,10 +195,10 @@ theorem tx_cubeEq_cons (r : E) (ps : List E) (n i : ℕ) :
   refine Finset.prod_congr rfl fun k _ ↦ ?_
   rw [List.getD_cons_succ, Nat.testBit_add_one]
 
-/-- **`eqEval`** is `FlockSound.eqEval` (`Π (x y + (1 − x)(1 − y))`, characteristic two). -/
+/-- **`eqEval`** is `Pi1.Flock.eqEval` (`Π (x y + (1 − x)(1 − y))`, characteristic two). -/
 theorem eqEval_eq (x y : List E) {n : ℕ} (hx : x.length = n) (hy : y.length = n) :
-    UniStatement.eqEval x y = FlockSound.eqEval (ptOf x n) (ptOf y n) := by
-  rw [UniStatement.eqEval, tx_eqEval_foldl x y 1 (hx.trans hy.symm), one_mul, FlockSound.eqEval, hx,
+    UniStatement.eqEval x y = Pi1.Flock.eqEval (ptOf x n) (ptOf y n) := by
+  rw [UniStatement.eqEval, tx_eqEval_foldl x y 1 (hx.trans hy.symm), one_mul, Pi1.Flock.eqEval, hx,
     ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun i _ ↦ ?_
   simp only [ptOf]
@@ -255,7 +255,7 @@ theorem tx_fixedChallenges_getD : ∀ i : Fin 7, Flock.fixedChallenges.getD i 0 
 /-- The zerocheck's starting claim at the main line's skip (`k = 3`). -/
 theorem tx_interp : ∀ (cv : Cube 3 → E) (z : E),
     Flock.lagrangeInterpolate 16 (List.replicate 8 0 ++ List.ofFn fun i : Fin 8 ↦ cv ((cubeFin 3).symm i)) z =
-      (FlockSound.interp (skipNodes 3 (by decide)) cv).eval z := by
+      (Pi1.Flock.interp (skipNodes 3 (by decide)) cv).eval z := by
   intro cv z
   have h := lagrangeInterpolate_skip 3 (by decide) (List.ofFn fun i : Fin 8 ↦ cv ((cubeFin 3).symm i)) z
   have hcv : (fun b : Cube 3 ↦
@@ -267,7 +267,7 @@ theorem tx_interp : ∀ (cv : Cube 3 → E) (z : E),
   rw [hcv] at h
   exact h
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 /-! The guards below fail the build if a lemma's axioms grow beyond Lean's three. -/
 

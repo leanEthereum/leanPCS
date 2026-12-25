@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Term
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 
 /-!
 # The stacks' columns are aligned blocks
@@ -17,7 +17,7 @@ sorted by size, largest first, stably (`List.sublist_mergeSort`), and laid out o
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 /-- A column's pieces: its limbs, each with its variables. -/
 def piecesOne (x : Column × ℕ × Bool) : List (Column × ℕ × ℕ) :=
@@ -91,7 +91,8 @@ theorem colBlocks_new (columns : List (Column × ℕ × Bool)) (col : Column) (v
     show ((StackLayout.new columns).blocks.filter fun x ↦ x.1 == col).map _ = _
     rw [hnew.1]
   -- every block of the column: its variables `v`, aligned, inside
-  have hmemB : ∀ x ∈ (StackLayout.new columns).limbs col, ∃ b ∈ B, b.1 = col ∧ b.2.2.1 = v ∧ x = (b.2.1, v, b.2.2.2) := by
+  have hmemB : ∀ x ∈ (StackLayout.new columns).limbs col, ∃ b ∈ B, b.1 = col ∧ b.2.2.1 = v ∧ x =
+      (b.2.1, v, b.2.2.2) := by
     intro x hx
     rw [hlimbs] at hx
     obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hx

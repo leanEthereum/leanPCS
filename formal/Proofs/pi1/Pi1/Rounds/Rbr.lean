@@ -9,28 +9,28 @@ public import LeanVM.Protocol.FieldOracle
 /-!
 # Round-by-round soundness on a list of rounds
 
-A protocol's **rounds** (`Compose.RoundSpec`): in each, the prover sends a root (two scalars) if the round has one,
-then `nv` values; the verifier then draws `ns + 1` challenges. An **opened transcript** (`Compose.Opened`) holds,
+A protocol's **rounds** (`RoundSpec`): in each, the prover sends a root (two scalars) if the round has one,
+then `nv` values; the verifier then draws `ns + 1` challenges. An **opened transcript** (`Opened`) holds,
 round by round, the opened message (the root's candidate, a table the root may stand for, and the values) and the
 challenges.
 
-**Round-by-round knowledge soundness** (`UniSound.RbrPiop`): a state `pre s p m` before round `p.length`'s
+**Round-by-round knowledge soundness** (`Pi1.Rounds.RbrPiop`): a state `pre s p m` before round `p.length`'s
 challenges (after the opened rounds `p` and the opened message `m`), a state `post s p m c` after them, the next
 round's state implying this round's after (`pre_post`), and each round's error `err j`: over `ns + 1` independent
-uniform challenges (`Compose.draws`), the probability that the round turns `pre` false into `post` true, for every
+uniform challenges (`Pi1.Rounds.draws`), the probability that the round turns `pre` false into `post` true, for every
 prefix and message.
 
 **The round-by-round argument** (`RbrPiop.exists_bad_of_lostWon`): a transcript lost at the start and won at the end
 has a round that turns its state from lost to won.
 
-The transcript as the verifier's code reads it (`UniSound.Done`): each completed round's message (`UMsg`, the root's
+The transcript as the verifier's code reads it (`Pi1.Rounds.Done`): each completed round's message (`UMsg`, the root's
 two halves and the scalars) and its challenges; `DoneFits rounds done` says the messages fit the rounds.
 -/
 
 open OracleSpec OracleComp
 open scoped ENNReal
 
-namespace Compose
+namespace Pi1.Rounds
 
 /-- **A round of the chain**: the prover sends a root (two scalars) if `root`, then `nv` values
 (one scalar each); the verifier then draws `ns + 1` challenges. -/
@@ -48,30 +48,25 @@ def draws (α : Type) [SampleableType α] : ℕ → ProbComp (List α)
 root, and its values) and its challenges. -/
 abbrev Opened (M F : Type) := List ((Option M × List F) × List F)
 
-end Compose
-
-namespace UniSound
-
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- **An opened transcript** (`Compose.Opened`): each round's candidate (if it has a root) and
+/-- **An opened transcript** (`Opened`): each round's candidate (if it has a root) and
 values, and its challenges. -/
-abbrev Op (M : Type) := Compose.Opened M E
+abbrev Op (M : Type) := Opened M E
 
-/-- **A protocol's round-by-round soundness on its rounds** (`Compose.Piop`, with the rounds in
-place of the chain's specification). -/
-structure RbrPiop (rounds : List Compose.RoundSpec) (St M : Type) where
+/-- **A protocol's round-by-round soundness on its rounds** (the rounds in place of the chain's specification). -/
+structure RbrPiop (rounds : List RoundSpec) (St M : Type) where
   pre : St → Op M → Option M × List E → Prop
   post : St → Op M → Option M × List E → List E → Prop
   pre_post : ∀ s p m c m', pre s (p ++ [(m, c)]) m' → post s p m c
   err : ℕ → ℝ≥0∞
   sound : ∀ (j : ℕ) (s : St) (p : Op M) (m : Option M × List E), j < rounds.length →
-    p.length = j → Pr{let c ← Compose.draws E ((rounds.getD j ⟨false, 0, 0⟩).ns + 1)}[
+    p.length = j → Pr{let c ← Pi1.Rounds.draws E ((rounds.getD j ⟨false, 0, 0⟩).ns + 1)}[
       ¬ pre s p m ∧ post s p m c] ≤ err j
 
 namespace RbrPiop
 
-variable {rounds : List Compose.RoundSpec} {St M : Type}
+variable {rounds : List RoundSpec} {St M : Type}
 
 /-- **A transcript is lost at the start and won at the end**: the first round's state before its
 challenges is lost, the last round's after its challenges won. -/
@@ -119,15 +114,15 @@ abbrev UMsg := Option (E × E) × List E
 abbrev Done := List (UMsg × List E)
 
 /-- A message fits its round: a root exactly when the round has one, and `nv` scalars. -/
-def UMsg.Fits (s : Compose.RoundSpec) (m : UMsg) : Prop := m.1.isSome = s.root ∧ m.2.length = s.nv
+def UMsg.Fits (s : RoundSpec) (m : UMsg) : Prop := m.1.isSome = s.root ∧ m.2.length = s.nv
 
 /-- **The rounds are completed** by `done`: one message fitting each round, `ns + 1` challenges
 each. -/
-def DoneFits : List Compose.RoundSpec → Done → Prop
+def DoneFits : List RoundSpec → Done → Prop
   | [], [] => True
   | s :: rs, (m, c) :: d => m.Fits s ∧ c.length = s.ns + 1 ∧ DoneFits rs d
   | _, _ => False
 
-end UniSound
+end Pi1.Rounds
 
 end

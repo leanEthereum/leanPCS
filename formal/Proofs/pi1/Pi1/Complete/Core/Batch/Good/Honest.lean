@@ -5,7 +5,7 @@ public import Pi1.Complete.Core.Batch.Good.Combine
 public import Pi1.Complete.Core.Batch.Good.Twist
 public import Pi1.Complete.Core.Batch.Weights.Entry
 public import Pi1.Complete.Core.Rel.Statement
-public import Pi1.Ids.EvalShapes
+public import Pi1.Ids.Eval.Shapes
 
 /-!
 # `TermGood` for the honest relations
@@ -23,10 +23,10 @@ their combined claims is `TermGood` (**`termGood_honest`**): the glue's `TermsGo
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
-  Pi1.Complete.Core Pi1.Complete.Weights
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Ids Pi1.Sound.Code
+  Pi1.Complete.Core Pi1.Complete.Core.Batch.Weights
 
 /-- **An honest relation at `t`**, as the combined claims read it. -/
 structure HGood (w y : List E) (r : Relation E) : Prop where
@@ -223,6 +223,6 @@ theorem termGood_honest (hc : slotsCheck = true) (S : Shape) (hκ : 1 ≤ S.heig
       subst ht'
       cases hj
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

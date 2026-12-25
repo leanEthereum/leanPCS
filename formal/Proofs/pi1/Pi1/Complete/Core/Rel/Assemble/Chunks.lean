@@ -17,9 +17,9 @@ decomposition holds (`nov_chunks'`), so the verifier's chunk terms at `t` are th
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
 open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
 
 /-- **Chunk sizes that fit**: each later size at most the size before it, the later chunks within its `2^e`
@@ -182,6 +182,6 @@ theorem sum_chunks_le (count : Nat) : ((chunks count).map (2 ^ ·)).sum ≤ 2 ^ 
     rw [pow_succ]
     omega
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

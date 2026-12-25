@@ -24,7 +24,7 @@ products `A z`, `B z` and the bits themselves.
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -148,6 +148,6 @@ theorem skipVal_eq_rowSum (node : Bool × Cube k → F) (G : Pos k l m → Cube 
     Finset.sum_congr rfl fun bh _ ↦ Finset.sum_congr rfl fun t _ ↦ ?_
   ring
 
-end FlockSound
+end Pi1.Flock
 
 end

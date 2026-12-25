@@ -32,7 +32,7 @@ each a kernel check on `K` words and algebra (leanerVM's):
 * **a cell of `K` is its bits packed by the powers of `x`** (`ofK_eq_sum_cellBit`).
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Lv42.Parameters Lv42.Protocol LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 
@@ -368,6 +368,6 @@ theorem ofK_eq_sum_cellBit (a : K) :
   simp only [cellBit]
   split <;> simp_all
 
-end FlockSound
+end Pi1.Flock
 
 end

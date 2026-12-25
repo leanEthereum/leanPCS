@@ -16,9 +16,9 @@ the prover's `hatOf z n t` is it at `z` (`hatOf_getD`, `eval_hatP`). The skip po
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial UniSound
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial Pi1.Rounds
 
 /-! ## Bytes -/
 
@@ -126,6 +126,6 @@ theorem eval_skP_node (r : List E) (n : Nat) (a b c : Array UInt64) (q : Fin 8) 
   simp only [skP, Polynomial.eval_finsetSum, Polynomial.eval_mul, Polynomial.eval_add, Polynomial.eval_C,
     eval_hatP_node]
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

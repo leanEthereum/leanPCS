@@ -19,7 +19,7 @@ zero, given the weight tables are the weights on the cube (`WeightsOnCube`).
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover UniSound UniStatement Finset
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Rounds Finset
   Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core
 
 /-- **The verifier's end on the honest proof, from its relations.** -/
@@ -33,7 +33,8 @@ theorem finish_of_reads (g : KeccakState → KeccakState) (c : KeccakChannel) (h
     (hS : ∀ x ∈ out.combined, SlotsShortIn x.2 (layoutOf out.layouts x.1))
     (hW : WeightsOnCube out.combined out.layouts out.ringMap out.lambda stk)
     (hreads : ∀ c, ∀ r ∈ mine rels c,
-      RelReads st (layoutOf out.layouts c) out.ringMap (batchVarsOf out.layouts) (stk c) (mergedPoint (mine rels c)) r) :
+      RelReads st (layoutOf out.layouts c) out.ringMap (batchVarsOf out.layouts) (stk c)
+          (mergedPoint (mine rels c)) r) :
     ∃ (point values : List E) (c' : KeccakChannel) (B : Bytes),
       (batchProve (permOf g) out.combined out.layouts out.ringMap out.lambda stk).run c =
         pure (some (point, values), c') ∧

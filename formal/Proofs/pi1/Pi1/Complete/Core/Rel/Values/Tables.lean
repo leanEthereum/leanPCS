@@ -19,7 +19,7 @@ Each table's part (`Pi1.Sound.Code.tablePartE`) on the values the honest prover 
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
@@ -286,6 +286,6 @@ theorem tablePart_holds (st : Stacks) {t : Spec.KeccakVm.Table} (hagree : tableA
     intro r hr
     exact hinv r (by simpa using hr)
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

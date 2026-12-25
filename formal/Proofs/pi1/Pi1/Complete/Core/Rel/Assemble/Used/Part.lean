@@ -2,8 +2,8 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Used.Active
-public import Pi1.Ids.EvalTables
-public import Pi1.Ids.Cvec
+public import Pi1.Ids.Eval.Tables
+public import Pi1.Ids.Bus.Cvec
 
 /-!
 # A table's part at `t`
@@ -19,10 +19,10 @@ flushes has degree at most two (`lowDeg`), so the fingerprints are `prodP`'s at 
 open Polynomial
 open Base.Novel (novK)
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Quot
 
 /-! ## Forms of degree at most two -/
 
@@ -172,6 +172,6 @@ theorem part_eval (hFA : flushesAgree = true) (hF : TraceFacts trace program pub
 
 end Part
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

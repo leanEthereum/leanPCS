@@ -21,7 +21,7 @@ column of novel coefficients `v` read at a point `p` is the multilinear `novelE 
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Pi1.Sound.Code
 open Base.Novel (nov basisAt)
@@ -64,9 +64,11 @@ theorem getElem!_digitsE (t : E) {n l : ℕ} (hl : l < n) : (digitsE t n)[l]! = 
   rcases (digitsE t n)[l]? <;> rfl
 
 theorem sq_add_one (x : E) : QuotientSecurity.sq (x + 1) = QuotientSecurity.sq x := by
-  rw [QuotientSecurity.sq_add, show QuotientSecurity.sq (1 : E) = 0 by unfold QuotientSecurity.sq; rw [mul_one]; exact CharTwo.add_self_eq_zero 1, add_zero]
+  rw [QuotientSecurity.sq_add, show QuotientSecurity.sq (1 : E) =
+      0 by unfold QuotientSecurity.sq; rw [mul_one]; exact CharTwo.add_self_eq_zero 1, add_zero]
 
-theorem iterate_sq_add_one (x : E) (l : ℕ) (hl : 0 < l) : QuotientSecurity.sq^[l] (x + 1) = QuotientSecurity.sq^[l] x := by
+theorem iterate_sq_add_one (x : E) (l : ℕ) (hl : 0 < l) : QuotientSecurity.sq^[l] (x + 1) =
+    QuotientSecurity.sq^[l] x := by
   obtain ⟨k, rfl⟩ : ∃ k, l = k + 1 := ⟨l - 1, by omega⟩
   rw [Function.iterate_succ_apply, Function.iterate_succ_apply, sq_add_one]
 
@@ -103,14 +105,16 @@ theorem take_digits {h : ℕ} (hh : h ≤ n) : ∀ l < h, ((digitsE t n).take h)
     getD_digitsE t (by omega)]
 
 /-- `(w.drop 1).take h` holds the digits of `S(t)`. -/
-theorem shift_digits {h : ℕ} (hh : h + 1 ≤ n) : ∀ l < h, (((digitsE t n).drop 1).take h).getD l 0 = QuotientSecurity.sq^[l] (QuotientSecurity.sq t) := by
+theorem shift_digits {h : ℕ} (hh : h + 1 ≤ n) : ∀ l < h, (((digitsE t n).drop 1).take h).getD l 0 =
+    QuotientSecurity.sq^[l] (QuotientSecurity.sq t) := by
   intro l hl
   rw [List.getD_eq_getElem?_getD, List.getElem?_take_of_lt hl, List.getElem?_drop, ← List.getD_eq_getElem?_getD,
     getD_digitsE t (by omega), add_comm, Function.iterate_succ_apply]
 
 /-- `w.take h` with its first coordinate plus one holds the digits of `t + 1`. -/
 theorem next_digits {h : ℕ} (hh : h ≤ n) (h0 : 0 < h) :
-    ∀ l < h, (((digitsE t n).take h).set 0 (((digitsE t n).take h)[0]! + 1)).getD l 0 = QuotientSecurity.sq^[l] (t + 1) := by
+    ∀ l < h, (((digitsE t n).take h).set 0 (((digitsE t n).take h)[0]! + 1)).getD l 0 =
+        QuotientSecurity.sq^[l] (t + 1) := by
   intro l hl
   have hlen : ((digitsE t n).take h).length = h := by rw [List.length_take, length_digitsE]; omega
   have h0' : ((digitsE t n).take h)[0]! = t := by
@@ -123,6 +127,6 @@ theorem next_digits {h : ℕ} (hh : h ≤ n) (h0 : 0 < h) :
 
 end Points
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

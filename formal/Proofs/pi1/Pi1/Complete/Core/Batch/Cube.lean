@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.End
-public import Pi1.Ids.RingIn
+public import Pi1.Ids.RingSwitch.Inner
 
 /-!
 # Eq tables on the cube
@@ -16,7 +16,7 @@ public import Pi1.Ids.RingIn
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 /-- The eq product of a point at the bits of `i`. -/
 def eqProd (p : List E) (i : ℕ) : E :=

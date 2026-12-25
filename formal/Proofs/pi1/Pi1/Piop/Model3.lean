@@ -10,7 +10,7 @@ public import Pi1.Rounds.Piop3
 # π1-rec3's rounds on the Keccak verifier: identity model, states
 
 The rounds are π1-rec3's (`C1` and `c, β, γ`; Flock's; `C2` and `t`; the values and `ρ, λ`; `np` pair rounds; the
-last plain round), the batch's rounds abstract (`UniSound.PairBatch`). π1-rec4's PIOP (`uniPiopK4`,
+last plain round), the batch's rounds abstract (`Pi1.Rounds.PairBatch`). π1-rec4's PIOP (`uniPiopK4`,
 `Pi1.Piop.Sound4b`) reads its transcript as π1-rec3's and uses these states (`uniSK3`, `uniPreK3`, `uniPostK3`).
 
 **The identity model** (`UniIdsK3 F rel F3 np`): the relation before round `0` (`rel s c`, the Keccak VM's
@@ -21,7 +21,7 @@ no pending term; from `C2`'s round on the states carry Flock's zeros (the struct
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniStatement UniSound UniKeccakSound Finset
+open LeanVM.Parameters Pi1.Rounds Pi1.Flock Finset
 open scoped ENNReal
 
 /-! ## The identity model -/
@@ -37,7 +37,7 @@ structure UniIdsK3 {St : Type} (F : KeccakVm.KeccakFlockSpec) (rel : St → Stk 
   rel_of : ∀ s c, MainHolds s c → KFlockHolds F κ (qf c) → rel s c
   MainOK : St → Stk → List E → Prop
   errMain : ℝ≥0∞
-  mainSound : ∀ s c, Pr{let ch ← Compose.draws E 3}[¬ MainHolds s c ∧ MainOK s c ch] ≤ errMain
+  mainSound : ∀ s c, Pr{let ch ← Pi1.Rounds.draws E 3}[¬ MainHolds s c ∧ MainOK s c ch] ≤ errMain
   polys : St → Stk → List E → Done → Stk → List (Polynomial E)
   degSum : ℕ
   deg_le : ∀ s c1 ch fd c2, ((polys s c1 ch fd c2).map Polynomial.natDegree).sum ≤ degSum

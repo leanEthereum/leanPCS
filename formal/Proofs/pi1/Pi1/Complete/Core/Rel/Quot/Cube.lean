@@ -15,7 +15,7 @@ variable shifted (`shift_spec`).
 
 open Finset
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (getD_ofFn)
@@ -65,7 +65,8 @@ theorem foldTop_spec (delta : Array K) (e : ℕ) : ∀ (n : ℕ) (init : Array E
     rw [getD_ofFn _ (show a + 2 ^ e * b < init.size / 2 by rw [hhalf]; exact hab)]
     simp only [hhalf]
     rw [Finset.prod_range_succ, Finset.prod_range_succ]
-    have hlo : ∀ j ∈ range n, (if (2 ^ n + b).testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) =
+    have hlo : ∀ j ∈ range n,
+        (if (2 ^ n + b).testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) =
         (if b.testBit j then ofK (delta.getD (e + j) 0) else 1 + ofK (delta.getD (e + j) 0)) := by
       intro j hj
       rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
@@ -269,6 +270,6 @@ theorem mleE_bits (v : ℕ → E) (n : ℕ) {i : ℕ} (hi : i < 2 ^ n) :
     cases hk' : k.testBit j <;> cases hi' : i.testBit j <;> simp_all [CharTwo.add_self_eq_zero]
   · intro h; exact absurd (Finset.mem_range.mpr hi) h
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

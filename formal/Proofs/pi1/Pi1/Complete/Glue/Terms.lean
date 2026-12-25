@@ -15,10 +15,10 @@ import Pi1.Complete.Core.Batch.Weights.OnCube
 import Pi1.Complete.Core.Batch.Inner.Slot
 import Pi1.Complete.TraceShape
 public import Pi1.Complete.Core
-import Pi1.Ids.EvalShapes
-import Pi1.Ids.EvalY
-public import Pi1.Ids.EvalKinds
-import Pi1.Ids.RingIn
+import Pi1.Ids.Eval.Shapes
+import Pi1.Ids.Eval.Y
+public import Pi1.Ids.Eval.Kinds
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Basic
 
 /-!
@@ -40,7 +40,7 @@ aligned block or three of that commitment's layout (`ColBlocks`), its point of a
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-- **The honest relations' column terms are placed**: at a reference shape's sizes, each column term (not a slot) of
 an honest relation at `t` is on its relation's commitment, its column in one aligned block or three of that
@@ -65,12 +65,12 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
   cases c
   · refine Prod.ext ?_ ?_
     · show StackLayout.new (c1Columns s.trace.shape) = _
-      rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, c1Columns_congr h1 h2 h3]
+      rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, c1Columns_congr h1 h2 h3]
     · show c1Of s.trace = s.c1.words.toArray
       rw [commit_words s.hc1]
       rfl
   · refine Prod.ext ?_ rfl
-    obtain ⟨hcc, hlc⟩ := Pi1.Complete.Good.c2Layout_stages g deployment hD choice s
+    obtain ⟨hcc, hlc⟩ := Pi1.Complete.Core.Batch.Good.c2Layout_stages g deployment hD choice s
     have hheap : s.trace.shape.heap = deployment.shape.heap := Pi1.heap_congr h1 h2 h3
     have hcv : constraintCount s.trace.shape = constraintCount deployment.shape :=
       Pi1.constraintCount_congr h1 h3
@@ -83,7 +83,7 @@ theorem honestStacks_eq (hD : deployment.shape ∈ shapes) (s : Stages g deploym
     rfl
   · refine Prod.ext ?_ ?_
     · show StackLayout.new (setupColumns s.trace.shape) = _
-      rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup]
+      rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_setup]
       unfold setupColumns
       rw [h1, h2]
     · show (setupWords deployment.program s.trace.shape).toArray = s.f.words.toArray
@@ -102,20 +102,20 @@ theorem slot_self (s : Stages g deployment choice) (hy : ¬ s.BadY) {r : Relatio
   have hyl : (yOf S t).length = S.heights.getD opSha3 0 := yOf_length S t
   have hyne : yOf S t ≠ [] := fun h ↦ by
     have h2 := hyl; rw [h, List.length_nil] at h2; omega
-  refine Pi1.Complete.Good.mergedPoint_self _ r hr tm htm fun r' hr' tm' htm' hpre ↦ ?_
+  refine Pi1.Complete.Core.Batch.Good.mergedPoint_self _ r hr tm htm fun r' hr' tm' htm' hpre ↦ ?_
   rw [hpt] at hpre ⊢
   obtain ⟨hrel', hrc''⟩ := List.mem_filter.mp hr'
   have hr1 : r'.commitment = .c1 := by simpa using hrc''
   rcases List.mem_append.mp hrel' with h | h
-  · rcases (Pi1.Complete.Good.relationsWith_good slotsCheck_eq S s.trace.publicInput _ _ _ t _ r' h).points hr1
+  · rcases (Core.Batch.Good.relationsWith_good slotsCheck_eq S s.trace.publicInput _ _ _ t _ r' h).points hr1
         tm' htm' with ⟨k, hk⟩ | hk
     · exfalso
       rw [hk] at hpre
       have hk0 : k ≠ 0 := fun h0 ↦ by
         rw [h0, List.take_zero] at hpre
         exact hyne (List.prefix_nil.mp hpre)
-      have := Pi1.Complete.Good.getD_zero_of_prefix hpre hyne
-      rw [Pi1.Complete.Good.take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
+      have := Pi1.Complete.Core.Batch.Good.getD_zero_of_prefix hpre hyne
+      rw [Pi1.Complete.Core.Batch.Good.take_getD_zero _ _ hk0, digitsAt, digitsE_getD _ _ 0 (by omega)] at this
       exact hy ((badY_iff s hκ).mpr (Or.inl (by rw [← this]; simp [digitP]; rfl)))
     · exact hk
   · rw [List.mem_singleton] at h
@@ -123,7 +123,7 @@ theorem slot_self (s : Stages g deployment choice) (hy : ¬ s.BadY) {r : Relatio
     simp only [ringRelation, List.mem_singleton] at htm'
     subst htm'
     exfalso
-    exact hy ((badY_iff s hκ).mpr (Or.inr (Pi1.Complete.Good.getD_zero_of_prefix hpre hyne).symm))
+    exact hy ((badY_iff s hκ).mpr (Or.inr (Pi1.Complete.Core.Batch.Good.getD_zero_of_prefix hpre hyne).symm))
 
 /-- **`TermsRead`** from the honest relations' column terms' placement. -/
 theorem termsRead_of (hP : TermsPlaced) : TermsRead := by
@@ -132,14 +132,14 @@ theorem termsRead_of (hP : TermsPlaced) : TermsRead := by
   have hrc : r.commitment = c := by
     have := (List.mem_filter.mp hr).2
     simpa using this
-  have hG := Pi1.Complete.Good.relationsWith_good slotsCheck_eq s.trace.shape s.trace.publicInput
+  have hG := Pi1.Complete.Core.Batch.Good.relationsWith_good slotsCheck_eq s.trace.shape s.trace.publicInput
     (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0) (s.bus.getD 2 0) (s.pointDraw.getD 0 0) _ r hrel
   have htw : tm.twist = 0 := (hG.twsl tm htm).1
   have hV64 : batchVarsOf (layoutsOf deployment.shape) ≤ 64 := batchVars_shapes _ hD
   have hLs : LimbsSmall (Sound.Code.layoutOf (layoutsOf deployment.shape) c) :=
     limbsSmall_of deployment.shape hV64 c
   have hLV := Pi1.Complete.layoutOf_le (layouts := layoutsOf deployment.shape) c
-  have hsize := Pi1.Complete.Good.stackSizes g deployment hD choice hV s c
+  have hsize := Pi1.Complete.Core.Batch.Good.stackSizes g deployment hD choice hV s c
   have hst := honestStacks_eq hD s
   by_cases hcol : ∃ j, tm.column = .qflockSlot j
   · obtain ⟨j, hj⟩ := hcol

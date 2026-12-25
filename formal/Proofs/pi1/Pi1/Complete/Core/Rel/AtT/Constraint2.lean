@@ -14,9 +14,9 @@ part of `Q_W`'s numerator at `t`; when that part is exact, `N_i(t) = Q_i(t) w_(r
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Polynomial QuotientSecurity
 open Base.Novel (nov)
 
@@ -128,6 +128,6 @@ theorem constraint_holds_polys (st : Stacks) (shape : Shape) (parts : List (Tabl
     simp only [List.map_map, Function.comp_def] at h
     rw [h, eval_sum_map]
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

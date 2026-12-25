@@ -24,7 +24,7 @@ On tables that are the folds of a sum of products `P` at the point so far (`Tabs
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound Pi1.Rounds Finset Pi1.Sound.Code
 
 /-! ## The pair polynomial's sum over `V_2` -/
 
@@ -48,7 +48,7 @@ theorem pairCheck {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
     (Spec.Pi1.Prover.pairPolynomial (roundG scales t)).getD 3 0 +
       (Spec.Pi1.Prover.pairPolynomial (roundG scales t)).getD 6 0 = P.T r := by
   set c := Spec.Pi1.Prover.pairPolynomial (roundG scales t)
-  have hb := UniSound.cantorBeta1_spec
+  have hb := Pi1.Rounds.cantorBeta1_spec
   have hsum := pairSum hb (c.getD 3 0 + c.getD 6 0) (c.take 3 ++ c.drop 4)
   rw [pairCoeffs_of_nine c (length_pairPolynomial _)] at hsum
   rw [← hsum, P.T_eq_pair _ hb r hr]
@@ -98,7 +98,7 @@ theorem pair_next {P : ProdSum} {r : List E} {t : Spec.Pi1.Prover.BatchTables} (
     have h2 := h1.fold (by simp; omega) (Spec.Pi1.Prover.pairPointE z).2
     simpa [List.append_assoc] using h2
   · rw [pairPolynomial_roundG h hr scales hs z]
-    simp only [UniSound.pairPoint, Spec.Pi1.Prover.pairPointE, Ids.cantorBeta1_eq]
+    simp only [Pi1.Rounds.pairPoint, Spec.Pi1.Prover.pairPointE, Ids.cantorBeta1_eq]
 
 /-- **The verifier's pair round** reads the prover's eight coefficients and draws its `z`. -/
 theorem runC_pairRound (g : KeccakState → KeccakState) {c : KeccakChannel} (h : Written c) (msg : List E)

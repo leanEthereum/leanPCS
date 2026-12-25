@@ -9,10 +9,10 @@ import PcsUse.Frame
 # The recorder's reads and challenges simulate the verifier's
 
 The stream's scalars and integers (a node at the cursor, its bytes the verifier's while they are in the stream; past
-its end the verifier stops and the recorder's cursor is past the end too), and the challenges: the transcript's step is a hash node of the state node and the
-bytes read since the last challenge, whose rate is Keccak-256's last state; a challenge is the rate's bytes `8..32`
-(`challengeOf` of the digest, the rate's first 32 bytes), a narrow one cut, a wide draw's `k`-th its bytes
-`8 + 24k ..`.
+its end the verifier stops and the recorder's cursor is past the end too), and the challenges: the transcript's step is
+a hash node of the state node and the bytes read since the last challenge, whose rate is Keccak-256's last state; a
+challenge is the rate's bytes `8..32` (`challengeOf` of the digest, the rate's first 32 bytes), a narrow one cut, a wide
+draw's `k`-th its bytes `8 + 24k ..`.
 -/
 
 @[expose] public section

@@ -12,9 +12,9 @@ For any leaf values, `heapOf` fills the internal nodes with the products of thei
 `heapOf_node`): the tree identity holds (`treeHolds_heapOf`).
 -/
 
-namespace Heap
+namespace Pi1.Heap
 
-open Finset LeanVM.Parameters
+open Finset LeanVM.Parameters _root_.Heap
 
 variable {M : Type*} [CommMonoid M]
 
@@ -56,6 +56,6 @@ theorem treeHolds_heapOf {n : ℕ} (hn : 1 ≤ n) (leaf : ℕ → M) : TreeHolds
 
 variable {τ : Type*} {F : Type*} [Field F]
 
-end Heap
+end Pi1.Heap
 
 end

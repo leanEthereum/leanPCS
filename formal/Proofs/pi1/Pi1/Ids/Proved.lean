@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Final
+public import Pi1.Ids.Final.Link
 public import LeanVM.Protocol.Whir.Complete.Tables
 public import LeanVM.Protocol.EndToEnd.Complete.TableMath
 public import Pi1.Rounds.Mle
@@ -18,7 +18,7 @@ public import Pi1.Rounds.Mle
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Pi1.Sound.Code Pi1.Piop
 
 /-- A fold whose steps keep their accumulator's first component keeps it. -/
 theorem mem_foldl_fst {α β γ : Type} (l : List α) (f : Array β × γ → α → Array β × γ)
@@ -85,27 +85,27 @@ theorem allCommitted (D : Dep) (s : St4) (ch : List E) (fd : Done) (t : E) (vals
 /-! ## Flock's result has its shape -/
 
 theorem length_decodeSC : ∀ (c : E) (es : List (Option E)) (d : Done),
-    (FlockSound.Uni.decodeSC c es d).1.length = min es.length d.length
-  | _, [], _ => by simp [FlockSound.Uni.decodeSC]
+    (Pi1.Flock.Uni.decodeSC c es d).1.length = min es.length d.length
+  | _, [], _ => by simp [Pi1.Flock.Uni.decodeSC]
   | c, e :: es, r :: d => by
-    simp only [FlockSound.Uni.decodeSC, List.length_cons, length_decodeSC _ es d]
+    simp only [Pi1.Flock.Uni.decodeSC, List.length_cons, length_decodeSC _ es d]
     omega
-  | _, _ :: _, [] => by simp [FlockSound.Uni.decodeSC]
+  | _, _ :: _, [] => by simp [Pi1.Flock.Uni.decodeSC]
 
 /-- Flock's point on a transcript of its `29 + κ` rounds has `11 + κ` coordinates. -/
 theorem flockPoint_length (κ : ℕ) (fd : Done) (h : fd.length = 29 + κ) :
-    (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ := by
-  unfold UniKeccakSound.KF.kOutT UniKeccakSound.KF.kOutOf
+    (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ := by
+  unfold Pi1.Flock.Keccak.kOutT Pi1.Flock.Keccak.kOutOf
   simp only [List.length_append, List.length_reverse, length_decodeSC, List.length_drop, List.length_map,
-    List.length_take, List.length_replicate, UniKeccakSound.KF.sampRec3, FlockSound.Uni.length_squares,
-    FlockSound.Uni.length_fixedChallenges, h]
+    List.length_take, List.length_replicate, Pi1.Flock.Keccak.sampRec3, Pi1.Rounds.length_squares,
+    Pi1.Flock.Uni.length_fixedChallenges, h]
   show _ = 11 + κ
   omega
 
 /-- Flock's last round on a transcript of its rounds: `64` slices, a ring map of `6`. -/
-theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (UniKeccakSound.KF.kProg3 κ).rounds fd) :
+theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (Pi1.Flock.Keccak.kProg3 κ).rounds fd) :
     (flockLast κ fd).1.2.length = 64 ∧ (ringMapAt κ fd).length = 6 := by
-  have e : (UniKeccakSound.KF.kProg3 κ).rounds = (UniKeccakSound.KF.r0Rec3 :: kRoundsMid κ) ++
+  have e : (Pi1.Flock.Keccak.kProg3 κ).rounds = (Pi1.Flock.Keccak.r0Rec3 :: kRoundsMid κ) ++
       [⟨false, 64, 5⟩] := rfl
   have hl := length_kProg3_rounds κ
   rw [e] at h hl
@@ -115,9 +115,9 @@ theorem flockLast_lengths (κ : ℕ) (fd : Done) (h : DoneFits (UniKeccakSound.K
   rcases d2 with _ | ⟨⟨m, c⟩, _ | ⟨y, d2⟩⟩
   · exact h2.elim
   · obtain ⟨⟨-, hm⟩, hc, -⟩ := h2
-    have hx : (d1 ++ [(m, c)]).getD (28 + κ) ((none, []), []) = (m, c) := by
+    have hx : (d1 ++ [(m, c)]).getD (flockEnd κ) ((none, []), []) = (m, c) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega)]
-      simp [show 28 + κ - d1.length = 0 by omega]
+      simp [show flockEnd κ - d1.length = 0 by omega]
     unfold ringMapAt flockLast
     rw [hx]
     exact ⟨hm, hc⟩
@@ -169,7 +169,7 @@ theorem stackFold (w : Pi1.Sound.Chain.Words) (V : ℕ) (r : List E) (hn : w.1 �
       extOf w.1 V r * LeanVM.Protocol.Verifier.multilinearEval (w.2.toList.map ofK) (r.take w.1) := by
   obtain ⟨n, W⟩ := w
   simp only at hn ⊢
-  rw [UniSound.foldAll_eq_sum, hr]
+  rw [Pi1.Rounds.foldAll_eq_sum, hr]
   simp only [zero_mul, zero_add]
   have hpow : 2 ^ n ≤ 2 ^ V := Nat.pow_le_pow_right (by norm_num) hn
   rw [← Finset.sum_subset (Finset.range_mono hpow) (fun u hu hu' ↦ by

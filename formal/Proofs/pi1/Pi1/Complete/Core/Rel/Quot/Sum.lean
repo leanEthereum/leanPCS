@@ -12,7 +12,7 @@ has no coefficient from `count` on (**`sumParts_ok`**).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Quot
+namespace Pi1.Complete.Core.Rel.Quot
 
 open LeanVM.Parameters Spec.Membership Spec.Pi1.Prover
 open Base.Novel (getD_ofFn)
@@ -66,6 +66,6 @@ theorem sumParts_ok (parts : List Quot) (count : ℕ)
   have hc : (sumParts parts count).count = count := rfl
   rw [hc, sumParts_getD, foldl_getD_zero _ parts (fun q hq ↦ (h q hq).2 _ (by omega)) 0]
 
-end Pi1.Complete.Core.Quot
+end Pi1.Complete.Core.Rel.Quot
 
 end

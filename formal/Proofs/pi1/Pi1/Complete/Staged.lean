@@ -184,7 +184,8 @@ theorem proveWith_eq (shape : Shape) (programIv : Bytes) (program : KeccakVm.Pro
     refine bind_congr fun p1 ↦ bind_congr fun p2 ↦ bind_congr fun p3 ↦ bind_congr fun p4 ↦ bind_congr fun p5 ↦ ?_
     rcases p5 with ⟨_ | _, ch5⟩
     · simp only [StateT.run_pure, pure_bind, res_throw]
-    rcases hc : c2Of trace program (qflockOf trace) (busSquares (p4.1.getD 0 0) 4) (p4.1.getD 1 0) (p4.1.getD 2 0) with _ | c2
+    rcases hc : c2Of trace program (qflockOf trace) (busSquares (p4.1.getD 0 0) 4) (p4.1.getD 1 0)
+        (p4.1.getD 2 0) with _ | c2
     · simp only [StateT.run_pure, pure_bind, res_throw]
     simp only [StateT.run_pure, pure_bind, stateT_run_lift_bind, res_someOrS, bind_assoc, c2Vector]
     refine bind_congr fun o ↦ ?_

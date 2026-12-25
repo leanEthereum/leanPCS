@@ -8,7 +8,7 @@ public import Pi1.Rounds.RecStatement
 /-!
 # The rounds' counts from the round-by-round errors
 
-`RbrPiop.sound` bounds each round's error over `ns + 1` uniform challenges (`Compose.draws E (ns + 1)`). For a round
+`RbrPiop.sound` bounds each round's error over `ns + 1` uniform challenges (`Pi1.Rounds.draws E (ns + 1)`). For a round
 whose challenges are a wide draw of `ns + 1 ≤ 5` read off the rate (`Rate.chalsOf`; a plain draw is the wide draw of
 one: its challenge is the rate's bytes `8 … 32`), an error of at most `c / |E|^(ns+1)` is at most
 `c · 2^(1088 − 192 (ns + 1))` rate answers (**`ncard_turn_le_of_sound`**), the chain theorem's count `B j`.
@@ -18,7 +18,7 @@ one: its challenge is the rate's bytes `8 … 32`), an error of at most `c / |E|
 
 namespace Pi1.Sound.Chain
 
-open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate UniSound
+open Spec LeanVM.Parameters LeanVM.Protocol LeanPcs Pi1.Sound.Rate Pi1.Rounds
 open scoped ENNReal
 
 open Classical in
@@ -44,7 +44,7 @@ theorem ncard_chals_le {count : ℕ} (hc : count ≤ 5) (P : List E → Prop) {c
 /-- **A round's error as a count**: an error of at most `c / |E|^(ns+1)` over `ns + 1 ≤ 5` uniform challenges is at
 most `c · 2^(1088 − 192 (ns + 1))` rate answers of a wide draw. -/
 theorem ncard_turn_le_of_sound {n : ℕ} (hn : n ≤ 5) (P : List E → Prop) {c : ℕ}
-    (h : Pr{let x ← Compose.draws E n}[P x] ≤ (c : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ n) :
+    (h : Pr{let x ← Pi1.Rounds.draws E n}[P x] ≤ (c : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) ^ n) :
     {a : RateAns | P (chalsOf n a)}.ncard ≤ c * 2 ^ (1088 - 192 * n) := by
   classical
   refine ncard_chals_le hn P ?_

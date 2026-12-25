@@ -16,7 +16,7 @@ lin-id row `z ∧ !0 = z`, on a constant row `z ∧ z = z`, and every other word
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockWitness
+namespace Pi1.Complete.Core.Flock.Witness
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.Prover Spec.Pi1.FlockBlock Spec.Pi1.Keccak
   Pi1.Complete.Core.Trace.Copies
@@ -247,6 +247,6 @@ theorem blockWitness! (trace : Trace) (i : ℕ) (hi : i < (lanesOf trace).size) 
   rw [Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq]
   exact (blockWitness trace).2.2 i hi
 
-end Pi1.Complete.FlockWitness
+end Pi1.Complete.Core.Flock.Witness
 
 end

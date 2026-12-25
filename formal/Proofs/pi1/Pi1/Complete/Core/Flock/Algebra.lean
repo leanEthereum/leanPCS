@@ -20,9 +20,9 @@ The honest prover's round messages (`Spec.Pi1.FlockProver.roundMessage`, `topMes
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound Pi1.Rounds
 
 /-! ## `eqTable` is `eq_kernel` -/
 
@@ -37,7 +37,7 @@ theorem eqTable_eq (point : List E) : eqTable point = UniStatement.eqKernel poin
 /-- `eqTable point` at `i` is `cubeEq point` at `i`. -/
 theorem eqTable_getD (point : List E) {i : ℕ} (hi : i < 2 ^ point.length) :
     (eqTable point).getD i 0 = cubeEq point point.length i := by
-  rw [eqTable_eq]; exact FlockSound.Uni.eqKernel_getD point hi
+  rw [eqTable_eq]; exact Pi1.Flock.Uni.eqKernel_getD point hi
 
 /-- `eqTable point` has size `2^point.length`. -/
 theorem eqTable_size (point : List E) : (eqTable point).size = 2 ^ point.length := by
@@ -89,7 +89,7 @@ theorem foldLow_size (t : Array E) (chi : E) : (foldLow t chi).size = t.size / 2
 /-- `foldLow`'s entry `y` interpolates entries `2y` and `2y + 1` at `chi`. -/
 theorem foldLow_getD (t : Array E) (chi : E) {y : ℕ} (hy : y < t.size / 2) :
     (foldLow t chi).getD y 0 = t.getD (2 * y) 0 + chi * (t.getD (2 * y) 0 + t.getD (2 * y + 1) 0) := by
-  rw [foldLow_eq]; exact FlockSound.Uni.tx_foldOnce_getD t chi hy
+  rw [foldLow_eq]; exact Pi1.Flock.Uni.tx_foldOnce_getD t chi hy
 
 /-- **The zerocheck's sum, split by its low variable**: `(1 + r₀) G(0) + r₀ G(1)`. -/
 theorem zcSum_cons (r0 : E) (rest : List E) (a b c : Array E) :
@@ -97,13 +97,13 @@ theorem zcSum_cons (r0 : E) (rest : List E) (a b c : Array E) :
       r0 * (roundMessage a b c (eqTable rest)).2.1 := by
   rw [roundMessage_eq, eqTable_size]
   unfold zcSum
-  rw [List.length_cons, pow_succ, mul_comm, FlockSound.Uni.sum_range_double, Finset.mul_sum, Finset.mul_sum,
+  rw [List.length_cons, pow_succ, mul_comm, Pi1.Flock.Uni.sum_range_double, Finset.mul_sum, Finset.mul_sum,
     ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun y hy ↦ ?_
   rw [Finset.mem_range] at hy
   have t0 : (2 * y).testBit 0 = false := by simp only [Nat.testBit_zero, decide_eq_false_iff_not]; omega
   have t1 : (2 * y + 1).testBit 0 = true := by simp only [Nat.testBit_zero, decide_eq_true_eq]; omega
-  rw [FlockSound.Uni.tx_cubeEq_cons, FlockSound.Uni.tx_cubeEq_cons, eqTable_getD rest hy,
+  rw [Pi1.Flock.Uni.tx_cubeEq_cons, Pi1.Flock.Uni.tx_cubeEq_cons, eqTable_getD rest hy,
     show (2 * y) / 2 = y by omega, show (2 * y + 1) / 2 = y by omega, t0, t1]
   simp only [Bool.false_eq_true, ↓reduceIte, add_zero]
   linear_combination (cubeEq rest rest.length y * (a.getD (2 * y + 1) 0 * b.getD (2 * y + 1) 0 +
@@ -182,6 +182,6 @@ theorem linSum_fold (u v : Array E) (r : E) (hv : v.size = u.size) :
   rw [foldTop_getD u r hi, foldTop_getD v r (hv ▸ hi), hv]
   linear_combination (-(r * u.getD (u.size / 2 + i) 0 * v.getD (u.size / 2 + i) 0)) * Base.two_eq_zero_E
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

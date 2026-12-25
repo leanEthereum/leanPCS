@@ -3,7 +3,7 @@ module
 
 public import Pi1.Flock.Uni.Shape
 public import Pi1.Flock.Uni.RoundByRound
-public import Pi1.Rounds.FlockStatement
+public import Pi1.Rounds.Flock
 
 @[expose] public section
 
@@ -15,9 +15,9 @@ round (`trueAt_congr`, `claimAt_castSucc_congr`, `sumBad_congr'`, `zcBad_congr`)
 challenges (`length_fixedChallenges`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Finset Polynomial
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
 
 /-- There are `7` fixed challenges. -/
@@ -77,6 +77,6 @@ theorem zcBad_congr {ι : Type*} [Fintype ι] [DecidableEq ι] {n : ℕ} (node :
 
 end Congr
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

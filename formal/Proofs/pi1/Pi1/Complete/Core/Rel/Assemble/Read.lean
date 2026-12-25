@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Rel.Assemble.Place
-import Pi1.Ids.EvalCore
+import Pi1.Ids.Eval.Core
 public import Pi1.Complete.Core.Rel.AtT.Digits
 public import Pi1.Complete.Core.Rel.Quot.Cube
 public import Pi1.Complete.Core.Rel.Values.Bridge
@@ -14,16 +14,16 @@ public import Pi1.Complete.Core.Rel.Values.Layout
 **`mleLimbs_placeAll`**: an `E` column listed once in `StackLayout.new`'s columns and placed (`placeAll`) from its
 novel coefficients `c` reads, at any point (zeros past its end), as the novel basis at the point,
 `novelE v c p = Σ_j c_j Π_(bit l of j) p_l` (the bridge `Values.mleB_subsetSums` limb by limb, the limbs recombined
-by `1, y, y²`). At the digits of `x` it is the column's polynomial at `x` (`AtT.novelE_eval`).
+by `1, y, y²`). At the digits of `x` it is the column's polynomial at `x` (`Pi1.Complete.Core.Rel.AtT.novelE_eval`).
 -/
 
 @[expose] public section
 
 open Finset
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Complete.Core.Values Pi1.Complete.Core.AtT
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.AtT
 
 /-- **An element is its limbs**: `c0 + y c1 + y² c2`. -/
 theorem limbs_recombine (e : E) : ofK e.c0 + (⟨0, 1, 0⟩ : E) * ofK e.c1 + (⟨0, 0, 1⟩ : E) * ofK e.c2 = e := by
@@ -182,6 +182,6 @@ theorem mleLimbs_placeAll (columns : List (Column × Nat × Bool)) (P : List (Co
   conv_rhs => rw [← limbs_recombine (novel.getD j 0)]
   ring
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

@@ -13,7 +13,7 @@ over those nodes at `z` (`lagrange_eval`), the code's `lagrangeWeights 8 z` (`la
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Polynomial
 
@@ -25,7 +25,8 @@ theorem list_prod_map_range (f : Nat → E) : ∀ n : Nat, ((List.range n).map f
     simp
 
 /-- A sum over `List.range` as a `Finset` sum. -/
-theorem list_sum_map_range {α : Type} [AddCommMonoid α] (f : Nat → α) : ∀ n : Nat, ((List.range n).map f).sum = ∑ j ∈ range n, f j
+theorem list_sum_map_range {α : Type} [AddCommMonoid α] (f : Nat → α) : ∀ n : Nat, ((List.range n).map f).sum =
+    ∑ j ∈ range n, f j
   | 0 => by simp
   | n + 1 => by
     rw [List.range_succ, List.map_append, List.sum_append, list_sum_map_range f n, Finset.sum_range_succ]
@@ -76,10 +77,10 @@ def node8 (q : Fin 8) : E := Spec.Pi1.phi q
 theorem lagrange_eval (z : E) (s : Fin 8) :
     (lagrange 8 z).getD s 0 = (Lagrange.basis univ node8 s).eval z := by
   rw [lagrange_prod z s.isLt]
-  have h := FlockSound.Uni.tx_basis_eval (Equiv.refl (Fin 8)) (fun n ↦ Spec.Pi1.phi n) s z
+  have h := Pi1.Flock.Uni.tx_basis_eval (Equiv.refl (Fin 8)) (fun n ↦ Spec.Pi1.phi n) s z
   simp only [Equiv.refl_apply] at h
   exact h.symm
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

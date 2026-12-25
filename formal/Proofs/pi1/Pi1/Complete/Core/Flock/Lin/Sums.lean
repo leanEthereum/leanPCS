@@ -17,9 +17,9 @@ import Pi1.Complete.Core.Flock.Skip.Poly
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 /-! ## Eq weights -/
 
@@ -43,7 +43,7 @@ theorem lowAt_eq : ∀ (chi : List E) (t : Array E), t.size = 2 ^ chi.length →
     have hs : (foldLow t r).size = 2 ^ rest.length := by
       rw [foldLow_size, ht, List.length_cons, pow_succ]; omega
     have h1 : lowAt t (r :: rest) = lowAt (foldLow t r) rest := rfl
-    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, FlockSound.Uni.sum_range_double]
+    rw [h1, lowAt_eq rest _ hs, List.length_cons, pow_succ, mul_comm, Pi1.Flock.Uni.sum_range_double]
     refine Finset.sum_congr rfl fun y hy ↦ ?_
     have hy' := Finset.mem_range.mp hy
     have c0 := cubeEq_cons r rest rest.length y 0 (by norm_num)
@@ -190,6 +190,6 @@ theorem lowAt_hatOf (κ : ℕ) (zSkip : E) (chi : List E) (hchi : chi.length = 1
     show (s + 8 * j + 64 * w) % 64 = 8 * j + s by omega]
   ring
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

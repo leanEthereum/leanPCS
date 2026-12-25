@@ -9,8 +9,8 @@ public import Pi1.Sound.Chain.Defs
 /-!
 # A round-by-round PIOP read on the chain's words and statements
 
-The PIOP's states (`Pi1.Piop.uniPiopK4`) read a candidate as a stack (`UniSound.Stk`, `ℕ → K`) and a statement as the
-public input with the row counts; the chain (`Pi1.Sound.Chain`) opens a commitment as its words
+The PIOP's states (`Pi1.Piop.uniPiopK4`) read a candidate as a stack (`Pi1.Rounds.Stk`, `ℕ → K`) and a statement as
+the public input with the row counts; the chain (`Pi1.Sound.Chain`) opens a commitment as its words
 (`Pi1.Sound.Chain.Words`) and names the public input alone, the row counts being round `0`'s first values.
 
 * **`stk w`**: the words as a stack, zero past their end;
@@ -21,7 +21,7 @@ public input with the row counts; the chain (`Pi1.Sound.Chain`) opens a commitme
 
 namespace Pi1.Piop
 
-open LeanVM.Parameters UniSound
+open LeanVM.Parameters Pi1.Rounds
 
 /-- **The words as a stack**: word `i`, zero past the end. -/
 def stk (w : Pi1.Sound.Chain.Words) : Stk := fun i ↦ if h : i < 2 ^ w.1 then w.2[i] else 0
@@ -54,7 +54,7 @@ namespace RbrPiop
 variable {St M : Type}
 
 /-- **A PIOP on equal rounds.** -/
-def cast {r₁ r₂ : List Compose.RoundSpec} (h : r₁ = r₂) (R : RbrPiop r₁ St M) : RbrPiop r₂ St M where
+def cast {r₁ r₂ : List RoundSpec} (h : r₁ = r₂) (R : RbrPiop r₁ St M) : RbrPiop r₂ St M where
   pre := R.pre
   post := R.post
   pre_post := R.pre_post
@@ -64,7 +64,7 @@ def cast {r₁ r₂ : List Compose.RoundSpec} (h : r₁ = r₂) (R : RbrPiop r�
     exact R.sound j s p m hj hp
 
 /-- **On the chain's words and statements**: the statement `(publicInput, cnt (round 0's values))`. -/
-def onWords {rounds : List Compose.RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
+def onWords {rounds : List RoundSpec} {S T : Type} (R : RbrPiop rounds (S × T) Stk)
     (cnt : List E → T) : RbrPiop rounds S Pi1.Sound.Chain.Words where
   pre s p m := R.pre (s, cnt (vals0 p m)) (mapOp p) (mapMsg m)
   post s p m c := R.post (s, cnt (vals0 p m)) (mapOp p) (mapMsg m) c

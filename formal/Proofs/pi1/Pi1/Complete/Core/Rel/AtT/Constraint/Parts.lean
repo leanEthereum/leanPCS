@@ -23,10 +23,10 @@ public import Pi1.Complete.Core.Rel.Quot.Part
 
 open Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
-open Pi1.Complete.Core.Quot (colP partNum jumpNum counterNum pubNum)
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum pubNum)
 open Base.Novel (nov novK)
 
 /-! ## The powers -/
@@ -223,7 +223,8 @@ theorem forall₂_tableReads (st : Stacks) (shape : Shape) (gamma t : E) (w : Li
     (P : ℕ × E → ConstraintPart → Prop) :
     ∀ (l : List KeccakVm.Table) (vparts : List (TablePart E)) (p : E),
       (∀ table vpart q, (table, vpart) ∈ l.zip vparts →
-        P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) q) (partOf shape gamma table q)) →
+        P (shape.heights.getD table.opcode 0, tableNum st shape gamma t w (table, vpart) q)
+            (partOf shape gamma table q)) →
       l.length ≤ vparts.length →
       List.Forall₂ P (tableReads st shape gamma t w (l.zip vparts) p) (partsFrom shape gamma l p)
   | [], _, _, _, _ => by simp [tableReads, partsFrom]
@@ -307,6 +308,6 @@ theorem public_read (st : Stacks) (shape : Shape) (lm : ℕ) (w : List E) (t gam
   simp only [List.headD_cons]
   exact incs_lineNum st lm w t gamma _ publicWords memory l0 l1 hmem h0 h2 h1 h3
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

@@ -16,10 +16,10 @@ block's relation is `memory_rel`, `bytecode_rel` or `table_rel` (`used_rel`). **
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof Pi1.Complete.Core.QuotHonest Pi1.Complete.Core.Assemble.C1
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Values Pi1.Complete.Core.Rel.Heap QuotHonest C1
 open Base.Novel (nov nov_congr)
 
 /-- **The prover's `Q_W` value is `C1.qwAt`.** -/
@@ -78,6 +78,6 @@ theorem relationsAtT : RelationsAtT :=
           (hvalue_of trace program c beta gamma t heap hF hD)
       used := used_rel }
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

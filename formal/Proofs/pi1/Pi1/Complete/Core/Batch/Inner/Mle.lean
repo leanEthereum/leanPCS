@@ -10,14 +10,14 @@ public import Pi1.Rounds.Mle
 
 `Spec.Pi1.Prover.mleB b w` (`eval_k`: the multilinear of `2^n` `B` coefficients at `w`, least significant variable
 first) is the table's fold at `w`'s first `n` coordinates (`mleB_eq_foldAll`), hence `Σ_u eq(w, u) b_u`
-(`mleB_eq_sum`, by `UniSound.foldAll_eq_sum`).
+(`mleB_eq_sum`, by `Pi1.Rounds.foldAll_eq_sum`).
 -/
 
 @[expose] public section
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound Finset
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset
 
 /-- `mleB`'s step: one fold of the table on its low coordinate. -/
 def mleStep (cur : Array E) (x : E) : Array E :=

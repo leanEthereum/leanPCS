@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Prove
-public import Pi1.Ids.WMle
+public import Pi1.Ids.Batch.WMle
 public import Pi1.Ids.Proved
 
 /-!
@@ -21,7 +21,7 @@ cache's base id is not read (`Pi1.Ids.weightBase_of_linear Pi1.Ids.weightAtLinea
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 section Batch
 
@@ -113,7 +113,8 @@ their stacks' variables with the values, each its stack's multilinear extension 
 theorem batchEnd_honest (r values : List E) (hr : r.length = batchVarsOf layouts)
     (hvl : values.length = combined.length)
     (hsize : ∀ x ∈ combined, (stk x.1).size = 2 ^ (layoutOf layouts x.1).vars)
-    (hvals : ∀ k (hk : k < combined.length), values.getD k 0 = foldAll ((prodOf combined layouts ringMap lambda stk).B k)
+    (hvals : ∀ k (hk : k < combined.length), values.getD k 0 =
+        foldAll ((prodOf combined layouts ringMap lambda stk).B k)
       (r.take (layoutOf layouts (combined.get ⟨k, hk⟩).1).vars) 0)
     (hV : batchVarsOf layouts ≤ 64) (hL : ∀ x ∈ combined, LimbsSmall (layoutOf layouts x.1))
     (hS : ∀ x ∈ combined, SlotsShortIn x.2 (layoutOf layouts x.1))

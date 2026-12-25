@@ -7,9 +7,9 @@ public import Pi1.Complete.Glue.Defs
 import Pi1.Complete.Core.Batch.Good.Sizes
 public import Pi1.Complete.Core.Batch.Good.Twist
 import Pi1.Complete.TraceShape
-import Pi1.Ids.EvalShapes
-public import Pi1.Ids.EvalKinds
-import Pi1.Ids.RingIn
+import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Eval.Kinds
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Basic
 
 /-!
@@ -27,10 +27,10 @@ import Pi1.Basic
 
 @[expose] public section
 
-namespace Pi1.Complete.Good
+namespace Pi1.Complete.Core.Batch.Good
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids Pi1.Sound.Code Security.Pi1
-  Pi1.Complete.Glue Spec.KeccakVm Pi1.Complete.Weights
+  Pi1.Complete.Glue Spec.KeccakVm Pi1.Complete.Core.Batch.Weights
 
 /-- **The glue's `StackSizes`**: the honest stacks have their layouts' sizes. -/
 theorem stackSizes : StackSizes := by
@@ -71,6 +71,6 @@ theorem termsGood_stages (hc : slotsCheck = true) (g : KeccakState → KeccakSta
   rw [← layoutsOf_congr h1 h2 h3]
   exact termGood_honest hc s.trace.shape hκ _ _ _ _ _ _ _ _ _ _ (by rw [hpt, h3]) hy
 
-end Pi1.Complete.Good
+end Pi1.Complete.Core.Batch.Good
 
 end

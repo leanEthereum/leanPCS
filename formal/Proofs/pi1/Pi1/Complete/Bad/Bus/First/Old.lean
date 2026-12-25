@@ -10,9 +10,9 @@ public import Pi1.Complete.Bad.Bus.Ordered
 For edges `A ++ (x, y) :: E'`, `(x, y)` the bus draw's edge, a call is **old** (`Old`) if neither the bus edge nor a
 newer one answers it first. **`old_of_held`**: a recorded sponge's input (`SpongeOK`) whose output's digest part or
 capacity an edge of `(x, y) :: E'` holds is old, unless its first edge is a binding collision (then that older edge
-holds its output); when the holder is the bus edge itself, the call must not be the bus draw's block. **`old_of_shake`**:
-every call of a recorded SHAKE256-320 hash whose digest such an edge holds is old, from the last call back (each call's
-output's capacity is the next call's input's, held by the next call's own older edge).
+holds its output); when the holder is the bus edge itself, the call must not be the bus draw's
+block. **`old_of_shake`**: every call of a recorded SHAKE256-320 hash whose digest such an edge holds is old, from the
+last call back (each call's output's capacity is the next call's input's, held by the next call's own older edge).
 -/
 
 @[expose] public section

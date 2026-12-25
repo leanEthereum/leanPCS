@@ -18,7 +18,7 @@ A relation `column(point) = value` holds on the honest stacks when the value is 
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
 
@@ -208,6 +208,6 @@ theorem constraintChunks_holds (trace : Trace) (program : Spec.KeccakVm.Program)
     c2.constraintChunks.zipIdx (fun _ hp ↦ hp) #[] 0 1 rfl
   exact h.1
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

@@ -12,7 +12,7 @@ public import Pi1.Complete.Core.Rel.Values.Tuple
 `honestRelations` is `heapRelationsE` after `mainRelsE` (`mem_heapRelationsE`: a relation is one of `mainRelsE`'s,
 the heap's value, the tree, the root, a block's, or the constraint chunks'). **`relationsAtT_of`**: `RelationsAtT`
 from `Pieces`. On a trace with its facts and a non-degenerate `β`, the heap is made with its facts
-(`HeapProof.heapOf_check`), so `c2Of` is `c2Data` (`c2Of_eq`, every quotient fitting); every relation then holds:
+(`Heap.heapOf_check`), so `c2Of` is `c2Data` (`c2Of_eq`, every quotient fitting); every relation then holds:
 
 * `mainRelsE`'s but the constraint relation: `Values.mainRels_holds'`; the constraint relation: a piece;
 * the heap's value and the constraint chunks' value: `Values.heapValue_rel`, `Values.constraintChunks_rel`;
@@ -22,10 +22,10 @@ from `Pieces`. On a trace with its facts and a non-degenerate `β`, the heap is 
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.AtT
-  Pi1.Complete.Core.Values Pi1.Complete.Core.HeapProof
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap
 open Base.Novel (nov)
 
 /-! ## The relations' list -/
@@ -272,6 +272,6 @@ theorem relationsAtT_of (P : Pieces) : RelationsAtT := by
     refine constraintChunks_rel trace program _ (busSquares c 4) beta t ?_
     simp only [c2At, c2Data, c2ConstraintChunks, c2Constraint, sumParts]
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

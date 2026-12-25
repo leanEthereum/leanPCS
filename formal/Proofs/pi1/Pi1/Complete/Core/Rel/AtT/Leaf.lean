@@ -24,9 +24,9 @@ public import Pi1.Complete.Core.Rel.Values.ReadBack
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 open Base.Novel (nov)
 
 /-! ## The root -/
@@ -64,6 +64,6 @@ theorem leafAlg_plain {R P P' Q : E[X]} {r : ℕ} (hN : R * P + P' = Q * digitPo
   have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
   linear_combination h + (QuotientSecurity.sq^[r] t * Q.eval t - P'.eval t) * h2
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

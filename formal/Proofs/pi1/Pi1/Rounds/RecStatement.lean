@@ -14,9 +14,9 @@ The pure functions of π1's transcript the round-by-round argument reads.
 
 @[expose] public section
 
-namespace UniStatement
+namespace Pi1.Rounds
 
-open LeanVM.Parameters
+open LeanVM.Parameters UniStatement
 
 /-- **`narrow(x)`**: the narrow challenge of a hash's challenge, its limb 2 cut to 32 bits. -/
 def narrowE (x : E) : E := eNew (x.limb 0).lane (x.limb 1).lane ((x.limb 2).lane &&& 0xFFFFFFFF)
@@ -26,12 +26,17 @@ def squares : E → ℕ → List E
   | _, 0 => []
   | x, n + 1 => x :: squares (x * x) n
 
+/-- `squares c n` has length `n`. -/
+theorem length_squares : ∀ (c : E) (n : ℕ), (squares c n).length = n
+  | _, 0 => rfl
+  | c, n + 1 => by simp [squares, length_squares (c * c) n]
+
 /-- **`cantor_beta1()`**: `β_1` of the Cantor basis (`β_1² + β_1 = 1`, its low bit clear): `x^((2^64 − 1)/3)`, an
 element of order 3, or it plus one, the one whose low bit is clear. -/
 def cantorBeta1 : E :=
   let g := epow gen ((2 ^ 64 - 1) / 3)
   if (g.limb 0).lane &&& 1 = 0 then g else g + 1
 
-end UniStatement
+end Pi1.Rounds
 
 end

@@ -12,9 +12,9 @@ public import Pi1.Flock.Uni.Parse
 challenges before `i`). A completed transcript agrees there with its prefix (`agree_pfx`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Finset Polynomial
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset Polynomial
 open LeanVM.Protocol (Column)
 
 variable {κ : ℕ}
@@ -46,6 +46,6 @@ theorem agree_pfx {done : Done} {j : ℕ} (hj : j < done.length) (i : ℕ) :
     show ((rd done j).2.take i).getD b 0 = (rd done j).2.getD b 0
     simp only [List.getD_eq_getElem?_getD, List.getElem?_take, hb, ite_true]
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

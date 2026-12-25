@@ -17,10 +17,10 @@ the next state's bits (`linParity`), the product rows' the `ρπθ` of the state
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.RowsProof
+namespace Pi1.Complete.Core.Flock.Rows
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1.FlockBlock Pi1.Complete.Core.Trace.Copies
-open Pi1.Complete.FlockWitness (ConstRow)
+open Pi1.Complete.Core.Flock.Witness (ConstRow)
 
 /-- **The bits of a block**, by position: bit `p mod 64` of word `p / 64`. -/
 def betaOf (z : Array UInt64) : KeccakFlock.Pos → Bool :=
@@ -67,34 +67,34 @@ theorem parity_cpos : KeccakFlock.parity (betaOf (blockWords input)) [KeccakFloc
 
 /-- **The state before round `j`** at the block's state words (`KeccakFlock.stWord`). -/
 theorem state_word (j l : ℕ) (hj : j ≤ 24) (hl : l < 25) :
-    (blockWords input)[KeccakFlock.stWord j l]?.getD 0 = (Pi1.Complete.FlockWitness.stateAt input j)[l]?.getD 0 := by
+    (blockWords input)[KeccakFlock.stWord j l]?.getD 0 = (Witness.stateAt input j)[l]?.getD 0 := by
   rcases j with _ | j
   · rw [show KeccakFlock.stWord 0 l = 4 * l + 2 by simp [KeccakFlock.stWord, KeccakFlock.portWord],
       blockWords_in input l hl, bang_eq]
     rfl
   · rw [← stateWord_eq (j + 1) l hj, show ((j + 1 : ℕ) : Int) - 1 = ((j : ℕ) : Int) by omega,
-      blockWords_st input j l (by omega) hl, Pi1.Complete.FlockWitness.stateAt_succ, bang_eq]
+      blockWords_st input j l (by omega) hl, Pi1.Complete.Core.Flock.Witness.stateAt_succ, bang_eq]
 
 /-- **Round `j`'s products** at the block's `t` words. -/
 theorem t_word (j l : ℕ) (hj : j < 24) (hl : l < 25) :
-    (blockWords input)[KeccakFlock.tWord j l]?.getD 0 = (round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]?.getD 0 := by
+    (blockWords input)[KeccakFlock.tWord j l]?.getD 0 = (round (Witness.stateAt input j) j).2.1[l]?.getD 0 := by
   rw [show KeccakFlock.tWord j l = Spec.Pi1.Keccak.tWord j l from rfl, blockWords_t input j l hj hl, bang_eq]
 
 /-- **A lin-id row's parity is the next state's bit.** -/
 theorem linParity (j l b : ℕ) (hj : j < 24) (hl : l < 25) (hb : b < 64) :
     KeccakFlock.parity (betaOf (blockWords input)) (KeccakFlock.linForm j l b) =
-      ((Pi1.Complete.FlockWitness.stateAt input (j + 1))[l]?.getD 0).toBitVec.getLsbD b := by
+      ((Pi1.Complete.Core.Flock.Witness.stateAt input (j + 1))[l]?.getD 0).toBitVec.getLsbD b := by
   have hS : ∀ l < 25, ∀ z < 64, betaOf (blockWords input) (KeccakFlock.pos (KeccakFlock.stWord j l) z) =
-      bitsOf (Pi1.Complete.FlockWitness.stateAt input j) l z := fun l hl z hz ↦ by
+      bitsOf (Pi1.Complete.Core.Flock.Witness.stateAt input j) l z := fun l hl z hz ↦ by
     rw [betaOf_pos _ (KeccakFlock.stWord_lt (by omega) hl) hz, state_word input j l (by omega) hl]
     rfl
   unfold KeccakFlock.linForm
   rw [KeccakFlock.parity_append, KeccakFlock.parity_cons, KeccakFlock.parity_bForm hS b hl,
-    betaOf_pos _ (KeccakFlock.tWord_lt hj hl) hb, t_word input j l hj hl, Pi1.Complete.FlockWitness.stateAt_succ, round_out _ j l hl,
+    betaOf_pos _ (KeccakFlock.tWord_lt hj hl) hb, t_word input j l hj hl, Witness.stateAt_succ, round_out _ j l hl,
     bit_xor, bit_xor, piRhoTheta_bit _ l hl b hb]
   have hR : (Spec.Pi1.Keccak.rc j).toBitVec.getLsbD b = KeccakFlock.rcBit j b := rfl
-  generalize Base.Keccak.KeccakBits.rhoPi (Base.Keccak.KeccakBits.theta (bitsOf (Pi1.Complete.FlockWitness.stateAt input j))) l b = A
-  generalize ((round (Pi1.Complete.FlockWitness.stateAt input j) j).2.1[l]?.getD 0).toBitVec.getLsbD b = T
+  generalize Base.Keccak.KeccakBits.rhoPi (Base.Keccak.KeccakBits.theta (bitsOf (Witness.stateAt input j))) l b = A
+  generalize ((round (Pi1.Complete.Core.Flock.Witness.stateAt input j) j).2.1[l]?.getD 0).toBitVec.getLsbD b = T
   by_cases hl0 : l = 0
   · subst hl0
     simp only [true_and, ↓reduceIte, hR]
@@ -118,11 +118,11 @@ theorem parity_one (w b : ℕ) (hw : w < 2048) (hb : b < 64) :
 
 /-- The output's lane `q` at the output port's `X` word `4q`. -/
 theorem out_word (q : ℕ) (hq : q < 25) :
-    (blockWords input)[4 * q]?.getD 0 = (Pi1.Complete.FlockWitness.stateAt input 24)[q]?.getD 0 := by
+    (blockWords input)[4 * q]?.getD 0 = (Pi1.Complete.Core.Flock.Witness.stateAt input 24)[q]?.getD 0 := by
   have h := blockWords_st input 23 q (by norm_num) hq
   rw [stateWord_nat, ite_eq_left rfl] at h
   rw [h, ← bang_eq]
-  exact congrArg (·[q]!) (Pi1.Complete.FlockWitness.stateAt_succ input 23).symm
+  exact congrArg (·[q]!) (Pi1.Complete.Core.Flock.Witness.stateAt_succ input 23).symm
 
 /-- **The port region's rows.** -/
 theorem rowBits_port (q r b : ℕ) (hq : q < 32) (hr : r < 4) (hb : b < 64) : RowBits input (4 * q + r) b := by
@@ -214,7 +214,7 @@ theorem rowBits_round (j r b : ℕ) (hj : j < 24) (hr : r < 64) (hb : b < 64) :
       rw [stateWord_ge j l ha.2.2, show 64 * (j + 2) + 32 + l = Spec.Pi1.Keccak.tWord j l + 32 by
         simp only [Spec.Pi1.Keccak.tWord]; omega] at hst
       rw [hst, ← bang_eq]
-      exact ⟨congrArg (fun v : Array UInt64 ↦ (v[l]!).toBitVec.getLsbD b) (Pi1.Complete.FlockWitness.stateAt_succ input j).symm, rfl⟩
+      exact ⟨congrArg (fun v : Array UInt64 ↦ (v[l]!).toBitVec.getLsbD b) (Witness.stateAt_succ input j).symm, rfl⟩
     · rw [ite_eq_right ha]
       have hf : RoundFree (64 * (j + 2) + r) := fun j' hj' l' hl' ↦ by
         simp only [Spec.Pi1.Keccak.tWord, Spec.Pi1.Keccak.rounds]
@@ -244,6 +244,6 @@ theorem rowBits (w b : ℕ) (hb : b < 64) : RowBits input w b := by
       rwa [show 64 * (w / 64 - 2 + 2) + w % 64 = w by omega] at this
     · exact rowBits_tail input w b (by omega)
 
-end Pi1.Complete.FlockCore.RowsProof
+end Pi1.Complete.Core.Flock.Rows
 
 end

@@ -17,7 +17,7 @@ public import Pi1.Sound.Code.Prog
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
@@ -76,7 +76,7 @@ theorem runRoundsW_nil (done : Done) : (runRoundsW (m := m) P L [] done) = pure 
 
 omit [LawfulMonad m] in
 /-- Running `s :: rs` reads `s`'s message, checks its zeros, draws, then runs `rs`. -/
-theorem runRoundsW_cons (s : Compose.RoundSpec) (rs : List Compose.RoundSpec) (done : Done) :
+theorem runRoundsW_cons (s : RoundSpec) (rs : List RoundSpec) (done : Done) :
     (runRoundsW (m := m) P L (s :: rs) done) = (do
       let msg ← readRound L done.length s
       requireZeros (P.zeros done msg)
@@ -84,7 +84,7 @@ theorem runRoundsW_cons (s : Compose.RoundSpec) (rs : List Compose.RoundSpec) (d
       runRoundsW P L rs (done ++ [(msg, chs)])) := rfl
 
 /-- Running `rs₁ ++ rs₂` runs `rs₁`, then `rs₂` from its transcript. -/
-theorem runRoundsW_append (rs₁ rs₂ : List Compose.RoundSpec) (done : Done) :
+theorem runRoundsW_append (rs₁ rs₂ : List RoundSpec) (done : Done) :
     (runRoundsW (m := m) P L (rs₁ ++ rs₂) done) = runRoundsW P L rs₁ done >>= runRoundsW P L rs₂ := by
   induction rs₁ generalizing done with
   | nil => simp [runRoundsW_nil]

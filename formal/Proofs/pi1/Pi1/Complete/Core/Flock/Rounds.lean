@@ -18,9 +18,9 @@ rounds wrote reads every message, draws the prover's challenges and ends on the 
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset UniSound
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.FlockProver Finset Pi1.Rounds
 
 variable (g : KeccakState → KeccakState)
 
@@ -53,7 +53,8 @@ theorem vrun_zcStep (r0 claim s1 s2 : E) (pt : Array E) {c0 : KeccakChannel} (h 
   unfold stepV
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 1 : ℕ) = 2 from rfl]
   rw [vrun_bind g hR]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, FlockSound.Uni.esum_two, Bool.false_eq_true,
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.mul_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_two,
+      Bool.false_eq_true,
     ↓reduceIte, List.singleton_append]
   rw [vrun_bind g (vrun_sample g (h.write _) (Pre.of_sample g hS) Z)]
   simp only [polyEval3, pure_bind]
@@ -107,7 +108,8 @@ theorem zc_rounds : ∀ (r chis : List E) (a b c : Array E) (c0 : KeccakChannel)
     ∃ new : List E, (wrun (zcRounds (permOf g) r chis a b c) c0).1.1 = chis.reverse ++ new ∧
       vrun g ((r.map some).foldlM (stepV 3 false) (pt, claim)) (c0.on S Z) =
         (.ok (pt ++ new.toArray, (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.1 *
-            (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 + (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
+            (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.1 +
+                (wrun (zcRounds (permOf g) r chis a b c) c0).1.2.2.2),
           (wrun (zcRounds (permOf g) r chis a b c) c0).2.on S Z)
   | [], chis, a, b, c, c0, S, Z, pt, claim, _, _, ha, _, _, hc => by
     refine ⟨[], by simp [zcRounds, wrun], ?_⟩
@@ -169,7 +171,7 @@ theorem vrun_linStep (claim e0 eInf : E) (pt : Array E) {c0 : KeccakChannel} (h 
   simp only [sumcheckRoundPoly, bind_assoc, show (3 - 2 : ℕ) = 1 from rfl]
   rw [vrun_bind g hR1]
   rw [vrun_bind g hR2]
-  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, FlockSound.Uni.esum_one, Bool.false_eq_true, ↓reduceIte,
+  simp only [Pi1.Flock.sumList_eq, Pi1.Flock.add_eq, pure_bind, Pi1.Flock.Uni.esum_one, Bool.false_eq_true, ↓reduceIte,
     List.cons_append, List.nil_append]
   have hw : (c0.write (scalarBytes e0)).write ([eInf].flatMap scalarBytes) =
       c0.write ([e0, eInf].flatMap scalarBytes) := by simp [List.flatMap_cons, write_write]
@@ -251,6 +253,6 @@ theorem lin_rounds (k : ℕ) : ∀ (count : ℕ) (rs : List E) (u v : Array E) (
     rw [e]
     rfl
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

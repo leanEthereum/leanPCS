@@ -16,7 +16,7 @@ import Pi1.Complete.Core.Rel.Quot.On
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm
 
@@ -138,6 +138,6 @@ theorem mleLimbs_kColumn (layout : StackLayout) (words : Array K) (column : Colu
   · simp [mleB, log2Ceil]
   · rfl
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

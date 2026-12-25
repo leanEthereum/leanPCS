@@ -11,15 +11,15 @@ public import Pi1.Complete.Core.Rel.QuotHonest
 **`fits_of`**: on a trace with its facts at a deployed shape's sizes (`DeployedSizes`) and the honest heap, `c2Of`'s
 last check passes (`c2Fits`): the tree quotient (`treeQuotient_honest`), each used block's leaf quotient
 (`leafQuotOf_honest`, the table rows between `2^(r−1)` and `2^r`), the constraint quotient
-(`QuotHonest.constraint_exact_deployed`).
+(`Pi1.Complete.Core.Rel.QuotHonest.constraint_exact_deployed`).
 -/
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core
-open Pi1.Complete.Core.HeapProof Pi1.Complete.Core.Quot Pi1.Complete.Core.QuotHonest
+open Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.Quot Pi1.Complete.Core.Rel.QuotHonest
 
 /-- `2^(r − 1) < v` for `r = ⌈log₂ v⌉ ≥ 1`. -/
 theorem two_pow_pred_lt {v : Nat} (h : 1 ≤ log2Ceil v) : 2 ^ (log2Ceil v - 1) < v := by
@@ -42,7 +42,8 @@ theorem deployed_heap {shape : Shape} (hs : shape ∈ Security.Pi1.shapes) :
 
 /-- `c2Of`'s leaf quotient is `leafQuotOf`. -/
 theorem c2Leaf_eq (trace : Trace) (program : Spec.KeccakVm.Program) (alphas : List E) (beta : E) (heap : Array E)
-    (b : Block) : c2Leaf trace program alphas beta heap b = leafQuotOf trace program heap (eqTableE alphas) beta b := rfl
+    (b : Block) : c2Leaf trace program alphas beta heap b =
+        leafQuotOf trace program heap (eqTableE alphas) beta b := rfl
 
 /-- `c2Of`'s constraint quotient is `sumParts` of the honest parts. -/
 theorem c2Constraint_eq (trace : Trace) (gamma : E) :
@@ -64,10 +65,13 @@ theorem c2Constraint_eq (trace : Trace) (gamma : E) :
   dsimp only
   have hA : (parts.map fun part ↦ constraintPartQuotient part ((c2TableNovel trace).getD part.t #[])
       ((c2Inverses trace).getD part.t #[]) (qflockOf trace)) =
-      parts.map fun part ↦ constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace) :=
+      parts.map fun part ↦
+          constraintPartQuotient part (honestColumns trace part.t) (invOfT trace part.t) (qflockOf trace) :=
     List.map_congr_left fun part hp ↦ by
-      have h1 : (c2TableNovel trace).getD part.t #[] = honestColumns trace part.t := Quot.tableNovel_getD trace (hmem part hp)
-      have h2 : (c2Inverses trace).getD part.t #[] = invOfT trace part.t := QuotHonest.inverses_getD trace (hmem part hp)
+      have h1 : (c2TableNovel trace).getD part.t #[] = honestColumns trace part.t :=
+          Quot.tableNovel_getD trace (hmem part hp)
+      have h2 : (c2Inverses trace).getD part.t #[] = invOfT trace part.t :=
+          QuotHonest.inverses_getD trace (hmem part hp)
       rw [h1, h2]
   rw [hA]
   unfold honestMemory
@@ -97,7 +101,7 @@ theorem fits_of {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
     have hrows : ∀ t, b.leaves = .table t →
         2 ^ (b.r - 1) < trace.shape.tableRows.getD t 0 ∧ trace.shape.tableRows.getD t 0 ≤ 2 ^ b.r := by
       intro t ht
-      obtain ⟨hbr, htlt⟩ := HeapProof.used_block hF.valid hb hl'
+      obtain ⟨hbr, htlt⟩ := Heap.used_block hF.valid hb hl'
       have hrt : b.r = trace.shape.heights.getD t 0 := by rw [hbr, ht]; rfl
       refine ⟨?_, by rw [hrt]; exact hF.rows_le t (htlt t ht)⟩
       rw [hrt]
@@ -116,6 +120,6 @@ theorem fits_of {trace : Trace} {program : Spec.KeccakVm.Program} {publicInput :
   · rw [c2Constraint_eq]
     exact (constraint_exact_deployed hF hs hsh hslm gamma).2.2.2.1
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

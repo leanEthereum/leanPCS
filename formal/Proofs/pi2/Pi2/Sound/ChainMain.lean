@@ -164,7 +164,7 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 
 /-- **A chain's messages are born in order**, off the bad answers: each after the label and after every message
 before it (each starts with its predecessor's answer's state, `born_before`). -/
-theorem born_ordered {St : Type} (S : ChainSpec St) (R : UniSound.RbrPiop S.rounds St Words)
+theorem born_ordered {St : Type} (S : ChainSpec St) (R : Pi1.Rounds.RbrPiop S.rounds St Words)
     {T : PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Bytes} {a₀ : RateAns} {kl : ℕ}
     (hl : Born T (lab ++ [LeanPcs.keccakTag]) a₀ kl) {msgs : List (Bytes × RateAns)}
     (hs : ∀ k (hk : k < msgs.length), msgs[k].1.take 32 = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)

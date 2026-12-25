@@ -13,7 +13,7 @@ the fold (`fold_hit`). A fold of pairs whose components step independently is th
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockWitness
+namespace Pi1.Complete.Core.Flock.Witness
 
 variable {α : Type}
 
@@ -67,6 +67,6 @@ theorem set!_other (z : Array α) {i w : ℕ} (x : α) (h : i ≠ w) : (z.set! i
 theorem set!_self (z : Array α) {w : ℕ} (x : α) (h : w < z.size) : (z.set! w x)[w]? = some x := by
   rw [Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_self_of_lt h]
 
-end Pi1.Complete.FlockWitness
+end Pi1.Complete.Core.Flock.Witness
 
 end

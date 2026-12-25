@@ -12,8 +12,8 @@ Small facts on `Spec.Pi1`'s definitions that π1's soundness and completeness pr
 that both reach them without importing each other:
 
 * the ceiling logarithm `Spec.Pi1.log2Ceil` (`le_pow_log2Ceil`, `log2Ceil_le`, `log2Ceil_pow`);
-* a table's height (`heights_getD`); a valid shape (`validate_iff`: six tables, a memory of at least two cells, every height at most `31`, `SHA3`'s at
-  least `7`);
+* a table's height (`heights_getD`); a valid shape (`validate_iff`: six tables, a memory of at least two cells, every
+  height at most `31`, `SHA3`'s at least `7`);
 * what a shape's heap, constraint variables and constraint count depend on (`heap_congr`, `constraintVars_congr`,
   `constraintCount_congr`), its heights and memory below its constraint variables (`height_le_constraintVars`,
   `logMemory_le_constraintVars`);

@@ -45,7 +45,8 @@ theorem length_countsBytes (vs : List Nat) : (countsBytes vs).length = 4 * vs.le
 /-- **The bus draw's message has `120` bytes**, given a seed of `32` and six row counts. -/
 theorem length_busMsg {seed : Bytes} (hs : seed.length = 32) {trace : Trace} (hr : trace.shape.tableRows.length = 6)
     (c1 : LeanPcs.Commitment) : (busMsg seed trace c1).length = 120 := by
-  simp only [busMsg, List.length_append, hs, length_countsBytes, hr, Pi1.Bytes.length_digestBytes, Pi1.Bytes.length_scalarBytes]
+  simp only [busMsg, List.length_append, hs, length_countsBytes, hr, Pi1.Bytes.length_digestBytes,
+      Pi1.Bytes.length_scalarBytes]
 
 /-- **The seed at a function is a digest of `32` bytes.** -/
 theorem seedOf_length_id (g : KeccakState → KeccakState) (shape : Spec.Pi1.Shape) (programIv publicInput : Bytes)

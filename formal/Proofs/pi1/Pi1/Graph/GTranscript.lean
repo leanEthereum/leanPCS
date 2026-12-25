@@ -17,12 +17,14 @@ variable {env : Env}
 theorem sim_challengeOf {w : Val} (narrowed : Bool) :
     SimAt env w (if narrowed then Channel.sampleNarrow (S := Nat) (M := RecordM)
       else Channel.sample (S := Nat) (M := RecordM))
-      (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id) else Channel.sample (S := E) (M := ChannelM Id)) :=
+      (if narrowed then Channel.sampleNarrow (S := E) (M := ChannelM Id)
+        else Channel.sample (S := E) (M := ChannelM Id)) :=
   SimAt.ite _ (fun _ ↦ sim_sampleNarrow) fun _ ↦ sim_sample
 
 theorem sim_sumcheckRoundPoly {w : Val} (count : Nat) {claim : Nat} {claim' : E} (hc : Rel.R w claim claim')
     {eq : Option Nat} {eq' : Option E} (he : Rel.R w eq eq') :
-    SimAt env w (sumcheckRoundPoly (M := RecordM) count claim eq) (sumcheckRoundPoly (M := ChannelM Id) count claim' eq') := by
+    SimAt env w (sumcheckRoundPoly (M := RecordM) count claim eq)
+        (sumcheckRoundPoly (M := ChannelM Id) count claim' eq') := by
   unfold sumcheckRoundPoly
   cases eq with
   | none =>

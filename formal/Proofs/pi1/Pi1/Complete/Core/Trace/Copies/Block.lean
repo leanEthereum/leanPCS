@@ -98,7 +98,8 @@ theorem write1_hit (f : ℕ → ℕ) (g : ℕ → UInt64) :
     rw [List.foldl_cons]
     by_cases hsi : s = i
     · subst hsi
-      rw [write1_other f g (f s) L _ (fun k hk e ↦ (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk)),
+      rw [write1_other f g (f s) L _ (fun k hk e ↦
+          (List.nodup_cons.mp hnd).1 (hinj k (List.mem_cons_of_mem _ hk) e ▸ hk)),
         write1, getD_set!_eq _ _ hlt]
     · have hs' : s ∈ L := (List.mem_cons.mp hs).resolve_left hsi
       exact write1_hit f g L _ s hs' (List.nodup_cons.mp hnd).2
@@ -196,7 +197,7 @@ theorem preWords_in (input : Array UInt64) (l : ℕ) (hl : l < 25) :
   rw [size_write1] at h
   exact write1_hit (fun l ↦ portWord l roleC) (fun l ↦ input[l]!) (List.range lanes) _ l
     (List.mem_range.mpr hl) List.nodup_range (fun i _ e ↦ by simp only [portWord, roleC] at e; omega)
-    (by rw [h, FlockWitness.words_eq']; simp only [portWord, roleC]; omega)
+    (by rw [h, Flock.Witness.words_eq']; simp only [portWord, roleC]; omega)
 
 theorem bw_size (input : Array UInt64) : (bw input).size = words := by
   unfold bw
@@ -229,7 +230,7 @@ theorem blockWords_out (v : KeccakState) (l : ℕ) (hl : l < 25) :
     List.nodup_range (fun i hi e ↦ by
       rw [stateWord_nat, stateWord_nat] at e; simp at e; omega)
     (fun i hi ↦ by rw [stateWord_nat]; simp only [tWord, lanes] at hi ⊢; have := List.mem_range.mp hi; simp; omega)
-    (by rw [stateWord_nat, hsz, FlockWitness.words_eq']; simp; omega), roundSteps_snd]
+    (by rw [stateWord_nat, hsz, Flock.Witness.words_eq']; simp; omega), roundSteps_snd]
 
 end Pi1.Complete.Core.Trace.Copies
 

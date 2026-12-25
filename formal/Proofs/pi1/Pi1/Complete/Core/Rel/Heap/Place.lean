@@ -14,7 +14,7 @@ values (`fold_prod`). Unused blocks write nothing (`fold_unused`).
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover
@@ -117,6 +117,6 @@ theorem fold_prod : ∀ (used : List (Leaves × Nat)) (o : Nat) (A : Array E),
 
 end Used
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

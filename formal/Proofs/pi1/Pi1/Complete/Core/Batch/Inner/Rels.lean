@@ -2,7 +2,7 @@
 module
 
 public import Pi1.Complete.Core.Batch.Inner.Sum
-public import Pi1.Ids.Combine
+public import Pi1.Ids.Batch.Combine
 public import Pi1.Complete.Core.Rel.Bad
 
 /-!
@@ -20,7 +20,7 @@ two).
 
 namespace Pi1.Complete
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 UniSound UniStatement Finset Pi1.Sound.Code Pi1.Ids
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Pi1.Rounds Finset Pi1.Sound.Code Pi1.Ids
 
 theorem powComb_zero (a : List E) (ρ : E) (h : ∀ x ∈ a, x = 0) : powComb a ρ = 0 := by
   unfold powComb

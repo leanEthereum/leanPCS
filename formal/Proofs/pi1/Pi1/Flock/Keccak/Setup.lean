@@ -23,9 +23,9 @@ At `m = 11` (`KeccakVm.kWords`), skip `3`, `7 + κ` sampled coordinates and the 
 Keccak-f block's R1CS and constant position, this is **`kSetup F κ`**, the setup of the Keccak verifier's Flock.
 -/
 
-namespace UniKeccakSound.KF
+namespace Pi1.Flock.Keccak
 
-open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Protocol FlockSound
+open Finset LeanVM.Parameters LeanVM.Protocol Lv42.Protocol Pi1.Flock
 
 /-! ## The constants at `m` slot bits -/
 
@@ -85,7 +85,8 @@ def cubeMatM {k l m : ℕ} (hkl : k + l = 6) (M : Fin (2 ^ (Lv42.Parameters.Floc
 
 theorem batchBlock_posFinM {k l m κ : ℕ} (hkl : k + l = 6) (c : Column (m + κ)) (t : Cube κ)
     (row : Pos k l m) :
-    (BlockR1CS.batchBlock (s := Lv42.Parameters.Flock.kSkip) (m := m) (Lv42.Protocol.bitTable c) (cubeFin κ t))[posFinM m hkl row] =
+    (BlockR1CS.batchBlock (s := Lv42.Parameters.Flock.kSkip) (m := m) (Lv42.Protocol.bitTable c)
+        (cubeFin κ t))[posFinM m hkl row] =
       colBitsM hkl c row.1 row.2 t := by
   have h := BlockR1CS.batchBlock_cubeIndex (s := Lv42.Parameters.Flock.kSkip) (m := m) (Lv42.Protocol.bitTable c)
     (cubeFin κ t) (cube64 hkl row.1) (cubeFin m row.2)
@@ -104,7 +105,8 @@ theorem r1csHoldsM_iff {k l m κ : ℕ} (hkl : k + l = 6) (C : BlockR1CS E (Lv42
   have hrow : ∀ (M : Fin (2 ^ (Lv42.Parameters.Flock.kSkip + m)) →
       Fin (2 ^ (Lv42.Parameters.Flock.kSkip + m)) → Bool) (t : Cube κ) (row : Pos k l m),
       (∑ j, if M (posFinM m hkl row) j then
-        (BlockR1CS.batchBlock (s := Lv42.Parameters.Flock.kSkip) (m := m) (Lv42.Protocol.bitTable c) (cubeFin κ t))[j] else 0) =
+        (BlockR1CS.batchBlock (s := Lv42.Parameters.Flock.kSkip) (m := m) (Lv42.Protocol.bitTable c)
+            (cubeFin κ t))[j] else 0) =
         rowProd (cubeMatM hkl M) (colBitsM hkl c) row t := by
     intro M t row
     rw [rowProd]
@@ -227,6 +229,6 @@ theorem card_badK (F : KeccakVm.KeccakFlockSpec) (κ : ℕ) (qf : Column (Keccak
       ≤ 1) :=
   card_badM 3 3 11 κ (7 + κ) rfl (by decide) (by omega) towerShiftsK F.r1cs F.constPos qf R
 
-end UniKeccakSound.KF
+end Pi1.Flock.Keccak
 
 end

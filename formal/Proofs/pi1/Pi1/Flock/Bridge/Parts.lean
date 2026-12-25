@@ -211,7 +211,8 @@ theorem source_lt : ∀ i < 25, (KeccakFlock.Terminal.source.getD i (0, 0)).1 < 
     (KeccakFlock.Terminal.source.getD i (0, 0)).2 < 63 := by
   decide +kernel
 
-theorem rcBits_eq : ∀ z < 64, (List.range Keccak.rounds).filter (fun j ↦ decide (Keccak.rc j >>> z.toUInt64 &&& 1 = 1)) =
+theorem rcBits_eq : ∀ z < 64,
+    (List.range Keccak.rounds).filter (fun j ↦ decide (Keccak.rc j >>> z.toUInt64 &&& 1 = 1)) =
     (List.range 24).filter fun j ↦ KeccakFlock.Terminal.rcBitR j z := by
   decide +kernel
 
@@ -279,7 +280,8 @@ theorem corr_getD (p : Nat) (eLow eHigh sA : Array E) (off : Nat) :
                   (List.map
                     (fun zl ↦
                       eLow.getD zl 0 *
-                        sA.getD ((2 ^ p * ((zh + 2 ^ (6 - p) - off / 2 ^ p) % 2 ^ (6 - p)) + zl + 64 - off % 2 ^ p) % 64)
+                        sA.getD ((2 ^ p * ((zh + 2 ^ (6 - p) - off / 2 ^ p) % 2 ^ (6 - p)) + zl +
+                            64 - off % 2 ^ p) % 64)
                           0)
                     (List.range (2 ^ p))))
             (List.range (2 ^ (6 - p))))

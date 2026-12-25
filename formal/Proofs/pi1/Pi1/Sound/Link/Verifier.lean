@@ -20,7 +20,7 @@ claims are `claims setup` of the chain program's result, its seed's sponge run a
 
 namespace Pi1.Sound.Link
 
-open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics UniSound Pi1.Sound.Code Pi1.Sound.Rate
+open Spec Spec.Pi1 LeanVM.Parameters LeanVM.Semantics Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Rate
 open PcsUse (Always SpSt always_bind always_pure always_map always_recorded_bind)
 open Security.Frame (recorded)
 

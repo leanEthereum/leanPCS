@@ -4,10 +4,10 @@ module
 public import Pi1.Hazard.CombineT
 public import Pi1.Hazard.Defs
 public import Pi1.Hazard.Safe
-public import Pi1.Ids.Weight
-public import Pi1.Ids.EvalY
-public import Pi1.Ids.EvalShapes
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Batch.Weight
+public import Pi1.Ids.Eval.Y
+public import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Columns.Limbs
 
 /-!
 # The merges' weights, by tag and by value

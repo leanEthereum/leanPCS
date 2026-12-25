@@ -19,9 +19,9 @@ block). Both sides are polynomials in `t` of degree below `2^r` (`mixedPoly`) ta
 
 open Finset Polynomial
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core.AtT Pi1.Complete.Core.Quot
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Complete.Core.Rel.AtT Pi1.Complete.Core.Rel.Quot
 open Base.Novel (nov nov_congr natDegree_nov_lt)
 
 /-- The block's point at `t`'s digits `w` (`heapBlockStepE`'s `mixed`). -/
@@ -177,6 +177,6 @@ theorem novelE_mixed {h r o : Nat} (hh : h ≤ 32) (hr : r ≤ h) (ho : 2 ^ r �
     (by omega) fun i hi ↦ ?_
   rw [Nat.zero_add, mixed_eval hh ho hoh heap hsize hi, block_eval hh hr hoh heap hsize hi]
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

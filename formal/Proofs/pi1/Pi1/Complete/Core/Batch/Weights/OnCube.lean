@@ -16,9 +16,9 @@ public import Pi1.Complete.Core.Batch.Weights.Layout
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids UniSound Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code
 
 section Batch
 
@@ -52,6 +52,6 @@ theorem weightsOnCube_layoutsOf (S : Shape) (hS : S ∈ Security.Pi1.shapes)
     WeightsOnCube combined (layoutsOf S) ringMap lambda stk :=
   weightsOnCube_of combined (layoutsOf S) ringMap lambda stk (batchVars_shapes S hS) (layoutGood_layoutsOf S) hT
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

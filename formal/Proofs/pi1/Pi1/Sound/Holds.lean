@@ -1,16 +1,16 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Nums
-public import Pi1.Ids.Shapes
+public import Pi1.Ids.Checks.Nums
+public import Pi1.Ids.Checks.Shapes
 public import Pi1.Sound.Inst.End
-public import Pi1.Ids.BFlock
+public import Pi1.Ids.RingSwitch.Flock
 public import Pi1.Ids.Proved
-public import Pi1.Ids.Limbs
+public import Pi1.Ids.Columns.Limbs
 public import Pi1.Flock.Keccak.Terminal
-public import Pi1.Ids.BusModel
-public import Pi1.Ids.EvalShapes
-public import Pi1.Ids.ZbNe
+public import Pi1.Ids.Bus.Model
+public import Pi1.Ids.Eval.Shapes
+public import Pi1.Ids.Functionals.ZbNe
 
 @[expose] public section
 
@@ -19,8 +19,8 @@ public import Pi1.Ids.ZbNe
 
 **The chain's sum over rounds at the reference shapes** (`hcs_reference`, `hcs_bench8`): with leanPCS's level-0 lists
 (`86` at `C1`'s `27` variables and at `C2`'s `26`; `171` at the benchmark's `23`), the identity model's numbers
-(`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `2^31`, the relations' number, `Z_bad`'s
-degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `3 · 2^950`.
+(`numsOf`: the bus bound, the constraint vectors' length, the identities' degrees `2^31`, the relations' number,
+`Z_bad`'s degree `2 · 2^κ`, the batch's pair rounds), the sum is at most `3 · 2^950`.
 -/
 
 namespace Pi1.Sound
@@ -100,7 +100,7 @@ theorem hcs_of {ncv : Shape → ℕ} (h : ∀ S ∈ shapes, ncv S ≤ 1000) :
 
 section Glue
 
-open Pi1.Piop UniSound
+open Pi1.Piop Pi1.Rounds
 
 /-- **π1-rec4's knowledge soundness from the identity model's last bridges**: a bus model at every deployment in
 scope (its bound the bus bound, its copies `CopiesK`, its constraint vectors of `ncv ≤ 1000` entries) whose round-`0`
@@ -124,7 +124,7 @@ theorem knowledgeSoundness_of_ids
   have hV := batchSmall_of hd
   exact
     { F := KeccakVmProofs.flock
-      hT := UniKeccakSound.KF.terminalSpecK
+      hT := Pi1.Flock.Keccak.terminalSpecK
       inst := instK (depOf deployment) hval.1
       stack := stackK (depOf deployment) hval.1
       input := inputK (depOf deployment) hval.1
@@ -138,7 +138,7 @@ theorem knowledgeSoundness_of_ids
           mainOfPolys := hmain _ _ _ _
           degBound := fun s c1 ch fd c2 ↦ (degBound _ s c1 ch fd c2).trans (degTotal_le hd)
           diffsEval := hev _ hd
-          diffsFlock := diffsFlock_of UniKeccakSound.KF.terminalSpecK _ (ringInner_holds _ hV)
+          diffsFlock := diffsFlock_of Pi1.Flock.Keccak.terminalSpecK _ (ringInner_holds _ hV)
           relCount := relCount _
           zbNe := hzb _ hd
           zbDeg := zb_natDegree_le _

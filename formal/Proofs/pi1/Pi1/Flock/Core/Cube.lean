@@ -10,7 +10,7 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 /-!
 # The Boolean cube, `eq` weights, multilinear extensions, individual degrees
 
-The generic layer of `FlockSound`: everything a sumcheck over the Boolean cube reads, over any
+The generic layer of `Pi1.Flock`: everything a sumcheck over the Boolean cube reads, over any
 commutative ring `F`, with points `Fin m → F` and cube points `Fin m → Bool` (`Cube m`), so that
 binding the lowest coordinate is `Fin.cons`.
 
@@ -27,7 +27,7 @@ binding the lowest coordinate is `Fin.cons`.
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -274,6 +274,6 @@ theorem indDeg_mle {m : ℕ} (t : Cube m → F) : IndDeg (mle t) 1 := by
 
 end Ring
 
-end FlockSound
+end Pi1.Flock
 
 end

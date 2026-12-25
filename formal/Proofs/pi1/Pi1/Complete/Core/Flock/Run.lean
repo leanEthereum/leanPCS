@@ -16,7 +16,7 @@ writer's operations, run in `Id`, keep `Written` and extend the stream (`Prefix`
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1
 
@@ -147,6 +147,6 @@ theorem vrun_nextScalars {c : KeccakChannel} (h : Written c) (xs : List E) {S : 
     rw [hm, vrun_bind g (ih (h.write _) hS'), write_write]
     rfl
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

@@ -1,6 +1,6 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The narrow challenges are π1-rec3's
 -- (`crates/leanvm/statement/src/transcript.rs`: `narrow`, `Channel::sample_narrow`, `sumcheck_drawn`),
--- transcribed as `UniStatement.narrowE` (`Pi1.Rounds.RecStatement`).
+-- transcribed as `Pi1.Rounds.narrowE` (`Pi1.Rounds.RecStatement`).
 module
 
 public import Pi1.Rounds.Sumcheck
@@ -14,7 +14,7 @@ public import KeccakVmProofs.KeccakArith.Sha3Table
 # Narrow challenges: a uniform hash output cut to 160 bits
 
 Every challenge of the batching sumcheck is `narrow(x) = E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)` of
-the hash's uniform `x ∈ E` (`UniStatement.narrowE`): a uniform draw from a set of `2^160` elements. The rounds'
+the hash's uniform `x ∈ E` (`Pi1.Rounds.narrowE`): a uniform draw from a set of `2^160` elements. The rounds'
 errors are then counts over `E` with each value of `narrowE` hit by at most `2^32` hash outputs:
 
 * **`card_narrowE_fiber_le`**: each fiber of `narrowE` has at most `2^32` elements (it injects into `[0, 2^32)` by
@@ -28,14 +28,14 @@ errors are then counts over `E` with each value of `narrowE` hit by at most `2^3
     `nw (c.headD 0)` turns a false claim into a true one with probability at most `2 · 2^32 / |E|`;
   * the narrow rounds' claims and point (`claimAfterN`, `pointAfterN`), each challenge cut.
 
-The challenge stays the uniform draw `c` (the chain's `Compose.draws E 1`) and the cut is applied in
+The challenge stays the uniform draw `c` (the chain's `Pi1.Rounds.draws E 1`) and the cut is applied in
 the event, as the verifier applies it (`sampleNarrow`); the bounds are stated with the natural-number numerator
 `2 · 2^32`, `2^32 · Σ deg` over `|E|`, as `Prob.lean`'s.
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters OracleComp Finset UniStatement Polynomial
+open LeanVM.Parameters OracleComp Finset UniStatement Pi1.Rounds Polynomial
 open scoped ENNReal
 
 /-! ## The fibers of `narrowE` -/
@@ -121,7 +121,7 @@ theorem card_filter_cut_mem_le (B : Finset E) :
 include hnw in
 /-- **A narrow challenge lies in `B`** with probability at most `2^32 |B| / |E|`. -/
 theorem prEvent_narrow_le (B : Finset E) :
-    Pr{let c ← Compose.draws E 1}[nw (c.headD 0) ∈ B] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[nw (c.headD 0) ∈ B] ≤
       ((2 ^ 32 * B.card : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   classical
   refine prEvent_draws_le_of_card 0 _ _ ?_
@@ -132,7 +132,7 @@ theorem prEvent_narrow_le (B : Finset E) :
 include hnw in
 /-- **A narrow challenge satisfies `Q`** with probability at most `2^32` times `Q`'s count over `|E|`. -/
 theorem prEvent_narrow_pred_le (Q : E → Prop) [DecidablePred Q] :
-    Pr{let c ← Compose.draws E 1}[Q (nw (c.headD 0))] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[Q (nw (c.headD 0))] ≤
       ((2 ^ 32 * (univ.filter Q).card : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
   (prEvent_mono _ _ _ fun c h => by simpa using h).trans (prEvent_narrow_le nw hnw (univ.filter Q))
 
@@ -140,7 +140,7 @@ include hnw in
 /-- **Schwartz–Zippel at a narrow point**: some nonzero polynomial of the list vanishes there with probability at
 most `2^32` times the sum of their degrees over `|E|`, i.e. the sum of the degrees over `2^160`. -/
 theorem prEvent_narrow_root_le (ps : List (Polynomial E)) :
-    Pr{let c ← Compose.draws E 1}[∃ p ∈ ps, p ≠ 0 ∧ p.eval (nw (c.headD 0)) = 0] ≤
+    Pr{let c ← Pi1.Rounds.draws E 1}[∃ p ∈ ps, p ≠ 0 ∧ p.eval (nw (c.headD 0)) = 0] ≤
       ((2 ^ 32 * (ps.map Polynomial.natDegree).sum : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   classical
   refine (prEvent_narrow_pred_le nw hnw (fun t => ∃ p ∈ ps, p ≠ 0 ∧ p.eval t = 0)).trans ?_
@@ -153,7 +153,7 @@ include hnw in
 makes the next claim true with probability at most `2 · 2^32 / |E|`, whatever the message. -/
 theorem SumOracle.round_sound_narrow (O : SumOracle) (r : List E) (hr : r.length < O.vars)
     (claim c0 c2 : E) :
-    Pr{let c ← Compose.draws E 1}[claim ≠ O.T r ∧
+    Pr{let c ← Pi1.Rounds.draws E 1}[claim ≠ O.T r ∧
         polyEval (roundCoeffs claim c0 c2) (nw (c.headD 0)) = O.T (r ++ [nw (c.headD 0)])] ≤
       ((2 * 2 ^ 32 : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) := by
   set D : Polynomial E := roundPolyP claim c0 c2 - O.H r with hD
@@ -202,6 +202,6 @@ theorem length_pointAfterN (nw : E → E) (rs : List (List E × List E)) :
     (pointAfterN nw rs).length = rs.length := by
   simp [pointAfterN]
 
-end UniSound
+end Pi1.Rounds
 
 end

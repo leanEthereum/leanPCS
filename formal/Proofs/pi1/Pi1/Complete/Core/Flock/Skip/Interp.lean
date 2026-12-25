@@ -13,7 +13,7 @@ interpolation of the values of a polynomial of degree below `16` at the nodes is
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore.Skip
+namespace Pi1.Complete.Core.Flock.Skip
 
 open LeanVM.Parameters Spec Spec.Pi1 Finset Polynomial
 
@@ -29,7 +29,7 @@ theorem node16_injective : Function.Injective node16 := by
 /-- The code's weights over the sixteen nodes are their Lagrange basis. -/
 theorem lagrangeWeights16 (z : E) (i : Fin (2 ^ 4)) :
     (UniStatement.Flock.lagrangeWeights (2 ^ 4) z).getD i 0 = (Lagrange.basis univ node16 i).eval z := by
-  have h := FlockSound.Uni.tx_lag_eval_code (Equiv.refl (Fin (2 ^ 4))) i z
+  have h := Pi1.Flock.Uni.tx_lag_eval_code (Equiv.refl (Fin (2 ^ 4))) i z
   simp only [Equiv.refl_apply] at h
   exact h.symm
 
@@ -57,6 +57,6 @@ theorem dot_eq_eval (P : E[X]) (hP : P.natDegree ≤ 15) (vals : List E)
   rw [hvals i i.isLt]
   exact congrArg (· * _) (lagrangeWeights16 z i)
 
-end Pi1.Complete.FlockCore.Skip
+end Pi1.Complete.Core.Flock.Skip
 
 end

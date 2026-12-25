@@ -26,9 +26,9 @@ characteristic two). Each step adds to that value (`accValue`) its part's numera
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
 
 /-! ## The lift -/
 
@@ -85,7 +85,7 @@ theorem lineStep_value (st : Stacks) (lm : ℕ) (w : List E) (lift gamma t : E) 
   unfold constraintLineStepE accValue
   simp only [Array.toList_push, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
     List.sum_nil, add_zero]
-  rw [Pi1.Complete.Core.Values.termValue_term st (.memory k) (fun _ h ↦ by cases h), show (Column.memory k).commitment = .c1 from rfl]
+  rw [Values.termValue_term st (.memory k) (fun _ h ↦ by cases h), show (Column.memory k).commitment = .c1 from rfl]
   ring
 
 /-- **A `SHA3` lane's step**: a lane `name` of slot `j` adds `g (lane(t) + q_flock_j(y) + offset)`,
@@ -104,12 +104,12 @@ theorem slotStep_value (st : Stacks) (table : KeccakVm.Table) (r : ℕ) (w y : L
   · simp [hk]
   · simp only [hk, Array.toList_push, List.map_append, List.map_cons, List.map_nil, List.sum_append, List.sum_cons,
       List.sum_nil, add_zero]
-    rw [Pi1.Complete.Core.Values.termValue_term st (.table table.opcode c) (fun _ h ↦ by cases h),
+    rw [Pi1.Complete.Core.Rel.Values.termValue_term st (.table table.opcode c) (fun _ h ↦ by cases h),
       show (Column.table table.opcode c).commitment = .c1 from rfl]
     have hs : termValue st (term (.qflockSlot j) y (power * lift)) = power * lift * slotAt (st .c1) j y := rfl
     rw [hs]
     split_ifs <;> ring
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Flock.Uni.Prog
+public import Pi1.Rounds.Prog
 public import Pi1.Flock.Core.Sumcheck
 public import KeccakVmProofs.UniStatement.Basic
 
@@ -18,12 +18,12 @@ derives the third from the running claim. Here:
   that the verifier's sumcheck is these reads decoded, is not here);
 * **`decode_consistent`** (characteristic two): the decoded message, as a polynomial (`msgPoly`,
   degree at most `2`), has the halves the round's variable weights to the claim, and
-  `polyEval` is its evaluation: the runs `decodeSC` reads are `Consistent` (`FlockSound.Sumcheck`).
+  `polyEval` is its evaluation: the runs `decodeSC` reads are `Consistent` (`Pi1.Flock.Core.Sumcheck`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniStatement UniSound LeanVM.Parameters LeanVM.Semantics Polynomial
+open UniStatement Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Polynomial
 
 /-- The message `roundPoly 3 c e` builds from its two scalars. -/
 def decodeMsg (c : E) : Option E → List E → List E
@@ -64,33 +64,37 @@ theorem esum_two (a b : E) : esum [a, b] = a + b := by simp [esum]
 the round's variable give the claim, and `polyEval` is its evaluation. -/
 theorem decode_consistent (c : E) (e : Option E) (a b : E) :
     (msgPoly (decodeMsg c e [a, b])).natDegree ≤ 2 ∧
-      FlockSound.roundL e (fun x ↦ (msgPoly (decodeMsg c e [a, b])).eval x) = c ∧
+      Pi1.Flock.roundL e (fun x ↦ (msgPoly (decodeMsg c e [a, b])).eval x) = c ∧
       ∀ x, polyEval (decodeMsg c e [a, b]) x = (msgPoly (decodeMsg c e [a, b])).eval x := by
   refine ⟨natDegree_msgPoly_le _, ?_, fun x ↦ ?_⟩
   · cases e with
     | none =>
       simp only [decodeMsg, List.headD_cons, List.drop_succ_cons, List.drop_zero, esum_one,
-        List.cons_append, List.nil_append, FlockSound.roundL, FlockSound.wt, msgPoly, List.getD_cons_succ,
-        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.cons_append, List.nil_append, Pi1.Flock.roundL, Pi1.Flock.wt, msgPoly, List.getD_cons_succ,
+        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
+            Polynomial.eval_pow]
       have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
       linear_combination (a + b) * h2
     | some r =>
-      simp only [decodeMsg, esum_two, List.cons_append, List.nil_append, FlockSound.roundL,
-        FlockSound.wt, FlockSound.eq1, msgPoly, List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add,
-        Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow, Bool.false_eq_true, ite_false, ite_true]
+      simp only [decodeMsg, esum_two, List.cons_append, List.nil_append, Pi1.Flock.roundL,
+        Pi1.Flock.wt, Pi1.Flock.eq1, msgPoly, List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add,
+        Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow, Bool.false_eq_true,
+            ite_false, ite_true]
       have h2 : (2 : E) = 0 := CharTwo.two_eq_zero
       linear_combination (r * (a + b)) * h2
   · cases e with
     | none =>
       simp only [decodeMsg, List.headD_cons, List.drop_succ_cons, List.drop_zero, esum_one,
         List.cons_append, List.nil_append, polyEval_three, msgPoly, List.getD_cons_succ,
-        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X,
+            Polynomial.eval_pow]
       ring
     | some r =>
       simp only [decodeMsg, esum_two, List.cons_append, List.nil_append, polyEval_three, msgPoly,
-        List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]
+        List.getD_cons_succ, List.getD_cons_zero, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
+            Polynomial.eval_X, Polynomial.eval_pow]
       ring
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

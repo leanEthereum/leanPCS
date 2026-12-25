@@ -23,7 +23,7 @@ heap is made (`heapOf … = some heap`) and it satisfies `HeapFacts`:
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.HeapProof
+namespace Pi1.Complete.Core.Rel.Heap
 
 open Finset
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Complete.Core
@@ -290,7 +290,8 @@ theorem heap_blocks (s : Shape) : s.heap.blocks = blocksFrom (heapBase s) 0 (hea
   rw [heap_eq]
 
 /-- **Every block lies on the leaf level** `[heapBase s, 2 · heapBase s)`. -/
-theorem block_level (s : Shape) : ∀ b ∈ s.heap.blocks, heapBase s ≤ b.position ∧ b.position + 2 ^ b.r ≤ 2 * heapBase s := by
+theorem block_level (s : Shape) : ∀ b ∈ s.heap.blocks, heapBase s ≤ b.position ∧ b.position + 2 ^ b.r ≤ 2 *
+    heapBase s := by
   intro b hb
   have := heapTotal_le s
   rw [heap_blocks, List.mem_append] at hb
@@ -362,7 +363,8 @@ theorem size_placedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (wei
   rw [placedLeaves_eq, size_fold, Array.size_replicate]
 
 /-- The used blocks fit in the placed leaves. -/
-theorem used_fit (s : Shape) : heapBase s + 0 + totalOf (heapSorted s) ≤ (Array.replicate (2 ^ s.heap.h) (1 : E)).size := by
+theorem used_fit (s : Shape) : heapBase s + 0 + totalOf (heapSorted s) ≤
+    (Array.replicate (2 ^ s.heap.h) (1 : E)).size := by
   have := heapTotal_le s
   rw [Array.size_replicate, pow_heap]; change heapBase s + 0 + heapTotal s ≤ _; omega
 
@@ -379,7 +381,8 @@ theorem placedLeaves_leaf (trace : Trace) (program : Spec.KeccakVm.Program) (alp
     (hv : trace.shape.validate = true) (hb : ¬ BadBeta trace program alphas beta) :
     ∀ b ∈ trace.shape.heap.blocks, ∀ i < 2 ^ b.r,
       (placedLeaves trace program (eqTableE alphas) beta).getD (b.position + i) 0 *
-        leafDen trace program (eqTableE alphas) beta b.leaves i = leafNum trace program (eqTableE alphas) beta b.leaves i := by
+        leafDen trace program (eqTableE alphas) beta b.leaves i =
+            leafNum trace program (eqTableE alphas) beta b.leaves i := by
   intro b hb' i hi
   by_cases hu : b.leaves = .unused
   · have hbu : b ∈ unusedBlocks (heapBase trace.shape) (heapBase trace.shape + 1) (heapTotal trace.shape) := by
@@ -408,7 +411,8 @@ theorem prod_usedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (publi
   have hU := usedOf_mem trace.shape hF.valid
   -- Each used kind: its leaves times its denominators is its numerators.
   have hNum : (used.map fun p ↦ ∏ i ∈ range (2 ^ p.2), (leavesValues trace program weights beta p.1).getD i 0).prod *
-      (used.map (denProd trace program weights beta ·.1)).prod = (used.map (numProd trace program weights beta ·.1)).prod := by
+      (used.map (denProd trace program weights beta ·.1)).prod =
+          (used.map (numProd trace program weights beta ·.1)).prod := by
     rw [← List.prod_map_mul]
     refine congrArg _ (List.map_congr_left fun p hp ↦ ?_)
     obtain ⟨hr, hu, ht⟩ := hU p hp
@@ -435,7 +439,8 @@ permutation of the used kinds) times the ones past them. -/
 theorem prod_placedLeaves (trace : Trace) (program : Spec.KeccakVm.Program) (publicInput : Bytes)
     (hF : TraceFacts trace program publicInput) (alphas : List E) (beta : E)
     (hb : ¬ BadBeta trace program alphas beta) :
-    ∏ x ∈ Ico (heapBase trace.shape) (2 * heapBase trace.shape), (placedLeaves trace program (eqTableE alphas) beta).getD x 0 =
+    ∏ x ∈ Ico (heapBase trace.shape) (2 * heapBase trace.shape),
+        (placedLeaves trace program (eqTableE alphas) beta).getD x 0 =
       expectedRoot (eqTableE alphas) beta trace.shape.logBytecode := by
   set s := trace.shape
   have htb := heapTotal_le s
@@ -484,6 +489,6 @@ theorem heapOf_check (trace : Trace) (program : Spec.KeccakVm.Program) (publicIn
   obtain ⟨heap, h1, h2⟩ := heapOf_spec trace program publicInput hF alphas beta hb
   exact ⟨heap, h1, by rw [h2.root]; exact beq_self_eq_true _, h2⟩
 
-end Pi1.Complete.Core.HeapProof
+end Pi1.Complete.Core.Rel.Heap
 
 end

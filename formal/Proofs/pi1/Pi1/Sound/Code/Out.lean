@@ -20,7 +20,7 @@ batch's point cut to each stack), on the roots and out-of-domain answers rounds 
 
 namespace Pi1.Sound.Code
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound
+open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Rounds
 
 /-! ## One claim a commitment -/
 
@@ -169,10 +169,12 @@ theorem outFacts (shape : Shape) : Pi1.Sound.Inst.OutFacts shape := by
   have hbv : batchVarsOf (stackLayouts shape (c2Columns shape.heap.h (chunks (constraintCount shape))
       (leafChunksOf shape))) = batchVars shape := rfl
   rw [filterMap_combine_get _ _ ?h1 ?h2 ?h3, batchEndE_fst, hbv]
-  case h1 => exact combineE_isSome _ _ _ (exists_push_self _ _ (by simp [Relation.commitment, Column.commitment]))
+  case h1 =>
+    exact combineE_isSome _ _ _ (exists_push_self _ _ (by simp [Relation.commitment, Column.commitment]))
   case h2 => exact combineE_isSome _ _ _ (exists_push _ _ (heapRelationsE_c2 _ _ _ _ _ _ _))
-  case h3 => exact combineE_isSome _ _ _ (exists_push _ _ (heapRelationsE_mono _ _ _ _ _ _ _ (mainRelsE_setup _ _ _ _ _ _
-    _ _ _)))
+  case h3 =>
+    exact combineE_isSome _ _ _
+      (exists_push _ _ (heapRelationsE_mono _ _ _ _ _ _ _ (mainRelsE_setup _ _ _ _ _ _ _ _ _)))
   simp only [List.zip_cons_cons, List.zip_nil_right, List.map_cons, List.map_nil]
   have hlen : ∀ c, (sumcheckPairsE c 2 (batchVars shape) (dB.map valsChal)).1.length = batchVars shape :=
     fun c ↦ length_sumcheckPairsE c _ _ hrs

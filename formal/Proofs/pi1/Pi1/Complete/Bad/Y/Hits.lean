@@ -102,7 +102,7 @@ theorem hitsY : HitsD Glue.BadYAt YCol := by
     funext (zBad_congr (traceOf_shape s.htrace).2.2)
   obtain ⟨hne, hdeg⟩ := Glue.zBad_ne_zero deployment.shape hd (p0Of (x 0))
   have h24 : deployment.shape.heights.getD Spec.KeccakVm.opSha3 0 ≤ 24 :=
-    (Core.QuotHonest.deployed_shape_facts hd).2.1 _ (by decide)
+    (Core.Rel.QuotHonest.deployed_shape_facts hd).2.1 _ (by decide)
   have hdeg' : (Pi1.Ids.zBad deployment.shape (p0Of (x 0))).natDegree ≤ 2 ^ 25 := by
     refine hdeg.trans ?_
     calc 2 * 2 ^ deployment.shape.heights.getD Spec.KeccakVm.opSha3 0 ≤ 2 * 2 ^ 24 :=

@@ -15,7 +15,7 @@ Mathlib-free, so that its terms carry the prover's own instances.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockCore
+namespace Pi1.Complete.Core.Flock
 
 open LeanVM.Parameters LeanVM.Semantics Spec.Pi1 Spec.Pi1.FlockProver Spec.Pi1.Keccak
 
@@ -78,6 +78,6 @@ theorem marginalN_eq_fold (N : Nat) (alpha : E) (e : Array E) : marginalN N alph
   simp only [Base.ite_pure_yield, List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure]
   rfl
 
-end Pi1.Complete.FlockCore
+end Pi1.Complete.Core.Flock
 
 end

@@ -19,7 +19,7 @@ sides' tuple counts, a function of the instance alone (`length_executed`, `lengt
 (`card_sat_not_balanced_le_sq`).
 -/
 
-namespace Heap
+namespace Pi1.Heap
 
 open LeanVM.Parameters Lv42.Protocol Finset OracleComp
 open scoped ENNReal
@@ -56,6 +56,6 @@ theorem Realizes.balanced_iff {q : LeanVM.Protocol.Column I.μ} {D : HeapData}
     (h : Realizes q D) : I.Balanced q ↔ D.pushes.Perm D.pulls :=
   ⟨fun hb ↦ h.push.trans (hb.trans h.pull.symm), fun hp ↦ h.push.symm.trans (hp.trans h.pull)⟩
 
-end Heap
+end Pi1.Heap
 
 end

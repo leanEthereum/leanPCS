@@ -3,9 +3,9 @@ module
 
 public import Pi1.Basic
 public import Pi1.Stack.Basis
-public import Pi1.Ids.Limbs
-public import Pi1.Ids.RingIn
-import Pi1.Ids.EvalCore
+public import Pi1.Ids.Columns.Limbs
+public import Pi1.Ids.RingSwitch.Inner
+import Pi1.Ids.Eval.Core
 
 /-!
 # A column's words, placed
@@ -22,7 +22,7 @@ distinct blocks are disjoint.
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Assemble
+namespace Pi1.Complete.Core.Rel.Assemble
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Ids
 
@@ -276,6 +276,6 @@ theorem placeAll_extract (columns : List (Column × Nat × Bool)) (P : List (Col
     rw [Option.some.inj this, Nat.add_sub_cancel_left, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h2]
     rfl
 
-end Pi1.Complete.Core.Assemble
+end Pi1.Complete.Core.Rel.Assemble
 
 end

@@ -174,7 +174,8 @@ theorem traceStep_of_step (h : MemIndexed env κ) (hc : CodeIndexed env) {s : Tr
   · simp only [traceStep, hi, hins, Option.bind_eq_bind, Option.bind_some, hrow]
     rfl
   · simp only at hn ⊢
-    exact size_modify_push rows t _ _ (by rw [hn]; cases ins <;> simp [Instr.opcode, Spec.KeccakVm.Opcode.index, nTables])
+    exact size_modify_push rows t _ _
+        (by rw [hn]; cases ins <;> simp [Instr.opcode, Spec.KeccakVm.Opcode.index, nTables])
 
 theorem index_inj {a b : Spec.KeccakVm.Opcode} (h : a.index = b.index) : a = b := by
   cases a <;> cases b <;> first | rfl | (simp [Spec.KeccakVm.Opcode.index] at h)

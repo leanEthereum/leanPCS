@@ -428,7 +428,8 @@ def mid3 (deployment : Deployment) (x : B3) (fcom : LeanPcs.Commitment) (fw : Ar
     ExceptT IOut Rpm.Comp (Mid3 deployment.shape × Vector E (setupShape deployment.shape).n) := do
   let seed ← (seedOf Rpm.queryPermutation deployment.shape deployment.programIv x.choice.publicInput fcom :
     Rpm.Comp _)
-  let r ← ((front Rpm.queryPermutation deployment.shape deployment.program x.trace (qflockOf x.trace) x.c1.commitment).run
+  let r ← ((front Rpm.queryPermutation deployment.shape deployment.program x.trace (qflockOf x.trace)
+      x.c1.commitment).run
     (KeccakChannel.writer seed) : Rpm.Comp _)
   let some (c2, alphas, beta) := r.1 | throw (failOut x.choice .front)
   let c2c ← commitS Rpm.queryPermutation (failOut x.choice) (c2Shape deployment.shape c2)
@@ -637,7 +638,8 @@ structure B2 (shape : Shape) where
 
 /-- **Before `C2`'s commitment**: the setup, the choice, the trace, `C1`, the setup in the prover, the seed, the
 writer up to `C2`'s data. -/
-def pre2 (deployment : Deployment) (adversary : CompletenessAdversary) : ExceptT IOut Rpm.Comp (B2 deployment.shape) := do
+def pre2 (deployment : Deployment) (adversary : CompletenessAdversary) : ExceptT IOut Rpm.Comp
+    (B2 deployment.shape) := do
   let b ← stage0 deployment adversary
   let some trace := traceOf deployment.shape deployment.program b.2.publicInput b.2.witness
     | throw (failOut b.2 .trace)

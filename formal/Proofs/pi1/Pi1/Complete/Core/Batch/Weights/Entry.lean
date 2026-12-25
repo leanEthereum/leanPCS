@@ -17,9 +17,9 @@ least its column's variables, a slot's point at most `q_flock`'s, and the slot f
 
 @[expose] public section
 
-namespace Pi1.Complete.Weights
+namespace Pi1.Complete.Core.Batch.Weights
 
-open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids UniSound Pi1.Sound.Code
+open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Finset Pi1.Ids Pi1.Rounds Pi1.Sound.Code
 
 /-- **A layout's blocks** are aligned to their column's variables and inside the stack. -/
 def LayoutGood (L : StackLayout) : Prop :=
@@ -92,7 +92,7 @@ theorem sqIter_bang (tw : ℕ) (pt : List E) (k : ℕ) : (sqIter tw pt)[k]! = (p
   | some v => rfl
 
 theorem frob_eq_pow (x : E) (k : ℕ) : Tower.frob x k = x ^ 2 ^ k := by
-  rw [Pi1.Ids.TowerNet.frob_eq_sqn, FlockSound.Uni.sqn_eq]
+  rw [Pi1.Ids.TowerNet.frob_eq_sqn, Pi1.Flock.Uni.sqn_eq]
 
 theorem limbSc_eq (x : ℕ × ℕ × ℕ) : limbSc x = Spec.Pi1.Prover.limbBasisE.getD x.1 0 := by
   unfold limbSc
@@ -381,6 +381,6 @@ theorem weightTable_cube (claim : Combined E) (L : StackLayout) (rm : List E) (V
   congr 1
   exact List.map_congr_left fun tm htm ↦ termEntry_eq claim L rm V hV hLV hL tm (hT tm htm) u hu
 
-end Pi1.Complete.Weights
+end Pi1.Complete.Core.Batch.Weights
 
 end

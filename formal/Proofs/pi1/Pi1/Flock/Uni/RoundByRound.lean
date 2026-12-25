@@ -14,9 +14,9 @@ A round of `ns + 1` challenges, the `i`-th with a bad set of at most `d i` eleme
 before it, hits one with probability at most `Σ_{i ≤ ns} d i / |E|` (`card_head_mem`, `card_hit_le`, `prob_hit_le`).
 -/
 
-namespace FlockSound.Uni
+namespace Pi1.Flock.Uni
 
-open UniSound LeanVM.Parameters LeanVM.Semantics UniStatement Finset
+open Pi1.Rounds LeanVM.Parameters LeanVM.Semantics Finset
 open scoped ENNReal
 
 variable {κ : ℕ}
@@ -120,10 +120,10 @@ open Classical in
 probability at most `Σ_{i ≤ ns} d i / |E|`. -/
 theorem prob_hit_le (ns : ℕ) (B' : List E → Finset E) (d : ℕ → ℕ)
     (hB : ∀ pre, (B' pre).card ≤ d pre.length) :
-    Pr{let c ← Compose.draws E (ns + 1)}[∃ i < c.length, c.getD i 0 ∈ B' (c.take i)] ≤
+    Pr{let c ← Pi1.Rounds.draws E (ns + 1)}[∃ i < c.length, c.getD i 0 ∈ B' (c.take i)] ≤
       ((∑ i ∈ range (ns + 1), d i : ℕ) : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞) :=
   prEvent_draws_le_of_card ns _ _ (card_hit_le ns B' d hB)
 
-end FlockSound.Uni
+end Pi1.Flock.Uni
 
 end

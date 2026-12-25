@@ -29,10 +29,10 @@ prover's numerator has `V(y(x))`, the multilinear of the rows' table at the coor
 open Finset Polynomial QuotientSecurity
 open Base.Novel (novK)
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
-open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Values
-open Pi1.Complete.Core.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
+open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Complete.Core.Rel.Values
+open Pi1.Complete.Core.Rel.Quot (colP partNum jumpNum counterNum Yl Ypoly cubePoly rowsTableOf copiesNum sha3Num)
 
 /-! ## The coordinates at `t` -/
 
@@ -356,6 +356,6 @@ theorem constraint_holds_reads (st : Stacks) (trace : Trace) (program : Spec.Kec
     exact tableNum_eq_partNum st trace.shape gamma t _ table vpart p _ _ htab hs (hsent table vpart hx)
       (fun _ ↦ hcol table htable _) (hinv table htable)
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

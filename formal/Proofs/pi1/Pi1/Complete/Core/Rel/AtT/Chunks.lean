@@ -24,7 +24,7 @@ is `Assemble/Chunks.lean`'s `nov_chunks'`.
 
 open Finset Polynomial QuotientSecurity
 
-namespace Pi1.Complete.Core.AtT
+namespace Pi1.Complete.Core.Rel.AtT
 
 open LeanVM.Parameters Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code
 open Base.Novel (nov nov_split nov_extend nov_congr nov_zero_fun)
@@ -103,6 +103,6 @@ theorem chunkValues_eval (t : E) {n : ℕ} : ∀ (L : List ℕ) (f : ℕ → E) 
           congr 2; funext a; rw [Nat.add_assoc]]
     ring
 
-end Pi1.Complete.Core.AtT
+end Pi1.Complete.Core.Rel.AtT
 
 end

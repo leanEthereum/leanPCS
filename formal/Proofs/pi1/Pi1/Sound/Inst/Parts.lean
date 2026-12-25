@@ -7,8 +7,8 @@ import Pi1.Sound.Link.First
 public import Pi1.Sound.Decode
 import Pi1.Sound.Link.Glue
 public import Pi1.Sound.Link.Rounds
-public import Pi1.Ids.Counts
-import Pi1.Ids.Final
+public import Pi1.Ids.Checks.Counts
+import Pi1.Ids.Final.Link
 public import Pi1.Ids.Assemble
 public import Pi1.Sound.Code.Link
 import Pi1.Sound.Link.Shapes
@@ -30,7 +30,7 @@ relation false of `C1`'s extracted words (`not_relK`); then the PIOP's `lostWon`
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- Words read at a shape equal to another are read at it. -/
 theorem extracted_at {n : ℕ} {sh : LeanPcs.Shape} (h : (⟨n, Spec.Frame.logInvRate⟩ : LeanPcs.Shape) = sh)
@@ -55,7 +55,7 @@ theorem int_facts (b : Bytes) (hb : b.length ≤ 4) :
 /-- The deployment as the identity model's. -/
 def depOf (deployment : Deployment) : Pi1.Ids.Dep := ⟨deployment.shape, deployment.program⟩
 
-theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0) (h2 : k ≠ 28 + κ) :
+theorem wsOf_getD_other (κ : ℕ) (w1 w2 : Chain.Words) {k : ℕ} (h0 : k ≠ 0) (h2 : k ≠ flockEnd κ) :
     (Pi1.Ids.wsOf κ w1 w2).getD k none = none := by
   unfold Pi1.Ids.wsOf
   rw [List.getD_eq_getElem?_getD]
@@ -98,7 +98,7 @@ theorem c2Round_ne_zero (S : Shape) : c2Round S ≠ 0 := by unfold c2Round; omeg
 
 /-- **A root's words**: a round with a root and one value after it, parsed from its chunk, whose claim at a point of
 `sh`'s variables was extracted, has words at `sh` under the chunk's commitment, which the claim holds of. -/
-theorem words_at {L : Layout} {j : ℕ} {s : Compose.RoundSpec} (hr : s.root = true)
+theorem words_at {L : Layout} {j : ℕ} {s : RoundSpec} (hr : s.root = true)
     (h1 : s.nv - L.ints j - L.pre j = 1) {chunk : Bytes} (hb : chunk.length = L.roundBytes j s)
     (hfit : L.ints j + L.pre j ≤ s.nv) {roots : E × E} {ood : E}
     (hroot : (parseRound L j s chunk).1 = some roots) (hood : (parseRound L j s chunk).2.getLast? = some ood)
@@ -119,7 +119,8 @@ theorem wordsOn_wsOf {S : Shape} {log : Rpm.Log} {stream : Bytes} {W1 : Vector K
     (hW2 : LeanPcs.pcsExtractor (c2Shape S) (chunkCommitment (layout S) (c2Round S)
       ((chunksFrom (layout S) 0 (rounds S) stream).getD (c2Round S) [])) log = some W2) (k : ℕ) :
     WordsOn (specOf (rounds S) (layout S) (shapesOf S) labelOf) log k
-      ((chunksFrom (layout S) 0 (rounds S) stream).getD k []) ((Pi1.Ids.wsOf (kappa S) ⟨_, W1⟩ ⟨_, W2⟩).getD k none) := by
+      ((chunksFrom (layout S) 0 (rounds S) stream).getD k [])
+          ((Pi1.Ids.wsOf (kappa S) ⟨_, W1⟩ ⟨_, W2⟩).getD k none) := by
   have hκ : c2Round S = 28 + kappa S := c2Round_eq _
   refine ⟨fun h ↦ ?_, fun sh cm h ↦ ?_⟩
   · simp only [specOf, Option.map_eq_none_iff, shapesOf] at h
@@ -169,7 +170,7 @@ theorem countsFit_round0 {S : Shape} (hd : S ∈ shapes) (pw : List E) (stream :
 `c2Round S + 2` on drew one narrow challenge. -/
 theorem narrow_of_draws {S : Shape} {done : Done}
     (hdraw : ∀ k (hk : k < done.length), ∃ a, (done[k]).2 = drawChals ((layout S).draw k) a) :
-    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [UniStatement.narrowE z] := by
+    ∀ x ∈ done.drop (c2Round S + 2), ∃ z, x.2 = [Pi1.Rounds.narrowE z] := by
   intro x hx
   obtain ⟨i, hi, hix⟩ := List.mem_iff_getElem.mp hx
   rw [List.getElem_drop] at hix
@@ -184,7 +185,7 @@ section Link
 
 open Pi1.Ids Pi1.Piop
 
-variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : UniKeccakSound.KF.TerminalSpecK F)
+variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : Pi1.Flock.Keccak.TerminalSpecK F)
   {inst : St4 → Lv42.Protocol.M3Instance}
   {stack : (s : St4) → Stk → LeanVM.Protocol.Column (inst s).μ} {input : (s : St4) → (inst s).Stmt}
   (B : BusModelG inst stack input) (P : St4 → Stk → List E → Done → Stk → List (Polynomial E))
@@ -194,7 +195,8 @@ variable (deployment : Deployment) {F : _root_.KeccakVm.KeccakFlockSpec} (hT : U
     fd.length = 28 + (depOf deployment).κ → P s c1 ch (fd ++ [x]) c2 = P s c1 ch (fd ++ [y]) c2)
 
 /-- **π1's link** (`Parts.link`) from the PIOP's `lostWon`. -/
-theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid) (hout : OutFacts deployment.shape)
+theorem link_of (fb : FinalBridges (depOf deployment)) (hd : deployment.shape ∈ shapes) (hval : deployment.Valid)
+    (hout : OutFacts deployment.shape)
     (pi stream : Bytes) (setup : LeanPcs.Commitment) (log : Rpm.Log) (done : Done) (tl : List E)
     (_h32 : pi.length = 32) (hdl : done.length = (rounds deployment.shape).length)
     (hparse : ∀ k (hk : k < done.length), (done[k]).1 = parseRound (layout deployment.shape) k

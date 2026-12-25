@@ -28,7 +28,7 @@ reversed), the batched claim `v_a + α v_b + α² v_c + α³` as
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -225,6 +225,6 @@ theorem lincheck_sound (A B : Pos k l m → Pos k l m → Bool) (Z : Cube (k + l
 
 end Bad
 
-end FlockSound
+end Pi1.Flock
 
 end

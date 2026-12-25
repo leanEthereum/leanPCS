@@ -4,7 +4,7 @@ module
 public import Pi1.Complete.Glue.Prefix.Form
 public import Pi1.Complete.Glue.Prefix.Run
 public import Pi1.Complete.Glue.Prefix.Congr
-public import Pi1.Complete.Glue.Prefix.Sizes
+public import Pi1.Complete.Core.Trace.Sizes
 public import Pi1.Complete.Glue.Stages
 public import Pi1.Complete.Glue.End
 public import Pi1.Complete.Core.Rel.Count
@@ -141,7 +141,8 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
   have hf : s.f.words.toArray = setupOf s.trace deployment.program := by
     rw [commit_words s.hf]; exact setupWords_toArray hlm.symm hlb.symm
   unfold Stages.out honestOut Stages.rels honestRels honestRelations relationsWith digitsAt outE Pi1.Hazard.outRelsE
-  simp only [hc1, hf, hcounts, hpi, busSquares_four, list_getElem!_eq_getD, hkey.heights, hkey.heap, hkey.constraintVars,
+  simp only [hc1, hf, hcounts, hpi, busSquares_four, list_getElem!_eq_getD, hkey.heights, hkey.heap,
+      hkey.constraintVars,
     hkey.mainRelsE, hkey.heapRelationsE]
   simp only [CombinedOut.mk.injEq, Array.size_push, List.length_append, Array.toList_push, List.length_singleton,
     true_and, ringRelation, ringMapOf]
@@ -152,7 +153,7 @@ theorem outE_honest (hD : deployment.shape ∈ shapes) (hV : choice.Valid deploy
 
 /-- **The verifier's prefix on the honest stream** (`PrefixRun`), from Flock's completeness and the evaluated
 `readsAgree`. -/
-theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Values.flushesAgree = true) :
+theorem prefixRun_of (hF : FlockComplete) (hr : readsAgree = true) (_hf : Core.Rel.Values.flushesAgree = true) :
     PrefixRun := by
   intro g deployment hD choice hV s
   obtain ⟨hkv, hfit, -⟩ := id hV

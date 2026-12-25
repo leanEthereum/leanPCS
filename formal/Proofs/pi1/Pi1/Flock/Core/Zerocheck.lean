@@ -35,7 +35,7 @@ true: at most `2` values either way.
 Nothing here transcribes a source.
 -/
 
-namespace FlockSound
+namespace Pi1.Flock
 
 open Polynomial Finset
 
@@ -140,6 +140,6 @@ theorem zc_rounds {n : ℕ} (node : Bool × ι → F) (A B Z : ι → Cube n →
       exact hj
     · exact escape j.castSucc hcl
 
-end FlockSound
+end Pi1.Flock
 
 end

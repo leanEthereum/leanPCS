@@ -20,7 +20,7 @@ as `heapRelationsE` states them: the heap's (**`heapValue_rel`**) and the constr
 
 @[expose] public section
 
-namespace Pi1.Complete.Core.Values
+namespace Pi1.Complete.Core.Rel.Values
 
 open LeanVM.Parameters Finset Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code Pi1.Stack
 
@@ -149,7 +149,8 @@ include hlm
 /-- The setup's layout: the bytecode tuple, then the address column. -/
 theorem setupLayout_gen : StackLayout.new (setupColumns shape) =
     ⟨max (log2Ceil (max (0 + 2 ^ (shape.logBytecode + 4) + 2 ^ shape.logMemory) 2)) minVariables,
-      [(.bytecodeTuple, 0, shape.logBytecode + 4, 0), (.address, 0, shape.logMemory, 0 + 2 ^ (shape.logBytecode + 4))]⟩ :=
+      [(.bytecodeTuple, 0, shape.logBytecode + 4, 0),
+          (.address, 0, shape.logMemory, 0 + 2 ^ (shape.logBytecode + 4))]⟩ :=
   stackLayout_two _ _ hlm
 
 /-- The setup's bytecode tuple is one limb at offset `0`. -/
@@ -313,7 +314,8 @@ def setupTupleSlot (shape : Shape) (setup : Array K) (s : ℕ) : Array K :=
 
 /-- A tuple slot's multilinear at `w` reads `w`'s first `log_bytecode` coordinates. -/
 theorem mleB_setupTupleSlot (shape : Shape) (setup : Array K) (s : ℕ) (w : List E) :
-    mleB (setupTupleSlot shape setup s) w = mleE ((setupTupleSlot shape setup s).map ofK) (w.take shape.logBytecode) := by
+    mleB (setupTupleSlot shape setup s) w =
+        mleE ((setupTupleSlot shape setup s).map ofK) (w.take shape.logBytecode) := by
   rw [mleB_eq, setupTupleSlot, Array.size_ofFn, log2Ceil_pow]
 
 /-- On the honest setup, slot `s` at row `k` is word `s + 16k` of the setup's tuple block. -/
@@ -362,7 +364,8 @@ theorem tupleColumn_eq (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode 
     (w : List E) (hw : trace.shape.logBytecode ≤ w.length) :
     columnAt (hst trace program c2 (Column.bytecodeTuple).commitment) .bytecodeTuple
         (alphas ++ w.take trace.shape.logBytecode) =
-      ∑ s ∈ Finset.range 16, (eqTableE alphas).getD s 0 * mleB (setupTupleSlot trace.shape (setupOf trace program) s) w := by
+      ∑ s ∈ Finset.range 16, (eqTableE alphas).getD s 0 *
+          mleB (setupTupleSlot trace.shape (setupOf trace program) s) w := by
   set lb := trace.shape.logBytecode with hlb
   set T := (setupOf trace program).extract 0 (0 + 2 ^ (lb + 4)) with hT
   have hTe : T = Array.ofFn (n := 2 ^ (lb + 4)) fun j ↦ (slotB trace.shape program (j.val % 16)).getD (j.val / 16) 0 :=
@@ -370,7 +373,8 @@ theorem tupleColumn_eq (hlm : trace.shape.logMemory ≤ trace.shape.logBytecode 
   have hTsize : T.size = 2 ^ (lb + 4) := by rw [hTe, Array.size_ofFn]
   have hlimbs := setup_tupleLimbs trace.shape hlm
   have htl : (w.take lb).length = lb := by rw [List.length_take]; omega
-  have hslotSize : ∀ s, ((setupTupleSlot trace.shape (setupOf trace program) s).map ofK).size = 2 ^ (w.take lb).length :=
+  have hslotSize : ∀ s, ((setupTupleSlot trace.shape (setupOf trace program) s).map ofK).size =
+      2 ^ (w.take lb).length :=
     fun s ↦ by rw [setupTupleSlot, Array.size_map, Array.size_ofFn, htl]
   show mleLimbs (StackLayout.new (setupColumns trace.shape)) (setupOf trace program) .bytecodeTuple
     (alphas ++ w.take lb) = _
@@ -494,6 +498,6 @@ theorem constraintChunks_rel (trace : Trace) (program : Spec.KeccakVm.Program) (
   rw [seven, sevenOf_getD6, ← hcc]
   exact constraintChunks_holds trace program c2 _
 
-end Pi1.Complete.Core.Values
+end Pi1.Complete.Core.Rel.Values
 
 end

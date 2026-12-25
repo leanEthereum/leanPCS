@@ -12,9 +12,9 @@ An event that never holds has probability at most any bound (`prEvent_le_of_fora
 length (`DoneFits.length_eq`) and its last round (`doneFits_append_single`, `doneFits_take_succ`).
 -/
 
-namespace UniSound
+namespace Pi1.Rounds
 
-open LeanVM.Parameters UniStatement Finset
+open LeanVM.Parameters Pi1.Rounds Finset
 open scoped ENNReal
 
 /-- An event that never holds has probability at most any `ε`. -/
@@ -22,14 +22,14 @@ theorem prEvent_le_of_forall_not {α : Type} (mx : ProbComp α) (P : α → Prop
     (h : ∀ x, ¬ P x) : Pr{let x ← mx}[P x] ≤ ε :=
   (le_of_eq (prEvent_eq_zero_of_forall_not mx P h)).trans zero_le
 
-theorem DoneFits.length_eq : ∀ {rs : List Compose.RoundSpec} {d : Done}, DoneFits rs d →
+theorem DoneFits.length_eq : ∀ {rs : List RoundSpec} {d : Done}, DoneFits rs d →
     d.length = rs.length
   | [], [], _ => rfl
   | _ :: _, _ :: _, h => by simp [h.2.2.length_eq]
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
 
-theorem doneFits_append_single : ∀ (rs : List Compose.RoundSpec) (d : Done) (s : Compose.RoundSpec)
+theorem doneFits_append_single : ∀ (rs : List RoundSpec) (d : Done) (s : RoundSpec)
     (x : UMsg × List E), d.length = rs.length →
       (DoneFits (rs ++ [s]) (d ++ [x]) ↔ DoneFits rs d ∧ x.1.Fits s ∧ x.2.length = s.ns + 1)
   | [], [], s, x, _ => by simp [DoneFits]
@@ -41,7 +41,7 @@ theorem doneFits_append_single : ∀ (rs : List Compose.RoundSpec) (d : Done) (s
   | _ :: _, [], _, _, h => by simp at h
 
 /-- A fitting `j + 1` round transcript is a fitting prefix and a last message that fits. -/
-theorem doneFits_take_succ (rs : List Compose.RoundSpec) (j : ℕ) (h : j < rs.length)
+theorem doneFits_take_succ (rs : List RoundSpec) (j : ℕ) (h : j < rs.length)
     (done : Done) (x : UMsg × List E) (hd : DoneFits (rs.take (j + 1)) (done ++ [x])) :
     DoneFits (rs.take j) done ∧ x.1.Fits (rs[j]'h) := by
   have ht : rs.take (j + 1) = rs.take j ++ [rs[j]'h] := List.take_succ_eq_append_getElem h
@@ -52,6 +52,6 @@ theorem doneFits_take_succ (rs : List Compose.RoundSpec) (j : ℕ) (h : j < rs.l
   obtain ⟨h1, h2, -⟩ := (doneFits_append_single _ done _ x hl').mp hd
   exact ⟨h1, h2⟩
 
-end UniSound
+end Pi1.Rounds
 
 end

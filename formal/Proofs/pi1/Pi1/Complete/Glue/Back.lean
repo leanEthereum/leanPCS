@@ -10,7 +10,7 @@ import Pi1.Complete.Core.Batch.Inner.End
 public import Pi1.Complete.Core.Batch.Inner.Finish
 import Pi1.Complete.TraceShape
 import Pi1.Complete.Shapes
-import Pi1.Ids.RingIn
+import Pi1.Ids.RingSwitch.Inner
 import Pi1.Sound.Link.Shapes
 
 /-!
@@ -30,7 +30,7 @@ On the honest stages, given the pieces:
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 variable {g : KeccakState → KeccakState} {deployment : Deployment} {choice : CompletenessChoice}
 
@@ -143,7 +143,7 @@ theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
   have h3 : (StackLayout.new (setupColumns deployment.shape)).vars = (setupShape deployment.shape).n := rfl
   simp only [shapes, List.mem_cons, List.not_mem_nil, or_false] at hD
   cases c
-  · rw [Pi1.Complete.Good.layoutOf_layoutsOf_c1, h1]
+  · rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_c1, h1]
     rcases hD with h | h <;> rw [h]
     · rw [c1Shape_reference]; decide
     · rw [c1Shape_bench8]; decide
@@ -152,7 +152,7 @@ theorem vars_pos (hD : deployment.shape ∈ shapes) (c : Commitment) :
     rcases hD with h | h <;> rw [h]
     · rw [Pi1.Sound.Link.c2Vars_reference]; decide
     · rw [Pi1.Sound.Link.c2Vars_bench8]; decide
-  · rw [Pi1.Complete.Good.layoutOf_layoutsOf_setup, h3]
+  · rw [Pi1.Complete.Core.Batch.Good.layoutOf_layoutsOf_setup, h3]
     rcases hD with h | h <;> rw [h]
     · rw [setupShape_reference]; decide
     · rw [setupShape_bench8]; decide

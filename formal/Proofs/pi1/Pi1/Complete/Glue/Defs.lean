@@ -34,7 +34,7 @@ The facts the deterministic core is assembled from (`Glue/Main.lean`'s `CorePiec
 namespace Pi1.Complete.Glue
 
 open LeanVM.Parameters LeanVM.Semantics Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Security.Pi1
-  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Weights
+  Pi1.Complete.Core Pi1.Sound.Code Pi1.Ids Pi1.Complete.Core.Batch.Weights
 
 /-! ## The writer's phases, cut -/
 
@@ -106,7 +106,8 @@ def ringRelation (point slices ringMap : List E) : Relation E :=
   ⟨[⟨.qflock, point, ringTwist, 1⟩], targetE slices ringMap⟩
 
 /-- **The honest relations**: the relations at `t` on the honest values, then Flock's ring-switch relation. -/
-def honestRels (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (bus pointDraw late point slices : List E) :
+def honestRels (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data)
+    (bus pointDraw late point slices : List E) :
     List (Relation E) :=
   honestRelations trace program c2 (busSquares (bus.getD 0 0) 4) (bus.getD 1 0) (bus.getD 2 0) (pointDraw.getD 0 0) ++
     [ringRelation point slices (ringMapOf pointDraw late)]
@@ -232,7 +233,8 @@ def TermsRead : Prop :=
     r ∈ honestRelations s.trace deployment.program s.c2 (busSquares (s.bus.getD 0 0) 4) (s.bus.getD 1 0)
       (s.bus.getD 2 0) (s.pointDraw.getD 0 0) →
     ∀ tm ∈ r.terms, TermReads (honestStacks s.trace.shape (c1Of s.trace) (setupOf s.trace deployment.program) s.c2)
-      (Sound.Code.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late) (batchVarsOf (layoutsOf deployment.shape))
+      (Sound.Code.layoutOf (layoutsOf deployment.shape) c) (ringMapOf s.pointDraw s.late)
+          (batchVarsOf (layoutsOf deployment.shape))
       (s.stacks c) (mergedPoint (mine s.rels c)) tm
 
 /-- **The honest combined claims' terms are well placed**, off the slots' degenerate point draw. -/

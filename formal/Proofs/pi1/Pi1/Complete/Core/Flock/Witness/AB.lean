@@ -17,7 +17,7 @@ other word `0`.
 
 @[expose] public section
 
-namespace Pi1.Complete.FlockWitness
+namespace Pi1.Complete.Core.Flock.Witness
 
 open Spec.Pi1.FlockBlock Spec.Pi1.Keccak
 
@@ -286,7 +286,8 @@ theorem first_hit (step : Array UInt64 → ℕ → Array UInt64) (hsize : ∀ a 
     (hother : ∀ a i w, i ≠ w → (step a i)[w]? = a[w]?) (w : ℕ) (hw : w < 128) (v : UInt64)
     (hv : ∀ a : Array UInt64, a.size = 2048 → (step a w)[w]? = some v) :
     ((List.range (4 * quads)).foldl step (Array.replicate words 0))[w]? = some v :=
-  fold_hit step (fun i w ↦ i = w) w 2048 hsize (fun a i hi ↦ hother a i w hi) w v hv _ _ (by rw [Array.size_replicate, words_eq'])
+  fold_hit step (fun i w ↦ i = w) w 2048 hsize (fun a i hi ↦ hother a i w hi) w v hv _ _
+      (by rw [Array.size_replicate, words_eq'])
     (List.mem_range.mpr (by pi1_omega)) (fun _ _ h ↦ h)
 
 theorem rounds_keep (step : Array UInt64 → ℕ → Array UInt64)
@@ -360,6 +361,6 @@ theorem abB_zero (z : Array UInt64) {w : ℕ} (hw : w < 2048) (h1 : ¬ (w < 128 
       simp only [(not_or.mp hn).1, (not_or.mp hn).2, ↓reduceIte]
     · exact b1_other z b i w hiw
 
-end Pi1.Complete.FlockWitness
+end Pi1.Complete.Core.Flock.Witness
 
 end

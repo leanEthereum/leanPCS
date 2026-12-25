@@ -1,7 +1,7 @@
 -- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 module
 
-public import Pi1.Ids.Poly
+public import Pi1.Ids.Polys.Basic
 public import Pi1.Sound.Code.Program
 public import Spec.Pi1.Prover
 public import Pi1.Piop.Adapt
@@ -27,12 +27,13 @@ challenges `ch = [c, β, γ]`, Flock's transcript `fd` (π1-rec3's Flock rounds:
 * **`q_flock`** (`qf`): `C1`'s `2^(11 + κ)` words from its offset.
 
 Out of range (row counts not as the verifier accepts them, `CountsFit`), for a Flock result not of its shape
-(`FlockGood`) or for fewer values than the verifier reads (`ValsFit`), the model is degenerate: the differences hold a `1`, the batch is empty with target `1`.
+(`FlockGood`) or for fewer values than the verifier reads (`ValsFit`), the model is degenerate: the differences hold a
+`1`, the batch is empty with target `1`.
 -/
 
 namespace Pi1.Ids
 
-open LeanVM.Parameters UniSound Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
+open LeanVM.Parameters Pi1.Rounds Spec Spec.Pi1 Spec.KeccakVm Pi1.Sound.Code Polynomial Finset
 
 /-! ## A relation's difference on a stack -/
 
@@ -97,19 +98,19 @@ def CountsFit (S : Shape) (ints : List E) : Prop :=
     ∀ j < ints.length, ∃ n : ℕ, n ≤ 2 ^ S.heights.getD j 0 ∧ n < 2 ^ 32 ∧ ints.getD j 0 = eK n.toUInt64
 
 /-- Flock's last round (the slices and the ring map `f_0 … f_5`) in its transcript. -/
-def flockLast (κ : ℕ) (fd : Done) : UMsg × List E := fd.getD (28 + κ) ((none, []), [])
+def flockLast (κ : ℕ) (fd : Done) : UMsg × List E := fd.getD (flockEnd κ) ((none, []), [])
 
 /-- **The ring map** `f_0 … f_5`. -/
 def ringMapAt (κ : ℕ) (fd : Done) : List E := (flockLast κ fd).2
 
 /-- **`FlockGood`**: Flock's point has `kWords + κ` coordinates, its last round `64` slices and a ring map of `6`. -/
 def FlockGood (κ : ℕ) (fd : Done) : Prop :=
-  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ ∧
+  (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1.length = _root_.KeccakVm.kWords + κ ∧
     (flockLast κ fd).1.2.length = 64 ∧ (ringMapAt κ fd).length = 6
 
 /-- **Flock's point** (`verify_walked`'s). -/
 def flockPointAt (κ : ℕ) (fd : Done) : List E :=
-  (UniKeccakSound.KF.kOutT κ (UniKeccakSound.KF.sampRec3 κ) fd).1
+  (Pi1.Flock.Keccak.kOutT κ (Pi1.Flock.Keccak.sampRec3 κ) fd).1
 
 /-- **`C2`'s leaf chunks** (`heapRelationsE`'s second part, which reads the shape only). -/
 def leafChunksOf (S : Shape) : List (ℕ × List ℕ) :=

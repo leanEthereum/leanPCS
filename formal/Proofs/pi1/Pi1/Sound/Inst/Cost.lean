@@ -21,7 +21,7 @@ import Pi1.Basic
 
 namespace Pi1.Sound.Inst
 
-open Spec Spec.Pi1 LeanVM.Parameters UniSound Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
+open Spec Spec.Pi1 LeanVM.Parameters Pi1.Rounds Pi1.Sound.Code Pi1.Sound.Link Security.Pi1
 
 /-- `rounds` at batch variables `b`: round `0`, Flock's, `C2`'s, the values' and the batch's. -/
 theorem rounds_eq (S : Shape) (b : ℕ) (hb : batchVars S = b) :

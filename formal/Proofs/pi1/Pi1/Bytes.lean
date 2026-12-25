@@ -12,8 +12,8 @@ import Base.Evm.Eval
 Big-endian numbers and words read back (`beBytes_beNat`, `wordBe_beWord`), a scalar's and a root's bytes
 (`scalarBytes_scalarOfBytes`, `rootBytes_of_bytes`, `length_scalarBytes`), leanPCS's element bytes the transcript's
 (`elementBytes_eq_scalarBytes`), the stream's reads at consecutive offsets joined (`bytesAt_add`), a digest's bytes
-read back (`Base.Evm.digestBytes_digestOfBytes`), and Keccak-256's digest as the rate's first 32 bytes (`rateBytes_take`,
-`challengeOf_take`).
+read back (`Base.Evm.digestBytes_digestOfBytes`), and Keccak-256's digest as the rate's first 32 bytes
+(`rateBytes_take`, `challengeOf_take`).
 -/
 
 @[expose] public section
