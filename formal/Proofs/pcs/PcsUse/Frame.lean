@@ -10,11 +10,13 @@ public import LeanPcs.OpenPruned
 What a frame proves (`Spec.Frame.blockProvesWith`, `Security.Frame.frameAccepts`): the claims the block
 opened have the statement the PIOP contract returned.
 
-* **A frame accepted, its openings extracted** (`frame_extracted`): in a game whose frame is checked by
-  `Security.Frame.frameAccepts`, the frame is accepted while some opened claim does not hold of the words
-  leanPCS's extractor reads under its commitment from the game's log, with probability at most
-  `16 · extractionBound (Q + Qpiop + 16 · verifierCallBound)`: `frameAccepts` is a game with openings
-  (`frameAccepts_eq`, `PcsUse.Multi`) of at most `MAX_PCS_CLAIMS_PER_STATEMENT = 16` claims.
+* **A frame accepted, its openings extracted**: in a game whose frame is checked by
+  `Security.Frame.frameAccepts`, the frame is accepted while one of `k` opened claims does not hold of the
+  words leanPCS's extractor reads under its commitment from the game's log, with probability at most
+  `k · extractionBound (Q + Qpiop + m · verifierCallBound)`, the claims' indices at most `m`
+  (`frame_extracted_idx`): `frameAccepts` is a game with openings (`frameAccepts_eq`, `PcsUse.Multi`). The first
+  `k` claims (`frame_extracted_lt`, `m = k`), or the last `k` (`frame_extracted_last`, `m = 16`: an accepted frame
+  opens at most `MAX_PCS_CLAIMS_PER_STATEMENT = 16` claims).
 -/
 
 @[expose] public section
@@ -153,17 +155,17 @@ theorem frameExperiment_eq :
   rw [map_eq_bind_pure_comp, bind_map_left]
   rfl
 
-/-- **A frame accepted, its first `k` openings extracted.** A game of at most `Q` calls whose contract makes at
-most `Qpiop`: the frame is accepted while an opened claim of index below `k` does not hold of the words leanPCS's
-extractor reads under its commitment from the game's log, with probability at most
-`k · extractionBound (Q + Qpiop + k · verifierCallBound)`. -/
-theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
+/-- **A frame accepted, `k` openings chosen from the game's value extracted.** A game of at most `Q` calls whose
+contract makes at most `Qpiop`, and `k` indices read off the game's value, each at most `m`: the frame is accepted
+while the claim opened at one of them does not hold of the words leanPCS's extractor reads under its commitment
+from the game's log, with probability at most `k · extractionBound (Q + Qpiop + m · verifierCallBound)`. -/
+theorem frame_extracted_idx (k m : ℕ) (idx : ℕ → α → ℕ) (hidx : ∀ j < k, ∀ a, idx j a ≤ m) {Q Qpiop : ℕ}
     (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
     (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
     Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
-        (fun z ↦ z.2.2 = true ∧ ∃ i < k, ∃ o, (attempt z.1).openings[i]? = some o ∧
+        (fun z ↦ z.2.2 = true ∧ ∃ j < k, ∃ o, (attempt z.1).openings[idx j z.1]? = some o ∧
           ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
-      k * Security.LeanPcs.extractionBound (Q + (Qpiop + k * LeanPcs.verifierCallBound)) := by
+      k * Security.LeanPcs.extractionBound (Q + (Qpiop + m * LeanPcs.verifierCallBound)) := by
   have hpre : ∀ a, (framePre (piop a) (attempt a).data).QueryCostAtMost Rpm.permutationCallCost
       Qpiop := fun a ↦ by
     unfold framePre
@@ -176,14 +178,15 @@ theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
   let post : α → Option Bytes → List Bool → Rpm.Comp (Option Bytes) :=
     fun a b _ ↦ framePost pcsStatementOf (attempt a).data (attempt a).openings b
   let B : OpeningOutcome α (Option Bytes) (Option Bytes) → Prop :=
-    fun z ↦ ∃ i < k, BrokenAt ops LeanPcs.pcsExtractor i z
+    fun z ↦ ∃ j < k, BrokenAt ops LeanPcs.pcsExtractor (idx j z.value) z
   have hfix := Pr_run_map (fixVerdicts gate ops) (openingExperiment game pre gate ops post) B
   rw [← openingExperiment_fixVerdicts] at hfix
   calc _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) (fun z ↦
           frameVerdict (attempt (fixVerdicts gate ops z).value).data
             (attempt (fixVerdicts gate ops z).value).openings (fixVerdicts gate ops z).checked
             (fixVerdicts gate ops z).verdicts (fixVerdicts gate ops z).rest = true ∧
-          ∃ i < k, ∃ o, (attempt (fixVerdicts gate ops z).value).openings[i]? = some o ∧
+          ∃ j < k, ∃ o, (attempt (fixVerdicts gate ops z).value).openings[idx j (fixVerdicts gate ops z).value]? =
+            some o ∧
             ¬ ClaimExtracted LeanPcs.pcsExtractor (fixVerdicts gate ops z).log o.1) := by
         rw [frameExperiment_eq, Pr_run_map, frameOpenings]
         conv_lhs => rw [openingExperiment_fixVerdicts]
@@ -191,22 +194,33 @@ theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
     _ ≤ Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post))
           (fun z ↦ B (fixVerdicts gate ops z)) := Pr_run_mono _ ?_
     _ = Rpm.Pr (Rpm.run (openingExperiment game pre gate ops post)) B := hfix.symm
-    _ ≤ _ := openings_extracted_lt game pre gate ops post LeanPcs.pcsExtractor
-          LeanPcs.extraction_holds k hgame hpre
-  rintro z ⟨hacc, i, hik, o, hoi, hno⟩
+    _ ≤ _ := openings_extracted_idx game pre gate ops post LeanPcs.pcsExtractor
+          LeanPcs.extraction_holds k idx hidx hgame hpre
+  rintro z ⟨hacc, j, hjk, o, hoi, hno⟩
   simp only [fixVerdicts, frameVerdict] at hacc hoi hno ⊢
   split at hacc
   · simp only [Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hacc
     obtain ⟨⟨⟨⟨⟨hg, -⟩, -⟩, -⟩, hv⟩, -⟩ := hacc
     have hi := (List.getElem?_eq_some_iff.mp hoi).1
-    refine ⟨i, hik, o, ?_, hoi, hno⟩
+    refine ⟨j, hjk, o, ?_, hoi, hno⟩
     simp only [gate, hg, ite_true] at hv ⊢
-    have hi' : i < (fixLen (ops z.value).length z.verdicts).length := by
+    have hi' : idx j z.value < (fixLen (ops z.value).length z.verdicts).length := by
       rw [length_fixLen]
       exact hi
     rw [List.getElem?_eq_getElem hi']
     exact congrArg some (hv _ (List.getElem_mem hi'))
   · exact absurd hacc (by simp)
+
+/-- **A frame accepted, its first `k` openings extracted**: with probability at most
+`k · extractionBound (Q + Qpiop + k · verifierCallBound)` (`frame_extracted_idx`). -/
+theorem frame_extracted_lt (k : ℕ) {Q Qpiop : ℕ}
+    (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
+    (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
+    Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
+        (fun z ↦ z.2.2 = true ∧ ∃ i < k, ∃ o, (attempt z.1).openings[i]? = some o ∧
+          ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
+      k * Security.LeanPcs.extractionBound (Q + (Qpiop + k * LeanPcs.verifierCallBound)) :=
+  frame_extracted_idx game piop pcsStatementOf attempt k k (fun j _ ↦ j) (fun _ hj _ ↦ hj.le) hgame hpiop
 
 /-- An accepted frame opens at most `MAX_PCS_CLAIMS_PER_STATEMENT` claims. -/
 theorem frameVerdict_length {data : Bytes} {openings : List (Bytes × Bytes)} {returned : Option Bytes}
@@ -219,23 +233,33 @@ theorem frameVerdict_length {data : Bytes} {openings : List (Bytes × Bytes)} {r
     exact of_decide_eq_true h.1.1.1.2
   · exact absurd h (by simp)
 
-/-- **A frame accepted, its openings extracted.** A game of at most `Q` calls whose contract makes
-at most `Qpiop`: the frame is accepted while some opened claim does not hold of the words leanPCS's
+/-- **A frame accepted, its last `k` openings extracted.** A game of at most `Q` calls whose contract makes at
+most `Qpiop`: the frame is accepted while one of its last `k` opened claims does not hold of the words leanPCS's
 extractor reads under its commitment from the game's log, with probability at most
-`16 · extractionBound (Q + Qpiop + 16 · verifierCallBound)`: `frame_extracted_lt` at `16`, since an accepted
-frame opens at most `16` claims (`frameVerdict_length`). -/
-theorem frame_extracted {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
+`k · extractionBound (Q + Qpiop + 16 · verifierCallBound)`: `frame_extracted_idx` at the indices
+`len − 1 − j`, `j < k`, below `16` since an accepted frame opens at most `16` claims (`frameVerdict_length`). -/
+theorem frame_extracted_last (k : ℕ) {Q Qpiop : ℕ} (hgame : game.QueryCostAtMost Rpm.permutationCallCost Q)
     (hpiop : ∀ a input, (piop a input).QueryCostAtMost Rpm.permutationCallCost Qpiop) :
     Rpm.Pr (Rpm.run (frameExperiment game piop pcsStatementOf attempt))
-        (fun z ↦ z.2.2 = true ∧ ∃ o ∈ (attempt z.1).openings,
+        (fun z ↦ z.2.2 = true ∧ ∃ o ∈ (attempt z.1).openings.drop ((attempt z.1).openings.length - k),
           ¬ ClaimExtracted LeanPcs.pcsExtractor z.2.1 o.1) ≤
-      Frame.maxPcsClaimsPerStatement * Security.LeanPcs.extractionBound
+      k * Security.LeanPcs.extractionBound
         (Q + (Qpiop + Frame.maxPcsClaimsPerStatement * LeanPcs.verifierCallBound)) := by
-  refine le_trans ?_ (frame_extracted_lt game piop pcsStatementOf attempt _ hgame hpiop)
+  refine le_trans ?_ (frame_extracted_idx game piop pcsStatementOf attempt k Frame.maxPcsClaimsPerStatement
+    (fun j a ↦ min ((attempt a).openings.length - (j + 1)) Frame.maxPcsClaimsPerStatement)
+    (fun _ _ _ ↦ min_le_right _ _) hgame hpiop)
   rw [frameExperiment_eq, Pr_run_map, Pr_run_map]
   refine Pr_run_mono _ fun z ⟨hacc, o, ho, hno⟩ ↦ ⟨hacc, ?_⟩
   obtain ⟨i, hoi⟩ := List.mem_iff_getElem?.mp ho
-  exact ⟨i, lt_of_lt_of_le (List.getElem?_eq_some_iff.mp hoi).1 (frameVerdict_length hacc), o, hoi, hno⟩
+  let L := (attempt z.value).openings
+  have hoi' : L[L.length - k + i]? = some o := by
+    rw [List.getElem?_drop] at hoi
+    exact hoi
+  have hlt : L.length - k + i < L.length := (List.getElem?_eq_some_iff.mp hoi').1
+  have hle : L.length ≤ Frame.maxPcsClaimsPerStatement := frameVerdict_length hacc
+  have e : min (L.length - (L.length - 1 - (L.length - k + i) + 1)) Frame.maxPcsClaimsPerStatement =
+      L.length - k + i := by omega
+  exact ⟨L.length - 1 - (L.length - k + i), by omega, o, (congrArg (fun n ↦ L[n]?) e).trans hoi', hno⟩
 
 end FrameGame
 

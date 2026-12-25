@@ -219,8 +219,8 @@ Keccak-256 bit for bit) outputs them; the block proves them, and π1's soundness
 `2^-174` a query. **The recursion's rounds**: 147.94 bits at 128 signatures in D8t, 148.28 in S32 (148.00 and 148.36 at
 8, 147.80 and 148.11 at 400; `params/`), π2's `t` the limit; π1-rec4's weakest round, `t`'s after `C2`, is at 150.54
 bits (150.95 at 8, 149.85 at 400). What the Lean proves is a reduction (`Security.Recursion`): a break is π2's
-(`pi2Bound`: its weakest round, `2^-156` a call for the openings and the setups' extraction, and the transcript's Keccak-256
-collisions `(Q + 2^42)²/2^255`; **127.5 bits** in both folds), π1 broken by its recorded graph with Keccak-f[1600] as
+(`pi2Bound`: its weakest round, `3 · 2^-160` a call for the extraction of π2's own three openings (the frame's last
+three) and the setups', and the transcript's Keccak-256 collisions `(Q + 2^42)²/2^255`; **127.5 bits** in both folds), π1 broken by its recorded graph with Keccak-f[1600] as
 its Fiat–Shamir, or an `h40` collision at Keccak-f[1600]; the last two are at a fixed function, and no theorem bounds
 them. The first's random-permutation analogue is proved (`Security.Pi1.RecordedKnowledgeSoundness`, `ksBound +
 hazardBound`, the rounds summed: **124.5 bits**), for programs whose last instruction is not a `JUMP`; taking it for the

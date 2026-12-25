@@ -31,7 +31,7 @@ theorem one_le_pi2Bound (fold : Fold) {Q : Nat} (hQ : ¬ Q < 2 ^ 128) : 1 ≤ pi
   have h2 : 1 ≤ ((Q : Rat) + 2 ^ 42) ^ 2 / 2 ^ 255 := by
     rw [le_div_iff₀ (by positivity)]
     nlinarith
-  have h3 : 0 ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 1 / 2 ^ 156) := by positivity
+  have h3 : 0 ≤ ((Q : Rat) + 2 ^ 42) * (pi2RoundError fold + 3 / 2 ^ 160) := by positivity
   linarith
 
 /-- **π2 failing is one of the two events**, on an outcome whose reads are the verifier's. -/

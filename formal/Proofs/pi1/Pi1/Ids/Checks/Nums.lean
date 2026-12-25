@@ -102,42 +102,45 @@ theorem m2_bench8 : m2 Data.bench8 = 20 := by
   rw [Pi1.Sound.Link.heap_bench8, Pi1.Sound.Link.constraintCount_bench8]
   decide +kernel
 
-/-- `degTotal` with `m1`, `m2`, `m3`, the heap and the constraints' count as arguments. -/
-def degTotalWith (S : Shape) (a1 a2 a3 : ℕ) (H : HeapLayout) (cc : ℕ) : ℕ :=
+theorem mt_reference : mt Data.reference = 16 := by decide +kernel
+
+theorem mt_bench8 : mt Data.bench8 = 12 := by decide +kernel
+
+theorem ma_reference : ma Data.reference = 20 := by decide +kernel
+
+theorem ma_bench8 : ma Data.bench8 = 16 := by decide +kernel
+
+/-- `degTotal` with the stacks' variables, the heap and the constraints' count as arguments. -/
+def degTotalWith (S : Shape) (a1 t1 aa a2 a3 : ℕ) (H : HeapLayout) (cc : ℕ) : ℕ :=
   let r := S.heights.getD KeccakVm.opSha3 0
-  (2 ^ 1 + (2 * 2 ^ a2 + (2 ^ a2 + 2 ^ a2))) + (2 ^ H.h + (2 ^ a2 + (2 ^ H.h + 2 ^ a2))) +
-    (0 + ((2 * 2 ^ r + ((S.constraintVars * 2 ^ S.constraintVars +
-      (3 * 2 ^ a1 + maxCounts * 2 ^ a1 + (r + qflockRowBits) * 2 ^ r + 1)) +
-        ((2 ^ a2 + ((chunks cc).map (2 ^ ·)).sum) + 2 ^ S.constraintVars))) +
-      (H.blocks.map (blockB S.heights a1 a2 a3)).sum))
+  max (2 ^ 1 + max (2 * 2 ^ a2) (2 ^ a2 + 2 ^ a2)) (2 ^ H.h + max (2 ^ a2) (2 ^ H.h + 2 ^ 0)) +
+    (0 + ((2 * 2 ^ r + max (2 ^ S.constraintVars +
+        max (3 * 2 ^ t1 + maxCounts * 2 ^ t1 + (r + qflockRowBits) * 2 ^ r + 1) (2 ^ a1 + 1))
+      (((chunks cc).map (2 ^ ·)).sum + 2 ^ S.constraintVars)) +
+      (H.blocks.map (blockB S.heights a1 t1 aa a3)).sum))
 
 /-- `degTotal` is `degTotalWith` at the shape's own numbers. -/
 theorem degTotal_eq_with (S : Shape) :
-    degTotal S = degTotalWith S (m1 S) (m2 S) (m3 S) S.heap (constraintCount S) := by
-  simp only [degTotal, degTotalWith, treeB, wB, consB, slotB]
+    degTotal S = degTotalWith S (m1 S) (mt S) (ma S) (m2 S) (m3 S) S.heap (constraintCount S) := by
+  simp only [degTotal, degTotalWith, treeB, wB, consB, consT, slotB]
 
 /-- **`degTotal` at a shape whose numbers are known**, stated for any shape so that the kernel compares the open
 terms and never evaluates the shape's numbers (which it would, comparing them closed). -/
-theorem degTotal_le_of {S : Shape} {a1 a2 a3 cc : ℕ} {H : HeapLayout} (h1 : m1 S = a1) (h2 : m2 S = a2)
-    (h3 : m3 S = a3) (hH : S.heap = H) (hc : constraintCount S = cc) (h : degTotalWith S a1 a2 a3 H cc ≤ 2 ^ 31) :
-    degTotal S ≤ 2 ^ 31 := by
-  rw [degTotal_eq_with, h1, h2, h3, hH, hc]
+theorem degTotal_le_of {S : Shape} {a1 t1 aa a2 a3 cc d : ℕ} {H : HeapLayout} (h1 : m1 S = a1) (ht : mt S = t1)
+    (ha : ma S = aa) (h2 : m2 S = a2) (h3 : m3 S = a3) (hH : S.heap = H) (hc : constraintCount S = cc)
+    (h : degTotalWith S a1 t1 aa a2 a3 H cc ≤ d) : degTotal S ≤ d := by
+  rw [degTotal_eq_with, h1, ht, ha, h2, h3, hH, hc]
   exact h
 
-/-- **The identities' degrees at the reference shape**: at most `2^31`. -/
-theorem degTotal_reference : degTotal Data.reference ≤ 2 ^ 31 :=
-  degTotal_le_of m1_reference m2_reference m3_reference Pi1.Sound.Link.heap_reference
+/-- **The identities' degrees at the reference shape**: at most `23,445,507` (`2^24.48`). -/
+theorem degTotal_reference : degTotal Data.reference ≤ 23445507 :=
+  degTotal_le_of m1_reference mt_reference ma_reference m2_reference m3_reference Pi1.Sound.Link.heap_reference
     Pi1.Sound.Link.constraintCount_reference (by decide +kernel)
 
-/-- **The identities' degrees at the benchmark's shape**: at most `2^31`. -/
-theorem degTotal_bench8 : degTotal Data.bench8 ≤ 2 ^ 31 :=
-  degTotal_le_of m1_bench8 m2_bench8 m3_bench8 Pi1.Sound.Link.heap_bench8
+/-- **The identities' degrees at the benchmark's shape**: at most `3,915,779` (`2^21.90`). -/
+theorem degTotal_bench8 : degTotal Data.bench8 ≤ 3915779 :=
+  degTotal_le_of m1_bench8 mt_bench8 ma_bench8 m2_bench8 m3_bench8 Pi1.Sound.Link.heap_bench8
     Pi1.Sound.Link.constraintCount_bench8 (by decide +kernel)
-
-theorem degTotal_le {S : Shape} (hs : S ∈ Security.Pi1.shapes) : degTotal S ≤ 2 ^ 31 := by
-  rcases shape_cases hs with rfl | rfl
-  · exact degTotal_reference
-  · exact degTotal_bench8
 
 end Pi1.Ids
 
