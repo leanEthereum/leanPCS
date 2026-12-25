@@ -274,7 +274,8 @@ theorem chainRateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulM
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
     (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
     φ (Spec.Pi1.chainRateWith π d) = Spec.Pi1.chainRateWith (fun x ↦ φ (π x)) d := by
-  simp only [Spec.Pi1.chainRateWith, Spec.LeanPcs.shakeStateWith, LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
+  simp only [Spec.Pi1.chainRateWith, Spec.LeanPcs.shakeStateWith,
+    LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
     LeanPcs.Natural.shakeAbsorbWith_natural φ hbind]
 
 /-- A monad morphism `φ` commutes with the chain's state (`Spec.Pi1.chainStateWith`). -/

@@ -120,8 +120,8 @@ def runBlocks : List (List Nat) → ChanM m (List (List Bytes × E))
     let bs ← runBlocks bl
     pure (b :: bs)
 
-/-- **A chain of SHAKE256 calls** (`Spec.Pi1.chainStateWith`): each state hashed with its segment gives the next; the states after the
-first. -/
+/-- **A chain of SHAKE256 calls** (`Spec.Pi1.chainStateWith`): each state hashed with its segment gives the next; the
+states after the first. -/
 def chainWith (st : Bytes) : List Bytes → m (List Bytes)
   | [] => pure []
   | seg :: segs => do

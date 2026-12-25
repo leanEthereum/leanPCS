@@ -153,7 +153,8 @@ theorem always_reach (adversary : Adversary) :
   right
   have hT : ∀ e ∈ LeanPcs.commitQueries r.2, e ∈ LeanPcs.commitQueries (Lg' ++ r.2) := fun e he ↦ by
     rw [PcsUse.commitQueries_append]; exact List.mem_append_right _ he
-  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) a.stream).state.length = stateBytes := length_rateOf_take _
+  have hs : (KeccakChannel.start ((rateOf t₀.1).take stateBytes) a.stream).state.length = stateBytes :=
+    length_rateOf_take _
   obtain ⟨hxl, hdone⟩ := trace_done (pa.prog pw) pa.layout r.2 htr hs
   rw [pa.prog_rounds] at hxl
   obtain ⟨hch, hchl⟩ := trace_chunks (pa.prog pw) pa.layout r.2 htr hs
