@@ -2,6 +2,7 @@ module
 
 public import Test.Fast.Base
 public import Test.Fast.Whir
+public import Test.Fast.Codes
 public import Spec.Membership.Prover
 public import Spec.Membership.Contract
 public import Spec.Membership.Index
