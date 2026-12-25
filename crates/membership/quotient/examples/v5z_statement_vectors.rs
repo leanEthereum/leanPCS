@@ -23,18 +23,18 @@
 //! - `C key stream count w_1 .. w_count`: [`layout::random_fill`]`(key, stream)`'s first `count` words.
 //! - `F log_rows index_root index_ood INPUT VERDICT`: the PIOP contract's function (`crates/membership/evm`'s
 //!   `v5z::contract`, which its tests check equal to this) on the input `claim ‖ transcript` (hex), `VERDICT` =
-//!   `REJECT` or `ACCEPT statement`: the input of 346 bytes, the claim's lengths `32, 64`, the statement and proof
+//!   `REJECT` or `ACCEPT statement`: the input of 362 bytes, the claim's lengths `32, 80`, the statement and proof
 //!   it holds ([`frame_verdict`]: the `piop_key` empty), [`verify`], then `pcs_statement` of the three claims. The
 //!   random streams' inputs (a random PIOP address), with a header, a key, a length broken; the honest proofs'.
 //!
-//! Circuits: `small14` (256 inputs, some rows of XORs and χ gates, `y = root = x`, `2^14` rows), `toy` (one
-//! Keccak-256, `root = H(x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
+//! Circuits: `small14` (320 inputs, some rows of XORs and χ gates, `y = root = x`, `2^14` rows), `toy` (one node,
+//! `root = h40("membership-node", x ‖ x)`, `2^17` rows), `membership` (`2^22` rows; `I`, `K` with `--index` or `--full`;
 //! `Q`, `R`, `P` with `--full`).
 //!
 //! An opening (`OPENING`: `NBYTES bytes`) is leanPCS's (leanVM `10a632c8`, `pcs_claim::lean_pcs`): its bytes, in
 //! hex, as `lean_pcs_verifier::verify` reads them (scalars from the front, Merkle openings from the back).
 //!
-//! Tokens are separated by spaces: a hash is its bytes in hex (64 hex digits; a leanPCS root 80), an element of `E`
+//! Tokens are separated by spaces: a hash is its bytes in hex (80 hex digits, a leanPCS root's too), an element of `E`
 //! its three limbs `c0:c1:c2` in hex, a word of `K` 16 hex digits.
 
 use std::fmt::Write as _;
@@ -44,7 +44,7 @@ use primitives::field::{F64, F192};
 use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment};
-use quotient::statement::{DEPTH, Secret, Statement, key_of, pair};
+use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, key_of, pair};
 use quotient::transcript::{Proof, halves_root, root_halves};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -261,15 +261,15 @@ fn tampered(honest: &Whole) -> Vec<(&'static str, Whole)> {
     cases
 }
 
-/// A small circuit with the membership statement's shape: 256 input bits, some rows of XORs and χ gates, and the
+/// A small circuit with the membership statement's shape: 320 input bits, some rows of XORs and χ gates, and the
 /// inputs as both public values, `y = root = x`; `2^14` rows (v5z's fewest).
 fn small14() -> Circuit {
     let mut b = Builder::new();
-    let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
+    let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
     let mut acc = x[0];
     for (i, &bit) in x.iter().enumerate().skip(1) {
         acc = if i % 3 == 0 {
-            b.chi(acc, bit, x[(i * 7) % 256])
+            b.chi(acc, bit, x[(i * 7) % 320])
         } else {
             b.xor(acc, bit)
         };
@@ -278,16 +278,17 @@ fn small14() -> Circuit {
     b.finish(14, &public_words(&x, &x))
 }
 
-/// A circuit of one Keccak-256 of a 64-byte block, `root = H(x ‖ x)` (as `v5z/tests.rs`'s `toy`).
+/// A circuit of one node of the tree, `root = pair(x, x) = h40("membership-node", x ‖ x)`, `y = x` (40 bytes; as
+/// `v5z/tests.rs`'s `toy`).
 fn toy() -> Circuit {
     let mut b = Builder::new();
-    let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
+    let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
+    let digest = b.h40(NODE_TAG, &[&x[..], &x[..]].concat());
     b.finish(17, &public_words(&x, &digest))
 }
 
-fn bits(x: &[u8; 32]) -> Vec<bool> {
-    (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect()
+fn bits(x: &[u8]) -> Vec<bool> {
+    (0..8 * x.len()).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect()
 }
 
 /// An `I` line: a circuit's size, its inputs and v5z's index commitment, which the Lean builder must reproduce.

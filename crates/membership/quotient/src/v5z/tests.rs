@@ -19,15 +19,16 @@ use crate::opening::{self, Commitment};
 use crate::statement::Statement;
 use crate::transcript::Proof;
 
-/// A small circuit with the membership statement's shape: `root` is a Keccak-256 of `y`, the input.
+/// A small circuit with the membership statement's shape: `root` is a node of `y`, the input:
+/// `h40("membership-node", y ‖ y)`.
 fn toy() -> Circuit {
     let mut b = Builder::new();
-    let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let digest = b.keccak256_64(&[&x[..], &x[..]].concat());
+    let x: Vec<Src> = (0..320).map(|_| b.input()).collect();
+    let digest = b.h40(crate::statement::NODE_TAG, &[&x[..], &x[..]].concat());
     b.finish(17, &public_words(&x, &digest))
 }
 
-fn toy_statement(x: &[u8; 32]) -> Statement {
+fn toy_statement(x: &[u8; 40]) -> Statement {
     Statement {
         y: *x,
         root: crate::statement::pair(x, x),
@@ -35,8 +36,8 @@ fn toy_statement(x: &[u8; 32]) -> Statement {
     }
 }
 
-fn toy_cells(circuit: &Circuit, x: &[u8; 32]) -> Vec<F64> {
-    let inputs: Vec<bool> = (0..256).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
+fn toy_cells(circuit: &Circuit, x: &[u8; 40]) -> Vec<F64> {
+    let inputs: Vec<bool> = (0..320).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
     circuit.cells(&inputs)
 }
 
@@ -155,7 +156,7 @@ fn setup(rng: &mut StdRng) -> Setup {
     let circuit = HalfCircuit::of(&toy());
     let index = Index::new(&circuit);
     let commitment = index.commitment();
-    let x: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
+    let x: [u8; 40] = std::array::from_fn(|_| rng.next_u64() as u8);
     let statement = toy_statement(&x);
     let cells = toy_cells(&toy(), &x);
     Setup {
@@ -688,8 +689,8 @@ fn the_sparse_mask_run_is_derived() {
 #[test]
 fn unsupported_sizes_are_rejected() {
     let statement = Statement {
-        y: [1; 32],
-        root: [2; 32],
+        y: [1; 40],
+        root: [2; 40],
         piop: [3; 32],
     };
     let index = Commitment {

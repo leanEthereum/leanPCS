@@ -1,6 +1,6 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6, crates/flock/src/quotient/circuit.rs: the wiring is the same; the
-// gate (one χ on bits instead of a full adder on GF(4)), the Keccak-256 statement, the anchors with the packing of
+// gate (one χ on bits instead of a full adder on GF(4)), the SHAKE256-320 statement, the anchors with the packing of
 // the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership.md`).
 // MIT OR Apache-2.0; see AGENTS.md.
 //! Rows of one gate and the permutation that wires them, and the circuit of the membership statement.
@@ -34,12 +34,12 @@
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};
 
-use crate::statement::{DEPTH, LEAF_PAD, Secret, Y_PAD};
+use crate::statement::{DEPTH, HASH_BYTES, LEAF_TAG, MSG_WORDS, NODE_TAG, Secret, TAG_BYTES, Y_BYTES, Y_TAG, tag32};
 
 /// The anchor rows, the first rows of the circuit: one a public word, then one a constant (`0`, `1`, `3`).
 pub const PUBLIC_ROWS: usize = PUBLIC_WORDS + 3;
 /// The public `K`-words, of [`WORD_BITS`] bits each.
-pub const PUBLIC_WORDS: usize = 8;
+pub const PUBLIC_WORDS: usize = MSG_WORDS;
 pub const WORD_BITS: usize = 64;
 /// The constant the packing rows read as `X`: `V = Y + C + 3 C = Y + 2 C`.
 pub const THREE: F64 = F64(3);
@@ -59,8 +59,8 @@ pub const fn pinned_cell(k: usize) -> usize {
 pub fn anchor_values(words: &[F64; PUBLIC_WORDS]) -> [F64; PUBLIC_ROWS] {
     std::array::from_fn(|k| match k {
         _ if k < PUBLIC_WORDS => words[k],
-        8 => F64::ZERO,
-        9 => F64::ONE,
+        _ if k == PUBLIC_WORDS => F64::ZERO,
+        _ if k == PUBLIC_WORDS + 1 => F64::ONE,
         _ => THREE,
     })
 }
@@ -268,18 +268,26 @@ impl Builder {
         a
     }
 
-    /// Keccak-256 of a 64-byte block, its bits in byte order and low bit first; the digest likewise.
-    pub fn keccak256_64(&mut self, message: &[Src]) -> Vec<Src> {
-        assert_eq!(message.len(), 512);
+    /// SHAKE256 of a message of at most 135 bytes (one block), read to 40 bytes: its bits in byte order and low bit
+    /// first; the digest likewise (320 bits).
+    pub fn shake320(&mut self, message: &[Src]) -> Vec<Src> {
+        assert!(message.len() % 8 == 0 && message.len() < 8 * 136);
         let mut state: State = [[Src::Zero; 64]; STATE_LANES];
         for (b, &bit) in message.iter().enumerate() {
             state[b / 64][b % 64] = bit;
         }
-        // Keccak's padding of a 64-byte message in one 136-byte block: 0x01 at byte 64, 0x80 at byte 135.
-        state[8][0] = Src::One;
+        // SHAKE256's padding of an `L`-byte message in one 136-byte block: 0x1F at byte `L`, 0x80 at byte 135.
+        for b in message.len()..message.len() + 5 {
+            state[b / 64][b % 64] = Src::One;
+        }
         state[16][63] = Src::One;
         let out = self.keccak_f(state);
-        (0..256).map(|b| out[b / 64][b % 64]).collect()
+        (0..8 * HASH_BYTES).map(|b| out[b / 64][b % 64]).collect()
+    }
+
+    /// `h40(tag, m)`: [`Builder::shake320`] of `tag32 | m`, the tag's bits constants.
+    pub fn h40(&mut self, tag: &[u8], message: &[Src]) -> Vec<Src> {
+        self.shake320(&[&constant_bytes(&tag32(tag))[..], message].concat())
     }
 
     /// Close the circuit on `2^log_rows` rows, `public[J][j]` being bit `j` of public word `J`: the packing rows
@@ -418,21 +426,23 @@ fn gate_k(x: F64, y: F64, c: F64) -> F64 {
     y + c + x * c
 }
 
-/// The 256 wires of `y` and of `root` (32 bytes each, bit `i` bit `i % 8` of byte `i / 8`) to the eight public
-/// words they are read as ([`crate::statement::words`]): a word is eight bytes, big-endian.
+/// The wires of `y` (192) and of `root` (320; bit `i` bit `i % 8` of byte `i / 8`) to the eight public words the
+/// message `y || root` is read as ([`crate::statement::words`]): a word is eight bytes, big-endian.
 pub fn public_words(y: &[Src], root: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
+    assert_eq!((y.len(), root.len()), (8 * Y_BYTES, 8 * HASH_BYTES));
+    let msg = [y, root].concat();
     std::array::from_fn(|word| {
-        let (bytes, chunk) = (if word < 4 { y } else { root }, word % 4);
         (0..WORD_BITS)
-            .map(|j| bytes[8 * (8 * chunk + 7 - j / 8) + j % 8])
+            .map(|j| msg[8 * (8 * word + 7 - j / 8) + j % 8])
             .collect()
     })
 }
 
-fn constant_block(byte: u8) -> Vec<Src> {
-    (0..256)
+/// Constant bytes as wires, bit `i` bit `i % 8` of byte `i / 8`.
+fn constant_bytes(bytes: &[u8]) -> Vec<Src> {
+    (0..8 * bytes.len())
         .map(|i| {
-            if (byte >> (i % 8)) & 1 == 1 {
+            if (bytes[i / 8] >> (i % 8)) & 1 == 1 {
                 Src::One
             } else {
                 Src::Zero
@@ -441,32 +451,36 @@ fn constant_block(byte: u8) -> Vec<Src> {
         .collect()
 }
 
-/// The membership statement: `y = H(x | 0x11..)`, and the path from `H(x | 0x22..)` up to `root`.
+const _: () = assert!(TAG_BYTES + 2 * HASH_BYTES < 136, "a node is one Keccak-f");
+
+/// The membership statement: `y`, the first 24 bytes of `h40("membership-y", x)`, and the path from the leaf
+/// `h40("membership-leaf", x)` up to `root`, each node `h40("membership-node", left | right)`.
 pub fn membership() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let y = b.keccak256_64(&[&x[..], &constant_block(Y_PAD)].concat());
-    let mut node = b.keccak256_64(&[&x[..], &constant_block(LEAF_PAD)].concat());
+    let mut y = b.h40(Y_TAG, &x);
+    y.truncate(8 * Y_BYTES);
+    let mut node = b.h40(LEAF_TAG, &x);
     for _ in 0..DEPTH {
-        let sibling: Vec<Src> = (0..256).map(|_| b.input()).collect();
+        let sibling: Vec<Src> = (0..8 * HASH_BYTES).map(|_| b.input()).collect();
         let direction = b.input();
         // χ negates its middle input, so `left = node ⊕ (direction ∧ differ)` reads `¬direction` there.
         let keep = b.not(direction);
-        let (mut left, mut right) = (Vec::with_capacity(256), Vec::with_capacity(256));
-        for i in 0..256 {
+        let (mut left, mut right) = (Vec::with_capacity(8 * HASH_BYTES), Vec::with_capacity(8 * HASH_BYTES));
+        for i in 0..8 * HASH_BYTES {
             let differ = b.xor(node[i], sibling[i]);
             let l = b.chi(node[i], keep, differ);
             right.push(b.xor(l, differ));
             left.push(l);
         }
-        node = b.keccak256_64(&[left, right].concat());
+        node = b.h40(NODE_TAG, &[left, right].concat());
     }
     b.finish(LOG_ROWS, &public_words(&y, &node))
 }
 
 /// The free inputs of [`membership`] for a secret.
 pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
-    let bits = |bytes: &[u8; 32]| -> Vec<bool> { (0..256).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect() };
+    let bits = |bytes: &[u8]| -> Vec<bool> { (0..8 * bytes.len()).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect() };
     let mut inputs = bits(&secret.x);
     for (level, sibling) in secret.siblings.iter().enumerate() {
         inputs.extend(bits(sibling));
@@ -480,30 +494,38 @@ mod tests {
     use super::*;
     use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
-    /// The circuit's Keccak-256 is Ethereum's, on random blocks.
+    /// The circuit's `h40` is SHAKE256-320 of the tag and the message (the `sha3` crate's and the statement's), on
+    /// random 32- and 80-byte messages, every tag.
     #[test]
-    fn keccak_matches() {
-        let mut b = Builder::new();
-        let message: Vec<Src> = (0..512).map(|_| b.input()).collect();
-        let digest = b.keccak256_64(&message);
-        let rows = b.len() - PUBLIC_ROWS - 512;
-        let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
-        let mut rng = StdRng::seed_from_u64(0x4B);
-        for _ in 0..4 {
-            let bytes: Vec<u8> = (0..64).map(|_| rng.next_u64() as u8).collect();
-            let inputs: Vec<bool> = (0..512).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect();
-            let v = circuit.outputs(&inputs);
-            let got: Vec<u8> = (0..32)
-                .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
-                .collect();
-            let expected = {
-                use sha3::Digest;
-                sha3::Keccak256::digest(&bytes).to_vec()
-            };
-            assert_eq!(got, expected);
-            assert_eq!(got, primitives::hash::hash(&bytes).to_vec());
+    fn h40_matches() {
+        for (tag, len) in [(Y_TAG, 32), (LEAF_TAG, 32), (NODE_TAG, 80)] {
+            let mut b = Builder::new();
+            let message: Vec<Src> = (0..8 * len).map(|_| b.input()).collect();
+            let digest = b.h40(tag, &message);
+            let rows = b.len() - PUBLIC_ROWS - 8 * len;
+            let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
+            let mut rng = StdRng::seed_from_u64(0x4B);
+            for _ in 0..4 {
+                let bytes: Vec<u8> = (0..len).map(|_| rng.next_u64() as u8).collect();
+                let inputs: Vec<bool> = (0..8 * len).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect();
+                let v = circuit.outputs(&inputs);
+                let got: Vec<u8> = (0..HASH_BYTES)
+                    .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
+                    .collect();
+                let expected = {
+                    use sha3::digest::{ExtendableOutput as _, Update as _, XofReader as _};
+                    let mut h = sha3::Shake256::default();
+                    h.update(&tag32(tag));
+                    h.update(&bytes);
+                    let mut out = [0u8; HASH_BYTES];
+                    h.finalize_xof().read(&mut out);
+                    out
+                };
+                assert_eq!(got, expected);
+                assert_eq!(got, crate::statement::h40(tag, &bytes));
+            }
+            println!("rows of h40 on a {len}-byte message: {rows}");
         }
-        println!("rows per Keccak-256 of a 64-byte block: {rows}");
     }
 
     /// The membership circuit computes the statement, fits its rows, and is what the soundness argument
@@ -619,8 +641,8 @@ mod tests {
                 _ if k < PUBLIC_WORDS => {
                     assert_eq!(row.c, Src::Row((start + (k + 1) * (WORD_BITS - 1) - 1) as u32))
                 }
-                8 => assert_eq!(row.c, Src::Zero),
-                9 => assert_eq!(row.c, Src::One),
+                _ if k == PUBLIC_WORDS => assert_eq!(row.c, Src::Zero),
+                _ if k == PUBLIC_WORDS + 1 => assert_eq!(row.c, Src::One),
                 _ => assert_eq!(row.c, Src::Three),
             }
         }

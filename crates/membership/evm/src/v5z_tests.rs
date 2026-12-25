@@ -44,10 +44,9 @@ static CHAIN: LazyLock<Chain> = LazyLock::new(|| {
 
 /// A full-size v5z membership proof for the contract at [`PIOP`], and its openings if `open_too` (checked).
 fn proof(rng: &mut StdRng, open_too: bool) -> (Commitment, Statement, Proof, Option<Openings>) {
-    let mut bytes = || std::array::from_fn(|_| rng.next_u64() as u8);
     let secret = Secret {
-        x: bytes(),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| bytes()),
+        x: std::array::from_fn(|_| rng.next_u64() as u8),
+        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
         directions: 0x5A3C_96F0,
     };
     let statement = secret.statement_for(key_of(PIOP.0.0));
@@ -100,7 +99,7 @@ fn returned(input: &[u8]) -> Option<(Commitments, Claims)> {
     output.as_deref().and_then(|output| decode(output, LOG_ROWS))
 }
 
-/// The seed's layout is v5e's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 64 ||
+/// The seed's layout is v5f's label: the name (14 bytes), the circuit's commitment, the resolved claim `32 || 80 ||
 /// piop || y || root`.
 #[test]
 fn label_is_the_seeds_layout() {
@@ -109,15 +108,15 @@ fn label_is_the_seeds_layout() {
         ood: F192::new(1, 2, 3),
     };
     let statement = Statement {
-        y: [0x11; 32],
-        root: [0x22; 32],
+        y: [0x11; 40],
+        root: [0x22; 40],
         piop: [0x33; 32],
     };
-    let claim = [&[32u8, 64][..], &statement.piop, &statement.y, &statement.root].concat();
+    let claim = [&[32u8, 80][..], &statement.piop, &statement.y, &statement.root].concat();
     let expected = [NAME, &some.root, &element_bytes(some.ood), &claim].concat();
     assert_eq!(label(&some, &statement), expected);
     assert_eq!(statement.resolved_claim()[..], claim[..]);
-    assert_eq!(NAME, b"membership-v5e");
+    assert_eq!(NAME, b"membership-v5f");
 }
 
 /// `input` and `parse` are inverse, the frame is `claim || statement || transcript`, and the stream's layout is what
@@ -127,14 +126,14 @@ fn input_round_trips() {
     let (index, statement, proof) = honest();
     assert_eq!(proof.stream.len(), stream::LEN);
     let data = input(&statement, &proof).unwrap();
-    assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (346, 346, 248));
+    assert_eq!((data.len(), INPUT_LEN, TRANSCRIPT_LEN), (362, 362, 248));
     assert_eq!(parse(&data), (statement, proof.clone()));
     let pcs = rust_statement(&index, &statement, &proof).unwrap();
     let framed = frame(&statement, &proof, &pcs).unwrap();
-    assert_eq!(framed.len(), 98 + 40 + 248);
-    assert_eq!(proof_start(&framed), Some(98));
+    assert_eq!(framed.len(), 114 + 40 + 248);
+    assert_eq!(proof_start(&framed), Some(114));
     assert_eq!(evm_link::frame::statement(&framed), Some(pcs));
-    assert_eq!([&framed[..98], &framed[138..]].concat(), data);
+    assert_eq!([&framed[..114], &framed[154..]].concat(), data);
 }
 
 /// The honest proof's frame: `LEANPCS_VERIFIER` accepts it with exactly the gas its PIOP takes (and not one less),
@@ -185,12 +184,12 @@ fn contract_is_the_verifier() {
             assert_eq!(returned(&other), rust, "{byte} {bit}");
         }
     }
-    for (k, m) in [(64, 32), (20, 64), (60, 64), (0x34, 0x40), (32, 0x41)] {
+    for (k, m) in [(80, 32), (20, 80), (60, 80), (32, 64), (0x34, 0x50), (32, 0x51)] {
         let mut other = data.clone();
         other[..2].copy_from_slice(&[k, m]);
         assert_eq!(returned(&other), None, "{k} {m}");
     }
-    for len in [0, 1, 98, INPUT_LEN - 1, INPUT_LEN + 1, INPUT_LEN + 32] {
+    for len in [0, 1, 114, INPUT_LEN - 1, INPUT_LEN + 1, INPUT_LEN + 32] {
         let mut other = data.clone();
         other.resize(len, 0);
         assert!(CHAIN.execute_pure(CLAIMS_AT, &other, AMPLE).output.is_none(), "{len}");
@@ -235,16 +234,16 @@ fn the_frames_attacks_are_rejected() {
     let (index, statement, proof, openings) = &*HONEST;
     let data = frame_for(index, statement, proof);
     assert!(accepts(&data));
-    for byte in 98..138 {
+    for byte in 114..154 {
         for bit in [0x01, 0x80] {
             let mut other = data.clone();
             other[byte] ^= bit;
             assert!(!accepts(&other), "statement byte {byte}");
         }
     }
-    // The claim's lengths: `proof_start` rejects most; `k = 52, m = 44` keeps the length (the key `piop || 0 || y`'s
+    // The claim's lengths: `proof_start` rejects most; `k = 52, m = 60` keeps the length (the key `piop || 0 || y`'s
     // first 20 bytes, the message the rest), which the contract rejects.
-    for (k, m) in [(52, 44), (20, 64), (60, 64), (32, 32), (32, 63)] {
+    for (k, m) in [(52, 60), (20, 80), (60, 80), (32, 64), (32, 79)] {
         let mut other = data.clone();
         other[..2].copy_from_slice(&[k, m]);
         assert!(!accepts(&other), "{k} {m}");
@@ -257,7 +256,7 @@ fn the_frames_attacks_are_rejected() {
     }
     let honest_opened: Vec<Vec<u8>> = openings.0.to_vec();
     let block_of_own = |other: &[u8]| {
-        let end = 98;
+        let end = 114;
         let input = [&other[..end], &other[end + 40..]].concat();
         let (statement, proof) = parse(&input);
         let (commitments, claims) = verify(index, &statement, &proof, LOG_ROWS).ok()?;
@@ -266,7 +265,7 @@ fn the_frames_attacks_are_rejected() {
         Some((super::statement(index, &commitments, &claims), opened))
     };
     let mut proven_by_honest_openings = 0;
-    for byte in (22..98).chain(138..data.len()) {
+    for byte in (22..114).chain(154..data.len()) {
         for bit in [0x01, 0x80] {
             let mut other = data.clone();
             other[byte] ^= bit;
@@ -274,7 +273,7 @@ fn the_frames_attacks_are_rejected() {
             let own = block_of_own(&other);
             let mut with_own = other.clone();
             if let Some((pcs, _)) = &own {
-                with_own[98..138].copy_from_slice(pcs);
+                with_own[114..154].copy_from_slice(pcs);
             }
             assert_eq!(
                 accepts(&with_own),
@@ -313,7 +312,7 @@ fn every_input_bit_is_the_verifiers() {
                 "{byte} {bit}: a bit the claims do not see"
             );
             assert_eq!(returned(&other), rust, "{byte} {bit}");
-            let framed = [&other[..98], &pcs, &other[98..]].concat();
+            let framed = [&other[..114], &pcs, &other[114..]].concat();
             assert!(!accepts(&framed), "{byte} {bit}: accepted");
         }
     }
@@ -425,7 +424,7 @@ fn gas_report() {
     let piop = execution - COLD_ACCOUNT_ACCESS;
     let zeros = data.iter().filter(|&&byte| byte == 0).count();
     println!(
-        "frame data : {} bytes, {zeros} of them zero: claim 98 (lengths 2, key 32: the address and 12 zero bytes, msg 64), statement 40, transcript {} (roots 80, scalars {})",
+        "frame data : {} bytes, {zeros} of them zero: claim 114 (lengths 2, key 32: the address and 12 zero bytes, msg 80), statement 40, transcript {} (roots 80, scalars {})",
         data.len(),
         TRANSCRIPT_LEN,
         SCALAR_BYTES * INPUTS
