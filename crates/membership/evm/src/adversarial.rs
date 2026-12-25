@@ -440,10 +440,6 @@ fn walk(code: &[u8]) -> Walk {
                 pop(&mut stack);
                 ("MSTORE8", 3 + expand(&mut walk, offset, Some(1)))
             }
-            0x21 => {
-                let offset = pop(&mut stack);
-                ("KECCAKF1600", KECCAKF1600_GAS + expand(&mut walk, offset, Some(200)))
-            }
             0x20 => {
                 let (offset, size) = (pop(&mut stack), pop(&mut stack));
                 let cost = 30 + 6 * size.unwrap().div_ceil(32) + expand(&mut walk, offset, size);
@@ -453,7 +449,7 @@ fn walk(code: &[u8]) -> Walk {
             0x21 => {
                 let offset = pop(&mut stack);
                 walk.permuted.push(offset.expect("a constant offset"));
-                ("KECCAKF1600", 60 + expand(&mut walk, offset, Some(200)))
+                ("KECCAKF1600", KECCAKF1600_GAS + expand(&mut walk, offset, Some(200)))
             }
             0x5e => {
                 let (dest, src, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
@@ -561,6 +557,13 @@ fn gas_by_opcode() {
             .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
             .collect();
         hashes.push(blocks(3 * 40));
+        // Every permutation is the transcript's or the statement's: the chain's nine (its five SHAKE256-320 calls on
+        // 176, 136, 136, 200 and 40 bytes) in both contracts, then the statement's.
+        let chain: usize = [176, 136, 136, 200, 40].map(evm_link::sponge::padded_len).iter().sum::<usize>()
+            / evm_link::sponge::RATE;
+        assert_eq!(chain, 9);
+        assert_eq!(walk(&returning.code).permuted.len(), chain);
+        assert_eq!(permuted.len(), chain + hashes.iter().sum::<usize>());
         let mut last = &permuted[permuted.len() - hashes.iter().sum::<usize>()..];
         let mut states = vec![];
         for count in hashes {

@@ -266,6 +266,18 @@ pub fn compile(
             Word::Index(_, bytes) => front::Word::Const(bytes),
         })
         .collect();
+    // The chain is linear, which the `Hash` nodes' code assumes (each reads its state from `STATE`, where the step
+    // before left it): one `Seed`, first, each `Hash` of the `Seed` or `Hash` before it, so each state hashed once.
+    let mut last = None;
+    for (id, node) in graph.nodes.iter().enumerate() {
+        match *node {
+            Node::Seed => assert!(last.replace(id as u32).is_none(), "one seed, before every hash"),
+            Node::Hash(state, _, _) => {
+                assert_eq!(last.replace(id as u32), Some(state), "each hash of the state before it")
+            }
+            _ => {}
+        }
+    }
     let absorbed = graph.nodes.iter().map(|node| match node {
         Node::Hash(_, _, n) => *n as usize,
         _ => 0,

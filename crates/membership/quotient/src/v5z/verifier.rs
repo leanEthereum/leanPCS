@@ -2,7 +2,7 @@
 //! v5z's verifier: the proof's stream replayed down to three PCS claims (`docs/membership.md`), and their
 //! openings.
 //!
-//! **Transcript** (the Keccak-256 chain of [`crate::transcript`], label [`label`]):
+//! **Transcript** (the SHAKE256-320 chain of [`crate::transcript`], label [`label`]):
 //! `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
 //!
 //! **Revealed** (v5c, `docs/membership.md`): `X = ũ(s)`, `C = ṽ(s + 1)` (the gate's product and the copy slot at

@@ -434,7 +434,13 @@ fn gas_report() {
         "SHAKE256   : {} (the transcript's chain, {} KECCAKF1600)",
         contract.hashes, contract.permutations
     );
-    println!("KECCAK256  : 6 for the claims' hashes, 2 for the statement");
+    let blocks = |len: usize| evm_link::sponge::padded_len(evm_link::wire::TAG_BYTES + len) / evm_link::sponge::RATE;
+    let vars = quotient::v5z::table_vars(LOG_ROWS);
+    let claim_blocks: usize = (0..3).map(|k| blocks(evm_link::wire::lean_claim_len(vars[k]))).sum();
+    println!(
+        "KECCAKF1600: {claim_blocks} for the claims' h40, {} for the statement's",
+        blocks(3 * 40)
+    );
     println!("claims     : 3 (witness on W, wiring, copy on T)");
     println!(
         "code       : {} bytes (EIP-170 limit 24,576)",

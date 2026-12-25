@@ -3456,13 +3456,51 @@ fn size_budget_weighs_each_raw_opening() {
 
 /// Claims of distinct polynomials of `2^16` words, each with its opening.
 fn openings(seeds: std::ops::Range<u64>) -> Vec<(PcsClaim, Vec<u8>)> {
+    openings_of(16, seeds)
+}
+
+/// Claims of distinct polynomials of `2^n` words, each with its opening.
+fn openings_of(n: u32, seeds: std::ops::Range<u64>) -> Vec<(PcsClaim, Vec<u8>)> {
     seeds
         .map(|seed| {
-            let words = (0..1u64 << 16).map(|i| F64(i ^ seed)).collect();
-            let point: Vec<verifier::E> = (0..16).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
+            let words = (0..1u64 << n).map(|i| F64(i ^ seed)).collect();
+            let point: Vec<verifier::E> = (0..n as u64).map(|i| verifier::E::new(i + seed, 1, 2)).collect();
             lean_pcs_prover::open(lean_pcs_prover::commit(words), &point)
         })
         .collect()
+}
+
+/// A leaf over one statement of `claims`: its proof verifies and attests the Rust's statement, and a flipped byte of
+/// the statement is refused.
+fn attests(claims: &[(PcsClaim, Vec<u8>)]) {
+    let k = claims.len();
+    let node = aggregate_pcs(&[], vec![claims.to_vec()], OutputClaims::All).expect("a leaf");
+    assert!(node.1.verify(&node.0), "{k} claims");
+    assert_eq!(node.0.lean_pcs, vec![statement_of(claims)], "{k} claims");
+    let mut other = node.0.clone();
+    other.lean_pcs[0][0] ^= 1;
+    assert!(!node.1.verify(&other), "{k} claims, a byte flipped");
+}
+
+/// The recursion's statement of six claims: `h40`'s input `tag32 ‖ 6 · 40` bytes is 272, two whole SHAKE256 blocks, so
+/// the guest's tail is a block of padding alone.
+#[test]
+fn a_statement_of_six_claims() {
+    attests(&openings(0..6));
+}
+
+/// Statements of every size, 1 to 16 claims of `2^16` words, and of claims of 17 to 19 variables (both parities of
+/// `n` and of the claim's whole blocks).
+#[test]
+#[ignore]
+fn statements_of_every_size() {
+    let claims = openings(0..16);
+    for k in 1..=16 {
+        attests(&claims[..k]);
+    }
+    for n in [17, 18, 19] {
+        attests(&openings_of(n, 100..102));
+    }
 }
 
 /// The statement of the claims of `openings`.

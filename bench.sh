@@ -2,7 +2,7 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 # Reproduces the EIP draft's two benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
 #
-# 1. Zero-knowledge Keccak-256 Merkle membership (v5d, docs/membership.md): the prover's time, then the
+# 1. Zero-knowledge Keccak-256 Merkle membership (v5e, docs/membership.md): the prover's time, then the
 #    contract's gas.
 # 2. leanVM by recursion, at XMSS leanXMSS signatures (default 8): the prover's time from leanVM's execution trace to
 #    the recursive proof and its openings, then the contract's gas, in two variants of π2's circuit: recursion
