@@ -35,6 +35,3 @@ have their axioms pinned below as well, so that their exact set stays visible.
 
 /-- info: 'Membership.Zk.Compose.zeroKnowledgePre_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Zk.Compose.zeroKnowledgePre_holds
-
-/-- info: 'Membership.Zk.Compose.zeroKnowledgeMulti_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Zk.Compose.zeroKnowledgeMulti_holds

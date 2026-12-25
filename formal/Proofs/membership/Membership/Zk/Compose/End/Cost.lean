@@ -390,11 +390,6 @@ theorem buildTreeE_cost (height : Nat) (word : Word) :
   rw [Array.size_range] at h
   exact h
 
-/-- A planted tree of `2^height` leaves costs at most `2^height` queries of `H`. -/
-theorem plantLevelsE_cost (height : Nat) :
-    Common.QueryCostAtMost (plantLevels envOps height) envCost (2 ^ height) :=
-  plantLevels_cost_of envOps hashCost_envOps liftE_liftCoins_cost height
-
 /-! ## The commitment -/
 
 /-- **The Merkle-lazy commitment** on `k` masks costs at most `k (2^54 + 64)` queries of `H`. -/

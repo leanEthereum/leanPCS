@@ -19,20 +19,15 @@ namespace Security
 
 /-- **Membership's end statements**, at its extractor and simulator (stateful, as leanPCS's). -/
 structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Membership.Simulator) : Prop where
-  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (126 bits; `2^-93` at
-  `Q = 0`). -/
+  /-- An accepted frame yields a witness, but with probability at most `Membership.ksBound Q` (125.85 bits). -/
   knowledgeSoundness : Membership.KnowledgeSoundness extractor
   /-- The honest frame is rejected with probability at most `Membership.completenessBound Q`. -/
   completeness : Membership.Completeness
   /-- One proof is simulated from the statement, the simulator answering every call of `π`, `π⁻¹`, within
-  `Membership.zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123` (`2^-86` at `Q = 0`, the quadratic term
-  ahead from `Q ≈ 2^76`), for uniform coins. -/
+  `Membership.zkBound Q = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123` (97.5 bits), for uniform coins. -/
   zeroKnowledge : Membership.ZeroKnowledge simulator
   /-- Likewise when the statement is chosen after calls of the permutation. -/
   zeroKnowledgePre : Membership.ZeroKnowledgePre simulator
-  /-- Likewise for `k` proofs, on one state of the simulator, within `Membership.zkMultiBound k Q` (about
-  `k (k + 1) · 2^-86` at `Q = 0`). -/
-  zeroKnowledgeMulti : Membership.ZeroKnowledgeMulti simulator
   /-- Knowledge soundness while the simulator answers every call and gives simulated proofs, for a frame none of
   whose check's calls is answered from what a simulated proof programmed (the simulator's own predicate,
   `Membership.Simulator.fromProof`): a frame reusing a simulated proof's commitments or openings is outside the
@@ -48,10 +43,10 @@ structure MembershipTheorems (extractor : Membership.Extractor) (simulator : Mem
 (`Pi1.Deployment.Valid`), on 32-byte public inputs. -/
 structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
   /-- An accepted proof on a 32-byte public input yields a valid execution, but with probability at most
-  `Pi1.ksBound Q` (144 bits; `2^-96.0` at `Q = 0`). -/
+  `Pi1.ksBound Q` (125.0 bits). -/
   knowledgeSoundness : Pi1.KnowledgeSoundness extractor
   /-- As the recursion runs it, accepted by its recorded graph: the same, but with probability `Pi1.ksBound Q` plus the
-  merge hazard's `Pi1.hazardBound Q`. -/
+  merge hazard's `Pi1.hazardBound Q` (124.5 bits). -/
   recordedKnowledgeSoundness : Pi1.RecordedKnowledgeSoundness extractor
   /-- The honest proof is rejected with probability at most `Pi1.completenessBound Q`. -/
   completeness : Pi1.Completeness
@@ -60,7 +55,7 @@ structure Pi1Theorems (extractor : Pi1.Extractor) : Prop where
 holds π1's stream (π2's extractor in the reduction is leanPCS's, read there). -/
 structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Security.LeanPcs.CommitmentExtractor)
     (pi2StreamCells : Recursion.StreamCells) : Prop where
-  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 148.19 bits in D8t, 148.61 in S32)
+  /-- Each fold, every program: a break is π2's (`Recursion.pi2Bound`: 127.5 bits in both folds)
   or one of two explicit adversaries' (π1's, by its recorded graph, and an `h40` collision), both at Keccak-f[1600]
   itself: a reduction, those two terms bounded by no theorem. -/
   knowledgeSoundness : ∀ fold, Recursion.KnowledgeSoundnessReduction fold pi1Extractor pcsExtractor pi2StreamCells
@@ -79,7 +74,7 @@ structure RecursionTheorems (pi1Extractor : Pi1.Extractor) (pcsExtractor : Secur
 
 /-- **Every end statement** of `formal/`, at leanPCS's extractor and simulator, membership's extractor and simulator,
 π1-rec4's extractor, and where π2's witness holds π1's stream. Bounds in the random-permutation model; "bits" are
-`log₂(Q/ε)` at `Q = 2^64`. -/
+the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. -/
 structure EipTheorems (pcsExtractor : Security.LeanPcs.CommitmentExtractor) (pcsSimulator : Security.LeanPcs.Simulator)
     (membershipExtractor : Membership.Extractor) (membershipSimulator : Membership.Simulator)
     (pi1Extractor : Pi1.Extractor) (pi2StreamCells : Recursion.StreamCells) : Prop where

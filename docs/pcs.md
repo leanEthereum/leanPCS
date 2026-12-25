@@ -83,7 +83,9 @@ proof must still be opened once, [`membership.md`](membership.md) §6.)
 
 ## 5. Security split
 
-What Ethereum enshrines is at 160 bits: leanPCS (every verifier message `≤ 2^-160`), SHAKE256-320 trees
-(`N²/2^320`), the statement (`h40`, collisions at `2^160`). The PIOPs above it and their Keccak-256 transcripts
-(32-byte state, collisions at `2^128`) stay at 128 bits, as decided; so does the membership statement's Keccak-256
-Merkle tree.
+Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup ε/T`. What Ethereum
+enshrines is at about 160 bits: leanPCS (every verifier message `≤ 2^-160`, SHAKE256-320 trees `N²/2^320`; the Lean's
+extraction bound `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319`: 159.0 bits), the statement (`h40`, collisions at `2^160`:
+160.5 bits). The PIOPs above it and their Keccak-256 transcripts (32-byte state, chaining collisions after about
+`2^125` calls) are at about 125 bits, as decided; the membership statement's Keccak-256 Merkle tree collides at
+`2^128`.

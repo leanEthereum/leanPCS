@@ -12,8 +12,13 @@ MODELLED (here): every soundness figure.
 pi2's rounds (docs/recursion.md, the linear copy argument with virtual pushes): the copy argument (alpha, gamma) over
 W's list; the copy identity at t, as the claim on Q reads it, over W's and Q's lists; then W's fold at rho (D8t) or the
 block fold (S32: one cubic round, then W's fold of the half row at rho). The setup commits sigma alone and the stream sends sigma(t), which the setup's claim reads at t's
-digits directly: no rho round binds the setup. The composition adds pi2's bound and pi1-rec4's, each with its
+digits directly: no rho round binds the setup. The composition adds pi2's error and pi1-rec4's, each with its
 openings charged once, and pi1's merge hazard (2^16 / |E| a query).
+
+Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
+transcripts' Keccak-256 collisions, which cap the Lean's bounds (`Security.Recursion.pi2Bound` at 127.5 bits, π1
+accepted by its recorded graph at 124.5), the worst case over every adversary and every number of calls T as
+-log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
 import importlib.util
@@ -72,15 +77,15 @@ def pi2_block_rounds(log_n, row, table):
 
 
 def bound(rs):
-    """The weakest round after its lists, and its bits at Q = 2^64 with the openings charged once."""
+    """The weakest round after its lists, and the rounds alone with the openings charged once (`uni.rounds_bits`)."""
     worst = max(err(num, LOGQ) * union for _, num, union in rs)
-    return worst, uni.per_query(worst)
+    return worst, uni.rounds_bits(worst)
 
 
-def recursion_bits(pi2_worst, pi1_worst, q=2 ** 64):
-    """The recursion's bound at Q, as bits of Q / ε: pi2's + pi1-rec4's + pi1's merge hazard (2^16 / |E| a query)."""
-    hazard = (2 ** 33 + q) * Fraction(2 ** 16, 2 ** LOGQ)
-    return 64 + bits(uni.uni_bound128(pi2_worst, q) + uni.uni_bound128(pi1_worst, q) + hazard)
+def recursion_bits(pi2_worst, pi1_worst):
+    """The recursion's rounds alone: -log2 of a query's error, pi2's + pi1-rec4's (each with its openings) + pi1's
+    merge hazard (2^16 / |E|)."""
+    return bits(pi2_worst + pi1_worst + 2 * uni.EPS_OPEN + Fraction(2 ** 16, 2 ** LOGQ))
 
 
 def main():
@@ -89,7 +94,8 @@ def main():
         print(f"  {xmss} signatures: {used:,} positions of 2^24 ({100 * used / 2 ** 24:.1f}%), π1's three claims hashed")
     for name, table in (("listHi", uni.LIST_HI), ("jl", uni.JL)):
         pi1 = {x: uni.pi1(x, table) for x in (8, 128, 400)}
-        print(f"\n== lists {name}: pi1-rec4 {pi1[128]['total']:.2f} bits (128 signatures; weakest:"
+        print(f"\n== lists {name}, the rounds alone (params/), not a security level: pi1-rec4 {pi1[128]['total']:.2f}"
+              f" bits (128 signatures; weakest:"
               f" {pi1[128]['weakest'][0]}), {pi1[400]['total']:.2f} (400), {pi1[8]['total']:.2f} (8)")
         for label, (log_n, row), rounds in (
             ("Slow-Prover/Low-Gas, D8t's rows of 8", D8T, pi2_rounds),

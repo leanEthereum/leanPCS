@@ -2,51 +2,18 @@
 module
 
 public import Membership.Zk.Compose.Real.All
-public import Membership.Zk.Compose.Multi.All
 public import Membership.Zk.Compose.EndClose.All
 
 /-!
 # Membership v5d's zero knowledge: the end
 
-* **`zeroKnowledgeMulti_of_end`**: several proofs (`Security.Membership.ZeroKnowledgeMulti`) from the last step, the
-  transfer for the whole game with `hybW1`'s prover (`MultiTransfer maskedE`) and a proof's calls (`ProofCost`),
-  when their errors fit `zkMultiBound`.
-* **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**, **`zeroKnowledgeMulti_holds`**: proved, given only the
-  evaluated `wiringCheck` (`realClosePre_holds`, `deployedClose_holds`: `Real/`; `endClose`: `EndClose/`); for several
-  proofs a proof's calls are proved at most `2^33` (`Multi/Cost.lean`) and the errors fit (`multi_arith`).
-* **`zeroKnowledgeMulti_of`**: the same with the transfer proved (`multiTransfer_of`, `abortBound_of_end`): from
-  `DeployedClose`, `EndClose` and the provers' calls (an environment's `C`, the model's `Cd`, the transfer's oracles'
-  `Cz` a proof), when the errors fit `zkMultiBound`.
+**`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**: proved, given only the evaluated `wiringCheck`
+(`realClosePre_holds`: `Real/`; `endClose`: `EndClose/`).
 -/
 
 @[expose] public section
 
 namespace Membership.Zk.Compose
-
-/-- **Membership's zero knowledge for several proofs**, from the last step (one step a request, `stepClose_of_end`),
-the transfer for the whole game with `hybW1`'s prover and a proof's calls, when the errors fit `zkMultiBound`. -/
-theorem zeroKnowledgeMulti_of_end {C : Nat} {eT : Nat → Nat → Rat} (hend : EndClose)
-    (heT : ∀ k Q, 0 ≤ eT k Q) (htr : Multi.MultiTransfer Multi.maskedE eT) (hC : Multi.ProofCost Multi.maskedE C)
-    (harith : ∀ k Q, eT k Q + k * (2 * Multi.chainError (Q + k * C)) ≤ Security.Membership.zkMultiBound k Q) :
-    Security.Membership.ZeroKnowledgeMulti simulator :=
-  Multi.zeroKnowledgeMulti_of Multi.maskedE (fun N ↦ by have := Multi.chainError_nonneg N; positivity) heT
-    (Multi.stepClose_of_end hend) htr hC harith
-
-/-- **Membership's zero knowledge for several proofs** from the deployed prover's step, the last step and the provers'
-calls, when the errors fit `zkMultiBound`. -/
-theorem zeroKnowledgeMulti_of {C Cd Cz : Nat} (hd : DeployedClose) (hend : EndClose)
-    (hC : Multi.ProofCost Multi.maskedE C) (hCd : Multi.ProofCostR Cd)
-    (hz : ∀ st w, Multi.InScope st w → LeanPcs.Common.QueryCostAtMost (maskedZ st w) LeanPcs.Zk.zCost Cz)
-    (harith : ∀ k Q : Nat,
-      (k * (gapError (Q + k * Cd) + (Multi.chainError (Q + k * C) +
-          ((Q + k * Cz + Cz : Nat) : Rat) ^ 2 / 2 ^ 508)) + ((Q + k * Cz : Nat) : Rat) ^ 2 / 2 ^ 508) +
-        k * (2 * Multi.chainError (Q + k * C)) ≤ Security.Membership.zkMultiBound k Q) :
-    Security.Membership.ZeroKnowledgeMulti simulator :=
-  zeroKnowledgeMulti_of_end hend (fun k Q ↦ by
-      have := gapError_nonneg (Q + k * Cd)
-      have := Multi.chainError_nonneg (Q + k * C)
-      positivity)
-    (Multi.multiTransfer_of hd hCd hz (Multi.abortBound_of_end hend hC hz)) hC harith
 
 /-- **Membership's zero knowledge, one proof** (`Security.Membership.ZeroKnowledge`), given the evaluated
 `wiringCheck`: the first step (`realClosePre_holds`) and the last (`endClose`). -/
@@ -59,15 +26,6 @@ evaluated `wiringCheck`. -/
 theorem zeroKnowledgePre_holds (hW : Membership.Completeness.wiringCheck = true) :
     Security.Membership.ZeroKnowledgePre simulator :=
   (zeroKnowledge_both (realClosePre_holds hW) hW).2
-
-/-- **Membership's zero knowledge for several proofs** (`Security.Membership.ZeroKnowledgeMulti`), given the evaluated
-`wiringCheck`: the deployed prover's step (`deployedClose_holds`), the last step (`endClose`), a proof's calls at most
-`2^33` (`Multi.proofCost_holds`, `Multi.proofCostR_holds`, `Multi.maskedZ_cost`), so the errors fit `zkMultiBound`
-(`multi_arith`). -/
-theorem zeroKnowledgeMulti_holds (hW : Membership.Completeness.wiringCheck = true) :
-    Security.Membership.ZeroKnowledgeMulti simulator :=
-  zeroKnowledgeMulti_of (deployedClose_holds hW) (endClose hW) Multi.proofCost_holds Multi.proofCostR_holds
-    (fun _ _ h ↦ Multi.maskedZ_cost h) multi_arith
 
 end Membership.Zk.Compose
 

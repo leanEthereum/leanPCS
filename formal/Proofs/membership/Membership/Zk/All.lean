@@ -12,5 +12,5 @@ public import Membership.Zk.Compose.All
 * `T/`: `T`'s pruned masked layout (`Spec.Membership.tTable`, masks at `r = 9`) likewise (Lemma 6′):
   `T.t_layoutReq`.
 * `Compose/`: the composition, from the layouts' steps and the revealed values uniform by the padding rows to
-  `Compose.zeroKnowledge_holds`, `Compose.zeroKnowledgePre_holds` and `Compose.zeroKnowledgeMulti_holds`.
+  `Compose.zeroKnowledge_holds` and `Compose.zeroKnowledgePre_holds`.
 -/
