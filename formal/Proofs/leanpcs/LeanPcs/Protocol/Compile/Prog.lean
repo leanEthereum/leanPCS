@@ -9,7 +9,6 @@
 module
 
 public import Spec.Prover.Script
--- The proofs' forms of the verifiers' programs (`leanVmVerifierProgram`, `runProofBool`).
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
 public import LeanPcs.Field
@@ -24,7 +23,7 @@ module gives the second reading of the same programs: a public-coin protocol in 
 sends field elements and whole matrices (`Word`s), and the verifier draws uniform challenges and
 reads rows of the matrices directly. A run is a history (`List Ev`).
 
-Soundness is stated on the interactive reading by a *doom certificate* (`Cert`): a predicate
+Soundness is stated on the interactive reading by a *doom certificate* (`CertG`): a predicate
 `D` on histories ("the prover has lost") that prover moves keep, that the verdict refutes, and
 that each *group* of challenges (the maximal run of samples and openings between two prover
 moves) leaves with probability at most `ε` (`esc`). This is round-by-round soundness
@@ -45,7 +44,7 @@ verifier.
   words committed before it, and every committed word well shaped.
 * The nonce of a proof of work is not recorded: no interactive reading depends on it. A proof of
   work `Ev.grind b` has `b ≥ 1` bits (`grindProofOfWork` grinds nothing at `0`), and on the
-  verifier's program the challenge after it is drawn by its own permutation (`GrindThenSample`).
+  verifier's program the challenge after it is drawn by its own permutation.
 -/
 
 namespace LeanPcs.Protocol.Compile
@@ -245,8 +244,8 @@ lost") with
   the group of challenges escapes `D` with probability at most `ε h`;
 * `final`: where the program accepts from a history in `D`, that history satisfies `G`.
 
-With `G` false (`Cert`), the program does not accept from doom. The random-oracle theorem bounds
-the probability that the compiled verifier accepts a proof whose extracted history passes through
+With `G` false, the program does not accept from doom. The random-oracle theorem bounds the
+probability that the compiled verifier accepts a proof whose extracted history passes through
 `D` and fails `G` by the number of queries times the largest `ε`, each discounted by the proof of
 work that precedes its group, plus the hash's collision terms. -/
 structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where

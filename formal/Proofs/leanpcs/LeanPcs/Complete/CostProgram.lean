@@ -9,7 +9,7 @@ public import LeanPcs.Protocol.Verifier.Cost
 The cost, in the cost calculus (`VerifierProgram.Costs`), of leanPCS's `verifyWhir`: the levels'
 rounds, each a round polynomial, a proof of work and a challenge (`costs_foldRounds`), then the
 levels' commitments, samples and openings (`costs_whirLevels`). On every valid shape the levels
-are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck_all`).
+are admitted and `pcsCost` is at most `2^20` at height `36` (`pcsCheck`, `pcsCheck_of_valid`).
 
 The calculus bounds a commitment's rows by `64` words; leanPCS's later levels commit rows of
 `3 · 2^5 = 96` words. `RCosts W` is the same calculus with rows of at most `W` words

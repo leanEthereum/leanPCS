@@ -1,8 +1,8 @@
 /-
   LeanPcs.Semantics.Lemmas
 
-  The lemmas about the definitions of `Spec.LeanIsa`: addressing, fetching, the step, and the
-  execution loop.
+  Lemmas about the definitions of `Spec.LeanIsa`: the lanes of a `K` word, and the execution loop
+  at zero steps.
 -/
 
 module
@@ -16,9 +16,8 @@ import Mathlib.Tactic.FinCases
 /-!
 # Lemmas about leanISA
 
-The load-bearing lemmas of `LeanPcs.Semantics`, by section: the memory reader, the program's
-fetch, the lanes of a `K` word, the step, and the execution loop (`run`), with the register
-sequence of a trace (`Execution.regs`).
+`K.ofLane_lane`, `K.lane_ofLane`: a `K` word and its lane are each other's; `run_zero`: the
+execution loop (`run`) at zero steps returns its registers.
 -/
 
 namespace LeanPcs.Semantics
@@ -36,8 +35,6 @@ open Spec.Field
 @[simp] theorem K.lane_ofLane (w : UInt64) : (K.ofLane w).lane = w := rfl
 
 /-! ## Execution -/
-
-/-! ### Load-bearing lemmas -/
 
 section
 

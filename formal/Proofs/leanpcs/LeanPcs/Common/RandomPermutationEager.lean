@@ -18,7 +18,7 @@ output the average, over the permutations that extend `E` (`edgeExtensions E`), 
 in the run against the fixed permutation (`prEvent_run_lazyPermutationWithCoins_eq_avg`). From the
 empty list this is the average over all permutations (`prEvent_runWithRandomPermutation_eq_avg`).
 So two games that agree against every fixed permutation agree against the lazily sampled one
-(`prEvent_runWithRandomPermutation_congr`, `runWithRandomPermutation_evalDistEq`).
+(`prEvent_runWithRandomPermutation_congr`).
 
 The proof is an induction on the game. At a fresh forward query `π x`, the permutations that
 extend `E` split by their value `y` at `x` into the permutations that extend `(x, y) :: E`, one

@@ -1,10 +1,10 @@
 /-
   LeanPcs.Facts.Verifier
 
-  Facts about the verifier's definitions (`Spec/Verifier/Parameters.lean`, `Spec/Verifier/`), proved:
-  the `q_keccak` spare slots and the `KECCAK` slot layout, and `pack`; and the verifier's
-  definitions no end statement reaches, outside the statement: `yE`,
-  `packBits`, `pack`, the deployed seed `seed` and the deployed verifier `verify`.
+  Facts about the verifier's selector points (`Spec/Verifier/Multilinear.lean`, `Layout.lean`), proved:
+  `selectorPoint_drop`, the low coordinates of a selector point dropped, and
+  `Placement.stackPoint_eq_drop`, a placed point as the claim's point then the selector point's
+  coordinates above the window.
 -/
 
 module

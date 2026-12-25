@@ -37,8 +37,8 @@ Annex B of leanVM's specification,
 encoding `enc κ R` of a message on `κ` variables (`κ` the variables left after the level's
 folds), on the domain `D_{κ,R}` of `n = 2^(κ+R)` points (`domain κ R`). Its rounds, and the list
 it starts on, are analysed at the degree `d = 2^κ − 1` and the one threshold `A`: a plain fold
-keeps a tuple's agreement set exactly outside few challenges (`exists_pair_of_lineExact`), so no
-round loses a column.
+keeps a tuple's agreement set exactly outside few challenges
+(`exists_pair_of_lineExact_interleaved`), so no round loses a column.
 
 * `LevelCode`: `κ`, `R`, `ℓ`, `A`, with `κ + R ≤ 64`; `dom`, `n`, `deg`, `listMax`.
 * Lane oracles are indexed by integers, `O : ℕ → Fin n → E` (lane `j` of column `v`), read on `m`
@@ -106,8 +106,7 @@ end
 
 The deployed verifier (`LeanPcs.Protocol.Verifier`, transcribing `verify_whir`,
 `crates/verifier/src/whir.rs`) evaluates
-three kinds of weights at the terminal point and computes one kind of value from opened rows.
-What the round-by-round analysis needs of each:
+three kinds of weights at the terminal point. What the round-by-round analysis needs of each:
 
 * **products of affine factors** are multiaffine (`isMultiaffine_prod`);
 * `eqEval z` (the out-of-domain claim's weight) is multiaffine (`isMultiaffine_eqEval`), and its
@@ -119,12 +118,10 @@ What the round-by-round analysis needs of each:
   multiaffine (`isMultiaffine_inducedWeight`), and its inner product with a message is the batched
   codeword entries, `Σ_q w_q Enc(G)[x_q]` (`sum_inducedWeight_mul`);
 * the opening weight read at the rotated point, `w(p[ℓ₀:] ++ p[:ℓ₀])`, is multiaffine when `w` is
-  the multilinear extension of its cube values (`IsMultilinearFn`, `isMultiaffine_rotL`);
-* `dot(row, eq_kernel(folds))`, the lane fold of an opened row, is the row folded
-  by `foldsN` (`dot_eqKernel`).
+  the multilinear extension of its cube values (`IsMultilinearFn`, `isMultiaffine_rotL`).
 
-`joinMsg` regroups a message split into lanes and message bits into one message on the full
-cube, `sum_joinMsg` relating the two inner products: the level interface, where the next
+`joinMsg` (`Sound/Lanes.lean`) regroups a message split into lanes and message bits into one
+message on the full cube, `sum_joinMsg` relating the two inner products: the level interface, where the next
 oracle's lanes are the first variables of the current level's message.
 -/
 

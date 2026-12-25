@@ -2,8 +2,8 @@
   LeanPcs.Protocol.Compile.Rom.History
 
   The interactive history of a compiled verifier's run under recorded random-oracle answers:
-  the run with every commitment replaced by the word extracted from the answers, the seeded
-  verifier, and the facts relating the history to the run.
+  the run with every commitment replaced by the word extracted from the answers, and the facts
+  relating the history to the run.
 -/
 
 module
@@ -16,27 +16,22 @@ public import LeanPcs.Protocol.OpenWithHashC
 
 The random-oracle theorem bounds the probability that the compiled verifier accepts a proof
 whose *extracted history* passes through a doomed boundary. The extracted history is the
-interactive history (`List Ev`, `LeanPcs.Protocol.Compile.VerifierProgram`) of the compiled run, with
-every
-commitment's word read off the oracles' answers (`extract`): `xrun` is `run` with the hash and
-the permutation answered by partial functions `H : Bytes → Option Digest256` and
-`F : KState → Option KState` (the oracles' answers, a missing answer stopping the run), recording the scalars read, the
-challenges squeezed, the proofs of work, the commitments with their extracted words, and the rows the openings return.
+interactive history (`List Ev`, `LeanPcs.Protocol.Compile.VerifierProgram`) of the compiled run,
+with every commitment's word read off the oracles' answers (`extract`): `xrunC` is the run at a
+hash kit, on the bare state of a run (`RunState`), with the hash and the permutation answered by
+partial functions `H : Bytes → Option (Digest dw)` and `F : KeccakState → Option KeccakState` (the oracles'
+answers, a missing answer stopping the run) and the opened leaves completed (`Completion`; the
+identity, `Completion.stock`), recording the scalars read, the challenges squeezed, the proofs of
+work, the commitments with their extracted words, and the rows the openings return.
 
-* `xrun_of_run`: an accepting run in `Option` has an extracted history.
-* `xrun_prefix`: the history extends the history the run starts from.
-* `xrunC`: the run at a hash kit, on the bare state of a run (`RunState`), with a completion of
-  the opened leaves (`Completion`), which the final inequality follows; at the Keccak-256 kit, the stock
-  completion gives `xrun` (`xrun_eq_xrunC`).
+* `xrunC_prefix`: the history extends the history the run starts from.
 * `answer_of_openWithHashC`: when the answers are injective off the programmed inputs (no
   collision), the leaves an accepted opening rebuilds, completed to the commitment's width
   (`Completion.Fits`), are the rows the extracted word holds (`answer`), so the extracted history
   of an accepted run is an interactive run of the program
   (`LeanPcs.Protocol.Compile.Rom.Final`).
-
-The verifier of the random-oracle theorem seeds its sponge by the seeding `σ` and runs `P`
-(`verify`); `extractedFrom` is the extracted history of that run from a given history,
-`[]` if it does not run to a verdict.
+* `RootsInv`: the roots a run holds are the commitments of its extracted history, kept by every
+  event (`rootsInv_append_commit`, …).
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom
@@ -76,8 +71,7 @@ variable (kit : HashKit dw) (cmp : Completion) (H : Bytes → Option (Digest dw)
 /-- **The compiled run with completed leaves** at a hash kit, under the answers `H` and `F`, with
 its extracted history: every commitment holds the word extracted for its root, read from the proof
 and absorbed as the kit says, every opening the rows it returned, its leaves completed by `cmp` at
-the history of the opening (`openWithHashC`). `none` on rejection or on a missing answer. At
-the Keccak-256 kit the stock completion gives `xrun` (`xrun_eq_xrunC`). -/
+the history of the opening (`openWithHashC`). `none` on rejection or on a missing answer. -/
 noncomputable def xrunC {α : Type} : VerifierProgram α → RunState dw → List Ev →
     Option (α × RunState dw × List Ev)
   | .ret a, s, h => some (a, s, h)

@@ -13,22 +13,19 @@ import LeanPcs.Common.RandomPermutation
 /-!
 # VCVio's experiments are the experiments with the two calls
 
-VCVio's experiments are games in the model's oracles (coins, `π`, `π⁻¹`), the verifier and
-the prover over `π` (`Common.queryPermutation`), run against the lazily sampled permutation; the
-proofs' are the experiments in which Keccak-256 and Keccak-f[1600] are two calls answered by the
-model (`keccakCallsOverRandomPermutation`), after the adversary's run with its permutation queries
-recorded (`RpmVcv.runAdversaryThen`).
+VCVio's experiments are games in the model's oracles (coins, `π`, `π⁻¹`), run against the lazily
+sampled permutation; the proofs' are the experiments in which Keccak-256 and Keccak-f[1600] are
+two calls answered by the model (`keccakCallsOverRandomPermutation`), after the adversary's run
+with its permutation queries recorded (`RpmVcv.runAdversaryThen`).
 
 * `keccakCallsOverQueryPermutation`: the two calls answered over `π` in the model's oracles; the
-  verifier and the prover over `π` are the two-call ones so answered (`verifier_queryPermutation`,
-  `prover_queryPermutation`), and the lazy permutation after it answers the two calls as the model
-  does (`lazy_comp_keccakCallsOverQueryPermutation`).
+  lazy permutation after it answers the two calls as the model does
+  (`lazy_comp_keccakCallsOverQueryPermutation`, `simulateQ_lazy_keccakCallsOverQueryPermutation`).
 * `logged_run_forget`: the adversary run with its permutation queries recorded, the record
   forgotten, is its run against the lazy permutation.
 * `logged_run`: the adversary run with its queries recorded (`Common.loggedOracles`), then against
-  the lazy permutation, is its run with its permutation queries recorded, the coins left out.
-* `map_soundnessExperiment`: so VCVio's soundness experiment, its transcript's coins left
-  out, is the two-call experiment.
+  the lazy permutation, is its run with its permutation queries recorded, the coins left out
+  (`permutationQueriesVcv`).
 -/
 
 open OracleComp OracleSpec

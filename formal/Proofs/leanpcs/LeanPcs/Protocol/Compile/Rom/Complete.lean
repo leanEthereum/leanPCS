@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Compile.Rom.Complete
 
-  Completeness of the compiled verifier in the random-oracle model: the honest prover, run
-  against the random oracles, produces a proof the compiled verifier rejects with negligible
-  probability; its only failure is a proof-of-work search that runs out of fuel.
+  The proof-of-work potential: a bound on the probability that a computation run after an
+  adversary against the random oracles rejects because a proof-of-work search ran out of fuel.
 -/
 
 module
@@ -15,48 +14,30 @@ import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanPcs.Protocol.WithHash
 
 /-!
-# Completeness in the random-oracle model
+# The proof-of-work potential
 
-Let `P : VerifierProgram Bool` be a verifier program, `S` a strategy that wins every interactive run
-of `P` with well-shaped words, and `σ` the seeding. The honest prover of the random-oracle model
-(`honestComp σ P S fuel`) seeds the sponge and runs `proveM callKeccak256 callKeccakF1600`; when a proof-of-work
-search finds no nonce below `fuel`, it outputs the empty proof. In the experiment
-`romExperiment` the honest prover and then the compiled verifier run against the same lazily
-sampled random oracles.
+An honest prover fails only at a proof-of-work search, at a sponge whose capacity `c` and waiting
+scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces,
+`nonceInput c ps n`, and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums,
+over the positions `(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the
+probability `missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a
+`bits`-bit proof of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's
+search, of a narrower grind, fails `passK` too (`powOk_of_passK`). A fresh permutation query keeps
+a position's term a martingale (a nonce fails with probability exactly `missProb bits`,
+`avg_missProb_eq`, `powTerm_step`), and a position new to the log starts with its first nonce,
+its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing
+(`powPot_append_inl`). The potential engine of `LeanPcs.Protocol.ToVCVio.Rom.Potential` turns
+this into the bound. No collision term is needed: a position's term counts the nonce inputs in
+the log, whoever queried them.
 
-`romComplete`: if every proof of work of `P` asks for at most `bits ≤ 64` bits (and is followed at
-once by a challenge, `GrindThenSample`), the verifier rejects with probability at most
+## Main results
 
-  `Q · (1 - 2^-bits)^fuel`,
-
-`Q` the queries of the prover and the verifier together.
-
-## The proof
-
-On every outcome in which the honest prover returns a proof, the verifier accepts: both runs read
-their queries from the oracles' final log, so they are the runs of the pure prover and verifier
-at a hash function and a permutation that agree with the log (`simulateQ_id_of_look`), and the
-pure verifier accepts the pure prover's proof for all of them (`runProof_prove`).
-
-The prover fails only at a proof-of-work search, at a sponge whose capacity `c` and waiting
-scalars `ps` (all of tag `1`, at most three) fix the inputs of the nonces, `nonceInput c ps n`,
-and whose `fuel` nonces all fail. A potential on the log (`powPot`) sums, over the positions
-`(c, ps)` some of whose nonce inputs below `fuel` the log holds (`keys`), the probability
-`missProb bits ^ untried` that the nonces not yet in the log all fail `passK` (a `bits`-bit proof
-of work), or `0` once one passed (`powTerm`); a nonce that fails the prover's search, of a
-narrower grind, fails `passK` too (`powOk_of_passK`).
-It is at least `1` on a log from which the prover's proof is rejected (`one_le_powPot_of_look`). A fresh
-permutation query keeps a position's term a martingale (a nonce fails with probability exactly
-`missProb bits`, `avg_missProb_eq`), and a position new to the log starts with its first nonce,
-its term averaging to `missProb bits ^ fuel` (`powPot_stepF`); hash queries change nothing. The
-potential engine of `LeanPcs.Protocol.ToVCVio.Rom.Potential` turns this into the bound. No collision term
-is needed: a position's term counts the nonce inputs in the log, whoever queried them.
-
-So the bound holds with any computation in front (`prEvent_romExperiment_le_powPot`): an
-adversary `A`, then a computation `V` on its output, of `Q` queries together, where every log on
-which `A`'s output meets an event `E` and `V` rejects has potential at least `1` (for the honest
-prover then the verifier, `one_le_powPot_of_look`); it bounds `E` and rejection together.
-`romComplete` is its instance with the honest prover as `A` and the verifier as `V`.
+* `prEvent_romExperiment_le_powPot`: for an adversary `A`, then a computation `V` on its output,
+  of `Q` queries together, where every log on which `A`'s output meets an event `E` and `V`
+  rejects has potential at least `1`, `V` rejects with `E` with probability at most
+  `Q · (1 - 2^-bits (1 - 2^-64))^fuel`.
+* `searchM_eq_some_none`, `findNonceBelow_eq_some_none`: where the honest prover's search fails;
+  `ProverSp`: the honest prover's sponge between its moves.
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom
@@ -68,7 +49,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
+/- The enumerations of `Digest256` and `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ## The proof-of-work predicate, exactly -/

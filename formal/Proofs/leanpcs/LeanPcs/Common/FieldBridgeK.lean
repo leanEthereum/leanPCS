@@ -13,7 +13,7 @@ import Mathlib.Tactic.Ring
 `K.clmul`, which the statement's fast field reads as `clmulWide`, a loop over the bits of the first
 factor on `BitVec 128` (`Fast.Field.wide_clmul`); `BF64.mul` reduces
 `carryLessMul (w := 128)`, a fold over the same bits. `clmulWide_eq_foldlFrom` reads the loop as
-the fold, and `K.reduce_eq` reads `K.reduce` on the words `(hi, lo)` as `BF64.reduce` on their
+the fold, and `reduce_wide` reads `K.reduce` on the words `(hi, lo)` as `BF64.reduce` on their
 128-bit value. `LeanPcs.Common.FieldLaws` builds `K`'s `Field` from these laws.
 -/
 

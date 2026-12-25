@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.RingVerifier
 
-  The statement's ring switching (`ringSwitch` of `Spec/Verifier/RingSwitch.lean`) on
-  `RingMap`'s definitions: the same map, target, coefficients and weight, and the bad challenges
-  of the sixteen it draws counted as one group.
+  The statement's ring switching (`Spec/Verifier/RingSwitch.lean`) on `RingMap`'s definitions,
+  and the folds of its weight.
 -/
 
 module
@@ -14,22 +13,13 @@ public import Spec.Verifier.RingSwitch
 /-!
 # The verifier's ring switching
 
-`LeanPcs.Protocol.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs`)
-draws sixteen challenges, `f` the first eight and `g`
-the last eight, and returns the target and the weight. Its helpers transcribe the Rust as
-`RingMap`'s do, `frobenius8` by a power rather than by squarings:
+The helpers of `LeanPcs.Protocol.Verifier.ringSwitch` (`crates/verifier/src/ring_switch.rs`)
+transcribe the Rust as `RingMap`'s do, `frobenius8` by a power rather than by squarings:
 
-* `verifier_frobenius8`, `verifier_ringPsi`, `verifier_polyEval`, `verifier_gen`: the helpers are
-  `RingMap`'s;
-* `verifier_ringTarget`, `verifier_ringCoefficients`: so are the target and the coefficients;
-* `verifier_ringWeight`: the weight at points of `μ` coordinates is
-  `Σ_k c_k eq(r^(2^k), r')` (`idxSum`), the extension `ringWeight_mle` computes;
-* `ringSwitch_eq`: the program is the sixteen challenges, and `RingMap`'s target and
-  coefficients at their halves;
-* `card_ringBad_le`, `ringBad_ratio_le`: slice claims `s ≠ z` meet the honest value
-  `Σ_i x^i Φ(z_i)` at no more than `2·|E|^15` of the `|E|^16` challenge lists, a fraction
-  `2/|E|`. The bound holds for the sixteen jointly, not per challenge (`f` is drawn before `g`),
-  so the specification charges them as one group.
+* `verifier_frobenius8`, `verifier_ringCoefficients`: the statement's Frobenius power and
+  coefficients are `RingMap`'s;
+* `eqEval_eq_prod`, `foldl_zip_eqEval`, `ringWeight_fold`: `eq_eval` as a product, and the
+  weight's inner and outer folds.
 -/
 
 namespace LeanPcs.Protocol.Ring

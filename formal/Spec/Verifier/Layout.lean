@@ -365,7 +365,7 @@ def laneNames (namePrefix : String) : List String :=
 
 /-- The `KECCAK` table's columns: the head (`keccakHead`), the input lanes (`in_l`, one of
 `q_keccak`'s slots each), the output words (`out_w`, `outputWords`), the input words (`inw_v`,
-`inputWords`), the read counts (`keccakCounts`), then `cnt_bc`. The words are committed nowhere:
+`keccakInputWords` of them), the read counts (`keccakCounts`), then `cnt_bc`. The words are committed nowhere:
 their claims go to the Keccak reduction (`keccakClaims`). -/
 def keccakColumns : List String :=
   keccakHead ++ laneNames "in" ++

@@ -14,9 +14,8 @@ import LeanPcs.Common.MonadMorphism
 # An opening with completed leaves
 
 `openWithHashC` is the opening of a commitment in the tree of digests of any width (`Merkle`), with
-a completion applied to each leaf before it is hashed. The stock `openWithHash` is the opening
-with the identity completion, in the tree of four-word digests (`openWithHash_eq_openWithHashC`).
-Its facts are `openWithHash`'s, the leaves completed:
+a completion applied to each leaf before it is hashed, its pieces named by `openWithHashC_eq`
+(the leaves, `readLeavesC`):
 
 * `openWithHashC_some`: in `Option`, a missing answer stopping it, one opening per position, in
   order, a function of the position, its leaf the completion of the zeros then the row, each

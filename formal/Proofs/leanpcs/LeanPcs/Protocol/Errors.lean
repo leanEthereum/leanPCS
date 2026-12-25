@@ -24,7 +24,7 @@ open scoped ENNReal
 
 /-- The cost of building Keccak-256 and Keccak-f[1600] from one random permutation rather than
 taking them independent random functions, for an experiment of `q` permutation calls:
-`q² / 2^508` (`Common.keccak256_transfer2`). -/
+`q² / 2^508` (`Common.transfer2_pow508`). -/
 noncomputable def rpmError (q : ℕ) : ℝ≥0∞ := (q ^ 2 : ℝ≥0∞) / 2 ^ 508
 
 end

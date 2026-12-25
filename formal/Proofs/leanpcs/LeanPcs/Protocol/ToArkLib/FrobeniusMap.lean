@@ -2,9 +2,8 @@
   LeanPcs.Protocol.ToArkLib.FrobeniusMap
 
   The two-stage additive map of Frobenius-map ring switching: an inner stage
-  `Ψ(a) = Σ_b g_b · a^(2^b)` and an outer stage `Φ(a) = Σ_p f_p · Ψ(a)^(2^(s·p))`, its expansion
-  as a sum of Frobenius powers, its additivity, and the count of the challenges `(f, g)` at which it
-  cancels a family whose Frobenius pairings are not all zero. Candidate for ArkLib.
+  `Ψ(a) = Σ_b g_b · a^(2^b)` and an outer stage `Φ(a) = Σ_p f_p · Ψ(a)^(2^(s·p))`, and its
+  expansion as a sum of Frobenius powers. Candidate for ArkLib.
 -/
 
 module
@@ -29,24 +28,10 @@ In a commutative ring of characteristic two, `a ↦ a^(2^k)` is additive, so for
 Φ(a) = Σ_{p < n} f_p · Ψ(a)^(2^(s·p))                  frobPhi
 ```
 
-are additive (`frobPhiHom`), and `Φ` is the Frobenius sum
+expand as Frobenius sums: `Ψ(a)^(2^t) = Σ_b g_b^(2^t) · a^(2^(t + b))` (`frobPsi_pow`), so
 `Φ(a) = Σ_{p, b} f_p g_b^(2^(s·p)) · a^(2^(s·p + b))` (`frobPhi_eq_sum`). Ring switching draws
-`f` and `g` as challenges: with `s = m` the exponents `s·p + b` run once over `[0, n·m)`.
-
-**Soundness, by stage.** For weights `w` and a family `δ`, write `π_k(δ) = Σ_i w_i · δ_i^(2^k)`
-(`frobPair`). Then `Σ_i w_i Φ(δ_i) = Σ_p f_p · M_p(g)` with
-`M_p(g) = Σ_b g_b^(2^(s·p)) · π_{s·p + b}(δ)` (`sum_frobPhi`). Over a finite field `F` of
-characteristic two:
-
-* if `π_{s·p + b} ≠ 0` for some `p, b`, then `M_p(g)` is a nonzero linear form in
-  `(g_b^(2^(s·p)))_b`, and the Frobenius permutes `F`, so it vanishes at `|F|^(m-1)` of the `g` at
-  most (`card_frob_linear_zero_le`);
-* when `M(g) ≠ 0`, `Σ_p f_p M_p(g)` is a nonzero linear form in `f`, which vanishes at
-  `|F|^(n-1)` of the `f` at most (`card_linear_zero_le`).
-
-So `Σ_i w_i Φ(δ_i) = 0` at no more than `2·|F|^(n+m-1)` of the `|F|^(n+m)` challenges `(f, g)`
-(`card_frobPhi_zero_le`), an error `2/|F|`, though the `g_b` enter `Φ` with degree up to
-`2^(s·(n-1))`: each stage is linear in its own challenges. Nothing here transcribes a source.
+`f` and `g` as challenges: with `s = m` the exponents `s·p + b` run once over `[0, n·m)`. Nothing
+here transcribes a source.
 -/
 
 namespace LeanPcs.Protocol.Ring

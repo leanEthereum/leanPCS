@@ -1,9 +1,8 @@
 /-
   LeanPcs.Protocol.Whir.Params.Deployed
 
-  The codes of every admissible WHIR ladder of the deployed opening, from a table of Johnson
-  certificates, with the check, by kernel evaluation, that every group escapes with probability at
-  most `2^-securityBits`; what the round-by-round analysis takes of them.
+  A WHIR level's code from its Johnson certificate, and the arithmetic that puts the groups'
+  escape probabilities within a power of two.
 -/
 
 module
@@ -14,41 +13,20 @@ public import LeanPcs.Protocol.Whir.Sound.Spec
 import LeanPcs.Protocol.Whir.Sound.Descent
 
 /-!
-# The deployed WHIR parameters
+# The deployed WHIR parameters: codes and error arithmetic
 
-In order:
+A level's certificate (`Cert`, `LeanPcs.Protocol.Whir.Params.Cert`) gives its `κ` (the variables
+left after its folds), its rate exponent and its Johnson threshold `thrHi`.
 
-* the levels' certificates (`certTable`) and the check of a shape (`shapeOK`), passed by every
-  admissible shape (`shapeOK_all`);
-* the codes of the levels (`codesOf`) and what the round-by-round analysis takes of them.
-
-## The certificates and the check
-
-For each admissible pair `(μ, R)` (`Spec.Whir.Admissible`, stacks of `2^16` to
-`2^30`), `certTable` gives one `Cert` per level of the ladder `Whir.ladder μ R`: the level's `κ`
-(the variables left after its folds) and rate exponent, its Johnson slack `η = e / 2^22` and the
-bracket `s / 2^40 ≤ √ρ₋ ≤ (s + 1) / 2^40`. The table is untrusted data, written by
-`scripts/whir-params/gen.py`: from level 1 on the slack balances the fold group against the query
-group; level 0 takes the largest slack at which its groups pass, which shortens its list. Level `i`
-is the code `RS[E, D_{κ,R}, 2^κ]` analysed at the threshold `A = thrHi` (`codesOf μ R i`), every
-round of the level at that one threshold and the degree `d = 2^κ − 1`. `shapeOK μ R` checks, in
-natural numbers:
-
-* each certificate (`Cert.OK`) and the ladder's arithmetic: `κ_i + ℓ_i = κ_(i−1)` with
-  `κ_(−1) = μ`, the rates, `κ + R ≤ 64`, at least one fold;
-* the list each level's rounds face, at most `jl n A d`, defined (`n d < A²`);
-* each level's fold group, `(2 jl + 2^(ℓ−1) excHi) / |E| ≤ 2^-securityBits`, `excHi` a bound on
-  ArkLib's exceptional challenges of one lane's line (`Cert.lineExact`), `2^(ℓ−1)` the lanes a
-  round folds to at most;
-* each level's queries, `((A − 1)/n)^t ≤ 2^-(securityBits − q)`, `q = Whir.queryGrindingBits`;
-* each level with a next one: its query message with the next level's batching `λ`,
-  `((A − 1)/n)^t + (t + 1) L'/|E| ≤ 2^-(securityBits − q)`, and the next level's out-of-domain
-  point, `C(L', 2) κ / |E| ≤ 2^-securityBits`, with `1 ≤ κ`;
-* level 0: its rate is the shape's, it folds the `2^6` lanes, its list is at most `2^12`, and the
-  stacked opening's batching with the ring's map, `(maxStackedClaims + 1) L₀ ≤ 2^64`, so
-  `2^-securityBits` over `|E| = 2^192`.
-
-`shapeOK_all`: every admissible shape passes, by kernel evaluation.
+* `listOf`: a level's list bound, `jl n A d` at the threshold `A = thrHi` and the degree
+  `d = 2^κ − 1`.
+* The error arithmetic, over `|E| = 2^192` (`div_card`): a count `N` with `N · 2^b ≤ |E|` is within
+  `2^-b` (`div_card_le_pow`, `div_card_lt_one_pow`); the tail (`eTail_le_pow`), the query group
+  after its grind (`eQuery_eq`, `eQ_le_pow`, `eQuery_lt_one_pow`), the out-of-domain point
+  (`eOod_eq`), and a non-final level's query message with the next level's batching `λ`
+  (`eQL_le_pow`).
+* `mkCode c ℓ`: the level's code `RS[E, D_{κ,R}, 2^κ]` at the threshold `thrHi`, folding `ℓ`
+  variables; `code_facts`: a checked level's code reads its certificate.
 -/
 
 namespace LeanPcs.Protocol.Whir.Params
@@ -64,27 +42,12 @@ def listOf (c : Cert) : ℕ := jl c.n c.thrHi c.D
 
 end
 
-/-!
-## The deployed WHIR parameters
-
-Level `i` of a shape is the code `mkCode (certOf μ R i) (foldOf μ R i)` (`codesOf μ R i`). From
-`shapeOK μ R = true` (`shapeOK_all`, every admissible shape):
-
-* `deployedBounds`: each level's fold rounds, from its certificate's exact line agreement
-  (`Cert.lineExact`), the fold group within `εmsg = 2^-securityBits`;
-* `ladderOK_of_chain`: the ladder's groups (`MidOK`, `FinalOK`) within `εmsg`;
-* `listMax₀ μ R`, level 0's list bound, at most `2^12`, with the batching row `lambda_row` and
-  the candidates' count `card_candidates_le`;
-* **`deployedStackedSpec`**: `verifyStackedOpening μ R claims` from `StackedPre` at level 0's
-  threshold `thr0Of μ R`, with lead `eBatch J (listMax₀ μ R)`.
--/
-
 section
 
 open Spec.Field LeanPcs.Protocol.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Whir
   LeanPcs.Protocol.Whir.Sound LeanPcs.Protocol.EndToEnd
 
-/-! ### The error arithmetic -/
+/-! ## The error arithmetic -/
 
 /-- `N · 2^-b ≤ 2^-k` from `N · 2^k ≤ 2^b`. -/
 theorem natMul_inv_pow_le {N b k : ℕ} (h : N * 2 ^ k ≤ 2 ^ b) :
@@ -211,7 +174,7 @@ theorem eQL_le_pow {P P' : LevelCode} {t bits : ℕ} (hq : Spec.Whir.queryGrindi
         _ = 2 ^ (Spec.Whir.queryGrindingBits + (K + 192)) := by
           rw [Nat.add_comm Spec.Whir.queryGrindingBits, pow_add, pow_add])
 
-/-! ### The codes -/
+/-! ## The codes -/
 
 /-- A level's code from its certificate and its folds: threshold `thrHi`. -/
 def mkCode (c : Cert) (ℓ : ℕ) : LevelCode :=

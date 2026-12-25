@@ -12,7 +12,7 @@ queries are its moves, and the answers come from an environment
 This module proves three facts on the run `do let ρ ← μ; ((P ρ).interp env).run s`, for every
 environment and every state.
 
-* **The posterior** (`posterior_factor`, `posterior`). The run that records
+* **The posterior** (`posterior_factor`). The run that records
   its trace (`Free.runTrace`: each move with its answer and the environment's state after it)
   returns a trace `T` and a result `a`, with the secret in `R`, with the probability that the
   strategy follows the transcript of `T` to `a` (`Free.Follows`) with its secret in `R`, times
@@ -22,8 +22,7 @@ environment and every state.
   conditional law, gives the same joint law.
 * **Adaptive lifting** (`adaptive_equiv`, `adaptive_equiv_untilBad`). Two strategies with their
   secrets' laws are fixed-answer equivalent (`FixedAnswerEquiv`) when every transcript with every
-  result is followed with the same probability: their transcripts have the same law against every
-  deterministic answerer (`fixedAnswerEquiv_iff_play`). They then give the result and the final
+  result is followed with the same probability. They then give the result and the final
   state the same law in every environment. If only the strategies cut at the first bad history
   (`Free.trim`) are equivalent, which holds when the strategies agree along the histories that
   never turn bad (`fixedAnswerEquiv_trim`), the two runs, followed by any computation, give every
@@ -683,9 +682,7 @@ theorem prEvent_bind_runTrace_eq (μ : ProbComp Ω) (P : Ω → Free Q A α)
 /-! ## Adaptive lifting -/
 
 /-- **Fixed-answer equivalence** of two strategies with their secrets' laws: every transcript
-with every result is followed with the same probability. With every answer type inhabited, their
-transcripts and results have the same law against every deterministic answerer
-(`fixedAnswerEquiv_iff_play`). -/
+with every result is followed with the same probability. -/
 def FixedAnswerEquiv (μ : ProbComp Ω) (P : Ω → Free Q A α) (μ' : ProbComp Ω')
     (P' : Ω' → Free Q A α) : Prop :=
   ∀ τ a, Pr{let ρ ← μ}[(P ρ).Follows τ a] = Pr{let ρ ← μ'}[(P' ρ).Follows τ a]

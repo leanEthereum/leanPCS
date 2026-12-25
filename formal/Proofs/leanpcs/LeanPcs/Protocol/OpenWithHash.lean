@@ -1,9 +1,9 @@
 /-
   LeanPcs.Protocol.OpenWithHash
 
-  What an opening read off the proof's bytes (`openWithHash`) gives: each query's rebuilt opening
-  passes the check of one opening (`openOneWithHash`) against the root. The tree's facts are proved
-  at any digest width (`Merkle`), and the Keccak-256 hash kit is defined here.
+  The pieces of an opening read off the proof's bytes: the byte reads, the leaves at the distinct
+  positions, a level's pairing and the climb of the tree of digests of any width (`Merkle`), and
+  the Keccak-256 hash kit.
 -/
 
 module
@@ -18,30 +18,24 @@ import LeanPcs.Common.MonadMorphism
 import Mathlib.Tactic.Ring
 
 /-!
-# An opening read off the bytes
+# The pieces of an opening read off the bytes
 
-`openWithHash` reads the leaves at the distinct positions, pairs each level's nodes with the
-siblings it reads (`pairUp`), hashes each pair once and compares the top with the root. The facts
-of a level and of the climb are proved once, of the tree of digests of any width (`Merkle.pairUp`,
+An opening (`openWithHashC`, `LeanPcs.Protocol.OpenWithHashC`) reads the leaves at the distinct
+positions (`distinctPositions`, `readLeaves`), pairs each level's nodes with the siblings it reads
+(`pairUp`), hashes each pair once and compares the top with the root. The facts of a level and of
+the climb are proved once, of the tree of digests of any width (`Merkle.pairUp`,
 `Merkle.climbLevels`, in the namespace `Merkle`); the statement's tree of four-word digests is that
-tree (`pairUp_eq`, `climbLevelsWithHash_eq`, `openOneWithHash_eq`), and its facts follow, under
-their own names. The Keccak-256 hash kit (`HashKit.keccak`) is defined beside the bytes it reads. The
-proofs read an opening through what it returns:
+tree (`pairUp_eq`, `takeDigestBack_eq`, `siblingsOf_eq`). The Keccak-256 hash kit
+(`HashKit.keccak`) is defined beside the bytes it reads.
 
 * the bytes: the front reads (`takeBytes_eq_some`, `takeScalar_eq_some`, `takeWords_eq_some`)
   leave a suffix; the back reads (`takeBytesBack_eq_some`, `takeRowBack_eq_some`,
-  `takeDigestBack_eq_some`), `pairUp_prefix` and the opening's (`openWithHash_some`,
-  `openWithHash_id`) a prefix;
+  `Merkle.takeDigestBack_eq_some`) and `pairUp_prefix` a prefix;
 * one level: `pairUp_paired`, the pairs of nodes in ascending positions (`Paired`);
-* **the opening** in `Option`, a missing answer stopping it (`openWithHash_some`), and in `Id`
-  (`openWithHash_id`): one opening per position, in order, a function of the position, its leaf
-  the zeros then the row, and each passing `openOneWithHash` at its position;
-* `Id`: `openWithHash_id_eq` and `climbLevelsWithHash_succ_id`, the opening and one level of its
-  climb with no monad left;
-* any monad: a monad morphism commutes with it (`openWithHash_natural`, with
-  `climbWithHash_natural` and `openOneWithHash_natural`), and a property of computations that
-  `pure` and `bind` keep, with a count that adds up, holds of it at `positions.length * (1 + height)`
-  once it holds of each hash at `1` (`openWithHash_induction`): a leaf of the width, or two digests.
+* the climb: `climbLevels_some`, every node of a level in ascending positions climbs to a top
+  node, its path its siblings among the levels' pairs (`siblingsOf`); a monad morphism commutes
+  with it (`climbLevels_natural`), and a property of computations that `pure` and `bind` keep,
+  with a count that adds up, holds of it once it holds of each hash (`climbLevels_induction`).
 -/
 
 @[expose] public section

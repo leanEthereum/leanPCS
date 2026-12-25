@@ -26,8 +26,6 @@ outputs, the length `k` of the log at the commitment and the final log.
   phase, the second phase's bound the first's leaf condition.
 * `oodCost_le`, `prEvent_ood_pcsEps_le`: at the deployed list bound `2^11`, `δ ≤ 2^-160`, the
   cost of a query in the round-by-round analysis (`pcsEps`).
-* `lintegral_oodEntries_le`, `prEvent_ood_queries_le`: `E[K]` is at most the number of queries,
-  so the events have probability at most `2^-160` for each query.
 * `prEvent_rootHit_le` (iii): each fresh hash answer after the commitment is the committed root
   with probability `2^-320`, so `RootHit` has probability at most `Q/2^320` over the `Q` queries
   of the second phase.

@@ -29,8 +29,7 @@ specification:
   `card_false_batch_le` of `LeanPcs.Protocol.ToCompPoly.PowerBatching`.
 * `card_polyEval_eq_le`, `card_quadratic_eq_le`: the fold step's sumcheck part. Two distinct
   coefficient vectors of length `d + 1` agree as polynomials at at most `d` points; for degree
-  `2` in Horner form `c₀ + x (c₁ + x c₂)`, at at most `2` points. The sumcheck round's message
-  form is `LeanPcs.Protocol.SumcheckRound.card_filter_evaluate_eq_le`.
+  `2` in Horner form `c₀ + x (c₁ + x c₂)`, at at most `2` points.
 -/
 
 namespace LeanPcs.Protocol.Whir

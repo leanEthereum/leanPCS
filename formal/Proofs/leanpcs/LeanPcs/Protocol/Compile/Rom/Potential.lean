@@ -630,7 +630,7 @@ section
 open _root_.Spec.Field LeanPcs.Semantics LeanPcs.Protocol.KeccakHash LeanPcs.Protocol.Rom
 open scoped ENNReal
 
-/- The enumerations of the digests and of `KState` must never be unfolded by unification. -/
+/- The enumerations of the digests and of `KeccakState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-! ### Freshness -/

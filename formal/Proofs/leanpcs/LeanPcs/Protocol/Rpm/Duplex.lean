@@ -18,7 +18,7 @@ public import LeanPcs.Protocol.Rpm.Discipline
 # The duplex discipline
 
 The transfer from the two-oracle random-oracle model to the random-permutation model
-(`Common.keccak256_transfer2`) asks of the honest parties' direct calls of the permutation a
+(`Common.transfer2_pow508`) asks of the honest parties' direct calls of the permutation a
 *duplex discipline* (`Common.Duplex`): every call absorbs a non-final block into the initial
 state or into the answer of an earlier call, keeping the capacity. On lane states this is
 `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier answer
@@ -27,8 +27,10 @@ state or into the answer of an earlier call, keeping the capacity. On lane state
 The verifier's Fiat-Shamir sponge (`Spec/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
-state, itself the seed or a later answer. Hence `duplexVm_verifier` and, for the honest prover,
-`duplexVm_romHonestComp`.
+state, itself the seed or a later answer (`admissibleVm_seedInput`, `admissibleVm_duplexInput`).
+The sponge's steps keep the discipline (`duplexP_duplex`, `duplexP_absorb`, `duplexP_squeeze`,
+`duplexP_absorbNonce`), and so does the honest prover's proof-of-work search (`duplexP_searchM`,
+`duplexP_findNonceBelow`).
 
 The proofs carry a postcondition (`DuplexP`): a computation follows the discipline from the
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.

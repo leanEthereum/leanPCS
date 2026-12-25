@@ -27,21 +27,21 @@ import Mathlib.Tactic.ReduceModChar
 /-!
 # The specification of the WHIR opening
 
-The round-by-round analysis of `verify_whir` (Annex B, `thm:rbr`), as the doom specification of
-the opening. Its parts build up to it, in the order the verifier runs:
+The round-by-round analysis of `verify_whir` (Annex B, `thm:rbr`): the doom specifications of the
+opening's parts, in the order the verifier runs:
 
 * the level-0 list and the candidates of the committed word;
 * the query positions' uniformity (`sample_queries`, `Whir.Sound.Queries`);
 * groups of challenges, bounded jointly;
 * the verifier's running state read as a weighted claim (`runW`);
 * moves under a commitment invariant;
-* the fold rounds (`foldRoundsSpec`);
+* the fold rounds (`RoundInv`);
 * the level interface's facts;
-* a level with a next one (`LevelPre`, `MidOK`);
+* a level with a next one (`LevelPre`, `MidOK`, `midTailSpec`);
 * the tail rounds (`tailSpec`);
-* the final level;
-* the starting relation;
-* the specification of the opening.
+* the final level (`FinalOK`, `finalTailSpec`);
+* the starting relation (`levelPre_zero`);
+* the ladder, the trace and the batching step (`LadderOK`, `traceGood`, `card_batch_bad_le`).
 -/
 
 namespace LeanPcs.Protocol.Whir.Sound
@@ -495,7 +495,7 @@ end
 /-!
 ## Moves under a commitment invariant
 
-The WHIR doom predicates (`LeanPcs.Protocol.Whir.Sound.Level`) depend on a history only through
+The WHIR doom predicates depend on a history only through
 its commitments (the oracles' words) and on values the program carries (its state, the
 challenges). A scalar, a proof of work, a sample and an opening commit nothing, so such a
 predicate is kept by every move but a commitment, where the new word is appended.
@@ -585,11 +585,10 @@ quadratic (`sumcheckRoundPoly 3 σ none`) and draws `α`, the claim the quadrati
   `pre + j` `α`s, the level's code has `κ = μ − pre − ℓ`, the glued claims are well formed, and
   every tuple of degree at most the level's `d` agreeing with the oracle of commitment `i` folded
   by the level's `j` rounds (`foldsA`, `ℓ − j` lane variables left) on at least `A` columns
-  violates the running claim `(runW w ℓ₀ s, s.claim)`.
-* `RoundBounds P εmax`: the level's exact line agreement with `mca` exceptional challenges per
-  pair of words, and its rounds' escape `eFold P mca = (2 L + 2^(ℓ−1) mca)/|E|` within `εmax`.
-* `foldRoundsSpec`: the rounds keep `RoundInv` and return in it with all `ℓ` rounds, the
-  commitments' extra invariant `X` untouched.
+  violates the running claim `(runW w ℓ₀ s, s.claim)`, relativised to the level's predicate
+  pulled back through the rounds (`predFrom`, `roundPred`).
+* `roundInv_step`: after a challenge off the escapes, the invariant holds with one more round
+  (`stepSt`); `roundsSt`: the state after the rounds.
 -/
 
 section
@@ -890,13 +889,14 @@ end
 ## A level with a next one
 
 `whirLevels` on `level :: next :: rest` (`crates/verifier/src/whir.rs`): the level's fold
-rounds (`foldRoundsSpec`), then `midTail`: the next commitment, the out-of-domain point (`eOod`),
+rounds, then `midTailC`: the next commitment, the out-of-domain point (`eOod`),
 its value, a `17`-bit grind, then the positions (`eQuery`) and `λ` (`eLam`) in one message after
 that grind, the openings, the glued claim, and the next level.
 
 `LevelPre μ ℓ₀ w i P pre s cs`: the doom at the start of level `i`: the invariant with no round,
 and the level's commitment is the last, of the level's shape. `MidOK P P' t εmax`: the level's
-code relations and its groups' escapes within `εmax` after their grinds.
+code relations and its groups' escapes within `εmax` after their grinds. `midTailSpec`: from the
+invariant after all its rounds, the groups escape within `εmax` after their grinds.
 -/
 
 section
@@ -1310,13 +1310,15 @@ end
 ## The final level
 
 `whirLevels` on `[level]` (`crates/verifier/src/whir.rs`): the level's fold rounds, then
-`finalTail`: the folded lane's `2^μ` coefficients, a `17`-bit grind, the positions (one group,
+`finalTailG`: the folded lane's `2^μ` coefficients, a `17`-bit grind, the positions (one group,
 `eQuery`), their rows and the check that each row folds to the lane's value at its point, the tail
 sumcheck on the lane (`tailSpec`), and the terminal check, which fails.
 
 The query group's doom is `TailInv` with no tail challenge: if the lane `P` agrees with the folded
 word on at least `A` columns it violates the running claim; otherwise a position off their
-agreement set fails the check.
+agreement set fails the check (`finalQueriesSpec`). `finalTailSpec`: the final level after its fold
+rounds, the query group and each tail round within `εmax`; `FinGood`: the final polynomial does
+not satisfy the level's predicate after its rounds.
 -/
 
 section
@@ -1377,7 +1379,7 @@ noncomputable def finalQueriesSpec {εmax e : ENNReal} {Pre : List Ev → Prop}
 
 /-! ### The program -/
 
-/-- `finalTail`, returning the final polynomial's coefficients. -/
+/-- The final level after its fold rounds, returning the final polynomial's coefficients. -/
 def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Spec.Whir.Level)
     (s : WhirState) (alphas : List E) : VerifierProgram (List E) :=
   readScalars (2 ^ (logN - s.alphas.length)) >>= fun folded ↦
@@ -1927,20 +1929,21 @@ theorem levelPre_zero {μ R : ℕ} (P₀ : LevelCode) (hκ : P₀.κ = μ - lane
 end
 
 /-!
-## The specification of the WHIR opening
+## The ladder, the trace and the stacked opening
 
 For the ladder of levels `config = derive_config(μ, R)` (`Spec.Whir.ladder`) and a
 code per level (`codes i`: message variables `κ_i` after its folds, rate, folds, threshold):
 
-* `LadderOK μ codes εmax i levels`: the levels match the codes, and each level's groups escape
-  within `εmax` after their grinds (`MidOK`, `FinalOK`); with `RoundBounds` for the fold rounds.
-* `levelsSpec`: the levels from `LevelPre` of the first, never returning in doom.
-* `whirSpec`: **`verifyWhir μ R t w` from `WhirPre`**: the level-0 commitment is the history's
-  only one, of level 0's shape, and every candidate of its word at level 0's threshold violates
-  `(w, t)`, for `w` multiaffine.
-* `stackedSpec`: **`verifyStackedOpening μ R claims` from `StackedPre`** (every candidate
-  violates one of the claims), with the batching challenge's escape
-  `eBatch J L₀ = (J − 1)·L₀/|E|` as lead, `L₀` a bound on the candidates.
+* `LadderOK codes εmax i levels`: the levels match the codes, and each level's groups escape
+  within `εmax` after their grinds (`MidOK`, `FinalOK`).
+* `WhirTrace`, `traceGood`: each level's fold rounds' challenges, then the final polynomial's
+  coefficients; a trace is good when the final polynomial's descent is (`FinGood`).
+* `WhirPre`: the level-0 commitment is the history's only one, of level 0's shape, and every bad
+  candidate of its word at level 0's threshold violates `(w, t)`.
+* `StackedPre`: every bad candidate violates one of the stack claims; `batch_iff`,
+  `card_batch_bad_le`: **the batching step**, at most `(J − 1)·|C|` challenges let a stack of a
+  finite set `C` satisfy the batched claim when every member violates one of the claims, the
+  escape `eBatch J L₀ = (J − 1)·L₀/|E|`, `L₀` a bound on the candidates.
 -/
 
 section

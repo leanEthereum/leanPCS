@@ -1,8 +1,7 @@
 /-
   LeanPcs.Protocol.Keccak.Linear
 
-  The round's linear map over `E` and its transpose: bits as `0/1` field elements, `L` on
-  vectors, and `⟨w, L v⟩ = ⟨keccakLinearTranspose w, v⟩`.
+  A bit as a `0/1` element of `E`.
 -/
 
 module
@@ -21,19 +20,9 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 
 /-!
-# The linear map over `E` and its transpose
+# Bits in `E`
 
-A layer of the reduction (`verify_layer`, `crates/verifier/src/keccak.rs`) moves a claim's
-position weights across the round's linear map with `linear_transpose`
-(`keccak.rs`, `keccakLinearTranspose`), whose defining property is
-`⟨w, L(a)⟩ = ⟨Lᵀ(w), a⟩` (Annex C of leanVM's specification, §`keccak:layer`, step 6). This module proves it:
-
-* `bitE`: a bit as `0` or `1` of `E`; in characteristic two XOR is `+`, AND is `·` and NOT is
-  `1 + ·` (`bitE_xor`, `bitE_and`, `bitE_not`);
-* `Llin`: `L` on vectors `ℕ → E` (θ is the identity plus two column sums, ρπ a permutation of
-  the positions), and `bitE (Lb f j) = Llin (bitE ∘ f) j` (`bitE_Lb`);
-* `keccakLinearTranspose_getD`: the verifier's array program in closed form;
-* `transpose`: `Σ_j w_j (L v)_j = Σ_j (Lᵀ w)_j v_j` over the `1600` positions, for every `v`.
+`bitE`: a bit as `0` or `1` of `E` (`bitE_true`, `bitE_false`).
 -/
 
 namespace LeanPcs.Protocol.KeccakGkr

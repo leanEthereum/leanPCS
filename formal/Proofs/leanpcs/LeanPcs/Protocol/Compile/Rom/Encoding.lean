@@ -33,10 +33,11 @@ time. Both rest on facts about the encodings of `LeanPcs.Protocol.Compile.run`, 
   most four with tags `1` or `4` (`parsePending_duplexOf`, slot by slot `slotE`, `slotTag`).
   The seed's input has the zero capacity and carries the IV in its first lanes (`laneDigest`).
 * **Uniformity.** The challenge of a uniform state is uniform on `E` (`sum_challengeOf_div`); the
-  capacity of a uniform state takes a given value with probability `2^-576 ≤ 2^-256`
-  (`sum_capOf_div_le`); the proof-of-work predicate on the challenge of a uniform state holds
-  with probability at most `2^-min(b, 64)` (`sum_powOk_div_le`), and exactly `2^-b` for
-  `b ≤ 64` (`sum_powOk_div_eq`).
+  capacity of a uniform state takes a given value with probability at most `2^-n`, `n ≤ 576`
+  (`sum_capOf_div_le_pow`); the proof of work on a uniform lane succeeds with probability at most
+  `2^-min(b, 64)` (`sum_powOk_lane_div_le`), and exactly `2^-b` for `b ≤ 64`
+  (`sum_powOk_lane_div_eq`), independently of the challenge (`sum_powOk_mul_challengeOf_div`,
+  `sum_powOk_mul_challengeOf_div_le`).
 -/
 
 namespace LeanPcs.Protocol.Compile.Rom

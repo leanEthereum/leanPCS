@@ -14,7 +14,7 @@ together, the verifier accepts an opening whose claim does not hold of the words
 reads off the log's prefix at the commitment with probability at most
 `N · 2^-160 + N (N + 1) / 2^319 + N / 2^320`, `N = Q + verifierCallBound`.
 
-A break is one of three events (`pcsExtractor_of_static`'s hypotheses fail otherwise):
+A break is one of three events (`extract_of_static`'s hypotheses fail otherwise):
 
 * the engine's: the verifier accepts while the final log fails or is not good for the opening
   (`GoodLog`);

@@ -24,7 +24,7 @@ bridge does, and for a 64-bit field its `UInt64` truncation is the identity.
 Clean's `FiniteField.toField` is an instance; instance search for `Field K` must still land on
 `instFieldK`.
 
-Clean's current source uses Lean's module system, as does this bridge. The field carrier stays
+Clean's source uses Lean's module system, as does this bridge. The field carrier stays
 separate in `Spec.Field` for the Semantics layer.
 -/
 

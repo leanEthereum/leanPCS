@@ -2,7 +2,7 @@
   LeanPcs.Protocol.Compile.Rom.Eager
 
   The logged experiment as the average of the experiments programmed on a finite sub-domain, the
-  potential bound of a programmed experiment, and Keccak-256 fixed on the inputs of one length.
+  potential bound of a programmed experiment, and the hash inputs of one length.
 -/
 
 module
@@ -20,16 +20,8 @@ public import LeanPcs.Common.RomEager
 an input of `S` by `O` and logs it as `Rom.loggedRO` logs a drawn answer. When `S` has finitely
 many inputs, a run against `loggedRO` has the distribution of output and final log of drawing a
 uniform table on `S` and running against the oracle programmed by it
-(`Rom.run_loggedRO_evalDistEq`). So:
-
-* the logged experiment is the average, over the tables on `S`, of the programmed experiments
-  (`Rom.logExperiment_evalDistEq`, `Rom.prEvent_logExperiment_eq_sum_div`, and
-  `Rom.prEvent_romExperiment_eq_sum_div` for an event of the final cache of VCVio's
-  `romExperiment`);
-* a bound on an event of the adversary's output, the verdict and the final log that holds in
-  `logExperimentProg S O` for every `O` holds in `logExperiment`
-  (`Rom.prEvent_logExperiment_le_of_forall`), and for an event of the final cache in
-  `romExperiment` (`Rom.prEvent_romExperiment_le_of_forall`).
+(`Rom.run_loggedRO_evalDistEq`), so the logged experiment is the average, over the tables on `S`,
+of the programmed experiments (`Rom.logExperiment_evalDistEq`).
 
 The two experiments have the same logs: the entries of a programmed log are those of the lazy
 one, and nothing but the input of a left entry says it was programmed. Every outcome of a
@@ -39,11 +31,10 @@ of the logged experiment holds of the programmed ones.
 
 A potential bounds a programmed experiment as it bounds the logged one, if the programmed answers
 raise it no more than a fresh draw may in expectation (`Rom.LogProgStepAt`,
-`Rom.prEvent_logExperimentProg_le_of_stepAt`).
+`Rom.lintegral_logExperimentProg_le_of_stepAt`).
 
-For the compiled verifier's oracles, the hash inputs of `n` bytes are finitely many
-(`instFintypeOfLength`), so Keccak-256 can be fixed on them:
-`prEvent_logExperiment_le_of_forall_ofLength`, `prEvent_romExperiment_le_of_forall_ofLength`.
+The hash inputs of `n` bytes (`ofLength`) are finitely many (`instFintypeOfLength`), so the hash
+can be fixed on them.
 -/
 
 namespace LeanPcs.Protocol

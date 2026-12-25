@@ -19,8 +19,7 @@ The objects of Annex B, `def:interleaved`, of leanVM's specification, for an arb
   codeword* of `C` (`IsInterleavedCodeword`) when every row lies in `C`.
 * `AgreeOn O U S`: every row of `O` equals the same row of `U` at every coordinate of `S`.
   `agreeSet O U` is the largest such set, the coordinates where all rows agree.
-* `IsClose A O U`: `O` and `U` agree on some set of at least `A` coordinates
-  (`isClose_iff_le_card_agreeSet`: the agreement set itself has at least `A` elements).
+* `IsClose A O U`: `O` and `U` agree on some set of at least `A` coordinates.
 * `iList C A O`: the finite set of interleaved codewords close to `O` at threshold `A`. The
   Annex's list `Λ_γ(O)` at relative radius `γ` is it at the threshold `⌈(1 - γ) n⌉₊`, `n = |ι|`.
 
@@ -31,9 +30,7 @@ bounds and in which the round-by-round analysis counts.
 
 `eq_of_mem_code_of_agreeOn`: two codewords of `ReedSolomon.code domain k` (polynomials of degree
 below `k`) that agree on `k` coordinates are equal, since a nonzero polynomial of degree below
-`k` has fewer than `k` roots and `domain` is injective. Its interleaved form is
-`eq_of_isInterleavedCodeword_of_agreeOn`, and `card_agreeSet_lt` states it as the agreement bound
-of distinct interleaved codewords that the Johnson bound consumes.
+`k` has fewer than `k` roots and `domain` is injective.
 -/
 
 namespace LeanPcs.Protocol.Whir

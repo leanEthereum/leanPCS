@@ -21,8 +21,9 @@ over them:
 * `pcsKit`: the transfer's reading of the hash (`LeanPcs.RpmVcv.SpongeKit`), on states with a digest
   part of 40 bytes, with its laws (`pcsKit_laws`); `pcsCallsOverRandomPermutation` is its real world
   (`pcsCallsOverRandomPermutation_eq`);
-* `pcsBlocks`: the permutation calls of a call; `pcsDetRun_le_rom`, `pcs_rpm_rom_close`: the
-  transfer, at the cost `rpmError`;
+* `pcsBlocks`: the permutation calls of a call (`pcsBlocks_shake`, `pcsBlocks_keccak`);
+  `pcsDetRun`: a deterministic adversary then a computation over the calls, against the lazily
+  sampled permutation, the experiment of the transfer (`LeanPcs.Sound.Rpm.Transfer`);
 * `pcsEvaluations`: the hash evaluations a transcript of permutation queries holds.
 -/
 

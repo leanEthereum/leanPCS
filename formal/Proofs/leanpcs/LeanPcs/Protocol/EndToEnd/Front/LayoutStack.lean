@@ -1,9 +1,7 @@
 /-
   LeanPcs.Protocol.EndToEnd.Front.LayoutStack
 
-  The verifier's `stack_offsets` and `Placement::stack_point` as statements about sorted
-  lists and cube points: the order is the stable sort by size, the offsets are prefix sums of the
-  heights in that order, and a placed point is the claim's point between the bits of its index.
+  The cube point of an index under taking and dropping coordinates.
 -/
 
 module
@@ -12,16 +10,12 @@ import LeanPcs.Protocol.EndToEnd.Front.LayoutArith
 public import LeanPcs.Protocol.EndToEnd.Claims
 
 /-!
-# `stack_offsets` and `stack_point`
+# Slices of a cube point
 
-Facts about the transcriptions of `crates/verifier/src/multilinear.rs`
-(`Placement`, `stack_offsets`, `selector_point`), in the form the layout correspondence uses:
-
-* `stackOffsets_eq`: the order of `stack_offsets`, sorted by "larger first, ties by index", is
-  the *stable* sort of the indices by size (`mergeSort_range_stackLe`), and the offsets are the
-  prefix sums of the heights in that order (`placeFold_getElem?`, `placeFold_snd`);
-* `stackPoint_aligned`, `stackPoint_slice`: a placed point is the claim's point followed by the
-  bits of the index above the window, the slot bits below the window for a slice placement.
+* `drop_boolPoint`: dropping the low `v` coordinates of the cube point of `n` leaves the cube point
+  of `n / 2 ^ v`;
+* `take_boolPoint`: the low `k` coordinates of the cube point of `n`;
+* `boolPoint_mod`: the cube point of `n` on `k` coordinates depends only on `n % 2 ^ k`.
 -/
 
 namespace LeanPcs.Protocol.EndToEnd.Front

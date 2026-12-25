@@ -411,7 +411,8 @@ theorem toRpm_snd (s : KeccakState) (j : ℕ) (hj : j < 64) :
   rw [← lanesBytes_getD s (136 + j) (by omega)]
   simp [KState.toRpm, Common.KState.ofBytes, lanesBytes]
 
-/-- **XORing a block's lanes into the rate is XORing its bytes** (`absorbBlock`, `absorb`). -/
+/-- **XORing a block's lanes into the rate is XORing its bytes** (`absorbBlockWith`,
+`Common.absorb`). -/
 theorem toRpm_absorbInput (s : KeccakState) (block : List UInt8) :
     KState.toRpm (Vector.ofFn fun i : Fin 25 ↦
         if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i) =

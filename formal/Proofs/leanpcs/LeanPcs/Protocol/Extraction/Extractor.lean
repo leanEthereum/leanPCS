@@ -5,43 +5,10 @@ public import LeanPcs.Common.FieldLaws
 public import Spec.Prover.Witness
 
 /-!
-# The knowledge extractor's pieces
+# Reading words from bytes
 
-The pieces of a straight-line knowledge extractor. They read
-the statement (the program, its bytecode and the public input), the proof and the Keccak-256
-evaluations of the adversary's transcript, and nothing else; every definition is computable and
-deterministic.
-
-1. **The announced sizes and the stack's root** (`afterRoot`): read off the proof as the
-   verifier's steps 1 and 2 read them (`crates/verifier/src/lib.rs`), with every hash and
-   permutation answered by a constant (`runPure`): what they read does not depend on the sponge.
-2. **A committed word** (`committedLeaves`, `leafAt`): the Merkle tree under a root inverted
-   through the evaluations, top down: a node's children are the two digests its unique answered
-   64-byte preimage holds, a leaf the words of its unique answered preimage; an unanswered node
-   gives zero leaves.
-3. **The subspace polynomials** (`subspacePoly`).
-4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
-   Annex D of leanVM's specification; `stackOf`, the stack of `2^μ` words of `64`
-   lanes' low parts.
-5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
-   for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
-   repeats a state and each of its steps takes a row of its own, so a valid execution a stack
-   represents halts within the cap, proved), kept if it halts with the public input at its
-   boundary.
-6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
-   byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
-
-**Not the statement.** The address
-indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
-`Spec/Prover/Witness.lean`) are the statement's, for the honest prover.
-
-**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`LeanPcs.Common.FieldLaws`;
-github.com/Verified-zkEVM/CompPoly at
-`572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
-novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in
-Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers* (2024),
-Algorithm 2, in the point order of CompPoly's `AdditiveNTT` (Chung Thai Nguyen and Quang Dao); no
-code of it is copied.
+`bytesWord`: the little-endian 64-bit word of a byte string's first eight bytes, the inverse of
+`wordBytes`; `bytesLanes`: the first `L` such words.
 -/
 
 @[expose] public section
@@ -50,7 +17,6 @@ namespace LeanPcs.Extraction
 
 open Spec.Field LeanPcs.Semantics LeanPcs.Protocol LeanPcs.Protocol.Compile
 open LeanPcs.Protocol.Verifier Spec.Whir LeanPcs.Protocol.KeccakHash
-/-! ### 2. The committed word -/
 
 /-- The little-endian 64-bit word of the first eight bytes (the inverse of `wordBytes`). -/
 def bytesWord (b : Bytes) : UInt64 :=
