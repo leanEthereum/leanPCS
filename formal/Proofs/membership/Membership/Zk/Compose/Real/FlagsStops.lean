@@ -24,8 +24,8 @@ hides the data (`countPoint`). `romFalse_le` (`romFalse_le_t`) bounds such a `fa
 * Each counts the refusals (`envWs_counts`, `envTs_counts`), makes at most `N + 2^33` calls for a first phase of `N`
   (`envWs_callsAtMost`, `envTs_callsAtMost`), and says `false` rarely (`envWs_false_le`, `envTs_false_le`).
 * The flag is at most that `false`: the flagged run and the environment's game agree up to the opening, where `ws`
-  (`ts`) is the counting decision's `false` (`flL_ws_le`, `flL_ts_le`); in the transfer's flagged game, **`flag_ws_le`**,
-  **`flag_ts_le`**.
+  (`ts`) is the counting decision's `false` (`flL_ws_le`, `flL_ts_le`); in the transfer's flagged game,
+  **`flag_ws_le`**, **`flag_ts_le`**.
 -/
 
 @[expose] public section
@@ -76,7 +76,8 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : Ke
 
 /-- **`W`'s point from `W`'s commitment**: `α`, `T`'s data, its masks and its honest commitment, `s` and the claims;
 none if `T` is refused at every attempt or the verifier gives no claims. -/
-noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns) (wCom : Commitment) :
+noncomputable def cpW (statement : Statement) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
+    (wCom : Commitment) :
     m (Option (Vector E wDataVars)) := do
   let (alpha, ch) ← alphaWith π statement (indexComOf index) wCom
   let data := tDataAt statement cols alpha
@@ -220,7 +221,8 @@ end Envs
 
 /-- **An environment whose every choice counts the refusals counts them in the game.** -/
 theorem hcount_of {L : ZkLayout} {env : Environment L} (h : ∀ ch ∈ support env, CountsRefusals ch) :
-    ∀ c ∈ support (choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅)), CountsRefusals c.1 := by
+    ∀ c ∈ support (choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅)),
+      CountsRefusals c.1 := by
   intro c hc
   have h1 := mem_support_runS_fst (LeanPcs.Zk.Masked.mem_support_inRom_run hc)
   exact h _ (support_simulateQ_subset askE env h1)
@@ -268,7 +270,8 @@ def wOpenCallsD : Nat := 25 * 2 ^ 26 + 2 ^ 23 + 2 ^ 15
 def cpTCalls : Nat := (labelBlocks + 10) + (wOpenCallsD + indexOpenCalls)
 
 /-- The counting decision makes no call. -/
-theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n)) (proof : Option Spec.Verifier.Compile.Proof) :
+theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n))
+    (proof : Option Spec.Verifier.Compile.Proof) :
     Common.QueryCostAtMost ((countPoint L o).2 proof) envCost 0 := by
   rcases o with _ | p <;> exact cost_pure _ _
 
@@ -299,7 +302,8 @@ theorem wProve_cost (committed : Prover.Committed ⟨wDataVars + 2, Spec.Frame.l
     grindTries).mono ?_
   have h1 := LeanPcs.Zk.Masked.Calls.openCost_26
   have h2 := LeanPcs.Zk.Masked.Calls.foldsCost_26
-  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨26, 1⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨26, 1⟩ ≤ wOpenCallsD
+  show LeanPcs.Zk.Masked.Calls.openCost grindTries ⟨26, 1⟩ + LeanPcs.Zk.Masked.Calls.foldsCost ⟨26, 1⟩ ≤
+    wOpenCallsD
   unfold wOpenCallsD
   omega
 
