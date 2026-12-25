@@ -32,8 +32,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
   contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
-  `h40` 160.5); the PIOPs and their Keccak-256 transcripts at about 125 (their 32-byte chaining collides after about
-  `2^125` calls; bits as in "Numbers").
+  `h40` 160.5); the PIOPs at 125 to 148 (bits as in "Numbers"): the recursion's transcripts are a SHAKE256 chain with
+  a 40-byte state (collisions after about `2^157` calls), membership's Keccak-256 with a 32-byte state (after about
+  `2^125`).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
@@ -154,7 +155,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Prover | **1.786 s** on the Core Ultra (reduction 1.253, openings 0.525); 2.181 s on the Ryzen; 1.085 s on the EPYC (2026-12-19, before leanPCS's WHIR shape); the index's 0.34 s excluded | **1.971 s** on the Core Ultra; **2.551 s** on the Ryzen | **1.158 s** on the Core Ultra (2026-12-24); **1.454 s** on the Ryzen (1.581 s with the previous sumcheck fold and 2.633 s for Slow-Prover/Low-Gas in the same interleaved runs: −8% and −45%) |
 | Prover memory (peak RSS) | **2.40 GiB** | **3.60 GB** (Core Ultra), 3.47 GB (Ryzen) | **1.87 GB** (Core Ultra), 1.77 GB (Ryzen) |
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.3 s (1.90 + 0.44) | 2.6 s (1.77 + 0.83) | 1.9 s (1.08 + 0.84) |
-| Soundness (the Lean) | **125.85 bits** | **124.5 bits**: π1-rec4 by its recorded graph 124.5, π2 127.5; besides two terms no theorem bounds (below) | **124.5 bits**: as Slow-Prover/Low-Gas, π2 127.5 |
+| Soundness (the Lean) | **125.85 bits** | **144.0 bits**: π1-rec4 by its recorded graph 144.0, π2 148.19; besides two terms no theorem bounds (below) | **144.0 bits**: as Slow-Prover/Low-Gas, π2 148.61 |
 
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its
   openings into one leanVM proof): recursion Fast-Prover/High-Gas takes 4.5 s on a Galaxy S25, 5.3 s on an iPhone 18
@@ -186,13 +187,14 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   `≤ 2/|E|`, [`docs/membership.md`](docs/membership.md), and the transcript's collisions `(Q + 2^33)²/2^255`);
   completeness 125.0. Zero knowledge: 97.5 bits (`zkBound = (Q + 2^33)/2^119 + (Q + 2^33)²/2^195 + 2^-123`, the Merkle
   hybrid's quadratic term reaching 1 at `2^97.5` calls), for uniform coins (the design's argument, without that term:
-  about 119 bits). The recursion, at 8 and 128 signatures: π2 127.5 bits in both folds (`pi2Bound`: its weakest round,
-  `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and
-  `(Q + 2^42)²/2^255`); π1-rec4 125.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
-  `(Q + 2^41)²/2^250`), 124.5 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
-  124.5 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400
-  signatures outside it. The soundness bounds are capped by the transcripts' 32-byte Keccak-256 chaining, which
-  collides after about `2^125` calls. The statement: `h40` collisions, 160.5 bits. The rounds alone (`params/`,
+  about 119 bits). The recursion, at 8 and 128 signatures: π2 148.19 bits in D8t and 148.61 in S32 (`pi2Bound`: its
+  weakest round, `2^-148.2` a call in D8t and `2^-148.6` in S32, the setups' extraction inside it; and the transcript's
+  collisions `(Q + 2^42)²/2^314`); π1-rec4 144.0 bits (`ksBound`: its rounds summed, `2^-144` a call, and
+  `(Q + 2^41)²/2^313`), 144.0 by its recorded graph (`+ hazardBound`); the recursion only as a reduction, at most
+  144.0 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no theorem bounds; 400
+  signatures outside it. The transcripts' SHAKE256 chain with a 40-byte state collides after about `2^157` calls, so
+  it no longer caps them (with Keccak-256's 32-byte chaining: π2 127.5, π1-rec4 125.0 and 124.5). The statement:
+  `h40` collisions, 160.5 bits. The rounds alone (`params/`,
   openings at `2^-160` a query, lists `listHi`, the weakest round after its lists), not a security level: π1-rec4
   150.54 bits at 128 signatures, 150.95 at 8, 149.85 at 400 (`t`'s round after `C2`); π2 148.20 in D8t, 148.62 in S32;
   the recursion 147.94 and 148.28 at 128 signatures, 148.00 and 148.36 at 8 ([`docs/recursion.md`](docs/recursion.md)).
