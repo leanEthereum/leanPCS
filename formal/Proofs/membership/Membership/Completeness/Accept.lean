@@ -168,35 +168,37 @@ theorem verifyFrame_eq (g : KeccakState → KeccakState) (icom : LeanPcs.Commitm
 /-! ## The core -/
 
 /-- The deployed index has `vars - 1 = 23`. -/
-theorem vars_sub_one : deployedIndex.vars - 1 = 23 := by rw [deployedIndex_vars]
+theorem vars_sub_one : (deployedIndex ()).vars - 1 = 23 := by rw [deployedIndex_vars]
 
 /-- The deployed index's circuit has `logRows` equal to `logRows`. -/
-theorem logRows_circuit : deployedIndex.circuit.logRows = logRows := Claims.membership_logRows
+theorem logRows_circuit : (deployedIndex ()).circuit.logRows = logRows := Claims.membership_logRows
 
 /-- The honest `T` data is `tData`'s. -/
 theorem tdOf_eq (g : KeccakState → KeccakState) (st : Statement) (cs : Array K) (padding : List K) (ic wc) :
-    tdOf g deployedIndex st cs padding ic wc =
-      tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 (alphaOf g deployedIndex st ic wc) := by
+    tdOf g (deployedIndex ()) st cs padding ic wc =
+      tData st (cols cs padding.toArray).1 (cols cs padding.toArray).2 (alphaOf g (deployedIndex ()) st ic wc) := by
   simp only [tdOf, tData, vars_sub_one, sigmaTop]
 
 /-- The committed witness table's words are `wWords` of the columns and of the masks. -/
 theorem toWords_wTableOf (cs : Array K) (padding : List K) (ml mh : Array (Array K)) :
-    (toWords (deployedIndex.vars + 2) (wTableOf deployedIndex cs padding ml mh)).toList =
+    (toWords ((deployedIndex ()).vars + 2) (wTableOf (deployedIndex ()) cs padding ml mh)).toList =
       (wWords (cols cs padding.toArray).1 (cols cs padding.toArray).2 (fun x ↦ ml.getD x #[])
         (fun x ↦ mh.getD x #[])).toList := by
   rw [wWords_eq, toWords_toList, toWords_toList]
   simp only [wTableOf, colsOf, deployedIndex_vars]
 
 /-- The committed index table's words are `Claims.iw`. -/
-theorem toWords_table : (toWords deployedIndex.vars deployedIndex.table).toList = Membership.Claims.iw.toList := by
-  show _ = (toWords indexShape.n deployedIndex.table).toList
+theorem toWords_table :
+    (toWords (deployedIndex ()).vars (deployedIndex ()).table).toList = Membership.Claims.iw.toList := by
+  show _ = (toWords indexShape.n (deployedIndex ()).table).toList
   rw [toWords_toList, toWords_toList, deployedIndex_vars]
   rfl
 
 /-- The committed `T` table's words are `tWords` of its data and masks. -/
 theorem toWords_tTable (data : TData) (tm : Array (Array K)) :
-    (toWords (deployedIndex.vars + 4) (tTable deployedIndex.vars data (tMaskOf deployedIndex tm))).toList =
-      (tWords data (tMaskOf deployedIndex tm)).toList := by
+    (toWords ((deployedIndex ()).vars + 4)
+        (tTable (deployedIndex ()).vars data (tMaskOf (deployedIndex ()) tm))).toList =
+      (tWords data (tMaskOf (deployedIndex ()) tm)).toList := by
   rw [tWords_eq, toWords_toList, toWords_toList]
   simp only [deployedIndex_vars]
 
@@ -236,9 +238,9 @@ theorem accId_of_accepted (g : KeccakState → KeccakState) (icom : LeanPcs.Comm
 
 /-- The shapes of the three commitments (`W`'s, the index's, `T`'s) are admitted. -/
 theorem valid_shapes :
-    LeanPcs.Shape.Valid ⟨deployedIndex.vars + 2, Frame.logInvRate⟩ ∧
-      LeanPcs.Shape.Valid ⟨deployedIndex.vars, Frame.logInvRate⟩ ∧
-      LeanPcs.Shape.Valid ⟨deployedIndex.vars + 4, Frame.logInvRate⟩ := by
+    LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩ ∧
+      LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars, Frame.logInvRate⟩ ∧
+      LeanPcs.Shape.Valid ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩ := by
   rw [deployedIndex_vars]
   decide
 
@@ -256,9 +258,9 @@ theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 
         some cl) :
     Membership.Claims.Holds (wWords u v (fun x ↦ ml.getD x #[]) (fun x ↦ mh.getD x #[])) cl.witness ∧
       Membership.Claims.Holds Membership.Claims.iw cl.wiring ∧
-      Membership.Claims.Holds (tWords data (tMaskOf deployedIndex tm)) cl.copy := by
+      Membership.Claims.Holds (tWords data (tMaskOf (deployedIndex ()) tm)) cl.copy := by
   set W := wWords u v (fun x ↦ ml.getD x #[]) (fun x ↦ mh.getD x #[])
-  set T := tWords data (tMaskOf deployedIndex tm)
+  set T := tWords data (tMaskOf (deployedIndex ()) tm)
   have hRW : (Membership.Claims.readW Membership.F0.wiring W).1 = msg₁ u v := readW_wWords u v hus hvs _ _
   have hRT : (Membership.Claims.readT Membership.F0.wiring T).1 = msg₂ data := readT_tWords _ _
   have hat : Membership.F1.ConsistentAt y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
@@ -273,11 +275,11 @@ theorem honest_claims_hold {st : Statement} {u v : Array K} (hus : u.size = 2 ^ 
 the consistency of the honest messages gives. -/
 theorem honest_consistent (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) {st : Statement}
     {w : Witness} (hrel : Relation st w) (padding : List K) {α : E} (hα : α ∉ alphaBad) {data : TData}
-    (hdata : tData st (cols (cells deployedIndex.circuit w) padding.toArray).1
-      (cols (cells deployedIndex.circuit w) padding.toArray).2 α = some data) :
+    (hdata : tData st (cols (cells (deployedIndex ()).circuit w) padding.toArray).1
+      (cols (cells (deployedIndex ()).circuit w) padding.toArray).2 α = some data) :
     Membership.F1.Consistent y3 (Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma)
-      (Membership.F0.stmtOf st) (msg₁ (cols (cells deployedIndex.circuit w) padding.toArray).1
-        (cols (cells deployedIndex.circuit w) padding.toArray).2) (msg₂ data) α := by
+      (Membership.F0.stmtOf st) (msg₁ (cols (cells (deployedIndex ()).circuit w) padding.toArray).1
+        (cols (cells (deployedIndex ()).circuit w) padding.toArray).2) (msg₂ data) α := by
   obtain ⟨data', hdata', hcons⟩ := hC hW st _ _ (cols_fst_size _ _) (cols_snd_size _ _)
     (sat_msg₁ hS hrel padding.toArray) α hα
   obtain rfl : data' = data := Option.some.inj (hdata'.symm.trans hdata)
@@ -368,40 +370,44 @@ theorem honest_openings_accepted (g : KeccakState → KeccakState) {nW nI nT : �
 /-- **The honest frame is accepted at `g` off a degenerate `α`** (the walk's leaf at the deployed index). -/
 theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) (g : KeccakState → KeccakState)
     {st : Statement} {w : Witness} (hrel : Relation st w) (hkey : Security.Frame.EmptyKey st.piop)
-    (ic : LeanPcs.Prover.Committed ⟨deployedIndex.vars, Frame.logInvRate⟩)
-    (hic : Id.run (deployedIndex.commitWith (m := Id) g) = some ic) (padding : List K) (ml mh : Array (Array K))
-    (wc : LeanPcs.Prover.Committed ⟨deployedIndex.vars + 2, Frame.logInvRate⟩)
-    (hwc : Id.run (LeanPcs.Prover.commit (M := Id) g ⟨deployedIndex.vars + 2, Frame.logInvRate⟩
-      (toWords (deployedIndex.vars + 2) (wTableOf deployedIndex (cells deployedIndex.circuit w) padding ml mh))) =
+    (ic : LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars, Frame.logInvRate⟩)
+    (hic : Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic) (padding : List K) (ml mh : Array (Array K))
+    (wc : LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩)
+    (hwc : Id.run (LeanPcs.Prover.commit (M := Id) g ⟨(deployedIndex ()).vars + 2, Frame.logInvRate⟩
+      (toWords ((deployedIndex ()).vars + 2)
+        (wTableOf (deployedIndex ()) (cells (deployedIndex ()).circuit w) padding ml mh))) =
         some wc)
-    (data : TData) (hdata : tdOf g deployedIndex st (cells deployedIndex.circuit w) padding ic wc = some data)
-    (tm : Array (Array K)) (tc : LeanPcs.Prover.Committed ⟨deployedIndex.vars + 4, Frame.logInvRate⟩)
-    (htc : Id.run (LeanPcs.Prover.commit (M := Id) g ⟨deployedIndex.vars + 4, Frame.logInvRate⟩
-      (toWords (deployedIndex.vars + 4) (tTable deployedIndex.vars data (tMaskOf deployedIndex tm)))) = some tc)
+    (data : TData) (hdata : tdOf g (deployedIndex ()) st (cells (deployedIndex ()).circuit w) padding ic wc = some data)
+    (tm : Array (Array K)) (tc : LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩)
+    (htc : Id.run (LeanPcs.Prover.commit (M := Id) g ⟨(deployedIndex ()).vars + 4, Frame.logInvRate⟩
+      (toWords ((deployedIndex ()).vars + 4)
+        (tTable (deployedIndex ()).vars data (tMaskOf (deployedIndex ()) tm)))) = some tc)
     (commitments : Commitments) (claims : Claims)
     (hv : Id.run (verifyWith (m := Id) g ic.commitment st
-      (streamOf g deployedIndex st (cells deployedIndex.circuit w) padding ic wc tc) deployedIndex.circuit.logRows) =
+      (streamOf g (deployedIndex ()) st (cells (deployedIndex ()).circuit w) padding ic wc tc)
+        (deployedIndex ()).circuit.logRows) =
         some (commitments, claims))
     (ow : Bytes) (how : Id.run (LeanPcs.Prover.prove (M := Id) g wc
-      (toPoint (deployedIndex.vars + 2) claims.witness.point)) = some ow)
-    (oi : Bytes) (hoi : Id.run (LeanPcs.Prover.prove (M := Id) g ic (toPoint deployedIndex.vars claims.wiring.point)) =
-      some oi)
+      (toPoint ((deployedIndex ()).vars + 2) claims.witness.point)) = some ow)
+    (oi : Bytes)
+    (hoi : Id.run (LeanPcs.Prover.prove (M := Id) g ic (toPoint (deployedIndex ()).vars claims.wiring.point)) = some oi)
     (ot : Bytes) (hot : Id.run (LeanPcs.Prover.prove (M := Id) g tc
-      (toPoint (deployedIndex.vars + 4) claims.copy.point)) = some ot) :
-    let proof := proofOf g deployedIndex st (cells deployedIndex.circuit w) padding ic wc tc commitments claims ow oi ot
+      (toPoint ((deployedIndex ()).vars + 4) claims.copy.point)) = some ot) :
+    let proof :=
+      proofOf g (deployedIndex ()) st (cells (deployedIndex ()).circuit w) padding ic wc tc commitments claims ow oi ot
     GoodAlpha g ic.commitment (frameOf g st proof) → accId g ic.commitment (frameOf g st proof) = true := by
   intro proof hgood
-  set cs := cells deployedIndex.circuit w
+  set cs := cells (deployedIndex ()).circuit w
   set u := (cols cs padding.toArray).1
   set v := (cols cs padding.toArray).2
-  set s := sOf g deployedIndex st ic wc tc
+  set s := sOf g (deployedIndex ()) st ic wc tc
   set I := Membership.Claims.index Membership.F0.wiring Membership.F0.idx_sigma
-  have hrev : revOf g deployedIndex st cs padding ic wc tc = [(Membership.F1.mapE (msg₁ u v).u).eval s,
+  have hrev : revOf g (deployedIndex ()) st cs padding ic wc tc = [(Membership.F1.mapE (msg₁ u v).u).eval s,
       (Membership.F1.mapE (msg₁ u v).v).eval (s + 1),
       (Membership.F1.mapE (msg₁ u v).u).eval (s + 1) + (Membership.F1.mapE (msg₁ u v).v).eval s,
       (Membership.F1.mapE I.sigmaU).eval s, (Membership.F1.mapE I.sigmaV).eval s] := by
-    show revealedAt deployedIndex (coefficients (deployedIndex.vars - 1) 0 u)
-      (coefficients (deployedIndex.vars - 1) 0 v) s = _
+    show revealedAt (deployedIndex ()) (coefficients ((deployedIndex ()).vars - 1) 0 u)
+      (coefficients ((deployedIndex ()).vars - 1) 0 v) s = _
     rw [vars_sub_one, revealedAt_eq]
   -- the frame parses back
   obtain ⟨hpi, hstmt, hlen, h2, hparse⟩ := honest_frame_parse g hrel hkey commitments claims ow oi ot hrev
@@ -410,18 +416,19 @@ theorem core (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true) 
   simp only [streamOf, hrev, logRows_circuit, List.cons_append, List.nil_append] at hv'
   obtain ⟨hwf, hw0, ht0, hcl, wR', tR', hwR', htR', hcomm⟩ :=
     verifyWith_spec g ic.commitment st _ _ _ _ _ _ _ _ _ _ _ hv'
-  have hα : alphaOf g deployedIndex st ic wc ∉ alphaBad :=
+  have hα : alphaOf g (deployedIndex ()) st ic wc ∉ alphaBad :=
     hgood _ _ hpi (chalsWith_eq g ic.commitment _ st _ _ _ _ _ _ _ _ _ _ _ hlen h2 hparse hwf hw0 ht0)
   -- the claims hold
   rw [tdOf_eq] at hdata
   obtain ⟨hHW, hHI, hHT⟩ := honest_claims_hold (cols_fst_size _ _) (cols_snd_size _ _) ml mh data tm
     (honest_consistent hS hC hW hrel padding hα hdata) hcl
   -- the openings are accepted
-  have hV : deployedIndex.vars = 24 := deployedIndex_vars
+  have hV : (deployedIndex ()).vars = 24 := deployedIndex_vars
   obtain ⟨hlW, hlI, hlT⟩ := Membership.Claims.claimsAt_lengths hcl
   obtain ⟨hvalW, hvalI, hvalT⟩ := valid_shapes
   obtain ⟨hvW, hvI, hvT⟩ := honest_openings_accepted g hvalW hvalI hvalT hwc
-    (wI := toWords deployedIndex.vars deployedIndex.table) hic htc (commitments := commitments) (claims := claims)
+    (wI := toWords (deployedIndex ()).vars (deployedIndex ()).table) hic htc (commitments := commitments)
+    (claims := claims)
     (by rw [hcomm]; exact commitment_of_halves _ hwR') (by rw [hcomm]; exact commitment_of_halves _ htR')
     ⟨by rw [hlW, hV], by rw [hlI, hV], by rw [hlT, hV]⟩
     ⟨by unfold Membership.Claims.Holds; rw [toWords_wTableOf]; exact hHW,
@@ -439,13 +446,13 @@ for (its key naming a PIOP contract with no `piop_key`) gives a frame (`frameOf`
 (`accId`) at the index commitment `g` gives, unless the frame's first challenge is degenerate (`GoodAlpha`). -/
 theorem honest_accepts (hS : SatHonest) (hC : ConsistentHonest) (hW : wiringCheck = true)
     (g : KeccakState → KeccakState) {st : Statement} {w : Witness} (hrel : Relation st w)
-    (hkey : Security.Frame.EmptyKey st.piop) {ic : LeanPcs.Prover.Committed ⟨deployedIndex.vars, Frame.logInvRate⟩}
-    (hic : Id.run (deployedIndex.commitWith (m := Id) g) = some ic) {m : Type → Type} [Monad m] [LawfulMonad m]
+    (hkey : Security.Frame.EmptyKey st.piop) {ic : LeanPcs.Prover.Committed ⟨(deployedIndex ()).vars, Frame.logInvRate⟩}
+    (hic : Id.run ((deployedIndex ()).commitWith (m := Id) g) = some ic) {m : Type → Type} [Monad m] [LawfulMonad m]
     (draw : UInt64 → ℕ → m (List K)) :
     Sats (fun o ↦ ∀ proof, o = some proof → GoodAlpha g ic.commitment (frameOf g st proof) →
         accId g ic.commitment (frameOf g st proof) = true)
       (proveWith (fun x ↦ pure (g x)) draw st w) :=
-  walk g deployedIndex st (cells deployedIndex.circuit w) draw _
+  walk g (deployedIndex ()) st (cells (deployedIndex ()).circuit w) draw _
     fun ic' hic' padding ml mh wc hwc data hdata tm tc htc commitments claims hv ow how oi hoi ot hot ↦ by
       obtain rfl : ic' = ic := Option.some.inj (hic'.symm.trans hic)
       exact core hS hC hW g hrel hkey ic' hic' padding ml mh wc hwc data hdata tm tc htc commitments claims hv ow how

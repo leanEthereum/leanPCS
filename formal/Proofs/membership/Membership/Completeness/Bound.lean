@@ -24,6 +24,7 @@ attribute [local irreducible] Spec.Membership.deployedIndex Spec.Membership.memb
   Spec.Membership.membershipBuilder
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics Spec Spec.Membership
+open Security.Membership (proofCalls)
 
 /-! ## The stops that never happen -/
 
@@ -93,7 +94,8 @@ theorem always_noStop (adversary : Security.Membership.CompletenessAdversary) :
 degenerate challenges `(Q + 2^33) / 2^160 + (Q + 2^33)² / 2^250` and leanPCS's completeness for the three openings,
 `2^33` bounding the setup's, the honest prover's and the frame check's calls (`honestCalls_le`). -/
 noncomputable def needsBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) + 2 ^ 33) / 2 ^ 160 + ((Q : ℚ) + 2 ^ 33) ^ 2 / 2 ^ 250 + 3 * LeanPcs.completenessBound (Q + 2 ^ 33)
+  ((Q : ℚ) + proofCalls) / 2 ^ 160 + ((Q : ℚ) + proofCalls) ^ 2 / 2 ^ 250 +
+    3 * LeanPcs.completenessBound (Q + proofCalls)
 
 /-- **What the PCS layer bounds** on the traced experiment: a choice in scope, and no proof made (the honest prover
 stops: a degenerate challenge `α`, `s` or `t`, or an opening refused) or the frame check's `α` degenerate

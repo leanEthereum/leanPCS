@@ -28,6 +28,7 @@ open Spec Spec.Membership LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open Security.Frame (recorded)
 open PcsUse (Always)
 open Membership.Claims (Holds)
+open Security.Membership (proofCalls)
 
 /-! ## The events -/
 
@@ -38,7 +39,7 @@ def OpeningsBroken (out : Security.Membership.Outcome) : Prop :=
 
 /-- The index's extracted words are not its committed ones. -/
 def IndexNotExtracted (o : TraceOutcome) : Prop :=
-  ∃ index, o.index = some index ∧ LeanPcs.pcsExtractor indexShape index o.log ≠ some indexWords
+  ∃ index, o.index = some index ∧ LeanPcs.pcsExtractor indexShape index o.log ≠ some (indexWords ())
 
 /-- **A claim's bytes extracted**: words at its number of variables of which it holds. -/
 theorem claimExtracted_bytes {c : Claim} {cm : LeanPcs.Commitment} {log : Rpm.Log} {n : ℕ}
@@ -70,10 +71,10 @@ theorem pcsBreak_imp {o : TraceOutcome} (h : PcsBreak LeanPcs.pcsExtractor o) :
   obtain ⟨W, hW, hhW⟩ := claimExtracted_bytes h1 (by decide) (hext 0 (by norm_num) _ rfl)
   obtain ⟨I, hI, hhI⟩ := claimExtracted_bytes h2 (by decide) (hext 1 (by norm_num) _ rfl)
   obtain ⟨T, hT, hhT⟩ := claimExtracted_bytes h3 (by decide) (hext 2 (by norm_num) _ rfl)
-  have hIw : LeanPcs.pcsExtractor indexShape v.index o.log = some indexWords := by
+  have hIw : LeanPcs.pcsExtractor indexShape v.index o.log = some (indexWords ()) := by
     by_contra hne
     exact hB ⟨v.index, hi, hne⟩
-  have hIe : I = indexWords := by
+  have hIe : I = (indexWords ()) := by
     have := hI.symm.trans hIw
     exact Option.some.inj this
   subst hIe
@@ -135,7 +136,7 @@ theorem Pr_openingsBroken_le (adversary : Security.Membership.Adversary) {Q : �
 /-- The setup and the adversary as a game with an honest commitment. -/
 def indexGame (adversary : Security.Membership.Adversary) :
     Rpm.Comp (Unit × Option LeanPcs.Commitment × Security.Frame.Attempt) :=
-  PcsUse.honestCommitGame indexShape (pure ()) (fun _ ↦ indexWords) (fun _ c ↦ adv adversary c)
+  PcsUse.honestCommitGame indexShape (pure ()) (fun _ ↦ indexWords ()) (fun _ c ↦ adv adversary c)
 
 /-- **The game with an honest commitment, recorded, is the setup's and the adversary's records.** -/
 theorem recorded_indexGame (adversary : Security.Membership.Adversary) :
@@ -156,7 +157,7 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
         (indexShape.n : ℚ) / 2 ^ 192 := by
   rw [experimentT_eq]
   refine (PcsUse.Pr_bind_le_prefix _ _ (fun z ↦ ∃ index, z.1.1 = some index ∧
-    LeanPcs.pcsExtractor indexShape index (z.1.2 ++ z.2.2) ≠ some indexWords) _ fun z hz ↦ ?_).trans ?_
+    LeanPcs.pcsExtractor indexShape index (z.1.2 ++ z.2.2) ≠ some (indexWords ())) _ fun z hz ↦ ?_).trans ?_
   · unfold checkWith
     split
     · rintro ⟨i, hi, -⟩
@@ -166,11 +167,11 @@ theorem Pr_indexNotExtracted_le (adversary : Security.Membership.Adversary) {Q :
       cases hi
       exact hne
   · have e := PcsUse.Pr_run_map (fun z ↦ (((), z.1.1, z.2.1), z.1.2 ++ z.2.2))
-      (PcsUse.recordedSeq setupC (adv adversary)) (PcsUse.NotExtracted indexShape fun _ ↦ indexWords)
+      (PcsUse.recordedSeq setupC (adv adversary)) (PcsUse.NotExtracted indexShape fun _ ↦ indexWords ())
     rw [← recorded_indexGame] at e
     calc _ = Rpm.Pr (Rpm.run (recorded (indexGame adversary)))
-          (PcsUse.NotExtracted indexShape fun _ ↦ indexWords) := e.symm
-      _ ≤ _ := PcsUse.honest_extracted indexShape (pure ()) (fun _ ↦ indexWords) (fun _ c ↦ adv adversary c)
+          (PcsUse.NotExtracted indexShape fun _ ↦ indexWords ()) := e.symm
+      _ ≤ _ := PcsUse.honest_extracted indexShape (pure ()) (fun _ ↦ indexWords ()) (fun _ c ↦ adv adversary c)
           (by decide) (Qpre := 0) trivial (fun _ c ↦ adv_cost h c) (by omega)
 
 /-! ## The bound -/
@@ -182,11 +183,11 @@ theorem pcs_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
     3 * LeanPcs.extractionBound (2 ^ 40 + Q + (2 ^ 9 + 3 * LeanPcs.verifierCallBound)) +
         (LeanPcs.completenessBound (0 + Q) + LeanPcs.extractionBound (0 + (2 ^ 40 + (Q + 2 ^ 60))) +
           (indexShape.n : ℚ) / 2 ^ 192) ≤
-      3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128 := by
+      3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128 := by
   have hq0 : (0 : ℚ) ≤ Q := Nat.cast_nonneg _
   have hq : (Q : ℚ) ≤ 2 ^ 126 := by exact_mod_cast hQ.le
   have hqq : (Q : ℚ) * Q ≤ 2 ^ 126 * Q := mul_le_mul_of_nonneg_right hq hq0
-  unfold LeanPcs.extractionBound LeanPcs.completenessBound LeanPcs.verifierCallBound
+  unfold LeanPcs.extractionBound LeanPcs.completenessBound LeanPcs.verifierCallBound proofCalls
   simp only [indexShape, logRows]
   push_cast
   ring_nf
@@ -197,7 +198,7 @@ theorem pcs_arith (Q : ℕ) (hQ : Q < 2 ^ 126) :
 theorem pcs_le (adversary : Security.Membership.Adversary) (Q : ℕ) (hb : Budget adversary Q)
     (hQ : Q < 2 ^ 126) :
     Rpm.Pr (Rpm.run (experimentT adversary)) (PcsBreak LeanPcs.pcsExtractor) ≤
-      3 * LeanPcs.extractionBound (Q + 2 ^ 33) + ((Q : Rat) + 2 ^ 33) / 2 ^ 128 := by
+      3 * LeanPcs.extractionBound (Q + proofCalls) + ((Q : Rat) + proofCalls) / 2 ^ 128 := by
   refine (Rpm.Pr_mono _ fun o h ↦ pcsBreak_imp h).trans ((PcsUse.Pr_or_le _ _ _).trans ?_)
   exact (add_le_add (Pr_openingsBroken_le adversary hb)
     (Pr_indexNotExtracted_le adversary hb (by omega))).trans (pcs_arith Q hQ)

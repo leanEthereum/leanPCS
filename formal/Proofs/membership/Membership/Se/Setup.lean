@@ -67,13 +67,13 @@ theorem commit_eq_interp (shape : LeanPcs.Shape) (words : Vector LeanVM.Paramete
 theorem setup_eq_recorded :
     Security.Membership.setup = recorded ((fun x ↦ x.map (·.commitment)) <$>
       (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
-        Spec.Membership.indexWords).interp fwdAnswer) := by
+        (Spec.Membership.indexWords ())).interp fwdAnswer) := by
   show recorded _ = _
   rw [commit_eq_interp]
 
 theorem allQueries_setupComp : ((fun x ↦ x.map (·.commitment)) <$>
     (LeanPcs.Prover.commit (fun x ↦ (Rpm.Free.ask x : FwdComp _)) Spec.Membership.indexShape
-      Spec.Membership.indexWords).interp fwdAnswer).AllQueries IsFwd := by
+      (Spec.Membership.indexWords ())).interp fwdAnswer).AllQueries IsFwd := by
   rw [← Rpm.Free.interp_map]
   exact allQueries_interp_fwd _
 

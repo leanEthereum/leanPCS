@@ -90,8 +90,10 @@ fn lean_files() -> Vec<(PathBuf, String)> {
     )
     .unwrap();
     c.push_str(
-        "/-- The deployed circuit's padded wiring, as the Lean builds it. -/\ndef circuitSigma : Array Nat := \
-         paddedSigma (membership logRows)\n\nend Spec.Membership.Data\n\nend\n",
+        "/-- The deployed circuit's padded wiring, as the Lean builds it; a function of `()`: a compiled \
+         constant would be\nevaluated when every program importing this module starts. -/\n\
+         def circuitSigma (_ : Unit) : Array Nat := paddedSigma (membership logRows)\n\n\
+         end Spec.Membership.Data\n\nend\n",
     );
 
     let mut i = String::from(HEADER);

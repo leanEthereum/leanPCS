@@ -8,7 +8,7 @@ import Membership.Completeness.Tables
 /-!
 # `h` of the honest prover
 
-`hCoefficients deployedIndex u v α` is the coefficients (novel basis over `T' = span(β₀ … β₂₂)`) of the values
+`hCoefficients (deployedIndex ()) u v α` is the coefficients (novel basis over `T' = span(β₀ … β₂₂)`) of the values
 `(D_u ṽ⁺ S_v + D_v ũ S_u) / (D_u D_v)` at `y = B(j)`, `j < 2^23` (`hVal`). Off the labels:
 
 * **`h_identity`**: on `T'`, `h D_u D_v = ũ S_u D_v + ṽ⁺ S_v D_u` (`ũ, ṽ` the first message, `σ_u, σ_v` the index);
@@ -34,9 +34,9 @@ open Membership.F1 (Cell)
 
 /-! ## The deployed index -/
 
-theorem deployedIndex_sigma : deployedIndex.sigma = paddedSigma (membership logRows) := rfl
+theorem deployedIndex_sigma : (deployedIndex ()).sigma = paddedSigma (membership logRows) := rfl
 
-theorem deployedIndex_logRows : deployedIndex.circuit.logRows = 22 := by
+theorem deployedIndex_logRows : (deployedIndex ()).circuit.logRows = 22 := by
   rw [deployedIndex_circuit, Membership.Claims.membership_logRows]
 
 /-- `σ_u`'s and `σ_v`'s values on `T'`. -/
@@ -50,13 +50,13 @@ noncomputable abbrev I0 : Membership.F1.Index (params Membership.F0.wiring) :=
 noncomputable abbrev P0 : Membership.F1.Params K := params Membership.F0.wiring
 
 /-- The instance's `σ_u` is the novel-basis polynomial of the deployed `sigmaU`. -/
-theorem I0_sigmaU : I0.sigmaU = nov 0 23 (fun j => deployedIndex.sigmaU.getD j 0) := by
-  show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaU.getD (cubeIdx b) 0) = _
+theorem I0_sigmaU : I0.sigmaU = nov 0 23 (fun j => (deployedIndex ()).sigmaU.getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ (deployedIndex ()).sigmaU.getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
 
 /-- The instance's `σ_v` is the novel-basis polynomial of the deployed `sigmaV`. -/
-theorem I0_sigmaV : I0.sigmaV = nov 0 23 (fun j => deployedIndex.sigmaV.getD j 0) := by
-  show tablePoly (fun b : Fin 23 → Bool ↦ deployedIndex.sigmaV.getD (cubeIdx b) 0) = _
+theorem I0_sigmaV : I0.sigmaV = nov 0 23 (fun j => (deployedIndex ()).sigmaV.getD j 0) := by
+  show tablePoly (fun b : Fin 23 → Bool ↦ (deployedIndex ()).sigmaV.getD (cubeIdx b) 0) = _
   exact tablePoly_getD _
 
 theorem sigmaU_eval_point {p : ℕ} (hp : p < 2 ^ 23) : I0.sigmaU.eval (point p) = sVals.1.getD p 0 := by
@@ -107,7 +107,7 @@ theorem hCoefficients_eq (index : Index) (u v : Array K) (α : E) :
         (sigmaValues index.circuit.logRows index.sigma).2 u v α j.val) := rfl
 
 /-- `h`'s coefficients. -/
-noncomputable abbrev hC (u v : Array K) (α : E) : Array E := hCoefficients deployedIndex u v α
+noncomputable abbrev hC (u v : Array K) (α : E) : Array E := hCoefficients (deployedIndex ()) u v α
 
 /-- `h` as a polynomial. -/
 noncomputable abbrev hPoly (u v : Array K) (α : E) : E[X] := nov 0 23 fun j => (hC u v α).getD j 0
@@ -119,9 +119,10 @@ theorem hC_size (u v : Array K) (α : E) : (hC u v α).size = 2 ^ 23 := by
 /-- **`h` at `B(p)`**: the prover's value there. -/
 theorem hPoly_eval (u v : Array K) (α : E) {p : ℕ} (hp : p < 2 ^ 23) :
     (hPoly u v α).eval (ofK (point p)) = hVal (2 ^ 23) sVals.1 sVals.2 u v α p := by
-  have h := ofFn_coefficients_E (deployedIndex.vars - 1) (by rw [deployedIndex_vars])
-    (hVal (2 ^ (deployedIndex.vars - 1)) (sigmaValues deployedIndex.circuit.logRows deployedIndex.sigma).1
-      (sigmaValues deployedIndex.circuit.logRows deployedIndex.sigma).2 u v α) hp
+  have h := ofFn_coefficients_E ((deployedIndex ()).vars - 1) (by rw [deployedIndex_vars])
+    (hVal (2 ^ ((deployedIndex ()).vars - 1))
+      (sigmaValues (deployedIndex ()).circuit.logRows (deployedIndex ()).sigma).1
+      (sigmaValues (deployedIndex ()).circuit.logRows (deployedIndex ()).sigma).2 u v α) hp
   rw [← hCoefficients_eq, deployedIndex_vars, deployedIndex_logRows, deployedIndex_sigma] at h
   exact h
 

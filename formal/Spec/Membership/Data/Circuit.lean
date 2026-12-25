@@ -22,8 +22,9 @@ def circuitUsedRows : Nat := 3878615
 def circuitDigest : Bytes :=
   [0x29, 0xfd, 0x50, 0xdc, 0x8d, 0xf8, 0xf5, 0x41, 0x4c, 0xbb, 0x24, 0x51, 0x1f, 0x11, 0x03, 0x0d, 0xb1, 0xba, 0x91, 0xda, 0xb9, 0x7d, 0xd5, 0xd9, 0x3c, 0x72, 0x2e, 0x3e, 0x4e, 0x77, 0x51, 0x74]
 
-/-- The deployed circuit's padded wiring, as the Lean builds it. -/
-def circuitSigma : Array Nat := paddedSigma (membership logRows)
+/-- The deployed circuit's padded wiring, as the Lean builds it; a function of `()`: a compiled constant would be
+evaluated when every program importing this module starts. -/
+def circuitSigma (_ : Unit) : Array Nat := paddedSigma (membership logRows)
 
 end Spec.Membership.Data
 

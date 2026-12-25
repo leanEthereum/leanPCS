@@ -138,7 +138,7 @@ structure Ingredients where
   hY : y3 ∉ Set.range (algebraMap K E)
   /-- The claims hold of tables only if F1's verifier accepts their polynomials. -/
   accepts : ∀ (st : Statement) (α s t r x c sum nU nV : E) (cl : Claims) (W : WWords) (T : TWords),
-    claimsAt logRows st.words α s t r x c sum nU nV = some cl → Holds W cl.witness → Holds indexWords cl.wiring →
+    claimsAt logRows st.words α s t r x c sum nU nV = some cl → Holds W cl.witness → Holds (indexWords ()) cl.wiring →
       Holds T cl.copy →
         Membership.F1.Accepts y3 I (F0.stmtOf st) (readW W).1 (readT T).1 α s ![x, c, sum] nU nV t r
   /-- Cells satisfying `P` at a statement's pins spell a witness of the statement. -/

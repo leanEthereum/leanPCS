@@ -124,16 +124,16 @@ theorem index_of_sigmaU (c : Circuit) :
 theorem index_of_sigmaV (c : Circuit) :
     (Index.of c).sigmaV = coefficients (c.logRows + 1) 0 (sigmaValues c.logRows (paddedSigma c)).2 := rfl
 
-theorem deployedIndex_eq : deployedIndex = Index.of (membership logRows) := rfl
+theorem deployedIndex_eq : deployedIndex () = Index.of (membership logRows) := rfl
 
 /-- The deployed `sigmaU` is the coefficients of the padded wiring's first successor values. -/
 theorem deployedIndex_sigmaU :
-    deployedIndex.sigmaU = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1 := by
+    (deployedIndex ()).sigmaU = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1 := by
   rw [deployedIndex_eq, index_of_sigmaU, membership_logRows]
 
 /-- The deployed `sigmaV` is the coefficients of the padded wiring's second successor values. -/
 theorem deployedIndex_sigmaV :
-    deployedIndex.sigmaV = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2 := by
+    (deployedIndex ()).sigmaV = coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).2 := by
   rw [deployedIndex_eq, index_of_sigmaV, membership_logRows]
 
 /-- The first table of `sigmaValues 22` has `2^23` entries. -/
@@ -153,18 +153,18 @@ theorem sigmaValues_snd_getD (L : ℕ) (σ : Array ℕ) {p : ℕ} (hp : p < 2 ^ 
   Base.Novel.getD_ofFn _ hp 0
 
 /-- The deployed `sigmaU` has `2^23` coefficients. -/
-theorem sigmaU_size : deployedIndex.sigmaU.size = 2 ^ 23 := by
+theorem sigmaU_size : (deployedIndex ()).sigmaU.size = 2 ^ 23 := by
   rw [deployedIndex_sigmaU, Base.Ntt.coefficients_size, sigmaValues_fst_size]
 
 /-- The deployed `sigmaV` has `2^23` coefficients. -/
-theorem sigmaV_size : deployedIndex.sigmaV.size = 2 ^ 23 := by
+theorem sigmaV_size : (deployedIndex ()).sigmaV.size = 2 ^ 23 := by
   rw [deployedIndex_sigmaV, Base.Ntt.coefficients_size, sigmaValues_snd_size]
 
 /-- `σ_u`'s coefficients. -/
-def suTab (b : Fin 23 → Bool) : K := deployedIndex.sigmaU.getD (cubeIdx b) 0
+def suTab (b : Fin 23 → Bool) : K := (deployedIndex ()).sigmaU.getD (cubeIdx b) 0
 
 /-- `σ_v`'s coefficients. -/
-def svTab (b : Fin 23 → Bool) : K := deployedIndex.sigmaV.getD (cubeIdx b) 0
+def svTab (b : Fin 23 → Bool) : K := (deployedIndex ()).sigmaV.getD (cubeIdx b) 0
 
 theorem suTab_eq : suTab = fun b : Fin 23 → Bool ↦
     (coefficients 23 0 (sigmaValues 22 (paddedSigma (membership logRows))).1).getD (cubeIdx b) 0 := by
@@ -262,11 +262,11 @@ theorem witness_mle (W : Vector K (2 ^ 26)) (q : Fin 24 → E) :
   rfl
 
 /-- The committed index words, at `24` variables. -/
-def iw : Vector K (2 ^ 24) := indexWords
+def iw : Vector K (2 ^ 24) := indexWords ()
 
 /-- The committed index words: `σ_u`'s coefficients, then `σ_v`'s. -/
 theorem iw_get (i : ℕ) (hi : i < 2 ^ 24) :
-    (iw.get ⟨i, hi⟩ : K) = (deployedIndex.sigmaU ++ deployedIndex.sigmaV).getD i 0 := by
+    (iw.get ⟨i, hi⟩ : K) = ((deployedIndex ()).sigmaU ++ (deployedIndex ()).sigmaV).getD i 0 := by
   simp [iw, indexWords, toWords, Index.table, Vector.get]
   rfl
 

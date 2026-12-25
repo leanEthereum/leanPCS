@@ -351,8 +351,8 @@ def frameS (index : LeanPcs.Commitment) (choice : Security.Membership.Completene
 
 /-- The honest prover of a choice, staged, its stops the choice's. -/
 abbrev proveOf (choice : Security.Membership.CompletenessChoice) : ExceptT IOut Rpm.Comp Proof :=
-  proveAll Rpm.queryPermutation Security.Membership.uniformDraw (failOut choice) deployedIndex choice.statement
-    (cells deployedIndex.circuit choice.witness)
+  proveAll Rpm.queryPermutation Security.Membership.uniformDraw (failOut choice) (deployedIndex ()) choice.statement
+    (cells (deployedIndex ()).circuit choice.witness)
 
 /-- **The staged experiment.** -/
 def expS (adversary : Security.Membership.CompletenessAdversary) : ExceptT IOut Rpm.Comp IOut := do

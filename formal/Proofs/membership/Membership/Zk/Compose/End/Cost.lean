@@ -297,7 +297,7 @@ theorem proveHG_cost {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Na
 /-- **The index's commitment** costs at most `5 · 2^54 + 32`. -/
 theorem indexCommit_cost :
     Common.QueryCostAtMost (Prover.commitH envOps.hash envOps.perm indexShapeD
-      (toWords deployedIndex.vars deployedIndex.table)) envCost (2 ^ 54 * 5 + 32) :=
+      (toWords (deployedIndex ()).vars (deployedIndex ()).table)) envCost (2 ^ 54 * 5 + 32) :=
   LeanPcs.Zk.Calls.commitH_cost hashCost_envOps indexShapeD_valid _
 
 /-- **The index's opening** costs at most `openCalls`. -/

@@ -186,7 +186,7 @@ noncomputable def preAFrom (wc : WCommit) (g : GoodStart) : OracleComp LSpec Run
   let padding ← padL
   let cols := columnsFrom g.1.2.1 padding.toArray
   let m ← midWith wc g.1.1 index
-  let revealed := revealedAt deployedIndex cols.uC cols.vC m.s
+  let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC m.s
   let r ← verifyL g.1.1 index m revealed
   return ⟨g, index, cols, m, revealed, r⟩
 
@@ -351,10 +351,10 @@ theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 122) :
   refine (add_le_add (commitBoundF_s_le (hQ.trans (by norm_num))) (one_div_two_pow 128).le).trans ?_
   rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
   refine ENNReal.ofReal_le_ofReal ?_
-  have hsq : 0 ≤ ((Q : ℝ) + 2 ^ 33) ^ 2 / 2 ^ 198 := by positivity
+  have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 := by positivity
   have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
-  unfold runError Security.Membership.proofCalls
-  push_cast
+  unfold runError Security.Membership.proofCalls at hsq ⊢
+  push_cast at hsq ⊢
   linarith
 
 /-- **`FreshS`, proved**: `s` is in `K` but rarely, within `runError Q`, with no hypothesis. -/
@@ -364,9 +364,9 @@ theorem freshS : FreshS := by
   by_cases hbig : 2 ^ 122 ≤ Q
   · refine (prEvent_le_one _).trans (ENNReal.one_le_ofReal.mpr ?_)
     have hQr : (2 : ℝ) ^ 122 ≤ Q := by exact_mod_cast hbig
-    have hsq : 0 ≤ ((Q : ℝ) + 2 ^ 33) ^ 2 / 2 ^ 198 := by positivity
-    unfold runError Security.Membership.proofCalls
-    push_cast
+    have hsq : 0 ≤ ((Q : ℝ) + Security.Membership.proofCalls) ^ 2 / 2 ^ 198 := by positivity
+    unfold runError Security.Membership.proofCalls at hsq ⊢
+    push_cast at hsq ⊢
     linarith
   · exact (pr_preA_s_le start Q hQ (fun _ s ↦ s ∈ Set.range (algebraMap K E))
       fun _ ↦ prEvent_oodCoord_range_le).trans (sBound_le (not_le.mp hbig))
