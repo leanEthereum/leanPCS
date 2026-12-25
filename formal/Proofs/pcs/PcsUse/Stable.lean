@@ -7,7 +7,7 @@ public import PcsUse.Fs
 
 leanPCS's extractor reads a commitment's words off the Merkle tree under its root, in the hash
 answers of the log (`LeanPcs.wordUnder`: the leaves whose openings climb to the root), then picks
-among that word's candidates (`LeanPcs.Candidates`, at most `listMax0` of them) by the commitment's
+among that word's candidates (`LeanVM.Protocol.EndToEnd.Candidates`, at most `listMax0` of them) by the commitment's
 out-of-domain value. A Fiat–Shamir challenge drawn after the root is known is independent of that
 word: off the bad set `stableBad` of `PcsUse.Fs` (at most three digests an evaluation before,
 `card_stableBad_le`), the word under every root known at a prefix of the transcript is the word under

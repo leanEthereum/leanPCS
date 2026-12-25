@@ -10,7 +10,7 @@ public import Pi1.Complete.Core.Rel.Statement
 
 At a function `g` (the permutation as the run reads it), the honest run of a deployment and a choice: its trace
 (`traceAt`), `C1`'s and the setup's commitments and the seed (`startAt`), and, after `C1`'s commitment, the writer up
-to the bus draw (`busDrawW`) and the bus's four challenges (`busAt`: `c` with `α = c, c², c⁴, c⁸`, `β`, `γ`, Flock's
+to the bus draw (`frontA`) and the bus's four challenges (`busAt`: `c` with `α = c, c², c⁴, c⁸`, `β`, `γ`, Flock's
 first eq coordinate).
 
 The bus draw is degenerate (`Glue.BadBetaAt`) when `β` makes a pulled tuple's fingerprint, or the initial state's,

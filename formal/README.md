@@ -397,7 +397,7 @@ it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 | `Completeness.Natural`, `Run`, `Frame`, `Accept` | the prover and the verifier through monad morphisms; the honest run at a function `g` for the permutation (`walk`); the honest frame's bytes parse back, its openings are accepted (`verifyBytes_honest`), its claims well-formed; **`honest_accepts`**: at any `g` and any coins, every proof the deployed prover makes gives a frame the frame check at `g` accepts, unless the frame's `α` is in `alphaBad` |
 | `Completeness.Experiment`, `End` (on `PcsUse.Honest`) | a run against the lazily sampled permutation of a computation of coins and forward calls is its run at any function agreeing with the final edges (`PcsUse.Honest.bridge`); the experiment traced (`expT_eq`); a choice in scope rejected with a proof made and no degenerate `α` never happens (`zero`); `completeness_of_needs`, `completeness_holds` |
 | `Completeness.Staged` | the deployed prover in `ExceptT`, each stop named (`Fail`: a commitment, `T`'s data, the verifier's refusal, each opening), equal to the prover with its stops forgotten (`proveCellsWith_eq`); the experiment with its stop named (`expI`, `expT_eq_expI`) |
-| `Completeness.Opening`, `Costs`, `Games` | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`openingGame_le`); the honest run's calls (`proveAll_cost`, `honestCalls_le`); the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `LeanPcs.completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
+| `Completeness.Costs`, `Games` (on `PcsUse.Opening`) | a staged game with one honest opening refuses it at most as often as `PcsUse.honestOpeningGame` (`PcsUse.Opening.openingGame_le`); the honest run's calls (`proveAll_cost`, `honestCalls_le`); the experiment guarded by the statement's form (`expG`, `Pr_expI_le`, `expG_cost`), written three ways as a game with one opening (`expG_eqW`, `expG_eqI`, `expG_eqT`): each opening refused at most `LeanPcs.completenessBound (Q + 2^33)` (`Pr_wProve_le`, `Pr_iProve_le`, `Pr_tProve_le`) |
 | `Completeness.BadS`, `Chain`, `Hits` | on the honest stream the reduction refuses only a degenerate `α`, `s` or `t` (`claimsAt_none`, `card_sBad_le`); the bad answers `cBad` (`card_cBad_le`), a degenerate challenge of the honest chain in the transcript a fresh bad answer or a capacity collision (`hit_bad`); the honest run's degenerate stops and the frame check's degenerate `α` are such hits of the record (`always_hit`), at most `(Q + 2^33)/2^160 + (Q + 2^33)²/2^250` (`Pr_chain_le`) |
 | `Completeness.Bound` | the stops that never happen (`always_noStop`: a commitment of a valid shape, a statement in scope well-formed); `Needs` and `needs_holds`, the PCS layer's bound `needsBound` |
 
@@ -474,7 +474,7 @@ frame reusing a simulated proof's commitments or openings is out of scope, "What
 hypothesis**,
 `Membership.Se.simExtractable_holds` within `seBound k Q` (`Membership/Se/`): a reduction to knowledge soundness that
 reruns the setup and emulates the simulator's programming privately, coupled step by step with the experiment
-(`PcsUse.Couple.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
+(`PcsUse.Pr_interp_le`, `Se/Main.lean se_le_ideal`).
 
 ## π1-rec4: knowledge soundness (`Proofs/pi1`)
 
@@ -508,7 +508,7 @@ parts:
 
 | Module | What it proves |
 |---|---|
-| `Pi1.Complete.{Staged,Games,Opening,Openings,Residual,Natural*,Phase}` | the staged prover (`proveWith_eq`), the experiment as games, the three openings accepted but with leanPCS's completeness bound, the honest prover's calls (`≤ 2^33`), the residual at the final edges' function (`completeness_of_coreFacts`) |
+| `Pi1.Complete.{Staged,Games,Openings,Residual,Natural*,Phase}` | the staged prover (`proveWith_eq`), the experiment as games, the three openings accepted but with leanPCS's completeness bound, the honest prover's calls (`≤ 2^33`), the residual at the final edges' function (`completeness_of_coreFacts`) |
 | `Pi1.Complete.Sync`, `Glue.*` | the writer and the verifier's channel synchronised; the verifier on the honest stream phase by phase (`PrefixRun`, `coreFacts_of_rel`): the deterministic core `CoreFacts Bad` from the relations at `t` |
 | `Core.Trace.*` | `traceOf`'s trace exists and satisfies `TraceFacts` (`traceFacts_honest`): the bus balanced on its rows (`busBalanced_of`), `SHA3`'s copies (Flock's rounds = Keccak-f[1600]) |
 | `Core.Flock.*` | Flock's prover against `verifyWalked`: the rounds, the block witness, the skip's interpolation, the lincheck's rows, the terminal and the ring switch's relation (`FlockComplete`) |
