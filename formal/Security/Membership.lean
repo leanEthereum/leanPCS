@@ -302,7 +302,7 @@ def idealWorld (simulator : Simulator) (statement : Statement) (distinguisher : 
 `2^33` (a fresh answer whose challenge would be degenerate: in `K`, a label, near `sNear`; `docs/membership.md` §6.7),
 the challenges drawn after the commitments (`349 / 2^128`: the out-of-domain coordinates in `K`, `α`, `s`, `t`), an
 input guessed before it is asked (`2^-187` a call) and the capacity collisions:
-`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup min(1, ε)/T`,
+`17 (Q + 2^33) / 2^128 + 349 / 2^128 + Q / 2^187 + (Q + 2^90)² / 2^504`; 123.9 bits as `−log₂ sup ε/T`,
 `T = Q + 2^33`. -/
 def zkBound (Q : Nat) : Rat :=
   17 * ((Q : Rat) + proofCalls) / 2 ^ 128 + 349 / 2 ^ 128 + (Q : Rat) / 2 ^ 187 +

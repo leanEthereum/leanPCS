@@ -41,7 +41,7 @@ theorem bounds_eq (Q : Nat) :
 set_option exponentiation.threshold 1024 in
 /-- From `2^160` calls on, `ksBound` is at least one: the frame's term alone is. -/
 theorem one_le_ksBound {Q : Nat} (hQ : ¬ Q < 2 ^ 160) : 1 ≤ Security.Membership.ksBound Q := by
-  have hQ' : (2 : Rat) ^ 153 ≤ (gameCalls Q : ℕ) := by
+  have hQ' : (2 : Rat) ^ 160 ≤ (gameCalls Q : ℕ) := by
     have : 2 ^ 160 ≤ gameCalls Q := by unfold gameCalls; omega
     exact_mod_cast this
   have h3 : 1 ≤ Security.Membership.frameTerm Q := by
