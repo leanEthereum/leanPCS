@@ -132,13 +132,13 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the calldata floor, 64 gas per byte of frame data, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
 
 | Application | Frame data | Gas | PCS claims | Soundness |
 |---|---|---|---|---|
 | Membership: zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 386 bytes | 29,704 | 3 | 125 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 124 bits |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 58,376 | 6 | 124 bits |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,805 | 6 | 124 bits |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
