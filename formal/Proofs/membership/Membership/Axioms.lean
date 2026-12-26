@@ -42,8 +42,11 @@ have their axioms pinned below as well, so that their exact set stays visible.
 /-- info: 'Membership.Tree.treeCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Tree.treeCollision_le
 
-/-- info: 'Membership.Tree.h40Collision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Membership.Tree.h40Collision_le
+/-- info: 'Membership.Tree.leafCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Tree.leafCollision_le
+
+/-- info: 'Membership.Tree.yCollision_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Membership.Tree.yCollision_le
 
 /-- info: 'Membership.Tree.consumer_binds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Membership.Tree.consumer_binds
