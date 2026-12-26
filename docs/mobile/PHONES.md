@@ -16,7 +16,7 @@ M4 Max's figures, re-measured on membership v5f and π2v11, moved by 2% at most 
 |---|---|---|---|
 | **Membership** | a value is a leaf of a SHAKE256-320 Merkle tree of depth 32, without revealing which | 362 B | 28,168 |
 | **Recursion, Slow-Prover/Low-Gas** | 8 leanXMSS signatures verified by leanVM (recursion), π2 in D8t's rows of 8 | 570 B | 41,480 |
-| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,978 |
+| **Recursion, Fast-Prover/High-Gas** | the same, π2 in S32's rows of 32 with the block fold | 834 B | 59,960 |
 
 Fast-Prover/High-Gas is the block fold (`docs/recursion.md` §6: six claims, as Slow-Prover/Low-Gas).
 

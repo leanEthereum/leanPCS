@@ -13,7 +13,7 @@ leanPCS proof frame (`pi2::contract`): it runs π2's verifier on `claim ‖ tran
 three claims (their hashes read from the transcript) and π2's three.
 
 On the real π1-rec4 proofs (`crates/leanvm/univariate/tests/vectors/keccak{8,128}_rec4.txt`): a proof frame of 570 B
-and 41,480 gas in D8t, at 8 and 128 signatures; 834 B and 59,978 gas at 8 signatures in S32
+and 41,480 gas in D8t, at 8 and 128 signatures; 834 B and 59,960 gas at 8 signatures in S32
 ([`AGENTS.md`](../../../AGENTS.md), "Numbers"). Design: [`docs/recursion.md`](../../../docs/recursion.md) (π2, its
 circuit and PIOP) and [`docs/frame.md`](../../../docs/frame.md) (the proof frame).
 
