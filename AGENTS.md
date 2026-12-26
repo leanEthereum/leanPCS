@@ -35,7 +35,7 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v12-block`;
   `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both (transcript
   `leanVM-univar-v4`). π1's and π2's transcripts are one chain with a 40-byte state (`evm_link::chain`: SHAKE256's
-  sponge with its own domain byte `0x02`, so that a chain call is never a SHAKE256 call; the contract runs it with
+  sponge with its own domain byte `0x02`, so that no chain input is a SHAKE256 input; the contract runs it with
   EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4, [`docs/frame.md`](docs/frame.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
   `h40`, SHAKE256-320, 160.0), but the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 (the

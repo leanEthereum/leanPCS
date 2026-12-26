@@ -13,7 +13,8 @@ Reads the vectors `crates/leanvm/rec/tests/{lean_circuit_keccak,lean_d8_circuit,
 be equal.
 
 - `pi2-circuit-diff graph G C…`: π1's recording `G` (`<vector>.graph`) compiled at each circuit file's width.
-- `pi2-circuit-diff sponge C…`: the sponge circuits `sponge_<W>_<n>_<lanes>.circuit`.
+- `pi2-circuit-diff sponge C…`: the sponge circuits, SHAKE256's `sponge_<W>_<n>_<lanes>.circuit` and the chain's
+  `chain_<W>_<n>_<lanes>.circuit`.
 - `pi2-circuit-diff pad P`: `layout::pad_counts`'s vectors.
 - `pi2-circuit-diff deployed`: `Spec.Recursion.deploymentsAgree`, the compiler's circuits of π1's recorded graphs
   (`Spec.Pi1.Data.graph`, `graph8`) = the generated instances' (`Spec.Pi2.Data`), their encoded claims too, and π1's
@@ -160,8 +161,8 @@ def logWidthOf (path : String) : IO Nat := do
   | _ => return 3
 
 /-- `lean_d8_circuit.rs`'s sponge: `n` message bits (every third a fresh constant, `1` at even `i`, then a one and a
-zero), `lanes` lanes read, finished. -/
-def spongeCircuit (logWidth n lanes : Nat) : Layout.Circuit :=
+zero), `lanes` lanes read, finished; SHAKE256's, or the chain's when `chain`. -/
+def spongeCircuit (logWidth n lanes : Nat) (chain : Bool) : Layout.Circuit :=
   let run : BM Finished := do
     initSponge
     let mut msg : Array Compile.Bit := #[]
@@ -170,7 +171,7 @@ def spongeCircuit (logWidth n lanes : Nat) : Layout.Circuit :=
         | 0 => do pure (Compile.Bit.v (← fresh (i % 2 == 0)))
         | 1 => pure .one
         | _ => pure .zero)
-    let _ ← shake256Lanes msg lanes
+    let _ ← if chain then chainLanes msg lanes else shake256Lanes msg lanes
     closeFused
     finish
   (run.run (emptySt logWidth)).1.circuit
@@ -207,8 +208,9 @@ def main (args : List String) : IO UInt32 := do
     Test.runCases "pi2-circuit-diff sponge" circuits fun c ↦ do
       let file := (c.splitOn "/").getLast!
       let name : String := String.ofList (file.toList.take (file.length - ".circuit".length))
-      match (name.splitOn "_").drop 1 |>.map String.toNat! with
-      | [w, n, lanes] => compare c (circuitText (spongeCircuit (Nat.log2 w) n lanes)) c
+      match name.splitOn "_" with
+      | [kind, w, n, lanes] =>
+        compare c (circuitText (spongeCircuit (Nat.log2 w.toNat!) n.toNat! lanes.toNat! (kind == "chain"))) c
       | _ => return false
   | ["pad", p] =>
     let lines ← IO.FS.lines p

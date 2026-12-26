@@ -3,13 +3,14 @@
 //!
 //! **The chain's hash** ([`chain_rate`]) is SHAKE256's sponge (Keccak-f\[1600\], rate 136, capacity 512) with its own
 //! domain byte [`CHAIN_DOMAIN`] in place of SHAKE's `0x1F`: the byte XORed right after the message, `0x80` in the
-//! block's last byte (one byte `0x82` when the message ends one byte short of a block), read as its whole rate after the
-//! last permutation. A message padded with one domain byte is never a message padded with another (the padding is
+//! block's last byte (one byte `0x82` when the message ends one byte short of a block), read as its whole rate after
+//! the last permutation. A message padded with one domain byte is never a message padded with another (the padding is
 //! injective on the pair), so a chain hash and a SHAKE256 hash (leanPCS's trees, claim seeds, `h40`) are never the same
-//! sponge input: in the random-permutation model they are distinct queries, whatever the lengths. The domain byte is
-//! TurboSHAKE's convention (a byte of `0x01 ..= 0x7F`: suffix bits, then `pad10*1`'s first bit) on the full Keccak-f;
-//! `0x02` is the suffix `0`, which no FIPS 202 or SP 800-185 function uses (Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE
-//! `0x1F`, cSHAKE `0x04`, RawSHAKE `0x07`).
+//! sponge input, whatever the lengths: distinct queries of the hash oracle (as in any sponge, a non-final block of one
+//! may still equal a final block of the other). The domain byte is TurboSHAKE's convention (a byte of `0x01 ..= 0x7F`:
+//! suffix bits, then `pad10*1`'s first bit) on the full Keccak-f; `0x02` is the suffix `0`, which no FIPS 202 or SP
+//! 800-185 function uses on byte strings (Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE `0x1F`, cSHAKE `0x04`, RawSHAKE
+//! `0x07`).
 //!
 //! **A step** ([`step`]) hashes the 40-byte state and the bytes sent since the last challenge, as they are: the next
 //! state is the rate's first [`STATE_BYTES`], challenge `k` (`k < count ≤` [`WIDE_MAX`]) the rate's bytes

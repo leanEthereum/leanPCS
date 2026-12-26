@@ -86,7 +86,7 @@ variant is not a proof of another. A 40-byte state makes the chain's collisions 
 capacity is 512 bits); they cost the bound about one bit (`(Q + 2^41)²/2^313`: 156.96 bits without them, 155.98 with
 them, §8). The domain byte keeps the chain apart from leanPCS's trees, claim seeds and `h40`, which are SHAKE256 on the
 same Keccak-f\[1600\]: a message padded with one domain byte is never a message padded with another, so a chain call
-and a SHAKE256 call are distinct sponge inputs, distinct queries in the random-permutation model, at every length
+and a SHAKE256 call are distinct sponge inputs (distinct queries of the hash oracle), at every length
 ([`frame.md`](frame.md) §4).
 
 **π1-rec4** (`KECCAK_REC4`) shapes the challenges for π2, whose cost is Keccak-f (122,880 positions each in D8t):

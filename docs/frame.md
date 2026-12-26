@@ -47,7 +47,7 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   `pcs_verify`, `pcs_statement(claims) = statement`. With `lean_pcs_verifier`: `pcs_claim::lean_pcs::block_proves`.
 - Each PIOP contract reads only its input and its code (no storage, no call: its commitments are code constants, one
   contract a circuit), is straight-line (no `GAS`), needs the draft's `MULFIELD` and EIP-8563's `KECCAKF1600` (its
-  SHAKE256 transcript and the statement's `h40`), and reverts on input of another length, on value, on claim
+  transcript's chain and the statement's `h40`), and reverts on input of another length, on value, on claim
   lengths other than its own, and on a nonempty `piop_key`. Its label absorbs the whole resolved claim (both lengths
   included) before the first challenge.
 
@@ -85,10 +85,11 @@ Keccak-f[1600] as leanPCS's hashes and `h40`, kept apart by its padding, not by 
 its own domain byte `0x02` in place of SHAKE's `0x1F` (the byte right after the message, `0x80` in the block's last
 byte, one byte `0x82` when they meet). A padded message's last nonzero byte before `pad10*1`'s last bit is its domain
 byte, so a message padded with one domain byte is never a message padded with another: no chain input is a tree,
-claim-seed or `h40` input, at any length, and in the random-permutation model a chain call and a SHAKE256 call are
-distinct queries; a step may absorb any number of bytes. The byte follows TurboSHAKE's convention (`0x01 ..= 0x7F`:
-suffix bits, then `pad10*1`'s first bit); `0x02` is the suffix `0`, which no FIPS 202 or SP 800-185 function uses
-(Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE `0x1F`, cSHAKE `0x04`, RawSHAKE `0x07`).
+claim-seed or `h40` input, at any length; a chain call and a SHAKE256 call are distinct sponge inputs (distinct queries
+of the hash oracle; as in any sponge, a non-final block of one may equal a final block of the other, which the Lean's
+sponge-to-permutation step charges), and a step may absorb any number of bytes. The byte follows TurboSHAKE's convention
+(`0x01 ..= 0x7F`: suffix bits, then `pad10*1`'s first bit); `0x02` is the suffix `0`, which no FIPS 202 or SP 800-185
+function uses on byte strings (Keccak-256 `0x01`, SHA-3 `0x06`, SHAKE `0x1F`, cSHAKE `0x04`, RawSHAKE `0x07`).
 
 For the recursion the contract is given π1's three hashes `H_i` (the transcript's first 120 bytes) and hashes π2's
 three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_6)` with `claim_hash(c'_i) = H_i`;
