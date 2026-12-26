@@ -217,7 +217,8 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.96 → 155.98 bits, π2 158.36 →
   157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the Lean's charges (`/2^313` for π1,
   `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The statement: `h40` (SHAKE256-320)
-  collisions, `T²/2^320`, 160.0 bits. The rounds alone (`params/`, openings at `2^-160` a query, two words a commitment
+  collisions, `T²/2^320`, 160.0 bits; membership's message binds `x` and the root likewise
+  (`Membership.Tree.msgCollision_le`, 160.0 bits). The rounds alone (`params/`, openings at `2^-160` a query, two words a commitment
   by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128 signatures,
   159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128 signatures
   ([`docs/recursion.md`](docs/recursion.md)).
