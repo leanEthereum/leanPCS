@@ -20,8 +20,8 @@
 //!
 //! `data = claim || statement (40) || transcript`, [`frame`]: `claim = 32 || 40 || piop || msg` (the key the
 //! contract's address, no `piop_key`; the message the membership statement, `h40("membership-msg", y || root)`),
-//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes. The contract's input is the claim then the transcript,
-//! [`INPUT_LEN`] (322) bytes:
+//! `statement` the claims' `pcs_statement`, the transcript [`TRANSCRIPT_LEN`] (248) bytes. The contract's input is
+//! the claim then the transcript, [`INPUT_LEN`] (322) bytes:
 //!
 //! | bytes      | what                                                                                          |
 //! |------------|-----------------------------------------------------------------------------------------------|

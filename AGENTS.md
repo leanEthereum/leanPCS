@@ -83,11 +83,10 @@ packed into five pinned `K`-words, the message's), relabelled on the half domain
 
 - `crates/membership/quotient`: the statement (`statement`: `y = h40("membership-y", x)`, the leaf
   `h40("membership-leaf", x)`, a node `h40("membership-node", left ‖ right)`, the frame's message
-  `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit
-  (`circuit::membership`) and v5f in the module `v5z` (`half::cell_at`'s
-  placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier (`v5z::verifier::reduce`), its label
-  the frame's resolved claim (`Statement::resolved_claim`); the openings (`opening`); the prover's transforms (`ntt`:
-  AVX-512, AVX2 or NEON) and kernels (`poly`).
+  `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit (`circuit::membership`) and v5f in the module
+  `v5z` (`half::cell_at`'s placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier
+  (`v5z::verifier::reduce`), its label the frame's resolved claim (`Statement::resolved_claim`); the openings
+  (`opening`); the prover's transforms (`ntt`: AVX-512, AVX2 or NEON) and kernels (`poly`).
 - `crates/membership/evm`: the verifier compiled to the PIOP contract (ABI in `src/v5z.rs`). Its input is
   `claim ‖ transcript` (322 B); it returns `pcs_statement` of `W`'s, the index's and `T`'s claims. The circuit's
   commitment is a constant of its code (no storage, no owner: one contract a circuit). It reverts on input of another
@@ -163,7 +162,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Circuit (used of all) | 4,012,481 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** |
-| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
+| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44; v5e) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
 - **The Core Ultra and the Ryzen**, before membership-v5e and π2v11: membership 1.786 s and 2.181 s;
@@ -238,8 +237,10 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   the reference trace.
 - **leanPCS**: every opening byte-equal to `lean_pcs_prover`'s dense one and accepted by `lean_pcs_verifier`
   (`pcs_claim/tests/lean_pcs_reference.rs`; the deployed layouts' paths, `review_deployed_layouts.rs`).
-- **Membership**: the conic's binding, (P5z) with v5c's owners asserted by `Index::new`, the revealed values' rank at
-  full size (`quotient/tests/v5z_hiding.rs`); the masked and pruned layouts cancel the view at full size and at
+- **Membership**: the statement's bytes against Python's `hashlib` (`statement_known_answer`) and the circuit's `h40`
+  (`h40_matches`); a consumer in the test EVM rebuilding the real frame's claim from its stored root and its `y`
+  (`a_consumer_recomputes_the_message`); the conic's binding, (P5z) with v5c's owners asserted by `Index::new`, the
+  revealed values' rank at full size (`quotient/tests/v5z_hiding.rs`); the masked and pruned layouts cancel the view at full size and at
   leanPCS's query counts (`pcs_claim::mask`'s tests).
 - **The recursion**: π1's recorded graph = π1's Rust verifier on the real proofs and on streams that are no proof
   (`leanvm/rec/tests/graph.rs`, `review_recursion.rs`); π2's circuit audited from its description alone, D8t and S32,

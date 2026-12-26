@@ -20,12 +20,14 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   each (64- and 112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. With the depth fixed, a path
   to a leaf not in the tree, or a second `(y, root)` with one `msg`, gives a SHAKE256-320 collision (`T²/2^320`, about
   160 bits; Keccak-256's `2^128` let an attacker who inserts leaves forge a path). The tags cost nothing (constants in
-  the circuit, one block still) and keep the four uses apart, and apart from leanPCS's untagged trees (whose 80-byte
-  parents are a node's `left ‖ right`), the frame's two tags and the transcripts' chain steps of the same lengths (a
-  state's first 32 bytes would have to equal a `tag32`). `msg` is 40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a
+  the circuit, one block still) and keep the four uses apart. Every other SHAKE256-320 call differs in length or tag:
+  membership's own chain steps are 152, 136, 136, 200 and 40 bytes, leanPCS's parents 80 (a node's `left ‖ right`
+  untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the one
+  equal-length `h40`, the frame's statement of two claims (112 bytes), has its own tag, and π1's and π2's chain steps,
+  of any length, would need a state beginning with a `tag32`. `msg` is 40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a
   consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
 - **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two leaves with one tag are a 320-bit
-  collision, and hitting one of `N` given tags a second preimage, `2^320/N`); the PIOP is at 157.3 bits and its zero
+  collision, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3 bits and its zero
   knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's 128-bit target are
   below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte root whole**:
   keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to `2^128`.
@@ -313,7 +315,8 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
 
 ## 8. Tests
 
-- `quotient` (`cargo test --release -p quotient`): `claims_hold_for_a_witness` (true claims, verified openings,
+- `quotient` (`cargo test --release -p quotient`): `statement_known_answer` (the statement's bytes, from Python's
+  `hashlib`), `circuit::tests::h40_matches` (the circuit's `h40` at every tag), `claims_hold_for_a_witness` (true claims, verified openings,
   swapped openings and each changed revealed value fail), `absorbed_errors_fail_the_copy_claim` (cheating provers
   absorbing gate, pin, copy or padding errors into `h` or `P`; the negative control refused by `Index::new`),
   `the_tables_are_laid_out` (masks where §6.4 puts them, zero lanes zero), `the_openings_rows_carry_the_masks`,
@@ -326,4 +329,5 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
 - `evm` (`v5z_tests.rs`, `adversarial.rs`): the contract = the Rust verifier on every input byte flipped (bits 0 and
   7), the honest frame accepted with exactly its `limits.execution` and its statement proven by the three real
   openings (`lean_pcs_verifier`); every statement, `msg`, key and transcript byte, the lengths, degenerate proofs
-  rejected; random inputs; the gas walk; bytecode pins; `gas_report` (ignored).
+  rejected; random inputs; the gas walk; bytecode pins; a consumer (`a_consumer_recomputes_the_message`: the root
+  from storage, `y` from calldata, `msg` by `KECCAKF1600`, the real frame's claim rebuilt); `gas_report` (ignored).

@@ -14,10 +14,10 @@
 //! The product is of the row's first cell `X` (role 0) and `C` (role 2), the rest is `V + Y`. v5z ([`crate::v5z`])
 //! relabels the circuit on the half domain.
 //!
-//! **The public values** are five `K`-words, the frame's message ([`crate::statement::Statement::words`]), each packed from its 64
-//! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
-//! polynomial basis, so the word is the number its bits spell), built after every other row. The first
-//! [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
+//! **The public values** are five `K`-words, the frame's message ([`crate::statement::Statement::words`]), each
+//! packed from its 64 bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the
+//! generator of `K`'s polynomial basis, so the word is the number its bits spell), built after every other row. The
+//! first [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
 //! packed word `k` for `k < 5`, then the constants `0`, `1` and `3`; its output `V = s_k` reads nothing else. The
 //! verifier pins the anchors' `V` cells to those values ([`pinned_cell`], [`crate::v5z::verifier`]); with the
 //! anchor's gate that pins its `C` cell ([`anchor_cell`]), and every cell on its cycle.

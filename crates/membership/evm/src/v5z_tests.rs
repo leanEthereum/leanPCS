@@ -248,8 +248,8 @@ fn the_frames_attacks_are_rejected() {
             assert!(!accepts(&other), "statement byte {byte}");
         }
     }
-    // The claim's lengths: `proof_start` rejects most; `k = 52, m = 20` keeps the length (the key `piop || msg`'s first
-    // 20 bytes, the message the rest), which the contract rejects.
+    // The claim's lengths: `proof_start` rejects some (`52, 20`, `20, 40`); the others it takes give the contract a
+    // 322-byte input (the frame less its statement, wherever the header puts it), which it rejects by its header.
     for (k, m) in [(52, 20), (20, 40), (60, 40), (32, 32), (32, 39), (32, 64)] {
         let mut other = data.clone();
         other[..2].copy_from_slice(&[k, m]);
@@ -485,28 +485,57 @@ fn gas_report() {
     );
 }
 
-/// A consumer of membership frames (`docs/frame.md`): it holds the tree's root (storage slots 0 and 1, the root's
-/// first 32 bytes and its last 8, left-aligned), reads `y` from its own calldata (40 bytes), and recomputes the frame's
-/// message `h40("membership-msg", y || root)` with `KECCAKF1600` (one block: the tag's word, `y`, `root`), which it
-/// would then test with `HASCLAIM(LEANPCS_VERIFIER, …)` on the claim `32 || 40 || key || msg` (not modelled: it returns
-/// the message).
-fn consumer_code() -> Vec<u8> {
-    use evm_link::op::{MSTORE, PUSH0, RETURN, SLOAD, push_usize};
+/// A consumer of membership frames (`docs/frame.md`), for the membership contract at `piop`: it holds the tree's root
+/// (storage slots 0 and 1, the root's first 32 bytes and its last 8, left-aligned), takes `y` as its whole calldata
+/// (40 bytes, else it reverts), recomputes the frame's message `h40("membership-msg", y || root)` with `KECCAKF1600`
+/// (one block: the tag's word, `y`, `root`) and builds the claim `32 || 40 || piop || 0^12 || msg`, which it would
+/// test with `HASCLAIM(LEANPCS_VERIFIER, …)` (not modelled: it returns the claim).
+fn consumer_code(piop: Address) -> Vec<u8> {
+    use evm_link::op::{CALLDATASIZE, JUMPDEST, JUMPI, MLOAD, MSTORE, PUSH0, RETURN, REVERT, SLOAD, push, push_usize};
     use evm_link::sponge::{SHAKE_PAD, Sponge};
+    const EQ: u8 = 0x14;
     const ROOT_AT: usize = 0x100;
-    let mut code = [&[PUSH0, SLOAD][..], &push_usize(ROOT_AT), &[MSTORE]].concat();
+    const CLAIM_AT: usize = 0x200;
+    // `y` is the calldata, 40 bytes: else revert.
+    let mut code = vec![CALLDATASIZE];
+    code.extend(push_usize(40));
+    code.push(EQ);
+    const PUSH1: u8 = 0x60;
+    let jump_at = code.len();
+    code.extend([PUSH1, 0, JUMPI, PUSH0, PUSH0, REVERT]);
+    code[jump_at + 1] = code.len() as u8;
+    code.push(JUMPDEST);
+    code.extend([&[PUSH0, SLOAD][..], &push_usize(ROOT_AT), &[MSTORE]].concat());
     code.extend([&push_usize(1)[..], &[SLOAD], &push_usize(ROOT_AT + 32), &[MSTORE]].concat());
     let mut sponge = Sponge::fresh(0, SHAKE_PAD);
     sponge.absorb_const(&quotient::statement::tag32(quotient::statement::MSG_TAG));
     sponge.absorb_calldata(0, 40);
     sponge.absorb_memory(ROOT_AT, 40);
     code.extend(sponge.finish());
-    code.extend([&push_usize(40)[..], &[PUSH0, RETURN]].concat());
+    // The claim: `32, 40`, the address and 10 of the 12 zero bytes in one word; the message (the state's first 40
+    // bytes) after the last two.
+    let mut head = [0u8; 32];
+    head[..2].copy_from_slice(&[32, 40]);
+    head[2..22].copy_from_slice(&piop.0.0);
+    code.extend([&push(&head)[..], &push_usize(CLAIM_AT), &[MSTORE]].concat());
+    for at in [0, 32] {
+        code.extend(
+            [
+                &push_usize(at)[..],
+                &[MLOAD],
+                &push_usize(CLAIM_AT + MSG_AT + at),
+                &[MSTORE],
+            ]
+            .concat(),
+        );
+    }
+    code.extend([&push_usize(MSG_AT + 40)[..], &push_usize(CLAIM_AT), &[RETURN]].concat());
     code
 }
 
-/// The consumer, given the honest proof's root in its storage and `y` in its calldata, recomputes exactly the message
-/// of the frame `LEANPCS_VERIFIER` accepts; another `y` or another root gives another message.
+/// The consumer, given the honest proof's root in its storage and `y` in its calldata, rebuilds exactly the claim of
+/// the frame `LEANPCS_VERIFIER` accepts; another `y` or another root gives another message, a `y` of another length
+/// reverts.
 #[test]
 fn a_consumer_recomputes_the_message() {
     let (index, statement, proof, _) = &*HONEST;
@@ -520,18 +549,28 @@ fn a_consumer_recomputes_the_message() {
         last[..8].copy_from_slice(&root[32..]);
         [(0, root[..32].try_into().unwrap()), (1, last)]
     };
-    let consumer = consumer_code();
+    let consumer = consumer_code(PIOP);
     let outcome = evm_link::machine::call(&consumer, &storage(&root), &y);
-    assert_eq!(outcome.output.as_deref(), Some(&data[MSG_AT..MSG_AT + 40]));
-    println!("the consumer's message: {} gas of execution", outcome.execution);
+    assert_eq!(outcome.output.as_deref(), Some(&data[..MSG_AT + 40]));
+    println!("the consumer's claim: {} gas of execution", outcome.execution);
     for at in [0, 39] {
         let (mut other_y, mut other_root) = (y, root);
         other_y[at] ^= 1;
         other_root[at] ^= 1;
         for (y, root) in [(other_y, root), (y, other_root)] {
-            let output = evm_link::machine::call(&consumer, &storage(&root), &y).output;
-            assert_eq!(output.as_deref(), Some(&quotient::statement::msg_of(&y, &root)[..]));
-            assert_ne!(output.as_deref(), Some(&statement.msg[..]));
+            let output = evm_link::machine::call(&consumer, &storage(&root), &y)
+                .output
+                .expect("a claim");
+            assert_eq!(output[MSG_AT..], quotient::statement::msg_of(&y, &root));
+            assert_ne!(output[..], data[..MSG_AT + 40]);
         }
+    }
+    for len in [0, 32, 39, 41, 64] {
+        let calldata: Vec<u8> = y.iter().copied().cycle().take(len).collect();
+        assert_eq!(
+            evm_link::machine::call(&consumer, &storage(&root), &calldata).output,
+            None,
+            "{len}"
+        );
     }
 }

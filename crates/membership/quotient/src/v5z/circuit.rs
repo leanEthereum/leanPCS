@@ -11,7 +11,7 @@
 //! (the gate holds), drawn per proof ([`super::prover::Randomness`]). They make the revealed values uniform
 //! (`docs/membership.md`); the masked layouts do not need them.
 //!
-//! **Pins**: the eleven anchors' `V` cells ([`pinned_cell`]), `ũ`-positions at `point(2k + 1)`.
+//! **Pins**: the eight anchors' `V` cells ([`pinned_cell`]), `ũ`-positions at `point(2k + 1)`.
 
 use std::sync::OnceLock;
 
