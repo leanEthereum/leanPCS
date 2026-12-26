@@ -141,7 +141,7 @@ Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is
 |---|---|---|---|---|---|
 | Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
 | Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
-| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,978 | 6 | 155 bits | none |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,960 | 6 | 155 bits | none |
 
 *Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
 
