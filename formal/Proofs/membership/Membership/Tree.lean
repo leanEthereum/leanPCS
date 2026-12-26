@@ -114,7 +114,8 @@ theorem PathRun.length {T : PermutationTranscript} {dirs : Nat} :
 /-- **The path computed in a game is the path by runs of its transcript.** -/
 theorem always_recorded_pathWith (dirs : Nat) :
     ∀ (i : Nat) (ss : List Spec.Bytes) (node : Spec.Bytes),
-      Always (recorded (pathWith Rpm.queryPermutation dirs i ss node)) fun p ↦ PathRun (commitQueries p.2) dirs i ss node p.1
+      Always (recorded (pathWith Rpm.queryPermutation dirs i ss node)) fun p ↦
+        PathRun (commitQueries p.2) dirs i ss node p.1
   | i, [], node => by
     show Always (recorded (pure node : Rpm.Comp Spec.Bytes)) _
     rw [recorded_pure]
