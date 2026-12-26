@@ -63,7 +63,7 @@ theorem length_stateOfA (a : RateAns) : (stateOfA a).length = Spec.Pi1.stateByte
 /-- A rate list's entries' first `40` bytes. -/
 theorem getD_map_take (l : List Bytes) (k n : ℕ) : (l.map (·.take n)).getD k [] = (l.getD k []).take n := by
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases l[k]? <;> rfl
+  rcases l[k]? with _ | x <;> simp
 
 theorem chalAtRate_zero (a : RateAns) : chalAtRate a 0 = Pi1.challengeOf (stateOfA a) := by
   unfold chalAtRate Spec.Pi1.challengeAt Spec.Pi1.challengeOf stateOfA

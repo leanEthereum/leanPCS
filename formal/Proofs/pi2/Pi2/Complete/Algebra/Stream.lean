@@ -177,7 +177,8 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
 
 /-- A chain hash's rate's first `40` bytes are its state. -/
 theorem take_rg (data : Bytes) :
-    (Id.run (Spec.Pi1.chainRateWith (pg g) data)).take Pi1.stateBytes = Id.run (Spec.Pi1.chainStateWith (pg g) data) :=
+    List.take Pi1.stateBytes (Spec.Pi1.chainRateWith (pg g) data : Id Bytes) =
+      (Spec.Pi1.chainStateWith (pg g) data : Id Bytes) :=
   rfl
 
 /-- **The honest stream at a permutation**, either fold: `streamOf`. -/
@@ -186,8 +187,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
   unfold streamWith streamOf foldTail
   have hr : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (StateT.run x c) = runC x c := fun _ _ _ ↦ rfl
   simp only [hr, runC_bind, runC_send, runC_liftChan, Id.run, wWordsOf, Base.id_bind,
-    id_map, Base.id_pure, Chan.init, List.nil_append, zero_add,
-    List.append_nil, qWordsOf, hCOf, qCOf,
+    id_map, Base.id_pure, Chan.init, List.nil_append, zero_add, qWordsOf, hCOf, qCOf,
     gammasAt, kg, comBytes, Instance.spec, Pi1.seedWith]
   obtain ⟨F, hF⟩ : ∃ F, (VerifierSpec.of inst.circuit).fold = F := ⟨_, rfl⟩
   rw [hF]
@@ -196,8 +196,7 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
       (Membership.padTo w (2 ^ inst.circuit.logN))))) with _ | wCom
   · simp only [runC_failure, Base.id_pure, Option.map_none]
   · simp only [runC_bind, runC_send, runC_liftChan, Base.id_bind,
-      id_map, Base.id_pure, runC_sample, runC_samplePair, chalOf, take_rg, slice_same, ← List.length_append,
-      slice_zero_length, List.append_nil]
+      id_map, Base.id_pure, runC_samplePair, chalOf, take_rg, ← List.length_append, slice_zero_length]
     split
     next qCom hQ =>
       cases F <;>
