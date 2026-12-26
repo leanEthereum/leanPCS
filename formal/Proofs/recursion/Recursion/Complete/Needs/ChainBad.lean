@@ -16,7 +16,7 @@ message `m`, given the evaluations `H` before it, is bad when
 
 * `alphaB`: its challenge is a degenerate `α` (`Pi2.Complete.alphaBad`) of π2's circuit at π1's setup commitment read
   off `H` (`c1At`: leanPCS's honest commitment of π1's setup words, recomputed from `H`'s answers);
-* `tB`: `m` starts with the state of an earlier SHAKE256 answer to a message (`prevOf`: the `γ`-message, whose first
+* `tB`: `m` starts with the state of an earlier chain answer to a message (`prevOf`: the `γ`-message, whose first
   `40` bytes are `α`'s state), and its challenge is a degenerate `t` (`Pi2.Complete.Alg.tBad`) at that `α`, at the
   circuit `H` gives;
 * `leafB`: its state begins a leaf of π1's setup commitment (fixed by the program);

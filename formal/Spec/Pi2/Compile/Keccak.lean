@@ -1,6 +1,7 @@
 module
 
 public import Spec.Pi2.Compile.Units
+public import Spec.Chain
 
 /-!
 # π2's compiler: Keccak-f and the SHAKE256 sponges as rows
@@ -8,9 +9,10 @@ public import Spec.Pi2.Compile.Units
 `crates/leanvm/rec/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
 `crates/leanvm/rec/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and
 `crates/leanvm/rec/src/circuit/keccak.rs` (`Sponge`: the blocks, later blocks XORed into the rate at the bits' own XOR
-slots where they have one, `shake256_lanes`, `close_fused`): SHAKE256 of a message, its first lanes
-(`shake256Lanes`, padding byte `0x1F`): at five lanes SHAKE256-320 (the claim hashes' `h40`) and the transcript chain's
-40-byte state, at more the chain's rate. The round constants, rotations and lane permutation are Keccak's (`keccakRC`,
+slots where they have one, `shake256_lanes`, `chain_lanes`, `close_fused`): a sponge of a message with a domain byte,
+its first lanes: SHAKE256's (`shake256Lanes`, `0x1F`) at five lanes, SHAKE256-320 (the claim hashes' `h40`), and the
+transcript chain's (`chainLanes`, `Spec.Chain.chainDomain = 0x02`), at five lanes its 40-byte state, at more its
+rate. The round constants, rotations and lane permutation are Keccak's (`keccakRC`,
 `keccakRho`, `keccakPi`).
 -/
 
@@ -282,15 +284,15 @@ def closeFused : BM Unit := do
 /-- SHAKE256's padding's first byte (`evm_link::sponge::SHAKE_PAD`: its suffix `1111`, then pad10*1). -/
 def shakeDomain : UInt8 := 0x1F
 
-/-- **A fresh sponge's blocks of `message`** (pad10*1 after its last bit, its first byte `shakeDomain`; its first block
-the input itself, later ones XORed into the state), the last permutation making `lanes` lanes, a later block the whole
-state (`Sponge::absorb`). -/
-def absorb (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
+/-- **A fresh sponge's blocks of `message`** (pad10*1 after its last bit, its first byte the domain byte `domain`; its
+first block the input itself, later ones XORed into the state), the last permutation making `lanes` lanes, a later
+block the whole state (`Sponge::absorb`). -/
+def absorb (domain : UInt8) (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
   let total := message.size / rateBits + 1
   let paddedLen := total * rateBits
   let bitOf := fun (i : Nat) ↦
     if i < message.size then message.getD i .zero
-    else if (i < message.size + 8 && (shakeDomain >>> (i - message.size).toUInt8) &&& 1 == 1) ||
+    else if (i < message.size + 8 && (domain >>> (i - message.size).toUInt8) &&& 1 == 1) ||
         i == paddedLen - 1 then
       Bit.one
     else Bit.zero
@@ -319,10 +321,16 @@ def absorb (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
 def stateLanes : Nat := 5
 
 /-- **SHAKE256 of `message`** (`Sponge::shake256_lanes`; bits in byte order, low bit first): its first `lanes` lanes
-after the last permutation, `64 · lanes` values. At five lanes SHAKE256-320 and the transcript chain's 40-byte state
-(`transcript::chain_rate`), at more (`≤ 17`) the rest of the chain's rate. -/
+after the last permutation, `64 · lanes` values; at five lanes SHAKE256-320. -/
 def shake256Lanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
-  let st ← absorb message lanes
+  let st ← absorb shakeDomain message lanes
+  return st.extract 0 (64 * lanes)
+
+/-- **The chain's hash of `message`** (`Sponge::chain_lanes`, `evm_link::chain::chain_rate`; bits in byte order, low bit
+first): the sponge with `Spec.Chain.chainDomain`, its first `lanes` lanes after the last permutation, `64 · lanes`
+values. At five lanes the chain's 40-byte state, at more (`≤ 17`) the rest of its rate. -/
+def chainLanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
+  let st ← absorb Spec.Chain.chainDomain message lanes
   return st.extract 0 (64 * lanes)
 
 /-- A byte's bits, low first, as constants. -/
