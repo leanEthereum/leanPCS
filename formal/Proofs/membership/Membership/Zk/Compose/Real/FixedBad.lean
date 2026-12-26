@@ -26,7 +26,7 @@ open Classical in
 theorem card_fixedBad_le (S : Finset E) (H : Evals) (m : Bytes) :
     Fintype.card {d // fixedBad S H m d} ≤ S.card * 2 ^ 128 := by
   rw [Fintype.card_subtype]
-  have h := Membership.Soundness.card_chalOf_mem_le (fun e ↦ e ∈ S)
+  have h := PcsUse.ShakeChain.card_chalOf_mem_le (fun e ↦ e ∈ S)
   have h2 : (Finset.univ.filter fun e : E ↦ e ∈ S).card ≤ S.card :=
     Finset.card_le_card fun e he ↦ (Finset.mem_filter.mp he).2
   convert h.trans (Nat.mul_le_mul_right _ (by convert h2)) using 3

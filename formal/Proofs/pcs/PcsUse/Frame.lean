@@ -38,11 +38,6 @@ theorem length_keccak256 (x : Bytes) : (keccak256 x).length = 32 := by
   show (Spec.Keccak.digestBytes _).length = 32
   simp [Spec.Keccak.digestBytes, List.length_flatMap, LeanPcs.Protocol.KeccakHash.wordBytes_length]
 
-/-- `tag32 tag` has `32` bytes. -/
-theorem tag32_length (tag : Bytes) : (Frame.tag32 tag).length = 32 := by
-  simp only [Frame.tag32, Frame.tagBytes, List.length_append, List.length_take, List.length_replicate]
-  omega
-
 /-- `h40` has 40 bytes. -/
 theorem length_h40 (tag x : Bytes) : (Frame.h40 tag x).length = 40 := by
   rw [Frame.h40_eq]

@@ -303,9 +303,6 @@ theorem card_chalBad (H : Evals) (x : Bytes) :
 
 end Count
 
--- `card_chalOf_mem_le` was here; `Membership.Zk.Compose.FixedBad` still names it from this namespace.
-export PcsUse.ShakeChain (card_chalOf_mem_le)
-
 /-! ### The bad answers -/
 
 theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H m)).card ≤ H.length + 1 := by
