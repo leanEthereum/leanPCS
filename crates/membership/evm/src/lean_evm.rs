@@ -10,7 +10,7 @@
 
 use evm_link::machine::Chain;
 use quotient::circuit::{LOG_ROWS, membership, membership_inputs};
-use quotient::statement::{DEPTH, Secret, key_of};
+use quotient::statement::{DEPTH, KEY_BYTES, MSG_BYTES, Secret, key_of};
 use quotient::v5z::NAME;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
@@ -101,7 +101,7 @@ fn write_lean_evm_graph() {
     }
     out.push_str(&format!("seed {}\n", hex(&[NAME, &words[0], &words[1]].concat())));
     out.push_str(&format!(
-        "seedLen {CLAIM_BYTES}\nkey 32\nmsg 64\ninputLen {INPUT_LEN}\n"
+        "seedLen {CLAIM_BYTES}\nkey {KEY_BYTES}\nmsg {MSG_BYTES}\ninputLen {INPUT_LEN}\n"
     ));
 
     // An honest proof, and calldata around it.

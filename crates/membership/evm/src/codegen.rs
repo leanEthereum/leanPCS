@@ -20,7 +20,7 @@ use evm_link::{LeanClaimWords, Options, StatementSpec};
 use crate::record::{Graph, Node};
 
 /// The transcript's memory, below the slots (`quotient::transcript`: a SHAKE256-320 chain): the seed's label (the name,
-/// the circuit's commitment, the resolved claim: from `32 − L` to 194), read in place (`evm_link::sponge::absorb`
+/// the circuit's commitment, the resolved claim: from `32 − L` to 170), read in place (`evm_link::sponge::absorb`
 /// reads 31 bytes past a message and writes none of it: the padding is a constant); the sponge's state, 200 bytes at
 /// [`STATE`], whose first 40 are the chain's state from one hash to the next; a chain message (the state, then the
 /// scalars' words) at [`MESSAGE`], read likewise, within the transcript's memory.
