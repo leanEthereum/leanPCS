@@ -26,7 +26,7 @@ open Spec.Field Spec.Pi2.Layout Builder
 /-- The positions π2's circuit must fit (`FIT_LOG_N`). -/
 def fitLogN : Nat := 24
 
-/-- The bytes of the first block a hash's message holds after its 40-byte state (`KECCAK_RATE − STATE_BYTES`). -/
+/-- The bytes of the first block a hash's message holds after its 40-byte state (`primitives::hash::RATE − STATE_BYTES`). -/
 def firstBlockBytes : Nat := 136 - 40
 
 /-- `be_bits(bit, first, nbytes)`: the big-endian integer's bits as `(exponent, value)`. -/

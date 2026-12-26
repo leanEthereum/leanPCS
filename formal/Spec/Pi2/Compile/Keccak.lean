@@ -279,7 +279,7 @@ def closeFused : BM Unit := do
     place r role z
   closeOnes
 
-/-- SHAKE256's padding's first byte (`SHAKE_DOMAIN`, `transcript::CHAIN_PAD`: its suffix `1111`, then pad10*1). -/
+/-- SHAKE256's padding's first byte (`evm_link::sponge::SHAKE_PAD`: its suffix `1111`, then pad10*1). -/
 def shakeDomain : UInt8 := 0x1F
 
 /-- **A fresh sponge's blocks of `message`** (pad10*1 after its last bit, its first byte `shakeDomain`; its first block
