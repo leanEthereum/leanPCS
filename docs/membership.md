@@ -13,25 +13,26 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
 
 ## 1. Statement and circuit
 
-- **Statement** (`quotient::statement`): `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`, its first 80 bytes
-  (one Keccak-f): the leaf its first 40 bytes, which are `h40("membership-x", x)`, and the tag `y` its last 40; a
-  32-step path from the leaf to `root`, each node `h40("membership-node", left ‖ right)`; and the frame's message
-  `msg = h40("membership-msg", y ‖ root)`, the one public value; `h40(tag, m)` the frame's SHAKE256-320 of `tag32 ‖ m`
-  ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 34 hashes, one Keccak-f each (64- and
-  112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. Over `π` the Lean proves, each within
-  about `T²/2^320` (160.0 bits; `Membership.Tree`, outside `EipFormal.theorems_hold`): the message binds `(y, root)`,
-  the leaf binds `x` (a SHAKE256-320 collision), `y` binds `x` (a collision on bytes 40 to 79 of the permutation's
-  output, `yCollision_le`), the tree binds the leaf at a given position, and composed, a witness's message equal to a
-  consumer's, whose root is the tree's along the witness's directions from a 40-byte leaf `L`, has the consumer's `y`
-  and root and the leaf `L` (`consumer_binds`); at the fixed Keccak-f[1600] this is SHAKE256's collision resistance,
-  which no theorem bounds (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must be a real
-  leaf: an empty slot's filler must not be the leaf of a known `x`, and a path to a filler is a preimage of it,
-  `2^320`. The tags cost nothing (constants in the circuit, one block still) and keep the three uses apart. Every
-  other SHAKE256-320 call differs in length or tag: leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves
-  512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the frame's statement has its own
-  tag and an odd length; the transcripts' chains (membership's, π1's, π2's) are another sponge, their domain byte `0x02`
-  ([`frame.md`](frame.md) §4), whatever their lengths. `msg` is 40 bytes,
-  within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
+- **Statement** (`quotient::statement`): `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`, its first 80 bytes (one
+  Keccak-f): the leaf its first 40 bytes, which are `h40("membership-x", x)`, and the tag `y` its last 40 (bytes `40 ..
+  80` of the same call, not an `h40`: no tool may publish the 80 bytes as the leaf); a 32-step path from the leaf to
+  `root`, each node `h40("membership-node", left ‖ right)`; and the frame's message `msg = h40("membership-msg", y ‖
+  root)`, the one public value; `h40(tag, m)` the frame's SHAKE256-320 of `tag32 ‖ m` ([`frame.md`](frame.md)), `x` 32
+  bytes, `y`, the siblings, `root` and `msg` 40: 34 hashes, one Keccak-f each (64- and 112-byte inputs), which a
+  contract computes with EIP-8563's `KECCAKF1600`. Over `π` the Lean proves, each within about `T²/2^320` (160.0 bits;
+  `Membership.Tree`, outside `EipFormal.theorems_hold`): the message binds `(y, root)`, the leaf binds `x` (a
+  SHAKE256-320 collision), `y` binds `x` (a collision on bytes 40 to 79 of the permutation's output, `yCollision_le`),
+  the tree binds the leaf at a given position, and composed, a witness's message equal to a consumer's, whose root is
+  the tree's along the witness's directions from a 40-byte leaf `L`, has the consumer's `y` and root and the leaf `L`
+  (`consumer_binds`); at the fixed Keccak-f[1600] this is SHAKE256's collision resistance, which no theorem bounds
+  (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must be a real leaf: an empty slot's
+  filler must not be the leaf of a known `x`, and a path to a filler is a preimage of it, `2^320`. The tags cost nothing
+  (constants in the circuit, one block still) and keep the three uses apart. Every other SHAKE256-320 call differs in
+  length or tag: leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 ·
+  2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the frame's statement has its own tag and an odd length; the
+  transcripts' chains (membership's, π1's, π2's) are another sponge, their domain byte `0x02` ([`frame.md`](frame.md)
+  §4), whatever their lengths. `msg` is 40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and
+  recomputes it ([`frame.md`](frame.md) §5).
 - **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two `x` with one tag are a collision on 320
   bits of one permutation's output, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3
   bits and its zero knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's
@@ -85,8 +86,9 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 `< 3n'`, `q < 2n'` (two digits), `h ≤ n' − 2`. The honest `q`'s coefficient `n'` is cancelled by the `b` correction:
 `b D_u D_v` added to `q`'s values, `b ∈ E` solving `b((D_u D_v)_{n'} + c_u c_v) = q_{n'} + q_{2n'}`, `B_1 = b`
 (the index keeps the denominator's three scalars; completeness error `≤ 2/|E|`).
- **Transcript** (`quotient::transcript`): the PIOPs' one chain (`evm_link::chain`, [`frame.md`](frame.md) §4: SHAKE256's
-sponge with the domain byte `0x02`, so no chain call is a SHAKE256 call), its state 40 bytes. The seed is the chain's
+
+**Transcript** (`quotient::transcript`): the PIOPs' one chain (`evm_link::chain`, [`frame.md`](frame.md) §4: SHAKE256's
+sponge with the domain byte `0x02`, so no chain input is a SHAKE256 input), its state 40 bytes. The seed is the chain's
 state of the label `"membership-v5g" ‖ IV ‖ resolved claim (74)` (128 bytes), the IV the chain's state of
 `"membership-iv-v5g" ‖ index root (40) ‖ index answer (24)`, a constant of the contract. A step hashes the state and the
 stream's bytes sent since the last challenge, as the frame's transcript holds them (a root's 40 bytes, a scalar's 24);
@@ -168,7 +170,7 @@ have one denominator and `ε_r = ε_s` cancels for every `α` (`Index::new` refu
 
 **On the membership circuit** it holds by structure (a row's output cycle holds its unowned `V` cell; the zero, one
 and three cycles and the anchors' chains seed the constants; padding rows are fixed points, double poles): `half::peel`
-resolves all 4,194,312 terms (rows and pins), `d = 363,654`, `half::seeded` agrees, and `Index::new` asserts it
+resolves all 4,194,312 terms (rows and pins), `d = 588,996`, `half::seeded` agrees, and `Index::new` asserts it
 (`v5z::circuit::pole_condition_holds`).
 
 ## 6. Zero knowledge over plain WHIR

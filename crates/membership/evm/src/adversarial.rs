@@ -518,8 +518,8 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
 /// The code's straight line: a stack far from its limit, every jump to the one revert, after it, deployable size, the
 /// gas revm charges equal to an independent pricing of each instruction, and the hashes of the contract's statement:
 /// SHAKE256-320 of each of the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32`, then of the
-/// statement's `tag32` and the three 40-byte hashes (`h40`, a permutation a block of each padded input). Prints both
-/// contracts' gas by opcode:
+/// statement's `tag32`, the three 40-byte hashes and the count byte (`h40`, a permutation a block of each padded
+/// input). Prints both contracts' gas by opcode:
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {
@@ -569,7 +569,7 @@ fn gas_by_opcode() {
         let mut hashes: Vec<usize> = (0..3)
             .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
             .collect();
-        hashes.push(blocks(3 * evm_link::wire::H40_BYTES));
+        hashes.push(blocks(3 * evm_link::wire::H40_BYTES + 1));
         // Every permutation is the transcript's or the statement's: the chain's five in both contracts (the seed's,
         // one a step on 64 bytes, two on the revealed values' 120), then the statement's.
         let chain = returning.permutations;

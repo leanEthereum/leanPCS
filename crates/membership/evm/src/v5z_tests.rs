@@ -455,7 +455,7 @@ fn gas_report() {
     let claim_blocks: usize = (0..3).map(|k| blocks(evm_link::wire::lean_claim_len(vars[k]))).sum();
     println!(
         "KECCAKF1600: {claim_blocks} for the claims' h40, {} for the statement's",
-        blocks(3 * evm_link::wire::H40_BYTES)
+        blocks(3 * evm_link::wire::H40_BYTES + 1)
     );
     println!("claims     : 3 (witness on W, wiring, copy on T)");
     println!(
