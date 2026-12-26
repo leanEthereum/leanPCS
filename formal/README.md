@@ -371,7 +371,7 @@ most two runners at a time; the time to start (until `main`), the wall time and 
 | `eip-vectors` | 96 of 96 checks pass | 0.2 s | 0.03 s | 9 MB |
 | `evm-graph-diff` (membership, D8t, S32) | 42, 53, 54 cases agree (membership's graph of 486 nodes; π2's at 8 signatures, `PI2_VECTOR`'s default, 1,181 and 2,434 nodes; `Data/{D8t,S32}Graph.lean` hold the 128-signature graphs, 1,236 and 2,452) | 0.1 s | 0.1 s | 15 MB |
 | `membership-differential VECTORS --prover --index --evm FILE` | 571 cases in 8 groups agree, 0 disagree | 0.2 s | 50 s | 4.2 GB |
-| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 551 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 16 min | 26 GB |
+| `membership-differential FULL --prover --index` (`--full` vectors: the deployed circuit's honest proof too) | 551 cases in 7 groups agree, 0 disagree; the 4 honest proofs of the group `Q` (the honest prover's cases) byte for byte, the deployed circuit's included | 0.2 s | 15 min | 26 GB |
 | `membership-data-check` | the circuit (`4,012,481` rows used; peel: `4,194,312` terms resolved) and the index commitment agree | 0.4 s | 27 s | 2.9 GB |
 | `eip-check-wiring` | `wiringCheck: true` | 0.2 s | 60 s | 5.3 GB |
 | `pi1-differential` | 48 vectors, 14 terminal vectors, 261 table lines, 3 row seeds, 2 graphs: 0 failures | 0.7 s | 27 s | 113 MB |
