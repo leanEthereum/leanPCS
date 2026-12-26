@@ -1,9 +1,10 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The transcript chain's SHAKE256 sponge (`circuit::keccak`, `Sponge::shake256_lanes`, padding `0x1F`) on D8t's
-//! Keccak-f (`keccak8`, rows of 8) and S32's (`keccak32`, rows of 32) as vectors of `formal/`'s `pi2-circuit-diff`
-//! runner (`formal/Proofs/all/Test/Pi2CircuitDiff.lean`, `sponge`): the sponge of `n` message bits (every third a fresh
-//! constant, then a one and a zero, as the runner builds them; 32, 135, 136, 137 and 288 bytes), `lanes` lanes read,
-//! finished, as `support::circuit_text`. The Lean compiler's sponge must print the same circuit.
+//! The circuit's SHAKE256 sponge (`circuit::keccak`, `Sponge::shake256_lanes`, padding `0x1F`; the chain's,
+//! `Sponge::chain_lanes`, differs in that byte alone) on D8t's Keccak-f (`keccak8`, rows of 8) and S32's (`keccak32`,
+//! rows of 32) as vectors of `formal/`'s `pi2-circuit-diff` runner (`formal/Proofs/all/Test/Pi2CircuitDiff.lean`,
+//! `sponge`): the sponge of `n` message bits (every third a fresh constant, then a one and a zero, as the runner builds
+//! them; 32, 135, 136, 137 and 288 bytes), `lanes` lanes read, finished, as `support::circuit_text`. The Lean
+//! compiler's sponge must print the same circuit.
 //!
 //! `LEAN_CIRCUIT_OUT=dir cargo test --release -p leanvm_rec --test lean_d8_circuit -- --ignored --nocapture`
 

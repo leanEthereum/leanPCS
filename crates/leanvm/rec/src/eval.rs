@@ -1,4 +1,4 @@
-// Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of the SHAKE256
+// Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of the
 // chain `leanvm_statement::transcript::ChainChannel` (adapted there from leanVM 42422001's transcript). MIT OR
 // Apache-2.0; see AGENTS.md.
 //! The inner verifier's graph evaluated on a real proof: every node's value, as `π2`'s witness generator needs it
