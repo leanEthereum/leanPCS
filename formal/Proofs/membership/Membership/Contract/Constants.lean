@@ -36,8 +36,8 @@ theorem pinWeights_eq : pinWeights = pinWeightsK := by
   rw [e, Base.KernelMul.inv_eq_with, Base.KernelMul.mul_fun_eq]
   decide +kernel
 
-/-- For pins `9` and `10`, the weight times the anchor value is `pinConstK k`. -/
-theorem pinConst_eq (k : Nat) (hk : k = 9 ∨ k = 10) : pinWeights.getD k 0 * anchorValues [] k = pinConstK k := by
+/-- For pins `6` and `7`, the weight times the anchor value is `pinConstK k`. -/
+theorem pinConst_eq (k : Nat) (hk : k = 6 ∨ k = 7) : pinWeights.getD k 0 * anchorValues [] k = pinConstK k := by
   rw [pinWeights_eq]
   rcases hk with rfl | rfl <;> decide +kernel
 

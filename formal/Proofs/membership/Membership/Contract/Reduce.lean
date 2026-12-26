@@ -119,18 +119,18 @@ local notation "MUL" => mul_val replayable nodeIndex_sound data
 local notation "ADD" => add_val replayable nodeIndex_sound data
 local notation "CNST" => cnst_spec replayable nodeIndex_sound data
 
-/-- **The leaves hold `I`**: the statement's eight words, the challenges, the five values. -/
+/-- **The leaves hold `I`**: the statement's five words, the challenges, the five values. -/
 structure LeafOK (data : Bytes) (I : Vals) : Prop where
-  s : ∀ k < 8, V data (leaves₀.s.getD k 0) = ofK (I.words.getD k 0)
-  α : V data 15 = I.α
-  sp : V data 20 = I.s
-  x : V data 21 = I.x
-  c : V data 22 = I.c
-  sm : V data 23 = I.sum
-  nU : V data 24 = I.nU
-  nV : V data 25 = I.nV
-  tc : V data 27 = I.t
-  r : V data 29 = I.r
+  s : ∀ k < 5, V data (leaves₀.s.getD k 0) = ofK (I.words.getD k 0)
+  α : V data 12 = I.α
+  sp : V data 17 = I.s
+  x : V data 18 = I.x
+  c : V data 19 = I.c
+  sm : V data 20 = I.sum
+  nU : V data 21 = I.nU
+  nV : V data 22 = I.nV
+  tc : V data 24 = I.t
+  r : V data 26 = I.r
 
 theorem chain_getD (x : E) (n k : Nat) (hk : k < n) : (chain x n).getD k 0 = sq^[k] x := by
   induction n generalizing x k with
@@ -175,7 +175,7 @@ theorem zero_val : V data leaves₀.zero = 0 := V_const replayable data (c := 0)
 
 theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (AOK data I) := by
   unfold stageA
-  stp (wChain_spec (data := data) 20 23) => w hw
+  stp (wChain_spec (data := data) 17 23) => w hw
   obtain ⟨-, hwv⟩ := hw
   have hW : ∀ k < 24, V data (w.getD k 0) = wk I k := fun k hk ↦ by
     rw [hwv k hk, wk_eq I k hk, hI.sp]
@@ -199,12 +199,12 @@ theorem stageA_spec (I : Vals) (hI : LeafOK data I) : Holds (stageA leaves₀) (
   · rw [hdd, hDu, hDv]; rfl
 
 theorem pinPoints_map (I : Vals) : pinPoints.map (fun p ↦ I.s + ofK p) =
-    (List.range 11).map (fun k ↦ I.s + ofK (pinPoints.getD k 0)) := by
+    (List.range 8).map (fun k ↦ I.s + ofK (pinPoints.getD k 0)) := by
   apply List.ext_getElem (by simp [pinPoints_length])
   intro k h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show k < pinPoints.length by simpa using h1)]
 
-theorem length_den (I : Vals) : (den I).length = 37 := by simp [den, pinPoints_length]
+theorem length_den (I : Vals) : (den I).length = 34 := by simp [den, pinPoints_length]
 
 theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data I A) :
     Holds (stageB leaves₀ A) (BOK data I) := by
@@ -215,7 +215,7 @@ theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
       rw [hr, hone, hA.w k (by simp at hk; omega)])) => ws hws
   stp (ADD _ _) => oz hoz
   stp (ADD _ _) => zp hzp
-  stp (mapO_spec (data := data) (fun k ↦ I.s + ofK (pinPoints.getD k 0)) (List.range 11)
+  stp (mapO_spec (data := data) (fun k ↦ I.s + ofK (pinPoints.getD k 0)) (List.range 8)
     (fun k _ ↦ by
       stp (CNST _) => p hp
       exact (ADD _ _).weaken fun r hr ↦ by
@@ -237,7 +237,7 @@ theorem stageB_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
     rw [hI.sp]
     rfl
 
-theorem dens_length (I : Vals) (B : StageB) (hB : BOK data I B) : B.dens.length = 37 := by
+theorem dens_length (I : Vals) (B : StageB) (hB : BOK data I B) : B.dens.length = 34 := by
   have := congrArg List.length hB.dens
   simp only [List.length_map, length_den] at this
   exact this
@@ -296,55 +296,55 @@ theorem den_24 (I : Vals) : (den I).getD 24 0 = zeta I + dd I := by
     List.getD_append_right _ _ _ _ (by simp)]
   simp
 
-theorem den_pin (I : Vals) (k : Nat) (hk : k < 11) :
+theorem den_pin (I : Vals) (k : Nat) (hk : k < 8) :
     (den I).getD (25 + k) 0 = I.s + ofK (pinPoints.getD k 0) := by
   unfold den
   rw [List.getD_append _ _ _ _ (by simp [pinPoints_length]; omega),
     List.getD_append_right _ _ _ _ (by simp), pinPoints_map]
   simp [List.getD_eq_getElem?_getD, hk]
 
-theorem den_conic (I : Vals) : (den I).getD 36 0 = 1 + I.t + I.s := by
+theorem den_conic (I : Vals) : (den I).getD 33 0 = 1 + I.t + I.s := by
   unfold den
   rw [List.getD_append_right _ _ _ _ (by simp [pinPoints_length])]
   simp [pinPoints_length]
 
 /-- The pins' fold step on the graph is the verifier's. -/
 theorem pinStep_spec (I : Vals) (hI : LeafOK data I) (pinInv : Nat → Nat)
-    (hpi : ∀ k < 11, V data (pinInv k) = (I.s + ofK (pinPoints.getD k 0))⁻¹) (acc k : Nat) (hk : k < 11) :
+    (hpi : ∀ k < 8, V data (pinInv k) = (I.s + ofK (pinPoints.getD k 0))⁻¹) (acc k : Nat) (hk : k < 8) :
     Holds (pinStep leaves₀ pinInv acc k) fun r ↦ V data r = pinStepF I (V data acc) k := by
   unfold pinStep pinStepF
-  by_cases h8 : k < 8
-  · simp only [h8, show k < publicWords by simp [publicWords]; omega, ↓reduceIte]
+  by_cases h5 : k < 5
+  · simp only [h5, show k < publicWords by simp [publicWords]; omega, ↓reduceIte]
     stp (CNST _) => lam hlam
     stp (MUL _ _) => weight hweight
     stp (MUL _ _) => term hterm
     refine (ADD _ _).weaken fun r hr ↦ ?_
-    rw [hr, hterm, hweight, hlam.1, hI.s k h8, hpi k hk, pinWeights_eq]
-  · rcases (by omega : k = 8 ∨ k = 9 ∨ k = 10) with rfl | rfl | rfl
-    · have h1 : anchorValues [] 8 = 0 := by decide +kernel
-      simp only [show ¬ (8 : Nat) < 8 by decide, show ¬ (8 : Nat) < publicWords by decide, h1, ↓reduceIte]
+    rw [hr, hterm, hweight, hlam.1, hI.s k h5, hpi k hk, pinWeights_eq]
+  · rcases (by omega : k = 5 ∨ k = 6 ∨ k = 7) with rfl | rfl | rfl
+    · have h1 : anchorValues [] 5 = 0 := by decide +kernel
+      simp only [show ¬ (5 : Nat) < 5 by decide, show ¬ (5 : Nat) < publicWords by decide, h1, ↓reduceIte]
       exact Holds.some rfl
-    · have h1 : anchorValues [] 9 ≠ 0 := by decide +kernel
-      simp only [show ¬ (9 : Nat) < 8 by decide, show ¬ (9 : Nat) = 8 by decide,
-        show ¬ (9 : Nat) < publicWords by decide, h1, ↓reduceIte]
+    · have h1 : anchorValues [] 6 ≠ 0 := by decide +kernel
+      simp only [show ¬ (6 : Nat) < 5 by decide, show ¬ (6 : Nat) = 5 by decide,
+        show ¬ (6 : Nat) < publicWords by decide, h1, ↓reduceIte]
       stp (CNST _) => weight hweight
       stp (MUL _ _) => term hterm
       refine (ADD _ _).weaken fun r hr ↦ ?_
-      rw [hr, hterm, hweight.1, ← pinConst_eq 9 (by omega), hpi 9 hk]
-    · have h1 : anchorValues [] 10 ≠ 0 := by decide +kernel
-      simp only [show ¬ (10 : Nat) < 8 by decide, show ¬ (10 : Nat) = 8 by decide,
-        show ¬ (10 : Nat) < publicWords by decide, h1, ↓reduceIte]
+      rw [hr, hterm, hweight.1, ← pinConst_eq 6 (by omega), hpi 6 hk]
+    · have h1 : anchorValues [] 7 ≠ 0 := by decide +kernel
+      simp only [show ¬ (7 : Nat) < 5 by decide, show ¬ (7 : Nat) = 5 by decide,
+        show ¬ (7 : Nat) < publicWords by decide, h1, ↓reduceIte]
       stp (CNST _) => weight hweight
       stp (MUL _ _) => term hterm
       refine (ADD _ _).weaken fun r hr ↦ ?_
-      rw [hr, hterm, hweight.1, ← pinConst_eq 10 (by omega), hpi 10 hk]
+      rw [hr, hterm, hweight.1, ← pinConst_eq 7 (by omega), hpi 7 hk]
 
 /-- **The one inversion** (`backInv` after `inverse`): when the denominators do not vanish, the nodes it leaves
-hold, reversed, the inverses of the 37 denominators. -/
+hold, reversed, the inverses of the 34 denominators. -/
 theorem inverses_spec (I : Vals) (B : StageB) (hB : BOK data I B) (hnz : (den I).prod ≠ 0) (running : Nat)
     (hrunning : V data running = (V data B.all)⁻¹) :
     Holds (backInv running ((List.range B.dens.length).reverse.map fun i ↦ (B.pre.getD i 0, B.dens.getD i 0)))
-      fun invsRev ↦ ∀ i < 37, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := by
+      fun invsRev ↦ ∀ i < 34, V data (invsRev.reverse.getD i 0) = ((den I).getD i 0)⁻¹ := by
   set P : Nat → E := fun i ↦ ((List.range i).map fun j ↦ V data (B.dens.getD j 0)).prod with hPdef
   have hPs : ∀ i, P (i + 1) = P i * V data (B.dens.getD i 0) := fun i ↦ by
     simp [hPdef, List.range_succ]
@@ -401,7 +401,7 @@ theorem witness_spec {α : Type} (I : Vals) (hI : LeafOK data I) (conicInv nRest
 `w_k(s)`, and the pinned values' sum `pinned`, from the nodes of the `w_k(s)` and of the pins' inverses. -/
 theorem copySums_spec {α : Type} (I : Vals) (hI : LeafOK data I) (w : List Nat)
     (hW : ∀ k < 24, V data (w.getD k 0) = wk I k) (pinInv : Nat → Nat)
-    (hpi : ∀ k < 11, V data (pinInv k) = (I.s + ofK (pinPoints.getD k 0))⁻¹)
+    (hpi : ∀ k < 8, V data (pinInv k) = (I.s + ofK (pinPoints.getD k 0))⁻¹)
     {k : Nat → Nat → Nat → Option α} {Q : α → Prop}
     (h : ∀ gate zr pinned, V data gate = I.sum + I.c + I.x * I.c → V data zr = zRowsNext I →
       V data pinned = Formula.pinned I → Holds (k gate zr pinned) Q) :
@@ -414,9 +414,9 @@ theorem copySums_spec {α : Type} (I : Vals) (hI : LeafOK data I) (w : List Nat)
           let tk ← cnst nodeIndex (ofK (tauK.getD k 0))
           let m ← mul nodeIndex tk (w.getD k 0)
           add nodeIndex acc m) tau0 (List.range 23)
-      let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) leaves₀.one (List.range 11)
+      let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) leaves₀.one (List.range 8)
       let p0 ← mul nodeIndex leaves₀.x pp
-      let pinned ← foldO (pinStep leaves₀ pinInv) p0 (List.range 11)
+      let pinned ← foldO (pinStep leaves₀ pinInv) p0 (List.range 8)
       k gate zr pinned) Q := by
   stp (ADD _ _) => g2 hg2
   stp (MUL _ _) => g3 hg3
@@ -429,11 +429,11 @@ theorem copySums_spec {α : Type} (I : Vals) (hI : LeafOK data I) (w : List Nat)
       stp (MUL _ _) => m hm
       refine (ADD _ _).weaken fun r hr ↦ ?_
       rw [hr, hm, htk.1, hW k (by simp at hk; omega), tau_eq]) tau0) => zr hzr
-  stp (foldO_spec (data := data) (fun acc k ↦ acc * (I.s + ofK (pinPoints.getD k 0))⁻¹) (List.range 11)
+  stp (foldO_spec (data := data) (fun acc k ↦ acc * (I.s + ofK (pinPoints.getD k 0))⁻¹) (List.range 8)
     (fun acc k hk ↦ (MUL _ _).weaken fun r hr ↦ by
       rw [hr, hpi k (by simpa using hk)]) leaves₀.one) => pp hpp
   stp (MUL _ _) => p0 hp0
-  stp (foldO_spec (data := data) (pinStepF I) (List.range 11)
+  stp (foldO_spec (data := data) (pinStepF I) (List.range 8)
     (fun acc k hk ↦ pinStep_spec I hI _ hpi acc k (by simpa using hk)) p0) => pinned hpinned
   refine h gate zr pinned ?_ ?_ ?_
   · rw [hgate, hg3, hg2]; simp only [leaves₀]; rw [hI.sm, hI.c, hI.x]
@@ -592,7 +592,7 @@ theorem stageC_spec (I : Vals) (hI : LeafOK data I) (A : StageA) (hA : AOK data 
   stp (inverses_spec I B hB hnz running hrunning) => invsRev hInv
   have hIw : ∀ k < 23, V data (invsRev.reverse.getD k 0) = (1 + wk I k)⁻¹ := fun k hk ↦ by
     rw [hInv k (by omega), den_w I k hk]
-  have hpi : ∀ k < 11, V data (invsRev.reverse.getD (23 + 2 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
+  have hpi : ∀ k < 8, V data (invsRev.reverse.getD (23 + 2 + k) 0) = (I.s + ofK (pinPoints.getD k 0))⁻¹ :=
     fun k hk ↦ by rw [hInv _ (by omega), show 23 + 2 + k = 25 + k by omega, den_pin I k hk]
   have hIz : V data (invsRev.reverse.getD 23 0) = (1 + zeta I)⁻¹ := by
     rw [hInv 23 (by norm_num), den_23]

@@ -42,17 +42,15 @@ def tauK : List K := [K.ofLane 12574829467031319600, K.ofLane 541246789838658912
 /-- The pins' points `p_k = point(2k + 1)`. -/
 def pinPointsK : List K := [K.ofLane 1, K.ofLane 1858076378458151939, K.ofLane 11637837820279650197,
   K.ofLane 13279093613986655127, K.ofLane 6753221685647269129, K.ofLane 4931852572726296843,
-  K.ofLane 18174738647891815069, K.ofLane 16568903688902243999, K.ofLane 13363258058013790411,
-  K.ofLane 11581818954338995401, K.ofLane 1797556034875041631]
+  K.ofLane 18174738647891815069, K.ofLane 16568903688902243999]
 
 /-- The pins' Lagrange weights `λ_k`. -/
-def pinWeightsK : List K := [K.ofLane 12404181768937795784, K.ofLane 1138091936817112716,
-  K.ofLane 18260824244493577499, K.ofLane 6810757554037128031, K.ofLane 18174738647891815068,
-  K.ofLane 1471640032698489694, K.ofLane 2003779738599850249, K.ofLane 17553676061639045323,
-  K.ofLane 18231312010719220160, K.ofLane 13166419680609547846, K.ofLane 5456714987496728454]
+def pinWeightsK : List K := [K.ofLane 4931852572726296843, K.ofLane 4931852572726296843,
+  K.ofLane 4931852572726296843, K.ofLane 4931852572726296843, K.ofLane 4931852572726296843,
+  K.ofLane 4931852572726296843, K.ofLane 4931852572726296843, K.ofLane 4931852572726296843]
 
-/-- `λ_k v_k` of the constant anchors `k = 9, 10` (`v = 1, 3`). -/
-def pinConstK (k : Nat) : K := if k = 9 then K.ofLane 13166419680609547846 else K.ofLane 15910777555550939274
+/-- `λ_k v_k` of the constant anchors `k = 6, 7` (`v = 1, 3`). -/
+def pinConstK (k : Nat) : K := if k = 6 then K.ofLane 4931852572726296843 else K.ofLane 14741300111377662749
 
 /-- `γ + 1 = point(2^23) + 1`. -/
 def gammaK : K := K.ofLane 16795880002821687769
@@ -75,7 +73,7 @@ def frob (ix : Base.Evm.Index) (a : Nat) : Option Nat :=
 
 /-! ## The leaves -/
 
-/-- The leaves, as the transcript leaves them: the constants one and zero, the statement's eight `K`-words, the
+/-- The leaves, as the transcript leaves them: the constants one and zero, the statement's five `K`-words, the
 challenges `α, s, t, r`, the values `X, C, S, next_u, next_v`. -/
 structure Leaves where
   one : Nat
@@ -94,8 +92,8 @@ structure Leaves where
 
 /-- The deployed graph's leaves. -/
 def leaves₀ : Leaves :=
-  { one := 1, zero := 2, s := [3, 4, 5, 6, 7, 8, 9, 10], alpha := 15, sp := 20, x := 21, c := 22, sum := 23,
-    nu := 24, nv := 25, tc := 27, r := 29 }
+  { one := 1, zero := 2, s := [3, 4, 5, 6, 7], alpha := 12, sp := 17, x := 18, c := 19, sum := 20,
+    nu := 21, nv := 22, tc := 24, r := 26 }
 
 /-! ## The arithmetic of `reduce` -/
 
@@ -187,7 +185,7 @@ def stageB (L : Leaves) (A : StageA) : Option StageB := do
   let zp ← add nodeIndex A.zeta A.dd
   let ps ← mapO (fun k ↦ do
       let p ← cnst nodeIndex (ofK (pinPointsK.getD k 0))
-      add nodeIndex L.sp p) (List.range 11)
+      add nodeIndex L.sp p) (List.range 8)
   let ot ← add nodeIndex L.one L.tc
   let ots ← add nodeIndex ot L.sp
   let dens := ws ++ [oz, zp] ++ ps ++ [ots]
@@ -210,12 +208,12 @@ structure Out where
 /-- The pins' term of anchor `k` (`reduce`'s loop): a word's `λ_k`-weighted statement word, the constant `λ_k v_k`
 of `1` and `3`, nothing for `0`. -/
 def pinStep (L : Leaves) (pinInv : Nat → Nat) (acc k : Nat) : Option Nat :=
-  if k < 8 then do
+  if k < 5 then do
     let lam ← cnst nodeIndex (ofK (pinWeightsK.getD k 0))
     let weight ← mul nodeIndex (L.s.getD k 0) lam
     let term ← mul nodeIndex weight (pinInv k)
     add nodeIndex acc term
-  else if k = 8 then some acc
+  else if k = 5 then some acc
   else do
     let weight ← cnst nodeIndex (ofK (pinConstK k))
     let term ← mul nodeIndex weight (pinInv k)
@@ -239,7 +237,7 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
   let zetaInverse := inverses.getD h 0
   let copyInverse := inverses.getD (h + 1) 0
   let pinInv (k : Nat) : Nat := inverses.getD (h + 2 + k) 0
-  let conicInverse := inverses.getD (h + 2 + 11) 0
+  let conicInverse := inverses.getD (h + 2 + 8) 0
   let nRest ← foldO (fun acc k ↦ mul nodeIndex acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
   let nAll ← mul nodeIndex nRest (inverses.getD 0 0)
   -- the witness claim
@@ -270,9 +268,9 @@ def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
       let tk ← cnst nodeIndex (ofK (tauK.getD k 0))
       let m ← mul nodeIndex tk (w.getD k 0)
       add nodeIndex acc m) tau0 (List.range h)
-  let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) one (List.range 11)
+  let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) one (List.range 8)
   let p0 ← mul nodeIndex L.x pp
-  let pinned ← foldO (pinStep L pinInv) p0 (List.range 11)
+  let pinned ← foldO (pinStep L pinInv) p0 (List.range 8)
   let ns ← add nodeIndex s L.nu
   let xs ← mul nodeIndex L.x ns
   let a1 ← mul nodeIndex xs A.dv

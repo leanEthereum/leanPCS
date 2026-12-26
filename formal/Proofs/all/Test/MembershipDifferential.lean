@@ -52,7 +52,7 @@ def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
 
 /-! ## The vectors' small circuits -/
 
-/-- `small14`: 320 inputs `x`, XORs and χ's, `y` the first `24` bytes of `x`, `root = x`, `2^14` rows. -/
+/-- `small14`: 320 inputs `x`, XORs and χ's, `msg = x`, `2^14` rows. -/
 def small14 : Circuit :=
   let build : BuildM (List Src) := do
     let x ← (List.range 320).mapM fun _ ↦ Build.input
@@ -63,17 +63,15 @@ def small14 : Circuit :=
     let _ ← Build.not acc
     return x
   let r := (build.run Builder.new).run
-  finish 14 (publicWordWires r.1 r.1) r.2
+  finish 14 (publicWordWires r.1) r.2
 
-/-- `toy`: one node of the tree, `root = h40("membership-node", x ‖ x)` (`x` 40 bytes), `y` the first `24` bytes of
-`x`, `2^17` rows. -/
+/-- `toy`: one node of the tree, `msg = h40("membership-node", x ‖ x)` (`x` 40 bytes), `2^17` rows. -/
 def toy : Circuit :=
-  let build : BuildM (List Src × List Src) := do
+  let build : BuildM (List Src) := do
     let x ← (List.range 320).mapM fun _ ↦ Build.input
-    let digest ← Build.shake320 (tagBlock nodeTag ++ x ++ x)
-    return (x, digest)
+    Build.shake320 (tagBlock nodeTag ++ x ++ x)
   let r := (build.run Builder.new).run
-  finish 17 (publicWordWires r.1.1 r.1.2) r.2
+  finish 17 (publicWordWires r.1) r.2
 
 /-- A circuit by name. -/
 def circuitNamed : String → Option Circuit
@@ -94,13 +92,13 @@ def witnessOfInputs (inputs : List Bool) : Witness :=
   ⟨bytesOfBits 32 inputs, (List.range depth).map fun i ↦ bytesOfBits 40 (level i),
     (List.range depth).foldl (fun acc i ↦ if (level i).getD 320 false then acc ||| (1 <<< i) else acc) 0⟩
 
-/-- The statement of an honest `Q` case, `x` the first 40 bytes of the inputs: `small14`'s `y` the first 24 bytes of
-`x` and `root = x`, `toy`'s `y` likewise and `root = h40("membership-node", x ‖ x)`, `membership`'s the statement of
-the witness its inputs spell (`secret.statement()`, an empty `piop_key`). -/
+/-- The statement of an honest `Q` case, `x` the first 40 bytes of the inputs: `small14`'s `msg = x`, `toy`'s
+`msg = h40("membership-node", x ‖ x)`, `membership`'s the statement of the witness its inputs spell
+(`secret.statement()`, an empty `piop_key`). -/
 def statementNamed (name : String) (inputs : List Bool) (x : Bytes) : Statement :=
-  if name = "toy" then ⟨x.take 24, pair x x, List.replicate 32 0⟩
+  if name = "toy" then ⟨pair x x, List.replicate 32 0⟩
   else if name = "membership" then (witnessOfInputs inputs).statementFor (List.replicate 32 0)
-  else ⟨x.take 24, x, List.replicate 32 0⟩
+  else ⟨x, List.replicate 32 0⟩
 
 /-! ## The lines -/
 
@@ -109,13 +107,13 @@ def readClaim (t : Array String) (at_ : Nat) : Claim × Nat :=
   let n := (t.getD at_ "0").toNat!
   (⟨(List.range n).map fun i ↦ hexE (t.getD (at_ + 1 + i) ""), hexE (t.getD (at_ + 1 + n) "")⟩, at_ + n + 2)
 
-/-- The head of `R`, `P`: `log_rows index_root index_ood y root LEN stream`, and where the rest starts. -/
+/-- The head of `R`, `P`: `log_rows index_root index_ood msg LEN stream`, and where the rest starts. -/
 def readHead (t : Array String) : Nat × Spec.LeanPcs.Commitment × Statement × List E × Nat :=
   let logRows := (t.getD 1 "0").toNat!
   let index : Spec.LeanPcs.Commitment := ⟨Spec.LeanPcs.digestOfBytes (hexBytes (t.getD 2 "")), hexE (t.getD 3 "")⟩
-  let st : Statement := ⟨hexBytes (t.getD 4 ""), hexBytes (t.getD 5 ""), List.replicate 32 0⟩
-  let len := (t.getD 6 "0").toNat!
-  (logRows, index, st, (List.range len).map fun i ↦ hexE (t.getD (7 + i) ""), 7 + len)
+  let st : Statement := ⟨hexBytes (t.getD 4 ""), List.replicate 32 0⟩
+  let len := (t.getD 5 "0").toNat!
+  (logRows, index, st, (List.range len).map fun i ↦ hexE (t.getD (6 + i) ""), 6 + len)
 
 /-- An `R` line. -/
 def checkR (t : Array String) : Bool :=
