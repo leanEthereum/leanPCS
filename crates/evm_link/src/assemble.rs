@@ -200,7 +200,8 @@ impl Regions {
 /// header `VERSION || n` the low 2 bytes of the word at `pack + 32`, the claim from `pack + 62`) and hashed by a sponge
 /// whose state starts at its hash's place in `hashes` (its first 40 bytes the hash: no copy; its other 160 bytes spill
 /// past it, onto the places of the hashes after it, not yet written), then the statement hashed, the given hashes
-/// absorbed from calldata, then the computed ones from `hashes`: its 40 bytes left at `state`.
+/// absorbed from calldata, then the computed ones from `hashes`, then the count `k` (one byte, a constant of the
+/// contract folded into the padding's constant): its 40 bytes left at `state`.
 fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
     let pack = memory.pack;
     let regions = Regions::of(spec);
@@ -220,7 +221,8 @@ fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
         sponge.absorb_calldata(offset, H40_BYTES * given);
     }
     sponge.absorb_memory(sb, H40_BYTES * spec.claims.len());
-    bytes.extend(sponge.finish());
+    let count = u8::try_from(spec.len()).expect("at most 16 claims");
+    bytes.extend(sponge.finish_with_const(&[count]));
     bytes
 }
 

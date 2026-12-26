@@ -254,8 +254,8 @@ ones: those before them against π1's hashed claims `pi1Claims`, then π2's own.
 def h40Inputs (inst : Spec.Pi2.Instance) (reduced : Spec.Pi2.Reduced) (declared pi1Claims : List Bytes) :
     List (Bytes × Bytes × Bytes) :=
   let k := declared.length - (inst.claims reduced).length
-  (Spec.Frame.statementTag, (declared.map Spec.Frame.claimHash).flatten,
-      (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten) ::
+  (Spec.Frame.statementTag, Spec.Frame.statementInput (declared.map Spec.Frame.claimHash),
+      Spec.Frame.statementInput (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash)) ::
     ((declared.take k).zip (pi1Claims.take reduced.hashes.length) ++ (declared.drop k).zip (inst.claims reduced)).map
       fun (x, y) ↦ (Spec.Frame.claimTag, x, y)
 

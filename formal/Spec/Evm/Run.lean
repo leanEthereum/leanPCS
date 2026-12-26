@@ -14,10 +14,10 @@ statement or reverts (`none`). This is what the compiled contract computes (`cra
   is zero. The pure context gives no value, so the `CALLVALUE` check passes;
 * **the checks**: every node of `zero` is zero, every node of `nonzero` nonzero;
 * **the statement** (`Item::Statement`, `assemble.rs`'s `statement` and `pack_claim`): `h40("leanPCS-statement", …)`
-  of the `given` hashes copied from calldata and each claim's hash `h40("leanPCS-claim", c)`, `c` packed from its
-  fields' words: `1 ‖ n`, the root's first word, then a word of the root tail's top 8 bytes `OR` the answer's word, then
-  each element's low 24 bytes. Each `h40` is SHAKE256-320 (`Frame.h40With`), which the code computes by the sponge on
-  EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`).
+  of the `given` hashes copied from calldata, each claim's hash `h40("leanPCS-claim", c)` and their count, one byte
+  (a constant of the code), `c` packed from its fields' words: `1 ‖ n`, the root's first word, then a word of the root
+  tail's top 8 bytes `OR` the answer's word, then each element's low 24 bytes. Each `h40` is SHAKE256-320
+  (`Frame.h40With`), which the code computes by the sponge on EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`).
 
 Straight-line code runs the same instructions on every calldata of its length, so its stack depth and gas do not
 depend on the calldata, past the revert: the contract's tests run it within both (`limits.execution`), and the model
@@ -170,7 +170,8 @@ def runWith (g : Graph) (data : Bytes) : m (Option Bytes) := do
   let vals ← evalWith π g data
   if !(g.zero.all fun i ↦ wordAt vals i == 0) || !(g.nonzero.all fun i ↦ wordAt vals i != 0) then return none
   let hashes ← g.claims.mapM fun c ↦ Frame.claimHashWith π (claimBytes data vals c)
-  some <$> Frame.h40With π Frame.statementTag (bytesAt data g.given.1 (40 * g.given.2) ++ hashes.flatten)
+  some <$> Frame.h40With π Frame.statementTag
+    (bytesAt data g.given.1 (40 * g.given.2) ++ hashes.flatten ++ [(g.given.2 + g.claims.length).toUInt8])
 
 /-- **`LEANPCS_VERIFIER`** on a proof frame's `data` over `π`, its PIOP contract `contract` (EIP-8141's pure context;
 `evm_link::machine::Chain::leanpcs_verifier`): the draft's `proof_start`, then the contract run on

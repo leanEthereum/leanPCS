@@ -109,9 +109,9 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
       hs.length = claims.length ∧ ∀ h ∈ hs, h.length = 40 :=
     always_mapM _ (fun c ↦ always_h40 _ _) claims
   refine cost_mono (cost_bind_always (b := 5) (cost_mapM _ claims hc) ha fun hs hhs ↦ ?_) ?_
-  · unfold Spec.Frame.statementOfHashesWith
-    refine h40_cost _ _ (n := 672) ?_
-    rw [List.length_append, Spec.Frame.tag32_length, List.length_flatten]
+  · unfold Spec.Frame.statementOfHashesWith Spec.Frame.statementInput
+    refine h40_cost _ _ (n := 673) ?_
+    rw [List.length_append, List.length_append, Spec.Frame.tag32_length, List.length_flatten, List.length_singleton]
     have : (hs.map List.length).sum = hs.length * 40 := by
       rw [List.map_congr_left (g := fun _ ↦ 40) hhs.2, List.map_const', List.sum_replicate, smul_eq_mul]
     rw [this, hhs.1]
