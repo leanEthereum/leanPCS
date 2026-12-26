@@ -48,8 +48,7 @@ def chan0 (seed reads : Bytes) : Chan := { Chan.init seed [] with data := [] ++ 
 /-- **Between `W`'s and `Q`'s commitments**: `W`'s root and answer sent, `α, γ` drawn. -/
 def midWQ (wc : Spec.LeanPcs.Commitment) : ChanM m (E × E) := do
   send (comBytes wc)
-  let alpha ← sampleWith π
-  let gamma ← sampleWith π
+  let (alpha, gamma) ← samplePairWith π
   return (alpha, gamma)
 
 /-- **After `Q`'s commitment**: its root and answer sent, `t` drawn, the fold. -/

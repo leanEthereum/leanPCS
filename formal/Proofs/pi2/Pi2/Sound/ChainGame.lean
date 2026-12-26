@@ -11,7 +11,7 @@ The chain's event (`ChainHit`) is decided before the openings: it is no likelier
 experiment cut after π2's verifier's chain (`experimentV`: the setups and the adversary, recorded, then `reduceF`),
 whose calls are bounded (`Pr_chainHit_le`). The cut experiment's record (`always_experimentV`) is the setups' and
 the adversary's log, then the verifier's calls, where the label and every chain message are sponge runs whose ends
-give the states (`VerRuns`, `ChainRuns`); its log starts with π1's honest commitment's record.
+give the seed and the rates (`VerRuns`, `ChainRuns`); its log starts with π1's honest commitment's record.
 -/
 
 @[expose] public section
@@ -26,12 +26,16 @@ open Security.Recursion (Setup Adversary deployments instanceAt circuitAt)
 open Security.Frame (recorded)
 open PcsUse (Always RunIn FwdIn)
 
-/-- **A chain's runs**: its states as many as its segments, each the run end of the state before (the start `st`
-for the first) and its segment. -/
+/-- The state chain message `k` starts with: the start `st` for `k = 0`, else rate `k − 1`'s first `40` bytes. -/
+def stateAt (st : Bytes) (rs : List Bytes) (k : ℕ) : Bytes :=
+  (st :: rs.map (·.take Spec.Pi1.stateBytes)).getD k []
+
+/-- **A chain's runs**: its rates as many as its segments, each the run end of the state before (`stateAt`) and its
+segment. -/
 def ChainRuns (T : LeanPcs.PermutationTranscript) (st : Bytes) (segs sts : List Bytes) : Prop :=
   sts.length = segs.length ∧ ∀ k (hk : k < segs.length), ∃ t,
-    RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad ((st :: sts).getD k [] ++ segs[k] ++ [LeanPcs.shakeTag]))
-      t ∧ sts.getD k [] = stateOfA t.1
+    RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (stateAt st sts k ++ segs[k] ++ [LeanPcs.chainTag]))
+      t ∧ sts.getD k [] = rateOf t.1
 
 theorem ChainRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {st : Bytes}
     {segs sts : List Bytes} (hc : ChainRuns T st segs sts) : ChainRuns T' st segs sts :=
@@ -50,8 +54,8 @@ theorem always_recorded_chainWith :
     exact ⟨rfl, fun k hk ↦ absurd hk (Nat.not_lt_zero _)⟩
   | seg :: segs, st => by
     simp only [chainWith]
-    refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p hp ↦ ?_
-    refine PcsUse.always_recorded_bind (always_recorded_chainWith segs p.1) fun q hq ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_chainRateWith _) fun p hp ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_chainWith segs (p.1.take Spec.Pi1.stateBytes)) fun q hq ↦ ?_
     rw [PcsUse.recorded_pure]
     obtain ⟨t, ht, he⟩ := hp
     refine ⟨by simp [hq.1], fun k hk ↦ ?_⟩
@@ -67,8 +71,8 @@ theorem always_recorded_chainWith :
 /-- **The verifier's runs**: where it read a chain, its label's run gives the seed, and its chain's runs. -/
 def VerRuns (T : LeanPcs.PermutationTranscript) (x : Option (Option ChainView × Option Reduced)) : Prop :=
   ∀ c r, x = some (some c, r) →
-    (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.shakeTag])) t ∧
-      c.seed = stateOfA t.1) ∧ ChainRuns T c.seed c.segs c.states
+    (∃ t, RunIn (FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (c.seedMsg ++ [LeanPcs.chainTag])) t ∧
+      c.seed = stateOfA t.1) ∧ ChainRuns T c.seed c.segs c.rates
 
 /-- π2's verifier in the model, recorded: its runs. -/
 theorem always_recorded_reduceF (fold : Fold) (inst : Instance) (input : Bytes) :
@@ -120,10 +124,10 @@ def ChainHitV (fold : Fold) (d : Spec.Recursion.Deployment) (v : OutcomeV) : Pro
     publicInputOf (input.take claimBytesLen) = some P ∧ v.2 = some (some c, some R) ∧
     c.seedMsg = fold.name ++ (instanceAt d st).iv ++ input.take claimBytesLen ∧
     c.segs = segs (input.drop claimBytesLen) 0 0 (blocksOf fold) ∧
-    verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.states = some R ∧
+    verifyCore fold (instanceAt d st).spec (statementWords P) (input.drop claimBytesLen) c.rates = some R ∧
     ∃ W Q, LeanPcs.pcsExtractor (instanceAt d st).circuit.witnessShape (wCommit R) v.1.2 = some W ∧
       LeanPcs.pcsExtractor (quotientShape (instanceAt d st).circuit) (qCommit R) v.1.2 = some Q ∧
-      badHit fold badSets (instanceAt d st) (statementWords P) (input.drop claimBytesLen) c.states W Q
+      badHit fold badSets (instanceAt d st) (statementWords P) (input.drop claimBytesLen) c.rates W Q
 
 /-- **A chain hit after the chain is a hit before the openings**: where the reads keep the verifier's chain and
 reduction. -/

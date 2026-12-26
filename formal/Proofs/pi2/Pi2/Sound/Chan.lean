@@ -9,7 +9,7 @@ public import Pi2.Sound.Algebra
 `samplePairWith` hash the state with the bytes read since the last challenge, and read one challenge or two off the
 hash's rate (`drawRate`, `chalOf`). A channel program run from a channel (`runC`) is a computation of `m` with an
 optional result. A **block** (`block`) reads bytes of given sizes then draws a rate; a run of blocks (`runBlocks`) from
-a channel is a chain of SHAKE256 calls (`chainWith`, its rates) over the segments of the blocks that fit in the stream
+a channel is a chain of hashes (`chainWith`, its rates) over the segments of the blocks that fit in the stream
 (`runC_runBlocks`), its result there when every block fits.
 -/
 
@@ -150,7 +150,7 @@ def runBlocks : List (List Nat) → ChanM m (List (List Bytes × Bytes))
     let bs ← runBlocks bl
     pure (b :: bs)
 
-/-- **A chain of SHAKE256 calls** (`Spec.Pi1.chainRateWith`): each state hashed with its segment gives a rate, whose
+/-- **A chain of hashes** (`Spec.Pi1.chainRateWith`): each state hashed with its segment gives a rate, whose
 first `40` bytes are the next state; the rates. -/
 def chainWith (st : Bytes) : List Bytes → m (List Bytes)
   | [] => pure []

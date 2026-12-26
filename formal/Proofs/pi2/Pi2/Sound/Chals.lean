@@ -207,7 +207,7 @@ def coreOf : Spec.Pi2.Fold → VerifierSpec → List E → List (List Bytes × B
 fold. -/
 def streamLen (fold : Spec.Pi2.Fold) : Nat := ((blocksOf fold).map List.sum).sum + (tailOf fold).sum
 
-/-- **The verifier read off the chain's states**: the reduction, where the stream has the fold's length. -/
+/-- **The verifier read off the chain's rates**: the reduction, where the stream has the fold's length. -/
 def verifyCore (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (statement : List E) (stream : Bytes) (sts : List Bytes) :
     Option Reduced :=
   if streamLen fold = stream.length then
@@ -227,8 +227,8 @@ theorem reduce_script (fold : Spec.Pi2.Fold) (spec : VerifierSpec) (hr : spec.re
   | values => exact reduceValues_script π spec hr hf hl statement
   | block => exact reduceBlock_script π spec hr hf hl statement
 
-/-- **π2's verifier is a chain of SHAKE256 calls, then arithmetic**: the seed of the claim, then the chain over the
-segments of the fold's blocks that fit in the stream, the reduction read off the chain's states
+/-- **π2's verifier is a chain of hashes, then arithmetic**: the seed of the claim, then the chain over the
+segments of the fold's blocks that fit in the stream, the reduction read off the chain's rates
 (`verifyCore`). -/
 theorem verifyWith_eq (inst : Instance) (fold : Spec.Pi2.Fold) (hr : inst.spec.reads = [.hash, .hash, .hash])
     (hf : inst.spec.fold = fold) (hl : inst.spec.logRow = foldLogRow fold) (claim stream : Bytes) :

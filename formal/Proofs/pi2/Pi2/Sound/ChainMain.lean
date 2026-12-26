@@ -10,15 +10,16 @@ public import Pi2.Sound.CommitFacts
 **`chainHitV_bad`**: a challenge of π2's verifier's chain in its bad set (`ChainHitV`) is, in the transcript of the
 cut experiment's calls, a capacity-bad step (`PcsUse.CapBad`), a fresh rate answer in `allBad2`, or an unstable root
 (`PcsUse.stableBad`). The label and the chain messages are answered (`VerRuns`, `ChainMsgs`), each born after the one
-whose state it starts with (`born_ordered`). The bad round `j` (`badHit_roundBad`) has its message born at a step
-`K`; π1's setup commitment is read off the answers there (`c1Of`) or not:
+whose state it starts with (`born_ordered`); its rates are the messages' rate answers (`ChainMsgs.rate`). The bad round
+`j` (`badHit_roundBad`) has its message born at a step `K`; π1's setup commitment is read off the answers there
+(`c1Of`) or not:
 
 * read: it is the setups' (π1's honest commitment's answers are stable, `CommitFacts`), the walk from round `j`'s
   message finds the label and the messages before it (`walk_eq`), the words extracted under the named commitments
   are the choices there (`mem_survOf`, `forall₂_wordsList`), so the answer is in `BadAt2 j`;
-* not read: `K` is inside π1's honest commitment, whose SHAKE256 evaluations are tree nodes (`81` bytes) or start a
-  leaf (`CommitFacts`); round `j`'s message is no tree node, so the state it starts with, its predecessor's answer's,
-  starts a leaf: `fixedBad` at the predecessor's birth (`not_born_in_setup`).
+* not read: `K` is inside π1's honest commitment, whose chain-tagged evaluations start a leaf (`CommitFacts`), so the
+  state round `j`'s message starts with, its predecessor's answer's, starts a leaf: `fixedBad` at the predecessor's
+  birth (`not_born_in_setup`).
 -/
 
 @[expose] public section
@@ -59,6 +60,11 @@ theorem not_bad_of_born' {B : RateBadSet} {T : LeanPcs.PermutationTranscript} (h
 theorem length_stateOfA (a : RateAns) : (stateOfA a).length = Spec.Pi1.stateBytes := by
   simp [stateOfA, length_rateOf, Spec.Pi1.stateBytes]
 
+/-- A rate list's entries' first `40` bytes. -/
+theorem getD_map_take (l : List Bytes) (k n : ℕ) : (l.map (·.take n)).getD k [] = (l.getD k []).take n := by
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases l[k]? <;> rfl
+
 theorem chalAtRate_zero (a : RateAns) : chalAtRate a 0 = Pi1.challengeOf (stateOfA a) := by
   unfold chalAtRate Spec.Pi1.challengeAt Spec.Pi1.challengeOf stateOfA
   rw [List.drop_take, List.take_take]
@@ -84,14 +90,11 @@ theorem segs_getD_zero {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold
   · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
 
-theorem segs_getD_two {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
-    (segs s 0 0 (blocksOf fold)).getD 2 [] = slice s 184 248 := by
+theorem segs_getD_one {fold : Fold} {s : Bytes} (hl : s.length = streamLen fold) :
+    (segs s 0 0 (blocksOf fold)).getD 1 [] = slice s 184 248 := by
   cases fold <;>
   · simp only [streamLen, blocksOf, tailOf, valuesBlocks, blockBlocks, headBlocks] at hl ⊢
     simp [segs, hl]
-
-theorem segLen_ne {fold : Fold} {k : ℕ} (hk : k < roundCount fold) : segLen fold k ≠ 40 := by
-  cases fold <;> simp only [roundCount] at hk <;> interval_cases k <;> decide
 
 /-- **The commitments a verified reduction names**, at the stream's bytes. -/
 theorem commits_of_verifyCore {fold : Fold} {spec : VerifierSpec} {statement : List E} {s : Bytes}
@@ -154,12 +157,11 @@ theorem forall₂_choiceList_of {S : ChainSpec Unit} {H : RateEvals} {xs : List 
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some] at this
   simpa [ChainSpec.choiceList] using this
 
-/-- Round `j`'s bad set for `j < 2` reads no `Q`. -/
+/-- Round `0`'s bad set reads no `Q`. -/
 theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : List E} {s : Bytes}
-    {sts : List Bytes} {W : Option (WWords inst)} {Q Q' : Option (QWords inst)} {j : ℕ} {c : E} (hj : j < 2)
-    (h : roundBad fold bad inst statement s sts W Q j c) : roundBad fold bad inst statement s sts W Q' j c := by
-  rcases j with _ | _ | j
-  · exact h
+    {sts : List Bytes} {W : Option (WWords inst)} {Q Q' : Option (QWords inst)} {j : ℕ} {cs : List E} (hj : j < 1)
+    (h : roundBad fold bad inst statement s sts W Q j cs) : roundBad fold bad inst statement s sts W Q' j cs := by
+  rcases j with _ | j
   · exact h
   · omega
 
@@ -169,11 +171,11 @@ theorem roundBad_q {fold : Fold} {bad : BadSets} {inst : Instance} {statement : 
 before it (each starts with its predecessor's answer's state, `born_before`). -/
 theorem born_ordered {St : Type} (S : ChainSpec St) (R : Pi1.Rounds.RbrPiop S.rounds St Words)
     {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshRateBad (allBad S R) T) {lab : Bytes} {a₀ : RateAns} {kl : ℕ}
-    (hl : Born T (lab ++ [LeanPcs.shakeTag]) a₀ kl) {msgs : List (Bytes × RateAns)}
+    (hl : Born T (lab ++ [LeanPcs.chainTag]) a₀ kl) {msgs : List (Bytes × RateAns)}
     (hs : ∀ k (hk : k < msgs.length),
       msgs[k].1.take Spec.Pi1.stateBytes = stateOfA (((lab, a₀) :: msgs)[k]'(by simp; omega)).2)
     (kb : ∀ i, i < msgs.length → ℕ)
-    (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [LeanPcs.shakeTag]) msgs[i].2 (kb i h)) :
+    (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [LeanPcs.chainTag]) msgs[i].2 (kb i h)) :
     ∀ i (h : i < msgs.length), kl < kb i h ∧ ∀ i' (h' : i' < i), kb i' (by omega) < kb i h := by
   intro i
   induction i with
@@ -200,17 +202,17 @@ theorem map_fst_take_succ {msgs : List (Bytes × RateAns)} {j : ℕ} (hj : j < m
   rfl
 
 /-- **The verifier's chain in a transcript**: its label answered `a₀`, its seed `a₀`'s state, and one message a
-segment, answered in `T`: message `k` is the state before it (the seed for `k = 0`) followed by segment `k`, and the
-chain's state `k` is its answer's. -/
+segment, answered in `T`: message `k` is the state before it (the seed for `k = 0`, else rate `k − 1`'s first `40`
+bytes) followed by segment `k`, and the chain's rate `k` is its answer's. -/
 structure ChainMsgs (T : LeanPcs.PermutationTranscript) (c : ChainView) (a₀ : RateAns) (msgs : List (Bytes × RateAns)) :
     Prop where
-  label : rateAnswersOf T (c.seedMsg ++ [LeanPcs.shakeTag]) = some a₀
+  label : rateAnswersOf T (c.seedMsg ++ [LeanPcs.chainTag]) = some a₀
   seed : c.seed = stateOfA a₀
   length : msgs.length = c.segs.length
-  length_states : c.states.length = msgs.length
-  fst : ∀ k (hk : k < msgs.length), msgs[k].1 = (c.seed :: c.states).getD k [] ++ c.segs.getD k []
-  state : ∀ k (hk : k < msgs.length), c.states.getD k [] = stateOfA msgs[k].2
-  answer : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [LeanPcs.shakeTag]) = some msgs[k].2
+  length_rates : c.rates.length = msgs.length
+  fst : ∀ k (hk : k < msgs.length), msgs[k].1 = stateAt c.seed c.rates k ++ c.segs.getD k []
+  rate : ∀ k (hk : k < msgs.length), c.rates.getD k [] = rateOf msgs[k].2
+  answer : ∀ k (hk : k < msgs.length), rateAnswersOf T (msgs[k].1 ++ [LeanPcs.chainTag]) = some msgs[k].2
 
 /-- **The verifier's recorded runs give its chain's messages** in any capacity-clean transcript holding the runs'
 calls. -/
@@ -219,7 +221,7 @@ theorem chainMsgs_of_verRuns {T T' : LeanPcs.PermutationTranscript} (hc : ¬ Pcs
     (hx : x = some (some c, r)) : ∃ a₀ msgs, ChainMsgs T c a₀ msgs := by
   obtain ⟨⟨t0, ht0, hseed⟩, hlen, hruns⟩ := hver c r hx
   choose tk htk hstk using hruns
-  refine ⟨t0.1, List.ofFn fun k : Fin c.segs.length ↦ ((c.seed :: c.states).getD k [] ++ c.segs[k], (tk k k.2).1),
+  refine ⟨t0.1, List.ofFn fun k : Fin c.segs.length ↦ (stateAt c.seed c.rates k ++ c.segs[k], (tk k k.2).1),
     rateAnswersOf_of_run hc (ht0.mono fun _ hp ↦ FwdIn.mono hsub hp), hseed, by simp, by simp [hlen],
     fun k hk ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_⟩
   · simp only [List.length_ofFn] at hk
@@ -232,12 +234,19 @@ namespace ChainMsgs
 
 variable {T : LeanPcs.PermutationTranscript} {c : ChainView} {a₀ : RateAns} {msgs : List (Bytes × RateAns)}
 
+/-- Message `k + 1` starts with rate `k`'s answer's state. -/
+theorem stateAt_succ (h : ChainMsgs T c a₀ msgs) {k : ℕ} (hk : k < msgs.length) :
+    stateAt c.seed c.rates (k + 1) = stateOfA msgs[k].2 := by
+  unfold stateAt
+  rw [List.getD_cons_succ, getD_map_take, h.rate k hk]
+  rfl
+
 /-- Every message starts with a `40`-byte state. -/
 theorem length_head (h : ChainMsgs T c a₀ msgs) {k : ℕ} (hk : k < msgs.length) :
-    ((c.seed :: c.states).getD k []).length = Spec.Pi1.stateBytes := by
+    (stateAt c.seed c.rates k).length = Spec.Pi1.stateBytes := by
   rcases k with _ | k
-  · simp [h.seed, length_stateOfA]
-  · rw [List.getD_cons_succ, h.state k (by omega), length_stateOfA]
+  · simp [stateAt, h.seed, length_stateOfA]
+  · rw [h.stateAt_succ (by omega), length_stateOfA]
 
 /-- **The chain links**: message `k` starts with the state of the answer before it, the label's for `k = 0`. -/
 theorem take_state (h : ChainMsgs T c a₀ msgs) (k : ℕ) (hk : k < msgs.length) :
@@ -245,8 +254,8 @@ theorem take_state (h : ChainMsgs T c a₀ msgs) (k : ℕ) (hk : k < msgs.length
   rw [h.fst k hk, List.take_append_of_le_length (by rw [h.length_head hk]),
     List.take_of_length_le (by rw [h.length_head hk])]
   rcases k with _ | k
-  · simp [h.seed]
-  · rw [List.getD_cons_succ, List.getElem_cons_succ, h.state k (by omega)]
+  · simp [stateAt, h.seed]
+  · rw [List.getElem_cons_succ, h.stateAt_succ (by omega)]
 
 /-- Message `k` without its state is segment `k`. -/
 theorem drop_head (h : ChainMsgs T c a₀ msgs) {k : ℕ} (hk : k < msgs.length) :
@@ -254,24 +263,24 @@ theorem drop_head (h : ChainMsgs T c a₀ msgs) {k : ℕ} (hk : k < msgs.length)
   rw [h.fst k hk, List.drop_left' (h.length_head hk)]
 
 /-- **Round `j`'s bad set read off the chain's first `j + 1` messages** is the one read off the verifier's stream
-and states. -/
+and rates. -/
 theorem roundBad_iff (h : ChainMsgs T c a₀ msgs) {fold : Fold} {s : Bytes} (hslen : s.length = streamLen fold)
     (hsegs : c.segs = segs s 0 0 (blocksOf fold)) {j : ℕ} (hj : j < msgs.length) {bad : BadSets}
     {inst : Instance} {statement : List E} {W : Option (WWords inst)} {Q : Option (QWords inst)} :
     roundBad fold bad inst statement (streamOf ((msgs.take (j + 1)).map Prod.fst))
-        ((msgs.take j).map fun p ↦ stateOfA p.2) W Q j (chalAtRate msgs[j].2 0) ↔
-      roundBad fold bad inst statement s c.states W Q j (chOf c.states j) := by
+        ((msgs.take j).map fun p ↦ rateOf p.2) W Q j (chalsOf (chalCount j) msgs[j].2) ↔
+      roundBad fold bad inst statement s c.rates W Q j (roundChals j (c.rates.getD j [])) := by
   have hn : msgs.length = roundCount fold := by rw [h.length, hsegs, segs_length_eq hslen]
   have hstream : streamOf ((msgs.take (j + 1)).map Prod.fst) = s.take (segEnd fold j) := by
     rw [List.map_take]
     refine streamOf_take hslen (by rw [List.length_map, hn]) fun k hk ↦ ?_
     rw [List.getElem_map, h.drop_head (by simpa using hk), hsegs]
-  have hstates : (msgs.take j).map (fun p ↦ stateOfA p.2) = c.states.take j := by
-    refine List.ext_getElem (by simp [h.length_states]) fun k h1 _ ↦ ?_
+  have hrates : (msgs.take j).map (fun p ↦ rateOf p.2) = c.rates.take j := by
+    refine List.ext_getElem (by simp [h.length_rates]) fun k h1 _ ↦ ?_
     have hk : k < msgs.length := by simp at h1; omega
-    rw [List.getElem_map, List.getElem_take, List.getElem_take, ← h.state k hk, List.getD_eq_getElem?_getD,
-      List.getElem?_eq_getElem (by rw [h.length_states]; exact hk), Option.getD_some]
-  rw [hstream, hstates, chOf, h.state j hj, chalAtRate_zero]
+    rw [List.getElem_map, List.getElem_take, List.getElem_take, ← h.rate k hk, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem (by rw [h.length_rates]; exact hk), Option.getD_some]
+  rw [hstream, hrates, h.rate j hj]
   exact roundBad_take (by omega) le_rfl
 
 end ChainMsgs
@@ -298,43 +307,40 @@ theorem lt_of_c1Of_none {L1 : Rpm.Log} {T : LeanPcs.PermutationTranscript} {c1 :
   rw [h'] at h
   cases h
 
-/-- **No chain message is born inside π1's honest setup commitment**: its SHAKE256 evaluations there are tree nodes
-(`81` bytes, no chain message's length) or start a leaf, and a message starting a leaf makes its predecessor's answer
-`fixedBad`. -/
+/-- **No chain message is born inside π1's honest setup commitment**: its chain-tagged evaluations there start a leaf,
+and a message starting a leaf makes its predecessor's answer `fixedBad`. -/
 theorem not_born_in_setup {L1 : Rpm.Log} {T : LeanPcs.PermutationTranscript} {c1 : Spec.LeanPcs.Commitment}
     (hA : CommitFacts (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) c1
       (LeanPcs.commitQueries L1))
     (hpre : LeanPcs.commitQueries L1 <+: T) (hc : ¬ PcsUse.CapBad T)
-    (hf : ¬ FreshRateBad (allBad2 fold d program) T) {j : ℕ} (hj : j < roundCount fold) {x : Bytes}
-    {a : RateAns} {n : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) a n) (hn : n < (LeanPcs.commitQueries L1).length)
-    (hx : x.length = Spec.Pi1.stateBytes + segLen fold j) {xp : Bytes} {ap : RateAns} {kp : ℕ}
-    (hp : Born T (xp ++ [LeanPcs.shakeTag]) ap kp) (hxp : x.take Spec.Pi1.stateBytes = stateOfA ap) : False := by
+    (hf : ¬ FreshRateBad (allBad2 fold d program) T) {x : Bytes}
+    {a : RateAns} {n : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) a n) (hn : n < (LeanPcs.commitQueries L1).length)
+    (hx : 40 ≤ x.length) {xp : Bytes} {ap : RateAns} {kp : ℕ}
+    (hp : Born T (xp ++ [LeanPcs.chainTag]) ap kp) (hxp : x.take Spec.Pi1.stateBytes = stateOfA ap) : False := by
   have hTn : T.take (n + 1) = (LeanPcs.commitQueries L1).take (n + 1) := by
     obtain ⟨u, hu⟩ := hpre
     rw [← hu, List.take_append_of_le_length (by omega)]
-  have hev : (x ++ [LeanPcs.shakeTag], a.digest) ∈
+  have hev : (x ++ [LeanPcs.chainTag], a.digest) ∈
       LeanPcs.pcsEvaluations ((LeanPcs.commitQueries L1).take (n + 1)) := by
     have h2 := PcsUse.lookupEval_mem hb.after
     rw [hTn] at h2
     rw [pcsEvaluations_eq_map]
     exact List.mem_map.mpr ⟨_, h2, rfl⟩
-  rcases hA.2 (capBad_prefix' hpre hc) (n + 1) _ _ hev (by simp) with h81 | h41
-  · simp only [List.length_append, List.length_singleton, hx, Spec.Pi1.stateBytes] at h81
-    exact segLen_ne hj (by omega)
-  · have hm := h41 (by simp [hx, Spec.Pi1.stateBytes])
-    rw [List.take_append_of_le_length (by simp [hx, Spec.Pi1.stateBytes]), hxp] at hm
-    exact not_bad_of_born' hf hp (Or.inr (Or.inr ⟨by simp, by simpa using hm⟩))
+  have hm := hA.2 (capBad_prefix' hpre hc) (n + 1) _ _ hev (by simp)
+    (by simp only [List.length_append, List.length_singleton]; omega)
+  rw [List.take_append_of_le_length hx, hxp] at hm
+  exact not_bad_of_born' hf hp (Or.inr (Or.inr ⟨by simp, by simpa using hm⟩))
 
 /-! ## After π1's setup commitment: the words -/
 
-/-- **Round `0`'s segment names `W`'s commitment, round `2`'s `Q`'s**, as the verified reduction reads them. -/
+/-- **Round `0`'s segment names `W`'s commitment, round `1`'s `Q`'s**, as the verified reduction reads them. -/
 theorem commit_segs {spec : VerifierSpec} {statement : List E} {s : Bytes} {sts : List Bytes} {R : Reduced}
     (hslen : s.length = streamLen fold) (h : verifyCore fold spec statement s sts = some R) :
     (chainSpec fold).commit 0 ((segs s 0 0 (blocksOf fold)).getD 0 []) = some (wShape0 fold, wCommit R) ∧
-      (chainSpec fold).commit 2 ((segs s 0 0 (blocksOf fold)).getD 2 []) = some (qShape0 fold, qCommit R) := by
+      (chainSpec fold).commit 1 ((segs s 0 0 (blocksOf fold)).getD 1 []) = some (qShape0 fold, qCommit R) := by
   obtain ⟨hwc, hqc⟩ := commits_of_verifyCore h
-  simp only [chainSpec, commitOfSeg, ↓reduceIte, OfNat.ofNat_ne_zero]
-  rw [segs_getD_zero hslen, segs_getD_two hslen, hwc, hqc, slice_slice _ (by omega) (by omega),
+  simp only [chainSpec, commitOfSeg, ↓reduceIte, one_ne_zero]
+  rw [segs_getD_zero hslen, segs_getD_one hslen, hwc, hqc, slice_slice _ (by omega) (by omega),
     slice_slice _ (by omega) (by omega), slice_slice _ (by omega) (by omega), slice_slice _ (by omega) (by omega)]
   exact ⟨rfl, rfl⟩
 
@@ -344,7 +350,7 @@ theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
     (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
     {x : Bytes}
-    {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) a k) {i : ℕ} (hi : i < roundCount fold)
+    {a : RateAns} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) a k) {i : ℕ} (hi : i < roundCount fold)
     {sh sh' : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment}
     (hc : (chainSpec fold).commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm))
     (hsh : sh' = sh) {n : ℕ} (hkn : k ≤ n) (hnT : n ≤ T.length) {log : Rpm.Log}
@@ -357,32 +363,32 @@ theorem mem_choices_of_extract {T : LeanPcs.PermutationTranscript}
   exact mem_image_cast hsh W (mem_survOf (chainSpec fold) (rTriv fold) hf hod hlate hs (shapesBound fold) hb
     (by simp only [chainSpec, List.length_replicate]; exact hi) hc hkn hnT hlog htc (extract_cast hsh hW))
 
-/-- **The words round `j`'s bad set reads** among the first `n` rounds: `W` at round `0`, `Q` at round `2`, none
+/-- **The words round `j`'s bad set reads** among the first `n` rounds: `W` at round `0`, `Q` at round `1`, none
 elsewhere. -/
 def wordsList (inst : Instance) (W : WWords inst) (Q : QWords inst) (n : ℕ) : List (Option Words) :=
   (List.range n).map fun i ↦
     if i = 0 then some ⟨inst.circuit.witnessShape.n, W⟩
-    else if i = 2 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none
+    else if i = 1 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none
 
 /-- The words list's entry `i`, for `i < n`. -/
 theorem wordsList_getD {inst : Instance} (W : WWords inst) (Q : QWords inst) {n i : ℕ} (hi : i < n) :
     (wordsList inst W Q n).getD i none = if i = 0 then some ⟨inst.circuit.witnessShape.n, W⟩
-      else if i = 2 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none := by
+      else if i = 1 then some ⟨(quotientShape inst.circuit).n, Q⟩ else none := by
   simp [wordsList, List.getD_eq_getElem?_getD, hi]
 
-/-- **Round `j`'s bad set at the words list** is the one at `W` and `Q` (rounds `j < 2` read no `Q`). -/
+/-- **Round `j`'s bad set at the words list** is the one at `W` and `Q` (round `0` reads no `Q`). -/
 theorem roundBad_wordsList {bad : BadSets} {inst : Instance} {statement : List E} {s : Bytes} {sts : List Bytes}
-    {W : WWords inst} {Q : QWords inst} {j : ℕ} {c : E}
-    (h : roundBad fold bad inst statement s sts (some W) (some Q) j c) :
+    {W : WWords inst} {Q : QWords inst} {j : ℕ} {cs : List E}
+    (h : roundBad fold bad inst statement s sts (some W) (some Q) j cs) :
     roundBad fold bad inst statement s sts (wordsAs _ ((wordsList inst W Q (j + 1)).getD 0 none))
-      (wordsAs _ ((wordsList inst W Q (j + 1)).getD 2 none)) j c := by
+      (wordsAs _ ((wordsList inst W Q (j + 1)).getD 1 none)) j cs := by
   simp only [wordsList_getD W Q (by omega : 0 < j + 1), ↓reduceIte, wordsAs_some]
-  by_cases hj2 : 2 ≤ j
-  · simpa only [wordsList_getD W Q (by omega : 2 < j + 1), OfNat.ofNat_ne_zero, ↓reduceIte, wordsAs_some]
+  by_cases hj1 : 1 ≤ j
+  · simpa only [wordsList_getD W Q (by omega : 1 < j + 1), one_ne_zero, ↓reduceIte, wordsAs_some]
   · exact roundBad_q (by omega) h
 
 /-- **The words extracted under the chain's commitments are a choice for its first `j + 1` messages**, all born by
-step `n`: `W` under round `0`'s, `Q` under round `2`'s. -/
+step `n`: `W` under round `0`'s, `Q` under round `1`'s. -/
 theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
     (hf : ¬ FreshRateBad (allBad (chainSpec fold) (rTriv fold)) T) (hs : ¬ FreshBad PcsUse.stableBad T)
     (hod : ¬ FreshRateBad (oodBad (chainSpec fold)) T) (hlate : ¬ FreshRateBad (lateBad (chainSpec fold)) T)
@@ -390,7 +396,7 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
     (hslen : s.length = streamLen fold) (hsegs : c.segs = segs s 0 0 (blocksOf fold)) {spec : VerifierSpec}
     {statement : List E} {sts : List Bytes} {R : Reduced} (hcore : verifyCore fold spec statement s sts = some R)
     (kb : ∀ i, i < msgs.length → ℕ)
-    (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [LeanPcs.shakeTag]) msgs[i].2 (kb i h))
+    (hkb : ∀ i (h : i < msgs.length), Born T (msgs[i].1 ++ [LeanPcs.chainTag]) msgs[i].2 (kb i h))
     {j n : ℕ} (hj : j < msgs.length) (hkn : ∀ i (hi : i < msgs.length), i ≤ j → kb i hi ≤ n) (hnT : n ≤ T.length)
     {log : Rpm.Log} (hlog : LeanPcs.commitQueries log = T.take (LeanPcs.commitQueries log).length)
     (htc : (LeanPcs.commitQueries log).length ≤ T.length) {inst : Instance}
@@ -401,7 +407,7 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
       ((chainSpec fold).choiceList (rateEvals (T.take n)) ((msgs.take (j + 1)).map Prod.fst)) := by
   have hn : msgs.length = roundCount fold := by rw [hm.length, hsegs, segs_length_eq hslen]
   have hl : ((msgs.take (j + 1)).map Prod.fst).length = j + 1 := by simp only [List.length_map, List.length_take]; omega
-  obtain ⟨hc0, hc2⟩ := commit_segs hslen hcore
+  obtain ⟨hc0, hc1⟩ := commit_segs hslen hcore
   refine forall₂_choiceList_of (by rw [hl]; simp [wordsList]) fun i hi ↦ ?_
   rw [hl] at hi
   have hseg := hm.drop_head (k := i) (by omega)
@@ -413,15 +419,15 @@ theorem forall₂_wordsList {T : LeanPcs.PermutationTranscript}
     exact mem_choices_of_extract hf hs hod hlate (hkb 0 _) (by omega) (by rw [hseg]; exact hc0) hshW
       (hkn 0 _ (by omega)) hnT
       hlog htc hW
-  by_cases h2 : i = 2
-  · subst h2
-    simp only [OfNat.ofNat_ne_zero, ↓reduceIte]
-    exact mem_choices_of_extract hf hs hod hlate (hkb 2 _) (by omega) (by rw [hseg]; exact hc2) hshQ
-      (hkn 2 _ (by omega)) hnT
+  by_cases h1 : i = 1
+  · subst h1
+    simp only [one_ne_zero, ↓reduceIte]
+    exact mem_choices_of_extract hf hs hod hlate (hkb 1 _) (by omega) (by rw [hseg]; exact hc1) hshQ
+      (hkn 1 _ (by omega)) hnT
       hlog htc hQ
-  · simp only [h0, h2, ↓reduceIte]
+  · simp only [h0, h1, ↓reduceIte]
     unfold ChainSpec.choices
-    rw [show (chainSpec fold).commit i _ = none by simp [chainSpec, commitOfSeg, h0, h2]]
+    rw [show (chainSpec fold).commit i _ = none by simp [chainSpec, commitOfSeg, h0, h1]]
     rfl
 
 /-- π2's instances have the fold's shapes. -/
@@ -477,9 +483,10 @@ theorem chainHitV_bad (hN : ∀ pi1, (circuitAt d pi1).logN = foldLogN fold)
     have hlenj : msgs[j].1.length = Spec.Pi1.stateBytes + segLen fold j := by
       rw [hm.fst j hjl, List.length_append, hm.length_head hjl, hsegs, segs_getD_length hslen]
     have hn := lt_of_c1Of_none hA hpre hc hs hc1
+    have hx : 40 ≤ msgs[j].1.length := by rw [hlenj]; exact Nat.le_add_right _ _
     rcases j with _ | j
-    · exact not_born_in_setup hA hpre hc hf hj (hkb 0 hjl) hn hlenj hl (hm.take_state 0 hjl)
-    · exact not_born_in_setup hA hpre hc hf hj (hkb _ hjl) hn hlenj (hkb j (by omega)) (hm.take_state _ hjl)
+    · exact not_born_in_setup hA hpre hc hf (hkb 0 hjl) hn hx hl (hm.take_state 0 hjl)
+    · exact not_born_in_setup hA hpre hc hf (hkb _ hjl) hn hx (hkb j (by omega)) (hm.take_state _ hjl)
   -- read: it is π1's honest commitment, and round `j`'s answer is in `BadAt2 j`
   have e1 : c1 = st.pi1 := by
     have h1 : c1Of d program (answersOf T) = some c1 :=

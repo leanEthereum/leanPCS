@@ -19,7 +19,7 @@ read off its message's rate answer (`chalsOf (chalCount j)`): `α, γ` (one hash
 whose `j` previous messages and label the evaluations before it give (`walk`), π1's setup commitment the answers
 before it give (`c1Of`: the honest commitment recomputed, `honestCommitOf`), and for some choice of words among the
 candidates under the named roots, its challenges are in round `j`'s bad set at π2's instance of that commitment
-(`instOf`). **`fixedBad`**: a SHAKE256 answer whose state starts a leaf of π1's setup commitment (fixed by the
+(`instOf`). **`fixedBad`**: a chain hash's answer whose state starts a leaf of π1's setup commitment (fixed by the
 program). **`allBad2`**: those, and π1's chain's other bad answers (`stateBad`, `rootBad`, `sameStateBad`, at
 `chainSpec` with nothing won, `rTriv`).
 -/
@@ -159,7 +159,7 @@ def labelInput (lab : Bytes) : Option Bytes := publicInputOf (lab.drop (fold.nam
 commitment `H` gives, and a choice of words among the candidates under the named roots with which `a`'s challenges are
 in round `j`'s bad set. -/
 def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
-  m.getLast? = some LeanPcs.shakeTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
+  m.getLast? = some LeanPcs.chainTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧
     ∃ c1, c1Of d program (LeanPcs.Protocol.Rpm.lookupEval (digests H)) = some c1 ∧
     ∃ P, labelInput fold lab = some P ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws ((chainSpec fold).choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
@@ -170,9 +170,9 @@ def BadAt2 (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
 /-- **The chain's bad answers.** -/
 def chainBad2 : RateBadSet := fun H m a ↦ ∃ j < roundCount fold, BadAt2 fold d program j H m a
 
-/-- **A SHAKE256 answer whose state starts a leaf** of π1's setup commitment. -/
+/-- **A chain hash's answer whose state starts a leaf** of π1's setup commitment. -/
 def fixedBad : RateBadSet := fun _ m a ↦
-  m.getLast? = some LeanPcs.shakeTag ∧
+  m.getLast? = some LeanPcs.chainTag ∧
     stateOfA a ∈ leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape)
 
 /-- **The transcript's bad rate answers.** -/

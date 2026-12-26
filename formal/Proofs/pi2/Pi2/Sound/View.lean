@@ -7,8 +7,8 @@ public import Pi2.Sound.Chals
 
 `Pi2.Sound.experimentT` keeps what π2's verifier returned; the soundness proof needs its challenges. At an instance
 whose verifier reads three claim hashes (`Shaped`, which `Algebra` gives at every deployment), the verifier is its
-seed, a SHAKE256 chain, then arithmetic (`verifyWith_eq`), so the frame check is the finer check (`acceptsF`,
-keeping the seed and the chain's states) read coarsely (`acceptsT_eq`), and the traced experiment the finer one
+seed, a chain of hashes, then arithmetic (`verifyWith_eq`), so the frame check is the finer check (`acceptsF`,
+keeping the seed and the chain's rates) read coarsely (`acceptsT_eq`), and the traced experiment the finer one
 (`experimentF`) read coarsely (`experimentT_eq`): an event of the traced experiment is the finer one's (`Pr_traced`).
 -/
 
@@ -33,12 +33,13 @@ theorem Algebra.shaped {fold : Fold} {cells : Security.Recursion.StreamCells} {b
     Shaped fold (instanceAt d st) :=
   ⟨alg.hReads d hd st, alg.hFold d hd st, alg.hLogRow d hd st⟩
 
-/-- **The verifier's chain**: the seed's message, the seed, the segments, the states. -/
+/-- **The verifier's chain**: the seed's message, the seed, the segments, the rates (each hash's whole rate, the next
+state its first `40` bytes). -/
 structure ChainView where
   seedMsg : Bytes
   seed : Bytes
   segs : List Bytes
-  states : List Bytes
+  rates : List Bytes
 
 /-- **What the finer check reads**: the verifier's chain (where the claim is π2's), its reduction, the openings'
 verdicts. -/
@@ -50,7 +51,7 @@ structure ReadsF where
 /-- The coarse reads. -/
 def ReadsF.coarse (r : ReadsF) : Reads := ⟨r.reduced, r.verdicts⟩
 
-/-- **π2's verifier in the model, finer**: the seed, the chain, the reduction read off the states. -/
+/-- **π2's verifier in the model, finer**: the seed, the chain, the reduction read off the rates. -/
 def reduceF (fold : Fold) (inst : Instance) (input : Bytes) : Rpm.Comp (Option ChainView × Option Reduced) :=
   match publicInputOf (input.take claimBytesLen) with
   | none => pure (none, none)
@@ -58,9 +59,9 @@ def reduceF (fold : Fold) (inst : Instance) (input : Bytes) : Rpm.Comp (Option C
     let seedMsg := fold.name ++ inst.iv ++ input.take claimBytesLen
     let seed ← Spec.Pi1.chainStateWith Rpm.queryPermutation seedMsg
     let segs := segs (input.drop claimBytesLen) 0 0 (blocksOf fold)
-    let states ← chainWith Rpm.queryPermutation seed segs
-    pure (some ⟨seedMsg, seed, segs, states⟩,
-      verifyCore fold inst.spec (statementWords publicInput) (input.drop claimBytesLen) states)
+    let rates ← chainWith Rpm.queryPermutation seed segs
+    pure (some ⟨seedMsg, seed, segs, rates⟩,
+      verifyCore fold inst.spec (statementWords publicInput) (input.drop claimBytesLen) rates)
 
 /-- At a shaped instance, the reduction is the finer `reduceF`'s result. -/
 theorem reduceOf_eq {fold : Fold} {d : Spec.Recursion.Deployment} {st : Setup}
