@@ -45,17 +45,20 @@ fn the_drafts_test_cases() {
     let tagged = [&b"leanPCS-claim"[..], &[0; 19], &c0].concat();
     assert_eq!(claim_hash(&c0), shake256_320(&tagged).0);
     let statement = pcs_statement(&[&c0, &c1]);
-    assert_eq!(hex(&statement), "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996");
+    // The statement is SHAKE256-320 of `tag32 || hashes || k`, the count `k` one byte.
+    let tagged = [&b"leanPCS-statement"[..], &[0; 15], &claim_hash(&c0), &claim_hash(&c1), &[2]].concat();
+    assert_eq!(statement, shake256_320(&tagged).0);
+    assert_eq!(hex(&statement), "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52");
     assert_eq!(
         hex(&pcs_statement(&[&c1, &c0])),
-        "766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502"
+        "c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131"
     );
     // The five K words, in circuit input order: 8-byte little-endian words, as the aggregation guest reads them
     // (`aggregation::statement::lean_pcs_cells`, `cells::low_limb`).
     let words: Vec<u64> = statement.chunks(8).map(|w| u64::from_le_bytes(w.try_into().unwrap())).collect();
     assert_eq!(
         words,
-        [0xabffb8675399a4b4, 0x1532a54c23280c71, 0x3b9474029124da7b, 0x14d4958e58cd71f0, 0x966949327822ac45]
+        [0x3557bd8f2731c2e7, 0xdb0509746bdca105, 0xea61e592d00196e1, 0x29c1a3870f104963, 0x524f346c97ac52a4]
     );
 
     // n = 7, 24 and 32.

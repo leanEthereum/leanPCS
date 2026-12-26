@@ -9,10 +9,10 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 - **The model is the EIP draft's leanPCS proof frame** ([`docs/frame.md`](docs/frame.md)). A frame carries
   `claim ‖ statement ‖ transcript`. `LEANPCS_VERIFIER` runs the frame's PIOP contract in EIP-8141's pure context on
   `claim ‖ transcript` and accepts iff it returns the 40-byte statement, which the block proves:
-  `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k))`,
-  `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (`evm_link::wire`;
-  leanVM's: a node of its aggregation verifies at most 16 raw openings, `RAW_PCS_WEIGHT` 12,500 of 200,000). The PCS
-  gas is a flat 5,000 a proof frame.
+  `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", h40("leanPCS-claim", c_1) ‖ … ‖ h40("leanPCS-claim", c_k) ‖ k)`,
+  the count `k` one byte, `h40(tag, x)` SHAKE256-320 of `tag32 ‖ x`, `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16`
+  (`evm_link::wire`; leanVM's: a node of its aggregation verifies at most 16 raw openings, `RAW_PCS_WEIGHT` 12,500 of
+  200,000). The PCS gas is a flat 5,000 a proof frame.
 - **leanPCS** is leanVM's 160-bit plain PCS: SHAKE256-320 trees, 40-byte roots, one out-of-domain answer a commitment
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
@@ -28,16 +28,17 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
   `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
   of π1's and π2's claims. **Recursion Slow-Prover/Low-Gas**: Keccak-f in D8t's rows of 8 at `2^24` positions
-  (transcript `leanvm-rec-pi2v11`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
+  (transcript `leanvm-rec-pi2v12`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
   block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
-  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v11-block`;
-  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v6`. π1 is the same in both. π1's and
-  π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
-  contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
+  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v12-block`;
+  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both (transcript
+  `leanVM-univar-v4`). π1's and π2's transcripts are one chain with a 40-byte state (`evm_link::chain`: SHAKE256's
+  sponge with its own domain byte `0x02`, so that a chain call is never a SHAKE256 call; the contract runs it with
+  EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4, [`docs/frame.md`](docs/frame.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
   `h40`, SHAKE256-320, 160.0), but the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 (the
   draft's "Why 40-byte hashes and a direct key"); the PIOPs at about 155 to 157 (bits as in "Numbers"), their
-  openings' extraction the limit; every transcript is a SHAKE256 chain with a 40-byte state.
+  openings' extraction the limit; every transcript is the one chain with a 40-byte state (`evm_link::chain`).
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
@@ -76,7 +77,8 @@ documents are indexed in [`docs/README.md`](docs/README.md).
 ## Where things are
 
 Every commitment is a PCS claim's (`crates/pcs_claim`): a root and an out-of-domain answer, one point a claim, one
-opening a claim. Every PIOP's Fiat–Shamir is a SHAKE256 chain with a 40-byte state.
+opening a claim. Every PIOP's Fiat–Shamir is one chain with a 40-byte state (`evm_link::chain`: SHAKE256's sponge with
+the domain byte `0x02`).
 
 **Zero-knowledge Merkle membership** (SHAKE256-320, depth 32), reduced to three PCS claims by seven field elements, as
 in leanVM's `flock::quotient` but on a circuit of one χ gate on bits (4,012,481 of `2^22` rows, the public values
@@ -107,7 +109,8 @@ its commitments and claims are leanPCS's.
   π2's PIOP and its contract (`pi2`), and the pipeline from a trace to both proofs (`pipeline`, low memory by default:
   `Q` committed in parts, its codeword not kept, the big-buffer arena).
 - `crates/leanvm/statement` (`leanvm_statement`): the VM's tables, flushes and constraints, Flock's verifier, the
-  Keccak-f block's terminal, the SHAKE256 transcript chain, the EVM recorder and code generator, the workloads.
+  Keccak-f block's terminal, the transcript chain (on `evm_link::chain`), the EVM recorder and code generator, the
+  workloads.
 - `crates/leanvm/flock`: π1's Flock prover (from leanVM `42422001`), with the Keccak-f block and the univariate-skip
   zerocheck. `crates/leanvm/gf2_linear`: the prover's GF(2)-linear maps.
 - **The reference workload is 128 signatures**: `leanvm_rec::REFERENCE` = `leanvm_statement::shapes::reference()`
@@ -186,7 +189,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   38,992, 10,748 B). Fast-Prover/High-Gas at 128: PIOP 39,384, standard and paid 60,184, 19,076 B of code (400:
   39,160, 59,960, 18,971 B). The same soundness (the Lean's bounds hold at 128 and 8 signatures).
 - **Fast-Prover/High-Gas pays its standard gas**, past its floor (58,376) by 1,584 at 8 signatures and 1,808 at 128:
-  its transcript's SHAKE256 chain and its statement's `h40` run on EIP-8563's `KECCAKF1600` (60 gas a permutation,
+  its transcript's chain and its statement's `h40` run on EIP-8563's `KECCAKF1600` (60 gas a permutation,
   the sponge's words moved and XORed by hand). So its price depends on the zero bytes of its claim (12 gas each: the
   address, the public input).
 - **The recursion's prover at 128 signatures**, before h40's and the transcripts' SHAKE256: 3.915 s on the Core Ultra
@@ -331,7 +334,7 @@ derived file lists its changes against upstream in its header.
 - **From leanVM `42422001`**: `crates/leanvm/flock` (its Flock prover, the last leanVM commit that has one, without
   the BLAKE2s block; new here: the Keccak-f block and the univariate-skip zerocheck; what it uses of `42422001`'s
   `primitives` and `pcs` that `10a632c8`'s lack is copied in: `field`, `lagrange`, `ntt`, `pack`), and
-  `crates/leanvm/statement` (from its `crates/verifier`; new here: the SHAKE256 chain, the tower-order ring map, the
+  `crates/leanvm/statement` (from its `crates/verifier`; new here: the transcript chain, the tower-order ring map, the
   Keccak-f terminal, the workloads, the EVM recorder). The `SHA3` table and the workloads follow leanVM `9d50c92a3`,
   which `prover/dump_keccak/` patches to write its traces.
 - **From leanVM `651453c6`** (branch `PCS-openings-aggregation`): `crates/membership/quotient` (the protocol of

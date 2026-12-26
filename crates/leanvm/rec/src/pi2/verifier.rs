@@ -1,8 +1,8 @@
 // Part of this repository. The reduction's shape (one quotient identity at `t`, claims on the tables that hold the
 // polynomials, the Cantor digits and the extension's coordinates) follows crates/membership/quotient/src/protocol.rs (`reduce`,
 // adapted there from leanVM's `flock::quotient`, branch PCS-openings-aggregation, commit 651453c6); the transcript is
-// crates/leanvm_statement's SHAKE256 chain (`ChainChannel`). MIT OR Apache-2.0; see AGENTS.md.
-//! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the SHAKE256 chain it is
+// crates/leanvm_statement's chain (`ChainChannel`). MIT OR Apache-2.0; see AGENTS.md.
+//! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
@@ -59,12 +59,12 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
 /// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
 /// (`prover::iv`).
-pub const NAME: &[u8] = b"leanvm-rec-pi2v11";
+pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
 
 /// The transcript's name with the block fold ([`Fold::Block`], S32's): its stream after `t` is not the fold values',
 /// and the name keeps the two apart (the IV binds the circuit and its layout, and the tests run both folds on one
 /// circuit of rows of 16).
-pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v11-block";
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
 
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
@@ -1324,14 +1324,14 @@ pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, de
     (t * at.c_den * den * (a_s + a_t), t * at.c_den * z * a_t)
 }
 
-/// The transcript's seed: the chain's hash (SHAKE256-320, `transcript::chain_seed`) of the name, the IV and the proof
+/// The transcript's seed: the chain's seed (`transcript::chain_seed`) of the name, the IV and the proof
 /// frame's resolved claim (π1's public input its message), so that the claim is absorbed before any challenge, as the
 /// EIP draft requires of a PIOP.
 pub fn seed(spec: &Spec, iv: &Iv, claim: &[u8]) -> [u8; STATE_BYTES] {
     chain_seed(&[spec.name(), iv, claim])
 }
 
-/// The verifier on `E` with the SHAKE256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
+/// The verifier on `E` with the chain, the contract's in Rust: `claim` is the proof frame's resolved claim
 /// ([`resolved_claim`]; rejected unless π2's), `stream` the transcript, which must be read whole; `checks` what it
 /// does with the identities it requires (enforced, or collected for a comparison with the contract), returned as they
 /// end. The statement it returns with the claims: [`statement`].

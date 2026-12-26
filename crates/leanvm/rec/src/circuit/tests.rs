@@ -2,6 +2,8 @@
 //! The templates on random inputs: every pull equals its push, and the results are the reference's, in rows of 8 (D8t,
 //! the compiler's [`LOG_WIDTH`]).
 
+use evm_link::chain::CHAIN_DOMAIN;
+use evm_link::sponge::SHAKE_PAD;
 use leanvm_statement::field::K;
 
 use super::compile::LOG_WIDTH;
@@ -62,18 +64,28 @@ fn message_bits(
         .collect()
 }
 
-/// SHAKE256 in the circuit (`Sponge::shake256_lanes`) of each message, its first `lanes` lanes, in rows of
-/// `2^log_width`, the bits as [`message_bits`] makes them: one permutation a block, the last block's planes past the
+/// A sponge in the circuit of each message, its first `lanes` lanes, in rows of `2^log_width`: SHAKE256
+/// (`Sponge::shake256_lanes`) with `domain` [`SHAKE_PAD`], the chain's hash (`Sponge::chain_lanes`) with
+/// [`CHAIN_DOMAIN`]; the bits as [`message_bits`] makes them: one permutation a block, the last block's planes past the
 /// lanes read not made, every later block's bit XORed at its slot, and the circuit holds. Returns the finished layout
 /// and each output's bytes.
-fn shake_bytes(log_width: u8, cases: &[(Vec<u8>, usize)], mut mixed: Option<&mut u64>) -> (Finished, Vec<Vec<u8>>) {
+fn sponge_bytes(
+    log_width: u8,
+    domain: u8,
+    cases: &[(Vec<u8>, usize)],
+    mut mixed: Option<&mut u64>,
+) -> (Finished, Vec<Vec<u8>>) {
     let mut b = Builder::new(log_width);
     let mut sponge = Sponge::new(&mut b);
     let mut bools = Bools::new(&mut b);
     let mut outs = Vec::new();
     for (m, lanes) in cases {
         let bits = message_bits(&mut b, &mut sponge, &mut bools, m, mixed.as_deref_mut());
-        outs.push(sponge.shake256_lanes(&mut b, &bits, *lanes));
+        outs.push(match domain {
+            SHAKE_PAD => sponge.shake256_lanes(&mut b, &bits, *lanes),
+            CHAIN_DOMAIN => sponge.chain_lanes(&mut b, &bits, *lanes),
+            _ => unreachable!("SHAKE256's or the chain's"),
+        });
     }
     let blocks: usize = cases.iter().map(|(m, _)| primitives::hash::permutations(m.len())).sum();
     assert_eq!(sponge.permutations, blocks, "one permutation a block");
@@ -116,12 +128,13 @@ fn random_cases(seed: &mut u64, cases: &[(usize, usize)]) -> Vec<(Vec<u8>, usize
         .collect()
 }
 
-/// SHAKE256 on random messages of every block case (shorter than a block, a block's last byte holding `0x9F` at 135
-/// and 271 bytes, the padding alone in a new block at 136 and 272, several blocks, a tagged claim's 770), at 5 lanes
-/// (SHAKE256-320, the claims' `h40`; the chain's 40-byte state) and at 14 and 17 (the chain's rate lanes, π1-rec4's
-/// wide draws: a last round of 3 and 4 planes): the outputs are the native sponge's (`transcript::chain_rate`,
-/// `pcs_claim::lean_pcs::shake256_320`), and changed words at wired positions are caught.
-fn shake_random(log_width: u8) {
+/// Both sponges on random messages of every block case (shorter than a block, a block's last byte holding both padding
+/// bytes at 135 and 271 bytes, the padding alone in a new block at 136 and 272, several blocks, a tagged claim's 770),
+/// at 5 lanes (SHAKE256-320, the claims' `h40`; the chain's 40-byte state) and at 14 and 17 (the rate's lanes,
+/// π1-rec4's wide draws: a last round of 3 and 4 planes): the outputs are the native sponges' (the chain's
+/// `evm_link::chain::chain_rate`, SHAKE256's `primitives::hash::shake256`), and changed words at wired positions are
+/// caught.
+fn sponges_random(log_width: u8) {
     let mut seed = 0x2545_f491_4f6c_dd1du64;
     let cases = random_cases(
         &mut seed,
@@ -146,14 +159,19 @@ fn shake_random(log_width: u8) {
             (794, 5),
         ],
     );
-    let (f, outs) = shake_bytes(log_width, &cases, None);
+    let (_, outs) = sponge_bytes(log_width, SHAKE_PAD, &cases, None);
     for ((m, lanes), out) in cases.iter().zip(&outs) {
-        let rate = leanvm_statement::transcript::chain_rate(&[&m[..]]);
-        assert_eq!(out[..], rate[..8 * lanes], "{} bytes, {lanes} lanes", m.len());
+        let mut shake = vec![0u8; 8 * lanes];
+        primitives::hash::shake256(&[&m[..]], &mut shake);
+        assert_eq!(*out, shake, "SHAKE256 of {} bytes, {lanes} lanes", m.len());
+    }
+    let (f, outs) = sponge_bytes(log_width, CHAIN_DOMAIN, &cases, None);
+    for ((m, lanes), out) in cases.iter().zip(&outs) {
+        let rate = evm_link::chain::chain_rate(&[&m[..]]);
         assert_eq!(
-            out[..40],
-            pcs_claim::lean_pcs::shake256_320(m),
-            "SHAKE256-320 of {} bytes",
+            out[..],
+            rate[..8 * lanes],
+            "the chain's hash of {} bytes, {lanes} lanes",
             m.len()
         );
     }
@@ -227,14 +245,14 @@ fn a_constant_region_is_not_padded() {
 }
 
 #[test]
-fn shake_on_random_inputs() {
-    shake_random(LOG_WIDTH);
+fn sponges_on_random_inputs() {
+    sponges_random(LOG_WIDTH);
 }
 
-/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`) on [`shake_random`]'s cases.
+/// S32's template (`keccak32`, rows of 32, one row a slice: `docs/recursion.md`) on [`sponges_random`]'s cases.
 #[test]
-fn s32_shake_on_random_inputs() {
-    shake_random(5);
+fn s32_sponges_on_random_inputs() {
+    sponges_random(5);
 }
 
 /// S32's rows a permutation: 64 θ rows and `23 · 64` slice rows; a digest's last round 13 `chi` rows (plane 0's 64
@@ -243,7 +261,7 @@ fn s32_shake_on_random_inputs() {
 fn s32_rows_a_permutation() {
     let perms = 4;
     let messages: Vec<(Vec<u8>, usize)> = (0..perms).map(|k| (vec![k as u8; 100], 5)).collect();
-    let (f, _) = shake_bytes(5, &messages, None);
+    let (f, _) = sponge_bytes(5, CHAIN_DOMAIN, &messages, None);
     let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
     assert_eq!(rows("keccak32/theta"), 64 * perms);
     assert_eq!(rows("keccak32/slice"), 23 * 64 * perms);
@@ -259,7 +277,7 @@ fn s32_rows_a_permutation() {
 fn d8_rows_a_permutation() {
     let perms = 4;
     let messages: Vec<(Vec<u8>, usize)> = (0..perms).map(|k| (vec![k as u8; 100], 5)).collect();
-    let (f, _) = shake_bytes(3, &messages, None);
+    let (f, _) = sponge_bytes(3, CHAIN_DOMAIN, &messages, None);
     let rows = |name: &str| f.stats.rows.get(name).copied().unwrap_or(0);
     assert_eq!(rows("keccak8/theta"), 7680 * perms);
     assert_eq!(rows("keccak8/chi"), (7680 - 256) * perms);
@@ -295,7 +313,7 @@ fn shake320_known_answers() {
         .map(|&(len, _)| ((0..len).map(|i| (i % 251) as u8).collect(), 5))
         .collect();
     for log_width in [LOG_WIDTH, 5] {
-        let (_, outs) = shake_bytes(log_width, &cases, None);
+        let (_, outs) = sponge_bytes(log_width, SHAKE_PAD, &cases, None);
         for (&(len, hex), out) in known.iter().zip(&outs) {
             let want: Vec<u8> = (0..40)
                 .map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).expect("hex"))
@@ -318,7 +336,7 @@ fn shake320_at_all_lengths() {
     lens.extend([674, 746, 770, 794, 810, 815, 816, 817, 858]);
     for batch in lens.chunks(40) {
         let cases = random_cases(&mut seed, &batch.iter().map(|&len| (len, 5)).collect::<Vec<_>>());
-        let (_, outs) = shake_bytes(LOG_WIDTH, &cases, Some(&mut seed));
+        let (_, outs) = sponge_bytes(LOG_WIDTH, SHAKE_PAD, &cases, Some(&mut seed));
         for ((m, _), out) in cases.iter().zip(&outs) {
             assert_eq!(
                 out[..],

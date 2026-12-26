@@ -29,15 +29,18 @@ pub fn h40(tag: &[u8], x: &[u8]) -> [u8; 40] {
     crate::shake256_320(&[&tag32, x].concat()).0
 }
 
-/// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k)`, where
-/// `c_i = h40("leanPCS-claim", claim_i.encode())`. `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
+/// The statement of `claims`, in order and with duplicates: `h40("leanPCS-statement", c_1 || ... || c_k || k)`, where
+/// `c_i = h40("leanPCS-claim", claim_i.encode())` and `k` is the count, one byte (so the input, `33 + 40 k` bytes, is
+/// odd). `None` for no claim or more than [`MAX_CLAIMS_PER_STATEMENT`].
 pub fn statement<'a>(claims: impl IntoIterator<Item = &'a PcsClaim, IntoIter: ExactSizeIterator>) -> Option<Statement> {
     let claims = claims.into_iter();
-    if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&claims.len()) {
+    let k = claims.len();
+    if !(1..=MAX_CLAIMS_PER_STATEMENT).contains(&k) {
         return None;
     }
-    let hashes: Vec<u8> = claims.flat_map(|claim| h40(CLAIM_TAG, &claim.encode())).collect();
-    Some(h40(STATEMENT_TAG, &hashes))
+    let mut input: Vec<u8> = claims.flat_map(|claim| h40(CLAIM_TAG, &claim.encode())).collect();
+    input.push(k as u8);
+    Some(h40(STATEMENT_TAG, &input))
 }
 
 #[cfg(test)]
@@ -60,7 +63,8 @@ mod tests {
         [claim(0), claim(1)]
     }
 
-    // Computed by an independent SHAKE256 (Python's `hashlib.shake_256`).
+    // Computed by an independent SHAKE256 (Python's `hashlib.shake_256`; the statements of `tag32 || hashes || k`,
+    // `k` the count byte, recomputed so on 2026-12-26).
     #[test]
     fn known_answers() {
         let [first, second] = claims();
@@ -74,11 +78,11 @@ mod tests {
         );
         assert_eq!(
             hex(&statement(&[first.clone(), second.clone()]).unwrap()),
-            "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996"
+            "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52"
         );
         assert_eq!(
             hex(&statement(&[second, first]).unwrap()),
-            "766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502"
+            "c56c57aefc96f6c4a9c4a135a3ded5a05957402a628d9e0b05c606a7c6fa610d7a75566af3cfe131"
         );
         // Claims of 7, 24 and 32 variables, zero but for the version and the number of variables.
         for (n, hash) in [

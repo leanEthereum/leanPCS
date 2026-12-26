@@ -141,6 +141,31 @@ fn the_contracts_statement_is_pcs_statement() {
     assert_eq!(c.hash(), claim_hash(&c.encode()));
 }
 
+/// Every count of claims, 1 to 16 (6 is the recursion's: `33 + 40 k = 273` bytes, two blocks and the count), each
+/// statement SHAKE256-320 of `tag32 || hashes || k` computed directly, the contract's with every claim computed and
+/// with the first half given in calldata.
+#[test]
+fn every_count_of_claims() {
+    let mut rng = StdRng::seed_from_u64(32);
+    let tag = evm_link::wire::tag32(evm_link::wire::STATEMENT_TAG);
+    let direct = |hashes: &[[u8; 40]]| {
+        lean_pcs_verifier::shake256_320(&[&tag[..], hashes.as_flattened(), &[hashes.len() as u8]].concat()).0
+    };
+    for k in 1..=evm_link::wire::MAX_PCS_CLAIMS_PER_STATEMENT {
+        let claims: Vec<PcsClaim> = (0..k).map(|j| claim(&mut rng, [1, 16, 7, 32][j % 4], j as u8)).collect();
+        let hashes: Vec<[u8; 40]> = claims.iter().map(PcsClaim::hash).collect();
+        let expected = direct(&hashes);
+        assert_eq!(statement_of_hashes(&hashes), expected, "{k} claims");
+        assert_eq!(pcs_statement(&claims), expected, "{k} claims");
+        let output = machine::call(&contract(&claims, None), &[], &[]).output;
+        assert_eq!(output, Some(expected.to_vec()), "{k} claims");
+        let g = k / 2;
+        let calldata = [&[0xee; 5][..], hashes[..g].as_flattened()].concat();
+        let output = machine::call(&contract(&claims[g..], (g > 0).then_some((5, g))), &[], &calldata).output;
+        assert_eq!(output, Some(expected.to_vec()), "{k} claims, {g} given");
+    }
+}
+
 /// A contract that returns a constant 40 bytes, or reads storage first.
 fn returning(bytes: &[u8; 40], sload: bool) -> Vec<u8> {
     let mut code = Vec::new();

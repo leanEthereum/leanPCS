@@ -37,10 +37,12 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   input is padded with `0x06`). A chain call is never a SHAKE256 or Keccak-256 call, whatever their lengths
   (`LeanPcs.pcsHashWith_chain`).
 - **The statement's hash.** `h40(tag, x)` is SHAKE256-320 of `tag32 ‖ x` (`Spec.Frame.h40With`, one sponge call,
-  leanPCS's tree hash). Over `π`, two claim lists of one `pcs_statement` computed in a game of `Q` calls have
-  probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`: a capacity collision,
-  `capBad_le`, or a SHAKE256-320 collision, `shakeCollision_le`): 160.0 bits as `−log₂ sup min(1, ε)/T`, the
-  collisions about `T²/2^320`. Membership's frame charges it at its game's calls `g`: `frameTerm = g²/2^320`.
+  leanPCS's tree hash); a statement hashes its claims' hashes and their count, one byte (`Spec.Frame.statementInput`,
+  which the binding peels off first: `statementRun_inj`). Over `π`, two claim lists of one `pcs_statement` computed in
+  a game of `Q` calls have probability at most `Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508` (`PcsUse.statementCollision_le`:
+  a capacity collision, `capBad_le`, or a SHAKE256-320 collision, `shakeCollision_le`): 160.0 bits as
+  `−log₂ sup min(1, ε)/T`, the collisions about `T²/2^320`. Membership's frame charges it at its game's calls `g`:
+  `frameTerm = g²/2^320`.
 - **Bits** are the worst case over every adversary and every number of calls: `−log₂ sup_T min(1, ε)/T`, `T` the
   game's calls in all (the adversary's `Q` and the honest calls the bound charges: `Q + 2^33` for membership's
   completeness and zero knowledge, `Q + 1,682,359,449 ≈ Q + 2^30.65` for its knowledge soundness, `Q + 2^41` for π1,

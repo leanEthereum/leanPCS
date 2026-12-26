@@ -6,7 +6,7 @@
 //! - the graph is first **expanded**: replayed on the recorder's symbol with the ring switch's kernel computed
 //!   (`ring_tower::weight_at`), so every node is a read, a hash, a challenge, a bit field, a constant, a sum or a
 //!   product;
-//! - `Seed` and `Hash` → the chain's SHAKE256 calls ([`super::keccak::Sponge::shake256_lanes`]): the seed hashes the
+//! - `Seed` and `Hash` → the chain's hashes ([`super::keccak::Sponge::chain_lanes`]): the seed hashes the
 //!   name, the contract's IV (constants) and the public input's bits; a hash, the state's 320 bits and the stream's
 //!   bits `from..to`; a hash a `Wide` challenge reads (π1-rec4's wide draws) gives its rate's lanes up to that
 //!   challenge's, another its state's five, its last round making those lanes' planes alone;
@@ -87,7 +87,7 @@ pub fn log_width_from_env() -> u8 {
 /// and the expansion replays the graph from it); every node reads earlier nodes; a hash and a challenge read a state
 /// (the seed, a hash), a sum, a product, a bit field and a ring weight read elements; a ring weight's kernel is its
 /// point's `n` coordinates, `1 + r`'s `n` and the map's `ring_tower::STAGES`; the checks name nodes; the transcript is
-/// one chain, no step of 40 bytes of data (`Graph::assert_chain`). π1's graphs are all such; a panic otherwise.
+/// one chain (`Graph::assert_chain`). π1's graphs are all such; a panic otherwise.
 fn assert_typed(graph: &Graph) {
     let is_state = |id: u32| matches!(graph.nodes[id as usize], Node::Seed | Node::Hash(..));
     assert_eq!(graph.nodes.first(), Some(&Node::Seed), "node 0 is the seed");
@@ -437,7 +437,7 @@ fn compile_hashing(
     }
     let stream_bit = |i: usize| bit_self[i].expect("a hashed bit");
 
-    // The chain's hashes (`transcript::chain_rate`, `Sponge::shake256_lanes`), in its order. A hash a live wide
+    // The chain's hashes (`transcript::chain_rate`, `Sponge::chain_lanes`), in its order. A hash a live wide
     // challenge reads gives its rate's lanes up to that challenge's (challenge `k`: bytes `16 + 24k .. 40 + 24k`,
     // lanes `2 + 3k ..= 4 + 3k`); another, its state's 5.
     let mut lanes_of: BTreeMap<u32, usize> = BTreeMap::new();
@@ -463,7 +463,7 @@ fn compile_hashing(
                 let mut message = constant_bits(&NAME);
                 message.extend(constant_bits(&pi1_iv));
                 message.extend(public_copy.iter().map(|&c| Bit::V(c)));
-                digests.insert(id as u32, sponge.shake256_lanes(&mut b, &message, STATE_LANES));
+                digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
             }
             Node::Hash(s, from, to) if live[id] => {
                 let state = &digests[&s];
@@ -478,7 +478,7 @@ fn compile_hashing(
                     }
                 }
                 let lanes = lanes_of.get(&(id as u32)).copied().unwrap_or(STATE_LANES);
-                let out = sponge.shake256_lanes(&mut b, &message, lanes);
+                let out = sponge.chain_lanes(&mut b, &message, lanes);
                 digests.insert(id as u32, out[..64 * STATE_LANES].to_vec());
                 if lanes > STATE_LANES {
                     rates.insert(id as u32, out);

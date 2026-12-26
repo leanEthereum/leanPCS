@@ -101,7 +101,8 @@ it packs. -/
 theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
     if entryOk g d = true ∧ (g.nonzero.all fun i ↦ W g d i != 0) = true then
       some (Frame.h40 Frame.statementTag (bytesAt d g.given.1 (40 * g.given.2) ++
-        (g.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals g d) c)).flatten))
+        (g.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals g d) c)).flatten ++
+        [(g.given.2 + g.claims.length).toUInt8]))
     else none := by
   unfold Evm.run runWith
   by_cases he : entryOk g d = true
@@ -113,7 +114,7 @@ theorem run_eq (g : Graph) (hz : g.zero = []) (d : Bytes) : Evm.run g d =
     · have hw' : (g.nonzero.all fun i ↦ wordAt (vals g d) i != 0) = true := hw
       simp only [hw', Bool.not_true, Bool.false_eq_true, ↓reduceIte, hw]
       show some (Id.run (Frame.h40With keccakPerm _ (_ ++ (Id.run (g.claims.mapM fun c ↦
-        Frame.claimHashWith keccakPerm (claimBytes d (vals g d) c))).flatten))) = _
+        Frame.claimHashWith keccakPerm (claimBytes d (vals g d) c))).flatten ++ _))) = _
       rw [Base.idMapM_list]
       rfl
     · have hw' : (g.nonzero.all fun i ↦ wordAt (vals g d) i != 0) = false := by
@@ -272,6 +273,10 @@ theorem claims_eq {inst : Instance} (hcalls : inst.pi1Calls = []) {setup : Nat �
   simp only [List.map_nil, List.nil_append, List.map_cons]
   rw [cw, cq, cs]
 
+/-- The stream carries three claim hashes. -/
+theorem hashes_length {hs : List Bytes} (h : List.Forall₂ C.At [0, 40, 80] hs) : hs.length = 3 :=
+  h.length_eq.symm
+
 /-- **The claim hashes the stream carries** are its bytes after the resolved claim. -/
 theorem hashes_eq {hs : List Bytes} (h : List.Forall₂ C.At [0, 40, 80] hs) :
     hs.flatten = bytesAt C.d base (40 * 3) := by
@@ -396,14 +401,15 @@ theorem contract_eq_verifyFrame {fold : Fold} {L : List Node} {spec : VerifierSp
         simpa using (W_ne_zero hF.replayable d (hF.nonzeroWord i hi)).mpr this
       simp only [hl, beq_self_eq_true, hnz', and_self, ↓reduceIte, hfin, Option.map_some]
       congr 1
-      show _ =
-          Frame.h40 Frame.statementTag (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash).flatten
+      show _ = Frame.h40 Frame.statementTag
+          (Frame.statementInput (r.hashes ++ ((referenceInstance fold).claims r).map Frame.claimHash))
       have hh : r.hashes.flatten = bytesAt d base (40 * 3) := C.hashes_eq (by rw [← hF.hashes]; exact hrel.1)
+      have h3 : r.hashes.length = 3 := C.hashes_length (by rw [← hF.hashes]; exact hrel.1)
       have hc : ((referenceInstance fold).claims r).map Frame.claimHash =
           fold.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals fold.graph d) c) := by
         rw [← C.claims_eq hF.calls hF.setupBytes hrel, hF.claims, List.map_map]
         rfl
-      rw [hF.given, List.flatten_append, hh, hc]
+      rw [Frame.statementInput, hF.given, List.flatten_append, hh, hc, List.length_append, h3, List.length_map]
     · have hfin : ¬ c'.cursor = c'.data.length := by rw [hc', hlen', ← hcur]; omega
       simp [hl, hfin]
   · rw [bad hg]

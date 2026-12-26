@@ -25,10 +25,10 @@ use leanvm_statement::transcript::{ChainChannel, Checks, Iv, ROOT_BYTES, chain_s
 use crate::claims::Commitment;
 use crate::verifier::{Reduced, Shape, Variant, reduce};
 
-/// The transcript's 16-byte name, the seed's first bytes: its version is π1's Fiat–Shamir version (`v3`: the SHAKE256
-/// chain with a 40-byte state, `leanvm_statement::transcript::chain_rate`), so that a proof of one version is not one
-/// of another.
-pub const NAME: [u8; 16] = *b"leanVM-univar-v3";
+/// The transcript's 16-byte name, the seed's first bytes: its version is π1's Fiat–Shamir version (`v4`: the chain
+/// with a 40-byte state and its own domain byte, `evm_link::chain`), so that a proof of one version is not one of
+/// another.
+pub const NAME: [u8; 16] = *b"leanVM-univar-v4";
 
 /// The setup commitment the contract's IV binds, a constant of the code (docs/pi1.md): `F`'s root and
 /// out-of-domain answer, from the program and the shape (`prover::setup::shape_roots`). [`SetupRoots::REFERENCE`]'s
@@ -91,7 +91,7 @@ pub fn variant_bytes(variant: Variant) -> Vec<u8> {
     out
 }
 
-/// The IV the transcript's seed hashes (docs/pi1.md): SHAKE256-320 of a tag, the program's IV, the setup
+/// The IV the transcript's seed hashes (docs/pi1.md): the chain's seed of a tag, the program's IV, the setup
 /// commitment ([`SetupRoots`]: `F`'s root and its out-of-domain answer, as a claim encodes them), the shape and
 /// [`variant_bytes`]. The seed then adds the public input. A constant of the code: it costs no gas.
 pub fn contract_iv(shape: &Shape, variant: Variant, program_iv: &[u8; 32], roots: &SetupRoots) -> Iv {
