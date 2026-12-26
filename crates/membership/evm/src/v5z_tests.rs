@@ -408,7 +408,7 @@ fn v5z_bytecode_is_pinned() {
     assert_eq!(
         codes,
         [
-            "ca4ed86cd9df290a52df7898a4ac796ab3e7adfe87de0e88067610185bc9360a",
+            "319d27aef89343285ff7d37ad227e20f7f74ea3007284d15f38790c0b79527d5",
             "3770e96ff1549ffb63aeb4f1c8e52742a32d1f2fe3a65df9947f1da2478baaa1",
         ]
     );
