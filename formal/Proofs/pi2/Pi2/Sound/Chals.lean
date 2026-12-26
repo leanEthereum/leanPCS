@@ -123,7 +123,7 @@ theorem sampleWith_eq : (sampleWith π : ChanM m E) = chalOf <$> drawRate π := 
     simp [runC]
   rw [e, runC_sample, runC_drawRate]
   unfold Spec.Pi1.chainStateWith chalOf
-  simp [Functor.map_map, List.take_take]
+  simp [Functor.map_map]
 
 /-- **`α, γ` are read off one draw of the rate.** -/
 theorem samplePairWith_eq :

@@ -104,6 +104,9 @@ def qWordsOf (c : Circuit) (w : Array K) (α γ : E) : Array K := quotientWords 
 /-- A call of the chain's hash at the permutation. -/
 abbrev kg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainStateWith (pg g) data)
 
+/-- The chain hash's rate at `g` (`α, γ`'s draw reads `γ` off it; `kg` is its first `40` bytes). -/
+abbrev rg (data : Bytes) : Bytes := Id.run (Spec.Pi1.chainRateWith (pg g) data)
+
 /-- A commitment's root bytes and out-of-domain answer, as the stream carries them. -/
 def comBytes (com : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes com.root ++ Pi1.scalarBytes
     com.oodValue
@@ -125,32 +128,32 @@ def coefBytes (x : FoldInputs) (y : BlockInputs) : Bytes := (blockCoefficients x
 /-- The half row's bytes at `μ`. -/
 def halfBytes (x : FoldInputs) (y : BlockInputs) (μ : E) : Bytes := (blockHalf x y μ).toList.flatMap Pi1.scalarBytes
 
-/-- **The stream after `Q`'s commitment**, at the states of `α, γ, t`: D8t's fold values and `σ(t)`; the block
+/-- **The stream after `Q`'s commitment**, at `α`'s state, `γ` and `t`'s state: D8t's fold values and `σ(t)`; the block
 fold's `P`'s coefficients, then the half row at the next state's `x`. -/
-def foldTail (inst : Instance) (claim reads : Bytes) (w : Array K) (st1 st2 st3 : Bytes) : Bytes :=
+def foldTail (inst : Instance) (claim reads : Bytes) (w : Array K) (st1 : Bytes) (γ : E) (st3 : Bytes) : Bytes :=
   let x := foldInputsOf inst.circuit w (Pi1.challengeOf st3)
   match inst.spec.fold with
   | .values => tailBytes x
   | .block =>
-    let y := blockInputsOf inst claim reads (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3)
+    let y := blockInputsOf inst claim reads (Pi1.challengeOf st1) γ (Pi1.challengeOf st3)
     coefBytes x y ++ halfBytes x y (Pi1.challengeOf (kg g (st3 ++ coefBytes x y)))
 
 /-- D8t's tail: the fold values and `σ(t)`. -/
 theorem foldTail_values {inst : Instance} (hf : inst.spec.fold = .values) (claim reads : Bytes) (w : Array K)
-    (st1 st2 st3 : Bytes) :
-    foldTail g inst claim reads w st1 st2 st3 = tailBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3)) := by
+    (st1 : Bytes) (γ : E) (st3 : Bytes) :
+    foldTail g inst claim reads w st1 γ st3 = tailBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3)) := by
   simp only [foldTail, hf]
 
 /-- The block fold's tail: `P`'s coefficients, then the half row at `x`. -/
 theorem foldTail_block {inst : Instance} (hf : inst.spec.fold = .block) (claim reads : Bytes) (w : Array K)
-    (st1 st2 st3 R : Bytes) :
-    R ++ foldTail g inst claim reads w st1 st2 st3 =
+    (st1 : Bytes) (γ : E) (st3 R : Bytes) :
+    R ++ foldTail g inst claim reads w st1 γ st3 =
       R ++ coefBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
-          (blockInputsOf inst claim reads (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3)) ++
+          (blockInputsOf inst claim reads (Pi1.challengeOf st1) γ (Pi1.challengeOf st3)) ++
         halfBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
-          (blockInputsOf inst claim reads (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3))
+          (blockInputsOf inst claim reads (Pi1.challengeOf st1) γ (Pi1.challengeOf st3))
           (Pi1.challengeOf (kg g (st3 ++ coefBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
-            (blockInputsOf inst claim reads (Pi1.challengeOf st1) (Pi1.challengeOf st2) (Pi1.challengeOf st3))))) := by
+            (blockInputsOf inst claim reads (Pi1.challengeOf st1) γ (Pi1.challengeOf st3))))) := by
   simp only [foldTail, hf, List.append_assoc]
 
 /-- **The honest stream in closed form**: the reads, the two commitments, the fold's tail. -/
@@ -163,14 +166,19 @@ def streamOf (inst : Instance) (claim reads : Bytes) (w : Array K) :
   | none => none
   | some wCom =>
     let st1 := kg g (seed ++ (reads ++ comBytes wCom.commitment))
-    let st2 := kg g (st1 ++ [])
+    let r1 := rg g (seed ++ (reads ++ comBytes wCom.commitment))
     match Id.run (Spec.LeanPcs.Prover.commit (pg g) ⟨(stackVars c.logN).2.1, Frame.logInvRate⟩
-        (stackOf _ (qWordsOf c w (Pi1.challengeOf st1) (Pi1.challengeOf st2)))) with
+        (stackOf _ (qWordsOf c w (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)))) with
     | none => none
     | some qCom =>
-      let st3 := kg g (st2 ++ comBytes qCom.commitment)
-      some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ foldTail g inst claim reads w st1 st2 st3,
+      let st3 := kg g (st1 ++ comBytes qCom.commitment)
+      some (reads ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++ foldTail g inst claim reads w st1 (Pi1.challengeAt r1 1) st3,
         wCom, qCom)
+
+/-- A chain hash's rate's first `40` bytes are its state. -/
+theorem take_rg (data : Bytes) :
+    (Id.run (Spec.Pi1.chainRateWith (pg g) data)).take Pi1.stateBytes = Id.run (Spec.Pi1.chainStateWith (pg g) data) :=
+  rfl
 
 /-- **The honest stream at a permutation**, either fold: `streamOf`. -/
 theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
@@ -188,7 +196,8 @@ theorem streamWith_eq (inst : Instance) (claim reads : Bytes) (w : Array K) :
       (Membership.padTo w (2 ^ inst.circuit.logN))))) with _ | wCom
   · simp only [runC_failure, Base.id_pure, Option.map_none]
   · simp only [runC_bind, runC_send, runC_liftChan, Base.id_bind,
-      id_map, Base.id_pure, runC_sample, slice_same, ← List.length_append, slice_zero_length, List.append_nil]
+      id_map, Base.id_pure, runC_sample, runC_samplePair, chalOf, take_rg, slice_same, ← List.length_append,
+      slice_zero_length, List.append_nil]
     split
     next qCom hQ =>
       cases F <;>
