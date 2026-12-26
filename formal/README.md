@@ -443,16 +443,18 @@ agree, a root found after its point was asked; `lateBad`: a candidate made to fi
 in its bad set (`wideBad`, `PcsUse.Rate.freshRate_le`, `card_wideBad_le`); a chain call and a SHAKE256 call are distinct
 queries, their suffix bytes `0x02` and `0x1F`, whatever the lengths).
 
-## Membership v5f: completeness (`Proofs/membership`, `Membership.Completeness`)
+## Membership v5g: completeness (`Proofs/membership`, `Membership.Completeness`)
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
 `completenessBound Q` (159.0 bits). Every call of the game is charged: the adversary's `Q` and `2^33` more
 (`Completeness.honestCalls_le`, about `2^32.4`): the setup's and the three commitments at leanPCS's count level by level
 (`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three openings' (`PcsUse.prove_cost'`, about `2^31` each,
-grinding included), the chain's and the frame check's (`Completeness.expG_cost`). The terms: the chain's degenerate
-challenges, each a fresh SHAKE256-320 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most `2^24 + 6`; `s`: the
-`5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166.2` a call, with the transcript's 40-byte
+grinding included), the chain's (the label, `α`'s and `s`'s steps one call each, the wide step of `t` and `r` two) and
+the frame check's (`Completeness.expG_cost`). The terms: the chain's degenerate challenges, each a fresh answer of the
+chain (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most `2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the
+reduction's denominators; `t = 1 + s`, the wide step's digest's challenge; `r` never refused), `2^-166.2` a call, with
+the transcript's 40-byte
 state reuses and repeated answers (`2^-319` a pair), capacity collisions and changed answers (`PcsUse.fresh_le`,
 `PcsUse.TranscriptChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls
 before its commitment and between it and its point (`PcsUse.honestOpening_accepted`). Its parts:
@@ -475,7 +477,7 @@ before its commitment and between it and its point (`PcsUse.honestOpening_accept
 degenerate `α`, `s` or `t`, or an opening refused) or with the frame check's `α` in `alphaBad`, at most `needsBound Q`,
 the whole bound (`zero`: a choice in scope rejected otherwise never happens); `needs_holds` proves it.
 
-## Membership v5f: zero knowledge (`Proofs/membership`, `Membership.Zk`)
+## Membership v5g: zero knowledge (`Proofs/membership`, `Membership.Zk`)
 
 `zeroKnowledge_holds`, `zeroKnowledgePre_holds` (`Compose/Holds.lean`), by
 `zeroKnowledge_both_of_steps : RealClosePre → EndClose → ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`
@@ -493,7 +495,7 @@ the verifier's points and values). The chain, its errors summing to at most `zkB
 | `boundary_eq_with` | `hybW2` | `hybT1` | proved (`Compose/End/Boundary.lean`) |
 | `layout_close` (`T`) | `hybT1` | `hybT2`: `W`, `T` simulated | proved, in `T`'s layout (`envTWith`) |
 | `EndClose` | `hybT2` | the ideal world | proved from the evaluated `wiringCheck` (`endClose`, `Compose/EndClose/`: `alphaFresh`, `verifierAccepts`, `freshS`, `pr_preA_sBad_le`): the games flat (`hybT2_pr`, `ideal_pr`), the claimed values the verifier's off a bad run (`gameA_le`; the algebra, `claims_good`; the verifier recomputes the prover's `α`, `s`, `verifier_agrees`), the padding draw moved after `s` (`gameB_pr`), the revealed values of the witness's columns against no cell's by the padding rows (`gameLate_le`: `revealed_uniform`, at least `183,677` padding rows (the deployed circuit has `294,494`), `badX ≤ 2^-126`) |
-| `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `74` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts) |
+| `envCost_holds` | | | proved: the environments make at most `2^33` calls besides the distinguisher's, for statements of at most `74` bytes (`Compose/End/Cost.lean`, the deployed shapes' counts; the label one block) |
 
 The well-formed statements in the relation have resolved claims of `74` bytes (`resolvedClaim_length`,
 `claimBounded`), which bounds the calls the honest prover makes hashing the statement in the transcript's chain.
@@ -503,6 +505,12 @@ after a first phase in scope of at most `Q` calls, all proved: **`alphaFresh`**,
 indifferentiability simulator's answer at the chain state that absorbs `W`'s fresh planted root); **`verifierAccepts`**,
 off `α ∈ alphaBadC` and `s` degenerate the verifier returns claims but rarely not; and `s` after `T`'s two commitment
 attempts (`FreshS.lean`, `FreshSRun.lean`: `s ∈ K`, `freshS`, and `s` degenerate at `α`, `pr_preA_sBad_le`, rare).
+`α`'s and `s`'s steps hash one block (`chalData`, the state, a root and its answer, `104` bytes): a planted root makes
+its input new, no edge from it and no answer of `H` at its message (`ReadyF`), so its answer is uniform
+(`chainOneCall_le`); its block is never an out-of-domain input's (the chain's domain byte `0x02` at byte `104`).
+`t` and `r` come from one wide step of two blocks (`chainTwoCalls_le`, its second input new but rarely); only `t`,
+the state's last `24` bytes, is used: the wide draw's `r` plays no part, so no uniformity of `r` is assumed. The
+label's IV is a constant (Keccak-f[1600] of the index commitment), not a call of the permutation.
 `honestAccepts`, `endClose : wiringCheck = true → EndClose`, `zeroKnowledge_both : RealClosePre → wiringCheck = true →
 ZeroKnowledge simulator ∧ ZeroKnowledgePre simulator`.
 

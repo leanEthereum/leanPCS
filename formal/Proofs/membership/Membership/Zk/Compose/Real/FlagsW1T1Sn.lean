@@ -57,7 +57,8 @@ noncomputable def flAfterT (statement : Statement) (idx : Option (Prover.Committ
     Option (Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) → m KFlags
   | none => pure KFlags.none
   | some tC => do
-    let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue)).sampleWith π
+    let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++
+        Spec.elementBytes tC.commitment.oodValue)).sampleWith π
     let revealed := revealedAt index cols.uC cols.vC s
     let r ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)
       index.circuit.logRows

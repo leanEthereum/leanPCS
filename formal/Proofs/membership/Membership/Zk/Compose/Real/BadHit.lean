@@ -10,7 +10,8 @@ public import Membership.Zk.Compose.Real.FixedBad
 # The deployed prover's degenerate challenges in the transcript
 
 The membership chain's challenges are chain answers of the transcript (`PcsUse.TranscriptChain.ChainRun`; `t`'s the
-digest of its wide step's), the out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by its `chalOf`. **`sRun_bad`**:
+digest of its wide step's), the out-of-domain points' coordinates Keccak-256 answers (`PcsUse.Chain.KRun`), each read by
+its `chalOf`. **`sRun_bad`**:
 a chain answer whose challenge lies in a fixed set `S` is a capacity collision or a fresh answer in `fixedBad S`
 (`PcsUse.fresh_le` bounds those), at most `|S| · 2^128` digests (`card_fixedBad_le`). In a game, recorded:
 

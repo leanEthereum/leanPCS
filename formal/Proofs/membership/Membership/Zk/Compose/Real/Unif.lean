@@ -228,14 +228,17 @@ theorem indexComOfG_some (index : Index) (ic : Prover.Committed ⟨index.vars, S
 
 theorem alphaWith_run (p : KeccakState → KeccakState) (st : Statement) (c wCom : Commitment) :
     (alphaWith (m := Id) p st c wCom).run =
-      (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue))).run := rfl
+      (Chain.sampleWith (m := Id) p ((Chain.initWith (m := Id) p (label c st)).run.absorb
+        (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue))).run := rfl
 
 theorem claimsG_run (p : KeccakState → KeccakState) (index : Index) (st : Statement) (indexCom wCom tCom : Commitment)
     (chain : Chain) (cols : Columns) :
     (claimsG (m := Id) p index st indexCom wCom tCom chain cols).run =
-      (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1,
+      (revealedAt index cols.uC cols.vC (Chain.sampleWith (m := Id) p (chain.absorb
+          (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1,
         (verifyWith (m := Id) p indexCom st (streamOf wCom tCom (revealedAt index cols.uC cols.vC
-          (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue))).run.1)) index.circuit.logRows).run) :=
+          (Chain.sampleWith (m := Id) p (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++
+              Spec.elementBytes tCom.oodValue))).run.1)) index.circuit.logRows).run) :=
               rfl
 
 theorem unifWTbl_eq (σ : Equiv.Perm KeccakState) (data : Array K) :
