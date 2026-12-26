@@ -505,37 +505,38 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// and again 2026-12-25 for `h40` as SHAKE256-320 (the circuit's claim hashes, the contract's statement on KECCAKF1600)
 /// and for π2v11 (π1's and π2's transcripts on the SHAKE256 chain with a 40-byte state, `docs/pi1.md` §4), the PIOP
 /// at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`); the contracts 2026-12-26 for the given claim
-/// hashes absorbed from calldata (`evm_link::assemble`).
+/// hashes absorbed from calldata (`evm_link::assemble`); all 2026-12-26 for π2v12 (the chain's domain byte, `evm_link::chain`;
+/// `α, γ` from one wide draw) and the statement's count byte.
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
-        "5299a7850afd7799da295214e6af75947fd78df827011a65cdb3b4655117b486",
-        "00ba3946e2881bbc46da9c6fcfb66872a4008e412fdbb312bb10f32f183519b6f8e847469228686c",
-        "23fb9a025e86cc2ca14cb330b97cd8c5436f506d2789fabe04d68f7905b6c9fdcdf317e6ef91ea53",
-        "4a94f6e38c59dea2d2d09dc660e69a5aa1b86be4f91ba31d4e296bff23dde258",
-        "58c8bf1a15ce7c842f7304e46eb462632f1b15e17c4ce748d1d5fdcbfc34cc9b",
-    ], (24_722, 38_698, 41_480)),
+        "f2a6c49755a4183d09f50450290271a76c27281a22664be805855e42447b4f56",
+        "fd526a0c80b40453e9185f74ddfbfec6f32bfb9ef594858ccb89aa6e1fb8f6e2910b7b6be3690934",
+        "4dc0ebe334df098aa7e65f22b427aef48a77399c38e29e026570bac5efe83a29710d1f46f29c477e",
+        "03cc85254b9ba7e96d23cf65c8966389c7991d1bc59228a42d09a9c72b2ab185",
+        "a31a475070ecbd5fe0198d24782924aab651a7a283be6c82b2332e378a9c34f3",
+    ], (24_626, 38_602, 41_480)),
     ("keccak8_rec4", "D8t", [
-        "c67ca6d530339c71f71308a69cdb5ea3f02663779c163a39261931fa062655ab",
-        "a2beef3bd0e2ed99e97d7843df6173acf8bb2035b31a6280b38b806e0d8bcad802ea00f152631051",
-        "b85adfcdfd4254e56f20aaac2d519401f032a560a278695ae59163b4ef548882569bad00d95279f3",
-        "e3d9d7b9856e03ca93225df16f94ba78a55e4be150d7123699d1f48ee4a6a7c9",
-        "10bf1674927002464f58a568de8ec47241d701061fc14ef39f9c415a3518e1d5",
-    ], (23_914, 37_890, 41_480)),
+        "2231f96c9e7ab42406e61630f707a01fb51ba50a826268ab90e1be73484d2ada",
+        "d23465b98fe2cf976c4363f921fa3a1dd4296dba1e37d65baf4b0258647dc360923634239a220f2c",
+        "a6c4fe556b926a8a2d52ffe00e5858803885aff645e5f7bff57e74a1eae2dd7c321580799461e0e5",
+        "3ec2ba88966b42ccce4c2bcefa292523f802a0642c54b8afa807309bef7a535e",
+        "56876ecb9bb0050f10a064bcfe8c10874ecfaee4651f0a3d9fedd30f037c79f8",
+    ], (23_818, 37_794, 41_480)),
     ("keccak128_rec4", "S32", [
-        "2e54cddb084499c8b00c446653f7b502d8cb971fc1a64debc61303cd9d4e67d0",
-        "bec8a70ef8f0d14db3166a30707493dbcb55a2c02b949f5ecafa1f8ad74ebf44ac764a236d70d573",
-        "16f6cca147625ec16ac8513c02777485687a8882b0fb65bbdb30e4165944211af14d71b0bb016708",
-        "6820d15d3e8b364a213d47264f2a205988eb15975a2101b4fb28d73d4b789c41",
-        "5b447109d56f4a7214712d6597ee8bdcf116c537f5c3e757821a3bc312052ffd",
-    ], (41_984, 60_184, 60_184)),
+        "55afdbb48638f8c1c616ef6956ac7f622ad4345d0e770574a297d3d9d79575ea",
+        "cf48171c3b4ad9cb2f2f83a1cea054dc26768dcf875fc48fdbab42277ba6afcbd46a246b6ec1e058",
+        "cfdb4ad6e0dd97f2abcd63bacd22f812e2b34a8a58f56d1f4b361cca6d49942050d85bb27a9037ee",
+        "138ed9c164fc858e8782e043b7b52f53f666891addb28d33629ec3c3308807c3",
+        "35ff6a157dfc729283a1014ede3f7f4baee70b03dbde7ac0c8bbd0ce8c60de09",
+    ], (41_889, 60_089, 60_089)),
     ("keccak8_rec4", "S32", [
-        "a8bf91c8d19b086c6c4e1fbc495ee0cd9f0bc22746c1177b3f676c2f194671be",
-        "f5f82da8a6022b4e3136443053839008a8da9f20e7787251db7f3009f23622f889ce0cb8048e2810",
-        "6a11c227b94c725575763fc192f5aed084f0430168943a58e7633bee93c34094e031da47fa64a1e0",
-        "c24f2d4200ad1e75cd6e29918d3ce883d34394080d96aadbff28dc9dda56a957",
-        "b6b40f7bd62a2d8e5609fd433b0c00a6abd325a4cf5940cbbf404da5616e8b1d",
-    ], (41_760, 59_960, 59_960)),
+        "94d7d79aacdd790c8b98bd22e9c16ca824bc817091b886a5e03ceeb9c747a26d",
+        "28a1fca62f36f7ac205c2d048ef6352183af653121106d3bdcee6b71d9c2beaaf1f09456c6f8d136",
+        "7f0c5eeaaa0c8e4cfeba93378ab477906754908ae1d785a6439ff2567f13d1a49a3f2384c9e53048",
+        "4c0739e1bc2d342c3d8b9ab1a6dbab84f6b505ffb54d2cd1bbbcb6a4b52f589f",
+        "dee41c1bde7310b6b104d3b2927f870c1cee3c4662a7bc9289506689e16a144b",
+    ], (41_665, 59_865, 59_865)),
 ];
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads.

@@ -492,29 +492,29 @@ def s32Circuit (_ : Unit) : Circuit where
     ⟨235520, 8, 31, 186, true⟩,
     ⟨235776, 6, 31, 187, false⟩,
     ⟨235840, 4, 31, 187, false⟩,
-    ⟨235856, 3, 0, 103, true⟩,
-    ⟨235856, 3, 2, 105, true⟩,
-    ⟨235856, 3, 4, 107, true⟩,
-    ⟨235856, 3, 6, 109, true⟩,
-    ⟨235856, 3, 8, 111, true⟩,
-    ⟨235856, 3, 10, 113, true⟩,
-    ⟨235856, 3, 12, 115, true⟩,
-    ⟨235856, 3, 14, 117, true⟩,
-    ⟨235856, 3, 16, 119, true⟩,
-    ⟨235856, 3, 18, 121, true⟩,
-    ⟨235856, 3, 20, 123, true⟩,
-    ⟨235856, 3, 22, 125, true⟩,
-    ⟨235856, 3, 24, 127, true⟩,
-    ⟨235856, 3, 26, 129, true⟩,
-    ⟨235856, 3, 28, 131, true⟩,
-    ⟨235856, 3, 30, 133, true⟩,
-    ⟨235864, 3, 31, 187, false⟩,
-    ⟨235872, 2, 31, 187, false⟩,
-    ⟨235876, 1, 31, 187, false⟩,
-    ⟨235878, 1, 31, 188, false⟩,
-    ⟨235880, 0, 31, 187, false⟩,
-    ⟨235881, 0, 31, 189, false⟩,
-    ⟨235882, 0, 31, 188, false⟩]
+    ⟨235856, 3, 31, 187, false⟩,
+    ⟨235864, 2, 0, 103, true⟩,
+    ⟨235864, 2, 2, 105, true⟩,
+    ⟨235864, 2, 4, 107, true⟩,
+    ⟨235864, 2, 6, 109, true⟩,
+    ⟨235864, 2, 8, 111, true⟩,
+    ⟨235864, 2, 10, 113, true⟩,
+    ⟨235864, 2, 12, 115, true⟩,
+    ⟨235864, 2, 14, 117, true⟩,
+    ⟨235864, 2, 16, 119, true⟩,
+    ⟨235864, 2, 18, 121, true⟩,
+    ⟨235864, 2, 20, 123, true⟩,
+    ⟨235864, 2, 22, 125, true⟩,
+    ⟨235864, 2, 24, 127, true⟩,
+    ⟨235864, 2, 26, 129, true⟩,
+    ⟨235864, 2, 28, 131, true⟩,
+    ⟨235864, 2, 30, 133, true⟩,
+    ⟨235868, 2, 31, 187, false⟩,
+    ⟨235872, 1, 31, 187, false⟩,
+    ⟨235874, 1, 31, 188, false⟩,
+    ⟨235876, 0, 31, 187, false⟩,
+    ⟨235877, 0, 31, 189, false⟩,
+    ⟨235878, 0, 31, 188, false⟩]
   reads := [.hash, .hash, .hash]
   publicTerms := [
     ⟨8388608, ⟨[], none⟩⟩,
@@ -617,7 +617,7 @@ def s32Circuit (_ : Unit) : Circuit where
     ⟨8388705, ⟨[(⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 0⟩, 0), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 0⟩, 1), (⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 1⟩, 2), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 1⟩, 3)], none⟩⟩,
     ⟨8388706, ⟨[(⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 0⟩, 14), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 0⟩, 15), (⟨⟨.ofLane 0x0, .ofLane 0x0, .ofLane 0x1⟩, 0⟩, 16), (⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 1⟩, 17), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 1⟩, 18)], none⟩⟩]
   kappa := []
-  sigmaHash := [0x33, 0x30, 0xc2, 0x84, 0xa8, 0xf4, 0x47, 0xc7, 0xcb, 0x18, 0xfb, 0x63, 0x40, 0x6b, 0xd7, 0x9b, 0xac, 0x73, 0x51, 0x41, 0x74, 0x22, 0x79, 0x85, 0x09, 0x62, 0x24, 0x87, 0x71, 0x7a, 0x8b, 0xfc]
+  sigmaHash := [0x30, 0xa4, 0x31, 0x85, 0xbf, 0xec, 0xc5, 0x77, 0x5c, 0xb2, 0x74, 0x12, 0x18, 0xfc, 0x05, 0x38, 0xbc, 0xe7, 0xb3, 0x14, 0x0e, 0x0a, 0xf3, 0x5f, 0x81, 0x6e, 0xde, 0xce, 0x0f, 0x81, 0x0a, 0x9e]
   kappaHash := [0xed, 0x75, 0x67, 0x8a, 0x64, 0xb4, 0xcd, 0x82, 0xe2, 0x64, 0x0a, 0x42, 0x85, 0xfd, 0x30, 0x6f, 0x31, 0x7d, 0x54, 0xe4, 0x64, 0x9e, 0x98, 0xbf, 0x89, 0x17, 0xab, 0xd7, 0x98, 0x7c, 0x37, 0x43]
   sigma := (compileLayout .thirtyTwo Pi1.Data.graph pi1Iv).sigma
 
@@ -1095,26 +1095,26 @@ def s32Circuit8 (_ : Unit) : Circuit where
     ⟨231424, 8, 31, 186, true⟩,
     ⟨231680, 6, 31, 187, false⟩,
     ⟨231744, 4, 31, 187, false⟩,
-    ⟨231760, 3, 0, 103, true⟩,
-    ⟨231760, 3, 2, 105, true⟩,
-    ⟨231760, 3, 4, 107, true⟩,
-    ⟨231760, 3, 6, 109, true⟩,
-    ⟨231760, 3, 8, 111, true⟩,
-    ⟨231760, 3, 10, 113, true⟩,
-    ⟨231760, 3, 12, 115, true⟩,
-    ⟨231760, 3, 14, 117, true⟩,
-    ⟨231760, 3, 16, 119, true⟩,
-    ⟨231760, 3, 18, 121, true⟩,
-    ⟨231760, 3, 20, 123, true⟩,
-    ⟨231760, 3, 22, 125, true⟩,
-    ⟨231760, 3, 24, 127, true⟩,
-    ⟨231760, 3, 26, 129, true⟩,
-    ⟨231760, 3, 28, 131, true⟩,
-    ⟨231760, 3, 30, 133, true⟩,
-    ⟨231768, 3, 31, 187, false⟩,
-    ⟨231776, 1, 31, 188, false⟩,
-    ⟨231778, 0, 31, 189, false⟩,
-    ⟨231779, 0, 31, 188, false⟩]
+    ⟨231760, 3, 31, 187, false⟩,
+    ⟨231768, 2, 0, 103, true⟩,
+    ⟨231768, 2, 2, 105, true⟩,
+    ⟨231768, 2, 4, 107, true⟩,
+    ⟨231768, 2, 6, 109, true⟩,
+    ⟨231768, 2, 8, 111, true⟩,
+    ⟨231768, 2, 10, 113, true⟩,
+    ⟨231768, 2, 12, 115, true⟩,
+    ⟨231768, 2, 14, 117, true⟩,
+    ⟨231768, 2, 16, 119, true⟩,
+    ⟨231768, 2, 18, 121, true⟩,
+    ⟨231768, 2, 20, 123, true⟩,
+    ⟨231768, 2, 22, 125, true⟩,
+    ⟨231768, 2, 24, 127, true⟩,
+    ⟨231768, 2, 26, 129, true⟩,
+    ⟨231768, 2, 28, 131, true⟩,
+    ⟨231768, 2, 30, 133, true⟩,
+    ⟨231772, 1, 31, 188, false⟩,
+    ⟨231774, 0, 31, 189, false⟩,
+    ⟨231775, 0, 31, 188, false⟩]
   reads := [.hash, .hash, .hash]
   publicTerms := [
     ⟨8388608, ⟨[], none⟩⟩,
@@ -1210,7 +1210,7 @@ def s32Circuit8 (_ : Unit) : Circuit where
     ⟨8388698, ⟨[(⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 0⟩, 0), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 0⟩, 1), (⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 1⟩, 2), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 1⟩, 3)], none⟩⟩,
     ⟨8388699, ⟨[(⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 0⟩, 14), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 0⟩, 15), (⟨⟨.ofLane 0x0, .ofLane 0x0, .ofLane 0x1⟩, 0⟩, 16), (⟨⟨.ofLane 0x1, .ofLane 0x0, .ofLane 0x0⟩, 1⟩, 17), (⟨⟨.ofLane 0x0, .ofLane 0x1, .ofLane 0x0⟩, 1⟩, 18)], none⟩⟩]
   kappa := []
-  sigmaHash := [0xb6, 0x01, 0x6b, 0x37, 0x96, 0x21, 0xfd, 0x3c, 0xf0, 0x71, 0x20, 0x6d, 0xe6, 0x60, 0xe6, 0x0a, 0xa2, 0x8a, 0xd2, 0xd1, 0x14, 0xf6, 0x44, 0xc3, 0xc9, 0xa2, 0x85, 0x1e, 0x76, 0xea, 0xba, 0xbd]
+  sigmaHash := [0x2a, 0x5a, 0xb6, 0x61, 0xa3, 0x7b, 0xbe, 0xcc, 0x29, 0xd9, 0x91, 0x72, 0x2f, 0xce, 0x51, 0xea, 0xb4, 0xbd, 0x1d, 0xa6, 0xb0, 0x51, 0xed, 0x22, 0x4b, 0xb2, 0x2a, 0x59, 0x96, 0x3a, 0x4f, 0x42]
   kappaHash := [0xed, 0x75, 0x67, 0x8a, 0x64, 0xb4, 0xcd, 0x82, 0xe2, 0x64, 0x0a, 0x42, 0x85, 0xfd, 0x30, 0x6f, 0x31, 0x7d, 0x54, 0xe4, 0x64, 0x9e, 0x98, 0xbf, 0x89, 0x17, 0xab, 0xd7, 0x98, 0x7c, 0x37, 0x43]
   sigma := (compileLayout .thirtyTwo Pi1.Data.graph8 pi1Iv8).sigma
 
