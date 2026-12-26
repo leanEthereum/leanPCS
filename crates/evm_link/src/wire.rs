@@ -25,7 +25,7 @@ pub const fn lean_claim_len(n: usize) -> usize {
 /// The tag of a claim's hash, [`claim_hash`] (the EIP draft's `h40("leanPCS-claim", c)`).
 pub const CLAIM_TAG: &[u8] = b"leanPCS-claim";
 
-/// The tag of a statement, [`pcs_statement`] (the EIP draft's `h40("leanPCS-statement", hashes)`).
+/// The tag of a statement, [`pcs_statement`] (the EIP draft's `h40("leanPCS-statement", hashes || k)`).
 pub const STATEMENT_TAG: &[u8] = b"leanPCS-statement";
 
 /// The bytes of [`h40`]: a claim's hash, a statement.
@@ -64,15 +64,16 @@ pub fn claim_hash(claim: &[u8]) -> [u8; H40_BYTES] {
     h40(CLAIM_TAG, claim)
 }
 
-/// The statement of a list of claims' hashes, in order: `h40("leanPCS-statement", hash_1 || … || hash_k)`.
-/// Panics unless `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`.
+/// The statement of a list of claims' hashes, in order: `h40("leanPCS-statement", hash_1 || … || hash_k || k)`, the
+/// count `k` one byte, so that the input (`33 + 40 k` bytes) is odd: never a leanPCS leaf (whole 8-byte words) nor a
+/// parent (80 bytes), never a whole number of blocks. Panics unless `1 <= k <= MAX_PCS_CLAIMS_PER_STATEMENT`.
 pub fn statement_of_hashes(hashes: &[[u8; H40_BYTES]]) -> [u8; H40_BYTES] {
     assert!(
         (1..=MAX_PCS_CLAIMS_PER_STATEMENT).contains(&hashes.len()),
         "a statement of 1 to {MAX_PCS_CLAIMS_PER_STATEMENT} claims, not {}",
         hashes.len()
     );
-    h40(STATEMENT_TAG, hashes.as_flattened())
+    h40(STATEMENT_TAG, &[hashes.as_flattened(), &[hashes.len() as u8]].concat())
 }
 
 /// The EIP draft's `pcs_statement(claims)`: [`statement_of_hashes`] of each claim's [`claim_hash`], in order,

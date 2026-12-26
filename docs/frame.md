@@ -12,9 +12,9 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
 - `h40(tag, x) = SHAKE256(tag32 ‖ x)[:40]`, `tag32` the tag then zeros to one 32-byte word (so `x` starts on a word,
   in the EVM and in leanVM's Keccak-f): SHAKE256-320, leanPCS's tree hash, one sponge call. 320 bits.
 - `claim_hash(c) = h40("leanPCS-claim", c)`;
-  `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", claim_hash(c_1) ‖ … ‖ claim_hash(c_k))`,
-  `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (one named constant, `evm_link::wire`; provisional, set by leanVM's
-  aggregation: a node verifies at most 16 raw openings).
+  `pcs_statement(c_1, …, c_k) = h40("leanPCS-statement", claim_hash(c_1) ‖ … ‖ claim_hash(c_k) ‖ k)`, the count `k`
+  one byte (so the input, `33 + 40k` bytes, is odd), `1 ≤ k ≤ MAX_PCS_CLAIMS_PER_STATEMENT = 16` (one named
+  constant, `evm_link::wire`; provisional, set by leanVM's aggregation: a node verifies at most 16 raw openings).
 - Rust: `pcs_claim::lean_pcs::{PcsClaim::hash, pcs_statement, block_proves}`; `evm_link::wire::well_formed` is the
   draft's `1 ≤ n ≤ 32` (leanPCS's own `decode` also asks `n` in its tables, `16..=32`).
 - **In contracts** (`evm_link::Item::Statement`, `Ending::Statement`): each claim packed from output words, its
@@ -23,10 +23,11 @@ the contract returns the frame's 40-byte **statement**; the block proves the sta
   `KECCAKF1600` (`evm_link::sponge::Sponge`: `tag32("leanPCS-claim")` absorbed as a constant, then the packed claim
   read from memory, into one 200-byte state placed at the claim's slot of the hash list, so its first 40 bytes are the
   hash; the padding a constant, no capacity byte written), after `given` hashes copied from calldata (π1's claims,
-  hashed in π2's circuit); the list hashed after `tag32("leanPCS-statement")`, likewise a constant, the state's first
-  40 bytes returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` (one to
-  six claims, `n` from 1 to 32, given hashes first or alone); `pcs_claim/tests/eip_vectors.rs` reproduces every
-  vector of the draft's Test Cases.
+  hashed in π2's circuit); the list hashed after `tag32("leanPCS-statement")`, likewise a constant, then the count, a
+  constant of the contract folded into the padding's (`Sponge::finish_with_const`), the state's first 40 bytes
+  returned. `pcs_claim/tests/evm_statement.rs`: the contract's statement is the Rust `pcs_statement` and
+  SHAKE256-320 of `tag32 ‖ hashes ‖ k` (one to sixteen claims, `n` from 1 to 32, given hashes first or alone);
+  `pcs_claim/tests/eip_vectors.rs` reproduces every vector of the draft's Test Cases.
 
 ## 2. The frame and `LEANPCS_VERIFIER`
 
@@ -68,17 +69,16 @@ and the public input: 12 gas each); the figures take an address of 20 nonzero by
 Accepted, a frame says: the PIOP contract at `piop`, on `claim ‖ transcript`, returns `S`, and the block proves
 `S = pcs_statement(L)` for a list `L` of true claims. The contract returns `pcs_statement(L')`, `L'` the claims its
 verifier leaves (the contract = the Rust verifier, by tests). If `L ≠ L'`, either the two hash lists differ (another
-length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the lists are
-concatenations of 40-byte hashes), or the lists are equal and `claim_hash` collides. `h40` is one SHAKE256 call: with
+length, or a position where `claim_hash` differs) and the outer `h40` collides on two distinct strings (the inputs are
+40-byte hashes then the count), or the lists are equal and `claim_hash` collides. `h40` is one SHAKE256 call: with
 Keccak-f[1600] a random permutation, two distinct inputs collide on 320 output bits among `T` permutation calls with
 probability about `T² / 2^320` (the Lean's `PcsUse.statementCollision_le`: `T·T/2^320` for the outputs, plus the
 sponge's inner collisions, 512-bit capacity, `T² / 2^508`-order); the tags differ within the first word, so no input
-of one use is an input of the other. `h40` is leanPCS's tree hash too: a statement of 12 claims hashes
-`tag32("leanPCS-statement") ‖ H_1 ‖ … ‖ H_12`, 512 bytes, the size of a level-0 leaf, so that leaf would have the
-statement as its digest. This is harmless: a commitment's root is a parent's digest (80 bytes of input), and no
-statement or claim input is 80 bytes (`32 + 40k`, `32 + 90 + 24n`). Likewise a PIOP author keeping a SHAKE256
-Fiat–Shamir chain (π1's, π2's, membership's) must make every step absorb data of a length no leanPCS hash input has
-(here no step absorbs exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`).
+of one use is an input of the other. `h40` is leanPCS's tree hash too, but no statement or claim input is a tree's:
+a statement's is odd (`33 + 40k` bytes) and a claim's `2 mod 8` (`32 + 90 + 24n`, at least 146), never a leaf's
+(whole 8-byte words) nor a parent's (80 bytes). Likewise a PIOP author keeping a SHAKE256 Fiat–Shamir chain (π1's,
+π2's, membership's) must make every step absorb data of a length no leanPCS hash input has (here no step absorbs
+exactly 40 bytes, so no step's input is a parent's 80 bytes; `transcript::STEP_LENGTHS`).
 Membership's statement hashes (`y`, its leaves, nodes and `msg`, [`membership.md`](membership.md) §1) are `h40`s of
 64 and 112 bytes, lengths some chain steps have too: their tags keep them apart (a step's state would have to begin
 with a `tag32`). So off that event (**160.0 bits**, the worst case over every number of calls `T` as

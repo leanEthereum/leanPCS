@@ -18,7 +18,8 @@
 //!   last partial word is masked by one `AND`, read as the word ending at the block's end, so that its window is
 //!   `104 .. 136`.
 //! - **The padding is a constant folded into the last word**: XORed into the message's last partial word while it is
-//!   still on the stack (6 gas), else one constant word XORed (18).
+//!   still on the stack (6 gas), else one constant word XORed (18). A constant tail of the message (a statement's
+//!   count byte, [`Sponge::finish_with_const`]) is part of that constant.
 //!
 //! **No message byte is ever written to the capacity** (bytes `136 .. 200`; EIP-8563's warning on an unmasked
 //! `MSTORE` of a rate's final partial word): a word of message data XORed or stored into the state has its bytes past
@@ -283,11 +284,22 @@ impl Sponge {
 
     /// Pad and permute: the sponge's state after its last block at `at .. at + 200` (the digest its first bytes); the
     /// code.
-    pub fn finish(mut self) -> Vec<u8> {
+    pub fn finish(self) -> Vec<u8> {
+        self.finish_with_const(&[])
+    }
+
+    /// Absorb the constant `tail`, then pad and permute ([`Sponge::finish`]). When the tail and the padding's first
+    /// byte fit in the block, the tail is part of the padding's constant (no code of its own: a statement's count).
+    pub fn finish_with_const(mut self, tail: &[u8]) -> Vec<u8> {
+        if self.pos + tail.len() >= RATE {
+            self.absorb_const(tail);
+            return self.finish();
+        }
         let p = self.pos;
-        // The padding's bytes, by position in the state.
+        // The padding's bytes, by position in the state: the tail, the domain byte, `0x80`.
         let mut padding = [0u8; STATE_BYTES];
-        padding[p] ^= self.domain;
+        padding[p..p + tail.len()].copy_from_slice(tail);
+        padding[p + tail.len()] ^= self.domain;
         padding[RATE - 1] ^= PAD_LAST;
         // Folded into the pending word: its window's padding bytes, XORed while it is on the stack.
         if let Some(o) = self.pending {
@@ -430,12 +442,14 @@ mod tests {
         Memory(usize),
         Calldata(usize),
         Const(usize),
+        /// The message's last bytes, by [`Sponge::finish_with_const`].
+        Tail(usize),
     }
 
     impl Part {
         fn len(self) -> usize {
             match self {
-                Self::Memory(n) | Self::Calldata(n) | Self::Const(n) => n,
+                Self::Memory(n) | Self::Calldata(n) | Self::Const(n) | Self::Tail(n) => n,
             }
         }
     }
@@ -485,17 +499,19 @@ mod tests {
         code.extend([&push_usize(kept)[..], &[PUSH0], &push_usize(AT), &[CALLDATACOPY]].concat());
         let mut sponge = Sponge::fresh_keeping(AT, kept);
         let mut at = kept;
+        let mut tail: &[u8] = &[];
         for &part in parts {
             let n = part.len();
             match part {
                 Part::Memory(n) => sponge.absorb_memory(SRC + at, n),
                 Part::Calldata(n) => sponge.absorb_calldata(at, n),
                 Part::Const(n) => sponge.absorb_const(&data[at..at + n]),
+                Part::Tail(n) => tail = &data[at..at + n],
             }
             at += n;
         }
         assert_eq!(at, data.len());
-        code.extend(sponge.finish());
+        code.extend(sponge.finish_with_const(tail));
         code.extend([&push_usize(MEMORY)[..], &[PUSH0, RETURN]].concat());
         call(&code, &[], data).output.expect("the code runs")
     }
@@ -577,6 +593,31 @@ mod tests {
         }
     }
 
+    /// A constant tail by `finish_with_const`, of 1 to 3 bytes, after memory, calldata or constants ending anywhere in
+    /// the first two blocks (the tail in the padding's constant, or absorbed when it does not fit with it), fresh and
+    /// kept.
+    #[test]
+    fn constant_tails() {
+        for tail in 1..=3 {
+            for len in 0..=2 * RATE + 2 {
+                for kept in [0, 40] {
+                    if kept > len {
+                        continue;
+                    }
+                    let rest = len - kept;
+                    let d = data(len + tail);
+                    if rest == 0 {
+                        check(&d, kept, &[Part::Tail(tail)]);
+                        continue;
+                    }
+                    for part in [Part::Memory(rest), Part::Calldata(rest), Part::Const(rest)] {
+                        check(&d, kept, &[part, Part::Tail(tail)]);
+                    }
+                }
+            }
+        }
+    }
+
     /// The gas of `code` run after memory is laid out to 4 KiB (no expansion) and the calldata copied to `message`,
     /// and the digest it leaves at `state`.
     fn gas_of(code: &[u8], data: &[u8], message: usize, state: usize) -> (u64, Vec<u8>) {
@@ -595,8 +636,9 @@ mod tests {
     }
 
     /// Gas a hash, of the contracts' patterns (`--ignored --nocapture`): a message in memory; a claim's `h40` (the
-    /// tag's word, then the packed claim, `90 + 24n` bytes); the statement's (`32 + 40k`); a transcript chain's step
-    /// (its 40-byte state kept, then calldata) and seed (constants, then calldata). Each digest checked.
+    /// tag's word, then the packed claim, `90 + 24n` bytes); the statement's (`33 + 40k`, its count a constant tail);
+    /// a transcript chain's step (its 40-byte state kept, then calldata) and seed (constants, then calldata). Each
+    /// digest checked.
     #[test]
     #[ignore]
     fn gas_report() {
@@ -617,19 +659,20 @@ mod tests {
             let d = data(len);
             report("memory", len, &absorb(message, len, state), &d, &d);
         }
-        // A claim's and a statement's `h40`: the tag a constant, the rest from memory.
-        let tagged = |name: &str, len: usize| {
-            let d = data(len - 32);
+        // A claim's and a statement's `h40`: the tag a constant, the rest from memory, then a constant tail (the
+        // statement's count byte).
+        let tagged = |name: &str, len: usize, tail: &[u8]| {
+            let d = data(len - 32 - tail.len());
             let mut sponge = Sponge::fresh(state);
             sponge.absorb_const(&tag);
-            sponge.absorb_memory(message, len - 32);
-            report(name, len, &sponge.finish(), &d, &[&tag[..], &d].concat());
+            sponge.absorb_memory(message, d.len());
+            report(name, len, &sponge.finish_with_const(tail), &d, &[&tag[..], &d, tail].concat());
         };
         for n in 16..=28 {
-            tagged(&format!("claim h40 n = {n}"), 32 + 90 + 24 * n);
+            tagged(&format!("claim h40 n = {n}"), 32 + 90 + 24 * n, &[]);
         }
-        for k in [3, 6] {
-            tagged(&format!("statement k = {k}"), 32 + 40 * k);
+        for k in [3u8, 6] {
+            tagged(&format!("statement k = {k}"), 33 + 40 * usize::from(k), &[k]);
         }
         // A chain's step: the state's 40 bytes at `state` (copied from calldata first, not counted), kept, then
         // calldata absorbed.

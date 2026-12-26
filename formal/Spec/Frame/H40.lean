@@ -8,8 +8,9 @@ public import Spec.Bytes
 `crates/evm_link/src/wire.rs` (`h40`) and `crates/upstream/lean_pcs/verifier/src/statement.rs` (`h40`), the EIP
 draft's `h40`: `h40(tag, x) = SHAKE256(tag32 ‖ x)`, its first 40 bytes (`Spec.LeanPcs.shake256_320With`, leanPCS's
 tree hash), `tag32` the tag then zeros to 32 bytes; a claim's hash `h40("leanPCS-claim", c)` and a statement
-`h40("leanPCS-statement", h_1 ‖ … ‖ h_k)`. Each is defined over a permutation `π` of the Keccak state (`…With`, the
-random-permutation model's form) and, by the frozen name, at Keccak-f[1600].
+`h40("leanPCS-statement", h_1 ‖ … ‖ h_k ‖ k)`, the count `k` one byte (`statementInput`). Each is defined over a
+permutation `π` of the Keccak state (`…With`, the random-permutation model's form) and, by the frozen name, at
+Keccak-f[1600].
 -/
 
 @[expose] public section
@@ -40,6 +41,10 @@ theorem tag32_length (tag : Bytes) : (tag32 tag).length = 32 := by
   simp only [tag32, tagBytes, List.length_append, List.length_take, List.length_replicate]
   omega
 
+/-- **A statement's hashed input** after its tag: the claims' hashes, then their count `k`, one byte
+(`h_1 ‖ … ‖ h_k ‖ k`, `wire::statement_of_hashes`; `k ≤ 16` where it is used): `40 k + 1` bytes, odd. -/
+def statementInput (hashes : List Bytes) : Bytes := hashes.flatten ++ [hashes.length.toUInt8]
+
 section With
 
 variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
@@ -51,9 +56,9 @@ def h40With (tag x : Bytes) : m Bytes :=
 /-- A claim's hash `h40("leanPCS-claim", claim)` over `π`, of its complete encoding (`wire::claim_hash`). -/
 def claimHashWith (claim : Bytes) : m Bytes := h40With π claimTag claim
 
-/-- The statement of claims' hashes `h40("leanPCS-statement", h_1 ‖ … ‖ h_k)` over `π`
+/-- The statement of claims' hashes `h40("leanPCS-statement", statementInput hashes)` over `π`
 (`wire::statement_of_hashes`; the Rust panics outside `1 ≤ k ≤ 16`, which `Frame.blockProves` checks). -/
-def statementOfHashesWith (hashes : List Bytes) : m Bytes := h40With π statementTag hashes.flatten
+def statementOfHashesWith (hashes : List Bytes) : m Bytes := h40With π statementTag (statementInput hashes)
 
 /-- The EIP draft's `pcs_statement(claims)` over `π`: the statement of each claim's hash, in order, duplicates kept
 (`wire::pcs_statement`). -/
@@ -80,7 +85,7 @@ theorem h40_eq (tag x : Bytes) :
 
 /-- `pcs_statement` is the statement of the claims' hashes. -/
 theorem pcsStatement_eq (claims : List Bytes) :
-    pcsStatement claims = h40 statementTag (claims.map claimHash).flatten := by
+    pcsStatement claims = h40 statementTag (statementInput (claims.map claimHash)) := by
   have hmap : (claims.mapM (claimHashWith keccakPerm) : Id (List Bytes)) = pure (claims.map claimHash) := by
     induction claims with
     | nil => rfl
