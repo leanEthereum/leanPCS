@@ -23,15 +23,15 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the
   lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on
   a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's `KECCAKF1600`).
-- **The recursion benchmarks, leanVM proofs by recursion, π2v11** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
+- **The recursion benchmarks, leanVM proofs by recursion, π2v12** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
   `h40("leanPCS-claim", c)` of π1's three claims, the transcript carries them, and the contract returns `pcs_statement`
   of π1's and π2's claims. **Recursion Slow-Prover/Low-Gas**: Keccak-f in D8t's rows of 8 at `2^24` positions
-  (transcript `leanvm-rec-pi2v11`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
+  (transcript `leanvm-rec-pi2v12`). **Recursion Fast-Prover/High-Gas**: S32's rows of 32 at `2^23` positions with the
   block fold (every product in one half of the row, so the row's form is a sum over two points of a line: one cubic
-  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v11-block`;
-  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v6`. π1 is the same in both. π1's and
+  round, the half row's 16 values, one claim on `W`, `σ(t)` solved for; transcript `leanvm-rec-pi2v12-block`;
+  `PI2_ROWS=32`; the IV binds the width and the layout). IV tag `leanvm-rec-iv-v7`. π1 is the same in both. π1's and
   π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
   contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
@@ -152,7 +152,7 @@ and an AMD EPYC 9355P (AVX-512; the EPYC). The recursion columns are `bench.sh`'
 committed proof `keccak8_rec4.txt`): **recursion Slow-Prover/Low-Gas**, π2 in D8t's rows of 8; **recursion
 Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 
-| | Membership (v5f) | Recursion, Slow-Prover/Low-Gas (π2v11, D8t) | Recursion, Fast-Prover/High-Gas (π2v11, S32) |
+| | Membership (v5f) | Recursion, Slow-Prover/Low-Gas (π2v12, D8t) | Recursion, Fast-Prover/High-Gas (π2v12, S32) |
 |---|---|---|---|
 | Proof frame | **362 B**: claim 74 (lengths 2, key 32, msg 40: `h40("membership-msg", y ‖ root)`), statement 40, transcript 248 | **570 B**: claim 66 (lengths 2, key 32, msg π1's public input 32), statement 40, transcript 464 (π1's claim hashes 120, π2's stream 344) | **834 B**: as Slow-Prover/Low-Gas, transcript 728 (π2's stream 608: the block fold's cubic, 4 coefficients, and the half row's 16 values at `t`) |
 | PIOP execution (pure context) | 13,862 (the transcript's 9 and the statement's 20 `KECCAKF1600`) | 21,314 (the transcript 1,033, the claims and statement 5,225) | 39,160 (the transcript 1,548, the claims and statement 4,956) |
@@ -166,7 +166,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-26, membership v5f); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.96 + 0.44) | 2.6 s (1.79 + 0.82) | 1.9 s (1.12 + 0.82) |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
-- **The Core Ultra and the Ryzen**, before membership-v5e and π2v11: membership 1.786 s and 2.181 s;
+- **The Core Ultra and the Ryzen**, before membership-v5e and π2v12: membership 1.786 s and 2.181 s;
   Slow-Prover/Low-Gas 1.971 s and 2.551 s (3.60 and 3.47 GB); Fast-Prover/High-Gas 1.158 s and 1.454 s (1.87 and
   1.77 GB; 2026-12-24).
 - **Phones** ([`docs/mobile/PHONES.md`](docs/mobile/PHONES.md), 2026-12-24, the proof plus the aggregation of its

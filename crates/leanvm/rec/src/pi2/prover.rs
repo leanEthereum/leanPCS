@@ -338,7 +338,7 @@ impl Stack {
 /// claim encodes it), the circuit's digest and `log_n` (one byte).
 pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> Iv {
     leanvm_statement::transcript::chain_seed(&[
-        b"leanvm-rec-iv-v6",
+        b"leanvm-rec-iv-v7",
         pi1_iv,
         setup_root,
         &pcs_claim::element_bytes(setup_ood),
@@ -1368,7 +1368,10 @@ fn prove_inner(
     let w_b = witness_committed.words();
     writer.send_root(&witness_committed.root());
     writer.send(E::from(witness_committed.ood()));
-    let [alpha, gamma] = [(); 2].map(|_| F192::from(writer.sample()));
+    let &[alpha, gamma] = &writer.sample_wide(2)[..] else {
+        unreachable!("a wide draw of two")
+    };
+    let [alpha, gamma] = [alpha, gamma].map(F192::from);
     lap("W: transform, commit", &mut timings);
 
     // h on V_m, limb by limb ([`h_on_v`]).

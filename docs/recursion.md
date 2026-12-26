@@ -1,6 +1,6 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
-# The recursion: π2v11
+# The recursion: π2v12
 
 π2 is a univariate quotient SNARK proving that π1-rec4's verifier ([`pi1.md`](pi1.md)), without its PCS openings,
 accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the PIOP
@@ -145,10 +145,11 @@ answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 +
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
-**Transcript** `leanvm-rec-pi2v11` (S32: `leanvm-rec-pi2v11-block`), π1's SHAKE256 chain with a 40-byte state
+**Transcript** `leanvm-rec-pi2v12` (S32: `leanvm-rec-pi2v12-block`), π1's SHAKE256 chain with a 40-byte state
 ([`pi1.md`](pi1.md) §4): the seed `SHAKE256-320(NAME ‖ IV ‖ resolved claim)`; π1's claim hashes (five big-endian words
-each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and
-`σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's
+each); `W`'s root and answer; `α, γ` (one hash, a wide draw of two: its rate's bytes `16 .. 40` and `40 .. 64`);
+`Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and
+`σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: `SHAKE256-320("leanvm-rec-iv-v7" ‖ π1's
 contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`; the digest binds the rows' width,
 regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest (`Circuit::digest`) is a Keccak-256, and
 π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width, the layout and the program at `2^128`
@@ -165,7 +166,7 @@ is the claim on `Q`. One inversion (`w_m Y_1 Y_2 B C_d c_h` nonzero required).
 in `ρ`); the setup at `t`'s digits, value `σ(t)` (the setup honest: exact, no challenge); `Q` at
 `(u, z_0, z_1, y_0, y_1)`, the identity's value.
 
-**S32's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v11-block`). In rows
+**S32's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v12-block`). In rows
 of 32 the 32 fold values cost 768 B; everything the identity reads of the cells is one number `Θ = X v_0 + Y A(v)`,
 `X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, so `num_1 = w_m c_h C_n B + Θ`. The halves of the row are the
 cosets `t + V_4` and `t + β_4 + V_4`, whose 16 cells each are linear in `b(X)_κ = ĝ(κ, X) = a_κ + X (a_κ + a_{κ+16})`
@@ -210,7 +211,9 @@ The rounds below are a query's error (`params/leanvm_rec_params.py`): the rounds
    `Σ_V h = c(α)`. A layout weighing a free slot by `Z` against `H` would let a dishonest port through (`G` absorbing
    the sum's error); this one weighs `G` by `x² Z³` (the negative control `identity_relations` in `tests/pi2.rs`).
 4. **The copy argument** (`α, γ`): if `w` is not a witness some residue is nonzero, and `F(α) = 0` has probability
-   `≤ (N + J)/|E|`, plus `(N + J)/|E|` for `α ∈ V ∪ T` and `1/|E|` for `γ`. The three-limb fingerprint is injective
+   `≤ (N + J)/|E|`, plus `(N + J)/|E|` for `α ∈ V ∪ T` and `1/|E|` for `γ`. One hash draws both: its bad answers are
+   those whose `α` is bad at every `γ`, and, at any other `α`, those whose `γ` is bad at it, so the errors add as for
+   two hashes, and the round is one hash. The three-limb fingerprint is injective
    on `K`-valued limbs only, so `W`'s list element must be `K`-valued on `V`: it is, since leanPCS's leaves are
    `K`-words and at rate 1/2 an `E`-codeword within the proximity radius of a `K`-valued word agrees with it on more
    than `k` positions.

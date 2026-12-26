@@ -7,8 +7,8 @@
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
-//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
+//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ` (one
+//! hash, a wide draw of two); `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
 //! commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum `κ(t) = w_m Σ_i κ_i /
 //! (t + ω_i)`, a pair of one position each). In rows of 32 (S32) the block fold replaces what follows `t`
 //! ([`Fold::Block`], `reduce_block`, `docs/recursion.md`). The copy argument is linear:
@@ -59,12 +59,12 @@ use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_c
 /// own claims. One name for every row width with the fold values (D8t's 8, the tests' 16): the IV binds the width, as
 /// it hashes the circuit's digest (`Circuit::digest`, `log_n` and `log_row` first) with the setup's commitment
 /// (`prover::iv`).
-pub const NAME: &[u8] = b"leanvm-rec-pi2v11";
+pub const NAME: &[u8] = b"leanvm-rec-pi2v12";
 
 /// The transcript's name with the block fold ([`Fold::Block`], S32's): its stream after `t` is not the fold values',
 /// and the name keeps the two apart (the IV binds the circuit and its layout, and the tests run both folds on one
 /// circuit of rows of 16).
-pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v11-block";
+pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v12-block";
 
 /// How the verifier learns the row's cells at `t`: [`Spec::of`] takes the fold values in rows of 8 (D8t, recursion
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
@@ -771,7 +771,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // challenges (docs/pcs.md).
     let witness_root = channel.next_root()?;
     let witness_ood = channel.next_scalar()?;
-    let [alpha, gamma] = [(); 2].map(|_| channel.sample());
+    // `α, γ`: one hash, a wide draw of two.
+    let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
+        unreachable!("a wide draw of two")
+    };
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();
