@@ -113,38 +113,41 @@ fn reduction_line(log_rows: usize, index: &Commitment, statement: &Statement, st
     out
 }
 
-/// The PIOP contract's input of a statement and a proof's stream (`evm::v5z::input`): the resolved claim, the two
-/// roots, the other scalars; `None` for a stream of another length or a root's first scalar past 128 bits.
+/// The PIOP contract's input of a statement and a proof's stream (`evm::v5z::input`): the resolved claim, then the
+/// stream as sent (a root's 40 bytes, a scalar's 24); `None` for a stream of another length or a root's first scalar
+/// past 128 bits.
 fn frame_input(statement: &Statement, stream: &[F192]) -> Option<Vec<u8>> {
     if stream.len() != stream::LEN {
         return None;
     }
     let mut data = statement.resolved_claim().to_vec();
-    for at in [stream::WITNESS_ROOT, stream::TABLE_ROOT] {
-        data.extend(halves_root(&[stream[at], stream[at + 1]]).ok()?);
-    }
-    for (i, &x) in stream.iter().enumerate() {
-        if ![0, 1, 3, 4].contains(&i) {
-            data.extend(element_bytes(x));
+    let mut j = 0;
+    while j < stream::LEN {
+        if [stream::WITNESS_ROOT, stream::TABLE_ROOT].contains(&j) {
+            data.extend(halves_root(&[stream[j], stream[j + 1]]).ok()?);
+            j += 2;
+        } else {
+            data.extend(element_bytes(stream[j]));
+            j += 1;
         }
     }
     Some(data)
 }
 
 /// The PIOP contract's function (`evm::v5z`'s `parse`, the entry's checks, [`verify`], `pcs_statement`): the
-/// statement it returns, or `None` where it reverts.
+/// statement it returns, or `None` where it reverts. The transcript from byte 74: `W`'s root and answer, `T`'s, then
+/// the five revealed values.
 fn frame_verdict(log_rows: usize, index: &Commitment, input: &[u8]) -> Option<[u8; 40]> {
     if input.len() != 322 || input[..2] != [32, 40] {
         return None;
     }
-    let scalar = |i: usize| element_of(input[154 + 24 * i..][..24].try_into().unwrap());
-    let root = |k: usize| root_halves(input[74 + 40 * k..][..40].try_into().unwrap());
+    let scalar = |at: usize| element_of(input[at..at + 24].try_into().unwrap());
     let mut stream = Vec::new();
-    for k in 0..2 {
-        stream.extend(root(k));
-        stream.push(scalar(k));
+    for at in [74, 138] {
+        stream.extend(root_halves(input[at..at + 40].try_into().unwrap()));
+        stream.push(scalar(at + 40));
     }
-    stream.extend((2..7).map(scalar));
+    stream.extend((0..5).map(|i| scalar(202 + 24 * i)));
     let statement = Statement {
         piop: input[2..34].try_into().unwrap(),
         msg: input[34..74].try_into().unwrap(),

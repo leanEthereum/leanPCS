@@ -3,9 +3,9 @@
 //! on each, for `lake exe evm-graph-diff` (`formal/Proofs/all/Test/EvmGraph.lean`): the Lean's `Spec.Evm.run` of
 //! the graph must return exactly what the bytecode returns (revm, the pure context).
 //!
-//! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `Spec.Evm.Node`s (`Statement`, `Root`, `Input`
-//! as calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `shakeAbsorb`); the seed's prefix is
-//! the transcript's name and the circuit's commitment's two words, then the resolved claim. Run with
+//! The graph is [`crate::v5z::contract`]'s (`deployed`), its nodes as `Spec.Evm.Node`s (`Statement` and `Calldata` as
+//! calldata reads at their absolute offsets, `Seed` as `shakeSeed`, `Hash` as `hash`, `Wide` as `wide`); the seed's
+//! prefix is the transcript's name and the circuit's IV, then the resolved claim. Run with
 //! `LEAN_EVM_GRAPH=<file>` (ignored: it proves a full-size proof); the file is a test input, not checked in.
 
 use evm_link::machine::Chain;
@@ -15,13 +15,13 @@ use quotient::v5z::NAME;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
-use quotient::v5z::verifier::stream;
+use quotient::v5z::verifier::{iv, stream};
 use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
-use crate::codegen::{CLAIM_BYTES, COMMITMENT, Ending, ROOT_BYTES, SCALAR_BYTES, SCALARS, STATEMENT, Word};
+use crate::codegen::{CLAIM_BYTES, Ending, STATEMENT, Word};
 use crate::record::Node;
-use crate::v5z::{INPUT_LEN, contract, deployed, index_words, input};
+use crate::v5z::{INPUT_LEN, contract, deployed, input};
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -41,24 +41,14 @@ pub(crate) fn node(n: &Node) -> String {
     match *n {
         Node::Const([c0, c1, c2]) => format!("c {c0} {c1} {c2}"),
         Node::Statement(k) => format!("d {} 8", STATEMENT + 8 * k as usize),
-        Node::Root(k) => {
-            let at = COMMITMENT + ROOT_BYTES * (k as usize / 2);
-            if k % 2 == 0 {
-                format!("d {at} 16")
-            } else {
-                format!("d {} 24", at + 16)
-            }
-        }
-        Node::Input(i) => format!("d {} {SCALAR_BYTES}", SCALARS + SCALAR_BYTES * i as usize),
+        Node::Calldata { offset, len } => format!("d {offset} {len}"),
         Node::Add(a, b) => format!("+ {a} {b}"),
         Node::Mul(a, b) => format!("* {a} {b}"),
         Node::Frobenius(a) => format!("f {a}"),
         Node::Seed => "S".into(),
-        Node::Hash(state, scalars, n) => {
-            let ops: Vec<String> = scalars[..n as usize].iter().map(u32::to_string).collect();
-            format!("A {state} {}", ops.join(" ")).trim_end().into()
-        }
+        Node::Hash(state, from, to) => format!("h {state} {from} {to}"),
         Node::Low(h) => format!("l {h}"),
+        Node::Wide(h, k) => format!("w {h} {k}"),
     }
 }
 
@@ -75,7 +65,6 @@ fn write_lean_evm_graph() {
     let Ending::Statement(claims) = &recorded.ending else {
         panic!("the deployed contract returns a statement")
     };
-    let words = index_words(&commitment);
     let mut out = String::new();
     out.push_str(&format!("nodes {}\n", recorded.graph.nodes.len()));
     for n in &recorded.graph.nodes {
@@ -99,7 +88,7 @@ fn write_lean_evm_graph() {
             point.join(" ")
         ));
     }
-    out.push_str(&format!("seed {}\n", hex(&[NAME, &words[0], &words[1]].concat())));
+    out.push_str(&format!("seed {}\n", hex(&[NAME, &iv(&commitment)[..]].concat())));
     out.push_str(&format!(
         "seedLen {CLAIM_BYTES}\nkey {KEY_BYTES}\nmsg {MSG_BYTES}\ninputLen {INPUT_LEN}\n"
     ));

@@ -20,7 +20,7 @@ use quotient::v5z::verifier::{stream, verify};
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
-use crate::codegen::{COMMITMENT, PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALARS};
+use crate::codegen::{PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALAR_BYTES, TRANSCRIPT};
 use crate::v5z::{INPUT_LEN, claims_contract, contract, decode, input, parse, statement};
 
 /// The sizes of circuit the contract takes.
@@ -52,9 +52,12 @@ fn random_input(rng: &mut StdRng) -> Vec<u8> {
     data
 }
 
-/// Where the scalar `next_u` sits in the input: after the claim, the two roots and the stream's other scalars before
-/// it (the roots' four halves are not scalars of the input).
-const NEXT_U_AT: usize = SCALARS + 24 * (stream::NEXT - 4);
+/// Where the input holds the two roots, `W`'s and `T`'s: each commitment its root then its answer.
+const ROOT_AT: [usize; 2] = [TRANSCRIPT, TRANSCRIPT + ROOT_BYTES + SCALAR_BYTES];
+
+/// Where the scalar `next_u` sits in the input: after the claim, the two commitments and the revealed values before
+/// it.
+const NEXT_U_AT: usize = ROOT_AT[1] + ROOT_BYTES + SCALAR_BYTES * (1 + stream::NEXT - stream::ROW_VALUES);
 
 /// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish, which the Rust verifier rejects as
 /// degenerate: the prover controls it through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so
@@ -146,9 +149,10 @@ fn random_input_agrees() {
                 .iter()
                 .map(|&b| [&[32u8, 40][..], &[b; INPUT_LEN - 2][..]].concat())
                 .collect();
-            // Roots of all ones, scalars of all zeros, and the reverse.
-            let mut mixed = vec![0xff; SCALARS - 2];
-            mixed.resize(INPUT_LEN - 2, 0);
+            // The claim and the roots all ones, the scalars all zeros, and the reverse.
+            let mut mixed = vec![0; INPUT_LEN - 2];
+            mixed[..TRANSCRIPT - 2].fill(0xff);
+            ROOT_AT.iter().for_each(|&at| mixed[at - 2..at - 2 + ROOT_BYTES].fill(0xff));
             extremes.push([&[32u8, 40][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
             extremes.push([&[32u8, 40][..], &mixed[..]].concat());
             // The key's `piop_key` empty (a nonempty one reverts: `the_piop_key_is_empty`).
@@ -251,7 +255,7 @@ fn root_words_are_the_input_words() {
         let data = random_input(&mut rng);
         let (statement_, proof) = parse(&data);
         assert_eq!(input(&statement_, &proof), Ok(data.clone()));
-        for (i, at) in [(0, COMMITMENT), (3, COMMITMENT + ROOT_BYTES)] {
+        for (i, at) in [(stream::WITNESS_ROOT, ROOT_AT[0]), (stream::TABLE_ROOT, ROOT_AT[1])] {
             let root = halves_root(&[proof.stream[i], proof.stream[i + 1]]).unwrap();
             assert_eq!(root[..], data[at..at + ROOT_BYTES]);
             assert_eq!(root_halves(&root), [proof.stream[i], proof.stream[i + 1]]);
@@ -514,7 +518,8 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
 /// The code's straight line: a stack far from its limit, every jump to the one revert, after it, deployable size, the
 /// gas revm charges equal to an independent pricing of each instruction, and the hashes of the contract's statement:
 /// SHAKE256-320 of each of the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32`, then of the
-/// statement's `tag32` and the three 40-byte hashes (`h40`, a permutation a block of each padded input). Prints both contracts' gas by opcode:
+/// statement's `tag32` and the three 40-byte hashes (`h40`, a permutation a block of each padded input). Prints both
+/// contracts' gas by opcode:
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {
@@ -565,10 +570,10 @@ fn gas_by_opcode() {
             .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
             .collect();
         hashes.push(blocks(3 * evm_link::wire::H40_BYTES));
-        // Every permutation is the transcript's or the statement's: the chain's nine in both contracts, then the
-        // statement's.
+        // Every permutation is the transcript's or the statement's: the chain's five in both contracts (the seed's,
+        // one a step on 64 bytes, two on the revealed values' 120), then the statement's.
         let chain = returning.permutations;
-        assert_eq!((chain, stating.permutations), (9, 9));
+        assert_eq!((chain, stating.permutations), (5, 5));
         assert_eq!(walk(&returning.code).permuted.len(), chain);
         assert_eq!(permuted.len(), chain + hashes.iter().sum::<usize>());
         let mut last = &permuted[permuted.len() - hashes.iter().sum::<usize>()..];

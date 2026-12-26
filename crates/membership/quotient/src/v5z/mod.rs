@@ -19,7 +19,10 @@
 //! (`docs/frame.md`): its transcript [`NAME`] seeded by the frame's resolved claim ([`verifier::label`]), a
 //! SHAKE256-320 chain with a 40-byte state ([`crate::transcript`]). **v5f** is v5e on the SHAKE256-320 statement
 //! ([`crate::statement`]: the tree and `y` by `h40`, 40-byte nodes; transcript `membership-v5f`), whose one public
-//! value is the frame's message `msg = h40("membership-msg", y ‖ root)`, pinned as five `K`-words.
+//! value is the frame's message `msg = h40("membership-msg", y ‖ root)`, pinned as five `K`-words. **v5g** is v5f on the
+//! PIOPs' one chain (`evm_link::chain`: the stream's bytes as they are, the circuit's IV [`verifier::iv`] in the seed,
+//! `t, r` from one step; transcript [`NAME`]) and with the leaf and `y` the two halves of one SHAKE256 of `x`
+//! ([`crate::statement::xh`]).
 //!
 //! **Notation.** `m = log_rows + 2`, `n = 2^m` cells, `n' = n/2`, `T' = span(β_0 .. β_{m-2})` (`n'` points),
 //! `R' = span(β_1 .. β_{m-2})` (the rows), `γ = β_{m-1}`, `Z' = w_{m-1}` vanishing on `T'`. Row `r` (point
@@ -42,7 +45,10 @@ mod tests;
 pub mod verifier;
 
 /// The transcript's name, the label's first bytes ([`verifier::label`]).
-pub const NAME: &[u8] = b"membership-v5f";
+pub const NAME: &[u8] = b"membership-v5g";
+
+/// The tag of the circuit's IV ([`verifier::iv`]).
+pub const IV_TAG: &[u8] = b"membership-iv-v5g";
 
 /// The fewest rows: the wiring table (`m` variables) must have the `2^16` words leanPCS commits.
 pub const MIN_LOG_ROWS: usize = 14;

@@ -59,6 +59,8 @@ pub trait Channel<S> {
     fn next_root(&mut self) -> Result<[S; 2], TranscriptError>;
     fn next(&mut self) -> Result<S, TranscriptError>;
     fn sample(&mut self) -> S;
+    /// `count` challenges of one chain step (`crate::transcript::WIDE_MAX` at most); the first is [`Channel::sample`]'s.
+    fn sample_wide(&mut self, count: usize) -> Vec<S>;
     /// Nothing is left unread.
     fn finish(&mut self) -> Result<(), TranscriptError>;
 }
@@ -84,6 +86,10 @@ impl Channel<F192> for Stream<'_> {
 
     fn sample(&mut self) -> F192 {
         self.chain.sample()
+    }
+
+    fn sample_wide(&mut self, count: usize) -> Vec<F192> {
+        self.chain.sample_wide(count)
     }
 
     fn finish(&mut self) -> Result<(), TranscriptError> {

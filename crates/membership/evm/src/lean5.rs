@@ -3,7 +3,7 @@
 //! (`Spec.Evm.Graph`, which `Spec.Evm.run` gives its meaning): the graph [`crate::v5z::contract`] compiles for the
 //! membership circuit's index commitment at `2^22` rows, its nodes and words in [`crate::lean_evm`]'s mapping (the one
 //! `lake exe evm-graph-diff` checks against the bytecode on revm), its claims, the seed's prefix (the transcript's name
-//! and the commitment's two words), the resolved claim's lengths and the input's.
+//! and the circuit's IV), the resolved claim's lengths and the input's.
 //!
 //! `graph_lean_is_current` fails when the checked-in file is not what [`render`] writes now; `UPDATE_LEAN=1` rewrites
 //! it.
@@ -13,10 +13,11 @@ use quotient::statement::{KEY_BYTES, MSG_BYTES};
 use quotient::v5z::NAME;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
+use quotient::v5z::verifier::iv;
 
 use crate::codegen::{CLAIM_BYTES, Ending};
 use crate::lean_evm::{node, word};
-use crate::v5z::{INPUT_LEN, deployed, index_words};
+use crate::v5z::{INPUT_LEN, deployed};
 
 /// A node of [`crate::lean_evm`]'s text as a `Spec.Evm.Node` term.
 fn lean_node(text: &str) -> String {
@@ -28,8 +29,9 @@ fn lean_node(text: &str) -> String {
         "*" => format!(".mul {} {}", t[1], t[2]),
         "f" => format!(".frob {}", t[1]),
         "S" => ".shakeSeed".into(),
-        "A" => format!(".shakeAbsorb {} [{}]", t[1], t[2..].join(", ")),
+        "h" => format!(".hash {} {} {}", t[1], t[2], t[3]),
         "l" => format!(".low {}", t[1]),
+        "w" => format!(".wide {} {}", t[1], t[2]),
         other => panic!("a membership graph's node {other}"),
     }
 }
@@ -52,7 +54,6 @@ pub fn render() -> String {
     let Ending::Statement(claims) = &recorded.ending else {
         unreachable!("the deployed contract returns its claims' statement")
     };
-    let words = index_words(&index);
     let chunks: Vec<Vec<String>> = recorded
         .graph
         .nodes
@@ -97,7 +98,7 @@ pub fn render() -> String {
         })
         .collect();
     let nonzero: Vec<String> = recorded.graph.nonzero.iter().map(u32::to_string).collect();
-    let seed: Vec<String> = [NAME, &words[0], &words[1]]
+    let seed: Vec<String> = [NAME, &iv(&index)[..]]
         .concat()
         .iter()
         .map(|b| format!("0x{b:02x}"))

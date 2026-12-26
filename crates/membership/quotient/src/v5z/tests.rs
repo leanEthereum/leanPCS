@@ -249,8 +249,9 @@ fn proofs_are_pinned() {
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    // Pinned at v5f: its label (the name `membership-v5f`, the proof frame's resolved claim) and its SHAKE256-320
-    // chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the openings.
+    // Pinned at v5g: its label (the name `membership-v5g`, the circuit's IV, the proof frame's resolved claim) and the
+    // PIOPs' chain fix every challenge and the masks' key; leanPCS's WHIR shape (`crates/upstream/README.md`) the
+    // openings.
     assert_eq!(hex, "1c75303f8058105d94c492124b38362cbcbb39a00a22f02987b2d33113fc6498");
 }
 
@@ -752,7 +753,7 @@ fn completeness_on_membership() {
     );
     assert_eq!(
         digest, "5094625e90ae3a32cee48d1f2786bc32382f9bf344190ba40eade5cdf2811fe9",
-        "the proof (the pruned masks, docs/membership.md; v5f's label and chain, docs/frame.md; leanPCS's WHIR shape, \
+        "the proof (the pruned masks, docs/membership.md; v5g's label and chain, docs/frame.md; leanPCS's WHIR shape, \
          crates/upstream/README.md)"
     );
     assert_eq!(

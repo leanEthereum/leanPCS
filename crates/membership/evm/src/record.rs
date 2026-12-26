@@ -1,5 +1,6 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6,
-// file crates/membership/evm/src/record.rs. MIT OR Apache-2.0; see AGENTS.md.
+// file crates/membership/evm/src/record.rs; new here: the chain's nodes (a step on a run of calldata, wide challenges)
+// as `crates/leanvm/statement`'s. MIT OR Apache-2.0; see AGENTS.md.
 //! A scalar that records the operations done on it, as a graph with shared subterms.
 
 use std::cell::RefCell;
@@ -9,32 +10,28 @@ use std::ops::{Add, Mul};
 use primitives::field::F192;
 use quotient::scalar::Scalar;
 
-/// The most scalars a transcript step absorbs (v5c's reduction absorbs at most five: the revealed `X, C, S,
-/// next_u, next_v` before the claims' coins; three before `α` and before `s`, a root's two halves and an answer).
-/// Only the first `n` of a [`Node::Hash`]'s slots are its operands (the rest zero), so the bound changes no graph.
-pub const MAX_ABSORBED: usize = 9;
-
 /// One recorded value. Operands are indices of earlier nodes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Node {
     Const([u64; 3]),
     /// A `K`-word of the statement, the message's (0 .. 5), eight bytes big-endian each.
     Statement(u8),
-    /// A scalar of a commitment: two a commitment, in the order they are sent.
-    Root(u8),
-    /// A scalar of the proof.
-    Input(u16),
+    /// The big-endian number of the `len` bytes of the input at `offset`: a root's first 16 bytes or its last 24, a
+    /// scalar's 24 (`quotient::transcript::root_halves`).
+    Calldata { offset: u16, len: u8 },
     Add(u32, u32),
     Mul(u32, u32),
     Frobenius(u32),
-    /// The transcript's seed: SHAKE256-320 of the label (`quotient::transcript::chain_hash`), its value the word of
-    /// the state's bytes `8 .. 40`.
+    /// The transcript's seed: the chain's hash (`evm_link::chain`) of the label (`quotient::v5z::verifier::label`:
+    /// the name and the IV, constants, then the resolved claim), its value the word of the state's bytes `8 .. 40`.
     Seed,
-    /// The transcript's step: SHAKE256-320 of a state's 40 bytes and of the first `n` of these scalars' words, its
-    /// value as the seed's.
-    Hash(u32, [u32; MAX_ABSORBED], u8),
-    /// The low 192 bits of a state (its bytes `16 .. 40`): a challenge.
+    /// The transcript's step: the chain's hash of a state's 40 bytes and of the input's bytes `from .. to`, its value
+    /// as the seed's.
+    Hash(u32, u16, u16),
+    /// The low 192 bits of a state (its bytes `16 .. 40`): a step's first challenge.
     Low(u32),
+    /// Challenge `k ≥ 1` of a step: its hash's rate bytes `16 + 24 k .. 40 + 24 k`.
+    Wide(u32, u8),
 }
 
 #[derive(Default)]

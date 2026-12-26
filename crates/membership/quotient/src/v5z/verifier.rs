@@ -2,8 +2,9 @@
 //! v5z's verifier: the proof's stream replayed down to three PCS claims (`docs/membership.md`), and their
 //! openings.
 //!
-//! **Transcript** (the SHAKE256-320 chain of [`crate::transcript`], label [`label`]):
-//! `W` (root, answer) → `α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r`.
+//! **Transcript** (the PIOPs' one chain, [`crate::transcript`], seeded by [`seed`]): `W` (root, answer) → `α` →
+//! `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step's two challenges): three steps of 64, 64
+//! and 120 bytes after the 40-byte state, one, one and two `KECCAKF1600`s.
 //!
 //! **Revealed** (v5c, `docs/membership.md`): `X = ũ(s)`, `C = ṽ(s + 1)` (the gate's product and the copy slot at
 //! `s`), `S = ũ(s + 1) + ṽ(s)` (`V + Y`, which the gate reads only as a sum).
@@ -30,24 +31,29 @@ use primitives::field::{F64, F192};
 
 use super::circuit::{gamma1, pins, rows_vanishing};
 use super::index::Index;
-use super::{NAME, supported};
+use super::{IV_TAG, NAME, supported};
 use crate::circuit::{PUBLIC_ROWS, PUBLIC_WORDS, anchor_values};
 use crate::opening::{self, Claim, Commitment, PcsClaim, Root, VerifierError as OpeningError};
 use crate::scalar::{Channel, Scalar, Stream, VerifyError, inverse};
 use crate::statement::Statement;
-use crate::transcript::{Proof, VerifierChain, halves_root};
+use crate::transcript::{Proof, STATE_BYTES, VerifierChain, halves_root};
+use evm_link::chain::chain_seed;
 
-/// The transcript's seed: [`NAME`], the index commitment (root and answer), then the proof frame's whole resolved
-/// claim, `32 || 40 || piop || msg` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any
-/// challenge).
+/// The circuit's IV, a constant of its contract: the chain's seed ([`evm_link::chain::chain_seed`]) of [`IV_TAG`] and
+/// the index commitment, its 40-byte root and 24-byte out-of-domain answer.
+pub fn iv(index: &Commitment) -> [u8; STATE_BYTES] {
+    chain_seed(&[IV_TAG, &index.root, &pcs_claim::element_bytes(index.ood)])
+}
+
+/// The transcript's label: [`NAME`], the circuit's [`iv`], then the proof frame's whole resolved claim,
+/// `32 || 40 || piop || msg` ([`Statement::resolved_claim`]: the EIP draft's PIOP absorbs it before any challenge).
 pub fn label(index: &Commitment, statement: &Statement) -> Vec<u8> {
-    [
-        NAME,
-        &index.root,
-        &pcs_claim::element_bytes(index.ood),
-        &statement.resolved_claim(),
-    ]
-    .concat()
+    [NAME, &iv(index), &statement.resolved_claim()].concat()
+}
+
+/// The transcript's seed: the chain's seed of the [`label`].
+pub fn seed(index: &Commitment, statement: &Statement) -> [u8; STATE_BYTES] {
+    chain_seed(&[&label(index, statement)])
 }
 
 /// Where the scalars sit in a proof's stream.
@@ -110,8 +116,10 @@ pub fn reduce<S: Scalar>(channel: &mut impl Channel<S>, log_rows: usize) -> Resu
         *value = channel.next().map_err(transcript)?;
     }
     let [x, c, sum, next_u, next_v] = revealed;
-    let t = channel.sample();
-    let r = channel.sample();
+    let (t, r) = match channel.sample_wide(2)[..] {
+        [t, r] => (t, r),
+        _ => unreachable!("two challenges"),
+    };
     channel.finish().map_err(transcript)?;
 
     // w_k(s), k ≤ h: w_h = Z'(s).
@@ -260,7 +268,7 @@ pub fn verify(
         return Err(VerifyError::Key);
     }
     let mut stream = Stream {
-        chain: VerifierChain::new(&label(index, statement), proof),
+        chain: VerifierChain::new(seed(index, statement), proof),
         statement: *statement,
     };
     let reduced = reduce(&mut stream, log_rows)?;
