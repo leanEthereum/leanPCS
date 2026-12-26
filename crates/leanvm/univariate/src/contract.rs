@@ -10,7 +10,7 @@
 //!
 //! **Claims**: one per commitment, each a leanPCS claim (`crates/pcs_claim`'s `lean_pcs`, `docs/pcs.md`): the stack in
 //! its `n` variables, committed as `(root, ood)`, at the batch's point. `C1`'s and `C2`'s roots are the stream's 40
-//! bytes as they are (the prover sends a root's bytes, `KeccakWriter::send_root`), their out-of-domain answers the
+//! bytes as they are (the prover sends a root's bytes, `ChainWriter::send_root`), their out-of-domain answers the
 //! stream's elements after them; the setup commitment `F` is a constant ([`SetupRoots`]). π1 has no EVM contract of its
 //! own: π2's circuit runs this verifier and π2's contract returns π1's claims in its statement.
 
@@ -20,7 +20,7 @@ pub use leanvm_statement::evm::deploy::sample_stream;
 use leanvm_statement::evm::machine::element_word;
 use leanvm_statement::evm::record::{Graph, Recorder, Sym, record};
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, Iv, KeccakChannel, ROOT_BYTES, chain_seed, keccak_seed, statement_words};
+use leanvm_statement::transcript::{ChainChannel, Checks, Iv, ROOT_BYTES, chain_seed, statement_words};
 
 use crate::claims::Commitment;
 use crate::verifier::{Reduced, Shape, Variant, reduce};
@@ -95,13 +95,14 @@ pub fn variant_bytes(variant: Variant) -> Vec<u8> {
 /// commitment ([`SetupRoots`]: `F`'s root and its out-of-domain answer, as a claim encodes them), the shape and
 /// [`variant_bytes`]. The seed then adds the public input. A constant of the code: it costs no gas.
 pub fn contract_iv(shape: &Shape, variant: Variant, program_iv: &[u8; 32], roots: &SetupRoots) -> Iv {
-    let mut data = b"leanVM-univar-iv".to_vec();
-    data.extend_from_slice(program_iv);
-    data.extend_from_slice(&roots.f);
-    data.extend_from_slice(&element_word(roots.f_ood)[8..]);
-    data.extend_from_slice(&shape_bytes(shape));
-    data.extend_from_slice(&variant_bytes(variant));
-    chain_seed(&data)
+    chain_seed(&[
+        b"leanVM-univar-iv",
+        program_iv,
+        &roots.f,
+        &element_word(roots.f_ood)[8..],
+        &shape_bytes(shape),
+        &variant_bytes(variant),
+    ])
 }
 
 /// The verifier for one shape, recorded.
@@ -220,8 +221,8 @@ pub fn rust_verifier_with(
     stream: &[u8],
     variant: Variant,
 ) -> Result<(Reduced<E>, Vec<E>, Vec<E>), leanvm_statement::VerifierError> {
-    let seed = keccak_seed(&NAME, &contract_iv(shape, variant, iv, setup), public_words);
-    let mut channel = KeccakChannel::new(seed, stream, Checks::collect());
+    let seed = chain_seed(&[&NAME, &contract_iv(shape, variant, iv, setup), public_words]);
+    let mut channel = ChainChannel::new(seed, stream, Checks::collect());
     let reduced = reduce(shape, statement_words(public_words), &mut channel, variant)?;
     channel.finish()?;
     let Checks::Collect { zero, nonzero } = channel.checks else {

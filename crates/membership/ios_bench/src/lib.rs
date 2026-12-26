@@ -16,7 +16,7 @@ use std::ffi::{CString, c_char};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::statement::{DEPTH, Secret};
+use quotient::statement::Secret;
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
@@ -219,11 +219,7 @@ pub fn run(repeat: usize, log: &mut dyn FnMut(&str)) -> String {
 
     let (mut cells_t, mut reduce_t, mut open_t, mut verify_t, mut check_t) = (vec![], vec![], vec![], vec![], vec![]);
     for i in 0..repeat {
-        let secret = Secret {
-            x: std::array::from_fn(|_| rng.next_u64() as u8),
-            siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-            directions: rng.next_u64() as u32,
-        };
+        let secret = Secret::random(&mut rng, None);
         let statement = secret.statement();
         let seed: [u8; 32] = std::array::from_fn(|_| rng.next_u64() as u8);
         let start = Instant::now();

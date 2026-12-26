@@ -1,12 +1,12 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The Keccak sponge on EIP-8563's `KECCAKF1600`: straight-line code that hashes a message (SHAKE256 with the padding
-//! byte `0x1F`, Keccak-256 with `0x01`) into a 200-byte state in memory, its digest the state's first bytes.
+//! SHAKE256 on EIP-8563's `KECCAKF1600`: straight-line code that hashes a message into a 200-byte state in memory, its
+//! digest the state's first bytes.
 //!
 //! [`Sponge`] lays the code out as the message comes, its position in the block known as the code is written: bytes of
 //! memory ([`Sponge::absorb_memory`]), of calldata ([`Sponge::absorb_calldata`]) or constants
-//! ([`Sponge::absorb_const`]), a block permuted as soon as it is full; [`Sponge::finish`] pads (`pad10*1` at the rate of 136 bytes: the padding byte right after the
-//! message, `0x80` in the block's last byte, one byte `first | 0x80` when the message ends one byte short of a block)
-//! and permutes. [`absorb`] is the sponge on a message in memory.
+//! ([`Sponge::absorb_const`]), a block permuted as soon as it is full; [`Sponge::finish`] pads (`pad10*1` at the rate
+//! of 136 bytes: [`SHAKE_PAD`] right after the message, `0x80` in the block's last byte, one byte `0x9F` when the
+//! message ends one byte short of a block) and permutes.
 //!
 //! What makes it cheap:
 //! - **The first block is written, not XORed.** A fresh state is zero, so the first block's bytes are copied into it
@@ -30,14 +30,12 @@ use crate::op::{
     push_usize,
 };
 
-/// The sponge's rate, in bytes: SHAKE256's and Keccak-256's.
-pub const RATE: usize = 136;
+/// The sponge's rate, in bytes: SHAKE256's.
+pub use primitives::hash::RATE;
 /// The bytes of a Keccak-f\[1600\] state.
 pub const STATE_BYTES: usize = 200;
 /// SHAKE256's padding byte (FIPS 202: the suffix `1111`, then `pad10*1`'s first bit).
 pub const SHAKE_PAD: u8 = 0x1f;
-/// Keccak-256's padding byte (`KECCAK256`'s).
-pub const KECCAK_PAD: u8 = 0x01;
 /// `pad10*1`'s last bit, in the block's last byte.
 const PAD_LAST: u8 = 0x80;
 /// Where the last word inside the rate starts: `104 .. 136`.
@@ -45,25 +43,11 @@ const TAIL: usize = RATE - 32;
 /// The last word inside the state starts here: `168 .. 200`.
 const LAST_WORD: usize = STATE_BYTES - 32;
 
-/// The bytes of a message of `len` bytes padded: whole blocks, at least one byte of padding.
-pub fn padded_len(len: usize) -> usize {
-    (len / RATE + 1) * RATE
-}
-
-/// The bytes of memory [`absorb`] may read from the message's start: the message, and up to 31 bytes past it (a last
-/// partial word read whole, its bytes past the message masked). It writes none of them.
+/// The bytes of memory [`Sponge::absorb_memory`] may read around a message of `len` bytes from its start: the message,
+/// and up to 31 bytes past it (a last partial word read whole, its bytes past the message masked). It writes none of
+/// them.
 pub fn message_extent(len: usize) -> usize {
     len + 31
-}
-
-/// Code: the sponge (padding byte `first`) on the `len` bytes of memory at `message`, its state after the last block
-/// left at `state` (200 bytes; the digest is its first bytes, the rate its first 136). It reads the message (and up to
-/// 31 bytes around it, [`message_extent`]) and writes the state's 200 bytes alone; the two must not overlap. The stack
-/// is left as it was.
-pub fn absorb(message: usize, len: usize, state: usize, first: u8) -> Vec<u8> {
-    let mut sponge = Sponge::fresh(state, first);
-    sponge.absorb_memory(message, len);
-    sponge.finish()
 }
 
 /// A word of 32 bytes whose bytes `from .. to` are `0xff`, the others zero.
@@ -96,14 +80,13 @@ impl Source {
     }
 }
 
-/// A Keccak sponge (padding byte `pad`) whose state is the 200 bytes of memory at [`Sponge::at`], laid out as code.
+/// A SHAKE256 sponge whose state is the 200 bytes of memory from its `at`, laid out as code.
 ///
 /// Its code is its own until [`Sponge::finish`] returns it (it keeps a value on the stack across a step: the last word,
 /// for the padding to fold into).
 #[derive(Debug)]
 pub struct Sponge {
     at: usize,
-    pad: u8,
     /// Message bytes in the current block, `< RATE`.
     pos: usize,
     /// In the first block (the state still zero past `pos`): memory holds the state's bytes before `pos`, and zeros on
@@ -117,32 +100,21 @@ pub struct Sponge {
 
 impl Sponge {
     /// A fresh sponge at `at`, whatever the 200 bytes there hold: no code yet.
-    pub fn fresh(at: usize, pad: u8) -> Self {
-        Self::fresh_keeping(at, 0, pad)
+    pub fn fresh(at: usize) -> Self {
+        Self::fresh_keeping(at, 0)
     }
 
     /// A fresh sponge at `at` whose message starts with the `kept < RATE` bytes already at `at` (a previous state's
     /// first bytes, say), whatever the buffer holds past them: no code yet.
-    pub fn fresh_keeping(at: usize, kept: usize, pad: u8) -> Self {
+    pub fn fresh_keeping(at: usize, kept: usize) -> Self {
         assert!(kept < RATE, "at most a block less one byte kept");
         Self {
             at,
-            pad,
             pos: kept,
             fresh: Some(kept),
             pending: None,
             code: Vec::new(),
         }
-    }
-
-    /// Where the state is: `at .. at + 200`. After [`Self::finish`], the digest is its first bytes.
-    pub fn at(&self) -> usize {
-        self.at
-    }
-
-    /// Message bytes in the current block.
-    pub fn position(&self) -> usize {
-        self.pos
     }
 
     fn push(&mut self, value: usize) {
@@ -298,13 +270,13 @@ impl Sponge {
         }
     }
 
-    /// Pad and permute: the sponge's state after its last block at [`Self::at`] (the digest its first bytes); the
+    /// Pad and permute: the sponge's state after its last block at `at .. at + 200` (the digest its first bytes); the
     /// code.
     pub fn finish(mut self) -> Vec<u8> {
         let p = self.pos;
         // The padding's bytes, by position in the state.
         let mut padding = [0u8; STATE_BYTES];
-        padding[p] ^= self.pad;
+        padding[p] ^= SHAKE_PAD;
         padding[RATE - 1] ^= PAD_LAST;
         // Folded into the pending word: its window's padding bytes, XORed while it is on the stack.
         if let Some(o) = self.pending {
@@ -395,15 +367,22 @@ impl Sponge {
 mod tests {
     use super::*;
     use crate::machine::call;
-    use crate::op::{CALLDATACOPY, CALLDATASIZE, RETURN, SHL};
+    use crate::op::{CALLDATACOPY, CALLDATASIZE, RETURN};
+
+    /// The sponge on the `len` bytes of memory at `message`, its state left at `state`.
+    fn absorb(message: usize, len: usize, state: usize) -> Vec<u8> {
+        let mut sponge = Sponge::fresh(state);
+        sponge.absorb_memory(message, len);
+        sponge.finish()
+    }
 
     /// Code that copies its calldata to `message` and returns the first `out` bytes of the sponge's state.
-    fn program(message: usize, len: usize, state: usize, first: u8, out: usize) -> Vec<u8> {
+    fn program(message: usize, len: usize, state: usize, out: usize) -> Vec<u8> {
         [
             &[CALLDATASIZE, PUSH0][..],
             &push_usize(message),
             &[CALLDATACOPY],
-            &absorb(message, len, state, first),
+            &absorb(message, len, state),
             &push_usize(out),
             &push_usize(state),
             &[RETURN],
@@ -411,34 +390,21 @@ mod tests {
         .concat()
     }
 
-    /// The sponge's code computes SHAKE256 and Keccak-256 (`KECCAK256`'s), at every length around the block
-    /// boundaries (the one-byte padding at 135 and 271 bytes), the message and the state at unaligned offsets, on
-    /// either side of each other.
+    /// The sponge's code computes SHAKE256, at every length around the block boundaries (the one-byte padding at 135
+    /// and 271 bytes), the message and the state at unaligned offsets, on either side of each other.
     #[test]
-    fn the_sponge_is_shake256_and_keccak256() {
+    fn the_sponge_is_shake256() {
         for len in [
             0, 1, 31, 32, 40, 104, 134, 135, 136, 137, 176, 200, 270, 271, 272, 273, 300, 407, 408,
         ] {
             let data: Vec<u8> = (0..len).map(|i| (7 * i + 3) as u8).collect();
             for (message, state) in [(0, 700), (5, 1001), (600, 13), (1000, 0)] {
-                let shake = call(&program(message, len, state, SHAKE_PAD, 136), &[], &data);
-                let mut expected = [0u8; 136];
+                let shake = call(&program(message, len, state, RATE), &[], &data);
+                let mut expected = [0u8; RATE];
                 primitives::hash::shake256(&[&data], &mut expected);
                 assert_eq!(shake.output.as_deref(), Some(&expected[..]), "SHAKE256, {len} bytes");
-                let keccak = call(&program(message, len, state, KECCAK_PAD, 32), &[], &data);
-                let expected = primitives::hash::hash(&data);
-                assert_eq!(keccak.output.as_deref(), Some(&expected[..]), "Keccak-256, {len} bytes");
             }
         }
-    }
-
-    /// The padded message's extent.
-    #[test]
-    fn padding_lengths() {
-        assert_eq!(padded_len(0), 136);
-        assert_eq!(padded_len(135), 136);
-        assert_eq!(padded_len(136), 272);
-        assert_eq!(message_extent(200), 231);
     }
 
     /// Where the tests' state is, the memory the tests fill with a pattern no code may change but the state's, and
@@ -463,10 +429,10 @@ mod tests {
         }
     }
 
-    /// FIPS 202 by hand: the 200-byte state after the sponge (padding byte `first`) on `message`.
-    fn reference(message: &[u8], first: u8) -> [u8; STATE_BYTES] {
+    /// FIPS 202 by hand: the 200-byte state after SHAKE256's sponge on `message`.
+    fn reference(message: &[u8]) -> [u8; STATE_BYTES] {
         let mut padded = message.to_vec();
-        padded.push(first);
+        padded.push(SHAKE_PAD);
         padded.resize(padded.len().div_ceil(RATE) * RATE, 0);
         *padded.last_mut().expect("a block") ^= PAD_LAST;
         let mut lanes = [0u64; 25];
@@ -490,7 +456,7 @@ mod tests {
 
     /// Run the sponge on the calldata `data` (its first `kept` bytes copied to the state first, the state's others the
     /// pattern), absorbing the rest in `parts`; memory `0 .. MEMORY` after.
-    fn run(data: &[u8], kept: usize, parts: &[Part], first: u8) -> Vec<u8> {
+    fn run(data: &[u8], kept: usize, parts: &[Part]) -> Vec<u8> {
         let mut code = Vec::new();
         for at in (0..MEMORY).step_by(32) {
             let word: Vec<u8> = (at..at + 32).map(pattern).collect();
@@ -506,7 +472,7 @@ mod tests {
             .concat(),
         );
         code.extend([&push_usize(kept)[..], &[PUSH0], &push_usize(AT), &[CALLDATACOPY]].concat());
-        let mut sponge = Sponge::fresh_keeping(AT, kept, first);
+        let mut sponge = Sponge::fresh_keeping(AT, kept);
         let mut at = kept;
         for &part in parts {
             let n = part.len();
@@ -523,26 +489,17 @@ mod tests {
         call(&code, &[], data).output.expect("the code runs")
     }
 
-    /// The sponge's state is FIPS 202's, and no other byte of memory changed (the message's included).
+    /// The sponge's state is FIPS 202's (its rate SHAKE256's output), and no other byte of memory changed (the
+    /// message's included).
     fn check(data: &[u8], kept: usize, parts: &[Part]) {
-        for first in [SHAKE_PAD, KECCAK_PAD] {
-            let out = run(data, kept, parts, first);
-            let mut expected: Vec<u8> = (0..MEMORY).map(pattern).collect();
-            expected[SRC + kept..SRC + data.len()].copy_from_slice(&data[kept..]);
-            expected[AT..AT + STATE_BYTES].copy_from_slice(&reference(data, first));
-            assert_eq!(
-                out,
-                expected,
-                "{} bytes, {kept} kept, {parts:?}, pad {first:#x}",
-                data.len()
-            );
-        }
-        let out = run(data, kept, parts, SHAKE_PAD);
+        let out = run(data, kept, parts);
+        let mut expected: Vec<u8> = (0..MEMORY).map(pattern).collect();
+        expected[SRC + kept..SRC + data.len()].copy_from_slice(&data[kept..]);
+        expected[AT..AT + STATE_BYTES].copy_from_slice(&reference(data));
+        assert_eq!(out, expected, "{} bytes, {kept} kept, {parts:?}", data.len());
         let mut shake = [0; RATE];
         primitives::hash::shake256(&[data], &mut shake);
         assert_eq!(out[AT..AT + RATE], shake);
-        let out = run(data, kept, parts, KECCAK_PAD);
-        assert_eq!(out[AT..AT + 32], primitives::hash::hash(data));
     }
 
     fn data(len: usize) -> Vec<u8> {
@@ -609,58 +566,8 @@ mod tests {
         }
     }
 
-    /// The sponge before this one (for the gas benchmark): the message padded in place, then XORed a word at a
-    /// time, the fifth word of a block cut by `SHR`/`SHL`, the first block's capacity zeroed by two words.
-    fn old_absorb(message: usize, len: usize, state: usize, first: u8) -> Vec<u8> {
-        let padded = padded_len(len);
-        let mut code = vec![];
-        for at in (message + len..message + padded).step_by(32) {
-            code.extend([&[PUSH0][..], &push_usize(at), &[MSTORE]].concat());
-        }
-        if len % RATE == RATE - 1 {
-            code.extend(
-                [
-                    &push_usize(usize::from(first | 0x80))[..],
-                    &push_usize(message + len),
-                    &[MSTORE8],
-                ]
-                .concat(),
-            );
-        } else {
-            code.extend(
-                [
-                    &push_usize(usize::from(first))[..],
-                    &push_usize(message + len),
-                    &[MSTORE8],
-                ]
-                .concat(),
-            );
-            code.extend([&push_usize(0x80)[..], &push_usize(message + padded - 1), &[MSTORE8]].concat());
-        }
-        for block in 0..padded / RATE {
-            let from = message + RATE * block;
-            for word in 0..5 {
-                code.extend([&push_usize(from + 32 * word)[..], &[MLOAD]].concat());
-                if word == 4 {
-                    code.extend([&push_usize(192)[..], &[crate::op::SHR], &push_usize(192), &[SHL]].concat());
-                }
-                if block > 0 {
-                    code.extend([&push_usize(state + 32 * word)[..], &[MLOAD, XOR]].concat());
-                }
-                code.extend([&push_usize(state + 32 * word)[..], &[MSTORE]].concat());
-            }
-            if block == 0 {
-                for at in [160, 168] {
-                    code.extend([&[PUSH0][..], &push_usize(state + at), &[MSTORE]].concat());
-                }
-            }
-            code.extend([&push_usize(state)[..], &[KECCAKF1600]].concat());
-        }
-        code
-    }
-
     /// The gas of `code` run after memory is laid out to 4 KiB (no expansion) and the calldata copied to `message`,
-    /// and the state it leaves at `state`.
+    /// and the digest it leaves at `state`.
     fn gas_of(code: &[u8], data: &[u8], message: usize, state: usize) -> (u64, Vec<u8>) {
         let setup = [
             &push_usize(0)[..],
@@ -670,157 +577,73 @@ mod tests {
             &[CALLDATACOPY],
         ]
         .concat();
-        let end = [&push_usize(STATE_BYTES)[..], &push_usize(state), &[RETURN]].concat();
+        let end = [&push_usize(40)[..], &push_usize(state), &[RETURN]].concat();
         let base = call(&[&setup[..], &end].concat(), &[], data).execution;
         let run = call(&[&setup[..], code, &end].concat(), &[], data);
         (run.execution - base, run.output.expect("the code runs"))
     }
 
-    /// Gas a hash, before and after, of the contracts' patterns (`--ignored --nocapture`): a message in memory
-    /// ([`absorb`]); a claim's `h40` (the tag's word, then the packed claim, `90 + 24n` bytes); the statement's
-    /// (`32 + 40k`); a transcript chain's step (its 40-byte state kept, then calldata) and seed (constants, then
-    /// calldata).
+    /// Gas a hash, of the contracts' patterns (`--ignored --nocapture`): a message in memory; a claim's `h40` (the
+    /// tag's word, then the packed claim, `90 + 24n` bytes); the statement's (`32 + 40k`); a transcript chain's step
+    /// (its 40-byte state kept, then calldata) and seed (constants, then calldata). Each digest checked.
     #[test]
     #[ignore]
     fn gas_report() {
         let (message, state) = (1024, 512);
         let tag = crate::wire::tag32(b"leanPCS-claim");
-        // The message: its first 32 bytes the claim's tag (a claim's hash absorbs it as a constant).
-        let report = |name: &str, len: usize, old: &[u8], new: &[u8]| {
-            let mut data = data(len);
-            if len >= 32 {
-                data[..32].copy_from_slice(&tag);
-            }
-            let (old_gas, old_state) = gas_of(old, &data, message, state);
-            let (new_gas, new_state) = gas_of(new, &data, message, state);
-            assert_eq!(old_state[..40], new_state[..40], "{name} {len}");
+        let report = |name: &str, len: usize, code: &[u8], d: &[u8], hashed: &[u8]| {
+            let (gas, digest) = gas_of(code, d, message, state);
+            let mut expected = [0u8; 40];
+            primitives::hash::shake256(&[hashed], &mut expected);
+            assert_eq!(digest, expected, "{name} {len}");
             println!(
-                "{name:<22} {len:>4} B {:>2} blocks: {old_gas:>5} -> {new_gas:>5} gas ({:+})",
-                padded_len(len) / RATE,
-                new_gas as i64 - old_gas as i64
+                "{name:<22} {len:>4} B {:>2} blocks: {gas:>5} gas",
+                primitives::hash::permutations(len)
             );
         };
-        println!("pattern                 bytes   blocks   before -> after");
+        println!("pattern                 bytes   blocks      gas");
         for len in [40, 104, 129, 136, 152, 176, 200, 224, 256, 272, 424] {
-            report(
-                "memory (absorb)",
-                len,
-                &old_absorb(message, len, state, SHAKE_PAD),
-                &absorb(message, len, state, SHAKE_PAD),
-            );
+            let d = data(len);
+            report("memory", len, &absorb(message, len, state), &d, &d);
         }
-        for n in 16..=28 {
-            let len = 32 + 90 + 24 * n;
-            // Before: the tag's word stored before the claim, the whole hashed in place. After: the tag a constant,
-            // the claim from memory.
-            let old = [
-                &push(&tag)[..],
-                &push_usize(message),
-                &[MSTORE],
-                &old_absorb(message, len, state, SHAKE_PAD),
-            ]
-            .concat();
-            let mut sponge = Sponge::fresh(state, SHAKE_PAD);
+        // A claim's and a statement's `h40`: the tag a constant, the rest from memory.
+        let tagged = |name: &str, len: usize| {
+            let d = data(len - 32);
+            let mut sponge = Sponge::fresh(state);
             sponge.absorb_const(&tag);
-            sponge.absorb_memory(message + 32, len - 32);
-            report(&format!("claim h40 n = {n}"), len, &old, &sponge.finish());
+            sponge.absorb_memory(message, len - 32);
+            report(name, len, &sponge.finish(), &d, &[&tag[..], &d].concat());
+        };
+        for n in 16..=28 {
+            tagged(&format!("claim h40 n = {n}"), 32 + 90 + 24 * n);
         }
         for k in [3, 6] {
-            let len = 32 + 40 * k;
-            let old = [
-                &push(&tag)[..],
-                &push_usize(message),
-                &[MSTORE],
-                &old_absorb(message, len, state, SHAKE_PAD),
-            ]
-            .concat();
-            let mut sponge = Sponge::fresh(state, SHAKE_PAD);
-            sponge.absorb_const(&tag);
-            sponge.absorb_memory(message + 32, len - 32);
-            report(&format!("statement k = {k}"), len, &old, &sponge.finish());
+            tagged(&format!("statement k = {k}"), 32 + 40 * k);
         }
-        // A chain's step: the state's 40 bytes at `state`, then calldata. Before: the 40 bytes copied to the message,
-        // the calldata after them, the message hashed. After: kept, the calldata absorbed.
+        // A chain's step: the state's 40 bytes at `state` (copied from calldata first, not counted), kept, then
+        // calldata absorbed.
         for len in [40, 104, 136, 176, 200, 224, 256, 424] {
             let d = data(len);
             let prefix = [&push_usize(40)[..], &[PUSH0], &push_usize(state), &[CALLDATACOPY]].concat();
-            let copy = |o: usize| {
-                [
-                    &push_usize(state + o)[..],
-                    &[MLOAD],
-                    &push_usize(message + o),
-                    &[MSTORE],
-                ]
-                .concat()
-            };
-            let old = [
-                &prefix[..],
-                &copy(0),
-                &copy(8),
-                &push_usize(len - 40),
-                &push_usize(40),
-                &push_usize(message + 40),
-                &[CALLDATACOPY],
-                &old_absorb(message, len, state, SHAKE_PAD),
-            ]
-            .concat();
-            let mut sponge = Sponge::fresh_keeping(state, 40, SHAKE_PAD);
+            let mut sponge = Sponge::fresh_keeping(state, 40);
             sponge.absorb_calldata(40, len - 40);
-            let new = [&prefix[..], &sponge.finish()].concat();
-            let (prefix_gas, _) = gas_of(&prefix, &d, 3000, 3200);
-            let (old_gas, _) = gas_of(&old, &d, 3000, 3200);
-            let (new_gas, _) = gas_of(&new, &d, 3000, 3200);
-            let (old_gas, new_gas) = (old_gas - prefix_gas, new_gas - prefix_gas);
-            let check_old = call(
-                &[&old[..], &push_usize(40), &push_usize(state), &[RETURN]].concat(),
-                &[],
-                &d,
-            );
-            let check_new = call(
-                &[&new[..], &push_usize(40), &push_usize(state), &[RETURN]].concat(),
-                &[],
-                &d,
-            );
-            assert_eq!(check_old.output, check_new.output);
-            println!(
-                "chain step            {len:>4} B {:>2} blocks: {old_gas:>5} -> {new_gas:>5} gas ({:+})",
-                padded_len(len) / RATE,
-                new_gas as i64 - old_gas as i64
-            );
-        }
-        // A chain's seed: a 23-byte name and the 40-byte IV (three words), then 66 bytes of calldata.
-        {
-            let (l, cd) = (23, 66);
-            let len = l + 40 + cd;
-            let head = data(len);
-            let d = head[l + 40..].to_vec();
-            let word = |bytes: &[u8], to: usize| [&push(bytes)[..], &push_usize(to), &[MSTORE]].concat();
-            let old = [
-                &word(&head[..32], message)[..],
-                &word(&head[l..l + 32], message + l),
-                &word(&head[l + 8..l + 40], message + l + 8),
-                &push_usize(cd),
-                &[PUSH0],
-                &push_usize(message + l + 40),
-                &[CALLDATACOPY],
-                &old_absorb(message, len, state, SHAKE_PAD),
-            ]
-            .concat();
-            let mut sponge = Sponge::fresh(state, SHAKE_PAD);
-            sponge.absorb_const(&head[..l + 40]);
-            sponge.absorb_calldata(0, cd);
-            let new = sponge.finish();
-            let (old_gas, old_state) = gas_of(&old, &d, 3000, state);
-            let (new_gas, new_state) = gas_of(&new, &d, 3000, state);
-            assert_eq!(old_state[..40], new_state[..40]);
+            let (prefix_gas, _) = gas_of(&prefix, &d, message, state + 400);
+            let (gas, digest) = gas_of(&[&prefix[..], &sponge.finish()].concat(), &d, message, state);
             let mut expected = [0u8; 40];
-            primitives::hash::shake256(&[&head], &mut expected);
-            assert_eq!(new_state[..40], expected);
+            primitives::hash::shake256(&[&d], &mut expected);
+            assert_eq!(digest, expected, "chain step {len}");
             println!(
-                "chain seed            {len:>4} B {:>2} blocks: {old_gas:>5} -> {new_gas:>5} gas ({:+})",
-                padded_len(len) / RATE,
-                new_gas as i64 - old_gas as i64
+                "chain step            {len:>4} B {:>2} blocks: {:>5} gas",
+                primitives::hash::permutations(len),
+                gas - prefix_gas
             );
         }
+        // A chain's seed: a 23-byte name and the 40-byte IV, constants, then 66 bytes of calldata.
+        let (l, cd) = (23, 66);
+        let head = data(l + 40 + cd);
+        let mut sponge = Sponge::fresh(state);
+        sponge.absorb_const(&head[..l + 40]);
+        sponge.absorb_calldata(0, cd);
+        report("chain seed", head.len(), &sponge.finish(), &head[l + 40..], &head);
     }
 }

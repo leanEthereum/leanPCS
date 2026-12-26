@@ -72,7 +72,7 @@ every counter nonzero.
 
 ## 4. Transcript and the π1-rec4 shape
 
-The transcript is a SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::KeccakChannel`; the hash
+The transcript is a SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::ChainChannel`; the hash
 `transcript::chain_rate`, SHAKE256 read as its 136-byte rate after the last permutation): a challenge is one SHAKE256 of
 the state and the bytes read since the last one; the next state is its first 40 bytes (SHAKE256-320), the challenge
 their low 192 bits (bytes `16 .. 40`). A scalar is 24 bytes; a root is its 40 bytes (`Channel::next_root`: bytes

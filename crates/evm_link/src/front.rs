@@ -14,6 +14,30 @@
 use crate::wire::MAX_PCS_CLAIMS_PER_STATEMENT;
 use crate::{Ending, Item, LeanClaimWords, Program, Tag};
 
+/// A node of a recorded graph as [`assert_chain`] sees it: the transcript's seed, a hash of the state the node `.0`
+/// leaves, or another node.
+pub enum ChainNode {
+    Seed,
+    Hash(u32),
+    Other,
+}
+
+/// The transcript's hashes form one chain in the graph's order, which both contracts' chain code assumes (each hash
+/// finds its state in the sponge's buffer, where the hash before left it): one seed, before every hash, each hash of
+/// the seed or hash before it, so each state is hashed once.
+pub fn assert_chain(nodes: impl IntoIterator<Item = ChainNode>) {
+    let mut last = None;
+    for (id, node) in nodes.into_iter().enumerate() {
+        match node {
+            ChainNode::Seed => assert!(last.replace(id as u32).is_none(), "one seed, before every hash"),
+            ChainNode::Hash(state) => {
+                assert_eq!(last.replace(id as u32), Some(state), "each hash of the state before it")
+            }
+            ChainNode::Other => {}
+        }
+    }
+}
+
 /// A piece of a node's code: instructions, or a push of a calldata offset.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Piece {

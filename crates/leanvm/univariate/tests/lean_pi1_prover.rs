@@ -27,7 +27,7 @@ use std::io::Write as _;
 use leanvm_statement::field::E;
 use leanvm_statement::layout::{Form, SEP_MEM, tables};
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, statement_words};
+use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, statement_words};
 use leanvm_univariate::KECCAK_REC4;
 use leanvm_univariate::claims::{Column, Combined, Commitment};
 use leanvm_univariate::contract::{NAME, contract_iv};
@@ -156,9 +156,9 @@ fn write_lean_prover_inputs() {
     writeln!(meta, "stack c1 {}", stack1.layout.vars).unwrap();
     writeln!(meta, "stack setup {}", stack_f.layout.vars).unwrap();
 
-    let seed = keccak_seed(&NAME, &contract_iv(&shape, variant, &PROGRAM_IV, &roots), &public);
+    let seed = chain_seed(&[&NAME, &contract_iv(&shape, variant, &PROGRAM_IV, &roots), &public]);
     writeln!(meta, "seed {}", hex(&seed)).unwrap();
-    let mut writer = KeccakWriter::new(seed);
+    let mut writer = ChainWriter::new(seed);
     for &rows in &trace.rows {
         writer.send_integer(rows, 4);
     }
@@ -379,7 +379,7 @@ fn write_lean_prover_inputs() {
     .unwrap();
     let lambda = F192::from(lambda);
     let combined: Vec<(Commitment, Combined<E>)> = {
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::collect());
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::collect());
         let c = reduce_combined(&shape, statement_words(&public), &mut channel, variant).expect("reduce_combined");
         channel.finish().expect("the stream so far");
         assert!(channel.checks.hold(), "the verifier's checks on the stream so far");

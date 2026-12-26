@@ -30,7 +30,7 @@ use std::time::Instant;
 
 use leanvm_statement::field::E;
 use leanvm_statement::transcript::{
-    Checks, KeccakWriter, PAYLOAD_BYTES, ROOT_BYTES, payload_words, root_halves, statement_words,
+    ChainWriter, Checks, PAYLOAD_BYTES, ROOT_BYTES, payload_words, root_halves, statement_words,
 };
 use pcs_claim::lean_pcs::Root as Hash;
 use pcs_claim::lean_pcs::{Committed, LaneShape, PcsClaim};
@@ -337,17 +337,14 @@ impl Stack {
 /// π2's IV: SHAKE256-320 (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
 /// claim encodes it), the circuit's digest and `log_n` (one byte).
 pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> Iv {
-    leanvm_statement::transcript::chain_seed(
-        &[
-            b"leanvm-rec-iv-v6".as_slice(),
-            pi1_iv,
-            setup_root,
-            &pcs_claim::element_bytes(setup_ood),
-            circuit_digest,
-            &[log_n as u8],
-        ]
-        .concat(),
-    )
+    leanvm_statement::transcript::chain_seed(&[
+        b"leanvm-rec-iv-v6",
+        pi1_iv,
+        setup_root,
+        &pcs_claim::element_bytes(setup_ood),
+        circuit_digest,
+        &[log_n as u8],
+    ])
 }
 
 /// A public value as the stream carries it, one per [`Read`]: an integer, a root's 40 bytes as they are (π1's roots,
@@ -1334,7 +1331,7 @@ fn prove_inner(
     };
     let [wv, qv, _] = stack_vars(m);
     let public_input = &super::verifier::public_input_of(claim).expect("π2's resolved claim");
-    let mut writer = KeccakWriter::new(super::verifier::seed(spec, iv, claim));
+    let mut writer = ChainWriter::new(super::verifier::seed(spec, iv, claim));
     for (read, value) in circuit.reads.iter().zip(values) {
         match (*read, *value) {
             (Read::Integer(bytes), PublicValue::Integer(x)) => writer.send_integer(x, bytes as usize),
@@ -1648,7 +1645,7 @@ fn block_fold(
     challenges: [E; 3],
     sigma_t: E,
     folds: &[F192],
-    writer: &mut KeccakWriter,
+    writer: &mut ChainWriter,
     cheat: Cheat,
 ) {
     use super::verifier::{block_atoms, block_cells, pushes_weighted};

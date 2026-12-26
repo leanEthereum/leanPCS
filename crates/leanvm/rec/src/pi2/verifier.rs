@@ -1,7 +1,7 @@
 // Part of this repository. The reduction's shape (one quotient identity at `t`, claims on the tables that hold the
 // polynomials, the Cantor digits and the extension's coordinates) follows crates/membership/quotient/src/protocol.rs (`reduce`,
 // adapted there from leanVM's `flock::quotient`, branch PCS-openings-aggregation, commit 651453c6); the transcript is
-// crates/leanvm_statement's SHAKE256 chain (`KeccakChannel`). MIT OR Apache-2.0; see AGENTS.md.
+// crates/leanvm_statement's SHAKE256 chain (`ChainChannel`). MIT OR Apache-2.0; see AGENTS.md.
 //! π2's verifier, generic over the scalar (`leanvm_statement::scalar::Scalar`): on `E` with the SHAKE256 chain it is
 //! the contract's verifier in Rust ([`verify`]); on the recorder's symbol it is the graph the contract is compiled from
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
@@ -45,14 +45,14 @@ use leanvm_statement::VerifierError;
 use leanvm_statement::field::E;
 use leanvm_statement::scalar::{Scalar, enter};
 use leanvm_statement::transcript::{
-    Channel, Checks, KeccakChannel, PAYLOAD_BYTES, PAYLOAD_WORDS, STATE_BYTES, chain_seed, statement_words,
+    ChainChannel, Channel, Checks, PAYLOAD_BYTES, PAYLOAD_WORDS, STATE_BYTES, chain_seed, statement_words,
 };
 use primitives::field::{F64, F192};
 use quotient::domain::point;
 
 use super::circuit::{Circuit, Coeff, Formula, Lin, Read, coset_constants, pair_constants, vanishing};
 
-/// The transcript's name (π2v11, `docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
+/// π2's transcript's name (`docs/frame.md`: the EIP draft's proof frame): the seed hashes the name,
 /// the IV and the frame's resolved claim ([`resolved_claim`]: `k ‖ m ‖ key ‖ msg`, the key the PIOP contract's
 /// address, the message π1's public input); the stream starts with the hashes `h40("leanPCS-claim", c)` of π1's claims
 /// hashed in π2's circuit (`Read::Hash`), and the verifier returns the statement ([`statement`]) of those and of π2's
@@ -70,7 +70,7 @@ pub const NAME_BLOCK: &[u8] = b"leanvm-rec-pi2v11-block";
 /// Slow-Prover/Low-Gas) and the block fold in rows of 32 (S32, recursion Fast-Prover/High-Gas).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fold {
-    /// The `2^r` fold values `a_k` (π2v11), bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
+    /// The `2^r` fold values `a_k`, bound by one claim on `W` at `(ρ, …, ρ^{2^{r-1}}, w_r, …)`.
     Values,
     /// The one-round block fold (`docs/recursion.md`), for a circuit whose formulas multiply only cells of one half of
     /// the row ([`Spec::block_diagonal`]; the halves are the cosets `t + V_{r-1}` and `t + β_{r-1} + V_{r-1}`, whose
@@ -589,7 +589,7 @@ impl Spec {
         self
     }
 
-    /// The transcript's name: π2v11's, or [`NAME_BLOCK`].
+    /// The transcript's name: [`NAME`], or [`NAME_BLOCK`].
     pub fn name(&self) -> &'static [u8] {
         match self.fold {
             Fold::Values => NAME,
@@ -1328,7 +1328,7 @@ pub fn theta_coefficients<S: Scalar>(at: &AtT<S>, alpha: S, t: S, sigma_t: S, de
 /// frame's resolved claim (π1's public input its message), so that the claim is absorbed before any challenge, as the
 /// EIP draft requires of a PIOP.
 pub fn seed(spec: &Spec, iv: &Iv, claim: &[u8]) -> [u8; STATE_BYTES] {
-    chain_seed(&[spec.name(), iv, claim].concat())
+    chain_seed(&[spec.name(), iv, claim])
 }
 
 /// The verifier on `E` with the SHAKE256 chain, the contract's in Rust: `claim` is the proof frame's resolved claim
@@ -1343,7 +1343,7 @@ pub fn verify(
     checks: Checks,
 ) -> Result<(Reduced<E>, Checks), VerifierError> {
     let public_input = public_input_of(claim)?;
-    let mut channel = KeccakChannel::new(seed(spec, iv, claim), stream, checks);
+    let mut channel = ChainChannel::new(seed(spec, iv, claim), stream, checks);
     let reduced = reduce(spec, statement_words(&public_input), &mut channel)?;
     channel.finish()?;
     Ok((reduced, channel.checks))

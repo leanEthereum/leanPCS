@@ -36,8 +36,7 @@ fn toy_statement(x: &[u8; 40]) -> Statement {
 }
 
 fn toy_cells(circuit: &Circuit, x: &[u8; 40]) -> Vec<F64> {
-    let inputs: Vec<bool> = (0..320).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect();
-    circuit.cells(&inputs)
+    circuit.cells(&crate::circuit::input_bits(x))
 }
 
 /// The tests' cheating prover: the honest prover with a bad witness's errors absorbed into `h` after `α`
@@ -716,17 +715,13 @@ fn unsupported_sizes_are_rejected() {
 /// The real membership circuit (`2^22` rows), its index and commitment, and a proof for a random secret.
 fn membership_proof() -> (HalfCircuit, Index, Commitment, Proved) {
     use crate::circuit::{membership, membership_inputs};
-    use crate::statement::{DEPTH, Secret};
+    use crate::statement::Secret;
     let mut rng = StdRng::seed_from_u64(0x7E);
     let circuit = membership();
     let half = HalfCircuit::of(&circuit);
     let index = Index::new(&half);
     let commitment = index.commitment();
-    let secret = Secret {
-        x: std::array::from_fn(|_| rng.next_u64() as u8),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-        directions: rng.next_u64() as u32,
-    };
+    let secret = Secret::random(&mut rng, None);
     let cells = circuit.cells(&membership_inputs(&secret));
     let proved = prove_with_seed(&half, &index, &commitment, &secret.statement(), &cells, &seed(&mut rng));
     (half, index, commitment, proved)

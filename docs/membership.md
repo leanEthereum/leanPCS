@@ -309,7 +309,7 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,650 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
+graph to straight-line code (6,477 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
 the message read from memory, the first block copied into a 200-byte state, later blocks XORed in, each permuted,
 the padding a constant; the chain's state, the first 40 bytes, stays there from one step to the next: 9 permutations
 a proof; the statement's `h40`s another 20). **Input** (322 B, no selector): the resolved claim (`32, 40`,

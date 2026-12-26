@@ -6,7 +6,7 @@
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
 //!
-//! - [`KeccakChannel`] is the contract's: the proof is calldata bytes, and a challenge is one SHAKE256 of the
+//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one SHAKE256 of the
 //!   40-byte state and of the bytes read since the last challenge, exactly as they are in calldata ([`chain_rate`], the
 //!   one place the construction lives: π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its
 //!   Keccak-f block). A scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte
@@ -15,13 +15,14 @@
 //!   its low 192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes
 //!   up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after
 //!   its last permutation, past the state for `k ≥ 1`.
-//! - [`KeccakWriter`] is the prover's side of the same chain.
+//! - [`ChainWriter`] is the prover's side of the same chain.
 //! - The recorder ([`crate::evm::record`]) is a channel too: it records the graph the contract is compiled from.
 
 use crate::field::{E, ZERO};
 use crate::multilinear::poly_eval;
 use crate::scalar::Scalar;
 use crate::{VerifierError, require};
+use primitives::hash::RATE;
 
 /// Where the walk reads the proof and draws challenges, and where it states what it checks.
 pub trait Channel<S: Scalar> {
@@ -61,7 +62,7 @@ pub trait Channel<S: Scalar> {
     }
 }
 
-/// What draws challenges: a verifier's [`Channel`], or the prover's [`KeccakWriter`] (the same chain), so that the
+/// What draws challenges: a verifier's [`Channel`], or the prover's [`ChainWriter`] (the same chain), so that the
 /// runs of challenges (`leanvm_univariate`'s draws) are written once for both.
 pub trait Draws<S: Scalar> {
     /// One challenge ([`Channel::sample`]).
@@ -80,7 +81,7 @@ impl<S: Scalar, C: Channel<S>> Draws<S> for C {
     }
 }
 
-impl Draws<E> for KeccakWriter {
+impl Draws<E> for ChainWriter {
     fn one(&mut self) -> E {
         self.sample()
     }
@@ -89,9 +90,6 @@ impl Draws<E> for KeccakWriter {
         self.sample_wide(count)
     }
 }
-
-/// The chain's rate in bytes: SHAKE256's (and Keccak-256's), 136.
-pub const RATE_BYTES: usize = 136;
 
 /// The chain's state: [`chain_rate`]'s first 40 bytes, SHAKE256-320 of the message.
 pub const STATE_BYTES: usize = 40;
@@ -104,54 +102,33 @@ pub type Iv = [u8; STATE_BYTES];
 /// separation from the trees rests on the lengths, and on the random-permutation model for the rest).
 const STEP_LENGTHS: &str = "a chain step of 40 bytes of data: the input of a leanPCS Merkle parent";
 
-/// Asserts the rule above on a chain step absorbing `data_len` bytes of data (after the 40-byte state): here, and
-/// where the deployed objects are defined (the EVM recorder, the code generator, π2's circuit compiler).
+/// Asserts the rule above on a chain step absorbing `data_len` bytes of data (after the 40-byte state): in
+/// [`wide_draw`], every native step's, and in `Graph::assert_chain`, the recorded graph's, from which the contract and
+/// π2's circuit are compiled.
 pub fn assert_step_length(data_len: usize) {
     assert_ne!(data_len, STATE_BYTES, "{STEP_LENGTHS}");
 }
 
-/// The chain's padding byte: SHAKE256's domain bits and the first padding bit (`0x1F`; Keccak-256's is `0x01`).
-pub const CHAIN_PAD: u8 = 0x1f;
-
 /// The most challenges one wide draw gives ([`Channel::sample_wide`]): five of 24 bytes in the rate's bytes `16 .. 136`.
 pub const WIDE_MAX: usize = 5;
 
-/// A Keccak sponge on `data` (capacity 512, rate [`RATE_BYTES`]; pad10*1 with the domain byte `pad`), and its whole rate
-/// after the last permutation: 136 bytes, lanes 0 … 16 little-endian.
-pub fn sponge_rate(data: &[u8], pad: u8) -> [u8; RATE_BYTES] {
-    let mut padded = data.to_vec();
-    padded.push(pad);
-    padded.resize(padded.len().div_ceil(RATE_BYTES) * RATE_BYTES, 0);
-    *padded.last_mut().expect("a block") |= 0x80;
-    let mut state = [0u64; 25];
-    for block in padded.chunks(RATE_BYTES) {
-        for (lane, bytes) in state.iter_mut().zip(block.chunks(8)) {
-            *lane ^= u64::from_le_bytes(bytes.try_into().expect("8 bytes"));
-        }
-        primitives::hash::keccak_f(&mut state);
-    }
-    let mut out = [0u8; RATE_BYTES];
-    for (bytes, lane) in out.chunks_mut(8).zip(&state) {
-        bytes.copy_from_slice(&lane.to_le_bytes());
-    }
+/// **The chain's hash**: SHAKE256 of `parts` concatenated, its first [`RATE`] output bytes (the rate after the last
+/// permutation). The next state is its first [`STATE_BYTES`] (SHAKE256-320), the challenges its bytes
+/// `16 + 24k .. 40 + 24k` ([`challenge_at`]). Every chain step and seed goes through here.
+pub fn chain_rate(parts: &[&[u8]]) -> [u8; RATE] {
+    let mut out = [0; RATE];
+    primitives::hash::shake256(parts, &mut out);
     out
 }
 
-/// **The chain's hash**: SHAKE256 of `message`, its first [`RATE_BYTES`] output bytes (the rate after the last
-/// permutation). The next state is its first [`STATE_BYTES`] (SHAKE256-320), the challenges its bytes
-/// `16 + 24k .. 40 + 24k` ([`challenge_at`]). Every chain step and seed goes through here.
-pub fn chain_rate(message: &[u8]) -> [u8; RATE_BYTES] {
-    sponge_rate(message, CHAIN_PAD)
-}
-
 /// The state a chain hash leaves: its rate's first [`STATE_BYTES`].
-pub fn state_of(out: &[u8; RATE_BYTES]) -> [u8; STATE_BYTES] {
+pub fn state_of(out: &[u8; RATE]) -> [u8; STATE_BYTES] {
     out[..STATE_BYTES].try_into().expect("40 bytes")
 }
 
 /// Challenge `k` of a chain hash's rate `out`: its bytes `16 + 24k .. 40 + 24k`, big-endian, limb 0 the last eight;
 /// challenge 0 is [`challenge_of`] of the state.
-pub fn challenge_at(out: &[u8; RATE_BYTES], k: usize) -> E {
+pub fn challenge_at(out: &[u8; RATE], k: usize) -> E {
     assert!(k < WIDE_MAX, "five challenges a wide draw");
     let at = 16 + 24 * k;
     let limb = |i: usize| u64::from_be_bytes(out[at + 16 - 8 * i..at + 24 - 8 * i].try_into().unwrap());
@@ -325,21 +302,13 @@ pub fn challenge_of(state: &[u8; STATE_BYTES]) -> E {
     E::new(limb(0), limb(1), limb(2))
 }
 
-pub fn keccak256(data: &[u8]) -> [u8; 32] {
-    revm::primitives::keccak256(data).0
+/// The chain's seed of a label, `parts` concatenated (π1's: its 16-byte name, the 40-byte contract IV and the public
+/// input): SHAKE256-320 of it.
+pub fn chain_seed(parts: &[&[u8]]) -> [u8; STATE_BYTES] {
+    state_of(&chain_rate(parts))
 }
 
-/// The chain's seed: SHAKE256-320 of the name, the 40-byte contract IV and the public input.
-pub fn keccak_seed(name: &[u8; 16], iv: &Iv, public_input: &[u8; 32]) -> [u8; STATE_BYTES] {
-    chain_seed(&[&name[..], iv, public_input].concat())
-}
-
-/// The chain's seed of a label: SHAKE256-320 of it.
-pub fn chain_seed(label: &[u8]) -> [u8; STATE_BYTES] {
-    state_of(&chain_rate(label))
-}
-
-/// What a [`KeccakChannel`] does with the identities the verifier requires.
+/// What a [`ChainChannel`] does with the identities the verifier requires.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Checks {
     /// Fail on the first that does not hold.
@@ -366,16 +335,17 @@ impl Checks {
     }
 }
 
-/// A chain step on the message `input` (the state, then the bytes since the last challenge): the next state and
-/// `count` challenges ([`Channel::sample_wide`]; one for [`Channel::sample`]).
-pub fn wide_draw(input: &[u8], count: usize) -> ([u8; STATE_BYTES], Vec<E>) {
+/// A chain step from `state` on `data`, the bytes since the last challenge: the next state and `count` challenges
+/// ([`Channel::sample_wide`]; one for [`Channel::sample`]).
+pub fn wide_draw(state: &[u8; STATE_BYTES], data: &[u8], count: usize) -> ([u8; STATE_BYTES], Vec<E>) {
     assert!((1..=WIDE_MAX).contains(&count), "one to five challenges a wide draw");
-    let out = chain_rate(input);
+    assert_step_length(data.len());
+    let out = chain_rate(&[state, data]);
     (state_of(&out), (0..count).map(|k| challenge_at(&out, k)).collect())
 }
 
 /// The contract's chain, verifier side: the stream as calldata bytes.
-pub struct KeccakChannel<'a> {
+pub struct ChainChannel<'a> {
     data: &'a [u8],
     cursor: usize,
     absorbed: usize,
@@ -383,7 +353,7 @@ pub struct KeccakChannel<'a> {
     pub checks: Checks,
 }
 
-impl<'a> KeccakChannel<'a> {
+impl<'a> ChainChannel<'a> {
     pub fn new(seed: [u8; STATE_BYTES], stream: &'a [u8], checks: Checks) -> Self {
         Self {
             data: stream,
@@ -409,7 +379,7 @@ impl<'a> KeccakChannel<'a> {
     }
 }
 
-impl Channel<E> for KeccakChannel<'_> {
+impl Channel<E> for ChainChannel<'_> {
     fn next_scalar(&mut self) -> Result<E, VerifierError> {
         let bytes = self.take::<24>()?;
         let limb = |i: usize| u64::from_be_bytes(bytes[16 - 8 * i..24 - 8 * i].try_into().unwrap());
@@ -428,10 +398,8 @@ impl Channel<E> for KeccakChannel<'_> {
     }
 
     fn sample_wide(&mut self, count: usize) -> Vec<E> {
-        assert_step_length(self.cursor - self.absorbed);
-        let input = [&self.state[..], &self.data[self.absorbed..self.cursor]].concat();
+        let (state, challenges) = wide_draw(&self.state, &self.data[self.absorbed..self.cursor], count);
         self.absorbed = self.cursor;
-        let (state, challenges) = wide_draw(&input, count);
         self.state = state;
         challenges
     }
@@ -468,13 +436,13 @@ impl Channel<E> for KeccakChannel<'_> {
 }
 
 /// The contract's chain, prover side: writes the calldata stream and draws the same challenges.
-pub struct KeccakWriter {
+pub struct ChainWriter {
     pub stream: Vec<u8>,
     absorbed: usize,
     state: [u8; STATE_BYTES],
 }
 
-impl KeccakWriter {
+impl ChainWriter {
     pub fn new(seed: [u8; STATE_BYTES]) -> Self {
         Self {
             stream: Vec::new(),
@@ -505,10 +473,8 @@ impl KeccakWriter {
 
     /// [`Channel::sample_wide`]'s challenges.
     pub fn sample_wide(&mut self, count: usize) -> Vec<E> {
-        assert_step_length(self.stream.len() - self.absorbed);
-        let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
+        let (state, challenges) = wide_draw(&self.state, &self.stream[self.absorbed..], count);
         self.absorbed = self.stream.len();
-        let (state, challenges) = wide_draw(&input, count);
         self.state = state;
         challenges
     }
@@ -520,8 +486,8 @@ mod tests {
 
     #[test]
     fn writer_and_channel_agree() {
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 40], &[9; 32]);
-        let mut writer = KeccakWriter::new(seed);
+        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let root: [u8; ROOT_BYTES] = std::array::from_fn(|i| i as u8 * 7 + 1);
         writer.send_root(&root);
@@ -529,7 +495,7 @@ mod tests {
         let b = writer.sample();
         writer.send(E::new(5, 6, 7));
         let c = writer.sample();
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
         assert_eq!(channel.next_scalar(), Ok(E::new(8, 0, 0)));
         assert_eq!(channel.next_root(), Ok(root_halves(&root)));
         assert_eq!((channel.sample(), channel.sample()), (a, b));
@@ -539,10 +505,9 @@ mod tests {
         assert_eq!(writer.stream.len(), 24 + ROOT_BYTES + 24);
     }
 
-    /// The chain's hash is SHAKE256 (its known answer on the empty message: 64 bytes, past one 40-byte state), the
-    /// sponge is Keccak-256's with its own padding byte at every padding case (a block's last byte holding both padding
-    /// bits, an exact block, several blocks), challenge 0 is the state's, the five challenges distinct; the writer and
-    /// the channel agree on wide draws.
+    /// The chain's hash is SHAKE256 (its known answer on the empty message: 64 bytes, past one 40-byte state), at every
+    /// padding case (a block's last byte holding both padding bits, an exact block, several blocks) challenge 0 is the
+    /// state's and the five challenges distinct; the writer and the channel agree on wide draws.
     #[test]
     fn wide_draws_extend_the_chain() {
         let shake_empty = "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f\
@@ -551,34 +516,26 @@ mod tests {
         assert_eq!(hex, shake_empty.replace(' ', ""));
         for len in [0usize, 1, 31, 32, 103, 104, 135, 136, 137, 271, 272, 1000] {
             let data: Vec<u8> = (0..len).map(|i| (i * 7 + 3) as u8).collect();
-            assert_eq!(sponge_rate(&data, 0x01)[..32], keccak256(&data), "length {len}");
-            let out = chain_rate(&data);
+            let out = chain_rate(&[&data]);
             assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
             let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();
             assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| all[i] != all[j])));
         }
-        // The chain's state is SHAKE256-320 (leanPCS's hash) at every length, a block's edges included.
-        for len in 0..=300usize {
-            let data: Vec<u8> = (0..len).map(|i| (i * 13 + 5) as u8).collect();
-            let mut shake = [0u8; STATE_BYTES];
-            primitives::hash::shake256(&[&data], &mut shake);
-            assert_eq!(chain_rate(&data)[..STATE_BYTES], shake, "length {len}");
-        }
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 40], &[9; 32]);
-        let mut writer = KeccakWriter::new(seed);
+        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let a = writer.sample_wide(4);
         writer.send(E::new(5, 6, 7));
         let b = writer.sample();
         let c = writer.sample_wide(5);
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
         assert_eq!(channel.next_scalar(), Ok(E::new(8, 0, 0)));
         assert_eq!(channel.sample_wide(4), a);
         assert_eq!(channel.next_scalar(), Ok(E::new(5, 6, 7)));
         assert_eq!(channel.sample(), b);
         assert_eq!(channel.sample_wide(5), c);
         // Challenge 0 of a wide draw is the plain draw's, and the chain continues from the same state.
-        let mut plain = KeccakWriter::new(seed);
+        let mut plain = ChainWriter::new(seed);
         plain.send(E::new(8, 0, 0));
         assert_eq!(plain.sample(), a[0]);
         plain.send(E::new(5, 6, 7));
@@ -646,7 +603,7 @@ mod tests {
     /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs`]'s rounds (`degree` = the tables' count): each
     /// pair's `G` from its values at `4 · degree + 1` points, interpolated, sent but `c_3`; a last single variable as
     /// [`sumcheck`] reads it (`c_0`, then `c_2 …`). Returns the point.
-    fn prove_pairs(writer: &mut KeccakWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
+    fn prove_pairs(writer: &mut ChainWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
         let degree = tables.len();
         let mut vars = tables[0].len().trailing_zeros() as usize;
         let mut point = Vec::new();
@@ -709,8 +666,8 @@ mod tests {
                 .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
                 .collect();
             let claim = sum_bound(&tables, |t| t.to_vec());
-            let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 40], &[vars as u8; 32]);
-            let mut writer = KeccakWriter::new(bytes);
+            let bytes = chain_seed(&[b"sumcheck pairs 1", &[degree as u8; 40], &[vars as u8; 32]]);
+            let mut writer = ChainWriter::new(bytes);
             let point = prove_pairs(&mut writer, tables.clone());
             assert_eq!(
                 writer.stream.len(),
@@ -718,7 +675,7 @@ mod tests {
             );
             let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r));
             let run = |stream: &[u8], claim: E| {
-                let mut channel = KeccakChannel::new(bytes, stream, Checks::Enforce);
+                let mut channel = ChainChannel::new(bytes, stream, Checks::Enforce);
                 let (point, _, last) = sumcheck_pairs(&mut channel, claim, degree, vars).unwrap();
                 channel.finish().unwrap();
                 (point, last)
@@ -765,7 +722,9 @@ mod tests {
             let (mut perms, mut lows, mut adds, mut muls, mut squares, mut by_const) = (0, 0, 0, 0, 0, 0);
             for node in &graph.nodes {
                 match *node {
-                    Node::Hash(_, from, to) => perms += (STATE_BYTES + (to - from) as usize) / RATE_BYTES + 1,
+                    Node::Hash(_, from, to) => {
+                        perms += primitives::hash::permutations(STATE_BYTES + (to - from) as usize)
+                    }
                     Node::Low(_) => lows += 1,
                     Node::Add(..) => adds += 1,
                     Node::Mul(a, b) if is_const(a) || is_const(b) => by_const += 1,

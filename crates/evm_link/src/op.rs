@@ -3,6 +3,7 @@
 // AGENTS.md.
 //! The opcodes the generated code uses, `PUSH` of numbers, and a field element as a word.
 
+pub const EQ: u8 = 0x14;
 pub const ISZERO: u8 = 0x15;
 pub const AND: u8 = 0x16;
 pub const OR: u8 = 0x17;
