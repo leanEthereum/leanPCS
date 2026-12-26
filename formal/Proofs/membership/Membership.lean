@@ -18,7 +18,7 @@ public import Membership.Tree
 /-!
 # Membership
 
-Membership v5f's proofs.
+Membership v5g's proofs.
 
 * `Membership.F1`, `Membership.F0`, `Membership.Claims`, `Membership.Soundness`: knowledge soundness, with no
   hypothesis (`Membership.Soundness.knowledgeSoundness_holds`).

@@ -4,20 +4,21 @@ public import Security.Frame
 public import Spec.Membership.Prover
 
 /-!
-# Membership v5f's security statements
+# Membership v5g's security statements
 
 In the random-permutation model (`Security/Rpm.lean`), for the deployed membership proof (`Spec.Membership`): its PIOP
 contract run in a proof frame (`Security.Frame`), the index committed by leanPCS over the permutation (`setup`), every
-SHAKE256-320 call of the games (the transcript, leanPCS's trees, the frame's `pcs_statement`) a call of the
-permutation. The relation's `h40`s (the tree, `y`, the message) are evaluated at the fixed Keccak-f[1600]: from a
-witness of `msg` to a consumer's `(y, root)` rests on SHAKE256-320's collision resistance there, which no theorem bounds
-(over `π`, `Membership.Tree`: the message binds `(y, root)`, the tree the leaf at a given position, `y` binds `x`, each
-160.0 bits; not part of `EipFormal.theorems_hold`).
+sponge call of the games (the transcript's chain, domain byte `0x02`; leanPCS's trees and the frame's `pcs_statement`,
+SHAKE256-320) a call of the permutation. The relation's hashes (`x`'s 80 bytes `xh`, its leaf `h40("membership-x", x)`
+and `y`; the tree; the message) are evaluated at the fixed Keccak-f[1600]: from a witness of `msg` to a consumer's
+`(y, root)` rests on SHAKE256's collision resistance there, which no theorem bounds (over `π`, `Membership.Tree`: the
+message binds `(y, root)`, the tree the leaf at a given position, the leaf and `y` each bind `x`, each 160.0 bits; not
+part of `EipFormal.theorems_hold`).
 
 * **Knowledge soundness** (`KnowledgeSoundness`): a straight-line extractor reads the statement, the frame and the
   queries the setup and the adversary made (their coins and calls), and finds a witness whenever the frame is
   accepted; bound `ksBound Q`, a sum of named terms: 157.3 bits, the worst case over every number of calls `T` as
-  `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,449`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
+  `−log₂ sup min(1, ε)/T` (`T = Q + 1,682,359,445`, about `Q + 2^30.65`: the setup's, the frame check's and the index's
   honest opening's calls), the four extractions' `4 · 2^-160` (three openings and the index) the limit. No running time
   is asked of the extractor.
 * **Completeness** (`Completeness`): the honest prover's frame is accepted; bound `completenessBound Q`.

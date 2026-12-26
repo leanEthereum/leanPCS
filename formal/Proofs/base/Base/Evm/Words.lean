@@ -18,8 +18,8 @@ What a contract's 256-bit words are in the verifiers' terms (`Spec.Evm.Run`):
 * the contract's operations on words are `E`'s: `XOR` is the sum (`toE_xor`), the Frobenius code is
   `E.frobenius` (`frobWord_ofE`), the limb shifts are `Limbs::shifted` (`toE_ofE_shift64`, `toE_ofE_shift128`), the
   low 192 bits of a digest's word are the element of its last 24 bytes (`toE_low`);
-* SHAKE256-320's digest is its sponge's first 40 rate bytes (`digestBytes_shake256_320`), whose last 32 are a
-  SHAKE256-320 node's word (`toWord_shake`); a claim's packed root
+* a chain hash's state is its sponge's first 40 rate bytes (`state_shake`), whose last 32 are a hash node's word
+  (`toWord_shake`); a claim's packed root
   tail (`wordBytes_tail`), calldata reads (`bytesAt_eq`, `toE_calldata8`);
 * membership's root halves (`Spec.Membership.rootHalves`) are a root's first 16 bytes and its last 24 as numbers, and
   give the root back (`ofE_rootHalves_fst`, `toE_calldata16`, `halvesRoot_rootHalves`);
@@ -159,7 +159,7 @@ theorem ofE_elementOfBytes {l : Bytes} (h : l.length = 24) : ofE (elementOfBytes
 theorem toE_beNat {l : Bytes} (h : l.length = 24) : toE (beNat l) = elementOfBytes l := by
   rw [← ofE_elementOfBytes h, toE_ofE]
 
-/-- **An element's 32-byte word** is the chain's word of it: eight zero bytes, then its 24 bytes. -/
+/-- **An element's 32-byte word**: eight zero bytes, then its 24 bytes. -/
 theorem wordBytes_ofE (x : E) : wordBytes (ofE x) = List.replicate 8 0 ++ elementBytes x := by
   rw [wordBytes, show (32 : Nat) = 8 + 24 from rfl, beBytes_add, elementBytes_eq,
     Nat.div_eq_of_lt (by have := ofE_lt x; norm_num; omega)]
@@ -250,21 +250,10 @@ theorem beNat_eq_zero_iff (l : Bytes) : beNat l = 0 ↔ l.all (· == 0) = true :
 @[simp] theorem length_rateBytes (s : Spec.Keccak.KeccakState) : (rateBytes s).length = 136 := by
   simp [rateBytes, List.length_flatMap, Keccak.wordBytes]
 
-/-- **SHAKE256-320's digest** is its state's rate's first 40 bytes. -/
-theorem digestBytes_shake256_320 (data : Bytes) :
-    Spec.LeanPcs.digestBytes (Id.run (Spec.LeanPcs.shake256_320With keccakPerm data)) =
-      (rateBytes (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm data))).take 40 := by
-  suffices h : ∀ S : Spec.Keccak.KeccakState,
-      Spec.LeanPcs.digestBytes #v[Spec.Keccak.F1600.lane S 0, Spec.Keccak.F1600.lane S 1,
-        Spec.Keccak.F1600.lane S 2, Spec.Keccak.F1600.lane S 3, Spec.Keccak.F1600.lane S 4] =
-        (rateBytes S).take 40 from h _
-  intro S
-  simp [rateBytes, Spec.LeanPcs.digestBytes, List.range_succ, Keccak.wordBytes]
-
-/-- A SHAKE256-320 hash's 40 bytes, its digest's (`Value.state`). -/
+/-- A chain hash's 40 bytes, its state (`Value.state`). -/
 theorem state_shake (S : Spec.Keccak.KeccakState) : (Value.shake S).state = (rateBytes S).take 40 := rfl
 
-/-- **A SHAKE256-320 hash's word** is its 40 bytes' last 32. -/
+/-- **A chain hash's word** is its 40 bytes' last 32. -/
 theorem toWord_shake (S : Spec.Keccak.KeccakState) :
     (Value.shake S).toWord = beNat ((Value.shake S).state.drop 8) := by
   simp only [Value.toWord, Value.state, List.drop_take]

@@ -546,7 +546,7 @@ theorem preSn_state {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statem
   obtain ⟨ac, hac, rfl⟩ := ho
   exact (mem_support_alphaE hac).1
 
-/-- **The environment of `s` after the `T`-cut first phase** makes its first phase's calls and the challenge's two. -/
+/-- **The environment of `s` after the `T`-cut first phase** makes its first phase's calls and the challenge's. -/
 theorem chalEnvSn_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) (Bad : E → Bool) :

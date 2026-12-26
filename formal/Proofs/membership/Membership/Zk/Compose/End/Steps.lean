@@ -195,7 +195,7 @@ theorem claimBounded : ClaimBounded := fun _ _ hrel hwf ↦ by
   rw [resolvedClaim_length hrel hwf]
   norm_num [claimLen, keyBytes, msgBytes]
 
-/-- **The statements in scope have resolved claims of at most `claimLen` bytes**: a label of two blocks. -/
+/-- **The statements in scope have resolved claims of at most `claimLen` bytes**: a label of one block. -/
 theorem claimSmall (statement : Statement) (witness : Witness) (hrel : Relation statement witness)
     (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length ≤ claimLen :=
   (resolvedClaim_length hrel hwf).le

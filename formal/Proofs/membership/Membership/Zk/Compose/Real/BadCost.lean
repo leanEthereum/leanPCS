@@ -13,7 +13,7 @@ and `T`'s commitments, the chain, the verifier's reduction, the three openings) 
 out-of-domain points of `W`'s and `T`'s roots (`oodBad`) and the verifier's runs on `W`'s and `T`'s openings
 (`openBad`). Its draws cost nothing.
 
-* **`deployedF_cost`**: for a well-formed statement (its label two blocks), at most `2^33` calls of `π`, `π⁻¹`
+* **`deployedF_cost`**: for a well-formed statement (its label one block), at most `2^33` calls of `π`, `π⁻¹`
   (about `2^32.37`), from leanPCS's counts at `2^24`, `2^26` and `2^28` words (`PcsUse.Cost`);
 * **`deployedGameF_cost`**: the game after a first phase and a decision of at most `N` calls together, at most
   `N + 2^33`.

@@ -39,7 +39,7 @@ public import Base.Keccak.Bytes
 /-!
 # Keccak-256 runs of a transcript, and costs
 
-Keccak-256 sponges over the permutation (leanPCS's out-of-domain coordinates; the PIOPs' chains are SHAKE256-320's,
+Keccak-256 sponges over the permutation (leanPCS's out-of-domain coordinates; the PIOPs' chains are the chain sponge's,
 `PcsUse.TranscriptChain`): their 32-byte digests and a digest's last 24 bytes read as a challenge (`chalOfDigest`,
 `stateOf`, `chalOf`). A Keccak-256 call computed in a game is
 a run of its transcript (`KRun`, `always_recorded_keccak`); the bad states and answers are few (`card_chalOf_eq_le`,

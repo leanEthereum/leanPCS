@@ -12,7 +12,7 @@ offsets) and draws `α, s` and then `t, r` from its chain (`chain0`, `draw1`, `d
 challenges); then it is `claimsAt` at those leaves (`reduce_eq`, by unfolding). The graph's first 26 nodes compute the
 same chain: a hash node's 40 bytes (`St`) are the chain's state, the seed's the first (`St_seed`: the seed's prefix,
 the name and the circuit's IV, and the calldata's first 74 bytes are the label), each `hash` node's the next
-(`St_hash`: the bytes it reads are the stream's bytes the verifier absorbs, `absorbed_eq`); a hash node's word is its
+(`St_hash`: the bytes it reads are the stream's bytes the verifier absorbs); a hash node's word is its
 last 32 bytes (`W_shake`), so each `low` node holds the step's first challenge, the state's last 24 bytes (`V_low`),
 and the `wide` node its second, the rate's bytes `40 .. 64` (`V_wide`); the stream's scalars are the calldata's
 (`toE_calldata16`, `toE_calldata24`) and the statement's words (`toE_calldata8`). So the graph's leaves hold the
@@ -98,8 +98,6 @@ theorem length_sample_state (c : Chain) : (Id.run (c.sampleWith keccakPerm)).2.s
 theorem length_sampleTwo_state (c : Chain) : (Id.run (c.sampleTwoWith keccakPerm)).2.state.length = 40 := by
   show ((rateBytes _).take 40).length = 40
   simp
-
-theorem chain0_pending (d : Bytes) : (chain0 d).pending = [] := rfl
 
 /-- **A hash node's 40 bytes** (`Value.state`): a chain state. -/
 def St (d : Bytes) (k : Nat) : Bytes := ((vals Data.graph d).getD k (.word 0)).state

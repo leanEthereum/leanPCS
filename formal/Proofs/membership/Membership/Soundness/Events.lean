@@ -180,11 +180,11 @@ open Classical in
 (`Security.Membership`'s terms, at `gameCalls Q` calls):
 
 * `frame`: an `h40` (SHAKE256-320) collision of the openings' claims and the PIOP's (`PcsUse.FrameRpm`): `frameTerm`
-  and two fifths of `modelTerm`;
+  and two sixths of `modelTerm`;
 * `pcs`: leanPCS's extraction of the three claims, the index's extracted words its committed ones
   (`PcsUse.Frame`, `PcsUse.Complete`): `openingsTerm + indexTerm`;
 * `chain`: the challenges miss the deployed bad sets, chosen from the words extracted at the roots absorbed before them
-  (`PcsUse.Fs`, `PcsUse.Budget`, `PcsUse.Stable`): `chainTerm + stateTerm` and three fifths of `modelTerm`.
+  (`PcsUse.Fs`, `PcsUse.Budget`, `PcsUse.Stable`): `chainTerm + stateTerm` and four sixths of `modelTerm`.
 
 Their bounds add up to at most `Security.Membership.ksBound`. -/
 structure Needs : Prop where

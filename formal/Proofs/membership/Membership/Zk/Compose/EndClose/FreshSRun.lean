@@ -168,7 +168,7 @@ section T
 theorem tValidL : tZkLayout.Valid tDataVars Spec.Frame.logInvRate := ⟨rfl, rfl⟩
 
 /-- **`s` after `T`'s masks, its two attempts and the chain state `⟨st, []⟩`**: from states of size at most `N`, an
-event that implies `P s` has probability at most `commitBoundF`, the two calls' term and a uniform coordinate's of
+event that implies `P s` has probability at most `commitBoundF`, the calls' term and a uniform coordinate's of
 `P`. -/
 theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Sized N σ c) (hok : SimOk σ c)
     (st : Spec.Bytes) (hst : st.length = 40) (K' : Option (LazyCommitted tDataVars) → E × Chain → OracleComp LSpec γ)
@@ -399,7 +399,7 @@ theorem one_le_sError {Q : Nat} (hbig : 2 ^ 197 ≤ Q) : (1 : ℝ) ≤ (sError Q
 
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
-/-- The two calls' term in closed form: `(sCalls Q + 2^33 + 1) / 2^512 ≤ (Q + 2^35) / 2^512`. -/
+/-- The calls' term in closed form: `(sCalls Q + 2^33 + 1) / 2^512 ≤ (Q + 2^35) / 2^512`. -/
 theorem sCallsTerm_le (Q : Nat) :
     ((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 ≤ ENNReal.ofReal (((Q : ℝ) + 2 ^ 35) / 2 ^ 512) := by
   rw [natCast_div_two_pow]
@@ -411,7 +411,7 @@ theorem sCallsTerm_le (Q : Nat) :
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 600 in
 /-- **`s`'s bound for `FreshS`**: for a first phase of fewer than `2^197` calls, `commitBoundF` at `T`'s shape, the
-two calls' term and a coordinate in `K` are within `sError Q`. -/
+calls' term and a coordinate in `K` are within `sError Q`. -/
 theorem sBound_le {Q : Nat} (hQ : Q < 2 ^ 197) :
     commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) (sCalls Q) +
         (((sCalls Q + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 128) ≤ ENNReal.ofReal (sError Q) := by
