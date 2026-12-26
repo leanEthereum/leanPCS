@@ -276,7 +276,8 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   have hrootα := rootAt_msg d0 hw40 wOod
   have hroots := rootAt_msg dα ht40 tOod
   rw [hcm] at hW hTw
-  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → ∀ u : E, (stateOf d ++ (r ++ elementBytes u)).length = 104 :=
+  have hlen : ∀ (d : Digest320) {r : Bytes}, r.length = 40 → ∀ u : E,
+      (stateOf d ++ (r ++ elementBytes u)).length = 104 :=
     fun d r hr u ↦ by rw [length_msg, List.length_append, hr, Base.Keccak.length_elementBytes]
   have memW : ∀ j, kα ≤ j → j ≤ T.length →
       W ∈ survOf shapeW (LeanPcs.pcsEvaluations (T.take j)) (Spec.LeanPcs.digestOfBytes wRoot)
