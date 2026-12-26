@@ -1,13 +1,13 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
-# Membership: a zero-knowledge SHAKE256-320 Merkle membership proof (v5f)
+# Membership: a zero-knowledge SHAKE256-320 Merkle membership proof (v5g)
 
 A prover knows a leaf `x` and a depth-32 SHAKE256-320 Merkle path to a public `root`, and proves it in zero knowledge.
 The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (deployed as
-v5f: transcript `membership-v5f`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims. The openings
-are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from random padding
-rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient` (module `v5z`, the domain
-`half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
+v5g: transcript `membership-v5g` on the PIOPs' one chain, `evm_link::chain`) and returns `pcs_statement` of three PCS
+claims. The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and
+from random padding rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient`
+(module `v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
 
@@ -27,16 +27,17 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   which no theorem bounds (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must be a real
   leaf: an empty slot's filler must not be the leaf of a known `x`, and a path to a filler is a preimage of it,
   `2^320`. The tags cost nothing (constants in the circuit, one block still) and keep the three uses apart. Every
-  other SHAKE256-320 call differs in length or tag: membership's own chain steps are 152, 136, 136, 200 and 40 bytes,
-  leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`,
-  and its claim seeds `90 + 24n`; the one equal-length `h40`, the frame's statement of two claims (112 bytes), has its
-  own tag, and π1's and π2's chain steps, of any length, would need a state beginning with a `tag32`. `msg` is 40 bytes,
+  other SHAKE256-320 call differs in length or tag: leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves
+  512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`, and its claim seeds `90 + 24n`; the frame's statement has its own
+  tag and an odd length; the transcripts' chains (membership's, π1's, π2's) are another sponge, their domain byte `0x02`
+  ([`frame.md`](frame.md) §4), whatever their lengths. `msg` is 40 bytes,
   within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
-- **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two `x` with one tag are a collision on
-  320 bits of one permutation's output, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3 bits and its zero
-  knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's 128-bit target are
-  below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte root whole**:
-  keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to `2^128`.
+- **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two `x` with one tag are a collision on 320
+  bits of one permutation's output, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3
+  bits and its zero knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's
+  128-bit target are below them (the draft's Security Considerations). **A consumer must store and compare the 40-byte
+  root whole**: keying known roots by `keccak256(root)` or truncating the root to `bytes32` brings the tree back to
+  `2^128`.
 - **Rows** (`circuit::membership`): four cells `X, Y, C, V` and one gate **`V = Y + C + X·C`**; on bits
   `Y ⊕ (C ∧ ¬X)`: Keccak's χ with `(X, Y, C) = (a[x+1], a[x], a[x+2])`, an XOR with `(0, a, b)`, a NOT with
   `(0, 1, a)`. A free input bit is a row whose three inputs are wired to its own output (`v = v + v + v²`, so
@@ -84,15 +85,15 @@ the pins' points (`ũ`-positions on `R' + 1`), `v` the public values' interpolan
 `< 3n'`, `q < 2n'` (two digits), `h ≤ n' − 2`. The honest `q`'s coefficient `n'` is cancelled by the `b` correction:
 `b D_u D_v` added to `q`'s values, `b ∈ E` solving `b((D_u D_v)_{n'} + c_u c_v) = q_{n'} + q_{2n'}`, `B_1 = b`
 (the index keeps the denominator's three scalars; completeness error `≤ 2/|E|`).
-
-**Transcript** (`quotient::transcript`): a chain of SHAKE256-320 (leanPCS's hash: SHAKE256 read to 40 bytes,
-`chain_hash`, the one chaining function), its state 40 bytes. The seed is `chain_hash` of the label `"membership-v5f" ‖
-index root (40) ‖ index answer (24) ‖ resolved claim (74)`; a challenge is the state's last 24 bytes after `state ←
-chain_hash(state ‖ words)`, `words` the scalars sent since the last challenge, each a 32-byte big-endian word. A state
-reused costs a 320-bit collision. The messages are 152 (label), 136 (`α`, `s`), 200 (`t`) and 40 (`r`) bytes. The
-contract computes it with EIP-8563's `KECCAKF1600` (§7). Order: `W` (root, answer) → `α` → `T` (root, answer) → `s` →
-`X, C, S, next_u, next_v` → `t, r`. A 40-byte root rides as two scalars (its first 16 bytes as a 128-bit number, then
-24); a first root scalar above 128 bits is rejected (`NotARoot`). Revealed at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`,
+ **Transcript** (`quotient::transcript`): the PIOPs' one chain (`evm_link::chain`, [`frame.md`](frame.md) §4: SHAKE256's
+sponge with the domain byte `0x02`, so no chain call is a SHAKE256 call), its state 40 bytes. The seed is the chain's
+state of the label `"membership-v5g" ‖ IV ‖ resolved claim (74)` (128 bytes), the IV the chain's state of
+`"membership-iv-v5g" ‖ index root (40) ‖ index answer (24)`, a constant of the contract. A step hashes the state and the
+stream's bytes sent since the last challenge, as the frame's transcript holds them (a root's 40 bytes, a scalar's 24);
+its challenge is the new state's last 24 bytes, a second one the rate's bytes `40 .. 64`. Order: `W` (root, answer) →
+`α` → `T` (root, answer) → `s` → `X, C, S, next_u, next_v` → `t, r` (one step): messages of 128, 104, 104 and 160 bytes,
+5 permutations. The contract computes it with EIP-8563's `KECCAKF1600` (§7). A 40-byte root rides the verifier's scalars
+as two (its first 16 bytes as a 128-bit number, then 24). Revealed at `s`: `X = ũ(s)`, `C = ṽ(s + 1)`,
 `S = ũ(s + 1) + ṽ(s)` (the gate reads `Y`, `V` only through `S`), `next_u = σ_u(s)`, `next_v = σ_v(s)`.
 
 **Claims** (one PCS claim each, one opening each):
@@ -133,20 +134,20 @@ Fix `W`, `α`, `T`; extract (one table a commitment, by the out-of-domain answer
    `≤ (2n + d)/|E| ≈ 2^-167` with `α` a label. `B ≡ 0` forces every gate and pin under the pole condition (§5).
 
 The masks do not enter soundness: the claims read data positions only. The openings are at `2^-160` a verifier message.
-**The PIOP's rounds**, as the Lean charges them (each challenge a fresh SHAKE256-320 answer, `2^128` answers a value of
-`E`; a round's bad set times the words the commitments absorbed before it can be read as: two a commitment, the sole
-candidate of leanPCS's level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the commitment's
-out-of-domain answer on the point as far as known, in each of the word's two readings,
-[`formal/README.md`](../formal/README.md)): `α` at most `3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most
-`2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic) and `r` one with both, and the out-of-domain events (two
-candidates made to agree by a coordinate, `C(86, 2)` pairs; a candidate made to fit an answer named before its point was
-known, paid once a commitment named and a coordinate): `2^-164.19` a call, `s` the dominant round. The conic is not the
-limit (`2/|E|` a try): a second conic check would buy nothing. A state of the transcript reused costs a 320-bit
-collision (`2^-319` a pair). Bits here are the worst case over every adversary and every number of calls `T`, as `−log₂
-sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the index's honest opening included): the Lean proves `ksBound`
-at **157.3 bits**, the four extractions' `4 · 2^-160` a call (three openings and the index) the limit; the frame's `h40`
-collision (one SHAKE256-320 call, `T²/2^320`) is charged there too ([`formal/README.md`](../formal/README.md)). The
-statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
+**The PIOP's rounds**, as the Lean charges them (each challenge a fresh chain answer, `2^128` digests a value of `E`;
+`t` and `r` the last step's rate answer's bytes `16 .. 40` and `40 .. 64`, `2^896` rate blocks a value; a round's bad
+set times the words the commitments absorbed before it can be read as: two a commitment, the sole candidate of leanPCS's
+level-0 list (`86` at `W`'s `2^26` words, `58` at `T`'s `2^28`) that fits the commitment's out-of-domain answer on the
+point as far as known, in each of the word's two readings, [`formal/README.md`](../formal/README.md)): `α` at most
+`3 · 2^24 + 4` values (step 4) with `W`'s words, `s` at most `2^25` (step 2) with `W`'s and `T`'s, `t` two (the conic)
+and `r` one with both, and the out-of-domain events (two candidates made to agree by a coordinate, `C(86, 2)` pairs; a
+candidate made to fit an answer named before its point was known, paid once a commitment named and a coordinate):
+`2^-164.19` a call, `s` the dominant round. The conic is not the limit (`2/|E|` a try): a second conic check would buy
+nothing. A state of the transcript reused costs a 320-bit collision (`2^-319` a pair). Bits here are the worst case over
+every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T` (`T` the game's calls: `Q + 2^30.65`, the
+index's honest opening included): the Lean proves `ksBound` at **157.3 bits**, the four extractions' `4 · 2^-160` a call
+(three openings and the index) the limit; the frame's `h40` collision (one SHAKE256-320 call, `T²/2^320`) is charged
+there too ([`formal/README.md`](../formal/README.md)). The statement's `h40` at 160.0 bits ([`frame.md`](frame.md) §4).
 
 ## 5. The pole condition (P5z)
 
@@ -311,12 +312,13 @@ honest proof charged once, at its own draw (one proof, a proof after calls; [`fo
 ## 7. The contract
 
 `crates/membership/evm`: the recorder runs `v5z::verifier::reduce` on a symbolic scalar and `evm_link` compiles the
-graph to straight-line code (6,477 B). The transcript's SHAKE256 runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge`:
-the message read from memory, the first block copied into a 200-byte state, later blocks XORed in, each permuted,
-the padding a constant; the chain's state, the first 40 bytes, stays there from one step to the next: 9 permutations
-a proof; the statement's `h40`s another 20). **Input** (322 B, no selector): the resolved claim (`32, 40`,
-`piop ‖ bytes(12)`, `msg`; 74 B), `W`'s and `T`'s roots (74..154), seven scalars (154..322: `W`'s and `T`'s answers,
-`X, C, S, next_u, next_v`). It reverts on another length, on value, on lengths other than `32, 40`, on a
+graph to straight-line code (6,205 B). The transcript's chain runs on EIP-8563's `KECCAKF1600` (`evm_link::sponge` with
+the chain's domain byte: the name and the IV constants of the code, the stream absorbed from calldata, the first block
+copied into a 200-byte state, later blocks XORed in, the padding a constant; the chain's state, the first 40 bytes,
+stays there from one step to the next; `r` read from the last step's rate, which no later hash overwrites: 5
+permutations a proof; the statement's `h40`s another 20). **Input** (322 B, no selector): the resolved claim (`32, 40`,
+`piop ‖ bytes(12)`, `msg`; 74 B), then the stream as sent: `W`'s root and answer (74..138), `T`'s (138..202),
+`X, C, S, next_u, next_v` (202..322). It reverts on another length, on value, on lengths other than `32, 40`, on a
 nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s, the index's and `T`'s claims.
 
 ## 8. Tests

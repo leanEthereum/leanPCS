@@ -17,12 +17,14 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
-  membership proof as the PIOP contract of a proof frame (the tree, the tag `y` and the message
-  `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding: "Numbers"). Three claims on two
+- **The membership benchmark, v5g** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
+  membership proof as the PIOP contract of a proof frame (the leaf and the tag `y` the two halves of one SHAKE256 of
+  `x`, the tree and the message `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding:
+  "Numbers"). Three claims on two
   commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the
   lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on
-  a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's `KECCAKF1600`).
+  a conic. Transcript `membership-v5g` on the PIOPs' one chain (`evm_link::chain`: the stream's bytes as sent, the
+  circuit's IV in the seed, `t, r` from one step; 5 permutations, the contract on EIP-8563's `KECCAKF1600`).
 - **The recursion benchmarks, leanVM proofs by recursion, π2v12** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
@@ -86,13 +88,15 @@ packed into five pinned `K`-words, the message's), relabelled on the half domain
 
 - `crates/membership/quotient`: the statement (`statement`: `x`'s hash `xh = SHAKE256(tag32("membership-x") ‖ x)`
   read to 80 bytes, the leaf its first 40 (`h40("membership-x", x)`) and `y` its last 40, a node
-  `h40("membership-node", left ‖ right)`, the frame's message `msg = h40("membership-msg", y ‖ root)`, 40 bytes each), the circuit (`circuit::membership`) and v5f in the module
-  `v5z` (`half::cell_at`'s placement): index (`v5z::index::Index`), pruned layouts, prover, Rust verifier
-  (`v5z::verifier::reduce`), its label the frame's resolved claim (`Statement::resolved_claim`); the openings
+  `h40("membership-node", left ‖ right)`, the frame's message `msg = h40("membership-msg", y ‖ root)`, 40 bytes
+  each), the circuit (`circuit::membership`) and v5g in the module `v5z` (`half::cell_at`'s placement): index
+  (`v5z::index::Index`), pruned layouts, prover, Rust verifier (`v5z::verifier::reduce`), its seed the circuit's IV
+  and the frame's resolved claim (`verifier::label`, `Statement::resolved_claim`); the openings
   (`opening`); the prover's transforms (`ntt`: AVX-512, AVX2 or NEON) and kernels (`poly`).
 - `crates/membership/evm`: the verifier compiled to the PIOP contract (ABI in `src/v5z.rs`). Its input is
-  `claim ‖ transcript` (322 B); it returns `pcs_statement` of `W`'s, the index's and `T`'s claims. The circuit's
-  commitment is a constant of its code (no storage, no owner: one contract a circuit). It reverts on input of another
+  `claim ‖ transcript` (322 B, the transcript the stream as sent); it returns `pcs_statement` of `W`'s, the index's and
+  `T`'s claims. The circuit's commitment and IV are constants of its code (no storage, no owner: one contract a
+  circuit). It reverts on input of another
   length, on value, on claim lengths other than `32, 40`, on a nonempty `piop_key` and on degenerate proofs.
 
 **leanVM proofs on the EVM, by recursion**: a leaf aggregate of leanXMSS signatures by leanVM's Keccak VM (leanVM
@@ -390,7 +394,7 @@ cargo test --release --workspace                                         # every
 # the membership proof
 cargo test --release -p quotient -p evm                                  # incl. the contract == the Rust verifier
 cargo bench -p quotient --bench membership                               # prover / verifier timings and sizes
-cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas (v5f)
+cargo test --release -p evm -- --ignored --nocapture gas_report          # the contract's gas (v5g)
 
 # the leanVM line
 cargo test --release -p leanvm_univariate -p leanvm_rec
