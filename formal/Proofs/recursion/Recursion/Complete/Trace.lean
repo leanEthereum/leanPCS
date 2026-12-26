@@ -147,7 +147,8 @@ theorem chanMap_headWith (spec : VerifierSpec) (statement : List E) :
     chanMap φ (headWith (m := m) π spec statement) = headWith (fun x ↦ φ (π x)) spec statement := by
   unfold headWith
   simp only [chanMap_bind φ hpure hbind, chanMap_readPublic φ hpure hbind, chanMap_nextRoot φ hpure hbind,
-    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_pure φ hpure]
+    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind,
+    chanMap_pure φ hpure]
 
 include hpure hbind in
 theorem chanMap_tailWith (spec : VerifierSpec) (head : Head) :
