@@ -11,7 +11,7 @@ public import Pi1.Sound.Rate.Budget
 # The chain theorem
 
 **`ncard_allBad_le`**: the transcript's bad rate answers of a message, after `|H|` evaluations, number at most
-`chainSum L B n + (2 |H| + 1) · 2^768 + (|H| + 1) · n · 2^768` (`stateBad`, `shakeBad`: an answer's state, its
+`chainSum L B n + (2 |H| + 1) · 2^768 + (|H| + 1) · n · 2^768` (`stateBad`, `sameStateBad`: an answer's state, its
 digest, fixes 320 of its 1088 bits; `rootBad`: so does a root its digest must be).
 
 **`Pr_lostWon_le` (the chain theorem)**: in a recorded game of at most `Q` calls of `π`, `π⁻¹`, an outcome whose
@@ -73,7 +73,7 @@ theorem ncard_stateBad_le (H : RateEvals) (m : Spec.Bytes) :
   ring
 
 theorem ncard_shakeBad_le (H : RateEvals) (m : Spec.Bytes) :
-    {a | shakeBad H m a}.ncard ≤ H.length * 2 ^ 768 :=
+    {a | sameStateBad H m a}.ncard ≤ H.length * 2 ^ 768 :=
   (ncard_mono (q := fun a ↦ ∃ p ∈ H, stateOfA a = stateOfA p.2) fun _ ⟨_, p, hp, _, _, he⟩ ↦ ⟨p, hp, he.symm⟩).trans
     (ncard_exists_mem_le _ (fun _ ↦ ncard_stateOfA_eq_le _) H)
 
@@ -113,13 +113,13 @@ theorem ncard_allBad_le {L B : ℕ → ℕ} (hL : ListBound S L)
       rw [← Set.ncard_coe_finset, Finset.coe_filter_univ]
       exact hB j hj s p mm hp) H m
     rwa [← Set.ncard_coe_finset, Finset.coe_filter_univ] at this
-  have e1 := ncard_or_le (chainBad S R H m) fun a ↦ stateBad H m a ∨ rootBad S H m a ∨ shakeBad H m a
-  have e2 := ncard_or_le (stateBad H m) fun a ↦ rootBad S H m a ∨ shakeBad H m a
-  have e3 := ncard_or_le (rootBad S H m) (shakeBad H m)
+  have e1 := ncard_or_le (chainBad S R H m) fun a ↦ stateBad H m a ∨ rootBad S H m a ∨ sameStateBad H m a
+  have e2 := ncard_or_le (stateBad H m) fun a ↦ rootBad S H m a ∨ sameStateBad H m a
+  have e3 := ncard_or_le (rootBad S H m) (sameStateBad H m)
   have h2 := ncard_stateBad_le H m
   have h3 := ncard_rootBad_le S H m
   have h4 := ncard_shakeBad_le H m
-  change {a | chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ shakeBad H m a}.ncard ≤ _
+  change {a | chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ sameStateBad H m a}.ncard ≤ _
   nlinarith
 
 /-! ## The chain theorem -/

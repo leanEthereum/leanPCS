@@ -138,28 +138,28 @@ theorem modify_of_length_le {α : Type} {l : List α} {n : ℕ} (f : α → α) 
 
 /-- The first `data.length` bytes of a short message's padded block are the message. -/
 theorem take_padBlock {data : Bytes} (h : data.length < rate) :
-    (Spec.LeanPcs.shakePadBlock data).take data.length = data := by
-  unfold Spec.LeanPcs.shakePadBlock
+    (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data).take data.length = data := by
+  unfold Spec.Chain.spongePadBlock Spec.Chain.chainDomain
   rw [List.take_modify, List.take_modify, List.take_left' rfl, modify_of_length_le _ le_rfl,
     modify_of_length_le _ (by have : rate = 136 := rfl; omega)]
 
 /-- The lanes of a one-block message's input: its padded block's, on the rate. -/
 theorem lane_blockOf (data : Bytes) (i : ℕ) (hi : i < 17) :
-    F1600.lane (blockOf data) i = littleEndianLane (Spec.LeanPcs.shakePadBlock data) i := by
+    F1600.lane (blockOf data) i = littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i := by
   unfold blockOf F1600.lane
-  generalize Spec.LeanPcs.shakePadBlock data = pb
+  generalize Spec.Chain.spongePadBlock Spec.Chain.chainDomain data = pb
   simp [hi, show i < 25 by omega]
 
-/-- **The rate of a one-block SHAKE256 input** is its message's padded block. -/
+/-- **The rate of a one-block chain input** is its message's padded block. -/
 theorem rateBytes_blockOf {data : Bytes} (h : data.length < rate) :
-    Spec.rateBytes (blockOf data) = Spec.LeanPcs.shakePadBlock data := by
-  have hlen : (Spec.LeanPcs.shakePadBlock data).length = 8 * 17 := by
-    unfold Spec.LeanPcs.shakePadBlock
+    Spec.rateBytes (blockOf data) = Spec.Chain.spongePadBlock Spec.Chain.chainDomain data := by
+  have hlen : (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data).length = 8 * 17 := by
+    unfold Spec.Chain.spongePadBlock Spec.Chain.chainDomain
     simp only [List.length_modify, List.length_append, List.length_replicate]
     have hr : rate = 136 := rfl
     omega
   have h1 : (List.range 17).map (F1600.lane (blockOf data)) =
-      List.ofFn fun i : Fin 17 ↦ littleEndianLane (Spec.LeanPcs.shakePadBlock data) i := by
+      List.ofFn fun i : Fin 17 ↦ littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i := by
     refine List.ext_getElem (by simp) fun i h1 _ ↦ ?_
     simp only [List.getElem_map, List.getElem_range, List.getElem_ofFn]
     exact lane_blockOf data i (by simpa using h1)

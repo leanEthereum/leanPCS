@@ -11,8 +11,8 @@ public import LeanPcs.Zk.Lanes320
 leanPCS hashes a Merkle node's two children (`pairMsg`, `80` bytes) by SHAKE256-320 in one call of the permutation
 (**`pairCall`**): its input's rate holds the children's bytes, then the suffix byte `0x1F`, zeros and `0x80`; its
 digest is the digest part of the call's output. So the input's windows at `0` and `40` (`windowAt`) are the children's
-bytes (**`windowAt_pair`**), and it is never the bus draw's block, a SHAKE256 block of a `128`-byte message, whose
-byte `128` is the padding's `0x1F` (**`pairCall_ne_blockOf`**). A digest's bytes are its digest part's
+bytes (**`windowAt_pair`**), and it is never the bus draw's block, a chain block of a `128`-byte message, whose
+byte `128` is the padding's `0x02` (**`pairCall_ne_blockOf`**). A digest's bytes are its digest part's
 (**`digestBytes_symm`**).
 -/
 
@@ -88,14 +88,14 @@ theorem windowAt_pair {c : KeccakState} {m : Spec.Bytes} (hm : m.length = 80) (h
   · simp [List.take_append, hm]
   · simp [List.drop_append, hm]
 
-/-- Byte `128` of a one-block SHAKE256 input of a `128`-byte message is the padding's `0x1F`. -/
+/-- Byte `128` of a one-block chain input of a `128`-byte message is the padding's `0x02`. -/
 theorem getD_blockOf_128 {msg : Spec.Bytes} (hl : msg.length = 128) :
-    (Spec.rateBytes (blockOf msg)).getD 128 0 = 0x1F := by
+    (Spec.rateBytes (blockOf msg)).getD 128 0 = 0x02 := by
   rw [rateBytes_blockOf (by rw [hl]; decide)]
-  unfold Spec.LeanPcs.shakePadBlock
+  unfold Spec.Chain.spongePadBlock
   have hr : rate = 136 := rfl
   simp only [hl, hr, List.getD_eq_getElem?_getD, List.getElem?_modify]
-  simp [hl]
+  simp [hl, Spec.Chain.chainDomain]
 
 /-- Byte `128` of a node's padded message is zero. -/
 theorem getD_pairPad_128 {m : Spec.Bytes} (hm : m.length = 80) : (pairPad m).getD 128 0 = 0 := by

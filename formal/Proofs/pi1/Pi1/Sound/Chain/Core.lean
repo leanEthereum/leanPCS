@@ -10,8 +10,8 @@ public import PcsUse.Stable
 # The chain off its bad answers
 
 **The transcript's bad rate answers** (`allBad`): the chain's (`chainBad`), a state used before it is drawn
-(`stateBad`), a root named before its tree or by its own message (`rootBad`), and two SHAKE256 messages of one state
-(`shakeBad`).
+(`stateBad`), a root named before its tree or by its own message (`rootBad`), and two chain messages of one state
+(`sameStateBad`).
 
 **`not_lostWon`** (`Pi1.Sound.Chain.Main`): on a transcript with none of them, none of the out-of-domain events
 (`Pi1.Sound.Chain.Ood`) and no unstable root (`PcsUse.stableBad`), a chain of the
@@ -45,12 +45,12 @@ def rootBad : RateBadSet := fun H m a ↦
   ∃ x ∈ m :: H.map Prod.fst, ∃ k < S.rounds.length, ∃ sh cm,
     S.commit k (x.dropLast.drop Spec.Pi1.stateBytes) = some (sh, cm) ∧ cm.root = a.digest
 
-/-- **Two SHAKE256 messages of one state.** -/
-def shakeBad : RateBadSet := fun H m a ↦
-  m.getLast? = some shakeTag ∧ ∃ p ∈ H, p.1 ≠ m ∧ p.1.getLast? = some shakeTag ∧ stateOfA p.2 = stateOfA a
+/-- **Two chain messages of one state.** -/
+def sameStateBad : RateBadSet := fun H m a ↦
+  m.getLast? = some chainTag ∧ ∃ p ∈ H, p.1 ≠ m ∧ p.1.getLast? = some chainTag ∧ stateOfA p.2 = stateOfA a
 
 /-- **The transcript's bad rate answers.** -/
-def allBad : RateBadSet := fun H m a ↦ chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ shakeBad H m a
+def allBad : RateBadSet := fun H m a ↦ chainBad S R H m a ∨ stateBad H m a ∨ rootBad S H m a ∨ sameStateBad H m a
 
 /-! ## Births -/
 
@@ -106,9 +106,9 @@ theorem not_bad_of_born {m : Bytes} {a : RateAns} {k : ℕ} (hb : Born T m a k) 
     ¬ allBad S R (rateEvals (T.take k)) m a :=
   fun hB ↦ hf ⟨k, hb.lt, m, a, hb.after, hb.before, hB⟩
 
-/-- **SHAKE256 messages of one state are one.** -/
-theorem shake_inj {m m' : Bytes} {a a' : RateAns} (hm : rateAnswersOf T m = some a)
-    (hm' : rateAnswersOf T m' = some a') (hk : m.getLast? = some shakeTag) (hk' : m'.getLast? = some shakeTag)
+/-- **Chain messages of one state are one.** -/
+theorem chain_inj {m m' : Bytes} {a a' : RateAns} (hm : rateAnswersOf T m = some a)
+    (hm' : rateAnswersOf T m' = some a') (hk : m.getLast? = some chainTag) (hk' : m'.getLast? = some chainTag)
     (hs : stateOfA a = stateOfA a') : m = m' := by
   by_contra hne
   obtain ⟨k, hb⟩ := born_of_answer hm
@@ -132,11 +132,11 @@ theorem born_before {xp xn : Bytes} {ap an : RateAns} {kp kn : ℕ} (hp : Born T
     exact Or.inr (eq_of_born_same hp hn ▸ hs)
 
 /-- **The message a state finds** is the one whose answer it is. -/
-theorem prevR_eq {y : Bytes} {a : RateAns} {k : ℕ} (hb : Born T (y ++ [shakeTag]) a k) {K : ℕ} (hK : k < K) :
-    prevR (rateEvals (T.take K)) (stateOfA a) = some (y ++ [shakeTag], a) := by
+theorem prevR_eq {y : Bytes} {a : RateAns} {k : ℕ} (hb : Born T (y ++ [chainTag]) a k) {K : ℕ} (hK : k < K) :
+    prevR (rateEvals (T.take K)) (stateOfA a) = some (y ++ [chainTag], a) := by
   have hmem := hb.mem hK
   unfold prevR
-  rcases hq : List.find? (fun p ↦ p.1.getLast? == some shakeTag && stateOfA p.2 == stateOfA a)
+  rcases hq : List.find? (fun p ↦ p.1.getLast? == some chainTag && stateOfA p.2 == stateOfA a)
     (rateEvals (T.take K)) with _ | q
   · rw [List.find?_eq_none] at hq
     exact (hq _ hmem (by simp)).elim
@@ -144,7 +144,7 @@ theorem prevR_eq {y : Bytes} {a : RateAns} {k : ℕ} (hb : Born T (y ++ [shakeTa
     have hqm := List.mem_of_find?_eq_some hq
     simp only [Bool.and_eq_true, beq_iff_eq] at hP
     have hqT : rateAnswersOf T q.1 = some q.2 := rateAnswersOf_of_mem (rateEvals_take_le T K _ hqm)
-    have h1 : q.1 = y ++ [shakeTag] := shake_inj S R hf hqT hb.answer hP.1 (by simp) hP.2
+    have h1 : q.1 = y ++ [chainTag] := chain_inj S R hf hqT hb.answer hP.1 (by simp) hP.2
     have h2 : q.2 = a := Option.some.inj (hqT.symm.trans (h1 ▸ hb.answer))
     obtain ⟨q1, q2⟩ := q
     dsimp only at h1 h2

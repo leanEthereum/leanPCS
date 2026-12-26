@@ -54,9 +54,9 @@ variable {St : Type} (S : ChainSpec St)
 
 /-! ## Walking the chain back -/
 
-/-- **The chain's (SHAKE256) evaluation whose state is `st`**, the first found. -/
+/-- **The chain's evaluation whose state is `st`**, the first found. -/
 def prevR (H : RateEvals) (st : Bytes) : Option (Bytes × RateAns) :=
-  H.find? fun p ↦ p.1.getLast? == some shakeTag && stateOfA p.2 == st
+  H.find? fun p ↦ p.1.getLast? == some chainTag && stateOfA p.2 == st
 
 /-- **Walking `k` chain messages back** from the chain message `x` (without its suffix byte): the label and the `k`
 messages before `x` with their answers, oldest first. -/
@@ -141,7 +141,7 @@ variable (R : RbrPiop S.rounds St Words)
 /-- **Round `j`'s bad answers**: `m` a chain message whose `j` previous messages and label `H` gives, and a choice of
 words under the commitments they name (`choices`) with which `a`'s challenges turn round `j` from lost to won. -/
 def BadAt (j : ℕ) (H : RateEvals) (m : Bytes) (a : RateAns) : Prop :=
-  m.getLast? = some shakeTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧ ∃ s, S.label lab = some s ∧
+  m.getLast? = some chainTag ∧ ∃ lab prev, walk H j m.dropLast = some (lab, prev) ∧ ∃ s, S.label lab = some s ∧
     ∃ ws, List.Forall₂ (· ∈ ·) ws (S.choiceList H (prev.map Prod.fst ++ [m.dropLast])) ∧
       ¬ R.pre s (S.opened ws prev) (S.openedAt ws j m.dropLast) ∧
       R.post s (S.opened ws prev) (S.openedAt ws j m.dropLast) (S.chals j a)

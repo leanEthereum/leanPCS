@@ -22,7 +22,7 @@ variable {St : Type} (S : ChainSpec St)
 
 /-- **The commitment a chain message `x` names at round `k`**, if any. -/
 noncomputable def named (x : Bytes) (k : ℕ) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
-  if x.getLast? = some shakeTag then S.commit k (x.dropLast.drop Spec.Pi1.stateBytes) else none
+  if x.getLast? = some chainTag then S.commit k (x.dropLast.drop Spec.Pi1.stateBytes) else none
 
 /-- **The out-of-domain events of a uniform count**: two candidates made to agree, a root found late. -/
 abbrev oodBad : RateBadSet := PcsUse.Ood.oodBad rateKit S.shapes

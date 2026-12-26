@@ -1,21 +1,21 @@
--- New here: SHAKE256's sponge as a chain of forward calls, its capacity kept between them.
+-- New here: the chain's sponge as a chain of forward calls, its capacity kept between them.
 module
 
 public import Pi1.Complete.Bad.Chain.Recorded
 public import Pi1.Complete.Bad.Bind.Chain
 
 /-!
-# SHAKE256's sponge as a chain of calls
+# The chain's sponge as a chain of calls
 
-SHAKE256's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states
-(`PcsUse.TranscriptChain.shakeStateWith_eq_kit`):
+The chain sponge's state over the permutation is `LeanPcs.Common`'s sponge over the kit's states
+(`PcsUse.TranscriptChain.spongeStateWith_eq_kit`):
 each block is XORed into the rate (`LeanPcs.Common.absorb`, the capacity kept) and the permutation called. As forward
 calls
 (`fwdF`, `kitF`) at a function `g`, absorbing blocks has the sponge's end as its value and the sponge's inputs as its
 forward inputs (`fwdLog`): **`absorbAll_kitF`** (`spongeEnd`, `spongeInputs`). These inputs are the chain
 `x_0 … x_n`: `x_0` absorbs the first block into the zero state, `x_(i+1)` the next block into `y_i = g x_i`, so `x_0`
 has the zero state's capacity (`capZero_eq`) and `x_(i+1)` has `y_i`'s (`capOf_symm`); the chain at the first call is
-`Pi1.Complete.Bad.Y.Sponge`'s `shakeStateWith_chain_hd`. It has one call more than the whole blocks of the message
+`Pi1.Complete.Bad.Y.Sponge`'s `spongeStateWith_chain_hd`. It has one call more than the whole blocks of the message
 (`padding320_pad_length`).
 -/
 

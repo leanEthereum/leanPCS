@@ -113,12 +113,12 @@ theorem mem_writer_bind_right {p : WriterM FComp α} {f : α → WriterM FComp �
   rw [StateT.run_bind]
   exact mem_fwdLog_bind_right g hp h
 
-/-- **The point draw's sponge in the writer after `C2`'s commitment**: its SHAKE256 of the channel's absorbed
+/-- **The point draw's sponge in the writer after `C2`'s commitment**: its chain hash of the channel's absorbed
 bytes, after `C2`'s root and out-of-domain answer. -/
 theorem mem_back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
     (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (c : KeccakChannel) (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF (((c.write (Spec.LeanPcs.digestBytes c2com.root)).write
-      (scalarBytes c2com.oodValue)).absorbing)) t) :
+    (h : y ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain
+      (((c.write (Spec.LeanPcs.digestBytes c2com.root)).write (scalarBytes c2com.oodValue)).absorbing)) t) :
     y ∈ fwdLog g ((back fwdF shape seed publicInput trace c1w fw c2 alphas beta c2com).run c) t := by
   rw [Glue.back_eq]
   refine mem_writer_bind_left g ?_
@@ -155,7 +155,7 @@ theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Dep
       =
       some c2c)
     (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF
+    (h : y ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain
       (((cF.write (Spec.LeanPcs.digestBytes c2c.commitment.root)).write
       (scalarBytes c2c.commitment.oodValue)).absorbing)) t) :
     y ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by
