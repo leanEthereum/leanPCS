@@ -16,11 +16,13 @@
 //! generator for any graph of nodes whose
 //! code works on their operands on the stack ([`front::Dag`]): `crates/leanvm/statement` (`src/evm/codegen.rs`) and
 //! `crates/membership/evm` (`src/codegen.rs`) give it their nodes' code, entry and outputs. [`creation_code`] deploys
-//! a contract; [`sponge`] is the code of SHAKE256 on EIP-8563's `KECCAKF1600`. With the
+//! a contract; [`sponge`] is the code of SHAKE256 (or the chain's sponge, [`chain`]) on EIP-8563's `KECCAKF1600`;
+//! [`chain`] is the PIOPs' Fiat–Shamir chain. With the
 //! feature `machine`, [`machine`] is the EVM the contracts run on in tests: revm with `FIELD_MUL`, `KECCAKF1600` and
 //! EIP-8141's pure context.
 
 mod assemble;
+pub mod chain;
 pub mod frame;
 pub mod front;
 #[cfg(feature = "machine")]

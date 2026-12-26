@@ -95,6 +95,8 @@ pub struct Sponge {
     /// A word on top of the stack, not yet in the state: the window `at + o .. at + o + 32` of the state, its bytes
     /// outside the data it carries zero; stored there in the first block, XORed in after.
     pending: Option<usize>,
+    /// The padding's first byte: [`SHAKE_PAD`], or a chain's domain byte ([`Sponge::with_domain`]).
+    domain: u8,
     code: Vec<u8>,
 }
 
@@ -113,8 +115,17 @@ impl Sponge {
             pos: kept,
             fresh: Some(kept),
             pending: None,
+            domain: SHAKE_PAD,
             code: Vec::new(),
         }
+    }
+
+    /// The same sponge with `domain` as its padding's first byte in place of SHAKE256's (the chain's
+    /// [`crate::chain::CHAIN_DOMAIN`]): `domain` right after the message, `0x80` in the block's last byte.
+    pub fn with_domain(mut self, domain: u8) -> Self {
+        assert!((1..0x80).contains(&domain), "a domain byte of 0x01 ..= 0x7F");
+        self.domain = domain;
+        self
     }
 
     fn push(&mut self, value: usize) {
@@ -276,7 +287,7 @@ impl Sponge {
         let p = self.pos;
         // The padding's bytes, by position in the state.
         let mut padding = [0u8; STATE_BYTES];
-        padding[p] ^= SHAKE_PAD;
+        padding[p] ^= self.domain;
         padding[RATE - 1] ^= PAD_LAST;
         // Folded into the pending word: its window's padding bytes, XORed while it is on the stack.
         if let Some(o) = self.pending {
