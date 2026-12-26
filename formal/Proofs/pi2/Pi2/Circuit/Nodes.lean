@@ -600,7 +600,8 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
     (hpc : tr.publicCopy.size = 256)
     (hcall : callOk c F tr insts id (constantBits pi1Name ++ constantBits iv ++ tr.publicCopy.map Bit.v) = true) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
-      (Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain (Spec.Pi1.name ++ iv ++ P)))) := by
+      (Spec.rateBytes
+        (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain (Spec.Pi1.name ++ iv ++ P)))) := by
   obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
   have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
       ofBool (bitOf P j) := by

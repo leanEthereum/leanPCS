@@ -16,8 +16,9 @@ public import Spec.Pi2.Compile
 π1-rec4 under π2 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's block fold), the instance π2's PIOP
 contract is built for (`Pi2.Instance`: the compiled circuit, its setup commitment of `σ`, π1's contract IV, π1's
 claims the contract encodes), at the reference shape (128 signatures, π1's setup roots `SetupRoots::REFERENCE`:
-deployed) and at the benchmark's (8 signatures). The IV is `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's contract IV ‖ the
-setup's root ‖ its out-of-domain answer ‖ the circuit's digest ‖ log N)` (`prover::iv`).
+deployed) and at the benchmark's (8 signatures). The IV is the chain's state (`Spec.Chain`) of
+`"leanvm-rec-iv-v6" ‖ π1's contract IV ‖ the setup's root ‖ its out-of-domain answer ‖ the circuit's digest ‖ log N`
+(`prover::iv`).
 -/
 
 @[expose] public section

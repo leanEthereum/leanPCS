@@ -503,7 +503,7 @@ section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: SHAKE256-320 (`chainStateWith`, 40 bytes)
+/-- **`contract_iv(shape, KECCAK_REC4, program_iv, setup)`**, over `π`: the chain's state (`chainStateWith`, 40 bytes)
 of the tag, the program's IV, the setup commitment (`F`'s root and out-of-domain answer as a claim encodes them), the
 shape and the variant. -/
 def contractIvWith (shape : Shape) (programIv : Bytes) (setup : Spec.LeanPcs.Commitment) : m Bytes :=

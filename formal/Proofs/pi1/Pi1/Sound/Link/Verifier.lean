@@ -7,8 +7,8 @@ public import Pi1.Sound.Game
 /-!
 # π1's verifier, accepted, traced
 
-`Spec.Pi1.verifyWith` hashes the contract's IV, starts the channel at the seed (the chain's state of the name, the IV and
-the public input), runs the reduction, requires the stream consumed, and accepts when every value required zero is.
+`Spec.Pi1.verifyWith` hashes the contract's IV, starts the channel at the seed (the chain's state of the name, the IV
+and the public input), runs the reduction, requires the stream consumed, and accepts when every value required zero is.
 What it accepts depends on the reduction's run only through what `Code.obsOf` observes (`accepted_reduceWithP`), so a
 reduction observationally equal to a chain program (`Code.ObsEq`, the code link) is accepted alike
 (`accepted_eq_of_obsEq`). **`always_verify`**: in a recorded game over the model's permutation, an accepted run's
