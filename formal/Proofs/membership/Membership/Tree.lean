@@ -5,7 +5,7 @@ public import PcsUse.FrameRpm
 public import Spec.Membership.Relation
 
 /-!
-# The membership statement binds `x`, in the random-permutation model
+# The membership statement's hashes bind, in the random-permutation model
 
 The statement's message `msg = h40("membership-msg", y ‖ root)`, `y = h40("membership-y", x)`, the root of the tree
 of `h40("membership-leaf", x)` and `h40("membership-node", left ‖ right)`, computed over the model's `π` (`msgWith`)
@@ -20,6 +20,11 @@ collision, `FreshBad shakeBad`):
   of 40-byte siblings, from different 40-byte leaves to one root (`pathRun_inj`);
 * **`y` binds `x`** (`h40Collision_le membership-y`; the leaf likewise): two inputs of one `h40` output.
 
+Composed (`consumer_binds`): off those two events, a witness's message equal to the one a consumer computes from its
+`y` and its root, where the consumer's root is the tree's along the witness's directions from a 40-byte leaf `L`,
+gives the consumer's root and `y`, and `L` the witness's leaf. `pathWith` and `msgWith` are generic in the
+permutation, and at Keccak-f[1600] they are the relation's (`pathWith_keccakPerm`, `msgWith_keccakPerm`).
+
 These theorems are over `π` and are not part of `EipFormal.theorems_hold`; the relation's `h40` at the fixed
 Keccak-f[1600] is SHAKE256-320's collision resistance, which no theorem bounds.
 -/
@@ -33,22 +38,50 @@ namespace Membership.Tree
 open PcsUse LeanPcs LeanPcs.Protocol Spec.Membership
 open Security.Frame (recorded)
 
-/-! ## The statement over the model's `π` -/
+/-! ## The statement over a permutation -/
 
-/-- The path from `node` at level `i` up the siblings `ss`, over the model's `π` (`Witness.root`'s fold). -/
-def pathWith (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → Rpm.Comp Spec.Bytes
+section With
+
+variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)
+
+/-- The path from `node` at level `i` up the siblings `ss`, over `π` (`Witness.root`'s fold). -/
+def pathWith (dirs : Nat) : Nat → List Spec.Bytes → Spec.Bytes → m Spec.Bytes
   | _, [], node => pure node
   | i, s :: ss, node => do
-    let up ← Spec.Frame.h40With Rpm.queryPermutation nodeTag (if dirs.testBit i then s ++ node else node ++ s)
+    let up ← Spec.Frame.h40With π nodeTag (if dirs.testBit i then s ++ node else node ++ s)
     pathWith dirs (i + 1) ss up
 
-/-- **The witness's message over the model's `π`** (`Witness.statementFor`'s `msg`): `y`, the leaf, the path, the
-message. -/
-def msgWith (w : Witness) : Rpm.Comp Spec.Bytes := do
-  let y ← Spec.Frame.h40With Rpm.queryPermutation yTag w.x
-  let leaf ← Spec.Frame.h40With Rpm.queryPermutation leafTag w.x
-  let root ← pathWith w.directions 0 w.siblings leaf
-  Spec.Frame.h40With Rpm.queryPermutation msgTag (y ++ root)
+/-- **The witness's message over `π`** (`Witness.statementFor`'s `msg`): `y`, the leaf, the path, the message. -/
+def msgWith (w : Witness) : m Spec.Bytes := do
+  let y ← Spec.Frame.h40With π yTag w.x
+  let leaf ← Spec.Frame.h40With π leafTag w.x
+  let root ← pathWith π w.directions 0 w.siblings leaf
+  Spec.Frame.h40With π msgTag (y ++ root)
+
+end With
+
+/-- At Keccak-f[1600] the path is `Witness.root`'s fold, from level `i`. -/
+theorem pathWith_keccakPerm (dirs : Nat) :
+    ∀ (i : Nat) (ss : List Spec.Bytes) (node : Spec.Bytes),
+      Id.run (pathWith Spec.keccakPerm dirs i ss node) = (ss.zipIdx i).foldl
+        (fun node (sibling, j) ↦ if dirs.testBit j then pair sibling node else pair node sibling) node
+  | _, [], _ => rfl
+  | i, s :: ss, node => by
+    simp only [pathWith, List.zipIdx_cons, List.foldl_cons]
+    rw [← pathWith_keccakPerm dirs (i + 1) ss]
+    by_cases h : dirs.testBit i <;> simp only [h] <;> rfl
+
+/-- **At Keccak-f[1600] the root is the relation's**: `Witness.root`. -/
+theorem root_keccakPerm (w : Witness) :
+    Id.run (pathWith Spec.keccakPerm w.directions 0 w.siblings (leafOf w.x)) = w.root :=
+  pathWith_keccakPerm w.directions 0 w.siblings (leafOf w.x)
+
+/-- **At Keccak-f[1600] the message is the relation's**: `Witness.statementFor`'s. -/
+theorem msgWith_keccakPerm (w : Witness) (piop : Spec.Bytes) :
+    Id.run (msgWith Spec.keccakPerm w) = (w.statementFor piop).msg := by
+  show _ = msgOf (yOf w.x) w.root
+  rw [← root_keccakPerm]
+  rfl
 
 /-! ## By runs of a transcript -/
 
@@ -81,7 +114,7 @@ theorem PathRun.length {T : PermutationTranscript} {dirs : Nat} :
 /-- **The path computed in a game is the path by runs of its transcript.** -/
 theorem always_recorded_pathWith (dirs : Nat) :
     ∀ (i : Nat) (ss : List Spec.Bytes) (node : Spec.Bytes),
-      Always (recorded (pathWith dirs i ss node)) fun p ↦ PathRun (commitQueries p.2) dirs i ss node p.1
+      Always (recorded (pathWith Rpm.queryPermutation dirs i ss node)) fun p ↦ PathRun (commitQueries p.2) dirs i ss node p.1
   | i, [], node => by
     show Always (recorded (pure node : Rpm.Comp Spec.Bytes)) _
     rw [recorded_pure]
@@ -96,7 +129,7 @@ theorem always_recorded_pathWith (dirs : Nat) :
 
 /-- **The message computed in a game over the model's `π` is the message by runs of its transcript.** -/
 theorem always_recorded_msgWith (w : Witness) :
-    Always (recorded (msgWith w)) fun p ↦ ∃ root, MsgRun (commitQueries p.2) w root p.1 := by
+    Always (recorded (msgWith Rpm.queryPermutation w)) fun p ↦ ∃ root, MsgRun (commitQueries p.2) w root p.1 := by
   unfold msgWith
   refine always_recorded_bind (always_recorded_h40With _ _) fun py hy ↦ ?_
   refine always_recorded_bind (always_recorded_h40With _ _) fun pl hl ↦ ?_
@@ -162,6 +195,20 @@ theorem pathRun_inj {dirs : Nat} :
     split at hin
     · exact (List.append_inj hin (h1.trans h2.symm)).2
     · exact (List.append_inj hin (hn.trans hn'.symm)).1
+
+/-- **What a consumer's message binds**: off a capacity and a SHAKE256-320 collision, the witness's message (by
+runs) equal to the one a consumer computes of its 40-byte `y` and its root `rootC`, `rootC` the tree's along the
+witness's directions from a 40-byte leaf `L` with siblings `ss` of 40 bytes (as many as the witness's), gives the
+witness's root `rootC`, its `y` the consumer's and its leaf `L`. -/
+theorem consumer_binds {w : Witness} {root msg y rootC L : Spec.Bytes} {ss : List Spec.Bytes}
+    (hw : MsgRun T w root msg) (hc : H40Run T msgTag (y ++ rootC) msg) (hy : y.length = 40)
+    (hp : PathRun T w.directions 0 ss L rootC) (hl : w.siblings.length = ss.length)
+    (hws : ∀ s ∈ w.siblings, s.length = 40) (hs : ∀ s ∈ ss, s.length = 40) (hL : L.length = 40) :
+    root = rootC ∧ ∃ yw leaf, H40Run T yTag w.x yw ∧ yw = y ∧ H40Run T leafTag w.x leaf ∧ leaf = L := by
+  obtain ⟨yw, leaf, hyw, hleaf, hpath, hm⟩ := hw
+  obtain ⟨rfl, rfl⟩ := List.append_inj (h40Run_inj hcap hk hm hc) ((length_h40Run hyw).trans hy.symm)
+  exact ⟨rfl, yw, leaf, hyw, rfl, hleaf,
+    pathRun_inj hcap hk hl hws hs (length_h40Run hleaf) hL hpath hp⟩
 
 end Binding
 

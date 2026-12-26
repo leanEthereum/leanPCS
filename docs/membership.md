@@ -17,18 +17,19 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   `h40("membership-leaf", x)` to `root`, each node `h40("membership-node", left ‖ right)`, and the frame's message
   `msg = h40("membership-msg", y ‖ root)`, the one public value; `h40(tag, m)` the frame's SHAKE256-320 of `tag32 ‖ m`
   ([`frame.md`](frame.md)), `x` 32 bytes, `y`, the siblings, `root` and `msg` 40: 35 hashes, one Keccak-f each (64- and
-  112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. With the depth fixed, a path to a leaf not
-  in the tree, or a second `(y, root)` with one `msg`, gives a SHAKE256-320 collision (`T²/2^320`, about 160 bits;
-  Keccak-256's `2^128` let an attacker who inserts leaves forge a path). The Lean proves this over `π`
-  (`Membership.Tree`: the message binds `(y, root)`, the tree the leaf at a given position, `y` binds `x`, 160.0 bits
-  each), outside `EipFormal.theorems_hold`; at the fixed Keccak-f[1600] it is SHAKE256-320's collision resistance, which
-  no theorem bounds. The tags cost nothing (constants in the circuit, one block still) and keep the four uses apart.
-  Every other SHAKE256-320 call differs in length or tag: membership's own chain steps are 152, 136, 136, 200 and 40
-  bytes, leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`,
-  `f ≤ 5`, and its claim seeds `90 + 24n`; the one equal-length `h40`, the frame's statement of two claims (112 bytes),
-  has its own tag, and π1's and π2's chain steps, of any length, would need a state beginning with a `tag32`. `msg` is
-  40 bytes, within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md)
-  §5).
+  112-byte inputs), which a contract computes with EIP-8563's `KECCAKF1600`. Over `π` the Lean proves, each within a
+  SHAKE256-320 collision (`T²/2^320`, 160.0 bits; `Membership.Tree`, outside `EipFormal.theorems_hold`): the message
+  binds `(y, root)`, `y` binds `x`, the tree binds the leaf at a given position, and composed, a witness's message equal
+  to a consumer's, whose root is the tree's along the witness's directions from a 40-byte leaf `L`, has the consumer's
+  `y` and root and the leaf `L` (`consumer_binds`); at the fixed Keccak-f[1600] this is SHAKE256-320's collision
+  resistance, which no theorem bounds (Keccak-256's `2^128` let an attacker who inserts leaves forge a path). `L` must
+  be a real leaf: an empty slot's filler must not be the leaf of a known `x`, and a path to a filler is a preimage of
+  it, `2^320`. The tags cost nothing (constants in the circuit, one block still) and keep the four uses apart. Every
+  other SHAKE256-320 call differs in length or tag: membership's own chain steps are 152, 136, 136, 200 and 40 bytes,
+  leanPCS's parents 80 (a node's `left ‖ right` untagged), its leaves 512 (level 0's 64 words) or `24 · 2^f`, `f ≤ 5`,
+  and its claim seeds `90 + 24n`; the one equal-length `h40`, the frame's statement of two claims (112 bytes), has its
+  own tag, and π1's and π2's chain steps, of any length, would need a state beginning with a `tag32`. `msg` is 40 bytes,
+  within EIP-8141's `32 ≤ m ≤ 64`; a consumer holds `root` and `y` and recomputes it ([`frame.md`](frame.md) §5).
 - **What stays below 160 bits.** The statement's hashes are at 160 (`y` too: two leaves with one tag are a 320-bit
   collision, and hitting one of `N` given tags a guess of `x`, `2^256/N`); the PIOP is at 157.3 bits and its zero
   knowledge at 152.0 (§4, §6.7); the EIP draft's 32-byte dependency digest and leanVM aggregation's 128-bit target are

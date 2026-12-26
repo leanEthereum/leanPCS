@@ -63,12 +63,14 @@ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight
 | over `π`, the message binds `(y, root)`: two different pairs of a 40-byte `y` and a root of one message `h40("membership-msg", y ‖ root)`, by runs of a game's transcript | `Membership.Tree.msgCollision_le` | `collisionBound Q = Q·2Q/2^512 + Q·Q/2^320 + 2Q²/2^508`, a capacity or SHAKE256-320 collision (`capBad_le`, `shakeCollision_le`): 160.0 bits | none |
 | over `π`, the tree binds the leaf at a given position: two paths of one depth and one direction bits, of 40-byte siblings, from different 40-byte leaves to one root | `Membership.Tree.treeCollision_le` (`pathRun_inj`) | `collisionBound Q`: 160.0 bits | none |
 | over `π`, `y` binds `x` (and the leaf likewise): two inputs of one `h40("membership-y", ·)` output | `Membership.Tree.h40Collision_le` | `collisionBound Q`: 160.0 bits | none |
+| over `π`, composed: a witness's message equal to a consumer's of its 40-byte `y` and its root, that root the tree's along the witness's directions from a 40-byte leaf `L`, gives the witness the consumer's `y` and root and the leaf `L`; the tree and message over a permutation are the relation's at Keccak-f[1600] | `Membership.Tree.consumer_binds` (off the two events `collisionBound Q` bounds), `msgWith_keccakPerm`, `root_keccakPerm` | `collisionBound Q`: 160.0 bits | none |
 
 - **The binding theorems over `π` (`Membership.Tree`) are not part of `EipFormal.theorems_hold`**: the relation
   evaluates `h40` at the fixed Keccak-f[1600], so going from a witness of `msg` to a consumer's `(y, root)` (and on to
   a leaf at a position) rests on SHAKE256-320's collision resistance at the fixed Keccak-f[1600], which no theorem
   bounds; these statements, and that each tree hash a game computes over `π` is such a run
-  (`always_recorded_msgWith`, `always_recorded_pathWith`), are its analogue in the model.
+  (`always_recorded_msgWith`, `always_recorded_pathWith`), are its analogue in the model. `L` must be a real leaf: an
+  empty slot's filler must not be `leafOf` of a known `x`, and a path to a filler is a preimage of it, `2^320`.
 
 - **`2^33` in these bounds is `Security.Membership.proofCalls`**: the calls of `π`, `π⁻¹` each proof is charged (the
   setup's, the honest prover's and the frame check's together are fewer, `Completeness.honestCalls_le`).

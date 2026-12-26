@@ -10,7 +10,8 @@ aggregation of `dac65778` with Fast-Prover/High-Gas's block fold, `65f407eb`; th
 Pixel 8a (Tensor G3, the SHA3 build) on 2026-12-25 at `zk-with-basic-WHIR` `11e83347`, the same phone code rebuilt
 (the same proofs; its membership statement file made anew, the membership aggregate proof x86's on that file). All
 were measured before the SHAKE256 protocol (`h40` and the transcripts as SHAKE256, membership-v5e, π2v11); the Apple
-M4 Max's figures moved by 1–2% with it (AGENTS.md, "Numbers").
+M4 Max's figures moved by 1–2% with it (AGENTS.md, "Numbers"). Membership v5f's prover equals v5e's (on the EPYC,
+0.930 s against 0.932 s, interleaved).
 
 | Benchmark | What it proves | In the transaction (calldata) | Gas (the proof frame's; without the 21,000 base and the per-frame costs) |
 |---|---|---|---|

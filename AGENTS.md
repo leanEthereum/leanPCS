@@ -166,7 +166,7 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 | Circuit (used of all) | 4,012,481 rows of `2^22` | π2: 14,392,120 positions of `2^24` | π2: 6,217,632 of `2^23` (the block layout) |
 | Prover, the EPYC (2026-12-25, `bench.sh`, 3 interleaved runs) | **0.930 s** (2026-12-26, `cargo bench`, the median of 5 runs interleaved with v5e's, 0.932 s; the index's 0.27 s excluded) | **1.105 s** | **0.721 s** |
 | Prover memory (peak RSS), the EPYC | **2.38 GiB** | **3.44 GB** | **1.87 GB** |
-| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44; v5e) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
+| The EIP's prover table: the proof plus the aggregation of its openings (`mobile/aggregate`), Apple M4 Max, 8 threads (2026-12-25); phones: [`docs/mobile/PHONES.md`](docs/mobile/PHONES.md) | 2.4 s (1.93 + 0.44; measured on v5e, whose prover v5f equals on the EPYC: 0.930 s against 0.932 s, interleaved) | 2.7 s (1.82 + 0.83) | 2.0 s (1.13 + 0.83) |
 | Soundness (the Lean) | **157.3 bits** | **155.4 bits**: π2 157.11, π1-rec4 by its recorded graph 155.63; besides two terms no theorem bounds (below) | **155.4 bits**: π2 157.11, π1-rec4 as in Slow-Prover/Low-Gas |
 
 - **The Core Ultra and the Ryzen**, before membership-v5e and π2v11: membership 1.786 s and 2.181 s;
@@ -223,11 +223,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The statement: `h40` (SHAKE256-320)
   collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`, its tree the leaf at a given
   position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`, `treeCollision_le`,
-  `h40Collision_le`; not part of `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256-320's collision
-  resistance, which no theorem bounds). The rounds alone (`params/`, openings at `2^-160` a query, two words a
-  commitment by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128
-  signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128
-  signatures ([`docs/recursion.md`](docs/recursion.md)).
+  `h40Collision_le`, composed in `consumer_binds`; not part of `EipFormal.theorems_hold`; at the fixed Keccak-f[1600],
+  SHAKE256-320's collision resistance, which no theorem bounds). The rounds alone (`params/`, openings at `2^-160` a
+  query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4
+  159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and
+  158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 
