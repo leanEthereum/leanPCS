@@ -13,7 +13,7 @@ public import Spec.Pi2.Contract
 The deployed contract is compiled from π2's verifier recorded on a symbol (`pi2::contract::record_verifier`). Here the
 verifier is run again over node indices of the deployed graph (`Base.Evm.look`): every read of the stream is a
 calldata node at the stream's cursor, every challenge a `hash` node of the state and the bytes read since the last
-then its `low` node, every operation on scalars the node the recorder's folds give (`Base.Evm.add`, `mul`, …). The
+then its `low` node (and for `α, γ` its `wide` node of index `1`), every operation on scalars the node the recorder's folds give (`Base.Evm.add`, `mul`, …). The
 program follows `Spec.Pi2`'s verifier step by step, in the Rust's order where the two differ (a product's coefficient
 multiplies the product, `c · (a · b)`; `ρ`'s squares stop at `ρ^(2^(r−1))`).
 
@@ -76,6 +76,13 @@ def sampleR : RecM Nat := fun s ↦ do
   let h ← look g (.hash s.state (base + s.absorbed) (base + s.cursor))
   let l ← look g (.low h)
   pure (l, { s with state := h, absorbed := s.cursor })
+
+/-- `sample_wide(2)` (`α, γ`): the hash node, its `low` node and its `wide` node of index `1`. -/
+def samplePairR : RecM (Nat × Nat) := fun s ↦ do
+  let h ← look g (.hash s.state (base + s.absorbed) (base + s.cursor))
+  let l ← look g (.low h)
+  let w ← look g (.wide h 1)
+  pure ((l, w), { s with state := h, absorbed := s.cursor })
 
 /-- `require_nonzero`. -/
 def requireNonzeroR (x : Nat) : RecM Unit := fun s ↦ some ((), { s with nonzero := s.nonzero ++ [x] })
@@ -514,8 +521,7 @@ def reduceR (spec : VerifierSpec) (statement : List Nat) : RecM ReducedR := do
   let (scalars, hashes, publicRoots) ← readPublicR g spec.reads statement
   let (_, witnessRoot) ← nextRootR g
   let witnessOod ← inputR g 24
-  let alpha ← sampleR g
-  let gamma ← sampleR g
+  let (alpha, gamma) ← samplePairR g
   let (_, quotientRoot) ← nextRootR g
   let quotientOod ← inputR g 24
   let t ← sampleR g

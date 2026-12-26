@@ -184,7 +184,7 @@ theorem always_restW (x : B1) (c : WCom d x.1) (p : GW d x × Vector E (instOf d
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .wProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `W`'s game's calls between its commitment and its point. -/
-abbrev midWCalls : ℕ := (LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) +
+abbrev midWCalls : ℕ := LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) +
   (commitMax + (tailCalls + (2 ^ 6 + (commitMax + 0))))
 
 theorem midW_cost {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F) (x : B1) (hx : PreW x)
@@ -302,7 +302,7 @@ theorem always_restS (y : SPre d) (c : SCom d y.1) (p : Bytes × Vector E (instO
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .sProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- The setup's game's calls before its commitment, past `preW`'s. -/
-abbrev preSCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) +
+abbrev preSCalls : ℕ := commitMax + (LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) +
   (commitMax + (tailCalls + (2 ^ 6 + 0))))
 
 theorem preS_cost (hp : Pi1Honest) {F : Fold} (hd : Deployed F) (hdd : d ∈ deployments F)
@@ -446,7 +446,7 @@ theorem always_restQ (y : QPre d) (c : QCom d y.1) (p : GQ d y × Vector E (quot
   exact alwaysN_bind (Q := fun z ↦ ¬ z.stop = some .qProve) (alwaysE_lift _ _) fun _ ↦ always_pure fun h ↦ by cases h
 
 /-- `Q`'s game's calls before its commitment, past `preW`'s. -/
-abbrev preQCalls : ℕ := commitMax + ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) + 0)
+abbrev preQCalls : ℕ := commitMax + (LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + 0)
 
 /-- `Q`'s game's calls between its commitment and its point. -/
 abbrev midQCalls : ℕ := tailCalls +

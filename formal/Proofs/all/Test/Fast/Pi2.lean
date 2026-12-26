@@ -313,8 +313,7 @@ def streamWithPar (inst : Instance) (claim reads : Bytes) (w : Array K) :
     send reads
     let some wCom ← liftChan (Spec.LeanPcs.Prover.commit π c.witnessShape (stackOf c.witnessShape.n wWords)) | failure
     send (Spec.LeanPcs.digestBytes wCom.commitment.root ++ Spec.Pi1.scalarBytes wCom.commitment.oodValue)
-    let alpha ← sampleWith π
-    let gamma ← sampleWith π
+    let (alpha, gamma) ← samplePairWith π
     let gammas := at! (powers gamma (spec.maxGamma + 1))
     let hC := limbwise (coefficientsK mm 0) (hValues c w alpha gammas)
     let qD := qValues spec wDT.get sDT.get kDT.get (limbwise onD hC) alpha gammas

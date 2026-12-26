@@ -105,6 +105,19 @@ theorem RMono.mapM {α γ : Type} {f : γ → RecM α} (l : List γ) (hf : ∀ x
     simp only [List.mapM_cons]
     exact RMono.bind (hf x) fun _ ↦ RMono.bind ih fun _ ↦ RMono.pure _
 
+theorem RMono.samplePairR (ix : Index) : RMono (Pi2.Contract.samplePairR ix) := fun rs a rs' h ↦ by
+  unfold Pi2.Contract.samplePairR at h
+  rcases hh : look ix (.hash rs.state (base + rs.absorbed) (base + rs.cursor)) with _ | h'
+  · simp [hh] at h
+  rcases hl : look ix (.low h') with _ | l
+  · simp [hh, hl] at h
+  rcases hw : look ix (.wide h' 1) with _ | w
+  · simp [hh, hl, hw] at h
+  simp only [hh, hl, hw, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨le_refl _, List.prefix_refl _⟩
+
 namespace Ctx
 
 variable (C : Ctx)
@@ -326,6 +339,79 @@ theorem Sim.sample : C.Sim (sampleR C.ix) (sampleWith keccakPerm) fun i e ↦ C.
       have hl := C.length_St_hash hhn
       rw [← hS, challengeOf_eq hl, Ctx.V, Base.Evm.V, W_low C.hg C.d hln, ← Ctx.W, C.W_hash hhn]
     · simp [isWord, hln]
+
+theorem runS_samplePair (c : Chan) : runS (samplePairWith keccakPerm) c =
+    let out := Id.run (Pi1.chainRateWith keccakPerm (c.state ++ slice c.data c.absorbed c.cursor))
+    some ((Pi1.challengeOf (out.take Pi1.stateBytes), Pi1.challengeAt out 1),
+      { c with absorbed := c.cursor, state := out.take Pi1.stateBytes }) := rfl
+
+/-- A hash node's rate is the chain hash's rate of its operand's state and the calldata it reads. -/
+theorem rate_hash {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
+    ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate =
+      Id.run (Pi1.chainRateWith keccakPerm (C.St s ++ bytesAt C.d fr (upto - fr))) := by
+  rw [vals_hash C.hg C.d hn]
+  rfl
+
+/-- A hash node's state is its rate's first `40` bytes. -/
+theorem St_rate {h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) :
+    C.St h = ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.take Pi1.stateBytes := by
+  rw [Ctx.St, Base.Evm.St, vals_hash C.hg C.d hn]
+  rfl
+
+/-- **A wide node of index `1`** stands for its hash's challenge `1`. -/
+theorem V_wide {w h s fr upto : Nat} (hn : C.L[h]? = some (.hash s fr upto)) (hw : C.L[w]? = some (.wide h 1)) :
+    C.V w = Pi1.challengeAt ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate 1 := by
+  have hlen : ((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.length = 136 := by
+    rw [vals_hash C.hg C.d hn]
+    exact length_rateBytes _
+  rw [Ctx.V, Base.Evm.V, W_eq C.hg C.d hw]
+  show toE (beNat ((((Base.Evm.vals C.g C.d).getD h (.word 0)).rate.drop (16 + 24 * 1)).take 24)) = _
+  rw [Spec.Chain.challengeAt, scalarOfBytes_eq (by rw [List.length_take, List.length_drop, hlen]; decide)]
+  rfl
+
+/-- **`α, γ`** (`sample_wide(2)`): the `low` and `wide` nodes of the hash of the state and the bytes read since the
+last challenge. -/
+theorem Sim.samplePair :
+    C.Sim (samplePairR C.ix) (samplePairWith keccakPerm) fun i e ↦ C.Is i.1 e.1 ∧ C.Is i.2 e.2 := by
+  refine ⟨RMono.samplePairR _, fun rs c a rs' hR hr ↦ ?_⟩
+  unfold samplePairR at hr
+  rcases hh : look C.ix (.hash rs.state (base + rs.absorbed) (base + rs.cursor)) with _ | h
+  · simp [hh] at hr
+  rcases hl : look C.ix (.low h) with _ | l
+  · simp [hh, hl] at hr
+  rcases hw : look C.ix (.wide h 1) with _ | w
+  · simp [hh, hl, hw] at hr
+  simp only [hh, hl, hw, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq,
+    Prod.mk.injEq] at hr
+  obtain ⟨rfl, rfl⟩ := hr
+  have hhn := look_spec C.hix hh
+  have hln := look_spec C.hix hl
+  have hwn := look_spec C.hix hw
+  obtain ⟨data, cursor, absorbed, state⟩ := c
+  obtain ⟨hd, hc, ha, hs, hg⟩ := hR
+  simp only at hd hc ha hs
+  subst hd hc ha hs
+  have hsl : slice C.stream rs.absorbed rs.cursor =
+      bytesAt C.d (base + rs.absorbed) (base + rs.cursor - (base + rs.absorbed)) := by
+    rw [show base + rs.cursor - (base + rs.absorbed) = rs.cursor - rs.absorbed by omega]
+    by_cases hle : rs.absorbed ≤ rs.cursor
+    · have := hg.1; have := C.stream_length; have := C.hd
+      rw [bytesAt_eq (by omega), slice, stream, List.drop_drop, Nat.add_comm]
+    · rw [show rs.cursor - rs.absorbed = 0 by omega]
+      simp [slice, bytesAt]
+      omega
+  have hR := C.rate_hash hhn
+  rw [← hsl] at hR
+  have hS := C.St_rate hhn
+  rw [hR] at hS
+  refine ⟨fun _ ↦ ⟨_, _, runS_samplePair _, ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩, ⟨rfl, rfl, rfl, hS.symm, hg⟩⟩, fun g ↦ absurd hg g⟩
+  · simp only
+    have hl := C.length_St_hash hhn
+    rw [← hR, ← C.St_rate hhn, challengeOf_eq hl, Ctx.V, Base.Evm.V, W_low C.hg C.d hln, ← Ctx.W, C.W_hash hhn]
+  · simp [isWord, hln]
+  · simp only
+    rw [C.V_wide hhn hwn, hR]
+  · simp [isWord, hwn]
 
 /-- **`require_nonzero`**: the replay records the node, the verifier rejects at once if it is zero. -/
 theorem Sim.requireNonzero {i : Nat} {e : E} (h : C.V i = e) :
