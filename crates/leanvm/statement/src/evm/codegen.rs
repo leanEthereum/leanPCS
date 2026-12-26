@@ -8,12 +8,12 @@
 //! A recorded graph as EVM bytecode, one contract ([`compile`]).
 
 use crate::transcript::Iv;
+use evm_link::chain::CHAIN_DOMAIN;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
     AND, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, OR, POP, PUSH0, SHR, XOR, push, push_usize,
 };
-use evm_link::chain::CHAIN_DOMAIN;
 use evm_link::{Options, Program, Tags, sponge};
 
 use crate::evm::record::{Graph, Node};

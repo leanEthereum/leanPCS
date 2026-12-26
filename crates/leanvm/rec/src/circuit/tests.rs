@@ -168,7 +168,12 @@ fn sponges_random(log_width: u8) {
     let (f, outs) = sponge_bytes(log_width, CHAIN_DOMAIN, &cases, None);
     for ((m, lanes), out) in cases.iter().zip(&outs) {
         let rate = evm_link::chain::chain_rate(&[&m[..]]);
-        assert_eq!(out[..], rate[..8 * lanes], "the chain's hash of {} bytes, {lanes} lanes", m.len());
+        assert_eq!(
+            out[..],
+            rate[..8 * lanes],
+            "the chain's hash of {} bytes, {lanes} lanes",
+            m.len()
+        );
     }
     // A changed word at any wired position (not a self-loop no formula reads) is caught.
     let wired: Vec<usize> = (0..f.stats.positions_used)

@@ -535,7 +535,11 @@ fn attacks() {
         );
         // A's one block holds the chain's padding, two ones (the domain byte `0x02`'s and `0x80`'s); B's first block
         // is all message, its capacity zeros.
-        assert_eq!(ones.len(), if run == 0 { 2 } else { 0 }, "the chain's padding's two ones");
+        assert_eq!(
+            ones.len(),
+            if run == 0 { 2 } else { 0 },
+            "the chain's padding's two ones"
+        );
         assert_eq!(consts.len(), if run == 0 { 1600 - 8 * LEN_A } else { 1600 - RATE_BITS });
         for &q in &ones {
             fx.cheat(
