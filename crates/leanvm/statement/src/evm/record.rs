@@ -13,6 +13,7 @@ use crate::VerifierError;
 use crate::field::{E, ONE, ZERO};
 use crate::scalar::{Scalar, phase};
 use crate::transcript::Channel;
+use evm_link::front::ChainNode;
 
 /// One recorded value. Operands are indices of earlier nodes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -57,6 +58,22 @@ pub struct Graph {
     pub nonzero: Vec<(u32, VerifierError)>,
     /// Each [`Node::RingWeight`]'s operands: the point, `1 + r`, the map.
     pub kernels: Vec<Vec<u32>>,
+}
+
+impl Graph {
+    /// The transcript is one chain ([`evm_link::front::assert_chain`]), and no step absorbs 40 bytes of data
+    /// (`transcript::assert_step_length`): what the contract's chain code and π2's circuit, compiled from the graph,
+    /// assume.
+    pub fn assert_chain(&self) {
+        evm_link::front::assert_chain(self.nodes.iter().map(|node| match *node {
+            Node::Seed => ChainNode::Seed,
+            Node::Hash(state, from, to) => {
+                crate::transcript::assert_step_length((to - from) as usize);
+                ChainNode::Hash(state)
+            }
+            _ => ChainNode::Other,
+        }));
+    }
 }
 
 thread_local! {
@@ -230,17 +247,12 @@ impl Channel<Sym> for Recorder {
     }
 
     fn sample(&mut self) -> Sym {
-        let _phase = crate::scalar::enter(TRANSCRIPT);
-        crate::transcript::assert_step_length((self.cursor - self.absorbed) as usize);
-        self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
-        self.absorbed = self.cursor;
-        Sym::new(Node::Low(self.state.0))
+        self.sample_wide(1)[0]
     }
 
     fn sample_wide(&mut self, count: usize) -> Vec<Sym> {
         assert!((1..=crate::transcript::WIDE_MAX).contains(&count));
         let _phase = crate::scalar::enter(TRANSCRIPT);
-        crate::transcript::assert_step_length((self.cursor - self.absorbed) as usize);
         self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
         self.absorbed = self.cursor;
         std::iter::once(Sym::new(Node::Low(self.state.0)))

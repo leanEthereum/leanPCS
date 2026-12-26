@@ -173,13 +173,13 @@ fn proves_and_verifies_keccak_rec4() {
     // The proof's fingerprint: a change of the prover that keeps the proof keeps this line.
     println!(
         "  stream keccak {}",
-        leanvm_univariate::prover::setup::hex(&leanvm_statement::transcript::keccak256(&proof.stream))
+        leanvm_univariate::prover::setup::hex(&primitives::hash::hash(&proof.stream))
     );
     // The openings' fingerprint (their Debug form: the WHIR streams and Merkle paths), for prover changes that must
     // keep the proof byte for byte.
     println!(
         "  openings keccak {}",
-        leanvm_univariate::prover::setup::hex(&leanvm_statement::transcript::keccak256(
+        leanvm_univariate::prover::setup::hex(&primitives::hash::hash(
             format!(
                 "{:?}",
                 proof.openings.iter().map(|o| (&o.root, &o.proof)).collect::<Vec<_>>()

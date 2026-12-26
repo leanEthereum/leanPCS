@@ -10,7 +10,7 @@
 //! - `real_end_to_end` (`PI2_VECTOR=keccak128_rec4|keccak8_rec4|keccak_rec4`, default `keccak128_rec4`): π2's prover
 //!   on the real witness, its openings verified (`pcs_claim::lean_pcs::verify_claim`: leanPCS's `pcs_verify` by
 //!   the reference verifier `lean_pcs_verifier`, what the block's openings prove), and the contract returning the
-//!   statement (the EIP draft's `pcs_statement`, π2v11) of exactly its claims: π1's three (the vector's, which π1's
+//!   statement (the EIP draft's `pcs_statement`) of exactly its claims: π1's three (the vector's, which π1's
 //!   openings prove) and π2's three; the statement is not that of any other list of claims, and flipped calldata bytes
 //!   give no such statement (`statement_and_calldata_attacks`). Its gas is the frame transaction's (EIP-8141,
 //!   EIP-7976's floor; without `FRAME_TX_INTRINSIC_COST` and the per-frame costs), and the proof and contract are
@@ -39,23 +39,24 @@ use leanvm_rec::pi2::contract::{self, Instance, calldata, record_verifier, sampl
 use leanvm_rec::pi2::prover::{self, Setup, claims_hold, open, prove, public_scalars, verify_openings};
 use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::shapes::PROGRAM_IV;
+use leanvm_statement::transcript::Iv;
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F192;
 
 /// The real circuit and witness, and π1's contract IV. π1's contract binds the vector's setup commitment `F` (its
 /// third claim's, its program's and shape's own), as the proof's does.
-fn real(name: &str) -> (vectors::Vector, Compiled, [u8; 40]) {
+fn real(name: &str) -> (vectors::Vector, Compiled, Iv) {
     real_within(name, None)
 }
 
 /// [`real`], compiled within `max_positions` used positions if given (`compile::pi2_within`), else as deployed
 /// (`compile::pi2`).
-fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, [u8; 40]) {
+fn real_within(name: &str, max_positions: Option<usize>) -> (vectors::Vector, Compiled, Iv) {
     real_rows(name, max_positions, log_width_from_env())
 }
 
 /// [`real_within`] in the rows `log_width`.
-fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, [u8; 40]) {
+fn real_rows(name: &str, max_positions: Option<usize>, log_width: u8) -> (vectors::Vector, Compiled, Iv) {
     let v = vectors::committed(name);
     let roots = vectors::setup_roots(&v);
     let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
@@ -503,7 +504,8 @@ fn end_to_end(name: &str, max_positions: Option<usize>) {
 /// 2026-12-23, with the block fold (`docs/recursion.md`); all 2026-12-25 for π1-rec4's wide batch challenges (`docs/pi1.md`),
 /// and again 2026-12-25 for `h40` as SHAKE256-320 (the circuit's claim hashes, the contract's statement on KECCAKF1600)
 /// and for π2v11 (π1's and π2's transcripts on the SHAKE256 chain with a 40-byte state, `docs/pi1.md` §4), the PIOP
-/// at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`).
+/// at an address of 20 nonzero bytes (`evm_link::machine::VERIFIER`); the contracts 2026-12-26 for the given claim
+/// hashes absorbed from calldata (`evm_link::assemble`).
 #[rustfmt::skip]
 const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
     ("keccak128_rec4", "D8t", [
@@ -511,29 +513,29 @@ const PINS: &[(&str, &str, [&str; 5], (u64, u64, u64))] = &[
         "00ba3946e2881bbc46da9c6fcfb66872a4008e412fdbb312bb10f32f183519b6f8e847469228686c",
         "23fb9a025e86cc2ca14cb330b97cd8c5436f506d2789fabe04d68f7905b6c9fdcdf317e6ef91ea53",
         "4a94f6e38c59dea2d2d09dc660e69a5aa1b86be4f91ba31d4e296bff23dde258",
-        "e4fb33dc50bbba5625528b1b9136fa275918b565fd5abfee30b0280634741719",
-    ], (24_740, 38_716, 41_480)),
+        "58c8bf1a15ce7c842f7304e46eb462632f1b15e17c4ce748d1d5fdcbfc34cc9b",
+    ], (24_722, 38_698, 41_480)),
     ("keccak8_rec4", "D8t", [
         "c67ca6d530339c71f71308a69cdb5ea3f02663779c163a39261931fa062655ab",
         "a2beef3bd0e2ed99e97d7843df6173acf8bb2035b31a6280b38b806e0d8bcad802ea00f152631051",
         "b85adfcdfd4254e56f20aaac2d519401f032a560a278695ae59163b4ef548882569bad00d95279f3",
         "e3d9d7b9856e03ca93225df16f94ba78a55e4be150d7123699d1f48ee4a6a7c9",
-        "8bce34e68762da19192f9c5a8bbb1ba3aacd9993d4e135b6e3b7f95c01084013",
-    ], (23_932, 37_908, 41_480)),
+        "10bf1674927002464f58a568de8ec47241d701061fc14ef39f9c415a3518e1d5",
+    ], (23_914, 37_890, 41_480)),
     ("keccak128_rec4", "S32", [
         "2e54cddb084499c8b00c446653f7b502d8cb971fc1a64debc61303cd9d4e67d0",
         "bec8a70ef8f0d14db3166a30707493dbcb55a2c02b949f5ecafa1f8ad74ebf44ac764a236d70d573",
         "16f6cca147625ec16ac8513c02777485687a8882b0fb65bbdb30e4165944211af14d71b0bb016708",
         "6820d15d3e8b364a213d47264f2a205988eb15975a2101b4fb28d73d4b789c41",
-        "146a8a35e0b8b61e80dc3dd53a9549066fe39d87462c2767f34892abae2c4946",
-    ], (42_002, 60_202, 60_202)),
+        "5b447109d56f4a7214712d6597ee8bdcf116c537f5c3e757821a3bc312052ffd",
+    ], (41_984, 60_184, 60_184)),
     ("keccak8_rec4", "S32", [
         "a8bf91c8d19b086c6c4e1fbc495ee0cd9f0bc22746c1177b3f676c2f194671be",
         "f5f82da8a6022b4e3136443053839008a8da9f20e7787251db7f3009f23622f889ce0cb8048e2810",
         "6a11c227b94c725575763fc192f5aed084f0430168943a58e7633bee93c34094e031da47fa64a1e0",
         "c24f2d4200ad1e75cd6e29918d3ce883d34394080d96aadbff28dc9dda56a957",
-        "f34d9e4ce6777978a9e8df8c5249cc1a48644836beeac56b95f668dfb4d255d2",
-    ], (41_778, 59_978, 59_978)),
+        "b6b40f7bd62a2d8e5609fd433b0c00a6abd325a4cf5940cbbf404da5616e8b1d",
+    ], (41_760, 59_960, 59_960)),
 ];
 
 /// Positions whose value nothing constrains: spare self-loops no formula reads.

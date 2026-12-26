@@ -20,7 +20,7 @@ use quotient::v5z::verifier::{stream, verify};
 use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
-use crate::codegen::{PIOP_KEY_AT, PIOP_KEY_BYTES, SCALARS};
+use crate::codegen::{COMMITMENT, PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALARS};
 use crate::v5z::{INPUT_LEN, claims_contract, contract, decode, input, parse, statement};
 
 /// The sizes of circuit the contract takes.
@@ -251,9 +251,9 @@ fn root_words_are_the_input_words() {
         let data = random_input(&mut rng);
         let (statement_, proof) = parse(&data);
         assert_eq!(input(&statement_, &proof), Ok(data.clone()));
-        for (i, at) in [(0, 74), (3, 114)] {
+        for (i, at) in [(0, COMMITMENT), (3, COMMITMENT + ROOT_BYTES)] {
             let root = halves_root(&[proof.stream[i], proof.stream[i + 1]]).unwrap();
-            assert_eq!(root[..], data[at..at + 40]);
+            assert_eq!(root[..], data[at..at + ROOT_BYTES]);
             assert_eq!(root_halves(&root), [proof.stream[i], proof.stream[i + 1]]);
         }
     }
@@ -560,20 +560,15 @@ fn gas_by_opcode() {
         // after the one before), then of their hashes on another, a permutation a block of the padded input.
         let permuted = walk(&stating.code).permuted;
         let vars = quotient::v5z::table_vars(log_rows);
-        let blocks =
-            |len: usize| evm_link::sponge::padded_len(evm_link::wire::TAG_BYTES + len) / evm_link::sponge::RATE;
+        let blocks = |len: usize| primitives::hash::permutations(evm_link::wire::TAG_BYTES + len);
         let mut hashes: Vec<usize> = (0..3)
             .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
             .collect();
-        hashes.push(blocks(3 * 40));
-        // Every permutation is the transcript's or the statement's: the chain's nine (its five SHAKE256-320 calls on
-        // 152, 136, 136, 200 and 40 bytes) in both contracts, then the statement's.
-        let chain: usize = [152, 136, 136, 200, 40]
-            .map(evm_link::sponge::padded_len)
-            .iter()
-            .sum::<usize>()
-            / evm_link::sponge::RATE;
-        assert_eq!(chain, 9);
+        hashes.push(blocks(3 * evm_link::wire::H40_BYTES));
+        // Every permutation is the transcript's or the statement's: the chain's nine in both contracts, then the
+        // statement's.
+        let chain = returning.permutations;
+        assert_eq!((chain, stating.permutations), (9, 9));
         assert_eq!(walk(&returning.code).permuted.len(), chain);
         assert_eq!(permuted.len(), chain + hashes.iter().sum::<usize>());
         let mut last = &permuted[permuted.len() - hashes.iter().sum::<usize>()..];

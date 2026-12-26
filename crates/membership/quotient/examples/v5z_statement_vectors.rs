@@ -41,7 +41,7 @@ use std::fmt::Write as _;
 
 use pcs_claim::{element_bytes, element_of};
 use primitives::field::{F64, F192};
-use quotient::circuit::{Builder, Circuit, Src, membership, membership_inputs, public_words};
+use quotient::circuit::{Builder, Circuit, Src, input_bits, membership, membership_inputs, public_words};
 use quotient::half;
 use quotient::opening::{Claim, Commitment};
 use quotient::statement::{DEPTH, NODE_TAG, Secret, Statement, key_of, pair};
@@ -285,10 +285,6 @@ fn toy() -> Circuit {
     b.finish(17, &public_words(&digest))
 }
 
-fn bits(x: &[u8]) -> Vec<bool> {
-    (0..8 * x.len()).map(|i| (x[i / 8] >> (i % 8)) & 1 == 1).collect()
-}
-
 /// An `I` line: a circuit's size, its inputs and v5z's index commitment, which the Lean builder must reproduce.
 fn index_line(name: &str, circuit: &Circuit, commitment: &Commitment) -> String {
     format!(
@@ -508,7 +504,7 @@ fn main() {
     let cases: Vec<(Statement, Vec<bool>)> = (0..2)
         .map(|_| {
             let x = random_hash(&mut rng);
-            (Statement { msg: x, piop: [0; 32] }, bits(&x))
+            (Statement { msg: x, piop: [0; 32] }, input_bits(&x))
         })
         .collect();
     proofs(&mut lines, &mut rng, "small14", &small, &cases, true);
@@ -524,7 +520,7 @@ fn main() {
         msg: pair(&x, &x),
         piop: [0; 32],
     };
-    proofs(&mut lines, &mut rng, "toy", &toy, &[(statement, bits(&x))], false);
+    proofs(&mut lines, &mut rng, "toy", &toy, &[(statement, input_bits(&x))], false);
 
     // ChaCha12's streams.
     chacha_lines(&mut lines, &mut rng);

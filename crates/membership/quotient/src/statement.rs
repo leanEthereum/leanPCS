@@ -9,6 +9,7 @@
 //! the other SHAKE256-320 calls of the same lengths (the transcripts' chain steps: a state's first 32 bytes would have
 //! to equal a `tag32`).
 
+pub use evm_link::wire::{TAG_BYTES, h40, tag32};
 use primitives::field::F64;
 
 pub const DEPTH: usize = 32;
@@ -19,30 +20,12 @@ pub const HASH_BYTES: usize = 40;
 /// A hash: SHAKE256-320's 40 bytes.
 pub type Hash = [u8; HASH_BYTES];
 
-/// The bytes of a tag as hashed (`tag32`).
-pub const TAG_BYTES: usize = 32;
-
 /// The tags of `y`, of a leaf, of a node and of the message: they keep the four uses apart, and apart from leanPCS's
 /// trees (untagged) and the frame's `h40`s (`leanPCS-claim`, `leanPCS-statement`).
 pub const Y_TAG: &[u8] = b"membership-y";
 pub const LEAF_TAG: &[u8] = b"membership-leaf";
 pub const NODE_TAG: &[u8] = b"membership-node";
 pub const MSG_TAG: &[u8] = b"membership-msg";
-
-/// A tag, then zeros to [`TAG_BYTES`].
-pub fn tag32(tag: &[u8]) -> [u8; TAG_BYTES] {
-    assert!(tag.len() <= TAG_BYTES);
-    let mut out = [0; TAG_BYTES];
-    out[..tag.len()].copy_from_slice(tag);
-    out
-}
-
-/// The EIP draft's `h40(tag, m)`: SHAKE256 of `tag32 | m`, its first 40 bytes.
-pub fn h40(tag: &[u8], m: &[u8]) -> Hash {
-    let mut out = [0; HASH_BYTES];
-    primitives::hash::shake256(&[&tag32(tag), m], &mut out);
-    out
-}
 
 /// A node: `h40("membership-node", left | right)`.
 pub fn pair(left: &Hash, right: &Hash) -> Hash {
@@ -65,9 +48,13 @@ pub fn msg_of(y: &Hash, root: &Hash) -> Hash {
 }
 
 const _: () = assert!(
-    TAG_BYTES + 2 * HASH_BYTES < 136,
+    TAG_BYTES + 2 * HASH_BYTES < primitives::hash::RATE,
     "a node and the message are one Keccak-f"
 );
+
+/// The PIOP contract's address in the tests, examples and Lean data: any 20 nonzero bytes, as a deployed address has
+/// about.
+pub const TEST_PIOP: [u8; 20] = [0x5c; 20];
 
 /// The bytes of a proof frame's key: the PIOP contract's 20-byte address, then its `piop_key`, 12 zero bytes (none: the
 /// EIP draft's `k = 32`). The one constant to change for another key length.
@@ -138,6 +125,16 @@ pub struct Secret {
 }
 
 impl Secret {
+    /// A random secret (tests and benchmarks): each byte of `x` and of the siblings the low byte of a `next_u64`, then
+    /// `directions`, or a draw's low 32 bits.
+    pub fn random(rng: &mut impl rand::RngCore, directions: Option<u32>) -> Self {
+        Self {
+            x: std::array::from_fn(|_| rng.next_u64() as u8),
+            siblings: std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
+            directions: directions.unwrap_or_else(|| rng.next_u64() as u32),
+        }
+    }
+
     /// The tag `y` of the leaf.
     pub fn y(&self) -> Hash {
         tag_of(&self.x)
@@ -208,7 +205,7 @@ mod tests {
             hex(&secret.y()),
             "837a505042355867c00d81096b9397a4302cfb6fe2b9c4f681ee305e2d5a252c0a9a887b87888590"
         );
-        let statement = secret.statement_for(key_of([0x5c; 20]));
+        let statement = secret.statement_for(key_of(TEST_PIOP));
         assert_eq!(
             hex(&statement.msg),
             "cf0c7b463eb4f46ad57c601e7461e0d68da96133f5bc134201bfb754fe1e7d26383291779745279d"

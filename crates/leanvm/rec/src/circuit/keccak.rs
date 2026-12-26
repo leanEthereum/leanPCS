@@ -4,6 +4,7 @@
 //! known zero; later blocks XORed into the rate. SHAKE256-320 (the claim hashes' `h40`), its output the first five
 //! lanes; the transcript chain's hash (SHAKE256), its 40-byte state the first five; both [`Sponge::shake256_lanes`].
 
+use evm_link::sponge::SHAKE_PAD;
 use leanvm_statement::field::K;
 
 use super::keccak8::D8;
@@ -14,9 +15,6 @@ use super::spec::{Formula, Poly};
 /// SHAKE256's rate, in lanes and bits.
 pub const RATE_LANES: usize = 17;
 pub const RATE_BITS: usize = 64 * RATE_LANES;
-
-/// The padding's first byte: SHAKE256's (its suffix `1111`, then pad10*1; `transcript::CHAIN_PAD`).
-const SHAKE_DOMAIN: u8 = 0x1F;
 
 /// SHAKE256-320's lanes: its 40 output bytes.
 pub const SHAKE320_LANES: usize = 5;
@@ -293,7 +291,7 @@ impl Sponge {
         out
     }
 
-    /// A fresh sponge's blocks of `message`, padded after its last bit by SHAKE256's `0x1F`, then zeros, and the
+    /// A fresh sponge's blocks of `message`, padded after its last bit by SHAKE256's [`SHAKE_PAD`], then zeros, and the
     /// last bit of the last block set (`0x80` in its last byte): the state after them, the last permutation making
     /// `lanes` lanes (a later block reads the whole state). The first block is the input itself, later blocks XORed
     /// into the state.
@@ -303,7 +301,7 @@ impl Sponge {
         let bit_of = |i: usize| -> Bit {
             if i < message.len() {
                 message[i]
-            } else if (i < message.len() + 8 && SHAKE_DOMAIN >> (i - message.len()) & 1 == 1) || i == padded_len - 1 {
+            } else if (i < message.len() + 8 && SHAKE_PAD >> (i - message.len()) & 1 == 1) || i == padded_len - 1 {
                 Bit::One
             } else {
                 Bit::Zero

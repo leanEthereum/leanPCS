@@ -10,7 +10,7 @@ use flock::zerocheck::skip::EqPoint;
 use leanvm_statement::field::E;
 use leanvm_statement::flock::N_FIXED_CHALLENGES;
 use leanvm_statement::flock_min::{PACKING, Variant};
-use leanvm_statement::transcript::KeccakWriter;
+use leanvm_statement::transcript::ChainWriter;
 use primitives::field::F192;
 
 /// Flock's prover inputs, as leanVM's witness build leaves them.
@@ -28,7 +28,7 @@ pub struct FlockWitness {
 /// The contract's chain as leanVM's flock prover's transcript: a scalar sent is 24 calldata bytes, a challenge one
 /// SHAKE256 of the 40-byte state and the bytes since the last; every challenge is kept, in order.
 pub struct Chain<'a> {
-    pub writer: &'a mut KeccakWriter,
+    pub writer: &'a mut ChainWriter,
     pub samples: Vec<E>,
     /// π1-rec4: the zerocheck's first eq coordinate, drawn before Flock (with the bus's challenges): the first
     /// challenge Flock's prover asks for.
@@ -61,7 +61,7 @@ pub struct FlockOut {
 /// The reduction `reduce` runs (the zerocheck and the lincheck of a block with `lincheck_rounds` rounds, on the chain),
 /// checked against the challenges the verifier draws.
 fn reduction(
-    writer: &mut KeccakWriter,
+    writer: &mut ChainWriter,
     variant: Variant,
     log_n: usize,
     lincheck_rounds: usize,
@@ -110,7 +110,7 @@ fn reduction(
 /// before (π1-rec4), or with none drawn here. `witness` is
 /// `flock::keccak::generate_witness_with_ab_packed_and_lincheck`'s.
 pub fn prove(
-    writer: &mut KeccakWriter,
+    writer: &mut ChainWriter,
     witness: FlockWitness,
     variant: Variant,
     log_n: usize,

@@ -1,5 +1,5 @@
 // Part of this repository. The node semantics are those of `leanvm_statement::evm::record` and of
-// `leanvm_statement::transcript::KeccakChannel` (as in `crate::eval`). MIT OR Apache-2.0; see AGENTS.md.
+// `leanvm_statement::transcript::ChainChannel` (as in `crate::eval`). MIT OR Apache-2.0; see AGENTS.md.
 //! The compiler from `π1`'s recorded verifier ([`Recorded`]) to `π2`'s circuit, and its witness (docs/recursion.md R2,
 //! steps 4–5):
 //!
@@ -25,7 +25,7 @@
 //!   draft's `h40("leanPCS-claim", claim)`, the first 40 bytes of `SHAKE256(tag32 ‖ claim)`
 //!   ([`Sponge::shake256_lanes`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
-//!   and the contract encodes the other claims only (π2v11, `docs/frame.md`; `docs/recursion.md`).
+//!   and the contract encodes the other claims only (`docs/frame.md`; `docs/recursion.md`).
 //!
 //! The witness is the framework's: the free bits and limbs given, everything else computed by the formulas.
 
@@ -48,7 +48,7 @@ use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
 /// π1's claims (their indices among `calls(recorded)`, increasing) that π2's circuit hashes, at most: each claim's encoding (leanPCS's, `pcs_claim::lean_pcs`) hashed in the circuit with the EIP draft's
 /// tag, `h40("leanPCS-claim", claim)`, a public word ([`Source::ClaimHash`]) that π2's transcript carries and its
 /// verifier hashes into the statement, so that the claims' own words (their roots, out-of-domain answers, values, the
-/// coordinates no other claim has) leave calldata (π2v11, `docs/frame.md`; docs/recursion.md). The compiler
+/// coordinates no other claim has) leave calldata (`docs/frame.md`; docs/recursion.md). The compiler
 /// hashes as many of them as fit `FIT_LOG_N`, the last dropped first ([`pi2`]): it compiles with this list and,
 /// while the circuit does not fit, drops the list's last claim and compiles again (a dropped claim the contract
 /// encodes and hashes, before π2's own). π1-rec4's three fit at 128 and 400 signatures (`C1`'s claim at 27 variables
@@ -86,8 +86,8 @@ pub fn log_width_from_env() -> u8 {
 /// What the compiler checks before the expansion: node 0 is the seed (π1's recorder makes it first, `Recorder::new`,
 /// and the expansion replays the graph from it); every node reads earlier nodes; a hash and a challenge read a state
 /// (the seed, a hash), a sum, a product, a bit field and a ring weight read elements; a ring weight's kernel is its
-/// point's `n` coordinates, `1 + r`'s `n` and the map's `ring_tower::STAGES`; the checks name nodes. π1's graphs are
-/// all such; a panic otherwise.
+/// point's `n` coordinates, `1 + r`'s `n` and the map's `ring_tower::STAGES`; the checks name nodes; the transcript is
+/// one chain, no step of 40 bytes of data (`Graph::assert_chain`). π1's graphs are all such; a panic otherwise.
 fn assert_typed(graph: &Graph) {
     let is_state = |id: u32| matches!(graph.nodes[id as usize], Node::Seed | Node::Hash(..));
     assert_eq!(graph.nodes.first(), Some(&Node::Seed), "node 0 is the seed");
@@ -134,6 +134,7 @@ fn assert_typed(graph: &Graph) {
     for &(id, _) in graph.zero.iter().chain(&graph.nonzero) {
         assert!((id as usize) < graph.nodes.len(), "a check names a node");
     }
+    graph.assert_chain();
 }
 
 /// The graph replayed with every ring-switch kernel expanded, and each original node's image.
@@ -396,7 +397,7 @@ fn compile_hashing(
             let (from, to) = (from as usize, to as usize);
             hashed[from..to].fill(true);
             // The message is the 40-byte state, then the bytes: the first block holds 136 − 40 of them.
-            first_block[from..to.min(from + crate::KECCAK_RATE - STATE_BYTES)].fill(true);
+            first_block[from..to.min(from + primitives::hash::RATE - STATE_BYTES)].fill(true);
         }
     }
     // Free bits: the stream's hashed bytes', then the public input's (both in byte order, low bit first).
@@ -465,7 +466,6 @@ fn compile_hashing(
                 digests.insert(id as u32, sponge.shake256_lanes(&mut b, &message, STATE_LANES));
             }
             Node::Hash(s, from, to) if live[id] => {
-                leanvm_statement::transcript::assert_step_length((to - from) as usize);
                 let state = &digests[&s];
                 let mut message: Vec<Bit> = state.iter().map(|&v| Bit::V(v)).collect();
                 for i in from as usize..to as usize {
@@ -653,7 +653,7 @@ fn compile_hashing(
         endable.insert(id, can_end);
     }
 
-    // π1's claims hashed here (`hashed_claims`), each on its own (π2v11, `docs/frame.md`): the EIP draft's
+    // π1's claims hashed here (`hashed_claims`), each on its own (`docs/frame.md`): the EIP draft's
     // claim hash `h40("leanPCS-claim", claim)` (`crate::statement::claim_hash`), the tag's 32 bytes (`tag32`) then the claim's
     // encoding as message bits, in byte order, low bit first; its five big-endian words, a port (`ClaimHash(k)`, the
     // `k`-th hashed claim), which π2's transcript carries and its verifier hashes into the statement. A root's bytes and a hashed read's are the stream's bits
@@ -663,7 +663,7 @@ fn compile_hashing(
     let mut claim_hash_limbs: Vec<[Value; PAYLOAD_WORDS]> = Vec::new();
     let mut claim_hashes: Vec<[u8; PAYLOAD_BYTES]> = Vec::new();
     if !hashed_claims.is_empty() {
-        let seed = leanvm_statement::transcript::keccak_seed(&NAME, &pi1_iv, &inputs.public);
+        let seed = leanvm_statement::transcript::chain_seed(&[&NAME, &pi1_iv, &inputs.public]);
         let values = crate::eval::evaluate(&g, seed, &inputs.public, stream);
         for (k, &ci) in hashed_claims.iter().enumerate() {
             // The claim's bytes and its hash's message bits: the tag, then the claim.
@@ -675,7 +675,7 @@ fn compile_hashing(
             message.extend(constant_bits(&encoding));
             // A forwarded bit at the message's next position.
             let mut forwarded = |message: &mut Vec<Bit>, b: &mut Builder, v: Value| {
-                let bit = if message.len() < crate::KECCAK_RATE * 8 {
+                let bit = if message.len() < primitives::hash::RATE * 8 {
                     copies.copy(b, v)
                 } else {
                     v
@@ -731,7 +731,7 @@ fn compile_hashing(
                                     for bit in 0..8 {
                                         let e = e0 + bit;
                                         let one = word >> e & 1 == 1;
-                                        let v = if message.len() < crate::KECCAK_RATE * 8 {
+                                        let v = if message.len() < primitives::hash::RATE * 8 {
                                             let (v, c) = bools.bit_and_copy(&mut b, one);
                                             message.push(Bit::V(c));
                                             free_bits[1] += 1;
@@ -827,7 +827,7 @@ fn compile_hashing(
         .collect();
     let mut roots_at: Vec<usize> = Vec::new();
     // A root is public as a claim encodes it, the stream's 40 bytes as they are: π1's prover sends a root's bytes
-    // (`KeccakWriter::send_root`), and π1's own contract passes them so. Its limbs `L_l` are the big-endian words of
+    // (`ChainWriter::send_root`), and π1's own contract passes them so. Its limbs `L_l` are the big-endian words of
     // the stream's bytes `32 − 8l .. 40 − 8l` (`spec::root_limbs`).
     for &at in recorded.roots_at.iter().filter(|at| named.contains(at)) {
         roots_at.push(at);

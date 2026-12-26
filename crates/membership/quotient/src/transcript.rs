@@ -22,12 +22,10 @@ use primitives::field::F192;
 /// The bytes of the chain's state.
 pub const STATE_BYTES: usize = 40;
 
-/// **The chaining function**: SHAKE256 (FIPS 202) of `data`, its first 40 bytes (`lean_pcs_verifier::shake256_320`,
+/// **The chaining function**: SHAKE256 (FIPS 202) of `data`, its first 40 bytes (`pcs_claim::lean_pcs::shake256_320`,
 /// leanPCS's hash). The state of the chain is its digest, the label's first, then each step's.
 pub fn chain_hash(data: &[u8]) -> [u8; STATE_BYTES] {
-    let mut out = [0u8; STATE_BYTES];
-    primitives::hash::shake256(&[data], &mut out);
-    out
+    pcs_claim::lean_pcs::shake256_320(data)
 }
 
 /// A 40-byte root as the two scalars the membership stream carries: its first 16 bytes as a big-endian number (`c1`

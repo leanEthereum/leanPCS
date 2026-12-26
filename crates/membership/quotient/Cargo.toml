@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 pcs_claim.workspace = true
+evm_link.workspace = true
 parallel.workspace = true
 primitives.workspace = true
 leanvm_verifier.workspace = true

@@ -47,7 +47,7 @@ use leanvm_rec::pi2::prover::{self, Cheat, PublicValue, Setup, claims_hold, open
 use leanvm_rec::pi2::verifier::Spec;
 use leanvm_statement::field::E;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::keccak_seed;
+use leanvm_statement::transcript::chain_seed;
 use leanvm_univariate::contract::{NAME, Recorded, expected_claims, record_verifier_with, rust_verifier_with};
 use pcs_claim::lean_pcs::PcsClaim;
 use primitives::field::F64;
@@ -69,7 +69,7 @@ fn both(
         .iter()
         .map(PcsClaim::encode)
         .collect();
-    let seed = keccak_seed(&NAME, &recorded.iv(&PROGRAM_IV), public);
+    let seed = chain_seed(&[&NAME, &recorded.iv(&PROGRAM_IV), public]);
     let values = evaluate(&recorded.graph, seed, public, stream);
     let (graph_zero, graph_nonzero) = checks(&recorded.graph, &values);
     let graph_claims = call_inputs(recorded, &values, stream);
@@ -248,7 +248,7 @@ fn false_statements_end_to_end() {
 
         // 1. π1 streams that fail a zero check of π1's verifier, one of each kind found: the circuit's witness on
         // them (every internal copy holds; a zero port does not), π1's claims as that run gives them.
-        let seed1 = keccak_seed(&NAME, &recorded1.iv(&PROGRAM_IV), &v.public);
+        let seed1 = chain_seed(&[&NAME, &recorded1.iv(&PROGRAM_IV), &v.public]);
         let zero_of = |s: &[u8]| checks(&recorded1.graph, &evaluate(&recorded1.graph, seed1, &v.public, s)).0;
         let mut seed = 0xfeed_f00d_dead_beefu64;
         let mut found: std::collections::BTreeMap<usize, Vec<u8>> = Default::default();

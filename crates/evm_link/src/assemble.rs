@@ -9,7 +9,7 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::op::*;
-use crate::sponge::{SHAKE_PAD, STATE_BYTES, Sponge, message_extent};
+use crate::sponge::{STATE_BYTES, Sponge, message_extent};
 use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, VERSION, tag32};
 use crate::{Assembled, Ending, Item, LeanClaim, LeanClaimWords, Options, Program, StatementSpec, Tag};
 
@@ -175,8 +175,9 @@ pub fn assemble(program: &Program, options: &Options) -> Assembled {
 
 /// Where an [`Item::Statement`] works, from `pack`: the claims' buffer (a claim's header word at `32`, the claim from
 /// `62`, read by the sponge up to 31 bytes past it), the statement's sponge state (`state`, 200 bytes: at the end the
-/// statement, its first 40 bytes), the hashes' buffer (`hashes`: the hashes, 40 bytes each; a claim's sponge state from
-/// its hash's place, so that its hash is left there: 160 bytes past the last), each from a word; `end` past them all.
+/// statement, its first 40 bytes), the hashes' buffer (`hashes`: the computed claims' hashes, 40 bytes each; a claim's
+/// sponge state from its hash's place, so that its hash is left there: 160 bytes past the last), each from a word;
+/// `end` past them all.
 struct Regions {
     state: usize,
     hashes: usize,
@@ -189,41 +190,36 @@ impl Regions {
         let claims = longest.map_or(0, |len| (62 + message_extent(len)).next_multiple_of(32));
         let state = claims;
         let hashes = state + STATE_BYTES.next_multiple_of(32);
-        let end = hashes + (H40_BYTES * spec.len() + STATE_BYTES - H40_BYTES).next_multiple_of(32);
+        let end = hashes + (H40_BYTES * spec.claims.len() + STATE_BYTES - H40_BYTES).next_multiple_of(32);
         Self { state, hashes, end }
     }
 }
 
 /// [`Item::Statement`]: `h40(tag, x)` is SHAKE256-320 of `tag32 || x` ([`crate::wire::h40`]), by the sponge on
-/// `KECCAKF1600` ([`crate::sponge::Sponge`]), the tags absorbed as constants. The given hashes copied from calldata to
-/// `hashes`, each claim packed at `pack + 32` (the header `VERSION || n` the low 2 bytes of the word at `pack + 32`,
-/// the claim from `pack + 62`) and hashed by a sponge whose state starts at its hash's place in `hashes` (its first 40
-/// bytes the hash: no copy; its other 160 bytes spill past it, onto the places of the hashes after it, not yet
-/// written), then the statement hashed: its 40 bytes left at `state`.
+/// `KECCAKF1600` ([`crate::sponge::Sponge`]), the tags absorbed as constants. Each claim packed at `pack + 32` (the
+/// header `VERSION || n` the low 2 bytes of the word at `pack + 32`, the claim from `pack + 62`) and hashed by a sponge
+/// whose state starts at its hash's place in `hashes` (its first 40 bytes the hash: no copy; its other 160 bytes spill
+/// past it, onto the places of the hashes after it, not yet written), then the statement hashed, the given hashes
+/// absorbed from calldata, then the computed ones from `hashes`: its 40 bytes left at `state`.
 fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
     let pack = memory.pack;
     let regions = Regions::of(spec);
     let (state, sb) = (pack + regions.state, pack + regions.hashes);
-    let k = spec.len();
     let mut bytes = Vec::new();
-    let given = spec.given.map_or(0, |(_, k)| k);
-    if let Some((offset, count)) = spec.given {
-        bytes.extend(push_usize(40 * count));
-        bytes.extend(push_usize(offset));
-        bytes.extend(push_usize(sb));
-        bytes.push(CALLDATACOPY);
-    }
     for (j, words) in spec.claims.iter().enumerate() {
         let header = [VERSION, words.point.len() as u8];
         bytes.extend(pack_claim(words, pack + 32, memory, &header));
-        let mut sponge = Sponge::fresh(sb + 40 * (given + j), SHAKE_PAD);
+        let mut sponge = Sponge::fresh(sb + H40_BYTES * j);
         sponge.absorb_const(&tag32(CLAIM_TAG));
         sponge.absorb_memory(pack + 62, words.claim_len());
         bytes.extend(sponge.finish());
     }
-    let mut sponge = Sponge::fresh(state, SHAKE_PAD);
+    let mut sponge = Sponge::fresh(state);
     sponge.absorb_const(&tag32(STATEMENT_TAG));
-    sponge.absorb_memory(sb, 40 * k);
+    if let Some((offset, given)) = spec.given {
+        sponge.absorb_calldata(offset, H40_BYTES * given);
+    }
+    sponge.absorb_memory(sb, H40_BYTES * spec.claims.len());
     bytes.extend(sponge.finish());
     bytes
 }

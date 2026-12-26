@@ -24,7 +24,7 @@ use leanvm_statement::evm::record::{Graph, Node, Recorder, Sym, record};
 use leanvm_statement::field::K;
 use leanvm_statement::scalar::Scalar;
 use leanvm_statement::shapes::PROGRAM_IV;
-use leanvm_statement::transcript::{Channel, keccak_seed};
+use leanvm_statement::transcript::{Channel, chain_seed};
 use leanvm_univariate::claims::Commitment;
 use leanvm_univariate::contract::{NAME, Recorded, SetupRoots};
 use leanvm_univariate::{KECCAK_REC4, Opening, Reduced};
@@ -233,7 +233,7 @@ fn compiles_the_boundary_cases() {
         assert_eq!(c.finished.circuit.check(&c.finished.witness, &c.public), Ok(()));
         // Every live node's limbs are the evaluator's value.
         let stream = stream(&recorded);
-        let seed = keccak_seed(&NAME, &c.pi1_iv, &PUBLIC);
+        let seed = chain_seed(&[&NAME, &c.pi1_iv, &PUBLIC]);
         let values = evaluate(&c.expanded, seed, &PUBLIC, &stream);
         for (&id, limbs) in &c.limbs {
             let x = values[id as usize].e();

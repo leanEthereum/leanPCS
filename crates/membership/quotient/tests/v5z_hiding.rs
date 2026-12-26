@@ -22,7 +22,7 @@ use quotient::circuit::{Builder, Circuit, Src, WORD_BITS};
 use quotient::domain::{chain, evaluate, point};
 use quotient::half::{cell_at, padded_sigma};
 use quotient::ntt;
-use rand::{Rng as _, RngCore as _, SeedableRng as _, rngs::StdRng};
+use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
 /// The rank over `K` of `columns`, each a vector of `K`-coordinates, by Gaussian elimination.
 fn rank(mut columns: Vec<Vec<F64>>) -> usize {
@@ -219,15 +219,11 @@ fn revealed_values_are_uniform_small() {
 #[ignore]
 fn revealed_values_are_uniform_on_membership() {
     use quotient::circuit::{membership, membership_inputs};
-    use quotient::statement::{DEPTH, Secret};
+    use quotient::statement::Secret;
     let mut rng = StdRng::seed_from_u64(0x5A3);
     let circuit = membership();
     assert_eq!((1usize << circuit.log_rows) - circuit.used_rows, 181_823);
-    let mut secret = || Secret {
-        x: std::array::from_fn(|_| rng.random::<u8>()),
-        siblings: std::array::from_fn::<_, DEPTH, _>(|_| std::array::from_fn(|_| rng.random::<u8>())),
-        directions: rng.next_u64() as u32,
-    };
+    let mut secret = || Secret::random(&mut rng, None);
     let (a, b) = (secret(), secret());
     let cells = |s: &Secret| circuit.cells(&membership_inputs(s));
     check(&circuit, cells(&a), cells(&b), &mut StdRng::seed_from_u64(0x5A4));

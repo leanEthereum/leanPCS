@@ -19,7 +19,7 @@ use flock::zerocheck::univariate_skip_optimized::{
 };
 use flock::zerocheck::{PaddingSpec, prove_packed_padded};
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, squares, sumcheck};
+use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, squares, sumcheck};
 use leanvm_univariate::prover::flock::Chain;
 use primitives::field::F192;
 use primitives::multilinear::eq_table;
@@ -271,8 +271,8 @@ fn zerocheck_at_six_is_leanvms() {
             useful_bits_per_block: 16_000,
         };
         let [a, b, c] = witness(m, &padding, &mut rng);
-        let seed = keccak_seed(b"flock skip test!", &[m as u8; 40], &[6; 32]);
-        let (mut w1, mut w2) = (KeccakWriter::new(seed), KeccakWriter::new(seed));
+        let seed = chain_seed(&[b"flock skip test!", &[m as u8; 40], &[6; 32]]);
+        let (mut w1, mut w2) = (ChainWriter::new(seed), ChainWriter::new(seed));
         let theirs = {
             let mut chain = Chain {
                 writer: &mut w1,
@@ -311,8 +311,8 @@ fn zerocheck_skips_verify_and_are_faithful() {
                 useful_bits_per_block: 16_000,
             };
             let [a, b, c] = witness(m, &padding, &mut rng);
-            let seed = keccak_seed(b"flock skip test!", &[m as u8; 40], &[k as u8; 32]);
-            let mut writer = KeccakWriter::new(seed);
+            let seed = chain_seed(&[b"flock skip test!", &[m as u8; 40], &[k as u8; 32]]);
+            let mut writer = ChainWriter::new(seed);
             let claim = {
                 let mut chain = Chain {
                     writer: &mut writer,
@@ -323,7 +323,7 @@ fn zerocheck_skips_verify_and_are_faithful() {
             };
             // The verifier's side (flock_min's zerocheck): the fixed coordinates, the samples, the coset's values,
             // `z`, the rounds with their eq coordinates, `v_a`, `v_b`.
-            let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+            let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
             use leanvm_statement::transcript::Channel;
             let mut r: Vec<Option<E>> = small_challenges()
                 .into_iter()

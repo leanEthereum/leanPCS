@@ -75,7 +75,7 @@ fn shake_bytes(log_width: u8, cases: &[(Vec<u8>, usize)], mut mixed: Option<&mut
         let bits = message_bits(&mut b, &mut sponge, &mut bools, m, mixed.as_deref_mut());
         outs.push(sponge.shake256_lanes(&mut b, &bits, *lanes));
     }
-    let blocks: usize = cases.iter().map(|(m, _)| m.len() / 136 + 1).sum();
+    let blocks: usize = cases.iter().map(|(m, _)| primitives::hash::permutations(m.len())).sum();
     assert_eq!(sponge.permutations, blocks, "one permutation a block");
     let unmade: usize = cases.iter().map(|(_, lanes)| 5 - lanes.div_ceil(5)).sum();
     assert_eq!(
@@ -148,7 +148,7 @@ fn shake_random(log_width: u8) {
     );
     let (f, outs) = shake_bytes(log_width, &cases, None);
     for ((m, lanes), out) in cases.iter().zip(&outs) {
-        let rate = leanvm_statement::transcript::chain_rate(m);
+        let rate = leanvm_statement::transcript::chain_rate(&[&m[..]]);
         assert_eq!(out[..], rate[..8 * lanes], "{} bytes, {lanes} lanes", m.len());
         assert_eq!(
             out[..40],

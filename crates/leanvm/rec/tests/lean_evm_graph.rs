@@ -27,7 +27,7 @@ use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::Read;
 use leanvm_rec::pi2::contract::{self, Instance, STREAM_AT, calldata, record_verifier, sample_stream};
 use leanvm_rec::pi2::prover::{Setup, prove};
-use leanvm_rec::pi2::verifier::{KEY_BYTES, Spec};
+use leanvm_rec::pi2::verifier::{KEY_BYTES, MSG_BYTES, Spec};
 use leanvm_statement::evm::codegen::Word;
 use leanvm_statement::evm::record::Node;
 use leanvm_statement::shapes::PROGRAM_IV;
@@ -129,7 +129,7 @@ fn write_lean_evm_graph() {
         }
         out.push_str(&format!("seed {}\n", hex(&[spec.name(), &inst.iv[..]].concat())));
         out.push_str(&format!(
-            "seedLen {STREAM_AT}\nkey {KEY_BYTES}\nmsg 32\ninputLen {}\n",
+            "seedLen {STREAM_AT}\nkey {KEY_BYTES}\nmsg {MSG_BYTES}\ninputLen {}\n",
             STREAM_AT + recorded.stream_len
         ));
 
@@ -276,7 +276,7 @@ fn lean_graph(rows: &str, log_width: u8) -> String {
     writeln!(w, "  seedPrefix := {}", bytes(&[spec.name(), &inst.iv[..]].concat())).unwrap();
     writeln!(w, "  seedLen := {STREAM_AT}").unwrap();
     writeln!(w, "  keyLen := {KEY_BYTES}").unwrap();
-    writeln!(w, "  msgLen := 32").unwrap();
+    writeln!(w, "  msgLen := {MSG_BYTES}").unwrap();
     writeln!(w, "  inputLen := {}\n", STREAM_AT + recorded.stream_len).unwrap();
     writeln!(w, "end Spec.Pi2.Data\n\nend").unwrap();
     w
