@@ -34,11 +34,11 @@ def H40Run (T : PermutationTranscript) (tag x h : Spec.Bytes) : Prop :=
     h = Spec.LeanPcs.digestBytes (pcsKit.digest.symm t.1.1)
 
 /-- **`pcs_statement` by runs of the transcript**: each claim's hash, then the statement of the
-hashes. -/
+hashes and their count (`Spec.Frame.statementInput`). -/
 def StatementRun (T : PermutationTranscript) (claims : List Spec.Bytes) (statement : Spec.Bytes) :
     Prop :=
   ∃ hashes, List.Forall₂ (H40Run T Spec.Frame.claimTag) claims hashes ∧
-    H40Run T Spec.Frame.statementTag hashes.flatten statement
+    H40Run T Spec.Frame.statementTag (Spec.Frame.statementInput hashes) statement
 
 /-- A run of a transcript is one of every transcript holding its entries. -/
 theorem H40Run.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {tag x r : Spec.Bytes}
@@ -134,7 +134,8 @@ theorem statementRun_inj {L L' : List Spec.Bytes} {s : Spec.Bytes} (h : Statemen
     (h' : StatementRun T L' s) : L = L' := by
   obtain ⟨H, hH, hs⟩ := h
   obtain ⟨H', hH', hs'⟩ := h'
-  have hflat := h40Run_inj hcap hk hs hs'
+  -- One input: the count byte is its last, so the hashes' concatenations are one.
+  have hflat := List.append_inj_left' (h40Run_inj hcap hk hs hs') rfl
   have hlen : ∀ {L H : List Spec.Bytes}, List.Forall₂ (H40Run T Spec.Frame.claimTag) L H →
       ∀ x ∈ H, x.length = 40 := fun hLH x hx ↦ by
     obtain ⟨c, -, hc⟩ := forall₂_mem_right hLH x hx

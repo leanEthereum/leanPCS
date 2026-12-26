@@ -79,13 +79,15 @@ theorem split_hashes {D own : List Bytes} {X : Bytes}
 `h40` inputs differ, the statement's pair in `h40Inputs` is a collision. -/
 theorem h40Inputs_statement {inst : Spec.Pi2.Instance} {reduced : Spec.Pi2.Reduced} {declared pi1Claims : List Bytes}
     (hst : Spec.Frame.pcsStatement declared = statementOf inst reduced)
-    (hflat : (declared.map Spec.Frame.claimHash).flatten ≠
-      (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten) :
+    (hin : Spec.Frame.statementInput (declared.map Spec.Frame.claimHash) ≠
+      Spec.Frame.statementInput (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash)) :
     ∃ c ∈ h40Inputs inst reduced declared pi1Claims, H40Collision c := by
-  refine ⟨(Spec.Frame.statementTag, (declared.map Spec.Frame.claimHash).flatten,
-    (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten), List.mem_cons_self, hflat, ?_⟩
-  show Spec.Frame.h40 Spec.Frame.statementTag (declared.map Spec.Frame.claimHash).flatten =
-    Spec.Frame.h40 Spec.Frame.statementTag (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash).flatten
+  refine ⟨(Spec.Frame.statementTag, Spec.Frame.statementInput (declared.map Spec.Frame.claimHash),
+    Spec.Frame.statementInput (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash)), List.mem_cons_self,
+    hin, ?_⟩
+  show Spec.Frame.h40 Spec.Frame.statementTag (Spec.Frame.statementInput (declared.map Spec.Frame.claimHash)) =
+    Spec.Frame.h40 Spec.Frame.statementTag
+      (Spec.Frame.statementInput (reduced.hashes ++ (inst.claims reduced).map Spec.Frame.claimHash))
   rw [← Spec.Frame.pcsStatement_eq, hst]
   rfl
 
@@ -177,9 +179,12 @@ theorem break_cases (x : Pre)
   set own := (instanceAt deployment st).claims reduced
   rw [collisionAt_some cells pcsExtractor deployment σ h1 h3]
   -- The statements' `h40` inputs.
-  by_cases hflat : (D.map Spec.Frame.claimHash).flatten = (reduced.hashes ++ own.map Spec.Frame.claimHash).flatten
+  by_cases hin : Spec.Frame.statementInput (D.map Spec.Frame.claimHash) =
+      Spec.Frame.statementInput (reduced.hashes ++ own.map Spec.Frame.claimHash)
   swap
-  · exact Or.inr (Or.inr (h40Inputs_statement (hst.trans hs.symm) hflat))
+  · exact Or.inr (Or.inr (h40Inputs_statement (hst.trans hs.symm) hin))
+  -- The count byte is the inputs' last: the hashes' concatenations are one.
+  have hflat := List.append_inj_left' hin rfl
   rw [List.flatten_append] at hflat
   obtain ⟨hdrop, htake⟩ := split_hashes hflat
   -- π2's own claims.

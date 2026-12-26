@@ -229,7 +229,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (15, "358d320df7a6e8d7524ead8dd14f6c848bb94e3cf323503fa5782389cc94ff27"),
+        (16, "9616db4a9646a6fb47ce5f4288e453fda9cec80b5027a6eb488e0107baa79148"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -3486,9 +3486,9 @@ fn attests(claims: &[(PcsClaim, Vec<u8>)]) {
 /// the draft's, little-endian.
 #[test]
 fn the_eip_statement_words_are_the_guests() {
-    let hex = "b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996";
+    let hex = "e7c231278fbd573505a1dc6b740905dbe19601d092e561ea6349100f87a3c129a452ac976c344f52";
     let statement: [u8; 40] = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
-    let words = [0xabffb8675399a4b4, 0x1532a54c23280c71, 0x3b9474029124da7b, 0x14d4958e58cd71f0, 0x966949327822ac45];
+    let words = [0x3557bd8f2731c2e7, 0xdb0509746bdca105, 0xea61e592d00196e1, 0x29c1a3870f104963, 0x524f346c97ac52a4];
     assert_eq!(
         lean_pcs_cells(&statement),
         [
@@ -3499,8 +3499,8 @@ fn the_eip_statement_words_are_the_guests() {
     );
 }
 
-/// The recursion's statement of six claims: `h40`'s input `tag32 ‖ 6 · 40` bytes is 272, two whole SHAKE256 blocks, so
-/// the guest's tail is a block of padding alone.
+/// The recursion's statement of six claims: `h40`'s input `tag32 ‖ 6 · 40 ‖ 6` is 273 bytes, two whole SHAKE256 blocks
+/// and the count byte, alone in the guest's last block with the padding.
 #[test]
 fn a_statement_of_six_claims() {
     attests(&openings(0..6));
