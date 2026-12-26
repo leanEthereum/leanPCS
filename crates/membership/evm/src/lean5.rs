@@ -105,7 +105,8 @@ pub fn render() -> String {
     out.push_str(&format!(
         "/-- **The deployed contract's graph**. -/\ndef graph : Graph where\n  nodes := ({}).toArray\n  kernels := #[]\n  \
          zero := []\n  nonzero := [{}]\n  given := (0, 0)\n  claims := [\n    {}]\n  seedPrefix := [{}]\n  seedLen := \
-         {CLAIM_BYTES}\n  keyLen := {KEY_BYTES}\n  msgLen := {MSG_BYTES}\n  inputLen := {INPUT_LEN}\n\nend Spec.Membership.Data\n\nend\n",
+         {CLAIM_BYTES}\n  keyLen := {KEY_BYTES}\n  msgLen := {MSG_BYTES}\n  inputLen := {INPUT_LEN}\n\n\
+         end Spec.Membership.Data\n\nend\n",
         all.join(" ++ "),
         nonzero.join(", "),
         claim_terms.join(",\n    "),

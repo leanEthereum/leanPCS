@@ -513,8 +513,8 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
 
 /// The code's straight line: a stack far from its limit, every jump to the one revert, after it, deployable size, the
 /// gas revm charges equal to an independent pricing of each instruction, and the hashes of the contract's statement:
-/// the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32` and a suffix byte, twice each, then the
-/// statement's `tag32`, three 40-byte hashes and a suffix byte, twice. Prints both contracts' gas by opcode:
+/// SHAKE256-320 of each of the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32`, then of the
+/// statement's `tag32` and the three 40-byte hashes (`h40`, a permutation a block of each padded input). Prints both contracts' gas by opcode:
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {

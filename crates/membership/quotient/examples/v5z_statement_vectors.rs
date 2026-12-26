@@ -7,7 +7,7 @@
 //!
 //! - `R log_rows index_root index_ood msg LEN s_1 .. s_LEN VERDICT`: the reduction alone
 //!   ([`v5z::verifier::verify`]) on a raw stream, `VERDICT` = `REJECT` or `ACCEPT wroot wood troot tood CLAIM CLAIM
-//!   CLAIM` (the witness, wiring and copy claims, `CLAIM` = `npoints p_1 .. value`). Random 12-scalar streams (and a
+//!   CLAIM` (the witness, wiring and copy claims, `CLAIM` = `npoints p_1 .. value`). Random 11-scalar streams (and a
 //!   few of other lengths, or with a root's first scalar whose `c2` is nonzero) at `2^12` to `2^23` rows (v5z takes
 //!   `2^14` to `2^22`), and the honest proofs' streams.
 //! - `P`: whole proofs (`R`'s head, then the three openings, witness / wiring / copy, then `ACCEPT` or `REJECT`, the

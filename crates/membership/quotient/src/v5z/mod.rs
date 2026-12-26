@@ -18,7 +18,8 @@
 //! of the conic of rank-one points that read `W` through them alone. **v5e** is v5c as the PIOP of a leanPCS proof frame
 //! (`docs/frame.md`): its transcript [`NAME`] seeded by the frame's resolved claim ([`verifier::label`]), a
 //! SHAKE256-320 chain with a 40-byte state ([`crate::transcript`]). **v5f** is v5e on the SHAKE256-320 statement
-//! ([`crate::statement`]: the tree and `y` by `h40`, 40-byte nodes; transcript `membership-v5f`).
+//! ([`crate::statement`]: the tree and `y` by `h40`, 40-byte nodes; transcript `membership-v5f`), whose one public
+//! value is the frame's message `msg = h40("membership-msg", y ‖ root)`, pinned as five `K`-words.
 //!
 //! **Notation.** `m = log_rows + 2`, `n = 2^m` cells, `n' = n/2`, `T' = span(β_0 .. β_{m-2})` (`n'` points),
 //! `R' = span(β_1 .. β_{m-2})` (the rows), `γ = β_{m-1}`, `Z' = w_{m-1}` vanishing on `T'`. Row `r` (point
