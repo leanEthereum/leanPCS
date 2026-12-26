@@ -80,7 +80,8 @@ theorem parse_honest (key msg wR tR : Bytes) (wo tO x c sum nU nV : E) (hk : key
     window_of (P := P ++ wR ++ elementBytes wo) (R := elementBytes tO ++ F) (by simp [input, hP, hF])
       (by simp [hpre, hw, he]) ht
   have htO : (input.drop 178).take 24 = elementBytes tO :=
-    window_of (P := P ++ wR ++ elementBytes wo ++ tR) (R := F) (by simp [input, hP, hF]) (by simp [hpre, hw, he, ht]) (he _)
+    window_of (P := P ++ wR ++ elementBytes wo ++ tR) (R := F) (by simp [input, hP, hF])
+      (by simp [hpre, hw, he, ht]) (he _)
   have hPF : input = (P ++ wR ++ elementBytes wo ++ tR ++ elementBytes tO) ++ F := by simp [input, hP, hF]
   have hPFl : (P ++ wR ++ elementBytes wo ++ tR ++ elementBytes tO).length = 202 := by simp [hpre, hw, he, ht]
   have hsc : ∀ i (hi : i < 5), elementOfBytes ((input.drop (202 + 24 * i)).take 24) =
@@ -118,8 +119,8 @@ theorem verifyWith_spec (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.C
     (h : Id.run (verifyWith (m := Id) g icom st [w0, w1, wo, t0, t1, tO, x, c, sum, nU, nV] logRows) =
       some (commitments, claims)) :
     st.wellFormed = true ∧ ∃ wR tR, halvesRoot (w0, w1) = some wR ∧ halvesRoot (t0, t1) = some tR ∧
-      (let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb (wR ++ elementBytes wo)).sampleWith
-          (m := Id) g)
+      (let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb
+          (wR ++ elementBytes wo)).sampleWith (m := Id) g)
         let p2 := Id.run ((p1.2.absorb (tR ++ elementBytes tO)).sampleWith (m := Id) g)
         let p3 := Id.run ((p2.2.absorb ([x, c, sum, nU, nV].flatMap elementBytes)).sampleTwoWith (m := Id) g)
         claimsAt logRows st.words p1.1 p2.1 p3.1.1 p3.1.2 x c sum nU nV = some claims) ∧
@@ -150,8 +151,8 @@ theorem chalsWith_eq (g : KeccakState → KeccakState) (icom : Spec.LeanPcs.Comm
     (hp : parseInput input = (st, [w0, w1, wo, t0, t1, tO, x, c, sum, nU, nV])) (hwf : st.wellFormed = true)
     {wR tR : Bytes} (hw : halvesRoot (w0, w1) = some wR) (ht : halvesRoot (t0, t1) = some tR) :
     Id.run (Membership.Soundness.chalsWith (m := Id) g icom input) =
-      let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb (wR ++ elementBytes wo)).sampleWith
-          (m := Id) g)
+      let p1 := Id.run (((Id.run (Chain.initWith (m := Id) g (label icom st))).absorb
+          (wR ++ elementBytes wo)).sampleWith (m := Id) g)
       let p2 := Id.run ((p1.2.absorb (tR ++ elementBytes tO)).sampleWith (m := Id) g)
       let p3 := Id.run ((p2.2.absorb ([x, c, sum, nU, nV].flatMap elementBytes)).sampleTwoWith (m := Id) g)
       some (p1.1, p2.1, p3.1.1, p3.1.2) := by

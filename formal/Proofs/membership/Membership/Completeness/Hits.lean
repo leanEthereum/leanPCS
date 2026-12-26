@@ -11,10 +11,10 @@ public import PcsUse.Honest
 # The honest run's degenerate stops in the transcript
 
 Recorded, the guarded experiment's log holds, as chain runs (`PcsUse.TranscriptChain.ChainRun`, the wide step's
-`Membership.Soundness.WideRun`), the chains whose challenges stopped it (**`always_hit`**): `T`'s data missing at the prover's `α`, which for a choice in scope puts
-`α` in `alphaBad` (`ConsistentHonest`), a hit `HitA`; the verifier refusing the prover's stream, a hit `HitV` (the
-prover's chain and the verifier's on the same messages, `next_u, next_v` the prover's `σ_u(s), σ_v(s)`); the frame
-check's `α` in `alphaBad`, a hit `HitA`.
+`Membership.Soundness.WideRun`), the chains whose challenges stopped it (**`always_hit`**): `T`'s data missing at the
+prover's `α`, which for a choice in scope puts `α` in `alphaBad` (`ConsistentHonest`), a hit `HitA`; the verifier
+refusing the prover's stream, a hit `HitV` (the prover's chain and the verifier's on the same messages, `next_u,
+next_v` the prover's `σ_u(s), σ_v(s)`); the frame check's `α` in `alphaBad`, a hit `HitA`.
 -/
 
 @[expose] public section
