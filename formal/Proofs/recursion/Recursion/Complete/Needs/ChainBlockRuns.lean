@@ -137,32 +137,33 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     _ _ ((Pi2.Sound.always_recorded_commit_facts _ _).mono fun p hp cm hcm ↦ (hp cm hcm).1)
     (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 hW ↦ ?_
   have hW1 := hW wCom rfl
-  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2,
-      ChainRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
-      ChainRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ r1,
+      RChain T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) r1 ∧
+      o = some ((Pi2.Sound.chalOf r1, Pi1.challengeAt r1 1),
         ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
-           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
-    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp))
-    fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
+           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := r1.take Spec.Pi1.stateBytes } :
+          Chan)))
+    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, h⟩ ↦ absurd h (by simp))
+    fun r1' T2 ⟨r1, h1, hr1⟩ ↦ ?_
   obtain rfl := Option.some.inj hr1
   refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
   have ht := always_recorded_tailQ_block (instOf d b) hf (wOf d b) (claimOf b.choice).bytes (readsOf d b)
-    (Pi1.challengeOf (stateOf d1)) (Pi1.challengeOf (stateOf d2)) qCom.commitment
+    (Pi2.Sound.chalOf r1) (Pi1.challengeAt r1 1) qCom.commitment
     { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
-      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
+      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := r1.take Spec.Pi1.stateBytes } rfl rfl
   unfold Pi2.Sound.runC at ht
   refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3 d4,
-      ChainRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      ChainRun T (r1.take Spec.Pi1.stateBytes ++ comBytes qCom.commitment) d3 ∧
       ChainRun T (stateOf d3 ++ coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-        (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
-          (Pi1.challengeOf (stateOf d2)) (chalOf d3))) d4 ∧
+        (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi2.Sound.chalOf r1)
+          (Pi1.challengeAt r1 1) (chalOf d3))) d4 ∧
       r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
         coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
-          (Pi1.challengeOf (stateOf d2)) (chalOf d3)) ++
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi2.Sound.chalOf r1)
+          (Pi1.challengeAt r1 1) (chalOf d3)) ++
         halfBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
-          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
-          (Pi1.challengeOf (stateOf d2)) (chalOf d3))
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi2.Sound.chalOf r1)
+          (Pi1.challengeAt r1 1) (chalOf d3))
           (chalOf d4)) _ _ ht
     (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun r2 T4 hr2 ↦ ?_
   obtain ⟨d3, d4, h3, h4, hdata⟩ := hr2 r2 rfl
@@ -170,8 +171,8 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
   subst e0
   have hl5 : (instOf d b).circuit.logRow = 5 := hl
   have hstream : r2.2.data = blockStreamOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (wOf d b)
-      wCom.commitment qCom.commitment (chalOf d1) (chalOf d2) (chalOf d3) (chalOf d4) := by
-    rw [hdata, challengeOf_stateOf, challengeOf_stateOf]
+      wCom.commitment qCom.commitment (Pi2.Sound.chalOf r1) (Pi1.challengeAt r1 1) (chalOf d3) (chalOf d4) := by
+    rw [hdata]
     rfl
   have hlen : r2.2.data.length = 728 := by
     rw [hdata]
@@ -185,11 +186,10 @@ theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.Kec
     obtain ⟨hvalid, hpf, -⟩ := hc
     left
     rw [hstream] at hk hv
-    rw [challengeOf_stateOf, challengeOf_stateOf] at h4
     have sub : ∀ e ∈ T1, e ∈ T0 ++ (T1 ++ (T2 ++ (T3 ++ (T4 ++ T)))) := fun e he ↦ by simp [he]
-    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d4, d0', sts, hP,
+    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, r1, d3, d4, d0', sts, hP,
       hreads, ⟨hsize, fun A hA ↦ hW1 A (hA.anti sub)⟩, hw0 hvalid hpf,
-      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
+      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he],
       h3.mono fun e he ↦ by simp [he], h4.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he],
       hk.mono fun e he ↦ by simp [he], hv.symm⟩
   exact (alwaysR_after_verify d program b hr wCom qCom r2.2.data (by omega) reduced).mono

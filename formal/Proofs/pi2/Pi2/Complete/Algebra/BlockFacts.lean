@@ -65,21 +65,20 @@ theorem blockXOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash,
     (hreads : reads.length = 120) (wc qc : Spec.LeanPcs.Commitment) (C T : Bytes) (hC : C.length = 96)
     (publicInput : Bytes) (hp : publicInputOf claim = some publicInput) :
     blockXOf (pg g) inst claim (reads ++ comBytes wc ++ comBytes qc ++ C ++ T) =
-      some (Pi1.challengeOf (kg g (kg g (kg g (kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++
-        (reads ++ comBytes wc)) ++ []) ++ comBytes qc) ++ C))) := by
+      some (Pi1.challengeOf (kg g (kg g (kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++
+        (reads ++ comBytes wc)) ++ comBytes qc) ++ C))) := by
   unfold blockXOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, nextScalars, StateT.run',
     show List.range 4 = [0, 1, 2, 3] from rfl, List.mapM_cons, List.mapM_nil]
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, Base.id_bind, id_map,
-    Base.id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_samplePair, runC_pure, Chan.init,
+    Base.id_bind, id_map, Base.id_pure]
   have hD := LeanPcs.digestBytes_length wc.root
   have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
   have hO' := Pi1.Bytes.length_scalarBytes qc.oodValue
   simp (disch := omega) [comBytes, Pi2.slice, List.drop_append, List.take_append, hreads, hD, hO, hD', hO', hC,
-    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Pi1.seedWith]
-  rfl
+    List.take_of_length_le, List.drop_of_length_le, kg, ite_eq_left, Spec.Pi1.seedWith, take_rg, Id.run]
 
 /-- **The degenerate `t`** of the block fold: `tBad` and, past nothing above `2^24` positions, the roots of `W`
 (there `p₀` is `(1 + x) u₀(x)` with `u₀(0) = W(t)`). -/
@@ -106,6 +105,10 @@ theorem card_tBadBlock (c : Circuit) (w : Array K) (α : E) : (tBadBlock c w α)
 noncomputable def xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : Finset E :=
   insert 1 (lineCellPoly (VerifierSpec.of c) (tailHeadOf [] α γ t) (at! (foldValues (foldInputsOf c w t)).toArray)
     0).roots.toFinset
+
+/-- The degenerate `x` do not depend on `γ`: the line's cell reads `t` alone (`Pi2.Piop.lineCellPoly`). -/
+theorem xBadBlock_gamma (c : Circuit) (w : Array K) (α γ γ' t : E) : xBadBlock c w α γ t = xBadBlock c w α γ' t :=
+  rfl
 
 /-- There are at most `2` degenerate `x` for the block fold. -/
 theorem card_xBadBlock (c : Circuit) (w : Array K) (α γ t : E) : (xBadBlock c w α γ t).card ≤ 2 := by

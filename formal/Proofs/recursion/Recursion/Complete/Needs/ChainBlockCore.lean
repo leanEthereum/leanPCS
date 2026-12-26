@@ -95,28 +95,29 @@ theorem blockCubic_honest (inst : Instance) (hF : Pi2.Sound.Facts inst)
     rw [Pi2.Complete.Alg.blockCubicAt_eq x y rfl ν, show y.spec = VerifierSpec.of inst.circuit from rfl, hhead,
       (Pi2.Piop.blockPoly_spec _ _ _ hd hrole hr1).2]
 
-/-- **The block fold's honest stream refused off its chain's states**: `α` (the first state's challenge) is
-degenerate, or `t` (the third's) at the witness, or `x` (the fourth's) at the witness, `α`, `γ`, `t`. -/
+/-- **The block fold's honest stream refused off its chain's rates**: `α` (the first rate's challenge, `γ` its
+second) is degenerate, or `t` (the second rate's) at the witness, or `x` (the third's) at the witness, `α`, `γ`,
+`t`. -/
 theorem verifyCore_block_refused (inst : Instance) (hF : Pi2.Sound.Facts inst)
     (hr : inst.spec.reads = [.hash, .hash, .hash]) (hl : inst.spec.logRow = 5)
     (hd : (VerifierSpec.of inst.circuit).blockDiagonal = true) (claim reads publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) (hreads : reads.length = 120) (w : Array K)
-    (hw0 : Pi2.Complete.wPoly inst.circuit.logN w ≠ 0) (wc qc : Spec.LeanPcs.Commitment) (s1 s2 s3 s4 s5 : Bytes)
+    (hw0 : Pi2.Complete.wPoly inst.circuit.logN w ≠ 0) (wc qc : Spec.LeanPcs.Commitment) (s1 s3 s4 s5 : Bytes)
     (h : verifyCore .block inst.spec (statementWords publicInput)
-      (blockStreamOf inst claim reads w wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3)
-        (Pi1.challengeOf s4)) [s1, s2, s3, s4, s5] = none) :
-    Pi1.challengeOf s1 ∈ Pi2.Complete.alphaBad inst.circuit ∨
-      Pi1.challengeOf s3 ∈ tBadBlock inst.circuit w (Pi1.challengeOf s1) ∨
-      Pi1.challengeOf s4 ∈
-        xBadBlock inst.circuit w (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3) := by
+      (blockStreamOf inst claim reads w wc qc (Pi2.Sound.chalOf s1) (Pi1.challengeAt s1 1) (Pi2.Sound.chalOf s3)
+        (Pi2.Sound.chalOf s4)) [s1, s3, s4, s5] = none) :
+    Pi2.Sound.chalOf s1 ∈ Pi2.Complete.alphaBad inst.circuit ∨
+      Pi2.Sound.chalOf s3 ∈ tBadBlock inst.circuit w (Pi2.Sound.chalOf s1) ∨
+      Pi2.Sound.chalOf s4 ∈
+        xBadBlock inst.circuit w (Pi2.Sound.chalOf s1) (Pi1.challengeAt s1 1) (Pi2.Sound.chalOf s3) := by
   have S := hF.shape
   have h16 : minLogStack ≤ inst.circuit.logN := hF.logN_ge
   have h24 : inst.circuit.logN ≤ 24 := hF.logN_le
   have hrow5 : inst.circuit.logRow = 5 := hl
-  set α := Pi1.challengeOf s1
-  set γ := Pi1.challengeOf s2
-  set t := Pi1.challengeOf s3
-  set μ := Pi1.challengeOf s4
+  set α := Pi2.Sound.chalOf s1
+  set γ := Pi1.challengeAt s1 1
+  set t := Pi2.Sound.chalOf s3
+  set μ := Pi2.Sound.chalOf s4
   set x := foldInputsOf inst.circuit w t
   set y := blockInputsOf inst claim reads α γ t
   set head := honestHead publicInput reads wc qc α γ t
@@ -129,12 +130,12 @@ theorem verifyCore_block_refused (inst : Instance) (hF : Pi2.Sound.Facts inst)
   have hs : blockStreamOf inst claim reads w wc qc α γ t μ = reads ++ cB wc ++ cB qc ++
       (blockCoefficients x y).flatMap Pi1.scalarBytes ++ (blockHalf x y μ).toList.flatMap Pi1.scalarBytes := rfl
   rw [hs, verifyCore_block_honest inst.spec publicInput reads hreads wc qc _ _
-    (Pi2.Complete.Alg.blockCoefficients_length x y) hb16 s1 s2 s3 s4 s5, Array.toArray_toList,
+    (Pi2.Complete.Alg.blockCoefficients_length x y) hb16 s1 s3 s4 s5, Array.toArray_toList,
     Pi2.Complete.Alg.blockHalf_eq x y μ] at h
   -- off the degenerate draws, that tail reduces
   obtain ⟨ht1, hμ1, hu⟩ := blockNondegenerate h16 h24 hrow5 hw0 head ht hxb
   obtain ⟨red, hred⟩ := Pi2.Complete.Alg.blockTail_exists_honest S (by omega) h16 h24 hd w head
-    (blockCoefficients x y) μ (Pi1.challengeOf s5) (blockCubic_honest inst hF hr hl hd hp hreads w wc qc α γ t) hα
+    (blockCoefficients x y) μ (Pi2.Sound.chalOf s5) (blockCubic_honest inst hF hr hl hd hp hreads w wc qc α γ t) hα
     ht1 hμ1 hu
   exact absurd (hred.symm.trans h) (by simp)
 

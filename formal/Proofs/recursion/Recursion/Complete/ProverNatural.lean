@@ -72,8 +72,8 @@ theorem streamWith_natural (inst : Instance) (claim reads : Bytes) (w : Array K)
   rcases o with _ | wCom
   · exact chanMap_failure φ hpure
   · simp only [chanMap_bind φ hpure hbind, chanMap_send φ hpure, chanMap_liftChan φ hpure hbind,
-      LeanPcs.Natural.commit_natural φ hpure hbind, chanMap_sampleWith φ hpure hbind]
-    refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun o ↦ ?_
+      LeanPcs.Natural.commit_natural φ hpure hbind, chanMap_samplePairWith φ hpure hbind]
+    refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun o ↦ ?_
     rcases o with _ | qCom
     · exact chanMap_failure φ hpure
     · simp only [chanMap_bind φ hpure hbind, chanMap_send φ hpure, chanMap_sampleWith φ hpure hbind,

@@ -131,7 +131,7 @@ theorem post_headWith (spec : VerifierSpec) (statement : List E) :
   unfold headWith
   exact post_bind (post_readPublic' spec.reads statement) fun p hp ↦
     post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
-      post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
+      post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_pure hp
 
 /-- **The reduction after `t`** keeps the head's hashes, with either fold. -/
 theorem post_tailWith (spec : VerifierSpec) (head : Head) :
@@ -225,8 +225,7 @@ theorem streamWith_commits {inst : Instance} {claim reads : Bytes} {w : Array K}
     refine post_bind_true fun _ ↦ post_bind (post_liftChan _) fun o ho ↦ ?_
     rcases o with _ | wc
     · exact post_failure _
-    · refine post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦
-        post_bind (post_liftChan _) fun o' ho' ↦ ?_
+    · refine post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind (post_liftChan _) fun o' ho' ↦ ?_
       rcases o' with _ | qc
       · exact post_failure _
       · exact post_bind_true fun _ ↦ post_bind_true fun _ ↦ post_bind_true fun _ ↦

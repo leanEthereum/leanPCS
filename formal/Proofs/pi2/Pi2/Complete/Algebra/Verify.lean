@@ -41,23 +41,23 @@ theorem slice_app_right (A B : Bytes) (a b : Nat) (h : A.length = a) (hb : a ≤
     slice (A ++ B) a b = slice B 0 (b - a) := by
   subst h; simp [slice, List.drop_append_of_le_length (le_refl _)]
 
-/-- **The honest stream's segments**: the reads and `W`'s commitment, nothing, `Q`'s, the tail. -/
+/-- **The honest stream's segments**: the reads and `W`'s commitment, `Q`'s, the tail. -/
 theorem segs_honest (R W Q T : Bytes) (hR : R.length = 120) (hW : W.length = 64) (hQ : Q.length = 64)
     (hT : T.length = 216) :
-    segs (R ++ W ++ Q ++ T) 0 0 valuesBlocks = [R ++ W, [], Q, T] := by
+    segs (R ++ W ++ Q ++ T) 0 0 valuesBlocks = [R ++ W, Q, T] := by
   have hl : (R ++ W ++ Q ++ T).length = 464 := by simp [hR, hW, hQ, hT]
   simp only [valuesBlocks, headBlocks, List.cons_append, List.nil_append, segs, List.sum_cons, List.sum_nil,
     List.sum_replicate, hl]
   norm_num
-  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_⟩ <;>
     simp [slice, List.drop_append, List.take_append, hR, hW, hQ, hT, List.take_of_length_le, List.drop_of_length_le]
 
 variable (g : KeccakState → KeccakState)
 
-theorem chainWith_four (st s1 s2 s3 s4 : Bytes) :
-    (chainWith (pg g) st [s1, s2, s3, s4] : List Bytes) =
-      [kg g (st ++ s1), kg g (kg g (st ++ s1) ++ s2), kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3),
-        kg g (kg g (kg g (kg g (st ++ s1) ++ s2) ++ s3) ++ s4)] := rfl
+theorem chainWith_three (st s1 s2 s3 : Bytes) :
+    (chainWith (pg g) st [s1, s2, s3] : List Bytes) =
+      [rg g (st ++ s1), rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2),
+        rg g ((rg g ((rg g (st ++ s1)).take Pi1.stateBytes ++ s2)).take Pi1.stateBytes ++ s3)] := rfl
 
 /-- The stream's first chunks are the three reads and `W`'s root halves and answer. -/
 theorem chunks_head (R Q T : Bytes) (c : Spec.LeanPcs.Commitment) (hR : R.length = 120) :
@@ -86,15 +86,15 @@ theorem chunks_tail (R W Q : Bytes) (hR : R.length = 120) (hW : W.length = 64) (
   simp [chunks, slice, List.drop_append, hR, hW, hQ, Pi1.Bytes.length_scalarBytes, List.take_of_length_le,
     List.drop_of_length_le]
 
-/-- **The verifier off any four states on the honest stream** (D8t): refused exactly when `valuesAll` is zero at
-the states' challenges. -/
+/-- **The verifier off any three rates on the honest stream** (D8t): refused exactly when `valuesAll` is zero at
+the rates' challenges (`α, γ` the first's). -/
 theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Bytes) (hreads : reads.length = 120)
-    (wc qc : Spec.LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s2 s3 s4 : Bytes) :
+    (wc qc : Spec.LeanPcs.Commitment) (x : FoldInputs) (hx : (foldValues x).length = 8) (s1 s3 s4 : Bytes) :
     verifyCore .values spec (statementWords publicInput) (reads ++ comBytes wc ++ comBytes qc ++ tailBytes x)
-        [s1, s2, s3, s4] =
-      let head := honestHead publicInput reads wc qc (Pi1.challengeOf s1) (Pi1.challengeOf s2) (Pi1.challengeOf s3)
+        [s1, s3, s4] =
+      let head := honestHead publicInput reads wc qc (chalOf s1) (Pi1.challengeAt s1 1) (chalOf s3)
       if valuesAll spec head (foldValues x).toArray (sigmaAt x) = 0 then none
-      else some (valuesReduced spec head (foldValues x).toArray (sigmaAt x) (Pi1.challengeOf s4)) := by
+      else some (valuesReduced spec head (foldValues x).toArray (sigmaAt x) (chalOf s4)) := by
   have hT : (tailBytes x).length = 216 := by
     simp [tailBytes, Pi1.Bytes.length_scalarBytes, List.length_flatMap, hx]
   obtain ⟨σ, hσ⟩ : ∃ σ, sigmaAt x = σ := ⟨_, rfl⟩
@@ -111,7 +111,7 @@ theorem verifyCore_values_honest (spec : VerifierSpec) (publicInput reads : Byte
     rw [chunks_head _ _ _ _ hreads, chunks_mid _ _ _ _ hreads (comBytes_length _), hTx,
       chunks_tail _ _ _ hreads (comBytes_length _) (comBytes_length _), hσ]
     simp only [coreValues, viewValues, List.map_cons, List.map_nil, Pi1.Complete.scalarOfBytes_scalarBytes,
-      Option.bind_some, honestHead, chunks]
+      Option.bind_some, honestHead]
     rfl
 
 /-- **The verifier on the honest stream**: the chain of the prover's states, the reads back, one check. -/
@@ -139,8 +139,8 @@ theorem verifyWith_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .has
   | some publicInput =>
     simp only [blocksOf]
     rw [segs_honest _ _ _ _ hreads (comBytes_length _) (comBytes_length _) hT]
-    simp only [Base.id_bind, id_map, Id.run, chainWith_four]
-    exact verifyCore_values_honest inst.spec publicInput reads hreads wc qc x hx _ _ _ _
+    simp only [Base.id_bind, id_map, Id.run, chainWith_three]
+    exact verifyCore_values_honest inst.spec publicInput reads hreads wc qc x hx _ _ _
 
 theorem take_drop_40 (D : Bytes) (hD : D.length = 40) : D.take 16 ++ (D.drop 16).take 24 = D := by
   rw [List.take_of_length_le (l := D.drop 16) (by simp [hD]), List.take_append_drop]
@@ -157,8 +157,8 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
   unfold headOf
   simp only [hp, hr, readPublic, List.foldlM_cons, List.foldlM_nil, nextRoot, nextScalar, StateT.run']
   have hrc' : ∀ (α : Type) (x : ChanM Id α) (c : Chan), OptionT.run (x c) = runC x c := fun _ _ _ ↦ rfl
-  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_pure, Chan.init, Base.id_bind, id_map,
-    Base.id_pure]
+  simp only [OptionT.run_map, hrc', runC_bind, runC_take, runC_sample, runC_samplePair, runC_pure, Chan.init,
+    Base.id_bind, id_map, Base.id_pure, chalOf, take_rg, rg, Id.run]
   have hD := LeanPcs.digestBytes_length wc.root
   have hO := Pi1.Bytes.length_scalarBytes wc.oodValue
   have hD' := LeanPcs.digestBytes_length qc.root
@@ -169,9 +169,9 @@ theorem headOf_honest (inst : Instance) (hr : inst.spec.reads = [.hash, .hash, .
       List.append_nil, ite_eq_left, add_tsub_cancel_left, List.nil_append, Nat.reduceAdd, Nat.reduceSub,
       List.length_drop, List.cons_append, le_add_iff_nonneg_right, zero_le, ↓reduceIte, tsub_self,
       List.drop_of_length_le, List.take_of_length_le, Option.map_some, honestHead, Sound.headOf,
-      List.take_append_drop, kg, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and,
+      List.take_append_drop, Option.some.injEq, Head.mk.injEq, List.append_cancel_left_eq, true_and,
       Spec.Pi1.seedWith]
-  refine ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', rfl, rfl, rfl⟩
+  exact ⟨by simp [hashLimbs, slice], take_drop_40 _ hD, take_drop_40 _ hD', trivial⟩
 
 end Pi2.Complete.Alg
 
