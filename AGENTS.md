@@ -225,10 +225,9 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`, `treeCollision_le`,
   `h40Collision_le`; not part of `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256-320's collision
   resistance, which no theorem bounds). The rounds alone (`params/`, openings at `2^-160` a query, two words a
-  commitment
-  by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128 signatures,
-  159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128 signatures
-  ([`docs/recursion.md`](docs/recursion.md)).
+  commitment by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4 159.96 bits at 128
+  signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and 158.96 at 128
+  signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 
