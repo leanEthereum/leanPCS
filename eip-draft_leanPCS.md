@@ -89,7 +89,7 @@ proof = statement (40 bytes) || transcript
 data  = claim || proof
 ```
 
-`piop` is the unpadded contract address inside a composite key. The contract defines the meaning of `piop_key`, for example a verification key hash; a contract that needs none uses 12 zero bytes. Before extracting dependencies, validate each frame with the following rule. `claim_length` is EIP-8141's check, including a nonzero key and `32 <= m <= 64`. A failed assertion invalidates the transaction.
+`piop` is the unpadded contract address inside a composite key. The contract defines the meaning of `piop_key`, for example a verification key hash; a contract that needs none uses 12 zero bytes (TODO: is this 12 bytes thing a good idea? (EIP-8141 forces key>=32 bytes, but this seems ugly)). Before extracting dependencies, validate each frame with the following rule. `claim_length` is EIP-8141's check, including a nonzero key and `32 <= m <= 64`. A failed assertion invalidates the transaction.
 
 ```python
 def proof_start(data):
