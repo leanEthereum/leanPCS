@@ -9,9 +9,9 @@ public import PcsUse.Budget
 **`chain_le`**: a challenge in its bad set (`ChainHit`) is, in the recorded capped experiment's transcript, a capacity
 collision (`PcsUse.CapBad`) or a bad answer (`allBad`, `chainHit_bad`): the challenges are the answers to the five
 SHAKE256-320 calls the verifier made (`always_experimentC`), each born after the one before
-(`PcsUse.ShakeChain.born_before`, `chain_born_order`); at the birth of the challenge's message, the evaluations before
-it find the earlier messages (`PcsUse.ShakeChain.prevOf_eq`), name the statement (`stOfLabel_label`), the roots
-(`rootAt_pend`) and the stream (`streamOf_pend`), so the bad sets read the chain's context (`ctxA_born` to
+(`PcsUse.TranscriptChain.born_before`, `chain_born_order`); at the birth of the challenge's message, the evaluations
+before it find the earlier messages (`PcsUse.TranscriptChain.prevOf_eq`), name the statement (`stOfLabel_label`), the
+roots (`rootAt_pend`) and the stream (`streamOf_pend`), so the bad sets read the chain's context (`ctxA_born` to
 `ctxR_born`), and the words the extractor reads under the commitments are the sole survivors there (`mem_survOf`,
 off the late fits `lateBad`); so the answer is in `chainBad`. `PcsUse.capBad_le`, `PcsUse.fresh_le` with
 `card_allBad_le` and `PcsUse.fresh_budget_le` with `card_lateBad_le` and the potential `PcsUse.Ood.latePot`, on at most
@@ -25,7 +25,7 @@ open Security
 namespace Membership.Soundness
 
 open PcsUse.Chain (Born born_of_answer not_bad_of_born)
-open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf born_before prevOf_eq)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf length_stateOf born_before prevOf_eq)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
@@ -94,7 +94,7 @@ collision and no bad answer that extends it. -/
 theorem answersOf_of_sRun {X : BadSet} {L Lv : Rpm.Log}
     (hc : ¬ PcsUse.CapBad (LeanPcs.commitQueries (L ++ Lv)))
     (hf : ¬ FreshBad X (LeanPcs.commitQueries (L ++ Lv))) {y : Bytes} {d : Digest320}
-    (hk : SRun (LeanPcs.commitQueries Lv) y d) :
+    (hk : ChainRun (LeanPcs.commitQueries Lv) y d) :
     answersOf (LeanPcs.commitQueries (L ++ Lv)) (y ++ [LeanPcs.shakeTag]) = some d := by
   obtain ⟨t, htr, rfl⟩ := hk.mono fun _ ↦ PcsUse.mem_commitQueries_append_right
   exact PcsUse.answersOf_of_run hc hf htr
@@ -229,7 +229,7 @@ theorem chainHit_bad {o : TraceOutcome} {Lv : Rpm.Log} (hr : VerifierRuns (LeanP
   have hwf' : st.wellFormed = true := hwf
   -- the transcript and the five calls' answers
   set T := LeanPcs.commitQueries (o.log ++ Lv)
-  have ans : ∀ {y : Bytes} {d : Digest320}, SRun (LeanPcs.commitQueries Lv) y d →
+  have ans : ∀ {y : Bytes} {d : Digest320}, ChainRun (LeanPcs.commitQueries Lv) y d →
       answersOf T (y ++ [LeanPcs.shakeTag]) = some d := answersOf_of_sRun hc hf
   obtain ⟨k0, b0⟩ := born_of_answer hf (ans h0)
   obtain ⟨kα, bα⟩ := born_of_answer hf (ans hα)

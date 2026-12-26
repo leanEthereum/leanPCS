@@ -6,7 +6,7 @@ public import Pi1.Complete.Bad.Bus.First.Bytes
 /-!
 # π2's honest chain, recorded
 
-The chain's SHAKE256 calls of the honest run as runs of its record (`PcsUse.ShakeChain.SRun`): the chain's state
+The chain's calls of the honest run as runs of its record (`PcsUse.TranscriptChain.ChainRun`): the chain's state
 itself (`always_recorded_schain`); the prover's draws of `α, γ` (`midWQ`, `always_recorded_midWQ`) and of `t` with the
 stream it leaves (`tailQ`, `always_recorded_tailQ`); a chain over segments (`KChain`, `always_recorded_chainK`), which
 π2's verifier is at either fold (`Pi2.Sound.verifyWith_eq`, `always_recorded_verifyWith`).
@@ -23,7 +23,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.ShakeChain (SRun stateOf length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample)
 open Pi2.Complete.Alg (comBytes)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
@@ -33,7 +33,7 @@ open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 /-- **The chain's state computed in a game is a run of its record**, the answer's state. -/
 theorem always_recorded_schain (x : Bytes) :
     Always (recorded (Spec.Pi1.chainStateWith Rpm.queryPermutation x)) fun p ↦
-      ∃ d, SRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d :=
+      ∃ d, ChainRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d :=
   (Pi1.Sound.Rate.always_recorded_chainStateWith x).mono fun _ ⟨t, ht, he⟩ ↦
     ⟨_, ⟨t, ht, rfl⟩, by rw [he, Pi1.Sound.Rate.stateOfA_eq, stateOf, Pi1.Complete.Bad.digestBytes_symm]⟩
 
@@ -96,7 +96,8 @@ end Draws
 /-- **A chain's runs**: each state the answer to the one before with its segment. -/
 def KChain (T : LeanPcs.PermutationTranscript) : Bytes → List Bytes → List Bytes → Prop
   | _, [], sts => sts = []
-  | st, seg :: segs, sts => ∃ d rest, SRun T (st ++ seg) d ∧ sts = stateOf d :: rest ∧ KChain T (stateOf d) segs rest
+  | st, seg :: segs, sts =>
+    ∃ d rest, ChainRun T (st ++ seg) d ∧ sts = stateOf d :: rest ∧ KChain T (stateOf d) segs rest
 
 theorem KChain.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') :
     ∀ {st : Bytes} {segs sts : List Bytes}, KChain T st segs sts → KChain T' st segs sts
@@ -127,8 +128,8 @@ theorem always_recorded_chainK :
 /-- **`α, γ` drawn, recorded.** -/
 theorem always_recorded_midWQ (seed reads : Bytes) (wc : Spec.LeanPcs.Commitment) :
     Always (recorded (runC (midWQ Rpm.queryPermutation wc) (chan0 seed reads))) fun p ↦
-      ∃ d1 d2, SRun (LeanPcs.commitQueries p.2) (seed ++ (reads ++ comBytes wc)) d1 ∧
-        SRun (LeanPcs.commitQueries p.2) (stateOf d1 ++ []) d2 ∧
+      ∃ d1 d2, ChainRun (LeanPcs.commitQueries p.2) (seed ++ (reads ++ comBytes wc)) d1 ∧
+        ChainRun (LeanPcs.commitQueries p.2) (stateOf d1 ++ []) d2 ∧
         p.1 = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
           ({ data := reads ++ comBytes wc, cursor := (reads ++ comBytes wc).length,
              absorbed := (reads ++ comBytes wc).length, state := stateOf d2 } : Chan)) := by
@@ -146,12 +147,12 @@ theorem always_recorded_tailQ (inst : Instance) (hf : inst.spec.fold = .values) 
     (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
     (hd : c.cursor = c.data.length) :
     Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
-      ∀ r, p.1 = some r → ∃ d3, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+      ∀ r, p.1 = some r → ∃ d3, ChainRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
         r.2.data = c.data ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes
           (Pi2.Complete.Alg.foldInputsOf inst.circuit w (Pi1.challengeOf (stateOf d3))) := by
   have h : Always (recorded ((Option.map fun p : Unit × Chan ↦ p.2.data) <$>
       runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
-      ∃ d3, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+      ∃ d3, ChainRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
         p.1 = some (c.data ++ comBytes qc ++ Pi2.Complete.Alg.tailBytes
           (Pi2.Complete.Alg.foldInputsOf inst.circuit w (Pi1.challengeOf (stateOf d3)))) := by
     rw [runC_tailQ _ inst hf w claim reads alpha gamma qc c hc hd]
@@ -170,7 +171,7 @@ theorem always_recorded_verifyWith {F : Fold} (inst : Instance) (hr : inst.spec.
     (hf : inst.spec.fold = F) (hl : inst.spec.logRow = Pi2.Sound.foldLogRow F) (claim stream publicInput : Bytes)
     (hp : publicInputOf claim = some publicInput) :
     Always (recorded (inst.verifyWith Rpm.queryPermutation claim stream)) fun p ↦
-      ∃ d0 sts, SRun (LeanPcs.commitQueries p.2) (F.name ++ inst.iv ++ claim) d0 ∧
+      ∃ d0 sts, ChainRun (LeanPcs.commitQueries p.2) (F.name ++ inst.iv ++ claim) d0 ∧
         KChain (LeanPcs.commitQueries p.2) (stateOf d0) (Pi2.Sound.segs stream 0 0 (Pi2.Sound.blocksOf F)) sts ∧
         p.1 = Pi2.Sound.verifyCore F inst.spec (statementWords publicInput) stream sts := by
   rw [Pi2.Sound.verifyWith_eq Rpm.queryPermutation inst F hr hf hl, hp]

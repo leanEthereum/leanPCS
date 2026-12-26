@@ -29,9 +29,9 @@ open Spec Spec.Pi2 LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
 open PcsUse.Chain (Born)
-open PcsUse.ShakeChain (born_before prevOf_eq)
+open PcsUse.TranscriptChain (born_before prevOf_eq)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
 
 variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
@@ -39,13 +39,13 @@ variable (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program)
 /-- **A degenerate `α`**: the label's answer, then the answer to its state and a 184-byte segment, its challenge in
 `alphaBad c`. -/
 def HitA (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ lab d0 seg e, SRun T lab d0 ∧ SRun T (stateOf d0 ++ seg) e ∧ seg.length = 184 ∧
+  ∃ lab d0 seg e, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ seg) e ∧ seg.length = 184 ∧
     chalOf e ∈ Pi2.Complete.alphaBad c
 
 /-- **A degenerate `t`**: `γ`'s answer to a state alone, then the answer to `γ`'s state and a 64-byte segment, its
 challenge in `tBad c α` at the first state's `α`. -/
 def HitT (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
-  ∃ dα dγ seg dt, SRun T (stateOf dα) dγ ∧ SRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+  ∃ dα dγ seg dt, ChainRun T (stateOf dα) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ Pi2.Complete.Alg.tBad c (chalOf dα)
 
 theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {c : Circuit} (hA : HitA T c) : HitA T'
@@ -99,10 +99,10 @@ theorem leaf_of_born {x : Bytes} {e : Digest320} {k : ℕ} (hb : Born T (x ++ [L
 theorem hit_false (h : HitA T (Security.Recursion.circuitAt d c1) ∨ HitT T (Security.Recursion.circuitAt d c1)) :
     False := by
   have hS := rBad_stateBad d program
-  have ans : ∀ {y : Bytes} {e : Digest320}, SRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   -- A state beginning a leaf is a bad answer at its birth.
-  have leafAt : ∀ {y : Bytes} {e : Digest320}, SRun T y e →
+  have leafAt : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e →
       stateOf e ∈ Pi2.Sound.leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) →
       False := fun hr hl ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)

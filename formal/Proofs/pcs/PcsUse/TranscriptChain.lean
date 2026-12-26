@@ -1,16 +1,18 @@
--- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The SHAKE256-320 counterpart of
--- `PcsUse/Chain.lean` (runs, states, challenges, bad states, births).
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The chain counterpart of `PcsUse/Chain.lean` (runs,
+-- states, challenges, bad states, births).
 module
 
 public import PcsUse.Chain
 
 /-!
-# The SHAKE256-320 chain of a transcript
+# The transcripts' Fiat–Shamir chain
 
-A Fiat–Shamir chain whose every hash is one SHAKE256 sponge read to its first 40 bytes or further: the state is the
-hash's 40-byte digest (`stateOf`), a challenge a 24-byte window of the sponge's rate read as a scalar. A chain hash
-computed in a game is a SHAKE256-320 evaluation of its transcript (`SRun`, `always_recorded_shake`, and the whole
-state, `always_recorded_shakeStateWith`), so its answer is a fresh digest of `2^320` (`PcsUse.fresh_le`).
+The PIOPs' chain (`Spec.Chain`): every hash is one sponge with the domain byte `0x02`, read to its first 40 bytes or
+further: the state is the hash's first 40 bytes (`stateOf`), a challenge a 24-byte window of the sponge's rate read as
+a scalar. In the random-oracle model a chain hash is the hash oracle's query on its input with the suffix byte
+`LeanPcs.chainTag` (`LeanPcs.pcsHashWith_chain`): never a SHAKE256 or Keccak-256 query, whose suffix bytes differ. A
+chain hash computed in a game is a run of its transcript (`ChainRun`, `always_recorded_chainStateWith`, and the whole
+state, `always_recorded_spongeStateWith`), so its answer is a fresh digest of `2^320` (`PcsUse.fresh_le`).
 
 * **Counting, generic in the draw** (`card_chalsAt_le`, `card_take_eq_le`): over any answers read as `n` bytes
   injectively, the answers whose `c` challenges at byte `o` (windows `o + 24k`, any reader injective on 24 bytes) fall
@@ -27,7 +29,7 @@ state, `always_recorded_shakeStateWith`), so its answer is a fresh digest of `2^
 
 open Security
 
-namespace PcsUse.ShakeChain
+namespace PcsUse.TranscriptChain
 
 open Spec Spec.Field LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -35,33 +37,30 @@ open PcsUse (Always Evals BadSet FreshBad answersOf)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
-/-! ## SHAKE256 runs -/
+/-! ## Chain runs -/
 
-/-- **A SHAKE256-320 run of the transcript**: the sponge run of `x` with the suffix byte `0x1F`, its answer `d`. -/
-def SRun (T : PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
-  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.shakeTag])) t ∧
+/-- **A chain run of the transcript**: the sponge run of `x` with the suffix byte `LeanPcs.chainTag`, its answer
+`d`. -/
+def ChainRun (T : PermutationTranscript) (x : Bytes) (d : Digest320) : Prop :=
+  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t ∧
     d = LeanPcs.pcsKit.digest.symm t.1.1
 
-theorem SRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
-    (hr : SRun T x d) : SRun T' x d :=
+theorem ChainRun.mono {T T' : PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {d : Digest320}
+    (hr : ChainRun T x d) : ChainRun T' x d :=
   let ⟨t, ht, he⟩ := hr
   ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
 
 /-- **The chain state of an answer**: its 40 bytes. -/
 def stateOf (d : Digest320) : Bytes := Spec.LeanPcs.digestBytes d
 
-/-- A SHAKE256-320 call computed in a game is a run of its transcript. -/
-theorem always_recorded_shake (x : Bytes) :
-    Always (recorded (Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
-      SRun (LeanPcs.commitQueries p.2) x p.1 :=
-  PcsUse.always_recorded_shake256_320With x
-
-/-- A chain hash computed in a game, its 40 bytes, is the state of a run of its transcript. -/
-theorem always_recorded_stateOf (x : Bytes) :
-    Always (recorded (stateOf <$> Spec.LeanPcs.shake256_320With Rpm.queryPermutation x)) fun p ↦
-      ∃ d, SRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d := by
-  rw [PcsUse.recorded_map]
-  exact PcsUse.always_map ((always_recorded_shake x).mono fun _ h ↦ ⟨_, h, rfl⟩)
+/-- **The chain's state computed in a game is a run of its transcript** (`Spec.Chain.chainStateWith`), the answer's
+state. -/
+theorem always_recorded_chainStateWith (x : Bytes) :
+    Always (recorded (Spec.Chain.chainStateWith Rpm.queryPermutation x)) fun p ↦
+      ∃ d, ChainRun (LeanPcs.commitQueries p.2) x d ∧ p.1 = stateOf d := by
+  rw [LeanPcs.chainStateWith_eq_pcsHashWith, PcsUse.recorded_map]
+  exact PcsUse.always_map ((PcsUse.always_recorded_pcsHashWith _).mono fun _ ⟨t, ht, he⟩ ↦
+    ⟨_, ⟨t, ht, rfl⟩, by rw [he]; rfl⟩)
 
 section Sponge
 
@@ -69,41 +68,44 @@ open LeanPcs LeanPcs.Protocol.Rpm Spec.LeanPcs
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m]
 
-/-- **SHAKE256's state over a permutation of the lanes** is `LeanPcs.Common`'s sponge of the padding
-`LeanPcs.Common.padding320` of `x ++ [0x1F]`, read back on lanes. -/
-theorem shakeStateWith_lanePerm (π₀ : Common.KState → m Common.KState) (x : Bytes) :
-    shakeStateWith (lanePerm π₀) x =
+/-- **The sponge of a hash's suffix byte over a permutation of the lanes** (`Spec.Chain.spongeStateWith`) is
+`LeanPcs.Common`'s sponge of the padding `LeanPcs.Common.padding320` of `x ++ [d]`, read back on lanes. -/
+theorem spongeStateWith_lanePerm (π₀ : Common.KState → m Common.KState) {d : UInt8}
+    (hd : Common.isHashSuffix d = true) (x : Bytes) :
+    Spec.Chain.spongeStateWith (lanePerm π₀) d x =
       (fun y ↦ KState.ofRpm (Common.stateRegroup.symm y)) <$>
         Common.absorbAll (fun y ↦ Common.stateRegroup <$> π₀ (Common.stateRegroup.symm y))
-          Common.KState320.zero (Common.padding320.pad (x ++ [shakeTag])) := by
-  have h := absorbSuffixWith_lanePerm π₀ shakeTag (x.length / Spec.Keccak.rate) (Vector.replicate 25 0) x rfl
-  rw [shakeStateWith, shakeAbsorbWith_eq, h, toRpm_zero, Common.padding320_pad, Common.tagPadBytes,
-    Common.tagSplit_concat (t := shakeTag) (by decide), ← Common.stateRegroup_zero,
+          Common.KState320.zero (Common.padding320.pad (x ++ [d])) := by
+  have h := absorbSuffixWith_lanePerm π₀ d (x.length / Spec.Keccak.rate) (Vector.replicate 25 0) x rfl
+  rw [Spec.Chain.spongeStateWith, spongeAbsorbWith_eq, h, toRpm_zero, Common.padding320_pad, Common.tagPadBytes,
+    Common.tagSplit_concat hd, ← Common.stateRegroup_zero,
     Common.absorbAll_mapRate Common.regroup Common.regroup_rxor π₀, Functor.map_map]
   simp only [Equiv.symm_apply_apply]
 
-/-- **SHAKE256's state over a permutation is the kit's sponge** of `x ++ [0x1F]`, read back on lanes. -/
-theorem shakeStateWith_eq_kit (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (x : Bytes) :
-    shakeStateWith π x = pcsKit.state.symm <$>
+/-- **The sponge of a hash's suffix byte over a permutation is the kit's sponge** of `x ++ [d]`, read back on
+lanes. -/
+theorem spongeStateWith_eq_kit (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) {d : UInt8}
+    (hd : Common.isHashSuffix d = true) (x : Bytes) :
+    Spec.Chain.spongeStateWith π d x = pcsKit.state.symm <$>
       Common.absorbAll (fun y ↦ pcsKit.state <$> π (pcsKit.state.symm y)) pcsKit.iv
-        (pcsKit.pad.pad (x ++ [shakeTag])) := by
+        (pcsKit.pad.pad (x ++ [d])) := by
   have hπ : π = lanePerm (fun y ↦ KState.toRpm <$> π (KState.ofRpm y)) := by
     funext s
     simp only [lanePerm, Functor.map_map, ofRpm_toRpm, id_map']
   conv_lhs => rw [hπ]
-  rw [shakeStateWith_lanePerm]
+  rw [spongeStateWith_lanePerm _ hd]
   simp only [Functor.map_map]
   rfl
 
 end Sponge
 
-/-- **SHAKE256's state computed in a game is a sponge run of its transcript**: the run of its input with the suffix
-byte `0x1F`, its result the run's end on lanes (its rate holds every challenge of a wide draw). -/
-theorem always_recorded_shakeStateWith (x : Bytes) :
-    Always (recorded (Spec.LeanPcs.shakeStateWith Rpm.queryPermutation x)) fun p ↦
+/-- **The chain's sponge computed in a game is a sponge run of its transcript**: the run of its input with the suffix
+byte `LeanPcs.chainTag`, its result the run's end on lanes (its rate holds every challenge of a wide draw). -/
+theorem always_recorded_spongeStateWith (x : Bytes) :
+    Always (recorded (Spec.Chain.spongeStateWith Rpm.queryPermutation Spec.Chain.chainDomain x)) fun p ↦
       ∃ t, PcsUse.RunIn (PcsUse.FwdIn (LeanPcs.commitQueries p.2)) LeanPcs.pcsKit.iv
-        (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.shakeTag])) t ∧ p.1 = LeanPcs.pcsKit.state.symm t := by
-  rw [shakeStateWith_eq_kit, PcsUse.recorded_map]
+        (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t ∧ p.1 = LeanPcs.pcsKit.state.symm t := by
+  rw [spongeStateWith_eq_kit _ (d := Spec.Chain.chainDomain) (by decide), PcsUse.recorded_map]
   exact PcsUse.always_map ((PcsUse.always_recorded_absorbAll _ _).mono fun p hp ↦ ⟨p.1, hp, rfl⟩)
 
 /-! ## Counting answers by their bytes -/
@@ -303,9 +305,9 @@ section Born
 
 open LeanPcs.Protocol
 
-/-- **The SHAKE256-320 evaluation of `H` whose chain state is `st`**, the first found. -/
+/-- **The chain evaluation of `H` whose chain state is `st`**, the first found. -/
 def prevOf (H : Evals) (st : Bytes) : Option (Bytes × Digest320) :=
-  H.find? fun p ↦ p.1.getLast? == some LeanPcs.shakeTag && stateOf p.2 == st
+  H.find? fun p ↦ p.1.getLast? == some LeanPcs.chainTag && stateOf p.2 == st
 
 variable {Bad : BadSet} {T : PermutationTranscript} (hf : ¬ FreshBad Bad T)
   (hS : ∀ H m d, stateBad H m d → Bad H m d)
@@ -324,13 +326,13 @@ theorem eq_of_answer {m m' : Bytes} {d : Digest320} (h : answersOf T m = some d)
 
 /-- **A chain message is born after the message whose state it starts with.** -/
 theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
-    (hp : Chain.Born T (xp ++ [LeanPcs.shakeTag]) dp kp) (hn : Chain.Born T (xn ++ [LeanPcs.shakeTag]) dn kn)
+    (hp : Chain.Born T (xp ++ [LeanPcs.chainTag]) dp kp) (hn : Chain.Born T (xn ++ [LeanPcs.chainTag]) dn kn)
     (hxn : 40 ≤ xn.length) (hs : xn.take 40 = stateOf dp) : kp < kn := by
   by_contra hle
   push Not at hle
   apply Chain.not_bad_of_born hf hp
   refine hS _ _ _ ?_
-  have htake : (xn ++ [LeanPcs.shakeTag]).take 40 = stateOf dp := by
+  have htake : (xn ++ [LeanPcs.chainTag]).take 40 = stateOf dp := by
     rw [List.take_append_of_le_length hxn, hs]
   rcases Nat.lt_or_eq_of_le hle with hlt | heq
   · exact Or.inl ⟨_, Chain.born_mem hf hn hlt, Or.inl htake⟩
@@ -339,12 +341,12 @@ theorem born_before {xp xn : Bytes} {dp dn : Digest320} {kp kn : ℕ}
     exact Or.inr (e ▸ htake)
 
 /-- **The message a state finds** is the one whose answer it is. -/
-theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Chain.Born T (xp ++ [LeanPcs.shakeTag]) dp kp)
+theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Chain.Born T (xp ++ [LeanPcs.chainTag]) dp kp)
     {j : ℕ} (hj : kp < j) :
-    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.shakeTag], dp) := by
+    prevOf (LeanPcs.pcsEvaluations (T.take j)) (stateOf dp) = some (xp ++ [LeanPcs.chainTag], dp) := by
   have hmem := Chain.born_mem hf hp hj
   unfold prevOf
-  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.shakeTag && stateOf p.2 == stateOf dp)
+  rcases hq : List.find? (fun p ↦ p.1.getLast? == some LeanPcs.chainTag && stateOf p.2 == stateOf dp)
     (LeanPcs.pcsEvaluations (T.take j)) with _ | q
   · rw [List.find?_eq_none] at hq
     exact (hq _ hmem (by simp)).elim
@@ -354,12 +356,12 @@ theorem prevOf_eq {xp : Bytes} {dp : Digest320} {kp : ℕ} (hp : Chain.Born T (x
     have h2 : q.2 = dp := stateOf_injective hP.2
     have hqT : answersOf T q.1 = some q.2 :=
       PcsUse.answersOf_take_end hf (PcsUse.answersOf_of_mem (fun h ↦ hf (Chain.freshBad_of_take h)) hqm)
-    have h1 : q.1 = xp ++ [LeanPcs.shakeTag] := eq_of_answer hf hS hqT (by rw [h2]; exact Chain.born_answer hf hp)
+    have h1 : q.1 = xp ++ [LeanPcs.chainTag] := eq_of_answer hf hS hqT (by rw [h2]; exact Chain.born_answer hf hp)
     rw [hq]
     exact congrArg some (Prod.ext h1 h2)
 
 end Born
 
-end PcsUse.ShakeChain
+end PcsUse.TranscriptChain
 
 end

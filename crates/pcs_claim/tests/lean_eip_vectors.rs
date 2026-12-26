@@ -152,7 +152,7 @@ fn render() -> String {
 
     // pcs_statement: the draft's two orders, then 1 to 16 claims, duplicates included.
     let mut statements = vec![vec![c0.clone(), c1.clone()], vec![c1.clone(), c0.clone()]];
-    for k in [1usize, 3, 16] {
+    for k in [1usize, 3, 6, 16] {
         let mut claims: Vec<Vec<u8>> = (0..k).map(|_| claim(&mut rng, None)).collect();
         if k > 1 {
             claims[k - 1] = claims[0].clone();

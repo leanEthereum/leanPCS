@@ -74,8 +74,8 @@ theorem entryOk_iff (d : Bytes) : entryOk Data.graph d = true ↔
 theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
     if entryOk Data.graph d = true then
       if W d 157 = 0 then none
-      else some (Frame.h40 Frame.statementTag
-        (Data.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals Data.graph d) c)).flatten)
+      else some (Frame.h40 Frame.statementTag (Frame.statementInput
+        (Data.graph.claims.map fun c ↦ Frame.claimHash (claimBytes d (vals Data.graph d) c))))
     else none := by
   have hz : Data.graph.zero = [] := rfl
   have hn : Data.graph.nonzero = [157] := rfl
@@ -90,7 +90,7 @@ theorem contract_eq (d : Bytes) : Spec.Membership.contract d =
     rw [hv, hw']
     by_cases hw : W d 157 = 0
     · simp [hw]
-    · simp [hw, bytesAt]
+    · simp [hw, bytesAt, Frame.statementInput]
       rfl
   · simp only [he, Bool.false_eq_true, ↓reduceIte]
     rfl

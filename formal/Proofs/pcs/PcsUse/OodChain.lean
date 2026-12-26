@@ -3,7 +3,7 @@
 -- now its instances.
 module
 
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 public import LeanPcs.Params.Deployed
 public import LeanPcs.Sound.PcsExtractor
 
@@ -114,12 +114,13 @@ theorem oodMsg_inj {n n' : ℕ} {r r' : Digest320} {b b' : ℕ} (hn : n < 256) (
     (hb' : b' < 256) (h : oodMsg n r b = oodMsg n' r' b') : n = n' ∧ r = r' ∧ b = b' :=
   LeanPcs.oodInput_inj hn hn' hb hb' (List.append_cancel_right h)
 
-/-- **An out-of-domain message is not a chain message.** -/
-theorem oodMsg_ne (n : ℕ) (r : Digest320) (b : ℕ) (x : Bytes) : oodMsg n r b ≠ x ++ [LeanPcs.shakeTag] := by
+/-- **An out-of-domain message is no other hash's message** (a chain message, a tree's node). -/
+theorem oodMsg_ne (n : ℕ) (r : Digest320) (b : ℕ) (x : Bytes) {t : UInt8} (ht : t ≠ LeanPcs.keccakTag) :
+    oodMsg n r b ≠ x ++ [t] := by
   intro h
   have := congrArg List.getLast? h
   simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or] at this
-  exact absurd (Option.some.inj this) (by decide)
+  exact ht (Option.some.inj this).symm
 
 /-- `p'` knows every coordinate `p` knows, with its value. -/
 def Ext (p p' : List (Option E)) : Prop :=
@@ -657,8 +658,8 @@ theorem mem_survOf (shapes : List Spec.LeanPcs.Shape) {T : PermutationTranscript
     (hs : ¬ FreshBad PcsUse.stableBad T)
     (hod : ∀ m a s, KBorn ak T m a s → ¬ oodBad ak shapes (ak.evals (T.take s)) m a)
     (hl : ∀ m a s, KBorn ak T m a s → ¬ lateBad ak nm idx (ak.evals (T.take s)) m a)
-    {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) d k) {i : ι} (hi : i ∈ idx)
-    {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment} (hnm : nm (x ++ [LeanPcs.shakeTag]) i = some (sh, cm))
+    {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) d k) {i : ι} (hi : i ∈ idx)
+    {sh : Spec.LeanPcs.Shape} {cm : Spec.LeanPcs.Commitment} (hnm : nm (x ++ [LeanPcs.chainTag]) i = some (sh, cm))
     (hsh : sh ∈ shapes) (hn : sh.n < 256) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
     (hend : ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take j) z = some cm.root)
     {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
@@ -690,7 +691,7 @@ theorem mem_survOf (shapes : List Spec.LeanPcs.Shape) {T : PermutationTranscript
     rcases Nat.lt_or_eq_of_le hks with h | rfl
     · exact h
     · exact absurd (PcsUse.eq_of_born_same hb'.lt hb'.before (by rw [hb'.after]; simp) hb.before
-        (by rw [hb.after]; simp)) (oodMsg_ne _ _ _ _)
+        (by rw [hb.after]; simp)) (oodMsg_ne _ _ _ _ (by decide))
   have hkey : ∀ {s y d'} {k' : ℕ}, Born T y d' k' → k' < s → y ∈ (ak.evals (T.take s)).map Prod.fst :=
     fun hb' hs' ↦ mem_keys_of_answer ak (PcsUse.answersOf_take_le hs hb'.after _ hs')
   -- the reading `Wd`: the word the extractor read, a reading at every later step and at every earlier coordinate's
@@ -731,7 +732,7 @@ theorem mem_survOf (shapes : List Spec.LeanPcs.Shape) {T : PermutationTranscript
             rcases Nat.lt_or_eq_of_le hss' with h | rfl
             · exact h
             · exact absurd (PcsUse.eq_of_born_same hb'.lt hb'.before (by rw [hb'.after]; simp) hs'0
-                (by rw [hdz]; simp)) (oodMsg_ne _ _ _ _)
+                (by rw [hdz]; simp)) (oodMsg_ne _ _ _ _ (by decide))
           obtain ⟨az, haz, hdig⟩ := kBorn_of_born ak hbz
           exact hod _ az s' haz (Or.inr ⟨_, hkey hb' hss, sh.n, b, hn, by omega, by rw [hdig]⟩)
       · refine Set.mem_union_left _ ?_
