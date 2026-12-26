@@ -261,13 +261,13 @@ theorem envTs_counts {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (State
 /-! ## Their calls -/
 
 /-- `cpW`'s calls: `α`, `T`'s honest commitment, `s` and the claims. -/
-def cpWCalls : Nat := (labelBlocks + 2) + (tCommitCallsD + (labelBlocks + 10))
+def cpWCalls : Nat := (labelBlocks + 1) + (tCommitCallsD + (labelBlocks + 5))
 
 /-- `W`'s stopped opening and the verifier's run at its shape (`openCost_26`, `foldsCost_26`). -/
 def wOpenCallsD : Nat := 25 * 2 ^ 26 + 2 ^ 23 + 2 ^ 15
 
 /-- `cpT`'s calls: `s` and the claims, `W`'s stopped opening, the index's opening. -/
-def cpTCalls : Nat := (labelBlocks + 10) + (wOpenCallsD + indexOpenCalls)
+def cpTCalls : Nat := (labelBlocks + 5) + (wOpenCallsD + indexOpenCalls)
 
 /-- The counting decision makes no call. -/
 theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n))
@@ -281,7 +281,7 @@ theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
       cpWCalls := by
   unfold cpW cpWCalls
   refine LeanPcs.Zk.Calls.cost_bind_of_support ((alphaE_cost statement _ _).mono
-    (Nat.add_le_add_right (blocks_label_le_two hst _) 2)) fun ach hach ↦ ?_
+    (Nat.add_le_add_right (blocks_label_le_one hst _) 1)) fun ach hach ↦ ?_
   obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
   obtain ⟨a, ch⟩ := ach
   dsimp only at hc1 hc2 ⊢
@@ -290,7 +290,7 @@ theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
   · exact cost_pure _ _
   · dsimp only
     refine cost_bind ((claimsE_cost statement _ _ _ hc1 hc2 cols).mono
-      (Nat.add_le_add_right (blocks_label_le_two hst _) 10)) (b := 0) (fun y ↦ ?_) (by omega)
+      (Nat.add_le_add_right (blocks_label_le_one hst _) 5)) (b := 0) (fun y ↦ ?_) (by omega)
     rcases y with ⟨_, _⟩
     exact cost_pure _ _
 
@@ -323,7 +323,7 @@ theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.le
   unfold cpT cpTCalls
   refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelBlocks + 10) (b := wOpenCallsD + indexOpenCalls)
     ((claimsE_cost statement _ _ _ hc1 hc2 cols).mono
-    (Nat.add_le_add_right (blocks_label_le_two hst _) 10)) fun y _ ↦ ?_
+    (Nat.add_le_add_right (blocks_label_le_one hst _) 5)) fun y _ ↦ ?_
   rcases y with ⟨_, _ | ⟨cm, claims⟩⟩
   · exact cost_pure _ _
   · show Common.QueryCostAtMost (zkProveStopH wZkLayout envOps.hash envOps.perm wC (wPointOf claims.witness.point)
@@ -371,12 +371,12 @@ theorem envTs_callsAtMost : (envTs pre sel).CallsAtMost (N + envCalls) := by
     exact cost_pure _ _
   · dsimp only
     simp only [bind_assoc]
-    refine (prefixE_bind_cost w _ (wCommitCallsD + ((labelBlocks + 2) + cpTCalls)) fun x ↦ ?_).mono ?_
+    refine (prefixE_bind_cost w _ (wCommitCallsD + ((labelBlocks + 1) + cpTCalls)) fun x ↦ ?_).mono ?_
     · rcases x with ⟨index, cols⟩
       dsimp only
       refine liftE_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
       have hlen : wm.length = zkAttempts := length_of_mem_support_draws _ _ wm hwm
-      refine cost_bind (a := wCommitCallsD) (b := (labelBlocks + 2) + cpTCalls)
+      refine cost_bind (a := wCommitCallsD) (b := (labelBlocks + 1) + cpTCalls)
         ((LeanPcs.Zk.Masked.Calls.zkCommitH_cost' (L := wZkLayout) hashCost_envOps _ _ wm).mono ?_)
         (fun r ↦ ?_) le_rfl
       · rw [hlen]
@@ -390,7 +390,7 @@ theorem envTs_callsAtMost : (envTs pre sel).CallsAtMost (N + envCalls) := by
       · dsimp only
         simp only [bind_assoc]
         refine LeanPcs.Zk.Calls.cost_bind_of_support ((alphaE_cost st _ _).mono
-          (Nat.add_le_add_right (blocks_label_le_two (hb c st w hs) _) 2)) fun ach hach ↦ ?_
+          (Nat.add_le_add_right (blocks_label_le_one (hb c st w hs) _) 1)) fun ach hach ↦ ?_
         obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
         obtain ⟨a, ch⟩ := ach
         dsimp only at hc1 hc2 ⊢

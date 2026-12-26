@@ -5,6 +5,7 @@ public import Membership.Zk.Compose.End.Games
 public import Membership.Completeness.Tables
 public import LeanPcs.Zk.Masked.Step.HashedLe
 public import PcsUse.Cost
+public import Membership.Soundness.Chals
 
 /-!
 # The calls of membership's zero-knowledge environments
@@ -12,9 +13,10 @@ public import PcsUse.Cost
 leanPCS's steps apply to an environment of at most `Q` calls (`Environment.CallsAtMost`, the cost `envCost`: a coin
 nothing, `H`, `π`, `π⁻¹` one, a reprogramming two). `envW` and `envT` (`Games.lean`) make the distinguisher's calls
 and their own: the index's honest commitment and opening, `T`'s honest commitment and opening (`envW`) or `W`'s
-Merkle-lazy ones (`envT`), the SHAKE256-320 chain of the transcript and the verifier's run. Their own are at most
-`envCalls = 2^33`, for a statement whose resolved claim has at most `claimLen` bytes (a label of two blocks, which the
-chain hashes twice): **`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
+Merkle-lazy ones (`envT`), the transcript's chain (one call a block: the label, `α`'s and `s`'s steps one each, the
+wide step two) and the verifier's run. Their own are at most `envCalls = 2^33`, for a statement whose resolved claim
+has at most `claimLen` bytes (a label of one block, `128` bytes): **`envWWith_callsAtMost`**,
+**`envTWith_callsAtMost`**.
 
 The counts are those of the deployed shapes (`2^24`, `2^26`, `2^28` words at rate `1/2`), from `PcsUse.Cost`'s
 (`commitH_cost'`, `proveH_cost'`, `zkCommitH_cost'`, `zkProveStopH_cost''` and their numbers by kernel evaluation of
@@ -66,8 +68,8 @@ def tCommitCallsD : Nat := 2 * (5 * 2 ^ 23 + 28 + 28)
 /-- `T`'s stopped opening and the verifier's run at its shape (`openCost_28`, `foldsCost_28`). -/
 def tOpenCalls : Nat := 31 * 2 ^ 26 + 2 ^ 25 + 2 ^ 15
 
-/-- The label's blocks for a resolved claim of at most `claimLen` bytes. -/
-def labelBlocks : Nat := 2
+/-- The label's blocks for a resolved claim of at most `claimLen` bytes: one (`14 + 40 + 74 = 128` bytes). -/
+def labelBlocks : Nat := 1
 
 section Generic
 
@@ -101,31 +103,6 @@ theorem liftE_liftCoins_bind_cost {α β : Type} (c : Rpm.Coins α) (f : α → 
 
 /-! ## The chain -/
 
-/-- A chain's state is `40` bytes and it holds at most `5` scalars. -/
-def ChainOk (chain : Chain) : Prop := chain.state.length = 40 ∧ chain.pending.length ≤ 5
-
-theorem absorbAll_state (xs : List E) : ∀ chain : Chain, (chain.absorbAll xs).state = chain.state := by
-  induction xs with
-  | nil => intro; rfl
-  | cons x xs ih => intro chain; exact (ih (chain.absorb x)).trans rfl
-
-theorem absorbAll_pending (xs : List E) :
-    ∀ chain : Chain, (chain.absorbAll xs).pending = chain.pending ++ xs := by
-  induction xs with
-  | nil => intro; simp [Chain.absorbAll]
-  | cons x xs ih =>
-    intro chain
-    show ((chain.absorb x).absorbAll xs).pending = _
-    rw [ih]
-    simp [Chain.absorb]
-
-/-- A chain of no scalars with at most `5` more absorbed is within `ChainOk`. -/
-theorem chainOk_absorbAll {chain : Chain} (h : chain.state.length = 40) (hp : chain.pending = []) {xs : List E}
-    (hx : xs.length ≤ 5) : ChainOk (chain.absorbAll xs) := by
-  refine ⟨by rw [absorbAll_state, h], ?_⟩
-  rw [absorbAll_pending, hp]
-  simpa using hx
-
 /-! ### Over any oracles whose hash costs its blocks and whose permutation one -/
 
 section AnyOracles
@@ -133,79 +110,98 @@ section AnyOracles
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
   {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
 
-/-- A chain on a label holds a digest and no scalars. -/
+/-- A chain on a label holds a 40-byte state and no bytes. -/
 theorem mem_support_initWithG {label : Spec.Bytes} {chain : Chain}
     (h : chain ∈ support (Chain.initWith F label)) : chain.state.length = 40 ∧ chain.pending = [] := by
-  unfold Chain.initWith chainHashWith at h
+  unfold Chain.initWith Spec.Chain.chainStateWith Spec.Chain.chainRateWith at h
   simp only [bind_pure_comp, support_map, Set.mem_image] at h
-  obtain ⟨_, ⟨d, -, rfl⟩, rfl⟩ := h
-  exact ⟨LeanPcs.Zk.Calls.digestBytes_length _, rfl⟩
+  obtain ⟨_, ⟨_, ⟨s, -, rfl⟩, rfl⟩, rfl⟩ := h
+  exact ⟨by simp [Spec.Chain.stateBytes], rfl⟩
 
-/-- A chain after a challenge holds a digest and no scalars. -/
+/-- A chain after a challenge holds a 40-byte state and no bytes. -/
 theorem mem_support_sampleWithG {chain : Chain} {r : E × Chain} (h : r ∈ support (chain.sampleWith F)) :
     r.2.state.length = 40 ∧ r.2.pending = [] := by
-  unfold Chain.sampleWith chainHashWith at h
+  unfold Chain.sampleWith Spec.Chain.chainStateWith Spec.Chain.chainRateWith at h
   simp only [bind_pure_comp, support_map, Set.mem_image] at h
-  obtain ⟨_, ⟨d, -, rfl⟩, rfl⟩ := h
-  exact ⟨LeanPcs.Zk.Calls.digestBytes_length _, rfl⟩
+  obtain ⟨_, ⟨_, ⟨s, -, rfl⟩, rfl⟩, rfl⟩ := h
+  exact ⟨by simp [Spec.Chain.stateBytes], rfl⟩
 
 variable (hc : HashCost cost H F)
 include hc
 
+/-- The chain's sponge absorbing `k + 1` blocks makes `k + 1` calls. -/
+theorem spongeAbsorbWithG_cost (domain : UInt8) : ∀ (k : Nat) (st : KeccakState) (d : List UInt8),
+    Common.QueryCostAtMost (Spec.Chain.spongeAbsorbWith F domain k st d) cost (k + 1)
+  | 0, _, _ => hc.perm _
+  | k + 1, _, _ => cost_bind (hc.perm _) (fun _ ↦ spongeAbsorbWithG_cost domain k _ _) (by omega)
+
+/-- **The chain's hash** costs the blocks of its message. -/
+theorem chainRateWithG_cost (data : Spec.Bytes) :
+    Common.QueryCostAtMost (Spec.Chain.chainRateWith F data) cost (blocks data.length) := by
+  unfold Spec.Chain.chainRateWith Spec.Chain.spongeStateWith
+  exact (Common.isWeightBound_map _ (spongeAbsorbWithG_cost hc _ _ _ _)).mono (by unfold blocks; rfl)
+
+/-- **The chain's state** costs the blocks of its message. -/
+theorem chainStateWithG_cost (data : Spec.Bytes) :
+    Common.QueryCostAtMost (Spec.Chain.chainStateWith F data) cost (blocks data.length) :=
+  Common.isWeightBound_map _ (chainRateWithG_cost hc data)
+
 /-- **The chain on a label** costs the blocks of the label. -/
 theorem initWithG_cost (label : Spec.Bytes) :
     Common.QueryCostAtMost (Chain.initWith F label) cost (blocks label.length) := by
-  unfold Chain.initWith chainHashWith
-  exact cost_bind (Common.isWeightBound_map _ (LeanPcs.Zk.Calls.shake256_320With_cost hc label))
-    (fun _ ↦ cost_pure _ 0) (by omega)
+  unfold Chain.initWith
+  exact cost_bind (chainStateWithG_cost hc label) (fun _ ↦ cost_pure _ 0) (by omega)
 
-/-- **A challenge** costs at most two calls from a chain within `ChainOk`. -/
-theorem sampleWithG_cost {chain : Chain} (h : ChainOk chain) :
-    Common.QueryCostAtMost (chain.sampleWith F) cost 2 := by
-  unfold Chain.sampleWith chainHashWith
-  refine cost_bind (b := 0) (Common.isWeightBound_map _ (LeanPcs.Zk.Calls.shake256_320With_cost hc _))
-    (fun _ ↦ cost_pure _ 0) ?_
-  have hl : ∀ l : List E,
-      (l.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x).length = 32 * l.length := by
-    intro l
-    induction l with
-    | nil => rfl
-    | cons x xs ih =>
-      rw [List.flatMap_cons, List.length_append, ih, List.length_append, List.length_replicate,
-        show Spec.elementBytes x = Spec.LeanPcs.elementBytes x from rfl, LeanPcs.Zk.Calls.elementBytes_length,
-        List.length_cons]
-      ring
-  rw [List.length_append, hl, h.1]
-  have := h.2
-  show (40 + 32 * chain.pending.length) / 136 + 1 + 0 ≤ 2
+/-- **A challenge** from a fresh chain with at most `95` bytes absorbed costs one call. -/
+theorem sampleWithG_cost {chain : Chain} (h1 : chain.state.length = 40) (h2 : chain.pending = []) {bytes : Spec.Bytes}
+    (hb : bytes.length ≤ 95) : Common.QueryCostAtMost ((chain.absorb bytes).sampleWith F) cost 1 := by
+  unfold Chain.sampleWith
+  refine cost_bind (b := 0) (chainStateWithG_cost hc _) (fun _ ↦ cost_pure _ 0) ?_
+  simp only [Chain.absorb, h2, List.nil_append, List.length_append, h1]
+  unfold blocks
   omega
 
-/-- **The verifier's run** (`verifyWith`) costs at most the label's blocks and eight calls. -/
+/-- **Two challenges of one step** from a fresh chain with at most `231` bytes absorbed cost two calls. -/
+theorem sampleTwoWithG_cost {chain : Chain} (h1 : chain.state.length = 40) (h2 : chain.pending = [])
+    {bytes : Spec.Bytes} (hb : bytes.length ≤ 231) :
+    Common.QueryCostAtMost ((chain.absorb bytes).sampleTwoWith F) cost 2 := by
+  unfold Chain.sampleTwoWith
+  refine cost_bind (b := 0) (chainRateWithG_cost hc _) (fun _ ↦ cost_pure _ 0) ?_
+  simp only [Chain.absorb, h2, List.nil_append, List.length_append, h1]
+  unfold blocks
+  omega
+
+/-- **The verifier's run** (`verifyWith`) costs at most the label's blocks and four calls. -/
 theorem verifyWithG_cost (index : Commitment) (statement : Statement) (stream : List E)
     (logRows : Nat) :
     Common.QueryCostAtMost (Spec.Membership.verifyWith F index statement stream logRows) cost
-      (blocks (label index statement).length + 8) := by
+      (blocks (label index statement).length + 4) := by
   unfold Spec.Membership.verifyWith
   split
   · exact cost_pure _ _
-  refine cost_bind (a := blocks (label index statement).length + 8) (b := 0) ?_ (fun r ↦ ?_) (by omega)
+  refine cost_bind (a := blocks (label index statement).length + 4) (b := 0) ?_ (fun r ↦ ?_) (by omega)
   · unfold reduceWith
     split
     · split
       · exact cost_pure _ _
-      refine LeanPcs.Zk.Calls.cost_bind_of_support (initWithG_cost hc _) fun c0 hc0 ↦ ?_
-      obtain ⟨h1, h2⟩ := mem_support_initWithG hc0
-      refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 6) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
-        fun r1 hr1 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr1
-      refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 4) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
-        fun r2 hr2 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr2
-      refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 2) (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp)))
-        fun r3 hr3 ↦ ?_).mono (by omega)
-      obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr3
-      refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 0) (sampleWithG_cost hc ⟨h1, by simp [h2]⟩)
-        fun r4 _ ↦ cost_pure _ _).mono (by omega)
+      split
+      · rename_i wR hw
+        split
+        · rename_i tR ht
+          have hwl := Membership.Soundness.length_halvesRoot hw
+          have htl := Membership.Soundness.length_halvesRoot ht
+          refine LeanPcs.Zk.Calls.cost_bind_of_support (initWithG_cost hc _) fun c0 hc0 ↦ ?_
+          obtain ⟨h1, h2⟩ := mem_support_initWithG hc0
+          refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 3) (sampleWithG_cost hc h1 h2 (by simp [hwl]))
+            fun r1 hr1 ↦ ?_).mono (by omega)
+          obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr1
+          refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := 2) (sampleWithG_cost hc h1 h2 (by simp [htl]))
+            fun r2 hr2 ↦ ?_).mono (by omega)
+          obtain ⟨h1, h2⟩ := mem_support_sampleWithG hr2
+          exact (LeanPcs.Zk.Calls.cost_bind_of_support (b := 0) (sampleTwoWithG_cost hc h1 h2 (by simp))
+            fun r3 _ ↦ cost_pure _ _).mono (by omega)
+        · exact cost_pure _ _
+      · exact cost_pure _ _
     · exact cost_pure _ _
   · rcases r with _ | reduced
     · exact cost_pure _ _
@@ -216,19 +212,14 @@ theorem verifyWithG_cost (index : Commitment) (statement : Statement) (stream : 
 
 end AnyOracles
 
-/-- **The label's length**: the name, the index's root and answer, the resolved claim. -/
+/-- **The label's length**: the name, the IV, the resolved claim. -/
 theorem label_length (index : Commitment) (statement : Statement) :
-    (label index statement).length = 78 + statement.resolvedClaim.bytes.length := by
+    (label index statement).length = 54 + statement.resolvedClaim.bytes.length := by
   unfold label
-  simp only [List.length_append]
-  rw [LeanPcs.Zk.Calls.digestBytes_length, show Spec.elementBytes index.oodValue =
-      Spec.LeanPcs.elementBytes index.oodValue from rfl,
-    LeanPcs.Zk.Calls.elementBytes_length]
-  have : name.length = 14 := by decide
-  omega
+  simp only [List.length_append, Membership.Soundness.length_iv, Membership.Soundness.length_name]
 
 /-- The label's blocks, for a resolved claim of at most `2^80` bytes. -/
-def labelCalls : Nat := blocks (78 + 2 ^ 80)
+def labelCalls : Nat := blocks (54 + 2 ^ 80)
 
 /-- The label of a statement whose claim has at most `2^80` bytes is at most `labelCalls` blocks. -/
 theorem blocks_label_le {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 2 ^ 80)
@@ -236,21 +227,25 @@ theorem blocks_label_le {statement : Statement} (hst : statement.resolvedClaim.b
   rw [label_length]
   exact LeanPcs.Zk.Calls.blocks_mono (by omega)
 
-/-- The label of a statement whose claim has at most `claimLen` bytes is two blocks. -/
-theorem blocks_label_le_two {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
+/-- The label of a statement whose claim has at most `claimLen` bytes is one block. -/
+theorem blocks_label_le_one {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Commitment) : blocks (label index statement).length ≤ labelBlocks := by
   rw [label_length]
-  exact (LeanPcs.Zk.Calls.blocks_mono (by omega : 78 + statement.resolvedClaim.bytes.length ≤ 78 + claimLen)).trans
+  exact (LeanPcs.Zk.Calls.blocks_mono (by omega : 54 + statement.resolvedClaim.bytes.length ≤ 54 + claimLen)).trans
     (by decide)
 
-/-- **`α`** costs the label's blocks and two calls. -/
+/-- `W`'s or `T`'s root and answer: `64` bytes. -/
+theorem sent_length (c : Commitment) : (digestBytes c.root ++ Spec.elementBytes c.oodValue).length = 64 := by
+  simp [LeanPcs.Zk.Calls.digestBytes_length, Base.Keccak.length_elementBytes]
+
+/-- **`α`** costs the label's blocks and one call. -/
 theorem alphaE_cost (statement : Statement) (indexCom wCom : Commitment) :
     Common.QueryCostAtMost (alphaE statement indexCom wCom) envCost
-      (blocks (label indexCom statement).length + 2) := by
+      (blocks (label indexCom statement).length + 1) := by
   unfold alphaE
   refine LeanPcs.Zk.Calls.cost_bind_of_support (initWithG_cost hashCost_envOps _) fun chain hc ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_initWithG hc
-  exact sampleWithG_cost hashCost_envOps (chainOk_absorbAll h1 h2 (by simp))
+  exact sampleWithG_cost hashCost_envOps h1 h2 (by rw [sent_length]; omega)
 
 theorem mem_support_alphaE {statement : Statement} {indexCom wCom : Commitment} {r : E × Chain}
     (h : r ∈ support (alphaE statement indexCom wCom)) : r.2.state.length = 40 ∧ r.2.pending = [] := by
@@ -259,14 +254,14 @@ theorem mem_support_alphaE {statement : Statement} {indexCom wCom : Commitment} 
   obtain ⟨_, -, h⟩ := h
   exact mem_support_sampleWithG h
 
-/-- **`s`, the revealed values and the claims** cost the label's blocks and ten calls. -/
+/-- **`s`, the revealed values and the claims** cost the label's blocks and five calls. -/
 theorem claimsE_cost (statement : Statement) (indexCom wCom tCom : Commitment) {chain : Chain}
     (h1 : chain.state.length = 40) (h2 : chain.pending = []) (cols : Columns) :
     Common.QueryCostAtMost (claimsE statement indexCom wCom tCom chain cols) envCost
-      (blocks (label indexCom statement).length + 10) := by
+      (blocks (label indexCom statement).length + 5) := by
   unfold claimsE
-  refine cost_bind (a := 2) (b := blocks (label indexCom statement).length + 8)
-    (sampleWithG_cost hashCost_envOps (chainOk_absorbAll h1 h2 (by simp))) (fun _ ↦ ?_) (by omega)
+  refine cost_bind (a := 1) (b := blocks (label indexCom statement).length + 4)
+    (sampleWithG_cost hashCost_envOps h1 h2 (by rw [sent_length]; omega)) (fun _ ↦ ?_) (by omega)
   exact cost_bind (verifyWithG_cost hashCost_envOps _ _ _ _) (fun _ ↦ cost_pure _ 0) (by omega)
 
 /-! ## The honest commitments and openings -/
@@ -766,12 +761,12 @@ def wLazyCalls : Nat := 2 * (2 ^ 21 + 52)
 /-- `W`'s Merkle-lazy opening (`lazyProveE_cost'`, `lazyOpenCost_w`). -/
 def lazyOpenCalls : Nat := 25 * 2 ^ 26 + 2 ^ 20
 
-theorem ownT_le : indexCommitCalls + wLazyCalls + (labelBlocks + 2) + (labelBlocks + 10) + lazyOpenCalls +
+theorem ownT_le : indexCommitCalls + wLazyCalls + (labelBlocks + 1) + (labelBlocks + 5) + lazyOpenCalls +
     indexOpenCalls ≤ envCalls := by
   simp only [indexCommitCalls, wLazyCalls, lazyOpenCalls, envCalls, labelBlocks, indexOpenCalls]
   norm_num
 
-theorem ownW_le : indexCommitCalls + (labelBlocks + 2) + tCommitCallsD + (labelBlocks + 10) + indexOpenCalls +
+theorem ownW_le : indexCommitCalls + (labelBlocks + 1) + tCommitCallsD + (labelBlocks + 5) + indexOpenCalls +
     tOpenCalls ≤ envCalls := by
   simp only [indexCommitCalls, tCommitCallsD, envCalls, labelBlocks, indexOpenCalls, tOpenCalls]
   norm_num
@@ -789,22 +784,22 @@ theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
   simp only [bind_assoc, pure_bind]
   refine phase_bind_cost start (fun (p : Option Spec.Membership.Proof) s ↦ s.2.2 p) _ Q envCalls none hQ
     fun s hs r hr ↦ ?_
-  have hl : ∀ index, blocks (label index s.1).length ≤ labelBlocks := blocks_label_le_two (hst s hs)
+  have hl : ∀ index, blocks (label index s.1).length ≤ labelBlocks := blocks_label_le_one (hst s hs)
   have hown := ownW_le
-  refine (prefixE_bind_cost s.2.1 _ ((labelBlocks + 2) + (tCommitCallsD + ((labelBlocks + 10) + (indexOpenCalls +
+  refine (prefixE_bind_cost s.2.1 _ ((labelBlocks + 1) + (tCommitCallsD + ((labelBlocks + 5) + (indexOpenCalls +
     (tOpenCalls + r))))) fun x ↦ ?_).mono (by omega)
-  refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := tCommitCallsD + ((labelBlocks + 10) + (indexOpenCalls +
-    (tOpenCalls + r)))) ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (hl _) 2))
+  refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := tCommitCallsD + ((labelBlocks + 5) + (indexOpenCalls +
+    (tOpenCalls + r)))) ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (hl _) 1))
     fun ach hach ↦ ?_).mono le_rfl
   obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
-  refine (tCommit_bind_cost _ _ ((labelBlocks + 10) + (indexOpenCalls + (tOpenCalls + r)))
+  refine (tCommit_bind_cost _ _ ((labelBlocks + 5) + (indexOpenCalls + (tOpenCalls + r)))
     fun t ↦ ?_).mono (by omega)
   rcases t with _ | tCommitted
   · simp only [pure_bind]
     exact cost_pure _ _
   · simp only [bind_assoc, pure_bind]
     refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := indexOpenCalls + (tOpenCalls + r))
-      ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 10)) fun c _ ↦ ?_).mono le_rfl
+      ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 5)) fun c _ ↦ ?_).mono le_rfl
     refine cost_bind (indexOpenE_cost _ _) (fun _ ↦ ?_) le_rfl
     exact cost_bind (tProve_cost _ _) (fun _ ↦ hr _) le_rfl
 
@@ -822,9 +817,9 @@ theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
   simp only [bind_assoc, pure_bind]
   refine phase_bind_cost start (fun (p : Option Spec.Membership.Proof) s ↦ s.2.2 p) _ Q envCalls none hQ
     fun s hs r hr ↦ ?_
-  have hl : ∀ index, blocks (label index s.1).length ≤ labelBlocks := blocks_label_le_two (hst s hs)
+  have hl : ∀ index, blocks (label index s.1).length ≤ labelBlocks := blocks_label_le_one (hst s hs)
   have hown := ownT_le
-  refine (prefixE_bind_cost s.2.1 _ (wLazyCalls + ((labelBlocks + 2) + ((labelBlocks + 10) + (lazyOpenCalls +
+  refine (prefixE_bind_cost s.2.1 _ (wLazyCalls + ((labelBlocks + 1) + ((labelBlocks + 5) + (lazyOpenCalls +
     (indexOpenCalls + r))))) fun x ↦ ?_).mono (by omega)
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := length_of_mem_support_draws _ _ masks hmasks
@@ -834,11 +829,11 @@ theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
     show zkAttempts * lazyCommitCost ⟨26, 1⟩ ≤ wLazyCalls
     unfold zkAttempts wLazyCalls
     omega)) (fun made ↦ ?_) le_rfl
-  refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := (labelBlocks + 10) + (lazyOpenCalls + (indexOpenCalls + r)))
-    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (hl _) 2)) fun ach hach ↦ ?_).mono le_rfl
+  refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := (labelBlocks + 5) + (lazyOpenCalls + (indexOpenCalls + r)))
+    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (hl _) 1)) fun ach hach ↦ ?_).mono le_rfl
   obtain ⟨hc1, hc2⟩ := mem_support_alphaE hach
   refine (LeanPcs.Zk.Calls.cost_bind_of_support (b := lazyOpenCalls + (indexOpenCalls + r))
-    ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 10)) fun c _ ↦ ?_).mono le_rfl
+    ((claimsE_cost _ _ _ _ hc1 hc2 _).mono (Nat.add_le_add_right (hl _) 5)) fun c _ ↦ ?_).mono le_rfl
   refine cost_bind (a := lazyOpenCalls) (b := indexOpenCalls + r) ((lazyProveE_cost' _ _ ⟨rfl, rfl⟩ _ _ _).mono (by
     have := lazyOpenCost_w
     show lazyOpenCost ⟨26, 1⟩ ≤ lazyOpenCalls

@@ -54,8 +54,7 @@ noncomputable def fakeProof (statement : Statement) : OracleComp LSpec (Option P
   let tCommitted := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
   let tCom := tCommitted.commitment
-  let (s, _) ← embedE ((ch.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
-    tCom.oodValue]).sampleWith envOps.perm)
+  let (s, _) ← embedE ((ch.absorb (digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith envOps.perm)
   let padding ← lazyOps.lift (Security.Membership.uniformDraw Spec.Chacha.streamPadding paddingCount)
   let cols := blankColumns padding.toArray
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s

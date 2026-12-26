@@ -1,23 +1,28 @@
--- New here: the membership chain's SHAKE256-320 over the indifferentiability simulator.
+-- New here: the membership chain's hash over the indifferentiability simulator.
 module
 
 public import Membership.Zk.Compose.EndClose.SimOk
 public import Base.Keccak.Sponge
 
 /-!
-# The chain's SHAKE256-320 over the simulator
+# The chain's hash over the simulator
 
-The membership chain hashes with SHAKE256-320 (`Spec.Membership.chainHashWith`): its new state is the digest of the
-sponge's last state, its first `40` bytes (`digest320Of`), and its challenge the element of their last `24`
-(`shakeCoord`). Over the indifferentiability simulator:
+The membership chain hashes with the chain's sponge (`Spec.Chain`: SHAKE256's sponge with the domain byte `0x02`): its
+new state is the first `40` bytes of the sponge's last state, its digest (`digest320Of`), and its challenge the
+element of their last `24` (`shakeCoord`; the wide step's first challenge too). Over the indifferentiability
+simulator:
 
 * `prEvent_shakeCoord_eq`: a uniform answer's challenge takes a value with probability at most `2^-192`;
   `prEvent_digest320Of_eq`: its digest, `2^-320`;
-* `absorbInput`, `firstInput`, `runS_shakeAbsorbWith_zero`, `runS_shakeAbsorbWith_succ`: the sponge's calls;
+* `sampleWith_chain`, `sampleTwoWith_chain`: a draw is the chain's sponge, read; `runS_spongeAbsorbWith_zero`,
+  `runS_spongeAbsorbWith_succ`: the sponge's calls; `oneInput`, `firstInput`: the input of a message of one block,
+  the first input of a longer one;
+* **`chainOneCall_le`**: the chain's hash of one block from a new input: its challenge falls in a set as a uniform
+  answer's does;
 * `HFreeAt`: `H` holds no answer at the message an input's path pads with one block more; a call at another input
   keeps it while the input is new (`hFreeAt_step`);
-* **`shakeTwoCalls_le`**: SHAKE256-320 of two blocks from a new first input with `HFreeAt`: its challenge falls in a
-  set as a uniform answer's does, but for `(|edges| + 1) / 2^512`.
+* **`chainTwoCalls_le`**: the chain's hash of two blocks from a new first input with `HFreeAt`: its challenge falls
+  in a set as a uniform answer's does, but for `(|edges| + 1) / 2^512`.
 -/
 
 @[expose] public section
@@ -181,7 +186,7 @@ theorem absorbInput_cap (state : KeccakState) (block : Spec.Bytes) :
   rw [absorbInput, state320_absorbInput]
   rfl
 
-/-- **The first input of SHAKE256 of at least a block**: its first block absorbed from the zero state. -/
+/-- **The first input of a message of at least a block**: its first block absorbed from the zero state. -/
 def firstInput (data : Spec.Bytes) : Common.KState320 :=
   state320Equiv (absorbInput (Vector.replicate 25 0) (data.take rate))
 
@@ -200,39 +205,85 @@ theorem firstInput_inj {a b : Spec.Bytes} (ha : rate ≤ a.length) (hb : rate �
   exact block320_inj (by rw [List.length_take]; exact Nat.min_eq_left ha)
     (by rw [List.length_take]; exact Nat.min_eq_left hb) (Common.absorb_injective _ h)
 
+/-- **The chain's last block** of the remaining `0` to `135` bytes (`Spec.Chain.spongePadBlock` at the chain's domain
+byte). -/
+abbrev chainPad (data : Spec.Bytes) : Spec.Bytes := Spec.Chain.spongePadBlock Spec.Chain.chainDomain data
+
 /-- A last absorption is one simulator step on the padded block. -/
-theorem runS_shakeAbsorbWith_zero (st : KeccakState) (data : Spec.Bytes) (s : RomSim) (c : RomCache) :
-    runS (shakeAbsorbWith lazyOps.perm 0 st data) s c =
+theorem runS_spongeAbsorbWith_zero (st : KeccakState) (data : Spec.Bytes) (s : RomSim) (c : RomCache) :
+    runS (Spec.Chain.spongeAbsorbWith lazyOps.perm Spec.Chain.chainDomain 0 st data) s c =
       (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$>
-        simStep (.forward (state320Equiv (absorbInput st (shakePadBlock data)))) s c := by
-  rw [shakeAbsorbWith, absorbBlockWith, runS_perm]
+        simStep (.forward (state320Equiv (absorbInput st (chainPad data)))) s c := by
+  rw [Spec.Chain.spongeAbsorbWith, absorbBlockWith, runS_perm]
   rfl
 
 /-- Absorbing is a simulator step on the first block, then absorbing the rest. -/
-theorem runS_shakeAbsorbWith_succ (n : Nat) (st : KeccakState) (data : Spec.Bytes) (s : RomSim) (c : RomCache) :
-    runS (shakeAbsorbWith lazyOps.perm (n + 1) st data) s c =
+theorem runS_spongeAbsorbWith_succ (n : Nat) (st : KeccakState) (data : Spec.Bytes) (s : RomSim) (c : RomCache) :
+    runS (Spec.Chain.spongeAbsorbWith lazyOps.perm Spec.Chain.chainDomain (n + 1) st data) s c =
       simStep (.forward (state320Equiv (absorbInput st (data.take rate)))) s c >>= fun w ↦
-        runS (shakeAbsorbWith lazyOps.perm n (state320Equiv.symm w.1.1) (data.drop rate)) w.1.2 w.2 := by
-  rw [shakeAbsorbWith, runS_bind, absorbBlockWith, runS_perm, bind_map_left]
+        runS (Spec.Chain.spongeAbsorbWith lazyOps.perm Spec.Chain.chainDomain n (state320Equiv.symm w.1.1)
+          (data.drop rate)) w.1.2 w.2 := by
+  rw [Spec.Chain.spongeAbsorbWith, runS_bind, absorbBlockWith, runS_perm, bind_map_left]
   rfl
 
-/-- **The chain's hash is SHAKE256's last state, read as its digest.** -/
-theorem chainHashWith_eq {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
+/-- **The chain's state of a message is its sponge's last state, read as its digest.** -/
+theorem chainStateWith_eq {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
     (data : Spec.Bytes) :
-    Spec.Membership.chainHashWith π data =
-      (fun y ↦ Spec.LeanPcs.digestBytes (digest320Of y)) <$> shakeStateWith π data := by
-  simp only [Spec.Membership.chainHashWith, shake256_320With, map_eq_bind_pure_comp, bind_assoc, pure_bind,
-    Function.comp_def]
+    Spec.Chain.chainStateWith π data =
+      (fun y ↦ Spec.LeanPcs.digestBytes (digest320Of y)) <$>
+        Spec.Chain.spongeStateWith π Spec.Chain.chainDomain data := by
+  rw [Spec.Chain.chainStateWith, Spec.Chain.chainRateWith, Functor.map_map]
+  rfl
 
-/-- **A challenge of the chain is SHAKE256 of its state and pending scalars**, read as the challenge and the new
+/-- **A challenge of the chain is its sponge on its state and pending bytes**, read as the challenge and the new
 state. -/
-theorem sampleWith_shake {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
+theorem sampleWith_chain {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
     (ch : Spec.Membership.Chain) :
     ch.sampleWith π = (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (digest320Of y), []⟩ :
-      Spec.Membership.Chain))) <$>
-        shakeStateWith π (ch.state ++ ch.pending.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) := by
-  rw [Spec.Membership.Chain.sampleWith, chainHashWith_eq]
+      Spec.Membership.Chain))) <$> Spec.Chain.spongeStateWith π Spec.Chain.chainDomain (ch.state ++ ch.pending) := by
+  rw [Spec.Membership.Chain.sampleWith, chainStateWith_eq]
   simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def, shakeCoord]
+
+/-- **Two challenges of one step are the chain's sponge on its state and pending bytes**: the first the state's
+challenge, the second the rate's bytes `40 … 63`. -/
+theorem sampleTwoWith_chain {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
+    (ch : Spec.Membership.Chain) :
+    ch.sampleTwoWith π = (fun y ↦ ((shakeCoord y, Spec.elementOfBytes (((Spec.rateBytes y).drop 40).take 24)),
+      (⟨Spec.LeanPcs.digestBytes (digest320Of y), []⟩ : Spec.Membership.Chain))) <$>
+        Spec.Chain.spongeStateWith π Spec.Chain.chainDomain (ch.state ++ ch.pending) := by
+  rw [Spec.Membership.Chain.sampleTwoWith, Spec.Chain.chainRateWith]
+  simp only [map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_def]
+  rfl
+
+/-! ## One block -/
+
+/-- **The input of a message of one block**: its padded block absorbed from the zero state. -/
+def oneInput (data : Spec.Bytes) : Common.KState320 :=
+  state320Equiv (absorbInput (Vector.replicate 25 0) (chainPad data))
+
+theorem oneInput_eq (data : Spec.Bytes) :
+    oneInput data = Common.absorb Common.KState320.zero (block320 (chainPad data)) := by
+  rw [oneInput, absorbInput, state320_absorbInput, state320_zero]
+
+theorem oneInput_cap (data : Spec.Bytes) : (oneInput data).2 = Common.KState320.zero.2 := by
+  rw [oneInput_eq]
+  rfl
+
+/-- **The chain's sponge of one block is one simulator step.** -/
+theorem runS_spongeStateWith_one (data : Spec.Bytes) (hlen : data.length / rate = 0) (σ : RomSim) (c : RomCache) :
+    runS (Spec.Chain.spongeStateWith lazyOps.perm Spec.Chain.chainDomain data) σ c =
+      (fun w ↦ ((state320Equiv.symm w.1.1, w.1.2), w.2)) <$> simStep (.forward (oneInput data)) σ c := by
+  rw [Spec.Chain.spongeStateWith, hlen, runS_spongeAbsorbWith_zero]
+  rfl
+
+/-- **The chain's hash of one block from a new input**: its challenge falls in a set as a uniform answer's does. -/
+theorem chainOneCall_le {σ : RomSim} {c : RomCache} (data : Spec.Bytes) (hlen : data.length / rate = 0)
+    (hf : FreshAt σ c (oneInput data)) (Bad : E → Prop) :
+    Pr{let w ← runS (Spec.Chain.spongeStateWith lazyOps.perm Spec.Chain.chainDomain data) σ c}[
+        Bad (shakeCoord w.1.1)] ≤
+      Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] := by
+  obtain ⟨next, hdist, -⟩ := simStep_fresh hf
+  rw [runS_spongeStateWith_one data hlen, prEvent_map, hdist.prEvent_eq, prEvent_map]
 
 /-! ## A message free in `H` -/
 
@@ -390,29 +441,30 @@ theorem fresh_second {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {x1 r : Com
         have := congrArg List.length e1
         simp at this
 
-/-- **SHAKE256 of two blocks is two simulator steps.** -/
-theorem runS_shakeStateWith_two (data : Spec.Bytes) (hlen : data.length / rate = 1) (σ : RomSim) (c : RomCache) :
-    runS (shakeStateWith lazyOps.perm data) σ c =
+/-- **The chain's sponge of two blocks is two simulator steps.** -/
+theorem runS_spongeStateWith_two (data : Spec.Bytes) (hlen : data.length / rate = 1) (σ : RomSim) (c : RomCache) :
+    runS (Spec.Chain.spongeStateWith lazyOps.perm Spec.Chain.chainDomain data) σ c =
       simStep (.forward (firstInput data)) σ c >>= fun w ↦
         (fun w' ↦ ((state320Equiv.symm w'.1.1, w'.1.2), w'.2)) <$>
-          simStep (.forward (Common.absorb w.1.1 (block320 (shakePadBlock (data.drop rate))))) w.1.2 w.2 := by
-  rw [shakeStateWith, hlen, runS_shakeAbsorbWith_succ]
+          simStep (.forward (Common.absorb w.1.1 (block320 (chainPad (data.drop rate))))) w.1.2 w.2 := by
+  rw [Spec.Chain.spongeStateWith, hlen, runS_spongeAbsorbWith_succ]
   refine bind_congr fun w ↦ ?_
-  rw [runS_shakeAbsorbWith_zero, absorbInput, state320_absorbInput, state320Equiv.apply_symm_apply]
+  rw [runS_spongeAbsorbWith_zero, absorbInput, state320_absorbInput, state320Equiv.apply_symm_apply]
 
-/-- **SHAKE256-320 of two blocks from a new first input**, `H` holding no answer at the two blocks' message: its
+/-- **The chain's hash of two blocks from a new first input**, `H` holding no answer at the two blocks' message: its
 challenge falls in a set as a uniform answer's does, but for `(|edges| + 1) / 2^512` (the first answer's capacity is
 the zero capacity or an edge's input's). -/
-theorem shakeTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Spec.Bytes)
+theorem chainTwoCalls_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (data : Spec.Bytes)
     (hlen : data.length / rate = 1) (hf : FreshAt σ c (firstInput data))
-    (hm : HFreeAt σ c (firstInput data) (block320 (shakePadBlock (data.drop rate)))) (Bad : E → Prop) :
-    Pr{let w ← runS (shakeStateWith lazyOps.perm data) σ c}[Bad (shakeCoord w.1.1)] ≤
+    (hm : HFreeAt σ c (firstInput data) (block320 (chainPad (data.drop rate)))) (Bad : E → Prop) :
+    Pr{let w ← runS (Spec.Chain.spongeStateWith lazyOps.perm Spec.Chain.chainDomain data) σ c}[
+        Bad (shakeCoord w.1.1)] ≤
       ((σ.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 +
         Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] := by
   have hx1cap : (firstInput data).2 = Common.KState320.zero.2 := firstInput_cap data
   obtain ⟨r, β, hch⟩ := chainOf_zero hok hx1cap
   obtain ⟨next, hdist, hnext⟩ := simStep_fresh_rooted hf hch
-  rw [runS_shakeStateWith_two data hlen, (hdist.bind_left _).prEvent_eq, bind_map_left]
+  rw [runS_spongeStateWith_two data hlen, (hdist.bind_left _).prEvent_eq, bind_map_left]
   refine (prEvent_bind_le_prEvent_add _ _ (fun y : Common.KState320 ↦ ¬ RandCap Common.KState320.zero.2 σ.edges y.2)
     _ (ε := Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))]) fun y hy ↦ ?_).trans
       (add_le_add (prEvent_not_randCap_le _ (fun y : Common.KState320 ↦ y.2) prEvent_cap_eq _ _) le_rfl)

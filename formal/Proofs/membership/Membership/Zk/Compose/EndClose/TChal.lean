@@ -6,10 +6,10 @@ public import Membership.Zk.Compose.EndClose.Label
 /-!
 # A challenge of two blocks after a fresh state
 
-The verifier's `t` is SHAKE256-320 of the chain's state (the digest of `s`'s answer) and five scalars, `200` bytes:
-two calls of `π`. Its first input holds the state's 40 bytes (`firstInput_inj`), which a uniform answer makes uniform
-(`prEvent_digest320Of_eq`, `2^-320`); when that input is new and `H` holds no answer at the two blocks' message
-(`HFree`), `t` is a uniform coordinate but rarely (`shakeTwoCalls_le`).
+The verifier's `t` (with `r`, one wide step) is the chain's hash of its state (the digest of `s`'s answer) and the five
+revealed values' bytes, `160` bytes: two calls of `π`. Its first input holds the state's 40 bytes (`firstInput_inj`),
+which a uniform answer makes uniform (`prEvent_digest320Of_eq`, `2^-320`); when that input is new and `H` holds no
+answer at the two blocks' message (`HFree`), `t` is a uniform coordinate but rarely (`chainTwoCalls_le`).
 -/
 
 @[expose] public section
@@ -28,7 +28,7 @@ open scoped ENNReal
 
 /-- **`H` holds no answer at the two blocks' message** of some bytes, at states. -/
 def HFree (σ : RomSim) (c : RomCache) (data : Bytes) : Prop :=
-  HFreeAt σ c (firstInput data) (block320 (shakePadBlock (data.drop rate)))
+  HFreeAt σ c (firstInput data) (block320 (chainPad (data.drop rate)))
 
 /-- An event on which two answers give the same first input has the probability of a uniform digest's value. -/
 theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
@@ -55,7 +55,7 @@ theorem prEvent_firstInput_msg_le (σ : RomSim) (data : Common.KState320 → Byt
     Pr{let y ← $ᵗ Common.KState320}[∃ k ∈ keys, ∃ m, k = .inl m ∧ ∃ r β,
       Common.chainOf σ.chains (firstInput (data y)) = some (r, β) ∧
       Common.padding320.unpad (β ++ [Common.blockTo r (firstInput (data y)),
-        block320 (shakePadBlock ((data y).drop rate))]) = some m] ≤ keys.length * (1 / 2 ^ 320) := by
+        block320 (chainPad ((data y).drop rate))]) = some m] ≤ keys.length * (1 / 2 ^ 320) := by
   have hpt := prEvent_firstInput_le data hdata
   have zc : ∀ y, (firstInput (data y)).2 = Common.KState320.zero.2 := fun y ↦ firstInput_cap _
   refine Common.Interactive.prEvent_exists_mem_list_le _ _ _ fun k _ ↦ hpt _ fun y y' ⟨m, hk, r, β, hch, hm⟩

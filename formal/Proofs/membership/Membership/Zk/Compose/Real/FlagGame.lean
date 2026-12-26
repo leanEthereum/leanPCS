@@ -180,7 +180,7 @@ theorem toOracleComp_flGame {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option
 /-! ## The calls -/
 
 /-- The flagged run's own calls, as the masked prover's (`maskedOwn_le`). -/
-theorem flOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 2) + (tCommitCalls + (2 + ((labelCalls + 8) +
+theorem flOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + (2 + ((labelCalls + 4) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))))) ≤ 2 ^ 90 := by
   simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
     LeanPcs.Zk.Calls.proverCosts, LeanPcs.Zk.Calls.verifierCosts, blocks, grindTries]
@@ -243,8 +243,8 @@ theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars, Spec.Frame.logInvRa
   refine (LeanPcs.queryCostAtMost_map_iff _ _ _ _).mpr ?_
   rcases wres with _ | wC
   · exact cost_pure _ _
-  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 2) ((alphaWithG_cost hashCost_zCost _ _ _).mono
-    (Nat.add_le_add_right (hl _) 2)) fun a ha ↦ ?_
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 1) ((alphaWithG_cost hashCost_zCost _ _ _).mono
+    (Nat.add_le_add_right (hl _) 1)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
   refine liftZ_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
   refine cost_bind (a := tCommitCalls) ((LeanPcs.queryCostAtMost_map_iff _ Prod.fst _ _).mp (by
@@ -253,10 +253,10 @@ theorem maskedFlG_cost (index : Index) (hv : (⟨index.vars, Spec.Frame.logInvRa
   refine (LeanPcs.queryCostAtMost_map_iff _ _ _ _).mpr ?_
   rcases tres with _ | tC
   · exact (cost_pure _ _).mono (Nat.zero_le _)
-  refine cost_bind (a := 2) (sampleWithG_cost hashCost_zCost (chainOk_absorbAll h1 h2 (by simp))) (fun sc ↦ ?_)
+  refine cost_bind (a := 1) (sampleWithG_cost hashCost_zCost h1 h2 (by rw [sent_length]; omega)) (fun sc ↦ ?_)
     le_rfl
-  refine cost_bind (a := labelCalls + 8) ((verifyWithG_cost hashCost_zCost _ _ _ _).mono
-    (Nat.add_le_add_right (hl _) 8)) (fun r ↦ ?_) le_rfl
+  refine cost_bind (a := labelCalls + 4) ((verifyWithG_cost hashCost_zCost _ _ _ _).mono
+    (Nat.add_le_add_right (hl _) 4)) (fun r ↦ ?_) le_rfl
   refine (LeanPcs.queryCostAtMost_map_iff _ _ _ _).mpr ?_
   exact flTail_cost (fun p ↦ zkProveStopH wZkLayout callH callPi wC p grindTries)
     (fun r ↦ indexOpenG callH callPi index idx r) (fun p ↦ zkProveStopH tZkLayout callH callPi tC p grindTries)

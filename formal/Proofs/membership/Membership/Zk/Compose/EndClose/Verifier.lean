@@ -200,9 +200,7 @@ theorem embedE_sampleWith (ch : Chain) :
 theorem embedE_alphaE_verifier (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = hpGame (do
       let chain ← Chain.initWith hpPerm (label indexCom statement)
-      (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
-        wCom.root)).2,
-        wCom.oodValue]).sampleWith hpPerm) := by
+      (chain.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith hpPerm) := by
   rw [alphaE, embedE_bind', hpGame_bind,
     Membership.Completeness.initWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind',
     Membership.Completeness.initWith_natural (fun {_} x ↦ hpGame x) hpGame_pure hpGame_bind]
@@ -277,22 +275,19 @@ theorem verifier_agrees (start : OracleComp ESpec GoodStart) {σ : RomSim} {c : 
     (columnsFrom zg.1.1.1.2.1 zp.1.1.toArray).vC zs.1.1.1
   rw [h5, streamOf, Membership.Completeness.logRows_circuit] at er
   simp only [List.cons_append, List.nil_append] at er
-  obtain ⟨-, -, -, hcl, -⟩ := Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
+  obtain ⟨-, wR, tR, hwR, htR, hcl, -⟩ :=
+    Membership.Completeness.verifyWith_spec π _ _ _ _ _ _ _ _ _ _ _ _ _ (er.trans hr)
+  obtain rfl := Option.some.inj (hwR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
+  obtain rfl := Option.some.inj (htR.symm.trans (Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)))
   dsimp only at hcl
-  have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorbAll
-      [(rootHalves (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none
-        wDataVars)).commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none
-          wDataVars)).commitment.root)).2,
-        (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue]).sampleWith (m := Id)
-            π) = za.1.1 := ea
-  have es' : Id.run ((za.1.1.2.absorbAll
-      [(rootHalves (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none
-        tDataVars)).commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none
-          tDataVars)).commitment.root)).2,
-        (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith (m := Id)
-            π) = zs.1.1 := es
+  have ea' : Id.run (((Id.run (Chain.initWith (m := Id) π (label (indexComOf zi.1.1) zg.1.1.1.1))).absorb
+      (Spec.LeanPcs.digestBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.root ++
+        Spec.elementBytes (zw.1.1.getD (LeanPcs.Zk.LazyCommitted.none wDataVars)).commitment.oodValue)).sampleWith
+          (m := Id) π) = za.1.1 := ea
+  have es' : Id.run ((za.1.1.2.absorb
+      (Spec.LeanPcs.digestBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root ++
+        Spec.elementBytes (zc.1.1.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue)).sampleWith
+          (m := Id) π) = zs.1.1 := es
   rw [ea', es'] at hcl
   exact ⟨_, _, hcl⟩
 

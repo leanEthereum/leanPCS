@@ -33,8 +33,7 @@ section W
 /-- `α`'s chain as the game's calls: the label hashed, `W`'s root and answer absorbed, a challenge. -/
 theorem embedE_alphaE_lazy (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = Chain.initWith lazyOps.perm (label indexCom statement) >>= fun ch ↦
-      (ch.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
-        wCom.oodValue]).sampleWith lazyOps.perm := by
+      (ch.absorb (digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith lazyOps.perm := by
   rw [alphaE, embedE_bind',
     Membership.Completeness.initWith_natural (fun {_} x ↦ embedE x) embedE_pure' embedE_bind', embedE_envOps_perm]
   exact bind_congr fun ch ↦ embedE_sampleWith_lazy _
@@ -84,7 +83,7 @@ theorem commitBoundG_mono {n h N Kl Kl' : Nat} (hK : Kl ≤ Kl') : commitBoundG 
 
 /-- **`α` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
 `α` lies in a set `Bad` (of uniform probability at most `δ`) with probability at most `commitBoundG … (aCalls Q)`, the
-label's term, the challenge's two calls' and `δ`. -/
+label's term, the challenge's and `δ`. -/
 theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     (hQ : StartBudget start (fun s ↦ s.1.2.2) Q) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
@@ -113,7 +112,7 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
     obtain ⟨_, -, _, -, _, -, _, -, he'⟩ := hz'
     rw [he'] at he
     exact he.2
-  · have hb := blocks_label_le_two hst (indexComOf zi.1.1)
+  · have hb := blocks_label_le_one hst (indexComOf zi.1.1)
     gcongr
     exact commitBoundG_mono hb
 
