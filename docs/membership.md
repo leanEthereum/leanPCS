@@ -316,8 +316,8 @@ nonempty `piop_key`, on a degenerate proof; it returns `pcs_statement` of `W`'s,
 ## 8. Tests
 
 - `quotient` (`cargo test --release -p quotient`): `statement_known_answer` (the statement's bytes, from Python's
-  `hashlib`), `circuit::tests::h40_matches` (the circuit's `h40` at every tag), `claims_hold_for_a_witness` (true claims, verified openings,
-  swapped openings and each changed revealed value fail), `absorbed_errors_fail_the_copy_claim` (cheating provers
+  `hashlib`), `circuit::tests::h40_matches` (the circuit's `h40` at every tag), `claims_hold_for_a_witness` (true
+  claims, verified openings, swapped openings and each changed revealed value fail), `absorbed_errors_fail_the_copy_claim` (cheating provers
   absorbing gate, pin, copy or padding errors into `h` or `P`; the negative control refused by `Index::new`),
   `the_tables_are_laid_out` (masks where §6.4 puts them, zero lanes zero), `the_openings_rows_carry_the_masks`,
   `a_degenerate_copy_denominator_is_rejected`, `proofs_are_pinned`; `half`'s pole tests (the closed pair cancels,

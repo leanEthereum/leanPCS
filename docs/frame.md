@@ -93,8 +93,8 @@ three claims itself: off an `h40` collision `L = (c'_1, c'_2, c'_3, c_4, c_5, c_
 
 **Binding the claim.** The label absorbs `k, m, key, msg` before any challenge, so a transcript is tied to its
 statement and its contract; the entry pins the lengths (a header `32, 64` or `60, 40` on a membership frame still
-gives the contract a 322-byte input, the frame less its statement, and it reverts) and an empty `piop_key`. The key is absorbed, not compared with `ADDRESS`: another address with the same code is
-another `piop_id`.
+gives the contract a 322-byte input, the frame less its statement, and it reverts) and an empty `piop_key`. The key
+is absorbed, not compared with `ADDRESS`: another address with the same code is another `piop_id`.
 
 ## 5. What a consumer must know
 
