@@ -156,7 +156,8 @@ theorem spec_levelTail {node sibling : Array Src} {direction : Src} {b : Builder
   have hsize : (tagBlock Spec.Membership.nodeTag ++ (lr.map Prod.fst).toArray ++
       (lr.map Prod.snd).toArray).size = 8 * 112 := by
     simp [tagBlock_size, hlen]
-  refine (spec_shake320Block true hg2.wf hsize (by norm_num) (fun p hp => ?_) (fun _ => ⟨by norm_num, fun p h1 h2 => ?_⟩)).mono
+  refine (spec_shake320Block true hg2.wf hsize (by norm_num) (fun p hp => ?_)
+    (fun _ => ⟨by norm_num, fun p h1 h2 => ?_⟩)).mono
     (Nat.le_refl _) fun out b3 hg3 hout k hk => ⟨fun _ => (hout k hk).1 rfl, (hout k hk).2.congr fun v hv => ?_⟩
   · rw [hsplit]
     split
