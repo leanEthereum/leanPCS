@@ -4,14 +4,15 @@ module
 
 public import Membership.Completeness.BadS
 public import Membership.Soundness.Runs
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # The honest chain's degenerate challenges are fresh bad answers
 
-The chain's every hash is one SHAKE256-320 evaluation of the transcript (`PcsUse.ShakeChain.SRun`), its 40-byte digest
-the state and its last 24 bytes the challenge. `PcsUse.fresh_le` bounds the chance that a message gets its first
-answer in a bad set. **`cBad`**: an answer `d` to a message `m` is bad, given the evaluations `H` before it, when
+The chain's every hash is one SHAKE256-320 evaluation of the transcript (`PcsUse.TranscriptChain.ChainRun`), its
+40-byte digest the state and its last 24 bytes the challenge. `PcsUse.fresh_le` bounds the chance that a message gets
+its first answer in a bad set. **`cBad`**: an answer `d` to a message `m` is bad, given the evaluations `H` before it,
+when
 
 * `badA`: its challenge is a degenerate `α` (`alphaBadC`);
 * `badS`: the message's first 40 bytes are the state of an earlier SHAKE256-320 answer (`prevOf`) whose challenge `α`
@@ -36,7 +37,7 @@ open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
 open Membership.Soundness (pend length_pend length_msg take_msg take_msg_tagged)
-open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf
   card_chalOf_mem_le)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
 
@@ -90,7 +91,7 @@ theorem card_cBad_le (H : Evals) (m : Bytes) :
       have h1 : (Finset.univ.filter fun e : E ↦ e = 1 + chalOf p.2).card ≤ 1 :=
         Finset.card_le_one.mpr fun x hx y hy ↦ (Finset.mem_filter.mp hx).2.trans (Finset.mem_filter.mp hy).2.symm
       convert h.trans (Nat.mul_le_mul_right _ (by convert h1))
-  have hst := PcsUse.ShakeChain.card_stateBad_le H m
+  have hst := PcsUse.TranscriptChain.card_stateBad_le H m
   refine (PcsUse.Chain.card_filter_or _ _).trans ?_
   refine (add_le_add hA ((PcsUse.Chain.card_filter_or _ _).trans (add_le_add hS
     ((PcsUse.Chain.card_filter_or _ _).trans (add_le_add hT hst))))).trans ?_
@@ -103,17 +104,17 @@ theorem cBad_of_state : ∀ H m d, stateBad H m d → cBad H m d :=
 /-! ## The honest chain's degenerate challenges -/
 
 /-- **A degenerate first challenge in the transcript**: a SHAKE256-320 run whose challenge is in `alphaBadC`. -/
-def HitA (T : LeanPcs.PermutationTranscript) : Prop := ∃ x d, SRun T x d ∧ chalOf d ∈ alphaBadC
+def HitA (T : LeanPcs.PermutationTranscript) : Prop := ∃ x d, ChainRun T x d ∧ chalOf d ∈ alphaBadC
 
 /-- **The verifier refusing the honest stream in the transcript**: the prover's chain (`d0, dα, ds`) and the
 verifier's (`d0', dα', ds', dt', dr'`) on the same label and scalars, the stream's `next_u, next_v` the prover's
 `σ_u(s), σ_v(s)`, and the reduction refusing the verifier's challenges. -/
 def HitV (T : LeanPcs.PermutationTranscript) : Prop :=
   ∃ (lab : Bytes) (ws ts : List E) (x c sum : E) (d0 dα ds d0' dα' ds' dt' dr' : Digest320) (words : List K),
-    SRun T lab d0 ∧ SRun T (stateOf d0 ++ pend ws) dα ∧ SRun T (stateOf dα ++ pend ts) ds ∧
-    SRun T lab d0' ∧ SRun T (stateOf d0' ++ pend ws) dα' ∧ SRun T (stateOf dα' ++ pend ts) ds' ∧
-    SRun T (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds), sigmaVE.eval (chalOf ds)]) dt' ∧
-    SRun T (stateOf dt') dr' ∧ ws.length = 3 ∧ ts.length = 3 ∧
+    ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ pend ws) dα ∧ ChainRun T (stateOf dα ++ pend ts) ds ∧
+    ChainRun T lab d0' ∧ ChainRun T (stateOf d0' ++ pend ws) dα' ∧ ChainRun T (stateOf dα' ++ pend ts) ds' ∧
+    ChainRun T (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds), sigmaVE.eval (chalOf ds)]) dt' ∧
+    ChainRun T (stateOf dt') dr' ∧ ws.length = 3 ∧ ts.length = 3 ∧
     claimsAt logRows words (chalOf dα') (chalOf ds') (chalOf dt') (chalOf dr') x c sum (sigmaUE.eval (chalOf ds))
       (sigmaVE.eval (chalOf ds)) = none
 
@@ -132,9 +133,9 @@ theorem hit_bad {T : LeanPcs.PermutationTranscript} (h : HitA T ∨ HitV T) : Pc
   by_contra hno
   rw [not_or] at hno
   obtain ⟨hc, hf⟩ := hno
-  have ans : ∀ {y : Bytes} {d : Digest320}, SRun T y d → answersOf T (y ++ [LeanPcs.shakeTag]) = some d :=
+  have ans : ∀ {y : Bytes} {d : Digest320}, ChainRun T y d → answersOf T (y ++ [LeanPcs.shakeTag]) = some d :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
-  have hitA : ∀ {y : Bytes} {d : Digest320}, SRun T y d → chalOf d ∈ alphaBadC → False := fun hr hb ↦ by
+  have hitA : ∀ {y : Bytes} {d : Digest320}, ChainRun T y d → chalOf d ∈ alphaBadC → False := fun hr hb ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
     exact not_bad_of_born hf b (Or.inl hb)
   rcases h with ⟨x, d, hr, hb⟩ | ⟨lab, ws, ts, x, c, sum, d0, dα, ds, d0', dα', ds', dt', dr', words, h0, hα, hs, h0',

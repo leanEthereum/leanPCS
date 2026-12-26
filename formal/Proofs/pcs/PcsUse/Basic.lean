@@ -268,15 +268,15 @@ theorem length_chainState (d : Spec.Bytes) :
   rw [List.length_take, length_rateBytes]
   rfl
 
-/-- A monad morphism `φ` commutes with the chain's hash (`Spec.Pi1.chainRateWith`, SHAKE256's rate). -/
+/-- A monad morphism `φ` commutes with the chain's hash (`Spec.Pi1.chainRateWith`, the chain sponge's rate). -/
 theorem chainRateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
     (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
     (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
     (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState) (d : Spec.Bytes) :
     φ (Spec.Pi1.chainRateWith π d) = Spec.Pi1.chainRateWith (fun x ↦ φ (π x)) d := by
-  simp only [Spec.Pi1.chainRateWith, Spec.LeanPcs.shakeStateWith,
+  simp only [Spec.Pi1.chainRateWith, Spec.Chain.spongeStateWith,
     LeanPcs.Common.OverPermutation.map_natural φ hpure hbind,
-    LeanPcs.Natural.shakeAbsorbWith_natural φ hbind]
+    LeanPcs.Natural.spongeAbsorbWith_natural φ hbind]
 
 /-- A monad morphism `φ` commutes with the chain's state (`Spec.Pi1.chainStateWith`). -/
 theorem chainStateWith_natural {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]

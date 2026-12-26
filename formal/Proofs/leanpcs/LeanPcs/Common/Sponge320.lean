@@ -4,16 +4,19 @@ public import LeanPcs.Common.Keccak
 public import LeanPcs.Common.Lemmas
 
 /-!
-# SHAKE256 and Keccak-256 as one sponge, read to 320 bits
+# SHAKE256, Keccak-256 and the chain's hash as one sponge, read to 320 bits
 
-leanPCS hashes with SHAKE256-320 and with Keccak-256, two sponges over one permutation that differ
-by the suffix byte of their paddings (`0x1F`, `0x01`). The proofs of the random-oracle model answer
-both by one function on byte strings, the suffix byte kept as the last byte of the input, with
-answers of 320 bits, of which Keccak-256 is the first 256. Here is that function's sponge:
+leanPCS hashes with SHAKE256-320 and with Keccak-256, and the PIOPs' Fiat–Shamir chain with the
+sponge of the domain byte `0x02` (`Spec.Chain`): three sponges over one permutation that differ by
+the suffix byte of their paddings (`0x1F`, `0x01`, `0x02`). The proofs of the random-oracle model
+answer all three by one function on byte strings, the suffix byte kept as the last byte of the
+input, with answers of 320 bits, of which Keccak-256 is the first 256. Here is that function's
+sponge:
 
 * `tagPadBytes`: the padding of an input. An input `x ++ [0x1F]` pads as SHAKE256 pads `x`, an
-  input `x ++ [0x01]` as Keccak-256 pads `x`, and any other input `m` as `m` with the suffix byte
-  `0x06`; the three families are disjoint, and `tagStrip` inverts the padding.
+  input `x ++ [0x01]` as Keccak-256 pads `x`, an input `x ++ [0x02]` as the chain pads `x`, and
+  any other input `m` as `m` with the suffix byte `0x06`; the four families are disjoint, and
+  `tagStrip` inverts the padding.
 * `KState320`: the Keccak state split into a digest part of 40 bytes, 96 more bytes of the rate and
   the capacity, the regrouping `regroup` of the bytes of `KState`'s rate.
 * `padding320`: the lawful padding into blocks of `KState320`, whose last blocks are final
@@ -30,11 +33,11 @@ namespace LeanPcs.Common
 
 /-! ## An input: a message and its suffix byte -/
 
-/-- The suffix byte of the inputs that end with neither `0x1F` nor `0x01`. -/
+/-- The suffix byte of the inputs that end with none of `0x1F`, `0x01`, `0x02`. -/
 def otherSuffix : UInt8 := 0x06
 
-/-- A suffix byte of a hash: SHAKE's `0x1F` or Keccak-256's `0x01`. -/
-def isHashSuffix (t : UInt8) : Bool := t == 0x1F || t == 0x01
+/-- A suffix byte of a hash: SHAKE's `0x1F`, Keccak-256's `0x01` or the chain's `0x02`. -/
+def isHashSuffix (t : UInt8) : Bool := t == 0x1F || t == 0x01 || t == 0x02
 
 /-- **The message and the suffix byte of an input**: an input that ends with a hash's suffix byte
 is the message before it with that byte; any other input is a message with the suffix byte
@@ -63,19 +66,20 @@ theorem tagSplit_concat {t : UInt8} (ht : isHashSuffix t = true) (x : List UInt8
     tagSplit (x ++ [t]) = (x, t) := by
   simp [tagSplit, ht]
 
-/-- The suffix byte of an input is one of three. -/
+/-- The suffix byte of an input is one of four. -/
 theorem tagSplit_suffix (m : List UInt8) :
-    (tagSplit m).2 = 0x1F ∨ (tagSplit m).2 = 0x01 ∨ (tagSplit m).2 = 0x06 := by
+    (tagSplit m).2 = 0x1F ∨ (tagSplit m).2 = 0x01 ∨ (tagSplit m).2 = 0x02 ∨ (tagSplit m).2 = 0x06 := by
   unfold tagSplit
   rcases m.getLast? with _ | t
-  · exact Or.inr (Or.inr rfl)
+  · exact Or.inr (Or.inr (Or.inr rfl))
   · by_cases ht : isHashSuffix t = true
     · simp only [ht, ↓reduceIte]
-      rcases (by simpa [isHashSuffix] using ht : t = 0x1F ∨ t = 0x01) with e | e
+      rcases (by simpa [isHashSuffix, or_assoc] using ht : t = 0x1F ∨ t = 0x01 ∨ t = 0x02) with e | e | e
       · exact Or.inl e
       · exact Or.inr (Or.inl e)
+      · exact Or.inr (Or.inr (Or.inl e))
     · simp only [ht]
-      exact Or.inr (Or.inr rfl)
+      exact Or.inr (Or.inr (Or.inr rfl))
 
 /-- **The padded bytes of an input**: its message padded with its suffix byte. -/
 def tagPadBytes (m : List UInt8) : List UInt8 := padBytesWith (tagSplit m).2 (tagSplit m).1
@@ -85,7 +89,7 @@ def tagStrip (bs : List UInt8) : List UInt8 := tagJoin (stripPadWith bs)
 
 theorem tagStrip_tagPadBytes (m : List UInt8) : tagStrip (tagPadBytes m) = m := by
   have hs : (tagSplit m).2 ≠ 0 := by
-    rcases tagSplit_suffix m with h | h | h <;> rw [h] <;> decide
+    rcases tagSplit_suffix m with h | h | h | h <;> rw [h] <;> decide
   rw [tagStrip, tagPadBytes, stripPadWith_padBytesWith hs]
   exact tagJoin_tagSplit m
 
@@ -175,7 +179,7 @@ theorem card_kState320 : Fintype.card KState320 = 2 ^ 1600 := by
 
 /-! ## The padding and the non-final blocks -/
 
-/-- **The padding of the inputs** of SHAKE256 and Keccak-256 read as one hash of 320 bits: the
+/-- **The padding of the inputs** of SHAKE256, Keccak-256 and the chain read as one hash of 320 bits: the
 padded bytes of the input (`tagPadBytes`) in blocks of 136 bytes, each a digest part of 40 bytes
 and 96 more. -/
 def padding320 : Padding (List UInt8) KBlock320 :=
@@ -210,7 +214,7 @@ theorem not_keccakNF320_of_pad (m : List UInt8) (β : List KBlock320) (B : KBloc
     have := congrArg (List.map regroup.symm) h
     simpa [padding320_pad, List.map_map] using this
   have hs : ¬ ((tagSplit m).2 ^^^ 0x80 < 0x80) := by
-    rcases tagSplit_suffix m with e | e | e <;> rw [e] <;> decide
+    rcases tagSplit_suffix m with e | e | e | e <;> rw [e] <;> decide
   have := not_keccakNF_of_padBytesWith hs _ _ _ h'
   rwa [← keccakNF320_regroup, Equiv.apply_symm_apply] at this
 
@@ -223,8 +227,8 @@ theorem keccakNF320_blockTo (y x : KState320) (h : x.1.2[95] = y.1.2[95]) :
 
 /-! ## The transfer -/
 
-/-- **The two-oracle ROM-to-RPM transfer for SHAKE256 and Keccak-256 read as one hash of 320
-bits**: for a game with an honest part hashing through `H`, an adversary with `H`, `π` and `π⁻¹`,
+/-- **The two-oracle ROM-to-RPM transfer for SHAKE256, Keccak-256 and the chain read as one hash
+of 320 bits**: for a game with an honest part hashing through `H`, an adversary with `H`, `π` and `π⁻¹`,
 and an honest part hashing through `H` and calling `F = π` in a duplex (`Duplex keccakNF320`), of
 cost `q` in all, every event has probabilities in the RPM and in the two-oracle ROM against
 `advS2 padding320 KState320.zero A` within `q² / 2^508`. -/

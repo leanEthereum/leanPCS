@@ -6,7 +6,7 @@ public import Pi2.Sound.CommitFacts
 public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import PcsUse.Chain
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # π2's honest chain: its bad answers
@@ -20,10 +20,10 @@ message `m`, given the evaluations `H` before it, is bad when
   `40` bytes are `α`'s state), and its challenge is a degenerate `t` (`Pi2.Complete.Alg.tBad`) at that `α`, at the
   circuit `H` gives;
 * `leafB`: its state begins a leaf of π1's setup commitment (fixed by the program);
-* `stateBad` (`PcsUse.ShakeChain`): a state used before it was drawn, or an answer repeated.
+* `stateBad` (`PcsUse.TranscriptChain`): a state used before it was drawn, or an answer repeated.
 
 **`card_rBad_le`**: at most `2^157 + 2 |H| + 1` answers (a state is one answer), given that the degenerate `α`s are at
-most `2^26` at every π1 setup commitment. A transcript's births off the bad answers are `PcsUse.ShakeChain`'s
+most `2^26` at every π1 setup commitment. A transcript's births off the bad answers are `PcsUse.TranscriptChain`'s
 (`born_before`, `prevOf_eq`), as `rBad` holds `stateBad`.
 -/
 
@@ -38,7 +38,7 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (Born)
 
 /-! ## The bad answers -/
@@ -91,7 +91,7 @@ theorem card_chal_mem_le (S : Finset E) :
           ⟨chalOf e, (Finset.mem_filter.mp he).2, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
     _ ≤ ∑ x ∈ S, (Finset.univ.filter fun e : Digest320 ↦ chalOf e = x).card := Finset.card_biUnion_le
     _ ≤ ∑ _x ∈ S, 2 ^ 128 := Finset.sum_le_sum fun x _ ↦ by
-          convert PcsUse.ShakeChain.card_chalOf_eq_le x using 2
+          convert PcsUse.TranscriptChain.card_chalOf_eq_le x using 2
     _ = _ := by rw [Finset.sum_const, smul_eq_mul]
 
 open Classical in
@@ -141,7 +141,7 @@ theorem card_leafB_le (H : Evals) (m : Bytes) : (Finset.univ.filter (leafB d pro
             ext s
             simp
           refine PcsUse.Chain.card_exists_le _ L.finite_toSet ?_ _ fun s ↦ by
-            convert PcsUse.ShakeChain.card_stateOf_eq_le s
+            convert PcsUse.TranscriptChain.card_stateOf_eq_le s
           rw [hset, Set.ncard_coe_finset]
           exact List.toFinset_card_le _
     _ ≤ 2 ^ 64 := by rw [Nat.mul_one]; exact Pi2.Sound.length_leafHeads_le _ _
@@ -155,7 +155,7 @@ theorem card_rBad_le (hA : ∀ s, (Pi2.Complete.alphaBad (Security.Recursion.cir
       alphaB d program H m e ∨ tB d program H m e ∨ leafB d program H m e ∨ stateBad H m e :=
     Finset.filter_congr fun _ _ ↦ Iff.rfl
   rw [Fintype.card_subtype, e]
-  have h4 := PcsUse.ShakeChain.card_stateBad_le H m
+  have h4 := PcsUse.TranscriptChain.card_stateBad_le H m
   have h3 := (PcsUse.Chain.card_filter_or (leafB d program H m) _).trans
     (add_le_add (card_leafB_le d program H m) h4)
   have h2 := (PcsUse.Chain.card_filter_or (tB d program H m) _).trans (add_le_add (card_tB_le d program H m) h3)

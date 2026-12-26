@@ -122,11 +122,11 @@ theorem shakeStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.B
     rw [pcsKit_pad, Common.padding320_pad_length, Common.tagSplit_concat (by decide)]
   have hF : Spec.LeanPcs.shakeStateWith fwdF data =
       pcsKit.state.symm <$> Common.absorbAll kitF pcsKit.iv (pcsKit.pad.pad (data ++ [shakeTag])) :=
-    PcsUse.ShakeChain.shakeStateWith_eq_kit fwdF data
+    PcsUse.TranscriptChain.shakeStateWith_eq_kit fwdF data
   have hI : Spec.LeanPcs.shakeStateWith (fun z ↦ (pure (g z) : Id KeccakState)) data =
       pcsKit.state.symm <$> Common.absorbAll (fun y ↦ pcsKit.state <$> (pure (g (pcsKit.state.symm y)) : Id _))
         pcsKit.iv (pcsKit.pad.pad (data ++ [shakeTag])) :=
-    PcsUse.ShakeChain.shakeStateWith_eq_kit _ data
+    PcsUse.TranscriptChain.shakeStateWith_eq_kit _ data
   rw [hF] at hhead
   generalize pcsKit.pad.pad (data ++ [shakeTag]) = bs at hlen hF hI hhead
   have hne : bs ≠ [] := by

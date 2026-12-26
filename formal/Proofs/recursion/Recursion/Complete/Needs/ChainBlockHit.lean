@@ -28,9 +28,9 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.ShakeChain (SRun stateOf chalOf prevOf stateBad length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad length_stateOf)
 open PcsUse.Chain (Born freshBad_mono)
-open PcsUse.ShakeChain (born_before prevOf_eq)
+open PcsUse.TranscriptChain (born_before prevOf_eq)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
 open Pi2.Complete.Alg (wWordsOf comBytes tBadBlock xBadBlock)
 
@@ -47,17 +47,17 @@ theorem WFacts.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e �
 /-- **A degenerate `t` at the block fold.** -/
 def HitTB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320),
-    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ SRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    SRun T (stateOf dα ++ []) dγ ∧ SRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
+    ChainRun T (stateOf dα ++ []) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
     chalOf dt ∈ tBadBlock c w (chalOf dα)
 
 /-- **A degenerate `x` at the block fold.** -/
 def HitXB (T : LeanPcs.PermutationTranscript) (c : Circuit) : Prop :=
   ∃ (s0 reads : Bytes) (wc : Spec.LeanPcs.Commitment) (w : Array K) (dα dγ : Digest320) (seg : Bytes) (dt : Digest320)
     (seg2 : Bytes) (dx : Digest320),
-    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ SRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
-    SRun T (stateOf dα ++ []) dγ ∧ SRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
-    SRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
+    s0.length = 40 ∧ reads.length = 120 ∧ WFacts T c wc w ∧ ChainRun T (s0 ++ (reads ++ comBytes wc)) dα ∧
+    ChainRun T (stateOf dα ++ []) dγ ∧ ChainRun T (stateOf dγ ++ seg) dt ∧ seg.length = 64 ∧
+    ChainRun T (stateOf dt ++ seg2) dx ∧ seg2.length = 96 ∧
     chalOf dx ∈ xBadBlock c w (chalOf dα) (chalOf dγ) (chalOf dt)
 
 theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanPcs.Shape}
@@ -126,15 +126,15 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
   have hR := not_rBad hf
   have hS := rBad_stateBad d program
   have hS' : ∀ H m e, stateBad H m e → rBadB d program H m e := fun H m e h ↦ Or.inl (hS H m e h)
-  have ans : ∀ {y : Bytes} {e : Digest320}, SRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
-  have leafAt : ∀ {y : Bytes} {e : Digest320}, SRun T y e →
+  have leafAt : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e →
       stateOf e ∈ Pi2.Sound.leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) →
       False := fun hr hl ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
     exact not_bad_of_born hf b (Or.inl (Or.inr (Or.inr (Or.inl hl))))
   -- a message after a state, born inside the setup's record, makes that state begin a leaf
-  have inside : ∀ {dp : Digest320} {y seg : Bytes} {e : Digest320} {k : ℕ}, SRun T y dp →
+  have inside : ∀ {dp : Digest320} {y seg : Bytes} {e : Digest320} {k : ℕ}, ChainRun T y dp →
       Born T (stateOf dp ++ seg ++ [LeanPcs.shakeTag]) e k → k < Tc.length → seg.length ≠ 40 → False :=
     fun {dp} {_} {seg} {_} {_} hp b hk hl ↦ by
       have hx : 40 ≤ (stateOf dp ++ seg).length := by rw [List.length_append, length_stateOf]; omega
