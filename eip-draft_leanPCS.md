@@ -192,7 +192,7 @@ The sender:
 
 ### Why a 192-bit field
 
-Unlike leanVM, leanPCS is exposed to the users, i.e. its security cannot easily be raised at a later fork: we target 160 bits from the start. A 192-bit field make 160-bit security possible, and has efficient implementation on modern CPUs. 
+Unlike leanVM, leanPCS is exposed to the users, i.e. its security cannot easily be raised at a later fork: we target 160 bits from the start. A 192-bit field makes 160-bit security possible, and has efficient implementations on modern CPUs. 
 
 ### Why 40-byte hashes and a direct key
 
@@ -266,7 +266,7 @@ Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-b
 
 **Challenge soundness.** A false polynomial identity of total degree $d$ fixed before a uniform challenge over $E$ holds with probability at most $d / 2^{192}$ per attempt. Check for exceptional challenges too: a uniform element of $E$ lies in $K$ with probability $2^{-128}$ and in the largest proper subfield, $\mathrm{GF}(2^{96})$, with probability $2^{-96}$. If a prover can pass whenever the challenge falls in one of these subfields, that event alone bounds the check's security. An application can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
-Unpaid mempool work. Nodes may validate a transaction before any payer approves it, so anyone can make them verify an invalid statement proof, for free. (TODO: Even though verififying a leanVM proof is very cheap, it's not totally free, so we should study this more, and ensure PCS_GAS is correctly priced.)
+**Unpaid mempool work.** Nodes may validate a transaction before any payer approves it, so anyone can make them verify an invalid statement proof, for free. (TODO: Even though verifying a leanVM proof is very cheap, it's not totally free, so we should study this more, and ensure PCS_GAS is correctly priced.)
 
 ## Copyright
 
