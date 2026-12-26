@@ -8,7 +8,7 @@ public import Pi1.Bytes
 /-!
 # The verifier's calls
 
-Over the model's permutation, a chain program laid out in the stream makes one SHAKE256 a round, of the state and
+Over the model's permutation, a chain program laid out in the stream makes one chain hash a round, of the state and
 the round's bytes (`calls_runRoundsW`: `roundsCost`, one call a block of 136 bytes, `LeanPcs.Sound.Calls.blocks`); reads
 and checks make none. π1's verifier adds the contract's IV and the seed (`calls_verifyWith`); its reduction, being
 observationally the chain program, makes the program's calls (`calls_of_obsEq`).
@@ -61,17 +61,17 @@ theorem absorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]
     exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ absorbWith_calls n s' _
 
-theorem shakeAbsorbWith_calls : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
-    Calls (Spec.LeanPcs.shakeAbsorbWith Rpm.queryPermutation n s d) (n + 1)
+theorem spongeAbsorbWith_calls (t : UInt8) : ∀ (n : ℕ) (s : KeccakState) (d : Bytes),
+    Calls (Spec.Chain.spongeAbsorbWith Rpm.queryPermutation t n s d) (n + 1)
   | 0, _, _ => ⟨le_rfl, fun _ ↦ trivial⟩
   | n + 1, s, d => by
     rw [show n + 1 + 1 = 1 + (n + 1) by omega]
-    exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ shakeAbsorbWith_calls n s' _
+    exact calls_bind ⟨le_rfl, fun _ ↦ trivial⟩ fun s' ↦ spongeAbsorbWith_calls t n s' _
 
 /-- `chainRateWith` makes one call a block of the input. -/
 theorem chainRateWith_calls (d : Bytes) :
     Calls (chainRateWith Rpm.queryPermutation d) (LeanPcs.Sound.Calls.blocks d.length) :=
-  (calls_map_iff _ _ _).mpr (shakeAbsorbWith_calls _ _ _)
+  (calls_map_iff _ _ _).mpr (spongeAbsorbWith_calls _ _ _ _)
 
 /-- `chainStateWith` makes one call a block of the input. -/
 theorem chainStateWith_calls (d : Bytes) :
@@ -150,7 +150,7 @@ theorem always_of_ok {α : Type} {p : ChannelM Rpm.Comp α} {c : KeccakChannel}
   rw [← PcsUse.fst_recorded (runC p Rpm.queryPermutation c)]
   exact always_map (PcsUse.Always.mono (fun q hq a ha ↦ ⟨q.2, hq a ha⟩) h)
 
-/-- **The rounds' calls**: one SHAKE256 a round, of the state and the round's bytes. -/
+/-- **The rounds' calls**: one chain hash a round, of the state and the round's bytes. -/
 def roundsCost (L : Layout) : ℕ → List RoundSpec → ℕ
   | _, [] => 0
   | j, s :: rs => LeanPcs.Sound.Calls.blocks (stateBytes + L.roundBytes j s) + roundsCost L (j + 1) rs

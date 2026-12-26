@@ -10,7 +10,7 @@ public import Pi1.Complete.Phase.Flock
 The writer's last draw before the point draw is Flock's lincheck's last challenge; after it Flock's prover sends its
 `64` slices (`1536` bytes) and the writer after `C2`'s commitment its root and out-of-domain answer (`64` bytes). So, at
 a function `g`, the writer before `C2`'s commitment ends with at least `1536` bytes not absorbed (**`front_tailed`**),
-and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more than one block of SHAKE256's rate.
+and the point draw hashes at least `136` bytes (**`absorbing_length_ge`**): more than one block of the sponge's rate.
 -/
 
 @[expose] public section

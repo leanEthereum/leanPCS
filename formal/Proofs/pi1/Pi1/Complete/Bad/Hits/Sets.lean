@@ -11,7 +11,7 @@ public import Pi1.Sound.Rate.Fresh
 
 The bus draw hashes one block (`128` bytes, below the `136`-byte rate: the state, the six counts, `C1`'s root and
 its out-of-domain answer): the permutation's input is the block of the message (`blockOf`,
-`shakeStateWith_single`). The output's rate holds the challenges (`chalsOfState`). The bad edges:
+`spongeStateWith_single`). The output's rate holds the challenges (`chalsOfState`). The bad edges:
 
 * **`BetaEdge bind program`**: the input is the block of a `128`-byte message (a bus message: the state, the six
   counts, `C1`'s root at bytes `64 … 104`, its out-of-domain answer), the trace the older edges bind to that root
@@ -40,13 +40,13 @@ open Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Rate
 block). -/
 def blockOf (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
-    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (Spec.LeanPcs.shakePadBlock data) i
+    F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (Spec.Chain.spongePadBlock Spec.Chain.chainDomain data) i
   else F1600.lane (Vector.replicate 25 0) i
 
 /-- **A message of one block is hashed by one call**, on its block. -/
-theorem shakeStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)
-    (h : data.length < rate) : Spec.LeanPcs.shakeStateWith π data = π (blockOf data) := by
-  unfold Spec.LeanPcs.shakeStateWith
+theorem spongeStateWith_single {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (data : Spec.Bytes)
+    (h : data.length < rate) : Spec.Chain.spongeStateWith π Spec.Chain.chainDomain data = π (blockOf data) := by
+  unfold Spec.Chain.spongeStateWith
   rw [Nat.div_eq_of_lt h]
   rfl
 

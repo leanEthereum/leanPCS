@@ -11,7 +11,7 @@ public import Spec.Evm.Graph
 `crates/leanvm/univariate/src/contract.rs` (`record_verifier_with`, `calls`): π1-rec4's verifier (`reduce`) run on
 the recording scalar. A scalar is a node of a graph, its operands earlier nodes; every operation of the verifier
 appends its node (hash-consed: one node per distinct operation), folding constants as the Rust's `Sym` does; every
-read of the stream is a node at its byte offset, every challenge a node of the SHAKE256 chain. The graph is what
+read of the stream is a node at its byte offset, every challenge a node of the chain. The graph is what
 π2's circuit is compiled from. `Data/Graph.lean` holds the Rust's recording at the reference shape;
 `pi1-differential` compares it with this one.
 -/

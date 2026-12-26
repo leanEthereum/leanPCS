@@ -10,9 +10,9 @@ import Base.Facts
 
 The honest tail as forward calls (`tailG fwdF`), at a function `g`: its staged prover commits `C1` and the setup,
 makes the seed, runs the writer before `C2`'s commitment (`front`), commits `C2`, then the writer after it (`back`),
-whose first steps write `C2`'s root and out-of-domain answer and draw the point (`sampleWideW … 5`): SHAKE256 of the
-channel's absorbed bytes. Each step, as forward calls, has at `g` the value of the step in `Id` at `g`, its tape kept
-(`evalAt_commit`, `evalAt_seedOf`, `evalAt_front`), so **the point draw's forward calls are the honest tail's**
+whose first steps write `C2`'s root and out-of-domain answer and draw the point (`sampleWideW … 5`): the chain's hash
+of the channel's absorbed bytes. Each step, as forward calls, has at `g` the value of the step in `Id` at `g`, its tape
+kept (`evalAt_commit`, `evalAt_seedOf`, `evalAt_front`), so **the point draw's forward calls are the honest tail's**
 (`pointSponge_mem_tail`), given the honest run's values at `g` up to `C2`'s commitment.
 -/
 
@@ -113,12 +113,12 @@ theorem mem_writer_bind_right {p : WriterM FComp α} {f : α → WriterM FComp �
   rw [StateT.run_bind]
   exact mem_fwdLog_bind_right g hp h
 
-/-- **The point draw's sponge in the writer after `C2`'s commitment**: its SHAKE256 of the channel's absorbed
+/-- **The point draw's sponge in the writer after `C2`'s commitment**: its chain hash of the channel's absorbed
 bytes, after `C2`'s root and out-of-domain answer. -/
 theorem mem_back (shape : Shape) (seed publicInput : Bytes) (trace : Trace) (c1w fw : Array K) (c2 : C2Data)
     (alphas : List E) (beta : E) (c2com : Spec.LeanPcs.Commitment) (c : KeccakChannel) (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF (((c.write (Spec.LeanPcs.digestBytes c2com.root)).write
-      (scalarBytes c2com.oodValue)).absorbing)) t) :
+    (h : y ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain
+      (((c.write (Spec.LeanPcs.digestBytes c2com.root)).write (scalarBytes c2com.oodValue)).absorbing)) t) :
     y ∈ fwdLog g ((back fwdF shape seed publicInput trace c1w fw c2 alphas beta c2com).run c) t := by
   rw [Glue.back_eq]
   refine mem_writer_bind_left g ?_
@@ -135,7 +135,7 @@ end Writer
 
 /-- **The point draw's forward calls are the honest tail's**: given the honest run's values at `g` up to `C2`'s
 commitment (the trace, `C1`'s and the setup's commitments, the seed, the writer before `C2`'s commitment and its
-channel `cF`, `C2`'s commitment), every forward input of the point draw's SHAKE256 (of the channel `cF` after `C2`'s
+channel `cF`, `C2`'s commitment), every forward input of the point draw's chain hash (of the channel `cF` after `C2`'s
 root and out-of-domain answer) is one of the honest tail's at `g`. -/
 theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Deployment)
     (commitment : Spec.LeanPcs.Commitment) (choice : CompletenessChoice) {trace : Trace}
@@ -155,7 +155,7 @@ theorem pointSponge_mem_tail (g : KeccakState → KeccakState) (deployment : Dep
       =
       some c2c)
     (t : List ℕ) {y : KeccakState}
-    (h : y ∈ fwdLog g (Spec.LeanPcs.shakeStateWith fwdF
+    (h : y ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain
       (((cF.write (Spec.LeanPcs.digestBytes c2c.commitment.root)).write
       (scalarBytes c2c.commitment.oodValue)).absorbing)) t) :
     y ∈ fwdLog g (tailG fwdF deployment commitment choice) t := by

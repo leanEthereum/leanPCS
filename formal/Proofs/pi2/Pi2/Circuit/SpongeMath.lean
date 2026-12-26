@@ -12,11 +12,12 @@ public import Pi2.Eval.Circuit.SpongeMath
 # The Keccak sponges, bit by bit
 
 Spec's sponges at Keccak-f[1600] with a suffix byte `t` (`LeanPcs.Protocol.Rpm.absorbSuffixWith`: Keccak-256's
-`Spec.keccakStateWith` at `0x01`, `keccakStateWith_eq`; the transcript chain's SHAKE256, `Spec.LeanPcs.shakeStateWith`,
-at `0x1F`, `shakeStateWith_eq`) block by block (`spongeAfter`: the state after each block), and each block's input bit
-by bit: the state before XOR the padded message's bit (`padBit`, pad10*1 with `t … 0x80` as
-`crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes it) in the rate (`sbit_absorbInput`, `bitOf_blockOf`).
-A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`bitOf`), as the circuit's messages hold them.
+`Spec.keccakStateWith` at `0x01`, `keccakStateWith_eq`; SHAKE256, `Spec.LeanPcs.shakeStateWith`, at `0x1F`,
+`shakeStateWith_eq`; the transcript chain's at `0x02`, `chainSponge_eq`) block by block (`spongeAfter`: the state
+after each block), and each block's input bit by bit: the state before XOR the padded message's bit (`padBit`, pad10*1
+with `t … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes it) in the rate (`sbit_absorbInput`,
+`bitOf_blockOf`). A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`bitOf`), as the circuit's messages hold
+them.
 -/
 
 @[expose] public section
@@ -109,12 +110,19 @@ theorem keccakStateWith_eq (data : Spec.Bytes) :
   rw [← absorbSuffixWith_eq]
   exact congrArg Id.run (absorbWith_eq_absorbSuffixWith _ _ _ _)
 
-/-- **Spec's SHAKE256 sponge (the transcript chain's) is `spongeAfter` at `0x1F`, at the last block.** -/
+/-- **Spec's SHAKE256 sponge (the claim hashes') is `spongeAfter` at `0x1F`, at the last block.** -/
 theorem shakeStateWith_eq (data : Spec.Bytes) :
     Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data) =
       spongeAfter Spec.Pi2.Compile.shakeDomain data (data.length / 136) := by
   rw [← absorbSuffixWith_eq]
   exact congrArg Id.run (LeanPcs.shakeAbsorbWith_eq _ _ _ _)
+
+/-- **Spec's chain sponge (the transcript chain's, `Spec.Chain`) is `spongeAfter` at `0x02`, at the last block.** -/
+theorem chainSponge_eq (data : Spec.Bytes) :
+    Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm Spec.Chain.chainDomain data) =
+      spongeAfter Spec.Chain.chainDomain data (data.length / 136) := by
+  rw [← absorbSuffixWith_eq]
+  exact congrArg Id.run (LeanPcs.spongeAbsorbWith_eq _ _ _ _ _)
 
 /-! ## Bits -/
 

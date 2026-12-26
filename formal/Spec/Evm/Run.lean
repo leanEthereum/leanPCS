@@ -1,6 +1,7 @@
 module
 
 public import Spec.Evm.Graph
+public import Spec.Chain
 
 /-!
 # Running a graph
@@ -90,13 +91,14 @@ def weightAt (point onePlusR map : List E) : E :=
       (fun g i ↦ g.modify (2 * step * i) (· + squareN fj.1 (2 * step * i) * g.getD (2 * step * i + step) 0)) g
   (map.zipIdx.foldl stage twisted.toArray).getD 0 0
 
-/-- **A node's value**: a word, or a SHAKE256-320 hash's state. -/
+/-- **A node's value**: a word, or a chain hash's state (`shake`: the sponge's state after the hash, the chain's
+sponge with the domain byte `0x02`, `Spec.Chain`). -/
 inductive Value where
   | word (w : Nat)
   | shake (s : KeccakState)
   deriving Inhabited
 
-/-- A value's word: a SHAKE256 hash's is the bytes `8 .. 40` of its rate, big-endian (`MLOAD` of the sponge buffer at
+/-- A value's word: a chain hash's is the bytes `8 .. 40` of its rate, big-endian (`MLOAD` of the sponge buffer at
 8: its low 192 bits the 40-byte digest's last 24 bytes). -/
 def Value.toWord : Value → Nat
   | .word w => w
@@ -107,8 +109,8 @@ def Value.rate : Value → Bytes
   | .word _ => []
   | .shake s => rateBytes s
 
-/-- A value's 40 bytes as a SHAKE256-320 chain's state: a SHAKE256 hash's digest; a word's 32 bytes otherwise (never,
-in a recorded graph). -/
+/-- A value's 40 bytes as the chain's state: a chain hash's first 40 bytes; a word's 32 bytes otherwise (never, in a
+recorded graph). -/
 def Value.state : Value → Bytes
   | .shake s => (rateBytes s).take 40
   | v => wordBytes v.toWord
@@ -128,10 +130,11 @@ def stepWith (g : Graph) (data : Bytes) (vals : Array Value) : Node → m Value
   | .mul a b => pure (.word (fieldMul (wordAt vals a) (wordAt vals b)))
   | .frob a => pure (.word (frobWord (wordAt vals a)))
   | .hash s fr upto =>
-    Value.shake <$> LeanPcs.shakeStateWith π ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
-  | .shakeSeed => Value.shake <$> LeanPcs.shakeStateWith π (g.seedPrefix ++ bytesAt data 0 g.seedLen)
+    Value.shake <$> Chain.spongeStateWith π Chain.chainDomain
+      ((vals.getD s (.word 0)).state ++ bytesAt data fr (upto - fr))
+  | .shakeSeed => Value.shake <$> Chain.spongeStateWith π Chain.chainDomain (g.seedPrefix ++ bytesAt data 0 g.seedLen)
   | .shakeAbsorb s scalars =>
-    Value.shake <$> LeanPcs.shakeStateWith π
+    Value.shake <$> Chain.spongeStateWith π Chain.chainDomain
       ((vals.getD s (.word 0)).state ++ scalars.flatMap fun i ↦ wordBytes (wordAt vals i))
   | .low h => pure (.word (wordAt vals h &&& (2 ^ 192 - 1)))
   | .wide h k => pure (.word (beNat (((vals.getD h (.word 0)).rate.drop (16 + 24 * k)).take 24)))

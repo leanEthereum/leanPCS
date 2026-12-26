@@ -55,7 +55,7 @@ theorem hitV_hit {d : Spec.Recursion.Deployment} {program : Spec.KeccakVm.Progra
     {c : Circuit} (S : Pi2.Piop.Shape c) (h16 : minLogStack ≤ c.logN) (h24 : c.logN ≤ 24) (hl3 : c.logRow = 3)
     (hc : ¬ PcsUse.CapBad T) (hf : ¬ FreshBad (rBad d program) T) (h : HitV T c) : HitA T c ∨ HitT T c := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d0', sts, hreads, h0, h1, h2, h3, h0', hch, hv⟩ := h
-  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.chainTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have uniq : ∀ {y : Bytes} {a b : Digest320}, ChainRun T y a → ChainRun T y b → a = b :=
     fun ha hb ↦ Option.some.inj ((ans ha).symm.trans (ans hb))
