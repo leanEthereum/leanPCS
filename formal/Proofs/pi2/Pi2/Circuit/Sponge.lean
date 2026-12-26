@@ -12,11 +12,11 @@ public import Pi2.Eval.Circuit.Sponge
 first block (and zeros), a later block's reads the previous permutation's outputs XOR the block (at a fused bit's own
 XOR slot, in an XOR unit, or unchanged). `chainOk`, an evaluable check against the circuit and its flow, asks that
 every input cell of each block's Keccak-f instance hold a value whose linear form is that: the message's bit (pad10*1
-past its end, its first byte `pad`: Keccak-256's `0x01`, SHAKE256's `0x1F`, the chain's `0x02`), plus, after block `0`, one atom
-produced at the previous instance's output slot. Then on a satisfying witness whose message values are the bits of a
-byte string (`chain_sound`), each instance outputs Spec's sponge state after its block (`spongeAfter pad`), its last
-that of `Spec.keccakStateWith`, `Spec.LeanPcs.shakeStateWith` or `Spec.Chain.spongeStateWith`. A Keccak-f instance is read through
-its input and output positions (`InstIO`), D8t's and S32's alike (`runInsts`, `runInsts_sound`).
+past its end, its first byte `pad`: Keccak-256's `0x01`, SHAKE256's `0x1F`, the chain's `0x02`), plus, after block `0`,
+one atom produced at the previous instance's output slot. Then on a satisfying witness whose message values are the bits
+of a byte string (`chain_sound`), each instance outputs Spec's sponge state after its block (`spongeAfter pad`), its
+last that of `Spec.keccakStateWith`, `Spec.LeanPcs.shakeStateWith` or `Spec.Chain.spongeStateWith`. A Keccak-f instance
+is read through its input and output positions (`InstIO`), D8t's and S32's alike (`runInsts`, `runInsts_sound`).
 -/
 
 @[expose] public section

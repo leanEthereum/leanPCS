@@ -8,8 +8,8 @@ public import Pi1.Complete.Bad.Y.Edge
 /-!
 # A sponge chain's first input
 
-The chain's sponge over at least `136` bytes is a chain of calls (`sponge_chain_hd`); its first call's input is the first
-block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of the forward inputs
+The chain's sponge over at least `136` bytes is a chain of calls (`sponge_chain_hd`); its first call's input is the
+first block XORed into the zero state (**`firstIn`**, `absorbBlockWith`), the first of the forward inputs
 (`fwdLog_sponge_head`), so the chain's `x_0` (**`spongeStateWith_chain_hd`**). Its rate holds the block
 (`rateBytes_firstIn`), so its first challenge is the message's bytes `16 … 40` read as a scalar (**`p0Of_firstIn`**).
 -/
@@ -22,8 +22,8 @@ open LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol LeanPcs.Field
 open Spec.Pi1 PcsUse.Rate
 open PcsUse.Honest (FComp evalAt fwdF evalAt_bind evalAt_fwdF)
 
-/-- **The first call's input of the chain's sponge over a message of at least a block**: its first `136` bytes XORed into
-the zero state's rate. -/
+/-- **The first call's input of the chain's sponge over a message of at least a block**: its first `136` bytes XORed
+into the zero state's rate. -/
 def firstIn (data : Spec.Bytes) : KeccakState :=
   Vector.ofFn fun i ↦ if i.val < 17 then
     F1600.lane (Vector.replicate 25 0) i ^^^ littleEndianLane (data.take rate) i
@@ -31,7 +31,8 @@ def firstIn (data : Spec.Bytes) : KeccakState :=
 
 /-- **The first forward input** of the chain's sponge over at least a block is `firstIn`. -/
 theorem fwdLog_sponge_head (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
-    (t : List ℕ) : (fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain data) t).head? = some (firstIn data) := by
+    (t : List ℕ) :
+    (fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain data) t).head? = some (firstIn data) := by
   unfold Spec.Chain.spongeStateWith
   obtain ⟨k, hk⟩ : ∃ k, data.length / rate = k + 1 :=
     ⟨data.length / rate - 1, by have : 1 ≤ data.length / rate := Nat.div_pos hd (by decide); omega⟩
@@ -114,9 +115,11 @@ theorem sponge_chain_hd (g : KeccakState → KeccakState) :
 /-- **The chain sponge's state over a function is the end of its chain of calls**, the chain's first call `firstIn`. -/
 theorem spongeStateWith_chain_hd (g : KeccakState → KeccakState) (data : Spec.Bytes) (hd : 136 ≤ data.length)
     (t : List ℕ) :
-    ∃ (n : ℕ) (x : ℕ → KeccakState), 0 < n ∧ (∀ i ≤ n, x i ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain data) t) ∧
+    ∃ (n : ℕ) (x : ℕ → KeccakState), 0 < n ∧
+      (∀ i ≤ n, x i ∈ fwdLog g (Spec.Chain.spongeStateWith fwdF Spec.Chain.chainDomain data) t) ∧
       capOf (x 0) = capZero ∧ (∀ i < n, capOf (x (i + 1)) = capOf (g (x i))) ∧
-      Id.run (Spec.Chain.spongeStateWith (fun z ↦ pure (g z)) Spec.Chain.chainDomain data) = g (x n) ∧ x 0 = firstIn data := by
+      Id.run (Spec.Chain.spongeStateWith (fun z ↦ pure (g z)) Spec.Chain.chainDomain data) = g (x n) ∧
+        x 0 = firstIn data := by
   have hhead := fwdLog_sponge_head g data hd t
   have hlen : (pcsKit.pad.pad (data ++ [chainTag])).length = data.length / 136 + 1 := by
     rw [pcsKit_pad, Common.padding320_pad_length, Common.tagSplit_concat (by decide)]

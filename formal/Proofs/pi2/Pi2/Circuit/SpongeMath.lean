@@ -12,11 +12,12 @@ public import Pi2.Eval.Circuit.SpongeMath
 # The Keccak sponges, bit by bit
 
 Spec's sponges at Keccak-f[1600] with a suffix byte `t` (`LeanPcs.Protocol.Rpm.absorbSuffixWith`: Keccak-256's
-`Spec.keccakStateWith` at `0x01`, `keccakStateWith_eq`; the transcript chain's SHAKE256, `Spec.LeanPcs.shakeStateWith`,
-at `0x1F`, `shakeStateWith_eq`; the chain's at `0x02`, `chainSponge_eq`) block by block (`spongeAfter`: the state after each block), and each block's input bit
-by bit: the state before XOR the padded message's bit (`padBit`, pad10*1 with `t … 0x80` as
-`crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes it) in the rate (`sbit_absorbInput`, `bitOf_blockOf`).
-A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`bitOf`), as the circuit's messages hold them.
+`Spec.keccakStateWith` at `0x01`, `keccakStateWith_eq`; SHAKE256, `Spec.LeanPcs.shakeStateWith`, at `0x1F`,
+`shakeStateWith_eq`; the transcript chain's at `0x02`, `chainSponge_eq`) block by block (`spongeAfter`: the state
+after each block), and each block's input bit by bit: the state before XOR the padded message's bit (`padBit`, pad10*1
+with `t … 0x80` as `crates/leanvm/rec/src/circuit/keccak.rs`'s `bit_of` writes it) in the rate (`sbit_absorbInput`,
+`bitOf_blockOf`). A byte string's bit `i` is bit `i mod 8` of byte `i / 8` (`bitOf`), as the circuit's messages hold
+them.
 -/
 
 @[expose] public section

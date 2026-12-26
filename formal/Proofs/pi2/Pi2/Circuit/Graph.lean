@@ -19,7 +19,7 @@ stream the witness's free bits and free limbs spell (`streamOf`).
 statement word is its packed limb; a hashed read's limbs pack its stream bytes' bits, a read never hashed is a
 24-byte scalar owning its bytes; a sum's limbs are the operands' sums (an `e-add` unit), a product's an `e-mul` unit's
 of the operands' limbs; a challenge's limbs pack its state's (or rate's) bytes; a bit field packs the field's
-bits; a seed's or a hash's SHAKE256 is a checked chain of Keccak-f instances (`Sponge.chainOk`) on its message, its
+bits; a seed's or a hash's chain sponge is a checked chain of Keccak-f instances (`Sponge.chainOk`) on its message, its
 state bits the last instance's outputs. `nodes_ok` proves every live node holds its value, by induction over the
 nodes.
 -/
