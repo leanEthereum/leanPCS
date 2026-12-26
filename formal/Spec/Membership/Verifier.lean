@@ -28,9 +28,9 @@ scalar has a third limb, and a degenerate challenge (a zero among `1 + w_k(s)`, 
 same values.
 
 **The PIOP contract's function** (`verifyFrameAt`): on `claim ‖ transcript` (322 bytes: `32, 40`, the key, `msg`, then
-the stream as sent: `W`'s root (40 bytes) and answer (24), `T`'s, the five revealed values) it returns `pcs_statement` of the three claims, or reverts: input
-of another length, other lengths than `32, 40`, a nonempty `piop_key`, a proof the verifier rejects. (It also
-reverts on value, which a pure call never carries.)
+the stream as sent: `W`'s root (40 bytes) and answer (24), `T`'s, the five revealed values) it returns
+`pcs_statement` of the three claims, or reverts: input of another length, other lengths than `32, 40`, a nonempty
+`piop_key`, a proof the verifier rejects. (It also reverts on value, which a pure call never carries.)
 -/
 
 @[expose] public section

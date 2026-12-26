@@ -181,6 +181,18 @@ theorem chanMap_sampleWith : chanMap φ (sampleWith (m := m) π) = sampleWith (m
   exact bind_congr fun _ ↦ chanMap_pure φ hpure _
 
 include hpure hbind in
+/-- `samplePairWith π`, mapped by `φ`, is `samplePairWith (φ ∘ π)`. -/
+theorem chanMap_samplePairWith :
+    chanMap φ (samplePairWith (m := m) π) = samplePairWith (m := n) (fun x ↦ φ (π x)) := by
+  unfold samplePairWith
+  rw [chanMap_bind φ hpure hbind, chanMap_get φ hpure]
+  refine bind_congr fun c ↦ ?_
+  rw [chanMap_bind φ hpure hbind, chanMap_lift φ hpure hbind, PcsUse.chainRateWith_natural φ hpure hbind]
+  refine bind_congr fun out ↦ ?_
+  rw [chanMap_bind φ hpure hbind, chanMap_set φ hpure]
+  exact bind_congr fun _ ↦ chanMap_pure φ hpure _
+
+include hpure hbind in
 /-- D8t's reduction over `π`, mapped by `φ`, is the reduction over `φ ∘ π`. -/
 theorem chanMap_reduceValuesWith (spec : VerifierSpec) (head : Head) :
     chanMap φ (reduceValuesWith (m := m) π spec head) = reduceValuesWith (m := n) (fun x ↦ φ (π x)) spec head := by
@@ -205,9 +217,9 @@ theorem chanMap_reduceAnyWith (spec : VerifierSpec) (statement : List E) :
     chanMap φ (reduceAnyWith (m := m) π spec statement) = reduceAnyWith (m := n) (fun x ↦ φ (π x)) spec statement := by
   unfold reduceAnyWith
   simp only [chanMap_bind φ hpure hbind, chanMap_readPublic φ hpure hbind, chanMap_nextRoot φ hpure hbind,
-    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind]
+    chanMap_nextScalar φ hpure hbind, chanMap_sampleWith φ hpure hbind, chanMap_samplePairWith φ hpure hbind]
   refine bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦
-    bind_congr fun _ ↦ bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
+    bind_congr fun _ ↦ bind_congr fun _ ↦ ?_
   split
   · exact chanMap_reduceValuesWith φ hpure hbind π spec _
   · exact chanMap_reduceBlockWith φ hpure hbind π spec _

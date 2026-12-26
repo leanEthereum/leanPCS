@@ -1,9 +1,9 @@
 // Adapted from this repository's crates/membership/evm/src/codegen.rs (itself adapted from leanVM
 // (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6): the same compilation of
 // a recorded graph to straight-line code, a value used once left on the stack and a shared one kept in a memory slot
-// reused after its last read; here for leanVM's verifier: the transcript absorbs runs of calldata, a check is of zero
-// or of nonzero, commitments come from calldata or storage, every byte of code carries the phase it computes, and a
-// measuring build that never reverts. The compilation and the assembly are now `crates/evm_link`'s (`front`, and
+// reused after its last read; here for leanVM's verifier: the transcript absorbs runs of calldata, a wide draw's
+// challenges are copied out of the sponge by their hash's code, a check is of zero or of nonzero, commitments come from
+// calldata or storage, every byte of code carries the phase it computes, and a measuring build that never reverts. The compilation and the assembly are now `crates/evm_link`'s (`front`, and
 // `assemble`), this file the code of each node, the entry and the outputs. MIT OR Apache-2.0; see AGENTS.md.
 //! A recorded graph as EVM bytecode, one contract ([`compile`]).
 
@@ -12,12 +12,12 @@ use evm_link::chain::CHAIN_DOMAIN;
 use evm_link::front::{self, Check, Dag, Piece, Source};
 pub use evm_link::op::word;
 use evm_link::op::{
-    AND, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, OR, POP, PUSH0, SHR, XOR, push, push_usize,
+    AND, CALLDATALOAD, CALLDATASIZE, CALLVALUE, FIELD_MUL, MLOAD, MSTORE, OR, POP, PUSH0, SHR, XOR, push, push_usize,
 };
 use evm_link::{Options, Program, Tags, sponge};
 
 use crate::evm::record::{Graph, Node};
-use crate::transcript::STATE_BYTES;
+use crate::transcript::{STATE_BYTES, WIDE_MAX};
 
 /// Calldata, no selector (the verifier is a contract's only entry): the public input's four 64-bit words (big-endian
 /// each, word 0 first) at 0, then the stream from [`STREAM_AT`]. A PIOP contract of the EIP draft's proof frame
@@ -103,6 +103,28 @@ struct Nodes<'a> {
     /// Where the chain's sponge state is: Keccak-f's 200 bytes, where the state lives between hashes; a step absorbs
     /// its data into it from calldata, no message buffer ([`chain_code`]).
     chain_at: usize,
+    /// Each wide challenge ([`Node::Wide`]): its node, its hash, its index `k` and the memory word it is kept in.
+    wides: Vec<WideWord>,
+}
+
+/// **A wide challenge's word.** Challenge `k ≥ 1` of a wide draw is in the chain's buffer only until the next hash
+/// overwrites it, while the compiler computes a node where it is first read, which may be after a later hash. So the
+/// hash's own code copies it, right after its permutation, to a word of memory no other code writes (`at`), and the
+/// wide node's code reads it from there: its operand is its hash, so that code has run before it reads, whatever the
+/// order of the reads.
+#[derive(Clone, Copy)]
+struct WideWord {
+    id: u32,
+    hash: u32,
+    k: u8,
+    at: usize,
+}
+
+impl Nodes<'_> {
+    /// The wide challenges of the hash `hash`.
+    fn wides_of(&self, hash: u32) -> impl Iterator<Item = &WideWord> {
+        self.wides.iter().filter(move |w| w.hash == hash)
+    }
 }
 
 /// **The chain's hash** (`evm_link::chain::chain_rate`: SHAKE256's sponge with the domain byte
@@ -110,7 +132,8 @@ struct Nodes<'a> {
 /// already at `at`, [`evm_link::sponge::Sponge::fresh_keeping`]), then calldata's `len` bytes from `from`, absorbed
 /// straight from calldata by the sponge whose state is at `at`; it keeps the chain's state (its first 40 bytes) for the
 /// next hash. The value is the word of the state's bytes `8 .. 40`, whose low 192 bits are the challenge
-/// (`Node::Low`). The one place the contract fixes the chain's construction.
+/// (`Node::Low`); the word at `at + 8 + 24 k` holds challenge `k` of a wide draw in its low 192 bits ([`wide_copy`]).
+/// The one place the contract fixes the chain's construction.
 fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<Piece> {
     let mut sponge = match prefix {
         Some(prefix) => {
@@ -122,6 +145,12 @@ fn chain_code(at: usize, prefix: Option<&[u8]>, from: usize, len: usize) -> Vec<
     };
     sponge.absorb_calldata(from, len);
     front::code([&sponge.finish()[..], &push_usize(at + STATE_BYTES - 32), &[MLOAD]].concat())
+}
+
+/// Code copying the word at `at + 8 + 24 k` of the chain's buffer (challenge `k` in its low 192 bits, the rate's bytes
+/// `16 + 24 k .. 40 + 24 k`; `k ≤ 4`: inside the rate) to `to`, the stack unchanged.
+fn wide_copy(at: usize, k: u8, to: usize) -> Vec<u8> {
+    [&push_usize(at + 8 + 24 * k as usize)[..], &[MLOAD], &push_usize(to), &[MSTORE]].concat()
 }
 
 impl Dag for Nodes<'_> {
@@ -170,7 +199,8 @@ impl Dag for Nodes<'_> {
                 chain_code(self.chain_at, Some(&prefix), 0, self.entry.stream_at())
             }
             // The state is the sponge's (the previous hash's, the chain's order being the graph's): its word is
-            // dropped, the state's 40 bytes kept in place as the message's start, then the stream's bytes absorbed.
+            // dropped, the state's 40 bytes kept in place as the message's start, then the stream's bytes absorbed;
+            // then its wide challenges copied out of the buffer ([`WideWord`]).
             Node::Hash(_, from, to) => {
                 let mut code = front::code(vec![POP]);
                 code.extend(chain_code(
@@ -179,11 +209,18 @@ impl Dag for Nodes<'_> {
                     self.entry.stream_at() + from as usize,
                     (to - from) as usize,
                 ));
+                for wide in self.wides_of(id) {
+                    code.extend(front::code(wide_copy(self.chain_at, wide.k, wide.at)));
+                }
                 code
             }
             Node::Low(_) => front::code([&push(&[0xff; 24])[..], &[AND]].concat()),
-            // π1-rec4 has no contract (it runs in π2's circuit).
-            Node::Wide(..) => panic!("a wide challenge has no EVM code (π1-rec4 has no contract of its own)"),
+            // Its hash's word dropped, its copy read ([`WideWord`]).
+            Node::Wide(hash, _) => {
+                let wide = self.wides.iter().find(|w| w.id == id).expect("every wide challenge has its word");
+                debug_assert_eq!(wide.hash, hash, "the word its hash's code copies");
+                front::code([&[POP][..], &push_usize(wide.at), &[MLOAD], &push(&[0xff; 24]), &[AND]].concat())
+            }
             Node::RingWeight(_, n) => front::code(crate::evm::kernel::ring_weight_code(n as usize)),
             Node::Bits(_, shift, width) => {
                 let mut code = Vec::new();
@@ -283,17 +320,42 @@ fn program(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) -> (
         })
         .collect();
     // Below the slots: a ring-weight kernel's words, from 0 (free between nodes), then the chain's buffer, which keeps
-    // the state between hashes.
+    // the state between hashes, then a word for each wide challenge.
     let kernels = graph.nodes.iter().map(|node| match node {
         Node::RingWeight(_, n) => 32 * crate::evm::kernel::scratch_words(*n as usize),
         _ => 0,
     });
     let chain_at = kernels.max().unwrap_or(0).next_multiple_of(32);
-    let scratch = (chain_at + sponge::STATE_BYTES).next_multiple_of(32);
+    let wides_at = (chain_at + sponge::STATE_BYTES).next_multiple_of(32);
     graph.assert_chain();
+    let wides: Vec<WideWord> = (0..graph.nodes.len() as u32)
+        .filter_map(|id| match graph.nodes[id as usize] {
+            Node::Wide(hash, k) => Some((id, hash, k)),
+            _ => None,
+        })
+        .enumerate()
+        .map(|(i, (id, hash, k))| {
+            assert!(
+                matches!(graph.nodes[hash as usize], Node::Hash(..)) && (1..WIDE_MAX).contains(&(k as usize)),
+                "a wide challenge is challenge 1 to 4 of a chain step"
+            );
+            WideWord {
+                id,
+                hash,
+                k,
+                at: wides_at + 32 * i,
+            }
+        })
+        .collect();
+    let scratch = wides_at + 32 * wides.len();
     let checks = graph.zero.iter().map(|&(id, _)| (id, Check::Zero));
     let source = Source {
-        dag: &Nodes { graph, entry, chain_at },
+        dag: &Nodes {
+            graph,
+            entry,
+            chain_at,
+            wides,
+        },
         entry: entry_code,
         entry_tag: ENTRY,
         checks: checks
@@ -366,5 +428,64 @@ pub fn compile(graph: &Graph, outputs: &[Word], ending: &Ending, entry: &Entry) 
         hashed_bytes: stats.hashed_bytes,
         checks: stats.checks,
         memory_words: assembled.memory_words,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::evm::deploy::sample_stream;
+    use crate::evm::machine::{call, element_word};
+    use crate::evm::record::{Recorder, record};
+    use crate::scalar::Scalar;
+    use crate::transcript::{ChainChannel, Channel, Checks, chain_seed};
+
+    const NAME: &[u8] = b"wide-order-test";
+
+    /// Draws, then reads the challenges in another order: every wide challenge after a later hash has overwritten the
+    /// chain's buffer, one of them twice (kept in a slot), one in a product.
+    fn walk<S: Scalar, C: Channel<S>>(channel: &mut C) -> Vec<S> {
+        channel.next_scalar().unwrap();
+        let first = channel.sample_wide(3);
+        channel.next_scalar().unwrap();
+        let one = channel.sample();
+        let second = channel.sample_wide(WIDE_MAX);
+        let last = channel.sample();
+        vec![
+            last,
+            second[4],
+            first[2],
+            second[1],
+            first[1],
+            one,
+            first[1] * second[3],
+            first[0],
+            second[0],
+            second[2],
+        ]
+    }
+
+    /// **A wide challenge is read from its hash's copy**, whenever the compiler computes it: the contract returns the
+    /// Rust channel's challenges.
+    #[test]
+    fn wide_challenges_read_after_later_hashes() {
+        let iv = [5; STATE_BYTES];
+        let (words, graph) = record(|| walk(&mut Recorder::new()));
+        let outputs: Vec<Word> = words.iter().map(|s| Word::Node(s.0)).collect();
+        let entry = Entry {
+            name: NAME,
+            iv,
+            stream_len: 48,
+            measure: false,
+            claim_key: None,
+        };
+        let contract = compile(&graph, &outputs, &Ending::Return, &entry);
+        for seed in 1..5 {
+            let calldata = sample_stream(entry.calldata_len(), seed);
+            let (public, stream) = calldata.split_at(STREAM_AT);
+            let mut channel = ChainChannel::new(chain_seed(&[NAME, &iv, public]), stream, Checks::Enforce);
+            let expected: Vec<u8> = walk(&mut channel).into_iter().flat_map(element_word).collect();
+            assert_eq!(call(&contract.code, &[], &calldata).output, Some(expected), "seed {seed}");
+        }
     }
 }

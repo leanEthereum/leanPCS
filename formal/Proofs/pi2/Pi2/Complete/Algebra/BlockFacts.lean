@@ -191,10 +191,10 @@ theorem block_run_honest (inst : Instance) (claim reads : Bytes) (w : Array K) (
   obtain ⟨hwW, hqW, rfl⟩ := streamOf_some g hs'
   rw [foldTail_block g hf] at hh ⊢
   set st1 := kg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
-  set st2 := kg g (st1 ++ [])
-  set st3 := kg g (st2 ++ comBytes qCom.commitment)
+  set r1 := rg g (kg g (inst.spec.fold.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wCom.commitment))
+  set st3 := kg g (st1 ++ comBytes qCom.commitment)
   set α := Pi1.challengeOf st1
-  set γ := Pi1.challengeOf st2
+  set γ := Pi1.challengeAt r1 1
   set t := Pi1.challengeOf st3
   set x := foldInputsOf inst.circuit w t
   set y := blockInputsOf inst claim reads α γ t

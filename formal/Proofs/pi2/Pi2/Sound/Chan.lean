@@ -5,11 +5,12 @@ public import Pi2.Sound.Algebra
 /-!
 # π2's channel, run
 
-π2's verifier reads its stream through a channel (`Spec.Pi2.ChanM`): `take` reads bytes, `sampleWith` hashes the
-state with the bytes read since the last challenge. A channel program run from a channel (`runC`) is a computation of
-`m` with an optional result. A **block** (`block`) reads bytes of given sizes then draws a challenge; a run of blocks
-(`runBlocks`) from a channel is a chain of SHAKE256 calls (`chainWith`) over the segments of the blocks that fit in
-the stream (`runC_runBlocks`), its result there when every block fits.
+π2's verifier reads its stream through a channel (`Spec.Pi2.ChanM`): `take` reads bytes, `sampleWith` and
+`samplePairWith` hash the state with the bytes read since the last challenge, and read one challenge or two off the
+hash's rate (`drawRate`, `chalOf`). A channel program run from a channel (`runC`) is a computation of `m` with an
+optional result. A **block** (`block`) reads bytes of given sizes then draws a rate; a run of blocks (`runBlocks`) from
+a channel is a chain of hashes (`chainWith`, its rates) over the segments of the blocks that fit in the stream
+(`runC_runBlocks`), its result there when every block fits.
 -/
 
 @[expose] public section
@@ -56,6 +57,35 @@ theorem runC_take (n : Nat) (c : Chan) :
   split
   · simp [StateT.run_set]
   · simp [StateT.run_failure]
+
+/-- **A draw of the rate**: the state hashed with the bytes read since the last challenge, the hash's whole rate; the
+state becomes its first `40` bytes. `sampleWith` and `samplePairWith` read their challenges off it
+(`sampleWith_eq`, `samplePairWith_eq`). -/
+def drawRate (π : KeccakState → m KeccakState) : ChanM m Bytes := do
+  let c ← get
+  let out ← (Spec.Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) : m Bytes)
+  set { c with absorbed := c.cursor, state := out.take Spec.Pi1.stateBytes }
+  return out
+
+/-- **The challenge a rate gives** (`sampleWith`'s, the first of `samplePairWith`'s): its state's. -/
+def chalOf (r : Bytes) : E := Pi1.challengeOf (r.take Spec.Pi1.stateBytes)
+
+/-- **A draw of the rate, run.** -/
+theorem runC_drawRate (π : KeccakState → m KeccakState) (c : Chan) :
+    runC (drawRate π) c = (fun r ↦ some (r, { c with absorbed := c.cursor, state := r.take Spec.Pi1.stateBytes })) <$>
+      Spec.Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) := by
+  unfold drawRate
+  simp [runC, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, OptionT.run_bind,
+    OptionT.run_monadLift, Option.elimM, map_eq_bind_pure_comp]
+
+/-- **A wide draw of two, run**: the rate's first challenge and its second. -/
+theorem runC_samplePair (π : KeccakState → m KeccakState) (c : Chan) :
+    runC (samplePairWith π) c = (fun r ↦ some ((chalOf r, Pi1.challengeAt r 1),
+      { c with absorbed := c.cursor, state := r.take Spec.Pi1.stateBytes })) <$>
+      Spec.Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed c.cursor) := by
+  unfold samplePairWith chalOf
+  simp [runC, StateT.run_bind, StateT.run_get, StateT.run_set, StateT.run_monadLift, OptionT.run_bind,
+    OptionT.run_monadLift, Option.elimM, map_eq_bind_pure_comp]
 
 /-- **A challenge, run**: the state hashed with the bytes read since the last challenge. -/
 theorem runC_sample (π : KeccakState → m KeccakState) (c : Chan) :
@@ -106,28 +136,28 @@ theorem runC_takes (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) 
 
 variable (π : KeccakState → m KeccakState)
 
-/-- **A block**: takes of the sizes `ns`, then a challenge. -/
-def block (ns : List Nat) : ChanM m (List Bytes × E) := do
+/-- **A block**: takes of the sizes `ns`, then a draw of the rate. -/
+def block (ns : List Nat) : ChanM m (List Bytes × Bytes) := do
   let bs ← takes ns
-  let x ← sampleWith π
-  pure (bs, x)
+  let r ← drawRate π
+  pure (bs, r)
 
 /-- **A run of blocks.** -/
-def runBlocks : List (List Nat) → ChanM m (List (List Bytes × E))
+def runBlocks : List (List Nat) → ChanM m (List (List Bytes × Bytes))
   | [] => pure []
   | ns :: bl => do
     let b ← block π ns
     let bs ← runBlocks bl
     pure (b :: bs)
 
-/-- **A chain of SHAKE256 calls** (`Spec.Pi1.chainStateWith`): each state hashed with its segment gives the next; the
-states after the first. -/
+/-- **A chain of hashes** (`Spec.Pi1.chainRateWith`): each state hashed with its segment gives a rate, whose
+first `40` bytes are the next state; the rates. -/
 def chainWith (st : Bytes) : List Bytes → m (List Bytes)
   | [] => pure []
   | seg :: segs => do
-    let st' ← Spec.Pi1.chainStateWith π (st ++ seg)
-    let sts ← chainWith st' segs
-    pure (st' :: sts)
+    let r ← Spec.Pi1.chainRateWith π (st ++ seg)
+    let rs ← chainWith (r.take Spec.Pi1.stateBytes) segs
+    pure (r :: rs)
 
 /-- **The segments a run of blocks hashes** from the cursor `p`, the bytes absorbed up to `a`: the blocks' that fit,
 each the bytes from the last challenge to the block's end. -/
@@ -135,38 +165,42 @@ def segs (d : Bytes) (a p : Nat) : List (List Nat) → List Bytes
   | [] => []
   | ns :: bl => if p + ns.sum ≤ d.length then slice d a (p + ns.sum) :: segs d (p + ns.sum) (p + ns.sum) bl else []
 
-/-- **What a run of blocks reads**: each block's slices and the challenge of its state. -/
-def results (d : Bytes) : Nat → List (List Nat) → List Bytes → List (List Bytes × E)
-  | p, ns :: bl, sts => (chunks d p ns, Pi1.challengeOf (sts.headD [])) :: results d (p + ns.sum) bl sts.tail
+/-- **What a run of blocks reads**: each block's slices and its rate. -/
+def results (d : Bytes) : Nat → List (List Nat) → List Bytes → List (List Bytes × Bytes)
+  | p, ns :: bl, rs => (chunks d p ns, rs.headD []) :: results d (p + ns.sum) bl rs.tail
   | _, [], _ => []
 
 /-- The channel after a run of blocks. -/
 def afterBlocks (c : Chan) : List (List Nat) → List Bytes → Chan
-  | ns :: bl, sts =>
-    afterBlocks { c with cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum, state := sts.headD c.state } bl
-      sts.tail
+  | ns :: bl, rs =>
+    afterBlocks
+      { c with
+        cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
+        state := (rs.headD c.state).take Spec.Pi1.stateBytes } bl rs.tail
   | [], _ => c
 
 theorem afterBlocks_cursor : ∀ (c : Chan) (bl : List (List Nat)) (sts : List Bytes),
     (afterBlocks c bl sts).cursor = c.cursor + (bl.map List.sum).sum ∧ (afterBlocks c bl sts).data = c.data
   | c, [], _ => by simp [afterBlocks]
   | c, ns :: bl, sts => by
-    obtain ⟨h1, h2⟩ := afterBlocks_cursor ⟨c.data, c.cursor + ns.sum, c.cursor + ns.sum, sts.headD c.state⟩ bl
-      sts.tail
+    obtain ⟨h1, h2⟩ := afterBlocks_cursor
+      ⟨c.data, c.cursor + ns.sum, c.cursor + ns.sum, (sts.headD c.state).take Spec.Pi1.stateBytes⟩ bl sts.tail
     simp only [afterBlocks, List.map_cons, List.sum_cons]
     exact ⟨by rw [h1]; simp only; omega, h2⟩
 
 theorem runC_block (ns : List Nat) (c : Chan) (hc : c.cursor ≤ c.data.length) :
     runC (block π ns) c =
       if c.cursor + ns.sum ≤ c.data.length then
-        (fun st ↦ some ((chunks c.data c.cursor ns, Pi1.challengeOf st),
-          { c with cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum, state := st })) <$>
-          Spec.Pi1.chainStateWith π (c.state ++ slice c.data c.absorbed (c.cursor + ns.sum))
+        (fun r ↦ some ((chunks c.data c.cursor ns, r),
+          { c with
+            cursor := c.cursor + ns.sum, absorbed := c.cursor + ns.sum,
+            state := r.take Spec.Pi1.stateBytes })) <$>
+          Spec.Pi1.chainRateWith π (c.state ++ slice c.data c.absorbed (c.cursor + ns.sum))
       else pure none := by
   unfold block
   rw [runC_bind, runC_takes _ _ hc]
   split
-  · simp only [pure_bind, runC_bind, runC_sample, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply,
+  · simp only [pure_bind, runC_bind, runC_drawRate, map_eq_bind_pure_comp, bind_assoc, Function.comp_apply,
       runC_pure]
     rfl
   · simp
@@ -183,7 +217,7 @@ theorem runC_runBlocks (bl : List (List Nat)) (c : Chan) (hc : c.cursor ≤ c.da
     rw [runBlocks, runC_bind, runC_block _ _ _ hc]
     by_cases h1 : c.cursor + ns.sum ≤ c.data.length
     · simp only [h1, ↓reduceIte, bind_map_left, segs, chainWith, map_bind]
-      refine bind_congr fun st ↦ ?_
+      refine bind_congr fun r ↦ ?_
       rw [runC_bind, ih _ (by simpa using h1)]
       simp only [bind_map_left, map_pure]
       refine bind_congr fun sts ↦ ?_
@@ -198,7 +232,7 @@ theorem runC_runBlocks (bl : List (List Nat)) (c : Chan) (hc : c.cursor ≤ c.da
 /-- **A script**: blocks, then takes with no challenge, then the stream read whole, then a value read off what was
 read. -/
 def script {α : Type} (bl : List (List Nat)) (tl : List Nat)
-    (core : List (List Bytes × E) → List Bytes → Option α) : ChanM m α := do
+    (core : List (List Bytes × Bytes) → List Bytes → Option α) : ChanM m α := do
   let bs ← runBlocks π bl
   let ts ← takes tl
   (finish : ChanM m Unit)
@@ -215,7 +249,7 @@ theorem runC_liftOpt {α : Type} (o : Option α) (c : Chan) :
 /-- **A script, run**: the chain over the segments of the blocks that fit, and the value read off when the stream is
 read whole. -/
 theorem runC_script {α : Type} (bl : List (List Nat)) (tl : List Nat)
-    (core : List (List Bytes × E) → List Bytes → Option α) (c : Chan) (hc : c.cursor ≤ c.data.length) :
+    (core : List (List Bytes × Bytes) → List Bytes → Option α) (c : Chan) (hc : c.cursor ≤ c.data.length) :
     (Option.map Prod.fst) <$> runC (script π bl tl core) c =
       (fun sts ↦ if c.cursor + (bl.map List.sum).sum + tl.sum = c.data.length then
           core (results c.data c.cursor bl sts) (chunks c.data (c.cursor + (bl.map List.sum).sum) tl) else none) <$>

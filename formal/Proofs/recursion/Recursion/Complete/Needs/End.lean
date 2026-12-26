@@ -92,7 +92,7 @@ theorem alwaysOk_pre0_three (hp : Pi1Honest) (program : Spec.KeccakVm.Program)
 
 /-- π2's prover's and the frame check's calls after π1's proof. -/
 abbrev after0Calls : ℕ := LeanPcs.Sound.Calls.blocks 132 + (commitMax +
-  ((LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + LeanPcs.Sound.Calls.blocks 40) + (commitMax +
+  (LeanPcs.Sound.Calls.blocks (40 + (120 + 64)) + (commitMax +
     (tailCalls + (2 ^ 6 + (commitMax + (openMax + (openMax + (openMax +
       (checkCalls + 0))))))))))
 

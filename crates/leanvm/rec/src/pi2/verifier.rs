@@ -7,8 +7,8 @@
 //! (`pi2::contract`). See `docs/recursion.md` for the protocol (the linear copy argument with
 //! virtual pushes).
 //!
-//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ`; `Q`'s
-//! commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
+//! The stream: the public data ([`Read`]s), `W`'s commitment (its root, its out-of-domain answer), then `α, γ` (one
+//! hash, a wide draw of two); `Q`'s commitment, then `t`; the row's `2^r` fold values `a_k` and `σ(t)`, then `ρ` (`docs/recursion.md`: the setup
 //! commits `σ` alone; `κ`, public and sparse, zero in D8t's circuits, is the verifier's own sum `κ(t) = w_m Σ_i κ_i /
 //! (t + ω_i)`, a pair of one position each). In rows of 32 (S32) the block fold replaces what follows `t`
 //! ([`Fold::Block`], `reduce_block`, `docs/recursion.md`). The copy argument is linear:
@@ -771,7 +771,10 @@ pub fn reduce<S: Limbs, C: Channel<S>>(
     // challenges (docs/pcs.md).
     let witness_root = channel.next_root()?;
     let witness_ood = channel.next_scalar()?;
-    let [alpha, gamma] = [(); 2].map(|_| channel.sample());
+    // `α, γ`: one hash, a wide draw of two.
+    let &[alpha, gamma] = &channel.sample_wide(2)[..] else {
+        unreachable!("a wide draw of two")
+    };
     let quotient_root = channel.next_root()?;
     let quotient_ood = channel.next_scalar()?;
     let t = channel.sample();

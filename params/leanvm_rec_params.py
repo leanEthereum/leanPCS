@@ -62,7 +62,7 @@ def pi2_rounds(log_n, row, table):
 
 def pi2_block_rounds(log_n, row, table):
     """pi2's rounds with the block fold (Fast-Prover/High-Gas, docs/recursion.md; transcript
-    `leanvm-rec-pi2v11-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
+    `leanvm-rec-pi2v12-block`, `σ(t)` solved for): after t, the cubic P (Θ = P(0) + P(1)), a challenge x (3 / |E|),
     the half row's row / 2 values b(w_{r-1} + x), then ρ and one claim on W at (ρ, …, ρ^(row/4), w_{r-1} + x, w_r, …),
     the values' fold of degree row / 2 − 1 (15 / |E| in rows of 32). W and Q are bound before t, so the union is over
     both lists; one claim on W, so no term for two claims on one table."""

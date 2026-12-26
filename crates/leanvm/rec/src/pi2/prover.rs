@@ -1368,7 +1368,10 @@ fn prove_inner(
     let w_b = witness_committed.words();
     writer.send_root(&witness_committed.root());
     writer.send(E::from(witness_committed.ood()));
-    let [alpha, gamma] = [(); 2].map(|_| F192::from(writer.sample()));
+    let &[alpha, gamma] = &writer.sample_wide(2)[..] else {
+        unreachable!("a wide draw of two")
+    };
+    let [alpha, gamma] = [alpha, gamma].map(F192::from);
     lap("W: transform, commit", &mut timings);
 
     // h on V_m, limb by limb ([`h_on_v`]).

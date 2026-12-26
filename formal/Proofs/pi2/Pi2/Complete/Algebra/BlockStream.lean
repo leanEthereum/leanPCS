@@ -112,11 +112,11 @@ theorem verifyWith_honest_block (inst : Instance) (hr : inst.spec.reads = [.hash
       | none => none
       | some publicInput =>
         let st1 := kg g (kg g (Fold.block.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
-        let st2 := kg g (st1 ++ [])
-        let st3 := kg g (st2 ++ comBytes qc)
+        let r1 := rg g (kg g (Fold.block.name ++ inst.iv ++ claim) ++ (reads ++ comBytes wc))
+        let st3 := kg g (st1 ++ comBytes qc)
         let st4 := kg g (st3 ++ c.flatMap Pi1.scalarBytes)
         let st5 := kg g (st4 ++ b.flatMap Pi1.scalarBytes)
-        blockTail inst.spec (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeOf st2)
+        blockTail inst.spec (honestHead publicInput reads wc qc (Pi1.challengeOf st1) (Pi1.challengeAt r1 1)
           (Pi1.challengeOf st3)) c (Pi1.challengeOf st4) b.toArray (Pi1.challengeOf st5) := by
   have hC : (c.flatMap Pi1.scalarBytes).length = 96 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hc]
   have hB : (b.flatMap Pi1.scalarBytes).length = 384 := by simp [Pi1.Bytes.length_scalarBytes, List.length_flatMap, hb]
