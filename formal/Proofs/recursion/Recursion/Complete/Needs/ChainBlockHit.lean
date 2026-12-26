@@ -70,11 +70,11 @@ theorem honestCommitOf_root {A : Bytes → Option Digest320} {shape : Spec.LeanP
   exact ⟨hgt, word, htr, hr⟩
 
 theorem rootOfMsg_alpha (s0 reads : Bytes) (h0 : s0.length = 40) (hr : reads.length = 120)
-    (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) wc.root := by
+    (wc : Spec.LeanPcs.Commitment) : RootOfMsg (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.chainTag]) wc.root := by
   unfold RootOfMsg chunk40 comBytes
   rw [merkle_digestBytes]
-  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.shakeTag] =
-      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.shakeTag])) := by
+  have e : s0 ++ (reads ++ (Spec.LeanPcs.digestBytes wc.root ++ Pi1.scalarBytes wc.oodValue)) ++ [LeanPcs.chainTag] =
+      (s0 ++ reads) ++ (Spec.LeanPcs.digestBytes wc.root ++ (Pi1.scalarBytes wc.oodValue ++ [LeanPcs.chainTag])) := by
     simp
   rw [e, List.drop_left' (by simp [h0, hr]), List.take_left' (LeanPcs.digestBytes_length _)]
 
@@ -102,7 +102,7 @@ include hc h16 h36 hv
 /-- **After the `α`-message's birth, the witness under its root is the honest one.** -/
 theorem wAt_of_born {s0 reads : Bytes} {wc : Spec.LeanPcs.Commitment} {w : Array K} {dα : Digest320} {kα k : ℕ}
     (h0 : s0.length = 40) (hr : reads.length = 120) (hw : WFacts T (Security.Recursion.circuitAt d c1) wc w)
-    (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
+    (bα : Born T (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.chainTag]) dα kα) (hk : kα < k) (hkT : k ≤ T.length) :
     wAt (Security.Recursion.circuitAt d c1) (LeanPcs.Protocol.Rpm.lookupEval (LeanPcs.pcsEvaluations (T.take k)))
       wc.root =
       w := by
@@ -111,7 +111,7 @@ theorem wAt_of_born {s0 reads : Bytes} {wc : Spec.LeanPcs.Commitment} {w : Array
   have hN := not_named hf
   have hA : Pi2.Sound.Answers (answersOf T) T := fun _ t hr' ↦ PcsUse.answersOf_of_run hc hf hr'
   obtain ⟨hgt, word, htr, hroot⟩ := honestCommitOf_root (hw.2 _ hA)
-  have hy : answersOf (T.take k) (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.shakeTag]) ≠ none := by
+  have hy : answersOf (T.take k) (s0 ++ (reads ++ comBytes wc) ++ [LeanPcs.chainTag]) ≠ none := by
     rw [PcsUse.answersOf_take_le hR bα.after k hk]
     simp
   have hknown := named_known hS hN hkT hy (rootOfMsg_alpha s0 reads h0 hr wc)
@@ -126,7 +126,7 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
   have hR := not_rBad hf
   have hS := rBad_stateBad d program
   have hS' : ∀ H m e, stateBad H m e → rBadB d program H m e := fun H m e h ↦ Or.inl (hS H m e h)
-  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.chainTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have leafAt : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e →
       stateOf e ∈ Pi2.Sound.leafHeads (Spec.Pi1.setupShape d.pi1Shape) (Spec.Pi1.setupWords program d.pi1Shape) →
@@ -135,10 +135,10 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     exact not_bad_of_born hf b (Or.inl (Or.inr (Or.inr (Or.inl hl))))
   -- a message after a state, born inside the setup's record, makes that state begin a leaf
   have inside : ∀ {dp : Digest320} {y seg : Bytes} {e : Digest320} {k : ℕ}, ChainRun T y dp →
-      Born T (stateOf dp ++ seg ++ [LeanPcs.shakeTag]) e k → k < Tc.length → seg.length ≠ 40 → False :=
-    fun {dp} {_} {seg} {_} {_} hp b hk hl ↦ by
+      Born T (stateOf dp ++ seg ++ [LeanPcs.chainTag]) e k → k < Tc.length → False :=
+    fun {dp} {_} {seg} {_} {_} hp b hk ↦ by
       have hx : 40 ≤ (stateOf dp ++ seg).length := by rw [List.length_append, length_stateOf]; omega
-      have := leaf_of_born hfacts hpre hc b hk hx (by rw [List.length_append, length_stateOf]; omega)
+      have := leaf_of_born hfacts hpre hc b hk hx
       rw [List.take_left' (length_stateOf _)] at this
       exact leafAt hp this
   rcases h with hA | ⟨s0, reads, wc, w, dα, dγ, seg, dt, h0, hr, hw, kα, kγ, kt, hl, hb⟩ |
@@ -148,15 +148,15 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     obtain ⟨kg, bγ⟩ := born_of_answer hf (ans kγ)
     obtain ⟨k, bt⟩ := born_of_answer hf (ans kt)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
-    · exact inside kγ bt hk (by omega)
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.shakeTag]) dγ kg := bγ
+    · exact inside kγ bt hk
+    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.chainTag]) dγ kg := bγ
     have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
     have o2 : kg < k := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
     have hp := prevOf_eq hf hS' bγ' o2
     rw [← take_state_tagged (stateOf dγ) seg (length_stateOf dγ)] at hp
     have hq := prevOf_eq hf hS' bα (o1.trans o2)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.shakeTag]).take 40 = stateOf dα := by
+    have hq' : (stateOf dα ++ [] ++ [LeanPcs.chainTag]).take 40 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hq
     have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα (o1.trans o2) bt.lt.le
@@ -169,8 +169,8 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     obtain ⟨k3, bt⟩ := born_of_answer hf (ans kt)
     obtain ⟨k, bx⟩ := born_of_answer hf (ans kx)
     rcases Nat.lt_or_ge k Tc.length with hk | hk
-    · exact inside kt bx hk (by omega)
-    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.shakeTag]) dγ kg := bγ
+    · exact inside kt bx hk
+    have bγ' : Born T (stateOf dα ++ [] ++ [LeanPcs.chainTag]) dγ kg := bγ
     have o1 : ka < kg := born_before hf hS' bα bγ' (by simp [length_stateOf])
       (by simp [length_stateOf])
     have o2 : kg < k3 := born_before hf hS' bγ' bt (by simp [length_stateOf]) (List.take_left' (length_stateOf dγ))
@@ -178,11 +178,11 @@ theorem hit_false_block (h : HitA T (Security.Recursion.circuitAt d c1) ∨
     have hp := prevOf_eq hf hS' bt o3
     rw [← take_state_tagged (stateOf dt) seg2 (length_stateOf dt)] at hp
     have hq := prevOf_eq hf hS' bγ' (o2.trans o3)
-    have hpt : (stateOf dγ ++ seg ++ [LeanPcs.shakeTag]).take 40 = stateOf dγ :=
+    have hpt : (stateOf dγ ++ seg ++ [LeanPcs.chainTag]).take 40 = stateOf dγ :=
       take_state_tagged (stateOf dγ) seg (length_stateOf dγ)
     rw [← hpt] at hq
     have hs := prevOf_eq hf hS' bα ((o1.trans o2).trans o3)
-    have hq' : (stateOf dα ++ [] ++ [LeanPcs.shakeTag]).take 40 = stateOf dα := by
+    have hq' : (stateOf dα ++ [] ++ [LeanPcs.chainTag]).take 40 = stateOf dα := by
       simp [List.take_left' (length_stateOf dα)]
     rw [← hq'] at hs
     have hwk := wAt_of_born hc hf h16 h36 hv h0 hr hw bα ((o1.trans o2).trans o3) bx.lt.le

@@ -203,22 +203,24 @@ theorem W_low {k a : Nat} (h : L[k]? = some (.low a)) : W g data k = W g data a 
 theorem W_bits {k a s w : Nat} (h : L[k]? = some (.bits a s w)) : W g data k = bitsWord (W g data a) s w :=
   W_eq hg data h
 
-/-- A `hash` node is the SHAKE256 state of node `s`'s 40 bytes and the calldata from `fr` to `upto`. -/
+/-- A `hash` node is the chain sponge's state of node `s`'s 40 bytes and the calldata from `fr` to `upto`. -/
 theorem vals_hash {k s fr upto : Nat} (h : L[k]? = some (.hash s fr upto)) :
     (vals g data).getD k (.word 0) =
-      .shake (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (St g data s ++ bytesAt data fr (upto - fr)))) :=
+      .shake (Id.run (Spec.Chain.spongeStateWith keccakPerm Spec.Chain.chainDomain
+        (St g data s ++ bytesAt data fr (upto - fr)))) :=
   vals_getD hg data h
 
-/-- The `shakeSeed` node is the SHAKE256 state of the seed prefix and the first `seedLen` calldata bytes. -/
+/-- The `shakeSeed` node is the chain sponge's state of the seed prefix and the first `seedLen` calldata bytes. -/
 theorem vals_shakeSeed {k : Nat} (h : L[k]? = some .shakeSeed) :
     (vals g data).getD k (.word 0) =
-      .shake (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
+      .shake (Id.run (Spec.Chain.spongeStateWith keccakPerm Spec.Chain.chainDomain
+        (g.seedPrefix ++ bytesAt data 0 g.seedLen))) :=
   vals_getD hg data h
 
-/-- A `shakeAbsorb` node is the SHAKE256 state of node `s`'s 40 bytes and of the words of the nodes `xs`. -/
+/-- A `shakeAbsorb` node is the chain sponge's state of node `s`'s 40 bytes and of the words of the nodes `xs`. -/
 theorem vals_shakeAbsorb {k s : Nat} {xs : List Nat} (h : L[k]? = some (.shakeAbsorb s xs)) :
     (vals g data).getD k (.word 0) =
-      .shake (Id.run (Spec.LeanPcs.shakeStateWith keccakPerm
+      .shake (Id.run (Spec.Chain.spongeStateWith keccakPerm Spec.Chain.chainDomain
         (((vals g data).getD s (.word 0)).state ++ xs.flatMap fun i ↦ wordBytes (W g data i)))) :=
   vals_getD hg data h
 

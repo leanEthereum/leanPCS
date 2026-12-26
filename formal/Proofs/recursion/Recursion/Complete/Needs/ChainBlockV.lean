@@ -71,7 +71,7 @@ theorem hitVB_hit {Bad : PcsUse.BadSet} {T : LeanPcs.PermutationTranscript} {ins
     (h : HitVB T inst claim) : HitA T inst.circuit ∨ HitTB T inst.circuit ∨ HitXB T inst.circuit := by
   obtain ⟨lab, P, reads, wc, qc, w, d0, d1, d2, d3, d4, d0', sts, hp, hreads, hw, hw0, h0, h1, h2, h3, h4, h0', hch,
     hv⟩ := h
-  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.shakeTag]) = some e :=
+  have ans : ∀ {y : Bytes} {e : Digest320}, ChainRun T y e → answersOf T (y ++ [LeanPcs.chainTag]) = some e :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have uniq : ∀ {y : Bytes} {a b : Digest320}, ChainRun T y a → ChainRun T y b → a = b :=
     fun ha hb ↦ Option.some.inj ((ans ha).symm.trans (ans hb))
