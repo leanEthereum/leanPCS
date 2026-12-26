@@ -35,6 +35,11 @@ def statementTag : Bytes := ascii "leanPCS-statement"
 tag: both tags used are shorter). -/
 def tag32 (tag : Bytes) : Bytes := tag.take tagBytes ++ List.replicate (tagBytes - tag.length) 0
 
+/-- `tag32 tag` has `32` bytes. -/
+theorem tag32_length (tag : Bytes) : (tag32 tag).length = 32 := by
+  simp only [tag32, tagBytes, List.length_append, List.length_take, List.length_replicate]
+  omega
+
 section With
 
 variable {m : Type → Type} [Monad m] (π : Spec.Keccak.KeccakState → m Spec.Keccak.KeccakState)

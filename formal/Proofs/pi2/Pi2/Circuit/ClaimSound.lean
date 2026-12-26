@@ -141,9 +141,9 @@ theorem mbitOk_val (hok : F.ok c = true) (hw : Satisfied c w) {cr : ClaimRec} {m
 
 /-- Byte `p < 24` of an element's bytes: byte `p mod 8` of its limb `2 − p / 8`, big-endian. -/
 theorem scalarBytes_bit (x : E) {q : Nat} (hq : q < 192) :
-    msgBit (scalarBytes x) q =
+    bitOf (scalarBytes x) q =
       (if q / 64 = 0 then x.c2 else if q / 64 = 1 then x.c1 else x.c0).toBitVec.getLsbD (freeExp q) := by
-  unfold msgBit scalarBytes freeExp
+  unfold bitOf scalarBytes freeExp
   have hl : ∀ y : UInt64, (wordBe y).length = 8 := fun y ↦ by simp [wordBe]
   by_cases h0 : q / 64 = 0
   · rw [ite_eq_left h0, List.getD_append _ _ _ _ (by simp [hl]; omega), List.getD_append _ _ _ _ (by simp [hl]; omega),
@@ -184,7 +184,7 @@ of a checked free element spell the element its limbs hold. -/
 theorem free_bits (hok : F.ok c = true) (hw : Satisfied c w) {stop : Nat → Bool} {fe : FreeElem} {x : Nat}
     (h : freeOk c F tr stop fe x = true) (hz : ZeroPorts c w) (hW : width c ≤ 64) {v : E}
     (hv : ElemOk (F.val c w) (limbsOf tr x) v) :
-    ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (msgBit (scalarBytes v) q) := by
+    ∀ q < 192, F.val c w (fe.bits.getD q 0) = ofBool (bitOf (scalarBytes v) q) := by
   unfold freeOk at h
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true', decide_eq_true_eq, List.all_eq_true, List.mem_range,
     List.any_eq_true, and_assoc] at h
@@ -254,7 +254,7 @@ theorem elementWord_drop (x : E) : (elementWord x).drop 8 = scalarBytes x := by
 
 theorem constMBits_ok {cr : ClaimRec} (b : Spec.Bytes) :
     (constMBits b).length = 8 * b.length ∧
-      ∀ j < (constMBits b).length, mval c F w tr cr ((constMBits b).getD j default) = ofBool (msgBit b j) := by
+      ∀ j < (constMBits b).length, mval c F w tr cr ((constMBits b).getD j default) = ofBool (bitOf b j) := by
   refine ⟨by simp [constMBits], fun j hj ↦ ?_⟩
   simp only [constMBits, List.length_map, List.length_range] at hj
   simp [constMBits, List.getD_eq_getElem?_getD, List.getElem?_range hj, mval]
@@ -268,7 +268,7 @@ theorem streamMBits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
     {cr : ClaimRec} (a len : Nat) (hh : ∀ k < 8 * len, tr.hashed.getD ((8 * a + k) / 8) false = true) :
     (streamMBits a len).length = 8 * ((streamOf c F tr w).drop a |>.take len).length ∧
       ∀ j < (streamMBits a len).length, mval c F w tr cr ((streamMBits a len).getD j default) =
-        ofBool (msgBit ((streamOf c F tr w).drop a |>.take len) j) := by
+        ofBool (bitOf ((streamOf c F tr w).drop a |>.take len) j) := by
   have hS : len = 0 ∨ a + len ≤ (streamOf c F tr w).length := by
     rcases Nat.eq_zero_or_pos len with h | h
     · exact Or.inl h
@@ -286,7 +286,7 @@ theorem streamMBits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
   rw [Nat.div_add_mod] at this
   rw [this]
   congr 1
-  unfold msgBit
+  unfold bitOf
   rw [getD_take_drop' _ (by omega), show (8 * a + j) / 8 = a + j / 8 by omega, show (8 * a + j) % 8 = j % 8 by omega]
 
 theorem hashed_range {i len : Nat} (hh : ∀ k < len, tr.hashed.getD (i + k) false = true) (hl : 0 < len) :
@@ -318,11 +318,11 @@ theorem chunk_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c 
       X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w) X))
     (hx : ∀ x, ch = .elem x → x < tr.nodes.size)
     (hfree : ∀ e' < (chunkBits tr e ch).2.length, ∀ q < 192, mval c F w tr cr (.free (e + e') q) =
-      ofBool (msgBit (scalarBytes (X[(chunkBits tr e ch).2.getD e' 0]!).toE) q))
+      ofBool (bitOf (scalarBytes (X[(chunkBits tr e ch).2.getD e' 0]!).toE) q))
     (hstream : ∀ k, MBit.stream k ∈ (chunkBits tr e ch).1 → tr.hashed.getD (k / 8) false = true) :
     (chunkBits tr e ch).1.length = 8 * (chunkBytes (streamOf c F tr w) X ch).length ∧
       ∀ j < (chunkBits tr e ch).1.length, mval c F w tr cr ((chunkBits tr e ch).1.getD j default) =
-        ofBool (msgBit (chunkBytes (streamOf c F tr w) X ch) j) := by
+        ofBool (bitOf (chunkBytes (streamOf c F tr w) X ch) j) := by
   have hsl : ∀ y : E, (scalarBytes y).length = 24 := fun y ↦ by simp [scalarBytes, wordBe]
   have hst : ∀ a len, chunkBits tr e ch = (streamMBits a len, []) → ∀ k < 8 * len,
       tr.hashed.getD ((8 * a + k) / 8) false = true := fun a len h k hk ↦
@@ -373,11 +373,11 @@ theorem chunks_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
       X[x]! = Id.run ((tr.nodes.getD x default).evalWith Spec.keccakPerm default iv P (streamOf c F tr w) X)) :
     ∀ (chunks : List Chunk) (e : Nat), (∀ x, Chunk.elem x ∈ chunks → x < tr.nodes.size) →
       (∀ e' < (chunksBits tr chunks e).2.length, ∀ q < 192, mval c F w tr cr (.free (e + e') q) =
-        ofBool (msgBit (scalarBytes (X[(chunksBits tr chunks e).2.getD e' 0]!).toE) q)) →
+        ofBool (bitOf (scalarBytes (X[(chunksBits tr chunks e).2.getD e' 0]!).toE) q)) →
       (∀ k, MBit.stream k ∈ (chunksBits tr chunks e).1 → tr.hashed.getD (k / 8) false = true) →
       (chunksBits tr chunks e).1.length = 8 * (chunks.flatMap (chunkBytes (streamOf c F tr w) X)).length ∧
         ∀ j < (chunksBits tr chunks e).1.length, mval c F w tr cr ((chunksBits tr chunks e).1.getD j default) =
-          ofBool (msgBit (chunks.flatMap (chunkBytes (streamOf c F tr w) X)) j) := by
+          ofBool (bitOf (chunks.flatMap (chunkBytes (streamOf c F tr w) X)) j) := by
   intro chunks
   induction chunks with
   | nil => intro e _ _ _; simp [chunksBits]
@@ -397,7 +397,7 @@ theorem chunks_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c
       (fun k hk ↦ hstream k (List.mem_append_right _ hk))
     rw [List.flatMap_cons]
     refine ⟨by rw [List.length_append, List.length_append, h1, h3]; ring, fun j hj ↦ ?_⟩
-    rw [msgBit_append]
+    rw [Base.Keccak.bitOf_append]
     by_cases hj1 : j < (chunkBits tr e ch).1.length
     · rw [list_getD_append_left _ _ _ hj1, ite_eq_left (by omega)]
       exact h2 j hj1
@@ -412,7 +412,7 @@ theorem claimFree_bits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
     (hfr : ∀ p ∈ cr.free.zip frees, freeOk c F tr stop p.1 p.2 = true) (hz : ZeroPorts c w) {X : Array Value}
     (hnodes : ∀ x < tr.nodes.size, tr.live.getD x false = true → NodeOk (F.val c w) tr X x) :
     ∀ e' < frees.length, ∀ q < 192, mval c F w tr cr (.free (0 + e') q) =
-      ofBool (msgBit (scalarBytes (X[frees.getD e' 0]!).toE) q) := by
+      ofBool (bitOf (scalarBytes (X[frees.getD e' 0]!).toE) q) := by
   obtain ⟨hW, -⟩ := bitsCheck_spec hb
   intro e' he' q hq
   have hfe := hfr (cr.free[e']'(by omega), frees[e']) (List.mem_iff_getElem.mpr ⟨e', by simp; omega, by simp⟩)
@@ -466,7 +466,7 @@ theorem claim_msg (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F
     (hXV : ∀ id, Spec.Pi1.Word.node id ∈ graph.calls.getD cr.call [] → X[tr.map.getD id 0]! = V[id]!) :
     cr.message.size = 8 * (claimData graph (streamOf c F tr w) V cr).length ∧
       ∀ j < cr.message.size, bitVal c F w (cr.message.getD j .zero) =
-        ofBool (msgBit (claimData graph (streamOf c F tr w) V cr) j) := by
+        ofBool (bitOf (claimData graph (streamOf c F tr w) V cr) j) := by
   unfold claimOk at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨h4, _⟩, h⟩ := h

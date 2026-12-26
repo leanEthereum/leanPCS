@@ -157,17 +157,30 @@ theorem collidingStatements_imp {T : PermutationTranscript} (h : CollidingStatem
   obtain ⟨L, L', s, hne, hs, hs'⟩ := h
   exact hne (statementRun_inj hno.1 hno.2 hs hs')
 
+/-- The bound of a capacity or SHAKE256-320 collision in a recorded game of at most `Q` calls (`capBad_le`,
+`shakeCollision_le`). -/
+def collisionBound (Q : ℕ) : ℚ :=
+  ((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508) +
+    ((Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508)
+
+/-- An event implying a capacity or SHAKE256-320 collision of the transcript has probability at most
+`collisionBound Q` in a recorded game of at most `Q` calls. -/
+theorem collision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
+    (E : PermutationTranscript → Prop) (hE : ∀ T, E T → CapBad T ∨ FreshBad shakeBad T) :
+    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ E (commitQueries p.2)) ≤ collisionBound Q :=
+  (Pr_run_mono _ fun _ h ↦ hE _ h).trans
+    ((Pr_run_or_le _ _ _).trans (add_le_add (capBad_le G hG) (shakeCollision_le G hG)))
+
 /-- **The frame's binding in the random-permutation model**: in a recorded game of at most `Q`
 calls of `π`, `π⁻¹`, two lists of claims of one `pcs_statement`, both computed in the game over the
 model's `π` (`always_recorded_pcsStatementWith`), have probability at most
-`Q · 2Q / 2^512 + Q · Q / 2^320 + 2 Q² / 2^508`: a SHAKE256-320 collision, about `Q² / 2^320`. -/
+`Q · 2Q / 2^512 + Q · Q / 2^320 + 2 Q² / 2^508` (`collisionBound Q`): a SHAKE256-320 collision, about `Q² / 2^320`. -/
 theorem statementCollision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ}
     (hG : G.QueryCostAtMost Rpm.permutationCallCost Q) :
     Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ CollidingStatements (commitQueries p.2)) ≤
       ((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508) +
         ((Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508) :=
-  (Pr_run_mono _ fun _ h ↦ collidingStatements_imp h).trans
-    ((Pr_run_or_le _ _ _).trans (add_le_add (capBad_le G hG) (shakeCollision_le G hG)))
+  collision_le G hG _ fun _ ↦ collidingStatements_imp
 
 end PcsUse
 

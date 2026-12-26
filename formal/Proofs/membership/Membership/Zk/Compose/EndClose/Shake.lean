@@ -2,16 +2,17 @@
 module
 
 public import Membership.Zk.Compose.EndClose.SimOk
+public import Base.Keccak.Sponge
 
 /-!
 # The chain's SHAKE256-320 over the simulator
 
 The membership chain hashes with SHAKE256-320 (`Spec.Membership.chainHashWith`): its new state is the digest of the
-sponge's last state, its first `40` bytes (`stateDigest320`), and its challenge the element of their last `24`
+sponge's last state, its first `40` bytes (`digest320Of`), and its challenge the element of their last `24`
 (`shakeCoord`). Over the indifferentiability simulator:
 
 * `prEvent_shakeCoord_eq`: a uniform answer's challenge takes a value with probability at most `2^-192`;
-  `prEvent_stateDigest320_eq`: its digest, `2^-320`;
+  `prEvent_digest320Of_eq`: its digest, `2^-320`;
 * `absorbInput`, `firstInput`, `runS_shakeAbsorbWith_zero`, `runS_shakeAbsorbWith_succ`: the sponge's calls;
 * `HFreeAt`: `H` holds no answer at the message an input's path pads with one block more; a call at another input
   keeps it while the input is new (`hFreeAt_step`);
@@ -25,21 +26,18 @@ namespace LeanPcs.Zk.Masked
 
 open Spec.LeanPcs Spec.Keccak LeanPcs.Protocol.Rpm Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Field
 open OracleComp OracleSpec
+open Base.Keccak (absorbInput)
 open scoped ENNReal
 
 /-! ## The digest and the challenge -/
 
-/-- **SHAKE256-320's digest of a state**: its first five lanes (`shake256_320With`). -/
-def stateDigest320 (state : KeccakState) : Digest320 :=
-  #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3, F1600.lane state 4]
-
 /-- **The chain's challenge of a state** (`Chain.sampleWith`): the element of its digest's last `24` bytes. -/
 def shakeCoord (state : KeccakState) : E :=
-  Spec.elementOfBytes ((Spec.LeanPcs.digestBytes (stateDigest320 state)).drop 16)
+  Spec.elementOfBytes ((Spec.LeanPcs.digestBytes (digest320Of state)).drop 16)
 
 /-- **The digest of an answer is its first `40` bytes.** -/
-theorem digestBytes_stateDigest320 (y : Common.KState320) :
-    Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) = y.1.1.toList := by
+theorem digestBytes_digest320Of (y : Common.KState320) :
+    Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) = y.1.1.toList := by
   set v := state320Equiv.symm y with hv
   have hy : ∀ j (hj : j < 40), y.1.1[j] = (wordBytes (v[j / 8]'(by omega))).getD (j % 8) 0 := by
     intro j hj
@@ -49,9 +47,9 @@ theorem digestBytes_stateDigest320 (y : Common.KState320) :
       F1600.lane v 3, F1600.lane v 4][i]'(by simpa using hi) = v[i] := by
     intro i hi
     interval_cases i <;> simp [lane_eq_getElem]
-  have e0 : Spec.LeanPcs.digestBytes (stateDigest320 v) =
+  have e0 : Spec.LeanPcs.digestBytes (digest320Of v) =
       lanesBytes [F1600.lane v 0, F1600.lane v 1, F1600.lane v 2, F1600.lane v 3, F1600.lane v 4] := rfl
-  have hl : (Spec.LeanPcs.digestBytes (stateDigest320 v)).length = 40 := Calls.digestBytes_length _
+  have hl : (Spec.LeanPcs.digestBytes (digest320Of v)).length = 40 := Calls.digestBytes_length _
   refine List.ext_getElem (by rw [hl]; simp) fun j h1 h2 ↦ ?_
   rw [← List.getD_eq_getElem _ 0 h1, e0, getD_lanesBytes _ _ (by simp at h2 ⊢; omega),
     hlist _ (by simp at h2; omega)]
@@ -105,7 +103,7 @@ theorem prEvent_tailBytes_eq (t : Vector UInt8 24) :
 theorem shakeCoord_eq (y : Common.KState320) :
     shakeCoord (state320Equiv.symm y) = Spec.elementOfBytes (tailBytes y.1.1).toList := by
   unfold shakeCoord
-  rw [digestBytes_stateDigest320]
+  rw [digestBytes_digest320Of]
   refine congrArg Spec.elementOfBytes (List.ext_getElem (by simp) fun j h1 h2 ↦ ?_)
   simp [tailBytes]
 
@@ -120,8 +118,8 @@ theorem prEvent_shakeCoord_eq (z : E) :
   · exact (prEvent_eq_zero_of_forall_not _ _ fun y hy ↦ hz ⟨y, hy⟩).le.trans zero_le
 
 /-- **A uniform answer's digest takes a value with probability at most `2^-320`.** -/
-theorem prEvent_stateDigest320_eq (st : Spec.Bytes) :
-    Pr{let y ← $ᵗ Common.KState320}[Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) = st] ≤
+theorem prEvent_digest320Of_eq (st : Spec.Bytes) :
+    Pr{let y ← $ᵗ Common.KState320}[Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) = st] ≤
       1 / 2 ^ 320 := by
   by_cases h : ∃ t : Common.DigestBytes320, t.toList = st
   · obtain ⟨t, rfl⟩ := h
@@ -134,10 +132,10 @@ theorem prEvent_stateDigest320_eq (st : Spec.Bytes) :
       SampleableType.prEvent_uniformSample_fst (α := Common.DigestBytes320) (β := Common.KRest320)
         fun d ↦ d = t
     refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans (by rw [h1, h2]; exact prEvent_uniform_sDigest_eq t)
-    rw [digestBytes_stateDigest320] at hy
+    rw [digestBytes_digest320Of] at hy
     exact Vector.toList_inj.mp hy
   · refine (prEvent_eq_zero_of_forall_mem_support _ _ fun y _ hy ↦ h ⟨y.1.1, ?_⟩).le.trans zero_le
-    rw [← digestBytes_stateDigest320]
+    rw [← digestBytes_digest320Of]
     exact hy
 
 /-- **A uniform answer's challenge lies in a set** with probability at most its size times `2^-192`. -/
@@ -176,11 +174,6 @@ theorem prEvent_or_not_chainsOk {q : Common.PermutationQuery Common.KState320} {
   exact (prEvent_or_le _ _ _).trans (by rw [h0, add_zero])
 
 /-! ## The sponge's calls -/
-
-/-- The state SHAKE256 calls `π` at to absorb a block into a state (`absorbBlockWith`). -/
-def absorbInput (state : KeccakState) (block : Spec.Bytes) : KeccakState :=
-  Vector.ofFn fun i : Fin 25 ↦
-    if i.val < 17 then F1600.lane state i ^^^ littleEndianLane block i else F1600.lane state i
 
 /-- **Absorbing keeps the capacity.** -/
 theorem absorbInput_cap (state : KeccakState) (block : Spec.Bytes) :
@@ -227,16 +220,15 @@ theorem runS_shakeAbsorbWith_succ (n : Nat) (st : KeccakState) (data : Spec.Byte
 theorem chainHashWith_eq {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
     (data : Spec.Bytes) :
     Spec.Membership.chainHashWith π data =
-      (fun y ↦ Spec.LeanPcs.digestBytes (stateDigest320 y)) <$> shakeStateWith π data := by
+      (fun y ↦ Spec.LeanPcs.digestBytes (digest320Of y)) <$> shakeStateWith π data := by
   simp only [Spec.Membership.chainHashWith, shake256_320With, map_eq_bind_pure_comp, bind_assoc, pure_bind,
     Function.comp_def]
-  rfl
 
 /-- **A challenge of the chain is SHAKE256 of its state and pending scalars**, read as the challenge and the new
 state. -/
 theorem sampleWith_shake {M : Type → Type} [Monad M] [LawfulMonad M] (π : KeccakState → M KeccakState)
     (ch : Spec.Membership.Chain) :
-    ch.sampleWith π = (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (stateDigest320 y), []⟩ :
+    ch.sampleWith π = (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (digest320Of y), []⟩ :
       Spec.Membership.Chain))) <$>
         shakeStateWith π (ch.state ++ ch.pending.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) := by
   rw [Spec.Membership.Chain.sampleWith, chainHashWith_eq]

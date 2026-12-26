@@ -6,7 +6,7 @@
 //! - the graph is first **expanded**: replayed on the recorder's symbol with the ring switch's kernel computed
 //!   (`ring_tower::weight_at`), so every node is a read, a hash, a challenge, a bit field, a constant, a sum or a
 //!   product;
-//! - `Seed` and `Hash` → the chain's SHAKE256 calls ([`super::keccak::Sponge::chain_lanes`]): the seed hashes the
+//! - `Seed` and `Hash` → the chain's SHAKE256 calls ([`super::keccak::Sponge::shake256_lanes`]): the seed hashes the
 //!   name, the contract's IV (constants) and the public input's bits; a hash, the state's 320 bits and the stream's
 //!   bits `from..to`; a hash a `Wide` challenge reads (π1-rec4's wide draws) gives its rate's lanes up to that
 //!   challenge's, another its state's five, its last round making those lanes' planes alone;
@@ -23,7 +23,7 @@
 //! - the calls' elements, `π1`'s roots, the statement, and the zero checks → **ports** (`spec::Source`);
 //! - π1's claims [`HASHED_CLAIMS`] (as many as fit, the last dropped first) → each claim's hash in the circuit, the EIP
 //!   draft's `h40("leanPCS-claim", claim)`, the first 40 bytes of `SHAKE256(tag32 ‖ claim)`
-//!   ([`Sponge::shake256_320`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
+//!   ([`Sponge::shake256_lanes`] of the tagged claim, `crate::statement::claim_hash`), a five-limb port each
 //!   (`Source::ClaimHash(k)`): π2's transcript carries them, its verifier hashes them into the statement it returns,
 //!   and the contract encodes the other claims only (π2v11, `docs/frame.md`; `docs/recursion.md`).
 //!
@@ -40,7 +40,7 @@ use leanvm_statement::scalar::Scalar;
 use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES, STATE_BYTES};
 use leanvm_univariate::contract::{NAME, Recorded, calls};
 
-use super::keccak::{Bit, Constants, STATE_LANES, Sponge};
+use super::keccak::{Bit, Constants, SHAKE320_LANES, STATE_LANES, Sponge};
 use super::layout::{Builder, Finished, Value};
 use super::spec::{CallWord, PublicInputs, Source};
 use super::units::{Arith, Bools, Copies, Limbs, Op, Packer, Ports};
@@ -436,9 +436,9 @@ fn compile_hashing(
     }
     let stream_bit = |i: usize| bit_self[i].expect("a hashed bit");
 
-    // The chain's hashes (`transcript::chain_rate`, `Sponge::chain_lanes`), in its order. A hash a live wide challenge
-    // reads gives its rate's lanes up to that challenge's (challenge `k`: bytes `16 + 24k .. 40 + 24k`, lanes
-    // `2 + 3k ..= 4 + 3k`); another, its state's 5.
+    // The chain's hashes (`transcript::chain_rate`, `Sponge::shake256_lanes`), in its order. A hash a live wide
+    // challenge reads gives its rate's lanes up to that challenge's (challenge `k`: bytes `16 + 24k .. 40 + 24k`,
+    // lanes `2 + 3k ..= 4 + 3k`); another, its state's 5.
     let mut lanes_of: BTreeMap<u32, usize> = BTreeMap::new();
     for (id, node) in g.nodes.iter().enumerate() {
         if let Node::Wide(h, k) = *node
@@ -462,7 +462,7 @@ fn compile_hashing(
                 let mut message = constant_bits(&NAME);
                 message.extend(constant_bits(&pi1_iv));
                 message.extend(public_copy.iter().map(|&c| Bit::V(c)));
-                digests.insert(id as u32, sponge.chain_lanes(&mut b, &message, STATE_LANES));
+                digests.insert(id as u32, sponge.shake256_lanes(&mut b, &message, STATE_LANES));
             }
             Node::Hash(s, from, to) if live[id] => {
                 leanvm_statement::transcript::assert_step_length((to - from) as usize);
@@ -478,7 +478,7 @@ fn compile_hashing(
                     }
                 }
                 let lanes = lanes_of.get(&(id as u32)).copied().unwrap_or(STATE_LANES);
-                let out = sponge.chain_lanes(&mut b, &message, lanes);
+                let out = sponge.shake256_lanes(&mut b, &message, lanes);
                 digests.insert(id as u32, out[..64 * STATE_LANES].to_vec());
                 if lanes > STATE_LANES {
                     rates.insert(id as u32, out);
@@ -776,7 +776,7 @@ fn compile_hashing(
                 "a message bit a tagged claim's bit"
             );
             // `h40` is SHAKE256-320 of the tagged claim: one sponge, its output the last state's first five lanes.
-            let hash = sponge.shake256_320(&mut b, &message);
+            let hash = sponge.shake256_lanes(&mut b, &message, SHAKE320_LANES);
             let hash_bit = |i: usize| hash[i];
             let limbs: [Value; PAYLOAD_WORDS] =
                 std::array::from_fn(|l| packer.pack(&mut b, &mut sponge.constants, &be_bits(&hash_bit, 8 * l, 8)));

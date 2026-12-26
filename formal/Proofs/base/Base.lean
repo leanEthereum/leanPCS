@@ -10,6 +10,7 @@ public import Base.Ntt.Basis
 public import Base.Ntt.Transform
 public import Base.Ntt.Novel
 public import Base.Keccak.Bits
+public import Base.Keccak.Sponge
 public import Base.Keccak.Bytes
 public import LeanPcs.Common.Weight
 
@@ -27,6 +28,7 @@ The generic lemmas the proofs share, on leanPCS's proofs (`Proofs/leanpcs`):
 * `Base.Field.KernelMul`: `K`'s product on the lanes' values, for `decide +kernel` (`mul_eq_mulNat`);
 * `Base.Keccak.Bits`: Keccak-f[1600] bit by bit (`keccakF_bits`), which the membership circuit and the Keccak VM's
   Keccak-f block compute;
+* `Base.Keccak.Sponge`: a sponge's bytes bit by bit (a block's lanes, a padded block, a SHAKE256-320 digest);
 * `Base.Keccak.Bytes`: an element and its 24 bytes determine each other;
 * `LeanPcs.Common.Weight` (re-exported): query weights of a prefix and through a simulation;
 * `Base.QuotientSecurity`, `Base.Chi`, `Base.Heap`: the Cantor and novel bases, multilinear extensions, tables, the

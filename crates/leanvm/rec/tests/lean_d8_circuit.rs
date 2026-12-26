@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The transcript chain's SHAKE256 sponge (`circuit::keccak`, `Sponge::chain_lanes`, padding `0x1F`) on D8t's
+//! The transcript chain's SHAKE256 sponge (`circuit::keccak`, `Sponge::shake256_lanes`, padding `0x1F`) on D8t's
 //! Keccak-f (`keccak8`, rows of 8) and S32's (`keccak32`, rows of 32) as vectors of `formal/`'s `pi2-circuit-diff`
 //! runner (`formal/Proofs/all/Test/Pi2CircuitDiff.lean`, `sponge`): the sponge of `n` message bits (every third a fresh
 //! constant, then a one and a zero, as the runner builds them; 32, 135, 136, 137 and 288 bytes), `lanes` lanes read,
@@ -25,7 +25,7 @@ fn sponge_circuit(log_width: u8, n: usize, lanes: usize) -> Circuit {
             _ => Bit::Zero,
         });
     }
-    let _ = sponge.chain_lanes(&mut b, &msg, lanes);
+    let _ = sponge.shake256_lanes(&mut b, &msg, lanes);
     sponge.close_fused(&mut b);
     b.finish().circuit
 }

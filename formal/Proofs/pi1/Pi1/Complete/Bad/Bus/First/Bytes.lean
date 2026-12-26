@@ -25,11 +25,8 @@ open LeanPcs.Common LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field LeanPcs.Protocol
 open LeanPcs.Complete Pi1.Sound.Rate
 
 /-- **A digest's bytes** are its digest part's. -/
-theorem digestBytes_symm (v : Common.DigestBytes320) : digestBytes (pcsKit.digest.symm v) = v.toList := by
-  have h := LeanPcs.Zk.toList_digest320 (digest320Equiv.symm v)
-  rw [Equiv.apply_symm_apply] at h
-  rw [h]
-  rfl
+theorem digestBytes_symm (v : Common.DigestBytes320) : digestBytes (pcsKit.digest.symm v) = v.toList :=
+  LeanPcs.Zk.digestBytes_symm v
 
 /-- The padded bytes of a node's message: the message, `0x1F`, zeros, `0x80`. -/
 def pairPad (m : Spec.Bytes) : Spec.Bytes := m ++ [0x1F] ++ List.replicate 54 0 ++ [0x80]

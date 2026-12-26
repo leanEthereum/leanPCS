@@ -9,7 +9,7 @@ public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.Holds
 
 /-!
-# Membership v5f's zero knowledge: the composition
+# Membership's zero knowledge: the composition
 
 * `Reveal/`: the revealed values `X = ũ(s)`, `C = ṽ(s + 1)`, `S = ũ(s + 1) + ṽ(s)` are exactly uniform on `E³` over
   the padding rows' words, off a set of `x`-words of probability at most `|K|^17/|K|^N` (`revealedUniform`,

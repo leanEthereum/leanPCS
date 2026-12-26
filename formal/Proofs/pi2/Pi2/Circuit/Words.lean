@@ -47,7 +47,7 @@ theorem beBits_eq (bit : Nat → Nat) (first n : Nat) :
 pack to their big-endian word. -/
 theorem packBytes_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits : Array Nat} {first n : Nat}
     (h : packBytes c F u bits first n = true) {D : Spec.Bytes} (hD : first + n ≤ D.length)
-    (hbits : ∀ p, 8 * first ≤ p → p < 8 * (first + n) → F.val c w (bits.getD p 0) = ofBool (msgBit D p)) :
+    (hbits : ∀ p, 8 * first ≤ p → p < 8 * (first + n) → F.val c w (bits.getD p 0) = ofBool (bitOf D p)) :
     F.val c w u = K.ofLane (Spec.Pi1.beWord ((D.drop first).take n)) := by
   unfold packBytes at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
@@ -55,7 +55,7 @@ theorem packBytes_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits
   rw [packEq_val hok hw hp, beBits_eq, List.map_map]
   have e : ((List.range (8 * n)).map ((fun t ↦ mono t.1 * F.val c w t.2) ∘
       fun e ↦ (e, bits.getD (8 * (first + n - 1 - e / 8) + e % 8) 0))) =
-      (List.range (8 * n)).map fun e ↦ mono e * ofBool (msgBit D (8 * (first + n - 1 - e / 8) + e % 8)) := by
+      (List.range (8 * n)).map fun e ↦ mono e * ofBool (bitOf D (8 * (first + n - 1 - e / 8) + e % 8)) := by
     apply List.map_congr_left
     intro e he
     simp only [List.mem_range] at he
@@ -69,7 +69,7 @@ theorem packBytes_val (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} {bits
   rw [hlen]
   by_cases hjn : j < 8 * n
   · simp only [hjn, decide_true, Bool.true_and]
-    unfold msgBit byteBit
+    unfold bitOf byteBit
     rw [show (8 * (first + n - 1 - j / 8) + j % 8) / 8 = first + (n - 1 - j / 8) by omega,
       show (8 * (first + n - 1 - j / 8) + j % 8) % 8 = j % 8 by omega, getD_take_drop' _ (by omega)]
   · simp [hjn]
@@ -139,15 +139,6 @@ theorem beBytes_eq_wordBe (n : Nat) : Spec.beBytes 8 n = Spec.Pi1.wordBe (UInt64
   have hd : 256 ∣ 256 ^ (8 - k) := dvd_pow_self _ (by omega)
   rw [hp, h64, Nat.mod_mul_right_div_self, show (2 : Nat) ^ 8 = 256 by rfl, Nat.mod_mod_of_dvd _ hd, Nat.mod_mod]
 
-/-- Bit `i` of a concatenation. -/
-theorem msgBit_append (A B : Spec.Bytes) (i : Nat) :
-    msgBit (A ++ B) i = if i < 8 * A.length then msgBit A i else msgBit B (i - 8 * A.length) := by
-  unfold msgBit
-  split
-  · rw [List.getD_append _ _ _ _ (by omega)]
-  · rw [List.getD_append_right _ _ _ _ (by omega), show i / 8 - A.length = (i - 8 * A.length) / 8 by omega,
-      show i % 8 = (i - 8 * A.length) % 8 by omega]
-
 /-! ## The stream's bytes -/
 
 /-- The stream the witness spells has one byte for each entry of `tr.hashed`. -/
@@ -185,10 +176,10 @@ theorem val_ofBool_toBool (hok : F.ok c = true) (hw : Satisfied c w) {u : Nat} (
 /-- **A hashed byte's bits are its free bits.** -/
 theorem streamOf_bit (hok : F.ok c = true) (hw : Satisfied c w) {tr : Trace} (hb : bitsCheck c F tr = true)
     {i j : Nat} (hi : i < tr.hashed.size) (hh : tr.hashed.getD i false = true) (hj : j < 8) :
-    F.val c w (tr.bitSelf.getD (8 * i + j) 0) = ofBool (msgBit (streamOf c F tr w) (8 * i + j)) := by
+    F.val c w (tr.bitSelf.getD (8 * i + j) 0) = ofBool (bitOf (streamOf c F tr w) (8 * i + j)) := by
   obtain ⟨hW, -, -, -, hs, -⟩ := bitsCheck_spec hb
   rw [val_ofBool_toBool hok hw (hs i hi hh j hj).1 hW]
-  unfold msgBit
+  unfold bitOf
   rw [show (8 * i + j) / 8 = i by omega, show (8 * i + j) % 8 = j by omega, streamOf_getD tr hi]
   unfold streamByte
   rw [hh, ite_eq_left rfl, byteOf_testBit _ hj]
@@ -196,7 +187,7 @@ theorem streamOf_bit (hok : F.ok c = true) (hw : Satisfied c w) {tr : Trace} (hb
 /-- **A message's stream bit is its byte's bit** (a copy carries its bit's word). -/
 theorem streamMsgBit_val (hok : F.ok c = true) (hw : Satisfied c w) {tr : Trace} (hb : bitsCheck c F tr = true)
     {i j : Nat} (hi : i < tr.hashed.size) (hh : tr.hashed.getD i false = true) (hj : j < 8) :
-    bitVal c F w (streamMsgBit tr (8 * i + j)) = ofBool (msgBit (streamOf c F tr w) (8 * i + j)) := by
+    bitVal c F w (streamMsgBit tr (8 * i + j)) = ofBool (bitOf (streamOf c F tr w) (8 * i + j)) := by
   obtain ⟨-, -, -, -, hs, -⟩ := bitsCheck_spec hb
   rw [← streamOf_bit hok hw hb hi hh hj]
   unfold streamMsgBit

@@ -7,7 +7,7 @@ public import Spec.Membership.Prover
 public import Spec.Pi1.Data.Shapes
 
 /-!
-# π2v11: the honest prover
+# π2: the honest prover
 
 `crates/leanvm/rec/src/pi2/prover.rs` (`Setup::new`, `prove`, `h_on_v`, `quotient_on_extension`, `claims`, `open`),
 `crates/membership/quotient/src/ntt.rs` (`coefficients_cols_of`, `subset_sums`, `values`) and

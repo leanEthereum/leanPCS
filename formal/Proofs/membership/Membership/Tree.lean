@@ -10,7 +10,7 @@ public import Spec.Membership.Relation
 The statement's message `msg = h40("membership-msg", y ‖ root)`, `y = h40("membership-y", x)`, the root of the tree
 of `h40("membership-leaf", x)` and `h40("membership-node", left ‖ right)`, computed over the model's `π` (`msgWith`)
 is a function of SHAKE256-320 runs of the transcript (`MsgRun`, `always_recorded_msgWith`, `always_recorded_pathWith`).
-In a recorded game of at most `Q` calls, each with probability at most `collisionBound Q = Q · 2Q / 2^512 +
+In a recorded game of at most `Q` calls, each with probability at most `PcsUse.collisionBound Q = Q · 2Q / 2^512 +
 Q · Q / 2^320 + 2 Q² / 2^508`, about `Q² / 2^320` (a capacity collision, `PcsUse.CapBad`, or a SHAKE256-320
 collision, `FreshBad shakeBad`):
 
@@ -143,20 +143,6 @@ theorem always_recorded_msgWith (w : Witness) :
   · exact mem_commitQueries_append_right (mem_commitQueries_append_right (mem_commitQueries_append_right he))
 
 /-! ## Binding -/
-
-/-- The bound of a capacity or SHAKE256-320 collision in a recorded game of at most `Q` calls (`capBad_le`,
-`shakeCollision_le`; the frame's `statementCollision_le`'s). -/
-def collisionBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508) +
-    ((Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508)
-
-/-- An event implying a capacity or SHAKE256-320 collision of the transcript has probability at most
-`collisionBound Q` in a recorded game of at most `Q` calls. -/
-theorem collision_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
-    (E : PermutationTranscript → Prop) (hE : ∀ T, E T → CapBad T ∨ FreshBad shakeBad T) :
-    Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ E (commitQueries p.2)) ≤ collisionBound Q :=
-  (Pr_run_mono _ fun _ h ↦ hE _ h).trans
-    ((Pr_run_or_le _ _ _).trans (add_le_add (capBad_le G hG) (shakeCollision_le G hG)))
 
 /-- **Two inputs of one `h40` output under one tag**, by runs of the transcript. -/
 def H40Collision (tag : Spec.Bytes) (T : PermutationTranscript) : Prop :=

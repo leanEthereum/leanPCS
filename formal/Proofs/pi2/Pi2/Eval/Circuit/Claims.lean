@@ -58,7 +58,7 @@ inductive MBit where
   deriving Inhabited
 
 /-- The bits of constant bytes. -/
-def constMBits (b : Spec.Bytes) : List MBit := (List.range (8 * b.length)).map fun i ↦ .const (msgBit b i)
+def constMBits (b : Spec.Bytes) : List MBit := (List.range (8 * b.length)).map fun i ↦ .const (bitOf b i)
 
 /-- The bits of stream bytes `at .. at + len`. -/
 def streamMBits (at_ len : Nat) : List MBit := (List.range (8 * len)).map fun k ↦ .stream (8 * at_ + k)
@@ -140,7 +140,7 @@ def freeOk (fe : FreeElem) (x : Nat) : Bool :=
         (LinForm.atom (fe.bits.getD q 0)).scale (mono (freeExp q)))).add (.atom (L.getD li 0)))) &&
     (List.range c.ports.length).any fun J ↦ (c.ports.getD J default).source == .zero && portLimbsOk c F J fe.sum.toList
 
-/-- SHAKE256-320's chain (`Sponge::shake256_320`): the instances from the first permutation, one a block. -/
+/-- SHAKE256-320's chain (`Sponge::shake256_lanes`): the instances from the first permutation, one a block. -/
 def shakeChain (p n : Nat) : List Nat := (List.range (n / 1088 + 1)).map (p + ·)
 
 /-- **A hashed claim's hash**: SHAKE256-320's chain on its message checked; its 320 bits the last instance's first

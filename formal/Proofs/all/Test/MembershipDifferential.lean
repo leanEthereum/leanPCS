@@ -7,6 +7,8 @@ public import Spec.Membership.Data.Circuit
 public import Spec.Membership.Data.Layout
 public import Std.Data.HashMap
 public import Test.Hex
+public import Test.Common
+public import Membership.F0.Circ.Defs
 
 /-!
 # The differential test of the membership specification against the Rust
@@ -55,11 +57,11 @@ def perm (s : KeccakState) : Id KeccakState := pure (keccakF1600 s)
 /-- `small14`: 320 inputs `x`, XORs and χ's, `msg = x`, `2^14` rows. -/
 def small14 : Circuit :=
   let build : BuildM (List Src) := do
-    let x ← (List.range 320).mapM fun _ ↦ Build.input
+    let x ← (List.range (8 * Frame.h40Bytes)).mapM fun _ ↦ Build.input
     let mut acc := x.getD 0 .zero
-    for i in [1:320] do
+    for i in [1:8 * Frame.h40Bytes] do
       let bit := x.getD i .zero
-      acc ← if i % 3 = 0 then Build.chi acc bit (x.getD ((i * 7) % 320) .zero) else Build.xor acc bit
+      acc ← if i % 3 = 0 then Build.chi acc bit (x.getD ((i * 7) % (8 * Frame.h40Bytes)) .zero) else Build.xor acc bit
     let _ ← Build.not acc
     return x
   let r := (build.run Builder.new).run
@@ -68,7 +70,7 @@ def small14 : Circuit :=
 /-- `toy`: one node of the tree, `msg = h40("membership-node", x ‖ x)` (`x` 40 bytes), `2^17` rows. -/
 def toy : Circuit :=
   let build : BuildM (List Src) := do
-    let x ← (List.range 320).mapM fun _ ↦ Build.input
+    let x ← (List.range (8 * Frame.h40Bytes)).mapM fun _ ↦ Build.input
     Build.shake320 (tagBlock nodeTag ++ x ++ x)
   let r := (build.run Builder.new).run
   finish 17 (publicWordWires r.1) r.2
@@ -80,17 +82,10 @@ def circuitNamed : String → Option Circuit
   | "membership" => some (membership logRows)
   | _ => none
 
-/-- `n` bytes from their bits, a byte's low bit first (`bitsOfBytes` inverted). -/
-def bytesOfBits (n : Nat) (bits : List Bool) : Bytes :=
-  (List.range n).map fun j ↦ (List.range 8).foldl
-    (fun acc k ↦ if bits.getD (8 * j + k) false then acc ||| ((1 : UInt8) <<< k.toUInt8) else acc) (0 : UInt8)
-
-/-- The witness whose free inputs are `inputs` (`membershipInputs` inverted): `x`'s 256 bits, then each level's
-sibling's 320 bits and its direction. -/
+/-- The witness whose free inputs are `inputs` (`membershipInputs` inverted, the circuit's `secretOfBits`). -/
 def witnessOfInputs (inputs : List Bool) : Witness :=
-  let level (i : Nat) := inputs.drop (256 + 321 * i)
-  ⟨bytesOfBits 32 inputs, (List.range depth).map fun i ↦ bytesOfBits 40 (level i),
-    (List.range depth).foldl (fun acc i ↦ if (level i).getD 320 false then acc ||| (1 <<< i) else acc) 0⟩
+  let s := Membership.F0.PcsCircuit.secretOfBits (inputs.getD · false)
+  ⟨s.x, s.siblings, s.directions⟩
 
 /-- The statement of an honest `Q` case, `x` the first 40 bytes of the inputs: `small14`'s `msg = x`, `toy`'s
 `msg = h40("membership-node", x ‖ x)`, `membership`'s the statement of the witness its inputs spell
@@ -199,7 +194,7 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let at_ := 3 + nBytes
   let seed := hexBytes (t.getD at_ "")
   let key := hexBytes (t.getD (at_ + 1) "")
-  let st := statementNamed name inputs (inputBytes.take 40)
+  let st := statementNamed name inputs (inputBytes.take Frame.h40Bytes)
   let index := Index.of c
   let cells := c.cellsOf inputs
   let keyOk := Chacha.kdf seed (label (indexCommitment index) st) (cellsDigest cells) == key
@@ -273,8 +268,5 @@ public def main (args : List String) : IO UInt32 := do
   -- Every kind the arguments ask for has at least one case: an empty or cut file fails.
   let required := ["R", "F", "P", "I", "C", "Q"] ++ (if index then ["K"] else []) ++
     (if args.contains "--evm" then ["E"] else [])
-  let missing := required.filter fun kind ↦ passed.getD kind 0 + failed.getD kind 0 = 0
-  if !missing.isEmpty then
-    IO.println s!"FAIL no case of {missing}"
-    return 1
-  return if failed.isEmpty then 0 else 1
+  Test.verdict "membership-differential" (required.map fun kind ↦ (kind, passed.getD kind 0 + failed.getD kind 0))
+    (failed.fold (fun n _ k ↦ n + k) 0)

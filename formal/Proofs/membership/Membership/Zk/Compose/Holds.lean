@@ -1,11 +1,11 @@
--- New here: membership v5f's zero knowledge, the steps put together.
+-- New here: membership's zero knowledge, the steps put together.
 module
 
 public import Membership.Zk.Compose.Real.All
 public import Membership.Zk.Compose.EndClose.All
 
 /-!
-# Membership v5f's zero knowledge: the end
+# Membership's zero knowledge: the end
 
 **`zeroKnowledge_holds`**, **`zeroKnowledgePre_holds`**: proved, given only the evaluated `wiringCheck`
 (`realClosePre_holds`: `Real/`; `endClose`: `EndClose/`).

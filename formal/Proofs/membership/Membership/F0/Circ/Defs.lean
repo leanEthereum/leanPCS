@@ -11,7 +11,8 @@ public import Spec.Membership.Relation
 * `join`: one step of `finish`'s wiring, a cell joining the cycle of its slot after its last cell;
 * the statement the circuit computes, natively: `Secret` (`x`, the siblings, the directions), `Secret.y`,
   `Secret.root`, `Secret.msg`, by `Spec.Membership`'s `yOf`, `leafOf`, `pair` and `msgOf` (`h40` with the tags
-  `membership-y`, `membership-leaf`, `membership-node`, `membership-msg`).
+  `membership-y`, `membership-leaf`, `membership-node`, `membership-msg`), and the secret of the circuit's input bits
+  (`secretOfBits`).
 -/
 
 namespace Membership.F0.PcsCircuit
@@ -58,6 +59,30 @@ def Secret.root (s : Secret) : List UInt8 :=
 
 /-- The message `h40("membership-msg", y ‖ root)`. -/
 def Secret.msg (s : Secret) : List UInt8 := Spec.Membership.msgOf s.y s.root
+
+/-! ## The secret of the circuit's input bits -/
+
+/-- A little-endian list of bits as a number. -/
+def bitsToNat : List Bool → Nat
+  | [] => 0
+  | b :: bs => (if b then 1 else 0) + 2 * bitsToNat bs
+
+/-- The byte whose bit `t` is `f t`. -/
+def byteOfBits (f : Nat → Bool) : UInt8 := (bitsToNat ((List.range 8).map f)).toUInt8
+
+/-- The `n` bytes whose bits are `f 0, f 1, …, f (8n − 1)`, byte order, low bit first. -/
+def bytesOfBits (n : Nat) (f : Nat → Bool) : List UInt8 :=
+  (List.range n).map fun p => byteOfBits fun t => f (8 * p + t)
+
+/-- The bits a level takes: the sibling's `320`, then the direction. -/
+def levelBits : Nat := 321
+
+/-- The secret whose input bits are `bits`: `x`'s `256`, then each level's `320` sibling bits and its direction
+bit. -/
+def secretOfBits (bits : Nat → Bool) : Secret where
+  x := bytesOfBits 32 bits
+  siblings := (List.range depth).map fun i => bytesOfBits 40 fun j => bits (256 + 321 * i + j)
+  directions := bitsToNat ((List.range depth).map fun i => bits (256 + 321 * i + 320))
 
 end Membership.F0.PcsCircuit
 

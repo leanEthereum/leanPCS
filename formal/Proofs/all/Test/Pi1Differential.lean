@@ -2,6 +2,7 @@ import Spec.Pi1.Data.Graph
 import Test.Fast.Pi1
 import Spec.Pi1.Data.Graph8
 import Spec.Pi1.Data.Shapes
+import Test.Common
 
 /-!
 # π1-rec4: the Lean verifier against the Rust's
@@ -308,18 +309,5 @@ def main (args : List String) : IO UInt32 := do
     fail f
     failed := failed + 1
   -- Each input is required: an absent or empty file fails.
-  if vectors = 0 then
-    fail "no vector"
-    failed := failed + 1
-  if terminals = 0 then
-    fail "no terminal vector"
-    failed := failed + 1
-  if tableLines.isEmpty then
-    fail "no table line"
-    failed := failed + 1
-  if rows.isEmpty then
-    fail "no row seed"
-    failed := failed + 1
-  IO.println (s!"pi1-differential: {vectors} vectors, {terminals} terminal vectors, {tableLines.size} table lines, " ++
-    s!"{rows.length} row seeds, 2 graphs; {failed} failures")
-  return if failed = 0 then 0 else 1
+  Test.verdict "pi1-differential" [("vectors", vectors), ("terminal vectors", terminals),
+    ("table lines", tableLines.size), ("row seeds", rows.length), ("graphs", 2)] failed

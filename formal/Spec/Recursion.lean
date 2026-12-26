@@ -13,7 +13,7 @@ public import Spec.Pi2.Compile
 /-!
 # The recursion's deployment
 
-π1-rec4 under π2v11 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's block fold), the instance π2's PIOP
+π1-rec4 under π2 (`crates/leanvm/rec`): for each fold (D8t's fold values, S32's block fold), the instance π2's PIOP
 contract is built for (`Pi2.Instance`: the compiled circuit, its setup commitment of `σ`, π1's contract IV, π1's
 claims the contract encodes), at the reference shape (128 signatures, π1's setup roots `SetupRoots::REFERENCE`:
 deployed) and at the benchmark's (8 signatures). The IV is `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's contract IV ‖ the

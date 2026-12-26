@@ -5,6 +5,7 @@ public import Test.Fast.Pi2
 public import Spec.Pi2.Data.D8tCircuit
 public import Spec.Pi2.Data.S32Circuit
 public import Test.Hex
+public import Test.Common
 
 /-!
 # `pi2-prover-diff`: π2's Lean honest prover against the Rust's
@@ -210,30 +211,19 @@ def runReal (ok : IO.Ref Bool) (opening : Bool) (fs : List (String × String)) :
   let _ ← lap t0
 
 public def main (args : List String) : IO UInt32 := do
-  let ok ← IO.mkRef true
   let opening := args.contains "--open"
-  let runs ← IO.mkRef 0
+  -- The vectors: a real one a file, or the example's several, each from its `VECTOR` line to its `END`.
+  let mut vectors : Array (String × List (String × String) × Bool) := #[]
   for path in args.filter (· ≠ "--open") do
     let text ← IO.FS.readFile path
     let fs := fieldsOf text
-    if fs.any (·.1 = "PI1STREAM") then
-      IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
-      runReal ok opening fs
-      runs.modify (· + 1)
+    if fs.any (·.1 = "PI1STREAM") then vectors := vectors.push (path, fs, true)
     else
-      -- The example's file holds several vectors, each from its `VECTOR` line to its `END`.
-      let blocks := (text.splitOn "END\n").filter fun b ↦ (fieldsOf b).any (·.1 = "VECTOR")
-      for block in blocks do
+      for block in text.splitOn "END\n" do
         let fs := fieldsOf block
-        IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
-        runExample ok fs
-        runs.modify (· + 1)
-  if (← runs.get) = 0 then
-    IO.println "FAIL no vector"
-    ok.set false
-  if ← ok.get then
-    IO.println "pi2-prover-diff: all checks pass"
-    return 0
-  else
-    IO.println "pi2-prover-diff: FAILED"
-    return 1
+        if fs.any (·.1 = "VECTOR") then vectors := vectors.push (path, fs, false)
+  Test.runCases "pi2-prover-diff" vectors.toList fun (path, fs, real) ↦ do
+    IO.println s!"{path}: {((fs.find? (·.1 = "VECTOR")).map (·.2)).getD ""}"
+    let ok ← IO.mkRef true
+    if real then runReal ok opening fs else runExample ok fs
+    ok.get

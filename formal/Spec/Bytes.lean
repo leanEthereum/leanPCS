@@ -5,9 +5,9 @@ public import Spec.LeanPcs.Verifier
 /-!
 # Bytes
 
-Byte strings as the Rust and the EVM hold them: big-endian numbers, the 24 bytes of an element of `E`
-(`Spec.LeanPcs.elementBytes`, `crates/pcs_claim/src/lib.rs`'s `element_bytes`), Keccak-256 as bytes (over a permutation
-`π`, `keccak256With`, and at Keccak-f[1600], `keccak256`), a sponge's rate, and taking a prefix.
+Byte strings as the Rust and the EVM hold them: their bits (`bitOf`), big-endian numbers, the 24 bytes of an element
+of `E` (`Spec.LeanPcs.elementBytes`, `crates/pcs_claim/src/lib.rs`'s `element_bytes`), Keccak-256 as bytes (over a
+permutation `π`, `keccak256With`, and at Keccak-f[1600], `keccak256`), a sponge's rate, and taking a prefix.
 -/
 
 @[expose] public section
@@ -16,6 +16,9 @@ namespace Spec
 
 /-- Bytes, as everywhere in `Spec` (`List UInt8`, as leanVM's `Bytes`). -/
 abbrev Bytes : Type := List UInt8
+
+/-- Bit `i` of a byte string: bit `i mod 8` of byte `i / 8`, low bit first (zero past its end). -/
+def bitOf (bytes : Bytes) (i : Nat) : Bool := (bytes.getD (i / 8) 0).toNat.testBit (i % 8)
 
 /-- The bytes of an ASCII string (a tag or a transcript's name). -/
 def ascii (s : String) : Bytes := s.toList.map fun c ↦ c.toNat.toUInt8

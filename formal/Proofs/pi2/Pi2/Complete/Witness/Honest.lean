@@ -79,16 +79,16 @@ theorem ofBits_div_mod (n i : Nat) : K.ofBits (n / 2 ^ i % 2) = ofBool (n.testBi
   rcases Nat.mod_two_eq_zero_or_one (n / 2 ^ i) with h | h <;> rw [h] <;> decide
 
 /-- **A stream or public bit's word** is the bit. -/
-theorem bitWord_eq (B : Bytes) (k : Nat) : bitWord B.toArray k = ofBool (msgBit B k) := by
-  unfold bitWord msgBit
+theorem bitWord_eq (B : Bytes) (k : Nat) : bitWord B.toArray k = ofBool (bitOf B k) := by
+  unfold bitWord bitOf
   rw [Base.toArray_getD, ofBits_div_mod]
 
 /-- Two byte strings of one length with the same bits are equal. -/
-theorem bytes_eq_of_msgBit {X Y : Bytes} (hl : X.length = Y.length) (h : ∀ j < 8 * X.length, msgBit X j = msgBit Y j) :
+theorem bytes_eq_of_msgBit {X Y : Bytes} (hl : X.length = Y.length) (h : ∀ j < 8 * X.length, bitOf X j = bitOf Y j) :
     X = Y := by
   refine List.ext_getElem hl fun b h1 h2 ↦ uint8_ext_bits fun t ht ↦ ?_
   have := h (8 * b + t) (by omega)
-  unfold msgBit at this
+  unfold bitOf at this
   rwa [show (8 * b + t) / 8 = b by omega, show (8 * b + t) % 8 = t by omega, List.getD_eq_getElem _ _ h1,
     List.getD_eq_getElem _ _ h2] at this
 
@@ -178,7 +178,7 @@ theorem streamOf_honest (hf : PlanFacts p F tr graph) (hok : F.ok p.layout = tru
     rw [placed_val hf hok hpl, given_word hg hu]
     change toBool (bitWord S.toArray (8 * i + t)) = _
     rw [bitWord_eq, toBool_ofBool]
-    unfold msgBit
+    unfold bitOf
     rw [show (8 * i + t) / 8 = i by omega, show (8 * i + t) % 8 = t by omega]
 
 end Honest

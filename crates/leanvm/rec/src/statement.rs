@@ -3,7 +3,7 @@
 //! (`h40(tag, x)` the first 40 bytes of `SHAKE256(tag32 ‖ x)`, `tag32` the tag then zeros to 32 bytes,
 //! `claim_hash = h40("leanPCS-claim", ·)`, `pcs_statement`; the draft's test vectors in
 //! `crates/pcs_claim/tests/eip_vectors.rs`). π2's circuit computes [`claim_hash`] of π1's claims (`circuit::compile`,
-//! `Sponge::shake256_320` of the tagged claim); π2's verifier and contract
+//! `Sponge::shake256_lanes` of the tagged claim); π2's verifier and contract
 //! return [`statement_of_hashes`] of those three hashes, then of π2's own claims (three in D8t, four in S32).
 
 pub use evm_link::wire::{

@@ -4,6 +4,7 @@ public import Spec.Pi2.Prover
 public import Test.Fast.Contracts
 public import Spec.Recursion
 public import Spec.Frame.Oracle
+public import Test.Common
 
 /-!
 # `pi2-setup-check`: π2's setup commitments, computed in Lean
@@ -40,19 +41,15 @@ def runOne (label : String) (d : Spec.Recursion.Deployment) : IO (List String ×
 public def main (args : List String) : IO UInt32 := do
   let selected := deployments.filter fun (label, _) ↦ args.isEmpty || args.any (label.startsWith ·)
   let tasks ← selected.mapM fun (label, d) ↦ IO.asTask (prio := .dedicated) (runOne label d)
-  let mut failed := false
-  for t in tasks do
+  let code ← Test.runCases "pi2-setup-check" tasks fun t ↦ do
     match ← IO.wait t with
     | .ok (lines, ok) =>
       for l in lines do IO.println l
       (← IO.getStdout).flush
-      failed := failed || !ok
+      return ok
     | .error e =>
       IO.println s!"error: {e}"
-      failed := true
-  if selected.isEmpty then
-    IO.println "FAIL no deployment matches"
-    return 1
+      return false
   if selected.length < deployments.length then
     IO.println s!"partial: {selected.length} of {deployments.length} deployments checked"
-  return if failed then 1 else 0
+  return code

@@ -14,8 +14,8 @@ The definitions of `Pi2.Circuit.SpongeMath` that `pi2-witness-check` evaluates, 
 
 namespace Pi2.Circuit
 
-/-- Bit `i` of a byte string: bit `i mod 8` of byte `i / 8` (zero past its end). -/
-def msgBit (data : Spec.Bytes) (i : Nat) : Bool := (data.getD (i / 8) 0).toNat.testBit (i % 8)
+-- Bit `i` of a byte string, as the circuit's messages hold them: `Spec.bitOf`.
+export Spec (bitOf)
 
 end Pi2.Circuit
 

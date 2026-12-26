@@ -232,11 +232,12 @@ theorem flGame_any_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Stat
 
 /-! ## `DeployedBad` -/
 
-/-- A resolved claim of a well-formed statement is `74` bytes. -/
-theorem resolvedClaim_length_wf {st : Statement} (h : st.wellFormed = true) : st.resolvedClaim.bytes.length = 74 := by
+/-- A resolved claim of a well-formed statement is `claimLen` bytes. -/
+theorem resolvedClaim_length_wf {st : Statement} (h : st.wellFormed = true) :
+    st.resolvedClaim.bytes.length = claimLen := by
   simp only [Statement.wellFormed, Bool.and_eq_true, beq_iff_eq] at h
   obtain ⟨⟨hm, hk⟩, -⟩ := h
-  simp [Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hm, hk]
+  simp [Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hm, hk, claimLen, keyBytes, msgBytes]
 
 /-- A first phase's budget before a continuation, any continuation. -/
 theorem queryCostWithin_true {α : Type} {next : α → ℕ → Prop} :
@@ -259,10 +260,10 @@ theorem deployedBad_of_unif (hU : UnifFlags) (hW : Completeness.wiringCheck = tr
   intro γ pre sel dec N hN hwf
   have hpre : pre.QueryCostAtMost Rpm.permutationCallCost N := queryCostAtMost_of_within hN
   have hT := queryCostWithin_true hN
-  have h74 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74 := fun c st w h ↦
+  have h74 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen := fun c st w h ↦
     (resolvedClaim_length_wf (hwf c st w h)).le
   have h80 : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 2 ^ 80 := fun c st w h ↦
-    (h74 c st w h).trans (by norm_num)
+    (h74 c st w h).trans (by norm_num [claimLen, keyBytes, msgBytes])
   have hrep := report_le hU pre sel dec
   have hat := atBad_le hW pre sel dec N hN hwf
   have hany := flGame_any_le pre sel

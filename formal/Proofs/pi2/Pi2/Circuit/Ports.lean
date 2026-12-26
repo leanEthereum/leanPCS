@@ -1,6 +1,7 @@
 module
 
 public import Pi2.Circuit.Claims
+public import Base.Keccak.Sponge
 
 /-!
 # π2's compiled circuit: what the ports carry
@@ -14,6 +15,7 @@ public input whose words are the statement limbs' and whose bits are the public 
 namespace Pi2.Circuit
 
 open Spec.Field Spec.Pi2 Spec.Pi2.Compile Lay
+open Base.Keccak (flatMap_chunk_getD)
 
 variable {c : Layout.Circuit} {F : Flow} {w : Nat → K} {tr : Trace}
 
@@ -29,21 +31,6 @@ theorem portLimbsOk_val (hok : F.ok c = true) (hw : Satisfied c w) {J : Nat} {L 
   unfold portLimb
   rw [show (c.ports.getD J default).position / width c * width c = portRow c J from rfl,
     F.val_holds c hok hw _ hq (by rw [hc]; exact hn), hc, List.getD_eq_getElem _ _ hl]
-
-/-- Byte `q` of concatenated 8-byte chunks is byte `q % 8` of chunk `q / 8`. -/
-theorem flatMap_chunk_getD (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 8) :
-    ∀ (n q : Nat), q < 8 * n → ((List.range n).flatMap f).getD q 0 = (f (q / 8)).getD (q % 8) 0 := by
-  intro n
-  induction n with
-  | zero => intro q hq; omega
-  | succ n ih =>
-    intro q hq
-    rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
-    have hl : ((List.range n).flatMap f).length = 8 * n := by
-      rw [List.length_flatMap]; simp [hf]; ring
-    by_cases h : q < 8 * n
-    · rw [List.getD_append _ _ _ _ (by omega), ih q h]
-    · rw [List.getD_append_right _ _ _ _ (by omega), hl, show q / 8 = n by omega, show q - 8 * n = q % 8 by omega]
 
 theorem flatMap_chunk_take (f : Nat → Spec.Bytes) (hf : ∀ l, (f l).length = 8) {n k : Nat} (hk : k < n) :
     (((List.range n).flatMap f).drop (8 * k)).take 8 = f k := by
@@ -102,7 +89,7 @@ theorem stmtPort_public (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChe
     rw [this, sum_bits_bit _ (le_refl 64), decide_eq_true he, Bool.true_and]
   rw [val_ofBool_toBool hok hw (hpub j hj).1 hW, hP]
   congr 1
-  unfold msgBit
+  unfold bitOf
   rw [flatMap_chunk_getD _ hf 4 _ (by omega), beBytes8_bit _ (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)),
     hbit (j / 8 / 8) (by omega) _ (by omega)]
   congr 3

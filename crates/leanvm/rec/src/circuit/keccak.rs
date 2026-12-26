@@ -2,7 +2,7 @@
 //! Keccak sponges as rows (docs/recursion.md): [`Sponge`], over D8t's Keccak-f\[1600\] template (`keccak8`, rows of
 //! 8; S32's, `keccak32`): the first block's rate from the input bits and the padding (fresh constants), its capacity
 //! known zero; later blocks XORed into the rate. SHAKE256-320 (the claim hashes' `h40`), its output the first five
-//! lanes; the transcript chain's hash ([`Sponge::chain_lanes`], SHAKE256), its 40-byte state the first five.
+//! lanes; the transcript chain's hash (SHAKE256), its 40-byte state the first five; both [`Sponge::shake256_lanes`].
 
 use leanvm_statement::field::K;
 
@@ -15,7 +15,7 @@ use super::spec::{Formula, Poly};
 pub const RATE_LANES: usize = 17;
 pub const RATE_BITS: usize = 64 * RATE_LANES;
 
-/// The padding's first byte: SHAKE256's (its suffix `1111`, then pad10*1).
+/// The padding's first byte: SHAKE256's (its suffix `1111`, then pad10*1; `transcript::CHAIN_PAD`).
 const SHAKE_DOMAIN: u8 = 0x1F;
 
 /// SHAKE256-320's lanes: its 40 output bytes.
@@ -277,69 +277,40 @@ impl Sponge {
         slots.len()
     }
 
-    /// **The transcript chain's hash** (`transcript::chain_rate`, SHAKE256) of `message`: its first `lanes` lanes after
-    /// the last permutation (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate), `64 · lanes` bits in byte
-    /// order. The one place π2's circuit fixes the chain's construction (its padding byte, `transcript::CHAIN_PAD`).
-    pub fn chain_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
-        assert!((STATE_LANES..=RATE_LANES).contains(&lanes), "the state's lanes and the rate's");
-        self.sponge_lanes(b, message, lanes, leanvm_statement::transcript::CHAIN_PAD)
-    }
-
-    /// A fresh sponge on `message` with the padding byte `pad`: its first `lanes` lanes after the last permutation.
-    fn sponge_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize, pad: u8) -> Vec<Value> {
+    /// **SHAKE256** of `message` from a fresh sponge: its first `lanes` lanes after the last permutation
+    /// (`5 ≤ lanes ≤ 17`), `64 · lanes` bits in byte order. At 5 lanes it is SHAKE256-320
+    /// (`lean_pcs_verifier::shake256_320`; the EIP draft's `h40(tag, x)` is it of `tag32 ‖ x`) and the transcript
+    /// chain's 40-byte state (`transcript::chain_rate`); more lanes are the rest of the chain's rate.
+    pub fn shake256_lanes(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
+        assert!(
+            (SHAKE320_LANES..=RATE_LANES).contains(&lanes),
+            "the state's lanes and the rate's"
+        );
         assert!(message.len().is_multiple_of(8), "whole bytes");
-        let blocks = message.len() / RATE_BITS + 1;
-        let state = self.absorb(b, None, message, 0..blocks, lanes, pad);
-        self.lanes(state, lanes)
-    }
-
-    /// SHAKE256-320 of `message` (`lean_pcs_verifier::shake256_320`; the EIP draft's `h40(tag, x)` is it of
-    /// `tag32 ‖ x`): SHAKE256's sponge (rate 136 bytes), its padding `0x1F` after the message and
-    /// `0x80` in the block's last byte (`0x9F` when one byte is left), its first 40 output bytes the last state's
-    /// first five lanes, so one squeeze: 320 bits in byte order.
-    pub fn shake256_320(&mut self, b: &mut Builder, message: &[Bit]) -> Vec<Value> {
-        assert!(message.len().is_multiple_of(8), "whole bytes");
-        let blocks = message.len() / RATE_BITS + 1;
-        let state = self.absorb(b, None, message, 0..blocks, SHAKE320_LANES, SHAKE_DOMAIN);
-        self.lanes(state, SHAKE320_LANES)
-    }
-
-    /// The first `lanes` lanes of a state, every bit made.
-    fn lanes(&self, state: Vec<Value>, lanes: usize) -> Vec<Value> {
+        let state = self.absorb(b, message, lanes);
         let out = state[..64 * lanes].to_vec();
         assert!(!out.contains(&UNMADE), "the lanes asked for are made");
         out
     }
 
-    /// The sponge's blocks `blocks` of `message` (padded after its last bit: the byte `domain`, then zeros, and the
-    /// last bit of the last block set: SHAKE256's `0x1F`), from `state` (the state after the blocks
-    /// before them; `None` for a fresh sponge, whose first block is the input itself): the state after them, the last
-    /// permutation making `lanes` lanes (a later block reads the whole state).
-    fn absorb(
-        &mut self,
-        b: &mut Builder,
-        state: Option<Vec<Value>>,
-        message: &[Bit],
-        blocks: std::ops::Range<usize>,
-        lanes: usize,
-        domain: u8,
-    ) -> Vec<Value> {
+    /// A fresh sponge's blocks of `message`, padded after its last bit by SHAKE256's `0x1F`, then zeros, and the
+    /// last bit of the last block set (`0x80` in its last byte): the state after them, the last permutation making
+    /// `lanes` lanes (a later block reads the whole state). The first block is the input itself, later blocks XORed
+    /// into the state.
+    fn absorb(&mut self, b: &mut Builder, message: &[Bit], lanes: usize) -> Vec<Value> {
         let total = message.len() / RATE_BITS + 1;
         let padded_len = total * RATE_BITS;
-        // The domain byte after the message (SHAKE256's `0x1F`), `0x80` in the last byte (ORed
-        // into the domain byte when it is the last).
         let bit_of = |i: usize| -> Bit {
             if i < message.len() {
                 message[i]
-            } else if (i < message.len() + 8 && domain >> (i - message.len()) & 1 == 1) || i == padded_len - 1 {
+            } else if (i < message.len() + 8 && SHAKE_DOMAIN >> (i - message.len()) & 1 == 1) || i == padded_len - 1 {
                 Bit::One
             } else {
                 Bit::Zero
             }
         };
-        let mut state = state;
-        let end = blocks.end;
-        for block in blocks {
+        let mut state: Option<Vec<Value>> = None;
+        for block in 0..total {
             let mut input: Vec<Bit> = vec![Bit::Zero; 1600];
             match &state {
                 None => {
@@ -371,7 +342,7 @@ impl Sponge {
                 .reserve_ones(b, iota + input.iter().filter(|&&x| x == Bit::One).count());
             let first_row = b.rows() as u32;
             // A later block reads the whole state; the last, the lanes asked for.
-            let read = if block + 1 == end { lanes } else { 25 };
+            let read = if block + 1 == total { lanes } else { 25 };
             let out = self.permutation.permute(b, &mut self.constants, &input, read);
             self.runs.push(Run {
                 rows: first_row..b.rows() as u32,

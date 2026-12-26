@@ -3,6 +3,7 @@ module
 public import Spec.Evm.Run
 public import Test.Fast.Base
 public import Test.Hex
+public import Test.Common
 
 /-!
 # `lake exe evm-graph-diff FILE`
@@ -124,15 +125,10 @@ def main (args : List String) : IO UInt32 := do
   match parse (← IO.FS.readFile path) with
   | .error e => IO.eprintln s!"evm-graph-diff: {e}"; return 2
   | .ok (graph, cases) =>
-    let mut failed := 0
-    for ((data, expected), i) in cases.zipIdx do
-      if Spec.Evm.run graph data != expected then
-        IO.println s!"FAIL case {i}"
-        failed := failed + 1
-    IO.println s!"evm-graph-diff: {graph.nodes.size} nodes, {cases.length - failed} of {cases.length} cases agree"
-    if cases.isEmpty then
-      IO.println "FAIL no case"
-      return 1
-    return if failed = 0 then 0 else 1
+    IO.println s!"evm-graph-diff: {graph.nodes.size} nodes"
+    Test.runCases "evm-graph-diff" cases.zipIdx fun ((data, expected), i) ↦ do
+      let ok := Spec.Evm.run graph data == expected
+      if !ok then IO.println s!"FAIL case {i}"
+      return ok
 
 end

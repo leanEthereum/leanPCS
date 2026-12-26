@@ -25,7 +25,7 @@ hybrids of `Games.lean`:
   `lazy_close_fake`, `refuse_close`) in a membership layout (`W`'s and `T`'s requirements, `w_layoutReq`,
   `t_layoutReq`), within `layoutError`, for an environment of at most `Q + envCalls` calls (`envCost_holds`: the
   environments make at most `2^33` calls besides the first phase's, for statements whose resolved claims have at most
-  `74` bytes, as the well-formed statements in the relation do, `claimSmall`).
+  `claimLen` bytes, as the well-formed statements in the relation do, `claimSmall`).
 * **`boundaryEq`** is proved (`Boundary.lean`), after any first phase.
 * **`RealClose`** (the deployed prover to the masked one in the random-oracle model: the transfer of leanPCS's hash,
   the prover's single attempts against `maskedCommitH`'s, its openings against `zkProveStopH`, the runs where it
@@ -164,10 +164,10 @@ def StartBudget {α : Type} (start : OracleComp ESpec α) (decide : α → Optio
   ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ decide s proof) envCost Q
 
 /-- **The environments' calls**: besides the first phase's and the decision's, `envWWith` and `envTWith` make at most
-`C` calls, for statements whose resolved claims have at most `74` bytes. -/
+`C` calls, for statements whose resolved claims have at most `claimLen` bytes. -/
 def EnvCost (C : Nat) : Prop :=
   ∀ (start : OracleComp ESpec Start) (Q : Nat), StartBudget start (fun s ↦ s.2.2) Q →
-    (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 74) →
+    (∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ claimLen) →
     Environment.CallsAtMost (envWWith start) (Q + C) ∧
       Environment.CallsAtMost (envTWith start) (Q + C)
 
@@ -182,22 +182,22 @@ def ClaimBounded : Prop :=
   ∀ (statement : Statement) (witness : Witness), Relation statement witness → Security.Membership.WellFormed statement →
     statement.resolvedClaim.bytes.length ≤ 2 ^ 80
 
-/-- **A well-formed statement in the relation has a resolved claim of `74` bytes**: `msg` is an `h40` (the
+/-- **A well-formed statement in the relation has a resolved claim of `claimLen` bytes**: `msg` is an `h40` (the
 relation), the key `32` bytes (`WellFormed`). -/
 theorem resolvedClaim_length {statement : Statement} {witness : Witness} (hrel : Relation statement witness)
-    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length = 74 := by
+    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length = claimLen := by
   have hm : statement.msg.length = 40 := by rw [hrel.2.2.2.2]; exact PcsUse.length_h40 _ _
   have hk : statement.piop.length = 32 := (Membership.Completeness.emptyKey_facts hwf).1
-  simp [Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hm, hk]
+  simp [Statement.resolvedClaim, Spec.Frame.ResolvedClaim.bytes, hm, hk, claimLen, keyBytes, msgBytes]
 
 /-- **The statements in scope are of bounded size.** -/
 theorem claimBounded : ClaimBounded := fun _ _ hrel hwf ↦ by
   rw [resolvedClaim_length hrel hwf]
-  norm_num
+  norm_num [claimLen, keyBytes, msgBytes]
 
-/-- **The statements in scope have resolved claims of at most `74` bytes**: a label of two blocks. -/
+/-- **The statements in scope have resolved claims of at most `claimLen` bytes**: a label of two blocks. -/
 theorem claimSmall (statement : Statement) (witness : Witness) (hrel : Relation statement witness)
-    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length ≤ 74 :=
+    (hwf : Security.Membership.WellFormed statement) : statement.resolvedClaim.bytes.length ≤ claimLen :=
   (resolvedClaim_length hrel hwf).le
 
 /-- **The real world is close to `hybW1`**, within `realError Q`, for a well-formed statement and a witness in the

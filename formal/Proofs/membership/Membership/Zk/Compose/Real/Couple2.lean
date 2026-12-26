@@ -167,16 +167,10 @@ theorem map_report_false (x : ProbComp ((Option Proof × Bool) × Bool)) :
     (fun r ↦ ((r.1.1, false || r.1.2), r.2)) <$> x = x := by
   simp only [Bool.false_or, Prod.mk.eta, id_map']
 
-theorem map_w1_false (y : ProbComp KFlags) : (fun f ↦ { f with w1 := false || f.w1 }) <$> y = y := by
-  simp only [Bool.false_or]
-  exact id_map' y
-
-theorem map_t1_false (y : ProbComp KFlags) : (fun f ↦ { f with t1 := false || f.t1 }) <$> y = y := by
-  simp only [Bool.false_or]
-  exact id_map' y
-
-theorem map_sn_false (y : ProbComp KFlags) : (fun f ↦ { f with sn := false || f.sn }) <$> y = y := by
-  simp only [Bool.false_or]
+/-- A flag (`get`, `set`) not raised (`false || ·`) leaves the flags. -/
+theorem map_flag_false (y : ProbComp KFlags) (set : KFlags → Bool → KFlags) (get : KFlags → Bool)
+    (h : ∀ f, set f (get f) = f) : (fun f ↦ set f (false || get f)) <$> y = y := by
+  simp only [Bool.false_or, h]
   exact id_map' y
 
 /-- A report raised beside `w1` raised. -/
@@ -238,11 +232,11 @@ theorem oodAll_false_of_oodBad (p : KeccakState → KeccakState) {shape : Spec.L
   have hb' : (!(z.all fun x ↦ !inK x)) = true := hb
   simpa using hb'
 
--- The provers' runs at functions are long terms: the case analysis elaborates them whole.
-set_option maxHeartbeats 2000000 in
-/-- **The tails coupled**: after `T`'s commitment, at a permutation `p` and SHAKE256-320 over it, the second
-reporting prover's tail (`tailHFG2`) and the masked prover's (`tailFl`), the chain after `α` its. -/
-theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : index.circuit.logRows = logRows)
+/-- **The tails coupled**: after `T`'s commitment, at a permutation `p` and any hash `H` (SHAKE256-320 over `p` in
+`unifFlags_at`), the second reporting prover's tail (`tailHFG2`) and the masked prover's (`tailFl`), the chain after
+`α` its. -/
+theorem tail_flags (H : Spec.Bytes → Digest320) (p : KeccakState → KeccakState) (index : Index)
+    (hlog : index.circuit.logRows = logRows)
     (st : Statement) (ic : Committed ⟨index.vars, Spec.Frame.logInvRate⟩)
     (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) (tC : Committed ⟨wDataVars + 4, Spec.Frame.logInvRate⟩)
     (cols : Columns) (alpha : E) (ch : Chain)
@@ -250,9 +244,9 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
       [(rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1,
         (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2, wC.commitment.oodValue])).run = (alpha, ch)) :
     RelTriple
-      (tailHFG2 (m := ProbComp) (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run)
+      (tailHFG2 (m := ProbComp) (fun x ↦ pure (H x))
         (fun x ↦ pure (p x)) index st ic wC tC cols.uC cols.vC ch)
-      (tailFl (m := ProbComp) (fun x ↦ pure (Spec.LeanPcs.shake256_320With (M := Id) p x).run) (fun x ↦ pure (p x))
+      (tailFl (m := ProbComp) (fun x ↦ pure (H x)) (fun x ↦ pure (p x))
         index st (some ic) cols wC tC ch) FlagRel := by
   unfold tailHFG2 tailFl
   simp only [Completeness.sampleWith_pure, Completeness.verifyWith_pure, zkProveStopH_pure, indexOpenG_pure,
@@ -263,7 +257,7 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
   · simp only [hsn, decide_true]
     exact relTriple_sn _ _
   simp only [hsn, decide_false]
-  rw [map_sn_false]
+  rw [map_flag_false _ (fun f b ↦ { f with sn := b }) KFlags.sn fun _ ↦ rfl]
   split
   next cm cl hV =>
     simp only [hV]
@@ -282,71 +276,54 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
         wHides (wPointOf cl.witness.point) = true ∧ wHides (tPointOf cl.copy.point) = true := fun h1 ↦
       hides_of_claimsAt (by rw [_root_.Membership.Completeness.logRows_circuit]; exact hcl) hsn
         (t_ne_one_of_tOneOf hcl h1)
-    have keyW : ∀ wO, (proveH (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p wC
+    have keyW : ∀ wO, (proveH (M := Id) H p wC
           (toPoint (wDataVars + 2) cl.witness.point) grindTries).run = some wO →
-        (openBad (m := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p wC
+        (openBad (m := Id) H p wC
           (toPoint (wDataVars + 2) cl.witness.point) (wPointOf cl.witness.point) wO).run = true →
         tOneOf cl = false →
-        (zkProveStopH wZkLayout (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p wC
+        (zkProveStopH wZkLayout (M := Id) H p wC
           (wPointOf cl.witness.point) grindTries).run = none ∧ wHides (wPointOf cl.witness.point) = true :=
       fun wO hwo hb h1 ↦ ⟨wStop_none _ p wC (wPointOf cl.witness.point)
         (by rw [hwp]; exact hwo) (by rw [hwp]; exact hb) (hhides h1).1, (hhides h1).1⟩
-    have keyT : ∀ tO, (proveH (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p tC
+    have keyT : ∀ tO, (proveH (M := Id) H p tC
           (toPoint (wDataVars + 4) cl.copy.point) grindTries).run = some tO →
-        (openBad (m := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p tC
+        (openBad (m := Id) H p tC
           (toPoint (wDataVars + 4) cl.copy.point) (tPointOf cl.copy.point) tO).run = true →
         tOneOf cl = false →
-        (zkProveStopH tZkLayout (M := Id) (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p tC
+        (zkProveStopH tZkLayout (M := Id) H p tC
           (tPointOf cl.copy.point) grindTries).run = none ∧ wHides (tPointOf cl.copy.point) = true :=
       fun tO hto hb h1 ↦ ⟨tStop_none _ p tC (tPointOf cl.copy.point)
         (by rw [htp]; exact hto) (by rw [htp]; exact hb) (hhides h1).2, (hhides h1).2⟩
     unfold openingsHFG
     simp only [proveH_pure, openBad_pure, pure_bind]
     rw [zkProveStopH_pure (L := tZkLayout) (n := tDataVars) (logInvRate := Spec.Frame.logInvRate)
-      (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p tC]
+      H p tC]
     simp only [pure_bind]
     split
     next wO hwo =>
+      -- `T`'s opening made (a report of `W`'s or `T`'s), or not (a report of `W`'s)
       split
-      next iO hio =>
-        split
-        next tO hto =>
-          simp only [map_pure]
-          refine relTriple_pure_pure ?_
-          intro hrep
-          cases h1 : tOneOf cl
-          · left
-            dsimp only at hrep
-            rcases Bool.or_eq_true_iff.mp hrep with hb | hb
-            · obtain ⟨hz, hw⟩ := keyW wO hwo hb h1
-              simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
-              exact Or.inl hz
-            · obtain ⟨hz, hw⟩ := keyT tO hto hb h1
-              simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
-              exact Or.inr hz
-          · exact Or.inr rfl
-        next =>
-          simp only [map_pure]
-          refine relTriple_pure_pure ?_
-          intro hrep
-          cases h1 : tOneOf cl
-          · left
-            dsimp only at hrep
-            obtain ⟨hz, hw⟩ := keyW wO hwo (by simpa using hrep) h1
-            simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
-            exact Or.inl hz
-          · exact Or.inr rfl
-      next =>
+      on_goal 1 => split
+      all_goals
         simp only [map_pure]
         refine relTriple_pure_pure ?_
         intro hrep
         cases h1 : tOneOf cl
-        · left
-          dsimp only at hrep
-          obtain ⟨hz, hw⟩ := keyW wO hwo (by simpa using hrep) h1
+        case true => exact Or.inr rfl
+        left
+        dsimp only at hrep
+      · rename_i tO hto
+        rcases Bool.or_eq_true_iff.mp hrep with hb | hb
+        · obtain ⟨hz, hw⟩ := keyW wO hwo hb h1
           simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
           exact Or.inl hz
-        · exact Or.inr rfl
+        · obtain ⟨hz, hw⟩ := keyT tO hto hb h1
+          simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+          exact Or.inr hz
+      all_goals
+        obtain ⟨hz, hw⟩ := keyW wO hwo (by simpa using hrep) h1
+        simp only [KFlags.any, hw, Bool.true_and, Bool.false_or, Bool.or_eq_true, Option.isNone_iff_eq_none]
+        exact Or.inl hz
     next =>
       simp only [map_pure]
       exact flag_pure_not rfl
@@ -355,8 +332,6 @@ theorem tail_flags (p : KeccakState → KeccakState) (index : Index) (hlog : ind
     · exact flag_pure_not rfl
     · next cm' cl' hV' => exact absurd hV' (hV cm' cl')
 
--- The provers' runs at functions are long terms: the case analysis elaborates them whole.
-set_option maxHeartbeats 2000000 in
 /-- **The flags' coupling at any index** of `2^22` rows and a valid shape, at a permutation `p` and SHAKE256-320 over
 it: the second reporting prover on uniform tables and `maskedFl`. -/
 theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakState) (index : Index)
@@ -393,7 +368,7 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
       · rw [map_report_false, maskedCommitHF_first_ok (L := wZkLayout) _ p ⟨rfl, rfl⟩ _ a [b] hW
           (oodAll_of_oodBad p wC hb)]
         dsimp only
-        rw [map_w1_false]
+        rw [map_flag_false _ (fun f b ↦ { f with w1 := b }) KFlags.w1 fun _ ↦ rfl]
         -- `T`'s data, the second report where none
         split
         rotate_left
@@ -412,8 +387,8 @@ theorem unifFlags_at (σ : Equiv.Perm KeccakState) (p : KeccakState → KeccakSt
           · rw [map_report_false, maskedCommitHF_first_ok (L := tZkLayout) _ p ⟨rfl, rfl⟩ _ a' [b'] hTc
               (oodAll_of_oodBad p tC htb)]
             dsimp only
-            rw [map_t1_false]
-            have H := tail_flags p index hlog st ic wC tC
+            rw [map_flag_false _ (fun f b ↦ { f with t1 := b }) KFlags.t1 fun _ ↦ rfl]
+            have H := tail_flags (fun x ↦ (Spec.LeanPcs.shake256_320With (M := Id) p x).run) p index hlog st ic wC tC
               ⟨(columnsOf index cells pad.toArray).1, (columnsOf index cells pad.toArray).2,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).1,
                 coefficients (wDataVars - 1) 0 (columnsOf index cells pad.toArray).2⟩

@@ -1,6 +1,7 @@
 import Spec.Recursion
 import Test.Fast.Pi2
 import Test.Pi2Dropped
+import Test.Common
 
 /-!
 # `pi2-differential`: π2's Lean verifier against the Rust's real proofs
@@ -80,14 +81,7 @@ def runVector (ok : IO.Ref Bool) (path : String) : IO Unit := do
     (inst.verifyFrame (claim.modify 65 (· ^^^ 0x80) ++ stream) != some statement)
 
 def main (args : List String) : IO UInt32 := do
-  let ok ← IO.mkRef true
-  if args.isEmpty then
-    IO.println "FAIL no vector file"
-    ok.set false
-  for path in args do runVector ok path
-  if ← ok.get then
-    IO.println "pi2-differential: all checks pass"
-    return 0
-  else
-    IO.println "pi2-differential: FAILED"
-    return 1
+  Test.runCases "pi2-differential" args fun path ↦ do
+    let ok ← IO.mkRef true
+    runVector ok path
+    ok.get

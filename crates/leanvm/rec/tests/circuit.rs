@@ -176,14 +176,14 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
     );
     let circuit = &c.finished.circuit;
     let w = &c.finished.witness;
-    // No setup constant `κ` (π2v8, `docs/recursion.md`): the setup commits `σ` alone.
+    // No setup constant `κ` (`docs/recursion.md`): the setup commits `σ` alone.
     assert!(circuit.kappa.is_empty() && s.kappa == 0, "{name}: no setup constant κ");
 
     // Every pull equals its push, and the public side holds.
     assert_eq!(circuit.check(w, &c.public), Ok(()), "{name}: the circuit holds");
     // The calls on the public inputs are the vector's claims, word by word (root, out-of-domain answer, point,
     // value: the claims the contract packs and hashes).
-    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)` (π2v11); the others
+    // The claims hashed in the circuit are the vector's by their hashes `h40("leanPCS-claim", c)`; the others
     // by their words.
     let hashed: Vec<usize> = circuit.hashed.iter().map(|&i| i as usize).collect();
     let words: Vec<Vec<u8>> = (v.claims.iter().enumerate())
@@ -290,20 +290,6 @@ fn run(name: &str, log_n: u8, fill: (f64, f64), max_positions: usize, hashed: &[
         assert!(
             matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
             "{name}: claim hash {k} untagged"
-        );
-        // Nor is the previous `h40` of the tagged claim (`keccak256(m ‖ 0x00) ‖ keccak256(m ‖ 0x01)[..8]`).
-        let tagged = [
-            &leanvm_rec::statement::tag32(leanvm_rec::statement::CLAIM_TAG)[..],
-            &v.claims[hashed[k]],
-        ]
-        .concat();
-        let keccak = |suffix: u8| primitives::hash::hash(&[&tagged[..], &[suffix]].concat());
-        let mut other = c.public.clone();
-        other.claim_hashes[k][..32].copy_from_slice(&keccak(0));
-        other.claim_hashes[k][32..].copy_from_slice(&keccak(1)[..8]);
-        assert!(
-            matches!(circuit.check(w, &other), Err(Failure::Public { .. })),
-            "{name}: claim hash {k} by two Keccak-256"
         );
     }
     // The hashes in another order (the statement hashes them in π1's claims' order).

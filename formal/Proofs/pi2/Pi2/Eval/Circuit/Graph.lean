@@ -99,7 +99,7 @@ def eMulOk (out a b : Array Nat) : Bool :=
 def streamMsgBit (k : Nat) : Bit :=
   .v (if tr.bitCopy.getD k noneV != noneV then tr.bitCopy.getD k 0 else tr.bitSelf.getD k 0)
 
-/-- **A chain hash's sponge** (seed or hash `id`, message `msg`, SHAKE256's padding `chainPad`): its instances from
+/-- **A chain hash's sponge** (seed or hash `id`, message `msg`, SHAKE256's padding `shakeDomain`): its instances from
 the trace's first, a checked chain making `lanes`; its state bits (and rate bits) the last instance's outputs. -/
 def callOk (id : Nat) (msg : Array Bit) : Bool :=
   let k0 := tr.perm.getD id 0
@@ -109,7 +109,7 @@ def callOk (id : Nat) (msg : Array Bit) : Bool :=
   let r := tr.rates.getD id #[]
   let lanes := max stateLanes (r.size / 64)
   let last := insts.getD (k0 + T - 1) default
-  chainOk c F chainPad insts ks msg lanes && d.size == 64 * stateLanes && decide (r.size ≤ 1088) &&
+  chainOk c F shakeDomain insts ks msg lanes && d.size == 64 * stateLanes && decide (r.size ≤ 1088) &&
     r.size % 64 == 0 &&
     (List.range (64 * stateLanes)).all (fun i ↦ F.producerOf (d.getD i 0) != noneV &&
       F.producerOf (d.getD i 0) == last.outPos (i / 64) (i % 64)) &&

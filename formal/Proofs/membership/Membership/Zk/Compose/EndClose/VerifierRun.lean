@@ -204,18 +204,18 @@ theorem verifyL_lazy (statement : Statement) (index : Option (Prover.Committed i
 
 /-- The bytes `t` hashes: the digest of `s`'s answer, then the revealed values. -/
 def tBytes (y : Common.KState320) (vals : List E) : Spec.Bytes :=
-  Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) ++
+  Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++
     vals.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x
 
 theorem tBytes_facts (y : Common.KState320) {vals : List E} (hv : vals.length = 5) :
     rate ≤ (tBytes y vals).length ∧ (tBytes y vals).length / rate = 1 ∧
-      (tBytes y vals).take 40 = Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) := by
+      (tBytes y vals).take 40 = Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) := by
   have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
     simp [Spec.elementBytes, LeanPcs.length_elementBytes]
   have h1 : (vals.flatMap fun x ↦ List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 160 := by
     rw [List.length_flatMap]
     simp only [hl, List.map_const', List.sum_replicate, hv, smul_eq_mul]
-  have h0 := LeanPcs.digestBytes_length (stateDigest320 (state320Equiv.symm y))
+  have h0 := LeanPcs.digestBytes_length (digest320Of (state320Equiv.symm y))
   have hlen : (tBytes y vals).length = 200 := by
     rw [tBytes, List.length_append, h0, h1]
   refine ⟨by rw [hlen]; decide, by rw [hlen]; rfl, ?_⟩
@@ -270,12 +270,12 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
   simp only [bind_map_left]
   rw [runS_bind, runS_chal_hit hst hy1 hy2, pure_bind]
   -- `t`'s two calls
-  have habs : ((⟨Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)), []⟩ : Chain).absorbAll
+  have habs : ((⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), []⟩ : Chain).absorbAll
       [rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0]) =
-      ⟨Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)), rv⟩ := by
+      ⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), rv⟩ := by
     rw [Completeness.absorbAll_eq, List.nil_append, ← h5]
   simp only [habs, sampleWith_shake, bind_map_left]
-  rw [show (Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) ++
+  rw [show (Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++
       rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runS_bind]
   refine (pr_bind_le_of_support _ _ (fun w ↦ shakeCoord w.1.1 = 1 + shakeCoord (state320Equiv.symm y)) _
     fun w b hb hev ↦ ?_).trans ?_
@@ -346,7 +346,7 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
   have hdata : ∀ y, rate ≤
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y)))).length ∧
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y)))).take 40 =
-        Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)) := fun y ↦
+        Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) := fun y ↦
     have h := tBytes_facts y (vals := revealedAt (deployedIndex ()) cols.uC cols.vC
       (shakeCoord (state320Equiv.symm y))) (by rw [revealedAt_five]; rfl)
     ⟨h.1, h.2.2⟩
@@ -462,7 +462,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 74 := claimSmall _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ claimLen := claimSmall _ _ hrel.1 hrel.2
   have hwf : zg.1.1.1.1.wellFormed = true := wellFormed_of_rel hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi

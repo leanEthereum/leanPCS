@@ -36,6 +36,12 @@ def msgTag : Bytes := ascii "membership-msg"
 /-- The bytes of the frame's key (`KEY_BYTES`). -/
 def keyBytes : Nat := 32
 
+/-- The bytes of the frame's message `msg`, an `h40` (`MSG_BYTES`). -/
+def msgBytes : Nat := 40
+
+/-- The bytes of the frame's resolved claim `32 ‖ 40 ‖ piop ‖ msg` (`RESOLVED_CLAIM_BYTES`). -/
+def claimLen : Nat := 2 + keyBytes + msgBytes
+
 /-- `y = h40("membership-y", x)` (`Secret::y`). -/
 def yOf (x : Bytes) : Bytes := Frame.h40 yTag x
 

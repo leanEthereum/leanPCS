@@ -275,7 +275,7 @@ theorem countPoint_cost (L : ZkLayout) {n : Nat} (o : Option (Vector E n))
     Common.QueryCostAtMost ((countPoint L o).2 proof) envCost 0 := by
   rcases o with _ | p <;> exact cost_pure _ _
 
-theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 74)
+theorem cpW_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns) (wCom : Commitment) :
     Common.QueryCostAtMost (cpW envOps.hash envOps.perm (fun c ↦ liftE c) statement index cols wCom) envCost
       cpWCalls := by
@@ -315,7 +315,7 @@ theorem indexOpenWith_cost (index : Option (Prover.Committed indexShapeD)) (r : 
   rw [e]
   exact indexOpenE_cost index r
 
-theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 74)
+theorem cpT_cost {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
     (wC : Prover.Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩) {ch : Chain} (hc1 : ch.state.length = 40)
     (hc2 : ch.pending = []) (tCom : Commitment) :
@@ -338,10 +338,10 @@ section Calls
 
 variable {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
   (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-  (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74)
+  (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen)
 include hN hb
 
-/-- **`envWs` makes at most `N + 2^33` calls**, for a first phase of at most `N` and statements of at most `74`
+/-- **`envWs` makes at most `N + 2^33` calls**, for a first phase of at most `N` and statements of at most `claimLen`
 bytes. -/
 theorem envWs_callsAtMost : (envWs pre sel).CallsAtMost (N + envCalls) := by
   intro com proof
@@ -406,7 +406,7 @@ end Calls
 /-- **`envWs` says `false` rarely**: `romFalse_le` at `W`'s layout, which admits every out-of-domain point. -/
 theorem envWs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← romWorldE (envWs pre sel)}[b = false] ≤
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) :=
   romFalse_le (fun _ ↦ trivial) (envWs_callsAtMost hN hb) (hcount_of (envWs_counts pre sel))
@@ -414,7 +414,7 @@ theorem envWs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Sta
 /-- **`envTs` says `false` rarely**: `romFalse_le_t`. -/
 theorem envTs_false_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← romWorldE (envTs pre sel)}[b = false] ≤
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
         (lazyError tZkLayout (N + envCalls) : ℝ)) :=
@@ -609,11 +609,11 @@ theorem flL_ts_le {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (Statemen
 
 /-! ## The flags in the transfer's flagged game -/
 
-/-- **`ws` in the transfer's flagged game**, for a first phase of at most `N` calls and statements of at most `74`
+/-- **`ws` in the transfer's flagged game**, for a first phase of at most `N` calls and statements of at most `claimLen`
 bytes: `envWs`'s refusals. -/
 theorem flag_ws_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel KFlags.ws)))}[b = true] ≤
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + (lazyError wZkLayout (N + envCalls) : ℝ)) := by
   rw [embedZ_flGameZ]
@@ -622,7 +622,7 @@ theorem flag_ws_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
 /-- **`ts` in the transfer's flagged game**, as `flag_ws_le`: `envTs`'s refusals. -/
 theorem flag_ts_le {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
     (hN : pre.QueryCostAtMost Rpm.permutationCallCost N)
-    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ 74) :
+    (hb : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Pr{let b ← runRom (simulateQ (lazyImpl plainBase) (embedZ (flGameZ pre sel KFlags.ts)))}[b = true] ≤
       ENNReal.ofReal ((refusalErrorZk (N + envCalls) : ℝ) + 2 / 2 ^ 192 +
         (lazyError tZkLayout (N + envCalls) : ℝ)) := by

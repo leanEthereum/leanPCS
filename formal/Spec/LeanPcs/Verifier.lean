@@ -219,12 +219,15 @@ def shakeAbsorbWith : (wholeBlockCount : Nat) → KeccakState → Bytes → M Ke
 def shakeStateWith (data : Bytes) : M KeccakState :=
   shakeAbsorbWith π (data.length / rate) (Vector.replicate 25 0) data
 
+/-- SHAKE256-320's digest of a sponge's state: its first five lanes. -/
+abbrev digest320Of (state : KeccakState) : Digest320 :=
+  #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3, F1600.lane state 4]
+
 /-- **SHAKE256-320** over `π`: SHAKE256 (FIPS 202) of `data`, read to 320 bits, the first five
 lanes of the state after the last block. -/
 def shake256_320With (data : Bytes) : M Digest320 := do
   let state ← shakeStateWith π data
-  pure #v[F1600.lane state 0, F1600.lane state 1, F1600.lane state 2, F1600.lane state 3,
-    F1600.lane state 4]
+  pure (digest320Of state)
 
 /-- A leaf of the Merkle tree: the hash of its words, little-endian. -/
 def hashLeafWith (leaf : List K) : M Digest320 := shake256_320With π (leaf.flatMap K.toBytes)

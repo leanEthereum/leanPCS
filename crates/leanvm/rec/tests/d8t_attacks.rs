@@ -1,7 +1,7 @@
 // Part of this repository (from the adversarial review of D8t, `docs/recursion.md`). The evaluator is
 // `tests/support`'s (`Audit`), with several forced pushes. MIT OR Apache-2.0; see AGENTS.md.
 //! Attacks on D8t's Keccak-f gadget (`circuit::keccak8`, rows of 8) and on π2's PIOP in rows of 8 (`r = 3`), on a
-//! small circuit built with the compiler's own units: a one-block chain hash (SHAKE256, `Sponge::chain_lanes`) whose
+//! small circuit built with the compiler's own units: a one-block chain hash (SHAKE256, `Sponge::shake256_lanes`) whose
 //! state's first 32 bytes are the statement's port, a two-block chain hash read on 13 lanes (three planes of its last round made, the other D values in `keccak8/d` rows,
 //! its second block's bits XORed at fused slots) whose lanes are element ports, and `E` units whose slot operand is
 //! copied first (rows of 8 have no forwarded unit).
@@ -122,8 +122,8 @@ fn build_with(a: &[u8], m: &[u8], konst: Option<[K; 3]>) -> Built {
         sponge.fused.insert(v, slot);
         bits_b.push(Bit::V(v));
     }
-    let digest = sponge.chain_lanes(&mut b, &bits_a, 5);
-    let lanes = sponge.chain_lanes(&mut b, &bits_b, LANES_B);
+    let digest = sponge.shake256_lanes(&mut b, &bits_a, 5);
+    let lanes = sponge.shake256_lanes(&mut b, &bits_b, LANES_B);
     assert_eq!(sponge.close_fused(&mut b), 0);
     // The statement's limbs: limb `l` the big-endian word of the digest's bytes `8l .. 8l + 8`.
     let statement: Vec<Value> = (0..4)

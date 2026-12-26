@@ -8,10 +8,10 @@ public import Spec.Pi2.Compile.Units
 `crates/leanvm/rec/src/circuit/keccak8.rs` (`D8`: D8t's Keccak-f in rows of 8, a Θ row a column, a Χ row a χ row),
 `crates/leanvm/rec/src/circuit/keccak32.rs` (`S32`: rows of 32, a row a slice) and
 `crates/leanvm/rec/src/circuit/keccak.rs` (`Sponge`: the blocks, later blocks XORed into the rate at the bits' own XOR
-slots where they have one, `chain_lanes`, `shake256_320`, `close_fused`): SHAKE256-320 (the claim hashes' `h40`,
-`shake256_320`, padding byte `0x1F`, its 40 bytes the first five lanes) and the transcript chain's SHAKE256
-(`chainLanes`, `0x1F`, its 40-byte state the first five lanes). The round constants, rotations and lane permutation are
-Keccak's (`keccakRC`, `keccakRho`, `keccakPi`).
+slots where they have one, `shake256_lanes`, `close_fused`): SHAKE256 of a message, its first lanes
+(`shake256Lanes`, padding byte `0x1F`): at five lanes SHAKE256-320 (the claim hashes' `h40`) and the transcript chain's
+40-byte state, at more the chain's rate. The round constants, rotations and lane permutation are Keccak's (`keccakRC`,
+`keccakRho`, `keccakPi`).
 -/
 
 @[expose] public section
@@ -279,21 +279,23 @@ def closeFused : BM Unit := do
     place r role z
   closeOnes
 
-/-- **The sponge's blocks `blocks` of `message`** (pad10*1 after its last bit, its first byte `pad`: Keccak's `0x01`,
-SHAKE's `0x1F`) from `state` (`none`: a fresh sponge, its first block the input itself), the last permutation making
-`lanes` lanes, a later block the whole state (`Sponge::absorb`). -/
-def absorb (pad : UInt8) (state : Option (Array Nat)) (message : Array Bit) (blocks : List Nat) (lanes : Nat) :
-    BM (Array Nat) := do
+/-- SHAKE256's padding's first byte (`SHAKE_DOMAIN`, `transcript::CHAIN_PAD`: its suffix `1111`, then pad10*1). -/
+def shakeDomain : UInt8 := 0x1F
+
+/-- **A fresh sponge's blocks of `message`** (pad10*1 after its last bit, its first byte `shakeDomain`; its first block
+the input itself, later ones XORed into the state), the last permutation making `lanes` lanes, a later block the whole
+state (`Sponge::absorb`). -/
+def absorb (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
   let total := message.size / rateBits + 1
   let paddedLen := total * rateBits
   let bitOf := fun (i : Nat) ↦
     if i < message.size then message.getD i .zero
-    else if (i < message.size + 8 && (pad >>> (i - message.size).toUInt8) &&& 1 == 1) || i == paddedLen - 1 then
+    else if (i < message.size + 8 && (shakeDomain >>> (i - message.size).toUInt8) &&& 1 == 1) ||
+        i == paddedLen - 1 then
       Bit.one
     else Bit.zero
-  let last := blocks.getLast?.getD 0
-  let mut state := state
-  for block in blocks do
+  let mut state : Option (Array Nat) := none
+  for block in List.range total do
     let mut input : Array Bit := Array.replicate 1600 .zero
     match state with
     | none =>
@@ -307,40 +309,27 @@ def absorb (pad : UInt8) (state : Option (Array Nat)) (message : Array Bit) (blo
           | .one => do xorUnit (st.getD i 0) (← fresh true)
         input := input.set! i (.v x)
     reserveOnes (iotaOnes + (input.toList.filter (· == .one)).length)
-    let read := if block == last then lanes else 25
+    let read := if block + 1 == total then lanes else 25
     let out ← permuteT input read
     modify fun s ↦ { s with permutations := s.permutations + 1, planesUnmade := s.planesUnmade + (5 - (read + 4) / 5) }
     state := some out
   return state.getD #[]
 
-/-- A fresh sponge on `message` (bits in byte order, low bit first) with the padding byte `pad`: its first `lanes`
-lanes after the last permutation, `64 · lanes` values (`Sponge::sponge_lanes`). -/
-def spongeLanes (pad : UInt8) (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
-  let st ← absorb pad none message (List.range (message.size / rateBits + 1)) lanes
-  return st.extract 0 (64 * lanes)
-
-/-- `CHAIN_PAD`: the transcript chain's padding byte, SHAKE256's (`transcript::CHAIN_PAD`). -/
-def chainPad : UInt8 := 0x1F
-
 /-- `STATE_LANES`: the transcript chain's 40-byte state in lanes (`transcript::STATE_BYTES / 8`). -/
 def stateLanes : Nat := 5
 
-/-- **The transcript chain's hash** (`Sponge::chain_lanes`, `transcript::chain_rate`): SHAKE256's sponge on
-`message`, its first `lanes` lanes (`5 ≤ lanes ≤ 17`: the 40-byte state, then the rest of the rate). -/
-def chainLanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := spongeLanes chainPad message lanes
+/-- **SHAKE256 of `message`** (`Sponge::shake256_lanes`; bits in byte order, low bit first): its first `lanes` lanes
+after the last permutation, `64 · lanes` values. At five lanes SHAKE256-320 and the transcript chain's 40-byte state
+(`transcript::chain_rate`), at more (`≤ 17`) the rest of the chain's rate. -/
+def shake256Lanes (message : Array Bit) (lanes : Nat) : BM (Array Nat) := do
+  let st ← absorb message lanes
+  return st.extract 0 (64 * lanes)
 
 /-- A byte's bits, low first, as constants. -/
 def byteBits (b : UInt8) : List Bit := (List.range 8).map fun j ↦ if (b >>> j.toUInt8) &&& 1 == 1 then .one else .zero
 
 /-- Bytes' bits, in byte order, as constants. -/
 def constantBits (bytes : Bytes) : Array Bit := (bytes.flatMap byteBits).toArray
-
-/-- SHAKE256's padding's first byte (`SHAKE_DOMAIN`: its suffix `1111`, then pad10*1). -/
-def shakeDomain : UInt8 := 0x1F
-
-/-- **SHAKE256-320 of `message`** (`Sponge::shake256_320`): SHAKE256's sponge (Keccak-256's rate, the padding
-`0x1F … 0x80`), its 320 output bits the last state's first five lanes, in byte order. -/
-def shake256_320 (message : Array Bit) : BM (Array Nat) := spongeLanes shakeDomain message 5
 
 end Spec.Pi2.Compile
 

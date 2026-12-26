@@ -8,7 +8,7 @@ public import Membership.Zk.Compose.EndClose.Label
 
 The verifier's `t` is SHAKE256-320 of the chain's state (the digest of `s`'s answer) and five scalars, `200` bytes:
 two calls of `π`. Its first input holds the state's 40 bytes (`firstInput_inj`), which a uniform answer makes uniform
-(`prEvent_stateDigest320_eq`, `2^-320`); when that input is new and `H` holds no answer at the two blocks' message
+(`prEvent_digest320Of_eq`, `2^-320`); when that input is new and `H` holds no answer at the two blocks' message
 (`HFree`), `t` is a uniform coordinate but rarely (`shakeTwoCalls_le`).
 -/
 
@@ -33,13 +33,13 @@ def HFree (σ : RomSim) (c : RomCache) (data : Bytes) : Prop :=
 /-- An event on which two answers give the same first input has the probability of a uniform digest's value. -/
 theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 40 = Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)))
+      (data y).take 40 = Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)))
     (P : Common.KState320 → Prop) (hP : ∀ y y', P y → P y' → firstInput (data y) = firstInput (data y')) :
     Pr{let y ← $ᵗ Common.KState320}[P y] ≤ 1 / 2 ^ 320 := by
   by_cases h : ∃ y₀, P y₀
   · obtain ⟨y₀, hy₀⟩ := h
     refine (prEvent_mono _ _ _ fun y hy ↦ ?_).trans
-      (prEvent_stateDigest320_eq (Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y₀))))
+      (prEvent_digest320Of_eq (Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y₀))))
     have e := firstInput_inj (hdata y).1 (hdata y₀).1 (hP y y₀ hy hy₀)
     have e2 := congrArg (List.take 40) e
     rw [List.take_take, List.take_take, show min 40 rate = 40 from rfl, (hdata y).2, (hdata y₀).2] at e2
@@ -50,7 +50,7 @@ theorem prEvent_firstInput_le (data : Common.KState320 → Bytes)
 first input determines the message, and takes each value with probability at most `2^-320`. -/
 theorem prEvent_firstInput_msg_le (σ : RomSim) (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 40 = Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y)))
+      (data y).take 40 = Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)))
     (keys : List HFS.Domain) :
     Pr{let y ← $ᵗ Common.KState320}[∃ k ∈ keys, ∃ m, k = .inl m ∧ ∃ r β,
       Common.chainOf σ.chains (firstInput (data y)) = some (r, β) ∧
@@ -102,7 +102,7 @@ theorem prEvent_tGood_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) {N : Na
       ∀ t, t ≠ simKey σ x → (next y).2 t = c t)
     (data : Common.KState320 → Bytes)
     (hdata : ∀ y, rate ≤ (data y).length ∧
-      (data y).take 40 = Spec.LeanPcs.digestBytes (stateDigest320 (state320Equiv.symm y))) :
+      (data y).take 40 = Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y))) :
     Pr{let y ← $ᵗ Common.KState320}[¬ (y.2 ≠ Common.KState320.zero.2 ∧
         FreshAt (next y).1 (next y).2 (firstInput (data y)) ∧ HFree (next y).1 (next y).2 (data y))] ≤
       1 / 2 ^ 512 + ((3 * N + 2 : ℕ) : ℝ≥0∞) / 2 ^ 320 := by

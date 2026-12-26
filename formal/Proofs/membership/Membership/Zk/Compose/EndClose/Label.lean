@@ -28,6 +28,7 @@ variable {L : ZkLayout}
 open Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
 open LeanPcs.Protocol.Compile Spec.Verifier.Compile LeanPcs.Protocol.Verifier LeanPcs.Protocol.Rpm
 open OracleComp OracleSpec
+open Base.Keccak (absorbInput)
 open scoped ENNReal
 
 /-! ## The absorption's inputs -/
@@ -266,7 +267,7 @@ theorem alpha_chal_le {N : Nat} {s : RomSim} {c : RomCache} (hok : SimOk s c) (h
       ((lbl.length / rate + 1 : ℕ) : ℝ≥0∞) * (((s.edges.length + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512) +
         (((N + (lbl.length / rate + 1) + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   have hinit : Spec.Membership.Chain.initWith lazyOps.perm lbl =
-      (fun y ↦ (⟨Spec.LeanPcs.digestBytes (stateDigest320 y), []⟩ : Spec.Membership.Chain)) <$>
+      (fun y ↦ (⟨Spec.LeanPcs.digestBytes (digest320Of y), []⟩ : Spec.Membership.Chain)) <$>
         shakeStateWith lazyOps.perm lbl := by
     simp only [Spec.Membership.Chain.initWith, chainHashWith_eq, map_eq_bind_pure_comp, bind_assoc,
       Function.comp_def, pure_bind]
@@ -279,7 +280,7 @@ theorem alpha_chal_le {N : Nat} {s : RomSim} {c : RomCache} (hok : SimOk s c) (h
         sized_of_mem_support_runS _ (Calls.shakeAbsorbWith_cost hashCost_lazyOps_call _ _ _) hsz w hws⟩).trans
           (absorb_readyF_pre (alphaFamily_cap root) hok hready hh _ _ _ hpre)) le_rfl)
   obtain ⟨⟨hrw, hhw⟩, hok', hsz'⟩ := not_not.mp hw
-  have hst : (Spec.LeanPcs.digestBytes (stateDigest320 w.1.1)).length = 40 := Calls.digestBytes_length _
+  have hst : (Spec.LeanPcs.digestBytes (digest320Of w.1.1)).length = 40 := Calls.digestBytes_length _
   refine (prEvent_chal_le hst hok' root v (fun x ⟨u, hx⟩ ↦ hrw x ⟨_, hst, u, hx⟩)
     (fun x ⟨u, hx⟩ ↦ hhw x ⟨_, hst, u, hx⟩) Bad).trans (add_le_add ?_ hB)
   exact ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hsz'.1 1) _

@@ -6,6 +6,7 @@ public import Spec.Chacha
 public import Test.EipVectors.Data
 public import Test.Chacha.Data
 public import Test.Hex
+public import Test.Common
 
 /-!
 # `lake exe eip-vectors`
@@ -68,11 +69,9 @@ end Test.EipVectors
 
 open Test.EipVectors in
 /-- Run every check. -/
-def main : IO UInt32 := do
-  let failed := checks.filter (!·.2)
-  for (name, _) in failed do
-    IO.println s!"FAIL {name}"
-  IO.println s!"eip-vectors: {checks.length - failed.length} of {checks.length} checks pass"
-  return if failed.isEmpty then 0 else 1
+def main : IO UInt32 :=
+  Test.runCases "eip-vectors" checks fun (name, ok) ↦ do
+    if !ok then IO.println s!"FAIL {name}"
+    return ok
 
 end

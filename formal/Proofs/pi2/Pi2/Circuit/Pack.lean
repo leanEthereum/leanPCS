@@ -138,11 +138,11 @@ theorem uint8_bit (b : UInt8) {i : Nat} (hi : i < 8) : ((b >>> i.toUInt8) &&& 1 
 
 /-- The circuit's constant bits of bytes (`constantBits`): bit `i` is `one` iff it is set. -/
 theorem constantBits_getD (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
-    (constantBits B).getD i .zero = if msgBit B i then .one else .zero := by
+    (constantBits B).getD i .zero = if bitOf B i then .one else .zero := by
   unfold constantBits
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray]
   have hb : ∀ (B : Spec.Bytes) (i : Nat), i < 8 * B.length →
-      (B.flatMap byteBits)[i]? = some (if msgBit B i then .one else .zero) := by
+      (B.flatMap byteBits)[i]? = some (if bitOf B i then .one else .zero) := by
     intro B
     induction B with
     | nil => intro i hi; simp at hi
@@ -152,11 +152,11 @@ theorem constantBits_getD (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
       have hl : (byteBits b).length = 8 := by simp [byteBits]
       by_cases h : i < 8
       · rw [List.getElem?_append_left (by omega)]
-        unfold msgBit byteBits
+        unfold bitOf byteBits
         rw [show i / 8 = 0 by omega, List.getD_cons_zero, Nat.mod_eq_of_lt h]
         simp only [List.getElem?_map, List.getElem?_range h, Option.map_some, uint8_bit b h]
       · rw [List.getElem?_append_right (by omega), hl, ih (i - 8) (by simp at hi; omega)]
-        unfold msgBit
+        unfold bitOf
         rw [show i / 8 = (i - 8) / 8 + 1 by omega, List.getD_cons_succ, show i % 8 = (i - 8) % 8 by omega]
   rw [hb B i hi, Option.getD_some]
 

@@ -70,7 +70,7 @@ theorem bitLin_eval (hok : F.ok c = true) (hw : Satisfied c w) (b : Bit) :
 
 /-- The padded message's bit, on words. -/
 theorem padAt_val {pad : UInt8} {msg : Array Bit} {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
-    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) {T j : Nat}
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) {T j : Nat}
     (hT : T = data.length / 136 + 1) :
     bitVal c F w (padAt pad msg T j) = ofBool (padBit pad data j) := by
   unfold padAt padBit
@@ -95,21 +95,21 @@ theorem padAt_val {pad : UInt8} {msg : Array Bit} {data : Spec.Bytes} (hlen : ms
 
 theorem eval_blockBit (hok : F.ok c = true) (hw : Satisfied c w) {pad : UInt8} (hpad : pad.toNat < 128)
     {msg : Array Bit} {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
-    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) {b l z : Nat}
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) {b l z : Nat}
     (hb : b < msg.size / 1088 + 1) (hz : z < 64) :
     (blockBit c F pad msg (msg.size / 1088 + 1) b l z).eval (F.val c w) =
-      ofBool (decide (l < 17) && msgBit (blockOf pad data b) (64 * l + z)) := by
+      ofBool (decide (l < 17) && bitOf (blockOf pad data b) (64 * l + z)) := by
   unfold blockBit
   by_cases hl : 64 * l + z < 1088
   · rw [ite_eq_left hl, bitLin_eval hok hw, padAt_val hlen hmsg (by omega),
-      msgBit_blockOf pad hpad data (by omega) hl, decide_eq_true (by omega : l < 17), Bool.true_and, Nat.add_assoc]
+      bitOf_blockOf pad hpad data (by omega) hl, decide_eq_true (by omega : l < 17), Bool.true_and, Nat.add_assoc]
   · rw [ite_eq_right hl, decide_eq_false (by omega : ¬ l < 17), Bool.false_and]
     simp [ofBool]
 
 /-- **The inputs of block `b`'s instance hold the block's input state**, given the previous instance's outputs. -/
 theorem input_words (hok : F.ok c = true) (hw : Satisfied c w) {pad : UInt8} (hpad : pad.toNat < 128)
     {insts : Array InstIO} {ks : List Nat} {msg : Array Bit} {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
-    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) {b : Nat}
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) {b : Nat}
     (hb : b < msg.size / 1088 + 1)
     (hin : ∀ l < 25, ∀ z < 64, inputOk c F pad insts ks msg (msg.size / 1088 + 1) b l z = true)
     (hprev : 0 < b → ∀ l < 25, ∀ z < 64,
@@ -148,7 +148,7 @@ theorem input_words (hok : F.ok c = true) (hw : Satisfied c w) {pad : UInt8} (hp
         rw [ite_eq_right (by simpa using hpa), hpa']
       rw [ha, hprev (by omega) l hl z hz] at e
       unfold wordsOf at e
-      have e2 := congrArg (· + ofBool (decide (l < 17) && msgBit (blockOf pad data b) (64 * l + z))) e
+      have e2 := congrArg (· + ofBool (decide (l < 17) && bitOf (blockOf pad data b) (64 * l + z))) e
       simp only [add_assoc, CharTwo.add_self_eq_zero, add_zero] at e2
       rw [show Flow.linOf c F (fun _ ↦ false) spongeFuel = linAll c F from rfl, e2, ofBool_xor]
 
@@ -159,7 +159,7 @@ theorem chain_sound (hok : F.ok c = true) (hw : Satisfied c w) {pad : UInt8} (hp
     {insts : Array InstIO} {ks : List Nat}
     {msg : Array Bit} {lanes : Nat} (h : chainOk c F pad insts ks msg lanes = true)
     (hI : ∀ I ∈ insts, I.Sound c w) {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
-    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) :
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) :
     ∀ b < msg.size / 1088 + 1, ∀ l < 25, (b + 1 = msg.size / 1088 + 1 → l < lanes) → ∀ z < 64,
       push c w ((insts.getD (ks.getD b 0) default).outPos l z) = wordsOf (spongeAfter pad data b) l z := by
   unfold chainOk at h

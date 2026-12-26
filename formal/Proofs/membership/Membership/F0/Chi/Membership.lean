@@ -352,7 +352,7 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
       unfold tagMsg pairBits
       by_cases h1 : p < 256
       · rw [ite_eq_left h1, ite_eq_left h1]
-      · rw [ite_eq_right h1, ite_eq_right h1, PcsCircuit.bitOf_append, hsl]
+      · rw [ite_eq_right h1, ite_eq_right h1, Base.Keccak.bitOf_append, hsl]
         simp only [hd, ↓reduceIte]
         by_cases h2 : p - 256 < 320
         · rw [ite_eq_left h2, ite_eq_left (show p - 256 < 8 * 40 by omega)]
@@ -368,7 +368,7 @@ theorem spec_levels (s : Secret) (hsib : ∀ i < depth, (s.siblings.getD i []).l
       unfold tagMsg pairBits
       by_cases h1 : p < 256
       · rw [ite_eq_left h1, ite_eq_left h1]
-      · rw [ite_eq_right h1, ite_eq_right h1, PcsCircuit.bitOf_append, hpl]
+      · rw [ite_eq_right h1, ite_eq_right h1, Base.Keccak.bitOf_append, hpl]
         simp only [hd, Bool.false_eq_true, ↓reduceIte]
         by_cases h2 : p - 256 < 320
         · rw [ite_eq_left h2, ite_eq_left (show p - 256 < 8 * 40 by omega)]
@@ -564,7 +564,7 @@ theorem spec_membershipBuild_from (b0 : Builder) (hb0 : WF b0) (hs0 : b0.rows.si
   by_cases h1 : p < 256
   · rw [ite_eq_left h1, ite_eq_left h1]
     exact tagBlock_read _ _ _ h1
-  · rw [ite_eq_right h1, ite_eq_right h1, PcsCircuit.bitOf_append, hyl]
+  · rw [ite_eq_right h1, ite_eq_right h1, Base.Keccak.bitOf_append, hyl]
     by_cases h2 : p < 576
     · rw [ite_eq_left h2, ite_eq_left (show p - 256 < 8 * 40 by omega)]
       exact out_read hs.1 _ y b2 hy v hsat2 hx (p - 256) (by omega)

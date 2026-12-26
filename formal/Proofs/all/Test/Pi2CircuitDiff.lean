@@ -1,6 +1,7 @@
 import Spec.Pi2.Compile
 import Test.Fast.Pi2
 import Spec.Recursion
+import Test.Common
 
 /-!
 # `pi2-circuit-diff`: the Lean compiler against the Rust's
@@ -169,7 +170,7 @@ def spongeCircuit (logWidth n lanes : Nat) : Layout.Circuit :=
         | 0 => do pure (Compile.Bit.v (← fresh (i % 2 == 0)))
         | 1 => pure .one
         | _ => pure .zero)
-    let _ ← chainLanes msg lanes
+    let _ ← shake256Lanes msg lanes
     closeFused
     finish
   (run.run (emptySt logWidth)).1.circuit
@@ -191,36 +192,33 @@ end Pi2CircuitDiff
 
 open Pi2CircuitDiff in
 def main (args : List String) : IO UInt32 := do
-  let mut ok := true
   match args with
   | "graph" :: g :: circuits =>
     let pi1 := parseGraph (← IO.FS.lines g)
     IO.println s!"{g}: {pi1.nodes.size} nodes, {pi1.calls.length} claims, stream {pi1.streamLen} bytes"
-    for c in circuits do
+    Test.runCases "pi2-circuit-diff graph" circuits fun c ↦ do
       let w ← logWidthOf c
       let rows : Rows := if w == 5 then .thirtyTwo else .eight
       let start ← IO.monoMsNow
-      let circuit := compileLayout rows pi1
-      let lines := circuitText circuit
-      ok := (← compare c lines c) && ok
+      let ok ← compare c (circuitText (compileLayout rows pi1)) c
       IO.println s!"  ({(← IO.monoMsNow) - start} ms)"
+      return ok
   | "sponge" :: circuits =>
-    for c in circuits do
+    Test.runCases "pi2-circuit-diff sponge" circuits fun c ↦ do
       let file := (c.splitOn "/").getLast!
       let name : String := String.ofList (file.toList.take (file.length - ".circuit".length))
       match (name.splitOn "_").drop 1 |>.map String.toNat! with
-      | [w, n, lanes] => ok := (← compare c (circuitText (spongeCircuit (Nat.log2 w) n lanes)) c) && ok
-      | _ => ok := false
+      | [w, n, lanes] => compare c (circuitText (spongeCircuit (Nat.log2 w) n lanes)) c
+      | _ => return false
   | ["pad", p] =>
     let lines ← IO.FS.lines p
     let bad := lines.toList.filter (! padCase ·)
-    IO.println s!"pad_counts: {lines.size - bad.length} of {lines.size} cases equal"
     for l in bad.take 3 do IO.println s!"  {l}"
-    ok := bad.isEmpty
+    Test.verdict "pi2-circuit-diff pad" [("cases", lines.size)] bad.length
   | ["deployed"] =>
-    for (what, agrees) in Spec.Recursion.deploymentsAgree () do
-      let start ← IO.monoMsNow
-      IO.println s!"{what}: {if agrees then "equal" else "DIFFERENT"} ({(← IO.monoMsNow) - start} ms)"
-      ok := agrees && ok
-  | _ => IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P | deployed"; ok := false
-  return if ok then 0 else 1
+    Test.runCases "pi2-circuit-diff deployed" (Spec.Recursion.deploymentsAgree ()) fun (what, agrees) ↦ do
+      IO.println s!"{what}: {if agrees then "equal" else "DIFFERENT"}"
+      return agrees
+  | _ =>
+    IO.println "usage: pi2-circuit-diff graph G C… | sponge C… | pad P | deployed"
+    return 2

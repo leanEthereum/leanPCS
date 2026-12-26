@@ -1,5 +1,6 @@
 import Pi2.Eval.Complete.Witness.Check
 import Test.Fast.Pi2Proofs
+import Test.Common
 
 /-!
 # `pi2-witness-check`: π2's honest witness's check at the deployed setup commitments
@@ -80,22 +81,18 @@ def main (args : List String) : IO UInt32 := do
   let checks := if points then selected.flatMap fun (label, d, s) ↦
       (otherSetups s).map fun (pl, s') ↦ (s!"{label}, π1's setup commitment: {pl}", d, s')
     else selected
-  if selected.isEmpty then
-    IO.println "FAIL no deployment matches"
-    return 1
   let tasks ← checks.mapM fun (label, d, s) ↦ IO.asTask (prio := .dedicated) (runOne skipSound label d s)
-  let mut failed := false
-  for t in tasks do
+  let code ← Test.runCases "pi2-witness-check" tasks fun t ↦ do
     match ← IO.wait t with
     | .ok (lines, ok) =>
       for l in lines do IO.println l
       (← IO.getStdout).flush
-      if !ok then failed := true
+      return ok
     | .error e =>
       IO.println s!"error: {e}"
-      failed := true
+      return false
   let isPartial := skipSound || points || selected.length < runs.length
   if isPartial then
     IO.println s!"partial: {selected.length} of {runs.length} deployments\
       {if skipSound then ", setupCheck skipped" else ""}{if points then ", at other commitments" else ""}"
-  return if failed then 1 else if isPartial then 2 else 0
+  return if code != 0 then code else if isPartial then 2 else 0

@@ -22,11 +22,6 @@ open Base.Keccak
 
 /-! ## Numbers and bytes from bits -/
 
-/-- A little-endian list of bits as a number. -/
-def bitsToNat : List Bool → Nat
-  | [] => 0
-  | b :: bs => (if b then 1 else 0) + 2 * bitsToNat bs
-
 /-- Bit `t` of `bitsToNat bs` is entry `t` of `bs`. -/
 theorem bitsToNat_testBit : ∀ (bs : List Bool) (t : Nat), (bitsToNat bs).testBit t = bs.getD t false
   | [], t => by simp [bitsToNat]
@@ -45,9 +40,6 @@ theorem bitsToNat_lt : ∀ bs : List Bool, bitsToNat bs < 2 ^ bs.length
     simp only [bitsToNat, List.length_cons, Nat.pow_succ]
     cases b <;> simp <;> omega
 
-/-- The byte whose bit `t` is `f t`. -/
-def byteOfBits (f : Nat → Bool) : UInt8 := (bitsToNat ((List.range 8).map f)).toUInt8
-
 /-- Bit `t < 8` of `byteOfBits f` is `f t`. -/
 theorem byteOfBits_testBit (f : Nat → Bool) (t : Nat) (ht : t < 8) :
     (byteOfBits f).toNat.testBit t = f t := by
@@ -56,10 +48,6 @@ theorem byteOfBits_testBit (f : Nat → Bool) (t : Nat) (ht : t < 8) :
   simp only [byteOfBits, Nat.toUInt8]
   rw [UInt8.toNat_ofNat_of_lt' (by simpa [UInt8.size] using hlt), bitsToNat_testBit]
   simp [ht]
-
-/-- The `n` bytes whose bits are `f 0, f 1, …, f (8n − 1)`, byte order, low bit first. -/
-def bytesOfBits (n : Nat) (f : Nat → Bool) : List UInt8 :=
-  (List.range n).map fun p => byteOfBits fun t => f (8 * p + t)
 
 /-- `bytesOfBits n f` has `n` bytes. -/
 theorem bytesOfBits_length (n : Nat) (f : Nat → Bool) : (bytesOfBits n f).length = n := by simp [bytesOfBits]
@@ -72,27 +60,7 @@ theorem bitOf_bytesOfBits (n : Nat) (f : Nat → Bool) (k : Nat) (hk : k < 8 * n
   rw [byteOfBits_testBit _ _ (Nat.mod_lt _ (by decide))]
   congr 1; omega
 
-/-- The bits a level takes: the sibling's `320`, then the direction. -/
-def levelBits : Nat := 321
-
-/-- The secret whose input bits are `bits`: `x`'s `256`, then each level's `320` sibling bits and its direction
-bit. -/
-def secretOfBits (bits : Nat → Bool) : Secret where
-  x := bytesOfBits 32 bits
-  siblings := (List.range depth).map fun i => bytesOfBits 40 fun j => bits (256 + 321 * i + j)
-  directions := bitsToNat ((List.range depth).map fun i => bits (256 + 321 * i + 320))
-
 /-! ## Hashes of tagged messages -/
-
-theorem bitOf_append (A B : List UInt8) (p : Nat) :
-    bitOf (A ++ B) p = if p < 8 * A.length then bitOf A p else bitOf B (p - 8 * A.length) := by
-  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_append]
-  by_cases h : p < 8 * A.length
-  · have : p / 8 < A.length := by omega
-    simp [h, this]
-  · have : ¬ p / 8 < A.length := by omega
-    simp only [h, this, ite_false]
-    rw [show p / 8 - A.length = (p - 8 * A.length) / 8 by omega, show p % 8 = (p - 8 * A.length) % 8 by omega]
 
 /-- `ShakeBits.hash L` depends only on the first `8 L` message bits. -/
 theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' p) (k : Nat) (hk : k < 320) :
@@ -105,11 +73,6 @@ theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' 
     · rfl
   exact foldl_round_congr _ hI _ (by omega) _ (mod64_lt k)
 
-/-- `tag32 tag` has `32` bytes. -/
-theorem tag32_length (tag : List UInt8) : (Spec.Frame.tag32 tag).length = 32 := by
-  simp only [Spec.Frame.tag32, Spec.Frame.tagBytes, List.length_append, List.length_take, List.length_replicate]
-  omega
-
 /-- **The bits of `h40(tag, data)`**, for a message `tag32 tag ‖ data` of one block: `ShakeBits.hash` of the bits of
 the tag, then of the data. -/
 theorem h40_bits (tag data : List UInt8) (hd : data.length ≤ 103) (m : Nat → Bool)
@@ -117,10 +80,10 @@ theorem h40_bits (tag data : List UInt8) (hd : data.length ≤ 103) (m : Nat →
       if p < 256 then bitOf (Spec.Frame.tag32 tag) p else bitOf data (p - 256)) (k : Nat) (hk : k < 320) :
     ShakeBits.hash (32 + data.length) m k = bitOf (Spec.Frame.h40 tag data) k := by
   have hl : (Spec.Frame.tag32 tag ++ data).length = 32 + data.length := by
-    rw [List.length_append, tag32_length]
+    rw [List.length_append, Spec.Frame.tag32_length]
   rw [h40_eq_S320, shake320_bits _ (by omega) k hk, hl]
   refine hash_congr (fun p hp => ?_) k hk
-  rw [hm p hp, bitOf_append, tag32_length]
+  rw [hm p hp, bitOf_append, Spec.Frame.tag32_length]
 
 /-- The first `n` bytes keep their bits below `8 n`. -/
 theorem bitOf_take (l : List UInt8) (n k : Nat) (hk : k < 8 * n) : bitOf (l.take n) k = bitOf l k := by

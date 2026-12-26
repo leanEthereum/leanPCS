@@ -13,8 +13,8 @@ leanPCS's steps apply to an environment of at most `Q` calls (`Environment.Calls
 nothing, `H`, `π`, `π⁻¹` one, a reprogramming two). `envW` and `envT` (`Games.lean`) make the distinguisher's calls
 and their own: the index's honest commitment and opening, `T`'s honest commitment and opening (`envW`) or `W`'s
 Merkle-lazy ones (`envT`), the SHAKE256-320 chain of the transcript and the verifier's run. Their own are at most
-`envCalls = 2^33`, for a statement whose resolved claim has at most `74` bytes (a label of two blocks, which the chain
-hashes twice): **`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
+`envCalls = 2^33`, for a statement whose resolved claim has at most `claimLen` bytes (a label of two blocks, which the
+chain hashes twice): **`envWWith_callsAtMost`**, **`envTWith_callsAtMost`**.
 
 The counts are those of the deployed shapes (`2^24`, `2^26`, `2^28` words at rate `1/2`), from `PcsUse.Cost`'s
 (`commitH_cost'`, `proveH_cost'`, `zkCommitH_cost'`, `zkProveStopH_cost''` and their numbers by kernel evaluation of
@@ -66,7 +66,7 @@ def tCommitCallsD : Nat := 2 * (5 * 2 ^ 23 + 28 + 28)
 /-- `T`'s stopped opening and the verifier's run at its shape (`openCost_28`, `foldsCost_28`). -/
 def tOpenCalls : Nat := 31 * 2 ^ 26 + 2 ^ 25 + 2 ^ 15
 
-/-- The label's blocks for a resolved claim of at most `74` bytes. -/
+/-- The label's blocks for a resolved claim of at most `claimLen` bytes. -/
 def labelBlocks : Nat := 2
 
 section Generic
@@ -236,11 +236,11 @@ theorem blocks_label_le {statement : Statement} (hst : statement.resolvedClaim.b
   rw [label_length]
   exact LeanPcs.Zk.Calls.blocks_mono (by omega)
 
-/-- The label of a statement whose claim has at most `74` bytes is two blocks. -/
-theorem blocks_label_le_two {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ 74)
+/-- The label of a statement whose claim has at most `claimLen` bytes is two blocks. -/
+theorem blocks_label_le_two {statement : Statement} (hst : statement.resolvedClaim.bytes.length ≤ claimLen)
     (index : Commitment) : blocks (label index statement).length ≤ labelBlocks := by
   rw [label_length]
-  exact (LeanPcs.Zk.Calls.blocks_mono (by omega : 78 + statement.resolvedClaim.bytes.length ≤ 78 + 74)).trans
+  exact (LeanPcs.Zk.Calls.blocks_mono (by omega : 78 + statement.resolvedClaim.bytes.length ≤ 78 + claimLen)).trans
     (by decide)
 
 /-- **`α`** costs the label's blocks and two calls. -/
@@ -779,10 +779,10 @@ theorem ownW_le : indexCommitCalls + (labelBlocks + 2) + tCommitCallsD + (labelB
 section W
 
 /-- **`W`'s environment after a first phase makes at most `Q + 2^33` calls**, if the first phase followed by any of
-its decisions makes at most `Q`, and its statements' resolved claims have at most `74` bytes. -/
+its decisions makes at most `Q`, and its statements' resolved claims have at most `claimLen` bytes. -/
 theorem envWWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
     (hQ : ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ s.2.2 proof) envCost Q)
-    (hst : ∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 74) :
+    (hst : ∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ claimLen) :
     (envWWith start).CallsAtMost (Q + envCalls) := by
   intro commitment proof
   unfold envWWith
@@ -815,7 +815,7 @@ section T
 /-- **`T`'s environment after a first phase makes at most `Q + 2^33` calls**, as `W`'s (`envWWith_callsAtMost`). -/
 theorem envTWith_callsAtMost {start : OracleComp ESpec Start} {Q : Nat}
     (hQ : ∀ proof, Common.QueryCostAtMost (start >>= fun s ↦ s.2.2 proof) envCost Q)
-    (hst : ∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ 74) :
+    (hst : ∀ s ∈ support start, s.1.resolvedClaim.bytes.length ≤ claimLen) :
     (envTWith start).CallsAtMost (Q + envCalls) := by
   intro commitment proof
   unfold envTWith

@@ -118,11 +118,13 @@ theorem prEvent_log_le {α β : Type} (P : List LazyEvent → Prop) (hP : ∀ l 
   · rw [ite_eq_right hz]
     exact zero_le
 
-private theorem lazyOps_lift_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :
+/-- `lazyOps.lift` of a bind. -/
+theorem lazyOps_lift_bind {α β : Type} (c : Rpm.Comp α) (f : α → Rpm.Comp β) :
     lazyOps.lift (c >>= f) = lazyOps.lift c >>= fun a ↦ lazyOps.lift (f a) := by
   simp only [lazyOps, Rpm.Free.bind_def, Rpm.Free.interp_bind]
 
-private theorem lazyOps_lift_pure {α : Type} (a : α) : lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
+/-- `lazyOps.lift` of a `pure`. -/
+theorem lazyOps_lift_pure {α : Type} (a : α) : lazyOps.lift (pure a : Rpm.Comp α) = pure a := rfl
 
 /-- **The rest of the Merkle-lazy world** after the first attempt: the second attempt if the first is refused, then
 the opening and the bit (`lazyTail`). -/

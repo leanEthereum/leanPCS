@@ -6,7 +6,7 @@ public import Spec.Pi2.Layout
 public import Spec.Frame.Oracle
 
 /-!
-# π2v11: the verifier
+# π2: the verifier
 
 `crates/leanvm/rec/src/pi2/verifier.rs` (`reduce`, `reduce_block`, `quotient_claim`, `at_t`, `pushes_weighted`,
 `formula_weighted`, `block_cells`, `block_atoms`, `verify`, `public_input_of`, `seed`, `statement`) and `pi2/contract.rs` (`claim_words`,

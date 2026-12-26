@@ -97,7 +97,7 @@ theorem pr_preA_alpha_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   unfold preAFrom midWith padL
   simp only [bind_assoc, pure_bind]
   have hokg : SimOk zg.1.2 zg.2 := simOk_of_mem_support_runS _ simOk_init zg hzg
-  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ 74 := claimSmall _ _ hrel.1 hrel.2
+  have hst : zg.1.1.1.1.resolvedClaim.bytes.length ≤ claimLen := claimSmall _ _ hrel.1 hrel.2
   refine pr_step _ _ _ _ _ fun zi hzi ↦ ?_
   have hi := sized_of_mem_support_runS _ (embedE_cost callCost askE_callCost _ _ indexCommit_cost) hg zi hzi
   have hoki : SimOk zi.1.2 zi.2 := simOk_of_mem_support_runS _ hokg zi hzi

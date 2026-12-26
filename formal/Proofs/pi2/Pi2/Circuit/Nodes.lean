@@ -28,8 +28,8 @@ def ElemOk (bv : Nat → K) (L : Array Nat) (x : E) : Prop :=
 /-- **A rate held by state (and rate) bits**: 136 bytes; the 40-byte state's 320 bits, as many rate bits as there
 are. -/
 def HashOk (bv : Nat → K) (d r : Array Nat) (bytes : Spec.Bytes) : Prop :=
-  bytes.length = 136 ∧ d.size = 320 ∧ (∀ i < 320, bv (d.getD i 0) = ofBool (msgBit bytes i)) ∧
-    r.size ≤ 1088 ∧ (∀ i < r.size, bv (r.getD i 0) = ofBool (msgBit bytes i))
+  bytes.length = 136 ∧ d.size = 320 ∧ (∀ i < 320, bv (d.getD i 0) = ofBool (bitOf bytes i)) ∧
+    r.size ≤ 1088 ∧ (∀ i < r.size, bv (r.getD i 0) = ofBool (bitOf bytes i))
 
 /-- **Node `id` holds its value** `X[id]`. -/
 def NodeOk (bv : Nat → K) (tr : Trace) (X : Array Value) (id : Nat) : Prop :=
@@ -290,7 +290,7 @@ theorem statement_ok (hok : F.ok c = true) (hw : Satisfied c w) {L : Array Nat} 
 /-- **A challenge's limbs hold it**: bytes `16 + 24k .. 40 + 24k` of its rate, packed from the bits holding them. -/
 theorem challenge_ok (hok : F.ok c = true) (hw : Satisfied c w) {L bits : Array Nat} {bytes : Spec.Bytes} {k : Nat}
     (hL : L.size = 3) (hlen : 40 + 24 * k ≤ bytes.length)
-    (hbits : ∀ p < 8 * (40 + 24 * k), F.val c w (bits.getD p 0) = ofBool (msgBit bytes p))
+    (hbits : ∀ p < 8 * (40 + 24 * k), F.val c w (bits.getD p 0) = ofBool (bitOf bytes p))
     (h : ∀ i < 3, packBytes c F (L.getD i 0) bits (24 * k + 32 - 8 * i) 8 = true) :
     ElemOk (F.val c w) L (challengeAt bytes k) := by
   have hv : ∀ i < 3, F.val c w (L.getD i 0) =
@@ -403,7 +403,7 @@ theorem bits_ok (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsCheck c F t
     have hi := hh (len - 1 - e / 8) (by omega)
     rw [show offset + (len - 1 - e / 8) = offset + len - 1 - e / 8 by omega] at hi
     rw [streamOf_bit hok hw hb (by omega) hi (Nat.mod_lt _ (by decide))]
-    unfold msgBit byteBit
+    unfold bitOf byteBit
     rw [getD_take_drop' _ (by omega), show (8 * (offset + len - 1 - e / 8) + e % 8) / 8 = offset +
         (len - 1 - e / 8) by omega,
       show (8 * (offset + len - 1 - e / 8) + e % 8) % 8 = e % 8 by omega]
@@ -480,7 +480,7 @@ variable {insts : Array InstIO}
 call's state (and rate) bits are those of Spec's SHAKE256 sponge's rate on `data`. -/
 theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts, I.Sound c w) {id : Nat}
     {msg : Array Bit} (h : callOk c F tr insts id msg = true) {data : Spec.Bytes} (hlen : msg.size = 8 * data.length)
-    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (msgBit data j)) :
+    (hmsg : ∀ j < msg.size, bitVal c F w (msg.getD j .zero) = ofBool (bitOf data j)) :
     HashOk (F.val c w) (tr.digests.getD id #[]) (tr.rates.getD id #[])
       (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm data))) := by
   unfold callOk at h
@@ -489,17 +489,17 @@ theorem call_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
   obtain ⟨hchain, hd, hr, hr64, hdp, hrp⟩ := h
   have hcs := chain_sound hok hw (by decide) hchain hI hlen hmsg
   have hT : msg.size / 1088 = data.length / 136 := by omega
-  rw [shakeStateWith_eq, show LeanPcs.shakeTag = chainPad from rfl]
+  rw [shakeStateWith_eq]
   -- The last instance's outputs.
   have hout : ∀ i, i / 64 < max stateLanes ((tr.rates.getD id #[]).size / 64) → i < 1088 →
       push c w ((insts.getD (tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1) default).outPos (i / 64) (i % 64)) =
-        ofBool (msgBit (Spec.rateBytes (spongeAfter chainPad data (data.length / 136))) i) := by
+        ofBool (bitOf (Spec.rateBytes (spongeAfter shakeDomain data (data.length / 136))) i) := by
     intro i hi hi'
     have := hcs (msg.size / 1088) (by omega) (i / 64) (by omega) (fun _ ↦ hi) (i % 64) (Nat.mod_lt _ (by decide))
     rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega), Option.map_some,
       Option.getD_some] at this
     rw [show tr.perm.getD id 0 + (msg.size / 1088 + 1) - 1 = tr.perm.getD id 0 + msg.size / 1088 by omega, this,
-      hT, msgBit_rateBytes _ hi', wordsOf, show 64 * (i / 64) + i % 64 = i by omega]
+      hT, bitOf_rateBytes _ hi', wordsOf, show 64 * (i / 64) + i % 64 = i by omega]
   refine ⟨Base.Evm.length_rateBytes _, hd, fun i hi ↦ ?_, by omega, fun i hi ↦ ?_⟩
   · rw [val_of_producer (hdp i hi).2 (by rw [← (hdp i hi).2]; exact (hdp i hi).1)]
     exact hout i (by simp only [stateLanes]; omega) (by omega)
@@ -525,19 +525,19 @@ theorem constantBits_size (B : Spec.Bytes) : (constantBits B).size = 8 * B.lengt
 
 /-- Bit `i` of `constantBits B` has the value of bit `i` of `B`. -/
 theorem constantBits_val (B : Spec.Bytes) {i : Nat} (hi : i < 8 * B.length) :
-    bitVal c F w ((constantBits B).getD i .zero) = ofBool (msgBit B i) := by
+    bitVal c F w ((constantBits B).getD i .zero) = ofBool (bitOf B i) := by
   rw [constantBits_getD B hi]
-  cases msgBit B i <;> rfl
+  cases bitOf B i <;> rfl
 
 /-- **Messages concatenate**: two messages holding two byte strings' bits hold their concatenation's. -/
 theorem msg_append {A B : Array Bit} {DA DB : Spec.Bytes} (hA : A.size = 8 * DA.length)
     (hB : B.size = 8 * DB.length)
-    (hA' : ∀ j < A.size, bitVal c F w (A.getD j .zero) = ofBool (msgBit DA j))
-    (hB' : ∀ j < B.size, bitVal c F w (B.getD j .zero) = ofBool (msgBit DB j)) :
+    (hA' : ∀ j < A.size, bitVal c F w (A.getD j .zero) = ofBool (bitOf DA j))
+    (hB' : ∀ j < B.size, bitVal c F w (B.getD j .zero) = ofBool (bitOf DB j)) :
     (A ++ B).size = 8 * (DA ++ DB).length ∧
-      ∀ j < (A ++ B).size, bitVal c F w ((A ++ B).getD j .zero) = ofBool (msgBit (DA ++ DB) j) := by
+      ∀ j < (A ++ B).size, bitVal c F w ((A ++ B).getD j .zero) = ofBool (bitOf (DA ++ DB) j) := by
   refine ⟨by simp [hA, hB]; ring, fun j hj ↦ ?_⟩
-  rw [array_getD_append, msgBit_append]
+  rw [array_getD_append, Base.Keccak.bitOf_append]
   rw [Array.size_append] at hj
   by_cases h1 : j < A.size
   · rw [ite_eq_left h1, ite_eq_left (by omega)]
@@ -550,16 +550,16 @@ public bits'. -/
 structure PublicOk (bv : Nat → K) (tr : Trace) (P : Spec.Bytes) : Prop where
   len : P.length = 32
   words : ∀ k < 4, (P.drop (8 * k)).take 8 = Spec.beBytes 8 (bv (tr.statementLimb.getD k 0)).lane.toNat
-  bits : ∀ j < 256, bv (tr.publicSelf.getD j 0) = ofBool (msgBit P j)
+  bits : ∀ j < 256, bv (tr.publicSelf.getD j 0) = ofBool (bitOf P j)
 
 /-! ## Hash nodes -/
 
 /-- **A state's bits hold its rate's first 40 bytes**: `320` bits, each that of the 40 bytes. -/
 theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (hd : d.size = 320)
-    (hdig : ∀ i < 320, F.val c w (d.getD i 0) = ofBool (msgBit B i)) :
+    (hdig : ∀ i < 320, F.val c w (d.getD i 0) = ofBool (bitOf B i)) :
     (d.map Bit.v).size = 8 * (B.take Spec.Pi1.stateBytes).length ∧
       ∀ j < (d.map Bit.v).size, bitVal c F w ((d.map Bit.v).getD j .zero) =
-        ofBool (msgBit (B.take Spec.Pi1.stateBytes) j) := by
+        ofBool (bitOf (B.take Spec.Pi1.stateBytes) j) := by
   refine ⟨by simp [hd, hl, Spec.Pi1.stateBytes], fun j hj ↦ ?_⟩
   rw [Array.size_map, hd] at hj
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,
@@ -568,7 +568,7 @@ theorem digest_msgBits {d : Array Nat} {B : Spec.Bytes} (hl : B.length = 136) (h
   have := hdig j hj
   rw [Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem (by omega), Option.getD_some] at this
   rw [this]
-  unfold msgBit
+  unfold bitOf
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
     ite_eq_left (by simp only [Spec.Pi1.stateBytes]; omega)]
 
@@ -580,7 +580,7 @@ theorem stream_msgBits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
         8 * (((streamOf c F tr w).drop f).take (t - f)).length ∧
       ∀ j < (((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray).size,
         bitVal c F w ((((List.range (8 * (t - f))).map fun k ↦ streamMsgBit tr (8 * f + k)).toArray).getD j .zero) =
-          ofBool (msgBit (((streamOf c F tr w).drop f).take (t - f)) j) := by
+          ofBool (bitOf (((streamOf c F tr w).drop f).take (t - f)) j) := by
   refine ⟨by simp [streamOf_length]; omega, fun j hj ↦ ?_⟩
   simp only [List.size_toArray, List.length_map, List.length_range] at hj
   rw [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map, List.getElem?_range hj,
@@ -589,7 +589,7 @@ theorem stream_msgBits (hok : F.ok c = true) (hw : Satisfied c w) (hb : bitsChec
     (Nat.mod_lt _ (by decide))
   rw [show 8 * (f + j / 8) + j % 8 = 8 * f + j by omega] at this
   rw [this]
-  unfold msgBit
+  unfold bitOf
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
     List.getElem?_drop, show (8 * f + j) / 8 = f + j / 8 by omega, show (8 * f + j) % 8 = j % 8 by omega]
 
@@ -603,7 +603,7 @@ theorem seed_ok (hok : F.ok c = true) (hw : Satisfied c w) (hI : ∀ I ∈ insts
       (Spec.rateBytes (Id.run (Spec.LeanPcs.shakeStateWith Spec.keccakPerm (Spec.Pi1.name ++ iv ++ P)))) := by
   obtain ⟨_, _, _, _, _, hpub⟩ := bitsCheck_spec hb
   have hC : ∀ j < (tr.publicCopy.map Bit.v).size, bitVal c F w ((tr.publicCopy.map Bit.v).getD j .zero) =
-      ofBool (msgBit P j) := by
+      ofBool (bitOf P j) := by
     intro j hj
     rw [Array.size_map, hpc] at hj
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_eq_getElem (by omega), Option.map_some,

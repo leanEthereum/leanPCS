@@ -272,12 +272,6 @@ theorem chalState_ood {st : Bytes} (hst : st.length = 40) {r : Digest320} {v : E
   unfold BadRoot
   rw [← chalData_window hst r v, hd, padBlock_window (oodBytes_length _ _ _)]
 
-/-- A digest read back from its bytes is its bytes. -/
-theorem digestBytes_symm (d : Common.DigestBytes320) :
-    Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = d.toList := by
-  rw [show Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = lanesBytes (digest320Equiv.symm d).toList from rfl,
-    ← toList_digest320, Equiv.apply_symm_apply]
-
 /-- **A uniform root is a `BadRoot` with probability at most `2^-192`.** -/
 theorem prEvent_badRoot_le :
     Pr{let d ← $ᵗ Common.DigestBytes320}[BadRoot (digest320Equiv.symm d)] ≤ 1 / 2 ^ 192 := by
@@ -622,7 +616,7 @@ theorem sampleWith_chal {M : Type → Type} [Monad M] [LawfulMonad M] (π : Kecc
     (st : Bytes) (root : Digest320) (v : E) :
     ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,
         (Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).2, v]).sampleWith π =
-      (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (stateDigest320 y), []⟩ : Spec.Membership.Chain))) <$>
+      (fun y ↦ (shakeCoord y, (⟨Spec.LeanPcs.digestBytes (digest320Of y), []⟩ : Spec.Membership.Chain))) <$>
         shakeStateWith π (chalData st root v) := by
   have hin : ((⟨st, []⟩ : Spec.Membership.Chain).absorbAll
       [(Spec.Membership.rootHalves (Spec.LeanPcs.digestBytes root)).1,

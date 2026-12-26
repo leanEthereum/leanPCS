@@ -14,7 +14,7 @@ little-endian.
   lanes.
 * `state320_zero`, `state320_absorbInput`: the zero state, and XORing a block into the rate.
 * `state320_keep`: a state keeping lanes `16..24` of another keeps its capacity and its byte `135`.
-* `toList_digest320`: the bytes of a digest.
+* `toList_digest320`, `digestBytes_symm`: the bytes of a digest.
 -/
 
 @[expose] public section
@@ -98,6 +98,12 @@ theorem state320_keep (x y : KeccakState) (h : ∀ i : Fin 25, 16 ≤ i.val → 
 /-- The 40 bytes of a digest are the bytes of its five lanes. -/
 theorem toList_digest320 (d : Digest320) : (digest320Equiv d).toList = lanesBytes d.toList :=
   toList_bytesOfLanes rfl d
+
+/-- **A digest read back from its bytes is its bytes.** -/
+theorem digestBytes_symm (d : Common.DigestBytes320) :
+    Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = d.toList := by
+  rw [show Spec.LeanPcs.digestBytes (digest320Equiv.symm d) = lanesBytes (digest320Equiv.symm d).toList from rfl,
+    ← toList_digest320, Equiv.apply_symm_apply]
 
 end LeanPcs.Zk
 

@@ -2,6 +2,7 @@ import Spec.Pi2.Contract
 import Test.Fast.Pi2Verifier
 import Pi2.Contract.Data.D8tSpec
 import Pi2.Contract.Data.S32Spec
+import Test.Common
 
 /-!
 # `pi2-contract-check`: the facts of π2's deployment the kernel does not evaluate
@@ -102,11 +103,11 @@ def main (args : List String) : IO UInt32 := do
     IO.print (specModule "S32" "s32Spec" (referenceInstance .block).spec)
     return 0
   | _ =>
-    let ok ← IO.mkRef true
-    for (fold, spec, name) in [(Fold.values, Pi2.Contract.Data.d8tSpec, "D8t"),
-        (Fold.block, Pi2.Contract.Data.s32Spec, "S32")] do
+    Test.runCases "pi2-contract-check" [(Fold.values, Pi2.Contract.Data.d8tSpec, "D8t"),
+        (Fold.block, Pi2.Contract.Data.s32Spec, "S32")] fun (fold, spec, name) ↦ do
       IO.println name
+      let ok ← IO.mkRef true
       check ok "the verifier view is the written-out one" (decide ((referenceInstance fold).spec = spec))
       check ok "the seed prefix is the name and the IV"
         (fold.graph.seedPrefix == spec.fold.name ++ (referenceInstance fold).iv)
-    return if (← ok.get) then 0 else 1
+      ok.get
