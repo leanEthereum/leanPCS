@@ -1,6 +1,6 @@
 #!/bin/sh
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-# Reproduces the EIP draft's two benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
+# Reproduces the EIP draft's benchmarks (eip-draft_leanPCS.md, "Benchmarks"): `sh bench.sh`.
 #
 # 1. Zero-knowledge SHAKE256-320 Merkle membership (v5f, docs/membership.md): the prover's time, then the
 #    contract's gas.
@@ -29,14 +29,16 @@
 # 5 warm passes, each aggregation run the median of 5 warm proofs after a cold one, on LEANVM_NUM_THREADS threads
 # (default 8). BENCH_PIN prefixes the timed commands only (the builds and the exports run unpinned).
 #
-# The EIP draft's figures are medians of five interleaved runs on 8 physical cores of an idle AMD EPYC 9355P, with
-# RUSTFLAGS as AGENTS.md ("Build and test") gives them for Zen 5:
-#   LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
+# AGENTS.md's EPYC figures ("Numbers") are medians of three interleaved runs on 8 cores of an idle AMD EPYC 9355P,
+# with RUSTFLAGS as AGENTS.md ("Build and test") gives them for Zen 5:
+#   LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=3 sh bench.sh
+# The EIP draft's prover table is the Apple M4 Max's (three interleaved runs, 8 threads) and the phones'
+# (docs/mobile/PHONES.md).
 set -eu
 
 root=$(cd "$(dirname "$0")" && pwd)
 work=${BENCH_DIR:-$root/target/bench}
-repo=${LEANVM_REPO:-https://github.com/leanEthereum/leanMultisig}
+repo=${LEANVM_REPO:-https://github.com/leanEthereum/leanVM}
 commit=9d50c92a34aabb4df6b0c4502f056e1f07b26bab
 repeat=${REPEAT:-1}
 xmss=${XMSS:-8}
@@ -159,9 +161,9 @@ m_memory=$(cat "$logs"/membership.* | awk -F: '/^peak after index/ { split($2, p
 echo
 echo "== The EIP draft's table ($repeat run(s), medians; leanVM at $xmss signatures)"
 echo "   prover = proof + aggregation (every opening of the statement proven in one leanVM proof); peak resident memory"
-echo "   total gas = what the proof frame adds to its transaction (the larger of its calldata floor and its calldata and"
-echo "   execution gas, plus PCS_GAS); without the 21,000 base, EIP-8141's per-transaction and per-frame costs, and the"
-echo "   transaction's other frames"
+echo "   total gas = what the proof frame adds to its transaction (the larger of its calldata floor and its calldata"
+echo "   and execution gas, plus PCS_GAS); without the 21,000 base, EIP-8141's per-transaction and per-frame costs, and"
+echo "   the transaction's other frames"
 printf "%-31s %8s %9s %9s %10s %10s %8s %8s %6s %9s\n" "" prover proof aggreg. "proof peak" "aggr. peak" calldata \
     "PIOP gas" claims "total gas"
 row membership "$m_prover" "$m_memory GiB" "$(aggregation_time membership)" "$(aggregation_memory membership)" \

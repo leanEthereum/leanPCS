@@ -1,7 +1,8 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round, W and Q each bound to one
-element of leanPCS's level-0 list by its out-of-domain answer (and, for comparison, over the lists), in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24) and in S32's rows
-of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
+"""The recursion of docs/recursion.md on the Keccak VM: pi2v11's soundness round by round, W and Q each read as
+two words (the element of leanPCS's level-0 list its out-of-domain answer fits, in each of the word's two readings, as
+the Lean charges them; for comparison, over the lists), in D8t's rows of 8 (recursion Slow-Prover/Low-Gas, N = 2^24)
+and in S32's rows of 32 with the block fold (recursion Fast-Prover/High-Gas, N = 2^23), pi1-rec4's
 (params/leanvm_univariate_params.py), and their composition.
 
     python3 -I params/leanvm_rec_params.py
@@ -11,14 +12,14 @@ MODELLED (here): every soundness figure.
 
 pi2's rounds (docs/recursion.md, the linear copy argument with virtual pushes): the copy argument (alpha, gamma) over
 W's list; the copy identity at t, as the claim on Q reads it, over W's and Q's lists; then W's fold at rho (D8t) or the
-block fold (S32: one cubic round, then W's fold of the half row at rho). The setup commits sigma alone and the stream sends sigma(t), which the setup's claim reads at t's
-digits directly: no rho round binds the setup. The composition adds pi2's error and pi1-rec4's, each with its
-openings charged once, and pi1's merge hazard (2^16 / |E| a query).
+block fold (S32: one cubic round, then W's fold of the half row at rho). The setup commits sigma alone and the stream
+sends sigma(t), which the setup's claim reads at t's digits directly: no rho round binds the setup. The composition
+adds pi2's error and pi1-rec4's, each with its openings charged once, and pi1's merge hazard (2^16 / |E| a query).
 
 Every figure printed is the rounds alone, not a security level: -log2 of a query's error. It has no term for the
 transcripts' collisions (one SHAKE256 chain with a 40-byte state: `(Q + 2^42)^2 / 2^315` in the Lean's
-`Security.Recursion.pi2Bound`, 157.1 bits in both folds; π1's `ksBound` 155.98), the
-worst case over every adversary and every number of calls T as -log2 sup eps/T (formal/README.md).
+`Security.Recursion.pi2Bound`, 157.1 bits in both folds; π1's `ksBound` 155.98), the worst case over every adversary
+and every number of calls T as -log2 sup eps/T (formal/README.md).
 """
 from fractions import Fraction
 import importlib.util

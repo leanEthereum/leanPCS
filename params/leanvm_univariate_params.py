@@ -1,18 +1,18 @@
 # Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 """Soundness of pi1-rec4, the univariate PIOP of docs/pi1.md on the Keccak VM (the recursion's inner proof), round by
-round after the union bounds over leanPCS's level-0 lists of its two proof commitments, and the sizes of its
-commitments, at the workloads of crates/leanvm/statement/src/shapes.rs (the reference: 128 signatures; the benchmark:
-8).
+round with each of its two proof commitments read as two words, as the Lean charges them (the level-0 lists for
+comparison), and the sizes of its commitments, at the workloads of crates/leanvm/statement/src/shapes.rs (the
+reference: 128 signatures; the benchmark: 8).
 
     python3 -I params/leanvm_univariate_params.py
 
 Each challenge's error is the Schwartz-Zippel bound of the polynomial it must avoid. Each commitment's out-of-domain
 answer singles out one element of its level-0 list before the challenges drawn after it, so a challenge is charged
-over that element alone, plus a query's out-of-domain events (`ood_term`); for comparison, the same rounds charged
-over the lists: L1 (C1's list) for those drawn after C1 and before C2, L1 L2 after C2. The setup commitment F is
-computed by anyone from the program (L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`:
-leanerVM's `listHi` bound at the level's slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings
-at 2^-160 a query (docs/pcs.md).
+over two words a commitment (that element, in each of the word's two readings: the Lean's `listB = 2`), plus a
+query's out-of-domain events (`ood_term`); for comparison, the same rounds charged over the lists: L1 (C1's list)
+for those drawn after C1 and before C2, L1 L2 after C2. The setup commitment F is computed by anyone from the program
+(L = 1). The lists are leanPCS's level-0 lists by stack variables (`LIST_HI`: leanerVM's `listHi` bound at the
+level's slack; `JL`: the Johnson list leanPCS's parameter search uses), its openings at 2^-160 a query (docs/pcs.md).
 
 As the code states them (crates/leanvm/univariate/src/verifier.rs; tables, flushes and counters from
 crates/leanvm/statement/src/layout.rs):
@@ -149,8 +149,8 @@ def heap_blocks(lm, lb, heights):
     return d + 1, blocks
 
 
-def stack_vars(words, floor=15):
-    """StackLayout::new: the placed words' log2 (rounded up), at least `floor` (15: WHIR's smallest stack)."""
+def stack_vars(words, floor=16):
+    """StackLayout::new: the placed words' log2 (rounded up), at least `floor` (16: leanPCS's smallest stack)."""
     return max(floor, log2_ceil(max(math.ceil(words), 2)))
 
 

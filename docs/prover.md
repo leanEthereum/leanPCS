@@ -22,7 +22,7 @@ plus the aggregation, each with its median time and peak memory, then the callda
 total.
 
 ```sh
-LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
+LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=3 sh bench.sh
 ```
 
 Hosts and flags: `AGENTS.md`, "Build and test" (`-C target-cpu=native`; the Zen 5 flags where rustc's LLVM crashes).
@@ -30,12 +30,11 @@ Phones heat up within one configuration: compare interleaved runs only ([`mobile
 
 ## Memory
 
-- **Membership** (`quotient::v5z::prover`): no codeword kept, the openings'
-  rows encoded again; `W`'s words dropped through the reduction and made again for its opening
-  (`lean_pcs::open_parts`); each table freed by its opening; `T` committed in two parts; `T`'s freed memory returned
-  (`prover_alloc::release`) before `W`'s words are made again; the index without a codeword, `σ`'s coset values or
-  `D_u D_v`'s coefficients (the `b` correction is added on `q`'s values). The peak is at `T`'s commitment (the index,
-  the quotient's buffers and `T`'s data at once).
+- **Membership** (`quotient::v5z::prover`): no codeword kept, the openings' rows encoded again; `W`'s words dropped
+  through the reduction and made again for its opening (`lean_pcs::open_parts`); each table freed by its opening; `T`
+  committed in two parts; `T`'s freed memory returned (`prover_alloc::release`) before `W`'s words are made again; the
+  index without a codeword, `σ`'s coset values or `D_u D_v`'s coefficients (the `b` correction is added on `q`'s
+  values). The peak is at `T`'s commitment (the index, the quotient's buffers and `T`'s data at once).
 - **The recursion** (`pi2::prover::Memory`): `Low`, the default, commits `Q` one part at a time, keeps no codeword
   (the openings' level-0 rows encoded again) and no stack between proofs, and makes `σ` on the extension coset again
   each proof; `Fast` (`PIPELINE_FAST=1`) keeps `Q`'s codeword and stack (faster, about three times the memory). π2

@@ -3,11 +3,11 @@
 # Membership: a zero-knowledge SHAKE256-320 Merkle membership proof (v5f)
 
 A prover knows a leaf `x` and a depth-32 SHAKE256-320 Merkle path to a public `root`, and proves it in zero knowledge.
-The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (v5c's PIOP,
-deployed as v5f: transcript `membership-v5f`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims.
-The openings are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from
-random padding rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient` (module
-`v5z`, the domain `half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
+The proof is a leanPCS proof frame ([`frame.md`](frame.md)) whose PIOP contract runs the protocol below (deployed as
+v5f: transcript `membership-v5f`, a SHAKE256-320 chain) and returns `pcs_statement` of three PCS claims. The openings
+are leanPCS's plain WHIR as is; zero knowledge comes from what is committed (masked layouts) and from random padding
+rows. Figures: `AGENTS.md`, "Numbers" (362 B, 28,168 gas). Code: `crates/membership/quotient` (module `v5z`, the domain
+`half`, the circuit `circuit`), `crates/membership/evm` (the contract, `src/v5z.rs`).
 
 Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 2^192`. `n = 2^24` cells, `n' = n/2`.
 
@@ -45,7 +45,7 @@ Notation: `K = GF(2^64)`, `E = K[Y]/(Y³ + Y + 1)`, `Y³ = Y + 1 ∉ K`, `|E| = 
   anchor's `V` cell (`pinned_cell(k) = 4k + 3`) and its gate gives `C_k = V_k`, `C_k` on the value's cycle.
 - **Padding rows**: the 181,823 rows past the circuit (at the end of the rows' set) are random: `X, C, Y` uniform in
   `K`, `V = Y + C + X C`, every cell a fixed point of the wiring (`half::padded_sigma`). They make the revealed
-  values uniform (§6.5).
+  values uniform (§6.6).
 
 ## 2. The half domain
 

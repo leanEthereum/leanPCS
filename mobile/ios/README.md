@@ -28,12 +28,13 @@ The membership prover's benchmark (`quotient`'s `examples/v5z_bench.rs`, as the 
   footprint after each. `project.yml` copies `traces/xmss8` and `pcs` into the test bundle: the build needs both
   folders (remove an entry to build without it).
 
-**iPhone 13 (iOS 17.6.1, Device Farm), 6 threads.** The recursion at 8 signatures, S32: the same prints as x86; a
-warm proof about 6.2–6.7 s, the per-circuit setup 2.1–2.4 s apart; **peak footprint 1.53 GiB** of the 2.05 GiB limit,
-in π2's proof (`Q`'s table and commitment). D8t keeps π2's big tables in files (`Setup::map_files`,
-[`docs/prover.md`](../../docs/prover.md)): **peak footprint 1.13 GiB**, about 20.5 s a warm proof. Membership: three
-proofs with the same digests as Linux, prover 11.21 s (median of 3), **peak footprint 1.91 GiB** of the 2.05 GiB limit,
-at the level-1 commitment of `T`'s opening. All phones: [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
+**iPhone 13 (iOS 17.6.1, Device Farm), 6 threads; 2026-12-22 and 23, before the SHAKE256 transcripts.** The recursion at
+8 signatures, S32: the same prints as x86; a warm proof about 6.2–6.7 s, the per-circuit setup 2.1–2.4 s apart; **peak
+footprint 1.53 GiB** of the 2.05 GiB limit, in π2's proof (`Q`'s table and commitment). D8t keeps π2's big tables in
+files (`Setup::map_files`, [`docs/prover.md`](../../docs/prover.md)): **peak footprint 1.13 GiB**, about 20.5 s a warm
+proof. Membership: three proofs with the same digests as Linux, prover 11.21 s (median of 3), **peak footprint 1.91
+GiB** of the 2.05 GiB limit, at the level-1 commitment of `T`'s opening. The current figures, all phones:
+[`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
 
 On iOS, `prover_alloc` is the global allocator: the system allocator for small allocations, each buffer of 8 MiB or
 more a mapping of its own; the vendored crates' Apple-silicon tuning applies (`crates/upstream/README.md`).

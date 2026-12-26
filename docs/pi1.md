@@ -214,12 +214,13 @@ query's error is `2^-159.96` at 128 signatures, `2^-159.99` at 8, `2^-159.90` at
 (`params/leanvm_univariate_params.py`: the rounds alone over two words a commitment, not a security level; charged over
 the lists `listHi` instead, `L_C1 L_C2` after `C2`, 150.54 at 128). The Lean (`Security.Pi1.ksBound`,
 [`formal/README.md`](../formal/README.md)) charges the rounds summed, not the weakest, over two words a commitment:
-`2^-163` a call at 8 and 128 signatures, with the out-of-domain events below `2^-170`, `2^-157` for the extraction of
-the claims and the setup, and the transcript's collisions `(Q + 2^41)²/2^313` (the 40-byte state: `2^768` of a hash's
-`2^1088` rate values leave a given state): **155.98 bits**, the worst case over every adversary and every number of
-calls `T` as `−log₂ sup min(1, ε)/T` (155.63 accepted by its recorded graph), in the random-permutation model, for a
-program whose last instruction is not a `JUMP` (the deployed one's, whose setup words commit to the deployed setup
-roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the theorem).
+`2^-163` a call at 8 and 128 signatures, with the out-of-domain events below `2^-170` (together `ksBound`'s `2^-162`),
+`2^-157` for the extraction of the claims and the setup, and the transcript's collisions `(Q + 2^41)²/2^313` (the
+40-byte state: `2^768` of a hash's `2^1088` rate values leave a given state): **155.98 bits**, the worst case over every
+adversary and every number of calls `T` as `−log₂ sup min(1, ε)/T` (155.63 accepted by its recorded graph), in the
+random-permutation model, for a program whose last instruction is not a `JUMP` (the deployed one's, whose setup words
+commit to the deployed setup roots, is checked by `pi1-setup-check`, a hypothesis of the recursion's part of the
+theorem).
 
 ## 9. The prover
 

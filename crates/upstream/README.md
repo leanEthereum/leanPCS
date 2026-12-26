@@ -54,8 +54,8 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
   - `pcs`: the module `ood` and the re-export `RingSwitchOpen`, back; `fiat_shamir_prover`:
     `merkle::{hash_words, hash_pair}`, back.
 
-  This repository's proofs are unchanged, and the aggregate proofs of the benchmarks' openings byte-identical to
-  leanVM 6a633f64's.
+  This repository's proofs are unchanged, and the aggregate proofs of the benchmarks' openings were byte-identical to
+  leanVM 6a633f64's (until `h40` became SHAKE256-320, below).
 - **The low-memory mode** (2026-12-23; `pcs::whir::set_low_memory`, `dispatch::TieredProver::set_low_memory`, the
   aggregator's `--low-memory`; off by default): the same proofs (`lean_vm_core`'s `tests/verifiers/low_memory.rs`), a
   lower peak, slower. Upstream it keeps a level-0 codeword up to 1 GiB, and keeps one whole on Apple's targets. Here:
@@ -68,14 +68,13 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
     folded once, and the fold by both challenges, a quarter of the level, which the later rounds take
     (`rebuilt_leaf_layer`). `build_leaves` and the windows share their plan (`LeafPlan`). Tested in `leaf::tests`.
 - **The memory modes and the aggregation's prover time** (2026-12-23, measured in
-  [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proofs, the aggregate proofs still byte-identical
-  to leanVM 6a633f64's):
+  [`mobile/aggregate`](../../mobile/aggregate/README.md); the same proofs, the aggregate proofs then still
+  byte-identical to leanVM 6a633f64's, until `h40` became SHAKE256-320, below):
   - `pcs::whir::Memory` (`Full`, `Medium`, `Low`), `whir::set_memory` and `memory`,
-    `lean_vm_core::BaseProver::set_memory` and `dispatch::TieredProver::set_memory` (`Memory` re-exported by both),
-    the aggregator's `--memory`.
-    `set_low_memory(on)` is `Low` or `Full`; `whir::low_memory` is now "level 0 as in low memory", true in `Medium`
-    too. `Medium` commits level 0 as `Low` does and keeps the rest as `Full` does: the deeper levels' codewords
-    (`stack_open.rs`) and the bus's leaf level (`leaf.rs`, which reads `memory() == Low`). Tested in
+    `lean_vm_core::BaseProver::set_memory` and `dispatch::TieredProver::set_memory` (`Memory` re-exported by both), the
+    aggregator's `--memory`. `set_low_memory(on)` is `Low` or `Full`; `whir::low_memory` is now "level 0 as in low
+    memory", true in `Medium` too. `Medium` commits level 0 as `Low` does and keeps the rest as `Full` does: the deeper
+    levels' codewords (`stack_open.rs`) and the bus's leaf level (`leaf.rs`, which reads `memory() == Low`). Tested in
     `tests/verifiers/low_memory.rs` (the three modes, the same bytes).
   - `aggregation`: each leanPCS opening's hints are a task of the pool (`node.rs`; `hints.rs`'s
     `lean_pcs_opening_hints`, `lean_pcs_statement_hints`; `lean_pcs_hints`, now theirs, is the tests'), assembled in
@@ -114,28 +113,27 @@ the CPU tiers (`crates/tiers`), the bindings and `bench`.
 - The tests that read Lean files (`fiat_shamir_prover`'s `src/lib.rs`: `Spec/Prover/Run.lean`; `lean_pcs_verifier`'s
   and `verifier`'s `tests/whir_table/main.rs`: `Spec/LeanPcs/Verifier.lean`, `Spec/Verifier/Parameters.lean`)
   read the repository's `formal/`, whose leanPCS Lean is derived from leanVM's.
-- **leanPCS's WHIR shape** (2026-12-20): after level 0 the domain shrinks by 4 bits instead of 3 (level 1 at rate
-  1/8 instead of 1/16), and every later level folds 5 variables instead of 4; level 0 is leanVM's (64 lanes, rate
-  1/2). `verifier`'s `whir.rs` gains `Ladder` and `WhirConfig::with_ladder` (`WhirConfig::new` is `with_ladder` on
+- **leanPCS's WHIR shape** (2026-12-20): after level 0 the domain shrinks by 4 bits instead of 3 (level 1 at rate 1/8
+  instead of 1/16), and every later level folds 5 variables instead of 4; level 0 is leanVM's (64 lanes, rate 1/2).
+  `verifier`'s `whir.rs` gains `Ladder` and `WhirConfig::with_ladder` (`WhirConfig::new` is `with_ladder` on
   `LEANVM_LADDER`, its constants: leanVM's own WHIR and table are unchanged); `lean_pcs_verifier`'s `LADDER` is
-  leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the
-  search's output at that shape, as are `Spec/LeanPcs/Verifier.lean`'s `queryTable` and `foldGrindingTable`,
-  and its `ladder` reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by
-  `whir_table`; the proofs of `formal/Proofs/leanpcs` state this shape);
-  `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments and claims unchanged). It makes the
-  membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s, modelled) for about 2% more Keccak-f
-  to verify the openings in leanVM.
+  leanPCS's, which `config` and the `whir_table` search read; `WHIR_QUERIES` and `WHIR_FOLD_GRINDING` are the search's
+  output at that shape, as are `Spec/LeanPcs/Verifier.lean`'s `queryTable` and `foldGrindingTable`, and its `ladder`
+  reads leanPCS's own `ladderShape` (`initialReduction` 4, `subsequentFold` 5, pinned by `whir_table`; the proofs of
+  `formal/Proofs/leanpcs` state this shape); `lean_pcs_prover`'s pinned proof digests are the new proofs' (commitments
+  and claims unchanged). It makes the membership prover's deeper levels cheaper (Galaxy S21 about 17.5 to 14.5 s,
+  modelled) for about 2% more Keccak-f to verify the openings in leanVM.
 - **Added: `lean_pcs_prover`'s ignored test `every_n_proves_and_rejects`** (2026-12-21, from the review of the
   cleanup): every `n` of leanPCS's table at its rate (`REVIEW_LO..=REVIEW_HI`, by default `16..=30`; `n = 32` needs
   about 104 GB) proves, verifies, and rejects a wrong value.
 - `prover/pcs/src/whir.rs`, `ntt/openings.rs` (mobile-benchmark, `docs/mobile/PHONES.md`): spans `Rebuild`, `Finish`,
   `Split rows`, `Merkle open` in level 0's opening. (The rebuild's padding lanes are skipped by the encode's
   `run_layers_skipping`, below.)
-- `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the
-  integer registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 0>, u64>` with it (χ in `BCAX`;
-  `Neon<true, 4>`, four of a row's χ lanes in `BIC`/`EOR`, is 10% slower on the Galaxy S25 and A56); upstream runs
-  two in NEON. A batch's remainder is hashed as one
-  zero-extended group, not one state at a time. Same digests; [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
+- `keccak256` (`src/lanes.rs`): on AArch64 the batched permutation runs three states, two in NEON and one in the integer
+  registers (`Pair`): `Pair<Neon<false>, u64>` without SHA3, `Pair<Neon<true, 0>, u64>` with it (χ in `BCAX`;
+  `Neon<true, 4>`, four of a row's χ lanes in `BIC`/`EOR`, is 10% slower on the Galaxy S25 and A56); upstream runs two
+  in NEON. A batch's remainder is hashed as one zero-extended group, not one state at a time. Same digests;
+  [`docs/mobile/PHONES.md`](../../docs/mobile/PHONES.md).
 - `prover/pcs/src/ntt` (the commitments' encode on aarch64, `docs/mobile/PHONES.md`): the NEON product's reduction by
   PMULL2 and a `TBL` lookup (`kernels.rs`, `reduce_pair_tbl`, the default `NTT_RED=tbl` off macOS); the leading zero
   words of a lane-major message's rows (`Plan::pad`) left out of the NEON sweeps (`run_layers_skipping`, the sweeps'

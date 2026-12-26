@@ -79,10 +79,10 @@ into the next call, its bytes `16 .. 40` packed into the challenge (`transcript:
 `2 + 3k … 4 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_320` of `"leanPCS-claim"`'s word and the
 claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 770, 746 and 674 bytes at 128 signatures: 17 Keccak-f),
 its first five lanes into a five-limb port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits
-and a top window of 3; `E` products
-and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`, `c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`,
-`c₂ = a₀b₂ + a₁b₁ + a₂b₀ + a₂b₂`), an operand that cannot end at its unit copied first; free bits (a self-loop and a
-copy: 2 positions a bit); never-hashed reads (the batch's three end values) as free cycles bound by the ports.
+and a top window of 3; `E` products and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`,
+`c₁ = a₀b₁ + a₁b₀ + a₁b₂ + a₂b₁ + a₂b₂`, `c₂ = a₀b₂ + a₁b₁ + a₂b₀ + a₂b₂`), an operand that cannot end at its unit
+copied first; free bits (a self-loop and a copy: 2 positions a bit); never-hashed reads (the batch's three end values)
+as free cycles bound by the ports.
 
 **Layout** (`layout.rs`): values placed at cells, `σ` derived, blocks padded (`layout::pad_counts`: a region of `c` rows
 in `k` aligned blocks; the region whose next digit saves the most rows per added selector pair takes it, looking past
@@ -122,9 +122,9 @@ bits, `F`'s are constants, the coordinates, values and plain round's challenge f
 the elements. **Fallback**: as many claims are hashed as fit (`FIT_LOG_N`): the compiler starts from
 `compile::hashed_claims(Rec4) = [0, 1, 2]` and, while the circuit does not fit, drops the last and compiles again; the
 fit depends on the recorded graph alone, and the contract, prover and stream read the circuit's own list
-(`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go
-in π2's stream and the contract encodes and hashes it before π2's three (`F`'s dropped at 128 signatures: 842 B,
-58,888 gas, `dropped_claim_end_to_end`). The real shapes hash all three.
+(`Circuit::hashed`). A dropped claim's data (its root, distinct elements) go in π2's stream and the contract encodes and
+hashes it before π2's three (`F`'s dropped at 128 signatures: 842 B, 58,888 gas, `dropped_claim_end_to_end`). The real
+shapes hash all three.
 
 ## 6. π2's PIOP
 
@@ -146,15 +146,15 @@ digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 z
 committed, novel basis).
 
 **Transcript** `leanvm-rec-pi2v11` (S32: `leanvm-rec-pi2v11-block`), π1's SHAKE256 chain with a 40-byte state
-([`pi1.md`](pi1.md) §4): the seed `SHAKE256-320(NAME ‖ IV ‖ resolved claim)`;
-π1's claim hashes (five big-endian words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t)
-the `2^r` fold values `w(t + ω_k)` and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant:
-`SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)`
-(`prover::iv`; the digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The
-circuit's digest (`Circuit::digest`) is a Keccak-256, and π1's contract IV takes leanVM's 32-byte program IV, so the
-IV binds the width, the layout and the program at `2^128` collision resistance, not `2^160`. The contract computes the
-chain with EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`; the state kept in place between hashes, the data
-absorbed from calldata, `leanvm_statement::evm::codegen::chain_code`).
+([`pi1.md`](pi1.md) §4): the seed `SHAKE256-320(NAME ‖ IV ‖ resolved claim)`; π1's claim hashes (five big-endian words
+each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and
+`σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's
+contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`; the digest binds the rows' width,
+regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest (`Circuit::digest`) is a Keccak-256, and
+π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width, the layout and the program at `2^128`
+collision resistance, not `2^160`. The contract computes the chain with EIP-8563's `KECCAKF1600`
+(`evm_link::sponge::Sponge`; the state kept in place between hashes, the data absorbed from calldata,
+`leanvm_statement::evm::codegen::chain_code`).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a
 product: `ω_{2k+1} = ω_{2k} + 1`); the groups' indicator fractions; `P_v(t) + κ(t) = v_0 + w_m A/B`; `c(α) = C_n/C_d`;
@@ -259,10 +259,9 @@ value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs
 10,183 B at 8 signatures, 10,570 at 128, 10,710 at 400 (D8t); 18,931 / 19,039 / 18,934 (S32), under EIP-170. D8t's
 frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,978 gas at 8
 and 400 signatures, 60,202 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
-saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the
-chain's state kept in place, the message absorbed from calldata), the transcript's SHAKE256 chain takes 1,548 gas of
-execution in S32 and 1,033 in D8t; the statement (three claims written and hashed, the statement's `h40`) about
-5,000.
+saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message
+absorbed from calldata), the transcript's SHAKE256 chain takes 1,548 gas of execution in S32 and 1,033 in D8t; the
+statement (three claims written and hashed, the statement's `h40`) about 5,000.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.8% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).

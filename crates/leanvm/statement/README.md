@@ -10,8 +10,8 @@ The Keccak VM's statement and the verifier pieces built on it, generic over the 
 - `flock`, `flock_min`, `ring_tower`: Flock's verifier (zerocheck with a univariate skip, lincheck, ring switch with
   the map in tower order); `keccak_flock`: the Keccak-f block's walk and structured terminal
   ([`docs/pi1.md`](../../../docs/pi1.md));
-- `transcript`: the SHAKE256 Fiat–Shamir chain (a 40-byte state) (`KeccakChannel`, `KeccakWriter`; wide draws, the paired
-  sumcheck rounds);
+- `transcript`: the SHAKE256 Fiat–Shamir chain with a 40-byte state (`KeccakChannel`, `KeccakWriter`; wide draws, the
+  paired sumcheck rounds);
 - `evm`: the recorder that runs a verifier on a symbolic scalar, the nodes' code for `crates/evm_link`, its machine
   (`evm_link::machine`), the gas by phase;
 - `shapes`: the measured workloads (leanVM `9d50c92a3`, 32 to 1,000 signatures; the reference is 128) and the

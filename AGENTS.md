@@ -17,15 +17,12 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   ([`docs/pcs.md`](docs/pcs.md)). leanVM `10a632c8` is vendored in `crates/upstream`
   ([`crates/upstream/README.md`](crates/upstream/README.md)); `lean_pcs_prover` makes every commitment and opening,
   `lean_pcs_verifier` is the reference verifier.
-- **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320
-  Merkle membership proof as the PIOP contract of a proof frame (the tree, the tag `y` and the message
-  `h40("membership-msg", y ‖ root)` by `h40` with their own tags: over `π` the message binds `(y, root)`, the tree
-  the leaf at a given position and `y` binds `x`, each 160.0 bits, `Membership.Tree`, outside
-  `EipFormal.theorems_hold`; at the fixed Keccak-f[1600], SHAKE256-320's collision resistance). Three claims
-  on two commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to
-  the lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one
-  claim on a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's
-  `KECCAKF1600`).
+- **The membership benchmark, v5f** ([`docs/membership.md`](docs/membership.md)): a zero-knowledge SHAKE256-320 Merkle
+  membership proof as the PIOP contract of a proof frame (the tree, the tag `y` and the message
+  `h40("membership-msg", y ‖ root)` by `h40` with their own tags; their binding: "Numbers"). Three claims on two
+  commitments and the circuit's; zero knowledge over plain WHIR by the masked layouts of `W` and `T` (pruned to the
+  lanes the constructions use) and random padding rows; three revealed row values (`X, C, V + Y`) bound by one claim on
+  a conic. Transcript `membership-v5f`, a SHAKE256-320 chain (40-byte state; the contract on EIP-8563's `KECCAKF1600`).
 - **The recursion benchmarks, leanVM proofs by recursion, π2v11** ([`docs/recursion.md`](docs/recursion.md)): π2 proves
   π1-rec4's verifier minus its openings ([`docs/pi1.md`](docs/pi1.md)). π2's PIOP: the linear copy argument with virtual
   pushes (one claim on `Q`), a constant-free circuit, a setup committing `σ` alone. π2's circuit computes the hashes
@@ -38,8 +35,9 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   π2's transcripts are one SHAKE256 chain with a 40-byte state (`leanvm_statement::transcript::chain_rate`; the
   contract runs it with EIP-8563's `KECCAKF1600`; [`docs/pi1.md`](docs/pi1.md) §4).
 - **The security split**: what Ethereum enshrines is at about 160 bits (leanPCS's extraction 159.0, the statement's
-  `h40`, SHAKE256-320, 160.0); the PIOPs at about 155 to 157 (bits as in "Numbers"), their openings' extraction the
-  limit; every transcript is a SHAKE256 chain with a 40-byte state.
+  `h40`, SHAKE256-320, 160.0), but the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 (the
+  draft's "Why 40-byte hashes and a direct key"); the PIOPs at about 155 to 157 (bits as in "Numbers"), their
+  openings' extraction the limit; every transcript is a SHAKE256 chain with a 40-byte state.
 - **Reviews**: every protocol change is reviewed adversarially (soundness, zero knowledge, the contract against the
   verifier, the prover's unsafe code and determinism) before it is merged. The provers' speedups change no proof.
 - **The Lean** (`formal/`, [`formal/README.md`](formal/README.md)) states the deployed protocols (`Spec`, transcribed
@@ -70,11 +68,10 @@ documents are indexed in [`docs/README.md`](docs/README.md).
   out-of-domain answer gives it.
 - **Zero knowledge over plain WHIR** (the EIP's version 1 is not zero knowledge: applications get zero knowledge from
   their committed data; the membership proof does, without leanPCS's own zero-knowledge layout). The openings are
-  leanPCS's as is; what is committed hides the witness
-  ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a` masked layout (`2^26` words, Theorem 1) and `T` in
-  the kernel layout with partner lanes (`2^28`, Theorem 5), both pruned to the lanes the constructions use (`W` 42 of
-  64, `T` 35; Lemmas 3' and 6'), and 181,823 random padding rows that make the revealed `X, C, V + Y` uniform. Each
-  masked commitment is opened once (Security notes).
+  leanPCS's as is; what is committed hides the witness ([`docs/membership.md`](docs/membership.md)): `W` in the `h, a`
+  masked layout (`2^26` words, Theorem 1) and `T` in the kernel layout with partner lanes (`2^28`, Theorem 5), both
+  pruned to the lanes the constructions use (`W` 42 of 64, `T` 35; Lemmas 3' and 6'), and 181,823 random padding rows
+  that make the revealed `X, C, V + Y` uniform. Each masked commitment is opened once (Security notes).
 
 ## Where things are
 
@@ -195,11 +192,11 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
 - **The recursion's prover at 128 signatures**, before h40's and the transcripts' SHAKE256: 3.915 s on the Core Ultra
   (low memory, 3.98 GB max RSS; 3.438 s keeping the codewords, `PIPELINE_FAST=1`), 2.007 s on the EPYC.
 - **The openings' sizes** (membership): 469.1 / 434.5 / 530.5 KiB (`W`, the index, `T`).
-- **π2's circuit** fills 93.3% of `2^24` at 128 signatures (15,647,848 positions) and 94.8% at 400 (15,910,280);
-  S32 6,756,160 and 6,875,200 of `2^23` (80.5%, 82.0%);
-  each of π1's claims hashed on its own with its tag. A shape that does not fit drops the last hashes, and the contract
-  encodes those claims itself: `F`'s claim dropped at 128 signatures gives 842 B and 58,888 gas (the floor)
-  (`dropped_claim_end_to_end`, [`docs/recursion.md`](docs/recursion.md)).
+- **π2's circuit** fills 93.3% of `2^24` at 128 signatures (15,647,848 positions) and 94.8% at 400 (15,910,280); S32
+  6,756,160 and 6,875,200 of `2^23` (80.5%, 82.0%); each of π1's claims hashed on its own with its tag. A shape that
+  does not fit drops the last hashes, and the contract encodes those claims itself: `F`'s claim dropped at 128
+  signatures gives 842 B and 58,888 gas (the floor; `dropped_claim_end_to_end`,
+  [`docs/recursion.md`](docs/recursion.md)).
 - **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures; leanPCS commits up to `2^32`
   words ([`docs/pi1.md`](docs/pi1.md)).
 - **Soundness** (the Lean, bits as above). Membership: 157.3 bits (`ksBound`, a sum of named terms at `T = Q + 2^30.65`,
@@ -212,22 +209,22 @@ Fast-Prover/High-Gas**, π2 in S32's rows of 32 with the block fold.
   out-of-domain or fold coordinates in `K` and `s` near `sNear` charged once each; `α ∈ alphaBad` and `t = 1` charged on
   every call in the first step, `2^-168` a call of the bound's `2^-166`, and once in the last), for uniform coins. The
   recursion, at 8 and 128 signatures: π2 157.11 bits in both folds (`pi2Bound`: its rounds summed, `(2^29 + 2^18)/2^192`
-  a call, each commitment read as the element of leanPCS's list its out-of-domain answer fits, with the out-of-domain
-  events; `3 · 2^-160` for its openings' and the setups' extraction; and the collisions `(Q + 2^42)²/2^315`); π1-rec4
-  155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the out-of-domain events, `2^-157` for its openings'
-  extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph (`+ hazardBound`); the recursion only as a
-  reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600] and `h40` collisions there, which no
-  theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of the transcripts' 40-byte SHAKE256
-  states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4 156.96 → 155.98 bits, π2 158.36 →
-  157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the Lean's charges (`/2^313` for π1,
-  `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The statement: `h40` (SHAKE256-320)
-  collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`, its tree the leaf at a given
-  position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`, `treeCollision_le`,
-  `h40Collision_le`, composed in `consumer_binds`; not part of `EipFormal.theorems_hold`; at the fixed Keccak-f[1600],
-  SHAKE256-320's collision resistance, which no theorem bounds). The rounds alone (`params/`, openings at `2^-160` a
-  query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a security level: π1-rec4
-  159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32; the recursion 158.94 and
-  158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
+  a call, each commitment read as two words: the element of leanPCS's list its out-of-domain answer fits, in each of the
+  word's two readings; with the out-of-domain events; `3 · 2^-160` for its openings' and the setups' extraction; and the
+  collisions `(Q + 2^42)²/2^315`); π1-rec4 155.98 bits (`ksBound`: its rounds summed, `2^-162` a call with the
+  out-of-domain events, `2^-157` for its openings' extraction, and `(Q + 2^41)²/2^313`), 155.63 by its recorded graph
+  (`+ hazardBound`); the recursion only as a reduction, at most about 155.4 bits plus π1's Fiat–Shamir at Keccak-f[1600]
+  and `h40` collisions there, which no theorem bounds; 400 signatures outside it. The quadratic terms (the collisions of
+  the transcripts' 40-byte SHAKE256 states, of leanPCS's digests, of the frame's `h40`) cost about one bit: π1-rec4
+  156.96 → 155.98 bits, π2 158.36 → 157.11, membership 157.98 → 157.30 (the linear terms alone, then all). They are the
+  Lean's charges (`/2^313` for π1, `/2^315` for π2), which reach 1 near `2^157` calls, not a 320-bit birthday bound. The
+  statement: `h40` (SHAKE256-320) collisions, `T²/2^320`, 160.0 bits; over `π`, membership's message binds `(y, root)`,
+  its tree the leaf at a given position and `y` binds `x`, 160.0 bits each (`Membership.Tree`: `msgCollision_le`,
+  `treeCollision_le`, `h40Collision_le`, composed in `consumer_binds`; not part of `EipFormal.theorems_hold`; at the
+  fixed Keccak-f[1600], SHAKE256-320's collision resistance, which no theorem bounds). The rounds alone (`params/`,
+  openings at `2^-160` a query, two words a commitment by its out-of-domain answer, as the Lean charges them), not a
+  security level: π1-rec4 159.96 bits at 128 signatures, 159.99 at 8, 159.90 at 400; π2 159.91 in D8t, 159.96 in S32;
+  the recursion 158.94 and 158.96 at 128 signatures ([`docs/recursion.md`](docs/recursion.md)).
 
 ## What is tested
 
@@ -246,7 +243,7 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   (`pcs_claim/tests/lean_pcs_reference.rs`; the deployed layouts' paths, `review_deployed_layouts.rs`).
 - **Membership**: the statement's bytes against Python's `hashlib` (`statement_known_answer`) and the circuit's `h40`
   (`h40_matches`); a consumer in the test EVM rebuilding the real frame's claim from its stored root and its `y`
-  (`a_consumer_recomputes_the_message`); the conic's binding, (P5z) with v5c's owners asserted by `Index::new`, the
+  (`a_consumer_recomputes_the_message`); the conic's binding, the pole condition (P5z) asserted by `Index::new`, the
   revealed values' rank at full size (`quotient/tests/v5z_hiding.rs`); the masked and pruned layouts cancel the view
   at full size and at leanPCS's query counts (`pcs_claim::mask`'s tests).
 - **The recursion**: π1's recorded graph = π1's Rust verifier on the real proofs and on streams that are no proof
@@ -282,6 +279,9 @@ The deployed code rests on these tests (and on the Lean, "Status"):
   `wiringCheck` (one proof, a proof after calls; "Numbers"); `layout::MASK_EMPTY_GROUPS` restores the
   masks of `T`'s empty groups. Masks and padding come from ChaCha12 keyed by a Keccak-256 KDF of an OS seed, the label
   and the cells' digest (`prover::Randomness::derive`): zero knowledge is computational.
+- **π2's IV binds at `2^128`**: it binds π2's width, layout and program through the circuit's Keccak-256 digest
+  (`Circuit::digest`) and leanVM's 32-byte program IV, so at `2^128` collision resistance, not `2^160`
+  ([`docs/recursion.md`](docs/recursion.md) §6); harmless for a fixed deployment, whose IV is a constant of its code.
 - **Using a proof frame**: a consumer tests `HASCLAIM(LEANPCS_VERIFIER, …)`, never the PIOP contract's own claim. The
   frame binds no transaction: membership's `msg` is only `h40("membership-msg", y ‖ root)` and π2's is π1's public
   input, so what a consumer authorizes must be in them ([`docs/frame.md`](docs/frame.md); the EIP draft's Security
@@ -339,8 +339,8 @@ derived file lists its changes against upstream in its header.
   claims and zero knowledge), `crates/membership/evm` (bytecode generator, recording scalar), and leanVM's Lean
   `formal/quotient`, as `formal/Proofs/base`'s `Base.QuotientSecurity.*`.
 - **New here**: `crates/leanvm/{univariate,rec,gf2_linear}`, `crates/evm_link`, `crates/pcs_claim`,
-  `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace
-  `Cargo.toml` and `rustfmt.toml` follow leanVM's.
+  `crates/prover_alloc`, `params/`, and every other file of `formal/`. The workspace `Cargo.toml` and `rustfmt.toml`
+  follow leanVM's.
 - **Lean**: every git dependency is pinned at leanVM `3f48028f`'s revisions (Lean and
   [Mathlib](https://github.com/leanprover-community/mathlib4) `v4.36.0`,
   [CompPoly](https://github.com/Verified-zkEVM/CompPoly), [ArkLib](https://github.com/Verified-zkEVM/ArkLib),
@@ -404,7 +404,7 @@ LEANVM_TRACE=<trace> cargo test --release -p leanvm_rec --test pipeline -- --ign
 # the EIP draft's benchmarks: membership; recursion Slow-Prover/Low-Gas and Fast-Prover/High-Gas, leanVM at XMSS=8
 # signatures in D8t and S32; each proof, then its openings aggregated by mobile/aggregate (writes the trace once, ends
 # with the EIP's table, prover = proof + aggregation; docs/prover.md)
-LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=5 sh bench.sh
+LEANVM_NUM_THREADS=8 BENCH_PIN="taskset -c 0-7" REPEAT=3 sh bench.sh
 
 # the soundness models
 python3 -I params/leanvm_univariate_params.py

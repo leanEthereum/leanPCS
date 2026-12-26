@@ -25,8 +25,8 @@ else the statements rest on is under "Trusted". Its axioms are Lean's own, pinne
   `RecursionHypotheses`: if `WitnessUniform` failed at some commitment, the recursion's part would say nothing, the
   others would stand.
 - **The model.** Every bound is at an adversary of `Q` calls of the permutation `π`, `π⁻¹` (Keccak-f[1600] as a random
-  permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments
-  and the frame's `pcs_statement` are calls of it. The relations (membership's Merkle path and message of `h40`,
+  permutation, `Security/Rpm.lean`): the transcripts' Fiat–Shamir, leanPCS's trees, the setups' commitments and
+  membership's frame's `pcs_statement` are calls of it. The relations (membership's Merkle path and message of `h40`,
   SHAKE256-320 with the tags `membership-leaf`, `membership-node`, `membership-y`, `membership-msg`; π1's `KvHolds`),
   π2's circuit and the recursion's `pcs_statement` use the fixed Keccak-f[1600] (`Spec.Frame.keccakPermutation`):
   membership's tree is a SHAKE256-320 of the same padding as the transcript's and leanPCS's, but evaluated outside the
@@ -89,10 +89,10 @@ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight
 
 | Statement | Theorem | Bound | Hypotheses |
 |---|---|---|---|
-| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^162 + (Q+2^41)/2^157 + (Q+2^41)²/2^313`: 155.98 bits (its rounds `2^-163` a call, each commitment read as the one element of leanPCS's list its out-of-domain answer fits, and the out-of-domain events; the extraction of its claims `2^-157`) | none (the deployed program in scope: `pi1Setups`, below) |
+| π1-rec4's knowledge soundness (`Security.Pi1`), at the two shapes (128 and 8 signatures), for programs in scope (`Deployment.Valid`), on 32-byte public inputs | `Pi1.Sound.knowledgeSoundness_holds` | `ksBound Q = (Q+2^41)/2^162 + (Q+2^41)/2^157 + (Q+2^41)²/2^313`: 155.98 bits (its rounds `2^-163` a call, each commitment read as two words: the element of leanPCS's list its out-of-domain answer fits, in each of the word's two readings (below); and the out-of-domain events; the extraction of its claims `2^-157`) | none (the deployed program in scope: `pi1Setups`, below) |
 | π1-rec4 accepted by its recorded graph, as π2's circuit runs it, same scope | `Recursion.Recorded.recordedKnowledgeSoundness` | `ksBound Q + hazardBound Q`, `hazardBound Q = (Q+2^41)/2^174 + (Q+2^41)²/2^313`: 155.63 bits | none |
 | π1-rec4's completeness, every program, for a valid execution that fits the shape on a 32-byte input | `Pi1.Complete.completeness` | `(Q+2^34)/2^160 + (Q+2^34)²/2^316 + 3·Security.LeanPcs.completenessBound(Q+2^33)`: 157.8 bits | none |
-| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315`: 157.11 bits in both folds (its rounds `(2^29 + 2^18)/2^192` a call, `W` and `Q` each read as the one element of leanPCS's list its out-of-domain answer fits, with the out-of-domain events; leanPCS's extraction of π2's own three openings, the frame's last three, and the setups' honest commitments inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
+| the recursion's knowledge soundness, as an explicit reduction (`Security.Recursion`), every program | `Recursion.knowledgeSoundness_of_checks` with `Pi2.Sound.checks_of` | `pi2Bound fold Q = (Q + 2^42)(pi2RoundError fold + 3/2^160) + (Q + 2^42)²/2^315`: 157.11 bits in both folds (its rounds `(2^29 + 2^18)/2^192` a call, `W` and `Q` each read as two words: the element of leanPCS's list its out-of-domain answer fits, in each of the word's two readings; with the out-of-domain events; leanPCS's extraction of π2's own three openings, the frame's last three, and the setups' honest commitments inside its linear term); **plus two terms no theorem bounds**: π1 broken by its recorded graph with Keccak-f[1600] as its Fiat–Shamir, and an `h40` collision at Keccak-f[1600] | `witnessCheck`, `WitnessUniform` (they give `setupCheck` at every π1 setup commitment, `Pi2.Complete.setupCheck_all`) |
 | the recursion's completeness, every program | `Recursion.Complete.completeness fold` (one proof, both folds) | `(Q+2^35)/2^160 + (Q+2^35)²/2^317 + ownClaims·Security.LeanPcs.completenessBound(Q+2^35)` (158.25 bits), **plus a term no theorem bounds**: π1's honest run at Keccak-f[1600] failing (`pi1Fails`) | `witnessCheck`, `WitnessUniform` |
 | π2's contracts are its verifiers, at the reference (128 signatures) | `Pi2.Contract.pi2ContractIsVerifier` | exact: `Spec.Pi2.contract fold` is `Spec.Evm.run` of the recorded graph | `Pi2Deployed` |
 | the games' π2 verifier is the deployed one, at the reference, and π2's deployed setup commitment the games' honest one at π1's (`Pi2ModelIsDeployed`) | `Pi2.Contract.pi2ModelIsDeployed`, `EipFormal.instanceAt_reference` | exact, at `setupReference` (π1's) and the fold's reference setup (π2's), the latter leanPCS's commitment with Keccak-f[1600] of `σ` of the circuit compiled at the former | `graph`, `instances`, `pi2Setups` |
@@ -220,11 +220,11 @@ and runners use; it is this repository's code, maintained here. The construction
 
 Proof packages depend as `fast ← leanpcs ← base ← pcs ← membership` and `base ← pcs, keccak_vm ← pi1 ← pi2 ← recursion`.
 Every package has `warningAsError = true` and `autoImplicit = false`, and the module style `module`, `public import`,
-`@[expose] public section`. Every git dependency is pinned at one revision (Lean and
-Mathlib `v4.36.0`, CompPoly `afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and
-cloned once into `formal/.packages`. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`,
-`Quot.sound`: each proof package's library has a second root, `<Package>/Axioms.lean`, which checks every declaration
-of the package (`#audit_axioms`), so the build below runs the audits.
+`@[expose] public section`. Every git dependency is pinned at one revision (Lean and Mathlib `v4.36.0`, CompPoly
+`afb9b136`, ArkLib `608f550b`, VCVio `de1c84d6`, PolyFun `7f64d8b2`, Clean `b41c196b`) and cloned once into
+`formal/.packages`. No `sorry`, no `native_decide`, no axiom beyond `propext`, `Classical.choice`, `Quot.sound`: each
+proof package's library has a second root, `<Package>/Axioms.lean`, which checks every declaration of the package
+(`#audit_axioms`), so the build below runs the audits.
 
 ## Build
 
@@ -288,12 +288,11 @@ failing modules none of whose imports fail. The common breakages are local by co
   lists them, with why; options for the whole file only for the two linters below.
 - Every theorem other modules use has a docstring saying what it states; every module starts with a header
   (`/-! # … -/`) saying what it proves and where its pieces are.
-- One axiom audit a package: `<Package>/Axioms.lean` imports every module of the package, runs `#audit_axioms
-  <Package>` (`LeanPcs.AxiomAudit`: each declaration of the package's modules depends on `propext`, `Classical.choice`
-  and `Quot.sound` alone, read from the axioms Lean records for it, no proof walked) and pins, by `#guard_msgs in
-  #print axioms`, the axioms of the end theorems "What is proved" lists. `EipFormal.Axioms` audits `EipFormal`, `Spec`,
-  `Security` and `Fast`. No other `#print axioms`, except the
-  runners' (`Test/Fast/`).
+- One axiom audit a package: `<Package>/Axioms.lean` imports every module of the package, runs `#audit_axioms <Package>`
+  (`LeanPcs.AxiomAudit`: each declaration of the package's modules depends on `propext`, `Classical.choice` and
+  `Quot.sound` alone, read from the axioms Lean records for it, no proof walked) and pins, by `#guard_msgs in #print
+  axioms`, the axioms of the end theorems "What is proved" lists. `EipFormal.Axioms` audits `EipFormal`, `Spec`,
+  `Security` and `Fast`. No other `#print axioms`, except the runners' (`Test/Fast/`).
 - One home for each fact: a computation the kernel checks once (`Membership.Claims.Tau`, `Pi1.Ids.Functionals.Data`) is
   imported, not checked again. A lemma is stated once, in the lowest module its users import (a generic one in
   `Base.Facts`, one on the fields `K` and `E` in `LeanPcs.Field`, or in `Spec.Field.K` and `Spec.Field.E` for dot
@@ -367,12 +366,11 @@ beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools
 checks that no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks
 `pi2-witness-check` and `eip-check-wiring` evaluate are defined apart from their proofs (`Pi2.Eval`,
 `Membership.Completeness.Wiring`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for
-`membership-data-check`, `pi1-setup-check` and `pi2-setup-check`, `Security.Contracts` with what it imports
-(`Security` imports no Mathlib; `Test/Fast/Contracts.lean` copies it with the fast forms): none of the proof libraries
-and no Mathlib.
-The statement's costly constants (membership's deployed index, its words and its circuit's padded wiring, π2's four
-deployed circuits with their `σ`) are functions of `()`: a compiled constant is evaluated, by the statement's code, when
-a program that imports it starts. The runners compute them with the fast copies, once, when first used.
+`membership-data-check`, `pi1-setup-check` and `pi2-setup-check`, `Security.Contracts` with what it imports (`Security`
+imports no Mathlib; `Test/Fast/Contracts.lean` copies it with the fast forms): none of the proof libraries and no
+Mathlib. The statement's costly constants (membership's deployed index, its words and its circuit's padded wiring, π2's
+four deployed circuits with their `σ`) are functions of `()`: a compiled constant is evaluated, by the statement's code,
+when a program that imports it starts. The runners compute them with the fast copies, once, when first used.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; on an AMD EPYC 9355P, 32 cores, at
 most two runners at a time; the time to start (until `main`), the wall time and the peak memory):
@@ -435,16 +433,15 @@ agree, a root found after its point was asked; `lateBad`: a candidate made to fi
 
 `completeness_holds : wiringCheck = true → Security.Membership.Completeness`: the honest frame, made with uniform coins
 by the deployed prover of a statement it has a witness for, is rejected, or none is made, with probability at most
-`completenessBound Q` (159.0 bits). Every call of the game is
-charged: the adversary's `Q` and `2^33` more (`Games.honestCalls_le`, about `2^32.4`): the setup's and the three
-commitments at leanPCS's count level by level (`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three
-openings' (`PcsUse.prove_cost'`, about `2^31` each, grinding included), the chain's and the frame check's
-(`Games.expG_cost`). The terms:
-the chain's degenerate challenges, each a fresh SHAKE256-320 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at
-most `2^24 + 6`; `s`: the `5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166.2` a call, with
-the transcript's 40-byte state reuses and repeated answers (`2^-319` a pair), capacity collisions and changed answers
-(`PcsUse.fresh_le`, `PcsUse.ShakeChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three
-openings, the calls before its commitment and between it and its point (`PcsUse.honestOpening_accepted`). Its parts:
+`completenessBound Q` (159.0 bits). Every call of the game is charged: the adversary's `Q` and `2^33` more
+(`Completeness.honestCalls_le`, about `2^32.4`): the setup's and the three commitments at leanPCS's count level by level
+(`PcsUse.commit_cost'`, about `5 · 2^23` at `2^28` words), the three openings' (`PcsUse.prove_cost'`, about `2^31` each,
+grinding included), the chain's and the frame check's (`Completeness.expG_cost`). The terms: the chain's degenerate
+challenges, each a fresh SHAKE256-320 answer (`α`: `alphaBad` and `0, γ, σ_u(0), σ_v(0)`, at most `2^24 + 6`; `s`: the
+`5 · 2^23 + 12` roots of the reduction's denominators; `t = 1 + s`), `2^-166.2` a call, with the transcript's 40-byte
+state reuses and repeated answers (`2^-319` a pair), capacity collisions and changed answers (`PcsUse.fresh_le`,
+`PcsUse.ShakeChain.stateBad`, `PcsUse.capBad_le`); leanPCS's completeness for each of the three openings, the calls
+before its commitment and between it and its point (`PcsUse.honestOpening_accepted`). Its parts:
 
 | Module | What it proves |
 |---|---|

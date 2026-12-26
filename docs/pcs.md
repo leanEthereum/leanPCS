@@ -86,7 +86,8 @@ proof must still be opened once, [`membership.md`](membership.md) §6.)
 Bits are the worst case over every adversary and every number of calls `T`, as `−log₂ sup min(1, ε)/T`. What Ethereum
 enshrines is at about 160 bits: leanPCS (every verifier message `≤ 2^-160`, SHAKE256-320 trees `N²/2^320`; the Lean's
 extraction bound `(Q + 2^15)/2^160 + (Q + 2^15)²/2^319`: 159.0 bits), the statement (`h40`, SHAKE256-320, collisions
-about `T²/2^320`: 160.0 bits). The PIOPs above it are at about 155 to 157 bits (membership 157.3, π1-rec4 155.98, π2
-157.11, the recursion about 155.4): their openings' extraction the limit; every transcript is a SHAKE256 chain with a
-40-byte state, whose collisions cost about one bit ([`formal/README.md`](../formal/README.md)); the membership
-statement's Merkle tree is SHAKE256-320's (`h40`), collisions about `T²/2^320`.
+about `T²/2^320`: 160.0 bits); the EIP draft's 32-byte dependency digest and leanVM's aggregation are at 128 bits (the
+draft's "Why 40-byte hashes and a direct key"). The PIOPs above leanPCS are at about 155 to 157 bits (membership 157.3,
+π1-rec4 155.98, π2 157.11, the recursion about 155.4): their openings' extraction the limit; every transcript is a
+SHAKE256 chain with a 40-byte state, whose collisions cost about one bit ([`formal/README.md`](../formal/README.md));
+the membership statement's Merkle tree is SHAKE256-320's (`h40`), collisions about `T²/2^320`.
