@@ -117,8 +117,8 @@ right)` (`Spec.Membership.Relation`); the circuit pins its five `K`-words (eight
   its calls' cost). And the step from the random permutation to Keccak-f[1600] is the Fiat–Shamir heuristic. With
   these, the recursion is at about 155.4 bits in the Lean's terms (`pi2Bound` and `ksBound + hazardBound` summed), the
   extraction of the openings (`3 · 2^-160` for π2's, `2^-157` for π1's claims and setup) and the collisions the limit.
-- **The out-of-domain answer, not the lists.** The Fiat–Shamir chains of π1 and π2 (`Pi1.Sound.Chain`; membership's
-  likewise) charge each round over the words its commitments can be read as at the round's query: the one candidate of
+- **The out-of-domain answer, not the lists.** The Fiat–Shamir chains of π1 and π2 (`Pi1.Sound.Chain`) and
+  membership's, instances of one generic chain (`PcsUse.OodChain`), charge each round over the words its commitments can be read as at the round's query: the one candidate of
   leanPCS's level-0 list that fits the commitment's out-of-domain answer on the point as far as the log knows it, not
   the whole list. **The word's two readings**: the word a root commits to is read from the calls the log has answered
   (each leaf an accepted opening's, the zero row where there is none) and from no call (the zero word),
@@ -210,7 +210,7 @@ and runners use; it is this repository's code, maintained here. The construction
 | `Proofs/fast` | `fast` | `Fast` | the proved fast forms of the specification's Keccak and `K`'s product, swapped in for compilation (`@[csimp]`), and the copier the runners use (`Fast.Copy`) |
 | `Proofs/leanpcs` | `leanpcs` | `LeanPcs` | leanPCS's proofs and `LeanPcs.theorems_hold`: extraction (`LeanPcs.Sound`), completeness (`LeanPcs.Complete`), zero knowledge (`LeanPcs.Zk`: the chain in any masked layout and environment, `LeanPcs.Zk.Masked`, at leanPCS's own layout), on WHIR's (`LeanPcs.Protocol.Whir`), the random permutation and the sponges (`LeanPcs.Common`), the fields' facts (`LeanPcs.Field`, …), the honest prover's (`LeanPcs.WhirProver`, on `Spec.Prover`); the axiom audit (`LeanPcs.AxiomAudit`) |
 | `Proofs/base` | `eip-base` | `Base` | generic lemmas (`Base.Facts`), the Rust primitives' field and the kernel's product (`Base.Field.*`), the Cantor and novel bases and the additive transform (`Base.Ntt`), Keccak-f[1600] bit by bit (`Base.Keccak.*`), the contracts' graphs run node by node (`Base.Evm.*`), tables, the heap's tree |
-| `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, Keccak-256 runs (`PcsUse.Chain`, leanPCS's out-of-domain coordinates) and the SHAKE256-320 chain (`PcsUse.ShakeChain`, the transcripts'), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
+| `Proofs/pcs` | `eip-pcs` | `PcsUse` | leanPCS as the protocols use it: extraction, several openings, the frame, Keccak-256 runs (`PcsUse.Chain`, leanPCS's out-of-domain coordinates) and the SHAKE256-320 chain (`PcsUse.ShakeChain`, the transcripts'), the out-of-domain answer along a chain (`PcsUse.OodChain`), honest runs and staged games (`PcsUse.Honest`), membership's masked layouts' requirements (`PcsUse.Zk.Layouts`) |
 | `Proofs/keccak_vm` | `eip-keccak-vm` | `KeccakVmProofs` | the Keccak VM's arithmetization |
 | `Proofs/membership` | `eip-membership` | `Membership` | membership v5f |
 | `Proofs/pi1` | `eip-pi1` | `Pi1` | π1-rec4, and π1 by its recorded graph |
@@ -426,8 +426,8 @@ from the words extracted under the commitments absorbed before them, `listW = li
 the sole candidate of leanPCS's level-0 list fitting the commitment's out-of-domain answer on the point as far as known,
 in each of the word's two readings, "What is proved"), off the out-of-domain events (`oodBad`: two candidates made to
 agree, a root found after its point was asked; `lateBad`: a candidate made to fit late, paid by a potential,
-`PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `OodCount`,
-`ChainBound`).
+`PcsUse.fresh_budget_le`): an accepted frame whose challenges fall in them; `ChainBad`, `ChainWords`, `ChainBound`, on
+`PcsUse.OodChain`).
 
 ## Membership v5f: completeness (`Proofs/membership`, `Membership.Completeness`)
 

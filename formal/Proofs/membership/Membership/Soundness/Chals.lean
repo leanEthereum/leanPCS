@@ -22,7 +22,7 @@ open Security
 namespace Membership.Soundness
 
 open PcsUse.Chain (cost_bind cost_mono cost_pure cost_map cost_mapM)
-open PcsUse.ShakeChain (chalOf)
+open PcsUse.ShakeChain (chalOf stateOf)
 
 open Spec Spec.Membership Spec.Field Spec.Keccak LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -88,6 +88,20 @@ theorem length_pend (xs : List E) : (pend xs).length = 32 * xs.length := by
       Base.Keccak.length_elementBytes, List.length_cons] at ih ⊢
     rw [ih]
     ring
+
+/-- A chain message is `40 + 32 · |xs|` bytes long. -/
+theorem length_msg (d : Spec.LeanPcs.Digest320) (xs : List E) :
+    (stateOf d ++ pend xs).length = 40 + 32 * xs.length := by
+  rw [List.length_append, PcsUse.ShakeChain.length_stateOf, length_pend]
+
+/-- The first `40` bytes of a chain message are the state. -/
+theorem take_msg (d : Spec.LeanPcs.Digest320) (xs : List E) : (stateOf d ++ pend xs).take 40 = stateOf d :=
+  List.take_left' (PcsUse.ShakeChain.length_stateOf d)
+
+/-- A chain message, tagged, starts with its state. -/
+theorem take_msg_tagged (d : Spec.LeanPcs.Digest320) (xs : List E) :
+    (stateOf d ++ pend xs ++ [LeanPcs.shakeTag]).take 40 = stateOf d := by
+  rw [List.take_append_of_le_length (by rw [length_msg]; omega), take_msg]
 
 /-- `name` has `14` bytes. -/
 theorem length_name : name.length = 14 := by decide

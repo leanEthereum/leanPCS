@@ -166,31 +166,6 @@ theorem prEvent_simRun_rawFreshBad_le (Bad : Common.DigestBytes320 → Prop) [De
       ⟨rfl, fun m d hd ↦ by simp at hd, simPaths_init, length_simPaths_init.le⟩
       (fun x hx ↦ by simp at hx))
 
-/-- **A deterministic adversary of at most `Q` queries has a bad raw step with probability at most
-`Q · b / 2^320 + rpmError Q`**, in the random-permutation model. -/
-theorem prEvent_detRun_rawFreshBad_le (Bad : Common.DigestBytes320 → Prop) [DecidablePred Bad] {b : ℕ}
-    (hb : (Finset.univ.filter Bad).card ≤ b) {α : Type}
-    {A : OracleComp (Common.permutationOracleSpec KeccakState) α} {Q : ℕ} (hA : A.IsTotalQueryBound Q) :
-    Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[RawFreshBad Bad p.2.2] ≤
-      Q * ((b : ℝ≥0∞) / 2 ^ 320) + rpmError Q := by
-  have hA' : ((simulateQ recordPerm A).run []).IsTotalQueryBound Q := by
-    have h := isTotalQueryBound_recordPerm (fun a ↦ (pure a : OracleComp PermSpec α)) A [] Q
-      (by simpa using hA)
-    rw [← isTotalQueryBound_map_iff _ Prod.fst]
-    simpa [map_eq_bind_pure_comp] using h
-  have e : pcsDetRun ((simulateQ recordPerm A).run []) noPost =
-      (fun p ↦ ((p.1, p.2.2), ())) <$> (simulateQ loggedPermDet A).run ([], []) := by
-    rw [pcsDetRun, loggedPermDet_recordPerm A [] []]
-    simp [noPost]
-  have h1 : Pr{let p ← (simulateQ loggedPermDet A).run ([], [])}[RawFreshBad Bad p.2.2] =
-      Pr{let z ← pcsDetRun ((simulateQ recordPerm A).run []) noPost}[RawFreshBad Bad z.1.2] := by
-    rw [e, prEvent_map]
-  have h2 := pcsKit.detRun_le_romGame pcsKit_laws ((simulateQ recordPerm A).run []) noPost
-    (fun _ ↦ trivial) hA' (fun _ ↦ Common.isWeightBound_pure _ _ 0) (fun z ↦ RawFreshBad Bad z.1.2)
-  rw [romGame_recordPerm, prEvent_map, ← pcsDetRun_eq, Nat.add_zero] at h2
-  rw [h1]
-  exact h2.trans (add_le_add (prEvent_simRun_rawFreshBad_le Bad hb hA) le_rfl)
-
 /-! ## In the random-permutation model -/
 
 /-- **Fresh answers along a duplex, in the random-permutation model.** A recorded game of at most `Q` calls of `π`,
@@ -199,23 +174,8 @@ most `b`, with probability at most `Q · b / 2^320 + Q² / 2^508`. -/
 theorem rawFresh_le {α : Type} (G : Rpm.Comp α) {Q : ℕ} (hG : G.QueryCostAtMost Rpm.permutationCallCost Q)
     (Bad : Common.DigestBytes320 → Prop) [DecidablePred Bad] {b : ℕ} (hb : (Finset.univ.filter Bad).card ≤ b) :
     Rpm.Pr (Rpm.run (recorded G)) (fun p ↦ RawFreshBad Bad (commitQueries p.2)) ≤
-      (Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 := by
-  rw [Rpm.Pr_run_le_iff _ _ (by positivity), ofReal_freshBound]
-  have h1 : Rpm.toOracleComp (recorded G) =
-      (fun p ↦ (p.1, transcriptOfVcv p.2)) <$>
-        (simulateQ Common.loggedOracles (Rpm.toOracleComp G)).run [] :=
-    toOracleComp_run_interp_recordQuery G [] [] rfl
-  have hl := congrArg (fun X ↦ Pr{let w ← X}[RawFreshBad Bad w.2.2])
-    (logged_run (Rpm.toOracleComp G) [] [])
-  simp only [prEvent_map, permutationQueriesVcv_nil] at hl
-  rw [h1, Common.runWithRandomPermutation_map, prEvent_map, Common.runWithRandomPermutation,
-    StateT.run'_eq, prEvent_map]
-  simp only [commitQueries_transcriptOfVcv]
-  rw [hl]
-  obtain ⟨A, hA, hle⟩ := exists_det_rpm (fun p ↦ pure p) (fun y ↦ RawFreshBad Bad y.2.2)
-    ((Rpm.queryCostAtMost_permutationCallCost_iff G Q).1 hG)
-  simp only [bind_pure] at hle
-  exact hle.trans (prEvent_detRun_rawFreshBad_le Bad hb hA)
+      (Q : ℚ) * b / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508 :=
+  Pr_recorded_le_of_simRun G hG (RawFreshBad Bad) 320 fun _ hA ↦ prEvent_simRun_rawFreshBad_le Bad hb hA
 
 /-! ## The chains of a replay -/
 

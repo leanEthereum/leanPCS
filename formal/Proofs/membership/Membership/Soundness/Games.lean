@@ -95,10 +95,6 @@ theorem always_h40 (tag x : Bytes) :
     Always (Spec.Frame.h40With Rpm.queryPermutation tag x) fun h ↦ h.length = 40 :=
   PcsUse.always_map ((always_true _).mono fun d _ ↦ LeanPcs.digestBytes_length d)
 
-theorem length_tag32_claimTag : (Spec.Frame.tag32 Spec.Frame.claimTag).length = 32 := by decide
-
-theorem length_tag32_statementTag : (Spec.Frame.tag32 Spec.Frame.statementTag).length = 32 := by decide
-
 /-- **`pcs_statement` of at most sixteen claims of at most `858` bytes makes at most `2^8` calls.** -/
 theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl : ∀ c ∈ claims, c.length ≤ 858) :
     (Spec.Frame.pcsStatementWith Rpm.queryPermutation claims).QueryCostAtMost Rpm.permutationCallCost (2 ^ 8) := by
@@ -106,7 +102,7 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
   have hc : ∀ c ∈ claims, (Spec.Frame.claimHashWith Rpm.queryPermutation c).QueryCostAtMost
       Rpm.permutationCallCost 7 := fun c hc ↦ by
     refine h40_cost _ _ (n := 890) ?_
-    rw [List.length_append, length_tag32_claimTag]
+    rw [List.length_append, PcsUse.tag32_length]
     have := hl c hc
     omega
   have ha : Always (claims.mapM (Spec.Frame.claimHashWith Rpm.queryPermutation)) fun hs ↦
@@ -115,7 +111,7 @@ theorem pcsStatement_cost (claims : List Bytes) (hk : claims.length ≤ 16) (hl 
   refine cost_mono (cost_bind_always (b := 5) (cost_mapM _ claims hc) ha fun hs hhs ↦ ?_) ?_
   · unfold Spec.Frame.statementOfHashesWith
     refine h40_cost _ _ (n := 672) ?_
-    rw [List.length_append, length_tag32_statementTag, List.length_flatten]
+    rw [List.length_append, PcsUse.tag32_length, List.length_flatten]
     have : (hs.map List.length).sum = hs.length * 40 := by
       rw [List.map_congr_left (g := fun _ ↦ 40) hhs.2, List.map_const', List.sum_replicate, smul_eq_mul]
     rw [this, hhs.1]

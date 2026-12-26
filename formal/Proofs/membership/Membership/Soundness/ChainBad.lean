@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.Runs
-public import PcsUse.ShakeChain
+public import PcsUse.OodChain
 
 /-!
 # The transcript's bad answers
@@ -20,11 +20,13 @@ transcript a message gets its first answer `d`, bad given the evaluations `H` be
 * `rootBad`: `d` is a root an earlier message or the message names (a root known before its tree);
 * `PcsUse.stableBad`: the words under known roots change;
 * `oodBad`: a coordinate's first answer makes two candidates of a reading agree (`collBad`), or a root is found after
-  one of its coordinates was asked (`oodRootBad`).
+  one of its coordinates was asked (`oodRootBad`); membership's instance of `PcsUse.Ood` (`PcsUse/OodChain.lean`), on
+  digests (`digestKit`), at `W`'s and `T`'s shapes (`memShapes`).
 
 **`card_allBad_le`**: at most `(count + oodCount) · 2^128 + 7 |H| + 2` answers, `count` the rounds' bad values, each
 times its commitments' words (`card_chalBad`: `b₁ · listW + (b₂ + b₃ + b₄) · listW · listT`). The late fits
-(`lateBad`, `ChainWords.lean`) are paid apart, on a budget (`OodCount.lean`).
+(`lateBad`, at a commitment a chain message names, `memNamed`) are paid apart, on a budget (`card_lateBad_le`, the
+potential `PcsUse.Ood.latePot`).
 -/
 
 @[expose] public section
@@ -35,7 +37,8 @@ attribute [local irreducible] LeanPcs.Protocol.Compile.instFintypeDigest instFin
 namespace Membership.Soundness
 
 open PcsUse.Chain (card_filter_mono card_filter_or card_filter_false card_exists_le)
-open PcsUse.ShakeChain (stateOf chalOf prevOf stateBad card_chalOf_eq_le card_stateBad_le)
+open PcsUse.ShakeChain (stateOf chalOf prevOf stateBad card_chalOf_mem_le card_stateBad_le)
+open PcsUse.Ood (digestKit)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet)
@@ -57,43 +60,11 @@ def streamOf (a b c : Bytes) : List E :=
   [scalarAt a 0, scalarAt a 1, scalarAt a 2, scalarAt b 0, scalarAt b 1, scalarAt b 2, scalarAt c 0, scalarAt c 1,
     scalarAt c 2, scalarAt c 3, scalarAt c 4]
 
-/-- **The out-of-domain point of a root** at `n` variables, as far as `H` answers it. -/
-abbrev ptOf (H : Evals) (n : ℕ) (r : Digest320) : List (Option E) :=
-  LeanPcs.pointOf (LeanPcs.Protocol.Rpm.lookupEval H) n r
-
-/-- A shape's candidates of a word, at level `0`'s threshold. -/
-noncomputable abbrev candsW (sh : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) :
-    Set (LeanPcs.Protocol.Column sh.n) :=
-  LeanPcs.Protocol.EndToEnd.Candidates sh.n sh.logInvRate (LeanPcs.thr0 sh) W
-
-/-- **The sole survivor's words**: the words of the one candidate of `W` that fits `v` on `p`, if there is one. -/
-def soleOf (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E)) (v : E) :
-    Set (Vector K (2 ^ shape.n)) :=
-  {w | ∃ q, LeanPcs.survivors shape.n shape.logInvRate (LeanPcs.thr0 shape) W p v = {q} ∧ q.values = w}
-
 /-- **The words the extractor may read under a commitment** (root `r`, out-of-domain answer `v`), as far as `H`
-answers: the sole survivor's of the word under the root, and of the word under no answer, on the out-of-domain point
-as far as `H` knows it. -/
-noncomputable def survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) (v : E) :
+answers (`PcsUse.Ood.survOf`). -/
+noncomputable abbrev survOf (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) (v : E) :
     Set (Vector K (2 ^ shape.n)) :=
-  soleOf shape (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) shape r) (ptOf H shape.n r) v ∪
-    soleOf shape (LeanPcs.wordUnder (fun _ ↦ none) shape r) (ptOf H shape.n r) v
-
-/-- A sole survivor's words are at most one. -/
-theorem soleOf_subsingleton (shape : Spec.LeanPcs.Shape) (W : Spec.Prover.Word) (p : List (Option E)) (v : E) :
-    (soleOf shape W p v).Subsingleton := by
-  rintro w ⟨q, hq, rfl⟩ w' ⟨q', hq', rfl⟩
-  rw [hq] at hq'
-  rw [Set.singleton_eq_singleton_iff.mp hq']
-
-/-- **At most two words under a commitment.** -/
-theorem survOf_facts (shape : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) (v : E) :
-    (survOf shape H r v).Finite ∧ (survOf shape H r v).ncard ≤ 2 := by
-  have h : ∀ W, (soleOf shape W (ptOf H shape.n r) v).Finite ∧ (soleOf shape W (ptOf H shape.n r) v).ncard ≤ 1 :=
-    fun W ↦ ⟨(soleOf_subsingleton _ _ _ _).finite, Set.ncard_le_one_iff_subsingleton.mpr (soleOf_subsingleton _ _ _ _)⟩
-  obtain ⟨hf1, hn1⟩ := h (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) shape r)
-  obtain ⟨hf2, hn2⟩ := h (LeanPcs.wordUnder (fun _ ↦ none) shape r)
-  exact ⟨hf1.union hf2, (Set.ncard_union_le _ _).trans (by omega)⟩
+  PcsUse.Ood.survOf digestKit shape H ⟨r, v⟩
 
 /-- leanPCS's level-0 list at `W`'s `2^26` words. -/
 theorem listMax0_W : LeanPcs.listMax0 shapeW = 86 := by decide +kernel
@@ -108,50 +79,54 @@ theorem shapeT_valid : shapeT.Valid := by decide
 /-- **`W`'s words under a commitment**: at most `listW`. -/
 theorem survOf_W (H : Evals) (r : Digest320) (v : E) :
     (survOf shapeW H r v).Finite ∧ (survOf shapeW H r v).ncard ≤ Security.Membership.listW :=
-  survOf_facts shapeW H r v
+  PcsUse.Ood.survOf_facts digestKit shapeW H ⟨r, v⟩
 
 /-- **`T`'s words under a commitment**: at most `listT`. -/
 theorem survOf_T (H : Evals) (r : Digest320) (v : E) :
     (survOf shapeT H r v).Finite ∧ (survOf shapeT H r v).ncard ≤ Security.Membership.listT :=
-  survOf_facts shapeT H r v
+  PcsUse.Ood.survOf_facts digestKit shapeT H ⟨r, v⟩
 
 /-! ## The out-of-domain events -/
-
-/-- **Coordinate `b`'s message** of the out-of-domain point of a root at `n` variables. -/
-abbrev oodMsg (n : ℕ) (r : Digest320) (b : ℕ) : Bytes := LeanPcs.oodInput n r b ++ [LeanPcs.keccakTag]
 
 /-- The chain's two commitments' shapes. -/
 def memShapes : List Spec.LeanPcs.Shape := [shapeW, shapeT]
 
-/-- **The two readings of the word under a root** at `H`: by its answers, and by none. -/
-noncomputable def readings (sh : Spec.LeanPcs.Shape) (H : Evals) (r : Digest320) : List Spec.Prover.Word :=
-  [LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) sh r, LeanPcs.wordUnder (fun _ ↦ none) sh r]
+/-- The chain's shapes: valid, of at most `86` candidates and `28` variables. -/
+theorem memShapes_facts {sh : Spec.LeanPcs.Shape} (h : sh ∈ memShapes) :
+    sh.Valid ∧ LeanPcs.listMax0 sh ≤ 86 ∧ sh.n ≤ 28 := by
+  simp only [memShapes, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl
+  · exact ⟨shapeW_valid, listMax0_W.le, by decide⟩
+  · exact ⟨shapeT_valid, by rw [listMax0_T]; omega, by decide⟩
 
-/-- **Two candidates made to agree**: a coordinate of a root at one of the chain's shapes gets its first answer, and
-it makes two candidates of a reading of the word under the root agree on the point as far as known. -/
-def collBad : BadSet := fun H m d ↦
-  LeanPcs.Protocol.Rpm.lookupEval H m = none ∧ ∃ sh ∈ memShapes, ∃ r b, b < sh.n ∧ m = oodMsg sh.n r b ∧
-    ∃ W ∈ readings sh H r, ∃ q ∈ candsW sh W, ∃ q' ∈ candsW sh W, ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r) ∧
-      LeanPcs.AgreeOn q q' ((ptOf H sh.n r).set b (some (LeanPcs.coordinateOf d)))
+/-- **The commitment a chain message `x` names at a shape `sh`**, if any: `α`'s or `s`'s, `136` bytes and the suffix
+byte, its root and out-of-domain answer. -/
+def memNamed (x : Bytes) (sh : Spec.LeanPcs.Shape) : Option (Spec.LeanPcs.Shape × Spec.LeanPcs.Commitment) :=
+  if x.getLast? = some LeanPcs.shakeTag ∧ x.dropLast.length = 136 then
+    (rootAt x.dropLast).map fun r ↦ (sh, ⟨r, scalarAt x.dropLast 2⟩)
+  else none
 
-/-- **A root found after one of its coordinates was asked.** -/
-def oodRootBad : BadSet := fun H _ d ↦ ∃ x ∈ H.map Prod.fst, ∃ n b, n < 256 ∧ b < 256 ∧ x = oodMsg n d b
+theorem memNamed_tagged {x : Bytes} (hx : x.length = 136) {r : Digest320} (hr : rootAt x = some r)
+    (sh : Spec.LeanPcs.Shape) : memNamed (x ++ [LeanPcs.shakeTag]) sh = some (sh, ⟨r, scalarAt x 2⟩) := by
+  simp [memNamed, hx, hr]
 
-/-- **The out-of-domain events of a uniform count.** -/
-def oodBad : BadSet := fun H m d ↦ collBad H m d ∨ oodRootBad H m d
+theorem memNamed_shape (x : Bytes) (i sh : Spec.LeanPcs.Shape) (cm : Spec.LeanPcs.Commitment) (hi : i ∈ memShapes)
+    (h : memNamed x i = some (sh, cm)) : sh.Valid ∧ LeanPcs.listMax0 sh ≤ 86 ∧ sh.n ≤ 28 := by
+  unfold memNamed at h
+  split_ifs at h
+  obtain ⟨r, -, he⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨rfl, -⟩ := Prod.mk.inj he
+  exact memShapes_facts hi
 
-/-- **A chain message `x` names a commitment at a shape**: `α`'s or `s`'s, `136` bytes and the suffix byte, at `W`'s or
-`T`'s shape, its root and out-of-domain answer. -/
-def Names (x : Bytes) (sh : Spec.LeanPcs.Shape) (r : Digest320) (v : E) : Prop :=
-  x.getLast? = some LeanPcs.shakeTag ∧ x.dropLast.length = 136 ∧ sh ∈ memShapes ∧ rootAt x.dropLast = some r ∧
-    scalarAt x.dropLast 2 = v
+/-- **The out-of-domain events of a uniform count** (`PcsUse.Ood.oodBad`): a coordinate's first answer makes two
+candidates of a reading agree (`collBad`), or a root is found after one of its coordinates was asked
+(`oodRootBad`). -/
+abbrev oodBad : BadSet := PcsUse.Ood.oodBad digestKit memShapes
 
-/-- **A candidate made to fit late**: a coordinate of a commitment an earlier chain message names gets its first
-answer, and it makes a candidate of a reading of the word under the root fit the commitment's answer. -/
-def lateBad : BadSet := fun H m d ↦
-  LeanPcs.Protocol.Rpm.lookupEval H m = none ∧ ∃ x ∈ H.map Prod.fst, ∃ sh r v, Names x sh r v ∧
-    ∃ b < sh.n, m = oodMsg sh.n r b ∧ ∃ W ∈ readings sh H r, ∃ q ∈ candsW sh W,
-      ¬ LeanPcs.FitsOn q (ptOf H sh.n r) v ∧ LeanPcs.FitsOn q ((ptOf H sh.n r).set b (some (LeanPcs.coordinateOf d))) v
+/-- **A candidate made to fit late** (`PcsUse.Ood.lateBad`): a coordinate of a commitment an earlier chain message
+names gets its first answer, and it makes a candidate of a reading of the word under the root fit the commitment's
+answer. -/
+abbrev lateBad : BadSet := PcsUse.Ood.lateBad digestKit memNamed memShapes
 
 /-! ## The chain's bad answers -/
 
@@ -328,19 +303,8 @@ theorem card_chalBad (H : Evals) (x : Bytes) :
 
 end Count
 
-/-! ### Answers of one challenge, of one state -/
-
-/-- **The answers of challenges in a set**: `2^128` a challenge. -/
-theorem card_chalOf_mem_le (S : E → Prop) :
-    (Finset.univ.filter fun d : Digest320 ↦ S (chalOf d)).card ≤ (Finset.univ.filter S).card * 2 ^ 128 := by
-  calc _ ≤ ((Finset.univ.filter S).biUnion fun e ↦ Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card :=
-        Finset.card_le_card fun d hd ↦ Finset.mem_biUnion.mpr ⟨chalOf d,
-          Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hd).2⟩,
-          Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩
-    _ ≤ ∑ e ∈ Finset.univ.filter S, (Finset.univ.filter fun d : Digest320 ↦ chalOf d = e).card :=
-        Finset.card_biUnion_le
-    _ ≤ ∑ _e ∈ Finset.univ.filter S, 2 ^ 128 := Finset.sum_le_sum fun e _ ↦ card_chalOf_eq_le e
-    _ = _ := by rw [Finset.sum_const, smul_eq_mul]
+-- `card_chalOf_mem_le` was here; `Membership.Zk.Compose.FixedBad` still names it from this namespace.
+export PcsUse.ShakeChain (card_chalOf_mem_le)
 
 /-! ### The bad answers -/
 
@@ -357,114 +321,29 @@ theorem card_rootBad_le (H : Evals) (m : Bytes) : (Finset.univ.filter (rootBad H
 
 /-! ### The out-of-domain events -/
 
-/-- **A coordinate's message names its root and index.** -/
-theorem oodMsg_inj {n n' : ℕ} {r r' : Digest320} {b b' : ℕ} (hn : n < 256) (hn' : n' < 256) (hb : b < 256)
-    (hb' : b' < 256) (h : oodMsg n r b = oodMsg n' r' b') : n = n' ∧ r = r' ∧ b = b' :=
-  LeanPcs.oodInput_inj hn hn' hb hb' (List.append_cancel_right h)
-
-/-- A coordinate with no answer is unknown in the point. -/
-theorem ptOf_fresh {H : Evals} {n : ℕ} {r : Digest320} {b : ℕ} (hb : b < n)
-    (hm : LeanPcs.Protocol.Rpm.lookupEval H (oodMsg n r b) = none) : (ptOf H n r)[b]? = some none :=
-  LeanPcs.partialPoint_getElem?_fresh hb (by
-    change (LeanPcs.Protocol.Rpm.lookupEval H (oodMsg n r b)).map LeanPcs.truncate256 = none
-    rw [hm]
-    rfl)
-
-/-- A valid shape has fewer than `256` variables. -/
-theorem n_lt_of_valid {sh : Spec.LeanPcs.Shape} (h : sh.Valid) : sh.n < 256 := by
-  have := h.2.1
-  unfold Spec.LeanPcs.maxVariables at this
-  omega
-
-/-- The chain's shapes: valid, of at most `86` candidates and `28` variables. -/
-theorem memShapes_facts {sh : Spec.LeanPcs.Shape} (h : sh ∈ memShapes) :
-    sh.Valid ∧ LeanPcs.listMax0 sh ≤ 86 ∧ sh.n ≤ 28 := by
-  simp only [memShapes, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl
-  · exact ⟨shapeW_valid, listMax0_W.le, by decide⟩
-  · exact ⟨shapeT_valid, by rw [listMax0_T]; omega, by decide⟩
-
--- The bound's constants are powers of two past the default exponent threshold (256).
-set_option exponentiation.threshold 1024 in
-/-- **One shape's collisions**: two readings, `C(86, 2)` pairs of candidates, one coordinate a pair. -/
-theorem card_collShape_le {sh : Spec.LeanPcs.Shape} (hsh : sh ∈ memShapes) (H : Evals) (m : Bytes) :
-    (Finset.univ.filter fun d : Digest320 ↦ ∃ r b, b < sh.n ∧ m = oodMsg sh.n r b ∧
-      LeanPcs.Protocol.Rpm.lookupEval H m = none ∧ ∃ W ∈ readings sh H r, ∃ q ∈ candsW sh W, ∃ q' ∈ candsW sh W,
-        ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r) ∧
-          LeanPcs.AgreeOn q q' ((ptOf H sh.n r).set b (some (LeanPcs.coordinateOf d)))).card ≤
-      2 * 3655 * 2 ^ 128 := by
-  obtain ⟨hv, hL, -⟩ := memShapes_facts hsh
-  by_cases hex : ∃ r b, b < sh.n ∧ m = oodMsg sh.n r b ∧ LeanPcs.Protocol.Rpm.lookupEval H m = none
-  · obtain ⟨r0, b0, hb0, rfl, hm⟩ := hex
-    have hn := n_lt_of_valid hv
-    let G : E → Prop := fun c ↦ ∃ W ∈ readings sh H r0, ∃ q ∈ candsW sh W, ∃ q' ∈ candsW sh W,
-      ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r0) ∧ LeanPcs.AgreeOn q q' ((ptOf H sh.n r0).set b0 (some c))
-    have hfresh := ptOf_fresh hb0 hm
-    have hW : ∀ W, (Finset.univ.filter fun c ↦ ∃ q ∈ candsW sh W, ∃ q' ∈ candsW sh W,
-        ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r0) ∧
-          LeanPcs.AgreeOn q q' ((ptOf H sh.n r0).set b0 (some c))).card ≤ 3655 := fun W ↦ by
-      obtain ⟨hf, hc⟩ := LeanPcs.candidates_facts hv W
-      have h86 : Nat.choose 86 2 = 3655 := by rw [Nat.choose_two_right]
-      exact (LeanPcs.card_colliding_le hf hfresh).trans (h86 ▸ Nat.choose_le_choose 2 (hc.trans hL))
-    have hW1 := hW (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) sh r0)
-    have hW2 := hW (LeanPcs.wordUnder (fun _ ↦ none) sh r0)
-    have hG : (Finset.univ.filter G).card ≤ 2 * 3655 := by
-      refine (Finset.card_le_card (t := (Finset.univ.filter fun c ↦
-        ∃ q ∈ candsW sh (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) sh r0),
-          ∃ q' ∈ candsW sh (LeanPcs.wordUnder (LeanPcs.Protocol.Rpm.lookupEval H) sh r0),
-            ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r0) ∧ LeanPcs.AgreeOn q q' ((ptOf H sh.n r0).set b0 (some c))) ∪
-        (Finset.univ.filter fun c ↦ ∃ q ∈ candsW sh (LeanPcs.wordUnder (fun _ ↦ none) sh r0),
-          ∃ q' ∈ candsW sh (LeanPcs.wordUnder (fun _ ↦ none) sh r0),
-            ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r0) ∧ LeanPcs.AgreeOn q q' ((ptOf H sh.n r0).set b0 (some c))))
-        fun c hc ↦ ?_).trans ((Finset.card_union_le _ _).trans (by rw [two_mul]; exact add_le_add hW1 hW2))
-      obtain ⟨W, hW', hrest⟩ := (Finset.mem_filter.mp hc).2
-      simp only [readings, List.mem_cons, List.not_mem_nil, or_false] at hW'
-      rcases hW' with rfl | rfl
-      · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hrest⟩)
-      · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hrest⟩)
-    refine (card_filter_mono (q := fun d ↦ LeanPcs.coordinateOf d ∈ Finset.univ.filter G)
-      fun d ⟨r, b, hb, he, _, hrest⟩ ↦ ?_).trans ((LeanPcs.card_coordinateOf_preimage_le _).trans
-        (Nat.mul_le_mul_right _ hG))
-    obtain ⟨-, rfl, rfl⟩ := oodMsg_inj hn hn (by omega) (by omega) he
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hrest⟩
-  · rw [card_filter_false fun d ⟨r, b, hb, he, hm, _⟩ ↦ hex ⟨r, b, hb, he, hm⟩]
-    exact Nat.zero_le _
-
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- **`oodBad`'s answers of a message**: `4 C(86, 2) · 2^128` collisions (`C(86, 2) = 3655`), `|H|` roots. -/
 theorem card_oodBad_le (H : Evals) (m : Bytes) :
     (Finset.univ.filter (oodBad H m)).card ≤ 4 * 3655 * 2 ^ 128 + H.length := by
-  have h1 : (Finset.univ.filter (collBad H m)).card ≤ 4 * 3655 * 2 ^ 128 := by
-    let X : Spec.LeanPcs.Shape → Digest320 → Prop := fun sh d ↦ ∃ r b, b < sh.n ∧ m = oodMsg sh.n r b ∧
-      LeanPcs.Protocol.Rpm.lookupEval H m = none ∧ ∃ W ∈ readings sh H r, ∃ q ∈ candsW sh W, ∃ q' ∈ candsW sh W,
-        ¬ LeanPcs.AgreeOn q q' (ptOf H sh.n r) ∧
-          LeanPcs.AgreeOn q q' ((ptOf H sh.n r).set b (some (LeanPcs.coordinateOf d)))
-    refine (card_filter_mono (q := fun d ↦ X shapeW d ∨ X shapeT d) fun d ⟨hm, sh, hsh, r, b, hb, he, hrest⟩ ↦ ?_).trans
-      ((card_filter_or _ _).trans ((add_le_add (card_collShape_le (by simp [memShapes]) H m)
-        (card_collShape_le (by simp [memShapes]) H m)).trans (le_of_eq (by ring))))
-    simp only [memShapes, List.mem_cons, List.not_mem_nil, or_false] at hsh
-    rcases hsh with rfl | rfl
-    · exact Or.inl ⟨r, b, hb, he, hm, hrest⟩
-    · exact Or.inr ⟨r, b, hb, he, hm, hrest⟩
-  have h2 : (Finset.univ.filter (oodRootBad H m)).card ≤ H.length := by
-    have hx : ∀ x : Bytes, (Finset.univ.filter fun d : Digest320 ↦
-        ∃ n b, n < 256 ∧ b < 256 ∧ x = oodMsg n d b).card ≤ 1 := fun x ↦
-      Finset.card_le_one.mpr fun d hd d' hd' ↦ by
-        obtain ⟨n, b, hn, hb, he⟩ := (Finset.mem_filter.mp hd).2
-        obtain ⟨n', b', hn', hb', he'⟩ := (Finset.mem_filter.mp hd').2
-        exact (oodMsg_inj hn hn' hb hb' (he.symm.trans he')).2.1
-    refine (Finset.card_le_card (t := (H.map Prod.fst).toFinset.biUnion fun x ↦
-      Finset.univ.filter fun d : Digest320 ↦ ∃ n b, n < 256 ∧ b < 256 ∧ x = oodMsg n d b) fun d hd ↦ ?_).trans
-      ((Finset.card_biUnion_le_card_mul _ _ 1 fun x _ ↦ hx x).trans ?_)
-    · obtain ⟨x, hx', hrest⟩ := (Finset.mem_filter.mp hd).2
-      exact Finset.mem_biUnion.mpr ⟨x, List.mem_toFinset.mpr hx', Finset.mem_filter.mpr ⟨Finset.mem_univ _, hrest⟩⟩
-    · rw [mul_one]
-      exact (List.toFinset_card_le _).trans (by rw [List.length_map])
-  have e : Finset.univ.filter (oodBad H m) = Finset.univ.filter fun d ↦ collBad H m d ∨ oodRootBad H m d :=
-    Finset.filter_congr fun _ _ ↦ Iff.rfl
-  rw [e]
-  exact (card_filter_or _ _).trans (add_le_add h1 h2)
+  have h := PcsUse.Ood.ncard_oodBad_le digestKit PcsUse.Ood.digestKit_fiber memShapes (L := 86)
+    (fun sh hsh ↦ ⟨(memShapes_facts hsh).1, (memShapes_facts hsh).2.1⟩) H m
+  rw [PcsUse.Ood.ncard_eq_card, show Nat.choose 86 2 = 3655 by rw [Nat.choose_two_right]] at h
+  refine h.trans (le_of_eq ?_)
+  simp only [memShapes, List.length_cons, List.length_nil, mul_one]
+  ring
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 1024 in
+/-- **`lateBad`'s answers of a message**, at most `lateCap`: `2 · 86 · 2^128` for each commitment a chain message of
+`H` names at `W`'s or `T`'s shape of which the message is a coordinate. -/
+theorem card_lateBad_le (H : Evals) (m : Bytes) :
+    Fintype.card {d // lateBad H m d} ≤
+      PcsUse.Ood.lateCap memNamed memShapes (2 * 86 * 2 ^ 128) (H.map Prod.fst) m := by
+  rw [Fintype.card_eq_nat_card]
+  refine (Nat.card_coe_set_eq {d | lateBad H m d}).trans_le ?_
+  have h := PcsUse.Ood.ncard_lateBad_le digestKit memNamed memShapes memNamed_shape PcsUse.Ood.digestKit_fiber H m
+  rwa [mul_one] at h
 
 section All
 

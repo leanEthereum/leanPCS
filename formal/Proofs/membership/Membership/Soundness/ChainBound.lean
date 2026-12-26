@@ -1,7 +1,6 @@
 module
 
 public import Membership.Soundness.ChainWords
-public import Membership.Soundness.OodCount
 public import PcsUse.Budget
 
 /-!
@@ -15,7 +14,7 @@ it find the earlier messages (`PcsUse.ShakeChain.prevOf_eq`), name the statement
 (`rootAt_pend`) and the stream (`streamOf_pend`), so the bad sets read the chain's context (`ctxA_born` to
 `ctxR_born`), and the words the extractor reads under the commitments are the sole survivors there (`mem_survOf`,
 off the late fits `lateBad`); so the answer is in `chainBad`. `PcsUse.capBad_le`, `PcsUse.fresh_le` with
-`card_allBad_le` and `PcsUse.fresh_budget_le` with `card_lateBad_le` and the potential `latePot`, on at most
+`card_allBad_le` and `PcsUse.fresh_budget_le` with `card_lateBad_le` and the potential `PcsUse.Ood.latePot`, on at most
 `gameCalls Q` calls, give `chainTerm Q + stateTerm Q` and some of `modelTerm Q`, at the deployed bad sets' sizes.
 -/
 
@@ -68,18 +67,6 @@ theorem streamOf_pend {a b c : Bytes} (ha : a.length = 40) (hb : b.length = 40) 
       [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV] := by
   simp [streamOf, scalarAt_pend ha, scalarAt_pend hb, scalarAt_pend hc]
 
-/-- A chain message is `40 + 32 · |xs|` bytes long. -/
-theorem length_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).length = 40 + 32 * xs.length := by
-  rw [List.length_append, length_stateOf, length_pend]
-
-/-- The first `40` bytes of a chain message are the state. -/
-theorem take_msg (d : Digest320) (xs : List E) : (stateOf d ++ pend xs).take 40 = stateOf d :=
-  List.take_left' (length_stateOf d)
-
-/-- Appending the SHAKE tag keeps the first `40` bytes. -/
-theorem take_tagged {x : Bytes} (hx : 40 ≤ x.length) : (x ++ [LeanPcs.shakeTag]).take 40 = x.take 40 :=
-  List.take_append_of_le_length hx
-
 /-- **The statement a label names is the statement.** -/
 theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : st.wellFormed = true) :
     stOfLabel (label index st) = st := by
@@ -101,11 +88,6 @@ theorem stOfLabel_label (index : Spec.LeanPcs.Commitment) {st : Statement} (h : 
   · rw [List.drop_left' hP, List.take_left' hp]
 
 /-! ## The contexts at the chain's messages -/
-
-/-- A chain message, tagged, starts with its state. -/
-theorem take_msg_tagged (d : Digest320) (xs : List E) :
-    (stateOf d ++ pend xs ++ [LeanPcs.shakeTag]).take 40 = stateOf d := by
-  rw [take_tagged (by rw [length_msg]; omega), take_msg]
 
 /-- A SHAKE256-320 call the verifier ran is answered at the end of a transcript with no capacity
 collision and no bad answer that extends it. -/
@@ -321,6 +303,14 @@ theorem chainCountOf_deployed :
     chainCountOf Security.Membership.badAlpha Security.Membership.badS Security.Membership.badT
       Security.Membership.badR = Security.Membership.chainCount := rfl
 
+/-- **The out-of-domain events' coordinates a call** (`Security.Membership.oodCount`) are `PcsUse.Ood`'s counts at
+the chain's shapes: `2 C(L, 2)` collisions a shape (`ncard_oodBad_le`) and `2 L · nmax` late fits a shape
+(`lateCap_add_latePot_le`), `L` leanPCS's level-0 list at `W`'s shape (the larger) and `nmax` `T`'s variables. -/
+theorem oodCount_eq : Security.Membership.oodCount = memShapes.length * (2 * (LeanPcs.listMax0 shapeW).choose 2) +
+    memShapes.length * (2 * LeanPcs.listMax0 shapeW * shapeT.n) := by
+  rw [listMax0_W]
+  decide
+
 -- The bound's constants are powers of two past the default exponent threshold (256).
 set_option exponentiation.threshold 1024 in
 /-- The chain's arithmetic: `fresh_le`'s and `fresh_budget_le`'s linear terms are the chain's and the states'. -/
@@ -366,9 +356,12 @@ theorem chain_le (bad₁ : Statement → WWords → E → Prop) (bad₂ : Statem
         refine (card_allBad_le h₁ h₂ h₃ h₄ L m).trans ?_
         have : L.length ≤ Security.Membership.gameCalls Q := hL.le
         omega
-    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost hb) lateBad (lateCap (2 * 86 * 2 ^ 128))
-      (latePot (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28)) (fun H m ↦ card_lateBad_le H m)
-      (by simp [latePot, potSum]) (fun H m hm ↦ lateCap_add_latePot_le _ H hm) (fun ks m _ ↦ latePot_cons_le _ m ks)
+    have h2 := PcsUse.fresh_budget_le _ (experimentC_cost hb) lateBad
+      (fun H m ↦ PcsUse.Ood.lateCap memNamed memShapes (2 * 86 * 2 ^ 128) (H.map Prod.fst) m)
+      (PcsUse.Ood.latePot memNamed memShapes (2 * 86 * 2 ^ 128)) (2 * (2 * 86 * 2 ^ 128 * 28)) card_lateBad_le
+      (by simp [PcsUse.Ood.latePot])
+      (fun H m hm ↦ PcsUse.Ood.lateCap_add_latePot_le memNamed memShapes memNamed_shape _ hm)
+      (fun ks m _ ↦ PcsUse.Ood.latePot_cons_le memNamed memShapes memNamed_shape _ m ks)
     have h0 := PcsUse.capBad_le _ (experimentC_cost hb)
     have e := chain_arith Q
     refine (PcsUse.Pr_run_or_le _ _ _).trans ((add_le_add h0 ((PcsUse.Pr_run_or_le _ _ _).trans

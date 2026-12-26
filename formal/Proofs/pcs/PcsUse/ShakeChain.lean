@@ -16,9 +16,9 @@ state, `always_recorded_shakeStateWith`), so its answer is a fresh digest of `2^
   injectively, the answers whose `c` challenges at byte `o` (windows `o + 24k`, any reader injective on 24 bytes) fall
   in a set of `s` tuples are at most `s · 2^(8 (n − 24 c))`, and those with a given first `p` bytes at most
   `2^(8 (n − p))`.
-* On digests (`n = 40`, one challenge at byte 16): `card_chalOf_eq_le` (`2^128`), a state is one digest
-  (`stateOf_injective`), and **a state used before it is drawn or an answer repeated** (`stateBad`) is at most
-  `2|H| + 1` digests (`card_stateBad_le`).
+* On digests (`n = 40`, one challenge at byte 16): `card_chalOf_eq_le` (`2^128`; `card_chalOf_mem_le`, `2^128` a
+  challenge of a set), a state is one digest (`stateOf_injective`), and **a state used before it is drawn or an answer
+  repeated** (`stateBad`) is at most `2|H| + 1` digests (`card_stateBad_le`).
 * Off a bad set holding `stateBad`: two messages of one answer are one (`eq_of_answer`), the chain's messages are born
   in order (`born_before`), and a state finds the message it is the answer of (`prevOf_eq`).
 -/
@@ -244,6 +244,16 @@ theorem card_chalOf_eq_le (e : E) : (Finset.univ.filter fun d : Digest320 ↦ ch
   rw [Finset.card_singleton, one_mul] at h
   refine (Chain.card_filter_mono fun d hd ↦ ?_).trans h
   rw [chalsAt_stateOf, hd, Finset.mem_singleton]
+
+open Classical in
+/-- **The answers of challenges in a set**: `2^128` a challenge. -/
+theorem card_chalOf_mem_le (S : E → Prop) :
+    (Finset.univ.filter fun d : Digest320 ↦ S (chalOf d)).card ≤ (Finset.univ.filter S).card * 2 ^ 128 := by
+  have h := card_chalsAt_le elementOfBytes_inj stateOf_injective length_stateOf (o := 16) (c := 1)
+    (by norm_num) ((Finset.univ.filter S).image fun e ↦ [e])
+  refine (Chain.card_filter_mono fun d hd ↦ ?_).trans (h.trans (Nat.mul_le_mul_right _ Finset.card_image_le))
+  rw [chalsAt_stateOf]
+  exact Finset.mem_image.mpr ⟨_, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hd⟩, rfl⟩
 
 open Classical in
 /-- **The answers of one state**: one. -/
