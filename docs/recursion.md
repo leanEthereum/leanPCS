@@ -1,6 +1,6 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 
-# The recursion: π2v11
+# The recursion: π2v12
 
 π2 is a univariate quotient SNARK proving that π1-rec4's verifier ([`pi1.md`](pi1.md)), without its PCS openings,
 accepts and outputs its three PCS claims, and computes their hashes `h40("leanPCS-claim", c)`. Its contract is the PIOP
@@ -12,13 +12,12 @@ D8t's rows of 8 at `N = 2^24`, the default) and **recursion Fast-Prover/High-Gas
 `eval`).
 
 ## 1. π1's verifier as a graph
-
-π1's verifier, run on the recorder's symbol (`leanvm_statement::evm::record`), is a hash-consed graph: the stream's
-reads; the SHAKE256 chain (`Hash(state, from, to)`, a 40-byte state; `Low`, its low 192 bits; `Wide(hash, k)`,
-challenge `k` of the rate); `E`'s `Add`, `Mul`, constants; bit fields of the row counts; the ring kernel; the checks
-(against zero: nothing is inverted); the claims' words. This graph is what π2's circuit proves. `src/eval.rs`
-evaluates every node on a real proof: on the committed vectors the graph writes exactly their claims, every check
-holds, and a flipped stream byte breaks them. At 128 signatures: 60 SHAKE256 calls, 107 Keccak-f, a 9,296-byte
+ π1's verifier, run on the recorder's symbol (`leanvm_statement::evm::record`), is a hash-consed graph: the stream's
+reads; the chain (`Hash(state, from, to)`, [`pi1.md`](pi1.md) §4, a 40-byte state; `Low`, its low 192 bits; `Wide(hash,
+k)`, challenge `k` of the rate); `E`'s `Add`, `Mul`, constants; bit fields of the row counts; the ring kernel; the
+checks (against zero: nothing is inverted); the claims' words. This graph is what π2's circuit proves. `src/eval.rs`
+evaluates every node on a real proof: on the committed vectors the graph writes exactly their claims, every check holds,
+and a flipped stream byte breaks them. At 128 signatures: 60 chain hashes, 107 Keccak-f, a 9,296-byte
 stream; the claims' three hashes (SHAKE256-320) add 17 Keccak-f (124 in π2's circuit; 126 at 400 signatures).
 
 ## 2. Virtual pushes
@@ -72,11 +71,12 @@ are never read (`Sponge` asserts it).
 **Constants** without a setup column: the `one` region (every role's formula the constant 1; 4,096 rows), its rows
 filled to a power of two; a `K` constant `c ∉ {0, 1}` packed from ones by the packer (`compile::konst`); `κ = 0`.
 
-**Sponges** (`circuit/keccak.rs`): one fresh sponge a chain call (`Sponge::chain_lanes`, SHAKE256: the 40-byte state,
-the data and the padding `0x1F … 0x80` in the first block, zeros in the capacity); later blocks XOR into the rate, a
-free bit at its state bit's own slot (`units::Bools::bit_fused`, 2 positions a bit); the state's five lanes forwarded
-into the next call, its bytes `16 .. 40` packed into the challenge (`transcript::challenge_of`; a wide one reads lanes
-`2 + 3k … 4 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_320` of `"leanPCS-claim"`'s word and the
+**Sponges** (`circuit/keccak.rs`): one fresh sponge a chain call (`Sponge::chain_lanes`, `evm_link::chain`: the 40-byte
+state, the data and the padding `0x02 … 0x80` in the first block, zeros in the capacity); later blocks XOR into the
+rate, a free bit at its state bit's own slot (`units::Bools::bit_fused`, 2 positions a bit); the state's five lanes
+forwarded into the next call, its bytes `16 .. 40` packed into the challenge (`transcript::challenge_of`; a wide one
+reads lanes
+`2 + 3k … 4 + 3k` of the same output). **Claim hashes**: `Sponge::shake256_lanes` of `"leanPCS-claim"`'s word and the
 claim's encoding, one SHAKE256 sponge (padding `0x1F … 0x80`; 770, 746 and 674 bytes at 128 signatures: 17 Keccak-f),
 its first five lanes into a five-limb port `ClaimHash(j)`. **Glue** (`units.rs`): packings by Horner windows of 7 bits
 and a top window of 3; `E` products and sums on `K`-limbs (`c₀ = a₀b₀ + a₁b₂ + a₂b₁`,
@@ -145,16 +145,16 @@ answer are contract constants); `Q` (sixteen slots of `N`, `slot = b_0 + 2 b_1 +
 digits at `(1, 0)` and `(0, 1)`, `G` zero at `(1, 1)`, limbs 0..2, limb code 3 zero; the leading `11N` words
 committed, novel basis).
 
-**Transcript** `leanvm-rec-pi2v11` (S32: `leanvm-rec-pi2v11-block`), π1's SHAKE256 chain with a 40-byte state
-([`pi1.md`](pi1.md) §4): the seed `SHAKE256-320(NAME ‖ IV ‖ resolved claim)`; π1's claim hashes (five big-endian words
-each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)` and
-`σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: `SHAKE256-320("leanvm-rec-iv-v6" ‖ π1's
-contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n)` (`prover::iv`; the digest binds the rows' width,
-regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest (`Circuit::digest`) is a Keccak-256, and
-π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width, the layout and the program at `2^128`
-collision resistance, not `2^160`. The contract computes the chain with EIP-8563's `KECCAKF1600`
-(`evm_link::sponge::Sponge`; the state kept in place between hashes, the data absorbed from calldata,
-`leanvm_statement::evm::codegen::chain_code`).
+**Transcript** `leanvm-rec-pi2v12` (S32: `leanvm-rec-pi2v12-block`), π1's chain with a 40-byte state ([`pi1.md`](pi1.md)
+§4, `evm_link::chain`): the seed the chain's state of `NAME ‖ IV ‖ resolved claim`; π1's claim hashes (five big-endian
+words each); `W`'s root and answer; `α, γ`; `Q`'s root and answer; `t`; then (D8t) the `2^r` fold values `w(t + ω_k)`
+and `σ(t)`, and `ρ` (S32: the block fold's stream, below). The IV, a code constant: the chain's state of
+`"leanvm-rec-iv-v7" ‖ π1's contract IV ‖ setup root ‖ its answer ‖ the circuit's digest ‖ log_n` (`prover::iv`; the
+digest binds the rows' width, regions, blocks, formulas, `σ`: in S32, the block layout). The circuit's digest
+(`Circuit::digest`) is a Keccak-256, and π1's contract IV takes leanVM's 32-byte program IV, so the IV binds the width,
+the layout and the program at `2^128` collision resistance, not `2^160`. The contract computes the chain with EIP-8563's
+`KECCAKF1600` (`evm_link::sponge::Sponge::with_domain`; the state kept in place between hashes, the data absorbed from
+calldata, `leanvm_statement::evm::codegen::chain_code`).
 
 **The verifier at `t`** (`pi2::verifier::reduce`): the digits; the row's cells from the fold values (siblings share a
 product: `ω_{2k+1} = ω_{2k} + 1`); the groups' indicator fractions; `P_v(t) + κ(t) = v_0 + w_m A/B`; `c(α) = C_n/C_d`;
@@ -165,7 +165,7 @@ is the claim on `Q`. One inversion (`w_m Y_1 Y_2 B C_d c_h` nonzero required).
 in `ρ`); the setup at `t`'s digits, value `σ(t)` (the setup honest: exact, no challenge); `Q` at
 `(u, z_0, z_1, y_0, y_1)`, the identity's value.
 
-**S32's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v11-block`). In rows
+**S32's block fold** (`verifier::reduce_block`, `prover::block_fold`; transcript `leanvm-rec-pi2v12-block`). In rows
 of 32 the 32 fold values cost 768 B; everything the identity reads of the cells is one number `Θ = X v_0 + Y A(v)`,
 `X = t C_d B (σ(t) + t)`, `Y = t C_d w_m (α + t)`, so `num_1 = w_m c_h C_n B + Θ`. The halves of the row are the
 cosets `t + V_4` and `t + β_4 + V_4`, whose 16 cells each are linear in `b(X)_κ = ĝ(κ, X) = a_κ + X (a_κ + a_{κ+16})`
@@ -230,7 +230,7 @@ survivor in each of the word's two readings, as the Lean charges it, [`formal/RE
 the out-of-domain events; with the openings, `2^-160` a query charged once: 159.91 and 159.96 bits.** The circuit binds
 Keccak-f[1600] exactly (§3, §4). **The composition**: off an `h40` collision the statement's claims are π1's three as
 its verifier leaves them and π2's three ([`frame.md`](frame.md) §4); π2's knowledge soundness gives a π1 transcript on
-which π1's verifier (its graph, SHAKE256 bit for bit) outputs them; the block proves them, and π1's soundness applies.
+which π1's verifier (its graph, the chain bit for bit) outputs them; the block proves them, and π1's soundness applies.
 The errors add: π2's, and π1-rec4's as π2's circuit runs it, by its recorded graph. The graph differs from π1's verifier
 only if `t` is a root of `Z_bad = (y_0 + X)(y_0 + p_0)`, of degree `2^(κ+1)` (`2^16` at 128 signatures; the Lean bounds
 it by `2^17`), about `2^-174` a query. **The recursion's rounds**: 158.94 bits at 128 signatures in D8t, 158.96 in S32
@@ -243,7 +243,7 @@ theorem bounds them. The first's random-permutation analogue is proved (`Securit
 `ksBound + hazardBound`, the rounds summed: **155.63 bits**), for programs whose last instruction is not a `JUMP`;
 taking it for the π1 term is the Fiat–Shamir heuristic, as for π1 on its own
 ([`formal/README.md`](../formal/README.md)): the recursion at about 155.4 bits, the openings' extraction and the
-collisions the limit. Both layers are random-oracle Fiat–Shamir over one SHAKE256 chain with a 40-byte state, whose
+collisions the limit. Both layers are random-oracle Fiat–Shamir over one chain with a 40-byte state, whose
 collisions cost about one bit (π2 158.36 → 157.11 bits, [`formal/README.md`](../formal/README.md)); the statement's
 `h40` (SHAKE256-320) at 160.0 bits.
 
@@ -260,20 +260,18 @@ value, on lengths other than `32, 32`, on a nonempty `piop_key`; it returns `pcs
 frames are floor-bound, 570 B and 41,480 gas at 8, 128 and 400 signatures alike; S32's 834 B are not: 59,960 gas at 8
 and 400 signatures, 60,184 at 128 (the floor 58,376; at a PIOP address of 20 nonzero bytes: each zero byte of the claim
 saves 12). On EIP-8563's `KECCAKF1600` (`evm_link::sponge::Sponge`: the chain's state kept in place, the message
-absorbed from calldata), the transcript's SHAKE256 chain takes 1,548 gas of execution in S32 and 1,033 in D8t; the
+absorbed from calldata), the transcript's chain takes 1,548 gas of execution in S32 and 1,033 in D8t; the
 statement (three claims written and hashed, the statement's `h40`) about 5,000.
 
 **Capacity**: π2's `2^24` positions (S32's `2^23`) hold π1-rec4 at 400 signatures (94.8% in D8t); past it the
 compiler drops claim hashes, the last first. `2^22` is out of reach (below one position a bit and round).
 
 ## 9. Tests
-
-- `lib`: the sponge (`circuit::tests`): the chain's state (`chain_on_random_inputs`), its rate lanes
-  (`rate_lanes_on_random_inputs`), SHAKE256-320 on random inputs, against known answers (in both widths) and at every
-  length to 420 bytes and π1's claims' lengths (`shake320_on_random_inputs`, `shake320_known_answers`,
-  `shake320_at_all_lengths`); the chain, the rate lanes and SHAKE256-320 on random inputs in S32's rows
-  (`s32_keccak_on_random_inputs`); the rows a permutation (`d8_rows_a_permutation`, `s32_rows_a_permutation`);
-  indicators, `Q`'s slots, `mul_x`.
+-  - `lib`: the sponges (`circuit::tests`): the chain's and SHAKE256's, their state and rate lanes on random inputs
+  against `evm_link::chain` and SHAKE256, in D8t's and S32's rows (`sponges_on_random_inputs`,
+  `s32_sponges_on_random_inputs`); SHAKE256-320 against known answers (in both widths) and at every length to 420 bytes
+  and π1's claims' lengths (`shake320_known_answers`, `shake320_at_all_lengths`); the rows a permutation
+  (`d8_rows_a_permutation`, `s32_rows_a_permutation`); indicators, `Q`'s slots, `mul_x`.
 - `tests/circuit.rs` (real π1-rec4 proofs, D8t): `Circuit::check` holds, the public calls are the vector's
   claims, every digest and element is `eval::evaluate`'s, mutations caught, claims dropped last first at smaller
   bounds. `tests/circuit_audit.rs` (ignored; D8t and S32 at 8, 128, 400): the witness from the circuit's description

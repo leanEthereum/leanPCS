@@ -482,6 +482,11 @@ mod tests {
     /// Run the sponge on the calldata `data` (its first `kept` bytes copied to the state first, the state's others the
     /// pattern), absorbing the rest in `parts`; memory `0 .. MEMORY` after.
     fn run(data: &[u8], kept: usize, parts: &[Part]) -> Vec<u8> {
+        run_with(data, kept, parts, SHAKE_PAD)
+    }
+
+    /// [`run`] with `domain` as the padding's first byte ([`Sponge::with_domain`]).
+    fn run_with(data: &[u8], kept: usize, parts: &[Part], domain: u8) -> Vec<u8> {
         let mut code = Vec::new();
         for at in (0..MEMORY).step_by(32) {
             let word: Vec<u8> = (at..at + 32).map(pattern).collect();
@@ -497,7 +502,7 @@ mod tests {
             .concat(),
         );
         code.extend([&push_usize(kept)[..], &[PUSH0], &push_usize(AT), &[CALLDATACOPY]].concat());
-        let mut sponge = Sponge::fresh_keeping(AT, kept);
+        let mut sponge = Sponge::fresh_keeping(AT, kept).with_domain(domain);
         let mut at = kept;
         let mut tail: &[u8] = &[];
         for &part in parts {
@@ -548,6 +553,27 @@ mod tests {
             check(&d, 0, &[Part::Const(len.min(100)), Part::Memory(len - len.min(100))]);
             if len > 40 {
                 check(&d, 40, &[Part::Const(len - 40)]);
+            }
+        }
+    }
+
+    /// With the chain's domain byte, the sponge's rate is the chain's hash (`chain::chain_rate`) and no other byte of
+    /// memory but the state's changed, as the contracts run it: a seed (fresh, constants then calldata) and a step (the
+    /// 40-byte state kept, then calldata), at every padding case (the one byte `0x82` at 135 and 271 bytes).
+    #[test]
+    fn the_chain_sponge_is_the_chain() {
+        let domain = crate::chain::CHAIN_DOMAIN;
+        for len in [40usize, 41, 95, 96, 134, 135, 136, 137, 175, 176, 271, 272, 400] {
+            let d = data(len);
+            let seed = vec![Part::Const(len.min(56)), Part::Calldata(len - len.min(56))];
+            for (kept, mut parts) in [(0, seed), (40, vec![Part::Calldata(len - 40)])] {
+                parts.retain(|p| p.len() > 0);
+                let out = run_with(&d, kept, &parts, domain);
+                let mut expected: Vec<u8> = (0..MEMORY).map(pattern).collect();
+                expected[SRC + kept..SRC + len].copy_from_slice(&d[kept..]);
+                expected[AT..AT + RATE].copy_from_slice(&crate::chain::chain_rate(&[&d]));
+                expected[AT + RATE..AT + STATE_BYTES].copy_from_slice(&out[AT + RATE..AT + STATE_BYTES]);
+                assert_eq!(out, expected, "{len} bytes, {kept} kept");
             }
         }
     }

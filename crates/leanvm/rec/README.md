@@ -5,12 +5,13 @@
 A Keccak VM proof verified on the EVM by recursion. π1 is `crates/leanvm/univariate`'s π1-rec4 (`KECCAK_REC4`,
 `leanvm_rec::PI1`); π2 is a univariate SNARK of π1's verifier minus its openings. Its circuit (`circuit`) is compiled
 from π1's recorded verifier graph and also hashes each of π1's three PCS claims, `h40("leanPCS-claim", c)`, in one of
-two layouts: **Slow-Prover/Low-Gas**, D8t's rows of 8 at `2^24` positions (transcript `leanvm-rec-pi2v11`), and
+two layouts: **Slow-Prover/Low-Gas**, D8t's rows of 8 at `2^24` positions (transcript `leanvm-rec-pi2v12`), and
 **Fast-Prover/High-Gas**, S32's rows of 32 at `2^23` with the block fold (`PI2_ROWS=32`, `pi2::verifier::Fold`;
-transcript `leanvm-rec-pi2v11-block`). π2 is **π2v11** (IV tag `leanvm-rec-iv-v6`; the IV binds the width and the
-layout): the linear copy argument with virtual pushes (one claim on `Q`, the setup `σ` alone) as the PIOP contract of a
-leanPCS proof frame (`pi2::contract`): it runs π2's verifier on `claim ‖ transcript` and returns `pcs_statement` of π1's
-three claims (their hashes read from the transcript) and π2's three.
+transcript `leanvm-rec-pi2v12-block`). π2 is **π2v12** (IV tag `leanvm-rec-iv-v7`; the IV binds the width and the
+layout; π1's and π2's transcripts are one chain, `evm_link::chain`): the linear copy argument with virtual pushes (one
+claim on `Q`, the setup `σ` alone) as the PIOP contract of a leanPCS proof frame (`pi2::contract`): it runs π2's
+verifier on `claim ‖ transcript` and returns `pcs_statement` of π1's three claims (their hashes read from the
+transcript) and π2's three.
 
 On the real π1-rec4 proofs (`crates/leanvm/univariate/tests/vectors/keccak{8,128}_rec4.txt`): a proof frame of 570 B
 and 41,480 gas in D8t, at 8 and 128 signatures; 834 B and 59,960 gas at 8 signatures in S32

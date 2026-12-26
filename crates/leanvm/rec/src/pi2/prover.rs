@@ -334,11 +334,11 @@ impl Stack {
     }
 }
 
-/// π2's IV: SHAKE256-320 (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
+/// π2's IV: the chain's seed (`transcript::chain_seed`) of a tag, π1's contract IV, the setup commitment (its root, its out-of-domain answer as a
 /// claim encodes it), the circuit's digest and `log_n` (one byte).
 pub fn iv(pi1_iv: &Iv, circuit_digest: &[u8; 32], setup_root: &Hash, setup_ood: F192, log_n: usize) -> Iv {
     leanvm_statement::transcript::chain_seed(&[
-        b"leanvm-rec-iv-v6",
+        b"leanvm-rec-iv-v7",
         pi1_iv,
         setup_root,
         &pcs_claim::element_bytes(setup_ood),
