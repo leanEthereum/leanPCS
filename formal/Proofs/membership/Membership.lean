@@ -13,11 +13,12 @@ public import Membership.Contract.Main
 public import Membership.Zk.All
 public import Membership.Se.All
 public import Membership.Completeness.End
+public import Membership.Tree
 
 /-!
 # Membership
 
-Membership v5e's proofs.
+Membership v5f's proofs.
 
 * `Membership.F1`, `Membership.F0`, `Membership.Claims`, `Membership.Soundness`: knowledge soundness, with no
   hypothesis (`Membership.Soundness.knowledgeSoundness_holds`).
@@ -28,4 +29,6 @@ Membership v5e's proofs.
 * `Membership.Zk`: zero knowledge, one proof and with a pre-proof phase, given the evaluated `wiringCheck`
   (`Membership.Zk.Compose.zeroKnowledge_holds`, `zeroKnowledgePre_holds`).
 * `Membership.Se`: simulation-extractability (`Membership.Se.simExtractable_holds`).
+* `Membership.Tree`: the statement's message binds `x` and the root in the random-permutation model, within a
+  SHAKE256-320 collision (`Membership.Tree.msgCollision_le`).
 -/
