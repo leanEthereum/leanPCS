@@ -1,25 +1,26 @@
 module
 
 public import Spec.Pi1.Tower
+public import Spec.Chain
 
 /-!
 # π1: the transcript
 
-`crates/leanvm/statement/src/transcript.rs`: the SHAKE256 chain over the stream (`ChainChannel`), and the
-sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).
+`crates/leanvm/statement/src/transcript.rs`: the chain over the stream (`ChainChannel`, on `evm_link::chain`,
+`Spec.Chain`), and the sumchecks every reader of a channel runs (`sumcheck`, `sumcheck_pairs`).
 
 * The stream is calldata bytes. A **scalar** is 24 bytes, big-endian (`c2`, `c1`, `c0`); a **root** is leanPCS's
   40-byte digest, read as two scalars: its bytes `0..16` (`c1`, `c0`), then its bytes `16..40` as a scalar
   (`root_halves`); a **packed integer** is big-endian.
-* The chain's hash of a message is SHAKE256's sponge on it, read as its whole rate after the last permutation
-  (`chainRateWith`, 136 bytes); the **state** is its first `stateBytes = 40` bytes, SHAKE256-320 of the message.
-* A **draw** hashes the state and the stream's bytes since the last draw, as they are: the new state is the rate's
-  first 40 bytes, and challenge `k` (`k < count ≤ 5`) its bytes `16 + 24k .. 40 + 24k` (`challenge_at`): a plain
-  draw's is the new state's last 24 bytes (`challenge_of`).
-* The **seed** is SHAKE256-320 of the 16-byte name, the contract's IV and the public input (`seed`).
+* A **draw** is a step of the chain (`Spec.Chain`: the sponge with the domain byte `0x02`) on the state and the
+  stream's bytes since the last draw, as they are: the new state is the rate's first 40 bytes, and challenge `k`
+  (`k < count ≤ 5`) its bytes `16 + 24k .. 40 + 24k` (`challengeAt`): a plain draw's is the new state's last 24 bytes
+  (`challengeOf`).
+* The **seed** is the chain's state of the 16-byte name, the contract's IV and the public input (`seed`).
 
 Every hash goes through the permutation `π` (`…With π`, in any monad): Keccak-f[1600] deployed, the random
-permutation in the model. The identities the verifier requires are collected (`Checks::Collect`).
+permutation in the model. The identities the verifier requires are collected (`Checks::Collect`). The chain's names
+(`Spec.Chain`) are exported here.
 -/
 
 @[expose] public section
@@ -30,18 +31,8 @@ open Spec.Field Spec.Keccak Spec.Verifier
 
 /-! ## Bytes -/
 
-/-- A big-endian 64-bit word of at most 8 bytes. -/
-def beWord (bytes : Bytes) : UInt64 := bytes.foldl (fun acc b ↦ (acc <<< 8) ||| b.toUInt64) 0
-
-/-- The 8 big-endian bytes of a word. -/
-def wordBe (w : UInt64) : Bytes := (List.range 8).reverse.map fun k ↦ (w >>> (8 * k).toUInt64).toUInt8
-
-/-- `scalar_bytes(x)`: 24 bytes, big-endian, `c2` first. -/
-def scalarBytes (x : E) : Bytes := wordBe x.c2.lane ++ wordBe x.c1.lane ++ wordBe x.c0.lane
-
-/-- A scalar from its 24 bytes (`next_scalar`). -/
-def scalarOfBytes (b : Bytes) : E :=
-  eNew (beWord ((b.drop 16).take 8)) (beWord ((b.drop 8).take 8)) (beWord (b.take 8))
+export Spec.Chain (beWord wordBe scalarBytes scalarOfBytes stateBytes wideMax challengeOf challengeAt chainRateWith
+  chainStateWith)
 
 /-- A root's first scalar from its bytes `0..16` (`next_root`): `c1` then `c0`, big-endian. -/
 def rootHeadOfBytes (b : Bytes) : E := eNew (beWord ((b.drop 8).take 8)) (beWord (b.take 8)) 0
@@ -49,31 +40,11 @@ def rootHeadOfBytes (b : Bytes) : E := eNew (beWord ((b.drop 8).take 8)) (beWord
 /-- A root's 40 bytes from the two scalars it is read as (the inverse of `root_halves`). -/
 def rootBytes (head tail : E) : Bytes := wordBe head.c1.lane ++ wordBe head.c0.lane ++ scalarBytes tail
 
-/-- `STATE_BYTES`: the chain's state, SHAKE256-320's 40 bytes. -/
-abbrev stateBytes : Nat := 40
-
-/-- `challenge_of(state)`: the state's last 24 bytes, limb `0` the last 8, big-endian. -/
-def challengeOf (state : Bytes) : E := scalarOfBytes ((state.drop (stateBytes - 24)).take 24)
-
-/-- `WIDE_MAX`: the most challenges one wide draw gives. -/
-def wideMax : Nat := 5
-
-/-- `challenge_at(out, k)`: the rate's bytes `16 + 24k .. 40 + 24k`, read as `challenge_of` reads a state. -/
-def challengeAt (out : Bytes) (k : Nat) : E := scalarOfBytes ((out.drop (stateBytes - 24 + 24 * k)).take 24)
-
 section With
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- **The chain's hash** (`shake256_rate(data)`), over `π`: SHAKE256's sponge on `data` (rate 136, padding `0x1F`,
-`Spec.LeanPcs.shakeStateWith`), its whole rate after the last permutation, whose first 40 bytes are
-SHAKE256-320(`data`). -/
-def chainRateWith (data : Bytes) : m Bytes := rateBytes <$> Spec.LeanPcs.shakeStateWith π data
-
-/-- **The chain's state of a message**, over `π`: the hash's first `stateBytes` bytes. -/
-def chainStateWith (data : Bytes) : m Bytes := (·.take stateBytes) <$> chainRateWith π data
-
-/-- `seed(name, iv, public_input)`, over `π`: the state of the name, the IV and the public input. -/
+/-- `seed(name, iv, public_input)`, over `π`: the chain's state of the name, the IV and the public input. -/
 def seedWith (name iv publicInput : Bytes) : m Bytes := chainStateWith π (name ++ iv ++ publicInput)
 
 end With
@@ -224,7 +195,7 @@ def ChannelM.read {m : Type → Type} [Monad m] {α : Type} (f : KeccakChannel �
   | some (x, c) => set c; pure x
   | none => throw .streamExhausted
 
-/-- **`E` with the SHAKE256 chain** (`impl Scalar for E`, `impl Channel<E> for ChainChannel`). -/
+/-- **`E` with the chain** (`impl Scalar for E`, `impl Channel<E> for ChainChannel`). -/
 instance {m : Type → Type} [Monad m] : Channel E (ChannelM m) where
   const x := pure x
   add a b := pure (a + b)

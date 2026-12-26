@@ -20,7 +20,7 @@ open PcsUse (Always)
 open Security.Frame (recorded)
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
-open PcsUse.ShakeChain (SRun stateOf length_stateOf)
+open PcsUse.TranscriptChain (ChainRun stateOf length_stateOf)
 open Pi2.Sound (runC runC_bind runC_pure runC_sample runBlocks headBlocks results afterBlocks segs)
 open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
 
@@ -95,7 +95,7 @@ theorem always_recorded_verifyTWith (inst : Instance) (hr : inst.spec.reads = [.
     (claim stream publicInput : Bytes) (hp : publicInputOf claim = some publicInput) :
     Always (recorded (verifyTWith Rpm.queryPermutation inst claim stream)) fun p ↦
       ∀ hd red, p.1 = some (hd, red) → ∃ d0 sts,
-        SRun (LeanPcs.commitQueries p.2) (inst.spec.fold.name ++ inst.iv ++ claim) d0 ∧
+        ChainRun (LeanPcs.commitQueries p.2) (inst.spec.fold.name ++ inst.iv ++ claim) d0 ∧
         KChain (LeanPcs.commitQueries p.2) (stateOf d0) (segs stream 0 0 headBlocks) sts ∧
         headOfRs (statementWords publicInput) (results stream 0 headBlocks sts) = some hd := by
   unfold verifyTWith

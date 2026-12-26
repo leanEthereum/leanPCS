@@ -1,7 +1,7 @@
 module
 
 public import Membership.Soundness.Chals
-public import PcsUse.ShakeChain
+public import PcsUse.TranscriptChain
 
 /-!
 # What the frame check computes is in the transcript
@@ -9,8 +9,8 @@ public import PcsUse.ShakeChain
 Recorded, the capped experiment's log is the setup's and the adversary's (the traced outcome's log, which the
 extractor reads), then the verifier's (`always_experimentC`). In the verifier's part of the transcript are, as sponge
 runs over the model's `π` (`PcsUse.Sponge`): the challenges' five SHAKE256-320 calls (`ChalRuns`,
-`PcsUse.ShakeChain.SRun`), the PIOP's `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check
-read (`ReadsRuns`).
+`PcsUse.TranscriptChain.ChainRun`), the PIOP's `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the
+frame check read (`ReadsRuns`).
 -/
 
 @[expose] public section
@@ -19,7 +19,7 @@ open Security
 
 namespace Membership.Soundness
 
-open PcsUse.ShakeChain (SRun stateOf chalOf always_recorded_shake)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf always_recorded_shake)
 open PcsUse.Chain (always_true)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
@@ -32,8 +32,9 @@ open Spec.LeanPcs (Digest320)
 
 /-- **The five calls as runs of the transcript**, their answers and the challenges they give. -/
 def BodyRuns (T : LeanPcs.PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
-  ∃ d0 dα ds dt dr, SRun T lab d0 ∧ SRun T (stateOf d0 ++ pend ws) dα ∧ SRun T (stateOf dα ++ pend ts) ds ∧
-    SRun T (stateOf ds ++ pend xs) dt ∧ SRun T (stateOf dt) dr ∧ c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
+  ∃ d0 dα ds dt dr, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ pend ws) dα ∧
+    ChainRun T (stateOf dα ++ pend ts) ds ∧ ChainRun T (stateOf ds ++ pend xs) dt ∧ ChainRun T (stateOf dt) dr ∧
+    c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
 
 theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab : Bytes} {ws ts xs : List E}
     {c : Chals} (hr : BodyRuns T lab ws ts xs c) : BodyRuns T' lab ws ts xs c :=

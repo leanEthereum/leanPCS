@@ -30,7 +30,7 @@ open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol
 open PcsUse (Evals BadSet FreshBad answersOf stableBad chunk40)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open PcsUse.ShakeChain (stateOf chalOf prevOf stateBad)
+open PcsUse.TranscriptChain (stateOf chalOf prevOf stateBad)
 open PcsUse.Chain (card_filter_or card_filter_false)
 open Pi2.Complete.Alg (tBadBlock xBadBlock)
 
