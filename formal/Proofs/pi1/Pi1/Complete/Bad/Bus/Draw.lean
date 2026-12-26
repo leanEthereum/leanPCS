@@ -8,9 +8,9 @@ public import Pi1.Sound.Link.Trace
 /-!
 # The honest bus draw
 
-At a function `g`, the honest run's bus draw (`busAt`) hashes, by SHAKE256 with its whole rate kept, the seed, the six
-row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `40 + 24 + 40 + 24 = 128` bytes): one call of `g`, on
-the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**). The message's
+At a function `g`, the honest run's bus draw (`busAt`) hashes, by the chain's sponge with its whole rate kept, the
+seed, the six row counts, `C1`'s root and its out-of-domain answer (`busMsg`, `40 + 24 + 40 + 24 = 128` bytes): one
+call of `g`, on the block of that message (`blockOf`), and the four challenges are read off its output (**`busAt_eq`**). The message's
 bytes `64 … 104` are `C1`'s root (`busRoot_busMsg`).
 -/
 
@@ -93,7 +93,7 @@ theorem busAt_eq {g : KeccakState → KeccakState} {deployment : Security.Pi1.De
       have := length_busMsg hseed hr c1.commitment
       simp only [busMsg, List.append_assoc] at this ⊢
       rw [this]; decide
-    simp only [chainRateWith, shakeStateWith_single _ _ hlen]
+    simp only [chainRateWith, spongeStateWith_single _ _ hlen]
     simp only [chalsOfState, busMsg, List.append_assoc]
     rfl
 

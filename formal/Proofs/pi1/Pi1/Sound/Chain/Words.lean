@@ -26,14 +26,14 @@ include hf
 
 /-- **A root a chain message names has its answers from that message's birth on.** -/
 theorem known_of_named (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a : RateAns} {k : ℕ}
-    (hb : Born T (x ++ [shakeTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
+    (hb : Born T (x ++ [chainTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
     {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ}
     (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some cm.root → PcsUse.shakeAt (T.take Kt) z = some cm.root :=
   PcsUse.Ood.known_of_named hs hkK hKT fun z s hks hbz ↦ by
     obtain ⟨az, ⟨hzT, hz0, hz1⟩, hd⟩ := PcsUse.Ood.kBorn_of_born rateKit hbz
     have hbz' : Born T (z ++ [shakeTag]) az s := ⟨hzT, hz0, hz1⟩
-    have hroot : ∀ y ∈ (z ++ [shakeTag]) :: (rateEvals (T.take s)).map Prod.fst, y = x ++ [shakeTag] →
+    have hroot : ∀ y ∈ (z ++ [shakeTag]) :: (rateEvals (T.take s)).map Prod.fst, y = x ++ [chainTag] →
         rootBad S (rateEvals (T.take s)) (z ++ [shakeTag]) az :=
       fun y hy he ↦ ⟨y, hy, i, hi, sh, cm, by rw [he]; simpa using hc, hd.symm⟩
     rcases Nat.lt_or_eq_of_le hks with hks | rfl
@@ -46,7 +46,7 @@ theorem known_of_named (hs : ¬ FreshBad PcsUse.stableBad T) {x : Spec.Bytes} {a
 message's birth on. -/
 theorem mem_survOf (hod : ¬ FreshRateBad (oodBad S) T) (hl : ¬ FreshRateBad (lateBad S) T)
     (hs : ¬ FreshBad PcsUse.stableBad T) {Lb nmax : ℕ} (hsb : ShapesBound S Lb nmax) {x : Spec.Bytes} {a : RateAns}
-    {k : ℕ} (hb : Born T (x ++ [shakeTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
+    {k : ℕ} (hb : Born T (x ++ [chainTag]) a k) {i : ℕ} (hi : i < S.rounds.length) {sh : Spec.LeanPcs.Shape}
     {cm : Spec.LeanPcs.Commitment} (hc : S.commit i (x.drop Spec.Pi1.stateBytes) = some (sh, cm)) {Kt : ℕ}
     (hkK : k ≤ Kt) (hKT : Kt ≤ T.length) {log : Security.Rpm.Log}
     {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length) {W : Vector K (2 ^ sh.n)}

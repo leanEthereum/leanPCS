@@ -15,13 +15,13 @@ What the record of leanPCS's honest commitment (`Spec.LeanPcs.Prover.commit`) gi
 * **The commitment is read off the answers** of any clean transcript the record starts
   (`honestCommitOf (answersOf T) = some c`): every hash it computes is a sponge run of the record
   (`always_recorded_commit_facts`), so a transcript's answer at its message (`PcsUse.answersOf_of_run`).
-* **Its own SHAKE256 evaluations** (`shake_eval_of_steps`): in the record alone, with no capacity-bad step, a
-  SHAKE256 evaluation of a prefix is a tree node (`81` bytes with the suffix byte) or a message whose padding is a
-  block-prefix of a leaf's, so whose first `40` bytes are a leaf's. Every entry of the record is a step of the sponge
-  run of an allowed message (`StepOf`, `always_recorded_commit_facts`): a leaf, or a message of at most `135` bytes
-  (one block), SHAKE-tagged only at `81` bytes (the tree's nodes; the out-of-domain inputs, `55` bytes, are
-  Keccak-tagged). An evaluation is a chain of the replay ending at an entry's answer; the chain of the allowed
-  run through that entry ends there too, and the replay's chains have distinct capacities.
+* **Its chain evaluations** (`chain_eval_of_steps`): in the record alone, with no capacity-bad step, an evaluation of
+  a prefix with the chain's suffix byte is a message whose padding is a block-prefix of a leaf's, so whose first `40`
+  bytes are a leaf's. Every entry of the record is a step of the sponge run of an allowed message (`StepOf`,
+  `always_recorded_commit_facts`): a leaf, or a message of at most `135` bytes (one block) without the chain's suffix
+  byte (the tree's nodes, SHAKE-tagged; the out-of-domain inputs, Keccak-tagged). An evaluation is a chain of the
+  replay ending at an entry's answer; the chain of the allowed run through that entry ends there too, and the
+  replay's chains have distinct capacities.
 -/
 
 @[expose] public section
@@ -309,21 +309,24 @@ theorem always_recorded_mapM_steps {α β : Type} {P : Bytes → Prop} (f : α �
     rw [List.append_nil, PcsUse.commitQueries_append]
     exact hp.append hq
 
-/-- **The messages an honest commitment hashes**: its leaves, and messages of one block (at most `135` bytes),
-SHAKE-tagged only at `81` bytes (the nodes; the out-of-domain inputs are Keccak-tagged). -/
+/-- **The messages an honest commitment hashes**: its leaves, and messages of one block (at most `135` bytes)
+without the chain's suffix byte (the nodes, SHAKE-tagged; the out-of-domain inputs, Keccak-tagged). -/
 def Allowed (h : ℕ) (word : Word) (M : Bytes) : Prop :=
   (∃ x < 2 ^ h, M = leafBytes word x ++ [LeanPcs.shakeTag]) ∨
-    (M.length ≤ 135 ∧ (M.getLast? = some LeanPcs.shakeTag → M.length = 81))
+    (M.length ≤ 135 ∧ M.getLast? ≠ some LeanPcs.chainTag)
+
+/-- An input with another suffix byte than the chain's is no chain message. -/
+theorem getLast_ne_chainTag (x : Bytes) {t : UInt8} (ht : t ≠ LeanPcs.chainTag) :
+    (x ++ [t]).getLast? ≠ some LeanPcs.chainTag := by
+  simpa using ht
 
 theorem allowed_node (h : ℕ) (word : Word) (l r : Spec.LeanPcs.Digest320) :
     Allowed h word (Spec.LeanPcs.digestBytes l ++ Spec.LeanPcs.digestBytes r ++ [LeanPcs.shakeTag]) :=
-  Or.inr ⟨by simp [LeanPcs.length_digestBytes], fun _ ↦ by simp [LeanPcs.length_digestBytes]⟩
+  Or.inr ⟨by simp [LeanPcs.length_digestBytes], getLast_ne_chainTag _ (by decide)⟩
 
 theorem allowed_ood (h : ℕ) (word : Word) (n : ℕ) (root : Spec.LeanPcs.Digest320) (b : ℕ) :
-    Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) := by
-  refine Or.inr ⟨by simp [LeanPcs.length_oodInput], fun hk ↦ ?_⟩
-  simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hk
-  exact absurd hk (by decide)
+    Allowed h word (LeanPcs.oodInput n root b ++ [LeanPcs.keccakTag]) :=
+  Or.inr ⟨by simp [LeanPcs.length_oodInput], getLast_ne_chainTag _ (by decide)⟩
 
 /-- The levels of a tree, recorded, are steps of allowed runs. -/
 theorem always_recorded_levelsM_steps (h : ℕ) (word : Word) :
@@ -478,23 +481,20 @@ theorem tagPadBytes_prefix {m M : Bytes} (h : LeanPcs.pcsKit.pad.pad m <+: LeanP
   rw [← hr, List.map_append]
   simp [Common.blocksToBytes]
 
-/-- **A SHAKE256 message whose padding begins an allowed message's** is a tree node or begins a leaf. -/
-theorem shake_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed h word M)
-    (hk : m.getLast? = some LeanPcs.shakeTag) (hp : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
-    m.length = 81 ∨ (41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40) := by
+/-- **A chain message whose padding begins an allowed message's** begins a leaf. -/
+theorem chain_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed h word M)
+    (hk : m.getLast? = some LeanPcs.chainTag) (hp : LeanPcs.pcsKit.pad.pad m <+: LeanPcs.pcsKit.pad.pad M) :
+    41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40 := by
   by_cases heq : LeanPcs.pcsKit.pad.pad m = LeanPcs.pcsKit.pad.pad M
   · have hmM : M = m := by
       have := (LeanPcs.pcsKit.pad.unpad_eq_some_iff (LeanPcs.pcsKit.pad.pad M) m).mpr heq
       rw [Common.Padding.unpad_pad] at this
       exact Option.some.inj this
     subst hmM
-    rcases hM with ⟨x, hx, rfl⟩ | ⟨-, h81⟩
-    · refine Or.inr fun h41 ↦ ⟨x, hx, ?_⟩
-      rw [List.length_append, List.length_singleton] at h41
-      exact List.take_append_of_le_length (by omega)
-    · exact Or.inl (h81 hk)
-  · right
-    intro h33
+    rcases hM with ⟨x, hx, rfl⟩ | ⟨-, hc⟩
+    · exact absurd hk (getLast_ne_chainTag _ (by decide))
+    · exact absurd hk hc
+  · intro h33
     have hlt : (LeanPcs.pcsKit.pad.pad m).length < (LeanPcs.pcsKit.pad.pad M).length :=
       lt_of_le_of_ne hp.length_le fun hl ↦ heq (hp.eq_of_length hl)
     have hpos : 0 < (LeanPcs.pcsKit.pad.pad m).length :=
@@ -515,19 +515,19 @@ theorem shake_prefix_allowed {h : ℕ} {word : Word} {m M : Bytes} (hM : Allowed
       rw [Common.tagPadBytes, Common.tagPadBytes, Common.tagSplit_concat (by decide),
         Common.tagSplit_concat (by decide)] at hb
       obtain ⟨r, hr⟩ := hb
-      have h1 : (Common.padBytesWith LeanPcs.shakeTag y).take 40 =
+      have h1 : (Common.padBytesWith LeanPcs.chainTag y).take 40 =
           (Common.padBytesWith LeanPcs.shakeTag (leafBytes word x)).take 40 := by
         rw [← hr, List.take_append_of_le_length (by rw [Common.padBytesWith_length]; omega)]
       rw [take_padBytes hy, take_padBytes hleaf] at h1
       rw [List.take_append_of_le_length hy, h1]
     · omega
 
-/-- **The record's SHAKE256 evaluations**: with every entry a step of an allowed run and no capacity-bad step, a
-SHAKE256 evaluation of a prefix is a tree node or begins a leaf. -/
-theorem shake_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript} (hcap : ¬ CapBad Tc)
+/-- **The record's chain evaluations**: with every entry a step of an allowed run and no capacity-bad step, an
+evaluation of a prefix with the chain's suffix byte begins a leaf. -/
+theorem chain_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript} (hcap : ¬ CapBad Tc)
     (hst : StepOf (Allowed h word) Tc) {t : ℕ} {m : Bytes} {d : Spec.LeanPcs.Digest320}
-    (hm : (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t)) (hk : m.getLast? = some LeanPcs.shakeTag) :
-    m.length = 81 ∨ (41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40) := by
+    (hm : (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t)) (hk : m.getLast? = some LeanPcs.chainTag) :
+    41 ≤ m.length → ∃ x < 2 ^ h, m.take 40 = (leafBytes word x).take 40 := by
   rw [PcsUse.pcsEvaluations_eq] at hm
   obtain ⟨⟨m', dg⟩, hq, he⟩ := List.mem_map.mp hm
   obtain ⟨c, hc, hcm⟩ := List.mem_filterMap.mp hq
@@ -555,18 +555,18 @@ theorem shake_eval_of_steps {h : ℕ} {word : Word} {Tc : PermutationTranscript}
   have hp : LeanPcs.pcsKit.pad.pad m'' <+: LeanPcs.pcsKit.pad.pad M := by
     rw [hpad, hcc]
     exact hpre
-  exact shake_prefix_allowed hM hk hp
+  exact chain_prefix_allowed hM hk hp
 
 /-! ## The facts -/
 
 /-- **What an honest commitment's record gives**: the commitment read off the answers of any clean transcript it
-starts; in the record alone, SHAKE256 evaluations that are tree nodes or begin a leaf. -/
+starts; in the record alone, chain evaluations that begin a leaf. -/
 def CommitFacts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) (c : Spec.LeanPcs.Commitment)
     (Tc : PermutationTranscript) : Prop :=
   (∀ (T : PermutationTranscript) (Bad : PcsUse.BadSet), Tc <+: T → ¬ CapBad T → ¬ FreshBad Bad T →
       honestCommitOf (answersOf T) shape words = some c) ∧
     (¬ CapBad Tc → ∀ t m d, (m, d) ∈ LeanPcs.pcsEvaluations (Tc.take t) →
-      m.getLast? = some LeanPcs.shakeTag → m.length = 81 ∨ (41 ≤ m.length → m.take 40 ∈ leafHeads shape words))
+      m.getLast? = some LeanPcs.chainTag → 41 ≤ m.length → m.take 40 ∈ leafHeads shape words)
 
 /-- **An honest commitment in the model, recorded, has its facts.** -/
 theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
@@ -579,12 +579,10 @@ theorem always_honestCommitment_facts (shape : Spec.LeanPcs.Shape) (words : Vect
   obtain ⟨ha, h, word, htree, hst⟩ := hp cm hcm
   refine ⟨fun T Bad hpre hcap hf ↦ ha _ fun x t hr ↦ PcsUse.answersOf_of_run hcap hf
     (hr.mono fun _ hq ↦ FwdIn.mono (fun e he ↦ hpre.subset he) hq), fun hcap t m d hm hk ↦ ?_⟩
-  rcases shake_eval_of_steps hcap hst hm hk with h81 | hl
-  · exact Or.inl h81
-  · refine Or.inr fun h41 ↦ ?_
-    obtain ⟨x, hx, he⟩ := hl h41
-    simp only [leafHeads, htree, List.mem_map, List.mem_range]
-    exact ⟨x, hx, he.symm⟩
+  intro h41
+  obtain ⟨x, hx, he⟩ := chain_eval_of_steps hcap hst hm hk h41
+  simp only [leafHeads, htree, List.mem_map, List.mem_range]
+  exact ⟨x, hx, he.symm⟩
 
 /-- **The leaves' heads are at most `2^64`.** -/
 theorem length_leafHeads_le (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :

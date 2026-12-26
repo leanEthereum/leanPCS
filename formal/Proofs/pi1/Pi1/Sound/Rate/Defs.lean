@@ -9,7 +9,7 @@ public import PcsUse.Fs
 # The rate answers of a transcript
 
 `PcsUse.answersOf` reads, for each message whose whole sponge path a transcript of permutation queries holds, the
-320-bit digest of the path's end. π1's draws read more of it: SHAKE256's whole rate after its last permutation
+320-bit digest of the path's end. π1's draws read more of it: the chain sponge's whole rate after its last permutation
 (`Spec.Pi1.chainRateWith`, 136 bytes). On states split as leanPCS's transfer splits them (`LeanPcs.pcsKit`:
 a digest part of 40 bytes, the 96 more bytes of the rate, the capacity), the **rate answer** of a message is the rate
 block of its path's end: the digest part and the rest (`RateAns`).
@@ -100,7 +100,7 @@ def rateOf (a : RateAns) : Bytes := a.1.toList ++ a.2.toList
 theorem length_rateOf (a : RateAns) : (rateOf a).length = 136 := by
   simp [rateOf]
 
-/-- **The state a rate answer leaves**: its first `Spec.Pi1.stateBytes = 40` bytes, SHAKE256-320's digest. -/
+/-- **The state a rate answer leaves**: its first `Spec.Pi1.stateBytes = 40` bytes, the 320-bit digest. -/
 def stateOfA (a : RateAns) : Bytes := (rateOf a).take Spec.Pi1.stateBytes
 
 /-- The state a rate answer leaves is its digest part. -/

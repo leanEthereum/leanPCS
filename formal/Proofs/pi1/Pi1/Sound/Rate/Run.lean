@@ -12,11 +12,11 @@ import PcsUse.Basic
 /-!
 # A wide draw computed in a game reads its transcript's rate answer
 
-π1's draw hashes the channel's absorbed bytes `x` with SHAKE256 and reads the whole rate after the last permutation
-(`Spec.Pi1.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x1F]`'s padding
+π1's draw hashes the channel's absorbed bytes `x` with the chain's sponge and reads the whole rate after the last permutation
+(`Spec.Pi1.chainRateWith`). Computed in a game over the model's `π`, it is the sponge run of `x ++ [0x02]`'s padding
 in the game's transcript (`always_recorded_chainRateWith`), its result the 136 bytes of the run's end rate
 (`rateBytes_state_symm`: the digest part, then the rest). That run's end rate is the transcript's rate answer of
-`x ++ [0x1F]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
+`x ++ [0x02]` unless the transcript has a capacity-bad step (`rateAnswersOf_of_run`, under
 `¬ PcsUse.CapBad`, bounded by `PcsUse.capBad_le`). So the draw's challenges are `chalAtRate` of the rate answer
 (`challengeAt_rateOf`).
 -/
@@ -106,21 +106,21 @@ theorem rateBytes_state_symm (t : SpSt) : Spec.rateBytes (pcsKit.state.symm t) =
 /-! ## A wide draw computed in a game -/
 
 /-- **The chain's rate computed in a game over the model's `π` is a sponge run of its transcript**
-(`Spec.Pi1.chainRateWith`): the run of its input with the suffix byte `0x1F`, its result the 136 bytes of the run's
+(`Spec.Pi1.chainRateWith`): the run of its input with the suffix byte `0x02`, its result the 136 bytes of the run's
 end rate block. -/
 theorem always_recorded_chainRateWith (x : Bytes) :
     Always (recorded (Spec.Pi1.chainRateWith Rpm.queryPermutation x)) fun p ↦
-      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [chainTag])) t ∧
         p.1 = rateOf t.1 := by
   rw [Spec.Pi1.chainRateWith, PcsUse.recorded_map]
-  exact PcsUse.always_map ((PcsUse.TranscriptChain.always_recorded_shakeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
+  exact PcsUse.always_map ((PcsUse.TranscriptChain.always_recorded_spongeStateWith x).mono fun p ⟨t, ht, he⟩ ↦
     ⟨t, ht, by rw [he, rateBytes_state_symm]⟩)
 
 /-- **The chain's state computed in a game over the model's `π` is a sponge run of its transcript**
 (`Spec.Pi1.chainStateWith`): its result the digest part of the run's end rate block. -/
 theorem always_recorded_chainStateWith (x : Bytes) :
     Always (recorded (Spec.Pi1.chainStateWith Rpm.queryPermutation x)) fun p ↦
-      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [shakeTag])) t ∧
+      ∃ t, RunIn (FwdIn (commitQueries p.2)) pcsKit.iv (pcsKit.pad.pad (x ++ [chainTag])) t ∧
         p.1 = stateOfA t.1 := by
   rw [Spec.Pi1.chainStateWith, PcsUse.recorded_map]
   exact PcsUse.always_map ((always_recorded_chainRateWith x).mono fun p ⟨t, ht, he⟩ ↦ ⟨t, ht, by rw [he]; rfl⟩)

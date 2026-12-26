@@ -205,7 +205,7 @@ theorem busCall_mem_tail (deployment : Deployment) (commitment : Spec.LeanPcs.Co
   have e : ∀ s : Bytes, s ++ (countsBytes trace.shape.tableRows ++ Spec.LeanPcs.digestBytes c1.commitment.root ++
       scalarBytes c1.commitment.oodValue) = busMsg s trace c1.commitment := fun s ↦ by
     simp [busMsg, List.append_assoc]
-  rw [e, shakeStateWith_single _ _ hlen, fwdLog_fwdF]
+  rw [e, spongeStateWith_single _ _ hlen, fwdLog_fwdF]
   exact List.mem_singleton_self _
 
 /-! ## Recorded -/
