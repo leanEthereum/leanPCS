@@ -242,8 +242,8 @@ def completenessExperiment (adversary : CompletenessAdversary) : Rpm.Comp (Compl
     | some proof => return (choice, ← accepts index (← honestFrame choice.statement proof))
 
 /-- **The completeness bound** at `Q` calls of the adversary: the honest run's degenerate challenges (`α`: `2^24 + 6`
-values; `s`: at most `5 · 2^23 + 12` roots of the reduction's denominators, `5 · 2^23 + 9` with the eight pins; the conic's `t = 1 + s`), each a fresh
-SHAKE256-320 answer, about `2^-166` a call of the game, its 40-byte states reused or answers repeated (`2^-319` a pair)
+values; `s`: at most `5 · 2^23 + 12` roots of the reduction's denominators, `5 · 2^23 + 9` with the eight pins; the
+conic's `t = 1 + s`), each a fresh SHAKE256-320 answer, about `2^-166` a call of the game, its 40-byte states reused or answers repeated (`2^-319` a pair)
 and the capacity collisions; and leanPCS's completeness for the three openings; every call of the game charged, the
 adversary's and `2^33` more (the setup's commitment, the honest prover's three commitments and three openings, about
 `2^31` each, its grinds nearly all of it, and the frame check's):

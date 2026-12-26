@@ -113,7 +113,8 @@ theorem always_recorded_msgWith (w : Witness) :
 /-- The bound of a capacity or SHAKE256-320 collision in a recorded game of at most `Q` calls (`capBad_le`,
 `shakeCollision_le`; the frame's `statementCollision_le`'s). -/
 def collisionBound (Q : ℕ) : ℚ :=
-  ((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508) + ((Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508)
+  ((Q : ℚ) * ((2 * Q : ℕ) : ℚ) / 2 ^ 512 + (Q : ℚ) ^ 2 / 2 ^ 508) +
+    ((Q : ℚ) * (Q : ℕ) / 2 ^ 320 + (Q : ℚ) ^ 2 / 2 ^ 508)
 
 /-- An event implying a capacity or SHAKE256-320 collision of the transcript has probability at most
 `collisionBound Q` in a recorded game of at most `Q` calls. -/
