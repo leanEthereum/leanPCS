@@ -135,7 +135,7 @@ def leanpcs_verifier(input, gas) -> bool:
 
 ### Benchmarks
 
-Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames. Only Fast-Prover/High-Gas pays more than its calldata floor, so its gas depends on its claim's zero bytes; the figure takes a PIOP address with none.
+*Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames.
 
 | Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
 |---|---|---|---|---|---|
@@ -176,7 +176,7 @@ The sender proves the openings of its transaction's statements client side, as o
 
 ### Why `PCS_GAS` is 5000
 
-2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7976](./eip-7976.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once.
+2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7976](./eip-7976.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once. (TODO: is 2500 gas enough to pay for the mempool?)
 
 ### How a proof signs its transaction
 
@@ -190,11 +190,9 @@ The sender:
 4. fills in the proof;
 5. proves the statement's openings and broadcasts the transaction in an EIP-8288 wrapper.
 
-### Why a 192-bit field, with one out-of-domain answer
+### Why a 192-bit field
 
-A cubic extension of $K$ matches leanVM, fits in one EVM word, and leaves room for 160-bit field checks: a false identity of degree $2^{22}$ passes a uniform point with probability at most $2^{-170}$.
-
-One out-of-domain answer suffices: version `1`'s lists hold at most 2073 polynomials, so a root binds one polynomial except with probability below $2^{-166}$.
+Unlike leanVM, leanPCS is exposed to the users, i.e. its security cannot easily be raised at a later fork: we target 160 bits from the start. A 192-bit field make 160-bit security possible, and has efficient implementation on modern CPUs. 
 
 ### Why 40-byte hashes and a direct key
 
@@ -202,7 +200,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Claims and statements are hashed with SHAKE256 to 320 bits, the tree's hash, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is a tree's input: a statement's input ends with its one-byte claim count, so its length, 33 + 40k, is odd, and a claim's, 122 + 24n, is 2 mod 8; neither is 80 bytes, a parent's input, nor a multiple of 8, a leaf's. The odd length also keeps a statement's input from ending on a SHAKE256 block.
+Claims and statements are hashed with SHAKE256-320, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is a tree's input: a statement's input ends with its one-byte claim count, so its length, 33 + 40k, is odd, and a claim's, 122 + 24n, is 2 mod 8; neither is 80 bytes, a parent's input, nor a multiple of 8, a leaf's. The odd length also keeps a statement's input from ending on a SHAKE256 block.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -268,7 +266,7 @@ Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-b
 
 **Challenge soundness.** A false polynomial identity of total degree $d$ fixed before a uniform challenge over $E$ holds with probability at most $d / 2^{192}$ per attempt. Check for exceptional challenges too: a uniform element of $E$ lies in $K$ with probability $2^{-128}$ and in the largest proper subfield, $\mathrm{GF}(2^{96})$, with probability $2^{-96}$. If a prover can pass whenever the challenge falls in one of these subfields, that event alone bounds the check's security. An application can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
-**Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each distinct statement counts only `PCS_GAS` toward `MAX_VERIFY_GAS`, less than verifying a full-size proof costs, so a node verifies each statement's proof once and may wait until a payer approves. Repeated attempts are not bounded.
+Unpaid mempool work. Nodes may validate a transaction before any payer approves it, so anyone can make them verify an invalid statement proof, for free. (TODO: Even though verififying a leanVM proof is very cheap, it's not totally free, so we should study this more, and ensure PCS_GAS is correctly priced.)
 
 ## Copyright
 
