@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! SPEC.md's identities on the domain itself, on a real trace, with no randomness but the bus's challenges: what
+//! docs/pi1.md's identities on the domain itself, on a real trace, with no randomness but the bus's challenges: what
 //! the quotients exist for. Each check names what it tests and how many rows break it.
 
 use leanvm_statement::layout::{OP_JUMP, OP_SHA3, keccak_slot, keccak_slot_offset, tables};
@@ -26,7 +26,7 @@ fn check(name: impl Into<String>, tested: usize, failures: usize) -> Check {
     }
 }
 
-/// Every identity of SPEC.md on `trace`'s domain, with the bus at `(alphas, beta)`.
+/// Every identity of docs/pi1.md on `trace`'s domain, with the bus at `(alphas, beta)`.
 pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
     let mut out = Vec::new();
     let layout = tables();
@@ -41,13 +41,20 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             .count();
         out.push(check("JUMP: b + v_cond w = 0, v_cond (b + 1) = 0 (all rows)", n, bad));
     }
-    // Counters: every count column nonzero on every row (SPEC.md §13, F1: the padding rows' are set to 1).
+    // Counters: every count column nonzero on every row (docs/pi1.md: the padding rows' are set to 1).
     for t in &layout {
         let n = 1usize << trace.heights[t.opcode];
         let bad = (0..n)
             .filter(|&i| t.count_columns().any(|c| trace.tables[t.opcode][c][i].is_zero()))
             .count();
-        out.push(check(format!("{}: counters nonzero (every row)", leanvm_statement::TABLE_NAMES[t.opcode]), n, bad));
+        out.push(check(
+            format!(
+                "{}: counters nonzero (every row)",
+                leanvm_statement::TABLE_NAMES[t.opcode]
+            ),
+            n,
+            bad,
+        ));
     }
     // Padding rows: what they hold against padRow, but their counters (not a constraint here: their leaves are 1).
     for t in &layout {
@@ -61,7 +68,10 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             })
             .count();
         out.push(check(
-            format!("{}: padding rows hold padRow (informative)", leanvm_statement::TABLE_NAMES[t.opcode]),
+            format!(
+                "{}: padding rows hold padRow (informative)",
+                leanvm_statement::TABLE_NAMES[t.opcode]
+            ),
             n - rows as usize,
             bad,
         ));
@@ -110,17 +120,27 @@ pub fn on_domain(trace: &Trace, alphas: &[F192], beta: F192) -> Vec<Check> {
             let layout = trace.shape().heap();
             let values = heap(&layout, &leaves);
             let root = expected_root(&bus, trace.log_bytecode);
-            out.push(check("bus: Π push = Π pull (root = fp(final)/fp(initial))", 1, (values[1] != root) as usize));
+            out.push(check(
+                "bus: Π push = Π pull (root = fp(final)/fp(initial))",
+                1,
+                (values[1] != root) as usize,
+            ));
             // The tree identity on V_H \ V_1 by construction; the unused blocks are 1.
             let unused: usize = layout
                 .blocks
                 .iter()
                 .filter(|b| b.leaves == Leaves::Unused)
-                .map(|b| (0..1usize << b.r).filter(|&i| values[b.position as usize + i] != F192::ONE).count())
+                .map(|b| {
+                    (0..1usize << b.r)
+                        .filter(|&i| values[b.position as usize + i] != F192::ONE)
+                        .count()
+                })
                 .sum();
             out.push(check("heap: unused leaves are 1", 1, unused));
             let size = values.len();
-            let tree_bad = (2..size / 2).filter(|&p| values[p] != values[2 * p] * values[2 * p + 1]).count();
+            let tree_bad = (2..size / 2)
+                .filter(|&p| values[p] != values[2 * p] * values[2 * p + 1])
+                .count();
             out.push(check("heap: T(s(x)) = T(x) T(x + 1) on V_H \\ V_1", size - 2, tree_bad));
         }
     }

@@ -1,0 +1,102 @@
+-- New here: the provers' pieces with their oracles functions, as values.
+module
+
+public import Membership.Zk.Compose.Real.Coins
+
+/-!
+# The pieces at functions for the oracles
+
+With the tree hash and the permutation functions (`pure ∘ h`, `pure ∘ p`), each deterministic piece of the provers is
+the value of its run in `Id` (`commitH_pure`, `maskedCommitH_pure`, `zkProveStopH_pure`, `proveH_pure`,
+`alphaWith_pure`, `Completeness.initWith_pure`, `Completeness.sampleWith_pure`, `Completeness.verifyWith_pure`),
+by naturality from `Id`. Pieces of `ProverCoupling`.
+-/
+
+@[expose] public section
+
+open Security
+
+namespace Membership.Zk.Compose
+
+open LeanPcs Spec.LeanPcs Security.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Zk.Masked Spec.LeanPcs.Prover
+  LeanPcs.Prover Spec.Membership
+open Spec.Prover (grindTries)
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (h : List UInt8 → Digest320) (p : KeccakState → KeccakState)
+
+/-- With pure oracles, `commitH` is the value of its run in `Id`. -/
+theorem commitH_pure (shape : Spec.LeanPcs.Shape) (words : Vector K (2 ^ shape.n)) :
+    commitH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) shape words =
+      pure (commitH (M := Id) h p shape words).run :=
+  (LeanPcs.Prover.commitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) h p shape words).symm
+
+/-- With pure oracles, `proveH` is the value of its run in `Id`. -/
+theorem proveH_pure {shape : Spec.LeanPcs.Shape} (c : Committed shape) (point : Vector E shape.n) (fuel : Nat) :
+    proveH (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c point fuel =
+      pure (proveH (M := Id) h p c point fuel).run :=
+  (LeanPcs.Prover.proveH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) h p c point fuel).symm
+
+/-- With pure oracles, `maskedCommitH` is the value of its run in `Id`. -/
+theorem maskedCommitH_pure {L : ZkLayout} {n : Nat} (logInvRate : Nat) (data : Vector K (L.dataLen n))
+    (masks : List (Vector K (2 ^ (n + 2)))) :
+    maskedCommitH L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) logInvRate data masks =
+      pure (maskedCommitH L (M := Id) h p logInvRate data masks).run :=
+  (maskedCommitH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) h p logInvRate data masks).symm
+
+/-- With pure oracles, `zkProveStopH` is the value of its run in `Id`. -/
+theorem zkProveStopH_pure {L : ZkLayout} {n logInvRate : Nat} (c : Committed ⟨n + 2, logInvRate⟩) (q : Vector E n)
+    (fuel : Nat) :
+    zkProveStopH L (M := m) (fun x ↦ pure (h x)) (fun x ↦ pure (p x)) c q fuel =
+      pure (zkProveStopH L (M := Id) h p c q fuel).run :=
+  (zkProveStopH_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) h p c q fuel).symm
+
+/-- With a pure permutation, `alphaWith` is the value of its run in `Id`. -/
+theorem alphaWith_pure (statement : Statement) (indexCom wCom : Commitment) :
+    alphaWith (m := m) (fun x ↦ pure (p x)) statement indexCom wCom =
+      pure (alphaWith (m := Id) p statement indexCom wCom).run :=
+  (alphaWith_natural (m := Id) (n := m) (fun x ↦ pure x.run) (fun _ ↦ rfl)
+    (fun x f ↦ idPure_bind x f) p statement indexCom wCom).symm
+
+section Masks
+
+variable {m' n' : Type → Type} [Monad m'] [Monad n'] [LawfulMonad m'] [LawfulMonad n']
+  (φ : ∀ {α : Type}, m' α → n' α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+  (hbind : ∀ {α β : Type} (x : m' α) (f : α → m' β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+
+include hpure hbind
+
+omit [LawfulMonad m'] [LawfulMonad n'] in
+theorem wMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (n : Nat) :
+    φ (wMasksWith draw n) = wMasksWith (fun s c ↦ φ (draw s c)) n := by
+  unfold wMasksWith
+  simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind]
+
+omit [LawfulMonad m'] [LawfulMonad n'] in
+theorem tMasksWith_natural (draw : UInt64 → Nat → m' (List K)) (mv : Nat) :
+    φ (tMasksWith draw mv) = tMasksWith (fun s c ↦ φ (draw s c)) mv := by
+  unfold tMasksWith
+  simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind]
+
+end Masks
+
+/-- `W`'s mask draws at a fixed permutation are the model's coins of `wTable_sameLaw`. -/
+theorem wMasksWith_atPerm (σ : Equiv.Perm KeccakState) (n : Nat) :
+    wMasksWith (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) n =
+      atPerm σ (Rpm.liftCoins (wMasksWith (fun _ count ↦ draws count uniformWord) n)) := by
+  rw [← wMasksWith_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f)]
+  exact congrArg (atPerm σ) (wMasksWith_liftCoins n)
+
+/-- `T`'s mask draws at a fixed permutation are the model's coins of `tTable_sameLaw`. -/
+theorem tMasksWith_atPerm (σ : Equiv.Perm KeccakState) (mv : Nat) :
+    tMasksWith (fun s c ↦ atPerm σ (Security.Membership.uniformDraw s c)) mv =
+      atPerm σ (Rpm.liftCoins (tMasksWith (fun _ count ↦ draws count uniformWord) mv)) := by
+  rw [← tMasksWith_natural (fun x ↦ atPerm σ x) (fun a ↦ atPerm_pure σ a) (fun x f ↦ atPerm_bind σ x f)]
+  exact congrArg (atPerm σ) (tMasksWith_liftCoins mv)
+
+end Membership.Zk.Compose
+
+end

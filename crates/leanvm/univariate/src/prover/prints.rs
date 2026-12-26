@@ -203,7 +203,11 @@ impl<C: Copy> PullPush<C> {
             }
             match self.push.get(i) {
                 Some(Push::Delta { constant, delta }) => {
-                    times(&mut q, i, (pulled ^ delta.at(&col)).reduce() + self.pull[i].0 + *constant);
+                    times(
+                        &mut q,
+                        i,
+                        (pulled ^ delta.at(&col)).reduce() + self.pull[i].0 + *constant,
+                    );
                 }
                 Some(Push::Alone { constant, terms }) => times(&mut q, i, terms.at(&col).reduce() + *constant),
                 None => {}
@@ -276,7 +280,10 @@ mod tests {
         let lanes = |list: &[Fingerprint]| -> Vec<Print<usize>> { list.iter().map(|f| Print::new(f, |c| c)).collect() };
         let columns: Vec<[F64; 8]> = (0..14).map(|_| std::array::from_fn(|_| F64(next()))).collect();
         let col = |c: usize| Kx8::new(columns[c]);
-        let (p, q) = (product(&lanes(&pull), col).to_array(), product(&lanes(&push), col).to_array());
+        let (p, q) = (
+            product(&lanes(&pull), col).to_array(),
+            product(&lanes(&push), col).to_array(),
+        );
         for k in 0..8 {
             assert_eq!(both.at(|c| columns[c][k]), (p[k], q[k]));
         }

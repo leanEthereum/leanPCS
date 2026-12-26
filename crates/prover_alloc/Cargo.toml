@@ -1,0 +1,17 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "prover_alloc"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The provers' global allocator: leanVM's jemalloc, the big buffers from one first-fit arena (Linux)"
+
+[lints]
+workspace = true
+
+[dependencies]
+libc.workspace = true
+
+# jemalloc everywhere but iOS, where the system allocator serves everything (the iOS benchmark app, `mobile/ios`).
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+allocator.workspace = true

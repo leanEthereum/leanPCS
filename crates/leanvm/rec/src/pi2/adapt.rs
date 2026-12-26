@@ -2,17 +2,20 @@
 //! The circuit compiler's description (`crate::circuit::spec`, the PIOP-facing interface) as the PIOP's
 //! [`Circuit`], and its public inputs as the stream's public data.
 //!
-//! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair pulls nothing (its
-//!   positions are the holes, which the PIOP leaves out of the copy argument and checks by the ports' term `T`,
-//!   `PI2.md` §1; [`adapt`] checks that no formula reads a hole).
-//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as calldata carries
-//!   it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is the element itself; four
-//!   limbs (the statement, a root) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, a root's two 16-byte halves. Both bind the
-//!   limbs (the first is injective on `K³`, the second for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
+//! - Every (block, role) pair whose formula is not a forward is a [`Pair`]; a `Port` pair is marked pull-less
+//!   (its positions are the holes, to which nothing pushes: the linear copy argument forces their values to zero,
+//!   `docs/recursion.md`; [`adapt`] checks that no formula reads a hole).
+//! - A port's push is a fingerprint of its limbs that the verifier evaluates from the public data as the proof frame
+//!   carries it: three limbs (an element of `E`, a zero check) as `L_0 + Y L_1 + Y² L_2`, which is
+//!   the element itself; four limbs (the statement) as `(L_0 + Y L_1) + γ (L_2 + Y L_3)`, its two 16-byte halves; five
+//!   limbs (a root, a claim's hash) as `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`: a root's bytes `16..40`
+//!   as a scalar plus `γ` times its bytes `0..16` (`spec::root_limbs`), a hash's five 8-byte words. Each binds the
+//!   limbs (the first is injective on `K³`, the others for all but one `γ`), as the interface's `Σ γ^l L_l` does: its
 //!   `Circuit::check` compares the limbs.
-//! - The public data: π1's roots (32 bytes each, as claims' root words: each 16-byte half of the hash reversed,
-//!   which π1's stream carries as they are), then its claims' elements (24 bytes each); the
-//!   statement is the public input the seed hashes.
+//! - The public data: the hashes `h40("leanPCS-claim", claim)` of π1's claims hashed in the circuit (40 bytes each,
+//!   in the stream, `Read::Hash`; `docs/frame.md`), π1's roots (40 bytes each, as π1's stream
+//!   carries them and a claim encodes them), then its claims' elements (24 bytes each); the statement is the public
+//!   input, the proof frame's message, which the seed hashes with the resolved claim.
 
 use leanvm_statement::field::K;
 use primitives::field::{F64, F192};
@@ -29,6 +32,14 @@ pub fn port_formula(limbs: &[u8]) -> Formula {
     let coeffs = match limbs.len() {
         3 => vec![Coeff::ONE, y, Coeff::e(F192::Y * F192::Y)],
         4 => vec![Coeff::ONE, y, Coeff::gamma(1), Coeff { gamma: 1, ..y }],
+        // A root, a frame payload: `(L_0 + Y L_1 + Y² L_2) + γ (L_3 + Y L_4)`.
+        5 => vec![
+            Coeff::ONE,
+            y,
+            Coeff::e(F192::Y * F192::Y),
+            Coeff::gamma(1),
+            Coeff { gamma: 1, ..y },
+        ],
         n => panic!("a port of {n} limbs"),
     };
     Formula::linear(Lin {
@@ -46,11 +57,14 @@ fn expr(poly: &spec::Poly) -> Formula {
         f.products
             .push((Coeff::k(k.0), Lin::cell(a as usize), Lin::cell(b as usize)));
     }
+    if poly.constant != leanvm_statement::field::K(0) {
+        f.lin.constant = Some(Coeff::k(poly.constant.0));
+    }
     f
 }
 
 /// How many roots and elements the public inputs hold: one past the largest index the ports and the calls name.
-pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
+fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     let (mut roots, mut elements) = (0, 0);
     let mut see = |root: Option<u32>, element: Option<u32>| {
         if let Some(i) = root {
@@ -63,14 +77,14 @@ pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     for p in &c.ports {
         match p.source {
             spec::Source::Root(i) => see(Some(i), None),
-            spec::Source::ClaimHash(i) => assert!((i as usize) < c.hashed.len(), "a claim hash of a hashed claim"),
+            spec::Source::ClaimHash(i) => assert!((i as usize) < c.hashed.len(), "a hashed claim's hash"),
             spec::Source::Element(i) => see(None, Some(i)),
             _ => {}
         }
     }
     for w in c.calls.iter().flatten() {
         match *w {
-            spec::CallWord::Root(i) => see(Some(i), None),
+            spec::CallWord::Root(i) | spec::CallWord::RootTail(i) => see(Some(i), None),
             spec::CallWord::Element(i) | spec::CallWord::Pair { element: i, .. } => see(None, Some(i)),
             spec::CallWord::Const(_) => {}
         }
@@ -78,13 +92,13 @@ pub fn public_counts(c: &spec::Circuit) -> (usize, usize) {
     (roots, elements)
 }
 
-/// The PIOP's circuit of the interface's. Panics if a formula reads a hole (a port's own cell), which the PIOP's
-/// pull-less holes would leave unconstrained.
+/// The PIOP's circuit of the interface's. Panics if a formula reads a hole (a port's own cell), whose value is not a
+/// value of the circuit (zero).
 pub fn adapt(c: &spec::Circuit) -> Circuit {
     let (n, width) = (c.n(), c.width());
     let mut formulas: Vec<Formula> = vec![];
     let mut pairs = vec![];
-    for (r, region) in c.regions.iter().enumerate() {
+    for region in &c.regions {
         let holes: Vec<usize> = (0..width)
             .filter(|&k| matches!(region.roles[k], spec::Formula::Port(_)))
             .collect();
@@ -93,7 +107,6 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                 panic!("region {}: role {k} reads the hole {h}", region.name);
             }
         }
-        let _ = r;
     }
     let id = |f: Formula, formulas: &mut Vec<Formula>| match formulas.iter().position(|g| *g == f) {
         Some(i) => i,
@@ -120,15 +133,18 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
         }
     }
     let (roots, elements) = public_counts(c);
-    let element_read = |e: usize| if c.narrow.contains(&(e as u32)) { Read::Narrow } else { Read::Scalar };
-    // The hashed claims' Keccak-256s from the frame (π1's claims are its payloads 0, 1, …, in order), then the
-    // stream's roots and elements.
+    // The hashed claims' hashes (in order), then the stream's roots and elements.
     let hashes = c.hashed.len();
-    let frames: Vec<Read> = c.hashed.iter().map(|&ci| Read::Frame(ci as u8)).collect();
-    let reads = [frames, vec![Read::Root; roots], (0..elements).map(element_read).collect()].concat();
-    let root_at = |i: u32| (4 + 4 * hashes + 2 * i as usize) as u16;
-    let element_at = |i: u32| (4 + 4 * hashes + 2 * roots + i as usize) as u16;
-    let hash_at = |i: u32| (4 + 4 * i as usize) as u16;
+    let reads = [
+        vec![Read::Hash; hashes],
+        vec![Read::Root; roots],
+        vec![Read::Scalar; elements],
+    ]
+    .concat();
+    let words = leanvm_statement::transcript::PAYLOAD_WORDS;
+    let root_at = |i: u32| (4 + words * hashes + 2 * i as usize) as u16;
+    let element_at = |i: u32| (4 + words * hashes + 2 * roots + i as usize) as u16;
+    let hash_at = |i: u32| (4 + words * i as usize) as u16;
     let y = Coeff::e(F192::Y);
     let public = c
         .ports
@@ -143,14 +159,16 @@ pub fn adapt(c: &spec::Circuit) -> Circuit {
                     (Coeff::gamma(1), 2),
                     (Coeff { gamma: 1, ..y }, 3),
                 ],
-                // A root's halves are bytes 0..16 (L_3, L_2) and 16..32 (L_1, L_0): half 1 + γ half 0.
+                // A root's scalars are its bytes 0..16 (L_4, L_3) and 16..40 (L_2, L_1, L_0): the second + γ the
+                // first.
                 spec::Source::Root(i) => vec![(Coeff::ONE, root_at(i) + 1), (Coeff::gamma(1), root_at(i))],
-                // As the statement: (H_0 + Y H_1) + γ (H_2 + Y H_3), the frame word's scalars.
+                // (H_0 + Y H_1 + Y² H_2) + γ (H_3 + Y H_4), the claim hash's five words' scalars.
                 spec::Source::ClaimHash(i) => vec![
                     (Coeff::ONE, hash_at(i)),
                     (y, hash_at(i) + 1),
-                    (Coeff::gamma(1), hash_at(i) + 2),
-                    (Coeff { gamma: 1, ..y }, hash_at(i) + 3),
+                    (Coeff::e(F192::Y * F192::Y), hash_at(i) + 2),
+                    (Coeff::gamma(1), hash_at(i) + 3),
+                    (Coeff { gamma: 1, ..y }, hash_at(i) + 4),
                 ],
                 spec::Source::Element(i) => vec![(Coeff::ONE, element_at(i))],
                 spec::Source::Zero | spec::Source::Pad => vec![],
@@ -188,11 +206,10 @@ pub fn replay(plan: &WitnessPlan, inputs: &Inputs) -> (Vec<F64>, spec::PublicInp
     plan.witness_with(inputs, |k| F64(k.0))
 }
 
-/// The public input and the public values: the hashed claims' Keccak-256s (frame words), the roots as root words,
-/// then the elements.
+/// The public input and the public values: the hashed claims' hashes, the roots (40 bytes each), then the elements.
 pub fn public_values(public: &spec::PublicInputs) -> ([u8; 32], Vec<PublicValue>) {
     let values = (public.claim_hashes.iter())
-        .map(|&h| PublicValue::Word(h))
+        .map(|&h| PublicValue::Hash(h))
         .chain(public.roots.iter().map(|&r| PublicValue::Root(r)))
         .chain(
             public

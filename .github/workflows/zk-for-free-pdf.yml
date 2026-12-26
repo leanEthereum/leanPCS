@@ -1,0 +1,48 @@
+# Builds docs/leanpcs/zk_for_free.tex (why leanPCS's WHIR is already zero knowledge) into a PDF and publishes it as
+# the asset of the release `zk-for-free`, at a fixed URL the EIP draft links:
+# https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf
+name: zk-for-free PDF
+
+on:
+  push:
+    branches: [main, zk-with-basic-WHIR]
+    paths:
+      - docs/leanpcs/**
+      - .github/workflows/zk-for-free-pdf.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zk-for-free-pdf
+  cancel-in-progress: false
+
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended \
+            texlive-latex-extra texlive-fonts-recommended lmodern
+
+      - name: Build the PDF
+        run: latexmk -pdf -interaction=nonstopmode -halt-on-error -output-directory=build docs/leanpcs/zk_for_free.tex
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zk_for_free
+          path: build/zk_for_free.pdf
+
+      - name: Publish as the release zk-for-free
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view zk-for-free > /dev/null 2>&1 || gh release create zk-for-free --target "$GITHUB_SHA" \
+            --title "WHIR is already zero-knowledge (PDF)" \
+            --notes "docs/leanpcs/zk_for_free.tex, built by .github/workflows/zk-for-free-pdf.yml on every change."
+          gh release upload zk-for-free build/zk_for_free.pdf --clobber

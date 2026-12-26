@@ -1,23 +1,43 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The vectors of the Lean honest prover's differential test (`formal/RecCompose/RecComposeTest/Pi2Prover.lean`): the
-//! circuit compiler's example (`circuit::spec::example`), padded to `2^log_n` positions as `tests/pi2.rs` pads it,
-//! through `pi2::adapt`; its witness, public input and values, π2's IV; and the Rust prover's stream and roots
-//! (`pi2::prover::prove`). The Lean runner reads the interface's circuit as `RecCircuit.Circuit`, runs its prover on
-//! the same inputs and compares the stream byte for byte, `W`'s, `Q`'s and the setup's roots. Besides the example as it
-//! is (its one public element a scalar read), a variant reads that element narrow (`Read::Narrow`, 20 bytes) and
-//! declares one hashed claim (`Read::Frame(0)`: its Keccak-256 a frame word, hashed by the seed after the public input,
-//! four public scalars before the element's; no port reads it), so that the runner checks the seed over the frame
-//! words and the narrow element's bytes.
+//! The vectors of the Lean honest prover's differential test (`formal/Proofs/all/Test/Pi2ProverDiff.lean`,
+//! `lake exe pi2-prover-diff`):
 //!
-//! `PI2_PROVER_OUT=$PWD/pi2_prover.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
+//! - `lean_pi2_prover_vectors`: the circuit compiler's example (`circuit::spec::example`), padded to `2^log_n`
+//!   positions as `tests/pi2.rs` pads it, through `pi2::adapt`: its layout, witness, public reads, π2's IV and resolved
+//!   claim, and the Rust prover's stream, π2's claims and their openings (`pi2::prover::prove`, `open`). The Lean
+//!   runner reads the layout, adapts it, commits the setup, runs its prover on the same witness and compares the stream,
+//!   the claims and the openings byte for byte. Besides the example as it is (its one public element a scalar read), a
+//!   variant declares one hashed claim (`Read::Hash`). The circuits are
+//!   of `2^10` and `2^11` positions (a commitment's words are whole lanes: `2^10` words at least).
+//! - `lean_pi2_prover_real` (`PI2_VECTOR`, default `keccak8_rec4`): π2's proof of a committed π1 proof in D8t's rows
+//!   (in S32's with `PI2_ROWS=32`, the block fold), as `tests/pi2_real.rs` makes it: the resolved claim, π1's public input and stream, the witness's, `W`'s and
+//!   `Q`'s fingerprints (`fingerprint`), the public reads, the stream, π2's claims and their openings. The Lean runner
+//!   computes the witness from its plan of the deployed circuit (`Spec.Pi2.planAt`), then the proof.
+//!
+//! `PI2_PROVER_OUT=$PWD/pi2_prover.txt PI2_PROVER_REAL_OUT=$PWD/pi2_prover_keccak8_rec4.txt cargo test --release -p leanvm_rec --test lean_pi2_prover -- --ignored --nocapture`
+
+#[global_allocator]
+static ALLOC: allocator::Jemalloc = allocator::Jemalloc;
+
+#[path = "../../univariate/tests/vectors/mod.rs"]
+#[allow(dead_code)]
+mod vectors;
+
+mod support;
+
+use support::hex;
 
 use std::fmt::Write as _;
 
-use leanvm_rec::circuit::spec::{self, Formula, Source};
+use leanvm_rec::circuit::spec::{self, CallWord, Formula, Source};
 use leanvm_rec::pi2::adapt;
 use leanvm_rec::pi2::circuit::Read;
-use leanvm_rec::pi2::prover::{self, PublicValue, Setup, claims_hold, prove};
-use leanvm_rec::pi2::verifier::Spec;
+use leanvm_rec::circuit::compile::{Inputs, log_width_from_env, pi2};
+use leanvm_rec::pi2::prover::{self, PublicValue, Setup, claims_hold, open, prove};
+use leanvm_rec::pi2::contract;
+use leanvm_rec::pi2::verifier::{Spec, stack_vars};
+use leanvm_statement::shapes::PROGRAM_IV;
+use primitives::field::F64;
 
 /// The example on `2^log_n` positions (`tests/pi2.rs`'s `padded_example`).
 fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInputs) {
@@ -40,28 +60,37 @@ fn padded_example(log_n: u8) -> (spec::Circuit, spec::Witness, spec::PublicInput
     (c, w, public)
 }
 
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
 fn vector(log_n: u8, variant: bool, out: &mut String) {
     let (mut c, w, mut public) = padded_example(log_n);
     if variant {
-        c.narrow = vec![0];
         c.hashed = vec![0];
-        public.claim_hashes = vec![[0x5a; 32]];
+        public.claim_hashes = vec![[0x5a; 40]];
     }
     assert_eq!(c.check(&w, &public), Ok(()));
     let circuit = adapt::adapt(&c);
     let (public_input, values) = adapt::public_values(&public);
     let spec = Spec::of(&circuit);
     let setup = Setup::new(&circuit);
-    let iv = prover::iv(&[0x11; 32], &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let iv = prover::iv(
+        &[0x11; leanvm_statement::transcript::STATE_BYTES],
+        &circuit.digest(),
+        &setup.root(),
+        setup.ood(),
+        circuit.log_n,
+    );
     let witness = adapt::witness(&w);
-    let proved = prove(&circuit, &spec, &setup, &iv, &public_input, &values, &witness);
-    assert_eq!(claims_hold(&proved, &setup), [true; 4]);
-    writeln!(out, "VECTOR example {log_n}{}", if variant { " narrow-frame" } else { "" }).unwrap();
+    let claim = leanvm_rec::pi2::contract::claim_of(&public_input);
+    let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
+    assert_eq!(claims_hold(&proved, &setup), [true; 3]);
+    writeln!(
+        out,
+        "VECTOR example {log_n}{}",
+        if variant { " hashed-frame" } else { "" }
+    )
+    .unwrap();
     writeln!(out, "SHAPE {} {}", c.log_n, c.log_width).unwrap();
+    let list = |xs: &[u32]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ");
+    writeln!(out, "HASHED {}", list(&c.hashed)).unwrap();
     for region in &c.regions {
         let roles: Vec<String> = region
             .roles
@@ -70,9 +99,12 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
                 Formula::Forward => "F".to_string(),
                 Formula::Expr(p) => {
                     let lin: Vec<String> = p.linear.iter().map(|(c, k)| format!("{c}:{:x}", k.0)).collect();
-                    let quad: Vec<String> =
-                        p.quadratic.iter().map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0)).collect();
-                    format!("E{};{}", lin.join(","), quad.join(","))
+                    let quad: Vec<String> = p
+                        .quadratic
+                        .iter()
+                        .map(|(a, b, k)| format!("{a}:{b}:{:x}", k.0))
+                        .collect();
+                    format!("E{};{};{:x}", lin.join(","), quad.join(","), p.constant.0)
                 }
                 Formula::Port(limbs) => {
                     let ls: Vec<String> = limbs.iter().map(|l| l.to_string()).collect();
@@ -101,6 +133,19 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
         };
         writeln!(out, "PORT {} {source}", p.position).unwrap();
     }
+    for call in &c.calls {
+        let words: Vec<String> = call
+            .iter()
+            .map(|w| match w {
+                CallWord::Const(b) => format!("C{}", hex(b)),
+                CallWord::Root(i) => format!("R{i}"),
+                CallWord::RootTail(i) => format!("T{i}"),
+                CallWord::Element(i) => format!("L{i}"),
+                CallWord::Pair { element, coordinate } => format!("P{element}:{coordinate}"),
+            })
+            .collect();
+        writeln!(out, "CALL {}", words.join(" ")).unwrap();
+    }
     let reads: Vec<String> = circuit
         .reads
         .iter()
@@ -108,8 +153,7 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             Read::Integer(b) => format!("I{b}"),
             Read::Root => "R".to_string(),
             Read::Scalar => "S".to_string(),
-            Read::Narrow => "N".to_string(),
-            Read::Frame(p) => format!("F{p}"),
+            Read::Hash => "H".to_string(),
         })
         .collect();
     writeln!(out, "READS {}", reads.join(" ")).unwrap();
@@ -119,18 +163,21 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
             PublicValue::Integer(x) => format!("I{x:x}"),
             PublicValue::Root(b) => format!("R{}", hex(b)),
             PublicValue::Scalar(x) => format!("S{:x}:{:x}:{:x}", x.c0, x.c1, x.c2),
-            PublicValue::Word(b) => format!("W{}", hex(b)),
+            PublicValue::Hash(b) => format!("H{}", hex(b)),
         })
         .collect();
     writeln!(out, "VALUES {}", vals.join(" ")).unwrap();
     writeln!(out, "IV {}", hex(&iv)).unwrap();
     writeln!(out, "INPUT {}", hex(&public_input)).unwrap();
+    writeln!(out, "CLAIM {}", hex(&claim)).unwrap();
     let ws: Vec<String> = witness.iter().map(|x| format!("{:x}", x.0)).collect();
     writeln!(out, "WITNESS {}", ws.join(" ")).unwrap();
     writeln!(out, "SETUPROOT {}", hex(&setup.root())).unwrap();
     writeln!(out, "WROOT {}", hex(&proved.roots[0])).unwrap();
     writeln!(out, "QROOT {}", hex(&proved.roots[1])).unwrap();
     writeln!(out, "STREAM {}", hex(&proved.stream)).unwrap();
+    writeln!(out, "READBYTES {}", hex(&reads_bytes(&circuit.reads, &values))).unwrap();
+    write_openings(proved, &setup, circuit.log_n, out);
     writeln!(out, "END").unwrap();
 }
 
@@ -139,10 +186,93 @@ fn vector(log_n: u8, variant: bool, out: &mut String) {
 fn lean_pi2_prover_vectors() {
     let path = std::env::var("PI2_PROVER_OUT").unwrap_or_else(|_| "pi2_prover.txt".into());
     let mut out = String::new();
-    for log_n in [9u8, 10] {
+    for log_n in [10u8, 11] {
         vector(log_n, false, &mut out);
     }
-    vector(9, true, &mut out);
+    vector(10, true, &mut out);
     std::fs::write(&path, out).expect("the vectors are written");
+    eprintln!("wrote {path}");
+}
+
+/// The public reads' bytes as the prover sends them (`prove`'s writer): an integer's `bytes` big-endian, a root's and a
+/// hash's 40 bytes, an element's 24 (`c2, c1, c0` big-endian).
+fn reads_bytes(reads: &[Read], values: &[PublicValue]) -> Vec<u8> {
+    let element = |x: primitives::field::F192| -> Vec<u8> {
+        [x.c2, x.c1, x.c0].iter().flat_map(|l| l.to_be_bytes()).collect()
+    };
+    let mut out = vec![];
+    for (read, value) in reads.iter().zip(values) {
+        match (*read, *value) {
+            (Read::Integer(bytes), PublicValue::Integer(x)) => out.extend(&x.to_be_bytes()[8 - bytes as usize..]),
+            (Read::Root, PublicValue::Root(b)) => out.extend(b),
+            (Read::Scalar, PublicValue::Scalar(x)) => out.extend(element(x)),
+            (Read::Hash, PublicValue::Hash(b)) => out.extend(b),
+            other => panic!("a public value of another kind than its read: {other:?}"),
+        }
+    }
+    out
+}
+
+/// π2's claims (`prover::claims`) with their openings (`prover::open`), one `OPENING` line each: the claim's bytes, the
+/// opening's length and Keccak-256.
+fn write_openings(proved: prover::Proved, setup: &Setup, log_n: usize, out: &mut String) {
+    let (reduced, roots, openings) = open(proved, setup);
+    let claims = prover::claims(log_n, &reduced, &roots, &setup.root(), setup.ood());
+    for (c, p) in claims.iter().zip(&openings.proofs) {
+        writeln!(out, "OPENING {} {} {}", hex(&c.encode()), p.len(), hex(&primitives::hash::hash(p))).unwrap();
+    }
+}
+
+/// A fingerprint of `2^vars` words (the words, then zeros): FNV-1a over the 64-bit words.
+fn fingerprint(words: &[F64], vars: usize) -> u64 {
+    let zeros = (1usize << vars).saturating_sub(words.len());
+    words
+        .iter()
+        .map(|w| w.0)
+        .chain(std::iter::repeat_n(0, zeros))
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, w| (h ^ w).wrapping_mul(0x0000_0100_0000_01b3))
+}
+
+#[test]
+#[ignore]
+fn lean_pi2_prover_real() {
+    let name = std::env::var("PI2_VECTOR").unwrap_or_else(|_| "keccak8_rec4".into());
+    let path = std::env::var("PI2_PROVER_REAL_OUT").unwrap_or_else(|_| format!("pi2_prover_{name}.txt"));
+    let v = vectors::committed(&name);
+    let roots = vectors::setup_roots(&v);
+    let recorded = leanvm_univariate::contract::record_verifier_with(&v.shape, vectors::variant_of(&v.config), &roots);
+    let stream = v.calldata[vectors::PI1_STREAM_AT..].to_vec();
+    let inputs = Inputs {
+        program_iv: PROGRAM_IV,
+        public: v.public,
+        stream: &stream,
+    };
+    let log_width = log_width_from_env();
+    let c = pi2(&recorded, &inputs, log_width);
+    let circuit = adapt::adapt(&c.finished.circuit);
+    let witness = adapt::witness(&c.finished.witness);
+    let (public_input, values) = adapt::public_values(&c.public);
+    let spec = Spec::of(&circuit);
+    let setup = Setup::new(&circuit);
+    let iv = prover::iv(&c.pi1_iv, &circuit.digest(), &setup.root(), setup.ood(), circuit.log_n);
+    let claim = contract::claim_of(&public_input);
+    let proved = prove(&circuit, &spec, &setup, &iv, &claim, &values, &witness);
+    let [wv, qv, _] = stack_vars(circuit.log_n);
+    let mut out = String::new();
+    writeln!(out, "VECTOR {name}").unwrap();
+    writeln!(out, "ROWS {}", if log_width == 3 { "d8t" } else { "s32" }).unwrap();
+    writeln!(out, "CLAIM {}", hex(&claim)).unwrap();
+    writeln!(out, "PUBLIC {}", hex(&public_input)).unwrap();
+    writeln!(out, "PI1STREAM {}", hex(&stream)).unwrap();
+    writeln!(out, "IV {}", hex(&iv)).unwrap();
+    writeln!(out, "SETUPROOT {}", hex(&setup.root())).unwrap();
+    writeln!(out, "WITNESS {:x}", fingerprint(&witness, circuit.log_n)).unwrap();
+    writeln!(out, "WWORDS {:x}", fingerprint(proved.witness.words(), wv)).unwrap();
+    writeln!(out, "QWORDS {:x}", fingerprint(proved.quotient.words(), qv)).unwrap();
+    writeln!(out, "READBYTES {}", hex(&reads_bytes(&circuit.reads, &values))).unwrap();
+    writeln!(out, "STREAM {}", hex(&proved.stream)).unwrap();
+    write_openings(proved, &setup, circuit.log_n, &mut out);
+    writeln!(out, "END").unwrap();
+    std::fs::write(&path, out).expect("the vector is written");
     eprintln!("wrote {path}");
 }

@@ -1,26 +1,28 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/transcript.rs:
-// its `sumcheck`, behind a `Channel` trait; new here: that trait, the Keccak-256 chain the contract runs, adapted from
-// this repository's `crates/membership/quotient/src/transcript.rs`, and the Fiat–Shamir shapes (`FsShape`, π1-rec). MIT OR
-// Apache-2.0; see AGENTS.md.
+// its `sumcheck`, behind a `Channel` trait; new here: that trait, the SHAKE256 chain the contract runs, adapted from
+// this repository's `crates/membership/quotient/src/transcript.rs`, and π1-rec4's draws (squares, wide challenges,
+// paired sumcheck rounds). MIT OR Apache-2.0; see AGENTS.md.
 //! Proof transport and Fiat-Shamir.
 //!
 //! A verifier reads its scalars and draws its challenges through a [`Channel`].
 //!
-//! - [`KeccakChannel`] is the contract's: the proof is calldata bytes, and a challenge is one Keccak-256 of the state
-//!   and of the bytes read since the last challenge, exactly as they are in calldata (one `CALLDATACOPY` and one
-//!   `KECCAK256` in the contract). A scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two
-//!   16-byte halves (`c1`, `c0`), so it has one encoding. The seed is the Keccak-256 of a 16-byte name, the program's
-//!   32-byte IV and the public input's 32 bytes. The challenge is the low 192 bits of the state, limb 0 lowest.
-//!   A wide draw ([`Channel::sample_wide`], π1-rec4's) takes up to five challenges from one such hash: the sponge's
-//!   rate after its last permutation ([`keccak256_rate`]), whose first 32 bytes are the digest, the next state. The
-//!   EVM's `KECCAK256` gives the digest alone, so a verifier with wide draws runs in π2's circuit, not on chain.
-//! - [`KeccakWriter`] is the prover's side of the same chain.
+//! - [`ChainChannel`] is the contract's: the proof is calldata bytes, and a challenge is one SHAKE256 of the
+//!   40-byte state and of the bytes read since the last challenge, exactly as they are in calldata ([`chain_rate`], the
+//!   one place the construction lives: π2's contract runs it with EIP-8563's `KECCAKF1600`, π2's circuit with its
+//!   Keccak-f block). A scalar is 24 bytes, big-endian (`c2`, `c1`, `c0`); a commitment's root is its two 16-byte
+//!   halves (`c1`, `c0`), so it has one encoding. The seed is SHAKE256-320 of a 16-byte name, the 40-byte contract IV
+//!   and the public input's 32 bytes. The next state is SHAKE256-320 of the message ([`STATE_BYTES`]); the challenge is
+//!   its low 192 bits (its bytes `16 .. 40`), limb 0 lowest. A wide draw ([`Channel::sample_wide`], π1-rec4's) takes
+//!   up to five challenges from one such hash: challenge `k` is the sponge's rate bytes `16 + 24k .. 40 + 24k` after
+//!   its last permutation, past the state for `k ≥ 1`.
+//! - [`ChainWriter`] is the prover's side of the same chain.
 //! - The recorder ([`crate::evm::record`]) is a channel too: it records the graph the contract is compiled from.
 
 use crate::field::{E, ZERO};
 use crate::multilinear::poly_eval;
 use crate::scalar::Scalar;
 use crate::{VerifierError, require};
+use primitives::hash::RATE;
 
 /// Where the walk reads the proof and draws challenges, and where it states what it checks.
 pub trait Channel<S: Scalar> {
@@ -30,16 +32,11 @@ pub trait Channel<S: Scalar> {
         (0..count).map(|_| self.next_scalar()).collect()
     }
 
-    /// A commitment: its root's two 128-bit halves, low first.
+    /// A commitment's root ([`ROOT_BYTES`], leanPCS's SHAKE256-320 digest) as two elements: its bytes `0..16` as a
+    /// 128-bit one, then its bytes `16..40` as a scalar ([`root_halves`]).
     fn next_root(&mut self) -> Result<[S; 2], VerifierError>;
 
     fn sample(&mut self) -> S;
-
-    /// A challenge of [`NARROW_BITS`] bits (π1-rec2's batching sumcheck, `docs/leanvm/rec/SPEC-REC.md` §12): the
-    /// hash's low 160 bits instead of 192, so that its 24 calldata bytes start with four zeros.
-    fn sample_narrow(&mut self) -> S {
-        unimplemented!("this channel draws no narrow challenges")
-    }
 
     fn samples(&mut self, count: usize) -> Vec<S> {
         (0..count).map(|_| self.sample()).collect()
@@ -56,31 +53,17 @@ pub trait Channel<S: Scalar> {
         unimplemented!("this channel reads no packed integers")
     }
 
-    /// A narrow element ([`NARROW_BITS`] bits, `c2 < 2^32`) as its low 20 bytes, big-endian (`c2`'s low four bytes,
-    /// `c1`, `c0`): another proof's [`Channel::sample_narrow`] challenge carried as public data without its four zero
-    /// bytes (`docs/leanvm/rec/SPEC-REC.md` §2.4.6). Absorbed like every byte of the stream.
-    fn next_narrow(&mut self) -> Result<S, VerifierError> {
-        unimplemented!("this channel reads no narrow elements")
-    }
-
-    /// The next word of the transaction's frame of PCS claims that the verifier reads (not the stream's: the seed
-    /// hashes it after the public input), as the statement's four big-endian 64-bit words.
-    fn next_frame(&mut self) -> Result<[S; 4], VerifierError> {
-        unimplemented!("this channel reads no frame words")
-    }
-
-    /// `count` challenges (at most [`WIDE_MAX`]) from one Keccak-256 of the state and the bytes since the last
-    /// challenge, as [`Channel::sample`] hashes them: the sponge's whole rate after its last permutation
-    /// ([`keccak256_rate`]), challenge `k` its bytes `8 + 24k .. 32 + 24k` ([`challenge_at`]). Challenge 0 is
-    /// [`Channel::sample`]'s and the state becomes the digest, as there (π1-rec4, `FsShape::Rec4`:
-    /// `docs/leanvm/univariate/SPEC.md` §14.4).
+    /// `count` challenges (at most [`WIDE_MAX`]) from one hash of the state and the bytes since the last challenge,
+    /// as [`Channel::sample`] hashes them: the sponge's whole rate after its last permutation ([`chain_rate`]),
+    /// challenge `k` its bytes `16 + 24k .. 40 + 24k` ([`challenge_at`]). Challenge 0 is [`Channel::sample`]'s and the
+    /// state becomes the rate's first [`STATE_BYTES`], as there (π1-rec4's wide draws, `docs/pi1.md`).
     fn sample_wide(&mut self, _count: usize) -> Vec<S> {
         unimplemented!("this channel draws no wide challenges")
     }
 }
 
-/// What draws challenges: a verifier's [`Channel`], or the prover's [`KeccakWriter`] (the same chain), so that the
-/// Fiat–Shamir shapes' runs of challenges ([`FsShape::draw`], `leanvm_univariate`'s draws) are written once for both.
+/// What draws challenges: a verifier's [`Channel`], or the prover's [`ChainWriter`] (the same chain), so that the
+/// runs of challenges (`leanvm_univariate`'s draws) are written once for both.
 pub trait Draws<S: Scalar> {
     /// One challenge ([`Channel::sample`]).
     fn one(&mut self) -> S;
@@ -98,7 +81,7 @@ impl<S: Scalar, C: Channel<S>> Draws<S> for C {
     }
 }
 
-impl Draws<E> for KeccakWriter {
+impl Draws<E> for ChainWriter {
     fn one(&mut self) -> E {
         self.sample()
     }
@@ -108,100 +91,48 @@ impl Draws<E> for KeccakWriter {
     }
 }
 
-/// Keccak-256's rate in bytes.
-pub const RATE_BYTES: usize = 136;
+/// The chain's state: [`chain_rate`]'s first 40 bytes, SHAKE256-320 of the message.
+pub const STATE_BYTES: usize = 40;
 
-/// The most challenges one wide draw gives ([`Channel::sample_wide`]): five of 24 bytes in the rate's bytes `8 .. 128`.
+/// An IV the seed hashes: SHAKE256-320 of the deployment's constants ([`chain_seed`]), as the chain's states.
+pub type Iv = [u8; STATE_BYTES];
+
+/// No step of the chain absorbs exactly 40 bytes of data: its input, the state and the data, is then never 80 bytes, a
+/// leanPCS Merkle parent's input (the chain is the same SHAKE256 as leanPCS's hashes, with no tag between them; the
+/// separation from the trees rests on the lengths, and on the random-permutation model for the rest).
+const STEP_LENGTHS: &str = "a chain step of 40 bytes of data: the input of a leanPCS Merkle parent";
+
+/// Asserts the rule above on a chain step absorbing `data_len` bytes of data (after the 40-byte state): in
+/// [`wide_draw`], every native step's, and in `Graph::assert_chain`, the recorded graph's, from which the contract and
+/// π2's circuit are compiled.
+pub fn assert_step_length(data_len: usize) {
+    assert_ne!(data_len, STATE_BYTES, "{STEP_LENGTHS}");
+}
+
+/// The most challenges one wide draw gives ([`Channel::sample_wide`]): five of 24 bytes in the rate's bytes `16 .. 136`.
 pub const WIDE_MAX: usize = 5;
 
-/// Keccak-256's sponge on `data` (pad10*1 with Keccak's `0x01`, capacity 512), and its whole rate after the last
-/// permutation: 136 bytes, lanes 0 … 16 little-endian, whose first 32 are `keccak256(data)`.
-pub fn keccak256_rate(data: &[u8]) -> [u8; RATE_BYTES] {
-    let mut padded = data.to_vec();
-    padded.push(0x01);
-    padded.resize(padded.len().div_ceil(RATE_BYTES) * RATE_BYTES, 0);
-    *padded.last_mut().expect("a block") |= 0x80;
-    let mut state = [0u64; 25];
-    for block in padded.chunks(RATE_BYTES) {
-        for (lane, bytes) in state.iter_mut().zip(block.chunks(8)) {
-            *lane ^= u64::from_le_bytes(bytes.try_into().expect("8 bytes"));
-        }
-        primitives::hash::keccak_f(&mut state);
-    }
-    let mut out = [0u8; RATE_BYTES];
-    for (bytes, lane) in out.chunks_mut(8).zip(&state) {
-        bytes.copy_from_slice(&lane.to_le_bytes());
-    }
+/// **The chain's hash**: SHAKE256 of `parts` concatenated, its first [`RATE`] output bytes (the rate after the last
+/// permutation). The next state is its first [`STATE_BYTES`] (SHAKE256-320), the challenges its bytes
+/// `16 + 24k .. 40 + 24k` ([`challenge_at`]). Every chain step and seed goes through here.
+pub fn chain_rate(parts: &[&[u8]]) -> [u8; RATE] {
+    let mut out = [0; RATE];
+    primitives::hash::shake256(parts, &mut out);
     out
 }
 
-/// Challenge `k` of a wide draw's rate `out`: its bytes `8 + 24k .. 32 + 24k` read as [`challenge_of`] reads a state's
-/// `8 .. 32` (limb 0 the last eight, big-endian), so challenge 0 is the digest's.
-pub fn challenge_at(out: &[u8; RATE_BYTES], k: usize) -> E {
+/// The state a chain hash leaves: its rate's first [`STATE_BYTES`].
+pub fn state_of(out: &[u8; RATE]) -> [u8; STATE_BYTES] {
+    out[..STATE_BYTES].try_into().expect("40 bytes")
+}
+
+/// Challenge `k` of a chain hash's rate `out`: its bytes `16 + 24k .. 40 + 24k`, big-endian, limb 0 the last eight;
+/// challenge 0 is [`challenge_of`] of the state.
+pub fn challenge_at(out: &[u8; RATE], k: usize) -> E {
     assert!(k < WIDE_MAX, "five challenges a wide draw");
-    let at = 24 * k;
-    let limb = |i: usize| u64::from_be_bytes(out[at + 24 - 8 * i..at + 32 - 8 * i].try_into().unwrap());
+    let at = 16 + 24 * k;
+    let limb = |i: usize| u64::from_be_bytes(out[at + 16 - 8 * i..at + 24 - 8 * i].try_into().unwrap());
     E::new(limb(0), limb(1), limb(2))
-}
-
-/// The verifier's Fiat–Shamir shape: which runs of challenges are drawn one by one, and which derived
-/// (`docs/leanvm/rec/SPEC-REC.md` §1.4). The discriminant is the shape's code in the contract's IV
-/// (`leanvm_univariate`'s `variant_bytes`, which the Lean reads); codes 1 and 2 were π1-rec's and π1-rec2's, which
-/// no variant uses any more.
-///
-/// Two runs may be derived: Flock's zerocheck eq point after its seven fixed coordinates (`flock_min`), and the bus's
-/// tuple weights `α` (`crates/leanvm/univariate`'s `reduce`). Every other challenge is drawn in every shape, and the
-/// stream, the claims and their points' structure are the same; only the challenges' values differ.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum FsShape {
-    /// Every challenge drawn, one Keccak-256 each: leanVM's shape, the main line's.
-    #[default]
-    Main = 0,
-    /// `π1-rec3`'s (SPEC-REC.md §1.4, §12, univariate `SPEC.md` §14.1): in each of the two runs, the first challenge
-    /// `c` is drawn and the others are `c², c⁴, …`, each the square of the one before (no hash); the batching
-    /// sumcheck's challenges are of [`NARROW_BITS`] bits ([`Channel::sample_narrow`]: the claims' point, which the
-    /// recursion carries, has four zero bytes a coordinate) and take two variables a round ([`sumcheck_pairs_drawn`]):
-    /// one narrow challenge `z_j` a pair, the point's two coordinates [`pair_point`]`(z_j)`, so 14 challenges for 27
-    /// coordinates.
-    Rec3 = 3,
-    /// `π1-rec4`'s (`docs/leanvm/univariate/SPEC.md` §14.4): [`FsShape::Rec3`] with the challenges no message separates
-    /// drawn from one Keccak-f ([`Channel::sample_wide`]), and the ring switch's map drawn after `C2`'s commitment:
-    /// `α`'s `c`, `β`, `γ` and the zerocheck's `c` from the call that absorbs `C1`'s commitment; the slices absorbed
-    /// with `C2`'s commitment, then `t` and the map's `f_0 … f_3`; after the values at `t`, `ρ`, the batch's `λ` and
-    /// `f_4`, `f_5`. 106 Keccak-f in π1's transcript at the reference shape instead of 116.
-    Rec4 = 4,
-}
-
-/// The bits of a narrow challenge: its top limb's low 32 (`c2 < 2^32`). Soundness: a sumcheck round of degree 2 errs
-/// with probability `2/2^160`; the paired batch, 27 rounds over `C1`'s and `C2`'s lists (`2^24.3`), at `2^-130`.
-pub const NARROW_BITS: usize = 160;
-
-/// The narrow challenge of a hash's challenge: its limb 2 cut to 32 bits.
-pub fn narrow(x: E) -> E {
-    E::new(x.c0, x.c1, x.c2 & 0xFFFF_FFFF)
-}
-
-impl FsShape {
-    /// A run of `count` challenges: drawn one by one ([`FsShape::Main`]), or the first drawn and each next the square
-    /// of the one before (π1-rec3, π1-rec4).
-    pub fn draw<S: Scalar>(self, draws: &mut impl Draws<S>, count: usize) -> Vec<S> {
-        match self {
-            FsShape::Main => (0..count).map(|_| draws.one()).collect(),
-            FsShape::Rec3 | FsShape::Rec4 if count == 0 => Vec::new(),
-            FsShape::Rec3 | FsShape::Rec4 => squares(draws.one(), count),
-        }
-    }
-
-    /// The batching sumcheck takes two variables a round with narrow challenges ([`sumcheck_pairs_drawn`],
-    /// [`NARROW_BITS`]); on the main line, one variable a round with whole challenges.
-    pub fn paired_batch(self) -> bool {
-        self != FsShape::Main
-    }
-
-    /// The challenges no message separates come from one wide draw ([`Channel::sample_wide`]; π1-rec4).
-    pub fn wide(self) -> bool {
-        self == FsShape::Rec4
-    }
 }
 
 /// `first, first², first⁴, …`: `count` terms, each the square of the one before (no square past the last, so that a
@@ -238,29 +169,14 @@ pub fn sumcheck_round_poly<S: Scalar>(
 
 pub fn sumcheck<S: Scalar>(
     transcript: &mut impl Channel<S>,
-    claim: S,
-    count: usize,
-    equalities: &[Option<S>],
-) -> Result<(Vec<S>, S), VerifierError> {
-    sumcheck_drawn(transcript, claim, count, equalities, false)
-}
-
-/// [`sumcheck`], its challenges narrow ([`Channel::sample_narrow`]) when `narrow`.
-pub fn sumcheck_drawn<S: Scalar>(
-    transcript: &mut impl Channel<S>,
     mut claim: S,
     count: usize,
     equalities: &[Option<S>],
-    narrow: bool,
 ) -> Result<(Vec<S>, S), VerifierError> {
     let mut point = Vec::with_capacity(equalities.len());
     for &equality in equalities {
         let message = sumcheck_round_poly(transcript, count, claim, equality)?;
-        let challenge = if narrow {
-            transcript.sample_narrow()
-        } else {
-            transcript.sample()
-        };
+        let challenge = transcript.sample();
         point.push(challenge);
         claim = poly_eval(&message, challenge);
     }
@@ -285,7 +201,11 @@ pub fn pair_point<S: Scalar>(z: S) -> [S; 2] {
 /// A pair's round polynomial `G` of degree `4 · degree` (`degree` the summand's in each variable): the transcript holds
 /// its monomial coefficients but `c_3`, which the claim gives. Over `V_2 = GF(4)` the power sum `Σ_x x^e` is 1 when
 /// `e > 0` and `3 | e`, else 0, so `Σ_(x ∈ V_2) G(x) = Σ_(e > 0, 3 | e) c_e`.
-fn pair_round_poly<S: Scalar>(transcript: &mut impl Channel<S>, degree: usize, claim: S) -> Result<Vec<S>, VerifierError> {
+fn pair_round_poly<S: Scalar>(
+    transcript: &mut impl Channel<S>,
+    degree: usize,
+    claim: S,
+) -> Result<Vec<S>, VerifierError> {
     let top = 4 * degree;
     assert!(top >= 3, "a pair's polynomial reaches x^3");
     let low = transcript.next_scalars(3)?;
@@ -299,44 +219,30 @@ fn pair_round_poly<S: Scalar>(transcript: &mut impl Channel<S>, degree: usize, c
     Ok([low, vec![c3], high].concat())
 }
 
-/// π1-pairs' batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1): `vars` variables of a summand of degree `degree`
+/// The paired batching sumcheck (`docs/pi1.md`): `vars` variables of a summand of degree `degree`
 /// in each, two at a time, low variables first. Pair `j`'s round polynomial is
 /// `G_j(X) = Σ_rest f(r_(<2j), y_0(X), y_1(X), rest)`, so that `Σ_(x ∈ V_2) G_j(x)` is the sum over the pair's four
 /// corners; one challenge `z_j` a pair, the point's coordinates `(y_0(z_j), y_1(z_j))` ([`pair_point`]). With `vars`
-/// odd, the last variable is an ordinary round ([`sumcheck`]'s). Returns the point and the last claim.
+/// odd, the last variable is an ordinary round ([`sumcheck`]'s). Every challenge is a whole element
+/// ([`Channel::sample`]). Returns the point, the challenges (a pair's `z_j`, then the last plain round's), and the
+/// last claim.
 pub fn sumcheck_pairs<S: Scalar>(
-    transcript: &mut impl Channel<S>,
-    claim: S,
-    degree: usize,
-    vars: usize,
-) -> Result<(Vec<S>, S), VerifierError> {
-    sumcheck_pairs_drawn(transcript, claim, degree, vars, false).map(|(point, _, end)| (point, end))
-}
-
-/// [`sumcheck_pairs`], its challenges narrow ([`Channel::sample_narrow`]) when `narrow` (π1-rec3, `FsShape::Rec3`):
-/// returns the point, the challenges (a pair's `z_j`, then the last plain round's), and the last claim.
-pub fn sumcheck_pairs_drawn<S: Scalar>(
     transcript: &mut impl Channel<S>,
     mut claim: S,
     degree: usize,
     vars: usize,
-    narrow: bool,
 ) -> Result<(Vec<S>, Vec<S>, S), VerifierError> {
     let mut point = Vec::with_capacity(vars);
     let mut challenges = Vec::with_capacity(vars.div_ceil(2));
     for _ in 0..vars / 2 {
         let message = pair_round_poly(transcript, degree, claim)?;
-        let z = if narrow {
-            transcript.sample_narrow()
-        } else {
-            transcript.sample()
-        };
+        let z = transcript.sample();
         point.extend(pair_point(z));
         challenges.push(z);
         claim = poly_eval(&message, z);
     }
     if vars % 2 == 1 {
-        let (last, end) = sumcheck_drawn(transcript, claim, degree + 1, &[None], narrow)?;
+        let (last, end) = sumcheck(transcript, claim, degree + 1, &[None])?;
         challenges.extend(&last);
         point.extend(last);
         claim = end;
@@ -353,35 +259,56 @@ pub fn scalar_bytes(x: E) -> [u8; 24] {
     bytes
 }
 
-/// A root's two 128-bit halves as the stream carries them ([`Channel::next_root`]: each 16-byte half big-endian, `c1`
-/// then `c0`), so that the stream's 32 bytes are the root's bytes as they are.
-pub fn root_halves(root: &[u8; 32]) -> [E; 2] {
+/// A commitment's root: leanPCS's SHAKE256-320 digest (`pcs_claim::lean_pcs::Root`).
+pub const ROOT_BYTES: usize = 40;
+
+/// A claim's hash: `h40("leanPCS-claim", claim)`, SHAKE256-320 of the tagged claim
+/// (`pcs_claim::lean_pcs::shake256_320`).
+pub const PAYLOAD_BYTES: usize = 40;
+pub const PAYLOAD_WORDS: usize = PAYLOAD_BYTES / 8;
+
+/// A root as the stream carries it ([`Channel::next_root`]): its bytes `0..16` big-endian as `c1` then `c0`, its
+/// bytes `16..40` as a scalar (`c2`, `c1`, `c0`), so that the stream's 40 bytes are the root's bytes as they are.
+pub fn root_halves(root: &[u8; ROOT_BYTES]) -> [E; 2] {
     let word = |at: usize| u64::from_be_bytes(root[at..at + 8].try_into().expect("8 bytes"));
-    [E::new(word(8), word(0), 0), E::new(word(24), word(16), 0)]
+    [E::new(word(8), word(0), 0), E::new(word(32), word(24), word(16))]
 }
 
-/// A 32-byte word as the statement reads it: four big-endian 64-bit words, each an element's low limb (the public
-/// input's words, low first; a frame word, [`Channel::next_frame`]).
+/// `bytes` as `N` big-endian 64-bit words, each an element's low limb.
+fn be_words<const N: usize>(bytes: &[u8]) -> [E; N] {
+    std::array::from_fn(|k| {
+        E::new(
+            u64::from_be_bytes(bytes[8 * k..8 * k + 8].try_into().expect("8 bytes")),
+            0,
+            0,
+        )
+    })
+}
+
+/// A frame payload's words: its big-endian 64-bit words, each an element's low limb.
+pub fn payload_words(payload: &[u8; PAYLOAD_BYTES]) -> [E; PAYLOAD_WORDS] {
+    be_words(payload)
+}
+
+/// A 32-byte word as the statement reads it (the public input's words, low first): four big-endian 64-bit words, each
+/// an element's low limb.
 pub fn statement_words(word: &[u8; 32]) -> [E; 4] {
-    std::array::from_fn(|k| E::new(u64::from_be_bytes(word[8 * k..8 * k + 8].try_into().expect("8 bytes")), 0, 0))
+    be_words(word)
 }
 
-/// The challenge a Keccak state gives: its low 192 bits, limb 0 lowest.
-pub fn challenge_of(state: &[u8; 32]) -> E {
-    let limb = |i: usize| u64::from_be_bytes(state[24 - 8 * i..32 - 8 * i].try_into().unwrap());
+/// The challenge a state gives: its low 192 bits (bytes `16 .. 40`), limb 0 lowest.
+pub fn challenge_of(state: &[u8; STATE_BYTES]) -> E {
+    let limb = |i: usize| u64::from_be_bytes(state[32 - 8 * i..40 - 8 * i].try_into().unwrap());
     E::new(limb(0), limb(1), limb(2))
 }
 
-pub fn keccak256(data: &[u8]) -> [u8; 32] {
-    revm::primitives::keccak256(data).0
+/// The chain's seed of a label, `parts` concatenated (π1's: its 16-byte name, the 40-byte contract IV and the public
+/// input): SHAKE256-320 of it.
+pub fn chain_seed(parts: &[&[u8]]) -> [u8; STATE_BYTES] {
+    state_of(&chain_rate(parts))
 }
 
-/// The Keccak chain's seed: the hash of the name, the program's IV and the public input.
-pub fn keccak_seed(name: &[u8; 16], iv: &[u8; 32], public_input: &[u8; 32]) -> [u8; 32] {
-    keccak256(&[&name[..], iv, public_input].concat())
-}
-
-/// What a [`KeccakChannel`] does with the identities the verifier requires.
+/// What a [`ChainChannel`] does with the identities the verifier requires.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Checks {
     /// Fail on the first that does not hold.
@@ -408,34 +335,32 @@ impl Checks {
     }
 }
 
-/// A wide draw on the message `input` (the state, then the bytes since the last challenge): the next state (the
-/// digest) and `count` challenges ([`Channel::sample_wide`]).
-pub fn wide_draw(input: &[u8], count: usize) -> ([u8; 32], Vec<E>) {
+/// A chain step from `state` on `data`, the bytes since the last challenge: the next state and `count` challenges
+/// ([`Channel::sample_wide`]; one for [`Channel::sample`]).
+pub fn wide_draw(state: &[u8; STATE_BYTES], data: &[u8], count: usize) -> ([u8; STATE_BYTES], Vec<E>) {
     assert!((1..=WIDE_MAX).contains(&count), "one to five challenges a wide draw");
-    let out = keccak256_rate(input);
-    (out[..32].try_into().expect("32 bytes"), (0..count).map(|k| challenge_at(&out, k)).collect())
+    assert_step_length(data.len());
+    let out = chain_rate(&[state, data]);
+    (state_of(&out), (0..count).map(|k| challenge_at(&out, k)).collect())
 }
 
 /// The contract's chain, verifier side: the stream as calldata bytes.
-pub struct KeccakChannel<'a> {
+pub struct ChainChannel<'a> {
     data: &'a [u8],
     cursor: usize,
     absorbed: usize,
-    state: [u8; 32],
+    state: [u8; STATE_BYTES],
     pub checks: Checks,
-    /// The frame words [`Channel::next_frame`] reads, in order (the seed hashed them).
-    pub frame: Vec<[u8; 32]>,
 }
 
-impl<'a> KeccakChannel<'a> {
-    pub fn new(seed: [u8; 32], stream: &'a [u8], checks: Checks) -> Self {
+impl<'a> ChainChannel<'a> {
+    pub fn new(seed: [u8; STATE_BYTES], stream: &'a [u8], checks: Checks) -> Self {
         Self {
             data: stream,
             cursor: 0,
             absorbed: 0,
             state: seed,
             checks,
-            frame: Vec::new(),
         }
     }
 
@@ -454,7 +379,7 @@ impl<'a> KeccakChannel<'a> {
     }
 }
 
-impl Channel<E> for KeccakChannel<'_> {
+impl Channel<E> for ChainChannel<'_> {
     fn next_scalar(&mut self) -> Result<E, VerifierError> {
         let bytes = self.take::<24>()?;
         let limb = |i: usize| u64::from_be_bytes(bytes[16 - 8 * i..24 - 8 * i].try_into().unwrap());
@@ -462,29 +387,19 @@ impl Channel<E> for KeccakChannel<'_> {
     }
 
     fn next_root(&mut self) -> Result<[E; 2], VerifierError> {
-        let mut half = || -> Result<E, VerifierError> {
-            let bytes = self.take::<16>()?;
-            let limb = |i: usize| u64::from_be_bytes(bytes[8 - 8 * i..16 - 8 * i].try_into().unwrap());
-            Ok(E::new(limb(0), limb(1), 0))
-        };
-        Ok([half()?, half()?])
+        let bytes = self.take::<16>()?;
+        let limb = |i: usize| u64::from_be_bytes(bytes[8 - 8 * i..16 - 8 * i].try_into().unwrap());
+        let head = E::new(limb(0), limb(1), 0);
+        Ok([head, self.next_scalar()?])
     }
 
     fn sample(&mut self) -> E {
-        let input = [&self.state[..], &self.data[self.absorbed..self.cursor]].concat();
-        self.absorbed = self.cursor;
-        self.state = keccak256(&input);
-        challenge_of(&self.state)
-    }
-
-    fn sample_narrow(&mut self) -> E {
-        narrow(self.sample())
+        self.sample_wide(1)[0]
     }
 
     fn sample_wide(&mut self, count: usize) -> Vec<E> {
-        let input = [&self.state[..], &self.data[self.absorbed..self.cursor]].concat();
+        let (state, challenges) = wide_draw(&self.state, &self.data[self.absorbed..self.cursor], count);
         self.absorbed = self.cursor;
-        let (state, challenges) = wide_draw(&input, count);
         self.state = state;
         challenges
     }
@@ -518,28 +433,17 @@ impl Channel<E> for KeccakChannel<'_> {
         self.cursor += bytes;
         Ok(E::new(data.iter().fold(0u64, |acc, &b| acc << 8 | b as u64), 0, 0))
     }
-
-    fn next_frame(&mut self) -> Result<[E; 4], VerifierError> {
-        require(!self.frame.is_empty(), VerifierError::StreamExhausted)?;
-        Ok(statement_words(&self.frame.remove(0)))
-    }
-
-    fn next_narrow(&mut self) -> Result<E, VerifierError> {
-        let bytes = self.take::<20>()?;
-        let word = |r: &[u8]| r.iter().fold(0u64, |acc, &b| acc << 8 | b as u64);
-        Ok(E::new(word(&bytes[12..20]), word(&bytes[4..12]), word(&bytes[0..4])))
-    }
 }
 
 /// The contract's chain, prover side: writes the calldata stream and draws the same challenges.
-pub struct KeccakWriter {
+pub struct ChainWriter {
     pub stream: Vec<u8>,
     absorbed: usize,
-    state: [u8; 32],
+    state: [u8; STATE_BYTES],
 }
 
-impl KeccakWriter {
-    pub fn new(seed: [u8; 32]) -> Self {
+impl ChainWriter {
+    pub fn new(seed: [u8; STATE_BYTES]) -> Self {
         Self {
             stream: Vec::new(),
             absorbed: 0,
@@ -551,14 +455,9 @@ impl KeccakWriter {
         self.stream.extend(scalar_bytes(x));
     }
 
-    /// A narrow element as its low 20 bytes ([`Channel::next_narrow`]).
-    pub fn send_narrow(&mut self, x: E) {
-        assert_eq!(x.c2 >> 32, 0, "a narrow element");
-        self.stream.extend(&scalar_bytes(x)[4..]);
-    }
-
-    /// A commitment's root, its 32 bytes as they are ([`Channel::next_root`] reads them as [`root_halves`]).
-    pub fn send_root(&mut self, root: &[u8; 32]) {
+    /// A commitment's root, its [`ROOT_BYTES`] bytes as they are ([`Channel::next_root`] reads them as
+    /// [`root_halves`]).
+    pub fn send_root(&mut self, root: &[u8; ROOT_BYTES]) {
         self.stream.extend(root);
     }
 
@@ -569,22 +468,13 @@ impl KeccakWriter {
     }
 
     pub fn sample(&mut self) -> E {
-        let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
-        self.absorbed = self.stream.len();
-        self.state = keccak256(&input);
-        challenge_of(&self.state)
-    }
-
-    /// [`Channel::sample_narrow`]'s challenge.
-    pub fn sample_narrow(&mut self) -> E {
-        narrow(self.sample())
+        self.sample_wide(1)[0]
     }
 
     /// [`Channel::sample_wide`]'s challenges.
     pub fn sample_wide(&mut self, count: usize) -> Vec<E> {
-        let input = [&self.state[..], &self.stream[self.absorbed..]].concat();
+        let (state, challenges) = wide_draw(&self.state, &self.stream[self.absorbed..], count);
         self.absorbed = self.stream.len();
-        let (state, challenges) = wide_draw(&input, count);
         self.state = state;
         challenges
     }
@@ -596,54 +486,56 @@ mod tests {
 
     #[test]
     fn writer_and_channel_agree() {
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 32], &[9; 32]);
-        let mut writer = KeccakWriter::new(seed);
+        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
-        let root: [u8; 32] = std::array::from_fn(|i| i as u8 * 7 + 1);
+        let root: [u8; ROOT_BYTES] = std::array::from_fn(|i| i as u8 * 7 + 1);
         writer.send_root(&root);
         let a = writer.sample();
         let b = writer.sample();
         writer.send(E::new(5, 6, 7));
         let c = writer.sample();
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
         assert_eq!(channel.next_scalar(), Ok(E::new(8, 0, 0)));
         assert_eq!(channel.next_root(), Ok(root_halves(&root)));
         assert_eq!((channel.sample(), channel.sample()), (a, b));
         assert_eq!(channel.next_scalar(), Ok(E::new(5, 6, 7)));
         assert_eq!(channel.sample(), c);
         assert_eq!(channel.finish(), Ok(()));
-        assert_eq!(writer.stream.len(), 24 + 32 + 24);
+        assert_eq!(writer.stream.len(), 24 + ROOT_BYTES + 24);
     }
 
-    /// The wide draw's rate starts with Keccak-256's digest at every padding case (a block's last byte holding both
-    /// padding bits, an exact block, several blocks), its challenge 0 is `sample`'s, and the writer and the channel
-    /// agree on wide draws.
+    /// The chain's hash is SHAKE256 (its known answer on the empty message: 64 bytes, past one 40-byte state), at every
+    /// padding case (a block's last byte holding both padding bits, an exact block, several blocks) challenge 0 is the
+    /// state's and the five challenges distinct; the writer and the channel agree on wide draws.
     #[test]
-    fn wide_draws_extend_keccak256() {
+    fn wide_draws_extend_the_chain() {
+        let shake_empty = "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f\
+                           d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be";
+        let hex: String = chain_rate(&[])[..64].iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, shake_empty.replace(' ', ""));
         for len in [0usize, 1, 31, 32, 103, 104, 135, 136, 137, 271, 272, 1000] {
             let data: Vec<u8> = (0..len).map(|i| (i * 7 + 3) as u8).collect();
-            let out = keccak256_rate(&data);
-            assert_eq!(out[..32], keccak256(&data), "length {len}");
-            let state: [u8; 32] = out[..32].try_into().unwrap();
-            assert_eq!(challenge_at(&out, 0), challenge_of(&state));
+            let out = chain_rate(&[&data]);
+            assert_eq!(challenge_at(&out, 0), challenge_of(&state_of(&out)));
             let all: Vec<E> = (0..WIDE_MAX).map(|k| challenge_at(&out, k)).collect();
             assert!((0..WIDE_MAX).all(|j| (0..j).all(|i| all[i] != all[j])));
         }
-        let seed = keccak_seed(b"leanVM-flock-gas", &[7; 32], &[9; 32]);
-        let mut writer = KeccakWriter::new(seed);
+        let seed = chain_seed(&[b"leanVM-flock-gas", &[7; 40], &[9; 32]]);
+        let mut writer = ChainWriter::new(seed);
         writer.send(E::new(8, 0, 0));
         let a = writer.sample_wide(4);
         writer.send(E::new(5, 6, 7));
         let b = writer.sample();
         let c = writer.sample_wide(5);
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
         assert_eq!(channel.next_scalar(), Ok(E::new(8, 0, 0)));
         assert_eq!(channel.sample_wide(4), a);
         assert_eq!(channel.next_scalar(), Ok(E::new(5, 6, 7)));
         assert_eq!(channel.sample(), b);
         assert_eq!(channel.sample_wide(5), c);
         // Challenge 0 of a wide draw is the plain draw's, and the chain continues from the same state.
-        let mut plain = KeccakWriter::new(seed);
+        let mut plain = ChainWriter::new(seed);
         plain.send(E::new(8, 0, 0));
         assert_eq!(plain.sample(), a[0]);
         plain.send(E::new(5, 6, 7));
@@ -651,7 +543,11 @@ mod tests {
     }
 
     use crate::field::ONE;
-    use crate::multilinear::multilinear_eval;
+
+    /// A table's multilinear extension at `point`, low variable first.
+    fn multilinear_eval(table: &[E], point: &[E]) -> E {
+        point.iter().fold(table.to_vec(), |t, &r| fold(&t, r))[0]
+    }
 
     fn element(seed: &mut u64) -> E {
         let mut next = || {
@@ -699,13 +595,15 @@ mod tests {
     /// `Σ_i Π_t tables[t][i]` with each table's low variables bound by `bind`.
     fn sum_bound(tables: &[Vec<E>], bind: impl Fn(&[E]) -> Vec<E>) -> E {
         let bound: Vec<Vec<E>> = tables.iter().map(|t| bind(t)).collect();
-        (0..bound[0].len()).map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i])).fold(ZERO, |a, b| a + b)
+        (0..bound[0].len())
+            .map(|i| bound.iter().fold(ONE, |acc, t| acc * t[i]))
+            .fold(ZERO, |a, b| a + b)
     }
 
-    /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs`]' rounds (`degree` = the tables' count): each
+    /// The honest prover of `Σ_i Π_t tables[t][i]` in [`sumcheck_pairs`]'s rounds (`degree` = the tables' count): each
     /// pair's `G` from its values at `4 · degree + 1` points, interpolated, sent but `c_3`; a last single variable as
     /// [`sumcheck`] reads it (`c_0`, then `c_2 …`). Returns the point.
-    fn prove_pairs(writer: &mut KeccakWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
+    fn prove_pairs(writer: &mut ChainWriter, mut tables: Vec<Vec<E>>) -> Vec<E> {
         let degree = tables.len();
         let mut vars = tables[0].len().trailing_zeros() as usize;
         let mut point = Vec::new();
@@ -764,19 +662,23 @@ mod tests {
     fn pairs_are_complete_and_sound() {
         for (degree, vars) in [(2, 10), (2, 11), (3, 7), (1, 6), (2, 1)] {
             let mut seed = 0x9a12_5eed ^ (degree * 100 + vars) as u64;
-            let tables: Vec<Vec<E>> =
-                (0..degree).map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect()).collect();
+            let tables: Vec<Vec<E>> = (0..degree)
+                .map(|_| (0..1 << vars).map(|_| element(&mut seed)).collect())
+                .collect();
             let claim = sum_bound(&tables, |t| t.to_vec());
-            let bytes = keccak_seed(b"sumcheck pairs 1", &[degree as u8; 32], &[vars as u8; 32]);
-            let mut writer = KeccakWriter::new(bytes);
+            let bytes = chain_seed(&[b"sumcheck pairs 1", &[degree as u8; 40], &[vars as u8; 32]]);
+            let mut writer = ChainWriter::new(bytes);
             let point = prove_pairs(&mut writer, tables.clone());
-            assert_eq!(writer.stream.len(), 24 * ((vars / 2) * 4 * degree + (vars % 2) * degree));
-            let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r).unwrap());
+            assert_eq!(
+                writer.stream.len(),
+                24 * ((vars / 2) * 4 * degree + (vars % 2) * degree)
+            );
+            let product_at = |r: &[E]| tables.iter().fold(ONE, |acc, t| acc * multilinear_eval(t, r));
             let run = |stream: &[u8], claim: E| {
-                let mut channel = KeccakChannel::new(bytes, stream, Checks::Enforce);
-                let out = sumcheck_pairs(&mut channel, claim, degree, vars).unwrap();
+                let mut channel = ChainChannel::new(bytes, stream, Checks::Enforce);
+                let (point, _, last) = sumcheck_pairs(&mut channel, claim, degree, vars).unwrap();
                 channel.finish().unwrap();
-                out
+                (point, last)
             };
             let (r, last) = run(&writer.stream, claim);
             assert_eq!(r, point, "degree {degree}, {vars} variables");
@@ -787,14 +689,18 @@ mod tests {
                 let mut stream = writer.stream.clone();
                 stream[24 * k + 23] ^= 1;
                 let (r, last) = run(&stream, claim);
-                assert_ne!(last, product_at(&r), "degree {degree}, {vars} variables: scalar {k} flipped");
+                assert_ne!(
+                    last,
+                    product_at(&r),
+                    "degree {degree}, {vars} variables: scalar {k} flipped"
+                );
             }
         }
     }
 
-    /// What the batching sumcheck costs π2 (`docs/leanvm/rec/SPEC-REC.md` §12 item 8), recorded: over the batch's 27
+    /// What the batching sumcheck costs π2 (`docs/recursion.md` item 8), recorded: over the batch's 27
     /// variables at degree 2, the paired rounds take as many Keccak-f permutations as the plain ones (a pair's 8 scalars
-    /// and the state are 224 bytes, two blocks; a plain round's 2 and the state 80, one), 14 challenges instead of 27,
+    /// and the state are 232 bytes, two blocks; a plain round's 2 and the state 88, one), 14 challenges instead of 27,
     /// and these operations.
     #[test]
     fn pairs_cost_what_the_plain_rounds_do_in_permutations() {
@@ -804,7 +710,8 @@ mod tests {
                 let mut recorder = Recorder::new();
                 let claim = recorder.next_scalar().unwrap();
                 let (point, last) = if paired {
-                    sumcheck_pairs(&mut recorder, claim, 2, 27).unwrap()
+                    let (point, _, last) = sumcheck_pairs(&mut recorder, claim, 2, 27).unwrap();
+                    (point, last)
                 } else {
                     sumcheck(&mut recorder, claim, 3, &[None; 27]).unwrap()
                 };
@@ -815,7 +722,9 @@ mod tests {
             let (mut perms, mut lows, mut adds, mut muls, mut squares, mut by_const) = (0, 0, 0, 0, 0, 0);
             for node in &graph.nodes {
                 match *node {
-                    Node::Hash(_, from, to) => perms += (32 + (to - from) as usize) / 136 + 1,
+                    Node::Hash(_, from, to) => {
+                        perms += primitives::hash::permutations(STATE_BYTES + (to - from) as usize)
+                    }
                     Node::Low(_) => lows += 1,
                     Node::Add(..) => adds += 1,
                     Node::Mul(a, b) if is_const(a) || is_const(b) => by_const += 1,

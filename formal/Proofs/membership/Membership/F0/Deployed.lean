@@ -1,0 +1,127 @@
+-- New here: F0's end statements on `Spec.Membership`, from the ported `PaddedDeployed`, `PaddedCircuit` and `SigmaEq`.
+module
+
+public import Membership.F0.Padded.Pole
+public import Membership.F0.SigmaEq
+public import Membership.Statement
+import Base.Facts
+
+@[expose] public section
+
+/-!
+# F0: the deployed circuit on the half domain
+
+On the deployed circuit `Spec.Membership.membership logRows` (`2^22` rows) and its padded wiring
+(`Spec.Membership.paddedSigma`, `half::padded_sigma`):
+
+* **`wiring`**: the padded wiring as F1's `Wiring` on the cells `R' × Fin 4` (`idx_sigma`: a cell's successor is
+  `paddedSigma`'s at its number), the pins the `V` cells of the anchors `0 … 10` (`idx_pinCell`);
+* **`deployedParams`**: the half domain on the statement's Cantor basis with that wiring, its labels `half::label`'s;
+* **`relation_of_sat`**: cells satisfying `deployedParams.Sat` at the statement's pinned values (`stmtOf`: its five
+  words, then `0`, `1`, `3`) spell a witness of the statement (`witnessOfCells`: the input rows' `V` cells read
+  `= 1`, in `membershipInputs`'s order), for a `40`-byte message;
+* **`p5z_deployed`**: the pole condition (P5z) of the deployed wiring, by the circuit's structure.
+-/
+
+open Finset
+
+namespace Membership.F0
+
+open Base.Ntt
+
+open Spec.Membership Spec.Field
+open Membership.F1 (Cell)
+
+/-! ## The wiring and the instance -/
+
+/-- **The deployed wiring** on the half domain's cells: the padded σ, the pins the anchors' `V` cells. -/
+noncomputable def wiring : Membership.F1.Wiring R' := PaddedDeployed.wiring5
+
+/-- A cell's successor is the padded wiring's at the cell's number. -/
+theorem idx_sigma (i : Cell R') : idx (wiring.σ i) = (paddedSigma (membership logRows)).getD (idx i) 0 := by
+  show idx (PaddedDeployed.sigma5 i) = _
+  rw [PaddedDeployed.idx_sigma5, PaddedCircuit.sigP_def, show logRows = 22 from rfl, SigmaEq.paddedSigma_agree]
+
+/-- Pin `k`'s cell is anchor `k`'s `V` cell. -/
+theorem idx_pinCell (k : Fin Membership.F1.pinCount) : idx (wiring.pinCell k) = 4 * k + 3 :=
+  PaddedDeployed.idx_pinCell k
+
+/-- **The deployed instance**: the half domain on the statement's basis, `2^22` rows, the padded wiring. -/
+noncomputable def deployedParams : Membership.F1.Params K :=
+  Membership.F1.Params.ofCantor cB 22 (by decide) wiring
+
+/-- **(P5z)** of the deployed wiring, proved from the circuit's structure. -/
+theorem p5z_deployed : deployedParams.P5z := PaddedDeployed.p5z_deployed
+
+/-! ## The relation -/
+
+/-- **The witness the cells spell**: the input rows' `V` cells, read `= 1`, in `membershipInputs`'s order
+(`x`'s `256` bits, then each level's sibling's `320` bits and its direction). -/
+noncomputable def witnessOfCells (w : Cell R' → K) : Witness :=
+  let bit (k : ℕ) : Bool := decide (PaddedDeployed.wIdx w (4 * (membership logRows).inputs.getD k 0 + 3) = 1)
+  ⟨PcsCircuit.bytesOfBits 32 bit,
+    (List.range depth).map fun i => PcsCircuit.bytesOfBits 40 fun j => bit (256 + 321 * i + j),
+    PcsCircuit.bitsToNat ((List.range depth).map fun i => bit (256 + 321 * i + 320))⟩
+
+/-- A fold over `zipIdx` is a fold over the indices. -/
+theorem foldl_zipIdx {α β : Type} (G : β → α × ℕ → β) (d : α) :
+    ∀ (L : List α) (n : ℕ) (a : β),
+      (L.zipIdx n).foldl G a = (List.range' n L.length).foldl (fun acc i => G acc (L.getD (i - n) d, i)) a
+  | [], _, _ => rfl
+  | x :: L, n, a => by
+    rw [List.zipIdx_cons, List.foldl_cons, foldl_zipIdx G d L (n + 1), List.length_cons, List.range'_succ,
+      List.foldl_cons, Nat.sub_self, List.getD_cons_zero]
+    refine Base.foldl_congr_mem _ _ _ _ fun i hi b => ?_
+    have hi' := (List.mem_range'_1.mp hi).1
+    rw [show i - n = (i - (n + 1)) + 1 by omega, List.getD_cons_succ]
+
+/-- **The secret's root is the witness's**, for `32` siblings. -/
+theorem secret_root_eq (sec : PcsCircuit.Secret) (h : sec.siblings.length = 32) :
+    sec.root = (⟨sec.x, sec.siblings, sec.directions⟩ : Witness).root := by
+  unfold Witness.root PcsCircuit.Secret.root
+  rw [foldl_zipIdx _ [] _ 0, h, ← List.range_eq_range']
+  rfl
+
+theorem secretOfBits_siblings_length (B : ℕ → Bool) : (PcsCircuit.secretOfBits B).siblings.length = 32 := by
+  simp [PcsCircuit.secretOfBits, PcsCircuit.depth]
+
+theorem secretOfBits_sibling_length (B : ℕ → Bool) :
+    ∀ sib ∈ (PcsCircuit.secretOfBits B).siblings, sib.length = 40 := by
+  intro sib hs
+  simp only [PcsCircuit.secretOfBits, List.mem_map, List.mem_range] at hs
+  obtain ⟨i, -, rfl⟩ := hs
+  exact PcsCircuit.bytesOfBits_length _ _
+
+theorem secretOfBits_directions_lt (B : ℕ → Bool) : (PcsCircuit.secretOfBits B).directions < 2 ^ depth := by
+  have := PcsCircuit.bitsToNat_lt ((List.range PcsCircuit.depth).map fun i => B (256 + 321 * i + 320))
+  simpa [PcsCircuit.secretOfBits, PcsCircuit.depth, depth] using this
+
+/-- A secret of bits, read as a witness, is in the relation with a statement whose message is its own. -/
+theorem relation_of_secret {s : Statement} (B : ℕ → Bool) (em : (PcsCircuit.secretOfBits B).msg = s.msg) :
+    Relation s ⟨(PcsCircuit.secretOfBits B).x, (PcsCircuit.secretOfBits B).siblings,
+      (PcsCircuit.secretOfBits B).directions⟩ :=
+  ⟨PcsCircuit.bytesOfBits_length _ _, secretOfBits_siblings_length B, secretOfBits_sibling_length B,
+    secretOfBits_directions_lt B, by
+      rw [← em, PcsCircuit.Secret.msg, secret_root_eq _ (secretOfBits_siblings_length B)]; rfl⟩
+
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
+  Spec.Membership.membership PaddedDeployed.wIdx
+
+/-- **Cells satisfying the deployed instance at the statement's pinned values spell a witness of the statement**,
+for a `40`-byte message. -/
+theorem relation_of_sat {s : Statement} (hm : s.msg.length = 40) {w : Cell R' → K}
+    (h : deployedParams.Sat (stmtOf s) w) : Relation s (witnessOfCells w) := by
+  have em := PaddedDeployed.relation_of_sat_deployed5 hm w h
+  have hw : witnessOfCells w = ⟨(PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
+      (ChiClosed.qr.2.inputs.getD k 0)).x, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf (PaddedDeployed.wIdx w)
+      (ChiClosed.qr.2.inputs.getD k 0)).siblings, (PcsCircuit.secretOfBits fun k => ChiClosed.vOf
+      (PaddedDeployed.wIdx w) (ChiClosed.qr.2.inputs.getD k 0)).directions⟩ := by
+    unfold witnessOfCells
+    rw [show logRows = 22 from rfl, inputs_v5c, ChiClosed.inputs_eq]
+    rfl
+  rw [hw]
+  exact relation_of_secret _ em
+
+end Membership.F0
+
+end

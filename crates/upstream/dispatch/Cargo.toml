@@ -1,0 +1,16 @@
+# leanVM 6a633f64's `crates/dispatch` (written there by `crates/tiers/generate.sh`), without the CPU tiers'
+# copies of the prover (crates/upstream/README.md): the build's own prover, `base`, is the only tier.
+[package]
+name = "dispatch"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+isa.workspace = true
+verifier.workspace = true
+base = { package = "lean_vm_core", path = "../prover/lean_vm_core" }
+

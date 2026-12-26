@@ -1,0 +1,339 @@
+module
+
+public import Recursion.Complete.Needs.Stream
+public import Pi2.Sound.CommitFacts
+public import Pi2.Complete.Witness.Poly
+public import LeanPcs.Complete.Levels
+public import LeanPcs.Sound.PartialPoint
+public import Pi1.Complete.Bad.Bus.Unique.Root
+
+/-!
+# A witness is the one under its honest commitment's root
+
+leanPCS's honest commitment of `W`'s words, recomputed from hash answers `A` (`Pi2.Sound.honestCommitOf`), names one
+witness when `A` answers no two tagged SHAKE256-320 messages alike (`ShakeInj`): two witnesses of `N` words whose
+honest trees have one root are equal (`underRoot_unique`). The root's tree gives the leaves (`levelsOf_inj`,
+`rootOf_inj`), the leaves the level-`0` word's rows, the rows the words (`stackWordFast_inj`: each lane's additive
+transform undone stage by stage on its first `2^κ` positions, `nttStage_inj`), and the words the witness
+(`Pi2.Sound.valueAt_subsetSums`).
+-/
+
+@[expose] public section
+
+namespace Recursion.Complete
+
+open Spec Spec.Pi2 Spec.Field LeanPcs.Protocol LeanPcs.Field
+open Pi2.Complete.Alg (wWordsOf)
+open Spec.LeanPcs (Digest320)
+open Spec.Prover (Word)
+
+/-- **No two tagged SHAKE256-320 messages with one answer** among the answers `A`. -/
+def ShakeInj (A : Bytes → Option Digest320) : Prop :=
+  ∀ x y r, A (x ++ [LeanPcs.shakeTag]) = some r → A (y ++ [LeanPcs.shakeTag]) = some r → x = y
+
+theorem array_ext_getD {α : Type} {a b : Array α} {n : ℕ} (ha : a.size = n) (hb : b.size = n) (d : α)
+    (h : ∀ i < n, a.getD i d = b.getD i d) : a = b := by
+  refine Array.ext (ha.trans hb.symm) fun i h1 h2 ↦ ?_
+  have := h i (ha ▸ h1)
+  simpa [Array.getD_eq_getD_getElem?, h1, h2] using this
+
+/-! ## The tree -/
+
+theorem stackWordFast_len (μ R : ℕ) (stack : Array K) (x : ℕ) :
+    (Spec.Prover.stackWordFast μ R stack x).length = 64 := by
+  unfold Spec.Prover.stackWordFast Spec.Prover.stackWordFast.stackWordOf
+  simp
+
+section Tree
+
+variable {A : Bytes → Option Digest320} (hA : ShakeInj A)
+include hA
+
+/-- **A tree's levels are the ones under its root.** -/
+theorem levelsOf_inj : ∀ (k : ℕ) (L₁ L₂ : Array Digest320) (ls₁ ls₂ : List (Array Digest320)),
+    L₁.size = 2 ^ k → L₂.size = 2 ^ k →
+    Pi2.Sound.levelsOf A k L₁ = some ls₁ → Pi2.Sound.levelsOf A k L₂ = some ls₂ →
+    (ls₁.toArray.getD k #[]).getD 0 default = (ls₂.toArray.getD k #[]).getD 0 default → L₁ = L₂
+  | 0, L₁, L₂, ls₁, ls₂, h₁, h₂, e₁, e₂, hr => by
+    simp only [Pi2.Sound.levelsOf, Option.some.injEq] at e₁ e₂
+    subst e₁ e₂
+    refine array_ext_getD h₁ h₂ default fun i hi ↦ ?_
+    simp only [pow_zero, Nat.lt_one_iff] at hi
+    subst hi
+    simpa using hr
+  | k + 1, L₁, L₂, ls₁, ls₂, h₁, h₂, e₁, e₂, hr => by
+    simp only [Pi2.Sound.levelsOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at e₁ e₂
+    obtain ⟨ps₁, hps₁, rest₁, hrest₁, e₁⟩ := e₁
+    obtain ⟨ps₂, hps₂, rest₂, hrest₂, e₂⟩ := e₂
+    obtain rfl : L₁ :: rest₁ = ls₁ := Option.some.inj e₁
+    obtain rfl : L₂ :: rest₂ = ls₂ := Option.some.inj e₂
+    rw [Pi1.Complete.Bad.getD_toArray_cons, Pi1.Complete.Bad.getD_toArray_cons] at hr
+    have hl₁ := Base.length_mapM_option hps₁
+    have hl₂ := Base.length_mapM_option hps₂
+    simp only [List.length_range] at hl₁ hl₂
+    have hp : ps₁.toArray = ps₂.toArray :=
+      levelsOf_inj k _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hrest₁ hrest₂ hr
+    have hp' : ps₁ = ps₂ := by simpa using hp
+    subst hp'
+    have f₁ := (Pi2.Sound.mapM_option_some_iff _ _ _).mp hps₁
+    have f₂ := (Pi2.Sound.mapM_option_some_iff _ _ _).mp hps₂
+    have hmsg : ∀ j < 2 ^ k, L₁.getD (2 * j) default = L₂.getD (2 * j) default ∧
+        L₁.getD (2 * j + 1) default = L₂.getD (2 * j + 1) default := by
+      intro j hj
+      have a₁ := List.forall₂_iff_get.mp f₁
+      have a₂ := List.forall₂_iff_get.mp f₂
+      have g₁ := a₁.2 j (by simpa using hj) (by rw [hl₁]; exact hj)
+      have g₂ := a₂.2 j (by simpa using hj) (by rw [hl₁]; exact hj)
+      simp only [List.get_eq_getElem, List.getElem_range] at g₁ g₂
+      have he := hA _ _ _ g₁ g₂
+      have hl : (Spec.LeanPcs.digestBytes (L₁.getD (2 * j) default)).length =
+          (Spec.LeanPcs.digestBytes (L₂.getD (2 * j) default)).length := by
+        rw [LeanPcs.digestBytes_length, LeanPcs.digestBytes_length]
+      obtain ⟨e1, e2⟩ := List.append_inj he hl
+      exact ⟨LeanPcs.digestBytes_injective e1, LeanPcs.digestBytes_injective e2⟩
+    refine array_ext_getD h₁ h₂ default fun i hi ↦ ?_
+    obtain ⟨j, rfl | rfl⟩ := Nat.even_or_odd' i
+    · exact (hmsg j (by rw [pow_succ] at hi; omega)).1
+    · exact (hmsg j (by rw [pow_succ] at hi; omega)).2
+
+/-- **A tree's leaves are the ones under its root.** -/
+theorem rootOf_inj {h : ℕ} {word₁ word₂ : Word} {r : Digest320} (h₁ : Pi2.Sound.rootOf A h word₁ = some r)
+    (h₂ : Pi2.Sound.rootOf A h word₂ = some r) {x : ℕ} (hx : x < 2 ^ h) :
+    PcsUse.leafBytes word₁ x = PcsUse.leafBytes word₂ x := by
+  simp only [Pi2.Sound.rootOf, Option.bind_eq_bind, Option.bind_eq_some_iff] at h₁ h₂
+  obtain ⟨ls₁, hls₁, lv₁, hlv₁, e₁⟩ := h₁
+  obtain ⟨ls₂, hls₂, lv₂, hlv₂, e₂⟩ := h₂
+  have hl₁ := Base.length_mapM_option hls₁
+  have hl₂ := Base.length_mapM_option hls₂
+  simp only [List.length_range] at hl₁ hl₂
+  have hL : ls₁.toArray = ls₂.toArray :=
+    levelsOf_inj hA h _ _ _ _ (by simpa using hl₁) (by simpa using hl₂) hlv₁ hlv₂
+      ((Option.some.inj e₁).trans (Option.some.inj e₂).symm)
+  have hL' : ls₁ = ls₂ := by simpa using hL
+  subst hL'
+  have a₁ := List.forall₂_iff_get.mp ((Pi2.Sound.mapM_option_some_iff _ _ _).mp hls₁)
+  have a₂ := List.forall₂_iff_get.mp ((Pi2.Sound.mapM_option_some_iff _ _ _).mp hls₂)
+  have g₁ := a₁.2 x (by simpa using hx) (by rw [hl₁]; exact hx)
+  have g₂ := a₂.2 x (by simpa using hx) (by rw [hl₁]; exact hx)
+  simp only [List.get_eq_getElem, List.getElem_range] at g₁ g₂
+  exact hA _ _ _ g₁ g₂
+
+end Tree
+
+/-! ## The level-`0` word -/
+
+/-- One stage of the additive transform, at a position. -/
+theorem nttStage_getD (N pi : ℕ) (hpi : 0 < pi) (tw a : Array K) {p : ℕ} (hp : p < 2 ^ N) (hN : 2 * pi ≤ 2 ^ N)
+    (hdvd : 2 * pi ∣ 2 ^ N) :
+    (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
+      a.getD (p / (2 * pi) * (2 * pi) + p % (2 * pi) % pi) 0 +
+        tw.getD (p / (2 * pi)) 0 * a.getD (p / (2 * pi) * (2 * pi) + pi + p % (2 * pi) % pi) 0 +
+        (if p % (2 * pi) < pi then 0 else a.getD (p / (2 * pi) * (2 * pi) + p % (2 * pi) % pi + pi) 0) := by
+  unfold Spec.Prover.nttStage.nttStageAt
+  rw [Base.Novel.getD_ofFn _ hp]
+  simp only
+  have hq : p / (2 * pi) * pi + p % (2 * pi) % pi < 2 ^ (N - 1) := by
+    obtain ⟨c, hc⟩ := hdvd
+    have hN1 : 2 ^ N = 2 * 2 ^ (N - 1) := by
+      rcases N with _ | N
+      · simp at hN; omega
+      · rw [pow_succ]; simp; ring
+    have hb : p / (2 * pi) < c := by
+      rw [Nat.div_lt_iff_lt_mul (by omega)]; rw [hc] at hp; linarith
+    have hj : p % (2 * pi) % pi < pi := Nat.mod_lt _ hpi
+    have : 2 ^ (N - 1) = c * pi := by rw [hN1] at hc; nlinarith
+    rw [this]
+    calc p / (2 * pi) * pi + p % (2 * pi) % pi < p / (2 * pi) * pi + pi := by omega
+      _ = (p / (2 * pi) + 1) * pi := by ring
+      _ ≤ c * pi := Nat.mul_le_mul_right _ hb
+  rw [Base.Novel.getD_ofFn _ hq]
+  simp only
+  have hd : (p / (2 * pi) * pi + p % (2 * pi) % pi) / pi = p / (2 * pi) := by
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ hpi, Nat.div_eq_of_lt (Nat.mod_lt _ hpi), zero_add]
+  have hm : (p / (2 * pi) * pi + p % (2 * pi) % pi) % pi = p % (2 * pi) % pi := by
+    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_mod]
+  rw [hd, hm]
+  split <;> ring_nf
+
+/-- **One stage undone on a prefix of whole blocks**: outputs agreeing below `M` (a multiple of the block `2 pi`)
+come from inputs agreeing below `M`. -/
+theorem nttStage_inj (N pi : ℕ) (hpi : 0 < pi) (tw a b : Array K) (M : ℕ) (hM : M ≤ 2 ^ N) (hMd : 2 * pi ∣ M)
+    (hN : 2 * pi ≤ 2 ^ N) (hdvd : 2 * pi ∣ 2 ^ N)
+    (h : ∀ p < M, (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw a).getD p 0 =
+      (Spec.Prover.nttStage.nttStageAt N pi (2 * pi) tw b).getD p 0) :
+    ∀ p < M, a.getD p 0 = b.getD p 0 := by
+  intro p0 hp0
+  set B := p0 / (2 * pi) with hB
+  set j := p0 % (2 * pi) % pi with hj
+  have hjpi : j < pi := Nat.mod_lt _ hpi
+  set lo := B * (2 * pi) + j with hlo
+  have hlo_lt : lo + pi < M := by
+    obtain ⟨c, hc⟩ := hMd
+    have hb : B < c := by rw [hB, Nat.div_lt_iff_lt_mul (by omega)]; rw [hc] at hp0; linarith
+    have : (B + 1) * (2 * pi) ≤ c * (2 * pi) := Nat.mul_le_mul_right _ hb
+    rw [hc]; nlinarith
+  -- The two positions `lo` and `lo + pi` of `p0`'s pair.
+  have hdl : lo / (2 * pi) = B := by
+    rw [hlo, Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt (by omega), zero_add]
+  have hml : lo % (2 * pi) = j := by
+    rw [hlo, Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt (by omega)]
+  have hdh : (lo + pi) / (2 * pi) = B := by
+    rw [hlo, show B * (2 * pi) + j + pi = (j + pi) + B * (2 * pi) by ring, Nat.add_mul_div_right _ _ (by omega),
+      Nat.div_eq_of_lt (by omega), zero_add]
+  have hmh : (lo + pi) % (2 * pi) = j + pi := by
+    rw [hlo, show B * (2 * pi) + j + pi = (j + pi) + B * (2 * pi) by ring, Nat.add_mul_mod_self_right,
+      Nat.mod_eq_of_lt (by omega)]
+  have hmh' : (j + pi) % pi = j := by rw [Nat.add_mod_right, Nat.mod_eq_of_lt hjpi]
+  have hjj : j % pi = j := Nat.mod_eq_of_lt hjpi
+  have sl := fun (x : Array K) ↦ nttStage_getD N pi hpi tw x (p := lo) (by omega) hN hdvd
+  have sh := fun (x : Array K) ↦ nttStage_getD N pi hpi tw x (p := lo + pi) (by omega) hN hdvd
+  rw [hdl, hml, hjj] at sl
+  rw [hdh, hmh, hmh'] at sh
+  simp only [hjpi, ite_true, add_zero] at sl
+  simp only [show ¬ j + pi < pi by omega, ite_false] at sh
+  have el := h lo (by omega)
+  have eh := h (lo + pi) (by omega)
+  rw [sl a, sl b] at el
+  rw [sh a, sh b] at eh
+  have h2 : (2 : K) = 0 := CharTwo.two_eq_zero
+  have hhi : a.getD (lo + pi) 0 = b.getD (lo + pi) 0 := by
+    have : B * (2 * pi) + j = lo := rfl
+    rw [this] at el eh
+    rw [show B * (2 * pi) + pi + j = lo + pi by omega] at el eh
+    linear_combination eh - el
+  have hlow : a.getD lo 0 = b.getD lo 0 := by
+    have : B * (2 * pi) + j = lo := rfl
+    rw [this, show B * (2 * pi) + pi + j = lo + pi by omega, hhi] at el
+    linear_combination el
+  have hp0' : p0 = lo ∨ p0 = lo + pi := by
+    have h' : B * (2 * pi) + p0 % (2 * pi) = p0 := by rw [hB, mul_comm]; exact Nat.div_add_mod p0 (2 * pi)
+    have hr2 : p0 % (2 * pi) < 2 * pi := Nat.mod_lt _ (by omega)
+    rcases Nat.lt_or_ge (p0 % (2 * pi)) pi with hr | hr
+    · left
+      have : j = p0 % (2 * pi) := by rw [hj, Nat.mod_eq_of_lt hr]
+      omega
+    · right
+      have : j = p0 % (2 * pi) - pi := by
+        rw [hj, Nat.mod_eq_sub_mod hr, Nat.mod_eq_of_lt (by omega)]
+      omega
+  rcases hp0' with h0 | h0
+  · rw [h0]; exact hlow
+  · rw [h0]; exact hhi
+
+/-- **The transform's stages undone below `2^κ`.** -/
+theorem nttGo_inj (tws : Array (Array K)) (κ R : ℕ) : ∀ (i : ℕ), i ≤ κ → ∀ (a b : Array K),
+    (∀ p < 2 ^ κ, (Spec.Prover.ntt.go tws κ R i a).getD p 0 = (Spec.Prover.ntt.go tws κ R i b).getD p 0) →
+    ∀ p < 2 ^ κ, a.getD p 0 = b.getD p 0
+  | 0, _, a, b, h => h
+  | i + 1, hi, a, b, h => by
+    simp only [Spec.Prover.ntt.go] at h
+    have h' := nttGo_inj tws κ R i (by omega) _ _ h
+    unfold Spec.Prover.nttStage at h'
+    have hpi : (2 : ℕ) ^ (i + 1) = 2 * 2 ^ i := by rw [pow_succ]; ring
+    rw [hpi] at h'
+    have hdk : 2 * 2 ^ i ∣ 2 ^ κ := by rw [← hpi]; exact Nat.pow_dvd_pow 2 hi
+    have hdN : 2 * 2 ^ i ∣ 2 ^ (κ + R) := hdk.trans (Nat.pow_dvd_pow 2 (by omega))
+    exact nttStage_inj (κ + R) (2 ^ i) (by positivity) _ a b (2 ^ κ)
+      (Nat.pow_le_pow_right (by norm_num) (by omega)) hdk (Nat.le_of_dvd (by positivity) hdN) hdN h'
+
+/-- **A lane's transform is one-to-one on its message.** -/
+theorem ntt_inj (tws : Array (Array K)) (κ R : ℕ) (m₁ m₂ : Array K)
+    (h : ∀ p < 2 ^ κ, (Spec.Prover.ntt tws κ R m₁).getD p 0 = (Spec.Prover.ntt tws κ R m₂).getD p 0) :
+    ∀ v < 2 ^ κ, m₁.getD v 0 = m₂.getD v 0 := by
+  intro v hv
+  have := nttGo_inj tws κ R κ le_rfl _ _ h v hv
+  have hv' : v < 2 ^ (κ + R) := lt_of_lt_of_le hv (Nat.pow_le_pow_right (by norm_num) (by omega))
+  rwa [Base.Novel.getD_ofFn _ hv', Base.Novel.getD_ofFn _ hv', Nat.mod_eq_of_lt hv] at this
+
+/-- **The level-`0` word is one-to-one on the words**, read at its first `2^(μ−6)` rows. -/
+theorem stackWordFast_inj {μ : ℕ} (hμ : 6 ≤ μ) (R : ℕ) (s₁ s₂ : Array K)
+    (h : ∀ p < 2 ^ (μ - 6), Spec.Prover.stackWordFast μ R s₁ p = Spec.Prover.stackWordFast μ R s₂ p) :
+    ∀ i < 2 ^ μ, s₁.getD i 0 = s₂.getD i 0 := by
+  have hcodes : ∀ u < 64, ∀ p < 2 ^ (μ - 6),
+      ((Spec.Prover.stackCodes μ R s₁).getD u #[]).getD p 0 =
+        ((Spec.Prover.stackCodes μ R s₂).getD u #[]).getD p 0 := by
+    intro u hu p hp
+    have e := h p hp
+    simp only [Spec.Prover.stackWordFast, Spec.Prover.stackWordFast.stackWordOf, List.reverse_inj] at e
+    have := congrArg (fun l ↦ l.getD u 0) e
+    simpa [List.getD_eq_getElem?_getD, hu] using this
+  intro i hi
+  have hκ : 2 ^ μ = 2 ^ (μ - 6) * 64 := by
+    rw [show (64 : ℕ) = 2 ^ 6 from rfl, ← pow_add, Nat.sub_add_cancel hμ]
+  set v := i % 2 ^ (μ - 6)
+  set u := i / 2 ^ (μ - 6)
+  have hu : u < 64 := by rw [Nat.div_lt_iff_lt_mul (by positivity)]; rw [hκ] at hi; linarith
+  have hv : v < 2 ^ (μ - 6) := Nat.mod_lt _ (by positivity)
+  have hm := ntt_inj (Spec.Prover.nttTwiddles (μ - 6 + R) (μ - 6)) (μ - 6) R _ _ (fun p hp ↦ by
+    have := hcodes u hu p hp
+    simpa [Spec.Prover.stackCodes, Array.getD_eq_getD_getElem?, hu] using this) v hv
+  simp only [Base.Novel.getD_ofFn _ hv] at hm
+  have hi' : v + 2 ^ (μ - 6) * u = i := Nat.mod_add_div i _
+  rw [hi'] at hm
+  simpa [Array.getD_eq_getD_getElem?] using hm
+
+/-! ## The witness under the root -/
+
+theorem subsetSums_size (m : ℕ) (a : Array K) : (subsetSums m a).size = a.size := by
+  unfold subsetSums
+  induction m with
+  | zero => rfl
+  | succ m ih => rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Array.size_ofFn, ih]
+
+/-- **The witnesses under a root**, as hash answers `A` give them: `N` words whose honest commitment's tree
+(`Pi2.Sound.treeOf`, `Pi2.Sound.rootOf`) has that root. -/
+def UnderRoot (c : Circuit) (A : Bytes → Option Digest320) (r : Digest320) (w : Array K) : Prop :=
+  w.size = 2 ^ c.logN ∧ ∃ h word,
+    Pi2.Sound.treeOf c.witnessShape (stackOf c.witnessShape.n (wWordsOf c w)) = some (h, word) ∧
+      Pi2.Sound.rootOf A h word = some r
+
+/-- **One witness under a root**, with no tagged SHAKE256-320 collision among the answers. -/
+theorem underRoot_unique {c : Circuit} (h16 : minLogStack ≤ c.logN) (h36 : c.logN ≤ extBasis)
+    (hv : c.witnessShape.Valid) {A : Bytes → Option Digest320} (hA : ShakeInj A) {r : Digest320} {w₁ w₂ : Array K}
+    (h₁ : UnderRoot c A r w₁) (h₂ : UnderRoot c A r w₂) : w₁ = w₂ := by
+  obtain ⟨hs₁, ht₁, wd₁, htr₁, hr₁⟩ := h₁
+  obtain ⟨hs₂, ht₂, wd₂, htr₂, hr₂⟩ := h₂
+  have hn : c.witnessShape.n = c.logN := by
+    show (stackVars c.logN).1 = c.logN
+    simp [stackVars, Nat.max_eq_left h16]
+  obtain ⟨first, rest, hl, hf, hlr, -, -⟩ := LeanPcs.Complete.exists_ladder hv
+  simp only [Pi2.Sound.treeOf, hl, Option.some.injEq, Prod.mk.injEq] at htr₁ htr₂
+  obtain ⟨rfl, rfl⟩ := htr₁
+  obtain ⟨rfl, rfl⟩ := htr₂
+  have hheight : Spec.Verifier.levelHeight c.witnessShape.n first.whir =
+      c.witnessShape.n - 6 + c.witnessShape.logInvRate := by
+    rw [Spec.Verifier.levelHeight, hf, hlr]
+  -- The leaves, then the rows, then the words.
+  have hrows : ∀ p < 2 ^ (c.witnessShape.n - 6),
+      Spec.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate
+          (stackOf c.witnessShape.n (wWordsOf c w₁)).toArray p =
+        Spec.Prover.stackWordFast c.witnessShape.n c.witnessShape.logInvRate
+          (stackOf c.witnessShape.n (wWordsOf c w₂)).toArray p := by
+    intro p hp
+    have hp' : p < 2 ^ Spec.Verifier.levelHeight c.witnessShape.n first.whir := by
+      rw [hheight]; exact lt_of_lt_of_le hp (Nat.pow_le_pow_right (by norm_num) (by omega))
+    have hb := rootOf_inj hA hr₁ hr₂ hp'
+    exact LeanPcs.Protocol.Compile.Rom.flatMap_kBytes_inj (by rw [stackWordFast_len, stackWordFast_len]) hb
+  have hn6 : 6 ≤ c.witnessShape.n := by rw [hn]; unfold minLogStack at h16; omega
+  have hwords := stackWordFast_inj hn6 _ _ _ hrows
+  -- The words are the witnesses' `B` coefficients; their values on `V_m` are the witnesses.
+  have hval : ∀ i < 2 ^ c.logN, w₁.getD i 0 = w₂.getD i 0 := by
+    intro i hi
+    have e₁ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₁ (2 ^ c.logN))
+      (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
+    have e₂ := Pi2.Sound.valueAt_subsetSums h36 (Spec.Membership.padTo w₂ (2 ^ c.logN))
+      (by rw [Spec.Membership.padTo, Array.size_ofFn]) hi
+    have hW : (wWordsOf c w₁).toList = (wWordsOf c w₂).toList := by
+      have hsz : ∀ w : Array K, (wWordsOf c w).size = 2 ^ c.logN := fun w ↦ by
+        rw [wWordsOf, subsetSums_size, Base.Ntt.coefficients_size, Spec.Membership.padTo,
+          Array.size_ofFn]
+      refine congrArg Array.toList (array_ext_getD (hsz w₁) (hsz w₂) 0 fun k hk ↦ ?_)
+      have := hwords k (by rw [hn]; exact hk)
+      simpa [stackOf, Vector.getD, hn, hk] using this
+    have := e₁.symm.trans ((congrArg (fun l ↦ Pi2.Sound.valueAt c.logN l i) hW).trans e₂)
+    simpa [Spec.Membership.padTo, Base.Novel.getD_ofFn _ hi] using this
+  exact array_ext_getD hs₁ hs₂ 0 hval
+
+end Recursion.Complete
+
+end

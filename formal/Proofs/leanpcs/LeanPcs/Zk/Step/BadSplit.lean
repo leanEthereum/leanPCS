@@ -1,0 +1,132 @@
+module
+
+public import LeanPcs.Zk.Step.FixedAnswer
+
+/-!
+# The challenges a history is within
+
+What the split of the bad histories (`LeanPcs.Zk.Masked.Step.BadSplit`) reads of a history of the game.
+
+* `iopPart_prefix`: the script's moves of a prefix of a history are a prefix of its script's moves.
+* `coinsOf`: the challenges of level `0` of a history (`within_coinsOf`), and `Completes`: challenges that
+  complete them after the first fold challenge in `K` (`within_of_completes`). `goodStop`: some good
+  challenges complete them.
+* `OpenedIn`: the challenges of the opening of a history are in a set.
+* `follows_of_mem_support_runTrace`: the run with its trace follows its transcript.
+-/
+
+@[expose] public section
+
+open Security
+
+namespace LeanPcs.Zk
+
+open Spec.LeanPcs Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
+open OracleComp OracleSpec
+
+/-! ## Prefixes -/
+
+/-- The script's moves of a prefix of a history are a prefix of its script's moves. -/
+theorem iopPart_prefix {n : Nat} {τ' τ : GHistory n} (h : τ' <+: τ) :
+    iopPart τ' <+: iopPart τ := by
+  obtain ⟨t, rfl⟩ := h
+  rw [iopPart, iopPart, List.filterMap_append]
+  exact List.prefix_append _ _
+
+/-- **The challenges of level `0` of a history**: its first challenge, its next six, and the
+positions of its openings of the committed matrix `0`. -/
+def coinsOf (history : History) : Level0Coins where
+  epsilon := (challengesOf history).headD 0
+  alphas := ((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold
+  queries := history.flatMap fun
+    | ⟨.query, opening⟩ =>
+      if (show Nat × List Nat from opening).1 = 0 then (show Nat × List Nat from opening).2 else []
+    | _ => []
+
+/-- **A history is within its own challenges.** -/
+theorem within_coinsOf (history : History) : Within (coinsOf history) history := by
+  refine ⟨fun c hc ↦ ?_, fun j c hj hc _ ↦ ?_, fun ps hmem x hx ↦ ?_⟩
+  · show c = (challengesOf history).headD 0
+    cases hl : challengesOf history with
+    | nil => rw [hl] at hc; exact absurd hc (by simp)
+    | cons a t =>
+      rw [hl] at hc
+      simpa using hc.symm
+  · show (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
+    rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
+    exact hc
+  · show x ∈ history.flatMap _
+    exact List.mem_flatMap.mpr ⟨_, hmem, by simpa using hx⟩
+
+/-- **The challenges `coins` complete the challenges `c` of a history after its first fold
+challenge in `K`**: the same batching challenge and positions, and each fold challenge of `c`
+that is outside `K`, with those before it. -/
+def Completes (c coins : Level0Coins) : Prop :=
+  coins.epsilon = c.epsilon ∧ coins.queries = c.queries ∧
+    ∀ (j : Nat) (x : E), c.alphas[j]? = some x →
+      (∀ i ≤ j, ∀ x' : E, c.alphas[i]? = some x' → inK x' = false) → coins.alphas[j]? = some x
+
+/-- Challenges complete themselves. -/
+theorem Completes.refl (c : Level0Coins) : Completes c c := ⟨rfl, rfl, fun _ _ h _ ↦ h⟩
+
+/-- **A history is within the challenges that complete its own**, up to its first fold challenge
+in `K`. -/
+theorem within_of_completes {history : History} {coins : Level0Coins}
+    (h : Completes (coinsOf history) coins) : Within coins history := by
+  obtain ⟨hε, hq, hα⟩ := h
+  have hw := within_coinsOf history
+  have key : ∀ j c, j < Spec.Verifier.Whir.initialFold →
+      ((challengesOf history)[j + 1]? = some c ↔ (coinsOf history).alphas[j]? = some c) :=
+    fun j c hj ↦ by
+      show _ ↔ (((challengesOf history).drop 1).take Spec.Verifier.Whir.initialFold)[j]? = some c
+      rw [List.getElem?_take_of_lt hj, List.getElem?_drop, Nat.add_comm]
+  refine ⟨fun c hc ↦ (hw.1 c hc).trans hε.symm, fun j c hj hc hK ↦ ?_, fun ps hmem x hx ↦ ?_⟩
+  · exact hα j c ((key j c hj).mp hc) fun i hi x' hx' ↦
+      hK i hi x' ((key i x' (by omega)).mpr hx')
+  · rw [hq]
+    exact hw.2.2 ps hmem x hx
+
+/-- **Some good challenges complete the challenges `c` of a history.** -/
+def goodStop (n logInvRate : Nat) (p : Vector E n) (z : List E) (c : Level0Coins) : Prop :=
+  ∃ coins, Completes c coins ∧ good n logInvRate p z coins
+
+/-- Good challenges are good as challenges of a history. -/
+theorem good.goodStop {n logInvRate : Nat} {p : Vector E n} {z : List E} {c : Level0Coins}
+    (h : good n logInvRate p z c) : goodStop n logInvRate p z c :=
+  ⟨c, Completes.refl c, h⟩
+
+/-- **The challenges of the opening of a history are in `B`**: an answer to `announce` gives a
+point `p` and an out-of-domain point `z'`, and the challenges of level `0` of the script's moves
+of the history (`coinsOf`) are in `B p z'`. -/
+def OpenedIn {n : Nat} (B : Vector E n → List E → Level0Coins → Prop) (history : GHistory n) :
+    Prop :=
+  ∃ (o : E) (p : Vector E n) (v : E) (z' : List E),
+    (⟨.announce o, some (p, v, z')⟩ : (q : GMove n) × q.Answer) ∈ history ∧
+      B p z' (coinsOf (iopPart history))
+
+/-! ## The histories of the strategy -/
+
+/-- **The run with its trace follows its transcript**: every trace and result the run can give
+are a transcript that the computation follows to that result. -/
+theorem follows_of_mem_support_runTrace {Q σ α : Type} {A : Q → Type}
+    (env : (q : Q) → StateT σ ProbComp (A q)) :
+    ∀ (c : Rpm.Free Q A α) (s : σ) (y : Rpm.Free.Trace Q A σ × α),
+      y ∈ support (c.runTrace env s) → c.Follows y.1.transcript y.2 := by
+  intro c
+  induction c with
+  | pure a =>
+    intro s y hy
+    rw [Rpm.Free.runTrace_pure, support_pure, Set.mem_singleton_iff] at hy
+    subst hy
+    exact Rpm.Free.follows_pure_iff.mpr ⟨rfl, rfl⟩
+  | query q k ih =>
+    intro s y hy
+    rw [Rpm.Free.runTrace_query] at hy
+    simp only [support_bind, support_map, Set.mem_iUnion, Set.mem_image, exists_prop] at hy
+    obtain ⟨z, -, y', hy', rfl⟩ := hy
+    exact Rpm.Free.follows_query_cons_self_iff.mpr (ih z.1 z.2 y' hy')
+
+end LeanPcs.Zk
+
+end

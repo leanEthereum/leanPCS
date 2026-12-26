@@ -1,0 +1,70 @@
+name = "leanpcs"
+version = "0.1.0"
+defaultTargets = ["LeanPcs"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
+# Mathlib's flexible linter: `simp` without `only` closes its goal.
+weak.linter.flexible = true
+
+# The specification (`Spec/`) and the security statements (`Security/`) of leanPCS.
+[[require]]
+name = "spec"
+path = "../../Spec"
+
+[[require]]
+name = "security"
+path = "../../Security"
+
+# The proved fast forms of the specification's Keccak and `K`'s product, and the copier.
+[[require]]
+name = "fast"
+path = "../fast"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+# Clean's last main commit on this toolchain before `ProverData` became a structure (f3abad7c);
+# from d7b65e4a its `Vector.get_eq_getElem` also clashes with Batteries' (imported through CompPoly).
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "608f550b89b881cc1c9c6c32825fcc61b53c96ab"
+
+# Probability carriers and the free monads of the oracle computations.
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "de1c84d6a948a3f7f6b379d94dd4358904188b34"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
+
+# leanPCS's proofs (`LeanPcs.theorems_hold`) and their audit, which imports every module of the package.
+[[lean_lib]]
+name = "LeanPcs"
+roots = ["LeanPcs", "LeanPcs.Axioms"]

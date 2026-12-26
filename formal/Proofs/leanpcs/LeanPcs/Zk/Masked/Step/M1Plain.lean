@@ -1,0 +1,100 @@
+module
+
+public import LeanPcs.Zk.Step.M1Plain
+public import LeanPcs.Zk.Masked.Step.M1Defs
+
+/-!
+# The bad histories of `M1`, over the random oracles without a log
+
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.M1Plain`'s, which this module imports.
+
+`leafBadLe_of_plain`: the bound on the bad histories that `M1` takes (`LeafBadLe`, on the run over
+`quietBase`) follows from the same bound on the run over `plainBase` (`LeafBadPlainLe`), the form
+of the bound of the tables' step (`EverBadLe`).
+
+The log is written and never read: a run over `quietBase`, its log forgotten, is the run over
+`plainBase` (`plain_run`), so the two runs of a strategy give its history one law
+(`Security.Rpm.Free.map_transcript_runTrace`).
+-/
+
+@[expose] public section
+
+open Security
+
+namespace LeanPcs.Zk.Masked
+
+variable {L : ZkLayout}
+
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier
+open OracleComp OracleSpec
+open scoped ENNReal
+
+/-! ## A run over `quietBase`, its log forgotten -/
+
+/-- A move of the environment over `quietBase`, its log forgotten, is the move over
+`plainBase`. -/
+theorem plain_gameEnv (choice : EnvChoice L) (q : GMove choice.n)
+    (s : GameState choice.n × (RomSim × QState)) :
+    (fun z ↦ (z.1, (z.2.1, plainState z.2.2))) <$> (gameEnv quietBase choice q).run s =
+      (gameEnv plainBase choice q).run (s.1, plainState s.2) := by
+  rw [gameEnv, gameEnv, inRomS_run, inRomS_run, ← plain_run, Functor.map_map, Functor.map_map]
+
+/-! ## The bound, over `plainBase` -/
+
+/-- **Whether the history of the strategy's run over `plainBase` turns bad** (`LeafBad`), after
+the environment's choice and the state it leaves: `turnsBad` on the honest table with the bad
+histories of `M1`. -/
+noncomputable def turnsLeafBadPlain (c : EnvChoice L × (RomSim × RomCache)) :
+    ProbComp Prop :=
+  if L.Valid c.1.n c.1.logInvRate then
+    masksLaw (c.1.n + 2) >>= fun masks ↦
+      (fun y ↦ Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) y.1.transcript) <$>
+        (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks).runTrace
+          (gameEnv plainBase c.1) (GameState.start c.1.n, c.2)
+  else pure False
+
+variable (L) in
+/-- **The history turns bad with probability at most `ε Q`, over `plainBase`**: for a
+environment of at most `Q` calls, in the run of the honest table's strategy in
+the environment after the environment's choice, the history turns bad (`LeafBad`) with
+probability at most `ε Q`. It is `EverBadLe` with the bad histories of `M1` and the error `ε`. -/
+def LeafBadPlainLe (ε : Nat → ℝ≥0∞) : Prop :=
+  ∀ (env : Environment L) (Q : Nat), env.CallsAtMost Q →
+    Pr{let b ← choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
+        turnsLeafBadPlain}[b] ≤ ε Q
+
+/-- Whether the history turns bad over `quietBase` is whether it does over `plainBase`, from the
+state without its log. -/
+theorem turnsLeafBad_eq (c : EnvChoice L × (RomSim × QState)) :
+    turnsLeafBad c = turnsLeafBadPlain (c.1, plainState c.2) := by
+  by_cases hvalid : L.Valid c.1.n c.1.logInvRate
+  · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
+    refine bind_congr fun masks ↦ ?_
+    have h := Rpm.Free.map_transcript_runTrace (gameEnv quietBase c.1) (gameEnv plainBase c.1)
+      (fun s ↦ (s.1, plainState s.2)) (plain_gameEnv c.1)
+      (gameStrategy L (realPick L c.1.n c.1.data) c.1.logInvRate masks) (GameState.start c.1.n, c.2)
+    have h' := congrArg (fun m ↦ (fun p : GHistory c.1.n × Unit ↦
+      Rpm.Free.EverBad (LeafBad L c.1.logInvRate c.1.data) p.1) <$> m) h
+    simpa only [Functor.map_map] using h'
+  · simp only [turnsLeafBad, turnsLeafBadPlain, hvalid, ↓reduceIte]
+
+/-- **The bound on the bad histories over `plainBase` gives the bound over `quietBase`.** -/
+theorem leafBadLe_of_plain {ε : Nat → ℝ≥0∞} (h : LeafBadPlainLe L ε) : LeafBadLe L ε := by
+  intro env Q hD
+  have hchoice : (fun r : EnvChoice L × (RomSim × QState) ↦ (r.1, plainState r.2)) <$>
+      choiceRun quietBase env quietStart =
+        choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) :=
+    plain_run _ quietStart
+  have heq : choiceRun quietBase env quietStart >>= turnsLeafBad =
+      choiceRun plainBase env (Common.SimState.init Common.KState320.zero, ∅) >>=
+        turnsLeafBadPlain := by
+    rw [← hchoice, bind_map_left]
+    exact bind_congr fun c ↦ turnsLeafBad_eq c
+  rw [heq]
+  exact h env Q hD
+
+end LeanPcs.Zk.Masked
+
+end

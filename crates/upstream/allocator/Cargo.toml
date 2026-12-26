@@ -1,0 +1,12 @@
+[package]
+name = "allocator"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+tikv-jemalloc-sys.workspace = true
+tikv-jemallocator.workspace = true

@@ -3,6 +3,44 @@
 version = 4
 
 [[package]]
+name = "aggregate"
+version = "0.1.0"
+dependencies = [
+ "aggregation",
+ "bench_harness",
+ "dispatch",
+ "isa",
+ "keccak256",
+ "lean_pcs_verifier",
+ "libc",
+ "prover_alloc",
+ "verifier",
+]
+
+[[package]]
+name = "aggregation"
+version = "0.1.0"
+dependencies = [
+ "claims",
+ "dispatch",
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "lean_da",
+ "lean_pcs_prover",
+ "lean_pcs_verifier",
+ "lean_sphincs",
+ "lean_vm_core",
+ "lean_xmss",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+ "zkdsl_compiler",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -21,6 +59,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "allocator"
+version = "0.1.0"
+dependencies = [
+ "tikv-jemalloc-sys",
+ "tikv-jemallocator",
 ]
 
 [[package]]
@@ -619,23 +665,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
-name = "bench"
+name = "bench_harness"
 version = "0.1.0"
 dependencies = [
  "libc",
- "primitives",
- "tikv-jemallocator",
  "tracing-forest",
  "tracing-subscriber 0.3.23",
-]
-
-[[package]]
-name = "bincode"
-version = "1.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b1f45e9417d87227c7a56d22e471c6206462cba514c7590c09aff4cf6d1ddcad"
-dependencies = [
- "serde",
 ]
 
 [[package]]
@@ -855,6 +890,14 @@ dependencies = [
  "num-traits",
  "serde",
  "windows-link",
+]
+
+[[package]]
+name = "claims"
+version = "0.1.0"
+dependencies = [
+ "lean_sphincs",
+ "lean_xmss",
 ]
 
 [[package]]
@@ -1155,10 +1198,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispatch"
+version = "0.1.0"
+dependencies = [
+ "isa",
+ "lean_vm_core",
+ "verifier",
+]
+
+[[package]]
 name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
+
+[[package]]
+name = "e2e"
+version = "0.1.0"
+dependencies = [
+ "aggregate",
+ "leanvm_rec",
+ "pcs_claim",
+ "prover_alloc",
+]
 
 [[package]]
 name = "ecdsa"
@@ -1242,10 +1304,10 @@ name = "evm"
 version = "0.1.0"
 dependencies = [
  "evm_link",
- "fiat_shamir",
  "pcs_claim",
  "primitives",
  "quotient",
+ "rand 0.9.5",
  "revm",
 ]
 
@@ -1290,12 +1352,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "fiat_shamir"
+name = "fiat_shamir_prover"
 version = "0.1.0"
 dependencies = [
+ "keccak256",
  "parallel",
  "primitives",
- "serde",
+ "verifier",
 ]
 
 [[package]]
@@ -1330,11 +1393,11 @@ dependencies = [
 name = "flock"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir",
+ "fiat_shamir_prover",
  "keccak",
  "parallel",
- "pcs",
  "primitives",
+ "rand 0.9.5",
  "tracing",
 ]
 
@@ -1608,6 +1671,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "ios_bench"
+version = "0.1.0"
+dependencies = [
+ "aggregate",
+ "leanvm_rec",
+ "libc",
+ "pcs_claim",
+ "primitives",
+ "prover_alloc",
+ "quotient",
+ "rand 0.9.5",
+ "tracing",
+ "tracing-subscriber 0.3.23",
+]
+
+[[package]]
+name = "isa"
+version = "0.1.0"
+dependencies = [
+ "verifier",
+]
+
+[[package]]
 name = "itertools"
 version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1731,6 +1817,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "keccak256"
+version = "0.1.0"
+dependencies = [
+ "sha3",
+ "verifier",
+]
+
+[[package]]
+name = "keccak_gkr"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
 name = "konst"
 version = "0.2.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1752,19 +1859,82 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
+name = "lean_da"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_pcs_prover"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "lean_pcs_verifier",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+]
+
+[[package]]
+name = "lean_pcs_verifier"
+version = "0.1.0"
+dependencies = [
+ "verifier",
+]
+
+[[package]]
+name = "lean_sphincs"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+]
+
+[[package]]
+name = "lean_vm_core"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak_gkr",
+ "parallel",
+ "pcs",
+ "primitives",
+ "rand 0.9.5",
+ "tracing",
+ "verifier",
+ "zkdsl_compiler",
+]
+
+[[package]]
+name = "lean_xmss"
+version = "0.1.0"
+dependencies = [
+ "keccak256",
+ "rand 0.9.5",
+]
+
+[[package]]
 name = "leanvm_rec"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "allocator",
+ "bench_harness",
  "evm_link",
- "fiat_shamir",
  "leanvm_rec",
  "leanvm_statement",
  "leanvm_univariate",
  "parallel",
- "pcs",
  "pcs_claim",
  "primitives",
+ "prover_alloc",
  "quotient",
  "tracing",
  "verifier",
@@ -1783,14 +1953,13 @@ dependencies = [
 name = "leanvm_univariate"
 version = "0.1.0"
 dependencies = [
- "bench",
+ "allocator",
+ "bench_harness",
  "evm_link",
- "fiat_shamir",
  "flock",
  "gf2_linear",
  "leanvm_statement",
  "parallel",
- "pcs",
  "pcs_claim",
  "primitives",
  "quotient",
@@ -2065,25 +2234,29 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 name = "pcs"
 version = "0.1.0"
 dependencies = [
- "bench",
- "bincode",
- "fiat_shamir",
+ "allocator",
+ "fiat_shamir_prover",
  "parallel",
  "primitives",
+ "rand 0.9.5",
  "tracing",
+ "verifier",
 ]
 
 [[package]]
 name = "pcs_claim"
 version = "0.1.0"
 dependencies = [
- "bench",
  "evm_link",
- "fiat_shamir",
- "leanvm_statement",
+ "fiat_shamir_prover",
+ "lean_pcs_prover",
+ "lean_pcs_verifier",
+ "libc",
  "parallel",
  "pcs",
  "primitives",
+ "rand 0.9.5",
+ "revm",
  "verifier",
 ]
 
@@ -2220,13 +2393,11 @@ dependencies = [
 name = "primitives"
 version = "0.1.0"
 dependencies = [
- "bench",
- "bincode",
+ "keccak256",
  "parallel",
  "primitives",
  "rand 0.9.5",
- "serde",
- "sha3",
+ "verifier",
 ]
 
 [[package]]
@@ -2264,6 +2435,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "prover_alloc"
+version = "0.1.0"
+dependencies = [
+ "allocator",
+ "libc",
+]
+
+[[package]]
 name = "psm"
 version = "0.1.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2285,16 +2464,17 @@ dependencies = [
 name = "quotient"
 version = "0.1.0"
 dependencies = [
- "bench",
- "fiat_shamir",
+ "bench_harness",
+ "evm_link",
  "parallel",
- "pcs",
  "pcs_claim",
  "primitives",
+ "prover_alloc",
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "sha3",
  "tracing",
+ "tracing-subscriber 0.3.23",
  "verifier",
 ]
 
@@ -3560,6 +3740,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "zkdsl_compiler"
+version = "0.1.0"
+dependencies = [
+ "fiat_shamir_prover",
+ "isa",
+ "keccak256",
+ "lean_vm_core",
+ "parallel",
+ "primitives",
+ "verifier",
 ]
 
 [[package]]

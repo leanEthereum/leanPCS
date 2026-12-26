@@ -1,0 +1,37 @@
+module
+
+public import LeanPcs.Zk.Hybrids
+
+/-!
+# Coins of VCVio as the statement's
+
+`Security.Rpm.Coins.ofProbComp`: a computation of VCVio's coins as one of the statement's coins, the inverse
+of `Security.Rpm.Coins.toProbComp` (`Security.Rpm.Coins.toProbComp_ofProbComp`). leanPCS's simulator is
+`IdealWorld.lean`'s.
+-/
+
+@[expose] public section
+
+open OracleComp OracleSpec
+open scoped ENNReal
+
+namespace Security.Rpm
+
+/-- **A computation of VCVio's coins as one of the statement's**: each uniform draw of
+`Fin (n + 1)` a coin of `n`, the inverse of `Coins.toProbComp`. -/
+def Coins.ofProbComp {α : Type} : ProbComp α → Coins α
+  | .pure a => .pure a
+  | .liftBind n k => .query n fun r ↦ Coins.ofProbComp (k r)
+
+@[simp] theorem Coins.toProbComp_ofProbComp {α : Type} (oa : ProbComp α) :
+    (Coins.ofProbComp oa).toProbComp = oa := by
+  induction oa with
+  | pure a => rfl
+  | liftBind n k ih =>
+    simp only [Coins.ofProbComp, Coins.toProbComp, Free.interp_query] at ih ⊢
+    simp only [ih]
+    rfl
+
+end Security.Rpm
+
+end

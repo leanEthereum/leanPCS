@@ -1,0 +1,114 @@
+-- New here: the constraint quotient's value at `t` as the verifier reads it (completeness).
+module
+
+public import Pi1.Complete.Core.Rel.Assemble.All
+public import Pi1.Complete.Core.Rel.Assemble.Chunks
+import Base.Facts
+
+/-!
+# The constraint quotient's value at `t`
+
+The value the prover sends for `Q_W` (`valuesAt`'s seventh after the tables', the `chunkSum` of `C2`'s constraint
+chunks) is the constraint quotient `Q_W = nov 0 36 q` at `t`, `q` `c2Of`'s coefficients (**`constraintValue_eq`**):
+the chunks read back (`read_constraint`) on `chunks`' `Desc` sizes (`quotientTerms_eval'`), `Q_W` zero from its count
+on (it holds and fits). With `QuotHonest.constraint_exact_deployed` this is the value `AtT.constraint_holds_reads`
+takes (`Final.lean`'s `hvalue_of`).
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Core.Rel.Assemble
+
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Pi1.Sound.Code Pi1.Complete.Core.Rel.AtT
+  Pi1.Complete.Core.Rel.Values Pi1.Complete.Core.Rel.Heap Pi1.Complete.Core.Rel.QuotHonest
+open Base.Novel (nov)
+
+/-- The constraint count at a deployed shape's sizes. -/
+theorem constraintCount_deployed {s shape : Shape} (hs : shape ∈ Security.Pi1.shapes)
+    (hh : s.heights = shape.heights) (hlm : s.logMemory = shape.logMemory) :
+    Nat.log2 (constraintCount s) ≤ s.logMemory ∧ Nat.log2 (constraintCount s) + 1 ≤ 36 := by
+  have hc : constraintCount s = constraintCount shape := Pi1.constraintCount_congr hlm hh
+  rw [hc, hlm]
+  simp only [Security.Pi1.shapes, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl
+  · rw [Pi1.Sound.Link.constraintCount_reference]; decide
+  · rw [Pi1.Sound.Link.constraintCount_bench8]; decide
+
+section Value
+
+variable (trace : Trace) (program : Spec.KeccakVm.Program) (c beta gamma t : E) (heap : Array E)
+
+-- The linter runs out of heartbeats on this statement's elaborated term.
+set_option linter.constructorNameAsVariable false in
+/-- **The prover's `Q_W` value at `t` is `Q_W(t)`.** -/
+theorem constraintValue_eq {publicInput : Bytes} (hF : TraceFacts trace program publicInput)
+    (hD : DeployedSizes trace) :
+    (seven trace program (c2At trace program c beta gamma heap) (busSquares c 4) beta t).getD 6 0 =
+      (nov 0 36 fun a ↦ (c2Constraint trace (qflockOf trace) gamma).novel.getD a 0).eval t := by
+  obtain ⟨shape, hs, hsh, hslm, -⟩ := hD
+  obtain ⟨hlog, hlog36⟩ := constraintCount_deployed hs hsh hslm
+  have hholds : (c2Constraint trace (qflockOf trace) gamma).holds = true := by
+    rw [c2Constraint_eq]; exact (constraint_exact_deployed hF hs hsh hslm gamma).2.2.1
+  have hfits : (c2Constraint trace (qflockOf trace) gamma).fits = true := by
+    rw [c2Constraint_eq]; exact (constraint_exact_deployed hF hs hsh hslm gamma).2.2.2.1
+  have hcount : (c2Constraint trace (qflockOf trace) gamma).count = constraintCount trace.shape := by
+    rw [c2Constraint_eq]; rfl
+  have hcc : (c2At trace program c beta gamma heap).constraintChunks =
+      chunks (c2Constraint trace (qflockOf trace) gamma).count := by
+    simp only [c2At, c2Data, c2ConstraintChunks]
+  obtain ⟨hdesc, hcover, hle⟩ := chunks_spec (c2Constraint trace (qflockOf trace) gamma).count
+  have hsum := sum_chunks_le (c2Constraint trace (qflockOf trace) gamma).count
+  have hcv : trace.shape.logMemory ≤ trace.shape.constraintVars :=
+    Base.le_foldl_max trace.shape.heights trace.shape.logMemory
+  have hn : ∀ e ∈ chunks (c2Constraint trace (qflockOf trace) gamma).count,
+      e < max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2 := fun e he ↦ by
+    have := hle e he
+    rw [hcount] at this
+    omega
+  have hN : ∀ e ∈ chunks (c2Constraint trace (qflockOf trace) gamma).count, e ≤ 36 := fun e he ↦ by
+    have := hle e he; rw [hcount] at this; omega
+  have hs36 : ((chunks (c2Constraint trace (qflockOf trace) gamma).count).map (2 ^ ·)).sum ≤ 2 ^ 36 :=
+    hsum.trans (Nat.pow_le_pow_right (by norm_num) (by rw [hcount]; omega))
+  have hread : ∀ i < (chunks (c2Constraint trace (qflockOf trace) gamma).count).length,
+      termValue (hst trace program (c2At trace program c beta gamma heap))
+        (term (Column.constraintQuotient i) ((digitsE t (max trace.shape.heap.h
+          (trace.shape.constraintVars + 4) + 2)).take
+          ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0)) 1) =
+      (nov 0 ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0)
+        (fun a ↦ (fun a ↦ (c2Constraint trace (qflockOf trace) gamma).novel.getD a 0)
+          (Quot.S (chunks (c2Constraint trace (qflockOf trace) gamma).count) i + a))).eval t := by
+    intro i hi
+    rw [termValue_term _ _ (fun _ h ↦ by cases h), one_mul]
+    show columnAt (stOf trace program (qflockOf trace) (busSquares c 4) beta gamma heap .c2) _ _ = _
+    have hgi : (chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0 =
+        (chunks (c2Constraint trace (qflockOf trace) gamma).count)[i] := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]; rfl
+    have hci : (c2ConstraintChunks trace (qflockOf trace) gamma)[i]? =
+        some ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0) := by
+      rw [hgi]; exact List.getElem?_eq_getElem hi
+    rw [c2_column, read_constraint trace program _ _ beta gamma heap hci]
+    have hlt := hn _ (List.getElem_mem hi)
+    have hdig : ∀ l < (chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0,
+        ((digitsE t (max trace.shape.heap.h (trace.shape.constraintVars + 4) + 2)).take
+          ((chunks (c2Constraint trace (qflockOf trace) gamma).count).getD i 0)).getD l 0 =
+        QuotientSecurity.sq^[l] t := fun l hl ↦ by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hl, ← List.getD_eq_getElem?_getD,
+        getD_digitsE t (by rw [hgi] at hl; omega)]
+    rw [novelE_eval _ _ hdig]
+    rfl
+  -- the value is the chunk terms' sum
+  have h2 := constraintChunks_holds trace program (c2At trace program c beta gamma heap) (digitsAt trace.shape t)
+  unfold RelationHolds at h2
+  dsimp only at h2
+  rw [seven, sevenOf_getD6, ← h2, hcc]
+  unfold digitsAt
+  generalize chunks (c2Constraint trace (qflockOf trace) gamma).count = cs at hdesc hn hN hs36 hcover hread ⊢
+  rw [quotientTerms_eval' (hst trace program (c2At trace program c beta gamma heap)) .constraintQuotient
+    cs t 1 (fun a ↦ (c2Constraint trace (qflockOf trace) gamma).novel.getD a 0) hdesc hn hN hs36
+    (fun _ ha ↦ QuotHonest.getD_zero_of_fits hholds hfits (hcover.trans ha)) hread, one_mul]
+
+end Value
+
+end Pi1.Complete.Core.Rel.Assemble
+
+end

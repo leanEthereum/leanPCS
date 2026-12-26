@@ -1,0 +1,26 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "aggregate"
+version.workspace = true
+edition.workspace = true
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Aggregates the leanPCS openings of this repository's benchmarks into one leanVM proof"
+
+[lints]
+workspace = true
+
+[dependencies]
+# leanVM's aggregation and what its API (`lean_vm`, not vendored) re-exports of it, vendored in `crates/upstream`.
+aggregation.workspace = true
+dispatch.workspace = true
+keccak256.workspace = true
+lean_pcs_verifier.workspace = true
+verifier.workspace = true
+prover_alloc.workspace = true
+# `BENCH_TRACING`: the trace tree of the last proof.
+bench_harness.workspace = true
+# The guest's run (`isa::Stats`).
+isa.workspace = true
+# The peak resident memory (`getrusage`).
+libc.workspace = true

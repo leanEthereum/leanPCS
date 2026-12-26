@@ -1,6 +1,6 @@
 // Part of this repository. The additive transform's layers are domain.rs's (adapted there from leanVM's branch
 // PCS-openings-aggregation, commit 651453c6), in the same order; the lane-wise carry-less product and its reduction
-// are those of crates/vendor/leanvm-c445e3d5/primitives/src/field/{x8,gf2_64x3,gf2_64}.rs (vendored from leanVM c445e3d5, credit binius64).
+// are those of leanVM c445e3d5's crates/primitives/src/field/{x8,gf2_64x3,gf2_64}.rs (credit binius64).
 // MIT OR Apache-2.0; see AGENTS.md.
 //! [`crate::domain`]'s transforms on rows of eight words, a row's eight products one AVX-512 carry-less product (two
 //! AVX2 + VPCLMULQDQ ones, or NEON PMULLs) where
@@ -14,6 +14,7 @@
 //! coset (`D_M`'s first `Σ 2^(e_j)` points, for a polynomial of degree below their count).
 
 use std::ops::{Add, Mul};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use parallel::SendPtr;
 use primitives::field::{F64, F192};
@@ -109,7 +110,7 @@ mod lanes {
     }
 
     /// Lane `i` reduced: the reduction of `gf2_64x3::x86_64::reduce_lanes512`. With GFNI its shifts are byte maps
-    /// (`gfni_reduce`, from the vendored `pcs`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
+    /// (`gfni_reduce`, from the former `crates/whir`'s `additive_ntt_f64.rs`): a high half has at most 63 bits (a sum of
     /// products of two 64-bit factors), so `g(hi ^ spill) = L(hi) ^ rotl8(H(hi)) ^ T(hi >> 56)`.
     #[cfg(target_feature = "gfni")]
     #[inline(always)]
@@ -121,7 +122,10 @@ mod lanes {
             let low = _mm512_gf2p8affine_epi64_epi8::<0>(hi, _mm512_set1_epi64(L));
             let high = _mm512_rol_epi64::<8>(_mm512_gf2p8affine_epi64_epi8::<0>(hi, _mm512_set1_epi64(H)));
             let spill = _mm512_gf2p8affine_epi64_epi8::<0>(_mm512_srli_epi64::<56>(hi), _mm512_set1_epi64(T));
-            V(_mm512_xor_si512(lo, _mm512_ternarylogic_epi64::<0x96>(low, high, spill)))
+            V(_mm512_xor_si512(
+                lo,
+                _mm512_ternarylogic_epi64::<0x96>(low, high, spill),
+            ))
         }
     }
 
@@ -189,7 +193,10 @@ mod lanes {
         unsafe {
             let evens = _mm512_set_epi64(14, 12, 10, 8, 6, 4, 2, 0);
             let odds = _mm512_set_epi64(15, 13, 11, 9, 7, 5, 3, 1);
-            (V(_mm512_permutex2var_epi64(a.0, evens, b.0)), V(_mm512_permutex2var_epi64(a.0, odds, b.0)))
+            (
+                V(_mm512_permutex2var_epi64(a.0, evens, b.0)),
+                V(_mm512_permutex2var_epi64(a.0, odds, b.0)),
+            )
         }
     }
 
@@ -212,8 +219,8 @@ mod lanes {
     }
 }
 
-/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (the vendored `pcs`'s
-/// `additive_ntt_f64.rs`, `gfni_reduce`). Byte by byte, `b · 0x1B` is twelve bits: its low byte `L(b)` stays in place
+/// The byte maps of the AVX-512 reduction on GFNI, as `vgf2p8affineqb` matrices (the former
+/// `crates/whir`'s `additive_ntt_f64.rs`, `gfni_reduce`). Byte by byte, `b · 0x1B` is twelve bits: its low byte `L(b)` stays in place
 /// and its high nibble `H(b)` moves a byte up; the top byte's nibble moves out, the spill, which the rotation brings
 /// to byte 0 once, so `T(b) = H(b) · 0x1A` adds the rest of its product.
 #[cfg(all(
@@ -273,7 +280,8 @@ mod gfni_reduce {
 #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
 mod lanes {
     use core::arch::aarch64::*;
-    use primitives::field::gf2_64::aarch64::{pmull_hi_asm, pmull_lo_asm, reduce_pair_pmull4};
+    use primitives::field::gf2_64::aarch64::{pmull_hi_asm, pmull_lo_asm};
+    use primitives::field::neon::xor3_u64;
 
     /// Eight K elements in four NEON registers, lanes `2 j` and `2 j + 1` in register `j`.
     #[derive(Clone, Copy)]
@@ -347,14 +355,47 @@ mod lanes {
         U(std::array::from_fn(|i| unsafe { veorq_u64(a.0[i], b.0[i]) }))
     }
 
-    /// Lane `i` reduced: two folds by `0x1B` with PMULL, a pair of lanes at a time
-    /// (`gf2_64::aarch64::reduce_pair_pmull4`).
+    /// Lane `i` reduced: [`reduce_u_tbl`], or [`reduce_u_shift`] if built with `QNTT_RED=shift` (as leanPCS's encode
+    /// takes `NTT_RED`).
     #[inline(always)]
     pub fn reduce_u(p: U) -> V {
-        // SAFETY: the module's cfg enables aes.
+        if matches!(option_env!("QNTT_RED"), Some("shift")) { reduce_u_shift(p) } else { reduce_u_tbl(p) }
+    }
+
+    /// Lane `i` reduced, a pair of lanes at a time: their high words `H` (degree at most 62) zipped into one register
+    /// and folded by shifts, no PMULL. `H x^64 = trunc(G · 0x1B)` with `G = H ^ (H >> 60) ^ (H >> 61)` (the fold's
+    /// overflow folded first), so a pair is `L ^ G ^ (G << 1) ^ (G << 3) ^ (G << 4)`.
+    #[inline(always)]
+    pub fn reduce_u_shift(p: U) -> V {
+        // SAFETY: NEON is baseline on aarch64; `xor3_u64` is EOR3 where sha3 is enabled.
         V(std::array::from_fn(|j| unsafe {
-            reduce_pair_pmull4(p.0[2 * j], p.0[2 * j + 1])
+            let (p0, p1) = (p.0[2 * j], p.0[2 * j + 1]);
+            let (l, h) = (vzip1q_u64(p0, p1), vzip2q_u64(p0, p1));
+            let g = xor3_u64(h, vshrq_n_u64::<60>(h), vshrq_n_u64::<61>(h));
+            let r = xor3_u64(l, g, vshlq_n_u64::<1>(g));
+            xor3_u64(r, vshlq_n_u64::<3>(g), vshlq_n_u64::<4>(g))
         }))
+    }
+
+    /// [`reduce_u`] by a lookup, as leanPCS's encode on the phones (`pcs::ntt::kernels`, `reduce_pair_tbl`,
+    /// `docs/mobile/PHONES.md`): `q_i = H_i · 0x1B` by PMULL2 on the products as they are (no zip first), its high word
+    /// `O_i < 8`, then `L_i ^ M_i ^ O_i · 0x1B`, the last one `TBL`.
+    #[inline(always)]
+    pub fn reduce_u_tbl(p: U) -> V {
+        /// `x · 0x1B` carry-less for `x < 8`; zero past them, so that the zero bytes of `O` look up zero.
+        const TIMES_R: [u8; 16] = [0x00, 0x1B, 0x36, 0x2D, 0x6C, 0x77, 0x5A, 0x41, 0, 0, 0, 0, 0, 0, 0, 0];
+        // SAFETY: the module's cfg enables aes (PMULL); the table is 16 readable bytes.
+        unsafe {
+            let r = vdupq_n_u64(primitives::field::gf2_64::R64);
+            let table = vld1q_u8(TIMES_R.as_ptr());
+            V(std::array::from_fn(|j| {
+                let (p0, p1) = (p.0[2 * j], p.0[2 * j + 1]);
+                let (q0, q1) = (pmull_hi_asm(p0, r), pmull_hi_asm(p1, r));
+                let low = vzip1q_u64(veorq_u64(p0, q0), veorq_u64(p1, q1));
+                let over = vreinterpretq_u8_u64(vzip2q_u64(q0, q1));
+                veorq_u64(low, vreinterpretq_u64_u8(vqtbl1q_u8(table, over)))
+            }))
+        }
     }
 
     /// Lane `i` is `a_i b_i` in K.
@@ -519,17 +560,36 @@ mod lanes {
         reduce_u(clmul_u(a, b))
     }
 
-    /// The 8 x 8 transpose: lane `p` of output `c` is lane `c` of input `p`.
+    /// The 8 x 8 transpose: lane `p` of output `c` is lane `c` of input `p`. In registers: four 4 x 4 transposes of
+    /// the halves (unpacks, then 128-bit permutes), rather than through memory word by word.
     #[inline(always)]
     pub fn transpose(r: [V; 8]) -> [V; 8] {
-        let mut m = [[0u64; 8]; 8];
-        // SAFETY: eight words a row, on the stack.
-        unsafe {
-            for (row, v) in m.iter_mut().zip(r) {
-                store(row.as_mut_ptr(), v);
+        // The 4 x 4 transpose of four registers of four words.
+        #[inline(always)]
+        fn t4([a, b, c, d]: [__m256i; 4]) -> [__m256i; 4] {
+            // SAFETY: the module's cfg enables avx2.
+            unsafe {
+                let (t0, t1) = (_mm256_unpacklo_epi64(a, b), _mm256_unpackhi_epi64(a, b));
+                let (t2, t3) = (_mm256_unpacklo_epi64(c, d), _mm256_unpackhi_epi64(c, d));
+                [
+                    _mm256_permute2x128_si256::<0x20>(t0, t2),
+                    _mm256_permute2x128_si256::<0x20>(t1, t3),
+                    _mm256_permute2x128_si256::<0x31>(t0, t2),
+                    _mm256_permute2x128_si256::<0x31>(t1, t3),
+                ]
             }
         }
-        std::array::from_fn(|c| from_array(std::array::from_fn(|p| m[p][c])))
+        // Output `c < 4`: lanes `0..4` from the inputs `0..4`' first halves, `4..8` from `4..8`'s; `c >= 4` the
+        // second halves'.
+        let block = |rows: usize, half: usize| t4(std::array::from_fn(|i| r[rows + i].0[half]));
+        let (a, b, c, d) = (block(0, 0), block(4, 0), block(0, 1), block(4, 1));
+        std::array::from_fn(|k| {
+            if k < 4 {
+                V([a[k], b[k]])
+            } else {
+                V([c[k - 4], d[k - 4]])
+            }
+        })
     }
 
     /// Lane `i` is `a_(i ^ S)`.
@@ -973,7 +1033,10 @@ unsafe fn tile_layers<T: Kind>(
             }
         };
         // The steps but the source's layer, which is the first.
-        for (j, two) in layer_steps(g, T::DOWN, from_src).into_iter().skip(usize::from(from_src)) {
+        for (j, two) in layer_steps(g, T::DOWN, from_src)
+            .into_iter()
+            .skip(usize::from(from_src))
+        {
             match two {
                 true => fused(j),
                 false => layer(j),
@@ -1013,14 +1076,51 @@ fn tasks(n: usize, serial: bool, f: impl Fn(usize) + Sync) {
 }
 
 /// `f(i)` for every `i < n` by the pool, in one contiguous range of tasks a worker, each range first offered to the
-/// same thread on every call ([`parallel::for_each_affine`]). A column's passes split their tasks in order of rows, so
-/// a transform's leaves and its next wide pass (and back-to-back transforms' last and first passes) give each thread
-/// the rows it wrote last: in its own L2 or its CCD's L3. With the pool's shared claims, rows land on any thread, and a
-/// column about as large as the L3s together (`2^25` words, 256 MiB on the 8-CCD Zen 5 here) is read mostly from other
-/// CCDs' L3s, slower than from memory. One column's transforms back to back, 64 threads: `2^25` words 9.8–10.3 →
-/// 4.4–5.5 ms, `2^24` 3.7 → 2.0–3.0 ms, `2^26` 11–14 → 10 ms. The same tasks, so the same values.
+/// same thread on every call. A column's passes split their tasks in order of rows, so a transform's leaves and its
+/// next wide pass (and back-to-back transforms' last and first passes) give each thread the rows it wrote last: in its
+/// own L2 or its CCD's L3. With the pool's shared claims, rows land on any thread, and a column about as large as the
+/// L3s together (`2^25` words, 256 MiB on the 8-CCD Zen 5 here) is read mostly from other CCDs' L3s, slower than from
+/// memory. One column's transforms back to back, 64 threads: `2^25` words 9.8–10.3 → 4.4–5.5 ms, `2^24` 3.7 →
+/// 2.0–3.0 ms, `2^26` 11–14 → 10 ms. The same tasks, so the same values.
+///
+/// On leanVM's pool, which hands out shared claims only: one dispatch of a task a worker, each task running its
+/// worker's range ([`worker`]) in pieces, then the pieces of the ranges still unfinished (a worker late to the
+/// dispatch, or none of whose tasks it claimed, has its range shared out).
 fn affine(n: usize, f: impl Fn(usize) + Sync) {
-    parallel::for_each_affine(n, |lo, hi| (lo..hi).for_each(&f));
+    /// Pieces a range is claimed in.
+    const PIECES: usize = 8;
+    /// A range's claims so far, on a cache line of its own.
+    #[repr(align(128))]
+    struct Cursor(AtomicUsize);
+    let t = parallel::num_threads();
+    let cursors: Vec<Cursor> = (0..t).map(|_| Cursor(AtomicUsize::new(0))).collect();
+    parallel::for_each(t, |_| {
+        let id = worker() % t;
+        for k in 0..t {
+            let r = (id + k) % t;
+            let (lo, hi) = (r * n / t, (r + 1) * n / t);
+            let piece = (hi - lo).div_ceil(PIECES).max(1);
+            while cursors[r].0.load(Ordering::Relaxed) < hi - lo {
+                let start = lo + cursors[r].0.fetch_add(piece, Ordering::Relaxed);
+                if start >= hi {
+                    break;
+                }
+                (start..(start + piece).min(hi)).for_each(&f);
+            }
+        }
+    });
+}
+
+/// The calling thread's index in leanVM's pool, whose workers are the threads `parallel-<id>` (the dispatcher, any
+/// other thread, worker 0).
+fn worker() -> usize {
+    thread_local! {
+        static ID: usize = std::thread::current()
+            .name()
+            .and_then(|name| name.strip_prefix("parallel-")?.parse().ok())
+            .unwrap_or(0);
+    }
+    ID.with(|&id| id)
 }
 
 /// `kind`'s layers on the `rows` rows of eight words at `data`, read first from `src` if given: position layer `k` is
@@ -1142,7 +1242,10 @@ fn leaves<T: Kind>(
             // Layers `k` and `k - 1` at once: each block of layer `k`, its two halves layer `k - 1`'s blocks.
             let fused = |k: usize| {
                 let h = 1usize << (k - 1);
-                let (t_hi, t_lo) = (kind.twiddle(k + shift, first >> (k + 1)), kind.twiddle(k - 1 + shift, first >> k));
+                let (t_hi, t_lo) = (
+                    kind.twiddle(k + shift, first >> (k + 1)),
+                    kind.twiddle(k - 1 + shift, first >> k),
+                );
                 for j in 0..size >> (k + 1) {
                     let row = first + 4 * h * j;
                     let (t1, t2a, t2b) = (
@@ -1156,7 +1259,14 @@ fn leaves<T: Kind>(
             for (k, two) in layer_steps(leaf, T::DOWN, src.is_some()) {
                 match two {
                     true => fused(k),
-                    false => layer(k, if k + 1 == leaf && T::DOWN || k == 0 && !T::DOWN { src } else { None }),
+                    false => layer(
+                        k,
+                        if k + 1 == leaf && T::DOWN || k == 0 && !T::DOWN {
+                            src
+                        } else {
+                            None
+                        },
+                    ),
                 }
             }
             if T::DOWN {
@@ -1238,7 +1348,17 @@ fn batch(src: Option<&[K8]>, dst: &mut [K8], offset: F64, runs: bool, serial: bo
     assert!(!runs || dst.len() >= 8);
     let kind = Forward(Twiddles::new(offset, dst.len().trailing_zeros() as usize));
     // SAFETY: `dst`'s own rows, read first from `src`'s if given.
-    unsafe { run_on(words(dst), src.map(|s| s.as_ptr().cast()), dst.len(), 0, &kind, runs, serial) }
+    unsafe {
+        run_on(
+            words(dst),
+            src.map(|s| s.as_ptr().cast()),
+            dst.len(),
+            0,
+            &kind,
+            runs,
+            serial,
+        )
+    }
 }
 
 /// A batch of novel coefficients on the coset `ω_first + V_e` (`8 ≤ 2^e ≤ src.len()`), into a new batch, each eight
@@ -1249,7 +1369,7 @@ pub fn on_coset_batch(src: &[K8], first: usize, e: usize, runs: bool) -> Vec<K8>
     assert!(size >= 8 && src.len().is_multiple_of(size));
     // SAFETY: both ways write every row first (the transform's first pass reads `src`; the fold's tasks cover every
     // row).
-    let mut out: Vec<K8> = unsafe { primitives::uninit_vec(size) };
+    let mut out: Vec<K8> = unsafe { primitives::assume_init_vec(primitives::uninit_vec(size)) };
     if size == src.len() {
         values_batch_from(src, &mut out, point(first), runs);
     } else {
@@ -1276,7 +1396,7 @@ pub fn fold_batch_serial(src: &[K8], first: usize, dst: &mut [K8]) {
 
 /// Each eight rows transposed, as [`values_batch`]'s `runs` leaves them (`data.len()` a multiple of 8).
 pub fn transpose_runs(data: &mut [K8]) {
-    for group in data.chunks_exact_mut(8) {
+    for group in data.as_chunks_mut::<8>().0 {
         let rows: [V; 8] = std::array::from_fn(|q| Kx8::row(&group[q]).0);
         for (row, t) in group.iter_mut().zip(transpose(rows)) {
             *row = Kx8(t).to_row();
@@ -1292,12 +1412,6 @@ pub fn values(data: &mut [F64], offset: F64) {
 /// [`values`] of `src`, written to `dst`.
 pub fn values_from(src: &[F64], dst: &mut [F64], offset: F64) {
     column(Some(src), dst, offset, Forward, crate::domain::values, false)
-}
-
-/// [`values_from`] by the calling worker alone: no dispatch at any size, below eight words neither (not
-/// `crate::domain::values`, which dispatches to the pool: from a pool task, a nested dispatch).
-pub fn values_from_serial(src: &[F64], dst: &mut [F64], offset: F64) {
-    column(Some(src), dst, offset, Forward, crate::domain::values_small, true)
 }
 
 /// `crate::domain::coefficients` on one column.
@@ -1409,7 +1523,11 @@ impl Kx8 {
         #[cfg(not(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq")))]
         {
             let (x, y) = (a.to_row().0, b.to_row().0);
-            let pick = |o: usize| Self::new(std::array::from_fn(|l| if l < 4 { x[2 * l + o] } else { y[2 * (l - 4) + o] }));
+            let pick = |o: usize| {
+                Self::new(std::array::from_fn(|l| {
+                    if l < 4 { x[2 * l + o] } else { y[2 * (l - 4) + o] }
+                }))
+            };
             (pick(0), pick(1))
         }
     }
@@ -1529,7 +1647,9 @@ impl Ex8 {
     /// The even lanes `self`'s, the odd ones `odd`'s.
     #[inline(always)]
     pub fn odd_from(self, odd: Self) -> Self {
-        Self(std::array::from_fn(|l| mask_add(self.0[l], 0xAA, xor(self.0[l], odd.0[l]))))
+        Self(std::array::from_fn(|l| {
+            mask_add(self.0[l], 0xAA, xor(self.0[l], odd.0[l]))
+        }))
     }
 
     /// Lane `i` times `k_i` in K.
@@ -1564,7 +1684,21 @@ impl Mul for Ex8 {
         let d0 = xor_u(xor_u(p0, p1), xor_u(p2, p12));
         let d1 = xor_u(xor_u(p0, p01), p12);
         let d2 = xor_u(xor_u(p0, p1), p02);
-        Self([reduce_u(d0), reduce_u(d1), reduce_u(d2)])
+        Self([reduce_ext(d0), reduce_ext(d1), reduce_ext(d2)])
+    }
+}
+
+/// An [`Ex8`] product's limb reduced: on AArch64 by the shift fold, which takes no PMULL, where the six lane products
+/// already load the PMULL pipes (the lookup is 10% slower here on the Galaxy S25 and A56, `docs/mobile/PHONES.md`).
+#[inline(always)]
+fn reduce_ext(p: U) -> V {
+    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
+    {
+        lanes::reduce_u_shift(p)
+    }
+    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
+    {
+        reduce_u(p)
     }
 }
 
@@ -1633,6 +1767,82 @@ pub fn fill_limbs8(out: [&mut [F64]; 3], f: impl Fn(usize) -> Ex8 + Sync) {
             }
         }
     });
+}
+
+/// [`fill_limbs8`] with two `K`-values a run made a block of `FILL8_BLOCK` runs at a time and two sums:
+/// `prepare(first, p, p')` writes those of runs `first .. first + p.len()` (values that take one inversion a block,
+/// Montgomery's trick), `f(j, p_j, p'_j)` gives run `j`'s value, written as there, and two terms; returns the sums of
+/// the terms over every run and lane. [Added here.]
+pub fn fill_limbs8_sums(
+    out: [&mut [F64]; 3],
+    prepare: impl Fn(usize, &mut [Kx8], &mut [Kx8]) + Sync,
+    f: impl Fn(usize, Kx8, Kx8) -> (Ex8, [Ex8; 2]) + Sync,
+) -> [F192; 2] {
+    let len = out[0].len();
+    assert!(out.iter().all(|o| o.len() == len) && len.is_multiple_of(8));
+    let ptrs = out.map(|o| SendPtr(o.as_mut_ptr()));
+    let runs = len / 8;
+    let blocks = runs.div_ceil(FILL8_BLOCK);
+    let zero = Ex8::splat(F192::ZERO);
+    let mut sums = vec![[zero; 2]; blocks];
+    let sums_ptr = SendPtr(sums.as_mut_ptr());
+    parallel::for_each(blocks, |b| {
+        let first = b * FILL8_BLOCK;
+        let count = FILL8_BLOCK.min(runs - first);
+        let mut prepared = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        let mut prepared2 = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+        prepare(first, &mut prepared[..count], &mut prepared2[..count]);
+        let mut acc = [zero; 2];
+        for (j, (&p, &p2)) in (first..first + count).zip(prepared.iter().zip(&prepared2)) {
+            let (value, terms) = f(j, p, p2);
+            acc[0] = acc[0] + terms[0];
+            acc[1] = acc[1] + terms[1];
+            for (ptr, limb) in ptrs.iter().zip(value.0) {
+                // SAFETY: a task writes its own runs of the three outputs, each `len` long.
+                unsafe { store(ptr.add(8 * j).cast(), limb) };
+            }
+        }
+        // SAFETY: block `b`'s sums, this task's alone.
+        unsafe { sums_ptr.add(b).write(acc) };
+    });
+    let lanes = |e: Ex8| e.to_array().into_iter().fold(F192::ZERO, |a, x| a + x);
+    let total = sums.iter().fold([zero; 2], |a, s| [a[0] + s[0], a[1] + s[1]]);
+    total.map(lanes)
+}
+
+/// Runs a task of [`fill_limbs8_sums`] takes.
+const FILL8_BLOCK: usize = 128;
+
+/// `scale / x` in every lane of each of `xs`, in place: one inversion of each lane's product (Montgomery's trick),
+/// every lane nonzero. [Added here.]
+pub fn invert_lanes_scaled(xs: &mut [Kx8], scale: Kx8) {
+    // prefix[i] = xs[0] · .. · xs[i - 1].
+    let mut prefix = [Kx8::splat(F64::ZERO); FILL8_BLOCK];
+    assert!(xs.len() <= FILL8_BLOCK);
+    let mut acc = Kx8::splat(F64::ONE);
+    for (p, &x) in prefix.iter_mut().zip(xs.iter()) {
+        *p = acc;
+        acc = acc * x;
+    }
+    // `scale / Π xs`, which each step turns into `scale / Π xs[..i]`.
+    // The eight lanes inverted by one inversion too.
+    let lanes = acc.to_row().0;
+    let mut lane_prefix = [F64::ONE; 8];
+    for l in 1..8 {
+        lane_prefix[l] = lane_prefix[l - 1] * lanes[l - 1];
+    }
+    let mut lane_inv = (lane_prefix[7] * lanes[7]).inv();
+    let mut inverses = [F64::ZERO; 8];
+    for l in (0..8).rev() {
+        inverses[l] = lane_inv * lane_prefix[l];
+        lane_inv *= lanes[l];
+    }
+    let mut inv = Kx8::new(inverses) * scale;
+    for (x, &p) in xs.iter_mut().zip(&prefix).rev() {
+        let next = inv * *x;
+        *x = inv * p;
+        inv = next;
+    }
 }
 
 /// `out[k][i]` is limb `k` of `f(i)`, in parallel blocks of `block` entries.
@@ -1711,13 +1921,17 @@ pub fn zeros(len: usize) -> Vec<F64> {
 /// The caller writes every word before reading it.
 unsafe fn unwritten(len: usize) -> Vec<F64> {
     // SAFETY: the caller's.
-    unsafe { primitives::uninit_vec(len) }
+    unsafe { primitives::assume_init_vec(primitives::uninit_vec(len)) }
 }
 
 /// The weights folding a polynomial's novel coefficients (`len` blocks of `2^e`) onto the coset `ω_first + V_e`:
 /// `Π w_(e + b)(ω_first)` over the bits `b` of the block, since `w_l` is constant there for `l ≥ e`.
 fn novel_weights(len: usize, first: usize, e: usize, serial: bool) -> Vec<F64> {
-    tensor(len, |b, bit| if bit { point(first >> (e + b)) } else { F64::ONE }, serial)
+    tensor(
+        len,
+        |b, bit| if bit { point(first >> (e + b)) } else { F64::ONE },
+        serial,
+    )
 }
 
 /// `dst` row `i` is `Σ_h weights[h] src[i + h dst_rows]`.
@@ -1815,7 +2029,10 @@ fn fold_column(data: &[F64], out: &mut [F64], weights: &[F64], serial: bool) {
     }
     if serial {
         for (i, o) in out.iter_mut().enumerate() {
-            *o = weights.iter().enumerate().fold(F64::ZERO, |acc, (h, &w)| acc + w * data[i + h * size]);
+            *o = weights
+                .iter()
+                .enumerate()
+                .fold(F64::ZERO, |acc, (h, &w)| acc + w * data[i + h * size]);
         }
         return;
     }
@@ -1855,12 +2072,17 @@ pub fn on_coset_prefix_serial(novel: &[F64], first: usize, out: &mut [F64]) {
 }
 
 /// [`on_coset_prefix`] into `out`, by the pool or by the calling worker alone (`serial`, which dispatches nothing at
-/// any size: [`values_from_serial`]).
+/// any size, below eight words neither: not `crate::domain::values`, which dispatches to the pool, from a pool task a
+/// nested dispatch).
 fn on_coset_prefix_on(novel: &[F64], first: usize, out: &mut [F64], serial: bool) {
     let size = out.len();
     assert!(size.is_power_of_two() && novel.len().is_multiple_of(size));
     let e = size.trailing_zeros() as usize;
-    let small = if serial { crate::domain::values_small } else { crate::domain::values };
+    let small = if serial {
+        crate::domain::values_small
+    } else {
+        crate::domain::values
+    };
     if novel.len() == size {
         return column(Some(novel), out, point(first), Forward, small, serial);
     }
@@ -1877,7 +2099,11 @@ pub fn shifted_cube_serial(values: &[F64], delta: &[F64], e: usize) -> Vec<F64> 
     let mut out = if e == r {
         values.to_vec()
     } else {
-        let weights = tensor(1 << (r - e), |b, bit| if bit { delta[e + b] } else { F64::ONE + delta[e + b] }, true);
+        let weights = tensor(
+            1 << (r - e),
+            |b, bit| if bit { delta[e + b] } else { F64::ONE + delta[e + b] },
+            true,
+        );
         // SAFETY: the fold writes every word.
         let mut out = unsafe { unwritten(1 << e) };
         fold_column(values, &mut out, &weights, true);
@@ -1909,7 +2135,10 @@ pub fn shifted_cube_serial(values: &[F64], delta: &[F64], e: usize) -> Vec<F64> 
 fn column_cols(dsts: &mut [&mut [F64]], srcs: Option<&[&[F64]]>) -> Vec<Col> {
     let len = dsts.first().map_or(0, |d| d.len());
     assert!(dsts.iter().all(|d| d.len() == len));
-    assert!(dsts.is_empty() || len.is_power_of_two(), "columns of a power of two words");
+    assert!(
+        dsts.is_empty() || len.is_power_of_two(),
+        "columns of a power of two words"
+    );
     dsts.iter_mut()
         .enumerate()
         .map(|(c, d)| Col {
@@ -1962,7 +2191,10 @@ pub fn values_from_cols(srcs: &[&[F64]], dsts: &mut [&mut [F64]], offset: F64) {
 pub fn coefficients_from_cols(srcs: &[&[F64]], dsts: &mut [&mut [F64]], offset: F64) {
     let len = dsts.first().map_or(0, |c| c.len());
     if len < 8 {
-        return dsts.iter_mut().zip(srcs).for_each(|(d, s)| coefficients_from(s, d, offset));
+        return dsts
+            .iter_mut()
+            .zip(srcs)
+            .for_each(|(d, s)| coefficients_from(s, d, offset));
     }
     let kind = Inverse(Twiddles::new(offset, len.trailing_zeros() as usize));
     let cols = column_cols(dsts, Some(srcs));
@@ -1976,7 +2208,11 @@ pub fn coefficients_cols_of(srcs: &[&[F64]], offset: F64) -> Vec<Vec<F64>> {
     assert!(srcs.iter().all(|c| c.len() == len));
     // SAFETY: the transform writes every word first (its first pass reads the sources).
     let mut out: Vec<Vec<F64>> = srcs.iter().map(|_| unsafe { unwritten(len) }).collect();
-    coefficients_from_cols(srcs, &mut out.iter_mut().map(|o| &mut o[..]).collect::<Vec<_>>(), offset);
+    coefficients_from_cols(
+        srcs,
+        &mut out.iter_mut().map(|o| &mut o[..]).collect::<Vec<_>>(),
+        offset,
+    );
     out
 }
 
@@ -2024,12 +2260,22 @@ pub fn on_coset_prefix_cols(novels: &[&[F64]], first: usize, e: usize) -> Vec<Ve
     out
 }
 
-/// [`interpolate_prefix`] on several columns at once (one length, the same blocks), each step's dispatches for all
-/// of them: the same values.
+/// The novel coefficients of the polynomials of degree `< T = Σ 2^(sizes[j])` whose values at `ω_(base + i)`, `i < T`,
+/// are the columns `data` (in place; one length, the same blocks, each step's dispatches for all of them). `sizes`
+/// decrease strictly and `2^(sizes[0] + 1) | base`.
+///
+/// With `R_0 = Q` and `R_j = Q_j + w_(e_j) R_(j+1)`, `deg Q_j < 2^(e_j)`: on block `j`, `w_(e_j)` is a constant
+/// `λ_j`, so the inverse transform there gives `U_j = Q_j + λ_j R_(j+1)`; on the later blocks `w_(e_j) = λ_j + 1`, so
+/// `R_(j+1) = R_j + U_j` there. Last, `Q_j = U_j + λ_j R_(j+1)` from the end, and `Q = [Q_0, Q_1, ...]` (since
+/// `X_(2^e + k) = w_e X_k`).
+///
+/// Block `j`'s values of `R_j` are its values of `Q` plus every earlier `U_i`'s there, so its inverse transform is that
+/// of `Q`'s values plus each `U_i`'s fold onto its coset (the inverse of [`on_coset_prefix`]): every block's transform
+/// on `Q`'s values first, then the folds added, no forward transform.
 pub fn interpolate_prefix_cols(data: &mut [&mut [F64]], sizes: &[usize], base: usize) {
     let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
     assert!(data.iter().all(|d| d.len() == total));
-    assert!(sizes.windows(2).all(|w| w[0] > w[1]) && base % (2 << sizes[0]) == 0);
+    assert!(sizes.windows(2).all(|w| w[0] > w[1]) && base.is_multiple_of(2 << sizes[0]));
     let starts = prefix_starts(sizes, base);
     let ptrs: Vec<SendPtr<F64>> = data.iter_mut().map(|d| SendPtr(d.as_mut_ptr())).collect();
     // Column `c`'s words `at..at + len`.
@@ -2065,7 +2311,12 @@ pub fn interpolate_prefix_cols(data: &mut [&mut [F64]], sizes: &[usize], base: u
 fn earlier_folds(starts: &[usize], sizes: &[usize], base: usize, j: usize) -> Vec<(usize, Vec<F64>)> {
     let e = sizes[j];
     (0..j)
-        .map(|i| (starts[i] - base, novel_weights(1 << (sizes[i] - e), starts[j], e, false)))
+        .map(|i| {
+            (
+                starts[i] - base,
+                novel_weights(1 << (sizes[i] - e), starts[j], e, false),
+            )
+        })
         .collect()
 }
 
@@ -2103,7 +2354,7 @@ unsafe fn add_folds(data: *mut F64, at: usize, size: usize, rows: std::ops::Rang
     }
 }
 
-/// [`interpolate_prefix`]'s last step on columns: `Q_j = U_j + λ_j R_(j+1)` from the end.
+/// [`interpolate_prefix_cols`]' last step: `Q_j = U_j + λ_j R_(j+1)` from the end.
 fn back_substitute(ptrs: &[SendPtr<F64>], n: usize, starts: &[usize], sizes: &[usize], base: usize, total: usize) {
     // SAFETY (all uses): each call's ranges are disjoint from the others' live at once, inside the columns.
     let range = |c: usize, at: usize, len: usize| -> &mut [F64] { unsafe { ptrs[c].slice(at, len) } };
@@ -2341,7 +2592,9 @@ pub fn on_coset_prefix_each(cols: &[(&[F64], usize, usize)]) -> Vec<Vec<F64>> {
         let mut acc = vec![F64::ZERO; p.size];
         for h in i << LOW..((i + 1) << LOW).min(p.blocks) {
             let w = p.low[h & ((1 << LOW) - 1)] * high;
-            acc.iter_mut().zip(&p.data[h * p.size..]).for_each(|(a, &x)| *a += w * x);
+            acc.iter_mut()
+                .zip(&p.data[h * p.size..])
+                .for_each(|(a, &x)| *a += w * x);
         }
         acc
     });
@@ -2380,21 +2633,6 @@ pub fn prefix_starts(sizes: &[usize], base: usize) -> Vec<usize> {
             s
         })
         .collect()
-}
-
-/// The novel coefficients of the polynomial of degree `< T = Σ 2^(sizes[j])` whose values at `ω_(base + i)`, `i < T`,
-/// are `data` (in place). `sizes` decrease strictly and `2^(sizes[0] + 1) | base`.
-///
-/// With `R_0 = Q` and `R_j = Q_j + w_(e_j) R_(j+1)`, `deg Q_j < 2^(e_j)`: on block `j`, `w_(e_j)` is a constant
-/// `λ_j`, so the inverse transform there gives `U_j = Q_j + λ_j R_(j+1)`; on the later blocks `w_(e_j) = λ_j + 1`, so
-/// `R_(j+1) = R_j + U_j` there. Last, `Q_j = U_j + λ_j R_(j+1)` from the end, and `Q = [Q_0, Q_1, ...]` (since
-/// `X_(2^e + k) = w_e X_k`).
-///
-/// Block `j`'s values of `R_j` are its values of `Q` plus every earlier `U_i`'s there, so its inverse transform is that
-/// of `Q`'s values plus each `U_i`'s fold onto its coset (the inverse of [`on_coset_prefix`]): every block's transform
-/// on `Q`'s values first, then the folds added, no forward transform.
-pub fn interpolate_prefix(data: &mut [F64], sizes: &[usize], base: usize) {
-    interpolate_prefix_cols(&mut [data], sizes, base);
 }
 
 /// Novel to `B` coefficients (or back), in place: `b_k = Σ_(j ⊆ k) a_j`. The low variables on blocks of 256 KiB
@@ -2504,14 +2742,26 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
     order.sort_by_key(|&k| jobs[k].0);
     let mut list: Vec<Task> = Vec::new();
     let zeros = |list: &mut Vec<Task>, from: usize, to: usize| {
-        list.extend((from..to).step_by(RUN).map(|at| Task::Zero { at, n: RUN.min(to - at) }));
+        list.extend((from..to).step_by(RUN).map(|at| Task::Zero {
+            at,
+            n: RUN.min(to - at),
+        }));
     };
     let mut cursor = 0;
     for &k in &order {
         let (offset, n, fill) = jobs[k];
-        assert!(n.is_power_of_two() && offset >= cursor && offset + n <= len, "disjoint blocks in the column");
+        assert!(
+            n.is_power_of_two() && offset >= cursor && offset + n <= len,
+            "disjoint blocks in the column"
+        );
         zeros(&mut list, cursor, offset);
-        let copies = |list: &mut Vec<Task>| list.extend((0..n).step_by(RUN).map(|at| Task::Copy { k, at, n: RUN.min(n - at) }));
+        let copies = |list: &mut Vec<Task>| {
+            list.extend((0..n).step_by(RUN).map(|at| Task::Copy {
+                k,
+                at,
+                n: RUN.min(n - at),
+            }))
+        };
         match fill {
             Fill::Sums(src) => {
                 assert!(src.len() <= n);
@@ -2537,9 +2787,16 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
     tasks(list.len(), false, |t| match list[t] {
         Task::Sums { k, b, leaf } => {
             let (offset, _, fill) = jobs[k];
-            let Fill::Sums(src) = fill else { unreachable!("a sums job") };
+            let Fill::Sums(src) = fill else {
+                unreachable!("a sums job")
+            };
             // SAFETY: task `t` alone writes these words of job `k`'s block.
-            subset_block(unsafe { base.slice(offset + (b << leaf), 1 << leaf) }, b, leaf, Some(src));
+            subset_block(
+                unsafe { base.slice(offset + (b << leaf), 1 << leaf) },
+                b,
+                leaf,
+                Some(src),
+            );
         }
         Task::Copy { k, at, n } => {
             let (offset, _, fill) = jobs[k];
@@ -2555,7 +2812,11 @@ pub fn filled_column(len: usize, jobs: &[(usize, usize, Fill<'_>)]) -> Vec<F64> 
         Task::Zero { at, n } => unsafe { base.slice(at, n) }.fill(F64::ZERO),
     });
     // The longer blocks' upper variables, the blocks of one length together.
-    let mut lengths: Vec<usize> = jobs.iter().filter(|j| matches!(j.2, Fill::Sums(_))).map(|j| j.1).collect();
+    let mut lengths: Vec<usize> = jobs
+        .iter()
+        .filter(|j| matches!(j.2, Fill::Sums(_)))
+        .map(|j| j.1)
+        .collect();
     lengths.sort_unstable();
     lengths.dedup();
     for n in lengths {
@@ -2634,17 +2895,6 @@ fn subset_upper_of<M: Copy + Send + Sync + Add<Output = M> + Default>(bases: &[S
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Split column transforms (`crate::protocol`'s reduction): the layers above a leaf on a whole column, and one
-// leaf's own layers on one block, so that a caller can fuse its own pointwise work between a forward transform's
-// last layers and an inverse transform's first, a block in cache, rather than make a pass over memory for each.
-// [`values_from`] is [`values_upper_many`] (one column) then [`values_leaf`] on each block of [`LEAF_WORDS`];
-// [`coefficients`] is [`coefficients_leaf`] on each block then [`coefficients_upper`].
-// ---------------------------------------------------------------------------------------------------------------
-
-/// The words of a leaf: the block [`values_leaf`] and [`coefficients_leaf`] take.
-pub const LEAF_WORDS: usize = 8 * LEAF_ROWS;
-
 /// The groups of row layers above a leaf, the highest first: `(lowest layer, layers)`, at most [`GROUP`] a pass over
 /// memory.
 fn upper_groups(rows: usize) -> Vec<(usize, usize)> {
@@ -2660,105 +2910,8 @@ fn upper_groups(rows: usize) -> Vec<(usize, usize)> {
     groups
 }
 
-/// [`wide`] with [`TILE_ROWS`].
-fn upper<T: Kind>(data: SendPtr<u64>, src: Option<SendPtr<u64>>, rows: usize, a: usize, g: usize, kind: &T) {
-    let lines = 1usize << g;
-    let width = (TILE_ROWS >> g).clamp(1, 1 << a);
-    let per_group = (1usize << a) / width;
-    tasks((rows >> (a + g)) * per_group, false, |task| {
-        let row0 = ((task / per_group) << (a + g)) + (task % per_group) * width;
-        let line = |u: usize| row0 + (u << a);
-        // SAFETY: a task touches rows `line(u) + [0, width)`, `u < lines`: its own.
-        unsafe {
-            if let Some(s) = src {
-                for u in 0..lines {
-                    std::ptr::copy_nonoverlapping(s.add(8 * line(u)), data.add(8 * line(u)), 8 * width);
-                }
-            }
-            tile_layers(kind, data, &line, a, g, width, 3, false);
-        }
-    });
-}
-
-/// The forward transform's layers above a leaf (with [`values_leaf`] on every block, [`values_from`]) into each of
-/// `dsts` (all of `src`'s length, a power of two, at least eight words) at its offset (`offsets[i]` for `dsts[i]`)
-/// of `src` with `heads[i]` added to its leading words: the first pass reads each run of `src` once for all of them
-/// (from cache for all but the first), the rest are each column's. The same values as one column at a time.
-pub fn values_upper_many(src: &[F64], heads: &[&[F64]], dsts: &mut [&mut [F64]], offsets: &[F64]) {
-    assert!(dsts.len() == offsets.len() && dsts.len() == heads.len());
-    assert!(src.len().is_power_of_two() && src.len() >= 8);
-    assert!(dsts.iter().all(|d| d.len() == src.len()));
-    let rows = src.len() / 8;
-    let groups = upper_groups(rows);
-    if groups.is_empty() {
-        for (d, head) in dsts.iter_mut().zip(heads) {
-            d.copy_from_slice(src);
-            d.iter_mut().zip(*head).for_each(|(w, &h)| *w += h);
-        }
-        return;
-    }
-    let log = src.len().trailing_zeros() as usize;
-    let kinds: Vec<Forward> = offsets.iter().map(|&o| Forward(Twiddles::new(o, log))).collect();
-    let datas: Vec<SendPtr<u64>> = dsts.iter_mut().map(|d| SendPtr(d.as_mut_ptr().cast::<u64>())).collect();
-    let from = SendPtr(src.as_ptr().cast::<u64>().cast_mut());
-    let (a, g) = groups[0];
-    upper_from_many(&datas, from, heads, rows, a, g, &kinds);
-    for &(a, g) in &groups[1..] {
-        for (data, kind) in datas.iter().zip(&kinds) {
-            upper(*data, None, rows, a, g, kind);
-        }
-    }
-}
-
-/// [`upper`] read from `src` into every column of `datas` (each with its kind, and its head added to its leading
-/// words), a task's lines of `src` read once for all of them.
-fn upper_from_many<T: Kind>(
-    datas: &[SendPtr<u64>],
-    src: SendPtr<u64>,
-    heads: &[&[F64]],
-    rows: usize,
-    a: usize,
-    g: usize,
-    kinds: &[T],
-) {
-    let lines = 1usize << g;
-    let width = (TILE_ROWS >> g).clamp(1, 1 << a);
-    let per_group = (1usize << a) / width;
-    assert!(heads.iter().all(|h| h.len() <= 8 * width), "a head inside the first task's first line");
-    tasks((rows >> (a + g)) * per_group, false, |task| {
-        let row0 = ((task / per_group) << (a + g)) + (task % per_group) * width;
-        let line = |u: usize| row0 + (u << a);
-        for ((&data, kind), head) in datas.iter().zip(kinds).zip(heads) {
-            // SAFETY: a task touches rows `line(u) + [0, width)`, `u < lines`, of each column: its own; the head's
-            // words are the first of line 0 of task 0.
-            unsafe {
-                for u in 0..lines {
-                    std::ptr::copy_nonoverlapping(src.add(8 * line(u)), data.add(8 * line(u)), 8 * width);
-                }
-                if row0 == 0 {
-                    for (i, h) in head.iter().enumerate() {
-                        *data.add(i) ^= h.0;
-                    }
-                }
-                tile_layers(kind, data, &line, a, g, width, 3, false);
-            }
-        }
-    });
-}
-
-/// The inverse transform's layers above a leaf, on the column `data`, after [`coefficients_leaf`] on every block.
-pub fn coefficients_upper(data: &mut [F64], offset: F64) {
-    assert!(data.len().is_power_of_two() && data.len() >= 8);
-    let rows = data.len() / 8;
-    let kind = Inverse(Twiddles::new(offset, data.len().trailing_zeros() as usize));
-    let ptr = SendPtr(data.as_mut_ptr().cast::<u64>());
-    for (a, g) in upper_groups(rows).into_iter().rev() {
-        upper(ptr, None, rows, a, g, &kind);
-    }
-}
-
-/// A transform whose rows' own layers take their twiddles given ([`Twiddles::row`]'s), for [`leaf`], which steps
-/// them from row to row rather than computing each row's.
+/// A transform whose rows' own layers take their twiddles given ([`Twiddles::row`]'s), for [`own_stepped`], which
+/// steps them from row to row rather than computing each row's.
 trait RowLanes: Kind {
     fn twiddles(&self) -> &Twiddles;
     fn lanes_with(t: [V; 3], x: V) -> V;
@@ -2824,8 +2977,18 @@ mod paired {
             let t = _mm512_permutex2var_epi64(tx, idx(both(0)), ty);
             let m = raw(mul(wrap(p), wrap(t)));
             (
-                wrap(_mm512_mask_xor_epi64(x, mask, x, _mm512_permutexvar_epi64(idx(back.0), m))),
-                wrap(_mm512_mask_xor_epi64(y, mask, y, _mm512_permutexvar_epi64(idx(back.1), m))),
+                wrap(_mm512_mask_xor_epi64(
+                    x,
+                    mask,
+                    x,
+                    _mm512_permutexvar_epi64(idx(back.0), m),
+                )),
+                wrap(_mm512_mask_xor_epi64(
+                    y,
+                    mask,
+                    y,
+                    _mm512_permutexvar_epi64(idx(back.1), m),
+                )),
             )
         }
     }
@@ -2883,9 +3046,6 @@ impl RowLanes for Inverse {
     }
 }
 
-/// A leaf's own layers (row layers below the leaf's, and each row's), on `block`: the words `start..` of a column
-/// of `len` words (`start` a multiple of `block.len()`, which is [`LEAF_WORDS`] or the whole column), on one
-/// thread.
 /// The twiddle steps of [`own_stepped`]: from row `r` to `r + 1` the row's twiddles move by `B(2 d), B(4 d),
 /// B(8 d)`, `d = r ^ (r + 1)`, which is `2^(z + 1) - 1` for `z` the trailing ones of `r` (`B` is linear); entry `z`.
 fn row_steps() -> &'static [[u64; 3]; 32] {
@@ -2914,7 +3074,11 @@ unsafe fn own_stepped<T: RowLanes>(kind: &T, base: *mut u64, first: usize, size:
     let mut t = kind.twiddles().row(first);
     let advance = |t: [V; 3], r: usize| {
         let step = &steps[r.trailing_ones() as usize];
-        [xor(t[0], splat(step[0])), xor(t[1], splat(step[1])), xor(t[2], splat(step[2]))]
+        [
+            xor(t[0], splat(step[0])),
+            xor(t[1], splat(step[1])),
+            xor(t[2], splat(step[2])),
+        ]
     };
     // SAFETY: rows below `size` of the caller's.
     unsafe {
@@ -2974,7 +3138,11 @@ unsafe fn own_transposed<T: RowLanes>(kind: &T, base: *mut u64, first: usize, si
     let [c2, c4, c6] = [2, 4, 6].map(|x| splat(point(x).0));
     // Row `R`'s twiddles' scalar parts, stepped from group to group: from `R = 8 q` to `R + 8` they move by
     // `B(2 d), B(4 d), B(8 d)`, `d = 8 (q ^ (q + 1))` ([`group_steps`]).
-    let mut b = [o[2] + point(2 * first), o[1] + point(4 * first), o[0] + point(8 * first)];
+    let mut b = [
+        o[2] + point(2 * first),
+        o[1] + point(4 * first),
+        o[0] + point(8 * first),
+    ];
     let steps8 = group_steps();
     for g in (0..size).step_by(8) {
         let [b2, b1, b0] = b;
@@ -3019,66 +3187,6 @@ unsafe fn own_transposed<T: RowLanes>(kind: &T, base: *mut u64, first: usize, si
     }
 }
 
-fn leaf<T: RowLanes>(block: &mut [F64], start: usize, kind: &T) {
-    assert!(block.len().is_power_of_two() && block.len() >= 8 && start.is_multiple_of(block.len()));
-    let size = block.len() / 8;
-    let leaf = size.trailing_zeros() as usize;
-    let first = start / 8;
-    let base = block.as_mut_ptr().cast::<u64>();
-    // SAFETY: the block's own `size` rows.
-    unsafe {
-        let own = || own_stepped(kind, base, first, size);
-        if !T::DOWN {
-            own();
-        }
-        let layer = |k: usize| {
-            let half = 1usize << k;
-            let t0 = kind.twiddle(k + 3, first >> (k + 1));
-            for j in 0..size >> (k + 1) {
-                let row = 2 * half * j;
-                let t = splat((t0 + kind.step(j)).0);
-                pairs::<T>(base.add(8 * row), base.add(8 * (row + half)), half, t);
-            }
-        };
-        // Layers `k` and `k - 1` at once ([`quads`]), as [`leaves`] runs them.
-        let fused = |k: usize| {
-            let h = 1usize << (k - 1);
-            let (t_hi, t_lo) = (kind.twiddle(k + 3, first >> (k + 1)), kind.twiddle(k + 2, first >> k));
-            for j in 0..size >> (k + 1) {
-                let row = 4 * h * j;
-                let (t1, t2a, t2b) = (
-                    splat((t_hi + kind.step(j)).0),
-                    splat((t_lo + kind.step(2 * j)).0),
-                    splat((t_lo + kind.step(2 * j + 1)).0),
-                );
-                quads::<T>([0, 1, 2, 3].map(|q| base.add(8 * (row + q * h))), h, t1, t2a, t2b);
-            }
-        };
-        for (k, two) in layer_steps(leaf, T::DOWN, false) {
-            match two {
-                true => fused(k),
-                false => layer(k),
-            }
-        }
-        if T::DOWN {
-            own();
-        }
-    }
-}
-
-/// The forward transform's leaf layers on `block`, words `start..start + block.len()` of a column of `len` words
-/// at `offset`: `block.len()` is [`LEAF_WORDS`], or `len` if that is smaller.
-pub fn values_leaf(block: &mut [F64], start: usize, len: usize, offset: F64) {
-    assert_eq!(block.len(), LEAF_WORDS.min(len));
-    leaf(block, start, &Forward(Twiddles::new(offset, len.trailing_zeros() as usize)));
-}
-
-/// The inverse transform's leaf layers on `block`, as [`values_leaf`].
-pub fn coefficients_leaf(block: &mut [F64], start: usize, len: usize, offset: F64) {
-    assert_eq!(block.len(), LEAF_WORDS.min(len));
-    leaf(block, start, &Inverse(Twiddles::new(offset, len.trailing_zeros() as usize)));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3107,23 +3215,11 @@ mod tests {
     }
 
     /// Small shapes for Miri (`cargo +nightly miri test --target x86_64-unknown-linux-gnu -p quotient --lib
-    /// miri_`, its portable lanes): the fused layers' pointer arithmetic ([`quads`]) on leaves, and
-    /// [`leaf`]'s, against the domain's transforms.
+    /// miri_`, its portable lanes): the fused layers' pointer arithmetic ([`quads`]) on leaves, against the domain's
+    /// transforms.
     #[test]
     fn miri_fused_layers_are_the_domains() {
         transforms_are_the_domains_at(&[3, 6, 7, 8]);
-        let mut next = rng(5);
-        for m in [6usize, 7] {
-            let offset = point(1 << 21) + point(3 << m);
-            let column: Vec<F64> = (0..1usize << m).map(|_| F64(next())).collect();
-            let mut want = column.clone();
-            crate::domain::values(&mut want, offset);
-            let mut got = column.clone();
-            values_leaf(&mut got, 0, column.len(), offset);
-            assert_eq!(got, want, "leaf values, 2^{m}");
-            coefficients_leaf(&mut got, 0, column.len(), offset);
-            assert_eq!(got, column, "leaf coefficients, 2^{m}");
-        }
     }
 
     fn transforms_are_the_domains_at(sizes: &[usize]) {
@@ -3204,7 +3300,11 @@ mod tests {
             }
         }
         for e in [0usize, 2, 3, 7, 12] {
-            assert_eq!(shifted_cube_serial(&table, &delta, e), full[..1 << e].to_vec(), "cube, 2^{e}");
+            assert_eq!(
+                shifted_cube_serial(&table, &delta, e),
+                full[..1 << e].to_vec(),
+                "cube, 2^{e}"
+            );
         }
         for m in [0usize, 3, 15, 16, 23] {
             let data: Vec<F64> = (0..1usize << m).map(|_| F64(next())).collect();
@@ -3297,7 +3397,7 @@ mod tests {
             all.resize(1 << m, F64::ZERO);
             crate::domain::values(&mut all, point(1 << m));
             let mut got = all[..total].to_vec();
-            interpolate_prefix(&mut got, &sizes, 1 << m);
+            interpolate_prefix_cols(&mut [&mut got[..]], &sizes, 1 << m);
             assert_eq!(got, novel, "count {count}, blocks {sizes:?}");
         }
     }
@@ -3308,7 +3408,9 @@ mod tests {
         let mut next = rng(11);
         for m in [0usize, 2, 3, 4, 9, 12, 13, 16, 19] {
             let offset = point(3 << 21) + point(7 << m);
-            let columns: Vec<Vec<F64>> = (0..3).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..3)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let refs: Vec<&[F64]> = columns.iter().map(|c| &c[..]).collect();
             let one = |f: fn(&mut [F64], F64)| -> Vec<Vec<F64>> {
                 columns
@@ -3328,21 +3430,33 @@ mod tests {
             coefficients_cols(&mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), offset);
             assert_eq!(got, want_c, "coefficients_cols, 2^{m}");
             let mut got: Vec<Vec<F64>> = columns.iter().map(|c| vec![F64::ZERO; c.len()]).collect();
-            values_from_cols(&refs, &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), offset);
+            values_from_cols(
+                &refs,
+                &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                offset,
+            );
             assert_eq!(got, want_v, "values_from_cols, 2^{m}");
-            let mut got = vec![F64::ZERO; 1 << m];
-            values_from_serial(&columns[0], &mut got, offset);
-            assert_eq!(got, want_v[0], "values_from_serial, 2^{m}");
             for e in [0, 1, 3, 6, 7, 9].into_iter().filter(|&e| e <= m) {
                 let first = (5 << 22) + (3 << e);
                 let want: Vec<Vec<F64>> = refs.iter().map(|c| on_coset_prefix(c, first, e)).collect();
-                assert_eq!(on_coset_prefix_cols(&refs, first, e), want, "on_coset_prefix_cols, 2^{m} onto 2^{e}");
+                assert_eq!(
+                    on_coset_prefix_cols(&refs, first, e),
+                    want,
+                    "on_coset_prefix_cols, 2^{m} onto 2^{e}"
+                );
                 let mut got = vec![F64::ZERO; 1 << e];
                 on_coset_prefix_serial(&columns[1], first, &mut got);
                 assert_eq!(got, want[1], "on_coset_prefix_serial, 2^{m} onto 2^{e}");
             }
         }
-        for (count, grain) in [(1u64, 0usize), (5, 0), (1000, 3), (5000, 6), (37_000, 10), (300_000, 13)] {
+        for (count, grain) in [
+            (1u64, 0usize),
+            (5, 0),
+            (1000, 3),
+            (5000, 6),
+            (37_000, 10),
+            (300_000, 13),
+        ] {
             let sizes = prefix_sizes(count, grain);
             let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
             let base = 2 << sizes[0];
@@ -3351,12 +3465,16 @@ mod tests {
                 .iter()
                 .map(|c| {
                     let mut c = c.clone();
-                    interpolate_prefix(&mut c, &sizes, base);
+                    interpolate_prefix_cols(&mut [&mut c[..]], &sizes, base);
                     c
                 })
                 .collect();
             let mut got = columns.clone();
-            interpolate_prefix_cols(&mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), &sizes, base);
+            interpolate_prefix_cols(
+                &mut got.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                &sizes,
+                base,
+            );
             assert_eq!(got, want, "interpolate_prefix_cols, blocks {sizes:?}");
         }
     }
@@ -3367,7 +3485,14 @@ mod tests {
     fn many_at_once_are_one_at_a_time() {
         let mut next = rng(29);
         // Several quotients of different blocks, base and columns.
-        let shapes = [(1u64, 0usize), (1000, 3), (37_000, 10), (300_000, 13), (5000, 6), (300_001, 13)];
+        let shapes = [
+            (1u64, 0usize),
+            (1000, 3),
+            (37_000, 10),
+            (300_000, 13),
+            (5000, 6),
+            (300_001, 13),
+        ];
         let mut all: Vec<(Vec<Vec<F64>>, Vec<usize>, usize)> = shapes
             .iter()
             .enumerate()
@@ -3375,14 +3500,24 @@ mod tests {
                 let sizes = prefix_sizes(count, grain);
                 let total: usize = sizes.iter().map(|&e| 1usize << e).sum();
                 let base = (2 + 2 * (i % 2)) << sizes[0];
-                ((0..1 + i % 3).map(|_| (0..total).map(|_| F64(next())).collect()).collect(), sizes, base)
+                (
+                    (0..1 + i % 3)
+                        .map(|_| (0..total).map(|_| F64(next())).collect())
+                        .collect(),
+                    sizes,
+                    base,
+                )
             })
             .collect();
         let want: Vec<Vec<Vec<F64>>> = all
             .iter()
             .map(|(cols, sizes, base)| {
                 let mut cols = cols.clone();
-                interpolate_prefix_cols(&mut cols.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(), sizes, *base);
+                interpolate_prefix_cols(
+                    &mut cols.iter_mut().map(|c| &mut c[..]).collect::<Vec<_>>(),
+                    sizes,
+                    *base,
+                );
                 cols
             })
             .collect();
@@ -3398,7 +3533,9 @@ mod tests {
         drop(jobs);
         assert!(all.iter().map(|a| &a.0).eq(want.iter()), "interpolate_prefix_many");
         for m in [0usize, 3, 4, 12, 16] {
-            let columns: Vec<Vec<F64>> = (0..4).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..4)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let offsets: Vec<F64> = (0..4).map(|c| point((c + 1) << 20) + point(c << m)).collect();
             let want: Vec<Vec<F64>> = columns
                 .iter()
@@ -3416,7 +3553,10 @@ mod tests {
                 .iter()
                 .enumerate()
                 .flat_map(|(c, col)| {
-                    [0, 3, 6].into_iter().filter(move |&e| e <= m).map(move |e| (&col[..], (7 << 21) + (c << e), e))
+                    [0, 3, 6]
+                        .into_iter()
+                        .filter(move |&e| e <= m)
+                        .map(move |e| (&col[..], (7 << 21) + (c << e), e))
                 })
                 .collect();
             let want: Vec<Vec<F64>> = at.iter().map(|&(c, first, e)| on_coset_prefix(c, first, e)).collect();
@@ -3429,7 +3569,11 @@ mod tests {
                     let mut want = vec![K8::ZERO; 1 << e];
                     fold_batch(&batch, first, &mut want);
                     values_batch(&mut want, point(first), true);
-                    assert_eq!(on_coset_batch(&batch, first, e, true), want, "on_coset_batch, 2^{m} onto 2^{e}");
+                    assert_eq!(
+                        on_coset_batch(&batch, first, e, true),
+                        want,
+                        "on_coset_batch, 2^{m} onto 2^{e}"
+                    );
                 }
             }
         }
@@ -3441,7 +3585,11 @@ mod tests {
         let mut next = rng(23);
         let e: Vec<F192> = (0..16).map(|_| F192::new(next(), next(), next())).collect();
         let k: Vec<F64> = (0..16).map(|_| F64(next())).collect();
-        let ex = |o: usize| Ex8::from_limbs([0, 1, 2].map(|l| Kx8::new(std::array::from_fn(|i| F64([e[o + i].c0, e[o + i].c1, e[o + i].c2][l])))));
+        let ex = |o: usize| {
+            Ex8::from_limbs(
+                [0, 1, 2].map(|l| Kx8::new(std::array::from_fn(|i| F64([e[o + i].c0, e[o + i].c1, e[o + i].c2][l])))),
+            )
+        };
         let kx = |o: usize| Kx8::new(std::array::from_fn(|i| k[o + i]));
         let mut sum = MixedSum::default();
         sum.add_lanes(ex(0), kx(0));
@@ -3474,7 +3622,13 @@ mod tests {
     #[test]
     fn tensor_is_doubling() {
         for len in [1usize, 2, 3, 100, 4096, 4097, 1 << 15, (1 << 17) + 5] {
-            let factor = |b: usize, bit: bool| if bit { point(5 + 3 * b) } else { point(1 << 20) + point(b) };
+            let factor = |b: usize, bit: bool| {
+                if bit {
+                    point(5 + 3 * b)
+                } else {
+                    point(1 << 20) + point(b)
+                }
+            };
             let mut want = vec![F64::ONE];
             let mut b = 0;
             while want.len() < len {
@@ -3561,8 +3715,18 @@ mod tests {
     #[test]
     fn subset_sums_many_is_each() {
         let mut next = rng(17);
-        let lens = [(1usize, 1usize), (8, 5), (1 << 10, 1 << 10), (1 << 15, 1000), (1 << 16, 1 << 16), (1 << 18, 3 << 15)];
-        let srcs: Vec<Vec<F64>> = lens.iter().map(|&(_, s)| (0..s).map(|_| F64(next())).collect()).collect();
+        let lens = [
+            (1usize, 1usize),
+            (8, 5),
+            (1 << 10, 1 << 10),
+            (1 << 15, 1000),
+            (1 << 16, 1 << 16),
+            (1 << 18, 3 << 15),
+        ];
+        let srcs: Vec<Vec<F64>> = lens
+            .iter()
+            .map(|&(_, s)| (0..s).map(|_| F64(next())).collect())
+            .collect();
         let want: Vec<Vec<F64>> = lens
             .iter()
             .zip(&srcs)
@@ -3573,19 +3737,30 @@ mod tests {
             })
             .collect();
         let mut got: Vec<Vec<F64>> = lens.iter().map(|&(n, _)| vec![F64(next()); n]).collect();
-        let mut jobs: Vec<(&[F64], &mut [F64])> = srcs.iter().map(|s| &s[..]).zip(got.iter_mut().map(|g| &mut g[..])).collect();
+        let mut jobs: Vec<(&[F64], &mut [F64])> = srcs
+            .iter()
+            .map(|s| &s[..])
+            .zip(got.iter_mut().map(|g| &mut g[..]))
+            .collect();
         subset_sums_many(&mut jobs);
         assert_eq!(got, want);
-        let mut got: Vec<Vec<F64>> = srcs.iter().map(|s| vec![F64::ZERO; s.len().next_power_of_two()]).collect();
+        let mut got: Vec<Vec<F64>> = srcs
+            .iter()
+            .map(|s| vec![F64::ZERO; s.len().next_power_of_two()])
+            .collect();
         let want: Vec<Vec<F64>> = srcs
             .iter()
             .map(|s| {
                 let mut d = vec![F64::ZERO; s.len().next_power_of_two()];
-                coefficients_from(&{
-                    let mut v = s.clone();
-                    v.resize(d.len(), F64::ZERO);
-                    v
-                }, &mut d, point(1 << 20));
+                coefficients_from(
+                    &{
+                        let mut v = s.clone();
+                        v.resize(d.len(), F64::ZERO);
+                        v
+                    },
+                    &mut d,
+                    point(1 << 20),
+                );
                 d
             })
             .collect();
@@ -3604,7 +3779,9 @@ mod tests {
     fn serial_batches_are_the_pools() {
         let mut next = rng(13);
         for m in [3usize, 4, 9, 12, 13, 15, 16] {
-            let columns: Vec<Vec<F64>> = (0..8).map(|_| (0..1usize << m).map(|_| F64(next())).collect()).collect();
+            let columns: Vec<Vec<F64>> = (0..8)
+                .map(|_| (0..1usize << m).map(|_| F64(next())).collect())
+                .collect();
             let refs: Vec<&[F64]> = columns.iter().map(|c| &c[..]).collect();
             let batch = pack(&refs);
             for runs in [false, true] {
@@ -3629,39 +3806,15 @@ mod tests {
         }
     }
 
-    /// The split transforms are the whole ones: the upper layers, then each leaf block's (forward); each leaf
-    /// block's, then the upper layers (inverse); at sizes of no, one and two upper passes.
-    #[test]
-    fn split_transforms_are_the_whole() {
-        let mut next = rng(5);
-        for m in [3usize, 4, 9, 15, 16, 19, 22, 25] {
-            let len = 1usize << m;
-            let offset = point(1 << 29) + point(3 << m);
-            let column: Vec<F64> = (0..len).map(|_| F64(next())).collect();
-            let mut want = column.clone();
-            values(&mut want, offset);
-            let block = LEAF_WORDS.min(len);
-            let mut got = vec![F64::ZERO; len];
-            values_upper_many(&column, &[&[]], &mut [&mut got[..]], &[offset]);
-            for (b, chunk) in got.chunks_exact_mut(block).enumerate() {
-                values_leaf(chunk, b * block, len, offset);
-            }
-            assert_eq!(got, want, "values, 2^{m}");
-            for (b, chunk) in got.chunks_exact_mut(block).enumerate() {
-                coefficients_leaf(chunk, b * block, len, offset);
-            }
-            coefficients_upper(&mut got, offset);
-            assert_eq!(got, column, "coefficients, 2^{m}");
-        }
-    }
-
     /// The folds take any count of blocks, a power of two or not (on the pool and by one worker alike: the same
     /// values, no read past the source), and refuse a coset of other than a power of two rows.
     #[test]
     fn folds_take_any_count_of_blocks() {
         let mut next = rng(17);
         for (rows, blocks) in [(8usize, 3usize), (8, 5), (64, 3), (128, 7), (1, 3)] {
-            let src: Vec<K8> = (0..rows * blocks).map(|_| K8(std::array::from_fn(|_| F64(next())))).collect();
+            let src: Vec<K8> = (0..rows * blocks)
+                .map(|_| K8(std::array::from_fn(|_| F64(next()))))
+                .collect();
             let first = 7 << 20;
             let weights = novel_weights(blocks, first, rows.trailing_zeros() as usize, false);
             let want: Vec<K8> = (0..rows)
@@ -3681,8 +3834,14 @@ mod tests {
         let refuses = |f: &dyn Fn()| std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).is_err();
         for rows in [3usize, 12, 96, 385] {
             let src = vec![K8::ZERO; 2 * rows];
-            assert!(refuses(&|| fold_batch_serial(&src, 0, &mut vec![K8::ZERO; rows])), "serial, {rows} rows");
-            assert!(refuses(&|| fold_batch(&src, 0, &mut vec![K8::ZERO; rows])), "pool, {rows} rows");
+            assert!(
+                refuses(&|| fold_batch_serial(&src, 0, &mut vec![K8::ZERO; rows])),
+                "serial, {rows} rows"
+            );
+            assert!(
+                refuses(&|| fold_batch(&src, 0, &mut vec![K8::ZERO; rows])),
+                "pool, {rows} rows"
+            );
         }
     }
 
@@ -3694,12 +3853,26 @@ mod tests {
         for len in [3usize, 6, 9, 12, 15, 24, 40] {
             let src = vec![F64::ONE; len];
             assert!(refuses(&|| values(&mut src.clone(), F64::ONE)), "values, {len}");
-            assert!(refuses(&|| coefficients(&mut src.clone(), F64::ONE)), "coefficients, {len}");
-            assert!(refuses(&|| values_from(&src, &mut src.clone(), F64::ONE)), "values_from, {len}");
-            assert!(refuses(&|| coefficients_from(&src, &mut src.clone(), F64::ONE)), "coefficients_from, {len}");
-            assert!(refuses(&|| values_from_serial(&src, &mut src.clone(), F64::ONE)), "values_from_serial, {len}");
-            assert!(refuses(&|| values_cols(&mut [&mut src.clone()[..]], F64::ONE)), "values_cols, {len}");
-            assert!(refuses(&|| std::mem::drop(shifted_cube_serial(&src, &[F64::ONE; 8], 0))), "shifted_cube, {len}");
+            assert!(
+                refuses(&|| coefficients(&mut src.clone(), F64::ONE)),
+                "coefficients, {len}"
+            );
+            assert!(
+                refuses(&|| values_from(&src, &mut src.clone(), F64::ONE)),
+                "values_from, {len}"
+            );
+            assert!(
+                refuses(&|| coefficients_from(&src, &mut src.clone(), F64::ONE)),
+                "coefficients_from, {len}"
+            );
+            assert!(
+                refuses(&|| values_cols(&mut [&mut src.clone()[..]], F64::ONE)),
+                "values_cols, {len}"
+            );
+            assert!(
+                refuses(&|| std::mem::drop(shifted_cube_serial(&src, &[F64::ONE; 8], 0))),
+                "shifted_cube, {len}"
+            );
         }
     }
 
@@ -3712,18 +3885,19 @@ mod tests {
             let len = 1usize << m;
             let novel: Vec<F64> = (0..4 * len).map(|_| F64(next())).collect();
             let first = 3 << 20;
+            // On the coset of `2^m` points: the whole column's values (no fold), and the four blocks' fold.
             let mut want_values = vec![F64::ZERO; len];
             values_from(&novel[..len], &mut want_values, point(first));
             let want_coset = on_coset_prefix(&novel, first, m);
             let got: Vec<(Vec<F64>, Vec<F64>)> = parallel::map_collect(4, |_| {
                 let mut values = vec![F64::ZERO; len];
-                values_from_serial(&novel[..len], &mut values, point(first));
+                on_coset_prefix_serial(&novel[..len], first, &mut values);
                 let mut coset = vec![F64::ZERO; len];
                 on_coset_prefix_serial(&novel, first, &mut coset);
                 (values, coset)
             });
             for (values, coset) in got {
-                assert_eq!(values, want_values, "values_from_serial, 2^{m}");
+                assert_eq!(values, want_values, "on_coset_prefix_serial of 2^{m} words, 2^{m}");
                 assert_eq!(coset, want_coset, "on_coset_prefix_serial, 2^{m}");
             }
         }
@@ -3785,6 +3959,9 @@ mod neon_tests {
                     .0
             });
             assert_eq!(words(reduce_u(acc)), want);
+            // Both reductions, whichever `reduce_u` is.
+            assert_eq!(words(super::lanes::reduce_u_shift(acc)), want);
+            assert_eq!(words(super::lanes::reduce_u_tbl(acc)), want);
             assert_eq!(words(splat(a[0][1])), [a[0][1]; 8]);
             assert_eq!(words(xor(va, vb)), std::array::from_fn(|i| a[0][i] ^ b[0][i]));
             assert_eq!(words(swap::<1>(va)), std::array::from_fn(|i| a[0][i ^ 1]));

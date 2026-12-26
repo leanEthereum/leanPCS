@@ -1,0 +1,61 @@
+-- New here: the verifier's pure relations depend on a shape only through its heights and logarithms.
+module
+
+public import Pi1.Complete.Glue.Defs
+
+/-!
+# Shapes with the same heights
+
+The honest trace's shape has the execution's row counts, the deployment's the reference ones, with the same heights
+and logarithms. Everything the verifier's pure relations read of a shape is a function of those (`SameKey`): the heap's
+layout, the constraint variables and count, `constraintRelationE`, `mainRelsE`, `heapRelationsE`, the digits of `t`.
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Glue
+
+open Spec Spec.Pi1
+
+/-- Two shapes with the same heights and logarithms. -/
+structure SameKey (s s' : Shape) : Prop where
+  heights : s.heights = s'.heights
+  logMemory : s.logMemory = s'.logMemory
+  logBytecode : s.logBytecode = s'.logBytecode
+
+variable {s s' : Shape}
+
+theorem SameKey.heap (h : SameKey s s') : s.heap = s'.heap := heap_congr h.logMemory h.logBytecode h.heights
+
+theorem SameKey.constraintVars (h : SameKey s s') : s.constraintVars = s'.constraintVars :=
+  constraintVars_congr h.logMemory h.heights
+
+theorem SameKey.constraintCount (h : SameKey s s') : Spec.Pi1.constraintCount s = Spec.Pi1.constraintCount s' :=
+  constraintCount_congr h.logMemory h.heights
+
+theorem SameKey.constraintTableStepE (h : SameKey s s') :
+    Pi1.Sound.Code.constraintTableStepE s = Pi1.Sound.Code.constraintTableStepE s' := by
+  funext gamma t w acc tp
+  unfold Pi1.Sound.Code.constraintTableStepE
+  simp only [h.heights, h.constraintVars]
+
+theorem SameKey.constraintRelationE (h : SameKey s s') :
+    Pi1.Sound.Code.constraintRelationE s = Pi1.Sound.Code.constraintRelationE s' := by
+  funext parts pw gamma t w cv
+  unfold Pi1.Sound.Code.constraintRelationE
+  simp only [h.constraintTableStepE, h.logMemory, h.constraintVars]
+
+theorem SameKey.mainRelsE (h : SameKey s s') : Pi1.Sound.Code.mainRelsE s = Pi1.Sound.Code.mainRelsE s' := by
+  funext pw alphas weights beta gamma t w vals
+  unfold Pi1.Sound.Code.mainRelsE
+  simp only [h.heights, h.logMemory, h.logBytecode, h.constraintRelationE]
+
+theorem SameKey.heapRelationsE (h : SameKey s s') :
+    Pi1.Sound.Code.heapRelationsE s = Pi1.Sound.Code.heapRelationsE s' := by
+  funext active weights beta w m relations
+  unfold Pi1.Sound.Code.heapRelationsE
+  simp only [h.heap, h.logBytecode, h.constraintCount]
+
+end Pi1.Complete.Glue
+
+end

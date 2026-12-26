@@ -1,0 +1,163 @@
+-- New here: the forward calls a run of coins and forward calls makes are edges of its final edges (after
+-- `PcsUse.Honest.bridge`).
+module
+
+public import Pi1.Complete.Residual
+
+/-!
+# The honest run's forward calls are recorded
+
+A computation of coins and forward calls (`PcsUse.Honest.FComp`) run against the lazily sampled permutation
+is its run at any function `g` agreeing with the final edges (`PcsUse.Honest.bridge`). Its **forward inputs
+at `g`** (`fwdLog g c t`: the points `π` is called at along that run, its coins off the tape `t`) are moreover all
+answered by the final edges with `g`'s values (**`bridge_log`**). They compose along sequencing (`fwdLog_bind`).
+
+For π1's experiment (**`tail_recorded`**): on every outcome of the simulated experiment (`simI`), the honest tail at
+the final edges' function `gOf r.2` (its setup commitment the one made there) is the outcome, and every forward input
+of it is an edge of the final edges, `(x, gOf r.2 x) ∈ r.2`.
+-/
+
+@[expose] public section
+
+open LeanPcs Security
+
+namespace Pi1.Complete.Bad
+
+open OracleComp OracleSpec Spec.LeanIsa Spec.Keccak
+open Spec.Field Spec Spec.Pi1 Security.Pi1 LeanPcs.Field
+open PcsUse.Honest (FComp FQuery fixedH evalAt embed fwdF evalAt_bind evalAt_fwdF embed_pure embed_bind)
+
+/-! ## Forward inputs -/
+
+/-- **The forward inputs of a computation at `g`**, its coins off the tape `t` (as `evalAt g`): every point `π` is
+called at along the run, in order. -/
+def fwdLog (g : KeccakState → KeccakState) {α : Type} : FComp α → List ℕ → List KeccakState
+  | .pure _, _ => []
+  | .query (.coin n) k, t => fwdLog g (k ⟨t.headD 0 % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩) t.tail
+  | .query (.fwd x) k, t => x :: fwdLog g (k (g x)) t
+
+/-- **Forward inputs along sequencing**: those of the first computation, then those of the continuation at its value
+and tape. -/
+theorem fwdLog_bind (g : KeccakState → KeccakState) {α β : Type} :
+    ∀ (c : FComp α) (f : α → FComp β) (t : List ℕ),
+      fwdLog g (c >>= f) t = fwdLog g c t ++ fwdLog g (f ((evalAt g c).run t).1) ((evalAt g c).run t).2
+  | .pure a, f, t => by
+    show fwdLog g (f a) t = [] ++ fwdLog g (f a) t
+    rw [List.nil_append]
+  | .query (.coin n) k, f, t => by
+    show fwdLog g (k ⟨t.headD 0 % (n + 1), _⟩ >>= f) t.tail = _
+    rw [fwdLog_bind g _ f t.tail]
+    rfl
+  | .query (.fwd x) k, f, t => by
+    show x :: fwdLog g (k (g x) >>= f) t = _
+    rw [fwdLog_bind g _ f t]
+    rfl
+
+/-- A forward input of the first computation is one of the sequence. -/
+theorem mem_fwdLog_bind_left (g : KeccakState → KeccakState) {α β : Type} {c : FComp α} {f : α → FComp β}
+    {t : List ℕ} {x : KeccakState} (h : x ∈ fwdLog g c t) : x ∈ fwdLog g (c >>= f) t := by
+  rw [fwdLog_bind]
+  exact List.mem_append_left _ h
+
+/-- A forward input of the continuation, at the first computation's value and tape, is one of the sequence. -/
+theorem mem_fwdLog_bind_right (g : KeccakState → KeccakState) {α β : Type} {c : FComp α} {f : α → FComp β}
+    {t t' : List ℕ} {a : α} (hc : (evalAt g c).run t = (a, t')) {x : KeccakState} (h : x ∈ fwdLog g (f a) t') :
+    x ∈ fwdLog g (c >>= f) t := by
+  rw [fwdLog_bind, hc]
+  exact List.mem_append_right _ h
+
+/-- A map has the forward inputs of the mapped computation. -/
+theorem fwdLog_map (g : KeccakState → KeccakState) {α β : Type} (f : α → β) (c : FComp α) (t : List ℕ) :
+    fwdLog g (f <$> c) t = fwdLog g c t := by
+  rw [map_eq_bind_pure_comp, fwdLog_bind]
+  show fwdLog g c t ++ [] = fwdLog g c t
+  rw [List.append_nil]
+
+/-- One forward call. -/
+theorem fwdLog_fwdF (g : KeccakState → KeccakState) (x : KeccakState) (t : List ℕ) :
+    fwdLog g (fwdF x) t = [x] := rfl
+
+/-! ## The bridge with its forward inputs -/
+
+/-- **A run of a computation of coins and forward calls is its value at a function agreeing with the final edges, and
+its forward inputs there are answered by the final edges.** -/
+theorem bridge_log {α : Type} (g : KeccakState → KeccakState) :
+    ∀ (c : FComp α) (E : PcsUse.Edges) (r : α × PcsUse.Edges),
+      r ∈ support ((simulateQ Common.lazyRandomPermutationOracles (Rpm.toOracleComp (embed c))).run E) →
+      (∀ x y, Common.forwardLookup r.2 x = some y → g x = y) →
+      ∃ t : List ℕ, ((evalAt g c).run t).1 = r.1 ∧
+        ∀ x ∈ fwdLog g c t, Common.forwardLookup r.2 x = some (g x)
+  | .pure a, E, r, hr, _ => by
+    have h0 : Rpm.toOracleComp (embed (Rpm.Free.pure a : FComp α)) = pure a := rfl
+    rw [h0] at hr
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hr
+    subst hr
+    exact ⟨[], rfl, fun x hx ↦ by simp [fwdLog] at hx⟩
+  | .query (.coin n) k, E, r, hr, hg => by
+    obtain ⟨u, hr⟩ := PcsUse.Honest.exists_coin_of_mem_support hr
+    obtain ⟨t, ht, hlog⟩ := bridge_log g (k u) E r hr hg
+    have hv : (⟨u.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩ : Fin (n + 1)) = u :=
+      Fin.ext (Nat.mod_eq_of_lt u.isLt)
+    refine ⟨u.val :: t, by rw [PcsUse.Honest.evalAt_coin_run]; exact ht, fun x hx ↦ ?_⟩
+    have hx' : x ∈ fwdLog g (k ⟨u.val % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩) t := hx
+    rw [hv] at hx'
+    exact hlog x hx'
+  | .query (.fwd x) k, E, r, hr, hg => by
+    obtain ⟨y, E', -, hlook, hr⟩ := PcsUse.Honest.exists_fwd_of_mem_support hr
+    obtain ⟨hext2, -⟩ := PcsUse.Honest.bridge g (k y) E' r hr
+    have hx : Common.forwardLookup r.2 x = some y := hext2 x y hlook
+    have hgx : g x = y := hg x y hx
+    obtain ⟨t, ht, hlog⟩ := bridge_log g (k y) E' r hr hg
+    refine ⟨t, by rw [PcsUse.Honest.evalAt_fwd_run, hgx]; exact ht, fun z hz ↦ ?_⟩
+    have hz' : z ∈ x :: fwdLog g (k (g x)) t := hz
+    rw [hgx] at hz'
+    rcases List.mem_cons.mp hz' with rfl | hz'
+    · rw [hx, hgx]
+    · exact hlog z hz'
+
+/-! ## Edges -/
+
+/-- A forward answer of the edges is one of their edges. -/
+theorem mem_of_forwardLookup : ∀ (E : PcsUse.Edges) (x y : KeccakState),
+    Common.forwardLookup E x = some y → (x, y) ∈ E
+  | [], _, _, h => by simp [Common.forwardLookup] at h
+  | (a, b) :: E, x, y, h => by
+    simp only [Common.forwardLookup] at h
+    split_ifs at h with hax
+    · cases h
+      subst hax
+      exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (mem_of_forwardLookup E x y h)
+
+/-! ## The experiment's honest tail -/
+
+/-- **On every outcome of the simulated experiment**, at the final edges' function `g = gOf r.2`, the setup committed
+at `g` is some commitment `cs`, the outcome is the honest tail at `g` with that setup commitment and the outcome's
+choice, and every forward input of the honest tail (as forward calls, `tailG fwdF`) at `g` is an edge of the final
+edges. -/
+theorem tail_recorded (deployment : Deployment) (hd : deployment.shape ∈ shapes)
+    (adversary : CompletenessAdversary) (Q : Nat) (hQ : Within adversary Q) (hQs : Q < 2 ^ 200)
+    (r : IOut × PcsUse.Edges) (hr : r ∈ support (simI deployment adversary)) :
+    ∃ cs : Spec.LeanPcs.Prover.Committed (setupShape deployment.shape),
+      Id.run (Spec.LeanPcs.Prover.commit (M := Id) (LeanPcs.Complete.gOf r.2) (setupShape deployment.shape)
+        (setupWords deployment.program deployment.shape)) = some cs ∧
+      r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (LeanPcs.Complete.gOf r.2 x)) deployment cs.commitment r.1.choice) ∧
+      ∃ t : List ℕ, ∀ x ∈ fwdLog (LeanPcs.Complete.gOf r.2) (tailG fwdF deployment cs.commitment r.1.choice) t,
+        (x, LeanPcs.Complete.gOf r.2 x) ∈ r.2 := by
+  unfold simI at hr
+  obtain ⟨cs, q, hcs, hr⟩ := expI_tail deployment hd adversary Q hQ hQs r hr
+  set g := LeanPcs.Complete.gOf r.2
+  obtain ⟨t, ht, hlog⟩ := bridge_log g (tailG fwdF deployment cs.commitment q.1) q.2 r hr
+    (LeanPcs.Complete.gOf_agrees r.2)
+  rw [evalAt_tailG] at ht
+  have hr1 : r.1 = Id.run (tailG (m := Id) (fun x ↦ pure (g x)) deployment cs.commitment q.1) := ht.symm
+  have hch : r.1.choice = q.1 := by rw [hr1]; exact tailG_choice _ _ _ _
+  refine ⟨cs, hcs, ?_, t, ?_⟩
+  · rw [hch]; exact hr1
+  · intro x hx
+    rw [hch] at hx
+    exact mem_of_forwardLookup r.2 x (g x) (hlog x hx)
+
+end Pi1.Complete.Bad
+
+end

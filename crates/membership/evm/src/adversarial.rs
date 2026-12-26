@@ -1,363 +1,340 @@
 // Part of this repository: adversarial tests (commit 5ff0904), adapted to the entry by calldata's length (no selector),
-// the index commitment in storage, the checks of the declared PCS claims and the word 1 returned; the test of
-// calldata dropping a root's third limb is turned around. MIT OR Apache-2.0; see AGENTS.md.
-//! Adversarial tests of the verifier contract and of its checks of the claims its transaction declares, none of
-//! which needs a proof: the contract's claims are compared with the Rust verifier's on random and tampered calldata,
-//! degenerate proofs are built from the transcript, the bytecode is walked for its stack, jumps and gas, and the
-//! frame of PCS claims is made of other kinds.
+// the test of calldata dropping a root's third limb turned around; moved from the earlier membership contract to v5z's
+// (the degenerate proofs made from the Rust verifier's claims, not the transcript); since 2026-12-19 the PIOP contract
+// of a leanPCS proof frame (`docs/frame.md`): its input the resolved claim and the transcript, run in the
+// pure context, the statement of its claims returned. MIT OR Apache-2.0; see AGENTS.md.
+//! Adversarial tests of the v5z PIOP contract, none of which needs a proof: the contracts' claims and statement are
+//! compared with the Rust verifier's on random and tampered inputs, degenerate proofs are built from the Rust
+//! verifier's claims, and the bytecode is walked for its stack, jumps, hashes and gas.
 
 use std::collections::BTreeMap;
 
-use evm_link::machine::{Chain, FIELD_MUL_GAS, Frame, Outcome, PcsFrame};
-use evm_link::op::{DEP_VERIFY_FRAME_MODE, FIELD_MUL};
+use evm_link::machine::{Chain, FIELD_MUL_GAS, KECCAKF1600_GAS, Outcome};
+use evm_link::op::FIELD_MUL;
 use primitives::field::F192;
-use primitives::test_rng::Rng;
 use quotient::opening::Commitment;
-use quotient::protocol::{VerifyError, verify};
+use quotient::scalar::VerifyError;
 use quotient::statement::Statement;
-use quotient::transcript::{Proof, ProverChain, TranscriptError, halves_root, root_halves};
+use quotient::transcript::{Proof, TranscriptError, halves_root, root_halves};
+use quotient::v5z::verifier::{stream, verify};
+use rand::{Rng as _, SeedableRng as _, rngs::StdRng};
 use revm::primitives::Address;
 
-use crate::quotient::{
-    CALLDATA_LEN, Contract, PCS_FRAME, VERIFIED, calldata, claims_contract, contract, decode, pcs_claims,
-};
+use crate::codegen::{COMMITMENT, PIOP_KEY_AT, PIOP_KEY_BYTES, ROOT_BYTES, SCALARS};
+use crate::v5z::{INPUT_LEN, claims_contract, contract, decode, input, parse, statement};
 
 /// The sizes of circuit the contract takes.
-const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::protocol::MIN_LOG_ROWS..=quotient::protocol::MAX_LOG_ROWS;
-/// The statement, the two roots and the proof's other scalars; then the index of the frame of PCS claims.
-const ARGS_LEN: usize = CALLDATA_LEN - 1;
+const LOG_ROWS: std::ops::RangeInclusive<usize> = quotient::v5z::MIN_LOG_ROWS..=quotient::v5z::MAX_LOG_ROWS;
+/// Gas enough for any run.
+const AMPLE: u64 = 1_000_000;
+/// Where the input holds the key's `piop_key`, which must be empty.
+const PIOP_KEY: std::ops::Range<usize> = PIOP_KEY_AT..PIOP_KEY_AT + PIOP_KEY_BYTES;
 
-/// Calldata as the statement and proof it stands for: the inverse of [`calldata`].
-fn parse(data: &[u8]) -> (Statement, Proof) {
-    assert_eq!(data.len(), CALLDATA_LEN);
-    crate::quotient::parse(&data[..ARGS_LEN])
-}
-
-fn random_index(rng: &mut Rng) -> Commitment {
+fn random_index(rng: &mut StdRng) -> Commitment {
     Commitment {
         root: random_bytes(rng),
-        ood: rng.ext(),
+        ood: rng.random::<F192>(),
     }
 }
 
-fn random_bytes<const N: usize>(rng: &mut Rng) -> [u8; N] {
-    std::array::from_fn(|_| rng.next_u8())
+fn random_bytes<const N: usize>(rng: &mut StdRng) -> [u8; N] {
+    std::array::from_fn(|_| rng.random::<u8>())
 }
 
-/// Random arguments, and the frame [`PCS_FRAME`].
-fn random_calldata(rng: &mut Rng) -> Vec<u8> {
-    (0..ARGS_LEN).map(|_| rng.next_u8()).chain([PCS_FRAME]).collect()
+/// A random input: the claim's lengths `32, 40`, then random bytes (the key's address, statement, transcript), the key's
+/// `piop_key` empty (12 zero bytes: a nonempty one reverts, `the_piop_key_is_empty`).
+fn random_input(rng: &mut StdRng) -> Vec<u8> {
+    let mut data: Vec<u8> = [32u8, 40]
+        .into_iter()
+        .chain((2..INPUT_LEN).map(|_| rng.random::<u8>()))
+        .collect();
+    data[PIOP_KEY].fill(0);
+    data
 }
 
-/// Calldata the Rust verifier rejects as degenerate: the copy identity's denominator `d · d' + w_m t` is zero, which
-/// the prover controls through `next`, sent after `t`.
-fn degenerate(index: &Commitment, log_rows: usize, rng: &mut Rng) -> Vec<u8> {
-    let statement = Statement {
-        y: random_bytes(rng),
-        root: random_bytes(rng),
+/// Where the scalar `next_u` sits in the input: after the claim, the two roots and the stream's other scalars before
+/// it (the roots' four halves are not scalars of the input).
+const NEXT_U_AT: usize = SCALARS + 24 * (stream::NEXT - 4);
+
+/// The `next_u` that makes the copy claim's denominator `ζ + D_u D_v(s)` vanish, which the Rust verifier rejects as
+/// degenerate: the prover controls it through `next_u`, sent after `s` (`D_u D_v(s)` is affine in it; `α`, `s` and so
+/// `ζ` are drawn before it), solved for from the copy claim's last two coordinates (`ζ/(1 + ζ)` and
+/// `κ = D_u D_v/(ζ + D_u D_v)`) at two values of it.
+pub(crate) fn degenerate_next_u(index: &Commitment, statement: &Statement, proof: &Proof, log_rows: usize) -> F192 {
+    let at = |next_u: F192| {
+        let mut stream = proof.stream.clone();
+        stream[stream::NEXT] = next_u;
+        let (_, claims) = verify(index, statement, &Proof { stream }, log_rows).expect("a reduction");
+        let point = &claims.copy.point;
+        let (t, kappa) = (point[point.len() - 2], point[point.len() - 1]);
+        let zeta = t * (F192::ONE + t).inv();
+        (kappa * zeta * (F192::ONE + kappa).inv(), zeta)
     };
-    let mut chain = ProverChain::new(&quotient::protocol::label(index, &statement));
-    chain.send_root(&random_bytes(rng));
-    chain.send(rng.ext());
-    let (alpha, beta) = (chain.sample(), chain.sample());
-    let _mu = chain.sample();
-    chain.send_root(&random_bytes(rng));
-    chain.send(rng.ext());
-    let t = chain.sample();
-    let row: [F192; 3] = std::array::from_fn(|_| rng.ext());
-    row.iter().for_each(|&x| chain.send(x));
-    let m = log_rows + 2;
-    let mut w = vec![t];
-    for k in 0..m {
-        w.push(w[k] * w[k] + w[k]);
-    }
-    let x = row[0];
-    let d = alpha + x + beta * t;
-    let next = (w[m] * t * d.inv() + alpha + x) * beta.inv();
-    chain.send(next);
-    let _rho = chain.sample();
-    calldata(&statement, &chain.into_proof()).expect("roots of 128 bits")
+    let n1 = proof.stream[stream::NEXT];
+    let n2 = n1 + F192::ONE;
+    let ((d1, zeta), (d2, _)) = (at(n1), at(n2));
+    n1 + (zeta + d1) * ((n1 + n2) * (d1 + d2).inv())
 }
 
-/// The frame declaring the claims the Rust verifier leaves on `data`, if it leaves any.
-fn block_for(index: &Commitment, data: &[u8], log_rows: usize) -> PcsFrame {
-    let (statement, proof) = parse(data);
-    let mut block = PcsFrame::default();
-    if let Ok((commitments, claims)) = verify(index, &statement, &proof, log_rows) {
-        pcs_claims(index, &commitments, &claims).iter().for_each(|claim| block.declare(claim.encode()));
-    }
-    block
+/// Random input made degenerate by its `next_u` ([`degenerate_next_u`]).
+fn degenerate(index: &Commitment, log_rows: usize, rng: &mut StdRng) -> Vec<u8> {
+    let (statement, mut proof) = parse(&random_input(rng));
+    proof.stream[stream::NEXT] = degenerate_next_u(index, &statement, &proof, log_rows);
+    input(&statement, &proof).expect("roots of 128 bits")
 }
 
-/// A contract deployed for the circuit committed as `index_root`, with no owner, on a chain of its own.
-struct Deployed {
-    chain: Chain,
-    address: Address,
+/// The statement the Rust verifier's claims give on `data`, if it leaves any.
+fn rust_statement(index: &Commitment, data: &[u8], log_rows: usize) -> Option<[u8; 40]> {
+    let (statement_, proof) = parse(data);
+    let (commitments, claims) = verify(index, &statement_, &proof, log_rows).ok()?;
+    Some(statement(index, &commitments, &claims))
 }
 
-fn deploy(contract: &Contract, index: &Commitment) -> Deployed {
+const CLAIMS_AT: Address = Address::with_last_byte(0xc1);
+const STATEMENT_AT: Address = Address::with_last_byte(0xc2);
+
+/// The two contracts for a circuit, on a chain: the claims contract at [`CLAIMS_AT`], the contract at
+/// [`STATEMENT_AT`].
+fn codes(index: &Commitment, log_rows: usize) -> Chain {
     let mut chain = Chain::default();
-    let address = crate::quotient::deploy(&mut chain, contract, index, Address::ZERO)
-        .0
-        .expect("a deployment");
-    Deployed { chain, address }
+    chain.install(CLAIMS_AT, &claims_contract(log_rows, index).code);
+    chain.install(STATEMENT_AT, &contract(log_rows, index).code);
+    chain
 }
 
-/// A call of the contract, in a transaction whose frame of PCS claims is `block`.
-fn call(deployed: &Deployed, data: &[u8], block: &PcsFrame) -> Outcome {
-    deployed.chain.call(deployed.address, data, block)
+/// A run of one of the contracts on `data`, in the pure context.
+fn call(codes: &Chain, at: Address, data: &[u8]) -> Outcome {
+    codes.execute_pure(at, data, AMPLE)
 }
 
-/// The verifiers on one calldata, each check one assertion: the claims contract returns what `verify` leaves; the
-/// contract succeeds, returning the word 1, against a frame declaring those claims exactly when `verify` accepts,
-/// and fails against `other`, a frame of other claims.
-fn agree(index: &Commitment, log_rows: usize, codes: &(Deployed, Deployed), data: &[u8], other: &PcsFrame) -> bool {
-    let (statement, proof) = parse(data);
-    let expected = verify(index, &statement, &proof, log_rows);
+/// The verifiers on one input, each check one assertion: the claims contract returns what `verify` leaves; the
+/// contract returns the statement of those claims exactly when `verify` accepts, and reverts otherwise.
+fn agree(index: &Commitment, log_rows: usize, codes: &Chain, data: &[u8]) -> bool {
+    let (statement_, proof) = parse(data);
+    let expected = verify(index, &statement_, &proof, log_rows);
     assert_ne!(
         expected.as_ref().err(),
         Some(&VerifyError::Transcript(TranscriptError::NotARoot))
     );
-    let returned = call(&codes.0, data, &PcsFrame::default()).output;
+    let returned = call(codes, CLAIMS_AT, data).output;
     assert_eq!(
         returned.as_deref().and_then(|output| decode(output, log_rows)),
         expected.clone().ok(),
         "claims contract, {data:02x?}"
     );
-    let own = call(&codes.1, data, &block_for(index, data, log_rows)).output;
+    let own = call(codes, STATEMENT_AT, data).output;
     assert_eq!(
         own,
-        expected.is_ok().then(|| VERIFIED.to_vec()),
+        rust_statement(index, data, log_rows).map(|s| s.to_vec()),
         "contract, {data:02x?}"
-    );
-    assert_eq!(
-        call(&codes.1, data, other).output,
-        None,
-        "foreign openings, {data:02x?}"
     );
     expected.is_ok()
 }
 
-/// The claims contract and the contract, deployed for `index_root`.
-fn codes(index: &Commitment, log_rows: usize) -> (Deployed, Deployed) {
-    (
-        deploy(&claims_contract(log_rows), index),
-        deploy(&contract(log_rows), index),
-    )
-}
-
-/// Random calldata, at every size of circuit the block knows, with random and extreme index roots.
+/// Random inputs, at every size of circuit the block knows, with random and extreme index roots.
 #[test]
-fn random_calldata_agrees() {
-    let mut rng = Rng::new(0xADD);
+fn random_input_agrees() {
+    let mut rng = StdRng::seed_from_u64(0xADD);
     for log_rows in LOG_ROWS {
-        let extreme = |byte: u8, rng: &mut Rng| Commitment {
-            root: [byte; 32],
-            ood: if byte == 0 { F192::ZERO } else { rng.ext() },
+        let extreme = |byte: u8, rng: &mut StdRng| Commitment {
+            root: [byte; 40],
+            ood: if byte == 0 { F192::ZERO } else { rng.random::<F192>() },
         };
         for index in [extreme(0, &mut rng), extreme(0xff, &mut rng), random_index(&mut rng)] {
             let codes = codes(&index, log_rows);
             let mut extremes: Vec<Vec<u8>> = [0u8, 0xff, 0x80, 0x01]
                 .iter()
-                .map(|&b| [&[b; ARGS_LEN][..], &[PCS_FRAME]].concat())
+                .map(|&b| [&[32u8, 40][..], &[b; INPUT_LEN - 2][..]].concat())
                 .collect();
             // Roots of all ones, scalars of all zeros, and the reverse.
-            let mut mixed = vec![0xff; 192];
-            mixed.resize(ARGS_LEN, 0);
-            extremes.push([&mixed.iter().map(|b| !b).collect::<Vec<_>>()[..], &[PCS_FRAME]].concat());
-            extremes.push([&mixed[..], &[PCS_FRAME]].concat());
-            let other = block_for(&index, &random_calldata(&mut rng), log_rows);
-            let samples = extremes.into_iter().chain((0..200).map(|_| random_calldata(&mut rng)));
+            let mut mixed = vec![0xff; SCALARS - 2];
+            mixed.resize(INPUT_LEN - 2, 0);
+            extremes.push([&[32u8, 40][..], &mixed.iter().map(|b| !b).collect::<Vec<_>>()[..]].concat());
+            extremes.push([&[32u8, 40][..], &mixed[..]].concat());
+            // The key's `piop_key` empty (a nonempty one reverts: `the_piop_key_is_empty`).
+            extremes.iter_mut().for_each(|e| e[PIOP_KEY].fill(0));
+            let samples = extremes.into_iter().chain((0..200).map(|_| random_input(&mut rng)));
             for data in samples {
-                assert!(agree(&index, log_rows, &codes, &data, &other));
+                assert!(agree(&index, log_rows, &codes, &data));
             }
         }
     }
 }
 
-/// Every single-bit change of a calldata, at the smallest and the largest circuit: the verifiers agree on every
-/// change of the arguments, the original's claims never pass the changed calldata, and every change of the frame's
-/// index reverts (the transaction has no such frame).
+/// Every single-bit change of an input, at the smallest and the largest circuit: the verifiers agree on every
+/// change from the key on, the original's statement is never the changed input's, and every change of the claim's
+/// lengths or of the key's empty `piop_key` reverts.
 #[test]
 fn bit_flips_agree() {
-    let mut rng = Rng::new(0xF11);
+    let mut rng = StdRng::seed_from_u64(0xF11);
     for log_rows in [*LOG_ROWS.start(), *LOG_ROWS.end()] {
         let index = random_index(&mut rng);
         let codes = codes(&index, log_rows);
-        let base = random_calldata(&mut rng);
-        let honest = block_for(&index, &base, log_rows);
-        assert_eq!(call(&codes.1, &base, &honest).output, Some(VERIFIED.to_vec()));
-        for bit in 0..8 * CALLDATA_LEN {
+        let base = random_input(&mut rng);
+        let honest = rust_statement(&index, &base, log_rows).expect("a reduction");
+        assert_eq!(call(&codes, STATEMENT_AT, &base).output, Some(honest.to_vec()));
+        for bit in 0..8 * INPUT_LEN {
             let mut data = base.clone();
             data[bit / 8] ^= 1 << (bit % 8);
-            if bit >= 8 * ARGS_LEN {
-                assert_eq!(call(&codes.1, &data, &honest).output, None, "bit {bit}");
+            if bit < 16 || PIOP_KEY.contains(&(bit / 8)) {
+                // The claim's lengths, or a nonempty `piop_key`: both contracts revert, the Rust verifier rejects.
+                assert_eq!(call(&codes, STATEMENT_AT, &data).output, None, "bit {bit}");
+                assert_eq!(call(&codes, CLAIMS_AT, &data).output, None, "bit {bit}");
+                if bit >= 16 {
+                    let (statement_, proof) = parse(&data);
+                    assert_eq!(
+                        verify(&index, &statement_, &proof, log_rows).err(),
+                        Some(VerifyError::Key),
+                        "bit {bit}"
+                    );
+                }
             } else {
-                assert!(agree(&index, log_rows, &codes, &data, &honest), "bit {bit}");
+                assert!(agree(&index, log_rows, &codes, &data), "bit {bit}");
+                assert_ne!(
+                    call(&codes, STATEMENT_AT, &data).output,
+                    Some(honest.to_vec()),
+                    "bit {bit}"
+                );
             }
         }
     }
 }
 
 /// The one rejection a prover can reach without grinding a hash: both contracts revert where the Rust verifier
-/// finds a zero denominator, the calling one even when its frame declares the claims of the calldata one bit off
-/// (which, its checks failing before any claim is hashed, it never reads); one bit off, all accept.
+/// finds a zero denominator; one bit off, both agree with it again.
 /// No other test reaches the contract's nonzero check: with it compiled out (`ISZERO` and its jump replaced by a
 /// `POP`), every other test of the crate passes.
 #[test]
 fn degenerate_proofs_revert() {
-    let mut rng = Rng::new(0xDE6);
+    let mut rng = StdRng::seed_from_u64(0xDE6);
     for log_rows in [*LOG_ROWS.start(), 20, *LOG_ROWS.end()] {
         let index = random_index(&mut rng);
         let codes = codes(&index, log_rows);
-        let other = PcsFrame::default();
         for _ in 0..8 {
             let data = degenerate(&index, log_rows, &mut rng);
-            let (statement, proof) = parse(&data);
+            let (statement_, proof) = parse(&data);
             assert_eq!(
-                verify(&index, &statement, &proof, log_rows).err(),
+                verify(&index, &statement_, &proof, log_rows).err(),
                 Some(VerifyError::Degenerate)
             );
-            assert!(!agree(&index, log_rows, &codes, &data, &other));
+            assert!(!agree(&index, log_rows, &codes, &data));
             let mut near = data.clone();
-            // `next`'s last byte: the scalar the prover chose to make the denominator vanish.
-            near[128 + 24 * 5 + 23] ^= 1;
-            assert!(agree(&index, log_rows, &codes, &near, &other));
-            let near_claims = block_for(&index, &near, log_rows);
-            let outcome = call(&codes.1, &data, &near_claims);
-            assert_eq!(outcome.output, None);
-            // It fails at the nonzero check, before hashing any claim: the declared claims are not even read.
-            assert!(outcome.claims.is_empty());
-            assert_eq!(call(&codes.1, &near, &near_claims).output, Some(VERIFIED.to_vec()));
+            // `next_u`'s last byte: the scalar the prover chose to make the denominator vanish.
+            near[NEXT_U_AT + 23] ^= 1;
+            assert!(agree(&index, log_rows, &codes, &near));
         }
     }
 }
 
-/// Calldata of any other length reverts, whatever it holds, its frame declaring the claims of the calldata of the
-/// right length.
+/// Input of any other length reverts, whatever it holds.
 #[test]
 fn other_lengths_revert() {
-    let mut rng = Rng::new(0x1E2);
+    let mut rng = StdRng::seed_from_u64(0x1E2);
     let index = random_index(&mut rng);
     let codes = codes(&index, 22);
-    let full = random_calldata(&mut rng);
-    let declared = block_for(&index, &full, 22);
-    assert_eq!(call(&codes.1, &full, &declared).output, Some(VERIFIED.to_vec()));
-    for len in (0..=CALLDATA_LEN + 64).filter(|&len| len != CALLDATA_LEN) {
+    let full = random_input(&mut rng);
+    assert!(call(&codes, STATEMENT_AT, &full).output.is_some());
+    for len in (0..=INPUT_LEN + 64).filter(|&len| len != INPUT_LEN) {
         let mut data = full.clone();
         data.resize(len, 0);
-        assert_eq!(call(&codes.0, &data, &PcsFrame::default()).output, None, "{len}");
-        assert_eq!(call(&codes.1, &data, &declared).output, None, "{len}");
+        assert_eq!(call(&codes, CLAIMS_AT, &data).output, None, "{len}");
+        assert_eq!(call(&codes, STATEMENT_AT, &data).output, None, "{len}");
     }
-    // Zero bytes past the end are not the same calldata: the size is checked, not the bytes read.
-    let mut long = full.clone();
-    long.extend([0; 8]);
-    assert_eq!(call(&codes.1, &long, &declared).output, None);
 }
 
-/// A commitment's word in calldata is the word a claim encodes for its root, and roots and words correspond one
+/// A commitment's word in the input is the word a claim encodes for its root, and roots and words correspond one
 /// to one.
 #[test]
-fn root_words_are_the_calldata_words() {
-    let mut rng = Rng::new(0x5007);
+fn root_words_are_the_input_words() {
+    let mut rng = StdRng::seed_from_u64(0x5007);
     for _ in 0..1000 {
-        let data = random_calldata(&mut rng);
-        let (_, proof) = parse(&data);
-        assert_eq!(calldata(&parse(&data).0, &proof), Ok(data.clone()));
-        for (i, at) in [(0, 64), (3, 96)] {
+        let data = random_input(&mut rng);
+        let (statement_, proof) = parse(&data);
+        assert_eq!(input(&statement_, &proof), Ok(data.clone()));
+        for (i, at) in [(0, COMMITMENT), (3, COMMITMENT + ROOT_BYTES)] {
             let root = halves_root(&[proof.stream[i], proof.stream[i + 1]]).unwrap();
-            assert_eq!(root[..], data[at..at + 32]);
+            assert_eq!(root[..], data[at..at + ROOT_BYTES]);
             assert_eq!(root_halves(&root), [proof.stream[i], proof.stream[i + 1]]);
         }
     }
 }
 
-/// A proof the Rust verifier rejects for a commitment scalar wider than 128 bits (`NotARoot`) has no calldata:
-/// `calldata` refuses it rather than drop the third limb, which would make it calldata the contract accepts. A
-/// proof scalar's third limb is kept.
+/// A proof the Rust verifier rejects for a root's first scalar wider than 128 bits (`NotARoot`) has no input:
+/// `input` refuses it rather than drop the third limb, which would make it an input the contract accepts. A root's
+/// second scalar (its last 24 bytes) and a proof scalar keep their third limb.
 #[test]
-fn calldata_of_a_proof_that_is_not_a_root() {
-    let mut rng = Rng::new(0x2007);
+fn input_of_a_proof_that_is_not_a_root() {
+    let mut rng = StdRng::seed_from_u64(0x2007);
     let index = random_index(&mut rng);
-    let data = random_calldata(&mut rng);
-    let (statement, proof) = parse(&data);
-    for at in [0, 1, 3, 4] {
+    let data = random_input(&mut rng);
+    let (statement_, proof): (Statement, Proof) = parse(&data);
+    for at in [1, 4] {
+        let mut wide = proof.clone();
+        wide.stream[at].c2 ^= 1;
+        let data = input(&statement_, &wide).expect("a root's last 24 bytes");
+        assert_eq!(parse(&data).1, wide, "{at}");
+    }
+    for at in [0, 3] {
         let mut wide = proof.clone();
         wide.stream[at].c2 = 1;
         assert_eq!(
-            verify(&index, &statement, &wide, 22).err(),
+            verify(&index, &statement_, &wide, 22).err(),
             Some(VerifyError::Transcript(TranscriptError::NotARoot))
         );
-        assert_eq!(calldata(&statement, &wide), Err(TranscriptError::NotARoot), "{at}");
+        assert_eq!(input(&statement_, &wide), Err(TranscriptError::NotARoot), "{at}");
     }
     let mut wide = proof.clone();
     wide.stream[2].c2 ^= 1;
-    assert_ne!(calldata(&statement, &wide).expect("a proof scalar's 192 bits"), data);
+    assert_ne!(input(&statement_, &wide).expect("a proof scalar's 192 bits"), data);
 }
 
-/// The contract takes its claims as declared only in the frame calldata names, if it is a dependency verification
-/// frame of PCS claims holding their hashes as payloads `0 .. 2`, in order: the frame after another one, named so,
-/// passes; a frame of another mode, of the leanSPHINCS scheme (whose message hashes its sender chooses), or of no
-/// scheme, a frame the transaction does not have, the claims in another order, one left out or one more first, all
-/// revert.
+/// The claim's lengths: anything but `32, 40` reverts, whatever else the input holds (`k = 52, m = 20` keeps the
+/// input's length: the key `piop` and `msg`'s first 20 bytes, the message the rest).
 #[test]
-fn only_a_frame_of_pcs_claims_passes() {
-    let mut rng = Rng::new(0x0DA7A);
+fn the_claims_lengths_are_checked() {
+    let mut rng = StdRng::seed_from_u64(0x0DA7A);
     let index = random_index(&mut rng);
-    let deployed = deploy(&contract(22), &index);
-    let data = random_calldata(&mut rng);
-    let honest = block_for(&index, &data, 22);
-    let claims = honest.claims().to_vec();
-    assert_eq!(claims.len(), 3);
-    let passes = |data: &[u8], block: &PcsFrame| {
-        let outcome = call(&deployed, data, block);
-        assert!(outcome.output.as_ref().is_none_or(|output| *output == VERIFIED));
-        outcome.output.is_some()
-    };
-    assert!(passes(&data, &honest));
-    // After another frame, as calldata names it.
-    let mut second = honest.clone();
-    second.before.push(Frame {
-        mode: 0,
-        data: honest.data(),
-    });
-    let mut named = data.clone();
-    *named.last_mut().unwrap() = 1;
-    assert!(passes(&named, &second));
-    assert!(!passes(&data, &second), "the frame before it is not of PCS claims");
-    assert!(!passes(&named, &honest), "the transaction has no second frame");
-    // Other kinds of frames.
-    for (mode, scheme) in [(0, 0x12), (DEP_VERIFY_FRAME_MODE, 0x10), (DEP_VERIFY_FRAME_MODE, 0x00)] {
-        let mut other = honest.clone();
-        (other.mode, other.scheme) = (mode, scheme);
-        assert!(!passes(&data, &other), "mode {mode}, scheme {scheme:#04x}");
+    let codes = codes(&index, 22);
+    let data = random_input(&mut rng);
+    assert!(call(&codes, STATEMENT_AT, &data).output.is_some());
+    for (k, m) in [
+        (52, 20),
+        (40, 32),
+        (32, 39),
+        (20, 52),
+        (32, 64),
+        (0, 0),
+        (0xff, 0xff),
+        (40, 40),
+    ] {
+        let mut other = data.clone();
+        other[..2].copy_from_slice(&[k, m]);
+        assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{k} {m}");
+        assert!(call(&codes, CLAIMS_AT, &other).output.is_none(), "{k} {m}");
     }
-    // Other payloads.
-    let frame = |claims: &[Vec<u8>]| PcsFrame::of(claims.iter().cloned());
-    let reversed: Vec<Vec<u8>> = claims.iter().rev().cloned().collect();
-    assert!(!passes(&data, &frame(&reversed)));
-    assert!(!passes(&data, &frame(&claims[..2])));
-    assert!(!passes(&data, &frame(&[vec![vec![0; 32]], claims.clone()].concat())));
-    assert!(passes(&data, &frame(&[claims.clone(), vec![vec![1]]].concat())), "a fourth claim, unread");
 }
 
-/// The claims the contract checks are, byte for byte, the Rust verifier's, in order: no more, no other bytes. The
-/// wiring table's is against the commitment in storage.
+/// The key's `piop_key` (its 12 bytes after the address) must be empty: any nonzero byte reverts, in both contracts,
+/// whatever its value, and the Rust verifier rejects the same (`VerifyError::Key`).
 #[test]
-fn claims_are_the_rust_openings() {
-    let mut rng = Rng::new(0x1A9);
-    for log_rows in LOG_ROWS {
-        let index = random_index(&mut rng);
-        let deployed = deploy(&contract(log_rows), &index);
-        for _ in 0..20 {
-            let data = random_calldata(&mut rng);
-            let (statement, proof) = parse(&data);
-            let (commitments, claims) = verify(&index, &statement, &proof, log_rows).expect("a reduction");
-            let expected: Vec<Vec<u8>> =
-                pcs_claims(&index, &commitments, &claims).iter().map(|claim| claim.encode()).collect();
-            let outcome = call(&deployed, &data, &PcsFrame::of(expected.iter().cloned()));
-            assert_eq!(outcome.output, Some(VERIFIED.to_vec()));
-            assert_eq!(outcome.claims, expected);
+fn the_piop_key_is_empty() {
+    let mut rng = StdRng::seed_from_u64(0x0E1E);
+    let index = random_index(&mut rng);
+    let codes = codes(&index, 22);
+    let data = random_input(&mut rng);
+    assert!(call(&codes, STATEMENT_AT, &data).output.is_some());
+    for at in PIOP_KEY {
+        for byte in [0x01u8, 0x80, 0xff] {
+            let mut other = data.clone();
+            other[at] = byte;
+            assert!(call(&codes, STATEMENT_AT, &other).output.is_none(), "{at} {byte}");
+            assert!(call(&codes, CLAIMS_AT, &other).output.is_none(), "{at} {byte}");
+            let (statement_, proof) = parse(&other);
+            assert_eq!(
+                verify(&index, &statement_, &proof, 22).err(),
+                Some(VerifyError::Key),
+                "{at} {byte}"
+            );
         }
     }
 }
@@ -369,9 +346,8 @@ struct Walk {
     gas: BTreeMap<&'static str, u64>,
     max_stack: usize,
     memory_words: u64,
-    /// `(offset, size)` of each claim checked: what the last `KECCAK256` before a payload's `FRAMEDATALOAD` hashed.
-    calls: Vec<(u64, u64)>,
-    hashed: Option<(u64, u64)>,
+    /// The offset of each `KECCAKF1600`.
+    permuted: Vec<u64>,
     /// Where each `JUMPI` would go.
     jumps: Vec<u64>,
     end: usize,
@@ -382,12 +358,11 @@ fn memory_cost(words: u64) -> u64 {
 }
 
 /// Walk `code` from its start to its `STOP` or `RETURN`, no jump taken, pricing each instruction as Cancun (and
-/// Prague, Osaka) does, with the first `SLOAD` of a slot cold, and EIP-8141's `FRAMEPARAM` and `FRAMEDATALOAD`. Offsets and sizes must
-/// be pushed constants.
+/// Prague, Osaka) does, and `KECCAKF1600` as EIP-8563. Offsets and sizes must be pushed constants. Any instruction the
+/// pure context forbids (state, calls, frames) panics: the walk knows none.
 fn walk(code: &[u8]) -> Walk {
     let mut walk = Walk::default();
     let mut stack: Vec<Option<u64>> = vec![];
-    let mut loaded = vec![];
     let mut pc = 0;
     let pop = |stack: &mut Vec<Option<u64>>| stack.pop().expect("no underflow");
     let expand = |walk: &mut Walk, offset: Option<u64>, size: Option<u64>| -> u64 {
@@ -423,9 +398,9 @@ fn walk(code: &[u8]) -> Walk {
                 stack.push(top);
                 ("DUP", 3)
             }
-            0x81 => {
-                let second = stack[stack.len() - 2];
-                stack.push(second);
+            0x81 | 0x82 => {
+                let at = stack[stack.len() - 2 - (op - 0x81) as usize];
+                stack.push(at);
                 ("DUP", 3)
             }
             0x90 | 0x91 => {
@@ -469,19 +444,27 @@ fn walk(code: &[u8]) -> Walk {
                 pop(&mut stack);
                 ("MSTORE", 3 + expand(&mut walk, offset, Some(32)))
             }
-            0x54 => {
-                let slot = pop(&mut stack).expect("a constant slot");
-                let cold = !loaded.contains(&slot);
-                loaded.push(slot);
-                stack.push(None);
-                ("SLOAD", if cold { 2_100 } else { 100 })
+            0x53 => {
+                let offset = pop(&mut stack);
+                pop(&mut stack);
+                ("MSTORE8", 3 + expand(&mut walk, offset, Some(1)))
             }
             0x20 => {
                 let (offset, size) = (pop(&mut stack), pop(&mut stack));
                 let cost = 30 + 6 * size.unwrap().div_ceil(32) + expand(&mut walk, offset, size);
-                walk.hashed = Some((offset.unwrap(), size.unwrap()));
                 stack.push(None);
                 ("KECCAK256", cost)
+            }
+            0x21 => {
+                let offset = pop(&mut stack);
+                walk.permuted.push(offset.expect("a constant offset"));
+                ("KECCAKF1600", KECCAKF1600_GAS + expand(&mut walk, offset, Some(200)))
+            }
+            0x5e => {
+                let (dest, src, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
+                let far = dest.max(src);
+                let cost = 3 + 3 * size.unwrap().div_ceil(32) + expand(&mut walk, far, size);
+                ("MCOPY", cost)
             }
             0x37 | 0x39 => {
                 let (dest, _, size) = (pop(&mut stack), pop(&mut stack), pop(&mut stack));
@@ -493,21 +476,6 @@ fn walk(code: &[u8]) -> Walk {
                 pop(&mut stack);
                 walk.jumps.push(dest);
                 ("JUMPI", 10)
-            }
-            0xb3 => {
-                pop(&mut stack);
-                pop(&mut stack);
-                stack.push(None);
-                ("FRAMEPARAM", 2)
-            }
-            0xb1 => {
-                let offset = pop(&mut stack).expect("a constant offset");
-                pop(&mut stack);
-                if offset >= 1 {
-                    walk.calls.push(walk.hashed.expect("a claim hashed"));
-                }
-                stack.push(None);
-                ("FRAMEDATALOAD", 3)
             }
             0x00 => {
                 walk.end = pc;
@@ -543,41 +511,36 @@ fn boundaries(code: &[u8]) -> Vec<bool> {
     starts
 }
 
-/// The code's straight line: a stack far from its limit, its first jump to `setIndexRoot` right after it and
-/// every other one to the one revert, after that, deployable size, and the gas revm charges equal to an
-/// independent pricing of each instruction. Prints both contracts' gas by opcode:
+/// The code's straight line: a stack far from its limit, every jump to the one revert, after it, deployable size, the
+/// gas revm charges equal to an independent pricing of each instruction, and the hashes of the contract's statement:
+/// SHAKE256-320 of each of the three claims' leanPCS encodings after `leanPCS-claim`'s 32-byte `tag32`, then of the
+/// statement's `tag32` and the three 40-byte hashes (`h40`, a permutation a block of each padded input). Prints both contracts' gas by opcode:
 /// `cargo test --release -p evm -- --nocapture gas_by_opcode`.
 #[test]
 fn gas_by_opcode() {
-    let mut rng = Rng::new(0x6A5);
+    let mut rng = StdRng::seed_from_u64(0x6A5);
     for log_rows in LOG_ROWS {
         let index = random_index(&mut rng);
-        let returning = claims_contract(log_rows);
-        let calling = contract(log_rows);
-        let data = random_calldata(&mut rng);
-        let block = block_for(&index, &data, log_rows);
+        let returning = claims_contract(log_rows, &index);
+        let stating = contract(log_rows, &index);
+        let codes = codes(&index, log_rows);
+        let data = random_input(&mut rng);
         let mut totals = vec![];
-        for (name, compiled, block) in [
-            ("returning", &returning, PcsFrame::default()),
-            ("checking", &calling, block),
+        for (name, compiled, at) in [
+            ("returning", &returning, CLAIMS_AT),
+            ("statement", &stating, STATEMENT_AT),
         ] {
             let code = &compiled.code;
             let walk = walk(code);
             assert!(walk.max_stack <= 1024);
             assert_eq!(walk.memory_words as usize, compiled.memory_words);
             let starts = boundaries(code);
-            let (&entry, fails) = walk.jumps.split_first().unwrap();
-            let entry = entry as usize;
-            assert_eq!(entry, walk.end + 1);
-            assert!(starts[entry] && code[entry] == 0x5b);
-            let revert = fails[0] as usize;
-            assert!(fails.iter().all(|&at| at as usize == revert));
-            assert!(revert > entry && starts[revert]);
+            let revert = walk.jumps[0] as usize;
+            assert!(walk.jumps.iter().all(|&at| at as usize == revert));
+            assert!(revert > walk.end && starts[revert]);
             assert_eq!(&code[revert..revert + 4], &[0x5b, 0x5f, 0x5f, 0xfd]);
-            // `setIndexCommitment`'s one jump is to the revert too.
-            let to_revert = [0x61, (revert >> 8) as u8, revert as u8, 0x57];
-            assert!(code[entry..revert].windows(4).any(|window| window == to_revert));
-            let outcome = call(&deploy(compiled, &index), &data, &block);
+            assert_eq!(revert + 4, code.len());
+            let outcome = call(&codes, at, &data);
             assert!(outcome.output.is_some());
             let total: u64 = walk.gas.values().sum();
             assert_eq!(total, outcome.execution, "{name}, 2^{log_rows} rows");
@@ -590,16 +553,37 @@ fn gas_by_opcode() {
                     walk.memory_words
                 );
                 println!("  {:?}", walk.gas);
-                println!("  claims (offset, size): {:?}", walk.calls);
             }
             assert!(code.len() <= 24_576, "{name}: {} bytes", code.len());
         }
-        // The claims hashed are the EIP's encoding, `82 + 24 n` bytes: the witness table's and the wiring table's in
-        // `m` variables, the quotient table's in `m + 4`.
-        let sizes: Vec<u64> = walk(&calling.code).calls.iter().map(|&(_, size)| size).collect();
-        let vars = quotient::protocol::table_vars(log_rows);
-        let expected: Vec<u64> = [0, 1, 2].iter().map(|&k| evm_link::wire::claim_len(vars[k]) as u64).collect();
-        assert_eq!(sizes, expected);
+        // The statement last: `h40` of each claim, each by the sponge on one state (from its hash's place, 40 bytes
+        // after the one before), then of their hashes on another, a permutation a block of the padded input.
+        let permuted = walk(&stating.code).permuted;
+        let vars = quotient::v5z::table_vars(log_rows);
+        let blocks = |len: usize| primitives::hash::permutations(evm_link::wire::TAG_BYTES + len);
+        let mut hashes: Vec<usize> = (0..3)
+            .map(|k| blocks(evm_link::wire::lean_claim_len(vars[k])))
+            .collect();
+        hashes.push(blocks(3 * evm_link::wire::H40_BYTES));
+        // Every permutation is the transcript's or the statement's: the chain's nine in both contracts, then the
+        // statement's.
+        let chain = returning.permutations;
+        assert_eq!((chain, stating.permutations), (9, 9));
+        assert_eq!(walk(&returning.code).permuted.len(), chain);
+        assert_eq!(permuted.len(), chain + hashes.iter().sum::<usize>());
+        let mut last = &permuted[permuted.len() - hashes.iter().sum::<usize>()..];
+        let mut states = vec![];
+        for count in hashes {
+            let (hash, rest) = last.split_at(count);
+            assert!(hash.iter().all(|&at| at == hash[0]), "one state a hash");
+            states.push(hash[0]);
+            last = rest;
+        }
+        assert!(
+            states[1] == states[0] + 40 && states[2] == states[1] + 40,
+            "each claim's state at its hash's place"
+        );
+        assert!(states[3] < states[0], "the statement's state apart");
         if log_rows == 22 {
             println!("difference: {}", totals[1] - totals[0]);
         }

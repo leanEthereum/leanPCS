@@ -1,0 +1,110 @@
+module
+
+public import LeanPcs.Zk.Step.RunIdealInv
+public import LeanPcs.Zk.Step.RefuseBound
+
+/-!
+# The run against the ideal opening: the distinguisher's choice
+
+What the step of the distinguisher's choice (`choice_step_proved`, `LeanPcs.Zk.Masked.Step.RunIdealChoice`)
+reads that is not of the layout.
+
+* `simInv_init`, `sized3_init`: the first states have the invariant and size `0`.
+* `choiceErr`: the error of `B` calls of a distinguisher of at most `Q` calls; `choiceErr_step`:
+  the error of a call and of the calls after it.
+* `choice_query`: one call of the choice, then the rest of it.
+-/
+
+@[expose] public section
+
+namespace LeanPcs.Zk
+
+open Spec.Field Spec.LeanIsa LeanPcs.Protocol LeanPcs.Protocol.KeccakHash LeanPcs.Field
+open LeanPcs.Protocol.Compile Spec.Verifier LeanPcs.Protocol.Rpm
+open OracleComp OracleSpec
+open scoped ENNReal
+
+/-! ## The first states -/
+
+/-- **The first states have the invariant of the simulator**: no edge and no answer. -/
+theorem simInv_init : SimInv (Common.SimState.init Common.KState320.zero) ∅ := by
+  refine ⟨fun x hx ↦ absurd rfl hx, fun x y hl ↦ ?_, fun x y hl ↦ ?_, fun x y hc ↦ ?_⟩
+  · have h : (none : Option Common.KState320) = some y := hl
+    exact absurd h (by simp)
+  · have h : (none : Option Common.KState320) = some y := hl
+    exact absurd h (by simp)
+  · have h : (none : Option Common.KState320) = some y := hc
+    exact absurd h (by simp)
+
+/-- **The first states have size `0`**, the first rooted state counted. -/
+theorem sized3_init : Sized3 0 (Common.SimState.init Common.KState320.zero) ∅ :=
+  ⟨sized_init, Nat.le_refl 1⟩
+
+/-! ## The error of the calls of the choice -/
+
+/-- **The error of `B` calls of a distinguisher of at most `Q` calls**: a fresh answer of `F`
+has a zero challenge, `1 / 2^192` a call; or the invariant of the simulator is lost by a
+coincidence of capacities, at most `(2 Q + 3) / 2^512` a call. -/
+noncomputable def choiceErr (Q B : Nat) : ℝ :=
+  (B : ℝ) / 2 ^ 192 + (B : ℝ) * (2 * Q + 3) / 2 ^ 512
+
+/-- The error of a call from states of size at most that of the budget, and of the calls after
+it, is at most the error of them all, the denominators being any. -/
+theorem choiceErr_step_real (P D a N M Q : ℝ) (hD : 0 < D) (ha : 0 ≤ a) (hN : N ≤ Q) :
+    a * (1 / P + (2 * N + 2) * (1 / D)) + (M / P + M * (2 * Q + 3) / D) ≤
+      (a + M) / P + (a + M) * (2 * Q + 3) / D := by
+  have e : (a + M) / P + (a + M) * (2 * Q + 3) / D -
+      (a * (1 / P + (2 * N + 2) * (1 / D)) + (M / P + M * (2 * Q + 3) / D)) =
+        a * (2 * (Q - N) + 1) / D := by
+    ring
+  have hQN : 0 ≤ Q - N := sub_nonneg.mpr hN
+  have h : 0 ≤ a * (2 * (Q - N) + 1) / D := by positivity
+  linarith
+
+/-- **The error of a call and of the calls after it is at most the error of them all**, from
+states of size `N` with a budget `B`, `N + B ≤ Q`. -/
+theorem choiceErr_step {N B Q a : Nat} (hNB : N + B ≤ Q) (h : a ≤ B) :
+    (a : ℝ≥0∞) * (1 / 2 ^ 192 + ((2 * N + 2 : ℕ) : ℝ≥0∞) * (1 / 2 ^ 512)) +
+        ENNReal.ofReal (choiceErr Q (B - a)) ≤ ENNReal.ofReal (choiceErr Q B) := by
+  obtain ⟨M, rfl⟩ := Nat.exists_eq_add_of_le h
+  have h0 : 0 ≤ choiceErr Q M := by
+    unfold choiceErr
+    positivity
+  have hN : (N : ℝ) ≤ Q := Nat.cast_le.mpr (by omega)
+  rw [Nat.add_sub_cancel_left, callErr_eq_ofReal, ← ENNReal.ofReal_add (by positivity) h0]
+  refine ENNReal.ofReal_le_ofReal ?_
+  unfold choiceErr
+  rw [Nat.cast_add a M]
+  exact choiceErr_step_real _ _ _ _ _ _ (by positivity) (Nat.cast_nonneg a) hN
+
+/-! ## A call of the choice -/
+
+/-- **A call of the choice, then the rest of it.** From states of size `N` with the invariant of
+the simulator and a budget `B`, `N + B ≤ Q`: if the event after the rest of the choice has
+probability at most `β` and the error of the budget left, from the states with the invariant
+that the call leaves, then the event after the call and the rest has probability at most `β` and
+the error of the budget. -/
+theorem choice_query {γ : Type} (G : (γ × RomSim) × RomCache → ProbComp Prop) (t : LSpec.Domain)
+    (f : LSpec.Range t → OracleComp LSpec γ) {N B Q : Nat} {s : RomSim} {c : RomCache}
+    {β : ℝ≥0∞} (hNB : N + B ≤ Q) (hB : callCost t ≤ B) (hs : Sized3 N s c) (hinv : SimInv s c)
+    (ih : ∀ u s' c', Sized3 (N + callCost t) s' c' → SimInv s' c' →
+      Pr{let b ← runS (f u) s' c' >>= G}[b] ≤
+        β + ENNReal.ofReal (choiceErr Q (B - callCost t))) :
+    Pr{let b ← runS (liftM (LSpec.query t) >>= f) s c >>= G}[b] ≤
+      β + ENNReal.ofReal (choiceErr Q B) := by
+  obtain ⟨hsz, hq⟩ := query_inv t hs hinv
+  rw [runS_bind, bind_assoc]
+  have h' := prEvent_bind_le_prEvent_add_of_support (runS (liftM (LSpec.query t)) s c)
+    (fun w ↦ runS (f w.1.1) w.1.2 w.2 >>= G) (fun w ↦ ¬SimInv w.1.2 w.2) (fun b ↦ b)
+    (ε := β + ENNReal.ofReal (choiceErr Q (B - callCost t)))
+    (by
+      simp only [id_map']
+      exact fun w hw hw' ↦ ih w.1.1 w.1.2 w.2 (hsz w hw) (not_not.mp hw'))
+  simp only [id_map'] at h'
+  refine h'.trans ((add_le_add hq le_rfl).trans ?_)
+  rw [add_left_comm]
+  exact add_le_add le_rfl (choiceErr_step hNB hB)
+
+end LeanPcs.Zk
+
+end

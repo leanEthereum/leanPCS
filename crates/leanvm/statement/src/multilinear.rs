@@ -1,10 +1,9 @@
 // Adapted from leanVM (https://github.com/leanEthereum/leanVM), commit 42422001, file crates/verifier/src/multilinear.rs:
 // the same functions on a generic `Scalar`, without the table-driven `Scaler` (a speed-up of the native code, not a
-// different computation). MIT OR Apache-2.0; see AGENTS.md.
+// different computation) and `multilinear_eval` (unused here). MIT OR Apache-2.0; see AGENTS.md.
 //! Multilinear helpers.
 
 use crate::scalar::Scalar;
-use crate::{VerifierError, require};
 
 /// `eq(i, point)` for every index `i`, LSB-first, at one product per entry: `v * (1 + r) = v + v * r`.
 pub fn eq_kernel<S: Scalar>(point: &[S]) -> Vec<S> {
@@ -18,21 +17,6 @@ pub fn eq_kernel<S: Scalar>(point: &[S]) -> Vec<S> {
         }
     }
     out
-}
-
-pub fn multilinear_eval<S: Scalar>(mle: &[S], point: &[S]) -> Result<S, VerifierError> {
-    require(
-        point.len() < 64 && mle.len() == 1 << point.len(),
-        VerifierError::MultilinearSize,
-    )?;
-    let mut cur: Vec<S> = mle.to_vec();
-    for &r in point {
-        for i in 0..cur.len() / 2 {
-            cur[i] = cur[2 * i] + r * (cur[2 * i] + cur[2 * i + 1]);
-        }
-        cur.truncate(cur.len() / 2);
-    }
-    Ok(cur[0])
 }
 
 pub fn log2_ceil(value: u64) -> usize {

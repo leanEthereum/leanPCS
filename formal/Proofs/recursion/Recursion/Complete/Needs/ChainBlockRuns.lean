@@ -1,0 +1,200 @@
+module
+
+public import Recursion.Complete.Needs.ChainGame
+public import Recursion.Complete.Needs.ChainBlockV
+
+/-!
+# π2's honest chain at the block fold, recorded
+
+The block fold's tail after `Q`'s commitment (`runC_tailQ_block`: `t` drawn, `P`'s coefficients sent, `x` drawn, the
+half row sent, the last state drawn) and π2's verifier at the block fold, as runs of their record
+(`always_recorded_tailQ_block`, `always_recorded_verifyWith`). **`alwaysR_after0_block`**: on every recorded
+path of π2's prover staged and the frame check, the chain's degenerate events leave in the record the prover's
+verifier refusing its own block-fold stream (`HitVB`, the honest witness's polynomial not zero) or the frame check's
+degenerate `α` (`HitA`).
+-/
+
+@[expose] public section
+
+open Security
+
+namespace Recursion.Complete
+
+open Spec Spec.Pi2 Spec.Field Spec.Keccak
+open PcsUse (Always)
+open Security.Frame (recorded)
+open LeanPcs (PermutationTranscript)
+open Spec.LeanPcs (Digest320)
+open PcsUse.ShakeChain (SRun stateOf chalOf length_stateOf)
+open PcsUse.Honest (AlwaysR alwaysR_bind alwaysR_lift_bind alwaysR_pure alwaysR_throw someOr mergeE)
+open Pi2.Sound (runC runC_bind runC_pure runC_sample)
+open Pi2.Complete.Alg (wWordsOf comBytes comBytes_length coefBytes halfBytes foldInputsOf blockInputsOf)
+open PcsUse (mem_commitQueries_append_left mem_commitQueries_append_right)
+
+/-- The third of three appended strings, sliced at their lengths. -/
+theorem slice_append3 (A Q C : Bytes) :
+    slice (A ++ Q ++ C) (A.length + Q.length) (A.length + Q.length + C.length) = C := by
+  have := Pi2.Complete.Alg.slice_append_right (A ++ Q) C
+  simpa using this
+
+/-- The fourth of four appended strings, sliced at their lengths. -/
+theorem slice_append4 (A Q C B : Bytes) :
+    slice (A ++ Q ++ C ++ B) (A.length + Q.length + C.length) (A.length + Q.length + C.length + B.length) = B := by
+  have := Pi2.Complete.Alg.slice_append_right (A ++ Q ++ C) B
+  simpa [Nat.add_assoc] using this
+
+section Draws
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
+
+/-- **`t` drawn and the block fold's stage**: the state hashed with `Q`'s commitment, then with `P`'s coefficients
+(`x`), then with the half row; the stream then holds them. -/
+theorem runC_tailQ_block (inst : Instance) (hf : inst.spec.fold = .block) (w : Array K) (claim reads : Bytes)
+    (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (hd : c.cursor = c.data.length) :
+    (Option.map fun p : Unit × Chan ↦ p.2.data) <$> runC (tailQ π inst w claim reads alpha gamma qc) c = (do
+      let st3 ← Spec.Pi1.chainStateWith π (c.state ++ comBytes qc)
+      let st4 ← Spec.Pi1.chainStateWith π (st3 ++ coefBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
+        (blockInputsOf inst claim reads alpha gamma (Pi1.challengeOf st3)))
+      let _ ← Spec.Pi1.chainStateWith π (st4 ++ halfBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
+        (blockInputsOf inst claim reads alpha gamma (Pi1.challengeOf st3)) (Pi1.challengeOf st4))
+      pure (some (c.data ++ comBytes qc ++ coefBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
+          (blockInputsOf inst claim reads alpha gamma (Pi1.challengeOf st3)) ++
+        halfBytes (foldInputsOf inst.circuit w (Pi1.challengeOf st3))
+          (blockInputsOf inst claim reads alpha gamma (Pi1.challengeOf st3)) (Pi1.challengeOf st4))) :
+      m (Option Bytes)) := by
+  unfold tailQ
+  rw [hf]
+  simp only [foldStage, blockStage, runC_bind, Pi2.Complete.Alg.runC_send, Pi2.Complete.Alg.runC_forIn_send,
+    runC_sample, runC_pure, pure_bind, bind_assoc, map_eq_bind_pure_comp, Function.comp_apply]
+  rw [hc, hd, Pi2.Complete.Alg.slice_append_right]
+  refine bind_congr fun st3 ↦ ?_
+  simp only [slice_append3]
+  refine bind_congr fun st4 ↦ ?_
+  simp only [slice_append4]
+  refine bind_congr fun _ ↦ ?_
+  simp only [Option.map_some, coefBytes, halfBytes, List.append_assoc]
+  rfl
+
+end Draws
+
+/-- **The block fold's tail, recorded**: the stream the channel then holds, off two runs. -/
+theorem always_recorded_tailQ_block (inst : Instance) (hf : inst.spec.fold = .block) (w : Array K)
+    (claim reads : Bytes) (alpha gamma : E) (qc : Spec.LeanPcs.Commitment) (c : Chan) (hc : c.absorbed = c.cursor)
+    (hd : c.cursor = c.data.length) :
+    Always (recorded (runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
+      ∀ r, p.1 = some r → ∃ d3 d4, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+        SRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+          (blockInputsOf inst claim reads alpha gamma (chalOf d3))) d4 ∧
+        r.2.data = c.data ++ comBytes qc ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+            (blockInputsOf inst claim reads alpha gamma (chalOf d3)) ++
+          halfBytes (foldInputsOf inst.circuit w (chalOf d3))
+            (blockInputsOf inst claim reads alpha gamma (chalOf d3)) (chalOf d4) := by
+  have h : Always (recorded ((Option.map fun p : Unit × Chan ↦ p.2.data) <$>
+      runC (tailQ Rpm.queryPermutation inst w claim reads alpha gamma qc) c)) fun p ↦
+      ∃ d3 d4, SRun (LeanPcs.commitQueries p.2) (c.state ++ comBytes qc) d3 ∧
+        SRun (LeanPcs.commitQueries p.2) (stateOf d3 ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+          (blockInputsOf inst claim reads alpha gamma (chalOf d3))) d4 ∧
+        p.1 = some (c.data ++ comBytes qc ++ coefBytes (foldInputsOf inst.circuit w (chalOf d3))
+            (blockInputsOf inst claim reads alpha gamma (chalOf d3)) ++
+          halfBytes (foldInputsOf inst.circuit w (chalOf d3))
+            (blockInputsOf inst claim reads alpha gamma (chalOf d3)) (chalOf d4)) := by
+    rw [runC_tailQ_block _ inst hf w claim reads alpha gamma qc c hc hd]
+    refine PcsUse.always_recorded_bind (always_recorded_schain _) fun p ⟨d3, h3, e3⟩ ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_schain _) fun q ⟨d4, h4, e4⟩ ↦ ?_
+    refine PcsUse.always_recorded_bind (always_recorded_schain _) fun s _ ↦ ?_
+    rw [PcsUse.recorded_pure]
+    refine ⟨d3, d4, h3.mono fun e he ↦ mem_commitQueries_append_left he, ?_, ?_⟩
+    · rw [e3, challengeOf_stateOf] at h4
+      exact h4.mono fun e he ↦ by
+        simp only [List.append_nil]; exact mem_commitQueries_append_right (mem_commitQueries_append_left he)
+    · rw [e3, e4, challengeOf_stateOf, challengeOf_stateOf]
+  rw [PcsUse.recorded_map] at h
+  refine (PcsUse.always_of_map h).mono fun p ⟨d3, d4, h3, h4, e3⟩ r hr ↦ ⟨d3, d4, h3, h4, ?_⟩
+  rw [hr, Option.map_some] at e3
+  exact Option.some.inj e3
+
+attribute [local irreducible] Security.Recursion.instanceAt Spec.Pi2.planAt Security.Recursion.circuitAt
+  Spec.Recursion.instanceAt Spec.Pi2.Plan.witness Spec.Pi2.Plan.words Spec.Pi2.Plan.reads
+
+/-- **π2's prover staged and the frame check at the block fold, recorded**: its chain's degenerate events are hits
+of its record. -/
+theorem alwaysR_after0_block (d : Spec.Recursion.Deployment) (program : Spec.KeccakVm.Program) (b : B0)
+    (hr : (instOf d b).spec.reads = [.hash, .hash, .hash]) (hf : (instOf d b).spec.fold = .block)
+    (hl : (instOf d b).spec.logRow = 5) (hreads : (readsOf d b).length = 120)
+    (hsize : (wOf d b).size = 2 ^ (instOf d b).circuit.logN)
+    (hP : Spec.Pi2.publicInputOf (claimOf b.choice).bytes = some b.publicInput)
+    (hw0 : b.choice.Valid d program → pi1FailsOf d b.setup b.choice b.pi1 = false →
+      Pi2.Complete.wPoly (instOf d b).circuit.logN (wOf d b) ≠ 0) :
+    AlwaysR (after0 d b) fun r T ↦ ChainEv d program (mergeE r) →
+      HitVB T (instOf d b) (claimOf b.choice).bytes ∨ HitA T (instOf d b).circuit := by
+  unfold after0
+  refine alwaysR_lift_bind (R := fun a T ↦ ∃ d0, SRun T ((instOf d b).spec.fold.name ++ (instOf d b).iv ++
+    (claimOf b.choice).bytes) d0 ∧ a = stateOf d0) _ (always_recorded_schain _) fun seed T0 ⟨d0, h0, e0⟩ ↦ ?_
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∀ cm, o = some cm → ∀ A, Pi2.Sound.Answers A T →
+      Pi2.Sound.honestCommitOf A (instOf d b).circuit.witnessShape
+        (stackOf (instOf d b).circuit.witnessShape.n (wWordsOf (instOf d b).circuit (wOf d b))) = some cm.commitment)
+    _ _ ((Pi2.Sound.always_recorded_commit_facts _ _).mono fun p hp cm hcm ↦ (hp cm hcm).1)
+    (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun wCom T1 hW ↦ ?_
+  have hW1 := hW wCom rfl
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d1 d2,
+      SRun T (seed ++ (readsOf d b ++ comBytes wCom.commitment)) d1 ∧
+      SRun T (stateOf d1 ++ []) d2 ∧ o = some ((Pi1.challengeOf (stateOf d1), Pi1.challengeOf (stateOf d2)),
+        ({ data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
+           absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } : Chan)))
+    _ _ (always_recorded_midWQ _ _ _) (fun T ⟨_, _, _, _, h⟩ ↦ absurd h (by simp))
+    fun r1 T2 ⟨d1, d2, h1, h2, hr1⟩ ↦ ?_
+  obtain rfl := Option.some.inj hr1
+  refine alwaysR_someOr_bind' _ _ (fun T hc ↦ absurd hc (chainEv_stop (by decide))) fun qCom T3 ↦ ?_
+  have ht := always_recorded_tailQ_block (instOf d b) hf (wOf d b) (claimOf b.choice).bytes (readsOf d b)
+    (Pi1.challengeOf (stateOf d1)) (Pi1.challengeOf (stateOf d2)) qCom.commitment
+    { data := readsOf d b ++ comBytes wCom.commitment, cursor := (readsOf d b ++ comBytes wCom.commitment).length,
+      absorbed := (readsOf d b ++ comBytes wCom.commitment).length, state := stateOf d2 } rfl rfl
+  unfold Pi2.Sound.runC at ht
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∀ r, o = some r → ∃ d3 d4,
+      SRun T (stateOf d2 ++ comBytes qCom.commitment) d3 ∧
+      SRun T (stateOf d3 ++ coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
+        (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+          (Pi1.challengeOf (stateOf d2)) (chalOf d3))) d4 ∧
+      r.2.data = readsOf d b ++ comBytes wCom.commitment ++ comBytes qCom.commitment ++
+        coefBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+          (Pi1.challengeOf (stateOf d2)) (chalOf d3)) ++
+        halfBytes (foldInputsOf (instOf d b).circuit (wOf d b) (chalOf d3))
+          (blockInputsOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (Pi1.challengeOf (stateOf d1))
+          (Pi1.challengeOf (stateOf d2)) (chalOf d3))
+          (chalOf d4)) _ _ ht
+    (fun T _ hc ↦ absurd hc (chainEv_stop (by decide))) fun r2 T4 hr2 ↦ ?_
+  obtain ⟨d3, d4, h3, h4, hdata⟩ := hr2 r2 rfl
+  rw [hf] at h0
+  subst e0
+  have hl5 : (instOf d b).circuit.logRow = 5 := hl
+  have hstream : r2.2.data = blockStreamOf (instOf d b) (claimOf b.choice).bytes (readsOf d b) (wOf d b)
+      wCom.commitment qCom.commitment (chalOf d1) (chalOf d2) (chalOf d3) (chalOf d4) := by
+    rw [hdata, challengeOf_stateOf, challengeOf_stateOf]
+    rfl
+  have hlen : r2.2.data.length = 728 := by
+    rw [hdata]
+    simp only [List.length_append, hreads, comBytes_length, coefBytes_length, halfBytes_length hl5]
+  refine alwaysR_someOr_bind (R := fun o T ↦ ∃ d0' sts,
+      SRun T (Fold.block.name ++ (instOf d b).iv ++ (claimOf b.choice).bytes) d0' ∧
+      KChain T (stateOf d0') (Pi2.Sound.segs r2.2.data 0 0 (Pi2.Sound.blocksOf .block)) sts ∧
+      o = Pi2.Sound.verifyCore .block (instOf d b).spec (statementWords b.publicInput) r2.2.data sts) _ _
+    (always_recorded_verifyWith _ hr hf hl _ _ _ hP) (fun T hR hc ↦ ?_) fun reduced T5 _ ↦ ?_
+  · obtain ⟨d0', sts, h0', hk, hv⟩ := hR
+    obtain ⟨hvalid, hpf, -⟩ := hc
+    left
+    rw [hstream] at hk hv
+    rw [challengeOf_stateOf, challengeOf_stateOf] at h4
+    have sub : ∀ e ∈ T1, e ∈ T0 ++ (T1 ++ (T2 ++ (T3 ++ (T4 ++ T)))) := fun e he ↦ by simp [he]
+    exact ⟨_, b.publicInput, readsOf d b, wCom.commitment, qCom.commitment, wOf d b, d0, d1, d2, d3, d4, d0', sts, hP,
+      hreads, ⟨hsize, fun A hA ↦ hW1 A (hA.anti sub)⟩, hw0 hvalid hpf,
+      h0.mono fun e he ↦ by simp [he], h1.mono fun e he ↦ by simp [he], h2.mono fun e he ↦ by simp [he],
+      h3.mono fun e he ↦ by simp [he], h4.mono fun e he ↦ by simp [he], h0'.mono fun e he ↦ by simp [he],
+      hk.mono fun e he ↦ by simp [he], hv.symm⟩
+  exact (alwaysR_after_verify d program b hr wCom qCom r2.2.data (by omega) reduced).mono
+    fun _ _ h hc ↦ Or.inr ((h hc).mono fun e he ↦ by simp [he])
+
+end Recursion.Complete
+
+end

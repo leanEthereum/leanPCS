@@ -1,0 +1,108 @@
+module
+
+public import Pi1.Sound.Code.Prog
+public import Pi1.Sound.Code.Pure
+
+/-!
+# π1-rec4's rounds
+
+The rounds `Spec.Pi1.reduce` reads and draws, at a shape (`rounds`), in the Rust's order
+(`crates/leanvm/univariate/src/verifier.rs`, `reduce` at `KECCAK_REC4`; `crates/leanvm/statement/src/flock_min.rs`):
+
+| round | reads | draw |
+|---|---|---|
+| `C1`'s | the six 4-byte row counts, `C1`'s root, its out-of-domain answer | wide, 4: `c`, `β`, `γ`, Flock's `c'` |
+| Flock's skip | the `2^3` coset values | one: `z` |
+| the zerocheck's `logN − 3` rounds | two coefficients each | one each |
+| `v_a, v_b` | `v_a`, `v_b` | one: `α` |
+| the lincheck's 11 rounds | two coefficients each | one each |
+| `C2`'s | the 64 slices, `C2`'s root, its out-of-domain answer | wide, 5: `t`, `f_0 … f_3` |
+| the values at `t` | `valuesCount` scalars | wide, 4: `ρ`, `λ`, `f_4`, `f_5` |
+| the batch's pair rounds | `⌊vars / 2⌋` rounds, eight coefficients each | one each |
+| the batch's last round, `vars` odd | two coefficients | one |
+
+then the tail: the three stacks' values at the batch's point. `logN = 17 + h_SHA3`; `vars` the largest stack's
+variables (`batchVars`). Each count is a function of the shape (`tableReadsE`, `Pure.lean`).
+-/
+
+@[expose] public section
+
+namespace Pi1.Sound.Code
+
+open Spec Spec.Pi1 Spec.KeccakVm Pi1.Rounds
+
+/-! ## The values' count -/
+
+/-- **The values at `t`**: each table part's reads (`tableReadsE`: its sent values, then each flush's fingerprints the
+sent values do not give), the memory's three (final count, address, pull), the bytecode's two (final count, pull),
+the heap's value, the constraint quotient's value. -/
+def valuesCount : Nat := (tables.map tableReadsE).sum + 7
+
+/-! ## The batch's variables -/
+
+/-- **Each used heap block's leaf-quotient chunks** (`reduce`'s `leaf_chunks`): the memory's and the bytecode's
+`degree(2 (n − 1), n) + 1` coefficients, a table's `table_leaf_count`, `n = 2^r`. -/
+def leafChunksOf (shape : Shape) : List (Nat × List Nat) :=
+  shape.heap.blocks.zipIdx.filterMap fun (block, index) ↦
+    match block.leaves with
+    | .unused => none
+    | .memory => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
+    | .bytecode => some (index, chunks (degree (2 * (2 ^ block.r - 1)) (2 ^ block.r) + 1))
+    | .table tIdx => some (index, chunks (tableLeafCount (tables.getD tIdx default) block.r))
+
+/-- **`C2`'s columns** as `reduce` lays them out at a shape. -/
+def c2ColumnsOf (shape : Shape) : List (Column × Nat × Bool) :=
+  c2Columns shape.heap.h (chunks (constraintCount shape)) (leafChunksOf shape)
+
+/-- **`C2`'s stack variables** at a shape. -/
+def c2Vars (shape : Shape) : Nat := (StackLayout.new (c2ColumnsOf shape)).vars
+
+/-- **The batch's variables**: the largest stack's (`batch`'s `vars`), `C2`'s layout at the shape's chunks. -/
+def batchVars (shape : Shape) : Nat := (stackLayouts shape (c2ColumnsOf shape)).foldl (fun m (_, l) ↦ max m l.vars) 0
+
+/-! ## The rounds -/
+
+/-- `q_flock`'s variables: `KECCAK_R1CS_LOG_SIZE` and `SHA3`'s height. -/
+def flockLogN (shape : Shape) : Nat := keccakR1csLogSize + shape.heights.getD opSha3 0
+
+/-- The zerocheck's rounds: the seven fixed coordinates and the drawn ones. -/
+def zerocheckRounds (shape : Shape) : Nat := nFixedChallenges + (flockLogN shape - skip - nFixedChallenges)
+
+/-- **The batch's rounds** (`sumcheck_pairs(…, 2, vars)`): `⌊vars / 2⌋` pair rounds of eight
+coefficients, then, `vars` odd, one round of two. -/
+def batchRounds (vars : Nat) : List RoundSpec :=
+  List.replicate (vars / 2) ⟨false, 8, 0⟩ ++ if vars % 2 = 1 then [⟨false, 2, 0⟩] else []
+
+/-- **Flock's rounds** (`verify_walked` up to its slices): the skip's `2^3` coset values, the zerocheck's rounds of two
+coefficients, `v_a, v_b` (then `α`), the lincheck's rounds of two coefficients; one challenge each. -/
+def flockRounds (shape : Shape) : List RoundSpec :=
+  [⟨false, 2 ^ skip, 0⟩] ++ List.replicate (zerocheckRounds shape) ⟨false, 2, 0⟩ ++ [⟨false, 2, 0⟩] ++
+    List.replicate lincheckRounds ⟨false, 2, 0⟩
+
+/-- **π1-rec4's rounds at a shape**: `C1`'s (the row counts and the out-of-domain answer; four challenges), Flock's,
+`C2`'s (the 64 slices and the out-of-domain answer; five), the values at `t` (four), the batch's. -/
+def rounds (shape : Shape) : List RoundSpec :=
+  [⟨true, shape.heights.length + 1, 3⟩] ++
+      flockRounds shape ++ [⟨true, Spec.Pi1.kBits + 1, 4⟩, ⟨false, valuesCount, 3⟩] ++
+    batchRounds (batchVars shape)
+
+/-- The index of `C2`'s round. -/
+def c2Round (shape : Shape) : Nat := 1 + (flockRounds shape).length
+
+/-- **π1-rec4's layout**: `C1`'s round starts with the row counts, `C2`'s reads the slices before its root; the
+rounds of `C1`, `C2` and the values draw wide, the others (Flock's, the batch's) one challenge. -/
+def layout (shape : Shape) : Layout where
+  ints j := if j = 0 then shape.heights.length else 0
+  pre j := if j = c2Round shape then Spec.Pi1.kBits else 0
+  draw j :=
+    if j = 0 then .wide 4
+    else if j = c2Round shape then .wide 5
+    else if j = c2Round shape + 1 then .wide 4
+    else .plain
+
+/-- The tail: the three stacks' values at the batch's point. -/
+def tailCount : Nat := 3
+
+end Pi1.Sound.Code
+
+end

@@ -1,0 +1,167 @@
+-- New here: leanPCS's commitment over the logging permutation, and its tree's root as the top of its leaves.
+module
+
+public import Pi1.Complete.Bad.Bus.Unique.Hash
+
+/-!
+# The commitment's calls
+
+**The logged commitment** (`LogForm`: from every log, a computation over the logging permutation returns its value at
+`g` and prepends its own calls): SHAKE256-320 (`shake_logForm`), `mapM` (`logForm_mapM`, `logForm_arrayMapM`),
+leanPCS's Merkle levels and tree (`levelsM_logForm`, `buildTreeM_logForm`: its calls `treeLog`). The root of a word's
+tree at `g` is the top of its leaves (`topOf`, `leavesOf`, **`root_buildTreeM`**); one tree of leaves a root is
+`Root.lean`'s `topOf_unique`.
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Bad
+
+attribute [local irreducible] LeanPcs.pcsKit
+
+open LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Protocol
+  LeanPcs.Protocol.KeccakHash
+open Spec.Pi1.Prover LeanPcs.Complete
+open PcsUse (leafBytes)
+
+/-- **A logged computation**: from every log, its value `v` and its calls `ℓ` prepended. -/
+def LogForm {α : Type} (c : StateM (List KeccakState) α) (v : α) (ℓ : List KeccakState) : Prop :=
+  ∀ L, c.run L = (v, ℓ ++ L)
+
+theorem LogForm.pure {α : Type} (v : α) : LogForm (pure v : StateM (List KeccakState) α) v [] := fun _ ↦ rfl
+
+theorem LogForm.bind {α β : Type} {c : StateM (List KeccakState) α} {f : α → StateM (List KeccakState) β}
+    {v : α} {w : β} {ℓ ℓ' : List KeccakState} (hc : LogForm c v ℓ) (hf : LogForm (f v) w ℓ') :
+    LogForm (c >>= f) w (ℓ' ++ ℓ) := by
+  intro L
+  rw [StateT.run_bind, hc L]
+  show (f v).run (ℓ ++ L) = _
+  rw [hf, List.append_assoc]
+
+theorem LogForm.map {α β : Type} {c : StateM (List KeccakState) α} {v : α} {ℓ : List KeccakState} (h : α → β)
+    (hc : LogForm c v ℓ) : LogForm (h <$> c) (h v) ℓ := by
+  intro L
+  rw [StateT.run_map, hc L]
+  rfl
+
+/-- **`mapM` over a list, logged**: the values at `g`, the calls of each element, the last first. -/
+theorem logForm_mapM {α β : Type} (f : α → StateM (List KeccakState) β) (fI : α → Id β)
+    (ℓ : α → List KeccakState) (hf : ∀ a, LogForm (f a) (Id.run (fI a)) (ℓ a)) :
+    ∀ l : List α, LogForm (l.mapM f) (Id.run (l.mapM fI)) (l.reverse.flatMap ℓ)
+  | [] => fun _ ↦ rfl
+  | a :: l => by
+    rw [List.mapM_cons, List.mapM_cons, List.reverse_cons, List.flatMap_append, List.flatMap_singleton]
+    have h := (hf a).bind (f := fun b ↦ do let bs ← l.mapM f; Pure.pure (b :: bs))
+      ((logForm_mapM f fI ℓ hf l).bind (f := fun bs ↦ Pure.pure (Id.run (fI a) :: bs)) (LogForm.pure _))
+    simpa using h
+
+/-- **`mapM` over an array, logged.** -/
+theorem logForm_arrayMapM {α β : Type} (f : α → StateM (List KeccakState) β) (fI : α → Id β)
+    (ℓ : α → List KeccakState) (hf : ∀ a, LogForm (f a) (Id.run (fI a)) (ℓ a)) (arr : Array α) :
+    LogForm (arr.mapM f) (Id.run (arr.mapM fI)) (arr.toList.reverse.flatMap ℓ) := by
+  rw [Array.mapM_eq_mapM_toList, Array.mapM_eq_mapM_toList]
+  exact (logForm_mapM f fI ℓ hf arr.toList).map List.toArray
+
+/-- The calls of SHAKE256-320 of a message, the last first. -/
+theorem shake_logForm (g : KeccakState → KeccakState) (x : Spec.Bytes) :
+    LogForm (shake256_320With (logPerm g) x) (Id.run (shake256_320With (permOf g) x)) (shakeCalls g x).reverse :=
+  fun L ↦ shake_log g x L
+
+/-! ## The Merkle tree -/
+
+/-- The message of node `j`'s hash: its two children's bytes. -/
+def pairMsg (level : Array Digest320) (j : ℕ) : Spec.Bytes :=
+  digestBytes (level.getD (2 * j) default) ++ digestBytes (level.getD (2 * j + 1) default)
+
+/-- The parents of a level of `2^(k+1)` nodes at `g`. -/
+def parentsOf (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) : Array Digest320 :=
+  Id.run ((Array.range (2 ^ k)).mapM fun j ↦
+    Spec.LeanPcs.hashPairWith (permOf g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
+
+/-- The calls of the levels above a level of `2^k` nodes, the last first. -/
+def levelLog (g : KeccakState → KeccakState) : ℕ → Array Digest320 → List KeccakState
+  | 0, _ => []
+  | k + 1, level => levelLog g k (parentsOf g k level) ++
+      (Array.range (2 ^ k)).toList.reverse.flatMap fun j ↦ (shakeCalls g (pairMsg level j)).reverse
+
+theorem levelsM_succ_id (g : KeccakState → KeccakState) (k : ℕ) (level : Array Digest320) :
+    Id.run (Spec.LeanPcs.Prover.levelsM (permOf g) (k + 1) level) =
+      level :: Id.run (Spec.LeanPcs.Prover.levelsM (permOf g) k (parentsOf g k level)) := by
+  rw [Spec.LeanPcs.Prover.levelsM]
+  rfl
+
+theorem levelsM_logForm (g : KeccakState → KeccakState) :
+    ∀ (k : ℕ) (level : Array Digest320),
+      LogForm (Spec.LeanPcs.Prover.levelsM (logPerm g) k level) (Id.run (Spec.LeanPcs.Prover.levelsM (permOf g) k
+        level))
+        (levelLog g k level)
+  | 0, _ => fun _ ↦ rfl
+  | k + 1, level => by
+    have hp := logForm_arrayMapM (fun j ↦
+        Spec.LeanPcs.hashPairWith (logPerm g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
+      (fun j ↦ Spec.LeanPcs.hashPairWith (permOf g) (level.getD (2 * j) default) (level.getD (2 * j + 1) default))
+      (fun j ↦ (shakeCalls g (pairMsg level j)).reverse) (fun j ↦ shake_logForm g (pairMsg level j))
+      (Array.range (2 ^ k))
+    have h := hp.bind (f := fun parents ↦ do
+        let rest ← Spec.LeanPcs.Prover.levelsM (logPerm g) k parents
+        Pure.pure (level :: rest))
+      ((levelsM_logForm g k (parentsOf g k level)).bind
+        (f := fun rest ↦ Pure.pure (level :: rest)) (LogForm.pure _))
+    rw [levelsM_succ_id, levelLog, Spec.LeanPcs.Prover.levelsM]
+    simpa only [List.nil_append] using h
+
+/-- **The top of a level of `2^k` nodes** at `g`. -/
+def topOf (g : KeccakState → KeccakState) : ℕ → Array Digest320 → Digest320
+  | 0, level => level.getD 0 default
+  | k + 1, level => topOf g k (parentsOf g k level)
+
+theorem getD_toArray_cons {α : Type} (a : α) (l : List α) (k : ℕ) (d : α) :
+    (a :: l).toArray.getD (k + 1) d = l.toArray.getD k d := by
+  simp [Array.getD_eq_getD_getElem?]
+
+theorem levelsM_top (g : KeccakState → KeccakState) :
+    ∀ (k : ℕ) (level : Array Digest320),
+      ((Id.run (Spec.LeanPcs.Prover.levelsM (permOf g) k level)).toArray.getD k #[]).getD 0 default = topOf g k level
+  | 0, level => by
+    rw [Spec.LeanPcs.Prover.levelsM]
+    rfl
+  | k + 1, level => by
+    rw [topOf, ← levelsM_top g k (parentsOf g k level), levelsM_succ_id, getD_toArray_cons]
+
+/-- The leaves of a word's tree at `g`. -/
+def leavesOf (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) : Array Digest320 :=
+  Id.run ((Array.range (2 ^ height)).mapM fun x ↦ Spec.LeanPcs.hashLeafWith (permOf g) (word x))
+
+/-- **The calls of a word's tree**, the last first: the levels', then the leaves'. -/
+def treeLog (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) : List KeccakState :=
+  levelLog g height (leavesOf g height word) ++
+    (Array.range (2 ^ height)).toList.reverse.flatMap fun x ↦ (shakeCalls g (leafBytes word x)).reverse
+
+/-- Logged `buildTreeM` returns the pure tree and logs the calls `treeLog`. -/
+theorem buildTreeM_logForm (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) :
+    LogForm (Spec.LeanPcs.Prover.buildTreeM (logPerm g) height word)
+      (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf g) height word)) (treeLog g height word) := by
+  have hl := logForm_arrayMapM (fun x ↦ Spec.LeanPcs.hashLeafWith (logPerm g) (word x))
+    (fun x ↦ Spec.LeanPcs.hashLeafWith (permOf g) (word x)) (fun x ↦ (shakeCalls g (leafBytes word x)).reverse)
+    (fun x ↦ shake_logForm g (leafBytes word x)) (Array.range (2 ^ height))
+  have h := hl.bind (f := fun leaves ↦ do
+      let levels ← Spec.LeanPcs.Prover.levelsM (logPerm g) height leaves
+      Pure.pure (⟨height, word, levels.toArray⟩ : Spec.LeanPcs.Prover.Tree))
+    ((levelsM_logForm g height (leavesOf g height word)).bind
+      (f := fun levels ↦ Pure.pure (⟨height, word, levels.toArray⟩ : Spec.LeanPcs.Prover.Tree)) (LogForm.pure _))
+  have e : Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf g) height word) =
+      ⟨height, word, (Id.run (Spec.LeanPcs.Prover.levelsM (permOf g) height (leavesOf g height word))).toArray⟩ := rfl
+  rw [e, treeLog]
+  unfold Spec.LeanPcs.Prover.buildTreeM
+  simpa only [List.nil_append] using h
+
+/-- **The root of a word's tree** at `g` is the top of its leaves. -/
+theorem root_buildTreeM (g : KeccakState → KeccakState) (height : ℕ) (word : Spec.Prover.Word) :
+    (Id.run (Spec.LeanPcs.Prover.buildTreeM (permOf g) height word)).root = topOf g height (leavesOf g height word) :=
+      by
+  rw [← levelsM_top g height (leavesOf g height word)]
+  rfl
+
+end Pi1.Complete.Bad
+
+end

@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! `π2`'s circuit as its PIOP sees it (SPEC-REC.md §2.3, §2.4): the interface between the circuit compiler
-//! (`crate::circuit`) and `π2`'s prover and verifier (branch `leanvm-rec-piop`). Kept small and stable.
+//! `π2`'s circuit as its PIOP sees it (docs/recursion.md): the interface between the circuit compiler
+//! (`crate::circuit`) and `π2`'s prover and verifier (`crate::pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions `i = W·y + k`: row `y`, role `k < W`, rows of `W = 2^log_width`
-//! positions. `log_width = 4` is D16v (§2.4). The witness `w` is one `K` word a
+//! positions. `log_width = 3` is D8t (`docs/recursion.md`). The witness `w` is one `K` word a
 //! position ([`Witness`]).
 //!
 //! **Pulls and pushes.** Every position `i` has a pull `(w_i, i)` and a push `(P_i, σ_i)`, with
@@ -11,7 +11,7 @@
 //! - `F_i` is the [`Formula`] of `i`'s role in the region of the [`Block`] holding `i`'s row, evaluated on the row's
 //!   `W` pulls (`cells[c] = w_(W·y + c)`). A row in no block is all [`Formula::Forward`].
 //!   - `Forward`: `F_i = w_i`.
-//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and no constant term.
+//!   - `Expr(p)`: `F_i = p(cells)`, a polynomial of degree ≤ 2 with coefficients in `K` and a constant term (the `one` region's).
 //!   - `Port(limbs)`: `F_i = Σ_l γ^l · cells[limbs[l]]`, with `γ` a challenge of the PIOP (drawn after `w`).
 //! - `κ` (setup) is zero except at `Expr` positions ([`Circuit::kappa`], sparse).
 //! - `σ_i` (setup) is a **tag index**: a position `< N`, or `N + J`, the outside tag of port `J`. The PIOP maps a
@@ -21,18 +21,14 @@
 //! 1. `σ` is injective. Its image is every position but the **holes**, plus the ports' tags. The holes are exactly
 //!    the ports' positions, and port `J` (`ports[J]`) pushes to `N + J`.
 //! 2. Every push to a position equals that position's pull: `w_(σ_i) = P_i` whenever `σ_i < N`.
-//! 3. Every hole's pull is `0`. *Stronger than π2's PIOP: the PIOP leaves the holes out of the
-//!    pulls (`PI2.md` §1, §4.1), so a hole's value is unconstrained there; that is harmless because no formula reads
-//!    a hole, which `pi2::circuit::Circuit::validate` checks and `Spec::of` and `Setup::new` assert.*
+//! 3. Every hole's pull is `0`. *π2's PIOP (the linear copy argument) forces it too: a hole pulls and nothing pushes to
+//!    it (`docs/recursion.md`).*
 //! 4. Port `J`'s push is the public fingerprint `F_J = Σ_l γ^l · L_(J,l)`, the limbs `L_J` given by the public
 //!    inputs ([`Circuit::public_limbs`]). The check compares the limbs, which is the fingerprint for every `γ`.
 //!
-//! **The copy argument** this is (SPEC-REC §2.3): with `D(v, τ) = α + v + β·ω(τ)`, (1)–(4) give, in characteristic 2,
+//! **The copy argument** this is (`docs/recursion.md`): with `D(v, τ) = α + v + β·ω(τ)`, (1)–(4) give, in characteristic 2,
 //!
 //! `Σ_(i<N) [1/D(w_i, i) + 1/D(P_i, σ_i)] = Σ_J 1/D(F_J, N + J) + Σ_(holes h) 1/D(0, h)`.
-//!
-//! *π2's PIOP proves the pull-less form (`PI2.md` §1), which (1), (2) and (4) give without (3):*
-//! `Σ_(i<N, i not a hole) 1/D(w_i, i) + Σ_(i<N) 1/D(P_i, σ_i) = Σ_J 1/D(F_J, N + J)`.
 //!
 //! The holes are cosets ([`Circuit::hole_cosets`]): the role-`k` positions of a block of `2^s` aligned rows starting
 //! at row `y0`, that is `ω(W·y0 + k) + span(β_log_width, …, β_(log_width + s − 1))`. Their sum has a closed form
@@ -43,20 +39,24 @@
 //!
 //! **The public side.** [`PublicInputs`] are `π1`'s statement (32 bytes), its commitments' roots and its claims'
 //! distinct elements. Each port's [`Source`] says which; [`Circuit::calls`] rebuilds `π1`'s claims from
-//! them, as `π2`'s contract will (`machine.rs`'s ABI: 32-byte words).
+//! them, as `π2`'s contract does (32-byte words).
 
 use leanvm_statement::field::{E, K};
+use leanvm_statement::transcript::{PAYLOAD_BYTES, PAYLOAD_WORDS, ROOT_BYTES};
 
 /// The witness: one `K` word a position, `N` of them.
 pub type Witness = Vec<K>;
 
-/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, no constant term (constants are `κ`).
+/// A polynomial of degree ≤ 2 in a row's cells, coefficients in `K`, and a constant term (`docs/recursion.md`: a
+/// region's constant replaces the setup's `κ` there; D8t's only one is the `one` region's, `keccak::Constants`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Poly {
     /// `(cell, coefficient)`.
     pub linear: Vec<(u8, K)>,
     /// `(cell a, cell b, coefficient)`, `a ≤ b`; `a = b` is a square.
     pub quadratic: Vec<(u8, u8, K)>,
+    /// The constant term.
+    pub constant: K,
 }
 
 impl Poly {
@@ -67,7 +67,11 @@ impl Poly {
     {
         // A coefficient 1 (almost every one) costs no product.
         let scaled = |k: K, x: F| if k == K(1) { x } else { F::from(k) * x };
-        let mut out = F::default();
+        let mut out = if self.constant == K(0) {
+            F::default()
+        } else {
+            F::from(self.constant)
+        };
         for &(c, k) in &self.linear {
             out = out + scaled(k, cells[c as usize]);
         }
@@ -149,18 +153,19 @@ pub struct Block {
 pub enum Source {
     /// The statement's four 64-bit words, big-endian, word `l` (bytes `8l..8l+8`) limb `l`.
     Statement,
-    /// Root `i`'s 32 bytes as four big-endian words, bytes `24−8l..32−8l` limb `l` (as [`word_limbs`]).
+    /// Root `i`'s 40 bytes as five big-endian words, bytes `32−8l..40−8l` limb `l` (as [`root_limbs`]).
     Root(u32),
     /// Element `i`: its limbs `c0, c1, c2`.
     Element(u32),
-    /// The Keccak-256 of `π1`'s claim [`Circuit::hashed`]`[i]` (the EIP draft's encoding, a payload of the
-    /// transaction's frame of PCS claims), as the statement: its four big-endian words, bytes `8l..8l+8` limb `l`.
+    /// The hash `h40("leanPCS-claim", claim)` of the `i`-th of `π1`'s claims [`Circuit::hashed`] (its leanPCS encoding,
+    /// the EIP draft's claim hash; `docs/frame.md`): its five big-endian words, bytes `8l..8l+8`
+    /// limb `l` ([`payload_limbs`]).
     ClaimHash(u32),
     /// A check of `π1`'s verifier: three zero limbs.
     Zero,
     /// Padding of the zero checks to a power of two: three zero limbs of constants, checking nothing. The zero ports and
     /// these are the first ports, so their outside tags `N … N + 2^k` are an aligned coset, whose public sum π2v1's
-    /// verifier took in closed form (`PI2.md` §9, lever 3c). π2v2's verifier reads no zero port (`PI2.md` §1); the
+    /// verifier took in closed form (`docs/recursion.md`, lever 3c). π2v2's verifier reads no zero port (`docs/recursion.md`); the
     /// padding stays, so that the circuit (and its setup) is the same.
     Pad,
 }
@@ -168,7 +173,9 @@ pub enum Source {
 impl Source {
     pub fn limbs(self) -> usize {
         match self {
-            Source::Statement | Source::Root(_) | Source::ClaimHash(_) => 4,
+            Source::Statement => 4,
+            Source::Root(_) => ROOT_BYTES / 8,
+            Source::ClaimHash(_) => PAYLOAD_WORDS,
             Source::Element(_) | Source::Zero | Source::Pad => 3,
         }
     }
@@ -185,17 +192,23 @@ pub struct Port {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CallWord {
     Const([u8; 32]),
+    /// Root `i`'s first 32 bytes.
     Root(u32),
+    /// Root `i`'s tail word (`evm_link::LeanClaim`): its last 8 bytes on top, zeros below.
+    RootTail(u32),
     /// An element, as `machine::element_word`: `c2, c1, c0` big-endian in bytes `8..32`.
     Element(u32),
-    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1-rec3's paired batch,
-    /// univariate `SPEC.md` §14.1: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
+    /// Coordinate `coordinate` of `transcript::pair_point` of element `element` (π1's paired batch,
+    /// univariate `docs/pi1.md`: a pair's challenge `z` is the port, its two coordinates `y_0(z) = z + β_1 y_1(z)`,
     /// `y_1(z) = z² + z` words of the calls), as an element's word.
-    Pair { element: u32, coordinate: u8 },
+    Pair {
+        element: u32,
+        coordinate: u8,
+    },
 }
 
 /// `CallWord::Pair`'s word: coordinate `k` of `pair_point(z)`.
-pub fn pair_word(z: E, k: u8) -> [u8; 32] {
+fn pair_word(z: E, k: u8) -> [u8; 32] {
     element_word(leanvm_statement::transcript::pair_point(z)[k as usize])
 }
 
@@ -205,22 +218,46 @@ pub struct PublicInputs {
     /// `π1`'s public input.
     pub statement: [u8; 32],
     /// `π1`'s commitments' roots, in stream order (`C1`, `C2`).
-    pub roots: Vec<[u8; 32]>,
+    pub roots: Vec<[u8; ROOT_BYTES]>,
     /// `π1`'s claims' distinct elements (coordinates, values), in first appearance in the calls.
     pub elements: Vec<E>,
-    /// The Keccak-256 of each of `π1`'s claims hashed in the circuit ([`Circuit::hashed`]): what the transaction's frame
-    /// of PCS claims declares for them.
-    pub claim_hashes: Vec<[u8; 32]>,
+    /// The hashes `h40("leanPCS-claim", claim)` (40 bytes each) of `π1`'s claims hashed in the circuit
+    /// ([`Circuit::hashed`], in order): what π2's transcript carries and its statement hashes.
+    pub claim_hashes: Vec<[u8; PAYLOAD_BYTES]>,
 }
 
-/// A 32-byte word's four limbs in the statement's order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
-pub fn statement_limbs(word: &[u8; 32]) -> [u64; 4] {
-    std::array::from_fn(|l| u64::from_be_bytes(word[8 * l..8 * l + 8].try_into().expect("8 bytes")))
+/// `bytes`' `L` limbs in order: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
+fn be_limbs<const L: usize>(bytes: &[u8]) -> [u64; L] {
+    std::array::from_fn(|l| u64::from_be_bytes(bytes[8 * l..8 * l + 8].try_into().expect("8 bytes")))
+}
+
+/// A frame payload's limbs: limb `l` the big-endian `u64` of bytes `8l..8l+8`.
+pub fn payload_limbs(payload: &[u8; PAYLOAD_BYTES]) -> [u64; PAYLOAD_WORDS] {
+    be_limbs(payload)
+}
+
+/// A root's limbs: limb `l` the big-endian `u64` of bytes `32−8l..40−8l`, so that `L_0 + Y L_1 + Y² L_2` is its bytes
+/// `16..40` as a scalar and `L_3 + Y L_4` its bytes `0..16` (`transcript::root_halves`).
+pub fn root_limbs(root: &[u8; ROOT_BYTES]) -> [u64; ROOT_BYTES / 8] {
+    std::array::from_fn(|l| {
+        u64::from_be_bytes(
+            root[ROOT_BYTES - 8 - 8 * l..ROOT_BYTES - 8 * l]
+                .try_into()
+                .expect("8 bytes"),
+        )
+    })
+}
+
+/// A root's tail word (`CallWord::RootTail`).
+pub fn root_tail(root: &[u8; ROOT_BYTES]) -> [u8; 32] {
+    let mut word = [0u8; 32];
+    word[..ROOT_BYTES - 32].copy_from_slice(&root[32..]);
+    word
 }
 
 /// A 32-byte word's four limbs, limb `l` the big-endian `u64` of bytes `24−8l..32−8l` (an element word's fourth limb
 /// is zero).
-pub fn word_limbs(word: &[u8; 32]) -> [u64; 4] {
+fn word_limbs(word: &[u8; 32]) -> [u64; 4] {
     std::array::from_fn(|l| u64::from_be_bytes(word[24 - 8 * l..32 - 8 * l].try_into().expect("8 bytes")))
 }
 
@@ -253,13 +290,12 @@ pub struct Circuit {
     pub ports: Vec<Port>,
     /// `π1`'s claims the contract encodes, in call order (those not [`Circuit::hashed`]).
     pub calls: Vec<Vec<CallWord>>,
-    /// `π1`'s claims (their indices among all of them, increasing) whose Keccak-256 the circuit computes, each the
-    /// public word of a [`Source::ClaimHash`] port: the contract reads it from the frame of PCS claims instead of
-    /// encoding the claim (`docs/leanvm/rec/SPEC-REC.md` §2.4.6).
+    /// `π1`'s claims (their indices among all of them, increasing) whose hashes `h40("leanPCS-claim", claim)` the
+    /// circuit computes, the public words of the [`Source::ClaimHash`] ports (five limbs each, in this order): π2's
+    /// transcript carries them and its verifier hashes them into the statement, instead of encoding the claims
+    /// (`docs/frame.md`; `docs/recursion.md`). As many of `compile::hashed_claims` as fit,
+    /// the last dropped first.
     pub hashed: Vec<u32>,
-    /// The elements that are narrow challenges (`c2 < 2^32`, `transcript::narrow`), increasing: π2 reads them as 20
-    /// bytes (`pi2::circuit::Read::Narrow`).
-    pub narrow: Vec<u32>,
 }
 
 /// Why a witness is not accepted (the first failure found).
@@ -354,9 +390,9 @@ impl Circuit {
         self.ports
             .iter()
             .map(|p| match p.source {
-                Source::Statement => statement_limbs(&public.statement).to_vec(),
-                Source::ClaimHash(i) => statement_limbs(&public.claim_hashes[i as usize]).to_vec(),
-                Source::Root(i) => word_limbs(&public.roots[i as usize]).to_vec(),
+                Source::Statement => be_limbs::<4>(&public.statement).to_vec(),
+                Source::ClaimHash(i) => payload_limbs(&public.claim_hashes[i as usize]).to_vec(),
+                Source::Root(i) => root_limbs(&public.roots[i as usize]).to_vec(),
                 Source::Element(i) => {
                     let x = public.elements[i as usize];
                     vec![x.c0, x.c1, x.c2]
@@ -375,9 +411,12 @@ impl Circuit {
                     .iter()
                     .flat_map(|w| match *w {
                         CallWord::Const(bytes) => bytes,
-                        CallWord::Root(i) => public.roots[i as usize],
+                        CallWord::Root(i) => public.roots[i as usize][..32].try_into().expect("32 bytes"),
+                        CallWord::RootTail(i) => root_tail(&public.roots[i as usize]),
                         CallWord::Element(i) => element_word(public.elements[i as usize]),
-                        CallWord::Pair { element, coordinate } => pair_word(public.elements[element as usize], coordinate),
+                        CallWord::Pair { element, coordinate } => {
+                            pair_word(public.elements[element as usize], coordinate)
+                        }
                     })
                     .collect()
             })
@@ -388,7 +427,7 @@ impl Circuit {
     /// on a repeated element).
     pub fn public_from_calls(&self, statement: [u8; 32], inputs: &[Vec<u8>]) -> Option<PublicInputs> {
         let roots_len = self.calls.iter().flatten().filter_map(|w| match w {
-            CallWord::Root(i) => Some(*i as usize + 1),
+            CallWord::Root(i) | CallWord::RootTail(i) => Some(*i as usize + 1),
             _ => None,
         });
         let elements_len = self.calls.iter().flatten().filter_map(|w| match w {
@@ -397,7 +436,9 @@ impl Circuit {
         });
         // A pair's coordinates as the calls give them, then its element `z = y_0 + β_1 y_1`.
         let mut pair_coordinates: std::collections::BTreeMap<u32, [Option<E>; 2]> = Default::default();
-        let mut roots: Vec<Option<[u8; 32]>> = vec![None; roots_len.max().unwrap_or(0)];
+        // Each root's head and tail words.
+        let mut heads: Vec<Option<[u8; 32]>> = vec![None; roots_len.max().unwrap_or(0)];
+        let mut tails: Vec<Option<[u8; 32]>> = heads.clone();
         let mut elements: Vec<Option<E>> = vec![None; elements_len.max().unwrap_or(0)];
         if inputs.len() != self.calls.len() {
             return None;
@@ -410,10 +451,19 @@ impl Circuit {
                 match *w {
                     CallWord::Const(c) if c != *bytes => return None,
                     CallWord::Const(_) => {}
-                    CallWord::Root(i) => match roots[i as usize] {
+                    CallWord::Root(i) => match heads[i as usize] {
                         Some(r) if r != *bytes => return None,
-                        _ => roots[i as usize] = Some(*bytes),
+                        _ => heads[i as usize] = Some(*bytes),
                     },
+                    // The tail word's top 8 bytes; the others ignored, as the contract's packing ignores them.
+                    CallWord::RootTail(i) => {
+                        let mut tail = [0u8; 32];
+                        tail[..ROOT_BYTES - 32].copy_from_slice(&bytes[..ROOT_BYTES - 32]);
+                        match tails[i as usize] {
+                            Some(r) if r != tail => return None,
+                            _ => tails[i as usize] = Some(tail),
+                        }
+                    }
                     CallWord::Element(i) => {
                         let l = word_limbs(bytes);
                         if l[3] != 0 {
@@ -453,7 +503,14 @@ impl Circuit {
         }
         Some(PublicInputs {
             statement,
-            roots: roots.into_iter().collect::<Option<_>>()?,
+            roots: heads
+                .into_iter()
+                .zip(tails)
+                .map(|(head, tail)| {
+                    let (head, tail) = (head?, tail?);
+                    Some(std::array::from_fn(|k| if k < 32 { head[k] } else { tail[k - 32] }))
+                })
+                .collect::<Option<_>>()?,
             elements: elements.into_iter().collect::<Option<_>>()?,
             claim_hashes: Vec::new(),
         })
@@ -619,10 +676,12 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
     a[0] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(0, 0, K(1))],
+        constant: K(0),
     });
     a[1] = Formula::Expr(Poly {
         linear: vec![],
         quadratic: vec![(2, 3, K(1))],
+        constant: K(0),
     });
     let mut p: Vec<Formula> = (0..16).map(|_| fwd()).collect();
     p[15] = Formula::Port(vec![0, 2, 4]);
@@ -665,7 +724,6 @@ pub fn example() -> (Circuit, Witness, PublicInputs) {
             source: Source::Element(0),
         }],
         calls: vec![vec![CallWord::Const([7; 32]), CallWord::Element(0)]],
-        narrow: vec![],
         hashed: vec![],
     };
     let v = K(6) * K(6) + K(4);

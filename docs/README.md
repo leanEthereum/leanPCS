@@ -1,26 +1,17 @@
 # Design documents
 
-Each document describes the deployed code (main); superseded protocols and figures are in [`HISTORY.md`](HISTORY.md).
 The current figures are in [`../AGENTS.md`](../AGENTS.md), "Numbers"; the EIP draft is
 [`../eip-draft_leanPCS.md`](../eip-draft_leanPCS.md).
 
-- [`PCS_CLAIM.md`](PCS_CLAIM.md): the EIP draft's PCS claim as `crates/pcs_claim` implements it (version 1).
-- [`PERF_PROVER.md`](PERF_PROVER.md): how the provers are measured, where their time goes, their speedups (the same
-  proofs) and what was rejected.
-- [`LEAN_PORT.md`](LEAN_PORT.md): the Lean port of the deployed protocols (both lines are ported) and what it leaves.
-- [`HISTORY.md`](HISTORY.md): superseded protocols and figures, by line and commit.
-- Membership (`crates/membership`):
-  - [`membership/PROTOCOL.md`](membership/PROTOCOL.md): the protocol (circuit, tables, three claims), its soundness,
-    its zero knowledge assuming a zero-knowledge PCS, its gas and how to integrate the contract.
-- leanVM line, π1 (`crates/leanvm/univariate`):
-  - [`leanvm/univariate/SPEC.md`](leanvm/univariate/SPEC.md): the univariate PIOP, π1-rec4's transcript, the claims'
-    points, soundness and gas;
-  - [`leanvm/univariate/FLOCK.md`](leanvm/univariate/FLOCK.md): Flock's verifier as π1 runs it, and the Keccak-f[1600]
-    block;
-  - [`leanvm/univariate/KECCAK.md`](leanvm/univariate/KECCAK.md): the Keccak VM's statement, workloads, capacity and
-    vectors;
-  - [`leanvm/univariate/PROVER.md`](leanvm/univariate/PROVER.md): the prover.
-- leanVM line, π2 (`crates/leanvm/rec`):
-  - [`leanvm/rec/SPEC-REC.md`](leanvm/rec/SPEC-REC.md): the recursion: π1-rec4's verifier as π2's circuit, the public
-    inputs, soundness and gas;
-  - [`leanvm/rec/PI2.md`](leanvm/rec/PI2.md): π2's PIOP, prover, verifier and contract.
+- [`frame.md`](frame.md): the leanPCS proof frame: `pcs_statement`, `h40`, `LEANPCS_VERIFIER`, the gas model, what a
+  consumer must know.
+- [`pcs.md`](pcs.md): the PCS claim, leanPCS as used, why one out-of-domain answer binds a root.
+- [`membership.md`](membership.md): the zero-knowledge Merkle membership proof (v5f): circuit, PIOP, soundness, the
+  pole condition, zero knowledge over plain WHIR (masked and pruned layouts, padding rows), the contract.
+- [`pi1.md`](pi1.md): π1-rec4, the univariate PIOP for the Keccak VM: statement, heap bus, Flock on the Keccak-f
+  block, Fiat–Shamir shape, soundness, prover.
+- [`recursion.md`](recursion.md): π2v11: the circuit compiler, D8t and S32, the linear copy argument with virtual
+  pushes, the block fold of recursion Fast-Prover/High-Gas, soundness, the contract.
+- [`prover.md`](prover.md): how the provers are measured, their memory modes, where their time goes.
+- [`mobile/PHONES.md`](mobile/PHONES.md): the benchmarks on phones, and how to reproduce them.
+- [`leanpcs/zk_for_free.tex`](leanpcs/zk_for_free.tex): leanPCS's zero knowledge (from leanVM, unchanged).

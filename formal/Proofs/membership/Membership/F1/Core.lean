@@ -1,0 +1,81 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import Membership.F1.Pole
+public import Membership.F1.Wiring
+
+@[expose] public section
+
+/-!
+# The pole theorem on `Membership.F1`'s wiring
+
+On `Membership.F1`'s wiring (`Wiring Row`: cells `Row × Fin 4`, terms `Row ⊕ Fin 8`, `Owns`, `PoleAt`, `Peeled`):
+
+* `own W t`: the cells whose edges `t` owns (`mem_own`); `OwnsAt` is `PoleAt` (`ownsAt_iff`).
+* **`errors_zero_of_peeled`**: with `B`'s numerator zero, every peeled term has no error (the induction along
+  `Peeled`).
+* **`card_round1`**: under (P5z) and `Y³ ∉ K`, unless the copies hold and every
+  error is zero, at most `n + d` values `α ∈ E` off the labels make `A(α) + Y³ B(α)` vanish, at most `2n + d`
+  counting the labels; `d` the cells with a double pole (`dCount`), `d ≤ n`.
+-/
+
+open Finset Polynomial
+
+namespace Membership.F1
+
+open Membership.F1 (Wiring Cell Term pinCount)
+
+section Bridge
+
+variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
+
+/-- The cells whose edges a term owns: a row its `X` and `C` cells, a pin its cell. -/
+def own : Term Row → Finset (Cell Row)
+  | .inl r => {(r, 0), (r, 2)}
+  | .inr k => {W.pinCell k}
+
+omit [Fintype Row] in
+theorem mem_own (t : Term Row) (c : Cell Row) : c ∈ own W t ↔ W.Owns t c := by
+  cases t <;> simp [own, Wiring.Owns]
+
+omit [Fintype Row] in
+theorem ownsAt_iff (t : Term Row) (x : Cell Row) : OwnsAt W.σ (own W) t x ↔ W.PoleAt t x := by
+  unfold OwnsAt Wiring.PoleAt
+  rw [mem_own, mem_own, or_comm]
+
+variable {K : Type*} [Field K]
+
+/-- **The pole theorem's induction**: with `B`'s numerator zero, every peeled term has no error. -/
+theorem errors_zero_of_peeled {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) {ε : Term Row → K}
+    (hN : numB ℓ (fun _ => 2) W.σ (own W) ε = 0) {t : Term Row} (ht : W.Peeled t) : ε t = 0 := by
+  induction ht with
+  | step t x hx _ ih =>
+    exact err_step hℓ hN ((ownsAt_iff W t x).mpr hx) fun s hst hsx =>
+      ih s ((ownsAt_iff W s x).mp hsx) hst
+
+end Bridge
+
+section Count
+
+variable {Row : Type*} [Fintype Row] [DecidableEq Row] (W : Wiring Row)
+variable {K E : Type*} [Field K] [Field E] [Algebra K E] [CharP K 2]
+
+/-- **The first challenge's count** (`docs/membership.md` §5): under (P5z), with distinct labels and
+`Y³ ∉ K`, unless `w` is constant on `σ`'s cycles and every error is zero, at most `n + d` values `α ∈ E` off the
+labels make `A(α) + Y³ B(α)` vanish. -/
+theorem card_round1 [Fintype E] [DecidableEq E] {ℓ : Cell Row → K} (hℓ : Function.Injective ℓ) (hP : W.P5z)
+    (w : Cell Row → K) (ε : Term Row → K) {Y3 : E} (hY : Y3 ∉ Set.range (algebraMap K E))
+    (hbad : ¬ ((∀ c, w (W.σ c) = w c) ∧ ∀ t, ε t = 0)) :
+    (univ.filter fun α : E => (∀ x, α + algebraMap K E (ℓ x) ≠ 0) ∧
+        copySum (fun x => algebraMap K E (ℓ x)) W.σ (fun x => algebraMap K E (w x)) α +
+          Y3 * errSum (fun x => algebraMap K E (ℓ x)) W.σ (own W) (fun t => algebraMap K E (ε t)) α = 0).card ≤
+      Fintype.card (Cell Row) + dCount W.σ (own W) :=
+  card_round1_generic ℓ W.σ (own W) w ε hY
+    (fun hA hB => ⟨(linearCopy_residues hℓ W.σ w).mp hA,
+      fun t => errors_zero_of_peeled W hℓ hB (hP t)⟩) hbad
+
+end Count
+
+end Membership.F1
+
+end

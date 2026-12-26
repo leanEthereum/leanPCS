@@ -1,0 +1,214 @@
+/-
+  Lv42.Arithmetization.Boundary
+
+  Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
+  f0393df4, file lean_vm/LeanVM/Arithmetization/Boundary.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
+
+  Two of the three bus blocks owned by no table: the memory seed/finalize block and the bytecode
+  seed/finalize block, each a Clean component, sound and complete for what its interactions say.
+  The third, the verifier's state boundary, is `KeccakArith.Ensemble`'s `kVerifier`.
+-/
+
+module
+
+public import KeccakVmProofs.Lv42.Arithmetization.Tables.Basic
+public import KeccakVmProofs.Lv42.Semantics.Lemmas
+public import Clean.Circuit.Formal
+public import Clean.Circuit.Extensions
+public import Clean.Utils.Tactics.CircuitProofStart
+
+@[expose] public section
+
+/-!
+# The boundary blocks
+
+At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The three
+blocks are `crates/leanvm_core/src/cpu/layout.rs:351-394` (the "shared blocks" of `layout`),
+matching leanVM's specification §6.1 (the state boundary), §6.2 "Flush rules" (seed and
+finalize), §6.4 (the bytecode array), §6.5 (the index column), and §8.5 ("three blocks per side
+belong to no table"). The committed
+columns are `MEM_LO, MEM_HI, MEM_TOP, MFCNT` and `BFCNT` (`layout.rs:13-17`); the bytecode entry
+rides eight *public* columns (`bytecode_columns`, `layout.rs:228-289`, `Bytecode`'s `entry`); the
+sentinel counter `g^(N_prog - 1)` is derived from the public program's length and written into the
+state block as a constant (`layout.rs:334`, `final_pc`; `:356`, `Const(g_pow(final_pc))`).
+
+**The three blocks.** Every row of an opcode table pulls its state and pushes its successor,
+and reads its cells and its instruction through the counted lookup of §6.2. What closes the
+three channel pairs are the boundary blocks: the *memory block* pushes each word of the image
+once, as `(g^i, 1, mem[i])`, and pulls it back with its final count, `(g^i, g^(A[i]), mem[i])`;
+the *bytecode block* does the same for each slot of the public program; the *verifier* pushes
+the initial state `(1, 1)` and pulls the final state `(g^(N_prog - 1), 1)`. None has a
+constraint: each is its two flushes.
+
+**The rows.** `MemRow` is the memory block's row: the address `idx` (the index column of §6.5,
+which the verifier computes and which is a column here), the finalize count `cntFin`, and the
+word's three limbs `m`; `BytecodeRow` is the bytecode block's: the counter `idx`, the finalize
+count, and the entry as the opcode and the seven operand slots, in the order of `BytecodeMsg`.
+`PublicIO` is what the verifier reads off the public data: the four lanes of the public input
+(§2, §8.2), and `PublicIO.ofInput input` is the public input of a run. The verifier is
+`KeccakArith.Ensemble`'s `kVerifier`; it pulls the program's `finalPc` as a constant, never a
+column and never a public coordinate, as leanVM's `layout(prog, …)` writes it into the block.
+
+**The specifications.** A block's `Spec` is what its pull guarantees (`Channels`): `MemSpec r
+data` says the row is bound to the image the data names, `MemBindings (imageOf data).2 r`, the
+cell at `idx` holding the row's word `E.ofLimbs m[0] m[1] m[2]`; `BytecodeDecodes r` says the
+row's entry is well formed (`EntryOk`), which reads no data. The program is not the block's to
+name: that the block's rows are the public program's entries is the statement's conjunct
+`BytecodeRowsAreTheProgram` (`KeccakArith.Ensemble`). Access counts are outside every
+specification: nothing checks a finalize count (§6.2, "Nothing checks the finalize counts"), and
+a wrong one can only unbalance the bus.
+
+**Soundness and completeness.** Soundness assumes the guarantee of the block's pull and
+concludes `Spec`, which is that guarantee; the requirement of its push is vacuous. The
+honest-prover premise is `Spec` itself.
+
+## Wrong readings excluded
+
+* The seed count is the literal `1 = g^0` and the finalize count a column: a block whose seed
+  carried the finalize count, or whose finalize pulled `1`, would let a read go unbalanced;
+  `main` transcribes `Const(one)` on the push and `Col(MFCNT)`/`Col(BFCNT)` on the pull.
+* `idx` is a column of the row here, not the verifier's index column: nothing in `main` ties
+  row `i` to `g^i`. That is the statement's `IndexColumnsAreRowIndices`, and the two seed tables
+  being the image and the program are its `SeedRowsAreTheImage` and `BytecodeRowsAreTheProgram`.
+* The bytecode block's `Spec` names no program: one read off the prover data is the prover's.
+  The statement carries the program (`BytecodeRowsAreTheProgram`), and a row whose entry is not
+  the program's at its counter is rejected there, never here.
+* The bytecode entry carries all seven operand slots, spare slots as literal zeros, so that the
+  seed of a slot and a table's read of it are the same tuple; `decode` rejects a nonzero spare
+  slot.
+* The public words are not on the bus: §8.2 checks them against the committed memory by an
+  evaluation claim, which the statement makes a conjunct of `SatisfiedBy` over `imageOf w.data`.
+-/
+
+namespace Lv42.Arithmetization
+
+open Spec.Field
+open Lv42.Parameters Lv42.Semantics
+
+/-! ## The public input of the constraint system -/
+
+/-- What the verifier circuit reads off the public data: the four lanes of the public input
+(specification §2, §8.2). The sentinel counter is not here: it is a constant of the public
+program (`kVerifier`). -/
+structure PublicIO (F : Type) where
+  /-- `input₀, …, input₃`. -/
+  lanes : Vector F 4
+  deriving ProvableStruct
+
+/-- The public input of a run on `input`: its four lanes. -/
+def PublicIO.ofInput (input : PublicInput) : PublicIO K :=
+  ⟨#v[input.lanes 0, input.lanes 1, input.lanes 2, input.lanes 3]⟩
+
+/-! ## The memory block -/
+
+/-- A row of the memory block: the address `g^i` (the index column of §6.5), the finalize count
+`g^(A[i])` (`MFCNT`), and the word's three limbs (`MEM_LO, MEM_HI, MEM_TOP`; `layout.rs:13-16`). -/
+structure MemRow (F : Type) where
+  /-- The address, `g^i` for row `i`. -/
+  idx : F
+  /-- The finalize count, `g^(A[i])` for an address read `A[i]` times. -/
+  cntFin : F
+  /-- The word at the address, as limbs. -/
+  m : Vector F 3
+  deriving ProvableStruct
+
+/-- The row's binding to an image: the cell at its address holds its word. -/
+structure MemBindings {κ : ℕ} (mem : MemImage κ) (r : MemRow K) : Prop where
+  /-- The cell `idx` holds the row's word `m`. -/
+  word_eq : mem.read r.idx = some (E.ofLimbs r.m[0] r.m[1] r.m[2])
+
+/-- The memory block's `Spec`: the row is bound to the image the prover data names
+(`imageOf`). -/
+def MemSpec (r : MemRow K) (data : ProverData K) : Prop :=
+  MemBindings (imageOf data).2 r
+
+/-- The memory block (specification §6.2, seed and finalize; `layout.rs:358-381`): push
+`(idx, 1, m)`, pull `(idx, cntFin, m)`. -/
+def memTable : GeneralFormalCircuit K MemRow unit where
+  main r := do
+    MemPush.push ⟨r.idx, 1, r.m⟩
+    MemPull.pull ⟨r.idx, r.cntFin, r.m⟩
+  -- The push channel: its requirement is vacuous, the obligation is `Spec`.
+  channelsWithRequirements := [MemPush.toRaw]
+  requirementsChannelsLawful input offset := by
+    -- Without core's `BitVec.reduceNeg` simproc, which misreads `-1 : K`.
+    simp only [circuit_norm, -BitVec.reduceNeg]
+    tauto
+  Spec r _ data := MemSpec r data
+  -- The honest prover's row: a word of the image.
+  ProverAssumptions r data _ := MemSpec r data
+  soundness := by
+    circuit_proof_start [MemPull, MemPush]
+    obtain ⟨_, _, hm⟩ := h_input
+    subst hm
+    exact ⟨by simpa only [Vector.getElem_map] using h_holds⟩
+  completeness := by
+    circuit_proof_start [MemPull, MemPush]
+    obtain ⟨_, _, hm⟩ := h_input
+    subst hm
+    simpa only [Vector.getElem_map] using h_assumptions.word_eq
+
+/-! ## The bytecode block -/
+
+/-- A row of the bytecode block: the counter `g^i` (the index column), the finalize count
+`g^(A[i])` (`BFCNT`, `layout.rs:17`), and the `entry` at that slot, the opcode and the
+seven operand slots (the eight public columns of `bytecode_columns`, `layout.rs:228-289`). -/
+structure BytecodeRow (F : Type) where
+  /-- The counter, `g^i` for row `i`. -/
+  idx : F
+  /-- The finalize count, `g^(A[i])` for a slot executed `A[i]` times. -/
+  cntFin : F
+  /-- The opcode, coordinate 3 of the tuple. -/
+  opcode : F
+  /-- The seven operand slots. -/
+  op : Vector F 7
+  deriving ProvableStruct
+
+/-- The row's entry is well formed (`EntryOk`: it decodes to an instruction, or carries the hash instruction's
+opcode): the bytecode pull's guarantee, and the block's `Spec`. -/
+structure BytecodeDecodes (r : BytecodeRow K) : Prop where
+  /-- The row's entry is well formed. -/
+  entry_eq : EntryOk (#v[r.opcode] ++ r.op)
+
+/-- The bytecode block (specification §6.2 and §6.4, seed and finalize; `layout.rs:382-394`):
+push `(idx, 1, opcode, op)`, pull `(idx, cntFin, opcode, op)`. Program-free: the entry columns
+are the program's by the statement's conjunct, not by anything here. -/
+def bytecodeTable : GeneralFormalCircuit K BytecodeRow unit where
+  main r := do
+    BytecodePush.push ⟨r.idx, 1, r.opcode, r.op⟩
+    BytecodePull.pull ⟨r.idx, r.cntFin, r.opcode, r.op⟩
+  -- The push channel: its requirement is vacuous, the obligation is `Spec`.
+  channelsWithRequirements := [BytecodePush.toRaw]
+  requirementsChannelsLawful input offset := by
+    simp only [circuit_norm, -BitVec.reduceNeg]
+    tauto
+  Spec r _ _ := BytecodeDecodes r
+  -- The honest prover's row: a slot of the program, whose entry decodes.
+  ProverAssumptions r _ _ := BytecodeDecodes r
+  soundness := by
+    circuit_proof_start [BytecodePull, BytecodePush]
+    obtain ⟨_, _, _, hop⟩ := h_input
+    subst hop
+    exact ⟨h_holds⟩
+  completeness := by
+    circuit_proof_start [BytecodePull, BytecodePush]
+    obtain ⟨_, _, _, hop⟩ := h_input
+    subst hop
+    exact h_assumptions.entry_eq
+
+/-! ## Raw rows -/
+
+/-- A raw row written from a typed row reads back as it: reading at offset `0` inverts
+`toElements`, for any row type and any data. -/
+theorem rowAt_toElements {Row : TypeMap} [ProvableType Row] (data : ProverData K) (r : Row K) :
+    valueFromOffset Row 0 (Environment.fromArray (toElements r).toArray data) = r := by
+  unfold valueFromOffset
+  convert ProvableType.fromElements_toElements r
+  refine Vector.ext fun i hi ↦ ?_
+  rw [Vector.getElem_mapRange]
+  show ((toElements r).toArray[0 + i]?).getD 0 = _
+  rw [Nat.zero_add, Array.getElem?_eq_getElem (by simpa using hi), Option.getD_some,
+    Vector.getElem_toArray]
+
+end Lv42.Arithmetization

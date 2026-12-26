@@ -13,6 +13,7 @@ use crate::VerifierError;
 use crate::field::{E, ONE, ZERO};
 use crate::scalar::{Scalar, phase};
 use crate::transcript::Channel;
+use evm_link::front::ChainNode;
 
 /// One recorded value. Operands are indices of earlier nodes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -20,9 +21,6 @@ pub enum Node {
     Const([u64; 3]),
     /// Word `k` of the public input, a 64-bit number.
     Statement(u8),
-    /// Word `l` (bytes `8l .. 8l + 8`, a 64-bit number) of the `j`-th frame payload read (`codegen::Entry::frame`'s
-    /// `j`-th: π2's, a hashed claim's Keccak-256).
-    Frame(u8, u8),
     /// The scalar at byte `offset` of the stream, `len` bytes big-endian (24, or 16 for a root's half).
     Input {
         offset: u32,
@@ -30,16 +28,16 @@ pub enum Node {
     },
     Add(u32, u32),
     Mul(u32, u32),
-    /// The transcript's seed: the hash of the name, the program's IV and the public input.
+    /// The transcript's seed: the chain's hash (`transcript::chain_seed`) of the name, the 40-byte contract IV and the
+    /// public input, a 40-byte state.
     Seed,
-    /// The transcript's step: the hash of a state and of the stream's bytes `from..to`.
+    /// The transcript's step: the chain's hash (`transcript::chain_rate`) of a state and of the stream's bytes
+    /// `from..to`, the next 40-byte state.
     Hash(u32, u32, u32),
-    /// The low 192 bits of a state: a challenge.
+    /// The low 192 bits of a state (its bytes `16 .. 40`): a challenge.
     Low(u32),
-    /// A hash's low 160 bits: a narrow challenge (`transcript::Channel::sample_narrow`).
-    Narrow(u32),
     /// Challenge `k` (`1 ≤ k < transcript::WIDE_MAX`) of the wide draw whose hash is the state `.0`
-    /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `8 + 24k .. 32 + 24k`; challenge 0 is
+    /// (`transcript::Channel::sample_wide`: the sponge's rate bytes `16 + 24k .. 40 + 24k`; challenge 0 is
     /// [`Node::Low`]). π1-rec4's; no EVM code computes it (π1-rec4 runs in π2's circuit).
     Wide(u32, u8),
     /// `(v >> shift) mod 2^width` of an integer `v` (an [`Node::Input`] of at most 8 bytes, or bits of one).
@@ -60,6 +58,22 @@ pub struct Graph {
     pub nonzero: Vec<(u32, VerifierError)>,
     /// Each [`Node::RingWeight`]'s operands: the point, `1 + r`, the map.
     pub kernels: Vec<Vec<u32>>,
+}
+
+impl Graph {
+    /// The transcript is one chain ([`evm_link::front::assert_chain`]), and no step absorbs 40 bytes of data
+    /// (`transcript::assert_step_length`): what the contract's chain code and π2's circuit, compiled from the graph,
+    /// assume.
+    pub fn assert_chain(&self) {
+        evm_link::front::assert_chain(self.nodes.iter().map(|node| match *node {
+            Node::Seed => ChainNode::Seed,
+            Node::Hash(state, from, to) => {
+                crate::transcript::assert_step_length((to - from) as usize);
+                ChainNode::Hash(state)
+            }
+            _ => ChainNode::Other,
+        }));
+    }
 }
 
 thread_local! {
@@ -177,8 +191,6 @@ pub struct Recorder {
     pub roots: Vec<u32>,
     /// The stream's bytes, by the phase that reads them.
     pub reads: Vec<(&'static str, u32)>,
-    /// Frame words read (`Channel::next_frame`).
-    pub frames: usize,
 }
 
 impl Recorder {
@@ -190,7 +202,6 @@ impl Recorder {
             absorbed: 0,
             roots: Vec::new(),
             reads: Vec::new(),
-            frames: 0,
         }
     }
 
@@ -222,7 +233,7 @@ impl Default for Recorder {
 }
 
 /// The phase of the transcript's nodes, and of the proof's reads.
-pub const TRANSCRIPT: &str = "transcript (Keccak-256 chain)";
+pub const TRANSCRIPT: &str = "transcript (SHAKE256 chain)";
 pub const CALLDATA: &str = "calldata reads";
 
 impl Channel<Sym> for Recorder {
@@ -232,21 +243,11 @@ impl Channel<Sym> for Recorder {
 
     fn next_root(&mut self) -> Result<[Sym; 2], VerifierError> {
         self.roots.push(self.cursor);
-        Ok([self.input(16), self.input(16)])
+        Ok([self.input(16), self.input(24)])
     }
 
     fn sample(&mut self) -> Sym {
-        let _phase = crate::scalar::enter(TRANSCRIPT);
-        self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
-        self.absorbed = self.cursor;
-        Sym::new(Node::Low(self.state.0))
-    }
-
-    fn sample_narrow(&mut self) -> Sym {
-        let _phase = crate::scalar::enter(TRANSCRIPT);
-        self.state = Sym::new(Node::Hash(self.state.0, self.absorbed, self.cursor));
-        self.absorbed = self.cursor;
-        Sym::new(Node::Narrow(self.state.0))
+        self.sample_wide(1)[0]
     }
 
     fn sample_wide(&mut self, count: usize) -> Vec<Sym> {
@@ -272,18 +273,5 @@ impl Channel<Sym> for Recorder {
     fn next_integer(&mut self, bytes: usize) -> Result<Sym, VerifierError> {
         assert!((1..=8).contains(&bytes));
         Ok(self.input(bytes as u8))
-    }
-
-    /// A 20-byte read: the contract's `CALLDATALOAD` shifted right by 96, the element with `c2 < 2^32`.
-    fn next_narrow(&mut self) -> Result<Sym, VerifierError> {
-        Ok(self.input(20))
-    }
-
-    /// The `j`-th frame word read, as four 64-bit words (`codegen::Entry::frame`'s payload `j`).
-    fn next_frame(&mut self) -> Result<[Sym; 4], VerifierError> {
-        let _phase = crate::scalar::enter(CALLDATA);
-        let j = self.frames as u8;
-        self.frames += 1;
-        Ok(std::array::from_fn(|l| Sym::new(Node::Frame(j, l as u8))))
     }
 }

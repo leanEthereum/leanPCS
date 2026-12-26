@@ -1,0 +1,244 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import Membership.F0.Chi.Rows
+
+@[expose] public section
+
+/-!
+# The pole condition of the deployed circuit, by its structure
+
+`v5z::circuit::pole_condition_holds` (`docs/membership.md` §5): every cycle of
+the wiring but a lone cell's holds a cell that is neither a row's first cell, nor a pinned one, nor a cell of a random
+row. Here it is **proved** of `membershipT 22` from the structure of its rows and of `finishT`'s wiring
+(nothing evaluates the circuit):
+
+* every row reads only rows below `S + 315` (`S` the built rows, then `315` packing rows), so never a random row
+  (`closedRow_reads`);
+* σ is the cyclic successor in each slot's list of cells and fixes a free cell (`ChiWiring`), so a cell `c` with
+  `σ c ≠ c` is on its slot's cycle, which holds: for the slot of the constant `0`, `1` or `3`, the `Y` cell of anchor
+  `5`, `6` or `7` (`(0, 0, 0)`, `(0, 1, 1)`, `(0, 3, 3)`); for the slot of a row `r'`, its `V` cell `4 r' + 3`, and
+  `r'` is read by some cell, so it is no random row.
+-/
+
+namespace Membership.F0.ChiClosed
+
+open Spec.Membership ChiWiring
+
+attribute [local irreducible] Spec.Membership.membershipBuilder ChiCircuit.membershipBuild membershipT
+
+/-- A source reads no row at or above `B`. -/
+def RowBelow (B : ℕ) (s : Src) : Prop := ∀ r', s = .row r' → r' < B
+
+/-- A constant or free source is below any bound. -/
+theorem rowBelow_const {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ s = .three ∨ s = .free) : RowBelow B s := by
+  intro r' hr; rcases h with rfl | rfl | rfl | rfl <;> cases hr
+
+theorem rowBelow_of_cases {B : ℕ} {s : Src} (h : s = .zero ∨ s = .one ∨ ∃ r', s = .row r' ∧ 8 ≤ r' ∧ r' < B) :
+    RowBelow B s := by
+  rcases h with rfl | rfl | ⟨r', rfl, -, h⟩
+  · exact rowBelow_const (Or.inl rfl)
+  · exact rowBelow_const (Or.inr (Or.inl rfl))
+  · intro r'' hr; cases hr; exact h
+
+theorem RowBelow.mono {B B' : ℕ} {s : Src} (h : RowBelow B s) (hB : B ≤ B') : RowBelow B' s :=
+  fun r' hr => lt_of_lt_of_le (h r' hr) hB
+
+/-- The public words' wires, bit by bit (`public_words`). -/
+theorem pw_getD (J j : ℕ) (hJ : J < 5) (hj : j < 64) :
+    (pw.getD J []).getD j .zero = qr.1.getD (8 * (8 * J + 7 - j / 8) + j % 8) .zero := by
+  unfold pw publicWordWires
+  have hJ' : J < publicWords := hJ
+  have hj' : j < wordBits := hj
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hJ', Option.map_some,
+    Option.getD_some, List.getElem?_range hj']
+
+/-- The wire index of bit `j` of word `J` is below `320`. -/
+theorem wire_index_lt (J j : ℕ) (hJ : J < 5) (hj : j < 64) : 8 * (8 * J + 7 - j / 8) + j % 8 < 320 := by
+  omega
+
+/-- A public word's bit wire reads zero, one, or a built row. -/
+theorem pw_rowBelow (J j : ℕ) (hJ : J < 5) (hj : j < 64) : RowBelow qr.2.rows.size ((pw.getD J []).getD j .zero) := by
+  rw [pw_getD J j hJ hj]
+  exact rowBelow_of_cases (wire_cases _ (wire_index_lt J j hJ hj))
+
+/-- The public words take `315` packing rows. -/
+theorem length_packAll_pw : (packAll pw qr.2.rows.size).length = 315 := by
+  rw [length_packAll pw _ pw_length, pw_len]
+
+/-- Row `r < 8` of the closed circuit is the anchor row. -/
+theorem closedRow_anchor {r : ℕ} (h : r < 8) : closedRow r = anchorRow r := by
+  unfold closedRow; rw [ite_eq_left h]
+
+/-- The last `16` rows are the random rows. -/
+theorem closedRow_random {r : ℕ} (h1 : ¬ r < 8) (h2 : 2 ^ 22 - 16 ≤ r) :
+    closedRow r = (RandomShape.of (2 ^ 22 - 1 - r)).row := by
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_left h2]
+
+/-- A row below the built size that is neither anchor nor random is the built row. -/
+theorem closedRow_built {r : ℕ} (h1 : ¬ r < 8) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : r < qr.2.rows.size) :
+    closedRow r = qr.2.rows.getD r idle := by
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
+
+/-- A row past the built rows that is not random is a packing row, or idle. -/
+theorem closedRow_pack {r : ℕ} (h1 : ¬ r < 8) (h2 : ¬ 2 ^ 22 - 16 ≤ r) (h3 : ¬ r < qr.2.rows.size) :
+    closedRow r = (packAll pw qr.2.rows.size).getD (r - qr.2.rows.size) idle := by
+  unfold closedRow; rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
+
+/-- **Every row of the closed circuit reads rows below `S + 315` only.** -/
+theorem closedRow_reads (r : ℕ) :
+    RowBelow (qr.2.rows.size + 315) (closedRow r).x ∧ RowBelow (qr.2.rows.size + 315) (closedRow r).y ∧
+      RowBelow (qr.2.rows.size + 315) (closedRow r).c := by
+  have hsrc : ∀ k, RowBelow (qr.2.rows.size + 315) (sources.getD k .zero) := by
+    intro k r' hr
+    unfold sources at hr
+    rw [List.getD_eq_getElem?_getD] at hr
+    by_cases hk : k < 5
+    · rw [List.getElem?_append_left (by simpa using hk)] at hr
+      simp only [List.getElem?_map, List.getElem?_range hk, Option.map_some, Option.getD_some] at hr
+      cases hr; omega
+    · rw [List.getElem?_append_right (by simpa using hk)] at hr
+      simp only [List.length_map, List.length_range] at hr
+      rcases h : k - 5 with _ | _ | _ | m <;> simp [h] at hr
+  by_cases h1 : r < 8
+  · rw [closedRow_anchor h1]
+    unfold anchorRow
+    refine ⟨rowBelow_const (Or.inl rfl), ?_, hsrc r⟩
+    split
+    · exact hsrc r
+    · exact rowBelow_const (Or.inl rfl)
+  by_cases h2 : 2 ^ 22 - 16 ≤ r
+  · rw [closedRow_random h1 h2]
+    unfold RandomShape.row
+    split <;> exact ⟨rowBelow_const (by simp), rowBelow_const (by simp), rowBelow_const (by simp)⟩
+  by_cases h3 : r < qr.2.rows.size
+  · rw [closedRow_built h1 h2 h3]
+    rcases builder_row r (by omega) h3 with ⟨-, hrow⟩ | ⟨-, hs⟩
+    · rw [hrow]
+      exact ⟨fun r' h => by injection h with h; omega, fun r' h => by injection h with h; omega,
+        fun r' h => by injection h with h; omega⟩
+    · exact ⟨(rowBelow_of_cases (hs _ (List.mem_cons_self ..))).mono (by omega),
+        (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))).mono (by omega),
+            (rowBelow_of_cases (hs _ (List.mem_cons_of_mem _
+            (List.mem_cons_of_mem _ (List.mem_cons_self ..))))).mono (by omega)⟩
+  · rw [closedRow_pack h1 h2 h3]
+    by_cases hp : r - qr.2.rows.size < 315
+    · have hJ : (r - qr.2.rows.size) / 63 < pw.length := by rw [pw_len]; omega
+      have he : r - qr.2.rows.size = 63 * ((r - qr.2.rows.size) / 63) + (r - qr.2.rows.size) % 63 := by omega
+      rw [he, packAll_getD pw _ _ _ pw_length hJ (Nat.mod_lt _ (by decide))]
+      refine ⟨rowBelow_const (by simp), ?_, ?_⟩
+      · exact (pw_rowBelow _ _ (by rw [← pw_len]; exact hJ) (by omega)).mono (by omega)
+      · split
+        · exact (pw_rowBelow _ _ (by rw [← pw_len]; exact hJ) (by omega)).mono (by omega)
+        · intro r' h; injection h with h; omega
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_packAll_pw]; omega)]
+      exact ⟨rowBelow_const (by simp [idle]), rowBelow_const (by simp [idle]), rowBelow_const (by simp [idle])⟩
+
+/-- The built and packing rows end below the random rows. -/
+theorem size_lt_random : qr.2.rows.size + 315 ≤ 2 ^ 22 - 16 := by
+  have := S_le; norm_num; omega
+
+/-! ## σ on the cells -/
+
+theorem rows_getD' (r : ℕ) (hr : r < (membershipT 22).rows.size) :
+    (membershipT 22).rows.getD r idle = closedRow r := rows_getD r (by rw [rows_size] at hr; exact hr)
+
+/-- The slots the rows read are below the rows' number plus three. -/
+theorem slots_lt : ∀ r < (membershipT 22).rows.size, ∀ a,
+    (kSlot ((membershipT 22).rows.getD r idle).x = some a ∨ kSlot ((membershipT 22).rows.getD r idle).y = some a ∨
+      kSlot ((membershipT 22).rows.getD r idle).c = some a) → a < (membershipT 22).rows.size + 3 := by
+  intro r hr a ha
+  rw [rows_getD' r hr] at ha
+  have hb := closedRow_reads r
+  have hsz := size_lt_random
+  rw [rows_size]
+  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some a → a < 2 ^ 22 + 3 := by
+    intro s hs h
+    cases s with
+    | zero => cases h; omega
+    | one => cases h; omega
+    | three => cases h; omega
+    | free => cases h
+    | row r' => cases h; have := hs r' rfl; omega
+  rcases ha with h | h | h
+  · exact key _ hb.1 h
+  · exact key _ hb.2.1 h
+  · exact key _ hb.2.2 h
+
+/-- The cells' slots are below the rows' number plus three. -/
+theorem cell_slots_lt : ∀ c < 4 * (membershipT 22).rows.size, ∀ a,
+    slotOfCell (membershipT 22).rows c = some a → a < (membershipT 22).rows.size + 3 := by
+  intro c hc a h
+  unfold slotOfCell at h
+  have hr : c / 4 < (membershipT 22).rows.size := by omega
+  by_cases h0 : c % 4 = 0
+  · rw [ite_eq_left h0] at h; exact slots_lt _ hr a (Or.inl h)
+  rw [ite_eq_right h0] at h
+  by_cases h1 : c % 4 = 1
+  · rw [ite_eq_left h1] at h; exact slots_lt _ hr a (Or.inr (Or.inl h))
+  rw [ite_eq_right h1] at h
+  by_cases h2 : c % 4 = 2
+  · rw [ite_eq_left h2] at h; exact slots_lt _ hr a (Or.inr (Or.inr h))
+  rw [ite_eq_right h2] at h
+  cases h; omega
+
+/-- The circuit's σ as a function (irreducible: unfolding it would evaluate the circuit). -/
+irreducible_def sigC (c : ℕ) : ℕ := (membershipT 22).sigma.getD c 0
+
+/-- **The circuit's σ is the joins'.** -/
+theorem sigC_eq : sigC = sig ((joins (membershipT 22).rows (membershipT 22).rows.size).foldl
+    (fun st p => PcsCircuit.join st p.1 p.2) (joins₀ (membershipT 22).rows.size)) := by
+  funext c
+  rw [sigC_def, sigma_eq, wiring_eq_joins 22 _ rows_size slots_lt, sig]
+
+/-- The slot of row `r`'s `V` cell is `3 + r`. -/
+theorem slotOfCell_out (r : ℕ) : slotOfCell (membershipT 22).rows (4 * r + 3) = some (3 + r) := by
+  unfold slotOfCell
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), show (4 * r + 3) / 4 = r by omega]
+
+/-- A reading cell's slot is a row's only if it reads that row. -/
+theorem slot_read_row {c r' : ℕ} (hc : c < 4 * 2 ^ 22) (h3 : c % 4 ≠ 3)
+    (h : slotOfCell (membershipT 22).rows c = some (3 + r')) : r' < qr.2.rows.size + 315 := by
+  unfold slotOfCell at h
+  have hr : c / 4 < 2 ^ 22 := by omega
+  rw [rows_getD _ hr] at h
+  have hb := closedRow_reads (c / 4)
+  have key : ∀ s : Src, RowBelow (qr.2.rows.size + 315) s → kSlot s = some (3 + r') → r' < qr.2.rows.size + 315 := by
+    intro s hs h
+    cases s with
+    | zero => simp only [kSlot, Option.some.injEq] at h; omega
+    | one => simp only [kSlot, Option.some.injEq] at h; omega
+    | three => simp only [kSlot, Option.some.injEq] at h; omega
+    | free => simp [kSlot] at h
+    | row r'' =>
+      simp only [kSlot, Option.some.injEq] at h
+      have e : r'' = r' := by omega
+      subst e
+      exact hs r'' rfl
+  by_cases h0 : c % 4 = 0
+  · rw [ite_eq_left h0] at h; exact key _ hb.1 h
+  rw [ite_eq_right h0] at h
+  by_cases h1 : c % 4 = 1
+  · rw [ite_eq_left h1] at h; exact key _ hb.2.1 h
+  rw [ite_eq_right h1] at h
+  by_cases h2 : c % 4 = 2
+  · rw [ite_eq_left h2] at h; exact key _ hb.2.2 h
+  omega
+
+/-- The `Y` cell of anchor `k ∈ {5, 6, 7}` is in the slot of constant `k - 5`. -/
+theorem anchor_y (k : ℕ) (hk : 5 ≤ k) (hk' : k < 8) :
+    slotOfCell (membershipT 22).rows (4 * k + 1) = some (k - 5) := by
+  unfold slotOfCell
+  rw [ite_eq_right (by omega), ite_eq_left (by omega), show (4 * k + 1) / 4 = k by omega, rows_getD k (by omega)]
+  unfold closedRow anchorRow sources
+  rw [ite_eq_left (by omega)]
+  have e : ((List.range 5).map (fun J ↦ Src.row (qr.2.rows.size + 63 * J + 62)) ++ [Src.zero, Src.one, Src.three]).getD
+      k .zero = [Src.zero, Src.one, Src.three].getD (k - 5) .zero := by
+    rw [List.getD_append_right _ _ _ _ (by simp; omega)]
+    simp
+  rw [e]
+  interval_cases k <;> rfl
+
+end Membership.F0.ChiClosed
+
+end

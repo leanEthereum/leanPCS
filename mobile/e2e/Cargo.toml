@@ -1,0 +1,17 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "e2e"
+version.workspace = true
+edition.workspace = true
+publish = false
+license = "MIT OR Apache-2.0"
+description = "The recursion end to end in one process: a trace to pi1, pi2 and the aggregation of their openings"
+
+[lints]
+workspace = true
+
+[dependencies]
+aggregate.workspace = true
+leanvm_rec.workspace = true
+pcs_claim.workspace = true
+prover_alloc.workspace = true

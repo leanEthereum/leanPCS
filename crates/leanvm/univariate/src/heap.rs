@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The product heap's layout (SPEC.md §5.2): which block of leaves sits where.
+//! The product heap's layout (docs/pi1.md): which block of leaves sits where.
 //!
 //! The heap is one polynomial on `V_H`: position `i` holds node `i` (children `2i`, `2i + 1`, root `1`), the leaves at
 //! `[2^(H-1), 2^H)`. The leaves come in aligned blocks, one per table (its rows' push-over-pull ratios), one for the
@@ -81,7 +81,7 @@ fn leaves_order(leaves: Leaves) -> usize {
 mod tests {
     use super::*;
 
-    /// At leanVM 42422001's 1,000-signature shape: `2^22` leaves, the blocks of SPEC.md §5.2.
+    /// At leanVM 42422001's 1,000-signature shape: `2^22` leaves, the blocks of docs/pi1.md
     #[test]
     fn reference_layout() {
         let heap = HeapLayout::new(21, 19, &[18, 18, 18, 18, 17, 18]);

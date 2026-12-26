@@ -1,0 +1,177 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import Spec.Membership.Half
+public import Membership.F1.Cantor
+public import LeanPcs.Common.FieldLaws
+public import Base.Ntt.Basis
+
+/-!
+# The deployed half domain: the basis, the labels, the rows and cells by number
+
+`Spec.Membership.beta` (`crates/membership/quotient/src/domain.rs`, `beta_ext`) is a Cantor basis (`isCantorBasis`, by
+kernel evaluation), so `point` is injective below `2^36` (`point_injOn`). On it:
+
+* **the labels** (`cellLabel c (2^24)`, `half::label`): a bijection of the `2^24` cells onto `span(β₀ … β₂₃)`, row
+  `r`'s cells `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`, `γ = β₂₃` (`cellLabel_row`);
+* **the rows' points** `R' = span(β₁ … β₂₂)` (`R'`, F1's `cantorR'`), row `r` at `point (2r)` (`rowE`); the cells
+  `R' × Fin 4` by number, `(y, role) ↦ 4 · rowIdx y + role` (`idx`, `cellE`).
+-/
+
+@[expose] public section
+
+open Finset Polynomial
+
+namespace Membership.F0
+
+open Base.Ntt
+
+open Spec.Membership Spec.Field LeanPcs.Field
+open Membership.F1 (Cell)
+
+/-! ## The basis -/
+
+/-- **Distinct numbers below `2^24` are distinct points.** -/
+theorem point_injOn {i j : ℕ} (hi : i < 2 ^ 24) (hj : j < 2 ^ 24) (h : point i = point j) : i = j :=
+  point_injOn' (M := 24) (by decide) hi hj h
+
+/-- `point (m + 2^k) = point m + β_k` for `m < 2^k`, `k < 36`. -/
+theorem point_add_two_pow {k m : ℕ} (hk : k + 1 ≤ basisSize) (hm : m < 2 ^ k) :
+    point (m + 2 ^ k) = point m + betaAt k := by
+  have h2 : m + 2 ^ k < 2 ^ (k + 1) := by rw [pow_succ]; omega
+  rw [point_eq_sum_of_lt hk h2, point_eq_sum_of_lt (by omega) hm, Finset.sum_range_succ]
+  have hs : ∀ t ∈ range k, (if (m + 2 ^ k).testBit t then betaAt t else 0) =
+      (if m.testBit t then betaAt t else 0) := by
+    intro t ht
+    rw [Nat.add_comm, Nat.testBit_two_pow_add_gt (Finset.mem_range.mp ht)]
+  rw [Finset.sum_congr rfl hs, Nat.add_comm, Nat.testBit_two_pow_add_eq, Nat.testBit_eq_false_of_lt hm]
+  simp
+
+/-! ## The labels -/
+
+/-- `γ = β₂₃`: the `ṽ`-positions' shift. -/
+def gammaH : K := betaAt 23
+
+theorem column_eq (c : ℕ) : column c = (c % 2 + c / 2 % 2) % 2 := by
+  unfold column
+  rw [Nat.and_one_is_mod, Nat.xor_mod_two_eq, Nat.shiftRight_eq_div_pow, pow_one]
+  rcases Nat.mod_two_eq_zero_or_one c with h | h <;> rcases Nat.mod_two_eq_zero_or_one (c / 2) with h' | h' <;>
+    simp [h, h'] <;> omega
+
+theorem column_lt (c : ℕ) : column c < 2 := by rw [column_eq]; omega
+
+theorem labelIndex_eq (c : ℕ) : labelIndex c (2 ^ 24) = c / 2 + column c * 2 ^ 23 := by
+  unfold labelIndex; norm_num
+
+/-- The label index of a cell below `2^24` is below `2^24`. -/
+theorem labelIndex_lt {c : ℕ} (hc : c < 2 ^ 24) : labelIndex c (2 ^ 24) < 2 ^ 24 := by
+  have := column_lt c; rw [labelIndex_eq]; omega
+
+/-- A cell's label: `point (c / 2)`, plus `γ` for a `ṽ`-cell. -/
+theorem cellLabel_eq {c : ℕ} (hc : c < 2 ^ 24) :
+    cellLabel c (2 ^ 24) = point (c / 2) + if column c = 1 then gammaH else 0 := by
+  unfold cellLabel gammaH
+  rw [labelIndex_eq]
+  have := column_lt c
+  rcases (by omega : column c = 0 ∨ column c = 1) with h | h
+  · rw [h, ite_eq_right (by norm_num)]; simp
+  · rw [h, ite_eq_left rfl, one_mul, point_add_two_pow (by decide) (by omega)]
+
+/-- **Row `r`'s labels** (v5c): `X, Y, C, V` at `y, y + γ, y + 1 + γ, y + 1`, `y = point (2r)`. -/
+theorem cellLabel_row {r j : ℕ} (hr : r < 2 ^ 22) (hj : j < 4) :
+    cellLabel (4 * r + j) (2 ^ 24) =
+      point (2 * r) + (if j = 2 ∨ j = 3 then 1 else 0) + (if j = 1 ∨ j = 2 then gammaH else 0) := by
+  rw [cellLabel_eq (by omega), column_eq]
+  interval_cases j
+  · rw [show (4 * r + 0) / 2 = 2 * r by omega, show (4 * r + 0) % 2 = 0 by omega,
+      show (2 * r) % 2 = 0 by omega]; simp
+  · rw [show (4 * r + 1) / 2 = 2 * r by omega, show (4 * r + 1) % 2 = 1 by omega,
+      show (2 * r) % 2 = 0 by omega]; simp
+  · rw [show (4 * r + 2) / 2 = 2 * r + 1 by omega, show (4 * r + 2) % 2 = 0 by omega,
+      show (2 * r + 1) % 2 = 1 by omega, point_two_mul_add_one]; simp
+  · rw [show (4 * r + 3) / 2 = 2 * r + 1 by omega, show (4 * r + 3) % 2 = 1 by omega,
+      show (2 * r + 1) % 2 = 1 by omega, point_two_mul_add_one]; simp
+
+/-! ## Rows and cells by number -/
+
+/-- The rows' points `R' = span(β₁ … β₂₂)`, as `F1.Params.ofCantor` takes them on the statement's basis. -/
+noncomputable abbrev R' : Finset K := Membership.F1.cantorR' cB 22
+
+theorem bitsOf_two_mul (r : ℕ) : bitsOf 23 (2 * r) = (Fin.cons false (bitsOf 22 r) : Fin 23 → Bool) := by
+  funext i
+  refine Fin.cases ?_ (fun j => ?_) i
+  · simp [Base.Ntt.bitsOf, Nat.testBit_zero]
+  · simp only [Base.Ntt.bitsOf, Fin.cons_succ, Fin.val_succ]
+    rw [Nat.testBit_succ, show 2 * r / 2 = r by omega]
+
+theorem row_mem (r : Fin (2 ^ 22)) : point (2 * (r : ℕ)) ∈ R' := by
+  rw [point_eq_cB (M := 23) (by decide) (by have := r.isLt; omega), bitsOf_two_mul]
+  exact mem_image_of_mem _ (mem_univ _)
+
+/-- The rows' points by number: row `r` at `point (2r)`. -/
+noncomputable def rowE : Fin (2 ^ 22) ≃ R' :=
+  have hinj : Function.Injective (fun r : Fin (2 ^ 22) => (⟨point (2 * (r : ℕ)), row_mem r⟩ : R')) :=
+    fun r r' h => Fin.ext (by
+      have := point_injOn (i := 2 * (r : ℕ)) (j := 2 * (r' : ℕ)) (by omega) (by omega) (congrArg Subtype.val h)
+      omega)
+  Equiv.ofBijective _ ((Fintype.bijective_iff_injective_and_card _).mpr
+    ⟨hinj, by rw [Fintype.card_fin, Fintype.card_coe, Membership.F1.card_cantorR' cB (by decide)]⟩)
+
+/-- Row `r`'s point is `point (2r)`. -/
+theorem rowE_val (r : Fin (2 ^ 22)) : (rowE r : K) = point (2 * (r : ℕ)) := rfl
+
+/-- A row's number. -/
+noncomputable def rowIdx (y : R') : ℕ := (rowE.symm y : ℕ)
+
+/-- A row's number is below `2^22`. -/
+theorem rowIdx_lt (y : R') : rowIdx y < 2 ^ 22 := (rowE.symm y).isLt
+
+/-- `point (2 · rowIdx y) = y`. -/
+theorem point_rowIdx (y : R') : point (2 * rowIdx y) = y := by
+  have := rowE_val (rowE.symm y)
+  rw [Equiv.apply_symm_apply] at this
+  exact this.symm
+
+theorem rowIdx_rowE (r : Fin (2 ^ 22)) : rowIdx (rowE r) = r := by unfold rowIdx; rw [Equiv.symm_apply_apply]
+
+/-- **The cells by number**: `(y, role) ↦ 4 · rowIdx y + role`. -/
+noncomputable def cellE : Cell R' ≃ Fin (2 ^ 24) :=
+  (Equiv.prodCongr rowE.symm (Equiv.refl (Fin 4))).trans (finProdFinEquiv.trans (finCongr (by norm_num)))
+
+/-- A cell's number. -/
+noncomputable def idx (i : Cell R') : ℕ := cellE i
+
+/-- A cell's number is `4 · rowIdx` of its row plus its role. -/
+theorem idx_eq (i : Cell R') : idx i = 4 * rowIdx i.1 + i.2 := by
+  unfold idx cellE rowIdx
+  simp only [Equiv.trans_apply, Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map, finCongr_apply,
+    Fin.val_cast]
+  show (i.2 : ℕ) + 4 * (rowE.symm i.1 : ℕ) = _
+  ring
+
+/-- A cell's number is below `4 · 2^22`. -/
+theorem idx_lt (i : Cell R') : idx i < 4 * 2 ^ 22 := by
+  have := (cellE i).isLt; unfold idx; norm_num at this ⊢; omega
+
+/-- Cell numbering is injective. -/
+theorem idx_injective : Function.Injective idx := fun _ _ h => cellE.injective (Fin.ext h)
+
+/-- The number of cell `(rowE r, j)` is `4r + j`. -/
+theorem idx_row (r : Fin (2 ^ 22)) (j : Fin 4) : idx (rowE r, j) = 4 * (r : ℕ) + j := by
+  rw [idx_eq, rowIdx_rowE]
+
+/-- Every number below `4 · 2^22` is that of a cell. -/
+theorem exists_idx {c : ℕ} (hc : c < 4 * 2 ^ 22) : ∃ i, idx i = c :=
+  ⟨cellE.symm ⟨c, by norm_num at hc ⊢; omega⟩, by unfold idx; rw [Equiv.apply_symm_apply]⟩
+
+/-- **A cell's label is `half::label` of its number**: F1's `label γ` on `R'` at `γ = β₂₃`. -/
+theorem label_eq_cellLabel (i : Cell R') :
+    Membership.F1.label (R' := R') gammaH i = cellLabel (idx i) (2 ^ 24) := by
+  rw [idx_eq, cellLabel_row (rowIdx_lt i.1) i.2.isLt, point_rowIdx]
+  unfold Membership.F1.label
+  obtain ⟨y, j⟩ := i
+  fin_cases j <;> simp
+
+end Membership.F0
+
+end

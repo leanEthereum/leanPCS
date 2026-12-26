@@ -1,0 +1,25 @@
+# Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+[package]
+name = "ios_bench"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "The membership prover's benchmark (quotient's `v5z_bench`), the recursion's pipeline (leanvm_rec's) and the aggregation of the openings (mobile/aggregate's) as C functions, for the iOS app of mobile/ios"
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+aggregate.workspace = true
+quotient.workspace = true
+leanvm_rec.workspace = true
+pcs_claim.workspace = true
+primitives.workspace = true
+rand.workspace = true
+libc.workspace = true
+prover_alloc.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,9 +1,9 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! π2's circuit as the PIOP sees it (SPEC-REC.md §2.3–§2.4): the local form of the interface the circuit compiler
-//! (branch `leanvm-rec-circuit`, `circuit/spec.rs`) defines, which [`Circuit`] is built from (`pi2::adapt`).
+//! π2's circuit as the PIOP sees it (docs/recursion.md): the local form of the interface the circuit compiler
+//! defines (`crate::circuit::spec`), which [`Circuit`] is built from (`pi2::adapt`).
 //!
 //! **Positions.** `N = 2^log_n` positions on the Cantor subspace `V_m`, position `i` at the point `ω_i`; a row is
-//! `2^log_row` consecutive positions (16 in D16v), position `i = row · 2^log_row + role`.
+//! `2^log_row` consecutive positions (8 in D8t, 16 in the tests' synthetic circuits), position `i = row · 2^log_row + role`.
 //!
 //! **Pushes.** Every position pulls its own value `(w(ω_i), ω_i)` and pushes `(P(ω_i), σ(ω_i))`, `σ` a setup column of
 //! tags (points `ω_j`: inside `V_m` for `j < N`, outside it for `N ≤ j < 2^28`). `P(ω_i)` is:
@@ -15,15 +15,15 @@
 //! plus `κ(ω_i)`, the setup's constants column (zero off the constant positions). So
 //! `P = w + Σ_p I_p · (E_p + w) + κ`, `I_p` the indicator of pair `p`'s coset.
 //!
-//! **Pull-less positions** (new here, `PI2.md` §1): a pair may be marked as pulling nothing. Its positions push to
-//! outside tags only, and their own value is read by no formula. Every check of a value against the public side
-//! consumes a push without feeding a pull, so the circuit has exactly as many pull-less positions as outside pushes:
-//! with every position pulling, the copy argument could not balance.
+//! **Pull-less positions** (`docs/recursion.md`): a pair may be marked as pulling nothing. Its positions (the holes) push to
+//! outside tags only, and their own value is read by no formula; the circuit has exactly as many pull-less positions as
+//! outside pushes. The linear copy argument (`docs/recursion.md`) has every position pull: nothing pushes to a
+//! hole, so its value must be zero ([`Circuit::check`]).
 //!
 //! **The public side.** The verifier reads the public scalars (the public input's four words, then [`Read`]s from
 //! the stream); each [`PublicTerm`] `J` is the value `F_J` (a linear form in the public scalars, coefficients in `E`,
 //! times powers of `γ`) that the hole pushing to its tag `τ_J` must push. (As the circuit states it, that push is a
-//! pair `(F_J, τ_J)` of the copy argument; the PIOP, `PI2.md` §1, checks it apart, by the ports' term `T`.)
+//! pair `(F_J, τ_J)` of the copy argument: the public side `c(α) = Σ_J F_J / (α + τ_J)`.)
 
 use primitives::field::{F64, F192};
 use quotient::domain::{beta, point};
@@ -245,23 +245,20 @@ pub struct Pair {
 pub enum Read {
     /// An integer of this many bytes, big-endian (`Channel::next_integer`): one scalar.
     Integer(u8),
-    /// A root: its two 16-byte halves, two scalars (`Channel::next_root`).
+    /// A root: its 40 bytes, two scalars (`Channel::next_root`: its bytes `0..16`, then `16..40`).
     Root,
     /// A 24-byte element of `E`: one scalar.
     Scalar,
-    /// A narrow element (`c2 < 2^32`: π1's batch challenges) as its low 20 bytes (`Channel::next_narrow`): one scalar.
-    Narrow,
-    /// A 32-byte word that is not in the stream: payload `p` of the transaction's frame of PCS claims (a π1 claim's
-    /// Keccak-256, `spec::Source::ClaimHash`), which the seed hashes after the public input (`Channel::next_frame`):
-    /// its four big-endian words, four scalars, as the statement's.
-    Frame(u8),
+    /// A 40-byte hash in the stream (one of π1's claims hashed in the circuit, `h40("leanPCS-claim", claim)`,
+    /// `spec::Source::ClaimHash`): its five big-endian 64-bit words (`Channel::next_integer(8)` each), five scalars.
+    Hash,
 }
 
 impl Read {
     pub fn scalars(self) -> usize {
         match self {
             Read::Root => 2,
-            Read::Frame(_) => 4,
+            Read::Hash => leanvm_statement::transcript::PAYLOAD_WORDS,
             _ => 1,
         }
     }
@@ -269,15 +266,14 @@ impl Read {
     pub fn bytes(self) -> usize {
         match self {
             Read::Integer(b) => b as usize,
-            Read::Root => 32,
+            Read::Root => leanvm_statement::transcript::ROOT_BYTES,
             Read::Scalar => 24,
-            Read::Narrow => 20,
-            Read::Frame(_) => 0,
+            Read::Hash => leanvm_statement::transcript::PAYLOAD_BYTES,
         }
     }
 }
 
-/// One term of the public side: the verifier adds `1/(α + F + β ω_tag)`, `F = value` on the public scalars.
+/// One term of the public side: the verifier adds `F / (α + ω_tag)` to `c(α)`, `F = value` on the public scalars.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PublicTerm {
     pub tag: u32,
@@ -405,7 +401,7 @@ impl Circuit {
     /// their row (internal pushes in `K`), distinct push tags, an outside push for every pull-less position and a
     /// public term for every outside push, no formula reading a pull-less position's value, and `κ` zero off the
     /// expression slots (pulling pairs). `Spec::of` asserts it (`Setup::new` and `contract::Instance::new` take a circuit it validated): a formula reading
-    /// a hole would be unconstrained.
+    /// a hole would read a zero.
     pub fn validate(&self) -> Result<(), String> {
         let (n, width) = (self.n(), self.width());
         if self.sigma.len() != n || self.kappa.len() != n {
@@ -485,9 +481,14 @@ impl Circuit {
     }
 
     /// The witness `w` satisfies the circuit with these public scalars: every pull is the push sent to it, and every
-    /// outside push is its public term's value (at the challenge `γ`).
+    /// outside push is its public term's value (at the challenge `γ`), and every hole holds zero.
     pub fn check(&self, w: &[F64], public: &[F192], gamma: F192) -> Result<(), String> {
         self.validate()?;
+        // Nothing pushes to a hole: the linear copy argument forces its value to zero.
+        let pulls = self.pulls();
+        if let Some(i) = (0..self.n()).find(|&i| !pulls[i] && w[i] != F64::ZERO) {
+            return Err(format!("the hole {i} holds {:?}, not zero", w[i]));
+        }
         let pushes = self.pushes(w, gamma);
         let n = self.n();
         let values: std::collections::HashMap<u32, F192> = self
@@ -557,10 +558,9 @@ impl Circuit {
         for r in &self.reads {
             let (kind, len) = match r {
                 Read::Integer(b) => (0, *b as u64),
-                Read::Root => (1, 32),
+                Read::Root => (1, leanvm_statement::transcript::ROOT_BYTES as u64),
                 Read::Scalar => (2, 24),
-                Read::Narrow => (3, 20),
-                Read::Frame(p) => (4, *p as u64),
+                Read::Hash => (4, leanvm_statement::transcript::PAYLOAD_BYTES as u64),
             };
             put(&mut bytes, kind);
             put(&mut bytes, len);
@@ -600,7 +600,7 @@ pub fn vanishing(x: F64, e: &[F64], s: usize) -> F64 {
 }
 
 /// A pair's constants: its coset's base `c = ω_{first_row · 2^r + role}` and `Z_{U_s}(c)`, and the indicator's
-/// normalisation `Π_{j ≤ s} e_j`, so that `I_p(x) = Z_V(x) · norm / (Z_{U_s}(x) + Z_{U_s}(c))` (SPEC-REC.md §2.3:
+/// normalisation `Π_{j ≤ s} e_j`, so that `I_p(x) = Z_V(x) · norm / (Z_{U_s}(x) + Z_{U_s}(c))` (docs/recursion.md:
 /// the product over `V \ U_s` is `lin(Z_V) / lin(Z_{U_s})`, the ratio of the linear coefficients, `1 / Π e_j`).
 pub fn pair_constants(pair: &Pair, log_row: usize, e: &[F64]) -> (F64, F64) {
     let base = point((pair.first_row << log_row) + pair.role);

@@ -1,0 +1,255 @@
+/-
+  Lv42.Protocol.ToCompPoly.Stacking
+
+  Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
+  f0393df4, file lean_vm/LeanVM/Protocol/ToCompPoly/Stacking.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
+
+  Aligned stacking of hypercube tables of different heights into one table, and the selection
+  identity: the stack at a point whose high coordinates are a block's selector bits is that
+  block at the low coordinates. Candidate for CompPoly.
+-/
+
+module
+
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
+
+/-!
+# Aligned stacking
+
+A `Blocks` is a list of sizes, largest first: block `b` has `2 ^ size b` entries. Laid end to
+end in that order, each block starts at an offset that is a multiple of its own height
+(`pow_size_dvd_offset`), so it occupies a subcube of any table tall enough to hold them all:
+the subcube whose high coordinates are the bits of `selector b = offset b / 2 ^ size b`. The
+layout knows sizes only. The tables are a separate argument, `t : B.Tables R`, one table per
+block over any commutative ring, so one layout serves tables over different rings.
+
+* `stackAt t μ pad` lays the tables out on `μ` variables and fills the rest with `pad`.
+* `unstack hμ q b` reads block `b` off any table `q` of `μ` variables, stack or not.
+* `extendPoint hμ b z` lifts a point of block `b` to the point `(z, selector bits)` of the stack.
+* `stackAt_getElem_of_inWindow`, `unstack_getElem`: a stack's cell in a block's window is the
+  block's, and a block read is the cell at the block's offset plus the local index.
+* The selection identity `unstack_eval₂`, for any table, at a point of another ring than the
+  entries.
+* `unstack_map`: mapping the entries commutes with reading a block.
+* `total_eq_sum`: the total height is the sum of the blocks' heights.
+
+Candidate for CompPoly, beside `CompPoly.Multilinear`: every object here is a CompPoly table or
+its evaluation. The request it answers is tracked upstream as
+[ArkLib #900](https://github.com/Verified-zkEVM/ArkLib/issues/900). Nothing here transcribes a
+source.
+
+Derived from Verified-zkEVM/leanth `leanth-project` at 23929f8c, by Aristotle (Harmonic),
+Stefano Rocca and Elias Judin: the layout is `ProofSystem/Stacking.lean:48` (`AlignedLayout`),
+alignment is `pow_height_dvd_offset` (:388), the window lemmas are :397 and :409, the selection
+identity is `eval_MLE_stack_block` (:603), and reading a block is `unstack` (:724-777), restated
+little-endian. The proofs are new.
+
+## Wrong readings excluded
+
+* Alignment is a theorem of the descending order, not a hypothesis: sizes 2, 1, 0 in that order
+  are aligned, in any other order they are not.
+* The pad is a parameter of `stackAt` only.
+* `stackAt` is total: when the tables do not fit on `μ` variables it truncates. Every statement
+  that needs the fit takes `B.total ≤ 2 ^ μ`.
+-/
+
+namespace Lv42.Protocol
+open LeanPcs.Protocol
+
+open CompPoly CMlPolynomialEval
+
+@[expose] public section
+
+variable {R : Type*} [CommRing R]
+
+/-- The sizes of the blocks of an aligned layout: `n` blocks, block `b` on `size b` variables,
+largest first. -/
+structure Blocks where
+  /-- The number of blocks. -/
+  n : ℕ
+  /-- The number of variables of each block; its height is `2 ^ size b`. -/
+  size : Fin n → ℕ
+  /-- Largest first. -/
+  descending : Antitone size
+
+namespace Blocks
+
+variable (B : Blocks)
+
+/-- One table per block, over the ring `R`. -/
+abbrev Tables (R : Type*) : Type _ := (b : Fin B.n) → CMlPolynomialEval R (B.size b)
+
+/-! ## Offsets -/
+
+/-- The sum of the heights of the first `k` blocks. -/
+def offsetNat (k : ℕ) : ℕ :=
+  ∑ c ∈ Finset.range k, if h : c < B.n then 2 ^ B.size ⟨c, h⟩ else 0
+
+/-- The offset of block `b`: the sum of the heights of the blocks before it. -/
+def offset (b : Fin B.n) : ℕ := B.offsetNat b.val
+
+/-- The total height of the blocks. -/
+def total : ℕ := B.offsetNat B.n
+
+/-- The total height is the sum of the blocks' heights. -/
+theorem total_eq_sum : B.total = ∑ b : Fin B.n, 2 ^ B.size b := by
+  rw [total, offsetNat, ← Fin.sum_univ_eq_sum_range]
+  exact Finset.sum_congr rfl fun b _ ↦ dite_eq_left b.isLt
+
+theorem offsetNat_succ (k : ℕ) (hk : k < B.n) :
+    B.offsetNat (k + 1) = B.offsetNat k + 2 ^ B.size ⟨k, hk⟩ := by
+  simp [offsetNat, Finset.sum_range_succ, hk]
+
+theorem offsetNat_mono : Monotone B.offsetNat := fun _ _ hab ↦
+  Finset.sum_le_sum_of_subset (Finset.range_mono hab)
+
+/-- Windows of distinct blocks are disjoint and in order. -/
+theorem offset_add_pow_le_offset {b c : Fin B.n} (hbc : b < c) :
+    B.offset b + 2 ^ B.size b ≤ B.offset c := by
+  rw [offset, offset, ← B.offsetNat_succ b.val b.isLt]
+  exact B.offsetNat_mono hbc
+
+/-- Every window fits below the total. -/
+theorem offset_add_pow_le_total (b : Fin B.n) : B.offset b + 2 ^ B.size b ≤ B.total := by
+  rw [offset, total, ← B.offsetNat_succ b.val b.isLt]
+  exact B.offsetNat_mono b.isLt
+
+/-- Alignment: the offset of a block is a multiple of its height, because every earlier block
+is at least as large. -/
+theorem pow_size_dvd_offset (b : Fin B.n) : 2 ^ B.size b ∣ B.offset b := by
+  unfold offset offsetNat
+  refine Finset.dvd_sum fun c hc ↦ ?_
+  rw [Finset.mem_range] at hc
+  have hcn : c < B.n := lt_trans hc b.isLt
+  rw [dite_eq_left hcn]
+  exact Nat.pow_dvd_pow 2 (B.descending (Fin.le_def.mpr (Nat.le_of_lt hc)))
+
+/-- Index `x` lies in the window of block `b`. -/
+abbrev InWindow (b : Fin B.n) (x : ℕ) : Prop :=
+  B.offset b ≤ x ∧ x < B.offset b + 2 ^ B.size b
+
+theorem inWindow_unique {b c : Fin B.n} {x : ℕ} (hb : B.InWindow b x) (hc : B.InWindow c x) :
+    b = c := by
+  rcases lt_trichotomy b c with h | h | h
+  · exact absurd (lt_of_lt_of_le hb.2 (B.offset_add_pow_le_offset h)) (not_lt.mpr hc.1)
+  · exact h
+  · exact absurd (lt_of_lt_of_le hc.2 (B.offset_add_pow_le_offset h)) (not_lt.mpr hb.1)
+
+/-! ## The stack -/
+
+/-- The stack on `μ` variables: block `b`'s entries at its window, `pad` past the total. -/
+def stackAt (t : B.Tables R) (μ : ℕ) (pad : R) : CMlPolynomialEval R μ :=
+  Vector.ofFn fun x ↦
+    if B.total ≤ x.val then pad
+    else ∑ b : Fin B.n,
+      if B.InWindow b x.val then ((t b)[x.val - B.offset b]?).getD 0 else 0
+
+theorem stackAt_getElem_of_inWindow (t : B.Tables R) {μ : ℕ} (pad : R) {b : Fin B.n} {x : ℕ}
+    (hx : x < 2 ^ μ) (h : B.InWindow b x) :
+    (B.stackAt t μ pad)[x] = (t b)[x - B.offset b]'(by have := h.2; omega) := by
+  simp only [stackAt, Vector.getElem_ofFn]
+  rw [ite_eq_right (by have := B.offset_add_pow_le_total b; omega), Finset.sum_eq_single b]
+  · rw [ite_eq_left h, Vector.getElem?_eq_getElem (by have := h.2; omega), Option.getD_some]
+  · intro c _ hc
+    rw [ite_eq_right fun h' ↦ hc (B.inWindow_unique h' h)]
+  · intro h'
+    exact absurd (Finset.mem_univ _) h'
+
+/-! ## Selectors -/
+
+/-- Every block fits in a stack of `μ` variables. -/
+theorem size_le {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) : B.size b ≤ μ := by
+  have h1 : 2 ^ B.size b ≤ 2 ^ μ :=
+    le_trans (by have := B.offset_add_pow_le_total b; omega) hμ
+  exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h1
+
+/-- The selector of block `b` in a stack of `μ` variables: the index `offset_b >> size_b` of
+the high `μ - size_b` coordinates. -/
+def selector {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) : Fin (2 ^ (μ - B.size b)) :=
+  ⟨B.offset b / 2 ^ B.size b, by
+    have h1 := B.offset_add_pow_le_total b
+    have h2 : B.offset b < 2 ^ B.size b * 2 ^ (μ - B.size b) := by
+      rw [← pow_add, Nat.add_sub_cancel' (B.size_le hμ b)]
+      have h3 := Nat.two_pow_pos (B.size b)
+      omega
+    exact Nat.div_lt_of_lt_mul h2⟩
+
+@[simp] theorem selector_val {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) :
+    (B.selector hμ b).val = B.offset b / 2 ^ B.size b := rfl
+
+/-- A point of block `b` lifted to the stack: the point in the low coordinates, the bits of the
+block's selector in the high ones. -/
+def extendPoint {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (b : Fin B.n) (z : Vector R (B.size b)) :
+    Vector R μ :=
+  Vector.cast (Nat.add_sub_cancel' (B.size_le hμ b))
+    (z ++ (boolVec (B.selector hμ b) : Vector R (μ - B.size b)))
+
+/-! ## Reading a block off a table -/
+
+/-- Block `b` read off a table of `μ` variables: the cells of its window. The table need not be
+a stack. -/
+def unstack {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ)
+    (b : Fin B.n) : CMlPolynomialEval R (B.size b) :=
+  slice (Vector.cast (congrArg (2 ^ ·) (Nat.add_sub_cancel' (B.size_le hμ b)).symm) q)
+    (B.selector hμ b)
+
+omit [CommRing R] in
+/-- A block read is the cell at the block's offset plus the local index. -/
+theorem unstack_getElem {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ)
+    (b : Fin B.n) {i : ℕ} (hi : i < 2 ^ B.size b) :
+    (B.unstack hμ q b)[i] = q[i + B.offset b]'(by
+      have := B.offset_add_pow_le_total b
+      omega) := by
+  rw [unstack, slice_getElem_nat _ _ hi]
+  simp [selector_val, Nat.mul_div_cancel' (B.pow_size_dvd_offset b)]
+
+/-- Reading a block off the stack returns the block. -/
+@[simp] theorem unstack_stackAt (t : B.Tables R) {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (pad : R)
+    (b : Fin B.n) : B.unstack hμ (B.stackAt t μ pad) b = t b := by
+  apply Vector.ext
+  intro i hi
+  rw [B.unstack_getElem hμ _ b hi]
+  have hx : i + B.offset b < 2 ^ μ := by
+    have := B.offset_add_pow_le_total b
+    omega
+  rw [B.stackAt_getElem_of_inWindow t (b := b) pad hx ⟨by omega, by omega⟩]
+  simp
+
+/-- Mapping the entries commutes with reading a block. -/
+theorem unstack_map {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
+    (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ) (b : Fin B.n) :
+    B.unstack hμ (CMlPolynomialEval.map φ q) b =
+      CMlPolynomialEval.map φ (B.unstack hμ q b) := by
+  apply Vector.ext
+  intro i hi
+  rw [B.unstack_getElem hμ _ b hi]
+  simp only [CMlPolynomialEval.map, Vector.getElem_map]
+  exact congrArg φ (B.unstack_getElem hμ q b hi).symm
+
+/-! ## The selection identity -/
+
+/-- The selection identity, for any table: the table at a lifted point is the block read off
+it, at the point. -/
+private theorem unstack_eval {μ : ℕ} (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ)
+    (b : Fin B.n) (z : Vector R (B.size b)) :
+    evalMle q (B.extendPoint hμ b z) = evalMle (B.unstack hμ q b) z := by
+  have hk : B.size b + (μ - B.size b) = μ := Nat.add_sub_cancel' (B.size_le hμ b)
+  have hq : q = Vector.cast (congrArg (2 ^ ·) hk)
+      (Vector.cast (congrArg (2 ^ ·) hk.symm) q) := by simp
+  rw [extendPoint]
+  conv_lhs => rw [hq, evalMle_cast hk, evalMle_append_boolVec]
+  rfl
+
+/-- The selection identity at a point of another ring. -/
+theorem unstack_eval₂ {S : Type*} [CommRing S] (φ : R →+* S) {μ : ℕ}
+    (hμ : B.total ≤ 2 ^ μ) (q : CMlPolynomialEval R μ) (b : Fin B.n)
+    (z : Vector S (B.size b)) :
+    eval₂Mle q φ (B.extendPoint hμ b z) = eval₂Mle (B.unstack hμ q b) φ z := by
+  rw [eval₂Mle, eval₂Mle, ← B.unstack_map]
+  exact B.unstack_eval hμ (CMlPolynomialEval.map φ q) b z
+
+end Blocks
+
+end
+end Lv42.Protocol

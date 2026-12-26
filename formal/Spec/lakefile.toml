@@ -1,0 +1,24 @@
+name = "spec"
+version = "0.1.0"
+defaultTargets = ["Spec"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# No requirement: the specification imports only Lean's core and `Std.Data.HashMap`.
+
+# The specification: what the deployed Rust computes. The files are `Spec/*.lean` (modules `Spec.<Name>`), leanPCS's
+# verifier `Spec/Verifier/*.lean`, `Spec/LeanPcs/*.lean` and honest prover `Spec/Prover/*.lean`, and the protocols'
+# directories; the package directory is `Spec/`, so the sources are found from its parent.
+[[lean_lib]]
+name = "Spec"
+srcDir = ".."
+globs = ["Spec.Keccak", "Spec.Field", "Spec.LeanIsa",
+  "Spec.Verifier.+", "Spec.Prover.+", "Spec.LeanPcs.+",
+  # The deployed protocols: the bytes, the EIP proof frame, ChaCha12,
+  # the EVM graphs, the membership proof, the Keccak VM, π1, π2 and the recursion's deployment.
+  "Spec.Bytes", "Spec.Chacha", "Spec.Recursion",
+  "Spec.Frame.+", "Spec.Evm.+", "Spec.Membership.+", "Spec.KeccakVm.+", "Spec.Pi1.+", "Spec.Pi2.+"]

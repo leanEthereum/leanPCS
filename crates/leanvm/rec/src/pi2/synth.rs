@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
 //! Synthetic circuits built with the interface ([`Circuit`]), and their witnesses: the PIOP's and the contract's
-//! tests on circuits other than the real one (SPEC-REC.md §2.4.5–§2.4.6, §2.6).
+//! tests on circuits other than the real one (docs/recursion.md).
 //!
 //! A [`Design`] lists row types (a role kind for each of a row's `2^r` positions) and regions (a row type on aligned
 //! blocks of rows). [`build`] places the blocks (largest first, so each is aligned), makes the pairs, and wires the
@@ -40,12 +40,12 @@ pub enum Free {
     U32,
 }
 
-/// The public elements a sink binds (SPEC-REC.md §2.4.6), each one public term.
+/// The public elements a sink binds (docs/recursion.md), each one public term.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sink {
     /// An element of `E` from three `K` limbs (a claim's coordinate or value): `v_a + Y v_b + Y² v_c`.
     Element,
-    /// A root's two halves: `(v_a + Y v_b) + γ (v_c + Y v_d)`.
+    /// A root's 40 bytes: `(v_a + Y v_b + Y² v_c) + γ (v_d + Y v_e)`.
     Root,
     /// Three 4-byte row counts: `v_a + Y v_b + Y² v_c`.
     Counts,
@@ -109,7 +109,8 @@ fn y2() -> F192 {
 /// The fingerprint formula of a sink on its cells: the adapter's port fingerprint (`pi2::adapt`).
 fn sink_formula(kind: Sink, cells: &[usize]) -> Formula {
     let limbs = match kind {
-        Sink::Root | Sink::Statement => 4,
+        Sink::Root => 5,
+        Sink::Statement => 4,
         _ => 3,
     };
     assert_eq!(cells.len(), limbs);
@@ -261,12 +262,12 @@ pub fn build(design: &Design, seed: u64) -> Built {
                                     scalars += 1;
                                 }
                                 Sink::Root => {
-                                    // Limb `l` is bytes `24 - 8l .. 32 - 8l`, big-endian; the halves are bytes 0..16
-                                    // and 16..32, and the fingerprint half 1 + γ half 0.
+                                    // Limb `l` is bytes `32 - 8l .. 40 - 8l`, big-endian; the scalars are bytes 0..16
+                                    // and 16..40, and the fingerprint the second + γ the first.
                                     reads.push(Read::Root);
-                                    let mut root = [0u8; 32];
+                                    let mut root = [0u8; 40];
                                     for (l, &limb) in v.iter().enumerate() {
-                                        root[24 - 8 * l..32 - 8 * l].copy_from_slice(&limb.to_be_bytes());
+                                        root[32 - 8 * l..40 - 8 * l].copy_from_slice(&limb.to_be_bytes());
                                     }
                                     values.push(PublicValue::Root(root));
                                     lin.terms.push((Coeff::ONE, scalars as u16 + 1));
@@ -351,8 +352,8 @@ fn chi(a: [usize; 5], d: [usize; 5], x: usize, rc: bool) -> Formula {
     Formula::linear(lin).plus_product(Coeff::ONE, b(x + 1), b(x + 2))
 }
 
-/// The row types of D16v (SPEC-REC.md §2.4.1, §2.4.3, §2.4.4) and the sinks of §2.4.6, 16 cells a row.
-pub fn d16v_types() -> Vec<RowType> {
+/// The row types of a synthetic circuit in rows of 16 (D16v's, an earlier layout) and its sinks, for the tests.
+fn d16v_types() -> Vec<RowType> {
     let a = [0, 1, 2, 3, 4];
     let d = [5, 6, 7, 8, 9];
     let mut types = vec![];
@@ -438,7 +439,7 @@ pub fn d16v_types() -> Vec<RowType> {
     types
 }
 
-/// `E` products and sums on limbs: units of six pulls, three pushes and three forwards (SPEC-REC.md §2.4.4).
+/// `E` products and sums on limbs: units of six pulls, three pushes and three forwards (docs/recursion.md).
 fn e_units(width: usize) -> Vec<RowType> {
     let units = width / 6;
     let mut mul = vec![];
@@ -487,7 +488,7 @@ fn sinks(width: usize) -> Vec<RowType> {
     [
         (Sink::Element, "SinkElement", 3, false),
         (Sink::Zero, "SinkZero", 3, true),
-        (Sink::Root, "SinkRoot", 4, false),
+        (Sink::Root, "SinkRoot", 5, false),
         (Sink::Counts, "SinkCounts", 3, true),
         (Sink::Statement, "SinkStatement", 4, false),
     ]
@@ -521,7 +522,7 @@ fn index(types: &[RowType], name: &str) -> usize {
 
 /// The sinks of π1's public data, the ports of the circuit compiler (`circuit::spec::Source`): the public input,
 /// π1's two roots, its claims' 51 distinct elements (46 coordinates, 5 values), its 13 zero checks: 67 public
-/// terms (SPEC-REC.md §2.4.6 counted the six row counts too; they are π1's proof, not public). Its regions, in order.
+/// terms (docs/recursion.md counted the six row counts too; they are π1's proof, not public). Its regions, in order.
 fn pi1_sinks(types: &[RowType]) -> Vec<Region> {
     let region = |name: &str, blocks: Vec<usize>| Region {
         row_type: index(types, name),
@@ -546,6 +547,38 @@ fn small_sinks(types: &[RowType]) -> Vec<Region> {
         blocks: vec![0],
     });
     sinks
+}
+
+/// [`small_d16v`] with every product in one half of its row (cells `0 .. 8` or `8 .. 16`), for the block fold's tests
+/// (`verifier::Fold::Block`): the Keccak rows' products read cells 5 and 6 for 8 and 9, the second product unit's
+/// read 12 and 13 for 6 and 7. A synthetic circuit: its formulas need mean nothing.
+pub fn small_block(log_n: usize) -> Design {
+    let mut design = small_d16v(log_n);
+    for row_type in &mut design.types {
+        let rename: fn(u16) -> u16 = match row_type.name.as_str() {
+            "K1" | "K0a" | "K0b" => |c| match c {
+                8 => 5,
+                9 => 6,
+                c => c,
+            },
+            "Emul" => |c| match c {
+                6 => 12,
+                7 => 13,
+                c => c,
+            },
+            _ => continue,
+        };
+        for role in &mut row_type.roles {
+            if let Role::Expr(f) = role {
+                for (_, a, b) in &mut f.products {
+                    for (_, cell) in a.terms.iter_mut().chain(&mut b.terms) {
+                        *cell = rename(*cell);
+                    }
+                }
+            }
+        }
+    }
+    design
 }
 
 /// A small D16v circuit with every row type, for tests: `2^log_n` positions (at least `2^11`).

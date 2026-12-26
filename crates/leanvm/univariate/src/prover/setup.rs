@@ -1,18 +1,17 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The setup commitment `F` (SPEC.md §3), computed from what it is fixed by: the program (leanVM's stacked bytecode)
+//! The setup commitment `F` (docs/pi1.md), computed from what it is fixed by: the program (leanVM's stacked bytecode)
 //! and the shape (the memory's and the bytecode's sizes). Its commitment (root and out-of-domain answer) is what a
-//! contract is generated with (SPEC.md §13, F2): [`shape_roots`].
+//! contract is generated with (docs/pi1.md): [`shape_roots`].
 //!
-//! It is committed as every stack is (`opening::commit`: the EIP draft's PCS version 1, `crates/pcs_claim`).
+//! It is committed as every stack is (`opening::commit`: leanPCS, `crates/pcs_claim`'s `lean_pcs`).
 
-use fiat_shamir::merkle::Hash;
 use primitives::field::F64;
 use quotient::ntt::Fill;
 
 use super::columns::SetupPolys;
-use super::opening;
 use super::stack::Stack;
 use crate::claims::Column;
+use crate::contract::SetupRoots;
 use crate::stacks::StackLayout;
 use crate::verifier::{Shape, setup_columns};
 
@@ -29,20 +28,37 @@ pub fn f_stack(shape: &Shape, setup: &SetupPolys) -> Stack {
     )
 }
 
-/// The roots a contract is built with (the contract's type: its IV binds them, SPEC.md §13, F2).
-pub use crate::contract::SetupRoots;
-
 /// The setup commitment of `shape`'s contract: `F`'s root and out-of-domain answer.
 pub fn shape_roots(shape: &Shape, setup: &SetupPolys) -> SetupRoots {
-    let f = f_stack(shape, setup);
-    let committed = opening::commit(&f.words, f.layout.vars);
-    SetupRoots {
-        f: committed.root,
-        f_ood: committed.ood.into(),
+    SetupCommitment::new(shape, setup).roots()
+}
+
+/// `F` committed once for every proof of its program and shape (a prover's per-circuit setup, as π2's is): its stack
+/// and its commitment, the Merkle tree without the codeword (each opening encodes the rows its queries open again).
+/// [`super::prove::prove_streaming_with`] then neither builds nor commits it again: the same proofs.
+pub struct SetupCommitment {
+    /// The stack, committed ([`Stack::committed`]).
+    pub stack: Stack,
+}
+
+impl SetupCommitment {
+    pub fn new(shape: &Shape, setup: &SetupPolys) -> Self {
+        let mut stack = f_stack(shape, setup);
+        stack.commit(false);
+        Self { stack }
+    }
+
+    /// Its root and out-of-domain answer, as the contract has them.
+    pub fn roots(&self) -> SetupRoots {
+        let committed = self.stack.committed();
+        SetupRoots {
+            f: committed.root,
+            f_ood: committed.ood.into(),
+        }
     }
 }
 
-/// A root as 64 hex digits.
-pub fn hex(root: &Hash) -> String {
+/// A root as hex digits.
+pub fn hex(root: &[u8]) -> String {
     root.iter().map(|b| format!("{b:02x}")).collect()
 }

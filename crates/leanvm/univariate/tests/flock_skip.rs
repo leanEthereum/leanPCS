@@ -4,24 +4,24 @@
 //! - at a skip of 6, the skip module's round 1 and whole zerocheck write what leanVM's own do, byte for byte;
 //! - at skips of 3, 4 and 5, on honest witnesses, the zerocheck's stream is accepted (its rounds re-checked with the
 //!   verifier's sumcheck), and its three claims are the witness's evaluations at the point;
-//! - the zerocheck also with π1-rec3's eq point (`EqPoint::Squares`, `FsShape::Rec3`: the sampled coordinates
+//! - with leanVM's eq point (`EqPoint::Sampled`) and π1-rec4's (`EqPoint::Squares`: the sampled coordinates
 //!   successive squares of one).
 //!
 //! Flock end to end on the Keccak-f block: `tests/flock_keccak.rs`.
 //!
 //! `cargo test --release -p leanvm_univariate --test flock_skip -- --nocapture`
 
-use leanvm_statement::field::E;
-use leanvm_statement::transcript::{Checks, FsShape, KeccakChannel, KeccakWriter, keccak_seed, sumcheck};
-use leanvm_univariate::prover::flock::Chain;
+use flock::field::F8;
+use flock::lagrange::lagrange_weights_naive;
 use flock::zerocheck::skip::{EqPoint, prove_skip, round1};
 use flock::zerocheck::univariate_skip_optimized::{
     c_s, medium_challenges, round1_shift_reduce_extract_c_packed_padded, small_challenges,
 };
 use flock::zerocheck::{PaddingSpec, prove_packed_padded};
-use flock::field::F8;
+use leanvm_statement::field::E;
+use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, squares, sumcheck};
+use leanvm_univariate::prover::flock::Chain;
 use primitives::field::F192;
-use flock::lagrange::lagrange_weights_naive;
 use primitives::multilinear::eq_table;
 
 struct Rng(u64);
@@ -151,9 +151,13 @@ fn byte_pair_pass_is_the_generic_pass() {
         let c: Vec<u8> = c.iter().zip(&noise).map(|(&x, &y)| x ^ y).collect();
         let weights: [F192; 8] = std::array::from_fn(|_| rng.ext());
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
-        let bits = PackedWitness { a: &a, b: &b, c: &c };
+        let bits = PackedWitness::stored(&a, &b, &c);
         let generic = bit_round_pair(bits, &BitFold::new(&weights), &r_eq, &padding);
-        assert_eq!(bit_round_pair_bytes(bits, &weights, &r_eq, &padding), generic, "m = {m}");
+        assert_eq!(
+            bit_round_pair_bytes(bits, &weights, &r_eq, &padding),
+            generic,
+            "m = {m}"
+        );
     }
 }
 
@@ -171,13 +175,25 @@ fn scaled_byte_pair_pass_is_the_byte_pass() {
         let [a, b, c] = witness(m, &padding, &mut rng);
         let [noise, ..] = witness(m, &padding, &mut rng);
         let c: Vec<u8> = c.iter().zip(&noise).map(|(&x, &y)| x ^ y).collect();
-        let bits = PackedWitness { a: &a, b: &b, c: &c };
+        let bits = PackedWitness::stored(&a, &b, &c);
         let w8: [F192; 8] = std::array::from_fn(|_| rng.ext());
         let r_eq: Vec<F192> = (0..m - 4).map(|_| rng.ext()).collect();
         let want = bit_round_pair_bytes(bits, &w8, &r_eq, &padding);
-        assert_eq!(bit_round_pair_bytes_scaled::<1>(bits, &w8, &r_eq, &padding), want, "m = {m}");
-        assert_eq!(bit_round_pair_bytes_scaled::<2>(bits, &w8, &r_eq, &padding), want, "m = {m}");
-        assert_eq!(bit_round_pair_bytes_scaled::<3>(bits, &w8, &r_eq, &padding), want, "m = {m}");
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<1>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<2>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
+        assert_eq!(
+            bit_round_pair_bytes_scaled::<3>(bits, &w8, &r_eq, &padding),
+            want,
+            "m = {m}"
+        );
     }
 }
 
@@ -199,7 +215,11 @@ fn round1_bytes_is_the_generic_round1() {
             .chain((0..m - 3 - 7).map(|_| rng.ext()))
             .collect();
         assert_eq!(
-            flock::zerocheck::skip::round1_bytes(&a, &b, &c, m, &r_rest),
+            flock::zerocheck::skip::round1_bytes(
+                flock::zerocheck::multilinear::PackedWitness::stored(&a, &b, &c),
+                m,
+                &r_rest
+            ),
             flock::zerocheck::skip::round1_generic(&a, &b, &c, m, 3, &r_rest),
             "m = {m}"
         );
@@ -225,7 +245,11 @@ fn round1_folded_is_the_generic_round1() {
                 .chain((0..m - k - 7).map(|_| rng.ext()))
                 .collect();
             let generic = flock::zerocheck::skip::round1_generic(&a, &b, &c, m, k, &r_rest);
-            assert_eq!(flock::zerocheck::skip::round1_folded(&a, &b, &c, m, k, &r_rest), generic, "k = {k}, m = {m}");
+            assert_eq!(
+                flock::zerocheck::skip::round1_folded(&a, &b, &c, m, k, &r_rest),
+                generic,
+                "k = {k}, m = {m}"
+            );
             if (4..=5).contains(&k) {
                 assert_eq!(
                     flock::zerocheck::skip::round1_words(&a, &b, &c, m, k, &r_rest),
@@ -247,8 +271,8 @@ fn zerocheck_at_six_is_leanvms() {
             useful_bits_per_block: 16_000,
         };
         let [a, b, c] = witness(m, &padding, &mut rng);
-        let seed = keccak_seed(b"flock skip test!", &[m as u8; 32], &[6; 32]);
-        let (mut w1, mut w2) = (KeccakWriter::new(seed), KeccakWriter::new(seed));
+        let seed = chain_seed(&[b"flock skip test!", &[m as u8; 40], &[6; 32]]);
+        let (mut w1, mut w2) = (ChainWriter::new(seed), ChainWriter::new(seed));
         let theirs = {
             let mut chain = Chain {
                 writer: &mut w1,
@@ -267,25 +291,28 @@ fn zerocheck_at_six_is_leanvms() {
         };
         assert_eq!(w1.stream, w2.stream, "m = {m}: the streams");
         assert_eq!(theirs, mine, "m = {m}: the claims");
-        println!("m = {m}: skip 6, {} stream bytes, identical to leanVM's", w1.stream.len());
+        println!(
+            "m = {m}: skip 6, {} stream bytes, identical to leanVM's",
+            w1.stream.len()
+        );
     }
 }
 
-/// At skips of 3 to 6, on honest witnesses, with leanVM's eq point and π1-rec's (its sampled coordinates squares of
+/// At skips of 3 to 6, on honest witnesses, with leanVM's eq point and π1-rec4's (its sampled coordinates squares of
 /// one): the verifier's checks of the zerocheck hold, and the claims are the witness's evaluations at the point.
 #[test]
 fn zerocheck_skips_verify_and_are_faithful() {
     let mut rng = Rng(0x5eed_0003);
-    let shapes = [(EqPoint::Sampled, FsShape::Main), (EqPoint::Squares, FsShape::Rec3)];
-    for (k, (eq, fs)) in (3..=6).flat_map(|k| shapes.map(|shape| (k, shape))) {
+    let shapes = [EqPoint::Sampled, EqPoint::Squares];
+    for (k, eq) in (3..=6).flat_map(|k| shapes.map(|shape| (k, shape))) {
         for m in [k + 8, 14, 17] {
             let padding = PaddingSpec {
                 k_log: 14,
                 useful_bits_per_block: 16_000,
             };
             let [a, b, c] = witness(m, &padding, &mut rng);
-            let seed = keccak_seed(b"flock skip test!", &[m as u8; 32], &[k as u8; 32]);
-            let mut writer = KeccakWriter::new(seed);
+            let seed = chain_seed(&[b"flock skip test!", &[m as u8; 40], &[k as u8; 32]]);
+            let mut writer = ChainWriter::new(seed);
             let claim = {
                 let mut chain = Chain {
                     writer: &mut writer,
@@ -296,14 +323,20 @@ fn zerocheck_skips_verify_and_are_faithful() {
             };
             // The verifier's side (flock_min's zerocheck): the fixed coordinates, the samples, the coset's values,
             // `z`, the rounds with their eq coordinates, `v_a`, `v_b`.
-            let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::Enforce);
+            let mut channel = ChainChannel::new(seed, &writer.stream, Checks::Enforce);
             use leanvm_statement::transcript::Channel;
             let mut r: Vec<Option<E>> = small_challenges()
                 .into_iter()
                 .chain(medium_challenges())
                 .map(|x| Some(to_e(x)))
                 .collect();
-            r.extend(fs.draw(&mut channel, m - k - 7).into_iter().map(Some));
+            let count = m - k - 7;
+            let drawn: Vec<E> = match eq {
+                EqPoint::Sampled => channel.samples(count),
+                EqPoint::Squares if count == 0 => Vec::new(),
+                EqPoint::Squares => squares(channel.sample(), count),
+            };
+            r.extend(drawn.into_iter().map(Some));
             let coset = channel.next_scalars(1 << k).unwrap();
             let z = channel.sample();
             let values: Vec<E> = [vec![E::default(); 1 << k], coset].concat();
@@ -323,7 +356,10 @@ fn zerocheck_skips_verify_and_are_faithful() {
             assert_eq!(claim.a_eval, quirky(&a, k, claim.z, &chi), "k = {k}, m = {m}: â");
             assert_eq!(claim.b_eval, quirky(&b, k, claim.z, &chi), "k = {k}, m = {m}: b̂");
             assert_eq!(claim.c_eval, quirky(&c, k, claim.z, &chi), "k = {k}, m = {m}: ĉ");
-            println!("k = {k}, m = {m}, {eq:?}: {} stream bytes, accepted, claims true", writer.stream.len());
+            println!(
+                "k = {k}, m = {m}, {eq:?}: {} stream bytes, accepted, claims true",
+                writer.stream.len()
+            );
         }
     }
 }

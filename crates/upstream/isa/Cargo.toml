@@ -1,0 +1,12 @@
+# leanVM (https://github.com/leanEthereum/leanVM) 6a633f64, MIT OR Apache-2.0, vendored: crates/upstream/README.md.
+[package]
+name = "isa"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+verifier.workspace = true

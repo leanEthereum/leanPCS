@@ -8,10 +8,10 @@
 //! 1. **The sequential words** (one thread): every value outside the Keccak-f permutations' rows (free bits and
 //!    limbs given by the inputs, XORs, nonzero constants, packings, `E` units; a copy is its operand's word, a zero
 //!    constant the zero word), in value order, and each permutation's 1600 output bits, computed natively
-//!    (`primitives::hash::keccak_f`) where its first output was made. The Keccak-256 chain is so computed first, at
-//!    the cost of its native permutations (116 at the reference shape).
+//!    (`primitives::hash::keccak_f`) where its first output was made. The SHAKE256 chain and the claims'
+//!    SHAKE256-320 are so computed first, at the cost of their native permutations (124 at the reference shape).
 //! 2. **The permutations' words** (in parallel): every permutation's rows are one *template*'s (checked when the
-//!    plan is made: the same local program on its inputs, its *leaves*: D16v has one template), a program on bits
+//!    plan is made: the same local program on its inputs, its *leaves*: one template a last round's planes made), a program on bits
 //!    (coefficients 1, `κ` bits) that the plan compiles and runs on 64 permutations at once, bit `b` of a word
 //!    permutation `b`'s.
 //! 3. **The witness** (in parallel, a final row a task): each position's word, from the template (a permutation's
@@ -141,7 +141,10 @@ impl Template {
                 Some((s, t)) => [poly.linear.len(), s.len(), t.len()],
                 None => [poly.linear.len(), poly.quadratic.len(), 0],
             };
-            assert!(counts.iter().all(|&c| c <= 0xff), "a row formula of at most 255 terms a part");
+            assert!(
+                counts.iter().all(|&c| c <= 0xff),
+                "a row formula of at most 255 terms a part"
+            );
             let mut header = op.kappa as u32 | (poly.linear.len() as u32) << 8;
             match &factors {
                 Some((s, t)) => header |= PRODUCT_OF_SUMS | (s.len() as u32) << 16 | (t.len() as u32) << 24,
@@ -260,27 +263,48 @@ pub struct WitnessPlan {
     /// The public elements' limbs' slots.
     elements: Vec<[u32; 3]>,
     /// The hashed claims' digests' limbs' slots.
-    claim_hashes: Vec<[u32; 4]>,
+    claim_hashes: Vec<[u32; leanvm_statement::transcript::PAYLOAD_WORDS]>,
 }
 
 impl WitnessPlan {
     /// Compile `recorded` on `inputs` ([`super::compile::pi2`]), and the plan of its circuit (for any
     /// stream of `recorded` with `inputs.program_iv`), checked to replay this compilation. Needs the compiler's deep
     /// stack, as `pi2` does; not from inside a `parallel` task (the replay dispatches), as [`WitnessPlan::witness`].
-    pub fn compile(recorded: &Recorded, inputs: &Inputs) -> (Compiled, WitnessPlan) {
-        let (compiled, trace) = pi2_traced(recorded, inputs);
-        let plan = Self::of(&compiled, trace, recorded, inputs.program_iv);
-        // The plan replays the compilation it was made from (its native permutations are the circuit's).
-        let (witness, public) = plan.witness(inputs);
-        assert!(
-            witness == compiled.finished.witness && public == compiled.public,
-            "the plan replays its compilation"
-        );
+    pub fn compile(recorded: &Recorded, inputs: &Inputs, log_width: u8) -> (Compiled, WitnessPlan) {
+        let (compiled, plan, ()) = Self::compile_with(recorded, inputs, log_width, |_| ());
         (compiled, plan)
     }
 
-    /// The plan of `recorded`'s circuit, for π1's program IV `program_iv` (compiled on a zero stream).
-    pub fn new(recorded: &Recorded, program_iv: [u8; 32]) -> WitnessPlan {
+    /// [`WitnessPlan::compile`], with `meanwhile` run on the compilation, on a thread of its own, while its plan is
+    /// made and checked (one thread's work, which nothing else of a per-circuit setup waits for: `pipeline`).
+    pub fn compile_with<T: Send>(
+        recorded: &Recorded,
+        inputs: &Inputs,
+        log_width: u8,
+        meanwhile: impl FnOnce(&Compiled) -> T + Send,
+    ) -> (Compiled, WitnessPlan, T) {
+        let (compiled, trace) = pi2_traced(recorded, inputs, log_width);
+        let (plan, other) = std::thread::scope(|s| {
+            let compiled = &compiled;
+            let other = std::thread::Builder::new()
+                .stack_size(1 << 28)
+                .spawn_scoped(s, move || meanwhile(compiled))
+                .expect("a thread");
+            let plan = Self::of(compiled, trace, recorded, inputs.program_iv);
+            // The plan replays the compilation it was made from (its native permutations are the circuit's).
+            let (witness, public) = plan.witness(inputs);
+            assert!(
+                witness == compiled.finished.witness && public == compiled.public,
+                "the plan replays its compilation"
+            );
+            (plan, other.join().expect("no panic"))
+        });
+        (compiled, plan, other)
+    }
+
+    /// The plan of `recorded`'s circuit in rows of `2^log_width`, for π1's program IV `program_iv` (compiled on a
+    /// zero stream).
+    pub fn new(recorded: &Recorded, program_iv: [u8; 32], log_width: u8) -> WitnessPlan {
         let stream = vec![0u8; recorded.stream_len];
         Self::compile(
             recorded,
@@ -289,6 +313,7 @@ impl WitnessPlan {
                 public: [0; 32],
                 stream: &stream,
             },
+            log_width,
         )
         .1
     }
@@ -302,7 +327,14 @@ impl WitnessPlan {
         let values = it.producer.len();
         let formula = |p: usize| -> &Formula { &it.roles[it.row_region[p / w] as usize][p % w] };
         let reads_of = |p: usize| -> &[u8] { &it.role_reads[it.row_region[p / w] as usize][p % w] };
-        let kappa = |p: usize| it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+        // A push's constant: the setup's `κ` plus its formula's constant term (the `one` region's).
+        let kappa = |p: usize| {
+            let k = it.kappa.get(&(p as u32)).copied().unwrap_or(K(0));
+            match formula(p) {
+                Formula::Expr(poly) => k + poly.constant,
+                _ => k,
+            }
+        };
 
         let given: HashMap<u32, Given> = trace.given.iter().copied().collect();
         assert_eq!(given.len(), it.given.len(), "every given word has a source");
@@ -666,7 +698,7 @@ impl WitnessPlan {
         }
     }
 
-    /// How many permutation templates the plan holds (one for D16v).
+    /// How many permutation templates the plan holds (one for each last round's planes made).
     pub fn templates(&self) -> usize {
         self.templates.len()
     }
@@ -806,6 +838,7 @@ impl WitnessPlan {
             }
         };
         let witness = match self.log_width {
+            3 => self.fill::<8, T>(&locals, &read, &to),
             4 => self.fill::<16, T>(&locals, &read, &to),
             5 => self.fill::<32, T>(&locals, &read, &to),
             l => panic!("rows of 2^{l}"),
@@ -815,7 +848,11 @@ impl WitnessPlan {
             roots: self
                 .roots_at
                 .iter()
-                .map(|&at| stream[at..at + 32].try_into().expect("32 bytes"))
+                .map(|&at| {
+                    stream[at..at + leanvm_statement::transcript::ROOT_BYTES]
+                        .try_into()
+                        .expect("a root's bytes")
+                })
                 .collect(),
             elements: self
                 .elements
@@ -826,7 +863,7 @@ impl WitnessPlan {
                 .claim_hashes
                 .iter()
                 .map(|l| {
-                    let mut hash = [0u8; 32];
+                    let mut hash = [0u8; leanvm_statement::transcript::PAYLOAD_BYTES];
                     for (k, &s) in l.iter().enumerate() {
                         hash[8 * k..8 * k + 8].copy_from_slice(&words[s as usize].to_be_bytes());
                     }

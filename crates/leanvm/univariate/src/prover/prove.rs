@@ -1,17 +1,16 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The prover (SPEC.md §3–§8), phase by phase, on a Keccak VM trace: `C1`, the challenges, Flock, the heap
+//! The prover (docs/pi1.md), phase by phase, on a Keccak VM trace: `C1`, the challenges, Flock, the heap
 //! and the quotients, `C2`, the values at `t`, the batching sumcheck, and the openings.
 //!
-//! It writes the stream the verifier reads (`crate::verifier::reduce`, through the contract's Keccak-256 chain) and
+//! It writes the stream the verifier reads (`crate::verifier::reduce`, through the contract's SHAKE256 chain) and
 //! one WHIR opening per claim (`crates/pcs_claim`). Before the batching sumcheck it runs the verifier itself on the
 //! stream so far (`reduce_combined`, which reads nothing after `ρ`) to learn the combined claims, as any prover may.
 
 use std::time::Instant;
 
-use fiat_shamir::merkle::Hash;
 use leanvm_statement::field::E;
 use leanvm_statement::layout::{Form, SEP_MEM, tables};
-use leanvm_statement::transcript::{Checks, KeccakChannel, KeccakWriter, keccak_seed, root_halves, statement_words};
+use leanvm_statement::transcript::{ChainChannel, ChainWriter, Checks, chain_seed, root_halves, statement_words};
 use primitives::field::{F64, F192};
 use quotient::ntt::Fill;
 
@@ -44,18 +43,19 @@ pub struct Proof {
 /// ood)`, at `point`, of value `value`) and its opening.
 pub struct OpeningProof {
     pub commitment: Commitment,
-    pub root: Hash,
+    pub root: pcs_claim::lean_pcs::Root,
     pub ood: F192,
     pub vars: usize,
     pub point: Vec<F192>,
     pub value: F192,
-    pub proof: fiat_shamir::transcript::Proof,
+    /// The opening's bytes, as leanPCS's verifier reads them.
+    pub proof: opening::Proof,
 }
 
 impl OpeningProof {
     /// The PCS claim it proves.
-    pub fn claim(&self) -> pcs_claim::PcsClaim {
-        pcs_claim::PcsClaim {
+    pub fn claim(&self) -> pcs_claim::lean_pcs::PcsClaim {
+        pcs_claim::lean_pcs::PcsClaim {
             n: self.vars as u8,
             root: self.root,
             ood: self.ood,
@@ -85,7 +85,7 @@ pub struct Report {
     pub peaks: Vec<(&'static str, u64)>,
 }
 
-/// A reader of the process's peak resident memory (a test's `bench::peak_rss_bytes`): when set, each phase's end
+/// A reader of the process's peak resident memory (a test's `bench_harness::peak_rss_bytes`): when set, each phase's end
 /// records it in [`Report::peaks`].
 pub static MEMORY_PROBE: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
 
@@ -115,18 +115,19 @@ fn reads_unsent(tuple: &[Form], sent: &[bool]) -> bool {
 /// The prover's configuration.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
-    /// Flock's variant (with it, the Fiat–Shamir shape): `KECCAK_MAIN`, `KECCAK_REC3` or `KECCAK_REC4`.
+    /// Flock's variant: `KECCAK_REC4`.
     pub variant: Variant,
     /// Check every combined claim against the committed stacks (slower).
     pub check: bool,
     /// Fill every stack's words past its blocks with pseudo-random words instead of zeros (a test that the verifier
     /// relies on nothing there).
     pub garbage: bool,
-    /// The setup commitment the contract's IV binds (SPEC.md §13, F2): `F`'s, which must be this program's and shape's
+    /// The setup commitment the contract's IV binds (docs/pi1.md): `F`'s, which must be this program's and shape's
     /// (`setup::shape_roots`; at the reference shape `SetupRoots::REFERENCE`).
     pub roots: SetupRoots,
-    /// Commit `C1` without keeping its codeword (twice its stack) until its opening, which then encodes the rows its
-    /// queries open again: the prover's peak (`C2`'s commitment) falls by it. The proof is the same.
+    /// Commit `C1` and `C2` without keeping their codewords (twice their stacks) until their openings, which then
+    /// encode the rows their queries open again: the prover's peaks (`C2`'s commitment, the openings) fall by them.
+    /// The proof is the same.
     pub low_memory: bool,
 }
 
@@ -146,6 +147,22 @@ pub fn prove_streaming(
     config: Config,
     on_stream: impl FnOnce(&[u8]),
 ) -> Result<(Proof, Report), String> {
+    prove_streaming_with(trace, flock, iv, config, None, on_stream)
+}
+
+/// [`prove_streaming`], with `F` committed beforehand if given (`setup::SetupCommitment`, made once per program and
+/// shape: it must be `config.roots`'s, and `config.garbage` off): the same proof, without `F`'s stack and commitment.
+pub fn prove_streaming_with(
+    trace: &Trace,
+    flock: FlockWitness,
+    iv: &[u8; 32],
+    config: Config,
+    f: Option<&super::setup::SetupCommitment>,
+    on_stream: impl FnOnce(&[u8]),
+) -> Result<(Proof, Report), String> {
+    if f.is_some() && config.garbage {
+        return Err("a setup commitment made beforehand has no garbage in its unused words".into());
+    }
     let mut report = Report::default();
     let mut clock = Clock { last: Instant::now() };
     if !trace.placed {
@@ -153,7 +170,11 @@ pub fn prove_streaming(
     }
     let shape = trace.shape();
     if shape.heights() != trace.heights {
-        return Err(format!("leanVM's heights {:?} are not the verifier's {:?}", trace.heights, shape.heights()));
+        return Err(format!(
+            "leanVM's heights {:?} are not the verifier's {:?}",
+            trace.heights,
+            shape.heights()
+        ));
     }
     shape.validate().map_err(|e| format!("the shape: {e:?}"))?;
     let public = trace.public_input();
@@ -177,17 +198,26 @@ pub fn prove_streaming(
     fills.push((Column::BytecodeFinal, 0, Fill::Sums(&c1.bytecode_final.novel)));
     let mut stack1 = Stack::filled(StackLayout::new(&c1_columns(&shape)), &fills);
     drop(fills);
-    let mut stack_f = super::setup::f_stack(&shape, &setup);
     if config.garbage {
         stack1.fill_unused(0xC1);
-        stack_f.fill_unused(0xF0);
     }
-    let committed1 = if config.low_memory {
-        opening::commit(&stack1.words, stack1.layout.vars)
-    } else {
-        opening::commit_keeping_codeword(&stack1.words, stack1.layout.vars)
+    stack1.commit(!config.low_memory);
+    let committed1 = stack1.committed();
+    // F: given, or its stack and commitment made here.
+    let own_f = f.is_none().then(|| {
+        let mut stack_f = super::setup::f_stack(&shape, &setup);
+        if config.garbage {
+            stack_f.fill_unused(0xF0);
+        }
+        stack_f.commit(true);
+        stack_f
+    });
+    let stack_f = match (f, &own_f) {
+        (Some(f), _) => &f.stack,
+        (None, Some(stack)) => stack,
+        (None, None) => unreachable!("F made when not given"),
     };
-    let committed_f = opening::commit_keeping_codeword(&stack_f.words, stack_f.layout.vars);
+    let committed_f = stack_f.committed();
     // The contract binds F's commitment (and its claim on F is against it): it must be this program's and shape's.
     // Garbage in the unused words makes another F, which only a contract built for it accepts: that contract's is used.
     let roots = if config.garbage {
@@ -199,40 +229,48 @@ pub fn prove_streaming(
         config.roots
     };
     if committed_f.root != roots.f || E::from(committed_f.ood) != roots.f_ood {
-        return Err("the contract's F commitment is not this program's and shape's (prover::setup::shape_roots)".into());
+        return Err(
+            "the contract's F commitment is not this program's and shape's (prover::setup::shape_roots)".into(),
+        );
     }
     report.roots = Some(roots);
-    report.stacks.push((Commitment::C1, stack1.placed(), stack1.layout.vars));
-    report.stacks.push((Commitment::Setup, stack_f.placed(), stack_f.layout.vars));
+    report
+        .stacks
+        .push((Commitment::C1, stack1.placed(), stack1.layout.vars));
+    report
+        .stacks
+        .push((Commitment::Setup, stack_f.placed(), stack_f.layout.vars));
     clock.lap(&mut report, "C1 and setup: WHIR commits");
 
-    // 0. The seed (the contract's IV binds the setup root), then the six row counts (SPEC.md §13, F1), absorbed with
+    // 0. The seed (the contract's IV binds the setup root), then the six row counts (docs/pi1.md), absorbed with
     // C1's root.
-    let seed = keccak_seed(&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public);
-    let mut writer = KeccakWriter::new(seed);
+    let seed = chain_seed(&[&NAME, &contract_iv(&shape, config.variant, iv, &roots), &public]);
+    let mut writer = ChainWriter::new(seed);
     for &rows in &trace.rows {
         writer.send_integer(rows, 4);
     }
     // C1's commitment: its root, then its out-of-domain answer, which binds the root to one polynomial before any
-    // challenge (docs/PCS_CLAIM.md).
+    // challenge (docs/pcs.md).
     writer.send_root(&committed1.root);
     writer.send(committed1.ood.into());
 
     // 2. The bus's and the constraints' challenges, as the verifier draws them (`verifier::bus_challenges`, squared in
     // E as the verifier squares them).
-    let fs = config.variant.fs;
-    let (alphas, beta, gamma, eq_first) = bus_challenges(fs, &mut writer);
+    let (alphas, beta, gamma, eq_first) = bus_challenges(&mut writer);
     let alphas: Vec<F192> = alphas.into_iter().map(F192::from).collect();
     let (beta, gamma) = (F192::from(beta), F192::from(gamma));
 
     // 3. Flock on the Keccak-f block, one block a SHA3 row (`flock.rs`), the walked (structured) terminal.
     {
         let log_n = leanvm_statement::layout::KECCAK_R1CS_LOG_SIZE + trace.heights[leanvm_statement::layout::OP_SHA3];
-        let out = super::flock::prove(&mut writer, &flock, config.variant, log_n, eq_first)?;
-        drop(flock);
-        report.notes.push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
+        let out = super::flock::prove(&mut writer, flock, config.variant, log_n, Some(eq_first))?;
+        report
+            .notes
+            .push(format!("Flock's zerocheck and lincheck: {:.3} s", out.reduction_secs));
         for (stage, secs) in std::mem::take(&mut *flock::zerocheck::skip::STAGES.lock().expect("the stages")) {
-            report.notes.push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));
+            report
+                .notes
+                .push(format!("  the skip's zerocheck, {stage}: {secs:.3} s"));
         }
         clock.lap(&mut report, "Flock: zerocheck, lincheck, slices");
     }
@@ -242,7 +280,10 @@ pub fn prove_streaming(
     let layout = shape.heap();
     let heap_values = heap_of(trace, &bus, &layout)?;
     let root = expected_root(&bus, trace.log_bytecode);
-    report.checks.push(("bus: the heap's root is the state boundary's ratio (push = pull)".into(), heap_values[1] == root));
+    report.checks.push((
+        "bus: the heap's root is the state boundary's ratio (push = pull)".into(),
+        heap_values[1] == root,
+    ));
     if heap_values[1] != root {
         return Err("the bus does not balance: the heap's root is not fp(final) / fp(initial)".into());
     }
@@ -269,7 +310,9 @@ pub fn prove_streaming(
 
     // 5. The quotients.
     let tree = quotients::tree(&heap_novel);
-    report.quotients.push(("tree".into(), tree.degree, tree.count, layout.h + 1));
+    report
+        .quotients
+        .push(("tree".into(), tree.degree, tree.count, layout.h + 1));
     clock.lap(&mut report, "quotient: tree");
     // The tables' leaves and `Q_W`'s tables' parts, every stage of all of them in the same dispatches; then the
     // memory's and the bytecode's leaves and `Q_W`'s public part, whose columns are long.
@@ -289,7 +332,10 @@ pub fn prove_streaming(
     for (&(index, kind, r), r_novel) in blocks.iter().zip(&r_novels) {
         let n = 1u64 << r;
         let (name, q) = match kind {
-            Leaves::Memory => ("leaf: memory".to_string(), quotients::memory_leaf(trace, &c1, &setup, &bus, r_novel, n - 1)),
+            Leaves::Memory => (
+                "leaf: memory".to_string(),
+                quotients::memory_leaf(trace, &c1, &setup, &bus, r_novel, n - 1),
+            ),
             Leaves::Bytecode => (
                 "leaf: bytecode".to_string(),
                 quotients::bytecode_leaf(trace, &c1, &setup, &bus, r_novel, n - 1),
@@ -316,13 +362,18 @@ pub fn prove_streaming(
     let mut constraint_parts: Vec<Quotient> = batched.collect();
     constraint_parts.push(quotients::public_part(trace, &c1, parts.publics, lines));
     let constraint = quotients::sum_parts(constraint_parts, constraint_count(&shape));
-    report
-        .quotients
-        .push(("constraints Q_W".into(), constraint.degree, constraint.count, quotients::extension_vars(constraint.count, r_w)));
+    report.quotients.push((
+        "constraints Q_W".into(),
+        constraint.degree,
+        constraint.count,
+        quotients::extension_vars(constraint.count, r_w),
+    ));
     clock.lap(&mut report, "quotient: constraints");
     for (name, degree, count, _) in &report.quotients {
         if *degree >= *count as i64 {
-            return Err(format!("{name}: degree {degree} is not below the verifier's count {count}"));
+            return Err(format!(
+                "{name}: degree {degree} is not below the verifier's count {count}"
+            ));
         }
     }
     // Past the quotients, C1's polynomials are not read again (the values at t read the stacks): freed
@@ -346,7 +397,11 @@ pub fn prove_streaming(
             (&constraint, &constraint_sizes[..], Box::new(Column::ConstraintQuotient)),
         ];
         for ((block, q), (_, sizes)) in leaf_quotients.iter().zip(&leaf_sizes) {
-            all.push((q, sizes, Box::new(move |chunk| Column::LeafQuotient { block: *block, chunk })));
+            all.push((
+                q,
+                sizes,
+                Box::new(move |chunk| Column::LeafQuotient { block: *block, chunk }),
+            ));
         }
         for (q, sizes, column) in &all {
             for chunk in 0..sizes.len() {
@@ -355,30 +410,46 @@ pub fn prove_streaming(
                 }
             }
         }
-        Stack::filled(StackLayout::new(&c2_columns(layout.h, &constraint_sizes, &leaf_sizes)), &fills)
+        Stack::filled(
+            StackLayout::new(&c2_columns(layout.h, &constraint_sizes, &leaf_sizes)),
+            &fills,
+        )
     };
     drop((heap_novel, tree, constraint, leaf_quotients));
     clock.lap(&mut report, "C2: chunks in basis B");
     if config.garbage {
         stack2.fill_unused(0xC2);
     }
-    let committed2 = opening::commit_keeping_codeword(&stack2.words, stack2.layout.vars);
-    report.stacks.push((Commitment::C2, stack2.placed(), stack2.layout.vars));
+    // With `low_memory`, `C2`'s codeword is not kept either (its opening encodes the rows its queries open again):
+    // −0.69 GB at π1's openings for about 25 ms on AVX2 (`docs/prover.md`).
+    stack2.commit(!config.low_memory);
+    let committed2 = stack2.committed();
+    report
+        .stacks
+        .push((Commitment::C2, stack2.placed(), stack2.layout.vars));
     clock.lap(&mut report, "C2: WHIR commit");
     writer.send_root(&committed2.root);
     writer.send(committed2.ood.into());
 
     // 7. The point and the values at it, in the verifier's order. π1-rec4: t with the ring switch's map's f_0 … f_3
     // (the verifier's; the prover's batch weights take the map from the verifier's replay below).
-    let t = F192::from(point_challenge(fs, &mut writer).0);
+    let t = F192::from(point_challenge(&mut writer).0);
     let digit_count = layout.h.max(r_w + 4) + 2;
-    let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x)).take(digit_count).collect();
+    let w: Vec<F192> = std::iter::successors(Some(t), |&x| Some(x * x + x))
+        .take(digit_count)
+        .collect();
     let mut sent_values: Vec<F192> = Vec::new();
     let weights = &bus.weights;
     for table in tables() {
         let tvars = &table_vars[table.opcode];
-        let b = |c: usize| stack1.k(Column::Table { table: table.opcode, column: c });
-        let at: Vec<F192> = parallel::map_collect(tvars.len(), |c| primitives::multilinear::mle_eval(b(c), &w[..tvars[c]]));
+        let b = |c: usize| {
+            stack1.k(Column::Table {
+                table: table.opcode,
+                column: c,
+            })
+        };
+        let at: Vec<F192> =
+            parallel::map_collect(tvars.len(), |c| primitives::multilinear::mle_eval(b(c), &w[..tvars[c]]));
         let mut sent = vec![false; table.width()];
         for c in sent_columns(&table) {
             sent_values.push(at[c]);
@@ -408,7 +479,9 @@ pub fn prove_streaming(
     let slots_at: Vec<F192> = setup.slots.iter().map(|s| eval_k(&s.b, &w[..lb])).collect();
     let bytecode_pull = beta
         + weights[2] * bytecode_final_at
-        + (0..16).filter(|&s| s != 2).fold(F192::ZERO, |acc, s| acc + weights[s] * slots_at[s]);
+        + (0..16)
+            .filter(|&s| s != 2)
+            .fold(F192::ZERO, |acc, s| acc + weights[s] * slots_at[s]);
     sent_values.extend([bytecode_final_at, bytecode_pull]);
     let heap_at = eval_limbs(stack2.limbs(Column::Heap), &w);
     let constraint_at = {
@@ -432,18 +505,18 @@ pub fn prove_streaming(
 
     // 8. ρ (π1-rec4: with the batch's λ and the map's f_4, f_5), then the combined claims: the verifier's own, on the
     // stream so far (`reduce_combined`, which reads nothing after ρ), the ring switch's weight as its 64 twisted terms.
-    let drawn_lambda = if fs.wide() {
-        Some(late_challenges(&mut writer).1)
-    } else {
-        writer.sample();
-        None
-    };
+    let lambda = F192::from(late_challenges(&mut writer).1);
     let combined: Vec<(Commitment, Combined<E>)> = {
-        let mut channel = KeccakChannel::new(seed, &writer.stream, Checks::collect());
+        let mut channel = ChainChannel::new(seed, &writer.stream, Checks::collect());
         let c = reduce_combined(&shape, statement_words(&public), &mut channel, config.variant)
             .map_err(|e| format!("{e:?}"))?;
-        channel.finish().map_err(|e| format!("the verifier reads the stream so far: {e:?}"))?;
-        report.checks.push(("the verifier's checks on the stream so far".into(), channel.checks.hold()));
+        channel
+            .finish()
+            .map_err(|e| format!("the verifier reads the stream so far: {e:?}"))?;
+        report.checks.push((
+            "the verifier's checks on the stream so far".into(),
+            channel.checks.hold(),
+        ));
         for (commitment, layout) in &c.layouts {
             let mine = match commitment {
                 Commitment::C1 => stack1.layout.vars,
@@ -451,37 +524,43 @@ pub fn prove_streaming(
                 Commitment::Setup => stack_f.layout.vars,
             };
             if mine != layout.vars {
-                return Err(format!("{commitment:?}: the verifier's stack has {} variables, the prover's {mine}", layout.vars));
+                return Err(format!(
+                    "{commitment:?}: the verifier's stack has {} variables, the prover's {mine}",
+                    layout.vars
+                ));
             }
         }
-        c.combined.iter().map(|(commitment, claim)| (*commitment, expand_ring(claim, &c.ring_map))).collect()
+        c.combined
+            .iter()
+            .map(|(commitment, claim)| (*commitment, expand_ring(claim, &c.ring_map)))
+            .collect()
     };
     clock.lap(&mut report, "claims: the verifier's combination");
 
     let stacks_of = |c: Commitment| -> (&Stack, &Committed) {
         match c {
-            Commitment::C1 => (&stack1, &committed1),
-            Commitment::C2 => (&stack2, &committed2),
-            Commitment::Setup => (&stack_f, &committed_f),
+            Commitment::C1 => (&stack1, committed1),
+            Commitment::C2 => (&stack2, committed2),
+            Commitment::Setup => (stack_f, committed_f),
         }
     };
     let weights: Vec<Weight> = combined
         .iter()
-        .map(|(c, claim)| Weight::with_slot_bits(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
+        .map(|(c, claim)| Weight::new(claim, &stacks_of(*c).0.layout, crate::verifier::QFLOCK_ROW_BITS))
         .collect();
     clock.lap(&mut report, "claims: weights");
     if config.check {
         for ((c, claim), weight) in combined.iter().zip(&weights) {
             let sum = weight.sum(&stacks_of(*c).0.words);
-            report
-                .checks
-                .push((format!("{c:?}: its {} relations, combined by ρ, hold", claim.relations), sum == F192::from(claim.value)));
+            report.checks.push((
+                format!("{c:?}: its {} relations, combined by ρ, hold", claim.relations),
+                sum == F192::from(claim.value),
+            ));
         }
         clock.lap(&mut report, "claims: the combined-claims check (test only)");
     }
 
     // 9. The point claims: the batching sumcheck.
-    let lambda = F192::from(drawn_lambda.unwrap_or_else(|| writer.sample()));
     let stacks: Vec<(&[F64], usize)> = combined
         .iter()
         .map(|(c, _)| {
@@ -489,28 +568,36 @@ pub fn prove_streaming(
             (&s.words[..], s.layout.vars)
         })
         .collect();
-    let (point, values) = if fs.paired_batch() {
-        // π1-rec3, π1-rec4: the batch two variables a round (SPEC.md §14.1), its claim the combined claims' values.
-        let target: F192 = combined
-            .iter()
-            .rev()
-            .fold(F192::ZERO, |acc, (_, claim)| acc * lambda + F192::from(claim.value));
-        super::batch::prove_pairs(&mut writer, &stacks, weights, lambda, target)?
-    } else {
-        super::batch::prove(&mut writer, &stacks, weights, lambda)?
-    };
+    // The batch two variables a round (docs/pi1.md), its claim the combined claims' values.
+    let target: F192 = combined
+        .iter()
+        .rev()
+        .fold(F192::ZERO, |acc, (_, claim)| acc * lambda + F192::from(claim.value));
+    let (point, values) = super::batch::prove_pairs(&mut writer, &stacks, weights, lambda, target)?;
     clock.lap(&mut report, "batching sumcheck");
     on_stream(&writer.stream);
     let mut openings = Vec::new();
+    // `C1` and `C2` opened once each, taken (their words, codeword and tree freed as the opening is done with them);
+    // `F` by reference (a given one serves later proofs).
+    let (mut stack1, mut stack2) = (Some(stack1), Some(stack2));
     for ((c, _), &value) in combined.iter().zip(&values) {
-        let (stack, committed) = stacks_of(*c);
-        let p = point[..stack.layout.vars].to_vec();
-        let proof = opening::open(&stack.words, committed, &p, value);
+        let taken = match c {
+            Commitment::C1 => stack1.take(),
+            Commitment::C2 => stack2.take(),
+            Commitment::Setup => None,
+        };
+        let committed = taken.as_ref().map_or(committed_f, |stack| stack.committed());
+        let p = point[..committed.n].to_vec();
+        let (root, ood, vars) = (committed.root, committed.ood, committed.n);
+        let proof = match taken {
+            Some(stack) => opening::open_owned(stack.into_committed(), &p, value),
+            None => opening::open(committed, &p, value),
+        };
         openings.push(OpeningProof {
             commitment: *c,
-            root: committed.root,
-            ood: committed.ood,
-            vars: committed.n,
+            root,
+            ood,
+            vars,
             point: p,
             value,
             proof,
@@ -518,10 +605,7 @@ pub fn prove_streaming(
     }
     clock.lap(&mut report, "openings: WHIR");
     report.stream_bytes = writer.stream.len();
-    report.opening_bytes = openings
-        .iter()
-        .map(|o| 24 * o.proof.stream.len() + o.proof.merkle.iter().map(merkle_bytes).sum::<usize>())
-        .collect();
+    report.opening_bytes = openings.iter().map(|o| o.proof.len()).collect();
     Ok((
         Proof {
             stream: writer.stream,
@@ -529,10 +613,6 @@ pub fn prove_streaming(
         },
         report,
     ))
-}
-
-fn merkle_bytes(paths: &fiat_shamir::merkle::PrunedMerklePaths) -> usize {
-    paths.leaf_data.iter().map(|row| 8 * row.len()).sum::<usize>() + 32 * paths.sibling_hashes.len()
 }
 
 /// Verify a proof: the verifier's `reduce` on the stream (its zero and nonzero checks held to account) and every
@@ -574,14 +654,19 @@ pub fn verify(
             Commitment::Setup => mine.root == roots.f && ood == roots.f_ood,
         };
         if !commitment_ok {
-            return Err(format!("{commitment:?}: the claim's commitment is not the stream's (or the contract's)"));
+            return Err(format!(
+                "{commitment:?}: the claim's commitment is not the stream's (or the contract's)"
+            ));
         }
-        let stack_vars = reduced.stack_vars.iter().find(|(c, _)| c == commitment).map(|&(_, v)| v);
+        let stack_vars = reduced
+            .stack_vars
+            .iter()
+            .find(|(c, _)| c == commitment)
+            .map(|&(_, v)| v);
         if stack_vars != Some(mine.vars) {
             return Err(format!("{commitment:?}: the claim's variables are not the stack's"));
         }
-        opening::verify(&mine.claim(), &opening::wire_proof(&mine.proof))
-            .map_err(|e| format!("{commitment:?}: WHIR rejects: {e:?}"))?;
+        opening::verify(&mine.claim(), &mine.proof).map_err(|e| format!("{commitment:?}: WHIR rejects: {e:?}"))?;
     }
     Ok(())
 }

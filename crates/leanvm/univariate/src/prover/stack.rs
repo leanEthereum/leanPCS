@@ -7,30 +7,46 @@
 use primitives::field::F64;
 use quotient::ntt::Fill;
 
+use super::opening::Committed;
 use crate::claims::Column;
 use crate::stacks::StackLayout;
 
 /// What a stack commits: whole lanes of `2^(vars - 6)` words, the stack's words past them zero.
 pub struct Stack {
     pub layout: StackLayout,
-    pub words: Vec<F64>,
+    pub words: StackWords,
+}
+
+/// A stack's words: its own, or moved into its commitment ([`Stack::commit`]), which holds them for its openings.
+pub enum StackWords {
+    Plain(Vec<F64>),
+    Committed(Committed),
+}
+
+impl std::ops::Deref for StackWords {
+    type Target = [F64];
+
+    fn deref(&self) -> &[F64] {
+        match self {
+            Self::Plain(words) => words,
+            Self::Committed(committed) => committed.words(),
+        }
+    }
+}
+
+impl std::ops::DerefMut for StackWords {
+    /// A committed stack's words are its commitment's: not written again.
+    fn deref_mut(&mut self) -> &mut [F64] {
+        match self {
+            Self::Plain(words) => words,
+            Self::Committed(_) => panic!("a committed stack's words are not written"),
+        }
+    }
 }
 
 impl Stack {
-    /// A zero stack of `layout`, as many whole lanes as its blocks need.
-    pub fn new(layout: StackLayout) -> Self {
-        let len = Self::len(&layout);
-        // Zeroed by the workers: one thread's `vec![F64::ZERO; len]` (a memset of C1's 620 MB at the reference
-        // shape, C2's 340 MB) took 12 and 6 ms.
-        Self {
-            layout,
-            words: quotient::ntt::zeros(len),
-        }
-    }
-
     /// The stack of `layout` with each `(column, limb, fill)`'s block filled (a column's `B` coefficients from its
-    /// novel ones, or its words), the rest zero: as [`Stack::new`] then the puts, but each word written once
-    /// (`quotient::ntt::filled_column`), not zeroed first (C1's and C2's zeroing took the workers 2.9 and 1.4 ms).
+    /// novel ones, or its words), the rest zero, each word written once (`quotient::ntt::filled_column`).
     pub fn filled(layout: StackLayout, fills: &[(Column, usize, Fill<'_>)]) -> Self {
         let jobs: Vec<(usize, usize, Fill)> = fills
             .iter()
@@ -40,7 +56,10 @@ impl Stack {
             })
             .collect();
         let words = quotient::ntt::filled_column(Self::len(&layout), &jobs);
-        Self { layout, words }
+        Self {
+            layout,
+            words: StackWords::Plain(words),
+        }
     }
 
     /// Words of a stack of `layout`: as many whole lanes of `2^(vars - 6)` as its blocks need.
@@ -49,13 +68,38 @@ impl Stack {
         (layout.words() as usize).div_ceil(lane).max(1) * lane
     }
 
-    /// Words placed (the blocks), as WHIR's verifier is told.
+    /// Commit to the stack (`opening::commit`, the codeword kept or not), its words moved into the commitment, which
+    /// the stack reads them from after.
+    pub fn commit(&mut self, keep_codeword: bool) {
+        let StackWords::Plain(words) = std::mem::replace(&mut self.words, StackWords::Plain(Vec::new())) else {
+            panic!("a stack is committed once");
+        };
+        self.words = StackWords::Committed(super::opening::commit(words, self.layout.vars, keep_codeword));
+    }
+
+    /// The stack's commitment ([`Self::commit`]).
+    pub fn committed(&self) -> &Committed {
+        match &self.words {
+            StackWords::Committed(committed) => committed,
+            StackWords::Plain(_) => panic!("the stack is not committed"),
+        }
+    }
+
+    /// The stack's commitment, taken ([`Self::commit`]).
+    pub fn into_committed(self) -> Committed {
+        match self.words {
+            StackWords::Committed(committed) => committed,
+            StackWords::Plain(_) => panic!("the stack is not committed"),
+        }
+    }
+
+    /// Words placed (the blocks).
     pub fn placed(&self) -> u64 {
         self.layout.words()
     }
 
     /// Fill the words past every block (inside the committed lanes) with pseudo-random words: nothing the verifier
-    /// checks may depend on them (`PROVER.md`, "the stacks' unused words").
+    /// checks may depend on them (`docs/pi1.md`).
     pub fn fill_unused(&mut self, seed: u64) {
         let placed = self.placed() as usize;
         let mut state = seed | 1;

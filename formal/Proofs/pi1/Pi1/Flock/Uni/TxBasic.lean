@@ -1,0 +1,84 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import KeccakVmProofs.UniStatement.FlockFacts
+public import Pi1.Rounds.FlockInterface
+public import Pi1.Flock.Core.Leanvm
+public import Pi1.Rounds.Pairs
+
+@[expose] public section
+
+/-!
+# The transcription lemmas' common ground
+
+The bridge between the code's indexing (a cube point as a number, low bit first; a point as a `List`, read by
+`getD`) and the soundness proof's (`Cube n`, points `Fin n → E`):
+
+* `sqn_eq`: `k` squarings are the `2^k`-th power;
+* `ptOf p n`: a list as a point of `E^n`; `sliceOf s`: a list as a table on the cube;
+* `cubeFin_val`, `cubeFin_append_val`, `sum_range_eq_sum_cube`: cube points as numbers;
+* `cubeEq_cubeFin`: the code's `eq` on a cube point's bits is `eqP` (characteristic two).
+
+Nothing here evaluates `E` in the kernel: every fact is algebra or a rewrite.
+-/
+
+namespace Pi1.Flock.Uni
+
+open KeccakVmProofs.UniStatement Pi1.Rounds Spec.Field Finset LeanPcs.Field
+
+/-! ## Powers -/
+
+/-- **`k` squarings are the `2^k`-th power.** -/
+theorem sqn_eq : ∀ (x : E) (k : ℕ), sqn x k = x ^ 2 ^ k
+  | x, 0 => by simp [sqn]
+  | x, k + 1 => by
+    rw [sqn, sqn_eq (x * x) k, ← pow_two, ← pow_mul, pow_succ']
+
+/-! ## Points and cube points -/
+
+/-- A list as a point of `E^n`: coordinate `i` is entry `i` (`0` past the end). -/
+def ptOf (p : List E) (n : ℕ) : Fin n → E := fun i ↦ p.getD i.val 0
+
+/-- A cube point as a number: its bits, low first. -/
+theorem cubeFin_val {n : ℕ} (b : Cube n) :
+    ((cubeFin n b : Fin (2 ^ n)) : ℕ) = ∑ i : Fin n, (if b i then 1 else 0) * 2 ^ (i : ℕ) := by
+  simp only [cubeFin, Equiv.trans_apply, Equiv.arrowCongr_apply, Equiv.refl_symm,
+    Equiv.refl_apply, Function.comp, finFunctionFinEquiv_apply]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  cases b i <;> rfl
+
+/-- A split cube point as a number: the low block, then `2^a` times the high block. -/
+theorem cubeFin_append_val {a b : ℕ} (x : Cube a) (y : Cube b) :
+    ((cubeFin (a + b) (Fin.append x y) : Fin (2 ^ (a + b))) : ℕ) =
+      (cubeFin a x : ℕ) + 2 ^ a * (cubeFin b y : ℕ) := by
+  rw [cubeFin_val, cubeFin_val, cubeFin_val, Fin.sum_univ_add, Finset.mul_sum]
+  simp only [Fin.append_left, Fin.append_right, Fin.val_castAdd, Fin.val_natAdd, pow_add]
+  congr 1
+  refine Finset.sum_congr rfl fun j _ ↦ ?_
+  ring
+
+/-- A sum over the numbers below `2^n` is a sum over the cube. -/
+theorem sum_range_eq_sum_cube {M : Type*} [AddCommMonoid M] (n : ℕ) (f : ℕ → M) :
+    ∑ i ∈ range (2 ^ n), f i = ∑ b : Cube n, f (cubeFin n b) := by
+  rw [← Fin.sum_univ_eq_sum_range]
+  exact (Fintype.sum_equiv (cubeFin n) _ _ fun _ ↦ rfl).symm
+
+/-- **The code's `eq` on a cube point's bits** (`cubeEq`, `Π_k (1 + p_k + x_k)`) is `eqP`. -/
+theorem cubeEq_cubeFin (p : List E) {n : ℕ} (b : Cube n) :
+    cubeEq p n (cubeFin n b) = eqP (ptOf p n) b := by
+  rw [cubeEq, eqP, ← Fin.prod_univ_eq_prod_range]
+  refine Finset.prod_congr rfl fun i _ ↦ ?_
+  rw [testBit_cubeFin]
+  have h2 := LeanPcs.Field.two_eq_zero_E
+  cases b i
+  · simp only [Bool.false_eq_true, ↓reduceIte, add_zero, eq1_false, ptOf, sub_eq_add_E]
+  · simp only [↓reduceIte, eq1_true, ptOf]
+    linear_combination h2
+
+/-- **A list's entries at a cube point's number** (`s.getD`), as a table on the cube: the slices'
+`ŝ(cy)`. -/
+def sliceOf (s : List E) {n : ℕ} (cy : Cube n) : E := s.getD (cubeFin n cy) 0
+
+end Pi1.Flock.Uni
+
+end

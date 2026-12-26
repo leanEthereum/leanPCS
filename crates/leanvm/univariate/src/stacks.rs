@@ -1,6 +1,6 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! Where every column sits in its commitment's stack (SPEC.md §3), and the weight a claim's terms put on the stack:
-//! what the batching sumcheck of the point claims' encoding evaluates at its end point (SPEC.md §8).
+//! Where every column sits in its commitment's stack (docs/pi1.md), and the weight a claim's terms put on the stack:
+//! what the batching sumcheck of the point claims' encoding evaluates at its end point (docs/pi1.md).
 //!
 //! A stack is a K-table of `2^vars` words, its MLE over `vars` variables (low first). A column of `2^v` words sits in
 //! an aligned block at `offset` (largest first): its word `i` is the stack's `offset + i`. An E-valued column is three
@@ -37,7 +37,8 @@ impl StackLayout {
             blocks.push((column, limb, vars, offset));
             offset += 1 << vars;
         }
-        let vars = (64 - (offset.max(2) - 1).leading_zeros() as usize).max(15);
+        // At least leanPCS's smallest stack (`2^16` words): a smaller one has no table.
+        let vars = (64 - (offset.max(2) - 1).leading_zeros() as usize).max(pcs_claim::lean_pcs::MIN_VARIABLES);
         Self { vars, blocks }
     }
 

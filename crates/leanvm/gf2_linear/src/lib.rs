@@ -5,7 +5,8 @@
 //!
 //! A map is its 192 × 192 bit matrix, as 24 × 24 blocks of 8 × 8 bits (input byte `i` to output byte `o`). One
 //! element at a time it is 24 byte tables, `L(x) = Σ_i T_i[byte_i(x)]`; eight at a time, with GFNI, each block is one
-//! `vgf2p8affineqb` lane, on the eight elements' byte `i`.
+//! `vgf2p8affineqb` lane, on the eight elements' byte `i` (on 512-bit registers with AVX-512, on 256-bit ones with
+//! AVX2).
 
 use primitives::field::F192;
 
@@ -14,13 +15,7 @@ pub struct Linear<const N: usize> {
     tables: Vec<[[F192; N]; 256]>,
     /// Map `n`'s blocks from input byte `i` to output bytes `8h..8h + 8`, as `vgf2p8affineqb` matrices (one qword per
     /// output byte): `affine[n][i][h]`.
-    #[cfg(all(
-        target_arch = "x86_64",
-        target_feature = "gfni",
-        target_feature = "avx512f",
-        target_feature = "avx512bw",
-        target_feature = "avx512vbmi"
-    ))]
+    #[cfg(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2"))]
     affine: Vec<[[[u64; 8]; 3]; 24]>,
 }
 
@@ -55,13 +50,7 @@ impl<const N: usize> Linear<N> {
         }
         Self {
             tables,
-            #[cfg(all(
-                target_arch = "x86_64",
-                target_feature = "gfni",
-                target_feature = "avx512f",
-                target_feature = "avx512bw",
-                target_feature = "avx512vbmi"
-            ))]
+            #[cfg(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2"))]
             affine: (0..N).map(|n| affine_blocks(&images, n)).collect(),
         }
     }
@@ -81,34 +70,15 @@ impl<const N: usize> Linear<N> {
         acc
     }
 
-    /// The maps at eight elements.
+    /// The maps at eight elements: [`Self::at8_limbs`] on their limbs.
     #[inline]
     pub fn at8(&self, x: &[F192; 8]) -> [[F192; 8]; N] {
-        #[cfg(all(
-            target_arch = "x86_64",
-            target_feature = "gfni",
-            target_feature = "avx512f",
-            target_feature = "avx512bw",
-            target_feature = "avx512vbmi"
-        ))]
-        {
-            // SAFETY: the kernel's target features are enabled at compile time.
-            unsafe { self.at8_gfni(x) }
-        }
-        #[cfg(not(all(
-            target_arch = "x86_64",
-            target_feature = "gfni",
-            target_feature = "avx512f",
-            target_feature = "avx512bw",
-            target_feature = "avx512vbmi"
-        )))]
-        {
-            let each: [[F192; N]; 8] = std::array::from_fn(|e| self.at(x[e]));
-            std::array::from_fn(|n| std::array::from_fn(|e| each[e][n]))
-        }
+        let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
+        let out = self.at8_limbs(&limbs);
+        std::array::from_fn(|n| std::array::from_fn(|e| F192::new(out[n][0][e], out[n][1][e], out[n][2][e])))
     }
 
-    /// [`Self::at8`] limb by limb: `limbs[h][e]` is limb `h` of element `e`, and so is the output's (`out[n][h][e]`).
+    /// The maps at eight elements, limb by limb: `limbs[h][e]` is limb `h` of element `e`, and so is the output's (`out[n][h][e]`).
     #[inline]
     pub fn at8_limbs(&self, limbs: &[[u64; 8]; 3]) -> [[[u64; 8]; 3]; N] {
         #[cfg(all(
@@ -122,35 +92,31 @@ impl<const N: usize> Linear<N> {
             // SAFETY: the kernel's target features are enabled at compile time.
             unsafe { self.at8_limbs_gfni(limbs) }
         }
-        #[cfg(not(all(
+        #[cfg(all(
             target_arch = "x86_64",
             target_feature = "gfni",
-            target_feature = "avx512f",
-            target_feature = "avx512bw",
-            target_feature = "avx512vbmi"
-        )))]
+            target_feature = "avx2",
+            not(all(
+                target_feature = "avx512f",
+                target_feature = "avx512bw",
+                target_feature = "avx512vbmi"
+            ))
+        ))]
         {
-            let each: [[F192; N]; 8] = std::array::from_fn(|e| self.at(F192::new(limbs[0][e], limbs[1][e], limbs[2][e])));
-            std::array::from_fn(|n| std::array::from_fn(|h| std::array::from_fn(|e| [each[e][n].c0, each[e][n].c1, each[e][n].c2][h])))
+            // SAFETY: the kernel's target features are enabled at compile time.
+            unsafe { self.at8_limbs_avx2(limbs) }
+        }
+        #[cfg(not(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2")))]
+        {
+            let each: [[F192; N]; 8] =
+                std::array::from_fn(|e| self.at(F192::new(limbs[0][e], limbs[1][e], limbs[2][e])));
+            std::array::from_fn(|n| {
+                std::array::from_fn(|h| std::array::from_fn(|e| [each[e][n].c0, each[e][n].c1, each[e][n].c2][h]))
+            })
         }
     }
 
-    #[cfg(all(
-        target_arch = "x86_64",
-        target_feature = "gfni",
-        target_feature = "avx512f",
-        target_feature = "avx512bw",
-        target_feature = "avx512vbmi"
-    ))]
-    #[inline]
-    unsafe fn at8_gfni(&self, x: &[F192; 8]) -> [[F192; 8]; N] {
-        let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
-        // SAFETY: the caller's target features.
-        let out = unsafe { self.at8_limbs_gfni(&limbs) };
-        std::array::from_fn(|n| std::array::from_fn(|e| F192::new(out[n][0][e], out[n][1][e], out[n][2][e])))
-    }
-
-    /// [`Self::at8`] by `vgf2p8affineqb`: the eight elements' limbs transposed so that qword lane `l` of limb `h`'s
+    /// [`Self::at8_limbs`] by `vgf2p8affineqb`: the eight elements' limbs transposed so that qword lane `l` of limb `h`'s
     /// register holds byte `l` of the eight elements, then per input byte `i` (broadcast) and output limb `h`, one
     /// affine product by the blocks from byte `i` to the limb's eight bytes; the sums transposed back.
     #[cfg(all(
@@ -201,15 +167,94 @@ impl<const N: usize> Linear<N> {
     }
 }
 
-/// Map `n`'s blocks as `vgf2p8affineqb` matrices: from input byte `i`, the qword for output byte `8h + l` has, in its
-/// byte `7 - k`, the input bits `m` that output bit `k` reads.
 #[cfg(all(
     target_arch = "x86_64",
     target_feature = "gfni",
-    target_feature = "avx512f",
-    target_feature = "avx512bw",
-    target_feature = "avx512vbmi"
+    target_feature = "avx2",
+    not(all(
+        target_feature = "avx512f",
+        target_feature = "avx512bw",
+        target_feature = "avx512vbmi"
+    ))
 ))]
+impl<const N: usize> Linear<N> {
+    /// [`Linear::at8_limbs`] by `vgf2p8affineqb` on 256-bit registers (this repository's AVX2 + GFNI port of the
+    /// AVX-512 kernel): each limb's eight words byte-transposed (unpacks), then per input byte `i` (broadcast) and
+    /// output limb `h`, two affine products by the blocks from byte `i` to the limb's bytes `0..4` and `4..8`; the
+    /// sums transposed back. Rather than 24 lookups of the byte tables an element.
+    #[inline]
+    unsafe fn at8_limbs_avx2(&self, x: &[[u64; 8]; 3]) -> [[[u64; 8]; 3]; N] {
+        use std::arch::x86_64::*;
+        // SAFETY: the caller has the target features; every load and store is of four qwords of an 8-qword array.
+        unsafe {
+            let bytes = x.map(|limb| transpose_bytes(&limb));
+            let mut out = [[[0u64; 8]; 3]; N];
+            for (n, out) in out.iter_mut().enumerate() {
+                let blocks = &self.affine[n];
+                let mut acc = [[_mm256_setzero_si256(); 2]; 3];
+                for i in 0..24 {
+                    let src = _mm256_set1_epi64x(bytes[i / 8][i % 8] as i64);
+                    for (h, acc) in acc.iter_mut().enumerate() {
+                        for (half, acc) in acc.iter_mut().enumerate() {
+                            let m = _mm256_loadu_si256(blocks[i][h][4 * half..].as_ptr().cast());
+                            *acc = _mm256_xor_si256(*acc, _mm256_gf2p8affine_epi64_epi8::<0>(src, m));
+                        }
+                    }
+                }
+                for (h, acc) in acc.into_iter().enumerate() {
+                    let mut words = [0u64; 8];
+                    _mm256_storeu_si256(words.as_mut_ptr().cast(), acc[0]);
+                    _mm256_storeu_si256(words[4..].as_mut_ptr().cast(), acc[1]);
+                    out[h] = transpose_bytes(&words);
+                }
+            }
+            out
+        }
+    }
+}
+
+/// The 8 × 8 byte transpose: byte `e` of word `l` of the result is byte `l` of word `e`, by SSE2 unpacks.
+#[cfg(all(
+    target_arch = "x86_64",
+    target_feature = "gfni",
+    target_feature = "avx2",
+    not(all(
+        target_feature = "avx512f",
+        target_feature = "avx512bw",
+        target_feature = "avx512vbmi"
+    ))
+))]
+#[inline(always)]
+fn transpose_bytes(w: &[u64; 8]) -> [u64; 8] {
+    use std::arch::x86_64::*;
+    // SAFETY: SSE2 is in every x86_64 target; the stores are of two words of `out`.
+    unsafe {
+        let r: [__m128i; 8] = std::array::from_fn(|i| _mm_cvtsi64_si128(w[i] as i64));
+        // Words 2k, 2k + 1 interleaved by bytes; then four words' bytes 0..4 and 4..8; then all eight's, two a register.
+        let x: [__m128i; 4] = std::array::from_fn(|k| _mm_unpacklo_epi8(r[2 * k], r[2 * k + 1]));
+        let y = [
+            _mm_unpacklo_epi16(x[0], x[1]),
+            _mm_unpackhi_epi16(x[0], x[1]),
+            _mm_unpacklo_epi16(x[2], x[3]),
+            _mm_unpackhi_epi16(x[2], x[3]),
+        ];
+        let z = [
+            _mm_unpacklo_epi32(y[0], y[2]),
+            _mm_unpackhi_epi32(y[0], y[2]),
+            _mm_unpacklo_epi32(y[1], y[3]),
+            _mm_unpackhi_epi32(y[1], y[3]),
+        ];
+        let mut out = [0u64; 8];
+        for (k, z) in z.iter().enumerate() {
+            _mm_storeu_si128(out[2 * k..].as_mut_ptr().cast(), *z);
+        }
+        out
+    }
+}
+
+/// Map `n`'s blocks as `vgf2p8affineqb` matrices: from input byte `i`, the qword for output byte `8h + l` has, in its
+/// byte `7 - k`, the input bits `m` that output bit `k` reads.
+#[cfg(all(target_arch = "x86_64", target_feature = "gfni", target_feature = "avx2"))]
 fn affine_blocks<const N: usize>(images: &[[F192; N]], n: usize) -> [[[u64; 8]; 3]; 24] {
     let bit = |x: F192, b: usize| ([x.c0, x.c1, x.c2][b / 64] >> (b % 64)) & 1;
     std::array::from_fn(|i| {
@@ -255,10 +300,14 @@ mod tests {
                 };
                 assert_eq!(map.at(xk), [direct(&a), direct(&b[..17])]);
                 assert_eq!([eight[0][k], eight[1][k]], map.at(xk));
-                let limbs: [[u64; 8]; 3] = std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
+                let limbs: [[u64; 8]; 3] =
+                    std::array::from_fn(|h| std::array::from_fn(|e| [x[e].c0, x[e].c1, x[e].c2][h]));
                 let by_limbs = map.at8_limbs(&limbs);
                 for n in 0..2 {
-                    assert_eq!(F192::new(by_limbs[n][0][k], by_limbs[n][1][k], by_limbs[n][2][k]), eight[n][k]);
+                    assert_eq!(
+                        F192::new(by_limbs[n][0][k], by_limbs[n][1][k], by_limbs[n][2][k]),
+                        eight[n][k]
+                    );
                 }
             }
         }

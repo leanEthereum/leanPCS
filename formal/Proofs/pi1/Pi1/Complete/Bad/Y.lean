@@ -1,0 +1,58 @@
+-- New here: the bad edges the slots' degenerate point draws leave, and their count.
+module
+
+public import Pi1.Complete.Bad.Y.Walk
+public import Pi1.Complete.Bad.Y.Edge
+public import Pi1.Complete.Bad.Y.Last
+public import Pi1.Complete.Bad.Y.Sponge
+public import Pi1.Complete.Bad.Y.Hits
+public import Pi1.Complete.Bad.Bus.Coll
+
+/-!
+# The slots' degenerate point draws leave a bad edge
+
+The deterministic core's degenerate challenges are `Glue.Bad = BadBetaAt ∨ BadYAt`. The second, the slots' point
+draw (`Glue.Stages.BadY`: `t` a root of `Z_bad = (y_0 + X)(y_0 + p_0)`, `p_0` Flock's point's first coordinate), leaves
+a bad edge of `YCol` on every outcome of the experiment (`hitsY`): `p_0` is read off the point draw's own sponge
+chain, walked back through the older edges to its first input (`Walk`, `Edge`, `Sponge`, `Last`, `Hits`).
+
+**`yEdges_exist`**: the edges `YEdge` and the chain breaks `CapOutColl`, sparse with `2^1437 + L · 2^1281`; a
+degenerate point draw for the slots leaves one of them, a binding collision (`BindColl`) or a broken capacity chain
+(`CapChain`). With the bus draw's bad edges they bound the glue's degenerate challenges (`Pi1.Complete.Final`'s
+`badBound2_glue`).
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Bad
+
+open OracleComp OracleSpec LeanPcs.Complete
+open Spec.Field Spec Security.Pi1 LeanPcs.Field
+
+-- The bound's constants are powers of two past the default exponent threshold (256).
+set_option exponentiation.threshold 2048 in
+/-- **The `y` edges in the form `BadYBound` takes**: `YEdge` and the chain breaks `CapOutColl`, sparse with
+`2^1437 + L · 2^1281`; a degenerate point draw for the slots leaves one of them, a binding collision (`BindColl`) or a
+broken capacity chain (`CapChain`). -/
+theorem yEdges_exist : ∃ YE : Deployment → EdgeBad, (∀ d, SparseLen (YE d) fun L ↦ 2 ^ 1437 + L * 2 ^ 1281) ∧
+    HitsD Glue.BadYAt fun d E x y ↦ YE d E x y ∨ BindColl E x y ∨ CapChain E x y := by
+  refine ⟨fun d E x y ↦ YEdge d.shape E x y ∨ CapOutColl E x y,
+    fun d ↦ ((sparse_yEdge d.shape).or sparseLen_capOutColl).mono fun L ↦ ?_, ?_⟩
+  · have h1 : (2 : ℕ) ^ 1433 + 2 * 2 ^ 1088 ≤ 2 ^ 1437 := by norm_num
+    have h2 : (2 : ℕ) * 2 ^ 1088 ≤ 2 ^ 1281 := by norm_num
+    have h3 := Nat.mul_le_mul_left L h2
+    generalize (2 : ℕ) ^ 1088 = c at h1 h2 h3 ⊢
+    generalize (2 : ℕ) ^ 1433 = a at h1 ⊢
+    generalize (2 : ℕ) ^ 1437 = b at h1 ⊢
+    generalize (2 : ℕ) ^ 1281 = e at h2 h3 ⊢
+    nlinarith
+  · intro deployment hd adversary Q hQ hQs r hr hv hbad
+    refine SomeBad.mono ?_ (hitsY deployment hd adversary Q hQ hQs r hr hv hbad)
+    rintro E x y (h | h | h)
+    · exact Or.inl (Or.inl h)
+    · exact Or.inr (Or.inr h)
+    · exact Or.inl (Or.inr h)
+
+end Pi1.Complete.Bad
+
+end

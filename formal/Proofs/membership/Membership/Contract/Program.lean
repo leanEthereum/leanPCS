@@ -1,0 +1,332 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The program transcribes `quotient::v5z::verifier::reduce`
+-- (crates/membership/quotient/src/v5z/verifier.rs), `scalar::inverse` (crates/membership/quotient/src/scalar.rs) and
+-- the recorder's smart constructors (crates/membership/evm/src/record.rs, `Sym`'s `Add`, `Mul`, `frobenius`).
+module
+
+public import Membership.Contract.Eval
+
+/-!
+# The verifier's reduction, read off the deployed graph
+
+`quotient::v5z::verifier::reduce` again, over node indices: every operation the Rust verifier does on its scalars,
+after its transcript reads, is looked up in the deployed graph (`Base.Evm.look` in `nodeIndex`), after the folds the
+recorder does on constants (`Base.Evm.add`, `Base.Evm.mul`, `frob`: constants fold, `0` and `1` drop, `x + x = 0`,
+operands ordered). The program is
+`reduceIds`. `reduceIds_eq` checks, by evaluation in the kernel, that it finds every node it asks for and that the
+points and values of the three claims the contract returns are, node for node, the program's; `checkId_eq`, that the
+node it requires nonzero is the program's `all · s · Z'(s)`. The constants are written out (`tauK`, `pinPointsK`, …);
+`Constants.lean` proves them the statement's.
+
+Nothing here is trusted: a node the program asks for and the graph lacks makes `reduceIds` `none` and
+`reduceIds_eq` fail.
+-/
+
+@[expose] public section
+
+namespace Membership.Contract.Program
+
+open Spec Spec.Evm Spec.Field Base.Evm
+
+/-! ## Constants -/
+
+/-- `rows_vanishing(23)`'s coefficients `τ₀ … τ₂₂`. -/
+def tauK : List K := [K.ofLane 12574829467031319600, K.ofLane 5412467898386589124, K.ofLane 376418937769132462,
+  K.ofLane 12807901542430970830, K.ofLane 16874527197428644132, K.ofLane 761358524559585181,
+  K.ofLane 16944651310356736696, K.ofLane 13450852293578251329, K.ofLane 16504180293718936755,
+  K.ofLane 12929083807067838750, K.ofLane 2294489027496840849, K.ofLane 5339217141573596510,
+  K.ofLane 18301408546150464634, K.ofLane 6531211566752151411, K.ofLane 17131653214840492612,
+  K.ofLane 6868745207040840145, K.ofLane 12861222185595957664, K.ofLane 5110855267711007986,
+  K.ofLane 17145096228969496078, K.ofLane 5980824841849896569, K.ofLane 17296736649452092676,
+  K.ofLane 6302990251345341097, K.ofLane 1]
+
+/-- The pins' points `p_k = point(2k + 1)`. -/
+def pinPointsK : List K := [K.ofLane 1, K.ofLane 1858076378458151939, K.ofLane 11637837820279650197,
+  K.ofLane 13279093613986655127, K.ofLane 6753221685647269129, K.ofLane 4931852572726296843,
+  K.ofLane 18174738647891815069, K.ofLane 16568903688902243999]
+
+/-- The pins' Lagrange weights `λ_k`. -/
+def pinWeightsK : List K := [K.ofLane 4931852572726296843, K.ofLane 4931852572726296843,
+  K.ofLane 4931852572726296843, K.ofLane 4931852572726296843, K.ofLane 4931852572726296843,
+  K.ofLane 4931852572726296843, K.ofLane 4931852572726296843, K.ofLane 4931852572726296843]
+
+/-- `λ_k v_k` of the constant anchors `k = 6, 7` (`v = 1, 3`). -/
+def pinConstK (k : Nat) : K := if k = 6 then K.ofLane 4931852572726296843 else K.ofLane 14741300111377662749
+
+/-- `γ + 1 = point(2^23) + 1`. -/
+def gammaK : K := K.ofLane 16795880002821687769
+
+/-- `Y³ = Y + 1`. -/
+def y3E : E := ⟨K.ofLane 1, K.ofLane 1, K.ofLane 0⟩
+
+/-- The limb coordinates `ε₀ = Y²/(1 + Y²)`, `ε₁ = Y/(1 + Y)` and their scale `1/((1 + Y)(1 + Y²))`. -/
+def e0E : E := ⟨K.ofLane 1, K.ofLane 1, K.ofLane 0⟩
+def e1E : E := ⟨K.ofLane 1, K.ofLane 1, K.ofLane 1⟩
+def scaleE : E := ⟨K.ofLane 1, K.ofLane 1, K.ofLane 1⟩
+
+/-! ## Looking up nodes -/
+
+/-- `Sym::frobenius`: a constant folds (in any index of the nodes). -/
+def frob (ix : Base.Evm.Index) (a : Nat) : Option Nat :=
+  match constAt ix a with
+  | some x => cnst ix (E.frobenius x)
+  | none => look ix (.frob a)
+
+/-! ## The leaves -/
+
+/-- The leaves, as the transcript leaves them: the constants one and zero, the statement's five `K`-words, the
+challenges `α, s, t, r`, the values `X, C, S, next_u, next_v`. -/
+structure Leaves where
+  one : Nat
+  zero : Nat
+  s : List Nat
+  alpha : Nat
+  sp : Nat
+  x : Nat
+  c : Nat
+  sum : Nat
+  nu : Nat
+  nv : Nat
+  tc : Nat
+  r : Nat
+  deriving Repr, DecidableEq
+
+/-- The deployed graph's leaves. -/
+def leaves₀ : Leaves :=
+  { one := 1, zero := 2, s := [3, 4, 5, 6, 7], alpha := 12, sp := 17, x := 18, c := 19, sum := 20,
+    nu := 21, nv := 22, tc := 24, r := 26 }
+
+/-! ## The arithmetic of `reduce` -/
+
+/-- `w_0 .. w_n`: `w_{k+1} = w_k^2 + w_k`. -/
+def wChain (t : Nat) : Nat → Option (List Nat)
+  | 0 => some [t]
+  | n + 1 => do
+    let ws ← wChain t n
+    let w := ws.getLastD 0
+    let sq ← mul nodeIndex w w
+    let w' ← add nodeIndex sq w
+    pure (ws ++ [w'])
+
+/-- A fold of `reduce`, over a list of indices. -/
+def foldO (f : Nat → Nat → Option Nat) : Nat → List Nat → Option Nat
+  | acc, [] => some acc
+  | acc, k :: ks => do
+    let acc' ← f acc k
+    foldO f acc' ks
+
+/-- A map of `reduce`, over a list of indices. -/
+def mapO (f : Nat → Option Nat) : List Nat → Option (List Nat)
+  | [] => some []
+  | k :: ks => do
+    let r ← f k
+    let rs ← mapO f ks
+    pure (r :: rs)
+
+/-- `scalar::inverse`: `x^-1 = m · N^(2^64 - 2)`, `m = σ(x) σ²(x)`, `N = x m`. -/
+def inverse (x : Nat) : Option Nat := inverseWith nodeIndex (frob nodeIndex) x
+
+/-- The prefix products: `prefix[i]` the product of the first `i` values. -/
+def prefixes : Nat → List Nat → Option (List Nat)
+  | acc, [] => some [acc]
+  | acc, d :: ds => do
+    let acc' ← mul nodeIndex acc d
+    let rest ← prefixes acc' ds
+    pure (acc :: rest)
+
+/-- The inverses, from the last: `inverses[i] = running · prefix[i]`, then `running ·= d_i`. The pairs
+`(prefix[i], d_i)` come last first; the result too. -/
+def backInv : Nat → List (Nat × Nat) → Option (List Nat)
+  | _, [] => some []
+  | running, (p, d) :: rest => do
+    let inv ← mul nodeIndex running p
+    let running' ← mul nodeIndex running d
+    let tail ← backInv running' rest
+    pure (inv :: tail)
+
+/-- What the first stage of `reduce` leaves: the `w` chain (`w_23 = Z'(s)`), `ζ = Z'(s) s`, `γ`, `D_u`, `D_v` and
+their product. -/
+structure StageA where
+  w : List Nat
+  zeta : Nat
+  gamma : Nat
+  du : Nat
+  dv : Nat
+  dd : Nat
+  deriving Repr, DecidableEq
+
+/-- `reduce`, up to the denominators. -/
+def stageA (L : Leaves) : Option StageA := do
+  let w ← wChain L.sp 23
+  let zeta ← mul nodeIndex (w.getD 23 0) L.sp
+  let gamma ← cnst nodeIndex (ofK gammaK)
+  let as ← add nodeIndex L.alpha L.sp
+  let anu ← add nodeIndex L.alpha L.nu
+  let du ← mul nodeIndex as anu
+  let asg ← add nodeIndex as gamma
+  let anv ← add nodeIndex L.alpha L.nv
+  let dv ← mul nodeIndex asg anv
+  let dd ← mul nodeIndex du dv
+  pure { w, zeta, gamma, du, dv, dd }
+
+/-- What the second stage leaves: the denominators, their prefix products, their product and the value required
+nonzero. -/
+structure StageB where
+  dens : List Nat
+  pre : List Nat
+  all : Nat
+  check : Nat
+  deriving Repr, DecidableEq
+
+/-- `reduce`'s denominators (every `1 + w_k`, `k < 23`, `1 + ζ`, `ζ + D_u D_v`, every `s + p_k`, `1 + t + s`), their
+prefix products, and the value it requires nonzero, `all · s · Z'(s)`. -/
+def stageB (L : Leaves) (A : StageA) : Option StageB := do
+  let ws ← mapO (fun k ↦ add nodeIndex L.one (A.w.getD k 0)) (List.range 23)
+  let oz ← add nodeIndex L.one A.zeta
+  let zp ← add nodeIndex A.zeta A.dd
+  let ps ← mapO (fun k ↦ do
+      let p ← cnst nodeIndex (ofK (pinPointsK.getD k 0))
+      add nodeIndex L.sp p) (List.range 8)
+  let ot ← add nodeIndex L.one L.tc
+  let ots ← add nodeIndex ot L.sp
+  let dens := ws ++ [oz, zp] ++ ps ++ [ots]
+  let pre ← prefixes L.one dens
+  let all := pre.getD dens.length 0
+  let as ← mul nodeIndex all L.sp
+  let check ← mul nodeIndex as (A.w.getD 23 0)
+  pure { dens, pre, all, check }
+
+/-- What `reduce` leaves, as indices: each claim's point and value. -/
+structure Out where
+  wPt : List Nat
+  wVal : Nat
+  fPt : List Nat
+  fVal : Nat
+  cPt : List Nat
+  cVal : Nat
+  deriving Repr, DecidableEq
+
+/-- The pins' term of anchor `k` (`reduce`'s loop): a word's `λ_k`-weighted statement word, the constant `λ_k v_k`
+of `1` and `3`, nothing for `0`. -/
+def pinStep (L : Leaves) (pinInv : Nat → Nat) (acc k : Nat) : Option Nat :=
+  if k < 5 then do
+    let lam ← cnst nodeIndex (ofK (pinWeightsK.getD k 0))
+    let weight ← mul nodeIndex (L.s.getD k 0) lam
+    let term ← mul nodeIndex weight (pinInv k)
+    add nodeIndex acc term
+  else if k = 5 then some acc
+  else do
+    let weight ← cnst nodeIndex (ofK (pinConstK k))
+    let term ← mul nodeIndex weight (pinInv k)
+    add nodeIndex acc term
+
+/-- The witness claim's point in `W`'s masked layout (`embed_point`): `1` and `0` inserted after the first `19`
+coordinates. -/
+def embed (L : Leaves) (pt : List Nat) : List Nat := pt.take 19 ++ [L.one, L.zero] ++ pt.drop 19
+
+/-- `reduce`'s one inversion, and the claims. -/
+def stageC (L : Leaves) (A : StageA) (B : StageB) : Option Out := do
+  let h := 23
+  let one := L.one
+  let s := L.sp
+  let w := A.w
+  let dens := B.dens
+  let running ← inverse B.all
+  let invsRev ← backInv running ((List.range dens.length).reverse.map fun i ↦ (B.pre.getD i 0, dens.getD i 0))
+  let inverses := invsRev.reverse
+  let p ← mapO (fun k ↦ mul nodeIndex (w.getD k 0) (inverses.getD k 0)) (List.range h)
+  let zetaInverse := inverses.getD h 0
+  let copyInverse := inverses.getD (h + 1) 0
+  let pinInv (k : Nat) : Nat := inverses.getD (h + 2 + k) 0
+  let conicInverse := inverses.getD (h + 2 + 8) 0
+  let nRest ← foldO (fun acc k ↦ mul nodeIndex acc (inverses.getD k 0)) (inverses.getD 1 0) (List.range' 2 (h - 2))
+  let nAll ← mul nodeIndex nRest (inverses.getD 0 0)
+  -- the witness claim
+  let ts ← add nodeIndex L.tc s
+  let c0 ← mul nodeIndex ts conicInverse
+  let t2 ← mul nodeIndex L.tc L.tc
+  let ot2 ← add nodeIndex one t2
+  let tt2 ← add nodeIndex L.tc t2
+  let q1 ← mul nodeIndex ot2 L.x
+  let q2 ← mul nodeIndex t2 L.c
+  let q3 ← add nodeIndex q1 q2
+  let q4 ← mul nodeIndex tt2 L.sum
+  let q5 ← add nodeIndex q3 q4
+  let nc ← mul nodeIndex nRest conicInverse
+  let wVal ← mul nodeIndex nc q5
+  -- the wiring claim
+  let r1 ← add nodeIndex one L.r
+  let f1 ← mul nodeIndex r1 L.nu
+  let f2 ← mul nodeIndex L.r L.nv
+  let f3 ← add nodeIndex f1 f2
+  let fVal ← mul nodeIndex nAll f3
+  -- the copy claim
+  let g2 ← add nodeIndex L.sum L.c
+  let g3 ← mul nodeIndex L.x L.c
+  let gate ← add nodeIndex g2 g3
+  let tau0 ← cnst nodeIndex (ofK (tauK.getD 0 0))
+  let zr ← foldO (fun acc k ↦ do
+      let tk ← cnst nodeIndex (ofK (tauK.getD k 0))
+      let m ← mul nodeIndex tk (w.getD k 0)
+      add nodeIndex acc m) tau0 (List.range h)
+  let pp ← foldO (fun acc k ↦ mul nodeIndex acc (pinInv k)) one (List.range 8)
+  let p0 ← mul nodeIndex L.x pp
+  let pinned ← foldO (pinStep L pinInv) p0 (List.range 8)
+  let ns ← add nodeIndex s L.nu
+  let xs ← mul nodeIndex L.x ns
+  let a1 ← mul nodeIndex xs A.dv
+  let sg ← add nodeIndex s A.gamma
+  let sgn ← add nodeIndex sg L.nv
+  let ys ← mul nodeIndex L.c sgn
+  let a2 ← mul nodeIndex ys A.du
+  let a3 ← add nodeIndex a1 a2
+  let y3 ← cnst nodeIndex y3E
+  let zp ← mul nodeIndex (w.getD h 0) pinned
+  let zpd ← mul nodeIndex zp A.dv
+  let zg ← mul nodeIndex zr gate
+  let inner ← add nodeIndex zpd zg
+  let yi ← mul nodeIndex y3 inner
+  let rest ← add nodeIndex a3 yi
+  let sc ← cnst nodeIndex scaleE
+  let v1 ← mul nodeIndex sc nAll
+  let v2 ← mul nodeIndex v1 zetaInverse
+  let v3 ← mul nodeIndex v2 s
+  let v4 ← mul nodeIndex v3 rest
+  let cVal ← mul nodeIndex v4 copyInverse
+  let kappa ← mul nodeIndex A.dd copyInverse
+  let digit ← mul nodeIndex A.zeta zetaInverse
+  let e0 ← cnst nodeIndex e0E
+  let e1 ← cnst nodeIndex e1E
+  pure {
+    wPt := embed L ([c0] ++ p.drop 1 ++ [L.tc]), wVal
+    fPt := p ++ [L.r], fVal
+    cPt := p.take 20 ++ [e0, e1, L.zero] ++ p.drop 20 ++ [digit, kappa], cVal }
+
+/-- **`reduce`, over the graph.** -/
+def reduceIds : Option Out := do
+  let A ← stageA leaves₀
+  let B ← stageB leaves₀ A
+  stageC leaves₀ A B
+
+/-- The value `reduce` requires nonzero. -/
+def checkId : Option Nat := do
+  let A ← stageA leaves₀
+  let B ← stageB leaves₀ A
+  pure B.check
+
+/-- The claims' points and values, as words. -/
+def outClaims (o : Out) : List (List Word × Word) :=
+  [(o.wPt.map .node, .node o.wVal), (o.fPt.map .node, .node o.fVal), (o.cPt.map .node, .node o.cVal)]
+
+/-- **The graph is `reduce`'s**: every node the program asks for is in the graph, and the points and values of
+the claims the contract returns are, node for node, the program's. -/
+theorem reduceIds_eq : reduceIds.map outClaims =
+    some (Spec.Membership.Data.graph.claims.map fun c ↦ (c.point, c.value)) := by
+  decide +kernel
+
+/-- The value it requires nonzero is the one the contract requires nonzero. -/
+theorem checkId_eq : checkId.map (fun c ↦ [c]) = some Spec.Membership.Data.graph.nonzero := by
+  decide +kernel
+
+end Membership.Contract.Program
+
+end

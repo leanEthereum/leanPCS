@@ -1,5 +1,5 @@
 // Part of this repository (new here, not from leanVM). The verifier's walk of the Keccak-f[1600] Flock block of
-// `crates/vendor/flock-42422001/src/keccak.rs` (docs/leanvm/univariate/FLOCK.md, "The block", "The ports"), on a generic `Scalar`, and the block's
+// `crates/leanvm/flock/src/keccak.rs` (docs/pi1.md, "The block", "The ports"), on a generic `Scalar`, and the block's
 // structured lincheck terminal (M3). MIT OR Apache-2.0; see AGENTS.md.
 //! The Keccak-f block's lincheck terminal, two ways:
 //!
@@ -13,7 +13,7 @@
 
 use primitives::hash::{RC, RHO};
 
-use crate::flock_min::WalkedCircuit;
+use crate::flock_min::{PACKING, WalkedCircuit};
 use crate::multilinear::eq_kernel;
 use crate::scalar::Scalar;
 
@@ -118,7 +118,7 @@ fn grouped<S: Scalar>(n: usize, weights: &[S; 4], x: impl Fn(usize) -> S) -> S {
     )
 }
 
-/// **The structured terminal** (`docs/leanvm/univariate/FLOCK.md`, "The structured terminal"): exactly
+/// **The structured terminal** (`docs/pi1.md`): exactly
 /// [`crate::flock_min::walked_terminal_with`]`::<S, KeccakWalked>`, `Σ_(row, col) e(row) (Â0 + α B̂0)(row, col) w(col)`
 /// `+ α² eq(chi_in, chi_in') Σ e_z s_z + α³ eq(word 1, chi_in') s_0`, with `e = E ⊗ eq(chi_in, ·)` (`E` the 64
 /// packing weights, the skip's Lagrange weights ⊗ `eq(row_low, ·)`) and `w = s ⊗ eq(chi_in', ·)`, computed from the
@@ -141,7 +141,7 @@ fn grouped<S: Scalar>(n: usize, weights: &[S; 4], x: impl Fn(usize) -> S) -> S {
 ///   s_z`, which is also the `C = I` claim's sum). Lanes 25..31 of every run and the suffix are empty rows and unread
 ///   columns: no term.
 ///
-/// 3,019 `E` operations at a skip of 3, 6,799 at 6 (recorded: docs/leanvm/univariate/FLOCK.md, "The structured terminal"). `Σ_z E_z = 1`
+/// 3,019 `E` operations at a skip of 3, 6,799 at 6 (recorded: docs/pi1.md, "The structured terminal"). `Σ_z E_z = 1`
 /// (Lagrange weights and an eq table each sum to 1) is used for the rows whose 64 positions all carry the same form.
 pub fn structured_terminal<S: Scalar>(
     z_skip: Option<S>,
@@ -151,7 +151,6 @@ pub fn structured_terminal<S: Scalar>(
     s: &[S],
     alpha: S,
 ) -> S {
-    const PACKING: usize = 6;
     assert_eq!(chi_in.len(), LOG_SIZE - PACKING);
     assert_eq!(chi_in_prime.len(), LOG_SIZE - PACKING);
     assert_eq!(s.len(), 1 << PACKING);
@@ -246,10 +245,8 @@ pub fn structured_terminal<S: Scalar>(
     // A rows' t term, and the C = I claim.
     let free = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_C)] * lh[lane_of(q, ROLE_C)]);
     let copies = grouped(LANES, &krh_g, |q| lr[lane_of(q, ROLE_V)] * lh[lane_of(q, ROLE_X)]);
-    let a_t_mid = kd[1]
-        * kh[0]
-        * S::sum((0..LANES).map(|l| lr[l] * lh[l]))
-        * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
+    let a_t_mid =
+        kd[1] * kh[0] * S::sum((0..LANES).map(|l| lr[l] * lh[l])) * S::sum((2..=ROUNDS).map(|f| rd[f] * rh[f]));
     let a_t_last = kh[0] * rh[ROUNDS + 1] * S::sum((0..LANES).map(|l| rx[l] * lh[l]));
     let c_claim = alpha2 * crate::multilinear::eq_eval(chi_in, chi_in_prime);
     let diagonal = es * (free + copies + a_t_mid + a_t_last + c_claim);

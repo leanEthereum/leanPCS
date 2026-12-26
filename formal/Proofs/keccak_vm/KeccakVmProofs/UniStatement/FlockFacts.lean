@@ -1,0 +1,190 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import KeccakVmProofs.UniStatement.FlockBase
+public import KeccakVmProofs.Lv42.Parameters.Flock
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Base.Facts
+
+/-!
+# Facts about Flock's PHI points and the skip's Lagrange weights
+
+The code's `phi` is `φ_8` (`Lv42.Parameters.Flock.phi8`, injective below `128`: `Lv42.Parameters.Flock.phi8_injOn`)
+(`phi_eq`); the window denominator is every node's (`windowDenominator_eq`); the code's `lagrangeWeights` are the
+Lagrange basis values at the nodes (`lagrangeWeights_getD`); `dot` as a sum (`tx_dot_eq`). Instruction-set-independent:
+the Flock soundness of both blocks and the Keccak-f block's terminal (`KeccakVmProofs.KeccakFlock`) read them.
+-/
+
+@[expose] public section
+
+namespace KeccakVmProofs.UniStatement
+
+open Spec.Field Finset LeanPcs.Field
+
+/-- Subtraction is addition in `E`. -/
+theorem sub_eq_add_E (a b : E) : a - b = a + b := CharTwo.sub_eq_add a b
+
+theorem ofLane_zero : K.ofLane 0 = 0 := rfl
+
+/-- `eK c` is the lane `c` of `K` in `E`. -/
+theorem eK_eq (c : UInt64) : eK c = ofK (K.ofLane c) := by
+  rw [ofK_eq_ofLimbs]
+  rfl
+
+theorem tx_ofLane_phiFold (v : ℕ) : ∀ n : ℕ,
+    K.ofLane ((List.range n).foldl (fun acc bit ↦
+      if v.testBit bit then acc ^^^ Flock.phiBasis.getD bit 0 else acc) 0) =
+      ∑ b ∈ range n, if v.testBit b then K.ofLane (Flock.phiBasis.getD b 0) else 0
+  | 0 => by simp [ofLane_zero]
+  | n + 1 => by
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil, Finset.sum_range_succ,
+      ← tx_ofLane_phiFold v n]
+    split_ifs <;> simp [LeanPcs.Field.ofLane_xor]
+
+/-- **`phi` is `φ_8`**: the code's `UInt64` xor of the basis words is the sum in `K`. -/
+theorem phi_eq (v : ℕ) : Flock.phi v = ofK (Lv42.Parameters.Flock.phi8 v) := by
+  rw [Flock.phi, eK_eq, tx_ofLane_phiFold, Lv42.Parameters.Flock.phi8, ← Fin.sum_univ_eq_sum_range]
+  refine congrArg ofK (Finset.sum_congr rfl fun i _ ↦ ?_)
+  by_cases h : v.testBit i
+  · simp only [h, ↓reduceIte]
+    fin_cases i <;> rfl
+  · simp only [h, Bool.false_eq_true, ↓reduceIte]
+
+/-- **`phi` is `F_2`-linear.** -/
+theorem phi_xor (a b : ℕ) : Flock.phi (a ^^^ b) = Flock.phi a + Flock.phi b := by
+  rw [phi_eq, phi_eq, phi_eq, Lv42.Parameters.Flock.phi8_xor, ofK_add]
+
+/-- The nodes below `128` are distinct (`phi8_injOn`). -/
+theorem phi_injOn {a b : ℕ} (ha : a < 128) (hb : b < 128) (h : Flock.phi a = Flock.phi b) : a = b := by
+  rw [phi_eq, phi_eq] at h
+  exact Lv42.Parameters.Flock.phi8_injOn ha hb (ofK_injective h)
+
+theorem tx_xor_eq_zero {a b : ℕ} (h : a ^^^ b = 0) : a = b := by
+  have h' : a ^^^ (a ^^^ b) = a ^^^ 0 := by rw [h]
+  rwa [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor, Nat.xor_zero, eq_comm] at h'
+
+/-- Every node's denominator `Π_{j ≠ i} (φ_i − φ_j)` is the window's `Π_{t ≠ 0} φ_t`: `j ↦ i xor j`. -/
+theorem tx_prod_window {n i : ℕ} (hi : i < 2 ^ n) :
+    ∏ j ∈ (range (2 ^ n)).erase i, (Flock.phi i - Flock.phi j) =
+      ∏ t ∈ range (2 ^ n - 1), Flock.phi (1 + t) := by
+  have hne : ∀ j, j ≠ i → i ^^^ j ≠ 0 := fun j hj h ↦ hj (tx_xor_eq_zero h).symm
+  refine Finset.prod_nbij' (fun j ↦ (i ^^^ j) - 1) (fun t ↦ i ^^^ (t + 1)) ?_ ?_ ?_ ?_ ?_
+  · intro j hj
+    simp only [Finset.mem_erase, Finset.mem_range] at hj ⊢
+    have h1 := Nat.xor_lt_two_pow hi hj.2
+    have h2 := hne j hj.1
+    omega
+  · intro t ht
+    simp only [Finset.mem_erase, Finset.mem_range] at ht ⊢
+    refine ⟨fun h ↦ ?_, Nat.xor_lt_two_pow hi (by omega)⟩
+    have h' : i ^^^ (i ^^^ (t + 1)) = i ^^^ i := by rw [h]
+    rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor] at h'
+    omega
+  · intro j hj
+    simp only [Finset.mem_erase, Finset.mem_range] at hj
+    have h2 := hne j hj.1
+    show i ^^^ ((i ^^^ j) - 1 + 1) = j
+    rw [Nat.sub_add_cancel (Nat.pos_of_ne_zero h2), ← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]
+  · intro t _
+    show (i ^^^ (i ^^^ (t + 1))) - 1 = t
+    rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor, Nat.add_sub_cancel]
+  · intro j hj
+    simp only [Finset.mem_erase, Finset.mem_range] at hj
+    have h2 := hne j hj.1
+    rw [sub_eq_add_E, ← phi_xor, Nat.add_sub_cancel' (Nat.one_le_iff_ne_zero.mpr h2)]
+
+/-- **The window denominator** is every node's denominator. -/
+theorem windowDenominator_eq {n i : ℕ} (hi : i < 2 ^ n) :
+    Flock.windowDenominator (2 ^ n) =
+      (∏ j ∈ (range (2 ^ n)).erase i, (Flock.phi i - Flock.phi j))⁻¹ := by
+  rw [tx_prod_window hi, Flock.windowDenominator, Base.foldl_range'_mul, one_mul]
+
+/-- Prefix products pushed one by one. -/
+theorem tx_foldl_push (d : ℕ → E) : ∀ n : ℕ,
+    (List.range n).foldl (fun acc i ↦ acc.push (acc.back?.getD 1 * d i)) #[1] =
+      ((List.range (n + 1)).map fun t ↦ ∏ j ∈ range t, d j).toArray
+  | 0 => by simp
+  | n + 1 => by
+    rw [List.range_succ, List.foldl_append, tx_foldl_push d n, List.foldl_cons, List.foldl_nil,
+      @List.range_succ (n + 1), List.map_append]
+    simp [Finset.prod_range_succ, List.getLast?_range]
+
+/-- `lagrangeWeights count pt` has `count` entries. -/
+theorem lagrangeWeights_length (count : ℕ) (pt : E) :
+    (Flock.lagrangeWeights count pt).length = count := by
+  simp [Flock.lagrangeWeights]
+
+/-- Weight `i` is the product of `pt + phi j` over `j ≠ i` times the window denominator. -/
+theorem tx_lagrangeWeights_getD {count i : ℕ} (hi : i < count) (pt : E) :
+    (Flock.lagrangeWeights count pt).getD i 0 =
+      (∏ j ∈ range i, (pt + Flock.phi j)) *
+        (∏ j ∈ range (count - 1 - i), (pt + Flock.phi (count - 1 - j))) * Flock.windowDenominator count := by
+  simp only [Flock.lagrangeWeights]
+  simp only [tx_foldl_push]
+  simp only [Array.getD_eq_getD_getElem?, List.getElem?_toArray, List.getElem?_map, List.reverse_toArray,
+      List.getD_eq_getElem?_getD, List.length_map, List.length_range, hi, getElem?_pos, List.getElem_map,
+      List.getElem_range, List.length_reverse, Order.lt_add_one_iff, Order.add_one_le_iff, List.getElem_reverse,
+      add_tsub_cancel_right, Option.getD_some, mul_eq_mul_right_iff]
+  left
+  rw [List.getElem?_range (by omega), Option.map_some, Option.getD_some]
+  congr 1
+  · refine Finset.prod_congr rfl fun x hx ↦ ?_
+    rw [Finset.mem_range] at hx
+    simp [show x < count by omega]
+  · rw [show count - (i + 1) = count - 1 - i by omega]
+    refine Finset.prod_congr rfl fun x hx ↦ ?_
+    rw [Finset.mem_range] at hx
+    simp [show count - 1 - x < count by omega]
+
+/-- `Π_{j ∈ [0, N) \ {i}} f j` as the prefix before `i` and the suffix after. -/
+theorem tx_prod_erase (f : ℕ → E) {N i : ℕ} (hi : i < N) :
+    ∏ j ∈ (range N).erase i, f j = (∏ j ∈ range i, f j) * ∏ j ∈ range (N - 1 - i), f (i + 1 + j) := by
+  have hmem : i ∈ range N := Finset.mem_range.mpr hi
+  have h1 := Finset.mul_prod_erase (range N) (fun j ↦ if j = i then 1 else f j) hmem
+  simp only [ite_true, one_mul] at h1
+  rw [Finset.prod_congr rfl fun j hj ↦ show f j = (if j = i then 1 else f j) by
+    rw [ite_eq_right (Finset.ne_of_mem_erase hj)], h1]
+  rw [show N = i + 1 + (N - 1 - i) by omega, Finset.prod_range_add, Finset.prod_range_succ, ite_eq_left rfl,
+    mul_one, show i + 1 + (N - 1 - i) - 1 - i = N - 1 - i by omega]
+  congr 1
+  · exact Finset.prod_congr rfl fun j hj ↦ by rw [ite_eq_right (by rw [Finset.mem_range] at hj; omega)]
+  · exact Finset.prod_congr rfl fun j _ ↦ by rw [ite_eq_right (by omega)]
+
+/-- **The code's weight at node `i`** is the Lagrange basis polynomial's value:
+`Π_{j ≠ i} (z − φ_j) / (φ_i − φ_j)` over the nodes `φ(0), …, φ(2^n − 1)`. -/
+theorem lagrangeWeights_getD {n i : ℕ} (hi : i < 2 ^ n) (z : E) :
+    (Flock.lagrangeWeights (2 ^ n) z).getD i 0 =
+      ∏ j ∈ (range (2 ^ n)).erase i, (Flock.phi i - Flock.phi j)⁻¹ * (z - Flock.phi j) := by
+  rw [tx_lagrangeWeights_getD hi, windowDenominator_eq hi, Finset.prod_mul_distrib,
+    Finset.prod_inv_distrib, tx_prod_erase (fun j ↦ z - Flock.phi j) hi]
+  have hB : ∏ j ∈ range (2 ^ n - 1 - i), (z + Flock.phi (2 ^ n - 1 - j)) =
+      ∏ j ∈ range (2 ^ n - 1 - i), (z - Flock.phi (i + 1 + j)) := by
+    rw [← Finset.prod_range_reflect (fun j ↦ z - Flock.phi (i + 1 + j))]
+    refine Finset.prod_congr rfl fun j hj ↦ ?_
+    rw [Finset.mem_range] at hj
+    rw [sub_eq_add_E]
+    congr 2
+    omega
+  rw [hB]
+  simp only [sub_eq_add_E]
+  ring
+
+/-- `dot` is the sum of the products, the second list read by `getD`. -/
+theorem tx_dot_foldl : ∀ (w v : List E) (a : E),
+    (w.zip v).foldl (fun acc (x, y) ↦ acc + x * y) a =
+      a + ∑ i ∈ range w.length, w.getD i 0 * v.getD i 0
+  | [], _, a => by simp
+  | x :: w, [], a => by simp
+  | x :: w, y :: v, a => by
+    rw [List.zip_cons_cons, List.foldl_cons, tx_dot_foldl w v, List.length_cons, Finset.sum_range_succ']
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    ring
+
+/-- `dot w v` is `∑ i < w.length, w_i * v_i`. -/
+theorem tx_dot_eq (w v : List E) : dot w v = ∑ i ∈ range w.length, w.getD i 0 * v.getD i 0 := by
+  rw [dot, tx_dot_foldl, zero_add]
+
+end KeccakVmProofs.UniStatement
+
+end

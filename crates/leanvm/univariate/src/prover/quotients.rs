@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The second commitment's quotients (SPEC.md §5.2, §6), each from its numerator's values on the first points of an
+//! The second commitment's quotients (docs/pi1.md), each from its numerator's values on the first points of an
 //! extension coset `D_M = ω_(2^M) + V_M`, which avoids its domain: there over the vanishing polynomial's, interpolated
 //! back to novel coefficients ([`ntt::interpolate_prefix`]). The points are the count rounded up, in blocks of cosets
 //! (`Σ 2^(e_j)` of them), so a quotient of degree below its count is their interpolant. A numerator that does not
@@ -16,51 +16,47 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use leanvm_statement::layout::{OP_JUMP, OP_SHA3, keccak_slot, keccak_slot_offset, tables};
-use leanvm_univariate_domain::{active_factors, padding_factors};
 use primitives::field::{F64, F192};
 
 use super::bus::Bus;
 use super::columns::{C1Polys, SetupPolys};
-use super::poly::omega;
 use super::prints::{Print, PullPush, PullPush8};
 use super::trace::Trace;
 use crate::verifier::degree;
+use quotient::domain::point as omega;
 use quotient::ntt::{self, ESplat, Ex8, K8, Kx8, MixedSum};
 
-/// The domain helpers the vanishing polynomials need, kept apart for the tests.
-mod leanvm_univariate_domain {
-    /// The active rows of a height-`r` table of `rows` rows as aligned cosets `ω_a + V_b`, the factors `(b, a)` of
-    /// `Z_act = Π (w_b + ω_a)`: bit `b < r` of `rows` owns `[2^r - 2^(b+1), 2^r - 2^b)`, `a = 2^(r-b) - 2`, and a full
-    /// table is `V_r` (`crate::domain::active_positions`, SPEC.md §13, F1b).
-    pub fn active_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
-        if rows == 1 << r {
-            return vec![(r, 0)];
-        }
-        (0..r)
-            .rev()
-            .filter(|&b| rows >> b & 1 == 1)
-            .map(|b| (b, (1 << (r - b)) - 2))
-            .collect()
+/// The active rows of a height-`r` table of `rows` rows as aligned cosets `ω_a + V_b`, the factors `(b, a)` of
+/// `Z_act = Π (w_b + ω_a)`: bit `b < r` of `rows` owns `[2^r - 2^(b+1), 2^r - 2^b)`, `a = 2^(r-b) - 2`, and a full
+/// table is `V_r` (`crate::domain::active_positions`, docs/pi1.md).
+fn active_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
+    if rows == 1 << r {
+        return vec![(r, 0)];
     }
+    (0..r)
+        .rev()
+        .filter(|&b| rows >> b & 1 == 1)
+        .map(|b| (b, (1 << (r - b)) - 2))
+        .collect()
+}
 
-    /// The padding rows likewise, the factors of `Z_pad = w_r / Z_act`: the cosets of the count's unset bits below
-    /// `r`, and the last row `2^r - 1`, unless the table is full.
-    pub fn padding_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
-        if rows == 1 << r {
-            return Vec::new();
-        }
-        let mut out: Vec<(usize, u64)> = (0..r)
-            .rev()
-            .filter(|&b| rows >> b & 1 == 0)
-            .map(|b| (b, (1 << (r - b)) - 2))
-            .collect();
-        out.push((0, (1 << r) - 1));
-        out
+/// The padding rows likewise, the factors of `Z_pad = w_r / Z_act`: the cosets of the count's unset bits below
+/// `r`, and the last row `2^r - 1`, unless the table is full.
+fn padding_factors(rows: u64, r: usize) -> Vec<(usize, u64)> {
+    if rows == 1 << r {
+        return Vec::new();
     }
+    let mut out: Vec<(usize, u64)> = (0..r)
+        .rev()
+        .filter(|&b| rows >> b & 1 == 0)
+        .map(|b| (b, (1 << (r - b)) - 2))
+        .collect();
+    out.push((0, (1 << r) - 1));
+    out
 }
 
 /// Table `t`'s vanishing polynomials' factors `(b, a)`, `Π (w_b + ω_a)`: of its active rows (`Z_act`) and of its
-/// padding rows (`Z_pad`), the rows' fixed cosets (SPEC.md §13, F1b).
+/// padding rows (`Z_pad`), the rows' fixed cosets (docs/pi1.md).
 pub fn vanishing_factors(trace: &Trace, t: usize) -> (Vec<(usize, u64)>, Vec<(usize, u64)>) {
     let (rows, r) = (trace.rows[t], trace.heights[t]);
     (active_factors(rows, r), padding_factors(rows, r))
@@ -151,7 +147,11 @@ fn slot(k: usize) -> Slot {
 /// PMULLs, four registers), or portable code. There [`table_leaf_numerator`] evaluates its numerator one point at a time in `E` ([`PullPush`]: a mixed
 /// product three unreduced base products, a push from its pull's sum) rather than eight at a time ([`product`]: a
 /// mixed product three reduced ones). With the NEON lanes (M4 Max), [`PullPush`] and [`product`] cost the same.
-const PORTABLE_LANES: bool = !cfg!(all(target_arch = "x86_64", target_feature = "avx512f", target_feature = "vpclmulqdq"));
+const PORTABLE_LANES: bool = !cfg!(all(
+    target_arch = "x86_64",
+    target_feature = "avx512f",
+    target_feature = "vpclmulqdq"
+));
 
 /// [`ntt::values_batch`] with `runs`, by one worker: row `i` of `data` becomes the eight columns at `offset + ω_i`,
 /// then each eight rows transposed ([`Points::Batches`]). The layers from the highest down, two a pass above the
@@ -273,9 +273,15 @@ fn prefix_quotient<D: Send + Sync>(
         };
         singles.iter_mut().for_each(|s| s.resize(s.len().max(8), F64::ZERO));
         let data = piece(first, e);
-        let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) =
-            (work.iter().map(|w| &w[..]).collect(), singles.iter().map(|w| &w[..]).collect());
-        let points = if alone { Points::Alone(&words) } else { Points::Batches(&rows) };
+        let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) = (
+            work.iter().map(|w| &w[..]).collect(),
+            singles.iter().map(|w| &w[..]).collect(),
+        );
+        let points = if alone {
+            Points::Alone(&words)
+        } else {
+            Points::Batches(&rows)
+        };
         ntt::fill_limbs8(out, |j| value(&data, &points, j));
     };
     let mut limbs: [Vec<F64>; 3] = std::array::from_fn(|_| ntt::zeros(total));
@@ -484,7 +490,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                 base,
                 total,
                 alone,
-                width: if alone { columns.len() } else { columns.len().div_ceil(8) },
+                width: if alone {
+                    columns.len()
+                } else {
+                    columns.len().div_ceil(8)
+                },
                 check: (base + total, g),
             }
         })
@@ -523,12 +533,14 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
         .iter()
         .map(|p| std::array::from_fn(|_| vec![F64::ZERO; 1 << p.check.1]))
         .collect();
-    let unit_bytes = |&(q, _, p, _): &(usize, usize, usize, bool)| plans[q].width << p << if plans[q].alone { 3 } else { 6 };
+    let unit_bytes =
+        |&(q, _, p, _): &(usize, usize, usize, bool)| plans[q].width << p << if plans[q].alone { 3 } else { 6 };
     {
         // The fills, piece by piece (`fill_first[u]..fill_first[u + 1]`): the piece, its runs, and its outputs, the
         // limbs (or the checks) split in the order of the pieces.
         let mut tails: Vec<[&mut [F64]; 3]> = limbs.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
-        let mut check_tails: Vec<[&mut [F64]; 3]> = checks.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
+        let mut check_tails: Vec<[&mut [F64]; 3]> =
+            checks.iter_mut().map(|l| l.each_mut().map(|v| &mut v[..])).collect();
         let mut fills: Vec<(usize, Range<usize>, Mutex<Option<[&mut [F64]; 3]>>)> = Vec::new();
         let mut fill_first = vec![0];
         for (u, &(q, _, p, check)) in units.iter().enumerate() {
@@ -661,7 +673,12 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                         let size = 1usize << p;
                         let held: Vec<Arc<Values>> = outputs[u]
                             .iter()
-                            .map(|v| v.lock().expect("a piece's transform").clone().expect("the piece's transforms"))
+                            .map(|v| {
+                                v.lock()
+                                    .expect("a piece's transform")
+                                    .clone()
+                                    .expect("the piece's transforms")
+                            })
                             .collect();
                         let values = held.iter().map(|v| &**v);
                         let (rows, words): (Vec<&[K8]>, Vec<&[F64]>) = if plans[q].alone {
@@ -677,7 +694,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                             });
                             (rows.collect(), Vec::new())
                         };
-                        let points = if plans[q].alone { Points::Alone(&words) } else { Points::Batches(&rows) };
+                        let points = if plans[q].alone {
+                            Points::Alone(&words)
+                        } else {
+                            Points::Batches(&rows)
+                        };
                         let piece = data[u].get().expect("the piece's data");
                         let out = out.lock().expect("a fill's outputs").take().expect("each fill once");
                         jobs[q].fill(&**piece, &points, runs.clone(), out);
@@ -691,7 +712,11 @@ pub fn prefix_quotients(jobs: &[&dyn Numerator]) -> Vec<Quotient> {
                             // The piece's buffers, for the pieces after it (its other fills are done).
                             s.live -= unit_bytes(&units[u]);
                             for v in &outputs[u] {
-                                let held = v.lock().expect("a piece's transform").take().expect("the piece's transforms");
+                                let held = v
+                                    .lock()
+                                    .expect("a piece's transform")
+                                    .take()
+                                    .expect("the piece's transforms");
                                 s.free.push(Arc::into_inner(held).expect("the piece's fills are done"));
                             }
                         }
@@ -791,7 +816,7 @@ const SCALAR_COLUMNS: usize = 128;
 
 /// Table `t`'s leaf quotient's numerator, for [`prefix_quotients`]: the quotient is `((R P + P') Z_pad + (R + 1) Z_act)
 /// / w_r`, `R` the heap's block (its novel coefficients `r_novel`, limb by limb), `P`, `P'` the row's pull and push
-/// products, `Z_act`, `Z_pad` the vanishing polynomials of the active and the padding rows' fixed cosets (SPEC.md §13,
+/// products, `Z_act`, `Z_pad` the vanishing polynomials of the active and the padding rows' fixed cosets (docs/pi1.md,
 /// F1b; the verifier checks it times `Z_act`).
 pub fn table_leaf_numerator<'a>(
     trace: &Trace,
@@ -958,7 +983,10 @@ pub fn tree(heap_novel: &[Vec<F64>; 3]) -> Quotient {
             let at_s = both.split_off(3);
             (both, at_s)
         } else {
-            (ntt::on_coset_prefix_cols(&limbs, first, e), ntt::on_coset_prefix_cols(&limbs, first >> 1, e - 1))
+            (
+                ntt::on_coset_prefix_cols(&limbs, first, e),
+                ntt::on_coset_prefix_cols(&limbs, first >> 1, e - 1),
+            )
         };
         let w_h_inv = Kx8::splat(omega(first >> h).inv());
         if e < 3 {
@@ -1151,7 +1179,7 @@ impl ConstraintPart {
                     sum.add(g1, b + cond * w);
                     sum.add(g2, cond * (b + one));
                 }
-                // The counters are nonzero on every row (SPEC.md §13, F1): z Π c + 1, without Z_pad.
+                // The counters are nonzero on every row (docs/pi1.md): z Π c + 1, without Z_pad.
                 let product = counter_slots.iter().fold(v.at(slot(0), j), |acc, &s| acc * v.at(s, j));
                 sum.add(&g_counter, product + one);
                 let mut sum = sum.reduce();
@@ -1178,21 +1206,15 @@ pub fn public_part(trace: &Trace, c1: &C1Polys, gs: [F192; 3], public_lines: [(F
     };
     let gs = gs.map(ESplat::new);
     let lanes = Kx8::new(std::array::from_fn(omega));
-    prefix_quotient(
-        lm,
-        (1u64 << lm) - 2,
-        &columns,
-        piece,
-        |(x0, inverses), v, j| {
-            let x = Kx8::splat(*x0 + omega(8 * j)) + lanes;
-            let mut sum = MixedSum::default();
-            for (k, &(low, high)) in public_lines.iter().enumerate() {
-                sum.add(&gs[k], v.at(slot(k), j) + Kx8::splat(low) + x * Kx8::splat(low + high));
-            }
-            sum.reduce()
-                .mul_k(Kx8::new(std::array::from_fn(|p| inverses[4 * j + p / 2])))
-        },
-    )
+    prefix_quotient(lm, (1u64 << lm) - 2, &columns, piece, |(x0, inverses), v, j| {
+        let x = Kx8::splat(*x0 + omega(8 * j)) + lanes;
+        let mut sum = MixedSum::default();
+        for (k, &(low, high)) in public_lines.iter().enumerate() {
+            sum.add(&gs[k], v.at(slot(k), j) + Kx8::splat(low) + x * Kx8::splat(low + high));
+        }
+        sum.reduce()
+            .mul_k(Kx8::new(std::array::from_fn(|p| inverses[4 * j + p / 2])))
+    })
 }
 
 /// The sum of quotients, coefficient by coefficient, in one dispatch: `count` the result's.
@@ -1204,17 +1226,28 @@ pub fn sum_parts(mut parts: Vec<Quotient>, count: u64) -> Quotient {
     let mut out = parts.swap_remove(longest);
     const CHUNK: usize = 1 << 14;
     let [a, b, c] = &mut out.novel;
-    parallel::chunks_mut3(a, b, c, CHUNK, |i, a, b, c| {
-        let lo = i * CHUNK;
-        for (k, dst) in [a, b, c].into_iter().enumerate() {
-            for p in &parts {
-                let src = &p.novel[k];
-                if lo < src.len() {
-                    dst.iter_mut().zip(&src[lo..]).for_each(|(x, &y)| *x += y);
+    assert!(
+        a.len() == b.len() && b.len() == c.len(),
+        "three limb columns of one length"
+    );
+    parallel::map_reduce_chunks_mut(
+        [a, b, c],
+        [CHUNK; 3],
+        || (),
+        || (),
+        |(), (), i, [a, b, c]| {
+            let lo = i * CHUNK;
+            for (k, dst) in [a, b, c].into_iter().enumerate() {
+                for p in &parts {
+                    let src = &p.novel[k];
+                    if lo < src.len() {
+                        dst.iter_mut().zip(&src[lo..]).for_each(|(x, &y)| *x += y);
+                    }
                 }
             }
-        }
-    });
+        },
+        |(), ()| (),
+    );
     Quotient::new(out.novel, count, holds)
 }
 
@@ -1312,8 +1345,13 @@ mod tests {
             });
             // Under Miri (whose clock runs with the interpreted code, slowly) the test waits for good, else it fails.
             let wait = std::time::Duration::from_secs(if cfg!(miri) { u32::MAX as u64 } else { 120 });
-            let panicked = rx.recv_timeout(wait).expect("prefix_quotients returned or panicked rather than hung");
-            assert!(panicked, "the injected panic (piece {bad_piece}, fill {bad_fill}) reached the caller");
+            let panicked = rx
+                .recv_timeout(wait)
+                .expect("prefix_quotients returned or panicked rather than hung");
+            assert!(
+                panicked,
+                "the injected panic (piece {bad_piece}, fill {bad_fill}) reached the caller"
+            );
         }
     }
 }

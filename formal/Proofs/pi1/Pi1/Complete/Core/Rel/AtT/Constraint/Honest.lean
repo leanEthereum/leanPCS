@@ -1,0 +1,124 @@
+-- New here: the constraint relation among the honest relations at `t`, and its truth (completeness).
+module
+
+public import Pi1.Basic
+public import Pi1.Complete.Core.Rel.AtT.Constraint.Parts
+public import Pi1.Complete.Core.Rel.Statement
+public import LeanPcs.ToMathlib.List
+
+/-!
+# The honest constraint relation
+
+Among the honest relations at `t` (`honestRelations`) is the constraint relation on the tables' parts the verifier
+makes from the values at `t` (`mainRelsE`) and the constraint quotient's value it reads
+(`honestConstraint`). **`constraint_holds`**: it holds on the honest stacks when each table's read is, at its power,
+its prover's part's numerator at `t`, the parts' numerators and the public part's are exact, and the value read is
+`Q_W(t)` (the shape valid: the digits, the heights below `r_W`, `1 ≤ r_W`, six parts are this module's).
+-/
+
+@[expose] public section
+
+open Polynomial QuotientSecurity
+
+namespace Pi1.Complete.Core.Rel.AtT
+
+open Spec.Field Spec Spec.Pi1 Spec.Pi1.Prover Spec.KeccakVm Pi1.Sound.Code
+open Base.Novel (nov)
+
+/-- The verifier's main relations at `t` on the honest values (`relationsWith`'s `m`). -/
+def honestMain (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E) (beta gamma t : E) :
+    MainRels :=
+  mainRelsE trace.shape (publicWords trace.publicInput) alphas (KeccakVmProofs.UniStatement.eqKernel alphas).toList beta
+    gamma t
+    (digitsAt trace.shape t) (valuesAt trace (c1Of trace) (setupOf trace program) c2 alphas beta t)
+
+/-- **The honest constraint relation**: on the verifier's parts and the constraint quotient's value it reads. -/
+def honestConstraint (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data) (alphas : List E)
+    (beta gamma t : E) : Relation E :=
+  let m := honestMain trace program c2 alphas beta gamma t
+  constraintRelationE trace.shape m.parts (publicWords trace.publicInput) gamma t (digitsAt trace.shape t)
+    m.constraintValue
+
+/-- The heap blocks' fold keeps the relations already there. -/
+theorem mem_foldl_heapBlockStepE (h : ℕ) (active w : List E) (m : MainRels) (x : Relation E) :
+    ∀ (l : List (Block × ℕ)) (acc : Array (Relation E) × Array (ℕ × List ℕ)), x ∈ acc.1 →
+      x ∈ (l.foldl (heapBlockStepE h active w m) acc).1
+  | [], _, hx => hx
+  | bi :: l, acc, hx => by
+    rw [List.foldl_cons]
+    refine mem_foldl_heapBlockStepE h active w m x l _ ?_
+    obtain ⟨relations, leafChunks⟩ := acc
+    obtain ⟨block, index⟩ := bi
+    unfold heapBlockStepE
+    simp only
+    split <;> simp only <;> exact Array.mem_push_of_mem _ hx
+
+/-- `heapRelationsE` keeps the relations already there. -/
+theorem mem_heapRelationsE (shape : Shape) (active weights : List E) (beta : E) (w : List E) (m : MainRels)
+    (relations : Array (Relation E)) (x : Relation E) (hx : x ∈ relations) :
+    x ∈ (heapRelationsE shape active weights beta w m relations).1 := by
+  unfold heapRelationsE
+  simp only
+  refine Array.mem_push_of_mem _ (mem_foldl_heapBlockStepE _ _ _ _ x _ _ ?_)
+  exact Array.mem_push_of_mem _ (Array.mem_push_of_mem _ (Array.mem_push_of_mem _ hx))
+
+/-! ## The shape's facts -/
+
+/-- `1 ≤ r_W` at a valid shape. -/
+theorem one_le_constraintVars (shape : Shape) (hv : shape.validate = true) : 1 ≤ shape.constraintVars :=
+  (validate_iff.mp hv).2.1.trans (logMemory_le_constraintVars shape)
+
+/-- The constraint variables are fewer than `digitCount shape`. -/
+theorem constraintVars_lt_digitCount (shape : Shape) : shape.constraintVars < digitCount shape := by
+  unfold digitCount; omega
+
+theorem size_foldReads_main (heights : List ℕ) (weights : List E) (beta : E) (w : List E) :
+    ∀ (l : List KeccakVm.Table) (acc : Array (TablePart E) × Array (Relation E)) (vs : List E),
+      (foldReads (mainTableStepE heights weights beta w) tableReadsE l acc vs).1.size = acc.1.size + l.length
+  | [], _, _ => rfl
+  | table :: l, acc, vs => by
+    simp only [foldReads]
+    rw [size_foldReads_main heights weights beta w l]
+    simp only [mainTableStepE, Array.size_push, List.length_cons]
+    omega
+
+/-- The verifier's main relations hold one part a table. -/
+theorem length_parts (shape : Shape) (publicWords alphas weights : List E) (beta gamma t : E) (w vals : List E) :
+    (mainRelsE shape publicWords alphas weights beta gamma t w vals).parts.length = tables.length := by
+  unfold mainRelsE
+  simp only [Array.length_toList]
+  rw [size_foldReads_main]
+  simp
+
+/-! ## The honest constraint relation holds -/
+
+/-- **The honest constraint relation holds** on the stacks `st` (the honest ones in use) at a valid shape, when each
+table's read (on the verifier's parts) is, at its power, its prover's part's numerator (`numOf`) at `t`, every part's
+numerator is exact at every power (`Rel.Quot`'s form), the public lines' read is the public part's exact numerator at
+`t`, and the constraint quotient's value read is `Q_W(t)`, `Q_W`'s coefficients the parts' sums. -/
+theorem constraint_holds (st : Stacks) (trace : Trace) (program : Spec.KeccakVm.Program) (c2 : C2Data)
+    (alphas : List E) (beta gamma t : E) (N : ℕ) (hv : trace.shape.validate = true)
+    (numOf : ConstraintPart → E[X]) (quoOf : ConstraintPart → ℕ → E)
+    (hread : ∀ table vpart p, (table, vpart) ∈ tables.zip (honestMain trace program c2 alphas beta gamma t).parts →
+      tableNum st trace.shape gamma t (digitsAt trace.shape t) (table, vpart) p =
+        (numOf (partOf trace.shape gamma table p)).eval t)
+    (hexact : ∀ table ∈ tables, ∀ p, numOf (partOf trace.shape gamma table p) =
+      nov 0 N (quoOf (partOf trace.shape gamma table p)) * digitPoly (trace.shape.heights.getD table.opcode 0))
+    (pub : E[X]) (qp : ℕ → E)
+    (hpublic : incs (lineNum st trace.shape.logMemory (digitsAt trace.shape t) t) (lineNext gamma)
+      (publicLines (publicWords trace.publicInput)) ((constraintParts trace.shape gamma).2.headD 0) = pub.eval t)
+    (hpub : pub = nov 0 N qp * digitPoly 1)
+    (hvalue : (honestMain trace program c2 alphas beta gamma t).constraintValue =
+      (nov 0 N fun a ↦ ((constraintParts trace.shape gamma).1.map fun part ↦ quoOf part a).sum + qp a).eval t) :
+    RelationHolds st (honestConstraint trace program c2 alphas beta gamma t) := by
+  have hlen : tables.length ≤ (honestMain trace program c2 alphas beta gamma t).parts.length := by
+    unfold honestMain; rw [length_parts]
+  have h := constraint_holds_parts st trace.shape (honestMain trace program c2 alphas beta gamma t).parts
+    (publicWords trace.publicInput) gamma t N (n := digitCount trace.shape) (constraintVars_lt_digitCount trace.shape)
+    (one_le_constraintVars trace.shape hv) hlen (fun table _ ↦ height_le_constraintVars _ _) numOf quoOf hread hexact
+    pub qp hpublic hpub _ hvalue
+  exact h
+
+end Pi1.Complete.Core.Rel.AtT
+
+end

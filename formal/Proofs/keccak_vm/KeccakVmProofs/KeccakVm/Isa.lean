@@ -1,0 +1,244 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. The five instructions other than the hash are
+-- `KeccakVmProofs.Lv42`'s (leanerVM `mumbai` f0393df4, leanVM 42422001), reused; the `SHA3` instruction is leanVM
+-- `9d50c92a3`'s (`crates/leanvm_core/src/cpu/isa.rs`, `cpu/execute.rs`, `tables.rs::sha3_cells`,
+-- `hash_flock.rs::{CELL_LANES, state_of_cells, cells_of_state, step_cells}`, `crates/primitives/src/hash.rs::step`),
+-- its Keccak-f[1600] `Spec.Keccak`'s.
+module
+
+public import KeccakVmProofs.Lv42.Spec.Isa
+public import Spec.Keccak
+
+/-!
+# The Keccak VM's leanISA
+
+The Keccak VM (`docs/pi1.md` §1) is leanVM 42422001 with its hash instruction replaced by
+leanVM `9d50c92a3`'s `SHA3`: one step of that leanVM's cell sponge.
+
+* **`SHA3 m₀ m₁ m₂ m₃ tail cap out`** reads thirteen cells: `[o_m₀], …, [o_m₃]` (four independently addressed),
+  `[g^k · o_tail]` (`k < 4`), `[g^k · o_cap]` (`k < 5`); and the thirteen cells `[g^k · o_out]` (`k < 13`). The
+  thirteen cells hold the 25 lanes of a Keccak state in the order `sha3CellLanes` (`hash_flock::CELL_LANES`):
+  cell `c < 8` lanes `(2c, 2c + 1)` in limbs `0, 1`; cell `8` lane `16` alone in limb `0`; cell `9 ≤ c < 13` lanes
+  `(2c − 1, 2c)`. A read cell is canonical: its `y²` limb is zero, and the lone cell's `y` limb too (`execute.rs`:
+  `NotCanonical`). The written cells are `cellsOfState (sha3Step s)` of the state `s` the read cells hold, where
+  `sha3Step s = Keccak-f[1600](s ⊕ END_BIT · e₁₆)`, `END_BIT = 0x80 << 56` (`primitives::hash::step`: SHA3's last
+  padding bit in rate lane 16).
+* **The other five instructions** are Lv42's, executed by `Lv42.Semantics.executeWith`. The registers and the memory
+  image are Lv42's; programs, `run` and `ValidExecution` are defined here: a valid execution starts at `(1, 1)` and
+  halts at `(finalPc, 1)`, within the memory bounds and with the public input in memory (`HasPublicBoundary`).
+* **The bytecode entry** of `SHA3` is `(g^5, o_m₀, o_m₁, o_m₂, o_m₃, o_tail, o_cap, o_out)`, the order of the
+  `SHA3` table's bytecode flush (`layout.rs::flushes_sha3`); the other entries are Lv42's.
+-/
+
+@[expose] public section
+
+namespace KeccakVm
+
+open Spec.Field Spec.Keccak
+open Spec.LeanIsa
+open Lv42.Parameters (minLogMem maxLogMem maxLogBytecode)
+
+/-! ## Opcodes and instructions -/
+
+/-- The six instructions, in bus-code order: Lv42's five, then `SHA3` at opcode `5`. -/
+inductive Opcode
+  | xor
+  | mulNative
+  | setConstant
+  | deref
+  | jump
+  | sha3
+  deriving DecidableEq, Repr
+
+/-- The bus code: `g^0, …, g^5` in constructor order (`OP_SHA3 = 5`). -/
+def Opcode.code : Opcode → K
+  | .xor => addressOfIndex 0
+  | .mulNative => addressOfIndex 1
+  | .setConstant => addressOfIndex 2
+  | .deref => addressOfIndex 3
+  | .jump => addressOfIndex 4
+  | .sha3 => addressOfIndex 5
+
+/-- The Keccak VM's instructions. -/
+inductive Instr
+  /-- `[o_C] = [o_A] + [o_B]`. -/
+  | xor (oA oB oC : K)
+  /-- `[o_C] = [o_A] · [o_B]`. -/
+  | mulNative (oA oB oC : K)
+  /-- `[o] = k`. -/
+  | setConstant (o : K) (k : E)
+  /-- Lv42's `DEREF`. -/
+  | deref (o1 o2 o3 : K) (mode : Lv42.Semantics.DerefMode)
+  /-- Lv42's `JUMP`. -/
+  | jump (oc od of : K)
+  /-- One step of the cell sponge: the thirteen cells `[o_m₀], …, [o_m₃]`, `[g^k · o_tail]` (`k < 4`),
+  `[g^k · o_cap]` (`k < 5`) hold a state; the thirteen cells `[g^k · o_out]` (`k < 13`) hold its `sha3Step`
+  (`Sha3Cells`). -/
+  | sha3 (om : Fin 4 → K) (otail ocap oout : K)
+  deriving DecidableEq
+
+/-- The opcode of an instruction. -/
+def Instr.opcode : Instr → Opcode
+  | .xor .. => .xor
+  | .mulNative .. => .mulNative
+  | .setConstant .. => .setConstant
+  | .deref .. => .deref
+  | .jump .. => .jump
+  | .sha3 .. => .sha3
+
+/-! ## `SHA3` -/
+
+/-- `END_BIT = 0x80 << 56` (`primitives::hash::END_BIT`): SHA3's last padding bit, in rate lane `16`. -/
+def endBit : UInt64 := (0x80 : UInt64) <<< 56
+
+/-- The rate lane `END_BIT` lives in (`END_LANE = RATE_LANES − 1`). -/
+def endLane : ℕ := 16
+
+/-- **One step of the cell sponge** (`primitives::hash::step`): XOR `END_BIT` into lane `16` and permute. -/
+def sha3Step (s : KeccakState) : KeccakState :=
+  keccakF1600 (s.setIfInBounds endLane (F1600.lane s endLane ^^^ endBit))
+
+/-- The lanes state cell `c` holds, `(lo, hi)`, `none` a literal zero (`hash_flock::CELL_LANES`): lanes `0..16` two
+to a cell, then lane `16` alone, then the capacity lanes `17..25`. -/
+def sha3CellLanes (c : ℕ) : ℕ × Option ℕ :=
+  if c < 8 then (2 * c, some (2 * c + 1))
+  else if c = 8 then (16, none)
+  else (2 * c - 1, some (2 * c))
+
+/-- The cell and limb holding lane `l`: the inverse of `sha3CellLanes` (`laneCell_cellLanes`). -/
+def laneCell (l : ℕ) : ℕ × Fin 2 :=
+  if l < 16 then (l / 2, ⟨l % 2, Nat.mod_lt _ (by decide)⟩)
+  else if l = 16 then (8, 0)
+  else ((l + 1) / 2, ⟨(l + 1) % 2, Nat.mod_lt _ (by decide)⟩)
+
+/-- The state thirteen cells hold (`hash_flock::state_of_cells`): lane `l` is the limb of the cell that holds it. -/
+def stateOfCells (cells : Fin 13 → E) : KeccakState :=
+  Vector.ofFn fun l : Fin 25 ↦
+    let (c, limb) := laneCell l.val
+    if h : c < 13 then ((cells ⟨c, h⟩).limb ⟨limb.val, by omega⟩).lane else 0
+
+/-- The thirteen cells holding a state (`hash_flock::cells_of_state`): a missing high lane and the `y²` limb zero. -/
+def cellsOfState (s : KeccakState) (c : Fin 13) : E :=
+  E.ofLimbs (K.ofLane (F1600.lane s (sha3CellLanes c).1))
+    (match (sha3CellLanes c).2 with
+     | some h => K.ofLane (F1600.lane s h)
+     | none => 0) 0
+
+/-- A read cell is canonical (`execute.rs`, `NotCanonical`): its `y²` limb zero, and the lone lane-16 cell's `y`
+limb zero too (the table reads it with `memory_k`). -/
+def Sha3Canonical (c : Fin 13) (x : E) : Prop :=
+  Lv42.Parameters.IsCanonical128 x ∧ ((sha3CellLanes c).2 = none → x.limb 1 = 0)
+
+instance (c : Fin 13) (x : E) : Decidable (Sha3Canonical c x) := by
+  unfold Sha3Canonical; infer_instance
+
+/-- **What `SHA3` checks**: the thirteen read cells are canonical, and the thirteen written cells hold `sha3Step` of
+the state the read cells hold. -/
+def Sha3Cells (input output : Fin 13 → E) : Prop :=
+  (∀ c, Sha3Canonical c (input c)) ∧ ∀ c, output c = cellsOfState (sha3Step (stateOfCells input)) c
+
+instance (input output : Fin 13 → E) : Decidable (Sha3Cells input output) := by
+  unfold Sha3Cells; infer_instance
+
+/-- The address of read cell `c` relative to the frame (`tables.rs::sha3_cells`, `layout.rs::flushes_sha3`):
+`o_m₀, …, o_m₃`, then `g^k · o_tail` (`k < 4`), then `g^k · o_cap` (`k < 5`). -/
+def sha3InOffset (om : Fin 4 → K) (otail ocap : K) (c : Fin 13) : K :=
+  if h : c.val < 4 then om ⟨c.val, h⟩
+  else if c.val < 8 then g ^ (c.val - 4) * otail
+  else g ^ (c.val - 8) * ocap
+
+/-- The address of written cell `c` relative to the frame: `g^c · o_out`. -/
+def sha3OutOffset (oout : K) (c : Fin 13) : K := g ^ c.val * oout
+
+/-- Read the thirteen words at the frame-relative offsets `offset c`; `none` if any read fails. -/
+def readCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) : Option (Fin 13 → E) :=
+  (List.finRange 13).foldr (fun c acc ↦ do
+    let v ← read (fp * offset c)
+    let rest ← acc
+    pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
+
+/-! ## One step -/
+
+/-- Execute an instruction with the memory reader `read`: Lv42's five through `Lv42.Semantics.executeWith`, and
+`SHA3`: read its 26 cells, check `Sha3Cells`, go to the next instruction. -/
+def executeWith (read : K → Option E) (r : Lv42.Semantics.Regs K) : Instr → Option (Lv42.Semantics.Regs K)
+  | .xor oA oB oC => Lv42.Semantics.executeWith read r (.xor oA oB oC)
+  | .mulNative oA oB oC => Lv42.Semantics.executeWith read r (.mulNative oA oB oC)
+  | .setConstant o k => Lv42.Semantics.executeWith read r (.setConstant o k)
+  | .deref o1 o2 o3 mode => Lv42.Semantics.executeWith read r (.deref o1 o2 o3 mode)
+  | .jump oc od of => Lv42.Semantics.executeWith read r (.jump oc od of)
+  | .sha3 om otail ocap oout => do
+    let input ← readCells read r.fp (sha3InOffset om otail ocap)
+    let output ← readCells read r.fp (sha3OutOffset oout)
+    guard (Sha3Cells input output)
+    pure r.next
+
+/-! ## Programs and valid executions (Lv42's, with this instruction set) -/
+
+/-- A program: `2^logSize` instructions, instruction `i` at address `g^i`. -/
+structure Program where
+  logSize : ℕ
+  logSize_le : logSize ≤ Lv42.Parameters.maxLogBytecode
+  code : Fin (2 ^ logSize) → Instr
+
+/-- The instruction at address `pc`. -/
+noncomputable def Program.fetch (prog : Program) (pc : K) : Option Instr :=
+  (Lv42.Semantics.gLog? prog.logSize pc).map prog.code
+
+/-- Execute an instruction on the memory `L`. -/
+noncomputable def execute {κ : ℕ} (L : Lv42.Semantics.MemImage κ) (r : Lv42.Semantics.Regs K) :
+    Instr → Option (Lv42.Semantics.Regs K) :=
+  executeWith L.read r
+
+/-- One step: fetch the instruction at `pc` and execute it. -/
+noncomputable def step {κ : ℕ} (prog : Program) (L : Lv42.Semantics.MemImage κ) (r : Lv42.Semantics.Regs K) :
+    Option (Lv42.Semantics.Regs K) :=
+  prog.fetch r.pc >>= execute L r
+
+/-- The last bytecode slot, `g^(2^logSize − 1)`: reaching it halts the machine. -/
+def Program.finalPc (prog : Program) : K := addressOfIndex (2 ^ prog.logSize - 1)
+
+/-- The machine halts at `(finalPc, 1)`. -/
+def finalRegs (prog : Program) : Lv42.Semantics.Regs K := ⟨prog.finalPc, 1⟩
+
+/-- `n` steps from `r`, halting at `finalPc` (Lv42's `run`: leanVM's executor stops at the last slot, and a valid
+execution asks `fp = 1` there). -/
+noncomputable def run {κ : ℕ} (prog : Program) (L : Lv42.Semantics.MemImage κ) :
+    ℕ → Lv42.Semantics.Regs K → Option (Lv42.Semantics.Regs K)
+  | 0, r => some r
+  | n + 1, r => if r.pc = prog.finalPc then none else step prog L r >>= run prog L n
+
+/-- An execution: a memory of `2^κ` words and a number of steps. -/
+structure Trace (prog : Program) where
+  κ : ℕ
+  image : Lv42.Semantics.MemImage κ
+  steps : ℕ
+
+/-- The memory has between `2^16` and `2^32` words and holds the public input in words `0`, `1` (Lv42's). -/
+def HasPublicBoundary {prog : Program} (input : Lv42.Semantics.PublicInput) (t : Trace prog) : Prop :=
+  Lv42.Parameters.minLogMem ≤ t.κ ∧ t.κ ≤ Lv42.Parameters.maxLogMem ∧
+    t.image.read (addressOfIndex 0) = some input.word0 ∧ t.image.read (addressOfIndex 1) = some input.word1
+
+/-- **A valid execution** of `prog` on `input`: the memory holds the public input, and `t.steps` steps from `(1, 1)`
+halt at `(finalPc, 1)`. -/
+def ValidExecution (prog : Program) (input : Lv42.Semantics.PublicInput) (t : Trace prog) : Prop :=
+  HasPublicBoundary input t ∧ run prog t.image t.steps Lv42.Semantics.Regs.initial = some (finalRegs prog)
+
+/-- The last instruction is not a `JUMP`. -/
+def SentinelSafe (prog : Program) : Prop :=
+  (prog.code ⟨2 ^ prog.logSize - 1, Nat.sub_lt (Nat.two_pow_pos _) (by decide)⟩).opcode ≠ .jump
+
+/-! ## The bytecode encoding -/
+
+/-- The bus entry of an instruction, `(opcode, op₁, …, op₇)`: Lv42's for its five, and `SHA3`'s seven operands in
+its bytecode flush's order (`layout.rs::flushes_sha3`). -/
+def entry : Instr → Vector K 8
+  | .sha3 om otail ocap oout => #v[Opcode.sha3.code, om 0, om 1, om 2, om 3, otail, ocap, oout]
+  | .xor oA oB oC => Lv42.Arithmetization.entry (.xor oA oB oC)
+  | .mulNative oA oB oC => Lv42.Arithmetization.entry (.mulNative oA oB oC)
+  | .setConstant o k => Lv42.Arithmetization.entry (.setConstant o k)
+  | .deref o1 o2 o3 mode => Lv42.Arithmetization.entry (.deref o1 o2 o3 mode)
+  | .jump oc od of => Lv42.Arithmetization.entry (.jump oc od of)
+
+end KeccakVm
+
+end

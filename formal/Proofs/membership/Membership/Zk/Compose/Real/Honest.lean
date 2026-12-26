@@ -1,0 +1,124 @@
+-- New here: the deployed membership prover with leanPCS's tree hash a call of its own, in the games' monads.
+module
+
+public import Membership.Zk.Compose.End.Pre
+public import Membership.Completeness.Natural
+
+/-!
+# The deployed prover with the tree hash a call
+
+`Spec.Membership.proveCellsWith` makes its commitments and openings with leanPCS's prover over `π`, whose Merkle
+digests are SHAKE256-320 over `π`. `proveCellsH` is the same prover with those digests a function `H` of its own
+(`LeanPcs.Prover.commitH`, `proveH`), as leanPCS's zero-knowledge transfer reads them.
+
+* `proveCellsWith_eq_proveCellsH`: at `H = SHAKE256-320` over `π` it is `proveCellsWith`.
+* `proveCellsH_natural`: a monad morphism commutes with it.
+-/
+
+@[expose] public section
+
+namespace Membership.Zk.Compose
+
+open OracleComp OracleSpec LeanPcs Spec.LeanPcs Spec.Keccak Spec.Field Spec.LeanIsa LeanPcs.Field
+open LeanPcs LeanPcs.Zk.Masked Spec.Membership
+open LeanPcs.Zk (chain)
+open Spec.Prover (grindTries)
+
+section With
+
+variable {m : Type → Type} [Monad m] (H : List UInt8 → m Digest320) (π : KeccakState → m KeccakState)
+  (draw : UInt64 → Nat → m (List K))
+
+/-- **The honest prover with the tree hash `H`** (`proveCellsWith`, its commitments and openings by
+`LeanPcs.Prover.commitH`, `proveH` at the prover's grinding tries). -/
+def proveCellsH (index : Index) (statement : Statement) (cells : Array K) : m (Option Proof) := do
+  let mv := index.vars
+  let np := 2 ^ (mv - 1)
+  let logRows := index.circuit.logRows
+  let some indexCommitted ← LeanPcs.Prover.commitH H π ⟨index.vars, Spec.Frame.logInvRate⟩
+      (toWords index.vars index.table) | return none
+  let indexCom := indexCommitted.commitment
+  let padding := (← draw Spec.Chacha.streamPadding (3 * (2 ^ logRows - index.circuit.usedRows))).toArray
+  let (u, v) := columnsOf index cells padding
+  let (uC, vC) := (coefficients (mv - 1) 0 u, coefficients (mv - 1) 0 v)
+  let (lowDraws, highDraws) := wDraws (mv + 2)
+  let mut maskLow : Array (Array K) := Array.replicate 64 #[]
+  for (lane, stream, count) in lowDraws do
+    maskLow := maskLow.set! lane (← draw stream count).toArray
+  let mut maskHigh : Array (Array K) := Array.replicate 64 #[]
+  for (lane, stream, count) in highDraws do
+    maskHigh := maskHigh.set! lane (← draw stream count).toArray
+  let wWords := wTable (mv + 2) (uC ++ vC) (maskLow.getD · #[]) (maskHigh.getD · #[])
+  let some wCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 2, Spec.Frame.logInvRate⟩ (toWords (mv + 2) wWords)
+    | return none
+  let wRoot := Spec.LeanPcs.digestBytes wCommitted.commitment.root
+  let wOod := wCommitted.commitment.oodValue
+  let chain ← Chain.initWith π (label indexCom statement)
+  let (alpha, chain) ← (chain.absorbAll [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod]).sampleWith π
+  let hC := hCoefficients index u v alpha
+  let (qC, ddC) := quotientCoefficients index statement.words uC vC hC alpha
+  let some data := tableData np qC ddC hC (index.sigmaU.getD (np - 1) 0 * index.sigmaV.getD (np - 1) 0)
+    | return none
+  let chunks := 2 ^ kernelBits mv / maskChunk mv
+  let mut tMasks : Array (Array K) := Array.replicate (64 * chunks) #[]
+  for (lane, c, stream, count) in tDraws mv do
+    tMasks := tMasks.set! (lane * chunks + c) (← draw stream count).toArray
+  let tWords := tTable mv data fun lane c ↦ tMasks.getD (lane * chunks + c) #[]
+  let some tCommitted ← LeanPcs.Prover.commitH H π ⟨mv + 4, Spec.Frame.logInvRate⟩ (toWords (mv + 4) tWords)
+    | return none
+  let tRoot := Spec.LeanPcs.digestBytes tCommitted.commitment.root
+  let tOod := tCommitted.commitment.oodValue
+  let (s, _) ← (chain.absorbAll [(rootHalves tRoot).1, (rootHalves tRoot).2, tOod]).sampleWith π
+  let revealed := revealedAt index uC vC s
+  let stream := [(rootHalves wRoot).1, (rootHalves wRoot).2, wOod, (rootHalves tRoot).1, (rootHalves tRoot).2,
+    tOod] ++ revealed
+  let some (commitments, claims) ← verifyWith π indexCom statement stream logRows | return none
+  let some wOpening ← LeanPcs.Prover.proveH H π wCommitted (toPoint _ claims.witness.point) grindTries
+    | return none
+  let some iOpening ← LeanPcs.Prover.proveH H π indexCommitted (toPoint _ claims.wiring.point) grindTries
+    | return none
+  let some tOpening ← LeanPcs.Prover.proveH H π tCommitted (toPoint _ claims.copy.point) grindTries
+    | return none
+  let pcsClaims := claims.pcsClaims indexCom commitments
+  return some ⟨wRoot ++ tRoot ++ ([wOod, tOod] ++ revealed).flatMap elementBytes,
+    pcsClaims.zip [wOpening, iOpening, tOpening]⟩
+
+end With
+
+/-- **At SHAKE256-320 over `π`, the prover with the tree hash a call is the honest prover.** -/
+theorem proveCellsWith_eq_proveCellsH {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
+    (draw : UInt64 → Nat → m (List K)) (index : Index) (statement : Statement) (cells : Array K) :
+    proveCellsWith π draw index statement cells =
+      proveCellsH (Spec.LeanPcs.shake256_320With π) π draw index statement cells := by
+  unfold proveCellsWith proveCellsH Index.commitWith
+  simp only [LeanPcs.Prover.commit_eq_commitH, LeanPcs.Prover.prove_eq_proveH]
+  rfl
+
+section Natural
+
+variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad n]
+  (φ : ∀ {α : Type}, m α → n α) (hpure : ∀ {α : Type} (a : α), φ (pure a) = pure a)
+  (hbind : ∀ {α β : Type} (x : m α) (f : α → m β), φ (x >>= f) = φ x >>= fun a ↦ φ (f a))
+
+include hpure hbind in
+/-- **A monad morphism commutes with the prover with the tree hash a call.** -/
+theorem proveCellsH_natural (H : List UInt8 → m Digest320) (π : KeccakState → m KeccakState)
+    (draw : UInt64 → Nat → m (List K)) (index : Index) (statement : Statement) (cells : Array K) :
+    φ (proveCellsH H π draw index statement cells) =
+      proveCellsH (fun x ↦ φ (H x)) (fun y ↦ φ (π y)) (fun s c ↦ φ (draw s c)) index statement cells := by
+  unfold proveCellsH
+  repeat' (first
+    | exact hpure _
+    | (refine bind_congr fun _ ↦ ?_)
+    | split
+    | (simp only [hbind, hpure, PcsUse.Honest.forIn_natural φ hpure hbind,
+        LeanPcs.Prover.commitH_natural φ hpure hbind, Membership.Completeness.initWith_natural φ hpure hbind,
+        Membership.Completeness.sampleWith_natural φ hpure hbind,
+        Membership.Completeness.verifyWith_natural φ hpure hbind,
+        LeanPcs.Prover.proveH_natural φ hpure hbind]))
+
+end Natural
+
+end Membership.Zk.Compose
+
+end

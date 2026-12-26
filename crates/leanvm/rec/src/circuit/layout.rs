@@ -1,5 +1,5 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The layout framework (SPEC-REC.md §2.3, §7 R2 step 2): rows of a region type, values placed in their cells, the
+//! The layout framework (docs/recursion.md R2 step 2): rows of a region type, values placed in their cells, the
 //! wiring `σ` derived from where each value is placed, the region blocks, `κ`, and the witness.
 //!
 //! **Values.** A value is one `K` word of the computation. It is produced by an **expression slot** (a role whose
@@ -73,7 +73,7 @@ impl PolyBuilder {
         self
     }
 
-    /// Add another polynomial times the constant `k ∈ {0, 1}` (sums of polynomials with coefficient 1).
+    /// Adds `other`'s terms (equal terms cancel).
     pub fn add(&mut self, other: &PolyBuilder) {
         for (&key, &v) in &other.terms {
             let e = self.terms.entry(key).or_insert(0);
@@ -156,7 +156,6 @@ pub struct Builder {
     /// Words given for free values and self-referential slots.
     given: BTreeMap<Value, K>,
     pub calls: Vec<Vec<CallWord>>,
-    pub narrow: Vec<u32>,
     pub hashed: Vec<u32>,
 }
 
@@ -186,7 +185,6 @@ impl Builder {
             producer: Vec::new(),
             given: BTreeMap::new(),
             calls: Vec::new(),
-            narrow: Vec::new(),
             hashed: Vec::new(),
         }
     }
@@ -380,8 +378,11 @@ impl Builder {
             );
         }
         // Each (region, role)'s reads, once.
-        let role_reads: Vec<Vec<Vec<u8>>> =
-            self.regions.iter().map(|r| r.roles.iter().map(Formula::reads).collect()).collect();
+        let role_reads: Vec<Vec<Vec<u8>>> = self
+            .regions
+            .iter()
+            .map(|r| r.roles.iter().map(Formula::reads).collect())
+            .collect();
         // Rows a task of the checks below takes.
         const CHECK_ROWS: usize = 1 << 12;
         let dead = parallel::map_reduce(
@@ -487,7 +488,22 @@ impl Builder {
         for &r in &self.row_region {
             count[r as usize] += 1;
         }
-        let padded = pad_counts(&count, &self.regions, self.log_width);
+        let padded = pad_counts(&count, &self.regions);
+        // A padding row pushes its formulas' constants, which no pull takes: so a region with a constant formula (the
+        // `one` region, `keccak::Constants::close`) must not be padded, or the copy argument would not hold.
+        for (r, region) in self.regions.iter().enumerate() {
+            let constant = region
+                .roles
+                .iter()
+                .any(|f| matches!(f, Formula::Expr(p) if p.constant != K(0)));
+            assert!(
+                !constant || padded[r] == count[r],
+                "region {} has a constant formula: its {} rows are not padded (to {})",
+                region.name,
+                count[r],
+                padded[r]
+            );
+        }
         let mut wanted: Vec<(u8, u16)> = Vec::new();
         for (r, &c) in padded.iter().enumerate() {
             for bit in 0..usize::BITS as u8 {
@@ -655,7 +671,6 @@ impl Builder {
             kappa,
             ports,
             calls: std::mem::take(&mut self.calls),
-            narrow: std::mem::take(&mut self.narrow),
             hashed: std::mem::take(&mut self.hashed),
         };
         stats.pairs = circuit.pairs().len();
@@ -742,7 +757,7 @@ pub fn pad(c: usize, k: u32) -> usize {
 /// Each region's rows padded with empty rows to fewer blocks (fewer selector pairs), within the `2^L` rows the
 /// unpadded layout needs: greedily, the region whose next binary digit saves the most rows per added pair. Port
 /// regions are not padded (their rows are the holes).
-pub fn pad_counts(count: &[usize], regions: &[Region], _log_width: u8) -> Vec<usize> {
+pub fn pad_counts(count: &[usize], regions: &[Region]) -> Vec<usize> {
     let total: usize = count.iter().sum();
     let budget = total.max(1).next_power_of_two();
     let roles: Vec<usize> = regions
@@ -767,7 +782,12 @@ pub fn pad_counts(count: &[usize], regions: &[Region], _log_width: u8) -> Vec<us
     let step = |r: usize, k: u32| -> (u32, f64) {
         let c = count[r];
         (k + 1..=c.count_ones())
-            .map(|j| (j, (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64))
+            .map(|j| {
+                (
+                    j,
+                    (pad(c, k) - pad(c, j)) as f64 / (j - k) as f64 / roles[r].max(1) as f64,
+                )
+            })
             .fold((k + 1, f64::MIN), |best, s| if s.1 > best.1 { s } else { best })
     };
     while rows(&k) > budget {

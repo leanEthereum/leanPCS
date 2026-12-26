@@ -1,0 +1,43 @@
+/-
+  Lv42.Protocol.FixedColumns
+
+  Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
+  f0393df4, file lean_vm/LeanVM/Protocol/FixedColumns.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
+
+  The public index column.
+-/
+
+module
+
+public import LeanPcs.Protocol.Field
+public import LeanPcs.Protocol.ToCompPoly.BitProductTable
+public import LeanPcs.Protocol.ToCompPoly.Multilinear
+public import KeccakVmProofs.Lv42.Arithmetization.Bytecode
+
+/-!
+# The fixed index column
+
+The index column both parties know, at leanVM revision
+`127510d14c98ade4e8a97646c44fa7f1ff5e752d`: `idxColumn κ` holds the address `g ^ i` at cell `i`.
+It is the geometric table of `LeanPcs.Protocol.ToCompPoly.BitProductTable` at the generator, so
+its extension is a product of one factor per coordinate, `∏_k (1 + ζ_k (1 + g^(2^k)))` in
+characteristic two (leanVM's specification §6.5).
+-/
+
+namespace Lv42.Protocol
+open LeanPcs.Protocol
+
+open Spec.Field
+open Lv42.Parameters Lv42.Semantics Lv42.Arithmetization
+open CompPoly CMlPolynomialEval
+
+@[expose] public section
+
+/-! ## The index column -/
+
+/-- The fixed address column with entry `g ^ i` at Boolean index `i`. -/
+def idxColumn (κ : ℕ) : Column κ := ⟨powersTable g κ⟩
+
+end
+end Lv42.Protocol

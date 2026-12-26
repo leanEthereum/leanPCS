@@ -1,8 +1,8 @@
 // Part of this repository. Adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
 // PCS-openings-aggregation, commit 651453c6, crates/flock/src/quotient/circuit.rs: the wiring is the same; the
-// gate (one χ on bits instead of a full adder on GF(4)), the Keccak-256 statement, the anchors with the packing of
-// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership/PROTOCOL.md`, so
-// that the verifier needs three of the row's values at `t`, not four). MIT OR Apache-2.0; see AGENTS.md.
+// gate (one χ on bits instead of a full adder on GF(4)), the SHAKE256-320 statement, the anchors with the packing of
+// the public words and the random rows' shapes are new; the gate's roles swapped (`docs/membership.md`).
+// MIT OR Apache-2.0; see AGENTS.md.
 //! Rows of one gate and the permutation that wires them, and the circuit of the membership statement.
 //!
 //! **The gate.** A row has four cells, `X, Y, C, V`, and says `V = Y + C + X·C`. On bits that is
@@ -11,64 +11,67 @@
 //! `v = v + v + v^2`, that is `v^2 = v`. Every other row reads constants or rows before it, and the gate sends
 //! bits to bits: by induction every cell is a bit, and the one the circuit computes.
 //!
-//! The product is of the row's first cell `X` (role 0, the cell the copy argument reads at `t`) and `C` (role 2), the
-//! rest is `V + Y`: the verifier needs the row's values at `t` only through `X`, `C` and `V + Y`, three linear forms
-//! of the row's four polynomials that one claim of the witness table binds ([`crate::protocol`]).
+//! The product is of the row's first cell `X` (role 0) and `C` (role 2), the rest is `V + Y`. v5z ([`crate::v5z`])
+//! relabels the circuit on the half domain.
 //!
-//! **The public values** are eight `K`-words ([`crate::statement::Statement::words`]), each packed from its 64
-//! bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the generator of `K`'s
-//! polynomial basis, so the word is the number its bits spell), built after every other row. The first
-//! [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
-//! packed word `k` for `k < 8`, then the constants `0`, `1` and `3`, whose anchors read their constant as `Y` too:
-//! `(0, 1, 1)` and `(0, 3, 3)`. The verifier pins the anchors' `C` cells to those values ([`anchor_cell`],
-//! `crate::protocol`), which pins every cell on their cycles.
+//! **The public values** are five `K`-words, the frame's message ([`crate::statement::Statement::words`]), each
+//! packed from its 64 bits by 63 rows of Horner's rule (`(X, Y, C) = (3, b, acc)`: `V = b + 2 acc`, `2` the
+//! generator of `K`'s polynomial basis, so the word is the number its bits spell), built after every other row. The
+//! first [`PUBLIC_ROWS`] rows are **anchors**: anchor `k` is `(0, 0, s_k)`, its `C` cell on the cycle of `s_k`, the
+//! packed word `k` for `k < 5`, then the constants `0`, `1` and `3`; its output `V = s_k` reads nothing else. The
+//! verifier pins the anchors' `V` cells to those values ([`pinned_cell`], [`crate::v5z::verifier`]); with the
+//! anchor's gate that pins its `C` cell ([`anchor_cell`]), and every cell on its cycle.
 //!
-//! **Every cycle of more than one cell holds a cell that is neither a row's first (`X`) cell nor a pinned one**,
-//! outside the random rows ([`Circuit::errors_have_their_own_poles`], which [`crate::protocol::Index::new`]
-//! asserts): the protocol's soundness needs it. A row's output cycle holds its `V` cell; the zero's holds the anchors'
-//! `Y` cells; the one's and the three's hold their anchors' `Y` cells, which is why those anchors read their constant
-//! twice. No random row carries the condition.
+//! **Soundness** asks a condition of the wiring, v5z's pole condition
+//! ([`crate::v5z::circuit::pole_condition_holds`]), which the membership circuit meets.
+//!
+//! **The random rows**, the last [`RANDOM_ROWS`], are rows of two free cells ([`Src::Free`], each its own cycle), of
+//! three shapes in turn ([`RandomShape`]). The earlier membership protocol (`docs/membership.md`) filled
+//! them with random words; v5z makes them, as every row from [`Circuit::used_rows`] on, padding rows
+//! ([`crate::v5z::circuit`]). They stay in the circuit's wiring, which its Lean transcription reads
+//! (`formal/Spec/Membership/Circuit.lean`).
 
 use primitives::field::F64;
 use primitives::hash::{PI, RC, RHO, ROUNDS, STATE_LANES};
 
-use crate::statement::{DEPTH, LEAF_PAD, Secret, Y_PAD};
+use crate::statement::{DEPTH, HASH_BYTES, LEAF_TAG, MSG_TAG, MSG_WORDS, NODE_TAG, Secret, Y_TAG, tag32};
 
 /// The anchor rows, the first rows of the circuit: one a public word, then one a constant (`0`, `1`, `3`).
 pub const PUBLIC_ROWS: usize = PUBLIC_WORDS + 3;
 /// The public `K`-words, of [`WORD_BITS`] bits each.
-pub const PUBLIC_WORDS: usize = 8;
+pub const PUBLIC_WORDS: usize = MSG_WORDS;
 pub const WORD_BITS: usize = 64;
 /// The constant the packing rows read as `X`: `V = Y + C + 3 C = Y + 2 C`.
 pub const THREE: F64 = F64(3);
 
-/// The cell the verifier pins for anchor `k`: its `C` cell (`X` cells are the gate's rows, which the pins avoid).
+/// Anchor `k`'s `C` cell, on the cycle of the value it anchors.
 pub const fn anchor_cell(k: usize) -> usize {
     4 * k + 2
+}
+
+/// The cell the verifier pins for anchor `k`: its `V` cell (a fixed point of the wiring; the anchor's gate
+/// `V = C` carries the pin to [`anchor_cell`]).
+pub const fn pinned_cell(k: usize) -> usize {
+    4 * k + 3
 }
 
 /// The values of the anchors' cells: the public words, then the constants `0`, `1`, `3`.
 pub fn anchor_values(words: &[F64; PUBLIC_WORDS]) -> [F64; PUBLIC_ROWS] {
     std::array::from_fn(|k| match k {
         _ if k < PUBLIC_WORDS => words[k],
-        8 => F64::ZERO,
-        9 => F64::ONE,
+        _ if k == PUBLIC_WORDS => F64::ZERO,
+        _ if k == PUBLIC_WORDS + 1 => F64::ONE,
         _ => THREE,
     })
 }
+
 /// The membership circuit's rows: `2^LOG_ROWS`.
 pub const LOG_ROWS: usize = 22;
 
-/// The **random rows**: idle rows the builder turns into rows of two free cells ([`Src::Free`], each its own cycle),
-/// the last ones of the circuit, of three shapes in turn ([`RandomShape`]): `(0, r, s, r +
-/// s)`, `(s, r, 0, r)`, `(1, r, s, r)`. A witness leaves them zero; the prover fills each with two fresh random
-/// values ([`Circuit::randomize`], `PROTOCOL.md`, "Zero knowledge"), which every cell of the row depends on affinely: they make the
-/// witness table's evaluations and out-of-domain answer uniform, and its root hide.
+/// The random rows ([`self`]): idle rows the builder turns into rows of two free cells, the last ones of the circuit.
 pub const RANDOM_ROWS: usize = 16;
-/// The random words a proof draws for them.
-pub const RANDOM_WORDS: usize = 2 * RANDOM_ROWS;
 
-/// The shapes of the random rows, `(X, Y, C, V)` for the words `(r, s)`.
+/// The shapes of the random rows, `(X, Y, C, V)` for the words `(r, s)`; a witness leaves them zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomShape {
     /// `(0, r, s, r + s)`.
@@ -92,15 +95,6 @@ impl RandomShape {
             Self::Pass => (Src::One, Src::Free, Src::Free),
         };
         Row { x, y, c }
-    }
-
-    /// The row's four cells for its words.
-    pub fn cells(self, r: F64, s: F64) -> [F64; 4] {
-        match self {
-            Self::Sum => [F64::ZERO, r, s, r + s],
-            Self::Select => [s, r, F64::ZERO, r],
-            Self::Pass => [F64::ONE, r, s, r],
-        }
     }
 }
 
@@ -131,7 +125,7 @@ const IDLE: Row = Row {
 };
 
 /// The gate on bits: `y ⊕ (c ∧ ¬x)`.
-pub fn gate_bits(x: u8, y: u8, c: u8) -> u8 {
+fn gate_bits(x: u8, y: u8, c: u8) -> u8 {
     y ^ (c & !x & 1)
 }
 
@@ -164,16 +158,10 @@ impl Default for Builder {
 }
 
 impl Builder {
+    /// A builder holding the anchor rows (made at [`Builder::finish`]).
     pub fn new() -> Self {
-        Self::with_capacity(PUBLIC_ROWS)
-    }
-
-    /// A builder with room for `rows` rows, so that a large circuit's rows are not copied as they grow.
-    pub fn with_capacity(rows: usize) -> Self {
-        let mut all = Vec::with_capacity(rows.max(PUBLIC_ROWS));
-        all.resize(PUBLIC_ROWS, IDLE);
         Self {
-            rows: all,
+            rows: vec![IDLE; PUBLIC_ROWS],
             inputs: Vec::new(),
         }
     }
@@ -280,18 +268,29 @@ impl Builder {
         a
     }
 
-    /// Keccak-256 of a 64-byte block, its bits in byte order and low bit first; the digest likewise.
-    pub fn keccak256_64(&mut self, message: &[Src]) -> Vec<Src> {
-        assert_eq!(message.len(), 512);
+    /// SHAKE256 of a message of 64 or 112 bytes (one block: the two lengths [`Builder::h40`] hashes, and the only
+    /// ones tested), read to 40 bytes: its bits in byte order and low bit first; the digest likewise (320 bits).
+    pub fn shake320(&mut self, message: &[Src]) -> Vec<Src> {
+        assert!(
+            message.len() == 8 * 64 || message.len() == 8 * 112,
+            "a 64- or 112-byte message"
+        );
         let mut state: State = [[Src::Zero; 64]; STATE_LANES];
         for (b, &bit) in message.iter().enumerate() {
             state[b / 64][b % 64] = bit;
         }
-        // Keccak's padding of a 64-byte message in one 136-byte block: 0x01 at byte 64, 0x80 at byte 135.
-        state[8][0] = Src::One;
+        // SHAKE256's padding of an `L`-byte message in one 136-byte block: 0x1F at byte `L`, 0x80 at byte 135.
+        for b in message.len()..message.len() + 5 {
+            state[b / 64][b % 64] = Src::One;
+        }
         state[16][63] = Src::One;
         let out = self.keccak_f(state);
-        (0..256).map(|b| out[b / 64][b % 64]).collect()
+        (0..8 * HASH_BYTES).map(|b| out[b / 64][b % 64]).collect()
+    }
+
+    /// `h40(tag, m)`: [`Builder::shake320`] of `tag32 | m`, the tag's bits constants.
+    pub fn h40(&mut self, tag: &[u8], message: &[Src]) -> Vec<Src> {
+        self.shake320(&[&constant_bytes(&tag32(tag))[..], message].concat())
     }
 
     /// Close the circuit on `2^log_rows` rows, `public[J][j]` being bit `j` of public word `J`: the packing rows
@@ -313,9 +312,11 @@ impl Builder {
         assert!(used_rows <= n, "{used_rows} rows");
         let sources = [&words[..], &[Src::Zero, Src::One, Src::Three]].concat();
         for (row, &c) in self.rows[..PUBLIC_ROWS].iter_mut().zip(&sources) {
-            // A constant's anchor reads it as `Y` too, a cell of its cycle that is neither an `X` cell nor pinned.
-            let y = if matches!(c, Src::One | Src::Three) { c } else { Src::Zero };
-            *row = Row { x: Src::Zero, y, c };
+            *row = Row {
+                x: Src::Zero,
+                y: Src::Zero,
+                c,
+            };
         }
         assert!(used_rows + RANDOM_ROWS <= n, "room for the random rows");
         self.rows.resize(n, IDLE);
@@ -367,7 +368,7 @@ impl Builder {
 
 /// The bit a source holds, given every row's output (a free cell and the constant three read as `0`: the bits
 /// are not the packing rows' values, which [`Circuit::cells`] takes over `K`).
-pub fn read(v: &[u8], src: Src) -> u8 {
+fn read(v: &[u8], src: Src) -> u8 {
     match src {
         Src::Zero | Src::Three | Src::Free => 0,
         Src::One => 1,
@@ -376,53 +377,6 @@ pub fn read(v: &[u8], src: Src) -> u8 {
 }
 
 impl Circuit {
-    /// The [`RANDOM_ROWS`] rows, from the last: the `k`-th is of shape [`RandomShape::of`]`(k)`.
-    pub fn random_rows(&self) -> Vec<usize> {
-        (self.rows.len() - RANDOM_ROWS..self.rows.len()).rev().collect()
-    }
-
-    /// Whether every cycle of the wiring but a lone cell's holds a cell that is neither a row's first (`X`) cell nor
-    /// a pinned one ([`anchor_cell`]), nor a cell of a random row: what the protocol's soundness asks of the circuit,
-    /// independently of the rows that make it zero knowledge. The protocol's identity sets the sum's polynomial, at
-    /// the `X` cells and the pinned ones, to the logarithmic derivative plus a multiple of the gate's or the pin's
-    /// error over `d d'`; walking a cycle from a cell of neither kind, each error is then the only term with a pole on
-    /// the line of its cell, so the sum vanishes identically in `α, β` only if every error is zero
-    /// (`crate::protocol`, `docs/membership/PROTOCOL.md`).
-    pub fn errors_have_their_own_poles(&self) -> bool {
-        let pinned = |cell: usize| cell % 4 == 2 && cell / 4 < PUBLIC_ROWS;
-        let mut random = vec![false; self.rows.len()];
-        self.random_rows().into_iter().for_each(|r| random[r] = true);
-        let mut seen = vec![false; self.sigma.len()];
-        for start in 0..self.sigma.len() {
-            if seen[start] {
-                continue;
-            }
-            let (mut at, mut len, mut free) = (start, 0, false);
-            while !seen[at] {
-                seen[at] = true;
-                len += 1;
-                free |= at % 4 != 0 && !pinned(at) && !random[at / 4];
-                at = self.sigma[at] as usize;
-            }
-            if len > 1 && !free {
-                return false;
-            }
-        }
-        true
-    }
-
-    /// Fill the random rows of `cells` with `words`, two a row (`PROTOCOL.md`, "Zero knowledge").
-    pub fn randomize(&self, cells: &mut [F64], words: &[F64; RANDOM_WORDS]) {
-        for (k, r) in self.random_rows().into_iter().enumerate() {
-            let row = RandomShape::of(k).cells(words[2 * k], words[2 * k + 1]);
-            cells[4 * r..4 * r + 4].copy_from_slice(&row);
-        }
-    }
-
-    pub fn n_inputs(&self) -> usize {
-        self.inputs.len()
-    }
-
     /// Every row's output bit, from the free inputs (the packing rows' and the anchors' are not bits: see
     /// [`Circuit::cells`]).
     pub fn outputs(&self, inputs: &[bool]) -> Vec<u8> {
@@ -448,12 +402,20 @@ impl Circuit {
             let row = self.rows[r];
             v[r] = gate_k(read_k(&v, row.x), read_k(&v, row.y), read_k(&v, row.c));
         }
-        self.cells_k(&v)
+        parallel::map_collect(4 * self.rows.len(), |cell| {
+            let row = self.rows[cell / 4];
+            match cell % 4 {
+                0 => read_k(&v, row.x),
+                1 => read_k(&v, row.y),
+                2 => read_k(&v, row.c),
+                _ => v[cell / 4],
+            }
+        })
     }
 }
 
 /// The `K` value a source holds, given every row's output (a free cell's is the witness's `0`).
-pub fn read_k(v: &[F64], src: Src) -> F64 {
+fn read_k(v: &[F64], src: Src) -> F64 {
     match src {
         Src::Zero | Src::Free => F64::ZERO,
         Src::One => F64::ONE,
@@ -463,66 +425,26 @@ pub fn read_k(v: &[F64], src: Src) -> F64 {
 }
 
 /// The gate over `K`: `y + c + x·c`.
-pub fn gate_k(x: F64, y: F64, c: F64) -> F64 {
+fn gate_k(x: F64, y: F64, c: F64) -> F64 {
     y + c + x * c
 }
 
-impl Circuit {
-    /// Every cell's value over `K`, from every row's output.
-    pub fn cells_k(&self, v: &[F64]) -> Vec<F64> {
-        assert_eq!(v.len(), self.rows.len());
-        parallel::map_collect(4 * self.rows.len(), |cell| {
-            let row = self.rows[cell / 4];
-            match cell % 4 {
-                0 => read_k(v, row.x),
-                1 => read_k(v, row.y),
-                2 => read_k(v, row.c),
-                _ => v[cell / 4],
-            }
-        })
-    }
-
-    /// Whether `cells` satisfy every row's gate and are constant on every cycle of the wiring; else the first
-    /// row whose gate fails, or the first cell that differs from its successor.
-    pub fn check_k(&self, cells: &[F64]) -> Result<(), CheckError> {
-        assert_eq!(cells.len(), 4 * self.rows.len());
-        if let Some(r) = (0..self.rows.len()).find(|&r| {
-            let [x, y, c, v] = std::array::from_fn(|role| cells[4 * r + role]);
-            gate_k(x, y, c) != v
-        }) {
-            return Err(CheckError::Gate(r));
-        }
-        if let Some(cell) = (0..cells.len()).find(|&i| cells[self.sigma[i] as usize] != cells[i]) {
-            return Err(CheckError::Wiring(cell));
-        }
-        Ok(())
-    }
-}
-
-/// Why cells are not a witness of a circuit ([`Circuit::check_k`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CheckError {
-    /// The row's gate fails.
-    Gate(usize),
-    /// The cell differs from its successor on its cycle.
-    Wiring(usize),
-}
-
-/// The 256 wires of `y` and of `root` (32 bytes each, bit `i` bit `i % 8` of byte `i / 8`) to the eight public
-/// words they are read as ([`crate::statement::words`]): a word is eight bytes, big-endian.
-pub fn public_words(y: &[Src], root: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
+/// The 320 wires of the message (bit `i` bit `i % 8` of byte `i / 8`) to the five public words it is read as
+/// ([`crate::statement::words`]): a word is eight bytes, big-endian.
+pub fn public_words(msg: &[Src]) -> [Vec<Src>; PUBLIC_WORDS] {
+    assert_eq!(msg.len(), 8 * HASH_BYTES);
     std::array::from_fn(|word| {
-        let (bytes, chunk) = (if word < 4 { y } else { root }, word % 4);
         (0..WORD_BITS)
-            .map(|j| bytes[8 * (8 * chunk + 7 - j / 8) + j % 8])
+            .map(|j| msg[8 * (8 * word + 7 - j / 8) + j % 8])
             .collect()
     })
 }
 
-fn constant_block(byte: u8) -> Vec<Src> {
-    (0..256)
+/// Constant bytes as wires, bit `i` bit `i % 8` of byte `i / 8`.
+fn constant_bytes(bytes: &[u8]) -> Vec<Src> {
+    (0..8 * bytes.len())
         .map(|i| {
-            if (byte >> (i % 8)) & 1 == 1 {
+            if (bytes[i / 8] >> (i % 8)) & 1 == 1 {
                 Src::One
             } else {
                 Src::Zero
@@ -531,35 +453,43 @@ fn constant_block(byte: u8) -> Vec<Src> {
         .collect()
 }
 
-/// The membership statement: `y = H(x | 0x11..)`, and the path from `H(x | 0x22..)` up to `root`.
+/// The membership statement: `y = h40("membership-y", x)`, the path from the leaf `h40("membership-leaf", x)` up to
+/// `root`, each node `h40("membership-node", left | right)`, and the message `h40("membership-msg", y | root)`.
 pub fn membership() -> Circuit {
     let mut b = Builder::new();
     let x: Vec<Src> = (0..256).map(|_| b.input()).collect();
-    let y = b.keccak256_64(&[&x[..], &constant_block(Y_PAD)].concat());
-    let mut node = b.keccak256_64(&[&x[..], &constant_block(LEAF_PAD)].concat());
+    let y = b.h40(Y_TAG, &x);
+    let mut node = b.h40(LEAF_TAG, &x);
     for _ in 0..DEPTH {
-        let sibling: Vec<Src> = (0..256).map(|_| b.input()).collect();
+        let sibling: Vec<Src> = (0..8 * HASH_BYTES).map(|_| b.input()).collect();
         let direction = b.input();
         // χ negates its middle input, so `left = node ⊕ (direction ∧ differ)` reads `¬direction` there.
         let keep = b.not(direction);
-        let (mut left, mut right) = (Vec::with_capacity(256), Vec::with_capacity(256));
-        for i in 0..256 {
+        let (mut left, mut right) = (Vec::with_capacity(8 * HASH_BYTES), Vec::with_capacity(8 * HASH_BYTES));
+        for i in 0..8 * HASH_BYTES {
             let differ = b.xor(node[i], sibling[i]);
             let l = b.chi(node[i], keep, differ);
             right.push(b.xor(l, differ));
             left.push(l);
         }
-        node = b.keccak256_64(&[left, right].concat());
+        node = b.h40(NODE_TAG, &[left, right].concat());
     }
-    b.finish(LOG_ROWS, &public_words(&y, &node))
+    let msg = b.h40(MSG_TAG, &[y, node].concat());
+    b.finish(LOG_ROWS, &public_words(&msg))
+}
+
+/// Bytes as free inputs, bit `i` bit `i % 8` of byte `i / 8` (as [`Builder::input`]s of a message).
+pub fn input_bits(bytes: &[u8]) -> Vec<bool> {
+    (0..8 * bytes.len())
+        .map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1)
+        .collect()
 }
 
 /// The free inputs of [`membership`] for a secret.
 pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
-    let bits = |bytes: &[u8; 32]| -> Vec<bool> { (0..256).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect() };
-    let mut inputs = bits(&secret.x);
+    let mut inputs = input_bits(&secret.x);
     for (level, sibling) in secret.siblings.iter().enumerate() {
-        inputs.extend(bits(sibling));
+        inputs.extend(input_bits(sibling));
         inputs.push((secret.directions >> level) & 1 == 1);
     }
     inputs
@@ -568,32 +498,39 @@ pub fn membership_inputs(secret: &Secret) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 
-    /// The circuit's Keccak-256 is Ethereum's, on random blocks.
+    /// The circuit's `h40` is SHAKE256-320 of the tag and the message (the `sha3` crate's and the statement's), on
+    /// random 32- and 80-byte messages, every tag.
     #[test]
-    fn keccak_matches() {
-        let mut b = Builder::new();
-        let message: Vec<Src> = (0..512).map(|_| b.input()).collect();
-        let digest = b.keccak256_64(&message);
-        let rows = b.len() - PUBLIC_ROWS - 512;
-        let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
-        let mut rng = Rng::new(0x4B);
-        for _ in 0..4 {
-            let bytes: Vec<u8> = (0..64).map(|_| rng.next_u64() as u8).collect();
-            let inputs: Vec<bool> = (0..512).map(|i| (bytes[i / 8] >> (i % 8)) & 1 == 1).collect();
-            let v = circuit.outputs(&inputs);
-            let got: Vec<u8> = (0..32)
-                .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
-                .collect();
-            let expected = {
-                use sha3::Digest;
-                sha3::Keccak256::digest(&bytes).to_vec()
-            };
-            assert_eq!(got, expected);
-            assert_eq!(got, primitives::hash::hash(&bytes).to_vec());
+    fn h40_matches() {
+        for (tag, len) in [(Y_TAG, 32), (LEAF_TAG, 32), (NODE_TAG, 80), (MSG_TAG, 80)] {
+            let mut b = Builder::new();
+            let message: Vec<Src> = (0..8 * len).map(|_| b.input()).collect();
+            let digest = b.h40(tag, &message);
+            let rows = b.len() - PUBLIC_ROWS - 8 * len;
+            let circuit = b.finish(18, &std::array::from_fn(|_| vec![Src::Zero; WORD_BITS]));
+            let mut rng = StdRng::seed_from_u64(0x4B);
+            for _ in 0..4 {
+                let bytes: Vec<u8> = (0..len).map(|_| rng.next_u64() as u8).collect();
+                let v = circuit.outputs(&input_bits(&bytes));
+                let got: Vec<u8> = (0..HASH_BYTES)
+                    .map(|byte| (0..8).fold(0u8, |acc, i| acc | read(&v, digest[8 * byte + i]) << i))
+                    .collect();
+                let expected = {
+                    use sha3::digest::{ExtendableOutput as _, Update as _, XofReader as _};
+                    let mut h = sha3::Shake256::default();
+                    h.update(&tag32(tag));
+                    h.update(&bytes);
+                    let mut out = [0u8; HASH_BYTES];
+                    h.finalize_xof().read(&mut out);
+                    out
+                };
+                assert_eq!(got, expected);
+                assert_eq!(got, crate::statement::h40(tag, &bytes));
+            }
+            println!("rows of h40 on a {len}-byte message: {rows}");
         }
-        println!("rows per Keccak-256 of a 64-byte block: {rows}");
     }
 
     /// The membership circuit computes the statement, fits its rows, and is what the soundness argument
@@ -606,19 +543,17 @@ mod tests {
     fn membership_is_a_wired_loop_free_circuit() {
         let circuit = membership();
         let n = circuit.rows.len();
-        let mut rng = Rng::new(0x3E);
-        let secret = Secret {
-            x: std::array::from_fn(|_| rng.next_u64() as u8),
-            siblings: std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64() as u8)),
-            directions: rng.next_u64() as u32,
-        };
+        let mut rng = StdRng::seed_from_u64(0x3E);
+        let secret = Secret::random(&mut rng, None);
         let statement = secret.statement();
         let cells = circuit.cells(&membership_inputs(&secret));
-        assert_eq!(circuit.check_k(&cells), Ok(()));
-        assert!(circuit.errors_have_their_own_poles());
+        // Every row's gate holds, and the cells are constant on every cycle of the wiring.
+        assert!((0..n).all(|r| gate_k(cells[4 * r], cells[4 * r + 1], cells[4 * r + 2]) == cells[4 * r + 3]));
+        assert!((0..4 * n).all(|i| cells[circuit.sigma[i] as usize] == cells[i]));
         let pinned = anchor_values(&statement.words());
         for (k, &value) in pinned.iter().enumerate() {
             assert_eq!(cells[anchor_cell(k)], value, "anchor {k}");
+            assert_eq!(cells[pinned_cell(k)], value, "anchor {k}'s output");
         }
 
         let rank = |r: usize| if r < PUBLIC_ROWS { n + r } else { r };
@@ -627,8 +562,8 @@ mod tests {
         let packing = |r: usize| (start..start + len).contains(&r);
         let mut is_input = vec![false; n];
         circuit.inputs.iter().for_each(|&r| is_input[r as usize] = true);
-        let random = circuit.random_rows();
-        assert_eq!(random, (n - RANDOM_ROWS..n).rev().collect::<Vec<_>>());
+        // The random rows, from the last: the `k`-th of shape `RandomShape::of(k)`.
+        let random: Vec<usize> = (n - RANDOM_ROWS..n).rev().collect();
         for (r, row) in circuit.rows.iter().enumerate() {
             let sources = [row.x, row.y, row.c];
             if is_input[r] {
@@ -640,7 +575,10 @@ mod tests {
                 continue;
             }
             assert!(!sources.contains(&Src::Free), "row {r} has a free cell");
-            assert!(packing(r) || r < PUBLIC_ROWS || !sources.contains(&Src::Three), "row {r} reads 3");
+            assert!(
+                packing(r) || r < PUBLIC_ROWS || !sources.contains(&Src::Three),
+                "row {r} reads 3"
+            );
             for src in sources {
                 if let Src::Row(from) = src {
                     assert!(from as usize >= PUBLIC_ROWS, "row {r} reads an anchor");
@@ -665,7 +603,11 @@ mod tests {
             }
             assert_eq!(at, start, "the wiring is not a permutation");
         }
-        let anchors = [anchor_cell(PUBLIC_WORDS), anchor_cell(PUBLIC_WORDS + 1), anchor_cell(PUBLIC_WORDS + 2)];
+        let anchors = [
+            anchor_cell(PUBLIC_WORDS),
+            anchor_cell(PUBLIC_WORDS + 1),
+            anchor_cell(PUBLIC_WORDS + 2),
+        ];
         for (r, row) in circuit.rows.iter().enumerate() {
             for (role, src) in [row.x, row.y, row.c].into_iter().enumerate() {
                 let source = match src {
@@ -674,7 +616,11 @@ mod tests {
                     Src::Three => anchors[2],
                     Src::Row(from) => 4 * from as usize + 3,
                     Src::Free => {
-                        assert_eq!(circuit.sigma[4 * r + role] as usize, 4 * r + role, "a free cell's own cycle");
+                        assert_eq!(
+                            circuit.sigma[4 * r + role] as usize,
+                            4 * r + role,
+                            "a free cell's own cycle"
+                        );
                         continue;
                     }
                 };
@@ -687,17 +633,17 @@ mod tests {
             }
         }
         assert!((0..n).all(|r| anchors.iter().all(|&a| cycle[4 * r + 3] != cycle[a])));
-        // The anchors: `(0, 0, word or zero)` and `(0, c, c)` for the constants one and three, each word the last of
-        // its 63 packing rows.
+        // The anchors: `(0, 0, word or constant)`, each word the last of its 63 packing rows; nothing reads their
+        // outputs (the pinned `V` cells are fixed points).
         for (k, row) in circuit.rows[..PUBLIC_ROWS].iter().enumerate() {
-            let y = if k > PUBLIC_WORDS { row.c } else { Src::Zero };
-            assert_eq!([row.x, row.y], [Src::Zero, y]);
+            assert_eq!([row.x, row.y], [Src::Zero, Src::Zero]);
+            assert_eq!(circuit.sigma[pinned_cell(k)] as usize, pinned_cell(k));
             match k {
                 _ if k < PUBLIC_WORDS => {
                     assert_eq!(row.c, Src::Row((start + (k + 1) * (WORD_BITS - 1) - 1) as u32))
                 }
-                8 => assert_eq!(row.c, Src::Zero),
-                9 => assert_eq!(row.c, Src::One),
+                _ if k == PUBLIC_WORDS => assert_eq!(row.c, Src::Zero),
+                _ if k == PUBLIC_WORDS + 1 => assert_eq!(row.c, Src::One),
                 _ => assert_eq!(row.c, Src::Three),
             }
         }

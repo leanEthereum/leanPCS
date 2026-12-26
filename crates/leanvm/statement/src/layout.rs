@@ -41,7 +41,9 @@ impl<S: Scalar> Form<S> {
 
     /// The monomials and their coefficients: `[]` is 1, `[i]` is `x_i`, `[i, j]` is `x_i x_j`.
     pub fn terms(&self) -> impl Iterator<Item = (&[usize], &S)> {
-        self.terms.iter().map(|(monomial, coefficient)| (monomial.as_slice(), coefficient))
+        self.terms
+            .iter()
+            .map(|(monomial, coefficient)| (monomial.as_slice(), coefficient))
     }
 
     pub fn evaluate(&self, column: &[S]) -> S {
@@ -280,7 +282,11 @@ fn flushes_sha3() -> Flushes {
     };
     for (side, prefix) in [(0, "in"), (1, "out")] {
         for (c, &(lo, hi)) in SHA3_CELL_LANES.iter().enumerate() {
-            let address = if side == 0 { input_address(c) } else { prod(fp, o_out, c as u64) };
+            let address = if side == 0 {
+                input_address(c)
+            } else {
+                prod(fp, o_out, c as u64)
+            };
             let count = cols(SHA3_COLUMNS, [&*format!("cnt_{}", side * SHA3_STATE_CELLS + c)])[0];
             let lo = cols(SHA3_COLUMNS, [&*format!("{prefix}_{lo}")])[0];
             match hi {

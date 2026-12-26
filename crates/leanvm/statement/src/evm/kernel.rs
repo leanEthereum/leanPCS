@@ -10,8 +10,8 @@
 //! place (`DUP`, `FIELD_MUL`, `SWAP`, `POP`), about 40 gas a factor. The code also takes about half the bytes.
 //!
 //! **Interface.** The node's operands are `p_0 … p_(n-1)`, `a_0 … a_(n-1)`, `f_0 … f_5`, on the stack in that order;
-//! the code leaves the weight. It uses the words `[0, words(n))` of memory as its own: the program's scratch, which
-//! the hashing uses only within a node, is at least that big ([`scratch_words`]).
+//! the code leaves the weight. It uses the words `[0, words(n))` of memory as its own: the program's scratch is at
+//! least that big ([`scratch_words`]), and the transcript's sponge state lies past it.
 
 use evm_link::op::{DUP1, FIELD_MUL, MLOAD, MSTORE, POP, SWAP1, XOR, push_usize};
 

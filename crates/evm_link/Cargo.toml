@@ -10,9 +10,10 @@ description = "Straight-line EVM programs (a verifier's recorded graph compiled)
 workspace = true
 
 [features]
-# The EVM the contracts run on in tests (`machine`): revm with `FIELD_MUL` and EIP-8141's frames.
-machine = ["dep:primitives", "dep:revm"]
+# The EVM the contracts run on in tests (`machine`): revm with `FIELD_MUL` and EIP-8141's pure context.
+machine = ["dep:revm"]
 
 [dependencies]
-primitives = { workspace = true, optional = true }
+# SHAKE256, for `h40` and `pcs_statement` (`wire`); Keccak-f[1600], for `KECCAKF1600` (`machine`).
+primitives.workspace = true
 revm = { workspace = true, optional = true }

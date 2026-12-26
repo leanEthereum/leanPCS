@@ -7,7 +7,7 @@ status: Draft
 type: Standards Track
 category: Core
 created: 2026-11-01
-requires: 8141, 8288
+requires: 8141, 8288, 8563
 ---
 
 ## Abstract
@@ -30,14 +30,13 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 |--------------------------------|-------------------|
 | `LEANPCS_VERIFIER`             | TBD               |
 | `MAX_PCS_VARIABLES`            | `32`              |
-| `MAX_PCS_CLAIMS_PER_STATEMENT` | `256`             |
+| `MAX_PCS_CLAIMS_PER_STATEMENT` | `16` (provisional) |
 | `MAX_PCS_STATEMENTS_PER_WRAPPER` | `1024` (provisional) |
-| `PCS_STATEMENT_GAS`            | `60000` (provisional; benchmark TBD) |
-| `PCS_VERIFY_GAS`               | `30000` (provisional, mempool only; benchmark TBD) |
+| `PCS_GAS`                      | `5000`            |
 | `LEANPCS_SCHEME`               | `0x12`            |
 | `PCS_VK_HASH`                  | TBD (32 bytes)    |
 
-This draft assumes [EIP-8141 with length-prefixed claims and the 40-byte signing hash](https://github.com/soispoke/EIPs/blob/3930777c446a076a55a6c792e18e6db9c5dfd8a6/EIPS/eip-8141.md) and [EIP-8288's dependency triples, wrappers and recursive STARK](https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md) rebased on proof frames. Byte slices below start at zero and exclude the end index. Quoted hash prefixes are ASCII without a terminator.
+This draft assumes [EIP-8141 with length-prefixed claims and the 40-byte signing hash](https://github.com/soispoke/EIPs/blob/3930777c446a076a55a6c792e18e6db9c5dfd8a6/EIPS/eip-8141.md) and [EIP-8288's dependency triples, wrappers and recursive STARK](https://github.com/ethereum/EIPs/blob/7188434ff8a816c192663fb8b150ae344ad52fa3/EIPS/eip-8288.md) rebased on proof frames. PIOP contracts need two opcodes: `MULFIELD`, products in $E$ ([MULFIELD draft](https://github.com/leanEthereum/leanPCS/blob/zk-with-basic-WHIR/eip-draft-mulfield.md)), and `KECCAKF1600`, the Keccak-f[1600] permutation for SHAKE256 ([EIP-8563](https://github.com/ethereum/EIPs/pull/12961)). Byte slices below start at zero and exclude the end index. Quoted hash prefixes are ASCII without a terminator.
 
 ### Fields
 
@@ -48,32 +47,33 @@ Let $K = \mathrm{GF}(2)[Y] / (Y^{64} + Y^4 + Y^3 + Y + 1)$ and $E = K[X] / (X^3 
 A PCS claim states that the multilinear polynomial $f$ over $K$ in `n` variables committed to as `commitment` takes the value `value` (in $E$) at `point` (in $E^n$), under PCS version `version`:
 
 ```
-PCS_claim = version (1 byte) || n (1 byte) || commitment (88 bytes) || point_0 || ... || point_{n-1} (24 bytes each) || value (24 bytes)
+PCS_claim = version (1 byte) || n (1 byte) || commitment (64 bytes) || point_0 || ... || point_{n-1} (24 bytes each) || value (24 bytes)
 ```
 
 - **The polynomial.** $f(x) = \sum_i f_i \prod_j \ell_j(i, x)$, where $f_i \in K$ is the $i$-th of the $2^n$ committed values, and $\ell_j(i, x)$ is $x_j$ if bit $j$ of $i$ is 1 and $1 - x_j$ otherwise (bit 0 is the least significant).
-- **The commitment.** `commitment = root (40 bytes) || ood (48 bytes)`. `root` is the Merkle root of the PCS version's encoding of $f$. `ood = ood_0 || ood_1` holds two out-of-domain answers, $f(z^{(0)})$ and $f(z^{(1)})$, 24 bytes each. For `k` in `0..1` and `j` in `0..n-1`, inclusive, $z^{(k)}_j$ is the element encoded by the last 24 bytes of `keccak256("leanPCS-ood" || version || n || root || k || j)`, using the full root and one byte each for `version`, `n`, `k` and `j`.
-- **Well-formedness.** A PCS claim is well-formed if `version` is supported, `1 <= n <= MAX_PCS_VARIABLES`, and it is `114 + 24 * n` bytes long.
+- **The commitment.** `commitment = root (40 bytes) || ood (24 bytes)`. `root` is the Merkle root of the PCS version's encoding of $f$. `ood` is the out-of-domain answer $f(z)$. For `j` in `0..n-1`, inclusive, $z_j$ is the element encoded by the last 24 bytes of `keccak256("leanPCS-ood" || version || n || root || j)`, using the full root and one byte each for `version`, `n` and `j`.
+- **Well-formedness.** A PCS claim is well-formed if `version` is supported, `1 <= n <= MAX_PCS_VARIABLES`, and it is `90 + 24 * n` bytes long.
 
-Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z^{(0)})$ = `ood_0`, $f(z^{(1)})$ = `ood_1` and $f$(`point`) = `value`. The first two checks are what tie a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answers at $z^{(0)}$ and $z^{(1)}$, two points drawn from the root, single one out.
+Each PCS version defines a verifier `pcs_verify(PCS_claim, opening_proof)`. It MUST return false if `PCS_claim` is not well-formed, MUST guarantee that every entry $f_i$ of the bound polynomial lies in $K$, and MUST check, in one opening, $f(z)$ = `ood` and $f$(`point`) = `value`. The first check is what ties a commitment to one polynomial: in the list-decoding regime, a root alone fits a list of polynomials, and the answer at $z$, a point drawn from the root, singles one out.
 
-We start at version `1`: the zero-knowledge variant (ZK-WHIR) of leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level. Hash each encoded leaf directly. For a parent, hash `left || right`, the concatenation of its two 40-byte child hashes. The leaf encoding MUST NOT produce 80-byte strings.
-
-Version `1` still has to specify the leaf encoding, tree shapes, supported `n` and opening protocol. Its verifier returns false for any `n` it does not support. The prototype (`crates/pcs_claim` at `bb2da7f0`) uses the same field but a 32-byte root, one out-of-domain answer and no `k` byte in the point derivation. It supports `15 <= n <= 28` and is not zero knowledge.
+We start at version `1`: leanVM's WHIR over $E$, at rate 1/2 in the list-decoding regime, for `16 <= n <= 32`; its `pcs_verify` returns false for other `n`. It is not zero knowledge: applications that need it get it [for free](https://github.com/leanEthereum/leanPCS/releases/download/zk-for-free/zk_for_free.pdf), by padding their data with random words. Its binary Merkle trees use the first 40 output bytes of [SHAKE256](https://doi.org/10.6028/NIST.FIPS.202) at every level, for 160-bit security.
 
 ### leanPCS claims
 
-`LEANPCS_VERIFIER` runs the **PIOP contract** named in the frame's key. The contract must return the proof's **statement**, a 40-byte hash of the ordered PCS claims that the block's recursive STARK proves. Using Ethereum's `keccak256`:
+`LEANPCS_VERIFIER` runs the **PIOP contract** named in the frame's key. The contract must return the proof's **statement**, a 40-byte hash of the ordered PCS claims that the block's recursive STARK proves. With `shake256(data, n)` the first `n` output bytes of SHAKE256:
 
 ```python
-def h40(tag, x):
-    tagged = tag + x
-    return keccak256(tagged + b"\x00") + keccak256(tagged + b"\x01")[:8]
+def tag32(tag):
+    assert len(tag) <= 32
+    return tag.ljust(32, b"\x00")
+
+def claim_hash(c):
+    return shake256(tag32(b"leanPCS-claim") + c, 40)
 
 def pcs_statement(claims):
     assert 1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT
-    hashes = b"".join(h40(b"leanPCS-claim", c) for c in claims)
-    return h40(b"leanPCS-statement", hashes)
+    hashes = b"".join(claim_hash(c) for c in claims)
+    return shake256(tag32(b"leanPCS-statement") + hashes, 40)
 ```
 
 Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. A statement is **true** if it is the result of `pcs_statement` on a list of well-formed claims that all hold.
@@ -83,18 +83,18 @@ Each `c` is the complete `PCS_claim` encoding. Keep duplicates and do not sort. 
 A **leanPCS proof frame** targets the EIP-8141 protocol verifier `LEANPCS_VERIFIER`. Its `data` consists of a **leanPCS claim** and a proof:
 
 ```
-key   = piop_id = piop (20 bytes) || piop_key (32 or 40 bytes)
+key   = piop_id = piop (20 bytes) || piop_key (12, 32 or 40 bytes)
 claim = k (1 byte) || m (1 byte) || key (k bytes) || msg (m bytes)
 proof = statement (40 bytes) || transcript
 data  = claim || proof
 ```
 
-`piop` is the unpadded contract address inside a composite key. The contract defines the meaning of `piop_key`, for example a verification key hash. Before extracting dependencies, validate each frame with the following rule. `claim_length` is EIP-8141's check, including a nonzero key and `32 <= m <= 64`. A failed assertion invalidates the transaction.
+`piop` is the unpadded contract address inside a composite key. The contract defines the meaning of `piop_key`, for example a verification key hash; a contract that needs none uses 12 zero bytes. Before extracting dependencies, validate each frame with the following rule. `claim_length` is EIP-8141's check, including a nonzero key and `32 <= m <= 64`. A failed assertion invalidates the transaction.
 
 ```python
 def proof_start(data):
     end = claim_length(data)
-    assert data[0] in (52, 60) and len(data) >= end + 40
+    assert data[0] in (32, 52, 60) and len(data) >= end + 40
     return end
 ```
 
@@ -120,27 +120,37 @@ def leanpcs_verifier(input, gas) -> bool:
 #### Proving statements
 
 - **Dependency.** Every leanPCS proof frame adds `(LEANPCS_SCHEME, statement, PCS_VK_HASH)` to `dependencies(tx)`. Read `statement` from `data[end:end+40]` with `end = proof_start(data)`, without running the EVM. It is literal even if all zero. Neither `LEANPCS_SCHEME` nor the reserved `LEANSTARK_SCHEME` is valid in a dependency frame.
-- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and recursive aggregation both require the fork's `PCS_VK_HASH` and verify a STARK for the PCS circuit on all 40 bytes of `statement` (five successive 8-byte big-endian $K$ words, in order). The PCS circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
+- **Verification.** For `LEANPCS_SCHEME`, direct wrapper verification and recursive aggregation both require the fork's `PCS_VK_HASH` and verify a STARK for the PCS circuit on all 40 bytes of `statement` (five successive 8-byte little-endian $K$ words, in order). The PCS circuit checks `1 <= len(claims) <= MAX_PCS_CLAIMS_PER_STATEMENT`, one successful `pcs_verify` per claim with its opening proof, and `pcs_statement(claims) == statement`.
 - **Encoding.** Encode each triple as `scheme || data_hash || verification_key_hash`, with 31 zero bytes before the scheme byte. `LEANPCS_SCHEME` takes a 40-byte statement and a 32-byte verification key hash (104 bytes total). `LEANSPHINCS_SCHEME` keeps EIP-8288's widths (32 and 32 bytes in the linked draft, 96 total). Reject other schemes, wrong widths or nonzero padding. Sort bytewise and deduplicate on the entire record. This applies to transactions, both wrapper modes, nested proofs and blocks.
 - **Dependency digest.** Replace `get_deps_hash` everywhere, including singleton hashes for discards, with `DEPS_HASH` of the concatenated canonical records. Its output and the block header field remain 32 bytes. Both wrapper modes retain EIP-8288's dependency union check.
-- **Gas.** Each leanPCS proof frame adds `PCS_STATEMENT_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`. No other EIP-8288 gas applies to leanPCS proof frames.
+- **Gas.** Each leanPCS proof frame adds `PCS_GAS`, not `LEANSTARK_VERIFICATION_GAS`, to EIP-8288's `dependency_proof_gas(tx)`, whatever its number of PCS claims ([Why `PCS_GAS` is 5000](#why-pcs_gas-is-5000)). No other EIP-8288 gas applies to leanPCS proof frames.
 - **Mempool limits.** A wrapper's `deps` holds at most `MAX_PCS_STATEMENTS_PER_WRAPPER` statement triples and `MAX_LEANSIG_DEPS_PER_WRAPPER` other triples, duplicates included, and its proofs total at most `MAX_DEPENDENCY_PROOF_BYTES`; a node checks these before hashing `deps` or verifying any proof. A node whose active transactions do not fit one wrapper rotates fitting subsets across intervals. Statements do not count toward EIP-8288's `MAX_STARKS_PER_TX` or `MAX_LEANSTARK_DEPS_PER_WRAPPER`.
 
 #### EIP-8141 integration
 
 - **Block access list.** If [EIP-7928](./eip-7928.md) is active, `piop` and every precompile the PIOP calls are accessed addresses, recorded as for an EIP-8141 contract verifier. Evaluating a leanPCS proof frame does not add `LEANPCS_VERIFIER`.
-- **Mempool.** For structural rule 6 and acceptance step 3, each distinct statement adds `PCS_VERIFY_GAS` to the validation prefix's `limits.execution` sum, even if the node holds its proof. After step 4 and before step 9, a node verifies the wrapper's proof of each of the transaction's dependencies for which it holds no verified proof (in mode `1`, its single proof, once), overriding EIP-8288's verification on receipt. It applies EIP-8141's mempool rules on a proof frame's verifier to `piop`. A node that rejects a transaction for a missing or invalid wrapper proof does not mark the transaction invalid, since that proof is not part of the transaction.
+- **Mempool.** For structural rule 6 and acceptance step 3, each distinct statement adds `PCS_GAS` to the validation prefix's `limits.execution` sum, even if the node holds its proof. After step 4 and before step 9, a node verifies the wrapper's proof of each of the transaction's dependencies for which it holds no verified proof (in mode `1`, its single proof, once), overriding EIP-8288's verification on receipt. It applies EIP-8141's mempool rules on a proof frame's verifier to `piop`. A node that rejects a transaction for a missing or invalid wrapper proof does not mark the transaction invalid, since that proof is not part of the transaction.
 
 ## Rationale
 
 ### Benchmarks
 
-These figures used an earlier design with 32-byte hashes, the PIOP in a frame and one out-of-domain answer per commitment. They have to be measured again. *PIOP* is that frame's gas, without per-transaction and per-frame overheads; each leanPCS proof frame also pays `PCS_STATEMENT_GAS`. *Prover* adds 0.1 s per claim for aggregating, client side, every PCS opening, into a common STARK.
+Measured with version `1`, one leanPCS proof frame each, a 32-byte key. *Gas* is what the proof frame adds to its transaction: the larger of its calldata floor, 64 gas per byte of frame data, and its calldata and execution gas, plus `PCS_GAS`. It excludes the transaction's 21,000 base, EIP-8141's per-transaction and per-frame costs, and the transaction's other frames. Only Fast-Prover/High-Gas pays more than its calldata floor, so its gas depends on its claim's zero bytes; the figure takes a PIOP address with none.
 
-| Application | Prover (Apple M4 Max) | Calldata | PIOP | PCS claims |
-|---|---|---|---|---|
-| Zero-knowledge membership in a Keccak-256 Merkle tree of depth 32 | 1.7 s | 273 bytes | 20,085 gas | 3 |
-| leanVM verification (here 128 leanXMSS signatures), i.e. any computation thanks to recursion | 3.6 s | 577 bytes | 40,396 gas | 7 |
+| Application | Frame data | Gas | PCS claims | Soundness | Zero knowledge |
+|---|---|---|---|---|---|
+| Membership: zero-knowledge membership in a SHAKE256-320 Merkle tree of depth 32; `msg` is a hash of the member's tag and the root, which the consumer recomputes | 362 bytes | 28,168 | 3 | 157 bits | 152 bits |
+| Recursion, Slow-Prover/Low-Gas: a leanVM proof (here of 8 leanXMSS signatures), so any computation | 570 bytes | 41,480 | 6 | 155 bits | none |
+| Recursion, Fast-Prover/High-Gas: the same | 834 bytes | 59,978 | 6 | 155 bits | none |
+
+*Prover* is the time to make the proof and to aggregate its openings into one leanVM proof, client side:
+
+| Device | Membership | Recursion, Slow-Prover/Low-Gas | Recursion, Fast-Prover/High-Gas |
+|---|---|---|---|
+| Laptop (Apple M4 Max, 8 threads) | 2.4 s | 2.6 s | 1.9 s |
+| Fast phone (Galaxy S25, 2025) | 5.6 s | 6.3 s | 4.5 s |
+| Mid-range phone (Pixel 8a, 2024) | 13.0 s | 17.3 s | 12.6 s |
+| Old phone (Pixel 3a, 2019, 4 GB) | 50.9 s | 88.3 s | 46.6 s |
 
 ### Why one verifier with a PIOP contract
 
@@ -162,7 +172,11 @@ Both examples require `HASCLAIM(LEANPCS_VERIFIER, p, length)` on the exact resol
 
 ### Why one statement, proven only in aggregate
 
-The sender proves the openings of its transaction's statements client side, as one STARK per statement or one recursive STARK, and sends them in an EIP-8288 wrapper. The mempool and the block then aggregate at most one STARK per statement, whatever its number of PCS claims, so a fixed `PCS_STATEMENT_GAS` per leanPCS proof frame pays for this work, as EIP-8288's frame charge and `dependency_proof_gas` together do for one leanSTARK. Raw opening proofs are large, so they never reach a transaction or a block.
+The sender proves the openings of its transaction's statements client side, as one STARK per statement or one recursive STARK, and sends them in an EIP-8288 wrapper. The mempool and the block then aggregate at most one STARK per statement, whatever its number of PCS claims, so a fixed `PCS_GAS` per leanPCS proof frame pays for this work, as EIP-8288's frame charge and `dependency_proof_gas` together do for one leanSTARK. Raw opening proofs are large, so they never reach a transaction or a block.
+
+### Why `PCS_GAS` is 5000
+
+2560 gas pays for the statement's 40 bytes at the calldata floor of [EIP-7976](./eip-7976.md), the only data the PCS adds (the dependency record is derived from the statement and two constants). The rest pays for the mempool verifying the statement's proof once.
 
 ### How a proof signs its transaction
 
@@ -176,11 +190,11 @@ The sender:
 4. fills in the proof;
 5. proves the statement's openings and broadcasts the transaction in an EIP-8288 wrapper.
 
-### Why a 192-bit field, with two out-of-domain answers
+### Why a 192-bit field, with one out-of-domain answer
 
-Contracts hard-code the field through `MULFIELD` and the claim layout. A cubic extension of $K$ matches leanVM and fits in one EVM word. It leaves room for the degree of the polynomial when targeting 160 bits for leanPCS's field checks: for example, a false identity of degree $2^{22}$ passes at a uniform point with probability at most $2^{-170}$. This is a bound on one test, not on the whole proof.
+A cubic extension of $K$ matches leanVM, fits in one EVM word, and leaves room for 160-bit field checks: a false identity of degree $2^{22}$ passes a uniform point with probability at most $2^{-170}$.
 
-A root can fit a list of up to $L$ polynomials. For a fixed list of distinct polynomials, the probability that some pair agrees at one uniform point is at most $\binom{L}{2} n / 2^{192}$. For $n = 32$ and $L = 2^{16}$ this bound is about $2^{-156}$. A second answer costs 24 bytes per commitment and lowers the bound to $\binom{L}{2} (n / 2^{192})^2$ for two independent points, below $2^{-343}$ in this example. These bounds are per root in the random oracle model; a prover can try many roots offline.
+One out-of-domain answer suffices: version `1`'s lists hold at most 2073 polynomials, so a root binds one polynomial except with probability below $2^{-166}$.
 
 ### Why 40-byte hashes and a direct key
 
@@ -188,7 +202,7 @@ Changing the Merkle hash changes stored commitments. Changing the claim or state
 
 The tree uses SHAKE256. Only parents hash 80 bytes, so the input length distinguishes leaves from parents without a prefix.
 
-Contracts compute claim and statement hashes with `KECCAK256`, which returns 32 bytes. `h40` hashes the full tagged input twice, appending `0x00` or `0x01` rather than rehashing a 32-byte digest. Implementations with access to Keccak-f can process the full 136-byte blocks of `tag || x` once for both hashes. `h40` is neither SHAKE256 nor the extended signing hash in EIP-8141. Its cost in contracts and in the recursive circuit needs benchmarking.
+Claims and statements are hashed with SHAKE256 to 320 bits, the tree's hash, which gives 160 bits of collision resistance. Contracts compute it with `KECCAKF1600`. The tag is zero-padded to one 32-byte word, so the hashed data starts on a word boundary in contracts and in a circuit's Keccak input. No tagged input is 80 bytes, so none is a parent's input, and the tags keep them apart from leaves of the same length.
 
 The address and application key fit together in the frame key. Comparing the pair directly avoids an extra hash and lets the proof omit both fields. It does not strengthen a hash inside the application key or establish that the contract is trustworthy.
 
@@ -208,36 +222,35 @@ This EIP uses the length-prefixed EIP-8141 frame format without changing it. It 
 
 These are encoding tests, not opening proofs. Hash the one-byte encoded leaves `0x00` and `0x01` to get `left` and `right`, respectively. Use their parent hash as `root`.
 
-Use `version = 1`, `n = 1` and `j = 0` for both out-of-domain points. For the claim hashes, use zero answers and values: `c_i = 0x0101 || root || bytes(48) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
+Use `version = 1`, `n = 1` and `j = 0` for the out-of-domain point. For the claim hashes, use a zero answer and value: `c_i = 0x0101 || root || bytes(24) || i.to_bytes(24, "big") || bytes(24)` for `i` in `{0, 1}`.
 
 ```text
 left                         b8d01df855f7075882c636f6ddeacf41e5de0bbf30042ef0a86e36f4b8600d546c516501a6a3c821
 right                        94da6280b240ea6a2ab2cfdf0fb301fd77153d5b748baf796190856803d977ba5cc356e16eea587f
 root                         cfb91657fdb6811fc595cea5c2faf48aa6afa670677db0e7b54387a138d65625a90be13cba746d91
-z^(0)_0                      6049d4359b553d9c89db1952689f535fa8a06ebf29399cc9
-z^(1)_0                      0c41f68c072dfee67e00f620059e4a78855cd8c03876668e
-h40("leanPCS-claim", c_0)    fdda5bd720d82e6183394ca2adea1813b252e7b829bb97e091497b8f21ece4d46d267a6b140104b0
-h40("leanPCS-claim", c_1)    69d02867f7891c9f1da4a49125bbd21c62a55a694c143de8209cccedb09bff206c02b81f2c3fe322
-pcs_statement([c_0, c_1])    4eee44dfbb81a97ce81f9eed19adecf5d500b943a89138a95003c38a1903a5fa7e91f9da38f21e06
-pcs_statement([c_1, c_0])    427108fc62ea9743d9405bd4bfe8842438dbf28b84d1d61e5ef4d147b1205a18fecb2fb8e423c16c
+z_0                          a0466945fbc06cdd46464a539ce2cc13899000ba7624787e
+claim_hash(c_0)              5eb39581ed6702bfe0351b3a7b7ffa019b8ac2850af80928bdb61ed3857875914fc0b6a7120ecc13
+claim_hash(c_1)              5fbcf7e1f601d6677db864eb513a1e1fab67fd6565ce603514b6ed97e458b269132473a2c3794962
+pcs_statement([c_0, c_1])    b4a4995367b8ffab710c28234ca532157bda24910274943bf071cd588e95d41445ac227832496996
+pcs_statement([c_1, c_0])    766f98c7d192c0a835d9c265ee1e59868fddd60a63f49492327987fc0d2131ac62c15a9240378502
 ```
 
-The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0x4eee44dfbb81a97c`, `0xe81f9eed19adecf5`, `0xd500b943a89138a9`, `0x5003c38a1903a5fa`, `0x7e91f9da38f21e06`.
+The five $K$ words of `pcs_statement([c_0, c_1])`, in circuit input order, are `0xabffb8675399a4b4`, `0x1532a54c23280c71`, `0x3b9474029124da7b`, `0x14d4958e58cd71f0`, `0x966949327822ac45`.
 
-For `n = 6` and `n = 23`, the final byte fills a 136-byte Keccak block, so padding starts a new block. The last case uses the maximum `n = 32`.
+The cases below use `n = 7`, `n = 24` and the maximum `n = 32`.
 
 ```text
-c                       h40("leanPCS-claim", c)
-0x0106 || bytes(256)    12072eef784950dd5b928329f2f451a418fbcb3290bd6bc85e9bc4ea3f1fc64e4aacf5e03f78b95d
-0x0117 || bytes(664)    ad413f4510f4273a1f71e60541b102d9ad9400ac341aa9f601a12de74f249e15ac6b880250ede2b4
-0x0120 || bytes(880)    929f19a6bb6050ba4061c313a04844e715a0813b432b2d9ba667cfbf9ff46d8f593aa61df8cb0824
+c                       claim_hash(c)
+0x0107 || bytes(256)    7ca0f26bd7ccf703f167cffd56360deb89c7810bd81691514e2a7154f946e395b0d567ca0af56cbb
+0x0118 || bytes(664)    f5dc098d1f63f3ec811c2fec5269c12d62f68a895bab0a66ca1023e33f31a1c03b452f86e515abbf
+0x0120 || bytes(856)    66aaeb2da7f6a42a76641de0d552bab7572eb602cb84dbb4d6808bbe1f5675d4c0fa5de1465e8b16
 ```
 
 A list with one 96-byte signature record and two 104-byte statement records occupies 304 bytes before `DEPS_HASH`. Two statements differing only in their last byte remain distinct. Changing that byte only in the frame proof fails the PIOP return check. Changing it only in the wrapper's `deps` fails the comparison with the transactions' dependencies.
 
 ## Reference Implementation
 
-**TODO:** replace with a reference implementation of version `1` before submission. Until then, the prototype [`crates/pcs_claim`](./crates/pcs_claim) covers PCS claims: encoding, commitment, opening and `pcs_verify`. [PCS claims](#pcs-claims) states how it differs from version `1`.
+Version `1`: [`lean_pcs`](https://github.com/leanEthereum/leanPCS/tree/zk-with-basic-WHIR/crates/upstream/lean_pcs), leanVM's with the statement hash above.
 
 ## Security Considerations
 
@@ -249,13 +262,13 @@ A list with one 96-byte signature record and two 104-byte statement records occu
 
 **Absorb the whole commitment.** A root alone can match several polynomials, and `ood` picks out one of them. When a commitment comes from the proof rather than from the contract, the application must hash both `root` and `ood` into its transcript before it draws any challenge that depends on the commitment, and use that `ood` in every claim on that commitment. If it hashes only the root, the prover chooses `ood` after seeing the challenges, and the application's soundness error is multiplied by up to the number of polynomials the root matches.
 
-**Out-of-domain answers are public.** `ood_0`, `ood_1` and every claim's `value` are evaluations of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value gives three $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$ such that, over all proofs that open $f$, every $K$-linear combination of the revealed coordinates that cancels the fresh entries depends on the witness only through the public inputs, except with negligible probability over the points. If the rest of the transcript reveals nothing about the fresh entries, full row rank on them suffices, and takes at least three of them per revealed value of $E$. The PIOP MUST NOT reopen $f$ if a new value would break this. A claim at a Boolean point reveals one entry, whatever the masking.
+**Out-of-domain answers are public.** `ood` and every claim's `value` are evaluations of $f$ itself, which no opening hides, at public points. An observer can compute them for each candidate witness, for example each leaf of a public Merkle tree, and compare. Entries lie in $K$ and values in $E$, so each revealed value gives three $K$-linear combinations of the entries. A zero-knowledge PIOP MUST mask every committed $f$ holding witness data with fresh uniform entries of $K$ such that, over all proofs that open $f$, every $K$-linear combination of the revealed coordinates that cancels the fresh entries depends on the witness only through the public inputs, except with negligible probability over the points. If the rest of the transcript reveals nothing about the fresh entries, full row rank on them suffices, and takes at least three of them per revealed value of $E$. The PIOP MUST NOT reopen $f$ if a new value would break this. A claim at a Boolean point reveals one entry, whatever the masking.
 
-**Migration can lock a contract to the migrator.** The migration check in [Upgrades](#upgrades) proves that `com'` binds the same polynomial as `com`, so nobody can cheat on the polynomial. It does not prove that anyone else can open `com'`. Opening requires the exact data behind `com'`, and many commitments bind the same polynomial: a migrator can commit with secret blinding (as in ZK-WHIR), or in a code-based PCS like WHIR change one leaf of the encoding to a secret value that opening queries miss. Nobody else knows that secret, so nobody else can produce openings for `com'`. If a contract overwrites `com` with `com'`, only the migrator can open it from then on. Even if the contract keeps `com`, keeping only a single `com'` causes the same lock once the old version is dropped. Migration stays trustless if the contract stores a set of accepted commitments instead of a single one, so anyone can add a commitment they can open before the old version is dropped. Alternatively, a contract can restrict migration to a trusted account.
+**Migration can lock a contract to the migrator.** The migration check in [Upgrades](#upgrades) proves that `com'` binds the same polynomial as `com`, so nobody can cheat on the polynomial. It does not prove that anyone else can open `com'`. Opening requires the exact data behind `com'`, and many commitments bind the same polynomial: a migrator can commit with secret blinding, or in a code-based PCS like WHIR change one leaf of the encoding to a secret value that opening queries miss. Nobody else knows that secret, so nobody else can produce openings for `com'`. If a contract overwrites `com` with `com'`, only the migrator can open it from then on. Even if the contract keeps `com`, keeping only a single `com'` causes the same lock once the old version is dropped. Migration stays trustless if the contract stores a set of accepted commitments instead of a single one, so anyone can add a commitment they can open before the old version is dropped. Alternatively, a contract can restrict migration to a trusted account.
 
 **Challenge soundness.** A false polynomial identity of total degree $d$ fixed before a uniform challenge over $E$ holds with probability at most $d / 2^{192}$ per attempt. Check for exceptional challenges too: a uniform element of $E$ lies in $K$ with probability $2^{-128}$ and in the largest proper subfield, $\mathrm{GF}(2^{96})$, with probability $2^{-96}$. If a prover can pass whenever the challenge falls in one of these subfields, that event alone bounds the check's security. An application can repeat the check at independent challenges drawn together, once the transcript fixes everything the check tests, which multiplies the error probabilities, or add proof of work. Repetitions separated by a prover message can be ground one at a time, which adds the attacker's work instead of multiplying it.
 
-**Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each such attempt stays within `MAX_VERIFY_GAS`, as for any non-approving prefix, if `PCS_VERIFY_GAS`, priced like EIP-8141's protocol verifiers, covers natively verifying one proof of `MAX_DEPENDENCY_PROOF_BYTES`, including `get_deps_hash` over a full wrapper's `deps`; repeated attempts, and proofs of other dependencies, are not bounded.
+**Unpaid mempool work.** Nodes may verify wrapper proofs before any payer approves, as EIP-8141 simulates validation prefixes, so anyone can make them verify a copied or invalid statement proof in a transaction that never pays. Each distinct statement counts only `PCS_GAS` toward `MAX_VERIFY_GAS`, less than verifying a full-size proof costs, so a node verifies each statement's proof once and may wait until a payer approves. Repeated attempts are not bounded.
 
 ## Copyright
 

@@ -1,0 +1,38 @@
+-- New here: `q_flock` is a block witness (`Pi1.Complete.Core.Flock.BlockWitness`), so the zerocheck's skip
+-- interpolates on the honest prover.
+module
+
+public import Pi1.Complete.Core.Flock.Witness.Main
+public import Pi1.Complete.Core.Flock.Skip
+
+/-!
+# `q_flock` is a block witness
+
+**`blockWitness : BlockWitness`**: on every trace, `A₀ z ∧ B₀ z = z` word by word for `z` `q_flock`'s lanes
+(`Witness.blockWitness`; past its words all three read `0`, `A₀ z` and `B₀ z` having its size). Hence
+**`zcInitHolds : ZcInitHolds`** (`zcInitHolds_of`).
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Core.Flock
+
+open Spec.Pi1.FlockBlock Pi1.Complete.Core.Flock.Witness
+
+/-- **`q_flock` is a block witness.** -/
+theorem blockWitness : BlockWitness := by
+  intro trace _ w
+  obtain ⟨hA, hB, -⟩ := Witness.blockWitness trace
+  by_cases hw : w < (lanesOf trace).size
+  · exact blockWitness! trace w hw
+  · change (abWords (lanesOf trace)).1[w]! &&& (abWords (lanesOf trace)).2[w]! = (lanesOf trace)[w]!
+    rw [Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq, Core.Trace.Copies.bang_eq,
+      Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega), Array.getElem?_eq_none (by omega)]
+    exact Witness.and_self' 0
+
+/-- **The zerocheck's skip interpolates on every trace's `q_flock`.** -/
+theorem zcInitHolds : ZcInitHolds := zcInitHolds_of blockWitness
+
+end Pi1.Complete.Core.Flock
+
+end

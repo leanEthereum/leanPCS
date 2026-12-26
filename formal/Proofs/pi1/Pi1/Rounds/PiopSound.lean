@@ -1,0 +1,57 @@
+-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
+module
+
+public import Pi1.Rounds.Piop
+
+@[expose] public section
+
+/-!
+# Facts the rounds' soundness proofs share
+
+An event that never holds has probability at most any bound (`prEvent_le_of_forall_not`); a fitting transcript's
+length (`DoneFits.length_eq`) and its last round (`doneFits_append_single`, `doneFits_take_succ`).
+-/
+
+namespace Pi1.Rounds
+
+open Spec.Field Finset LeanPcs.Field
+open scoped ENNReal
+
+/-- An event that never holds has probability at most any `ε`. -/
+theorem prEvent_le_of_forall_not {α : Type} (mx : ProbComp α) (P : α → Prop) (ε : ℝ≥0∞)
+    (h : ∀ x, ¬ P x) : Pr{let x ← mx}[P x] ≤ ε :=
+  (le_of_eq (prEvent_eq_zero_of_forall_not mx P h)).trans zero_le
+
+theorem DoneFits.length_eq : ∀ {rs : List RoundSpec} {d : Done}, DoneFits rs d →
+    d.length = rs.length
+  | [], [], _ => rfl
+  | _ :: _, _ :: _, h => by simp [h.2.2.length_eq]
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+
+theorem doneFits_append_single : ∀ (rs : List RoundSpec) (d : Done) (s : RoundSpec)
+    (x : UMsg × List E), d.length = rs.length →
+      (DoneFits (rs ++ [s]) (d ++ [x]) ↔ DoneFits rs d ∧ x.1.Fits s ∧ x.2.length = s.ns + 1)
+  | [], [], s, x, _ => by simp [DoneFits]
+  | r :: rs, y :: d, s, x, h => by
+    simp only [List.cons_append, DoneFits]
+    rw [doneFits_append_single rs d s x (by simpa using h)]
+    tauto
+  | [], _ :: _, _, _, h => by simp at h
+  | _ :: _, [], _, _, h => by simp at h
+
+/-- A fitting `j + 1` round transcript is a fitting prefix and a last message that fits. -/
+theorem doneFits_take_succ (rs : List RoundSpec) (j : ℕ) (h : j < rs.length)
+    (done : Done) (x : UMsg × List E) (hd : DoneFits (rs.take (j + 1)) (done ++ [x])) :
+    DoneFits (rs.take j) done ∧ x.1.Fits (rs[j]'h) := by
+  have ht : rs.take (j + 1) = rs.take j ++ [rs[j]'h] := List.take_succ_eq_append_getElem h
+  rw [ht] at hd
+  have hl := hd.length_eq
+  simp only [List.length_append, List.length_singleton, List.length_take] at hl
+  have hl' : done.length = (rs.take j).length := by simp; omega
+  obtain ⟨h1, h2, -⟩ := (doneFits_append_single _ done _ x hl').mp hd
+  exact ⟨h1, h2⟩
+
+end Pi1.Rounds
+
+end

@@ -1,7 +1,7 @@
 // Part of this repository; the assembly of a straight-line program (values kept in memory slots reused after their
-// last read, one revert, constants copied from the code, since then the checks of declared PCS claims) is moved here from
-// crates/membership/evm/src/codegen.rs (adapted from leanVM (https://github.com/leanEthereum/leanVM), branch
-// PCS-openings-aggregation, commit 651453c6) and crates/leanvm_statement/src/evm/codegen.rs, unchanged. MIT OR
+// last read, one revert, constants copied from the code) is moved here from crates/membership/evm/src/codegen.rs
+// (adapted from leanVM (https://github.com/leanEthereum/leanVM), branch PCS-openings-aggregation, commit 651453c6) and
+// crates/leanvm_statement/src/evm/codegen.rs, unchanged; new here: the statement of a PIOP contract. MIT OR
 // Apache-2.0; see AGENTS.md.
 //! A program's code, as one contract.
 
@@ -9,19 +9,13 @@ use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::op::*;
-use crate::{Assembled, Ending, Item, Options, Program, Tag};
+use crate::sponge::{STATE_BYTES, Sponge, message_extent};
+use crate::wire::{CLAIM_TAG, H40_BYTES, MAX_PCS_VARIABLES, STATEMENT_TAG, VERSION, tag32};
+use crate::{Assembled, Ending, Item, LeanClaim, LeanClaimWords, Options, Program, StatementSpec, Tag};
 
-/// Where the program keeps what it computes, once its slots are allocated.
-struct Layout {
-    /// The slot of each node kept in memory, by id.
-    slot: HashMap<u32, usize>,
-    slots: usize,
-    /// Where the outputs start, after the slots.
-    region: usize,
-}
-
-fn allocate(program: &Program) -> Layout {
-    // A slot is free again after its node's last read.
+/// The memory slot of each node an [`Item::Store`] keeps, by id, and the number of slots: a slot is free again after
+/// its node's last read.
+fn allocate(program: &Program) -> (HashMap<u32, usize>, usize) {
     let mut reads: HashMap<u32, u32> = HashMap::new();
     for (item, _) in &program.items {
         if let Item::Load(id) = item {
@@ -29,14 +23,14 @@ fn allocate(program: &Program) -> Layout {
         }
     }
     let mut slot = HashMap::new();
-    let (mut free, mut n_slots) = (BinaryHeap::new(), 0);
+    let (mut free, mut slots) = (BinaryHeap::new(), 0);
     for (item, _) in &program.items {
         match item {
             Item::Store(id) => {
                 let s = free.pop().map_or_else(
                     || {
-                        n_slots += 1;
-                        n_slots - 1
+                        slots += 1;
+                        slots - 1
                     },
                     |Reverse(s)| s,
                 );
@@ -53,74 +47,78 @@ fn allocate(program: &Program) -> Layout {
             _ => {}
         }
     }
-    Layout {
-        slot,
-        slots: n_slots,
-        region: program.scratch + 32 * n_slots,
+    (slot, slots)
+}
+
+/// Code being laid out, and the tag of each of its bytes.
+#[derive(Default)]
+struct Out {
+    code: Vec<u8>,
+    tags: Vec<Tag>,
+}
+
+impl Out {
+    fn put(&mut self, bytes: &[u8], tag: Tag) {
+        self.code.extend_from_slice(bytes);
+        self.tags.resize(self.code.len(), tag);
     }
 }
 
-/// The program's code, and the lengths it was laid out with.
-pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assembled {
-    let layout = allocate(program);
+/// Where the program's memory is: its scratch from 0, then its slots, its outputs (`returned`); the statement's
+/// buffers from `pack`: from 0 when the statement is the program's last item and they fit before the outputs (the
+/// scratch and the slots are dead by then, and memory there is already paid for), else past the outputs.
+struct Memory {
+    returned: usize,
+    outputs: usize,
+    pack: usize,
+}
+
+/// The program as one contract.
+pub fn assemble(program: &Program, options: &Options) -> Assembled {
+    let (slot, slots) = allocate(program);
     let w = options.jump_width;
-    let address = |id: u32| -> usize { program.scratch + 32 * layout.slot[&id] };
-    let returned = layout.region;
-    // Where declared PCS claims are packed to be hashed: past the outputs.
-    let pack = returned + 32 * program.outputs;
-    let buffer = (program.items.iter())
-        .filter_map(|(item, _)| match item {
-            Item::DeclaredClaim(words) => Some(words.buffer()),
-            _ => None,
-        })
-        .max()
-        .unwrap_or(0);
+    let returned = program.scratch + 32 * slots;
+    // One statement a program: `Ending::Statement` returns the first's, and `pack` is decided from the last item.
+    assert!(
+        program.items.iter().filter(|(item, _)| matches!(item, Item::Statement(_))).count() <= 1,
+        "at most one statement a program"
+    );
+    let last_statement = match program.items.last() {
+        Some((Item::Statement(spec), _)) => Some(Regions::of(spec).end),
+        _ => None,
+    };
+    let memory = Memory {
+        returned,
+        outputs: program.outputs,
+        pack: match last_statement {
+            Some(end) if end <= returned => 0,
+            _ => returned + 32 * program.outputs,
+        },
+    };
+    let address = |id: u32| program.scratch + 32 * slot[&id];
     let tags = &options.tags;
 
-    // `other`: the other entry; `fail`: the revert; `data_at`: the constants.
-    let lay = |other: usize, fail: usize, data_at: usize| {
-        let mut code: Vec<u8> = Vec::new();
-        let mut tag_of: Vec<Tag> = Vec::new();
-        let put = |code: &mut Vec<u8>, tag_of: &mut Vec<Tag>, bytes: &[u8], tag: Tag| {
-            code.extend_from_slice(bytes);
-            tag_of.resize(code.len(), tag);
-        };
+    // `fail`: the revert; `data_at`: the constants.
+    let lay = |fail: usize, data_at: usize| {
+        let mut out = Out::default();
         // A check: jump to the revert if the top of the stack is nonzero, or, measuring, to the next instruction.
-        let check_at = |code: &mut Vec<u8>, tag_of: &mut Vec<Tag>, tag: Tag| {
+        let check = |out: &mut Out, tag: Tag| {
             if options.measure {
-                let next = code.len() + w + 2;
-                code.extend([&push_fixed(next, w)[..], &[JUMPI]].concat());
-                tag_of.resize(code.len(), tag);
-                code.push(JUMPDEST);
-                tag_of.resize(code.len(), tags.measure);
+                let next = out.code.len() + w + 2;
+                out.put(&[&push_fixed(next, w)[..], &[JUMPI]].concat(), tag);
+                out.put(&[JUMPDEST], tags.measure);
             } else {
-                code.extend([&push_fixed(fail, w)[..], &[JUMPI]].concat());
-                tag_of.resize(code.len(), tag);
+                out.put(&[&push_fixed(fail, w)[..], &[JUMPI]].concat(), tag);
             }
         };
         for (item, tag) in &program.items {
             let tag = *tag;
-            match *item {
-                Item::Code(ref bytes) => put(&mut code, &mut tag_of, bytes, tag),
-                Item::Store(id) => put(
-                    &mut code,
-                    &mut tag_of,
-                    &[&[DUP1][..], &push_usize(address(id)), &[MSTORE]].concat(),
-                    tag,
-                ),
-                Item::Load(id) => put(
-                    &mut code,
-                    &mut tag_of,
-                    &[&push_usize(address(id))[..], &[MLOAD]].concat(),
-                    tag,
-                ),
-                Item::Output(k) => put(
-                    &mut code,
-                    &mut tag_of,
-                    &[&push_usize(returned + 32 * k)[..], &[MSTORE]].concat(),
-                    tag,
-                ),
-                Item::Calldata { offset, .. } => put(&mut code, &mut tag_of, &push_usize(offset), tag),
+            match item {
+                Item::Code(bytes) => out.put(bytes, tag),
+                Item::Store(id) => out.put(&[&[DUP1][..], &push_usize(address(*id)), &[MSTORE]].concat(), tag),
+                Item::Load(id) => out.put(&[&push_usize(address(*id))[..], &[MLOAD]].concat(), tag),
+                Item::Output(k) => out.put(&[&push_usize(returned + 32 * k)[..], &[MSTORE]].concat(), tag),
+                Item::Calldata { offset, .. } => out.put(&push_usize(*offset), tag),
                 Item::CopyConst { first, words, data } => {
                     let bytes = [
                         &push_usize(32 * words)[..],
@@ -128,78 +126,159 @@ pub(crate) fn assemble_program(program: &Program, options: &Options) -> Assemble
                         &push_usize(returned + 32 * first),
                         &[CODECOPY],
                     ];
-                    put(&mut code, &mut tag_of, &bytes.concat(), tag);
+                    out.put(&bytes.concat(), tag);
                 }
-                // The frame's index on the stack: the claim's bytes packed past the outputs, at `pack + 30`: the
-                // header `VERSION || n` (the low two bytes of the word at `pack`), the root (the word at `pack + 32`),
-                // then each element's low 24 bytes, from `pack + 64` on. An element's word is stored 8 bytes before
-                // its place, so its top 8 zero bytes land on the previous element's tail: the elements are stored
-                // last first, then the root (over the first element's 8 zero bytes), then the header.
-                Item::DeclaredClaim(ref words) => {
-                    let n = words.point.len();
-                    let mut bytes = Vec::new();
-                    let elements: Vec<usize> = [words.ood]
-                        .into_iter()
-                        .chain(words.point.iter().copied())
-                        .chain([words.value])
-                        .collect();
-                    for (k, &at) in elements.iter().enumerate().rev() {
-                        bytes.extend(push_usize(returned + 32 * at));
-                        bytes.push(MLOAD);
-                        bytes.extend(push_usize(pack + 64 + 24 * k - 8));
-                        bytes.push(MSTORE);
-                    }
-                    bytes.extend(push_usize(returned + 32 * words.root));
-                    bytes.push(MLOAD);
-                    bytes.extend(push_usize(pack + 32));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(((crate::wire::VERSION as usize) << 8) | n));
-                    bytes.extend(push_usize(pack));
-                    bytes.push(MSTORE);
-                    bytes.extend(push_usize(words.claim_len()));
-                    bytes.extend(push_usize(pack + 30));
-                    bytes.extend([KECCAK256, SWAP1]);
-                    bytes.extend(push_usize(1 + 32 * words.index));
-                    bytes.extend([FRAMEDATALOAD, XOR]);
-                    put(&mut code, &mut tag_of, &bytes, tag);
-                    check_at(&mut code, &mut tag_of, tag);
-                }
-                Item::FailIf => check_at(&mut code, &mut tag_of, tag),
-                Item::OtherIf => put(
-                    &mut code,
-                    &mut tag_of,
-                    &[&push_fixed(other, w)[..], &[JUMPI]].concat(),
-                    tag,
-                ),
+                Item::Statement(spec) => out.put(&statement(spec, &memory), tag),
+                Item::FailIf => check(&mut out, tag),
             }
         }
-        let tail = match program.ending {
+        let ending = match program.ending {
             Ending::Return => [&push_usize(32 * program.outputs)[..], &push_usize(returned), &[RETURN]].concat(),
-            // The word 1, which an account without code does not return.
-            Ending::Attest => [&push_usize(1)[..], &[PUSH0, MSTORE], &push_usize(32), &[PUSH0, RETURN]].concat(),
+            Ending::Statement => {
+                let spec = program.items.iter().find_map(|(item, _)| match item {
+                    Item::Statement(spec) => Some(spec),
+                    _ => None,
+                });
+                let at = memory.pack + Regions::of(spec.expect("a statement computed")).state;
+                [&push_usize(H40_BYTES)[..], &push_usize(at), &[RETURN]].concat()
+            }
         };
-        put(&mut code, &mut tag_of, &tail, tags.ending);
-        (code, tag_of)
+        out.put(&ending, tags.ending);
+        out
     };
-    let body = lay(0, 0, 0).0.len();
-    let tail_len = options.other.map_or(0, |other| other(0).0.len());
-    let fail = body + tail_len;
-    let other = if options.other.is_some() { body } else { fail };
-    let (mut code, mut tag_of) = lay(other, fail, fail + REVERT_CODE.len());
-    let mut other_patch = None;
-    if let Some(make) = options.other {
-        let (tail, patch) = make(fail);
-        other_patch = patch.map(|at| code.len() + at);
-        code.extend(tail);
-    }
+    // Laid out twice: every jump destination is pushed in `w` bytes, so the first pass gives the addresses.
+    let fail = lay(0, 0).code.len();
+    let Out { mut code, mut tags } = lay(fail, fail + REVERT_CODE.len());
     code.extend(REVERT_CODE);
-    code.extend_from_slice(&program.data_of(&program.items));
-    tag_of.resize(code.len(), tags.tail);
+    if program
+        .items
+        .iter()
+        .any(|(item, _)| matches!(item, Item::CopyConst { .. }))
+    {
+        code.extend_from_slice(&program.data);
+    }
+    tags.resize(code.len(), options.tags.tail);
+    // The memory the statement takes from `pack`: the claims' buffer, the sponge's state, the hashes' buffer.
+    let buffer = (program.items.iter())
+        .filter_map(|(item, _)| match item {
+            Item::Statement(spec) => Some(Regions::of(spec).end),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
     Assembled {
         code,
-        tags: tag_of,
-        memory_words: (pack + buffer).div_ceil(32),
-        other_patch,
-        slots: layout.slots,
+        tags,
+        memory_words: (memory.pack + buffer).max(returned + 32 * program.outputs).div_ceil(32),
     }
+}
+
+/// Where an [`Item::Statement`] works, from `pack`: the claims' buffer (a claim's header word at `32`, the claim from
+/// `62`, read by the sponge up to 31 bytes past it), the statement's sponge state (`state`, 200 bytes: at the end the
+/// statement, its first 40 bytes), the hashes' buffer (`hashes`: the computed claims' hashes, 40 bytes each; a claim's
+/// sponge state from its hash's place, so that its hash is left there: 160 bytes past the last), each from a word;
+/// `end` past them all.
+struct Regions {
+    state: usize,
+    hashes: usize,
+    end: usize,
+}
+
+impl Regions {
+    fn of(spec: &StatementSpec) -> Self {
+        let longest = spec.claims.iter().map(LeanClaim::claim_len).max();
+        let claims = longest.map_or(0, |len| (62 + message_extent(len)).next_multiple_of(32));
+        let state = claims;
+        let hashes = state + STATE_BYTES.next_multiple_of(32);
+        let end = hashes + (H40_BYTES * spec.claims.len() + STATE_BYTES - H40_BYTES).next_multiple_of(32);
+        Self { state, hashes, end }
+    }
+}
+
+/// [`Item::Statement`]: `h40(tag, x)` is SHAKE256-320 of `tag32 || x` ([`crate::wire::h40`]), by the sponge on
+/// `KECCAKF1600` ([`crate::sponge::Sponge`]), the tags absorbed as constants. Each claim packed at `pack + 32` (the
+/// header `VERSION || n` the low 2 bytes of the word at `pack + 32`, the claim from `pack + 62`) and hashed by a sponge
+/// whose state starts at its hash's place in `hashes` (its first 40 bytes the hash: no copy; its other 160 bytes spill
+/// past it, onto the places of the hashes after it, not yet written), then the statement hashed, the given hashes
+/// absorbed from calldata, then the computed ones from `hashes`: its 40 bytes left at `state`.
+fn statement(spec: &StatementSpec, memory: &Memory) -> Vec<u8> {
+    let pack = memory.pack;
+    let regions = Regions::of(spec);
+    let (state, sb) = (pack + regions.state, pack + regions.hashes);
+    let mut bytes = Vec::new();
+    for (j, words) in spec.claims.iter().enumerate() {
+        let header = [VERSION, words.point.len() as u8];
+        bytes.extend(pack_claim(words, pack + 32, memory, &header));
+        let mut sponge = Sponge::fresh(sb + H40_BYTES * j);
+        sponge.absorb_const(&tag32(CLAIM_TAG));
+        sponge.absorb_memory(pack + 62, words.claim_len());
+        bytes.extend(sponge.finish());
+    }
+    let mut sponge = Sponge::fresh(state);
+    sponge.absorb_const(&tag32(STATEMENT_TAG));
+    if let Some((offset, given)) = spec.given {
+        sponge.absorb_calldata(offset, H40_BYTES * given);
+    }
+    sponge.absorb_memory(sb, H40_BYTES * spec.claims.len());
+    bytes.extend(sponge.finish());
+    bytes
+}
+
+/// The code that packs a leanPCS claim at `at` (its bytes from `at + 30`) from its fields' output words: `header`
+/// (big-endian, at most 30 bytes: `VERSION || n`, or a tag before them) the low bytes of the word at `at`, the 40-byte
+/// root `at + 32 .. at + 72`, the elements from `at + 72` on, stored last first, each 8 bytes before its place (its
+/// top 8 zero bytes land on the previous element's tail); the out-of-domain answer's word with the root's last 8
+/// bytes (the tail word's top 8) as its top 8, at `at + 64`; the root's first 32 bytes at `at + 32`; then the header.
+/// Writes nothing before `at` nor past the claim.
+fn pack_claim(words: &LeanClaimWords, at: usize, memory: &Memory, header: &[u8]) -> Vec<u8> {
+    let n = words.point.len();
+    // What the packing takes of the fields' words, checked as the code is laid out: each an output word; `n` in the
+    // header's one byte (1 to 32); the root's head a word of its own, its tail another (whose top 8 bytes are ORed
+    // into the answer's word: the answer is that same word, a slot `root[32..40] || ood`, or an element's, its top 8
+    // bytes zero). The words' top bytes themselves are the code generator's to keep so (elements read as 24 bytes or
+    // computed below `2^192`).
+    assert!(
+        words.words().iter().all(|&w| w < memory.outputs),
+        "a claim's fields are output words"
+    );
+    assert!(
+        (1..=MAX_PCS_VARIABLES).contains(&n),
+        "a claim of 1 to {MAX_PCS_VARIABLES} variables, not {n}"
+    );
+    assert!(
+        words.root[0] != words.root[1] && words.root[0] != words.ood,
+        "a claim's root head is a word of its own, not its tail's nor the answer's"
+    );
+    assert!(header.len() <= 30 && header.ends_with(&[VERSION, n as u8]));
+    let word = |k: usize| memory.returned + 32 * k;
+    let mut bytes = Vec::new();
+    let elements: Vec<usize> = [words.ood]
+        .into_iter()
+        .chain(words.point.iter().copied())
+        .chain([words.value])
+        .collect();
+    for (k, &w) in elements.iter().enumerate().skip(1).rev() {
+        bytes.extend(push_usize(word(w)));
+        bytes.push(MLOAD);
+        bytes.extend(push_usize(at + 72 + 24 * k - 8));
+        bytes.push(MSTORE);
+    }
+    bytes.extend(push_usize(word(words.root[1])));
+    bytes.push(MLOAD);
+    bytes.extend(push_usize(192));
+    bytes.push(SHR);
+    bytes.extend(push_usize(192));
+    bytes.push(SHL);
+    bytes.extend(push_usize(word(words.ood)));
+    bytes.extend([MLOAD, OR]);
+    bytes.extend(push_usize(at + 64));
+    bytes.push(MSTORE);
+    bytes.extend(push_usize(word(words.root[0])));
+    bytes.push(MLOAD);
+    bytes.extend(push_usize(at + 32));
+    bytes.push(MSTORE);
+    bytes.extend(push(header));
+    bytes.extend(push_usize(at));
+    bytes.push(MSTORE);
+    bytes
 }

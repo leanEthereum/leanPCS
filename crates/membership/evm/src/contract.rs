@@ -4,7 +4,7 @@
 //! compiled from.
 
 use quotient::circuit::PUBLIC_WORDS;
-use quotient::protocol::Channel;
+use quotient::scalar::Channel;
 use quotient::transcript::TranscriptError;
 
 use crate::record::{MAX_ABSORBED, Node, Sym};

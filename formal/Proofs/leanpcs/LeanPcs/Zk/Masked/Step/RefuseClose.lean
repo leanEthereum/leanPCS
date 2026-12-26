@@ -1,0 +1,41 @@
+module
+
+public import LeanPcs.Zk.Masked.Step.RefuseBound
+public import LeanPcs.Zk.Step.RefuseClose
+
+/-!
+# The refusals' step
+
+The step in any masked layout (`ZkLayout`) and environment; its declarations that read neither are
+`LeanPcs.Zk.Step.RefuseClose`'s, which this module imports.
+
+`refuse_close : RefuseClose`: the Merkle-lazy world on the simulator's table, false when no
+commitment is made, and the same world going on with the commitment that stands for none output
+`true` with probabilities within `refuseError Q`.
+
+They differ only if every masks is refused: on a valid shape the levels exist, and each
+out-of-domain point is the hash of a fresh root, each coordinate in `K` with probability `2^-128`.
+Both attempts are refused with probability at most the product of the two attempts' (`headRefused_le`).
+-/
+
+@[expose] public section
+
+namespace LeanPcs.Zk.Masked
+
+variable {L : ZkLayout}
+
+/-- The Merkle-lazy world on the simulator's table, false or going on when no commitment is made
+(`RefuseClose`). -/
+theorem refuse_close : RefuseClose L := by
+  intro env Q hD
+  have h : Pr{let z ← headRun (fun n _ ↦ fakePick L n) env}[Refused z.1] ≤
+      ENNReal.ofReal (refuseError Q) := by
+    rw [refuseError_eq]
+    refine le_trans ?_ (headRefused_le hD (fun n _ ↦ fakePick L n))
+    simp only [headRun, headRunS, runS, prEvent_map]
+    exact le_rfl
+  exact refuseClose_of_head _ env h
+
+end LeanPcs.Zk.Masked
+
+end

@@ -1,0 +1,28 @@
+-- New here: `flushesAgree` by the kernel.
+module
+
+public import Pi1.Complete.Core.Rel.Values.Check
+-- The tables' column names are strings, whose tests the kernel evaluates with the core string functions' bodies.
+import all Init.Data.String.TakeDrop
+import all Init.Data.String.Slice
+import all Init.Data.String.Pattern.Basic
+import all Init.Data.String.Pattern.String
+import all Init.Data.Repr
+
+/-!
+# The tables' flushes, by the kernel
+
+`Pi1.Complete.Core.Rel.Values.flushesAgree` (evaluated check of the six tables' flushes) holds, by the kernel
+(`flushesAgree_eq`), as `Phase/Count.lean`'s `readsAgree_eq`.
+-/
+
+@[expose] public section
+
+namespace Pi1.Complete.Glue
+
+/-- **The tables' flushes as the readings need** (`Core.Rel.Values.flushesAgree`, evaluated by the kernel). -/
+theorem flushesAgree_eq : Core.Rel.Values.flushesAgree = true := by decide +kernel
+
+end Pi1.Complete.Glue
+
+end

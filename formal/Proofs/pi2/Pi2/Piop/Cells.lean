@@ -1,0 +1,59 @@
+module
+
+public import Pi2.Piop.Basic
+import Base.Facts
+
+/-!
+# π2's pushes at the row's cells
+
+`crates/leanvm/rec/src/pi2/verifier.rs`: the pushes' fraction `A / B` at the row's cells `v` (`pushesAtCells`,
+`reduce`'s accumulation over the groups with `at_t`'s group fractions), the sum plan's atoms (`planAtoms`,
+`SumPlan::new`'s cells, products and pair sums) and the plan's exactness on the diagonal (`PlanDiag`, proved of the
+verifier's view in `Pi2.Piop.SumPlan`).
+-/
+
+@[expose] public section
+
+namespace Pi2.Piop
+
+open Finset Spec.Field Spec.Pi2
+
+/-- Past the end of an array, `at!` is `0`. -/
+theorem at!_of_size_le {p : Array E} {j : ℕ} (h : p.size ≤ j) : at! p j = 0 := by
+  simp [at!, Array.getD_eq_getD_getElem?, h]
+
+/-- `at!` after a `push` reads the old entries, then `x`, then `0`. -/
+theorem at!_push (arr : Array E) (x : E) (j : ℕ) :
+    at! (arr.push x) j = if j < arr.size then at! arr j else if j = arr.size then x else 0 := by
+  simp only [at!, Array.getD_eq_getD_getElem?, Array.getElem?_push]
+  split
+  next h => simp [h]
+  next h =>
+    split
+    next h' => simp [h']
+    next h' => simp [h']
+
+/-- **The pushes' fraction at the cells `v`**, D8t-style (`reduce`'s accumulation over the groups, with `at_t`'s group
+fractions): every group's formula on the cells relative to its role, plus `v_0`. -/
+def pushesAtCells (spec : VerifierSpec) (at_ : AtT) (v : Array E) : E × E :=
+  let acc := (spec.groups.zip at_.groups).zipIdx.foldl (fun acc ((g, (numerator, denominator)), _) ↦
+    let value := g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) at_.gammas + at! v 0
+    addFraction acc (match numerator with | none => value | some n => n * value) denominator) none
+  fractionOf (kappaShare spec (at! at_.zt 0) acc)
+
+/-- The sum plan's atoms at `(p, q)` (`pushes_weighted`'s `atoms`). -/
+def planAtoms (plan : SumPlan) (p q : Array E) : Array E :=
+  plan.pairs.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! atoms a + at! atoms b))
+    (plan.products.foldl (fun (atoms : Array E) (a, b) ↦ atoms.push (at! p a * at! q b)) p)
+
+/-- **The sum plan is exact on the diagonal** (`SumPlan::new`'s contract, `planDiag_of`): every planned group's atoms,
+at `p = q = v`, sum to its formula. -/
+def PlanDiag (spec : VerifierSpec) (gammas : ℕ → E) : Prop :=
+  ∀ plan, spec.sums = some plan → ∀ v : Array E, v.size = 2 ^ spec.logRow →
+    ∀ gi (g : Group) constant set, spec.groups[gi]? = some g → plan.groups.getD gi none = some (constant, set) →
+      set.foldl (fun acc a ↦ acc + at! (planAtoms plan v v) a) (kE constant) =
+        g.formula.eval (fun c ↦ at! v (c ^^^ g.role)) gammas
+
+end Pi2.Piop
+
+end

@@ -1,0 +1,10 @@
+lib/
+build/
+out/
+stage/
+signed/
+*.xcodeproj/
+App/Info.plist
+signed-mem/
+traces/
+pcs/

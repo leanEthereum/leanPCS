@@ -1,7 +1,7 @@
 // Part of this repository. MIT OR Apache-2.0; see AGENTS.md.
-//! The batching sumcheck's prover (SPEC.md §8, the point-claim ABI; the verifier's `verifier::batch`):
-//! `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack, the others zero-extended, two scalars a round
-//! (`q(0)` and `q`'s `X^2` coefficient), then every stack's value at its part of the end point.
+//! The batching sumcheck's prover (docs/pi1.md, the point-claim ABI; the verifier's `verifier::batch`):
+//! `Σ_k λ^k Σ_u W_k(u) C_k(u) = Σ_k λ^k v_k` over the longest stack, the others zero-extended, two variables a round
+//! (a pair's polynomial but its `X^3` coefficient), then every stack's value at its part of the end point.
 //!
 //! Each commitment's combined claim is its weight on the stack, which the verifier's `weight_at` evaluates at the end
 //! point. The rounds go low variable first: the first [`BASE_ROUNDS`] read the stacks' words and the weights' pieces
@@ -9,7 +9,7 @@
 //! size written; then the folded stacks and weights are written out and folded on.
 
 use leanvm_statement::field::E;
-use leanvm_statement::transcript::KeccakWriter;
+use leanvm_statement::transcript::ChainWriter;
 use primitives::field::{F64, F192, F192Unreduced};
 
 use super::weight::{Weight, fold_stack, zeros};
@@ -49,17 +49,15 @@ impl Folded {
         let sums = if len == 1 {
             (w[0] * c[0], w[0] * c[0])
         } else {
-            let (a, b) = parallel::affine(|| {
-                parallel::map_reduce(
-                    len.div_ceil(2 * FOLD_CHUNK),
-                    || (F192Unreduced::ZERO, F192Unreduced::ZERO),
-                    |t| {
-                        let range = 2 * FOLD_CHUNK * t..(2 * FOLD_CHUNK * (t + 1)).min(len);
-                        pair_sums(&w[range.clone()], &c[range])
-                    },
-                    |x, y| (x.0 ^ y.0, x.1 ^ y.1),
-                )
-            });
+            let (a, b) = parallel::map_reduce(
+                len.div_ceil(2 * FOLD_CHUNK),
+                || (F192Unreduced::ZERO, F192Unreduced::ZERO),
+                |t| {
+                    let range = 2 * FOLD_CHUNK * t..(2 * FOLD_CHUNK * (t + 1)).min(len);
+                    pair_sums(&w[range.clone()], &c[range])
+                },
+                |x, y| (x.0 ^ y.0, x.1 ^ y.1),
+            );
             (a.reduce(), b.reduce())
         };
         Self {
@@ -85,7 +83,7 @@ impl Folded {
             let x = wo * co;
             return (x, x);
         }
-        let (a, b) = parallel::affine(|| parallel::map_reduce(
+        let (a, b) = parallel::map_reduce(
             half.div_ceil(FOLD_CHUNK),
             || (F192Unreduced::ZERO, F192Unreduced::ZERO),
             |k| {
@@ -100,7 +98,7 @@ impl Folded {
                 (a, b)
             },
             |x, y| (x.0 ^ y.0, x.1 ^ y.1),
-        ));
+        );
         (a.reduce(), b.reduce())
     }
 
@@ -127,9 +125,8 @@ impl Folded {
             .zip(c_out[..half].chunks_mut(FOLD_CHUNK))
             .map(|(w, c)| (w, c, (F192Unreduced::ZERO, F192Unreduced::ZERO)))
             .collect();
-        // One part a task (`for_each_mut` takes 64 items a task at least: 4 tasks for 2^20 words), in affine ranges
-        // ([`parallel::affine`]): a thread's outputs are the next round's inputs it reads.
-        parallel::affine(|| parallel::chunks_mut(&mut parts, 1, |k, part| {
+        // One part a task (`for_each_mut` takes 64 items a task at least: 4 tasks for 2^20 words).
+        parallel::chunks_mut(&mut parts, 1, |k, part| {
             let (w_out, c_out, sums) = &mut part[0];
             let first = k * FOLD_CHUNK;
             for (i, (wo, co)) in w_out.iter_mut().zip(c_out.iter_mut()).enumerate() {
@@ -138,7 +135,7 @@ impl Folded {
                 *co = c[g] + r * (c[g] + c[g + 1]);
             }
             *sums = pair_sums(w_out, c_out);
-        }));
+        });
         self.sums = if half == 1 {
             (w_out[0] * c_out[0], w_out[0] * c_out[0])
         } else {
@@ -155,78 +152,12 @@ impl Folded {
     }
 }
 
-/// The batching sumcheck over `stacks` (each its words and variables) and their `weights`, with `λ`, written to
-/// `writer`: returns the end point and each stack's value at its part of it.
-pub fn prove(
-    writer: &mut KeccakWriter,
-    stacks: &[(&[F64], usize)],
-    weights: Vec<Weight>,
-    lambda: F192,
-) -> Result<(Vec<F192>, Vec<F192>), String> {
-    let vars = stacks.iter().map(|&(_, v)| v).max().expect("stacks");
-    let shortest = stacks.iter().map(|&(_, v)| v).min().expect("stacks");
-    let base_rounds = BASE_ROUNDS.min(shortest - 1);
-    assert!(base_rounds <= super::weight::LOW_VARS);
-    let scales: Vec<F192> = primitives::field::powers(lambda, stacks.len());
-    let mut weights = weights;
-    let mut folded: Vec<Folded> = Vec::new();
-    // eq(r_(<j), ·) at the rounds' challenges so far, while the rounds read the words.
-    let mut e = vec![F192::ONE];
-    let mut values = vec![F192::ZERO; stacks.len()];
-    let mut point = Vec::with_capacity(vars);
-    for round in 0..vars {
-        if round == base_rounds {
-            folded = stacks
-                .iter()
-                .zip(&weights)
-                .map(|(&(words, v), weight)| {
-                    let len = 1 << (v - base_rounds);
-                    Folded::new(weight.dense(len), fold_stack(words, &e, len))
-                })
-                .collect();
-            weights = Vec::new();
-        }
-        let (mut q0, mut q2) = (F192::ZERO, F192::ZERO);
-        for k in 0..stacks.len() {
-            let (a, b) = if round < base_rounds {
-                weights[k].round(stacks[k].0, &e)
-            } else {
-                folded[k].sums
-            };
-            q0 += scales[k] * a;
-            q2 += scales[k] * b;
-        }
-        writer.send(E::from(q0));
-        writer.send(E::from(q2));
-        let r = F192::from(writer.sample());
-        point.push(r);
-        if round < base_rounds {
-            for weight in &mut weights {
-                weight.fold(r);
-            }
-            e = e
-                .iter()
-                .map(|&x| x * (F192::ONE + r))
-                .chain(e.iter().map(|&x| x * r))
-                .collect();
-        } else {
-            for (k, f) in folded.iter_mut().enumerate() {
-                f.fold(r);
-                if round + 1 == stacks[k].1 {
-                    values[k] = f.c[0];
-                }
-            }
-        }
-    }
-    for &v in &values {
-        writer.send(E::from(v));
-    }
-    Ok((point, values))
-}
-
 /// `e ⊗ (1 + r, r)`: the eq table of one more bound variable.
 fn extend(e: &[F192], r: F192) -> Vec<F192> {
-    e.iter().map(|&x| x * (F192::ONE + r)).chain(e.iter().map(|&x| x * r)).collect()
+    e.iter()
+        .map(|&x| x * (F192::ONE + r))
+        .chain(e.iter().map(|&x| x * r))
+        .collect()
 }
 
 /// A polynomial's product with another (monomial coefficients, low first).
@@ -240,16 +171,17 @@ fn poly_mul(a: &[F192], b: &[F192]) -> Vec<F192> {
     out
 }
 
-/// π1-rec3's batching sumcheck (`docs/leanvm/univariate/SPEC.md` §14.1, the verifier's `transcript::sumcheck_pairs_drawn`
-/// at degree 2, narrow challenges): as [`prove`], two variables a round. Pair `j`'s
+/// The batching sumcheck over `stacks` (each its words and variables) and their `weights`, with `λ`, written to
+/// `writer` (docs/pi1.md, the verifier's `transcript::sumcheck_pairs` at degree 2): two
+/// variables a round. Pair `j`'s
 /// polynomial is `G(X) = G̃(y_0(X), y_1(X))`, `G̃(u_0, u_1)` the sum with its two variables free (degree 2 in each),
 /// `(y_0, y_1)` `V_2`'s coordinate functionals (`pair_point`): its stream holds `c_0, c_1, c_2, c_4 … c_8` (the claim
-/// gives `c_3`). `G̃` comes from four rounds on the state as [`prove`] has it: the round on `u_0` (with the claim, all of
+/// gives `c_3`). `G̃` comes from four plain rounds on the state: the round on `u_0` (with the claim, all of
 /// `h(u_0)`), and the round on `u_1` with `u_0` bound to `0`, `1` and `β_1` on clones, whose sums give `G̃(a, ·)` for
 /// those `a` (`h(a)` its sum): then `G̃`'s coefficients in `u_0` by interpolation (`β_1² + β_1 = 1`, no inversion). With
 /// `vars` odd the last variable is a plain round. Returns the point and each stack's value.
 pub fn prove_pairs(
-    writer: &mut KeccakWriter,
+    writer: &mut ChainWriter,
     stacks: &[(&[F64], usize)],
     weights: Vec<Weight>,
     lambda: F192,
@@ -263,7 +195,10 @@ pub fn prove_pairs(
     // A stack shorter than the batch with an odd number of variables ends inside a pair: its last variable is the
     // pair's first, the second an extension variable. Past the rounds that read the words that is the folded
     // table's own case (one word is its own pair with zero, `Folded`), so only the words' rounds must not reach it.
-    if stacks.iter().any(|&(_, v)| v % 2 == 1 && v != vars && v <= base_rounds + 1) {
+    if stacks
+        .iter()
+        .any(|&(_, v)| v % 2 == 1 && v != vars && v <= base_rounds + 1)
+    {
         return Err("a stack shorter than the batch ends inside a pair the words' rounds read".into());
     }
     let scales: Vec<F192> = primitives::field::powers(lambda, stacks.len());
@@ -296,17 +231,14 @@ pub fn prove_pairs(
     let mut round = 0;
     while round + 2 <= vars {
         if round == base_rounds {
-            // In the folds' affine ranges ([`Folded::fold`]).
-            folded = parallel::affine(|| {
-                stacks
-                    .iter()
-                    .zip(&weights)
-                    .map(|(&(words, v), weight)| {
-                        let len = 1 << (v - base_rounds);
-                        Folded::new(weight.dense(len), fold_stack(words, &e, len))
-                    })
-                    .collect()
-            });
+            folded = stacks
+                .iter()
+                .zip(&weights)
+                .map(|(&(words, v), weight)| {
+                    let len = 1 << (v - base_rounds);
+                    Folded::new(weight.dense(len), fold_stack(words, &e, len))
+                })
+                .collect();
             weights = Vec::new();
         }
         // While the rounds read the words: the plain round's sums and the three clones' in one read
@@ -319,9 +251,11 @@ pub fn prove_pairs(
                 .collect::<Option<Vec<_>>>()
                 .map(|per| {
                     std::array::from_fn(|s| {
-                        per.iter().zip(&scales).fold((F192::ZERO, F192::ZERO), |acc, (p, &scale)| {
-                            (acc.0 + scale * p[s].0, acc.1 + scale * p[s].1)
-                        })
+                        per.iter()
+                            .zip(&scales)
+                            .fold((F192::ZERO, F192::ZERO), |acc, (p, &scale)| {
+                                (acc.0 + scale * p[s].0, acc.1 + scale * p[s].1)
+                            })
                     })
                 })
         } else {
@@ -378,7 +312,7 @@ pub fn prove_pairs(
                 writer.send(E::from(x));
             }
         }
-        let z = writer.sample_narrow();
+        let z = writer.sample();
         let [u0, u1] = pair_point(z).map(F192::from);
         let zf = F192::from(z);
         claim = c.iter().rev().fold(F192::ZERO, |acc, &x| acc * zf + x);
@@ -401,12 +335,12 @@ pub fn prove_pairs(
         round += 2;
     }
     if round < vars {
-        // The last variable, a plain round (`transcript::sumcheck_drawn`'s, narrow).
+        // The last variable, a plain round (`transcript::sumcheck`'s).
         assert!(!folded.is_empty(), "past the rounds that read the words");
         let (q0, q2) = sums(&weights, &folded, &e, None);
         writer.send(E::from(q0));
         writer.send(E::from(q2));
-        let r = F192::from(writer.sample_narrow());
+        let r = F192::from(writer.sample());
         point.push(r);
         for (k, f) in folded.iter_mut().enumerate() {
             f.fold(r);

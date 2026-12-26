@@ -1,0 +1,235 @@
+/-
+  Lv42.Arithmetization.Tables.Jump
+
+  Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
+  f0393df4, file lean_vm/LeanVM/Arithmetization/Tables/Jump.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`.
+
+  The `JUMP` table: one Clean component per row, sound and complete for the relation the row
+  refines, its bindings to an image together with `execute` of the instruction it
+  names.
+-/
+
+module
+
+public import KeccakVmProofs.Lv42.Arithmetization.Tables.Basic
+public import Clean.Circuit.Formal
+public import Clean.Utils.Tactics.CircuitProofStart
+public import Mathlib.Algebra.CharP.Two
+
+@[expose] public section
+
+/-!
+# The `JUMP` table
+
+At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d` and Clean pin `42fe4b26`. The columns are
+`crates/leanvm_core/src/tables.rs:693-717` (`mod jump`, in that order), the two identities
+`tables.rs:70-78` (`jump_identity` with `quadratic = false`; `true` selects their degree-2 parts),
+the flushes `tables.rs:736-756` (`JumpTable::flushes`), matching specification §7.5.
+
+**The row** `JumpRow` is the column list: `pc, fp`; the operands `o_c, o_d, o_f`; the condition
+`v_cond`, the destination `v_pc` and the frame `v_fp`, each a single `K` limb; the memory counts
+`r_c, r_d, r_f`; the bytecode count `r_bc`. The inverse `w` and the taken indicator `b` are
+local witnesses of the component (`tables.rs:711-715`, "local witness columns"): the honest
+prover sets `w = v_cond⁻¹` when `v_cond ≠ 0` and `0` otherwise, and `b = [v_cond ≠ 0]`.
+
+**The constraints** are the two residuals `b + v_cond·w = 0` and `v_cond·(b + 1) = 0`. Together
+they force `b = [v_cond ≠ 0]` (`flags_sound`): with `v_cond = 0` the first gives `b = 0`; with
+`v_cond ≠ 0` the second gives `b = 1`. Booleanity of `b` alone would accept `b = 1` with
+`v_cond = 0` and a wrong successor. The honest witnesses satisfy
+both (`flags_complete`).
+
+**The relation.** `JumpBindings mem r` binds the row to an image: the three cells hold the `K`
+words `v_cond`, `v_pc`, `v_fp` (`cond_eq`, `dest_eq`, `frame_eq`), taken or not. `JumpRefines
+mem r next` is the bindings and the execution of the instruction the row names, `JUMP o_c o_d
+o_f` (`exec_eq`, `execute`); `jump_refines_iff` expands it: the successor is
+`(v_pc, v_fp)` when `v_cond ≠ 0` and `(g·pc, fp)` otherwise, so the bindings alone make a
+successor exist. `JumpSpec r next data` adapts the relation to Clean's prover data and is the
+table's `Spec`; `ProverAssumptions r data _ := ∃ next, JumpSpec r next data` is the honest
+prover's row (see `Lv42.Arithmetization.Tables.Xor` for the template); completeness discharges
+the four pulls from its bindings and the two residuals from the honest witnesses
+(`flags_complete`). The relation does not mention `w`: with `v_cond = 0` the residuals accept
+every `w`, and the honest generator's `0` is one satisfying assignment among all of them. The
+table is program-free, as leanVM's is (`Arithmetization.Channels`).
+
+**The component** `jumpTable` pulls the state `(pc, fp)`, pushes and returns the derived
+successor `(b·v_pc + b·(g·pc) + g·pc, b·v_fp + b·fp + fp)`, in characteristic two the selection
+of `(v_pc, v_fp)` when `b = 1` and of `(g·pc, fp)` when `b = 0`; reads the bytecode entry
+`(JMP, o_c, o_d, o_f, 0, 0, 0, 0)` at `pc`; and reads the three cells `fp·o_c`, `fp·o_d`,
+`fp·o_f` as single-limb words `(v, 0, 0)`. `Spec` is `JumpSpec`: the successor is a function of
+the witness `b`, which is why the table returns it rather than naming it in `Spec` from the
+row; soundness reads `b` off the residuals (`flags_sound`), and leaves the bytecode pull's
+guarantee unused, the tuple `main` emits being `JUMP o_c o_d o_f`'s entry by construction
+(`decode_entry`, in completeness).
+
+## Wrong readings excluded
+
+* The three memory reads carry literal zeros above the low limb, so the condition, destination
+  and frame words are in `K` whether or not the branch is taken, as `step` asserts.
+* `b·(b + 1) = 0` is not the constraint: `flags_sound` needs both
+  residuals, and `b = 1` at `v_cond = 0` fails the first (`flags_sound`).
+* The successor is a degree-two coordinate of the state push, not a column: there is no
+  `next_pc` column to constrain.
+-/
+
+namespace Lv42.Arithmetization
+
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics
+
+/-! ## The row -/
+
+/-- The `JUMP` columns, in the order of `tables.rs:693-717`; the witnesses `w` and `b` are
+local to the component. -/
+structure JumpRow (F : Type) where
+  /-- The program counter. -/
+  pc : F
+  /-- The frame pointer. -/
+  fp : F
+  /-- The operand `o_c`, naming the condition cell. -/
+  oc : F
+  /-- The operand `o_d`, naming the destination cell. -/
+  od : F
+  /-- The operand `o_f`, naming the frame cell. -/
+  of : F
+  /-- The condition `v_cond`, the low limb of the word at `fp · o_c`. -/
+  vcond : F
+  /-- The destination `v_pc`, the low limb of the word at `fp · o_d`. -/
+  vpc : F
+  /-- The frame `v_fp`, the low limb of the word at `fp · o_f`. -/
+  vfp : F
+  /-- The read count of the condition cell. -/
+  rc : F
+  /-- The read count of the destination cell. -/
+  rd : F
+  /-- The read count of the frame cell. -/
+  rf : F
+  /-- The read count of the bytecode entry at `pc`. -/
+  rbc : F
+  deriving ProvableStruct
+
+/-! ## The residuals -/
+
+/-- The two residuals force the indicator: `b = [c ≠ 0]` (specification §7.5). -/
+theorem flags_sound {c w b : K} (h1 : b + c * w = 0) (h2 : c * (b + 1) = 0) :
+    b = if c = 0 then 0 else 1 := by
+  split_ifs with hc
+  · subst hc
+    rwa [zero_mul, add_zero] at h1
+  · exact CharTwo.add_eq_zero.mp ((mul_eq_zero.mp h2).resolve_left hc)
+
+/-- The honest witnesses satisfy the two residuals: `w = c⁻¹` (or `0`) and `b = [c ≠ 0]`. -/
+theorem flags_complete (c : K) :
+    (if c = 0 then 0 else 1) + c * (if c = 0 then 0 else c⁻¹) = 0 ∧
+      c * ((if c = 0 then 0 else 1) + 1) = 0 := by
+  split_ifs with hc
+  · subst hc
+    exact ⟨by rw [zero_mul, add_zero], by rw [zero_mul]⟩
+  · exact ⟨by rw [mul_inv_cancel₀ hc, CharTwo.add_self_eq_zero],
+      by rw [CharTwo.add_self_eq_zero, mul_zero]⟩
+
+/-! ## The relation -/
+
+/-- The row's bindings to an image: the three cells hold the row's `K` words. -/
+structure JumpBindings {κ : ℕ} (mem : MemImage κ) (r : JumpRow K) : Prop where
+  /-- The condition cell `fp · o_c` holds `v_cond`, a word in `K`. -/
+  cond_eq : mem.read (r.fp * r.oc) = some (E.ofLimbs r.vcond 0 0)
+  /-- The destination cell `fp · o_d` holds `v_pc`, a word in `K`. -/
+  dest_eq : mem.read (r.fp * r.od) = some (E.ofLimbs r.vpc 0 0)
+  /-- The frame cell `fp · o_f` holds `v_fp`, a word in `K`. -/
+  frame_eq : mem.read (r.fp * r.of) = some (E.ofLimbs r.vfp 0 0)
+
+/-- The relation a `JUMP` row refines: it is bound to the image, and from its registers the
+machine executes the instruction it names, `JUMP o_c o_d o_f`, to `next` (`execute`).
+-/
+structure JumpRefines {κ : ℕ} (mem : MemImage κ) (r : JumpRow K) (next : Regs K) : Prop where
+  /-- The row is bound to the image. -/
+  bindings : JumpBindings mem r
+  /-- From the row's registers the machine executes `JUMP o_c o_d o_f` to `next`. -/
+  exec_eq : execute mem ⟨r.pc, r.fp⟩ (.jump r.oc r.od r.of) = some next
+
+/-- `JumpRefines`, expanded: the bindings, and the successor is `(v_pc, v_fp)` when the
+condition is nonzero and the fall-through `(g·pc, fp)` otherwise. -/
+theorem jump_refines_iff {κ : ℕ} (mem : MemImage κ) (r : JumpRow K) (next : Regs K) :
+    JumpRefines mem r next ↔
+      JumpBindings mem r ∧
+        next = if r.vcond = 0 then Regs.next ⟨r.pc, r.fp⟩ else ⟨r.vpc, r.vfp⟩ := by
+  constructor
+  · rintro ⟨⟨hc, hd, hf⟩, hexec⟩
+    refine ⟨⟨hc, hd, hf⟩, ?_⟩
+    simp only [execute, executeWith, hc, hd, hf, Option.bind_eq_bind, Option.bind_some,
+      guard_bind_eq_some_iff, isInK_ofLimbs, and_self, true_and, Option.pure_def,
+      Option.some.injEq, ofLimbs_eq_zero_iff, limb_ofLimbs, Matrix.cons_val_zero] at hexec
+    exact hexec.symm
+  · rintro ⟨⟨hc, hd, hf⟩, rfl⟩
+    refine ⟨⟨hc, hd, hf⟩, ?_⟩
+    simp only [execute, executeWith, hc, hd, hf, Option.bind_eq_bind, Option.bind_some,
+      guard_bind_eq_some_iff, isInK_ofLimbs, and_self, Option.pure_def, ofLimbs_eq_zero_iff,
+      limb_ofLimbs, Matrix.cons_val_zero]
+
+/-! ## The adapter to the prover data -/
+
+/-- The table's `Spec`: the row refines `JumpRefines` over the image the prover data names. No
+program: the table is program-free (the module docstring). -/
+def JumpSpec (r : JumpRow K) (next : Regs K) (data : ProverData K) : Prop :=
+  JumpRefines (imageOf data).2 r next
+
+/-! ## The table -/
+
+/-- The `JUMP` table (specification §7.5; `tables.rs:693-815`): the witnesses `w`, `b`, the two
+residual constraints, the state pull and the push of the derived successor, the bytecode read
+of `(JMP, o_c, o_d, o_f, 0, 0, 0, 0)`, and the three single-limb reads. Returns the pushed
+successor. -/
+def jumpTable : GeneralFormalCircuit K JumpRow Regs where
+  main r := do
+    -- The honest inverse `w = v_cond⁻¹` (`0` when `v_cond = 0`) and the indicator `b`.
+    let w ← witness (.ite (r.vcond =? 0) 0 r.vcond⁻¹)
+    let b ← witness (.ite (r.vcond =? 0) 0 1)
+    assertZero (b + r.vcond * w)
+    assertZero (r.vcond * (b + 1))
+    let next : Var Regs K :=
+      ⟨b * r.vpc + b * (Expression.const g * r.pc) + Expression.const g * r.pc,
+        b * r.vfp + b * r.fp + r.fp⟩
+    StatePull.pull ⟨r.pc, r.fp⟩
+    StatePush.push next
+    bytecodeRead r.pc r.rbc (Expression.const Opcode.jump.code) #v[r.oc, r.od, r.of, 0, 0, 0, 0]
+    memRead (r.fp * r.oc) r.rc #v[r.vcond, 0, 0]
+    memRead (r.fp * r.od) r.rd #v[r.vpc, 0, 0]
+    memRead (r.fp * r.of) r.rf #v[r.vfp, 0, 0]
+    pure next
+  -- The push channels: their requirements are vacuous, the obligation is `Spec`.
+  channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
+  requirementsChannelsLawful input offset := by
+    -- Without core's `BitVec.reduceNeg` simproc, which misreads `-1 : K` (the field's `-1` is `1`).
+    simp only [circuit_norm, memRead, bytecodeRead, -BitVec.reduceNeg]
+    tauto
+  -- The row refines the relation over the data's image, to the pushed successor.
+  Spec := JumpSpec
+  -- The honest prover's row: written from a valid step, it is bound and executes its
+  -- instruction (the bindings alone, by `jump_refines_iff`).
+  ProverAssumptions r data _ := ∃ next, JumpSpec r next data
+  soundness := by
+    circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+      memRead, bytecodeRead]
+    -- The bytecode guarantee, that the tuple decodes, is unused (see `XOR`).
+    obtain ⟨hw, hb, -, hc, hd, hf⟩ := h_holds
+    have hind := flags_sound hw hb
+    refine (jump_refines_iff _ _ _).mpr ⟨⟨hc, hd, hf⟩, ?_⟩
+    split_ifs at hind ⊢ with hc0
+    · -- Not taken: `b = 0`, the successor is `(g·pc, fp)`.
+      simp only [hind, zero_mul, zero_add, Regs.next]
+    · -- Taken: `b = 1`, the successor is `(v_pc, v_fp)` since `x + x = 0`.
+      simp only [hind, one_mul, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+  completeness := by
+    circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+      memRead, bytecodeRead]
+    -- The four pull guarantees are the bindings of the semantic premise, the tuple `main`
+    -- emits decodes (`decode_entry`), and the two residuals hold of the honest witnesses.
+    obtain ⟨next, h⟩ := h_assumptions
+    obtain ⟨hc, hd, hf⟩ := h.bindings
+    obtain ⟨hw, hb⟩ := h_env
+    rw [hw, hb]
+    exact ⟨(flags_complete _).1, (flags_complete _).2, entryOk_entry (.jump _ _ _),
+      hc, hd, hf⟩
+
+end Lv42.Arithmetization

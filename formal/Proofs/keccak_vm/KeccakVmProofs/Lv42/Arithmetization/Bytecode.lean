@@ -1,0 +1,171 @@
+/-
+  Lv42.Arithmetization.Bytecode
+
+  Adapted from leanerVM (https://github.com/Verified-zkEVM/leanerVM), branch mumbai, commit
+  f0393df4, file lean_vm/LeanVM/Arithmetization/Bytecode.lean. MIT OR Apache-2.0; see AGENTS.md.
+  `LeanVM` renamed `Lv42`. Changed: the hash instruction is not ported (`Lv42.Spec.Isa`); an opcode-`g^5`
+  entry, the hash instruction's, is well formed without decoding (`EntryOk`, the bytecode pull's guarantee).
+
+  The decoder for canonical eight-coordinate bus entries, and the well-formed entries.
+-/
+
+module
+
+public import KeccakVmProofs.Lv42.Semantics.Lemmas
+
+/-!
+# The bytecode encoding
+
+At leanVM pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, transcribed from:
+
+* leanVM's specification §8.1: instruction `z` is sixteen `K` slots, the opcode in slot 3, the
+  operands and immediate lanes in slots 4 to 10, zero elsewhere; its table gives every
+  instruction's slots;
+* §6.4: a bytecode entry on the bus is the opcode
+  plus seven operands, eight coordinates after the separator, the address, and the count; §5.1:
+  shorter tuples are zero-padded to the `m = 16` slots;
+* `crates/leanvm_core/src/cpu/layout.rs:228-289` (`bytecode_columns`): the eight public program
+  columns `(opcode, o1, o2, o3, fpc, ffp, extra0, extra1)`, with `SET_CONSTANT`'s immediate
+  lanes at `o2, o3, fpc` (`:251-270`) (and the hash instruction's last four operands at `fpc, ffp,
+  extra0, extra1`, `:266-286`, the Keccak VM's `SHA3`'s); the seed and finalize blocks carry them at `:384-394`;
+* `crates/leanvm_core/src/cpu/isa.rs:58-75` and §7.4:
+  the `DEREF` store mode as the flag pair `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`,
+  `fp = (0, 1)`.
+
+`entry i` (`Lv42.Spec.Isa`) is the bus entry of an instruction, the row of `bytecode_columns`,
+since the verifier receives a program through it. `decode`, here, consumes an eight-coordinate
+entry and inverts `entry` (`decode_entry`); on a `DEREF` tuple with free flags it names the mode
+whose flags they are (`decode_deref_eq_some_iff`). Unknown opcodes, invalid `DEREF` flag pairs
+and nonzero spare entry coordinates decode to `none`. `EntryOk v`, the bytecode pull's
+guarantee, says that `v` decodes or carries the hash instruction's opcode `g^5`
+(`entryOk_entry`, `EntryOk.decode_of_code`).
+
+This module does not decode sixteen-slot vectors or prove a raw-bytecode-to-program loading
+theorem. Those interfaces require separate coverage or rejection proofs.
+
+## Wrong readings excluded
+
+* `SET_CONSTANT`'s `k₂` rides slot 7, coordinate 4 of the entry, the slot `DEREF` uses for
+  `f_pc` (`decode_entry` on every constructor).
+* The flag pair `(1, 1)` decodes to nothing, and so does every pair that is not one of the
+  three.
+* A nonzero spare entry coordinate is not ignored. Each opcode table's bytecode tuple carries
+  literal zeros in its spare coordinates (`tables.rs:491-496`, `:558-563`, `:641`, `:747-752`),
+  and `decode` rejects a tuple that violates that opcode's canonical entry shape. This is an
+  eight-coordinate entry claim, not rejection by the typed program's address lookup.
+-/
+
+namespace Lv42.Arithmetization
+
+open Spec.Field LeanPcs.Field
+open Lv42.Parameters Lv42.Semantics
+
+@[expose] public section
+
+/-! ## The store-mode flags -/
+
+/-- The store mode of a flag pair, if it is one of the three. -/
+def derefMode? (fpc ffp : K) : Option DerefMode :=
+  if fpc = 0 ∧ ffp = 0 then some .cell
+  else if fpc = 1 ∧ ffp = 0 then some .pc
+  else if fpc = 0 ∧ ffp = 1 then some .fp
+  else none
+
+/-! ## The decoder -/
+
+/-- The opcode of a code, if it is one of the five. -/
+def opcode? (a : K) : Option Opcode :=
+  if a = Opcode.xor.code then some .xor
+  else if a = Opcode.mulNative.code then some .mulNative
+  else if a = Opcode.setConstant.code then some .setConstant
+  else if a = Opcode.deref.code then some .deref
+  else if a = Opcode.jump.code then some .jump
+  else none
+
+/-- Read an entry back as an instruction: the exact inverse of `entry` (`decode_eq_some_iff`);
+`none` on an unknown opcode, on a flag pair that is no mode, or on a nonzero spare slot. -/
+def decode (v : Vector K 8) : Option Instr :=
+  match opcode? v[0] with
+  | some .xor =>
+      if v[4] = 0 ∧ v[5] = 0 ∧ v[6] = 0 ∧ v[7] = 0 then some (.xor v[1] v[2] v[3]) else none
+  | some .mulNative =>
+      if v[4] = 0 ∧ v[5] = 0 ∧ v[6] = 0 ∧ v[7] = 0 then some (.mulNative v[1] v[2] v[3])
+      else none
+  | some .setConstant =>
+      if v[5] = 0 ∧ v[6] = 0 ∧ v[7] = 0 then some (.setConstant v[1] (E.ofLimbs v[2] v[3] v[4]))
+      else none
+  | some .deref =>
+      match derefMode? v[4] v[5] with
+      | some mode => if v[6] = 0 ∧ v[7] = 0 then some (.deref v[1] v[2] v[3] mode) else none
+      | none => none
+  | some .jump =>
+      if v[4] = 0 ∧ v[5] = 0 ∧ v[6] = 0 ∧ v[7] = 0 then some (.jump v[1] v[2] v[3]) else none
+  | none => none
+
+/-! ## Load-bearing lemmas -/
+
+/-- The flags of a mode decode to that mode. -/
+theorem derefMode?_flags (m : DerefMode) :
+    derefMode? (derefFlags m).1 (derefFlags m).2 = some m := by
+  cases m <;> simp [derefMode?, derefFlags]
+
+/-- A flag pair decodes to a mode exactly when it is that mode's flags. -/
+theorem derefMode?_eq_some_iff {fpc ffp : K} {m : DerefMode} :
+    derefMode? fpc ffp = some m ↔ (fpc, ffp) = derefFlags m := by
+  constructor
+  · intro h
+    unfold derefMode? at h
+    split_ifs at h with h1 h2 h3 <;> cases h
+    · exact Prod.ext h1.1 h1.2
+    · exact Prod.ext h2.1 h2.2
+    · exact Prod.ext h3.1 h3.2
+  · intro h
+    cases m <;> simp only [derefFlags, Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h <;>
+      simp [derefMode?]
+
+/-- The code of an opcode decodes to that opcode. -/
+theorem opcode?_code (o : Opcode) : opcode? o.code = some o := by
+  cases o <;> simp [opcode?, Opcode.code_injective.eq_iff]
+
+/-- Every instruction's entry decodes to it. -/
+theorem decode_entry (i : Instr) : decode (entry i) = some i := by
+  cases i <;> simp [decode, entry, opcode?_code, derefMode?_flags, ofLimbs_limb]
+
+/-- A `DEREF` tuple with free flags decodes exactly to the `DEREF` with its operands and the store
+mode whose flags it carries; a pair that is no mode's decodes to nothing. -/
+theorem decode_deref_eq_some_iff {o1 o2 o3 fpc ffp : K} {i : Instr} :
+    decode #v[Opcode.deref.code, o1, o2, o3, fpc, ffp, 0, 0] = some i ↔
+      ∃ mode, i = .deref o1 o2 o3 mode ∧ (fpc, ffp) = derefFlags mode := by
+  simp only [decode, Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero,
+    List.getElem_cons_succ, opcode?_code, and_self, ite_true]
+  constructor
+  · intro h
+    rcases hm : derefMode? fpc ffp with _ | mode
+    · rw [hm] at h
+      cases h
+    · rw [hm, Option.some.injEq] at h
+      exact ⟨mode, h.symm, derefMode?_eq_some_iff.mp hm⟩
+  · rintro ⟨mode, rfl, hf⟩
+    rw [derefMode?_eq_some_iff.mpr hf]
+
+/-! ## Well-formed entries -/
+
+/-- No opcode's code is `g^5`, the hash instruction's. -/
+theorem _root_.Lv42.Parameters.Opcode.code_ne_hash (o : Opcode) : o.code ≠ addressOfIndex 5 := by
+  cases o <;> exact by decide +kernel
+
+/-- **A well-formed bytecode entry**, the bytecode pull's guarantee (`BytecodePull`): it decodes to one of the
+five instructions, or its opcode is `g^5`, the hash instruction's (the Keccak VM's `SHA3`, `KeccakVmProofs.KeccakVm`,
+whose seven operand slots are free). -/
+def EntryOk (v : Vector K 8) : Prop := (∃ ins, decode v = some ins) ∨ v[0] = addressOfIndex 5
+
+/-- Every instruction's entry is well formed. -/
+theorem entryOk_entry (i : Instr) : EntryOk (entry i) := Or.inl ⟨i, decode_entry i⟩
+
+/-- A well-formed entry whose opcode is one of the five decodes. -/
+theorem EntryOk.decode_of_code {v : Vector K 8} (h : EntryOk v) {o : Opcode} (ho : v[0] = o.code) :
+    ∃ ins, decode v = some ins :=
+  h.resolve_right fun h5 ↦ o.code_ne_hash (ho.symm.trans h5)
+
+end
+end Lv42.Arithmetization
