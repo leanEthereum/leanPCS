@@ -10,10 +10,10 @@ public import PcsUse.Honest
 # Membership's prover and verifier through a monad morphism
 
 The specification's prover (`proveCellsWith`), verifier (`reduceWith`, `verifyWith`, `verifyFrameAt`), chain
-(`Chain.initWith`, `Chain.sampleWith`), index commitment and frame hashes (`pcsStatementWith`) are written over a
-permutation `π` (and coins `draw`) in any monad. A monad morphism `φ` commutes with each: the function over `π`,
-mapped by `φ`, is the function over `φ ∘ π` (and `φ ∘ draw`). Two uses: `φ = pure` from `Id` (a run whose permutation
-is a function), and the model's interpretation at a function (`PcsUse.Honest.bridge`).
+(`Chain.initWith`, `Chain.sampleWith`, `Chain.sampleTwoWith`), index commitment and frame hashes (`pcsStatementWith`)
+are written over a permutation `π` (and coins `draw`) in any monad. A monad morphism `φ` commutes with each: the
+function over `π`, mapped by `φ`, is the function over `φ ∘ π` (and `φ ∘ draw`). Two uses: `φ = pure` from `Id` (a run
+whose permutation is a function), and the model's interpretation at a function (`PcsUse.Honest.bridge`).
 -/
 
 @[expose] public section
@@ -32,21 +32,20 @@ variable {m n : Type → Type} [Monad m] [Monad n] [LawfulMonad m] [LawfulMonad 
 
 include hpure hbind
 
-/-- **The chaining function.** -/
-theorem chainHashWith_natural (data : Bytes) :
-    φ (chainHashWith π data) = chainHashWith (fun x ↦ φ (π x)) data := by
-  simp only [chainHashWith, map_eq_bind_pure_comp, hbind, hpure, Function.comp_def,
-    LeanPcs.Natural.shake256_320With_natural φ hpure hbind]
-
 /-- **The chain's start.** -/
 theorem initWith_natural (label : Bytes) :
     φ (Chain.initWith π label) = Chain.initWith (fun x ↦ φ (π x)) label := by
-  simp only [Chain.initWith, hbind, hpure, chainHashWith_natural φ hpure hbind]
+  simp only [Chain.initWith, hbind, hpure, PcsUse.chainStateWith_natural φ hpure hbind]
 
 /-- **A challenge.** -/
 theorem sampleWith_natural (chain : Chain) :
     φ (chain.sampleWith π) = chain.sampleWith (fun x ↦ φ (π x)) := by
-  simp only [Chain.sampleWith, hbind, hpure, chainHashWith_natural φ hpure hbind]
+  simp only [Chain.sampleWith, hbind, hpure, PcsUse.chainStateWith_natural φ hpure hbind]
+
+/-- **Two challenges of one step.** -/
+theorem sampleTwoWith_natural (chain : Chain) :
+    φ (chain.sampleTwoWith π) = chain.sampleTwoWith (fun x ↦ φ (π x)) := by
+  simp only [Chain.sampleTwoWith, hbind, hpure, PcsUse.chainRateWith_natural φ hpure hbind]
 
 -- The loop's alternatives run on every goal; on some goals one of them changes nothing.
 set_option linter.unusedTactic false in
@@ -60,7 +59,8 @@ theorem reduceWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statem
     | exact hpure _
     | (refine bind_congr fun _ ↦ ?_)
     | split
-    | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind]))
+    | (simp only [hbind, hpure, initWith_natural φ hpure hbind, sampleWith_natural φ hpure hbind,
+        sampleTwoWith_natural φ hpure hbind]))
 
 /-- **The verifier.** -/
 theorem verifyWith_natural (index : Spec.LeanPcs.Commitment) (statement : Statement) (stream : List E)

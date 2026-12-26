@@ -100,11 +100,12 @@ def streamOf (wCom tCom : Commitment) (revealed : List E) : List E :=
   [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2, wCom.oodValue,
     (rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2, tCom.oodValue] ++ revealed
 
-/-- **The proof** (`proveCellsWith`'s end): the transcript, two roots and seven scalars, and the three claims' bytes
-with their openings. -/
+/-- **The proof** (`proveCellsWith`'s end): the transcript (the stream as sent: each root's 40 bytes and its answer's
+24, then the revealed values), and the three claims' bytes with their openings. -/
 def proofOf (indexCom wCom tCom : Commitment) (revealed : List E) (commitments : Commitments) (claims : Claims)
     (wO iO tO : Spec.Bytes) : Proof :=
-  ⟨digestBytes wCom.root ++ digestBytes tCom.root ++ ([wCom.oodValue, tCom.oodValue] ++ revealed).flatMap elementBytes,
+  ⟨digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue ++ digestBytes tCom.root ++
+      Spec.elementBytes tCom.oodValue ++ revealed.flatMap Spec.elementBytes,
     (claims.pcsClaims indexCom commitments).zip [wO, iO, tO]⟩
 
 /-! ## The phases as an environment's computations -/
@@ -123,14 +124,12 @@ def prefixE : OracleComp ESpec (Option (Prover.Committed indexShapeD) × Columns
 /-- **`α`**: the chain on the label, `W`'s root and answer absorbed, a challenge; the chain after it. -/
 def alphaE (indexCom wCom : Commitment) : OracleComp ESpec (E × Chain) := do
   let chain ← Chain.initWith envOps.perm (label indexCom statement)
-  (chain.absorbAll [(rootHalves (digestBytes wCom.root)).1, (rootHalves (digestBytes wCom.root)).2,
-    wCom.oodValue]).sampleWith envOps.perm
+  (chain.absorb (digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith envOps.perm
 
 /-- **`s`, the revealed values and the verifier's claims**, after `T`'s commitment. -/
 def claimsE (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     OracleComp ESpec (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorbAll [(rootHalves (digestBytes tCom.root)).1, (rootHalves (digestBytes tCom.root)).2,
-    tCom.oodValue]).sampleWith envOps.perm
+  let (s, _) ← (chain.absorb (digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith envOps.perm
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← verifyWith envOps.perm indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)

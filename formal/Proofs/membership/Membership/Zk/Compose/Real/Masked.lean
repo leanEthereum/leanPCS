@@ -43,16 +43,12 @@ def prefixWith (witness : Witness) : m (Option (Prover.Committed indexShapeD) ×
 /-- `alphaE` in any monad. -/
 def alphaWith (statement : Statement) (indexCom wCom : Commitment) : m (E × Chain) := do
   let chain ← Chain.initWith π (label indexCom statement)
-  (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
-    wCom.root)).2,
-    wCom.oodValue]).sampleWith π
+  (chain.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith π
 
 /-- `claimsE` in any monad. -/
 def claimsWith (statement : Statement) (indexCom wCom tCom : Commitment) (chain : Chain) (cols : Columns) :
     m (List E × Option (Commitments × Claims)) := do
-  let (s, _) ← (chain.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tCom.root)).1, (rootHalves
-    (Spec.LeanPcs.digestBytes tCom.root)).2,
-    tCom.oodValue]).sampleWith π
+  let (s, _) ← (chain.absorb (Spec.LeanPcs.digestBytes tCom.root ++ Spec.elementBytes tCom.oodValue)).sampleWith π
   let revealed := revealedAt (deployedIndex ()) cols.uC cols.vC s
   let r ← verifyWith π indexCom statement (streamOf wCom tCom revealed) (deployedIndex ()).circuit.logRows
   return (revealed, r)

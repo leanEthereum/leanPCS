@@ -9,13 +9,15 @@ public import PcsUse.TranscriptChain
 /-!
 # The honest chain's degenerate challenges are fresh bad answers
 
-The chain's every hash is one SHAKE256-320 evaluation of the transcript (`PcsUse.TranscriptChain.ChainRun`), its
-40-byte digest the state and its last 24 bytes the challenge. `PcsUse.fresh_le` bounds the chance that a message gets
-its first answer in a bad set. **`cBad`**: an answer `d` to a message `m` is bad, given the evaluations `H` before it,
-when
+The chain's every hash is one evaluation of the transcript on its input with the chain's suffix byte
+(`PcsUse.TranscriptChain.ChainRun`; the wide step's, `Membership.Soundness.WideRun`, is a chain run of its rate
+block's digest), its 40-byte digest the state and its last 24 bytes the challenge (`t` too, the wide step's challenge
+`0`; `r` plays no part: the honest reduction never refuses it). `PcsUse.fresh_le` bounds the chance that a message
+gets its first answer in a bad set. **`cBad`**: an answer `d` to a message `m` is bad, given the evaluations `H`
+before it, when
 
 * `badA`: its challenge is a degenerate `α` (`alphaBadC`);
-* `badS`: the message's first 40 bytes are the state of an earlier SHAKE256-320 answer (`prevOf`) whose challenge `α`
+* `badS`: the message's first 40 bytes are the state of an earlier chain answer (`prevOf`) whose challenge `α`
   makes `d`'s challenge a degenerate `s` (`SBad`);
 * `badT`: the same, `d`'s challenge `1 + s` for the earlier answer's challenge `s`;
 * `stateBad`: a state used before it was drawn, or an answer repeated.
@@ -36,7 +38,8 @@ open Spec Spec.Membership Spec.Field LeanPcs.Protocol LeanPcs.Field
 open PcsUse (Evals BadSet FreshBad answersOf)
 open Spec.LeanPcs (Digest320)
 open LeanPcs (PermutationTranscript)
-open Membership.Soundness (pend length_pend length_msg take_msg take_msg_tagged)
+open Membership.Soundness (length_msg take_msg take_msg_tagged WideRun chalAtRate_zero)
+open PcsUse.Rate (RateAns chalAtRate)
 open PcsUse.TranscriptChain (ChainRun stateOf chalOf prevOf stateBad born_before prevOf_eq length_stateOf
   card_chalOf_mem_le)
 open PcsUse.Chain (born_of_answer not_bad_of_born)
@@ -103,43 +106,42 @@ theorem cBad_of_state : ∀ H m d, stateBad H m d → cBad H m d :=
 
 /-! ## The honest chain's degenerate challenges -/
 
-/-- **A degenerate first challenge in the transcript**: a SHAKE256-320 run whose challenge is in `alphaBadC`. -/
+/-- **A degenerate first challenge in the transcript**: a chain run whose challenge is in `alphaBadC`. -/
 def HitA (T : LeanPcs.PermutationTranscript) : Prop := ∃ x d, ChainRun T x d ∧ chalOf d ∈ alphaBadC
 
 /-- **The verifier refusing the honest stream in the transcript**: the prover's chain (`d0, dα, ds`) and the
-verifier's (`d0', dα', ds', dt', dr'`) on the same label and scalars, the stream's `next_u, next_v` the prover's
-`σ_u(s), σ_v(s)`, and the reduction refusing the verifier's challenges. -/
+verifier's (`d0', dα', ds'`, then the wide step `a'`) on the same label and bytes, the stream's `next_u, next_v` the
+prover's `σ_u(s), σ_v(s)`, and the reduction refusing the verifier's challenges. -/
 def HitV (T : LeanPcs.PermutationTranscript) : Prop :=
-  ∃ (lab : Bytes) (ws ts : List E) (x c sum : E) (d0 dα ds d0' dα' ds' dt' dr' : Digest320) (words : List K),
-    ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ pend ws) dα ∧ ChainRun T (stateOf dα ++ pend ts) ds ∧
-    ChainRun T lab d0' ∧ ChainRun T (stateOf d0' ++ pend ws) dα' ∧ ChainRun T (stateOf dα' ++ pend ts) ds' ∧
-    ChainRun T (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds), sigmaVE.eval (chalOf ds)]) dt' ∧
-    ChainRun T (stateOf dt') dr' ∧ ws.length = 3 ∧ ts.length = 3 ∧
-    claimsAt logRows words (chalOf dα') (chalOf ds') (chalOf dt') (chalOf dr') x c sum (sigmaUE.eval (chalOf ds))
-      (sigmaVE.eval (chalOf ds)) = none
+  ∃ (lab wB tB : Bytes) (x c sum : E) (d0 dα ds d0' dα' ds' : Digest320) (a' : RateAns) (words : List K),
+    ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ wB) dα ∧ ChainRun T (stateOf dα ++ tB) ds ∧
+    ChainRun T lab d0' ∧ ChainRun T (stateOf d0' ++ wB) dα' ∧ ChainRun T (stateOf dα' ++ tB) ds' ∧
+    WideRun T (stateOf ds' ++ [x, c, sum, sigmaUE.eval (chalOf ds), sigmaVE.eval (chalOf ds)].flatMap elementBytes)
+      a' ∧
+    claimsAt logRows words (chalOf dα') (chalOf ds') (chalAtRate a' 0) (chalAtRate a' 1) x c sum
+      (sigmaUE.eval (chalOf ds)) (sigmaVE.eval (chalOf ds)) = none
 
 theorem HitA.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hA : HitA T) : HitA T' :=
   let ⟨x, d, hr, hb⟩ := hA
   ⟨x, d, hr.mono h, hb⟩
 
 theorem HitV.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') (hV : HitV T) : HitV T' :=
-  let ⟨lab, ws, ts, x, c, sum, d0, dα, ds, d0', dα', ds', dt', dr', words, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-    h10, h11⟩ := hV
-  ⟨lab, ws, ts, x, c, sum, d0, dα, ds, d0', dα', ds', dt', dr', words, h1.mono h, h2.mono h, h3.mono h, h4.mono h,
-    h5.mono h, h6.mono h, h7.mono h, h8.mono h, h9, h10, h11⟩
+  let ⟨lab, wB, tB, x, c, sum, d0, dα, ds, d0', dα', ds', a', words, h1, h2, h3, h4, h5, h6, h7, h8⟩ := hV
+  ⟨lab, wB, tB, x, c, sum, d0, dα, ds, d0', dα', ds', a', words, h1.mono h, h2.mono h, h3.mono h, h4.mono h,
+    h5.mono h, h6.mono h, h7.mono h, h8⟩
 
 /-- **A degenerate challenge of the honest chain is a capacity collision or a fresh bad answer.** -/
 theorem hit_bad {T : LeanPcs.PermutationTranscript} (h : HitA T ∨ HitV T) : PcsUse.CapBad T ∨ FreshBad cBad T := by
   by_contra hno
   rw [not_or] at hno
   obtain ⟨hc, hf⟩ := hno
-  have ans : ∀ {y : Bytes} {d : Digest320}, ChainRun T y d → answersOf T (y ++ [LeanPcs.shakeTag]) = some d :=
+  have ans : ∀ {y : Bytes} {d : Digest320}, ChainRun T y d → answersOf T (y ++ [LeanPcs.chainTag]) = some d :=
     fun ⟨t, htr, he⟩ ↦ he ▸ PcsUse.answersOf_of_run hc hf htr
   have hitA : ∀ {y : Bytes} {d : Digest320}, ChainRun T y d → chalOf d ∈ alphaBadC → False := fun hr hb ↦ by
     obtain ⟨k, b⟩ := born_of_answer hf (ans hr)
     exact not_bad_of_born hf b (Or.inl hb)
-  rcases h with ⟨x, d, hr, hb⟩ | ⟨lab, ws, ts, x, c, sum, d0, dα, ds, d0', dα', ds', dt', dr', words, h0, hα, hs, h0',
-    hα', hs', ht', hr', hws, hts, hcl⟩
+  rcases h with ⟨x, d, hr, hb⟩ | ⟨lab, wB, tB, x, c, sum, d0, dα, ds, d0', dα', ds', a', words, h0, hα, hs, h0',
+    hα', hs', ht', hcl⟩
   · exact hitA hr hb
   have e0 : d0' = d0 := Option.some.inj ((ans h0').symm.trans (ans h0))
   subst e0
@@ -147,23 +149,21 @@ theorem hit_bad {T : LeanPcs.PermutationTranscript} (h : HitA T ∨ HitV T) : Pc
   subst eα
   have es : ds' = ds := Option.some.inj ((ans hs').symm.trans (ans hs))
   subst es
-  have l3 : ∀ (d : Digest320) (xs : List E), xs.length = 3 → 40 ≤ (stateOf d ++ pend xs).length :=
-    fun d xs h ↦ by rw [length_msg, h]; omega
+  rw [chalAtRate_zero] at hcl
+  have ht'' := ht'.chainRun
   rcases claimsAt_none words hcl with hb | hS | hT
   · exact hitA hα' hb
   · obtain ⟨kα, bα⟩ := born_of_answer hf (ans hα')
     obtain ⟨ks, bs⟩ := born_of_answer hf (ans hs')
-    have o1 : kα < ks := born_before hf cBad_of_state bα bs (l3 _ _ hts) (take_msg _ _)
+    have o1 : kα < ks := born_before hf cBad_of_state bα bs (by rw [length_msg]; omega) (take_msg _ _)
     have hp := prevOf_eq hf cBad_of_state bα o1
-    rw [← take_msg_tagged dα' ts] at hp
+    rw [← take_msg_tagged dα' tB] at hp
     exact not_bad_of_born hf bs (Or.inr (Or.inl ⟨_, hp, hS⟩))
   · obtain ⟨ks, bs⟩ := born_of_answer hf (ans hs')
-    obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht')
-    have l5 : 40 ≤ (stateOf ds' ++ pend [x, c, sum, sigmaUE.eval (chalOf ds'), sigmaVE.eval (chalOf ds')]).length := by
-      rw [length_msg]; simp
-    have o2 : ks < kt := born_before hf cBad_of_state bs bt l5 (take_msg _ _)
+    obtain ⟨kt, bt⟩ := born_of_answer hf (ans ht'')
+    have o2 : ks < kt := born_before hf cBad_of_state bs bt (by rw [length_msg]; omega) (take_msg _ _)
     have hp := prevOf_eq hf cBad_of_state bs o2
-    rw [← take_msg_tagged ds' [x, c, sum, sigmaUE.eval (chalOf ds'), sigmaVE.eval (chalOf ds')]] at hp
+    rw [← take_msg_tagged ds' _] at hp
     exact not_bad_of_born hf bt (Or.inr (Or.inr (Or.inl ⟨_, hp, hT⟩)))
 
 end Membership.Completeness

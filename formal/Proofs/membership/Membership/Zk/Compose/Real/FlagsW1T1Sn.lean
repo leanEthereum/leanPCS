@@ -357,7 +357,7 @@ theorem flL_t1_le_first {γ : Type} (pre : Rpm.Comp γ) (sel : γ → Option (St
 def wCommitCallsD : Nat := 2 * (5 * 2 ^ 21 + 26 + 26)
 
 /-- The calls of the `T`-cut environment's first phase: the phase's, the prefix, `W`'s commitment and `α`. -/
-def tCutCalls (N : Nat) : Nat := N + indexCommitCalls + wCommitCallsD + (labelBlocks + 2)
+def tCutCalls (N : Nat) : Nat := N + indexCommitCalls + wCommitCallsD + (labelBlocks + 1)
 
 /-- **The `T`-cut environment's calls**, for statements of at most `claimLen` bytes. -/
 theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statement × Witness)} {N : Nat}
@@ -367,13 +367,13 @@ theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statem
   intro commitment proof
   unfold envT1 tCutCalls
   simp only [bind_assoc]
-  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 2))
+  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 1))
     (liftE_cost _ _ hN) (fun c ↦ ?_) (by omega)
   rcases h : sel c with _ | ⟨st, w⟩
   · simp only [pure_bind]
     exact Common.isWeightBound_pure _ _ _
   simp only [bind_assoc]
-  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 2)) fun x ↦ ?_).mono (by omega)
+  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 1)) fun x ↦ ?_).mono (by omega)
   obtain ⟨idx, cols⟩ := x
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
@@ -390,7 +390,7 @@ theorem envT1_calls {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Statem
     exact Common.isWeightBound_pure _ _ _
   simp only [bind_assoc, pure_bind]
   refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
-    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_two (hsel c st w h) _) 2))
+    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_one (hsel c st w h) _) 1))
     (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
 
 /-- **The flag `t1` is rare**: `T`'s first attempt refused, within `attemptErrorSharp` and the Merkle-lazy step's
@@ -503,11 +503,11 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
     (hsel : ∀ c st w, sel c = some (st, w) → st.resolvedClaim.bytes.length ≤ claimLen) :
     Common.QueryCostAtMost (preSn pre sel) envCost (tCutCalls N) := by
   unfold preSn tCutCalls
-  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 2))
+  refine LeanPcs.Zk.Calls.cost_bind (a := N) (b := indexCommitCalls + wCommitCallsD + (labelBlocks + 1))
     (liftE_cost _ _ hN) (fun c ↦ ?_) (by omega)
   rcases h : sel c with _ | ⟨st, w⟩
   · exact Common.isWeightBound_pure _ _ _
-  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 2)) fun x ↦ ?_).mono (by omega)
+  refine (prefixE_bind_cost w _ (wCommitCallsD + (labelBlocks + 1)) fun x ↦ ?_).mono (by omega)
   obtain ⟨idx, cols⟩ := x
   refine liftE_liftCoins_bind_cost _ _ _ fun masks hmasks ↦ ?_
   have hlen : masks.length = zkAttempts := LeanPcs.Zk.length_of_mem_support_draws _ _ masks hmasks
@@ -522,7 +522,7 @@ theorem preSn_cost {γ : Type} {pre : Rpm.Comp γ} {sel : γ → Option (Stateme
   rcases r with _ | wC
   · exact Common.isWeightBound_pure _ _ _
   refine LeanPcs.Zk.Calls.cost_bind (a := labelBlocks + 2) (b := 0)
-    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_two (hsel c st w h) _) 2))
+    ((alphaE_cost _ _ _).mono (Nat.add_le_add_right (blocks_label_le_one (hsel c st w h) _) 1))
     (fun _ ↦ Common.isWeightBound_pure _ _ _) (by omega)
 
 /-- The `T`-cut first phase's chain state is `40` bytes. -/

@@ -88,15 +88,18 @@ abbrev tdAt (index : Index) (statement : Statement) (cells : Array K) (padding :
     (hCoefficients index (colsOf index cells padding).1 (colsOf index cells padding).2 alpha)
     (index.sigmaU.getD (2 ^ (index.vars - 1) - 1) 0 * index.sigmaV.getD (2 ^ (index.vars - 1) - 1) 0)
 
-/-- The scalars a root and its answer send. -/
+/-- The scalars a root and its answer stand for in the verifier's stream. -/
 abbrev sentOf (c : Spec.LeanPcs.Commitment) : List E :=
   [(rootHalves (Spec.LeanPcs.digestBytes c.root)).1, (rootHalves (Spec.LeanPcs.digestBytes c.root)).2, c.oodValue]
+
+/-- The bytes a commitment sends: its root's 40, its answer's 24. -/
+abbrev sentBytes (c : Spec.LeanPcs.Commitment) : Bytes := Spec.LeanPcs.digestBytes c.root ++ elementBytes c.oodValue
 
 /-- **After `W`**: the chain, `α`, `T`'s data (a stop at none) and `T`'s masks. -/
 def stageA (index : Index) (statement : Statement) (cells : Array K) (icom : Spec.LeanPcs.Commitment) (padding : List K)
     (wcom : Spec.LeanPcs.Commitment) : ExceptT ε m (Chain × TData × Array (Array K)) := do
   let chain ← (Chain.initWith π (label icom statement) : m _)
-  let p ← ((chain.absorbAll (sentOf wcom)).sampleWith π : m _)
+  let p ← ((chain.absorb (sentBytes wcom)).sampleWith π : m _)
   let some data := tdAt index statement cells padding p.1 | throw (err .tData)
   let tm ← (drawsT draw index : m _)
   pure (p.2, data, tm)
@@ -109,7 +112,7 @@ abbrev revAt (index : Index) (cells : Array K) (padding : List K) (s : E) : List
 def stageS (index : Index) (statement : Statement) (cells : Array K) (padding : List K) (icom wcom :
     Spec.LeanPcs.Commitment)
     (chain : Chain) (tcom : Spec.LeanPcs.Commitment) : ExceptT ε m (List E × Commitments × Claims) := do
-  let q ← ((chain.absorbAll (sentOf tcom)).sampleWith π : m _)
+  let q ← ((chain.absorb (sentBytes tcom)).sampleWith π : m _)
   let some r ← (verifyWith π icom statement (sentOf wcom ++ sentOf tcom ++ revAt index cells padding q.1)
       index.circuit.logRows : m _) | throw (err .verify)
   pure (revAt index cells padding q.1, r)
@@ -117,8 +120,8 @@ def stageS (index : Index) (statement : Statement) (cells : Array K) (padding : 
 /-- The proof of the honest run's values. -/
 abbrev proofAt (icom wcom tcom : Spec.LeanPcs.Commitment) (rev : List E) (commitments : Commitments) (claims : Claims)
     (ow oi ot : Bytes) : Proof :=
-  ⟨Spec.LeanPcs.digestBytes wcom.root ++ Spec.LeanPcs.digestBytes tcom.root ++
-      ([wcom.oodValue, tcom.oodValue] ++ rev).flatMap elementBytes,
+  ⟨Spec.LeanPcs.digestBytes wcom.root ++ elementBytes wcom.oodValue ++ Spec.LeanPcs.digestBytes tcom.root ++
+      elementBytes tcom.oodValue ++ rev.flatMap elementBytes,
     (claims.pcsClaims icom commitments).zip [ow, oi, ot]⟩
 
 /-- **The honest prover, staged**: `proveCellsWith`, each stop thrown with its name. -/
@@ -177,7 +180,7 @@ theorem res_stageA (index : Index) (statement : Statement) (cells : Array K) (ic
     (padding : List K) (wcom : Spec.LeanPcs.Commitment) (k : Chain × TData × Array (Array K) → ExceptT ε m β) :
     Except.toOption <$> (stageA π draw err index statement cells icom padding wcom >>= k).run =
       Chain.initWith π (label icom statement) >>= fun chain ↦
-        (chain.absorbAll (sentOf wcom)).sampleWith π >>= fun p ↦
+        (chain.absorb (sentBytes wcom)).sampleWith π >>= fun p ↦
           match tdAt index statement cells padding p.1 with
           | some data => drawsT draw index >>= fun tm ↦ Except.toOption <$> (k (p.2, data, tm)).run
           | none => pure none := by
@@ -192,7 +195,7 @@ theorem res_stageS (index : Index) (statement : Statement) (cells : Array K) (pa
     (icom wcom : Spec.LeanPcs.Commitment) (chain : Chain) (tcom : Spec.LeanPcs.Commitment)
     (k : List E × Commitments × Claims → ExceptT ε m β) :
     Except.toOption <$> (stageS π err index statement cells padding icom wcom chain tcom >>= k).run =
-      (chain.absorbAll (sentOf tcom)).sampleWith π >>= fun q ↦
+      (chain.absorb (sentBytes tcom)).sampleWith π >>= fun q ↦
         verifyWith π icom statement (sentOf wcom ++ sentOf tcom ++ revAt index cells padding q.1)
             index.circuit.logRows >>= fun o ↦
           match o with
@@ -221,7 +224,7 @@ theorem proveCellsWith_eq (index : Index) (statement : Statement) (cells : Array
     rcases hc : columnsOf index cells padding.toArray with ⟨u, v⟩
     simp only
     refine bind_congr fun ml ↦ ?_
-    simp only [wTableOf, colsOf, tdAt, revAt, sentOf, drawsT, proofAt, hc, bind_assoc, pure_bind]
+    simp only [wTableOf, colsOf, tdAt, revAt, sentOf, sentBytes, drawsT, proofAt, hc, bind_assoc, pure_bind]
     refine bind_congr fun mh ↦ bind_congr fun o ↦ ?_
     rcases o with _ | wc
     · rfl
