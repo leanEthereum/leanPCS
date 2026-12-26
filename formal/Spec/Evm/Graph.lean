@@ -64,7 +64,8 @@ inductive Node where
   /-- A state's low 192 bits: a challenge. -/
   | low (h : Nat)
   /-- Challenge `k` (`1 ≤ k < 5`) of the wide draw whose hash is the node `h`: the sponge's rate bytes
-  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's; no EVM code computes it). -/
+  `16 + 24 k .. 40 + 24 k` after its last permutation, big-endian (π1-rec4's draws, π2's `γ`; the hash's code copies
+  it out of the sponge, `codegen`'s `WideWord`). -/
   | wide (h k : Nat)
   /-- `(v >> shift) mod 2^width` of the word `v` (no mask when `width ≥ 64`). -/
   | bits (v shift width : Nat)
