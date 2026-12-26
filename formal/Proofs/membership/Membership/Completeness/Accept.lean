@@ -46,7 +46,7 @@ theorem foldl_pair_length {α : Type} (f : Bytes → α → Bytes) (hf : ∀ n a
 /-- A witness' Merkle root is `40` bytes long. -/
 theorem root_length (w : Witness) : w.root.length = 40 := by
   unfold Witness.root
-  refine foldl_pair_length _ (fun n a ↦ ?_) _ _ (PcsUse.length_h40 _ _)
+  refine foldl_pair_length _ (fun n a ↦ ?_) _ _ (by rw [leafOf_eq]; exact PcsUse.length_h40 _ _)
   obtain ⟨sib, i⟩ := a
   dsimp only
   split <;> exact pair_length _ _
