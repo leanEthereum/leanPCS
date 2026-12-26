@@ -10,7 +10,7 @@ use rand::{RngCore as _, SeedableRng as _, rngs::StdRng};
 use std::time::Instant;
 
 use quotient::circuit::{membership, membership_inputs};
-use quotient::statement::{DEPTH, Secret};
+use quotient::statement::{DEPTH, MSG_BYTES, RESOLVED_CLAIM_BYTES, Secret};
 use quotient::v5z::circuit::HalfCircuit;
 use quotient::v5z::index::Index;
 use quotient::v5z::prover::prove_with_seed_insecure;
@@ -88,11 +88,14 @@ fn main() {
     verify_openings(half.log_rows, &commitment, &commitments, &claims, &openings).expect("openings hold");
     time("verify: openings", start);
 
+    let transcript = 2 * 40 + 24 * (proof.stream.len() - 4);
     println!(
-        "{:<34}: {} bytes (statement 64, two 40-byte roots, {} field elements, the frame's index)",
-        "calldata",
-        64 + 2 * 40 + 24 * (proof.stream.len() - 4) + 1,
-        proof.stream.len() - 4
+        "{:<34}: {} bytes (the claim {RESOLVED_CLAIM_BYTES}: msg {MSG_BYTES}; the statement 40; the transcript \
+         {transcript}: two 40-byte roots, {} field elements); the contract's input {} bytes",
+        "proof frame",
+        RESOLVED_CLAIM_BYTES + 40 + transcript,
+        proof.stream.len() - 4,
+        RESOLVED_CLAIM_BYTES + transcript
     );
     let vars = [&claims.witness, &claims.wiring, &claims.copy].map(|claim| claim.point.len());
     for ((name, proof), vars) in ["witness (on W)", "wiring", "copy (on T)"]
@@ -125,12 +128,12 @@ fn main() {
     // Pinned: no prover change (nor any knob above) may change a byte of the reference proof.
     assert_eq!(
         hex(&stream_digest[..8]),
-        "9b56b333a91271d6",
+        "f9bbad0531ad1c40",
         "the reference proof's stream"
     );
     assert_eq!(
         hex(&digest(&proof, &openings)),
-        "3e271ff8da4679c65b36d82ee80ff269820c52488fcfdb94519a94f8fc53799a",
+        "212fc04a9cad9055ebd9d76a70034d4425a601d1e7fc5b7ca1007bb5d339c778",
         "the reference proof with its openings"
     );
     println!(
