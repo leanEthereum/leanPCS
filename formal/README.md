@@ -365,12 +365,13 @@ table of `2^n` elements of `E` is made, and the first level's query table is com
 beyond the compiler; no `@[extern]`, `implemented_by` or `native_decide`. `tools/fast_check.py` reads the build's C and
 checks that no runner reaches the statement's slow definitions. These proofs use no Mathlib, and the checks
 `pi2-witness-check` and `eip-check-wiring` evaluate are defined apart from their proofs (`Pi2.Eval`,
-`Membership.Completeness.Wiring`), so a runner compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for
-`membership-data-check`, `pi1-setup-check` and `pi2-setup-check`, `Security.Contracts` with what it imports (`Security`
-imports no Mathlib; `Test/Fast/Contracts.lean` copies it with the fast forms): none of the proof libraries and no
-Mathlib. The statement's costly constants (membership's deployed index, its words and its circuit's padded wiring, π2's
-four deployed circuits with their `σ`) are functions of `()`: a compiled constant is evaluated, by the statement's code,
-when a program that imports it starts. The runners compute them with the fast copies, once, when first used.
+`Membership.Completeness.Wiring`; `membership-differential`'s witness decoding, `Membership.F0.Circ.Defs`), so a runner
+compiles only `Spec`, `Proofs/fast`, `Test/`, those modules and, for `membership-data-check`, `pi1-setup-check` and
+`pi2-setup-check`, `Security.Contracts` with what it imports (`Security` imports no Mathlib; `Test/Fast/Contracts.lean`
+copies it with the fast forms): no other proof module and no Mathlib. The statement's costly constants (membership's
+deployed index, its words and its circuit's padded wiring, π2's four deployed circuits with their `σ`) are functions of
+`()`: a compiled constant is evaluated, by the statement's code, when a program that imports it starts. The runners
+compute them with the fast copies, once, when first used.
 
 **Results** (the commit's build; the Rust's vectors written by `--locked` builds; on an AMD EPYC 9355P, 32 cores, at
 most two runners at a time; the time to start (until `main`), the wall time and the peak memory):

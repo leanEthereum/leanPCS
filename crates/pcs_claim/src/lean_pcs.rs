@@ -93,7 +93,7 @@ pub type Committed = crate::Committed;
 pub type Proof = Vec<u8>;
 
 /// SHAKE256-320 of `m`, its first 40 output bytes (`lean_pcs_verifier::shake256_320`, leanPCS's tree hash): `h40(tag,
-/// x)` is it of `tag32 || x`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::shake256_320`.
+/// x)` is it of `tag32 || x`, the tag then zeros to 32 bytes; π2's circuit computes it, `Sponge::shake256_lanes`.
 pub fn shake256_320(m: &[u8]) -> [u8; PAYLOAD_BYTES] {
     lean_pcs_verifier::shake256_320(m).0
 }
