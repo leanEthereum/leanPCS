@@ -1,4 +1,4 @@
--- New here: the deployed prover's fixed degenerate answers: a SHAKE256-320 challenge of the chain in a fixed set.
+-- New here: the deployed prover's fixed degenerate answers: a challenge of the chain in a fixed set.
 module
 
 public import Membership.Soundness.ChainBad
@@ -6,7 +6,7 @@ public import Membership.Soundness.ChainBad
 /-!
 # The fixed degenerate answers
 
-`fixedBad S`: the answers whose SHAKE256-320 challenge (`PcsUse.TranscriptChain.chalOf`, the chain's) lies in `S`: at
+`fixedBad S`: the answers whose challenge (`PcsUse.TranscriptChain.chalOf`, the chain's) lies in `S`: at
 most `|S| · 2^128` digests (`card_fixedBad_le`).
 -/
 

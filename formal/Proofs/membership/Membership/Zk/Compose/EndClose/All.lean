@@ -21,20 +21,22 @@ public import Membership.Zk.Compose.EndClose.Final
   run is accepted, `α ∉ alphaBad`, but rarely not).
 * `SimOk.lean`: the indifferentiability simulator's bookkeeping holds on every run (`SimOk`, its paths `ChainsOk`);
   distinct inputs are asked at distinct points (`simKey_injective`).
-* `Shake.lean`: the chain's SHAKE256-320 over the simulator: its challenge (`shakeCoord`), its calls, a message free in
-  `H` (`HFreeAt`, `hFreeAt_step`), two calls from a new first input (`shakeTwoCalls_le`).
+* `Shake.lean`: the chain's hash over the simulator: its challenge (`shakeCoord`), its calls, one block from a new input
+  (`chainOneCall_le`), a message free in `H` (`HFreeAt`, `hFreeAt_step`), two blocks from a new first input
+  (`chainTwoCalls_le`).
 * `FreshS.lean`: a challenge drawn after a Merkle-lazy commitment of two attempts is a uniform coordinate but rarely
-  (`prEvent_chal_le`, `commitBoundF`; a challenge's first input meets an out-of-domain input only at a `BadRoot`).
+  (`prEvent_chal_le`, `commitBoundF`; a challenge's input, one block, is never an out-of-domain input).
 * `FreshSRun.lean`: `s` on the honest run (`commit_chal_le`, `pr_preA_s_le`); **`freshS`**, `FreshS` proved.
-* `Label.lean`: a SHAKE256-320 hash run after a family of new inputs keeps it new but rarely (`absorb_readyF_pre`),
+* `Label.lean`: a chain hash run after a family of new inputs keeps it new but rarely (`absorb_readyF_pre`),
   and `α`'s challenge after the label's hash is a uniform coordinate (`alpha_chal_le`).
 * `AlphaCommit.lean`: `W`'s commitment plants a root whose challenge inputs are new and avoid the label's inputs the
   edges answer (`commit_readyG_le`, `commit_alpha_le`).
 * `AlphaRun.lean`: `α` on the honest run (`pr_preA_alpha_le`); **`alphaFresh`**, `AlphaFresh` proved.
 * `TChal.lean`: a challenge of two blocks after a fresh answer: its first input new and its message free but rarely
   (`prEvent_tGood_le`).
-* `VerifierRun.lean`: the verifier recomputes `α` and `s` (`rerun`), then `t` after `s`'s answer
-  (`pr_verify_le`, `pr_sRest_le`, `pr_tRest_le`, `pr_preA_t_le`); **`verifierAccepts`**, `VerifierAccepts` proved.
+* `VerifierRun.lean`: the verifier recomputes `α` and `s` (`rerun`), then `t` (with `r`, one wide step) after `s`'s
+  answer (`pr_verify_le`, `pr_sRest_le`, `pr_tRest_le`, `pr_preA_t_le`); **`verifierAccepts`**, `VerifierAccepts`
+  proved.
 * `Final.lean`: `s` degenerate at `α` but rarely (`pr_preA_sBad_le`); `HonestAccepts` (`honestAccepts_of`,
   **`honestAccepts`**); **`endClose`** and **`zeroKnowledge_both`**, given the evaluated `wiringCheck`.
 -/

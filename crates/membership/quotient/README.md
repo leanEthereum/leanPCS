@@ -1,11 +1,11 @@
 <!-- Part of this repository. MIT OR Apache-2.0; see AGENTS.md. -->
 # quotient
 
-Zero-knowledge SHAKE256-320 Merkle membership, the protocol **v5f** (module `quotient::v5z`, transcript
-`membership-v5f`): the circuit (one χ gate on bits, relabelled on the half domain), the prover, the Rust verifier
-(`v5z::verifier::reduce`) and the openings (`opening`: two commitments, `W` masked and `T` in its kernel layout, both
-pruned to the lanes the constructions use, and three one-point PCS claims, opened by leanPCS). Design:
-[`docs/membership.md`](../../../docs/membership.md).
+Zero-knowledge SHAKE256-320 Merkle membership, the protocol **v5g** (module `quotient::v5z`, transcript `membership-v5g`
+on the PIOPs' one chain, `evm_link::chain`): the circuit (one χ gate on bits, relabelled on the half domain), the
+prover, the Rust verifier (`v5z::verifier::reduce`) and the openings (`opening`: two commitments, `W` masked and `T` in
+its kernel layout, both pruned to the lanes the constructions use, and three one-point PCS claims, opened by leanPCS).
+Design: [`docs/membership.md`](../../../docs/membership.md).
 
 ```sh
 cargo test --release -p quotient                                     # v5z, its layouts, openings, hiding tests

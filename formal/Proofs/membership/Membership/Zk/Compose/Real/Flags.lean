@@ -129,8 +129,8 @@ stopped openings of `W` and `T` (`ws`, `ts`) and the index's opening between the
 noncomputable def tailFl (statement : Statement) (idx : Option (Prover.Committed ⟨index.vars, Spec.Frame.logInvRate⟩))
     (cols : Columns) (wC : Committed ⟨wDataVars + 2, Spec.Frame.logInvRate⟩)
     (tC : Committed ⟨tDataVars + 2, Spec.Frame.logInvRate⟩) (ch : Chain) : m KFlags := do
-  let (s, _) ← (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1,
-    (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith π
+  let (s, _) ← (ch.absorb (Spec.LeanPcs.digestBytes tC.commitment.root ++
+      Spec.elementBytes tC.commitment.oodValue)).sampleWith π
   let revealed := revealedAt index cols.uC cols.vC s
   (fun f ↦ { f with sn := decide (s ∈ sNear) || f.sn }) <$>
     match ← verifyWith π (indexComOfG index idx) statement (streamOf wC.commitment tC.commitment revealed)

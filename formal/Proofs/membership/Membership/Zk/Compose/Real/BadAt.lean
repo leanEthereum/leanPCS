@@ -11,7 +11,7 @@ public import LeanPcs.Sound.Rpm.Experiment
 # The second report by a union over the game's calls
 
 The second report of `proveCellsHFG2` (`Causes.lean`) is `T`'s data missing or a coordinate `1` in the witness claim's
-data point: `α ∈ alphaBad` or `t = 1`, SHAKE256-320 challenges of the transcript in `atSet` (at most `2^24 + 7`
+data point: `α ∈ alphaBad` or `t = 1`, chain challenges of the transcript in `atSet` (at most `2^24 + 7`
 values, `(2^24 + 7) · 2^128` digests of `2^320`), so a union over the game's calls bounds it:
 
 * `EvAt`, `hit_of_evAt`: a challenge of the transcript in `atSet` is a capacity collision or a fresh answer in
@@ -52,8 +52,8 @@ theorem card_atSet_le : atSet.card ≤ 2 ^ 24 + 7 := by
   unfold atSet
   omega
 
-/-- **A second report's event of a transcript**: at every function its forward queries agree with, a SHAKE256-320
-run of it whose challenge lies in `atSet`. -/
+/-- **A second report's event of a transcript**: at every function its forward queries agree with, a chain run of it
+whose challenge lies in `atSet`. -/
 def EvAt (T : LeanPcs.PermutationTranscript) : Prop :=
   ∀ f, FwdAgree f T → ∃ x d, ChainRun T x d ∧ chalOf d ∈ atSet
 

@@ -2,15 +2,18 @@ module
 
 public import Membership.Soundness.Chals
 public import PcsUse.TranscriptChain
+public import PcsUse.Rate
+public import Base.Evm.Words
+public import LeanPcs.Zk.Lanes320
 
 /-!
 # What the frame check computes is in the transcript
 
 Recorded, the capped experiment's log is the setup's and the adversary's (the traced outcome's log, which the
 extractor reads), then the verifier's (`always_experimentC`). In the verifier's part of the transcript are, as sponge
-runs over the model's `π` (`PcsUse.Sponge`): the challenges' five SHAKE256-320 calls (`ChalRuns`,
-`PcsUse.TranscriptChain.ChainRun`), the PIOP's `pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the
-frame check read (`ReadsRuns`).
+runs over the model's `π` (`PcsUse.Sponge`): the challenges' four chain hashes (`ChalRuns`: three
+`PcsUse.TranscriptChain.ChainRun`s and the wide step's `WideRun`, whose whole rate `PcsUse.Rate` reads), the PIOP's
+`pcs_statement` and the openings' (`PcsUse.StatementRun`) — what the frame check read (`ReadsRuns`).
 -/
 
 @[expose] public section
@@ -19,8 +22,9 @@ open Security
 
 namespace Membership.Soundness
 
-open PcsUse.TranscriptChain (ChainRun stateOf chalOf always_recorded_shake)
+open PcsUse.TranscriptChain (ChainRun stateOf chalOf always_recorded_chainStateWith)
 open PcsUse.Chain (always_true)
+open PcsUse.Rate (RateAns rateOf chalAtRate)
 
 open Spec Spec.Membership Spec.Field LeanPcs.Protocol
 open Security.Frame (recorded)
@@ -28,61 +32,112 @@ open PcsUse (Always mem_commitQueries_append_left mem_commitQueries_append_right
 open LeanPcs (PermutationTranscript)
 open Spec.LeanPcs (Digest320)
 
-/-! ## SHAKE256-320 runs -/
+/-! ## Chain runs -/
 
-/-- **The five calls as runs of the transcript**, their answers and the challenges they give. -/
-def BodyRuns (T : LeanPcs.PermutationTranscript) (lab : Bytes) (ws ts xs : List E) (c : Chals) : Prop :=
-  ∃ d0 dα ds dt dr, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ pend ws) dα ∧
-    ChainRun T (stateOf dα ++ pend ts) ds ∧ ChainRun T (stateOf ds ++ pend xs) dt ∧ ChainRun T (stateOf dt) dr ∧
-    c = (chalOf dα, chalOf ds, chalOf dt, chalOf dr)
+/-- **A wide step as a run of the transcript**: the sponge run of `x` with the chain's suffix byte, `a` its end's rate
+block. -/
+def WideRun (T : LeanPcs.PermutationTranscript) (x : Bytes) (a : RateAns) : Prop :=
+  ∃ t, PcsUse.RunIn (PcsUse.FwdIn T) LeanPcs.pcsKit.iv (LeanPcs.pcsKit.pad.pad (x ++ [LeanPcs.chainTag])) t ∧ a = t.1
 
-theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab : Bytes} {ws ts xs : List E}
-    {c : Chals} (hr : BodyRuns T lab ws ts xs c) : BodyRuns T' lab ws ts xs c :=
-  let ⟨d0, dα, ds, dt, dr, h0, hα, hs, ht, hr', hc⟩ := hr
-  ⟨d0, dα, ds, dt, dr, h0.mono h, hα.mono h, hs.mono h, ht.mono h, hr'.mono h, hc⟩
+theorem WideRun.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {x : Bytes} {a : RateAns}
+    (hr : WideRun T x a) : WideRun T' x a :=
+  let ⟨t, ht, he⟩ := hr
+  ⟨t, ht.mono fun _ hp ↦ PcsUse.FwdIn.mono h hp, he⟩
+
+/-- **A wide step is a chain run** of its rate block's digest. -/
+theorem WideRun.chainRun {T : LeanPcs.PermutationTranscript} {x : Bytes} {a : RateAns} (hr : WideRun T x a) :
+    ChainRun T x a.digest :=
+  let ⟨t, ht, he⟩ := hr
+  ⟨t, ht, by rw [he]; rfl⟩
+
+/-- The state a rate block leaves is its digest's. -/
+theorem stateOf_digest (a : RateAns) : stateOf a.digest = (rateOf a).take 40 := by
+  rw [show (rateOf a).take 40 = PcsUse.Rate.stateOfA a from rfl, PcsUse.Rate.stateOfA_eq]
+  exact LeanPcs.Zk.digestBytes_symm a.1
+
+/-- **A wide step's first challenge is its digest's** (`chalOf`). -/
+theorem chalAtRate_zero (a : RateAns) : chalAtRate a 0 = chalOf a.digest := by
+  rw [PcsUse.TranscriptChain.chalOf, stateOf_digest, PcsUse.Rate.chalAtRate, Spec.Chain.challengeAt,
+    List.drop_take]
+  exact Base.Evm.scalarOfBytes_eq_elementOfBytes (by simp [PcsUse.Rate.length_rateOf, Spec.Chain.stateBytes])
+
+/-- **The four hashes as runs of the transcript**, their answers and the challenges they give: `α`, `s` the last 24
+bytes of the second and third states, `t`, `r` the wide step's challenges `0` and `1`. -/
+def BodyRuns (T : LeanPcs.PermutationTranscript) (lab wB tB xs : Bytes) (c : Chals) : Prop :=
+  ∃ d0 dα ds a, ChainRun T lab d0 ∧ ChainRun T (stateOf d0 ++ wB) dα ∧ ChainRun T (stateOf dα ++ tB) ds ∧
+    WideRun T (stateOf ds ++ xs) a ∧ c = (chalOf dα, chalOf ds, chalAtRate a 0, chalAtRate a 1)
+
+theorem BodyRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {lab wB tB xs : Bytes}
+    {c : Chals} (hr : BodyRuns T lab wB tB xs c) : BodyRuns T' lab wB tB xs c :=
+  let ⟨d0, dα, ds, a, h0, hα, hs, hw, hc⟩ := hr
+  ⟨d0, dα, ds, a, h0.mono h, hα.mono h, hs.mono h, hw.mono h, hc⟩
 
 /-- **The challenges a PIOP input gives, as runs of the transcript.** -/
 def ChalRuns (T : LeanPcs.PermutationTranscript) (index : Spec.LeanPcs.Commitment) (input : Bytes) (c : Chals) : Prop :=
-  ∃ st w0 w1 wOod t0 t1 tOod x c' sum nU nV,
+  ∃ st w0 w1 wOod t0 t1 tOod x c' sum nU nV wRoot tRoot,
     parseInput input = (st, [w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV]) ∧
-    BodyRuns T (label index st) [w0, w1, wOod] [t0, t1, tOod] [x, c', sum, nU, nV] c
+    halvesRoot (w0, w1) = some wRoot ∧ halvesRoot (t0, t1) = some tRoot ∧
+    BodyRuns T (label index st) (wRoot ++ elementBytes wOod) (tRoot ++ elementBytes tOod)
+      ([x, c', sum, nU, nV].flatMap elementBytes) c
 
 theorem ChalRuns.mono {T T' : LeanPcs.PermutationTranscript} (h : ∀ e ∈ T, e ∈ T') {index : Spec.LeanPcs.Commitment}
     {input : Bytes} {c : Chals} (hr : ChalRuns T index input c) : ChalRuns T' index input c :=
-  let ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb⟩ := hr
-  ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, hp, hb.mono h⟩
+  let ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb⟩ := hr
+  ⟨st, w0, w1, wOod, t0, t1, tOod, x, c', sum, nU, nV, wRoot, tRoot, hp, hw, ht, hb.mono h⟩
 
-/-- **The five calls computed in a game are runs of its transcript.** -/
-theorem always_recorded_chalsBody (lab : Bytes) (ws ts xs : List E) :
-    Always (recorded (chalsBody Rpm.queryPermutation lab ws ts xs)) fun p ↦
-      ∀ c, p.1 = some c → BodyRuns (LeanPcs.commitQueries p.2) lab ws ts xs c := by
+/-- **A wide step computed in a game is a run of its transcript**, its bytes the run's rate block's. -/
+theorem always_recorded_wide (x : Bytes) :
+    Always (recorded (Spec.Chain.chainRateWith Rpm.queryPermutation x)) fun p ↦
+      ∃ a, WideRun (LeanPcs.commitQueries p.2) x a ∧ p.1 = rateOf a :=
+  (PcsUse.Rate.always_recorded_chainRateWith x).mono fun _ ⟨t, ht, he⟩ ↦ ⟨t.1, ⟨t, ht, rfl⟩, he⟩
+
+/-- The challenges of the wide step's bytes. -/
+theorem wide_chals (a : RateAns) :
+    (elementOfBytes (((rateOf a).take Spec.Chain.stateBytes).drop 16),
+      elementOfBytes (((rateOf a).drop 40).take 24)) = (chalAtRate a 0, chalAtRate a 1) := by
+  have hl := PcsUse.Rate.length_rateOf a
+  refine Prod.ext ?_ ?_
+  · show _ = Spec.Chain.scalarOfBytes _
+    rw [List.drop_take, Base.Evm.scalarOfBytes_eq_elementOfBytes (by simp [hl, Spec.Chain.stateBytes])]
+    rfl
+  · show _ = Spec.Chain.scalarOfBytes _
+    rw [Base.Evm.scalarOfBytes_eq_elementOfBytes (by simp [hl, Spec.Chain.stateBytes])]
+    rfl
+
+/-- **The four hashes computed in a game are runs of its transcript.** -/
+theorem always_recorded_chalsBody (lab wB tB xs : Bytes) :
+    Always (recorded (chalsBody Rpm.queryPermutation lab wB tB xs)) fun p ↦
+      ∀ c, p.1 = some c → BodyRuns (LeanPcs.commitQueries p.2) lab wB tB xs c := by
   unfold chalsBody
-  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p0 h0 ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p1 hα ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p2 hs ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p3 ht ↦ ?_
-  refine PcsUse.always_recorded_bind (always_recorded_shake _) fun p4 hr ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p0 ⟨d0, h0, e0⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p1 ⟨dα, hα, eα⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_chainStateWith _) fun p2 ⟨ds, hs, es⟩ ↦ ?_
+  refine PcsUse.always_recorded_bind (always_recorded_wide _) fun p3 ⟨a, hw, ew⟩ ↦ ?_
   rw [PcsUse.recorded_pure]
   rintro c hc
   cases hc
-  refine ⟨p0.1, p1.1, p2.1, p3.1, p4.1, h0.mono fun _ he ↦ mem_commitQueries_append_left he, ?_, ?_, ?_, ?_, rfl⟩
+  rw [e0] at hα
+  rw [eα] at hs
+  rw [es] at hw
+  refine ⟨d0, dα, ds, a, h0.mono fun _ he ↦ mem_commitQueries_append_left he, ?_, ?_, ?_, ?_⟩
   · exact hα.mono fun e he ↦ mem_commitQueries_append_right (mem_commitQueries_append_left he)
   · exact hs.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
-  · exact ht.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
-  · exact hr.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
+  · exact hw.mono fun e he ↦ by simp [PcsUse.commitQueries_append, he]
+  · rw [eα, es, ew, ← wide_chals]
+    rfl
 
 /-- **The challenges computed in a game are runs of its transcript.** -/
 theorem always_recorded_chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) :
     Always (recorded (chalsWith Rpm.queryPermutation index input)) fun p ↦
       ∀ c, p.1 = some c → ChalRuns (LeanPcs.commitQueries p.2) index input c := by
   rcases chalsWith_cases Rpm.queryPermutation index input with h | ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV,
-    hp, -, h⟩
+    wRoot, tRoot, hp, -, hw, ht, h⟩
   · rw [h, PcsUse.recorded_pure]
     rintro c hc
     cases hc
   · rw [h]
     exact (always_recorded_chalsBody _ _ _ _).mono fun p hp' c' hc ↦
-      ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, hp, hp' c' hc⟩
+      ⟨st, w0, w1, wOod, t0, t1, tOod, x, c, sum, nU, nV, wRoot, tRoot, hp, hw, ht, hp' c' hc⟩
 
 /-! ## What the frame check read -/
 

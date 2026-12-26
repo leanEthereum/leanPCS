@@ -115,8 +115,8 @@ theorem inputs_eq : (membershipT 22).inputs = qr.2.inputs := by
 /-- There are at least `8` built rows. -/
 theorem S_ge : 8 ≤ qr.2.rows.size := by rw [← bTr_size]; exact builder_facts.1.size
 
-/-- There are at most `4127048` built rows. -/
-theorem S_le : qr.2.rows.size ≤ 4127048 := by
+/-- There are at most `4010312` built rows. -/
+theorem S_le : qr.2.rows.size ≤ 4010312 := by
   rw [← bTr_size]; exact builder_facts.2.1.trans (le_of_eq ChiCircuit.buildRows_eq)
 
 theorem srcTr_eq_row {s : Src} {r : ℕ} (h : srcTr s = .row r) : s = .row r := by

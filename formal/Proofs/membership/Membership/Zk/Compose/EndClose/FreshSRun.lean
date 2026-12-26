@@ -7,7 +7,7 @@ public import Membership.Zk.Compose.EndClose.FreshS
 # `s` on the honest run
 
 `s` is drawn after `T`'s Merkle-lazy commitment of two attempts (`midWith`), so it is a uniform coordinate except
-with probability `commitBoundF` and its two calls' `(N + 2^33 + 1) / 2^512` (`commit_chal_le`), from states of the
+with probability `commitBoundF` and `(N + 2^33 + 1) / 2^512` (`commit_chal_le`), from states of the
 size the run's calls before it give (the first phase's `Q`, the index's commitment, `W`'s two attempts, `α`'s chain).
 
 * `pr_preA_s_le`: the decision not constant and `s` in a set `Bad α` of uniform probability `δ`, within
@@ -42,21 +42,20 @@ theorem lazyCommit_two_cost {L : ZkLayout} {n logInvRate : Nat} (hv : L.Valid n 
   · exact Common.isWeightBound_pure _ _ _
 
 /-- **A challenge drawn after a commitment of two attempts**, from states of size at most `N`, falls in a set `Bad`
-with probability at most `commitBoundF`, the two calls' `(N + 2^33 + 1) / 2^512`, plus a uniform coordinate's. -/
+with probability at most `commitBoundF`, `(N + 2^33 + 1) / 2^512`, plus a uniform coordinate's. -/
 theorem commit_chal_le {L : ZkLayout} {N : Nat} {s : RomSim} {c : RomCache} (h : Sized N s c) (hok : SimOk s c)
     {n logInvRate : Nat} (hv : L.Valid n logInvRate) (pick : Pick n)
     (m₁ m₂ : Vector K (2 ^ (n + 2))) {st : Spec.Bytes} (hst : st.length = 40) (Bad : E → Prop) {δ : ℝ≥0∞}
     (hB : Pr{let y ← $ᵗ Common.KState320}[Bad (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let w ← runS (lazyCommit lazyOps pick logInvRate [m₁, m₂] >>= fun made ↦
-        ((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).1,
-            (rootHalves (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root)).2,
-            (made.getD (LazyCommitted.none n)).commitment.oodValue]).sampleWith lazyOps.perm) s c}[Bad w.1.1.1] ≤
+        ((⟨st, []⟩ : Chain).absorb (Spec.LeanPcs.digestBytes (made.getD (LazyCommitted.none n)).commitment.root ++
+          Spec.elementBytes (made.getD (LazyCommitted.none n)).commitment.oodValue)).sampleWith lazyOps.perm) s c}[
+        Bad w.1.1.1] ≤
       commitBoundF n (n - 4 + logInvRate) N + (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _
-    (fun w ↦ (w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ (ReadyF w.1.2 w.2 (chalFamily st C.commitment.root) ∧
-      HReady w.1.2 w.2 (chalFamily st C.commitment.root) chalTail)) ∨ ¬ (SimOk w.1.2 w.2 ∧
+    (fun w ↦ (w.1.1 = none ∨ ∃ C, w.1.1 = some C ∧ ¬ ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) ∨
+      ¬ (SimOk w.1.2 w.2 ∧
         Sized (N + 2 ^ 33) w.1.2 w.2)) _
     (ε := ((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) fun w hw ↦ ?_).trans
       (add_le_add ((prEvent_le_of_support _ _ _ fun w hws hn ↦ ?_).trans
@@ -64,12 +63,11 @@ theorem commit_chal_le {L : ZkLayout} {N : Nat} {s : RomSim} {c : RomCache} (h :
   · rw [not_or] at hw
     obtain ⟨hw, hok', hsz⟩ := And.intro hw.1 (not_not.mp hw.2)
     obtain ⟨C, hC⟩ := Option.ne_none_iff_exists'.mp fun hn ↦ hw (Or.inl hn)
-    have hr : ReadyF w.1.2 w.2 (chalFamily st C.commitment.root) ∧
-        HReady w.1.2 w.2 (chalFamily st C.commitment.root) chalTail := by
+    have hr : ReadyF w.1.2 w.2 (chalFamily st C.commitment.root) := by
       by_contra hn
       exact hw (Or.inr ⟨C, hC, hn⟩)
     rw [hC, Option.getD_some]
-    refine (prEvent_chal_le hst hok' _ _ hr.1 hr.2 Bad).trans (add_le_add ?_ hB)
+    refine (prEvent_chal_le hst _ _ hr Bad).trans (add_le_add ?_ hB)
     exact ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hsz.1 1) _
   · rcases hn with hn | hn
     · exact hn
@@ -92,6 +90,12 @@ theorem mem_support_runS_fst {α : Type} {A : OracleComp LSpec α} {σ : RomSim}
     rw [mem_support_bind_iff]
     exact ⟨w.1.1, by simp, ih w.1.1 hz⟩
 
+/-- A chain draw over a function leaves a 40-byte state. -/
+theorem sampleWith_id_length (π : Spec.Keccak.KeccakState → Id Spec.Keccak.KeccakState) (ch : Chain) :
+    (Id.run (ch.sampleWith π)).2.state.length = 40 := by
+  rw [sampleWith_chain]
+  exact LeanPcs.digestBytes_length _
+
 /-- The chain after `α` has a 40-byte state and nothing pending. -/
 theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ : RomSim} {c : RomCache}
     {z : ((E × Chain) × RomSim) × RomCache} (hz : z ∈ support (runS (embedE (alphaE statement indexCom wCom)) σ c)) :
@@ -101,7 +105,7 @@ theorem alphaRun_chain {statement : Statement} {indexCom wCom : Commitment} {σ 
   obtain ⟨H, π, hH, hπ⟩ := exists_ext z.1.2 z.2
   rw [← hX H π hH hπ]
   simp only [hpId_bind, hpId_initWith, hpId_sampleWith]
-  exact ⟨rfl, LeanPcs.digestBytes_length _⟩
+  exact ⟨rfl, sampleWith_id_length _ _⟩
 
 /-- An environment's chain challenge in the game is the game's. -/
 theorem embedE_sampleWith_lazy (ch : Chain) : embedE (ch.sampleWith envOps.perm) = ch.sampleWith lazyOps.perm := by
@@ -173,10 +177,10 @@ theorem pr_tChal_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (hB : Pr{let y ← $ᵗ Common.KState320}[P (shakeCoord (state320Equiv.symm y))] ≤ δ) :
     Pr{let z ← runS (lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2)))) >>=
         fun tMasks ↦ lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks >>=
-        fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).1,
-            (rootHalves (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root)).2,
-            (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
+        fun made ↦ embedE (((⟨st, []⟩ : Chain).absorb
+          (digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root ++
+            Spec.elementBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue)).sampleWith
+              envOps.perm) >>=
         fun sc ↦ K' made sc) σ c}[Ev z] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N +
         (((N + 2 ^ 33 + 1 : ℕ) : ℝ≥0∞) / 2 ^ 512 + δ) := by
@@ -261,7 +265,7 @@ theorem pr_preA_le_of_start (start : OracleComp ESpec GoodStart) (Q : Nat)
   · exact absurd h hc
 
 /-- The calls before `s`: the first phase's, the index's commitment, `W`'s two attempts and `α`'s chain. -/
-def sCalls (Q : Nat) : Nat := Q + indexCommitCalls + 2 ^ 33 + (labelBlocks + 2)
+def sCalls (Q : Nat) : Nat := Q + indexCommitCalls + 2 ^ 33 + (labelBlocks + 1)
 
 /-- **`s` on the honest run of `hybT2`**: after a first phase of at most `Q` calls, the decision is not constant and
 `s` lies in a set `Bad α` (of uniform probability at most `δ` at every `α`) with probability at most
@@ -304,7 +308,7 @@ theorem pr_preA_s_le (start : OracleComp ESpec GoodStart) (Q : Nat) (hQ : StartB
   have hoka : SimOk za.1.2 za.2 := simOk_of_mem_support_runS _ hokc za hza
   obtain ⟨hac, hst32⟩ := alphaRun_chain hza
   have hsz : Sized (sCalls Q) za.1.2 za.2 := ha.mono (by
-    have := blocks_label_le_two hst (indexComOf zi.1.1)
+    have := blocks_label_le_one hst (indexComOf zi.1.1)
     unfold sCalls
     omega)
   rw [hac]

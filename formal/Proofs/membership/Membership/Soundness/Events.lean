@@ -207,7 +207,7 @@ structure Needs : Prop where
           Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
             ((((Security.Membership.gameCalls Q : ℕ) : ℚ) * ((2 * Security.Membership.gameCalls Q : ℕ) : ℚ) /
               2 ^ 512 + ((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-              2 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
+              3 * (((Security.Membership.gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508))
 
 end Membership.Soundness
 

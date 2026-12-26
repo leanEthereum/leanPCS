@@ -33,7 +33,7 @@ section AnyOracles
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {cost : ι → Nat}
   {H : List UInt8 → OracleComp spec Digest320} {F : KeccakState → OracleComp spec KeccakState}
 
-/-- The chain after `α` holds a digest and no scalars. -/
+/-- The chain after `α` holds a 40-byte state and no bytes. -/
 theorem mem_support_alphaWithG {statement : Statement} {indexCom wCom : Commitment} {r : E × Chain}
     (h : r ∈ support (alphaWith F statement indexCom wCom)) : r.2.state.length = 40 ∧ r.2.pending = [] := by
   unfold alphaWith at h
@@ -44,23 +44,23 @@ theorem mem_support_alphaWithG {statement : Statement} {indexCom wCom : Commitme
 variable (hc : HashCost cost H F)
 include hc
 
-/-- **`α`** costs the label's blocks and two calls. -/
+/-- **`α`** costs the label's blocks and one call. -/
 theorem alphaWithG_cost (statement : Statement) (indexCom wCom : Commitment) :
     Common.QueryCostAtMost (alphaWith F statement indexCom wCom) cost
-      (blocks (label indexCom statement).length + 2) := by
+      (blocks (label indexCom statement).length + 1) := by
   unfold alphaWith
   refine LeanPcs.Zk.Calls.cost_bind_of_support (initWithG_cost hc _) fun chain hc' ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_initWithG hc'
-  exact sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp))
+  exact sampleWithG_cost hc h1 h2 (by rw [sent_length]; omega)
 
-/-- **`s`, the revealed values and the claims** cost the label's blocks and ten calls. -/
+/-- **`s`, the revealed values and the claims** cost the label's blocks and five calls. -/
 theorem claimsWithG_cost (statement : Statement) (indexCom wCom tCom : Commitment) {chain : Chain}
     (h1 : chain.state.length = 40) (h2 : chain.pending = []) (cols : Columns) :
     Common.QueryCostAtMost (claimsWith F statement indexCom wCom tCom chain cols) cost
-      (blocks (label indexCom statement).length + 10) := by
+      (blocks (label indexCom statement).length + 5) := by
   unfold claimsWith
-  refine cost_bind (a := 2) (b := blocks (label indexCom statement).length + 8)
-    (sampleWithG_cost hc (chainOk_absorbAll h1 h2 (by simp))) (fun _ ↦ ?_) (by omega)
+  refine cost_bind (a := 1) (b := blocks (label indexCom statement).length + 4)
+    (sampleWithG_cost hc h1 h2 (by rw [sent_length]; omega)) (fun _ ↦ ?_) (by omega)
   exact cost_bind (verifyWithG_cost hc _ _ _ _) (fun _ ↦ cost_pure _ 0) (by omega)
 
 end AnyOracles
@@ -104,7 +104,7 @@ theorem tOpenZ_cost (c : Prover.Committed ⟨tDataVars + 2, Spec.Frame.logInvRat
 
 end T
 
-theorem maskedOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 2) + (tCommitCalls + ((labelCalls + 10) +
+theorem maskedOwn_le : commitCalls + (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + ((labelCalls + 5) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls))))))) ≤ 2 ^ 90 := by
   simp only [commitCalls, tCommitCalls, labelCalls, openCalls, foldsCalls, LeanPcs.Zk.Calls.levelCost,
       LeanPcs.Zk.Calls.proverCosts,
@@ -147,15 +147,15 @@ theorem maskedAfterAlpha_cost (st : Statement) (index : Option (Prover.Committed
               | some (_, claims) => tPointOf claims.copy.point
               | none => default) grindTries
           pure (some (proofOfAll index (tDataAt st cols a.1) wC.commitment tC.commitment revealed r wO iO tO)))
-      zCost (tCommitCalls + ((labelCalls + 10) + ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))
+      zCost (tCommitCalls + ((labelCalls + 5) + ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls)))))
       := by
   refine liftZ_liftCoins_bind_cost _ _ _ fun tm htm ↦ ?_
   refine cost_bind (a := tCommitCalls) (tCommitZ_cost _ tm (length_of_mem_support_draws _ _ tm htm))
     (fun c ↦ ?_) le_rfl
   rcases c with _ | tC
   · exact (cost_bind (wOpenZ_cost _ _) (fun _ ↦ cost_pure _ 0) le_rfl).mono (by omega)
-  refine cost_bind (a := labelCalls + 10) ((claimsWithG_cost hashCost_zCost _ _ _ _ h1 h2 _).mono
-    (Nat.add_le_add_right hl 10)) (fun y ↦ ?_) le_rfl
+  refine cost_bind (a := labelCalls + 5) ((claimsWithG_cost hashCost_zCost _ _ _ _ h1 h2 _).mono
+    (Nat.add_le_add_right hl 5)) (fun y ↦ ?_) le_rfl
   refine cost_bind (wOpenZ_cost _ _) (fun _ ↦ ?_) le_rfl
   refine cost_bind (indexOpenWithZ_cost _ _) (fun _ ↦ ?_) le_rfl
   exact (cost_bind (tOpenZ_cost _ _) (fun _ ↦ cost_pure _ 0) le_rfl).mono (by omega)
@@ -166,15 +166,15 @@ theorem maskedCost_holds : MaskedCost := by
   have hl : ∀ index, blocks (label index st).length ≤ labelCalls := blocks_label_le hst
   have hown := maskedOwn_le
   unfold maskedZ maskedProverWith
-  refine (prefixWithZ_bind_cost w _ (tCommitCalls + ((labelCalls + 2) + (tCommitCalls + ((labelCalls + 10) +
+  refine (prefixWithZ_bind_cost w _ (tCommitCalls + ((labelCalls + 1) + (tCommitCalls + ((labelCalls + 5) +
     ((openCalls + foldsCalls) + (openCalls + (openCalls + foldsCalls))))))) fun x ↦ ?_).mono hown
   refine liftZ_liftCoins_bind_cost _ _ _ fun wm hwm ↦ ?_
   refine cost_bind (a := tCommitCalls) (wCommitZ_cost _ wm (length_of_mem_support_draws _ _ wm hwm))
     (fun c ↦ ?_) le_rfl
   rcases c with _ | wC
   · exact cost_pure _ _
-  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 2) ((alphaWithG_cost hashCost_zCost _ _ _).mono
-    (Nat.add_le_add_right (hl _) 2)) fun a ha ↦ ?_
+  refine LeanPcs.Zk.Calls.cost_bind_of_support (a := labelCalls + 1) ((alphaWithG_cost hashCost_zCost _ _ _).mono
+    (Nat.add_le_add_right (hl _) 1)) fun a ha ↦ ?_
   obtain ⟨h1, h2⟩ := mem_support_alphaWithG ha
   exact maskedAfterAlpha_cost st x.1 x.2 wC a h1 h2 (hl _)
 

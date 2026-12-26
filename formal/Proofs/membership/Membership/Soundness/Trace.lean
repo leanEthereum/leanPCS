@@ -10,9 +10,10 @@ public import PcsUse.Run
 `Security.Membership.knowledgeSoundnessExperiment` returns the frame, the calls of the setup and the adversary, and
 the verdict; the verifier's own calls (the transcript's challenges, the openings' verdicts, `pcs_statement`) are not
 in it. The traced experiment (`experimentT`) is the same computation returning, besides, what the verifier read from
-the permutation: the challenges `α, s, t, r` (`chalsWith`), the statement the PIOP contract returned, the openings'
-verdicts and their `pcs_statement`. Everything else the verifier computes is a function of those and the frame
-(`claimsOfInput`: the commitments and the claims at given challenges, `verdict`: the frame's verdict).
+the permutation: the challenges `α, s, t, r` (`chalsWith`, `t` and `r` of one wide step), the statement the PIOP
+contract returned, the openings' verdicts and their `pcs_statement`. Everything else the verifier computes is a
+function of those and the frame (`claimsOfInput`: the commitments and the claims at given challenges, `verdict`: the
+frame's verdict).
 
 * `verifyFrameAt_eq`: the PIOP contract's function is `chalsWith` then `claimsOfInput`, over any permutation in any
   lawful monad;
@@ -46,12 +47,13 @@ def chalsWith (index : Spec.LeanPcs.Commitment) (input : Bytes) : m (Option Chal
   let (statement, stream) := parseInput input
   if !statement.wellFormed then return none
   let [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] := stream | return none
-  if !supported logRows || w0.c2 != 0 || t0.c2 != 0 then return none
+  if !supported logRows then return none
+  let some wRoot := halvesRoot (w0, w1) | return none
+  let some tRoot := halvesRoot (t0, t1) | return none
   let chain ← Chain.initWith π (label index statement)
-  let (alpha, chain) ← (chain.absorbAll [w0, w1, wOod]).sampleWith π
-  let (s, chain) ← (chain.absorbAll [t0, t1, tOod]).sampleWith π
-  let (t, chain) ← (chain.absorbAll [x, c, sum, nextU, nextV]).sampleWith π
-  let (r, _) ← chain.sampleWith π
+  let (alpha, chain) ← (chain.absorb (wRoot ++ elementBytes wOod)).sampleWith π
+  let (s, chain) ← (chain.absorb (tRoot ++ elementBytes tOod)).sampleWith π
+  let ((t, r), _) ← (chain.absorb ([x, c, sum, nextU, nextV].flatMap elementBytes)).sampleTwoWith π
   return some (alpha, s, t, r)
 
 end With
@@ -66,7 +68,7 @@ def claimsOfInput (_index : Spec.LeanPcs.Commitment) (input : Bytes) (chals : Ch
     else
       match stream with
       | [w0, w1, wOod, t0, t1, tOod, x, c, sum, nextU, nextV] =>
-        if !supported logRows || w0.c2 != 0 || t0.c2 != 0 then none
+        if !supported logRows then none
         else
           match claimsAt logRows statement.words chals.1 chals.2.1 chals.2.2.1 chals.2.2.2 x c sum nextU nextV with
           | none => none
@@ -100,18 +102,21 @@ theorem verifyFrameAt_eq (index : Spec.LeanPcs.Commitment) (input : Bytes) :
       rcases stream with _ | ⟨w0, _ | ⟨w1, _ | ⟨wOod, _ | ⟨t0, _ | ⟨t1, _ | ⟨tOod, _ | ⟨x, _ | ⟨c, _ | ⟨sum, _ |
         ⟨nextU, _ | ⟨nextV, _ | ⟨_, _⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩⟩ <;>
         simp only [pure_bind, map_pure, Option.bind_none]
-      by_cases h3 : (!supported logRows || w0.c2 != 0 || t0.c2 != 0) = true
+      by_cases h3 : (!supported logRows) = true
       · simp only [h3, ↓reduceIte, pure_bind, map_pure, Option.bind_none]
-      · simp only [h3, Bool.false_eq_true, ↓reduceIte, bind_assoc, map_bind]
-        refine bind_congr fun chain ↦ bind_congr fun p₁ ↦ bind_congr fun p₂ ↦ bind_congr fun p₃ ↦
-          bind_congr fun p₄ ↦ ?_
-        simp only [pure_bind, map_pure, Option.bind_some]
-        cases claimsAt logRows statement.words p₁.1 p₂.1 p₃.1 p₄.1 x c sum nextU nextV with
-        | none => simp only [Option.map_none, pure_bind, Option.map_none]
-        | some cl =>
-          simp only [Option.map_some]
-          cases halvesRoot (w0, w1) <;> cases halvesRoot (t0, t1) <;> simp only [pure_bind, Option.map_some,
-            Option.map_none]
+      · simp only [h3, Bool.false_eq_true, ↓reduceIte]
+        cases hw : halvesRoot (w0, w1) with
+        | none => simp only [pure_bind, map_pure, Option.bind_none]
+        | some wRoot =>
+          cases ht : halvesRoot (t0, t1) with
+          | none => simp only [pure_bind, map_pure, Option.bind_none]
+          | some tRoot =>
+            simp only [bind_assoc, map_bind]
+            refine bind_congr fun chain ↦ bind_congr fun p₁ ↦ bind_congr fun p₂ ↦ bind_congr fun p₃ ↦ ?_
+            simp only [pure_bind, map_pure, Option.bind_some]
+            cases claimsAt logRows statement.words p₁.1 p₂.1 p₃.1.1 p₃.1.2 x c sum nextU nextV with
+            | none => simp only [Option.map_none, pure_bind]
+            | some cl => simp only [Option.map_some, pure_bind, hw, ht]
 
 end Lawful
 

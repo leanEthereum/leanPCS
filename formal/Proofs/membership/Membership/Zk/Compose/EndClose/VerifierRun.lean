@@ -9,11 +9,11 @@ import Membership.Completeness.Costs
 # The verifier on the honest run
 
 On the honest stream the verifier rejects only at a degenerate challenge (`Completeness.claimsAt_none`): `α`, `s`,
-or `t = 1 + s`. It recomputes the prover's `α` and `s`, calls of `π` answered as before (`rerun`), then draws `t` by
-two calls of `π` at the digest of `s`'s answer and the revealed values (`verifyWith_stream`). `s`'s first input is new
-after `T`'s commitment and its message free in `H` (`commit_readyF_le`), so its second input is new but rarely
-(`fresh_second`) and its answer is uniform, and so are `t`'s first input and the message `H` is asked at, but rarely
-(`prEvent_tGood_le`); then `t` is a uniform coordinate (`shakeTwoCalls_le`).
+or `t = 1 + s` (`r` never). It recomputes the prover's `α` and `s`, calls of `π` answered as before (`rerun`), then
+draws `t` and `r` by one wide step, two calls of `π` at the digest of `s`'s answer and the revealed values' bytes
+(`verifyWith_stream`). `s`'s input is new after `T`'s commitment (`commit_readyF_le`), so its answer is uniform, and so
+are `t`'s first input and the message `H` is asked at, but rarely (`prEvent_tGood_le`); then `t` is a uniform
+coordinate (`chainTwoCalls_le`).
 
 * `rerun`: a run of forward calls again, from states that keep the edges it made, is answered by them, with no change;
 * `pr_verify_le`, `pr_sRest_le`, `pr_tRest_le`: the verifier, `s`'s call, `T`'s commitment;
@@ -49,17 +49,17 @@ def tailOf (o : Option Reduced) : Option (Commitments × Claims) :=
   | none => none
 
 /-- **The verifier on a stream of eleven scalars**, the statement well-formed and the checks passed: the label hashed,
-four challenges, the claims at them. -/
+`α`, `s`, then `t` and `r` of one step, the claims at them. -/
 theorem verifyWith_stream {m : Type → Type} [Monad m] [LawfulMonad m] (π : KeccakState → m KeccakState)
     (idx : Spec.LeanPcs.Commitment) (st : Statement) (w0 w1 wO t0 t1 tO x c sum nU nV : E) (logRows : Nat)
-    (hwf : st.wellFormed = true) (hs : supported logRows = true) (hw : w0.c2 = 0) (ht : t0.c2 = 0) :
+    (hwf : st.wellFormed = true) (hs : supported logRows = true) {wR tR : Spec.Bytes}
+    (hw : halvesRoot (w0, w1) = some wR) (ht : halvesRoot (t0, t1) = some tR) :
     verifyWith π idx st [w0, w1, wO, t0, t1, tO, x, c, sum, nU, nV] logRows =
-      (Chain.initWith π (label idx st) >>= fun ch ↦ (ch.absorbAll [w0, w1, wO]).sampleWith π) >>= fun a ↦
-        (a.2.absorbAll [t0, t1, tO]).sampleWith π >>= fun b ↦
-          (b.2.absorbAll [x, c, sum, nU, nV]).sampleWith π >>= fun cc ↦
-            cc.2.sampleWith π >>= fun d ↦
-              pure (tailOf ((claimsAt logRows st.words a.1 b.1 cc.1 d.1 x c sum nU nV).map fun claims ↦
-                (⟨((w0, w1), (t0, t1)), (wO, tO), claims, (x, c, sum)⟩ : Reduced))) := by
+      (Chain.initWith π (label idx st) >>= fun ch ↦ (ch.absorb (wR ++ Spec.elementBytes wO)).sampleWith π) >>=
+        fun a ↦ (a.2.absorb (tR ++ Spec.elementBytes tO)).sampleWith π >>= fun b ↦
+          (b.2.absorb ([x, c, sum, nU, nV].flatMap Spec.elementBytes)).sampleTwoWith π >>= fun cc ↦
+            pure (tailOf ((claimsAt logRows st.words a.1 b.1 cc.1.1 cc.1.2 x c sum nU nV).map fun claims ↦
+              (⟨((w0, w1), (t0, t1)), (wO, tO), claims, (x, c, sum)⟩ : Reduced))) := by
   unfold Spec.Membership.verifyWith
   simp only [hwf, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   refine (bind_congr (g := fun o ↦ pure (tailOf o)) fun o ↦ ?_).trans ?_
@@ -68,8 +68,7 @@ theorem verifyWith_stream {m : Type → Type} [Monad m] [LawfulMonad m] (π : Ke
     · rcases h1 : halvesRoot reduced.roots.1 with _ | wR <;>
         rcases h2 : halvesRoot reduced.roots.2 with _ | tR <;> simp [tailOf, h1, h2]
   unfold Spec.Membership.reduceWith
-  simp only [hs, hw, ht, bne_self_eq_false, Bool.not_true, Bool.or_false, Bool.false_eq_true, ↓reduceIte,
-    bind_assoc, pure_bind]
+  simp only [hs, hw, ht, Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc, pure_bind]
 
 /-- With roots' scalars that are halves, the verifier returns none only when the claims are none. -/
 theorem tailOf_none {w0 w1 wO t0 t1 tO x c sum : E} {o : Option Claims} (hw : halvesRoot (w0, w1) ≠ none)
@@ -176,9 +175,7 @@ theorem rerun {α : Type} (X : OracleComp PSpec α) :
 /-- `α`'s chain as forward calls. -/
 theorem embedE_alphaE_p (statement : Statement) (indexCom wCom : Commitment) :
     embedE (alphaE statement indexCom wCom) = pGame (Chain.initWith pPerm (label indexCom statement) >>= fun ch ↦
-      (ch.absorbAll [(rootHalves (Spec.LeanPcs.digestBytes wCom.root)).1, (rootHalves (Spec.LeanPcs.digestBytes
-        wCom.root)).2,
-        wCom.oodValue]).sampleWith pPerm) := by
+      (ch.absorb (Spec.LeanPcs.digestBytes wCom.root ++ Spec.elementBytes wCom.oodValue)).sampleWith pPerm) := by
   rw [embedE_alphaE_lazy, pGame_bind,
     Membership.Completeness.initWith_natural (fun {_} x ↦ pGame x) pGame_pure pGame_bind, pGame_perm]
   refine bind_congr fun ch ↦ ?_
@@ -202,47 +199,39 @@ theorem verifyL_lazy (statement : Statement) (index : Option (Prover.Committed i
 
 /-! ## The verifier after `s` -/
 
-/-- The bytes `t` hashes: the digest of `s`'s answer, then the revealed values. -/
+/-- The bytes `t`'s step hashes: the digest of `s`'s answer, then the revealed values' bytes. -/
 def tBytes (y : Common.KState320) (vals : List E) : Spec.Bytes :=
-  Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++
-    vals.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x
+  Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++ vals.flatMap Spec.elementBytes
 
 theorem tBytes_facts (y : Common.KState320) {vals : List E} (hv : vals.length = 5) :
     rate ≤ (tBytes y vals).length ∧ (tBytes y vals).length / rate = 1 ∧
       (tBytes y vals).take 40 = Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) := by
-  have hl : ∀ x : E, (List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 32 := fun x ↦ by
-    simp [Spec.elementBytes, LeanPcs.length_elementBytes]
-  have h1 : (vals.flatMap fun x ↦ List.replicate 8 (0 : UInt8) ++ Spec.elementBytes x).length = 160 := by
+  have h1 : (vals.flatMap Spec.elementBytes).length = 120 := by
     rw [List.length_flatMap]
-    simp only [hl, List.map_const', List.sum_replicate, hv, smul_eq_mul]
+    simp only [Base.Keccak.length_elementBytes, List.map_const', List.sum_replicate, hv, smul_eq_mul]
   have h0 := LeanPcs.digestBytes_length (digest320Of (state320Equiv.symm y))
-  have hlen : (tBytes y vals).length = 200 := by
+  have hlen : (tBytes y vals).length = 160 := by
     rw [tBytes, List.length_append, h0, h1]
   refine ⟨by rw [hlen]; decide, by rw [hlen]; rfl, ?_⟩
   rw [tBytes, List.take_left' h0]
 
-/-- **`s` recomputed from its two edges.** -/
+/-- **`s` recomputed from its edge.** -/
 theorem runS_chal_hit {σ : RomSim} {c : RomCache} {st : Spec.Bytes} (hst : st.length = 40) {root : Digest320}
-    {v : E} {y1 y : Common.KState320}
-    (hy1 : Common.forwardLookup σ.edges (chalState st root v) = some y1)
-    (hy2 : Common.forwardLookup σ.edges (Common.absorb y1 chalTail) = some y) :
-    runS (shakeStateWith lazyOps.perm (chalData st root v)) σ c = pure ((state320Equiv.symm y, σ), c) := by
-  unfold chalTail at hy2
-  rw [runS_shakeStateWith_two _ (by rw [chalData_length hst]; rfl),
-    List.drop_eq_nil_of_le (as := chalData st root v) (i := rate) (le_of_eq (chalData_length hst root v)),
-    show firstInput (chalData st root v) = chalState st root v from rfl, simStep_hit c hy1, pure_bind,
-    simStep_hit c hy2, map_pure]
+    {v : E} {y : Common.KState320} (hy : Common.forwardLookup σ.edges (chalState st root v) = some y) :
+    runS (Spec.Chain.spongeStateWith lazyOps.perm Spec.Chain.chainDomain (chalData st root v)) σ c =
+      pure ((state320Equiv.symm y, σ), c) := by
+  rw [runS_spongeStateWith_one _ (by rw [chalData_length hst]; rfl),
+    show oneInput (chalData st root v) = chalState st root v from rfl, simStep_hit c hy, map_pure]
 
 /-- **The verifier after `s`'s answer**: from states at which it recomputes `α` and `s` as the prover, where the two
 blocks of `t`'s bytes have a new first input and `H` no answer at their message, it returns no claims off a degenerate
 `α` or `s` with probability at most `(|edges| + 1) / 2^512 + 2^-192`. -/
 theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodStart) (hwf : g.1.1.wellFormed = true)
     (index : Option (Prover.Committed indexShapeD)) (cols : Columns) (wC : LazyCommitted wDataVars)
-    (tC : LazyCommitted tDataVars) (ac : E × Chain) (y1 y : Common.KState320)
+    (tC : LazyCommitted tDataVars) (ac : E × Chain) (y : Common.KState320)
     (hre : runS (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ c = pure ((ac, σ), c))
     (hac : ac.2 = ⟨ac.2.state, []⟩) (hst : ac.2.state.length = 40)
-    (hy1 : Common.forwardLookup σ.edges (chalState ac.2.state tC.commitment.root tC.commitment.oodValue) = some y1)
-    (hy2 : Common.forwardLookup σ.edges (Common.absorb y1 chalTail) = some y)
+    (hy : Common.forwardLookup σ.edges (chalState ac.2.state tC.commitment.root tC.commitment.oodValue) = some y)
     (hf : FreshAt σ c (firstInput (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC
       (shakeCoord (state320Equiv.symm y))))))
     (hm : HFree σ c (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y))))) :
@@ -263,25 +252,33 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
   simp only [streamOf]
   rw [h5]
   simp only [List.cons_append, List.nil_append]
-  rw [verifyWith_stream _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hwf
-    (by rw [Membership.Completeness.logRows_circuit]; rfl) rfl rfl, ← embedE_alphaE_lazy]
+  rw [verifyWith_stream _ _ _ (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).1
+    (rootHalves (Spec.LeanPcs.digestBytes wC.commitment.root)).2 _
+    (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).1
+    (rootHalves (Spec.LeanPcs.digestBytes tC.commitment.root)).2 _ _ _ _ _ _ _ hwf
+    (by rw [Membership.Completeness.logRows_circuit]; rfl)
+    (by rw [Prod.mk.eta]; exact Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _))
+    (by rw [Prod.mk.eta]; exact Base.Evm.halvesRoot_rootHalves (LeanPcs.digestBytes_length _)),
+    ← embedE_alphaE_lazy]
   simp only [bind_assoc]
   rw [runS_bind, hre, pure_bind, hac, sampleWith_chal]
   simp only [bind_map_left]
-  rw [runS_bind, runS_chal_hit hst hy1 hy2, pure_bind]
-  -- `t`'s two calls
-  have habs : ((⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), []⟩ : Chain).absorbAll
-      [rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0]) =
-      ⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), rv⟩ := by
-    rw [Completeness.absorbAll_eq, List.nil_append, ← h5]
-  simp only [habs, sampleWith_shake, bind_map_left]
-  rw [show (Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++
-      rv.flatMap fun x ↦ List.replicate 8 0 ++ Spec.elementBytes x) = tBytes y rv from rfl, runS_bind]
+  rw [runS_bind, runS_chal_hit hst hy, pure_bind]
+  -- `t`'s step: two calls
+  have habs : ((⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), []⟩ : Chain).absorb
+      ([rv.getD 0 0, rv.getD 1 0, rv.getD 2 0, rv.getD 3 0, rv.getD 4 0].flatMap Spec.elementBytes)) =
+      ⟨Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)), rv.flatMap Spec.elementBytes⟩ := by
+    show (⟨_, [] ++ _⟩ : Chain) = _
+    rw [List.nil_append]
+    exact congrArg (fun l : List E ↦ (⟨_, l.flatMap Spec.elementBytes⟩ : Chain)) h5.symm
+  simp only [habs, sampleTwoWith_chain, bind_map_left]
+  rw [show (Spec.LeanPcs.digestBytes (digest320Of (state320Equiv.symm y)) ++ rv.flatMap Spec.elementBytes) =
+      tBytes y rv from rfl, runS_bind]
   refine (pr_bind_le_of_support _ _ (fun w ↦ shakeCoord w.1.1 = 1 + shakeCoord (state320Equiv.symm y)) _
     fun w b hb hev ↦ ?_).trans ?_
   · have hb' := mem_support_runS_fst hb
     simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hb'
-    obtain ⟨d, -, _, rfl, he⟩ := hb'
+    obtain ⟨_, rfl, he⟩ := hb'
     rw [he] at hev
     obtain ⟨hα, hsb, hr⟩ := hev
     have hcl := tailOf_none (halvesRoot_ne_none _) (halvesRoot_ne_none _) hr
@@ -290,23 +287,21 @@ theorem pr_verify_le {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (g : GoodSt
     · exact absurd h hα
     · exact absurd h hsb
     · exact h
-  · refine (shakeTwoCalls_le hok _ hlen hf hm (fun t ↦ t = 1 + shakeCoord (state320Equiv.symm y))).trans ?_
+  · refine (chainTwoCalls_le hok _ hlen hf hm (fun t ↦ t = 1 + shakeCoord (state320Equiv.symm y))).trans ?_
     gcongr
     exact prEvent_shakeCoord_eq _
 
-/-- **`s`'s two calls and the verifier**: from states of size at most `N` at which `s`'s first input is new with its
-message free and `α`'s chain is answered as the prover's run, the verifier returns no claims off a degenerate `α` or
-`s` with probability at most `(N + 1) / 2^512 + 2^-512 + (3 (N + 1) + 2) / 2^320 + (N + 3) / 2^512 + 2^-192`. -/
+/-- **`s`'s call and the verifier**: from states of size at most `N` at which `s`'s input is new and `α`'s chain is
+answered as the prover's run, the verifier returns no claims off a degenerate `α` or `s` with probability at most
+`2^-512 + (3 N + 2) / 2^320 + (N + 2) / 2^512 + 2^-192`, so at most the bound stated. -/
 theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (hsz : Sized N σ c)
     (g : GoodStart) (hwf : g.1.1.wellFormed = true) (index : Option (Prover.Committed indexShapeD)) (cols : Columns)
     (wC : LazyCommitted wDataVars) (ac : E × Chain) (hac : ac.2 = ⟨ac.2.state, []⟩) (hst : ac.2.state.length = 40)
     (hre : ∀ σ' c', EdgesLe σ σ' → runS (embedE (alphaE g.1.1 (indexComOf index) wC.commitment)) σ' c' =
       pure ((ac, σ'), c'))
-    (C : LazyCommitted tDataVars) (hr : ReadyF σ c (chalFamily ac.2.state C.commitment.root))
-    (hh : HReady σ c (chalFamily ac.2.state C.commitment.root) chalTail) :
-    Pr{let z ← runS (((⟨ac.2.state, []⟩ : Chain).absorbAll [(rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).1,
-        (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm >>=
-          fun sc ↦
+    (C : LazyCommitted tDataVars) (hr : ReadyF σ c (chalFamily ac.2.state C.commitment.root)) :
+    Pr{let z ← runS (((⟨ac.2.state, []⟩ : Chain).absorb (Spec.LeanPcs.digestBytes C.commitment.root ++
+        Spec.elementBytes C.commitment.oodValue)).sampleWith lazyOps.perm >>= fun sc ↦
           verifyL g.1.1 index ⟨wC, ac.1, C, sc.1⟩ (revealedAt (deployedIndex ()) cols.uC cols.vC sc.1) >>= fun r ↦
             pure (⟨g, index, cols, ⟨wC, ac.1, C, sc.1⟩, revealedAt (deployedIndex ()) cols.uC cols.vC sc.1, r⟩ : Run))
           σ c}[
@@ -317,32 +312,11 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
   obtain ⟨hs, L, hLN, hL⟩ := hsz
   set x1 := chalState ac.2.state C.commitment.root C.commitment.oodValue with hx1
   have hfx : FreshAt σ c x1 := hr _ ⟨_, rfl⟩
-  have hhx : HFreeAt σ c x1 chalTail := hh _ ⟨_, rfl⟩
-  have hx1cap : x1.2 = Common.KState320.zero.2 := chalState_cap _ _ _
-  obtain ⟨r, β, hch⟩ := chainOf_zero hok hx1cap
-  obtain ⟨next1, hdist1, hnext1⟩ := simStep_fresh_rooted hfx hch
-  rw [sampleWith_chal, bind_map_left, runS_bind, runS_shakeStateWith_two _ (by rw [chalData_length hst]; rfl),
-    List.drop_eq_nil_of_le (as := chalData _ _ _) (i := rate) (le_of_eq (chalData_length hst _ _)),
-    show firstInput (chalData ac.2.state C.commitment.root C.commitment.oodValue) = x1 from rfl,
-    bind_assoc, (hdist1.bind_left _).prEvent_eq, bind_map_left]
-  refine (prEvent_bind_le_prEvent_add _ _ (fun y1 : Common.KState320 ↦
-      ¬ RandCap Common.KState320.zero.2 σ.edges y1.2) _
-    (ε := 1 / 2 ^ 512 + ((3 * (N + 1) + 2 : ℕ) : ℝ≥0∞) / 2 ^ 320 + (((N + 3 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192))
-    fun y1 hy1 ↦ ?_).trans (add_le_add ((prEvent_not_randCap_le _ (fun y : Common.KState320 ↦ y.2) prEvent_cap_eq _
-      _).trans (ENNReal.div_le_div_right (by exact_mod_cast Nat.add_le_add_right hs 1) _)) le_rfl)
-  -- the state after the first call
-  set σ1 : RomSim := ⟨(x1, y1) :: σ.edges, (y1, β ++ [Common.blockTo r x1]) :: σ.chains⟩ with hσ1
-  have hok1 : SimOk σ1 (next1 y1) := hok.rooted hfx.1 hch fun z hz ↦
-    hnext1 y1 _ fun e ↦ by
-      rcases simKey_cases σ x1 with h1 | ⟨_, _, _, -, -, h1⟩ <;> rw [h1] at e
-      · exact hz (Sum.inr.inj e)
-      · cases e
-  have hs1 : σ1.edges.length ≤ N + 1 := by simp [hσ1, hs]
-  have hL1 : KeysWithin (next1 y1) (simKey σ x1 :: L) := hL.cons fun t ht ↦ hnext1 y1 t ht
-  have hfresh2 := fresh_second hok hx1cap hch hnext1 (B := chalTail) hhx (not_not.mp hy1)
-  obtain ⟨next, hdist, hnext⟩ := simStep_fresh hfresh2
-  simp only [bind_map_left]
-  rw [show block320 (shakePadBlock []) = chalTail from rfl, (hdist.bind_left _).prEvent_eq, bind_map_left]
+  obtain ⟨next, hdist, hnext⟩ := simStep_fresh hfx
+  refine le_trans ?_ le_add_self
+  rw [sampleWith_chal, bind_map_left, runS_bind, runS_spongeStateWith_one _ (by rw [chalData_length hst]; rfl),
+    show oneInput (chalData ac.2.state C.commitment.root C.commitment.oodValue) = x1 from rfl,
+    bind_map_left, (hdist.bind_left _).prEvent_eq, bind_map_left]
   have hdata : ∀ y, rate ≤
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y)))).length ∧
       (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y)))).take 40 =
@@ -354,26 +328,17 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
     have := hdist.prEvent_eq fun w ↦ ¬ SimOk w.1.2 w.2
     rw [prEvent_map] at this
     rw [← this]
-    exact prEvent_eq_zero_of_forall_mem_support _ _ fun w hw hn ↦ hn (hok1.simStep _ hw)
+    exact prEvent_eq_zero_of_forall_mem_support _ _ fun w hw hn ↦ hn (hok.simStep _ hw)
   refine (prEvent_bind_le_prEvent_add _ _ (fun y ↦ ¬ ((y.2 ≠ Common.KState320.zero.2 ∧
       FreshAt (next y).1 (next y).2 (firstInput (tBytes y (revealedAt (deployedIndex ()) cols.uC cols.vC
         (shakeCoord (state320Equiv.symm y))))) ∧ HFree (next y).1 (next y).2 (tBytes y (revealedAt
           (deployedIndex ()) cols.uC cols.vC (shakeCoord (state320Equiv.symm y))))) ∧ SimOk (next y).1 (next y).2)) _
     (ε := ((N + 3 : ℕ) : ℝ≥0∞) / 2 ^ 512 + 1 / 2 ^ 192) fun y hy ↦ ?_).trans (add_le_add ?_ le_rfl)
   · obtain ⟨⟨-, hf, hm⟩, hok'⟩ := not_not.mp hy
-    have hσ1x : ∀ x' y', Common.forwardLookup σ.edges x' = some y' →
-        Common.forwardLookup σ1.edges x' = some y' := fun x' y' h ↦ by
-      show Common.forwardLookup ((x1, y1) :: σ.edges) x' = some y'
-      rw [forwardLookup_cons_of_ne fun e ↦ by rw [← e, hfx.1] at h; cases h]
-      exact h
     have hle : EdgesLe σ (next y).1 := fun x' y' hx' ↦ by
-      have h1 := hσ1x x' y' hx'
-      rw [(hnext y).1, forwardLookup_cons_of_ne fun e ↦ by rw [← e, hfresh2.1] at h1; cases h1]
-      exact h1
-    refine (pr_verify_le hok' g hwf index cols wC C ac y1 y (hre _ _ hle) hac hst ?_ ?_ hf hm).trans ?_
-    · rw [(hnext y).1, forwardLookup_cons_of_ne fun e ↦ (not_not.mp hy1).1 (by
-        rw [show y1.2 = (Common.absorb y1 chalTail).2 from rfl, e, hx1cap])]
-      exact forwardLookup_cons_self _ _ _
+      rw [(hnext y).1, forwardLookup_cons_of_ne fun e ↦ by rw [← e, hfx.1] at hx'; cases hx']
+      exact hx'
+    refine (pr_verify_le hok' g hwf index cols wC C ac y (hre _ _ hle) hac hst ?_ hf hm).trans ?_
     · rw [(hnext y).1]
       exact forwardLookup_cons_self _ _ _
     · have hl : (next y).1.edges.length + 1 ≤ N + 3 := by
@@ -383,7 +348,9 @@ theorem pr_sRest_le {N : Nat} {σ : RomSim} {c : RomCache} (hok : SimOk σ c) (h
       exact add_le_add (ENNReal.div_le_div_right (by exact_mod_cast hl) _) le_rfl
   · refine (prEvent_mono _ _ _ fun y hy ↦ not_and_or.mp hy).trans ((prEvent_or_le _ _ _).trans ?_)
     rw [hsim, add_zero]
-    exact prEvent_tGood_le hok1 hs1 _ hL1 (by simp; omega) next hnext _ hdata
+    refine (prEvent_tGood_le hok hs _ hL hLN next hnext _ hdata).trans ?_
+    gcongr
+    omega
 
 end W
 
@@ -397,28 +364,23 @@ theorem pr_tRest_le {γ : Type} {N : Nat} {σ : RomSim} {c : RomCache} (hσ : Si
     (K' : Option (LazyCommitted tDataVars) → E × Chain → OracleComp LSpec γ) (Ev : γ → Prop) {ε : ℝ≥0∞}
     (hK : ∀ (C : LazyCommitted tDataVars) (σ' : RomSim) (c' : RomCache), SimOk σ' c' →
       Sized (N + 2 ^ 33) σ' c' → EdgesLe σ σ' → ReadyF σ' c' (chalFamily st C.commitment.root) →
-      HReady σ' c' (chalFamily st C.commitment.root) chalTail →
-      Pr{let z ← runS (((⟨st, []⟩ : Chain).absorbAll [(rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).1,
-          (rootHalves (Spec.LeanPcs.digestBytes C.commitment.root)).2, C.commitment.oodValue]).sampleWith lazyOps.perm
-            >>=
-            fun sc ↦ K' (some C) sc) σ' c'}[Ev z.1.1] ≤ ε) :
+      Pr{let z ← runS (((⟨st, []⟩ : Chain).absorb (Spec.LeanPcs.digestBytes C.commitment.root ++
+          Spec.elementBytes C.commitment.oodValue)).sampleWith lazyOps.perm >>= fun sc ↦ K' (some C) sc) σ' c'}[
+        Ev z.1.1] ≤ ε) :
     Pr{let z ← runS (lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate [m₁, m₂] >>=
-        fun made ↦ embedE (((⟨st, []⟩ : Chain).absorbAll
-          [(rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
-            tDataVars)).commitment.root)).1,
-            (rootHalves (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none
-              tDataVars)).commitment.root)).2,
-            (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue]).sampleWith envOps.perm) >>=
+        fun made ↦ embedE (((⟨st, []⟩ : Chain).absorb
+          (Spec.LeanPcs.digestBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.root ++
+            Spec.elementBytes (made.getD (LeanPcs.Zk.LazyCommitted.none tDataVars)).commitment.oodValue)).sampleWith
+              envOps.perm) >>=
           fun sc ↦ K' made sc) σ c}[Ev z.1.1] ≤
       commitBoundF tDataVars (tDataVars - 4 + Spec.Frame.logInvRate) N + ε := by
   rw [runS_bind]
   refine (prEvent_bind_le_prEvent_add _ _ (fun w ↦ ¬ ((∃ C, w.1.1 = some C ∧
-      (ReadyF w.1.2 w.2 (chalFamily st C.commitment.root) ∧
-        HReady w.1.2 w.2 (chalFamily st C.commitment.root) chalTail)) ∧ SimOk w.1.2 w.2 ∧
+      ReadyF w.1.2 w.2 (chalFamily st C.commitment.root)) ∧ SimOk w.1.2 w.2 ∧
       Sized (N + 2 ^ 33) w.1.2 w.2 ∧ EdgesLe σ w.1.2)) _ (ε := ε) fun w hw ↦ ?_).trans (add_le_add ?_ le_rfl)
-  · obtain ⟨⟨C, hC, hr, hh⟩, hok', hsz, hle⟩ := not_not.mp hw
+  · obtain ⟨⟨C, hC, hr⟩, hok', hsz, hle⟩ := not_not.mp hw
     rw [hC, Option.getD_some, embedE_sampleWith_lazy]
-    exact hK C _ _ hok' hsz hle hr hh
+    exact hK C _ _ hok' hsz hle hr
   · refine (prEvent_le_of_support _ _ _ fun w hws hn ↦ ?_).trans
       (commit_readyF_le hσ hok tValidL (fakePick tZkLayout tDataVars) m₁ m₂ hst)
     by_contra hg
@@ -491,7 +453,7 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   have hre := alpha_rerun hza
   obtain ⟨hac, hst32⟩ := alphaRun_chain hza
   have hsz : Sized (sCalls Q) za.1.2 za.2 := ha.mono (by
-    have := blocks_label_le_two hst (indexComOf zi.1.1)
+    have := blocks_label_le_one hst (indexComOf zi.1.1)
     unfold sCalls
     omega)
   rw [hac]
@@ -505,11 +467,11 @@ theorem pr_preA_t_le (start : OracleComp ESpec GoodStart) (Q : Nat)
   refine pr_tRest_le (by rw [ht1, ht2]; exact hsz) (by rw [ht1, ht2]; exact hoka) _ hst32 t₁ t₂ _
     (fun x : Run ↦ ¬ IsConst x.g ∧ x.m.alpha ∉ Membership.Completeness.alphaBadC ∧
       ¬ Membership.Completeness.SBad x.m.alpha x.m.s ∧ x.r = none)
-    (fun C σ' c' hok' hsz' hle hr hh ↦ ?_)
+    (fun C σ' c' hok' hsz' hle hr ↦ ?_)
   refine (prEvent_mono _ _ _ fun z hz ↦ hz.2).trans ?_
   simp only [Option.getD_some]
   exact pr_sRest_le hok' hsz' zg.1.1 hwf zi.1.1 _ _ za.1.1 hac hst32
-    (fun σ'' c'' hle' ↦ hre σ'' c'' (by rw [ht1] at hle; exact hle.trans hle')) C hr hh
+    (fun σ'' c'' hle' ↦ hre σ'' c'' (by rw [ht1] at hle; exact hle.trans hle')) C hr
 
 -- `sCalls Q + 2 ^ 33`: the calls before `s` and those of `T`'s lazy commitment (`lazyCommit_two_cost`), not a proof's.
 -- The bound's constants are powers of two past the default exponent threshold (256).

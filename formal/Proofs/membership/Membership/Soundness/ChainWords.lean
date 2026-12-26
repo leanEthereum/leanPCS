@@ -34,11 +34,10 @@ open Spec.LeanPcs (Digest320)
 section Bad
 
 variable {bad₁ : Statement → WWords → E → Prop} {bad₂ : Statement → WWords → E → TWords → E → Prop}
-  {bad₃t bad₃r : Statement → WWords → E → TWords → E → List E → E → Prop} {T : LeanPcs.PermutationTranscript}
-  (hf : ¬ FreshBad (allBad bad₁ bad₂ bad₃t bad₃r) T)
+  {T : LeanPcs.PermutationTranscript} (hf : ¬ FreshBad (allBad bad₁ bad₂) T)
 include hf
 
-theorem not_freshBad {X : BadSet} (hX : ∀ L m d, X L m d → allBad bad₁ bad₂ bad₃t bad₃r L m d) :
+theorem not_freshBad {X : BadSet} (hX : ∀ L m d, X L m d → allBad bad₁ bad₂ L m d) :
     ¬ FreshBad X T := fun h ↦ hf (freshBad_mono hX h)
 
 theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
@@ -46,18 +45,18 @@ theorem not_stable : ¬ FreshBad PcsUse.stableBad T :=
 
 omit hf in
 /-- `allBad` holds `stateBad`. -/
-theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
+theorem allBad_of_state : ∀ H m d, stateBad H m d → allBad bad₁ bad₂ H m d :=
   fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inl h)))
 
 omit hf in
 /-- `allBad` holds `oodBad`. -/
-theorem allBad_of_ood : ∀ H m d, oodBad H m d → allBad bad₁ bad₂ bad₃t bad₃r H m d :=
+theorem allBad_of_ood : ∀ H m d, oodBad H m d → allBad bad₁ bad₂ H m d :=
   fun _ _ _ h ↦ Or.inr (Or.inr (Or.inr (Or.inr h)))
 
 
 /-- **A root a chain message names has its answers from that message's birth on**: a message the end answers with
 the root is answered with it at every later prefix (else the root was named before its tree, `rootBad`). -/
-theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.shakeTag]) d k)
+theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ [LeanPcs.chainTag]) d k)
     {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length) :
     ∀ z, PcsUse.shakeAt T z = some r → PcsUse.shakeAt (T.take j) z = some r :=
   PcsUse.Ood.known_of_named hf hkj hjT fun z s hks hbz ↦ by
@@ -69,11 +68,11 @@ theorem known_of_named {x : Bytes} {d : Digest320} {k : ℕ} (hb : Born T (x ++ 
 /-- **The words the extractor reads under a named commitment** are the sole survivor's there, from the naming
 message's birth on (`PcsUse.Ood.mem_survOf`). -/
 theorem mem_survOf (hl : ¬ FreshBad lateBad T) {x : Bytes} {d : Digest320} {k : ℕ}
-    (hb : Born T (x ++ [LeanPcs.shakeTag]) d k) (hx : x.length = 136) {sh : Spec.LeanPcs.Shape}
+    (hb : Born T (x ++ [LeanPcs.chainTag]) d k) (hx : x.length = 104) {sh : Spec.LeanPcs.Shape}
     (hsh : sh ∈ memShapes) {r : Digest320} (hr : rootAt x = some r) {j : ℕ} (hkj : k ≤ j) (hjT : j ≤ T.length)
     {log : Security.Rpm.Log} {tc : ℕ} (hlog : LeanPcs.commitQueries log = T.take tc) (htc : tc ≤ T.length)
-    {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r, scalarAt x 2⟩ log = some W) :
-    W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r (scalarAt x 2) :=
+    {W : Vector K (2 ^ sh.n)} (hW : LeanPcs.pcsExtractor sh ⟨r, oodAt x⟩ log = some W) :
+    W ∈ survOf sh (LeanPcs.pcsEvaluations (T.take j)) r (oodAt x) :=
   PcsUse.Ood.mem_survOf PcsUse.Ood.digestKit memNamed memShapes memShapes (not_stable hf)
     (fun m a s hb hbad ↦ hf ⟨s, hb.1, m, a, hb.2.2, Or.inl ⟨hb.2.1, allBad_of_ood _ _ _ hbad⟩⟩)
     (fun m a s hb hbad ↦ hl ⟨s, hb.1, m, a, hb.2.2, Or.inl ⟨hb.2.1, hbad⟩⟩) hb hsh (memNamed_tagged hx hr sh) hsh

@@ -9,12 +9,12 @@ public import LeanPcs.Zk.Masked.Step.RomCloseLazy
 # A chain challenge right after an honest commitment
 
 `chalEnv r₀ pre Bad`: an environment whose first phase `pre` gives the data and a 40-byte chain state; at the
-commitment it absorbs the root's halves and the out-of-domain answer, draws the challenge, and decides `Bad` of it
-whatever the opening. **`romChal_le`**: with the honest tree (`romWorldE`) it says `true` with probability at most
+commitment it absorbs the root and the out-of-domain answer, draws the challenge, and decides `Bad` of it whatever the
+opening. **`romChal_le`**: with the honest tree (`romWorldE`) it says `true` with probability at most
 `commitBoundF` at the first phase's calls, a capacity collision of the challenge's call (`2^-512` a call), a uniform
 challenge's `δ`, and the Merkle-lazy step's error: by
 `rom_close_lazy` to the Merkle-lazy world on the honest table, where the challenge is drawn after a Merkle-lazy
-commitment of two attempts (`commit_chal_le`, the challenge a SHAKE256-320 answer, `shakeCoord`) and the decision
+commitment of two attempts (`commit_chal_le`, the challenge a chain answer, `shakeCoord`) and the decision
 ignores the opening.
 -/
 
@@ -33,15 +33,14 @@ open scoped ENNReal
 variable {L : ZkLayout}
 
 /-- **The environment that tells whether the chain challenge drawn right after the commitment lies in `Bad`**:
-its first phase `pre` gives the data and a 40-byte chain state; at the commitment it absorbs the root's halves and
-the out-of-domain answer, draws the challenge, and decides `Bad` of it whatever the opening. -/
+its first phase `pre` gives the data and a 40-byte chain state; at the commitment it absorbs the root and the
+out-of-domain answer, draws the challenge, and decides `Bad` of it whatever the opening. -/
 def chalEnv {n₀ : Nat} (r₀ : Nat) (pre : OracleComp ESpec (Vector K (L.dataLen n₀) × Spec.Bytes)) (Bad : E → Bool) :
     Environment L := do
   let (data, st) ← pre
   return ⟨n₀, r₀, data, fun com ↦ do
-    let (x, _) ← ((⟨st, []⟩ : Chain).absorbAll
-      [(rootHalves (digestBytes com.root)).1, (rootHalves (digestBytes com.root)).2, com.oodValue]).sampleWith
-        envOps.perm
+    let (x, _) ← ((⟨st, []⟩ : Chain).absorb (digestBytes com.root ++ Spec.elementBytes com.oodValue)).sampleWith
+      envOps.perm
     return (default, fun _ ↦ pure (Bad x))⟩
 
 /-- **In the Merkle-lazy world on the honest table, such a challenge lies in `Bad` rarely**: `commitBoundF` at the

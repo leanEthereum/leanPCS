@@ -31,7 +31,7 @@ theorem bounds_eq (Q : Nat) :
       ((Security.Membership.openingsTerm Q + Security.Membership.indexTerm Q) +
         (Security.Membership.chainTerm Q + Security.Membership.stateTerm Q +
           ((((gameCalls Q : ℕ) : ℚ) * ((2 * gameCalls Q : ℕ) : ℚ) / 2 ^ 512 + ((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508) +
-            2 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) =
+            3 * (((gameCalls Q : ℕ) : ℚ) ^ 2 / 2 ^ 508)))) =
       Security.Membership.ksBound Q := by
   unfold Security.Membership.ksBound Security.Membership.modelTerm
   push_cast

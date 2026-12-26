@@ -111,8 +111,8 @@ noncomputable def midWith (wc : WCommit) (statement : Statement) (index : Option
   let tMasks ← lazyOps.lift (Rpm.liftCoins (draws zkAttempts (uniformTable (tDataVars + 2))))
   let tC := (← lazyCommit lazyOps (fakePick tZkLayout tDataVars) Spec.Frame.logInvRate tMasks).getD
     (LeanPcs.Zk.LazyCommitted.none tDataVars)
-  let sc ← embedE ((ac.2.absorbAll [(rootHalves (digestBytes tC.commitment.root)).1,
-    (rootHalves (digestBytes tC.commitment.root)).2, tC.commitment.oodValue]).sampleWith envOps.perm)
+  let sc ← embedE ((ac.2.absorb (digestBytes tC.commitment.root ++ Spec.elementBytes tC.commitment.oodValue)).sampleWith
+    envOps.perm)
   return ⟨wC, ac.1, tC, sc.1⟩
 
 /-- The verifier on the stream of the commitments and the revealed values. -/

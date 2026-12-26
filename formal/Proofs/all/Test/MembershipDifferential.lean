@@ -71,7 +71,7 @@ def small14 : Circuit :=
 def toy : Circuit :=
   let build : BuildM (List Src) := do
     let x ← (List.range (8 * Frame.h40Bytes)).mapM fun _ ↦ Build.input
-    Build.shake320 (tagBlock nodeTag ++ x ++ x)
+    Build.shake (tagBlock nodeTag ++ x ++ x) 40
   let r := (build.run Builder.new).run
   finish 17 (publicWordWires r.1) r.2
 
@@ -203,9 +203,9 @@ def checkQ (t : Array String) (prover : Bool) : Option Bool := do
   let stream := (List.range len).map fun i ↦ hexE (t.getD (at_ + 3 + i) "")
   let openingsAt := at_ + 3 + len
   let openings := (List.range 3).map fun k ↦ hexBytes (t.getD (openingsAt + 2 * k + 1) "")
-  let transcript := (halvesRoot (stream.getD 0 0, stream.getD 1 0)).getD [] ++
-    (halvesRoot (stream.getD 3 0, stream.getD 4 0)).getD [] ++
-    ([2, 5, 6, 7, 8, 9, 10].map (stream.getD · 0)).flatMap elementBytes
+  let transcript := (halvesRoot (stream.getD 0 0, stream.getD 1 0)).getD [] ++ elementBytes (stream.getD 2 0) ++
+    (halvesRoot (stream.getD 3 0, stream.getD 4 0)).getD [] ++ elementBytes (stream.getD 5 0) ++
+    ([6, 7, 8, 9, 10].map (stream.getD · 0)).flatMap elementBytes
   let proof := Id.run (proveCellsWith perm (fun stream count ↦ pure (drawFast key stream count)) index st cells)
   return keyOk && match proof with
     | none => false

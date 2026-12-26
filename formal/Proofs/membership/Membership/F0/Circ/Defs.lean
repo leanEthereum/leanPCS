@@ -10,9 +10,9 @@ public import Spec.Membership.Relation
 
 * `join`: one step of `finish`'s wiring, a cell joining the cycle of its slot after its last cell;
 * the statement the circuit computes, natively: `Secret` (`x`, the siblings, the directions), `Secret.y`,
-  `Secret.root`, `Secret.msg`, by `Spec.Membership`'s `yOf`, `leafOf`, `pair` and `msgOf` (`h40` with the tags
-  `membership-y`, `membership-leaf`, `membership-node`, `membership-msg`), and the secret of the circuit's input bits
-  (`secretOfBits`).
+  `Secret.root`, `Secret.msg`, by `Spec.Membership`'s `yOf`, `leafOf` (`x`'s hash `xhOf`, SHAKE256 with the tag
+  `membership-x` read to 80 bytes), `pair` and `msgOf` (`h40` with the tags `membership-node`, `membership-msg`), and
+  the secret of the circuit's input bits (`secretOfBits`).
 -/
 
 namespace Membership.F0.PcsCircuit
@@ -50,10 +50,10 @@ def Secret.up (s : Secret) (node : List UInt8) (i : Nat) : List UInt8 :=
   if s.directions.testBit i then Spec.Membership.pair (s.siblings.getD i []) node
   else Spec.Membership.pair node (s.siblings.getD i [])
 
-/-- `y = h40("membership-y", x)`. -/
+/-- `y`, `x`'s hash's last 40 bytes. -/
 def Secret.y (s : Secret) : List UInt8 := Spec.Membership.yOf s.x
 
-/-- `root`: from the leaf `h40("membership-leaf", x)` up the `32` levels. -/
+/-- `root`: from the leaf, `x`'s hash's first 40 bytes, up the `32` levels. -/
 def Secret.root (s : Secret) : List UInt8 :=
   (List.range depth).foldl s.up (Spec.Membership.leafOf s.x)
 

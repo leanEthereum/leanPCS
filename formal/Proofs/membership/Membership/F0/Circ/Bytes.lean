@@ -10,7 +10,8 @@ import Base.Evm.Words
 # Bytes as bits, and the statement bit by bit
 
 `bitOf bytes q` is bit `q % 8` of byte `q / 8`. `h40_bits`: the bits of `h40(tag, data)` for a message of at most
-`103` bytes are `ShakeBits.hash` of the bits of `tag32 tag ‖ data` (`shake320_bits`); `foldl_bytes_testBit`: bit `j`
+`103` bytes are `ShakeBits.hash` of the bits of `tag32 tag ‖ data` (`shake320_bits`), and so are the `640` bits of
+`x`'s hash `xhOf x` (`xh_bits`, `shakeRate_bits`), the leaf's and `y`'s; `foldl_bytes_testBit`: bit `j`
 of a big-endian number of bytes is bit `j % 8` of the byte `j / 8` from the end. `secretOfBits` decodes the circuit's
 input bits into a `Secret` (`bitOf_bytesOfBits`, `bitsToNat_testBit`).
 -/
@@ -62,8 +63,8 @@ theorem bitOf_bytesOfBits (n : Nat) (f : Nat → Bool) (k : Nat) (hk : k < 8 * n
 
 /-! ## Hashes of tagged messages -/
 
-/-- `ShakeBits.hash L` depends only on the first `8 L` message bits. -/
-theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' p) (k : Nat) (hk : k < 320) :
+/-- `ShakeBits.hash L` depends only on the first `8 L` message bits, at every bit of the rate. -/
+theorem hash_congr' {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' p) (k : Nat) (hk : k < 1600) :
     ShakeBits.hash L m k = ShakeBits.hash L m' k := by
   have hI : BitsEq (ShakeBits.init L m) (ShakeBits.init L m') := by
     intro i hi z hz
@@ -72,6 +73,11 @@ theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' 
     · exact h _ (by assumption)
     · rfl
   exact foldl_round_congr _ hI _ (by omega) _ (mod64_lt k)
+
+/-- `ShakeBits.hash L` depends only on the first `8 L` message bits. -/
+theorem hash_congr {L : Nat} {m m' : Nat → Bool} (h : ∀ p < 8 * L, m p = m' p) (k : Nat) (hk : k < 320) :
+    ShakeBits.hash L m k = ShakeBits.hash L m' k :=
+  hash_congr' h k (by omega)
 
 /-- **The bits of `h40(tag, data)`**, for a message `tag32 tag ‖ data` of one block: `ShakeBits.hash` of the bits of
 the tag, then of the data. -/
@@ -91,6 +97,40 @@ theorem bitOf_take (l : List UInt8) (n k : Nat) (hk : k < 8 * n) : bitOf (l.take
 
 /-- `h40` returns `40` bytes. -/
 theorem h40_length (tag data : List UInt8) : (Spec.Frame.h40 tag data).length = 40 := S320_length _
+
+/-- Bit `k` of a list's bytes from the `n`-th is its bit `8 n + k`. -/
+theorem bitOf_drop (l : List UInt8) (n k : Nat) : bitOf (l.drop n) k = bitOf l (8 * n + k) := by
+  simp only [bitOf, List.getD_eq_getElem?_getD, List.getElem?_drop, show n + k / 8 = (8 * n + k) / 8 by omega,
+    show k % 8 = (8 * n + k) % 8 by omega]
+
+/-! ## `x`'s hash -/
+
+/-- `x`'s hash has `80` bytes. -/
+theorem xh_length (x : List UInt8) : (Spec.Membership.xhOf x).length = 80 := by
+  simp [Spec.Membership.xhOf, Spec.Membership.xhWith, Spec.Membership.xhBytes]
+
+/-- The leaf has `40` bytes. -/
+theorem leaf_length (x : List UInt8) : (Spec.Membership.leafOf x).length = 40 := by
+  simp [Spec.Membership.leafOf, xh_length]
+
+/-- `y` has `40` bytes. -/
+theorem y_length (x : List UInt8) : (Spec.Membership.yOf x).length = 40 := by
+  simp [Spec.Membership.yOf, xh_length]
+
+/-- **The bits of `x`'s hash**, for `tag32("membership-x") ‖ x` of one block: `ShakeBits.hash` of the bits of the
+tag, then of `x`. -/
+theorem xh_bits (x : List UInt8) (hx : x.length ≤ 103) (m : Nat → Bool)
+    (hm : ∀ p < 8 * (32 + x.length), m p =
+      if p < 256 then bitOf (Spec.Frame.tag32 Spec.Membership.xTag) p else bitOf x (p - 256)) (k : Nat)
+    (hk : k < 640) :
+    ShakeBits.hash (32 + x.length) m k = bitOf (Spec.Membership.xhOf x) k := by
+  have hl : (Spec.Frame.tag32 Spec.Membership.xTag ++ x).length = 32 + x.length := by
+    rw [List.length_append, Spec.Frame.tag32_length]
+  show _ = bitOf ((Spec.rateBytes (Id.run (Spec.Chain.spongeStateWith Spec.keccakPerm 0x1F
+    (Spec.Frame.tag32 Spec.Membership.xTag ++ x)))).take Spec.Membership.xhBytes) k
+  rw [bitOf_take _ _ _ (by unfold Spec.Membership.xhBytes; omega), shakeRate_bits _ (by omega) k (by omega), hl]
+  refine hash_congr' (fun p hp => ?_) k (by omega)
+  rw [hm p hp, bitOf_append, Spec.Frame.tag32_length]
 
 /-! ## The public words -/
 
